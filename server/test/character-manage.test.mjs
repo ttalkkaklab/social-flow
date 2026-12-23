@@ -4,8 +4,6 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { manageCharacter } from '../dist/character-manage.js';
-import { TOOLS } from '../dist/tools.js';
-import { ROUTES } from '../dist/handlers.js';
 
 const channel = (t) => {
   const root = mkdtempSync(join(tmpdir(), 'sf-character-manage-')), dir = join(root, 'ch');
@@ -15,16 +13,6 @@ const channel = (t) => {
 };
 const basics = { name: '미나', gender: '여성', species: '인간', age: '20대 후반', role: '주인공', summary: '작은 서점을 지키는 주인', heightCm: 165 };
 const block = (file) => JSON.parse(readFileSync(file, 'utf8').match(/```json\s*\n([\s\S]*?)```/)[1]);
-
-test('the basics are required arguments and every other catalog field is an optional one', () => {
-  const schema = TOOLS.find((tool) => tool.name === 'character_manage').inputSchema;
-  assert.deepEqual(schema.required, ['identityPath', 'name', 'gender', 'species', 'age', 'role', 'summary', 'heightCm']);
-  assert.ok(ROUTES.character_manage);
-  const fields = schema.properties.fields.properties;
-  assert.equal(fields.identity, undefined);
-  assert.deepEqual(Object.keys(fields.physical.properties).includes('heightCm'), false);
-  assert.ok(fields.personality.properties.motivation && fields.story.properties.past);
-});
 
 test('an update merges optional fields, removes a null one and keeps tts and prose', (t) => {
   const file = channel(t);

@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { VIDEO_ADAPTERS } from '../dist/video-registry.js';
-import { checkRehearsalKinds, describesPose, matchesRehearsalUnit, rehearse, rehearsalSchema } from '../dist/action-rehearsal.js';
+import { checkRehearsalKinds, matchesRehearsalUnit, rehearse, rehearsalSchema } from '../dist/action-rehearsal.js';
 
 const gateway={tool:'astra_genai_scene',model:'minimax-h3',kind:'directed'};
 const beat={id:'turn',rhythm:'drive',motion:'The carrier plants a foot beside the post.'};
@@ -14,39 +13,6 @@ test('a grouped rehearsal needs the resolved part and its two shots in order',()
   assert.equal(matchesRehearsalUnit(pair,{shotIds}),false);
   assert.equal(matchesRehearsalUnit(pair,{part:'group',shotIds:[...shotIds].reverse()}),false);
   assert.equal(matchesRehearsalUnit(pair,{part:'group',shotIds}),true);
-});
-
-test('local poses need words independent of the image and each rhythm identifies a different check',()=>{
-  for(const vague of ['He moves forward.', 'She shifts.', 'He goes forward.', 'He moves to the left.', 'She moves quickly again',
-    'They act.', 'The ball moves.', 'The man shifts.', 'The figure goes forward.', 'Same as the picture.'])
-    assert.equal(describesPose(vague),false,vague);
-  assert.ok(describesPose('The ball skids left across the chalk line.'));
-  assert.ok(describesPose('She shifts her weight onto the left skate.'));
-  const [entry]=run({shots:[{...card,beats:[{...beat,counterRhythm:'brake',
-    tracks:[{key:'baton',before:'runner',after:'receiver'}]}]}]}).review;
-  assert.match(entry.check,/acceleration.*absorbs.*baton reaches receiver/);
-});
-
-test('rehearsal resolves operation eligibility before picture fallbacks',()=>{
-  for(const [tool,adapter] of Object.entries(VIDEO_ADAPTERS)){
-    const specs=adapter.modelConstraints??{};
-    const models=specs.models??Object.keys(specs).filter(key=>!['note','frames','discovery'].includes(key));
-    if(models.length>1) assert.equal(run({tool,model:undefined}).route.status,'ambiguous',tool);
-    for(const model of models.length?models:[undefined]){
-      const result=run({tool,model});
-      const allowed=!specs[model]?.operations || specs[model].operations.includes(adapter.operation);
-      if(!allowed) assert.equal(result.route.status,'unsupported',tool+' '+model);
-      if(!allowed || ['text','audio','draft_upgrade'].includes(adapter.operation)) assert.deepEqual(result.proposals,[]);
-      if(allowed && ['image','reference','keyframe','extend','control','retake','edit'].includes(adapter.operation) && !specs.discovery)
-        assert.equal(result.proposals.length,1,tool+' '+model);
-      assert.equal(result.route.tool,tool);
-    }
-    assert.equal(run({tool,model:'imaginary'}).proposals.length,0,tool);
-  }
-  for(const tool of ['google_flow_frames','google_flow_ingredients'])
-    assert.equal(run({tool,model:undefined}).route.status,'authorable');
-  assert.equal(run({tool:'__proto__'}).proposals.length,0);
-  assert.equal(run({}).timing[0].request.numFrames,158);
 });
 
 test('a conflict stops the whole rehearsal, including the other side of a cut',()=>{

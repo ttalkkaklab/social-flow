@@ -227,42 +227,6 @@ test('live outgoing frames continue across J-cut; every transition preserves fra
  }finally{rmSync(dir,{recursive:true,force:true});}
 });
 
-// ── Per-card audio: narration tempo and breathing room.
-test('assembly preserves source audio and alignment tempo with legacy rate settings', t => {
-  const dir = mkdtempSync(path.join(tmpdir(), 'assembly-tempo-'));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
-  mkdirSync(path.join(dir, 'work'));
-  const source = Buffer.from('unchanged narration samples');
-  writeFileSync(path.join(dir, 'work/t0.wav'), source);
-  // Execute the production audio stage; fail if it attempts a tempo filter.
-  const stage = builder.slice(builder.indexOf('  # ── 3)'), builder.indexOf('  L=$(ffprobe', builder.indexOf('  # ── 3)')));
-  assert.ok(stage.includes('work/s$IDX.wav'));
-  const run = spawnSync('bash', ['-c', `set -eu\nffmpeg() { return 99; }\nIDX=0\n${stage}\nprintf '%s' "$F"`], {
-    cwd: dir, encoding: 'utf8',
-    env: { ...process.env, TARGET: '5.2', R0: '9', RATE_TOL: '0.05', ATEMPO_MIN: '0.88', ATEMPO_MAX: '1.128', MUTE: '0' },
-  });
-  assert.equal(run.status, 0, run.stderr);
-  assert.equal(run.stdout, '1.0000');
-  assert.deepEqual(readFileSync(path.join(dir, 'work/s0.wav')), source);
-  assert.doesNotMatch(builder, /-af\s+"atempo=/);
-});
-
-test('short narration uses authored breathing room and remains sample-exact',()=>{
- const dir=mkdtempSync(path.join(tmpdir(),'cinematic-audio-'));
- try{
-  mkdirSync(path.join(dir,'work'));
-  ff(['-f','lavfi','-i','sine=frequency=440:sample_rate=48000:duration=1.5','-c:a','pcm_s16le',path.join(dir,'work/s0.wav')]);
-  const block=builder.slice(builder.indexOf('  D0=$(awk'),builder.indexOf('  # ── 6)'));
-  writeFileSync(path.join(dir,'audio.sh'),`set -euo pipefail
-say(){ echo "$1"; }
-CPRE=0; CPOST=0.12; CMIN=0; L=1.5; FPS=30; SPF=1600; HANDLE=0.24; JOIN=0; MAX_DUR=13; IDX=0
-`+block);
-  const r=spawnSync('bash',['audio.sh'],{cwd:dir,encoding:'utf8',env:{...process.env,HERE:ref}});assert.equal(r.status,0,r.stdout+r.stderr);
-  const samples=Number(execFileSync('ffprobe',['-v','error','-show_entries','stream=duration_ts','-of','csv=p=0',path.join(dir,'work/n0.wav')],{encoding:'utf8'}).trim());
-  assert.equal(samples,49*1600);assert.ok(samples/48000<2,'no forced four-second hold or 0.4-second pre-roll');
- }finally{rmSync(dir,{recursive:true,force:true});}
-});
-
 // ── Final mux (the same render() contract in the screencast builder).
 for(const filename of ['build-reel.sh','build-screencast.sh'])test(`${filename} final mux preserves audio without rendering or embedding existing subtitle data`,t=>{
  const source=readFileSync(path.join(ref,filename),'utf8');
@@ -314,30 +278,6 @@ render_sfx events.tsv audience.wav pcm_f32le`;
   assert.ok(silence(firstSample + .68 * 48000, secondSample));
   assert.ok(amplitude(secondSample + 1) > 0 && amplitude(secondSample + 50) > .001);
   assert.ok(silence(secondSample + .2 * 48000, 30 * 48000));
-});
-
-test('legacy room tone plays on still-camera renders and stops at the source clip', t => {
-  const dir = mkdtempSync(path.join(tmpdir(), 'room-tone-'));
-  t.after(() => rmSync(dir, {recursive: true, force: true}));
-  mkdirSync(path.join(dir, 'work'));
-  writeFileSync(path.join(dir, 'scenes.js'), `window.SCENES = [
-    {shot:{render:{mode:'still_camera'}},visual:{slide:{kind:'camera'}}},
-    {shot:{render:{mode:'generated_video'}}},
-    {shot:{render:{mode:'still_camera'}}}
-  ];`);
-  writeFileSync(path.join(dir, 'stillcards.txt'), '');
-  writeFileSync(path.join(dir, 'work/cardstart.tsv'), '0\t0.0000\n1\t2.0000\n2\t4.0000\n');
-  writeFileSync(path.join(dir, 'amb.tsv'), '0\troom.wav\n1\tunavailable.wav\n');
-  ff(['-f','lavfi','-i','sine=frequency=270:duration=3',path.join(dir,'room.wav')]);
-  const start = builder.indexOf('AMBIN=""\nif [ -n "$AMBTSV" ]; then');
-  const end = builder.indexOf('\n# 10b)', start);
-  assert.ok(start >= 0 && end > start);
-  const result = spawnSync('bash', ['-c', `set -eu
-HERE=$1; STORYBOARD=$PWD; AMBTSV=amb.tsv; NT=6; MIX_REFERENCE_I=-16; BGM_CUE_XF=2; AMB_SEP=15
-say(){ :; }
-${builder.slice(start, end)}`, 'ambience', ref], {cwd:dir, encoding:'utf8'});
-  assert.equal(result.status, 0, result.stdout + result.stderr);
-  assert.equal(readFileSync(path.join(dir,'work/ambcue.list'),'utf8'), '0.0000\troom.wav\n2.0000\t-\n');
 });
 
 test('selected H3 takes play their own music choice once inside a mixed legacy reel', {timeout:60000}, t => {

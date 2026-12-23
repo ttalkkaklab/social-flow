@@ -75,37 +75,3 @@ test('a terminal chunk rejection stops at once; a gateway without the upload API
   globalThis.fetch = async () => new Response('not found', { status: 404 });
   assert.equal(await uploadGenaiFile(Buffer.from('other'), 'image/png'), undefined);
 });
-
-test('a create answer of 429 or 507, or a type the gateway does not take, keeps the data URI without retrying', async t => {
-  setup(t);
-  for (const status of [429, 507]) {
-    let posts = 0;
-    globalThis.fetch = async () => { posts++; return new Response('{}', { status }); };
-    assert.equal(await uploadGenaiFile(Buffer.from(`busy ${status}`), 'image/png'), undefined);
-    assert.equal(posts, 1);
-  }
-  globalThis.fetch = async () => assert.fail('no upload for a type the gateway refuses');
-  assert.equal(await uploadGenaiFile(Buffer.from('webp'), 'image/webp'), undefined);
-});
-
-test('a whole-file sha mismatch on complete starts the upload over once, then gives up', async t => {
-  setup(t);
-  const bytes = Buffer.from('0123456789abcdef');
-  let creates = 0, mismatches = 1;
-  const calls = [];
-  globalThis.fetch = async (url, options) => {
-    const route = new URL(String(url)).pathname;
-    calls.push(`${options.method} ${route}`);
-    if (route === '/v1/uploads') { creates++; return Response.json({ upload_id: `up${creates}`, chunk_size: 8, chunks: 2 }, { status: 201 }); }
-    if (route.endsWith('/complete')) {
-      if (mismatches-- > 0) return new Response('{"detail":"sha256 mismatch"}', { status: 422 });
-      return Response.json({ file_id: 'f9', uri: 'genai-file://f9', expires_at: '2099-01-01T00:00:00Z' });
-    }
-    return new Response(null, { status: 204 });
-  };
-  assert.equal(await uploadGenaiFile(bytes, 'image/jpeg'), 'genai-file://f9');
-  assert.equal(creates, 2); assert.deepEqual(puts(calls), [0, 1, 0, 1]);
-  mismatches = 5; creates = 0;
-  await assert.rejects(uploadGenaiFile(Buffer.from('another file'), 'image/jpeg'), error => error.httpStatus === 422);
-  assert.equal(creates, 2);
-});

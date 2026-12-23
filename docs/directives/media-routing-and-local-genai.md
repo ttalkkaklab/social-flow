@@ -84,8 +84,7 @@ MSR renders a cut from subject and background images; any dialogue is written in
 prompt, and MSR's own speech-and-effects soundtrack is the cut's audio. A speaker's pinned
 voice sample is optional: when the speaker is subject 1 or 2 and the gateway accepts
 samples, the sample rides on that subject image; otherwise the prompt voices the speaker
-and the plan records a warning. A request that sends a sample to a gateway without sample
-support is a hard `msr_voice_unsupported` error. There is no external TTS lane for MSR,
+and the plan records a warning. There is no external TTS lane for MSR,
 so its lines get no per-line TTS: `speech_manage` plans and binds an MSR shot as `native`
 (line revisions, no line audio) and an edited line marks the clip stale (2026-10-31).
 A silent cut can use img2video. Following the current episode speech directive, supply inner thoughts with their exact words and private delivery on the generated video take and set the separate speech engine to `none`. Shot references follow the [current selection rules](storyboard-and-shot-video.md#shot-character-references-user-directive-2026-12-12).
@@ -102,9 +101,9 @@ prompt out as the model card does: reference descriptions first, then the action
 ## Voice-consistent video models only (user directive, 2026-10-31)
 
 Google Cloud Veo 3.1 is supported for non-speaking pictures and external voiceover (2026-11-21). LTX keeps its existing image, reference and supplied-audio routes. New providers declare operation and voice capabilities. Gemini Developer API Veo previews, the legacy `omni` engine and Seedance 1.x remain retired. The new `gemini-omni` adapter for Omni 1.2 Flash (2026-12-13) requires an explicit selection and has no voice input. Use [Gemini routing](../../skills/_shared/video-routing.md#gemini-omni-12-flash) only where direct Google requests are allowed. Every adapter in `server/src/video-registry.ts` declares a voice
-lane — `reference` (a pinned per-character voice sample: `astra_genai_msr`, `seedance_reference`,
-`fasth3_omni_reference`), `supplied` (the pinned TTS track drives the clip: the three
-audio2video adapters) or `none`. `video_plan` refuses `voice_lane_required` when a `none`
+lane, listed by `video_catalog` — `reference` (a pinned per-character voice sample),
+`conditional_reference` (the sample rides on a subject picture), `supplied` (a finished
+speech track drives the clip) or `none`. `video_plan` refuses `voice_lane_required` when a `none`
 adapter would speak, except when the adapter supports generated speech and the scene explicitly permits it.
 Omni voices all lines in the video, including narration and thoughts. A saved or override selection
 naming a retired engine reads `migration_required` in settings and fails `video_plan` with
@@ -132,7 +131,7 @@ is outside it. See `skills/storyboard/SKILL.md` §3.
 ### Scene music decisions (owner directive, 2026-12-06)
 
 Start with the dry scene. Spot only the changes in perspective or feeling that benefit
-from music. Leave room for speech and location sound. Follow the user's music provider.
+from music. Leave room for speech and location sound.
 An undecided story-first scene stays dry during production until spotted. A separate
 score or explicit dry decision rules out a scored H3 take. Bind the auditioned recording
 and place each beat against the observed action or spoken line. Compare music on/off in
@@ -165,7 +164,7 @@ result, the page and the sound compile say so until its entrance and release are
 the take, and `plays` shows the shots it opens and closes on with their sound and its fades.
 A brief with letters outside English reports `music_brief_language`. The spotting report
 states that new cues go to ACE whatever `models.music` holds. These report; none refuses. Record:
-[loop 050](../../docs/loops/050-sound-spotting-read-back/loop.md).
+[loop 050](https://github.com/ttalkkaklab/social-flow/blob/7b274f7a8ab181293ea4ac8e270985a04a6fed5b/docs/loops/050-sound-spotting-read-back/loop.md).
 
 ## Authored scene prompts (user directive, 2026-11-24; bounded edits 2026-11-25)
 
@@ -194,7 +193,7 @@ planner's own prompt carries and the author's leaves out, and white space an ada
 (`prompt_whitespace_normalized`). Camera direction is not read from an authored prompt for the
 plan's direction record. Cast, shots and lines stay on the board as the evidence for lengths,
 limits and attachment. See
-[scene prompt design](../../docs/research/2026-11-24-video-model-prompting/scene-prompt-design.md).
+[scene prompt design](https://github.com/ttalkkaklab/social-flow/blob/7b274f7a8ab181293ea4ac8e270985a04a6fed5b/docs/research/2026-11-24-video-model-prompting/scene-prompt-design.md).
 
 ## Prompt ownership and the engine interface (user directive, 2026-11-25)
 
@@ -229,7 +228,7 @@ from each registry entry.
 
 That the kept routes add no words is read from the gateway's source, and no render compared
 a plugin-written prompt with a gateway-written one. Record and evidence:
-[loop 036](../../docs/loops/036-prompt-ownership/loop.md).
+[loop 036](https://github.com/ttalkkaklab/social-flow/blob/7b274f7a8ab181293ea4ac8e270985a04a6fed5b/docs/loops/036-prompt-ownership/loop.md).
 
 ## GenAI through the common generation API (user directive, 2026-11-25)
 
@@ -274,7 +273,7 @@ the live character use the common modes `text2video`, `image2video`, `audio2vide
 the gateway refuses at submission what its backend does not take. Clips the retired per-shot
 route made keep their receipts and are still verified and assembled, each card counted as its
 own render. The LTX Desktop engine (`/v1/ltx/desktop/*`) is outside this change. Record and
-evidence: [loop 038](../../docs/loops/038-genai-common-api/loop.md).
+evidence: [loop 038](https://github.com/ttalkkaklab/social-flow/blob/7b274f7a8ab181293ea4ac8e270985a04a6fed5b/docs/loops/038-genai-common-api/loop.md).
 
 ## Per-model guidance at planning (user directive, 2026-11-25)
 
@@ -297,7 +296,7 @@ compared with the planner's own on the local FastH3 build before any compiler ch
 scene with two seeds each, the six-section form spoke both lines exactly twice and the planner's
 once, short of the rule set before the takes, so the planner's form stays. The ranges are the vendors' statements and no Seedance or hosted H3
 render was made. Record and evidence:
-[loop 037](../../docs/loops/037-model-prompt-guidance/loop.md).
+[loop 037](https://github.com/ttalkkaklab/social-flow/blob/7b274f7a8ab181293ea4ac8e270985a04a6fed5b/docs/loops/037-model-prompt-guidance/loop.md).
 
 ## English video prompts (user directive, 2026-10-31)
 
@@ -340,8 +339,7 @@ counts, never targets or gates. See `skills/storyboard/SKILL.md` §3 and `dialog
 For every storyboard or video request, establish the user's selected project directory first.
 Ask and wait if it is unclear. Record a new or moved directory with `project_manage select`.
 Require that directory's `project_manage status` to return `ready` before authoring or
-production, including resumed work. Fill missing choices once, including music and separate
-TTS (explicit none is valid), and preserve existing episode snapshots.
+production, including resumed work. Fill missing choices once and preserve existing episode snapshots.
 Use `skills/project-init/SKILL.md` for workspace initialization. Save SNS targets
 and connection records, genre, models, visual style, video ratio and format in
 `.social-flow/models.json`. Reuse these defaults for new episodes without repeated
@@ -369,12 +367,11 @@ is not a generated-image model call. See [image routing](../../skills/_shared/im
 **Directory model selection (user directive, 2026-11-21) supersedes automatic routing.**
 Once the working directory is known, follow `skills/_shared/model-settings.md`: ask
 for the video type first (drama, comedy, documentary, explainer and the researched
-catalog's other options), then the video model and its credentials. Ask next for the model
-that makes BGM and audience-only drones, risers and stingers. Use an exact catalog model and
-check its credentials, or save `models.music:{engine:"none"}` for existing music or no score.
-Then ask for the image model and credentials and whether separate TTS is needed.
-If yes, select its model and configure credentials;
-if no, save `models.speech:{engine:"none"}` and skip TTS setup. Save all choices
+catalog's other options), then the video model and its credentials. Next save
+`models.music:{engine:"ace"}` for new BGM and audience-only drones, risers and stingers, or
+`models.music:{engine:"none"}` for existing music or no score.
+Then ask for the image model and credentials and save `models.speech:{engine:"none"}`
+for native episode speech. Save all choices
 in `.social-flow/models.json`, and use
 those settings for subsequent episodes until the user explicitly requests a change.
 Host-first is an initial recommendation, not a reason to replace a saved choice.

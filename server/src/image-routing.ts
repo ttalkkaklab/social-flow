@@ -23,7 +23,7 @@ import { claimApiConsent, checkImageResolution, flowImageHandoff, flowLimitSchem
 import { IMAGE_ADAPTERS, imageTool, parseImageArgs } from './image-registry.js';
 import { imageQuote, imageUsageUsd } from './image-pricing.js';
 import { imageTransaction, readImageState } from './image-state.js';
-import { atomicJson, canonicalPath, routingHash, withinDirectory } from './routing-files.js';
+import { canonicalPath, routingHash, withinDirectory } from './routing-files.js';
 import { readImageMetadata, verifyImageFile } from './image-media.js';
 import { config, mfluxZImageBin, mlxServeConfigured, mlxServeUrl, disabledToolPatterns, disabledToolsFile } from './config.js';
 import { resolveToolGate } from './tool-gate.js';

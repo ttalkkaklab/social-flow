@@ -26,6 +26,7 @@
 - [Scenes by story, parts by model call (user directive, 2026-12-03)](#scenes-by-story-parts-by-model-call-user-directive-2026-12-03)
 - [Gateway H3 shot pictures (owner directive, 2026-12-04)](#gateway-h3-shot-pictures-owner-directive-2026-12-04)
 - [What a scene take must keep (user directive, 2026-12-03)](#what-a-scene-take-must-keep-user-directive-2026-12-03)
+- [Total duration paces action, no per-action timestamps (owner directive, 2026-12-17)](#total-duration-paces-action-no-per-action-timestamps-owner-directive-2026-12-17)
 
 ## Paired H3 camera setups (2026-12-13)
 
@@ -61,8 +62,7 @@ a model call: the thirteen story scenes of `ep03-sixth-red-dot` showed as thirty
 nine icons on a scene band described a call or a shot. A board raised with
 `story_scene {shotVideoVersion: 1, scenes: []}` carries `STORY.shotVideoVersion` and works as a set
 does. A scene is one place, one stretch of time and one event. A shot is one uninterrupted camera run
-with its own camera work, pictures, prompt and model call. Other boards keep the scene contract below,
-and a new board starts on it until a pilot has been rendered.
+with its own camera work, pictures, prompt and model call. Other boards keep the scene contract below.
 
 The scene keeps what its shots share: place, time, event, the speakers and their reference pictures,
 the render mode, the exit transition, music and audience sound, the picture beats, the axis,
@@ -177,7 +177,7 @@ and refuses to write it. These checks read the board and the request. The first 
 shot-video board were rendered on a bench copy on 2026-12-12: in each the shot's action filled the
 5.17 seconds and its line was spoken once; two takes measure nothing. On boards without the marker the signed direction, review
 revisions, write findings and replayed plan ids were compared with the previous build and did not
-differ. See [loop 051](../../docs/loops/051-shot-video/loop.md).
+differ. See [loop 051](https://github.com/ttalkkaklab/social-flow/blob/7b274f7a8ab181293ea4ac8e270985a04a6fed5b/docs/loops/051-shot-video/loop.md).
 
 ## Action exchanges (user directive, 2026-12-10)
 
@@ -211,7 +211,7 @@ phase in that shot or name its picture there (`action_picture_unrecorded`, `acti
 whole. `storyboard_read.actionCoverage` and the plan's `actionReferenceCoverage.exchanges` list
 the shot and picture of every phase. These checks read the inputs; whether a model follows the
 pictures is not measured. See [fight staging](../../skills/storyboard/references/action-direction.md#stage-a-fictional-fight)
-and [loop 050](../../docs/loops/050-action-exchanges/loop.md).
+and [loop 050](https://github.com/ttalkkaklab/social-flow/blob/7b274f7a8ab181293ea4ac8e270985a04a6fed5b/docs/loops/050-action-exchanges/loop.md).
 
 ## Blender animatic after shot direction (owner directive, 2026-12-09; stills for held cameras 2026-12-09)
 
@@ -256,12 +256,10 @@ inspect the sequence rather than imposing shot-size quotas. Preserve the axis, e
 story order, acting and line IDs.
 Follow `skills/storyboard/references/dialogue-coverage.md`.
 
-Silent and inner-thought shots use image2video rather than MSR. Mark thoughts as
-`voiceover` attributed to the thinking character, generate pinned-voice TTS, measure
-and compose it with the shot's action, lead-in and tail-out, then plan the full video
-coverage. Keep mouths closed and use the composed TTS as assembly audio. Split mixed
-physical/inner speech before generation. Missing TTS setup is reported, never replaced
-with native MSR thoughts. Existing usable clips do not require regeneration.
+Silent shots use image2video rather than MSR. Mark a thought as `voiceover` attributed
+to the thinking character, keep mouths closed and put its exact words and private delivery
+in the native-soundtrack request. Split mixed physical/inner speech when the selected
+operation cannot voice both. Existing usable clips do not require regeneration.
 
 ## One storyboard template (user directive, 2026-10-31)
 
@@ -275,7 +273,7 @@ episode. `storyboard-html.js` copies it with its helpers, keeping only `<title>`
 Once the scenario is settled, the storyboard's first step writes only the story, one layer at a
 time: `story_sequence` → `story_scene` → `story_shot` (one sentence per shot). No image, speech,
 prompt, camera or dialogue work happens in it. The second step sets each shot's characters with
-`shot_characters` (at most two, or none), then each character's lines with `shot_dialogue`. The
+`shot_characters` (at most four, or none), then each character's lines with `shot_dialogue`. The
 scene owns the production route (`storyboard_scene.scenes[].render`), shown on its heading. The
 third step sets the shot attributes the review shows with `shot_icons`: size,
 angle, camera move and frame plan. Omit depth by default on live-action shots. Specify it only when the viewer must discover a cue through selective focus, read several planes together or follow a focus change. Use `next` for separately assembled cards. Inside a generated take the incoming shot’s `transitionCue` directs the video model. The scene’s `exitTransition` directs the editor once after the last part. The generation icon names the primary input (T2V, I2V, A2V or V2V). A saved LTX request can also show MSR conditioning in its details. Each tool refuses a layer
@@ -319,7 +317,7 @@ into `visual.locationFrame.check`. `location_set_recommended`, `location_panel_m
 `guide_cast_outside` and `composition_off_guide` report; none refuses. The score reads layout, not likeness or people,
 so check the people on the overlay. See
 [location assets](../../skills/storyboard/references/location-assets.md) and the pilot in
-[loop 044](../../docs/loops/044-location-composition/loop.md).
+[loop 044](https://github.com/ttalkkaklab/social-flow/blob/7b274f7a8ab181293ea4ac8e270985a04a6fed5b/docs/loops/044-location-composition/loop.md).
 
 ## Camera moves reach the video (user directive, 2026-11-21)
 
@@ -332,8 +330,8 @@ cafe doorway shifts left in the footage. On the GenAI image and MSR lanes, which
 audio-to-video lane takes 5,000, and its prompts were rewritten by hand all the same). So
 `video_plan` compiles the board prompt to the adapter's limit, leaving out design notes, the
 beats' acting fields and then expressions before the camera, action or lines; beats say an
-action once and drop voice direction a model does not voice. A hand-written prompt saved on the board that drops or
-locks the board's move is named (`camera_move_missing`, `camera_move_contradicted`); `shot_icons`
+action once and drop voice direction a model does not voice. An action or landing that contradicts
+the board's move is named (`camera_move_contradicted`); `shot_icons`
 names video shots left with no move (`camera_move_unset`) and a call that holds every video shot
 it sets; board writes count unchosen moves. Each of these reports; none refuses, and no share of
 moving shots is asked for. These observations cover two clips. See

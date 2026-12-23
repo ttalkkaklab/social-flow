@@ -29,7 +29,6 @@ export const characterPanelSchema = z.object({
     .describe('Extra things to keep out, added to the view\'s default negative prompt, e.g. beard'),
   reserveUsd: z.number().finite().nonnegative().optional(),
 }).strict();
-export type CharacterPanelInput = z.infer<typeof characterPanelSchema>;
 
 // character-panels.md: 1:1 face with the head at 60-75 % of the height; 2:3 headless body panels at 80-90 %.
 const FRAMING = {

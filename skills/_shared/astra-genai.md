@@ -55,8 +55,7 @@ submission, before a job is reserved. This runs the distilled MSR IC-LoRA path; 
 dropped. When the backend takes voice samples, subject 1 and
 subject 2 can each carry an `audioPath` or `audioUri`. Put the spoken words in
 the prompt. Each sample conditions the voice for its own subject. The opening
-image stays in the top-level `imagePath` or `imageUri`. Thoughts and voiceover
-use timed external TTS. `generateAudio:false` strips the generated soundtrack.
+image stays in the top-level `imagePath` or `imageUri`. `generateAudio:false` strips the generated soundtrack.
 
 T2V and I2V accept `numFrames` (25..361, 8k+1) or whole-second `duration`.
 Omit both for automatic length without an end image or subject references.
@@ -284,8 +283,7 @@ audio.
 **LTX project default (2026-10-30, user directive).** Choosing LTX at project setup
 saves `{engine:"astra-genai", model:"ltx-2.5-22b-distilled", operation:"reference",
 resolution:"1024x576"}` (16:9; `576x1024` for 9:16). The larger `1280x736` / `736x1280` is an
-explicit episode or shot override; see [model settings](model-settings.md) for the LTX grid and
-the H3 step budget at that size. `video_plan` uses the saved
+explicit episode or shot override; see [model settings](model-settings.md) for the LTX grid. `video_plan` uses the saved
 `operation` for physical dialogue when a call names none. Silent shots can use image-to-video. For a voiced thought, keep the exact words and private delivery on a native-soundtrack take. If the selected operation cannot perform that line, report the unsupported operation. A shot keeps the lines
 spoken in its view and one MSR render binds up to two pinned voices; set each camera setup's size and angle. A direct "LTX로 만들어줘"
 physical-dialogue request means `astra_genai_msr` with the character image, the dialogue in the prompt

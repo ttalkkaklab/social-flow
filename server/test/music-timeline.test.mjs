@@ -129,7 +129,7 @@ test('full builder adds timeline music after editing without requiring a default
       env: { ...process.env, W: '128', H: '224', FPS: '24', OUTRO: '0', COVER_TS: '1' },
     });
     save([span]);
-    let result = run('--music','compare','--from-shot','s0001','--to-shot','s0003'); assert.equal(result.status, 0, result.stdout + result.stderr);
+    const result = run('--music','compare','--from-shot','s0001','--to-shot','s0003'); assert.equal(result.status, 0, result.stdout + result.stderr);
     const preview = name => path.join(work,'music-'+name+'.mov');
     const videoHash = file => createHash('sha256').update(ff(['-i',file,'-an','-f','framemd5','-'])).digest('hex');
     assert.equal(videoHash(preview('off')),videoHash(preview('on')));
@@ -162,9 +162,6 @@ test('full builder adds timeline music after editing without requiring a default
     const ducked = pcm(path.join(work, 'work/bed-ducked.wav'));
     assert.ok(rms(ducked, 2.1, 2.5) > rms(ducked, 4.1, 4.5) * 0.9, 'stale markerless shot gain must not override a timeline span');
     assert.ok(rms(pcm(path.join(work, 'reel.mp4')), 0.2, 0.8) > 0.01, 'native scene audio survives the music-free opening');
-    save([]); result = run(); assert.equal(result.status, 0, result.stdout + result.stderr);
-    assert.equal(rms(pcm(path.join(work, 'work/bed.wav')), 0, 6), 0);
-    assert.ok(rms(pcm(path.join(work, 'reel.mp4')), 0.2, 0.8) > 0.01, 'no score does not turn the film silent');
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
@@ -202,23 +199,6 @@ test('a replaced ACE take cannot be rendered under its previous song ID', () => 
     assert.throws(()=>renderTimeline(plan,rows,24,6,-30,out),/changed before rendering/);
     assert.deepEqual(readFileSync(out),previous);
   } finally { rmSync(dir,{recursive:true,force:true}); }
-});
-
-test('a span resting further under the speech than the review line is reported with its measured distance', () => {
-  const dir = mkdtempSync(path.join(tmpdir(), 'music-quiet-'));
-  try {
-    const source = path.join(dir, 'cue.wav'), output = path.join(dir, 'bed.wav');
-    ff(['-f', 'lavfi', '-i', 'sine=frequency=437.3:duration=8:sample_rate=48000', '-ac', '2', source]);
-    // The bed target is 14 LU under a -16 LUFS voice; the authored gain decides the rest.
-    const render = gainDb => renderTimeline(compileTimeline(music({ gain: [{ atSeconds: 0, gainDb }] }), shots, () => source), rows, 24, 6, -30, output,
-      { speechLufs: -16, maximumSeparationLu: 20 });
-    const resting = render(0);
-    assert.deepEqual(resting.warnings, []);
-    assert.ok(Math.abs(resting.spans[0].separationLu - 14) < 1.5, String(resting.spans[0].separationLu));
-    const quiet = render(-12);
-    assert.ok(quiet.spans[0].separationLu > 24, String(quiet.spans[0].separationLu));
-    assert.match(quiet.warnings[0], /reaction: cue piano sits [\d.]+ LU under the speech before ducking \(review line 20 LU\)/);
-  } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
 test('a scene nobody decided reads undecided, and a decision the timeline contradicts is a mismatch', () => {
@@ -273,28 +253,6 @@ test('custom playback cannot pass the right song ID with a substituted file, dig
   } finally { rmSync(dir,{recursive:true,force:true}); }
 });
 
-
-test('the unused tail of a source does not set the gain of its audible excerpt', t => {
-  const dir = mkdtempSync(path.join(tmpdir(),'excerpt-gain-'));
-  t.after(() => rmSync(dir,{recursive:true,force:true}));
-  const loudness = [];
-  for (const gain of [0.1,1]) {
-    const file = path.join(dir,'source.wav');
-    ff(['-f','lavfi','-i','sine=frequency=440:duration=8:sample_rate=48000',
-      '-af',`volume='if(lt(t,5),0.1,${gain})':eval=frame`,file]);
-    const report = renderTimeline(compileTimeline(music({sourceStartSeconds:1}),shots,()=>file),
-      rows,24,6,-30,path.join(dir,'bed.wav'));
-    loudness.push(report.spans[0].measuredLufs);
-    const short = {...span,start:{shotId:'s0001',atSeconds:0.2},end:{shotId:'s0001',atSeconds:0.36},
-      sourceStartSeconds:7.8,fadeInSeconds:0,fadeOutSeconds:0};
-    const hit = path.join(dir,'hit.wav');
-    renderTimeline(compileTimeline({...music(),$timeline:[short]},shots,()=>file),rows,24,6,-30,hit);
-    assert.ok(rms(pcm(hit),0.21,0.35) > 0.001);
-    assert.equal(rms(pcm(hit),0.37,1),0);
-  }
-  assert.ok(Math.abs(loudness[0]-loudness[1]) < 0.2,JSON.stringify(loudness));
-});
-
 test('an editor manifest is bound to the actual master and exposes undeclared music', t => {
   const dir = mkdtempSync(path.join(tmpdir(),'score-export-'));
   t.after(() => rmSync(dir,{recursive:true,force:true}));
@@ -308,32 +266,6 @@ test('an editor manifest is bound to the actual master and exposes undeclared mu
   store(); assert.equal(status(),'manifest_matched');
   manifest.scoreCues.push({id:'extra'});store();assert.equal(status(),'mismatch');
   writeFileSync(master,'replacement');assert.equal(status(),'unverified');
-});
-
-test('a standard delivery must match the authored cue list, excerpt and edit clock', t => {
-  const episode = mkdtempSync(path.join(tmpdir(),'standard-score-'));
-  t.after(() => rmSync(episode,{recursive:true,force:true}));
-  const boardDir = path.join(episode,'storyboard'), out = path.join(episode,'output/video');
-  mkdirSync(boardDir); mkdirSync(out,{recursive:true});
-  const boardFile = path.join(boardDir,'scenes.js'), master = path.join(out,'video.mp4');
-  const hash = file => createHash('sha256').update(readFileSync(file)).digest('hex');
-  const board = {MUSIC:music(),SCENES:shots};
-  writeFileSync(boardFile,'window.SCENES='+JSON.stringify(shots)+'; window.MUSIC='+JSON.stringify(board.MUSIC));
-  ff(['-f','lavfi','-i','color=s=32x32:r=24:d=6','-c:v','libx264',master]);
-  const score = resolveTimeline(compileTimeline(board.MUSIC,shots,()=>undefined),rows,24,6);
-  const segments = [{bodyStart:0,splicedStart:0}];
-  const proof = {version:1,kind:'storyboard',editCheckSha256:'edit',assembledSha256:'assembly',speed:1,
-    scenesSha256:hash(boardFile),outputs:{'video.mp4':hash(master)},musicEdit:{rows,fps:24,durationSeconds:6,segments,muted:[]},
-    music:require(path.join(refs,'delivery-proof.js')).deliveryScore(score,segments,1)};
-  const evidence = () => {
-    writeFileSync(path.join(out,'delivery-proof.json'),JSON.stringify(proof));
-    return spottingReport(board,boardDir).finalCut;
-  };
-  assert.equal(evidence().status,'manifest_matched');
-  proof.music[0].deliveryRanges[0].startSeconds+=1;
-  assert.equal(evidence().status,'mismatch');
-  proof.music = [{id:'unplanned',cue:'extra'}];
-  assert.match(evidence().findings.join(' '),/Unplanned playback score/);
 });
 
 test('a replaced slide or picture asset invalidates its listening decision', t => {

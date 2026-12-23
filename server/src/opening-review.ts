@@ -7,7 +7,6 @@ import lockfile from 'proper-lockfile';
 import { z } from 'zod';
 import { evaluateWindowScript } from './scenes-vm.js';
 import { validateSpeechAlignment, validateSpeechAudio } from './tts-audio.js';
-import type { Alignment } from './sentence-spacing.js';
 
 const load = nodeModule.createRequire(import.meta.url);
 export type HookPractice = { id: string; en: string; ko: string; synopsis: string; storyboard: string };
@@ -247,7 +246,7 @@ function alignedLine(line: Obj, directory: string) {
     const bytes = readFileSync(wav);
     if (createHash('sha256').update(bytes).digest('hex') !== audio.sha256) return;
     const duration = validateSpeechAudio(bytes,'wav'), document = JSON.parse(readFileSync(sidecar,'utf8'));
-    const alignment = document.alignment as Alignment | undefined;
+    const alignment = document.alignment as { characters: string[]; character_start_times_seconds: number[]; character_end_times_seconds: number[] } | undefined;
     if (!alignment || alignment.characters.join('') !== line.tts) return;
     validateSpeechAlignment(alignment,duration);
     return {duration,alignment};

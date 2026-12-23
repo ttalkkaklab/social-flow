@@ -49,7 +49,7 @@ const PAGES = 'skills/generate-cut-videos/references/';
 const pages: Partial<Record<SceneWriter, string>> = {
   omni: 'prompt-gemini-omni.md', hostedH3: 'prompt-h3.md', fastH3: 'prompt-h3.md', gatewayH3: 'prompt-h3.md', msr: 'prompt-ltx-msr.md', seedance: 'prompt-seedance.md', muse: 'prompt-muse.md', wan: 'prompt-wan.md', kling: 'prompt-kling.md',
 };
-// Figures and their sources: docs/research/2026-11-25-reference-limits.
+// Figures and their sources: 7b274f7a:docs/research/2026-11-25-reference-limits.
 const seedance20: RecommendedRanges = {people: 4, assets: 5, source: 'Dreamina Seedance 2.0 series prompt guide'};
 const seedance25: RecommendedRanges = {people: 8, voices: 5, voiceSeconds: [5, 10], source: 'Seedance 2.5 prompt guide'};
 const fastH3: RecommendedRanges = {frames: 345, source: 'MiniMax-H3 reference pipeline, 5 to 15 seconds at 24 fps'};

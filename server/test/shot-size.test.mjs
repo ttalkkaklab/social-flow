@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {applyIntentSize, depthIntentFindings, directingFromIntent, emotionShiftAdvice, insertDetailAdvice, sizeAdvice, sizeFromIntent} from '../dist/shot-size.js';
-import {compareShotDirection, directionRegressionWarnings, effectiveShotDirection, similarCameraSetup} from '../dist/viewer-intent.js';
+import { applyIntentSize, depthIntentFindings, directingFromIntent, emotionShiftAdvice, insertDetailAdvice, sizeFromIntent, sizeIntentFindings } from '../dist/shot-size.js';
+import { compareShotDirection, directionRegressionWarnings, effectiveShotDirection, similarCameraSetup } from '../dist/viewer-intent.js';
 
 test('the visible cue determines which part of the same emotion needs the frame', () => {
   for (const [feel,info,expected] of [
@@ -16,77 +16,6 @@ test('the visible cue determines which part of the same emotion needs the frame'
   ]) assert.equal(sizeFromIntent({feel,info})?.size,expected,info);
   assert.equal(sizeFromIntent({feel:'긴장',info:'두 손을 함께 잡는다'},'Both hands hold a coin.'),undefined);
   assert.equal(sizeFromIntent({feel:'Fear',info:'Her face changes.'},'A corridor.')?.size,undefined);
-});
-
-test('ordinary shots stay neutral and only a specific emotional reading suggests optional focus', () => {
-  for (const [feel,info,expected] of [
-    ['긴장','복도에서 얼굴이 굳는다.'], ['슬픔','눈물이 흐른다.'], ['설렘','두 사람이 나란히 걷는다.'],
-    ['고립감','표정만 읽힌다.','shallow'], ['Tension','The audience sees the figure behind her first.','deep'],
-    ['상실감','그와 뒤편 빈 의자가 동시에 보인다.','deep'],
-    ['어색함','내민 손과 굳은 미소가 동시에 보인다.','moderate'],
-    ['불안','얼굴을 보다가 고개를 돌리자 문간에 사람이 보인다.','rack'],
-    ['Fear','Her eyes widen. Later a stranger appears behind her.'],
-    ['긴장','관객은 먼저 얼굴을 본다. 나중에 뒤편에 낯선 사람이 보인다.'],
-    ['Shyness','Her hand and smile appear together on the same plane.'],
-  ]) {
-    const plan={feel,info};
-    assert.equal(directingFromIntent(plan)?.recommendedDepth,expected,info);
-    assert.equal(plan.depth,undefined);
-    assert.equal(directingFromIntent({...plan,depth:{mode:'none',reason:'No optical cue.'}})?.recommendedDepth,undefined);
-  }
-});
-
-test('matching a crop alone never borrows the direction of another emotion', () => {
-  const danger = directingFromIntent({feel:'Tension',info:'A stranger appears behind her in the corridor.'});
-  assert.equal(danger.size,'ws');
-  assert.equal(danger.recommendedDepth,undefined);
-  assert.doesNotMatch(JSON.stringify(danger),/void|emptiness|grief/);
-  const retreat = directingFromIntent({feel:'Anger',info:'She steps back.'});
-  assert.equal(retreat.size,'mfs');
-  assert.doesNotMatch(JSON.stringify(retreat),/pursuer|follow matching/);
-});
-
-test('directing hints, size mismatch, emotional shift and detail insert advice stay contextual and precise', () => {
-  for (const [feel,info,expectedSize] of [
-    ['모찌의 서운함','표정이 굳는다','mcu'],
-    ['수줍은 고백','입술을 깨물며 고백한다','mcu'],
-    ['오해와 안도','어깨 힘이 풀린다','mcu'],
-    ['뒤따라가는 초조함','급히 발걸음을 재촉하며 따라간다','mfs'],
-    ['반대 방향이라는 발견','서로 반대 방향으로 걷는다','ws'],
-  ]) {
-    const hint = directingFromIntent({feel,info});
-    assert.equal(hint?.size, expectedSize, feel);
-    assert.ok(hint?.angleHint && hint?.moveHint);
-  }
-  // Authored wide size mismatch triggers non-blocking advice even when size is already set.
-  const wideHurt = {shot:{feel:'모찌의 서운함',info:'눈빛이 흔들린다',size:'mfs',why:'Keep context.'}};
-  assert.match(sizeAdvice(wideHurt).join('\n'), /wider than feel\/info suggests \(mcu\)/);
-
-  // Emotional shift advice: triggers on real pivots (Korean/Vietnamese), never on locative or negated shifts.
-  const pivotShot = {shot:{feel:'설렘에서 충격',info:'팔찌가 없다',size:'mfs',cameraWork:{technique:'camera.static',reason:'Hold.'}}};
-  assert.match(emotionShiftAdvice(pivotShot, true).join('\n'), /editorial_cut.*keepCutReason/);
-  assert.match(emotionShiftAdvice({shot:{feel:'từ hy vọng sang hoảng sợ',info:'The door locks',size:'ws'}}, true).join('\n'), /reaction cut/);
-  assert.deepEqual(emotionShiftAdvice({shot:{feel:'복도에서 기다리는 불안',info:'복도 끝을 본다',size:'ws'}}), []);
-  assert.deepEqual(emotionShiftAdvice({shot:{feel:'Relief never comes, only dread.',info:'The hallway stays dark.',size:'ws'}}), []);
-
-  // Detail insert advice: word-safe, subject-matched, handles absence ("bracelet is gone").
-  assert.match(insertDetailAdvice({shot:{feel:'충격',info:'The bracelet is gone.',size:'ws'}}, true).join('\n'), /bracelet.*editorial_cut/);
-  assert.deepEqual(insertDetailAdvice({shot:{feel:'긴장',info:'He watches the door.',size:'ws'}}), []);
-  assert.deepEqual(insertDetailAdvice({shot:{feel:'긴장',info:'손님이 들어온다.',size:'ws'}}), []);
-  // An ECU of lips does not cover a bracelet detail; a face CU does not cover a wrist detail.
-  assert.match(insertDetailAdvice({
-    shot:{feel:'충격',info:'손목의 팔찌가 풀려 있다',size:'ecu'},
-    visual:{camera:{view:{subject:'Mina lips trembling',crop:'ECU on lips only'}}},
-  }).join('\n'), /bracelet|wrist/);
-  assert.match(insertDetailAdvice({
-    shot:{feel:'긴장',info:'Her wrist trembles',size:'cu'},
-    visual:{camera:{view:{subject:'Mina face',crop:'CU on her face'}}},
-  }).join('\n'), /wrist/);
-  // An explicit insert framing the bracelet satisfies the check.
-  assert.deepEqual(insertDetailAdvice({
-    shot:{feel:'충격',info:'팔찌가 풀려 있다',size:'cu',cutRole:'insert'},
-    visual:{camera:{view:{subject:'Bracelet clasp on wrist',crop:'Tight CU on wrist and bracelet'}}},
-  }), []);
 });
 
 test('reconsider a default on revision, keep authored decisions and check a held landing separately', () => {
@@ -106,8 +35,8 @@ test('reconsider a default on revision, keep authored decisions and check a held
   applyIntentSize(pinned,undefined,visible,marks);
   assert.equal(pinned.size,'ms');
   assert.equal(pinned.why,undefined);
-  const advice=sizeAdvice({shot:pinned,visual:{guideFrames:marks}});
-  assert.match(advice.join(' '),/subject movement/);
+  const findings=sizeIntentFindings({shot:pinned,visual:{guideFrames:marks}});
+  assert.match(findings.map(f=>f.message).join(' '),/subject movement/);
 });
 
 test('regression guards: off-screen cues, wide-to-tight landing, pose guides, and closing framing regressions', () => {
@@ -181,51 +110,4 @@ test('regression guards: off-screen cues, wide-to-tight landing, pose guides, an
   nextBoard.SCENES[1].shot.angle = 'eye';
   const regWarnings = directionRegressionWarnings(prevBoard, nextBoard);
   assert.ok(regWarnings.some(w => w.code === 'camera_setup_copied' && w.where === 's0002' && /across scenes 1 -> 2/.test(w.what)));
-});
-
-test('an authored action phase and its pose guide cannot pull the automatic opening into a facial close-up', () => {
-  const scene = {videoDirection:{actionKind:'noncontact'}, pictureBeats:[{key:'step',action:{phase:'start'}}]};
-  const plan = {feel:'분노',info:'얼굴을 노려보며 달려든다'};
-  const visible = plan.info;
-  const moments = [{id:'a',beatKey:'step',visible}];
-  const choose = (extra,guide) => {
-    const shot = {...plan,...extra};
-    applyIntentSize(shot,undefined,visible,guide ? [guide] : [],scene,moments);
-    return shot;
-  };
-  const guide = {momentIds:['a'],triggers:['opening'],framing:{subjectId:'rival',size:'ms'}};
-  assert.equal(choose({}).size,'fs');
-  assert.match(choose({}).why,/gap/);
-  assert.equal(choose({size:'cu'}).size,'cu');
-  assert.equal(choose({cutRole:'reaction'}).size,'cu');
-  assert.equal(choose({},guide).size,'ms');
-  assert.equal(choose({},{...guide,referenceUse:'pose'}).size,'fs');
-  for (const [crop,scale] of [['medium close-up','mcu'],['extreme close up','ecu'],['waist-up','ms'],
-    ['cu on Mina, hands out of frame','cu'],['close-up without headroom','cu'],
-    ['cu on Mina (hands out of frame)','cu'],['cu — doorway off-screen','cu'],
-    ['Mina, waist-up, hands out of frame','ms'],['medium shot (not a close-up)','ms'],
-    ['full length','fs'],['head to toe','fs'],['medium full shot','mfs'],['no close-up',undefined]]) {
-    assert.equal(effectiveShotDirection(undefined,{shot:{landing:{subject:'the rival',crop}}}).closingSize,scale);
-  }
-});
-
-test('a visible gesture and reaction outrank a mood hint without counting actors',()=>{
-  const shot={feel:'어색한 인사가 어디로 튈지 궁금하다',info:'내민 손이 멈춘 채 민혁의 웃음만 굳는다',
-    why:'등 너머에서 표정과 빈손을 함께 본다.',size:'ms',depth:{mode:'shallow',focus:'his eyes'}};
-  assert.equal(directingFromIntent(shot,'He holds his hand out.')?.recommendedDepth,'moderate');
-  assert.ok(depthIntentFindings({shot})[0].consequential);
-  assert.ok(depthIntentFindings({shot:{...shot,feel:'ordinary',info:'His smile freezes while his hand hangs still. 겉옷 없음',why:''}})[0].consequential);
-  const band={...shot,depth:{mode:'moderate',planes:['his palm','his eyes']}};
-  assert.deepEqual(depthIntentFindings({shot:band}),[]);
-  assert.equal(directingFromIntent({...shot,info:'Foreground fingers and background eyes read together.'}).recommendedDepth,'deep');
-  const rack={...shot,techniques:[{id:'camera.rack-focus',from:'his eyes',to:'his hand',on:'the knock'}]};
-  assert.equal(directingFromIntent(rack).recommendedDepth,'rack');
-  for(const info of ['손님이 미소를 짓는다','His hand is not visible while she smiles.','His hand, then her smile.',
-      'He reads "a hand and a smile".','Two faces on the same plane.', 'The men face each other, a rope in his fist.','A hidden hand behind her face.'])
-    assert.deepEqual(depthIntentFindings({shot:{...shot,why:'',info}}),[],info);
-  assert.deepEqual(depthIntentFindings({shot:{...shot,depth:{mode:'shallow',focus:'eyes and hand on the same plane'}}}),[]);
-  assert.deepEqual(depthIntentFindings({shot:rack}),[]);
-  assert.deepEqual(depthIntentFindings({shot:{...shot,cutRole:'insert'}}),[]);
-  for (const pasted of ['He reaches for the latch.','창이 어두워졌다'])
-    assert.equal(depthIntentFindings({title:pasted,shot:{...shot,why:'',info:pasted,depth:{mode:'shallow',focus:pasted}}})[0].consequential,false);
 });

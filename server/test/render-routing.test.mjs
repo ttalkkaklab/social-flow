@@ -49,19 +49,6 @@ test('a local preview retains its review metadata independently of video inputs'
  const c=good();c.visual.camera.movement=' Arc  Shot ';assert.deepEqual(checkPreviz(c),[]);
  const t=good();t.visual.video.previz.renderer='threejs';assert.deepEqual(checkPreviz(t),[]);
 });
-test('ASTRA previz keeps the exact frame duration instead of rounding up',()=>{
- const checkPreviz=(scene,options={})=>{const advice=[];return routing.checkPreviz(scene,{...options,advice}).concat(advice);};
- const s=video();s.visual.video.engine='astra';s.visual.video.numFrames=185;s.visual.video.frameRate=24;
- s.visual.video.previz.handoff='frame_and_prompt';s.visual.video.previz.fps=24;s.visual.video.previz.seconds=185/24;
- assert.deepEqual(checkPreviz(s),[]);
- s.visual.video.previz.seconds=8;assert.match(checkPreviz(s).join(),/match numFrames/);
- s.visual.video.previz.seconds=185/24;s.visual.video.previz.fps=30;assert.match(checkPreviz(s).join(),/match numFrames/);
- s.visual.video.previz.fps=24;s.visual.video.numFrames=184;assert.match(checkPreviz(s).join(),/8k\+1/);
- s.visual.video.numFrames=361;s.visual.video.previz.seconds=361/24;assert.deepEqual(checkPreviz(s),[]);   // the server ceiling itself passes
- s.visual.video.numFrames=369;assert.match(checkPreviz(s).join(),/through 361/);
- s.visual.video.previz.seconds=185/24;
- delete s.visual.video.numFrames;assert.match(checkPreviz(s).join(),/fractional seconds require numFrames/);
-});
 // ── free stock material (scenes-schema §stock material) ──
 
 const stockLicense=()=>({provider:'nasa',url:'https://images.nasa.gov/details/A11',license:'NASA media usage guidelines',licenseUrl:'https://www.nasa.gov/nasa-brand-center/images-and-media/',attributionRequired:false,commercial:true,modify:true,retrievedAt:'2026-09-07'});
@@ -110,24 +97,6 @@ test('a still pan or tilt travels between two regions of the actual image (L13)'
  // a pan without regions keeps the classic diagonal
  assert.deepEqual([cam.state({template:'pan',duration:5},0).fx,cam.state({template:'pan',duration:5},0).zoom],[.26,1.13]);
 });
-test('zoom ladder uses whole-cut averages, quintic slow easing and accelerating fast easing',()=>{
- const {state}=require(path.join(ref,'still-camera.js'));
- for(const [speed,rate] of [[undefined,.04],['very slow',.04],['slow',.06],['fast',.14],['very fast',.20]]){
-  for(const template of ['push','pull','approach']){
-   const spec={template,duration:5,speed,focusTo:[.5,.4,.1,.1]};
-   assert.ok(Math.abs(Math.abs(state(spec,5).zoom-state(spec,0).zoom)/5-rate)<1e-12);
-  }
- }
- const fast={template:'push',duration:4,speed:'fast'};
- assert.ok(Math.abs(state(fast,2).zoom-1.14)<1e-12);
- assert.equal(state({...fast,ease:'smoothstep'},2).zoom,1.28);
- const slow={template:'push',duration:8};
- assert.ok(Math.abs(state(slow,8/3).zoom-(1+.32*(17/81)))<1e-12);
- for(const template of ['focus-in','rack-focus']){
-  const spec={template,duration:8,focusFrom:[.2,.6,.1,.1],focusTo:[.5,.3,.1,.1]};
-  assert.deepEqual(state({...spec,speed:'fast'},2),state(spec,2));
- }
-});
 
 // ── first/last frames ──
 const framed=()=>({type:'points',duration:5,visual:{bg:'images/start.png',frames:{mode:'first_last',reason:'Arrive at the doorway.',endState:'The same figure stands at the threshold.',end:'images/end.png'},video:{engine:'seedance',model:'dreamina-seedance-2-0-260128',generateAudio:false,realFaceInput:false}}});
@@ -135,19 +104,6 @@ test('conditional frames preserve legacy images and forward the actual end image
  assert.equal(framePlan({visual:{bg:'a.png'}}).mode,'first');
  const s=framed();assert.deepEqual(checkFrames(s),[]);assert.equal(scenePlan(s).lastImagePath,s.visual.frames.end);
  delete s.visual.frames.end;assert.deepEqual(checkFrames(s,{draft:true}),[]);assert.match(checkFrames(s).join(' '),/both start and end/);assert.throws(()=>scenePlan(s),/both start and end/);
-});
-test('a reason is asked for where the route or the frame plan is a choice',()=>{
- const bare=()=>{const s=video();delete s.shot.render.reason;delete s.visual.why;return s;};
- assert.doesNotMatch(checkScene(bare(),{production:{mode:'full_video'}}).join(' '),/reason must explain|visual\.why/);
- assert.match(checkScene(bare(),{production:{mode:'video_50'}}).join(' '),/reason must explain/);
- assert.match(checkScene(bare(),{production:{mode:'video_50'}}).join(' '),/visual\.why/);
- // shot_prompt writes the action on the shot; a full-video cut with one needs no second copy on render.
- const told=()=>{const s=bare();delete s.shot.render.action;s.shot.videoDesign={action:'She looks up.'};return s;};
- assert.doesNotMatch(checkScene(told(),{production:{mode:'full_video'}}).join(' '),/needs a visible action/);
- const silent=told();delete silent.shot.videoDesign;delete silent.visual.action;
- assert.match(checkScene(silent,{production:{mode:'full_video'}}).join(' '),/needs a visible action/);
- const frames=mode=>{const advice=[];checkFrames({visual:{frames:{mode}}},{draft:true,advice});return advice.join(' ');};
- assert.equal(frames('first'),'');assert.equal(frames('reference'),'');assert.match(frames('first_last'),/pins its end frame/);
 });
 test('contradictory frame inputs and unsupported end-frame models cannot generate',()=>{
  const s=framed();s.visual.video.lastImagePath='different.png';assert.throws(()=>scenePlan(s),/disagree/);

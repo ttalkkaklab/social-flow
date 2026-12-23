@@ -45,12 +45,6 @@ const LAYERS = {
 
 const GENRES = ['romance', 'family', 'sageuk', 'crime', 'legal', 'medical', 'office', 'revenge', 'school', 'fantasy', 'horror', 'any'];
 
-/** Staging the research found criticised or sanctioned; left out of candidates unless asked for. */
-const CAUTIONS = {
-  coercion: 'contact or pursuit without consent staged as romance (경향신문 2016, 방송통신심의위원회 2017, Soompi 2015·2019)',
-  violence: 'graphic or sexual violence of the kind the broadcast regulator sanctioned (펜트하우스 2021, 황후의 품격)',
-};
-
 let cache;
 /** The catalogue: `{ version, researchedAt, source, items }`. Ids 1–371 are the research report's numbers. */
 function catalog() {
@@ -328,4 +322,4 @@ if (require.main === module) {
   catch (error) { process.stderr.write(`cliches: ${error.message}\n`); process.exitCode = 2; }
 }
 
-module.exports = { NEEDS, LAYERS, GENRES, CAUTIONS, catalog, find, findByName, mode, pick, record, reading, digest, earlierUses, main };
+module.exports = { NEEDS, LAYERS, GENRES, catalog, find, findByName, mode, pick, record, reading, digest, earlierUses, main };

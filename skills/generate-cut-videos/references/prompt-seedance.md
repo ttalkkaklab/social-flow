@@ -18,7 +18,7 @@ Where the other facts live:
 - The request body, reference counts per model and the portrait asset route:
   [call reference: Seedance](../../../docs/video-models.md#seedance-byteplus-modelark).
 - Sources for every vendor figure below, with the passages quoted:
-  [reference limits study](../../../docs/research/2026-11-25-reference-limits/index.html#seedance).
+  [reference limits study](https://github.com/ttalkkaklab/social-flow/blob/7b274f7a8ab181293ea4ac8e270985a04a6fed5b/docs/research/2026-11-25-reference-limits/index.html).
 
 ## Recommended ranges
 

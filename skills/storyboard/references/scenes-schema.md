@@ -167,7 +167,7 @@ whose inputs changed reads `stale` (automation-guidance.md). `beat:"cta"` retain
 identifier but means the closing beat: an ask or question is optional. A concrete payoff must
 precede any ask. A forwardable thing — one sentence, figure or verdict the viewer can pass on
 as-is — makes a close travel, and `shot.share` is where a board writes it; it is optional, and
-`check-scenes.js` accepts a close without it (CTA checks are removed, CLAUDE.md 2026-10-16).
+`check-scenes.js` accepts a close without it (CTA checks are removed, 2026-10-16).
 Asking to be shared is an ask, not a trigger. (Older act-stage and comment-question
 requirements are gone; an ask is optional everywhere.)
 
@@ -713,7 +713,7 @@ Left unwritten, the renderer reads it this way. `type:"cover"` → hook, `type:"
 drip or a `beat:"cta"` close, that opens on hooking/result/body/turn, or that dumps
 `COMPREHENSION.answer` on a cover riding **neither** `hookType:"spoiler"` **nor**
 `hookForm:"payoff"` — warnings for the author, not a block, and a close without `shot.share` or
-a spoken ask is accepted (CTA checks are removed, CLAUDE.md 2026-10-16). `spoiler` and `payoff`
+a spoken ask is accepted (CTA checks are removed, 2026-10-16). `spoiler` and `payoff`
 are legal on a short — either one puts the result at 0 s, so either one excuses the dump. On
 long-form the arc reads are the same kind of warning: first shot isn't the cover, no hooking or
 the shot after the cover isn't hooking; on answer-first, body before result; on a story arc,
@@ -734,7 +734,7 @@ Use [production-mode.md](production-mode.md) for the machine fields and the six 
 (`full_video` · `video_80` · `video_50` · `video_30` · `video_lt10` · `no_video`). A new board
 inherits `mode` from the project snapshot in `.social-flow/models.json` and writes
 `renderRatioVersion: 1` beside it; the saved ratio is a standing preference and is not asked
-again (CLAUDE.md 2026-10-16). The ratio is a planning target and the cost ceiling: the band's
+again (2026-10-16). The ratio is a planning target and the cost ceiling: the band's
 upper bound and the episode budget are enforced, the lower bound is not — fewer generated cuts
 than the target is reported, never padded with unneeded video and never an error (owner
 decision 2026-10-18). Other new cuts use purpose-routed HTML/still-camera scenes. `hook_only`,
@@ -745,9 +745,8 @@ style, including physical explanations; this replaces only the hybrid renderer a
 generated-count restrictions below. `MOTION_POLICY` remains the channel snapshot. Actual
 approval binds the quote fingerprint; changing inputs requires a new quote.
 `check-production.js` blocks missing/stale approval and over-budget calls.
-`imageProvider` and `videoProvider` (`host` | `api`) record which lane generates — `host` where
-the CLI running the skill ships the tool (`image_gen` on Codex and Grok, `image_to_video` on
-Grok), otherwise `api`; an absent field reads as `api` (production-mode.md).
+`imageProvider` (`host` | `api`) and `videoProvider` (`host` | `astra` | `api`) record the saved
+model selection; an absent field reads as `api` (production-mode.md).
 
 `shot.videoDesign` in full_video carries `look`, `worldId`, `motion`, `before`, `action`,
 `continuity` and `reject`, plus `after` as the final state; on a `subject_action` shot the last
@@ -812,7 +811,7 @@ Before authoring, follow [visual-style.md](visual-style.md). Both production mod
 `selection: { kind: "user" | "standing", reference: "actual choice or plan" }`.
 The `spatial-explainer` preset is accepted for existing boards only. New episodes inherit the
 preset from the project snapshot (`.social-flow/models.json`, `selection.kind:"standing"`) and
-ask only when no saved or explicit episode choice exists (CLAUDE.md 2026-10-16).
+ask only when no saved or explicit episode choice exists (2026-10-16).
 `production-mode.js` reports a board without `style.preset` and its `selection`, the story pass
 (`--draft`) included; the six detail fields (`reference`, `world`, `materials`, `palette`,
 `lighting`, `camera`) are needed once the board holds a generated cut, because
@@ -1054,16 +1053,15 @@ shot: {
   stage, never a generated clip (user directive 2026-09-05, CLAUDE.md §Nothing is drawn over
   video) — they cannot fall back to a still, kinetic type, or a photo with moving annotations.
   A `full_video` board renders them as generated scenes instead (§Production mode; the
-  cinematic-miniature branch in CLAUDE.md). What no mode relaxes is the no-marks rule: nothing
+  cinematic-miniature branch in docs/directives/production-and-editing.md). What no mode relaxes is the no-marks rule: nothing
   is drawn over a moving picture, in any ratio and any style. When a thing is the subject the
   slide carries a rendered object (`slide.object`); the bar is
   `skills/storyboard/examples/reference-slide.html`. If one shot needs two
   types, split the shot; one authored frame carries one visual argument.
 - **`share` is what the viewer would forward.** One sentence, figure or verdict they can pass
   on as-is, written the way `info` is written — the words themselves, not a description of
-  them. It is **optional on every shot**, the close included (CLAUDE.md 2026-10-16: CTA checks
-  are removed); `check-scenes.js` accepts a short whose closing shot has no `share`, and only
-  the vocabulary of `shareType` is checked when one is written. A forwardable thing still makes
+  them. It is **optional on every shot**, the close included (2026-10-16: CTA checks
+  are removed); `check-scenes.js` accepts a short whose closing shot has no `share`. A forwardable thing still makes
   a close travel — write one when the story has it. An ask stays optional too — an ask requests
   behaviour from the viewer, while a forwardable thing is one sentence, figure or verdict they
   can pass on as-is. Asking to be shared is an ask, not a trigger. "Share this with someone" in
@@ -1253,7 +1251,7 @@ title and figure in HTML over a still photo is the default. Don't merge the two 
 
 | `picture` | Screen body | The structural clue |
 |---|---|---|
-| `still` | Still photo or illustration. A `still_camera` cut moves through `shot.render.camera` and the camera HTML runtime; a card that reaches the builder as a bare image gets the builder's Ken Burns move — a frozen still is refused at build | `visual.bg` present, no `video` or `clip` |
+| `still` | Still photo or illustration. A `still_camera` cut moves through `shot.render.camera` and the camera HTML runtime; a card that reaches the builder as a bare image gets the builder's Ken Burns move — the build warns on a frozen still | `visual.bg` present, no `video` or `clip` |
 | `ai-video` | Generated video — motion background, b-roll, speech clip | `type==="broll"`, or `visual.video`, or `visual.clip` |
 | `recording` | **A clip the user filmed themselves** (§filmed scenes), or one window of a screen recording spliced into an otherwise generated episode (§screencast splice) | `visual.source==="recording"` \| `"screencast"` |
 | `stock` | **A free stock or archive clip** the storyboard found and produce downloads (§stock material). A stock photograph is a `still` with `visual.source==="stock"` | `visual.source==="stock"` with `visual.clip` |
@@ -1267,7 +1265,7 @@ rate) too. The renderer, the check badges, and the reviewer all look per scene.
 
 | `overlay` | Over the screen | When |
 |---|---|---|
-| `none` | No text overlay. Just the video itself | b-roll, the shared outro, slide scenes (the slide draws its own text), and the default of every video cut — nothing is drawn over video (CLAUDE.md 2026-09-05); a video cut that writes `html` gets no warning, produce decides what it stages |
+| `none` | No text overlay. Just the video itself | b-roll, the shared outro, slide scenes (the slide draws its own text), and the default of every video cut — nothing is drawn over video (CLAUDE.md 2026-09-05) |
 
 Left unwritten, storyboard.html infers from the clues above. When the written value disagrees
 with the structure, the check strip catches it — `picture:"ai-video"` with no `video`, `clip`,
@@ -1308,7 +1306,7 @@ cheapest loss first:
    `ceil(window + 0.5)` with the route's floor (4 s on Seedance), where the window is the
    sentence's measured length plus its gap (the last sentence + 0.45 s POST) — not the
    `ceil(chars / 4.5) + 1` estimate the board was written with. The builder does not
-   time-stretch: a clip shorter than its window freezes on the last frame, so the window is a
+   time-stretch: it stops on a clip shorter than its window, so the window is a
    hard floor and anything above it is money for nothing.
 2. **Reprise before regenerate.** A beat that returns to a place already shown reuses that
    shot's clip (`visual.reuse` — the field check-scenes and cost-preview read); a reused shot
@@ -1357,7 +1355,7 @@ policy; a profile may raise, lower, or switch each off with `off`:
   when the picture itself changes: a generated clip (a motion background, a b-roll, a quote
   clip), a recording, or a new still under the next sentence (`narration[].img`). Captions, a
   counting number, ambient drift and a callout do not reset it; the still's camera move is
-  what makes the cut read as footage (the builder refuses a frozen still), and it is the
+  what makes the cut read as footage (the builder warns on a frozen still), and it is the
   reason the guide is a whole cut — 8 s is the top of the directing-grammar §5 length column.
   A cut that runs longer usually swaps the still per sentence or splits; `check-scenes.js`
   and the slide read report the estimate as a finding. An HTML plate is one
@@ -1761,9 +1759,9 @@ voice already says it.
   speaker: "Minji",
   role: "3-year expat · AI",       // marking AI renders with emphasis — never hide an AI byline
   text: "I missed it last year and got fined too.",
-  narration: [ {tts,sub}, {tts,sub} ],   // 2 segments — both use the same overlay
+  narration: [ {tts,sub}, {tts,sub} ],   // 2 segments
   visual: {
-    picture: "ai-video", overlay: "html",  // no clip means picture:"still" — a still quotation card
+    picture: "ai-video", overlay: "none",  // no clip means picture:"still", overlay:"html" — a still quotation card
     bg: null,
     clip: {                               // the speech clip plan (produce generates it) — without it, a still quotation card
       avatar: "…path to the avatar image, or null",
@@ -1772,8 +1770,8 @@ voice already says it.
 }
 ```
 
-- On the alpha capture only the top signature (name + role) renders — the quotation itself is
-  said by the narration.
+- Over a speech clip nothing is typed, the name and role included; the still quotation card
+  carries them.
 - No synthesizing a real person's face or voice. Characters only in styles that can't be
   mistaken for live action.
 
@@ -1925,9 +1923,9 @@ directing-grammar §4 (still lane): `very slow` for explain, `slow` for the payo
 converts the word into the card's `span=`/`ease=` knobs. A still's move is chosen by the cut's
 purpose (`shot.render.camera`, render-routing.md — introduce a face with focus-in, inspect a
 detail then a face with rack focus, approach, pull back for context), never by the card's
-odd/even index (CLAUDE.md §Physical subjects). `static` is not a still move: a still never sits
+odd/even index. `static` is not a still move: a still never sits
 frozen under the voice (owner directive 2026-09-03) — `check-scenes.js` reports `static`/`hold`
-on a still, and `build-reel.sh` refuses a still card with `zoom=none` or a bare `hold`; the
+on a still, and `build-reel.sh` warns on a still card with `zoom=none` or a bare `hold`; the
 frozen frame is for footage that already moves. The reason it is
 written here and not at generation time: **the four values are settled before the first call
 that costs money.** The video request reads these slots when the user asks for generation.
@@ -2507,8 +2505,8 @@ that change, drop or empty the bed.
 
 Describe diegetic sound with the action that makes it. An audio-capable video request
 can render it in the clip. A separate effect is an audience cue with
-`sound.effects[].audience.intent`, a visible trigger and a catalog asset. Use the saved
-music model for an original [audience-only effect](#audience-only-effects). Place the cue
+`sound.effects[].audience.intent`, a visible trigger and a catalog asset. Use
+connected ACE Music for an original [audience-only effect](#audience-only-effects). Place the cue
 against the chosen picture and record its timing basis.
 
 Legacy `sound.sfx` and untagged post effects are retained as board metadata. They
@@ -2613,12 +2611,11 @@ clip takes is the one number that does belong in the prompt body. And
 **if a prop has to be readable, spell the words out** — the exact three lines on the notepad,
 the exact label on the box — and hold the shot long enough to read them (about 2 s for a short
 line). Anything vaguer and the model fills the surface with squiggles that pass at speed and
-read as slop the moment anyone pauses. Screen text for the viewer is a code-rendered overlay
-either way (absolute rule 10); this is about words that live inside the picture.
+read as slop the moment anyone pauses. Text for the viewer goes
+on its own authored screen; this is about words that live inside the picture.
 
 - **When to use it**: on a short, **the cover when its scene uses generated video** (or when a
-  channel explicitly turns `hook_video` on) — this is the form it takes, since the title stays
-  code-rendered on top — and **any cut where the movement itself is the content**, with the
+  channel explicitly turns `hook_video` on) — and **any cut where the movement itself is the content**, with the
   reason written in `visual.why`. A place to show only the picture with nothing said is
   `broll` (spliced between scenes); **when the background has to move while you talk, that's
   a motion background**. Every other spoken beat is a still under its camera move (the still
@@ -2664,12 +2661,11 @@ either way (absolute rule 10); this is about words that live inside the picture.
   track, so the clip's audio is discarded and TTS and BGM carry on; the delivered video has no
   subtitles, and a subtitle file is a sidecar made only on request.
 - **Not combined with per-line illustrations (`narration[].img`)** — a motion background lays one
-  video across the whole scene, so per-segment background swapping can't hold (the alpha capture
-  has only text). To turn an illustration-mode scene into video, use the single representative
+  video across the whole scene, so per-segment background swapping can't hold. To turn an illustration-mode scene into video, use the single representative
   illustration (`visual.bg`) as the source.
 - Keep `duration` inside one clip — Seedance makes only as many seconds as you ask and bills that much, but
   the 2.0 grades take **4–15s** and 2.5 **4–30s** (server-validated), and the check strip warns past the
-  route's cap. Measure the speech and action timing (storyboard SKILL §5). If the scene exceeds the route’s cap, report the required duration and any compatible whole-scene operation. A shorter background clip loops at playback.
+  route's cap. Measure the speech and action timing (storyboard SKILL §5). If the scene exceeds the route’s cap, report the required duration and any compatible whole-scene operation. The builder refuses a clip shorter than its window; it never loops or freezes one.
 - The plan check is the same as b-roll's (absolute rule 13) — go through the rule's list
   yourself before calling the video adapter; the plan-mode delegation of 0.49 is not part of the flow.
 
@@ -2725,9 +2721,8 @@ opening and the other sits where a run of still cuts is dragging.
   both slots cuts roughly 8 seconds of information delivery out of the main body. Put them only
   where the episode can afford that loss within the length contract (the total-length band per
   format).
-- **Don't use it on the cover.** Generated video isn't trusted with text, so screens with the
-  hook title and the hero stat are code-rendered (absolute rule 10). `after: 0` — that's **after** the cover. The
-  cover's own moving form is the motion background under its title (§cover).
+- **Don't use it on the cover.** `after: 0` is **after** the cover. A moving cover is a motion
+  background with no title on it (§cover).
 - `src` is **the same file as `SCENES[after]`'s `visual.bg`** (absolute rule 12) — the transition
   is the photo the previous scene showed as a still starting to move, so one image does two jobs.
   It is a PNG in the episode's visual-style preset (a photoreal person scene only when the preset
@@ -3167,7 +3162,7 @@ read a timeline, cross a transition, or feel the verdict land; the cut's `shot.r
 still chosen by purpose (`object_html` for a mechanism, `data_graph` for a measured comparison,
 `motion_html` for an abstract motion scene), and only the text-led quote or verdict cut takes the
 limited `editorial_html` route (§fields common to every shot). A short informational episode uses as many editorial frames as its cuts need (no fixed
-count — CLAUDE.md §Choose each cut by purpose). Give them one shared `motif`; vary the composition and let the motif provide continuity. Two to four atomic
+count). Give them one shared `motif`; vary the composition and let the motif provide continuity. Two to four atomic
 moves may happen across the scene, but only one primary read changes at a time.
 
 An editorial frame is not a text treatment for a photo. When it uses a local scan, photo, or
@@ -3255,9 +3250,8 @@ What replaces it:
 - **An event, a place, an action** is a motion background (`visual.video`) or a b-roll clip —
   the generated picture alone. No mark, no label, no callout, no matte, no subtitle.
 
-The clip helpers (`h.footage` · `h.matte` · `h.mark.*` on a clip ground) stay in the template
-as history and are not called by the flow; `footage-lane.md`, `footage-frames.sh` and
-`make-matte.py` (produce) were removed with the lane (git history keeps them). `h.mark.*` with `pen:true` is still the pen stroke on a studio slide (slide-design.md
+The flow never calls the template's clip helpers (`h.footage` · `h.matte` · `h.mark.*` on a clip
+ground). `h.mark.*` with `pen:true` is still the pen stroke on a studio slide (slide-design.md
 §6.2).
 
 ### Motion slides — a slide whose numbers move (`visual.slide.motion: true`)

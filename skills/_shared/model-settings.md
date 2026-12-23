@@ -124,11 +124,9 @@ prices. A configured credential does not guarantee a successful generation.
    `{engine:"astra-genai", model:"minimax-h3", resolution:"576x1024"}`. GenAI canvas (user directive, 2026-11-27): save `576x1024` for 9:16 and `1024x576` for 16:9.
    The larger `736x1280` / `1280x736` is an explicit choice for an episode or shot the user wants
    sharper, recorded in `PRODUCTION.modelSettings.overrides`; a failed take never switches it.
-   H3 takes both sizes (sides in multiples of 32). LTX generates on a 64-pixel grid, so 736 is
-   not a native LTX side, and no LTX render at either size has been checked yet. At 736x1280 an
-   H3 scene of 345 frames ran about 66 s per sampling step on production (2026-11-27): keep
-   `numInferenceSteps` at about 18 or fewer to stay inside the backend's 1,800 s limit, since an
-   omitted value means the model default of 50.
+   Except for a source video edit, an H3 scene drafts at `544x960` or `960x544` in six steps
+   whatever size is saved. LTX generates on a 64-pixel grid, so 736 is not a native LTX side,
+   and no LTX render at either size has been checked yet.
    Episode cuts then plan
    MSR with the dialogue in the prompt and each speaker's pinned voice sample when one
    exists ([GenAI MSR](astra-genai.md#msr-and-v2-video)); a speaker without a sample is
@@ -307,7 +305,7 @@ JSON
 ```
 
 An update replaces the whole selected category, preventing an old engine's
-settings from leaking into its replacement, and preserves the other two. `init`
+settings from leaking into its replacement, and preserves the others. `init`
 refuses to overwrite existing settings; `update` rejects a stale revision. A lock
 conflict reports an error; do not delete another session's lock automatically.
 

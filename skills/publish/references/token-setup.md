@@ -143,7 +143,7 @@ chmod 600 ~/.config/social-flow/<channel-slug>/*
 5. **Shorts cover:** since 2026-11-03 `thumbnails.set` documents Shorts too (cropped to
    9:16) once processing has finished, and `youtube_publish` waits for that. This channel
    hasn't measured whether the API cover reaches the shorts feed and tab, so keep the
-   Studio "Select from video" step (publish §Shorts frame) until a public shorts-tab
+   Studio "Select from video" step (publish rule 9) until a public shorts-tab
    check shows the API cover.
 
 ## On expiry or failure

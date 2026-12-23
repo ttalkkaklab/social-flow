@@ -2,9 +2,6 @@
 import { z } from 'zod';
 import { GPT_IMAGE_MODELS, GPT_IMAGE_FORMATS, GPT_IMAGE_QUALITIES, gptImageContract } from './image-models.js';
 export { generateFromText, generateFromImage } from './openai-transport.js';
-export const VALID_GPT_IMAGE_MODELS = GPT_IMAGE_MODELS;
-export const VALID_GPT_IMAGE_QUALITIES = GPT_IMAGE_QUALITIES;
-export const VALID_GPT_IMAGE_FORMATS = GPT_IMAGE_FORMATS;
 export const VALID_GPT_IMAGE_BACKGROUNDS = ['opaque', 'transparent', 'auto'];
 export const VALID_GPT_IMAGE_INPUT_MIME = ['image/png', 'image/jpeg', 'image/webp'];
 export const VALID_GPT_IMAGE_INPUT_FIDELITY = ['high', 'low'];

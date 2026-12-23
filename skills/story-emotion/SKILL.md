@@ -23,5 +23,5 @@ For episode prose or a chat-only synopsis, the coordinator dispatches the [episo
 
 For a standalone request deliver the requested prose or revised passage. For a synopsis, follow the required [pressure and payoff pass](../storyboard/SKILL.md#pressure-and-payoff) on qualifying story-led work, run the [reality check](../storyboard/references/synopsis-reality-check.md), and deliver the complete [five-stage reading and beat sheet](../story/synopsis-handoff.md) from the writer. When moving to a storyboard, keep existing sequence steps (`goal` through `consequence`) and pass any missing story evidence back to the writer rather than inventing it in shot direction.
 
-[Case research and type distinctions](../../docs/research/2026-12-20-story-emotion/README.md) ·
+[Case research and type distinctions](https://github.com/ttalkkaklab/social-flow/blob/7b274f7a8ab181293ea4ac8e270985a04a6fed5b/docs/research/2026-12-20-story-emotion/README.md) ·
 [Evaluation examples](references/evals.md)

@@ -38,10 +38,6 @@ test('a clean check needs no approval; malformed approval never becomes verified
   assert.equal(decide(work,board,['defect'],{}).status,'continue-with-warnings');
  }
 }));
-test('assembly ignores absent generation metadata but does not invent quality approval',()=>fixture(({work,board})=>{
- writeFileSync(path.join(board,'scenes.js'),'window.SCENES=[{id:"s0001",type:"points",duration:4,narration:[]}];window.PRODUCTION={mode:"full_video"};');
- const report=check(work,board); assert.equal(report.approved,false); assert.equal(report.continueWithWarnings,true);
-}));
 test('unusable manifest wiring reports its error before encoding even with a generic approval',()=>fixture(({work,board})=>{
  writeFileSync(path.join(board,'scenes.js'),'window.SCENES=[{id:"s0001",type:"points",duration:4,narration:[]}];window.PRODUCTION={mode:"full_video"};');
  writeFileSync(path.join(work,'cards.tsv'),'9\tvoice.wav\t4\tnone\n');

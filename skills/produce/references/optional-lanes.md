@@ -195,14 +195,14 @@ $REF/cut-screencast.sh footage/s3-cli-run.mp4 .work/screencast/s3.mp4 \
   card silently loses its ending — the part the scene exists for is usually at the end.
 - Read the warnings. A shrink past 3× or a blow-up past 1.5× means the card will be unreadable
   on a phone; the fix is a different `focus` in scenes.js, not a louder title over it.
-- Card contract (§6): visual `@screencast/s<n>.mp4::cards/a<idx>r<k>.png` (paths in segs.tsv are
-  relative to `.work/`) — the clip with that reveal state's alpha capture over it, the same
+- Card contract (§6): visual `@screencast/s<n>.mp4` (paths in segs.tsv are
+  relative to `.work/`) — the plain clip with nothing typed over it, the same
   shape a motion-background scene uses. `zoom=none`, and the audio is the scene's ordinary TTS
   on the normal lane. A scene with `sync: true` instead takes `--keep-audio`, feeds
   `.work/screencast/s<n>.wav` as the card audio with `sync=1`, and gets its subtitles from the
   transcript like any live-voice card (§3.5).
 - **Several segments on one screencast card: drop the `@`** and repeat the same clip path per
-  segment, changing only the overlay. `@` restarts the clip at its first frame, so on a second
+  segment. `@` restarts the clip at its first frame, so on a second
   segment it would replay the cut from the top; without it the builder carries the playback
   across the reveal with `-ss`. `@` is right when the card is one segment — which is the shape
   this lane usually wants, one moment on screen.

@@ -39,7 +39,6 @@ export function veoSubjectIssue(assets: readonly {role: string; path: string; ch
   if (subjects.size > 1 || folders.size > 1 || roles.size > 1) return 'Veo asset references must show the same subject';
 }
 
-export type VeoOperation = 'text' | 'image' | 'reference' | 'extend';
 const common = {
   model: z.enum(VEO_MODELS).default(standard), prompt: z.string().trim().min(1),
   resolution: z.enum(['720p', '1080p', '4k']).default('720p'),

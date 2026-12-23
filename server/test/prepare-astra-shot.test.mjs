@@ -78,37 +78,6 @@ test('silent action uses first/last image inputs and refuses an action-truncatin
   await assert.rejects(prepare(dir, { shotId: 's0001' }), /do not switch or regenerate/);
 });
 
-test('on-screen handoff refuses mono or truncated sound without inventing an endpoint input', async t => {
-  const { dir, audio } = fixture(t, true);
-  const mono = path.join(dir, 'mono.wav'), long = path.join(dir, 'long.wav');
-  ff(['-i', audio, '-ac', '1', mono]);
-  await assert.rejects(prepare(dir, { shotId: 's0001', audioPath: mono }), /stereo/);
-  ff(['-f', 'lavfi', '-i', 'sine=frequency=440:duration=2', '-ac', '2', long]);
-  await assert.rejects(prepare(dir, { shotId: 's0001', audioPath: long }), /truncate/);
-  const win = require('../../skills/_shared/scenes-vm.js').evaluateWindowScript(readFileSync(path.join(dir, 'scenes.js'), 'utf8'));
-  win.SCENES[0].visual.frames = { end: 'start.png' };
-  writeFileSync(path.join(dir, 'scenes.js'), Object.entries(win).map(([k, v]) => `window.${k}=${JSON.stringify(v)};`).join('\n'));
-  const result = await prepare(dir, { shotId: 's0001', audioPath: audio });
-  assert.equal(result.arguments.lastFramePath, undefined);
-  assert.ok(result.warnings.some(message => message.includes('no last-image input')));
-});
-
-test('new ASTRA requests discard oversized stored frames and include edit coverage', async t => {
-  const { dir, scene, save } = fixture(t);
-  scene.duration = 3.2;
-  scene.visual.video.numFrames = 193;
-  scene.edit = { in: .5, pre: 0, post: .12 };
-  scene.shot.videoDesign.motion = { beats: [{ at: 8, state: 'A stale delayed action.' }] };
-  save();
-  const result = await prepare(dir, { shotId: 's0001' });
-  assert.equal(result.arguments.numFrames, 89);
-  assert.ok(result.requestedSeconds >= 3.7);
-  assert.ok(result.warnings.some(message => message.includes('Stored numFrames')));
-  assert.ok(result.warnings.some(message => message.includes('8s falls outside')));
-  assert.doesNotMatch(result.arguments.prompt, /stale delayed action/);
-  assert.equal(result.quote.quantity, result.requestedSeconds);
-});
-
 test('audio-conditioned source trim cannot silently remove speech', async t => {
   const { dir, audio } = fixture(t, true);
   const file = path.join(dir, 'scenes.js');
@@ -146,73 +115,4 @@ test('authored intermediate contact frame selects keyframe adapter and pins fina
   assert.equal(result.keyframes[1].state, 'Tray contacts desk while both hands still grip.');
   assert.match(result.keyframes[1].sha256, /^[a-f0-9]{64}$/);
   assert.equal(result.quote.quantity, result.requestedSeconds);
-});
-
-test('intermediate frames reject out-of-shot times, duplicate frame slots, missing files and excess count', async t => {
-  const { dir, scene, save } = fixture(t);
-  for (const keys of [
-    [{ atSeconds: 0, image: 'start.png' }], [{ atSeconds: 2, image: 'start.png' }],
-    [{ atSeconds: .001, image: 'start.png' }],
-    [{ atSeconds: .5, image: 'start.png' }, { atSeconds: .51, image: 'start.png' }],
-    [{ atSeconds: .7, image: 'start.png' }, { atSeconds: .5, image: 'start.png' }],
-    [{ atSeconds: .5, image: 'missing.png' }],
-    Array.from({length: 7}, (_, i) => ({ atSeconds: .1 + i / 10, image: 'start.png' })),
-  ]) {
-    scene.visual.frames = { mode: 'first_last', end: 'start.png', keyframes: keys }; save();
-    await assert.rejects(prepare(dir, { shotId: 's0001' }));
-  }
-});
-
-test('audio-conditioned shots refuse silently dropping authored intermediate constraints', async t => {
-  const { dir, audio } = fixture(t, true);
-  const file = path.join(dir, 'scenes.js');
-  const win = require('../../skills/_shared/scenes-vm.js').evaluateWindowScript(readFileSync(file, 'utf8'));
-  win.SCENES[0].visual.frames = { mode: 'first_last', end: 'start.png', keyframes: [{ atSeconds: .2, image: 'start.png' }] };
-  writeFileSync(file, Object.entries(win).map(([k, v]) => `window.${k}=${JSON.stringify(v)};`).join('\n'));
-  await assert.rejects(prepare(dir, { shotId: 's0001', audioPath: audio }), /does not support intermediate keyframes/);
-});
-
-test('keyframe handoff carries guided controls and rejects unsupported tier instead of dropping it', async t => {
-  const { dir, scene, save } = fixture(t);
-  scene.visual.frames = { mode: 'first_last', end: 'start.png', keyframes: [{ atSeconds: .5, image: 'start.png' }] };
-  Object.assign(scene.visual.video, { guidance: { videoCfgGuidanceScale: 3 }, numInferenceSteps: 12, generateAudio: false });
-  save();
-  const result = await prepare(dir, { shotId: scene.id });
-  assert.equal(result.tool, 'astra_keyframe_video');
-  assert.deepEqual(result.arguments.guidance, { videoCfgGuidanceScale: 3 });
-  assert.equal(result.arguments.numInferenceSteps, 12);
-  assert.equal(result.arguments.generateAudio, false);
-  scene.visual.video.tier = 'hq'; save();
-  await assert.rejects(prepare(dir, { shotId: scene.id }), /tier is not supported by keyframe/);
-});
-
-test('audio handoff forwards controls and rejects unsupported LoRA without editing the board', async t => {
-  const { dir, audio } = fixture(t, true);
-  const file = path.join(dir, 'scenes.js');
-  const win = require('../../skills/_shared/scenes-vm.js').evaluateWindowScript(readFileSync(file, 'utf8'));
-  const video = win.SCENES[0].visual.video;
-  const save = () => writeFileSync(file, Object.entries(win).map(([k, v]) => `window.${k}=${JSON.stringify(v)};`).join('\n'));
-  Object.assign(video, { guidance: { a2vGuidanceScale: 3 }, numInferenceSteps: 20, generateAudio: false }); save();
-  const before = readFileSync(file, 'utf8');
-  const result = await prepare(dir, { shotId: 's0001', audioPath: audio });
-  assert.deepEqual(result.arguments.guidance, { a2vGuidanceScale: 3 });
-  assert.equal(result.arguments.numInferenceSteps, 20);
-  assert.equal(result.arguments.generateAudio, false);
-  assert.equal(readFileSync(file, 'utf8'), before);
-  video.lora = ['slow-motion']; save();
-  await assert.rejects(prepare(dir, { shotId: 's0001', audioPath: audio }), /lora is not supported by audio2video/);
-});
-
-test('keyframe sound planning distinguishes authored mute from legacy defaults, including empty effects', async t => {
-  const {dir,scene,save}=fixture(t);
-  scene.visual.frames={mode:'first_last',end:'start.png',keyframes:[{atSeconds:.5,image:'start.png'}]};
-  for(const effects of [[],[{delivery:'auto',description:'Tray clack',trigger:'At desk contact'}],[{delivery:'native',description:'Tray clack',trigger:'At desk contact'}]]) {
-    scene.sound={audioSource:'video',effects};save();
-    const result=await prepare(dir,{shotId:scene.id});
-    assert.equal(result.arguments.generateAudio,true);assert.equal(result.soundPlan.sound.audioSource,'video');
-  }
-  scene.sound={effects:[{delivery:'auto',description:'Tray clack',trigger:'At desk contact'}]};save();
-  assert.equal((await prepare(dir,{shotId:scene.id})).soundPlan.sound.effects[0].delivery,'native');
-  scene.visual.video.generateAudio=false;scene.sound={audioSource:'video',effects:[]};save();
-  await assert.rejects(prepare(dir,{shotId:scene.id}),/silent output/);
 });

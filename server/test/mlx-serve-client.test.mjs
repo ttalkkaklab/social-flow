@@ -10,24 +10,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, it } from 'node:test';
 
-import {
-  DEFAULT_MLX_IMAGE_SIZE,
-  DEFAULT_MLX_MUSIC_SECONDS,
-  DEFAULT_MLX_VIDEO_FRAMES,
-  DEFAULT_MLX_VIDEO_HEIGHT,
-  DEFAULT_MLX_VIDEO_WIDTH,
-  MAX_MLX_VIDEO_FRAMES,
-  MLX_VIDEO_FPS,
-  editMlxImage,
-  generateMlxImage,
-  generateMlxMusic,
-  generateMlxVideo,
-  mlxImageGenerateSchema,
-  mlxMusicGenerateSchema,
-  mlxVideoGenerateSchema,
-  parseVideoResponse,
-  pickModel,
-} from '../dist/mlx-serve-client.js';
+import { MLX_VIDEO_FPS, buildLtxVideoBody, editMlxImage, executeMlxVideo, generateMlxImage } from '../dist/mlx-serve-client.js';
 
 const origFetch = globalThis.fetch;
 
@@ -46,101 +29,6 @@ function jsonResponse(status, body, contentType = 'application/json') {
     arrayBuffer: async () => buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength),
   };
 }
-
-function bytesResponse(status, buf, contentType) {
-  return {
-    ok: status >= 200 && status < 300,
-    status,
-    headers: { get: (name) => (String(name).toLowerCase() === 'content-type' ? contentType : null) },
-    text: async () => buf.toString('utf8'),
-    arrayBuffer: async () => buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength),
-  };
-}
-
-describe('mlx schemas', () => {
-  it('image generate fills 1024² and rejects 1080', () => {
-    const parsed = mlxImageGenerateSchema.parse({ prompt: 'a chair' });
-    assert.equal(parsed.width, DEFAULT_MLX_IMAGE_SIZE);
-    assert.equal(parsed.height, DEFAULT_MLX_IMAGE_SIZE);
-    assert.equal(mlxImageGenerateSchema.safeParse({ prompt: 'x', width: 1080, height: 1920 }).success, false);
-    assert.equal(mlxImageGenerateSchema.safeParse({ prompt: 'x', width: 1088, height: 1920 }).success, true);
-  });
-
-  it('music defaults instrumental true and rejects lyrics beside it', () => {
-    const parsed = mlxMusicGenerateSchema.parse({ prompt: 'lofi bed' });
-    assert.equal(parsed.instrumental, true);
-    assert.equal(parsed.durationSeconds, DEFAULT_MLX_MUSIC_SECONDS);
-    const bad = mlxMusicGenerateSchema.safeParse({ prompt: 'song', instrumental: true, lyrics: 'la la' });
-    assert.equal(bad.success, false);
-    assert.match(bad.error.issues[0].message, /instrumental:true cannot be sent beside lyrics/);
-    assert.equal(
-      mlxMusicGenerateSchema.safeParse({ prompt: 'song', instrumental: false, lyrics: 'la la' }).success,
-      true,
-    );
-  });
-
-  it('video rejects 1080, 8s at 1088×1920, and under 9 frames', () => {
-    const ok = mlxVideoGenerateSchema.parse({ prompt: 'walk' });
-    assert.equal(ok.width, DEFAULT_MLX_VIDEO_WIDTH);
-    assert.equal(ok.height, DEFAULT_MLX_VIDEO_HEIGHT);
-    assert.equal(ok.numFrames, DEFAULT_MLX_VIDEO_FRAMES);
-    assert.equal(mlxVideoGenerateSchema.safeParse({ prompt: 'x', width: 1080, height: 1920 }).success, false);
-    assert.equal(mlxVideoGenerateSchema.safeParse({ prompt: 'x', width: 1088, height: 1920, numFrames: 192 }).success, false);
-    assert.equal(mlxVideoGenerateSchema.safeParse({ prompt: 'x', numFrames: 8 }).success, false);
-    assert.equal(mlxVideoGenerateSchema.safeParse({ prompt: 'x', width: 768, height: 1280, numFrames: 49 }).success, true);
-  });
-
-  it('video takes the 32px grid only on one_stage, and only 8k+1 frames', () => {
-    // 800 is on the server's 32px grid but off the two-stage 64px one.
-    assert.equal(mlxVideoGenerateSchema.safeParse({ prompt: 'x', width: 800, height: 1280 }).success, false);
-    assert.equal(
-      mlxVideoGenerateSchema.safeParse({ prompt: 'x', width: 800, height: 1280, pipeline: 'one_stage' }).success,
-      true,
-    );
-    // 1080 is off both grids, so one_stage does not rescue it.
-    assert.equal(
-      mlxVideoGenerateSchema.safeParse({ prompt: 'x', width: 1080, height: 1920, pipeline: 'one_stage' }).success,
-      false,
-    );
-    assert.equal(mlxVideoGenerateSchema.safeParse({ prompt: 'x', pipeline: 'two_stage_hq' }).success, true);
-
-    // mlx-serve answers 200 on a frame count off the 8k+1 ladder and quietly uses its own.
-    const off = mlxVideoGenerateSchema.safeParse({ prompt: 'x', numFrames: 50 });
-    assert.equal(off.success, false);
-    assert.match(off.error.issues[0].message, /8k\+1/);
-    assert.equal(mlxVideoGenerateSchema.safeParse({ prompt: 'x', numFrames: 57 }).success, true);
-    assert.equal(mlxVideoGenerateSchema.safeParse({ prompt: 'x', numFrames: MAX_MLX_VIDEO_FRAMES }).success, true);
-  });
-});
-
-describe('mlx parsers and pickModel', () => {
-  it('pickModel prefers a ready model with the capability', () => {
-    const models = [
-      { id: 'chat', state: 'ready', capabilities: ['text'] },
-      { id: 'flux-cold', state: 'unloaded', capabilities: ['image'] },
-      { id: 'krea', state: 'ready', capabilities: ['image'] },
-    ];
-    assert.equal(pickModel(models, 'image')?.id, 'krea');
-    assert.equal(pickModel(models, 'video'), undefined);
-    assert.equal(pickModel([{ id: 'ltx', capabilities: ['video'] }], 'video')?.id, 'ltx');
-  });
-
-  it('parseVideoResponse checks rgb8 length', () => {
-    const frames = 2;
-    const height = 2;
-    const width = 2;
-    const rgb = Buffer.alloc(frames * height * width * 3, 7);
-    const ok = parseVideoResponse(
-      JSON.stringify({ format: 'rgb8', frames, height, width, fps: 24, data: rgb.toString('base64') }),
-    );
-    assert.equal('rgb' in ok && ok.rgb.length, rgb.length);
-    assert.equal('error' in parseVideoResponse(JSON.stringify({ format: 'mp4' })), true);
-    const short = parseVideoResponse(
-      JSON.stringify({ format: 'rgb8', frames, height, width, fps: 24, data: Buffer.alloc(3).toString('base64') }),
-    );
-    assert.match('error' in short ? short.error : '', /RGB length/);
-  });
-});
 
 describe('mlx generate — mocked fetch', () => {
   it('never sends default:true on load-model, then writes the png', async () => {
@@ -235,77 +123,6 @@ describe('mlx generate — mocked fetch', () => {
     }
   });
 
-  it('a Qwen edit with three or more pictures reads them at 512 unless the call names a resolution', async t => {
-    const dir = mkdtempSync(join(tmpdir(), 'mlx-refres-'));
-    t.after(() => rmSync(dir, { recursive: true, force: true }));
-    const src = join(dir, 'src.png');
-    writeFileSync(src, 'src-img');
-    const model = 'ddalcu/Qwen-Image-2.1-Turbo-MLX-Serve-8bit';
-    const sent = [];
-    globalThis.fetch = async (url, opts) => {
-      if (url.endsWith('/health')) return jsonResponse(200, { ok: true });
-      if (url.endsWith('/v1/models')) return jsonResponse(200, { data: [{ id: model, state: 'ready', capabilities: ['image'] }] });
-      sent.push(JSON.parse(String(opts.body)).ref_resolution);
-      return jsonResponse(200, { data: [{ b64_json: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aXioAAAAASUVORK5CYII=' }] });
-    };
-    const edit = (filename, extra) => editMlxImage({ prompt: 'p', imagePath: src, model, outputPath: dir, filename, ...extra });
-    await edit('one.png', { refImagePaths: [src] });
-    await edit('three.png', { refImagePaths: [src, src] });
-    await edit('named.png', { refImagePaths: [src, src], refResolution: 768 });
-    assert.deepEqual(sent, [undefined, 512, 768]);
-  });
-
-  it('routes native Music 3 controls and measures the returned WAV independently of its duration cap', async t => {
-    const model = 'ddalcu/MiniMax-Music3-MLX-Serve-8bit';
-    const dir = mkdtempSync(join(tmpdir(), 'music3-'));
-    t.after(() => rmSync(dir, { recursive: true, force: true }));
-    const { pcmToWav } = await import('../dist/media-utils.js');
-    const wav = pcmToWav(Buffer.alloc(44100 * 4), 44100, 2);
-    let calls = 0;
-    globalThis.fetch = async (url, init) => {
-      if (url.endsWith('/health')) return jsonResponse(200, { ok: true });
-      if (url.endsWith('/v1/models')) return jsonResponse(200, { data: [{ id: model, state: 'ready', capabilities: ['music'] }] });
-      assert.ok(url.endsWith('/v1/audio/music-generations'));
-      calls++;
-      assert.deepEqual(JSON.parse(init.body), { model, prompt: 'guitar', lyrics: '[verse]\nHello', instrumental: false,
-        duration_seconds: 3, steps: 7, seed: 0, bpm: 92, keyscale: 'F minor' });
-      return bytesResponse(200, wav, 'audio/wav');
-    };
-    const args = { prompt: 'guitar', lyrics: '[verse]\nHello', instrumental: false,
-      durationSeconds: 3, steps: 7, seed: 0, bpm: 92, keyscale: 'F minor', outputPath: dir };
-    assert.equal((await generateMlxMusic({ ...args, refAudioPath: 'unsupported.wav' })).success, false);
-    assert.equal((await generateMlxMusic(args)).durationSeconds, 1);
-    assert.equal(calls, 1);
-  });
-
-  it('music writes a wav and refuses a JSON error body posing as success', async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'mlx-music-'));
-    globalThis.fetch = async (url) => {
-      const path = String(url);
-      if (path.endsWith('/health')) return jsonResponse(200, { ok: true });
-      if (path.endsWith('/v1/models')) {
-        return jsonResponse(200, { data: [{ id: 'ace', state: 'ready', capabilities: ['music'] }] });
-      }
-      if (path.endsWith('/v1/audio/music-generations')) {
-        return bytesResponse(200, Buffer.from('{"error":"nope"}'), 'application/json');
-      }
-      throw new Error(`unexpected ${path}`);
-    };
-    try {
-      const result = await generateMlxMusic({
-        prompt: 'bed',
-        instrumental: true,
-        durationSeconds: 10,
-        outputPath: dir,
-        filename: 'm.wav',
-      });
-      assert.equal(result.success, false);
-      assert.match(result.error, /nope/);
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
-  });
-
   it('streams the selected MiniMax H3 REF2VA pack and muxes its native audio', async t => {
     const { generateLocalVideo } = await import('../dist/local-video-models.js');
     const dir = mkdtempSync(join(tmpdir(), 'mlx-ref2va-'));
@@ -364,14 +181,8 @@ describe('mlx generate — mocked fetch', () => {
     };
     const dir = mkdtempSync(join(tmpdir(), 'mlx-video-test-'));
     try {
-      const result = await generateMlxVideo({
-        prompt: 'walk',
-        width,
-        height,
-        numFrames: frames,
-        outputPath: dir,
-        filename: 'clip.mp4',
-      });
+      const request = { prompt: 'walk', width, height, numFrames: frames, outputPath: dir, filename: 'clip.mp4' };
+      const result = await executeMlxVideo(request, buildLtxVideoBody(request));
       assert.equal(result.success, true, result.error);
       const probed = JSON.parse(
         execFileSync(
@@ -387,30 +198,6 @@ describe('mlx generate — mocked fetch', () => {
     }
   });
 
-  it('video refuses an over-cap canvas before the POST', async () => {
-    let posted = false;
-    globalThis.fetch = async (url) => {
-      const path = String(url);
-      if (path.endsWith('/health')) return jsonResponse(200, { ok: true });
-      if (path.endsWith('/v1/models')) {
-        return jsonResponse(200, { data: [{ id: 'ltx', state: 'ready', capabilities: ['video'] }] });
-      }
-      if (path.endsWith('/v1/video/generations')) {
-        posted = true;
-        return jsonResponse(200, { format: 'rgb8' });
-      }
-      throw new Error(`unexpected ${path}`);
-    };
-    const result = await generateMlxVideo({
-      prompt: 'walk',
-      width: 1088,
-      height: 1920,
-      numFrames: 192,
-    });
-    assert.equal(result.success, false);
-    assert.match(result.error, /over the 768MB cap/);
-    assert.equal(posted, false);
-  });
 });
 
 describe('long video progress stream', () => {

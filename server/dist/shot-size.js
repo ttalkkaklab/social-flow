@@ -630,6 +630,3 @@ export function sizeIntentFindings(card) {
     }
     return findings;
 }
-export function sizeAdvice(card) {
-    return sizeIntentFindings(card).map(f => f.message);
-}

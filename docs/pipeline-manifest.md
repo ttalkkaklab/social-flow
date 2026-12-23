@@ -5,7 +5,6 @@ The plugin derives an episode's stage from its local files. For example, a saved
 | Export | What it describes |
 | --- | --- |
 | `STAGES` | The ladder from empty to drafted, approved, produced and published, and the file or status evidence for each step |
-| `GATES` | Where workflows check operational requirements or record review findings |
 | `REVIEWERS` | The reviewer roles and their result formats |
 | `LANES` | Build paths for generated material, screen recordings and mixed episodes |
 

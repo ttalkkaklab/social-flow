@@ -558,14 +558,11 @@ BODY_LEFT = [
     ("foot.L", "box", (0.06, 0.15, 0.04), (0.055, -0.04, 0.02)),
 ]
 
-
 def right_of(name):
     return name[:-2] + ".R" if name.endswith(".L") else name
 
-
 def mirror_x(p):
     return (-p[0], p[1], p[2])
-
 
 RIG_BONES = []
 for _name, _parent, _head, _tail in RIG_LEFT:
@@ -599,38 +596,31 @@ SPINE_RE = re.compile(r"^(spine\d*|lowerback|chest|upperback|torso|abdomen)$")
 NOISE_TOKENS = {"joint", "bone", "bip", "bip01", "bip001", "mixamorig", "def", "org", "mch", "b", "jnt"}
 SIDE_TOKENS = {"l": "L", "left": "L", "r": "R", "right": "R", "lft": "L", "rgt": "R"}
 
-
 def job_path():
     argv = sys.argv
     if "--" not in argv:
         raise RuntimeError("job path missing after --")
     return argv[argv.index("--") + 1]
 
-
 def r3(v, n=4):
     return [round(float(x), n) for x in v]
-
 
 def deg3(e):
     return [round(math.degrees(x), 3) for x in e]
 
-
 def rad3(v):
     return [math.radians(float(x)) for x in v]
-
 
 def open_blend(path):
     if not os.path.isfile(path):
         raise RuntimeError("blend file not found: %s (blender_scene_build creates one)" % path)
     bpy.ops.wm.open_mainfile(filepath=path, load_ui=False)
 
-
 def save_blend(path, job):
     os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
     import runpy
     runpy.run_path(job["walkScript"])["walk_camera"]()
     bpy.ops.wm.save_as_mainfile(filepath=path, compress=True)
-
 
 # ── animation helpers (slotted actions in 4.4+, legacy fcurves before) ─────
 
@@ -659,7 +649,6 @@ def fcurves_of(idblock):
     except AttributeError:
         return []
 
-
 def key_frames(idblock):
     frames = set()
     for fc in fcurves_of(idblock):
@@ -667,19 +656,16 @@ def key_frames(idblock):
             frames.add(int(round(kp.co[0])))
     return sorted(frames)
 
-
 def set_interpolation(idblock, mode):
     for fc in fcurves_of(idblock):
         for kp in fc.keyframe_points:
             kp.interpolation = mode
-
 
 def extend_frame_range(sc, frames):
     if not frames:
         return
     sc.frame_start = min(sc.frame_start, min(frames))
     sc.frame_end = max(sc.frame_end, max(frames))
-
 
 # ── scene summary ──────────────────────────────────────────────────────────
 
@@ -724,12 +710,10 @@ def summary(path):
         "objects": objs,
     }
 
-
 # ── materials and primitives ───────────────────────────────────────────────
 
 def srgb_to_linear(c):
     return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
-
 
 def hex_rgba(h, default):
     if not h:
@@ -739,7 +723,6 @@ def hex_rgba(h, default):
         h = "".join(c * 2 for c in h)
     r, g, b = (int(h[i:i + 2], 16) / 255.0 for i in (0, 2, 4))
     return (srgb_to_linear(r), srgb_to_linear(g), srgb_to_linear(b), 1.0)
-
 
 def material(name, rgba):
     m = bpy.data.materials.get(name)
@@ -753,7 +736,6 @@ def material(name, rgba):
         bsdf.inputs["Roughness"].default_value = 0.6
     return m
 
-
 def finish(o, name, mat, parent):
     o.name = name
     if o.data is not None:
@@ -763,11 +745,9 @@ def finish(o, name, mat, parent):
     o.parent = parent
     return o
 
-
 def cyl(name, radius, depth, location, mat, parent, rotation=(0.0, 0.0, 0.0)):
     bpy.ops.mesh.primitive_cylinder_add(radius=radius, depth=depth, location=location, rotation=rotation, vertices=24)
     return finish(bpy.context.object, name, mat, parent)
-
 
 def ball(name, radius, location, mat, parent):
     bpy.ops.mesh.primitive_uv_sphere_add(radius=radius, location=location, segments=24, ring_count=12)
@@ -778,13 +758,11 @@ def ball(name, radius, location, mat, parent):
         pass
     return o
 
-
 def box(name, size, location, mat, parent):
     bpy.ops.mesh.primitive_cube_add(size=1.0, location=location)
     o = finish(bpy.context.object, name, mat, parent)
     o.scale = (size[0], size[1], size[2])
     return o
-
 
 def empty(name, display_size=0.25):
     root = bpy.data.objects.new(name, None)
@@ -792,7 +770,6 @@ def empty(name, display_size=0.25):
     root.empty_display_size = display_size
     bpy.context.scene.collection.objects.link(root)
     return root
-
 
 # Every proxy faces -Y (Blender's front view looks along +Y), so a nose block marks the front.
 # A person is an armature (name.rig) under the root empty and one mannequin mesh (name.body)
@@ -820,7 +797,6 @@ def person_rig(name, h, root):
     for pb in rig.pose.bones:
         pb.rotation_mode = "QUATERNION"
     return rig
-
 
 def person_body(name, h, mat, rig):
     me = bpy.data.meshes.new(name + BODY_SUFFIX)
@@ -856,17 +832,14 @@ def person_body(name, h, mat, rig):
     mod.object = rig
     return body
 
-
 # ── posing: figure-axis rotations → bone-local quaternions ─────────────────
 
 def rot(axis, deg):
     return Matrix.Rotation(math.radians(float(deg)), 3, axis)
 
-
 def rot_zyx(turn, lean, bow):
     # bow about X first, then lean about Y, then turn about Z — all in the figure's frame
     return rot("Z", turn) @ rot("Y", lean) @ rot("X", bow)
-
 
 def aim_from_down(direction):
     # the smallest rotation that takes a hanging limb (0, 0, -1) to the direction
@@ -877,7 +850,6 @@ def aim_from_down(direction):
     if (d + DOWN).length < 1e-6:
         return rot("X", 180)      # straight up: go the forward way round
     return DOWN.rotation_difference(d).to_matrix()
-
 
 def limb_world(ch, sx):
     # raise: forward and up (90 = horizontal in front, 180 = straight up); side: out from the
@@ -890,7 +862,6 @@ def limb_world(ch, sx):
     if t and d.length > 1e-9:
         w = Matrix.Rotation(math.radians(t * sx), 3, d.normalized()) @ w
     return w
-
 
 def pose_to_bones(pose):
     # → [(bone, world rotation 3x3 in the figure frame, hips offset or None)]
@@ -923,7 +894,6 @@ def pose_to_bones(pose):
         out.append((bname, rot_zyx(e[2], e[1], e[0]), None))
     return out
 
-
 def find_rig(name):
     o = bpy.data.objects.get(name)
     if o is None:
@@ -935,7 +905,6 @@ def find_rig(name):
         if c.type == "ARMATURE":
             return o, c
     raise RuntimeError("%s has no rig — only person proxies are jointed; blender_object_animate moves other things whole" % name)
-
 
 def set_bone_rotation(rig, bname, world, prev):
     # local = rest^-1 · world · rest, so a rotation stated in the figure's axes lands on the bone
@@ -952,7 +921,6 @@ def set_bone_rotation(rig, bname, world, prev):
     pb.rotation_quaternion = q
     return pb
 
-
 def landmark_tails(rig, frame):
     bpy.context.scene.frame_set(int(frame))
     out = {}
@@ -961,7 +929,6 @@ def landmark_tails(rig, frame):
         if pb is not None:
             out[bname] = r3(rig.matrix_world @ pb.tail, 3)
     return out
-
 
 def reset_pose(rig):
     # animation_data_clear only detaches the action; the pose values themselves are saved in
@@ -972,11 +939,9 @@ def reset_pose(rig):
         pb.location = (0.0, 0.0, 0.0)
         pb.scale = (1.0, 1.0, 1.0)
 
-
 def bone_fcurves(rig, bname):
     prefix = 'pose.bones["%s"].' % bname
     return [fc for fc in fcurves_of(rig) if fc.data_path.startswith(prefix)]
-
 
 def clear_window(rig, bname, frame, ease, keep):
     # a key layered on a baked clip would change one frame only (the clip has a key on every
@@ -996,7 +961,6 @@ def clear_window(rig, bname, frame, ease, keep):
                 break
             fc.keyframe_points.remove(hit)
 
-
 def set_interpolation_at(rig, per_bone, mode):
     # per_bone: {bone: set of frames} — only those keys change, the clip's others keep theirs
     for b, fs in per_bone.items():
@@ -1004,7 +968,6 @@ def set_interpolation_at(rig, per_bone, mode):
             for kp in fc.keyframe_points:
                 if int(round(kp.co[0])) in fs:
                     kp.interpolation = mode
-
 
 def last_key_before(rig, bname, frame):
     best = None
@@ -1014,7 +977,6 @@ def last_key_before(rig, bname, frame):
             if x < frame - 1e-6 and (best is None or x > best):
                 best = x
     return int(round(best)) if best is not None else None
-
 
 def op_pose(job):
     sc = bpy.context.scene
@@ -1100,7 +1062,6 @@ def op_pose(job):
     sc.frame_current = sc.frame_start
     return {"object": root.name, "rig": rig.name, "keyframes": sorted(set(frames)), "bones": sorted(touched), "tails": tails}
 
-
 # ── motion capture retarget ────────────────────────────────────────────────
 
 def tokens_of(name):
@@ -1120,7 +1081,6 @@ def tokens_of(name):
             body.append(t)
     return side, "".join(body)
 
-
 def bone_depth(src, name):
     b = src.data.bones.get(name)
     d = 0
@@ -1128,7 +1088,6 @@ def bone_depth(src, name):
         b = b.parent
         d += 1
     return d
-
 
 def match_bones(src, override):
     # canonical → source bone name. Side bones need a side token; the axial chain must have
@@ -1194,7 +1153,6 @@ def match_bones(src, override):
         found[canon] = n
     return found
 
-
 def frame_from(up, side):
     # a 3x3 with columns (side, up, forward) — the axial bones' rest frame, so it is the pose
     y = Vector(up)
@@ -1210,7 +1168,6 @@ def frame_from(up, side):
     m.transpose()
     return m
 
-
 def joint_positions(src, S, mapping, Y):
     # world heads (joints) of the mapped source bones and, where the bone has length, tails —
     # turned by the facing correction Y
@@ -1222,7 +1179,6 @@ def joint_positions(src, S, mapping, Y):
         if (pb.tail - pb.head).length > 1e-6:
             tails[c] = Y @ (S @ pb.tail)
     return heads, tails
-
 
 def pose_targets(J, T):
     # → {bone: 3x3 pose rotation in the figure frame}. The axial chain gets a full frame (up
@@ -1275,7 +1231,6 @@ def pose_targets(J, T):
             if c in J and c in T:
                 dirs[c] = T[c] - J[c]
     return out, dirs
-
 
 def op_motion(job):
     sc = bpy.context.scene
@@ -1486,7 +1441,6 @@ def op_motion(job):
     sc.frame_current = sc.frame_start
     return {"object": root.name, "rig": rig.name, "keyframes": [start, end], "bones": sorted(keyed), "tails": tails, "tailsEnd": tails_end, "motion": info}
 
-
 def dog_parts(p, h, mat, root):
     box(p + ".body", (0.45 * h, 1.0 * h, 0.45 * h), (0, 0, 0.60 * h), mat, root)
     for side, x in (("L", -0.15), ("R", 0.15)):
@@ -1495,7 +1449,6 @@ def dog_parts(p, h, mat, root):
     ball(p + ".head", 0.20 * h, (0, -0.62 * h, 0.72 * h), mat, root)
     box(p + ".nose", (0.10 * h, 0.12 * h, 0.08 * h), (0, -0.82 * h, 0.70 * h), mat, root)
 
-
 def car_parts(p, mat, root):
     dark = material("proxy-tyre", (0.08, 0.08, 0.08, 1.0))
     box(p + ".body", (1.8, 4.4, 0.6), (0, 0, 0.55), mat, root)
@@ -1503,7 +1456,6 @@ def car_parts(p, mat, root):
     for side, x in (("L", -0.85), ("R", 0.85)):
         for end, y in (("front", -1.4), ("back", 1.4)):
             cyl(p + ".wheel." + end + side, 0.33, 0.22, (x, y, 0.33), dark, root, rotation=(0.0, math.pi / 2, 0.0))
-
 
 def make_proxy(spec):
     name = spec["name"]
@@ -1538,7 +1490,6 @@ def make_proxy(spec):
     root.rotation_euler = Euler((0.0, 0.0, math.radians(float(spec.get("rotationZDeg", 0)))), "XYZ")
     return root
 
-
 def import_glb(imp):
     name = imp["name"]
     if bpy.data.objects.get(name) is not None:
@@ -1558,7 +1509,6 @@ def import_glb(imp):
     root.scale = (s, s, s)
     return {"name": name, "objects": len(new)}
 
-
 def ensure_world(sc):
     if sc.world is None:
         sc.world = bpy.data.worlds.get("World") or bpy.data.worlds.new("World")
@@ -1568,7 +1518,6 @@ def ensure_world(sc):
         if bg is not None:
             bg.inputs[0].default_value = (WORLD_GRAY[0], WORLD_GRAY[1], WORLD_GRAY[2], 1.0)
             bg.inputs[1].default_value = 1.0
-
 
 # ── operations ─────────────────────────────────────────────────────────────
 
@@ -1634,13 +1583,11 @@ def op_build(job):
     res["built"] = built
     return res
 
-
 def look_at_quat(location, target):
     d = Vector(target) - Vector(location)
     if d.length < 1e-9:
         d = Vector((0.0, 1.0, 0.0))
     return d.to_track_quat("-Z", "Y")
-
 
 def op_camera(job):
     sc = bpy.context.scene
@@ -1709,7 +1656,6 @@ def op_camera(job):
     sc.frame_current = sc.frame_start
     return {"camera": cam.name, "keyframes": sorted(frames)}
 
-
 def op_animate(job):
     sc = bpy.context.scene
     o = bpy.data.objects.get(job["object"])
@@ -1738,7 +1684,6 @@ def op_animate(job):
     sc.frame_current = sc.frame_start
     return {"object": o.name, "keyframes": sorted(frames)}
 
-
 def configure_stamp(sc, on, height):
     r = sc.render
     r.use_stamp = bool(on)
@@ -1756,7 +1701,6 @@ def configure_stamp(sc, on, height):
     r.stamp_font_size = max(12, int(height) // 45)
     r.stamp_foreground = (1.0, 1.0, 1.0, 1.0)
     r.stamp_background = (0.0, 0.0, 0.0, 0.5)
-
 
 def op_render(job):
     sc = bpy.context.scene
@@ -1876,7 +1820,6 @@ def op_render(job):
         "elapsedSeconds": round(elapsed, 2),
     }
 
-
 def main():
     job = json.load(open(job_path(), encoding="utf-8"))
     out = {"ok": False, "error": "no operation ran"}
@@ -1925,7 +1868,6 @@ def main():
         out = {"ok": False, "error": str(e), "trace": traceback.format_exc()[-2500:]}
     with open(job["resultPath"], "w", encoding="utf-8") as fh:
         json.dump(out, fh)
-
 
 main()
 `;

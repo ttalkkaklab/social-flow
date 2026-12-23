@@ -14,7 +14,7 @@ node_modules/
 npm-debug.log*
 *.log
 # server/dist/ is NOT ignored — .mcp.json runs
-# ${CLAUDE_PLUGIN_ROOT}/server/dist/index.js directly with no build step, so it's committed.
+# ${CLAUDE_PLUGIN_ROOT}/server/dist/bundle.js directly with no build step, so it's committed.
 
 # ── Packaged Claude Desktop extension (`mcpb pack` output) ────────
 *.mcpb
@@ -45,8 +45,6 @@ client_secret*.json
 token.json
 tokens.json
 *-token.json
-
-# ── git worktrees (sprint workspaces) ─────────────────────────────
 
 # ── Content data ──────────────────────────────────────────────────
 # Channel work products (profile.md·storyboards·images·videos·branding assets) are local artifacts.

@@ -383,9 +383,7 @@ hosting to get one.
    prompt, and **put no text inside the image** — Korean glyph rendering
    breaks easily (local measurement: "딸깍연구소" → "달닥연구소") and broken
    glyphs are an AI tell all by themselves. The body copy does the talking;
-   the image only sets the scene or the mood of a number. Since the attachment
-   carries no text, local quality is enough — use `gpt_image_text2img` only
-   for a cut with a specific reason to raise quality. Save under
+   the image only sets the scene or the mood of a number. Save under
    `data/<channel>/growth/threads/.work/`.
 3. **Upload · verify** — `references/upload-media.sh <file>` does the upload
    plus a round-trip check of the public URL (GET 200) and returns the URL as
@@ -567,8 +565,9 @@ write even at slot time — filler posting is the worst move.
   whole chain to the reviewer **as one draft** — the parts numbered in reading
   order on the `post_chain` surface, so the reviewer sees what a reader would
   see. A finding on any part is a finding on the chain.
-- Publish part 1 with `threads_publish`, take its `postId`, publish part 2 with
-  `replyToId: <part 1 postId>`, and keep chaining off the previous part's id.
+- Publish part 1 from its `post` draft and take its `postId`. Register part 2 as a
+  `surface: "reply"` draft with `replyToId: <part 1 postId>`, publish it with the same
+  `replyToId`, and keep chaining off the previous part's id.
 - **Stop at the first failure and don't retry inside the tick** (absolute rule
   3). Record the parts that went out in posts.md and note the stop in
   growth-log; the chain does not resume in a later tick.
@@ -581,7 +580,8 @@ write even at slot time — filler posting is the worst move.
 measured +42% engagement where the author replied to their own post, the
 largest lift of the six platforms. One line that adds something — the detail
 that didn't fit, the number behind the claim, a counter-case — through the same
-review on the `post` surface, published with `replyToId: <the new post's id>`.
+review on the `post` surface, then registered as a `surface: "reply"` draft and
+published, both with `replyToId: <the new post's id>`.
 Skip it when the post already carries everything: a filler self-reply is the
 engagement-begging register absolute rule 2 bans. A chain needs none, since its
 parts already are the self-replies.

@@ -849,13 +849,6 @@ export async function executeMlxVideo(
   };
 }
 
-/** Compatibility entry point for the original LTX client. */
-export async function generateMlxVideo(request: MlxVideoGenerateRequest): Promise<MlxFileResult> {
-  if (videoExceedsMemory(request.width, request.height, request.numFrames))
-    return { success: false, error: videoMemoryMessage(request.width, request.height, request.numFrames) };
-  return executeMlxVideo(request, buildLtxVideoBody(request));
-}
-
 export async function generateMlx3d(request: Mlx3dGenerateRequest): Promise<MlxFileResult> {
   const health = await mlxHealth();
   if (!health.ok) return { success: false, error: health.error };

@@ -1,5 +1,5 @@
 'use strict';
-// One manifest/planner for the server, delivery checker and publishing gate.
+// Chapter proofs of episodes delivered under the retired final listening gate; delivery-proof.js still checks them.
 const {createHash}=require('node:crypto');
 const {spawnSync}=require('node:child_process');
 const {normalize,cer}=require('./check-tts-quality.js');

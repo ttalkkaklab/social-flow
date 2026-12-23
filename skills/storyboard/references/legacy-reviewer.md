@@ -814,8 +814,8 @@ as-is (1-based).
 
 If the `scene`·`shot`·`visual.picture`·`visual.overlay` fields are there, look at these too.
 Skip the production-layer and coverage checks when an older file doesn't have them. The semantic
-route is not optional on a newly authored file: `check-scenes.js` requires `shot.infoType`,
-and on a short's `beat:"cta"` shot it requires `shot.share`. The reviewer still checks
+route is not optional on a newly authored file: `check-scenes.js` requires `shot.infoType`.
+The reviewer still checks
 whether the declared type tells the truth and whether the declared trigger is really said.
 
 - **Production layer** — whether the screen body (`picture`: still photo / AI video /
@@ -928,8 +928,8 @@ whether the declared type tells the truth and whether the declared trigger is re
     open the next" (scenario-craft §5). The last drip is allowed to complete the answer
 19. **No forwardable thing on the `cta` shot, on a short** — `shot.share` is missing, or what
     it names never reaches the shot: no fact, verdict, line or checklist a viewer could send
-    someone as it stands. An ask ("구독", "공유해 주세요") is not one. `check-scenes.js` fails
-    a missing or too-short `shot.share`; yours is the one that is filled in and empty of
+    someone as it stands. An ask ("구독", "공유해 주세요") is not one. `check-scenes.js` does not
+    check `shot.share`; also raise one that is filled in and empty of
     content, or that names a sentence the narration never says. `shot.shareType`
     (fact · verdict · line · checklist · none) is optional — a type that doesn't match the
     trigger is a correction directive to relabel it, not this P0

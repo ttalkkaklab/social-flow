@@ -9,7 +9,6 @@ const require=createRequire(import.meta.url);
 const root=path.resolve(import.meta.dirname,'../..');
 const cli=path.join(root,'skills/produce/references/verify-build-plan.js');
 const {verifyManifest}=require(cli);
-const video=require('../../skills/produce/references/assembly-video-gate.js');
 const groups=require('../../skills/produce/references/video-groups.js');
 
 test('grouped manifest import and direct build-plan CLI both run, continuing quality warnings while retaining input errors',()=>{

@@ -103,7 +103,7 @@
     "sns_token_dir": {
       "type": "directory",
       "title": "Credentials directory",
-      "description": "SNS token files, plus a .env file with every other variable (README § Environment variables). The server fills any key left empty here from that file.",
+      "description": "SNS token files, plus a .env file with every other variable (docs/configuration.md). The server fills any key left empty here from that file.",
       "default": "${HOME}/.config/social-flow"
     },
     "google_cloud_project": {

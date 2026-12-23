@@ -65,7 +65,6 @@ export const WAN_CONSTRAINTS = Object.freeze({
         }),
     }),
 });
-export const WAN_MODELS = Object.keys(WAN_CONSTRAINTS);
 export function wanModelSpec(model = WAN_DEFAULT_MODEL, catalog = WAN_CONSTRAINTS) {
     if (!Object.hasOwn(catalog, model)) {
         throw new Error(`video_engine_unsupported: unsupported Wan model "${model}" (available: ${Object.keys(catalog).join(', ')})`);

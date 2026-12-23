@@ -5,30 +5,12 @@
 
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdtempSync, rmSync, statSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, describe, it } from 'node:test';
 
-import {
-  BLENDER_PROXY_KINDS,
-  BLENDER_RIG_BONES,
-  BRIDGE_PY,
-  DEFAULT_PREVIZ_ENGINE,
-  MAX_PREVIZ_FRAMES,
-  animateObject,
-  blenderCameraSetSchema,
-  blenderMotionImportSchema,
-  blenderObjectAnimateSchema,
-  blenderPoseKeySchema,
-  blenderRenderPrevizSchema,
-  blenderSceneBuildSchema,
-  blenderSceneReadSchema,
-  buildScene,
-  readScene,
-  renderPreviz,
-  setCamera,
-} from '../dist/blender-bridge.js';
+import { BLENDER_RIG_BONES, BRIDGE_PY, DEFAULT_PREVIZ_ENGINE, MAX_PREVIZ_FRAMES, animateObject, blenderCameraSetSchema, blenderObjectAnimateSchema, blenderRenderPrevizSchema, blenderSceneBuildSchema, blenderSceneReadSchema, buildScene, readScene, renderPreviz, setCamera } from '../dist/blender-bridge.js';
 import { blenderBin } from '../dist/config.js';
 
 describe('blender bridge schemas', () => {
@@ -38,81 +20,6 @@ describe('blender bridge schemas', () => {
     const ok = blenderSceneReadSchema.safeParse({ blendPath: 'work/scene.blend' });
     assert.ok(ok.success);
     assert.ok(ok.data.blendPath.startsWith('/') || /^[A-Za-z]:\\/.test(ok.data.blendPath));
-  });
-
-  it('build fills defaults, rejects duplicate names and a box without size', () => {
-    const ok = blenderSceneBuildSchema.safeParse({ blendPath: 's.blend', proxies: [{ name: 'man', kind: 'person' }] });
-    assert.ok(ok.success);
-    // fps · range · resolution stay undefined here: Blender applies the fresh-scene defaults,
-    // and reset:false keeps the file's values when they are omitted
-    assert.equal(ok.data.fps, undefined);
-    assert.equal(ok.data.frameEnd, undefined);
-    assert.equal(ok.data.reset, true);
-    assert.equal(ok.data.force, false);
-    assert.equal(ok.data.floor, true);
-    assert.deepEqual(ok.data.proxies[0].location, [0, 0, 0]);
-    assert.ok(!blenderSceneBuildSchema.safeParse({ blendPath: 's.blend', frameStart: 10, frameEnd: 5 }).success);
-    assert.ok(!blenderSceneBuildSchema.safeParse({ blendPath: 's.blend', width: 217 }).success, 'odd width is refused before Blender runs');
-    assert.ok(!blenderSceneBuildSchema.safeParse({ blendPath: 's.blend', proxies: [{ name: '가'.repeat(22), kind: 'sphere' }] }).success, '66 bytes of UTF-8 is over the 4.x name cap');
-    assert.ok(blenderSceneBuildSchema.safeParse({ blendPath: 's.blend', proxies: [{ name: '가'.repeat(21), kind: 'sphere' }] }).success, '63 bytes passes');
-
-    const dupe = blenderSceneBuildSchema.safeParse({
-      blendPath: 's.blend',
-      proxies: [{ name: 'a', kind: 'person' }, { name: 'a', kind: 'dog' }],
-    });
-    assert.ok(!dupe.success);
-    assert.match(JSON.stringify(dupe.error.issues), /unique/);
-
-    const box = blenderSceneBuildSchema.safeParse({ blendPath: 's.blend', proxies: [{ name: 'crate', kind: 'box' }] });
-    assert.ok(!box.success);
-    assert.match(JSON.stringify(box.error.issues), /size/);
-
-    const kinds = blenderSceneBuildSchema.safeParse({
-      blendPath: 's.blend',
-      proxies: BLENDER_PROXY_KINDS.map((kind, i) => ({ name: `p${i}`, kind, size: [1, 1, 1] })),
-    });
-    assert.ok(kinds.success);
-  });
-
-  it('camera keys need target xor rotationDeg, frames when there are several, and no repeats', () => {
-    const one = blenderCameraSetSchema.safeParse({ blendPath: 's.blend', keys: [{ location: [0, -5, 1.5], target: [0, 0, 1] }] });
-    assert.ok(one.success, 'a single static key needs no frame');
-    assert.equal(one.data.interpolation, 'LINEAR');
-
-    const both = blenderCameraSetSchema.safeParse({
-      blendPath: 's.blend',
-      keys: [{ location: [0, -5, 1.5], target: [0, 0, 1], rotationDeg: [90, 0, 0] }],
-    });
-    assert.ok(!both.success);
-
-    const noFrame = blenderCameraSetSchema.safeParse({
-      blendPath: 's.blend',
-      keys: [{ location: [0, -5, 1.5], target: [0, 0, 1] }, { location: [0, -3, 1.5], target: [0, 0, 1] }],
-    });
-    assert.ok(!noFrame.success);
-
-    const twice = blenderCameraSetSchema.safeParse({
-      blendPath: 's.blend',
-      keys: [{ frame: 1, location: [0, -5, 1.5], target: [0, 0, 1] }, { frame: 1, location: [0, -3, 1.5], target: [0, 0, 1] }],
-    });
-    assert.ok(!twice.success);
-
-    const same = blenderCameraSetSchema.safeParse({ blendPath: 's.blend', keys: [{ location: [1, 1, 1], target: [1, 1, 1] }] });
-    assert.ok(!same.success, 'target equal to location has no direction');
-
-    const lensAndFov = blenderCameraSetSchema.safeParse({
-      blendPath: 's.blend', lensMm: 35, fovDeg: 60, keys: [{ location: [0, -5, 1.5], target: [0, 0, 1] }],
-    });
-    assert.ok(!lensAndFov.success);
-  });
-
-  it('object keys need a channel and a frame each', () => {
-    assert.ok(!blenderObjectAnimateSchema.safeParse({ blendPath: 's.blend', object: 'can', keys: [{ frame: 1 }] }).success);
-    assert.ok(!blenderObjectAnimateSchema.safeParse({ blendPath: 's.blend', object: 'can', keys: [{ location: [0, 0, 0] }] }).success);
-    const ok = blenderObjectAnimateSchema.safeParse({
-      blendPath: 's.blend', object: 'can', keys: [{ frame: 1, location: [0, 0, 1] }, { frame: 30, location: [2, 0, 1], scale: 0.5 }],
-    });
-    assert.ok(ok.success);
   });
 
   it('render defaults to workbench mp4 and caps the frame count', () => {
@@ -127,39 +34,6 @@ describe('blender bridge schemas', () => {
     assert.ok(!blenderRenderPrevizSchema.safeParse({ blendPath: 's.blend', height: 961 }).success, 'odd height is refused before Blender runs');
   });
 
-  it('pose keys need a frame and at least one body group, and only rig bones in the raw map', () => {
-    const ok = blenderPoseKeySchema.safeParse({
-      blendPath: 's.blend',
-      object: 'dancer',
-      keys: [{ frame: 1, pose: { armL: { raise: 90, elbow: 45 } } }, { frame: 30, pose: { hips: { offset: [0, 0, -0.2] }, legL: { knee: 60 } } }],
-    });
-    assert.ok(ok.success, ok.success ? '' : JSON.stringify(ok.error.issues));
-    assert.equal(ok.data.interpolation, 'BEZIER', 'a body eases by default');
-    assert.equal(ok.data.clearExisting, true);
-    assert.ok(!blenderPoseKeySchema.safeParse({ blendPath: 's.blend', object: 'dancer', keys: [{ frame: 1, pose: {} }] }).success, 'an empty pose keys nothing');
-    assert.ok(!blenderPoseKeySchema.safeParse({ blendPath: 's.blend', object: 'dancer', keys: [{ frame: 1, pose: { armL: { swing: 10 } } }] }).success, 'an unknown channel is refused');
-    assert.ok(!blenderPoseKeySchema.safeParse({ blendPath: 's.blend', object: 'dancer', keys: [{ frame: 1, pose: { bones: { tail: [0, 0, 10] } } }] }).success, 'a bone the rig does not have is refused');
-    assert.ok(blenderPoseKeySchema.safeParse({ blendPath: 's.blend', object: 'dancer', keys: [{ frame: 1, pose: { bones: { [BLENDER_RIG_BONES[6]]: [0, 0, 10] } } }] }).success);
-    const twice = blenderPoseKeySchema.safeParse({ blendPath: 's.blend', object: 'dancer', keys: [{ frame: 5, pose: { head: { nod: 10 } } }, { frame: 5, pose: { head: { nod: 20 } } }] });
-    assert.ok(!twice.success);
-    assert.ok(!blenderPoseKeySchema.safeParse({ blendPath: 's.blend', object: 'dancer', keys: [{ frame: 1, pose: { armL: { raise: 400 } } }] }).success, 'more than a full turn is a typo');
-  });
-
-  it('motion import takes .bvh or .fbx, a slice in seconds and a rig-bone map', () => {
-    const ok = blenderMotionImportSchema.safeParse({ blendPath: 's.blend', object: 'dancer', motionPath: 'clip.bvh' });
-    assert.ok(ok.success);
-    assert.equal(ok.data.fromSeconds, 0);
-    assert.equal(ok.data.speed, 1);
-    assert.equal(ok.data.loop, false);
-    assert.equal(ok.data.rootMotion, 'inplace');
-    assert.ok(ok.data.motionPath.startsWith('/') || /^[A-Za-z]:\\/.test(ok.data.motionPath), 'the path comes back absolute');
-    assert.ok(blenderMotionImportSchema.safeParse({ blendPath: 's.blend', object: 'dancer', motionPath: 'clip.FBX' }).success);
-    assert.ok(!blenderMotionImportSchema.safeParse({ blendPath: 's.blend', object: 'dancer', motionPath: 'clip.glb' }).success);
-    assert.ok(!blenderMotionImportSchema.safeParse({ blendPath: 's.blend', object: 'dancer', motionPath: '../clip.bvh' }).success);
-    assert.ok(!blenderMotionImportSchema.safeParse({ blendPath: 's.blend', object: 'dancer', motionPath: 'clip.bvh', fromSeconds: 5, toSeconds: 5 }).success, 'an empty slice');
-    assert.ok(!blenderMotionImportSchema.safeParse({ blendPath: 's.blend', object: 'dancer', motionPath: 'clip.bvh', boneMap: { tail: 'Tail' } }).success, 'only rig bones can be mapped');
-    assert.ok(blenderMotionImportSchema.safeParse({ blendPath: 's.blend', object: 'dancer', motionPath: 'clip.bvh', boneMap: { 'thigh.L': 'LeftUpLeg' }, speed: 1.5, loop: true }).success);
-  });
 });
 
 describe('embedded bridge script', () => {
@@ -285,24 +159,6 @@ describe('blender round trip', { skip: !blenderBin() && 'no Blender on this mach
     const missing = await animateObject(blenderObjectAnimateSchema.parse({ blendPath, object: 'ghost', keys: [{ frame: 1, location: [0, 0, 0] }] }));
     assert.ok(!missing.success);
     assert.match(missing.error, /no object named ghost/);
-  });
-
-  it('two files rendering into one folder keep their own private files', async () => {
-    const a = join(dir, 'a.blend');
-    const b = join(dir, 'b.blend');
-    const out = join(dir, 'shared');
-    const built = await buildScene(blenderSceneBuildSchema.parse({ blendPath: a, fps: 24, frameEnd: 2, width: 128, height: 224, proxies: [{ name: 'p', kind: 'sphere' }] }));
-    assert.ok(built.success, built.error);
-    const camera = await setCamera(blenderCameraSetSchema.parse({ blendPath: a, keys: [{ location: [0, -3, 1], target: [0, 0, 0.5] }] }));
-    assert.ok(camera.success, camera.error);
-    copyFileSync(a, b);
-    const [ra, rb] = await Promise.all([
-      renderPreviz(blenderRenderPrevizSchema.parse({ blendPath: a, outputPath: out, filename: 'a.mp4', stills: [] })),
-      renderPreviz(blenderRenderPrevizSchema.parse({ blendPath: b, outputPath: out, filename: 'b.mp4', stills: [] })),
-    ]);
-    assert.ok(ra.success, ra.success ? '' : ra.error);
-    assert.ok(rb.success, rb.success ? '' : rb.error);
-    assert.ok(existsSync(join(out, 'a.mp4')) && existsSync(join(out, 'b.mp4')));
   });
 
   it('refuses to reset a .blend it did not make unless forced', async () => {

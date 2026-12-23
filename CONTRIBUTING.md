@@ -61,11 +61,9 @@ CLAUDE.md's "Tests" section has the full rules.
 prose. Keep the existing bilingual pattern — English description with the Korean
 trigger phrases quoted — because both matter for matching.
 
-**Touching a quality gate.** The adversarial reviewers (`agents/*.md`) and
-`check-style.py` are the reason output stays publishable. Loosening a threshold is a
-product decision, not a cleanup: say why in the PR, and don't fold it into an
-unrelated change. If a gate is wrong, fix the rule; don't add an escape hatch around
-it.
+**Touching a reviewer or `check-style.py`.** Their findings are guidance and never hold an
+episode. Changing a threshold is a product decision: say why in the PR, and don't fold it
+into an unrelated change.
 
 **Korean-language rules.** `skills/platform-guide/references/korean-style.md` is the
 source of truth and `check-style.py` is its machine half. They cross-reference by
@@ -163,7 +161,7 @@ A few requests come up often enough to answer in advance. None of these are bad 
 they're just larger than they look, and saying so up front beats leaving an issue open
 for months.
 
-- **Another platform (TikTok, X, LinkedIn, …)** — a platform isn't one publish call. It
+- **Another platform (X, LinkedIn, …)** — a platform isn't one publish call. It
   needs its own format preset, its own copy grammar in the playbook, its own insights
   shape for the growth loop, and its own credential and token-refresh path. Adding one
   properly is a project, not a patch. If you want to take that on, open an issue and
@@ -172,11 +170,8 @@ for months.
   `check-style.py`'s rules are Korean regexes, and the reviewers judge Korean register.
   The rest of the pipeline is language-agnostic, so another language means writing a new
   gate rather than translating this one. Worth doing, but as its own module.
-- **A different LLM or agent runtime** — this is a Claude Code plugin. Skills are prompt
-  documents that assume Claude Code's skill loading, HITL prompts, and MCP wiring. The
-  MCP server underneath is portable; the skills are not.
-- **Removing or lowering the quality gates** — the gates are why output is publishable.
-  A flag to skip them turns the default into "ships whatever came out". If a gate is
-  wrong, fix the rule and bring the fixture that proves it.
+- **A different LLM or agent runtime** — this plugin targets Claude Code and Codex. Skills
+  are prompt documents that assume those hosts' skill loading, HITL prompts and MCP wiring.
+  The MCP server underneath is portable; the skills are not.
 
 **First review.** We aim to acknowledge a first issue or pull request within 48 hours. That first reply can answer a question, confirm scope or say when a full review is likely. If we miss it, a follow-up in the same thread is welcome.

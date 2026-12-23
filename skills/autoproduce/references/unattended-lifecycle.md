@@ -38,6 +38,19 @@ SNS connections are not missing settings; they only defer publishing.
 At most two attempts per caller platform per day, or the lower plan `daily_produce_cap`;
 successes and failures count together, per caller, in `autoproduce.json`'s daily bucket.
 No plan raises the two. Human invocations are outside that automatic count.
+Counts are per caller; `usd` is channel-wide.
+
+```json
+{
+  "channel": "ttalkkak-lab",
+  "daily":  { "2026-08-11": { "counts": { "youtube": 1, "instagram": 0, "user": 0 }, "usd": 0.054 } },
+  "weekly": { "2026-W33":   { "count": 3, "usd": 0.162 } },
+  "producedTopics": [
+    { "slug": "20260811-visa-fee", "title": "비자 수수료 인상", "at": "2026-08-11T09:12:00+09:00",
+      "usd": 0.054, "by": "youtube", "queues": ["youtube", "instagram"] }
+  ]
+}
+```
 
 ## Channel lock
 

@@ -97,8 +97,6 @@
 <li><a href="#image-request-recovery">Recovering an interrupted image request</a></li>
 <li><a href="#stock-media">Stock media and attribution</a></li>
 <li><a href="#video-models">Video model call reference</a> covers request fields, reference limits and character binding for video adapters</li>
-<li><a href="https://github.com/ttalkkaklab/social-flow/blob/main/docs/research/2026-11-24-video-model-prompting/README.md">Video model prompt research and examples</a> and <a href="https://github.com/ttalkkaklab/social-flow/blob/main/docs/research/2026-11-24-video-model-prompting/scene-prompt-design.md">scene prompt design</a></li>
-<li><a href="https://github.com/ttalkkaklab/social-flow/blob/main/docs/research/2026-11-25-reference-limits/index.html">Reference limits for MiniMax H3, LTX-2.5 MSR and Seedance</a>: characters, voices and shot pictures per request</li>
 <li><a href="#mlx-ltx-2.5">Local LTX video</a> and <a href="#fasth3-omni">FastH3 Omni video</a></li>
 <li><a href="#tool-contracts">MCP tool contracts</a> and the <a href="#pipeline-manifest">pipeline manifest</a></li>
 <li><a href="#design">Offline review pages</a>, <a href="#motion">motion graphics</a> and <a href="#fonts">bundled fonts</a></li>
@@ -204,7 +202,7 @@ claude --plugin-dir &quot;$HOME/src/social-flow&quot;
 </tr>
 <tr>
 <td>Images</td>
-<td>Codex can use the built-in image tool. Readable text requires verified GPT Image 2 (<code>gpt-image-2</code>). The OpenAI adapter uses <code>OPENAI_API_KEY</code>. For other available engines, check <code>image_catalog</code>.</td>
+<td>Codex can use the built-in image tool. Readable text requires verified GPT Image 2 (<code>gpt-image-2</code>). The <a href="https://github.com/ttalkkaklab/social-flow/blob/main/skills/_shared/openai-images.md">OpenAI adapter</a> uses <code>OPENAI_API_KEY</code> and a funded image context. Scoped features also use <code>OPENAI_PROJECT_ID</code> and edit chains use <code>OPENAI_ORG_ID</code>. For other available engines, check <code>image_catalog</code>.</td>
 </tr>
 <tr>
 <td>Publishing</td>
@@ -228,7 +226,7 @@ claude --plugin-dir &quot;$HOME/src/social-flow&quot;
 </tr>
 <tr>
 <td>Alibaba HappyWan &amp; Kuaishou Kling 4.0 / 4.5 (fal.ai)</td>
-<td><code>FAL_KEY</code> and optional <code>FAL_QUEUE_BASE_URL</code> (<code>https://queue.fal.run</code>) / <code>FAL_REST_BASE_URL</code> (<code>https://rest.fal.ai</code>). <a href="https://github.com/ttalkkaklab/social-flow/blob/main/docs/blueprints/011-hosted-video-muse-kling-wan/blueprint.md">Blueprint</a></td>
+<td><code>FAL_KEY</code> and optional <code>FAL_QUEUE_BASE_URL</code> (<code>https://queue.fal.run</code>) / <code>FAL_REST_BASE_URL</code> (<code>https://rest.fal.ai</code>). <a href="#video-models">Call reference</a></td>
 </tr>
 <tr>
 <td>Gemini images and Omni video</td>
@@ -271,7 +269,7 @@ claude --plugin-dir &quot;$HOME/src/social-flow&quot;
 <p>See the <a href="https://github.com/ttalkkaklab/social-flow/blob/main/skills/_shared/model-settings.md">model selection guide</a> and <a href="https://github.com/ttalkkaklab/social-flow/blob/main/skills/_shared/video-routing.md">video adapter reference</a>.</p>
 <p>Higgsfield scenes require a linked workspace, <code>ASTRA_GENAI_API_KEY</code> and the remote gateway at <code>https://genai.astravision.co.kr</code>. Leave <code>ASTRA_GENAI_URL</code> unset to use that default or set it to that exact origin. For Seedance portrait registration, check <code>BYTEPLUS_ACCESS_KEY_ID</code>, <code>BYTEPLUS_SECRET_ACCESS_KEY</code> and <code>BYTEPLUS_PROJECT_NAME</code>. The legacy ASTRA video service uses <code>ASTRA_VIDEO</code> and <code>ASTRA_VIDEO_URL</code>. The chat gateway can use <code>ASTRA_GENAI_CHAT_URL</code> and <code>ASTRA_GENAI_CHAT_API_KEY</code>. For standalone local VoxCPM2 tools, see <a href="https://github.com/ttalkkaklab/social-flow/blob/main/server/src/local-voxcpm2.ts">interpreter and model settings</a> for <code>VOXCPM2_PYTHON</code> and <code>VOXCPM2_MODEL_PATH</code>.</p>
 <h2 id="configuration-supply-credentials-to-the-server">Supply credentials to the server</h2>
-<p>A local server can inherit variables from its host. It also reads <code>~/.config/social-flow/.env</code>, or <code>.env</code> inside the directory named by <code>SNS_TOKEN_DIR</code>. A nonempty environment value takes precedence. Use a private editor to enter only the variables your selected providers require.</p>
+<p>A local server can inherit variables from its host. It also reads <code>~/.config/social-flow/.env</code>, or <code>.env</code> inside the directory named by <code>SNS_TOKEN_DIR</code>. A nonempty environment value takes precedence. Use a private editor to enter only the variables your selected providers require. The repository's <code>.env.example</code> lists only some of these providers.</p>
 <pre><code class="language-sh">mkdir -p ~/.config/social-flow
 chmod 700 ~/.config/social-flow
 touch ~/.config/social-flow/.env
@@ -283,7 +281,7 @@ META_MODEL_API_KEY=
 FAL_KEY=
 OPENAI_API_KEY=
 </code></pre>
-<p>Check which names your host forwards in <a href="https://github.com/ttalkkaklab/social-flow/blob/main/codex.mcp.json">Codex</a> or <a href="https://github.com/ttalkkaklab/social-flow/blob/main/.mcp.json">Claude Code</a>. For keys outside that list, such as <code>MINIMAX_API_KEY</code> and <code>HEYGEN_API_KEY</code>, use the private file. Set <code>SNS_TOKEN_DIR</code> in the host environment if you move that file. The server needs the directory before reading its contents. The repository's older environment template includes retired providers. Use this chapter for current settings. New requests through legacy music adapters return <code>ace_music_required</code>.</p>
+<p>Check which names your host forwards in <a href="https://github.com/ttalkkaklab/social-flow/blob/main/codex.mcp.json">Codex</a> or <a href="https://github.com/ttalkkaklab/social-flow/blob/main/.mcp.json">Claude Code</a>. For keys outside that list, such as <code>MINIMAX_API_KEY</code> and <code>HEYGEN_API_KEY</code>, use the private file. Set <code>SNS_TOKEN_DIR</code> in the host environment if you move that file. The server needs the directory before reading its contents. New requests through legacy music adapters return <code>ace_music_required</code>.</p>
 <p>Keep keys out of the project settings, storyboard, prompts and issue reports. After changing variables, reconnect the MCP server or start a fresh host session. Check the configuration from that session. For ASTRA, inspect the catalog for the media type you selected. A key in a terminal alone does not establish which endpoint a running host uses.</p>
 <p>Platform credentials belong in <code>&lt;SNS_TOKEN_DIR&gt;/&lt;channel&gt;/</code>. The conventional file names are <code>threads_token</code>, <code>instagram_token</code>, <code>facebook_page_token</code>, <code>youtube-oauth-client.json</code> and <code>tiktok-oauth.json</code>. With a channel specified, the server reads only that directory. For legacy requests without a channel, the path overrides are <code>THREADS_TOKEN_FILE</code>, <code>INSTAGRAM_TOKEN_FILE</code>, <code>FACEBOOK_PAGE_TOKEN_FILE</code>, <code>YOUTUBE_OAUTH_FILE</code> and <code>TIKTOK_OAUTH_FILE</code>. <a href="https://github.com/ttalkkaklab/social-flow/blob/main/skills/publish/references/token-setup.md">Account setup</a></p>
 <h2 id="configuration-tool-visibility">Tool visibility</h2>
@@ -318,10 +316,10 @@ OPENAI_API_KEY=
 <p>New generated boards use shot-video version 2. A scene describes a place, time and event. A shot holds one continuous camera run up to 14 seconds, including replies or a reframe that stays in the same view. The opening image and ordered guides show what changes. A story sequence can span several shots. Model calls follow the saved shot or group boundaries.</p>
 <p>To check a term, try <code>/social-flow:glossary match cut</code>. For a single prompt, ask <code>/social-flow:prompt field-notes window-light — Draft the first shot’s video prompt only.</code> The shot composition preview (<code>shot_composition_preview</code>) helps the director check how the action fits in one camera run before committing the shots.</p>
 <h2 id="making-an-episode-from-story-cycles-to-sequences">From story cycles to sequences</h2>
-<p>Starting with 0.136.12, the sequence includes what earlier boards called a <strong>story cycle</strong>. Plan and review the <strong>goal → attempt → discovery → judgment → choice → consequence</strong> together in one sequence. Several steps can share a shot.</p>
+<p>Starting with 0.136.12, one sequence corresponds to one former <strong>story cycle</strong>. Its edited length is 30–80 seconds inclusive on every channel. Plan and review the <strong>goal → attempt → discovery → judgment → choice → consequence</strong> together in one sequence. Several steps can share a shot.</p>
 <p>For example, the potter wants to show the glaze and tilts the cup. The glare stays. A glance at the window tells us the potter has spotted softer light. Moving the cup there reveals the glaze. That whole turn is one sequence, even if you cut to a close-up for the reveal.</p>
 <p><strong>New narrative boards</strong> keep the plan in <code>STRUCTURE.sequences</code> in <code>storyboard/scenes.js</code>. Use <code>storyboard_sequence</code> to edit it and <code>storyboard_read</code> to inspect <code>sequences</code> and <code>sequenceReview</code>. A sequence can span scenes or start partway through a scene. Keep the six steps on the sequence itself and leave out <code>story-cycles.json</code>.</p>
-<p><strong>Older boards</strong> with <code>story-cycles.json</code> still open without conversion. Several old cycles can belong to one sequence, so match them by their shots. <a href="https://github.com/ttalkkaklab/social-flow/blob/main/skills/storyboard/references/storyboard-design.md#older-boards">Preview the conversion</a> before applying it. Applying it backs up the originals and requires a fresh review.</p>
+<p><strong>Older boards</strong> with <code>story-cycles.json</code> still open without conversion. If several independent turns shared a heading, separate them at their original shot boundaries and review each six-step sequence. <a href="https://github.com/ttalkkaklab/social-flow/blob/main/skills/storyboard/references/storyboard-design.md#older-boards">Preview the conversion</a> before applying it. Applying it backs up the originals and requires a fresh review.</p>
 <p><a id="making-an-episode-review-one-cycle-at-a-time"></a></p>
 <h2 id="making-an-episode-review-one-sequence-at-a-time">Review one sequence at a time</h2>
 <p>First try ending on the previous answer. Then start on the first new consequence. If a shorter cut hides why the potter changes course, restore the reflection or the glance that explains the choice.</p>
@@ -742,7 +740,7 @@ operation and the plugin does not expose it; "—" means the vendor does not off
 <td><code>muse_extend</code></td>
 </tr>
 <tr>
-<td><a href="https://github.com/ttalkkaklab/social-flow/blob/main/docs/blueprints/011-hosted-video-muse-kling-wan/blueprint.md"><code>wan</code></a></td>
+<td><a href="https://github.com/ttalkkaklab/social-flow/blob/main/skills/generate-cut-videos/references/prompt-wan.md"><code>wan</code></a></td>
 <td><code>wan_text2video</code></td>
 <td><code>wan_img2video</code></td>
 <td>—</td>
@@ -750,7 +748,7 @@ operation and the plugin does not expose it; "—" means the vendor does not off
 <td><code>wan_extend</code> · <code>wan_edit</code> (non-speaking/standalone)</td>
 </tr>
 <tr>
-<td><a href="https://github.com/ttalkkaklab/social-flow/blob/main/docs/blueprints/011-hosted-video-muse-kling-wan/blueprint.md"><code>kling</code></a></td>
+<td><a href="https://github.com/ttalkkaklab/social-flow/blob/main/skills/generate-cut-videos/references/prompt-kling.md"><code>kling</code></a></td>
 <td><code>kling_text2video</code></td>
 <td><code>kling_img2video</code></td>
 <td>—</td>
@@ -769,7 +767,7 @@ operation and the plugin does not expose it; "—" means the vendor does not off
 </table></div>
 <p><code>mlx_video_generate</code> is a deprecated alias of <code>ltx_video_generate</code>.</p>
 <h2 id="video-models-gemini-omni">Gemini Omni</h2>
-<p>Choose <code>gemini-omni</code> and <code>gemini-omni-1.2-flash</code> with <code>GEMINI_API_KEY</code> or <code>GOOGLE_API_KEY</code>. An episode uses an opening image with an optional end, or up to six references including the opening guide. Text-only generation is for channel assets. The adapter uses 24 fps and 3–15 whole seconds, up to 10 seconds with both endpoints. A speaking shot needs approval for a model-generated voice because Omni cannot take a pinned sample. <a href="https://github.com/ttalkkaklab/social-flow/blob/main/skills/generate-cut-videos/references/prompt-gemini-omni.md">Prompt guide</a> · <a href="https://github.com/ttalkkaklab/social-flow/blob/main/docs/research/2026-12-13-gemini-media/README.md#video-request-and-recovery">Recovery</a></p>
+<p>Choose <code>gemini-omni</code> and <code>gemini-omni-1.2-flash</code> with <code>GEMINI_API_KEY</code> or <code>GOOGLE_API_KEY</code>. An episode uses an opening image with an optional end, or up to six references including the opening guide. Text-only generation is for channel assets. The adapter uses 24 fps and 3–15 whole seconds, up to 10 seconds with both endpoints. A speaking shot needs approval for a model-generated voice because Omni cannot take a pinned sample. <a href="https://github.com/ttalkkaklab/social-flow/blob/main/skills/generate-cut-videos/references/prompt-gemini-omni.md">Prompt guide</a> · <a href="https://github.com/ttalkkaklab/social-flow/blob/main/skills/_shared/gemini-media.md#video-request-and-recovery">Recovery</a></p>
 <h2 id="video-models-higgsfield-scenes">Higgsfield scenes</h2>
 <p>For <code>higgsfield</code>, inspect <code>video_catalog</code> with operation <code>reference</code>. The linked workspace requires <code>ASTRA_GENAI_API_KEY</code> and the remote gateway at <code>https://genai.astravision.co.kr</code>. Leave <code>ASTRA_GENAI_URL</code> unset for this default or set it to that origin. The adapter refuses local gateways. Check the model, confirmed media and workspace credit quote in <code>video_plan</code>. The USD reservation and provider credits use different units. Approve the exact plan before execution. After a timeout, use <code>video_status</code> with <code>refresh</code> and the original request ID to check whether the quote was claimed. <a href="https://github.com/ttalkkaklab/social-flow/blob/main/skills/_shared/video-routing.md#higgsfield-storyboard-scenes">Quote and recovery rules</a></p>
 <h2 id="video-models-meta-muse-video-2">Meta Muse Video 2</h2>
@@ -806,7 +804,7 @@ operation and the plugin does not expose it; "—" means the vendor does not off
 </table></div>
 <p>Muse generates audio. Specify silence or no music where needed. Keep the voice reference distinct from the exact line the model should perform. <a href="https://github.com/ttalkkaklab/social-flow/blob/main/skills/generate-cut-videos/references/prompt-muse.md">Prompt examples</a></p>
 <h2 id="video-models-alibaba-happywan-and-kuaishou-kling-40-45-falai">Alibaba HappyWan and Kuaishou Kling 4.0 / 4.5 (fal.ai)</h2>
-<p>HappyWan (<code>engine: "wan"</code>, <code>happywan</code> — explicit Wan 3.0 selection) and Kling (<code>engine: "kling"</code>, <code>kling-4.0</code>, <code>kling-4.5-preview</code>) run over the fal.ai Queue API (<code>FAL_KEY</code>). Both render native speech in <code>reference</code> mode (Kling 4.0 registers solo speaker voices once through <code>kling_voice_register</code>; <code>kling-4.5-preview</code> is text/image only). On HappyWan, <code>wan_img2video</code> pins first and optional last frames (2 slots, non-speaking), while <code>wan_reference</code> uses untimed image guides (<code>Image 1..50</code>) alongside reference videos (<code>Video 1..10</code>) and native original-language voice samples (<code>Audio 1..10</code>). <a href="https://github.com/ttalkkaklab/social-flow/blob/main/skills/generate-cut-videos/references/prompt-wan.md">HappyWan prompt and action guide</a> · <a href="https://github.com/ttalkkaklab/social-flow/blob/main/skills/generate-cut-videos/references/prompt-kling.md">Kling prompt guide</a> · <a href="https://github.com/ttalkkaklab/social-flow/blob/main/docs/blueprints/011-hosted-video-muse-kling-wan/blueprint.md">Blueprint</a></p>
+<p>HappyWan (<code>engine: "wan"</code>, <code>happywan</code> — explicit Wan 3.0 selection) and Kling (<code>engine: "kling"</code>, <code>kling-4.0</code>, <code>kling-4.5-preview</code>) run over the fal.ai Queue API (<code>FAL_KEY</code>). Both render native speech in <code>reference</code> mode (Kling 4.0 registers solo speaker voices once through <code>kling_voice_register</code>; <code>kling-4.5-preview</code> is text/image only). On HappyWan, <code>wan_img2video</code> pins first and optional last frames (2 slots, non-speaking), while <code>wan_reference</code> uses untimed image guides (<code>Image 1..50</code>) alongside reference videos (<code>Video 1..10</code>) and native original-language voice samples (<code>Audio 1..10</code>). <a href="https://github.com/ttalkkaklab/social-flow/blob/main/skills/generate-cut-videos/references/prompt-wan.md">HappyWan prompt and action guide</a> · <a href="https://github.com/ttalkkaklab/social-flow/blob/main/skills/generate-cut-videos/references/prompt-kling.md">Kling prompt guide</a></p>
 <h2 id="video-models-character-consistency-at-a-glance">Character consistency at a glance</h2>
 <p>How each reference lane carries a character. Counts are per request. "Prompt" means the vendor has no
 field that ties a picture or a voice to a person; the prompt text does it.</p>
@@ -1201,7 +1199,7 @@ references.</p>
   <code>POST /v1/generations {kind:"video", model, mode:"text2video", input:{text}, parameters:{width, height, fps, generate_audio, duration_seconds|num_frames, seed?, lora?, num_generated_keyframes?, guidance?, num_inference_steps?, negative_prompt?}}</code>.
   Optional fields are first checked against <code>/v1/models</code> <code>parameters_by_mode</code>. The plugin's
   bodies for every direct mode pass the gateway's own <code>VideoGeneration</code> model and adapter
-  (<code>docs/loops/038-genai-common-api/gateway-validate.md</code>).</li>
+  (<a href="https://github.com/ttalkkaklab/social-flow/blob/7b274f7a8ab181293ea4ac8e270985a04a6fed5b/docs/loops/038-genai-common-api/gateway-validate.md">validation record</a>).</li>
 <li><strong>Limits:</strong></li>
 <li>Frames: 25–361, <code>8k+1</code>. The gateway rounds a duration up to <code>8k+1</code> and trims back [12]. The
     <code>8k+1</code> rule comes from the model [5].</li>
@@ -2412,7 +2410,7 @@ and <code>fast</code> is off for distilled packs [1].</p>
 <ul>
 <li><strong>Vendor offers, plugin does not expose:</strong></li>
 <li>LTX: audio-to-video, <code>stage2_steps</code>, CFG/STG scales, LoRAs and <code>preview</code>.</li>
-<li>H3: the FL2VA, REF2VA-base and HyperFlow Flash packs, first/last-frame keyframes, <code>chain_windows</code> and <code>turbo</code>.</li>
+<li>H3: the FL2VA and HyperFlow Flash packs, first/last-frame keyframes, <code>chain_windows</code> and <code>turbo</code>.</li>
 <li><strong>Mismatches still open:</strong></li>
 <li>LTX: the plugin requires a 64 px grid when <code>pipeline</code> is omitted, on the belief that the server default is two-stage. The server default is <code>one_stage</code> [1].</li>
 <li>LTX: the plugin accepts prompts up to 32,000 chars, but the server keeps only the last 1,024 tokens [1].</li>
@@ -3025,7 +3023,7 @@ it is unverified. The plugin exposes no audio-to-video route. <code>minimax_refe
     refuses <code>adaptive</code>.</li>
 <li><code>referenceImagePaths</code>: 1–9, required.</li>
 <li><code>referenceAudioPaths</code>: 0–3 WAV or MP3 files, default <code>[]</code>.</li>
-<li>The planner uses it only for shots in which a character speaks. Silent and voiceover shots are
+<li>A silent shot sends its pictures without a voice sample. Voiceover shots are
     refused with <code>reference_speech_route</code> (<a href="https://github.com/ttalkkaklab/social-flow/blob/main/server/src/video-routing.ts">video-routing.ts</a>).</li>
 <li><strong>Wire request:</strong> <code>POST /v2/video_generation</code>
   <code>json
@@ -3050,7 +3048,7 @@ it is unverified. The plugin exposes no audio-to-video route. <code>minimax_refe
 <li>The planner sends the cast's sheet panels in cast order with the background picture left out.
     The shot's start image goes last.</li>
 <li>It adds an "Image reference roles:" block that names each picture's role.</li>
-<li>The standalone MSR adapter refuses more than two referenced characters (<code>msr_character_limit</code>); a GenAI scene references only its speakers
+<li>The standalone MSR adapter refuses more than two referenced characters (<code>msr_character_limit</code>); a GenAI scene references its speakers first, then visible leads in a free slot on H3, shot-video and staged action calls
     (<a href="https://github.com/ttalkkaklab/social-flow/blob/main/server/src/video-image-inputs.ts">video-image-inputs.ts</a>).</li>
 <li><strong>Voice:</strong> a <code>reference_audio</code> clip is tied to a speaker only by prompt text.</li>
 <li>MiniMax's API example reads "Voice timbre follows reference audio 1" [1].</li>
@@ -3315,7 +3313,7 @@ it is unverified. The plugin exposes no audio-to-video route. <code>minimax_refe
 <li><code>heygen_reference</code> takes the shared fields plus <code>ratio</code> (<code>adaptive</code> default, <code>21:9</code>, <code>16:9</code>, <code>4:3</code>, <code>1:1</code>, <code>3:4</code>, <code>9:16</code>).</li>
 <li>It also takes <code>referenceImagePaths</code> (1–9, required) and <code>referenceAudioPaths</code> (0–3, default <code>[]</code>). Images plus audio may total at most 12 (<a href="https://github.com/ttalkkaklab/social-flow/blob/main/server/src/heygen-video.ts">heygen-video.ts</a>).</li>
 <li>Registry: voice lane <code>reference</code>. HeyGen documents three numbered audio inputs. Listen for the intended voice in the rendered dialogue. Up to 3 pinned voices per render (<a href="https://github.com/ttalkkaklab/social-flow/blob/main/server/src/video-registry.ts">video-registry.ts</a>).</li>
-<li>Only shots where a character speaks go here. Silent and voiceover shots are refused with <code>reference_speech_route</code> (<a href="https://github.com/ttalkkaklab/social-flow/blob/main/server/src/video-routing.ts">video-routing.ts</a>).</li>
+<li>A silent shot sends its pictures without a voice sample. Voiceover shots are refused with <code>reference_speech_route</code> (<a href="https://github.com/ttalkkaklab/social-flow/blob/main/server/src/video-routing.ts">video-routing.ts</a>).</li>
 <li><strong>Wire request</strong> — <code>POST /v3/models/videos</code>:
   <code>json
   {"mode":"reference_to_video","model":"heygen-video-1","prompt":"…","prompt_enhancement":"disabled",
@@ -3461,7 +3459,7 @@ deployment is <code>google-cloud-us-central1</code>. Veo is a current hosted rou
 </table></div>
 <p>Google lists only Veo 3.1, 3.1 Fast and 3.1 Lite today [13]. There is no newer Veo model. The model
 versions page names <code>gemini-omni-1.2-flash</code> as the replacement for Veo 3.1 [12]. Omni is a
-separate model on a separate API (<code>interactions</code>), and the plugin does not use it.</p>
+separate model on a separate API (<code>interactions</code>); see <a href="#video-models-gemini-omni">Gemini Omni</a>.</p>
 <h3 id="video-models-calling-it_8">Calling it</h3>
 <p>Every operation uses the same submit and poll calls on the model resource
 <code>projects/{GOOGLE_CLOUD_PROJECT}/locations/us-central1/publishers/google/models/{model}</code>
@@ -4222,10 +4220,6 @@ have serialization tests but have not had separate real-model generation tests.<
 <tr>
 <td><code>STAGES</code></td>
 <td>The ladder from empty to drafted, approved, produced and published, and the file or status evidence for each step</td>
-</tr>
-<tr>
-<td><code>GATES</code></td>
-<td>Where workflows check operational requirements or record review findings</td>
 </tr>
 <tr>
 <td><code>REVIEWERS</code></td>

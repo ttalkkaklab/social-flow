@@ -91,7 +91,7 @@ inspect, and check again. Do not waive it because the episode
 uses local files.
 
 The shared generator is the only review renderer, including content-plan HTML.
-Prepare [asset sheets](asset-sheets.md) before shot authoring. The review displays canonical
+Prepare [asset sheets](asset-sheets.md) before the shot images. The review displays canonical
 `SB_DOC.props` with custody/history and `SB_DOC.locations` with layout, lighting, invariants,
 reference images and shot links. `visual.locationId` links a shot to its planning sheet;
 Blender's `visual.location` remains a separate production binding. An absent sheet displays

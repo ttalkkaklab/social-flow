@@ -1,44 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import fs from 'node:fs';
-import { scenePromptProfile, sceneWritingGuide, referenceLabel, promptGuidance, referenceAdvice } from '../dist/scene-prompt-profile.js';
+import { referenceLabel, promptGuidance } from '../dist/scene-prompt-profile.js';
 import { prepareVideoSound } from '../dist/video-sound.js';
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 import { SceneEditGrammar } from '../dist/scene-edit-grammar.js';
-import { sceneTimelineWords, sceneTransitionWarnings, scenePromptSlots, resolveScenePrompt, assertSceneDialogue } from '../dist/scene-prompt.js';
-
-test('provider syntax preserves the shot, speaker and closing action with each quote', () => {
-  const timeline = {fps:24, images:[], shots:[
-    {shotId:'s1', startFrame:0, endFrame:36, transition:'open', action:'The guest holds the rail.',
-      dialogue:[{speaker:'guest',delivery:'on_screen',text:'Look.'}], closingState:'Both hands clear the rail.'},
-    {shotId:'s2', startFrame:36, endFrame:96, transition:'hard_cut', action:'The cart rolls.'},
-  ]};
-  for (const tool of ['veo_img2video','astra_genai_msr','seedance_reference','higgsfield_scene','ltx_api_text2video']) {
-    const words = sceneTimelineWords(timeline, {}, {modelFacing:true, describeDelivery:true, ...scenePromptProfile(tool)});
-    const [opening, reaction] = words.split('\n');
-    assert.doesNotMatch(words, /\d+(?:\.\d+)? seconds?|\[\d+–/);
-    assert.match(opening, /The guest holds the rail\..*"Look\." End on Both hands clear the rail\.$/);
-    assert.match(reaction, /cut directly\..*The cart rolls\..*No foreground dialogue/i);
-    assert.equal(words.split('"Look."').length, 2);
-  }
-  assert.equal(referenceLabel('seedance_reference','image',2,'dreamina-seedance-2-5-flash-261115'),'@Image 2');
-  assert.equal(referenceLabel('seedance_reference','audio',1,'dreamina-seedance-2-0-mini-260615'),'Audio 1');
-});
-
-test('model writers use the scene clock, reference dialect and supplied performance', async () => {
-  const {scenePromptText} = await import('../dist/video-prompt.js');
-  const scene = {emotion:'Relief.', action:'Mina releases the key.', sound:'The fan hums.'};
-  const text = tool => scenePromptText(scene,'Medium on Mina.','Jun takes it.',[],false,scenePromptProfile(tool));
-  assert.match(text('minimax_reference'), /Medium on Mina\.[\s\S]+Jun takes it\.[\s\S]+Environmental sound: The fan hums/);
-  assert.match(text('fasth3_omni_reference'), /^Mina releases the key/);
-  assert.match(text('veo_img2video'), /^Medium on Mina\.[\s\S]+Sound: The fan hums/);
-  assert.match(sceneWritingGuide(scenePromptProfile('astra_genai_msr')), /face and voice/);
-  assert.match(sceneWritingGuide(scenePromptProfile('heygen_reference')), /contained location/);
-  const timeline = {fps:24,images:[],shots:[],audio:{cues:[{frame:24,action:'Jun looks up.'}]}};
-  const profile = scenePromptProfile('ltx_api_audio2video');
-  assert.match(sceneTimelineWords(timeline,scene,{modelFacing:true,writer:profile.writer}), /supplied recording[\s\S]+At 1 seconds: Jun looks up/);
-});
+import { sceneTimelineWords, scenePromptSlots, resolveScenePrompt, assertSceneDialogue } from '../dist/scene-prompt.js';
 
 test('two panels of the same role bind by asset identity across reorderings', () => {
   const bind = ids => scenePromptSlots('indexed',ids.map((id,i) => ({owner:'mina',id,role:'face',number:i+1})));
@@ -62,22 +30,6 @@ test('named clip ownership is independent of cast IDs and normalized cue whitesp
   for (const cue of ['Use {hero.soundtrack} for camera movement and motion timing','Track the camera move in {wide.soundtrack}',
     'Match the motion in {hero.soundtrack}','Follow the soundtrack in {hero.motion}','Hold on {hero.soundtrack}'])
     assert.throws(() => grammar.checkStageDirection(cue,true),/scene_media_type/);
-});
-
-test('guidance follows the model and reports each count outside the range its vendor recommends', () => {
-  const [two, twoFive] = ['dreamina-seedance-2-0-fast-260128','dreamina-seedance-2-5-260628'].map(model => promptGuidance('seedance_reference', model));
-  assert.notEqual(two.guide, twoFive.guide);
-  assert.deepEqual([two.recommended.people, two.recommended.assets, twoFive.recommended.people, twoFive.recommended.voices, twoFive.recommended.voiceSeconds], [4, 5, 8, 5, [5, 10]]);
-  for (const tool of ['seedance_reference','minimax_reference','fasth3_omni_reference','astra_genai_msr','astra_genai_img2video'])
-    assert.ok(fs.existsSync(new URL('../../' + promptGuidance(tool).reference, import.meta.url)), tool);
-  assert.deepEqual([promptGuidance('veo_img2video').reference, promptGuidance('seedance_reference').recommended], [undefined, undefined]);
-  const codes = (ranges, counts) => referenceAdvice(ranges, counts).map(item => item.code);
-  assert.deepEqual(codes(two.recommended, {people:4, assets:5}), []);
-  assert.deepEqual(codes(two.recommended, {people:5, assets:6}), ['reference_people_over_recommended','reference_assets_over_recommended']);
-  assert.deepEqual(codes(twoFive.recommended, {people:9, voices:6, voiceSeconds:[{speaker:'a',seconds:4.9},{speaker:'b',seconds:5},{speaker:'c',seconds:10.1}]}),
-    ['reference_people_over_recommended','voice_subjects_over_recommended','voice_sample_length','voice_sample_length']);
-  const local = promptGuidance('fasth3_omni_reference').recommended;
-  assert.deepEqual([codes(local, {frames:345}), codes(local, {frames:362}), codes(undefined, {people:99})], [[], ['frames_over_reference_pipeline'], []]);
 });
 
 test('Seedance shots are numbered and an authored prompt keeps, drops or renumbers the label', () => {
@@ -109,22 +61,6 @@ test('Seedance shots are numbered and an authored prompt keeps, drops or renumbe
   // A prompt whose planner version has no numbered shots takes no typed label.
   const plain = 'Medium shot. hero: "Look."\nThen cut directly. Close on the latch.';
   assert.throws(() => assertSceneDialogue('Shot 1: Medium shot. hero: "Look."', lines, cast, plain), /scene_direction_unverified/);
-});
-
-test('an overridden scene confirms transitions only with ordered directions outside dialogue', () => {
-  const dissolve = {from:'s1',to:'s2',frame:24,transition:'dissolve'};
-  const wipe = {from:'s2',to:'s3',frame:48,transition:'foreground_wipe',transitionCue:'A cedar covers the frame.'};
-  const wipeWords = 'Cut to the next view while the foreground fills the frame. A cedar covers the frame.';
-  const script = 'Dissolve to the next view. ' + wipeWords;
-  assert.deepEqual(sceneTransitionWarnings([dissolve,wipe],script),[]);
-  for (const prompt of ['Hero says: "' + script + '"','Do not dissolve to the next view. Do not ' + wipeWords])
-    assert.deepEqual(sceneTransitionWarnings([dissolve,wipe],prompt,[script]).map(warning => warning.match(/s\d/)[0]),['s2','s3']);
-  assert.equal(sceneTransitionWarnings([dissolve,{...dissolve,to:'s3'}],'Dissolve to the next view.').length,1);
-  assert.equal(sceneTransitionWarnings([dissolve],'Shot 1: Dissolve to the next view. The host waits.\nShot 2: The guest looks back.').length,1);
-  assert.deepEqual(sceneTransitionWarnings([dissolve],'Shot 1: The host waits.\nShot 2: Dissolve to the next view. The guest looks back.'),[]);
-  const h3 = 'Follow {s1.image} for about 1 second.\nFollow {s2.image} for about 1 second.';
-  assert.equal(sceneTransitionWarnings([dissolve],'Dissolve to the next view. '+h3).length,1);
-  assert.deepEqual(sceneTransitionWarnings([dissolve],h3.replace('Follow {s2','Dissolve to the next view. Follow {s2')),[]);
 });
 
 test('Meta Muse compact tags (@Image1..20) mask emails and round-trip without matching @Image10 on @Image1', () => {

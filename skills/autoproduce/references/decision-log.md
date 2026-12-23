@@ -46,7 +46,7 @@ produce	fallback	motion background shot 2	hold	ARK_API_KEY absent — no engine 
 | `engine_selection` | which video engine a generated shot goes to |
 | `image_engine` | the saved image model and its quality tier, or an explicit per-episode override |
 | `voice_selection` | TTS provider, voice, multi-speaker split |
-| `music_source` | channel bed, generated cue, Suno, or none |
+| `music_source` | channel bed, ACE cue, or none |
 | `format_selection` | short-form vs long-form, filmed vs generated |
 | `tier` | legacy plans only — economy vs escalation, and the model rung inside a family |
 | `fallback` | a route taken because the planned one was unreachable |

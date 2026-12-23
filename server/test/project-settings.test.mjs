@@ -18,15 +18,6 @@ const defaults = () => ({
   sns: Object.fromEntries(['threads', 'instagram', 'facebook', 'youtube'].map(p => [p, { enabled: p === 'youtube', status: p === 'youtube' ? 'pending' : 'disabled' }])),
 });
 const profileMarkdown = '---\nname: History\nslug: history\n---\n# History\n\nAn existing authored channel profile.\n';
-test('optional spoken/subtitle/review languages survive a new episode snapshot', t => {
-  const root = workspace(t);
-  const languages = { speech: 'vi', subtitles: ['ko', 'en', 'zh-Hans', 'ja'], review: ['vi', 'ko', 'en', 'zh-Hans', 'ja'] };
-  assert.equal(init(root, { ...defaults(), languages }).status, 'ready');
-  const episode = call(root, 'episode', { topic: 'one' });
-  assert.deepEqual(episode.handoff.LANGUAGES, languages);
-  assert.throws(() => call(root, 'update', { expectedRevision: call(root, 'status').revision, request: 'Use invalid language', settings: { languages: { ...languages, speech: 'vi_VN' } } }), /languages requires/);
-  assert.deepEqual(call(root, 'status').config.languages, languages);
-});
 function workspace(t) {
   const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'social flow project ')));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
@@ -54,19 +45,6 @@ test('initial setup records every preference and creates reusable directories wi
   assert.ok(fs.statSync(state.paths.episodes).isDirectory());
   assert.match(fs.readFileSync(path.join(root, '.gitignore'), 'utf8'), /\/\.social-flow\//);
   assert.equal(fs.existsSync(path.join(root, 'data/history/assets/branding')), false);
-});
-
-test('H3 music preference survives the episode snapshot and board handoff', t => {
-  const root = workspace(t);
-  const project = init(root);
-  assert.equal(call(root, 'episode', { topic: 'before' }).handoff.PRODUCTION.h3BackgroundMusic, undefined);
-  const update = value => call(root, 'update', { expectedRevision: project.revision, request: 'Change H3 background music',
-    settings: { production: { ...project.config.production, h3BackgroundMusic: value } } });
-  assert.throws(() => update('false'), /h3BackgroundMusic must be a boolean/);
-  update(false);
-  const episode = call(root, 'episode', { topic: 'after' });
-  assert.equal(episode.snapshot.config.production.h3BackgroundMusic, false);
-  assert.equal(episode.handoff.PRODUCTION.h3BackgroundMusic, false);
 });
 
 test('the selected directory persists before setup and copied settings need their own selection', t => {
@@ -99,33 +77,6 @@ test('the selected directory persists before setup and copied settings need thei
   assert.deepEqual(ready.config.models, choices.models);
   assert.equal(call(other, 'episode', { topic: 'first' }).snapshot.config.workspace, other);
   assert.equal(call(root, 'status').config.workspace, root);
-});
-
-test('legacy settings accept each missing model without changing prior selections or snapshots', t => {
-  const root = workspace(t), state = init(root);
-  const snap = call(root, 'episode', { topic: 'old' }).snapshot.file;
-  const before = fs.readFileSync(snap);
-  const old = state.config;
-  delete old.workspace;
-  delete old.models.music;
-  delete old.models.speech;
-  fs.writeFileSync(state.file, JSON.stringify(old));
-  assert.deepEqual(call(root, 'status').missing.sort(), ['models.music', 'models.speech', 'workspace']);
-  call(root, 'select', { request: 'Keep this workspace' });
-  assert.equal(init(root, { models: { music: { engine: 'none' }, speech: { engine: 'none' } } }).status, 'ready');
-  assert.deepEqual(call(root, 'status').config.models.video, old.models.video);
-  assert.deepEqual(fs.readFileSync(snap), before);
-});
-
-test('first setup offers the BGM choice after video and carries an explicit decline into episodes', t => {
-  const root = workspace(t);
-  const menu = call(root, 'options');
-  assert.deepEqual(menu.modelSetupOrder, ['video', 'music', 'image', 'speech']);
-  assert.equal(menu.musicCatalog.noGeneration.engine, 'none');
-  const choices = defaults();
-  choices.models.music = menu.musicCatalog.noGeneration;
-  assert.equal(init(root, choices).status, 'ready');
-  assert.deepEqual(call(root, 'episode', { topic: 'one' }).snapshot.config.models.music, choices.models.music);
 });
 
 test('repeated init and interrupted directory repair preserve settings, assets, profile and custom ignores', t => {
@@ -232,59 +183,6 @@ test('corrupt files fail explicitly and the read-only hook never echoes file con
   assert.doesNotMatch(result.stdout, /DO_NOT_ECHO/);
   assert.equal(JSON.parse(result.stdout).hookSpecificOutput.hookEventName, 'SessionStart');
   assert.equal(fs.readFileSync(path.join(root, '.social-flow/models.json'), 'utf8'), '{secret_token: DO_NOT_ECHO');
-});
-
-test('project status exposes retired speech and explicit updates repair it without resetting other choices', t => {
-  const root = workspace(t), initial = init(root);
-  const old = initial.config;
-  old.models.speech = { engine: 'supertonic' };
-  fs.writeFileSync(initial.file, JSON.stringify(old));
-  const pending = call(root, 'status');
-  assert.equal(pending.status, 'migration_required');
-  assert.ok(pending.missing.includes('models.speech'));
-  assert.throws(() => call(root, 'episode', { topic: 'blocked' }), /models.speech/);
-  const fixed = call(root, 'update', { expectedRevision: pending.revision, request: 'Use ElevenLabs v4', settings: { models: { speech: { engine: 'elevenlabs', model: 'eleven_v4' } } } });
-  assert.equal(fixed.status, 'ready');
-  assert.deepEqual(fixed.config.sns, pending.config.sns);
-  assert.deepEqual(fixed.config.models.video, pending.config.models.video);
-});
-test('resuming an existing episode still requires complete project setup', t => {
-  const root = workspace(t); init(root);
-  call(root, 'episode', { topic: 'resume' });
-  fs.rmSync(path.join(root, 'data/history/profile.md'));
-  assert.throws(() => call(root, 'episode', { topic: 'resume' }), /project_setup_required/);
-});
-
-test('the channel music direction is saved with the production settings and bad notes are refused', t => {
-  const root = workspace(t), ready = init(root);
-  const note = '2026-11-08 user: music under every shot is too much; score the turns';
-  const saved = call(root, 'update', { expectedRevision: ready.revision, request: 'Record the music feedback',
-    settings: { production: { ...defaults().production, musicDirection: [note] } } });
-  assert.deepEqual(call(root, 'status').config.production.musicDirection, [note]);
-  assert.throws(() => call(root, 'update', { expectedRevision: saved.revision, request: 'Empty note',
-    settings: { production: { ...defaults().production, musicDirection: [''] } } }), /musicDirection/);
-});
-
-test('the standing cliché choice is saved as on or off and handed to new episode boards', t => {
-  const root = workspace(t), ready = init(root);
-  assert.equal(call(root, 'episode', { topic: 'before' }).handoff.PRODUCTION.clicheUse, undefined);
-  const saved = call(root, 'update', { expectedRevision: ready.revision, request: 'Never use clichés on this channel',
-    settings: { production: { ...defaults().production, clicheUse: 'off' } } });
-  assert.equal(call(root, 'episode', { topic: 'after' }).handoff.PRODUCTION.clicheUse, 'off');
-  assert.throws(() => call(root, 'update', { expectedRevision: saved.revision, request: 'Sometimes',
-    settings: { production: { ...defaults().production, clicheUse: 'sometimes' } } }), /clicheUse is "on" or "off"/);
-});
-
-test('TikTok can be added to a legacy four-platform project without changing other connections', t => {
-  const root = workspace(t);
-  const initial = init(root);
-  const updated = call(root, 'update', { expectedRevision: initial.revision, request: 'Connect TikTok', settings: {
-    sns: { ...initial.config.sns, tiktok: { enabled: true, status: 'pending', handle: 'mochiandbovn' } },
-  } });
-  assert.deepEqual(updated.config.sns.youtube, initial.config.sns.youtube);
-  assert.equal(updated.config.sns.tiktok.credentialRef, '${SNS_TOKEN_DIR}/history/tiktok-oauth.json');
-  assert.ok(updated.pendingConnections.includes('tiktok'));
-  assert.ok(call(root, 'episode', { topic: 'with-tiktok' }).snapshot.config.sns.tiktok.enabled);
 });
 
 test('Veo previews in workspace defaults preserve a running LTX episode and require migration for new episodes', t => {

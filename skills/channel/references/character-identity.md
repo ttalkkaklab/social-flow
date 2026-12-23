@@ -49,7 +49,7 @@ JSON block with `character` and `tts`. The field catalog and validator are
 |---|---|---|
 | Required basics | name (`# Name`), `identity.gender`, `species`, `age`, `role`, `summary`, `physical.heightCm` | Always present; `pending` while undecided, never `not_applicable` |
 | Required media | face close-up, headless front, headless back panels | The sheet warns when one is missing; `shot_image` refuses (`character_panel_missing`) |
-| Required voice | `tts` (selected voice) | `null` until the user picks an audition; the sheet warns, and `character-sheet.js` refuses a handoff for a character with lines |
+| Required voice | `tts` (selected voice) | `null` until a sample is generated and set; the sheet warns, and `character-sheet.js` refuses a handoff for a character with lines |
 | Optional | every other catalog field, including whole groups | Omit it, confirm it, or mark it `pending`/`not_applicable` with a reason |
 
 Each present field is `{ "status": "confirmed", "value": ... }`, or

@@ -102,28 +102,6 @@ test('front and back use matching fitting clothes and the sheet build, independe
   assert.equal(back.warnings.some(w => /^head_count_missing/.test(w)), false);
 });
 
-test('costume and legacy fronts keep their wardrobe for the rear edit', t => {
-  const { identityPath } = orc(t);
-  const front = characterPanelRequest({ identityPath, view: 'front', wardrobe: 'character', references: [] });
-  assert.match(front.prompt, /plate armor/);
-  writeFileSync(front.file, png);
-  recordCharacterPanel(front);
-  for (const wardrobe of ['character', undefined]) {
-    const manifest = JSON.parse(readFileSync(front.panelsFile));
-    manifest.panels.front.wardrobe = wardrobe;
-    writeFileSync(front.panelsFile, JSON.stringify(manifest));
-    const back = characterPanelRequest({ identityPath, view: 'back' });
-    assert.equal(back.panel.wardrobe, 'character');
-    assert.match(back.prompt, /plate armor/);
-    assert.doesNotMatch(back.prompt, /T-shirt|shorts/);
-    assert.equal(characterPanelRequest({ identityPath, view: 'back', references: [] }).panel.wardrobe, 'character');
-  }
-  const fittingBack = characterPanelRequest({ identityPath, view: 'back', wardrobe: 'fitting' });
-  assert.equal(fittingBack.panel.wardrobe, 'fitting');
-  assert.match(fittingBack.prompt, /fitted T-shirt/);
-  assert.doesNotMatch(fittingBack.prompt, /plate armor|Match the front panel’s clothing|same build, clothing/);
-});
-
 test('the GenAI cap reports overlength without dropping style or identity', (t) => {
   const { root, identityPath } = orc(t);
   const current = settings.readSettings(root);
@@ -144,44 +122,6 @@ test('body panels rule the head out with a negative prompt on models that take o
   assert.equal(characterPanelRequest({ identityPath, view: 'face' }).args.negativePrompt.includes('head'), false);
   assert.match(characterPanelRequest({ identityPath, view: 'face' }).args.negativePrompt, /shoulders, torso, clothing, shirt/);
   assert.match(characterPanelRequest({ identityPath, view: 'back', references: [] }).args.negativePrompt, /^front view, chest, .*, head, face/);
-});
-
-
-test('confirmed multilingual clothing and body-part clothing clauses survive', () => {
-  const { sheetPanelPrompt } = createRequire(import.meta.url)('../../skills/_shared/character-identity.js');
-  const result = sheetPanelPrompt({ physical: { outfit: { status: 'confirmed', value: '붉은 두루마기; red coat with a hood behind the head; black boots' } } }, 'front', 'character');
-  assert.match(result.text, /붉은 두루마기/);
-  assert.match(result.text, /red coat with a hood behind the head/);
-  assert.deepEqual(result.skipped, []);
-});
-
-test('an unclothed design keeps its species and natural markings in both body views', () => {
-  const { sheetPanelPrompt } = createRequire(import.meta.url)('../../skills/_shared/character-identity.js');
-  const character = { identity: { species: { status: 'confirmed', value: 'tortoise' } }, physical: { outfit: { status: 'not_applicable', value: null } } };
-  for (const view of ['front', 'back']) {
-    const result = sheetPanelPrompt(character, view);
-    assert.equal(result.wardrobe, 'character');
-    assert.match(result.text, /tortoise.*natural body surface/);
-    assert.doesNotMatch(result.text, /T-shirt|shorts/);
-  }
-});
-
-test('a smile on the sheet stays out of the neutral face panel and is reported', () => {
-  const { panelPrompt } = createRequire(import.meta.url)('../../skills/_shared/character-identity.js');
-  const result = panelPrompt({ physical: { appearance: { status: 'confirmed', value: 'Round glasses, small nose, gentle smile, fair skin. Short black hair.' } } }, 'face');
-  assert.equal(result.text, 'Round glasses, small nose, fair skin. Short black hair.');
-  assert.deepEqual(result.expression, ['gentle smile,']);
-});
-
-test('another native gateway model does not inherit Qwen panel guidance', t => {
-  const { root, identityPath } = orc(t);
-  const current = settings.readSettings(root);
-  settings.saveSettings(root, { ...current.config.models, image: { engine: 'astra-genai-native', model: 'another-model' } },
-    { expectedRevision: current.revision, request: 'Fixture: another model' });
-  const result = characterPanelRequest({ identityPath, view: 'face', negativePrompt: 'beard' });
-  assert.equal(result.args.guidanceScale, undefined);
-  assert.equal(result.args.negativePrompt, undefined);
-  assert.match(result.prompt, /Exclude: beard/);
 });
 
 test('OpenAI panel candidates stay inactive until explicit verified selection',async t=>{

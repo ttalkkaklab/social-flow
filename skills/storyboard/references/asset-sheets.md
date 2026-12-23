@@ -1,4 +1,4 @@
-# Asset sheets before shot design
+# Asset sheets before the shot images
 
 Follow [production order](../../_shared/production-workflow.md). Complete project setup,
 then character text/images before text storyboard authoring. Derive props from that text

@@ -39,8 +39,7 @@ with `averageViewPercentage` from `youtube_insights` instead, and when the
 swipe metric is needed, a human checks Studio.
 
 **[official]** Upload frequency is not a ranking requirement. Each Short is
-evaluated on its own — the exact opposite of Threads. On Threads, posting
-rhythm and the first 60–90 minutes decide reach, but on Shorts there's no
+evaluated on its own, and there's no
 official basis for "upload daily and the algorithm boosts you". Slots are
 fixed for production rhythm and viewer habit, not for the algorithm.
 
@@ -78,7 +77,7 @@ worldwide block.
 
 ## AI disclosure — this pipeline's core rule
 
-**[official]** social-flow generates the video (the saved video model), music (Lyria), and voice
+**[official]** social-flow generates the video (the saved video model), music (ACE Music), and voice
 (TTS), so it's in disclosure scope. YouTube's stated disclosure targets
 literally include **"AI generated music"** and realistic generated footage of
 real places and people.
@@ -104,7 +103,7 @@ animated content gets it in the expanded description.
 head-on: flooding the platform with repetitive content churned out by
 production tools. The policy's own example is **a channel using the same
 background music and repeating AI imagery in every video while an AI-written
-script is read aloud**. social-flow generates the music (Lyria), imagery, and
+script is read aloud**. social-flow generates the music, imagery, and
 narration (TTS), so running the template unchanged lands inside that sentence.
 Sanctions are content removal, warnings, and strikes — three strikes in 90
 days ends the channel.

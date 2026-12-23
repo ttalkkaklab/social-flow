@@ -294,7 +294,7 @@ frame, so the end is where they are won or thrown away.
 - **The end is a designed beat, not a drift.** The act job's outward loop (scenes-schema
   §playback order, act row) is what "strongest last beat" means in practice — a question
   the comments will argue over beats a summary of what was just said (an ask stays optional,
-  story-quality.md; the forwardable thing does not). Plan the other act
+  story-quality.md). Plan the other act
   too: the one thing a viewer would forward as-is, a fact, a verdict, a line or a short
   checklist that survives being retold with none of the video attached. Commenting and
   sending are different acts and a question does not produce the second one, so the close

@@ -68,7 +68,7 @@ created: <YYYY-MM-DD>
 - **Hook form**: <paradox / gap / payoff / identify / number / secret> (`hookForm: <…>`) — <one line on how the title and segment ① take that shape, and which shot pays it — the last drip (short) or the result (long-form) on a withholding form, the cover itself on payoff>
 - **Promises**: <the cover's hook → the last drip (short), the cover itself on a payoff cover, or the result shot (long-form); each sub-loop and plant → the shot that pays it> (`SB_DOC.craft.loops` in storyboard.html — the document draws the ledger and marks the unpaid ones)
 - **Cover hook**: "<cover title>" — hero stat <stat>
-- **Share trigger**: <the one sentence, figure or verdict the CTA shot hands the viewer to forward (`shot.share`) — an ask is optional, this is not>
+- **Share trigger**: <the one sentence, figure or verdict the CTA shot hands the viewer to forward (`shot.share`), when the story has one>
 
 ## Sequence 01 — <what changes> · <actor> · <shot range>
 
@@ -93,7 +93,7 @@ Read the guide pictures in order. At each join, identify a continuous move or th
 
 Keep the scene number when a new sequence starts within it. Mark the second fragment as continued and list only its shots.
 
-**Video** — on earlier boards use one request per scene or generation part. On a shot-video board (`STORY.shotVideoVersion`) one request renders one shot. On version 2 put ordered, untimed acting references on the same shot for an uninterrupted run of up to 14 seconds. In both versions each shot states its length, its opening positions (`shot_prompt`) and any prompt of its own, and the scene's `videoDirection` keeps what its shots share (`stagedAction`, `sound`, `dialogueVoice`, `fps`) and its emotional arc, which is sent to no call.
+**Video** — on earlier boards use one request per scene or generation part. On a shot-video board (`STORY.shotVideoVersion`) one request renders one shot. On version 2 put ordered, untimed acting references on the same shot for an uninterrupted run of up to 14 seconds. In both versions each shot states its opening positions (`shot_prompt`) and any prompt of its own, and the scene's `videoDirection` keeps what its shots share (`stagedAction`, `sound`, `dialogueVoice`, `fps`) and its emotional arc, which is sent to no call.
 - Opening image and positions — <cast ID, subject panels, viewer’s side, depth, posture and landmark for each person, including silent listeners>
 - Emotion — <how each character feels as the exchange unfolds>
 - Essential action and sound — <what the cast does and what the audience hears>
@@ -119,7 +119,7 @@ When using a cue, give its shot, the visible trigger, what the viewer hears and 
 | size · angle | <els … ecu / composition> · <eye / high / low / overhead / dutch> — <why, if it leaves the directing-grammar §5 row> |
 | info of this shot | <one line the viewer newly learns> |
 | information route | other / timeline / statistic / principle — the last three require a moving editorial HTML frame |
-| share of this shot | <the one sentence, figure or verdict a viewer would forward as-is — required on the CTA shot of a short, optional elsewhere> |
+| share of this shot | <the one sentence, figure or verdict a viewer would forward as-is — optional> |
 | share shape | fact / verdict / line / checklist / none |
 | picture | still photo / AI video / recording / shared asset |
 | overlay | HTML reveal · captions · typing / none |
@@ -148,7 +148,7 @@ When using a cue, give its shot, the visible trigger, what the viewer hears and 
 |---|---|---|
 | instagram | Reels | |
 | youtube | Shorts | title keywords: <…> |
-| threads | casual-register body + video link | no attached image — the link is the IG reel |
+| threads | casual-register body, no link | the video itself, on the post |
 | facebook | video post | |
 ```
 
@@ -234,10 +234,6 @@ cover → hooking → result → body · story cover → hooking → body → tu
 - **Missing outro length** — an outro scene exists but `SB_DOC.outro` is empty. No outro
   scene together with `SB_DOC.outro: null` is a complete board, not an omission — that is what a
   channel with `shortform_outro: off` looks like.
-- **Share trigger** — the `beat:"cta"` shot of a short has no `shot.share`, or fewer than 8
-  compacted characters in it. `check-scenes.js` also rejects a `shot.shareType` outside
-  `fact`·`verdict`·`line`·`checklist`·`none`. A missing closing ask is not flagged; a missing
-  forwardable thing is.
 - **Unfilled placeholders** — blocks approval while `{{…}}` remains in SB_DOC.
 - **Hook form** — the cover has no `hookForm`, or a value outside the six.
 - **Arc / playback** — on a short, missing drip or spoken CTA, a long-form beat, or a

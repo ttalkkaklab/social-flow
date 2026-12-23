@@ -1,12 +1,14 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
+import {spawnSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
-import {mkdtempSync,writeFileSync,mkdirSync,rmSync} from 'node:fs';
+import {mkdtempSync,readFileSync,writeFileSync,mkdirSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 const require=createRequire(import.meta.url);
 const delivery=require('../../skills/produce/references/delivery-proof.js');
+const {normalize}=require('../../skills/produce/references/check-tts-quality.js');
 const hash=s=>createHash('sha256').update(s).digest('hex');
 test('delivery gate rejects ad hoc exports, stale media and changed storyboards',()=>{
  const dir=mkdtempSync(path.join(tmpdir(),'cinematic-delivery-'));
@@ -19,9 +21,43 @@ test('delivery gate rejects ad hoc exports, stale media and changed storyboards'
   writeFileSync(path.join(out,'delivery-proof.json'),JSON.stringify(proof));assert.equal(delivery.check(dir),null);
   writeFileSync(path.join(out,'video-sub.mp4'),'stale burn');assert.match(delivery.check(dir),/output changed/);rmSync(path.join(out,'video-sub.mp4'));
   writeFileSync(path.join(dir,'storyboard/scenes.js'),source+'\n');assert.match(delivery.check(dir),/storyboard changed/);
+  rmSync(path.join(dir,'storyboard/scenes.js'));assert.match(delivery.check(dir),/storyboard missing/);
+  writeFileSync(path.join(dir,'storyboard/scenes.js'),source+'\n');
   assert.throws(()=>delivery.record(path.join(dir,'.work'),1),/common builder proof/);
   writeFileSync(path.join(dir,'.work/edit.json'),'{}');assert.throws(()=>delivery.record(path.join(dir,'.work'),1),/cannot waive/);
  }finally{rmSync(dir,{recursive:true,force:true});}
+});
+
+test('an episode delivered with chapter listening evidence still verifies, and altered evidence does not',t=>{
+ const chapters=require('../../skills/produce/references/final-speech-chapters.js');
+ const dir=mkdtempSync(path.join(tmpdir(),'chapter-delivery-')),out=path.join(dir,'output/video');
+ t.after(()=>rmSync(dir,{recursive:true,force:true}));
+ mkdirSync(out,{recursive:true});mkdirSync(path.join(dir,'storyboard'));
+ const text='The last bus is gone. We walk home.',source=`window.SCENES=[{id:"s1",type:"points",narration:[{tts:"${text}",sub:"${text}"}]}];`;
+ writeFileSync(path.join(dir,'storyboard/scenes.js'),source);
+ const media=path.join(out,'video.mp4');
+ const made=spawnSync('ffmpeg',['-v','error','-f','lavfi','-i','sine=frequency=220:duration=3','-c:a','aac','-y',media]);
+ assert.equal(made.status,0,String(made.stderr));
+ const pcm=chapters.decode(media),totalSamples=pcm.length/chapters.BYTES,mediaSha256=chapters.hash(readFileSync(media));
+ const segments=[{startSeconds:0,expectedText:'The last bus is gone.'},{startSeconds:1.5,expectedText:'We walk home.'}];
+ const review={complete:true,confidence:0.95,issues:[],accuracy:99,pronunciation:98,naturalness:97,clarity:98,continuity:97,
+  evidence:'Every word is audible to the end.',continuityEvidence:'Both sentences keep one voice.'};
+ const pieces=chapters.plan(segments,totalSamples,text).map(piece=>({...piece,model:'reviewer',transcript:null,review,status:'pass',failures:[],
+  pcmSha256:chapters.hash(pcm.subarray(piece.startSample*chapters.BYTES,piece.endSample*chapters.BYTES)),payloadBytes:1000,audioSha256:'a'.repeat(64),
+  signal:{duration:(piece.endSample-piece.startSample)/chapters.RATE,rmsDb:-20,clippedFraction:0}}));
+ const finalSpeech={policy:chapters.POLICY,version:1,model:'reviewer',sampleRate:chapters.RATE,totalSamples,pcmSha256:chapters.hash(pcm),mediaSha256,
+  expectedText:text,textSha256:chapters.hash(normalize(text)),segments,pieces,status:'pass',failures:[]};
+ finalSpeech.manifestSha256=chapters.manifest(finalSpeech);
+ const deliver=speech=>{
+  writeFileSync(path.join(out,'delivery-proof.json'),JSON.stringify({version:1,kind:'storyboard',scenesSha256:hash(source),editCheckSha256:hash('edit'),
+   assembledSha256:hash('assembly'),outputs:{'video.mp4':mediaSha256,'video-sub.mp4':null,'subs.srt':null},requiresFinalSpeech:true,finalSpeech:speech}));
+  return delivery.check(dir);
+ };
+ assert.equal(deliver(finalSpeech),null);
+ const altered=structuredClone(finalSpeech);altered.pieces[0].review.accuracy=100;
+ assert.match(deliver(altered),/altered chapter/);
+ altered.manifestSha256=chapters.manifest(altered);altered.pcmSha256=hash('other audio');
+ assert.match(deliver(altered),/other audio/);
 });
 
 test('nested assembly directories record unreviewed speech from the explicit source board',()=>{

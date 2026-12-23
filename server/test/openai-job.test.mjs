@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {setupProject,png} from './workflow-fixture.mjs';
 import {config} from '../dist/config.js';
-import {assertShotOutputOrigin,planImage,imagePlanSummary,executeImage,imageStatus,routeLegacyImage} from '../dist/image-routing.js';
+import {assertShotOutputOrigin,planImage,imagePlanSummary,imageStatus,routeLegacyImage} from '../dist/image-routing.js';
 import {imageBatch} from '../dist/openai-batch.js';
 import {imageAccess,imageFiles} from '../dist/openai-resources.js';
 import {imageTransaction} from '../dist/image-state.js';

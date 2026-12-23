@@ -8,8 +8,8 @@
 - [Requested review and improvement](#requested-review-and-improvement)
 
 
-Use Gemini or ElevenLabs `eleven_v4`. Local speech engines and older ElevenLabs
-speech models are removed. Preserve an existing recording; a removed model is not
+Use an engine listed by `tts_catalog`. The `supertonic` and `mlx` engines and older
+ElevenLabs speech models are removed. Preserve an existing recording; a removed model is not
 permission to regenerate it with another voice.
 
 ## Identity, line intent and generated text
@@ -112,18 +112,18 @@ keep subtitle spelling separate from the spoken request. See the
 
 ## Three character voice candidates
 
-When creating a character sheet, list real voices for the selected engine and
+When the user asks to compare voices, list real voices for the selected engine and
 choose three distinct candidate IDs that fit the character. Use the same short,
-natural Korean sample from `speech.examples`, the same selected model and the
-same restrained acting direction for all three. Generate real audio and save the
+natural sample in the character's language from `speech.examples`, the same selected
+model and the same restrained acting direction for all three. Generate real audio and save the
 actual voice/model/settings, audio paths and hashes. Voice descriptions or stock
 preview URLs alone do not replace these three generated samples.
 
 First call `character_voice_audition action:plan` with `identityPath`. This reads
 confirmed character age, timbre, phrasing, register, habits and personality into a
-casting target without generating audio. Vocal gender comes only from an explicit
-`voiceProfile.vocalGender` or an unambiguous vocal-timbre description, never a name,
-family role or appearance. An optional `voiceProfile` in the identity JSON beside
+casting target without generating audio. Vocal gender comes from an explicit
+`voiceProfile.vocalGender`, an unambiguous vocal-timbre description or the confirmed
+`identity.gender`, in that order, never a name, family role or appearance. An optional `voiceProfile` in the identity JSON beside
 `character` and `tts`, or an explicit call override, can specify `vocalGender`
 (`female`, `male`, `neutral`, `unspecified`), `perceivedAge` and a compact
 `baselineDirection`. Call overrides do not edit the source identity.
@@ -229,8 +229,6 @@ When the user explicitly requests an acting-quality loop, call `tts_review_actin
 Scores, when the requested loop uses them, follow host-review.md's band (95 no required
 correction · 90 a noticeable issue · below 80 a distracting defect) with a timestamped finding
 behind every deduction; a score never decides whether the take ships.
-This does not raise provider scores or erase findings. Whole-clip confidence, the
-95 overall/character-fit thresholds and rejection of major/critical issues still apply.
 When correcting an older verdict, preserve its raw observation and original verdict,
 then write a separate record naming both the source evaluator and new verdict policy.
 

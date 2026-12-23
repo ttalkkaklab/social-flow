@@ -602,7 +602,7 @@ it (the evidence base for stills is practitioner practice, not measurement, so c
 less). And rationing: every `still_camera` cut picks its `shot.render.camera` effect from the
 cut's purpose (render-routing.md — introduce a face with focus-in, inspect then a face with
 rack focus, approach a detail, pull back for context), never from the card's odd/even index
-(CLAUDE.md §Physical subjects: do not cycle effects by shot number); a punch is the cover's
+(do not cycle effects by shot number); a punch is the cover's
 move; drift is spent where presence or unease is the feel, not sprinkled for "energy".
 
 **How hard the window moves follows the beat** `[blog]`. A 46s reference short measured frame

@@ -179,7 +179,7 @@ export function planMusic(raw) {
     if (selection.engine === 'none')
         throw new Error('music_generation_disabled: this selection uses existing music or no score');
     if (selection.engine === 'lyria' && selection.model === 'models/lyria-realtime-exp') {
-        throw new Error('music_model_retired: models/lyria-realtime-exp was shut down on 2026-12-15; select lyria-4, lyria-3.5 or ace');
+        throw new Error('music_model_retired: models/lyria-realtime-exp was shut down on 2026-12-15; select ace');
     }
     const tool = input.tool ?? (selection.engine === 'mlx' ? 'mlx_music_generate' :
         MUSIC_MODELS.find(m => m.engine === selection.engine && m.model === selection.model)?.tool);
@@ -226,11 +226,6 @@ export function planMusic(raw) {
     const plan = { ...body, id: routingHash(body) };
     atomicJson(path.join(context.directory, '.work/music-routing/plans', plan.id + '.json'), plan);
     return plan;
-}
-/** Report the plan without copying the full lyrics into every response. */
-export function musicPlanSummary(plan) {
-    const { args, sourceArgs: _source, ...summary } = plan;
-    return { ...summary, planId: plan.id, fields: Object.keys(args), review: 'not_reviewed' };
 }
 export async function executeMusic(raw, dispatch, archiveOnly = false) {
     gate('music_execute');
@@ -330,29 +325,6 @@ export async function executeMusic(raw, dispatch, archiveOnly = false) {
             ...priceOf(plan.tool, plan.args), note: 'Music routing receipt is authoritative; price key is a legacy estimate',
             detail: { requestId: plan.requestId, planId: plan.id, reserveUsd: plan.quote.reserveUsd } });
     }
-}
-export async function routeLegacyMusic(tool, raw, dispatch) {
-    gate(tool);
-    const { musicContext: context, ...args } = z.record(z.unknown()).parse(raw);
-    if (context !== undefined) {
-        const input = musicPlanSchema.pick({ directory: true, assetId: true, requestId: true, reserveUsd: true }).strict().parse(context);
-        const plan = planMusic({ ...input, tool, args });
-        return executeMusic({ directory: plan.directory, planId: plan.id }, dispatch);
-    }
-    for (const location of [args.outputPath, process.cwd()].filter(v => typeof v === 'string')) {
-        let dir = canonicalPath(path.resolve(location));
-        for (;;) {
-            if (fs.existsSync(path.join(dir, '.work/model-settings.json')) || fs.existsSync(path.join(dir, '.social-flow/models.json')) || fs.existsSync(path.join(dir, 'storyboard/scenes.js')))
-                throw new Error('music_context_required: pass directory, assetId and requestId for configured production');
-            const parent = path.dirname(dir);
-            if (parent === dir)
-                break;
-            dir = parent;
-        }
-    }
-    const parsed = parseMusicArgs(tool, args);
-    inputFiles(parsed, process.cwd());
-    return dispatch(tool, parsed);
 }
 /**
  * Finish an interrupted Suno request from its recorded task ID: re-query record-info, download

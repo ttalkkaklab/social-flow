@@ -68,7 +68,6 @@ export const shotCameraWorkSchema = z.unknown().transform((value, ctx) => {
   for (const found of parsed.error.issues) ctx.addIssue(found);
   return z.NEVER;
 });
-export type ShotCameraWork = z.infer<typeof shotCameraWorkSchema>;
 export const sceneDefaultsSchema = z.object({
   cameraMoves: z.array(cameraMoveSchema).refine(rows => new Set(rows.map(row => row.pictureBeat)).size === rows.length,
     'Give each moving setup one camera route').optional().describe('Scene-owned camera moves in viewing order. Use [] when no beat moves. A full move needs guideFrames marked cameraAnchor start, optional via, and end on its shot. A beat listed nowhere follows cameraRest.'),
