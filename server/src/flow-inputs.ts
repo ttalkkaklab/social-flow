@@ -310,6 +310,20 @@ export function flowInputs(files:Sources, board:Board, localBlocking=false, prev
   };
 }
 
+/** The pictures a take's shots call for today, resolved the way a Flow request resolves them. */
+export function takePictures(episode:string, board:Board) {
+  const inputsFor = flowInputs(localSources(episode),board);
+  const shotBoard:boolean = load('../../skills/storyboard/references/shot-video.js').isShotVideo(board);
+  return (sceneNo:number, part:string|undefined, shotIds:string[]) => {
+    const view:Board = part && !shotBoard ? load('../../skills/storyboard/references/scene-parts.js').partView(board,sceneNo,part) : board;
+    const scene = view.STRUCTURE!.scenes.find(row=>row.no===sceneNo)!;
+    return shotIds.flatMap(id=>inputsFor(view.SCENES!.find(card=>card.id===id)!,scene,shotBoard,[],new Set()).inputs)
+      // A guide nobody has drawn yet asks for nothing. Any other picture that cannot be read matches no take.
+      .filter(input=>input.role!=='voice' && !(input.role==='guide' && input.problem==='source_missing'))
+      .map(({role,source,problem})=>({role,sha256:problem ? undefined : source?.sha256}));
+  };
+}
+
 // Enumerate only registered pictures. Never infer an upload from a directory
 // listing of media, a free-form prompt or a voice audition.
 export function sheetInventory(files:Sources,board:Board) {

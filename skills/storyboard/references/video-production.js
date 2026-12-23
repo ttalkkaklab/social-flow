@@ -272,7 +272,7 @@ function sceneTakeCatalog(dir, board, units, report, local) {
  return catalog;
 }
 function read(directory, board, {verifyInputs=true} = {}) {
- const fs=require('node:fs'),path=require('node:path'),{fileDigest}=require('../../produce/references/scene-takes.js');
+ const fs=require('node:fs'),path=require('node:path'),{fileDigest,sameLines}=require('../../produce/references/scene-takes.js'),{orderedSpeech}=require('./scene-direction.js');
  const dir=path.resolve(directory),episode=path.dirname(dir),store=path.join(episode,'.work/video-routing');
  const warnings=[];
  const json=file=>{try{return JSON.parse(fs.readFileSync(file,'utf8'));}catch(error){if(error.code!=='ENOENT')warnings.push('Unreadable production record: '+path.basename(file));return null;}};
@@ -298,7 +298,7 @@ function read(directory, board, {verifyInputs=true} = {}) {
   grouped.get(shot.scene).push(shot.id);
  }
  // One take per generation unit: a part of a scene generated in parts, or a shot of a shot-video board. Its ordered shot IDs name the unit.
- const {sceneUnits,takeKey}=require('./scene-parts.js');
+ const {sceneUnits,takeKey,movedPins}=require('./scene-parts.js');
  const takeUnits=[...grouped].flatMap(([no,ids])=>{
   let units=[];
   try{units=sceneUnits(win,win.STRUCTURE?.scenes?.find(scene=>scene.no===no),ids.map(id=>({id})),state.shotGroups?.[no]);}catch(error){
@@ -361,7 +361,26 @@ function read(directory, board, {verifyInputs=true} = {}) {
  };
  const blockedDir=path.join(store,'blocked');
  const blocked=fs.existsSync(blockedDir)?fs.readdirSync(blockedDir).filter(f=>f.endsWith('.json')).map(f=>json(path.join(blockedDir,f))).filter(Boolean):[];
- const pinnedTakes=obj(state.selectedTakes);
+ let picturesOf;
+ /** A revised picture is a new file, so the submitted one still matches its own hash. Compare it with what the shots call for now. */
+ const otherPictures=(plan,no,part)=>{
+  try {
+   // Inside the ESM server bundle, require is anchored at server/dist.
+   const resolver=typeof __dirname==='string'?'../../../server/dist/flow-inputs.bundle.cjs':'./flow-inputs.bundle.cjs';
+   picturesOf??=require(resolver).takePictures(episode,win);
+   const all=picturesOf(no,part,plan.shotIds||[plan.shotId]), now=new Set(all.map(p=>p.sha256));
+   // People and embedded sheets are sent outside imageBindings, so compare every file the request was made from except its voices.
+   const voices=new Set((plan.voiceContinuity?.speakers||[]).map(s=>s.reference?.sha256));
+   const made=new Set(Object.values(obj(plan.inputs)).filter(sha256=>!voices.has(sha256)));
+   if(all.some(p=>!made.has(p.sha256)) || [...made].some(sha256=>!now.has(sha256)))return true;
+   // The same files can trade places. A guide sent as the end frame is the one role a request changes.
+   const sent=(plan.imageBindings||[]).map(b=>({role:b.role==='end'&&plan.flow?.endFrame===plan.inputs?.[b.path]&&!all.some(p=>p.role==='end')?'guide':b.role,sha256:plan.inputs?.[b.path]}));
+   const has=(list,p)=>list.some(q=>q.role===p.role&&q.sha256===p.sha256), bound=new Set(sent.map(p=>p.sha256));
+   const order=list=>[...new Set(list.filter(p=>bound.has(p.sha256)&&['start','guide','end'].includes(p.role)).map(p=>p.sha256))].join();
+   return sent.some(p=>!has(all,p)) || all.some(p=>['start','end'].includes(p.role)&&!has(sent,p)) || order(all)!==order(sent);
+  } catch(error) { warnings.push('Flow pictures unresolved for '+plan.requestId+': '+error.message); return true; }
+ };
+ const pinnedTakes=movedPins(obj(state.selectedTakes),takeUnits);
  const candidates=[],archivedJobs=new Map(),planStores=new Map(),plansById=new Map();
  const livePlanIds=new Set(Object.values(jobs).map(job=>job.planId));
  const records=sources.flatMap(source=>{
@@ -427,7 +446,13 @@ function read(directory, board, {verifyInputs=true} = {}) {
    })));
   const pin=pinnedTakes[key];
   const mediaSha256=clip && hash(output);
-  const receiptMismatch=Boolean(badFlow || flow && stale!==false || receipt?.sha256 && mediaSha256 && receipt.sha256!==mediaSha256 ||
+  // Another shot's edit does not touch this take. A changed input or a changed line of its own shot does.
+  const otherLines=flow && !historicalScene && (plan.shotIds||[plan.shotId]).some(id=>{
+   const card=shots.find(s=>s.id===id), turns=(plan.authoredTurns||[]).filter(t=>t.shotId===id);
+   return !card || !sameLines(turns,orderedSpeech(card).filter(line=>line.tts?.trim()));
+  });
+  const otherPicture=flow && !historicalScene && otherPictures(plan,sceneNo ?? shots.find(s=>s.id===plan.shotId)?.scene,part);
+  const receiptMismatch=Boolean(badFlow || flow && (historicalScene || otherLines || otherPicture || inputs.some(i=>i.changed!==false)) || receipt?.sha256 && mediaSha256 && receipt.sha256!==mediaSha256 ||
     receipt?.jobId && job?.providerId && receipt.jobId!==job.providerId);
   const pinned=Boolean(!receiptMismatch && pin && !historicalScene && pin.sceneNo===sceneNo && (pin.part||undefined)===part && pin.planId===plan.id && pin.requestId===plan.requestId &&
     pin.clip===clip && mediaSha256 && pin.sha256===mediaSha256 && JSON.stringify(pin.shotIds)===JSON.stringify(plan.shotIds));
@@ -492,7 +517,7 @@ function read(directory, board, {verifyInputs=true} = {}) {
   const suppliedTrack=plan.voiceContinuity?.strategy==='supplied_audio' && typeof track==='string' &&
     plan.inputs?.[track] && hash(track)===plan.inputs[track] ? path.relative(dir,track).split(path.sep).join('/') : null;
   candidates.push({...(plan.sceneNo ? {sceneNo:sceneNo ?? plan.sceneNo,...(part?{part}:{}),shotIds:plan.shotIds,
-    ...(sceneNo!==plan.sceneNo?{submittedSceneNo:plan.sceneNo}:{}),...(historicalScene?{historicalScene:true,submittedPart:plan.part}:{})} : {}),boardMatches,planId:plan.id,requestId:plan.requestId,shotId:plan.shotId,purpose:plan.purpose||'unspecified',basedOnRequestId:plan.basedOnRequestId||null,changeNote:plan.changeNote||'',
+    ...(sceneNo!==plan.sceneNo?{submittedSceneNo:plan.sceneNo}:{}),...(historicalScene?{historicalScene:true,submittedPart:plan.part}:{})} : {}),boardMatches,...(otherLines?{otherLines}:{}),...(otherPicture?{otherPicture}:{}),planId:plan.id,requestId:plan.requestId,shotId:plan.shotId,purpose:plan.purpose||'unspecified',basedOnRequestId:plan.basedOnRequestId||null,changeNote:plan.changeNote||'',
    ...(plan.sceneRequest?.frameCount ? {frameCount:plan.sceneRequest.frameCount} : {}),
    createdAt:fs.statSync(record).mtime.toISOString(),startedAt:job?.startedAt||null,updatedAt:job?.updatedAt||null,finishedAt:job?.finishedAt||null,
    status:job?.status||'planned',providerStatus:job?.providerStatus||null,observedAt:job?.observedAt||null,providerId:job?.providerId||receipt?.jobId||null,endpoint,

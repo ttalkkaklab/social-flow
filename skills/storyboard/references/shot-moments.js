@@ -371,16 +371,18 @@ function attentionIssues(scene, card, language, time = timing(card,scene,languag
     const w = m.readWindow;
     if (!Number.isFinite(w?.start) || !Number.isFinite(w?.end) || w.start < 0 ||
         w.start < lastStart || w.end <= w.start) {
-      issue('moment_read_window','give ' + m.id + ' a positive visible interval in viewing order.',m.id);
+      issue('moment_read_window','give ' + m.id + ' a positive visible interval in viewing order, not ' + w?.start + 's to ' + w?.end + 's.',m.id);
       continue;
     }
     lastStart = w.start;
     if ((w.end-w.start)*time.fps < 1-1e-6)
       issue('moment_read_window','allow at least one complete frame for ' + m.id + ' and check readability at normal speed.',m.id);
+    // How much of the interval is lost, so an edit that loses more is told from one that keeps it.
+    const lost = (code, detail, seconds) => { issue(code, detail, m.id); issues.at(-1).seconds = seconds; };
     if (duration != null && w.end > duration + 1e-6)
-      issue('moment_read_duration',m.id + ' needs the shot through ' + w.end + 's. Rehearse the action before shortening it.',m.id);
+      lost('moment_read_duration',m.id + ' needs the shot through ' + w.end + 's. Rehearse the action before shortening it.', w.end - duration);
     else if (w.start < start - 1e-6 || end != null && w.end > end + 1e-6)
-      issue('moment_read_trim','keep ' + m.id + ' visible from ' + w.start + 's to ' + w.end + 's in the source.',m.id);
+      lost('moment_read_trim','keep ' + m.id + ' visible from ' + w.start + 's to ' + w.end + 's in the source.', Math.max(0, start - w.start) + Math.max(0, w.end - (end ?? w.end)));
   }
   // Two seconds per action is a review signal, never a minimum for an insert.
   if (end != null && card.moments.length > 1 && windows.length < card.moments.length &&
@@ -417,10 +419,11 @@ function cardIssues(scene, card, language, first, timings) {
   }
   if (!time.seconds) issue('shot_time_unknown', 'stage the action or supply its lines before planning a take.',undefined,'warn');
   const routeLimit = timings?.length ? joinLimit([card], timings) : LIMIT;
+  const long = (code, detail) => { issue(code, detail); issues.at(-1).seconds = Math.max(time.frames / time.fps || 0, time.seconds ?? 0, time.edited ?? 0); };
   if (time.frames > time.fps * LIMIT || time.edited > LIMIT)
-    issue('shot_over_14s', 'exceeds 14 seconds. Choose a natural cut after a complete thought or action.');
+    long('shot_over_14s', 'exceeds 14 seconds. Choose a natural cut after a complete thought or action.');
   else if (routeLimit > 0 && routeLimit < LIMIT && ((time.seconds != null && time.seconds > routeLimit + 1e-9) || (time.edited != null && time.edited > routeLimit + 1e-9)))
-    issue('shot_over_route_limit', 'exceeds the selected video route ceiling of ' + routeLimit + ' seconds. Split at a completed thought or action.');
+    long('shot_over_route_limit', 'exceeds the selected video route ceiling of ' + routeLimit + ' seconds. Split at a completed thought or action.');
   issues.push(...attentionIssues(scene,card,language,time));
   const cameras = card.shot?.location?.staging?.camera ?? [];
   if (card.shot?.cameraWork?.technique === 'camera.static') {

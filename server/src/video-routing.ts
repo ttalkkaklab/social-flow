@@ -4394,6 +4394,9 @@ export async function videoStatus(raw: unknown): Promise<Record<string, unknown>
         ? state.jobs[requestId].dialogueChecks ?? [] : candidate.dialogueChecks ?? [];
       if (checks.some(check => check.mediaSha256 === selected.sha256 && (check.insertions || check.deletions || check.substitutions)))
         throw new Error('scene_dialogue_mismatch: replay the take and correct the observed transcript or select a different take.');
+      // A pin saved before a split still sits under the old scene number.
+      for (const [key,pin] of Object.entries(state.selectedTakes ?? {}))
+        if (JSON.stringify(pin.shotIds)===JSON.stringify(selected.shotIds)) delete state.selectedTakes![key];
       (state.selectedTakes ??= {})[takeKey(selected.sceneNo, candidate.part)]=selected;
       // Check the proposed set under the same transaction before writing the pin.
       // Two retakes that fit separately can exceed the cycle budget together.

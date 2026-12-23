@@ -6,14 +6,15 @@ import { resolveCharacterVoice } from './video-voice.js';
 import { speechVideoCapabilities, VIDEO_ADAPTERS } from './video-registry.js';
 /** Model-independent dialogue addressing, revision tracking and media dependencies. */
 import { createHash, randomUUID } from 'node:crypto';
-import { readFileSync, writeFileSync, renameSync, mkdirSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, rmSync, mkdirSync, existsSync } from 'node:fs';
+import { replaceBoardFile } from './routing-files.js';
 import { basename, dirname, resolve, join, relative } from 'node:path';
 import { z } from 'zod';
 import * as nodeModule from 'node:module';
 import { execFileSync } from 'node:child_process';
 const voiceContract = () => nodeModule.createRequire(import.meta.url)('../../skills/_shared/character-voice.js');
 const characterSpeechContract = () => nodeModule.createRequire(import.meta.url)('../../skills/_shared/character-speech.js');
-import { contract, readBoard, serializeBoard } from './storyboard.js';
+import { contract, readBoard, scenesPath, serializeBoard } from './storyboard.js';
 import { actingSchema, compileActing } from './speech-acting.js';
 import { resolveTtsModel } from './tts-models.js';
 import { ASTRA_VIDEO_MAX_PROMPT_CHARS } from './astra-video-client.js';
@@ -235,12 +236,11 @@ export function speechVideoPlan(input, capabilities, sceneNo) {
 }
 export function manageSpeech(args, options = {}) {
     args = speechManageSchema.parse(args);
-    const { file, win, header } = readBoard(args.path);
+    const before = readFileSync(scenesPath(args.path), 'utf8');
+    const { file, win, header, sha256: revision } = readBoard(args.path, before);
     const bound = nodeModule.createRequire(import.meta.url)('../../skills/_shared/flow-voice.js').boundBoard(file);
     if (bound && (args.action === 'attach_audio' || args.action === 'plan_audio'))
         throw new Error('flow_native_audio_required: use the video soundtrack');
-    const before = readFileSync(file, 'utf8');
-    const revision = hash(before);
     const mutates = ['prepare', 'update', 'attach_audio', 'attach_video', 'retime'].includes(args.action);
     if (mutates && args.expectedRevision !== revision)
         throw new Error('Read speech first and supply its current expectedRevision; the storyboard may have changed');
@@ -674,12 +674,14 @@ export function manageSpeech(args, options = {}) {
         if (!existsSync(backup))
             writeFileSync(backup, before);
         const nextSource = serializeBoard(win, header);
-        // Refuse to overwrite edits made since the read, even in the same invocation.
-        if (hash(readFileSync(file)) !== revision)
-            throw new Error('Storyboard changed during speech edit');
         const tmp = file + '.' + randomUUID() + '.tmp';
-        writeFileSync(tmp, nextSource);
-        renameSync(tmp, file);
+        try {
+            writeFileSync(tmp, nextSource);
+            replaceBoardFile(dirname(file), tmp, file, { [file]: revision });
+        }
+        finally {
+            rmSync(tmp, { force: true });
+        }
         refreshVideoReview(dirname(dirname(file)));
     }
     const audioPlans = args.action === 'plan_audio' ? selected.map(({ scene, line }) => {

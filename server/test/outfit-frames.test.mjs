@@ -218,6 +218,7 @@ test('shot_image edits the reviewed drift and refuses an unreviewed one', t => {
   const request = edit();
   assert.ok(request.inputs.map(file => realpathSync(file)).includes(realpathSync(join(boardDir, frame.file))));
   assert.match(request.prompt, /For lead, change only neckline/);
+  assert.match(request.edit.prompt, /lead: neckline \(now: /); // the saved history says who and what, not only the default sentence
   assert.match(request.prompt, /Leave guest exactly as they are/);
   assert.deepEqual(request.outfitFrames.map(row => row.id), [frame.id]);
   manageCharacterProportion({ action: 'review', channelDir, episodeDir, imagePath: picture, target: { shotId: 's0002' }, supersedePriorReview: true, characters: [observe()] });

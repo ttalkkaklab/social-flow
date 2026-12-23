@@ -180,17 +180,19 @@ export function takesOf(win, report, dir) {
     const asked = lines(own ? win.SCENES.filter(x => shots.includes(x.id)) : [s]);
     return [own ? '' : `made for ${shots.join('+')}`,
       made.dialogueChecks?.some(d => d.insertions || d.deletions || d.substitutions) ? 'its words were wrong when checked' : '',
-      spokenWords(said) !== spokenWords(asked) ? `other words than the board: ${quote(said) || '(none)'}` : ''].filter(Boolean).join('; ');
+      spokenWords(said) !== spokenWords(asked) ? `other words than the board: ${quote(said) || '(none)'}` : own && made.otherLines ? 'other acting or delivery than the board' : '',
+      own && made.otherPicture ? 'made from an earlier picture of this shot' : ''].filter(Boolean).join('; ');
   };
 
   /** The plugin's checked selection; the user's pin while its file is unchanged; the card; the review page. The first hit wins. */
   const use = s => {
     const [key, unit] = unitOf(report.selectedPartVideos, s.id), pin = report.pinnedTakes[key];
-    const chosen = unit?.status === 'selected', pinned = pin && unit.shotIds.join() === pin.shotIds?.join() && good(pin.clip);
+    const recast = pin && report.candidates.some(c => c.planId === pin.planId && (c.otherLines || c.otherPicture)); // made for lines or a picture the shot no longer has
+    const chosen = unit?.status === 'selected', pinned = pin && !recast && unit.shotIds.join() === pin.shotIds?.join() && good(pin.clip);
     const [file, by] = [
       [chosen && good(unit.delivery?.clip ?? unit.clip), PICKED[unit?.selection]],
       [pinned && fileDigest(pinned) === pin.sha256 && pinned, 'chosen by the user; the board or an input changed after that'],
-      [good(boundClip(s)), 'on the card'],
+      [good(boundClip(s)), recast ? 'on the card; the take the user chose no longer matches this shot' : 'on the card'],
       [good(win.SB_DOC?.shotReviewClips?.[s.id]?.[1]), REVIEW_PAGE],
     ].find(([found]) => found) ?? [null, null];
     const card = real(boundClip(s)), sameFile = !card || original(card) === original(file);          // a trim belongs to the file it was set on

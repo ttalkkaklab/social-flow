@@ -105,7 +105,8 @@ function selectedSceneTakes(board, shots, {strict=true}={}) {
     const all=shots.filter(s=>s.scene===no);
     try { return sceneUnits(win,win?.STRUCTURE?.scenes?.find(scene=>scene.no===no),all,shotGroups?.[no]); } catch { return null; }
   };
-  for (const [key,pin] of Object.entries(selectedTakes)) {
+  const pins=report?.pinnedTakes ?? selectedTakes;
+  for (const [key,pin] of Object.entries(pins)) {
     const units=unitsOf(pin.sceneNo);
     const ids=units?.length ? units.find(unit=>unit.key===pin.part)?.shotIds ?? [] : pin.part || !units ? [] : shots.filter(s=>s.scene===pin.sceneNo).map(s=>s.id);
     if(takeKey(pin.sceneNo,pin.part)!==key || !ids.length || JSON.stringify(ids)!==JSON.stringify(pin.shotIds)) {
@@ -132,7 +133,7 @@ function selectedSceneTakes(board, shots, {strict=true}={}) {
   // Clearing a selection can leave the same clip on both cards. Never assemble it twice.
   if(strict) for(const [no,record] of Object.entries(shotGroups ?? {})) {
     for(const pair of record.groups) {
-      const key=takeKey(Number(no),pair.key), pin=selectedTakes[key], row=report?.selectedPartVideos[key];
+      const key=takeKey(Number(no),pair.key), pin=pins[key], row=report?.selectedPartVideos[key];
       if(!pin || row?.status!=='selected' || row.planId!==pin.planId)
         throw new Error('group_spans: select a verified take and its observed cut in '+key);
     }
@@ -198,6 +199,17 @@ function isFinishedTake(original, candidate) {
   return Boolean(finishedTakeReceipt(original, candidate));
 }
 
+/** Whether a take was asked to say exactly the card's current lines, in order, with the same acting. */
+function sameLines(turns, lines) {
+  const {speechRevision}=require('../../_shared/speech-contract.js');
+  return turns.length===lines.length && turns.every((turn,index)=>{
+    const line=lines[index];
+    return !(turn.lineId && turn.lineId!==line.id || turn.speaker!==line.speaker || turn.text!==line.tts ||
+      turn.delivery && turn.delivery!==line.delivery || turn.voiceoverKind!==line.voiceoverKind ||
+      turn.speechRevision && turn.speechRevision!==speechRevision(line));
+  });
+}
+
 // H3, Gemini Omni and Google Flow takes carry their own speech. Match the actual board clip and
 // ordered lines before allowing its soundtrack to replace an external recording.
 function selectedNativeSpeech(board, win) {
@@ -216,7 +228,6 @@ function selectedNativeSpeech(board, win) {
      !fs.existsSync(path.join(board,'../.work/video-routing')))return verified;
   const report=require('../../storyboard/references/video-production.js').read(board,win,{verifyInputs:false});
   const {orderedSpeech}=require('../../storyboard/references/scene-direction.js');
-  const {speechRevision}=require('../../_shared/speech-contract.js');
   for(const row of Object.values(report.selectedPartVideos)) {
     if(row.status!=='selected' || !row.planId)continue;
     const candidate=report.candidates.find(item=>item.planId===row.planId);
@@ -231,12 +242,7 @@ function selectedNativeSpeech(board, win) {
       // An older mixed take only spoke its physical lines. It still needs the
       // existing external speech path for any narration on the same card.
       if(!turns.some(turn=>turn.speechRevision) && lines.some(line=>line.delivery==='voiceover') && turns.every(turn=>turn.delivery!=='voiceover'))continue;
-      if(turns.length!==lines.length || turns.some((turn,index)=>{
-        const line=lines[index];
-        return turn.lineId && turn.lineId!==line.id || turn.speaker!==line.speaker || turn.text!==line.tts ||
-          turn.delivery && turn.delivery!==line.delivery || turn.voiceoverKind!==line.voiceoverKind ||
-          turn.speechRevision && turn.speechRevision!==speechRevision(line);
-      }))throw new Error('scene_take_soundtrack: selected dialogue differs from the current script on '+id);
+      if(!sameLines(turns,lines))throw new Error('scene_take_soundtrack: selected dialogue differs from the current script on '+id);
       // A Flow selection lives in the take ledger. Verify the file chosen
       // there without rewriting the board that the request signed.
       if(candidate.selection?.engine==='google-flow') {
@@ -282,7 +288,7 @@ async function deliverySources(board, shots, level) {
   return [...files].map(([selected,delivery])=>({selected,delivery,clip:path.relative(board,delivery)}));
 }
 
-module.exports={editedMusic,fileDigest,spokenWords,quote,takeRecord,selectedSceneTakes,selectedNativeSpeech,finishedTakeReceipt,isFinishedTake,deliverySources};
+module.exports={sameLines,editedMusic,fileDigest,spokenWords,quote,takeRecord,selectedSceneTakes,selectedNativeSpeech,finishedTakeReceipt,isFinishedTake,deliverySources};
 if(require.main===module) {
   (async()=>{
     const board=path.resolve(process.argv[2]);

@@ -81,6 +81,8 @@ type Job={requestId:string;episode:string;planId:string;manifest:string;bindingH
   attempt?:{sceneNo:number;part?:string;shotIds?:string[];sourceShotIds:string[];sourceBeatKeys:string[]};
   source:Extract<Input,{action:'draft'}>;proof:{credits:number;before:string[];readback:string;expiresAt:number};
   phase:'draft'|'dispatching'|'processing'|'unknown'|'candidate'|'completed'|'not_sent'|'closed';reason?:string;resultId?:string;createdAt:string;
+  // The request as it was signed. Kept until the result is settled, so a later board edit cannot strand it.
+  signedPlan?:{plan:Plan;paths:Record<string,string>};planSha256?:string;
   output?:{file:string;sha256:string;duration:number;width:number;height:number;selectionPlanId:string}};
 type CharacterLink={name:string;id:string;key:string;bodyKey?:string;turnaround?:string;face:string;owner:string};
 type State={version:1;motionSeconds?:Record<string,number>;characters?:Record<string,CharacterLink>;binding?:Binding;assets:Record<string,string>;jobs:Record<string,Job>};
@@ -716,6 +718,15 @@ function recoverPlan(source:UnitInput,binding:Binding,state:State,expected:strin
   }
   return manifest(source,binding,state,'legacy',true);
 }
+/** Every local file a request was made from, as the plan names it. */
+const planFiles=(plan:Plan)=>[...[...plan.items,...plan.characterRefs,...plan.embedded,...plan.localGuides].flatMap(i=>i.uses.map(use=>({path:use.path,sha256:i.sha256}))),
+  ...plan.voices.flatMap(v=>v.path && v.sha256 ? [{path:v.path,sha256:v.sha256}] : [])];
+/** What was submitted. Requests drafted before plans were kept still rebuild theirs from the board. */
+function submittedPlan(job:Job,binding:Binding,state:State):Plan {
+  if(!job.signedPlan)return recoverPlan(job.source,binding,state,job.manifest);
+  check(routingHash(job.signedPlan)===job.planSha256,'plan_invalid');
+  return job.signedPlan.plan;
+}
 function checkEvidenceGuard(guard?:Record<string,string|null>) {
   if (!guard) return;
   for (const [file, expected] of Object.entries(guard)) {
@@ -744,40 +755,51 @@ const publicJob = (job:Job)=>({requestId:job.requestId,phase:job.phase,planId:jo
 // Only the single-request state machine can reserve credits or click Generate.
 // Replaying the same list after a restart observes an outstanding ID first.
 async function runBatch(input:Extract<Input,{action:'batch'}>,drive:Driver,root:string,file:string) {
-  const {episode,spaceId,entries,maxTotalCredits}=input;
+  const {episode,spaceId,maxTotalCredits}=input;
   check(fs.existsSync(file),'binding_required');
   check(!fs.existsSync(path.join(root,'STOP')),'stopped');
   const release=await lock(file,{lockfilePath:path.join(root,'batch.guard'),stale:240000,update:10000,retries:0});
   try {
     const files=localSources(episode);
-    const state=files.optional(file) as State|undefined;
+    let state=files.optional(file) as State;
     check(state?.binding,'binding_required');
     const seen=new Set<string>();
     const requests=new Map<string,number>();
-    for(const entry of entries) {
+    // A split renumbers scenes, so a shot is one entry whatever scene it was submitted under. The oldest records name only the scene.
+    const once=(entry:{requestId:string},shotIds:string[]|undefined,sceneNo?:number,part?:string)=>{
+      const scene=JSON.stringify([sceneNo,part]), keys=[entry.requestId,...shotIds ?? [scene]];
+      check(!seen.has(scene) && !keys.some(key=>seen.has(key)),'duplicate_batch_entry');
+      keys.forEach(key=>seen.add(key));
+    };
+    // Before attempts named their shots, the finished take's plan did, and so did a part named by its shot ID.
+    const takenShots=({output,source}:Job)=>{
+      const taken=output && files.optional(path.join(episode,'.work/video-routing/plans',output.selectionPlanId+'.json')) as {shotIds?:string[]}|undefined;
+      return taken?.shotIds ?? (source.part && /^s\d{4,}$/.test(source.part) ? [source.part] : undefined);
+    };
+    const verify=(entry:typeof input.entries[number])=>{
       const prior=state.jobs[entry.requestId];
       const recover=!!prior && (active(prior) || prior.phase==='completed');
+      check(!prior || prior.episode===episode && prior.manifest===entry.manifest,'request_conflict');
+      // A finished request has its receipt and a signed one its own record. Neither depends on today's board.
+      if(recover && (prior.phase==='completed' || prior.signedPlan))
+        return once(entry,prior.attempt?.shotIds ?? takenShots(prior),prior.attempt?.sceneNo ?? prior.source.sceneNo,prior.attempt?.part ?? prior.source.part);
       const source={...entry,episode,action:'diff' as const};
-      const plan=recover ? recoverPlan(source,state.binding,state,entry.manifest) : manifest(source,state.binding,state);
+      const plan=recover ? recoverPlan(source,state.binding!,state,entry.manifest) : manifest(source,state.binding!,state);
       check(plan.manifest===entry.manifest && !planBlockers(plan,recover).length && plan.prompt.trim(),'batch_manifest');
       check(entry.mode==='frames'||entry.compositionGuide,'batch_consent');
-      const key=JSON.stringify([plan.sceneNo,plan.part]);
-      check(!seen.has(key) && !seen.has(entry.requestId),'duplicate_batch_entry');
-      seen.add(key);seen.add(entry.requestId);
-      check(!prior || prior.episode===episode && prior.manifest===entry.manifest,'request_conflict');
+      once(entry,plan.shotIds,plan.sceneNo,plan.part);
       if (!recover) for (const id of plan.shotIds) requests.set(id,entry.seconds);
-    }
-    if (requests.size) requireCycleHandoff(episode,undefined,()=>flowDurations(episode,state,requests),[...requests.keys()]);
+    };
     const until=Date.now()+input.waitSeconds*1000;
     const completed:ReturnType<typeof publicJob>[]=[];
     const step=(action:string,args:object)=>flowSession({action,episode,spaceId,...args},drive) as Promise<ReturnType<typeof publicJob>>;
-    for(const entry of entries) {
+    const run=async(entry:typeof input.entries[number])=>{
       const {requestId,compositionGuide,maxCredits,...scope}=entry;
       const request={requestId};
       const prior=state.jobs[requestId];
       let job=prior && publicJob(prior);
       if(!prior) {
-        const plan=manifest({...entry,episode,action:'diff'},state.binding,state);
+        const plan=manifest({...entry,episode,action:'diff'},state.binding!,state);
         const images=plan.items.map(i=>i.sha256);
         await step('sync',{...scope,images,rights:true});
         job=await step('draft',{...scope,...request,compositionGuide,rights:true});
@@ -790,8 +812,23 @@ async function runBatch(input:Extract<Input,{action:'batch'}>,drive:Driver,root:
         job=await step('observe',request);
       }
       if(job.phase==='candidate')job=await step('download',{...request,resultId:job.resultId});
-      if(job.phase!=='completed')return {completed,pending:job};
+      if(job.phase!=='completed')return job;
       completed.push(job);
+    };
+    // Settle what was already submitted before today's board is asked about anything new.
+    const submitted=(entry:typeof input.entries[number])=>{const job=state.jobs[entry.requestId];return !!job && (active(job) || job.phase==='completed');};
+    const started=input.entries.filter(submitted), fresh=input.entries.filter(entry=>!submitted(entry));
+    for(const entry of started) {
+      verify(entry);
+      const pending=await run(entry);
+      if(pending)return {completed,pending};
+    }
+    if(started.length)state=files.optional(file) as State;
+    fresh.forEach(verify);
+    if (requests.size) requireCycleHandoff(episode,undefined,()=>flowDurations(episode,state,requests),[...requests.keys()]);
+    for(const entry of fresh) {
+      const pending=await run(entry);
+      if(pending)return {completed,pending};
     }
     return {completed};
   } finally {await release();}
@@ -864,7 +901,7 @@ export async function flowSession(raw:unknown,drive:Driver=runEgo) {
       const job=state.jobs[input.requestId];
       check(job && job.episode===episode && job.planId===input.planId && active(job),'not_pending');
       // Discard the local claim only. Keep the full quote and attempt forever.
-      job.phase='closed';save();
+      job.phase='closed';delete job.signedPlan;save();
       return {...publicJob(job),remoteCancel:false};
     }
     const call=async(action:string,body:Record<string,unknown>={},manifest?:string)=>{
@@ -987,10 +1024,11 @@ export async function flowSession(raw:unknown,drive:Driver=runEgo) {
       const now=Date.now();
       // Use the board's resolved scope even when a single-shot scene needed no filter.
       const attempt={sceneNo:plan.sceneNo,part:plan.part,shotIds:plan.shotIds,sourceShotIds:plan.sourceShotIds,sourceBeatKeys:plan.sourceBeatKeys};
-      const draft={episode,requestId:input.requestId,manifest:plan.manifest,bindingHash:routingHash(binding),attempt,resultKey:resultKey(plan),
+      const signedPlan=JSON.parse(JSON.stringify({plan,paths:Object.fromEntries([...planFiles(plan),...plan.items].map(({path:name})=>[name,files.locate(name,files.channel)]))})) as NonNullable<Job['signedPlan']>;
+      const draft={episode,requestId:input.requestId,manifest:plan.manifest,planSha256:routingHash(signedPlan),bindingHash:routingHash(binding),attempt,resultKey:resultKey(plan),
         ...(plan.voiceLinks.length?{speakers:plan.voiceLinks.map(v=>v.owner)}:{}),
         source:input,proof:{...proof,expiresAt:now+15*60000},createdAt:new Date(now).toISOString()};
-      const job=state.jobs[input.requestId]={...draft,phase:'draft',planId:routingHash(draft)};
+      const job=state.jobs[input.requestId]={...draft,signedPlan,phase:'draft',planId:routingHash(draft)};
       save();
       return {...publicJob(job),settings:plan.settings,characters:plan.characters,prompt:plan.prompt,refs:plan.refs};
     }
@@ -1002,11 +1040,11 @@ export async function flowSession(raw:unknown,drive:Driver=runEgo) {
       return publicJob(job);
     }
     check(job.bindingHash===routingHash(binding),'project_changed');
-    const {phase,planId,resultId,reason,output,...signed}=job;
+    const {phase,planId,resultId,reason,output,signedPlan:_kept,...signed}=job;
     check(job.source.episode===episode && job.source.requestId===job.requestId &&
       routingHash(signed)===planId && hex.safeParse(planId).success,'plan_invalid');
     const recover=input.action==='observe' || input.action==='download';
-    const plan=recover ? recoverPlan(job.source,binding,state,job.manifest) : manifest(job.source,binding,state);
+    const plan=recover ? submittedPlan(job,binding,state) : manifest(job.source,binding,state);
     if (recover) check(plan.manifest===job.manifest,'manifest_changed');
     const requiredCharacters=input.action==='generate'
       ? [...new Set(plan.registrations.filter(r=>r.role==='face' && r.characterName).map(r=>r.characterName!))]
@@ -1027,13 +1065,13 @@ export async function flowSession(raw:unknown,drive:Driver=runEgo) {
           const digest=sha(fs.readFileSync(incoming));
           await verifyMedia(plan,incoming);
           check(!fs.existsSync(stop) && sha(fs.readFileSync(incoming))===digest,'transfer_changed');
-          verifyPlan(recoverPlan(job.source,binding,state,job.manifest),job.source,true);
+          verifyPlan(submittedPlan(job,binding,state),job.source,true);
           atomicJson(target+'.download.json',{id:job.resultId,planId:job.planId,sha256:digest});
           fs.linkSync(incoming,target);
         }
         await registerFlowTake(job,plan,files,target);
       } finally {fs.rmSync(incoming,{force:true});}
-      job.phase='completed';save();
+      job.phase='completed';delete job.signedPlan;save();
       return publicJob(job);
     }
     if(input.action==='generate') {
@@ -1062,7 +1100,7 @@ export async function flowSession(raw:unknown,drive:Driver=runEgo) {
     try {
       const response=result.parse(await call(input.action,{...payload,...(input.action==='generate'?{maxCredits:input.maxCredits}:{})},plan.manifest));
       if(response.state==='not_sent' && input.action==='generate') {
-        job.phase='not_sent';job.reason=response.reason;
+        job.phase='not_sent';job.reason=response.reason;delete job.signedPlan;
       } else if(response.state==='candidate' && response.id && response.promptMatches && (!job.resultId||response.id===job.resultId)) {
         check(!jobs.some(other=>other!==job && other.resultId===response.id),'duplicate_result');
         job.resultId=response.id;job.phase='candidate';delete job.reason;
@@ -1102,15 +1140,15 @@ async function registerFlowTake(job:Job,plan:Plan,files:ReturnType<typeof localS
   const {duration,width,height}=await verifyMedia(plan,target);
   check(sha(fs.readFileSync(target))===checksum,'download_identity');
   // One upload can represent different local files. Check each one on replay.
-  const inputs=Object.fromEntries([...plan.items,...plan.characterRefs,...plan.embedded,...plan.localGuides].flatMap(i=>
-    i.uses.map(use=>[files.locate(use.path,files.channel),i.sha256])));
+  const kept=job.signedPlan?.paths, at=(file:string)=>kept?.[file] ?? files.locate(file,files.channel);
+  const inputs=Object.fromEntries(planFiles(plan).map(i=>[at(i.path),i.sha256]));
   const speakers=plan.voices.map(v=>{
     check(v.path && v.sha256,'voice_source_missing');
-    const file=files.locate(v.path,files.channel);
-    inputs[file]=v.sha256;
+    const file=at(v.path);
     return {speaker:v.owner,reference:{path:file,sha256:v.sha256},voiceRevision:v.sha256};
   });
-  check(Object.entries(inputs).every(([file,digest])=>sha(fs.readFileSync(file))===digest) &&
+  // A kept request is judged by the take reader. An older one was rebuilt from files that must still match.
+  check(kept || Object.entries(inputs).every(([file,digest])=>sha(fs.readFileSync(file))===digest) &&
     sha(fs.readFileSync(path.join(files.directory,'scenes.js')))===plan.boardSha256,'source_changed');
   const args={model:plan.settings.model,prompt:plan.prompt,outputPath:path.dirname(target),filename:path.basename(target),
     resolution:plan.settings.resolution,durationSeconds:plan.settings.seconds,generateAudio:true,width,height};
@@ -1132,7 +1170,7 @@ async function registerFlowTake(job:Job,plan:Plan,files:ReturnType<typeof localS
       ...(plan.embedded.length && !plan.storyImages?{openingContains:plan.embedded.map(a=>a.sha256)}:{}),
       ...(plan.directions?{voiceDirections:plan.directions,promptSha256:sha(plan.prompt)}:{}),
       credits:job.proof.credits,sha256:checksum,readback:job.proof.readback,origin:'https://flow.google.com'},
-    quote:{basis:'flow_credits'},imageBindings:plan.items.map(i=>({id:i.id,path:files.locate(i.path,files.channel),role:i.uses[0].role}))}));
+    quote:{basis:'flow_credits'},imageBindings:plan.items.map(i=>({id:i.id,path:at(i.path),role:i.uses[0].role}))}));
   const id=routingHash(body);
   const store=directory(episode,'.work','video-routing','plans');
   const receipt={...body.flow,planId:id,requestId,videoPath:target,duration,width,height};

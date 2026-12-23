@@ -238,8 +238,74 @@ test('download verifies the original before import, preserves prior files and re
   fs.writeFileSync(receipt,original);
   shot.videoDirection.prompt='Different direction.';
   write();
+  assert.equal(read().candidates[0].stale,true);
+  assert.equal(assemble()[0].source,expected);
+  await select();
+  // A new picture is a new file, and a silent take does not speak a line added later.
+  const picture=shot.referenceImage;
+  for(const change of [()=>{fs.copyFileSync(join(dir,'boat.png'),join(dir,'boat-v2.png'));fs.appendFileSync(join(dir,'boat-v2.png'),'v2');shot.referenceImage='boat-v2.png';},
+    ()=>{fs.copyFileSync(join(dir,'boat.png'),join(dir,'buoy.png'));fs.appendFileSync(join(dir,'buoy.png'),'buoy');
+      board.SB_DOC={props:[{id:'buoy',imageUrl:'buoy.png'}]};shot.visual={...shot.visual,props:['buoy']};},
+    ()=>{shot.narration=[{id:'s0001-l1',speaker:'mina',delivery:'on_screen',tts:'Hello.',sub:'Hello.'}];}]) {
+    change();write();
+    await assert.rejects(select(),/scene_take_mismatch/);
+    assert.throws(assemble,/scene_take_stale/);
+    shot.referenceImage=picture;delete shot.narration;delete shot.visual.props;delete board.SB_DOC;write();
+    assert.equal(assemble()[0].source,expected);
+  }
+  // A person sent outside imageBindings and since taken off the shot is still in the picture.
+  const record=join(episode,'.work/video-routing/plans',job.output.selectionPlanId+'.json'), sent=fs.readFileSync(record);
+  const plan=JSON.parse(sent), person=join(dir,'boat-v2.png');
+  plan.inputs[person]=createHash('sha256').update(fs.readFileSync(person)).digest('hex');
+  fs.writeFileSync(record,JSON.stringify(plan));
+  assert.equal(read().candidates[0].otherPicture,true);
+  assert.throws(assemble,/scene_take_stale/);
+  // A guide kept local and the sent opening trade places: the same files, another request.
+  const guide={id:'swap',path:'boat-v2.png',triggers:['angle']};
+  const opening=shot.visual.guideFrames;
+  shot.visual.guideFrames=[...opening ?? [],guide];write();
+  assert.equal(read().candidates[0].otherPicture,undefined);
+  shot.referenceImage='boat-v2.png';
+  shot.visual.guideFrames=[...(opening ?? []).map(g=>g.path?{...g,path:'boat-v2.png'}:g),{...guide,path:'boat.png'}];write();
+  assert.equal(read().candidates[0].otherPicture,true);
+  // A guide file that cannot be read matches no take.
+  shot.referenceImage=picture;shot.visual.guideFrames=[...opening ?? [],{...guide,path:'gone.png'}];write();
+  assert.equal(read().candidates[0].otherPicture,true);
+  shot.visual.guideFrames=opening;if(!opening)delete shot.visual.guideFrames;write();
+  fs.writeFileSync(record,sent);
+  assert.equal(assemble()[0].source,expected);
+  fs.appendFileSync(join(dir,'boat.png'),'changed');
   await assert.rejects(select(),/scene_take_mismatch/);
   assert.throws(assemble,/scene_take_stale/);
+});
+
+test('a part is held to its own opening picture, not the scene\'s',async t=>{
+  const {episode,dir}=await fixture(t);
+  const {takePictures}=await import('../dist/flow-inputs.js');
+  fs.copyFileSync(join(dir,'boat.png'),join(dir,'later.png'));fs.appendFileSync(join(dir,'later.png'),'later');
+  const board={STORY:{},STRUCTURE:{scenes:[{no:1,frames:{start:'boat.png'},parts:[{from:'s0002',frames:{start:'later.png'}}]}]},
+    SCENES:['s0001','s0002'].map(id=>({id,scene:1,visual:{}}))};
+  const sha=file=>createHash('sha256').update(fs.readFileSync(join(dir,file))).digest('hex');
+  const of=takePictures(episode,board);
+  assert.deepEqual([of(1,'A',['s0001'])[0],of(1,'B',['s0002'])[0]],
+    [{role:'start',sha256:sha('boat.png')},{role:'start',sha256:sha('later.png')}]);
+});
+
+test('a signed request is collected after its shot and inputs changed, before a broken new entry stops the batch',async t=>{
+  const {episode,dir,call,shot,write,prepare,calls}=await fixture(t);
+  await call('generate',await prepare());
+  const plan=await call('diff',scope);
+  shot.videoDirection.prompt='A different direction.';
+  write();
+  fs.renameSync(join(dir,'boat.png'),join(dir,'moved.png'));
+  const batch={spaceId,rights:true,confirmDirect:true,confirmCharge:true,maxTotalCredits:24};
+  const entry={...scope,requestId,manifest:plan.manifest,maxCredits:12};
+  await assert.rejects(call('batch',{...batch,entries:[{...entry,requestId:'flow-new',manifest:'0'.repeat(64)},entry]}));
+  const file=join(episode,'../../.work/google-flow/session.json'), job=JSON.parse(fs.readFileSync(file,'utf8')).jobs[requestId];
+  assert.equal(job.phase,'completed');
+  assert.equal(job.signedPlan,undefined);
+  assert.equal(calls.filter(action=>action==='generate').length,1);
+  assert.equal(readVideoProduction(episode).candidates[0].mediaSha256,null); // its picture is gone, so it cannot be chosen
 });
 
 test('a channel sync uses registered views only, shares identical bytes and detects a replacement before upload',async t=>{
@@ -383,7 +449,7 @@ test('concurrent calls share one reservation and omitting the only shot ID never
 });
 
 test('an approved batch resumes a pending ID and rejects duplicate entries and scope changes',async t=>{
-  const {call,calls,draft}=await fixture(t);
+  const {call,calls,draft,episode}=await fixture(t);
   assert.deepEqual(await call('balance',{spaceId}),{credits:31});
   const entry={requestId,...scope,manifest:draft.manifest,maxCredits:12};
   const batch={entries:[entry],spaceId,rights:true,confirmDirect:true,confirmCharge:true,maxTotalCredits:12};
@@ -398,6 +464,12 @@ test('an approved batch resumes a pending ID and rejects duplicate entries and s
   const result=await call('batch',batch);
   assert.equal(result.completed[0].phase,'completed');
   assert.deepEqual(await call('batch',batch),result);
+  // The oldest records name only a scene, which a split may since have renumbered.
+  const file=join(episode,'../../.work/google-flow/session.json'), saved=fs.readFileSync(file), state=JSON.parse(saved);
+  const old=state.jobs[requestId];delete old.attempt;delete old.source.part;old.source.sceneNo=9;
+  fs.writeFileSync(file,JSON.stringify(state));
+  await assert.rejects(call('batch',{...batch,entries:[entry,{...entry,requestId:'flow-another'}],maxTotalCredits:24}),/duplicate_batch_entry/);
+  fs.writeFileSync(file,saved);
   assert.equal(calls.filter(a=>a==='generate').length,1);
   assert.equal(calls.filter(a=>a==='download').length,1);
 });
@@ -773,7 +845,7 @@ test('staged Flow keeps pose stills local and supports storyImages and endFrame'
   assert.equal(draft.phase,'draft');
 });
 
-test('a previously submitted Flow job recovers only the exact earlier manifest', async t=>{
+test('a submitted Flow job is collected after the compiler and the board change', async t=>{
   const {call,shot,board,write,resultId}=await fixture(t);
   const actions=(await import('../../skills/storyboard/references/action-exchanges.js')).default;
   const original=actions.bindActionLead;
@@ -794,11 +866,7 @@ test('a previously submitted Flow job recovers only the exact earlier manifest',
   } finally { actions.bindActionLead=original; }
   assert.doesNotMatch((await call('diff',scope)).prompt,/zero pause/);
   assert.equal((await call('observe',request)).phase,'candidate');
-  const text=shot.videoDirection.prompt;
   shot.videoDirection.prompt='A different direction.';
-  write();
-  await assert.rejects(call('download',{...request,resultId}),/manifest_changed/);
-  shot.videoDirection.prompt=text;
   write();
   assert.equal((await call('download',{...request,resultId})).phase,'completed');
 });
@@ -827,6 +895,7 @@ test('a Frames job submitted before episode registration can finish without a se
   const source='79f55b0a358db1a0292ffc2910bacbf5fbaf9b91764ef27bb7d98e1c252a6224';
   const manifest=routingHash({root:episode,binding:state.binding,settings,source,text:prompt});
   job.source.manifest=job.manifest=manifest;
+  delete job.signedPlan;delete job.planSha256; // drafted before plans were kept
   const {phase,planId,...signed}=job;
   job.planId=routingHash(signed);
   fs.writeFileSync(file,JSON.stringify(state));
@@ -872,6 +941,7 @@ Then A ripple reaches the shore.`;
   const manifest=routingHash({root:episode,binding:state.binding,settings:current.settings,
     source:'4d10076e6a684d481336b2cbb0a07bc288805717601b0099cc92d7b87e42e54a',text});
   job.source.manifest=job.manifest=manifest;
+  delete job.signedPlan;delete job.planSha256; // drafted before plans were kept
   const {phase,planId,...signed}=job;
   job.planId=routingHash(signed);
   fs.writeFileSync(file,JSON.stringify(state));
@@ -1172,6 +1242,7 @@ test('an invalid old framing label blocks dispatch but its signed Flow job can s
     'Keep one uninterrupted shot. Follow these states in order without cuts: Open on Start One boat rests on water. Then It glides to the right. Then A ripple reaches the shore.'].join('\n');
   const manifest=routingHash({root:episode,binding:state.binding,settings,source,text});
   job.source.manifest=job.manifest=manifest;
+  delete job.signedPlan;delete job.planSha256; // drafted before plans were kept
   const {phase,planId,...signed}=job;
   job.planId=routingHash(signed);
   fs.writeFileSync(file,JSON.stringify(state));

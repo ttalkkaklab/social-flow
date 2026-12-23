@@ -44,7 +44,9 @@ order and deliverables. See `skills/_shared/production-workflow.md`.
 
 ## Checks removed for speed (user directive, 2026-10-31)
 
-The story tools enforce story order, cast readiness and the primary hook contract.
+The story tools enforce story order, cast readiness and the primary hook contract. Since 2026-12-24
+(user decision) a saved shot can still be corrected while the story stage is open. New shots, scenes
+and prompts keep the order.
 `production_workflow` is an optional progress record:
 stages complete in any order. Image and video plans, storyboard
 writes, Blender renders and assembly no longer wait for workflow stages, independent

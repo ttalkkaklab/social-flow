@@ -267,10 +267,13 @@ export function compareOutfit(frame: OutfitFrame, observations: OutfitObservatio
   return { frameId: frame.id, frameSha256: frame.sha256, frameFile: frame.file, observations, mismatches, manual };
 }
 
+/** What differs from the approved frame, and what it should be. */
+export const outfitDifferences = (frame: OutfitFrame, comparison: OutfitComparison | undefined) =>
+  (comparison?.observations.filter(row => comparison.mismatches.includes(row.aspect)) ?? [])
+    .map(row => `${aspectWords(row.aspect)} (now: ${row.observed}${frame.shows[row.aspect] ? `; restore: ${frame.shows[row.aspect]}` : ''})`);
 /** One edit line per person: the parts that differ, the frame that shows them, and what stays. */
 export function outfitCorrection(frame: OutfitFrame, comparison: OutfitComparison | undefined, image: string, face?: string): string {
-  const id = frame.characterId, differs = comparison?.observations.filter(row => comparison.mismatches.includes(row.aspect)) ?? [];
-  const fixes = differs.map(row => `${aspectWords(row.aspect)} (now: ${row.observed}${frame.shows[row.aspect] ? `; restore: ${frame.shows[row.aspect]}` : ''})`);
+  const id = frame.characterId, fixes = outfitDifferences(frame, comparison);
   return `${image} is ${outfitPurpose(frame)}. For ${id}, change only ${fixes.length ? fixes.join('; ') : 'the clothing that differs from ' + image} to match ${image}.` +
     (face ? ` ${face} is ${id}'s registered face: keep that face and hair.` : '');
 }

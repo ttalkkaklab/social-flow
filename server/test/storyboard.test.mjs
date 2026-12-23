@@ -12,8 +12,9 @@ import { tmpdir } from 'node:os';
 import { dirname, join, relative } from 'node:path';
 import { after, beforeEach, describe, it } from 'node:test';
 
-import { STRUCTURE_VERSION, applyPatch, applyStoryboard, checkScenario, checkComposition, checkStoryboard, contract, readBoard, readStoryboard, scenarioCheckSchema, serializeBoard, shotSchema, storyboardApplySchema, storyboardReadSchema, writeShotCharacters, writeShotDialogue, writeShotIcons, shotIconsSchema, writeShotPrompt, shotImageRequest, recordShotImage, storySceneSchema, storyShotSchema, writeStoryScenes, writeStorySequences, storySequenceSchema, writeStoryShots, storyMusicSchema, writeStoryMusic, writeStoryCliches } from '../dist/storyboard.js';
+import { STRUCTURE_VERSION, applyPatch, applyStoryboard, savedFindings, checkScenario, checkComposition, checkStoryboard, contract, readBoard, readStoryboard, scenarioCheckSchema, serializeBoard, shotSchema, storyboardApplySchema, storyboardReadSchema, writeShotCharacters, writeShotDialogue, writeShotIcons, shotIconsSchema, writeShotPrompt, shotImageRequest, recordShotImage, storySceneSchema, storyShotSchema, writeStoryScenes, writeStorySequences, storySequenceSchema, writeStoryShots, storyMusicSchema, writeStoryMusic, writeStoryCliches } from '../dist/storyboard.js';
 import * as storyboardImages from '../dist/storyboard.js';
+import { withMomentGuides } from '../dist/shot-composition.js';
 import { TOOLS } from '../dist/tools.js';
 import { ROUTES } from '../dist/handlers.js';
 import { readImageMetadata } from '../dist/image-media.js';
@@ -241,6 +242,9 @@ describe('beat references through public shot edits', () => {
     assert.equal(orphaned.written,false);
     assert.ok(orphaned.findings.some(f => f.code === 'broll_host_missing' && f.where === cut));
     assert.equal(read().sha256,archive.sha256);
+    // Editing the insert's summary does not choose it a new main shot.
+    const summarised = apply({removeShotIds:[host],expectedSha256:archive.sha256,shotPatches:[{id:cut,patch:{summary:'A glove.'}}]});
+    assert.ok(!summarised.written && summarised.findings.some(f => f.code === 'broll_host_missing'));
     const splice = archive.win.SCENES.find(card => card.id === cut);
     assert.equal(apply({removeShotIds:[host],shotsById:[{id:cut,shot:{...splice,after:0}}]}).written,true);
     assert.equal(hostOf(cut),three);
@@ -490,6 +494,28 @@ describe('applyPatch', () => {
     assert.equal(twoSentences(added), 'bad');
     assert.equal(twoSentences(twice(added.win)), 'warn');
   });
+  it('excuses a line that already strays from its source only as it was written', () => {
+    const states = ['The king waits.', 'He raises a hand.', 'The door opens.'];
+    const shot = withMomentGuides({ id: 's0001', scene: 1, type: 'points', duration: 4, narration: [{ id: 's0001-l1', speaker: 'king', tts: 'Open the dor.' }],
+      shot: { videoDesign: { before: states[0], action: states[1], after: states[2] } }, visual: {}, boundaryBefore: { kind: 'scene_start', reason: 'Meet the king.' },
+      moments: states.map((visible, i) => ({ id: 'm' + i, beatKey: 'door', visible, pictureNeed: i ? 'none' : 'opening' })) });
+    const text = 'Open the door.';
+    const win = { STORY: { shotVideoVersion: 2, language: 'en' }, SCENES: [shot], STRUCTURE: { sequences: [{ id: 'q1', title: 'Door', purpose: 'Enter.', scenes: [1] }], scenes: [{ no: 1, place: 'Hall', time: 'night', render: { mode: 'generated_video' },
+      pictureBeats: [{ key: 'door', opening: states[0], summary: 'The door opens.', sourceSpeech: { sentenceId: 'go', speaker: 'king', source: text, text, start: 0, end: text.length } }] }] } };
+    const prior = savedFindings(win, { path: 'x', draft: true });
+    const say = tts => applyPatch(win, { path: 'x', draft: true, shotsById: [{ id: 's0001', shot: { ...shot, summary: 'A plea.', narration: [{ ...shot.narration[0], tts }] } }] }, { prior })
+      .findings.find(f => f.code === 'shot_source_speech_changed')?.level;
+    assert.deepEqual(['Open the dor.', 'Burn everything.', text].map(say), ['warn', 'bad', undefined]);
+    // A clue already cut short may be edited, not cut shorter.
+    const clue = structuredClone(win);
+    clue.SCENES[0].narration = [];
+    clue.STRUCTURE.scenes[0].pictureBeats[0].sourceSpeech = undefined;
+    Object.assign(clue.SCENES[0].moments[2], { requiresRead: true, readWindow: { start: 3, end: 5 } });
+    const short = savedFindings(clue, { path: 'x', draft: true });
+    const last = duration => applyPatch(clue, { path: 'x', draft: true, shotsById: [{ id: 's0001', shot: { ...clue.SCENES[0], duration } }] }, { prior: short })
+      .findings.find(f => f.code === 'moment_read_duration')?.level;
+    assert.deepEqual([4, 1, 5].map(last), ['warn', 'bad', undefined]);
+  });
   it('assigns ids to inserts and never reuses a deleted number', () => {
     const base = applyPatch({}, storyboardApplySchema.parse({ path: 'x', set: { structure: structure([scene(1), scene(2)]), shots: board() } })).win;
     const inserted = applyPatch(base, storyboardApplySchema.parse({ path: 'x', insertShots: [{ after: 0, shots: [board()[0]] }] }));
@@ -561,6 +587,52 @@ describe('file round trip', () => {
     assert.ok(patched.written && patched.approvalDropped);
     assert.ok(!/approved/.test(readFileSync(file, 'utf8')));
     assert.equal(readBoard(dir).win.SCENES[3].sceneSlug, '옥상 / 밤');
+  });
+  it('an edit is refused for what it breaks, not for what the board already had', () => {
+    const dir = tmp();
+    const shots = board().map((shot, i) => ({...shot, id:'s000' + (i + 1), scene:1}));
+    shots[0].duration = -1; // written by an earlier version
+    writeFileSync(join(dir, 'scenes.js'), serializeBoard({ STRUCTURE: structure([scene(1)]), SCENES: shots }));
+    const patch = (...shotPatches) => applyStoryboard({ path: dir, expectedSha256: readBoard(dir).sha256, shotPatches });
+    const saved = patch({ id: 's0002', patch: { summary: 'The clerk waits.', shot: { note: 'kept' } } });
+    assert.equal(saved.written, true);
+    assert.ok(saved.findings.some(f => f.level === 'warn' && /duration/.test(f.what)));
+    assert.equal(patch({ id: 's0002', patch: { duration: -1 } }).written, false);
+    assert.equal(patch({ id: 's0001', patch: { duration: -200 } }).written, false);
+    // The same words about another refused value are a new finding.
+    const wrong = readBoard(dir).win;
+    wrong.SCENES[0].scene = 8;
+    const moved = scene => applyPatch(wrong, { path: dir, shotsById: [{ id: 's0001', shot: { ...wrong.SCENES[0], summary: 'Later.', scene } }] }, { prior: savedFindings(wrong, { path: dir }) });
+    const refused = result => result.findings.filter(f => f.level === 'bad' && /scene reference/.test(f.what)).length;
+    assert.deepEqual([refused(moved(8)), refused(moved(9))], [0, 1]);
+    assert.equal(patch({ id: 's0002', patch: { shot: { note: null } } }).written, true);
+    const card = readBoard(dir).win.SCENES[1];
+    assert.equal(card.summary, 'The clerk waits.');
+    assert.equal(card.shot?.note, undefined);
+    assert.deepEqual(card.narration, shots[1].narration);
+    assert.throws(() => patch({ id: 's0002', patch: { title: 'a' } }, { id: 's0002', patch: { title: 'b' } }), /once/);
+    assert.throws(() => applyStoryboard({ path: dir, expectedSha256: '0'.repeat(64), shotPatches: [{ id: 's0002', patch: {} }] }), /head_moved/);
+    // Two shots may not answer to one line ID.
+    const line = id => [{ ...(shots.find(s => s.narration?.length)?.narration[0] ?? { speaker: 'clerk', tts: 'Hi.', sub: 'Hi.' }), id }];
+    const twice = patch({ id: 's0002', patch: { narration: line('dup') } }, { id: 's0003', patch: { narration: line('dup') } });
+    assert.ok(!twice.written && twice.findings.some(f => f.level === 'bad' && f.code === 'dialogue_id_duplicate'));
+    const padded = patch({ id: 's0002', patch: { narration: line('dup') } }, { id: 's0003', patch: { narration: line(' dup ') } });
+    assert.ok(!padded.written && padded.findings.some(f => f.code === 'dialogue_id_duplicate'));
+    // The speech revision hashes key order, so a line sent back reordered stays the saved line.
+    const acted = [{ ...line('acted')[0], acting: { direction: 'Softly.', tags: ['calm'] } }];
+    assert.equal(patch({ id: 's0002', patch: { narration: acted } }).written, true);
+    patch({ id: 's0002', patch: { title: 'Again', narration: [{ ...acted[0], acting: { tags: ['calm'], direction: 'Softly.' } }] } });
+    assert.equal(JSON.stringify(readBoard(dir).win.SCENES[1].narration), JSON.stringify(acted));
+    assert.throws(() => applyStoryboard({ path: dir, expectedSha256: readBoard(dir).sha256, set: { shots }, shotPatches: [{ id: 's0002', patch: {} }] }), /separate/);
+    const removed = readBoard(dir).sha256;
+    applyStoryboard({ path: dir, removeShotIds: ['s0003'], globals: { MUSIC: {} } });
+    assert.ok(existsSync(join(dir, '.shot-history', removed + '.js')));
+    // Two cards under one ID: nothing can be edited by that ID.
+    const twins = readBoard(dir).win;
+    twins.SCENES[1].id = twins.SCENES[0].id;
+    writeFileSync(join(dir, 'scenes.js'), serializeBoard(twins));
+    assert.throws(() => patch({ id: 's0001', patch: { title: 'One' } }), /2 shots/);
+    assert.equal(applyStoryboard({ path: dir, shotsById: [{ id: 's0001', shot: { ...twins.SCENES[0], title: 'One' } }] }).written, false);
   });
   it('a violation writes nothing; a dry run writes nothing', () => {
     const dir = tmp();
@@ -1946,7 +2018,31 @@ describe('images and the video prompt follow the icon attributes', () => {
       prompt:'Restore the brass finish.',preserve:'Keep the hand position.'});
     assert.ok(retouch.inputs.includes(join(dir,current.visual.guideFrames[1].path)));
     assert.ok(!retouch.inputs.includes(join(dir,current.visual.guideFrames[2].path)));
+    const edit = async (guideFrame,prompt) => {
+      const r = await generate(guideFrame,{editExisting:true,prompt});
+      assert.equal(r.isError,false,r.content[0].text);
+      const requestId = /Pending host request: ([^;]+)/.exec(r.content[0].text)[1];
+      writeFileSync(join(dir,'images',requestId+'.png'),png);
+      return {path:dir,id,guideFrame,action:'complete',requestId,usedReferenceImages:[...r.content[0].text.matchAll(/^  Image \d+: (.+)$/gm)].map(m => m[1])};
+    };
+    const first = await edit(2,undefined), second = await edit(3,'Darken the sill.');
+    for (const row of [second,first]) assert.equal((await ROUTES.shot_image(row)).isError,false);
+    assert.deepEqual(readBoard(dir).win.SB_DOC.imageEdits.map(e => [e.prompt,e.from.path,e.to.path]),
+      [['Darken the sill.',expected.visual.guideFrames[2].path,'images/'+second.requestId+'.png'],
+       ['Mina draws her hand back from a broken latch.',expected.visual.guideFrames[1].path,'images/'+first.requestId+'.png']]);
+    assert.equal(status().validatedRevisions.storyboard,reviewed);
+    // A document read before those edits cannot take them back.
+    const stale = {...readBoard(dir).win.SB_DOC, imageEdits:[]};
+    assert.equal(applyPatch(readBoard(dir).win,{path:dir,globals:{SB_DOC:stale}}).win.SB_DOC.imageEdits.length,2);
+    expected.visual.guideFrames[1].path='images/'+first.requestId+'.png';
     const edited = await capture(2);
+    // Guide 3 holds the same bytes, and its instruction stays its own.
+    assert.match(edited.text,/prior_image_edits/);
+    assert.doesNotMatch(edited.text,/Darken the sill/);
+    // Another picture saved under the same name never went through that edit.
+    writeFileSync(join(dir,'images',first.requestId+'.png'),Buffer.concat([png,Buffer.from('other')]));
+    assert.doesNotMatch((await capture(2)).text,/prior_image_edits/);
+    writeFileSync(join(dir,'images',first.requestId+'.png'),png);
     writeFileSync(join(dir,'images',edited.requestId+'.png'),png);
     const file = join(dir,expected.visual.guideFrames[1].path);
     writeFileSync(file,Buffer.concat([png,Buffer.from('revision')]));

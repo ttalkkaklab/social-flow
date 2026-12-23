@@ -94364,7 +94364,7 @@ var init_package = __esm({
         node: ">=20"
       },
       scripts: {
-        build: "tsc && node build-upscale.mjs && node build-video-catalog.mjs && node build-image-catalog.mjs && node build-music-catalog.mjs && npm run bundle && npm run bundle:live && npm run bundle:shot && npm run bundle:mesh && npm run bundle:story",
+        build: "tsc && node build-upscale.mjs && node build-video-catalog.mjs && node build-image-catalog.mjs && node build-music-catalog.mjs && npm run bundle && npm run bundle:live && npm run bundle:shot && npm run bundle:mesh && npm run bundle:story && npm run bundle:flow",
         start: "node dist/index.js",
         test: "node --import ./test/isolate.mjs --test test/*.test.mjs",
         check: "npm run build && npm test",
@@ -94373,7 +94373,8 @@ var init_package = __esm({
         "bundle:shot": `esbuild src/astra-shot-runtime.ts --bundle --platform=node --format=esm --outfile=dist/astra-shot-runtime.bundle.js --banner:js="import { createRequire as __socialFlowRequire } from 'node:module'; const require = __socialFlowRequire(import.meta.url);"`,
         "bundle:mesh": "node build-mesh.mjs",
         "bundle:live": `esbuild src/live-run.ts --bundle --platform=node --format=esm --outfile=dist/character-live.bundle.js --banner:js="import { createRequire as __socialFlowRequire } from 'node:module'; const require = __socialFlowRequire(import.meta.url);"`,
-        "bundle:story": "node build-story-markdown.mjs"
+        "bundle:story": "node build-story-markdown.mjs",
+        "bundle:flow": `esbuild src/flow-inputs.ts --bundle --platform=node --format=cjs --outfile=dist/flow-inputs.bundle.cjs --define:import.meta.url=__flowInputsUrl --banner:js="const __flowInputsUrl = require('node:url').pathToFileURL(__filename).href;"`
       },
       dependencies: {
         "@google/genai": "^2.21.0",
@@ -105338,11 +105339,10 @@ function compareOutfit(frame2, observations, view) {
   return { frameId: frame2.id, frameSha256: frame2.sha256, frameFile: frame2.file, observations, mismatches, manual };
 }
 function outfitCorrection(frame2, comparison, image2, face2) {
-  const id8 = frame2.characterId, differs = comparison?.observations.filter((row2) => comparison.mismatches.includes(row2.aspect)) ?? [];
-  const fixes = differs.map((row2) => `${aspectWords(row2.aspect)} (now: ${row2.observed}${frame2.shows[row2.aspect] ? `; restore: ${frame2.shows[row2.aspect]}` : ""})`);
+  const id8 = frame2.characterId, fixes = outfitDifferences(frame2, comparison);
   return `${image2} is ${outfitPurpose(frame2)}. For ${id8}, change only ${fixes.length ? fixes.join("; ") : "the clothing that differs from " + image2} to match ${image2}.` + (face2 ? ` ${face2} is ${id8}'s registered face: keep that face and hair.` : "");
 }
-var OUTFIT_FRAMES_FILE, GARMENT_ASPECTS, SILHOUETTE_ASPECTS, OUTFIT_ASPECTS, isSilhouette, MEASUREMENT, visibleWords, outfitObservationSchema, digest3, outfitRegistry, staleOutfitMessage, aspectWords, outfitPriority, HIDDEN_BY, keepOthers;
+var OUTFIT_FRAMES_FILE, GARMENT_ASPECTS, SILHOUETTE_ASPECTS, OUTFIT_ASPECTS, isSilhouette, MEASUREMENT, visibleWords, outfitObservationSchema, digest3, outfitRegistry, staleOutfitMessage, aspectWords, outfitPriority, HIDDEN_BY, outfitDifferences, keepOthers;
 var init_outfit_frames = __esm({
   "src/outfit-frames.ts"() {
     "use strict";
@@ -105376,6 +105376,7 @@ var init_outfit_frames = __esm({
       foreground_object: OUTFIT_ASPECTS,
       other_character: OUTFIT_ASPECTS
     };
+    outfitDifferences = (frame2, comparison) => (comparison?.observations.filter((row2) => comparison.mismatches.includes(row2.aspect)) ?? []).map((row2) => `${aspectWords(row2.aspect)} (now: ${row2.observed}${frame2.shows[row2.aspect] ? `; restore: ${frame2.shows[row2.aspect]}` : ""})`);
     keepOthers = (ids2) => (ids2.length ? `Leave ${ids2.join(" and ")} exactly as they are: face, body, clothing, pose and place. ` : "") + "Keep the camera, crop, every pose and expression, the objects, the light and the background unchanged.";
   }
 });
@@ -120284,6 +120285,8 @@ async function videoStatus(raw) {
       const checks = state4.jobs[requestId3]?.planId === selected.planId ? state4.jobs[requestId3].dialogueChecks ?? [] : candidate2.dialogueChecks ?? [];
       if (checks.some((check3) => check3.mediaSha256 === selected.sha256 && (check3.insertions || check3.deletions || check3.substitutions)))
         throw new Error("scene_dialogue_mismatch: replay the take and correct the observed transcript or select a different take.");
+      for (const [key, pin] of Object.entries(state4.selectedTakes ?? {}))
+        if (JSON.stringify(pin.shotIds) === JSON.stringify(selected.shotIds)) delete state4.selectedTakes[key];
       (state4.selectedTakes ??= {})[takeKey(selected.sceneNo, candidate2.part)] = selected;
       if (state4.jobs[requestId3]?.tool === "google_flow_video")
         requireCycleHandoff(episode, board, () => selectedFlowDurations(state4), selected.shotIds);
@@ -122344,6 +122347,7 @@ __export(storyboard_exports, {
   renderFindings: () => renderFindings,
   renderPurposes: () => renderPurposes,
   requireSheetDecision: () => requireSheetDecision,
+  savedFindings: () => savedFindings,
   scenarioCheckSchema: () => scenarioCheckSchema,
   sceneCameraVersion: () => sceneCameraVersion,
   sceneExitSchema: () => sceneExitSchema,
@@ -123367,6 +123371,13 @@ function resolveSceneRenderEdits(scenes, shots, previous) {
   });
   return choices.size ? scenes.map((scene) => choices.has(scene.no) ? { ...scene, render: choices.get(scene.no) } : scene) : scenes;
 }
+function mergePatch(base5, patch2) {
+  if (!patch2 || typeof patch2 !== "object" || Array.isArray(patch2)) return patch2;
+  const out = base5 && typeof base5 === "object" && !Array.isArray(base5) ? { ...base5 } : {};
+  for (const [key, value2] of Object.entries(patch2)) if (value2 === null) delete out[key];
+  else out[key] = mergePatch(out[key], value2);
+  return out;
+}
 function applyPatch(win, patch2, opts = {}) {
   const next = { ...win };
   if (patch2.globals) for (const [k, v] of Object.entries(patch2.globals)) {
@@ -123382,6 +123393,11 @@ function applyPatch(win, patch2, opts = {}) {
         throw new Error(`episode_number_mismatch: ${episodeSlug} cannot use ${plan.episodePrefix ?? "EP"}${plan.episodeNumber}`);
       next[k] = { ...v, titlePlan: plan };
     } else next[k] = v;
+  }
+  const edits = [...win.SB_DOC?.imageEdits ?? [], ...opts.imageEdit ? [opts.imageEdit] : []];
+  if (opts.imageEdit || next.SB_DOC !== win.SB_DOC) {
+    const { imageEdits: _sent, ...doc } = next.SB_DOC ?? {};
+    next.SB_DOC = edits.length ? { ...doc, imageEdits: edits } : doc;
   }
   const previousStory2 = win.STORY;
   if ((opts.creating ?? Object.keys(win).length === 0) || previousStory2?.audienceSoundVersion === 1)
@@ -123589,7 +123605,7 @@ function applyPatch(win, patch2, opts = {}) {
     const inserted = new Set(patch2.insertShots?.flatMap((entry3) => entry3.shots));
     const upserted = /* @__PURE__ */ new Set([
       ...(patch2.shots ?? []).map(({ no }) => beforeReorder[no - 1]),
-      ...(patch2.shotsById ?? []).map(({ id: id8 }) => beforeReorder.find((shot2) => shot2.id === id8))
+      ...(patch2.shotsById ?? []).filter(({ id: id8 }) => !opts.keptHosts?.has(id8)).map(({ id: id8 }) => beforeReorder.find((shot2) => shot2.id === id8))
     ]);
     originalShots.forEach((old, index2) => {
       if (old.type !== "broll" || old.after === void 0) return;
@@ -123628,6 +123644,10 @@ function applyPatch(win, patch2, opts = {}) {
     const { reason: _reason, continuity: _continuity, transitionSeconds: _seconds, ...edit2 } = oldEdit ?? {};
     joinNotes.push({ level: "warn", where: String(shot2.id), what: `the shot before it changed, so its join (${transition}) was cleared \u2014 set it again with shot_icons next on the shot that now precedes it` });
     return Object.keys(edit2).length ? { ...rest, edit: edit2 } : rest;
+  });
+  shots = shots.map((shot2) => {
+    const saved = priorById.get(shot2.id)?.narration;
+    return Array.isArray(shot2.narration) && Array.isArray(saved) ? { ...shot2, narration: shot2.narration.map((line2) => saved.find((old) => sameShape(old) === sameShape(line2)) ?? line2) } : shot2;
   });
   shots = shots.map((shot2, i2) => syncCopiedShotAttributes(priorById.get(shot2.id) ?? (!originalShots[i2]?.id ? originalShots[i2] : void 0), shot2));
   next.SCENES = shots.map((shot2) => shot2.shot?.motionGraphic && (shot2.shot.motionGraphic.style.theme || next.THEME?.motionGraphicTheme) ? motionThemeContract().applyTheme({ ...shot2 }, next.THEME?.motionGraphicTheme) : { ...shot2 });
@@ -123754,35 +123774,65 @@ function applyPatch(win, patch2, opts = {}) {
     findings.push({ level: "bad", code: "whole_set_required", where: "STORY", what: "Keep wholeSetVersion on boards that require complete physical sets." });
   if (win.STORY?.scenePlaceVersion === 1 && next.STORY?.scenePlaceVersion !== 1)
     findings.push({ level: "bad", code: "scene_place_version", where: "STORY", what: "Keep scenePlaceVersion on a board written with per-shot filming locations." });
+  const held = new Map([...opts.prior ?? []].map(([key, sizes]) => [key, [...sizes]]));
+  const relax = () => {
+    for (const f3 of findings) if (f3.level === "bad" && !f3.what.startsWith("id: duplicate")) {
+      const sizes = held.get(findingKey(next, f3)) ?? [], at2 = sizes.findIndex((size2) => (f3.seconds ?? 0) <= size2);
+      if (at2 >= 0) {
+        sizes.splice(at2, 1);
+        f3.level = "warn";
+      }
+    }
+  };
   if (!shots.length && !opts.outline) findings.push({ level: "bad", where: "board", what: "the board has no shots" });
   if (win.STORY?.authoring === "story-first" && next.STORY?.authoring !== "story-first")
     findings.push({ level: "bad", where: "STORY", what: 'story_order: STORY.authoring "story-first" stays on a board started with story_sequence' });
   findings.push(...validateShots(shots));
+  const lineIds = /* @__PURE__ */ new Set();
+  for (const shot2 of shots) for (const { id: id8 } of shot2.narration ?? []) if (id8) {
+    if (lineIds.has(id8)) findings.push({ level: "bad", code: "dialogue_id_duplicate", where: shot2.id ?? "new shot", what: "dialogue_id_duplicate: line " + id8 + " already exists on this board. Give the new line its own ID or omit it." });
+    lineIds.add(id8);
+  }
   findings.push(...saveIntents(win, next, opts.adoptingShot));
+  relax();
   if (!findings.some((f3) => f3.level === "bad")) findings.push(...directionRegressionWarnings(win, next));
   if (opts.referenceDirectory && !findings.some((f3) => f3.level === "bad")) {
     const { splitReferenceScenes } = loadFromHere2(join21(REFERENCES_DIR, "split-reference-scenes.js"));
     findings.push(...splitReferenceScenes(next, win, opts.referenceDirectory, patch2.splitReferenceScenes));
   }
   if (next.STRUCTURE !== void 0) findings.push(...validateStructure(next.STRUCTURE));
+  relax();
   const timings = opts.referenceDirectory ? sceneVideoTiming(next, timingEpisode(join21(opts.referenceDirectory, "scenes.js"))) : [];
   let synced = 0;
   if (!findings.some((f3) => f3.level === "bad")) {
     synced = contract2().sync(next);
     findings.push(...contract2().sceneBoundaryFindings(next, timings));
     findings.push(...contract2().executionCheck(next, opts.outline || patch2.draft, timings).filter((f3) => shots.length || !opts.outline || f3.where !== "board"));
-    const held = new Set((win.SCENES ?? []).flatMap((shot2, i2) => [
+    const heldSplits = new Set((win.SCENES ?? []).flatMap((shot2, i2) => [
       contract2().shotSentenceFinding(win, shot2, i2),
       contract2().shotBoundaryFinding(win, shot2, i2)
     ]).map((f3) => f3 && f3.code + " " + f3.where));
     for (const f3 of findings) {
-      const before2 = held.has(f3.code + " " + f3.where);
+      const before2 = heldSplits.has(f3.code + " " + f3.where);
       if (f3.code === "shot_sentence_split" && !before2) f3.level = "bad";
       else if (!shotComposition().composed(next) && before2 && f3.level === "bad") f3.level = "warn";
     }
   }
   findings.push(...timings.flatMap((row2) => row2.finding ? [row2.finding] : []));
+  relax();
   return { win: next, findings, synced };
+}
+function savedFindings(win, args, opts = {}) {
+  const prior = /* @__PURE__ */ new Map();
+  for (let layer = 0; layer < 3; layer++) {
+    const bad = applyPatch(structuredClone(win), { path: args.path, draft: args.draft, dryRun: true }, { ...opts, prior }).findings.filter((f3) => f3.level === "bad");
+    if (!bad.length) break;
+    for (const f3 of bad) {
+      const key = findingKey(win, f3);
+      prior.set(key, [...prior.get(key) ?? [], f3.seconds ?? 0]);
+    }
+  }
+  return prior;
 }
 function editImpact(before, after) {
   const findings = [];
@@ -123970,7 +124020,7 @@ function applyStoryboard(args, opts = {}) {
   }
   const localAdoption = opts.completingShotImage && editing2.status.tracked && editing2.status.stage !== "prompts";
   if (localAdoption) requirePromptHandoff(episode, win, [opts.completingShotImage]);
-  if (!localAdoption && (editing2.status.tracked || !exists2 && (episodeBoard && !existsSync43(join21(episode, ".work/model-settings.json")) || existsSync43(join21(dirname11(file3), "synopsis.md")))) && editing2.status.stage === "story")
+  if (!localAdoption && (editing2.status.tracked || !exists2 && (episodeBoard && !existsSync43(join21(episode, ".work/model-settings.json")) || existsSync43(join21(dirname11(file3), "synopsis.md")))) && editing2.status.stage === "story" && !editsSavedShots(args, win))
     throw new Error("authoring_out_of_order: complete the current synopsis and detailed story before directing the board");
   const previousDoc = win.SB_DOC;
   const incomingDoc = args.globals?.SB_DOC;
@@ -123983,7 +124033,27 @@ function applyStoryboard(args, opts = {}) {
     if ((previous.length || proposed.some(([key]) => key !== "$timeline")) && sameShape(previous) !== sameShape(proposed))
       throw new Error("story_music: edit existing passages and recordings through story_music");
   }
-  const { win: next, findings, synced } = applyPatch(win, args, { ...opts, adoptingShot: localAdoption ? opts.completingShotImage : void 0, creating: !exists2, referenceDirectory: dirname11(file3) });
+  const keptHosts = new Set(args.shotPatches?.filter(({ patch: patch2 }) => !("after" in patch2)).map(({ id: id8 }) => id8));
+  if (args.shotPatches) {
+    if (!exists2 || args.expectedSha256 !== originalHash) throw new Error("head_moved: shot patches require the current expectedSha256");
+    if (args.set) throw new Error("shotPatches: send set and shotPatches in separate calls");
+    const targets = [...args.shotsById ?? [], ...args.shotPatches].map((row2) => row2.id);
+    if (new Set(targets).size !== targets.length || args.removeShotIds?.some((id8) => targets.includes(id8)))
+      throw new Error("shotPatches: address each shot once in one call");
+    args = { ...args, shotPatches: void 0, shotsById: [...args.shotsById ?? [], ...args.shotPatches.map(({ id: id8, patch: patch2 }) => {
+      const cards = win.SCENES?.filter((card2) => card2.id === id8) ?? [], card = cards[0];
+      if (cards.length !== 1) throw new Error("shotPatches.id: " + cards.length + " shots with id " + id8);
+      const shot2 = mergePatch(card, patch2);
+      if (patch2.narration !== void 0 && Array.isArray(shot2.narration)) shot2.narration = shot2.narration.map((line2) => line2 && typeof line2 === "object" ? {
+        ...line2,
+        ...typeof line2.id === "string" ? { id: line2.id.trim() } : {},
+        ...typeof line2.speaker === "string" ? { speaker: line2.speaker.trim() } : {}
+      } : line2);
+      return { id: id8, shot: shot2 };
+    })] };
+  }
+  const prior = exists2 && win.SCENES?.length ? savedFindings(win, args, { outline: opts.outline, referenceDirectory: dirname11(file3) }) : void 0;
+  const { win: next, findings, synced } = applyPatch(win, args, { ...opts, prior, keptHosts, adoptingShot: localAdoption ? opts.completingShotImage : void 0, creating: !exists2, referenceDirectory: dirname11(file3) });
   if (win.STRUCTURE?.version === "structure-v2" && next.STRUCTURE?.version !== "structure-v2")
     throw Error("sequence_version: cannot downgrade a unified board");
   if (next.STRUCTURE?.version === "structure-v2") {
@@ -124119,12 +124189,12 @@ function applyStoryboard(args, opts = {}) {
     const writingPrompts = promptScenes.length > 0;
     if (localAdoption) {
       requirePromptHandoff(episode, next, [opts.completingShotImage]);
-      const prior = [...validateShots(win.SCENES ?? []), ...validateStructure(win.STRUCTURE)];
+      const prior2 = [...validateShots(win.SCENES ?? []), ...validateStructure(win.STRUCTURE)];
       for (const issue2 of findings) {
-        const index2 = prior.findIndex((old) => old.level === "bad" && old.where === issue2.where && old.code === issue2.code && old.what === issue2.what);
+        const index2 = prior2.findIndex((old) => old.level === "bad" && old.where === issue2.where && old.code === issue2.code && old.what === issue2.what);
         if (index2 >= 0 && issue2.level === "bad") {
           issue2.level = "warn";
-          prior.splice(index2, 1);
+          prior2.splice(index2, 1);
         }
       }
     } else if (writingPrompts && (editing2.status.stage !== "prompts" || readAuthoringStatus(episode, next).stage !== "prompts"))
@@ -124153,19 +124223,19 @@ function applyStoryboard(args, opts = {}) {
     const { cameraParts } = boardCameraDirections(next, episodeCameraWording(episode));
     for (const plan of cameraParts) {
       if (!promptScenes.includes(plan.sceneNo)) continue;
-      const { scene, cards, holder, prior } = promptHolder(win, next, plan.sceneNo, plan.part);
-      if (holder?.videoDirection?.prompt && holder.videoDirection.prompt !== prior?.videoDirection?.prompt)
+      const { scene, cards, holder, prior: prior2 } = promptHolder(win, next, plan.sceneNo, plan.part);
+      if (holder?.videoDirection?.prompt && holder.videoDirection.prompt !== prior2?.videoDirection?.prompt)
         holder.videoDirection.prompt = bindScenePrompt(scene, cards, plan, holder.videoDirection.prompt);
     }
   }
   if (shotComposition().composed(next)) {
     const previous = new Map((win.SCENES ?? []).map((card) => [card.id, card]));
     for (const card of next.SCENES ?? []) {
-      const prior = previous.get(card.id);
+      const prior2 = previous.get(card.id);
       const start = card.shot?.videoDesign?.before;
-      if (start && start !== prior?.shot?.videoDesign?.before)
+      if (start && start !== prior2?.shot?.videoDesign?.before)
         checkShotOpening(card, start);
-      bindShotDraft(next, card, prior, win);
+      bindShotDraft(next, card, prior2, win);
     }
   }
   verifyActionReceipts(win);
@@ -124202,6 +124272,13 @@ function applyStoryboard(args, opts = {}) {
   if (bad || args.dryRun || audienceOnly && !audienceResult.changed.length) return result2;
   const tmp = `${file3}.${process.pid}.${Date.now()}.tmp`;
   try {
+    const kept = new Set((next.SCENES ?? []).map((card) => card.id));
+    const removesShots = win.SCENES?.some((card) => !kept.has(card.id));
+    if (removesShots) {
+      const history = join21(dirname11(file3), ".shot-history"), backup = join21(history, originalHash + ".js");
+      mkdirSync18(history, { recursive: true });
+      if (!existsSync43(backup)) writeFileSync21(backup, original, { flag: "wx" });
+    }
     if ((changesProps || audienceEdit || args.globals?.MUSIC) && exists2) {
       if (createHash43("sha256").update(readFileSync54(file3)).digest("hex") !== originalHash) throw new Error("head_moved");
       const history = join21(dirname11(file3), changesProps ? ".prop-history" : audienceEdit ? ".audience-history" : ".music-history");
@@ -124380,7 +124457,7 @@ function readOutline(path56) {
   const { win, sha256: sha2564 } = existsSync43(file3) ? readBoard(file3) : { win: {}, sha256: createHash43("sha256").digest("hex") };
   return { win, st: win.STRUCTURE ?? emptyStructure(), sha256: sha2564 };
 }
-function writeOutline(path56, sha2564, win, structure, shots, language2, opening, hookChange, titlePlan, sceneGlobals, expectedBoardRevision, completingShotImage = false, actionScene) {
+function writeOutline(path56, sha2564, win, structure, shots, language2, opening, hookChange, titlePlan, sceneGlobals, expectedBoardRevision, completingShotImage = false, actionScene, imageEdit) {
   const savedStory = win.STORY;
   const generic = !savedStory || savedStory.audienceSoundVersion === 1 && Object.keys(savedStory).length === 1;
   const enrollingArchive = hookChange?.previous === null && !!win.SCENES?.length;
@@ -124419,7 +124496,7 @@ function writeOutline(path56, sha2564, win, structure, shots, language2, opening
     structure,
     ...shots?.length ? { set: { structure, shots } } : {},
     ...globals || sceneGlobals ? { globals: { ...globals, ...sceneGlobals } } : {}
-  }, { outline: true, cliches: true, completingShotImage: completingShotImage || void 0, actionScene, hookChange: { ...hookChange, defaultFactors: handoff?.hookFactors }, carriedTimelines });
+  }, { outline: true, cliches: true, completingShotImage: completingShotImage || void 0, imageEdit, actionScene, hookChange: { ...hookChange, defaultFactors: handoff?.hookFactors }, carriedTimelines });
   const kept = !language2 || !story ? void 0 : story.language !== void 0 ? story.language !== language2 ? `this board is written in "${String(story.language)}"` : void 0 : written ? "this board has shots and no recorded language, so its language is the one they are written in" : void 0;
   return kept ? { ...result2, findings: [...result2.findings, { level: "warn", where: "STORY", what: `story_language: ${kept}; "${language2}" was not applied \u2014 a board keeps its language` }] } : result2;
 }
@@ -126166,6 +126243,25 @@ function shotImageRequest(args) {
   }
   const evidence2 = requireAssets(win, dirname11(scenesPath(args.path)), [args.id]);
   const sourceBasis = shotImageSourceBasis(args.path, args.id, request2, win);
+  const current2 = guide ? guide.path ?? (isOpening(guide) ? card.visual?.frames?.start : void 0) : adoptRole === "scene_start" ? owner?.frames?.start : adoptRole === "scene_end" ? owner?.frames?.end : adoptRole ? card.referenceImage : card.visual?.frames?.[args.frame];
+  const history = (win.SB_DOC?.imageEdits ?? []).filter((e2) => e2.shotId === args.id);
+  const chain = [];
+  const located = (file3) => resolve12(dirname11(scenesPath(args.path)), file3);
+  const picture2 = current2 && located(current2);
+  for (let at2 = history.length && picture2 && existsSync43(picture2) ? { path: picture2, sha256: createHash43("sha256").update(readFileSync54(picture2)).digest("hex") } : void 0; at2; ) {
+    const { path: path56, sha256: sha2564 } = at2;
+    const last = history.filter((e2) => e2.to.sha256 === sha2564 && located(e2.to.path) === path56 && !chain.includes(e2)).at(-1);
+    if (!last) break;
+    chain.unshift(last);
+    at2 = { path: located(last.from.path), sha256: last.from.sha256 };
+  }
+  if (args.editExisting && words2 && request2.originalInputs?.[0]) request2.edit = { prompt: [words2, ...request2.corrections ?? []].join(" "), ...args.preserve ? { preserve: args.preserve } : {}, from: request2.originalInputs[0] };
+  else if (!args.editExisting && chain.length) request2.warnings.push({
+    level: "warn",
+    code: "prior_image_edits",
+    where: args.id,
+    what: "prior_image_edits: the current picture was edited with: " + chain.map((e2) => '"' + e2.prompt + '"' + (e2.preserve ? ' (preserve: "' + e2.preserve + '")' : "")).join("; ") + ". A new picture does not carry these; add the ones that still apply to the prompt."
+  });
   const planned = { ...request2, sourceBasis, ...handoff.tracked ? { boardRevision: handoff.boardRevision } : {}, inputHashes: Object.fromEntries([.../* @__PURE__ */ new Set([...Object.keys(evidence2), ...request2.inputs, ...request2.originalInputs ?? []])].map((file3) => [file3, createHash43("sha256").update(readFileSync54(file3)).digest("hex")])) };
   verifyStagedInputs(win, card, dirname11(scenesPath(args.path)), planned);
   return planned;
@@ -126300,7 +126396,7 @@ function buildShotImageRequest(args, win) {
     const targetFirst = selectedImage.engine === "gpt-image";
     const sourceLabel = guide2 && !targetFirst ? "Image 2" : "Image 1";
     const proportionEditInputs = [];
-    const proportionEditLines = [];
+    const proportionEditLines = [], corrections = [];
     const proportionBaselines = [];
     if (args.fixProportion) {
       const visible3 = [...cast, ...bystandersOf(shot2)];
@@ -126329,6 +126425,7 @@ function buildShotImageRequest(args, win) {
         }
         const propImgNum = baseIndex + proportionEditInputs.length;
         proportionEditInputs.push(selectedRef.absolutePath);
+        corrections.push(`${id8}: head-to-body proportion of baseline ${selectedRef.version}.`);
         proportionBaselines.push({ id: id8, version: selectedRef.version, referenceSha256: selectedRef.reference.sha256, file: selectedRef.absolutePath });
         let faceImgNum;
         if (id8 !== args.faceCharacter) {
@@ -126363,6 +126460,7 @@ function buildShotImageRequest(args, win) {
         const faceImage = known ? void 0 : next();
         if (faceImage) proportionEditInputs.push(resolve12(boardDir, registeredFace(boardDir, id8)));
         proportionEditLines.push(outfitCorrection(frame2, comparison, image2, faceImage));
+        corrections.push(`${id8}: ${outfitDifferences(frame2, comparison).join("; ") || "the clothing in outfit frame " + frame2.id}.`);
       }
       proportionEditLines.push(keepOthers(visible2.filter((id8) => !corrected.includes(id8))));
     }
@@ -126389,7 +126487,7 @@ function buildShotImageRequest(args, win) {
       width: editWidth,
       height: editHeight,
       outDir: join21(boardDir, "images"),
-      stem: `${args.id}-${args.role ?? args.frame}`,
+      stem: `${args.id}-${args.guideFrame ? "guide-" + args.guideFrame : args.role ?? args.frame}`,
       what: "this frame edit"
     });
     if (staleBeat || imageFramingStatus(shot2, win).status === "stale") warnings2.push({ level: "warn", where: args.id, what: "image_framing_stale: this edit inherits an image made from older shot inputs; normal generation rebuilds all current references and framing" });
@@ -126399,6 +126497,7 @@ function buildShotImageRequest(args, win) {
       episode,
       assetId: args.id,
       ...call4,
+      ...corrections.length ? { corrections } : {},
       ...preview4 ? { editSource: resolve12(boardDir, source4) } : {},
       ...face2 ? { faceCharacter: args.faceCharacter } : {},
       ...proportionBaselines.length ? { proportionBaselines } : {},
@@ -126889,6 +126988,13 @@ function recordShotImage(args, request2) {
   const rel = relative2(dirname11(scenesPath(args.path)), request2.file);
   const frames2 = { ...visual.frames, [args.frame]: rel };
   const notes = [...request2.warnings];
+  const edited = request2.edit && {
+    shotId: args.id,
+    at: (/* @__PURE__ */ new Date()).toISOString(),
+    ...request2.edit,
+    from: { path: relative2(dirname11(scenesPath(args.path)), request2.edit.from), sha256: request2.inputHashes?.[request2.edit.from] ?? "" },
+    to: { path: rel, sha256: output3.sha256 }
+  };
   if (request2.proportionBaselines?.length) {
     const channelRoot = basename17(dirname11(request2.episode)) === "episodes" ? dirname11(dirname11(request2.episode)) : void 0;
     const existingReview = readProportionReview(request2.episode, output3.sha256) ?? (channelRoot ? readProportionReview(channelRoot, output3.sha256) : null);
@@ -126947,7 +127053,7 @@ function recordShotImage(args, request2) {
     visual.guideFrames = guideFrames;
     shots[index2] = { ...shots[index2], visual: { ...shots[index2].visual, guideFrames } };
     if (!request2.sceneImageRole) {
-      const result3 = applyShotPromptEdits(args.path, sha2564, win, st, shots, request2.boardRevision, args.id);
+      const result3 = applyShotPromptEdits(args.path, sha2564, win, st, shots, request2.boardRevision, args.id, edited);
       return { ...result3, findings: [...result3.findings, ...notes] };
     }
   }
@@ -127005,16 +127111,16 @@ function recordShotImage(args, request2) {
     if (request2.pictureOpening !== void 0 && request2.sceneImageRole !== "scene_end") {
       const card2 = shots[index2];
       const phase = actionExchanges2().phaseOf(owner, card2), prior = card2.pictureSources?.[request2.sceneImageRole];
-      const edited = request2.sceneImageRole === "scene_start" ? sceneOpeningBefore : cardBefore.referenceImage;
+      const edited2 = request2.sceneImageRole === "scene_start" ? sceneOpeningBefore : cardBefore.referenceImage;
       const current2 = () => startImageBasis(card2, win.FORMAT, sceneImageDirection(win, card2));
-      const basis = args.editExisting && !args.reframe ? phase && prior?.image !== edited ? current2() : prior?.basis : win.STORY?.shotBoundaryVersion === 1 || phase ? current2() : void 0;
+      const basis = args.editExisting && !args.reframe ? phase && prior?.image !== edited2 ? current2() : prior?.basis : win.STORY?.shotBoundaryVersion === 1 || phase ? current2() : void 0;
       const pin = { image: rel, opening: request2.pictureOpening, ...basis ? { basis } : {} };
       const pictureSources = { ...card2.pictureSources, [request2.sceneImageRole]: pin };
       if (request2.sceneImageRole === "scene_start" && card2.referenceImage === rel) pictureSources.shot_reference = pin;
       if (sharedGuide && take === owner) pictureSources.scene_start = pin;
       shots[index2] = { ...card2, pictureSources };
     }
-    const result3 = applyShotPromptEdits(args.path, sha2564, win, st, shots, request2.boardRevision, args.id);
+    const result3 = applyShotPromptEdits(args.path, sha2564, win, st, shots, request2.boardRevision, args.id, edited);
     return { ...result3, findings: [...result3.findings, ...notes] };
   }
   if (args.frame === "start") {
@@ -127048,13 +127154,13 @@ function recordShotImage(args, request2) {
   }
   visual.frames = frames2;
   shots[index2] = { ...shots[index2], visual };
-  const result2 = applyShotPromptEdits(args.path, sha2564, win, st, shots, request2.boardRevision, args.id);
+  const result2 = applyShotPromptEdits(args.path, sha2564, win, st, shots, request2.boardRevision, args.id, edited);
   return { ...result2, findings: [...result2.findings, ...notes] };
 }
-function applyShotPromptEdits(path56, sha2564, win, structure, shots, revision3, id8) {
+function applyShotPromptEdits(path56, sha2564, win, structure, shots, revision3, id8, imageEdit) {
   const handoff = requirePromptHandoff(timingEpisode(scenesPath(path56)), win, [id8]);
   if (handoff.tracked) requireReviewedBoard(revision3, handoff.boardRevision);
-  return writeOutline(path56, sha2564, win, structure, shots, void 0, void 0, void 0, void 0, void 0, revision3, id8);
+  return writeOutline(path56, sha2564, win, structure, shots, void 0, void 0, void 0, void 0, void 0, revision3, id8, void 0, imageEdit);
 }
 function checkShotOpening(card, start) {
   if (card.moments?.length && start.trim() !== card.moments[0].visible.trim())
@@ -127326,7 +127432,7 @@ function renderCheck(r5) {
   ];
   return lines.join("\n");
 }
-var PLUGIN_ROOT, REFERENCES_DIR, CONTRACT_FILE, CHECK_SCENES_FILE, CHECK_SCENARIO_FILE, runtimeFile, runtimeModuleSha256, runtimeLoadedAt, loadFromHere2, contractCache, techniqueSelectionSchema, tuple, MISSING, primaryHookTypeIds, primaryHookTypeSchema, V, shotFraming, nonEmpty2, arrangementSchema, cutRoleSchema, perspectiveSchema, STRUCTURE_VERSION, audienceDecisionSchema, sceneFramesSchema, sceneSpeakerReferencesSchema, sceneSpeakersSchema, shotTransition, transitionFields, reasonOnChosenJoins, STILL_JOINS, secondsOnMovingJoins, sceneExitSchema, partEntrySchema, scenePartsSchema, pictureBeatsSchema, renderPurposeIds, sceneRenderSchema, renderRouting, sceneSchema, eventRefs, noteSchema, stepSchema, sequenceSteps, sequenceSchema, clearStep, sequencePatch, structureSchema, coverageSchema, lineCrossingSchema, compositionSchema, eyelineSchema, depthSchema, cameraSchema, imagePromptRole, sceneCameraVersion, shotVideo2, usesCameraStates, gripView, guideFramesSchema, visualSchema, shotIdSchema, openingSoundSchema, shotSchema, readLevelSchema, audienceId, aceRecordingSchema, cueId, audienceEndForSchema, audienceKey, seconds, audienceEffectsSchema, sfxEntriesSchema, storyboardReadSchema, spatialContinuity, compositionCheckSchema, storyboardCheckSchema, scenarioCheckSchema, productionSchema, xyz, focusMarkSchema, cameraMarkSchema, verticalMark, personMarkSchema, spatialContinuitySchema, globalsSchema, transitionPatchSchema, nextTransitionSchema, SHOT_VIDEO_INNER_JOIN, reviewedBoardSchema, scenePatchSchema, storyboardApplySchema, GLOBAL_ORDER, sameShape, isStoryReference, sceneFrameRefusal, round1, OPENING_WINDOWS, outlinePath, titlePlanSchema, storySequenceSchema, storySceneSchema, viewerIntent, storyCardSchema, storyShotSchema, compositionPreviewSchema, emptyStructure, actionExchanges2, musicTimeline, musicSeconds, cueRoles, dramaticCue, musicAnchorSchema, musicSpotSchema, passageSchema, storyMusicSchema, cliches, INVISIBLE, clicheText, storyClicheSchema, shotCharactersSchema, shotDialogueSchema, SHEET_VIEWS, isFocus, DRIFT_WORDS, choice, VIDEO_SPEEDS, STILL_SPEEDS, shotViewContract, shotViewSchema, shotIconsSchema, shotImageSchema, CODEX_IMAGE_REFERENCE_LIMIT, REFERENCE_TILE_SIZE, locationContract, locationGuide, latin, identityCatalog, HEAD_ONLY_SIZES, propContinuity, shotPromptSchema, scenarioCheckResultSchema;
+var PLUGIN_ROOT, REFERENCES_DIR, CONTRACT_FILE, CHECK_SCENES_FILE, CHECK_SCENARIO_FILE, runtimeFile, runtimeModuleSha256, runtimeLoadedAt, loadFromHere2, contractCache, techniqueSelectionSchema, tuple, MISSING, primaryHookTypeIds, primaryHookTypeSchema, V, shotFraming, nonEmpty2, arrangementSchema, cutRoleSchema, perspectiveSchema, STRUCTURE_VERSION, audienceDecisionSchema, sceneFramesSchema, sceneSpeakerReferencesSchema, sceneSpeakersSchema, shotTransition, transitionFields, reasonOnChosenJoins, STILL_JOINS, secondsOnMovingJoins, sceneExitSchema, partEntrySchema, scenePartsSchema, pictureBeatsSchema, renderPurposeIds, sceneRenderSchema, renderRouting, sceneSchema, eventRefs, noteSchema, stepSchema, sequenceSteps, sequenceSchema, clearStep, sequencePatch, structureSchema, coverageSchema, lineCrossingSchema, compositionSchema, eyelineSchema, depthSchema, cameraSchema, imagePromptRole, sceneCameraVersion, shotVideo2, usesCameraStates, gripView, guideFramesSchema, visualSchema, shotIdSchema, openingSoundSchema, shotSchema, readLevelSchema, audienceId, aceRecordingSchema, cueId, audienceEndForSchema, audienceKey, seconds, audienceEffectsSchema, sfxEntriesSchema, storyboardReadSchema, spatialContinuity, compositionCheckSchema, storyboardCheckSchema, scenarioCheckSchema, productionSchema, xyz, focusMarkSchema, cameraMarkSchema, verticalMark, personMarkSchema, spatialContinuitySchema, globalsSchema, transitionPatchSchema, nextTransitionSchema, SHOT_VIDEO_INNER_JOIN, reviewedBoardSchema, scenePatchSchema, storyboardApplySchema, GLOBAL_ORDER, sameShape, isStoryReference, sceneFrameRefusal, editsSavedShots, findingKey, round1, OPENING_WINDOWS, outlinePath, titlePlanSchema, storySequenceSchema, storySceneSchema, viewerIntent, storyCardSchema, storyShotSchema, compositionPreviewSchema, emptyStructure, actionExchanges2, musicTimeline, musicSeconds, cueRoles, dramaticCue, musicAnchorSchema, musicSpotSchema, passageSchema, storyMusicSchema, cliches, INVISIBLE, clicheText, storyClicheSchema, shotCharactersSchema, shotDialogueSchema, SHEET_VIEWS, isFocus, DRIFT_WORDS, choice, VIDEO_SPEEDS, STILL_SPEEDS, shotViewContract, shotViewSchema, shotIconsSchema, shotImageSchema, CODEX_IMAGE_REFERENCE_LIMIT, REFERENCE_TILE_SIZE, locationContract, locationGuide, latin, identityCatalog, HEAD_ONLY_SIZES, propContinuity, shotPromptSchema, scenarioCheckResultSchema;
 var init_storyboard = __esm({
   "src/storyboard.ts"() {
     "use strict";
@@ -127991,6 +128097,7 @@ var init_storyboard = __esm({
       sceneExits: external_exports.array(external_exports.object({ no: external_exports.number().int().positive(), exitTransition: sceneExitSchema }).strict()).min(1).optional().describe("Replace only the outgoing edits on the named scenes."),
       shots: external_exports.array(external_exports.object({ no: external_exports.number().int().positive(), shot: shotSchema })).optional().describe("Upsert shots by 1-based position; no = length + 1 appends"),
       shotsById: external_exports.array(external_exports.object({ id: shotIdSchema, shot: shotSchema })).optional().describe("Replace shots by their stable id (R6); the shot keeps that id. An unknown id is an error, nothing is written"),
+      shotPatches: external_exports.array(external_exports.object({ id: shotIdSchema, patch: external_exports.record(external_exports.unknown()) }).strict()).min(1).describe("Change only the given fields of saved shots. Objects merge, arrays replace, null removes a field. Needs expectedSha256").optional(),
       imagePromptDrafts: external_exports.array(external_exports.union([
         external_exports.object({ id: shotIdSchema, role: imagePromptRole, prompt: nonEmpty2 }).strict(),
         external_exports.object({ id: shotIdSchema, guideFrame: external_exports.number().int().positive(), prompt: nonEmpty2 }).strict()
@@ -128029,6 +128136,16 @@ var init_storyboard = __esm({
     sameShape = (value2) => JSON.stringify(value2, (_key, v) => v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)) : v);
     isStoryReference = (value2) => !!value2 && typeof value2 === "object" && !Array.isArray(value2);
     sceneFrameRefusal = (shotId) => "shot_video_owner: on this board a scene has no opening or ending picture of its own and a generated shot has no end image. Draw the start image of " + shotId + " (role shot_reference), and a later composition of the same shot as one of its guide frames.";
+    editsSavedShots = (args, win) => !!win.SCENES?.length && !!(args.shotsById?.length || args.shotPatches?.length) && Object.entries(args).every(([key, value2]) => value2 === void 0 || ["path", "draft", "dryRun", "expectedSha256", "expectedBoardRevision", "shotsById", "shotPatches"].includes(key));
+    findingKey = (board, f3) => {
+      const shot2 = board.SCENES?.[Number(/^shot (\d+)$/.exec(f3.where)?.[1]) - 1] ?? board.SCENES?.find((card) => card.id === f3.where);
+      const path56 = /^(?:\w+\.)*\w+(?=: )/.exec(f3.what)?.[0];
+      const value2 = path56?.split(".").reduce((at2, key) => at2?.[key], shot2 ?? board.STRUCTURE);
+      const sceneNo = Number(/^(?:scene |S#)(\d+)$/.exec(f3.where)?.[1]);
+      const spoken = /_speech_|_speakers$/.test(f3.code ?? "") ? (shot2 ? [shot2] : (board.SCENES ?? []).filter((card) => card.scene === sceneNo)).flatMap((card) => (card.narration ?? []).map((line2) => f3.code.endsWith("_speakers") ? line2.speaker : [line2.speaker, line2.tts])) : [];
+      const words2 = f3.what.replace(/\bscenes\.(\d+)/g, (all, n) => "S#" + (board.STRUCTURE?.scenes?.[Number(n)]?.no ?? n));
+      return JSON.stringify([f3.code ?? "", f3.momentId ?? "", shot2?.id ?? f3.where, words2, sameShape(value2) ?? "", spoken]);
+    };
     round1 = (n) => Math.round(n * 10) / 10;
     OPENING_WINDOWS = {
       short: {
@@ -146226,6 +146343,15 @@ function recoverPlan(source4, binding, state3, expected) {
   }
   return manifest(source4, binding, state3, "legacy", true);
 }
+var planFiles = (plan) => [
+  ...[...plan.items, ...plan.characterRefs, ...plan.embedded, ...plan.localGuides].flatMap((i2) => i2.uses.map((use) => ({ path: use.path, sha256: i2.sha256 }))),
+  ...plan.voices.flatMap((v) => v.path && v.sha256 ? [{ path: v.path, sha256: v.sha256 }] : [])
+];
+function submittedPlan(job, binding, state3) {
+  if (!job.signedPlan) return recoverPlan(job.source, binding, state3, job.manifest);
+  check2(routingHash(job.signedPlan) === job.planSha256, "plan_invalid");
+  return job.signedPlan.plan;
+}
 function checkEvidenceGuard(guard) {
   if (!guard) return;
   for (const [file3, expected] of Object.entries(guard)) {
@@ -146258,35 +146384,42 @@ var publicJob = (job) => ({
   resendAllowed: false
 });
 async function runBatch(input2, drive, root, file3) {
-  const { episode, spaceId, entries: entries2, maxTotalCredits } = input2;
+  const { episode, spaceId, maxTotalCredits } = input2;
   check2(fs34.existsSync(file3), "binding_required");
   check2(!fs34.existsSync(path46.join(root, "STOP")), "stopped");
   const release = await (0, import_proper_lockfile4.lock)(file3, { lockfilePath: path46.join(root, "batch.guard"), stale: 24e4, update: 1e4, retries: 0 });
   try {
     const files3 = localSources(episode);
-    const state3 = files3.optional(file3);
+    let state3 = files3.optional(file3);
     check2(state3?.binding, "binding_required");
     const seen = /* @__PURE__ */ new Set();
     const requests = /* @__PURE__ */ new Map();
-    for (const entry3 of entries2) {
+    const once = (entry3, shotIds, sceneNo, part) => {
+      const scene = JSON.stringify([sceneNo, part]), keys5 = [entry3.requestId, ...shotIds ?? [scene]];
+      check2(!seen.has(scene) && !keys5.some((key) => seen.has(key)), "duplicate_batch_entry");
+      keys5.forEach((key) => seen.add(key));
+    };
+    const takenShots = ({ output: output3, source: source4 }) => {
+      const taken = output3 && files3.optional(path46.join(episode, ".work/video-routing/plans", output3.selectionPlanId + ".json"));
+      return taken?.shotIds ?? (source4.part && /^s\d{4,}$/.test(source4.part) ? [source4.part] : void 0);
+    };
+    const verify = (entry3) => {
       const prior = state3.jobs[entry3.requestId];
       const recover3 = !!prior && (active(prior) || prior.phase === "completed");
+      check2(!prior || prior.episode === episode && prior.manifest === entry3.manifest, "request_conflict");
+      if (recover3 && (prior.phase === "completed" || prior.signedPlan))
+        return once(entry3, prior.attempt?.shotIds ?? takenShots(prior), prior.attempt?.sceneNo ?? prior.source.sceneNo, prior.attempt?.part ?? prior.source.part);
       const source4 = { ...entry3, episode, action: "diff" };
       const plan = recover3 ? recoverPlan(source4, state3.binding, state3, entry3.manifest) : manifest(source4, state3.binding, state3);
       check2(plan.manifest === entry3.manifest && !planBlockers(plan, recover3).length && plan.prompt.trim(), "batch_manifest");
       check2(entry3.mode === "frames" || entry3.compositionGuide, "batch_consent");
-      const key = JSON.stringify([plan.sceneNo, plan.part]);
-      check2(!seen.has(key) && !seen.has(entry3.requestId), "duplicate_batch_entry");
-      seen.add(key);
-      seen.add(entry3.requestId);
-      check2(!prior || prior.episode === episode && prior.manifest === entry3.manifest, "request_conflict");
+      once(entry3, plan.shotIds, plan.sceneNo, plan.part);
       if (!recover3) for (const id8 of plan.shotIds) requests.set(id8, entry3.seconds);
-    }
-    if (requests.size) requireCycleHandoff(episode, void 0, () => flowDurations(episode, state3, requests), [...requests.keys()]);
+    };
     const until = Date.now() + input2.waitSeconds * 1e3;
     const completed = [];
     const step = (action2, args) => flowSession({ action: action2, episode, spaceId, ...args }, drive);
-    for (const entry3 of entries2) {
+    const run2 = async (entry3) => {
       const { requestId: requestId3, compositionGuide, maxCredits, ...scope3 } = entry3;
       const request2 = { requestId: requestId3 };
       const prior = state3.jobs[requestId3];
@@ -146312,8 +146445,25 @@ async function runBatch(input2, drive, root, file3) {
         job = await step("observe", request2);
       }
       if (job.phase === "candidate") job = await step("download", { ...request2, resultId: job.resultId });
-      if (job.phase !== "completed") return { completed, pending: job };
+      if (job.phase !== "completed") return job;
       completed.push(job);
+    };
+    const submitted = (entry3) => {
+      const job = state3.jobs[entry3.requestId];
+      return !!job && (active(job) || job.phase === "completed");
+    };
+    const started = input2.entries.filter(submitted), fresh = input2.entries.filter((entry3) => !submitted(entry3));
+    for (const entry3 of started) {
+      verify(entry3);
+      const pending2 = await run2(entry3);
+      if (pending2) return { completed, pending: pending2 };
+    }
+    if (started.length) state3 = files3.optional(file3);
+    fresh.forEach(verify);
+    if (requests.size) requireCycleHandoff(episode, void 0, () => flowDurations(episode, state3, requests), [...requests.keys()]);
+    for (const entry3 of fresh) {
+      const pending2 = await run2(entry3);
+      if (pending2) return { completed, pending: pending2 };
     }
     return { completed };
   } finally {
@@ -146391,6 +146541,7 @@ async function flowSession(raw, drive = runEgo) {
       const job2 = state3.jobs[input2.requestId];
       check2(job2 && job2.episode === episode && job2.planId === input2.planId && active(job2), "not_pending");
       job2.phase = "closed";
+      delete job2.signedPlan;
       save4();
       return { ...publicJob(job2), remoteCancel: false };
     }
@@ -146521,10 +146672,12 @@ async function flowSession(raw, drive = runEgo) {
       }, plan2.manifest));
       const now = Date.now();
       const attempt = { sceneNo: plan2.sceneNo, part: plan2.part, shotIds: plan2.shotIds, sourceShotIds: plan2.sourceShotIds, sourceBeatKeys: plan2.sourceBeatKeys };
+      const signedPlan = JSON.parse(JSON.stringify({ plan: plan2, paths: Object.fromEntries([...planFiles(plan2), ...plan2.items].map(({ path: name2 }) => [name2, files3.locate(name2, files3.channel)])) }));
       const draft = {
         episode,
         requestId: input2.requestId,
         manifest: plan2.manifest,
+        planSha256: routingHash(signedPlan),
         bindingHash: routingHash(binding),
         attempt,
         resultKey: resultKey(plan2),
@@ -146533,7 +146686,7 @@ async function flowSession(raw, drive = runEgo) {
         proof: { ...proof, expiresAt: now + 15 * 6e4 },
         createdAt: new Date(now).toISOString()
       };
-      const job2 = state3.jobs[input2.requestId] = { ...draft, phase: "draft", planId: routingHash(draft) };
+      const job2 = state3.jobs[input2.requestId] = { ...draft, signedPlan, phase: "draft", planId: routingHash(draft) };
       save4();
       return { ...publicJob(job2), settings: plan2.settings, characters: plan2.characters, prompt: plan2.prompt, refs: plan2.refs };
     }
@@ -146545,10 +146698,10 @@ async function flowSession(raw, drive = runEgo) {
       return publicJob(job);
     }
     check2(job.bindingHash === routingHash(binding), "project_changed");
-    const { phase, planId, resultId, reason, output: output3, ...signed } = job;
+    const { phase, planId, resultId, reason, output: output3, signedPlan: _kept, ...signed } = job;
     check2(job.source.episode === episode && job.source.requestId === job.requestId && routingHash(signed) === planId && hex.safeParse(planId).success, "plan_invalid");
     const recover3 = input2.action === "observe" || input2.action === "download";
-    const plan = recover3 ? recoverPlan(job.source, binding, state3, job.manifest) : manifest(job.source, binding, state3);
+    const plan = recover3 ? submittedPlan(job, binding, state3) : manifest(job.source, binding, state3);
     if (recover3) check2(plan.manifest === job.manifest, "manifest_changed");
     const requiredCharacters2 = input2.action === "generate" ? [...new Set(plan.registrations.filter((r5) => r5.role === "face" && r5.characterName).map((r5) => r5.characterName))] : [];
     const payload = {
@@ -146576,7 +146729,7 @@ async function flowSession(raw, drive = runEgo) {
           const digest12 = sha5(fs34.readFileSync(incoming));
           await verifyMedia(plan, incoming);
           check2(!fs34.existsSync(stop) && sha5(fs34.readFileSync(incoming)) === digest12, "transfer_changed");
-          verifyPlan(recoverPlan(job.source, binding, state3, job.manifest), job.source, true);
+          verifyPlan(submittedPlan(job, binding, state3), job.source, true);
           atomicJson(target + ".download.json", { id: job.resultId, planId: job.planId, sha256: digest12 });
           fs34.linkSync(incoming, target);
         }
@@ -146585,6 +146738,7 @@ async function flowSession(raw, drive = runEgo) {
         fs34.rmSync(incoming, { force: true });
       }
       job.phase = "completed";
+      delete job.signedPlan;
       save4();
       return publicJob(job);
     }
@@ -146615,6 +146769,7 @@ async function flowSession(raw, drive = runEgo) {
       if (response3.state === "not_sent" && input2.action === "generate") {
         job.phase = "not_sent";
         job.reason = response3.reason;
+        delete job.signedPlan;
       } else if (response3.state === "candidate" && response3.id && response3.promptMatches && (!job.resultId || response3.id === job.resultId)) {
         check2(!jobs.some((other) => other !== job && other.resultId === response3.id), "duplicate_result");
         job.resultId = response3.id;
@@ -146654,14 +146809,14 @@ async function registerFlowTake(job, plan, files3, target) {
   check2(pending2?.sha256 === checksum && pending2.id === resultId && pending2.planId === job.planId, "download_identity");
   const { duration: duration5, width, height } = await verifyMedia(plan, target);
   check2(sha5(fs34.readFileSync(target)) === checksum, "download_identity");
-  const inputs2 = Object.fromEntries([...plan.items, ...plan.characterRefs, ...plan.embedded, ...plan.localGuides].flatMap((i2) => i2.uses.map((use) => [files3.locate(use.path, files3.channel), i2.sha256])));
+  const kept = job.signedPlan?.paths, at2 = (file3) => kept?.[file3] ?? files3.locate(file3, files3.channel);
+  const inputs2 = Object.fromEntries(planFiles(plan).map((i2) => [at2(i2.path), i2.sha256]));
   const speakers = plan.voices.map((v) => {
     check2(v.path && v.sha256, "voice_source_missing");
-    const file3 = files3.locate(v.path, files3.channel);
-    inputs2[file3] = v.sha256;
+    const file3 = at2(v.path);
     return { speaker: v.owner, reference: { path: file3, sha256: v.sha256 }, voiceRevision: v.sha256 };
   });
-  check2(Object.entries(inputs2).every(([file3, digest12]) => sha5(fs34.readFileSync(file3)) === digest12) && sha5(fs34.readFileSync(path46.join(files3.directory, "scenes.js"))) === plan.boardSha256, "source_changed");
+  check2(kept || Object.entries(inputs2).every(([file3, digest12]) => sha5(fs34.readFileSync(file3)) === digest12) && sha5(fs34.readFileSync(path46.join(files3.directory, "scenes.js"))) === plan.boardSha256, "source_changed");
   const args = {
     model: plan.settings.model,
     prompt: plan.prompt,
@@ -146726,7 +146881,7 @@ async function registerFlowTake(job, plan, files3, target) {
       origin: "https://flow.google.com"
     },
     quote: { basis: "flow_credits" },
-    imageBindings: plan.items.map((i2) => ({ id: i2.id, path: files3.locate(i2.path, files3.channel), role: i2.uses[0].role }))
+    imageBindings: plan.items.map((i2) => ({ id: i2.id, path: at2(i2.path), role: i2.uses[0].role }))
   }));
   const id8 = routingHash(body);
   const store = directory2(episode, ".work", "video-routing", "plans");
@@ -156573,9 +156728,9 @@ Do NOT inspect here. Use storyboard_read. still_camera and generated_video requi
     name: "storyboard_apply",
     title: "Write or patch a storyboard with validation",
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
-    description: `Write a storyboard's scenes.js from a sequence \u2192 scene \u2192 shot model, or patch part of it, in one call. Every shot is checked against the shot schema (type and render.mode vocabularies, transition join, stable id format and uniqueness, camera input, line-crossing and motion-graphic records), the structure against its schema (version, typed scenes and sequences) and the story order, and the derived shot labels (sceneSlug \xB7 sequence) are written from the structure. Nothing is written when a violation is found \u2014 the findings come back instead. No creative or production rule runs on a write; storyboard_check runs them on request.
+    description: `Write a storyboard's scenes.js from a sequence \u2192 scene \u2192 shot model, or patch part of it, in one call. Every shot is checked against the shot schema (type and render.mode vocabularies, transition join, stable id format and uniqueness, camera input, line-crossing and motion-graphic records), the structure against its schema (version, typed scenes and sequences) and the story order, and the derived shot labels (sceneSlug \xB7 sequence) are written from the structure. A write that adds a violation is refused with its findings. One the board already had is a warning. No creative or production rule runs on a write; storyboard_check runs them on request.
 
-A new episode board starts with its story (story_sequence \u2192 story_scene \u2192 story_shot), then each shot's characters and lines (shot_characters \u2192 shot_dialogue), then its icon attributes (shot_icons), its structured action and sound. Image and video requests follow separately; storyboard_apply refuses to create a board inside an episode. Use it after those steps to add camera endpoints, blocking and visual plans (storyboard \xA74), and to change one thing later (scenes / sequences by key, shots by id \u2014 shotsById \xB7 insertShots.afterId \xB7 removeShotIds \u2014 or by position, globals for FORMAT \xB7 THEME \xB7 COMPREHENSION \xB7 STORY \xB7 PRODUCTION \xB7 MUSIC \xB7 SFX). Address shots by id once the board has them (every board written by this tool does): a review note names s0007, and positions shift with every insert; a patch mixes id and position addressing at its own peril \u2014 it is refused. Set sceneExits after scenes and parts[].entryTransition on incoming takes. Choose from both pictures and sound. Cut for an immediate answer. Dip when the fade marks a break. Use audienceEffects to plan, place or remove one audience-only post cue and sfxEntries to register its material. To generate one new cue with the saved music model on an older board, pass source:"music" in that cue\u2019s plan. Both edits require expectedSha256. Read level shots for currentTimingBasis, or audienceEndFor for a proposed end shot. One call carries the whole change \u2014 do not write scenes.js by hand and do not call this once per shot. dryRun:true validates without writing.
+A new episode board starts with its story (story_sequence \u2192 story_scene \u2192 story_shot), then each shot's characters and lines (shot_characters \u2192 shot_dialogue), then its icon attributes (shot_icons), its structured action and sound. Image and video requests follow separately; storyboard_apply refuses to create a board inside an episode. Use it after those steps to add camera endpoints, blocking and visual plans (storyboard \xA74), and to change one thing later (scenes / sequences by key, shots by id \u2014 shotPatches \xB7 shotsById \xB7 insertShots.afterId \xB7 removeShotIds \u2014 or by position, globals for FORMAT \xB7 THEME \xB7 COMPREHENSION \xB7 STORY \xB7 PRODUCTION \xB7 MUSIC \xB7 SFX). Address shots by id once the board has them (every board written by this tool does): a review note names s0007, and positions shift with every insert; a patch mixes id and position addressing at its own peril \u2014 it is refused. Set sceneExits after scenes and parts[].entryTransition on incoming takes. Choose from both pictures and sound. Cut for an immediate answer. Dip when the fade marks a break. Use audienceEffects to plan, place or remove one audience-only post cue and sfxEntries to register its material. To generate one new cue with the saved music model on an older board, pass source:"music" in that cue\u2019s plan. Both edits require expectedSha256. Read level shots for currentTimingBasis, or audienceEndFor for a proposed end shot. One call carries the whole change \u2014 do not write scenes.js by hand and do not call this once per shot. dryRun:true validates without writing.
 storyboard_apply assigns stable shot ids (s0001\u2026) and advances STRUCTURE.nextShotId; preserve those ids and do not edit them by hand.
 Set scenes[].render once for all member shots. Shot creation, upserts and inserts expose type, shot.videoDesign, visual.camera and the three plan records shot.eyeline \xB7 shot.composition \xB7 shot.depth in the input schema. Omit shot.depth unless the shot needs a particular sharp subject or planes. Set listening perspective in sound.perspective, participant arrangement and cutRole separately from size. For a drone shot choose preset:"drone-flythrough", variant:"cinematic" or "fpv", and the trajectory. The preset does not change the episode style or select a paid model.
 Do NOT pass a shot's visual plan through a summary \u2014 pass the object scenes-schema.md defines (visual \xB7 shot.space \xB7 visual.camera \xB7 visual.video \u2026); unknown keys on a shot pass through untouched. Nonblocking edit_* findings expose performed-speech changes, removed actions, inherited images and dangling prop-event shot ids. They require an editorial comparison, not regeneration or approval. Editing a board drops its stale \`// approved:\` line; existing task authorization is unchanged.
@@ -156613,6 +156768,7 @@ Returns: the file written or not, counts, and findings (! violation \xB7 warning
         audienceEffects: zodToJsonSchema(audienceEffectsSchema, { $refStrategy: "none" }),
         sfxEntries: zodToJsonSchema(sfxEntriesSchema, { $refStrategy: "none" }),
         imagePromptDrafts: zodToJsonSchema(storyboardApplySchema.shape.imagePromptDrafts.unwrap(), { $refStrategy: "none" }),
+        shotPatches: zodToJsonSchema(storyboardApplySchema.shape.shotPatches.unwrap(), { $refStrategy: "none" }),
         shotsById: { type: "array", items: { type: "object", description: "One upsert by id", properties: { id: { type: "string", pattern: "^s\\d{4,}$", description: "The stable shot id (s0007) to replace" }, shot: storyboardShotInput }, required: ["id", "shot"] }, description: "Replace shots by their stable id \u2014 the shot keeps that id, an unknown id writes nothing. Preferred over shots once the board has ids: positions shift with every insert, ids do not" },
         insertShots: { type: "array", items: { type: "object", description: "One insert", properties: { after: { type: "number", description: "1-based position to insert after; 0 = at the start" }, afterId: { type: "string", pattern: "^s\\d{4,}$", description: "The shot id to insert after \u2014 instead of after" }, shots: { type: "array", items: storyboardShotInput, description: "Shots to insert, in order" } }, required: ["shots"] }, description: "Insert shots after a 1-based position (0 = at the start) or after the shot with afterId \u2014 exactly one of the two per entry" },
         transitions: {
@@ -158970,10 +159126,11 @@ init_video_image_inputs();
 init_video_routing();
 init_video_voice();
 init_video_registry();
+init_routing_files();
 init_zod();
 init_storyboard();
 import { createHash as createHash63, randomUUID as randomUUID27 } from "node:crypto";
-import { readFileSync as readFileSync71, writeFileSync as writeFileSync36, renameSync as renameSync17, mkdirSync as mkdirSync31, existsSync as existsSync61 } from "node:fs";
+import { readFileSync as readFileSync71, writeFileSync as writeFileSync36, rmSync as rmSync40, mkdirSync as mkdirSync31, existsSync as existsSync61 } from "node:fs";
 import { basename as basename26, dirname as dirname20, resolve as resolve19, join as join39, relative as relative5 } from "node:path";
 import * as nodeModule12 from "node:module";
 import { execFileSync as execFileSync38 } from "node:child_process";
@@ -159206,12 +159363,11 @@ function speechVideoPlan(input2, capabilities, sceneNo) {
 }
 function manageSpeech(args, options = {}) {
   args = speechManageSchema.parse(args);
-  const { file: file3, win, header } = readBoard(args.path);
+  const before = readFileSync71(scenesPath(args.path), "utf8");
+  const { file: file3, win, header, sha256: revision3 } = readBoard(args.path, before);
   const bound = nodeModule12.createRequire(import.meta.url)("../../skills/_shared/flow-voice.js").boundBoard(file3);
   if (bound && (args.action === "attach_audio" || args.action === "plan_audio"))
     throw new Error("flow_native_audio_required: use the video soundtrack");
-  const before = readFileSync71(file3, "utf8");
-  const revision3 = hash10(before);
   const mutates = ["prepare", "update", "attach_audio", "attach_video", "retime"].includes(args.action);
   if (mutates && args.expectedRevision !== revision3) throw new Error("Read speech first and supply its current expectedRevision; the storyboard may have changed");
   function checkSpeakers(targets) {
@@ -159629,10 +159785,13 @@ function manageSpeech(args, options = {}) {
     const backup = join39(work, revision3 + ".js");
     if (!existsSync61(backup)) writeFileSync36(backup, before);
     const nextSource = serializeBoard(win, header);
-    if (hash10(readFileSync71(file3)) !== revision3) throw new Error("Storyboard changed during speech edit");
     const tmp = file3 + "." + randomUUID27() + ".tmp";
-    writeFileSync36(tmp, nextSource);
-    renameSync17(tmp, file3);
+    try {
+      writeFileSync36(tmp, nextSource);
+      replaceBoardFile(dirname20(file3), tmp, file3, { [file3]: revision3 });
+    } finally {
+      rmSync40(tmp, { force: true });
+    }
     refreshVideoReview(dirname20(dirname20(file3)));
   }
   const audioPlans = args.action === "plan_audio" ? selected.map(({ scene, line: line2 }) => {
@@ -159677,7 +159836,7 @@ async function reviewActing2(input2) {
 init_zod();
 init_config();
 import { createHash as createHash64, randomUUID as randomUUID28 } from "node:crypto";
-import { appendFileSync as appendFileSync6, mkdirSync as mkdirSync32, readFileSync as readFileSync72, realpathSync as realpathSync36, renameSync as renameSync18, statSync as statSync40, writeFileSync as writeFileSync37 } from "node:fs";
+import { appendFileSync as appendFileSync6, mkdirSync as mkdirSync32, readFileSync as readFileSync72, realpathSync as realpathSync36, renameSync as renameSync17, statSync as statSync40, writeFileSync as writeFileSync37 } from "node:fs";
 import { dirname as dirname21, join as join40, resolve as resolve20 } from "node:path";
 import { fileURLToPath as fileURLToPath15 } from "node:url";
 import { spawnSync as spawnSync5 } from "node:child_process";
@@ -159733,7 +159892,7 @@ function save3(draft) {
   mkdirSync32(dirname21(file3), { recursive: true });
   const temp = `${file3}.${randomUUID28()}.tmp`;
   writeFileSync37(temp, JSON.stringify(draft), { mode: 384 });
-  renameSync18(temp, file3);
+  renameSync17(temp, file3);
 }
 function load33(id8) {
   const value2 = JSON.parse(readFileSync72(draftLocation(id8).file, "utf8"));

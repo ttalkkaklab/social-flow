@@ -48,7 +48,7 @@ async function prepare(board, shotId, tool, request, apply = false) {
     const backup = path.join(history, sha256 + '.js');
     if (!fs.existsSync(backup)) fs.writeFileSync(backup, before, { flag: 'wx' });
     const temporary = file + '.sound-' + process.pid;
-    try { fs.writeFileSync(temporary, runtime.serializeBoard(win, header), { flag: 'wx' }); fs.renameSync(temporary, file); }
+    try { fs.writeFileSync(temporary, runtime.serializeBoard(win, header), { flag: 'wx' }); runtime.replaceBoardFile(path.dirname(file), temporary, file, { [file]: sha256 }); }
     finally { if (fs.existsSync(temporary)) fs.unlinkSync(temporary); }
   }
   return { shotId, ...plan, quote: runtime.priceOf(tool, plan.arguments), applied: apply };

@@ -778,6 +778,12 @@ For face-to-face generated dialogue, apply [dialogue coverage](references/dialog
 use speaker-facing OTS/reverse when the speaking face carries the new information, or
 purposeful off_screen speech over a reaction, detail or spatial view when that carries it.
 Give each camera setup its own shot size and angle. In a one-take, show the listener responding through action.
+To change part of a saved shot, send only the changed fields with `storyboard_apply.shotPatches`
+and the current `expectedSha256`. Do not edit `scenes.js` with a script. A finding the board
+already had comes back as a warning and does not block the edit. When a chat request changes what a
+picture or take shows, says or does, change the card first and generate from it. A retouch of an
+existing picture goes through `shot_image` with `editExisting`; the board keeps its instruction, and
+`prior_image_edits` lists those that a newly generated picture would lose.
 Revise provisional shots before images: preserve line IDs, order, speaker, delivery and acting;
 use `storyboard_apply.shotsById` and `removeShotIds` to merge, or `storyboard_shot` followed by
 characters/lines to split. Reconcile performance groups, story/event references and continuity
