@@ -3349,7 +3349,8 @@ test('a GenAI scene with a silent third person references its two speakers and k
     if (ltx) assert.deepEqual(plan.args.shots.map(shot => path.basename(shot.imagePath)), ['opening.png','shot1.png','shot2.png']);
     else assert.deepEqual(plan.args.references.map(ref => path.basename(ref.imagePath)), ['opening.png','shot2.png']);
     if (ltx) assert.deepEqual(plan.args.references.map(ref => [ref.role, path.basename(ref.imagePath)]), [['object','key.png']]);
-    else assert.deepEqual(plan.promptGuidance.advice, []);
+    // The silent friend has no sheet, so the plan raises it for the approval question.
+    else assert.deepEqual(plan.promptGuidance.advice.map(row => row.code), ['character_sheet_incomplete']);
     assert.ok(plan.directionWarnings.includes("scene_reference_omitted: s3 friend.png is not sent; this render voices no line of friend's, so the shot pictures carry their look"));
   });
 });
