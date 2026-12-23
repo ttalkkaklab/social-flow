@@ -337,6 +337,11 @@ OPENAI_API_KEY=
 <blockquote>
 <p>Show me the next sequence. Compare its opening with the last frame and sound of the previous sequence's selected take. What did the potter just learn, and how does that explain the next action? Flag any mismatch before making new images.</p>
 </blockquote>
+<p><strong>Watch takes joined.</strong> Ask for this as soon as two neighboring shots have finished takes.</p>
+<blockquote>
+<p>Join the takes of sequences 1 and 2 so I can watch them. Make it clear that the second one starts weeks later.</p>
+</blockquote>
+<p>The assistant picks the cuts, dissolves and pauses in black, reports each scene change with its reason, and leaves the board alone. Ask for a different join and it renders a new file. <a href="https://github.com/ttalkkaklab/social-flow/blob/main/skills/join-cut-videos/SKILL.md">How joins are chosen</a></p>
 <p>Repeat the picture and video reviews for each sequence. After the last one, ask to assemble the selected takes and <a href="#making-an-episode-find-the-files">play the finished episode</a> before publishing.</p>
 <h2 id="making-an-episode-produce-and-review">Produce and review</h2>
 <pre><code class="language-text">/social-flow:produce field-notes window-light
@@ -421,6 +426,10 @@ OPENAI_API_KEY=
 <tr>
 <td>Prepare a prompt or review candidate clips</td>
 <td><a href="https://github.com/ttalkkaklab/social-flow/blob/main/skills/prompt/SKILL.md">prompt</a> · <a href="https://github.com/ttalkkaklab/social-flow/blob/main/skills/review-cut-videos/SKILL.md">review-cut-videos</a></td>
+</tr>
+<tr>
+<td>Join finished takes, or make a jump in time clear</td>
+<td><a href="https://github.com/ttalkkaklab/social-flow/blob/main/skills/join-cut-videos/SKILL.md">join-cut-videos</a></td>
 </tr>
 <tr>
 <td>Run planning and production together with saved choices</td>

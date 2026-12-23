@@ -4581,7 +4581,7 @@ Returns: the file written or not, counts, and findings (! violation · warning).
                             place: { type: 'string', description: 'One physical filming location. A change of location starts a new scene.' },
                             locationId: { type: 'string', description: 'Location sheet ID shared by the scene’s picture shots.' },
                             time: { type: 'string', description: 'One continuous stretch of time — 낮 · 밤 · 새벽. A card field: it reaches no frame and no soundtrack.' },
-                            timeCue: { type: ['string', 'null'], description: 'When the time differs from the scene before: what the viewer sees or hears that tells them — a changed prop, light, clothes written as scene state, a spoken line. Never drawn text. Show it in the scene’s first shot. Null clears a cue the scene no longer needs.' },
+                            timeCue: { type: ['string', 'null'], description: 'When the time differs from the scene before: what the viewer sees or hears that tells them — a changed prop, light, clothes with a prop picture of their own, a spoken line. Never drawn text. Show it in the scene’s first shot. Null clears a cue the scene no longer needs.' },
                             event: { type: 'string', description: 'The one thing that happens in this scene' },
                             summary: { type: 'string', description: "The scene's story in one sentence" },
                             turn: { type: 'string', description: 'What flipped between the open and the close' },

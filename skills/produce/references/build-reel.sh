@@ -123,6 +123,17 @@ fi
 [ -f "$STORYBOARD/scenes.js" ] || { echo "source storyboard/scenes.js is required; pass the storyboard directory as build-reel.sh argument 2" >&2; exit 1; }
 node "$HERE/../../_shared/project-settings.js" require-ready "$STORYBOARD" "$(cd "$WORKDIR" && pwd -P)" >/dev/null
 [ "${SILENT:-0}" != "1" ] || node "$HERE/silent-plan.js" "$STORYBOARD/scenes.js"
+# JOINED=<receipt of a joined film>: join-cut-videos makes the picture and the sound of every card from the list in it, and the
+# card loop only places them. Every check still runs. JOINED_ROWS and AC are this script's own, whatever the shell holds.
+unset JOINED_ROWS AC
+if [ -z "${JOINED:-}" ] && [ -d "$WORKDIR/joined" ]; then
+  echo "$WORKDIR last built a joined film, and its card tables are that film's. Pass the receipt again (JOINED=...), or, to build from the board, remove $WORKDIR/joined and put cards.tsv.board and segs.tsv.board back" >&2; exit 1
+fi
+if [ -n "${JOINED:-}" ]; then
+  if [ -f "$WORKDIR/format.env" ]; then . "$WORKDIR/format.env"; fi
+  FPS=$(node "$HERE/../../join-cut-videos/references/join-takes.mjs" deliver "$JOINED" "$WORKDIR" "${W:-1080}x${H:-1920}" "$STORYBOARD")
+  export FPS JOINED_ROWS="$WORKDIR/joined/rows.json"; AC=2
+fi
 node "$HERE/compose-speech.js" "$WORKDIR" "$STORYBOARD" >/dev/null
 node "$HERE/prepare-source-audio.js" "$WORKDIR" "$STORYBOARD" >/dev/null
 node "$HERE/verify-build-plan.js" "$WORKDIR" "$STORYBOARD"
@@ -598,7 +609,9 @@ while IFS=$'\t' read -r -u 3 IDX SRC TARGET ZDIR OPTS; do
   if head -c 4 "$SRC" | LC_ALL=C grep -q RIFF; then INARGS=(-i "$SRC")
   else INARGS=(-f s16le -ar 24000 -ac 1 -i "$SRC"); fi
   ACTED_INTERVALS=$(node -e 'const rows=require("./tts-warnings.json").actedIntervals?.[process.argv[1]];if(rows)process.stdout.write(JSON.stringify(rows))' "$IDX")
-  if [ "$SYNC" -eq 1 ]; then
+  if [ -n "${JOINED:-}" ]; then
+    cp "joined/n$IDX.wav" "work/t$IDX.wav"; SYNCNOTE="level from the join list"; MUTE=1
+  elif [ "$SYNC" -eq 1 ]; then
     MEANV=$(ffmpeg -hide_banner "${INARGS[@]}" -af volumedetect -f null - 2>&1 | sed -n 's/.*mean_volume: \([-0-9.]*\) dB/\1/p')
     if [ -n "$MEANV" ] && awk -v v="$MEANV" 'BEGIN{exit !(v > -50)}'; then
       ffmpeg -y -v error "${INARGS[@]}" -af "loudnorm=I=-16:TP=-1.5:LRA=11,aresample=48000" -ac 1 -ar 48000 "work/t$IDX.wav"
@@ -729,7 +742,7 @@ while IFS=$'\t' read -r -u 3 IDX SRC TARGET ZDIR OPTS; do
   PRE_MS=$(awk -v p="$CPRE" 'BEGIN{printf "%d", p*1000}')
   ffmpeg -y -v error -i "work/s$IDX.wav" \
     -af "adelay=${PRE_MS}:all=1,apad=whole_len=$SAMPLES,atrim=end_sample=$SAMPLES" \
-    -ac 1 -ar 48000 "work/n$IDX.wav"
+    -ac "${AC:-1}" -ar 48000 "work/n$IDX.wav"
 
   # ── 6) Flatten reveals + compute transition times
   #   Don't tie the state count to the sentence count — listing segs.tsv visuals with '|' makes sub-reveals.
@@ -792,6 +805,7 @@ while IFS=$'\t' read -r -u 3 IDX SRC TARGET ZDIR OPTS; do
   # @ starts a reveal clip at its own in-point; a shared video advances with the timeline.
   # Every source must cover its visible interval, including the final outgoing handle.
   INS=(); FILT=""; NIN=0
+  if [ -n "${JOINED:-}" ]; then cp "joined/v$IDX.mp4" "work/v$IDX.mp4"; ZD=joined; else
   # Several dialogue lines can share one continuous filmed source. Reopening that
   # source at sentence boundaries adds needless fades and fractional seek drift.
   if [ "${SYNC:-0}" = 1 ] && [ "${GROUPED:-0}" = 0 ] && [ "$MV" -gt 1 ]; then
@@ -1037,6 +1051,7 @@ while IFS=$'\t' read -r -u 3 IDX SRC TARGET ZDIR OPTS; do
     ffmpeg -y -v error "${INS[@]}" -filter_complex "$FILT" -map '[vout]' \
       -frames:v "$FRAMES" -r "$FPS" -fps_mode cfr -c:v libx264 -preset medium -crf 18 -pix_fmt yuv420p "work/v$IDX.mp4"
   fi
+  fi
   ACTUAL_FRAMES=$(ffprobe -v error -count_frames -select_streams v:0 -show_entries stream=nb_read_frames -of csv=p=0 "work/v$IDX.mp4")
   [ "$ACTUAL_FRAMES" = "$FRAMES" ] || { say "card $IDX: rendered $ACTUAL_FRAMES frames, expected $FRAMES"; exit 1; }
   if [ "$HANDLE_FRAMES" -gt 0 ]; then
@@ -1265,7 +1280,7 @@ INPUTS=(); FC=""
 K=0
 while read -r i; do INPUTS+=(-i "work/n$i.wav"); FC+="[$K:a]"; K=$((K+1)); done < work/order.txt
 ffmpeg -y -v error "${INPUTS[@]}" -filter_complex "${FC}concat=n=$K:v=0:a=1[vo]" \
-  -map "[vo]" -ar 48000 -ac 1 work/narration.wav
+  -map "[vo]" -ar 48000 -ac "${AC:-1}" work/narration.wav
 
 VT=$(ffprobe -v error -show_entries format=duration -of csv=p=0 work/video.mp4)
 NT=$(ffprobe -v error -show_entries format=duration -of csv=p=0 work/narration.wav)
@@ -1535,6 +1550,8 @@ fi
 #      separation check below — measuring it after the amix would be measuring the voice too.
 MASTER="loudnorm=I=$FINAL_LUFS:TP=$FINAL_TP:LRA=$FINAL_LRA,aresample=48000"
 MIX_PATH=work/mix.wav; MIX_CODEC=pcm_s16le
+# A joined film keeps the balance somebody listened to: one gain and a peak limiter below, not loudnorm, which lifts quiet shots.
+if [ -n "${JOINED:-}" ]; then MASTER=anull; MIX_PATH=work/premaster.wav; MIX_CODEC=pcm_f32le; fi
 if [ "$AUDIENCE_PLAN" = 1 ] || [ "$AUDIENCE_COMPARE" = 1 ] || [ "$MUSIC_COMPARE" = 1 ]; then
   MASTER=anull; MIX_PATH=work/audience-base.wav; MIX_CODEC=pcm_f32le
 fi
@@ -1573,7 +1590,8 @@ if [ "$MIX_PATH" = work/audience-base.wav ]; then
     ffmpeg -v error -y -i work/audience-on.wav -i work/bed-ducked.wav -filter_complex \
       "[1:a]volume=-1/$DIVISOR[inv];[0:a][inv]amix=inputs=2:duration=first:normalize=0" -c:a pcm_f32le work/music-off.wav
   fi
-  ffmpeg -v error -y -i work/audience-on.wav -af "loudnorm=I=$FINAL_LUFS:TP=$FINAL_TP:LRA=$FINAL_LRA,aresample=48000" work/mix.wav
+  if [ -n "${JOINED:-}" ]; then MIX_PATH=work/audience-on.wav
+  else ffmpeg -v error -y -i work/audience-on.wav -af "loudnorm=I=$FINAL_LUFS:TP=$FINAL_TP:LRA=$FINAL_LRA,aresample=48000" work/mix.wav; fi
 fi
 
 # 10c) Voice-to-bed separation — the one number that says whether the music is sitting under the
@@ -1596,6 +1614,9 @@ measure_i() {   # measure_i <file> [filter_complex-with-loudnorm] — integrated
   fi
   case "$V" in -inf) echo "-inf";; ''|*[!0-9.+-]*) echo "";; *) echo "$V";; esac
 }
+if [ -n "${JOINED:-}" ]; then
+  ffmpeg -v error -y -i "$MIX_PATH" -af "volume=$(awk -v l="$FINAL_LUFS" -v i="$(measure_i "$MIX_PATH")" 'BEGIN{print (i ~ /^-?[0-9]/) ? l-i : 0}')dB,alimiter=limit=$(awk -v t="$FINAL_TP" 'BEGIN{print 10^((t-1)/20)}'):level=false,aresample=48000" work/mix.wav
+fi
 BED_D=$(measure_i work/bed-ducked.wav)
 BED_S=$(measure_i work/bed-ducked.wav \
   "[1:a]aformat=channel_layouts=stereo[k];[0:a][k]sidechaingate=threshold=$DUCK_THRESHOLD:ratio=9000:range=0:attack=1:release=50,loudnorm=print_format=json")
@@ -1725,10 +1746,10 @@ if outro_on; then
   AUDSRC="work/asplice.wav"
 fi
 
-# Render the outro with the final scene's chosen entrance.
+# Render the outro with the final scene's chosen entrance, at the size of the body: the two are stream-copied together.
 if outro_on; then
   ffmpeg -y -v error -i "$OUTRO_ASSET" \
-    -vf "${OUTRO_FILTER}setsar=1,format=yuv420p" -an "${VENC[@]}" work/outro-fade.mp4
+    -vf "${OUTRO_FILTER}scale=$W:$H:force_original_aspect_ratio=decrease:flags=lanczos,pad=$W:$H:-1:-1,setsar=1,format=yuv420p" -an "${VENC[@]}" work/outro-fade.mp4
 fi
 
 render() {                          # $1=clean output file; subtitles stay separate

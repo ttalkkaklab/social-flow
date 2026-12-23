@@ -109,7 +109,7 @@ function checkNativeVoiceCapacity(win, shot, binding, board) {
 function check(work, board) {
   work=path.resolve(work); board=path.resolve(board);
   const file=path.join(board,'scenes.js');
-  const win=evaluateWindowScript(fs.readFileSync(file,'utf8'),{filename:file});
+  const win=require('./edit-plan.js').joined(evaluateWindowScript(fs.readFileSync(file,'utf8'),{filename:file}));
   const receipts = checkAssemblyRoutes(win,board);
   if(!Array.isArray(win.SCENES))throw new Error('SCENES missing');
   const rows=fs.readFileSync(path.join(work,'cards.tsv'),'utf8').split(/\r?\n/).filter(l=>l.trim()&&!l.startsWith('#')).map(l=>l.split('\t'));

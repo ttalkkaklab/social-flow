@@ -123,3 +123,10 @@ test('an old framing label remains readable until a focus edit or new generation
   assert.deepEqual(patch({...old,shot:{depth:{mode:'moderate',focus:'the offered palm'}}}).win.SCENES[0].shot.depth,
     {mode:'moderate',focus:'the offered palm'});
 });
+
+test('a shot-video board without the story-first marker still hears of a time jump with no cue', () => {
+  const win={STORY:{shotVideoVersion:2},SCENES:[{id:'s0001',scene:1,type:'points',shot:{}},{id:'s0002',scene:2,type:'points',shot:{}}],
+    STRUCTURE:{sequences:[{id:'q1',scenes:[1,2]}],scenes:[{no:1,place:'Home',time:'Evening'},{no:2,place:'Shop',time:'Years later'}]}};
+  assert.match(structure.timeDigest(win)[0],/no timeCue for scene 2/);
+  assert.deepEqual(structure.timeDigest({...win,STORY:{}}),[]);
+});

@@ -44,7 +44,7 @@ as warnings, including on old boards. No fields are auto-filled with invented po
 
 Generate dependent shots in scene order. After inspecting and selecting a clip, set
 `visual.video.clip` to the accepted file, `edit.in` to the selected source start and
-`duration` to the measured used duration. After a crop, point at the cropped clip first.
+`duration` to the measured used duration.
 Capture the last source frame inside that selected interval, not the unused file tail:
 
 ```bash
@@ -119,10 +119,10 @@ regenerate within authorization; never accelerate, reverse, loop or freeze an ac
 
 ## Review the assembled connection
 
-After trimming, cropping or replacing a clip, compare its new opening/closing frames
+After trimming or replacing a clip, compare its new opening/closing frames
 with both neighbours. Restore required shoulders, door frames, contact points and gaze
-targets if a crop removed the relationship. Reconcile the shot plan with the accepted
-framing. A text-removal crop or a short usable excerpt does not itself repair continuity.
+targets if the change removed the relationship. Reconcile the shot plan with the accepted
+framing. A short usable excerpt does not itself repair continuity.
 
 The canonical builder writes `work/seams/*.mp4` and paired PNGs from each actual master
 boundary. The left image is the outgoing last frame; the right is the incoming first

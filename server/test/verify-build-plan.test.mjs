@@ -19,12 +19,13 @@ test('grouped manifest import and direct build-plan CLI both run, continuing qua
   const clip=path.join(work,'source.mp4'),voice=path.join(work,'voice.wav');
   execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','testsrc2=size=160x90:rate=24:duration=3','-c:v','libx264','-pix_fmt','yuv420p',clip]);
   execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','anullsrc=r=24000:cl=mono','-t','1.88',voice]);
-  const s={type:'cover',duration:2,transition:'cut',narration:[{tts:'',sub:''},{tts:'',sub:''}],
+  const s={type:'cover',scene:1,pictureBeat:'half',duration:2,transition:'cut',narration:[{tts:'',sub:''},{tts:'',sub:''}],
    shot:{render:{mode:'generated_video'}},visual:{video:{groupPlan:{fps:30,bodyFrames:60,groups:[
     {segment:0,startFrame:0,clip,sha256:groups.hash(clip),in:.25},
     {segment:1,startFrame:30,clip,sha256:groups.hash(clip),in:1.25}
    ]}}}};
-  writeFileSync(path.join(board,'scenes.js'),`window.FORMAT='youtube-long-16x9';window.PRODUCTION={mode:'full_video'};window.SCENES=${JSON.stringify([s])};`);
+  writeFileSync(path.join(board,'scenes.js'),`window.FORMAT='youtube-long-16x9';window.PRODUCTION={mode:'full_video'};window.STORY={shotBoundaryVersion:1};`+
+   `window.STRUCTURE={sequences:[{id:'q1',no:1,scenes:[1]}],scenes:[{no:1,pictureBeats:[{key:'half',sourceSpeech:{source:'He left early.',text:'He left',start:0,sentenceId:'x'}}]}]};window.SCENES=${JSON.stringify([s])};`);
   writeFileSync(path.join(work,'cards.tsv'),'0\tvoice.wav\t2\tnone\n');
   const rows=`0\t0\t${clip}\t\t\n0\t1\t${clip}\t\t\n`;
   writeFileSync(path.join(work,'segs.tsv'),rows);
@@ -38,6 +39,7 @@ test('grouped manifest import and direct build-plan CLI both run, continuing qua
   const report=JSON.parse(readFileSync(path.join(work,'build-plan-check.json')));
   assert.equal(report.videoGate.approved,false);
   assert.equal(report.videoGate.continueWithWarnings,true);
+  assert.ok(report.videoGate.warnings.some(w=>w.includes('shot_sentence_split')),'a finding that stops nothing is still shown');
   assert.equal(report.groupPlans[0].groups.length,2);
 
   assert.deepEqual(readFileSync(path.join(board,'scenes.js')),source);
@@ -113,6 +115,8 @@ test('card assembly honors the selected scene once across observed source interv
  delete card.edit.out;
  card.duration=1;
  assert.throws(()=>verifyManifest(work,board,shots,undefined,single),/observed_read_trim/);
+ const again={...single,pins:[{...single.pins[0],played:[{edit:{in:0,out:1}},{edit:{in:.9,out:1.3}}]}]};
+ assert.equal(verifyManifest(work,board,shots,undefined,again)[source],hash);      // a joined shot plays that moment in its second stretch
  card.edit.out=1.2;
  assert.equal(verifyManifest(work,board,shots,undefined,single)[source],hash);
  card.edit.out=1;
@@ -150,7 +154,7 @@ test('card assembly honors the selected scene once across observed source interv
 
 test('a selected H3 thought uses the verified original soundtrack and rejects changed lines and receipts',t=>{
  const episode=mkdtempSync(path.join(tmpdir(),'native-thought-assembly-'));
- t.after(()=>rmSync(episode,{recursive:true,force:true}));
+ t.after(()=>{delete process.env.JOINED_ROWS;rmSync(episode,{recursive:true,force:true});});
  const board=path.join(episode,'storyboard'),work=path.join(episode,'.work'),store=path.join(work,'video-routing');
  mkdirSync(board);mkdirSync(path.join(store,'plans'),{recursive:true});
  const source=path.join(board,'scene.mp4');
@@ -183,7 +187,23 @@ test('a selected H3 thought uses the verified original soundtrack and rejects ch
  writeFileSync(path.join(work,'segs.tsv'),[0,0,source,line.tts,line.tts].join('\t')+'\n');
  const prepare=()=>require('../../skills/produce/references/prepare-source-audio.js').prepare(work,board);
  assert.equal(prepare()[0].sourceSha256,sha256);
- assert.equal(require('../../skills/produce/references/check-tts-quality.js').check(work,board)[source],sha256);
+ const speech=()=>require('../../skills/produce/references/check-tts-quality.js').check(work,board)[source];
+ assert.equal(speech(),sha256);
+ // In a joined film the take in the list speaks for its shot, whatever clip the card has. Its words count, not how the line is directed now.
+ mkdirSync(path.join(work,'joined'));process.env.JOINED_ROWS=path.join(work,'joined/rows.json');
+ json(process.env.JOINED_ROWS,{fps:24,storyboard:board,rows:[{card:0,shot:shot.id,file:source,in:0,out:24,frames:24,used:[{file:source,in:0,out:24}]}]});
+ line.acting={vocal:'Whisper.'};shot.visual.video.clip='another.mp4';save();
+ assert.equal(prepare()[0].sourceSha256,sha256);
+ assert.equal(speech(),sha256);
+ // The speed pass checks the film again after the builder has gone. It gets past the speech, up to the proof this fixture does not have.
+ delete process.env.JOINED_ROWS;json(path.join(work,'build-plan-check.json'),{storyboard:board});
+ assert.throws(()=>require('../../skills/produce/references/verify-assembled.js').check(work),/checked output was replaced/);
+ line.tts='A different line.';save();
+ assert.throws(prepare,/scene_take_soundtrack: the take of s0001 in the join list says "hero: Where is it\?"/);
+ line.tts='Where is it?';line.speaker='friend';save();
+ assert.throws(prepare,/says "hero: Where is it\?", the board "friend: Where is it\?"/);
+ line.speaker='hero';
+ delete process.env.JOINED_ROWS;delete line.acting;line.tts='Where is it?';shot.visual.video.clip='scene.mp4';
  shot.narration=[];save();
  assert.throws(prepare,/selected dialogue differs/);
  shot.narration=[line];

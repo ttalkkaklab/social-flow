@@ -1,7 +1,7 @@
 ---
 name: generate-cut-videos
 description: >
-  Generates video for each shot or saved scene. Stops before assembly. Use when videos are requested or the episode order reaches them.
+  Generates video for each shot or saved scene. Stops before joining them. Use when videos are requested or the episode order reaches them.
 argument-hint: "[episode-or-storyboard-path]"
 allowed-tools: ["mcp__social-flow__flow_session", "mcp__plugin_social-flow_social-flow__flow_session", "mcp__social-flow__flow_prepare", "mcp__plugin_social-flow_social-flow__flow_prepare", "mcp__social-flow__character_proportion", "mcp__plugin_social-flow_social-flow__character_proportion", "mcp__social-flow__video_group_preview", "mcp__plugin_social-flow_social-flow__video_group_preview", "mcp__social-flow__video_group_apply", "mcp__plugin_social-flow_social-flow__video_group_apply", "mcp__social-flow__scene_camera_review", "mcp__plugin_social-flow_social-flow__scene_camera_review", "mcp__social-flow__prompt_read", "mcp__plugin_social-flow_social-flow__prompt_read", "mcp__social-flow__prompt_write", "mcp__plugin_social-flow_social-flow__prompt_write", "Read", "Write", "Edit", "Bash", "Agent", "AskUserQuestion", "mcp__social-flow__project_manage", "mcp__plugin_social-flow_social-flow__project_manage", "mcp__social-flow__storyboard_scene", "mcp__plugin_social-flow_social-flow__storyboard_scene", "mcp__social-flow__shot_prompt", "mcp__plugin_social-flow_social-flow__shot_prompt", "mcp__social-flow__storyboard_read", "mcp__plugin_social-flow_social-flow__storyboard_read", "mcp__social-flow__modelark_portrait_register", "mcp__plugin_social-flow_social-flow__modelark_portrait_register", "mcp__social-flow__video_catalog", "mcp__plugin_social-flow_social-flow__video_catalog", "mcp__social-flow__video_plan", "mcp__plugin_social-flow_social-flow__video_plan", "mcp__social-flow__video_approve", "mcp__plugin_social-flow_social-flow__video_approve", "mcp__social-flow__video_execute", "mcp__plugin_social-flow_social-flow__video_execute", "mcp__social-flow__video_status", "mcp__plugin_social-flow_social-flow__video_status", "mcp__social-flow__astra_genai_jobs", "mcp__plugin_social-flow_social-flow__astra_genai_jobs", "mcp__social-flow__speech_manage", "mcp__plugin_social-flow_social-flow__speech_manage", "mcp__social-flow__production_workflow", "mcp__plugin_social-flow_social-flow__production_workflow"]
 ---
@@ -32,7 +32,7 @@ For physical interaction, follow the [motion and camera checks](../storyboard/re
 
 For I2V use `noPreviz: true` in either mode. Keep Blender stills and motion clips local to the composition work. Compare the downloaded production image with the staged guide at the episode aspect. Verify the outer edges, cast, hand positions, action and intended crops. After a pass, put the SHA-256 of that finished image in `reviewedStart` for diff, sync, draft and batch. Only in characterless Frames shots, verify the exact sheet digests already represented in Start and list them in `openingContains`. A changed image or stale guide needs a new review. For Start-only Frames confirm that `diff.items` contains exactly one image. For a separately approved final composition, Frames can also use an `endFrame` digest.
 
-When the user approves several finished stills as composition guides, use Ingredients with `noPreviz: true` and `storyImages` listing the exact opening and production picture digests in order. Bind each to its moment. Check every numbered reference against the editor. Repeated poses can look like a hold. Check that the references show distinct changes.
+When the user approves several finished stills as composition guides, use Ingredients with `noPreviz: true` and `storyImages` listing the exact opening and production picture digests in order. Bind each to its moment. Check every numbered reference against the editor. Repeated poses can look like a hold. Check that the references show distinct changes. `storyImages` sends only those stills and drops the garment picture. When someone wears clothes that are not on their sheet, leave `storyImages` out unless the shot needs it, and check in `diff.items` that the garment is sent. Where the shot does need it, the garment has to be visible in the opening and in every guide.
 
 Keep the same mode and ordered inputs through diff, sync and draft. Remove preview paths from all generation inputs. Keep pose guides for local review only. Verify the resolved prompt and attachments contain no proxy references.
 
@@ -241,7 +241,7 @@ Trace an exit through visible free space in the opening image before choosing a 
 edge. A character cannot leave through a wall merely because the prompt says "exit left".
 Inspect the entire departure interval, including the edge crossing; correct identity
 does not establish a valid walking path.
-After generation, compare the actual first frame with the opening picture, follow a fixed background landmark through held shots, and check the facial reaction through the last line. For a padded native render inspect the original soundtrack across the delivery boundary before adopting a trim. Compare the source language on the voice audition with the dialogue language and listen for repeated words from the sample.
+After generation, compare the actual first frame with the opening picture, follow a fixed background landmark through held shots, and check the facial reaction through the last line. When the shot opens at another time than the shot before it, earlier times included, also lay its first second beside the last frame of that shot: the scene's `timeCue` has to show there. [Clothes, light and everything that should stay](../_shared/time-passing.md#check-the-take) are easy to lose in the video. Use another take, retake inside the user's approval, or report the missing cue. For a padded native render inspect the original soundtrack across the delivery boundary before adopting a trim. Compare the source language on the voice audition with the dialogue language and listen for repeated words from the sample.
 A successful receipt or an attached player does not establish correct blocking. Preserve
 failed versions and distinguish generated, connected and visually verified results.
 Bind dialogue-free clips with generated effects through `speech_manage attach_video`.
@@ -258,8 +258,8 @@ shot has a video player whose metadata loads without a media error. File existen
 `visual.video.clip` alone do not prove the page displays it. The bundled template previews
 that bound source when `productionPlan.cuts` is absent; an explicit cut list takes priority.
 Refresh an older review shell from the bundled template instead of inventing edit cuts
-just to expose a source clip. Look at each clip before
-assembly. Stop before assembly; review-cut-videos runs only when the user asks.
+just to expose a source clip. Look at each clip. To join
+clips, even two of them, follow [join-cut-videos](../join-cut-videos/SKILL.md). review-cut-videos runs only when the user asks.
 
 For the shot's actual request and prior takes, read `video_status {episode}` or
 `storyboard_read.videoProduction`. Review the actual complete scene prompt from `video_plan`. After an edit, compare the opening positions, the move and the final framing to the approved board. A saved route-specific template carries the same cast names even when the transmitted reference numbers change. Keep unresolved native

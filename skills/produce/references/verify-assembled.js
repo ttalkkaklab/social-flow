@@ -71,6 +71,9 @@ const BASE=['reel.mp4','reel-sub.mp4','subs.srt'],SPLICED=['reel-spliced.mp4','r
 const hashes=(work,files)=>Object.fromEntries(files.map(f=>[f,fs.existsSync(path.join(work,f))?hash(path.join(work,f)):null]));
 function match(work,expected){for(const [file,want] of Object.entries(expected))if((fs.existsSync(path.resolve(work,file))?hash(path.resolve(work,file)):null)!==want)throw new Error('checked output was replaced: '+file)}
 function load(work){
+  // The speed pass and the delivery proof run after the builder. The folder says whether its film came from a join list.
+  const rows=path.resolve(work,'joined/rows.json');
+  if(fs.existsSync(rows))process.env.JOINED_ROWS=rows; else delete process.env.JOINED_ROWS;
   const proof=JSON.parse(fs.readFileSync(path.join(work,'build-plan-check.json'),'utf8'));
   const source=path.join(proof.storyboard,'scenes.js');
   const speechMedia=require('./check-tts-quality.js').check(work,proof.storyboard);
@@ -80,7 +83,7 @@ function load(work){
   if(!proof.mediaSha256)throw new Error('rebuild: missing media provenance');
   match(work,proof.mediaSha256);
   for(const [file,digest] of Object.entries(speechMedia))if(proof.mediaSha256[file]!==digest)throw new Error('rebuild: missing or stale audio review provenance: '+file);
-  const win=evaluateWindowScript(fs.readFileSync(source,'utf8'),{filename:source});
+  const win=require('./edit-plan.js').joined(evaluateWindowScript(fs.readFileSync(source,'utf8'),{filename:source}));
   require('./explicit-subtitles.js').match(work,win.SCENES,proof);
   const groupChecks=require('./video-groups.js').verifyRendered(work,proof.storyboard,win.SCENES,proof);
   if(groupChecks.length)fs.writeFileSync(path.join(work,'group-check.json'),JSON.stringify(groupChecks,null,2)+'\n');

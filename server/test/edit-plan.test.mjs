@@ -1,6 +1,8 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
+import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 const require=createRequire(import.meta.url);
 const root=path.resolve(import.meta.dirname,'../..');
@@ -144,4 +146,30 @@ test('explicit HappyWan generated cuts forbid post-production zoom while leaving
   // Post-production zoom transition out of Wan generated cut is rejected
   wanBoard.STRUCTURE.scenes[0].exitTransition = { transition: 'zoom', reason: 'Post zoom' };
   assert.throws(() => compile(wanBoard, '0\tvoice.wav\t0\tnone\n1\tvoice.wav\t0\tin\n', { final: true }), /post_zoom_forbidden/);
+});
+
+test('a joined film replaces every length and join of the board in memory, except the way out of the scene that plays last', t => {
+  const {joined} = require(path.join(root,'skills/produce/references/edit-plan.js'));
+  const board = () => ({
+    STRUCTURE: {sequences:[{scenes:[2,1]}], scenes:[
+      {no:1, exitTransition:{transition:'dip'}}, {no:2, exitTransition:{transition:'dissolve', transitionSeconds:.4}, parts:[{from:'s2', entryTransition:{transition:'jcut'}}]},
+    ]},
+    SCENES: [2,2,1].map((scene,i) => ({id:'s'+(i+1), scene, duration:5, transition:'dissolve', sound:{audioSource:'video'}, edit:{in:1,out:4}})),
+  });
+  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(),'joined-rows-')),'rows.json');
+  t.after(() => {delete process.env.JOINED_ROWS; fs.rmSync(path.dirname(file),{recursive:true});});
+  fs.writeFileSync(file,JSON.stringify({fps:24, rows:[0,1,2].map(card => ({card, in:12, out:36, frames:48}))}));
+  assert.deepEqual(joined(board()), board());
+  process.env.JOINED_ROWS = file;
+  const film = joined(board()), manifest = [0,1,2].map(i => i+'\tvoice.wav\t0\tnone\tsync=1').join('\n');
+  assert.deepEqual(film.SCENES.map(s => [s.duration,s.edit.in,s.edit.out]), [[2,.5,1.5],[2,.5,1.5],[2,.5,1.5]]);
+  const result = compile(film,manifest,{final:true});
+  assert.deepEqual(result.plan.map(p => [p.enter,p.handle]), [['cut',0],['cut',0],['cut',0]]);
+  assert.equal(result.ending,'dip');
+  // What the card says about its clip is not true of another take in the list.
+  const dir = path.dirname(file), clips = board();
+  for (const name of ['card.mp4','other.mp4']) fs.writeFileSync(path.join(dir,name), name);
+  for (const s of clips.SCENES) s.visual = {video:{clip:'card.mp4', speechBinding:{mode:'native'}}};
+  fs.writeFileSync(file,JSON.stringify({fps:24, storyboard:dir, rows:['card.mp4','other.mp4'].map((name,card) => ({card, file:path.join(dir,name), in:0, out:24, frames:24}))}));
+  assert.deepEqual(joined(clips).SCENES.slice(0,2).map(s => s.visual.video), [{clip:'card.mp4', speechBinding:{mode:'native'}}, {clip:'other.mp4'}]);
 });

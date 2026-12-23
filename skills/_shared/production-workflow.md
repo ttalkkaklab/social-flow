@@ -128,7 +128,8 @@ input validation stay. Work in this order:
    shot-video boards set `part` to the shot ID. Otherwise use the selected scene
    or generation part. Check the pictures and soundtrack before `video_approve`
    and `video_execute`. Replan the affected call after any correction.
-9. Assembly and delivery (produce). Place the planned audience cues against the accepted cuts
+9. Join the takes with [join-cut-videos](../join-cut-videos/SKILL.md) to watch them and choose the cuts, then assemble
+   and deliver (produce). [Its receipt](../join-cut-videos/SKILL.md#7-publish-it) builds the film when every shot plays its take's own sound. Place the planned audience cues against the accepted cuts
    and mix them with the scene's voice, room tone and music. [Audience cue placement](../produce/references/video-sound.md#audience-effects)
 
 The story tools refuse a layer whose parent is missing (`story_order`): `shot_characters`

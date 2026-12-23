@@ -378,8 +378,9 @@ answer to each.
    or `"over two weeks"`. It becomes two scenes when a second event with its own turn starts (the
    morning the memorial arrives). `time` is the depicted time; a retrospective voice-over
    ("after two weeks of using it…") does not move it. A span needs a shot that draws it — a montage, three
-   tries, a date card; when no shot shows the repetition, the shots are one moment and belong
-   to that moment's scene. A scene cut for a time break shows the time in its first shot's
+   tries, a date card. Over several days give each day its own clothes, weather or a thing that piles
+   up; a change of light alone reads as one night. When no shot shows the repetition, the shots are
+   one moment and belong to that moment's scene. A scene cut for a time break shows the time in its first shot's
    `space.layout` (a lamp, a dark window, a clock) — and a scene whose time says time has
    passed ("two weeks later") shows that too (a date card, dust, a changed object); a transition effect
    or a retrospective line is not evidence of time. On a story-first board the scene names
@@ -1821,7 +1822,8 @@ transitionCue: "As the hoof strikes the puddle, cut to the guard."
 
 **Read the outgoing action into the next opening. Cut for an immediate answer,
 dissolve across elapsed travel or related images, and fade through black for a
-chapter break or an interval withheld from the viewer.**
+chapter break or an interval withheld from the viewer.** This choice comes before the pictures.
+[join-cut-videos](../../join-cut-videos/SKILL.md#3-decide-each-join) asks again once the takes exist.
 The table below explains those choices. One home;
 directing-grammar §6 rule 16 points here. What the audience sees is what the builder draws
 (`../produce/references/build-reel.sh` §7.4).

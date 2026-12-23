@@ -419,7 +419,7 @@ means generating something nobody approved.
   whose own audio ships, speech = a quote clip): one frame a second through OCR for burned
   text, the audio track against the plan, the local ASR for a line the prompt never wrote.
   Exit 2 lists findings. Accidental type on the picture breaks the subtitle-free delivery rule, so
-  fix it within the existing authorization — crop the clip, or replace it off the same PNG with the
+  fix it within the existing authorization — use a take without it, or replace it off the same PNG with the
   artifact locks ("keep it subtitle-free" in a Seedance lock; `no speech, no dialogue` in the `Audio:` sentence) — and record
   the finding with the frame time and words in the build record. No approval is asked; only a
   replacement that needs new spend goes through the budget check (`--before-call`)
@@ -809,6 +809,12 @@ assembling an episode. It defines source in-points, moving handles, narration ma
 boundary review. Assembly reads each scene's outgoing `exitTransition` from scenes.js. A generated take contains its internal cuts. Use the next part’s `entryTransition`, which defaults to a straight cut, and apply the scene exit once after the final part. For separately assembled cards, read the incoming card’s `transition` and `edit`. The builder automatically
 compiles them into `cards.resolved.tsv`; a contradictory explicit card option blocks assembly.
 Do not hand-copy joins or use a separate concatenation exporter for delivery.
+To watch takes joined before delivery, use [join-cut-videos](../join-cut-videos/SKILL.md) instead of a one-off script.
+To publish that film, pass its receipt to the builder: `JOINED=<receipt> $REF/build-reel.sh .work storyboard/`. The list in it
+decides takes, cuts and levels, and the builder writes `cards.tsv` and `segs.tsv` from it. Every check, the music, the outro and
+`speedup.sh` stay as they are. Every later build of that film needs `JOINED` too. Change trims, takes, upscaled files and joins in the
+list, not on the board, render it under a new name and pass the new receipt. A warning about `edit.in`, `edit.out`, `edit.pre` or
+`edit.post` means a row of the list.
 
 Use `edit.in` to select the source-video start, `edit.pre`/`post` for breathing room and
 `edit.transitionSeconds` for a moving join's duration. Defaults are zero pre-roll and 0.12s

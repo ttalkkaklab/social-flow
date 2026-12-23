@@ -1,6 +1,6 @@
 # AGENTS.md — working rules for this repository
 
-social-flow is a Claude Code and Codex plugin with 42 skills, four authors, five reviewer agents, and one bundled
+social-flow is a Claude Code and Codex plugin with 43 skills, four authors, five reviewer agents, and one bundled
 MCP server. [README.md](README.md) is the source of truth for structure and the tool
 list; [CLAUDE.md](CLAUDE.md) holds the stage-to-directive routing table, the 2026-10-18
 owner decisions, the test rules, the branch flow and the commit rules;

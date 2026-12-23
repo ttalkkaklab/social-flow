@@ -154,8 +154,8 @@ and [review-cut-videos](../review-cut-videos/SKILL.md) run only when the user as
 supplied existing episode, regenerate it in this order; preserve its story when the user
 asks to. Enforce real spending/attempt limits. The coordinator never writes a reviewer's verdict.
 
-After the videos, use produce for assembly, music, requested platform copy and final
-delivery verification. Place the planned cues on the actual reactions. [Audience cue placement](../produce/references/video-sound.md#audience-effects)
+After the videos, join the takes with [join-cut-videos](../join-cut-videos/SKILL.md), then use produce
+for assembly, music, requested platform copy and final delivery verification. Place the planned cues on the actual reactions. [Audience cue placement](../produce/references/video-sound.md#audience-effects)
 Keep speech provenance without automatic speech-scoring/STT gates.
 Publishing remains a separate authorization. Preserve actual costs and failed reports.
 
