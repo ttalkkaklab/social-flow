@@ -19,6 +19,9 @@ import path from 'node:path';
 import { z } from 'zod';
 import { currentPropPicture } from './asset-coverage.js';
 import { verifyImageFile } from './image-media.js';
+import { approveOutfitFrame, clipResolver, compareOutfit, keepOthers, OUTFIT_ASPECTS, OUTFIT_FRAMES_FILE, outfitCorrection, outfitObservationSchema,
+  outfitPriority, outfitPurpose, outfitsForShot, retireOutfitFrame, staleOutfitMessage, visibleWords,
+  type CharacterOutfit, type OutfitBoard, type OutfitComparison, type OutfitView } from './outfit-frames.js';
 import { atomicJson, routingHash, withinDirectory } from './routing-files.js';
 import { evaluateWindowScript } from './scenes-vm.js';
 
@@ -225,6 +228,8 @@ export interface CharacterProportionEvaluation {
   comparisons: MetricComparison[];
   skippedMetrics: Array<{ metric: string; reason: string }>;
   reasons: string[];
+  /** The clothing and visible build against the approved frame of this outfit. */
+  outfitComparison?: OutfitComparison;
   recommendedCorrection?: {
     primaryMetric: MetricComparison['metric'];
     direction: 'oversized_head' | 'undersized_head';
@@ -270,6 +275,8 @@ export interface ProportionReviewReceipt {
     propId?: string;
     outfitName?: string;
   };
+  /** Pictures the reviewer saw attached to an image made outside shot_image. */
+  attachments?: ReviewedAttachment[];
   characters: CharacterProportionEvaluation[];
   verdict: 'pass' | 'fail' | 'manual_review';
   promotionAllowed: boolean;
@@ -286,6 +293,8 @@ export interface ProportionReviewReceipt {
   manualResolution?: ManualResolution;
   history?: ProportionReviewHistoryEntry[];
 }
+
+export interface ReviewedAttachment { file: string; sha256: string; role: string; characterId?: string }
 
 export interface SilhouetteProbeResult {
   usable: boolean;
@@ -1681,7 +1690,16 @@ const characterObservationSchema = z.object({
   landmarks: landmarksSchema.optional(),
   measurements: directMetricsSchema.optional(),
   autoProbe: z.boolean().optional().describe('Only for single-subject plain-background studio images'),
+  outfitObservations: z.array(outfitObservationSchema).min(1).max(OUTFIT_ASPECTS.length).optional(),
 }).strict();
+
+const ATTACHMENT_ROLES = ['staging', 'identity', 'build', 'wardrobe', 'prop', 'place', 'style'] as const;
+const attachmentSchema = z.object({
+  file: z.string().min(1),
+  role: z.enum(ATTACHMENT_ROLES),
+  characterId: z.string().regex(SLUG_RE).optional(),
+}).strict().refine(row => row.characterId || !['identity', 'build', 'wardrobe'].includes(row.role),
+  'attachment_owner_required: name the character an identity, build or wardrobe picture belongs to');
 
 export const reviewProportionSchema = z.object({
   action: z.literal('review'),
@@ -1698,8 +1716,29 @@ export const reviewProportionSchema = z.object({
   }).strict().optional(),
   previousImageSha256: z.string().regex(SHA256_RE).optional().describe('SHA-256 of the prior rejected/failed candidate when re-reviewing after proportion correction'),
   supersedePriorReview: z.boolean().optional().describe('Explicitly supersede an existing failed/rejected review on the exact same imageSha256 (e.g. after updating the baseline); cannot downgrade a prior failure to not_applicable'),
+  attachments: z.array(attachmentSchema).max(20).optional().describe('Pictures seen attached to the actual request, for google_flow and external_import'),
   characters: z.array(characterObservationSchema).min(1).max(8),
 }).strict();
+
+function boardOf(episode: string): OutfitBoard {
+  const file = path.join(episode, 'storyboard', 'scenes.js');
+  if (!existsSync(file)) throw new Error(`storyboard_missing: ${file}`);
+  return evaluateWindowScript(readFileSync(file, 'utf8'), { filename: file }) as OutfitBoard;
+}
+function shotOutfits(episode: string, shotId: string, ids: string[], view?: OutfitView): CharacterOutfit[] {
+  if (!existsSync(path.join(episode, 'storyboard', OUTFIT_FRAMES_FILE))) return [];
+  return outfitsForShot(episode, boardOf(episode), shotId, ids, view);
+}
+/** The frame a saved review was made against. A frame that went stale since cannot steer a correction. */
+export function comparedOutfit(episode: string, receipt: ProportionReviewReceipt, characterId: string) {
+  const comparison = receipt.characters.find(row => row.characterId === characterId)?.outfitComparison;
+  const row = receipt.target?.shotId ? shotOutfits(episode, receipt.target.shotId, [characterId])[0] : undefined;
+  const frame = row?.frames.find(item => item.sha256 === comparison?.frameSha256);
+  if (!comparison || !frame) throw new Error(row?.stale.length ? staleOutfitMessage(row)
+    : `outfit_review_required: review ${characterId} against a current outfit frame before correcting the clothing`);
+  if (!comparison.mismatches.length) throw new Error('outfit_review_required: no confirmed clothing mismatch for ' + characterId);
+  return { frame, comparison };
+}
 
 function compareMetric(
   metric: MetricComparison['metric'],
@@ -2034,7 +2073,12 @@ const storedReceiptSchema = z.object({
     skippedMetrics: z.array(z.object({ metric: z.string(), reason: z.string() })),
     reasons: z.array(z.string()),
     recommendedCorrection: z.record(z.unknown()).optional(),
+    outfitComparison: z.object({
+      frameId: z.string(), frameSha256: z.string().regex(SHA256_RE), frameFile: z.string(),
+      observations: z.array(outfitObservationSchema), mismatches: z.array(z.enum(OUTFIT_ASPECTS)), manual: z.array(z.string()),
+    }).strict().optional(),
   })).min(1),
+  attachments: z.array(z.record(z.unknown())).optional(),
   verdict: z.enum(['pass', 'fail', 'manual_review']),
   promotionAllowed: z.boolean(),
   previousImageSha256: z.string().regex(SHA256_RE).optional(),
@@ -2128,7 +2172,36 @@ export function reviewImageProportions(raw: z.infer<typeof reviewProportionSchem
     throw new Error('proportion_autoprobe_single_subject: autoProbe is only valid for single-subject studio images; supply per-character landmarks for multi-character images');
   }
 
-  const evaluations = args.characters.map(obs => evaluateCharacterProportion(channelDir, realImage, meta, obs));
+  const outfits = args.episodeDir && args.target?.shotId ? shotOutfits(scopeRoot, args.target.shotId, args.characters.map(c => c.characterId)) : [];
+  const external = args.source === 'google_flow' || args.source === 'external_import';
+  const attachments = args.attachments?.map(row => {
+    const file = path.resolve(scopeRoot, row.file);
+    if (!existsSync(file) || !withinDirectory(channelDir, realpathSync.native(file))) throw new Error('proportion_attachment_missing: ' + row.file);
+    return { ...row, file: path.relative(channelDir, realpathSync.native(file)).split(path.sep).join('/'), sha256: sha256File(file) };
+  });
+  const evaluations = args.characters.map(obs => {
+    const base = evaluateCharacterProportion(channelDir, realImage, meta, obs);
+    const outfit = outfits.find(row => row.characterId === obs.characterId);
+    if (!outfit) {
+      // Without a frame nothing can be confirmed, but a garment the shot does not call for is still visible.
+      if (obs.outfitObservations?.some(row => row.state !== 'mismatch')) throw new Error(`outfit_frame_missing: ${obs.characterId} has no approved frame for this shot. Give episodeDir and target.shotId, approve one first, or list only mismatches with the planned outfit`);
+      return obs.outfitObservations ? { ...base, status: 'fail' as const,
+        reasons: [...new Set([...base.reasons, ...obs.outfitObservations.map(row => `outfit_mismatch:${row.aspect}`)])] } : base;
+    }
+    if (base.status === 'not_applicable' && !obs.outfitObservations) return base;
+    if (!outfit.frames.length) throw new Error(staleOutfitMessage(outfit));
+    // Compare with the frame nearest to the view in the picture, not the one the shot plan asked for.
+    const [frame] = shotOutfits(scopeRoot, args.target!.shotId!, [obs.characterId], obs)[0].frames;
+    const comparison = compareOutfit(frame, obs.outfitObservations ?? [], obs);
+    const sent = !external ? undefined : !attachments ? 'outfit_attachments_unreported'
+      : attachments.some(row => row.role === 'wardrobe' && row.characterId === obs.characterId && outfit.frames.some(item => item.sha256 === row.sha256))
+        ? undefined : 'outfit_frame_not_attached';
+    const manual = [...comparison.manual, ...(sent ? [sent] : [])];
+    return { ...base, outfitComparison: comparison,
+      status: base.status === 'fail' || comparison.mismatches.length ? 'fail' as const : manual.length ? 'manual_review' as const
+        : base.status === 'not_applicable' ? 'pass' as const : base.status,
+      reasons: [...new Set([...base.reasons, ...comparison.mismatches.map(aspect => 'outfit_mismatch:' + aspect), ...manual])] };
+  });
   const verdict: ProportionReviewReceipt['verdict'] = evaluations.some(e => e.status === 'fail')
     ? 'fail'
     : evaluations.some(e => e.status === 'manual_review')
@@ -2203,6 +2276,7 @@ export function reviewImageProportions(raw: z.infer<typeof reviewProportionSchem
     imageSha256: meta.sha256,
     width: meta.width,
     height: meta.height,
+    ...(attachments ? { attachments } : {}),
     ...(args.target ? { target: { ...args.target, ...(args.episodeDir ? { episode: path.relative(channelDir, scopeRoot).split(path.sep).join('/') } : {}) } } : {}),
     characters: evaluations,
     verdict,
@@ -2220,7 +2294,11 @@ export function reviewImageProportions(raw: z.infer<typeof reviewProportionSchem
   return {
     receiptPath: file,
     receipt,
-    nextAction: verdict === 'fail'
+    ...(evaluations.some(e => e.outfitComparison) ? { compare: evaluations.flatMap(e => e.outfitComparison
+      ? [{ characterId: e.characterId, image: realImage, frame: path.join(scopeRoot, 'storyboard', e.outfitComparison.frameFile) }] : []) } : {}),
+    nextAction: evaluations.some(e => e.outfitComparison?.mismatches.length)
+      ? 'The clothing or visible build differs from the approved frame. Run character_proportion action:"plan_correction" (or shot_image with editExisting:true, fixOutfit:true), then review the new file with previousImageSha256.'
+      : verdict === 'fail'
       ? 'Image is out of spec and blocked from video promotion. Run character_proportion action:"plan_correction" (or shot_image with editExisting:true, fixProportion:true) to adjust head/body scale while preserving facial identity, outfit and composition, then re-review the new file.'
       : verdict === 'manual_review'
         ? 'Measurement is uncertain (e.g. profile, occlusion, posture, perspective, or missing baseline) and blocked from automatic video promotion. Inspect the actual image and record character_proportion action:"resolve_manual" (approve or reject with rationale), or revise the image.'
@@ -2290,6 +2368,15 @@ export const planCorrectionSchema = z.object({
   preserveDetails: z.string().trim().min(1).max(1000).optional(),
 }).strict();
 
+const outfitOnly = (receipt: ProportionReviewReceipt | null, id: string) =>
+  !!receipt?.characters.some(c => c.characterId === id && c.outfitComparison?.mismatches.length && !c.recommendedCorrection);
+
+function registeredFacePath(folder: string): string | null {
+  const file = path.join(folder, 'panels.json');
+  const face = existsSync(file) ? (JSON.parse(readFileSync(file, 'utf8')).panels as Record<string, { file?: string }> | undefined)?.face?.file : undefined;
+  return face ? safeLocalFile(folder, face) : null;
+}
+
 export function planProportionCorrection(raw: z.infer<typeof planCorrectionSchema>) {
   const args = planCorrectionSchema.parse(raw);
   const channelDir = realpathSync.native(path.resolve(args.channelDir));
@@ -2316,14 +2403,28 @@ export function planProportionCorrection(raw: z.infer<typeof planCorrectionSchem
       index: 1,
       role: 'candidate_source',
       path: realImage,
-      purpose: 'The current image to edit. Preserve its exact composition, camera framing, pose, expression, outfit, lighting, background and all unaffected people.',
+      purpose: 'The current image to edit. Preserve its exact composition, camera framing, pose, expression, outfit, lighting, background and all unaffected people, except for the corrections below.',
     },
   ];
   const adjustments: string[] = [];
 
+  let headFixes = 0, outfitFixes = 0;
   for (const characterId of targetIds) {
     const folder = resolveCharacterFolder(channelDir, characterId);
     const evalRow = receipt?.characters.find(c => c.characterId === characterId);
+    if (evalRow?.outfitComparison?.mismatches.length) {
+      outfitFixes++;
+      const { frame, comparison } = comparedOutfit(scopeRoot, receipt!, characterId);
+      const frameIdx = inputs.length + 1;
+      inputs.push({ index: frameIdx, role: 'outfit_frame', characterId, path: frame.path, purpose: outfitPurpose(frame) + '.' });
+      const face = !evalRow.recommendedCorrection && registeredFacePath(folder);
+      if (face) inputs.push({ index: frameIdx + 1, role: 'face_identity', characterId, path: face, purpose: `Registered face of ${characterId}. Keep this face and hair.` });
+      adjustments.push(outfitCorrection(frame, comparison, 'Image ' + frameIdx, face ? 'Image ' + (frameIdx + 1) : undefined));
+      if (!evalRow.recommendedCorrection) continue;
+    }
+    if (evalRow && !evalRow.recommendedCorrection && !evalRow.outfitComparison && evalRow.reasons.some(reason => reason.startsWith('outfit_mismatch:')))
+      throw new Error(`outfit_frame_missing: ${characterId} has no approved frame to correct from. Approve one, or use shot_image editExisting with a prompt that names the garment to change`);
+    headFixes++;
     const selected = selectProportionReference(folder, {
       framing: evalRow?.framing ?? 'full_body',
       viewpoint: evalRow?.viewpoint ?? 'front',
@@ -2349,11 +2450,7 @@ export function planProportionCorrection(raw: z.infer<typeof planCorrectionSchem
       purpose: `Approved proportion baseline (${selected.version}) for ${characterId}: match this exact head-to-body and head-to-shoulder scale.`,
     });
 
-    const panelsFile = path.join(folder, 'panels.json');
-    const panels = existsSync(panelsFile)
-      ? (JSON.parse(readFileSync(panelsFile, 'utf8')).panels as Record<string, { file?: string }> | undefined) ?? {}
-      : {};
-    const facePath = panels.face?.file ? safeLocalFile(folder, panels.face.file) : null;
+    const facePath = registeredFacePath(folder);
     let faceIdx: number | undefined;
     if (facePath) {
       faceIdx = inputs.length + 1;
@@ -2374,10 +2471,11 @@ export function planProportionCorrection(raw: z.infer<typeof planCorrectionSchem
   }
 
   const prompt = [
-    'Edit Image 1 to correct character head-to-body proportion ONLY.',
+    outfitFixes ? 'Edit Image 1. Change only the parts listed below.' : 'Edit Image 1 to correct character head-to-body proportion ONLY.',
     ...inputs.map(item => `Image ${item.index}: ${item.purpose}`),
-    'Required proportion corrections:',
+    outfitFixes ? 'Required corrections:' : 'Required proportion corrections:',
     ...adjustments.map(line => `- ${line}`),
+    outfitFixes ? keepOthers((receipt?.characters ?? []).map(c => c.characterId).filter(id => !targetIds.includes(id))) :
     'Strict invariants (DO NOT CHANGE): preserve exact facial likeness and hair, exact outfit/garment cut/fabric/collar/layers/colors, exact body pose, expression, camera angle, framing, horizon, lighting, background and every other person.',
     args.preserveDetails ? `Additional invariants: ${args.preserveDetails}` : '',
     'Keep the image clean with no text, labels or watermarks.',
@@ -2397,8 +2495,8 @@ export function planProportionCorrection(raw: z.infer<typeof planCorrectionSchem
         args: {
           id: receipt.target.shotId,
           editExisting: true,
-          fixProportion: true,
-          proportionCharacters: targetIds,
+          ...(headFixes ? { fixProportion: true, proportionCharacters: targetIds.filter(id => !outfitOnly(receipt, id)) } : {}),
+          ...(outfitFixes ? { fixOutfit: true, outfitCharacters: targetIds.filter(id => receipt?.characters.some(c => c.characterId === id && c.outfitComparison?.mismatches.length)) } : {}),
           frame: receipt.target.frame === 'end' ? 'end' : 'start',
         },
       }
@@ -2413,7 +2511,7 @@ export function planProportionCorrection(raw: z.infer<typeof planCorrectionSchem
     prompt,
     suggestedOutputPath,
     ...(shotImageEditHint ? { shotImageEditHint } : {}),
-    nextStep: `Generate the corrected image using the ordered inputs (${shotImageEditHint ? 'via shot_image editExisting:true, fixProportion:true, ' : ''}or Google Flow / saved image route), save as a new versioned file (${suggestedOutputPath}), and re-run character_proportion action:"review" with previousImageSha256:"${meta.sha256}" before promoting to video.`,
+    nextStep: `Generate the corrected image using the ordered inputs (${shotImageEditHint ? 'via the shot_image edit in shotImageEditHint, ' : ''}or Google Flow / saved image route), save as a new versioned file (${suggestedOutputPath}), and re-run character_proportion action:"review" with previousImageSha256:"${meta.sha256}" before promoting to video.`,
   };
 }
 
@@ -2610,7 +2708,9 @@ export function checkOneImageAgainstGate(params: {
   characterIds: string[];
   bodied: boolean;
   evidenceFiles: Record<string, string | null>;
+  outfits?: CharacterOutfit[];
 }): ProportionGateIssue | null {
+  const outfits = params.bodied && !params.role.startsWith('costume:') ? params.outfits ?? [] : [];
   const { channelDir, scopeRoots, imageFile, role, shotId, characterIds, bodied, evidenceFiles } = params;
   const realChannel = realpathSync.native(path.resolve(channelDir));
 
@@ -2674,6 +2774,9 @@ export function checkOneImageAgainstGate(params: {
   if (isCanonicalExemptSheet(realChannel, realImage)) return null;
 
   const imageSha256 = sha256File(realImage);
+  // An approved wardrobe attachment never exempts a start, end or group picture.
+  if (role === 'wardrobe' && characterIds.length === 1 && params.outfits?.some(row =>
+    row.characterId === characterIds[0] && row.frames.some(frame => frame.path === realImage && frame.sha256 === imageSha256))) return null;
   const relPath = path.relative(realChannel, realImage).split(path.sep).join('/');
 
   // Inspect ALL scope receipt paths (recording absent higher-priority paths in evidenceFiles too!).
@@ -2715,9 +2818,9 @@ export function checkOneImageAgainstGate(params: {
       baselinedChars.length === 0 &&
       chosen.verdict === 'manual_review' &&
       !chosen.manualResolution &&
-      chosen.characters.every(c => c.status === 'not_applicable' || (c.status === 'manual_review' && c.reasons.includes('baseline_missing')));
+      chosen.characters.every(c => c.status === 'not_applicable' || (c.status === 'manual_review' && c.reasons.includes('baseline_missing') && !c.reasons.some(reason => reason.startsWith('outfit_'))));
 
-    if (isLegacyAdvisoryOnly) return null;
+    if (isLegacyAdvisoryOnly && !outfits.length) return null;
 
     if (chosen.verdict === 'fail' || chosen.manualResolution?.decision === 'reject') {
       const flagged = chosen.characters.filter(c => c.status === 'fail').map(c => c.characterId);
@@ -2728,11 +2831,11 @@ export function checkOneImageAgainstGate(params: {
         imagePath: relPath,
         imageSha256,
         characters: flagged.length ? flagged : characterIds,
-        message: `proportion_out_of_spec: ${shotId ?? role} (${relPath}) failed character proportion review (${flagged.join(', ') || characterIds.join(', ')}); correct with character_proportion plan_correction / shot_image fixProportion and re-review before promoting to video`,
+        message: `proportion_out_of_spec: ${shotId ?? role} (${relPath}) failed character proportion review (${flagged.join(', ') || characterIds.join(', ')}); correct with character_proportion plan_correction / shot_image ${['fixProportion', 'fixOutfit'].filter((_, i) => chosen.characters.some(c => i ? c.outfitComparison?.mismatches.length : c.status === 'fail' && (c.recommendedCorrection || !c.reasons.some(reason => reason.startsWith('outfit_mismatch:'))))).join(' and ') || 'editExisting with a prompt naming the change'} and re-review before promoting to video`,
       };
     }
 
-    if (chosen.verdict === 'manual_review' && (!chosen.promotionAllowed || chosen.manualResolution?.decision !== 'approve' || chosen.manualResolution.imageSha256 !== imageSha256)) {
+    if (!isLegacyAdvisoryOnly && chosen.verdict === 'manual_review' && (!chosen.promotionAllowed || chosen.manualResolution?.decision !== 'approve' || chosen.manualResolution.imageSha256 !== imageSha256)) {
       const pending = chosen.characters.filter(c => c.status === 'manual_review').map(c => c.characterId);
       return {
         code: 'proportion_manual_review_required',
@@ -2783,6 +2886,20 @@ export function checkOneImageAgainstGate(params: {
         };
       }
     }
+    const unproven = outfits.filter(row => !row.frames.some(frame =>
+      frame.sha256 === chosen.characters.find(c => c.characterId === row.characterId)?.outfitComparison?.frameSha256));
+    if (unproven.length) {
+      return {
+        code: 'proportion_review_stale',
+        shotId,
+        role,
+        imagePath: relPath,
+        imageSha256,
+        characters: unproven.map(row => row.characterId),
+        message: `proportion_review_stale: ${shotId ?? role} (${relPath}) was not compared with the current outfit frame of ${unproven.map(row => row.characterId).join(', ')}. ` +
+          (unproven.find(row => !row.frames.length) ? staleOutfitMessage(unproven.find(row => !row.frames.length)!) : 'Re-run character_proportion action:"review" with target.shotId and outfitObservations'),
+      };
+    }
     return null;
   }
 
@@ -2797,6 +2914,19 @@ export function checkOneImageAgainstGate(params: {
       imageSha256,
       characters: baselinedChars.map(b => b.id),
       message: `proportion_review_required: ${shotId ?? role} (${relPath}) shows character(s) with approved proportion baselines (${baselinedChars.map(b => b.id).join(', ')}) and has no proportion review for sha256 ${imageSha256.slice(0, 12)}; run character_proportion action:"review" before promoting to video`,
+    };
+  }
+
+  if (outfits.length) {
+    const ids = outfits.map(row => row.characterId);
+    return {
+      code: 'proportion_review_required',
+      shotId,
+      role,
+      imagePath: relPath,
+      imageSha256,
+      characters: ids,
+      message: `proportion_review_required: ${shotId ?? role} (${relPath}) shows ${ids.join(', ')}, whose clothing has an approved frame, and has no review for sha256 ${imageSha256.slice(0, 12)}; run character_proportion action:"review" with target.shotId and outfitObservations`,
     };
   }
 
@@ -2867,6 +2997,20 @@ export function evaluateBoardProportionGate(
   const issues: ProportionGateIssue[] = [];
   const evidenceFiles: Record<string, string | null> = {};
   const checked = new Set<string>();
+  // A production copy reads the frames approved in the episode that owns it.
+  const outfitRoot = scopeRoots.find(root => existsSync(path.join(root, 'storyboard', OUTFIT_FRAMES_FILE)));
+  if (outfitRoot) {
+    const file = path.join(outfitRoot, 'storyboard', OUTFIT_FRAMES_FILE);
+    evidenceFiles[file] = sha256File(file);
+  }
+  const clipOf = outfitRoot ? clipResolver(outfitRoot, board as OutfitBoard) : undefined;
+  const outfitCache = new Map<string, CharacterOutfit[]>();
+  const outfitsFor = (shotId: string | undefined, ids: string[]) => {
+    if (!outfitRoot || !shotId) return undefined;
+    const key = shotId + ':' + [...ids].sort().join(',');
+    if (!outfitCache.has(key)) outfitCache.set(key, outfitsForShot(outfitRoot, board as OutfitBoard, shotId, ids, {}, clipOf));
+    return outfitCache.get(key);
+  };
 
   // Providers repeat guide pictures as opening frames, keyframes and raw references.
   // Each selected guide gets its own visibility and framing check below, even if several share a path.
@@ -2909,6 +3053,7 @@ export function evaluateBoardProportionGate(
       characterIds,
       bodied,
       evidenceFiles,
+      outfits: outfitsFor(shotId, characterIds),
     });
     if (issue) issues.push(issue);
   };
@@ -2969,7 +3114,7 @@ export function evaluateBoardProportionGate(
       if (!ref?.path || !['video', 'both'].includes(String(ref.use ?? ''))) continue;
       if (['background', 'location', 'style'].includes(String(ref.role ?? ''))) continue;
       const owners = ref.character && SLUG_RE.test(ref.character) ? [ref.character] : cast;
-      checkPic(`reference:${ref.id ?? ref.role ?? 'ref'}`, ref.path, shotId, owners, bodied, ref.character ? undefined : [shotId]);
+      checkPic(ref.character && ref.role === 'wardrobe' ? 'wardrobe' : `reference:${ref.id ?? ref.role ?? 'ref'}`, ref.path, shotId, owners, bodied, ref.character ? undefined : [shotId]);
     }
 
     // Scene-level and part-level frames owned by this card's scene (P0-1).
@@ -3110,6 +3255,63 @@ export function checkProportionGateAction(raw: z.infer<typeof checkGateSchema>) 
   return { status: result.status, issues: result.issues };
 }
 
+// ── Outfit frames from the selected clip ─────────────────────────
+
+const frameId = z.string().min(1).max(200);
+export const approveOutfitSchema = z.object({
+  action: z.literal('approve_outfit_frame'),
+  episodeDir: z.string().min(1),
+  shotId: z.string().trim().min(1),
+  characterId: z.string().regex(SLUG_RE),
+  atSeconds: z.number().finite().nonnegative(),
+  viewpoint: z.enum(VIEWPOINTS),
+  framing: z.enum(FRAMINGS),
+  posture: z.enum(POSTURES),
+  shows: z.object(Object.fromEntries(OUTFIT_ASPECTS.map(aspect => [aspect, visibleWords.optional()]))).strict(),
+  frameSha256: z.string().regex(SHA256_RE).optional(),
+  approvedBy: z.string().trim().min(1).max(200).optional(),
+  from: z.string().trim().min(1).optional(),
+  through: z.string().trim().min(1).optional(),
+}).strict();
+export const outfitFramesSchema = z.object({
+  action: z.literal('outfit_frames'), episodeDir: z.string().min(1), shotId: z.string().trim().min(1),
+  framing: z.enum(FRAMINGS).optional(), viewpoint: z.enum(VIEWPOINTS).optional(),
+}).strict();
+export const retireOutfitSchema = z.object({
+  action: z.literal('retire_outfit_frame'), episodeDir: z.string().min(1), frameId, rationale: z.string().trim().min(5).max(2000),
+}).strict();
+
+function shotCast(board: OutfitBoard, shotId: string): string[] {
+  const card = board.SCENES?.find(item => item.id === shotId);
+  if (!card) throw new Error('outfit_shot_missing: ' + shotId);
+  return visibleShotCharacters(board as Record<string, unknown>, card as Record<string, unknown>);
+}
+
+/** What to attach for each person when the picture is made directly in an editor. */
+function planOutfitAttachments(input: z.infer<typeof outfitFramesSchema>) {
+  const episode = realpathSync.native(path.resolve(input.episodeDir)), board = boardOf(episode);
+  const cast = shotCast(board, input.shotId), { channelDir } = resolveEpisodeScopes(episode);
+  const card = board.SCENES!.find(item => item.id === input.shotId)!;
+  const view = { ...inferShotFramingAndViewpoint(card as Parameters<typeof inferShotFramingAndViewpoint>[0]),
+    ...(input.framing ? { framing: input.framing } : {}), ...(input.viewpoint ? { viewpoint: input.viewpoint } : {}) };
+  const outfits = outfitsForShot(episode, board, input.shotId, cast, view);
+  const attachments: Array<{ file: string; role: (typeof ATTACHMENT_ROLES)[number]; characterId: string; purpose: string }> = [];
+  for (const characterId of cast) {
+    const folder = channelDir ? path.join(channelDir, 'assets', 'characters', characterId) : undefined;
+    const face = folder && registeredFacePath(folder);
+    if (face) attachments.push({ file: face, role: 'identity', characterId, purpose: `${characterId}'s face and hair only` });
+    const build = folder && existsSync(path.join(folder, 'identity.md')) ? selectProportionReference(folder, view).absolutePath : undefined;
+    if (build) attachments.push({ file: build, role: 'build', characterId, purpose: `${characterId}'s build and head size only. Ignore its clothing` });
+    const frame = outfits.find(row => row.characterId === characterId)?.frames[0];
+    if (frame) attachments.push({ file: frame.path, role: 'wardrobe', characterId, purpose: outfitPurpose(frame) });
+  }
+  return { shotId: input.shotId, cast, attachments,
+    priority: attachments.filter(row => row.role === 'wardrobe').map(row => outfitPriority(row.characterId, `The wardrobe picture of ${row.characterId}`)),
+    missing: cast.filter(id => !outfits.some(row => row.characterId === id)),
+    stale: outfits.filter(row => row.stale.length),
+    nextAction: 'Attach these after the layout guide and name each role in the prompt. Read the attached pictures back in the editor, then pass them as attachments to character_proportion review.' };
+}
+
 // ── Unified MCP Tool Entrypoint ──────────────────────────────────
 
 export const characterProportionSchema = z.discriminatedUnion('action', [
@@ -3120,6 +3322,9 @@ export const characterProportionSchema = z.discriminatedUnion('action', [
   resolveManualReviewSchema,
   planCorrectionSchema,
   checkGateSchema,
+  approveOutfitSchema,
+  outfitFramesSchema,
+  retireOutfitSchema,
 ]);
 
 export function manageCharacterProportion(raw: unknown) {
@@ -3139,5 +3344,14 @@ export function manageCharacterProportion(raw: unknown) {
       return planProportionCorrection(input);
     case 'check_gate':
       return checkProportionGateAction(input);
+    case 'approve_outfit_frame': {
+      const episode = realpathSync.native(path.resolve(input.episodeDir)), board = boardOf(episode);
+      if (!shotCast(board, input.shotId).includes(input.characterId)) throw new Error(`outfit_character_not_visible: ${input.characterId} is not in the cast of ${input.shotId}`);
+      return approveOutfitFrame(episode, board, input);
+    }
+    case 'outfit_frames':
+      return planOutfitAttachments(input);
+    case 'retire_outfit_frame':
+      return retireOutfitFrame(realpathSync.native(path.resolve(input.episodeDir)), input.frameId, input.rationale);
   }
 }

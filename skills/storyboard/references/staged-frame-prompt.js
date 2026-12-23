@@ -20,7 +20,8 @@ function personSentence(figure, person, depth) {
   const height = figure.span > 0.97 ? 'filling the frame height' : 'about ' + Math.round(figure.span * 100) + '% of the frame height';
   const look = [
     person.face && (showsFace(figure) ? `face and hair from ${person.face}` : `hair and head shape from ${person.face}, no face shown`),
-    person.back && !showsFace(figure) ? `body and outfit seen from behind from ${person.back}` : person.body && `body and outfit from ${person.body}`,
+    person.outfit ? [person.body && `build from ${person.body}`, `clothing from ${person.outfit}`].filter(Boolean).join(', ')
+      : person.back && !showsFace(figure) ? `body and outfit seen from behind from ${person.back}` : person.body && `body and outfit from ${person.body}`,
   ].filter(Boolean).join(', ');
   return `${figure.id} is the figure ${figure.where}${depth}, ${figure.body}, ${height}` +
     (figure.gaze ? `, looking at ${figure.gaze}` : '') + (look ? `: ${look}` : '') +
@@ -61,7 +62,7 @@ function stagedFramePrompt({ figures = [], people = {}, viewer, extras = '', ope
       'and stand-in detail with the real person, object or material it marks, so that none of the blockout remains.',
     detail ? 'This is a close detail frame: no face is in it, and only the parts of each person that Image 1 shows are drawn.' : '',
     viewer ? `This is ${viewer}'s own view: their face is not seen, and a hand or sleeve of theirs in the frame takes its skin and clothing from ` +
-      `${people[viewer]?.body ?? 'the first instant below'}.` : '',
+      `${people[viewer]?.outfit ?? people[viewer]?.body ?? 'the first instant below'}.` : '',
     obscured.length ? 'Keep the occlusions in Image 1. For ' + obscured.map(f => f.id).join(' and ') +
       ', retain only the parts visible around the obstruction. Do not uncover a hidden face.' :
     count || unnamed.length ? `${NUMBERS[count] ?? count} named ${count === 1 ? 'person is' : 'people are'} in this frame` +
@@ -69,7 +70,7 @@ function stagedFramePrompt({ figures = [], people = {}, viewer, extras = '', ope
       : viewer ? 'Nobody else is in this frame.' : 'Nobody is in this frame.',
     named.length ? 'From screen left to screen right: ' + named.map(figure => personSentence(figure, people[figure.id], depth(figure))).join(' ') : '',
     ...partly.map(figure => `Part of ${figure.id} reaches into the frame ${figure.where}, where Image 1 shows part of a figure` +
-      (people[figure.id].body ? `: clothing and skin from ${people[figure.id].body}` : '') + '.'),
+      (people[figure.id].outfit ? `: clothing from ${people[figure.id].outfit}` : people[figure.id].body ? `: clothing and skin from ${people[figure.id].body}` : '') + '.'),
     unnamed.length ? `The other ${unnamed.length === 1 ? 'figure' : NUMBERS[unnamed.length]?.toLowerCase() + ' figures'} of Image 1 (${unnamed.map(figure => figure.where).join('; ')}) ` +
       (extras ? `${unnamed.length === 1 ? 'is' : 'are'}: ${sentence(extras)}.` : unnamed.length === 1 ? 'is an unnamed person of this place.' : 'are unnamed people of this place.')
       : extras ? `Also in the frame: ${sentence(extras)}.` : '',
