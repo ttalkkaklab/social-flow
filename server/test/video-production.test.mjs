@@ -5,6 +5,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { createRequire } from 'node:module';
 import { createHash } from 'node:crypto';
+import sceneParts from '../../skills/storyboard/references/scene-parts.js';
 const require=createRequire(import.meta.url);
 const review=require('../../skills/storyboard/references/video-production.js');
 
@@ -130,6 +131,14 @@ test('a scene moved by a split keeps its take and receipt; the old combined scen
  assert.doesNotMatch(review.render(r,null,'en',2),/<video/);
  assert.match(review.render(r,null,'en',3),/<video/);
  assert.equal(JSON.parse(fs.readFileSync(path.join(store,'plans',moved+'.json'))).sceneNo,2);
+});
+
+const {movedPins}=sceneParts;
+test('a pin moves with its shots, yields to one saved for the current scene and is not guessed between two',()=>{
+ const units=[{no:3,ids:['a']}],pin=(sceneNo,planId)=>({sceneNo,shotIds:['a'],planId});
+ assert.equal(movedPins({2:pin(2,'old')},units)[3].planId,'old');
+ assert.equal(movedPins({3:pin(3,'now'),4:pin(4,'old')},units)[3].planId,'now');
+ assert.equal(movedPins({2:pin(2,'x'),4:pin(4,'y')},units)[3],undefined);
 });
 
 test('part galleries keep playable history in order, including a previous shot list and one full-scene edit',t=>{

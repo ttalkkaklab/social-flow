@@ -1649,7 +1649,7 @@ function resolveSceneRenderEdits(scenes, shots, previous) {
     return choices.size ? scenes.map(scene => choices.has(scene.no) ? { ...scene, render: choices.get(scene.no) } : scene) : scenes;
 }
 /** An edit of shots that were already directed. Everything that extends or replaces the direction keeps the story order. */
-const editsSavedShots = (args, win) => !!win.SCENES?.length &&
+const editsSavedShots = (args, win) => !!win.SCENES?.length && !!(args.shotsById?.length || args.shotPatches?.length) &&
     Object.entries(args).every(([key, value]) => value === undefined || ['path', 'draft', 'dryRun', 'expectedSha256', 'expectedBoardRevision', 'shotsById', 'shotPatches'].includes(key));
 /** JSON merge patch (RFC 7396): objects merge, null deletes, anything else replaces. */
 function mergePatch(base, patch) {
@@ -1664,9 +1664,14 @@ function mergePatch(base, patch) {
     return out;
 }
 /** A finding named by shot ID and scene number, so an insert does not turn an old finding into a new one. */
-const findingKey = (board, f) => JSON.stringify([f.code ?? '', f.momentId ?? '',
-    f.where.replace(/^shot (\d+)/, (all, n) => board.SCENES?.[Number(n) - 1]?.id ?? all),
-    f.what.replace(/\bscenes\.(\d+)/g, (all, n) => 'S#' + (board.STRUCTURE?.scenes?.[Number(n)]?.no ?? n))]);
+const findingKey = (board, f) => {
+    const shot = board.SCENES?.[Number(/^shot (\d+)$/.exec(f.where)?.[1]) - 1];
+    // A schema finding opens with its field path. It is the same finding only while the refused value is the same.
+    const path = /^(?:\w+\.)*\w+(?=: )/.exec(f.what)?.[0];
+    const value = path?.split('.').reduce((at, key) => at?.[key], shot ?? board.STRUCTURE);
+    const words = f.what.replace(/\bscenes\.(\d+)/g, (all, n) => 'S#' + (board.STRUCTURE?.scenes?.[Number(n)]?.no ?? n));
+    return JSON.stringify([f.code ?? '', f.momentId ?? '', shot?.id ?? f.where, words, sameShape(value) ?? '']);
+};
 export function applyPatch(win, patch, opts = {}) {
     /** Apply a patch in memory — the pure half of storyboard_apply, so a test or an API handler can run it without a file. */
     const next = { ...win };
@@ -5255,12 +5260,14 @@ export function shotImageRequest(args) {
         adoptRole === 'scene_end' ? owner?.frames?.end : adoptRole ? card.referenceImage : card.visual?.frames?.[args.frame];
     const history = (win.SB_DOC?.imageEdits ?? []).filter(e => e.shotId === args.id);
     const chain = [];
-    for (let at = current; at;) {
-        const last = history.filter(e => e.to.path === at && !chain.includes(e)).at(-1);
+    // Follow the pictures themselves: a file replaced under the same name did not go through the earlier edits.
+    const picture = current && resolve(dirname(scenesPath(args.path)), current);
+    for (let at = history.length && picture && existsSync(picture) ? createHash('sha256').update(readFileSync(picture)).digest('hex') : undefined; at;) {
+        const last = history.filter(e => e.to.sha256 === at && !chain.includes(e)).at(-1);
         if (!last)
             break;
         chain.unshift(last);
-        at = last.from.path;
+        at = last.from.sha256;
     }
     if (args.editExisting && words && request.originalInputs?.[0])
         request.edit = { prompt: words, ...(args.preserve ? { preserve: args.preserve } : {}), from: request.originalInputs[0] };
@@ -5989,7 +5996,7 @@ export function recordShotImage(args, request) {
     const frames = { ...visual.frames, [args.frame]: rel };
     const notes = [...request.warnings];
     const edited = request.edit && { shotId: args.id, at: new Date().toISOString(), ...request.edit,
-        from: { path: relative(dirname(scenesPath(args.path)), request.edit.from), sha256: request.inputHashes?.[request.edit.from] }, to: { path: rel, sha256: output.sha256 } };
+        from: { path: relative(dirname(scenesPath(args.path)), request.edit.from), sha256: request.inputHashes?.[request.edit.from] ?? '' }, to: { path: rel, sha256: output.sha256 } };
     if (request.proportionBaselines?.length) {
         const channelRoot = basename(dirname(request.episode)) === 'episodes' ? dirname(dirname(request.episode)) : undefined;
         const existingReview = readProportionReview(request.episode, output.sha256)

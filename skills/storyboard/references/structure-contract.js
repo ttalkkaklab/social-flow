@@ -1942,7 +1942,7 @@
       // No renderer draws marks over a clip (owner decision 2026-10-18): the retired footage route cannot execute.
       if (s.visual?.slide?.treatment === 'footage') bad(where, 'treatment:"footage" is retired — nothing is drawn over video; use an editorial motion diagram or a clean clip');
       const matchShot = s.shot?.eyeline?.matchShot;
-      if (matchShot !== undefined && (!posInt(matchShot) || !shots[matchShot - 1] || matchShot === i + 1)) bad(where, 'eyeline.matchShot must reference another existing shot');
+      if (matchShot !== undefined && (!posInt(matchShot) || !shots[matchShot - 1] || matchShot === i + 1)) bad(where, 'eyeline.matchShot must reference another existing shot, not ' + matchShot);
       if (s.duration !== undefined && (!Number.isFinite(s.duration) || s.duration <= 0)) bad(where, 'duration must be finite and positive');
       if (s.narration !== undefined && !Array.isArray(s.narration)) bad(where, 'narration must be an array');
       if (Array.isArray(s.narration)) s.narration.forEach((n, j) => {
@@ -1957,7 +1957,7 @@
           const transcript = win.STORY?.transcripts?.find(item => item.shot === i + 1 && item.source === (s.visual?.reuse?.clip || s.visual?.clip));
           const groups = (s.narration || []).length ? s.narration : transcript?.groups;
           if (!Number.isInteger(e.group) || e.group < 1 || !Array.isArray(groups) || !groups[e.group - 1])
-            bad(where, 'performance speech references a missing narration group');
+            bad(where, 'performance speech references a missing narration group (event ' + (j + 1) + ', group ' + e.group + ')');
         }
       });
       if (s.type === 'broll' && (!Number.isInteger(s.after) || s.after < 0 || !shots[s.after] || ['broll','outro'].includes(shots[s.after].type)))

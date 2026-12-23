@@ -381,6 +381,17 @@ export function flowInputs(files, board, localBlocking = false, previousCast = f
         return { inputs, linkedProps, heights };
     };
 }
+/** The pictures a take's shots call for today, resolved the way a Flow request resolves them. */
+export function takePictures(episode, board) {
+    const inputsFor = flowInputs(localSources(episode), board);
+    const shotBoard = load('../../skills/storyboard/references/shot-video.js').isShotVideo(board);
+    return (sceneNo, part, shotIds) => {
+        const view = part && !shotBoard ? load('../../skills/storyboard/references/scene-parts.js').partView(board, sceneNo, part) : board;
+        const scene = view.STRUCTURE.scenes.find(row => row.no === sceneNo);
+        return shotIds.flatMap(id => inputsFor(view.SCENES.find(card => card.id === id), scene, shotBoard, [], new Set()).inputs)
+            .filter(input => input.role !== 'voice').map(({ role, source }) => ({ role, sha256: source?.sha256 }));
+    };
+}
 // Enumerate only registered pictures. Never infer an upload from a directory
 // listing of media, a free-form prompt or a voice audition.
 export function sheetInventory(files, board) {

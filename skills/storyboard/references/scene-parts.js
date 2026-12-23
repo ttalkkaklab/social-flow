@@ -250,17 +250,21 @@ function shotPart(board, shot) {
   return sceneParts(scene, cards).find(part => part.shotIds.includes(shot.id))?.letter;
 }
 
-/** A split renumbers the scenes after it. A pin belongs to its ordered shots, so it moves to the unit that holds them now. */
+/** A split renumbers the scenes after it. A pin belongs to its ordered shots, so it moves to the unit that holds them now.
+    A pin already saved under that unit wins. Two moved pins for one unit leave it unselected. */
 function movedPins(pins, units) {
-  const now = new Map(units.map(({no, part, ids}) => [JSON.stringify(ids), {no, part}]));
-  const moved = {}, rest = {};
-  for (const [key, pin] of Object.entries(pins)) {
-    const unit = now.get(JSON.stringify(pin.shotIds));
-    if (!unit) { rest[key] = pin; continue; }
-    const {part:_old, ...kept} = pin;
-    moved[takeKey(unit.no, unit.part)] = {...kept, sceneNo:unit.no, ...(unit.part ? {part:unit.part} : {})};
+  const entries = Object.entries(pins), same = (pin, ids) => JSON.stringify(pin.shotIds) === JSON.stringify(ids);
+  const out = {}, used = new Set();
+  for (const {no, part, ids} of units) {
+    const key = takeKey(no, part), found = entries.filter(([, pin]) => same(pin, ids));
+    const current = found.find(([at]) => at === key) ?? (found.length === 1 ? found[0] : undefined);
+    if (!current) continue;
+    const {part:_old, ...kept} = current[1];
+    out[key] = {...kept, sceneNo:no, ...(part ? {part} : {})};
+    for (const [at] of found) used.add(at);
   }
-  return {...rest, ...moved};
+  for (const [key, pin] of entries) if (!used.has(key) && !out[key]) out[key] = pin;
+  return out;
 }
 
 const api = {LETTERS, TAKE_FIELDS, takeKey, movedPins, takeLabel, sceneParts, sceneUnits, partProblems, partView, reviewParts, shotPart,

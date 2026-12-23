@@ -572,6 +572,7 @@ describe('file round trip', () => {
     assert.equal(saved.written, true);
     assert.ok(saved.findings.some(f => f.level === 'warn' && /duration/.test(f.what)));
     assert.equal(patch({ id: 's0002', patch: { duration: -1 } }).written, false);
+    assert.equal(patch({ id: 's0001', patch: { duration: -200 } }).written, false);
     assert.equal(patch({ id: 's0002', patch: { shot: { note: null } } }).written, true);
     const card = readBoard(dir).win.SCENES[1];
     assert.equal(card.summary, 'The clerk waits.');
@@ -1996,6 +1997,11 @@ describe('images and the video prompt follow the icon attributes', () => {
     assert.equal(applyPatch(readBoard(dir).win,{path:dir,globals:{SB_DOC:stale}}).win.SB_DOC.imageEdits.length,2);
     expected.visual.guideFrames[1].path='images/'+first.requestId+'.png';
     const edited = await capture(2);
+    assert.match(edited.text,/prior_image_edits/);
+    // Another picture saved under the same name never went through that edit.
+    writeFileSync(join(dir,'images',first.requestId+'.png'),Buffer.concat([png,Buffer.from('other')]));
+    assert.doesNotMatch((await capture(2)).text,/prior_image_edits/);
+    writeFileSync(join(dir,'images',first.requestId+'.png'),png);
     writeFileSync(join(dir,'images',edited.requestId+'.png'),png);
     const file = join(dir,expected.visual.guideFrames[1].path);
     writeFileSync(file,Buffer.concat([png,Buffer.from('revision')]));

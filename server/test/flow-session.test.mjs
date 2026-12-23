@@ -244,16 +244,30 @@ test('download verifies the original before import, preserves prior files and re
   // A new picture is a new file, and a silent take does not speak a line added later.
   const picture=shot.referenceImage;
   for(const change of [()=>{fs.copyFileSync(join(dir,'boat.png'),join(dir,'boat-v2.png'));fs.appendFileSync(join(dir,'boat-v2.png'),'v2');shot.referenceImage='boat-v2.png';},
+    ()=>{fs.copyFileSync(join(dir,'boat.png'),join(dir,'buoy.png'));fs.appendFileSync(join(dir,'buoy.png'),'buoy');
+      board.SB_DOC={props:[{id:'buoy',imageUrl:'buoy.png'}]};shot.visual={...shot.visual,props:['buoy']};},
     ()=>{shot.narration=[{id:'s0001-l1',speaker:'mina',delivery:'on_screen',tts:'Hello.',sub:'Hello.'}];}]) {
     change();write();
     await assert.rejects(select(),/scene_take_mismatch/);
     assert.throws(assemble,/scene_take_stale/);
-    shot.referenceImage=picture;delete shot.narration;write();
+    shot.referenceImage=picture;delete shot.narration;delete shot.visual.props;delete board.SB_DOC;write();
     assert.equal(assemble()[0].source,expected);
   }
   fs.appendFileSync(join(dir,'boat.png'),'changed');
   await assert.rejects(select(),/scene_take_mismatch/);
   assert.throws(assemble,/scene_take_stale/);
+});
+
+test('a part is held to its own opening picture, not the scene\'s',async t=>{
+  const {episode,dir}=await fixture(t);
+  const {takePictures}=await import('../dist/flow-inputs.js');
+  fs.copyFileSync(join(dir,'boat.png'),join(dir,'later.png'));fs.appendFileSync(join(dir,'later.png'),'later');
+  const board={STORY:{},STRUCTURE:{scenes:[{no:1,frames:{start:'boat.png'},parts:[{from:'s0002',frames:{start:'later.png'}}]}]},
+    SCENES:['s0001','s0002'].map(id=>({id,scene:1,visual:{}}))};
+  const sha=file=>createHash('sha256').update(fs.readFileSync(join(dir,file))).digest('hex');
+  const of=takePictures(episode,board);
+  assert.deepEqual([of(1,'A',['s0001'])[0],of(1,'B',['s0002'])[0]],
+    [{role:'start',sha256:sha('boat.png')},{role:'start',sha256:sha('later.png')}]);
 });
 
 test('a signed request is collected after its shot and inputs changed, before a broken new entry stops the batch',async t=>{

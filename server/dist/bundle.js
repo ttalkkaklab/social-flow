@@ -94364,7 +94364,7 @@ var init_package = __esm({
         node: ">=20"
       },
       scripts: {
-        build: "tsc && node build-upscale.mjs && node build-video-catalog.mjs && node build-image-catalog.mjs && node build-music-catalog.mjs && npm run bundle && npm run bundle:live && npm run bundle:shot && npm run bundle:mesh && npm run bundle:story",
+        build: "tsc && node build-upscale.mjs && node build-video-catalog.mjs && node build-image-catalog.mjs && node build-music-catalog.mjs && npm run bundle && npm run bundle:live && npm run bundle:shot && npm run bundle:mesh && npm run bundle:story && npm run bundle:flow",
         start: "node dist/index.js",
         test: "node --import ./test/isolate.mjs --test test/*.test.mjs",
         check: "npm run build && npm test",
@@ -94373,7 +94373,8 @@ var init_package = __esm({
         "bundle:shot": `esbuild src/astra-shot-runtime.ts --bundle --platform=node --format=esm --outfile=dist/astra-shot-runtime.bundle.js --banner:js="import { createRequire as __socialFlowRequire } from 'node:module'; const require = __socialFlowRequire(import.meta.url);"`,
         "bundle:mesh": "node build-mesh.mjs",
         "bundle:live": `esbuild src/live-run.ts --bundle --platform=node --format=esm --outfile=dist/character-live.bundle.js --banner:js="import { createRequire as __socialFlowRequire } from 'node:module'; const require = __socialFlowRequire(import.meta.url);"`,
-        "bundle:story": "node build-story-markdown.mjs"
+        "bundle:story": "node build-story-markdown.mjs",
+        "bundle:flow": `esbuild src/flow-inputs.ts --bundle --platform=node --format=cjs --outfile=dist/flow-inputs.bundle.cjs --define:import.meta.url=__flowInputsUrl --banner:js="const __flowInputsUrl = require('node:url').pathToFileURL(__filename).href;"`
       },
       dependencies: {
         "@google/genai": "^2.21.0",
@@ -126234,11 +126235,12 @@ function shotImageRequest(args) {
   const current2 = guide ? guide.path ?? (isOpening(guide) ? card.visual?.frames?.start : void 0) : adoptRole === "scene_start" ? owner?.frames?.start : adoptRole === "scene_end" ? owner?.frames?.end : adoptRole ? card.referenceImage : card.visual?.frames?.[args.frame];
   const history = (win.SB_DOC?.imageEdits ?? []).filter((e2) => e2.shotId === args.id);
   const chain = [];
-  for (let at2 = current2; at2; ) {
-    const last = history.filter((e2) => e2.to.path === at2 && !chain.includes(e2)).at(-1);
+  const picture2 = current2 && resolve12(dirname11(scenesPath(args.path)), current2);
+  for (let at2 = history.length && picture2 && existsSync43(picture2) ? createHash43("sha256").update(readFileSync54(picture2)).digest("hex") : void 0; at2; ) {
+    const last = history.filter((e2) => e2.to.sha256 === at2 && !chain.includes(e2)).at(-1);
     if (!last) break;
     chain.unshift(last);
-    at2 = last.from.path;
+    at2 = last.from.sha256;
   }
   if (args.editExisting && words2 && request2.originalInputs?.[0]) request2.edit = { prompt: words2, ...args.preserve ? { preserve: args.preserve } : {}, from: request2.originalInputs[0] };
   else if (!args.editExisting && chain.length) request2.warnings.push({
@@ -126974,7 +126976,7 @@ function recordShotImage(args, request2) {
     shotId: args.id,
     at: (/* @__PURE__ */ new Date()).toISOString(),
     ...request2.edit,
-    from: { path: relative2(dirname11(scenesPath(args.path)), request2.edit.from), sha256: request2.inputHashes?.[request2.edit.from] },
+    from: { path: relative2(dirname11(scenesPath(args.path)), request2.edit.from), sha256: request2.inputHashes?.[request2.edit.from] ?? "" },
     to: { path: rel, sha256: output3.sha256 }
   };
   if (request2.proportionBaselines?.length) {
@@ -128118,13 +128120,14 @@ var init_storyboard = __esm({
     sameShape = (value2) => JSON.stringify(value2, (_key, v) => v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)) : v);
     isStoryReference = (value2) => !!value2 && typeof value2 === "object" && !Array.isArray(value2);
     sceneFrameRefusal = (shotId) => "shot_video_owner: on this board a scene has no opening or ending picture of its own and a generated shot has no end image. Draw the start image of " + shotId + " (role shot_reference), and a later composition of the same shot as one of its guide frames.";
-    editsSavedShots = (args, win) => !!win.SCENES?.length && Object.entries(args).every(([key, value2]) => value2 === void 0 || ["path", "draft", "dryRun", "expectedSha256", "expectedBoardRevision", "shotsById", "shotPatches"].includes(key));
-    findingKey = (board, f3) => JSON.stringify([
-      f3.code ?? "",
-      f3.momentId ?? "",
-      f3.where.replace(/^shot (\d+)/, (all, n) => board.SCENES?.[Number(n) - 1]?.id ?? all),
-      f3.what.replace(/\bscenes\.(\d+)/g, (all, n) => "S#" + (board.STRUCTURE?.scenes?.[Number(n)]?.no ?? n))
-    ]);
+    editsSavedShots = (args, win) => !!win.SCENES?.length && !!(args.shotsById?.length || args.shotPatches?.length) && Object.entries(args).every(([key, value2]) => value2 === void 0 || ["path", "draft", "dryRun", "expectedSha256", "expectedBoardRevision", "shotsById", "shotPatches"].includes(key));
+    findingKey = (board, f3) => {
+      const shot2 = board.SCENES?.[Number(/^shot (\d+)$/.exec(f3.where)?.[1]) - 1];
+      const path56 = /^(?:\w+\.)*\w+(?=: )/.exec(f3.what)?.[0];
+      const value2 = path56?.split(".").reduce((at2, key) => at2?.[key], shot2 ?? board.STRUCTURE);
+      const words2 = f3.what.replace(/\bscenes\.(\d+)/g, (all, n) => "S#" + (board.STRUCTURE?.scenes?.[Number(n)]?.no ?? n));
+      return JSON.stringify([f3.code ?? "", f3.momentId ?? "", shot2?.id ?? f3.where, words2, sameShape(value2) ?? ""]);
+    };
     round1 = (n) => Math.round(n * 10) / 10;
     OPENING_WINDOWS = {
       short: {
