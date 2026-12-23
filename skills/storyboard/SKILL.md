@@ -260,7 +260,7 @@ valid decision; this is writing guidance, not a score.
 
 **Production order (user directive, 2026-10-31):** Follow [production order](../_shared/production-workflow.md).
 The story tools enforce story order and cast readiness. Context, camera, image and video
-reviews of the full episode run on request. As soon as a scene has its directed shots, run [compose-blender](../compose-blender/SKILL.md), including for storyboard-only delivery. Return its contact sheets, and the clip of each moving camera, with the board. This skill writes the story, each shot's
+reviews of the full episode run on request. As soon as a scene has its directed shots, run [compose-blender](../compose-blender/SKILL.md), including for storyboard-only delivery. Return its contact sheets with the board. This skill writes the story, each shot's
 characters and lines and its icon attributes; [generate-cut-images](../generate-cut-images/SKILL.md)
 and [generate-cut-videos](../generate-cut-videos/SKILL.md) make the images, prompts and
 approved videos.
@@ -296,7 +296,7 @@ This pass is authoring guidance and carries no approval, score or stored-plan re
 First complete project setup and follow [production order](../_shared/production-workflow.md).
 Prepare characters with text (`character_manage`) and images (`character_panel`) → present the scenario → write the story
 (sequences → scenes → shot stories) → set each shot's characters and each character's lines →
-set each shot's icon attributes → render and inspect the Blender animatic → prepare prop and background text/images → set the scene’s shared axis and lighting before drawing the shot openings with `shot_image`. For `videoPromptScope:"shot"`, direct each shot’s camera, opening positions, action, closing state and duration. A new setup starts a shot. Keep an uninterrupted move and its guides together. Only legacy `scene_or_part` boards use shared opening and ending frames, `videoDirection.durationSeconds` or H3 pacing. Export the bundled review template. Obtain the user's approval with `video_approve` before generating video.
+set each shot's icon attributes → render and inspect the Blender animatic → prepare prop and background text/images → set the scene’s shared axis and lighting before drawing the shot openings with `shot_image`. For `videoPromptScope:"shot"`, direct each shot’s camera, opening positions, action and closing state. A new setup starts a shot. Keep an uninterrupted move and its guides together. Only legacy `scene_or_part` boards use shared opening and ending frames, `videoDirection.durationSeconds` or H3 pacing. Export the bundled review template. Obtain the user's approval with `video_approve` before generating video.
 Scenario presentation is a progress update, not an approval request. In an interactive
 session, show the premise, characters, causal sequence, ending and selection reason before
 writing the detailed board. For story-led work also state the question the viewer waits on
@@ -396,7 +396,7 @@ identity and, unless `voiceOnly`, its panels (`cast_required`, `cast_source_miss
 select a narrator only when the expression needs one. Do not invent existing IDs or voices.
 When the episode applies clichés, a character type is chosen here with the cast, not after the
 story is settled ([cliché use](references/cliche-use.md#3-three-places-in-the-writing-order)).
-Before shot design, complete the three sheet categories using
+Before the shot images, complete the three sheet categories using
 [asset sheet preparation](references/asset-sheets.md). This includes one-off characters,
 story-relevant props and every background/location, not only recurring assets. Reuse actual
 existing sheets; finish props and backgrounds after the text storyboard. Search for, save and inspect at least three distinct real images per prop, costume and

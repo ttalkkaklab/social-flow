@@ -18,7 +18,7 @@ import { basename, extname } from 'node:path';
 import { z } from 'zod';
 import { config } from './config.js';
 import {
-  falAccountFingerprint, falAppId, FAL_MAX_SINGLE_PUT_BYTES, pollFalVideoJob, runFalVideoJob, uploadFalFile,
+  falAccountFingerprint, FAL_MAX_SINGLE_PUT_BYTES, pollFalVideoJob, runFalVideoJob, uploadFalFile,
   type FalRequestOptions, type FalUploadEntry,
 } from './fal-queue.js';
 import { verifyImageFile } from './image-media.js';
@@ -101,8 +101,6 @@ export const WAN_CONSTRAINTS: Readonly<Record<string, WanModelSpec>> = Object.fr
     }),
   }),
 });
-
-export const WAN_MODELS = Object.keys(WAN_CONSTRAINTS);
 
 export function wanModelSpec(model: string = WAN_DEFAULT_MODEL, catalog: Readonly<Record<string, WanModelSpec>> = WAN_CONSTRAINTS): WanModelSpec {
   if (!Object.hasOwn(catalog, model)) {

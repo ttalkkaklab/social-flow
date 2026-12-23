@@ -205,7 +205,7 @@ export function speechVideoPlan(input, capabilities, sceneNo) {
     // Keep the original performance revision even when Gemini voices a private thought.
     const physicalSpeech = lines.some(line => line.delivery === 'on_screen' || line.delivery === 'off_screen');
     if (!nativeVoiceover && physicalSpeech && lines.some(line => line.delivery === 'voiceover') && (capabilities.nativeSpeech || onScreen && capabilities.audioConditioning))
-        throw new Error('msr_speech_route: split physical dialogue and inner thoughts into separate shots; thoughts use image2video with timed TTS');
+        throw new Error('msr_speech_route: split physical dialogue and inner thoughts into separate shots, and perform the thought on a route with a native soundtrack');
     const mode = capabilities.nativeSpeech && (physicalSpeech || nativeVoiceover && lines.length) ? 'native' : !onScreen ? 'voiceover' : capabilities.audioConditioning ? 'audio_conditioned' : null;
     if (!mode)
         throw new Error('Selected adapter cannot synchronize on-screen dialogue. Select a capable adapter; do not silently change the scene to silent acting');

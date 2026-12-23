@@ -654,6 +654,3 @@ export function sizeIntentFindings(card: Shot): IntentAlignmentFinding[] {
   return findings;
 }
 
-export function sizeAdvice(card:Shot):string[] {
-  return sizeIntentFindings(card).map(f => f.message);
-}

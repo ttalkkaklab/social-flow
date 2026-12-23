@@ -382,10 +382,8 @@ export function sunoBaseUrl(): string {
 export function requireSunoKey(): string {
   if (!config.sunoApiKey) {
     throw new Error(
-      'SUNO_API_KEY is not set. suno_* music tools talk to sunoapi.org (https://sunoapi.org/api-key), ' +
-        'a third-party REST wrapper — Suno Inc. has no public self-serve API as of 2026-08. ' +
-        'music_*(Lyria) still works on GEMINI_API_KEY without this key. Set it only when you need ' +
-        'a sung full song or a loopable Suno bed.',
+      'SUNO_API_KEY is not set. It serves only suno_credits, suno_generate_lyrics and older sunoapi.org ' +
+        'requests (https://sunoapi.org/api-key). New music uses the connected ACE Music service and needs no key here.',
     );
   }
   return config.sunoApiKey;

@@ -248,27 +248,6 @@ function normalizeSegments(data: QwenCliJson): Qwen3AsrSegment[] {
     .filter((seg) => seg.text.length > 0);
 }
 
-/** Folds the result into the whisper.cpp JSON shape that ingest's build-timeline.py reads. */
-export function toWhisperTranscript(data: { text?: string; segments?: Qwen3AsrSegment[] }): {
-  transcription: Array<{ text: string; offsets: { from: number; to: number } }>;
-} {
-  const segs = data.segments ?? [];
-  if (segs.length === 0 && data.text?.trim()) {
-    return {
-      transcription: [{ text: data.text.trim(), offsets: { from: 0, to: 0 } }],
-    };
-  }
-  return {
-    transcription: segs.map((seg) => ({
-      text: seg.text,
-      offsets: {
-        from: Math.round(seg.start * 1000),
-        to: Math.round(seg.end * 1000),
-      },
-    })),
-  };
-}
-
 // ── Transcription ───────────────────────────────────────────────
 
 export async function transcribeLocal(request: Qwen3AsrTranscribeRequest): Promise<Qwen3AsrResponse> {

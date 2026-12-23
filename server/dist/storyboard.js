@@ -5678,10 +5678,6 @@ function buildShotImageRequest(args, win) {
         canonicalPanels: true, ...(args.bystanders ? { bystanders: seen } : {}), refs: sent, ...(location ? { location } : {}), ...(locationFrame ? { locationFrame } : {}), props, prompt, warnings, startBasis };
 }
 export { imageCall };
-/** How many pictures the saved image model takes in one request. */
-export function imageInputLimit(directory, assetId) {
-    return imageComposition(imageContext(directory, assetId).selection).max;
-}
 /** Keep the immutable host request beside its reserved output, without touching active frames. */
 export function deferShotImage(args, request) {
     const file = join(dirname(request.file), `${request.requestId}.pending.json`);

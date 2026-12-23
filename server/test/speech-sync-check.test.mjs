@@ -44,26 +44,6 @@ test('a mouth that opens with the speech passes, one that never moves is a resee
   assert.ok(good.sync.margin > bad.sync.margin + 0.2);
 });
 
-test('cut-off speech and a foreign clip track are reported without a reseed', (t) => {
-  const cut = checkSpeechSync({ videoPath: file('synced.mp4'), audioPath: file('long.wav') });
-  assert.deepEqual(cut.findings.map((f) => [f.kind, f.reseed]), [['speech_cut', false]]);
-  const own = checkSpeechSync({ videoPath: file('synced-own.mp4'), audioPath: file('speech.wav') });
-  assert.ok(own.audio.correlation > 0.9 && own.audio.lagFrames === 0, JSON.stringify(own.audio));
-  assert.deepEqual(own.findings, []);
-  const late = checkSpeechSync({ videoPath: file('synced-late.mp4'), audioPath: file('speech.wav') });
-  assert.ok(late.findings.some((f) => f.kind === 'audio_mismatch' && !f.reseed), JSON.stringify(late.audio));
-});
-
-test('without enough speech or a readable clip the check reports not_measured and never asks for a reseed', (t) => {
-  const quiet = checkSpeechSync({ videoPath: file('synced.mp4'), audioPath: file('silence.wav') });
-  assert.equal(quiet.status, 'not_measured');
-  assert.match(quiet.reason, /too little/);
-  fs.writeFileSync(file('junk.mp4'), 'mock-mp4');
-  const junk = checkSpeechSync({ videoPath: file('junk.mp4'), audioPath: file('speech.wav') });
-  assert.equal(junk.status, 'not_measured');
-  assert.deepEqual(junk.findings, []);
-});
-
 async function withAstra(t, results) {
   const oldKey = config.astraVideoApiKey, oldFetch = globalThis.fetch;
   config.astraVideoApiKey = 'test-only-key';

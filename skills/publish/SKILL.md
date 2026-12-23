@@ -132,7 +132,7 @@ audio and subtitle tracks for episode identifiers in any language.
 10. **Long-form publishes in two stages** — upload the 8–15 minute video as
    `privacyStatus: "private"`, **have a human check the encode, subtitles and chapters**
    on the watch page, then flip it to public with `youtube_update`. Going straight
-   public like short-form means the viewer sees the failure first — a 12-minute video
+   public means the viewer sees the failure first — a 12-minute video
    takes a few minutes to process, and a low-quality copy is exposed meanwhile.
    Procedure in §3-2. **Don't add `#Shorts`** — on landscape long-form it gets
    misfiled onto the shorts surface. Rule 9 (portrait first frame) doesn't apply to
@@ -283,7 +283,7 @@ editing a sentence, so rule 4's re-approval doesn't apply.
 
 The `imageUrl`/`videoUrl` on the publish tools must be a **publicly reachable HTTPS
 URL** — the platform crawls it, so local paths and authenticated URLs won't do
-(YouTube is the one exception: it uploads the local file, so no hosting needed).
+(YouTube and TikTok are the exceptions: they upload the local file, so no hosting needed).
 **Subtitle files are passed as local paths on every platform** — they aren't hosted.
 
 Use the same subtitle-free master on every platform.
@@ -345,7 +345,7 @@ permalink, say).
    just it in YouTube Studio. No standalone existing-video caption-upload MCP tool
    is exposed here; never call youtube_publish again merely to add or repair a track.
    **Don't set `containsSyntheticMedia`** (it defaults to true). This pipeline uses generated
-   video and Lyria music, so it falls under AI disclosure, and YouTube states that
+   video and music, so it falls under AI disclosure, and YouTube states that
    disclosure doesn't affect reach or monetization eligibility while warning that
    habitual non-disclosure brings forced labels, removal, and YPP suspension. Turning
    it off requires the user to confirm an exemption reason (the exemption list:
@@ -586,7 +586,7 @@ Record unresolved findings without claiming a passing review.
   episode carries the fix. Comment replies are the exception; they're the post-publish
   work, and the copy check above covers them.
 - Update `storyboard.md` to `status: published`.
-- If you used a temporary tunnel, verify the teardown per §1, then give the final
+- If you used a temporary tunnel, verify the teardown per §2, then give the final
   report as a platform/permalink table.
 
 ## Additional Resources

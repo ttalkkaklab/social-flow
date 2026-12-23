@@ -8,7 +8,7 @@ import { backgroundAdvice } from './background-action.js';
 import { checkContinuousPrompt, checkOrderedStates, checkShotRun, completeShotDirection, guideHeading, guideLayouts, orderedStates, shotAssignment, shotComposition, staleShotPrompt } from './shot-composition.js';
 import { actionPhase, guideImageBasis, openingImageStale, matchesStagedPicture, needsScenePreviz, pictureSlots, requiresStagedPicture, stagedPreview } from './shot-image-basis.js';
 import { assertUnscoredPrompt, composeH3Scene } from './h3-scene.js';
-import { cuboidDirection, bindRegisteredPanels, prepareSceneRequest, SCENE_FIT_STEPS, SceneInputError, bindSceneAdapter, checkSceneDeployment, compileSceneTimeline, sceneCoverage, mapSceneInputs, sceneImageBindings, sceneTimelineWords, type SceneRequest } from './scene-video.js';
+import { cuboidDirection, prepareSceneRequest, SCENE_FIT_STEPS, SceneInputError, bindSceneAdapter, checkSceneDeployment, compileSceneTimeline, sceneCoverage, mapSceneInputs, sceneImageBindings, sceneTimelineWords, type SceneRequest } from './scene-video.js';
 import { checkSceneValidation, checkSceneVoices, GENAI_SCENE_FRAMES, GENAI_SCENE_MODELS, genaiSceneFrames, genaiSceneSchema, h3InferenceSteps, h3ReferenceImageShortEdge, resolveScenePrompt as resolveScenePlaceholders, sceneArgsFromComposed, sceneLabels } from './genai-scene.js';
 import { desktopGatewayKey } from './astra-genai-client.js';
 import { h3PacingSchema, openingPositionsSchema, openingPrompt, sceneCastProse, sceneVideoDirectionSchema, type SceneVideoDirection, type OpeningPosition } from './msr-opening.js';
@@ -53,10 +53,10 @@ import { resolveOutputFile } from './media-utils.js';
 import { priceRateUsd, quoteVideo, type VideoQuote } from './video-pricing.js';
 import { atomicJson, videoTransaction, type VideoState } from './video-state.js';
 import { checkRegisteredBindings, seedanceBindings, type SeedanceBinding } from './seedance-bindings.js';
-import { priceOf, recordUsage, recordUsageIdempotent } from './usage-ledger.js';
-import { recordVideoSubmission, videoEvents } from './video-events.js';
+import { priceOf, recordUsageIdempotent } from './usage-ledger.js';
+import { videoEvents } from './video-events.js';
 import { msrOutputContract, genaiScenePromptLimit, checkGenaiVideoOptions, getGenaiVideoStatus, genaiMsrSchema, buildGenaiMsrBody, buildGenaiAudioBody, genaiAudioToVideoSchema, genaiSceneVoices, refreshGenaiVideoCatalog, genaiV2Resolution, localGenaiSceneBody, prepareGenaiSources, GENERATIONS_ROUTE } from './astra-genai-video.js';
-import { astraGenaiBaseUrl, GenaiRequestError, requestGenai } from './astra-genai-client.js';
+import { GenaiRequestError, requestGenai } from './astra-genai-client.js';
 import { characterPanels, hasSubjectInput, hasVideoSubjectReferences, prepareVideoImages, registeredVideoSubjects, type ImageBinding } from './video-image-inputs.js';
 import { imageMetadata, readImageMetadata, type ImageMetadata } from './image-media.js';
 import { formatReferenceLabel, microCameraWording, promptGuidance, referenceAdvice, scenePromptProfile, usesGeneratedVoice, type PromptGuidance, type ScenePromptProfile } from './scene-prompt-profile.js';
@@ -2567,11 +2567,11 @@ function buildVideoPlan(input: PlanInput, {context, tool, sceneTool}: ReturnType
     if (input.prompt.length > 32_000) throw new Error('prompt_too_long: a prompt takes at most 32000 characters');
   }
   if (tool === 'astra_genai_msr' && (!lines.length || lines.some(line => line.delivery === 'voiceover')))
-    throw new Error('msr_speech_route: silent and voiceover/inner-thought shots use image2video with external timed TTS for voiceover; split mixed deliveries first');
+    throw new Error('msr_speech_route: MSR performs dialogue only. Use image2video for a silent shot, and a route with a native soundtrack for narration or an inner thought');
   const allDeliveriesNative = Boolean(tool && nativeAllDeliveries(tool, selection.model));
   // One render carries either a native performance or an external voiceover track, so a cut that mixes them is split first.
   if (!allDeliveriesNative && (scene || sceneTool) && lines.some(l => l.delivery === 'voiceover') && lines.some(l => l.delivery !== 'voiceover'))
-    throw new Error('scene_video_mixed_delivery: keep voiceover on its external track and separate it from native dialogue');
+    throw new Error('scene_video_mixed_delivery: this route cannot perform narration or an inner thought next to spoken dialogue. Choose a route with a native soundtrack for every line, or split the shot');
   // A silent hosted reference call uses its subject pictures without any voice sample.
   if (tool && VENDOR_REFERENCE_TOOLS.includes(tool) && lines.some(line => line.delivery === 'voiceover'))
     throw new Error(`reference_speech_route: ${tool} cannot bind a voiceover to a visible speaker`);

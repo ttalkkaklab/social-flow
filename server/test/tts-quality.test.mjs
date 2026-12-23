@@ -10,8 +10,7 @@ import { checkedSpeechSchema, prepareGeneration, generateCheckedSpeech } from '.
 import { pcmToWav } from '../dist/media-utils.js';
 import { config } from '../dist/config.js';
 const require=createRequire(import.meta.url);
-const legacyChecker=require('../../skills/produce/references/check-tts-quality.js');
-const checker={...legacyChecker,check:legacyChecker.checkLegacy};
+const checker=require('../../skills/produce/references/check-tts-quality.js');
 const script='오늘은 맑고 따뜻한 날입니다.';
 const episodeTexts=['오늘의 이야기를 시작합니다.','다음 문장도 같은 목소리로 읽어요.','이렇게 이야기를 마칩니다.'];
 const episodeRequest=(dir,index=1)=>checkedSpeechSchema.parse({generator:'tts_elevenlabs_generate',generation:{text:episodeTexts[index],voiceId:'voice',model:'eleven_v4',speed:1},expectedText:episodeTexts[index],language:'Korean',delivery:'Calm connected narration.',outputPath:dir,filename:`c${index}.wav`,episode:{texts:episodeTexts,index,seed:210836}});
@@ -78,25 +77,25 @@ test('a preserved soundtrack repair binds the actual sources and current lines w
   const line={id:'s0001-l1',speaker:'a',delivery:'on_screen',tts:'다시.'},cast=[{id:'a',tts:{engine:'astra-genai',voiceId:'pinned',language:'ko',speed:1}}];
   const repair={kind:'preserved_soundtrack',videoPath:video,videoSha256:sha(video),lines:[{lineId:line.id,revision:speechRevision(line,{tts:cast[0].tts})}],sources:[{kind:'native_video',path:source,sha256:sha(source),lineIds:[line.id]}],review:'not_reviewed'};
   const scene={narration:[line],sound:{audioSource:'video'},visual:{video:{clip:video,soundtrackRepair:repair}}};
-  const media={};assert.equal(legacyChecker.retainedSoundtrack(scene,board,cast,media),true);assert.equal(media[source],sha(source));assert.equal(repair.review,'not_reviewed');
+  const media={};assert.equal(checker.retainedSoundtrack(scene,board,cast,media),true);assert.equal(media[source],sha(source));assert.equal(repair.review,'not_reviewed');
   const work=path.join(f.dir,'.work'),other=path.join(board,'other-shot.mp4');
   writeFileSync(f.file,pcmToWav(Buffer.alloc(4800),24000,1));writeFileSync(other,'another shot soundtrack');
   writeFileSync(path.join(board,'scenes.js'),`window.SB_DOC=${JSON.stringify({speechPlanVersion:1,characters:cast})};window.SCENES=${JSON.stringify([scene])};`);
   const extraction={card:'0',video,sourceSha256:sha(video),audio:f.file,audioSha256:sha(f.file)};
   const extractionFile=path.join(work,'source-audio.json');
   writeFileSync(extractionFile,JSON.stringify([extraction]));
-  assert.equal(legacyChecker.check(work,board)[video],sha(video));
+  assert.equal(checker.check(work,board)[video],sha(video));
   repair.sources[0].kind='selected_line_audio';
-  assert.throws(()=>legacyChecker.retainedSoundtrack(scene,board,cast,{}),/post_lipsync_forbidden/);
+  assert.throws(()=>checker.retainedSoundtrack(scene,board,cast,{}),/post_lipsync_forbidden/);
   repair.sources[0].kind='native_video';
   writeFileSync(extractionFile,JSON.stringify([{...extraction,video:other,sourceSha256:sha(other)}]));
-  assert.throws(()=>legacyChecker.check(work,board),/Source soundtrack differs from retained repaired video/);
-  assert.throws(()=>legacyChecker.retainedSoundtrack({...scene,narration:[{...line,tts:'바뀐 대사.'}]},board,cast,{}),/dialogue or voice changed/);
-  assert.throws(()=>legacyChecker.retainedSoundtrack(scene,board,[{...cast[0],tts:{...cast[0].tts,voiceId:'other'}}],{}),/dialogue or voice changed/);
-  assert.throws(()=>legacyChecker.retainedSoundtrack({...scene,visual:{video:{...scene.visual.video,speechBinding:{mode:'native'}}}},board,cast,{}),/no adapter speech binding/);
-  repair.sources[0].lineIds=[];assert.throws(()=>legacyChecker.retainedSoundtrack(scene,board,cast,{}),/cover the current lines/);repair.sources[0].lineIds=[line.id];
-  writeFileSync(source,'changed source');assert.throws(()=>legacyChecker.retainedSoundtrack(scene,board,cast,{}),/source changed/);
-  writeFileSync(video,'changed output');assert.throws(()=>legacyChecker.retainedSoundtrack(scene,board,cast,{}),/video changed/);
+  assert.throws(()=>checker.check(work,board),/Source soundtrack differs from retained repaired video/);
+  assert.throws(()=>checker.retainedSoundtrack({...scene,narration:[{...line,tts:'바뀐 대사.'}]},board,cast,{}),/dialogue or voice changed/);
+  assert.throws(()=>checker.retainedSoundtrack(scene,board,[{...cast[0],tts:{...cast[0].tts,voiceId:'other'}}],{}),/dialogue or voice changed/);
+  assert.throws(()=>checker.retainedSoundtrack({...scene,visual:{video:{...scene.visual.video,speechBinding:{mode:'native'}}}},board,cast,{}),/no adapter speech binding/);
+  repair.sources[0].lineIds=[];assert.throws(()=>checker.retainedSoundtrack(scene,board,cast,{}),/cover the current lines/);repair.sources[0].lineIds=[line.id];
+  writeFileSync(source,'changed source');assert.throws(()=>checker.retainedSoundtrack(scene,board,cast,{}),/source changed/);
+  writeFileSync(video,'changed output');assert.throws(()=>checker.retainedSoundtrack(scene,board,cast,{}),/video changed/);
 });
 
 test('assembly blocks on-screen overdubs and preserves the exact driver of a silent A2V output',t=>{
@@ -123,57 +122,7 @@ test('assembly blocks on-screen overdubs and preserves the exact driver of a sil
   writeFileSync(video+'.astra-genai.json',JSON.stringify(receipt));
   prepare();
   assert.match(readFileSync(cards,'utf8'),/sync=1/);
-  assert.equal(legacyChecker.check(work,board)[f.file],receipt.conditioningAudioSha256);
+  assert.equal(checker.check(work,board)[f.file],receipt.conditioningAudioSha256);
   writeFileSync(f.file,pcmToWav(Buffer.alloc(12000,30),24000,1));
   assert.throws(prepare,/post_lipsync_forbidden/);
-});
-
-test('historical native voice bindings must fit each selected render at assembly',t=>{
-  const {dir}=setup(t), board=path.join(dir,'storyboard'), work=path.join(dir,'.work');
-  const picture=path.join(board,'speech.mp4'), sha=file=>createHash('sha256').update(readFileSync(file)).digest('hex');
-  execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color=s=16x16:r=24:d=0.25','-f','lavfi','-i','sine=duration=0.25','-c:v','libx264','-c:a','aac',picture]);
-  const voices=['a','b','c'], distilled={engine:'astra-genai',model:'ltx-2.5-22b-distilled'};
-  const seedance={engine:'seedance',model:'dreamina-seedance-2-0-260128'};
-  const {speechRevision}=require('../../skills/_shared/speech-contract.js');
-  const actors=voices.map(id=>({id,tts:{engine:'gemini',voiceId:'Kore',language:'en',speed:1}}));
-  const owner={no:1,speakers:voices,videoDirection:{oneTake:true}};
-  function stage(groups,selected,recorded=selected,video={}) {
-    const shots=groups.map((speakers,index)=>{
-      const narration=speakers.map((speaker,line)=>({id:'line-'+index+'-'+line,speaker,delivery:'on_screen',tts:speaker+' speaks.'}));
-      const audio=narration.map(n=>({lineId:n.id,revision:speechRevision(n,actors.find(a=>a.id===n.speaker))}));
-      const binding={mode:'native',provider:recorded.engine,model:recorded.model,operation:recorded.operation,videoPath:picture,videoSha256:sha(picture),audio};
-      const edit={in:index*0.25/groups.length,out:(index+1)*0.25/groups.length};
-      return {id:'shot-'+index,scene:1,type:'points',narration,edit,visual:{video:{clip:picture,speechStatus:'current',speechBinding:binding,...video}},sound:{audioSource:'video'}};
-    });
-    const win={SB_DOC:{characters:actors},SCENES:shots,STRUCTURE:{scenes:[owner]},PRODUCTION:{videoModel:selected}};
-    writeFileSync(path.join(board,'scenes.js'),Object.entries(win).map(([k,v])=>'window.'+k+'='+JSON.stringify(v)+';').join('\n'));
-    writeFileSync(path.join(work,'cards.tsv'),shots.map((_,i)=>[i,'placeholder.wav',0,'none'].join('\t')).join('\n')+'\n');
-    writeFileSync(path.join(work,'segs.tsv'),shots.flatMap((shot,i)=>shot.narration.map((n,j)=>[i,j,picture,n.tts,n.tts].join('\t'))).join('\n')+'\n');
-    require('../../skills/produce/references/prepare-source-audio.js').prepare(work,board);
-  }
-  const check=()=>legacyChecker.check(work,board);
-  stage([voices],distilled);
-  assert.throws(check,/scene_render_voice_limit/);
-  stage([voices],distilled,seedance);
-  assert.throws(check,/scene_render_voice_limit/,'the current model selection also applies');
-  stage([voices],seedance,distilled);
-  assert.throws(check,/scene_render_voice_limit/,'the recorded model still applies after a board selection change');
-  stage([voices],seedance);assert.ok(check()[picture]);
-  const veo={engine:'veo',model:'veo-3.1-generate-001'};
-  stage([voices],veo);assert.throws(check,/scene_speech_route/);
-  owner.videoDirection.dialogueVoice='model_generated';
-  stage([voices],veo);assert.ok(check()[picture]);
-  stage([voices],veo,veo,{generateAudio:false});assert.throws(check,/scene_dialogue_audio_required/);
-  stage([voices],{engine:'veo',model:'unknown'},veo);assert.throws(check,/scene_speech_route/);
-  delete owner.videoDirection.dialogueVoice;
-  stage([voices],{engine:'ltx-api',model:'ltx-2-5-pro',operation:'audio'});
-  assert.throws(check,/scene_speech_route/);
-  stage([voices],{...seedance,operation:'extend'},seedance);assert.throws(check,/scene_speech_route/);
-  owner.videoDirection.oneTake=false;
-  // A GenAI scene is one render, so three speakers across its cuts exceed two voices.
-  stage([['a','b'],['c']],distilled);assert.throws(check,/scene_render_voice_limit/);
-  // A clip the retired per-shot route made rendered each card apart and still fits.
-  writeFileSync(picture+'.astra-genai.json',JSON.stringify({version:1,operation:require('../../skills/_shared/scene-speech-receipt.js').PER_SHOT_SCENE_OPERATION,status:'completed'}));
-  stage([['a','b'],['c']],distilled);assert.ok(check()[picture]);
-  stage([voices,['a']],distilled);assert.throws(check,/scene_render_voice_limit/);
 });

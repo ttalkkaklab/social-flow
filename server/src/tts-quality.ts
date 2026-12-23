@@ -1,34 +1,18 @@
 import { authorizeSpeed } from '../../skills/produce/references/tts-speed-policy.js';
-/** Scene-level speech generation with provenance. The default path generates once and returns `not_reviewed`; the injected-dependency path (tests, explicit requests) still runs the bounded review loop. */
-import { execFile } from 'node:child_process';
-import { createHash, randomUUID } from 'node:crypto';
-import { closeSync, existsSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
-import path from 'node:path';
-import { promisify } from 'node:util';
+/** Scene-level speech generation with provenance: one take, returned as `not_reviewed`. */
 import { z } from 'zod';
 import { disabledToolPatterns, disabledToolsFile } from './config.js';
 import { resolveToolGate } from './tool-gate.js';
 import { bareFilenameSchema } from './media-utils.js';
 import { prepareSpeech, SPEECH_GENERATORS } from './tts-adapters.js';
 import { meteredPrice, priceOf, recordUsage } from './usage-ledger.js';
-import { SPACING_POLICY, respace, splitSentences, type Alignment } from './sentence-spacing.js';
 
-const exec = promisify(execFile);
-export const QUALITY_POLICY = 'speech-quality-v1';
-export const REVIEW_API_VERSION = process.env.SOCIAL_FLOW_TTS_REVIEW_API_VERSION?.trim() || 'v1';
-export const REVIEW_MODEL = process.env.SOCIAL_FLOW_TTS_REVIEW_MODEL?.trim() || 'gemini-3.8-flash';
 export const GENERATORS = SPEECH_GENERATORS;
-/**
- * The dictation check — a blind transcription of the take, compared to the script by character
- * error rate — runs only when the user asked for it (owner directive 2026-10-04). Off, the
- * listening review alone judges the take and the proof records `transcript: null`. This object
- * carries the request that turned it on; there is no environment default.
- */
+/** A user's request for a blind transcription check. It is recorded for the host review; nothing transcribes automatically. */
 export const transcriptCheckSchema = z.object({
   requestedBy: z.string().trim().min(1).max(200),
   reason: z.string().trim().min(10).max(1000),
 }).strict();
-export type TranscriptCheck = z.infer<typeof transcriptCheckSchema>;
 export const checkedSpeechSchema = z.object({
   generator: z.enum(GENERATORS),
   generation: z.record(z.unknown()),
@@ -39,9 +23,8 @@ export const checkedSpeechSchema = z.object({
   filename: bareFilenameSchema('audio').refine(s => s.endsWith('.wav'), 'Use a .wav filename'),
   maxAttempts: z.number().int().min(1).max(3).default(3),
   rejectTake: z.object({ audioSha256: z.string().regex(/^[a-f0-9]{64}$/), reason: z.string().trim().min(10).max(1000) }).strict().optional(),
-  /** Present only on an explicit user request: also transcribe the take blind and hold it to the 2% CER. */
   transcriptCheck: transcriptCheckSchema.optional(),
-  /** The scene's narration[].tts sentences in order — where the fixed pauses go (ElevenLabs takes). */
+  /** The scene's narration[].tts sentences in order. */
   segments: z.array(z.string().trim().min(1).max(1000)).min(1).max(80).optional(),
   episode: z.object({
     texts: z.array(z.string().trim().min(1).max(4000)).min(1).max(80),
@@ -61,99 +44,14 @@ export const checkedSpeechSchema = z.object({
   }
 });
 export type CheckedSpeechRequest = z.infer<typeof checkedSpeechSchema>;
-const score = z.number().finite().min(0).max(100);
-export const reviewSchema = z.object({
-  accuracy: score, pronunciation: score, naturalness: score, clarity: score,
-  continuity: score.optional(),
-  continuityEvidence: z.string().trim().min(20).max(4000).optional(),
-  confidence: z.number().finite().min(0).max(1),
-  complete: z.boolean(),
-  evidence: z.string().trim().min(20).max(4000),
-  issues: z.array(z.object({
-    start: z.number().finite().nonnegative(), end: z.number().finite().nonnegative(),
-    category: z.enum(['wrong_word', 'omission', 'repetition', 'pronunciation', 'prosody', 'noise', 'clipping', 'voice_drift']),
-    heard: z.string().max(500), expected: z.string().max(500), correction: z.string().min(1).max(1000),
-  }).strict()).max(100),
-}).strict();
-export type Review = z.infer<typeof reviewSchema>;
-export const normalizeSpeech = (s: string): string => s.normalize('NFKC').toLowerCase().replace(/[\p{P}\p{Z}\s]/gu, '');
-export const sha256 = (s: string | Buffer): string => createHash('sha256').update(s).digest('hex');
-
-/** CER uses the blind transcript, when one was asked for; the listening judge cannot waive a mismatch. */
-export function characterErrorRate(expected: string, heard: string): number {
-  const a = [...normalizeSpeech(expected)], b = [...normalizeSpeech(heard)];
-  if (!a.length || b.length > 12000) return 1;
-  let prev = b.map((_, j) => j + 1); prev.unshift(0);
-  for (let i = 1; i <= a.length; i++) {
-    const next = [i];
-    for (let j = 1; j <= b.length; j++) next[j] = Math.min(next[j - 1] + 1, prev[j] + 1, prev[j - 1] + Number(a[i - 1] !== b[j - 1]));
-    prev = next;
-  }
-  return prev[b.length] / a.length;
-}
-
-export interface Signal { duration: number; rmsDb: number; clippedFraction: number }
-export async function measureSignal(file: string, maxSeconds = 120): Promise<Signal> {
-  const { stdout } = await exec('ffmpeg', ['-v', 'error', '-i', file, '-map', '0:a:0', '-ac', '1', '-ar', '24000', '-f', 'f32le', 'pipe:1'], { encoding: 'buffer', maxBuffer: Math.ceil(maxSeconds * 24000 * 4 + 1024), timeout: 60000 });
-  const n = stdout.length / 4;
-  if (!Number.isInteger(n) || n === 0) throw new Error('Empty or invalid audio');
-  let sum = 0, clipped = 0;
-  for (let i = 0; i < n; i++) {
-    const x = stdout.readFloatLE(i * 4);
-    if (!Number.isFinite(x)) throw new Error('Non-finite audio sample');
-    sum += x * x; if (Math.abs(x) >= 0.999) clipped++;
-  }
-  return { duration: n / 24000, rmsDb: 20 * Math.log10(Math.max(1e-12, Math.sqrt(sum / n))), clippedFraction: clipped / n };
-}
-export function signalFailures(signal: Signal, expected: string, maxSeconds = 120): string[] {
-  const failures = [];
-  if (![signal.duration, signal.rmsDb, signal.clippedFraction].every(Number.isFinite)) return ['Invalid signal measurement'];
-  if (signal.duration < 0.25 || signal.duration > Math.max(2, [...normalizeSpeech(expected)].length / 4.5 * 2) || signal.duration > maxSeconds) failures.push('Abnormal duration');
-  if (signal.rmsDb < -45) failures.push('Silent or nearly silent audio');
-  if (signal.clippedFraction > 0.001) failures.push('Digital clipping');
-  return failures;
-}
-/** `transcript` is null when the dictation check was not requested: the CER gate then has nothing to compare. */
-export function reviewFailures(expected: string, transcript: string | null, review: Review, duration: number): string[] {
-  const failures = [];
-  if (transcript !== null && characterErrorRate(expected, transcript) > 0.02) failures.push('Blind transcript CER exceeds 2%');
-  if (!review.complete || review.confidence < 0.9) failures.push('Incomplete or uncertain listening review');
-  for (const axis of ['accuracy', 'pronunciation', 'naturalness', 'clarity'] as const) {
-    if (review[axis] < (axis === 'accuracy' ? 98 : 95)) failures.push(`${axis} below threshold`);
-  }
-  if (review.issues.length) failures.push('Audible defects reported');
-  if (review.issues.some(i => i.end < i.start || i.end > duration + 0.1)) failures.push('Invalid issue timestamps');
-  return failures;
-}
-
-const REVIEW_JSON_SCHEMA = {
-  type: 'object', required: ['accuracy','pronunciation','naturalness','clarity','confidence','complete','evidence','issues'],
-  properties: {
-    ...Object.fromEntries(['accuracy','pronunciation','naturalness','clarity','confidence'].map(k => [k, { type: 'number' }])),
-    complete: { type: 'boolean' }, evidence: { type: 'string' },
-    issues: { type: 'array', items: { type: 'object', required: ['start','end','category','heard','expected','correction'], properties: {
-      start: { type: 'number' }, end: { type: 'number' },
-      category: { type: 'string', enum: ['wrong_word','omission','repetition','pronunciation','prosody','noise','clipping','voice_drift'] },
-      heard: { type: 'string' }, expected: { type: 'string' }, correction: { type: 'string' },
-    } } },
-  },
-};
-
-export async function listen(file: string, request: CheckedSpeechRequest, episodeReview = false): Promise<{ transcript: string | null; review: Review }> {
-  throw new Error('External listening evaluation is retired. Use host_review to prepare local evidence and record actual host observations.');
-}
+const normalizeSpeech = (s: string): string => s.normalize('NFKC').toLowerCase().replace(/[\p{P}\p{Z}\s]/gu, '');
 
 interface GenerationResult { success: boolean; audioPath?: string; path?: string; error?: string; characterCost?: number; requestId?: string }
-export type TakeOverrides = { seed?: number };
-export interface PreparedGeneration {
+interface PreparedGeneration {
   args: Record<string, unknown>;
-  run: (overrides?: TakeOverrides) => Promise<GenerationResult>;
-  /** The take comes with a character alignment and gets its sentence pauses laid in. */
-  spacing: boolean;
-  /** Keep the episode seed across retakes; vendor determinism is best-effort. */
-  seed?: number;
+  run: () => Promise<GenerationResult>;
 }
-/** Parse before spending anything; nested args cannot override the output or change voices between retries. */
+/** Parse before spending anything; nested args cannot override the output or change the voice. */
 export function prepareGeneration(request: CheckedSpeechRequest): PreparedGeneration {
   const args: Record<string, unknown> = { ...request.generation, outputPath: request.outputPath, filename: request.filename };
   if (request.generator === 'tts_elevenlabs_generate' && request.episode) {
@@ -169,203 +67,26 @@ export function prepareGeneration(request: CheckedSpeechRequest): PreparedGenera
   const selected = prepareSpeech(request.generator, {
     ...args, ...(request.generator === 'tts_elevenlabs_generate' ? { timestamps: true } : {}),
   });
-  const parsed = selected.args, spoken = selected.spokenText, spacing = selected.singleSpeaker;
-  const seed = typeof parsed.seed === 'number' ? parsed.seed : undefined;
-  const run = (overrides?: TakeOverrides) => prepareSpeech(request.generator, {
-    ...parsed, ...(overrides?.seed !== undefined && request.generator.startsWith('tts_elevenlabs_') ? {seed: overrides.seed} : {}),
-  }).run();
-  if (normalizeSpeech(spoken) !== normalizeSpeech(request.expectedText)) throw new Error('expectedText must match the complete spoken generation text; only punctuation, spacing, speaker labels and ElevenLabs acting tags may differ');
+  const parsed = selected.args;
+  if (normalizeSpeech(selected.spokenText) !== normalizeSpeech(request.expectedText)) throw new Error('expectedText must match the complete spoken generation text; only punctuation, spacing, speaker labels and ElevenLabs acting tags may differ');
   if ('outputFormat' in parsed && !String(parsed.outputFormat).startsWith('wav_')) throw new Error('Checked narration requires WAV output');
-  return { args: parsed, run, spacing, seed };
+  return { args: parsed, run: () => prepareSpeech(request.generator, parsed).run() };
 }
 
-/** Sidecar beside the checked WAV: the sentence table the builder aligns reveals and cues to. */
-export const sentencesPathFor = (wav: string): string => wav + '.sentences.json';
-
-/** Builds a character alignment for a take whose engine returned none (the local forced aligner by default). */
-export type Aligner = (wav: string, text: string, language: string) => Promise<{ alignment: Alignment; matched: number; letters: number; transcript: string }>;
-
-/**
- * Lays the fixed sentence pauses into a fresh take and rewrites its alignment to match. Runs before
- * the take is hashed, so the proof binds to the audio that ships. A vendor alignment (ElevenLabs)
- * is used as is; without one the aligner writes the sidecar first. A take that gets no usable
- * alignment either way is kept as generated and the reason recorded — the builder then falls
- * back to silence detection.
- */
-export async function applySentenceSpacing(output: string, request: CheckedSpeechRequest, align?: Aligner): Promise<Record<string, unknown>> {
-  authorizeSpeed(request.outputPath, 'final', request.playbackSpeed);
-  const alignmentPath = output.replace(/\.wav$/i, '') + '.alignment.json';
-  // A sidecar from an earlier take must not describe this one: it is rewritten below or removed.
-  rmSync(sentencesPathFor(output), { force: true });
-  try {
-    // An aligner sidecar describes the take it was measured on; a fresh take gets a fresh one.
-    if (existsSync(alignmentPath)) { try { if (JSON.parse(readFileSync(alignmentPath, 'utf8')).engine === 'asr-aligner') rmSync(alignmentPath, { force: true }); } catch { rmSync(alignmentPath, { force: true }); } }
-    if (!existsSync(alignmentPath)) {
-      if (!align) return { skipped: 'no alignment sidecar beside the take and no aligner' };
-      const aligned = await align(output, request.expectedText, request.language);
-      if (aligned.matched < aligned.letters * 0.8) throw new Error(`aligner matched ${aligned.matched}/${aligned.letters} script letters; transcript "${aligned.transcript.slice(0, 60)}"`);
-      writeFileSync(alignmentPath, JSON.stringify({ engine: 'asr-aligner', generator: request.generator, text: request.expectedText, transcript: aligned.transcript, matched: aligned.matched, letters: aligned.letters, alignment: aligned.alignment }, null, 2));
-    }
-    const sidecar = JSON.parse(readFileSync(alignmentPath, 'utf8'));
-    const alignment = sidecar.alignment as Alignment | null;
-    if (!alignment?.characters?.length) return { skipped: 'alignment sidecar carries no characters' };
-    const segments = request.segments ?? splitSentences(alignment.characters.join(''));
-    const result = respace(readFileSync(output), alignment, segments, { pause: request.sentencePause, playbackSpeed: request.playbackSpeed });
-    writeFileSync(output, result.wav);
-    const meta = { policy: SPACING_POLICY, source: sidecar.engine === 'asr-aligner' ? 'asr-aligner' : 'vendor', pause: request.sentencePause, playbackSpeed: request.playbackSpeed, lead: result.lead, gaps: result.gaps, inserted: result.inserted, boundaries: result.boundaries, duration: result.duration, segmentsFrom: request.segments ? 'request' : 'sentence-final punctuation' };
-    writeFileSync(alignmentPath, JSON.stringify({ ...sidecar, alignment: result.alignment, vendor_alignment: sidecar.vendor_alignment ?? sidecar.alignment, respaced: meta }, null, 2));
-    // The sidecar names the WAV bytes it describes; snap-boundaries.py refuses one that does not match.
-    writeFileSync(sentencesPathFor(output), JSON.stringify({ version: 1, ...meta, audio: path.basename(output), audioSha256: sha256(result.wav), sentences: result.sentences }, null, 2) + '\n');
-    return meta;
-  } catch (error) {
-    return { skipped: error instanceof Error ? error.message : String(error) };
-  }
-}
-
-export interface QualityDependencies {
-  preflight: () => Promise<void>;
-  generate: (overrides?: TakeOverrides) => Promise<GenerationResult>;
-  measure: (file: string) => Promise<Signal>;
-  listen: (file: string, request: CheckedSpeechRequest) => Promise<{ transcript: string | null; review: Review }>;
-  /** Alignment for engines without one; omitted in injected dependencies means the take is kept unspaced. */
-  align?: Aligner;
-}
-export async function generateCheckedSpeech(input: CheckedSpeechRequest, dependencies?: QualityDependencies): Promise<Record<string, unknown>> {
+export async function generateCheckedSpeech(input: CheckedSpeechRequest): Promise<Record<string, unknown>> {
   const request = checkedSpeechSchema.parse(input);
   const prepared = prepareGeneration(request);
-  if (!dependencies) {
-    const gate = resolveToolGate(request.generator, { jsonPatterns: disabledToolPatterns(), jsonFile: disabledToolsFile });
-    if (!gate.enabled) throw new Error(`Selected generator is disabled: ${gate.reason}`);
-    authorizeSpeed(request.outputPath, 'generation', Number(prepared.args.speed ?? 1));
-    // tts_generate_checked is kept out of the index.ts ledger wrapper, so the take records itself
-    // under the generator that billed it — the tool name has no price key.
-    const started = Date.now(); let result: GenerationResult | undefined;
-    try { result = await prepared.run(); }
-    finally {
-      const price = meteredPrice(priceOf(request.generator, prepared.args), result);
-      recordUsage(request.outputPath, { ts: new Date().toISOString(), tool: request.generator, ok: result?.success === true, ms: Date.now() - started,
-        ...price, note: price.note ?? 'Checked speech take', detail: { ...(result?.requestId ? { requestId: result.requestId } : {}) } });
-    }
-    return { ...result, status: 'not_reviewed', nextAction: 'Use host_review only if review was requested. No automatic scoring or retakes.' };
+  const gate = resolveToolGate(request.generator, { jsonPatterns: disabledToolPatterns(), jsonFile: disabledToolsFile });
+  if (!gate.enabled) throw new Error(`Selected generator is disabled: ${gate.reason}`);
+  authorizeSpeed(request.outputPath, 'generation', Number(prepared.args.speed ?? 1));
+  // tts_generate_checked is kept out of the index.ts ledger wrapper, so the take records itself
+  // under the generator that billed it — the tool name has no price key.
+  const started = Date.now(); let result: GenerationResult | undefined;
+  try { result = await prepared.run(); }
+  finally {
+    const price = meteredPrice(priceOf(request.generator, prepared.args), result);
+    recordUsage(request.outputPath, { ts: new Date().toISOString(), tool: request.generator, ok: result?.success === true, ms: Date.now() - started,
+      ...price, note: price.note ?? 'Checked speech take', detail: { ...(result?.requestId ? { requestId: result.requestId } : {}) } });
   }
-  const speedAuthorization = {
-    generation: authorizeSpeed(request.outputPath, 'generation', Number(prepared.args.speed ?? 1)),
-    final: authorizeSpeed(request.outputPath, 'final', request.playbackSpeed),
-  };
-  const output = path.resolve(request.outputPath, request.filename), proofFile = output + '.quality.json';
-  mkdirSync(path.dirname(output), { recursive: true });
-  const lockFile = proofFile + '.lock';
-  let lock: number;
-  try { lock = openSync(lockFile, 'wx'); }
-  catch { return { success: false, status: 'unverified', error: 'This audio has an active review lock. Wait for it; after a crashed process, inspect the lock before removing it.' }; }
-  const deps = dependencies;
-  const attempts: Record<string, unknown>[] = [];
-  // On a spacing lane the pauses are part of the shipped audio, so their inputs are part of the settings a PASS binds to.
-  const settings = prepared.spacing ? { ...prepared.args, episode: request.episode ?? null, spacing: { segments: request.segments ?? null, sentencePause: request.sentencePause, playbackSpeed: request.playbackSpeed } } : prepared.args;
-  const base = { version: 1, policy: QUALITY_POLICY, speedAuthorization, generationSpeed: Number(prepared.args.speed ?? 1), playbackSpeed: request.playbackSpeed, expectedText: request.expectedText, textSha256: sha256(normalizeSpeech(request.expectedText)), generator: request.generator,
-    settingsSha256: sha256(JSON.stringify(settings)), ...(request.episode ? { episode: request.episode } : {}), voiceSettings: Object.fromEntries(Object.entries(prepared.args).filter(([k]) => !['text','input','script','previousText','nextText','outputPath','filename','timestamps','turns'].includes(k))), model: REVIEW_MODEL, language: request.language, delivery: request.delivery };
-  function save(status: string, extra: Record<string, unknown> = {}): Record<string, unknown> {
-    const report = { ...base, status, attempts, checkedAt: new Date().toISOString(), ...extra };
-    const temporary = proofFile + '.' + randomUUID() + '.tmp';
-    writeFileSync(temporary, JSON.stringify(report, null, 2) + '\n'); renameSync(temporary, proofFile);
-    return { success: status === 'pass', status, audioPath: output, proofPath: proofFile, attempts: attempts.length, ...extra };
-  }
-  try {
-    if (existsSync(proofFile)) {
-      const old = JSON.parse(readFileSync(proofFile, 'utf8'));
-      // Reviewer changes must not reset paid synthesis attempts or discard a pending WAV.
-      if (Object.entries(base).every(([key, value]) => key === 'model' || (key === 'voiceSettings' && old[key] === undefined) || JSON.stringify(old[key]) === JSON.stringify(value))) {
-        if (!Array.isArray(old.attempts) || old.attempts.length > 3) throw new Error('Invalid attempt history');
-        attempts.push(...old.attempts.map((take: Record<string, unknown>) => ({ ...take, model: take.model ?? old.model })));
-        const last = attempts.at(-1);
-        // A stored take records the dictation check in its transcript: a string when it ran, null when
-        // it did not. So a request that now asks for the check cannot reuse a take that was never
-        // transcribed — it rechecks that same WAV below instead of paying for another synthesis.
-        const storedTranscript = typeof last?.transcript === 'string' ? last.transcript : null;
-        const transcriptRecorded = storedTranscript !== null || last?.transcript === null;
-        const transcriptSatisfied = transcriptRecorded && (!request.transcriptCheck || storedTranscript !== null);
-        if (last?.duplicateOf) return save('fail', { error: 'Identical rejected audio already stopped this request; correct the episode pronunciation or delivery plan' });
-        if (request.rejectTake) {
-          if (!last || last.audioSha256 !== request.rejectTake.audioSha256 || !existsSync(output) || sha256(readFileSync(output)) !== request.rejectTake.audioSha256) throw new Error('The rejected take is not the current audio; inspect the current file before requesting another retake');
-          last.authorRejection = request.rejectTake.reason;
-          last.pending = false;
-          last.failures = [...(Array.isArray(last.failures) ? last.failures : []), 'Rejected during final listening: ' + request.rejectTake.reason];
-        }
-        if (!request.rejectTake && old.model === REVIEW_MODEL && old.status === 'pass' && last?.pending === false && Array.isArray(last.failures) && !last.failures.length && transcriptSatisfied && existsSync(output) && old.audioSha256 === sha256(readFileSync(output)) && last.audioSha256 === old.audioSha256 &&
-          !signalFailures(last.signal as Signal, request.expectedText).length && !reviewFailures(request.expectedText, storedTranscript, reviewSchema.parse(last.review), (last.signal as Signal).duration).length) {
-          // The matching settings hash proves these parsed settings belong to the reused take.
-          if (old.voiceSettings === undefined) save('pass', { audioSha256: old.audioSha256 });
-          const lastSpacing = last.spacing as Record<string, unknown> | undefined;
-          return { success: true, status: 'pass', audioPath: output, proofPath: proofFile, attempts: attempts.length, reused: true,
-            spacing: !prepared.spacing ? 'not applicable' : lastSpacing?.skipped ? 'skipped: ' + String(lastSpacing.skipped) : 'applied' };
-        }
-        if (!request.rejectTake && (old.model !== REVIEW_MODEL || !transcriptSatisfied) && old.status === 'pass' && last &&
-          existsSync(output) && last.audioSha256 === sha256(readFileSync(output))) {
-          // Recheck the same candidate — a new reviewer, or a dictation check the user has just asked
-          // for — and keep the previous evidence. No synthesis: the WAV on disk is the candidate.
-          last.previousReviews = [...(Array.isArray(last.previousReviews) ? last.previousReviews : []),
-            { model: last.model, transcript: last.transcript, review: last.review, failures: last.failures, signal: last.signal, cer: last.cer, transcriptCheck: last.transcriptCheck ?? null }];
-          for (const key of ['transcript', 'review', 'failures', 'signal', 'cer', 'transcriptCheck']) delete last[key];
-          last.pending = true;
-        }
-      }
-    }
-    if (request.rejectTake && !attempts.length) throw new Error('No matching checked take to reject');
-    // Invalidate the old PASS before preflight or a new synthesis can fail.
-    save('unverified');
-    await deps.preflight();
-    while (true) {
-      let take = attempts.at(-1);
-      const resumeReview = take?.pending === true && typeof take.audioSha256 === 'string' && existsSync(output) && take.audioSha256 === sha256(readFileSync(output));
-      if (!resumeReview) {
-        if (attempts.length >= request.maxAttempts) break;
-        const attempt = attempts.length + 1;
-        take = { attempt, pending: true };
-        attempts.push(take); save('unverified');
-        const started = Date.now(); let generated: GenerationResult | undefined;
-        // Retakes preserve the episode seed and delivery settings.
-        const overrides: TakeOverrides = prepared.seed !== undefined ? { seed: prepared.seed } : {};
-        if (overrides.seed !== undefined) take.seed = overrides.seed; else if (prepared.seed !== undefined) take.seed = prepared.seed;
-        try { generated = await deps.generate(overrides); }
-        finally {
-          const price = meteredPrice(priceOf(request.generator, prepared.args), generated);
-          recordUsage(request.outputPath, { ts: new Date().toISOString(), tool: request.generator, ok: generated?.success === true, ms: Date.now() - started,
-            key: price.key, quantity: price.quantity,
-            note: `Checked speech attempt ${attempt}`, detail: { ...(generated?.requestId ? { requestId: generated.requestId } : {}) } });
-        }
-        if (!generated.success || path.resolve(generated.audioPath || generated.path || '') !== output) throw new Error(generated.error || 'Generator did not return the requested audio path');
-        if (prepared.spacing) take.spacing = await applySentenceSpacing(output, request, deps.align);
-        else { rmSync(sentencesPathFor(output), { force: true }); take.spacing = { skipped: 'engine has no alignment' }; }
-        take.audioSha256 = sha256(readFileSync(output)); save('unverified');
-        const duplicate = attempts.slice(0, -1).find(a => a.audioSha256 === take!.audioSha256 && a.pending === false && Array.isArray(a.failures) && a.failures.length);
-        if (duplicate) {
-          Object.assign(take, { pending: false, duplicateOf: duplicate.attempt, failures: ['Identical rejected audio; change the pronunciation or episode-wide delivery plan before another synthesis'] });
-          return save('fail', { audioSha256: take.audioSha256, error: 'Generator repeated a rejected WAV; stopped without another paid listening review' });
-        }
-      }
-      const audioSha256 = take!.audioSha256 as string;
-      const signal = await deps.measure(output);
-      let failures = signalFailures(signal, request.expectedText);
-      let listened: { transcript: string | null; review: Review } | undefined;
-      if (!failures.length) {
-        listened = await deps.listen(output, request);
-        listened.review = reviewSchema.parse(listened.review);
-        failures = reviewFailures(request.expectedText, listened.transcript, listened.review, signal.duration);
-      }
-      if (audioSha256 !== sha256(readFileSync(output))) throw new Error('Audio changed during review');
-      Object.assign(take!, { pending: false, audioSha256, signal, ...(listened ? { model: REVIEW_MODEL, ...listened } : {}),
-        transcriptCheck: request.transcriptCheck ?? null,
-        cer: listened?.transcript != null ? characterErrorRate(request.expectedText, listened.transcript) : null, failures });
-      const spacingState = take!.spacing as Record<string, unknown> | undefined;
-      const spacing = !prepared.spacing ? 'not applicable' : spacingState?.skipped ? 'skipped: ' + String(spacingState.skipped) : 'applied';
-      if (!failures.length) return save('pass', { audioSha256, spacing });
-      save('retry', { audioSha256, spacing });
-    }
-    return save('fail', { error: 'Speech did not pass within the attempt limit. Present the per-attempt issues to the user (tts-hitl.md): they can accept this take, fix first or stop. Do not reset the retry budget or change the voice to bypass review.' });
-  } catch (error) {
-    // Infrastructure/invalid review is not an acoustic failure: another paid synthesis will not fix it.
-    return save('unverified', { error: error instanceof Error ? error.message : String(error) });
-  } finally {
-    closeSync(lock); rmSync(lockFile, { force: true });
-  }
+  return { ...result, status: 'not_reviewed', nextAction: 'Use host_review only if review was requested. No automatic scoring or retakes.' };
 }

@@ -24,7 +24,7 @@ No automatic model substitution, generation retry or subjective review gate exis
 The build commits `image-catalog.json` for CommonJS settings; it is generated from
 server contracts. Add an adapter by registering its schema and handler, explicit
 capabilities and billing behavior, then rebuild the catalog and bundled server.
-Do not claim research-only GPT 2.5, BFL, Krea, Model Studio or xAI APIs are installed.
+Do not claim research-only BFL, Krea, Model Studio or xAI APIs are installed.
 Their implementation is separate from the existing local and host lanes.
 
 ## Images containing text: GPT Image 2 required
@@ -125,7 +125,7 @@ provider usage varies. Raise the reservation when the planned input warrants it.
 
 Nano Banana 3 supports `background:"transparent"` and an optional single-image upscale.
 For upscale use `upscale:true` with `imageSize` set to `2K`, `4K` or `8K`. Omit prompt,
-reference pictures, aspect ratio and background. See [model IDs, limits and costs](../../docs/research/2026-12-13-gemini-media/README.md).
+reference pictures, aspect ratio and background. See [model IDs, limits and costs](gemini-media.md).
 The readable-text rule above still applies.
 
 ## Explicit OpenAI requests
@@ -134,7 +134,7 @@ An authorized `gpt-image` selection can use GPT Image 2.6 or 2.5 Sunburst and Fl
 
 Use `image_catalog` for offline checks. Pass `imageContext` on both GPT adapters. Use `image_plan` and `image_execute` for direct edits, multi-output requests or Responses. In a storyboard call `shot_image`. For a sheet call `character_panel`. Keep the edit target first. After a multi-output render record only an explicitly selected verified candidate by `planId` and zero-based `index`.
 
-See [OpenAI image settings and recovery](../../docs/blueprints/018-openai-images/implementation.md) for the exact authorization fields, Batch, stored edits, files and format limits. Never restart an uncertain paid call.
+See [OpenAI image settings and recovery](openai-images.md) for the exact authorization fields, Batch, stored edits, files and format limits. Never restart an uncertain paid call.
 
 ## Selection and planning
 

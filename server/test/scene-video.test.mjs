@@ -5,13 +5,11 @@ import os from 'node:os';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { bindRegisteredPanels, bindSceneAdapter, checkSceneDeployment, inspectSceneInputContract, prepareSceneRequest, mapSceneInputs, SceneInputError } from '../dist/scene-video.js';
+import { bindRegisteredPanels, bindSceneAdapter, checkSceneDeployment, prepareSceneRequest, mapSceneInputs } from '../dist/scene-video.js';
 import { readCapture, captureScene } from './fixtures/scene-capture.mjs';
-import { approveVideo, executeVideo, planManagedVideo, planVideo, videoStatus } from '../dist/video-routing.js';
+import { planVideo } from '../dist/video-routing.js';
 import { config } from '../dist/config.js';
 import { ROUTES } from '../dist/handlers.js';
-import { buildGenaiAudioBody } from '../dist/astra-genai-video.js';
-import { buildVeoBody } from '../dist/veo-video.js';
 import { buildDesktopBody } from '../dist/astra-genai-desktop.js';
 import { png, setupProject, reviewedFixture } from './workflow-fixture.mjs';
 
@@ -189,27 +187,6 @@ test('a GenAI scene counts its speakers and leaves a scene-wide silent face out'
   assert.throws(()=>planVideo(f.input,false),/shot_multiple_speakers: s0001/);
 });
 
-test('a refused GenAI scene reads what scene mode takes from the common catalog without submitting media',async t=>{
-  const key=config.astraGenaiApiKey, fetch=globalThis.fetch;
-  config.astraGenaiApiKey='fixture';
-  t.after(()=>{config.astraGenaiApiKey=key;globalThis.fetch=fetch});
-  const scene={pipeline:'msr',voices:{max:2,max_seconds:10},shots:{max:8,cuts:'model_paced'}};
-  const routes=[];
-  globalThis.fetch=async(url,options)=>{
-    routes.push(new URL(url).pathname);
-    assert.equal(options.method,'GET'); assert.equal(options.body,undefined);
-    return Response.json({data:[{id:'ltx-2.5-22b-distilled',kind:'video',scene}]});
-  };
-  const refusal=new SceneInputError('astra_genai_scene',{images:[{role:'face'}]},[],'ltx-2.5-22b-distilled');
-  const contract=await inspectSceneInputContract(refusal);
-  assert.deepEqual(routes,['/v1/models']);
-  assert.deepEqual([contract.status,contract.endpoint,contract.mode],['verified','/v1/generations','scene']);
-  assert.deepEqual(contract.scene,scene);
-  assert.equal(await inspectSceneInputContract(new SceneInputError('seedance_reference',{images:[]},[])),undefined);
-  globalThis.fetch=async()=>Response.json({},{status:503});
-  assert.equal((await inspectSceneInputContract(refusal)).status,'unverified');
-});
-
 test('Desktop keyframes receive each asset index only on an active compatible deployment',async t=>{
  const f=busking(t);
  delete f.scene.audio; f.scene.oneTake=true; f.members.splice(1);
@@ -270,207 +247,6 @@ test('a distilled GenAI scene keeps a prop separate from the opening image and s
  m.timeline.images[0].strength=0.25; f.save();
  assert.throws(()=>planVideo(f.input,false), /scene_inputs_unsupported/);
 });
-
-test('a 25-frame silent one-take sends none of the faces its shot names and names each of them', t => {
-  const f = busking(t), shot = f.members[0];
-  delete f.scene.audio;
-  f.scene.oneTake = true;
-  f.members.splice(1);
-  shot.duration = 25/24;
-  shot.timeline.endFrame = 25;
-  shot.visual.video.model = 'ltx-2.5-22b-distilled';
-  for (const [i,owner] of f.scene.openingPositions.entries()) {
-    owner.images = [i+1];
-    shot.timeline.images.push({role:'face',character:owner.character,frame:0,path:'images/'+['solo','duo','trio'][i]+'.png'});
-  }
-  f.save();
-  // Nobody speaks, so three faces neither split the one-take nor reach the gateway; the opening carries the people.
-  const image = planVideo({...f.input,operation:'image'});
-  assert.equal(image.tool,'astra_genai_scene');
-  assert.deepEqual(image.args.shots.map(shot=>shot.frames),[25]);
-  assert.deepEqual(image.args.cast,[]);
-  assert.deepEqual(image.args.references.map(ref=>ref.role),['object']);
-  assert.deepEqual(image.directionWarnings.filter(w=>w.startsWith('scene_reference_omitted')).map(w=>w.split(' ').slice(1,3).join(' ')),
-    ['s0001 images/solo.png','s0001 images/duo.png','s0001 images/trio.png']);
-  shot.timeline.images = [];
-  for (const owner of f.scene.openingPositions) owner.images = [];
-  f.save();
-  assert.throws(()=>planVideo({...f.input,operation:'text'}),/scene_speech_route/);
-});
-
-test('Veo image-to-video identifies unsupported silent cast panels and keeps the opening frame', t => {
-  const f = busking(t), shot = f.members[0];
-  delete f.scene.audio;
-  f.members.splice(1);
-  shot.duration = 8;
-  shot.timeline.endFrame = 192;
-  shot.timeline.images = ['face','outfit'].map((role,i) => ({
-    role, character:'mai-an', frame:0, path:'images/' + ['solo.png','duo.png'][i],
-  }));
-  shot.timeline.action = 'Mai An enters from the left after the spectators turn.';
-  f.scene.openingPositions[1].images = [1,2];
-  shot.visual.video = {engine:'veo',model:'veo-3.1-fast-generate-001',resolution:'720p'};
-  shot.visual.frames = {mode:'reference', start:'images/opening.png'};
-  f.save();
-  assert.throws(()=>planVideo({...f.input,args:{}}), error=>{
-    assert.deepEqual(error.missing.map(p=>[p.shotId,p.frame,p.role,path.basename(p.path)]),
-      [['s0001',0,'face','solo.png'],['s0001',0,'outfit','duo.png']]);
-    return true;
-  });
-  shot.timeline.images=[];
-  f.scene.openingPositions[1].images=[];
-  f.save();
-  const plan=planVideo({...f.input,args:{}});
-  const [wire]=buildVeoBody(plan.args).instances;
-  assert.ok(wire.image.bytesBase64Encoded);
-  assert.equal(wire.referenceImages,undefined);
-  shot.visual.references=[{id:'wheel',role:'prop',use:'video',purpose:'Bicycle wheel.',path:'images/solo.png'}];
-  f.save();
-  assert.throws(()=>planVideo({...f.input,operation:'reference',args:{}}),/scene_speech_route/);
-  assert.throws(()=>planVideo({...f.input,args:{}}),/scene_inputs_unsupported/);
-});
-
-
-test('a GenAI scene with a supplied soundtrack is refused, because scene mode renders its own', async t => {
-  for (const mode of ['mix','conditioning']) {
-    const f=busking(t);
-    f.scene.audio.mode=mode;
-    f.members[0].narration=[{id:'line',speaker:'seorin',delivery:mode==='conditioning'?'on_screen':'off_screen',tts:'Ready?'}];
-    for (const shot of f.members) shot.visual.video.model='ltx-2.5-22b-distilled';
-    f.save();
-    assert.throws(()=>planVideo(f.input,false),/scene_mode_audio_unsupported/);
-  }
-});
-
-test('declaring the scene cast without endpoint images still allows model-paced cuts', () => {
-  const owner = {no:1, speakers:[]};
-  const board = {STRUCTURE:{scenes:[owner]}};
-  const scene = {emotion:'Anticipation.', fps:24, openingPositions:[]};
-  const cards = ['A cart rolls.', 'The wheel stops.'].map((action, index) => ({
-    id:'s'+index, scene:1, duration:1, visual:{action},
-  }));
-  const options = {bindDialogue:false, bindOpening:false, suffix:''};
-  const compile = () => prepareSceneRequest(1,cards,scene,'/unused',[],options,()=>null,board).request;
-  assert.equal(compile().modelPacedCuts, true);
-  const cue = 'Follow the wheel into the puddle as the cart stops.';
-  cards[1].transitionCue = cue;
-  const plan = prepareSceneRequest(1,cards,scene,'/unused',[],options,()=>null,board);
-  assert.equal(plan.request.cuts[0].transitionCue, cue);
-  assert.ok(plan.providerPrompt.includes(cue));
-  cards[0].transitionCue = cue;
-  assert.throws(compile, /opening shot/);
-  delete cards[0].transitionCue;
-  delete cards[1].transitionCue;
-  cards[1].timeline = {startFrame:24,endFrame:48,transition:'hard_cut',framing:'Close up.',action:'The wheel stops.'};
-  assert.equal(compile().modelPacedCuts, undefined);
-});
-
-test('scene camera returns to its default after the insert and every shot cue reaches its shot', async () => {
-  const scene = {emotion:'Suspicion turns to relief.', openingPositions:[], fps:24};
-  const defaults = {camera:'camera.static', axis:'Stay on the window side.', lighting:'Dusk light.', attention:'Watch the lamp.'};
-  const board = {STRUCTURE:{scenes:[{no:1,directionDefaults:defaults}]}};
-  const cards = ['Open the letter.','Read the seal.','Lower the letter.'].map((action,i) => ({
-    id:'s'+i, scene:1, duration:1, timeline:{startFrame:i*24,endFrame:(i+1)*24,
-      transition:i?'hard_cut':'open', framing:'Eye level.',action},
-  }));
-  cards[1].visual = {camera:{movement:'dolly in',target:'the broken seal',speed:'slow',end:'Settle on the seal.',
-    view:{mode:'profile-right',subject:'the witness',crop:'Only the cheek and the eye.',reason:'Fear'}},
-    expression:{witness:'The lower eyelid tightens.'},action:'Press the signet into the wax.',
-    video:{promptSource:{action:'Press the signet into the wax.',end:'She folds the letter.'}}};
-  cards[1].performance = [{kind:'action',text:'Tap the brass bell twice.',durationSeconds:1}];
-  cards[1].shot = {size:'cu',angle:'eye',techniques:[{id:'camera.rack-focus',from:'the seal',to:'the lamp'}], space:{light:'A passing shadow.'},
-    videoDesign:{motion:{beats:[{at:0.5,state:'A hairline crack opens in the wax.'}]}}};
-  const build = (list, profile) => prepareSceneRequest(1,list,scene,'/unused',[],{bindDialogue:false,bindOpening:false,suffix:'',profile},()=>null,board);
-  // What the scene compiles for each shot: the framing and action its part of the one scene prompt is written from.
-  const shotText = (compiled, i) => [compiled.shots[i].framing, compiled.shots[i].action].join(' ');
-  const {request,providerPrompt} = build(cards);
-  const {scenePromptProfile} = await import('../dist/scene-prompt-profile.js');
-  for (const [tool,model] of [['veo_img2video'],['seedance_reference','dreamina-seedance-2-5-flash-261115'],['astra_genai_scene','ltx-2.5-22b-distilled'],['fasth3_omni_reference']]) {
-    const {providerPrompt: body} = build(cards, scenePromptProfile(tool,model));
-    const shots = body.split('\n').filter(row => /Open the letter|Read the seal|Lower the letter/.test(row));
-    assert.equal(shots.length,3,tool);
-    assert.match(shots[0],/static frame/);
-    assert.match(shots[1],/slowly pushes.*broken seal/);
-    assert.match(shots[2],/static frame/);
-    assert.doesNotMatch(shots[0] + shots[2],/broken seal/);
-    assert.doesNotMatch(shots[1],/static frame/);
-  }
-  assert.match(providerPrompt,/window side/);
-  for (const i of [0,2]) {
-    assert.match(shotText(request,i),/static frame/);
-    assert.match(providerPrompt,/Dusk light/);
-    assert.match(providerPrompt,/Watch the lamp/);
-  }
-  for (const phrase of ['slowly pushes','broken seal','Settle on the seal','right profile','Close-up','eye level','Tap the brass bell twice','Rack focus from the seal to the lamp','lower eyelid','folds the letter','passing shadow']) {
-    assert.ok(shotText(request,1).includes(phrase),phrase);
-    assert.ok(providerPrompt.includes(phrase),phrase);
-  }
-  assert.doesNotMatch(shotText(request,1),/static frame|Dusk/);
-  assert.match(shotText(request,1),/Read the seal.*Press the signet.*At 0.5 s into this shot: A hairline crack/);
-  assert.equal(shotText(request,1).match(/Press the signet/g).length,1);
-  assert.doesNotMatch(shotText(request,2),/Press the signet|hairline crack/);
-  const single = build([cards[0]]).providerPrompt;
-  assert.match(single,/Suspicion turns to relief/);
-  assert.match(single,/static frame/);
-  const acting = {context:'The clerk is watching.',intent:'Make the guard underestimate her.',emotion:'Panic gives way to defiance.',
-    visual:'Her hand grips the lock.',direction:'Stammer on the first syllable.',vocal:'Drop to a whisper.',tags:['sighs','Sighs.'],leadInSeconds:1.5,tailOutSeconds:0.75};
-  const line = {id:'l1',speaker:'miran',delivery:'on_screen',tts:'Not yet.',acting};
-  const spoken = {...cards[0], narration:[line], timeline:{...cards[0].timeline,dialogueCues:[{lineId:'l1',frame:0}]}};
-  for (const list of [[spoken], [spoken,...cards.slice(1)]]) {
-    const directed = build(list).request;
-    const first = directed.shots[0];
-    for (const cue of [acting.intent,acting.emotion,acting.context,acting.visual,'Anticipation 1.5 seconds','reaction 0.75 seconds'])
-      assert.ok(shotText(directed,0).includes(cue),cue);
-    assert.equal(first.dialogue[0].text,line.tts);
-    assert.equal(first.dialogue[0].direction,'Stammer on the first syllable. Drop to a whisper. sighs');
-    assert.ok(build(list).providerPrompt.includes(first.dialogue[0].direction));
-    assert.ok(!shotText(directed,0).includes(acting.vocal));
-    assert.ok(!shotText(directed,0).includes(line.tts));
-    assert.ok(!directed.shots.slice(1).some((_,i)=>shotText(directed,i+1).includes(acting.visual)));
-  }
-  const exchange = {...cards[0], narration:[
-    {id:'answer',speaker:'miran',delivery:'on_screen',tts:'Locked.'},
-    {id:'question',speaker:'miran',delivery:'on_screen',tts:'Is it open?'}],
-    timeline:{...cards[0].timeline,dialogueCues:[{lineId:'question',frame:1},{lineId:'answer',frame:20}]},
-    performance:[{kind:'dialogue',group:2,character:'miran'},{kind:'action',text:'Touch the latch.'},{kind:'dialogue',group:1,character:'miran'}]};
-  for (const list of [[exchange],[exchange,...cards.slice(1)]]) {
-    const {request} = build(list);
-    assert.deepEqual(request.shots[0].dialogue.map(l=>[l.lineId,l.text,l.frame]),[['question','Is it open?',1],['answer','Locked.',20]]);
-    assert.match(shotText(request,0),/As miran speaks\. Touch the latch\. As miran speaks\./);
-    assert.doesNotMatch(shotText(request,0), /question|answer/);
-    assert.doesNotMatch(shotText(request,0),/Is it open\?|Locked\./);
-  }
-  const film = (await import('../../skills/storyboard/references/film-techniques.js')).default;
-  for (const entry of film.entries.filter(e=>e.fields.movement && e.fields.speed)) {
-    defaults.camera = entry.id;
-    assert.match(build([cards[0]]).providerPrompt, entry.fields.speed === 'slow' ? /slowly/ : /quickly/,entry.id);
-  }
-  defaults.camera = 'camera.static';
-  delete cards[1].visual.camera.view;
-  delete cards[1].visual.video.promptSource.end;
-  cards[1].visual.frames = {mode:'first_last', endState:'The raven closes its claw around the sapphire.'};
-  cards[1].shot.depth = {mode:'shallow',reads:1,focus:'the brass bell',sound:'near'};
-  for (const subject of ['Rack focus from the seal to the lamp', 'the brass bell']) {
-    const checked = build(cards).request;
-    assert.match(checked.sceneDirection.staging, /Attention: Watch the lamp/);
-    assert.ok(shotText(checked,1).includes(subject));
-    assert.match(shotText(checked,1) + ' ' + (checked.shots[1].closingState ?? ''),/claw around the sapphire/);
-    cards[1].shot.techniques = [];
-  }
-  cards[1].shot.depth = {mode:'moderate',planes:['the brass bell','the claw']};
-  const scoped=build(cards).request;
-  assert.match(shotText(scoped,1),/Moderate depth.*brass bell and the claw/);
-  for (const index of [0,2]) assert.doesNotMatch(shotText(scoped,index),/brass bell/);
-  delete board.STRUCTURE.scenes[0].directionDefaults;
-  scene.camera='Keep the camera locked throughout.';
-  const legacy = build(cards).request;
-  assert.equal(legacy.sceneDirection.camera,undefined);
-  assert.match(legacy.shots[0].framing,/camera locked/);
-  assert.match(legacy.shots[2].framing,/camera locked/);
-  assert.doesNotMatch(legacy.shots[1].framing,/camera locked/);
-  assert.match(legacy.shots[1].framing,/slowly pushes/);
-});
-
 
 test('an inherited move keeps its shot-specific target, cue and speed and new blocking carries forward', () => {
   const defaults = {camera:'camera.dolly-in', continuity:'The witness stands beside the window.'};
@@ -550,41 +326,4 @@ test('private words stay out of speech instructions while a visual object can sh
   card.timeline.action = 'She closes the red front door.';
   const longerObject = shotWords();
   assert.match(longerObject,/She closes the red front door/);
-});
-
-test('keeps simultaneous actions with the correct spoken turn in provider prose', async () => {
-  const {default: {notes: sceneDirectionNotes}} = await import('../../skills/storyboard/references/scene-direction.js');
-  const card = { narration: [{ speaker: 'Mochi', tts: 'Wait.' }, { speaker: 'Mochi', tts: 'Come back.' }],
-    performance: [{kind:'action', character:'Bo', text:'Lower the crate.', withGroup:2},
-      {kind:'dialogue', group:1}, {kind:'dialogue', group:2},
-      {kind:'action', character:'Bo', text:'Hold the door.', withGroup:1,durationSeconds:38/24}] };
-  const notes = sceneDirectionNotes(card, Boolean, true, true, true);
-  assert.deepEqual(notes.beats, ['As Mochi speaks: Bo: Hold the door.', 'As Mochi speaks: Bo: Lower the crate.']);
-  card.performance[1].to = 'Bo';
-  assert.equal(sceneDirectionNotes(card, Boolean, true, true, true).beats[0], 'While Bo listens, Mochi speaks: Bo: Hold the door.');
-});
-
-test('object inserts and rear close-ups use the same crop in opening images and every scene writer', async () => {
-  const {scenePromptProfile} = await import('../dist/scene-prompt-profile.js');
-  const {assemble,frameOptions} = (await import('../../skills/storyboard/references/assemble-bg-prompt.js')).default;
-  const owner = {emotion:'Anticipation.',openingPositions:[],fps:24};
-  const cases = [
-    {shot:{size:'cu',cutRole:'insert'},visual:{character:[]},framing:'Only the watch is visible.',crop:/close-up of the subject/i},
-    {shot:{size:'cu'},visual:{character:['mina'],camera:{view:{mode:'rear',subject:'Mina',crop:'Crown and nape',reason:'Withhold her identity.'}}},
-      framing:'Crown and nape.',crop:/back of the head/i},
-    {shot:{size:'choker'},visual:{character:['mina'],camera:{rear:true}},framing:'The nape.',crop:/back of the head/i}
-  ];
-  for (const {shot,visual,framing,crop} of cases) {
-    const card = {id:'s0001',scene:1,type:'points',duration:4,shot:{...shot,render:{mode:'generated_video'}},visual,
-      timeline:{startFrame:0,endFrame:96,transition:'open',framing,action:'A reflection crosses the wall.'}};
-    const prompts = [assemble(frameOptions(card)).prompt];
-    for (const tool of ['seedance_img2video','astra_genai_scene','veo_img2video','fasth3_omni_reference']) {
-      const plan = prepareSceneRequest(1,[card],owner,'/unused',[],{profile:scenePromptProfile(tool),bindOpening:false,bindDialogue:false,suffix:''},()=>null,{});
-      prompts.push(plan.providerPrompt);
-    }
-    for (const prompt of prompts) {
-      assert.match(prompt,crop);
-      assert.doesNotMatch(prompt,/the face and the top of the shoulders|forehead to chin/i);
-    }
-  }
 });

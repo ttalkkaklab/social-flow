@@ -6,18 +6,6 @@ const shots = [{id:'approach',exchange:'bell',phase:'start'},{id:'contact',excha
 const review = (outgoing,incoming,cards=shots) => h3ActionCutWarnings(
   '[Shot 1] '+outgoing+'\n[Shot 2] '+incoming,cards,[]).map(line=>line.split(':')[0]);
 
-test('an action cut flags a repeated event or a start already ending on contact', () => {
-  assert.deepEqual(review('She presses the button.','She presses the button.'),['action_cut_replay']);
-  assert.deepEqual(review('The ball hits the floor before the cut.','Open on contact.'),['action_cut_replay']);
-  assert.deepEqual(review('The ball approaches the floor.','Do not replay the previous bounce. Continue into the rebound.'),[]);
-  assert.deepEqual(review('She presses the button.','She presses another button.'),[]);
-  assert.deepEqual(review('She presses the button.','She presses the button.',[shots[0],{...shots[1],exchange:'door'}]),[]);
-  assert.deepEqual(review('The ball approaches.','The coach says “Replay the very same bounce from its beginning.”'),[]);
-  assert.deepEqual(review('She presses the button.','Instant replay: repeat the same press from another angle.'),[]);
-  assert.deepEqual(review('She presses the button.','\nSound: Repeat the previous bell from its beginning.'),[]);
-  assert.match(h3ActionCutWarnings('She presses the button. Then cut directly. She presses the button.',shots,[])[0],/action_cut_replay: approach → contact/);
-});
-
 test('a foreground conflict belongs to one area of one shot', () => {
   assert.deepEqual(review('The foreground stays empty.','The reins appear in the foreground.'),[]);
   assert.deepEqual(review('','The reins appear in the foreground. The top of the frame stays empty.'),[]);

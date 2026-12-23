@@ -34,8 +34,7 @@ allowed-tools: ["mcp__social-flow__episode_packaging", "mcp__plugin_social-flow_
   "mcp__social-flow__video_catalog", "mcp__plugin_social-flow_social-flow__video_catalog",
   "mcp__social-flow__video_plan", "mcp__plugin_social-flow_social-flow__video_plan",
   "mcp__social-flow__video_execute", "mcp__plugin_social-flow_social-flow__video_execute",
-  "mcp__social-flow__video_status", "mcp__plugin_social-flow_social-flow__video_status", "mcp__social-flow__astra_genai_jobs", "mcp__plugin_social-flow_social-flow__astra_genai_jobs",
-  "mcp__social-flow__music_generate_clip", "mcp__plugin_social-flow_social-flow__music_generate_clip", "mcp__social-flow__mlx_music_generate", "mcp__plugin_social-flow_social-flow__mlx_music_generate"]
+  "mcp__social-flow__video_status", "mcp__plugin_social-flow_social-flow__video_status", "mcp__social-flow__astra_genai_jobs", "mcp__plugin_social-flow_social-flow__astra_genai_jobs"]
 ---
 
 Before youtube_publish use episode_packaging read. Pass its handoff title, thumbnailFilePath, thumbnailSha256 and videoFilePath together. For legacy records check the approved queue pair. Reconcile drift before uploading. No experiments on Shorts.
@@ -529,7 +528,7 @@ On success:
 - **Set the Shorts vertical-surface frame** — `thumbnailFilePath` changes only
   the landscape surface; the vertical frame in the Shorts feed and the
   channel's Shorts tab is set in web Studio ("Select from video", driven with ego
-  lite — the only browser lane; publish skill §Shorts frame). The emulator route
+  lite — the only browser lane; publish skill rule 9). The emulator route
   in `skills/publish/references/shorts-surface-adb.md` covers a missing picker or
   a cover absent from the candidates. Confirm the shorts-tab tile once the video
   is public. If ego lite is missing or the browser needs a login the tick can't

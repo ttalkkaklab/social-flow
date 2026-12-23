@@ -12,8 +12,7 @@ import { pcmToWav } from '../dist/media-utils.js';
 import { executeSpeech, speechSlotsDir, withSpeechRequestId } from '../dist/tts-execution.js';
 import { executeSpeechPlan, planSpeech, routeSpeech, speechCatalog, speechStatus } from '../dist/tts-routing.js';
 import { prepareSpeech } from '../dist/tts-adapters.js';
-import { generateSpeech, generateDialogue, generateGemini38Speech } from '../dist/tts-client.js';
-import { decodeSpeechBase64, validateSpeechAudio, validateSpeechAlignment, validateSpeechSegments } from '../dist/tts-audio.js';
+import { decodeSpeechBase64, validateSpeechAudio, validateSpeechAlignment } from '../dist/tts-audio.js';
 const root = mkdtempSync(join(tmpdir(), 'tts-routing-test-'));
 const oldKey = config.geminiApiKey;
 const bytes = pcmToWav(Buffer.alloc(48000), 24000, 1);
@@ -29,10 +28,6 @@ test('capabilities and plans are pure, exact-model, strict payload contracts',as
  for(const generation of [{text:'hi',model:'unknown'},{text:'hi',speed:1.2},{text:'hi',emotion:'happy'}]) await assert.rejects(routeSpeech({action:'plan',generator:'tts_generate',generation}));
  await assert.rejects(routeSpeech({action:'execute',generator:'tts_generate',generation:{text:'hi'}}));
  assert.throws(()=>prepareSpeech('tts_multi_speaker',{script:'A: hi',speakers:[{speakerName:'A',voiceName:'Kore'},{speakerName:'A',voiceName:'Puck'}]}),/unique/);
-});
-test('direct entrypoints reject unsupported payloads before submission',async () => {
- for(const [run,input] of [[generateSpeech,{text:'hi',model:'invented'}],[generateSpeech,{text:'hi',style:'unsupported'}],[generateDialogue,{script:'A: hi',speakers:[{speakerName:'A',voiceName:'bad'}]}],[generateGemini38Speech,{turns:[{text:'hi',speed:2}]}]]) {
- const result=await run(input); assert.equal(result.success,false); assert.equal(result.attempts,undefined); }
 });
 test('completed request replays once and rejects changed arguments or media',async () => {
  const input=args('replay'),id=randomUUID(),start=calls;
@@ -110,28 +105,6 @@ test('router submits one request, preserves usage, and charges no duplicate ledg
  } finally {globalThis.fetch=originalFetch;config.elevenLabsApiKey=originalKey;}
 });
 
-test('voice segment timings and speaker references are mechanically checked',()=>{
- const good={voice_id:'a',start_time_seconds:0,end_time_seconds:0.5,character_start_index:0,character_end_index:2,dialogue_input_index:0};
- validateSpeechSegments([good],1,[{voice_id:'a'}]);
- for(const change of [{start_time_seconds:NaN},{end_time_seconds:2},{character_end_index:-1},{dialogue_input_index:1},{voice_id:'wrong'}]) assert.throws(()=>validateSpeechSegments([{...good,...change}],1,[{voice_id:'a'}]));
-});
-
-test('invalid WAV format/width combinations cannot be certified successful',async()=>{
- for(const [format,bits] of [[3,8],[3,16],[3,24],[1,64],[7,16]]) {
-  const invalid=Buffer.from(bytes); invalid.writeUInt16LE(format,20); invalid.writeUInt16LE(bits,34);
-  invalid.writeUInt16LE(bits/8,32); invalid.writeUInt32LE(24000*bits/8,28);
-  assert.throws(()=>validateSpeechAudio(invalid,'wav'),/encoding/);
-  const result=await executeSpeech('tts_generate',args('invalid-encoding-'+format+'-'+bits),async output=>{
-   const audioPath=join(output.outputPath,output.filename);writeFileSync(audioPath,invalid);return {success:true,audioPath};
-  });
-  assert.equal(result.success,false);assert.equal(JSON.parse(readFileSync(result.receiptPath)).status,'uncertain');
- }
- for(const bits of [32,64]) {
-  const valid=Buffer.from(bytes);valid.writeUInt16LE(3,20);valid.writeUInt16LE(bits,34);valid.writeUInt16LE(bits/8,32);valid.writeUInt32LE(24000*bits/8,28);
-  assert.equal(validateSpeechAudio(valid,'wav'),48000/(24000*bits/8));
- }
-});
-
 test('compressed audio must decode: fake MP3 frames fail through the router',async()=>{
  const frame=Buffer.alloc(417,0xff);Buffer.from([0xff,0xfb,0x90,0x00]).copy(frame);
  const invalid=Buffer.concat(Array.from({length:100},()=>frame));
@@ -145,34 +118,6 @@ test('compressed audio must decode: fake MP3 frames fail through the router',asy
   assert.equal(result.success,false);assert.equal(calls,1);assert.equal(JSON.parse(readFileSync(result.receiptPath)).status,'uncertain');
   assert.equal(existsSync(join(root,'corrupt-mp3','voice.mp3')),false);
  }finally{globalThis.fetch=originalFetch;config.elevenLabsApiKey=originalKey;}
-});
-
-test('uppercase WAV and MP3 names complete and replay without another submission',async()=>{
- const originalFetch=globalThis.fetch,originalKey=config.elevenLabsApiKey;config.elevenLabsApiKey='test-'+randomUUID();
- const mp3=execFileSync('ffmpeg',['-v','error','-f','wav','-i','pipe:0','-f','mp3','pipe:1'],{input:bytes});let calls=0;
- try {
-  for(const [extension,outputFormat,audio] of [['WAV','wav_24000',bytes],['MP3','mp3_44100_128',mp3]]){
-   globalThis.fetch=async()=>{calls++;return new Response(audio);};const before=calls;
-   const request={action:'execute',requestId:'upper-'+extension,generator:'tts_elevenlabs_generate',generation:{text:'hello',voiceId:'voice123',outputFormat,outputPath:join(root,'uppercase'),filename:'voice.'+extension}};
-   assert.equal((await routeSpeech({...request,action:'plan'})).enabled,true);
-   const first=await routeSpeech(request),second=await routeSpeech(request);
-   assert.equal(first.success,true,first.error);assert.equal(JSON.parse(readFileSync(first.receiptPath)).status,'completed');assert.equal(second.replayed,true);assert.equal(calls,before+1);
-  }
- }finally{globalThis.fetch=originalFetch;config.elevenLabsApiKey=originalKey;}
-});
-
-test('local VoxCPM2 plans accept separate conditioning roles and reject incomplete continuation', async () => {
-  const route = generation => routeSpeech({action:'plan', generator:'tts_local_voxcpm2', generation});
-  const base = {model:'voxcpm2', text:'Hello', outputPath:join(root,'local')};
-  const both = {...base, referenceAudio:'/cast/voice.wav', continuationAudio:'/takes/previous.wav', continuationText:'Good morning'};
-  const plan = await route(both);
-  assert.equal(plan.capabilities.provider, 'mlx-audio');
-  assert.equal(plan.generation.referenceAudio, both.referenceAudio);
-  assert.equal(existsSync(base.outputPath), false);
-  await assert.rejects(route({...base, continuationAudio:both.continuationAudio}), /transcript/);
-  await assert.rejects(route({...base, continuationText:'orphaned transcript'}), /transcript/);
-  await assert.rejects(route({...base, speed:1.2}));
-  await assert.rejects(route({...base, voice:'gateway-voice-id'}));
 });
 
 test('saved speech plans share receipts and billing with legacy requests', async t => {

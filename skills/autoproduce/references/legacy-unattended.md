@@ -396,8 +396,8 @@ The rules automated authoring breaks most often:
   takeaway, no cross-scene branch in a short informational episode, and every unfamiliar term
   paired with its exact same-shot plain wording. A scene whose `shot.info` reaches neither the
   answer nor the takeaway is removed.
-- A short informational episode plans its moving diagram slides (no fixed count — CLAUDE.md
-  §Choose each cut by purpose) with `treatment:"editorial"`. Each carries a `role` (`evidence` · `relationship` · `mechanism` ·
+- A short informational episode plans its moving diagram slides (no fixed count — docs/directives/production-and-editing.md
+  §Choose the scene medium by purpose) with `treatment:"editorial"`. Each carries a `role` (`evidence` · `relationship` · `mechanism` ·
   `timeline` · `statistic` · `transition` · `verdict`) and one repeated episode-wide `motif`. A photo-backed
   moving diagram uses `treatment:"photo-action"` and changes the photographed subject or
   evidence itself; moving a rectangle, caption, glow, or whole photo does not qualify.

@@ -115,8 +115,7 @@ one by authored language. Inter supplies Latin (English, Vietnamese, German, Fre
 supplies Korean. Noto Sans JP/SC/TC supplies Japanese, Simplified and Traditional
 Chinese. All faces and individual OFL files travel with generated boards and library
 copies via `review-fonts.js`; no CDN or installed font is required. Provenance and
-coverage live in `review-assets/fonts/manifest.json`. Legacy Wanted Sans assets are
-not copied by the current generator.
+coverage live in `review-assets/fonts/manifest.json`.
 
 The base is 15px/1.65; dialogue 16px/1.8; shot headings 18–20px; document headings
 28–36px, weight 650. Script language is `SB_DOC.contentLanguage`, with optional

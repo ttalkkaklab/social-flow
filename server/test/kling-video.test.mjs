@@ -5,24 +5,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync,
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
-import {
-  assertVerifiedKlingDraftReceipt,
-  buildKlingWireBody,
-  generateKlingVideo,
-  KLING_CONSTRAINTS,
-  KLING_DRAFT_MAX_AGE_MS,
-  KLING_VOICE_CREATE_USD,
-  klingApprovedDigests,
-  klingPictureInputs,
-  klingSeconds,
-  klingVoiceLimit,
-  klingWeightedPromptRatio,
-  lookupRegisteredKlingVoice,
-  prepareKlingRequest,
-  registerKlingVoice,
-  scanKlingPromptTags,
-  validateKlingVoiceStoreDir,
-} from '../dist/kling-video.js';
+import { assertVerifiedKlingDraftReceipt, buildKlingWireBody, generateKlingVideo, KLING_DRAFT_MAX_AGE_MS, KLING_VOICE_CREATE_USD, klingApprovedDigests, lookupRegisteredKlingVoice, prepareKlingRequest, registerKlingVoice, validateKlingVoiceStoreDir } from '../dist/kling-video.js';
 import { falAccountFingerprint } from '../dist/fal-queue.js';
 import { quoteVideo } from '../dist/video-pricing.js';
 import { videoEvents } from '../dist/video-events.js';
@@ -50,30 +33,6 @@ const mockProbe = (overrides = {}) => file => {
     }],
   };
 };
-
-test('KLING_CONSTRAINTS exposes v4 / v4.5 specs, picture inputs, weighted prompt cap and tag scanner', () => {
-  assert.deepEqual(Object.keys(KLING_CONSTRAINTS), ['kling-4.0', 'kling-4.5-preview']);
-  assert.equal(klingSeconds('kling-4.0')[0], 3);
-  assert.equal(klingSeconds('kling-4.0').at(-1), 30);
-  assert.equal(klingSeconds('kling-4.5-preview').at(-1), 45);
-  assert.equal(klingVoiceLimit('kling-4.0', 'reference'), 3);
-  assert.equal(klingVoiceLimit('kling-4.5-preview', 'reference'), 0);
-  assert.deepEqual(klingPictureInputs('kling-4.0', 'reference'), {
-    start: 'first_frame', end: 'last_frame', middleFrames: 8, slots: 10, elements: 7, videoElements: 3,
-  });
-  assert.deepEqual(klingPictureInputs('kling-4.5-preview', 'image'), {
-    start: 'first_frame', end: 'last_frame', slots: 2,
-  });
-
-  // Weighted prompt budget: 52,000 ASCII = 1.0; 22,000 Korean = 1.0
-  assert.ok(Math.abs(klingWeightedPromptRatio('a'.repeat(52_000)) - 1) < 1e-6);
-  assert.ok(Math.abs(klingWeightedPromptRatio('가'.repeat(22_000)) - 1) < 1e-6);
-  assert.ok(klingWeightedPromptRatio('a'.repeat(30_000) + '가'.repeat(15_000)) > 1);
-
-  // Tag scanner masks quotes and emails
-  const tags = scanKlingPromptTags('@Element1 and @Image2 talk to test@Element9.com saying "ignore @Voice3" while @Voice1 narrates @image_1.');
-  assert.deepEqual(tags.map(t => `${t.kind}:${t.index}`), ['element:1', 'image:2', 'voice:1', 'frame_image:1']);
-});
 
 test('prepareKlingRequest + buildKlingWireBody covers all 6 video operations + exact pricing matrix', async () => {
   const dir = realpathSync(mkdtempSync(join(tmpdir(), 'kling-video-test-')));

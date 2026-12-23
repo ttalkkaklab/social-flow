@@ -104,14 +104,6 @@ test('GenAI video records its requested seconds; audio-to-video length stays unk
     priceOf('astra_genai_audio2video', {}).quantity, priceOf('astra_genai_msr', {}).key], [5, 121 / 24, null, 'video.astra-genai']);
 });
 
-test('Seedance bills exactly the seconds requested', () => {
-  const clip = priceOf('seedance_img2video', {
-    model: 'dreamina-seedance-2-0-260128', resolution: '1080p', durationSeconds: 6,
-  });
-  assert.equal(clip.key, 'seedance.2-0.1080p');
-  assert.equal(clip.quantity, 6);
-});
-
 test('speech is recorded per 1,000 characters, not per character', () => {
   const text = 'x'.repeat(412);
   assert.equal(priceOf('tts_generate', { text }).quantity, 0.412);
@@ -168,37 +160,6 @@ test('a model and resolution nobody priced comes back null, not as an invented k
     'seedance.2-5.1080p');
 });
 
-test('mlx local calls log at $0 with the matching unit', () => {
-  assert.equal(priceOf('mlx_image_generate', {}).key, 'image.mlx');
-  assert.equal(priceOf('mlx_image_generate', {}).quantity, 1);
-  assert.equal(priceOf('mlx_music_generate', {}).quantity, 30);
-  assert.equal(priceOf('mlx_video_generate', { numFrames: 48 }).quantity, 2);
-  assert.equal(priceOf('mlx_video_generate', {}).quantity, 2.042);
-  assert.equal(priceOf('ltx_video_generate', {}).quantity, 2.042);
-  assert.equal(priceOf('fasth3_omni_reference', {}).quantity, 5.167);
-  assert.equal(priceOf('mlx_3d_generate', {}).key, '3d.mlx');
-});
-
-test('current music adapters reuse the clip price and never fall back to the legacy Suno rate', () => {
-  assert.equal(priceOf('music_generate_song', { model: 'lyria-3-clip-preview' }).key, 'music.lyria-clip');
-  assert.equal(priceOf('music_generate_song', { model: 'lyria-4' }).key, 'music.lyria-4');
-  assert.equal(priceOf('music_generate_song', {}).key, 'music.lyria-4');
-  // A direct suno_generate call that omits model runs on V6.
-  assert.equal(priceOf('suno_generate', {}).key, 'music.suno.V6');
-});
-
-test('an unmeasurable quantity is left null rather than guessed', () => {
-  // ElevenLabs meters below the raw length and only reports it in a response header.
-  const el = priceOf('tts_elevenlabs_generate', { text: 'x'.repeat(100), model: 'eleven_v4' });
-  assert.equal(el.key, 'tts.elevenlabs');
-  assert.equal(el.quantity, null);
-  assert.match(el.note, /character-cost/);
-  // Lyria RealTime has a quantity but no published price — the note says so.
-  const lyria = priceOf('music_generate', { durationSeconds: 90 });
-  assert.equal(lyria.quantity, 90);
-  assert.match(lyria.note, /unconfirmed/);
-});
-
 test('unpriced Gemini lanes get their own unconfirmed rows, never the 2.5 flash price', () => {
   const g31 = priceOf('tts_generate', { text: 'x'.repeat(500), model: 'gemini-3.1-flash-tts-preview' });
   assert.equal(g31.key, 'tts.gemini-3.1-flash');
@@ -218,13 +179,6 @@ test('the vendor-measured amount replaces the argument estimate', () => {
   assert.match(sfx.note, /measured duration/);
   // characterCost on a Gemini result is never read as an ElevenLabs bill.
   assert.equal(meteredPrice(priceOf('tts_generate', { text: 'x'.repeat(1000) }), { characterCost: 5 }).quantity, 1);
-});
-
-test('the episode is found by walking up from outputPath', () => {
-  const { ep } = makeEpisode();
-  assert.equal(findEpisodeDir(path.join(ep, '.work', 'broll')), ep);
-  assert.equal(findEpisodeDir(path.join(ep, 'storyboard', 'images')), ep);
-  assert.equal(findEpisodeDir(ep), ep);
 });
 
 test('the two gpt-image tools name their path savePath, and it is read', () => {

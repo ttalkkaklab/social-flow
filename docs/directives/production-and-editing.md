@@ -46,7 +46,7 @@ order and deliverables. See `skills/_shared/production-workflow.md`.
 
 The story tools enforce story order, cast readiness and the primary hook contract.
 `production_workflow` is an optional progress record:
-stages complete in any order and no other tool reads it. Image and video plans, storyboard
+stages complete in any order. Image and video plans, storyboard
 writes, Blender renders and assembly no longer wait for workflow stages, independent
 full-episode reviews or reviewed media. The current storyboard animatic is required at director handoff and before shot images. `storyboard_apply` protects board
 readability, story order and the primary hook. `storyboard_check` runs editorial checks on request.
@@ -109,8 +109,8 @@ PY
 
 `growth-plan.md` (the standing authorization) is in the scan — it's our prose, reread
 every tick. `growth-log.md` and `state.json` are not (past records, and they hold
-reviewer quotes). `CLAUDE.md` quotes the banned forms in this section, so it's normal
-for the scan to flag that passage.
+reviewer quotes). This section quotes the banned forms, so it's normal
+for the scan to flag it.
 
 The rule's source of truth is `skills/platform-guide/references/korean-style.md` §D8.
 Exceptions: `살아남는다` (a different verb), conditionals (`나뉜다면`), spoken past

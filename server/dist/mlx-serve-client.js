@@ -800,12 +800,6 @@ export async function executeMlxVideo(request, body, acceptsModel) {
         elapsedSeconds: Math.round((Date.now() - startedAt) / 1000),
     };
 }
-/** Compatibility entry point for the original LTX client. */
-export async function generateMlxVideo(request) {
-    if (videoExceedsMemory(request.width, request.height, request.numFrames))
-        return { success: false, error: videoMemoryMessage(request.width, request.height, request.numFrames) };
-    return executeMlxVideo(request, buildLtxVideoBody(request));
-}
 export async function generateMlx3d(request) {
     const health = await mlxHealth();
     if (!health.ok)

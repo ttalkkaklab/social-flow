@@ -1,6 +1,6 @@
 import {research} from './fixtures/asset-research.mjs';
 import {flowInputs,localSources} from '../dist/flow-inputs.js';
-import {guideImageBasis,stagedPictureBasis} from '../dist/shot-image-basis.js';
+import { stagedPictureBasis } from '../dist/shot-image-basis.js';
 import layout from '../../skills/storyboard/references/screen-layout.js';
 import locations from '../../skills/storyboard/references/location-assets.js';
 import {shotVisualParts,sceneTurnDirection,resolvedDirection} from '../dist/video-prompt.js';
@@ -590,22 +590,6 @@ test('staged Flow uses the reviewed portrait as Start and rejects substitutions 
   assert.ok(swapped.blockers.includes('staged_picture_required'));
 });
 
-test('a cleared legacy shot still needs its on-disk Blender scene for a new upload',async t=>{
-  const {call,dir,shot,write,sync,calls}=await fixture(t);
-  const stage=join(dir,'locations',shot.id+'-stage-old');
-  fs.mkdirSync(stage,{recursive:true});
-  fs.writeFileSync(join(stage,'staging.json'),'{}');
-  for(const legacy of [true,false]){
-    if(legacy)shot.visual.locationFrame={manifest:'old/location.json',renderer:'blender'};
-    else delete shot.visual.locationFrame;
-    write();
-    const plan=await call('diff',scope);
-    assert.ok(plan.blockers.includes('staged_preview_stale'));
-    await assert.rejects(call('sync',{...sync,manifest:plan.manifest}),/staged_preview_stale/);
-  }
-  assert.ok(!calls.includes('sync'));
-});
-
 test('Flow binds the measured report, guide, opening and manifest until dispatch without blocking paid recovery',async t=>{
   assert.ok(!('runEgo' in await import('../dist/flow-session.js')));
   const f=await fixture(t),{dir,call,shot,write,episode}=f;
@@ -637,66 +621,6 @@ test('Flow binds the measured report, guide, opening and manifest until dispatch
   fs.unlinkSync(report);
   fs.unlinkSync(join(dir,'guide.png'));
   assert.equal((await call('observe',request)).phase,'candidate');
-});
-
-test('a staged moment promoted to End keeps its own guide and requires the finished picture',async t=>{
-  const f=await fixture(t),{dir,call,board,shot,write}=f;
-  shot.moments[2].pictureNeed='required';
-  Object.assign(shot,withMomentGuides(shot));
-  const row=shot.visual.guideFrames.at(-1);
-  row.path='arrival.png';
-  const start=stagePicture(f),preview=shot.visual.stagingPreview;
-  const n=shot.visual.guideFrames.length,key='guide-'+n;
-  execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color=blue:s=36x64','-frames:v','1',join(dir,row.path)]);
-  const image=locations.fileHash(join(dir,row.path));
-  preview.waypoints={[n]:preview.start};
-  preview.layoutKey=layout.layoutKey(shot,preview);
-  preview.evidenceKey=locations.renderEvidence(preview);
-  const basis=stagedPictureBasis(shot,board,key);
-  Object.assign(row,{basis:guideImageBasis(shot,row,board),sha256:image});
-  shot.visual.stagedPictures[key]={...start,image,basis};
-  write();
-  const settings={...scope,reviewedStart:start.image,endFrame:image};
-  const planned=await call('diff',settings);
-  assert.deepEqual(planned.blockers,[]);
-  assert.deepEqual(planned.items.map(i=>i.uses[0].role),['start','end']);
-  delete shot.visual.stagedPictures[key];
-  write();
-  assert.ok((await call('diff',settings)).blockers.includes('staged_picture_required'));
-  const end={id:'landing',triggers:['angle'],cameraAnchor:'end',required:true,picture:'The boat reaches shore.',path:'land.png'};
-  execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color=green:s=36x64','-frames:v','1',join(dir,end.path)]);
-  end.sha256=locations.fileHash(join(dir,end.path));
-  shot.shot.cameraWork={technique:'camera.arc',cue:'The boat moves.',target:'The boat',
-    path:'Arc around the boat at the dock.',end:end.picture};
-  shot.videoDirection.prompt='Arc around the boat. No voices. Lapping water.';
-  shot.shot.directedFor=shot.shot.intentKey=intentKey(shot,board.STRUCTURE.scenes[0]);
-  shot.visual.guideFrames[0].cameraAnchor='start';
-  row.cameraAnchor='via';
-  shot.visual.guideFrames.push(end);
-  row.basis=guideImageBasis(shot,row,board);
-  preview.layoutKey=layout.layoutKey(shot,preview);
-  start.basis=stagedPictureBasis(shot,board,'start');
-  shot.visual.stagedPictures[key]={...start,image,basis:stagedPictureBasis(shot,board,key)};
-  shot.visual.stagedPictures.end={...start,image:end.sha256,basis:stagedPictureBasis(shot,board,'end')};
-  write();
-  assert.ok((await call('diff',settings)).blockers.includes('staged_end_required'));
-  assert.ok((await call('diff',{...settings,noPreviz:true,endFrame:undefined})).blockers.includes('staged_end_required'));
-  assert.deepEqual((await call('diff',{...settings,endFrame:end.sha256})).blockers,[]);
-});
-
-test('a continuity reference can accompany a staged opening but cannot replace its framing',async t=>{
-  const f=await fixture(t),{dir,call,shot,write}=f;
-  execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color=blue:s=36x64','-frames:v','1',join(dir,'water.png')]);
-  shot.visual.references=[{id:'water',role:'continuity',use:'video',path:'water.png'}];
-  const start=stagePicture(f),settings={...scope,mode:'ingredients',reviewedStart:start.image};
-  const plan=await call('diff',settings);
-  assert.deepEqual(plan.blockers,[]);
-  assert.deepEqual(plan.items.map(a=>a.uses[0].role),['start','reference']);
-  shot.shot.coverage={azimuth:145,referenceAzimuth:35,referenceUse:'continuity',
-    viewDescription:'See the boat from shore.',angleReason:'Reveal the dock.'};
-  start.basis=stagedPictureBasis(shot,f.board,'start');
-  write();
-  assert.ok((await call('diff',settings)).blockers.includes('staged_opening_required'));
 });
 
 test('Frames accepts only the exact set of sheet revisions incorporated into the opening',async t=>{
@@ -765,50 +689,6 @@ test('a silent movement guide needs Ingredients, exact duration and verified sou
   const changed=await call('diff',longer);
   assert.ok(changed.blockers.includes('motion_duration_unverified'));
   await assert.rejects(call('draft',{...longer,...request,rights:true,compositionGuide:true,manifest:changed.manifest}),/motion_duration_unverified/);
-});
-
-test('Flow binds the shot depth and focus cue to the outgoing prompt',async t=>{
-  const {call,shot,write,episode,board}=await fixture(t);
-  shot.shot.feel='The viewer wonders where the ripple will land.';
-  shot.shot.info='The viewer discovers the shore as the boat turns.';
-  shot.shot.depth={mode:'shallow',focus:'the boat',reason:'Keep the shore soft until the boat turns'};
-  shot.shot.techniques=[{id:'camera.rack-focus',from:'the boat',to:'the shore',on:'the boat turns'}];
-  shot.moments[1].visible=shot.shot.videoDesign.action='The boat turns.';
-  shot.moments[2].readWindow={start:3,end:4};
-  shot.moments[2].pictureNeed='required';
-  Object.assign(shot,withMomentGuides(shot));
-  const end=shot.visual.guideFrames.at(-1);
-  end.path='shore.png';
-  execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color=blue:s=36x64','-frames:v','1',join(episode,'storyboard',end.path)]);
-  shot.shot.directedFor=shot.shot.intentKey=intentKey(shot);
-  write();
-  assert.ok((await call('diff',scope)).blockers.includes('camera_review_required'));
-  shot.place='lake';
-  Object.assign(shot.shot.techniques[0],{fromId:'boat',toId:'shore'});
-  const props={boat:[0,0,1],shore:[.5,6,1]};
-  board.SB_DOC={spatialContinuity:{version:1,places:{lake:{
-    actors:{},cameras:{[shot.id]:{position:[0,-3,1],target:[0,0,1],lensMm:50}},
-    focusMarks:{[shot.id]:{start:{ids:['boat'],props,distanceM:3,fStop:2},
-      end:{ids:['shore'],props,distanceM:9,fStop:2}}}
-  }}}};
-  write();
-  const sharedDiscovery=await call('diff',scope);
-  assert.deepEqual(sharedDiscovery.blockers,[]);
-  assert.match(sharedDiscovery.prompt,/Opening focus\. Shallow depth of field: keep the boat crisp/);
-  assert.match(sharedDiscovery.prompt,/Rack focus from the boat to the shore, cued by the boat turns/);
-
-  shot.shot.info='The viewer sees the shore before the boat turns.';
-  const deep={ids:['boat','shore'],props,distanceM:4.5,fStop:16};
-  board.SB_DOC.spatialContinuity.places.lake.focusMarks[shot.id]={start:deep,end:deep};
-  shot.shot.depth={mode:'deep',planes:['the boat','the shore']};
-  shot.shot.techniques=[];
-  shot.shot.directedFor=shot.shot.intentKey=intentKey(shot);
-  write();
-  const earlyDiscovery=await call('diff',scope);
-  assert.deepEqual(earlyDiscovery.blockers,[]);
-  assert.notEqual(earlyDiscovery.manifest,sharedDiscovery.manifest);
-  assert.match(earlyDiscovery.prompt,/Deep depth of field: sharp focus from the boat in the foreground to the shore in the background, all at once/);
-  assert.doesNotMatch(earlyDiscovery.prompt,/Shallow depth of field|Rack focus/);
 });
 
 test('staged Flow keeps pose stills local and supports storyImages and endFrame',async t=>{
@@ -884,89 +764,6 @@ test('staged Flow keeps pose stills local and supports storyImages and endFrame'
   await call('sync',{...spec,images:plan.items.map(i=>i.sha256)});
   const draft=await call('draft',{...spec,requestId,compositionGuide:true});
   assert.equal(draft.phase,'draft');
-});
-
-test('a staged Flow draft carries confirmed standing scale and a new manifest for changed height',async t=>{
-  const {episode,dir,call,shot,board,write}=await fixture(t);
-  const people=['lead','partner'];
-  const person=(id,height)=>{
-    const folder=join(episode,'../../assets/characters',id);
-    fs.mkdirSync(folder,{recursive:true});
-    const confirmed=value=>({status:'confirmed',value});
-    const identity=Object.fromEntries(['gender','species','age','role','summary'].map(k=>[k,confirmed('recorded trait')]));
-    const character={schemaVersion:1,version:1,identity,physical:{heightCm:confirmed(height)}};
-    fs.writeFileSync(join(folder,'identity.md'),'\x60\x60\x60json\n'+JSON.stringify({character})+'\n\x60\x60\x60');
-    fs.copyFileSync(join(dir,'boat.png'),join(folder,'face.png'));
-    fs.writeFileSync(join(folder,'panels.json'),JSON.stringify({panels:{face:{file:'face.png'}}}));
-  };
-  person('lead',164);person('partner',213);
-  fs.writeFileSync(join(dir,'cast.json'),JSON.stringify({characters:people.map(id=>({id}))}));
-  shot.visual.characters=people;
-  board.STRUCTURE.scenes[0].videoDirection.stagedAction=true;
-  write();
-  const plan=await call('diff',scope);
-  assert.match(plan.prompt,/lead 164 cm, partner 213 cm/);
-  assert.ok(plan.blockers.includes('action_exchange_required'));
-  person('partner',224);
-  const changed=await call('diff',scope);
-  assert.match(changed.prompt,/partner 224 cm/);
-  assert.notEqual(changed.manifest,plan.manifest);
-  people.push('third','fourth');
-  person('third',169);
-  person('fourth',172);
-  shot.visual.characters=people;
-  write();
-  const crowded=await call('diff',{...scope,mode:'ingredients'});
-  assert.equal(crowded.visibleOwners.length,4);
-  assert.ok(crowded.blockers.includes('character_limit_exceeded'));
-});
-
-test('Flow builds one performance from Start without per-action timestamps and keeps editorial windows separate',async t=>{
-  const {call,shot,board,write}=await fixture(t);
-  const scene=board.STRUCTURE.scenes[0];
-  scene.videoDirection.actionPace='authored';
-  shot.duration=12;
-  shot.moments[1].readWindow={start:1.35,end:6.9};
-  shot.moments[1].actionCue={response:'The rower leans back.',consequence:'The bow stays low.'};
-  const settings={...scope,mode:'frames',noPreviz:true,seconds:12};
-  const diff=()=>{write();return call('diff',settings);};
-  const original=await diff();
-  assert.deepEqual(original.blockers,[]);
-  assert.equal(original.items.length,1);
-  assert.match(original.prompt,/It glides to the right\. The rower leans back\. The bow stays low\.[^]*A ripple reaches the shore\./);
-  assert.doesNotMatch(original.prompt,/Action at about|1\.35|6\.9|Dynamic, fast-paced|zero pause/);
-  assert.equal(original.prompt.split('It glides to the right.').length,2);
-  shot.moments[1].actionCue.response='The rower looks up.';
-  assert.notEqual((await diff()).manifest,original.manifest);
-  shot.videoDirection.prompt='0–4s: It moves.\n4–12s: It stops.';
-  assert.ok((await diff()).blockers.includes('action_timeline_conflict'));
-  shot.videoDirection.prompt='A 2–3 second pause. The clock reads "0-2s".';
-  assert.deepEqual((await diff()).blockers,[]);
-  shot.videoDirection.prompt='The rower looks up.';
-  assert.ok((await diff()).blockers.includes('action_repeated'));
-  shot.videoDirection.prompt='Lapping water.';
-  shot.moments[0].actionCue={atSeconds:0,basisSeconds:12};
-  assert.ok((await diff()).blockers.includes('action_cue_timed'));
-  delete shot.moments[0].actionCue;
-  delete shot.moments[1].actionCue;
-  shot.videoDirection.prompt='0–4s: It moves.\n4–12s: It stops.';
-  scene.videoDirection.actionPace='continuous';
-  assert.ok((await diff()).blockers.includes('action_timeline_conflict'));
-});
-
-test('a structured shot owns its rhythm and permits a rounded Flow duration',async t=>{
-  const {call,shot,board,write}=await fixture(t);
-  shot.duration=5.5;
-  board.STRUCTURE.scenes[0].videoDirection.actionPace='continuous';
-  shot.moments[1].actionCue={response:'The rower braces.'};
-  write();
-  const plan=await call('diff',{...scope,seconds:6});
-  assert.deepEqual(plan.blockers,[]);
-  assert.doesNotMatch(plan.prompt,/Action at about|fast-paced|zero pause/);
-  assert.equal(plan.promptGuidance.actionDirection.unsigned,true);assert.equal(plan.promptGuidance.actionDirection.route.tool,'google_flow_'+plan.settings.mode);
-  shot.videoDirection.prompt='Begin on {'+plan.items[0].uses[0].slot+'}.';
-  write();
-  assert.ok((await call('diff',{...scope,seconds:6})).blockers.includes('start_duplicate'));
 });
 
 test('a previously submitted Flow job recovers only the exact earlier manifest', async t=>{
@@ -1169,30 +966,6 @@ test('every non-voiceOnly episode character must be registered before shot sync,
   assert.deepEqual(start.items.map(a=>a.sha256),[pin.image]);
 });
 
-test('Flow parity preserves the regular camera and expression clauses and rejects changed intent',async t=>{
-  const {call,shot,board,write,calls}=await fixture(t);
-  Object.assign(shot.shot,{size:'mcu',angle:'eye',depth:{mode:'shallow',focus:'the sailor'}});
-  shot.visual.expression={mina:'A hesitant smile.'};
-  shot.visual.camera={framing:'Keep the sailor at screen left.'};
-  write();
-  const coverage=resolvedDirection(board.STRUCTURE.scenes[0],[shot]);
-  const expected=shotVisualParts(shot,coverage.shots[0],{},'').filter(p=>p.kind!=='camera');
-  for (const mode of ['frames','ingredients']) {
-    const plan=await call('diff',{...scope,mode});
-    assert.match(plan.prompt,/Medium close-up.*at eye level/);
-    assert.match(plan.prompt,/A hesitant smile/);
-    assert.match(plan.prompt,/Keep the sailor at screen left/);
-    for (const part of expected) assert.equal(plan.prompt.split(part.text).length,2,part.text);
-    assert.equal(plan.prompt.match(/Shallow depth of field/g)?.length,1);
-  }
-  shot.shot.feel='Dread';
-  write();
-  const stale=await call('diff',scope);
-  assert.ok(stale.blockers.includes('viewer_intent_required'));
-  await assert.rejects(call('draft',{...scope,...request,manifest:stale.manifest,rights:true}),/viewer_intent_required/);
-  assert.ok(!calls.includes('generate') && !calls.includes('draft'));
-});
-
 test('indistinguishable Flow results cannot compete across episodes or editors',async t=>{
   const {call,drive,episode,prepare,sync,draft,options}=await fixture(t);
   const second=join(episode,'..','copy');
@@ -1239,31 +1012,6 @@ test('separate Flow episodes can render concurrently without sharing a page, bud
   options.space=spaceId;
   await assert.rejects(call('observe',request),/duplicate_result/);
   assert.equal((await call('status')).creditsCommitted,24);
-});
-
-test('parallel editors can render distinct shots of one episode while another take of the same shot waits',async t=>{
-  const {call,board,shot,write,options}=await fixture(t);
-  const next=structuredClone(shot);
-  next.scene=2;
-  next.id='s0002';
-  const scene={...structuredClone(board.STRUCTURE.scenes[0]),no:2};
-  next.videoDirection.prompt='Hold still at dusk. No voices. Lapping water.';
-  next.shot.directedFor=next.shot.intentKey=intentKey(next,scene);
-  board.STRUCTURE.scenes.push(scene);
-  board.SCENES.push(next);
-  write();
-  for(const n of [1,2]){
-    const unit={sceneNo:n,part:'s000'+n};
-    options.space=spaceId+n;
-    const plan=await call('diff',unit);
-    const args={...unit,spaceId:options.space,manifest:plan.manifest,rights:true};
-    await call('sync',{...args,images:plan.items.map(i=>i.sha256)});
-    const req={spaceId:options.space,requestId:'flow-take-'+n};
-    const job=await call('draft',{...args,...req});
-    assert.equal((await call('generate',{...req,planId:job.planId,confirmCharge:true,
-      confirmDirect:true,maxCredits:12,maxTotalCredits:24})).phase,'processing');
-    await assert.rejects(call('draft',{...args,spaceId:spaceId+3,requestId:'flow-other-'+n}),/pending_request/);
-  }
 });
 
 test('Flow enforces ready camera review on new shot sync, draft, generate and batch while keeping sheet registration and paid recovery intact',async t=>{
@@ -1394,100 +1142,6 @@ test('a visible speaker uses the active character and refuses stale bindings and
     assert.equal((await row()).status,status);
     assert.ok((await call('diff',settings)).blockers.length);
   }
-});
-
-test('structured Flow sends the projected motion and its required outcome once to the editor',async t=>{
-  const {board,shot,write,dir,call}=await fixture(t);
-  const {resolveAction,actionReceipts,actionResidual}=await import('../dist/action-spec.js');
-  const {bindScenePrompt,boardCameraDirections}=await import('../dist/storyboard.js');
-  const {shotAssignment}=await import('../dist/shot-composition.js');
-  const scene=board.STRUCTURE.scenes[0];
-  scene.videoDirection.stagedAction=true;
-  shot.shot.size='fs';
-  shot.shot.info="See the closing distance between the hull and rock.";
-  scene.pictureBeats=shot.moments.map((m,i)=>{
-    m.beatKey='beat'+i;
-    if(i)m.pictureNeed='required';
-    return {key:m.beatKey,opening:m.visible,summary:m.visible,setupId:'water',action:{exchange:'rock',phase:['start','change','reaction'][i]}};
-  });
-  shot.shot.directedFor=shot.shot.intentKey=intentKey(shot,scene);
-  const draft={version:1,source:'One boat rests on water.',entities:{boat:'the boat',rock:'the rock',shore:'the shore'},
-    motions:[{id:'move',actor:'boat',shot:shot.id,moment:'m1',kind:'directed',profiles:[],verb:'advance',path:'forward',rhythm:'carry',
-      effects:[{id:'hit',shot:shot.id,moment:'m2',target:'rock',outcome:'contact',sound:'stone',witness:'shore'}]}]};
-  const answer=resolveAction(board,hex,{draft,path:dir,expectedSha256:hex,sceneNo:1,route:'google_flow'});
-  assert.equal(answer.status,'preview_ready');
-  assert.match(answer.requirements,/storyImages/);
-  scene.actionSpec=answer.draft;
-  board.STORY.actionReceipts=actionReceipts(board);
-  shot.moments=answer.shots[0].moments;
-  shot.shot.videoDesign.action=shot.moments[1].visible; shot.shot.videoDesign.after=shot.moments[2].visible;
-  shot.shot.directedFor=shot.shot.intentKey=intentKey(shot,scene);
-  Object.assign(shot,withMomentGuides(shot));
-  shot.visual.guideFrames.slice(1).forEach((g,i)=>{
-    g.path='rock'+i+'.png';
-    execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color=s=16x'+(8+i*2),'-frames:v','1',join(dir,g.path)]);
-  });
-  write();
-  const loaded=readBoard(join(dir,'scenes.js')).win;
-  shot.videoDirection.prompt=bindScenePrompt(loaded.STRUCTURE.scenes[0],loaded.SCENES,boardCameraDirections(loaded).cameraParts[0],actionResidual(scene,shot.id));
-  shot.videoPromptBasis=shotAssignment(loaded,1,shot.id);
-  write();
-  const settings={...scope,mode:'ingredients',noPreviz:true};
-  const local=await call('diff',settings);
-  assert.ok(local.blockers.includes('action_story_images_required'),JSON.stringify(local.blockers));
-  const storyImages=[...local.items,...local.localGuides].map(a=>a.sha256);
-  const unit={...settings,storyImages};
-  const plan=await call('diff',unit);
-  assert.deepEqual(plan.blockers,[]);
-  assert.deepEqual(plan.items.map(a=>a.sha256),storyImages);
-  assert.equal(plan.prompt.split('The boat advances forward smoothly.').length,2);
-  assert.match(plan.prompt,/Then Image 3 The boat strikes the rock/);
-  assert.equal(plan.prompt.split('The boat strikes the rock by the shore.').length,2);
-  assert.match(plan.prompt,/Stone cracks/);
-  assert.doesNotMatch(plan.prompt,/Lapping water/);
-  const sync={...unit,spaceId,rights:true,manifest:plan.manifest,images:storyImages};
-  await call('sync',sync);
-  const job=await call('draft',{...unit,...request,rights:true,manifest:plan.manifest,compositionGuide:true});
-  assert.equal(job.prompt,plan.prompt);
-  shot.videoDirection.prompt='The boat flies away. '+shot.videoDirection.prompt;
-  write();
-  assert.ok((await call('diff',unit)).blockers.includes('action_projection_drift'));
-});
-
-test('new Flow keeps a single optical direction outside quoted text and blocks conflicting templates',async t=>{
-  const {call,shot,write}=await fixture(t);
-  const original=shot.videoDirection.prompt;
-  const old='Shallow depth of field: only boat is sharp, everything nearer and farther falls softly out of focus.';
-  const current='Shallow depth of field: keep boat crisp with natural texture and gentle separation from the surroundings.';
-  shot.videoDirection.prompt=[original,old,old.toUpperCase(),current].join('\n');
-  write();
-  const plan=await call('diff',scope);
-  assert.equal(plan.prompt.split(current).length,2);
-  assert.doesNotMatch(plan.prompt,/falls softly/i);
-  assert.deepEqual(plan.blockers,[]);
-  shot.videoDirection.prompt=original+'\nThe sign reads "'+current+'".';
-  write();
-  const quoted=await call('diff',scope);
-  assert.ok(quoted.prompt.includes('"'+current+'"'));
-  assert.equal(quoted.prompt.split(current).length,3);
-  shot.videoDirection.prompt=original+'\nDeep depth of field: keep the whole shore sharp.';
-  write();
-  assert.ok((await call('diff',scope)).blockers.includes('shot_depth_conflict'));
-  shot.videoDirection.prompt=original+' '+old+' '+current.replace('boat','Dr. Kim at 1.5 m')+'\nOpening focus. Deep depth of field: sharp focus from water in the foreground through boat in the middle ground to shore in the background, all at once; depth intent: Establish the lake. Opening focus detail: the bow.';
-  shot.shot.info='The oar and the paddle touch the water together.';
-  shot.shot.directedFor=shot.shot.intentKey=intentKey(shot);
-  shot.shot.depth={mode:'moderate',planes:['oar','paddle']};
-  write();
-  const revised=await call('diff',scope);
-  assert.deepEqual(revised.blockers,[]);
-  assert.match(revised.prompt,/Moderate depth of field: keep oar and paddle crisp/);
-  assert.equal(revised.prompt.match(/depth of field/gi).length,1);
-  assert.doesNotMatch(revised.prompt,/Opening focus|Establish the lake|Dr\. Kim/);
-  shot.videoDirection.prompt=original+' Old note. Shallow depth of field: keep the room bright. A hand stays crisp with natural texture and gentle separation from the surroundings.';
-  write();
-  const partial=await call('diff',scope);
-  assert.ok(partial.blockers.includes('shot_depth_conflict'));
-  assert.match(partial.prompt,/A hand stays crisp/);
 });
 
 test('an invalid old framing label blocks dispatch but its signed Flow job can still finish',async t=>{

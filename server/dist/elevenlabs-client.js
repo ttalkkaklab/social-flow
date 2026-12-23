@@ -49,8 +49,6 @@ export const ELEVENLABS_OUTPUT_FORMATS = [
 ];
 /** Same spec as the Gemini lane (mono 24kHz 16-bit WAV) — the builder takes either without resampling. */
 export const DEFAULT_ELEVENLABS_OUTPUT_FORMAT = 'wav_24000';
-/** Pro tier and above (measured 403 `output_format_not_allowed` below that). mp3_44100_192 is Creator and above per the docs. */
-export const ELEVENLABS_PRO_ONLY_FORMATS = ['wav_44100'];
 export const ELEVENLABS_TEXT_NORMALIZATION = ['auto', 'on', 'off'];
 /** GET /v2/voices `category` values. */
 export const ELEVENLABS_VOICE_CATEGORIES = ['premade', 'cloned', 'generated', 'professional'];
@@ -119,10 +117,6 @@ const outputFields = {
 /** wav_* → .wav, mp3_* → .mp3. The extension is the builder's format hint, so it must tell the truth. */
 export function extensionForFormat(format) {
     return format.startsWith('wav_') ? '.wav' : '.mp3';
-}
-/** Sample rate encoded in the format name (wav_24000 → 24000, mp3_44100_128 → 44100). */
-export function sampleRateForFormat(format) {
-    return parseInt(format.split('_')[1], 10);
 }
 function checkFilenameMatchesFormat(value, ctx) {
     if (!value.filename)

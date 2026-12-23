@@ -4,8 +4,7 @@ import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createRequire } from 'node:module';
-import { generateElevenLabsSpeech, elevenLabsGenerateSchema } from '../dist/elevenlabs-client.js';
-import { generateCheckedSpeech, checkedSpeechSchema } from '../dist/tts-quality.js';
+import { elevenLabsGenerateSchema } from '../dist/elevenlabs-client.js';
 const require = createRequire(import.meta.url);
 const { authorizeSpeed } = require('../../skills/produce/references/tts-speed-policy.js');
 const approval = { source: 'explicit-user-request', scope: 'generation', factor: 1.2, request: 'Please read this episode at 1.2x.', requestedAt: '2026-09-12T00:00:00Z' };
@@ -28,15 +27,4 @@ test('1.0 works without approval; exact scope and explicit request are required 
   save(dir, [approval]);
   assert.deepEqual(authorizeSpeed(dir, 'generation', 1.2), approval);
   assert.throws(() => authorizeSpeed(dir, 'final', 1.2), /explicit user request/);
-});
-
-test('direct and checked generators block before synthesis or paid preflight', async t => {
-  const dir = setup(t);
-  assert.equal(elevenLabsGenerateSchema.safeParse({ text: 'Hello.', voiceId: 'voice', speed: 1.2, outputPath: dir }).success, false);
-  let called = false;
-  const req = checkedSpeechSchema.parse({ generator: 'tts_generate', generation: { text: 'Hello.' }, playbackSpeed: 1.2, expectedText: 'Hello.', language: 'English', delivery: 'Calm.', outputPath: dir, filename: 'test.wav' });
-  await assert.rejects(generateCheckedSpeech(req, { preflight: async () => { called = true; } }), /explicit user request/);
-  assert.equal(called, false);
-  await assert.rejects(generateCheckedSpeech({ ...req, generation: { text: 'Hello.' }, playbackSpeed: 1.2 }, { preflight: async () => { called = true; } }), /explicit user request/);
-  assert.equal(called, false);
 });

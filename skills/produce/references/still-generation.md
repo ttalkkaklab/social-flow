@@ -48,7 +48,7 @@ raw tools accept `imageContext`; configured production cannot bypass selection u
 a raw tool. The same service handles episode shots and workspace branding assets.
 The catalog and adapter contracts supersede historical model-capability claims in
 this recipe. Saved choice wins over the initial recommendations below except for the mandatory text-image rule above.
-GPT Image 2 supports preview transparency; mini accepts low input fidelity. MLX
+GPT Image 2 supports preview transparency. MLX
 editing, strength-based variation and alpha support differ by installed model family.
 Do not add unexposed options or infer model quality from a successful contract check.
 
@@ -61,24 +61,19 @@ missing tools, failed calls and unsupported edits do not authorize substitution.
 
 ### When the saved image selection uses the host
 
-The storyboard wrote `PRODUCTION.imageProvider` from the tool list of the CLI it ran in
-(storyboard §1): `"host"` where the CLI ships `image_gen` — Codex, Grok — and `"api"` on Claude
-Code or where the user chose the API lane for the episode. Under `"host"` the table below is
+`PRODUCTION.imageProvider` records the [saved image selection](../../storyboard/references/production-mode.md):
+`"host"` for the CLI's own image tool, otherwise `"api"`. Under `"host"` the table below is
 not consulted: slide art and legacy stills use the host tool with the
 approved `bgPrompt` resent verbatim, and the ledger line is `image.host` (subscription
 allowance, $0 — a quota is not a price). Two CLIs, two mechanics:
 
-- **Codex** — the built-in `image_gen` tool (OpenAI's image model, no `OPENAI_API_KEY`; the
-  API-side gpt-image renders Korean, and the first text frame here still gets its glyphs read
-  like on Grok). It saves under `$CODEX_HOME/generated_images/`; copy the picked file to
+- **Codex** — the built-in `image_gen` tool (no `OPENAI_API_KEY`). It saves under `$CODEX_HOME/generated_images/`; copy the picked file to
   `storyboard/images/scene-<n>.png`. A reference call (character panels, an end frame edited
   from the start frame) first shows the source with `view_image`, then edits it.
 - **Grok** — `image_gen` with `aspect_ratio` from the format (`9:16` shorts, `16:9` long-form)
   and `image_edit` for anything with a reference image (`image` takes an absolute path; the
   character panels go face first, then body). Both return the saved file's absolute path; copy
-  it to `storyboard/images/scene-<n>.png`. Hangul rendering is unmeasured on this tool: make a
-  text-bearing frame once and read the glyphs; a broken read is reported in `build-report.txt` and
-  the user is asked for an explicit exception before any other engine is billed — no silent switch.
+  it to `storyboard/images/scene-<n>.png`.
 
 A host call that fails, or a tool that is missing, is put to the user before any separately
 billed API call — a fallback nobody approved is money nobody approved.
@@ -112,7 +107,8 @@ every production mode. The miniature pack is attached only for cinematic-miniatu
 every other preset uses its own treatment and approved character references. In
 full_video use the approved look and world bible; physical subjects need no decorative person.
 
-Measured 2026-08-12 ([local image generation study](https://github.com/ttalkkaklab/social-flow/tree/1eabc4fb598b99135fe39a1a2be1f7dbe07fd5a9/docs/research/2026-08-12-local-image-generation)).
+Except for text-bearing images, the saved image model makes every still. This table applies only
+to legacy boards with no saved image model. Measured 2026-08-12 ([local image generation study](https://github.com/ttalkkaklab/social-flow/tree/1eabc4fb598b99135fe39a1a2be1f7dbe07fd5a9/docs/research/2026-08-12-local-image-generation)).
 
 | Still | Engine | Price | Why |
 |---|---|---|---|

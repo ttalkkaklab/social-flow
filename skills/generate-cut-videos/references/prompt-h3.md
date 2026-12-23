@@ -75,9 +75,9 @@ Where the other facts live:
 - The hosted adapter's parameters: `video_catalog {engine:"minimax", operation:"reference"}`, and its
   wire request and limits: [call reference: MiniMax](../../../docs/video-models.md#minimax-hosted-video-minimax-open-platform).
 - Sources for every upstream figure below, with the passages quoted:
-  [reference limits study](../../../docs/research/2026-11-25-reference-limits/index.html#h3).
+  [reference limits study](https://github.com/ttalkkaklab/social-flow/blob/7b274f7a8ab181293ea4ac8e270985a04a6fed5b/docs/research/2026-11-25-reference-limits/index.html).
 - 162 prompting techniques from vendor, host and community sources, each with its evidence and
-  where it meets the planner's rules: [H3 prompting study](../../../docs/research/2026-12-10-minimax-h3-prompting/README.md).
+  where it meets the planner's rules: [H3 prompting study](https://github.com/ttalkkaklab/social-flow/blob/7b274f7a8ab181293ea4ac8e270985a04a6fed5b/docs/research/2026-12-10-minimax-h3-prompting/README.md).
 
 ## Inside the limits
 
@@ -114,4 +114,4 @@ rendered on local FastH3 with two seeds per form, the six-section prompt said bo
 for word in both takes and the planner's prompt in one of two; both cut once and kept both
 faces. That was not enough under the rule written before the takes to change the compiler.
 The takes, transcripts and rule are in the
-[loop record](../../../docs/loops/037-model-prompt-guidance/h3-prompt-structure.md).
+[loop record](https://github.com/ttalkkaklab/social-flow/blob/7b274f7a8ab181293ea4ac8e270985a04a6fed5b/docs/loops/037-model-prompt-guidance/h3-prompt-structure.md).

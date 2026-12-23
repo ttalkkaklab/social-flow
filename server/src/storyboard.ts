@@ -5,7 +5,7 @@ import { readMusicMetadata } from './music-media.js';
 import { applyIntentSize } from './shot-size.js';
 import { landingSchema, checkContinuousPrompt, bindShotDraft, boundaryBeforeSchema, checkSourceCoverage, sourceSpeechSchema, checkShotRun, shotComposition, compositionPreview, momentIdsSchema, momentsSchema, withMomentGuides } from './shot-composition.js';
 import { backgroundAction } from './background-action.js';
-import { stagedPreview, stagedGuide, stagedPictureBasis, stagedPictureKey, pictureSlots, matchesStagedPicture, requiresStagedPicture, guideImageBasis, bystandersOf, imageDirections, sceneImageDirection, sceneRuleWords, pictureOpening, openingImageStale, startImageBasis, imageFramingStatus, productionEvents } from './shot-image-basis.js';
+import { stagedPreview, stagedGuide, stagedPictureBasis, stagedPictureKey, pictureSlots, matchesStagedPicture, requiresStagedPicture, guideImageBasis, bystandersOf, imageDirections, sceneImageDirection, sceneRuleWords, pictureOpening, openingImageStale, startImageBasis, imageFramingStatus } from './shot-image-basis.js';
 import { canonicalPath, replaceBoardFile, withinDirectory } from './routing-files.js';
 import { actionGuidesSchema, openingPositionsSchema, sceneDefaultsSchema, sceneVideoDirectionSchema, shotCameraWorkInputSchema, shotCameraWorkSchema, shotVideoDirectionSchema, shotTimelineSchema, transitionCueSchema, type SceneDefaults } from './msr-opening.js';
 import { readShotVideoTiming, sceneDurationFindings, sceneVideoTiming } from './video-routing.js';
@@ -190,7 +190,6 @@ export const techniqueSelectionSchema = z.array(z.object({
     ctx.addIssue({ code: z.ZodIssueCode.custom, message });
 });
 function nonEmptyTechniqueId() { return z.string().trim().min(1).describe('Stable id from storyboard_read techniqueCatalog'); }
-
 
 interface MotionThemeContract {
   THEMES: Record<string, unknown>;
@@ -5455,10 +5454,6 @@ function buildShotImageRequest(args: z.infer<typeof shotImageSchema> & { prompt:
 }
 
 export {imageCall};
-/** How many pictures the saved image model takes in one request. */
-export function imageInputLimit(directory: string, assetId: string): number {
-  return imageComposition(imageContext(directory, assetId).selection).max;
-}
 
 /** Keep the immutable host request beside its reserved output, without touching active frames. */
 export function deferShotImage(args: z.infer<typeof shotImageSchema>, request: ShotImageRequest): void {

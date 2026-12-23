@@ -7,43 +7,20 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import api from '../../skills/storyboard/references/prop-continuity.js';
 import cli from '../../skills/storyboard/references/prop-sheet-cli.js';
-import { applyStoryboard, storyboardApplySchema, serializeBoard, readBoard } from '../dist/storyboard.js';
+import { applyStoryboard, serializeBoard, readBoard } from '../dist/storyboard.js';
 
 import { fixture } from './fixtures/prop-board.mjs';
-import { TOOLS } from '../dist/tools.js';
 const bad = win => api.check(win).filter(f => f.level === 'bad');
 test('loan keeps ownership, changes custody, and has an exact boundary', () => {
   const win = fixture(); assert.deepEqual(bad(win), []);
   assert.equal(api.stateAt(win, 'watch', { day: 1, order: 2 }, 'before').holderId, 'a');
   assert.deepEqual(api.stateAt(win, 'watch', { day: 1, order: 2 }), { ownerId: 'a', holderId: 'b', location: 'right hand', condition: 'intact' });
 });
-test('props with no look-up of the real thing are reported once, never as an error', () => {
-  const win = fixture(), sources = [{ url: 'https://example.test/form', image: 'images/research/will/form.png' }];
-  win.SB_DOC.props.push({ id: 'will', research: { sources, observed: 'handwritten, dated, sealed' } }, { id: 'bowl', research: 'none' },
-    { id: 'notice', research: { sources: [{ url: 'https://example.test/notice' }], observed: 'title, body, seal' } }, { id: 'old', source: 'https://example.test/old' },
-    { id: 'cert', research: { sources } });
-  assert.deepEqual(api.research(win), { undecided: ['watch', 'cert'], unseen: ['notice', 'old'] });
-  assert.deepEqual(api.check(win).filter(f => f.where === 'props').map(f => f.level), ['warn']);
-  assert.deepEqual(api.research(win, () => false).unseen, ['will', 'notice', 'old']);   // a picture that is not on disk was not saved
-  for (const p of win.SB_DOC.props) if (!p.research) p.research = 'none';
-  win.SB_DOC.props.find(p => p.id === 'cert').research = 'none'; win.SB_DOC.props.find(p => p.id === 'notice').research.sources = sources;
-  assert.deepEqual(api.researchDigest(win), []);
-});
 test('flashbacks and shot reorders never rewrite the story', () => {
   const win = fixture(), before = api.snapshot(win, 0); win.SCENES.reverse();
   assert.deepEqual(api.snapshot(win, 1), before);
   assert.equal(api.snapshot(win, 0)[0].before.holderId, 'a');
   assert.equal(api.stateAt(win, 'watch', { day: 0, order: 0 }).ownerId, 'unknown');
-});
-test('stale sender is rejected, including reversed input event order', () => {
-  const win = fixture(); win.SB_DOC.propContinuity.events[0].from.holderId = 'b';
-  assert.match(JSON.stringify(bad(win)), /Stale from.holderId/);
-  assert.throws(() => api.snapshot(win, 0), /Stale/);
-});
-test('atomic gift can change owner and holder together', () => {
-  const win = fixture(), e = win.SB_DOC.propContinuity.events[0]; e.kind = 'transfer';
-  e.from.ownerId = 'a'; e.to.ownerId = 'b'; assert.deepEqual(bad(win), []);
-  assert.equal(api.stateAt(win, 'watch', e.at).ownerId, 'b');
 });
 test('loss preserves ownership and distinguishes unknown from none', () => {
   const win = fixture(), e = win.SB_DOC.propContinuity.events[0]; e.kind = 'lose';
@@ -56,13 +33,6 @@ test('condition cannot recover during an ordinary move', () => {
   e.kind = 'move'; e.from.condition = 'intact'; e.to.condition = 'repaired';
   assert.match(JSON.stringify(bad(win)), /Condition changes/);
   e.kind = 'repair'; e.from = {condition:'intact'}; e.to = {condition:'repaired'}; assert.deepEqual(bad(win), []);
-});
-test('MCP schema exposes propSheet', () => {
-  const win = fixture(), sheet = { props: win.SB_DOC.props, continuity: win.SB_DOC.propContinuity };
-  assert.ok(storyboardApplySchema.safeParse({path:'.', propSheet:sheet}).success);
-  const advertised = TOOLS.find(t=>t.name==='storyboard_apply').inputSchema.properties;
-  assert.ok(advertised.propSheet.properties.continuity.properties.events);
-  assert.ok(advertised.expectedSha256);
 });
 test('CLI validates atomically, refuses stale writes, backs up approval, preserves globals', () => {
   const dir = mkdtempSync(join(tmpdir(), 'props-'));

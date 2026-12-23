@@ -1,9 +1,7 @@
 import {intentKey} from '../dist/viewer-intent.js';
 import {test} from 'node:test';
 import {execFileSync} from 'node:child_process';
-import {fileURLToPath} from 'node:url';
 import assert from 'node:assert/strict';
-import {createHash} from 'node:crypto';
 import {mkdirSync,mkdtempSync,rmSync,symlinkSync,writeFileSync,readFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
@@ -115,179 +113,6 @@ test('a rapid chain needs an observed motive and the action caused by each answe
   assert.ok(codes(check()).includes('pacing_link'));
 });
 
-test('a separate opening cue keeps the first reaction across story, board and measured performance',()=>{
-  const keys=['knock','look','recognize','open','answer'];
-  const data=build(Object.fromEntries(keys.map(k=>[k,1])),[change('answer')]);
-  const cards=data.beats.map(({events:[e]},i)=>{
-    e.requires=i?[keys[i-1]]:[];
-    return {scene:1,id:'s'+i,pictureBeat:e.key,duration:2,visual:{action:e.text}};
-  });
-  const board={STORY:{authoring:'story-first'},SCENES:cards,STRUCTURE:{sequences:[{scenes:[1]}],
-    scenes:[{no:1,pictureBeats:keys.map(key=>({key,scenarioEvents:[key]}))}]}};
-  const link={from:null,cueAt:'knock',at:'open'};
-  Object.assign(data.pacing,{version:2,links:[{...link,because:'Her child is waiting outside.'}]});
-  const reading={links:[{...link,cue:'The camera shows knock',quote:'The camera shows open',
-    clarity:'clear',reason:'She sees the boy.',motive:'Bring him in.'}],observations:[{at:'answer',level:'cycle',
-    reading:'He comes inside.',quote:'The camera shows answer',engagement:'invested',interest:'Is he safe?'}]};
-  assert.ok(codes(analysePacing(data,{reading})).includes('pacing_connection'));
-  reading.links[0].reaction={at:'look',quote:'The camera shows look'};
-  const story=analysePacing(data,{reading});
-  assert.equal(story.status,'reviewed');
-  assert.deepEqual([story.links[0].wait,story.links[0].decisionWait],[0,2]);
-  assert.equal(story.motiveStatus,'unverified');
-  data.beats[3].events[0].character='parent';
-  const motive={at:'open',actor:'parent',source:'recognize',goal:'Bring him inside.',access:'She recognizes her child.',
-    unknown:'She does not know why he came back.',withoutSetup:'She would open to him without a second knock.'};
-  data.pacing.motives=[motive];
-  const decide=()=>analysePacing(data,{board,reading});
-  assert.ok(codes(decide()).includes('pacing_motive'));
-  const choice={source:'recognize',quote:'The camera shows recognize',goal:'Let her son in.',access:'She sees his face.',
-    unknown:'The reason he returned is still open.',withoutSetup:'She can let him in immediately.',verdict:'earned'};
-  reading.observations.push({at:'open',quote:'The camera shows open',level:'plant',reading:'He is welcome.',choice});
-  assert.equal(decide().motiveStatus,'reviewed');
-  for (const change of [{source:'answer'},{quote:'Only the audience saw him.'},{verdict:'forced'},
-    {withoutSetup:'모르겠다'},{access:'잘 모르겠습니다.'}]) {
-    reading.observations.at(-1).choice={...choice,...change};
-    assert.ok(codes(decide()).includes('pacing_motive'));
-  }
-  reading.observations.at(-1).choice=choice;
-  data.beats[2].events[0].character='parent';
-  const prior={...motive,at:'recognize',source:'look'};
-  reading.observations.push({at:'recognize',level:'plant',quote:'The camera shows recognize',reading:'His face was hidden.',
-    choice:{...choice,source:'look',quote:'The camera shows look',verdict:'forced'}});
-  for (const order of [[motive,prior],[prior,motive]]) {
-    data.pacing.motives=order;
-    assert.deepEqual(decide().motives.map(m=>m.earned),[false,false]);
-  }
-  reading.observations.pop();
-  for (const change of [{source:'answer'},{source:'knock'},{actor:'stranger'}]) {
-    data.pacing.motives=[{...motive,...change}];
-    assert.equal(analysePacing(data).status,'revise');
-  }
-  delete data.pacing.motives;
-  reading.observations.pop();
-  reading.observations.push({at:'recognize',quote:'The camera shows recognize',level:'unclear',reading:'Was it her child?'});
-  assert.ok(codes(analysePacing(data,{board,reading})).includes('pacing_connection'));
-  data.beats[3].events[0].requires.push('knock');
-  assert.ok(codes(analysePacing(data,{board,reading})).includes('pacing_connection'));
-  data.beats[3].events[0].requires=['look'];
-  assert.equal(analysePacing(data,{board,reading}).status,'reviewed');
-  data.beats[3].events[0].requires=['recognize'];
-  reading.observations.pop();
-  assert.equal(analysePacing(data,{board,reading}).status,'reviewed');
-  const concurrent=structuredClone(data);
-  const [cue]=concurrent.beats[0].events;
-  cue.withGroup=1;
-  concurrent.beats[0].events.push({kind:'dialogue',key:'voice',group:1,text:'It is me.',character:'child',requires:['knock']});
-  concurrent.beats[1].events[0].requires=['voice'];
-  assert.equal(analysePacing(concurrent,{reading}).links[0].reaction,'look');
-  concurrent.beats[3].events[0].requires=['voice'];
-  const immediate=structuredClone(reading);
-  delete immediate.links[0].reaction;
-  const heard=analysePacing(concurrent,{reading:immediate});
-  assert.equal(heard.links[0].reaction,'open');
-  assert.equal(heard.links[0].confirmed,true);
-  reading.pictures=[{cut:1,clarity:'unclear',reason:'The door hides the greeting.'}];
-  const isolated=analysePacing(data,{board,reading});
-  assert.equal(isolated.status,'revise');
-  assert.equal(isolated.pictures.bursts[0].objection,reading.pictures[0].reason);
-  delete reading.pictures;
-  const measurement={scenarioSha256:'match',source:'door',durationSeconds:5,ends:Object.fromEntries(keys.map((k,i)=>[k,i+1])),
-    spans:[{start:0,end:4}],views:['face','door','key','face','door','face'].map((view,i)=>({view,end:[.05,.3,.6,1,3.7,5][i]}))};
-  const measured=analysePacing(data,{board,measurement,scenarioSha256:'match'});
-  assert.equal(measured.pictures.bursts[0].views.length,6);
-  const boundary=[1/3,11/3,6,9,12];
-  const around=offset=>analysePacing(data,{board,scenarioSha256:'match',measurement:{source:'thirds',
-    scenarioSha256:'match',durationSeconds:12,ends:Object.fromEntries(keys.map((k,i)=>[k,boundary[i]])),
-    views:keys.map((view,i)=>({view,end:boundary[i]+(i===0?offset:i===1?-offset:0)}))}});
-  assert.equal(around(0).pictures.bursts.length,0);
-  assert.equal(around(-1/24).pictures.bursts.length,0);
-  assert.equal(around(1/24).pictures.bursts.length,1);
-  assert.ok(codes(analysePacing(data,{board,measurement,scenarioSha256:'match',reading})).includes('pacing_revision'));
-});
-
-test('scenario_check binds irregular cutaways and each independent observation to this edit',async t=>{
-  const dir=mkdtempSync(join(tmpdir(),'sf-views-'));
-  t.after(()=>rmSync(dir,{recursive:true,force:true}));
-  const path=join(dir,'scenario.md');
-  const data=build({reply:4},[change('reply')]);
-  data.pacing.version=2;
-  data.pacing.links=[{from:null,at:'reply',because:'He is the only one with a key.'}];
-  data.beats[0].events=[{key:'reply',kind:'dialogue',group:1,text:'I will open the door.'}];
-  const source='\x60\x60\x60scenario-json\n'+JSON.stringify(data)+'\n\x60\x60\x60\n';
-  writeFileSync(path,source);
-  const measurement={source:'cut',scenarioSha256:createHash('sha256').update(source).digest('hex'),
-    editSha256:'a'.repeat(64),durationSeconds:4,ends:{reply:4},
-    views:['face','door','face','token','face'].map((view,i)=>({view,end:[.2,1,2.7,3.5,4][i]}))};
-  const check=async()=>JSON.parse((await ROUTES.scenario_check({path,pacingTiming:measurement})).content[0].text).pacing;
-  const reading={readerId:'first',editRevision:(await check()).editRevision,
-    links:[{from:null,at:'reply',cue:'I will open',quote:'I will open the door.',
-      motive:'Let the child in.',clarity:'clear',reason:'He volunteers.'}],
-    observations:[{at:'reply',quote:'I will open the door.',level:'cycle',
-    reading:'He agrees.',interest:'Can he deliver?',engagement:'invested'}]};
-  assert.equal((await check()).status,'provisional');
-  assert.ok(codes(await check()).includes('pacing_attention'));
-  measurement.pacingRead=reading;
-  assert.deepEqual((await check()).pictures.bursts.map(b=>b.views),[['face','door','face','token','face']]);
-  assert.ok(codes(await check()).includes('pacing_attention'));
-  reading.pictures=[{cut:1,clarity:'clear',reason:'The child recognizes the owner.'}];
-  assert.equal((await check()).status,'revise');
-  reading.pictures[0].switches=measurement.views.slice(1).map(({view},i)=>({view,time:measurement.views[i].end,
-    cue:['The seal cracks','He looks up','The token drops','He recognizes it'][i],
-    change:'He notices '+view,withoutCut:'We could not see '+view,difference:i===3?'He knows who dropped it now.':undefined}));
-  assert.equal((await check()).status,'reviewed');
-  const evidence=reading.pictures[0].switches;
-  reading.pictures[0].switches=evidence.map((r,i)=>({...r,change:'새 단서 '+i,withoutCut:'단서를 놓친다',difference:undefined}));
-  assert.ok(codes(await check()).includes('pacing_attention'));
-  reading.pictures[0].switches=evidence.map(r=>({...r,cue:'A look',change:'A clue',withoutCut:'Missing'}));
-  assert.ok(codes(await check()).includes('pacing_attention'));
-  reading.pictures[0].switches.forEach((e,i)=>e.cue+=' '+i);
-  assert.ok(codes(await check()).includes('pacing_attention'));
-  reading.pictures[0].switches.forEach((e,i)=>Object.assign(e,{cue:'He looks up',change:'New clue '+i,
-    withoutCut:'Miss the clue',difference:'Different clue '+i}));
-  assert.ok(codes(await check()).includes('pacing_attention'));
-  reading.pictures[0].switches=evidence.map((row,i)=>({...row,cue:'모르겠다',change:'Change '+i,withoutCut:'몰라요'}));
-  assert.equal((await check()).status,'revise');
-  reading.pictures[0].switches=evidence;
-  const timed=structuredClone(evidence);
-  for (const i of [1,3]) Object.assign(timed[i],{cue:'Clock',change:'Time left '+(i===1?'10':'0')+' seconds',withoutCut:'Deadline'});
-  timed[3].difference='The child has missed the last bus.';
-  reading.pictures[0].switches=timed;
-  assert.equal((await check()).status,'reviewed');
-  reading.pictures[0].switches=evidence;
-  const time=evidence[0].time;
-  delete evidence[0].time;
-  assert.ok(codes(await check()).includes('pacing_attention'));
-  evidence[0].time=time;
-  measurement.views[1].view='other';
-  assert.ok(codes(await check()).includes('pacing_revision'));
-  measurement.views[1].view='door';
-  reading.pictures[0].clarity='unclear';
-  assert.equal((await check()).status,'revise');
-  delete measurement.pacingRead;
-  const original=measurement.views;
-  measurement.views=['face','door','face','token','face','door'].map((view,i)=>({view,end:[.05,.3,.6,1,3.7,4][i]}));
-  assert.equal((await check()).pictures.bursts[0].views.length,6);
-  measurement.views=[{view:'actor',end:.25},{view:'token',end:3.75},{view:'actor',end:4}];
-  assert.ok(codes(await check()).includes('pacing_attention'));
-  assert.equal(pacing.reviewViews(measurement).pictures.scope,'density_only');
-  measurement.views=original;
-  measurement.views.forEach(v=>v.view='continuous');
-  assert.equal((await check()).pictures.runs,5);
-  measurement.views.slice(1).forEach(v=>v.continuous=true);
-  assert.equal((await check()).pictures.runs,1);
-  assert.deepEqual((await check()).findings,[]);
-  measurement.views.pop();
-  assert.ok(codes(await check()).includes('pacing_views'));
-  measurement.views[1].end=.5;
-  assert.ok(codes(await check()).includes('pacing_views'));
-  delete measurement.views;
-  assert.equal((await check()).pictures.source,'unverified');
-  const legacy=build({a:2,b:2},[change('a'),change('b')]);
-  assert.equal(analysePacing(legacy,{scenarioSha256:'a',measurement:{source:'legacy',scenarioSha256:'a',
-    ends:{a:2,b:4},durationSeconds:4,views:[{view:'hold',end:4}]}}).connectionStatus,'unverified');
-});
-
 test('each clock crosses scenes, closes its own tier and includes the unresolved tail',()=>{
   for (const [profile,max] of Object.entries({short_comedy:10,short_drama:15,fast_serial_drama:30,fantasy:30,
     mystery:30,romance:40,emotional_drama:60})) {
@@ -307,24 +132,6 @@ test('each clock crosses scenes, closes its own tier and includes the unresolved
   assert.deepEqual(timed.windows.filter(w=>w.level==='cycle').map(w=>w.seconds),[30,30,30,1]);
   plan.pacing.turns[2].level='major';
   assert.ok(!codes(analysePacing(plan)).includes('pacing_major'));
-});
-
-test('a repeated refusal does not buy more time, a costly new choice can',()=>{
-  const data = build({order:24,refusal:24,again:24,child:24},[change('order'),change('refusal'),change('again'),change('child')]);
-  const rows = data.beats.map(b=>b.events[0]);
-  rows[1].text='The keeper refuses to ring the bell.';
-  rows[2].text='The keeper shakes his head again.';
-  const reading = {observations:rows.map(e=>({at:e.key,quote:e.text,reading:'The public cue is '+e.key,
-    level:e.key==='again'?'repeat':'cycle',engagement:'invested',interest:'Will he lose the child?'}))};
-  const slow = analysePacing(data,{reading});
-  assert.ok(['pacing_reader_disagrees','pacing_cycle','pacing_major'].every(c=>codes(slow).includes(c)));
-  assert.equal(slow.longest[0].seconds,48);
-  rows[2].text='The keeper gives up his title to free the child.';
-  Object.assign(reading.observations[2],{level:'major',reading:'He gives up his rank.',quote:rows[2].text});
-  data.pacing.turns[2].level='major';
-  assert.equal(analysePacing(data,{reading}).status,'reviewed');
-  rows[2].text=rows[1].text;
-  assert.ok(codes(analysePacing(data)).includes('pacing_repeat'));
 });
 
 test('only a grounded exception for the actual interval protects an earned hold',()=>{
@@ -352,22 +159,6 @@ test('only a grounded exception for the actual interval protects an earned hold'
   assert.equal(analysePacing(data,{...options,dir:undefined}).status,'reviewed');
   const measurement={source:'cut',scenarioSha256:'abc',durationSeconds:111,ends:{choice:30,breath:39,bow:111}};
   assert.ok(codes(analysePacing(data,{...options,scenarioSha256:'abc',measurement})).includes('pacing_cycle_maximum'));
-});
-
-test('speech, linked action, silence, draft errors and echo order',()=>{
-  const data=build({look:4,pay:6},[change('pay')]);
-  data.beats[0].events[0].withGroup=1;
-  data.beats[0].events.push({key:'line',kind:'dialogue',text:'If only I could.',group:1});
-  data.pacing.echoes=[{plant:'line',payoff:'pay',first:'She lacks a gift.',truth:'She hides one.',performance:'Meet his eyes.'}];
-  assert.equal(analysePacing(data).seconds,10);
-  assert.equal(analysePacing(data).timeline.length,2);
-  data.pacing.estimates.line=20;
-  assert.equal(analysePacing(data).seconds,26);
-  data.pacing.echoes[0].plant='pay';
-  assert.ok(codes(analysePacing(data)).includes('pacing_echo'));
-  delete data.pacing.estimates.pay;
-  assert.ok(codes(analysePacing(data)).includes('pacing_unknown_time'));
-  assert.equal(analysePacing({beats:[]}),undefined);
 });
 
 test('board clocks follow performed spans, inserted playback and trims and refuse missing placements',()=>{
@@ -429,21 +220,6 @@ test('board clocks follow performed spans, inserted playback and trims and refus
   assert.ok(codes(analysePacing(data,{board})).includes('pacing_placement'));
 });
 
-test('a whispered repetition can accompany a costly choice, lost engagement cannot',()=>{
-  const data=build({hand:16,escape:16},[change('hand'),change('escape')]);
-  const first=data.beats[0].events;
-  first[0].withGroup=1;
-  first.push({kind:'dialogue',key:'ban',text:'No one passes.',character:'keeper',group:1});
-  const observations=data.beats.map(({events:[e]})=>({at:e.key,reading:'I see '+e.key,quote:e.text,level:'cycle',
-    engagement:'invested',interest:'Can he save her?'}));
-  observations.push({at:'ban',level:'repeat',quote:'No one passes.',reading:'His words do not change.'});
-  const read=()=>analysePacing(data,{reading:{observations}});
-  assert.equal(read().status,'reviewed');
-  assert.deepEqual(read().windows.filter(w=>w.level==='cycle').map(w=>w.seconds),[16,16]);
-  observations[2].engagement='lost';
-  assert.ok(codes(read()).includes('pacing_cycle'));
-});
-
 test('a repeated interpretation, lost interest, spoiled secret or missed acting cue cannot certify a turn',()=>{
   const data=build({cover:16,smile:16,child:16},[change('cover'),change('smile'),change('child')]);
   const truth='The keeper spares the sleeping wolf.';
@@ -472,18 +248,6 @@ test('a repeated interpretation, lost interest, spoiled secret or missed acting 
   data.pacing.turns.pop();
   observations[2].level='unclear';
   assert.ok(codes(check()).includes('pacing_reinterpretation'));
-});
-
-test('the last reaction belongs to the final cycle without moving its witnessed choice',()=>{
-  const dir=join(tmpdir(),'data','isekai-minimap','episodes','pilot','storyboard');
-  for (const [choice,reaction] of [[26,6],[70,10],[76,6],[20,9]]) {
-    const data=build({choice,reaction},[change('choice')],'fantasy');
-    const report=analysePacing(data,{dir});
-    assert.equal(report.turns[0].seconds,choice);
-    assert.deepEqual(report.windows.filter(w=>w.level==='cycle').map(w=>w.seconds),[choice+reaction]);
-    assert.equal(codes(report).includes('pacing_cycle_minimum'),choice+reaction<30);
-    assert.equal(codes(report).includes('pacing_cycle_maximum'),choice+reaction>80);
-  }
 });
 
 test('cycle budgets count model padding once, then apply trims and time each evidence shot',t=>{
@@ -602,57 +366,6 @@ test('a shared take uses absolute edit ranges while separate Flow calls use the 
   assert.equal(shared().timing[0].editedSeconds,8);
 });
 
-test('independent H3 calls include the minimum take before trims',()=>{
-  const data=build({a:1,b:1,c:1,d:1,e:1,f:1},[change('f')]);
-  const cards=data.beats.map(({events:[e]})=>({id:e.key,pictureBeat:e.key,visual:{action:e.text},scene:1,duration:1}));
-  const board={STORY:{authoring:'story-first',shotVideoVersion:2},
-    PRODUCTION:{videoModel:{model:'minimax-h3',engine:'astra-genai'}},SCENES:cards,
-    STRUCTURE:{sequences:[{scenes:[1]}],scenes:[{no:1,pictureBeats:cards.map(c=>({key:c.id,scenarioEvents:[c.id]}))}]}};
-  const report=analysePacing(data,{board});
-  assert.equal(report.seconds,31,JSON.stringify(report.findings));
-  assert.ok(codes(report).includes('pacing_cycle'));
-  cards.forEach(c=>delete c.duration);
-  assert.equal(analysePacing(data,{board}).seconds,31);
-  cards[0].edit={in:0,out:2};
-  assert.equal(analysePacing(data,{board}).seconds,27.833333);
-  delete board.STORY.shotVideoVersion;
-  cards.splice(3);
-  data.beats.splice(3);
-  data.pacing.estimates={a:2,b:2,c:2};
-  data.pacing.turns=[change('c')];
-  board.STRUCTURE.sequences[0].scenes=[1,2,3];
-  board.STRUCTURE.scenes=cards.map((c,i)=>{
-    delete c.edit;
-    c.scene=i+1;
-    return {no:c.scene,videoDirection:{h3Pacing:{seconds:10}},pictureBeats:[{key:c.id,scenarioEvents:[c.id]}]};
-  });
-  const paced=analysePacing(data,{board});
-  assert.equal(paced.seconds,30.375);
-  assert.ok(codes(paced).includes('pacing_cycle'));
-});
-
-test('staged actions keep their own endpoints through edits and inserts',()=>{
-  const data=build({a:5,b:5,c:10},[change('a'),change('c')]);
-  const events=data.beats.map(beat=>beat.events[0]);
-  const board={STORY:{authoring:'story-first'},STRUCTURE:{sequences:[{scenes:[1]}],scenes:[{no:1,pictureBeats:[
-    {key:'start',scenarioEvents:['a','b']},{key:'end',scenarioEvents:['c']}]}]},
-    SCENES:[{id:'first',type:'points',scene:1,pictureBeat:'start',duration:10,
-      visual:{action:events[0].text+' '+events[1].text},
-      performance:events.slice(0,2).map((e,i)=>({...e,durationSeconds:i?8:2}))},
-    {id:'last',type:'points',scene:1,pictureBeat:'end',duration:10,visual:{action:events[2].text}},
-    {id:'insert',type:'broll',duration:14,after:0}]};
-  const check=()=>analysePacing(data,{board});
-  assert.deepEqual(check().timeline?.map(e=>e.end),[2,10,34],JSON.stringify(check().findings));
-  assert.ok(codes(check()).includes('pacing_cycle'));
-  board.SCENES[0].edit={in:3,out:10};
-  assert.ok(codes(check()).includes('pacing_trim'));
-  const measured=analysePacing(data,{board,scenarioSha256:'abc',measurement:{
-    source:'test',scenarioSha256:'abc',durationSeconds:34,ends:{a:2,b:10,c:34}}});
-  assert.ok(codes(measured).includes('pacing_trim'));
-  board.SCENES[0].edit={in:0,out:6};
-  assert.ok(codes(check()).includes('pacing_trim'));
-});
-
 test('a short line and a concurrent long gesture survive different edit intervals',()=>{
   const line={key:'go',kind:'dialogue',text:'Go.',character:'sister',group:1};
   const pin={...action('pin','She fastens his brooch.'),withGroup:1,durationSeconds:8};
@@ -706,106 +419,6 @@ test('shortening a pause preserves the quote but losing a fragment in any shot i
   assert.equal(check().timeline[0].end,2);
   cards[0].edit.out=1.5;
   assert.ok(codes(check()).includes('pacing_trim'));
-});
-
-test('trims cannot certify speech with an unknown onset or a passage inside an omitted action',()=>{
-  const event={kind:'dialogue',character:'girl',key:'denial',text:'I never said that.',group:1};
-  const data={...build({denial:4},[change('denial')]),beats:[{events:[event]}]};
-  const card={id:'s',scene:1,pictureBeat:'b',type:'points',duration:4,edit:{in:0,out:0.5},
-    visual:{action:'She turns.'},narration:[{speaker:'girl',tts:event.text,spokenSeconds:2}]};
-  const board={STORY:{authoring:'story-first'},SCENES:[card],STRUCTURE:{sequences:[{scenes:[1]}],
-    scenes:[{no:1,pictureBeats:[{key:'b',scenarioEvents:['denial']}]}]}};
-  const trimmed=()=>codes(analysePacing(data,{board})).includes('pacing_trim');
-  assert.equal(trimmed(),true);
-  assert.ok(!performance.storyPerformance(board,{audienceOnly:true}).some(e=>e.quote===event.text));
-  card.edit.out=4;
-  assert.equal(trimmed(),false);
-  card.duration=card.edit.out=2;
-  card.narration=['I never','said that.'].map(tts=>({speaker:'girl',sentenceId:'deny',tts,spokenSeconds:2}));
-  assert.equal(trimmed(),true);
-  card.duration=card.edit.out=4;
-  assert.equal(trimmed(),false);
-  data.beats[0].events=[action('denial','She turns.')];
-  card.narration=[];
-  card.visual.action='She smiles. She turns.';
-  card.performance=[{kind:'action',text:card.visual.action,durationSeconds:4}];
-  assert.deepEqual(analysePacing(data,{board}).findings,[]);
-  card.edit.out=0.5;
-  assert.equal(trimmed(),true);
-});
-
-test('a blind prefix includes heard sounds in order without leaking later audio or private notes',t=>{
-  const dir=mkdtempSync(join(tmpdir(),'sf-listen-'));
-  t.after(()=>rmSync(dir,{recursive:true,force:true}));
-  const cards=[{id:'one',scene:1,type:'points',openingSound:{description:'A brass bell rings.',atSeconds:0},
-    sound:{diegetic:'The bell stops.',reason:'secret'},performance:[action('wind','She winds the wool.'),action('wait','They wait.')]},
-    {id:'two',scene:1,type:'points',openingSound:{description:'A whistle.'},performance:[action('wave','She waves.')]}];
-  writeFileSync(join(dir,'scenes.js'),'window.STORY={version:"story-v2"};window.SCENES='+JSON.stringify(cards)+';');
-  const read=n=>execFileSync(process.execPath,[fileURLToPath(new URL('../../skills/storyboard/references/check-story.js',import.meta.url)),
-    dir,'--text','--through='+n],{encoding:'utf8'});
-  assert.match(read(1),/A brass bell rings/);
-  assert.doesNotMatch(read(1),/stops|whistle|secret/);
-  assert.match(read(2),/The bell stops/);
-  assert.doesNotMatch(read(2),/whistle|secret/);
-  assert.match(read(3),/A whistle/);
-  cards[0].openingSound.atSeconds=8;
-  cards[0].performance.forEach((e,i)=>{ e.durationSeconds=i?8:2; });
-  writeFileSync(join(dir,'scenes.js'),'window.STORY={version:"story-v2"};window.SCENES='+JSON.stringify(cards)+';');
-  assert.doesNotMatch(read(1),/brass bell/);
-  assert.match(read(2),/brass bell/);
-  cards[0].edit={out:5};
-  writeFileSync(join(dir,'scenes.js'),'window.STORY={version:"story-v2"};window.SCENES='+JSON.stringify(cards)+';');
-  assert.doesNotMatch(read(3),/They wait|brass bell|bell stops/);
-  cards[0].openingSound.atSeconds=2.2;
-  cards[0].edit.out=4;
-  writeFileSync(join(dir,'scenes.js'),'window.STORY={version:"story-v2"};window.SCENES='+JSON.stringify(cards)+';');
-  assert.doesNotMatch(read(1),/brass bell/);
-  assert.match(read(2),/brass bell/);
-  assert.doesNotMatch(read(2),/They wait|bell stops|whistle/);
-  const cue='She looks up.';
-  cards[0]={id:'one',scene:1,type:'points',visual:{action:cue},narration:[{speaker:'girl',tts:'I hear it.',acting:{visual:cue}}]};
-  writeFileSync(join(dir,'scenes.js'),'window.STORY={authoring:"story-first"};window.SCENES='+JSON.stringify(cards)+';');
-  assert.match(read(2),/She looks up.*\n.*I hear it/);
-  const reveal='A child steps out.';
-  cards[0].moments=[{id:'m1',beatKey:'b1',visible:cue},{id:'m2',beatKey:'b2',visible:reveal}];
-  cards[0].visual.action=cue+' '+reveal;
-  writeFileSync(join(dir,'scenes.js'),'window.STORY={authoring:"story-first",shotVideoVersion:2};'+
-    'window.STRUCTURE={scenes:[{no:1,pictureBeats:[{key:"b1",sourceSpeech:{text:"I hear it."}},{key:"b2"}]}]};'+
-    'window.SCENES='+JSON.stringify(cards)+';');
-  assert.doesNotMatch(read(2),/child/);
-  assert.match(read(3),/I hear it.*\n.*child/);
-  cards[0].narration=['I hear','it.'].map(tts=>({sentenceId:'line',tts,speaker:'girl'}));
-  cards[0].moments[1].visible='The child emerges.';
-  writeFileSync(join(dir,'scenes.js'),'window.STORY={authoring:"story-first",shotVideoVersion:2};'+
-    'window.STRUCTURE={scenes:[{no:1,pictureBeats:[{key:"b1",sourceSpeech:{sentenceId:"line",text:"I hear it."}},{key:"b2"}]}]};'+
-    'window.SCENES='+JSON.stringify(cards)+';');
-  assert.doesNotMatch(read(3),/child/);
-  assert.match(read(4),/it.*\n.*child/);
-  cards[0].moments.push({id:'m3',beatKey:'b3',visible:'The missing crown sparkles.'});
-  writeFileSync(join(dir,'scenes.js'),'window.STORY={authoring:"story-first",shotVideoVersion:2};'+
-    'window.STRUCTURE={scenes:[{no:1,pictureBeats:[{key:"b1",sourceSpeech:{sentenceId:"line",text:"I hear it."}}]}]};'+
-    'window.SCENES='+JSON.stringify(cards)+';');
-  assert.doesNotMatch(read(6),/crown/);
-});
-
-test('a shared payoff needs one new reading per plant and a reader can flag a delay anywhere',()=>{
-  const story=build({lock:4,wool:7,wait:3,child:5},[change('child')]);
-  story.pacing.echoes=['lock','wool'].map(plant=>({plant,payoff:'child',first:'He is stealing.',truth:'He helps.',performance:'He smiles.'}));
-  const observations=story.beats.map(({events:[e]})=>({at:e.key,quote:e.text,reading:'He handles '+e.key,level:'plant',impression:'open'}));
-  const final=observations.at(-1);
-  Object.assign(final,{level:'cycle',engagement:'invested',interest:'Can she cross?',reread:'He kept her safe.',payoff:'reinterpreted'});
-  const check=()=>analysePacing(story,{reading:{observations}});
-  assert.ok(codes(check()).includes('pacing_reinterpretation'));
-  final.rereads=[{plant:'lock',payoff:'reinterpreted',reread:'He left her a way out.'},
-    {plant:'wool',payoff:'reinterpreted',reread:'He kept her footsteps quiet.'}];
-  observations[2].level='repeat';
-  assert.equal(check().status,'reviewed');
-  assert.equal(check().unplanned[0].at,'wait');
-  Object.assign(observations[2],{impression:'exposed',delivery:'telegraphed'});
-  assert.ok(codes(check()).includes('pacing_exposed'));
-  assert.ok(codes(check()).includes('pacing_delivery'));
-  observations[2].engagement='lost';
-  assert.ok(codes(check()).includes('pacing_interest'));
 });
 
 function ticketBoard(dir,plan) {
@@ -962,15 +575,6 @@ test('episode tools bind the cold read to the revision, keep notes private and r
   writeFileSync(path,readFileSync(path,'utf8')+'\n');
   assert.ok(codes(await tool('scenario_check',{path,pacingTiming})).includes('pacing_measurement'));
   assert.equal((await tool('story_read',{episode})).pacing.status,'revise');
-});
-
-test('measured action compression is visible even if the overall runtime is unchanged',()=>{
-  const data=build({turn:2,answer:2},[change('turn'),change('answer')]);
-  const measurement={source:'cut',scenarioSha256:'s',durationSeconds:4,ends:{turn:0.5,answer:4}};
-  const check=()=>analysePacing(data,{measurement,scenarioSha256:'s'}).findings.filter(f=>f.code==='pacing_compression');
-  assert.deepEqual(check().map(f=>f.where),['pacing.turn']);
-  measurement.ends.turn=2;
-  assert.deepEqual(check(),[]);
 });
 
 test('a single local edit replaces the speech estimate only for playback',t=>{

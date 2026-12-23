@@ -33,7 +33,6 @@ export const characterManageSchema = z.object({
   heightCm: z.union([z.number().positive().finite(), pending]),
   fields: z.record(z.string(), z.record(z.string(), field)).optional(),
 }).strict();
-export type CharacterManageInput = z.infer<typeof characterManageSchema>;
 
 const toField = (value: unknown): Field => value !== null && typeof value === 'object' && !Array.isArray(value)
   ? { ...(value as { status: Field['status']; reason: string }), value: null }

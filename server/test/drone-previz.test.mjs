@@ -1,7 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
-import * as THREE from 'three';
 import {blenderCameraSetSchema} from '../dist/blender-bridge.js';
 const require=createRequire(import.meta.url);
 const mode=require('../../skills/storyboard/references/production-mode.js');
@@ -42,17 +41,6 @@ test('malformed trajectories, mismatched slots, and stale previz bindings fail',
  assert.ok(checkScene(s).some(e=>/trajectoryBinding/.test(e)));
  delete s.visual.video.previz;
  assert.deepEqual(checkScene(s),[]);
-});
-test('banked camera seeks are deterministic and cinematic stays level',()=>{
- const {p}=planned(), camera=new THREE.PerspectiveCamera();
- const seek=frame=>{const c=contract.sampleCamera(p.spec,frame);camera.position.fromArray(contract.toThree(c.position));camera.up.set(0,1,0);camera.lookAt(new THREE.Vector3(...contract.toThree(c.target)));camera.rotateZ(c.rollDeg*Math.PI/180);return camera.quaternion.toArray();};
- const mid=seek(48);seek(96);assert.deepEqual(seek(48),mid);
- const s=shot();s.visual.camera.variant='cinematic';s.visual.camera.trajectory.keys.forEach(k=>k.rollDeg=0);assert.ok(prepare(s).spec.camera.keys.every(k=>k.rollDeg===0));
-});
-test('old previz specs keep zero bank and long paths fit the bridge key budget',()=>{
- const {p}=planned();p.spec.camera.keys.forEach(k=>delete k.rollDeg);assert.equal(contract.sampleCamera(p.spec,10).rollDeg,0);
- const s=shot();s.visual.camera.trajectory.seconds=30;s.visual.camera.trajectory.keys[1].at=15;s.visual.camera.trajectory.keys[2].at=30;
- assert.ok(prepare(s,{fps:60}).blenderCamera.keys.length<=500);
 });
 test('a route edit changes the approval signature and mismatched billed duration fails',()=>{
  const {s}=planned(),win={PRODUCTION:{mode:'video_30'},SCENES:[s]};

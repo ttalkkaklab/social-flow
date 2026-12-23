@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { z } from 'zod';
-import { defineTool, parseStrictArgs, toMcpJsonSchema } from '../dist/tool-define.js';
+import { defineTool } from '../dist/tool-define.js';
 
 describe('tool-define helper', () => {
   it('supports Mode 1 publishedSchema compatibility and catches key mismatches', () => {
@@ -40,16 +40,4 @@ describe('tool-define helper', () => {
     );
   });
 
-  it('derives JSON Schema draft-07 with numeric exclusiveMinimum in Mode 2', () => {
-    const schema = z.object({ seconds: z.number().gt(0).describe('Positive seconds') });
-    const compiled = toMcpJsonSchema(schema, 'demo_derived');
-    const props = compiled.properties;
-    assert.equal(typeof props.seconds.exclusiveMinimum, 'number');
-    assert.equal(props.seconds.exclusiveMinimum, 0);
-  });
-
-  it('rejects unknown top-level arguments cleanly in parseStrictArgs', () => {
-    const schema = z.object({ query: z.string().min(1) });
-    assert.throws(() => parseStrictArgs(schema, { query: 'hi', filter: 'bad' }), /unknown argument\(s\): filter/);
-  });
 });

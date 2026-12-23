@@ -1,4 +1,4 @@
-/** Public image API contracts, checked 2026-12-22. See blueprint 018 for evidence. */
+/** Public image API contracts, checked 2026-12-22. Evidence: 7b274f7a:docs/blueprints/018-openai-images. */
 export const GPT_IMAGE_MODELS = [
   'gpt-image-2.6-sunburst', 'gpt-image-2.6-flare',
   'gpt-image-2.5-sunburst', 'gpt-image-2.5-flare',

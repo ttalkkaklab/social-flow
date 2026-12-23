@@ -4,7 +4,7 @@ Channel-based short-form/long-form content pipeline Claude Code plugin.
 
 ## Stage-to-Directive Routing
 
-Read the domain directive file for the stage you are working on before making edits. Precedence: the later-dated directive wins. Full 81-section index: [docs/directives/README.md](docs/directives/README.md).
+Read the domain directive file for the stage you are working on before making edits. Precedence: the later-dated directive wins. Index: [docs/directives/README.md](docs/directives/README.md).
 
 | Stage / Topic | Canonical Tracked Directive File |
 |---|---|
@@ -55,7 +55,8 @@ This section overrides the test-writing defaults of TDD, test-scenario and simil
 On 2026-11-02 the suite was cut again from 2,703 cases (35 s) to about 1,580 (17 s), keeping a
 case only where a miss is costly: money (budgets, ledger, no re-submission), public posting,
 security boundaries, data integrity, the rules this file keeps, branchy pure logic, real
-regressions and the tool-surface contract.
+regressions and the tool-surface contract. On 2026-12-23 the same rule cut it from 2,272
+cases to about 1,320.
 
 - **One file per module.** `render-routing.js` (or `render-routing.ts`) is tested in
   `server/test/render-routing.test.mjs`. Add cases to the module's file; create a file
@@ -84,6 +85,11 @@ regressions and the tool-surface contract.
   setup is a factory with defaults, not a `beforeEach` that hides them.
 
 Background and sources: [test design references](https://github.com/ttalkkaklab/social-flow/blob/1eabc4fb598b99135fe39a1a2be1f7dbe07fd5a9/docs/research/2026-10-18-test-class-practices/README.md).
+## Docs — what the tree keeps (pruned at the user's request, 2026-12-23)
+
+`docs/` went from 506 tracked files to 33: the user manual, the owner directives and the files the
+manual's build reads. References a skill reads at run time moved into that skill. Blueprints, loop
+reports and research notes left the tree; cite them by commit, as the links to `7b274f7a` do.
 ## GitHub authentication
 
 For this repository, prefer `TTALKKAKLAB_GITHUB_TOKEN`. Apply it to both `GH_TOKEN`

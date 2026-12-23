@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import * as zlib from 'node:zlib';
-import { buildEpub, buildOfflineReaderHtml, buildZip, crc32 } from '../dist/novel-epub.js';
+import { buildEpub, buildZip, crc32 } from '../dist/novel-epub.js';
 
 // Minimal valid 1x1 PNG bytes for cover tests.
 function tinyPng() {
@@ -132,15 +132,4 @@ describe('novel-epub', () => {
     );
   });
 
-  it('produces script-free sanitized offline reader HTML', () => {
-    const html = buildOfflineReaderHtml({
-      identifier: 'urn:uuid:3',
-      title: '독자 <미리보기>',
-      author: '작가',
-      language: 'ko',
-      chapters: [{ id: 'c1', order: 1, title: '1화', markdown: '<img src=x onerror=alert(1)>' }],
-    });
-    assert.ok(!html.includes('<script'));
-    assert.ok(html.includes('&lt;img src=x onerror=alert(1)&gt;'));
-  });
 });

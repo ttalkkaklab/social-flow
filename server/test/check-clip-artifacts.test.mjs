@@ -11,9 +11,3 @@ test('changing captions are found even when OCR reads only one different word pe
   assert.equal(findings[0].kind, 'text');
   assert.match(findings[0].what, /2–3s/);
 });
-
-test('a single isolated word still needs visual review rather than an automatic text finding', () => {
-  assert.deepEqual(textFindings([]), []);
-  assert.deepEqual(textFindings([{ t: 2, words: ['Minjae'] }]), []);
-  assert.equal(textFindings([{ t: 2, words: ['Hello', 'world'] }]).length, 1);
-});

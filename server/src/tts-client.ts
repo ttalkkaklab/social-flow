@@ -247,7 +247,6 @@ export const ttsMultiSpeakerSchema = z.object({
 
 export type TtsGenerateRequest = z.infer<typeof ttsGenerateSchema>;
 export type TtsMultiSpeakerRequest = z.infer<typeof ttsMultiSpeakerSchema>;
-export type SpeakerConfig = z.infer<typeof speakerSchema>;
 
 /**
  * Speech synthesis response.
@@ -660,7 +659,6 @@ async function generateGemini38SpeechImpl(request: Gemini38TtsRequest): Promise<
     return { success: false, error: errorMessage };
   }
 }
-
 
 /** All entrypoints validate before credentials, file creation or a paid submission. */
 export async function generateSpeech(request: TtsGenerateRequest): Promise<TtsResponse> {

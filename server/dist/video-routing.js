@@ -2660,11 +2660,11 @@ function buildVideoPlan(input, { context, tool, sceneTool }, persist, fitStep = 
             throw new Error('prompt_too_long: a prompt takes at most 32000 characters');
     }
     if (tool === 'astra_genai_msr' && (!lines.length || lines.some(line => line.delivery === 'voiceover')))
-        throw new Error('msr_speech_route: silent and voiceover/inner-thought shots use image2video with external timed TTS for voiceover; split mixed deliveries first');
+        throw new Error('msr_speech_route: MSR performs dialogue only. Use image2video for a silent shot, and a route with a native soundtrack for narration or an inner thought');
     const allDeliveriesNative = Boolean(tool && nativeAllDeliveries(tool, selection.model));
     // One render carries either a native performance or an external voiceover track, so a cut that mixes them is split first.
     if (!allDeliveriesNative && (scene || sceneTool) && lines.some(l => l.delivery === 'voiceover') && lines.some(l => l.delivery !== 'voiceover'))
-        throw new Error('scene_video_mixed_delivery: keep voiceover on its external track and separate it from native dialogue');
+        throw new Error('scene_video_mixed_delivery: this route cannot perform narration or an inner thought next to spoken dialogue. Choose a route with a native soundtrack for every line, or split the shot');
     // A silent hosted reference call uses its subject pictures without any voice sample.
     if (tool && VENDOR_REFERENCE_TOOLS.includes(tool) && lines.some(line => line.delivery === 'voiceover'))
         throw new Error(`reference_speech_route: ${tool} cannot bind a voiceover to a visible speaker`);

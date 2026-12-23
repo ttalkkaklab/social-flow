@@ -1,9 +1,9 @@
 # Per-episode cost ledger — one file per episode
 
-**Nothing is billed before the storyboard is approved** (owner directive 2026-09-04).
-The storyboard plans every still, slide art and clip and calls nothing; produce
-makes the calls — the cover background at §1.5, the slide arts at §3.6, the clips
-at §3 — so the ledger opens empty and produce writes every line in it.
+`shot_image` bills each picture shot's start image before produce starts (production order,
+2026-10-31). The server records every generation call in `.work/events.jsonl`, not here, so
+compare the two with `events-to-tally.js` before reading a total or checking a cap. It lists
+GPT Image and ASTRA GenAI image calls as unpriced; record those from their receipts.
 
 The ledger still lives **in the topic directory** rather than in the session,
 because produce often runs days later in a different session than the storyboard,
@@ -20,8 +20,7 @@ data/<channel>/episodes/<topic>/output/video/cost-report.txt  ← the tally resu
 
 **Three files, three jobs — they never overwrite each other.** `cost-tally.tsv` is the only
 record of money actually spent. `cost-forecast.tsv` is what approving the storyboard would
-commit — stills, slide arts and generated-video slots, which since 2026-09-04 is the whole
-bill rather than the part of it that had not been paid yet. `cost-estimate.tsv` belongs to the unattended
+commit — stills, slide arts and generated-video slots. `cost-estimate.tsv` belongs to the unattended
 loop's cap check and covers the whole episode. cost-preview.js reads the first and writes the
 second; it never touches the third.
 
@@ -60,9 +59,7 @@ music.lyria-clip	1	produce: BGM 30s
   there and the report stops.
 - **Prefix the memo with the skill that made the call.** The report table then
   separates the stages without adding a column (add a column and the format
-  diverges from what autoproduce writes). Since 2026-09-04 every line on the
-  attended path says `produce:` — the storyboard generates nothing — and
-  `storyboard:` lines survive only in episodes older than that.
+  diverges from what autoproduce writes).
 - **Log discards too.** Images regenerated after the produce §1.5 image check, clips
   redrawn because you didn't like them, TTS rerun after failing the length
   check — they don't reach the deliverable, but they do get billed.
@@ -152,11 +149,9 @@ tally stays the record and the events are the check on it.
 
 ## Before the money goes out — the approval-screen preview
 
-The ledger answers "what did this cost". The person at storyboard §7 is asking a different
-question: **"what does saying yes cost me?"** Nothing has been billed by then and every line —
-the stills as much as the video slots — is still free to delete, so the answer is the whole
-projection. One script puts it on the approval screen next to whatever the ledger holds (which
-on a new episode is nothing).
+The ledger answers "what did this cost". The person approving the spend is asking a different
+question: **"what does saying yes cost me?"** One script prints the projection next to whatever
+the ledger already holds.
 
 ```bash
 REF=${CLAUDE_PLUGIN_ROOT}/skills/autoproduce/references

@@ -76,8 +76,8 @@ be reported as a corrected picture. Mark uninspected motion and sound unverified
 Input: ask an author agent to storyboard a new episode with two people, a handed-over cup
 and a single room; do not separately ask for HTML or sheets.
 Pass evidence: the user sees the scenario before detailed scene/shot writing; no unsolicited
-approval pause. Character identities/shared sheets, canonical prop sheet and room sheet
-exist before shot design. Final delivery links the bundled HTML and actual `--check` result.
+approval pause. Character identities/shared sheets exist before shot design, and the
+canonical prop sheet and room sheet before the shot images. Final delivery links the bundled HTML and actual `--check` result.
 The prop and location sections show the cup/room and shot links with missing media pending.
 Repeat with an explicit scenario-approval request: the author waits before detailed work.
 Repeat with an explicit text-only request: the author delivers text and applicable sheet

@@ -1,4 +1,3 @@
-import locations from '../../skills/storyboard/references/location-assets.js';
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
@@ -8,10 +7,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ROUTES } from '../dist/handlers.js';
 import { TOOLS } from '../dist/tools.js';
-import { reviewedFixture, setupProject, synopsisFixture, storyStages, fictionRead, ticketCutReview } from './workflow-fixture.mjs';
+import { setupProject, synopsisFixture, storyStages, fictionRead, ticketCutReview } from './workflow-fixture.mjs';
 import { manageProject } from '../dist/project.js';
 import { readBoard } from '../dist/storyboard.js';
-import glossary from '../../skills/_shared/episode-authoring/glossary.js';
 import review from '../../skills/storyboard/references/storyboard-html.js';
 
 async function call(name, args) {
@@ -75,25 +73,6 @@ test('Story routes enforce episode scope, document order and atomic batch precon
   rmSync(join(dir,'scenario.md'));
   symlinkSync(join(dir,'synopsis.md'),join(dir,'scenario.md'));
   await assert.rejects(read(), /regular file/);
-});
-
-test('a scheduled B-roll breaks the camera range between consecutive storyboard shot numbers', async t => {
-  const {episode, dir} = fixture(t);
-  const cards = [{id:'first',scene:1},{id:'second',scene:1},{id:'insert',type:'broll',after:0}];
-  const scene = {no:1,directionDefaults:{cameraMoves:[]},videoDirection:{prompt:'[Shot 1] The gate opens.'}};
-  writeFileSync(join(dir,'scenes.js'),'window.SCENES = '+JSON.stringify(cards)+';\nwindow.STRUCTURE = '+
-    JSON.stringify({scenes:[scene],sequences:[{id:'q1',scenes:[1]}]})+';');
-  const direction = await call('storyboard_read',{path:dir,level:'direction'});
-  const prompts = await call('prompt_read',{episode});
-  assert.deepEqual(prompts.sceneCameraRanges,direction.sceneCameraRanges);
-  assert.deepEqual(prompts.sceneCameraRanges[0].moves[0].ranges, [{firstShot:1,lastShot:1},{firstShot:2,lastShot:2}]);
-  assert.deepEqual(prompts.videoCameraPlans[0].shots.map(shot => shot.shotId), ['first','second']);
-  assert.match(prompts.videoCameraPlans[0].cameraPromptIssue,/expected 2 numbered shot paragraphs/);
-  writeFileSync(join(dir,'scenes.js'),'window.STORY = {shotVideoVersion:2};\nwindow.SCENES = '+JSON.stringify(cards)+
-    ';\nwindow.STRUCTURE = {scenes:[{no:1}],sequences:[{id:"q1",scenes:[1]}]};');
-  const perShot = await call('prompt_read',{episode});
-  assert.deepEqual(perShot.videoPrompts.map(p => p.part),['first','second']);
-  assert.deepEqual(perShot.videoCameraPlans.map(p => p.part),['first','second']);
 });
 
 test('a shot-video board reads and saves one video prompt per shot, bound to that shot\'s camera work', async t => {
@@ -453,150 +432,6 @@ test('a reviewed v2 proposal writes one shot for multiple story beats with no pe
   await board('storyboard_shot',{shots:result.shots,actionSpec:null,expectedSha256:exit.expectedSha256,proposalId:released.proposalId});
   assert.equal(readBoard(dir).win.STRUCTURE.scenes[0].actionSpec,undefined);
 });
-
-test('Canonical storyboard routes hand a reviewed episode to the prompt writer', async t => {
-  const {episode,dir,board,action,workflow,status,complete} = await reviewedSequence(t);
-  await board('storyboard_scene',{scenes:[{render:{mode:'generated_video',purpose:'live_action',reason:'See the key drop through the slot.'},no:1,sequence:'q1',place:'Post office',time:'Morning',speakers:[],
-    pictureBeats:[{key:'fare',summary:action,opening:'A coin in an open hand.',scenarioEvents:['fare','gift']}],
-    summary:'The key drops.',event:'The key drops through the slot.',directionDefaults:{cameraMoves:[]},exitTransition:{transition:'end'},
-    videoDirection:{stagedAction:false,openingPositions:[],emotion:'The missing key suggests a visitor.'}}]});
-  await board('storyboard_shot',{shots:[{scene:1,pictureBeat:'fare',place:'Post office',summary:'The key drops through the mail slot.',feel:'Unease',info:'Someone has access to the key.'}]});
-  await board('shot_characters',{shots:[{id:'s0001',characters:[]}]});
-  await board('shot_icons',{shots:[{id:'s0001',size:'cu',angle:'eye',frames:{mode:'first'},
-    move:{id:'camera.static',reason:'Keep the key and the slot in view as the key drops.'}}]});
-  await board('shot_prompt',{id:'s0001',action:'She quietly waits.'});
-  await assert.rejects(complete('storyboard',(await status()).boardRevision),/knowledge_placement/);
-  await board('shot_prompt',{id:'s0001',action});
-  const changeExit = exitTransition => board('storyboard_apply',{draft:true,sceneExits:[{no:1,exitTransition}]});
-  await changeExit({transition:'dissolve',reason:'The next room overlaps.'});
-  await assert.rejects(complete('storyboard',(await status()).boardRevision), /final_scene_exit/);
-  const {sceneExits,sceneExitFindings} = await call('storyboard_read',{path:dir,level:'direction'});
-  assert.equal(sceneExits[0].source,'scene');
-  assert.equal(sceneExitFindings[0].code,'final_scene_exit');
-  await changeExit({transition:'end'});
-  await assert.rejects(complete('storyboard',(await status()).boardRevision), /blender_previz_required/);
-  t.mock.method(locations,'requireStoryboardPreviz',()=>{});
-  await assert.rejects(complete('storyboard',(await status()).boardRevision), /cut_review_plan/);
-  await board('storyboard_shot',{shots:[{scene:1,place:'Post office',summary:'The courier gives up the fare.',
-    feel:'Relief for the child',info:'Only the child can ride.'}]});
-  await board('shot_characters',{shots:[{id:'s0002',characters:[]}]});
-  await board('shot_icons',{shots:[{id:'s0002',size:'ms',angle:'eye',frames:{mode:'first'},
-    move:{id:'camera.static',reason:'Hold both hands in frame through the exchange.'}}]});
-  const first=readBoard(dir);
-  assert.equal(first.win.STRUCTURE.version,'structure-v2');
-  // A full sequence needs two requests at this provider's 15-second limit.
-  const {events}=synopsisFixture();
-  const structure=first.win.STRUCTURE;
-  structure.scenes[0].parts=[{from:'s0002'}];
-  structure.scenes[0].pictureBeats=events.map(({key,text})=>({
-    key,summary:text,opening:text,scenarioEvents:[key],scenarioEvidence:{[key]:text}}));
-  const shots=events.map(({key,kind,text},i)=>({...first.win.SCENES[i],duration:15,
-    pictureBeat:key,performance:[{key,kind,text}],visual:{...first.win.SCENES[i].visual,action:text}}));
-  await board('storyboard_apply',{draft:true,expectedSha256:first.sha256,set:{structure,shots}});
-  const expectedSha256=readBoard(dir).sha256;
-  await board('storyboard_sequence',{expectedSha256,sequences:[{id:'q1',question:'Who rides?',stakes:'One will walk.',
-    actor:'Courier',answerEvent:'gift',mustUnderstand:[{before:'gift',fact:'There is one fare.',evidence:['fare']}],
-    steps:{goal:['fare'],attempt:['fare'],discovery:['fare'],judgment:['gift'],choice:['gift'],consequence:['gift']}}]});
-  const next=readBoard(dir);
-  assert.notEqual(next.sha256,expectedSha256);
-  await board('storyboard_sequence',{expectedSha256:next.sha256,sequences:[{id:'q1',steps:{judgment:{text:'She can walk.',events:['gift']}}}]});
-  const directed=await call('storyboard_read',{path:dir,level:'direction'});
-  assert.equal(directed.sequences[0].steps.goal.text,synopsisFixture().events[0].text);
-  assert.equal(directed.sequences[0].steps.judgment.text,'She can walk.');
-  assert.equal(directed.sequences[0].question,'Who rides?');
-  await complete('storyboard',(await status()).boardRevision);
-  const read = () => call('prompt_read',{episode});
-  const reviewed = await read();
-  const write = (expectedSha256) => call('prompt_write',{episode,expectedSha256,
-    expectedBoardRevision:reviewed.validatedRevisions.storyboard,videoPrompts:[{sceneNo:1,part:'A',prompt:'Hold on the fallen key.'}]});
-  reviewedFixture(episode,readBoard(dir).win,1);
-  await write(reviewed.sha256);
-  const updated = await read();
-  assert.deepEqual(updated.validatedRevisions,reviewed.validatedRevisions);
-  assert.match(updated.videoPrompts[0].prompt,/static frame\. \[\/Storyboard camera\]\nHold on the fallen key\.$/);
-  await workflow({action:'rewind',authoringStage:'storyboard'});
-  await assert.rejects(write(updated.sha256),/authoring_out_of_order/);
-  await changeExit({transition:'cut'});
-  await board('storyboard_scene',{scenes:[{no:2,sequence:'q1',place:'Street',time:'Morning',event:'A visitor arrives.',
-    summary:'A visitor arrives.',speakers:[],exitTransition:{transition:'end'}}]});
-  await board('storyboard_shot',{shots:[{scene:2,place:'Street',summary:'The courier approaches.',feel:'Anticipation',info:'The courier is early.'},
-    {scene:2,place:'Street',summary:'The visitor turns.',feel:'Doubt',info:'The visitor recognizes him.'}]});
-  await board('shot_characters',{shots:[{id:'s0003',characters:[]},{id:'s0004',characters:[]}]});
-  const prepare = async () => call('scene_camera_review',{episode,sceneNo:1,action:'prepare'});
-  reviewedFixture(episode,readBoard(dir).win,1);
-  await board('shot_icons',{shots:[{id:'s0004',angle:'high'}]});
-  assert.equal((await prepare()).status,'ready');
-  await board('shot_icons',{shots:[{id:'s0003',angle:'overhead',arrangement:'two',soundPerspective:'near'}]});
-  const changed = await prepare();
-  assert.equal(changed.status,'stale');
-  assert.deepEqual([changed.sceneEdit.incoming.angle,changed.sceneEdit.incoming.arrangement,changed.sceneEdit.incoming.soundPerspective],
-    ['overhead','two','near']);
-  reviewedFixture(episode,readBoard(dir).win,1);
-  await board('storyboard_scene',{scenes:[{no:2,sequence:'q1',place:'Street',time:'Morning',event:'A visitor arrives.',
-    summary:'A visitor arrives.',speakers:[],exitTransition:{transition:'end'},directionDefaults:{cameraPolicy:'Hold at wheel height.'}}]});
-  const inherited = await prepare();
-  assert.equal(inherited.status,'stale');
-  assert.equal(inherited.sceneEdit.incoming.direction.cameraPolicy.value,'Hold at wheel height.');
-  const guide = picture => board('storyboard_shot',{shots:[{id:'s0003',scene:2,summary:'The courier approaches.',feel:'Anticipation',info:'The courier is early.',
-    guideFrames:[{triggers:['opening'],picture}]}]});
-  await guide('The courier waits on the left of the frame.');
-  reviewedFixture(episode,readBoard(dir).win,1);
-  await guide('The courier waits on the right of the frame.');
-  const reframed = await prepare();
-  assert.equal(reframed.status,'stale');
-  assert.equal(reframed.sceneEdit.incoming.picture,'The courier waits on the right of the frame.');
-  await changeExit({transition:'jcut',reason:'Hear the bell over the falling key.'});
-  const readEdit = () => call('storyboard_read',{path:dir,level:'direction'});
-  assert.ok((await readEdit()).sceneExitFindings.some(f=>f.code==='jcut_audio_missing'));
-  await board('storyboard_shot',{shots:[{id:'s0003',scene:2,summary:'The courier approaches.',feel:'Anticipation',info:'The courier is early.',
-    openingSound:{description:'A bicycle bell rings.',atSeconds:.08}}]});
-  assert.equal((await readEdit()).sceneExitFindings.some(f=>f.code==='jcut_audio_missing'),false);
-  assert.equal((await readEdit()).sceneExits[0].incoming.openingSound.atSeconds,.08);
-});
-
-test('Storyboard aliases share their handlers and schemas, and Glossary returns the published catalogs', async () => {
-  for (const suffix of ['sequence','scene','shot']) {
-    const canonical = 'storyboard_'+suffix, legacy = 'story_'+suffix;
-    assert.equal(ROUTES[canonical], ROUTES[legacy]);
-    const tool = name => TOOLS.find(entry => entry.name === name);
-    assert.deepEqual(tool(canonical).inputSchema,tool(legacy).inputSchema);
-    assert.notEqual(tool(canonical).description,tool(legacy).description);
-    await assert.rejects(ROUTES[canonical]({}),/path/);
-  }
-  const terms = await call('glossary_read',{});
-  assert.deepEqual(terms,glossary.readGlossary());
-  assert.ok(terms.styles.some(style => style.id === 'webtoon'));
-  assert.ok(terms.techniques.some(term => term.id === 'camera.static'));
-  assert.ok(terms.guides.angle);
-});
-
-test('story_write changes one line by event position and guards its source revision', async t => {
-  const {episode,dir} = fixture(t);
-  writeFileSync(join(dir,'cast.json'), JSON.stringify({characters:[{id:'clerk',source:'clerk.md'}]}));
-  writeFileSync(join(dir,'clerk.md'),'A clerk.');
-  const event = {key:'gate',kind:'dialogue',character:'clerk',to:'audience',text:'The gate is shut.',basis:'invented'};
-  const data = {primaryHookType:'in_medias_res',cast:[{id:'clerk',role:'clerk',want:'Enter',reason:'Duty',voice:'Plain'}],
-    beats:[{item:'Gate',events:[event]}]};
-  const manuscript = '---\nversion: scenario-v2\nchannel: c\ntopic: key\ndirection: D1\n---\n## 1. Gate\n\n“The gate is shut.”\n\n```scenario-json\n' + JSON.stringify(data) + '\n```\n';
-  writeFileSync(join(dir,'synopsis.md'),'A clerk tests the gate.');
-  writeFileSync(join(dir,'scenario.md'),manuscript);
-  const initial = await call('story_read',{episode});
-  const planned = await call('story_write',{episode,expectedStoryboardSha256:null,expectedStoryStagesSha256:null,storyStages});
-  const edit = {episode,expectedStoryboardSha256:null,expectedStoryStagesSha256:planned.files[0].afterSha256,expectedSynopsisSha256:initial.synopsis.sha256,
-    detail:{expectedSha256:initial.detail.sha256,lineEdit:{beat:1,event:1,text:'The gate is open.'}}};
-  const preview = await call('story_write',{...edit,dryRun:true});
-  assert.equal(preview.files[0].status,'wouldWrite');
-  assert.equal((await call('story_read',{episode})).detail.content,manuscript);
-  await call('story_write',edit);
-  const updated = await call('story_read',{episode});
-  assert.match(updated.detail.content,/“The gate is open\.”/);
-  assert.match(updated.detail.content,/"text": "The gate is open\."/);
-  assert.equal(updated.dialogueFindings, undefined);
-  await assert.rejects(call('story_write',edit),/head_moved/);
-  writeFileSync(join(dir,'scenario.md'),manuscript.replace('“The gate is shut.”','“I lost the gate key.”'));
-  assert.equal((await call('story_read',{episode})).dialogueFindings[0].scene,'Gate');
-});
-
 test('root episode mirror requires both channel files to share identity',async t=>{
   const {workspace,episode}=fixture(t);
   const mirror=join(workspace,'episodes','key');

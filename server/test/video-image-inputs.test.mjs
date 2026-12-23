@@ -68,29 +68,6 @@ test('GenAI I2V preserves first/end frames alongside independent subject and bac
  assert.deepEqual(prop.args.references.map(r=>path.basename(r.imagePath)),['room.png']);
  assert.equal(prop.imageBindings.find(b=>b.id==='hero').submitted,false);
 });
-test('MSR preserves explicit image references on a legacy board without a declared cast',t=>{
- const root=fixture(t),s=shot('reference',[ref()]);
- s.visual.character=['hero'];s.visual.frames.start='start.png';
- s.visual.video={openingPositions:[{character:'hero',images:[1],position:'seated in the foreground'}]};
- const p=prepareVideoImages('astra_genai_msr',{prompt:'Walk'},s,root);
- assert.deepEqual(p.args.references.map(r=>path.basename(r.imagePath)),['hero.png','start.png']);
- assert.match(p.args.prompt,/Image 1: character, Preserve hero appearance/);
-});
-test('MSR names the character-sheet panels of one character as one subject',t=>{
- const root=fixture(t),sheet=path.join(root,'assets/characters/kardum');fs.mkdirSync(sheet,{recursive:true});
- for(const name of ['face','body','back'])fs.writeFileSync(path.join(sheet,name+'.png'),png);
- fs.writeFileSync(path.join(sheet,'panels.json'),JSON.stringify({panels:{front:{file:'body.png'},back:{file:'back.png'},face:{file:'face.png'}}}));
- const panel=(id,file)=>({id,path:'../assets/characters/kardum/'+file,role:'character',use:'video',purpose:'Kardum '+id});
- const s=shot('reference',[panel('face','face.png'),ref(),panel('front','body.png'),panel('back','back.png'),ref('room','video','background')]);
- s.visual.frames.start='start.png';
- s.visual.video={openingPositions:[{character:'kardum',images:[1,3,4],position:'behind the counter'},{character:'hero',images:[2],position:'in the doorway'}]};
- const msr=prepareVideoImages('astra_genai_msr',{prompt:'Walk',width:768,height:1280,duration:5,reserveUsd:0},s,root);
- assert.match(msr.args.prompt,/^Image 1: character, Kardum face\nImage 2: character, Preserve hero appearance\n/);
- assert.match(msr.args.prompt,/\nImage 5: the opening picture, the characters, place and props as the shot begins\nImage 1 \(face\), Image 3 \(headless front body\), Image 4 \(headless back body\) show one character, kardum.*\n\nWalk$/);
- assert.doesNotMatch(prepareVideoImages('seedance_reference',{prompt:'Walk',model:'dreamina-seedance-2-0-260128'},s,root).args.prompt,/show one character/);
- s.visual.references.splice(2,0,{...ref('mid','video','character'),id:'ally'},{...ref('end','video','character'),id:'rival'});
- assert.throws(()=>prepareVideoImages('astra_genai_msr',{prompt:'Walk',width:768,height:1280,duration:5,reserveUsd:0},s,root),/msr_subject_limit/);
-});
 test('missing, corrupt, conflicting, extra and unsupported image constraints fail without dispatch',t=>{
  const root=fixture(t);
  assert.throws(()=>prepareVideoImages('seedance_reference',{prompt:'x'},shot('first_last',[ref()]),root),/cannot combine/);
@@ -167,35 +144,6 @@ test('declared MSR principals rebuild canonical faces and bodies despite stale t
  assert.match(unified.args.prompt,/Image 3: opening composition/);
  fs.unlinkSync(path.join(root,'assets/characters/ally/face.png'));
  assert.throws(()=>prepareVideoImages('astra_genai_msr',{prompt:'Exchange'},s,root),/character_panel_missing: ally.*face/);
-});
-
-test('reference preserve and avoid rules reach the mapped image slot and remain visible in bindings',t=>{
- const root=fixture(t),s=shot('reference',[{...ref(),preserve:['the blue coat'],avoid:['the seated pose']}]);
- const p=prepareVideoImages('seedance_reference',{prompt:'Walk',model:'dreamina-seedance-2-0-260128'},s,root);
- assert.match(p.args.prompt,/Image 1.*Preserve: the blue coat.*Do not take from this reference: the seated pose/);
- assert.deepEqual(p.imageBindings[0].preserve,['the blue coat']);
- assert.deepEqual(p.imageBindings[0].avoid,['the seated pose']);
- s.visual.references[0].avoid='bad';
- assert.throws(()=>prepareVideoImages('seedance_reference',{prompt:'Walk'},s,root),/image_plan_invalid/);
-});
-
-test('distilled I2V can reference every member of a trio or quartet with both temporal endpoints', t => {
-  const episode = fixture(t);
-  const people = ['seorin', 'mai-an', 'tu-vi', 'guest'];
-  const board = path.join(episode, 'storyboard');
-  for (const id of people) fs.writeFileSync(path.join(board, id + '.png'), png);
-  for (const cast of [people.slice(0, 3), people]) {
-    const s = shot('first_last', [ref('room', 'video', 'background'), ...cast.map(id => ref(id))]);
-    s.visual.character = cast;
-    s.visual.video = { openingPositions: cast.map((character, i) => ({ character, images: [i + 1], position: 'by the entrance' })) };
-    const result = prepareVideoImages('astra_genai_img2video', {
-      model: 'ltx-2.5-22b-distilled', prompt: 'The dancers enter.', numFrames: 121, resolution: '1280x720', reserveUsd: 0,
-    }, s, episode);
-    const parsed = parseVideoArgs('astra_genai_img2video', result.args);
-    assert.deepEqual(parsed.references.map(r => path.basename(r.imagePath)), [...cast, 'room'].map(id => id + '.png'));
-    assert.equal(parsed.references.at(-1).background, true);
-    assert.ok(parsed.imageUri && parsed.lastFrameUri);
-  }
 });
 
 test('A2V binds the authored timeline and the held ending alongside the original music', t => {

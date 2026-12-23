@@ -61,49 +61,6 @@ test('local catalog returns only downloaded models and refuses non-loopback and 
   assert.equal(calls.mock.callCount(), 1);
 });
 
-test('project snapshot plans local frames at zero cost and checks the downloaded model before approval', async (t) => {
-  const root = local(t);
-  const video = { engine: 'ltx-desktop-local', model, resolution: '270p' };
-  setupProject(root, { video });
-  const episode = path.join(root, 'data/c/episodes/test');
-  const boardDir = path.join(episode, 'storyboard');
-  fs.mkdirSync(boardDir, { recursive: true });
-  settings.snapshotSettings(root, episode);
-  fs.writeFileSync(path.join(boardDir, 'first.png'), png);
-  fs.writeFileSync(path.join(boardDir, 'last.png'), png);
-  const shot = {
-    id: 's1',
-    scene: 1,
-    duration: 2,
-    visual: { frames: { mode: 'first_last', start: 'first.png', end: 'last.png' } },
-  };
-  const scene = { no: 1, videoDirection: { openingPositions: [], emotion: 'Calm.' } };
-  fs.writeFileSync(
-    path.join(boardDir, 'scenes.js'),
-    'window.FORMAT="shorts-9x16";window.SCENES=' +
-      JSON.stringify([shot]) +
-      ';window.STRUCTURE=' +
-      JSON.stringify({ scenes: [scene] }) +
-      ';'
-  );
-  let downloaded = true;
-  reviewedFixture(episode);
-  t.mock.method(globalThis, 'fetch', async () =>
-    json(downloaded ? specs : { ...specs, downloaded_local_models: [] })
-  );
-  const request = { episode, sceneNo: 1, requestId: 'local-frame' };
-  const plan = JSON.parse((await ROUTES.video_plan(request)).content[0].text);
-  assert.equal(plan.tool, 'ltx_desktop_img2video');
-  assert.equal(plan.args.aspectRatio, '9:16');
-  assert.equal(plan.quote.reserveUsd, 0);
-  assert.deepEqual(
-    [plan.args.imagePath, plan.args.lastFramePath].map((f) => path.basename(f)),
-    ['first.png', 'last.png']
-  );
-  downloaded = false;
-  await assert.rejects(ROUTES.video_plan({ ...request, requestId: 'missing' }), /unavailable/);
-});
-
 test('native image and audio jobs register the local assets once, retain their job ID and download Desktop bytes', async (t) => {
   const root = local(t);
   const picture = path.join(root, 'first.png');

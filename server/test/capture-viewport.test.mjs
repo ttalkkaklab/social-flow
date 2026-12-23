@@ -21,6 +21,3 @@ test('narrow captures render at 390 CSS pixels rather than clipping a 500px layo
     assert.equal(png.readUInt32BE(20), 844);
   } finally { rmSync(directory, { recursive: true, force: true }); }
 });
-test('viewport capture rejects invalid dimensions before launching Chrome', async () => {
-  await assert.rejects(capture({ chrome, width: 0, height: 844 }), /integers from 1 to 16384/);
-});

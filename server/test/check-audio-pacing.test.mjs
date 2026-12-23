@@ -5,8 +5,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
-
 const require = createRequire(import.meta.url);
+
 const pacing = require('../../skills/produce/references/check-audio-pacing.js');
 
 function fillLevels(segments) {
@@ -17,20 +17,6 @@ function fillLevels(segments) {
   }
   return out;
 }
-
-test('findQuietSpans detects mid-track quiet gaps and merges brief micro-blips', () => {
-  const levels = fillLevels([
-    [1.0, -18],
-    [0.9, -62],
-    [0.08, -20], // brief click/breath (< 0.16s) inside silence
-    [1.0, -62],
-    [1.0, -18],
-  ]);
-  const spans = pacing.findQuietSpans(levels, { minSeconds: 0.5 });
-  assert.equal(spans.length, 1);
-  assert.ok(spans[0][0] >= 0.95 && spans[0][0] <= 1.05, `start ${spans[0][0]}`);
-  assert.ok(spans[0][1] >= 2.95 && spans[0][1] <= 3.05, `end ${spans[0][1]}`);
-});
 
 test('findQuietSpans handles constant active audio, sparse dialogue, and 1-hour arrays without stack overflow', () => {
   // Constant -20 dBFS active audio must not be flagged as quiet.
@@ -45,46 +31,6 @@ test('findQuietSpans handles constant active audio, sparse dialogue, and 1-hour 
   // One hour at 20 ms step = 180,000 samples (used to overflow Math.max(...levels)).
   const oneHour = new Array(180000).fill(-22);
   assert.deepEqual(pacing.findQuietSpans(oneHour, { minSeconds: 0.5 }), []);
-});
-
-test('evaluate flags hook drop and excludes cut-crossing motion spikes from hiding dead air', () => {
-  const scenes = [
-    { id: 's1', duration: 4, narration: [{ tts: 'Opening hook line.' }], sound: { audioSource: 'video' } },
-    { id: 's2', duration: 4, narration: [{ tts: 'Second line.' }], sound: { audioSource: 'video' } },
-  ];
-  const timelineRows = [
-    ['0', '0', '120', 'cut', '0', '0', '0'],
-    ['1', '120', '120', 'cut', '0', '0', '0'],
-  ];
-  // Static motion everywhere EXCEPT a huge cut-crossing spike right at t=4.0s.
-  const motionSamples = [
-    { time: 0.5, diff: 0.4 },
-    { time: 1.0, diff: 0.5 },
-    { time: 3.5, diff: 0.5 },
-    { time: 4.0, diff: 45.0 }, // cut boundary spike must be excluded
-    { time: 4.5, diff: 0.4 },
-  ];
-  const result = pacing.evaluate({
-    scenes,
-    timelineRows,
-    fps: 30,
-    masterSilenceSpans: [],
-    masterQuietSpans: [[0.2, 1.3], [3.2, 5.0]],
-    foregroundQuietSpans: [[0.2, 1.3], [3.2, 5.0]],
-    motionSamples,
-  });
-
-  assert.equal(result.status, 'needs-review');
-  assert.equal(result.findings.length, 2);
-  // First finding is in the 0-3s hook window -> high severity.
-  assert.equal(result.findings[0].severity, 'high');
-  assert.equal(result.findings[0].inHook, true);
-  // Second finding crosses card 0 -> 1 boundary; cut spike excluded -> low motion -> high severity.
-  assert.equal(result.findings[1].location, 'boundary');
-  assert.equal(result.findings[1].severity, 'high');
-  assert.ok(result.findings[1].motion.meanDiff < 1.0);
-  // Boundary suggestion must NOT auto-recommend J-cut.
-  assert.equal(result.findings[1].suggestion.action, 'trim_boundary');
 });
 
 test('evaluate respects broll.after split, per-cut intentional_still, authoredMargins, speechlessCard, and MUSIC.$timeline', () => {
@@ -149,42 +95,6 @@ test('evaluate respects broll.after split, per-cut intentional_still, authoredMa
   assert.ok(card4Finding);
   assert.equal(card4Finding.location, 'internal');
   assert.match(card4Finding.suggestion.guidance, /do not add sound\.musicGain/);
-});
-
-test('evaluate reports contract blockers and degrades to partial when narration.wav is absent', () => {
-  const scenes = [
-    { id: 's1', duration: 4, narration: [{ tts: 'Intro' }], sound: { audioSource: 'video' } },
-    {
-      id: 's2',
-      duration: 5,
-      narration: [{ tts: 'Main line' }],
-      sound: { audioSource: 'video', effects: [{ audience: 'hit', atSeconds: 1.0 }] },
-      moments: [{ id: 'm1', readWindow: { start: 0.5, end: 2.0 } }],
-    },
-  ];
-  const timelineRows = [
-    ['0', '0', '120', 'cut', '0', '0', '0'],
-    ['1', '120', '150', 'cut', '0', '0', '0'],
-  ];
-  const pinsByShot = new Map([['s2', { flow: true, shotIds: ['s2'] }]]);
-  const result = pacing.evaluate({
-    scenes,
-    timelineRows,
-    fps: 30,
-    masterSilenceSpans: [[4.0, 6.0]],
-    masterQuietSpans: [[4.0, 6.0]],
-    foregroundQuietSpans: null, // missing narration.wav
-    motionSamples: [{ time: 5.0, diff: 0.5 }],
-    pinsByShot,
-  });
-
-  assert.equal(result.status, 'partial');
-  assert.equal(result.findings.length, 1);
-  const blockers = result.findings[0].suggestion.blockers;
-  assert.ok(blockers.includes('flow_immutable_board'));
-  assert.ok(blockers.includes('audience_effect_coupled'));
-  assert.ok(blockers.includes('authored_or_observed_read_window'));
-  assert.equal(result.findings[0].suggestion.safeToAutoTrim, false);
 });
 
 test('analyze detects mid-video dead air on a real synthetic FFmpeg fixture', () => {

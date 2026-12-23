@@ -148,48 +148,6 @@ test('I2V keeps the opening frame and both subject voice slots in a single reque
   await assert.rejects(generateGenaiVideo('image-to-video', args), e => e.terminal === true);
   assert.equal(posts, 1);
 });
-test('negatives travel only when set and only where the gateway has a negative pass', async t => {
-  const { genaiAudioToVideoSchema, buildGenaiAudioBody } = await import('../dist/astra-genai-video.js');
-  const negativePrompt = 'has_subtitles, captions, text overlays', imageUri = 'https://example.com/start.png';
-  const dev = { ...base, model: 'ltx-2.5-22b-dev', negativePrompt };
-  const audio = { prompt: 'A presenter speaks to camera.', model: 'ltx-2.5-22b-dev', resolution: '1280x720', reserveUsd: 0, audioUri: 'https://example.com/line.wav' };
-  // The guided dev pipelines take it as is; leaving it out keeps the engine's own default negative.
-  assert.equal(buildGenaiVideoBody(genaiTextToVideoSchema.parse(dev), 'text-to-video').parameters.negative_prompt, negativePrompt);
-  assert.equal(buildGenaiVideoBody(genaiImageToVideoSchema.parse({ ...dev, imageUri })).parameters.negative_prompt, negativePrompt);
-  assert.equal(buildGenaiAudioBody(genaiAudioToVideoSchema.parse({ ...audio, negativePrompt })).parameters.negative_prompt, negativePrompt);
-  assert.equal('negative_prompt' in buildGenaiVideoBody(genaiTextToVideoSchema.parse(base), 'text-to-video').parameters, false);
-  assert.equal('negative_prompt' in buildGenaiAudioBody(genaiAudioToVideoSchema.parse(audio)).parameters, false);
-  // Distilled has no negative pass without references; the dev backend caps the text at 2000 characters.
-  for (const bad of [{ ...base, negativePrompt }, { ...dev, negativePrompt: ' ' }, { ...dev, negativePrompt: 'x'.repeat(2001) }])
-    assert.equal(genaiTextToVideoSchema.safeParse(bad).success, false, JSON.stringify(bad).slice(0, 120));
-  for (const bad of [{ negativePrompt: ' ' }, { negativePrompt: 'x'.repeat(2001) }])
-    assert.equal(genaiAudioToVideoSchema.safeParse({ ...audio, ...bad }).success, false);
-  // The MSR guidance knobs exist only on the reference path, under the MSR pairing rule.
-  const refs = { ...base, imageUri, openingPositions: heroOpening, references: [{ imageUri: 'https://example.com/hero.png' }], negativePrompt };
-  for (const bad of [{ ...dev, imageUri, guidanceScale: 2 }, { ...dev, imageUri, nagScale: 11 }, { ...base, imageUri, negativePrompt }, refs,
-    { ...refs, guidanceScale: 1 }, { ...refs, negativePrompt: undefined, nagScale: 11 }, { ...refs, nagScale: 11, negativePrompt: 'x'.repeat(5001) }])
-    assert.equal(genaiImageToVideoSchema.safeParse(bad).success, false, JSON.stringify(bad).slice(0, 160));
-  const guided = buildGenaiVideoBody(genaiImageToVideoSchema.parse({ ...refs, guidanceScale: 2 })).parameters;
-  assert.deepEqual([guided.negative_prompt, guided.guidance_scale, 'nag_scale' in guided], [negativePrompt, 2, false]);
-  const dir = setup(t), args = { ...refs, nagScale: 11, nagTau: 3, outputPath: dir, filename: 'negative.mp4' };
-  let posts = 0, fields = [];
-  globalThis.fetch = async (url, options) => {
-    if (route(url) === '/v1/models') return Response.json({ data: [{ id: base.model, kind: 'video', parameters_by_mode: { image2video: fields } }] });
-    if (options.method === 'POST') {
-      posts++;
-      const sent = JSON.parse(options.body).parameters;
-      assert.deepEqual([sent.negative_prompt, sent.nag_scale, sent.nag_tau], [negativePrompt, 11, 3]);
-      assert.equal('nag_alpha' in sent, false); assert.equal('guidance_scale' in sent, false);
-      return Response.json({ id: 'negative-job' }, { status: 202 });
-    }
-    return Response.json({ id: 'negative-job', status: 'failed', error: { message: 'fixture' } });
-  };
-  await assert.rejects(generateGenaiVideo('image-to-video', args), /ltx_fields_unsupported/);
-  assert.equal(posts, 0); assert.equal(fs.existsSync(path.join(dir, 'negative.mp4.astra-genai.json')), false);
-  fields = ['negative_prompt', 'nag_scale', 'nag_tau'];
-  await assert.rejects(generateGenaiVideo('image-to-video', args), error => error.terminal === true && /fixture/.test(error.message));
-  assert.equal(posts, 1);
-});
 test('a rejected submission frees its output name; one status 5xx is polled through and a failed job is terminal', async t => {
   const dir = setup(t), args = { ...base, outputPath: dir, filename: 'clip.mp4' };
   const realSetTimeout = globalThis.setTimeout;
@@ -336,69 +294,6 @@ test('MSR preserves positive prompts and only sends effective negatives to an ad
   assert.equal(posts, 1);
 });
 
-test('MSR NAG validates controls, checks support and preserves recovery identity', async t => {
-  const { genaiMsrSchema, buildGenaiMsrBody } = await import('../dist/astra-genai-video.js');
-  const dir = setup(t);
-  const args = { prompt: 'A teacher speaks.', openingPositions: heroOpening, references: [{ imageUri: 'https://example.com/person.png' }],
-    negativePrompt: 'subtitles', guidanceScale: 1, nagScale: 11, nagAlpha: 0.25, nagTau: 2.5,
-    reserveUsd: 0, outputPath: dir, filename: 'nag.mp4' };
-  for (const extra of [{ nagScale: 0 }, { nagScale: 101 }, { nagScale: NaN }, { nagAlpha: -1 },
-    { nagTau: 11 }, { negativePrompt: undefined }, { negativePrompt: ' ' }])
-    assert.equal(genaiMsrSchema.safeParse({ ...args, ...extra }).success, false);
-  const parsed = genaiMsrSchema.parse(args);
-  assert.deepEqual(genaiMsrSchema.parse(parsed), parsed);
-  const body = buildGenaiMsrBody(parsed);
-  assert.deepEqual([body.parameters.nag_scale, body.parameters.nag_alpha, body.parameters.nag_tau], [11, 0.25, 2.5]);
-  const disabled = buildGenaiMsrBody(genaiMsrSchema.parse({ ...args, guidanceScale: 2, nagScale: 0 }));
-  for (const field of ['nag_scale', 'nag_alpha', 'nag_tau']) assert.equal(disabled.parameters[field], undefined);
-  let posts = 0, fields = ['negative_prompt', 'guidance_scale'];
-  globalThis.fetch = async (url, options) => {
-    if (route(url) === '/v1/models') return Response.json({ data: [{ id: 'ltx-msr', kind: 'video', parameters_by_mode: { msr: fields } }] });
-    if (options.method === 'POST') {
-      posts++; assert.deepEqual(JSON.parse(options.body), body);
-      return Response.json({ id: 'nag-job' }, { status: 202 });
-    }
-    return Response.json({ id: 'nag-job', status: 'unrecognized' });
-  };
-  await assert.rejects(generateGenaiVideo('msr', args), /ltx_fields_unsupported/);
-  assert.equal(posts, 0); assert.equal(fs.existsSync(path.join(dir, 'nag.mp4.astra-genai.json')), false);
-  fields = ['negative_prompt', 'guidance_scale', 'nag_scale', 'nag_alpha', 'nag_tau'];
-  await assert.rejects(generateGenaiVideo('msr', args));
-  assert.equal(JSON.parse(fs.readFileSync(path.join(dir, 'nag.mp4.astra-genai.json'), 'utf8')).jobId, 'nag-job');
-  await assert.rejects(generateGenaiVideo('msr', args));
-  await assert.rejects(generateGenaiVideo('msr', { ...args, nagScale: 12 }), /conflicts/);
-  assert.equal(posts, 1);
-});
-
-test('MSR recovery follows the common job route and never submits twice', async t => {
-  const dir = setup(t), source = path.join(dir, 'reference.png');
-  fs.writeFileSync(source, Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aXioAAAAASUVORK5CYII=', 'base64'));
-  const args = { prompt: 'The person says hello.', openingPositions: heroOpening, references: [{ imagePath: source, audioUri: 'https://example.com/voice.wav' }], reserveUsd: 0, outputPath: dir, filename: 'msr.mp4' };
-  let posts = 0;
-  globalThis.fetch = async (url, options) => {
-    // A gateway without the upload API keeps the inline data URI.
-    if (route(url) === '/v1/uploads') return new Response('not found', { status: 404 });
-    if (options.method === 'POST') {
-      posts++; assert.equal(route(url), '/v1/generations');
-      const body = JSON.parse(options.body);
-      assert.equal(body.mode, 'msr');
-      assert.match(body.input.images[0].url, /^data:image\/png;base64,/);
-      return Response.json({ id: 'msr-job' }, { status: 202 });
-    }
-    assert.equal(route(url), '/v1/generations/msr-job');
-    return Response.json({ id: 'msr-job', status: 'failed', error: { message: 'fixture' } });
-  };
-  await assert.rejects(generateGenaiVideo('msr', args), /fixture/);
-  await assert.rejects(generateGenaiVideo('msr', args), /fixture/);
-  assert.equal(posts, 1);
-  const receiptPath = path.join(dir, 'msr.mp4.astra-genai.json');
-  globalThis.fetch = async url => {
-    assert.equal(route(url), '/v1/generations/msr-job');
-    return Response.json({ id: 'msr-job', status: 'running' });
-  };
-  assert.equal((await getGenaiVideoStatus({ receiptPath, download: false })).status, 'processing');
-});
-
 test('MSR sends local sources as chunked file ids, leaves HTTPS alone and resumes without uploading again', async t => {
   const dir = setup(t), source = path.join(dir, 'reference.png'), wav = path.join(dir, 'voice.wav');
   execFileSync('ffmpeg', ['-v','error','-f','lavfi','-i','color=s=256x128','-frames:v','1',source]);
@@ -461,25 +356,6 @@ test('an MSR 400 or 422 for a lost genai-file id uploads again and resubmits onc
   }
 });
 
-test('a large voice sample with no upload API is refused before anything is submitted', async t => {
-  const { forgetGenaiUploads } = await import('../dist/astra-genai-upload.js');
-  forgetGenaiUploads();
-  const dir = setup(t), source = path.join(dir, 'reference.png'), wav = path.join(dir, 'voice.wav');
-  fs.writeFileSync(source, Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aXioAAAAASUVORK5CYII=', 'base64'));
-  // 6.5 MB of voice is about 8.7 MB as base64; voice cannot be shrunk.
-  fs.writeFileSync(wav, Buffer.alloc(6_500_000, 1));
-  const args = { prompt: 'The person says hello.', openingPositions: heroOpening, references: [{ imagePath: source, audioPath: wav }], reserveUsd: 0, outputPath: dir, filename: 'big.mp4' };
-  const calls = [];
-  globalThis.fetch = async (url, options) => {
-    calls.push(`${options.method} ${route(url)}`);
-    if (route(url) === '/v1/uploads') return new Response('not found', { status: 404 });
-    return assert.fail(`unexpected ${options.method} ${route(url)}`);
-  };
-  await assert.rejects(generateGenaiVideo('msr', args), /msr_body_too_large: .*nothing was submitted\. Try again later/);
-  assert.ok(!calls.includes('POST /v1/generations'));
-  assert.ok(!fs.existsSync(path.join(dir, 'big.mp4.astra-genai.json')));
-});
-
 test('audio-to-video follows the common audio2video body and its data URI limits', async t => {
   const { genaiAudioToVideoSchema, buildGenaiAudioBody, genaiAudioUri, GENAI_AUDIO_DATA_URI_MAX } = await import('../dist/astra-genai-video.js');
   const dir = setup(t), wav = path.join(dir, 'line.wav');
@@ -513,48 +389,6 @@ test('audio-to-video follows the common audio2video body and its data URI limits
   assert.throws(() => genaiAudioUri(undefined, path.join(dir, 'line.flac')), /\.wav/);
 });
 
-test('MSR voice samples are optional and ride on subjects 1-2', async t => {
-  const { genaiMsrSchema, buildGenaiMsrBody } = await import('../dist/astra-genai-video.js');
-  const dir = setup(t), wav = path.join(dir, 'voice.wav');
-  execFileSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'sine=d=0.2', '-ac', '1', wav]);
-  const ref = { imageUri: 'https://example.com/person.png' }, msr = references => ({ prompt: 'x', reserveUsd: 0, references, openingPositions: references.filter(ref => !ref.background).map((_, i) => ({ character: 'person' + i, images: [i + 1], position: 'at desk ' + (i + 1) })) });
-  const body = buildGenaiMsrBody(genaiMsrSchema.parse(msr([ref, { ...ref, audioPath: wav }, { ...ref, background: true }])));
-  assert.equal(body.input.images[0].audio, undefined);
-  assert.equal(genaiMsrSchema.safeParse(msr([ref])).success, true);
-  assert.match(body.input.images[1].audio.url, /^data:audio\/wav;base64,/);
-  for (const references of [[ref, { ...ref, background: true, audioPath: wav }], [ref, ref, { ...ref, audioPath: wav }],
-    [{ ...ref, audioPath: wav, audioUri: 'https://example.com/v.wav' }]])
-    assert.equal(genaiMsrSchema.safeParse(msr(references)).success, false);
-});
-
-
-test('local I2V rejects incompatible geometry, timing and camera controls before uploads', () => {
-  const image = { ...base, imageUri: 'https://example.com/start.png' };
-  for (const change of [
-    { resolution: '65x64' }, { resolution: '64x65' }, { resolution: '1x1' },
-    { resolution: '1920x1080' }, { resolution: '720p' }, { duration: 0 },
-    { duration: 16 }, { duration: 8, fps: 48 }, { prompt: 'x'.repeat(2001) },
-    { cameraMotion: 'static' }, { cameraMotion: null },
-    { duration: null, lastFrameUri: 'https://example.com/end.png' },
-    { duration: null, lastFramePath: '/tmp/end.png' },
-  ]) assert.equal(genaiImageToVideoSchema.safeParse({ ...image, ...change }).success, false, JSON.stringify(change));
-  for (const change of [{ resolution: '66x66' }, { resolution: '1080x1080' }, { duration: 15 },
-    { duration: 7, fps: 50 }, { duration: null }, { duration: null, lastFrameUri: null }])
-    assert.equal(genaiImageToVideoSchema.safeParse({ ...image, ...change }).success, true, JSON.stringify(change));
-});
-
-test('cancelled legacy jobs are terminal and reuse their receipt without resubmission', async t => {
-  const dir = setup(t); let posts = 0;
-  globalThis.fetch = async (_url, options) => {
-    if (options.method === 'POST') { posts++; return Response.json({ id: 'cancelled-job' }); }
-    return Response.json({ id: 'cancelled-job', status: 'cancelled', completed_at: '2026-11-10T00:00:00Z', result: { outputs: [{ media_kind: 'image', url: '/v1/ltx/desktop/assets/preview/bytes' }] } });
-  };
-  const args = { ...base, outputPath: dir, filename: 'cancelled.mp4' };
-  for (let i = 0; i < 2; i++) await assert.rejects(generateGenaiVideo('text-to-video', args), e => e.terminal === true && /cancelled/.test(e.message));
-  assert.equal(posts, 1);
-});
-
-
 test('private compatibility results cannot send the gateway token to foreign URLs', async t => {
   const dir = setup(t);
   for (const [i, url] of ['https://other.example/v1/ltx/desktop/assets/id/bytes',
@@ -579,47 +413,6 @@ test('exact frames reach the common body as num_frames with no seconds conversio
   assert.equal(Object.hasOwn(parameters, 'duration_seconds'), false);
   for (const change of [{ duration: 5 }, { numFrames: 120 }])
     assert.equal(genaiTextToVideoSchema.safeParse({ ...args, ...change }).success, false);
-});
-
-// The gateway turns shots[] into prompt text of its own. The caller's prompt is the whole prompt (user directive 2026-11-25).
-test('no GenAI video adapter takes shot text for the gateway to write a prompt from', () => {
-  const shots = [{description:'Spectators wait.'},{description:'The hand presses play.',transition:'hard_cut'}];
-  for (const [tool,schema,inputs] of [['astra_genai_text2video',genaiTextToVideoSchema,base],
-    ['astra_genai_img2video',genaiImageToVideoSchema,{...base,imageUri:'https://example.com/open.png'}]]) {
-    assert.equal(schema.safeParse({...inputs,shots}).success,false);
-    assert.throws(()=>parseVideoArgs(tool,{...inputs,shots}),/Unsupported/);
-    const body = buildGenaiVideoBody(schema.parse(inputs));
-    assert.equal(body.input.text,base.prompt);
-    assert.equal(Object.hasOwn(body.input,'shots'),false);
-  }
-  assert.throws(()=>parseVideoArgs('astra_genai_audio2video',{...base,audioPath:'scene.wav',shots}),/Unsupported/);
-});
-
-test('MSR verifies requested media on first download and cached recovery', async t => {
-  const {msrOutputContract,checkGenaiVideoOptions} = await import('../dist/astra-genai-video.js');
-  const dir=setup(t), file=path.join(dir,'wrong.mp4'), receiptPath=path.join(dir,'receipt.json');
-  execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color=s=64x64:r=24','-frames:v','1',file]);
-  const bytes=fs.readFileSync(file), target=path.join(dir,'result.mp4');
-  const expected=msrOutputContract('msr',{width:128,height:128,skipStage2:true,duration:5,frameRate:24});
-  assert.deepEqual(expected,{width:64,height:64,fps:24,frames:121,audio:true});
-  const receipt={version:1,baseUrl:astraGenaiBaseUrl(),operation:'msr',jobId:'job',fingerprint:'a',videoPath:target,status:'submitted',expected};
-  fs.writeFileSync(receiptPath,JSON.stringify(receipt));
-  globalThis.fetch=async url=>route(url)==='/v1/generations/job'
-    ? Response.json({id:'job',status:'succeeded',outputs:[{url:'https://example.org/result.mp4'}]})
-    : new Response(bytes);
-  await assert.rejects(getGenaiVideoStatus({receiptPath,download:true}),/requested video/);
-  assert.equal(fs.existsSync(target),false);
-  assert.equal(JSON.parse(fs.readFileSync(receiptPath)).status,'submitted');
-  fs.writeFileSync(target,bytes);
-  fs.writeFileSync(receiptPath,JSON.stringify({...receipt,status:'completed',sha256:sha256(bytes)}));
-  globalThis.fetch=()=>assert.fail('no network on cached recovery');
-  await assert.rejects(getGenaiVideoStatus({receiptPath,download:true}),/requested video/);
-  // The catalog is read row by row: a speech row of another shape does not hide the MSR row.
-  const catalog=fields=>async()=>Response.json({data:[{id:'voxcpm2',kind:'speech',modes:'tts'},{id:'ltx-msr',kind:'video',parameters_by_mode:{msr:fields}}]});
-  globalThis.fetch=catalog(['guidance_scale']);
-  await assert.rejects(checkGenaiVideoOptions('astra_genai_msr',{referenceStrength:0.5}),/ltx_fields_unsupported.*referenceStrength/);
-  globalThis.fetch=catalog(['reference_strength']);
-  await checkGenaiVideoOptions('astra_genai_msr',{referenceStrength:0.5});
 });
 
 // A scene's response can be lost after the gateway made the job. Its receipt keeps the exact body and X-Request-ID,

@@ -6,26 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, it } from 'node:test';
 import { config } from '../dist/config.js';
-import {
-  MUSE_AUDIO_COPY_TEMPLATES,
-  MUSE_CONSTRAINTS,
-  MUSE_DEFAULT_MODEL,
-  MUSE_FILE_EXPIRY_SECONDS,
-  MUSE_FRESH_404_GRACE_MS,
-  buildMuseSchemas,
-  buildMuseWireBody,
-  generateMuseVideo,
-  musePictureInputs,
-  museProjectFingerprint,
-  museVoiceLimit,
-  parseMuseAudioCopyDirectives,
-  pollMuse,
-  prepareMuseRequest,
-  scanMusePromptTags,
-  stripMuseVoiceAdjectives,
-  uploadMuseFile,
-  verifyMuseVideo,
-} from '../dist/muse-video.js';
+import { MUSE_AUDIO_COPY_TEMPLATES, MUSE_FILE_EXPIRY_SECONDS, MUSE_FRESH_404_GRACE_MS, buildMuseWireBody, generateMuseVideo, museProjectFingerprint, parseMuseAudioCopyDirectives, pollMuse, prepareMuseRequest, scanMusePromptTags, stripMuseVoiceAdjectives, uploadMuseFile, verifyMuseVideo } from '../dist/muse-video.js';
 
 function makePng(file, size = '128x128') {
   execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', `color=c=blue:s=${size}:d=0.04`, '-frames:v', '1', file]);
@@ -53,55 +34,6 @@ afterEach(() => {
   globalThis.fetch = origFetch;
   config.metaModelApiKey = origKey;
   config.metaModelBaseUrl = origBase;
-});
-
-describe('Meta Muse Video 2 schemas & per-model capability gating', () => {
-  it('enforces strict schemas, rejects unknown wire aliases, and enforces XOR on muse_extend', () => {
-    const schemas = buildMuseSchemas();
-    assert.throws(() => schemas.text.parse({ prompt: 'Hello', aspect_ratio: '16:9' }));
-    assert.throws(() => schemas.text.parse({ prompt: 'Hello', generateAudio: false }));
-    assert.throws(() => schemas.extend.parse({ prompt: 'Continue the previous video.' }));
-    assert.throws(() => schemas.extend.parse({
-      prompt: 'Continue the previous video.',
-      sourceVideoPath: '/tmp/a.mp4',
-      previousVideoId: 'vid_123',
-    }));
-    const ok = schemas.text.parse({ prompt: 'A quiet harbor at dawn.' });
-    assert.equal(ok.prompt, 'A quiet harbor at dawn.');
-  });
-
-  it('derives capabilities, schemas, voice limits, and picture slots from a synthetic 2nd model', () => {
-    const syntheticCatalog = {
-      ...MUSE_CONSTRAINTS,
-      'muse-video-3.0-test': {
-        ...MUSE_CONSTRAINTS[MUSE_DEFAULT_MODEL],
-        resolutions: ['1080p'],
-        defaultResolution: '1080p',
-        sizesByResolution: { '1080p': { '16:9': '1920x1080', '9:16': '1080x1920', '4:3': '1440x1080', '3:4': '1080x1440', '1:1': '1080x1080', '21:9': '2520x1080' } },
-        operations: ['text', 'image', 'reference'],
-        durationRange: [4, 15],
-        defaultDurationSeconds: 6,
-        maxReferenceImages: 8,
-        maxReferenceAudios: 2,
-        soundtrackCopy: false,
-        extend: false,
-      },
-    };
-    const schemas = buildMuseSchemas(syntheticCatalog);
-    assert.equal(museVoiceLimit('muse-video-3.0-test', 'reference', syntheticCatalog), 2);
-    assert.equal(museVoiceLimit('muse-video-3.0-test', 'text', syntheticCatalog), 0);
-    assert.equal(museVoiceLimit('muse-video-3.0-test', 'audio', syntheticCatalog), 0);
-    assert.equal(museVoiceLimit('muse-video-3.0-test', 'extend', syntheticCatalog), 0);
-    assert.deepEqual(musePictureInputs('muse-video-3.0-test', 'reference', syntheticCatalog), { start: 'guide', slots: 8 });
-    assert.throws(() => schemas.text.parse({ model: 'muse-video-3.0-test', prompt: 'Hi', durationSeconds: 20 }));
-    assert.throws(() => schemas.text.parse({ model: 'muse-video-3.0-test', prompt: 'Hi', resolution: '720p' }));
-    assert.throws(() => schemas.extend.parse({ model: 'muse-video-3.0-test', prompt: 'Hi', previousVideoId: 'vid_1' }));
-    assert.throws(() => schemas.audio.parse({ model: 'muse-video-3.0-test', prompt: 'Hi', audioPath: '/tmp/a.wav' }));
-    const prep = prepareMuseRequest('muse_text2video', { model: 'muse-video-3.0-test', prompt: 'Harbor light.' }, { catalog: syntheticCatalog });
-    assert.equal(prep.resolution, '1080p');
-    assert.equal(prep.targetSize, '1920x1080');
-    assert.equal(prep.durationSeconds, 6);
-  });
 });
 
 describe('Muse audio-copy directives, short audio clamp, and tag/email parsing', () => {

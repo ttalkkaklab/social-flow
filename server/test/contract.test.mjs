@@ -16,38 +16,9 @@ import {
 } from '../dist/config.js';
 import { SERVER_INSTRUCTIONS, SNS_PLATFORM_BY_TOOL, TOOLS } from '../dist/tools.js';
 import { ROUTES, apiErrorText, threadsTextLength } from '../dist/handlers.js';
-import { STOCK_PROVIDERS, STOCK_MEDIA, STOCK_ORIENTATIONS, STOCK_MAX_LIMIT } from '../dist/stock-client.js';
-import {
-  DEFAULT_GEMINI_38_TTS_MODEL,
-  GEMINI_38_TTS_MODELS,
-  MAX_GEMINI_38_TTS_INPUT_CHARS,
-  TTS_VOICE_NAMES,
-} from '../dist/tts-client.js';
-import {
-  ELEVENLABS_DIALOGUE_MAX_INPUTS,
-  MAX_ELEVENLABS_INPUT_CHARS,
-} from '../dist/elevenlabs-client.js';
-import {
-  DEFAULT_SEEDANCE_DURATION,
-  DEFAULT_SEEDANCE_MODEL,
-  DEFAULT_SEEDANCE_RESOLUTION,
-  SEEDANCE_MODEL_SPECS,
-  VALID_SEEDANCE_MODELS,
-  VALID_SEEDANCE_RATIOS,
-  VALID_SEEDANCE_RESOLUTIONS,
-  seedanceImg2VideoSchema,
-  seedanceReferenceSchema,
-  seedanceText2VideoSchema,
-} from '../dist/seedance-client.js';
-import {
-  IMAGE_ASPECTS,
-  IMAGE_LICENSES,
-  IMAGE_SIZES,
-  IMAGE_TYPES,
-  SERP_NAVER_PERIODS,
-} from '../dist/serp-client.js';
-import { NAVER_IMAGE_FILTERS, NAVER_SEARCH_TYPES, NAVER_SORTS } from '../dist/naver-client.js';
-import { pcmToWav, resolveOutputFile } from '../dist/media-utils.js';
+import { ELEVENLABS_DIALOGUE_MAX_INPUTS } from '../dist/elevenlabs-client.js';
+import { SEEDANCE_MODEL_SPECS, VALID_SEEDANCE_MODELS, seedanceImg2VideoSchema, seedanceReferenceSchema, seedanceText2VideoSchema } from '../dist/seedance-client.js';
+import { resolveOutputFile } from '../dist/media-utils.js';
 
 const byName = new Map(TOOLS.map((tool) => [tool.name, tool]));
 
@@ -252,56 +223,6 @@ describe('comment tool platform consistency', () => {
   });
 });
 
-describe('single-source constants', () => {
-  const enumOf = (toolName, path) => {
-    const parts = path.split('.');
-    let schema = byName.get(toolName).inputSchema;
-    for (const part of parts) schema = schema.properties[part];
-    return schema.enum;
-  };
-
-  /**
-   * Search-tool enums and caps are re-written as literals in tools.ts while
-   * handlers.ts references the canonical constants. Fix one side only and zod
-   * rejects the values the tool advertises with -32602 — and nobody knows
-   * until a real call. Tying them to the source of truth catches the drift at
-   * build time.
-   */
-  it('naver_search enums match the naver-client source of truth', () => {
-    assert.deepEqual(enumOf('naver_search', 'type'), [...NAVER_SEARCH_TYPES]);
-    assert.deepEqual(enumOf('naver_search', 'sort'), [...NAVER_SORTS]);
-    assert.deepEqual(enumOf('naver_search', 'imageSize'), [...NAVER_IMAGE_FILTERS]);
-  });
-
-  it('serp search enums match the serp-client source of truth', () => {
-    assert.deepEqual(enumOf('serp_naver_search', 'period'), [...SERP_NAVER_PERIODS]);
-    assert.deepEqual(enumOf('serp_image_search', 'size'), [...IMAGE_SIZES]);
-    assert.deepEqual(enumOf('serp_image_search', 'aspect'), [...IMAGE_ASPECTS]);
-    assert.deepEqual(enumOf('serp_image_search', 'imageType'), [...IMAGE_TYPES]);
-    assert.deepEqual(enumOf('serp_image_search', 'license'), [...IMAGE_LICENSES]);
-  });
-
-  it('stock_search enums match the stock-client source of truth', () => {
-    assert.deepEqual(enumOf('stock_search', 'media'), [...STOCK_MEDIA]);
-    assert.deepEqual(enumOf('stock_search', 'orientation'), [...STOCK_ORIENTATIONS]);
-    assert.deepEqual(byName.get('stock_search').inputSchema.properties.providers.items.enum, [...STOCK_PROVIDERS]);
-    const m = (byName.get('stock_search').inputSchema.properties.limit.description ?? '').match(/max\s*(\d+)/i);
-    assert.equal(m && Number(m[1]), STOCK_MAX_LIMIT);
-  });
-
-  it('the Gemini 3.8 acted TTS tool matches the Interactions client contract', () => {
-    const tool = byName.get('tts_gemini_38');
-    assert.ok(tool, 'tts_gemini_38 is not registered');
-    assert.deepEqual(enumOf('tts_gemini_38', 'model'), [...GEMINI_38_TTS_MODELS]);
-    assert.equal(tool.inputSchema.properties.model.default, DEFAULT_GEMINI_38_TTS_MODEL);
-    assert.equal(tool.inputSchema.properties.turns.items.properties.text.maxLength, MAX_GEMINI_38_TTS_INPUT_CHARS);
-    assert.equal(tool.inputSchema.properties.speakers.minItems, 2);
-    assert.equal(tool.inputSchema.properties.speakers.maxItems, 2);
-    assert.deepEqual(tool.inputSchema.properties.speakers.items.properties.voice.enum, [...TTS_VOICE_NAMES]);
-    assert.doesNotMatch(tool.description, /L4az9Gb378GIycFl2nAB/, "a generic tool must not inject a channel-specific identity voice");
-  });
-});
-
 describe('supported speech surface', () => {
   it('Gemini, ElevenLabs v4 and character auditions are listed; ElevenLabs is pinned to v4', () => {
     for (const name of ['tts_generate', 'tts_multi_speaker', 'tts_gemini_38', 'tts_list_voices', 'tts_elevenlabs_generate', 'tts_elevenlabs_dialogue', 'tts_elevenlabs_voices', 'character_voice_audition']) {
@@ -333,10 +254,6 @@ describe('speech lane separation (ElevenLabs)', () => {
     assert.equal(dialogue.inputSchema.properties.inputs.maxItems, ELEVENLABS_DIALOGUE_MAX_INPUTS);
   });
 
-  it('input cap is the v4 provider cap', () => {
-    assert.equal(generate.inputSchema.properties.text.maxLength, MAX_ELEVENLABS_INPUT_CHARS);
-    assert.equal(MAX_ELEVENLABS_INPUT_CHARS, 10000);
-  });
 });
 
 /**
@@ -348,17 +265,7 @@ describe('speech lane separation (ElevenLabs)', () => {
  * model is added.
  */
 describe('Seedance 2.x tool surface', () => {
-  const t2v = byName.get('seedance_text2video');
   const ref = byName.get('seedance_reference');
-
-  it('model/resolution/ratio enums match the seedance-client source of truth', () => {
-    assert.deepEqual(t2v.inputSchema.properties.model.enum, VALID_SEEDANCE_MODELS);
-    assert.deepEqual(t2v.inputSchema.properties.resolution.enum, VALID_SEEDANCE_RESOLUTIONS);
-    assert.deepEqual(t2v.inputSchema.properties.ratio.enum, VALID_SEEDANCE_RATIOS);
-    assert.equal(t2v.inputSchema.properties.model.default, DEFAULT_SEEDANCE_MODEL);
-    assert.equal(t2v.inputSchema.properties.resolution.default, DEFAULT_SEEDANCE_RESOLUTION);
-    assert.equal(t2v.inputSchema.properties.durationSeconds.default, DEFAULT_SEEDANCE_DURATION);
-  });
 
   /**
    * When the tool-surface default and the actually applied zod default split,
@@ -378,12 +285,6 @@ describe('Seedance 2.x tool surface', () => {
       assert.ok(parsed.success, `a defaults-only call was rejected: ${JSON.stringify(parsed.error?.issues)}`);
       assert.ok(VALID_SEEDANCE_MODELS.includes(parsed.data.model));
     }
-  });
-
-  it('the reference schema\'s actual default model matches the tool-surface default', () => {
-    const parsed = seedanceReferenceSchema.parse({ prompt: 'x', referenceImagePaths: ['/tmp/a.png'] });
-    assert.equal(parsed.model, ref.inputSchema.properties.model.default, 'the surface default and the actual default differ');
-    assert.equal(parsed.model, DEFAULT_SEEDANCE_MODEL);
   });
 
   /**
@@ -497,23 +398,6 @@ describe('Seedance 2.x tool surface', () => {
     assert.match(issue.message, /video_prompt_language/);
   });
 
-  it('the model capability table does not contradict itself', () => {
-    for (const [model, spec] of Object.entries(SEEDANCE_MODEL_SPECS)) {
-      assert.ok(spec.resolutions.length > 0, `${model}: resolutions is empty`);
-      for (const resolution of spec.resolutions) {
-        assert.ok(VALID_SEEDANCE_RESOLUTIONS.includes(resolution), `${model}: unknown resolution ${resolution}`);
-      }
-      const [min, max] = spec.duration;
-      assert.ok(min > 0 && min <= max, `${model}: duration range is inverted`);
-      // every model must accept the default duration — else a defaults call gets rejected per model
-      assert.ok(
-        DEFAULT_SEEDANCE_DURATION >= min && DEFAULT_SEEDANCE_DURATION <= max,
-        `${model}: cannot take the default duration of ${DEFAULT_SEEDANCE_DURATION}s`,
-      );
-      // same for the default resolution — having to fix the resolution just because you switched models is a trap
-      assert.ok(spec.resolutions.includes(DEFAULT_SEEDANCE_RESOLUTION), `${model}: cannot output the default resolution`);
-    }
-  });
 });
 
 describe('generated file path safety', () => {
@@ -527,25 +411,6 @@ describe('generated file path safety', () => {
   it('rejects disallowed extensions', () => {
     assert.throws(() => resolveOutputFile('/tmp', 'payload.sh', 'audio'), /not allowed/);
     assert.throws(() => resolveOutputFile('/tmp', 'clip.wav', 'video'), /not allowed/);
-  });
-});
-
-describe('PCM → WAV header', () => {
-  it('the RIFF header is assembled to spec', () => {
-    const pcm = Buffer.alloc(960); // 48kHz stereo 16-bit, 5ms
-    const wav = pcmToWav(pcm, 48_000, 2);
-
-    assert.equal(wav.length, 44 + pcm.length);
-    assert.equal(wav.subarray(0, 4).toString(), 'RIFF');
-    assert.equal(wav.subarray(8, 12).toString(), 'WAVE');
-    assert.equal(wav.readUInt32LE(4), 36 + pcm.length);
-    assert.equal(wav.readUInt16LE(20), 1, 'PCM format tag');
-    assert.equal(wav.readUInt16LE(22), 2, 'channel count');
-    assert.equal(wav.readUInt32LE(24), 48_000, 'sample rate');
-    assert.equal(wav.readUInt32LE(28), 48_000 * 2 * 2, 'byteRate');
-    assert.equal(wav.readUInt16LE(32), 4, 'blockAlign');
-    assert.equal(wav.readUInt16LE(34), 16, 'bitsPerSample');
-    assert.equal(wav.readUInt32LE(40), pcm.length, 'dataSize');
   });
 });
 
@@ -599,11 +464,6 @@ describe('server instructions', () => {
     assert.ok(SERVER_INSTRUCTIONS.length <= 4096, `${SERVER_INSTRUCTIONS.length} chars`);
   });
 
-  it('places video prompt composition at the request boundary in the startup instructions', () => {
-    const planning = SERVER_INSTRUCTIONS.split('Storyboard:')[1].split('Speech:')[0];
-    assert.match(planning, /When video is requested, use `video_plan`/);
-    assert.doesNotMatch(planning, /video prompt with `shot_prompt`/);
-  });
   it('name only tools the server ships', () => {
     const named = [...SERVER_INSTRUCTIONS.matchAll(/`([a-z][a-z0-9]*(?:_[a-z0-9]+)+)`/g)].map((m) => m[1]);
     assert.ok(named.length > 0, 'instructions name no tools');

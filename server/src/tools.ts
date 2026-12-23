@@ -30,7 +30,6 @@ import { VIDEO_ADAPTERS } from './video-registry.js';
 import { DURATION_TOOLS } from './video-duration.js';
 import { sheetAssetSchema, stagingSchema } from './sheet-previz.js';
 import { characterFieldsProperty } from './character-manage.js';
-import { CHANNEL_SLUG_RE } from './config.js';
 import { landingSchema, momentsSchema, boundaryBeforeSchema } from './shot-composition.js';
 import { actionGuidesSchema } from './msr-opening.js';
 import { compositionCheckSchema, lineCrossingSchema, coverageSchema, storyboardApplySchema, spatialContinuitySchema, sequencePatch, storySequenceSchema, storyMusicSchema, guideFramesSchema, openingSoundSchema, pictureBeatsSchema, titlePlanSchema, primaryHookTypeIds, audienceDecisionSchema, audienceEndForSchema, sceneFramesSchema, sceneSpeakerReferencesSchema, sceneSpeakersSchema, sceneSchema, scenePatchSchema, sceneExitSchema, partEntrySchema, audienceEffectsSchema, sfxEntriesSchema, techniqueContract, cameraContract, motionThemeContract, motionGraphicTypes, stillCameraEffectList, shotViewContract, contract as storyboardContract } from './storyboard.js';
@@ -102,20 +101,16 @@ import {
   TTS_VOICE_NAMES,
   VALID_TTS_MODELS,
 } from './tts-client.js';
-import { GENERATORS, REVIEW_MODEL } from './tts-quality.js';
+import { GENERATORS } from './tts-quality.js';
 import {
   DEFAULT_ELEVENLABS_MODEL,
   DEFAULT_ELEVENLABS_OUTPUT_FORMAT,
   ELEVENLABS_DIALOGUE_MAX_INPUTS,
-  ELEVENLABS_DIALOGUE_MAX_VOICES,
-  ELEVENLABS_DIALOGUE_MODEL,
   ELEVENLABS_MODELS,
   ELEVENLABS_LANGUAGE_CODE_PATTERN,
-  ELEVENLABS_MODEL_CHAR_CAPS,
   ELEVENLABS_OUTPUT_FORMATS,
   ELEVENLABS_TEXT_NORMALIZATION,
   ELEVENLABS_VOICE_CATEGORIES,
-  MAX_ELEVENLABS_DIALOGUE_CHARS,
   MAX_ELEVENLABS_INPUT_CHARS,
   DEFAULT_ELEVENLABS_SFX_OUTPUT_FORMAT,
   DEFAULT_ELEVENLABS_SFX_PROMPT_INFLUENCE,
@@ -187,27 +182,17 @@ import {
 import { speechCatalogSchema, speechPlanSchema, speechExecuteSchema, speechStatusSchema } from './tts-routing.js';
 
 /**
- * Tool surface definitions (83 tools) — 9 research (incl. stock_search) + 5 open-data +
- * 40 generation (5 image + 12 video + 9 voice + 1 STT + 9 music + 1 mesh +
- * youtube_topic_scout + sns_issue_scout + content_feedback) +
- * 6 per-platform publishing + 3 inbound comments + 5 growth lookups (Threads
- * insights/keyword search · YouTube insights · Instagram insights · recent-content
- * feedback — the insights trio is for the grow-* skills only; content_feedback covers
- * both video platforms and writes an HTML report) + 2 growth review + 2 checks
- * (sns_account_check · capability_status) + 7 blender previz + 4 storyboard. The six
- * mlx_* tools wrap MLX Core / mlx-serve on loopback; they are not a second MCP server. 72 of those
- * list without SNS tokens; explicit tool-disable settings can reduce that further
- * (README §MCP tools is the per-tool table).
+ * Tool surface definitions. README §MCP tools is the per-tool table. Tools of a platform without a
+ * credential file stay hidden, and tool profiles or disable settings can hide more.
  *
- * Publish tool descriptions embed the HITL contract — this server has no
- * review gate, so a call is an immediately public post, and the descriptions
- * say never to call without user approval.
+ * Publish tool descriptions embed the HITL contract: this server has no review gate, so most
+ * publish calls are public at once (YouTube and TikTok uploads start private), and the
+ * descriptions say never to call without user approval.
  *
- * Generation tools use provider-specific credentials. New music runs through
- * music_plan → music_execute with the saved models.music. The catalog identifies
- * the Lyria, ElevenLabs, sunoapi.org and local MLX adapters. Sound effects use
- * sfx_elevenlabs_generate. Descriptions carry the short-form pipeline context
- * (channel profile voice, pinned seeds). Keys are validated at call time.
+ * Generation tools use provider-specific credentials, validated at call time. New music goes
+ * through music_plan to the connected ACE Music service; the built-in music adapters only serve
+ * older cues. Sound effects use sfx_elevenlabs_generate. Descriptions carry the short-form
+ * pipeline context (channel profile voice, pinned seeds).
  *
  * Video engines declare their voice support. Gemini Omni 1.2 and Cloud Veo
  * generate speech without a pinned voice. The source of truth for which to use when is
@@ -410,7 +395,7 @@ const SEEDANCE_DURATION_PROPERTY = {
 const SEEDANCE_AUDIO_PROPERTY = {
   type: 'boolean',
   description:
-    'Generate a soundtrack with the video (default: false — this pipeline adds narration separately with tts_*). The vendor default is true. A character who speaks in the clip goes through seedance_reference with the speaker\'s voice sample; video_plan refuses spoken cuts on the text and image lanes.',
+    'Generate a soundtrack with the video (default: false). The vendor default is true. A character who speaks in the clip goes through seedance_reference with the speaker\'s voice sample; video_plan refuses spoken cuts on the text and image lanes.',
   default: false,
 } as const;
 
@@ -1063,7 +1048,6 @@ const storyboardShotInput = {
   },
 };
 
-
 const ELEVENLABS_V4_PROPERTIES = {
   model: { type: 'string', enum: [...ELEVENLABS_MODELS], default: DEFAULT_ELEVENLABS_MODEL, description: 'Only eleven_v4 is accepted. Never fall back to a legacy model.' },
   languageCode: ELEVENLABS_LANGUAGE_CODE_PROPERTY,
@@ -1123,7 +1107,7 @@ Images: \`image_catalog\` → \`image_plan\` → \`image_execute\`, then \`image
 
 TikTok: use \`tiktok_auth\` for OAuth, \`tiktok_upload\` for inbox drafts or \`tiktok_publish\` for approved Direct Post; each upload requires post-specific consent. Start private (SELF_ONLY), edit and verify the saved cover in ego lite, then make the same post public in the browser. If cover editing is blocked, keep it private. Direct Post completion is not public verification; never call tiktok_publish again to change visibility. Track the durable requestId with \`tiktok_status\`; never resubmit an uncertain request.
 
-SNS: run \`sns_account_check\` first; publish tools appear only for platforms with a credential file. \`threads_publish\`, \`instagram_publish\`, \`facebook_publish\`, \`youtube_publish\` and \`sns_comment_reply\` are public the moment they run — call them only with the user's approval for that post or inside a growth-plan.md standing authorization.
+SNS: run \`sns_account_check\` first; publish tools appear only for platforms with a credential file. \`threads_publish\`, \`instagram_publish\`, \`facebook_publish\`, \`facebook_comment\` and \`sns_comment_reply\` are public the moment they run. \`youtube_publish\` uploads private and \`youtube_update\` makes it public. Call them only with the user's approval for that post or under a growth-plan.md authorization.
 
 Spending: generation tools bill the provider and write the episode ledger. Saved defaults and budget caps are not approval to spend; stay inside the authorization the user gave.
 
@@ -3060,8 +3044,8 @@ Returns: a text block with the mp4 path, still paths (and any requested still ou
           texts: { description: 'Complete scene texts in playback order.', type: 'array', minItems: 1, maxItems: 80, items: { type: 'string', minLength: 1, maxLength: 4000 } },
           index: { description: 'Index of this scene in texts, starting at zero.', type: 'integer', minimum: 0 }, seed: { description: 'One seed fixed across the episode and all retakes.', type: 'integer', minimum: 0, maximum: 4294967295 },
         }, required: ['texts','index','seed'] },
-        segments: { type: 'array', minItems: 1, maxItems: 80, items: { type: 'string', minLength: 1, maxLength: 1000 }, description: 'Legacy field; the single-take path inserts no pauses. The scene\'s narration[].tts sentences in order (joined they read as expectedText). Every single-voice take gets a fixed pause at each segment boundary — the boundary the builder\'s reveals and subtitle cues use. Without it, pauses go after sentence-final punctuation.' },
-        sentencePause: { type: 'number', minimum: 0.25, maximum: 1.5, default: 0.5, description: 'Legacy field; the single-take path inserts no pauses. Silence between sentences in the take\'s own timeline, seconds. The builder detects pauses from 0.16s and fits a 0.35s reveal fade inside one.' },
+        segments: { type: 'array', minItems: 1, maxItems: 80, items: { type: 'string', minLength: 1, maxLength: 1000 }, description: 'Legacy field; no pauses are inserted. The scene\'s narration[].tts sentences in order. Joined, they must read as expectedText.' },
+        sentencePause: { type: 'number', minimum: 0.25, maximum: 1.5, default: 0.5, description: 'Legacy field; accepted and ignored. No pauses are inserted.' },
         playbackSpeed: { type: 'number', minimum: 0.5, maximum: 3, default: 1, description: 'Legacy field; the single-take path does not apply it. ElevenLabs requires 1 — eleven_v4 has no speed control, so pace goes in [audio tags]. Another engine needs an explicit user request in outputPath/speed-authorization.json for any non-1 factor.' },
         transcriptCheck: { type: 'object', additionalProperties: false, required: ['requestedBy','reason'], description: 'Present only when the user asked for a blind-transcription (STT) check; it is recorded for the host review. No transcription or listening runs automatically. Carries who asked and their actual words — there is no environment default.', properties: {
           requestedBy: { type: 'string', minLength: 1, maxLength: 200, description: 'Who asked for the dictation check, e.g. "user".' }, reason: { type: 'string', minLength: 10, maxLength: 1000, description: 'The actual request that turned it on, quoted or referenced.' },
@@ -4182,7 +4166,7 @@ Returns: integer credit balance.`,
     annotations: HINT.publish,
     outputSchema: YOUTUBE_PUBLISH_OUTPUT,
     description:
-      `⚠️ Direct YouTube publishing — uploads a **local video file as a private video** with the local OAuth refresh token (the target channel is the token-owning account). privacyStatus defaults to private and a request for public is rejected: upload private (or unlisted), check the watch page, then flip it public with youtube_update. There is no separate review gate, so call only right after the user has checked and approved the final copy and video (HITL — never call without the user's approval or an approved standing growth plan). Portrait 9:16 videos of 3 minutes or less are auto-classified as Shorts (no separate flag). The only platform that needs no public URL hosting (direct file upload — subtitle files included). **Every video stays subtitle-free.** Give videoFilePath the clean master. Only when the user requests separate YouTube subtitles, pass an .srt via captionFilePath or requested captionTracks; otherwise omit caption inputs. Uploads draw from the videos.insert-only "Video Uploads" quota bucket — 1 unit per call, 100/day by default, so there is no reason to ration episode publishing (the old "1,600 units = 6/day" limit disappeared in the 2026 quota overhaul). ${SNS_HITL_LINE}`,
+      `⚠️ Direct YouTube publishing — uploads a **local video file as a private video** with the local OAuth refresh token (the target channel is the token-owning account). privacyStatus defaults to private and a request for public is rejected: upload private (or unlisted), check the watch page, then flip it public with youtube_update. There is no separate review gate, so call only right after the user has checked and approved the final copy and video (HITL — never call without the user's approval or an approved standing growth plan). Portrait 9:16 videos of 3 minutes or less are auto-classified as Shorts (no separate flag). Needs no public URL hosting (direct file upload — subtitle files included). **Every video stays subtitle-free.** Give videoFilePath the clean master. Only when the user requests separate YouTube subtitles, pass an .srt via captionFilePath or requested captionTracks; otherwise omit caption inputs. Uploads draw from the videos.insert-only "Video Uploads" quota bucket — 1 unit per call, 100/day by default, so there is no reason to ration episode publishing (the old "1,600 units = 6/day" limit disappeared in the 2026 quota overhaul). ${SNS_HITL_LINE}`,
     inputSchema: {
       type: 'object',
       properties: {
@@ -4240,7 +4224,7 @@ Returns: integer credit balance.`,
         containsSyntheticMedia: {
           type: 'boolean',
           description:
-            'Synthetic-media self-disclosure — **default true** (this pipeline uses generated video and Lyria music). YouTube requires disclosure for realistic-looking AI-generated or altered content (AI-generated music, realistic generated footage of real places or people) and warns that habitual non-disclosure brings forced labels, removal, and YPP suspension. It also states outright that disclosure "does not affect exposure or monetization eligibility", so when in doubt leaving it on costs nothing. It may be set false only for clearly exempt uses — script/title/thumbnail generation, subtitle generation, idea generation, cloning your own voice, non-realistic animation or fantasy footage, color grading and beauty filters.',
+            'Synthetic-media self-disclosure — **default true** (this pipeline uses generated video and music). YouTube requires disclosure for realistic-looking AI-generated or altered content (AI-generated music, realistic generated footage of real places or people) and warns that habitual non-disclosure brings forced labels, removal, and YPP suspension. It also states outright that disclosure "does not affect exposure or monetization eligibility", so when in doubt leaving it on costs nothing. It may be set false only for clearly exempt uses — script/title/thumbnail generation, subtitle generation, idea generation, cloning your own voice, non-realistic animation or fantasy footage, color grading and beauty filters.',
           default: true,
         },
         channel: SNS_CHANNEL_PROPERTY,
@@ -4649,7 +4633,7 @@ Returns revision, ordered matching lines with generationPlan and voice/audio has
     description: "Legacy alias of host_review prepare for one clip or audio file: probes the media, extracts timestamped frames when visual and returns evidence for the host LLM to inspect. Use only when an existing plan or script already calls acting_review for a requested performance or cinematography review (mode audiovisual, audio or video; focus performance or cinematography); new reviews use host_review. Returns status=not_reviewed, score=null, mediaPath, SHA256, duration in seconds, rubric and nextAction. It does not judge or upload media. Unsupported modalities remain unverified. No external evaluation call. Do NOT use for synthesis — use the selected raw generator.",
     inputSchema: {
       type: 'object', additionalProperties: false, properties: {
-        mediaPath: { type: 'string', minLength: 1, description: 'Local clip/audio file, e.g. /Volumes/data/story/meleon/test/shot-21.mp4.' },
+        mediaPath: { type: 'string', minLength: 1, description: 'Local clip/audio file, e.g. /path/to/episode/clips/shot-21.mp4.' },
         expectedText: { type: 'string', maxLength: 8000, default: '', description: 'Exact intended spoken words, e.g. What did you pass? Empty for silent media.' },
         direction: { type: 'string', minLength: 20, maxLength: 12000, description: 'Scene situation, intent, emotion, audible delivery, visible actions and timing, e.g. Celebration ends; lower hands and quietly ask the applicant what he passed.' },
         mode: { type: 'string', enum: ['audiovisual', 'audio', 'video'], default: 'audiovisual', description: 'Tracks to inspect; audiovisual requests both sound and picture.' },
@@ -5140,7 +5124,7 @@ Refused: missing story/characters (story_order), invalid attributes, incompatibl
 
 Use it after shot_icons to compose each shot with its cast, props and place. Set the axis in story_scene. The first layout guides later shots.
 
-For a targeted edit use editExisting:true. On staged shots Image 1 is always the Blender guide, followed by the saved picture. With faceCharacter the registered face follows the picture. preserve names details to keep. Size defaults to the saved frame. Omit location and props.
+For a targeted edit use editExisting:true. On staged shots Image 1 is the Blender guide and Image 2 the saved picture; a gpt-image selection takes the saved picture first and the guide second. With faceCharacter the registered face follows both. preserve names details to keep. Size defaults to the saved frame. Omit location and props.
 For frame:start, reframe:true with editExisting:true reapplies the saved composition at delivery aspect. Describe the correction in prompt. Inspect the result for stale framing.
 If reframing fails, sourceCrop prepares an inspected rectangle as a reference. It must fit the source and match output aspect (image_crop_bounds/image_crop_aspect). Describe action rather than another zoom.
 
@@ -5165,7 +5149,7 @@ Do NOT inspect here. Use storyboard_read. still_camera and generated_video requi
         prompt: { type: 'string', description: 'What the frame shows, in English: position, action, gaze and light. A new generation can omit this when the shot has a saved draft for the same frame role. Supply the requested change for editExisting.' },
         usedReferenceImages: { type: 'array', items: { type: 'string' }, description: 'For completion, the ordered paths actually attached to the host image call. Required for new handoffs with reference images.' },
         matchShot: { type: 'string', pattern: '^s\\d{4,}$', description: 'For a new Codex v2 picture, take the cast and wardrobe from the last guide of this earlier shot ID. The current guide controls the framing and visible action.' },
-        faceCharacter: { type: 'string', description: 'With editExisting, use this visible character’s registered face as Image 2. Keep the wardrobe and composition of Image 1.' },
+        faceCharacter: { type: 'string', description: 'With editExisting, attach this visible character’s registered face after the saved picture (and after the guide on a staged shot). Keep the wardrobe and composition of the saved picture.' },
         fixProportion: { type: 'boolean', description: 'With editExisting (without reframe), attach each flagged visible character’s approved proportion baseline and face panel to rescale only head-to-body/shoulder proportions while preserving facial identity, outfit and shot composition.' },
         proportionCharacters: { type: 'array', minItems: 1, maxItems: 4, items: { type: 'string' }, description: 'With fixProportion, visible cast IDs to adjust; defaults to failed/rejected characters from the saved proportion review, or the visible cast.' },
         editExisting: { type: 'boolean', description: 'Edit the saved frame using prompt as the change instruction; save a new version. Omit location and props.' },
@@ -5461,7 +5445,6 @@ TOOLS.push(
   vendorTool('heygen_reference', 'Generate a HeyGen Video 1 clip from references', 'Create a HeyGen Video 1 clip from reference pictures (<Picture N>, the start image last) and voice samples (<Audio N>). HeyGen numbers up to three reference audio assets separately from pictures. Review the generated voice against its sample. The opening picture is unpinned. Do NOT use for silent cuts — use heygen_img2video.', heygenReferenceSchema),
 );
 
-
 // New generations can state the coverage needed; exact legacy requests keep their schema.
 for (const tool of TOOLS) {
   if (!(DURATION_TOOLS as readonly string[]).includes(tool.name)) continue;
@@ -5553,7 +5536,7 @@ TOOLS.push(
     inputSchema:{type:'object',additionalProperties:false,properties:{...groupProperties,expectedRevision:groupDigest,proposalId:groupDigest},
       required:['episode','sceneNo','expectedRevision','proposalId']},
     annotations:{readOnlyHint:false,destructiveHint:false,idempotentHint:false,openWorldHint:false} },
-  { name: 'video_plan', title: 'Plan a video with saved model settings', description: 'For an applied H3 camera pair use its group key as part once for both shots. Otherwise plan one generated scene with episode, sceneNo and requestId, or on a shot-video board (STORY.shotVideoVersion 1 or 2) one shot with part set to its shot id: that call carries the shot\'s own camera work, three states, start image and the cast it shows, and is refused until the shot states them (scene_shot_required, shot_camera_required, shot_action_required). Its length is planned from what the shot holds: its lines at the board language\'s rate, or a longer staged action the card states as duration, on the model\'s clip grid. Every generated shot needs a storyboard opening (shot_image_required). On version 2 keep the continuous run within 14 seconds. Inspect requiredPictures for ordered moment IDs, shot IDs, file hashes and adapter fields. Unsupported combinations report each unmapped shot, frame and input before a plan can be approved. The result contains member shotIds, image and voice bindings, a quote, the named promptTemplate of what the call renders and a plan ID for video_approve and video_execute. For a revision, compare changed prompt lines and reference slots in revisionComparison before generation. Name the previous request or exact plan, or use purpose revision to compare the selected take in this production store. For an unpaired shot the plan carries that one shot: revise its direction on the card (shot_icons, shot_prompt) and save an authored prompt with prompt_write and part set to the shot id; a scene there has no prompt, referenceContinuity or parts, and each shot has its own ten attempts. On other boards a plan carries the whole scene. It compiles all member shots in playback order, including framing, actions, timed image roles, cut boundaries and one continuous audio track, and the first shot can use the scene opening. On shot_image_unbound, use splitBefore and shotGroups to author parts of the same scene and replan them. For gateway H3 edit shot directions and referenceContinuity. For routes accepting an authored prompt, edit story_scene.videoDirection.prompt. Keep all original shots in one request, including in a production copy. A scene generated in parts (story_scene parts) is planned once per part with part (A for the first); each part is one request over its own shots, with its own ten attempts, and keeps the scene number. On the GenAI engine the call is one scene-mode request (POST /v1/generations, mode scene): the prompt keeps its {name} placeholders, the gateway numbers them, and /v1/generations/validate confirms the numbering, frames and cuts before the plan is saved (sceneValidation). promptGuidance carries the writing sentence for the selected model, its reference page and an advice entry for each count outside the range the vendor guide recommends; advice never refuses a plan. The planner uses the authored speech delivery, scene soundtrack, pinned voices and model-generated voice choice to select a supported operation. Voice and image capacity apply to the selected render. No generation.',
+  { name: 'video_plan', title: 'Plan a video with saved model settings', description: 'For an applied H3 camera pair use its group key as part once for both shots. Otherwise plan one generated scene with episode, sceneNo and requestId, or on a shot-video board (STORY.shotVideoVersion 1 or 2) one shot with part set to its shot id: that call carries the shot\'s own camera work, three states, start image and the cast it shows, and is refused until the shot states them (scene_shot_required, shot_camera_required, shot_action_required). Its length is planned from what the shot holds: its lines at the board language\'s rate, or a longer staged action the card states as duration, on the model\'s clip grid. Every generated shot needs a storyboard opening (shot_image_required). On version 2 keep the continuous run within 14 seconds. Inspect requiredPictures for ordered moment IDs, shot IDs, file hashes and adapter fields. Unsupported combinations report each unmapped shot, frame and input before a plan can be approved. The result contains member shotIds, image and voice bindings, a quote, the named promptTemplate of what the call renders and a plan ID for video_approve and video_execute. For a revision, compare changed prompt lines and reference slots in revisionComparison before generation. Name the previous request or exact plan, or use purpose revision to compare the selected take in this production store. For an unpaired shot the plan carries that one shot: revise its direction on the card (shot_icons, shot_prompt) and save an authored prompt with prompt_write and part set to the shot id; a scene there has no prompt, referenceContinuity or parts, and each shot has its own ten attempts. On other boards a plan carries the whole scene. It compiles all member shots in playback order, including framing, actions, timed image roles, cut boundaries and one continuous audio track, and the first shot can use the scene opening. On shot_image_unbound, use splitBefore and shotGroups to author parts of the same scene and replan them. Edit shot directions and referenceContinuity, or save the exact wording in story_scene.videoDirection.prompt; every route sends it, gateway H3 included. Keep all original shots in one request, including in a production copy. A scene generated in parts (story_scene parts) is planned once per part with part (A for the first); each part is one request over its own shots, with its own ten attempts, and keeps the scene number. On the GenAI engine the call is one scene-mode request (POST /v1/generations, mode scene): the prompt keeps its {name} placeholders, the gateway numbers them, and /v1/generations/validate confirms the numbering, frames and cuts before the plan is saved (sceneValidation). promptGuidance carries the writing sentence for the selected model, its reference page and an advice entry for each count outside the range the vendor guide recommends; advice never refuses a plan. The planner uses the authored speech delivery, scene soundtrack, pinned voices and model-generated voice choice to select a supported operation. Voice and image capacity apply to the selected render. No generation.',
     inputSchema: { ...videoContextSchema, properties: { ...videoContextSchema.properties,
       wholeScene: { type: 'boolean', enum: [true], description: 'Storyboard authoring mode. Requires one native request for the complete scene. Refuses a route that would split it.' },
       prompt: {type: 'string', minLength: 1, maxLength: 32000, description: 'Optional assertion of the complete storyboard prompt. Save revisions with story_scene.videoDirection.prompt and combine the original scene’s shot directions in its one prompt. For an unpaired shot the prompt is one shot’s: save it with prompt_write and part set to the shot id.'},

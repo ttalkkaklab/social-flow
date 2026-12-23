@@ -133,9 +133,6 @@ export function scaleBand(size) {
         return 'medium';
     return 'close';
 }
-export function isStaticCameraTechnique(technique) {
-    return isStaticCamera(technique);
-}
 export function holdReasonOf(scene, card) {
     const shotReason = trimText(card.shot?.cameraWork?.reason);
     if (shotReason)

@@ -246,11 +246,9 @@ So we don't reread the price sheet and arena rankings every time, the conclusion
 into four lines.
 
 **1. A spoken cut needs a voice lane.** Every adapter declares one, shown by `video_catalog` as
-`voice.lane` with `voice.dialogue`: `reference` (`astra_genai_msr`,
-`seedance_reference`, `fasth3_omni_reference` — a pinned per-character voice sample sets the
+`voice.lane` with `voice.dialogue`: `reference` (a pinned per-character voice sample sets the
 speaker's timbre; Seedance binds `@Image N`/`@Audio N` on 2.5 and `Image N`/`Audio N` on 2.0),
-`supplied` (`astra_audio2video`, `astra_genai_audio2video`, `astra_genai_desktop_audio2video` —
-the pinned TTS track drives the clip) or `conditional_reference` (distilled GenAI I2V with subject images). Other adapters use `none` (silent picture lanes). `video_plan` refuses a
+`supplied` (a finished speech track drives the clip) or `conditional_reference` (GenAI scenes, and distilled GenAI I2V with subject images). Other adapters use `none` (silent picture lanes). `video_plan` refuses a
 lane-`none` adapter with `voice_lane_required` when the shot has an `on_screen` line, or when the
 model would voice lines natively (audio on in a `visual.clip` or `type:'broll'` slot). Narration
 over a non-speaking picture passes on any adapter; a `visual.clip` slot with lines sets
@@ -266,7 +264,7 @@ Once a model is saved it serves both slots.
 2.0 mini are on no public arena at all (§Quality). If you want one because it's cheap or
 feature-rich, run the same prompt on both once that episode and decide.
 
-A saved or override selection naming Gemini Developer API Veo previews, Omni or Seedance 1.x is refused by `video_plan`
+A saved or override selection naming Gemini Developer API Veo previews, the legacy `omni` engine or Seedance 1.x is refused by `video_plan`
 (`video_engine_unsupported`); a `.social-flow/models.json` with such a video choice reads as
 `migration_required` with `retired:['models.video']`, and saving one is refused. Choose again
 with `project_manage`. Existing clips from those engines stay reusable through `visual.reuse`;
@@ -298,7 +296,7 @@ Store the selection fields beside the prompt: `visual.video` for motion backgrou
 | `omniReferenceTaskType` | 2.5 and Flash accept `auto`, `reference`, `edit`, or `extend`. Editing keeps the input duration. |
 | `previz` | Local review metadata only. It contributes no video input or billed seconds. |
 | `model` | Optional exact model ID; omit to use the purpose-based selection. An explicit override must pass the same capability checks |
-| `resolution` | The saved resolution for this model (720p allowed, CLAUDE.md 2026-09-12); the final canvas scales the source |
+| `resolution` | The saved resolution for this model (720p allowed, [directive](../../../docs/directives/production-and-editing.md#existing-video-reuse-user-directive-2026-09-12)); the final canvas scales the source |
 
 For a photoreal portrait, keep its authored framing and register the corresponding character sheet. A managed face reference needs an active registration on the selected account before approval. Read the returned stage and asset status before retrying.
 

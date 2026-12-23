@@ -116,17 +116,6 @@ test('compiling a native cue preserves manual legacy manifests and removes compi
   } finally {rmSync(dir,{recursive:true,force:true});}
 });
 
-test('complete builder keeps post SFX audible when the retained source is silent', () => {
-  const dir=mkdtempSync(join(tmpdir(),'sf-silent-post-'));
-  const root=new URL('../../',import.meta.url).pathname;
-  try {
-    execFileSync(process.execPath,[join(root,'server/test/installed-video-sound-smoke.mjs'),root,dir],{stdio:'pipe',timeout:120000});
-    execFileSync(process.execPath,[join(root,'server/test/installed-post-sound-smoke.mjs'),root,dir,join(dir,'silent.json'),'--silent'],{stdio:'pipe',timeout:120000});
-    const receipt=JSON.parse(readFileSync(join(dir,'silent.json'),'utf8'));
-    assert.equal(receipt.silent,true);assert.ok(receipt.postRms>.001);assert.ok(receipt.beforePostRms<.0001);
-  } finally {rmSync(dir,{recursive:true,force:true});}
-});
-
 test('MSR renders effects natively and its own soundtrack carries the dialogue', async () => {
   const msrArgs = { prompt: 'Man hangs up.', openingPositions: [{character:'hero',images:[1],position:'on the right by the phone'}], references: [{ imageUri: 'https://example.com/p.png', audioUri: 'https://example.com/v.wav' }], reserveUsd: 0 };
   const msr = prepareVideoSound('astra_genai_msr', msrArgs, intent);

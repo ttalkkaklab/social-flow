@@ -8,7 +8,7 @@ never committed. Initialize with `/social-flow:project-init`; credentials stay o
 
 The **per-channel directories** the user operates live under here — one channel
 (brand) is one directory, and its output publishes to multiple SNS platforms
-(Threads·Instagram·Facebook·YouTube). The structure maps 1:1 to the pipeline's
+(Threads·Instagram·Facebook·YouTube·TikTok). The structure maps 1:1 to the pipeline's
 three stages:
 
 ```
@@ -51,10 +51,10 @@ data/
             │   ├── storyboard.html  #   review render — loads scenes.js directly (from the skill template)
             │   ├── scenes.js        #   machine-readable SoT (THEME+SCENES)
             │   ├── script.md        #   shooting mode only — shooting script
-            │   └── images/          #   per-scene 9:16 generated images (skipped in shooting mode)
+            │   └── images/          #   per-scene generated images in the episode format (skipped in shooting mode)
             ├── .work/               # production intermediates (gitignored)
             └── output/              # stage 2: per-platform content
-                ├── video/           #   video.mp4 (clean) · video-sub.mp4 (burned-in) · subs.srt · cover.jpg · build-report.txt · cost-report.txt (autoproduced runs)
+                ├── video/           #   video.mp4 (clean) · subs.srt (only when requested) · cover.jpg · build-report.txt · cost-report.txt (autoproduced runs)
                 ├── threads/post.md
                 ├── instagram/caption.md
                 ├── facebook/post.md
@@ -76,8 +76,7 @@ data/
   only once a file exists.
 - Progress is tracked by `status` in `storyboard.md` frontmatter:
   `draft → approved → produced → published`. **Topics autoproduce creates skip
-  `approved` and start at `produced`** — they passed the machine gate instead of
-  human approval, marked apart by `auto_produced: true` and `approved_by`.
+  `approved` and start at `produced`** — no human approved them, marked apart by `auto_produced: true` and `approved_by`.
 - Raw video/audio (mp4/wav) is excluded from commits by `.gitignore` — regenerable.
 - **SNS publish tokens don't live in this directory** — they go outside the repo
   in `~/.config/social-flow/<channel slug>/` (same slug as under data/), and the

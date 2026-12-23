@@ -3,8 +3,6 @@ import { TTS_VOICES } from './tts-client.js';
 import { voiceLockConfigSchema } from './voice-lock-config.js';
 import { z } from 'zod';
 
-export const TTS_DEFAULTS = { engine: 'elevenlabs', voiceId: 'L4az9Gb378GIycFl2nAB', model: 'eleven_v4', speed: 1, language: 'ko' } as const;
-
 export function normalizeCharacterLanguage(value: string): string {
   // A BCP-47 story language (zh-Hans, es-MX) pins as its primary subtag.
   const raw=value.trim().toLowerCase().replace(/^([a-z]{2})[-_][a-z0-9_-]+$/,'$1');
@@ -33,6 +31,6 @@ export const ttsSchema = z.object(ttsFields).superRefine((tts, ctx) => {
   if (tts.engine === 'elevenlabs' && !/^[A-Za-z0-9_-]{1,64}$/.test(tts.voiceId)) issue('voiceId','Invalid ElevenLabs voiceId');
   if (tts.engine !== 'elevenlabs') for (const key of ['stability', 'similarity'] as const) if (tts[key] !== undefined) issue(key, 'This setting is only supported by ElevenLabs');
   if (tts.stylePrompt !== undefined && (tts.engine !== 'gemini' || tts.model?.startsWith('gemini-3.8-'))) issue('stylePrompt','This engine does not accept stylePrompt');
-  if (tts.voiceDirection !== undefined && !['gemini', 'astra-genai', 'mlx-audio'].includes(tts.engine)) issue('voiceDirection','Stable free-text voice direction is supported by Gemini only; match other engines by voice ID');
+  if (tts.voiceDirection !== undefined && !['gemini', 'astra-genai', 'mlx-audio'].includes(tts.engine)) issue('voiceDirection','Stable free-text voice direction is supported by Gemini, ASTRA GenAI and MLX Audio; match ElevenLabs by voice ID');
 
 });
