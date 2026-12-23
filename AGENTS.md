@@ -13,8 +13,12 @@ holds the style line with the D8 scan in the
 For outfit previews and shots that show a character's body, follow the
 [character build instructions](docs/directives/character-and-assets.md#character-build-across-outfits-user-directive-2026-11-29).
 
-On channels bound to Google Flow, create and sync every character sample with
-`flow_session voice`. On unbound channels use ElevenLabs `eleven_v4` for the first sample. Follow the [character sheet voice instructions](docs/directives/character-and-assets.md#character-sheet-voice-samples-owner-directive-2026-12-01).
+On Flow-bound channels including Isekai Minimap, sync every new or revised
+character sheet to Google Flow, even outside the episode cast or when rendering
+with GenAI. For unbound channels, keep ElevenLabs `eleven_v4` for the first sample.
+Follow [character registration and voice matching](docs/directives/character-and-assets.md#character-registration-and-voice-matching-user-directive-2026-12-23).
+Keep the original voice until a matching Flow sample passes review. Pin the
+downloaded WAV on the sheet for GenAI and reuse its linked voice ID in Flow.
 
 Before any Google Flow work on an episode — including shot image generation, shot sync,
 drafts, video generation, batches, or direct Flow editor prompting — register every
@@ -23,6 +27,11 @@ non-`voiceOnly` episode character in the bound Flow project first via `flow_sess
 [Google Flow character registration directive](docs/directives/character-and-assets.md#google-flow-character-registration-before-any-flow-work-user-directive-2026-12-19).
 
 ## Codex image routing
+
+For 이세계 미니맵 (`isekai-minimap`), use the latest Nano Banana in Google Flow
+through Ego Lite at **2K** for every image and edit. Register reviewed 2K originals
+directly and preserve existing higher-resolution assets. Follow the
+[channel image directive](docs/directives/channel-overrides.md#isekai-minimap-images-user-directive-2026-12-23).
 
 For 쫑긋클럽 (`ears-up-club`, channel slug `dancegirl`), default to local Qwen-Image 2.1 Turbo on MLX-Serve for batches of image drafts. Use **864×1536** for 9:16 and **1536×864** for 16:9. Use Codex's built-in `image_gen` at 2K for all other images and edits, including final versions of selected drafts. Follow the [channel image directive](docs/directives/channel-overrides.md#ears-up-club-images-user-directive-2026-12-21). Google Flow remains the video provider for this channel.
 

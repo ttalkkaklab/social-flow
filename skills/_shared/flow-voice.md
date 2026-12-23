@@ -6,6 +6,31 @@ retakes. Keep the chosen video route. Do not synthesize a sample elsewhere,
 extract dialogue from footage or dub the episode. Leave separate speech at
 `none`. Do not change an established voice without the user's instruction.
 
+## Register sheets outside production episodes
+
+For channel sheet registration, use a dedicated registration board under the
+bound channel. List each target owner exactly once in its `cast.json` and
+match the storyboard character IDs and `voiceOnly` flags. Include owners who
+have no production role yet. Pass the registration episode's absolute path
+to `flow_session`. Check that `sheets` returns a `voiceStatus` row and revision
+for each owner. Resolve missing rows before syncing. Sync and attach also write
+the selected episode's voice pins, so keep production episodes out of this step.
+
+## Match an existing sheet at registration
+
+Keep the original sample and its selection record. Inspect the live linked voice
+and the custom library before creating anything. Compare the actual Flow preview
+with the original, preferably on the same line. Listen for timbre, pitch, pacing
+and pronunciation. A matching name or preset alone cannot establish a match.
+If no preview matches closely enough, leave the voice pending and retain the
+current sample. Creation saves and pins immediately. Review a candidate before
+replacing an established sample. Use the verified ID and digest with `attach`
+or `sync`. Play the downloaded WAV from the sheet and verify its digest.
+
+For future episodes, give GenAI that exact WAV as its voice reference and use
+its linked audio ID in Flow, including variants. Verify each episode pin and
+listen to the generated dialogue. Preserve previous episode pins.
+
 ## Before a voice request
 
 Use the bound Ego Lite profile, Korean desktop UI and an empty dedicated space.
