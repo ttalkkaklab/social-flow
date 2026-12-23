@@ -3,15 +3,10 @@ import { z } from 'zod';
 import { GPT_IMAGE_MODELS, GPT_IMAGE_FORMATS, GPT_IMAGE_QUALITIES, gptImageContract } from './image-models.js';
 export { generateFromText, generateFromImage } from './openai-transport.js';
 
-export const VALID_GPT_IMAGE_MODELS = GPT_IMAGE_MODELS;
-export const VALID_GPT_IMAGE_QUALITIES = GPT_IMAGE_QUALITIES;
-export const VALID_GPT_IMAGE_FORMATS = GPT_IMAGE_FORMATS;
 export const VALID_GPT_IMAGE_BACKGROUNDS = ['opaque','transparent','auto'] as const;
 export const VALID_GPT_IMAGE_INPUT_MIME = ['image/png','image/jpeg','image/webp'] as const;
 export const VALID_GPT_IMAGE_INPUT_FIDELITY = ['high','low'] as const;
 export const GPT_IMAGE_SIZE_PRESETS = ['auto','1024x1024','1536x1024','1024x1536'] as const;
-export type GPTImageModel = (typeof GPT_IMAGE_MODELS)[number];
-export type GPTImageFormat = (typeof GPT_IMAGE_FORMATS)[number];
 
 const locator = z.object({
   kind:z.enum(['path','dataUrl','fileId']),
@@ -64,7 +59,6 @@ const editing = common.extend({
 export type Img2ImgRequest=z.infer<typeof editing>;
 export type Text2ImageRequest=z.infer<typeof common>;
 export type Locator=z.infer<typeof locator>;
-export type OpenAIInput=z.infer<typeof source>;
 
 function validate(a:Img2ImgRequest, edit:boolean, ctx:z.RefinementCtx) {
   const c=gptImageContract(a.model)!;

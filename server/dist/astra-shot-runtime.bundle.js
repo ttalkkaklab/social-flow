@@ -30757,18 +30757,18 @@ var require_proxy_agent = __commonJS({
         }
       }
       [kClose]() {
-        const promises2 = [this[kAgent].close()];
+        const promises = [this[kAgent].close()];
         if (this[kClient]) {
-          promises2.push(this[kClient].close());
+          promises.push(this[kClient].close());
         }
-        return Promise.all(promises2);
+        return Promise.all(promises);
       }
       [kDestroy]() {
-        const promises2 = [this[kAgent].destroy()];
+        const promises = [this[kAgent].destroy()];
         if (this[kClient]) {
-          promises2.push(this[kClient].destroy());
+          promises.push(this[kClient].destroy());
         }
-        return Promise.all(promises2);
+        return Promise.all(promises);
       }
     };
     function buildHeaders(headers2) {
@@ -33779,7 +33779,7 @@ var require_snapshot_recorder = __commonJS({
   "node_modules/undici/lib/mock/snapshot-recorder.js"(exports, module) {
     "use strict";
     var { writeFile, readFile, mkdir } = __require("node:fs/promises");
-    var { dirname: dirname8, resolve: resolve7 } = __require("node:path");
+    var { dirname: dirname7, resolve: resolve7 } = __require("node:path");
     var { setTimeout: setTimeout2, clearTimeout: clearTimeout2 } = __require("node:timers");
     var { InvalidArgumentError, UndiciError } = require_errors();
     var { hashId, isUrlExcludedFactory, normalizeHeaders, createHeaderFilters } = require_snapshot_utils();
@@ -34010,7 +34010,7 @@ var require_snapshot_recorder = __commonJS({
           throw new InvalidArgumentError("Snapshot path is required");
         }
         const resolvedPath = resolve7(path13);
-        await mkdir(dirname8(resolvedPath), { recursive: true });
+        await mkdir(dirname7(resolvedPath), { recursive: true });
         const data = Array.from(this.#snapshots.entries()).map(([hash3, snapshot]) => ({
           hash: hash3,
           snapshot
@@ -53217,7 +53217,6 @@ var MUSE_CONSTRAINTS = Object.freeze({
     }
   }
 });
-var MUSE_MODELS = Object.keys(MUSE_CONSTRAINTS);
 var IMAGE_EXT2 = [".png", ".jpg", ".jpeg", ".webp"];
 var AUDIO_EXT2 = [".wav", ".mp3", ".ogg", ".flac", ".m4a"];
 var VIDEO_EXT = [".mp4", ".mov"];
@@ -54428,7 +54427,6 @@ var WAN_CONSTRAINTS = Object.freeze({
     })
   })
 });
-var WAN_MODELS = Object.keys(WAN_CONSTRAINTS);
 function wanModelSpec(model3 = WAN_DEFAULT_MODEL, catalog = WAN_CONSTRAINTS) {
   if (!Object.hasOwn(catalog, model3)) {
     throw new Error(`video_engine_unsupported: unsupported Wan model "${model3}" (available: ${Object.keys(catalog).join(", ")})`);
@@ -54882,7 +54880,7 @@ async function generateWanVideo(tool, rawArgs, ctx = {}) {
 // src/kling-video.ts
 import { createHash as createHash7, randomUUID as randomUUID3 } from "node:crypto";
 import { execFileSync as execFileSync8 } from "node:child_process";
-import { existsSync as existsSync3, readFileSync as readFileSync10, realpathSync as realpathSync4, statSync as statSync8 } from "node:fs";
+import { existsSync as existsSync3, readFileSync as readFileSync10, realpathSync as realpathSync4, statSync as statSync7 } from "node:fs";
 import path6, { basename as basename7 } from "node:path";
 var KLING_V4_TEXT_ASPECT_RATIOS = ["16:9", "9:16", "1:1", "4:3", "3:4", "21:9"];
 var KLING_ALL_ASPECT_RATIOS = ["auto", "16:9", "9:16", "1:1", "4:3", "3:4", "21:9"];
@@ -54973,7 +54971,6 @@ var KLING_CONSTRAINTS = Object.freeze({
     draftUpgradePriceKey: "kling.v45.draft_upgrade.1080p"
   })
 });
-var KLING_MODELS = Object.keys(KLING_CONSTRAINTS);
 function klingModelSpec(model3 = KLING_DEFAULT_MODEL, catalog = KLING_CONSTRAINTS) {
   if (!Object.hasOwn(catalog, model3)) {
     throw new Error(`video_engine_unsupported: unsupported Kling model "${model3}" (available: ${Object.keys(catalog).join(", ")})`);
@@ -55683,7 +55680,7 @@ async function generateKlingVideo(tool, rawArgs, ctx = {}) {
 }
 
 // src/ltx-desktop-local.ts
-import { statSync as statSync9 } from "node:fs";
+import { statSync as statSync8 } from "node:fs";
 import path7 from "node:path";
 
 // src/astra-genai-client.ts
@@ -56111,7 +56108,7 @@ function validateDesktopFiles(args) {
       // LTX Desktop's asset ingest refuses .ogg.
       field === "audioPath" ? [".mp3", ".wav", ".m4a"] : [".jpg", ".jpeg", ".png", ".webp"]
     );
-    const stat2 = statSync9(file2);
+    const stat2 = statSync8(file2);
     if (!stat2.isFile() || stat2.size === 0) throw new Error("Expected a nonempty local media file: " + file2);
   }
   if ("audioPath" in args) desktopAudioWindow(args, ltxApiAudioSeconds(args.audioPath));
@@ -57427,7 +57424,6 @@ var ASTRA_VIDEO_TIERS = {
   /** `guided_hq` — two-stage high-quality pipeline (15 steps by default). Unmeasured. */
   hq: "guided_hq"
 };
-var VALID_ASTRA_VIDEO_TIERS = Object.keys(ASTRA_VIDEO_TIERS);
 var ASTRA_VIDEO_LORAS = ["cinemagraph", "slow-motion"];
 var ASTRA_VIDEO_MAX_LORAS = 2;
 var ASTRA_VIDEO_MAX_LORA_STRENGTH = 2;
@@ -59647,10 +59643,10 @@ var load16 = createRequire20(import.meta.url);
 
 // src/project.ts
 import * as nodeModule3 from "node:module";
-import { dirname as dirname5, join as join5, resolve as resolve4 } from "node:path";
+import { dirname as dirname4, join as join5, resolve as resolve4 } from "node:path";
 import { fileURLToPath as fileURLToPath4 } from "node:url";
 var loadFromHere = nodeModule3.createRequire(import.meta.url);
-var helper = resolve4(dirname5(fileURLToPath4(import.meta.url)), "../../skills/_shared/project-settings.js");
+var helper = resolve4(dirname4(fileURLToPath4(import.meta.url)), "../../skills/_shared/project-settings.js");
 
 // src/production-workflow.ts
 import * as nodeModule4 from "node:module";
@@ -60326,11 +60322,11 @@ var authorizationSchema = external_exports.object({
 
 // src/storyboard.ts
 import { createHash as createHash10, randomUUID as randomUUID6 } from "node:crypto";
-import { existsSync as existsSync7, mkdirSync as mkdirSync3, readFileSync as readFileSync14, renameSync as renameSync3, statSync as statSync12, unlinkSync as unlinkSync2, writeFileSync as writeFileSync6 } from "node:fs";
+import { existsSync as existsSync7, mkdirSync as mkdirSync3, readFileSync as readFileSync14, renameSync as renameSync3, statSync as statSync11, unlinkSync as unlinkSync2, writeFileSync as writeFileSync6 } from "node:fs";
 import * as nodeModule5 from "node:module";
-import { basename as basename11, dirname as dirname6, isAbsolute as isAbsolute2, join as join7, relative, resolve as resolve5 } from "node:path";
+import { basename as basename11, dirname as dirname5, isAbsolute as isAbsolute2, join as join7, relative, resolve as resolve5 } from "node:path";
 import { fileURLToPath as fileURLToPath7 } from "node:url";
-var PLUGIN_ROOT = resolve5(dirname6(fileURLToPath7(import.meta.url)), "..", "..");
+var PLUGIN_ROOT = resolve5(dirname5(fileURLToPath7(import.meta.url)), "..", "..");
 var REFERENCES_DIR = join7(PLUGIN_ROOT, "skills", "storyboard", "references");
 var CONTRACT_FILE = join7(REFERENCES_DIR, "structure-contract.js");
 var CHECK_SCENES_FILE = join7(REFERENCES_DIR, "check-scenes.js");
@@ -61042,7 +61038,7 @@ function scenesPath(target) {
 function readBoard(target, source2) {
   const file2 = scenesPath(target);
   if (!existsSync7(file2)) throw new Error(`no scenes.js at ${file2}`);
-  if (!statSync12(file2).isFile()) throw new Error(`${file2} is not a file`);
+  if (!statSync11(file2).isFile()) throw new Error(`${file2} is not a file`);
   const src = source2 ?? readFileSync14(file2, "utf8");
   const header = [];
   for (const line of src.split("\n")) {
@@ -61401,7 +61397,7 @@ var scenarioCheckResultSchema = external_exports.object({
 // src/speech.ts
 import { createHash as createHash11, randomUUID as randomUUID7 } from "node:crypto";
 import { readFileSync as readFileSync15, writeFileSync as writeFileSync7, renameSync as renameSync4, mkdirSync as mkdirSync4, existsSync as existsSync8 } from "node:fs";
-import { basename as basename12, dirname as dirname7, resolve as resolve6, join as join8, relative as relative2 } from "node:path";
+import { basename as basename12, dirname as dirname6, resolve as resolve6, join as join8, relative as relative2 } from "node:path";
 import * as nodeModule7 from "node:module";
 import { execFileSync as execFileSync11 } from "node:child_process";
 
@@ -61614,7 +61610,7 @@ function speechVideoPlan(input, capabilities, sceneNo) {
     throw new Error("voice_lane_required: Gemini Omni needs explicit model_generated delivery");
   const physicalSpeech = lines.some((line) => line.delivery === "on_screen" || line.delivery === "off_screen");
   if (!nativeVoiceover && physicalSpeech && lines.some((line) => line.delivery === "voiceover") && (capabilities.nativeSpeech || onScreen && capabilities.audioConditioning))
-    throw new Error("msr_speech_route: split physical dialogue and inner thoughts into separate shots; thoughts use image2video with timed TTS");
+    throw new Error("msr_speech_route: split physical dialogue and inner thoughts into separate shots, and perform the thought on a route with a native soundtrack");
   const mode = capabilities.nativeSpeech && (physicalSpeech || nativeVoiceover && lines.length) ? "native" : !onScreen ? "voiceover" : capabilities.audioConditioning ? "audio_conditioned" : null;
   if (!mode) throw new Error("Selected adapter cannot synchronize on-screen dialogue. Select a capable adapter; do not silently change the scene to silent acting");
   const notes = sceneShotNotes(scene);
@@ -61676,9 +61672,9 @@ function manageSpeech(args, options = {}) {
   const doc = object3(win.SB_DOC);
   const rawCharacters = doc.characters;
   const voiceWarnings = [];
-  const characters = (Array.isArray(rawCharacters) ? rawCharacters : Object.entries(object3(rawCharacters)).map(([id5, c]) => ({ ...object3(c), id: id5 }))).map((c) => bound ? object3(c) : resolveCharacterVoice(object3(c), { episode: dirname7(dirname7(file2)), board: win, shot: {} }, voiceWarnings));
+  const characters = (Array.isArray(rawCharacters) ? rawCharacters : Object.entries(object3(rawCharacters)).map(([id5, c]) => ({ ...object3(c), id: id5 }))).map((c) => bound ? object3(c) : resolveCharacterVoice(object3(c), { episode: dirname6(dirname6(file2)), board: win, shot: {} }, voiceWarnings));
   const character = (id5) => characters.find((c) => c.id === id5);
-  const audioCharacter = (id5) => characterSpeechContract().characterSpeech(character(id5), { boardDir: dirname7(file2), board: win });
+  const audioCharacter = (id5) => characterSpeechContract().characterSpeech(character(id5), { boardDir: dirname6(file2), board: win });
   const scenes = win.SCENES;
   const timedShot = (scene) => actingContract().withThoughtClock(scene, object3(win.STRUCTURE).scenes);
   let changed = false;
@@ -61746,7 +61742,7 @@ function manageSpeech(args, options = {}) {
       }
     } else {
       if (!args.audioPath) throw new Error("audioPath is required");
-      const audioPath = resolve6(dirname7(file2), args.audioPath);
+      const audioPath = resolve6(dirname6(file2), args.audioPath);
       if (!args.generation || args.generation.text !== line.tts) throw new Error("Attach the actual generation arguments and exact line text");
       const actor = audioCharacter(line.speaker);
       const voice = actor?.tts;
@@ -61822,7 +61818,7 @@ function manageSpeech(args, options = {}) {
     if (selected.some(({ line }) => !line.id || !line.speaker || !line.delivery)) throw new Error("Prepare explicit speech before planning video");
     if (args.lineId || args.speaker || args.query) throw new Error("Video planning uses all lines in the shot; remove line filters");
     for (const { line } of selected) actingSchema.nullable().optional().parse(line.acting);
-    const episode = dirname7(dirname7(file2));
+    const episode = dirname6(dirname6(file2));
     const owner = win.STRUCTURE?.scenes?.find((item2) => item2.no === scene.scene);
     const selectedVideo = object3(scene.visual?.video);
     speechContract().assertNoPostLipSync({
@@ -61836,7 +61832,7 @@ function manageSpeech(args, options = {}) {
       postLipSync: selectedVideo.postLipSync,
       post_lipsync: selectedVideo.post_lipsync
     });
-    const episodeBoard = basename12(dirname7(file2)) === "storyboard" && basename12(file2) === "scenes.js";
+    const episodeBoard = basename12(dirname6(file2)) === "storyboard" && basename12(file2) === "scenes.js";
     const adapter = args.tool ? VIDEO_ADAPTERS[args.tool] : void 0;
     const requested = adapter && {
       engine: adapter.engine,
@@ -61874,22 +61870,22 @@ function manageSpeech(args, options = {}) {
     }
     plan = speechVideoPlan({ ...timedShot(scene), narration: selected.map(({ line }) => ({ ...line, audio: currentAudio(line, character(line.speaker)) ? line.audio : void 0 })) }, args.capabilities, owner?.videoDirection ? owner.no : void 0);
     const continuityContract = nodeModule7.createRequire(import.meta.url)("../../skills/storyboard/references/shot-continuity.js");
-    plan = { ...plan, continuity: continuityContract.plan(win, scenes.indexOf(scene), dirname7(file2)) };
+    plan = { ...plan, continuity: continuityContract.plan(win, scenes.indexOf(scene), dirname6(file2)) };
     if (args.action === "attach_video") {
       if (!args.videoPath) throw new Error("videoPath is required");
-      const videoPath = resolve6(dirname7(file2), args.videoPath);
+      const videoPath = resolve6(dirname6(file2), args.videoPath);
       const bytes = readFileSync15(videoPath);
       if (!bytes.length) throw new Error("Video file is empty");
       const videoSha256 = hash2(bytes);
-      const receipts = speechContract().episodeVideoReceipts(scenes, dirname7(file2), videoPath);
-      const recordedDriver = speechContract().assertVideoSpeechProvenance(videoPath, videoSha256, { ...plan, sourceShot: scene, boardDir: dirname7(file2), board: win }, receipts);
+      const receipts = speechContract().episodeVideoReceipts(scenes, dirname6(file2), videoPath);
+      const recordedDriver = speechContract().assertVideoSpeechProvenance(videoPath, videoSha256, { ...plan, sourceShot: scene, boardDir: dirname6(file2), board: win }, receipts);
       const renderedScene = receipts.sceneRenders.get(videoPath);
       const renderedShot = renderedScene && renderedScene.shots.length > 1 && renderedScene.shots.find((shot2) => shot2.shot_id === scene.id);
       for (const card of scenes) {
         const video2 = object3(card.visual?.video), binding = object3(video2.speechBinding);
         if (!binding.videoSha256 && !speechContract().hasPostLipSync(binding)) continue;
         const source2 = binding.videoPath ?? video2.clip ?? video2.src;
-        const original = typeof source2 === "string" ? resolve6(dirname7(file2), source2) : void 0;
+        const original = typeof source2 === "string" ? resolve6(dirname6(file2), source2) : void 0;
         const matches = binding.videoSha256 ? binding.videoSha256 === videoSha256 : original && (original === videoPath || existsSync8(original) && hash2(readFileSync15(original)) === videoSha256);
         if (!matches) continue;
         speechContract().assertNoPostLipSync(binding);
@@ -61920,7 +61916,7 @@ function manageSpeech(args, options = {}) {
         return { lineId: line.id, sha256: line.audio.sha256, revision: line.audio.revision };
       });
       const generationDriver = plan.mode === "audio_conditioned" ? recordedDriver ?? driverSha256 : void 0;
-      const driverPath = generationDriver && nodeModule7.createRequire(import.meta.url)("../../skills/produce/references/compose-speech.js").currentConditioningAudio(scene, dirname7(file2), {
+      const driverPath = generationDriver && nodeModule7.createRequire(import.meta.url)("../../skills/produce/references/compose-speech.js").currentConditioningAudio(scene, dirname6(file2), {
         index: scenes.indexOf(scene),
         timingVersion: doc.performanceTimingVersion,
         driverSha256: generationDriver,
@@ -61954,7 +61950,7 @@ function manageSpeech(args, options = {}) {
           edit: sourceEdit,
           visual: { video: { speechBinding: { mode: plan.mode, videoPath, videoSha256, audio, performanceSource, conditioningAudioSha256: driverSha256 } } }
         };
-        speechContract().assertVideoPerformanceOwnership(scenes, dirname7(file2), candidate, receipts);
+        speechContract().assertVideoPerformanceOwnership(scenes, dirname6(file2), candidate, receipts);
       }
       const performanceChanged = priorBinding.performanceRevision && priorBinding.performanceRevision !== plan.performanceRevision;
       const audioChanged = Array.isArray(priorBinding.audio) && JSON.stringify(priorBinding.audio) !== JSON.stringify(audio);
@@ -61975,7 +61971,7 @@ function manageSpeech(args, options = {}) {
         video.speechStatus = "stale";
         invalidated = { video, edit: true };
       } else {
-        if (!tailTrim) boundSeconds = syncProductionClip(scene, dirname7(file2), videoPath, video.clip, plan.warnings);
+        if (!tailTrim) boundSeconds = syncProductionClip(scene, dirname6(file2), videoPath, video.clip, plan.warnings);
         const trim2 = object3(scene.edit);
         if (native && replacement && (trim2.in !== void 0 || trim2.out !== void 0)) {
           const { in: sourceIn, out: sourceOut, ...kept } = trim2;
@@ -62045,7 +62041,7 @@ function manageSpeech(args, options = {}) {
           const next = scenes.slice(scenes.indexOf(scene) + 1).find((shot2) => shot2.type !== "broll" && shot2.type !== "outro");
           const exits = contract().sceneExitPlan(win).incoming;
           const transition = (shot2) => shot2 ? String(exits.get(scenes.indexOf(shot2))?.transition ?? shot2.transition ?? "cut") : "";
-          if (!bindGeneratedSoundtrack(scene, transition(scene), transition(next), boundSeconds, videoSha256, plan.warnings, dirname7(file2)))
+          if (!bindGeneratedSoundtrack(scene, transition(scene), transition(next), boundSeconds, videoSha256, plan.warnings, dirname6(file2)))
             plan.warnings.push("This edit does not use the clip as sync footage. Carry its sound into the separate assembly audio or add post effects and ambience.");
         } else if (status === "silent" || status === "missing") {
           const reason = status === "missing" ? "has no audio stream" : "has a silent audio stream";
@@ -62075,7 +62071,7 @@ function manageSpeech(args, options = {}) {
       if (!actor || !["on_screen", "off_screen"].includes(line.delivery ?? "") || owner?.videoDirection?.dialogueVoice !== "model_generated")
         throw new Error(`Missing pinned voice for ${line.speaker}`);
     }
-    const work = resolve6(dirname7(file2), "../.work/speech-history");
+    const work = resolve6(dirname6(file2), "../.work/speech-history");
     mkdirSync4(work, { recursive: true });
     const backup = join8(work, revision2 + ".js");
     if (!existsSync8(backup)) writeFileSync7(backup, before);
@@ -62084,10 +62080,10 @@ function manageSpeech(args, options = {}) {
     const tmp = file2 + "." + randomUUID7() + ".tmp";
     writeFileSync7(tmp, nextSource);
     renameSync4(tmp, file2);
-    refreshVideoReview(dirname7(dirname7(file2)));
+    refreshVideoReview(dirname6(dirname6(file2)));
   }
   const audioPlans = args.action === "plan_audio" ? selected.map(({ scene, line }) => {
-    const result = speechAudioPlan(line, character(line.speaker), { boardDir: dirname7(file2), board: win });
+    const result = speechAudioPlan(line, character(line.speaker), { boardDir: dirname6(file2), board: win });
     const speechContext = { path: file2, lineId: line.id, expectedRevision: revision2 };
     const generation = { ...result.generation, ...["tts_astra_genai", "tts_local_voxcpm2"].includes(result.generator) ? {
       speechContext
@@ -62101,7 +62097,7 @@ function manageSpeech(args, options = {}) {
       ttsPlan: { generator: result.generator, generation: result.generation, speechContext }
     };
   }) : void 0;
-  return { revision: hash2(readFileSync15(file2)), changed, invalidated, plan, timing: timing2, ...soundtrack ? { soundtrack } : {}, ...clearedTrim ? { clearedTrim } : {}, ...voiceWarnings.length ? { voiceWarnings } : {}, ...audioPlans ? { audioPlans } : {}, lines: selected.map(({ scene, index, line }) => ({ shot: index + 1, shotId: scene.id, ...line, characterName: character(line.speaker)?.name, voice: character(line.speaker)?.tts, generationPlan: inspectionAudioPlan(line, character(line.speaker), { boardDir: dirname7(file2), board: win }), audioProvenanceStatus: (line.delivery !== "voiceover" || ["gemini-omni", "muse", "wan", "kling"].includes(String(object3(object3(object3(scene.visual).video).speechBinding).provider))) && object3(object3(scene.visual).video).speechStatus !== "stale" && object3(object3(object3(scene.visual).video).speechBinding).mode === "native" ? "native_speech" : audioProvenanceStatus(line, character(line.speaker)), speechRevision: speechRevision(line, character(line.speaker)), audioCurrent: currentAudio(line, character(line.speaker)) })) };
+  return { revision: hash2(readFileSync15(file2)), changed, invalidated, plan, timing: timing2, ...soundtrack ? { soundtrack } : {}, ...clearedTrim ? { clearedTrim } : {}, ...voiceWarnings.length ? { voiceWarnings } : {}, ...audioPlans ? { audioPlans } : {}, lines: selected.map(({ scene, index, line }) => ({ shot: index + 1, shotId: scene.id, ...line, characterName: character(line.speaker)?.name, voice: character(line.speaker)?.tts, generationPlan: inspectionAudioPlan(line, character(line.speaker), { boardDir: dirname6(file2), board: win }), audioProvenanceStatus: (line.delivery !== "voiceover" || ["gemini-omni", "muse", "wan", "kling"].includes(String(object3(object3(object3(scene.visual).video).speechBinding).provider))) && object3(object3(scene.visual).video).speechStatus !== "stale" && object3(object3(object3(scene.visual).video).speechBinding).mode === "native" ? "native_speech" : audioProvenanceStatus(line, character(line.speaker)), speechRevision: speechRevision(line, character(line.speaker)), audioCurrent: currentAudio(line, character(line.speaker)) })) };
 }
 
 // src/video-sound.ts

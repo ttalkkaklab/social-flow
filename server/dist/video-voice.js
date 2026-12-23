@@ -165,7 +165,7 @@ export function prepareVideoVoice(tool, input, context) {
     // lane. An adapter without one renders only cuts whose lines are external TTS over a non-speaking picture.
     if (!context.modelVoice && lane === 'none' && (nativeAudioRequested || onScreen))
         throw new Error(`voice_lane_required: ${tool} cannot keep a character's voice. Render this spoken cut with a reference adapter ` +
-            `(astra_genai_msr, seedance_reference, fasth3_omni_reference, minimax_reference, heygen_reference, muse_reference, muse_extend, wan_reference, kling_reference) or an audio2video adapter${onScreen ? '' : ', or set generateAudio:false and keep the lines as TTS voiceover'}.`);
+            `(astra_genai_msr, seedance_reference, fasth3_omni_reference, minimax_reference, heygen_reference, muse_reference, muse_extend, wan_reference, kling_reference) or an audio2video adapter${onScreen ? '' : ', or choose a route with a native soundtrack for every line. Use generateAudio:false only when the voiceover already has its own track'}.`);
     const reference = native && lane === 'reference';
     const strategy = context.modelVoice ? 'model_generated' : supplied ? 'supplied_audio' : reference ? 'reference_voice' : 'external_tts';
     const warnings = [];

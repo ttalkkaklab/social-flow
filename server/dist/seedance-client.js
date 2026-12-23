@@ -34,7 +34,7 @@ import { nonEnglishOutsideQuotes } from './prompt-language.js';
 // ── Model capability table (source of truth) ────────────────────────
 //
 // A direct transcription of the per-model constraints in the official docs
-// (see docs/research/2026-11-22-seedance-api).
+// (see 7b274f7a:docs/research/2026-11-22-seedance-api).
 // Schema validation, tool enums, and docs all derive from this table — copying
 // the values into multiple places means only one gets fixed when a model is added.
 export const VALID_SEEDANCE_RESOLUTIONS = ['480p', '720p', '1080p', '4k'];

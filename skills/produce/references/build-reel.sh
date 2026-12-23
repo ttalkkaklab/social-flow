@@ -68,8 +68,8 @@
 #                         visual = reveal-state PNG (reel-template ?reveal=k capture) or .mp4 (fullscreen b-roll)
 #                         Listing several with '|' splits the sentence's speech window evenly and they
 #                         appear stepwise — a card with more bullets than sentences must be split this way
-#                         Or "video.mp4::overlay.png" — composites an alpha PNG (reel.html?alpha=1 capture)
-#                         over the video (persona speech video + badge/quote/signature overlays). Segs that
+#                         Or "video.mp4::overlay.png" — a live-voice scene and its alpha capture, which
+#                         carries no lettering (nothing is typed over a moving picture). Segs that
 #                         continue the same video start earlier by the xfade offset via -ss so playback
 #                         carries across the transition (no video jump at the cut).
 #                         Prefixing a path with "@" starts each reveal group at its source in-point.

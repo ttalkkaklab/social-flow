@@ -3,7 +3,6 @@ import type { Scene, Shot } from './storyboard.js';
 import { fasth3RenderFrames } from './fasth3-omni.js';
 // Frame numbers throughout this module are relative to the scene. Shot ends are exclusive.
 import path from 'node:path';
-import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { existsSync, realpathSync, statSync } from 'node:fs';
 import { createRequire } from 'node:module';

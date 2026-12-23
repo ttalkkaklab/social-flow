@@ -1,4 +1,3 @@
-import { stableAudioRuntime } from './stable-audio-mlx.js';
 import { localVoxConfigured } from './local-voxcpm2.js';
 import { desktopGatewayKey } from './astra-genai-client.js';
 /**
@@ -36,7 +35,7 @@ const has = (v) => Boolean(v && v.length > 0);
 /**
  * True when the binary resolves. A path with a separator is checked where it points; a bare
  * name is looked up on PATH, because that is how it will be spawned — the configured binary
- * returns a plain `python3` unless SUPERTONIC_PYTHON says otherwise.
+ * may be a plain command name set by the user.
  */
 const binOk = (p) => {
     try {
@@ -52,12 +51,6 @@ const binOk = (p) => {
 export function capabilityStatus() {
     const gemini = has(config.geminiApiKey);
     const mlx = mlxServeConfigured();
-    let stableAudioConfigured = false;
-    try {
-        stableAudioRuntime();
-        stableAudioConfigured = true;
-    }
-    catch { /* Optional local installation. */ }
     const capabilities = [
         {
             capability: 'video_generation',
@@ -122,15 +115,9 @@ export function capabilityStatus() {
         {
             capability: 'music_generation',
             providers: [
-                { provider: 'Stable Audio 3 Medium (local MLX)', configured: stableAudioConfigured, needs: 'Installed Stability AI optimized/mlx runtime and Medium weights (STABLE_AUDIO_MLX_DIR)',
-                    note: 'music_stable_audio_generate — music and audio inpainting' },
-                { provider: 'Eleven Music', configured: has(config.elevenLabsApiKey), needs: 'ELEVENLABS_API_KEY', note: 'Official music_v2 / music_v2_5; select models.music and use music_plan → music_execute' },
-                { provider: 'lyria (Gemini)', configured: gemini, needs: 'GEMINI_API_KEY',
-                    note: 'music_generate_song — lyria-4 (Paid Tier), lyria-3.5, lyria-3-clip-preview (lyria-realtime-exp retired 2026-12-15)' },
-                { provider: 'suno-api (sunoapi.org third party)', configured: has(config.sunoApiKey), needs: 'SUNO_API_KEY',
-                    note: 'suno_generate — V6 family; separate from the official Suno Platform' },
-                { provider: 'mlx-serve (local, MLX Core)', configured: mlx, needs: 'MLX Core.app or mlx-serve on PATH',
-                    note: 'mlx_music_generate — exact installed pack from saved music selection' },
+                // Host connections are invisible to this server, so the row never claims ACE Music is ready.
+                { provider: 'ACE Music (host connection)', configured: false, needs: 'the ACE Music service connected in the host app; look for its tools in your own tool list',
+                    note: 'The only route for new songs, scores and musical effects. music_plan prepares the handoff; keep the cue pending when ACE is not connected' },
             ],
         },
         {

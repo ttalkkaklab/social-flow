@@ -183,7 +183,7 @@ function validateModels(models, partial = false, allowRetired = false) {
       if (!keyframes && !extend && !edit && !draftUpgrade && !['text','image','audio','reference'].includes(choice.operation))
         throw new Error('video.operation must be supported by this engine');
     }
-    if (kind === 'music' && retiredMusic(choice) && !retired) throw new Error(`${choice.model} was shut down on 2026-12-15; choose lyria-4, lyria-3.5 or ace`);
+    if (kind === 'music' && retiredMusic(choice) && !retired) throw new Error(`${choice.model} was shut down on 2026-12-15; choose ace`);
     if (kind === 'music' && choice.engine !== 'mlx') {
       const supported = require('./music-catalog.json').models;
       if (!supported.some(m => m.engine === choice.engine && m.model === choice.model)) throw new Error('Unsupported music selection; consult music_catalog');
@@ -232,7 +232,7 @@ function readSettings(workspace) {
     retired.includes('speech') && 'Speech model is retired. Explicitly update speech to Gemini or ElevenLabs eleven_v4 before new generation.',
     retired.includes('video') && 'Saved video endpoint is retired. Select a current video_catalog model before new generation; Google Cloud Veo requires its own credentials.',
     retired.includes('image') && 'Image model reached its provider shutdown date. Explicitly choose a current image model before new generation.',
-    retired.includes('music') && 'Saved music model (models/lyria-realtime-exp) was shut down on 2026-12-15. Explicitly choose lyria-4, lyria-3.5 or ace before new generation.',
+    retired.includes('music') && 'Saved music model (models/lyria-realtime-exp) was shut down on 2026-12-15. Explicitly choose ace before new generation.',
     'Saved media and episode snapshots are preserved.'].filter(Boolean).join(' ') };
   const incomplete = ['video', 'image', 'speech'].some(kind => !config.models?.[kind]);
   return { status: incomplete ? 'setup_required' : config.videoType ? 'configured' : 'video_type_required', file, revision: revision(config), config };

@@ -37,7 +37,7 @@
                     is opaque — past captions hide too (the swap). Hiding is always nothing
                     but opacity:0, and the captions are stacked in one grid cell so the
                     layout never moves — no display:none, which would pollute the xfade
-      &alpha=1      drop the background and the glow + transparent body (for the overlay PNG that goes over video)
+      &alpha=1      drop the background and the glow + transparent body (live-voice scenes; the PNG carries no lettering)
       &scrim=1      inert — gradient scrims are banned (owner 2026-08-25); kept for URL
                     compatibility, draws nothing
       &dim=0|1|2    inert — was the scrim strength; same ban as scrim=1
@@ -279,8 +279,8 @@
      **One left-aligned band at the bottom** of the zone — title + active caption + source.
      The caption swap and the reveal groups use exactly the same machinery as points (all that
      changes is where it sits and how it's aligned).
-     Pull it with an alpha capture (&alpha=1&scrim=1) and composite it over the clip — that's
-     `clip::overlay` in segs.tsv. */
+     Nothing is typed over a moving picture, so title and bullets stay empty on a filmed scene
+     and the alpha capture (`clip::overlay` in segs.tsv) draws nothing. */
   .zone.l3{justify-content:flex-end;text-align:left}
   .zone.l3 .points-title{border-left:6px solid var(--accent);padding-left:20px}
   .zone.l3 .cap::before{margin-left:0;margin-right:auto}

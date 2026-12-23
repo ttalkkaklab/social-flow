@@ -966,23 +966,9 @@ function savedDecisionRead(file,source) {
     return saved.storyRead;
 }
 
-function savedStoryReading(file,source) {
-  return savedDecisionRead(file,source)?.pacingRead;
-}
-
 function hasPacing(source) {
   try { return readContract(source).pacing !== undefined; } catch { return false; }
 }
 
-// Older edits have a picture list but no verified event endpoints. Inspect
-// their interruptions without inventing an event clock or validating a story.
-function reviewViews({views,durationSeconds,source}) {
-  if (!positive(durationSeconds) || !text(source)) throw Error('Supply the narrative duration and edit name.');
-  const report={source,seconds:durationSeconds,timeline:[],findings:[]};
-  pictureChanges(views,report,null,(code,where,what,level='bad')=>
-    report.findings.push({code:'pacing_'+code,where,what,level}),true);
-  return {source,pictures:report.pictures,findings:report.findings};
-}
-
-module.exports = {analysePacing,pacingReport,hasPacing,savedStoryReading,savedDecisionRead,playbackSettings,reviewViews,
+module.exports = {analysePacing,pacingReport,hasPacing,savedDecisionRead,playbackSettings,
   sequenceLimits,cyclePolicy,cycleClocks,storyEntries};

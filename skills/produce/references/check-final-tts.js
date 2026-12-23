@@ -22,9 +22,6 @@ function narration(board){
   const outro=w.SCENES.filter(s=>s.type==='outro').flatMap(s=>(s.narration||[]).map(n=>n.tts||''));
   return {generated,text:[...speech,...outro].filter(Boolean).join('. ')};
 }
-function verify(media,text){
-  return verifyReport(JSON.parse(fs.readFileSync(media+'.speech-quality.json','utf8')),media,text);
-}
 function chapterIntegrity(p,media,text,pass=true){
   if(p.mediaSha256!==hash(media))throw new Error('Chapter final speech needs current hash-bound media');
   return chapters.validate(p,chapters.decode(media),text,pass);
@@ -47,65 +44,9 @@ function verifyReport(p,media,text){
   if(!s||![s.duration,s.rmsDb,s.clippedFraction].every(Number.isFinite)||s.duration<0.25||s.duration>1800||s.duration>Math.max(2,[...normalize(text)].length/4.5*2)||s.rmsDb< -45||s.clippedFraction<0||s.clippedFraction>0.001)throw new Error('Final signal did not pass');
   return p;
 }
-const REPORT='final-tts-warnings.json', APPROVAL='final-tts-approval.json';
-const read=file=>fs.existsSync(file)?JSON.parse(fs.readFileSync(file,'utf8')):null;
-function findings(p){
-  const r=p.review||{}, parts=[`proof status ${p.status}`];
-  if(Number.isFinite(r.accuracy)) parts.push(`accuracy ${r.accuracy} · pronunciation ${r.pronunciation} · naturalness ${r.naturalness} · clarity ${r.clarity} · continuity ${r.continuity}`);
-  if(Array.isArray(p.failures)&&p.failures.length) parts.push('failures: '+p.failures.join('; '));
-  for(const i of r.issues||[]) parts.push(`${i.category} at ${Number(i.start).toFixed(2)}s heard "${i.heard}" for "${i.expected}" — ${i.correction}`);
-  if(typeof r.continuityEvidence==='string') parts.push('continuity: '+r.continuityEvidence);
-  for(const piece of p.pieces||[]){
-    if(piece.status==='pass')continue;
-    const r=piece.review||{},offset=piece.startSample/chapters.RATE;
-    parts.push(`${piece.kind} ${piece.index}: status ${piece.status}, accuracy ${r.accuracy}, pronunciation ${r.pronunciation}, naturalness ${r.naturalness}, clarity ${r.clarity}, continuity ${r.continuity}`);
-    for(const i of r.issues||[])parts.push(`${i.category} at ${(offset+i.start).toFixed(2)}s heard ${JSON.stringify(i.heard)} for ${JSON.stringify(i.expected)} — ${i.correction}`);
-    if(r.continuityEvidence)parts.push(r.continuityEvidence);
-  }
-  if(typeof p.error==='string') parts.push(p.error);
-  return parts.join(' | ');
-}
-/**
- * The final listening verdict is a warning the user decides on (user directive 2026-09-15), like
- * the scene takes in check-tts-quality.js. A review that never ran, or ran into an outage
- * (`unverified`), is an error: there is nothing to decide on. The approval binds to the media
- * bytes, the narration and the exact warnings.
- */
-function gate(work, media, text){
-  work=path.resolve(work);
-  const p=read(media+'.speech-quality.json');
-  if(!p)throw new Error('Final listening has not run for '+media);
-  if(p.status==='unverified')throw new Error('Final listening is unverified ('+(p.error||'review outage')+'); rerun the review before deciding');
-  // Missing coverage/reviews and stale bytes cannot become approved acoustic warnings.
-  if(p.policy===chapters.POLICY)chapterIntegrity(p,media,text,false);
-  const warnings=[];
-  try{verifyReport(p,media,text);}catch(e){warnings.push('final: '+e.message+' — '+findings(p));}
-  const fingerprint=createHash('sha256').update(JSON.stringify({mediaSha256:hash(media),textSha256:createHash('sha256').update(normalize(text)).digest('hex'),warnings,...(p.policy===chapters.POLICY?{manifestSha256:p.manifestSha256}:{})})).digest('hex');
-  const approval=read(path.join(work,APPROVAL));
-  const approved=warnings.length>0&&approval?.kind==='user'&&approval.fingerprint===fingerprint&&typeof approval.reference==='string'&&approval.reference.trim().length>0&&Number.isFinite(Date.parse(approval.at));
-  const report={fingerprint,warnings,approved:Boolean(approved),approval:approved?approval:null,status:warnings.length?(approved?'approved-with-warnings':'awaiting-user'):'pass'};
-  fs.writeFileSync(path.join(work,REPORT),JSON.stringify(report,null,2)+'\n');
-  for(const w of warnings) console.error('Final TTS warning: '+w);
-  if(warnings.length&&!approved)throw new Error('Final TTS checks need HITL: show '+path.join(work,REPORT)+' to the user. After explicit approval, record it with check-final-tts.js approve; then rerun check-final-tts.js and delivery-proof.js.');
-  if(approved) console.error('User approved the final TTS warnings; continuing.');
-  return {report:p,warnings,approval:approved?approval:null};
-}
-function approve(work, reference){
-  work=path.resolve(work);
-  if(typeof reference!=='string'||!reference.trim())throw new Error('An explicit user approval reference is required');
-  const report=read(path.join(work,REPORT));
-  if(!report?.warnings?.length||!report.fingerprint)throw new Error('Run the final TTS check and present the warnings before recording approval');
-  fs.writeFileSync(path.join(work,APPROVAL),JSON.stringify({kind:'user',fingerprint:report.fingerprint,reference,at:new Date().toISOString()},null,2)+'\n');
-}
 /** Delivery records unreviewed speech provenance; listening is never a gate. */
-function evidence(media,text,work){
+function evidence(media,text){
   return {version:1,policy:'speech-unreviewed-v1',status:'not_reviewed',mediaSha256:hash(media),textSha256:createHash('sha256').update(text).digest('hex')};
-
-}
-/** Read historical review evidence only; not used by production or delivery. */
-function legacyEvidence(media,text,work){
-  const {report,warnings,approval}=gate(work,media,text);
-  return approval?{...report,approvedWarnings:{warnings,approval}}:report;
 }
 /** verifyReport, or the approved-warnings form of it: the approval must still match these bytes, this narration and these warnings. */
 function verifyEvidence(p,media,text){
@@ -117,44 +58,19 @@ function verifyEvidence(p,media,text){
   if(p.mediaSha256!==hash(media))throw new Error('Final speech evidence describes other media');
   return p;
 }
-/** Map final subtitle cues to the approved spoken sentences, including phonetic TTS spelling. */
-function sentenceSegments(work,board){
-  const w=evaluateWindowScript(fs.readFileSync(board,'utf8'),{filename:board});
-  const units=[...require('../../storyboard/references/story-contract.js').storySpeech(w).map(g=>g.n),...w.SCENES.filter(s=>s.type==='outro').flatMap(s=>s.narration||[])].filter(n=>normalize(n.tts||n.sub||''));
-  const file=path.join(work,'subs-fast.srt');
-  if(!fs.existsSync(file))return undefined;
-  const clock=s=>{const m=/^(\d+):(\d{2}):(\d{2}),(\d{3})$/.exec(s);if(!m)throw new Error('Invalid final subtitle clock');return +m[1]*3600+ +m[2]*60+ +m[3]+ +m[4]/1000;};
-  const cues=fs.readFileSync(file,'utf8').trim().split(/\r?\n\s*\r?\n/).map(block=>{
-    const rows=block.split(/\r?\n/),i=rows.findIndex(l=>l.includes(' --> '));
-    if(i<0)throw new Error('Invalid final subtitle cue');
-    const [a,b]=rows[i].split(' --> '),start=clock(a),end=clock(b);
-    if(end<=start)throw new Error('Invalid final subtitle span');
-    return {start,end,text:normalize(rows.slice(i+1).join(' ').replace(/<[^>]*>/g,''))};
-  });
-  let cursor=0;const segments=[];
-  for(const unit of units){
-    const target=normalize(unit.sub||unit.tts),start=cues[cursor]?.start;let joined='';
-    while(joined!==target&&cursor<cues.length){joined+=cues[cursor++].text;if(!target.startsWith(joined))throw new Error('Final subtitle text/order does not match approved narration');}
-    if(joined!==target||!Number.isFinite(start))throw new Error('Final subtitle narration is incomplete');
-    segments.push({startSeconds:segments.length?start:0,expectedText:unit.tts||unit.sub});
-  }
-  if(cursor!==cues.length)throw new Error('Extra final subtitle speech is missing from narration');
-  return segments;
-}
 function review(work){
   const board=sourceBoard(work);
   if(!fs.existsSync(board))return;
   const {generated,text}=narration(board);if(!generated)return;
   const media=path.resolve(work,'reel-fast.mp4');
-  const record=evidence(media,text,work);
+  const record=evidence(media,text);
   fs.writeFileSync(path.join(work,'final-tts-warnings.json'),JSON.stringify({...record,warnings:[],approved:false},null,2)+'\n');
 }
 
-module.exports={sourceBoard,narration,sentenceSegments,chapterIntegrity,verify,verifyReport,verifyEvidence,evidence,legacyEvidence,gate,approve,review};
+module.exports={sourceBoard,narration,verifyReport,verifyEvidence,evidence,review};
 if(require.main===module){
   try{
-    const [command,work,arg]=process.argv.slice(2);
-    if(command==='approve') approve(work||'.',arg);
-    else review(path.resolve((command==='check'?work:command)||'.'));
+    const [command,work]=process.argv.slice(2);
+    review(path.resolve((command==='check'?work:command)||'.'));
   }catch(e){console.error(e.message);process.exitCode=1;}
 }
