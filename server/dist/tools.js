@@ -1,6 +1,7 @@
 import { text2ImageSchema, img2ImgSchema, openaiFrameOptions } from './image-client.js';
 import { batchQuery } from './openai-batch.js';
 import { fileQuery, accessQuery } from './openai-resources.js';
+import { OUTFIT_ASPECTS } from './outfit-frames.js';
 import { packagingSchema } from './packaging.js';
 import { shotReadSchema, legacyCutReadSchema, decisionReadSchema, pacingReadSchema, promisesSchema, promiseReadSchema } from './production-workflow.js';
 import { returnPlanSchema, episodeAuthoringTools, storyboardAliases } from './episode-authoring-tools.js';
@@ -1216,7 +1217,9 @@ Do NOT use it for scene images (shot_image) or text-bearing art. Refused (charac
         annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
         description: `Register versioned face-and-body character proportion baselines, plan proportion-anchored outfit previews, measure visible body proportions in generated or external images, route uncertain poses to manual review, plan proportion-only corrections, and verify video-promotion readiness.
 
-Use register_baseline to store approved versioned references (full_body with showsFaceAndBody:true plus optional upper_body, three_quarter_body, medium_close_up or outfit_preview views) in assets/characters/<id>/proportion-references.json. Use inspect_baseline to check freshness and identity drift or select the best reference for a framing and viewpoint. Use plan_outfit_preview to assemble an outfit preview request combining the approved proportion baseline, face panel, body panel, garment references and confirmed build. Use review to evaluate visible per-character metrics (full-body headHeightToBodyHeight, comparable-viewpoint headWidthToShoulderWidth, optional headHeightToTorsoHeight) from landmarks, direct measurements, or autoProbe on clean studio figures, recording confidence, deviations, head scale and correction factor in a SHA-256-bound receipt. Profile, rear, occluded, foreshortened, low-confidence or viewpoint-mismatched cases route to manual_review instead of issuing false pass/fail verdicts. Use resolve_manual to approve or reject a manual_review receipt for its exact image SHA-256. Use plan_correction to build an edit plan that preserves facial identity, hair, outfit and shot composition while rescaling only head/body proportions. Use check_gate to verify readiness before video_plan or flow_session. Local files only; no paid calls.`,
+Use register_baseline to store approved versioned references (full_body with showsFaceAndBody:true plus optional upper_body, three_quarter_body, medium_close_up or outfit_preview views) in assets/characters/<id>/proportion-references.json. Use inspect_baseline to check freshness and identity drift or select the best reference for a framing and viewpoint. Use plan_outfit_preview to assemble an outfit preview request combining the approved proportion baseline, face panel, body panel, garment references and confirmed build. Use review to evaluate visible per-character metrics (full-body headHeightToBodyHeight, comparable-viewpoint headWidthToShoulderWidth, optional headHeightToTorsoHeight) from landmarks, direct measurements, or autoProbe on clean studio figures, recording confidence, deviations, head scale and correction factor in a SHA-256-bound receipt. Profile, rear, occluded, foreshortened, low-confidence or viewpoint-mismatched cases route to manual_review instead of issuing false pass/fail verdicts. Use resolve_manual to approve or reject a manual_review receipt for its exact image SHA-256. Use plan_correction to build an edit plan that preserves facial identity, hair, outfit and shot composition while rescaling only head/body proportions. Use check_gate to verify readiness before video_plan or flow_session.
+
+Use approve_outfit_frame to take a clothing reference from the clip selected for a shot: the first call extracts the frame at atSeconds, and after you look at it the second call registers it with frameSha256 and approvedBy. shot_image then attaches it ahead of sheets for every covered shot in the same outfit. It stops counting when the selected clip, the frame or the recorded outfit changes. Use outfit_frames to list what to attach per person, by role, for a picture made directly in an editor. Use retire_outfit_frame to withdraw one. A review with episodeDir and target.shotId must compare each such character through outfitObservations. A visible difference fails, and hidden or differently posed parts go to manual_review. Never state body sizes. For google_flow and external_import list the pictures actually attached in attachments. Local files only; no paid calls.`,
         inputSchema: {
             type: 'object',
             additionalProperties: false,
@@ -1224,8 +1227,8 @@ Use register_baseline to store approved versioned references (full_body with sho
             properties: {
                 action: {
                     type: 'string',
-                    enum: ['register_baseline', 'inspect_baseline', 'plan_outfit_preview', 'review', 'resolve_manual', 'plan_correction', 'check_gate'],
-                    description: 'Operation to perform: register_baseline, inspect_baseline, plan_outfit_preview, review, resolve_manual, plan_correction, or check_gate.',
+                    enum: ['register_baseline', 'inspect_baseline', 'plan_outfit_preview', 'review', 'resolve_manual', 'plan_correction', 'check_gate', 'approve_outfit_frame', 'outfit_frames', 'retire_outfit_frame'],
+                    description: 'Operation to perform: register_baseline, inspect_baseline, plan_outfit_preview, review, resolve_manual, plan_correction, check_gate, approve_outfit_frame, outfit_frames or retire_outfit_frame.',
                 },
                 identityPath: { type: 'string', description: 'Absolute <channel>/assets/characters/<id>/identity.md (register_baseline, inspect_baseline, plan_outfit_preview).' },
                 approvedBy: { type: 'string', minLength: 1, maxLength: 200, description: 'Who approved this proportion baseline (register_baseline).' },
@@ -1312,12 +1315,32 @@ Use register_baseline to store approved versioned references (full_body with sho
                             landmarks: { type: 'object', description: 'Optional normalized or pixel headBox, bodyBox, shoulderSpan and torsoBox.' },
                             measurements: { type: 'object', description: 'Optional direct visible ratio measurements.' },
                             autoProbe: { type: 'boolean', description: 'Measure a single-subject uniform-background studio image with ffmpeg.' },
+                            outfitObservations: { type: 'array', minItems: 1, maxItems: 11, description: 'One row for each aspect the approved outfit frame shows, plus layers. Look at both pictures.', items: { type: 'object', additionalProperties: false, required: ['aspect', 'state', 'observed'], properties: {
+                                        aspect: { type: 'string', enum: [...OUTFIT_ASPECTS], description: 'Part of the clothing or visible silhouette.' },
+                                        state: { type: 'string', enum: ['match', 'mismatch', 'not_visible'], description: 'Against the frame. An added garment is a layers mismatch. Without a frame, only a mismatch with the planned outfit can be recorded.' },
+                                        observed: { type: 'string', minLength: 3, maxLength: 300, description: 'What this picture shows, in English, without body sizes.' },
+                                    } } },
                         },
                     },
                 },
+                attachments: { type: 'array', maxItems: 20, description: 'Pictures read back from the request that made a google_flow or external_import image (review). Without the approved outfit frame in the list the review goes to manual_review.', items: { type: 'object', additionalProperties: false, required: ['file', 'role'], properties: {
+                            file: { type: 'string', description: 'Local file that was attached, absolute or relative to episodeDir.' },
+                            role: { type: 'string', enum: ['staging', 'identity', 'build', 'wardrobe', 'prop', 'place', 'style'], description: 'The one thing this picture was attached for.' },
+                            characterId: { type: 'string', description: 'Whose face, build or clothing it shows. Required for identity, build and wardrobe.' },
+                        } } },
+                shotId: { type: 'string', description: 'Shot whose selected clip supplies the frame (approve_outfit_frame), or the shot to draw (outfit_frames).' },
+                characterId: { type: 'string', description: 'Visible character whose clothing the frame shows (approve_outfit_frame).' },
+                atSeconds: { type: 'number', minimum: 0, description: 'Time of the frame inside the selected clip, e.g. 2.5 (approve_outfit_frame).' },
+                posture: { type: 'string', enum: ['standing_upright', 'seated', 'crouched', 'bent', 'reclining', 'dynamic', 'unknown'], description: 'Posture in the frame (approve_outfit_frame).' },
+                shows: { type: 'object', additionalProperties: false, description: 'What the frame clearly shows, in English words without sizes, e.g. {"neckline":"round collar","layers":"knitted top under an open cardigan"}. Leave out hidden parts (approve_outfit_frame).',
+                    properties: Object.fromEntries(OUTFIT_ASPECTS.map(aspect => [aspect, { type: 'string', description: 'Visible ' + aspect.replaceAll('_', ' ') + '.' }])) },
+                frameSha256: { type: 'string', pattern: '^[a-f0-9]{64}$', description: 'SHA-256 of the extracted frame you looked at. Omit it on the first call (approve_outfit_frame).' },
+                from: { type: 'string', description: 'First shot the frame covers. Default: shotId (approve_outfit_frame).' },
+                through: { type: 'string', description: 'Last shot the frame covers. Required when the board records no visual.worn outfit for this character (approve_outfit_frame).' },
+                frameId: { type: 'string', description: 'Frame to withdraw (retire_outfit_frame).' },
                 decision: { type: 'string', enum: ['approve', 'reject'], description: 'Manual review resolution decision (resolve_manual).' },
                 reviewer: { type: 'string', minLength: 1, maxLength: 200, description: 'Reviewer name or identifier (resolve_manual).' },
-                rationale: { type: 'string', minLength: 5, maxLength: 2000, description: 'Explicit reason supporting the manual review decision (resolve_manual).' },
+                rationale: { type: 'string', minLength: 5, maxLength: 2000, description: 'Reason for the manual review decision (resolve_manual) or for withdrawing a frame (retire_outfit_frame).' },
                 characterIds: { type: 'array', minItems: 1, maxItems: 4, items: { type: 'string' }, description: 'Target character IDs for plan_correction or single-image check_gate.' },
                 preserveDetails: { type: 'string', minLength: 1, maxLength: 1000, description: 'Extra details to preserve during proportion correction (plan_correction).' },
                 shotIds: { type: 'array', items: { type: 'string' }, description: 'Optional subset of shot IDs to check in check_gate.' },
@@ -4944,6 +4967,8 @@ Do NOT inspect here. Use storyboard_read. still_camera and generated_video requi
                 usedReferenceImages: { type: 'array', items: { type: 'string' }, description: 'For completion, the ordered paths actually attached to the host image call. Required for new handoffs with reference images.' },
                 matchShot: { type: 'string', pattern: '^s\\d{4,}$', description: 'For a new Codex v2 picture, take the cast and wardrobe from the last guide of this earlier shot ID. The current guide controls the framing and visible action.' },
                 faceCharacter: { type: 'string', description: 'With editExisting, attach this visible character’s registered face after the saved picture (and after the guide on a staged shot). Keep the wardrobe and composition of the saved picture.' },
+                fixOutfit: { type: 'boolean', description: 'With editExisting (without reframe), correct only the clothing or visible build that character_proportion review found different from the approved outfit frame. Attaches that frame and the face. Every other person, the pose and the framing stay.' },
+                outfitCharacters: { type: 'array', minItems: 1, maxItems: 4, items: { type: 'string' }, description: 'With fixOutfit, visible cast IDs to correct; defaults to everyone the saved review found different.' },
                 fixProportion: { type: 'boolean', description: 'With editExisting (without reframe), attach each flagged visible character’s approved proportion baseline and face panel to rescale only head-to-body/shoulder proportions while preserving facial identity, outfit and shot composition.' },
                 proportionCharacters: { type: 'array', minItems: 1, maxItems: 4, items: { type: 'string' }, description: 'With fixProportion, visible cast IDs to adjust; defaults to failed/rejected characters from the saved proportion review, or the visible cast.' },
                 editExisting: { type: 'boolean', description: 'Edit the saved frame using prompt as the change instruction; save a new version. Omit location and props.' },

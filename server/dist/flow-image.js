@@ -69,7 +69,7 @@ export function flowImageHandoff(args) {
             operation: args.imagePath ? 'edit' : 'generate', native, download,
         }),
         ...(args.background ? { background: args.background } : {}),
-        instructions: 'Before episode work register the entire non-voiceOnly cast with flow_session sheets, sync and character. Check backgrounds and props. Verify the exact model, references, aspect, resolution and zero credit quote in Flow. Inspect the downloaded file. Stop on unavailable settings or ambiguous submission. Never substitute a model.',
+        instructions: 'Before episode work register the entire non-voiceOnly cast with flow_session sheets, sync and character. Check backgrounds and props. Verify the exact model, references, aspect, resolution and zero credit quote in Flow. For a shot, attach what character_proportion outfit_frames lists. Read the attached pictures back, then review the download with source google_flow and attachments. Inspect the downloaded file. Stop on unavailable settings or ambiguous submission. Never substitute a model.',
         apiFallback: { model, imageSize, ...(apiPixels ? { apiPixels } : {}),
             operation: upscale ? 'upscale' : args.imagePath ? 'edit' : 'generate',
             outputUsd: spec.outputTokens[imageSize] * spec.rates.media / 1e6,

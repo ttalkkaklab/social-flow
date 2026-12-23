@@ -586,4 +586,4 @@ function resolveShotCharacterInputs(shot, boardDir, seedance = false, characters
   }
   return { ...shot, visual:normalized };
 }
-module.exports = { detailOnly, videoView, portraitHidden, panelRegistration, generatedPanel, readPanelSheets, incompleteSheets, acceptIncompleteSheets, videoPanels, resolveShotCharacterInputs, SPECS, dimensions, inspectPanels, boardPanelFindings, sheetPanels, canonicalReferences };
+module.exports = { detailOnly, videoView, portraitHidden, panelRegistration, generatedPanel, readPanelSheets, incompleteSheets, acceptIncompleteSheets, videoPanels, resolveShotCharacterInputs, SPECS, dimensions, inspectPanels, boardPanelFindings, sheetPanels, canonicalReferences, panelPurpose };

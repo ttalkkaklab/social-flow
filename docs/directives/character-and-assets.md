@@ -4,6 +4,7 @@
 
 ## Contents
 
+- [Clothing follows the selected video (user directive, 2026-12-23)](#clothing-follows-the-selected-video-user-directive-2026-12-23)
 - [Side view on the character sheet (user directive, 2026-12-23)](#side-view-on-the-character-sheet-user-directive-2026-12-23)
 - [Character registration and voice matching (user directive, 2026-12-23)](#character-registration-and-voice-matching-user-directive-2026-12-23)
 - [Character proportion baselines and review gate (user directive, 2026-12-20)](#character-proportion-baselines-and-review-gate-user-directive-2026-12-20)
@@ -21,6 +22,28 @@ Across all channels, enlarged close-up face panels, headless body panels and `ph
 1. **Versioned face-and-body baseline references:** Register each character's approved `full_body` reference showing face and body together (`showsFaceAndBody: true`), plus optional framing/viewpoint references (`upper_body`, `three_quarter_body`, `medium_close_up`, `outfit_preview`), in `assets/characters/<id>/proportion-references.json` via `character_proportion action:"register_baseline"`. Reuse the active approved reference automatically in `shot_image`, `character_proportion action:"plan_outfit_preview"`, and `flow_session sheets`. Changing `heightCm` or `physical.proportions` in `identity.md`, or modifying a baseline file, marks the baseline stale until a new version is registered.
 2. **Visible-metric comparison with uncertainty routing:** Review generated shot images, outfit previews and externally imported/Google Flow images with `character_proportion action:"review"`. Measure only visible metrics per character — `headHeightToBodyHeight` (`headsTall`) for upright unoccluded full-body figures, `headWidthToShoulderWidth` at a comparable viewpoint for upper-body or frontal shots, and optional `headHeightToTorsoHeight` — recording measured values, baseline values, confidence, head scale, correction factor and deviation in a SHA-256-bound receipt. Profile, rear, occluded, seated/bent, foreshortened, bulky-garment, low-confidence or viewpoint-mismatched cases route to `manual_review` rather than issuing false pass/fail verdicts.
 3. **Video promotion gate and proportion-preserving correction:** Both `video_plan` (and `video_approve`/`video_execute`) and `flow_session` (`diff`, `sync`, `draft`, `generate`, `batch`) refuse to promote shot pictures or costume sheets that fail proportion review (`proportion_out_of_spec`), await manual review (`proportion_manual_review_required`), or lack a current review for a visible character with an approved baseline (`proportion_review_required` / `proportion_review_stale`). Resolve `manual_review` explicitly with `character_proportion action:"resolve_manual"`. For out-of-spec results, generate a new versioned image via `character_proportion action:"plan_correction"` or `shot_image {editExisting:true, fixProportion:true}` — attaching the candidate, approved proportion baseline and registered face panel to rescale only the head-to-body ratio while preserving facial identity, outfit and shot composition — then re-review with `previousImageSha256` before video promotion. Legacy channels without `proportion-references.json` keep existing behavior.
+
+## Clothing follows the selected video (user directive, 2026-12-23)
+
+Once a clip is selected for a shot, it decides how each visible person's clothes look in later shots
+with the same outfit. An earlier still or the clothing on a character sheet does not.
+
+1. **Source:** Approve a frame of the selected clip per person and outfit with
+   `character_proportion action:"approve_outfit_frame"`. Open the extracted frame before approving it.
+   A frame expires when the selected clip, its bytes, the frame or the recorded outfit changes. A shot
+   covered only by expired frames stops until a new one is approved.
+2. **One role per picture:** The face panel gives the face and hair, the body panel and proportion
+   baseline give the build, the outfit frame gives the clothing, the staging guide gives position and
+   framing, and prop pictures give props. Name the person each picture belongs to.
+3. **Review:** Compare the visible neckline, straps or sleeves, layers, fit and silhouette with the frame.
+   A visible clothing difference fails in any posture. Hidden parts, another side and silhouettes in
+   another pose need a person's comparison. Never estimate or record body sizes.
+4. **Direct Flow and other imports:** Record the pictures actually attached. Without the list, or without
+   the outfit frame in it, the picture waits for a person's comparison.
+5. **Correction:** Edit only the parts found different. Keep the other people, poses, camera, light and
+   background.
+
+Episodes without an approved outfit frame keep their existing checks.
 
 ## Side view on the character sheet (user directive, 2026-12-23)
 
