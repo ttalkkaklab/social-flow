@@ -102,7 +102,7 @@ falls back silently and no short video loops or freezes to fill its window.
 | `segment window under 0.9s` | Merge the short sentence with a neighbor |
 | `min gap between reveals <0.40s` | Trim bullets or lengthen the sentence |
 | `duration > 13s` (card) | Shorten the script and regenerate that card's TTS |
-| `separation <N> LU is under the <floor> LU floor` | **Do not proceed** — the build exits 1; the bed is competing with the voice. Lower the bed (`BGM_SEP`), swap in a quieter cue, or fix a narration track that came in hot, then rebuild |
+| `⚠ separation <N> LU is under the <floor> LU review threshold` | Warning — the build continues. Listen for masked speech; when the bed competes with the voice, lower it (`BGM_SEP`), swap in a quieter cue, or fix a narration track that came in hot, then rebuild |
 | `separation <N> LU is no wider than the <N> LU resting distance` | The ducking never fired — the voice key went silent or the bed reached the mix around it. Rebuild after fixing; continue only if the voice is audibly clear over the music |
 | `── voice-to-bed separation <N> LU` (no mark) | OK — at or above the 4 LU floor and wider than the resting distance |
 | Total length | the channel's band (`length_min_seconds`/`length_max_seconds`); unset, the preset's 35–120s stands, of which 35–75s is the recommendation, and 180s is the platform's own cap. Expect main + outro here (build-screencast.sh overlaps its xfade, so main + outro − 0.6s on that lane) and main alone with `OUTRO=0` — **measured on the final pace pass's output** |
@@ -174,8 +174,7 @@ ffmpeg -y -i cover-motion.mp4 -filter_complex \
 - **Korean glued right after a bash variable gets absorbed into the name** — braces are
   mandatory, as in `"${MV}상태"`. Regression check:
   `grep -nP '\$[A-Za-z_][A-Za-z0-9_]*[^\x00-\x7F]'`.
-- **BGM must be instrumental** — vocals mask-collide with the narration (Lyria defaults to
-  instrumental, so it's safe).
+- **BGM must be instrumental** — vocals mask-collide with the narration.
 - **Don't put the outro in the manifest** — the closing line plays twice.
 - **Never measure oversized typography width with scrollWidth** — in a centered flex container
   `scrollWidth == clientWidth`, so the shrink loop never runs. Measure with

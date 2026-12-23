@@ -73,8 +73,8 @@ review rounds and re-runs.
 ### 3. Generate the 4 candidates
 
 Generate **4 distinct style directions** with the saved image model
-(`.social-flow/models.json` → `models.image`; the host image tool is the recommended
-initial choice at setup, an API or local engine when that is what was saved) at 1:1
+(`.social-flow/models.json` → `models.image`; GPT Image 2 for a design with
+[readable text](../_shared/image-routing.md#images-containing-text-gpt-image-2-required)) at 1:1
 (`1024x1024`) and save them as `.work/candidate-{a,b,c,d}.png`. Log the matching
 `image.*` ledger row (`image.host` at $0 on a host tool). Channel assets follow the
 directory model settings like episodes do; a different engine needs the user's explicit

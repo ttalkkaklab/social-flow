@@ -1,11 +1,14 @@
 # AGENTS.md — working rules for this repository
 
-social-flow is a Claude Code plugin with 42 skills, four authors, five reviewer agents, and one bundled
+social-flow is a Claude Code and Codex plugin with 42 skills, four authors, five reviewer agents, and one bundled
 MCP server. [README.md](README.md) is the source of truth for structure and the tool
-list; [CLAUDE.md](CLAUDE.md) holds the owner's dated production directives (the later
-date wins), the branch flow, the commit rules and the Korean prose rules. **Read
-CLAUDE.md before you write anything** — no checker runs on docs, comments or tool
-descriptions, so the writer holds the style line with the D8 scan quoted there.
+list; [CLAUDE.md](CLAUDE.md) holds the stage-to-directive routing table, the 2026-10-18
+owner decisions, the test rules, the branch flow and the commit rules;
+[docs/directives](docs/directives/README.md) holds the owner's dated production directives
+(the later date wins). **Read CLAUDE.md and the directive file for your stage before you
+write anything** — no checker runs on docs, comments or tool descriptions, so the writer
+holds the style line with the D8 scan in the
+[style ban](docs/directives/production-and-editing.md#style-ban-report-style-stative-verbs-user-directive-2026-08-12).
 
 For outfit previews and shots that show a character's body, follow the
 [character build instructions](docs/directives/character-and-assets.md#character-build-across-outfits-user-directive-2026-11-29).
@@ -55,7 +58,8 @@ tools and never appear there.
 | Driving a browser | `ego lite` (`ego-browser`, a tool of the user's machine) | claude-in-chrome, chrome-devtools MCP, any other browser automation |
 | Rendering or screenshotting a page | headless Chrome via `skills/produce/references/capture-frames.sh` | browser MCP servers |
 | Images and video where the host CLI ships its own media tools (Codex `image_gen`; Grok `image_gen` · `image_edit` · `image_to_video` · `reference_to_video`) | the saved model choice in `.social-flow/models.json` governs (user directive 2026-10-16); ASTRA GenAI is the image setup recommendation (2026-10-18), a supported host tool is the video setup recommendation, and a fallback after a failed host call is asked for, never silent | any external MCP server |
-| Images, video, voice, music, search otherwise | `mcp__social-flow__*` and its plugin-install form `mcp__plugin_social-flow_social-flow__*` — the server this plugin ships | any external MCP server |
+| New music | connected ACE Music, with the brief from `music_plan` ([music routing](skills/_shared/music-routing.md)) | any other music model; leave the request pending when ACE is unavailable |
+| Images, video, voice, search otherwise | `mcp__social-flow__*` and its plugin-install form `mcp__plugin_social-flow_social-flow__*` — the server this plugin ships | any external MCP server |
 | Web search with no `SERPAPI_API_KEY` or Naver pair | the host's `WebSearch` tool — the one allowed search fallback | any external MCP server |
 | Reading an image | the `Read` tool, which takes images natively | vision MCP servers |
 
@@ -100,7 +104,7 @@ Outside Codex, for every new image generation or edit that must display or prese
 use **GPT Image 2 (`gpt-image-2`)**. This owner directive (2026-10-18) overrides saved
 image defaults and the host-first lane above. Verify the host model or use the
 plugin GPT Image adapter; never assume `host-managed` identifies GPT Image 2.
-See [CLAUDE.md](CLAUDE.md) and [image routing](skills/_shared/image-routing.md) for
+See [image routing](skills/_shared/image-routing.md) for
 scoped selection, unavailable-model handling and text inspection.
 
 ## Skill frontmatter

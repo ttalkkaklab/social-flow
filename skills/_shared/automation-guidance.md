@@ -29,8 +29,8 @@ local work without making the user approve intermediate prose, candidates, camer
 plans, style choices or bookkeeping. A storyboard request ends with a reviewable
 storyboard; it does not automatically start media generation, spending or publishing.
 Present the storyboard's scenario before detailed authoring in interactive work; this
-progress update does not require approval or a pause. Prepare its character, prop and
-background/location sheets before shot design, then export the shared template. These are
+progress update does not require approval or a pause. Prepare its character sheets before
+the board text and its prop and background/location sheets before the shot images, and export the shared template. These are
 requested planning deliverables, not numerical quality gates. Honor an explicit request
 to wait for scenario selection. An inspection request remains read-only unless the user
 requests corrections.
@@ -42,8 +42,7 @@ scope of those choices: a production budget is not publishing permission.
 
 For a storyboard or video request, ask for the project directory when the user's
 request or prior selection leaves it unclear. Wait for that choice. The video type,
-video model, BGM model (or no new music), image model and speech model (or no separate
-TTS) follow [model settings](model-settings.md),
+video model, music choice (ACE or none), image model and native episode speech follow [model settings](model-settings.md),
 and the initial visual style, video ratio and output format follow
 [project-init](../project-init/SKILL.md). Ask for actual choices once at project setup,
 persist them, and reuse them for every later episode and for channel assets (logos,

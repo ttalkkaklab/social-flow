@@ -121,7 +121,7 @@ subscription price for this plugin's BytePlus API calls. Report unknown prices a
 Show, for **each** choice: model/provider, resolution, generated audio on/off, clip count,
 generated seconds, first-pass USD, retry-inclusive USD range, approximate KRW, its explicit
 exchange-rate assumption, and the **maximum video budget to approve**. Show the first-pass
-estimate and the estimate for two to five total attempts per scene. Under
+estimate and the estimate for two to ten total attempts per scene. Under
 `videoProvider:'host'` show the tool and its ceiling (Grok `image_to_video`, 720p, 1–15 s) where
 the model and price would be.
 Identify provisional alternatives; they are comparison assumptions, not automatically rewritten

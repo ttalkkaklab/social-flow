@@ -29,7 +29,7 @@ Well-known files are found even without a row in the table below.
   `voice.wav` is the character's fixed voice sample — 5–10 s of speech in the character's
   register, cut from the voice `identity.md` pins, no music or effects. produce hands it to
   `seedance_reference` as reference audio on cuts the model voices, so the model-voiced lane
-  and the TTS lane sound like the same person. Auditions stay in `voice-audition/`; only the
+  and the TTS lane sound like the same person. Auditions stay in `voice-auditions/`; only the
   confirmed take becomes `voice.wav`
 - voice / `<id>` → `characters/<id>/voice.wav`
 - still / `<id>` → `stills/<id>`

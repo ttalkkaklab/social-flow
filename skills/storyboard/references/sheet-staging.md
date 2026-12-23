@@ -1,7 +1,7 @@
 # Direct a Blender animatic from the storyboard
 
 Use the bundled `location_manage` tool. The storyboard animatic is a local, silent
-camera and blocking study: stills for a held camera, a clip for a camera that moves.
+camera and blocking study: opening, middle and closing stills for every shot.
 Render it as soon as the scene has directed shots, before any shot image.
 Keep the approved sheet panels for identity and appearance. For I2V the camera move
 stays local. Send the opening PNG to the image model first. Start video from the
@@ -28,7 +28,7 @@ Read `contact.portraitFit` for the protected actors, limiting frame and shared
 lens scale. If the correction needs a lens below 10 mm or more than 33 percent
 widening by focal length, recenter, move back or restage and render again.
 
-A shot-video board (`STORY.shotVideoVersion`) has no parts: each scene gets one contact sheet, and a shot's share of the reel is its own `duration`.
+A shot-video board (`STORY.shotVideoVersion`) has no parts: each scene gets one contact sheet.
 
 ## Build the sheets
 

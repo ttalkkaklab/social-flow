@@ -108,16 +108,23 @@ The production [OpenAPI](https://genai.astravision.co.kr/openapi.json) exposes `
 GenAI I2V on `ltx-2.5-22b-distilled` can combine a first image, optional last
 image and four subject references plus one background. `video_plan` keeps the
 temporal frames distinct from `references` and hashes every submitted local
-image. Execution checks the gateway's `image_conditioning` MSR capability
-before upload/submission; an unsupported combination never drops references or
-switches the saved model. Dev takes temporal pins. Direct Desktop I2V takes
+image. The gateway refuses an unsupported combination at submission; no reference is dropped and
+the saved model stays. Dev takes temporal pins. Direct Desktop I2V takes
 the two endpoints. See [GenAI image conditioning](astra-genai.md).
 
 For reference-mode shots, the planner binds each named principal’s sheet panels and selected voice. Set a camera subject and view or specify the body view per character in `visual.characterInputs`. Veo can carry visual references on eligible models. Native spoken performances need a voice-capable adapter.
 
 Seedance reads visible principals, camera subjects and on-screen speakers on each card, including older boards. Give an ambiguous performer a body view or specify `visibility: "body_only"` or `"hands_only"` for that crop. A rear view adds the original back panel after the face when space permits. Set `visibility: "face_visible"` and a body view for a performer who turns to show their face. Keep a speaker heard over an insert in `off_screen` delivery. Register the original face and any selected composite separately before using them. The managed plan pins the active account-scoped asset, the digest and the numbered provider slot. Read `characterBindings` beside the quote. A missing input appears in the storyboard and in the planning tool’s structured error, with no executable plan.
 
-For a reviewed Seedance original, select `faceTaskId` and a storyboard-relative `faceReviewPath` on the same character input. The review JSON records `character`, `providerJob` and `status: "passed"` after checking that performer in the actual take. The planner pins the review digest and verifies the provider task. A failed or missing review requires a new appearance decision. See the [cast binding contract and retry rules](../../docs/research/2026-11-22-seedance-api/character-identity-design.md).
+For a reviewed Seedance original, select `faceTaskId` and a storyboard-relative `faceReviewPath` on the same character input. The review JSON records `character`, `providerJob` and `status: "passed"` after checking that performer in the actual take. The planner pins the review digest and verifies the provider task. A failed or missing review requires a new appearance decision. What to do when a cast input fails:
+
+| Finding | What to do |
+| --- | --- |
+| Missing face, unknown view, wrong owner or missing voice | Correct the named shot or sheet and plan again. The blocked record carries no price, reservation or attempt. |
+| No active registration, or entitlement denied | Register the selected panel or resolve the account entitlement. Planning never substitutes another face. |
+| Asset upload processing, failed or uncertain | Poll or reconcile it by its existing ID or receipt. Inspect a rejection before submitting a revision. |
+| Approved asset or panel changed | Plan again and check the new slots. A confirmed failure before submission releases the reservation and the attempt. |
+| Video submission uncertain | Recover with the existing request and provider task ID. Without a task ID, keep the reservation until it is reconciled. |
 
 Character speech also uses the [voice continuity contract](../produce/references/voice-continuity.md).
 The planner adds stable acoustic descriptions and, on audible Seedance reference
@@ -166,7 +173,7 @@ not measured billing. Provider price changes can exceed a pinned estimate.
 
 A stable `requestId` identifies one logical attempt. Completed requests return the
 cached result. Pending or ambiguous requests never submit again. Each episode allows
-five managed generation attempts per scene, including the first. The server counts
+ten managed generation attempts per scene, generation part or shot-video shot, including the first. The server counts
 jobs by the scene number in the original plan, including failed jobs. Edits keep the
 scene's count, and a shot moved to another scene carries no attempts with it.
 Historical jobs with a scene number count toward that scene; shot-only jobs still
@@ -216,11 +223,9 @@ never enables an unimplemented API.
 
 On a version 2 board, keep consecutive attributed turns on one continuous camera run up to 14 seconds. Legacy shot boundaries keep their original speaker rules. Silent listeners may remain visible. Each native render binds the selected adapter's number of pinned voices, and `video_plan` reports a render over it (`scene_render_voice_limit`). A distilled LTX render can bind two pinned voices to the first two subject slots. A scene with cuts can use different subjects on successive child renders. The hosted reference adapters receive their own ordered pictures and voice samples. On their reference-only routes the opening picture guides composition. A hosted LTX audio-to-video request takes the composed track as `args.audioPath`.
 
-Use the composed opening image, `generateAudio:false` and closed-mouth action for
-thoughts. `speech_manage` plans external TTS voiceover and binds assembly to
-`sound.audioSource:"speech"`. Generate/attach the character's pinned TTS, compose real
-measured intervals with action and lead-in/tail-out, and plan the full video coverage.
-Missing speech setup must be reported; it does not authorize a new voice or native MSR.
+For a thought, use closed-mouth action and put the exact words, speaker and private
+delivery in the native-soundtrack request. Stop and report the limitation if the
+selected operation cannot carry that delivery.
 
 GenAI and LTX API image-to-video plans without dialogue default to a scene soundtrack.
 Describe the room tone and the sounds made by visible actions. Set `generateAudio:false`
@@ -297,7 +302,7 @@ Keep the separate speech engine at `none`. A speaking scene needs
 `videoDirection.dialogueVoice:"model_generated"` and permission to use an unpinned voice.
 The provider stores background requests and returns a file URI. After an interrupted download,
 use `video_status` with `action:"refresh"` and the same request ID.
-See [requests, prices and storage](../../docs/research/2026-12-13-gemini-media/README.md#video-request-and-recovery).
+See [requests, prices and storage](gemini-media.md#video-request-and-recovery).
 
 ## LTX and Google Cloud Veo
 

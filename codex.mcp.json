@@ -61,7 +61,6 @@
         "FACEBOOK_PAGE_TOKEN_FILE",
         "YOUTUBE_API_KEY",
         "YOUTUBE_OAUTH_FILE",
-        "SUPERTONIC_PYTHON",
         "MFLUX_ZIMAGE_BIN",
         "QWEN3_ASR_BIN"
       ]
