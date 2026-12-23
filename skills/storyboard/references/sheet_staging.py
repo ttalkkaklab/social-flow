@@ -238,8 +238,18 @@ class SheetStage:
         delta = point-scene.camera.location
         blocker, surface_gap = None, None
         if delta.length > .0001:
-            hit, surface, _, _, obj, _ = scene.ray_cast(bpy.context.evaluated_depsgraph_get(),
-                scene.camera.location, delta.normalized(), distance=delta.length-.0001)
+            graph, direction = bpy.context.evaluated_depsgraph_get(), delta.normalized()
+            start = scene.camera.location.copy()
+            while True:
+                hit, surface, _, _, obj, _ = scene.ray_cast(graph, start, direction,
+                    distance=max(0, (point-start).length-.0001))
+                # A state hides set objects from the render only; the ray still meets them.
+                if not hit or not obj.hide_render:
+                    break
+                start = surface + direction*.0005
+                if (point-start).dot(direction) <= .0001:
+                    hit = False
+                    break
             if hit:
                 while obj.parent:
                     obj = obj.parent
