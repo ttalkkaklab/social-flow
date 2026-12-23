@@ -245,3 +245,30 @@ test('one real Blender master supplies two episodes and rejects a sealed entranc
     fs.appendFileSync(path.join(folder,'source.blend'),'changed');
     assert.throws(()=>L.load(manifest),/changed location master/);
   });
+
+test('an object the state hides does not block a staged sightline',{skip:!fs.existsSync(blender)},t=>{
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'sf-sightline-'));
+  t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+  const file=path.join(dir,'sightline.py'),refs=path.dirname(require.resolve('../../skills/storyboard/references/whole-set.js'));
+  fs.writeFileSync(file,`
+import sys, json, bpy
+sys.path.insert(0, ${JSON.stringify(refs)})
+from mathutils import Vector
+import sheet_staging
+bpy.ops.wm.read_factory_settings(use_empty=True)
+scene = bpy.context.scene
+camera = bpy.data.objects.new('camera', bpy.data.cameras.new('camera'))
+scene.collection.objects.link(camera); scene.camera = camera
+camera.location = (0, 0, 10)
+def box(name, z, hidden):
+    bpy.ops.mesh.primitive_cube_add(size=1, location=(0, 0, z))
+    bpy.context.object.name = name; bpy.context.object.hide_render = hidden
+box('chair', 6, True); box('wall', 3, False)
+bpy.context.view_layer.update()
+staging = next(v for v in vars(sheet_staging).values() if hasattr(v, 'sightline'))
+look = lambda z: staging.sightline(None, 'actor', Vector((0, 0, z)))['blockedBy']
+print('RESULT' + json.dumps([look(4.5), look(0)]))
+`);
+  const out=execFileSync(blender,['--background','--factory-startup','--python-exit-code','1','--python',file],{encoding:'utf8',stdio:['ignore','pipe','pipe']});
+  assert.deepEqual(JSON.parse(out.match(/RESULT(.*)/)[1]),[null,'wall']);
+});
