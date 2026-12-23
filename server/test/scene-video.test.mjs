@@ -327,3 +327,15 @@ test('private words stay out of speech instructions while a visual object can sh
   const longerObject = shotWords();
   assert.match(longerObject,/She closes the red front door/);
 });
+
+test('a shortened request keeps the shot light and never falls back to the scene light', () => {
+  const cards = [1,2].map(n => ({id:'s000'+n,scene:1,duration:5,shot:{size:'ms',...(n === 2 ? {light:'One candle'} : {})},visual:{}}));
+  const board = {STRUCTURE:{scenes:[{no:1,directionDefaults:{lighting:'Noon sun'}}]},SCENES:cards};
+  for (const fitStep of [0,2,5]) {
+    const {request} = prepareSceneRequest(1,cards,{emotion:'Surprise.',openingPositions:[],fps:24},'/unused',[],
+      {bindDialogue:false,bindOpening:false,suffix:'',fitStep,sceneMode:true},()=>null,board);
+    assert.match(request.shots[1].framing,/One candle/);
+    assert.doesNotMatch(request.shots[1].framing,/Noon sun/);
+    assert.match(request.shots[0].framing,/Noon sun/);
+  }
+});

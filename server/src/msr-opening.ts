@@ -12,7 +12,7 @@ export const openingPositionsSchema = z.array(z.object({
 }).strict(), { required_error: 'openingPositions required: inspect the opening image and describe each character and its reference images' }).describe('Required with MSR references. Identify every character in the opening scene, including silent listeners. Use [] only for a character-free scene.');
 export type OpeningPosition = z.infer<typeof openingPositionsSchema>[number];
 
-const sceneText = z.string().trim().min(1).refine(value => !nonEnglishOutsideQuotes(value), 'Write scene direction in English' + QUOTED_WORDS);
+export const sceneText = z.string().trim().min(1).refine(value => !nonEnglishOutsideQuotes(value), 'Write scene direction in English' + QUOTED_WORDS);
 const load = createRequire(import.meta.url);
 const movingTechniqueOr = (whereAHoldGoes: string) => sceneText.refine(id => {
   const move = load('../../skills/storyboard/references/scene-direction.js').movement(id);
@@ -80,7 +80,7 @@ export const sceneDefaultsSchema = z.object({
   camera: sceneText.refine(id => !!load('../../skills/storyboard/references/scene-direction.js').movement(id), 'Choose a movement ID from the camera catalogue').optional(),
   cameraPolicy: sceneText.optional(), depthPolicy: sceneText.optional(), lensPolicy: sceneText.optional(),
   soundPerspective: z.enum(['near','full']).optional(),
-  axis: sceneText.optional(), continuity: sceneText.optional(), lighting: sceneText.optional(), attention: sceneText.optional(),
+  axis: sceneText.optional(), continuity: sceneText.optional(), lighting: sceneText.optional().describe('The one usual light of this scene. A shot that opens in another light takes shot_icons.light; a change inside a shot goes in that moment.'), attention: sceneText.optional(),
 }).strict().describe('Scene rules for camera, lenses, depth, lighting, geography and narrative disclosure. Write cameraMoves, cameraHolds and cameraRest for generated setups, axis for the initial screen side and soundPerspective for the default listening perspective. Older boards can have an inherited camera ID. Local focus, framing and state changes coexist with scene rules.');
 export type SceneDefaults = z.infer<typeof sceneDefaultsSchema>;
 const frame = z.number().int().nonnegative();

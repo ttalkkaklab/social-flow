@@ -631,7 +631,7 @@ export function cameraReviewPacket(episode, board, sceneNo, confineRoot, shotId)
             eyeline: related[i].eyeline, dialogueTurns: related[i].lines, spatial: spatial.get(id),
             optics: load('../../skills/storyboard/references/scene-direction.js').opticsWords(s.visual?.camera) || undefined,
             coverage: s.shot?.coverage, authoredPrompt: s.videoDirection?.prompt,
-            feel: s.shot?.feel, info: s.shot?.info, why: s.shot?.why, angle: s.shot?.angle, observedReads: notes.shots[s.id ?? ''],
+            feel: s.shot?.feel, info: s.shot?.info, why: s.shot?.why, angle: s.shot?.angle, light: s.shot?.light, observedReads: notes.shots[s.id ?? ''],
             ...(shotCtx?.cycleId ? { cycleId: shotCtx.cycleId } : {}),
             ...(shotCtx?.cycleSteps?.length ? { cycleSteps: shotCtx.cycleSteps } : {}),
             ...(guide?.basis ? { directingBasis: guide.basis } : {}),

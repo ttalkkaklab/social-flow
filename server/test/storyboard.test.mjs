@@ -598,6 +598,7 @@ describe('file round trip', () => {
     assert.equal(saved.written, true);
     assert.ok(saved.findings.some(f => f.level === 'warn' && /duration/.test(f.what)));
     assert.equal(patch({ id: 's0002', patch: { duration: -1 } }).written, false);
+    assert.throws(() => patch({ id: 's0002', patch: { shot: { light: 'Moonlight.' } } }), /shot_light_scope/);
     assert.equal(patch({ id: 's0001', patch: { duration: -200 } }).written, false);
     // The same words about another refused value are a new finding.
     const wrong = readBoard(dir).win;
@@ -1866,6 +1867,23 @@ describe('images and the video prompt follow the icon attributes', () => {
       assert.ok(result.written,JSON.stringify(result.findings));
       return readBoard(dir).win.SCENES[0];
     };
+    // The shot's own light replaces the scene's, keeps the picture words and returns with null.
+    const lit=readBoard(dir).win;
+    lit.STRUCTURE.scenes[0].directionDefaults={...lit.STRUCTURE.scenes[0].directionDefaults,lighting:'Noon sun fills the hall.'};
+    writeFileSync(join(dir,'scenes.js'),serializeBoard(lit));
+    const relight=light=>writeShotIcons(shotIconsSchema.parse({path:dir,shots:[{id,light}]}));
+    const relit=relight('One candle, camera-left.');
+    assert.deepEqual(relit.lighting,['scene 1: s0002 shot']);
+    assert.ok(relit.findings.some(f=>f.code==='draft_light_check'));
+    assert.equal(readBoard(dir).win.SCENES[0].visual.guideFrames[1].prompt,'Keep the wood grain visible.');
+    const candle=draw('m0',{location:'room'}).prompt;
+    assert.equal(candle.split('One candle').length,2);
+    assert.doesNotMatch(candle,/Noon sun|colours,? (and )?light/);
+    assert.doesNotMatch(draw('m1',{location:'room'}).prompt,/One candle|Noon sun/);
+    assert.equal(shotIconsSchema.safeParse({path:dir,shots:[{id,light:'촛불 하나'}]}).success,false);
+    relight(null);
+    assert.equal(readBoard(dir).win.SCENES[0].shot.light,undefined);
+    writeFileSync(join(dir,'scenes.js'),serializeBoard(win));
     const opening=draw('m0',{location:'room'});
     assert.match(opening.prompt,/Mina reaches for the brass latch/);
     assert.doesNotMatch(opening.prompt,/wrong key|One eye closes/);

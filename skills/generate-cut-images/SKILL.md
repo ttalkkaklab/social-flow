@@ -100,7 +100,7 @@ the scene opening or the first card's own composition image. The follow-up reque
 carry seating, actor spacing and world landmarks. A reverse angle still starts from its own
 directional view or camera-matched set. Keep the focus, opening action, cast in frame and
 prop state of the current card. A tight opening may show only part of the space, so save the
-wider layout in the scene and location plan. On the Codex image route, the planner keeps the leading
+wider layout in the scene and location plan. After a picture whose shot has its own `shot.light`, open it and the next picture beside the one before: the light changes at its own moment and stays changed until the story returns it. On the Codex image route, the planner keeps the leading
 images separate and arranges references beyond the fourth in a fifth image, with matching
 row and column labels. Use the ordered handoff exactly as returned.
 
@@ -121,8 +121,9 @@ image must leave the planned action to happen. An action exchange is the excepti
 the picture must show. A background panel supplies appearance
 and directional geography; its full room and all landmarks need not fit a tight crop.
 The implementer writes the image draft in English: who is where, doing what, facing which way, with which
-expression and light, at the moment the shot opens (for an end image, the closing moment
-and what changed). Faces come from `shot_characters` `expression` (user directive
+expression, at the moment the shot opens (for an end image, the closing moment
+and what changed). The request adds the scene or shot lighting to a start picture, so
+name light here only for what a later picture changes. Faces come from `shot_characters` `expression` (user directive
 2026-11-16): the tool writes each character's state near the end of the prompt and warns
 `expression_missing` for a face without one. Set it there from the scene's situation —
 visible cues, not an emotion label — and do not contradict it in `prompt`. The

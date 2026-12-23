@@ -60,3 +60,12 @@ test('one generated framing can name its role and viewpoint without introducing 
     'Opening crop: Full shot from head to toe. Cut to a frontal view of the subject.'])
     assert.equal(direction.cutsWithinMove(words,true),true,words);
 });
+
+test('a shot light replaces the scene lighting for that shot only', () => {
+  const shots = cards();
+  shots[1].shot = {light:'One candle.', space:{light:'Old key.'}};
+  shots[2].shot = {space:{light:'Old key.'}};
+  const rows = direction.resolve(scene({lighting:'Noon sun.'}), shots).shots;
+  assert.deepEqual(rows.map(row => [row.lighting.value, row.shotLight?.value]),
+    [['Noon sun.', undefined], ['One candle.', undefined], ['Noon sun.', 'Old key.'], ['Noon sun.', undefined]]);
+});

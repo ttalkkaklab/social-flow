@@ -5086,6 +5086,7 @@ Refused: missing story/characters (story_order), invalid attributes, incompatibl
           landing:zodToJsonSchema(landingSchema.nullable(),{$refStrategy:'none'}),
           space:{type:'object',additionalProperties:false,properties:{line:{type:['string','null'],minLength:1}},
             description:'Update only the axis label. A neutral view clears the previous label. A crossing sets its destination.'},
+          light:{type:['string','null'],minLength:1,description:'Light as this shot opens, in English, when it differs from the scene lighting. Replaces it for this shot only. Null returns to the scene.'},
           lineNeutral:{enum:[true,null],description:'A measured view on the axis. Clear with null.'},
           lineCrossing:{anyOf:[storyboardShotInput.properties.shot.properties.lineCrossing,{type:'null'}],
             description:'Name both sides and explain the change. For neutral use the bridge ID or board number.'},

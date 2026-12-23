@@ -42,6 +42,7 @@ plan and the corresponding Blender compositions, then tests audience comprehensi
 visible evidence, opening state, each face against the scene's situation, prop hands/ownership,
 actor placement, identity, readable text and style. Seeing an expressive face is not evidence of the narrated event. Future
 motion cannot excuse an incorrect first frame. Cover every cut ID in the review JSON.
+After a picture whose shot has its own `shot.light`, open it and the next picture beside the one before: the light changes at its own moment and stays changed until the story returns it.
 
 The author repairs the earliest affected layer: story with the story tools, camera with
 `shot_icons`, image pixels with `shot_image` (a new versioned file), and character

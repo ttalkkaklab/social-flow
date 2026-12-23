@@ -43,7 +43,7 @@ function inOpening(figures = [], ids = [], viewer) {
   return ids.filter(id => id === viewer || figures.some(figure => figure.id === id && shown(figure)));
 }
 
-function stagedFramePrompt({ figures = [], people = {}, viewer, extras = '', opening = '', objects = [], rules = '', build = '', place, style = [], quoted = false }) {
+function stagedFramePrompt({ figures = [], people = {}, viewer, extras = '', opening = '', objects = [], rules = '', build = '', place, ownLight = false, style = [], quoted = false }) {
   const obscured = figures.filter(figure => shown(figure) && figure.obscured);
   const inFrame = figures.filter(figure => shown(figure) && !figure.obscured);
   const whole = inFrame.filter(figure => !figure.outside).sort((a, b) => a.across - b.across);
@@ -78,7 +78,7 @@ function stagedFramePrompt({ figures = [], people = {}, viewer, extras = '', ope
       'body picture, unless a wardrobe picture or the wardrobe rule below gives them another.' : '',
     opening ? `The first instant: ${sentence(opening)}.` : '',
     ...objects.map(words => sentence(words) && sentence(words) + '.'), rules, build,
-    place ? `Take materials, colours and light from ${place}, the real place, but not its viewpoint or framing.` : '',
+    place ? `Take materials${ownLight ? ' and colours' : ', colours and light'} from ${place}, the real place, but not its viewpoint or framing.` : '',
     ...style,
     quoted ? 'The only lettering in the picture is the quoted words above, on the object that shows them: no caption, subtitle or watermark.'
       : 'No lettering anywhere in the picture: no caption, subtitle, sign text or watermark.',

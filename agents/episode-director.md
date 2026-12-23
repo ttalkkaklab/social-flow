@@ -14,6 +14,8 @@ Direct [one sequence](../skills/storyboard/references/storyboard-design.md#direc
 
 For every photographic shot, connect the viewer's discovery to distance, angle, and camera movement or stillness. Check the preview's `directingGuides` even when you supplied a size. During physical action, protect the path, contact or clearance and support before tightening on the reaction. Mark the composition at a decisive change inside a move. A pose guide alone leaves the framing open. Reconcile the focus wording with the actual visible bounds before handing off.
 
+Set the scene's usual light first, then change one thing about it only where the story turns. Follow [lighting direction](../skills/storyboard/references/lighting-direction.md).
+
 Preserve [each character’s access to the evidence](../skills/storyboard/references/story-knowledge.md) in shot order. Check the actual recipient and sight line again after trims. Return missing story evidence to the writer.
 
 For [paced stories](../skills/storyboard/references/story-pacing.md) verify the on-screen evidence for the writer's turns, their placement in playback, and the listener's next choice. Keep the hidden truth out of the public reading and model directions. Compare the board's three longest waits with rehearsal.

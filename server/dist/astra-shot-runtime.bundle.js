@@ -51177,7 +51177,7 @@ var sceneDefaultsSchema = external_exports.object({
   soundPerspective: external_exports.enum(["near", "full"]).optional(),
   axis: sceneText.optional(),
   continuity: sceneText.optional(),
-  lighting: sceneText.optional(),
+  lighting: sceneText.optional().describe("The one usual light of this scene. A shot that opens in another light takes shot_icons.light; a change inside a shot goes in that moment."),
   attention: sceneText.optional()
 }).strict().describe("Scene rules for camera, lenses, depth, lighting, geography and narrative disclosure. Write cameraMoves, cameraHolds and cameraRest for generated setups, axis for the initial screen side and soundPerspective for the default listening perspective. Older boards can have an inherited camera ID. Local focus, framing and state changes coexist with scene rules.");
 var frame = external_exports.number().int().nonnegative();
@@ -60824,6 +60824,7 @@ var shotSchema = external_exports.object({
     size: external_exports.string().optional(),
     autoSize: external_exports.literal(true).optional(),
     angle: external_exports.string().optional(),
+    light: sceneText.optional(),
     arrangement: arrangementSchema.optional(),
     cutRole: cutRoleSchema.optional(),
     why: external_exports.string().optional(),
@@ -61410,6 +61411,7 @@ var shotIconsSchema = external_exports.object({
     arrangement: arrangementSchema.nullable().optional(),
     cutRole: cutRoleSchema.nullable().optional(),
     space: external_exports.object({ line: nonEmpty2.nullable() }).strict().optional(),
+    light: sceneText.nullable().optional(),
     lineNeutral: external_exports.literal(true).nullable().optional(),
     lineCrossing: lineCrossingSchema.nullable().optional(),
     angle: tuple(V.ANGLES.filter((angle) => angle !== "over")).optional().describe("Camera angle. An over-the-shoulder viewpoint belongs in view.mode."),

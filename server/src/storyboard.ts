@@ -7,7 +7,7 @@ import { landingSchema, checkContinuousPrompt, bindShotDraft, boundaryBeforeSche
 import { backgroundAction } from './background-action.js';
 import { stagedPreview, stagedGuide, stagedPictureBasis, stagedPictureKey, pictureSlots, matchesStagedPicture, requiresStagedPicture, guideImageBasis, bystandersOf, imageDirections, sceneImageDirection, sceneRuleWords, pictureOpening, openingImageStale, startImageBasis, imageFramingStatus } from './shot-image-basis.js';
 import { canonicalPath, replaceBoardFile, withinDirectory } from './routing-files.js';
-import { actionGuidesSchema, openingPositionsSchema, sceneDefaultsSchema, sceneVideoDirectionSchema, shotCameraWorkInputSchema, shotCameraWorkSchema, shotVideoDirectionSchema, shotTimelineSchema, transitionCueSchema, type SceneDefaults } from './msr-opening.js';
+import { sceneText, actionGuidesSchema, openingPositionsSchema, sceneDefaultsSchema, sceneVideoDirectionSchema, shotCameraWorkInputSchema, shotCameraWorkSchema, shotVideoDirectionSchema, shotTimelineSchema, transitionCueSchema, type SceneDefaults } from './msr-opening.js';
 import { readShotVideoTiming, sceneDurationFindings, sceneVideoTiming } from './video-routing.js';
 import { episodeHandoff, manageProject, requireReadyProject, projectMusic } from './project.js';
 import { readImageMetadata, verifyImageFile } from './image-media.js';
@@ -584,7 +584,7 @@ export const shotSchema = z
         landing: landingSchema.optional(),
         size: z.string().optional(),
         autoSize: z.literal(true).optional(),
-        angle: z.string().optional(),
+        angle: z.string().optional(), light: sceneText.optional(),
         arrangement: arrangementSchema.optional(), cutRole: cutRoleSchema.optional(),
         why: z.string().optional(),
         info: z.string().optional(),
@@ -1425,6 +1425,8 @@ export interface ApplyResult {
   board?: string[];
   changed?: Array<Record<string, unknown>>;
   needsPlacement?: Array<Record<string, unknown>>;
+  /** Whose light each shot opens in, for the scenes where this write changed one. */
+  lighting?: string[];
 }
 
 function upsertBy<T extends Record<string, unknown>>(list: T[], items: T[], key: keyof T): T[] {
@@ -2517,12 +2519,25 @@ export function applyStoryboard(args: StoryboardApplyArgs, opts: { actionScene?:
   const hook = hookContract().resolveBoardHook(win, next, args, { directory: dirname(file), outline: opts.outline, ...opts.hookChange });
   if (hook.issue) findings.push(hook.issue);
   if (hook.story) next.STORY = hook.story;
-  const previousShots = new Map((win.SCENES ?? []).map(card => [card.id, card]));
+  const previousShots = new Map((win.SCENES ?? []).map(card => [card.id, card])), relitScenes = new Set<number>();
+  const pictureWords = (card: Shot) => {
+    const visual = card.visual as {imagePromptDrafts?: Record<string, string>; guideFrames?: {prompt?: string}[]} | undefined;
+    return [...Object.values(visual?.imagePromptDrafts ?? {}), ...(visual?.guideFrames ?? []).flatMap(guide => guide.prompt ?? [])];
+  };
   const speech = loadFromHere('../../skills/_shared/speech-contract.js');
   for (const card of next.SCENES ?? []) {
     const previous = previousShots.get(card.id);
     if (previous) speech.invalidateVoiceoverChange(card, previous.narration ?? []);
+    if (card.shot?.light === previous?.shot?.light) continue;
+    // An older board's end picture takes its light by another path, so one shot would carry two.
+    if (card.shot?.light && !shotVideo().isShotVideo(next))
+      throw new Error(`shot_light_scope: ${card.id} is not on a shot-video board; write directionDefaults.lighting on its scene`);
+    if (card.scene !== undefined) relitScenes.add(card.scene);
+    if (previous && pictureWords(card).some(words => pictureWords(previous).includes(words))) findings.push({level:'warn', code:'draft_light_check', where:String(card.id),
+      what:'draft_light_check: this shot\'s saved picture words were written for another light; they are kept, so reread them'});
   }
+  const lighting = [...relitScenes].map(no => `scene ${no}: ` + (next.SCENES ?? []).filter(card => card.scene === no)
+    .map(card => `${card.id} ${card.shot?.light ? 'shot' : 'scene'}`).join(' · '));
   const sceneCasting = loadFromHere('../../skills/_shared/scene-cast.js') as {sceneCast(scene: Scene, cards: Shot[]): string[]};
   for (const scene of next.STRUCTURE?.scenes ?? []) {
     if (scene.speakers !== undefined) scene.frames ??= {};
@@ -2702,7 +2717,7 @@ export function applyStoryboard(args: StoryboardApplyArgs, opts: { actionScene?:
   const result: ApplyResult = {
     file, written: false, created: !exists, approvalDropped: header.some((h) => /^\/\/\s*approved:/.test(h)),
     shots: (next.SCENES ?? []).length, scenes: st?.scenes?.length ?? 0, sequences: st?.sequences?.length ?? 0,
-    ...audienceResult, synced, findings, board: [digest, () => {
+    ...audienceResult, synced, findings, ...(lighting.length ? {lighting} : {}), board: [digest, () => {
       const report = scenarioContinuity(file,next);
       return [...report.findings.map(f => f.what),...report.promiseCoverage.findings
         .filter(f => f.code !== 'promise_shot_missing' || next.SCENES?.length)
@@ -4194,7 +4209,7 @@ export const shotIconsSchema = z.object({
     motionGraphic: shotSchema.shape.shot.unwrap().shape.motionGraphic.unwrap().nullable().optional(),
     ...viewerIntent,
     arrangement: arrangementSchema.nullable().optional(), cutRole: cutRoleSchema.nullable().optional(),
-    space:z.object({line:nonEmpty.nullable()}).strict().optional(),
+    space:z.object({line:nonEmpty.nullable()}).strict().optional(), light:sceneText.nullable().optional(),
     lineNeutral:z.literal(true).nullable().optional(), lineCrossing:lineCrossingSchema.nullable().optional(),
     angle: tuple(V.ANGLES.filter(angle => angle !== 'over')).optional().describe('Camera angle. An over-the-shoulder viewpoint belongs in view.mode.'),
     optics:z.object({lensMm:z.number().positive().optional(), fStop:z.number().positive().optional(), focusDistanceM:z.number().positive().optional()}).strict().nullable().optional().describe('Measured or intended shot optics, only when specified'),
@@ -4255,7 +4270,7 @@ export function writeShotIcons(args: z.infer<typeof shotIconsSchema>): ApplyResu
   const notes: Finding[] = [], unreasoned: string[] = [];
   // A 9:16 board gets each chosen value's vertical note back as a warning — advice for the choice, never a refusal.
   const vertical = !/16x9/.test(String(win.FORMAT ?? ''));
-  for (const { id, render, motionGraphic, size, arrangement, cutRole, feel, info, why, landing, angle, space, lineNeutral, lineCrossing, view, backgroundView, backgroundPlate, optics, move: requestedMove, focus, accents, depth, soundPerspective, frames, next } of args.shots) {
+  for (const { id, render, motionGraphic, size, arrangement, cutRole, feel, info, why, landing, angle, light, space, lineNeutral, lineCrossing, view, backgroundView, backgroundPlate, optics, move: requestedMove, focus, accents, depth, soundPerspective, frames, next } of args.shots) {
     const index = shotIndex(shots, id, 'shot_icons');
     if (render && (shots[index].scene === undefined || !renderRouting().isDirectedCard(shots[index])))
       shots[index] = renderRouting().withSceneRender(shots[index], render);
@@ -4300,6 +4315,7 @@ export function writeShotIcons(args: z.infer<typeof shotIconsSchema>): ApplyResu
       visual.camera = { ...camera, ...optics };
     }
     if (angle) plan.angle = angle;
+    if (light === null) delete plan.light; else if (light) plan.light = light;
     if (lineNeutral && (space?.line || lineCrossing) ||
         lineCrossing && space && space.line !== lineCrossing.to)
       throw new Error('shot_axis_conflict: a neutral view has no side, and a crossing lands on its named destination');
@@ -5049,6 +5065,8 @@ export function shotImageRequest(args: z.infer<typeof shotImageSchema>): ShotIma
   const continuity = scenarioContinuity(scenesPath(args.path), win);
   request.warnings.push(...continuity.findings.filter(f => !f.scenes.length || owner && f.scenes.includes(owner.no)));
   const phase = actionExchanges().phaseOf(owner, card);
+  if (card.shot?.light && args.prompt === undefined && (guide?.prompt || draft)) request.warnings.push({level:'warn', code:'draft_light_check', where:args.id,
+    what:'draft_light_check: the saved picture words go out beside the shot light; check that they name no other light'});
   if (phase && frame === 'start') request.warnings.push({level:'warn', code:'action_phase_check', where:args.id,
     what:`action_phase_check: ${args.id} is the ${phase.phase} of the exchange "${phase.exchange}". Before completing, compare the picture with: ${actionExchanges().phaseWords(owner,phase.phase,'image')}`});
   if (adoptRole === 'scene_start' || adoptRole === 'shot_reference') {
@@ -5370,6 +5388,7 @@ function buildShotImageRequest(args: z.infer<typeof shotImageSchema> & { prompt:
     }
   }
   const invariantList = Array.isArray(entry?.invariants) ? entry.invariants : [entry?.invariants];
+  const ownLight = !!shot.shot?.light;
   const layout = zone ? 'Camera in '+zone : latin(entry?.layout);
   const invariants = zone ? '' : invariantList.map(latin).filter(Boolean).join(' ');
   const authoredGeography = [entry?.layout, ...invariantList, ...['axis','continuity'].map(key => imageDirections(win, shot)?.[key]?.value)];
@@ -5453,7 +5472,7 @@ function buildShotImageRequest(args: z.infer<typeof shotImageSchema> & { prompt:
     ...propPictures.refs,
     // MSR takes the start image in its background slot, so the place only conditions the picture.
     ...(typeof place === 'string' ? [{ id: `${args.id}-place`, path: place, role: 'background', use: 'image',
-      purpose: set ? `the real ${location} location: its materials, colours, light and fixed details, not its viewpoint or framing` : `the ${location ? location + ' ' : ''}location${selected ? ` with ${plate ? 'camera-matched' : backgroundView} directional geography` : ''}; use its appearance and the spatial relationships of visible landmarks, not its frame extent` }] : []),
+      purpose: set ? `the real ${location} location: its materials, colours${ownLight ? '' : ', light'} and fixed details, not its viewpoint or framing` : `the ${location ? location + ' ' : ''}location${selected ? ` with ${plate ? 'camera-matched' : backgroundView} directional geography` : ''}; use its appearance and the spatial relationships of visible landmarks, not its frame extent` }] : []),
   ];
   for (const ref of refs) {
     const previous = (visual.references as Array<Record<string, unknown>> | undefined)?.find(item => item.id === ref.id || item.path === ref.path);
@@ -5521,7 +5540,8 @@ function buildShotImageRequest(args: z.infer<typeof shotImageSchema> & { prompt:
   const imagePrompts = loadFromHere(join(REFERENCES_DIR, 'assemble-bg-prompt.js')) as {
     frameOptions(scene: Shot, frame: string): Record<string, unknown>; assemble(opts: Record<string, unknown>): { prompt: string };
   };
-  const style = (loadFromHere(join(REFERENCES_DIR, 'production-mode.js')) as { shotStyle(win: Board, index: number): { preset?: string } }).shotStyle(win, shots.indexOf(shot));
+  const style = (loadFromHere(join(REFERENCES_DIR, 'production-mode.js')) as { shotStyle(win: Board, index: number): { preset?: string; lighting?: string } }).shotStyle(win, shots.indexOf(shot));
+  if (shot.shot?.light) delete style.lighting;
   const authoredOpening = shotVideo().statedStates(shot).before;
   const opening = first ? latin(authoredOpening) : '';
   if (first && authoredOpening && !opening)
@@ -5587,7 +5607,7 @@ function buildShotImageRequest(args: z.infer<typeof shotImageSchema> & { prompt:
       ? `Image 1 is a layout guide, not a look: paint its grey blocks as the real place and each figure as the person it marks, and continue the place into the dark area past the set's edge.`
       : `Paint its plain unpainted surfaces as the real place, and continue the place into any flat dark area past the set's edge.`}`
       + (dutch && set.camera.rollDeg ? ' Preserve the camera roll shown in Image 1.' : dutch ? ' Image 1 is level; tilt the whole picture to the dutch angle described below.' : '')
-      + (look.some((ref) => ordered.includes(ref)) ? (guide ? ` Take the place's materials, colours, light and fixed details from ${at(look[0])}; its own camera and framing do not apply.` : ` Take only materials, colours and light from ${at(look[0])}.`) : '');
+      + (look.some((ref) => ordered.includes(ref)) ? (guide ? ` Take the place's materials, colours${ownLight ? '' : ', light'} and fixed details from ${at(look[0])}; its own camera and framing do not apply.` : ` Take only materials${ownLight ? ' and colours' : ', colours and light'} from ${at(look[0])}.`) : '');
   // A shot that is its own call opens on its staged frame: the frame has decided the composition, so the request
   // names who each stand-in is and where each look comes from (staged-frame-prompt.js) and composes nothing again.
   const overStagedFrame = stagedOpening;
@@ -5603,7 +5623,7 @@ function buildShotImageRequest(args: z.infer<typeof shotImageSchema> & { prompt:
     objects: [...outfitRefs, ...matched, ...propPictures.refs.filter(ref => ordered.includes(ref))].map(ref => `${at(ref)} shows ${ref.purpose}.`).concat(research),
     rules: sceneWords,
     build: [heightSentence(win, figures), heads.text, ...proportionPlan.guidance, ...outfits].filter(Boolean).join(' '),
-    place: look.some(ref => ordered.includes(ref)) ? at(look[0]) : undefined,
+    place: look.some(ref => ordered.includes(ref)) ? at(look[0]) : undefined, ownLight,
     style: [imagePrompts.assemble({ omitFraming:true, style: style.preset ? style : null, scene: '', tail: '' }).prompt],
     quoted: /"[^"]+"|“[^”]+”|‘[^’]+’/.test([opening, args.prompt].join(' ')),
   });
@@ -6232,6 +6252,7 @@ export function renderApply(r: ApplyResult): string {
   const lines = [head, `  ${r.sequences} sequence(s) · ${r.scenes} scene(s) · ${r.shots} shot(s) · ${r.synced} shot label(s) synced from the structure`];
   if (r.approvalDropped && r.written) lines.push('  the stale `// approved:` line was dropped; existing task authorization is unchanged');
   if (r.shotVideoRaise) lines.push(...renderShotVideoRaise(r.shotVideoRaise));
+  if (r.lighting?.length) lines.push('Lighting source by shot:', ...r.lighting.map(line => '  ' + line));
   if (r.board?.length) lines.push('Board as written — counts, not targets (storyboard_read level "direction" lists every shot):', ...r.board.map((line) => '  ' + line));
   lines.push('Findings:', renderFindings(r.findings));
   return lines.join('\n');

@@ -609,7 +609,8 @@
       else if (text(space.line) || crossed) rows.axis = {value:text(space.line) || crossed, source:space.line || plan.lineCrossing ? 'shot' : 'carry'};
       if (text(space.continuity)) layout = text(space.continuity);
       if (layout) rows.continuity = {value:layout, source:text(space.continuity) ? 'shot' : 'carry'};
-      if (text(space.light)) rows.shotLight = {value:space.light, source:'shot'};
+      if (text(plan.light)) rows.lighting = {value:text(plan.light), source:'shot'};
+      else if (text(space.light)) rows.shotLight = {value:space.light, source:'shot'};
       if (text(plan.videoDesign?.continuity)) rows.continuityChange = {value:plan.videoDesign.continuity, source:'shot'};
       const perspective = card.sound?.perspective || plan.depth?.sound;
       if (perspective) rows.soundPerspective = {value:perspective, source:'shot'};
