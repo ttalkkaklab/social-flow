@@ -849,11 +849,11 @@ async function runBatch(input, drive, root, file) {
         check(state?.binding, 'binding_required');
         const seen = new Set();
         const requests = new Map();
-        const once = (entry, sceneNo, part) => {
-            const key = JSON.stringify([sceneNo, part]);
-            check(!seen.has(key) && !seen.has(entry.requestId), 'duplicate_batch_entry');
-            seen.add(key);
-            seen.add(entry.requestId);
+        // A split renumbers scenes, so a shot is one entry whatever scene it was submitted under. The oldest records name only the scene.
+        const once = (entry, shotIds, sceneNo, part) => {
+            const scene = JSON.stringify([sceneNo, part]), keys = [entry.requestId, ...shotIds ?? [scene]];
+            check(!seen.has(scene) && !keys.some(key => seen.has(key)), 'duplicate_batch_entry');
+            keys.forEach(key => seen.add(key));
         };
         const verify = (entry) => {
             const prior = state.jobs[entry.requestId];
@@ -861,12 +861,12 @@ async function runBatch(input, drive, root, file) {
             check(!prior || prior.episode === episode && prior.manifest === entry.manifest, 'request_conflict');
             // A finished request has its receipt and a signed one its own record. Neither depends on today's board.
             if (recover && (prior.phase === 'completed' || prior.signedPlan))
-                return once(entry, prior.attempt?.sceneNo ?? prior.source.sceneNo, prior.attempt?.part ?? prior.source.part);
+                return once(entry, prior.attempt?.shotIds, prior.attempt?.sceneNo ?? prior.source.sceneNo, prior.attempt?.part ?? prior.source.part);
             const source = { ...entry, episode, action: 'diff' };
             const plan = recover ? recoverPlan(source, state.binding, state, entry.manifest) : manifest(source, state.binding, state);
             check(plan.manifest === entry.manifest && !planBlockers(plan, recover).length && plan.prompt.trim(), 'batch_manifest');
             check(entry.mode === 'frames' || entry.compositionGuide, 'batch_consent');
-            once(entry, plan.sceneNo, plan.part);
+            once(entry, plan.shotIds, plan.sceneNo, plan.part);
             if (!recover)
                 for (const id of plan.shotIds)
                     requests.set(id, entry.seconds);

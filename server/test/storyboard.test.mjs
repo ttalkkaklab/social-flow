@@ -583,9 +583,16 @@ describe('file round trip', () => {
     const line = id => [{ ...(shots.find(s => s.narration?.length)?.narration[0] ?? { speaker: 'clerk', tts: 'Hi.', sub: 'Hi.' }), id }];
     const twice = patch({ id: 's0002', patch: { narration: line('dup') } }, { id: 's0003', patch: { narration: line('dup') } });
     assert.ok(!twice.written && twice.findings.some(f => f.level === 'bad' && f.code === 'dialogue_id_duplicate'));
+    assert.throws(() => applyStoryboard({ path: dir, expectedSha256: readBoard(dir).sha256, set: { shots }, shotPatches: [{ id: 's0002', patch: {} }] }), /separate/);
     const removed = readBoard(dir).sha256;
-    applyStoryboard({ path: dir, removeShotIds: ['s0003'] });
+    applyStoryboard({ path: dir, removeShotIds: ['s0003'], globals: { MUSIC: {} } });
     assert.ok(existsSync(join(dir, '.shot-history', removed + '.js')));
+    // Two cards under one ID: nothing can be edited by that ID.
+    const twins = readBoard(dir).win;
+    twins.SCENES[1].id = twins.SCENES[0].id;
+    writeFileSync(join(dir, 'scenes.js'), serializeBoard(twins));
+    assert.throws(() => patch({ id: 's0001', patch: { title: 'One' } }), /2 shots/);
+    assert.equal(applyStoryboard({ path: dir, shotsById: [{ id: 's0001', shot: { ...twins.SCENES[0], title: 'One' } }] }).written, false);
   });
   it('a violation writes nothing; a dry run writes nothing', () => {
     const dir = tmp();
@@ -1978,11 +1985,11 @@ describe('images and the video prompt follow the icon attributes', () => {
       writeFileSync(join(dir,'images',requestId+'.png'),png);
       return {path:dir,id,guideFrame,action:'complete',requestId,usedReferenceImages:[...r.content[0].text.matchAll(/^  Image \d+: (.+)$/gm)].map(m => m[1])};
     };
-    const first = await edit(2,'Restore the brass finish.'), second = await edit(3,'Darken the sill.');
+    const first = await edit(2,undefined), second = await edit(3,'Darken the sill.');
     for (const row of [second,first]) assert.equal((await ROUTES.shot_image(row)).isError,false);
     assert.deepEqual(readBoard(dir).win.SB_DOC.imageEdits.map(e => [e.prompt,e.from.path,e.to.path]),
       [['Darken the sill.',expected.visual.guideFrames[2].path,'images/'+second.requestId+'.png'],
-       ['Restore the brass finish.',expected.visual.guideFrames[1].path,'images/'+first.requestId+'.png']]);
+       ['Mina draws her hand back from a broken latch.',expected.visual.guideFrames[1].path,'images/'+first.requestId+'.png']]);
     assert.equal(status().validatedRevisions.storyboard,reviewed);
     // A document read before those edits cannot take them back.
     const stale = {...readBoard(dir).win.SB_DOC, imageEdits:[]};

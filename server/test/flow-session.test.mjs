@@ -241,6 +241,16 @@ test('download verifies the original before import, preserves prior files and re
   assert.equal(read().candidates[0].stale,true);
   assert.equal(assemble()[0].source,expected);
   await select();
+  // A new picture is a new file, and a silent take does not speak a line added later.
+  const picture=shot.referenceImage;
+  for(const change of [()=>{fs.copyFileSync(join(dir,'boat.png'),join(dir,'boat-v2.png'));fs.appendFileSync(join(dir,'boat-v2.png'),'v2');shot.referenceImage='boat-v2.png';},
+    ()=>{shot.narration=[{id:'s0001-l1',speaker:'mina',delivery:'on_screen',tts:'Hello.',sub:'Hello.'}];}]) {
+    change();write();
+    await assert.rejects(select(),/scene_take_mismatch/);
+    assert.throws(assemble,/scene_take_stale/);
+    shot.referenceImage=picture;delete shot.narration;write();
+    assert.equal(assemble()[0].source,expected);
+  }
   fs.appendFileSync(join(dir,'boat.png'),'changed');
   await assert.rejects(select(),/scene_take_mismatch/);
   assert.throws(assemble,/scene_take_stale/);

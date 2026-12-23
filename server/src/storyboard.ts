@@ -95,6 +95,8 @@ export interface Finding {
   maxSeconds?: number | null;
   /** How long the shot runs, on a finding about its length. */
   seconds?: number;
+  /** The moment of the shot it is about. */
+  momentId?: string;
 }
 
 interface Contract {
@@ -1759,7 +1761,7 @@ function mergePatch(base: unknown, patch: unknown): unknown {
 }
 
 /** A finding named by shot ID and scene number, so an insert does not turn an old finding into a new one. */
-const findingKey = (board: Board, f: Finding) => JSON.stringify([f.code ?? '',
+const findingKey = (board: Board, f: Finding) => JSON.stringify([f.code ?? '', f.momentId ?? '',
   f.where.replace(/^shot (\d+)/, (all, n) => board.SCENES?.[Number(n) - 1]?.id ?? all),
   f.what.replace(/\bscenes\.(\d+)/g, (all, n) => 'S#' + (board.STRUCTURE?.scenes?.[Number(n)]?.no ?? n))]);
 
@@ -2152,7 +2154,8 @@ export function applyPatch(win: Board, patch: StoryboardApplyArgs, opts: { prior
     findings.push({level:'bad', code:'scene_place_version', where:'STORY', what:'Keep scenePlaceVersion on a board written with per-shot filming locations.'});
   // A write refuses what it introduces. A finding the saved board already had stays visible as a warning, unless this write made it larger.
   const held = new Map([...opts.prior ?? []].map(([key, sizes]) => [key, [...sizes]]));
-  const relax = () => { for (const f of findings) if (f.level === 'bad') {
+  // Two cards under one ID stay refused: an edit by ID cannot tell which one it changes.
+  const relax = () => { for (const f of findings) if (f.level === 'bad' && !f.what.startsWith('id: duplicate')) {
     const sizes = held.get(findingKey(next, f)) ?? [], at = sizes.findIndex(size => (f.seconds ?? 0) <= size);
     if (at >= 0) { sizes.splice(at, 1); f.level = 'warn'; }
   } };
@@ -2457,13 +2460,13 @@ export function applyStoryboard(args: StoryboardApplyArgs, opts: { actionScene?:
   }
   if (args.shotPatches) {
     if (!exists || args.expectedSha256 !== originalHash) throw new Error('head_moved: shot patches require the current expectedSha256');
-    const byId = new Map((win.SCENES ?? []).map(card => [card.id, card]));
+    if (args.set) throw new Error('shotPatches: send set and shotPatches in separate calls');
     const targets = [...args.shotsById ?? [], ...args.shotPatches].map(row => row.id);
     if (new Set(targets).size !== targets.length || args.removeShotIds?.some(id => targets.includes(id)))
       throw new Error('shotPatches: address each shot once in one call');
     args = {...args, shotPatches: undefined, shotsById: [...args.shotsById ?? [], ...args.shotPatches.map(({id, patch}) => {
-      const card = byId.get(id);
-      if (!card) throw new Error('shotPatches.id: no shot with id ' + id);
+      const cards = win.SCENES?.filter(card => card.id === id) ?? [], card = cards[0];
+      if (cards.length !== 1) throw new Error('shotPatches.id: ' + cards.length + ' shots with id ' + id);
       return {id, shot: mergePatch(card, patch) as Shot};
     })]};
   }
@@ -2693,9 +2696,14 @@ export function applyStoryboard(args: StoryboardApplyArgs, opts: { actionScene?:
   try {
     const kept = new Set((next.SCENES ?? []).map(card => card.id));
     const removesShots = win.SCENES?.some(card => !kept.has(card.id));
-    if ((changesProps || audienceEdit || args.globals?.MUSIC || removesShots) && exists) {
+    if (removesShots) {
+      const history = join(dirname(file), '.shot-history'), backup = join(history, originalHash + '.js');
+      mkdirSync(history, { recursive: true });
+      if (!existsSync(backup)) writeFileSync(backup, original!, { flag: 'wx' });
+    }
+    if ((changesProps || audienceEdit || args.globals?.MUSIC) && exists) {
       if (createHash('sha256').update(readFileSync(file)).digest('hex') !== originalHash) throw new Error('head_moved');
-      const history = join(dirname(file), changesProps ? '.prop-history' : audienceEdit ? '.audience-history' : args.globals?.MUSIC ? '.music-history' : '.shot-history'); mkdirSync(history, { recursive: true });
+      const history = join(dirname(file), changesProps ? '.prop-history' : audienceEdit ? '.audience-history' : '.music-history'); mkdirSync(history, { recursive: true });
       const backup = join(history, originalHash + '.js');
       if (!existsSync(backup)) writeFileSync(backup, original, { flag: 'wx' });
     }
@@ -5026,12 +5034,12 @@ export function shotImageRequest(args: z.infer<typeof shotImageSchema>): ShotIma
   }
   const evidence=requireAssets(win,dirname(scenesPath(args.path)),[args.id]);
   const sourceBasis = shotImageSourceBasis(args.path, args.id, request, win);
-  const current = args.guideFrame ? card.visual?.guideFrames?.[args.guideFrame - 1]?.path : adoptRole === 'scene_start' ? owner?.frames?.start :
+  const current = guide ? guide.path ?? (isOpening(guide) ? (card.visual?.frames as {start?:string} | undefined)?.start : undefined) : adoptRole === 'scene_start' ? owner?.frames?.start :
     adoptRole === 'scene_end' ? owner?.frames?.end : adoptRole ? card.referenceImage : (card.visual?.frames as {start?:string;end?:string} | undefined)?.[args.frame];
   const history = ((win.SB_DOC as { imageEdits?: ImageEdit[] } | undefined)?.imageEdits ?? []).filter(e => e.shotId === args.id);
   const chain: ImageEdit[] = [];
   for (let at = current; at;) { const last = history.filter(e => e.to.path === at && !chain.includes(e)).at(-1); if (!last) break; chain.unshift(last); at = last.from.path; }
-  if (args.editExisting && args.prompt && current) request.edit = { prompt: args.prompt, ...(args.preserve ? {preserve:args.preserve} : {}), from: resolve(dirname(scenesPath(args.path)), current) };
+  if (args.editExisting && words && request.originalInputs?.[0]) request.edit = { prompt: words, ...(args.preserve ? {preserve:args.preserve} : {}), from: request.originalInputs[0] };
   else if (!args.editExisting && chain.length) request.warnings.push({ level:'warn', code:'prior_image_edits', where:args.id,
     what:'prior_image_edits: the current picture was edited with: ' + chain.map(e => '"' + e.prompt + '"').join('; ') + '. A new picture does not carry these; add the ones that still apply to the prompt.' });
   const planned={ ...request, sourceBasis, ...(handoff.tracked ? {boardRevision:handoff.boardRevision} : {}), inputHashes: Object.fromEntries([...new Set([...Object.keys(evidence),...request.inputs, ...(request.originalInputs ?? [])])].map(file =>

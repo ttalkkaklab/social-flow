@@ -123361,7 +123361,7 @@ function applyPatch(win, patch2, opts = {}) {
     findings.push({ level: "bad", code: "scene_place_version", where: "STORY", what: "Keep scenePlaceVersion on a board written with per-shot filming locations." });
   const held = new Map([...opts.prior ?? []].map(([key, sizes]) => [key, [...sizes]]));
   const relax = () => {
-    for (const f3 of findings) if (f3.level === "bad") {
+    for (const f3 of findings) if (f3.level === "bad" && !f3.what.startsWith("id: duplicate")) {
       const sizes = held.get(findingKey(next, f3)) ?? [], at2 = sizes.findIndex((size2) => (f3.seconds ?? 0) <= size2);
       if (at2 >= 0) {
         sizes.splice(at2, 1);
@@ -123620,13 +123620,13 @@ function applyStoryboard(args, opts = {}) {
   }
   if (args.shotPatches) {
     if (!exists2 || args.expectedSha256 !== originalHash) throw new Error("head_moved: shot patches require the current expectedSha256");
-    const byId = new Map((win.SCENES ?? []).map((card) => [card.id, card]));
+    if (args.set) throw new Error("shotPatches: send set and shotPatches in separate calls");
     const targets = [...args.shotsById ?? [], ...args.shotPatches].map((row2) => row2.id);
     if (new Set(targets).size !== targets.length || args.removeShotIds?.some((id8) => targets.includes(id8)))
       throw new Error("shotPatches: address each shot once in one call");
     args = { ...args, shotPatches: void 0, shotsById: [...args.shotsById ?? [], ...args.shotPatches.map(({ id: id8, patch: patch2 }) => {
-      const card = byId.get(id8);
-      if (!card) throw new Error("shotPatches.id: no shot with id " + id8);
+      const cards = win.SCENES?.filter((card2) => card2.id === id8) ?? [], card = cards[0];
+      if (cards.length !== 1) throw new Error("shotPatches.id: " + cards.length + " shots with id " + id8);
       return { id: id8, shot: mergePatch(card, patch2) };
     })] };
   }
@@ -123852,9 +123852,14 @@ function applyStoryboard(args, opts = {}) {
   try {
     const kept = new Set((next.SCENES ?? []).map((card) => card.id));
     const removesShots = win.SCENES?.some((card) => !kept.has(card.id));
-    if ((changesProps || audienceEdit || args.globals?.MUSIC || removesShots) && exists2) {
+    if (removesShots) {
+      const history = join21(dirname11(file3), ".shot-history"), backup = join21(history, originalHash + ".js");
+      mkdirSync17(history, { recursive: true });
+      if (!existsSync42(backup)) writeFileSync21(backup, original, { flag: "wx" });
+    }
+    if ((changesProps || audienceEdit || args.globals?.MUSIC) && exists2) {
       if (createHash42("sha256").update(readFileSync53(file3)).digest("hex") !== originalHash) throw new Error("head_moved");
-      const history = join21(dirname11(file3), changesProps ? ".prop-history" : audienceEdit ? ".audience-history" : args.globals?.MUSIC ? ".music-history" : ".shot-history");
+      const history = join21(dirname11(file3), changesProps ? ".prop-history" : audienceEdit ? ".audience-history" : ".music-history");
       mkdirSync17(history, { recursive: true });
       const backup = join21(history, originalHash + ".js");
       if (!existsSync42(backup)) writeFileSync21(backup, original, { flag: "wx" });
@@ -125816,7 +125821,7 @@ function shotImageRequest(args) {
   }
   const evidence2 = requireAssets(win, dirname11(scenesPath(args.path)), [args.id]);
   const sourceBasis = shotImageSourceBasis(args.path, args.id, request2, win);
-  const current2 = args.guideFrame ? card.visual?.guideFrames?.[args.guideFrame - 1]?.path : adoptRole === "scene_start" ? owner?.frames?.start : adoptRole === "scene_end" ? owner?.frames?.end : adoptRole ? card.referenceImage : card.visual?.frames?.[args.frame];
+  const current2 = guide ? guide.path ?? (isOpening(guide) ? card.visual?.frames?.start : void 0) : adoptRole === "scene_start" ? owner?.frames?.start : adoptRole === "scene_end" ? owner?.frames?.end : adoptRole ? card.referenceImage : card.visual?.frames?.[args.frame];
   const history = (win.SB_DOC?.imageEdits ?? []).filter((e2) => e2.shotId === args.id);
   const chain = [];
   for (let at2 = current2; at2; ) {
@@ -125825,7 +125830,7 @@ function shotImageRequest(args) {
     chain.unshift(last);
     at2 = last.from.path;
   }
-  if (args.editExisting && args.prompt && current2) request2.edit = { prompt: args.prompt, ...args.preserve ? { preserve: args.preserve } : {}, from: resolve12(dirname11(scenesPath(args.path)), current2) };
+  if (args.editExisting && words2 && request2.originalInputs?.[0]) request2.edit = { prompt: words2, ...args.preserve ? { preserve: args.preserve } : {}, from: request2.originalInputs[0] };
   else if (!args.editExisting && chain.length) request2.warnings.push({
     level: "warn",
     code: "prior_image_edits",
@@ -127645,6 +127650,7 @@ var init_storyboard = __esm({
     editsSavedShots = (args, win) => !!win.SCENES?.length && Object.entries(args).every(([key, value2]) => value2 === void 0 || ["path", "draft", "dryRun", "expectedSha256", "expectedBoardRevision", "shotsById", "shotPatches"].includes(key));
     findingKey = (board, f3) => JSON.stringify([
       f3.code ?? "",
+      f3.momentId ?? "",
       f3.where.replace(/^shot (\d+)/, (all, n) => board.SCENES?.[Number(n) - 1]?.id ?? all),
       f3.what.replace(/\bscenes\.(\d+)/g, (all, n) => "S#" + (board.STRUCTURE?.scenes?.[Number(n)]?.no ?? n))
     ]);
@@ -145891,23 +145897,22 @@ async function runBatch(input2, drive, root, file3) {
     check2(state3?.binding, "binding_required");
     const seen = /* @__PURE__ */ new Set();
     const requests = /* @__PURE__ */ new Map();
-    const once = (entry3, sceneNo, part) => {
-      const key = JSON.stringify([sceneNo, part]);
-      check2(!seen.has(key) && !seen.has(entry3.requestId), "duplicate_batch_entry");
-      seen.add(key);
-      seen.add(entry3.requestId);
+    const once = (entry3, shotIds, sceneNo, part) => {
+      const scene = JSON.stringify([sceneNo, part]), keys5 = [entry3.requestId, ...shotIds ?? [scene]];
+      check2(!seen.has(scene) && !keys5.some((key) => seen.has(key)), "duplicate_batch_entry");
+      keys5.forEach((key) => seen.add(key));
     };
     const verify = (entry3) => {
       const prior = state3.jobs[entry3.requestId];
       const recover3 = !!prior && (active(prior) || prior.phase === "completed");
       check2(!prior || prior.episode === episode && prior.manifest === entry3.manifest, "request_conflict");
       if (recover3 && (prior.phase === "completed" || prior.signedPlan))
-        return once(entry3, prior.attempt?.sceneNo ?? prior.source.sceneNo, prior.attempt?.part ?? prior.source.part);
+        return once(entry3, prior.attempt?.shotIds, prior.attempt?.sceneNo ?? prior.source.sceneNo, prior.attempt?.part ?? prior.source.part);
       const source4 = { ...entry3, episode, action: "diff" };
       const plan = recover3 ? recoverPlan(source4, state3.binding, state3, entry3.manifest) : manifest(source4, state3.binding, state3);
       check2(plan.manifest === entry3.manifest && !planBlockers(plan, recover3).length && plan.prompt.trim(), "batch_manifest");
       check2(entry3.mode === "frames" || entry3.compositionGuide, "batch_consent");
-      once(entry3, plan.sceneNo, plan.part);
+      once(entry3, plan.shotIds, plan.sceneNo, plan.part);
       if (!recover3) for (const id8 of plan.shotIds) requests.set(id8, entry3.seconds);
     };
     const until = Date.now() + input2.waitSeconds * 1e3;

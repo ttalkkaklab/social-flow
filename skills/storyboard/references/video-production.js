@@ -361,6 +361,7 @@ function read(directory, board, {verifyInputs=true} = {}) {
  };
  const blockedDir=path.join(store,'blocked');
  const blocked=fs.existsSync(blockedDir)?fs.readdirSync(blockedDir).filter(f=>f.endsWith('.json')).map(f=>json(path.join(blockedDir,f))).filter(Boolean):[];
+ const shotBoard=require('./shot-video.js').isShotVideo(win);
  const pinnedTakes=movedPins(obj(state.selectedTakes),takeUnits);
  const candidates=[],archivedJobs=new Map(),planStores=new Map(),plansById=new Map();
  const livePlanIds=new Set(Object.values(jobs).map(job=>job.planId));
@@ -430,10 +431,18 @@ function read(directory, board, {verifyInputs=true} = {}) {
   // Another shot's edit does not touch this take. A changed input or a changed line of its own shot does.
   const otherLines=flow && !historicalScene && (plan.shotIds||[plan.shotId]).some(id=>{
    const card=shots.find(s=>s.id===id), turns=(plan.authoredTurns||[]).filter(t=>t.shotId===id);
-   if(!card || card.sound?.audioSource!=='video' && !turns.length)return false;
-   return !sameLines(turns,orderedSpeech(card).filter(line=>line.tts?.trim()));
+   return !card || !sameLines(turns,orderedSpeech(card).filter(line=>line.tts?.trim()));
   });
-  const receiptMismatch=Boolean(badFlow || flow && (historicalScene || otherLines || inputs.some(i=>i.changed!==false)) || receipt?.sha256 && mediaSha256 && receipt.sha256!==mediaSha256 ||
+  // A revised picture is a new file, so the submitted file still matches its own hash. Ask what the shot shows now.
+  const otherPicture=flow && !historicalScene && (plan.imageBindings||[]).some(b=>{
+   if(!['start','end','guide'].includes(b.role))return false;
+   const cards=(plan.shotIds||[plan.shotId]).map(id=>shots.find(s=>s.id===id)).filter(Boolean), card=cards[0], last=cards.at(-1);
+   const scene=win.STRUCTURE?.scenes?.find(s=>s.no===card?.scene), guides=cards.flatMap(c=>(c.visual?.guideFrames||[]).map(g=>g.path));
+   const now=b.role==='start' ? [shotBoard ? card?.referenceImage : scene?.frames?.start||card?.visual?.frames?.start||card?.referenceImage]
+    : b.role==='end' ? [scene?.frames?.end||last?.visual?.frames?.end,...guides] : guides;
+   return !now.some(file=>file && hash(path.resolve(dir,file))===plan.inputs?.[b.path]);
+  });
+  const receiptMismatch=Boolean(badFlow || flow && (historicalScene || otherLines || otherPicture || inputs.some(i=>i.changed!==false)) || receipt?.sha256 && mediaSha256 && receipt.sha256!==mediaSha256 ||
     receipt?.jobId && job?.providerId && receipt.jobId!==job.providerId);
   const pinned=Boolean(!receiptMismatch && pin && !historicalScene && pin.sceneNo===sceneNo && (pin.part||undefined)===part && pin.planId===plan.id && pin.requestId===plan.requestId &&
     pin.clip===clip && mediaSha256 && pin.sha256===mediaSha256 && JSON.stringify(pin.shotIds)===JSON.stringify(plan.shotIds));
@@ -498,7 +507,7 @@ function read(directory, board, {verifyInputs=true} = {}) {
   const suppliedTrack=plan.voiceContinuity?.strategy==='supplied_audio' && typeof track==='string' &&
     plan.inputs?.[track] && hash(track)===plan.inputs[track] ? path.relative(dir,track).split(path.sep).join('/') : null;
   candidates.push({...(plan.sceneNo ? {sceneNo:sceneNo ?? plan.sceneNo,...(part?{part}:{}),shotIds:plan.shotIds,
-    ...(sceneNo!==plan.sceneNo?{submittedSceneNo:plan.sceneNo}:{}),...(historicalScene?{historicalScene:true,submittedPart:plan.part}:{})} : {}),boardMatches,...(otherLines?{otherLines}:{}),planId:plan.id,requestId:plan.requestId,shotId:plan.shotId,purpose:plan.purpose||'unspecified',basedOnRequestId:plan.basedOnRequestId||null,changeNote:plan.changeNote||'',
+    ...(sceneNo!==plan.sceneNo?{submittedSceneNo:plan.sceneNo}:{}),...(historicalScene?{historicalScene:true,submittedPart:plan.part}:{})} : {}),boardMatches,...(otherLines?{otherLines}:{}),...(otherPicture?{otherPicture}:{}),planId:plan.id,requestId:plan.requestId,shotId:plan.shotId,purpose:plan.purpose||'unspecified',basedOnRequestId:plan.basedOnRequestId||null,changeNote:plan.changeNote||'',
    ...(plan.sceneRequest?.frameCount ? {frameCount:plan.sceneRequest.frameCount} : {}),
    createdAt:fs.statSync(record).mtime.toISOString(),startedAt:job?.startedAt||null,updatedAt:job?.updatedAt||null,finishedAt:job?.finishedAt||null,
    status:job?.status||'planned',providerStatus:job?.providerStatus||null,observedAt:job?.observedAt||null,providerId:job?.providerId||receipt?.jobId||null,endpoint,
