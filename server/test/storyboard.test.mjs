@@ -562,6 +562,31 @@ describe('file round trip', () => {
     assert.ok(!/approved/.test(readFileSync(file, 'utf8')));
     assert.equal(readBoard(dir).win.SCENES[3].sceneSlug, '옥상 / 밤');
   });
+  it('an edit is refused for what it breaks, not for what the board already had', () => {
+    const dir = tmp();
+    const shots = board().map((shot, i) => ({...shot, id:'s000' + (i + 1), scene:1}));
+    shots[0].duration = -1; // written by an earlier version
+    writeFileSync(join(dir, 'scenes.js'), serializeBoard({ STRUCTURE: structure([scene(1)]), SCENES: shots }));
+    const patch = (...shotPatches) => applyStoryboard({ path: dir, expectedSha256: readBoard(dir).sha256, shotPatches });
+    const saved = patch({ id: 's0002', patch: { summary: 'The clerk waits.', shot: { note: 'kept' } } });
+    assert.equal(saved.written, true);
+    assert.ok(saved.findings.some(f => f.level === 'warn' && /duration/.test(f.what)));
+    assert.equal(patch({ id: 's0002', patch: { duration: -1 } }).written, false);
+    assert.equal(patch({ id: 's0002', patch: { shot: { note: null } } }).written, true);
+    const card = readBoard(dir).win.SCENES[1];
+    assert.equal(card.summary, 'The clerk waits.');
+    assert.equal(card.shot?.note, undefined);
+    assert.deepEqual(card.narration, shots[1].narration);
+    assert.throws(() => patch({ id: 's0002', patch: { title: 'a' } }, { id: 's0002', patch: { title: 'b' } }), /once/);
+    assert.throws(() => applyStoryboard({ path: dir, expectedSha256: '0'.repeat(64), shotPatches: [{ id: 's0002', patch: {} }] }), /head_moved/);
+    // Two shots may not answer to one line ID.
+    const line = id => [{ ...(shots.find(s => s.narration?.length)?.narration[0] ?? { speaker: 'clerk', tts: 'Hi.', sub: 'Hi.' }), id }];
+    const twice = patch({ id: 's0002', patch: { narration: line('dup') } }, { id: 's0003', patch: { narration: line('dup') } });
+    assert.ok(!twice.written && twice.findings.some(f => f.level === 'bad' && f.code === 'dialogue_id_duplicate'));
+    const removed = readBoard(dir).sha256;
+    applyStoryboard({ path: dir, removeShotIds: ['s0003'] });
+    assert.ok(existsSync(join(dir, '.shot-history', removed + '.js')));
+  });
   it('a violation writes nothing; a dry run writes nothing', () => {
     const dir = tmp();
     applyStoryboard(storyboardApplySchema.parse({ path: dir, set: { structure: structure([scene(1), scene(2)]), shots: board() }, globals: { STORY: { primaryHookType: 'in_medias_res' }, FORMAT: 'shorts-9x16', COMPREHENSION: comprehension } }));
@@ -1946,6 +1971,23 @@ describe('images and the video prompt follow the icon attributes', () => {
       prompt:'Restore the brass finish.',preserve:'Keep the hand position.'});
     assert.ok(retouch.inputs.includes(join(dir,current.visual.guideFrames[1].path)));
     assert.ok(!retouch.inputs.includes(join(dir,current.visual.guideFrames[2].path)));
+    const edit = async (guideFrame,prompt) => {
+      const r = await generate(guideFrame,{editExisting:true,prompt});
+      assert.equal(r.isError,false,r.content[0].text);
+      const requestId = /Pending host request: ([^;]+)/.exec(r.content[0].text)[1];
+      writeFileSync(join(dir,'images',requestId+'.png'),png);
+      return {path:dir,id,guideFrame,action:'complete',requestId,usedReferenceImages:[...r.content[0].text.matchAll(/^  Image \d+: (.+)$/gm)].map(m => m[1])};
+    };
+    const first = await edit(2,'Restore the brass finish.'), second = await edit(3,'Darken the sill.');
+    for (const row of [second,first]) assert.equal((await ROUTES.shot_image(row)).isError,false);
+    assert.deepEqual(readBoard(dir).win.SB_DOC.imageEdits.map(e => [e.prompt,e.from.path,e.to.path]),
+      [['Darken the sill.',expected.visual.guideFrames[2].path,'images/'+second.requestId+'.png'],
+       ['Restore the brass finish.',expected.visual.guideFrames[1].path,'images/'+first.requestId+'.png']]);
+    assert.equal(status().validatedRevisions.storyboard,reviewed);
+    // A document read before those edits cannot take them back.
+    const stale = {...readBoard(dir).win.SB_DOC, imageEdits:[]};
+    assert.equal(applyPatch(readBoard(dir).win,{path:dir,globals:{SB_DOC:stale}}).win.SB_DOC.imageEdits.length,2);
+    expected.visual.guideFrames[1].path='images/'+first.requestId+'.png';
     const edited = await capture(2);
     writeFileSync(join(dir,'images',edited.requestId+'.png'),png);
     const file = join(dir,expected.visual.guideFrames[1].path);

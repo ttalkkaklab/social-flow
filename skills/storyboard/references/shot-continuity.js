@@ -200,11 +200,10 @@ if (require.main === module) (async () => {
     const result = capture(win, index, dir);
     if (args.includes('--apply')) {
       const { pathToFileURL } = require('node:url');
-      const { serializeBoard } = await import(pathToFileURL(path.resolve(__dirname, '../../../server/dist/astra-shot-runtime.bundle.js')).href);
-      if (fs.readFileSync(file, 'utf8') !== original) throw new Error('board changed during capture; refresh before applying');
+      const { serializeBoard, replaceBoardFile } = await import(pathToFileURL(path.resolve(__dirname, '../../../server/dist/astra-shot-runtime.bundle.js')).href);
       const header = (original.match(/^(?:\/\/[^\n]*\n)*/)?.[0] || '').split('\n').filter(Boolean);
       const temp = file + '.' + process.pid + '.tmp';
-      try { fs.writeFileSync(temp, serializeBoard(win, header)); fs.renameSync(temp, file); }
+      try { fs.writeFileSync(temp, serializeBoard(win, header)); replaceBoardFile(dir, temp, file, { [file]: require('node:crypto').createHash('sha256').update(original).digest('hex') }); }
       finally { fs.rmSync(temp, { force: true }); }
     }
     console.log(JSON.stringify(result, null, 2));

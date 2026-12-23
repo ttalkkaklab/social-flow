@@ -250,7 +250,20 @@ function shotPart(board, shot) {
   return sceneParts(scene, cards).find(part => part.shotIds.includes(shot.id))?.letter;
 }
 
-const api = {LETTERS, TAKE_FIELDS, takeKey, takeLabel, sceneParts, sceneUnits, partProblems, partView, reviewParts, shotPart,
+/** A split renumbers the scenes after it. A pin belongs to its ordered shots, so it moves to the unit that holds them now. */
+function movedPins(pins, units) {
+  const now = new Map(units.map(({no, part, ids}) => [JSON.stringify(ids), {no, part}]));
+  const moved = {}, rest = {};
+  for (const [key, pin] of Object.entries(pins)) {
+    const unit = now.get(JSON.stringify(pin.shotIds));
+    if (!unit) { rest[key] = pin; continue; }
+    const {part:_old, ...kept} = pin;
+    moved[takeKey(unit.no, unit.part)] = {...kept, sceneNo:unit.no, ...(unit.part ? {part:unit.part} : {})};
+  }
+  return {...rest, ...moved};
+}
+
+const api = {LETTERS, TAKE_FIELDS, takeKey, movedPins, takeLabel, sceneParts, sceneUnits, partProblems, partView, reviewParts, shotPart,
   spoken, rebaseStoryboardKeyframes, splitOpening, assignGroups};
 if (commonJS) module.exports = api;
 else root.SCENE_PARTS = api;

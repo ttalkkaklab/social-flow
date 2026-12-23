@@ -99,6 +99,7 @@ test('a shot plays the checked selection, then an unchanged pin, then its card, 
   assert.equal(used({shot: onCard, pin: {sha256: '0'}}), 'card');     // the file changed, was refused, or was chosen for another shot list
   assert.equal(used({shot: onCard, pin: {}, candidates: [{rejectedClip: 'pin.mp4'}]}), 'card');
   assert.equal(used({shot: onCard, pin: {shotIds: ['a', 'b']}}), 'card');
+  assert.equal(used({shot: onCard, pin: {planId: 'p'}, candidates: [{planId: 'p', otherLines: true}]}), 'card'); // its acting changed since
   assert.equal(used({doc: {shotReviewClips: {a: ['x', 'review.mp4']}}}), 'review');
   const trimmed = {...onCard, edit: {in: 1}};                         // a trim belongs to the file it was set on
   assert.deepEqual(['chosen', 'card'].map(name => use({shot: trimmed, selected: {status: 'selected', selection: 'edit', clip: `${name}.mp4`}}).trim), [{}, {in: 1}]);

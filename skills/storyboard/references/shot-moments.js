@@ -417,10 +417,11 @@ function cardIssues(scene, card, language, first, timings) {
   }
   if (!time.seconds) issue('shot_time_unknown', 'stage the action or supply its lines before planning a take.',undefined,'warn');
   const routeLimit = timings?.length ? joinLimit([card], timings) : LIMIT;
+  const long = (code, detail) => { issue(code, detail); issues.at(-1).seconds = Math.max(time.frames / time.fps || 0, time.seconds ?? 0, time.edited ?? 0); };
   if (time.frames > time.fps * LIMIT || time.edited > LIMIT)
-    issue('shot_over_14s', 'exceeds 14 seconds. Choose a natural cut after a complete thought or action.');
+    long('shot_over_14s', 'exceeds 14 seconds. Choose a natural cut after a complete thought or action.');
   else if (routeLimit > 0 && routeLimit < LIMIT && ((time.seconds != null && time.seconds > routeLimit + 1e-9) || (time.edited != null && time.edited > routeLimit + 1e-9)))
-    issue('shot_over_route_limit', 'exceeds the selected video route ceiling of ' + routeLimit + ' seconds. Split at a completed thought or action.');
+    long('shot_over_route_limit', 'exceeds the selected video route ceiling of ' + routeLimit + ' seconds. Split at a completed thought or action.');
   issues.push(...attentionIssues(scene,card,language,time));
   const cameras = card.shot?.location?.staging?.camera ?? [];
   if (card.shot?.cameraWork?.technique === 'camera.static') {

@@ -50502,6 +50502,7 @@ import { createRequire as createRequire2 } from "node:module";
 // src/routing-files.ts
 import * as fs from "node:fs";
 import path from "node:path";
+import { execFileSync } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 function atomicJson(file2, value) {
   fs.mkdirSync(path.dirname(file2), { recursive: true });
@@ -50524,6 +50525,41 @@ function canonicalPath(file2) {
   const parent = path.dirname(file2);
   if (parent === file2) throw new Error("Cannot resolve path");
   return path.join(canonicalPath(parent), path.basename(file2));
+}
+function replaceBoardFile(directory, temporary, target, expected, evidence = []) {
+  execFileSync("python3", ["-c", [
+    "import fcntl, hashlib, json, os, sys, tempfile",
+    "from pathlib import Path",
+    "directory, temporary, target = sys.argv[1:]",
+    "def stamp(file):",
+    "    try: s = file.stat()",
+    "    except FileNotFoundError: return None",
+    "    return (s.st_dev,s.st_ino,s.st_size,s.st_mtime_ns,s.st_ctime_ns)",
+    "def checksum(file):",
+    "    if not file.exists(): return None",
+    "    h = hashlib.sha256()",
+    '    with file.open("rb") as source:',
+    '        for chunk in iter(lambda: source.read(1024*1024), b""): h.update(chunk)',
+    "    return h.hexdigest()",
+    "lock = os.open(directory, os.O_RDONLY)",
+    "fcntl.flock(lock, fcntl.LOCK_EX)",
+    "observed = {}",
+    "expected, evidence = json.load(sys.stdin)",
+    "for name, digest in expected.items():",
+    "    file = Path(name)",
+    "    observed[file] = stamp(file)",
+    "    now = checksum(file)",
+    '    if now != digest: sys.exit("head_moved: reread " + file.name)',
+    "for entry in evidence:",
+    '    dest = Path(entry["file"])',
+    '    if dest.parent.resolve() != Path(directory).resolve() / ".music-history": sys.exit("invalid music history directory")',
+    '    with tempfile.NamedTemporaryFile(mode="w", dir=directory, delete=False) as out:',
+    '        json.dump(entry["data"],out)',
+    "    os.replace(out.name,dest)",
+    "for file, original in observed.items():",
+    '    if stamp(file) != original: sys.exit("head_moved: reread " + file.name)',
+    "os.replace(temporary, target)"
+  ].join("\n"), directory, temporary, target], { input: JSON.stringify([expected, evidence]), stdio: ["pipe", "pipe", "pipe"] });
 }
 
 // src/viewer-intent.ts
@@ -51431,7 +51467,7 @@ import { createRequire as createRequire11 } from "node:module";
 // src/image-media.ts
 import { createHash as createHash2 } from "node:crypto";
 import { closeSync as closeSync2, mkdtempSync, openSync as openSync2, readFileSync as readFileSync3, readSync, rmSync as rmSync2 } from "node:fs";
-import { execFileSync } from "node:child_process";
+import { execFileSync as execFileSync2 } from "node:child_process";
 function imageMetadata(bytes) {
   let width = 0, height = 0, mimeType = "";
   if (bytes.length >= 33 && bytes.subarray(0, 8).equals(Buffer.from("89504e470d0a1a0a", "hex")) && bytes.toString("ascii", 12, 16) === "IHDR") {
@@ -51482,7 +51518,7 @@ function readImageMetadata(file2) {
 }
 function verifyImageFile(file2) {
   const metadata = readImageMetadata(file2);
-  execFileSync("ffmpeg", ["-v", "error", "-xerror", "-i", file2, "-frames:v", "1", "-f", "null", "-"], { timeout: 3e4, stdio: "pipe" });
+  execFileSync2("ffmpeg", ["-v", "error", "-xerror", "-i", file2, "-frames:v", "1", "-f", "null", "-"], { timeout: 3e4, stdio: "pipe" });
   return metadata;
 }
 
@@ -52138,7 +52174,7 @@ var observation = external_exports.object({
 }).strict();
 
 // src/fasth3-omni.ts
-import { execFileSync as execFileSync2 } from "node:child_process";
+import { execFileSync as execFileSync3 } from "node:child_process";
 import { mkdtempSync as mkdtempSync2, readFileSync as readFileSync5, readdirSync as readdirSync2, rmSync as rmSync3, statSync as statSync3 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join as join3 } from "node:path";
@@ -52176,13 +52212,13 @@ var fasth3OmniSchema = external_exports.object({
   if (v.width * v.height * v.numFrames * 3 > FASTH3_MAX_RGB_BYTES) issue("Decoded RGB exceeds the adapter 256 MiB compatibility limit; reduce dimensions or frames");
 });
 function probe(file2) {
-  const data = JSON.parse(execFileSync2("ffprobe", ["-v", "error", "-show_entries", "format=duration:stream=codec_type", "-of", "json", file2], { encoding: "utf8", timeout: 15e3 }));
+  const data = JSON.parse(execFileSync3("ffprobe", ["-v", "error", "-show_entries", "format=duration:stream=codec_type", "-of", "json", file2], { encoding: "utf8", timeout: 15e3 }));
   const duration3 = Number(data.format?.duration);
   if (!Number.isFinite(duration3) || duration3 < 2 || duration3 > 15) throw new Error("Reference media must be 2\u201315 seconds: " + file2);
   return { duration: duration3, hasAudio: data.streams?.some((s2) => s2.codec_type === "audio") === true };
 }
 function ffmpeg(args) {
-  execFileSync2("ffmpeg", ["-hide_banner", "-loglevel", "error", "-nostdin", "-y", ...args], { timeout: 12e4, maxBuffer: 1024 * 1024 });
+  execFileSync3("ffmpeg", ["-hide_banner", "-loglevel", "error", "-nostdin", "-y", ...args], { timeout: 12e4, maxBuffer: 1024 * 1024 });
 }
 function buildFasth3Body(raw) {
   const r2 = fasth3OmniSchema.parse(raw);
@@ -52293,7 +52329,7 @@ var receiptSchema2 = quoteSchema.extend({
 });
 
 // src/ltx-api-video.ts
-import { execFileSync as execFileSync3 } from "node:child_process";
+import { execFileSync as execFileSync4 } from "node:child_process";
 
 // src/vendor-video.ts
 import fs3 from "node:fs";
@@ -52461,7 +52497,7 @@ var ltxApiAudio2VideoSchema = external_exports.object({
     ctx.addIssue({ code: "custom", path: ["sourceImagePath"], message: "A first image is required with a last image or an empty prompt" });
 });
 function ltxApiAudioSeconds(file2) {
-  const seconds2 = Number(execFileSync3("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", file2], { encoding: "utf8", timeout: 15e3 }));
+  const seconds2 = Number(execFileSync4("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", file2], { encoding: "utf8", timeout: 15e3 }));
   if (!Number.isFinite(seconds2) || seconds2 <= 0) throw new Error("Cannot read the length of " + file2);
   return seconds2;
 }
@@ -52521,7 +52557,7 @@ async function generateLtxApiVideo(request) {
 }
 
 // src/gemini-omni.ts
-import { execFileSync as execFileSync4 } from "node:child_process";
+import { execFileSync as execFileSync5 } from "node:child_process";
 import { createHash as createHash3 } from "node:crypto";
 import { readFileSync as readFileSync7, statSync as statSync5 } from "node:fs";
 
@@ -52821,7 +52857,7 @@ var omniExtendSchema = external_exports.object({
 }).strict();
 function probeOmniMp4(file2, maxSeconds, label2) {
   if (!/\.mp4$/i.test(file2)) throw new Error(label2 + " requires an MP4 file");
-  const probe3 = JSON.parse(execFileSync4("ffprobe", [
+  const probe3 = JSON.parse(execFileSync5("ffprobe", [
     "-v",
     "error",
     "-select_streams",
@@ -52974,7 +53010,7 @@ async function generateOmni(args) {
 var import_google_auth_library = __toESM(require_src5(), 1);
 import fs5 from "node:fs";
 import path5 from "node:path";
-import { execFileSync as execFileSync5 } from "node:child_process";
+import { execFileSync as execFileSync6 } from "node:child_process";
 var VEO_MODELS = ["veo-3.1-generate-001", "veo-3.1-fast-generate-001", "veo-3.1-lite-generate-001"];
 var [standard, fast, lite] = VEO_MODELS;
 var VEO_CONSTRAINTS = Object.fromEntries(VEO_MODELS.map((model3) => [model3, {
@@ -53064,7 +53100,7 @@ function buildVeoBody(request) {
   } else if ("sourceVideoPath" in request) {
     const file2 = request.sourceVideoPath;
     if (fs5.statSync(file2).size > 20 * 1024 * 1024) throw new Error("Veo input video exceeds 20 MB");
-    const probe3 = JSON.parse(execFileSync5("ffprobe", [
+    const probe3 = JSON.parse(execFileSync6("ffprobe", [
       "-v",
       "error",
       "-select_streams",
@@ -53166,7 +53202,7 @@ function veoPriceKey(model3, resolution3, audio) {
 
 // src/muse-video.ts
 import { createHash as createHash4 } from "node:crypto";
-import { execFileSync as execFileSync6 } from "node:child_process";
+import { execFileSync as execFileSync7 } from "node:child_process";
 import { readFileSync as readFileSync8, realpathSync as realpathSync2 } from "node:fs";
 import { basename as basename4 } from "node:path";
 var MUSE_RATIOS = ["16:9", "9:16", "4:3", "3:4", "1:1", "21:9"];
@@ -53447,7 +53483,7 @@ function sha256File(file2) {
   return { sha256: createHash4("sha256").update(buf).digest("hex"), bytes: buf.length };
 }
 function probeMediaSync(file2) {
-  const stdout = execFileSync6("ffprobe", [
+  const stdout = execFileSync7("ffprobe", [
     "-v",
     "error",
     "-show_entries",
@@ -53945,7 +53981,7 @@ async function generateMuseVideo(tool, rawArgs, ctx = {}) {
 
 // src/wan-video.ts
 import { createHash as createHash6 } from "node:crypto";
-import { execFileSync as execFileSync7 } from "node:child_process";
+import { execFileSync as execFileSync8 } from "node:child_process";
 import { readFileSync as readFileSync10, realpathSync as realpathSync3 } from "node:fs";
 import { basename as basename6, extname as extname2 } from "node:path";
 
@@ -54570,7 +54606,7 @@ function sha256File2(file2) {
   return { sha256: createHash6("sha256").update(buf).digest("hex"), bytes: buf.length };
 }
 function probeMediaSync2(file2) {
-  const stdout = execFileSync7("ffprobe", [
+  const stdout = execFileSync8("ffprobe", [
     "-v",
     "error",
     "-show_entries",
@@ -54879,7 +54915,7 @@ async function generateWanVideo(tool, rawArgs, ctx = {}) {
 
 // src/kling-video.ts
 import { createHash as createHash7, randomUUID as randomUUID3 } from "node:crypto";
-import { execFileSync as execFileSync8 } from "node:child_process";
+import { execFileSync as execFileSync9 } from "node:child_process";
 import { existsSync as existsSync3, readFileSync as readFileSync11, realpathSync as realpathSync4, statSync as statSync7 } from "node:fs";
 import path6, { basename as basename7 } from "node:path";
 var KLING_V4_TEXT_ASPECT_RATIOS = ["16:9", "9:16", "1:1", "4:3", "3:4", "21:9"];
@@ -55252,7 +55288,7 @@ function sha256File3(file2) {
   return { sha256: createHash7("sha256").update(buf).digest("hex"), bytes: buf.length };
 }
 function probeMediaSync3(file2) {
-  const stdout = execFileSync8("ffprobe", [
+  const stdout = execFileSync9("ffprobe", [
     "-v",
     "error",
     "-show_entries",
@@ -58311,7 +58347,7 @@ function annotateReceipt(videoPath, extra) {
 import { createHash as createHash9, randomUUID as randomUUID5 } from "node:crypto";
 import * as fs7 from "node:fs";
 import * as path10 from "node:path";
-import { execFileSync as execFileSync9 } from "node:child_process";
+import { execFileSync as execFileSync10 } from "node:child_process";
 var import_proper_lockfile3 = __toESM(require_proper_lockfile(), 1);
 
 // src/astra-genai-upload.ts
@@ -58555,7 +58591,7 @@ var mediaContract = external_exports.object({
   audio: external_exports.boolean()
 });
 function checkOutput(file2, expected, counted = false) {
-  const probe3 = JSON.parse(execFileSync9(
+  const probe3 = JSON.parse(execFileSync10(
     "ffprobe",
     [
       "-v",
@@ -58628,7 +58664,7 @@ async function replayScene(receipt, receiptPath, signal) {
 }
 function deliverScene(native, expected, cut) {
   const seconds2 = expected.frames / expected.fps;
-  execFileSync9("ffmpeg", [
+  execFileSync10("ffmpeg", [
     "-nostdin",
     "-v",
     "error",
@@ -59359,7 +59395,7 @@ import { fileURLToPath as fileURLToPath5 } from "node:url";
 import { fileURLToPath as fileURLToPath3 } from "node:url";
 
 // src/usage-ledger.ts
-import { execFileSync as execFileSync10 } from "node:child_process";
+import { execFileSync as execFileSync11 } from "node:child_process";
 import path12 from "node:path";
 var EPISODE_MARKER = path12.join("storyboard", "scenes.js");
 var PRICED_VIDEO_KEYS = new Set(Object.entries(SEEDANCE_MODEL_SPECS).flatMap(([model3, spec]) => {
@@ -59370,7 +59406,7 @@ var ELEVENLABS_KEY = { eleven_v4: "tts.elevenlabs" };
 var GEMINI_UNPRICED = "unit price unconfirmed (? in prices.tsv) \u2014 cost-report.sh flags the line instead of counting it as $0";
 function probeSeconds(file2) {
   try {
-    const out = execFileSync10("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", file2], {
+    const out = execFileSync11("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", file2], {
       encoding: "utf8",
       timeout: 15e3,
       stdio: ["ignore", "pipe", "ignore"]
@@ -60999,6 +61035,7 @@ var storyboardApplySchema = external_exports.object({
   sceneExits: external_exports.array(external_exports.object({ no: external_exports.number().int().positive(), exitTransition: sceneExitSchema }).strict()).min(1).optional().describe("Replace only the outgoing edits on the named scenes."),
   shots: external_exports.array(external_exports.object({ no: external_exports.number().int().positive(), shot: shotSchema })).optional().describe("Upsert shots by 1-based position; no = length + 1 appends"),
   shotsById: external_exports.array(external_exports.object({ id: shotIdSchema, shot: shotSchema })).optional().describe("Replace shots by their stable id (R6); the shot keeps that id. An unknown id is an error, nothing is written"),
+  shotPatches: external_exports.array(external_exports.object({ id: shotIdSchema, patch: external_exports.record(external_exports.unknown()) }).strict()).min(1).optional().describe("Change only the given fields of saved shots. Objects merge, arrays replace, null removes a field. Needs expectedSha256"),
   imagePromptDrafts: external_exports.array(external_exports.union([
     external_exports.object({ id: shotIdSchema, role: imagePromptRole, prompt: nonEmpty2 }).strict(),
     external_exports.object({ id: shotIdSchema, guideFrame: external_exports.number().int().positive(), prompt: nonEmpty2 }).strict()
@@ -61400,10 +61437,10 @@ var scenarioCheckResultSchema = external_exports.object({
 
 // src/speech.ts
 import { createHash as createHash11, randomUUID as randomUUID7 } from "node:crypto";
-import { readFileSync as readFileSync16, writeFileSync as writeFileSync7, renameSync as renameSync4, mkdirSync as mkdirSync4, existsSync as existsSync8 } from "node:fs";
+import { readFileSync as readFileSync16, writeFileSync as writeFileSync7, rmSync as rmSync7, mkdirSync as mkdirSync4, existsSync as existsSync8 } from "node:fs";
 import { basename as basename12, dirname as dirname6, resolve as resolve6, join as join8, relative as relative2 } from "node:path";
 import * as nodeModule7 from "node:module";
-import { execFileSync as execFileSync11 } from "node:child_process";
+import { execFileSync as execFileSync12 } from "node:child_process";
 
 // src/speech-acting.ts
 import * as nodeModule6 from "node:module";
@@ -61439,7 +61476,7 @@ var audioSignalContract = () => nodeModule7.createRequire(import.meta.url)("../.
 function requireNativeVideo(file2) {
   let signal;
   try {
-    const frame2 = execFileSync11("ffmpeg", [
+    const frame2 = execFileSync12("ffmpeg", [
       "-v",
       "error",
       "-nostdin",
@@ -61488,7 +61525,7 @@ var speechManageSchema = external_exports.object({
 var hash2 = (s2) => createHash11("sha256").update(s2).digest("hex");
 var object3 = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : {};
 var speechContract = () => nodeModule7.createRequire(import.meta.url)("../../skills/_shared/speech-contract.js");
-var videoSeconds = (file2) => Number(execFileSync11(
+var videoSeconds = (file2) => Number(execFileSync12(
   "ffprobe",
   ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=duration", "-of", "default=nw=1:nk=1", file2],
   { encoding: "utf8", timeout: 1e4, stdio: ["ignore", "pipe", "ignore"] }
@@ -61597,7 +61634,7 @@ function audioProvenanceStatus(line, character) {
 function measuredDuration(line) {
   if (!line.audio || !existsSync8(line.audio.path)) return null;
   try {
-    const value = Number(execFileSync11("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "default=nw=1:nk=1", line.audio.path], { encoding: "utf8", timeout: 1e4, stdio: ["ignore", "pipe", "ignore"] }).trim());
+    const value = Number(execFileSync12("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "default=nw=1:nk=1", line.audio.path], { encoding: "utf8", timeout: 1e4, stdio: ["ignore", "pipe", "ignore"] }).trim());
     return Number.isFinite(value) && value > 0 ? value : null;
   } catch {
     return null;
@@ -61657,12 +61694,11 @@ function speechVideoPlan(input, capabilities, sceneNo) {
 }
 function manageSpeech(args, options = {}) {
   args = speechManageSchema.parse(args);
-  const { file: file2, win, header } = readBoard(args.path);
+  const before = readFileSync16(scenesPath(args.path), "utf8");
+  const { file: file2, win, header, sha256: revision2 } = readBoard(args.path, before);
   const bound = nodeModule7.createRequire(import.meta.url)("../../skills/_shared/flow-voice.js").boundBoard(file2);
   if (bound && (args.action === "attach_audio" || args.action === "plan_audio"))
     throw new Error("flow_native_audio_required: use the video soundtrack");
-  const before = readFileSync16(file2, "utf8");
-  const revision2 = hash2(before);
   const mutates = ["prepare", "update", "attach_audio", "attach_video", "retime"].includes(args.action);
   if (mutates && args.expectedRevision !== revision2) throw new Error("Read speech first and supply its current expectedRevision; the storyboard may have changed");
   function checkSpeakers(targets) {
@@ -62080,10 +62116,13 @@ function manageSpeech(args, options = {}) {
     const backup = join8(work, revision2 + ".js");
     if (!existsSync8(backup)) writeFileSync7(backup, before);
     const nextSource = serializeBoard(win, header);
-    if (hash2(readFileSync16(file2)) !== revision2) throw new Error("Storyboard changed during speech edit");
     const tmp = file2 + "." + randomUUID7() + ".tmp";
-    writeFileSync7(tmp, nextSource);
-    renameSync4(tmp, file2);
+    try {
+      writeFileSync7(tmp, nextSource);
+      replaceBoardFile(dirname6(file2), tmp, file2, { [file2]: revision2 });
+    } finally {
+      rmSync7(tmp, { force: true });
+    }
     refreshVideoReview(dirname6(dirname6(file2)));
   }
   const audioPlans = args.action === "plan_audio" ? selected.map(({ scene, line }) => {
@@ -62251,6 +62290,7 @@ export {
   prepareVideoSound,
   priceOf,
   readBoard,
+  replaceBoardFile,
   resolveVideoDuration,
   serializeBoard,
   usesGeneratedVoice

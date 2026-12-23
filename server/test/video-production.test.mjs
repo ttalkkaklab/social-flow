@@ -116,7 +116,8 @@ test('a scene moved by a split keeps its take and receipt; the old combined scen
   fs.writeFileSync(path.join(store,'plans',p.id+'.json'),JSON.stringify(p));
   fs.writeFileSync(path.join(ep,p.id+'.mp4'),'fixture');
  }
- fs.writeFileSync(path.join(store,'state.json'),JSON.stringify({jobs:Object.fromEntries([original,moved].map(id=>[id,{planId:id,status:'completed'}]))}));
+ fs.writeFileSync(path.join(store,'state.json'),JSON.stringify({jobs:Object.fromEntries([original,moved].map(id=>[id,{planId:id,status:'completed'}])),
+  selectedTakes:{2:{selectionKind:'user',sceneNo:2,shotIds:['s3','s4'],planId:moved,requestId:moved,clip:'../'+moved+'.mp4',sha256:createHash('sha256').update('fixture').digest('hex')}}}));
  fs.writeFileSync(path.join(store,'approvals.json'),JSON.stringify({plans:{[moved]:{at:'2026-01-02'}}}));
  const shots=[{id:'s1',scene:1},{id:'s2',scene:2},{id:'s3',scene:3},{id:'s4',scene:3}];
  const r=review.read(board,{SCENES:shots});
@@ -124,6 +125,7 @@ test('a scene moved by a split keeps its take and receipt; the old combined scen
  const take=r.candidates.find(c=>c.planId===moved);
  assert.deepEqual([take.sceneNo,take.submittedSceneNo,take.requestId],[3,2,moved]);
  assert.equal(r.sceneApprovals[3].planId,moved);
+ assert.deepEqual([r.selectedPartVideos[3].status,r.selectedPartVideos[3].selection],['selected','user']);
  assert.doesNotMatch(review.render(r,null,'en',1),/<video/);
  assert.doesNotMatch(review.render(r,null,'en',2),/<video/);
  assert.match(review.render(r,null,'en',3),/<video/);

@@ -272,7 +272,7 @@ function sceneTakeCatalog(dir, board, units, report, local) {
  return catalog;
 }
 function read(directory, board, {verifyInputs=true} = {}) {
- const fs=require('node:fs'),path=require('node:path'),{fileDigest}=require('../../produce/references/scene-takes.js');
+ const fs=require('node:fs'),path=require('node:path'),{fileDigest,sameLines}=require('../../produce/references/scene-takes.js'),{orderedSpeech}=require('./scene-direction.js');
  const dir=path.resolve(directory),episode=path.dirname(dir),store=path.join(episode,'.work/video-routing');
  const warnings=[];
  const json=file=>{try{return JSON.parse(fs.readFileSync(file,'utf8'));}catch(error){if(error.code!=='ENOENT')warnings.push('Unreadable production record: '+path.basename(file));return null;}};
@@ -298,7 +298,7 @@ function read(directory, board, {verifyInputs=true} = {}) {
   grouped.get(shot.scene).push(shot.id);
  }
  // One take per generation unit: a part of a scene generated in parts, or a shot of a shot-video board. Its ordered shot IDs name the unit.
- const {sceneUnits,takeKey}=require('./scene-parts.js');
+ const {sceneUnits,takeKey,movedPins}=require('./scene-parts.js');
  const takeUnits=[...grouped].flatMap(([no,ids])=>{
   let units=[];
   try{units=sceneUnits(win,win.STRUCTURE?.scenes?.find(scene=>scene.no===no),ids.map(id=>({id})),state.shotGroups?.[no]);}catch(error){
@@ -361,7 +361,7 @@ function read(directory, board, {verifyInputs=true} = {}) {
  };
  const blockedDir=path.join(store,'blocked');
  const blocked=fs.existsSync(blockedDir)?fs.readdirSync(blockedDir).filter(f=>f.endsWith('.json')).map(f=>json(path.join(blockedDir,f))).filter(Boolean):[];
- const pinnedTakes=obj(state.selectedTakes);
+ const pinnedTakes=movedPins(obj(state.selectedTakes),takeUnits);
  const candidates=[],archivedJobs=new Map(),planStores=new Map(),plansById=new Map();
  const livePlanIds=new Set(Object.values(jobs).map(job=>job.planId));
  const records=sources.flatMap(source=>{
@@ -427,7 +427,13 @@ function read(directory, board, {verifyInputs=true} = {}) {
    })));
   const pin=pinnedTakes[key];
   const mediaSha256=clip && hash(output);
-  const receiptMismatch=Boolean(badFlow || flow && stale!==false || receipt?.sha256 && mediaSha256 && receipt.sha256!==mediaSha256 ||
+  // Another shot's edit does not touch this take. A changed input or a changed line of its own shot does.
+  const otherLines=flow && !historicalScene && (plan.shotIds||[plan.shotId]).some(id=>{
+   const card=shots.find(s=>s.id===id), turns=(plan.authoredTurns||[]).filter(t=>t.shotId===id);
+   if(!card || card.sound?.audioSource!=='video' && !turns.length)return false;
+   return !sameLines(turns,orderedSpeech(card).filter(line=>line.tts?.trim()));
+  });
+  const receiptMismatch=Boolean(badFlow || flow && (historicalScene || otherLines || inputs.some(i=>i.changed!==false)) || receipt?.sha256 && mediaSha256 && receipt.sha256!==mediaSha256 ||
     receipt?.jobId && job?.providerId && receipt.jobId!==job.providerId);
   const pinned=Boolean(!receiptMismatch && pin && !historicalScene && pin.sceneNo===sceneNo && (pin.part||undefined)===part && pin.planId===plan.id && pin.requestId===plan.requestId &&
     pin.clip===clip && mediaSha256 && pin.sha256===mediaSha256 && JSON.stringify(pin.shotIds)===JSON.stringify(plan.shotIds));
@@ -492,7 +498,7 @@ function read(directory, board, {verifyInputs=true} = {}) {
   const suppliedTrack=plan.voiceContinuity?.strategy==='supplied_audio' && typeof track==='string' &&
     plan.inputs?.[track] && hash(track)===plan.inputs[track] ? path.relative(dir,track).split(path.sep).join('/') : null;
   candidates.push({...(plan.sceneNo ? {sceneNo:sceneNo ?? plan.sceneNo,...(part?{part}:{}),shotIds:plan.shotIds,
-    ...(sceneNo!==plan.sceneNo?{submittedSceneNo:plan.sceneNo}:{}),...(historicalScene?{historicalScene:true,submittedPart:plan.part}:{})} : {}),boardMatches,planId:plan.id,requestId:plan.requestId,shotId:plan.shotId,purpose:plan.purpose||'unspecified',basedOnRequestId:plan.basedOnRequestId||null,changeNote:plan.changeNote||'',
+    ...(sceneNo!==plan.sceneNo?{submittedSceneNo:plan.sceneNo}:{}),...(historicalScene?{historicalScene:true,submittedPart:plan.part}:{})} : {}),boardMatches,...(otherLines?{otherLines}:{}),planId:plan.id,requestId:plan.requestId,shotId:plan.shotId,purpose:plan.purpose||'unspecified',basedOnRequestId:plan.basedOnRequestId||null,changeNote:plan.changeNote||'',
    ...(plan.sceneRequest?.frameCount ? {frameCount:plan.sceneRequest.frameCount} : {}),
    createdAt:fs.statSync(record).mtime.toISOString(),startedAt:job?.startedAt||null,updatedAt:job?.updatedAt||null,finishedAt:job?.finishedAt||null,
    status:job?.status||'planned',providerStatus:job?.providerStatus||null,observedAt:job?.observedAt||null,providerId:job?.providerId||receipt?.jobId||null,endpoint,
