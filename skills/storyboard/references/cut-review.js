@@ -191,6 +191,27 @@ const specific=value=>text(value) && /[\p{L}\p{N}].*[\p{L}\p{N}]/su.test(value) 
 
 // Evidence can establish which version and passage a reader challenged. Only
 // the fresh reader can judge whether the shorter performance was stronger.
+function requireShotRead(board,report,read) {
+  const rows=boardUnits(board,report.cycles).filter(u=>u.id===read.id);
+  if (rows.length!==1 || !rows[0].group || report.draft || !report.unified)
+    throw Error('cut_review_scope: expected a retained shot in one directed sequence.');
+  requireRetainedCue(rows[0],read,new Set());
+  return rows[0].group;
+}
+
+function requireRetainedCue(u,read,losses) {
+  if (read?.id!==u.id) throw Error('cut_review_coverage: expected '+u.id+' in playback order.');
+  if (read.verdict!=='keep') throw Error('cut_review_unresolved: repair '+u.id+' ('+read.verdict+') and review the new revision.');
+  if (u.lostWindow || u.cues.some(c=>c.unresolvedTiming || c.unresolvedVisual || c.ambiguousSpeech || c.conflictingAction) ||
+      !u.cues.some(c=>matchesEventQuote(c.quote,read.quote)))
+    throw Error('cut_review_quote: cite retained words or visible action in '+u.id);
+  const loss=normalize(read.loss);
+  if (![read.change,read.loss].every(specific) || losses.has(loss) ||
+      new Set([read.quote,read.change,read.loss].map(normalize)).size!==3)
+    throw Error('cut_review_loss: explain what changes and the specific cost of deleting '+u.id);
+  losses.add(loss);
+}
+
 function requireCutReview(board,report,review) {
   if (!report.cycles || report.issue || report.draft)
     throw Error('cut_review_plan: '+(report.issue || 'Bind all six functions to the performance first.'));
@@ -223,19 +244,9 @@ function requireCutReview(board,report,review) {
     if (!tests.every(specific) || new Set(tests.map(normalize)).size!==tests.length)
       throw Error('cut_review_alternative: compare the shorter version and the cost of revealing the answer earlier in '+id);
     for (const [j,u] of rows.entries()) {
-      const read=entry.shots[j];
-      if (read?.id!==u.id) throw Error('cut_review_coverage: expected '+u.id+' in '+id);
-      if (read.verdict!=='keep') throw Error('cut_review_unresolved: repair '+u.id+' ('+read.verdict+') and review the new revision.');
-      if (u.lostWindow || u.cues.some(c=>c.unresolvedTiming || c.unresolvedVisual || c.ambiguousSpeech || c.conflictingAction) ||
-          !u.cues.some(c=>matchesEventQuote(c.quote,read.quote)))
-        throw Error('cut_review_quote: cite retained words or visible action in '+u.id);
-      const loss=normalize(read.loss);
-      if (![read.change,read.loss].every(specific) || losses.has(loss) ||
-          new Set([read.quote,read.change,read.loss].map(normalize)).size!==3)
-        throw Error('cut_review_loss: explain what changes and the specific cost of deleting '+u.id);
-      losses.add(loss);
+      requireRetainedCue(u,entry.shots[j],losses);
     }
   }
 }
 
-module.exports={scriptUnits,boardUnits,inspectCuts,cutPerformance,cutEvidence,cutPacket,narrativeBoard,requireCutReview};
+module.exports={requireShotRead,scriptUnits,boardUnits,inspectCuts,cutPerformance,cutEvidence,cutPacket,narrativeBoard,requireCutReview};

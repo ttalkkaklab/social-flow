@@ -1,8 +1,10 @@
+import {manageProject} from '../dist/project.js';
+import {manageWorkflow,requirePromptHandoff} from '../dist/production-workflow.js';
 import {execFileSync} from 'node:child_process';
 import {test} from 'node:test';
 import {fileURLToPath} from 'node:url';
 import assert from 'node:assert/strict';
-import {mkdtempSync,rmSync,writeFileSync,readFileSync,existsSync} from 'node:fs';
+import {mkdirSync,mkdtempSync,rmSync,writeFileSync,readFileSync,existsSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import sequences from '../../skills/storyboard/references/story-sequences.js';
@@ -14,7 +16,7 @@ import contract from '../../skills/storyboard/references/structure-contract.js';
 import documents from '../../skills/storyboard/references/revise-story-documents.js';
 import {applyPatch,storyboardApplySchema,applyStoryboard,readStoryboard,serializeBoard,readBoard,storySequenceSchema,structureSchema} from '../dist/storyboard.js';
 import {readBoardCycleGroups} from '../dist/directing-context.js';
-import {setupProject,cycle} from './workflow-fixture.mjs';
+import {setupProject,cycle,readFixture} from './workflow-fixture.mjs';
 
 const draft = t=>{
   const dir=mkdtempSync(join(tmpdir(),'sequence-'));
@@ -387,4 +389,43 @@ test('shot requests keep local sequence checks and the full review still reports
   assert.equal(errors().length,3);
   second.steps.discovery=['missing'];
   assert.ok(errors(['s0001']).includes('sequence_plan'));
+});
+
+test('an independent read renews only the requested shot in a previously approved sequence',t=>{
+  const {dir,board,shots,review}=draft(t);
+  const {episode}=manageProject({action:'episode',workspace:dir,topic:'ticket'});
+  const folder=join(episode,'storyboard');
+  mkdirSync(folder,{recursive:true});
+  const file=join(episode,'.work','production-workflow.json');
+  const old='a'.repeat(64);
+  const authoring={story:old,storyboard:old,storyRead:readFixture(old),storyboardRead:{...readFixture(old),cutReview:review}};
+  const write=()=>writeFileSync(join(folder,'scenes.js'),serializeBoard(board));
+  for(const shot of shots)shot.duration=8;
+  const target=shots[1];
+  target.shot={...target.shot,size:'ms',angle:'eye',cameraWork:{technique:'camera.static',reason:'Hold the empty pockets.'}};
+  target.moments=[{id:'opening',beatKey:'p2',visible:target.performance[0].text}];
+  board.STRUCTURE.scenes[0].pictureBeats=[{key:'p2',scenarioEvents:['empty']}];
+  const scenario={beats:[{events:target.performance}]};
+  writeFileSync(join(folder,'synopsis.md'),'Rae has one coin.');
+  writeFileSync(join(folder,'scenario.md'),'He turns out empty pockets.\n\n```scenario-json\n'+JSON.stringify(scenario)+'\n```\n');
+  write();
+  const status=()=>manageWorkflow({episode,action:'status'}).authoringStatus;
+  const shotRead={...review[0].shots[1],readerId:'fresh-reader'};
+  const record=(patch={},expectedRevision=status().boardRevision)=>manageWorkflow({episode,action:'review_shot',expectedRevision,shotRead:{...shotRead,...patch}});
+  const check=(ids)=>requirePromptHandoff(episode,undefined,ids);
+  assert.throws(()=>record(),/cut_review_scope/);
+  writeFileSync(file,JSON.stringify({version:2,completed:[],authoring}));
+  assert.throws(()=>record({},old),/head_moved/);
+  assert.throws(()=>record({quote:'Imaginary dialogue.'}),/cut_review_quote/);
+  assert.throws(()=>record({verdict:'merge'}),/cut_review_unresolved/);
+  const before=status();
+  record();
+  assert.deepEqual(status(),before);
+  assert.doesNotThrow(()=>check([target.id]));
+  for(const scope of [undefined,[],[shots[0].id],[target.id,shots[0].id]])assert.throws(()=>check(scope),/cut_review_required/);
+  target.performance.push({kind:'dialogue',key:'extra',character:'Rae',group:1});
+  target.narration=[{id:'extra',speaker:'Rae',delivery:'on_screen',tts:'Goodbye.'}];
+  write();
+  assert.throws(()=>check([target.id]),/cut_review_required|scenario_speech_changed/);
+  assert.throws(()=>record(),/scenario_speech_changed/);
 });

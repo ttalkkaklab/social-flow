@@ -295,7 +295,20 @@ function checkCamera(scene, shot, keys) {
 function needsStaging(shot){
   return !(shot.type==='outro' && shot.scene==null && !shot.shot && shot.visual?.video?.clip);
 }
-function shotGroups(win, sceneNo, seconds) {
+function singleShot(win,{shotId,sceneNo,seconds}) {
+  const cards=win.SCENES.filter(s=>s.id===shotId);
+  const card=cards[0];
+  if(!require('./shot-video.js').isShotVideo(win) || !/^s[0-9]{4,}$/.test(shotId) || cards.length!==1 ||
+      !Number.isInteger(card.scene) || (sceneNo!==undefined && sceneNo!==card.scene) || seconds!==undefined)
+    throw Error('animatic_scope: choose one shot-video shot with its authored duration.');
+  return card;
+}
+function shotGroups(win, sceneNo, seconds, shotId) {
+  if(shotId!==undefined){
+    const card=singleShot(win,{shotId,sceneNo,seconds});
+    if(!card.shot?.location?.staging)throw Error('Bind staging before rendering '+card.id);
+    return [{scene:card.scene,partIndex:0,shots:[card]}];
+  }
   const ordered=require('./shot-direction.js').playbackEntries(win.SCENES).map(item=>item.s);
   const shots=ordered.filter(s=>needsStaging(s) && (sceneNo===undefined || s.scene===sceneNo));
   if (!shots.length) throw new Error('No shots in the requested scene');
@@ -323,7 +336,7 @@ function shotGroups(win, sceneNo, seconds) {
 
 function framePlan(win, args) {
   const fps=args.fps??24, shots=[];
-  for (const group of shotGroups(win,args.sceneNo,args.seconds)) {
+  for (const group of shotGroups(win,args.sceneNo,args.seconds,args.shotId)) {
     const list=group.shots;
     // A shot of a shot-video board is its own call: it previews at the take that call renders on the saved model's
     // clip grid, so a short line or a short typed length plays as long as it renders. With no such grid it previews
@@ -363,7 +376,7 @@ function framePlan(win, args) {
 
 // The shots of one contact sheet and reel: a scene, or each of its parts. A shot-video board keeps one per scene.
 function partIds(win, reel) {
-  return shotGroups(win,reel.sceneNo,reel.seconds).map(group=>group.shots.map(s=>s.id));
+  return shotGroups(win,reel.sceneNo,reel.seconds,reel.shotId).map(group=>group.shots.map(s=>s.id));
 }
 
 // A saved route or an earlier review never requests another movie.
@@ -435,7 +448,7 @@ function reviewPartClips(win,dir,reels,check,render=false) {
 }
 
 function assemble(win, dir, args, render) {
-  const fps=args.fps??24, shots=framePlan(win,args), scope=args.sceneNo===undefined?'board':String(args.sceneNo);
+  const fps=args.fps??24, shots=framePlan(win,args), scope=args.shotId??(args.sceneNo===undefined?'board':String(args.sceneNo));
   const clips=clipMode(dir,args.clips);
   const output=fs.mkdtempSync(path.join(dir,'animatic-'));
   try {
@@ -450,7 +463,7 @@ function assemble(win, dir, args, render) {
       startFrame+=frames;
     }
     const row=id=>{const r=ranges.find(range=>range.shotId===id);return [r.firstFrame,r.middleFrame,r.lastFrame];};
-    const sheets=shotGroups(win,args.sceneNo,args.seconds).map(({scene,partIndex,shots:list},i,groups)=>{
+    const sheets=shotGroups(win,args.sceneNo,args.seconds,args.shotId).map(({scene,partIndex,shots:list},i,groups)=>{
       const label=String(Number(scene)||0)+(groups.filter(group=>group.scene===scene).length===1?'':String.fromCharCode(65+partIndex));
       const file=path.join(output,'sheet-'+String(i+1).padStart(2,'0')+'-'+label+'.png');
       const ids=list.map(s=>s.id);
@@ -471,9 +484,9 @@ function assemble(win, dir, args, render) {
     win.SB_DOC??={};
     win.SB_DOC.stagingAnimatics={...win.SB_DOC.stagingAnimatics,[scope]:{
       ...(report.clip?{clip:path.relative(dir,report.clip),sha256:report.sha256}:{}),sheets,
-      fps,sceneNo:args.sceneNo,seconds:args.seconds,clips,
+      fps,sceneNo:args.sceneNo,shotId:args.shotId,seconds:args.seconds,clips,
       shots:ranges.map(({shotId,frames,fingerprint,clip})=>({shotId,frames,fingerprint,...(clip?{clip}:{})}))}};
-    if(clips!=='none'){
+    if(clips!=='none' && !args.shotId){
       const record=win.SB_DOC.stagingAnimatics[scope];
       const [review]=reviewPartClips(win,dir,[{scope,...record}],false,true);
       record.parts=review.parts.filter(p=>p.clip).map(({clip})=>({clip,sha256:sha(path.resolve(dir,clip))}));
@@ -481,4 +494,4 @@ function assemble(win, dir, args, render) {
     return report;
   } catch(e) { fs.rmSync(output,{recursive:true,force:true}); throw e; }
 }
-module.exports={register,catalog,bindStaging,sources,checkCamera,cameraMoving,clipMode,assemble,framePlan,partIds,needsStaging,reviewPartClips};
+module.exports={singleShot,register,catalog,bindStaging,sources,checkCamera,cameraMoving,clipMode,assemble,framePlan,partIds,needsStaging,reviewPartClips};

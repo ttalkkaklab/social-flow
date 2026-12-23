@@ -11,7 +11,7 @@ import { cameraAssessment, cameraReviewPacket, observation, recordObservation, r
 import { checkDraftCamera } from './video-prompt.js';
 import { refreshAuthoringReview } from './video-review.js';
 import { sceneVideoDirectionSchema } from './msr-opening.js';
-import { authoringGuard, episodePerformance, readAuthoringStatus, requireCycleHandoff } from './production-workflow.js';
+import { authoringGuard, episodePerformance, readAuthoringStatus, requirePromptHandoff } from './production-workflow.js';
 import { requireReadyProject } from './project.js';
 import { replaceBoardFile } from './routing-files.js';
 import { previewShotComposition, compositionPreviewSchema, bindScenePrompt, boardCameraDirections, episodeCameraWording, patchImageDrafts, PLUGIN_ROOT, promptHolder, readBoard, REFERENCES_DIR, serializeBoard, storyboardApplySchema } from './storyboard.js';
@@ -48,6 +48,7 @@ const promptWrite = episodeSchema.extend({
 }).refine(input => input.imagePromptDrafts || input.videoPrompts, 'Supply imagePromptDrafts or videoPrompts');
 const cameraReview = episodeSchema.extend({
     sceneNo: z.number().int().positive(), action: z.enum(['prepare', 'record', 'observe']),
+    shotId: z.string().regex(/^s[0-9]{4,}$/).optional().describe('Prepare or record one shot-video camera decision. Does not approve the scene.'),
     observation: observation.optional().describe('For observe, mark readable intervals in a selected shot without changing the approved board.'),
     expectedRevision: revision.optional().describe('For record or observe, use the revision returned by prepare.'),
     review: cameraAssessment.optional().describe('For record, supply the independent findings for every shot.'),
@@ -55,10 +56,12 @@ const cameraReview = episodeSchema.extend({
     !!input.expectedRevision && (input.action === 'record' ? !!input.review && !input.observation : !!input.observation && !input.review), 'Prepare with just a scene number. Supply expectedRevision and either review for record or observation for observe.');
 function reviewCamera(input) {
     const { win, sha256 } = readBoard(directoryFor(input.episode, true));
+    if (input.shotId && input.action === 'observe')
+        throw Error('camera_review_scope: observations use the scene receipt');
     if (input.action === 'observe')
         return recordObservation(input.episode, win, input.sceneNo, input.expectedRevision, input.observation, sha256);
-    return input.action === 'prepare' ? cameraReviewPacket(input.episode, win, input.sceneNo)
-        : recordSceneCameraReview(input.episode, win, input.sceneNo, input.expectedRevision, input.review, sha256);
+    return input.action === 'prepare' ? cameraReviewPacket(input.episode, win, input.sceneNo, undefined, input.shotId)
+        : recordSceneCameraReview(input.episode, win, input.sceneNo, input.expectedRevision, input.review, sha256, input.shotId);
 }
 function directoryFor(target, allowCameraReviewCopy = false) {
     const project = requireReadyProject(target);
@@ -66,7 +69,14 @@ function directoryFor(target, allowCameraReviewCopy = false) {
     const [owner, work, ...copy] = relative(project.paths.episodes, episode).split(sep);
     const productionCopy = allowCameraReviewCopy && owner !== '..' && work === '.work' && copy.length > 0 &&
         lstatSync(join(project.paths.episodes, owner, 'storyboard', 'scenes.js'), { throwIfNoEntry: false })?.isFile();
-    if (!lstatSync(target).isDirectory() || dirname(episode) !== project.paths.episodes && !productionCopy)
+    // Some workspaces mirror the same channel at the root via hard links.
+    const shared = (name) => {
+        const a = lstatSync(join(project.workspace, name), { throwIfNoEntry: false });
+        const b = lstatSync(join(dirname(project.paths.episodes), name), { throwIfNoEntry: false });
+        return a?.isFile() && b?.isFile() && a.dev === b.dev && a.ino === b.ino;
+    };
+    const mirror = dirname(episode) === join(project.workspace, 'episodes') && shared('profile.md') && shared('assets/catalog.md');
+    if (!lstatSync(target).isDirectory() || dirname(episode) !== project.paths.episodes && !productionCopy && !mirror)
         throw new Error("Supply an episode in the configured project's episodes folder");
     const directory = join(episode, 'storyboard');
     if (!lstatSync(directory).isDirectory())
@@ -204,9 +214,7 @@ function writePrompts(input) {
         ...(input.imagePromptDrafts ?? []).map(draft => draft.id),
         ...(input.videoPrompts ?? []).flatMap(({ sceneNo, part }) => promptHolder(win, win, sceneNo, part).cards.map(card => card.id)),
     ];
-    requireCycleHandoff(dirname(dir), win, undefined, requestedShots);
-    if (status.tracked && status.stage !== 'prompts')
-        throw new Error('authoring_out_of_order: complete the directed storyboard before writing prompts');
+    requirePromptHandoff(dirname(dir), win, [...new Set(requestedShots)]);
     if (input.expectedBoardRevision !== status.boardRevision)
         throw new Error('head_moved: reread the directed storyboard');
     const reviewBoard = {
@@ -264,7 +272,7 @@ function writePrompts(input) {
     }
     // Check camera review against the persisted directed board before the newly written prompt text.
     // For azimuth shots, writing the prompt makes the newly saved board stale until re-reviewed.
-    requireSceneCameraReviews(input.episode, reviewBoard, reviewedScenes, files);
+    requireSceneCameraReviews(input.episode, reviewBoard, reviewedScenes, files, false, new Set(requestedShots).size === 1 ? requestedShots[0] : undefined);
     const source = serializeBoard(win, header);
     const temporary = file + '.' + randomUUID() + '.tmp';
     // The editorial revision includes story text on legacy boards too. Compare every source under the document lock.

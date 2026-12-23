@@ -34,6 +34,11 @@ The full episode review runs on request. Every scene receives the following scop
 
 ## Before authoring prompts
 
+For one independently rendered shot on a shot-video board, include its
+`shotId` and `sceneNo` in both prepare and record. Check both joins and the
+shot's own camera plan. This approval covers only that shot. Shared takes
+and scene approvals require the full scene packet.
+
 Compare `imageMarks` with the shot’s viewer response and discovery order. For each mark identify what the viewer sees first, whose reaction is readable and which consequence must wait. Inspect the matching Blender frame. Check the optical depth and screen positions of visible heads, prop grips and set centres. Challenge an omitted listener or a sudden emotional reset. Resolve a visible cast conflict before approval. A missing measurement gives no proof of absence.
 
 When a shot has `checkBackgroundPeople`, ask the director to check the planned background. Read `backgroundAction` against the lead's blocking. A fixed camera can show a musician changing bow direction or guests reacting at different times. Keep an intentional pause or empty view where the scene calls for it.

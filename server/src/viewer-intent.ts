@@ -65,7 +65,7 @@ function sceneDirection(s?:Scene) {
   return [defaults.length?defaults:undefined,v?.camera,v?.action,v?.sound,v?.prompt,v?.openingPositions?.length ? v.openingPositions : undefined];
 }
 // Compare against the previous file, never against an earlier row of this request.
-export function saveIntents(before:Board,after:Board) {
+export function saveIntents(before:Board,after:Board,adoptingShot?:string) {
   if (!managed(after)) return [];
   const errors:{level:'bad';code:string;where:string;what:string}[]=[];
   const changes=new Map<Shot,NonNullable<Shot['shot']>>();
@@ -92,6 +92,8 @@ export function saveIntents(before:Board,after:Board) {
       if ((!prior && (directed || prompt)) || (!key && (card.shot?.feel!==old?.shot?.feel || card.shot?.info!==old?.shot?.info)))
         reject(String(card.id));
       if (!card.shot) continue;
+      // An image receipt must not migrate legacy intent stamps on unrelated shots.
+      if (adoptingShot && card.id !== adoptingShot && !directed && !prompt && isDeepStrictEqual(card.shot,old?.shot)) continue;
       const plan={...card.shot};
       changes.set(card,plan);
       delete plan.intentKey;

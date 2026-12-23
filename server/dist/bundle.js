@@ -103403,7 +103403,7 @@ function sceneDirection(s2) {
   const defaults = Object.entries(s2?.directionDefaults ?? {}).filter(([, value2]) => Array.isArray(value2) ? value2.length : !!value2);
   return [defaults.length ? defaults : void 0, v?.camera, v?.action, v?.sound, v?.prompt, v?.openingPositions?.length ? v.openingPositions : void 0];
 }
-function saveIntents(before, after) {
+function saveIntents(before, after, adoptingShot) {
   if (!managed(after)) return [];
   const errors = [];
   const changes = /* @__PURE__ */ new Map();
@@ -103426,6 +103426,7 @@ function saveIntents(before, after) {
       if (!prior && (directed || prompt) || !key && (card.shot?.feel !== old?.shot?.feel || card.shot?.info !== old?.shot?.info))
         reject(String(card.id));
       if (!card.shot) continue;
+      if (adoptingShot && card.id !== adoptingShot && !directed && !prompt && isDeepStrictEqual(card.shot, old?.shot)) continue;
       const plan = { ...card.shot };
       changes.set(card, plan);
       delete plan.intentKey;
@@ -109575,8 +109576,9 @@ function readBoundedBytes(file3, confineRoot) {
   if (!st?.isFile()) return null;
   return readFileSync40(file3);
 }
-function receiptAt(episode, sceneNo, confineRoot) {
-  const file3 = join19(episode, ".work", "scene-camera-reviews", sceneNo + ".json");
+function receiptAt(episode, sceneNo, confineRoot, shotId) {
+  if (shotId !== void 0 && !/^s[0-9]{4,}$/.test(shotId)) throw Error("camera_review_scope: invalid shot ID");
+  const file3 = join19(episode, ".work", "scene-camera-reviews", sceneNo + (shotId ? "-" + shotId : "") + ".json");
   const raw = readBoundedBytes(file3, confineRoot);
   if (raw === null) return { file: file3, hash: null, record: null };
   const record4 = receiptSchema4.parse(JSON.parse(raw.toString("utf8")));
@@ -109771,9 +109773,12 @@ function sceneDirectionSnapshots(scene, cards) {
   });
   return entries2;
 }
-function cameraReviewPacket(episode, board, sceneNo, confineRoot) {
+function cameraReviewPacket(episode, board, sceneNo, confineRoot, shotId) {
   const scene = board.STRUCTURE?.scenes?.find((s2) => s2.no === sceneNo);
-  const cards = (board.SCENES ?? []).filter((s2) => s2.scene === sceneNo);
+  const members = (board.SCENES ?? []).filter((s2) => s2.scene === sceneNo);
+  const cards = shotId === void 0 ? members : members.filter((s2) => s2.id === shotId);
+  if (shotId !== void 0 && (cards.length !== 1 || !load10("../../skills/storyboard/references/shot-video.js").isShotVideo(board)))
+    throw Error("camera_review_scope: select one shot in a shot-video scene");
   if (!cards.length) throw new Error("camera_review_scene_missing: no shots in scene " + sceneNo);
   const { boardDirection } = load10("../../skills/_shared/episode-authoring/storyboard.js");
   const contract3 = load10("../../skills/storyboard/references/structure-contract.js");
@@ -109807,7 +109812,7 @@ function cameraReviewPacket(episode, board, sceneNo, confineRoot) {
       return end ? [[i2, end]] : [];
     }) : []
   ]);
-  const { record: record4 } = receiptAt(episode, sceneNo, confineRoot);
+  const { record: record4 } = receiptAt(episode, sceneNo, confineRoot, shotId);
   const coverage = cameraCoverage(board, scene, cards);
   const pictures = registeredPictures(episode, scene, cards, nextOpening, nextScene, confineRoot);
   const advice = [];
@@ -109826,7 +109831,7 @@ function cameraReviewPacket(episode, board, sceneNo, confineRoot) {
     cycleGroups: readBoardCycleGroups(board, void 0, cycleBytes)
   });
   const directingReport = resolveSequenceDirecting(boardCtx);
-  const currentDirections = sceneDirectionSnapshots(scene, cards);
+  const currentDirections = sceneDirectionSnapshots(scene, members);
   const { byCard, labels: sceneShotIds } = sceneShotKeys(boardCtx, cards);
   const baseline = record4?.approvedBaseline ?? record4?.shotDirections;
   const directionChanges = {};
@@ -109919,8 +109924,9 @@ function cameraReviewPacket(episode, board, sceneNo, confineRoot) {
         }
       }
     }
-    if (idx > 0 && photographic && !hasIntentionalHoldMotif(card, scene)) {
-      const prevId = cards[idx - 1].id ?? "shot-" + idx;
+    const position2 = shotId ? members.indexOf(card) : idx;
+    if (position2 > 0 && photographic && !hasIntentionalHoldMotif(card, scene)) {
+      const prevId = members[position2 - 1].id ?? "shot-" + position2;
       const prevSnap = currentDirections[prevId];
       const currSnap = currentDirections[id8];
       if (prevSnap && currSnap && validIntentMeaning(prevSnap) && validIntentMeaning(currSnap) && !sameIntentMeaning(prevSnap, currSnap) && sameCameraSetup(prevSnap, currSnap)) {
@@ -110041,13 +110047,14 @@ function cameraReviewPacket(episode, board, sceneNo, confineRoot) {
     ...nextNeighbor ? { nextShot: nextNeighbor } : {},
     ...touchingCycles.length ? { cycles: touchingCycles } : {}
   } : void 0;
-  const directionRevision = touchingCycles.length || sequenceEvidence.length ? routingHash([
+  const sceneRevision = touchingCycles.length || sequenceEvidence.length ? routingHash([
     localRevision,
     touchingCycles,
     sequenceEvidence,
     ...board.STRUCTURE?.version === "structure-v2" ? [board.STRUCTURE.sequences] : [],
     sequenceEvidence.length ? crossSceneContext : void 0
   ]) : localRevision;
+  const directionRevision = shotId ? routingHash([sceneRevision, shotId, crossSceneContext, currentDirections]) : sceneRevision;
   const revision3 = routingHash([directionRevision, pictures, ...notes.hash ? [notes.hash] : []]);
   const newComposition = Object.keys(pictures).some((slot2) => slot2.includes("-composition-") && !record4?.pictures?.[slot2]);
   const current2 = record4?.directionRevision === directionRevision && record4.pictures && !newComposition && Object.entries(record4.pictures).every(([slot2, seen]) => pictures[slot2]?.path === seen.path && pictures[slot2]?.sha256 === seen.sha256);
@@ -110123,6 +110130,7 @@ function cameraReviewPacket(episode, board, sceneNo, confineRoot) {
   const status = !record4 ? "missing" : stale ? "stale" : record4.verdict;
   return {
     sceneNo,
+    ...shotId && { shotId },
     revision: revision3,
     directionRevision,
     cycleHash,
@@ -110307,11 +110315,11 @@ function validateReview(packet, review2, isV2, recorded = false) {
     }
   }
 }
-function recordSceneCameraReview(episode, board, sceneNo, expectedRevision, input2, expectedFileHash) {
+function recordSceneCameraReview(episode, board, sceneNo, expectedRevision, input2, expectedFileHash, shotId) {
   const review2 = cameraAssessment.parse(input2);
-  const previous = receiptAt(episode, sceneNo);
+  const previous = receiptAt(episode, sceneNo, void 0, shotId);
   const notes = playbackNotes().receipt(join19(episode, "storyboard"), sceneNo);
-  const packet = cameraReviewPacket(episode, board, sceneNo);
+  const packet = cameraReviewPacket(episode, board, sceneNo, void 0, shotId);
   if (packet.revision !== expectedRevision) throw new Error("camera_review_stale: prepare the current scene before recording its review");
   validateReview(packet, review2, load10("../../skills/storyboard/references/shot-moments.js").composed(board));
   const sceneObj = board.STRUCTURE?.scenes?.find((s2) => s2.no === sceneNo);
@@ -110353,13 +110361,23 @@ function recordSceneCameraReview(episode, board, sceneNo, expectedRevision, inpu
   }
   return record4;
 }
-function evaluateSceneCameraReadiness(episode, board, sceneNo, confineRoot) {
+function selectedReview(episode, board, sceneNo, root, id8) {
+  const full = receiptAt(episode, sceneNo, root);
+  const candidate2 = id8 && /^s[0-9]{4,}$/.test(id8) && board.SCENES?.some((s2) => s2.id === id8 && s2.scene === sceneNo) && load10("../../skills/storyboard/references/shot-video.js").isShotVideo(board) ? id8 : void 0;
+  const local4 = candidate2 ? receiptAt(episode, sceneNo, root, candidate2) : void 0;
+  const evidence = { [full.file]: full.hash };
+  if (local4) evidence[local4.file] = local4.hash;
+  const useLocal = local4?.record && (!full.record || local4.record.reviewedAt > full.record.reviewedAt);
+  const before = useLocal ? local4 : full;
+  return { before, evidence, packet: cameraReviewPacket(episode, board, sceneNo, root, useLocal ? candidate2 : void 0) };
+}
+function evaluateSceneCameraReadiness(episode, board, sceneNo, confineRoot, shotId) {
   const receiptFile = join19(episode, ".work", "scene-camera-reviews", sceneNo + ".json");
   const evidenceFiles = {};
   try {
-    const before = receiptAt(episode, sceneNo, confineRoot);
+    const { before, evidence, packet } = selectedReview(episode, board, sceneNo, confineRoot, shotId);
     const notes = playbackNotes().receipt(join19(episode, "storyboard"), sceneNo);
-    const packet = cameraReviewPacket(episode, board, sceneNo, confineRoot);
+    Object.assign(evidenceFiles, evidence);
     evidenceFiles[join19(episode, "storyboard", "story-cycles.json")] = packet.cycleHash;
     evidenceFiles[before.file] = before.hash;
     evidenceFiles[notes.file] = notes.hash;
@@ -110376,15 +110394,15 @@ function evaluateSceneCameraReadiness(episode, board, sceneNo, confineRoot) {
     return { sceneNo, status: "invalid", revision: null, reason: error2.message, evidenceFiles };
   }
 }
-function requireSceneCameraReviews(episode, board, sceneNumbers, guards, collectingMatchedImage = false) {
+function requireSceneCameraReviews(episode, board, sceneNumbers, guards, collectingMatchedImage = false, shotId) {
   for (const sceneNo of new Set(sceneNumbers)) {
-    const before = receiptAt(episode, sceneNo);
+    const { before, evidence, packet } = selectedReview(episode, board, sceneNo, void 0, shotId);
     const notes = playbackNotes().receipt(join19(episode, "storyboard"), sceneNo);
-    const { status, cycleHash, reviewedInputs } = cameraReviewPacket(episode, board, sceneNo);
+    const { status, cycleHash, reviewedInputs } = packet;
     if (status !== "ready" && !(collectingMatchedImage && reviewedInputs)) throw new Error("camera_review_required: scene " + sceneNo + " is " + status + ". Use scene_camera_review prepare, independently review the camera, resolve findings, and record the current scene before drafting prompts.");
     if (guards) {
       guards[join19(episode, "storyboard", "story-cycles.json")] = cycleHash;
-      guards[before.file] = before.hash;
+      Object.assign(guards, evidence);
       guards[notes.file] = notes.hash;
       for (const picture2 of Object.values(before.record?.pictures ?? {}))
         guards[resolve10(episode, "storyboard", picture2.path)] = picture2.sha256;
@@ -115434,7 +115452,7 @@ function routingContext(episode, shotId, sceneNo, selectionOnly, part, reviewBef
       selectionOnly,
       part,
       reviewBeforePrompt ? (board, no) => {
-        requireSceneCameraReviews(episode, board, [no]);
+        requireSceneCameraReviews(episode, board, [no], void 0, false, shotId ?? part);
         requireWholeExchanges(board, no);
       } : void 0,
       !!proposal,
@@ -116479,7 +116497,7 @@ function checkActionDelivery(context3) {
 }
 function checkStagedMedia(plan, context3) {
   const board = context3.storedBoard ?? context3.board;
-  const dir = path37.join(plan.episode, "storyboard"), checked = /* @__PURE__ */ new Set();
+  const dir = path37.join(plan.episode, "storyboard");
   const files3 = planPictureFiles(plan);
   const hashes = /* @__PURE__ */ new Map();
   const digest11 = (file3) => {
@@ -116490,9 +116508,8 @@ function checkStagedMedia(plan, context3) {
   for (const [index2, member] of (context3.sceneMembers ?? [context3.shot]).entries()) {
     const card = board.SCENES?.find((c) => c.id === member.id);
     if (!card || !requiresStagedPicture(board, card, dir)) continue;
-    if (!checked.has(card.scene) && needsScenePreviz(board, card, dir)) {
-      load20("../../skills/storyboard/references/location-assets.js").requireStoryboardPreviz(board, dir, card.scene);
-      checked.add(card.scene);
+    if (needsScenePreviz(board, card, dir)) {
+      load20("../../skills/storyboard/references/location-assets.js").requireStoryboardPreviz(board, dir, card.scene, card.id);
     }
     const preview4 = stagedPreview(card);
     if (!preview4?.start || !card.shot?.location?.staging)
@@ -120315,6 +120332,28 @@ function requireTiming(findings) {
   const errors = findings.filter((f3) => f3.level === "bad").sort((a, b) => priority(b) - priority(a));
   if (errors.length) throw Error(errors.slice(0, 6).map((f3) => f3.code + " " + f3.where + " " + f3.what).join(" / "));
 }
+function checkRetake(dir, board, state3, read5, cycles) {
+  const sequence = cutChecks().requireShotRead(board, cycles, read5);
+  const prior = state3.authoring;
+  if (!prior?.story || prior.storyRead?.revision !== prior.story || !prior.storyboard || prior.storyboardRead?.revision !== prior.storyboard || !prior.storyboardRead.cutReview || !prior.storyboardRead.cutReview.some((group) => group.sequence === sequence && group.shots.length > 0 && group.shots.every((s2) => s2.verdict === "keep")))
+    throw Error("cut_review_scope: a local read requires a previously reviewed sequence.");
+  const cards = board.SCENES?.filter((c) => c.id === read5.id) ?? [];
+  const card = cards[0];
+  if (cards.length !== 1 || !card.shot?.cameraWork || !card.shot.size || !card.shot.angle)
+    throw Error("shot_camera_required: direct " + read5.id + " before reviewing the retake.");
+  requireDirection(board, cards);
+  const ref2 = (name2) => shared3("../../skills/storyboard/references/" + name2 + ".js");
+  const scenario = fs24.readFileSync(path38.join(dir, "scenario.md"), "utf8");
+  const { beats } = ref2("scenario-v2").readContract(scenario);
+  const scene = board.STRUCTURE?.scenes.find((s2) => s2.no === card.scene);
+  const pictures = new Set(card.moments?.map((m2) => m2.beatKey));
+  const keys5 = new Set(scene?.pictureBeats?.filter((b) => pictures.has(b.key)).flatMap((b) => b.scenarioEvents ?? []));
+  const events2 = beats.flatMap((b) => b.events ?? []).filter((e2) => keys5.has(e2.key));
+  if (!keys5.size || events2.length !== keys5.size || new Set(events2.map((e2) => e2.key)).size !== keys5.size)
+    throw Error("scenario_link_required: bind " + read5.id + " to its current scenario events.");
+  const speech = ref2("scenario-speech").compareScenarioSpeech([{ events: events2 }], { ...board, SCENES: cards });
+  if (speech?.status !== "matched") throw Error("scenario_speech_changed: check the words, speaker and delivery of " + read5.id);
+}
 function requireCycleHandoff(episode, board, requested, shotIds) {
   const dir = path38.join(episode, "storyboard");
   const timing3 = shared3("../../skills/storyboard/references/story-pacing.js");
@@ -120338,9 +120377,16 @@ function requireCycleHandoff(episode, board, requested, shotIds) {
     if (status.stage !== "prompts" || pacing.status !== "reviewed")
       throw Error("cycle_review_required: complete the current story and storyboard pacing reads before production");
   }
+  if (narrative && unified && !policy2 && status.tracked && status.storyRevision && status.boardRevision && shotIds?.length === 1 && shotIds[0] && status.cutReview !== "recorded") {
+    const read5 = state3.shotReads?.[shotIds[0]];
+    if (read5 && read5.id === shotIds[0] && read5.revision === status.boardRevision) {
+      checkRetake(dir, current2, state3, read5, cycles);
+      return files3;
+    }
+  }
   if (narrative) {
     if (status.tracked && status.stage !== "prompts")
-      throw Error("authoring_out_of_order: cut_review_required: complete the current story and directed storyboard with an independent cut review.");
+      throw Error("authoring_out_of_order: cut_review_required: complete the current story and directed storyboard with an independent cut review. For one shot in a previously approved sequence use production_workflow review_shot with shotRead and the current boardRevision.");
     if (status.cutReview !== "recorded") throw Error("cut_review_required: " + (status.tracked ? "Complete the directed storyboard with decisionRead.cutReview for the current sequence plan." : "Record the independent review with production_workflow review_cuts for the current boardRevision."));
     const read5 = state3.authoring ? state3.authoring.storyboardRead : state3.legacyCutRead;
     cutChecks().requireCutReview(current2, cycles, read5?.cutReview);
@@ -120351,7 +120397,9 @@ function requirePromptHandoff(episode, board, shotIds) {
   requireCycleHandoff(episode, board, void 0, shotIds);
   const { state: state3 } = readState(episode);
   const status = authoringStatus(episode, state3, board ?? (state3.authoring ? boardSource2(episode).board : {}));
-  if (status.tracked && status.stage !== "prompts")
+  const id8 = shotIds?.length === 1 ? shotIds[0] : void 0;
+  const local4 = id8 && status.cutReview && status.boardRevision && state3.shotReads?.[id8]?.revision === status.boardRevision;
+  if (status.tracked && status.stage !== "prompts" && !local4)
     throw new Error("authoring_out_of_order: complete the current story and directed storyboard before implementing prompts");
   return status;
 }
@@ -120376,13 +120424,16 @@ function manageWorkflow(raw) {
   if (input2.decisionRead && (!input2.authoringStage || input2.action !== "complete")) throw Error("Use decisionRead with authoringStage completion.");
   if (input2.decisionRead?.cutReview && input2.authoringStage !== "storyboard")
     throw Error("cut_review_input: submit cutReview with the directed storyboard.");
+  const retake = input2.action === "review_shot";
+  if (retake !== !!input2.shotRead || retake && (!input2.expectedRevision || input2.stage || input2.authoringStage || input2.entries || input2.notApplicable))
+    throw Error("cut_review_input: use review_shot with expectedRevision and shotRead.");
   const legacy = input2.action === "review_cuts";
   if (legacy !== !!input2.legacyCutRead || legacy && (input2.stage || input2.authoringStage || !input2.expectedRevision))
     throw Error("cut_review_input: use review_cuts with expectedRevision and legacyCutRead only for untracked legacy boards.");
-  if (!legacy && input2.expectedRevision && (input2.action !== "complete" || !input2.authoringStage)) throw new Error("Use expectedRevision with authoringStage completion.");
+  if (!legacy && !retake && input2.expectedRevision && (input2.action !== "complete" || !input2.authoringStage)) throw new Error("Use expectedRevision with authoringStage completion.");
   if (input2.action === "status") return progress(episode, readState(episode).state);
   if (input2.authoringStage && (input2.stage || !["complete", "rewind"].includes(input2.action))) throw new Error("Use authoringStage alone with complete or rewind.");
-  if (!legacy && !input2.stage && !input2.authoringStage) throw new Error("workflow_stage_required");
+  if (!legacy && !retake && !input2.stage && !input2.authoringStage) throw new Error("workflow_stage_required");
   const folder = path38.join(episode, ".work");
   fs24.mkdirSync(folder, { recursive: true });
   const lock4 = path38.join(folder, "production-workflow.lock");
@@ -120394,12 +120445,25 @@ function manageWorkflow(raw) {
   }
   try {
     const { state: state3, hash: workflowHash } = readState(episode);
-    if (input2.authoringStage || legacy) {
+    if (input2.authoringStage || legacy || retake) {
       const name2 = input2.authoringStage;
       const saved = { ...state3.authoring };
       const sources2 = { [stateFile(episode)]: workflowHash };
       const dir = path38.join(episode, "storyboard");
-      if (legacy) {
+      if (retake) {
+        const { board, hash: hash11 } = boardSource2(episode);
+        const status = authoringStatus(episode, state3, board);
+        const read5 = input2.shotRead;
+        if (!status.storyRevision || !status.cutReview || shared3("../../skills/storyboard/references/story-pacing.js").cyclePolicy(dir))
+          throw Error("cut_review_scope: use the full handoff for this board.");
+        if (!status.boardRevision || status.boardRevision !== input2.expectedRevision) throw Error("head_moved: reread the board");
+        const cycles = shared3("../../skills/storyboard/references/story-cycles.js").readCycles(dir, board, void 0, void 0, [read5.id]);
+        requireTiming(cycles.findings);
+        checkRetake(dir, board, state3, read5, cycles);
+        for (const [file3, value2] of Object.entries(status.documentHashes)) sources2[path38.join(dir, file3)] = value2;
+        sources2[path38.join(dir, "scenes.js")] = hash11;
+        state3.shotReads = { ...state3.shotReads, [read5.id]: { ...read5, revision: status.boardRevision } };
+      } else if (legacy) {
         const { board, hash: hash11 } = boardSource2(episode);
         const status = authoringStatus(episode, state3, board);
         if (status.tracked || !status.cutReview || !("story-cycles.json" in status.documentHashes))
@@ -120535,7 +120599,10 @@ function manageWorkflow(raw) {
         if (name2 === "story" && saved.story !== revision3) delete saved.storyboard;
         saved[name2] = revision3;
       }
-      if (!legacy) state3.authoring = saved;
+      if (!legacy && !retake) {
+        state3.authoring = saved;
+        delete state3.shotReads;
+      }
       fs24.mkdirSync(dir, { recursive: true });
       const temporary = path38.join(folder, randomUUID16() + ".tmp");
       try {
@@ -120598,7 +120665,7 @@ function requireStoryOutline(episode, existing) {
   }
   if (board.STORY?.hookContractVersion === 1) return readOpeningReviewSummary(file3);
 }
-var STAGES, stageSchema2, entrySchema, recordSchema, evidenceText, subjectAnchor, previousStory, promisesSchema, promiseReadSchema, clockLevel, pacingReadSchema, knowledgeReadSchema, cutReviewSchema, legacyCutReadSchema, decisionReadSchema, stateSchema2, workflowSchema, digest3, stateFile, load21, shared3, cutChecks;
+var STAGES, stageSchema2, entrySchema, recordSchema, evidenceText, subjectAnchor, previousStory, promisesSchema, promiseReadSchema, clockLevel, pacingReadSchema, knowledgeReadSchema, cutReviewSchema, legacyCutReadSchema, decisionReadSchema, shotReadSchema, stateSchema2, workflowSchema, digest3, stateFile, load21, shared3, cutChecks;
 var init_production_workflow = __esm({
   "src/production-workflow.ts"() {
     "use strict";
@@ -120782,16 +120849,19 @@ var init_production_workflow = __esm({
       cost: external_exports.string().min(1),
       unresolved: external_exports.array(external_exports.string())
     }).strict();
+    shotReadSchema = cutReviewSchema.element.shape.shots.element.extend({ readerId: evidenceText });
     stateSchema2 = external_exports.object({
       version: external_exports.literal(2),
       completed: external_exports.array(recordSchema),
       authoring: external_exports.object({ story: external_exports.string().optional(), storyboard: external_exports.string().optional(), storyRead: decisionReadSchema.optional(), storyboardRead: decisionReadSchema.optional() }).optional(),
       active: recordSchema.optional(),
+      shotReads: external_exports.record(shotReadSchema.extend({ revision: evidenceText })).optional(),
       legacyCutRead: legacyCutReadSchema.extend({ revision: evidenceText }).optional()
     }).passthrough();
     workflowSchema = external_exports.object({
       episode: external_exports.string().min(1),
-      action: external_exports.enum(["status", "begin", "complete", "rewind", "review_cuts"]),
+      action: external_exports.enum(["status", "begin", "complete", "rewind", "review_cuts", "review_shot"]),
+      shotRead: shotReadSchema.optional(),
       legacyCutRead: legacyCutReadSchema.optional(),
       expectedRevision: external_exports.string().regex(/^[a-f0-9]{64}$/).optional(),
       decisionRead: decisionReadSchema.optional(),
@@ -123175,7 +123245,7 @@ function applyPatch(win, patch2, opts = {}) {
   if (win.STORY?.authoring === "story-first" && next.STORY?.authoring !== "story-first")
     findings.push({ level: "bad", where: "STORY", what: 'story_order: STORY.authoring "story-first" stays on a board started with story_sequence' });
   findings.push(...validateShots(shots));
-  findings.push(...saveIntents(win, next));
+  findings.push(...saveIntents(win, next, opts.adoptingShot));
   if (!findings.some((f3) => f3.level === "bad")) findings.push(...directionRegressionWarnings(win, next));
   if (opts.referenceDirectory && !findings.some((f3) => f3.level === "bad")) {
     const { splitReferenceScenes } = loadFromHere2(join21(REFERENCES_DIR, "split-reference-scenes.js"));
@@ -123385,7 +123455,9 @@ function applyStoryboard(args, opts = {}) {
       throw new Error("authoring_out_of_order: save the five story properties with story_write before starting an episode board");
     editing2.files[join21(dirname11(file3), "story-stages.json")] = editing2.status.documentHashes["story-stages.json"];
   }
-  if ((editing2.status.tracked || !exists2 && (episodeBoard && !existsSync41(join21(episode, ".work/model-settings.json")) || existsSync41(join21(dirname11(file3), "synopsis.md")))) && editing2.status.stage === "story")
+  const localAdoption = opts.completingShotImage && editing2.status.tracked && editing2.status.stage !== "prompts";
+  if (localAdoption) requirePromptHandoff(episode, win, [opts.completingShotImage]);
+  if (!localAdoption && (editing2.status.tracked || !exists2 && (episodeBoard && !existsSync41(join21(episode, ".work/model-settings.json")) || existsSync41(join21(dirname11(file3), "synopsis.md")))) && editing2.status.stage === "story")
     throw new Error("authoring_out_of_order: complete the current synopsis and detailed story before directing the board");
   const previousDoc = win.SB_DOC;
   const incomingDoc = args.globals?.SB_DOC;
@@ -123398,7 +123470,7 @@ function applyStoryboard(args, opts = {}) {
     if ((previous.length || proposed.some(([key]) => key !== "$timeline")) && sameShape(previous) !== sameShape(proposed))
       throw new Error("story_music: edit existing passages and recordings through story_music");
   }
-  const { win: next, findings, synced } = applyPatch(win, args, { ...opts, creating: !exists2, referenceDirectory: dirname11(file3) });
+  const { win: next, findings, synced } = applyPatch(win, args, { ...opts, adoptingShot: localAdoption ? opts.completingShotImage : void 0, creating: !exists2, referenceDirectory: dirname11(file3) });
   if (win.STRUCTURE?.version === "structure-v2" && next.STRUCTURE?.version !== "structure-v2")
     throw Error("sequence_version: cannot downgrade a unified board");
   if (next.STRUCTURE?.version === "structure-v2") {
@@ -123532,7 +123604,17 @@ function applyStoryboard(args, opts = {}) {
   }
   if (editing2.status.tracked) {
     const writingPrompts = promptScenes.length > 0;
-    if (writingPrompts && (editing2.status.stage !== "prompts" || readAuthoringStatus(episode, next).stage !== "prompts"))
+    if (localAdoption) {
+      requirePromptHandoff(episode, next, [opts.completingShotImage]);
+      const prior = [...validateShots(win.SCENES ?? []), ...validateStructure(win.STRUCTURE)];
+      for (const issue2 of findings) {
+        const index2 = prior.findIndex((old) => old.level === "bad" && old.where === issue2.where && old.code === issue2.code && old.what === issue2.what);
+        if (index2 >= 0 && issue2.level === "bad") {
+          issue2.level = "warn";
+          prior.splice(index2, 1);
+        }
+      }
+    } else if (writingPrompts && (editing2.status.stage !== "prompts" || readAuthoringStatus(episode, next).stage !== "prompts"))
       throw new Error("authoring_out_of_order: complete the directed storyboard before adding or revising its prompts");
     if (writingPrompts || args.expectedBoardRevision !== void 0)
       requireReviewedBoard(args.expectedBoardRevision, editing2.status.boardRevision);
@@ -123552,7 +123634,7 @@ function applyStoryboard(args, opts = {}) {
         return { ...card, videoDirection: vd };
       })
     };
-    requireSceneCameraReviews(episode, reviewBoard, promptScenes, editing2.files);
+    requireSceneCameraReviews(episode, reviewBoard, promptScenes, editing2.files, false, opts.completingShotImage);
   }
   if (promptScenes.length) {
     const { cameraParts } = boardCameraDirections(next, episodeCameraWording(episode));
@@ -123824,7 +123906,7 @@ function writeOutline(path54, sha2564, win, structure, shots, language2, opening
     structure,
     ...shots?.length ? { set: { structure, shots } } : {},
     ...globals || sceneGlobals ? { globals: { ...globals, ...sceneGlobals } } : {}
-  }, { outline: true, cliches: true, completingShotImage, actionScene, hookChange: { ...hookChange, defaultFactors: handoff?.hookFactors }, carriedTimelines });
+  }, { outline: true, cliches: true, completingShotImage: completingShotImage || void 0, actionScene, hookChange: { ...hookChange, defaultFactors: handoff?.hookFactors }, carriedTimelines });
   const kept = !language2 || !story ? void 0 : story.language !== void 0 ? story.language !== language2 ? `this board is written in "${String(story.language)}"` : void 0 : written ? "this board has shots and no recorded language, so its language is the one they are written in" : void 0;
   return kept ? { ...result2, findings: [...result2.findings, { level: "warn", where: "STORY", what: `story_language: ${kept}; "${language2}" was not applied \u2014 a board keeps its language` }] } : result2;
 }
@@ -125157,7 +125239,7 @@ function checkPictureAdoption(before, next, dir) {
     if (!added.length) continue;
     adopted.push(card.id);
     if (!staged && !wasStaged) continue;
-    locationContract().requireStoryboardPreviz(next, dir, card.scene);
+    locationContract().requireStoryboardPreviz(next, dir, card.scene, card.id);
     const digest11 = (file3) => createHash41("sha256").update(readFileSync51(resolve12(dir, file3))).digest("hex");
     for (const { key, file: file3 } of added) {
       if (!existsSync41(resolve12(dir, file3)) || !matchesStagedPicture(next, card, key, digest11(file3), digest11))
@@ -125489,7 +125571,7 @@ function shotImageRequest(args) {
   if (owner) checkShotRun(win, owner.no, card.id, sceneVideoTiming(win, timingEpisode(scenesPath(args.path))));
   const unshot = owner ? actionExchanges2().missingShots(owner, cards.filter((member) => member.scene === owner.no)) : [];
   if (unshot.length) throw new Error(`action_shot_missing: scene ${owner.no} has no shot for ${unshot.join(", ")}. Add them with story_shot completeScene before drawing its pictures.`);
-  locationContract().requireStoryboardPreviz(win, dirname11(scenesPath(args.path)), card.scene);
+  locationContract().requireStoryboardPreviz(win, dirname11(scenesPath(args.path)), card.scene, card.id);
   if (args.guideFrame && (args.role || args.frame === "end" || args.reframe || args.sourceCrop || args.faceCharacter || args.fixProportion || args.proportionCharacters || args.preserve && !args.editExisting))
     throw new Error("shot_image_guide_scope: select the guide by number. Use editExisting and a prompt for a local correction.");
   requireDirection(win, [card]);
@@ -125519,7 +125601,7 @@ function shotImageRequest(args) {
   const episode = workflowEpisode(dirname11(scenesPath(args.path)));
   if (episode) {
     if (card.scene === void 0) throw new Error("camera_review_scene_missing: place shot " + args.id + " in a scene");
-    requireSceneCameraReviews(episode, win, [card.scene]);
+    requireSceneCameraReviews(episode, win, [card.scene], void 0, false, card.id);
   }
   const renderMode = owner?.render?.mode ?? card.shot?.render?.mode;
   const openingGuide = owner && (!renderMode || renderMode === "generated_video") && (guide?.cameraAnchor === "start" || guide?.triggers.includes("opening"));
@@ -126199,14 +126281,14 @@ function verifyShotImageInputs(path54, id8, request2, win = readOutline(path54).
   }
   const card = (win.SCENES ?? []).find((c) => c.id === id8);
   if (card) {
-    locationContract().requireStoryboardPreviz(win, dirname11(scenesPath(path54)), card.scene);
+    locationContract().requireStoryboardPreviz(win, dirname11(scenesPath(path54)), card.scene, card.id);
     const staged = verifyStagedInputs(win, card, dirname11(scenesPath(path54)), request2);
     requireAssets(win, dirname11(scenesPath(path54)), [id8]);
     requireDirection(win, [card]);
     const episode = workflowEpisode(dirname11(scenesPath(path54)));
     if (episode) {
       if (card.scene === void 0) throw new Error("camera_review_scene_missing: place shot " + id8 + " in a scene");
-      requireSceneCameraReviews(episode, win, [card.scene], void 0, collecting && !!request2.sourceBasis);
+      requireSceneCameraReviews(episode, win, [card.scene], void 0, collecting && !!request2.sourceBasis, card.id);
     }
     return staged;
   }
@@ -126235,6 +126317,9 @@ function recordShotImage(args, request2) {
       });
     }
   }
+  const bound = shots[index2].shot?.location;
+  const inherited = request2.sceneImageRole && bound?.staging && bound.id === request2.location && !shots[index2].visual?.locationId;
+  const staging = request2.location && !inherited ? { locationId: request2.location } : {};
   const preview4 = stagedPreview(shots[index2]);
   if (preview4) {
     assertShotOutputOrigin(request2.episode, request2.file);
@@ -126244,9 +126329,9 @@ function recordShotImage(args, request2) {
     const { guide } = staged;
     if ([preview4.start, preview4.middle, preview4.end, ...Object.values(preview4.waypoints ?? {})].some((g) => g?.sha256 === output3.sha256))
       throw new Error("shot_image_proxy: save the finished image instead of the Blender reference");
-    const card = { ...shots[index2], visual: {
+    const card = request2.guideFrame && !request2.sceneImageRole ? shots[index2] : { ...shots[index2], visual: {
       ...visual,
-      ...request2.location ? { locationId: request2.location } : {},
+      ...staging,
       ...request2.bystanders ? { bystanders: request2.bystanders } : {},
       ...!request2.sceneImageRole && !request2.guideFrame && args.frame === "start" ? { props: request2.props } : {}
     } };
@@ -126278,7 +126363,6 @@ function recordShotImage(args, request2) {
   if (request2.sceneImageRole) {
     const owner = st.scenes.find((scene) => scene.no === request2.sceneNo);
     if (!owner || shots[index2].scene !== owner.no) throw new Error("scene_image_scope: image owner changed");
-    const staging = request2.location ? { locationId: request2.location } : {};
     const cardBefore = (win.SCENES ?? [])[index2];
     const sceneOpeningBefore = owner.frames?.start;
     const guide = cardBefore.visual?.guideFrames?.find((row2) => row2.triggers.includes("opening") || row2.cameraAnchor === "start");
@@ -126379,7 +126463,7 @@ function recordShotImage(args, request2) {
 function applyShotPromptEdits(path54, sha2564, win, structure, shots, revision3, id8) {
   const handoff = requirePromptHandoff(timingEpisode(scenesPath(path54)), win, [id8]);
   if (handoff.tracked) requireReviewedBoard(revision3, handoff.boardRevision);
-  return writeOutline(path54, sha2564, win, structure, shots, void 0, void 0, void 0, void 0, void 0, revision3, true);
+  return writeOutline(path54, sha2564, win, structure, shots, void 0, void 0, void 0, void 0, void 0, revision3, id8);
 }
 function checkShotOpening(card, start) {
   if (card.moments?.length && start.trim() !== card.moments[0].visible.trim())
@@ -138117,6 +138201,7 @@ var promptWrite = episodeSchema.extend({
 var cameraReview = episodeSchema.extend({
   sceneNo: external_exports.number().int().positive(),
   action: external_exports.enum(["prepare", "record", "observe"]),
+  shotId: external_exports.string().regex(/^s[0-9]{4,}$/).optional().describe("Prepare or record one shot-video camera decision. Does not approve the scene."),
   observation: observation.optional().describe("For observe, mark readable intervals in a selected shot without changing the approved board."),
   expectedRevision: revision2.optional().describe("For record or observe, use the revision returned by prepare."),
   review: cameraAssessment.optional().describe("For record, supply the independent findings for every shot.")
@@ -138126,16 +138211,23 @@ var cameraReview = episodeSchema.extend({
 );
 function reviewCamera(input2) {
   const { win, sha256: sha2564 } = readBoard(directoryFor(input2.episode, true));
+  if (input2.shotId && input2.action === "observe") throw Error("camera_review_scope: observations use the scene receipt");
   if (input2.action === "observe")
     return recordObservation(input2.episode, win, input2.sceneNo, input2.expectedRevision, input2.observation, sha2564);
-  return input2.action === "prepare" ? cameraReviewPacket(input2.episode, win, input2.sceneNo) : recordSceneCameraReview(input2.episode, win, input2.sceneNo, input2.expectedRevision, input2.review, sha2564);
+  return input2.action === "prepare" ? cameraReviewPacket(input2.episode, win, input2.sceneNo, void 0, input2.shotId) : recordSceneCameraReview(input2.episode, win, input2.sceneNo, input2.expectedRevision, input2.review, sha2564, input2.shotId);
 }
 function directoryFor(target, allowCameraReviewCopy = false) {
   const project2 = requireReadyProject(target);
   const episode = realpathSync29(target);
   const [owner, work, ...copy] = relative4(project2.paths.episodes, episode).split(sep5);
   const productionCopy = allowCameraReviewCopy && owner !== ".." && work === ".work" && copy.length > 0 && lstatSync4(join24(project2.paths.episodes, owner, "storyboard", "scenes.js"), { throwIfNoEntry: false })?.isFile();
-  if (!lstatSync4(target).isDirectory() || dirname14(episode) !== project2.paths.episodes && !productionCopy)
+  const shared6 = (name2) => {
+    const a = lstatSync4(join24(project2.workspace, name2), { throwIfNoEntry: false });
+    const b = lstatSync4(join24(dirname14(project2.paths.episodes), name2), { throwIfNoEntry: false });
+    return a?.isFile() && b?.isFile() && a.dev === b.dev && a.ino === b.ino;
+  };
+  const mirror = dirname14(episode) === join24(project2.workspace, "episodes") && shared6("profile.md") && shared6("assets/catalog.md");
+  if (!lstatSync4(target).isDirectory() || dirname14(episode) !== project2.paths.episodes && !productionCopy && !mirror)
     throw new Error("Supply an episode in the configured project's episodes folder");
   const directory5 = join24(episode, "storyboard");
   if (!lstatSync4(directory5).isDirectory()) throw new Error("Expected a storyboard directory in the episode");
@@ -138291,8 +138383,7 @@ function writePrompts(input2) {
     ...(input2.imagePromptDrafts ?? []).map((draft) => draft.id),
     ...(input2.videoPrompts ?? []).flatMap(({ sceneNo, part }) => promptHolder(win, win, sceneNo, part).cards.map((card) => card.id))
   ];
-  requireCycleHandoff(dirname14(dir), win, void 0, requestedShots);
-  if (status.tracked && status.stage !== "prompts") throw new Error("authoring_out_of_order: complete the directed storyboard before writing prompts");
+  requirePromptHandoff(dirname14(dir), win, [...new Set(requestedShots)]);
   if (input2.expectedBoardRevision !== status.boardRevision) throw new Error("head_moved: reread the directed storyboard");
   const reviewBoard = {
     ...win,
@@ -138335,7 +138426,7 @@ function writePrompts(input2) {
     if (shot2?.scene === void 0) throw new Error("camera_review_scene_missing: place shot " + draft.id + " in a scene");
     reviewedScenes.push(shot2.scene);
   }
-  requireSceneCameraReviews(input2.episode, reviewBoard, reviewedScenes, files3);
+  requireSceneCameraReviews(input2.episode, reviewBoard, reviewedScenes, files3, false, new Set(requestedShots).size === 1 ? requestedShots[0] : void 0);
   const source4 = serializeBoard(win, header);
   const temporary = file3 + "." + randomUUID20() + ".tmp";
   for (const [name2, value2] of Object.entries(status.documentHashes)) files3[join24(dir, name2)] = value2;
@@ -144574,6 +144665,17 @@ function prepareFlow(args, localBlocking = false, legacy = false, replayTiming =
     edit2 = load29("../../skills/produce/references/edit-plan.js").preview(board);
   } catch {
   }
+  if (!edit2.length && shotBoard && query2.part && query2.sceneNo) {
+    const i2 = cards.findIndex((c) => c.id === query2.part && c.scene === query2.sceneNo);
+    const window2 = cards.slice(i2 - 1, i2 + 2);
+    if (i2 > 0 && window2.length === 3 && window2[2].scene === query2.sceneNo && window2.every((c) => !["broll", "outro"].includes(c.type))) {
+      try {
+        const rows2 = load29("../../skills/produce/references/edit-plan.js").preview({ ...board, SCENES: window2 });
+        if (rows2[1]?.card === 1) edit2 = [{ card: i2, handle: rows2[1].handle }];
+      } catch {
+      }
+    }
+  }
   const units2 = [];
   for (const scene of scenes) {
     if (query2.sceneNo !== void 0 && query2.sceneNo !== scene.no) continue;
@@ -144790,6 +144892,8 @@ var bind = {
 var scope2 = { sceneNo: external_exports.number().int().positive().optional(), part: external_exports.string().min(1).optional() };
 var unit = { sceneNo: external_exports.number().int().positive(), part: scope2.part };
 var modes = {
+  plainSpokenLine: external_exports.literal(true).optional().describe("Render the single native spoken line without quotation marks to reduce unwanted subtitles."),
+  indexSpeechCues: external_exports.literal(true).optional().describe("For a single Korean line, refer to unique spoken timing cues by position outside the dialogue to avoid stray captions."),
   reviewedStart: hex.optional().describe("SHA-256 of the finished opening after comparing its crop, cast and blocking with the Blender guide. Repeat it for sync and draft."),
   storyImages: external_exports.array(hex).min(2).max(5).optional(),
   endFrame: hex.optional(),
@@ -145026,7 +145130,7 @@ function checkStagedImages(card, board, files3, items, input2, aspect3, failures
   const raw = new Set(guides.map((g) => g?.sha256));
   try {
     const real = needsScenePreviz(board, card, files3.directory);
-    if (real) locations.requireStoryboardPreviz(board, files3.directory, card.scene);
+    if (real) locations.requireStoryboardPreviz(board, files3.directory, card.scene, card.id);
     if (real || preview4.contact) {
       const report2 = files3.locate(path44.join(path44.dirname(preview4.start.path), "staging.json"));
       const contents = files3.read(report2);
@@ -145102,6 +145206,16 @@ function flowDurations(episode, state3, requests) {
   }
   for (const [id8, seconds2] of requests) durations.set(id8, seconds2);
   return durations;
+}
+function indexSpeechCues(text7, line2) {
+  const words2 = line2.match(/[\p{L}\p{N}]+/gu) ?? [];
+  const end = words2.at(-1);
+  const chunks = text7.split(line2);
+  if (!line2 || chunks.length !== 2 || !end) return text7;
+  return chunks.map((chunk3) => chunk3.replace(/\bthe word ([가-힣]+)(?=[.,;!?\s]|$)/giu, (cue, word4) => {
+    const i2 = words2.indexOf(word4);
+    return i2 >= 0 && words2.lastIndexOf(word4) === i2 ? "spoken word number " + (i2 + 1) + " of the line" : cue;
+  }).replace(/\bFinish gently on ([가-힣])(?=[.!?]|$)/gu, (cue, syllable) => end.endsWith(syllable) ? "Finish gently on the final syllable" : cue)).join(line2);
 }
 function manifest(input2, binding, state3, replay, skipEligibility = !!replay, previousAssets = !!replay, previousDepth = previousAssets || !!replay) {
   const legacy = replay === "legacy";
@@ -145358,6 +145472,18 @@ function manifest(input2, binding, state3, replay, skipEligibility = !!replay, p
       ].join("\n");
     }
   }
+  if (input2.indexSpeechCues) {
+    check2(spoken.length === 1 && !structured, "single_speech_cue_required");
+    text7 = indexSpeechCues(text7, spoken[0].words);
+  }
+  if (input2.plainSpokenLine) {
+    check2(spoken.length === 1 && !structured, "single_speech_cue_required");
+    const line2 = spoken[0].words;
+    const curved = "[Line 1] \u201C" + line2 + "\u201D";
+    const quoted = text7.includes(curved) ? curved : '[Line 1] "' + line2 + '"';
+    check2(text7.split(quoted).length === 2, "single_speech_quote_required");
+    text7 = text7.replace(quoted, () => "[Line 1] " + line2);
+  }
   const audio = voiceLinks.filter((v) => v.standalone);
   if (audio.length) text7 = audio.map((v) => v.name + " (voice of " + v.owner + ")").join(" ") + " " + text7;
   const cast = { ...characters.length ? { characters } : {}, ...voiceLinks.length ? { voiceLinks } : {} };
@@ -145431,7 +145557,8 @@ function manifest(input2, binding, state3, replay, skipEligibility = !!replay, p
       }
     }
     for (const no of reviewScenes) {
-      const readiness = evaluateSceneCameraReadiness(files3.base, win, no, files3.channel);
+      const scope3 = report2.units.length === 1 && first.shotIds.length === 1 && first.sceneNo === no ? first.shotIds[0] : void 0;
+      const readiness = evaluateSceneCameraReadiness(files3.base, win, no, files3.channel, scope3);
       const { evidenceFiles, ...summary2 } = readiness;
       cameraReviews.push(summary2);
       Object.assign(evidenceGuard, evidenceFiles);
@@ -152025,7 +152152,7 @@ Use register_baseline to store approved versioned references (full_body with sho
 Before shots, list sites with root set to the channel assets/locations. Inspect legacy Blender rows separately. For a legacy shot use sites with board and shotId to compare the bound study and shared candidates. Bind the shared set when it fits. Only to retain a competing study use select_study with board, shotId, selected manifestSha256, basis and the author's reason. Ask the owner if unclear. Reuse one site across episodes, scenes and rooms. To build, supply a packed sourceBlend and a schemaVersion 2 site spec per skills/storyboard/references/whole-location-sets.md. Inspect the survey, then review_site with manifest, manifestSha256, reviewer, verdict and observations per camera and plan. Bind and match with zoneId. upgrade_site takes board, manifest, manifestSha256 and optional patch by shot ID to advance every pin for that site atomically. Never register a table, room or angle as its own place.
 
 Use for recurring locations, floor plans, actor facing/gaze and shot continuity before storyboard images. build writes root/id/vN; bind stores manifest/stateId/cameraId plus optional blocking/endStateId/continuityGroup on board/shotId; render writes clean start/end, top/side images and spatial.json (world coordinates, actor distances, five camera visibility samples and gaze blockers on authored meshes); sheet renders the registered cameras plus eight compass angles and a plan view of one state into the set's angle sheet; previz uses the same set, camera and actors to write a silent H.264 clip, first/middle/last PNGs and a shot previz record (seconds required, fps defaults to 24). No paid calls.
-For the required storyboard animatic: sheet_asset with assetRoot + asset builds an immutable character rig or prop with a grip under its sheet; sheet_assets lists available IDs, versions and dimensions. bind with assetRoot + staging pins the 3D sources, camera keys, actor wrist targets and prop handovers. Use {at:0,fromShot:true} for the authored size and angle, then key the planned movement. animatic stages every shot of sceneNo (omit for the board) in board order and returns one contact sheet per scene or part (a row per shot: opening, middle and closing frame), the storyboard HTML, frame ranges, endpoint guides and contact findings. Render stills only by default, even for camera moves. Only when the user asks to watch a local preview, set clips to "moves" or "all". Never send a preview movie to video generation. A shot whose set, camera, blocking and staged subjects are unchanged keeps its rendered frames, so a reworded card is restaged without Blender. It uses local Blender and ffmpeg; it does not generate episode footage.
+For one shot-video staging sheet use action animatic with shotId and omit seconds. A single sheet cannot approve a whole scene or board. For the required storyboard animatic: sheet_asset with assetRoot + asset builds an immutable character rig or prop with a grip under its sheet; sheet_assets lists available IDs, versions and dimensions. bind with assetRoot + staging pins the 3D sources, camera keys, actor wrist targets and prop handovers. Use {at:0,fromShot:true} for the authored size and angle, then key the planned movement. animatic stages every shot of sceneNo (omit for the board) in board order and returns one contact sheet per scene or part (a row per shot: opening, middle and closing frame), the storyboard HTML, frame ranges, endpoint guides and contact findings. Render stills only by default, even for camera moves. Only when the user asks to watch a local preview, set clips to "moves" or "all". Never send a preview movie to video generation. A shot whose set, camera, blocking and staged subjects are unchanged keeps its rendered frames, so a reworded card is restaged without Blender. It uses local Blender and ffmpeg; it does not generate episode footage.
 match renders the set from the location sheet's front and back cameras (board + locationId, optional view) and scores the sheet's panels against those guides, with overlays; paint a missing or misaligned panel from its guide.
 Returns: build {manifest,sha256,renderer}; match {views:{front,back:{guide,panel,score,overlay,status}},next}; render {fingerprint,frames}; previz {clip,blend,firstFrame,sha256,fps,seconds,locationBinding}; references absolute image paths/roles/hashes plus spatial report and spatialPaths for LLM inspection; check ordered findings with level/where/what. Whole sites require a current survey review before staging. The extra per-shot inspection record remains optional. Coordinates: metres, Z up, actors face -Y at zero rotation.
 Do NOT use for independent body posing or to read an arbitrary .blend \u2014 use blender_pose_key or blender_scene_read. Read an existing location with action read; see skills/storyboard/references/location-assets.md for camera proposals and generation receipts.`,
@@ -154211,10 +154338,11 @@ Returns: a text block with the saved .wav path, model, duration, and generation 
     name: "production_workflow",
     title: "Record production stage progress",
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
-    description: "Record an episode's progress through the stages characters, text_storyboard, blender_composition, music_spotting, context_review, props, backgrounds, camera_review, image_storyboard, image_review, video and video_review. Production stages may complete independently. complete stores the hashes of the registered files. begin registers a stage's files; complete records them; rewind drops a stage's record. The story-v2 text_storyboard stage needs each shot\u2019s story and characters. The director handoff requires current Blender staging sheets covering all shots (blender_previz_required). Supply decisionRead.cutReview at the narrative storyboard handoff. Only untracked narrative cycle boards use review_cuts with expectedRevision and legacyCutRead. Use authoringStage with complete or rewind for the ordered story \u2192 storyboard \u2192 prompts handoff. Read authoringStatus.nextRole, nextTask and validatedRevisions before handing work to the next agent. Supply decisionRead.knowledge from the independent read for all knowledge checks on this stage. Complete each new authoring revision with its independent decisionRead (revision, readerId, retelling, one performed beatQuotes excerpt per synopsis turn, cost excerpt and unresolved findings). Translated shot actions also require independent adaptations comparisons against their sourceAction and shot passage from storyboard_read.scenarioContinuity.beatCoverage. A structured story with different spoken words, speakers or delivery on the board reports scenario_speech_changed. Local files only.",
+    description: "Record an episode's progress through the stages characters, text_storyboard, blender_composition, music_spotting, context_review, props, backgrounds, camera_review, image_storyboard, image_review, video and video_review. Production stages may complete independently. complete stores the hashes of the registered files. begin registers a stage's files; complete records them; rewind drops a stage's record. The story-v2 text_storyboard stage needs each shot\u2019s story and characters. The director handoff requires current Blender staging sheets covering all shots (blender_previz_required). Supply decisionRead.cutReview at the narrative storyboard handoff. For one revised shot in a previously approved sequence on a structured sequence board, use review_shot with expectedRevision (current boardRevision) and shotRead from an independent reader. This does not complete any episode stage. Only untracked narrative cycle boards use review_cuts with expectedRevision and legacyCutRead. Use authoringStage with complete or rewind for the ordered story \u2192 storyboard \u2192 prompts handoff. Read authoringStatus.nextRole, nextTask and validatedRevisions before handing work to the next agent. Supply decisionRead.knowledge from the independent read for all knowledge checks on this stage. Complete each new authoring revision with its independent decisionRead (revision, readerId, retelling, one performed beatQuotes excerpt per synopsis turn, cost excerpt and unresolved findings). Translated shot actions also require independent adaptations comparisons against their sourceAction and shot passage from storyboard_read.scenarioContinuity.beatCoverage. A structured story with different spoken words, speakers or delivery on the board reports scenario_speech_changed. Local files only.",
     inputSchema: { type: "object", additionalProperties: false, required: ["episode", "action"], properties: {
       episode: { type: "string", description: "Absolute episode directory." },
-      action: { type: "string", description: "Inspect, register, finish or invalidate a stage.", enum: ["status", "begin", "complete", "rewind", "review_cuts"] },
+      action: { type: "string", description: "Inspect, register, finish or invalidate a stage.", enum: ["status", "begin", "complete", "rewind", "review_cuts", "review_shot"] },
+      shotRead: zodToJsonSchema(shotReadSchema, { $refStrategy: "none" }),
       legacyCutRead: zodToJsonSchema(legacyCutReadSchema, { $refStrategy: "none" }),
       expectedRevision: { type: "string", pattern: "^[a-f0-9]{64}$", description: "Required for authoringStage completion. Pass the storyRevision or boardRevision read with the draft being handed off." },
       decisionRead: zodToJsonSchema(decisionReadSchema, { $refStrategy: "none" }),

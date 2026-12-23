@@ -72,6 +72,22 @@ Then map the account to the source IDs. Challenge even unflagged passages.
 The writer or director repairs the source, then a fresh reader checks the revision.
 Never submit the author's intended emotion as the reader's observation.
 
+## Review one revised shot
+
+For a single shot in a previously approved sequence on a tracked structure-v2
+board, read the changed performance and both joins independently. Use
+`production_workflow` with `action: "review_shot"`, the current `boardRevision`
+as `expectedRevision` and `shotRead` containing `readerId`, `id`, `quote`, `change`,
+`loss` and `verdict`. Only a supported `keep` passes. Check the source events,
+speaker, delivery, timing and viewer intent before recording it. A changed board
+requires another read. The result covers that shot alone. First approvals,
+episode pacing reviews, batches and full handoffs still use the procedure below.
+
+For an independently rendered shot, pass the same `shotId` to
+`location_manage` action `animatic` and `scene_camera_review` actions
+`prepare` and `record`. Inspect the neighboring setups and the new staging
+sheet. The full scene can still show a pending review.
+
 ## Record the decision
 
 1. In the manuscript, inspect `story_read.cutReview.events` and its findings.

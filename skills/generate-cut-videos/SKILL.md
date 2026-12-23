@@ -69,7 +69,7 @@ For a reveal, follow the [camera and furniture checks](../storyboard/references/
 
 Read `storyboard_read` at `level:"scenes"` and select the scenes directed as `generated_video`. A `motion_html` scene uses its authored graphic beats in the slide builder. Preserve supplied recordings and the existing outro on their own playback routes.
 
-Before an implementer drafts a prompt or a planner composes one, check the scene’s current receipt with `scene_camera_review`. Follow the [camera review procedure](../review-camera/SKILL.md#before-authoring-prompts) for a missing, stale or unresolved review.
+Before an implementer drafts a prompt or a planner composes one, check the current camera receipt with `scene_camera_review`. For one revised shot, follow the [single-shot review](../storyboard/references/cut-review.md#review-one-revised-shot). Follow the [camera review procedure](../review-camera/SKILL.md#before-authoring-prompts) for a missing, stale or unresolved review.
 
 Dispatch a fresh episode implementer for new or revised video prompts using the [episode authoring handoffs](../_shared/production-workflow.md#episode-authoring-handoffs). Pass only the completed board, selected scope, actual reference inputs and saved model constraints. Compare the planned prompt’s camera cues and landings with the matching `sceneNo` and `part` in `prompt_read.videoCameraPlans`. Use `sceneCameraRanges` to locate those shots in the scene. Read the resulting prompt in the plan before approval. A previously approved, unchanged plan can resume directly with its original request ID.
 
