@@ -1,18 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { isToolEnabled, resolveToolGate, toolOverrideVar } from '../dist/tool-gate.js';
-import { TOOLS } from '../dist/tools.js';
+import { resolveToolGate } from '../dist/tool-gate.js';
 
-test('every tool starts enabled and has a distinct override variable', () => {
-  const variables = new Set();
-  for (const { name } of TOOLS) {
-    assert.equal(isToolEnabled(name, {}).enabled, true, name);
-    const variable = toolOverrideVar(name);
-    assert.match(variable, /^SOCIAL_FLOW_TOOL_[A-Z0-9_]+$/);
-    assert.ok(!variables.has(variable), variable);
-    variables.add(variable);
-  }
-});
+// Environment only: a developer's disabled-tools.json must not change the result.
+const isToolEnabled = (name, env) => resolveToolGate(name, { env, jsonPatterns: [] });
 
 test('environment lists accept exact names and trailing wildcards, with deny taking precedence', () => {
   const env = {

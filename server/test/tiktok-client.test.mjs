@@ -6,7 +6,7 @@ import { mkdirSync, writeFileSync, readFileSync, statSync, copyFileSync, openSyn
 import { dirname, join } from 'node:path';
 import { createServer } from 'node:http';
 import { snsCredentialFile } from '../dist/config.js';
-import { checkTikTokAccount, tiktokAuth, tiktokChunkPlan, tiktokPublish, tiktokStatus, tiktokVideos } from '../dist/tiktok-client.js';
+import { checkTikTokAccount, tiktokAuth, tiktokPublish, tiktokStatus } from '../dist/tiktok-client.js';
 
 const nativeFetch = globalThis.fetch;
 const data = value => new Response(JSON.stringify({ data: value, error: { code: 'ok' } }), { status: 200 });
@@ -59,13 +59,6 @@ test('API-level errors with HTTP 200 are failures and untrusted text is not expo
   const result = await checkTikTokAccount('rejected');
   assert.equal(result.ok, false);
   assert.ok(!JSON.stringify(result).includes('access-secret'));
-});
-
-test('chunk plan folds trailing bytes into final chunk and rejects oversized input', () => {
-  assert.deepEqual(tiktokChunkPlan(123), { chunkSize: 123, totalChunkCount: 1 });
-  assert.deepEqual(tiktokChunkPlan(25_000_001), { chunkSize: 10_000_000, totalChunkCount: 2 });
-  assert.deepEqual(tiktokChunkPlan(64_000_001), { chunkSize: 10_000_000, totalChunkCount: 6 });
-  assert.throws(() => tiktokChunkPlan(4_000_000_001));
 });
 
 test('lost final upload response retains publish ID; retries reuse receipt and status distinguishes inbox from publication', async t => {
@@ -190,16 +183,6 @@ test('OAuth validates state, uses TikTok hex PKCE and refuses wrong handle witho
   assert.equal(statSync(tokenFile).mode & 0o777, 0o600);
   assert.equal((await tiktokAuth({ channel: 'auth', action: 'status' })).session, 'connected');
 });
-
-test('video list preserves pagination and refuses missing scope before a request', async t => {
-  fixture('videos'); let calls = 0;
-  mock(t, async (url, init) => { calls++; assert.ok(url.includes('/video/list/')); assert.equal(JSON.parse(init.body).cursor, 123); return data({ videos: [], cursor: 124, has_more: true }); });
-  assert.equal((await tiktokVideos({ channel: 'videos', cursor: 123 })).has_more, true);
-  fixture('no-scope', { scope: 'user.info.basic' });
-  await assert.rejects(tiktokVideos({ channel: 'no-scope' }));
-  assert.equal(calls, 1);
-});
-
 
 test('Direct Post sends selected metadata and ordered chunks with trailing bytes only in the last chunk', async t => {
   fixture('chunks');

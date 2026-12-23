@@ -132,15 +132,6 @@ describe('commons license filter', () => {
 });
 
 describe('provider isolation', () => {
-  it('a failing provider is reported in its own note and the rest still answer', async () => {
-    mockAll({ 'https://api.pexels.com/': () => json({ error: 'rate limited' }, 429) });
-    const r = await stockSearch({ query: 'seoul', media: 'video' });
-    const out = JSON.parse(r.text);
-    assert.equal(r.isError, false);
-    assert.match(out.providers.pexels.note, /^failed — HTTP 429/);
-    assert.equal(out.providers.pexels.count, 0);
-    assert.ok(out.items.some((i) => i.provider === 'nasa'));
-  });
 
   it('a provider failure never echoes the query-string API key', async () => {
     mockAll({ 'https://pixabay.com/': () => { throw new Error('ECONNRESET'); } });

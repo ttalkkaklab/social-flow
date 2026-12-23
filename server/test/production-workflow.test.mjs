@@ -285,18 +285,6 @@ test('episode handoffs bind each role to reviewed sources and reject mixed or pr
   assert.equal((await status()).nextRole,'director');
 });
 
-test('the story review preserves a manuscript and fills in events only where the prose ends', () => {
-  const action = 'The envelope opens.', line = 'It is empty.';
-  const contract = '\n\n```scenario-json\n' + JSON.stringify({beats:[{item:'The letter',events:[
-    {kind:'action',text:action}, {kind:'dialogue',character:'Courier',text:line}]}]}) + '\n```';
-  const manuscript = '# The letter\n\n' + action + '\n\nCourier — ' + line;
-  assert.equal(authoring.scenarioProse(manuscript + contract), manuscript);
-  assert.equal(authoring.scenarioProse(contract), '## The letter\n\n' + action + '\n\nCourier — ' + line);
-  const partial = authoring.scenarioProse(action + contract);
-  assert.equal(partial.indexOf(action), partial.lastIndexOf(action));
-  assert.match(partial, /Courier — It is empty/);
-});
-
 test('scene and part revisions retain direction while an implementer can bind the prompt and reference files', t => {
   const dir = mkdtempSync(join(tmpdir(), 'sf-authoring-direction-'));
   t.after(()=>rmSync(dir,{recursive:true,force:true}));

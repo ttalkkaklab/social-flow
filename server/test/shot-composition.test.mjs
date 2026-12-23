@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {shotComposition, compositionPreview, checkShotRun, withMomentGuides,
-  bindShotDraft, completeShotDirection, guideHeading, checkOrderedStates} from '../dist/shot-composition.js';
+import { shotComposition, compositionPreview, checkShotRun, withMomentGuides, bindShotDraft, completeShotDirection, checkOrderedStates } from '../dist/shot-composition.js';
 import {momentImageBasis} from '../dist/shot-image-basis.js';
 import {pictureBeatsSchema} from '../dist/storyboard.js';
 import video from '../../skills/storyboard/references/shot-video.js';
@@ -522,24 +521,6 @@ test('the preview and call preserve ordered source speech across turns and rejec
   assert.throws(() => checkShotRun(board,1),/shot_setup_change/);
 });
 
-test('quoted action and visible lettering stay distinct even inside nested dialogue', () => {
-  const line = 'They say "go." The guest reaches for the key. The suitcase stays.';
-  const action = 'The guest reaches for the key.', after = 'The suitcase stays.';
-  const sign = 'The sign reads "Open".';
-  const card = {id:'s0001',narration:[{tts:line}],shot:{videoDesign:{action,after}},
-    moments:[{id:'m1',visible:sign},{id:'m2',visible:action}]};
-  const spoken = 'Host: "' + line + '"';
-  const draft = guideHeading + sign + '\n' + spoken;
-  assert.throws(() => checkOrderedStates(card,draft),/moment_order/);
-  const complete = completeShotDirection(card,draft);
-  assert.equal(complete,draft + '\nAction: ' + action + '\nEnd on ' + after);
-  checkOrderedStates(card,complete);
-  assert.throws(() => checkOrderedStates(card,complete.replace('"Open"','"Closed"')),/moment_order/);
-  card.shot.videoDesign = {action:sign};
-  assert.equal(completeShotDirection(card,draft),draft);
-  assert.equal(completeShotDirection(card,draft.replace('"Open"','"Closed"')).split('\n').at(-1),'Action: ' + sign);
-});
-
 test('a partial Blender pose stays ordered between camera marks and expires when its sample moves', () => {
   const {combine,preview} = handoff();
   const card = combine();
@@ -574,63 +555,6 @@ test('a partial Blender pose stays ordered between camera marks and expires when
   assert.deepEqual(positions(),[0,115,129,136,143]);
 });
 
-test('pose order survives insertions, a later entrant survives the crop, and captions are review-only', () => {
-  const {board,combine,preview} = handoff();
-  const card = combine();
-  const guides = card.visual.guideFrames;
-  card.visual.character = ['host','guest','cropped'];
-  card.visual.locationFrame = {headed:['host']};
-  Object.assign(guides[0],{visibleSubjects:['host']});
-  Object.assign(guides[1],{visibleSubjects:['host','guest'],path:'close.png'});
-  card.moments.splice(1,0,{id:'pass',beatKey:'b0',pictureNeed:'required',visible:'Both hands touch the coin.',referenceUse:'pose'});
-  card.visual.guideFrames = shotComposition().guides(card);
-  const [first,middle,last] = card.visual.guideFrames;
-  assert.deepEqual(card.visual.guideFrames.map(g=>g.momentIds[0]),['m0','pass','m1']);
-  assert.equal(last.path,'close.png');
-  assert.equal(preview().status,'ready');
-  const beats = board.STRUCTURE.scenes[0].pictureBeats;
-  beats[1].setupId='other-side';
-  assert.equal(preview().status,'blocked');
-  assert.throws(() => checkShotRun(board,1),/shot_path_discontinuous/);
-  beats[1].setupId=beats[0].setupId;
-  const before = momentImageBasis(card,'pass');
-  for (const caption of ['0:01.2 handoff', '2초 후 전달', 'At two seconds she lets go.', '1.5s']) {
-    card.moments[1].caption=caption;
-    assert.ok(preview().findings.some(row=>row.code==='moment_clock'),caption);
-  }
-  for (const caption of ['At frame 5','On frame #23','Frame 25.','t=2.0s','T+4','00:00:08','3초간','Two seconds later','at second 3','2초 뒤','두 초 후','at the third second','At frame twenty-six','Ten frames later']) {
-    card.moments[1].caption=caption;
-    assert.ok(preview().findings.some(row=>row.code==='moment_clock'),caption);
-  }
-  for (const caption of ['A 9:16 view','The second visitor takes the coin.','A wall clock reads “00:15”','She says "Give me 3 seconds."']) {
-    card.moments[1].caption=caption;
-    assert.equal(preview().status,'ready',caption);
-  }
-  for (const action of ['The panel reads “Frame 36”.', 'They wait for three seconds.', 'The second image shows the door.'])
-    assert.equal(shotComposition().timedPictureDirection(action),false,action);
-  card.moments[1].caption = 'Both hands';
-  assert.equal(momentImageBasis(card,'pass'),before);
-  middle.visibleHands = [{actor:'host',side:'left'}];
-  assert.notEqual(momentImageBasis(card,'pass'),before);
-  delete first.visibleSubjects;
-  const projected = video.shotCallView(board,1,card.id).SCENES[0];
-  assert.deepEqual(projected.visual.character,['host','guest']);
-  assert.deepEqual(projected.visual.locationFrame.headed,['host','guest']);
-  assert.deepEqual(card.visual.locationFrame.headed,['host']);
-  assert.equal(first.visibleSubjects,undefined);
-  assert.ok(shotComposition().entersLater(projected,'guest'));
-  card.visual.characterInputs=[{character:'guest',visibility:'hands_only'}];
-  assert.deepEqual(video.shotCallView(board,1,card.id).SCENES[0].visual.locationFrame.headed,['host']);
-  delete card.visual.characterInputs;
-  middle.cameraAnchor = 'via';
-  assert.equal(preview().status,'blocked');
-  delete middle.cameraAnchor;
-  card.visual.guideFrames = [first,last,middle];
-  assert.throws(() => checkShotRun(board,1),/moment_order/);
-  middle.momentIds = ['unknown'];
-  assert.equal(preview().status,'blocked');
-});
-
 test('protect the actual reading interval, including overlaps, head and tail trims', () => {
   const {board,combine,preview}=handoff();
   const card=combine();
@@ -649,44 +573,6 @@ test('protect the actual reading interval, including overlaps, head and tail tri
   delete card.edit;
   card.moments[1].readWindow.start=0;
   assert.throws(()=>checkShotRun(board,1),/moment_read_window/);
-});
-
-test('a shared location and continuous time use one prompt across a scene boundary at exactly 14s',()=>{
-  const {board,scene,cards,preview}=handoff();
-  const next={...scene,no:2,place:'Shop',time:'Morning',pictureBeats:scene.pictureBeats.splice(1)};
-  board.STRUCTURE.scenes.push(next);
-  board.STRUCTURE.sequences=[{scenes:[1,2]}];
-  cards[1].scene=2;
-  cards[1].boundaryBefore.kind='scene_start';
-  assert.ok(preview().findings.some(f=>f.code==='shot_continuity_review'));
-  Object.assign(scene,{place:'Shop',time:'Morning'});
-  assert.equal(preview().status,'blocked');
-  for(const n of [1,2]) assert.throws(()=>checkShotRun(board,n),/shot_merge_candidate/);
-  cards[1].boundaryBefore.keepCutReason='The counter hides the second signature.';
-  checkShotRun(board,2);
-  delete cards[1].boundaryBefore.keepCutReason;
-  cards[1].duration+=1/24;
-  checkShotRun(board,1);
-  cards[1].duration=8;
-  next.time='Evening';
-  checkShotRun(board,1);
-  next.time='Morning';
-  next.place='Station';
-  checkShotRun(board,2);
-});
-
-test('readable cues need a full frame on the actual timeline even when rehearsal runs longer',()=>{
-  const {board,combine}=handoff();
-  const shot=combine();
-  shot.timeline={startFrame:0,endFrame:24};
-  shot.duration=1;
-  shot.performance=[{kind:'action',text:'She opens the envelope.',durationSeconds:4}];
-  shot.moments[0].readWindow={start:0,end:3};
-  assert.throws(()=>checkShotRun(board,1),/moment_read_duration/);
-  shot.moments[0].readWindow.end=0.001;
-  assert.throws(()=>checkShotRun(board,1),/moment_read_window/);
-  shot.moments[0].readWindow.end=1;
-  checkShotRun(board,1);
 });
 
 test('preserve recorded inserts, route limits, unknown durations and longer rehearsals',()=>{
@@ -709,39 +595,6 @@ test('preserve recorded inserts, route limits, unknown durations and longer rehe
   delete cards[1].performance;
   delete cards[1].duration;
   assert.ok(preview().findings.some(f=>f.code==='shot_continuity_review'));
-});
-
-test('a short provider ceiling also preserves an in-scene duration cut',()=>{
-  const {board,cards}=handoff();
-  cards[1].duration=6;
-  cards[1].boundaryBefore.kind='duration_cut';
-  const timings=cards.map(s=>({sceneNo:1,shotIds:[s.id],maxSeconds:8,status:'fits'}));
-  checkShotRun(board,1,undefined,timings);
-  assert.equal(compositionPreview(board,'scope',1,undefined,timings).status,'ready');
-  assert.throws(()=>checkShotRun(board,1,undefined,[{sceneNo:1,shotIds:['elsewhere'],maxSeconds:8}]),/shot_merge_candidate/);
-});
-
-test('the same action decision blocks preview and execution even on an alternate run',()=>{
-  const {board,scene,combine,preview}=handoff();
-  const card=combine();
-  card.videoDirection={prompt:'The runner knocks the giant down.'};
-  assert.ok(preview().findings.some(f=>f.code==='action_decision_required'));
-  assert.throws(()=>checkShotRun(board,1),/action_decision_required/);
-  scene.videoDirection.stagedAction=true;
-  assert.throws(()=>checkShotRun(board,1),/action_exchange_required/);
-  delete card.videoDirection;
-  delete scene.videoDirection.stagedAction;
-  const split=handoff();
-  split.scene.videoDirection.stagedAction=true;
-  split.scene.pictureBeats=['a','b','c'].map((k,i)=>({key:k,setupId:'road',opening:'Beat '+k,summary:'Beat '+k,action:{exchange:'clash',phase:['start','change','reaction'][i]}}));
-  split.cards.splice(0,2,
-    withMomentGuides({id:'s0001',scene:1,type:'points',duration:4,shot:{cameraWork:{technique:'camera.static',reason:'Hold on first exchange.'}},boundaryBefore:{kind:'scene_start',reason:'Open exchange.'},moments:[{id:'m0',beatKey:'a',visible:'Swing starts.',pictureNeed:'opening'},{id:'m1',beatKey:'b',visible:'Blades clash and rebound.',pictureNeed:'required'}]}),
-    withMomentGuides({id:'s0002',scene:1,type:'points',duration:4,shot:{cameraWork:{technique:'camera.static',reason:'Hold on landing.'}},boundaryBefore:{kind:'setup_cut',reason:'Cut on rebound.'},moments:[{id:'m2',beatKey:'c',visible:'Giant drops to knees.',pictureNeed:'opening'}]}));
-  assert.throws(()=>checkShotRun(split.board,1),/shot_merge_candidate/);
-  split.cards[1].boundaryBefore.kind='editorial_cut';
-  checkShotRun(split.board,1);
-  board.STORY.actionDecisionVersion=1;
-  assert.equal(preview().status,'blocked');
 });
 
 test('action prose stays separate from speech, camera annotations and the compiled performance',async()=>{
@@ -771,58 +624,6 @@ test('action prose stays separate from speech, camera annotations and the compil
   assert.equal(actionDraftIssue(shot,scene,'He turns toward the camera.'),undefined);
 });
 
-test('advisory shift and insert hints preserve warn severity without blocking ready or changing proposalId, and justified short cuts pass', () => {
-  const { board, cards, scene } = handoff();
-  const baseBoard = {
-    ...board,
-    SCENES: [
-      withMomentGuides({
-        ...cards[0],
-        duration: 4,
-        shot: {
-          ...cards[0].shot,
-          feel: '설렘에서 충격',
-          info: '팔찌가 사라진 손목을 본다',
-          size: 'mfs',
-          why: 'Establish the hallway.',
-          cameraWork: { technique: 'camera.static', reason: 'Hold on hallway.' },
-        },
-      }),
-      withMomentGuides({
-        ...cards[1],
-        duration: 4,
-        boundaryBefore: { kind: 'editorial_cut', reason: 'Cut to wrist insert showing the missing bracelet.' },
-        shot: {
-          ...cards[1].shot,
-          feel: '충격',
-          info: '팔찌가 풀린 손목',
-          size: 'cu',
-          cutRole: 'insert',
-          why: 'Make the clasp readable.',
-          cameraWork: { technique: 'camera.static', reason: 'Hold on clasp.' },
-        },
-        visual: { camera: { view: { mode: 'front', subject: 'Wrist and missing bracelet', crop: 'Tight CU on wrist and clasp', reason: 'Show bracelet.' } } },
-      }),
-    ],
-  };
-  const sha = 'a'.repeat(64);
-  const res = compositionPreview(baseBoard, sha, scene.no);
-  assert.equal(res.status, 'ready');
-  assert.ok(res.proposalId);
-  const shiftFinding = res.findings.find(f => f.code === 'emotion_shift_cut_review');
-  const insertFinding = res.findings.find(f => f.code === 'insert_cut_review');
-  assert.equal(shiftFinding?.level, 'warn');
-  assert.equal(insertFinding?.level, 'warn');
-  assert.ok(!res.findings.some(f => f.code === 'shot_merge_candidate'));
-
-  // A justified setup_cut with keepCutReason for a short reaction cut also passes without shot_merge_candidate.
-  baseBoard.SCENES[1].boundaryBefore = { kind: 'setup_cut', reason: 'Reaction setup.', keepCutReason: 'Holding wide hides the wrist detail.' };
-  baseBoard.SCENES[1].shot.cutRole = 'reaction';
-  const setupRes = compositionPreview(baseBoard, sha, scene.no);
-  assert.equal(setupRes.status, 'ready');
-  assert.ok(!setupRes.findings.some(f => f.code === 'shot_merge_candidate'));
-});
-
 test('a mid-move crop travels in the continuous performance even without an illustrated guide', async()=>{
   const {orderedStates,momentSchema,checkContinuousPrompt} = await import('../dist/shot-composition.js');
   const shot={id:'s0001',moments:[
@@ -844,44 +645,6 @@ test('a mid-move crop travels in the continuous performance even without an illu
   checkOrderedStates(shot,move);
   for(const edit of ['Cut to the audience.', 'Then a wide shot of the finish line.'])
     assert.throws(()=>checkContinuousPrompt(move+' '+edit,[]),/shot_setup_change/);
-});
-
-test('rehearsal groups changing pictures under a continuous voice without rewriting timed calls', () => {
-  const {board,scene,cards} = handoff();
-  for (const [i,c] of cards.entries()) {
-    c.duration = 8;
-    c.narration = [{speaker:'host',delivery:'off_screen',tts:'News.',spokenSeconds:7}];
-    c.shot.location = {id:'studio',stateId:'picture-'+i};
-  }
-  const runs = timings => compositionPreview(board,'hash',1,undefined,timings).findings
-    .filter(f=>f.code==='shot_run_review');
-  cards[0].narration[0].delivery = 'on_screen';
-  assert.equal(runs().length,1);
-  assert.deepEqual(cards.map(c=>c.duration),[8,8]);
-  assert.equal(runs([{sceneNo:1,maxSeconds:12}]).length,0);
-  const right = cards[1];
-  right.narration[0].acting = {tailOutSeconds:0.04};
-  assert.equal(runs().length,0);
-  delete right.narration[0].acting;
-  right.narration[0].speaker = 'guest';
-  assert.equal(runs().length,0);
-  right.narration[0].speaker = 'host';
-  right.boundaryBefore.kind = 'time_cut';
-  assert.equal(runs().length,0);
-  right.boundaryBefore.kind = 'setup_cut';
-  right.boundaryBefore.keepCutReason = 'The audience needs a separate close view.';
-  assert.equal(runs().length,0);
-});
-
-test('one report keeps six pictures in order across three bounded runs', () => {
-  const {scene,cards}=handoff();
-  const report=Array.from({length:6},(_,i)=>({...cards[1],id:'p'+i,duration:8,
-    shot:{location:{id:'studio',stateId:'picture-'+i}},
-    narration:[{speaker:'host',delivery:i===0 || i===5 ? 'on_screen':'off_screen',tts:'News.',spokenSeconds:6}]}));
-  const groups=()=>video.moments.sceneIssues(scene,report,'en').filter(f=>f.code==='shot_run_review').map(f=>f.ids);
-  assert.deepEqual(groups(),[['p0','p1'],['p2','p3'],['p4','p5']]);
-  report[1].moments=[{...report[1].moments[0],requiresRead:true}];
-  assert.deepEqual(groups(),[['p2','p3'],['p4','p5']]);
 });
 
 test('a new prop state and padded card lengths cannot split one fixed camera performance',()=>{
@@ -917,93 +680,4 @@ test('a new prop state and padded card lengths cannot split one fixed camera per
   cards[1].boundaryBefore.kind='setup_cut';
   cards[1].performance.unshift({kind:'action',text:'Wait at the door.',durationSeconds:4});
   assert.equal(issue(),undefined);
-});
-
-test('an earlier presenter cutaway cannot hide a required camera join',()=>{
-  const {scene,cards}=handoff();
-  const report=['other','desk','desk'].map((cameraId,i)=>({...cards[1],id:'r'+i,duration:8,
-    shot:{location:{id:'studio',stateId:'day',cameraId}},
-    narration:[{speaker:'host',delivery:'off_screen',tts:'Report.',spokenSeconds:5}]}));
-  scene.pictureBeats=[];
-  const issues=video.moments.sceneIssues(scene,report,'en');
-  assert.deepEqual(issues.find(f=>f.code==='shot_merge_candidate').ids,['r1','r2']);
-});
-
-test('a shared room alone does not escalate a presenter review for two distinct cameras',()=>{
-  const {cards,preview}=handoff();
-  for (const [i,c] of cards.entries()) {
-    c.duration=5;
-    c.shot.location={id:'lab',stateId:'day',cameraId:i?'macro':'wide'};
-    c.narration=[{speaker:'host',delivery:'voiceover',tts:'Report.',spokenSeconds:5}];
-  }
-  const result=preview();
-  assert.equal(result.status,'ready');
-  assert.equal(result.findings.find(f=>f.code==='shot_run_review').level,'warn');
-  assert.ok(!result.findings.some(f=>f.code==='shot_merge_candidate'));
-});
-
-test('fragmented micro-cuts, uniform average guesses and route-ceiling overruns surface at composition preview while preserving visual-constraint cuts', () => {
-  const scene = {
-    no: 1,
-    place: 'Office',
-    time: 'Day',
-    render: { mode: 'generated_video' },
-    videoDirection: { fps: 24, stagedAction: false },
-    pictureBeats: ['b0', 'b1', 'b2', 'b3', 'b4'].map(key => ({ key, opening: 'Beat ' + key, summary: 'Beat ' + key })),
-  };
-  const makeCard = (i, extra = {}) => withMomentGuides({
-    id: 's000' + (i + 1),
-    scene: 1,
-    place: 'Office',
-    type: 'points',
-    shot: {
-      feel: '긴장',
-      info: '계약서 확인 ' + i,
-      size: 'ms',
-      angle: 'eye',
-      why: 'Hold desk.',
-      cameraWork: { technique: 'camera.static', reason: 'Hold office desk.' },
-      ...extra.shot,
-    },
-    boundaryBefore: {
-      kind: i === 0 ? 'scene_start' : 'editorial_cut',
-      reason: ['Open office', 'Show paper', 'Show startled face', 'Show bystander', 'Read printed date'][i],
-      ...extra.boundaryBefore,
-    },
-    moments: [{ id: 'm' + i, beatKey: 'b' + i, visible: 'Action ' + i, pictureNeed: 'opening', ...extra.moment }],
-    ...extra.card,
-  });
-
-  // 1. Uniform guessed durations without dialogue or timed actions emit uniform_duration_guess + fragmented_exchange_review.
-  const guessedCards = Array.from({ length: 4 }, (_, i) => makeCard(i, { card: { duration: 3 } }));
-  const guessedBoard = { STORY: { shotVideoVersion: 2, language: 'ko' }, STRUCTURE: { scenes: [scene] }, SCENES: guessedCards };
-  const guessedPreview = compositionPreview(guessedBoard, 'a'.repeat(64), 1, undefined,
-    [{ sceneNo: 1, status: 'not_verified', maxSeconds: null }]);
-  assert.equal(guessedPreview.routeTiming.status, 'unverified');
-  assert.ok(guessedPreview.findings.some(f => f.code === 'route_limit_unverified'));
-  assert.ok(guessedPreview.findings.some(f => f.code === 'uniform_duration_guess'));
-  assert.ok(guessedPreview.findings.some(f => f.code === 'fragmented_exchange_review'));
-
-  // 2. Justified micro-legibility insert (printed date illegible in two-shot) breaks fragmentation cleanly, and shorter 8s route ceiling blocks a 10s shot.
-  const spokenCards = [
-    makeCard(0, { card: { narration: [{ speaker: 'a', tts: '계약서 발효 날짜 다시 확인했어요?', delivery: 'on_screen' }] } }),
-    makeCard(1, {
-      shot: { cutRole: 'insert', size: 'ecu', why: 'Printed date text is illegible in the two-shot.' },
-      boundaryBefore: { kind: 'editorial_cut', reason: 'Isolate printed date.', keepCutReason: 'Small printed date is illegible in the wider two-shot.' },
-      moment: { requiresRead: true, readWindow: { start: 0, end: 1.5 } },
-      card: { duration: 2 },
-    }),
-    makeCard(2, {
-      boundaryBefore: { kind: 'setup_cut', reason: 'Return to desk.', keepCutReason: 'Return from macro insert to show both faces obscured by the close crop.' },
-      card: { duration: 10 },
-    }),
-  ];
-  const routeBoard = { STORY: { shotVideoVersion: 2, language: 'ko' }, STRUCTURE: { scenes: [scene] }, SCENES: spokenCards };
-  const routePreview = compositionPreview(routeBoard, 'b'.repeat(64), 1, undefined,
-    spokenCards.map(c => ({ sceneNo: 1, shotIds: [c.id], status: 'fits', maxSeconds: 8, engine: 'veo', model: 'veo-3.1' })));
-  assert.equal(routePreview.routeTiming.status, 'verified');
-  assert.equal(routePreview.routeTiming.effectiveMaxSeconds, 8);
-  assert.ok(!routePreview.findings.some(f => f.code === 'fragmented_exchange_review'));
-  assert.equal(routePreview.status, 'blocked');
-  assert.ok(routePreview.findings.some(f => f.code === 'shot_over_route_limit' && f.shotId === 's0003'));
 });

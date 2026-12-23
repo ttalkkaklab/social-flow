@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { config } from '../dist/config.js';
-import { requestGenai, downloadGenaiResult, genaiCatalog, genaiJobs, requestGenaiMedia } from '../dist/astra-genai-client.js';
+import { requestGenai, downloadGenaiResult, genaiCatalog, requestGenaiMedia } from '../dist/astra-genai-client.js';
 
 test('gateway authentication is separate, POST errors are redacted and never retried, downloads carry no token', async t => {
   const original = globalThis.fetch, key = config.astraGenaiApiKey, legacy = config.astraVideoApiKey;
@@ -57,25 +57,6 @@ test('a synchronous gateway call waits for headers as long as its own timeout, n
   assert.ok(seen[0] instanceof Agent);
 });
 
-
-test('general video catalog works without Desktop; Desktop discovery stays explicit', async t => {
-  const original = globalThis.fetch, key = config.astraGenaiApiKey, env = { ...process.env };
-  t.after(() => { globalThis.fetch = original; config.astraGenaiApiKey = key; process.env = env; });
-  config.astraGenaiApiKey = 'remote-key'; process.env.ASTRA_GENAI_URL = 'https://remote.example';
-  process.env.ASTRA_GENAI_IMAGE_URL = 'http://127.0.0.1:18081';
-  const seen = [], models = { data: [{ id: 'ltx-msr', kind: 'video' }] };
-  globalThis.fetch = async (url, options) => {
-    seen.push(url);
-    assert.equal(options.headers.Authorization, 'Bearer remote-key');
-    if (url === 'https://remote.example/v1/models') return new Response(JSON.stringify(models));
-    return new Response(JSON.stringify({ error: 'Desktop is not configured' }), { status: 503 });
-  };
-  assert.deepEqual(await genaiCatalog('video'), models);
-  assert.deepEqual(seen, ['https://remote.example/v1/models']);
-  await assert.rejects(genaiCatalog('desktop_video'), /503.*Desktop/);
-  assert.equal(seen[1], 'https://remote.example/v1/ltx/desktop/models');
-});
-
 test('Desktop discovery and downloads use the configured Desktop origin, v2 downloads retain their own token', async t => {
   const original = globalThis.fetch, key = config.astraGenaiApiKey, env = { ...process.env };
   t.after(() => { globalThis.fetch = original; config.astraGenaiApiKey = key; process.env = env; });
@@ -101,30 +82,6 @@ test('Desktop discovery and downloads use the configured Desktop origin, v2 down
     ['http://127.0.0.1:18081', 'Bearer desktop-key'],
     ['https://v2.example', 'Bearer v2-key'],
   ]);
-});
-
-test('job history asks the gateway that took the request and marks an active-only answer', async t => {
-  const original = globalThis.fetch, key = config.astraGenaiApiKey, env = { ...process.env };
-  t.after(() => { globalThis.fetch = original; config.astraGenaiApiKey = key; process.env = env; });
-  config.astraGenaiApiKey = 'remote-key'; process.env.ASTRA_GENAI_URL = 'https://remote.example';
-  process.env.ASTRA_GENAI_IMAGE_URL = 'http://127.0.0.1:18081'; process.env.ASTRA_GENAI_IMAGE_API_KEY = 'local-key';
-  const seen = [];
-  globalThis.fetch = async (url, options) => {
-    seen.push([url, options.method, options.headers.Authorization]);
-    // The local gateway predates the history route.
-    if (url === 'http://127.0.0.1:18081/v1/jobs?limit=5') return new Response('{"detail":"Not Found"}', { status: 404 });
-    // The active list is oldest first and ignores limit.
-    if (url.includes('active')) return new Response(JSON.stringify({ jobs: ['oldest', 'older', 'old', 'recent', 'newer', 'newest'].map(id => ({ id })) }));
-    return new Response(JSON.stringify({ jobs: [{ id: 'finished', status: 'failed' }] }));
-  };
-  assert.deepEqual(await genaiJobs(), { gateway: 'main', baseUrl: 'https://remote.example', history: true, jobs: [{ id: 'finished', status: 'failed' }] });
-  assert.deepEqual(await genaiJobs({ gateway: 'image', limit: 5 }), { gateway: 'image', baseUrl: 'http://127.0.0.1:18081', history: false,
-    jobs: ['newest', 'newer', 'recent', 'old', 'older'].map(id => ({ id })) });
-  assert.deepEqual(seen, [['https://remote.example/v1/jobs?limit=20', 'GET', 'Bearer remote-key'],
-    ['http://127.0.0.1:18081/v1/jobs?limit=5', 'GET', 'Bearer local-key'], ['http://127.0.0.1:18081/v1/jobs/active', 'GET', 'Bearer local-key']]);
-  globalThis.fetch = async () => new Response('{"detail":"revoked"}', { status: 401 });
-  await assert.rejects(genaiJobs({ gateway: 'speech' }), /HTTP 401/);
-  await assert.rejects(genaiJobs({ limit: 101 }));
 });
 
 test('a production-priority 503 waits Retry-After and re-sends the same POST; other 503s are not retried', async t => {

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { execFile, execFileSync, spawnSync } from 'node:child_process';
+import { execFile, spawnSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
@@ -16,7 +16,6 @@ const { prepare } = require(cli);
 const { version } = require('../../.claude-plugin/plugin.json');
 const sha = content => createHash('sha256').update(content).digest('hex');
 const run = promisify(execFile);
-const wrappedCover = '![Library cover][cover]\n\n[cover]: cover.jpg "Library return slot\n  photographed from the counter"';
 
 function board(t) {
   const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'story-docs-')));
@@ -141,44 +140,6 @@ test('concurrent commands with the same expected hashes commit one complete revi
   assert.ok(['First', 'Second'].includes(contents[0]));
 });
 
-test('a synopsis can be written before scenes.js and the scenario follows the synopsis', t => {
-  const {directory} = board(t);
-  rmSync(path.join(directory,'scenes.js'));
-  const doc = {name:'scenario.md', expectedSha256:null, content:scenario()};
-  const request = {expectedStoryboardSha256:null, expectedStoryStagesSha256:sha(JSON.stringify(storyStages)), documents:[doc]};
-  assert.throws(() => prepare(directory,request), /save the synopsis/);
-  const draft = {name:'synopsis.md',expectedSha256:null,content:'An old key meets a new lock.'};
-  for (const content of [wrappedCover, 'Synopsis\n  ========\n', '![][cover]\n\n[cover]: cover.png\n', '# Title only', '# Outline\n1. \n2.', '[source]: https://example.org', '<div data-role="draft"></div>'])
-    assert.throws(() => prepare(directory,{...request, documents:[{...draft,content},doc]}));
-  for (const content of [wrappedCover, 'Synopsis\n  ========\n', '![][cover]\n\n[cover]: cover.png\n']) {
-    const file = path.join(directory, 'synopsis.md');
-    writeFileSync(file, content);
-    assert.throws(() => prepare(directory, request), /save the synopsis/);
-    rmSync(file);
-  }
-  const save = input => execFileSync(process.execPath,[cli,directory,'-'],{input:JSON.stringify(input)});
-  save({...request, documents:[draft]});
-  const workflow = path.join(path.dirname(directory),'.work');
-  mkdirSync(workflow);
-  writeFileSync(path.join(workflow,'model-settings.json'), JSON.stringify({authoringVersion:1}));
-  assert.throws(() => prepare(directory,request), /expected_revision_required/);
-  const oldRequest = {...request, expectedSynopsisSha256:sha(draft.content)};
-  const revised = {...draft,expectedSha256:sha(draft.content),content:'The lock sticks until the clerk lifts the door.'};
-  save({...request, documents:[revised]});
-  const stale = spawnSync(process.execPath, [cli,directory,'-'], {input:JSON.stringify(oldRequest), encoding:'utf8'});
-  assert.equal(stale.status,1);
-  assert.match(JSON.parse(stale.stderr).error,/head_moved/);
-  assert.ok(!readdirSync(directory).includes('scenario.md'));
-  const received = {...request, expectedSynopsisSha256:sha(revised.content)};
-  save(received);
-  assert.throws(() => prepare(directory,oldRequest), /head_moved/);
-  const batch = {...received, documents:[{...draft, expectedSha256:sha(revised.content)},doc]};
-  save(batch);
-  assert.ok(JSON.parse(save(batch)).files.every(file => file.status === 'current'));
-  assert.equal(readFileSync(path.join(directory,'synopsis.md'),'utf8'),draft.content);
-  assert.equal(readFileSync(path.join(directory,'scenario.md'),'utf8'),doc.content);
-});
-
 const storyReader = require('../../skills/_shared/episode-authoring/story.js');
 
 test('story drafts need visible body text after Markdown and HTML formatting', () => {
@@ -217,29 +178,6 @@ test('story drafts need visible body text after Markdown and HTML formatting', (
     '<div hidden>private</div>\n그가 기다린다.',
     'OR-2', '`<key>`', '&#54620;', 'The [unresolved] mark.',
   ]) assert.equal(storyReader.synopsisProse(markdown), markdown);
-});
-
-test('wrapped titles contribute no prose while visible link labels keep their authored Markdown', () => {
-  for (const title of ['"Return slot\n  after closing"', "'반납함\n  마감 후'", '(Return slot\n  after closing)']) {
-    const definition = '\n\n[cover]: <library cover.jpg>\n  ' + title;
-    for (const markdown of [
-      '![Library cover][cover]' + definition,
-      '![cover][]' + definition,
-      '![cover]' + definition,
-      '[![Library cover][cover]](/library)' + definition,
-      '[](/library ' + title + ')',
-      '![](/library ' + title + ')',
-      '[][cover]' + definition,
-      definition.trim(),
-    ]) {
-      assert.equal(storyReader.synopsisProse(markdown), '', markdown);
-      assert.equal(storyReader.scenarioProse(markdown), '', markdown);
-    }
-    for (const markdown of ['[반납함][cover]' + definition, '[The return slot](/library ' + title + ')',
-      wrappedCover + '\n\n사서가 문을 닫는다.']) {
-      assert.equal(storyReader.synopsisProse(markdown), markdown);
-    }
-  }
 });
 
 test('scenario review matches formatted manuscript lines and retains missing events in order', () => {

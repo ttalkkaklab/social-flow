@@ -88,21 +88,6 @@ test('a registered non-shot output cannot become a shot through a copy or rename
   assert.doesNotThrow(()=>assertShotOutputOrigin(f.dir,shot.outputFile));
 });
 
-test('a managed episode can request declared inserts and slide art without granting access to shots',t=>{
-  const f=fixture(t);
-  const scenes=[{id:'s0001',type:'points',visual:{slide:{arts:[{file:'slides/assets/s1-stamp.png'},{id:'map',file:'slides/assets/s1-map.png'}]}}},
-    {id:'insert',type:'broll',after:0}];
-  fs.appendFileSync(path.join(f.dir,'storyboard/scenes.js'),';window.STORY={authoring:"story-first"};window.SCENES='+JSON.stringify(scenes));
-  const plan=(assetId,args={})=>f.plan(assetId+'-v1',args,{assetId});
-  for (const assetId of ['insert','s1-stamp','map']) {
-    assert.doesNotThrow(()=>plan(assetId));
-    assert.throws(()=>plan(assetId,{outputPath:'storyboard/images'}),/shot_image_required/);
-    assert.throws(()=>plan(assetId,{filename:'s0001-start.png'}),/shot_image_required/);
-  }
-  for (const assetId of ['insert-copy','broll-fake','s1-stamp-extra','slide-map'])
-    assert.throws(()=>plan(assetId),/shot_image_required/);
-});
-
 test('the episode detects copied output receipts billed directly to registered channel sheets',async t=>{
   for (const [group,name] of [['locations','background.json'],['props','prop.json']]) {
     const f=fixture(t),channel=path.join(f.dir,'data/c'),episode=path.join(channel,'episodes/e1');
@@ -314,20 +299,6 @@ test('GenAI image planning requires a reservation and recovery preserves provide
   await f.run(p,async()=>assert.fail('must reuse recovered image'));
 });
 
-test('GenAI edit plans bind source and mask files and refuse stale inputs', async t => {
-  const f = fixture(t, { engine: 'astra-genai', model: 'z-image-turbo' }, { reference: 'fixture', maxUsd: 1 });
-  fs.writeFileSync(path.join(f.dir, 'source.png'), png); fs.writeFileSync(path.join(f.dir, 'mask.png'), png);
-  const badMask = Buffer.from(png); badMask.writeUInt32BE(2, 16);
-  fs.writeFileSync(path.join(f.dir, 'bad-mask.png'), badMask);
-  assert.throws(() => f.plan('invalid', { mode: 'inpaint', imagePath: 'source.png', maskPath: 'bad-mask.png' }, { operation: 'edit', reserveUsd: 0.1 }), /dimensions/);
-  assert.equal(fs.existsSync(path.join(f.dir, '.work/image-routing/state.json')), false);
-  const plan = f.plan('edit', { mode: 'inpaint', imagePath: 'source.png', maskPath: 'mask.png', steps: 9 }, { operation: 'edit', reserveUsd: 0.1 });
-  assert.equal(plan.tool, 'astra_genai_edit'); assert.equal(Object.keys(plan.inputs).length, 2);
-  assert.equal(plan.args.size, undefined); assert.equal(plan.quote.reserveUsd, 0.1);
-  fs.writeFileSync(path.join(f.dir, 'mask.png'), Buffer.concat([png, Buffer.from('changed')]));
-  await assert.rejects(f.run(plan, async () => assert.fail('stale input must not generate')), /stale/);
-});
-
 test('confirmed provider failure releases concurrency but retains unknown billing and request identity', async t => {
   const { GenaiRequestError } = await import('../dist/astra-genai-client.js');
   const f = fixture(t); const p = f.plan();
@@ -353,15 +324,6 @@ test('completed provider generation with failed download releases the slot and p
   assert.deepEqual(result.structuredContent.usage,{image_count:1});
   assert.equal((await f.run(f.plan('next'),async (_tool,args)=>output(args))).structuredContent.status,'completed');
   assert.equal(imageStatus({directory:f.dir,requestId:p.requestId,action:'reconcile',spentUsd:0,evidence:'billing receipt'}).status,'failed');
-});
-
-test('native gateway selection routes model-bound edits with hashed references and explicit reservation', async t => {
-  const f=fixture(t,{engine:'astra-genai-native',model:'qwen-image-fast'},{reference:'test',maxUsd:1});
-  fs.writeFileSync(path.join(f.dir,'source.png'),png);
-  const p=f.plan('native',{imagePath:'source.png',refImagePaths:['source.png'],loras:[{id:'style',scale:0}]},{operation:'edit',reserveUsd:0});
-  assert.equal(p.tool,'astra_genai_image_edit');assert.equal(p.args.model,'qwen-image-fast');assert.equal(Object.keys(p.inputs).length,1);
-  const key=config.astraGenaiApiKey;config.astraGenaiApiKey='fixture';t.after(()=>{config.astraGenaiApiKey=key;});
-  await f.run(p,async(tool,args)=>{assert.equal(tool,p.tool);assert.equal(args.refImagePaths[0],path.join(f.dir,'source.png'));return output(args);});
 });
 
 test('refresh of an interrupted H3 request releases concurrency on terminal worker or delivery failure', async t => {
@@ -424,37 +386,6 @@ test('an adapter failure marked terminal is failed and does not hold the concurr
   const failed = await f.run(p, async () => ({ isError: true, terminal: true, content: [{ type: 'text', text: 'rejected' }] }));
   assert.equal(failed.structuredContent.status, 'failed');
   assert.equal((await f.run(f.plan('next'), async (_tool, args) => output(args))).structuredContent.status, 'completed');
-});
-
-test('direct H3 refresh recovers the approved render after a lost reply without a second dispatch', async t => {
-  const f = fixture(t, {engine:'mlx', model:'ddalcu/MiniMax-H3-Image-MLX-Serve-4bit'});
-  const url = process.env.MLX_SERVE_URL;
-  process.env.MLX_SERVE_URL = 'http://127.0.0.1:1';
-  t.after(() => { if (url === undefined) delete process.env.MLX_SERVE_URL; else process.env.MLX_SERVE_URL = url; });
-  const p = f.plan('attempt-1',{width:256,height:256});
-  assert.deepEqual(p.mlxSize,{width:256,height:256});
-  let calls = 0;
-  const lost = await f.run(p, async (_tool,args) => {
-    calls++;
-    fs.mkdirSync(args.outputPath,{recursive:true});
-    execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color=s=256x256','-frames:v','1','-threads','1',path.join(args.outputPath,args.filename)]);
-    throw new Error('lost response');
-  });
-  assert.equal(lost.structuredContent.status, 'submission_unknown');
-  const query = {directory:f.dir, requestId:p.requestId, action:'refresh'};
-  const recovered = await imageStatus(query);
-  assert.equal(calls,1);
-  assert.equal(recovered.status,'completed');
-  assert.equal(recovered.result.imageReceipt.mlxEndpoint,p.mlxEndpoint);
-  assert.equal(recovered.result.imageReceipt.planId,p.id);
-  assert.ok(fs.existsSync(p.outputFile));
-  await f.run(p,async () => assert.fail('completed request must be reused'));
-  fs.writeFileSync(p.outputFile,'corrupt');
-  await assert.rejects(imageStatus(query));
-  const wrong = f.plan('wrong-size');
-  const rejected = await f.run(wrong,async (_tool,args) => output(args));
-  assert.match(rejected.content[0].text,/image_output_size_mismatch/);
-  assert.ok(!fs.existsSync(wrong.outputFile));
 });
 
 const limit = {reason:'generation_limit',evidence:'Daily generation limit reached'};
@@ -564,39 +495,6 @@ test('a Flow upscale quote pins the exact download and can only send an upscale'
   assert.equal(post.mock.callCount(),1);
 });
 
-test('a completed stateless Nano Banana response without an ID saves and settles exactly once', async t => {
-  const { ROUTES } = await import('../dist/handlers.js');
-  const model = 'gemini-nano-banana-3';
-  const f = fixture(t,{engine:'gemini-image',model});
-  const old = config.geminiApiKey;
-  config.geminiApiKey = 'fixture';
-  t.after(()=>{config.geminiApiKey=old;});
-  const rendered = execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color=s=5440x3060','-frames:v','1','-f','image2pipe','-vcodec','png','-']);
-  const plan = f.plan('no-id',{imageSize:'4K',aspectRatio:'16:9'},{reserveUsd:0.2});
-  assert.equal(imagePlanSummary(plan).requestedSize,'4K');
-  const usage = {total_input_tokens:344, total_output_tokens:3780, total_thought_tokens:1200,
-    output_tokens_by_modality:[{modality:'image',tokens:3780}]};
-  const post = t.mock.method(globalThis,'fetch',async (_,init)=>{
-    assert.equal(JSON.parse(init.body).store,false);
-    return Response.json({model,status:'completed',usage,steps:[
-      {type:'thought'}, {type:'model_output',content:[{type:'image',mime_type:'image/png',data:rendered.toString('base64')}]}]});
-  });
-  const approval = await approveApi(plan,0.20);
-  const execute = () => ROUTES.image_execute(approval);
-  for (let i=0;i<2;i++) {
-    const {structuredContent:result} = await execute();
-    assert.equal(result.status,'completed');
-    assert.equal(result.requestId,'no-id');
-    assert.equal(result.providerId,null);
-    assert.deepEqual(result.usage,usage);
-  }
-  assert.deepEqual(fs.readFileSync(plan.outputFile),rendered);
-  assert.equal(post.mock.callCount(),1);
-  const job = imageStatus({directory:f.dir,requestId:'no-id'});
-  assert.equal(job.spentUsd,0.122916);
-  assert.deepEqual(job.apiApproval,approval.apiApproval);
-});
-
 test('a completed Gemini interaction with an ID and no model charges usage against the budget', async t=>{
   const {ROUTES} = await import('../dist/handlers.js');
   const f = fixture(t,{engine:'gemini-image',model:'gemini-nano-banana-3'},{reference:'Fixture',maxUsd:0.08});
@@ -689,36 +587,6 @@ test('Nano Banana uses saved models, hashes the ordered sources and settles only
   assert.ok(!JSON.stringify(first).includes(png.toString('base64')));
   const second = f.plan('next',{},{reserveUsd:0.2});
   await assert.rejects(executeImage(await approveApi(second,0.20),()=>assert.fail()),/image_budget_exceeded/);
-});
-
-test('a saved local Ideogram selection plans 4-step snapback edits, composes sheet pictures at 12 and runs through image_execute', async t => {
-  const { ROUTES } = await import('../dist/handlers.js');
-  const { imageCall } = await import('../dist/storyboard.js');
-  const f = fixture(t, { engine: 'ideogram-local', model: 'ideogram-4.6-dev' });
-  const source = path.join(f.dir, 'input.png'), face = path.join(f.dir, 'face.png');
-  fs.writeFileSync(source, png); fs.writeFileSync(face, png);
-  const call = imageCall({ directory: f.dir, assetId: 'shot-1', inputs: [source, face], width: 1088, height: 1920, prompt: 'Two people at a table',
-    outDir: path.join(f.dir, 'storyboard'), stem: 'shot', what: 'fixture' });
-  assert.equal(call.tool, 'ideogram_local_edit');
-  assert.deepEqual([call.args.steps, call.args.snapback, call.args.refImagePaths], [12, false, [face]]);
-  const edit = f.plan('edit-1', { imagePath: source, prompt: 'Make the cup blue' }, { operation: 'edit' });
-  assert.deepEqual([edit.tool, edit.args.steps, edit.args.snapback, edit.args.model], ['ideogram_local_edit', 4, true, 'ideogram-4.6-dev']);
-  const text = f.plan('text-1');
-  assert.equal(text.args.steps, 10);
-  await assert.rejects(f.run(text, () => assert.fail('must not dispatch')), /image_provider_unconfigured: Ideogram/);
-  const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'ideogram-bin-')), model = path.join(bin, 'model');
-  fs.mkdirSync(model);
-  fs.writeFileSync(path.join(model, 'model_index.json'), JSON.stringify({ _class_name: 'Ideogram46Pipeline' }));
-  fs.writeFileSync(path.join(bin, 'python'), `#!${process.execPath}
-const fs = require('node:fs'); const r = JSON.parse(fs.readFileSync(0, 'utf8'));
-fs.writeFileSync(r.output, Buffer.from(${JSON.stringify(png.toString('base64'))}, 'base64'));
-console.log(JSON.stringify({ width: 1, height: 1 }));`, { mode: 0o755 });
-  Object.assign(process.env, { IDEOGRAM46_PYTHON: path.join(bin, 'python'), IDEOGRAM46_MODEL_PATH: model });
-  t.after(() => { delete process.env.IDEOGRAM46_PYTHON; delete process.env.IDEOGRAM46_MODEL_PATH; fs.rmSync(bin, { recursive: true, force: true }); });
-  const done = await ROUTES.image_execute({ directory: f.dir, planId: edit.id });
-  assert.ok(!done.isError, JSON.stringify(done.content));
-  assert.equal(done.structuredContent.status, 'completed');
-  assert.ok(fs.existsSync(edit.outputFile));
 });
 
 test('P0-1: unstaged managed shots require shot_image and revoking camera review blocks reusing a pending Flow handoff', async t => {

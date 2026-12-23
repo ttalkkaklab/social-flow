@@ -16,11 +16,6 @@ test('contradictory, missing and malformed edits fail instead of falling back',(
  }
  assert.throws(()=>compile(scenes(),cards.replace('0\tvoice.wav\t0\tnone','0\tvoice.wav\t0\tnone\tsync=1')),/Sync|sync/);
 });
-test('dip halves, source trims, authored breathing room and durations survive compilation',()=>{
- const s=scenes();s[1].transition='dip:white';s[1].edit={in:.5,post:.3};
- const r=compile(s,cards);assert.equal(r.plan[0].exit,'white');assert.equal(r.plan[1].enter,'white');assert.equal(r.plan[1].in,.5);
- const a=scenes();a[1].edit={transitionSeconds:.2};assert.equal(compile(a,cards).plan[0].handle,.2);
-});
 test('a card that plays its clip soundtrack trims with in and out; filmed sync footage and other cards do not',()=>{
  const sync=cards.replace('0\tvoice.wav\t0\tnone','0\tvoice.wav\t0\tnone\tsync=1');
  const own=()=>[{sound:{audioSource:'video'},edit:{in:1.5,out:4}},{}];

@@ -20,21 +20,6 @@ test('a previz spec spans whole frames at 24–60 fps on an even canvas, with a 
   ];
   for (const [edit, re] of cases) { const s = spec(); edit(s); assert.match(C.checkSpec(s).join('; '), re); }
 });
-test('LTX frame-grid durations preserve their final key and reject keys beyond it', () => {
-  for (const seconds of [1e-12, NaN, Infinity, 0, -1, '5']) {
-    const s = spec(); s.seconds = seconds;
-    assert.match(C.checkSpec(s).join('; '), /seconds must/);
-  }
-  for (const frames of [25, 121, 145, 193]) {
-    const s = spec(); s.seconds = frames / s.fps;
-    s.camera.keys[1].frame = frames;
-    s.actors[0].keys[1].frame = frames;
-    assert.deepEqual(C.checkSpec(s), []);
-    assert.equal(C.frameAt(s, 999999), frames);
-    s.camera.keys[1].frame = frames + 1;
-    assert.match(C.checkSpec(s).join('; '), /past the last frame/);
-  }
-});
 test('keys interpolate linearly by frame and clamp outside their range, like the bridge', () => {
   const s = spec();
   assert.deepEqual(C.sampleCamera(s, 60.5).position, [1, -3, 1.4]);

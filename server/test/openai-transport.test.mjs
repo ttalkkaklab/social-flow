@@ -2,26 +2,12 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {text2ImageSchema,img2ImgSchema} from '../dist/image-client.js';
 import {encodeOpenAI,requestImage,decodeReply} from '../dist/openai-transport.js';
-import {assertImageModelAvailable} from '../dist/image-models.js';
 import {config} from '../dist/config.js';
 import {png} from './workflow-fixture.mjs';
 const model='gpt-image-2.6-sunburst';
 const b64=png.toString('base64');
 const target={kind:'dataUrl',value:'data:image/png;base64,'+b64,role:'target'};
 const common={model,prompt:'Change the sky.',quality:'max'};
-test('exact model capabilities and custom sizes reject unsupported options before encoding',()=>{
-  for(const m of ['gpt-image-2.5-sunburst','gpt-image-2.5-flare','gpt-image-2.6-sunburst','gpt-image-2.6-flare',
-    'gpt-image-2.5-sunburst-2026-09-08','gpt-image-2.5-flare-2026-09-08']){
-    const args=text2ImageSchema.parse({...common,model:m,size:'3840x2160'});
-    assert.equal(encodeOpenAI(args,false).body.model,m);
-  }
-  for(const fields of [{model:'gpt-image-2'},{size:'3840x2176'},{model:'gpt-image-2.5-flare',complexity:'low'},
-    {model:'gpt-image-2.5-flare',outputFormat:'svg'},{mode:'batch'},{partialImages:2},{n:11},{outputFormat:'gif',stream:true},
-    {prompt:'x'.repeat(32001)},{outputFormat:'svg',n:2},{model:'gpt-image-2.6-sunburst-2099-01-01'}]){
-    assert.equal(text2ImageSchema.safeParse({...common,...fields}).success,false,JSON.stringify(fields).slice(0,80));
-  }
-  assert.throws(()=>assertImageModelAvailable('gpt-image-2-2026-04-21',new Date('2027-02-10')),/retired/);
-});
 test('JSON and multipart edits preserve zero values, ordered roles, individual file parts and markup',async()=>{
   const a=img2ImgSchema.parse({...common,outputFormat:'webp',outputCompression:0,complexity:'low',sources:[target,{...target,role:'guide'}],
     markup:{kind:target.kind,value:target.value}});

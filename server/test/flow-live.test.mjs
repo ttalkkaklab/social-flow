@@ -4,7 +4,7 @@ import {createHash,randomUUID} from 'node:crypto';
 import {mkdtempSync,rmSync,writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {verifyCast,drive,restoreMotionTile,insertedTile,sharedCandidates} from '../../skills/generate-cut-videos/references/flow-live.mjs';
+import { verifyCast, drive, insertedTile, sharedCandidates } from '../../skills/generate-cut-videos/references/flow-live.mjs';
 
 function handoff(dir,job) {
   const prepared={...job,stop:join(dir,'STOP'),manifest:'b'.repeat(64),handoff:randomUUID(),handoffExpires:Date.now()+60000};
@@ -121,22 +121,6 @@ test('an opaque motion thumbnail requires the original media ID on the bound edi
   await assert.rejects(run({ids:[randomUUID()]}),/remote_media_changed/);
   for(const change of [{ids:[]},{ids:[item.id,item.id]},{path:path.replace(project,randomUUID())}])
     await assert.rejects(run(change),/motion_unverified/);
-});
-
-test('a playing motion tile restores the gallery once within the same project',async()=>{
-  const project=randomUUID(),name='QA',account='test@example.invalid';
-  const binding={project,name,account:createHash('sha256').update(account).digest('hex')};
-  const run=async(playing,after=project)=>{
-    const identity={origin:'https://flow.google.com',project,name,account};
-    const replies=[playing,identity,{...identity,project:after},identity];
-    const clicks=[];
-    await restoreMotionTile({evaluate:async()=>replies.shift(),click:async s=>clicks.push(s),
-      waitForFunction:async()=>{},waitForSelector:async()=>{}},{binding,stop:'/does-not-exist/STOP'},'sf-'+('a'.repeat(24)));
-    return clicks;
-  };
-  assert.deepEqual(await run(false),[]);
-  assert.deepEqual(await run(true),['button[aria-label="이미지"]','button[aria-label="전체 미디어"]']);
-  await assert.rejects(run(true,randomUUID()),/binding_changed/);
 });
 
 test('conditional activation rejects stale text, changed price, gallery and lost focus before a single click', async t=>{

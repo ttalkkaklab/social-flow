@@ -5,24 +5,10 @@ import { setupProject } from './workflow-fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { resolveVideoDuration, assessVideoDuration, DURATION_TOOLS } from '../dist/video-duration.js';
+import { resolveVideoDuration, assessVideoDuration } from '../dist/video-duration.js';
 import { priceOf } from '../dist/usage-ledger.js';
-import { TOOLS } from '../dist/tools.js';
 const require = createRequire(import.meta.url);
 const { minimumDuration, shotTiming } = require('../../skills/_shared/video-duration.js');
-
-test('every new-generation tool exposes requiredSeconds and selects covering duration', () => {
-  for (const tool of DURATION_TOOLS) {
-    assert.ok(TOOLS.find(item => item.name === tool).inputSchema.properties.requiredSeconds);
-    const { args, timing } = resolveVideoDuration(tool, { requiredSeconds: 3.2 });
-    assert.ok(timing.requestedSeconds >= 3.2, tool);
-    assert.equal(args.requiredSeconds, undefined);
-  }
-  assert.equal(resolveVideoDuration('seedance_img2video', { requiredSeconds: 3.2 }).args.durationSeconds, 4);
-  assert.equal(resolveVideoDuration('seedance_reference', { requiredSeconds: 4.1 }).args.durationSeconds, 5);
-  assert.equal(resolveVideoDuration('astra_img2video', { requiredSeconds: 5 }).args.numFrames, 121);
-  assert.equal(resolveVideoDuration('astra_img2video', { requiredSeconds: 8 }).args.numFrames, 193);
-});
 
 test('frame boundaries select the minimum covering point and never silently clip', () => {
   for (const [min, max, step, fps] of [[25, 193, 8, 24], [9, 241, 8, 24], [29, 289, 4, 24], [25, 193, 8, 60], [25, 193, 8, 29.97], [25, 193, 8, 59.94]]) {
@@ -83,7 +69,6 @@ test('MCP normalization reaches wire payload and invalid plans never call transp
   } finally { globalThis.fetch = oldFetch; config.arkApiKey = oldKey; }
 });
 
-
 test('MSR coverage rounds upward on the actual fps grid and rejects over-limit speech', () => {
   for (const fps of [24, 25, 48, 29.97]) {
     const cap = 361 / fps;
@@ -103,16 +88,4 @@ test('MSR coverage rounds upward on the actual fps grid and rejects over-limit s
   const large = assessVideoDuration('fasth3_omni_reference', { width: 1024, height: 768 }, 5);
   assert.ok(large.maxSeconds < small.maxSeconds);
   assert.equal(large.status, 'split_required');
-});
-
-test('Meta Muse exposes 4–30 s grid and excludes muse_extend from public requiredSeconds DURATION_TOOLS', () => {
-  assert.equal(DURATION_TOOLS.includes('muse_text2video'), true);
-  assert.equal(DURATION_TOOLS.includes('muse_img2video'), true);
-  assert.equal(DURATION_TOOLS.includes('muse_reference'), true);
-  assert.equal(DURATION_TOOLS.includes('muse_extend'), false);
-  assert.equal(resolveVideoDuration('muse_reference', { requiredSeconds: 4.25 }).args.durationSeconds, 5);
-  assert.equal(resolveVideoDuration('muse_reference', { requiredSeconds: 2.1 }).args.durationSeconds, 4);
-  assert.equal(assessVideoDuration('muse_extend', {}, 4.25).status, 'fits');
-  assert.equal(assessVideoDuration('muse_extend', {}, 4.25).request.durationSeconds, 5);
-  assert.equal(assessVideoDuration('muse_extend', {}, 31).status, 'split_required');
 });

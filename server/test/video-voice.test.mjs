@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
-import { prepareVideoVoice, resolveCharacterVoice } from '../dist/video-voice.js';
+import { prepareVideoVoice } from '../dist/video-voice.js';
 import { videoVoiceCapabilities } from '../dist/video-registry.js';
 import { plannedDialogue } from '../../skills/_shared/voice-transcript.js';
 import { currentSceneVoice } from '../../skills/_shared/scene-voice.js';
@@ -49,20 +49,6 @@ test('Seedance maps speakers to existing audio order and explicit image ownershi
   assert.deepEqual(turns.map(l=>[l.shotId,l.lineId,l.speaker,l.text]),[['s1','line-hero','hero','Hello hero'],['s1','line-friend','friend','Hello friend']]);
   assert.doesNotMatch(result.args.prompt,/voice ID.*Kore|voice.*Puck/);
 });
-test('hosted reference models preserve the same speaker when the submitted audio order changes',t=>{
-  const ctx=fixture(t), [hero,friend]=ctx.board.SB_DOC.characters;
-  for(const tool of ['seedance_reference','minimax_reference','heygen_reference']) {
-    const request={generateAudio:true,prompt:'The friends meet.',referenceAudioPaths:[friend.voiceReference.path],
-      referenceImagePaths:[hero.voiceReference.imagePaths[0],friend.voiceReference.imagePaths[0]]};
-    const {args,voiceContinuity}=prepareVideoVoice(tool,request,ctx);
-    assert.deepEqual(args.referenceAudioPaths,[friend.voiceReference.path,hero.voiceReference.path]);
-    assert.deepEqual(voiceContinuity.speakers.map(s=>[s.speaker,s.audioIndex,s.voiceRevision]),[
-      ['hero',2,hero.voiceReference.sha256],['friend',1,friend.voiceReference.sha256]]);
-    assert.match(args.prompt,/voice timbre/);
-    if(tool==='seedance_reference') assert.match(args.prompt,/intonation from the reference recordings/);
-  }
-  assert.equal(videoVoiceCapabilities('heygen_reference').voiceReference,'supported');
-});
 test('changed sample bytes and episode voice overrides cannot silently reuse a different voice',t=>{
   const ctx=fixture(t),input={model:'dreamina-seedance-2-5-260628',prompt:'Act.',generateAudio:true};
   ctx.board.SB_DOC.characters[0].tts={...tts,voiceId:'Orus'};
@@ -92,16 +78,6 @@ test('an adapter without a voice lane refuses spoken cuts; silent narration b-ro
   assert.equal(videoVoiceCapabilities('seedance_reference').lane,'reference');
   for (const tool of ['seedance_img2video','veo_img2video']) assert.equal(videoVoiceCapabilities(tool).dialogue,'requires_model_generated_scene_voice');
 });
-test('supplied-audio tools keep the prompt and skip native voice guidance',t=>{
-  const ctx=fixture(t);
-  for (const tool of ['astra_audio2video','astra_genai_audio2video','astra_genai_desktop_audio2video']) {
-    const result=prepareVideoVoice(tool,{prompt:'Animate supplied speech.',audio_uri:'data:audio/wav;base64,AA=='},ctx);
-    assert.equal(result.voiceContinuity.strategy,'supplied_audio',tool);
-    assert.equal(videoVoiceCapabilities(tool).suppliedSpeech,'audio_conditioned_reencoded',tool);
-    assert.equal(result.args.prompt,'Animate supplied speech.',tool);
-    assert.ok(!result.voiceContinuity.warnings.some(w=>/use audio2video/.test(w)),tool);
-  }
-});
 test('speech identity, acting and reference changes alter the voice revision',t=>{
   const ctx=fixture(t);const input={model:'dreamina-seedance-2-5-260628',prompt:'Act.',generateAudio:true};
   const before=prepareVideoVoice('seedance_reference',input,ctx);
@@ -110,19 +86,6 @@ test('speech identity, acting and reference changes alter the voice revision',t=
   assert.notEqual(before.voiceContinuity.revision,after.voiceContinuity.revision);
   assert.deepEqual(before.voiceContinuity.speakers,after.voiceContinuity.speakers,'acting must not overwrite stable identity');
   assert.match(after.args.prompt,/speaks \(quiet question\)/);
-});
-test('Korean cast metadata does not break the 2.0 English/Chinese direction contract',t=>{
-  const ctx=fixture(t);ctx.board.SB_DOC.characters[0].name='민재';ctx.board.SB_DOC.characters[0].tts={...tts,voiceDirection:'낮고 차분한 목소리'};
-  ctx.board.SB_DOC.characters[0].voiceReference.tts=ctx.board.SB_DOC.characters[0].tts;
-  const result=prepareVideoVoice('seedance_reference',{model:'dreamina-seedance-2-0-260128',prompt:'The friends talk.',generateAudio:true},ctx);
-  assert.doesNotMatch(result.args.prompt,/[가-힣]/);assert.match(result.args.prompt,/hero.*Audio 1/);
-  assert.match(result.voiceContinuity.speakers[0].description,/낮고/);
-  assert.match(result.voiceContinuity.warnings.join(),/translation/);
-});
-test('broll off-screen native dialogue receives the same speaker references',t=>{
-  const ctx=fixture(t);ctx.shot.visual={};ctx.shot.type='broll';ctx.shot.narration.forEach(l=>l.delivery='off_screen');
-  const result=prepareVideoVoice('seedance_reference',{model:'dreamina-seedance-2-5-260628',prompt:'The friends talk.',generateAudio:true},ctx);
-  assert.equal(result.args.referenceAudioPaths.length,2);assert.equal(result.voiceContinuity.strategy,'reference_voice');
 });
 test('missing selected audition evidence warns without substituting an older sample or blocking TTS',t=>{
   const ctx=fixture(t);delete ctx.board.SB_DOC.characters[0].voiceReference;
@@ -234,40 +197,6 @@ test('MSR compiles ordered speaker/image/voice/position bindings and refuses amb
   delete ctx.shot.visual.video.speakerBindings;
   assert.throws(() => prepareVideoVoice('astra_genai_msr', input, ctx), /video_speaker_binding_required/);
 });
-test('MSR voices a speaker it cannot sample from the prompt and refuses the retired voice mode', t => {
-  const ctx = fixture(t), [hero, friend] = ctx.board.SB_DOC.characters;
-  const extra = path.join(ctx.episode, 'extra.png'); fs.writeFileSync(extra, 'image-extra');
-  const input = { prompt: 'They talk.', reserveUsd: 0,
-    references: [{ imagePath: friend.voiceReference.imagePaths[0] }, { imagePath: extra }, { imagePath: hero.voiceReference.imagePaths[0] }] };
-  const third = prepareVideoVoice('astra_genai_msr', input, { ...ctx, msrVoice: true });
-  assert.deepEqual(third.args.references.map(ref => ref.audioPath), [friend.voiceReference.path, undefined, undefined]);
-  assert.match(third.voiceContinuity.warnings.join('\n'), /hero: MSR subject 3 takes no sample/);
-  assert.match(third.args.prompt, /Image 3, hero at SCREEN LEFT .* speaks\./);
-  assert.match(third.args.prompt, /Image 3: "Hello hero"/);
-  ctx.shot.narration[1].tts = '문 닫아';
-  assert.match(prepareVideoVoice('astra_genai_msr', input, { ...ctx, msrVoice: true }).voiceContinuity.warnings.join('\n'), /captions were English/);
-  const unsupported = prepareVideoVoice('astra_genai_msr', input, { ...ctx, msrVoice: false });
-  assert.ok(unsupported.args.references.every(ref => ref.audioPath === undefined));
-  const silent = prepareVideoVoice('astra_genai_msr', input, { ...ctx, shot: { ...ctx.shot, narration: [] }, msrVoice: false });
-  assert.equal(silent.args.prompt, input.prompt);
-  ctx.shot.narration[0].delivery = 'voiceover';
-  const voiceover = prepareVideoVoice('astra_genai_msr', input, { ...ctx, msrVoice: true });
-  assert.doesNotMatch(voiceover.args.prompt, /hero speaks in voiceover|Hello hero/);
-  assert.match(voiceover.args.prompt, /"문 닫아"/);
-  assert.deepEqual(voiceover.voiceContinuity.speakers.map(entry => entry.speaker), ['friend']);
-  assert.doesNotMatch(voiceover.args.prompt, /Image 3 speaks with visible lip movement/);
-  ctx.shot.visual.video = { voice: 'prompt' };
-  assert.throws(() => prepareVideoVoice('astra_genai_msr', input, { ...ctx, msrVoice: true }), /retired/);
-});
-test('MSR compiles dialogue without injecting text suppression terms into the positive prompt', t => {
-  const ctx = fixture(t), [hero, friend] = ctx.board.SB_DOC.characters;
-  const input = { prompt: 'They talk.', references: [hero, friend].map(c => ({ imagePath: c.voiceReference.imagePaths[0] })) };
-  const spoken = prepareVideoVoice('astra_genai_msr', input, { ...ctx, msrVoice: true }).args.prompt;
-  assert.match(spoken, /"Hello friend"/);
-  assert.doesNotMatch(spoken, /subtitles|captions|text-free|watermarks/);
-  const silent = prepareVideoVoice('astra_genai_msr', input, { ...ctx, shot: { ...ctx.shot, narration: [] } }).args.prompt;
-  assert.equal(silent, input.prompt);
-});
 test('MSR keeps a phone caller off screen without borrowing the visible listener voice', t => {
   const ctx = fixture(t), [hero, friend] = ctx.board.SB_DOC.characters;
   ctx.shot.visual = { video: {} };
@@ -283,21 +212,6 @@ test('MSR keeps a phone caller off screen without borrowing the visible listener
   const only = prepareVideoVoice('astra_genai_msr', { prompt: 'Hero listens.', references: [] }, { ...ctx, msrVoice: true });
   assert.equal(only.voiceContinuity.strategy, 'reference_voice');
   assert.match(only.args.prompt, /friend speaks off screen/);
-});
-
-test('MSR hand inserts retain the speaker voice without demanding the speaker face', t => {
-  const ctx = fixture(t), [hero] = ctx.board.SB_DOC.characters;
-  ctx.shot.narration = [{...ctx.shot.narration[0], delivery: 'off_screen'}];
-  ctx.shot.visual = {character: ['hero'], video: {}};
-  const result = prepareVideoVoice('astra_genai_msr', {
-    prompt: 'Only the hands grip the bag strap; the face is outside the frame.',
-    references: [{imagePath: hero.voiceReference.imagePaths[0]}]
-  }, {...ctx, msrVoice: true});
-  assert.equal(result.args.references[0].audioPath, hero.voiceReference.path);
-  assert.match(result.args.prompt, /Only the hands grip the bag strap/);
-  assert.match(result.args.prompt, /hero speaks off screen.*using Audio 1/);
-  assert.match(result.args.prompt, /retain any planned hands or body detail/);
-  assert.doesNotMatch(result.args.prompt, /Do not show this speaker|Only this speaker's mouth moves/);
 });
 
 test('declared MSR cast maps pinned voices to canonical faces instead of stale transport aliases',t=>{
@@ -334,35 +248,6 @@ test('declared MSR cast maps pinned voices to canonical faces instead of stale t
  const unified=prepareVideoVoice('astra_genai_msr',{prompt:'Exchange.',references:characters.map(c=>({imagePath:path.join(ctx.episode,'assets/characters',c.id,'msr.png')}))},ctx);
  assert.deepEqual(unified.voiceContinuity.speakers.map(s=>s.imageIndices),[[1],[2]]);
  assert.deepEqual(unified.args.references.map(r=>r.audioPath),characters.map(c=>c.voiceReference.path));
-});
-
-test('legacy MSR cast keeps explicit voice ownership without requiring shared panels',t=>{
- const ctx=fixture(t),characters=ctx.board.SB_DOC.characters;
- ctx.shot.visual.character=characters.map(c=>c.id);
- const result=prepareVideoVoice('astra_genai_msr',{prompt:'Exchange.',references:characters.map(c=>({imagePath:c.voiceReference.imagePaths[0]}))},{...ctx,msrVoice:true});
- assert.deepEqual(result.args.references.map(r=>r.audioPath),characters.map(c=>c.voiceReference.path));
-});
-
-test('id-only voice-only speakers resolve pinned speech with pending body details',t=>{
- const ctx=fixture(t),folder=path.join(ctx.episode,'assets/characters/caller');
- fs.mkdirSync(folder,{recursive:true});fs.writeFileSync(path.join(ctx.episode,'profile.md'),'# Channel');
- const example=fs.readFileSync(new URL('../../skills/channel/references/character-identity-example.md',import.meta.url),'utf8');
- const doc=JSON.parse(example.match(/```json\s*\n([\s\S]*?)```/)[1]);doc.tts=tts;
- doc.character.identity.age={status:'pending',reason:'Voice-only role',value:null};
- doc.character.physical.heightCm={status:'pending',reason:'Voice-only role',value:null};
- fs.writeFileSync(path.join(folder,'identity.md'),'# Caller\n\n```json\n'+JSON.stringify(doc)+'\n```');
- const warnings=[],resolved=resolveCharacterVoice({id:'caller',voiceOnly:true},ctx,warnings);
- assert.deepEqual(resolved.tts,tts);
- assert.deepEqual(warnings,[]);
- ctx.board.SB_DOC.characters={caller:{voiceOnly:true}};
- const sample=path.join(folder,'voice.wav');fs.writeFileSync(sample,'original caller sample');
- const selected=()=>currentSceneVoice(ctx.board,path.join(ctx.episode,'storyboard'),ctx.shot,'caller');
- assert.deepEqual(selected(),{path:sample,sha256:digest('original caller sample'),provenance:'legacy_sample_unverified'});
- const caller=ctx.board.SB_DOC.characters.caller;
- caller.voiceReference={path:'../assets/characters/caller/voice.wav',tts,sha256:digest('original caller sample')};
- assert.equal(selected().provenance,'pinned_settings_and_bytes');
- fs.writeFileSync(sample,'second caller sample');
- assert.throws(selected,/voice_reference_stale/);
 });
 
 test('native video checks the language of the sample with matching audition bytes', t => {

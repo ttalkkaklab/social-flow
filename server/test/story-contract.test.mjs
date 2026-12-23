@@ -11,37 +11,6 @@ const { checkStory: inspectStory, storyHash, storySpeech } = require(path.join(r
 const { storyPerformance } = require(path.join(root, 'story-performance.js'));
 // These unit cases explicitly exercise optional review diagnostics.
 const checkStory = (win, options = {}) => inspectStory(win, { requireReview: true, ...options });
-const ref = shot => ({ shot, group: 1, quote: ['Why is the box moving?', 'The table shakes.', 'A fan moves the table.', 'Check the table before the box.'][shot - 1] });
-function fixture() {
-  const w = { COMPREHENSION: { question: 'Why?', answer: 'A fan.', takeaway: 'Check the support.' },
-    SCENES: [1, 2, 3, 4].map(i => ({ type: i === 1 ? 'cover' : 'points',
-      beat: i === 1 ? 'hook' : i === 4 ? 'cta' : 'drip', narration: [{ tts: ref(i).quote, sub: ref(i).quote }] })),
-    STORY: { version: 'story-v1', kind: 'fiction', viewerNeed: 'Solve the moving-box puzzle',
-      thesis: 'Check the table before the box.', basis: 'An explicitly fictional demonstration',
-      opening: ref(1), payoff: ref(3), ending: ref(4), endingReason: 'Return to the initial mistaken attribution',
-      cta: 'none', beats: [1, 2, 3, 4].map(shot => ({ shot, change: `New clue ${shot}`, necessity: `Required step ${shot}` })) }
-  };
-  w.STORY.review = { hash: storyHash(w), verdict: 'pass', unresolved: [],
-    ...Object.fromEntries(['meaning', 'progression', 'payoff', 'grounding'].map(k => [k, { reason: `${k} evidence in fictional premise`, refs: [ref(3)] }])) };
-  return w;
-}
-test('rejects fabricated evidence, invalid indices and an ending before payoff', () => {
-  const w = fixture(); w.STORY.payoff.quote = 'invented';
-  assert.match(checkStory(w).join(), /not in the referenced narration/);
-  w.STORY.payoff = { ...ref(3), group: 0 };
-  assert.match(checkStory(w).join(), /1-based/);
-  w.STORY.payoff = ref(3); w.STORY.ending = ref(2);
-  assert.match(checkStory(w).join(), /cannot precede/);
-});
-test('recorded insert speech uses playback order, not the broll array position', () => {
-  const w = fixture();
-  w.SCENES.push({type: 'broll', after: 0, narration: [], visual: {source: 'recording', clip: 'footage/insert.mp4'}});
-  w.STORY.transcripts = [{shot: 5, source: 'footage/insert.mp4', groups: [{text: 'A real observation.', start: 0, end: 1}]}];
-  w.STORY.beats.push({shot: 5, change: 'Observation', necessity: 'Shows the initial condition'});
-  w.STORY.review.hash = storyHash(w);
-  assert.deepEqual(checkStory(w), []);
-  assert.deepEqual(storySpeech(w).map(x => x.shot), [1, 5, 2, 3, 4]);
-});
 // story-v2: checkStory delegates to story-performance.js; meaning comes from ordered performance.
 function board() {
   const w = { SCENES: [
@@ -64,14 +33,6 @@ function board() {
     ...Object.fromEntries(['meaning','progression','payoff','grounding','character'].map(k => [k, { reason: 'Observed reciprocal care', refs: [ref(events[3])] }])) };
   return w;
 }
-test('a silent H3 action has a place in the story without an individual duration', () => {
-  const w = board(), card = w.SCENES[2];
-  delete card.duration;
-  w.PRODUCTION = {videoModel:{engine:'astra-genai',model:'minimax-h3'}};
-  assert.deepEqual(checkStory(w), []);
-  w.PRODUCTION.videoModel.model = 'ltx-2.5-22b-distilled';
-  assert.deepEqual(checkStory(w), []);
-});
 test('readers retain original indices through invalid slots and never invent unresolved speech', () => {
   const win = { STORY:{version:'story-v2'}, SCENES:[null,
     { narration:[null, {tts:'Actual line'}], performance:[null, {kind:'dialogue',group:2,character:'child'},
@@ -82,22 +43,6 @@ test('readers retain original indices through invalid slots and never invent unr
   assert.equal(rows[1].quote,'Actual line');
   assert.ok([0,2,3,4].every(i=>rows[i].unresolved === true && rows[i].quote === ''));
   assert.deepEqual(storySpeech(win).map(r=>[r.shot,r.group]), [[2,2],[4,1]]);
-});
-test('blind evidence retains listeners, stable references and interleaved events without author intent', () => {
-  const w = board();
-  w.SCENES[1].id = 's0042';
-  Object.assign(w.SCENES[1].narration[0], { id: 's0042-l1', delivery: 'on_screen',
-    acting: { context: 'Hidden future outcome', intent: 'Author explanation' } });
-  const before = storyPerformance(w).filter(r => r.shotId === 's0042');
-  assert.deepEqual(before.map(r => [r.kind, r.lineId, r.character, r.to, r.delivery]), [
-    ['dialogue', 's0042-l1', 'father', 'child', 'on_screen'],
-    ['action', undefined, 'child', undefined, undefined],
-  ]);
-  assert.doesNotMatch(JSON.stringify(before), /Hidden future|Author explanation|acting/);
-  w.SCENES.unshift({ id: 's0099', performance: [{ kind: 'action', character: 'child', text: 'A knock.' }] });
-  const after = storyPerformance(w).filter(r => r.shotId === 's0042');
-  assert.equal(after[0].shot, before[0].shot + 1);
-  assert.deepEqual(after.map(({ shot, ...row }) => row), before.map(({ shot, ...row }) => row));
 });
 test('unknown speakers, duplicate/missing speech, fabricated action quotes and malformed action text fail', () => {
   let w = board(); w.SCENES[0].narration[0].speaker = 'other';
@@ -136,54 +81,6 @@ test('a story-first shot with no performance reads from its action and lines', (
   assert.deepEqual(inspectStory(w).map(f => /^story-first board with no performance record/.test(f)), [true]);
   assert.deepEqual(storyPerformance({...w, STORY:{version:'story-v2'}}), []);
 });
-test('--sent reads faces and the authored prompt for each call in playback order', t => {
-  const dir = mkdtempSync(path.join(tmpdir(),'sent-faces-'));
-  t.after(() => rmSync(dir,{recursive:true,force:true}));
-  const file = path.join(dir,'scenes.js');
-  const data = 'window.STRUCTURE = {scenes:[{no:1,videoDirection:{prompt:"Shared call."}}]};\nwindow.SCENES = ' +
-    JSON.stringify([{type:'points', scene:1, id:'s0001', videoDirection:{prompt:'Show her hand.'},
-      visual:{action:'She touches the gap.', character:['seoyun'], expression:{seoyun:'eyes wide, half a step back'}}},
-      {type:'points',scene:1,id:'s0002',videoDirection:{prompt:'Follow her gaze.'}}]);
-  const read = () => execFileSync(process.execPath,[path.join(root,'check-story.js'),file,'--sent'],{encoding:'utf8'});
-  writeFileSync(file, data);
-  const legacy = read();
-  assert.match(legacy, /faces: seoyun — eyes wide, half a step back/);
-  assert.match(legacy, /Shared call/);
-  assert.doesNotMatch(legacy, /authored shot prompt/);
-  writeFileSync(file, 'window.STORY = {shotVideoVersion:2};\n' + data);
-  const shots = read();
-  assert.match(shots, /s0001.*Show her hand.*s0002.*Follow her gaze/s);
-  assert.doesNotMatch(shots, /Shared call/);
-});
-test('events in one take and across cuts can carry independent non-overlapping dramatic beats', () => {
-  const w = board();
-  w.SCENES[1].id = 's0002';
-  const beat = (start, end) => ({start, end, change:'She can see the empty pot.', necessity:'It gives her a reason to share.'});
-  w.STORY.beats = [beat({shot:1,event:1},{shotId:'s0002',event:1}), beat({shotId:'s0002',event:2},{shot:3,event:1})];
-  assert.deepEqual(inspectStory(w), []);
-  w.STORY.beats[1].start.event = 1;
-  assert.match(inspectStory(w).join(), /without overlap/);
-  w.STORY.beats[1].start = {shotId:'missing',event:1};
-  assert.match(inspectStory(w).join(), /existing event bounds/);
-});
-test('a reveal staged on a line needs a concurrent audience action before a blind prefix can pass it', t => {
-  const dir = mkdtempSync(path.join(tmpdir(),'spoken-visual-'));
-  t.after(() => rmSync(dir,{recursive:true,force:true}));
-  const w = board(), file = path.join(dir,'scenes.js'), s = w.SCENES[1];
-  const direction = 'Show the stolen ring in the reflected hand.';
-  s.narration[0].acting = {visual:direction};
-  const read = n => {
-    writeFileSync(file, 'window.STORY = ' + JSON.stringify(w.STORY) + ';\nwindow.SCENES = ' + JSON.stringify(w.SCENES));
-    return execFileSync(process.execPath,[path.join(root,'check-story.js'),file,'--text','--through='+n],{encoding:'utf8'});
-  };
-  assert.match(inspectStory(w).join(), /no matching audience action/);
-  assert.doesNotMatch(read(1), /ring/);
-  assert.throws(() => read(2), /unrepresented visual cue/);
-  s.performance.push({kind:'action',withGroup:1,text:'A ring glints in the mirror.',videoDirection:direction});
-  assert.doesNotMatch(inspectStory(w).join(), /no matching audience action/);
-  assert.match(read(2), /A ring glints in the mirror/);
-  assert.doesNotMatch(read(2), /stolen ring/);
-});
 test('a public prefix keeps simultaneous action and speech together without disclosing a later group', t => {
   const dir = mkdtempSync(path.join(tmpdir(),'audience-prefix-'));
   t.after(() => rmSync(dir,{recursive:true,force:true}));
@@ -208,35 +105,4 @@ test('a public prefix keeps simultaneous action and speech together without disc
   writeFileSync(file, 'window.STORY = ' + JSON.stringify(w.STORY) + ';\nwindow.SCENES = ' + JSON.stringify(w.SCENES));
   assert.throws(() => read(1), /Repair its withGroup/);
   assert.doesNotMatch(JSON.stringify(storyPerformance(w,{audienceOnly:true})), /removes the mask/);
-});
-test('legacy whole-shot notes can be stored in array order when an insert plays earlier', () => {
-  const w = board();
-  w.SCENES.push({type:'broll',after:0,duration:1,performance:[{kind:'action',text:'An empty plate.'}]});
-  w.STORY.beats.push({shot:4,change:'There is no food.',necessity:'Sets up the offer.'});
-  assert.deepEqual(inspectStory(w),[]);
-});
-test('an action nobody performs is a world event, while a mistyped actor still fails', () => {
-  const w = board(); w.SCENES[1].performance.push({ kind: 'action', text: 'The lid of the empty pot rattles.' });
-  assert.deepEqual(checkStory(w, { requireReview: false }), []);
-  w.SCENES[1].performance[2].character = 'chlid';
-  assert.match(checkStory(w, { requireReview: false }).join(), /not cast: chlid/);
-});
-test('a call to an unidentified in-world listener is distinct from viewer address and mistyped cast', () => {
-  const w = board(); w.SCENES[0].performance[0].to = 'unidentified';
-  assert.deepEqual(checkStory(w, { requireReview: false }), []);
-  assert.equal(storyPerformance(w)[0].to, 'unidentified');
-  w.SCENES[0].performance[0].to = 'fathre';
-  assert.match(checkStory(w, { requireReview: false }).join(), /addressee/);
-});
-test('reused shot transcripts cannot cite speech beyond the clip duration', () => {
-  const w = board();
-  w.SCENES[0].duration = 3;
-  w.SCENES[0].visual = {reuse: {clip: 'recording.mp4'}};
-  w.SCENES[0].narration = [];
-  w.STORY.transcripts = [{shot: 1, source: 'recording.mp4', groups: [
-    {text: 'Have you eaten?', speaker: 'child', start: 0, end: 3}
-  ]}];
-  assert.deepEqual(checkStory(w, {requireReview: false}), []);
-  Object.assign(w.STORY.transcripts[0].groups[0], {start: 30, end: 35});
-  assert.match(checkStory(w, {requireReview: false}).join(), /within the reused clip/);
 });

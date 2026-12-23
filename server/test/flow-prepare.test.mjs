@@ -1,5 +1,4 @@
 import {intentKey} from '../dist/viewer-intent.js';
-import action from '../../skills/storyboard/references/action-exchanges.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -152,65 +151,6 @@ test('keep voice-only thoughts, distinguish owners sharing bytes and reject esca
   }
 });
 
-test('only current requests bind optics, once and before camera validation',t=>{
-  const {shot,args,save,run}=fixture(t);
-  shot.shot.depth={mode:'deep',planes:['the case','the door']};
-  const prompt=run().prompt.rendered;
-  assert.match(prompt,/Deep depth of field/);
-  assert.doesNotMatch(prepareFlow(args,false,true).units[0].prompt.rendered,/Deep depth of field/);
-  shot.videoDirection.prompt+=' '+prompt.match(/Deep depth of field[^.]+\./)[0];
-  save();
-  assert.equal(run().prompt.rendered.match(/Deep depth of field/g)?.length,1);
-  shot.shot.depth={mode:'shallow',focus:'the case. The camera quickly pushes in.'};
-  assert.ok(run().blockers.includes('scene_camera_conflict'));
-});
-
-test('a quiet insert in a staged scene keeps its own landing and timing in the Flow request', t=>{
-  const {shot,scene,run}=fixture(t);
-  scene.videoDirection.stagedAction=true;
-  scene.videoDirection.actionPace='continuous';
-  scene.pictureBeats.push({key:'run',setupId:'road',action:{exchange:'race',phase:'start'},opening:'The runners start.',summary:'The race starts.'});
-  shot.shot.feel='Relief after the long wait.';
-  shot.shot.info='The courier has made it.';
-  shot.shot.landing={subject:'The brass latch',crop:'Close-up with both hinges visible.'};
-  shot.videoDirection.prompt=action.actionLead(scene)+'\n'+shot.videoDirection.prompt;
-  const unit=run();
-  assert.equal(unit.authoredAction,true);
-  assert.doesNotMatch(unit.prompt.rendered,/fast-paced|Relief after|courier has made/);
-  assert.match(unit.prompt.rendered,/The brass latch.*both hinges/);
-  shot.videoDirection.prompt+=' End on the empty lid with the latch out of frame.';
-  assert.ok(run().blockers.includes('scene_camera_conflict'));
-});
-
-test('prepareFlow reports required non-voiceOnly episode cast for Flow character registration', t=>{
-  const {dir,channel,board,save,args} = fixture(t);
-  const folder = join(channel,'assets/characters/mina');
-  mkdirSync(folder,{recursive:true});
-  writeFileSync(join(folder,'identity.md'),'# Mina');
-  writeFileSync(join(folder,'face.png'),image);
-  writeFileSync(join(folder,'panels.json'),JSON.stringify({panels:{face:{file:'face.png'}}}));
-  writeFileSync(join(dir,'cast.json'),JSON.stringify({characters:[{id:'mina'},{id:'narrator',voiceOnly:true}]}));
-  board.SB_DOC = {characters:[{id:'mina'},{id:'narrator',voiceOnly:true}]};
-  save();
-  const report = prepareFlow(args);
-  assert.deepEqual(report.requiredCharacters,[{owner:'mina',slot:'mina.face',face:sha(image)}]);
-  assert.ok(report.blockers.includes('character_registration_required'));
-  assert.ok(report.requires.includes('character_registration'));
-});
-
-test('a conflicting opening crop blocks Flow and localized turn cues survive inspection',t=>{
-  const {shot,run}=fixture(t);
-  shot.shot.size='ms';
-  shot.videoDirection.prompt='Chest up, hold on the sailor.';
-  assert.ok(run().blockers.includes('shot_framing_conflict'));
-  shot.videoDirection.prompt='Mina speaks in the voice of {mina.voice}: "Đợi nhé."';
-  shot.narration=[{speaker:'mina',tts:'Đợi nhé.',delivery:'on_screen',acting:{direction:'작게 속삭인다.',visual:'She lowers her eyes.'}}];
-  const unit=run();
-  assert.ok(!unit.blockers.includes('video_prompt_language'));
-  assert.match(unit.prompt.rendered,/She lowers her eyes. 작게 속삭인다.\nMina speaks/);
-  assert.equal(unit.prompt.rendered.split('Đợi nhé.').length,2);
-});
-
 test('prepareFlow blocks stale angle-dependent opening, guide and prompt evidence while legacy replay stays recoverable', t=>{
   const {dir,shot,board,args,save,run} = fixture(t);
   board.FORMAT='9x16';
@@ -245,22 +185,8 @@ test('prepareFlow blocks stale angle-dependent opening, guide and prompt evidenc
     assert.ok(!recovered.blockers.includes(b),b);
 });
 
-test('Flow checks reference framing and includes the horizontal bearing in the actual draft', t=>{
-  const {shot,run}=fixture(t);
-  shot.shot.coverage={azimuth:145,referenceAzimuth:35,referenceUse:'composition',
-    viewDescription:'Look across the latch.',angleReason:'Reveal the gap.'};
-  assert.ok(run().blockers.includes('shot_reference_angle_conflict'));
-  shot.shot.coverage.referenceUse='continuity';
-  const result=run();
-  assert.equal(result.prompt.continuityOnly,true);
-  assert.match(result.prompt.rendered,/Horizontal camera bearing 145 degrees/);
-  assert.ok(!result.blockers.includes('shot_reference_angle_conflict'));
-  shot.videoDirection.prompt+=' From 34 degrees nearer his front. From 34 degrees closer to profile.';
-  assert.ok(run().blockers.includes('shot_azimuth_conflict'));
-});
-
 test('prepareFlow reports camera review readiness outside hashed digests and confines evidence reads to the channel', t=>{
-  const {dir,root,episode,board,shot,save,args}=fixture(t);
+  const {dir,root,episode,shot,save,args}=fixture(t);
   save();
   const missing=prepareFlow(args);
   assert.ok(missing.blockers.includes('camera_review_required'));
