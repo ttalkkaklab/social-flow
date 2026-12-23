@@ -5828,9 +5828,12 @@ export function recordShotImage(args, request) {
         const { guide } = staged;
         if ([preview.start, preview.middle, preview.end, ...Object.values(preview.waypoints ?? {})].some(g => g?.sha256 === output.sha256))
             throw new Error('shot_image_proxy: save the finished image instead of the Blender reference');
-        const card = { ...shots[index], visual: { ...visual, ...staging,
-                ...(request.bystanders ? { bystanders: request.bystanders } : {}),
-                ...(!request.sceneImageRole && !request.guideFrame && args.frame === 'start' ? { props: request.props } : {}) } };
+        // A standalone waypoint writes only its guide row. Hash the visual fields
+        // that survive that write, including any inherited location on the shot.
+        const card = request.guideFrame && !request.sceneImageRole ? shots[index] :
+            { ...shots[index], visual: { ...visual, ...staging,
+                    ...(request.bystanders ? { bystanders: request.bystanders } : {}),
+                    ...(!request.sceneImageRole && !request.guideFrame && args.frame === 'start' ? { props: request.props } : {}) } };
         visual.stagedPictures = { ...visual.stagedPictures, [key]: { shotId: args.id, guide: guide.sha256,
                 fingerprint: preview.fingerprint, image: output.sha256, basis: stagedPictureBasis(card, win, key) } };
         shots[index] = { ...shots[index], visual };

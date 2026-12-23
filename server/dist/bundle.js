@@ -126337,7 +126337,7 @@ function recordShotImage(args, request2) {
     const { guide } = staged;
     if ([preview4.start, preview4.middle, preview4.end, ...Object.values(preview4.waypoints ?? {})].some((g) => g?.sha256 === output3.sha256))
       throw new Error("shot_image_proxy: save the finished image instead of the Blender reference");
-    const card = { ...shots[index2], visual: {
+    const card = request2.guideFrame && !request2.sceneImageRole ? shots[index2] : { ...shots[index2], visual: {
       ...visual,
       ...staging,
       ...request2.bystanders ? { bystanders: request2.bystanders } : {},
