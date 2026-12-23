@@ -178,7 +178,28 @@ clearly visible, and routing profile, occluded or uncertain poses to `manual_rev
 an out-of-spec frame with `shot_image {editExisting:true, fixProportion:true}` (or
 `character_proportion action:"plan_correction"` for outfit previews and external images)
 so facial identity, outfit and shot composition stay intact while only head/body scale is
-adjusted, then re-review the new version with `previousImageSha256`. The saved spatial frame, matching location view or built set supplies the composition reference.
+adjusted, then re-review the new version with `previousImageSha256`.
+
+Clothing follows the selected video. When a clip is selected and later shots keep the same
+clothes, register a frame of each visible person with `character_proportion
+action:"approve_outfit_frame"`: the first call extracts it, you open it, and the second call
+registers its SHA-256. `shot_image` then attaches it after the staging guide as the only source
+of that person's clothing. The sheet gives the face and build, and the guide gives position and
+framing. On `outfit_frame_missing`, approve a frame for the named person or state what they wear
+in the prompt, because their sheet clothes can enter the picture. On `outfit_frame_stale`, approve
+a frame from the clip selected now. After generation, open the picture beside the frame and give
+one `outfitObservations` row for each part the frame shows, and one for `layers`. Look at every
+other person for an added garment too, and record it as a `layers` mismatch even when that person
+has no frame. Describe what is visible and never estimate body sizes.
+Correct drift with `shot_image {editExisting:true, fixOutfit:true}`. It changes the parts the
+review found different and keeps the other people, the pose and the framing.
+
+For a picture made directly in Google Flow, `character_proportion action:"outfit_frames"` lists
+what to attach for each person and why. Read the attachments back in the editor and pass them as
+`attachments` in the review. An import without that list, or without the outfit frame, waits for a
+person's comparison.
+
+The saved spatial frame, matching location view or built set supplies the composition reference.
 Use a [reviewed whole site](../storyboard/references/whole-location-sets.md) even for a single picture shot.
 Check the pinned zone and its own panels. On a set the shot's composition guide is Image 1 and the real place picture Image 2. After the
 picture is recorded, open its overlay (`visual.locationFrame.check.overlay`): each guide

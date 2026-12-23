@@ -22,6 +22,7 @@ export interface ImageReference { scope?: string; character?: string; resolvedPa
 export const characterPanels = () => load(fileURLToPath(new URL('../../skills/channel/references/character-panels.js', import.meta.url))) as {
   panelRegistration(file: string): { folder: string; view: string; wardrobe?: string } | undefined;
   canonicalReferences(boardDir: string, shotId: string, ids: string[], use: string, options?: { combined?: boolean; shot?: unknown; maxPictures?: number }): ImageReference[];
+  panelPurpose(id: string, view: string, fitting: boolean): string;
   sheetPanels(boardDir: string, ids: string[], views?: Map<string, string[]>): Map<string, Record<string, string>>;
   incompleteSheets(boardDir: string, ids?: string[]): SheetGap[];
   acceptIncompleteSheets(boardDir: string, rows: SheetGap[]): void;

@@ -8536,7 +8536,7 @@ var init_multipart_parser = __esm({
 
 // node_modules/node-fetch/src/body.js
 import Stream, { PassThrough } from "node:stream";
-import { types, deprecate, promisify as promisify2 } from "node:util";
+import { types, deprecate, promisify as promisify3 } from "node:util";
 import { Buffer as Buffer2 } from "node:buffer";
 async function consumeBody(data) {
   if (data[INTERNALS].disturbed) {
@@ -8590,7 +8590,7 @@ var init_body = __esm({
     init_fetch_error();
     init_base();
     init_is();
-    pipeline = promisify2(Stream.pipeline);
+    pipeline = promisify3(Stream.pipeline);
     INTERNALS = /* @__PURE__ */ Symbol("Body internals");
     Body = class {
       constructor(body, {
@@ -51426,7 +51426,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 var dispatch = new AsyncLocalStorage();
 
 // src/character-proportion.ts
-import { createRequire as createRequire11 } from "node:module";
+import { createRequire as createRequire12 } from "node:module";
 
 // src/image-media.ts
 import { createHash as createHash2 } from "node:crypto";
@@ -51486,10 +51486,45 @@ function verifyImageFile(file2) {
   return metadata;
 }
 
+// src/video-review.ts
+import { createRequire as createRequire10 } from "node:module";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+import { fileURLToPath } from "node:url";
+async function refreshUpscaledReview(source2, verification = []) {
+  const helper2 = fileURLToPath(new URL("../../skills/storyboard/references/scene-delivery.js", import.meta.url));
+  try {
+    const { stdout } = await promisify(execFile)(process.execPath, [helper2, source2, ...verification]);
+    return { boards: JSON.parse(stdout) };
+  } catch (error) {
+    return { warning: "The upscale is saved. Storyboard delivery refresh failed: " + (error instanceof Error ? error.message : String(error)) };
+  }
+}
+var review = () => createRequire10(import.meta.url)("../../skills/storyboard/references/video-production.js");
+function refreshVideoReview(episode) {
+  try {
+    review().write(episode);
+  } catch {
+    process.stderr.write("Video review export needs a refresh; request receipts remain authoritative.\n");
+  }
+}
+
+// src/outfit-frames.ts
+var GARMENT_ASPECTS = ["neckline", "straps_or_sleeves", "layers", "fit", "length", "color_and_fabric"];
+var SILHOUETTE_ASPECTS = ["shoulders", "chest", "waist", "hips", "limbs"];
+var OUTFIT_ASPECTS = [...GARMENT_ASPECTS, ...SILHOUETTE_ASPECTS];
+var MEASUREMENT = /\d\s*(?:cm|mm|kg|lbs?|inch(?:es)?|["″]|cups?\b|센티|인치|킬로|컵)|\b\d{2}[- ]?[A-H]\b/i;
+var visibleWords = external_exports.string().trim().min(3).max(300).refine((words2) => !MEASUREMENT.test(words2), "outfit_measurement_refused: describe what is visible, without body sizes or units");
+var outfitObservationSchema = external_exports.object({
+  aspect: external_exports.enum(OUTFIT_ASPECTS),
+  state: external_exports.enum(["match", "mismatch", "not_visible"]),
+  observed: visibleWords
+}).strict();
+
 // src/scenes-vm.ts
 import vm from "node:vm";
-import { createRequire as createRequire10 } from "node:module";
-var loadSceneRuntime = createRequire10(import.meta.url);
+import { createRequire as createRequire11 } from "node:module";
+var loadSceneRuntime = createRequire11(import.meta.url);
 var SCENES_VM_POLICY = Object.freeze({
   timeoutMs: 5e3,
   codeGeneration: Object.freeze({ strings: false, wasm: false })
@@ -51541,7 +51576,7 @@ function evaluateWindowScript(source2, options = {}) {
 }
 
 // src/character-proportion.ts
-var load8 = createRequire11(import.meta.url);
+var load8 = createRequire12(import.meta.url);
 var FRAMINGS = [
   "full_body",
   "three_quarter_body",
@@ -51672,8 +51707,18 @@ var characterObservationSchema = external_exports.object({
   confidence: external_exports.number().finite().min(0).max(1).optional(),
   landmarks: landmarksSchema.optional(),
   measurements: directMetricsSchema.optional(),
-  autoProbe: external_exports.boolean().optional().describe("Only for single-subject plain-background studio images")
+  autoProbe: external_exports.boolean().optional().describe("Only for single-subject plain-background studio images"),
+  outfitObservations: external_exports.array(outfitObservationSchema).min(1).max(OUTFIT_ASPECTS.length).optional()
 }).strict();
+var ATTACHMENT_ROLES = ["staging", "identity", "build", "wardrobe", "prop", "place", "style"];
+var attachmentSchema = external_exports.object({
+  file: external_exports.string().min(1),
+  role: external_exports.enum(ATTACHMENT_ROLES),
+  characterId: external_exports.string().regex(SLUG_RE).optional()
+}).strict().refine(
+  (row) => row.characterId || !["identity", "build", "wardrobe"].includes(row.role),
+  "attachment_owner_required: name the character an identity, build or wardrobe picture belongs to"
+);
 var reviewProportionSchema = external_exports.object({
   action: external_exports.literal("review"),
   channelDir: external_exports.string().min(1).describe("Channel directory containing assets/characters/<id>/"),
@@ -51689,6 +51734,7 @@ var reviewProportionSchema = external_exports.object({
   }).strict().optional(),
   previousImageSha256: external_exports.string().regex(SHA256_RE).optional().describe("SHA-256 of the prior rejected/failed candidate when re-reviewing after proportion correction"),
   supersedePriorReview: external_exports.boolean().optional().describe("Explicitly supersede an existing failed/rejected review on the exact same imageSha256 (e.g. after updating the baseline); cannot downgrade a prior failure to not_applicable"),
+  attachments: external_exports.array(attachmentSchema).max(20).optional().describe("Pictures seen attached to the actual request, for google_flow and external_import"),
   characters: external_exports.array(characterObservationSchema).min(1).max(8)
 }).strict();
 var storedReceiptSchema = external_exports.object({
@@ -51721,8 +51767,17 @@ var storedReceiptSchema = external_exports.object({
     comparisons: external_exports.array(external_exports.record(external_exports.unknown())),
     skippedMetrics: external_exports.array(external_exports.object({ metric: external_exports.string(), reason: external_exports.string() })),
     reasons: external_exports.array(external_exports.string()),
-    recommendedCorrection: external_exports.record(external_exports.unknown()).optional()
+    recommendedCorrection: external_exports.record(external_exports.unknown()).optional(),
+    outfitComparison: external_exports.object({
+      frameId: external_exports.string(),
+      frameSha256: external_exports.string().regex(SHA256_RE),
+      frameFile: external_exports.string(),
+      observations: external_exports.array(outfitObservationSchema),
+      mismatches: external_exports.array(external_exports.enum(OUTFIT_ASPECTS)),
+      manual: external_exports.array(external_exports.string())
+    }).strict().optional()
   })).min(1),
+  attachments: external_exports.array(external_exports.record(external_exports.unknown())).optional(),
   verdict: external_exports.enum(["pass", "fail", "manual_review"]),
   promotionAllowed: external_exports.boolean(),
   previousImageSha256: external_exports.string().regex(SHA256_RE).optional(),
@@ -51762,6 +51817,35 @@ var checkGateSchema = external_exports.object({
   imagePath: external_exports.string().min(1).optional(),
   characterIds: external_exports.array(external_exports.string().regex(SLUG_RE)).optional()
 }).strict();
+var frameId = external_exports.string().min(1).max(200);
+var approveOutfitSchema = external_exports.object({
+  action: external_exports.literal("approve_outfit_frame"),
+  episodeDir: external_exports.string().min(1),
+  shotId: external_exports.string().trim().min(1),
+  characterId: external_exports.string().regex(SLUG_RE),
+  atSeconds: external_exports.number().finite().nonnegative(),
+  viewpoint: external_exports.enum(VIEWPOINTS),
+  framing: external_exports.enum(FRAMINGS),
+  posture: external_exports.enum(POSTURES),
+  shows: external_exports.object(Object.fromEntries(OUTFIT_ASPECTS.map((aspect3) => [aspect3, visibleWords.optional()]))).strict(),
+  frameSha256: external_exports.string().regex(SHA256_RE).optional(),
+  approvedBy: external_exports.string().trim().min(1).max(200).optional(),
+  from: external_exports.string().trim().min(1).optional(),
+  through: external_exports.string().trim().min(1).optional()
+}).strict();
+var outfitFramesSchema = external_exports.object({
+  action: external_exports.literal("outfit_frames"),
+  episodeDir: external_exports.string().min(1),
+  shotId: external_exports.string().trim().min(1),
+  framing: external_exports.enum(FRAMINGS).optional(),
+  viewpoint: external_exports.enum(VIEWPOINTS).optional()
+}).strict();
+var retireOutfitSchema = external_exports.object({
+  action: external_exports.literal("retire_outfit_frame"),
+  episodeDir: external_exports.string().min(1),
+  frameId,
+  rationale: external_exports.string().trim().min(5).max(2e3)
+}).strict();
 var characterProportionSchema = external_exports.discriminatedUnion("action", [
   registerBaselineSchema,
   inspectBaselineSchema,
@@ -51769,7 +51853,10 @@ var characterProportionSchema = external_exports.discriminatedUnion("action", [
   reviewProportionSchema,
   resolveManualReviewSchema,
   planCorrectionSchema,
-  checkGateSchema
+  checkGateSchema,
+  approveOutfitSchema,
+  outfitFramesSchema,
+  retireOutfitSchema
 ]);
 
 // src/h3-scene.ts
@@ -51928,7 +52015,7 @@ var sceneValidationSchema = external_exports.object({
 });
 
 // src/scene-camera-review.ts
-import { createRequire as createRequire13 } from "node:module";
+import { createRequire as createRequire14 } from "node:module";
 
 // src/opening-review.ts
 import * as nodeModule2 from "node:module";
@@ -52075,7 +52162,7 @@ var effectFields = {
 };
 
 // src/scene-camera-review.ts
-var load10 = createRequire13(import.meta.url);
+var load10 = createRequire14(import.meta.url);
 var text2 = external_exports.string().trim().min(1);
 var conflictResolution = external_exports.object({
   code: text2.describe("Exact conflict code from packet.unresolvedConflicts on this shot."),
@@ -52526,10 +52613,10 @@ import { createHash as createHash3 } from "node:crypto";
 import { readFileSync as readFileSync7, statSync as statSync5 } from "node:fs";
 
 // src/video-probe.ts
-import { execFile } from "node:child_process";
-import { promisify } from "node:util";
+import { execFile as execFile2 } from "node:child_process";
+import { promisify as promisify2 } from "node:util";
 import * as path4 from "node:path";
-var runProbe = promisify(execFile);
+var runProbe = promisify2(execFile2);
 function parseRationalFps(rate) {
   if (!rate || !/^\d+\/\d+$/.test(rate)) return null;
   const [num2, den] = rate.split("/").map(Number);
@@ -57142,29 +57229,6 @@ var seedanceReferenceSchema = external_exports.object({
   }
 }).transform((data) => ({ ...data, durationSeconds: data.durationSeconds ?? (data.omniReferenceTaskType === "edit" ? -1 : DEFAULT_SEEDANCE_DURATION) }));
 
-// src/video-review.ts
-import { createRequire as createRequire14 } from "node:module";
-import { execFile as execFile2 } from "node:child_process";
-import { promisify as promisify3 } from "node:util";
-import { fileURLToPath } from "node:url";
-async function refreshUpscaledReview(source2, verification = []) {
-  const helper2 = fileURLToPath(new URL("../../skills/storyboard/references/scene-delivery.js", import.meta.url));
-  try {
-    const { stdout } = await promisify3(execFile2)(process.execPath, [helper2, source2, ...verification]);
-    return { boards: JSON.parse(stdout) };
-  } catch (error) {
-    return { warning: "The upscale is saved. Storyboard delivery refresh failed: " + (error instanceof Error ? error.message : String(error)) };
-  }
-}
-var review = () => createRequire14(import.meta.url)("../../skills/storyboard/references/video-production.js");
-function refreshVideoReview(episode) {
-  try {
-    review().write(episode);
-  } catch {
-    process.stderr.write("Video review export needs a refresh; request receipts remain authoritative.\n");
-  }
-}
-
 // src/astra-video-client.ts
 import { createHash as createHash8, randomInt, randomUUID as randomUUID4 } from "node:crypto";
 import * as fs6 from "node:fs";
@@ -61350,6 +61414,8 @@ var shotImageSchema = external_exports.object({
   usedReferenceImages: external_exports.array(nonEmpty2).optional().describe("On host completion, report the ordered file paths attached to the actual host image call"),
   matchShot: nonEmpty2.optional().describe("For a new Codex v2 picture, match the cast and wardrobe in the last guide of this earlier shot ID. The current guide still sets framing and action."),
   faceCharacter: nonEmpty2.optional().describe("With editExisting, restore this visible character from their registered face panel while keeping the scene wardrobe"),
+  fixOutfit: external_exports.boolean().optional().describe("With editExisting, correct only the clothing or visible build that the saved review found different from the approved outfit frame. Other people and the framing stay"),
+  outfitCharacters: external_exports.array(nonEmpty2).min(1).max(4).optional().describe("With fixOutfit, visible cast IDs to correct; defaults to everyone the saved review found different"),
   fixProportion: external_exports.boolean().optional().describe("With editExisting, adjust out-of-spec character head-to-body or head-to-shoulder proportions against each target character's approved proportion baseline and face panel while preserving facial identity, outfit and shot composition"),
   proportionCharacters: external_exports.array(nonEmpty2).min(1).max(4).optional().describe("With fixProportion, visible cast IDs to rescale; defaults to all out-of-spec/rejected characters from the saved proportion review, or the visible cast"),
   editExisting: external_exports.boolean().optional().describe("Edit the saved frame in place conceptually, saving a new version; prompt describes only the change"),
