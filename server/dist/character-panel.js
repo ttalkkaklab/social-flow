@@ -17,12 +17,12 @@ export const characterPanelSchema = z.object({
     action: z.enum(['generate', 'plan', 'select']).default('generate'), openai: openaiFrameOptions.optional(),
     planId: z.string().regex(/^[a-f0-9]{64}$/).optional(), index: z.number().int().min(0).max(9).optional(),
     identityPath: z.string().min(1).describe('<channel>/assets/characters/<id>/identity.md'),
-    view: z.enum(['face', 'front', 'back']),
+    view: z.enum(['face', 'front', 'side', 'back']),
     imageSize: z.enum(IMAGE_TIERS).optional(),
     size: z.string().regex(/^[1-9]\d{2,4}x[1-9]\d{2,4}$/).optional(),
-    wardrobe: z.enum(['fitting', 'character']).optional().describe('Body panels only. Use character for an integral or explicitly requested costume. The back matches its registered front by default.'),
+    wardrobe: z.enum(['fitting', 'character']).optional().describe('Body panels only. Use character for an integral or explicitly requested costume. The side and back match their registered front by default.'),
     references: z.array(z.string().min(1)).max(4).optional()
-        .describe('Pictures to edit from, in order; default: none for face, the face panel for front, the front panel for back'),
+        .describe('Pictures to edit from, in order; default: none for face, the face panel for front, the front panel for side and back'),
     negativePrompt: z.string().trim().min(1).max(1000).optional()
         .describe('Extra things to keep out, added to the view\'s default negative prompt, e.g. beard'),
     reserveUsd: z.number().finite().nonnegative().optional(),
@@ -31,13 +31,15 @@ export const characterPanelSchema = z.object({
 const FRAMING = {
     face: { size: [1024, 1024], text: 'Head-only identity portrait, front facing, neutral expression, complete hair, ears and chin visible, head filling 70 percent of image height with plain background around it. No shoulders, torso or clothing.' },
     front: { size: [1024, 1536], text: 'Headless front mannequin, neck to feet, square to camera. Neutral stance, arms slightly clear of the waist. Subject fills 85 percent of frame height.' },
+    side: { size: [1024, 1536], text: 'Turn this headless mannequin 90 degrees. Exact side profile from neck to feet, chest and toes pointing to the left edge of the frame, same build, stance and scale as the front. Near arm slightly back so the chest, waist and hip outline stays visible. Subject fills 85 percent of frame height.' },
     back: { size: [1024, 1536], text: 'Turn this headless mannequin around 180 degrees. Direct rear view from neck to heels, same build, stance and scale as the front. Asymmetric details switch sides in the image. Subject fills 85 percent of frame height.' },
 };
 // The body panels are edited from the face panel, which pulls a head back in unless the head is ruled out.
-// The back is edited from the front alone with a turn-around instruction: a face reference brings the head back,
-// and "keep this character" keeps the front's pose, so its negative also rules out what only the front shows.
+// The side and back are edited from the front alone with a turn-around instruction: a face reference brings the head back,
+// and "keep this character" keeps the front's pose, so their negatives also rule out what only the front shows.
 const BODY = 'head, face, hair, ears, tusks, helmet, text, watermark, collage, multiple views, border';
 const NEGATIVE = { face: 'shoulders, torso, clothing, shirt, text, watermark, collage, multiple views, border', front: BODY,
+    side: `front view, back view, three-quarter view, toes facing camera, ${BODY}`,
     back: `front view, chest, belt buckle, palms facing camera, toes facing camera, ${BODY}` };
 // ponytail: only the GenAI gateway's 800-character prompt cap is known here; add others when an adapter declares one.
 const PROMPT_LIMIT = { 'astra-genai': 800 };
@@ -71,7 +73,7 @@ export function characterPanelRequest(raw) {
     const style = preset && STYLES[preset] ? STYLES[preset].prompt : '';
     // A rear view uses the registered front's wardrobe even when drawn from text or custom references.
     const words = sheetPanelPrompt(character, args.view, args.wardrobe, panels.front);
-    const compose = () => [references.length && args.view !== 'back' ? 'Keep this exact character from the reference images.' : '', FRAMING[args.view].text,
+    const compose = () => [references.length && !['side', 'back'].includes(args.view) ? 'Keep this exact character from the reference images.' : '', FRAMING[args.view].text,
         `Character: ${words.text.replace(/[.]$/, '')}.`, style, 'Soft even studio lighting, plain neutral grey background. One view only. No text, watermark, collage or border.'].filter(Boolean).join(' ');
     // Never drop identity or style to fit a transport limit. Report it before submission.
     const { engine } = readImageContext(workspace, `${id}-${args.view}`).selection;

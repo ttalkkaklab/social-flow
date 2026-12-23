@@ -318,17 +318,18 @@ function catalogNotes(dir) {
   return notes;
 }
 
-// Panel order — face, then front, then back, which is the order the reference set is handed
+// Panel order — face, then front, then side, then back, which is the order the reference set is handed
 // to a generation call (video-model-selection §The character panels) and the order a person reads a model sheet.
 // Naming is not uniform across channels, so the rank is read off the filename: anything
-// carrying face/head is the face, anything carrying back/rear is the rear, everything else
+// carrying face/head is the face, side is the side, anything carrying back/rear is the rear, everything else
 // (body, front, front-body, real, three-quarter) is a front view. Within one rank the
 // shorter name wins, because a variant earns its length from a suffix — head-closeup.png
 // comes before head-closeup-pre-led.png, so a card shows the canonical panel, not an old take.
 function panelRank(file) {
   const n = file.toLowerCase();
   if (/(^|[^a-z])(face|head)([^a-z]|$)/.test(n)) return 0;
-  if (/(^|[^a-z])(back|rear)([^a-z]|$)/.test(n)) return 2;
+  if (/(^|[^a-z])(back|rear)([^a-z]|$)/.test(n)) return 3;
+  if (/(^|[^a-z])side([^a-z]|$)/.test(n)) return 2;
   return 1;
 }
 

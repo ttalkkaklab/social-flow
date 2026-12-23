@@ -23,7 +23,10 @@ export const characterPanels = () => load(fileURLToPath(new URL('../../skills/ch
   panelRegistration(file: string): { folder: string; view: string; wardrobe?: string } | undefined;
   canonicalReferences(boardDir: string, shotId: string, ids: string[], use: string, options?: { combined?: boolean; shot?: unknown; maxPictures?: number }): ImageReference[];
   sheetPanels(boardDir: string, ids: string[], views?: Map<string, string[]>): Map<string, Record<string, string>>;
+  incompleteSheets(boardDir: string, ids?: string[]): SheetGap[];
+  acceptIncompleteSheets(boardDir: string, rows: SheetGap[]): void;
 };
+interface SheetGap { character: string; missing: string[]; required: string[]; accepted: boolean }
 export interface ImageBinding extends ImageMetadata {
   id: string; path: string; role: string; use: string; purpose: string; submitted: boolean; preserve?: string[]; avoid?: string[];
 }

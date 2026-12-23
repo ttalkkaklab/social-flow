@@ -6,7 +6,7 @@
 
 - [Paired H3 camera setups (2026-12-13)](#paired-h3-camera-setups-2026-12-13)
 - [Continuous shots and ordered references (owner directive, 2026-12-13)](#continuous-shots-and-ordered-references-owner-directive-2026-12-13)
-- [Shot character references (user directive, 2026-12-12)](#shot-character-references-user-directive-2026-12-12)
+- [Shot character references (user directive, 2026-12-23)](#shot-character-references-user-directive-2026-12-23)
 - [Shot video: one shot, one camera, one call (user directive, 2026-12-11)](#shot-video-one-shot-one-camera-one-call-user-directive-2026-12-11)
 - [Action exchanges (user directive, 2026-12-10)](#action-exchanges-user-directive-2026-12-10)
 - [Blender animatic after shot direction (owner directive, 2026-12-09; stills for held cameras 2026-12-09)](#blender-animatic-after-shot-direction-owner-directive-2026-12-09-stills-for-held-cameras-2026-12-09)
@@ -45,12 +45,13 @@ and word. A reply, sentence, action phase or continuous reframe alone never forc
 Earlier sentence, speaker, camera-row and per-phase card rules below describe older formats.
 Keep existing boards and takes on their saved version.
 
-## Shot character references (user directive, 2026-12-12)
+## Shot character references (user directive, 2026-12-23)
 
-Keep the storyboard face thumbnails and still-image workflow. For video calls send each selected
-principal's original face first, even on a rear view or an insert that names its owner.
-Keep any face outside the authored crop out of the shot. Add the face, front and back sheet for
-ordinary shots and turns, or the original back for a fixed rear view when capacity permits.
+Keep the storyboard face thumbnails and still-image workflow. For video calls on every model send
+each selected principal as one sheet: face close-up, front, side and back in a single picture. Use the
+same sheet for close-ups, rear views, turns and inserts, and keep any face outside the authored crop
+out of the shot. A sheet without a side panel holds the other three views. Send the face alone only
+when a body panel is missing.
 Reserve slots for speakers and then visible leads. Keep the start picture and report omissions.
 Respect selected originals, first-frame-only contracts and Seedance approval for each exact portrait.
 See [video routing](../../skills/_shared/video-routing.md#shot-character-references).

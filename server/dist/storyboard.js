@@ -4645,6 +4645,7 @@ export const shotImageSchema = z.object({
     bystanders: z.array(nonEmpty).refine(ids => new Set(ids).size === ids.length, 'List each person once').optional()
         .describe('Additional visible cast IDs for this opening image only; each contributes their sheet to image composition.'),
     props: z.array(nonEmpty).optional().describe('SB_DOC.props ids seen in the frame; an earlier call\'s choice stays when omitted'),
+    acceptIncompleteSheets: z.array(nonEmpty).min(1).optional().describe('Cast IDs whose sheet lacks the side view and which the user chose to draw as they are'),
     imageSize: z.enum(IMAGE_TIERS).optional(),
     size: z.string().regex(/^[1-9]\d{2,4}x[1-9]\d{2,4}$/).optional().describe('Output WIDTHxHEIGHT; default 1536x864 for 16:9, 864x1536 for 9:16. Fixed-size GPT models keep their supported preset with a framing warning.'),
     reserveUsd: z.number().finite().nonnegative().optional(),
@@ -5034,6 +5035,33 @@ function resolveMomentImage(args) {
     if (guide < 0 || args.guideFrame && args.guideFrame !== guide + 1)
         throw new Error('shot_image_guide_missing: select the planned guide for ' + moment.id);
     return { ...args, guideFrame: guide === 0 ? undefined : guide + 1 };
+}
+/** Ask the user before drawing from a sheet that lacks a view. An answer to continue holds for the episode. */
+export function requireSheetDecision(args) {
+    if (args.editExisting)
+        return;
+    const { win } = readOutline(args.path);
+    const card = win.SCENES?.find(shot => shot.id === args.id);
+    if (!card)
+        return;
+    const boardDir = dirname(scenesPath(args.path)), panels = characterPanels();
+    const drawn = new Set([...contract().castOf(card) ?? [], ...args.bystanders ?? bystandersOf(card)]);
+    const wanted = args.acceptIncompleteSheets ?? [];
+    const accepted = panels.incompleteSheets(boardDir, wanted).filter(row => !row.required.length);
+    if (accepted.length)
+        panels.acceptIncompleteSheets(boardDir, accepted);
+    const open = (ids) => panels.incompleteSheets(boardDir, ids).filter(row => !row.accepted);
+    const blocking = open([...drawn]);
+    if (!blocking.length)
+        return;
+    // One question covers the episode, so the next shot does not ask about the next person.
+    const ask = [...blocking, ...open().filter(row => !drawn.has(row.character))];
+    const optional = ask.filter(row => !row.required.length).map(row => row.character);
+    const stuck = blocking.filter(row => row.required.length).map(row => row.character);
+    throw new Error('character_sheet_incomplete: ' + ask.map(row => row.character + ' has no ' + row.missing.join(', ') + ' panel').join('; ') +
+        '. Ask the user once whether to complete these sheets first with character_panel.' +
+        (optional.length ? ' If the user chooses to continue without the side view, repeat this call with acceptIncompleteSheets: ' + JSON.stringify(optional) + '.' : '') +
+        (stuck.length ? ' A picture of ' + stuck.join(', ') + ' cannot be drawn without the face, front and back.' : ''));
 }
 export function shotImageRequest(args) {
     args = resolveMomentImage(args);

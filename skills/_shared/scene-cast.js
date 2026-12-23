@@ -576,6 +576,7 @@ function projectShotSheets(cards, scene, board, boardDir, selection, preview, na
   const faces = Math.min((limits?.people ?? slots) - unseen, Math.max(1, available - unseen));
   const budget = engine === 'veo' ? 1 : Math.max(0, Math.min(hostedPrincipalLimit(engine), faces));
   const requiredGuides = new Set(guides.filter(file => !compositions.includes(file))).size;
+  // A user-selected portrait replaces the sheet, so its body panel needs a slot of its own.
   let extra = Math.max(0, Math.min(limits?.people ?? slots, available - requiredGuides) - unseen - Math.min(budget,cast.length));
   for (const [index,id] of cast.entries()) {
     if (index >= budget) {
@@ -619,7 +620,7 @@ function projectShotSheets(cards, scene, board, boardDir, selection, preview, na
     });
     const identityOnly = !appearances.length && (cropped.includes(id) || outside.has(id) || named.has(id));
     const pictures = canonicalReferences(boardDir, key, [id], 'video', {shot:appearances.length ? appearances : cards,
-      identityOnly, maxPictures:extra && !alternate ? 2 : 1, preview});
+      identityOnly, faceOnly:alternate, preview});
     if (alternate) {
       // A sheet would reintroduce the default portrait. Pair the user's
       // selection only with the requested body panel from the same owner.
@@ -657,26 +658,27 @@ function projectShotSheets(cards, scene, board, boardDir, selection, preview, na
         !/-(face|front|back|sheet)$/.test(item.id)).map(item => item.purpose);
       return {...ref, ...constraints, purpose:[ref.purpose,...custom].join(' ')};
     });
-    // Keep selected originals in the same ordering as generated faces. Fill existing
+    // Keep selected originals in the same ordering as generated sheets. Fill existing
     // person slots first so authored prop numbers survive an extra view.
     const person = ref => ref.use !== 'image' && personRoles.has(ref.role);
     const rank = ref => {
       const index = cast.indexOf(ownerOf(ref,card,cast));
-      const body = ref.role === 'outfit' || /-(sheet|front|back)$/.test(ref.id);
+      const body = ref.role === 'outfit' || /-(front|back)$/.test(ref.id);
       return (body ? cast.length + 1 : 0) + (index < 0 ? cast.length : index);
     };
     const ordered = [...current, ...authored.filter(ref => person(ref) && keep(ref))].sort((a,b) => rank(a) - rank(b));
     const references = authored.flatMap(ref => person(ref) ? ordered.splice(0,1) : [ref]);
     references.push(...ordered);
     const contracts = (visual.characterInputs ?? []).filter(person => !replaced.has(person.character));
-    for (const face of current.filter(ref => ref.id.endsWith('-face'))) {
-      const person = (visual.characterInputs ?? []).find(input => input.character === face.character);
+    for (const picture of current.filter(ref => /-(face|sheet)$/.test(ref.id))) {
+      const person = (visual.characterInputs ?? []).find(input => input.character === picture.character);
       if (!person && !seedance) continue;
-      const body = current.find(ref => ref.character === face.character && ref !== face);
-      contracts.push({character:face.character,face:{path:face.path},
+      const face = picture.id.endsWith('-face') ? picture : undefined;
+      const body = face ? current.find(ref => ref.character === face.character && ref !== face) : picture;
+      contracts.push({character:picture.character,...(face ? {face:{path:face.path}} : {}),
         ...(person?.visibility ? {visibility:person.visibility} : {}),
         ...(body ? {bodyPath:body.path,bodyView:body.id.split('-').at(-1)} : {}),
-        voiceRequired:person?.voiceRequired ?? lines.some(line => line.speaker === face.character && line.delivery !== 'voiceover')});
+        voiceRequired:person?.voiceRequired ?? lines.some(line => line.speaker === picture.character && line.delivery !== 'voiceover')});
     }
     const positions = rows => rows?.map(row => ({...row,images:references.filter(ref => ref.use !== 'image')
       .flatMap((ref,i) => ref.character === row.character ? [i+1] : [])}));

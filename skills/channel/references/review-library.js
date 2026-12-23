@@ -17,8 +17,8 @@ const t = (ko, en) => `<span data-ko="${esc(ko)}" data-en="${esc(en)}">${esc(ko)
 const rel = (from, to) => path.relative(path.dirname(from), to).split(path.sep).map(part => encodeURIComponent(part)).join('/') || './';
 const { GROUPS, identityCharacter, identityErrors, headsTall } = require('../../_shared/character-identity.js');
 const { inspectPanels, boardPanelFindings } = require('./character-panels.js');
-const label = { front: ['머리 없는 앞면', 'Headless front'], back: ['머리 없는 뒷면', 'Headless back'], face: ['얼굴 클로즈업', 'Face close-up'] };
-const short = { front: ['앞면', 'Front'], back: ['후면', 'Back'], face: ['얼굴', 'Face'] };
+const label = { front: ['머리 없는 앞면', 'Headless front'], side: ['머리 없는 측면', 'Headless side'], back: ['머리 없는 뒷면', 'Headless back'], face: ['얼굴 클로즈업', 'Face close-up'] };
+const short = { front: ['앞면', 'Front'], side: ['측면', 'Side'], back: ['후면', 'Back'], face: ['얼굴', 'Face'] };
 const BASIC_PHYSICAL = ['heightCm', 'weightKg'];
 // The specification cards: these groups only, some in part; identity.md keeps the rest.
 const SHEET_GROUPS = ['personality', 'speech', 'story', 'continuity'];
@@ -66,6 +66,7 @@ function panels(character) {
   const files = character.images.map(im => im.file);
   return {
     front: files.find(f => /^(body|front|front-body|real)\.(png|jpe?g|webp)$/i.test(f)),
+    side: files.find(f => /^side\.(png|jpe?g|webp)$/i.test(f)),
     back: files.find(f => /^(back|rear)\.(png|jpe?g|webp)$/i.test(f)),
     face: files.find(f => /^(face|head|head-closeup)\.(png|jpe?g|webp)$/i.test(f)),
   };
@@ -362,7 +363,7 @@ function exportChannel(channelDirectory, { check = false, onlyBoard, onlyCharact
     if (characterIdentity) { role = characterIdentity.identity.role.value || role; appearance = characterIdentity.physical.appearance?.value || appearance; }
     let body = `<article class="character-sheet"><a class="review-crumb" href="../index.html">${t('캐릭터 시트 목록', 'Character sheets')}</a>`;
     // Photos on the left; the identity group ("기본 설정") reads on the right.
-    const keys = ['face', 'front', 'back'].filter(key => slots[key]);
+    const keys = ['face', 'front', 'side', 'back'].filter(key => slots[key]);
     // "기본 설정": the identity group plus height and weight, beside the photos.
     const [, groupKo, groupEn, identityFields] = GROUPS[0];
     const basicFields = [...identityFields.map(f => ['identity', ...f]), ...GROUPS.find(([g]) => g === 'physical')[3].filter(([key]) => BASIC_PHYSICAL.includes(key)).map(f => ['physical', ...f])];

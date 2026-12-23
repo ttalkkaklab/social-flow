@@ -887,7 +887,7 @@ the required `style.world` is the fallback.
 New generated shots declare `visual.frames` and `visual.references` (an empty array
 means no extra conditioning). Keep the number of images tied to visible requirements,
 not the model's maximum slot count. MSR (`astra_genai_msr`, `frames.mode:"reference"`) defaults to
-[faces first, then additional views](../../_shared/video-routing.md#shot-character-references) with
+[one sheet per character](../../_shared/video-routing.md#shot-character-references) with
 `use:"video"` or `"both"`, and the shot's start image rides in the background slot while
 the plain place picture stays `use:"image"` (user directive 2026-10-31;
 [GenAI MSR](../../_shared/astra-genai.md#msr-and-v2-video)). `shot_image` writes these
@@ -2221,7 +2221,7 @@ is scoped** — one reference alone has nothing to leak into.
 
 On a story-first board the id must be a `storyboard/cast.json` member, and its references are
 the sheet panels its `panels.json` registers: one character sends face, front and back; two send
-each face, then each front for `shot_image` (`video-model-selection.md` §The character panels). GenAI video uses at most two pictures for the entire scene — the storyboard says **who is on screen**, not which panel. An older
+each face, then each front for `shot_image`, while a video call sends one sheet per character (`video-model-selection.md` §The character panels). GenAI video uses at most two pictures for the entire scene — the storyboard says **who is on screen**, not which panel. An older
 board without a cast resolves the id against `PRODUCTION.cast` first, then the channel panels
 (`resolve-asset.py <channel dir> character <id>` → `assets/characters/<id>/`).
 

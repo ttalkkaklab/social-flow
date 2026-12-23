@@ -48,7 +48,7 @@ JSON block with `character` and `tts`. The field catalog and validator are
 | Kind | Items | Rule |
 |---|---|---|
 | Required basics | name (`# Name`), `identity.gender`, `species`, `age`, `role`, `summary`, `physical.heightCm` | Always present; `pending` while undecided, never `not_applicable` |
-| Required media | face close-up, headless front, headless back panels | The sheet warns when one is missing; `shot_image` refuses (`character_panel_missing`) |
+| Required media | face close-up, headless front, side and back panels | The sheet warns when one is missing; `shot_image` stops and [the user decides](character-panels.md#a-missing-panel) (`character_sheet_incomplete`) |
 | Required voice | `tts` (selected voice) | `null` until a sample is generated and set; the sheet warns, and `character-sheet.js` refuses a handoff for a character with lines |
 | Optional | every other catalog field, including whole groups | Omit it, confirm it, or mark it `pending`/`not_applicable` with a reason |
 
@@ -124,17 +124,17 @@ for provider mappings and the distinction between sample imitation and exact spe
    Do not write panel prompts by hand; `character-sheet.js <identity.md> --panel <view>`
    previews the default identity and clothing words. Write physical descriptions in
    English when possible. `shot_image` reads the character's scene wardrobe and
-   adds both heights when two characters share a frame. Create separate front full-body, back full-body,
+   adds both heights when two characters share a frame. Create separate front full-body, side full-body, back full-body
    and face close-up images following [character-panels.md](character-panels.md).
-   Front and back are headless mannequin-style references for build;
+   Front, side and back are headless mannequin-style references for build;
    only the face close-up shows the head and face. Match proportions, clothing,
-   colors and body landmarks across both body panels. Keep expressions, poses and
+   colors and body landmarks across the body panels. Keep expressions, poses and
    rear-hair details as optional extras, separate from the baseline set.
 2. Follow the saved image model and [image routing](../../_shared/image-routing.md).
    Generate and inspect the face close-up first, then use the identity and approved
-   design references to create the headless front and matching back.
-   Keep each panel in a separate file;
-   do not feed a multi-view composite to an image/video generator.
+   design references to create the headless front and the matching side and back.
+   Keep each panel in a separate file.
+   Image calls take the panels as they are. The video planner builds its own sheet from them.
 3. On bound channels use [Flow voice sync](../../_shared/flow-voice.md) for every voice.
    Otherwise cast one voice and generate its sample with
    `character_voice_audition` `create` and a single candidate: choose an ElevenLabs `eleven_v4` voice with
@@ -172,7 +172,7 @@ invariant, update the affected invariant explicitly as part of the same approved
 Do not leave contradictory instructions. Show before/after values.
 
 Recompile, regenerate affected panels/voice samples, and export both indexes and the
-sheet. Appearance changes require checking all three panels; speech/TTS changes require
+sheet. Appearance changes require checking every panel; speech/TTS changes require
 a new sample. Keep previous inputs and reviews in a sibling evidence folder. Existing
 hash-bound reviews become stale on any identity/media change; never carry their score
 forward. Obtain a fresh independent review on the actual revised files before recording

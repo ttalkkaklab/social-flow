@@ -14,6 +14,8 @@ type Row = Record<string, unknown>;
 const object = (value:unknown):Row => value && typeof value === 'object' && !Array.isArray(value) ? value as Row : {};
 const list = (value:unknown):unknown[] => Array.isArray(value) ? value : [];
 const word = (value:unknown) => typeof value === 'string' ? value.trim() : '';
+/** The panels a Flow turnaround must match. A sheet with a side panel needs a turnaround that shows it. */
+const turnaroundViews = (panels:Row) => ['face','front',...(word(object(panels.side).file) ? ['side'] : []),'back'];
 const ids = (value:unknown) => (typeof value === 'string' ? [value] : list(value)).map(word).filter(Boolean);
 const castIds = (value:unknown) => (typeof value === 'string' ? [value] : list(value))
   .map(entry => typeof entry === 'string' ? word(entry) : word(object(entry).id)).filter(Boolean);
@@ -345,15 +347,16 @@ export function sheetInventory(files:Sources,board:Board) {
     catch {issues.push({owner:id,slot:id,problem:'identity_unverified'});continue;}
     try {
       const panels=object(files.optional(join(folder,'panels.json'))?.panels);
-      for(const view of ['face','front','back']) {
+      for(const view of ['face','front','side','back']) {
         const panel=object(panels[view]);
         picture(id,view==='face'?'face':'outfit',id+'.'+view,panel.file,folder,panel.sha256);
       }
       const pair=files.optional(join(folder,'flow-turnaround.json'));
       if(pair) {
-        const panels=['face','front','back'].map(view=>pictures.find(p=>p.owner===id && p.slot===id+'.'+view)?.source?.sha256);
+        const views=turnaroundViews(panels);
+        const hashes=views.map(view=>pictures.find(p=>p.owner===id && p.slot===id+'.'+view)?.source?.sha256);
         if(pair.file==='flow-turnaround.png' && typeof pair.sha256==='string' && pair.sha256 &&
-          panels.every((hash,i)=>hash && hash===pair[['face','front','back'][i]] && hash!==pair.sha256))
+          hashes.every((hash,i)=>hash && hash===pair[views[i]] && hash!==pair.sha256))
           picture(id,'outfit',id+'.turnaround',pair.file,folder,pair.sha256);
         else issues.push({owner:id,slot:id+'.turnaround',problem:'turnaround_stale'});
       }
@@ -506,9 +509,10 @@ export function episodeCast(files:Sources, board:Board, extraOwners:string[]=[])
               (word(rec.sha256) && rec.sha256 !== inspected.sha256)) return undefined;
           return inspected.sha256;
         };
-        const hashes = [face.sha256, viewHash('front'), viewHash('back')];
+        const views = turnaroundViews(panels);
+        const hashes = views.map(view => view === 'face' ? face.sha256 : viewHash(view));
         if (pair.file === 'flow-turnaround.png' && typeof pair.sha256 === 'string' && pair.sha256 &&
-            hashes.every((h, i) => h && h === pair[['face','front','back'][i]] && h !== pair.sha256)) {
+            hashes.every((h, i) => h && h === pair[views[i]] && h !== pair.sha256)) {
           const sheet = files.inspect(files.locate(pair.file, folder));
           if (sheet.path.startsWith('assets/characters/' + owner + '/') &&
               ['png','jpg','webp'].includes(sheet.kind) && sheet.sha256 === pair.sha256) {

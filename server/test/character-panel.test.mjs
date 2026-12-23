@@ -122,6 +122,9 @@ test('body panels rule the head out with a negative prompt on models that take o
   assert.equal(characterPanelRequest({ identityPath, view: 'face' }).args.negativePrompt.includes('head'), false);
   assert.match(characterPanelRequest({ identityPath, view: 'face' }).args.negativePrompt, /shoulders, torso, clothing, shirt/);
   assert.match(characterPanelRequest({ identityPath, view: 'back', references: [] }).args.negativePrompt, /^front view, chest, .*, head, face/);
+  const side = characterPanelRequest({ identityPath, view: 'side', references: [] });
+  assert.match(side.args.negativePrompt, /^front view, back view, .*, head, face/);
+  assert.equal(side.panel.view, 'side');
 });
 
 test('OpenAI panel candidates stay inactive until explicit verified selection',async t=>{

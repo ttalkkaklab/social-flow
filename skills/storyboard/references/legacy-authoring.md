@@ -985,7 +985,7 @@ so produce doesn't have to guess.
   local engine breaks Korean jamo (measured: "딸깍연구소" → "달닥연구소").
 - **A scene with `visual.character` → a reference call** (`gpt_image_img2img`), that
   character's needed views as separate input images: face + body for a front shot, face alone
-  for a close-up, back for a rear shot (face only if visible). All new sets store all three views. Never merge the panels into one sheet (`../produce/references/video-model-selection.md` §The character panels).
+  for a close-up, back for a rear shot (face only if visible). New sets store face, front, side and back. Pass panels to a still as separate files; video calls build their own sheet (`../produce/references/video-model-selection.md` §The character panels).
 
 **The cover background is this episode's meta image** — the cover frame becomes `cover.jpg`
 (the YouTube thumbnail and the first frame of the IG and FB videos) as-is. Not a metaphorical

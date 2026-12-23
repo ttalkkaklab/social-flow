@@ -42,7 +42,8 @@ sample, and the length check reads those samples.
 Two recommendations are not counted by the planner.
 
 - 2.0: use a separate photo of one person for each character. The guide advises against
-  three-view and multi-view sheets.
+  three-view and multi-view sheets. The owner chose one sheet per character on every model
+  (2026-12-23), so check 2.0 takes for a duplicated person or a copied panel layout.
 - 2.5: past five subjects give each a single view, and upload references in the order the
   subjects first appear. The planner numbers face pictures in the scene's declared speaker
   order and voices in speaking order (probed on a two-speaker scene). It does not reorder
@@ -55,10 +56,8 @@ Two recommendations are not counted by the planner.
   states that 2.0 responds to shot numbers and not to timestamps. So the prompt carries no
   seconds and the model paces each shot (`scene_cut_timing_model_paced`). Both versions use numbered shots and explicit transition directions.
 - References are `Image N` and `Audio N` on 2.0 and `@Image N` and `@Audio N` on 2.5.
-- Each referenced speaker sends a face and a front view, and the scene sends its opening
-  picture. Two speakers with their voices are therefore seven files, so a two-speaker scene
-  on 2.0 reads `reference_assets_over_recommended`. The reference contract is unchanged; the
-  report says the count.
+- Each referenced speaker sends one sheet, and the scene sends its opening picture. Two
+  speakers with their voices are therefore five files.
 - In an authored prompt (an explicit `video_plan {prompt}` generation edit) the `Shot N:` label may be
   kept, dropped or renumbered. A draft written before shots were numbered, with
   "Then cut directly." between them, still plans.

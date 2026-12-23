@@ -1064,6 +1064,11 @@ function withBoardAdvice(plan, context, sceneNo) {
         advice.push({ code: 'shot_take_handle', detail: (held ? `${shot.id} holds ${held} s of lines and stated action` : `${shot.id} states no line and no length`) +
                 ` and its take renders ${Math.round(plan.sceneDurationSeconds * 100) / 100} s, the length the model renders for it. ` +
                 'Direct what fills the take in the shot\'s action and closing state. The take is kept whole: choose the cut with the card\'s edit.in and edit.out after watching it.' });
+    const actors = cards.flatMap(card => [card.visual?.character ?? []].flat());
+    const incomplete = characterPanels().incompleteSheets(path.join(plan.episode, 'storyboard'), actors).filter(row => !row.accepted);
+    if (incomplete.length)
+        advice.push({ code: 'character_sheet_incomplete', detail: incomplete.map(row => row.character + ' has no ' + row.missing.join(', ') + ' panel').join('; ') +
+                '. Ask the user before approval whether to complete the sheet with character_panel or continue with the current views.' });
     const owner = context.storedBoard?.STRUCTURE?.scenes.find(s => s.no === sceneNo) ?? contextScene(context);
     const direction = actionDirection(plan.tool, typeof plan.args.model === 'string' ? plan.args.model : plan.selection.model, owner, cards);
     return (advice.length || direction) && plan.promptGuidance ? { ...plan, promptGuidance: { ...plan.promptGuidance,
@@ -1830,7 +1835,7 @@ function bindShotCharacters(plan, context) {
     let cursor = 0;
     const prompt = String(plan.args.prompt ?? '');
     if ([...files].some(file => /^sheet-[a-f0-9]{64}\.png$/.test(path.basename(file))) && !prompt.includes('Never draw the panel layout'))
-        notes.add('Each three-view sheet shows one person, left to right: face, front, back. Follow the shot crop and wardrobe. Never draw the panel layout or duplicates.');
+        notes.add('Each multi-view sheet shows one person: the face on the left, then the same body from each side. Follow the shot crop and wardrobe. Never draw the panel layout or duplicates.');
     for (const [index, member] of (context.sceneMembers ?? [context.shot]).entries()) {
         const card = originals?.find(row => row.id === member.id) ?? member;
         const visual = card.visual;
@@ -1841,7 +1846,7 @@ function bindShotCharacters(plan, context) {
         const panels = load('../../skills/channel/references/character-panels.js');
         const detail = panels.detailOnly(card) && !speech.some(line => line.delivery === 'on_screen');
         const faces = member.visual?.references
-            ?.filter(ref => ref.use === 'video' && ref.id?.endsWith('-face')) ?? [];
+            ?.filter(ref => ref.use === 'video' && /-(face|sheet)$/.test(ref.id ?? '')) ?? [];
         const cropped = new Set([...hands, ...bodies]);
         if (detail && faces.length) {
             const reveal = guideLayouts(card).slice(1).some(words => words.startsWith('Screen positions'));
@@ -2622,7 +2627,7 @@ function buildVideoPlan(input, { context, tool, sceneTool }, persist, fitStep = 
     if (selection.engine === 'seedance') {
         const { seedanceMedia } = load(shared);
         const media = seedanceMedia(context.shot, context.sceneMembers, context.storedBoard ?? context.board, path.join(context.episode, 'storyboard'));
-        if (input.args.realFaceInput === false && (media.realFaceInput === true || cast.some(person => person.face) && media.realFaceInput !== false))
+        if (input.args.realFaceInput === false && (media.realFaceInput === true || cast.some(person => person.face || person.bodyView === 'sheet') && media.realFaceInput !== false))
             throw new Error('character_inputs_mismatch: the request cannot disable the storyboard portrait declaration');
         for (const key of ['referenceVideoPaths', 'referenceAudioPaths']) {
             const paths = media[key];

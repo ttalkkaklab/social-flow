@@ -930,7 +930,7 @@ test('H3 revisions compare the exact baseline shot text and reference before any
 
 for (const video of [{engine:'minimax',model:'MiniMax-H3',resolution:'768P'},{engine:'heygen',model:'heygen-video-1'},
   {engine:'mlx',model:'ddalcu/FastH3-Omni-MLX-Serve-8bit'}])
-test('a hosted reference shot reserves faces before additional views on '+video.engine, async t => {
+test('a hosted reference shot sends one sheet per principal on '+video.engine, async t => {
  const f=await pinnedSpeakerScene(t,'reference',['hero','guest','third'],video,[144,144,144],2);
  const dir=path.join(f.episode,'storyboard');
  for (const actor of f.board.SB_DOC.characters) {
@@ -962,35 +962,31 @@ test('a hosted reference shot reserves faces before additional views on '+video.
  };
  card.visual.character=['guest','hero','third'];
  const principals=video.engine==='mlx'?3:2;
- assert.deepEqual(files().slice(0,principals),f.board.SB_DOC.characters.slice(0,principals).map(actor=>actor.panels.face));
+ const owners=list=>list.map(file=>/characters\/(\w+)\/sheet-[a-f0-9]{64}\.png$/.exec(file)?.[1] ?? file);
+ assert.deepEqual(owners(files()),[...['hero','guest','third'].slice(0,principals),'opening.png']);
  for (const portrait of ['third.png',f.board.SB_DOC.characters[2].panels.face]) {
    f.board.STRUCTURE.scenes[0].speakerReferences=[{character:'third',path:portrait}];
    const reserved=files('guest');
-   assert.deepEqual(reserved.slice(0,2),[f.board.SB_DOC.characters[0].panels.face,portrait]);
+   // A picture the user picked goes as picked. The registered face stands for the sheet.
+   assert.deepEqual(owners(reserved).slice(0,2),['hero',portrait==='third.png'?portrait:'third']);
    assert.equal(reserved.at(-1),'opening.png');
  }
  card.visual.character=['guest','hero'];
  delete f.board.STRUCTURE.scenes[0].speakerReferences;
  const pair=files();
- assert.deepEqual(pair.slice(0,2),f.board.SB_DOC.characters.slice(0,2).map(actor=>actor.panels.face));
- assert.match(pair[2],/hero\/sheet-/);
- assert.match(pair[3],/guest\/sheet-/);
- assert.equal(pair.at(-1),'opening.png');
+ assert.deepEqual(owners(pair),['hero','guest','opening.png']);
  f.board.STRUCTURE.scenes[0].speakerReferences=[{character:'guest',path:'guest.png'}];
- const selected=files();
- assert.deepEqual(selected.slice(0,2),[f.board.SB_DOC.characters[0].panels.face,'guest.png']);
- assert.match(selected[2],/hero\/sheet-/);
- assert.equal(selected.at(-1),'opening.png');
+ assert.deepEqual(owners(files()),['hero','guest.png','opening.png']);
  execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color=cyan:s=32x32','-frames:v','1',path.join(dir,'chosen.png')]);
  f.board.STRUCTURE.scenes[0].speakerReferences=[{character:'guest',path:'chosen.png'}];
  card.visual.characterInputs=[{character:'guest',bodyView:'back'},{character:'hero',bodyView:'front'}];
  const chosen=files();
- assert.deepEqual(chosen,[pair[0],'chosen.png',pair[2],f.board.SB_DOC.characters[1].panels.back,'opening.png']);
+ assert.deepEqual(chosen,[pair[0],'chosen.png',f.board.SB_DOC.characters[1].panels.back,'opening.png']);
  const context=routingContext(f.episode,undefined,1,false,'s1');
  const guest=context.shot.visual.characterInputs.find(person=>person.character==='guest');
  assert.equal(guest.face.path,'chosen.png');
  assert.equal(guest.bodyView,'back');
- assert.deepEqual(Array.from(context.sceneDirection.openingPositions.find(row=>row.character==='guest').images),[2,4]);
+ assert.deepEqual(Array.from(context.sceneDirection.openingPositions.find(row=>row.character==='guest').images),[2,3]);
  delete f.board.STRUCTURE.scenes[0].speakerReferences;
  card.narration=[];
  card.visual.characterInputs=[{character:'guest',bodyView:'back'},{character:'hero',bodyView:'front'}];
@@ -1000,12 +996,9 @@ test('a hosted reference shot reserves faces before additional views on '+video.
  f.save();
  const mixed=planVideo({episode:f.episode,sceneNo:1,part:'s1',requestId:'mixed-views',maxCostUsd:10},false);
  const pictures=mixed.args.referenceImagePaths.map(file=>path.relative(dir,file));
- assert.deepEqual(pictures.slice(0,2).sort(),pair.slice(0,2).sort());
- assert.ok(pictures.some(file=>/hero\/sheet-/.test(file)));
- assert.ok(pictures.some(file=>/guest\/back\.png$/.test(file)));
- assert.equal(pictures.at(-1),'opening.png');
+ assert.deepEqual([...pictures].sort(),[...pair].sort());
  assert.match(mixed.args.prompt,/guest only: Keep the rear view/);
- assert.doesNotMatch(mixed.args.prompt,/hero only: Keep the rear view|hero facial identity and hair only\. Keep the face outside/);
+ assert.doesNotMatch(mixed.args.prompt,/hero only: Keep the rear view|hero is ONE person[^\n]*Keep the face outside/);
  delete card.visual.camera;
  delete card.visual.characterInputs;
  card.visual.character=['hero'];
@@ -1020,16 +1013,12 @@ test('a hosted reference shot reserves faces before additional views on '+video.
  card.visual.references=canonicalReferences(dir,card.id,['hero'],'both');
  card.visual.frames={mode:'reference',start:'opening.png'};
  const previous=files();
- assert.match(previous[0],/hero\/heads\/face\.png$/);
- assert.match(previous[1],/hero\/sheet-/);
+ assert.deepEqual(owners(previous),['hero','opening.png']);
  execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color=blue:s=32x32','-frames:v','1',path.join(root,'new.png')]);
  saveFace({file:'new.png'});
  const updated=files();
- assert.equal(updated.length,3);
- assert.match(updated[0],/hero\/new\.png$/);
- assert.match(updated[1],/hero\/sheet-/);
- assert.notEqual(updated[1],previous[1]);
- assert.equal(updated[2],'opening.png');
+ assert.deepEqual(owners(updated),['hero','opening.png']);
+ assert.notEqual(updated[0],previous[0]);
  const refreshed=planVideo({episode:f.episode,sceneNo:1,part:'s1',requestId:'refreshed',maxCostUsd:10},false);
  assert.match(refreshed.args.prompt,/appearance: hero \([^)]*1>?\)/);
  assert.match(card.visual.references[0].path,/heads\/face\.png$/);
@@ -3124,10 +3113,11 @@ test('Seedance sheet policy checks independent portrait approval, ordered props 
     if(mode==='front') verifyReferencePromptUpgrade({episode:f.episode,sceneNo:1,requestId:'upgrade',maxCostUsd:4},
       'Use the delivery written for each turn. Leave out words and intonation from the reference recordings.');
     const p=plan();
-    assert.equal(p.characterInputs[0].bodyView, mode==='rear'?'back':'sheet');
-    if(mode==='front') assert.equal(p.characterBindings.find(row=>row.role==='sheet').asset.assetId,'asset-hero-sheet');
+    assert.equal(p.characterInputs[0].bodyView, 'sheet');
+    assert.equal(p.args.realFaceInput, true);
+    assert.equal(p.characterBindings.find(row=>row.role==='sheet').asset.assetId,'asset-hero-sheet');
     assert.deepEqual(p.imageBindings.filter(ref=>ref.submitted).map(ref=>path.basename(ref.path)),
-      mode==='rear'?['face.png','back.png','opening.png']:['face.png',sheet,'opening.png']);
+      [sheet,'opening.png']);
     assert.deepEqual(p.args.referenceAudioPaths,[wav]);
     assert.equal(p.voiceContinuity.speakers[0].reference.sha256,sha256);
     assert.match(p.args.prompt,/문 앞이야/);
@@ -3142,8 +3132,8 @@ test('Seedance sheet policy checks independent portrait approval, ordered props 
   card.visual.video.prompt = 'Image 1 is the green bag. Image 2 is the face.';
   f.save();
   const ordered = plan();
-  assert.deepEqual(ordered.args.referenceImagePaths.map(file=>path.basename(file)), ['bag.png','face.png','back.png','opening.png']);
-  assert.deepEqual(ordered.imageBindings.map(r=>r.id), ['prop','scene-1-hero-face','scene-1-hero-back','start']);
+  assert.deepEqual(ordered.args.referenceImagePaths.map(file=>path.basename(file)), ['bag.png',sheet,'opening.png']);
+  assert.deepEqual(ordered.imageBindings.map(r=>r.id), ['prop','scene-1-hero-sheet','start']);
   assert.match(ordered.args.prompt,/Preserve the scar/);
   assert.throws(() => planVideo({episode:f.episode,sceneNo:1,requestId:'bypass',args:{realFaceInput:false}}), /character_inputs_mismatch/);
   delete f.board.SB_DOC.characters[0].voiceReference;
@@ -3359,7 +3349,8 @@ test('a GenAI scene with a silent third person references its two speakers and k
     if (ltx) assert.deepEqual(plan.args.shots.map(shot => path.basename(shot.imagePath)), ['opening.png','shot1.png','shot2.png']);
     else assert.deepEqual(plan.args.references.map(ref => path.basename(ref.imagePath)), ['opening.png','shot2.png']);
     if (ltx) assert.deepEqual(plan.args.references.map(ref => [ref.role, path.basename(ref.imagePath)]), [['object','key.png']]);
-    else assert.deepEqual(plan.promptGuidance.advice, []);
+    // The silent friend has no sheet, so the plan raises it for the approval question.
+    else assert.deepEqual(plan.promptGuidance.advice.map(row => row.code), ['character_sheet_incomplete']);
     assert.ok(plan.directionWarnings.includes("scene_reference_omitted: s3 friend.png is not sent; this render voices no line of friend's, so the shot pictures carry their look"));
   });
 });
@@ -4138,7 +4129,7 @@ test('Higgsfield preserves each shot and refuses model or frame constraints befo
   const references=dry().args.medias;
   assert.ok(references.every(m=>m.role==='image_references'));
   assert.deepEqual(references.map(m=>path.basename(m.sourcePath).replace(/sheet-[a-f0-9]{64}/,'sheet')).sort(),
-    ['face.png','opening.png','sheet.png']);
+    ['opening.png','sheet.png']);
   delete direction.stagedAction;
   shot.shot.videoDesign={before:'The hero waits.',action:shot.visual.action,after:'The hero listens.'};
   Object.assign(f.board,require('../../skills/storyboard/references/shot-video-raise.js').raiseToShotVideo(f.board).board);

@@ -174,17 +174,16 @@ A share trigger is optional on the board, so don't score it in this mode.
    must be reproduced exactly (references carry appearance and style, not
    framing). The decision table's source of truth is produce
    `references/video-model-selection.md`
-12. **Reference-asset composition violation** — the reference plan includes a
-   three-view or multi-angle character sheet, meaning **several angles drawn
-   inside one image**. ByteDance's docs prohibit that — the model reads
-   per-angle drawings as different people, ID drift worsens, and the same
-   person shows up twice on screen. The approved shape is the channel's
-   character panels as **separate files** (`characters/<id>/face.png` +
-   `body.png`, plus `back.png` only for a back-facing shot), passed face
-   first because array order is weight. A live-action character keeps its
-   single image. Panels handed over as separate files are not a finding;
-   panels pasted together into one sheet are. The rule's source of truth is
-   produce `references/video-model-selection.md` §The character panels
+12. **Reference-asset composition violation** — a still's reference plan pastes
+   a character's panels into one image, or a video plan sends a hand-made
+   multi-angle picture. A still takes the panels as **separate files**
+   (`characters/<id>/face.png` + `body.png`, plus `back.png` only for a
+   back-facing shot), face first because array order is weight. A video call
+   sends the planner's own `sheet-<digest>.png` for each character, with the
+   prompt line that names it as one person; that sheet is not a finding. A
+   take that shows the panel layout or the same person twice is. A live-action
+   character keeps its single image. The rule's source of truth is produce
+   `references/video-model-selection.md` §The character panels
 
 13. **Spatial language the model cannot follow** — the cover `bgPrompt` or a still's
     `shot.space` uses camera-inference (`left view of`, `right view of`, `front view of`),
