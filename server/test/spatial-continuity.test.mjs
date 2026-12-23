@@ -54,6 +54,8 @@ test('block seat swaps, reversed text, missing character inputs, guide omissions
   c.shot.location.blocking.actors[0].start.position=[1,0,0];
   const errors=plan().issues.join(' ');
   for(const code of ['spatial_seat_changed','spatial_gaze_reversed','spatial_guide_missing']) assert.ok(errors.includes(code));
+  c.visual.guideFrames[0].visibleRegions=[{actor:'host',part:'head'}];
+  assert.doesNotMatch(plan().issues.join(' '),/spatial_guide_missing/);
 });
 test('reverse angles, occlusion, off-screen positions, motivated exits and glances preserve the room',()=>{
   const c=card('a',reverse), {hall,plan}=fixture(c);

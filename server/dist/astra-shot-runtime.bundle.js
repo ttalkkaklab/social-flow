@@ -59826,16 +59826,19 @@ var decisionReadSchema = external_exports.object({
   cost: external_exports.string().min(1),
   unresolved: external_exports.array(external_exports.string())
 }).strict();
+var shotReadSchema = cutReviewSchema.element.shape.shots.element.extend({ readerId: evidenceText });
 var stateSchema = external_exports.object({
   version: external_exports.literal(2),
   completed: external_exports.array(recordSchema),
   authoring: external_exports.object({ story: external_exports.string().optional(), storyboard: external_exports.string().optional(), storyRead: decisionReadSchema.optional(), storyboardRead: decisionReadSchema.optional() }).optional(),
   active: recordSchema.optional(),
+  shotReads: external_exports.record(shotReadSchema.extend({ revision: evidenceText })).optional(),
   legacyCutRead: legacyCutReadSchema.extend({ revision: evidenceText }).optional()
 }).passthrough();
 var workflowSchema = external_exports.object({
   episode: external_exports.string().min(1),
-  action: external_exports.enum(["status", "begin", "complete", "rewind", "review_cuts"]),
+  action: external_exports.enum(["status", "begin", "complete", "rewind", "review_cuts", "review_shot"]),
+  shotRead: shotReadSchema.optional(),
   legacyCutRead: legacyCutReadSchema.optional(),
   expectedRevision: external_exports.string().regex(/^[a-f0-9]{64}$/).optional(),
   decisionRead: decisionReadSchema.optional(),

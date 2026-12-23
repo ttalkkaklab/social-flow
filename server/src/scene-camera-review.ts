@@ -83,8 +83,9 @@ function readBoundedBytes(file:string, confineRoot?:string): Buffer | null {
   if (!st?.isFile()) return null;
   return readFileSync(file);
 }
-function receiptAt(episode:string, sceneNo:number, confineRoot?:string) {
-  const file = join(episode,'.work','scene-camera-reviews',sceneNo + '.json');
+function receiptAt(episode:string, sceneNo:number, confineRoot?:string, shotId?:string) {
+  if (shotId!==undefined && !/^s[0-9]{4,}$/.test(shotId)) throw Error('camera_review_scope: invalid shot ID');
+  const file = join(episode,'.work','scene-camera-reviews',sceneNo + (shotId ? '-'+shotId : '') + '.json');
   const raw = readBoundedBytes(file, confineRoot);
   if (raw === null) return {file,hash:null,record:null};
   const record = receiptSchema.parse(JSON.parse(raw.toString('utf8')));
@@ -295,9 +296,12 @@ export interface CameraReviewConflict {
   message: string;
 }
 
-export function cameraReviewPacket(episode:string, board:Board, sceneNo:number, confineRoot?:string) {
+export function cameraReviewPacket(episode:string, board:Board, sceneNo:number, confineRoot?:string, shotId?:string) {
   const scene = board.STRUCTURE?.scenes?.find(s => s.no === sceneNo);
-  const cards = (board.SCENES ?? []).filter(s => s.scene === sceneNo);
+  const members = (board.SCENES ?? []).filter(s => s.scene === sceneNo);
+  const cards = shotId===undefined ? members : members.filter(s=>s.id===shotId);
+  if (shotId!==undefined && (cards.length!==1 || !load('../../skills/storyboard/references/shot-video.js').isShotVideo(board)))
+    throw Error('camera_review_scope: select one shot in a shot-video scene');
   if (!cards.length) throw new Error('camera_review_scene_missing: no shots in scene ' + sceneNo);
   const { boardDirection } = load('../../skills/_shared/episode-authoring/storyboard.js');
   const contract = load('../../skills/storyboard/references/structure-contract.js');
@@ -327,7 +331,7 @@ export function cameraReviewPacket(episode:string, board:Board, sceneNo:number, 
       const end = part.videoDirection?.referenceContinuity?.closingReference;
       return end ? [[i,end]] : [];
     }) : [])]);
-  const {record} = receiptAt(episode,sceneNo,confineRoot);
+  const {record} = receiptAt(episode,sceneNo,confineRoot,shotId);
   const coverage = cameraCoverage(board,scene,cards);
   const pictures = registeredPictures(episode,scene,cards,nextOpening,nextScene,confineRoot);
   const advice:string[] = [];
@@ -348,7 +352,7 @@ export function cameraReviewPacket(episode:string, board:Board, sceneNo:number, 
     cycleGroups: readBoardCycleGroups(board, undefined, cycleBytes),
   });
   const directingReport = resolveSequenceDirecting(boardCtx);
-  const currentDirections = sceneDirectionSnapshots(scene, cards);
+  const currentDirections = sceneDirectionSnapshots(scene, members);
   const {byCard, labels:sceneShotIds} = sceneShotKeys(boardCtx, cards);
   const baseline = record?.approvedBaseline ?? record?.shotDirections;
   const directionChanges: Record<string, { changes: string[]; regressions: string[] }> = {};
@@ -445,8 +449,9 @@ export function cameraReviewPacket(episode:string, board:Board, sceneNo:number, 
         }
       }
     }
-    if (idx > 0 && photographic && !hasIntentionalHoldMotif(card, scene)) {
-      const prevId = cards[idx - 1].id ?? 'shot-' + idx;
+    const position=shotId ? members.indexOf(card) : idx;
+    if (position > 0 && photographic && !hasIntentionalHoldMotif(card, scene)) {
+      const prevId = members[position - 1].id ?? 'shot-' + position;
       const prevSnap = currentDirections[prevId];
       const currSnap = currentDirections[id];
       if (prevSnap && currSnap && validIntentMeaning(prevSnap) && validIntentMeaning(currSnap) &&
@@ -574,10 +579,12 @@ export function cameraReviewPacket(episode:string, board:Board, sceneNo:number, 
     : undefined;
   // A change outside this scene can add or resolve a conflict. Exclude
   // receipt-dependent advice so recording an approval cannot stale itself.
-  const directionRevision = touchingCycles.length || sequenceEvidence.length
+  const sceneRevision = touchingCycles.length || sequenceEvidence.length
     ? routingHash([localRevision, touchingCycles, sequenceEvidence,
         ...(board.STRUCTURE?.version==='structure-v2' ? [board.STRUCTURE.sequences] : []),
         sequenceEvidence.length ? crossSceneContext : undefined]) : localRevision;
+  // A shot approval sees both joins and cannot be replayed as a scene approval.
+  const directionRevision = shotId ? routingHash([sceneRevision,shotId,crossSceneContext,currentDirections]) : sceneRevision;
   const revision = routingHash([directionRevision,pictures,...(notes.hash ? [notes.hash] : [])]);
   // A newly named composition changes the model's reference set. An ordinary
   // first picture in an existing frame slot can still be completed after review.
@@ -632,7 +639,7 @@ export function cameraReviewPacket(episode:string, board:Board, sceneNo:number, 
     }
   }
   const status = !record ? 'missing' : stale ? 'stale' : record.verdict;
-  return {sceneNo, revision, directionRevision, cycleHash, pictures, status, cameraCoverage:coverage,
+  return {sceneNo, ...(shotId && {shotId}), revision, directionRevision, cycleHash, pictures, status, cameraCoverage:coverage,
     scope:'Camera plan only. Use composition_check for picture and continuity evidence.',
     continuityDecision:'unverified' as const,
     ...(reviewedInputs && stale ? {reviewedInputs:true} : {}),
@@ -820,11 +827,11 @@ function validateReview(packet:ReviewInput, review:Review, isV2:boolean, recorde
   }
 }
 
-export function recordSceneCameraReview(episode:string, board:Board, sceneNo:number, expectedRevision:string, input:Review, expectedFileHash?:string) {
+export function recordSceneCameraReview(episode:string, board:Board, sceneNo:number, expectedRevision:string, input:Review, expectedFileHash?:string, shotId?:string) {
   const review = cameraAssessment.parse(input);
-  const previous = receiptAt(episode,sceneNo);
+  const previous = receiptAt(episode,sceneNo,undefined,shotId);
   const notes = playbackNotes().receipt(join(episode,'storyboard'),sceneNo);
-  const packet = cameraReviewPacket(episode,board,sceneNo);
+  const packet = cameraReviewPacket(episode,board,sceneNo,undefined,shotId);
   if (packet.revision !== expectedRevision) throw new Error('camera_review_stale: prepare the current scene before recording its review');
   validateReview(packet,review,load('../../skills/storyboard/references/shot-moments.js').composed(board));
   const sceneObj = board.STRUCTURE?.scenes?.find(s => s.no === sceneNo);
@@ -866,13 +873,25 @@ export interface SceneCameraReadiness {
 }
 
 /** Confined, bounded readiness check for production gates (never crashes recovery or escapes channel). */
-export function evaluateSceneCameraReadiness(episode:string, board:Board, sceneNo:number, confineRoot?:string): SceneCameraReadiness {
+function selectedReview(episode:string,board:Board,sceneNo:number,root?:string,id?:string) {
+  const full=receiptAt(episode,sceneNo,root);
+  const candidate=id && /^s[0-9]{4,}$/.test(id) && board.SCENES?.some(s=>s.id===id && s.scene===sceneNo) &&
+    load('../../skills/storyboard/references/shot-video.js').isShotVideo(board) ? id : undefined;
+  const local=candidate ? receiptAt(episode,sceneNo,root,candidate) : undefined;
+  const evidence:Record<string,string|null>={[full.file]:full.hash};
+  if (local) evidence[local.file]=local.hash;
+  const useLocal=local?.record && (!full.record || local.record.reviewedAt>full.record.reviewedAt);
+  const before=useLocal ? local : full;
+  return {before,evidence,packet:cameraReviewPacket(episode,board,sceneNo,root,useLocal?candidate:undefined)};
+}
+
+export function evaluateSceneCameraReadiness(episode:string, board:Board, sceneNo:number, confineRoot?:string, shotId?:string): SceneCameraReadiness {
   const receiptFile = join(episode,'.work','scene-camera-reviews',sceneNo + '.json');
   const evidenceFiles: Record<string, string | null> = {};
   try {
-    const before = receiptAt(episode, sceneNo, confineRoot);
+    const {before,evidence,packet}=selectedReview(episode,board,sceneNo,confineRoot,shotId);
     const notes = playbackNotes().receipt(join(episode,'storyboard'), sceneNo);
-    const packet = cameraReviewPacket(episode, board, sceneNo, confineRoot);
+    Object.assign(evidenceFiles,evidence);
     evidenceFiles[join(episode,'storyboard','story-cycles.json')] = packet.cycleHash;
     evidenceFiles[before.file] = before.hash;
     evidenceFiles[notes.file] = notes.hash;
@@ -891,16 +910,16 @@ export function evaluateSceneCameraReadiness(episode:string, board:Board, sceneN
 }
 
 /** Check the same receipt again under the board writer's compare-and-replace lock. */
-export function requireSceneCameraReviews(episode:string, board:Board, sceneNumbers:Iterable<number>, guards?:Record<string,string|null>, collectingMatchedImage = false) {
+export function requireSceneCameraReviews(episode:string, board:Board, sceneNumbers:Iterable<number>, guards?:Record<string,string|null>, collectingMatchedImage = false, shotId?:string) {
   for (const sceneNo of new Set(sceneNumbers)) {
-    const before = receiptAt(episode,sceneNo);
+    const {before,evidence,packet}=selectedReview(episode,board,sceneNo,undefined,shotId);
     const notes = playbackNotes().receipt(join(episode,'storyboard'),sceneNo);
-    const {status,cycleHash,reviewedInputs} = cameraReviewPacket(episode,board,sceneNo);
+    const {status,cycleHash,reviewedInputs} = packet;
     if (status !== 'ready' && !(collectingMatchedImage && reviewedInputs)) throw new Error('camera_review_required: scene ' + sceneNo + ' is ' + status +
       '. Use scene_camera_review prepare, independently review the camera, resolve findings, and record the current scene before drafting prompts.');
     if (guards) {
       guards[join(episode,'storyboard','story-cycles.json')] = cycleHash;
-      guards[before.file] = before.hash;
+      Object.assign(guards,evidence);
       guards[notes.file] = notes.hash;
       for (const picture of Object.values(before.record?.pictures ?? {}))
         guards[resolve(episode,'storyboard',picture.path)] = picture.sha256;

@@ -906,3 +906,30 @@ test('the pre-prompt reader sees listener changes, explicit looks and the optica
   c.visual.guideFrames=[{triggers:['result'],momentIds:['settle']}];
   assert.doesNotMatch(prepare().cameraCoverage.routeProblems.join(),/camera_rack_/);
 });
+
+test('a shot camera receipt covers neither its neighbor nor the full scene and detects a changed join',t=>{
+  const {episode,board,card,save,assess}=cameraCase(t);
+  const other=structuredClone(card);
+  other.id='s0002';
+  other.shot.size='ws';
+  delete other.shot.cameraWork;
+  board.SCENES.push(other);
+  save();
+  const packet=()=>cameraReviewPacket(episode,board,1,undefined,card.id);
+  const check=id=>requireSceneCameraReviews(episode,board,[1],undefined,false,id);
+  const review={reviewer:'Reader',independent:true,verdict:'ready',assessments:[assess]};
+  assert.deepEqual(packet().shots.map(s=>s.id),[card.id]);
+  assert.throws(()=>cameraReviewPacket(episode,board,1,undefined,'../other'),/scope/);
+  const revision=packet().revision;
+  assert.throws(()=>recordSceneCameraReview(episode,board,1,revision,review),/stale/);
+  recordSceneCameraReview(episode,board,1,revision,review,undefined,card.id);
+  check(card.id);
+  assert.equal(evaluateSceneCameraReadiness(episode,board,1,undefined,card.id).status,'ready');
+  assert.throws(()=>check(),/camera_review_required/);
+  assert.throws(()=>check(other.id),/camera_review_required/);
+  other.shot.size='ls';
+  save();
+  assert.throws(()=>check(card.id),/camera_review_required/);
+  delete board.STORY.shotVideoVersion;
+  assert.throws(packet,/scope/);
+});

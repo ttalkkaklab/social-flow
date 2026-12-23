@@ -656,7 +656,11 @@ function sameEvidence(dir,old){
 // A storyboard preview has its own playback clock. It never edits provider inputs or authored shot durations.
 // Render a complete in-memory direction before publishing the board revision that owns it.
 function stageAnimatic(win,dir,args){
-  requireSites(win,dir,args.sceneNo==null?undefined:win.SCENES.filter(s=>s.scene===args.sceneNo).map(s=>s.id));
+  if(args.shotId!==undefined){
+    const card=sheets.singleShot(win,args);
+    args={...args,sceneNo:card.scene};
+  }
+  requireSites(win,dir,args.shotId?[args.shotId]:args.sceneNo==null?undefined:win.SCENES.filter(s=>s.scene===args.sceneNo).map(s=>s.id));
   return sheets.assemble(win,dir,args,(shot,frames,fps,clips)=>stagingClip(win,win.SCENES.indexOf(shot),dir,frames,fps,clips));
 }
 function stagingClip(win,index,dir,frames,fps,clips){
@@ -1327,12 +1331,15 @@ function angleFrames(p,m){
   return frames;
 }
 function preview(win,dir){return (win.SCENES||[]).flatMap((s,i)=>{if(!s.shot?.location)return [];try{return [{shotId:s.id,title:s.title||s.id,...plan(win,i,dir)}];}catch(e){return [{shotId:s.id,title:s.title||s.id,error:e.message}];}});}
-function reviewAnimatics(win,dir,sceneNo,stillsOnly=false){
+function reviewAnimatics(win,dir,sceneNo,stillsOnly=false,shotId){
   const items=[];
   for(const [scope,reel] of Object.entries(win?.SB_DOC?.stagingAnimatics||{})){
-    if(sceneNo!==undefined && scope!=='board' && scope!==String(sceneNo))continue;
+    if(reel?.shotId!==undefined){
+      if(!shotId || shotId!==reel.shotId || sceneNo!==reel.sceneNo)continue;
+    }else if(sceneNo!==undefined && scope!=='board' && scope!==String(sceneNo))continue;
     try{
-      if(scope!==(reel.sceneNo===undefined?'board':String(reel.sceneNo)))continue;
+      if(scope!==(reel.shotId??(reel.sceneNo===undefined?'board':String(reel.sceneNo))))continue;
+      if(reel.shotId && !reel.sheets?.length)continue;
       const shots=sheets.framePlan(win,reel);
       if(shots.length!==reel.shots.length || !shots.every(({s,frames},i)=>{
         const old=reel.shots[i];
@@ -1355,12 +1362,20 @@ function reviewAnimatics(win,dir,sceneNo,stillsOnly=false){
   }
   return items;
 }
-function requireStoryboardPreviz(win,dir,sceneNo){
+function requireStoryboardPreviz(win,dir,sceneNo,shotId){
   if(!win.SCENES?.length)throw new Error('blender_previz_required: direct the scene and its shots before staging them in Blender');
   const required = sceneNo===undefined ? new Set((win.SCENES||[]).filter(sheets.needsStaging).map(s=>s.scene)) : new Set([sceneNo]);
-  try{requireSites(win,dir,win.SCENES.filter(s=>required.has(s.scene)).map(s=>s.id));}
+  // A shared call still needs the whole scene. A shot reel never covers a scene.
+  const target=shotId && require('./shot-video.js').isShotVideo(win) ? shotId : undefined;
+  if(target && (sceneNo===undefined || win.SCENES.filter(s=>s.id===target && s.scene===sceneNo).length!==1))
+    throw Error('blender_previz_required: unknown shot '+target+' in scene '+sceneNo);
+  try{requireSites(win,dir,target?[target]:win.SCENES.filter(s=>required.has(s.scene)).map(s=>s.id));}
   catch(e){throw Error('blender_previz_required: '+e.message);}
-  const reels = reviewAnimatics(win,dir,sceneNo,true);
+  const reels = reviewAnimatics(win,dir,sceneNo,true,target);
+  if(target){
+    if(reels.some(reel=>reel.ranges.some(row=>row.id===target)))return;
+    throw Error('blender_previz_required: render the current staging sheet with location_manage action animatic and shotId '+target);
+  }
   if(reels.some(reel=>reel.scope==='board'))return;
   for(const reel of reels)required.delete(Number(reel.scope));
   if(required.size){

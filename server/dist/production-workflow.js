@@ -96,11 +96,14 @@ export const decisionReadSchema = z.object({
         equivalent: z.boolean(), reason: z.string().min(1) }).strict()).optional(),
     beatQuotes: z.array(z.string().min(1)).min(1), cost: z.string().min(1), unresolved: z.array(z.string()),
 }).strict();
+export const shotReadSchema = cutReviewSchema.element.shape.shots.element.extend({ readerId: evidenceText });
 const stateSchema = z.object({ version: z.literal(2), completed: z.array(recordSchema), authoring: z.object({ story: z.string().optional(), storyboard: z.string().optional(), storyRead: decisionReadSchema.optional(), storyboardRead: decisionReadSchema.optional() }).optional(), active: recordSchema.optional(),
+    shotReads: z.record(shotReadSchema.extend({ revision: evidenceText })).optional(),
     legacyCutRead: legacyCutReadSchema.extend({ revision: evidenceText }).optional(),
 }).passthrough();
 export const workflowSchema = z.object({
-    episode: z.string().min(1), action: z.enum(['status', 'begin', 'complete', 'rewind', 'review_cuts']),
+    episode: z.string().min(1), action: z.enum(['status', 'begin', 'complete', 'rewind', 'review_cuts', 'review_shot']),
+    shotRead: shotReadSchema.optional(),
     legacyCutRead: legacyCutReadSchema.optional(),
     expectedRevision: z.string().regex(/^[a-f0-9]{64}$/).optional(),
     decisionRead: decisionReadSchema.optional(),
@@ -202,6 +205,33 @@ function requireTiming(findings) {
     if (errors.length)
         throw Error(errors.slice(0, 6).map(f => f.code + ' ' + f.where + ' ' + f.what).join(' / '));
 }
+// A retake may renew one independent read on a previously approved board.
+// It cannot establish the first handoff, waive pacing, or approve an episode.
+function checkRetake(dir, board, state, read, cycles) {
+    const sequence = cutChecks().requireShotRead(board, cycles, read);
+    const prior = state.authoring;
+    if (!prior?.story || prior.storyRead?.revision !== prior.story || !prior.storyboard ||
+        prior.storyboardRead?.revision !== prior.storyboard || !prior.storyboardRead.cutReview ||
+        !prior.storyboardRead.cutReview.some(group => group.sequence === sequence && group.shots.length > 0 && group.shots.every(s => s.verdict === 'keep')))
+        throw Error('cut_review_scope: a local read requires a previously reviewed sequence.');
+    const cards = board.SCENES?.filter(c => c.id === read.id) ?? [];
+    const card = cards[0];
+    if (cards.length !== 1 || !card.shot?.cameraWork || !card.shot.size || !card.shot.angle)
+        throw Error('shot_camera_required: direct ' + read.id + ' before reviewing the retake.');
+    requireDirection(board, cards);
+    const ref = (name) => shared('../../skills/storyboard/references/' + name + '.js');
+    const scenario = fs.readFileSync(path.join(dir, 'scenario.md'), 'utf8');
+    const { beats } = ref('scenario-v2').readContract(scenario);
+    const scene = board.STRUCTURE?.scenes.find(s => s.no === card.scene);
+    const pictures = new Set(card.moments?.map(m => m.beatKey));
+    const keys = new Set(scene?.pictureBeats?.filter(b => pictures.has(b.key)).flatMap(b => b.scenarioEvents ?? []));
+    const events = beats.flatMap((b) => b.events ?? []).filter((e) => keys.has(e.key));
+    if (!keys.size || events.length !== keys.size || new Set(events.map((e) => e.key)).size !== keys.size)
+        throw Error('scenario_link_required: bind ' + read.id + ' to its current scenario events.');
+    const speech = ref('scenario-speech').compareScenarioSpeech([{ events }], { ...board, SCENES: cards });
+    if (speech?.status !== 'matched')
+        throw Error('scenario_speech_changed: check the words, speaker and delivery of ' + read.id);
+}
 /** Check the current episode, including untracked production copies, before new work.
  * Return the exact documents to guard during Flow's asynchronous editor operations. */
 export function requireCycleHandoff(episode, board, requested, shotIds) {
@@ -232,9 +262,17 @@ export function requireCycleHandoff(episode, board, requested, shotIds) {
         if (status.stage !== 'prompts' || pacing.status !== 'reviewed')
             throw Error('cycle_review_required: complete the current story and storyboard pacing reads before production');
     }
+    if (narrative && unified && !policy && status.tracked && status.storyRevision && status.boardRevision &&
+        shotIds?.length === 1 && shotIds[0] && status.cutReview !== 'recorded') {
+        const read = state.shotReads?.[shotIds[0]];
+        if (read && read.id === shotIds[0] && read.revision === status.boardRevision) {
+            checkRetake(dir, current, state, read, cycles);
+            return files;
+        }
+    }
     if (narrative) {
         if (status.tracked && status.stage !== 'prompts')
-            throw Error('authoring_out_of_order: cut_review_required: complete the current story and directed storyboard with an independent cut review.');
+            throw Error('authoring_out_of_order: cut_review_required: complete the current story and directed storyboard with an independent cut review. For one shot in a previously approved sequence use production_workflow review_shot with shotRead and the current boardRevision.');
         if (status.cutReview !== 'recorded')
             throw Error('cut_review_required: ' + (status.tracked
                 ? 'Complete the directed storyboard with decisionRead.cutReview for the current sequence plan.'
@@ -248,7 +286,9 @@ export function requirePromptHandoff(episode, board, shotIds) {
     requireCycleHandoff(episode, board, undefined, shotIds);
     const { state } = readState(episode);
     const status = authoringStatus(episode, state, board ?? (state.authoring ? boardSource(episode).board : {}));
-    if (status.tracked && status.stage !== 'prompts')
+    const id = shotIds?.length === 1 ? shotIds[0] : undefined;
+    const local = id && status.cutReview && status.boardRevision && state.shotReads?.[id]?.revision === status.boardRevision;
+    if (status.tracked && status.stage !== 'prompts' && !local)
         throw new Error('authoring_out_of_order: complete the current story and directed storyboard before implementing prompts');
     return status;
 }
@@ -272,16 +312,19 @@ export function manageWorkflow(raw) {
         throw Error('Use decisionRead with authoringStage completion.');
     if (input.decisionRead?.cutReview && input.authoringStage !== 'storyboard')
         throw Error('cut_review_input: submit cutReview with the directed storyboard.');
+    const retake = input.action === 'review_shot';
+    if (retake !== !!input.shotRead || retake && (!input.expectedRevision || input.stage || input.authoringStage || input.entries || input.notApplicable))
+        throw Error('cut_review_input: use review_shot with expectedRevision and shotRead.');
     const legacy = input.action === 'review_cuts';
     if (legacy !== !!input.legacyCutRead || legacy && (input.stage || input.authoringStage || !input.expectedRevision))
         throw Error('cut_review_input: use review_cuts with expectedRevision and legacyCutRead only for untracked legacy boards.');
-    if (!legacy && input.expectedRevision && (input.action !== 'complete' || !input.authoringStage))
+    if (!legacy && !retake && input.expectedRevision && (input.action !== 'complete' || !input.authoringStage))
         throw new Error('Use expectedRevision with authoringStage completion.');
     if (input.action === 'status')
         return progress(episode, readState(episode).state);
     if (input.authoringStage && (input.stage || !['complete', 'rewind'].includes(input.action)))
         throw new Error('Use authoringStage alone with complete or rewind.');
-    if (!legacy && !input.stage && !input.authoringStage)
+    if (!legacy && !retake && !input.stage && !input.authoringStage)
         throw new Error('workflow_stage_required');
     const folder = path.join(episode, '.work');
     fs.mkdirSync(folder, { recursive: true });
@@ -295,12 +338,28 @@ export function manageWorkflow(raw) {
     }
     try {
         const { state, hash: workflowHash } = readState(episode);
-        if (input.authoringStage || legacy) {
+        if (input.authoringStage || legacy || retake) {
             const name = input.authoringStage;
             const saved = { ...state.authoring };
             const sources = { [stateFile(episode)]: workflowHash };
             const dir = path.join(episode, 'storyboard');
-            if (legacy) {
+            if (retake) {
+                const { board, hash } = boardSource(episode);
+                const status = authoringStatus(episode, state, board);
+                const read = input.shotRead;
+                if (!status.storyRevision || !status.cutReview || shared('../../skills/storyboard/references/story-pacing.js').cyclePolicy(dir))
+                    throw Error('cut_review_scope: use the full handoff for this board.');
+                if (!status.boardRevision || status.boardRevision !== input.expectedRevision)
+                    throw Error('head_moved: reread the board');
+                const cycles = shared('../../skills/storyboard/references/story-cycles.js').readCycles(dir, board, undefined, undefined, [read.id]);
+                requireTiming(cycles.findings);
+                checkRetake(dir, board, state, read, cycles);
+                for (const [file, value] of Object.entries(status.documentHashes))
+                    sources[path.join(dir, file)] = value;
+                sources[path.join(dir, 'scenes.js')] = hash;
+                state.shotReads = { ...state.shotReads, [read.id]: { ...read, revision: status.boardRevision } };
+            }
+            else if (legacy) {
                 const { board, hash } = boardSource(episode);
                 const status = authoringStatus(episode, state, board);
                 if (status.tracked || !status.cutReview || !('story-cycles.json' in status.documentHashes))
@@ -459,8 +518,10 @@ export function manageWorkflow(raw) {
                     delete saved.storyboard;
                 saved[name] = revision;
             }
-            if (!legacy)
+            if (!legacy && !retake) {
                 state.authoring = saved;
+                delete state.shotReads;
+            }
             fs.mkdirSync(dir, { recursive: true });
             const temporary = path.join(folder, randomUUID() + '.tmp');
             try {

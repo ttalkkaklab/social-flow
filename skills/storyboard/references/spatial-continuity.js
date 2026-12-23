@@ -324,7 +324,7 @@ function sceneState(board) {
           if (!cast.includes(id)) warn('spatial_cast_missing '+phase+' '+id);
           if (guide?.framing?.subjectId===id && ((guide.framing.position==='left' && point.x>.56) ||
             (guide.framing.position==='right' && point.x<.44))) warn('spatial_framing_reversed '+phase+' '+id);
-          if (guide?.visibleSubjects && !guide.visibleSubjects.includes(id)) warn('spatial_guide_missing '+phase+' '+id);
+          if (guide?.visibleSubjects && !guide.visibleSubjects.includes(id) && !guide.visibleRegions?.some(r=>r.actor===id)) warn('spatial_guide_missing '+phase+' '+id);
         }
         if (visible && !person && samples.length && !ray) warn('spatial_landmark_unmeasured '+phase+' '+id);
         points.push(point);

@@ -89,7 +89,7 @@ const CHANNEL_ASSET_RE = /^data\/[a-z0-9][a-z0-9-]*\/assets(\/|$)/;
 export function routingContext(episode, shotId, sceneNo, selectionOnly, part, reviewBeforePrompt = false, proposal) {
     const reader = load(shared);
     try {
-        const context = reader.readVideoContext(episode, shotId, sceneNo, selectionOnly, part, reviewBeforePrompt ? (board, no) => { requireSceneCameraReviews(episode, board, [no]); requireWholeExchanges(board, no); } : undefined, !!proposal, proposal);
+        const context = reader.readVideoContext(episode, shotId, sceneNo, selectionOnly, part, reviewBeforePrompt ? (board, no) => { requireSceneCameraReviews(episode, board, [no], undefined, false, shotId ?? part); requireWholeExchanges(board, no); } : undefined, !!proposal, proposal);
         // Planning, approval and execution read the same derived guides for a micro dolly. Only a one-shot take on an
         // adapter with a last-frame input sends the pair as its first and last frame; every other route reads the guides.
         if (selectionOnly)
@@ -1214,7 +1214,7 @@ function checkActionDelivery(context) {
 // reference cannot stand in for the shot's own finished opening.
 function checkStagedMedia(plan, context) {
     const board = (context.storedBoard ?? context.board);
-    const dir = path.join(plan.episode, 'storyboard'), checked = new Set();
+    const dir = path.join(plan.episode, 'storyboard');
     const files = planPictureFiles(plan);
     const hashes = new Map();
     const digest = (file) => {
@@ -1227,9 +1227,8 @@ function checkStagedMedia(plan, context) {
         const card = board.SCENES?.find(c => c.id === member.id);
         if (!card || !requiresStagedPicture(board, card, dir))
             continue;
-        if (!checked.has(card.scene) && needsScenePreviz(board, card, dir)) {
-            load('../../skills/storyboard/references/location-assets.js').requireStoryboardPreviz(board, dir, card.scene);
-            checked.add(card.scene);
+        if (needsScenePreviz(board, card, dir)) {
+            load('../../skills/storyboard/references/location-assets.js').requireStoryboardPreviz(board, dir, card.scene, card.id);
         }
         const preview = stagedPreview(card);
         if (!preview?.start || !card.shot?.location?.staging)

@@ -209,7 +209,7 @@ function checkStagedImages(card, board, files, items, input, aspect, failures, e
     try {
         const real = needsScenePreviz(board, card, files.directory);
         if (real)
-            locations.requireStoryboardPreviz(board, files.directory, card.scene);
+            locations.requireStoryboardPreviz(board, files.directory, card.scene, card.id);
         if (real || preview.contact) {
             const report = files.locate(path.join(path.dirname(preview.start.path), 'staging.json'));
             const contents = files.read(report);
@@ -719,7 +719,8 @@ function manifest(input, binding, state, replay, skipEligibility = !!replay, pre
             }
         }
         for (const no of reviewScenes) {
-            const readiness = evaluateSceneCameraReadiness(files.base, win, no, files.channel);
+            const scope = report.units.length === 1 && first.shotIds.length === 1 && first.sceneNo === no ? first.shotIds[0] : undefined;
+            const readiness = evaluateSceneCameraReadiness(files.base, win, no, files.channel, scope);
             const { evidenceFiles, ...summary } = readiness;
             cameraReviews.push(summary);
             Object.assign(evidenceGuard, evidenceFiles);

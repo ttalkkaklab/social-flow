@@ -617,6 +617,15 @@ test('a shot-video shot previews at the take its call renders', () => {
   const card=(id,more)=>({id,scene:1,type:'points',shot:{render:{mode:'generated_video'},location:{staging:{}}},...more});
   const board=model=>({STORY:{shotVideoVersion:1,language:'en'},PRODUCTION:model?{videoModel:model}:{},STRUCTURE:{scenes:[{no:1,render:{mode:'generated_video'}}]},
     SCENES:[card('s0001',{duration:7}),card('s0002',{narration:[{id:'l1',speaker:'a',delivery:'on_screen',tts:'Not yet.'}]}),card('s0003',{})]});
+  const partial=board();
+  delete partial.SCENES[1].shot.location;
+  assert.throws(()=>framePlan(partial,{sceneNo:1}),/Bind staging/);
+  assert.deepEqual(framePlan(partial,{shotId:'s0001'}).map(row=>row.frames),[168]);
+  assert.throws(()=>framePlan(partial,{shotId:'s0002'}),/Bind staging/);
+  assert.throws(()=>framePlan(partial,{shotId:'s0001',sceneNo:2}),/animatic_scope/);
+  assert.throws(()=>framePlan(partial,{shotId:'s0001',seconds:3}),/animatic_scope/);
+  delete partial.STORY.shotVideoVersion;
+  assert.throws(()=>framePlan(partial,{shotId:'s0001'}),/animatic_scope/);
   const frames=(model,weight)=>{
     const win=board(model);
     if (weight) win.SCENES[2].shot.location.staging.weight=weight;

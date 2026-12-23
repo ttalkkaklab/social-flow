@@ -2351,7 +2351,7 @@ function requireReviewedBoard(expected: string | undefined, current: string) {
   if (expected !== current) throw new Error('head_moved: reread the reviewed storyboard before implementing its prompts');
 }
 
-export function applyStoryboard(args: StoryboardApplyArgs, opts: { actionScene?:number; musicEdit?:boolean; musicEvidence?: {files:Record<string,string|null>;pending:Array<{file:string;data:unknown}>}; completingShotImage?: boolean; outline?: boolean; requireSceneExits?: boolean; cliches?: boolean; hookChange?: HookChange; carriedTimelines?: Set<string> } = {}): ApplyResult {
+export function applyStoryboard(args: StoryboardApplyArgs, opts: { actionScene?:number; musicEdit?:boolean; musicEvidence?: {files:Record<string,string|null>;pending:Array<{file:string;data:unknown}>}; completingShotImage?: string; outline?: boolean; requireSceneExits?: boolean; cliches?: boolean; hookChange?: HookChange; carriedTimelines?: Set<string> } = {}): ApplyResult {
   const file = scenesPath(args.path);
   const project = args.dryRun ? undefined : requireReadyProject(dirname(file));
   const exists = existsSync(file);
@@ -2386,7 +2386,9 @@ export function applyStoryboard(args: StoryboardApplyArgs, opts: { actionScene?:
       throw new Error('authoring_out_of_order: save the five story properties with story_write before starting an episode board');
     editing.files[join(dirname(file),'story-stages.json')] = editing.status.documentHashes['story-stages.json'];
   }
-  if ((editing.status.tracked || (!exists && ((episodeBoard && !existsSync(join(episode,'.work/model-settings.json'))) || existsSync(join(dirname(file),'synopsis.md'))))) && editing.status.stage === 'story')
+  const localAdoption=opts.completingShotImage && editing.status.tracked && editing.status.stage!=='prompts';
+  if (localAdoption) requirePromptHandoff(episode,win,[opts.completingShotImage]);
+  if (!localAdoption && (editing.status.tracked || (!exists && ((episodeBoard && !existsSync(join(episode,'.work/model-settings.json'))) || existsSync(join(dirname(file),'synopsis.md'))))) && editing.status.stage === 'story')
     throw new Error('authoring_out_of_order: complete the current synopsis and detailed story before directing the board');
   const previousDoc = win.SB_DOC as Record<string, unknown> | undefined;
   const incomingDoc = args.globals?.SB_DOC as Record<string, unknown> | undefined;
@@ -2540,7 +2542,9 @@ export function applyStoryboard(args: StoryboardApplyArgs, opts: { actionScene?:
   }
   if (editing.status.tracked) {
     const writingPrompts = promptScenes.length > 0;
-    if (writingPrompts && (editing.status.stage !== 'prompts' || readAuthoringStatus(episode, next).stage !== 'prompts'))
+    if (localAdoption) {
+      requirePromptHandoff(episode,next,[opts.completingShotImage]);
+    } else if (writingPrompts && (editing.status.stage !== 'prompts' || readAuthoringStatus(episode, next).stage !== 'prompts'))
       throw new Error('authoring_out_of_order: complete the directed storyboard before adding or revising its prompts');
     if (writingPrompts || args.expectedBoardRevision !== undefined)
       requireReviewedBoard(args.expectedBoardRevision, editing.status.boardRevision);
@@ -2564,7 +2568,7 @@ export function applyStoryboard(args: StoryboardApplyArgs, opts: { actionScene?:
         return { ...card, videoDirection: vd };
       }),
     };
-    requireSceneCameraReviews(episode,reviewBoard,promptScenes as number[],editing.files);
+    requireSceneCameraReviews(episode,reviewBoard,promptScenes as number[],editing.files,false,opts.completingShotImage);
   }
   if (promptScenes.length) {
     const {cameraParts} = boardCameraDirections(next, episodeCameraWording(episode));
@@ -2897,7 +2901,7 @@ function readOutline(path: string): { win: Board; st: Structure; sha256: string 
   const { win, sha256 } = existsSync(file) ? readBoard(file) : { win: {} as Board, sha256: createHash('sha256').digest('hex') };
   return { win, st: win.STRUCTURE ?? emptyStructure(), sha256 };
 }
-function writeOutline(path: string, sha256: string, win: Board, structure: Structure, shots?: Shot[], language?: string, opening?: OpeningPlan, hookChange?: HookChange, titlePlan?: TitlePlan, sceneGlobals?: Record<string, unknown>, expectedBoardRevision?: string, completingShotImage = false, actionScene?:number): ApplyResult {
+function writeOutline(path: string, sha256: string, win: Board, structure: Structure, shots?: Shot[], language?: string, opening?: OpeningPlan, hookChange?: HookChange, titlePlan?: TitlePlan, sceneGlobals?: Record<string, unknown>, expectedBoardRevision?: string, completingShotImage: string | false = false, actionScene?:number): ApplyResult {
   // A board the story tools start is story-first: every writer keeps its layer order (structure-contract.js).
   // Inside an episode it also starts on the episode's saved canvas and production choice, the handoff
   // project_manage gives a new board; without it the board reads as the 9:16 default.
@@ -2938,7 +2942,7 @@ function writeOutline(path: string, sha256: string, win: Board, structure: Struc
     path, expectedSha256: sha256, expectedBoardRevision, draft: true, dryRun: false, structure,
     ...(shots?.length ? { set: { structure, shots } } : {}),
     ...(globals || sceneGlobals ? { globals: { ...globals, ...sceneGlobals } } : {}),
-  }, { outline: true, cliches: true, completingShotImage, actionScene, hookChange: { ...hookChange, defaultFactors: handoff?.hookFactors }, carriedTimelines });
+  }, { outline: true, cliches: true, completingShotImage:completingShotImage || undefined, actionScene, hookChange: { ...hookChange, defaultFactors: handoff?.hookFactors }, carriedTimelines });
   const kept = !language || !story ? undefined
     : story.language !== undefined ? (story.language !== language ? `this board is written in "${String(story.language)}"` : undefined)
     : written ? 'this board has shots and no recorded language, so its language is the one they are written in' : undefined;
@@ -4461,7 +4465,7 @@ function checkPictureAdoption(before:Board, next:Board, dir:string) {
     if (!added.length) continue;
     adopted.push(card.id!);
     if (!staged && !wasStaged) continue;
-    locationContract().requireStoryboardPreviz(next,dir,card.scene);
+    locationContract().requireStoryboardPreviz(next,dir,card.scene,card.id);
     const digest=(file:string)=>createHash('sha256').update(readFileSync(resolve(dir,file))).digest('hex');
     for (const {key,file} of added) {
       if (!existsSync(resolve(dir,file)) || !matchesStagedPicture(next,card,key,digest(file),digest))
@@ -4539,7 +4543,7 @@ type ShotFrame = { id: string; name: string; zoneId?: string; revision: number; 
   entering?: string[] };
 type PanelMatch = { views: Record<string, { status: 'aligned' | 'misaligned' | 'panel_missing'; score?: number; guide: string; overlay?: string }> };
 const locationContract = () => loadFromHere(join(REFERENCES_DIR, 'location-assets.js')) as {
-  requireStoryboardPreviz(win: Board, dir: string, sceneNo?: number): void;
+  requireStoryboardPreviz(win: Board, dir: string, sceneNo?: number, shotId?: string): void;
   shotFrame(win: Board, index: number, dir: string, o: { manifest: string; guideFrame?: number; cast: string[]; size: unknown; angle: unknown; width: number; height: number }): ShotFrame;
   panelMatch(win: Board, dir: string, locationId: string, views?: string[], zoneId?: string): PanelMatch;
 };
@@ -4852,7 +4856,7 @@ export function shotImageRequest(args: z.infer<typeof shotImageSchema>): ShotIma
   // Every phase needs an owner before drawing an exchange.
   const unshot = owner ? actionExchanges().missingShots(owner, cards.filter(member => member.scene === owner.no)) : [];
   if (unshot.length) throw new Error(`action_shot_missing: scene ${owner!.no} has no shot for ${unshot.join(', ')}. Add them with story_shot completeScene before drawing its pictures.`);
-  locationContract().requireStoryboardPreviz(win,dirname(scenesPath(args.path)),card.scene);
+  locationContract().requireStoryboardPreviz(win,dirname(scenesPath(args.path)),card.scene,card.id);
   if (args.guideFrame && (args.role || args.frame === 'end' || args.reframe || args.sourceCrop || args.faceCharacter || args.fixProportion || args.proportionCharacters || args.preserve && !args.editExisting))
     throw new Error('shot_image_guide_scope: select the guide by number. Use editExisting and a prompt for a local correction.');
   requireDirection(win,[card]);
@@ -4887,7 +4891,7 @@ export function shotImageRequest(args: z.infer<typeof shotImageSchema>): ShotIma
   const episode = workflowEpisode(dirname(scenesPath(args.path)));
   if (episode) {
     if (card.scene === undefined) throw new Error('camera_review_scene_missing: place shot ' + args.id + ' in a scene');
-    requireSceneCameraReviews(episode,win,[card.scene]);
+    requireSceneCameraReviews(episode,win,[card.scene],undefined,false,card.id);
   }
   const renderMode = owner?.render?.mode ?? card.shot?.render?.mode;
   const openingGuide = owner && (!renderMode || renderMode === 'generated_video') &&
@@ -5533,14 +5537,14 @@ export function verifyShotImageInputs(path:string, id:string, request:ShotImageR
   }
   const card = (win.SCENES ?? []).find(c => c.id === id);
   if (card) {
-    locationContract().requireStoryboardPreviz(win,dirname(scenesPath(path)),card.scene);
+    locationContract().requireStoryboardPreviz(win,dirname(scenesPath(path)),card.scene,card.id);
     const staged=verifyStagedInputs(win,card,dirname(scenesPath(path)),request);
     requireAssets(win,dirname(scenesPath(path)),[id]);
     requireDirection(win, [card]);
     const episode = workflowEpisode(dirname(scenesPath(path)));
     if (episode) {
       if (card.scene === undefined) throw new Error('camera_review_scene_missing: place shot ' + id + ' in a scene');
-      requireSceneCameraReviews(episode, win, [card.scene], undefined, collecting && !!request.sourceBasis);
+      requireSceneCameraReviews(episode, win, [card.scene], undefined, collecting && !!request.sourceBasis,card.id);
     }
     return staged;
   }
@@ -5696,7 +5700,7 @@ export function recordShotImage(args: z.infer<typeof shotImageSchema>, request: 
 function applyShotPromptEdits(path: string, sha256: string, win: Board, structure: Structure, shots: Shot[], revision: string|undefined, id:string) {
   const handoff = requirePromptHandoff(timingEpisode(scenesPath(path)), win, [id]);
   if (handoff.tracked) requireReviewedBoard(revision, handoff.boardRevision);
-  return writeOutline(path, sha256, win, structure, shots, undefined, undefined, undefined, undefined, undefined, revision, true);
+  return writeOutline(path, sha256, win, structure, shots, undefined, undefined, undefined, undefined, undefined, revision, id);
 }
 
 export const shotPromptSchema = z.object({
