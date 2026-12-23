@@ -265,7 +265,9 @@ test('episode handoffs bind each role to reviewed sources and reject mixed or pr
   savePlan('Rain falls.',true);
   await assert.rejects(sequence(), /authoring_out_of_order/);
   await assert.rejects(tool('story_scene',{path:dir,scenes:[scene]}), /authoring_out_of_order/);
-  await assert.rejects(patchShot(shot=>({...shot,summary:'Two envelopes arrive.'})), /authoring_out_of_order/);
+  await patchShot(shot=>({...shot,summary:'Two envelopes arrive.'}));
+  assert.equal(readBoard(dir).win.SCENES[0].summary,'Two envelopes arrive.');
+  await assert.rejects(patchShot(shot=>({...shot,visual:{...shot.visual,bgPrompt:'Two envelopes.'}})), /authoring_out_of_order/);
   assert.deepEqual((await status()).validatedRevisions,{story:null,storyboard:null});
   await complete('story',(await status()).storyRevision);
   await complete('storyboard',(await status()).boardRevision);

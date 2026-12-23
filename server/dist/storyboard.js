@@ -1647,6 +1647,9 @@ function resolveSceneRenderEdits(scenes, shots, previous) {
     });
     return choices.size ? scenes.map(scene => choices.has(scene.no) ? { ...scene, render: choices.get(scene.no) } : scene) : scenes;
 }
+/** An edit of shots that were already directed. Everything that extends or replaces the direction keeps the story order. */
+const editsSavedShots = (args, win) => !!win.SCENES?.length &&
+    Object.entries(args).every(([key, value]) => value === undefined || ['path', 'draft', 'dryRun', 'expectedSha256', 'expectedBoardRevision', 'shotsById', 'shotPatches'].includes(key));
 /** JSON merge patch (RFC 7396): objects merge, null deletes, anything else replaces. */
 function mergePatch(base, patch) {
     if (!patch || typeof patch !== 'object' || Array.isArray(patch))
@@ -2421,7 +2424,7 @@ export function applyStoryboard(args, opts = {}) {
     const localAdoption = opts.completingShotImage && editing.status.tracked && editing.status.stage !== 'prompts';
     if (localAdoption)
         requirePromptHandoff(episode, win, [opts.completingShotImage]);
-    if (!localAdoption && (editing.status.tracked || (!exists && ((episodeBoard && !existsSync(join(episode, '.work/model-settings.json'))) || existsSync(join(dirname(file), 'synopsis.md'))))) && editing.status.stage === 'story')
+    if (!localAdoption && (editing.status.tracked || (!exists && ((episodeBoard && !existsSync(join(episode, '.work/model-settings.json'))) || existsSync(join(dirname(file), 'synopsis.md'))))) && editing.status.stage === 'story' && !editsSavedShots(args, win))
         throw new Error('authoring_out_of_order: complete the current synopsis and detailed story before directing the board');
     const previousDoc = win.SB_DOC;
     const incomingDoc = args.globals?.SB_DOC;
