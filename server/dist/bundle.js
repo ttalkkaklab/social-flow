@@ -106920,7 +106920,7 @@ function isCanonicalExemptSheet(channelDir, realImage) {
     try {
       const panels = JSON.parse(readFileSync37(panelsFile, "utf8")).panels ?? {};
       for (const [slot2, entry3] of Object.entries(panels)) {
-        if (!["face", "front", "back", "msr"].includes(slot2)) continue;
+        if (!["face", "front", "side", "back", "msr"].includes(slot2)) continue;
         if (entry3?.purpose && entry3.purpose !== "character_reference") continue;
         const f3 = entry3?.file ? safeLocalFile(folder, entry3.file) : null;
         if (f3 && f3 === realImage) return true;
@@ -110850,7 +110850,7 @@ var init_video_registry = __esm({
           const notes = [...originals.values()].map((character, index2) => `Use ${label3(offset + index2 + 1)} only for ${character} facial identity, hair and headwear. Follow the new shot framing, action and dialogue.`);
           return {
             ...args,
-            realFaceInput: cast.some((person) => person.face) || args.realFaceInput === true,
+            realFaceInput: cast.some((person) => person.face || person.bodyView === "sheet") || args.realFaceInput === true,
             ...taskIds.length ? { referenceVideoTaskIds: taskIds, prompt: [args.prompt, ...notes].join("\n") } : {}
           };
         }
@@ -114949,14 +114949,15 @@ function sheetInventory(files3, board) {
     }
     try {
       const panels = object6(files3.optional(join20(folder, "panels.json"))?.panels);
-      for (const view of ["face", "front", "back"]) {
+      for (const view of ["face", "front", "side", "back"]) {
         const panel = object6(panels[view]);
         picture2(id8, view === "face" ? "face" : "outfit", id8 + "." + view, panel.file, folder, panel.sha256);
       }
       const pair = files3.optional(join20(folder, "flow-turnaround.json"));
       if (pair) {
-        const panels2 = ["face", "front", "back"].map((view) => pictures.find((p) => p.owner === id8 && p.slot === id8 + "." + view)?.source?.sha256);
-        if (pair.file === "flow-turnaround.png" && typeof pair.sha256 === "string" && pair.sha256 && panels2.every((hash11, i2) => hash11 && hash11 === pair[["face", "front", "back"][i2]] && hash11 !== pair.sha256))
+        const views = turnaroundViews(panels);
+        const hashes = views.map((view) => pictures.find((p) => p.owner === id8 && p.slot === id8 + "." + view)?.source?.sha256);
+        if (pair.file === "flow-turnaround.png" && typeof pair.sha256 === "string" && pair.sha256 && hashes.every((hash11, i2) => hash11 && hash11 === pair[views[i2]] && hash11 !== pair.sha256))
           picture2(id8, "outfit", id8 + ".turnaround", pair.file, folder, pair.sha256);
         else issues.push({ owner: id8, slot: id8 + ".turnaround", problem: "turnaround_stale" });
       }
@@ -115102,8 +115103,9 @@ function episodeCast(files3, board, extraOwners = []) {
           if (!inspected.path.startsWith("assets/characters/" + owner + "/") || !["png", "jpg", "webp"].includes(inspected.kind) || word2(rec.sha256) && rec.sha256 !== inspected.sha256) return void 0;
           return inspected.sha256;
         };
-        const hashes = [face2.sha256, viewHash("front"), viewHash("back")];
-        if (pair.file === "flow-turnaround.png" && typeof pair.sha256 === "string" && pair.sha256 && hashes.every((h2, i2) => h2 && h2 === pair[["face", "front", "back"][i2]] && h2 !== pair.sha256)) {
+        const views = turnaroundViews(panels);
+        const hashes = views.map((view) => view === "face" ? face2.sha256 : viewHash(view));
+        if (pair.file === "flow-turnaround.png" && typeof pair.sha256 === "string" && pair.sha256 && hashes.every((h2, i2) => h2 && h2 === pair[views[i2]] && h2 !== pair.sha256)) {
           const sheet = files3.inspect(files3.locate(pair.file, folder));
           if (sheet.path.startsWith("assets/characters/" + owner + "/") && ["png", "jpg", "webp"].includes(sheet.kind) && sheet.sha256 === pair.sha256) {
             turnaround = sheet.sha256;
@@ -115117,7 +115119,7 @@ function episodeCast(files3, board, extraOwners = []) {
   }
   return result2;
 }
-var load18, object6, list, word2, ids, castIds, entries, hash4, MAX_BYTES;
+var load18, object6, list, word2, turnaroundViews, ids, castIds, entries, hash4, MAX_BYTES;
 var init_flow_inputs = __esm({
   "src/flow-inputs.ts"() {
     "use strict";
@@ -115129,6 +115131,7 @@ var init_flow_inputs = __esm({
     object6 = (value2) => value2 && typeof value2 === "object" && !Array.isArray(value2) ? value2 : {};
     list = (value2) => Array.isArray(value2) ? value2 : [];
     word2 = (value2) => typeof value2 === "string" ? value2.trim() : "";
+    turnaroundViews = (panels) => ["face", "front", ...word2(object6(panels.side).file) ? ["side"] : [], "back"];
     ids = (value2) => (typeof value2 === "string" ? [value2] : list(value2)).map(word2).filter(Boolean);
     castIds = (value2) => (typeof value2 === "string" ? [value2] : list(value2)).map((entry3) => typeof entry3 === "string" ? word2(entry3) : word2(object6(entry3).id)).filter(Boolean);
     entries = (source4) => Array.isArray(source4) ? source4.map(object6) : Object.entries(object6(source4)).map(([id8, row2]) => ({ ...object6(row2), id: id8 }));
@@ -117009,7 +117012,7 @@ function bindShotCharacters(plan, context3) {
   let cursor = 0;
   const prompt = String(plan.args.prompt ?? "");
   if ([...files3].some((file3) => /^sheet-[a-f0-9]{64}\.png$/.test(path37.basename(file3))) && !prompt.includes("Never draw the panel layout"))
-    notes.add("Each three-view sheet shows one person, left to right: face, front, back. Follow the shot crop and wardrobe. Never draw the panel layout or duplicates.");
+    notes.add("Each multi-view sheet shows one person: the face on the left, then the same body from each side. Follow the shot crop and wardrobe. Never draw the panel layout or duplicates.");
   for (const [index2, member] of (context3.sceneMembers ?? [context3.shot]).entries()) {
     const card = originals?.find((row2) => row2.id === member.id) ?? member;
     const visual = card.visual;
@@ -117018,7 +117021,7 @@ function bindShotCharacters(plan, context3) {
     const bodies = new Set(visual?.characterInputs?.filter((input2) => input2.visibility === "body_only").map((input2) => input2.character));
     const panels = load20("../../skills/channel/references/character-panels.js");
     const detail = panels.detailOnly(card) && !speech.some((line2) => line2.delivery === "on_screen");
-    const faces = member.visual?.references?.filter((ref2) => ref2.use === "video" && ref2.id?.endsWith("-face")) ?? [];
+    const faces = member.visual?.references?.filter((ref2) => ref2.use === "video" && /-(face|sheet)$/.test(ref2.id ?? "")) ?? [];
     const cropped = /* @__PURE__ */ new Set([...hands, ...bodies]);
     if (detail && faces.length) {
       const reveal = guideLayouts(card).slice(1).some((words2) => words2.startsWith("Screen positions"));
@@ -117801,7 +117804,7 @@ function buildVideoPlan(input2, { context: context3, tool: tool2, sceneTool }, p
   if (selection2.engine === "seedance") {
     const { seedanceMedia } = load20(shared2);
     const media2 = seedanceMedia(context3.shot, context3.sceneMembers, context3.storedBoard ?? context3.board, path37.join(context3.episode, "storyboard"));
-    if (input2.args.realFaceInput === false && (media2.realFaceInput === true || cast.some((person) => person.face) && media2.realFaceInput !== false))
+    if (input2.args.realFaceInput === false && (media2.realFaceInput === true || cast.some((person) => person.face || person.bodyView === "sheet") && media2.realFaceInput !== false))
       throw new Error("character_inputs_mismatch: the request cannot disable the storyboard portrait declaration");
     for (const key of ["referenceVideoPaths", "referenceAudioPaths"]) {
       const paths3 = media2[key];
@@ -151966,9 +151969,9 @@ Do NOT use for voices, images or episode cast handoffs (character-sheet.js compi
     name: "character_panel",
     title: "Make a character sheet panel from the identity",
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
-    description: `Make one panel of a shared character's sheet \u2014 the face close-up, the headless front or the headless back \u2014 from its identity.md, with no hand-written prompt.
+    description: `Make one panel of a shared character's sheet \u2014 the face close-up or the headless front, side or back \u2014 from its identity.md, with no hand-written prompt.
 
-Use for a new character's panels or a requested redo. The face uses physical.appearance. The body views use the sheet's height, weight, build and proportions. Use a fitted T-shirt and short shorts for those views when practical. Pass wardrobe:"character" for a design with integral clothing or a user-requested costume. physical.outfit supplies the usual scene wardrobe. The project style and studio framing are added (1:1 face, 2:3 body at 85 % height). The front uses the face panel as its reference. The back turns the front panel around 180 degrees and matches its clothing. Pass references to edit from other pictures. Nano Banana returns a Google Flow handoff with a plan ID. Check the selected model and download tier in Ego Lite. Only use a paid API after quoting and obtaining explicit approval. Other server selections run image_plan \u2192 image_execute with the saved image model and spending authorization, saves <id>-<view>-vN.png next to identity.md, records the slot in panels.json and refreshes the sheets. The GenAI gateway reports a prompt above its 800-character cap before submission.
+Use for a new character's panels or a requested redo. The face uses physical.appearance. The body views use the sheet's height, weight, build and proportions. Use a fitted T-shirt and short shorts for those views when practical. Pass wardrobe:"character" for a design with integral clothing or a user-requested costume. physical.outfit supplies the usual scene wardrobe. The project style and studio framing are added (1:1 face, 2:3 body at 85 % height). The front uses the face panel as its reference. The side turns the front panel 90 degrees, the back turns it 180 degrees, and both match its clothing. Video calls send face, front, side and back as one sheet per character. Pass references to edit from other pictures. Nano Banana returns a Google Flow handoff with a plan ID. Check the selected model and download tier in Ego Lite. Only use a paid API after quoting and obtaining explicit approval. Other server selections run image_plan \u2192 image_execute with the saved image model and spending authorization, saves <id>-<view>-vN.png next to identity.md, records the slot in panels.json and refreshes the sheets. The GenAI gateway reports a prompt above its 800-character cap before submission.
 Returns the file, ordered inputs, prompt and warnings, including head_count_missing when physical.proportions holds no head count such as "7.5 heads tall". A host selection returns the generation and registration instructions.
 Do NOT use it for scene images (shot_image) or text-bearing art. Refused (character_panel_missing) when a default reference panel does not exist yet, and (image_references_unsupported) when the saved model cannot take that many pictures \u2014 ask the user before changing models. A story-first board picks the new files up on its next story or shot write, which syncs SB_DOC.characters panels from the character's panels.json; an older board updates its SB_DOC.characters panels by hand.`,
     inputSchema: { type: "object", additionalProperties: false, required: ["identityPath", "view"], properties: {
@@ -151977,11 +151980,11 @@ Do NOT use it for scene images (shot_image) or text-bearing art. Refused (charac
       planId: { type: "string" },
       index: { type: "integer", minimum: 0, maximum: 9 },
       identityPath: { type: "string", description: "Absolute <channel>/assets/characters/<id>/identity.md" },
-      view: { type: "string", enum: ["face", "front", "back"], description: "face: 1:1 head close-up \xB7 front / back: 2:3 headless body" },
+      view: { type: "string", enum: ["face", "front", "side", "back"], description: "face: 1:1 head close-up \xB7 front / side / back: 2:3 headless body" },
       imageSize: imageTier,
       size: imagePixels,
-      wardrobe: { type: "string", enum: ["fitting", "character"], description: "Body views. fitting uses a fitted T-shirt and short shorts where practical. character uses the established design. A rear edit of the registered front inherits its choice." },
-      references: { type: "array", maxItems: 4, items: { type: "string" }, description: "Pictures to edit from, in order (absolute or relative to the character folder); [] draws from text. Default: none for face, the face panel for front, the front panel for back" },
+      wardrobe: { type: "string", enum: ["fitting", "character"], description: "Body views. fitting uses a fitted T-shirt and short shorts where practical. character uses the established design. A side or rear edit of the registered front inherits its choice." },
+      references: { type: "array", maxItems: 4, items: { type: "string" }, description: "Pictures to edit from, in order (absolute or relative to the character folder); [] draws from text. Default: none for face, the face panel for front, the front panel for side and back" },
       negativePrompt: { type: "string", minLength: 1, maxLength: 1e3, description: "Extra things to keep out, added to the default (front/back: head, face, hair, ears, tusks, helmet; every view: text, watermark, collage), e.g. beard. Sent only to models that take one (astra-genai-native)." },
       reserveUsd: { type: "number", minimum: 0, description: "API reservation estimate, as in image_plan" }
     } }
@@ -163371,23 +163374,25 @@ var characterPanelSchema = external_exports.object({
   planId: external_exports.string().regex(/^[a-f0-9]{64}$/).optional(),
   index: external_exports.number().int().min(0).max(9).optional(),
   identityPath: external_exports.string().min(1).describe("<channel>/assets/characters/<id>/identity.md"),
-  view: external_exports.enum(["face", "front", "back"]),
+  view: external_exports.enum(["face", "front", "side", "back"]),
   imageSize: external_exports.enum(IMAGE_TIERS).optional(),
   size: external_exports.string().regex(/^[1-9]\d{2,4}x[1-9]\d{2,4}$/).optional(),
-  wardrobe: external_exports.enum(["fitting", "character"]).optional().describe("Body panels only. Use character for an integral or explicitly requested costume. The back matches its registered front by default."),
-  references: external_exports.array(external_exports.string().min(1)).max(4).optional().describe("Pictures to edit from, in order; default: none for face, the face panel for front, the front panel for back"),
+  wardrobe: external_exports.enum(["fitting", "character"]).optional().describe("Body panels only. Use character for an integral or explicitly requested costume. The side and back match their registered front by default."),
+  references: external_exports.array(external_exports.string().min(1)).max(4).optional().describe("Pictures to edit from, in order; default: none for face, the face panel for front, the front panel for side and back"),
   negativePrompt: external_exports.string().trim().min(1).max(1e3).optional().describe("Extra things to keep out, added to the view's default negative prompt, e.g. beard"),
   reserveUsd: external_exports.number().finite().nonnegative().optional()
 }).strict();
 var FRAMING = {
   face: { size: [1024, 1024], text: "Head-only identity portrait, front facing, neutral expression, complete hair, ears and chin visible, head filling 70 percent of image height with plain background around it. No shoulders, torso or clothing." },
   front: { size: [1024, 1536], text: "Headless front mannequin, neck to feet, square to camera. Neutral stance, arms slightly clear of the waist. Subject fills 85 percent of frame height." },
+  side: { size: [1024, 1536], text: "Turn this headless mannequin 90 degrees. Exact side profile from neck to feet, chest and toes pointing to the left edge of the frame, same build, stance and scale as the front. Near arm slightly back so the chest, waist and hip outline stays visible. Subject fills 85 percent of frame height." },
   back: { size: [1024, 1536], text: "Turn this headless mannequin around 180 degrees. Direct rear view from neck to heels, same build, stance and scale as the front. Asymmetric details switch sides in the image. Subject fills 85 percent of frame height." }
 };
 var BODY = "head, face, hair, ears, tusks, helmet, text, watermark, collage, multiple views, border";
 var NEGATIVE = {
   face: "shoulders, torso, clothing, shirt, text, watermark, collage, multiple views, border",
   front: BODY,
+  side: `front view, back view, three-quarter view, toes facing camera, ${BODY}`,
   back: `front view, chest, belt buckle, palms facing camera, toes facing camera, ${BODY}`
 };
 var PROMPT_LIMIT = { "astra-genai": 800 };
@@ -163415,7 +163420,7 @@ function characterPanelRequest(raw) {
   const style = preset && STYLES[preset] ? STYLES[preset].prompt : "";
   const words2 = sheetPanelPrompt(character, args.view, args.wardrobe, panels.front);
   const compose = () => [
-    references.length && args.view !== "back" ? "Keep this exact character from the reference images." : "",
+    references.length && !["side", "back"].includes(args.view) ? "Keep this exact character from the reference images." : "",
     FRAMING[args.view].text,
     `Character: ${words2.text.replace(/[.]$/, "")}.`,
     style,

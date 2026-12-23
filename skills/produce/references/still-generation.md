@@ -191,9 +191,9 @@ required views even when the current shot uses only one..
 CH=$(python3 ${CLAUDE_PLUGIN_ROOT}/skills/channel/references/resolve-asset.py "$CHANNEL_DIR" character claude)
 ```
 
-Never merge the panels into one sheet before passing them
-([video-model-selection.md](video-model-selection.md) §The character panels). This is the same set the video
-engines get in §3, and using it here is what keeps the character the same person from the
+Never merge the panels into one sheet before passing them to a still
+([video-model-selection.md](video-model-selection.md) §The character panels). The video planner joins the same
+panels into its own sheet, and using them here is what keeps the character the same person from the
 still to the clip.
 
 **Negative directions ride in the body.** Neither `gpt_image_text2img` nor

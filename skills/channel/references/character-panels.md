@@ -9,6 +9,7 @@ merely to make a diagnostic disappear.
 | Slot | Canvas | Framing |
 | --- | --- | --- |
 | front | 2:3 portrait, e.g. 1024×1536 | Headless front mannequin, neck/shoulders to shoes; neutral stance; visible subject height 80–90% |
+| side | Same 2:3 canvas as front | Headless exact side profile facing the left edge, neck/shoulders to shoes; same outfit and scale; visible subject height 80–90% |
 | back | Same 2:3 canvas as front | Headless rear mannequin, neck/shoulders to shoes; same outfit and scale; visible subject height 80–90% |
 | face | 1:1 square, e.g. 1024×1024 | Neutral forward face; complete head including hair; head height 60–75% |
 
@@ -20,12 +21,13 @@ its own output tier at the panel's aspect ratio. Check the model's supported
 tiers and include the selected size in the authorized cost estimate. Keep
 the existing identity references and review framing at the new size.
 
-The baseline shows the face in `face.png`. For the front and back, prefer a plain
+Make all four for a new character. Three-panel sheets made before 2026-12-23 stay valid
+without the side. The baseline shows the face in `face.png`. For the body panels, prefer a plain
 opaque fitted T-shirt and short mid-thigh shorts. Leave a little space between the
 arms and waist so the shoulders, waist, hips and leg lengths are easy to compare.
-Use the same clothing, build and scale from behind. Use `wardrobe:"character"` on
+Use the same clothing, build and scale from the side and behind. Use `wardrobe:"character"` on
 the front if the design requires its costume or the user requests one for the sheet.
-The back inherits the registered front's choice. A character whose `physical.outfit`
+The side and back inherit the registered front's choice. A character whose `physical.outfit`
 is `not_applicable` keeps its natural surface and markings. In a scene, use
 `physical.outfit` or the wardrobe specified for that scene.
 For unclothed stylized characters, preserve the headless torso, limbs, markings and
@@ -55,8 +57,9 @@ head is on the body either: that comes from the head count in the identity's
 shot, divide crown-to-sole by crown-to-chin and compare it with the sheet's count. They are independent of the episode's 9:16 or 16:9 video format.
 Inspect the actual picture for cropping, perspective, identity and scene props.
 
-Write `panels.json` next to `identity.md`. Slot names are front/back/face, and storyboard
-writes copy them into `SB_DOC.characters[].panels` under the same names (older boards used
+Write `panels.json` next to `identity.md`. Slot names are front/side/back/face. Video calls
+join them into one sheet per character ([routing](../../_shared/video-routing.md#shot-character-references)).
+Storyboard writes copy the face, front and back into `SB_DOC.characters[].panels` under the same names (older boards used
 `panels.body` for the front).
 Example for one available slot (add the others when available):
 

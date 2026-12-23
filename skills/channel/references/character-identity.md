@@ -124,17 +124,17 @@ for provider mappings and the distinction between sample imitation and exact spe
    Do not write panel prompts by hand; `character-sheet.js <identity.md> --panel <view>`
    previews the default identity and clothing words. Write physical descriptions in
    English when possible. `shot_image` reads the character's scene wardrobe and
-   adds both heights when two characters share a frame. Create separate front full-body, back full-body,
+   adds both heights when two characters share a frame. Create separate front full-body, side full-body, back full-body
    and face close-up images following [character-panels.md](character-panels.md).
-   Front and back are headless mannequin-style references for build;
+   Front, side and back are headless mannequin-style references for build;
    only the face close-up shows the head and face. Match proportions, clothing,
-   colors and body landmarks across both body panels. Keep expressions, poses and
+   colors and body landmarks across the body panels. Keep expressions, poses and
    rear-hair details as optional extras, separate from the baseline set.
 2. Follow the saved image model and [image routing](../../_shared/image-routing.md).
    Generate and inspect the face close-up first, then use the identity and approved
-   design references to create the headless front and matching back.
-   Keep each panel in a separate file;
-   do not feed a multi-view composite to an image/video generator.
+   design references to create the headless front and the matching side and back.
+   Keep each panel in a separate file.
+   Image calls take the panels as they are. The video planner builds its own sheet from them.
 3. On bound channels use [Flow voice sync](../../_shared/flow-voice.md) for every voice.
    Otherwise cast one voice and generate its sample with
    `character_voice_audition` `create` and a single candidate: choose an ElevenLabs `eleven_v4` voice with

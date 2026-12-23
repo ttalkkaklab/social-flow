@@ -57,12 +57,12 @@ function selectedVoiceReference(source, tts, readAudition = file => fs.readFileS
 if (require.main === module) {
   try {
     const args = process.argv.slice(2);
-    // --panel face|front|back prints the identity words for that panel's image prompt.
-    const view = args[1] === '--panel' && ['face', 'front', 'back'].includes(args[2]) ? args[2] : undefined;
-    if (args.length !== 1 && !view) throw new Error('Usage: character-sheet.js <identity.md> [--panel face|front|back]');
+    // --panel face|front|side|back prints the identity words for that panel's image prompt.
+    const view = args[1] === '--panel' && ['face', 'front', 'side', 'back'].includes(args[2]) ? args[2] : undefined;
+    if (args.length !== 1 && !view) throw new Error('Usage: character-sheet.js <identity.md> [--panel face|front|side|back]');
     if (view) {
       const manifest = path.join(path.dirname(args[0]), 'panels.json');
-      const front = view === 'back' && fs.existsSync(manifest) ? JSON.parse(fs.readFileSync(manifest, 'utf8')).panels?.front : undefined;
+      const front = ['side', 'back'].includes(view) && fs.existsSync(manifest) ? JSON.parse(fs.readFileSync(manifest, 'utf8')).panels?.front : undefined;
       const { text, skipped } = sheetPanelPrompt(identityCharacter(fs.readFileSync(args[0], 'utf8'), { ready: false }), view, undefined, front);
       if (skipped.length) console.error(`Not English, left out: ${skipped.join(', ')}`);
       console.log(text);

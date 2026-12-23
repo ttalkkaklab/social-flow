@@ -2158,13 +2158,13 @@ function isCanonicalExemptSheet(channelDir, realImage) {
     if (!charId || !SLUG_RE.test(charId))
         return false;
     const folder = path.join(charsRoot, charId);
-    // Registered canonical panels (face, front, back, msr) and flow-turnaround.png are character sheet inputs.
+    // Registered canonical panels (face, front, side, back, msr) and flow-turnaround.png are character sheet inputs.
     const panelsFile = path.join(folder, 'panels.json');
     if (existsSync(panelsFile)) {
         try {
             const panels = (JSON.parse(readFileSync(panelsFile, 'utf8')).panels ?? {});
             for (const [slot, entry] of Object.entries(panels)) {
-                if (!['face', 'front', 'back', 'msr'].includes(slot))
+                if (!['face', 'front', 'side', 'back', 'msr'].includes(slot))
                     continue;
                 if (entry?.purpose && entry.purpose !== 'character_reference')
                     continue;

@@ -287,7 +287,14 @@ test('a channel sync uses registered views only, shares identical bytes and dete
   fs.writeFileSync(pair,JSON.stringify(record));
   assert.ok((await call('sheets')).issues.some(i=>i.problem==='turnaround_stale'));
   const registry=join(person,'panels.json'),original=fs.readFileSync(registry);
-  fs.writeFileSync(registry,JSON.stringify({panels:{...JSON.parse(original).panels,back:{file:'body.png'}}}));
+  const views={...JSON.parse(original).panels,back:{file:'body.png'}};
+  // A registered side panel has to be in the turnaround too.
+  fs.writeFileSync(registry,JSON.stringify({panels:{...views,side:{file:'body.png'}}}));
+  assert.ok((await call('sheets')).issues.some(i=>i.problem==='turnaround_stale'));
+  fs.writeFileSync(pair,JSON.stringify({...record,side:face}));
+  assert.ok(!(await call('sheets')).issues.some(i=>i.problem==='turnaround_stale'));
+  fs.writeFileSync(pair,JSON.stringify(record));
+  fs.writeFileSync(registry,JSON.stringify({panels:views}));
   const other=join(shared,'characters/other');
   fs.mkdirSync(other);
   fs.copyFileSync(join(person,'identity.md'),join(other,'identity.md'));

@@ -59101,7 +59101,7 @@ var VIDEO_ADAPTERS = Object.freeze({
       const notes = [...originals.values()].map((character, index) => `Use ${label2(offset + index + 1)} only for ${character} facial identity, hair and headwear. Follow the new shot framing, action and dialogue.`);
       return {
         ...args,
-        realFaceInput: cast.some((person) => person.face) || args.realFaceInput === true,
+        realFaceInput: cast.some((person) => person.face || person.bodyView === "sheet") || args.realFaceInput === true,
         ...taskIds.length ? { referenceVideoTaskIds: taskIds, prompt: [args.prompt, ...notes].join("\n") } : {}
       };
     }

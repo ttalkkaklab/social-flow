@@ -231,9 +231,8 @@ most 10 seconds of voice with no background sound; the model imitates it and doe
 preserve it. A sample mixed with a music bed spread that bed under the whole tested scene,
 and a clean sample left the room silent apart from the authored effects.
 
-**Default character references (2026-12-12).** Use the [shot selection rules](video-routing.md#shot-character-references).
-Always send the separate face first. For a lone lead, add a sheet for an ordinary shot or a turn,
-or the back for a fixed rear view. In a two-person scene each face takes one slot and carries its own voice.
+**Default character references (2026-12-23).** Use the [shot selection rules](video-routing.md#shot-character-references).
+Each person takes one slot with one sheet (face, front, side, back) and carries their own voice.
 Props and clothing share the four subject slots. A cast member without a reference (`visual.bystanders`) and unnamed
 extras (`visual.extras`) reach the clip through the start image and the prompt, never as a
 reference (user directive 2026-11-17); how well a clip holds a bystander's look is not measured yet. The shot's start image goes last, in the background slot. A test on 2026-10-31

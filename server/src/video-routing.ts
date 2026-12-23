@@ -1777,7 +1777,7 @@ function bindShotCharacters(plan: VideoPlan, context: Context): VideoPlan {
   let cursor = 0;
   const prompt = String(plan.args.prompt ?? '');
   if ([...files].some(file => /^sheet-[a-f0-9]{64}\.png$/.test(path.basename(file))) && !prompt.includes('Never draw the panel layout'))
-    notes.add('Each three-view sheet shows one person, left to right: face, front, back. Follow the shot crop and wardrobe. Never draw the panel layout or duplicates.');
+    notes.add('Each multi-view sheet shows one person: the face on the left, then the same body from each side. Follow the shot crop and wardrobe. Never draw the panel layout or duplicates.');
   for (const [index, member] of (context.sceneMembers ?? [context.shot]).entries()) {
     const card = originals?.find(row => row.id === member.id) ?? member;
     const visual = card.visual as {character?:unknown;characters?:unknown;bystanders?:unknown;frames?:{start?:string};locationFrame?:{headed?:string[]};
@@ -1789,7 +1789,7 @@ function bindShotCharacters(plan: VideoPlan, context: Context): VideoPlan {
     const panels = load('../../skills/channel/references/character-panels.js');
     const detail = panels.detailOnly(card) && !speech.some(line => line.delivery === 'on_screen');
     const faces = (member.visual as {references?: {id?:string;use?:string;character?:string}[]})?.references
-      ?.filter(ref => ref.use === 'video' && ref.id?.endsWith('-face')) ?? [];
+      ?.filter(ref => ref.use === 'video' && /-(face|sheet)$/.test(ref.id ?? '')) ?? [];
     const cropped = new Set([...hands, ...bodies]);
     if (detail && faces.length) {
       const reveal = guideLayouts(card as Shot).slice(1).some(words => words.startsWith('Screen positions'));
@@ -2533,7 +2533,7 @@ function buildVideoPlan(input: PlanInput, {context, tool, sceneTool}: ReturnType
   if (selection.engine === 'seedance') {
     const { seedanceMedia } = load(shared);
     const media: Record<string, unknown> = seedanceMedia(context.shot,context.sceneMembers,context.storedBoard ?? context.board,path.join(context.episode,'storyboard'));
-    if (input.args.realFaceInput === false && (media.realFaceInput === true || cast.some(person => person.face) && media.realFaceInput !== false))
+    if (input.args.realFaceInput === false && (media.realFaceInput === true || cast.some(person => person.face || person.bodyView === 'sheet') && media.realFaceInput !== false))
       throw new Error('character_inputs_mismatch: the request cannot disable the storyboard portrait declaration');
     for (const key of ['referenceVideoPaths', 'referenceAudioPaths']) {
       const paths = media[key];

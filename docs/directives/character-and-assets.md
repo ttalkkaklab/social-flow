@@ -4,6 +4,7 @@
 
 ## Contents
 
+- [Side view on the character sheet (user directive, 2026-12-23)](#side-view-on-the-character-sheet-user-directive-2026-12-23)
 - [Character registration and voice matching (user directive, 2026-12-23)](#character-registration-and-voice-matching-user-directive-2026-12-23)
 - [Character proportion baselines and review gate (user directive, 2026-12-20)](#character-proportion-baselines-and-review-gate-user-directive-2026-12-20)
 - [Google Flow character registration before any Flow work (user directive, 2026-12-19)](#google-flow-character-registration-before-any-flow-work-user-directive-2026-12-19)
@@ -20,6 +21,14 @@ Across all channels, enlarged close-up face panels, headless body panels and `ph
 1. **Versioned face-and-body baseline references:** Register each character's approved `full_body` reference showing face and body together (`showsFaceAndBody: true`), plus optional framing/viewpoint references (`upper_body`, `three_quarter_body`, `medium_close_up`, `outfit_preview`), in `assets/characters/<id>/proportion-references.json` via `character_proportion action:"register_baseline"`. Reuse the active approved reference automatically in `shot_image`, `character_proportion action:"plan_outfit_preview"`, and `flow_session sheets`. Changing `heightCm` or `physical.proportions` in `identity.md`, or modifying a baseline file, marks the baseline stale until a new version is registered.
 2. **Visible-metric comparison with uncertainty routing:** Review generated shot images, outfit previews and externally imported/Google Flow images with `character_proportion action:"review"`. Measure only visible metrics per character — `headHeightToBodyHeight` (`headsTall`) for upright unoccluded full-body figures, `headWidthToShoulderWidth` at a comparable viewpoint for upper-body or frontal shots, and optional `headHeightToTorsoHeight` — recording measured values, baseline values, confidence, head scale, correction factor and deviation in a SHA-256-bound receipt. Profile, rear, occluded, seated/bent, foreshortened, bulky-garment, low-confidence or viewpoint-mismatched cases route to `manual_review` rather than issuing false pass/fail verdicts.
 3. **Video promotion gate and proportion-preserving correction:** Both `video_plan` (and `video_approve`/`video_execute`) and `flow_session` (`diff`, `sync`, `draft`, `generate`, `batch`) refuse to promote shot pictures or costume sheets that fail proportion review (`proportion_out_of_spec`), await manual review (`proportion_manual_review_required`), or lack a current review for a visible character with an approved baseline (`proportion_review_required` / `proportion_review_stale`). Resolve `manual_review` explicitly with `character_proportion action:"resolve_manual"`. For out-of-spec results, generate a new versioned image via `character_proportion action:"plan_correction"` or `shot_image {editExisting:true, fixProportion:true}` — attaching the candidate, approved proportion baseline and registered face panel to rescale only the head-to-body ratio while preserving facial identity, outfit and shot composition — then re-review with `previousImageSha256` before video promotion. Legacy channels without `proportion-references.json` keep existing behavior.
+
+## Side view on the character sheet (user directive, 2026-12-23)
+
+A character sheet holds four panels: face close-up, front, side and back. The front, side and back are
+headless. Make all four for a new character. Existing three-panel sheets stay valid; add the side when
+the user asks or the sheet is next revised. Video calls send the four views as
+[one sheet per character](storyboard-and-shot-video.md#shot-character-references-user-directive-2026-12-23).
+On Flow, `flow-turnaround.png` shows front, side and rear once a side panel is registered.
 
 ## Character registration and voice matching (user directive, 2026-12-23)
 
@@ -75,9 +84,9 @@ Channel setup alone generates no audio.
 
 ## Character sheet clothing (user directive, 2026-11-21)
 
-For new headless front and rear panels, prefer a fitted T-shirt and short mid-thigh
-shorts so the shoulders, waist and leg proportions read in both views. Match the
-front when drawing the back. Keep the character's own design when clothing is integral,
+For new headless front, side and rear panels, prefer a fitted T-shirt and short mid-thigh
+shorts so the shoulders, waist and leg proportions read in every view. Match the
+front when drawing the side and back. Keep the character's own design when clothing is integral,
 inapplicable or explicitly requested for the sheet. Fitting clothes belong to the
 sheet. In a shot, use the character's established outfit or the scene's wardrobe change.
 

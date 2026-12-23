@@ -15,7 +15,7 @@ Each generated shot needs a composition image before video planning. The scene o
 
 - Use an opening image for a picture with no visible dialogue. Include off-screen speech, narration and inner thoughts in the native soundtrack with the exact words, delivery and voice reference. Gateway H3 and staged LTX action scenes can give a named silent lead a free character picture slot. Compose any remaining people into the shot images. The plan reports omitted references. On other engines declare visual references for silent cast members whose appearance must carry through.
 - Use audio-to-video when a finished scene-length recording must drive the performance, regardless of how many people speak on it. Generate a fresh speaking take for a changed line. Post-render lip-sync of synthesized speech to existing footage is forbidden, including after a failed native take or a voice change.
-- For authored dialogue in pinned character voices, bind each speaker's sample to their identity. A production GenAI scene reserves its two character pictures for speakers first. H3 and staged LTX action scenes can use free slots for declared silent leads. A natively voiced line needs its speaker's picture because the pinned voice rides on it. Send a separate face for each selected person first. Use any spare slot for a sheet or rear view according to the shot. Props share the four subject slots, and the background and shot openings have their own inputs. For a continuous run, check voice capacity before submission and report any unsupported turn without changing the cut plan. Report the affected scene and speakers before submission if the model cannot carry them together. Preserve its shot order and scene number.
+- For authored dialogue in pinned character voices, bind each speaker's sample to their identity. A production GenAI scene reserves its two character pictures for speakers first. H3 and staged LTX action scenes can use free slots for declared silent leads. A natively voiced line needs its speaker's picture because the pinned voice rides on it. Send one sheet for each selected person according to the shot. Props share the four subject slots, and the background and shot openings have their own inputs. For a continuous run, check voice capacity before submission and report any unsupported turn without changing the cut plan. Report the affected scene and speakers before submission if the model cannot carry them together. Preserve its shot order and scene number.
 - Seedance 2.0 reference accepts up to nine images and three audio clips in one request; 2.5 takes 30 and 10, 2.5 Flash 10 and 5 ([call reference](../../docs/video-models.md#seedance-byteplus-modelark)). Its opening image guides composition. Veo can generate dialogue when the board explicitly selects `videoDirection.dialogueVoice: "model_generated"`. Its Standard/Fast asset mode accepts up to three images of one subject. The planner reports any required input the selected operation cannot send before approval.
 
 Seedance 2.0 reference mode binds composition images by shot ID and numbered image within one scene request. Its image limit includes other reference images. A pinned first or last frame uses a different operation. Distilled LTX combined I2V takes its start and end frames separately from up to four scene-wide subject references and one background. A single character leaves three subject slots for other subjects or objects. These slots carry no shot index. The single-shot route may use its background slot for a composition guide when a subject is present. Inspect `sceneRequest.shotReferenceImages` for the disposition of each guide.
@@ -114,7 +114,7 @@ the two endpoints. See [GenAI image conditioning](astra-genai.md).
 
 For reference-mode shots, the planner binds each named principal’s sheet panels and selected voice. Set a camera subject and view or specify the body view per character in `visual.characterInputs`. Veo can carry visual references on eligible models. Native spoken performances need a voice-capable adapter.
 
-Seedance reads visible principals, camera subjects and on-screen speakers on each card, including older boards. Give an ambiguous performer a body view or specify `visibility: "body_only"` or `"hands_only"` for that crop. A rear view adds the original back panel after the face when space permits. Set `visibility: "face_visible"` and a body view for a performer who turns to show their face. Keep a speaker heard over an insert in `off_screen` delivery. Register the original face and any selected composite separately before using them. The managed plan pins the active account-scoped asset, the digest and the numbered provider slot. Read `characterBindings` beside the quote. A missing input appears in the storyboard and in the planning tool’s structured error, with no executable plan.
+Seedance reads visible principals, camera subjects and on-screen speakers on each card, including older boards. Give an ambiguous performer a body view or specify `visibility: "body_only"` or `"hands_only"` for that crop. A rear view uses the same sheet and keeps the face out of the crop. Set `visibility: "face_visible"` and a body view for a performer who turns to show their face. Keep a speaker heard over an insert in `off_screen` delivery. Register the sheet before using it. The managed plan pins the active account-scoped asset, the digest and the numbered provider slot. Read `characterBindings` beside the quote. A missing input appears in the storyboard and in the planning tool’s structured error, with no executable plan.
 
 For a reviewed Seedance original, select `faceTaskId` and a storyboard-relative `faceReviewPath` on the same character input. The review JSON records `character`, `providerJob` and `status: "passed"` after checking that performer in the actual take. The planner pins the review digest and verifies the provider task. A failed or missing review requires a new appearance decision. What to do when a cast input fails:
 
@@ -354,30 +354,31 @@ The gateway operator binds the caller's gateway token to a dedicated Higgsfield 
 ## Shot character references
 
 Storyboard cards keep face thumbnails. Still generation keeps its own inputs. A video request
-reserves a separate face image for each selected principal first. The opening picture supplies
-composition. A spare slot can carry a 2048 × 1024 sheet built from the same person's registered
-face, front and back, left to right. Follow the shot framing, expression and wardrobe.
+sends each selected principal as one sheet on every model. The planner builds it from the registered
+panels, left to right: face, front, side, back (2848 × 1152). Without a side panel it holds face,
+front and back (2048 × 1024). The opening picture supplies composition. Follow the shot framing,
+expression and wardrobe.
 
 | Shot | Video character pictures |
 | --- | --- |
-| One lead in a medium or wider shot | Face plus sheet |
-| Tight face or reaction | Face alone |
-| Fixed rear | Face plus back. Keep the face out of view. |
-| Turn or orbit | Face plus sheet |
-| Two leads | Both faces first, then additional views if the operation has room |
+| One lead, at any size or in a turn | Sheet |
+| Fixed rear | Sheet. Keep the face out of view. |
+| Two leads | One sheet each |
+| A front or back panel is missing | Face alone |
+| A portrait the user picked for the scene | That portrait, plus the requested body panel if the operation has room |
 | Larger cast | Reserve speakers, then explicitly selected principals, then other leads. Check omissions against the opening composition. |
-| Hands or detail with a named owner | Face for identity only. Keep the crop and any off-screen delivery. |
+| Hands or detail with a named owner | Sheet for identity only. Keep the crop and any off-screen delivery. |
 | Object without a character | No portrait |
 
 First-frame operations use the prepared shot picture. Veo asset mode takes one subject.
 MiniMax and HeyGen hosted requests allow two distinct principals under `msr_character_limit`.
 The GenAI H3 and LTX scene routes allow two character images total. Reserve shot compositions
-before adding optional body views. Other adapters use the selected model's available slots.
+before adding a body panel to a picked portrait. Other adapters use the selected model's available slots.
 GenAI H3 can bind a native off-screen speaker on an insert. LTX stops if the selected route
 would require external speech. Hosted MiniMax and HeyGen reference calls reject a voiceover.
 Keep the exact line on the native soundtrack and resolve unsupported delivery before submitting.
 Keep a selected facial original. Legacy video boards without a complete registered set keep
 their available inputs. For standalone MSR, an explicit `referenceLayout` selects the older
 panels or registered combined reference.
-Seedance requires the original face and the exact `sheet-<digest>.png` when a sheet is selected.
-Register each under its own filename. A changed original requires a new sheet approval.
+Seedance requires approval of the exact `sheet-<digest>.png`. An approved face does not cover it.
+A changed or added panel makes a new sheet, which needs its own approval.

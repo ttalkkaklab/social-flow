@@ -448,8 +448,8 @@ assets. The 2.5 docs drop this warning and provide caption negative control inst
 advice is **2.0-specific**.
 
 **6. Check the take for duplicate people.**
-A model can treat the three views on a sheet as separate people. The video planner sends the original
-face first and labels the additional sheet as three views of that same person. Review the result for a
+A model can treat the three views on a sheet as separate people. The video planner sends one
+sheet per character and labels its views as that same person. Review the result for a
 second figure, a copied sheet layout, or a face that appears outside the requested crop.
 Seedance checks the approval for each portrait file separately.
 
@@ -465,14 +465,15 @@ does not look up channel panels, so without an episode image the author resolves
 channel directory below. Document, map and scenery cuts omit episode cast image references even
 if `visual.character` was filled by mistake.
 
-Keep the source views as **separate files**, one subject per file. The planner chooses
-the additional view when building a video call.
+Keep the source views as **separate files**, one subject per file. The planner joins them
+into one sheet per character when building a video call.
 
 ```
 data/<channel>/assets/characters/<id>/
   identity.md        # the canonical description — look, marks, expression, voice
   <id>-face-v1.png   # face close-up — neutral, minimal shoulders, plain background. The headshot the vendor asks for
   <id>-front-v1.png  # the headless front panel (slot "front") shows the build, and the costume unless it is a fitting panel
+  <id>-side-v1.png   # matching headless side panel (slot "side"), in every new set
   <id>-back-v1.png   # matching headless rear panel (slot "back") — required for every new reference set
   panels.json        # registers each slot's file and each body panel's wardrobe (character-panels.md)
   voice.wav          # the fixed voice sample — 5–10 s of speech in the character's register, no music or effects. Reference audio for cuts the model voices
@@ -483,14 +484,14 @@ Older sheets keep their own file names (`face.png`, `body.png`); the slot's regi
 is the one read. A costume has no file of its own here: it is either on the body panels or
 in the shot (below).
 
-**Reference set: the registered face, front and back panels, in that order.** One character
+**Still reference set: the registered face, front and back panels, in that order.** One character
 sends all three; two characters send each face, then each front (`character-panels.js`
 `canonicalReferences`, the still-image layout). The face supplies the complete
 head. The headless panels supply the build. A missing panel is reported (`character_panel_missing`), never replaced by a body-only
 picture.
 Keep body, back and face reference images locally. All three must be stored before
-a new character reference set is complete. The video planner can derive a sheet from the three
-registered originals. Keep the original files in the manifest for still images and future changes.
+a new character reference set is complete. The video planner derives its sheet from the
+registered originals, including the side. Keep the original files in the manifest for still images and future changes.
 
 **The body panel's `wardrobe` entry decides whether it carries the costume.** A `fitting`
 panel gives the build only: the picture wears the scene's wardrobe, else the confirmed
@@ -534,7 +535,7 @@ shot reaches. A changed body reaches the picture only as its own cast member: `<
 the other way for a flashback: age the character, the location and the props together, or the
 flashback reads as a costume instead of a memory.
 
-**Character reference selection.** Use the saved adapter. With Seedance, pass a portrait from the character's sheet in its authored reference slot. Choose [faces first, then additional views](../../_shared/video-routing.md#shot-character-references), with speakers first. Start a new part of the scene (`story_scene` `parts`) where a third pinned speaker enters; a shot-video board has no parts, and each shot's own call references the cast that shot shows. The opening picture carries people beyond the reference budget. Still-image composition keeps the sheet layout above.
+**Character reference selection.** Use the saved adapter. With Seedance, pass a portrait from the character's sheet in its authored reference slot. Send [one sheet per character](../../_shared/video-routing.md#shot-character-references), with speakers first. Start a new part of the scene (`story_scene` `parts`) where a third pinned speaker enters; a shot-video board has no parts, and each shot's own call references the cast that shot shows. The opening picture carries people beyond the reference budget. Still-image composition keeps the sheet layout above.
 
 ---
 

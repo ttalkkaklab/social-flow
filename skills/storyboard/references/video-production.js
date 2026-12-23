@@ -319,17 +319,20 @@ function read(directory, board, {verifyInputs=true} = {}) {
   return real==='..'||real.startsWith('..'+path.sep)||path.isAbsolute(real)?null:relative;
  };
  const adapters=require('../../_shared/video-catalog.json').adapters;
+ const faceOf=id=>{
+  try{return require('../../channel/references/character-panels.js').sheetPanels(dir,[id],new Map([[id,['face']]])).get(id).face;}catch{return undefined;}
+ };
  const current=(shotId,sceneNo,part)=>{
   const id=JSON.stringify([shotId,sceneNo,part]);
   if(!contexts.has(id)) {
    try {
     const context=require('../../_shared/video-selection.js').readVideoContext(episode,shotId,sceneNo,false,part,undefined,true);
     contexts.set(id,{revision:context.revision,mode:settingsMode(context.selection,context.shot,context.sceneDirection,context.sceneMembers),
-     // Keep the face thumbnail on the card. Additional views belong to the video call.
+     // The card shows the face. The sheet belongs to the video call and may not be rendered yet.
      selection:context.selection,references:(context.sceneMembers||[]).flatMap(member=>member.visual?.references||[]).filter(ref=>ref.use!=='image' &&
        !(ref.scope==='scene' && ref.character && /-(sheet|back)$/.test(ref.id) &&
          context.sceneMembers.some(card=>card.visual?.references?.some(face=>face.character===ref.character && face.id?.endsWith('-face') && face.use!=='image'))))
-      .map(({id,path,role,character})=>({id,path,role,...(character?{character}:{})}))});
+      .map(({id,path,role,character})=>({id,path:/-sheet$/.test(id) && character ? faceOf(character) ?? path : path,role,...(character?{character}:{})}))});
    }catch(refusal){
     // The primary input can be known before the scene is ready for generation.
     const shot=shots.find(card=>card.id===shotId);

@@ -887,7 +887,7 @@ the required `style.world` is the fallback.
 New generated shots declare `visual.frames` and `visual.references` (an empty array
 means no extra conditioning). Keep the number of images tied to visible requirements,
 not the model's maximum slot count. MSR (`astra_genai_msr`, `frames.mode:"reference"`) defaults to
-[faces first, then additional views](../../_shared/video-routing.md#shot-character-references) with
+[one sheet per character](../../_shared/video-routing.md#shot-character-references) with
 `use:"video"` or `"both"`, and the shot's start image rides in the background slot while
 the plain place picture stays `use:"image"` (user directive 2026-10-31;
 [GenAI MSR](../../_shared/astra-genai.md#msr-and-v2-video)). `shot_image` writes these

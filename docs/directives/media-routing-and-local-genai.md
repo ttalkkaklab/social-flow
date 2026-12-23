@@ -87,7 +87,7 @@ samples, the sample rides on that subject image; otherwise the prompt voices the
 and the plan records a warning. There is no external TTS lane for MSR,
 so its lines get no per-line TTS: `speech_manage` plans and binds an MSR shot as `native`
 (line revisions, no line audio) and an edited line marks the clip stale (2026-10-31).
-A silent cut can use img2video. Following the current episode speech directive, supply inner thoughts with their exact words and private delivery on the generated video take and set the separate speech engine to `none`. Shot references follow the [current selection rules](storyboard-and-shot-video.md#shot-character-references-user-directive-2026-12-12).
+A silent cut can use img2video. Following the current episode speech directive, supply inner thoughts with their exact words and private delivery on the generated video take and set the separate speech engine to `none`. Shot references follow the [current selection rules](storyboard-and-shot-video.md#shot-character-references-user-directive-2026-12-23).
 MSR uses the shot's start image as the background and shares its four subject slots with clothing and props. Voice samples use the first two subjects. For a declared MSR cast, storyboard writes and video planning rebuild
 the character references from the cast's shared panels.json in that same order. Missing
 faces cannot fall back to a body-only picture or an old transport alias; planning reports

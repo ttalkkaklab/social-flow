@@ -7,8 +7,8 @@ const { createHash } = require('node:crypto');
 const { execFileSync } = require('node:child_process');
 const { identityCharacter } = require('../../_shared/character-identity.js');
 const sha = file => createHash('sha256').update(fs.readFileSync(file)).digest('hex');
-const SLOT_LABELS = { front: '정면', back: '후면', face: '얼굴' };
-const SPECS = { front: { ratio: 2 / 3, min: .80, max: .90 }, back: { ratio: 2 / 3, min: .80, max: .90 }, face: { ratio: 1, min: .60, max: .75 } };
+const SLOT_LABELS = { front: '정면', side: '측면', back: '후면', face: '얼굴' };
+const SPECS = { front: { ratio: 2 / 3, min: .80, max: .90 }, side: { ratio: 2 / 3, min: .80, max: .90 }, back: { ratio: 2 / 3, min: .80, max: .90 }, face: { ratio: 1, min: .60, max: .75 } };
 function localFile(folder, name) {
   if (typeof name !== 'string' || !name || path.isAbsolute(name)) return null;
   const file = path.resolve(folder, name);
@@ -57,6 +57,7 @@ function inspectPanels(folder, fallback = {}) {
   for (const [slot, spec] of Object.entries(SPECS)) {
     const entry = manifest?.panels?.[slot];
     const name = manifest ? entry?.file : fallback[slot];
+    if (slot === 'side' && !entry && !name) continue; // Sheets made before the side view stay complete.
     const file = localFile(folder, name);
     if (!file) { warn('image-slot', slot + ': missing or unsafe shared reference', SLOT_LABELS[slot] + ': 공용 참조 이미지가 없거나 경로가 잘못되었습니다.'); continue; }
     if (manifest && (entry.purpose !== 'character_reference' || entry.view !== slot)) {
@@ -101,7 +102,7 @@ function boardPanelFindings(win, boardDir, channelDir) {
       try { registered = JSON.parse(fs.readFileSync(manifestFile, 'utf8')).panels || {}; } catch { registered = {}; }
     }
     for (const [slot, entry] of Object.entries(registered || {})) {
-      if (slot === 'msr') continue; // Optional derived transport reference, not a displayed canonical panel.
+      if (slot === 'msr' || slot === 'side') continue; // Read from the sheet by the video call, never linked on a board.
       const source = entry?.purpose === 'character_reference' && entry.view === slot && localFile(folder, entry.file);
       const linked = c.panels?.[slot] || (slot === 'front' && c.panels?.body);
       if (source && !(typeof linked === 'string' && linked.trim())) findings.push({
@@ -159,7 +160,7 @@ function readPanelSheets(boardDir, ids, requiredViews, cast = episodeCast(boardD
       // Older manifests omitted these tags; an explicitly different tag is never a character panel.
       if ((manifest.schemaVersion !== undefined && manifest.schemaVersion !== 1)
         || (panel?.purpose !== undefined && panel.purpose !== 'character_reference')
-        || (panel?.view !== undefined && panel.view !== view) || (!file && (!optionalBody || view === 'face'))) {
+        || (panel?.view !== undefined && panel.view !== view) || (!file && (view === 'face' || view !== 'side' && !optionalBody))) {
         throw Object.assign(new Error(`character_panel_missing: ${id} has no ${view} panel with a valid character-reference registration`),
           {invalidPanel:file});
       }
@@ -173,27 +174,38 @@ function sheetPanels(boardDir, ids, views) {
 }
 // A missing body view must not disqualify the registered face on a video call.
 function videoPanels(boardDir, ids) {
-  return readPanelSheets(boardDir, ids, undefined, episodeCast(boardDir), true);
+  return readPanelSheets(boardDir, ids, new Map(ids.map(id => [id, sheetViews])), episodeCast(boardDir), true);
 }
-// Keep the three originals intact. The filename also identifies the exact input
+// Keep the originals intact. The filename also identifies the exact input
 // for cached plans and for providers which approve each portrait separately.
-const sheetViews = ['face', 'front', 'back'];
+const stillViews = ['face', 'front', 'back'];
+const sheetViews = ['face', 'front', 'side', 'back'];
+// Seedance, MiniMax and Kling refuse a reference wider than 2.5:1. Four views need a taller strip than three.
+// The three-view layout keeps its key and pixels so approved sheets stay valid.
+const SHEET_LAYOUTS = {
+  3: { version: 'sheet-v1', height: 1024, face: 768, body: 640 },
+  4: { version: 'sheet-v2', height: 1152, face: 1024, body: 608 },
+};
 function compositePath(boardDir, id, {folder, paths}, preview) {
-  const files = sheetViews.map(view => path.resolve(boardDir, paths[view]));
-  if (new Set(files.map(file => fs.realpathSync(file))).size !== sheetViews.length)
-    throw new Error('character_panel_missing: ' + id + ' requires separate files for face, front and back');
-  const key = () => createHash('sha256').update(JSON.stringify(['sheet-v1', id, ...files.map(file => [path.relative(folder,file),sha(file)])])).digest('hex');
+  const views = sheetViews.filter(view => paths[view]);
+  const files = views.map(view => path.resolve(boardDir, paths[view]));
+  if (new Set(files.map(file => fs.realpathSync(file))).size !== views.length)
+    throw new Error('character_panel_missing: ' + id + ' requires separate files for ' + views.join(', '));
+  const layout = SHEET_LAYOUTS[views.length];
+  const key = () => createHash('sha256').update(JSON.stringify([layout.version, id, ...files.map(file => [path.relative(folder,file),sha(file)])])).digest('hex');
   const digest = key();
   const name = 'sheet-' + digest + '.png';
   const target = path.join(folder, name);
   const stamp = target + '.sha256';
   if (!preview && (!localFile(folder, name) || !localFile(folder, name + '.sha256') || fs.readFileSync(stamp, 'utf8') !== sha(target))) {
     const temp = path.join(folder, '.' + require('node:crypto').randomUUID() + '.png');
-    const filters = [768,640,640].map((width,i) =>
-      `[${i}:v]scale=${width}:1024:force_original_aspect_ratio=decrease,setsar=1,format=rgb24,pad=${width}:1024:(ow-iw)/2:(oh-ih)/2:color=0xe8e8e8[p${i}]`);
+    const filters = views.map((view,i) => {
+      const size = (view === 'face' ? layout.face : layout.body) + ':' + layout.height;
+      return `[${i}:v]scale=${size}:force_original_aspect_ratio=decrease,setsar=1,format=rgb24,pad=${size}:(ow-iw)/2:(oh-ih)/2:color=0xe8e8e8[p${i}]`;
+    });
     try {
       execFileSync('ffmpeg', ['-nostdin','-v','error','-filter_complex_threads','1', ...files.flatMap(file => ['-i',file]),
-        '-filter_complex', [...filters,'[p0][p1][p2]hstack=inputs=3'].join(';'), '-frames:v','1',temp], {timeout:30000,stdio:'pipe'});
+        '-filter_complex', [...filters,views.map((_,i) => `[p${i}]`).join('') + 'hstack=inputs=' + views.length].join(';'), '-frames:v','1',temp], {timeout:30000,stdio:'pipe'});
       if (key() !== digest) throw new Error('source panels changed while building the sheet');
       fs.writeFileSync(temp + '.sha256', sha(temp), {flag:'wx'});
       fs.renameSync(temp, target);
@@ -316,29 +328,22 @@ function portraitHidden(shot, id) {
     videoView(shot,id) === 'back' || Array.isArray(headed) && !headed.includes(id);
 }
 
-// Faces occupy the first subject slots so a second speaker can keep their own voice.
+// One picture per person: the sheet with every registered view, or the face when a body panel is missing.
 // The storyboard uses the same filenames for revisions but never renders a composite.
 function videoReferences(boardDir, shotId, ids, use, options) {
   const cards = [].concat(options.shot);
-  const sheets = videoPanels(boardDir, ids);
-  const faces = [], extra = [];
-  for (const [id, sheet] of sheets) {
-    const views = cards.map(card => videoView(card,id));
-    const view = views.includes('sheet') || new Set(views).size > 1 ? 'sheet' : views[0];
-    const identityOnly = options.identityOnly || cards.every(card => portraitHidden(card,id));
+  return [...videoPanels(boardDir, ids)].map(([id, {folder, paths, entries}]) => {
+    const hidden = options.identityOnly || cards.every(card => portraitHidden(card,id));
+    const framing = hidden ? 'Keep the face outside the crop.' : 'Follow the shot framing and expression.';
     const ref = {character:id, role:'character', use};
-    faces.push({...ref, id:shotId+'-'+id+'-face', path:sheet.paths.face,
-      purpose:id+' facial identity and hair only. '+(identityOnly ? 'Keep the face outside the crop.' : 'Follow the shot framing and expression.')});
-    if (options.identityOnly || view === 'face' || extra.length >= (options.maxPictures ?? 4) - ids.length) continue;
-    if (!sheet.paths.back || view === 'sheet' && !sheet.paths.front) continue;
-    const fitting = ['front','back'].some(panel => sheet.entries[panel]?.wardrobe === 'fitting');
-    const wardrobe = fitting ? 'Ignore the fitting clothes and use the scene wardrobe.' : 'Match the outfit unless the scene changes it.';
-    extra.push({...ref, id:shotId+'-'+id+'-'+view,
-      path:view === 'back' ? sheet.paths.back : compositePath(boardDir,id,sheet,options.preview),
-      purpose:(view === 'back' ? id+' rear silhouette, same person. ' :
-        id+' is ONE person. Left: face and hair. Center: full front. Right: full back. Match the build. Never draw the panel layout or duplicates. ')+wardrobe});
-  }
-  return [...faces,...extra];
+    if (options.faceOnly || !paths.front || !paths.back)
+      return {...ref, id:shotId+'-'+id+'-face', path:paths.face, purpose:id+' facial identity and hair only. '+framing};
+    const fitting = ['front','side','back'].some(view => entries[view]?.wardrobe === 'fitting');
+    return {...ref, id:shotId+'-'+id+'-sheet', path:compositePath(boardDir,id,{folder,paths},options.preview),
+      purpose:id+' is ONE person. Left to right: face and hair, full front, '+(paths.side ? 'full side, ' : '')+'full back. '+
+        'Match the face and build. Never draw the panel layout or duplicates. '+framing+' '+
+        (fitting ? 'Ignore the fitting clothes and use the scene wardrobe.' : 'Match the outfit unless the scene changes it.')};
+  });
 }
 
 function panelPurpose(id, view, fitting) {
@@ -352,7 +357,7 @@ function panelPurpose(id, view, fitting) {
 // identity detail appended by the storyboard writer), never a filename alone.
 function generatedPanel(ref, shotId, id) {
   if (ref.role !== 'character' || ref.character && ref.character !== id) return false;
-  return sheetViews.some(view => {
+  return stillViews.some(view => {
     if (ref.id !== `${shotId}-${id}-${view}`) return false;
     const purpose = panelPurpose(id,view,ref.wardrobe === 'fitting');
     return ref.purpose === purpose || ref.purpose?.startsWith(purpose + ': ');
