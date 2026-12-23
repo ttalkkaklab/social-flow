@@ -260,6 +260,18 @@ test('download verifies the original before import, preserves prior files and re
   fs.writeFileSync(record,JSON.stringify(plan));
   assert.equal(read().candidates[0].otherPicture,true);
   assert.throws(assemble,/scene_take_stale/);
+  // A guide kept local and the sent opening trade places: the same files, another request.
+  const guide={id:'swap',path:'boat-v2.png',triggers:['angle']};
+  const opening=shot.visual.guideFrames;
+  shot.visual.guideFrames=[...opening ?? [],guide];write();
+  assert.equal(read().candidates[0].otherPicture,undefined);
+  shot.referenceImage='boat-v2.png';
+  shot.visual.guideFrames=[...(opening ?? []).map(g=>g.path?{...g,path:'boat-v2.png'}:g),{...guide,path:'boat.png'}];write();
+  assert.equal(read().candidates[0].otherPicture,true);
+  // A guide file that cannot be read matches no take.
+  shot.referenceImage=picture;shot.visual.guideFrames=[...opening ?? [],{...guide,path:'gone.png'}];write();
+  assert.equal(read().candidates[0].otherPicture,true);
+  shot.visual.guideFrames=opening;if(!opening)delete shot.visual.guideFrames;write();
   fs.writeFileSync(record,sent);
   assert.equal(assemble()[0].source,expected);
   fs.appendFileSync(join(dir,'boat.png'),'changed');

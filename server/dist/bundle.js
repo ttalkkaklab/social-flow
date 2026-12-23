@@ -105339,11 +105339,10 @@ function compareOutfit(frame2, observations, view) {
   return { frameId: frame2.id, frameSha256: frame2.sha256, frameFile: frame2.file, observations, mismatches, manual };
 }
 function outfitCorrection(frame2, comparison, image2, face2) {
-  const id8 = frame2.characterId, differs = comparison?.observations.filter((row2) => comparison.mismatches.includes(row2.aspect)) ?? [];
-  const fixes = differs.map((row2) => `${aspectWords(row2.aspect)} (now: ${row2.observed}${frame2.shows[row2.aspect] ? `; restore: ${frame2.shows[row2.aspect]}` : ""})`);
+  const id8 = frame2.characterId, fixes = outfitDifferences(frame2, comparison);
   return `${image2} is ${outfitPurpose(frame2)}. For ${id8}, change only ${fixes.length ? fixes.join("; ") : "the clothing that differs from " + image2} to match ${image2}.` + (face2 ? ` ${face2} is ${id8}'s registered face: keep that face and hair.` : "");
 }
-var OUTFIT_FRAMES_FILE, GARMENT_ASPECTS, SILHOUETTE_ASPECTS, OUTFIT_ASPECTS, isSilhouette, MEASUREMENT, visibleWords, outfitObservationSchema, digest3, outfitRegistry, staleOutfitMessage, aspectWords, outfitPriority, HIDDEN_BY, keepOthers;
+var OUTFIT_FRAMES_FILE, GARMENT_ASPECTS, SILHOUETTE_ASPECTS, OUTFIT_ASPECTS, isSilhouette, MEASUREMENT, visibleWords, outfitObservationSchema, digest3, outfitRegistry, staleOutfitMessage, aspectWords, outfitPriority, HIDDEN_BY, outfitDifferences, keepOthers;
 var init_outfit_frames = __esm({
   "src/outfit-frames.ts"() {
     "use strict";
@@ -105377,6 +105376,7 @@ var init_outfit_frames = __esm({
       foreground_object: OUTFIT_ASPECTS,
       other_character: OUTFIT_ASPECTS
     };
+    outfitDifferences = (frame2, comparison) => (comparison?.observations.filter((row2) => comparison.mismatches.includes(row2.aspect)) ?? []).map((row2) => `${aspectWords(row2.aspect)} (now: ${row2.observed}${frame2.shows[row2.aspect] ? `; restore: ${frame2.shows[row2.aspect]}` : ""})`);
     keepOthers = (ids2) => (ids2.length ? `Leave ${ids2.join(" and ")} exactly as they are: face, body, clothing, pose and place. ` : "") + "Keep the camera, crop, every pose and expression, the objects, the light and the background unchanged.";
   }
 });
@@ -123645,6 +123645,10 @@ function applyPatch(win, patch2, opts = {}) {
     joinNotes.push({ level: "warn", where: String(shot2.id), what: `the shot before it changed, so its join (${transition}) was cleared \u2014 set it again with shot_icons next on the shot that now precedes it` });
     return Object.keys(edit2).length ? { ...rest, edit: edit2 } : rest;
   });
+  shots = shots.map((shot2) => {
+    const saved = priorById.get(shot2.id)?.narration;
+    return Array.isArray(shot2.narration) && Array.isArray(saved) ? { ...shot2, narration: shot2.narration.map((line2) => saved.find((old) => sameShape(old) === sameShape(line2)) ?? line2) } : shot2;
+  });
   shots = shots.map((shot2, i2) => syncCopiedShotAttributes(priorById.get(shot2.id) ?? (!originalShots[i2]?.id ? originalShots[i2] : void 0), shot2));
   next.SCENES = shots.map((shot2) => shot2.shot?.motionGraphic && (shot2.shot.motionGraphic.style.theme || next.THEME?.motionGraphicTheme) ? motionThemeContract().applyTheme({ ...shot2 }, next.THEME?.motionGraphicTheme) : { ...shot2 });
   function archivedPrompts(shot2) {
@@ -124039,7 +124043,13 @@ function applyStoryboard(args, opts = {}) {
     args = { ...args, shotPatches: void 0, shotsById: [...args.shotsById ?? [], ...args.shotPatches.map(({ id: id8, patch: patch2 }) => {
       const cards = win.SCENES?.filter((card2) => card2.id === id8) ?? [], card = cards[0];
       if (cards.length !== 1) throw new Error("shotPatches.id: " + cards.length + " shots with id " + id8);
-      return { id: id8, shot: mergePatch(card, patch2) };
+      const shot2 = mergePatch(card, patch2);
+      if (patch2.narration !== void 0 && Array.isArray(shot2.narration)) shot2.narration = shot2.narration.map((line2) => line2 && typeof line2 === "object" ? {
+        ...line2,
+        ...typeof line2.id === "string" ? { id: line2.id.trim() } : {},
+        ...typeof line2.speaker === "string" ? { speaker: line2.speaker.trim() } : {}
+      } : line2);
+      return { id: id8, shot: shot2 };
     })] };
   }
   const prior = exists2 && win.SCENES?.length ? savedFindings(win, args, { outline: opts.outline, referenceDirectory: dirname11(file3) }) : void 0;
@@ -126245,7 +126255,7 @@ function shotImageRequest(args) {
     chain.unshift(last);
     at2 = { path: located(last.from.path), sha256: last.from.sha256 };
   }
-  if (args.editExisting && words2 && request2.originalInputs?.[0]) request2.edit = { prompt: words2, ...args.preserve ? { preserve: args.preserve } : {}, from: request2.originalInputs[0] };
+  if (args.editExisting && words2 && request2.originalInputs?.[0]) request2.edit = { prompt: [words2, ...request2.corrections ?? []].join(" "), ...args.preserve ? { preserve: args.preserve } : {}, from: request2.originalInputs[0] };
   else if (!args.editExisting && chain.length) request2.warnings.push({
     level: "warn",
     code: "prior_image_edits",
@@ -126386,7 +126396,7 @@ function buildShotImageRequest(args, win) {
     const targetFirst = selectedImage.engine === "gpt-image";
     const sourceLabel = guide2 && !targetFirst ? "Image 2" : "Image 1";
     const proportionEditInputs = [];
-    const proportionEditLines = [];
+    const proportionEditLines = [], corrections = [];
     const proportionBaselines = [];
     if (args.fixProportion) {
       const visible3 = [...cast, ...bystandersOf(shot2)];
@@ -126415,6 +126425,7 @@ function buildShotImageRequest(args, win) {
         }
         const propImgNum = baseIndex + proportionEditInputs.length;
         proportionEditInputs.push(selectedRef.absolutePath);
+        corrections.push(`${id8}: head-to-body proportion of baseline ${selectedRef.version}.`);
         proportionBaselines.push({ id: id8, version: selectedRef.version, referenceSha256: selectedRef.reference.sha256, file: selectedRef.absolutePath });
         let faceImgNum;
         if (id8 !== args.faceCharacter) {
@@ -126449,6 +126460,7 @@ function buildShotImageRequest(args, win) {
         const faceImage = known ? void 0 : next();
         if (faceImage) proportionEditInputs.push(resolve12(boardDir, registeredFace(boardDir, id8)));
         proportionEditLines.push(outfitCorrection(frame2, comparison, image2, faceImage));
+        corrections.push(`${id8}: ${outfitDifferences(frame2, comparison).join("; ") || "the clothing in outfit frame " + frame2.id}.`);
       }
       proportionEditLines.push(keepOthers(visible2.filter((id8) => !corrected.includes(id8))));
     }
@@ -126485,6 +126497,7 @@ function buildShotImageRequest(args, win) {
       episode,
       assetId: args.id,
       ...call4,
+      ...corrections.length ? { corrections } : {},
       ...preview4 ? { editSource: resolve12(boardDir, source4) } : {},
       ...face2 ? { faceCharacter: args.faceCharacter } : {},
       ...proportionBaselines.length ? { proportionBaselines } : {},

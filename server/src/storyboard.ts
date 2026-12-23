@@ -29,7 +29,7 @@ import { microGuide } from './camera-guide.js';
 import { hookFactorsContract, hookFactorsSchema, openingWitnessSchema, placedJoinAudio, readOpeningReviewSummary, type HookPractice } from './opening-review.js';
 import { refreshAuthoringReview } from './video-review.js';
 import { characterPanels } from './video-image-inputs.js';
-import { keepOthers, outfitCorrection, outfitPriority, outfitPurpose, outfitsForShot, staleOutfitMessage, type OutfitBoard } from './outfit-frames.js';
+import { keepOthers, outfitCorrection, outfitDifferences, outfitPriority, outfitPurpose, outfitsForShot, staleOutfitMessage, type OutfitBoard } from './outfit-frames.js';
 import {
   comparedOutfit,
   inferShotFramingAndViewpoint,
@@ -2057,6 +2057,11 @@ export function applyPatch(win: Board, patch: StoryboardApplyArgs, opts: { prior
     joinNotes.push({ level: 'warn', where: String(shot.id), what: `the shot before it changed, so its join (${transition}) was cleared — set it again with shot_icons next on the shot that now precedes it` });
     return (Object.keys(edit).length ? { ...rest, edit } : rest) as Shot;
   });
+  // A line sent back with its keys in another order is the saved line. Its speech revision hashes that order.
+  shots = shots.map(shot => {
+    const saved = priorById.get(shot.id)?.narration;
+    return Array.isArray(shot.narration) && Array.isArray(saved) ? { ...shot, narration: shot.narration.map(line => saved.find(old => sameShape(old) === sameShape(line)) ?? line) } : shot;
+  });
   shots = shots.map((shot, i) => syncCopiedShotAttributes(priorById.get(shot.id) ?? (!originalShots[i]?.id ? originalShots[i] : undefined), shot));
   next.SCENES = shots.map((shot) => shot.shot?.motionGraphic && (shot.shot.motionGraphic.style.theme || (next.THEME as Record<string, unknown> | undefined)?.motionGraphicTheme) ? motionThemeContract().applyTheme({ ...shot }, (next.THEME as Record<string, unknown> | undefined)?.motionGraphicTheme) : { ...shot });  // sync() writes sceneSlug/sequence — never into the caller's objects
 
@@ -2480,7 +2485,11 @@ export function applyStoryboard(args: StoryboardApplyArgs, opts: { actionScene?:
     args = {...args, shotPatches: undefined, shotsById: [...args.shotsById ?? [], ...args.shotPatches.map(({id, patch}) => {
       const cards = win.SCENES?.filter(card => card.id === id) ?? [], card = cards[0];
       if (cards.length !== 1) throw new Error('shotPatches.id: ' + cards.length + ' shots with id ' + id);
-      return {id, shot: mergePatch(card, patch) as Shot};
+      const shot = mergePatch(card, patch) as Shot;
+      // A merged card skips the schema's own trimming, and a padded ID would pass for a new one.
+      if (patch.narration !== undefined && Array.isArray(shot.narration)) shot.narration = shot.narration.map(line => line && typeof line === 'object' ? { ...line,
+        ...(typeof line.id === 'string' ? {id:line.id.trim()} : {}), ...(typeof line.speaker === 'string' ? {speaker:line.speaker.trim()} : {}) } : line);
+      return {id, shot};
     })]};
   }
   const prior = exists && win.SCENES?.length ? savedFindings(win, args, {outline:opts.outline, referenceDirectory:dirname(file)}) : undefined;
@@ -4582,6 +4591,8 @@ export interface ShotImageRequest {
   editSource?: string;
   /** What the caller asked an edit to change, before scene wording was added. */
   edit?: { prompt: string; preserve?: string; from: string };
+  /** Who a fixOutfit or fixProportion edit corrects and how. Its prompt alone does not say. */
+  corrections?: string[];
   guideFrame?: number;
   continuity?: { shotId: string; index: number }[];
   boardRevision?: string;
@@ -5066,7 +5077,7 @@ export function shotImageRequest(args: z.infer<typeof shotImageSchema>): ShotIma
     if (!last) break;
     chain.unshift(last); at = { path: located(last.from.path), sha256: last.from.sha256 };
   }
-  if (args.editExisting && words && request.originalInputs?.[0]) request.edit = { prompt: words, ...(args.preserve ? {preserve:args.preserve} : {}), from: request.originalInputs[0] };
+  if (args.editExisting && words && request.originalInputs?.[0]) request.edit = { prompt: [words, ...request.corrections ?? []].join(' '), ...(args.preserve ? {preserve:args.preserve} : {}), from: request.originalInputs[0] };
   else if (!args.editExisting && chain.length) request.warnings.push({ level:'warn', code:'prior_image_edits', where:args.id,
     what:'prior_image_edits: the current picture was edited with: ' + chain.map(e => '"' + e.prompt + '"' + (e.preserve ? ' (preserve: "' + e.preserve + '")' : '')).join('; ') + '. A new picture does not carry these; add the ones that still apply to the prompt.' });
   const planned={ ...request, sourceBasis, ...(handoff.tracked ? {boardRevision:handoff.boardRevision} : {}), inputHashes: Object.fromEntries([...new Set([...Object.keys(evidence),...request.inputs, ...(request.originalInputs ?? [])])].map(file =>
@@ -5213,7 +5224,7 @@ function buildShotImageRequest(args: z.infer<typeof shotImageSchema> & { prompt:
     const targetFirst=selectedImage.engine==='gpt-image';
     const sourceLabel = guide&&!targetFirst ? 'Image 2' : 'Image 1';
     const proportionEditInputs: string[] = [];
-    const proportionEditLines: string[] = [];
+    const proportionEditLines: string[] = [], corrections: string[] = [];
     const proportionBaselines: Array<{ id: string; version: string; referenceSha256: string; file: string }> = [];
     if (args.fixProportion) {
       const visible = [...cast, ...bystandersOf(shot)];
@@ -5249,6 +5260,7 @@ function buildShotImageRequest(args: z.infer<typeof shotImageSchema> & { prompt:
         }
         const propImgNum = baseIndex + proportionEditInputs.length;
         proportionEditInputs.push(selectedRef.absolutePath);
+        corrections.push(`${id}: head-to-body proportion of baseline ${selectedRef.version}.`);
         proportionBaselines.push({ id, version: selectedRef.version, referenceSha256: selectedRef.reference.sha256, file: selectedRef.absolutePath });
         let faceImgNum: number | undefined;
         if (id !== args.faceCharacter) {
@@ -5284,6 +5296,7 @@ function buildShotImageRequest(args: z.infer<typeof shotImageSchema> & { prompt:
         const faceImage = known ? undefined : next();
         if (faceImage) proportionEditInputs.push(resolve(boardDir, registeredFace(boardDir, id)));
         proportionEditLines.push(outfitCorrection(frame, comparison, image, faceImage));
+        corrections.push(`${id}: ${outfitDifferences(frame, comparison).join('; ') || 'the clothing in outfit frame ' + frame.id}.`);
       }
       proportionEditLines.push(keepOthers(visible.filter(id => !corrected.includes(id))));
     }
@@ -5306,7 +5319,7 @@ function buildShotImageRequest(args: z.infer<typeof shotImageSchema> & { prompt:
     if (staleBeat || imageFramingStatus(shot, win).status === 'stale') warnings.push({ level: 'warn', where: args.id, what: 'image_framing_stale: this edit inherits an image made from older shot inputs; normal generation rebuilds all current references and framing' });
     if (Math.abs(editWidth / editHeight - (wide ? 16 / 9 : 9 / 16)) > 0.001)
       warnings.push({ level: 'warn', where: args.id, what: `image_aspect_mismatch: ${editWidth}x${editHeight} differs from the delivery aspect; inspect its final crop` });
-    return { episode, assetId: args.id, ...call, ...(preview ? {editSource:resolve(boardDir,source)} : {}), ...(face ? { faceCharacter: args.faceCharacter } : {}), ...(proportionBaselines.length ? { proportionBaselines } : {}), ...(outfitFrames.length ? { outfitFrames } : {}), originalInputs: [resolve(boardDir, source), ...call.originalInputs], refs: (visual.references ?? []) as ImageRef[],
+    return { episode, assetId: args.id, ...call, ...(corrections.length ? { corrections } : {}), ...(preview ? {editSource:resolve(boardDir,source)} : {}), ...(face ? { faceCharacter: args.faceCharacter } : {}), ...(proportionBaselines.length ? { proportionBaselines } : {}), ...(outfitFrames.length ? { outfitFrames } : {}), originalInputs: [resolve(boardDir, source), ...call.originalInputs], refs: (visual.references ?? []) as ImageRef[],
       ...(location ? { location } : {}), ...(visual.locationFrame ? { locationFrame: visual.locationFrame as Record<string, unknown> } : {}), props, prompt,
       startBasis: frames.startBasis,
       warnings };

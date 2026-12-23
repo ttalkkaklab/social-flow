@@ -6462,7 +6462,7 @@ function takePictures(episode, board) {
   return (sceneNo, part, shotIds) => {
     const view = part && !shotBoard ? load9("../../skills/storyboard/references/scene-parts.js").partView(board, sceneNo, part) : board;
     const scene = view.STRUCTURE.scenes.find((row) => row.no === sceneNo);
-    return shotIds.flatMap((id3) => inputsFor(view.SCENES.find((card) => card.id === id3), scene, shotBoard, [], /* @__PURE__ */ new Set()).inputs).filter((input) => input.role !== "voice").map(({ role, source }) => ({ role, sha256: source?.sha256 }));
+    return shotIds.flatMap((id3) => inputsFor(view.SCENES.find((card) => card.id === id3), scene, shotBoard, [], /* @__PURE__ */ new Set()).inputs).filter((input) => input.role !== "voice" && !(input.role === "guide" && input.problem === "source_missing")).map(({ role, source, problem }) => ({ role, sha256: problem ? void 0 : source?.sha256 }));
   };
 }
 function sheetInventory(files, board) {

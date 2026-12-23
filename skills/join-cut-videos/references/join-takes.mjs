@@ -192,7 +192,7 @@ export function takesOf(win, report, dir) {
     const [file, by] = [
       [chosen && good(unit.delivery?.clip ?? unit.clip), PICKED[unit?.selection]],
       [pinned && fileDigest(pinned) === pin.sha256 && pinned, 'chosen by the user; the board or an input changed after that'],
-      [good(boundClip(s)), 'on the card'],
+      [good(boundClip(s)), recast ? 'on the card; the take the user chose no longer matches this shot' : 'on the card'],
       [good(win.SB_DOC?.shotReviewClips?.[s.id]?.[1]), REVIEW_PAGE],
     ].find(([found]) => found) ?? [null, null];
     const card = real(boundClip(s)), sameFile = !card || original(card) === original(file);          // a trim belongs to the file it was set on

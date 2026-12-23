@@ -506,6 +506,15 @@ describe('applyPatch', () => {
     const say = tts => applyPatch(win, { path: 'x', draft: true, shotsById: [{ id: 's0001', shot: { ...shot, summary: 'A plea.', narration: [{ ...shot.narration[0], tts }] } }] }, { prior })
       .findings.find(f => f.code === 'shot_source_speech_changed')?.level;
     assert.deepEqual(['Open the dor.', 'Burn everything.', text].map(say), ['warn', 'bad', undefined]);
+    // A clue already cut short may be edited, not cut shorter.
+    const clue = structuredClone(win);
+    clue.SCENES[0].narration = [];
+    clue.STRUCTURE.scenes[0].pictureBeats[0].sourceSpeech = undefined;
+    Object.assign(clue.SCENES[0].moments[2], { requiresRead: true, readWindow: { start: 3, end: 5 } });
+    const short = savedFindings(clue, { path: 'x', draft: true });
+    const last = duration => applyPatch(clue, { path: 'x', draft: true, shotsById: [{ id: 's0001', shot: { ...clue.SCENES[0], duration } }] }, { prior: short })
+      .findings.find(f => f.code === 'moment_read_duration')?.level;
+    assert.deepEqual([4, 1, 5].map(last), ['warn', 'bad', undefined]);
   });
   it('assigns ids to inserts and never reuses a deleted number', () => {
     const base = applyPatch({}, storyboardApplySchema.parse({ path: 'x', set: { structure: structure([scene(1), scene(2)]), shots: board() } })).win;
@@ -607,6 +616,13 @@ describe('file round trip', () => {
     const line = id => [{ ...(shots.find(s => s.narration?.length)?.narration[0] ?? { speaker: 'clerk', tts: 'Hi.', sub: 'Hi.' }), id }];
     const twice = patch({ id: 's0002', patch: { narration: line('dup') } }, { id: 's0003', patch: { narration: line('dup') } });
     assert.ok(!twice.written && twice.findings.some(f => f.level === 'bad' && f.code === 'dialogue_id_duplicate'));
+    const padded = patch({ id: 's0002', patch: { narration: line('dup') } }, { id: 's0003', patch: { narration: line(' dup ') } });
+    assert.ok(!padded.written && padded.findings.some(f => f.code === 'dialogue_id_duplicate'));
+    // The speech revision hashes key order, so a line sent back reordered stays the saved line.
+    const acted = [{ ...line('acted')[0], acting: { direction: 'Softly.', tags: ['calm'] } }];
+    assert.equal(patch({ id: 's0002', patch: { narration: acted } }).written, true);
+    patch({ id: 's0002', patch: { title: 'Again', narration: [{ ...acted[0], acting: { tags: ['calm'], direction: 'Softly.' } }] } });
+    assert.equal(JSON.stringify(readBoard(dir).win.SCENES[1].narration), JSON.stringify(acted));
     assert.throws(() => applyStoryboard({ path: dir, expectedSha256: readBoard(dir).sha256, set: { shots }, shotPatches: [{ id: 's0002', patch: {} }] }), /separate/);
     const removed = readBoard(dir).sha256;
     applyStoryboard({ path: dir, removeShotIds: ['s0003'], globals: { MUSIC: {} } });

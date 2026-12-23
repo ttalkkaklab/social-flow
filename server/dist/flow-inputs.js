@@ -389,7 +389,9 @@ export function takePictures(episode, board) {
         const view = part && !shotBoard ? load('../../skills/storyboard/references/scene-parts.js').partView(board, sceneNo, part) : board;
         const scene = view.STRUCTURE.scenes.find(row => row.no === sceneNo);
         return shotIds.flatMap(id => inputsFor(view.SCENES.find(card => card.id === id), scene, shotBoard, [], new Set()).inputs)
-            .filter(input => input.role !== 'voice').map(({ role, source }) => ({ role, sha256: source?.sha256 }));
+            // A guide nobody has drawn yet asks for nothing. Any other picture that cannot be read matches no take.
+            .filter(input => input.role !== 'voice' && !(input.role === 'guide' && input.problem === 'source_missing'))
+            .map(({ role, source, problem }) => ({ role, sha256: problem ? undefined : source?.sha256 }));
     };
 }
 // Enumerate only registered pictures. Never infer an upload from a directory
