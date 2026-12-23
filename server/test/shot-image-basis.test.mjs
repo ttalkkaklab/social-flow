@@ -31,3 +31,11 @@ test('a changed landing target invalidates the still while the previous Flow bas
   card.shot.depth={mode:'moderate',focus:'fingers'};
   assert.notEqual(basis(),single);
 });
+
+test('a shot light makes its pictures stale even when it repeats the scene lighting',()=>{
+  const guide={picture:'He waits.'},card=light=>({id:'s1',scene:1,shot:{size:'ms',...(light ? {light} : {})},visual:{guideFrames:[guide]}});
+  const board={FORMAT:'9x16',STRUCTURE:{scenes:[{no:1,directionDefaults:{lighting:'One lamp.'}}]}};
+  const start=shot=>startImageBasis(shot,board.FORMAT,sceneImageDirection(board,shot));
+  assert.notEqual(start(card('One lamp.')),start(card()));
+  assert.notEqual(guideImageBasis(card('Moonlight.'),guide),guideImageBasis(card('One lamp.'),guide));
+});

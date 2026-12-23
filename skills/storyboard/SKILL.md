@@ -329,6 +329,8 @@ Set the scene's fixed spatial relationships and camera side in `storyboard_scene
 before composing the first shot. Name seats or standing marks, facing, eyelines and a fixed
 landmark. Check each shot's own view against that layout. Establish or make that arrangement
 legible at the first opportunity without forcing an establishing shot on a tight opening.
+Give `lighting` the scene's one usual light, and a shot that opens in another light its own
+`shot_icons.light` ([lighting direction](references/lighting-direction.md)).
 
 Read [automation guidance](../_shared/automation-guidance.md) and
 [character-led scenarios](references/character-scenarios.md). They define the active

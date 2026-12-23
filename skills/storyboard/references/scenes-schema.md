@@ -1039,8 +1039,9 @@ shot: {
     layout: "person on the left third, kitchen door on the right",
     facing: "person faces camera-right, three-quarter view",
     line:   "A left, B right",             // 180° lock — two people, or a person and what they look at
-    light:  "key from camera-left"         // optional
-  }
+    light:  "key from camera-left"         // older boards; on a shot-video board use shot.light
+  },
+  light: "One bare bulb behind her; her face stays dark." // optional — only when this shot opens in another light than its scene (§shot light)
 }
 ```
 
@@ -2018,7 +2019,7 @@ When an image is requested, `shot_image` composes the source-image prompt from t
 | `layout` | generated still, unless `insert`/`ecu` fills the frame with one object | sides from the camera (`left third`, `right of frame`, `centred`) |
 | `facing` | a person is on screen (an oriented object — a car, a desk — may take one too) | the visible result (`faces camera-right`, `seen from behind`, `the car faces left of frame`). Never `left view of` |
 | `line` | two people, or a person and what they look at, share the `scene` number | the 180° sentence, kept true on every shot of that scene |
-| `light` | optional | key direction in the same camera frame (`key from camera-left`) |
+| `light` | optional | older boards: key direction in the same camera frame (`key from camera-left`). On a shot-video board write [`shot.light`](#shot-light) |
 
 ### Content-led opening view (`visual.camera.view`)
 
@@ -4016,6 +4017,22 @@ directionDefaults: {
   attention: "Follow the unopened seal, then the witness's reaction."
 }
 ```
+
+### Shot light
+
+`directionDefaults.lighting` holds the one usual light of the scene. Two times of day or a before and after in that sentence reach every shot of the scene. Put each light where it happens:
+
+| Light | Field |
+|---|---|
+| the scene's usual light | `storyboard_scene.directionDefaults.lighting` |
+| a shot that opens in another light | `shot_icons` `light`, saved as `shot.light` |
+| a change inside a shot | `visible` of the moment where it changes and of every later moment |
+
+`shot.light` replaces the scene lighting for that shot only: the next shot returns to the scene. `null` removes it. It is English and needs `STORY.shotVideoVersion`; older boards refuse it (`shot_light_scope`). The start picture then takes materials and colours from the place picture, not its light, and drops `style.lighting`. Later pictures of the shot get no lighting sentence, so their moments state it.
+
+A new shot light makes the shot's pictures, saved video prompt and scene camera review stale. The Blender frames stay valid; a changed scene lighting makes those stale too. Saved picture words are kept and reported (`draft_light_check`), because they also hold seats, clothes and framing. A saved video prompt goes out as written, so name the new light when you rewrite it.
+
+Choose the light with [lighting direction](lighting-direction.md).
 
 Use a movement ID from the film technique catalogue. Leave a shot’s move unset to inherit the default. To restore inheritance on an existing shot, call `shot_icons` with `move:null`. For a single dolly, set that shot’s `shot_icons.move` with its speed and target. The next shot inherits the scene default again. Describe each move once. Existing free-text `videoDirection.camera` supplies the camera default when the scene has no catalogue choice. Each shot can override movement and specify the current axis. Local light and shot state add detail to the scene lighting and geography. An explicit replacement layout in `shot.space.continuity` carries forward from that shot. An explicit axis crossing establishes the new side for following shots. The review page labels each icon with its scope. Location, light and spatial continuity inform the shot images. The scene request carries shared direction once and puts exceptions in their shot intervals.
 

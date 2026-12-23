@@ -94174,7 +94174,7 @@ var init_msr_opening = __esm({
       soundPerspective: external_exports.enum(["near", "full"]).optional(),
       axis: sceneText.optional(),
       continuity: sceneText.optional(),
-      lighting: sceneText.optional(),
+      lighting: sceneText.optional().describe("The one usual light of this scene. A shot that opens in another light takes shot_icons.light; a change inside a shot goes in that moment."),
       attention: sceneText.optional()
     }).strict().describe("Scene rules for camera, lenses, depth, lighting, geography and narrative disclosure. Write cameraMoves, cameraHolds and cameraRest for generated setups, axis for the initial screen side and soundPerspective for the default listening perspective. Older boards can have an inherited camera ID. Local focus, framing and state changes coexist with scene rules.");
     frame = external_exports.number().int().nonnegative();
@@ -104803,7 +104803,7 @@ function shotVisualParts(shot2, rows2, common10, end, framing, concise = false, 
   const expression2 = expressionWords(shot2);
   const crop = text(object4(camera.view).crop).replace(/[.\s]+$/, "");
   const repeatsCrop = (value2) => !!crop && text(value2).replace(/[.\s]+$/, "") === crop;
-  const rowKind = (key) => key === "camera" ? "camera" : ["lighting", "shotLight", "attention"].includes(key) ? "design" : "space";
+  const rowKind = (key) => key === "camera" ? "camera" : ["shotLight", "attention"].includes(key) ? "design" : "space";
   const parts = [
     { kind: "framing", text: repeatsCrop(framing) ? "" : framing },
     { kind: "framing", text: dir.framing },
@@ -109707,6 +109707,7 @@ function pictureBasis(card, guide, state3, board, previousDepth = false) {
       ...!previousDepth && !rack && !isOpening(guide) && guide.imageDirection.focus && shot2?.depth?.mode === "moderate" ? { depthMode: "moderate" } : {},
       ...isOpening(guide) ? { expression: visual?.expression, depth: shot2?.depth, optics: visual?.camera, techniques: shot2?.techniques } : guide?.cameraAnchor === "end" ? { landing: shot2?.landing, techniques: shot2?.techniques } : {}
     } : {},
+    ...shot2?.light ? { light: shot2.light } : {},
     camera: shot2?.cameraWork,
     location: shot2?.location,
     angle: shot2?.angle,
@@ -109819,6 +109820,7 @@ function startImageBasis(shot2, format, imageContextWords) {
     angle: plan.angle,
     azimuth: plan.coverage?.azimuth,
     viewDescription: plan.coverage?.viewDescription,
+    ...plan.light ? { light: plan.light } : {},
     space: plan.space,
     composition: plan.composition,
     eyeline: plan.eyeline,
@@ -110495,6 +110497,7 @@ function cameraReviewPacket(episode, board, sceneNo, confineRoot, shotId) {
       info: s2.shot?.info,
       why: s2.shot?.why,
       angle: s2.shot?.angle,
+      light: s2.shot?.light,
       observedReads: notes.shots[s2.id ?? ""],
       ...shotCtx?.cycleId ? { cycleId: shotCtx.cycleId } : {},
       ...shotCtx?.cycleSteps?.length ? { cycleSteps: shotCtx.cycleSteps } : {},
@@ -124077,12 +124080,27 @@ function applyStoryboard(args, opts = {}) {
   const hook = hookContract().resolveBoardHook(win, next, args, { directory: dirname11(file3), outline: opts.outline, ...opts.hookChange });
   if (hook.issue) findings.push(hook.issue);
   if (hook.story) next.STORY = hook.story;
-  const previousShots = new Map((win.SCENES ?? []).map((card) => [card.id, card]));
+  const previousShots = new Map((win.SCENES ?? []).map((card) => [card.id, card])), relitScenes = /* @__PURE__ */ new Set();
+  const pictureWords2 = (card) => {
+    const visual = card.visual;
+    return [...Object.values(visual?.imagePromptDrafts ?? {}), ...(visual?.guideFrames ?? []).flatMap((guide) => guide.prompt ?? [])];
+  };
   const speech = loadFromHere2("../../skills/_shared/speech-contract.js");
   for (const card of next.SCENES ?? []) {
     const previous = previousShots.get(card.id);
     if (previous) speech.invalidateVoiceoverChange(card, previous.narration ?? []);
+    if (card.shot?.light === previous?.shot?.light) continue;
+    if (card.shot?.light && !shotVideo2().isShotVideo(next))
+      throw new Error(`shot_light_scope: ${card.id} is not on a shot-video board; write directionDefaults.lighting on its scene`);
+    if (card.scene !== void 0) relitScenes.add(card.scene);
+    if (previous && pictureWords2(card).some((words2) => pictureWords2(previous).includes(words2))) findings.push({
+      level: "warn",
+      code: "draft_light_check",
+      where: String(card.id),
+      what: "draft_light_check: this shot's saved picture words were written for another light; they are kept, so reread them"
+    });
   }
+  const lighting = [...relitScenes].map((no) => `scene ${no}: ` + (next.SCENES ?? []).filter((card) => card.scene === no).map((card) => `${card.id} ${card.shot?.light ? "shot" : "scene"}`).join(" \xB7 "));
   const sceneCasting = loadFromHere2("../../skills/_shared/scene-cast.js");
   for (const scene of next.STRUCTURE?.scenes ?? []) {
     if (scene.speakers !== void 0) scene.frames ??= {};
@@ -124257,6 +124275,7 @@ function applyStoryboard(args, opts = {}) {
     ...audienceResult,
     synced,
     findings,
+    ...lighting.length ? { lighting } : {},
     board: [digest12, () => {
       const report2 = scenarioContinuity(file3, next);
       return [...report2.findings.map((f3) => f3.what), ...report2.promiseCoverage.findings.filter((f3) => f3.code !== "promise_shot_missing" || next.SCENES?.length).map((f3) => f3.code + " \xB7 " + f3.where + " \xB7 " + f3.what)];
@@ -125521,7 +125540,7 @@ function writeShotIcons(args) {
   const shots = sceneRenderShots({ ...win, STRUCTURE: structure }).slice();
   const notes = [], unreasoned = [];
   const vertical = !/16x9/.test(String(win.FORMAT ?? ""));
-  for (const { id: id8, render, motionGraphic, size: size2, arrangement, cutRole: cutRole2, feel, info, why, landing, angle, space, lineNeutral, lineCrossing, view, backgroundView, backgroundPlate, optics, move: requestedMove, focus, accents, depth, soundPerspective, frames: frames2, next } of args.shots) {
+  for (const { id: id8, render, motionGraphic, size: size2, arrangement, cutRole: cutRole2, feel, info, why, landing, angle, light, space, lineNeutral, lineCrossing, view, backgroundView, backgroundPlate, optics, move: requestedMove, focus, accents, depth, soundPerspective, frames: frames2, next } of args.shots) {
     const index2 = shotIndex(shots, id8, "shot_icons");
     if (render && (shots[index2].scene === void 0 || !renderRouting().isDirectedCard(shots[index2])))
       shots[index2] = renderRouting().withSceneRender(shots[index2], render);
@@ -125579,6 +125598,8 @@ function writeShotIcons(args) {
       visual.camera = { ...camera, ...optics };
     }
     if (angle) plan.angle = angle;
+    if (light === null) delete plan.light;
+    else if (light) plan.light = light;
     if (lineNeutral && (space?.line || lineCrossing) || lineCrossing && space && space.line !== lineCrossing.to)
       throw new Error("shot_axis_conflict: a neutral view has no side, and a crossing lands on its named destination");
     if (lineNeutral || lineCrossing || space) {
@@ -126226,6 +126247,12 @@ function shotImageRequest(args) {
   const continuity2 = scenarioContinuity(scenesPath(args.path), win);
   request2.warnings.push(...continuity2.findings.filter((f3) => !f3.scenes.length || owner && f3.scenes.includes(owner.no)));
   const phase = actionExchanges2().phaseOf(owner, card);
+  if (card.shot?.light && args.prompt === void 0 && (guide?.prompt || draft)) request2.warnings.push({
+    level: "warn",
+    code: "draft_light_check",
+    where: args.id,
+    what: "draft_light_check: the saved picture words go out beside the shot light; check that they name no other light"
+  });
   if (phase && frame2 === "start") request2.warnings.push({
     level: "warn",
     code: "action_phase_check",
@@ -126566,6 +126593,7 @@ function buildShotImageRequest(args, win) {
     }
   }
   const invariantList = Array.isArray(entry3?.invariants) ? entry3.invariants : [entry3?.invariants];
+  const ownLight = !!shot2.shot?.light;
   const layout = zone ? "Camera in " + zone : latin(entry3?.layout);
   const invariants = zone ? "" : invariantList.map(latin).filter(Boolean).join(" ");
   const authoredGeography = [entry3?.layout, ...invariantList, ...["axis", "continuity"].map((key) => imageDirections(win, shot2)?.[key]?.value)];
@@ -126660,7 +126688,7 @@ function buildShotImageRequest(args, win) {
       path: place,
       role: "background",
       use: "image",
-      purpose: set ? `the real ${location2} location: its materials, colours, light and fixed details, not its viewpoint or framing` : `the ${location2 ? location2 + " " : ""}location${selected ? ` with ${plate ? "camera-matched" : backgroundView} directional geography` : ""}; use its appearance and the spatial relationships of visible landmarks, not its frame extent`
+      purpose: set ? `the real ${location2} location: its materials, colours${ownLight ? "" : ", light"} and fixed details, not its viewpoint or framing` : `the ${location2 ? location2 + " " : ""}location${selected ? ` with ${plate ? "camera-matched" : backgroundView} directional geography` : ""}; use its appearance and the spatial relationships of visible landmarks, not its frame extent`
     }] : []
   ];
   for (const ref2 of refs) {
@@ -126717,6 +126745,7 @@ function buildShotImageRequest(args, win) {
   };
   const imagePrompts = loadFromHere2(join21(REFERENCES_DIR, "assemble-bg-prompt.js"));
   const style = loadFromHere2(join21(REFERENCES_DIR, "production-mode.js")).shotStyle(win, shots.indexOf(shot2));
+  if (shot2.shot?.light) delete style.lighting;
   const authoredOpening = shotVideo2().statedStates(shot2).before;
   const opening = first ? latin(authoredOpening) : "";
   if (first && authoredOpening && !opening)
@@ -126769,7 +126798,7 @@ function buildShotImageRequest(args, win) {
     where: args.id,
     what: `head_count_missing: ${heads.missing.join(", ")} ${heads.missing.length > 1 ? "have" : "has"} no head count on the sheet, so nothing sizes the face panel's head against the headless body \u2014 write it in physical.proportions with character_manage, e.g. "7.5 heads tall"`
   });
-  const lock4 = ambiguousReverse ? "Reverse the camera to look past the new observer toward the named subject. The opening image and location sheet supply room materials and continuity only. Compose the background from the current camera and the landmarks in the shot direction." : mainAnchor ? `Keep ${at2(mainAnchor)}'s physical arrangement and the seating or standing positions that continue into this shot. Reframe them with the authored camera, crop and eyelines. Keep off-screen people out and use this shot\u2019s own opening action and prop state.` : independentEnd ? composition.length ? "Follow the closing camera, framing and final positions in the set render." : "Compose the closing view from the final action, camera direction and scene lighting." : !set ? selected && args.frame === "start" ? `Preserve the selected background's ${plate ? "camera-matched" : backgroundView} directional geography and the spatial relationships of visible landmarks. The authored crop, camera height and subject viewpoint control the output; do not copy the background sheet's wide framing. Landmarks outside that crop stay outside the frame. The character sheets supply appearance and identity only; their panel poses do not constrain this shot.` : view ? `The location and character sheets supply appearance and identity only. Recompose them to the authored ${args.frame === "end" ? "closing" : "opening"} crop and viewpoint; the sheet pose and camera do not constrain this shot.` : "" : args.frame === "end" ? composition.length ? `Use ${at2(composition[0])}'s closing camera, lens, framing and final object and figure positions. ${openingLabel} supplies the look and every identity. Its opening camera leaves this closing view free.` : `Image 1 supplies the opening appearance and identities. Follow the closing camera direction below while preserving the set's world layout.` : `Keep Image 1's camera position, ${lens}${dutch ? "" : ", horizon"} and world layout, and keep every object${set.blocked ? " and figure" : ""} at its world position in Image 1.${set.blocked ? " Its coloured figures mark position, facing and height only; their head size, build and clothing are placeholders." : ""} ${zone ? "Use the Blender guide only for framing, proportions, depth and occlusion. Source appearance from the location references and shot direction. Ignore all proxy colours, materials and lighting." : guide ? `Image 1 is already framed to the authored crop: keep its framing, headroom and each person's place on screen.${set.placement ? ` ${set.placement}` : ""} ` : "The authored composition below controls the final crop, headroom and subject screen placement. "}${zone ? "" : guide ? `Image 1 is a layout guide, not a look: paint its grey blocks as the real place and each figure as the person it marks, and continue the place into the dark area past the set's edge.` : `Paint its plain unpainted surfaces as the real place, and continue the place into any flat dark area past the set's edge.`}` + (dutch && set.camera.rollDeg ? " Preserve the camera roll shown in Image 1." : dutch ? " Image 1 is level; tilt the whole picture to the dutch angle described below." : "") + (look.some((ref2) => ordered2.includes(ref2)) ? guide ? ` Take the place's materials, colours, light and fixed details from ${at2(look[0])}; its own camera and framing do not apply.` : ` Take only materials, colours and light from ${at2(look[0])}.` : "");
+  const lock4 = ambiguousReverse ? "Reverse the camera to look past the new observer toward the named subject. The opening image and location sheet supply room materials and continuity only. Compose the background from the current camera and the landmarks in the shot direction." : mainAnchor ? `Keep ${at2(mainAnchor)}'s physical arrangement and the seating or standing positions that continue into this shot. Reframe them with the authored camera, crop and eyelines. Keep off-screen people out and use this shot\u2019s own opening action and prop state.` : independentEnd ? composition.length ? "Follow the closing camera, framing and final positions in the set render." : "Compose the closing view from the final action, camera direction and scene lighting." : !set ? selected && args.frame === "start" ? `Preserve the selected background's ${plate ? "camera-matched" : backgroundView} directional geography and the spatial relationships of visible landmarks. The authored crop, camera height and subject viewpoint control the output; do not copy the background sheet's wide framing. Landmarks outside that crop stay outside the frame. The character sheets supply appearance and identity only; their panel poses do not constrain this shot.` : view ? `The location and character sheets supply appearance and identity only. Recompose them to the authored ${args.frame === "end" ? "closing" : "opening"} crop and viewpoint; the sheet pose and camera do not constrain this shot.` : "" : args.frame === "end" ? composition.length ? `Use ${at2(composition[0])}'s closing camera, lens, framing and final object and figure positions. ${openingLabel} supplies the look and every identity. Its opening camera leaves this closing view free.` : `Image 1 supplies the opening appearance and identities. Follow the closing camera direction below while preserving the set's world layout.` : `Keep Image 1's camera position, ${lens}${dutch ? "" : ", horizon"} and world layout, and keep every object${set.blocked ? " and figure" : ""} at its world position in Image 1.${set.blocked ? " Its coloured figures mark position, facing and height only; their head size, build and clothing are placeholders." : ""} ${zone ? "Use the Blender guide only for framing, proportions, depth and occlusion. Source appearance from the location references and shot direction. Ignore all proxy colours, materials and lighting." : guide ? `Image 1 is already framed to the authored crop: keep its framing, headroom and each person's place on screen.${set.placement ? ` ${set.placement}` : ""} ` : "The authored composition below controls the final crop, headroom and subject screen placement. "}${zone ? "" : guide ? `Image 1 is a layout guide, not a look: paint its grey blocks as the real place and each figure as the person it marks, and continue the place into the dark area past the set's edge.` : `Paint its plain unpainted surfaces as the real place, and continue the place into any flat dark area past the set's edge.`}` + (dutch && set.camera.rollDeg ? " Preserve the camera roll shown in Image 1." : dutch ? " Image 1 is level; tilt the whole picture to the dutch angle described below." : "") + (look.some((ref2) => ordered2.includes(ref2)) ? guide ? ` Take the place's materials, colours${ownLight ? "" : ", light"} and fixed details from ${at2(look[0])}; its own camera and framing do not apply.` : ` Take only materials${ownLight ? " and colours" : ", colours and light"} from ${at2(look[0])}.` : "");
   const overStagedFrame = stagedOpening;
   const painted = !overStagedFrame ? void 0 : loadFromHere2(join21(REFERENCES_DIR, "staged-frame-prompt.js")).stagedFramePrompt({
     figures: set.figures.map((f3) => f3.gaze && !figures.includes(String(f3.gaze)) ? { ...f3, gaze: void 0 } : f3),
@@ -126787,6 +126816,7 @@ function buildShotImageRequest(args, win) {
     rules: sceneWords,
     build: [heightSentence(win, figures), heads.text, ...proportionPlan.guidance, ...outfits].filter(Boolean).join(" "),
     place: look.some((ref2) => ordered2.includes(ref2)) ? at2(look[0]) : void 0,
+    ownLight,
     style: [imagePrompts.assemble({ omitFraming: true, style: style.preset ? style : null, scene: "", tail: "" }).prompt],
     quoted: /"[^"]+"|“[^”]+”|‘[^’]+’/.test([opening, args.prompt].join(" "))
   });
@@ -127417,6 +127447,7 @@ function renderApply(r5) {
   const lines = [head, `  ${r5.sequences} sequence(s) \xB7 ${r5.scenes} scene(s) \xB7 ${r5.shots} shot(s) \xB7 ${r5.synced} shot label(s) synced from the structure`];
   if (r5.approvalDropped && r5.written) lines.push("  the stale `// approved:` line was dropped; existing task authorization is unchanged");
   if (r5.shotVideoRaise) lines.push(...renderShotVideoRaise(r5.shotVideoRaise));
+  if (r5.lighting?.length) lines.push("Lighting source by shot:", ...r5.lighting.map((line2) => "  " + line2));
   if (r5.board?.length) lines.push('Board as written \u2014 counts, not targets (storyboard_read level "direction" lists every shot):', ...r5.board.map((line2) => "  " + line2));
   lines.push("Findings:", renderFindings(r5.findings));
   return lines.join("\n");
@@ -127819,6 +127850,7 @@ var init_storyboard = __esm({
         size: external_exports.string().optional(),
         autoSize: external_exports.literal(true).optional(),
         angle: external_exports.string().optional(),
+        light: sceneText.optional(),
         arrangement: arrangementSchema.optional(),
         cutRole: cutRoleSchema.optional(),
         why: external_exports.string().optional(),
@@ -128406,6 +128438,7 @@ var init_storyboard = __esm({
         arrangement: arrangementSchema.nullable().optional(),
         cutRole: cutRoleSchema.nullable().optional(),
         space: external_exports.object({ line: nonEmpty2.nullable() }).strict().optional(),
+        light: sceneText.nullable().optional(),
         lineNeutral: external_exports.literal(true).nullable().optional(),
         lineCrossing: lineCrossingSchema.nullable().optional(),
         angle: tuple(V.ANGLES.filter((angle) => angle !== "over")).optional().describe("Camera angle. An over-the-shoulder viewpoint belongs in view.mode."),
@@ -156560,6 +156593,7 @@ Refused: missing story/characters (story_order), invalid attributes, incompatibl
             properties: { line: { type: ["string", "null"], minLength: 1 } },
             description: "Update only the axis label. A neutral view clears the previous label. A crossing sets its destination."
           },
+          light: { type: ["string", "null"], minLength: 1, description: "Light as this shot opens, in English, when it differs from the scene lighting. Replaces it for this shot only. Null returns to the scene." },
           lineNeutral: { enum: [true, null], description: "A measured view on the axis. Clear with null." },
           lineCrossing: {
             anyOf: [storyboardShotInput.properties.shot.properties.lineCrossing, { type: "null" }],

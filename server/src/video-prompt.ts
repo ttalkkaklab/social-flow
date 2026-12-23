@@ -725,7 +725,7 @@ export function shotVisualParts(shot: Record<string,unknown>, rows:ResolvedRows,
   const crop = text(object(camera.view).crop).replace(/[.\s]+$/, '');
   const repeatsCrop = (value: unknown) => !!crop && text(value).replace(/[.\s]+$/, '') === crop;
   // Lighting and attention are design notes; the screen axis and continuity keep the space.
-  const rowKind = (key: string): VisualPartKind => key === 'camera' ? 'camera' : ['lighting', 'shotLight', 'attention'].includes(key) ? 'design' : 'space';
+  const rowKind = (key: string): VisualPartKind => key === 'camera' ? 'camera' : ['shotLight', 'attention'].includes(key) ? 'design' : 'space';
   const parts: {kind: VisualPartKind; text: unknown}[] = [{kind:'framing', text:repeatsCrop(framing) ? '' : framing}, {kind:'framing', text:dir.framing},
     ...dir.openingView.map(text => ({kind:'view' as const, text})),
     ...(previousDepth ? [{kind:'focus',text:dir.focusWords},{kind:'depth',text:dir.depthWords}] as const :

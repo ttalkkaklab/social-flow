@@ -339,7 +339,7 @@ function frameOptions(scene, frame = 'start') {
   const framing = scope.framing(scene);
   return { frame, noPerson:require('./shot-view.js').withoutPeople(scene), cutRole:framing.cutRole, framingTerms:endpoint ? [] : scope.framingTerms(scene), omitFraming: endpoint, size: endpoint ? undefined : framing.size, angle: endpoint ? undefined : framing.angle,
     techniques: focus && rack ? sh.techniques.filter(t=>t.id!==rack.id) : sh.techniques, depth, camera, stillCamera: sh.render?.mode === 'still_camera' ? sh.render.camera : null,
-    ...(end ? { endState: scope.closingState(scene) } : { layout: sp.layout, facing: sp.facing, line: sp.line, light: sp.light,
+    ...(end ? { endState: scope.closingState(scene) } : { layout: sp.layout, facing: sp.facing, line: sp.line, light: sh.light ? undefined : sp.light,
       composition: sh.composition, eyeline: sh.eyeline }),
     // A view replaces camera crop/orientation, not actor placement or interaction.
     ...(view ? { composition: undefined,

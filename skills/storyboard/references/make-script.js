@@ -391,7 +391,7 @@ const shotLine = s => {
   if (optics) out += `**${L.lens}** · ` + optics + '\n';
   const focus = (sh.techniques || []).find(choice => choice.id === 'camera.rack-focus');
   if (focus) out += `**${L.rackFocus}** · ` + [focus.from,focus.to].filter(Boolean).join(' → ') + (focus.on ? ' · ' + focus.on : '') + '\n';
-  for (const key of ['axis','continuity','continuityChange','shotLight']) {
+  for (const key of ['axis','continuity','continuityChange','lighting','shotLight']) {
     if (rows[key] && rows[key].source !== 'scene') out += '**' + direction.labels[key][LI] + '** · ' + rows[key].value + '\n';
   }
   if (sh.composition) {
