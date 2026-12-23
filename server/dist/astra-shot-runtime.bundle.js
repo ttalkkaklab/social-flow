@@ -61100,7 +61100,7 @@ var storyboardApplySchema = external_exports.object({
   sceneExits: external_exports.array(external_exports.object({ no: external_exports.number().int().positive(), exitTransition: sceneExitSchema }).strict()).min(1).optional().describe("Replace only the outgoing edits on the named scenes."),
   shots: external_exports.array(external_exports.object({ no: external_exports.number().int().positive(), shot: shotSchema })).optional().describe("Upsert shots by 1-based position; no = length + 1 appends"),
   shotsById: external_exports.array(external_exports.object({ id: shotIdSchema, shot: shotSchema })).optional().describe("Replace shots by their stable id (R6); the shot keeps that id. An unknown id is an error, nothing is written"),
-  shotPatches: external_exports.array(external_exports.object({ id: shotIdSchema, patch: external_exports.record(external_exports.unknown()) }).strict()).min(1).optional().describe("Change only the given fields of saved shots. Objects merge, arrays replace, null removes a field. Needs expectedSha256"),
+  shotPatches: external_exports.array(external_exports.object({ id: shotIdSchema, patch: external_exports.record(external_exports.unknown()) }).strict()).min(1).describe("Change only the given fields of saved shots. Objects merge, arrays replace, null removes a field. Needs expectedSha256").optional(),
   imagePromptDrafts: external_exports.array(external_exports.union([
     external_exports.object({ id: shotIdSchema, role: imagePromptRole, prompt: nonEmpty2 }).strict(),
     external_exports.object({ id: shotIdSchema, guideFrame: external_exports.number().int().positive(), prompt: nonEmpty2 }).strict()

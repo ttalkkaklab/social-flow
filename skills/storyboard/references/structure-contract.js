@@ -1937,8 +1937,8 @@
         else if (ids.has(s.id)) bad(where, `id: duplicate ${s.id} (already used by shot ${ids.get(s.id)})`);
         else ids.set(s.id, i + 1);
       }
-      if (TYPES.indexOf(s.type) < 0) bad(where, 'unsupported shot type');
-      if (s.shot?.render?.mode !== undefined && !RENDER_MODES.includes(s.shot.render.mode)) bad(where, 'unsupported render mode');
+      if (TYPES.indexOf(s.type) < 0) bad(where, 'unsupported shot type ' + JSON.stringify(s.type));
+      if (s.shot?.render?.mode !== undefined && !RENDER_MODES.includes(s.shot.render.mode)) bad(where, 'unsupported render mode ' + JSON.stringify(s.shot.render.mode));
       // No renderer draws marks over a clip (owner decision 2026-10-18): the retired footage route cannot execute.
       if (s.visual?.slide?.treatment === 'footage') bad(where, 'treatment:"footage" is retired — nothing is drawn over video; use an editorial motion diagram or a clean clip');
       const matchShot = s.shot?.eyeline?.matchShot;
@@ -1961,7 +1961,7 @@
         }
       });
       if (s.type === 'broll' && (!Number.isInteger(s.after) || s.after < 0 || !shots[s.after] || ['broll','outro'].includes(shots[s.after].type)))
-        bad(where, 'broll.after must reference a main shot by zero-based index');
+        bad(where, 'broll.after must reference a main shot by zero-based index, not ' + s.after);
     });
     const st = win.STRUCTURE;
     if (st === undefined) return out;
@@ -1974,11 +1974,11 @@
       if (!sc || !posInt(sc.no)) bad('structure', 'scene.no must be a positive integer');
       else if (sceneNos.has(sc.no)) bad('structure', 'duplicate scene.no ' + sc.no);
       else sceneNos.add(sc.no);
-      if (sc?.render !== undefined && !RENDER_MODES.includes(sc.render?.mode)) bad('scene ' + sc.no, 'unsupported render mode');
+      if (sc?.render !== undefined && !RENDER_MODES.includes(sc.render?.mode)) bad('scene ' + sc.no, 'unsupported render mode ' + JSON.stringify(sc.render?.mode));
       if (sc?.exitTransition !== undefined) {
         const effect = sc.exitTransition?.transition;
         if (effect === 'end' && sc.no !== lastScene) bad('scene ' + sc.no, 'end is only valid after the final scene. Choose the edit into the next scene.');
-        else if (effect !== 'end' && !TRANSITION_RE.test(effect)) bad('scene ' + sc.no, 'Unknown exitTransition');
+        else if (effect !== 'end' && !TRANSITION_RE.test(effect)) bad('scene ' + sc.no, 'Unknown exitTransition ' + JSON.stringify(effect));
       }
     });
     for (const sc of st.scenes.filter(s => s && (s.directionDefaults?.cameraMoves || win.STORY?.sceneCameraVersion >= 1 ||
@@ -2000,7 +2000,7 @@
       sequences.add(q.id);
       q.scenes.forEach(no => { if (!sceneNos.has(no)) bad('structure', 'sequence references unknown scene ' + no); });
     });
-    shots.forEach((s,i) => { if (s && s.scene !== undefined && !sceneNos.has(s.scene)) bad('shot ' + (i+1), 'scene reference does not exist'); });
+    shots.forEach((s,i) => { if (s && s.scene !== undefined && !sceneNos.has(s.scene)) bad('shot ' + (i+1), 'scene reference does not exist: ' + s.scene); });
     // A board started with story_sequence is written sequence → scene → shot story, then each
     // shot's characters, then its lines and icon attributes (user directive 2026-10-31). Older
     // boards keep their contract; production_workflow checks the story when text_storyboard completes.

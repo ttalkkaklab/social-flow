@@ -369,10 +369,12 @@ function read(directory, board, {verifyInputs=true} = {}) {
    const resolver=typeof __dirname==='string'?'../../../server/dist/flow-inputs.bundle.cjs':'./flow-inputs.bundle.cjs';
    picturesOf??=require(resolver).takePictures(episode,win);
    const now=[...new Map(picturesOf(no,part,plan.shotIds||[plan.shotId]).filter(p=>p.sha256||p.role!=='guide').reverse().map(p=>[p.sha256,p])).values()].reverse();
-   const sent=new Set(Object.values(obj(plan.inputs))), bindings=(plan.imageBindings||[]).map(b=>({role:b.role,sha256:plan.inputs?.[b.path]}));
+   // People and embedded sheets are sent outside imageBindings, so compare every file the request was made from except its voices.
+   const voices=new Set((plan.voiceContinuity?.speakers||[]).map(s=>s.reference?.sha256));
+   const sent=new Set(Object.values(obj(plan.inputs)).filter(sha256=>!voices.has(sha256))), bindings=(plan.imageBindings||[]).map(b=>({role:b.role,sha256:plan.inputs?.[b.path]}));
    const order=list=>list.filter(p=>['start','guide','end'].includes(p.role)).map(p=>p.sha256).join();
    const bound=new Set(bindings.map(b=>b.sha256));
-   return now.some(p=>!sent.has(p.sha256)) || bindings.some(b=>!now.some(p=>p.sha256===b.sha256)) || order(now.filter(p=>bound.has(p.sha256)))!==order(bindings);
+   return now.some(p=>!sent.has(p.sha256)) || [...sent].some(sha256=>!now.some(p=>p.sha256===sha256)) || order(now.filter(p=>bound.has(p.sha256)))!==order(bindings);
   } catch(error) { warnings.push('Flow pictures unresolved for '+plan.requestId+': '+error.message); return true; }
  };
  const pinnedTakes=movedPins(obj(state.selectedTakes),takeUnits);

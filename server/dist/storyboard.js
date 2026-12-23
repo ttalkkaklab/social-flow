@@ -1207,8 +1207,8 @@ export const storyboardApplySchema = z.object({
         .describe('Upsert shots by 1-based position; no = length + 1 appends'),
     shotsById: z.array(z.object({ id: shotIdSchema, shot: shotSchema })).optional()
         .describe('Replace shots by their stable id (R6); the shot keeps that id. An unknown id is an error, nothing is written'),
-    shotPatches: z.array(z.object({ id: shotIdSchema, patch: z.record(z.unknown()) }).strict()).min(1).optional()
-        .describe('Change only the given fields of saved shots. Objects merge, arrays replace, null removes a field. Needs expectedSha256'),
+    shotPatches: z.array(z.object({ id: shotIdSchema, patch: z.record(z.unknown()) }).strict()).min(1)
+        .describe('Change only the given fields of saved shots. Objects merge, arrays replace, null removes a field. Needs expectedSha256').optional(),
     imagePromptDrafts: z.array(z.union([
         z.object({ id: shotIdSchema, role: imagePromptRole, prompt: nonEmpty }).strict(),
         z.object({ id: shotIdSchema, guideFrame: z.number().int().positive(), prompt: nonEmpty }).strict(),
@@ -1665,12 +1665,16 @@ function mergePatch(base, patch) {
 }
 /** A finding named by shot ID and scene number, so an insert does not turn an old finding into a new one. */
 const findingKey = (board, f) => {
-    const shot = board.SCENES?.[Number(/^shot (\d+)$/.exec(f.where)?.[1]) - 1];
+    const shot = board.SCENES?.[Number(/^shot (\d+)$/.exec(f.where)?.[1]) - 1] ?? board.SCENES?.find(card => card.id === f.where);
     // A schema finding opens with its field path. It is the same finding only while the refused value is the same.
     const path = /^(?:\w+\.)*\w+(?=: )/.exec(f.what)?.[0];
     const value = path?.split('.').reduce((at, key) => at?.[key], shot ?? board.STRUCTURE);
+    // A speech finding names the source sentence, not the words it refused.
+    const sceneNo = Number(/^(?:scene |S#)(\d+)$/.exec(f.where)?.[1]);
+    const spoken = /_speech_|_speakers$/.test(f.code ?? '') ? (shot ? [shot] : (board.SCENES ?? []).filter(card => card.scene === sceneNo))
+        .flatMap(card => (card.narration ?? []).map(line => f.code.endsWith('_speakers') ? line.speaker : [line.speaker, line.tts])) : [];
     const words = f.what.replace(/\bscenes\.(\d+)/g, (all, n) => 'S#' + (board.STRUCTURE?.scenes?.[Number(n)]?.no ?? n));
-    return JSON.stringify([f.code ?? '', f.momentId ?? '', shot?.id ?? f.where, words, sameShape(value) ?? '']);
+    return JSON.stringify([f.code ?? '', f.momentId ?? '', shot?.id ?? f.where, words, sameShape(value) ?? '', spoken]);
 };
 export function applyPatch(win, patch, opts = {}) {
     /** Apply a patch in memory — the pure half of storyboard_apply, so a test or an API handler can run it without a file. */
@@ -1951,7 +1955,7 @@ export function applyPatch(win, patch, opts = {}) {
         const inserted = new Set(patch.insertShots?.flatMap(entry => entry.shots));
         const upserted = new Set([
             ...(patch.shots ?? []).map(({ no }) => beforeReorder[no - 1]),
-            ...(patch.shotsById ?? []).map(({ id }) => beforeReorder.find(shot => shot.id === id)),
+            ...(patch.shotsById ?? []).filter(({ id }) => !opts.keptHosts?.has(id)).map(({ id }) => beforeReorder.find(shot => shot.id === id)),
         ]);
         originalShots.forEach((old, index) => {
             if (old.type !== 'broll' || old.after === undefined)
@@ -2446,6 +2450,8 @@ export function applyStoryboard(args, opts = {}) {
         if ((previous.length || proposed.some(([key]) => key !== '$timeline')) && sameShape(previous) !== sameShape(proposed))
             throw new Error('story_music: edit existing passages and recordings through story_music');
     }
+    // A partial edit that does not name `after` has not chosen a new main shot for its insert.
+    const keptHosts = new Set(args.shotPatches?.filter(({ patch }) => !('after' in patch)).map(({ id }) => id));
     if (args.shotPatches) {
         if (!exists || args.expectedSha256 !== originalHash)
             throw new Error('head_moved: shot patches require the current expectedSha256');
@@ -2462,7 +2468,7 @@ export function applyStoryboard(args, opts = {}) {
                 })] };
     }
     const prior = exists && win.SCENES?.length ? savedFindings(win, args, { outline: opts.outline, referenceDirectory: dirname(file) }) : undefined;
-    const { win: next, findings, synced } = applyPatch(win, args, { ...opts, prior, adoptingShot: localAdoption ? opts.completingShotImage : undefined, creating: !exists, referenceDirectory: dirname(file) });
+    const { win: next, findings, synced } = applyPatch(win, args, { ...opts, prior, keptHosts, adoptingShot: localAdoption ? opts.completingShotImage : undefined, creating: !exists, referenceDirectory: dirname(file) });
     if (win.STRUCTURE?.version === 'structure-v2' && next.STRUCTURE?.version !== 'structure-v2')
         throw Error('sequence_version: cannot downgrade a unified board');
     if (next.STRUCTURE?.version === 'structure-v2') {
@@ -5260,20 +5266,23 @@ export function shotImageRequest(args) {
         adoptRole === 'scene_end' ? owner?.frames?.end : adoptRole ? card.referenceImage : card.visual?.frames?.[args.frame];
     const history = (win.SB_DOC?.imageEdits ?? []).filter(e => e.shotId === args.id);
     const chain = [];
-    // Follow the pictures themselves: a file replaced under the same name did not go through the earlier edits.
-    const picture = current && resolve(dirname(scenesPath(args.path)), current);
-    for (let at = history.length && picture && existsSync(picture) ? createHash('sha256').update(readFileSync(picture)).digest('hex') : undefined; at;) {
-        const last = history.filter(e => e.to.sha256 === at && !chain.includes(e)).at(-1);
+    // Follow file and bytes together: a file replaced under the same name did not go through the earlier edits,
+    // and two frames can hold the same picture.
+    const located = (file) => resolve(dirname(scenesPath(args.path)), file);
+    const picture = current && located(current);
+    for (let at = history.length && picture && existsSync(picture) ? { path: picture, sha256: createHash('sha256').update(readFileSync(picture)).digest('hex') } : undefined; at;) {
+        const { path, sha256 } = at;
+        const last = history.filter(e => e.to.sha256 === sha256 && located(e.to.path) === path && !chain.includes(e)).at(-1);
         if (!last)
             break;
         chain.unshift(last);
-        at = last.from.sha256;
+        at = { path: located(last.from.path), sha256: last.from.sha256 };
     }
     if (args.editExisting && words && request.originalInputs?.[0])
         request.edit = { prompt: words, ...(args.preserve ? { preserve: args.preserve } : {}), from: request.originalInputs[0] };
     else if (!args.editExisting && chain.length)
         request.warnings.push({ level: 'warn', code: 'prior_image_edits', where: args.id,
-            what: 'prior_image_edits: the current picture was edited with: ' + chain.map(e => '"' + e.prompt + '"').join('; ') + '. A new picture does not carry these; add the ones that still apply to the prompt.' });
+            what: 'prior_image_edits: the current picture was edited with: ' + chain.map(e => '"' + e.prompt + '"' + (e.preserve ? ' (preserve: "' + e.preserve + '")' : '')).join('; ') + '. A new picture does not carry these; add the ones that still apply to the prompt.' });
     const planned = { ...request, sourceBasis, ...(handoff.tracked ? { boardRevision: handoff.boardRevision } : {}), inputHashes: Object.fromEntries([...new Set([...Object.keys(evidence), ...request.inputs, ...(request.originalInputs ?? [])])].map(file => [file, createHash('sha256').update(readFileSync(file)).digest('hex')])) };
     verifyStagedInputs(win, card, dirname(scenesPath(args.path)), planned);
     return planned;

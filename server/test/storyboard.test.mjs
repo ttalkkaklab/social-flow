@@ -12,8 +12,9 @@ import { tmpdir } from 'node:os';
 import { dirname, join, relative } from 'node:path';
 import { after, beforeEach, describe, it } from 'node:test';
 
-import { STRUCTURE_VERSION, applyPatch, applyStoryboard, checkScenario, checkComposition, checkStoryboard, contract, readBoard, readStoryboard, scenarioCheckSchema, serializeBoard, shotSchema, storyboardApplySchema, storyboardReadSchema, writeShotCharacters, writeShotDialogue, writeShotIcons, shotIconsSchema, writeShotPrompt, shotImageRequest, recordShotImage, storySceneSchema, storyShotSchema, writeStoryScenes, writeStorySequences, storySequenceSchema, writeStoryShots, storyMusicSchema, writeStoryMusic, writeStoryCliches } from '../dist/storyboard.js';
+import { STRUCTURE_VERSION, applyPatch, applyStoryboard, savedFindings, checkScenario, checkComposition, checkStoryboard, contract, readBoard, readStoryboard, scenarioCheckSchema, serializeBoard, shotSchema, storyboardApplySchema, storyboardReadSchema, writeShotCharacters, writeShotDialogue, writeShotIcons, shotIconsSchema, writeShotPrompt, shotImageRequest, recordShotImage, storySceneSchema, storyShotSchema, writeStoryScenes, writeStorySequences, storySequenceSchema, writeStoryShots, storyMusicSchema, writeStoryMusic, writeStoryCliches } from '../dist/storyboard.js';
 import * as storyboardImages from '../dist/storyboard.js';
+import { withMomentGuides } from '../dist/shot-composition.js';
 import { TOOLS } from '../dist/tools.js';
 import { ROUTES } from '../dist/handlers.js';
 import { readImageMetadata } from '../dist/image-media.js';
@@ -241,6 +242,9 @@ describe('beat references through public shot edits', () => {
     assert.equal(orphaned.written,false);
     assert.ok(orphaned.findings.some(f => f.code === 'broll_host_missing' && f.where === cut));
     assert.equal(read().sha256,archive.sha256);
+    // Editing the insert's summary does not choose it a new main shot.
+    const summarised = apply({removeShotIds:[host],expectedSha256:archive.sha256,shotPatches:[{id:cut,patch:{summary:'A glove.'}}]});
+    assert.ok(!summarised.written && summarised.findings.some(f => f.code === 'broll_host_missing'));
     const splice = archive.win.SCENES.find(card => card.id === cut);
     assert.equal(apply({removeShotIds:[host],shotsById:[{id:cut,shot:{...splice,after:0}}]}).written,true);
     assert.equal(hostOf(cut),three);
@@ -490,6 +494,19 @@ describe('applyPatch', () => {
     assert.equal(twoSentences(added), 'bad');
     assert.equal(twoSentences(twice(added.win)), 'warn');
   });
+  it('excuses a line that already strays from its source only as it was written', () => {
+    const states = ['The king waits.', 'He raises a hand.', 'The door opens.'];
+    const shot = withMomentGuides({ id: 's0001', scene: 1, type: 'points', duration: 4, narration: [{ id: 's0001-l1', speaker: 'king', tts: 'Open the dor.' }],
+      shot: { videoDesign: { before: states[0], action: states[1], after: states[2] } }, visual: {}, boundaryBefore: { kind: 'scene_start', reason: 'Meet the king.' },
+      moments: states.map((visible, i) => ({ id: 'm' + i, beatKey: 'door', visible, pictureNeed: i ? 'none' : 'opening' })) });
+    const text = 'Open the door.';
+    const win = { STORY: { shotVideoVersion: 2, language: 'en' }, SCENES: [shot], STRUCTURE: { sequences: [{ id: 'q1', title: 'Door', purpose: 'Enter.', scenes: [1] }], scenes: [{ no: 1, place: 'Hall', time: 'night', render: { mode: 'generated_video' },
+      pictureBeats: [{ key: 'door', opening: states[0], summary: 'The door opens.', sourceSpeech: { sentenceId: 'go', speaker: 'king', source: text, text, start: 0, end: text.length } }] }] } };
+    const prior = savedFindings(win, { path: 'x', draft: true });
+    const say = tts => applyPatch(win, { path: 'x', draft: true, shotsById: [{ id: 's0001', shot: { ...shot, summary: 'A plea.', narration: [{ ...shot.narration[0], tts }] } }] }, { prior })
+      .findings.find(f => f.code === 'shot_source_speech_changed')?.level;
+    assert.deepEqual(['Open the dor.', 'Burn everything.', text].map(say), ['warn', 'bad', undefined]);
+  });
   it('assigns ids to inserts and never reuses a deleted number', () => {
     const base = applyPatch({}, storyboardApplySchema.parse({ path: 'x', set: { structure: structure([scene(1), scene(2)]), shots: board() } })).win;
     const inserted = applyPatch(base, storyboardApplySchema.parse({ path: 'x', insertShots: [{ after: 0, shots: [board()[0]] }] }));
@@ -573,6 +590,12 @@ describe('file round trip', () => {
     assert.ok(saved.findings.some(f => f.level === 'warn' && /duration/.test(f.what)));
     assert.equal(patch({ id: 's0002', patch: { duration: -1 } }).written, false);
     assert.equal(patch({ id: 's0001', patch: { duration: -200 } }).written, false);
+    // The same words about another refused value are a new finding.
+    const wrong = readBoard(dir).win;
+    wrong.SCENES[0].scene = 8;
+    const moved = scene => applyPatch(wrong, { path: dir, shotsById: [{ id: 's0001', shot: { ...wrong.SCENES[0], summary: 'Later.', scene } }] }, { prior: savedFindings(wrong, { path: dir }) });
+    const refused = result => result.findings.filter(f => f.level === 'bad' && /scene reference/.test(f.what)).length;
+    assert.deepEqual([refused(moved(8)), refused(moved(9))], [0, 1]);
     assert.equal(patch({ id: 's0002', patch: { shot: { note: null } } }).written, true);
     const card = readBoard(dir).win.SCENES[1];
     assert.equal(card.summary, 'The clerk waits.');
@@ -1997,7 +2020,9 @@ describe('images and the video prompt follow the icon attributes', () => {
     assert.equal(applyPatch(readBoard(dir).win,{path:dir,globals:{SB_DOC:stale}}).win.SB_DOC.imageEdits.length,2);
     expected.visual.guideFrames[1].path='images/'+first.requestId+'.png';
     const edited = await capture(2);
+    // Guide 3 holds the same bytes, and its instruction stays its own.
     assert.match(edited.text,/prior_image_edits/);
+    assert.doesNotMatch(edited.text,/Darken the sill/);
     // Another picture saved under the same name never went through that edit.
     writeFileSync(join(dir,'images',first.requestId+'.png'),Buffer.concat([png,Buffer.from('other')]));
     assert.doesNotMatch((await capture(2)).text,/prior_image_edits/);

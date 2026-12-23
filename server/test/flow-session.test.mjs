@@ -253,6 +253,15 @@ test('download verifies the original before import, preserves prior files and re
     shot.referenceImage=picture;delete shot.narration;delete shot.visual.props;delete board.SB_DOC;write();
     assert.equal(assemble()[0].source,expected);
   }
+  // A person sent outside imageBindings and since taken off the shot is still in the picture.
+  const record=join(episode,'.work/video-routing/plans',job.output.selectionPlanId+'.json'), sent=fs.readFileSync(record);
+  const plan=JSON.parse(sent), person=join(dir,'boat-v2.png');
+  plan.inputs[person]=createHash('sha256').update(fs.readFileSync(person)).digest('hex');
+  fs.writeFileSync(record,JSON.stringify(plan));
+  assert.equal(read().candidates[0].otherPicture,true);
+  assert.throws(assemble,/scene_take_stale/);
+  fs.writeFileSync(record,sent);
+  assert.equal(assemble()[0].source,expected);
   fs.appendFileSync(join(dir,'boat.png'),'changed');
   await assert.rejects(select(),/scene_take_mismatch/);
   assert.throws(assemble,/scene_take_stale/);
@@ -428,7 +437,7 @@ test('concurrent calls share one reservation and omitting the only shot ID never
 });
 
 test('an approved batch resumes a pending ID and rejects duplicate entries and scope changes',async t=>{
-  const {call,calls,draft}=await fixture(t);
+  const {call,calls,draft,episode}=await fixture(t);
   assert.deepEqual(await call('balance',{spaceId}),{credits:31});
   const entry={requestId,...scope,manifest:draft.manifest,maxCredits:12};
   const batch={entries:[entry],spaceId,rights:true,confirmDirect:true,confirmCharge:true,maxTotalCredits:12};
@@ -443,6 +452,12 @@ test('an approved batch resumes a pending ID and rejects duplicate entries and s
   const result=await call('batch',batch);
   assert.equal(result.completed[0].phase,'completed');
   assert.deepEqual(await call('batch',batch),result);
+  // The oldest records name only a scene, which a split may since have renumbered.
+  const file=join(episode,'../../.work/google-flow/session.json'), saved=fs.readFileSync(file), state=JSON.parse(saved);
+  const old=state.jobs[requestId];delete old.attempt;delete old.source.part;old.source.sceneNo=9;
+  fs.writeFileSync(file,JSON.stringify(state));
+  await assert.rejects(call('batch',{...batch,entries:[entry,{...entry,requestId:'flow-another'}],maxTotalCredits:24}),/duplicate_batch_entry/);
+  fs.writeFileSync(file,saved);
   assert.equal(calls.filter(a=>a==='generate').length,1);
   assert.equal(calls.filter(a=>a==='download').length,1);
 });

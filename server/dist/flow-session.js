@@ -855,13 +855,18 @@ async function runBatch(input, drive, root, file) {
             check(!seen.has(scene) && !keys.some(key => seen.has(key)), 'duplicate_batch_entry');
             keys.forEach(key => seen.add(key));
         };
+        // Before attempts named their shots, the finished take's plan did, and so did a part named by its shot ID.
+        const takenShots = ({ output, source }) => {
+            const taken = output && files.optional(path.join(episode, '.work/video-routing/plans', output.selectionPlanId + '.json'));
+            return taken?.shotIds ?? (source.part && /^s\d{4,}$/.test(source.part) ? [source.part] : undefined);
+        };
         const verify = (entry) => {
             const prior = state.jobs[entry.requestId];
             const recover = !!prior && (active(prior) || prior.phase === 'completed');
             check(!prior || prior.episode === episode && prior.manifest === entry.manifest, 'request_conflict');
             // A finished request has its receipt and a signed one its own record. Neither depends on today's board.
             if (recover && (prior.phase === 'completed' || prior.signedPlan))
-                return once(entry, prior.attempt?.shotIds, prior.attempt?.sceneNo ?? prior.source.sceneNo, prior.attempt?.part ?? prior.source.part);
+                return once(entry, prior.attempt?.shotIds ?? takenShots(prior), prior.attempt?.sceneNo ?? prior.source.sceneNo, prior.attempt?.part ?? prior.source.part);
             const source = { ...entry, episode, action: 'diff' };
             const plan = recover ? recoverPlan(source, state.binding, state, entry.manifest) : manifest(source, state.binding, state);
             check(plan.manifest === entry.manifest && !planBlockers(plan, recover).length && plan.prompt.trim(), 'batch_manifest');
