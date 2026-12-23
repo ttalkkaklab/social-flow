@@ -1515,3 +1515,11 @@ test('an invalid old framing label blocks dispatch but its signed Flow job can s
   assert.equal((await call('download',{...request,resultId})).phase,'completed');
   assert.equal(calls.filter(c=>c==='generate').length,1);
 });
+
+test('speech cue indexing keeps the native line verbatim and leaves repeated cues ambiguous',async()=>{
+  const {indexSpeechCues}=await import('../dist/flow-session.js');
+  const line='하나 둘 하나 셋이에요.';
+  const text='Finish gently on 요. Hold until the word 둘. On the word 하나 pause. '+line;
+  assert.equal(indexSpeechCues(text,line),'Finish gently on the final syllable. Hold until spoken word number 2 of the line. On the word 하나 pause. '+line);
+  assert.equal(indexSpeechCues(text+line,line),text+line);
+});

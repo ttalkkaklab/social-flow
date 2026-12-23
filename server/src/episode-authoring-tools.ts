@@ -74,7 +74,14 @@ function directoryFor(target: string, allowCameraReviewCopy = false) {
   const [owner,work,...copy] = relative(project.paths.episodes,episode).split(sep);
   const productionCopy = allowCameraReviewCopy && owner !== '..' && work === '.work' && copy.length > 0 &&
     lstatSync(join(project.paths.episodes,owner,'storyboard','scenes.js'),{throwIfNoEntry:false})?.isFile();
-  if (!lstatSync(target).isDirectory() || dirname(episode) !== project.paths.episodes && !productionCopy)
+  // Some workspaces mirror the same channel at the root via hard links.
+  const shared = (name:string) => {
+    const a=lstatSync(join(project.workspace,name),{throwIfNoEntry:false});
+    const b=lstatSync(join(dirname(project.paths.episodes),name),{throwIfNoEntry:false});
+    return a?.isFile() && b?.isFile() && a.dev===b.dev && a.ino===b.ino;
+  };
+  const mirror = dirname(episode)===join(project.workspace,'episodes') && shared('profile.md') && shared('assets/catalog.md');
+  if (!lstatSync(target).isDirectory() || dirname(episode) !== project.paths.episodes && !productionCopy && !mirror)
     throw new Error("Supply an episode in the configured project's episodes folder");
   const directory = join(episode, 'storyboard');
   if (!lstatSync(directory).isDirectory()) throw new Error('Expected a storyboard directory in the episode');

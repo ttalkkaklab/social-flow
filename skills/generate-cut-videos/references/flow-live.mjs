@@ -683,6 +683,29 @@ async function inspectTile(page,job,current,index) {
     const rows=[...document.querySelectorAll('flow-grid-tile-container')].filter(t=>t.ariaLabel===name && t.querySelector('flow-character-tile'));
     return rows.length===1?rows[0].querySelector('flow-character-tile img')?.src.split('=')[0]:null;
   }),(job.characters??[]).map(c=>c.name));
+  // Older character tiles can be outside the virtualized grid. Resolve missing
+  // portraits in this project's character picker, retaining the ordered history check.
+  if (portraits.some(src=>!src)) {
+    await click(page,button('프롬프트 상자에 소재 추가'),'Find registered character portraits');
+    try {
+      await click(page,'loc=role:tab[name*="캐릭터"]','Check project portraits');
+      const names=job.characters.map(c=>c.name);
+      await page.waitForFunction(names=>names.every(name=>[...document.querySelectorAll('flow-add-menu-asset-item')]
+        .some(e=>e.querySelector('.asset-title')?.innerText.trim()===name && e.querySelector('img')?.src)),names,{timeout:6000});
+      const sources=await page.evaluate(({project,names})=>{
+        if(document.querySelector('[aria-label="프로젝트 선택"]')?.innerText.trim()!==project ||
+          !document.querySelector('[role=tab][aria-selected=true]')?.innerText.includes('캐릭터'))return [];
+        const items=[...document.querySelectorAll('flow-add-menu-asset-item')];
+        return names.map(name=>{
+          const matches=items.filter(e=>e.querySelector('.asset-title')?.innerText.trim()===name);
+          return matches.length===1?matches[0].querySelector('img')?.src.split('=')[0]:null;
+        });
+      },{names,project:job.binding.name});
+      check(names.every((_,i)=>sources[i] && (!portraits[i] || portraits[i]===sources[i])),'result_characters');
+      portraits.splice(0,portraits.length,...sources);
+    } finally {await esc(page);}
+    await verify(page,job);
+  }
   await click(page,selector,'Check Flow output history');
   try {
     const id=await detail(page,job,refs,portraits);

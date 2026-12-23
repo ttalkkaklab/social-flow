@@ -103407,7 +103407,7 @@ function sceneDirection(s2) {
   const defaults = Object.entries(s2?.directionDefaults ?? {}).filter(([, value2]) => Array.isArray(value2) ? value2.length : !!value2);
   return [defaults.length ? defaults : void 0, v?.camera, v?.action, v?.sound, v?.prompt, v?.openingPositions?.length ? v.openingPositions : void 0];
 }
-function saveIntents(before, after) {
+function saveIntents(before, after, adoptingShot) {
   if (!managed(after)) return [];
   const errors = [];
   const changes = /* @__PURE__ */ new Map();
@@ -103430,6 +103430,7 @@ function saveIntents(before, after) {
       if (!prior && (directed || prompt) || !key && (card.shot?.feel !== old?.shot?.feel || card.shot?.info !== old?.shot?.info))
         reject(String(card.id));
       if (!card.shot) continue;
+      if (adoptingShot && card.id !== adoptingShot && !directed && !prompt && isDeepStrictEqual(card.shot, old?.shot)) continue;
       const plan2 = { ...card.shot };
       changes.set(card, plan2);
       delete plan2.intentKey;
@@ -123249,7 +123250,7 @@ function applyPatch(win, patch2, opts = {}) {
   if (win.STORY?.authoring === "story-first" && next.STORY?.authoring !== "story-first")
     findings.push({ level: "bad", where: "STORY", what: 'story_order: STORY.authoring "story-first" stays on a board started with story_sequence' });
   findings.push(...validateShots(shots));
-  findings.push(...saveIntents(win, next));
+  findings.push(...saveIntents(win, next, opts.adoptingShot));
   if (!findings.some((f3) => f3.level === "bad")) findings.push(...directionRegressionWarnings(win, next));
   if (opts.referenceDirectory && !findings.some((f3) => f3.level === "bad")) {
     const { splitReferenceScenes } = loadFromHere2(join21(REFERENCES_DIR, "split-reference-scenes.js"));
@@ -123474,7 +123475,7 @@ function applyStoryboard(args, opts = {}) {
     if ((previous.length || proposed.some(([key]) => key !== "$timeline")) && sameShape(previous) !== sameShape(proposed))
       throw new Error("story_music: edit existing passages and recordings through story_music");
   }
-  const { win: next, findings, synced } = applyPatch(win, args, { ...opts, creating: !exists2, referenceDirectory: dirname12(file3) });
+  const { win: next, findings, synced } = applyPatch(win, args, { ...opts, adoptingShot: localAdoption ? opts.completingShotImage : void 0, creating: !exists2, referenceDirectory: dirname12(file3) });
   if (win.STRUCTURE?.version === "structure-v2" && next.STRUCTURE?.version !== "structure-v2")
     throw Error("sequence_version: cannot downgrade a unified board");
   if (next.STRUCTURE?.version === "structure-v2") {
@@ -123610,6 +123611,14 @@ function applyStoryboard(args, opts = {}) {
     const writingPrompts = promptScenes.length > 0;
     if (localAdoption) {
       requirePromptHandoff(episode, next, [opts.completingShotImage]);
+      const prior = [...validateShots(win.SCENES ?? []), ...validateStructure(win.STRUCTURE)];
+      for (const issue2 of findings) {
+        const index2 = prior.findIndex((old) => old.level === "bad" && old.where === issue2.where && old.code === issue2.code && old.what === issue2.what);
+        if (index2 >= 0 && issue2.level === "bad") {
+          issue2.level = "warn";
+          prior.splice(index2, 1);
+        }
+      }
     } else if (writingPrompts && (editing2.status.stage !== "prompts" || readAuthoringStatus(episode, next).stage !== "prompts"))
       throw new Error("authoring_out_of_order: complete the directed storyboard before adding or revising its prompts");
     if (writingPrompts || args.expectedBoardRevision !== void 0)
@@ -126316,6 +126325,9 @@ function recordShotImage(args, request2) {
       });
     }
   }
+  const bound = shots[index2].shot?.location;
+  const inherited = request2.sceneImageRole && bound?.staging && bound.id === request2.location && !shots[index2].visual?.locationId;
+  const staging = request2.location && !inherited ? { locationId: request2.location } : {};
   const preview4 = stagedPreview(shots[index2]);
   if (preview4) {
     assertShotOutputOrigin(request2.episode, request2.file);
@@ -126327,7 +126339,7 @@ function recordShotImage(args, request2) {
       throw new Error("shot_image_proxy: save the finished image instead of the Blender reference");
     const card = { ...shots[index2], visual: {
       ...visual,
-      ...request2.location ? { locationId: request2.location } : {},
+      ...staging,
       ...request2.bystanders ? { bystanders: request2.bystanders } : {},
       ...!request2.sceneImageRole && !request2.guideFrame && args.frame === "start" ? { props: request2.props } : {}
     } };
@@ -126359,7 +126371,6 @@ function recordShotImage(args, request2) {
   if (request2.sceneImageRole) {
     const owner = st.scenes.find((scene) => scene.no === request2.sceneNo);
     if (!owner || shots[index2].scene !== owner.no) throw new Error("scene_image_scope: image owner changed");
-    const staging = request2.location ? { locationId: request2.location } : {};
     const cardBefore = (win.SCENES ?? [])[index2];
     const sceneOpeningBefore = owner.frames?.start;
     const guide = cardBefore.visual?.guideFrames?.find((row2) => row2.triggers.includes("opening") || row2.cameraAnchor === "start");
@@ -164828,7 +164839,13 @@ function directoryFor(target, allowCameraReviewCopy = false) {
   const episode = realpathSync29(target);
   const [owner, work, ...copy] = relative4(project2.paths.episodes, episode).split(sep5);
   const productionCopy = allowCameraReviewCopy && owner !== ".." && work === ".work" && copy.length > 0 && lstatSync4(join24(project2.paths.episodes, owner, "storyboard", "scenes.js"), { throwIfNoEntry: false })?.isFile();
-  if (!lstatSync4(target).isDirectory() || dirname15(episode) !== project2.paths.episodes && !productionCopy)
+  const shared6 = (name2) => {
+    const a = lstatSync4(join24(project2.workspace, name2), { throwIfNoEntry: false });
+    const b = lstatSync4(join24(dirname15(project2.paths.episodes), name2), { throwIfNoEntry: false });
+    return a?.isFile() && b?.isFile() && a.dev === b.dev && a.ino === b.ino;
+  };
+  const mirror = dirname15(episode) === join24(project2.workspace, "episodes") && shared6("profile.md") && shared6("assets/catalog.md");
+  if (!lstatSync4(target).isDirectory() || dirname15(episode) !== project2.paths.episodes && !productionCopy && !mirror)
     throw new Error("Supply an episode in the configured project's episodes folder");
   const directory5 = join24(episode, "storyboard");
   if (!lstatSync4(directory5).isDirectory()) throw new Error("Expected a storyboard directory in the episode");
@@ -171266,6 +171283,17 @@ function prepareFlow(args, localBlocking = false, legacy = false, replayTiming =
     edit2 = load29("../../skills/produce/references/edit-plan.js").preview(board);
   } catch {
   }
+  if (!edit2.length && shotBoard && query2.part && query2.sceneNo) {
+    const i2 = cards.findIndex((c) => c.id === query2.part && c.scene === query2.sceneNo);
+    const window2 = cards.slice(i2 - 1, i2 + 2);
+    if (i2 > 0 && window2.length === 3 && window2[2].scene === query2.sceneNo && window2.every((c) => !["broll", "outro"].includes(c.type))) {
+      try {
+        const rows2 = load29("../../skills/produce/references/edit-plan.js").preview({ ...board, SCENES: window2 });
+        if (rows2[1]?.card === 1) edit2 = [{ card: i2, handle: rows2[1].handle }];
+      } catch {
+      }
+    }
+  }
   const units2 = [];
   for (const scene of scenes) {
     if (query2.sceneNo !== void 0 && query2.sceneNo !== scene.no) continue;
@@ -171482,6 +171510,7 @@ var bind = {
 var scope2 = { sceneNo: external_exports.number().int().positive().optional(), part: external_exports.string().min(1).optional() };
 var unit = { sceneNo: external_exports.number().int().positive(), part: scope2.part };
 var modes = {
+  indexSpeechCues: external_exports.literal(true).optional().describe("For a single Korean line, refer to unique spoken timing cues by position outside the dialogue to avoid stray captions."),
   reviewedStart: hex.optional().describe("SHA-256 of the finished opening after comparing its crop, cast and blocking with the Blender guide. Repeat it for sync and draft."),
   storyImages: external_exports.array(hex).min(2).max(5).optional(),
   endFrame: hex.optional(),
@@ -171795,6 +171824,16 @@ function flowDurations(episode, state3, requests) {
   for (const [id8, seconds2] of requests) durations.set(id8, seconds2);
   return durations;
 }
+function indexSpeechCues(text7, line2) {
+  const words2 = line2.match(/[\p{L}\p{N}]+/gu) ?? [];
+  const end = words2.at(-1);
+  const chunks = text7.split(line2);
+  if (!line2 || chunks.length !== 2 || !end) return text7;
+  return chunks.map((chunk3) => chunk3.replace(/\bthe word ([가-힣]+)(?=[.,;!?\s]|$)/giu, (cue, word4) => {
+    const i2 = words2.indexOf(word4);
+    return i2 >= 0 && words2.lastIndexOf(word4) === i2 ? "spoken word number " + (i2 + 1) + " of the line" : cue;
+  }).replace(/\bFinish gently on ([가-힣])(?=[.!?]|$)/gu, (cue, syllable) => end.endsWith(syllable) ? "Finish gently on the final syllable" : cue)).join(line2);
+}
 function manifest(input2, binding, state3, replay, skipEligibility = !!replay, previousAssets = !!replay, previousDepth = previousAssets || !!replay) {
   const legacy = replay === "legacy";
   const { episode, sceneNo, part, mode, resolution: resolution3, seconds: seconds2 } = input2;
@@ -172049,6 +172088,10 @@ function manifest(input2, binding, state3, replay, skipEligibility = !!replay, p
         text7
       ].join("\n");
     }
+  }
+  if (input2.indexSpeechCues) {
+    check2(spoken.length === 1 && !structured, "single_speech_cue_required");
+    text7 = indexSpeechCues(text7, spoken[0].words);
   }
   const audio = voiceLinks.filter((v) => v.standalone);
   if (audio.length) text7 = audio.map((v) => v.name + " (voice of " + v.owner + ")").join(" ") + " " + text7;

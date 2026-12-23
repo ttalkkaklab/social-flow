@@ -31,7 +31,7 @@ const bind = { ...browser, name: z.string().trim().min(1).max(90), profileId: z.
     confirmProject: z.literal(true) };
 const scope = { sceneNo: z.number().int().positive().optional(), part: z.string().min(1).optional() };
 const unit = { sceneNo: z.number().int().positive(), part: scope.part };
-const modes = { reviewedStart: hex.optional().describe('SHA-256 of the finished opening after comparing its crop, cast and blocking with the Blender guide. Repeat it for sync and draft.'),
+const modes = { indexSpeechCues: z.literal(true).optional().describe('For a single Korean line, refer to unique spoken timing cues by position outside the dialogue to avoid stray captions.'), reviewedStart: hex.optional().describe('SHA-256 of the finished opening after comparing its crop, cast and blocking with the Blender guide. Repeat it for sync and draft.'),
     storyImages: z.array(hex).min(2).max(5).optional(), endFrame: hex.optional(), motionApproval: hex.optional(), noPreviz: z.literal(true).optional(), openingContains: z.array(hex).min(1).max(50).optional(), voiceDirections: z.array(z.object({
         speaker: z.string().regex(/^[a-z0-9-]+$/), sampleSha256: hex,
         direction: z.string().trim().min(4).max(360).regex(/^[^@"“”\r\n]+$/)
@@ -308,6 +308,17 @@ function flowDurations(episode, state, requests) {
     for (const [id, seconds] of requests)
         durations.set(id, seconds);
     return durations;
+}
+export function indexSpeechCues(text, line) {
+    const words = line.match(/[\p{L}\p{N}]+/gu) ?? [];
+    const end = words.at(-1);
+    const chunks = text.split(line);
+    if (!line || chunks.length !== 2 || !end)
+        return text;
+    return chunks.map(chunk => chunk.replace(/\bthe word ([가-힣]+)(?=[.,;!?\s]|$)/giu, (cue, word) => {
+        const i = words.indexOf(word);
+        return i >= 0 && words.lastIndexOf(word) === i ? 'spoken word number ' + (i + 1) + ' of the line' : cue;
+    }).replace(/\bFinish gently on ([가-힣])(?=[.!?]|$)/gu, (cue, syllable) => end.endsWith(syllable) ? 'Finish gently on the final syllable' : cue)).join(line);
 }
 function manifest(input, binding, state, replay, skipEligibility = !!replay, previousAssets = !!replay, previousDepth = previousAssets || !!replay) {
     const legacy = replay === 'legacy';
@@ -629,6 +640,10 @@ function manifest(input, binding, state, replay, skipEligibility = !!replay, pre
                 'Match spoken mouth shapes only to the visible speaker of each on-screen line. Never lip-sync thoughts, narration or off-screen lines. Allow natural breathing and wordless facial reactions without mouthing dialogue.',
                 ...directions.map(d => d.speaker + ' voice: ' + d.direction), 'Delivery in order', ...lines, text].join('\n');
         }
+    }
+    if (input.indexSpeechCues) {
+        check(spoken.length === 1 && !structured, 'single_speech_cue_required');
+        text = indexSpeechCues(text, spoken[0].words);
     }
     const audio = voiceLinks.filter(v => v.standalone);
     if (audio.length)

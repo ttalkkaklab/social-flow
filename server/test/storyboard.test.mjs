@@ -5177,6 +5177,21 @@ it('requires a named outgoing scene edit in the public tool and keeps it through
   assert.deepEqual(readBoard(dir).win.STRUCTURE.scenes[0].exitTransition,exitTransition);
 });
 
+it('adopting an image preserves unrelated legacy intent stamps without approving them',async()=>{
+  const {intentKey,readyIntent,saveIntents}=await import('../dist/viewer-intent.js');
+  const cards=['a','b'].map(id=>({id,type:'points',scene:1,shot:{feel:'Shyness',info:'Her eyes drop.'}}));
+  cards[0].shot.directedFor=cards[0].shot.intentKey=intentKey(cards[0]);
+  cards[1].shot.directedFor=cards[1].shot.intentKey='legacy';
+  const board={STORY:{shotVideoVersion:2},STRUCTURE:{scenes:[{no:1}]},SCENES:cards};
+  const next=structuredClone(board);
+  next.SCENES[0].referenceImage='images/a.jpg';
+  assert.deepEqual(saveIntents(board,next,'a'),[]);
+  assert.deepEqual(next.SCENES[1],cards[1]);
+  assert.equal(readyIntent(next.SCENES[1]),false);
+  next.SCENES[1].referenceImage='images/b.jpg';
+  assert.equal(saveIntents(board,next,'a')[0].code,'viewer_intent_required');
+});
+
 it('a v2 intent revision needs visual direction or a renewed reason for a complete setup',async()=>{
   const {intentKey,readyIntent,saveIntents}=await import('../dist/viewer-intent.js');
   const card={id:'s0001',type:'points',scene:1,shot:{feel:'Shyness',info:'Her eyes drop.',why:'Keep both eyes in view.',

@@ -1743,7 +1743,7 @@ function resolveSceneRenderEdits(scenes: Scene[], shots: Shot[], previous: Shot[
   return choices.size ? scenes.map(scene => choices.has(scene.no) ? {...scene, render:choices.get(scene.no)} : scene) : scenes;
 }
 
-export function applyPatch(win: Board, patch: StoryboardApplyArgs, opts: { outline?: boolean; requireSceneExits?: boolean; cliches?: boolean; creating?: boolean; referenceDirectory?: string; carriedTimelines?: Set<string> } = {}): { win: Board; findings: Finding[]; synced: number } {
+export function applyPatch(win: Board, patch: StoryboardApplyArgs, opts: { adoptingShot?: string; outline?: boolean; requireSceneExits?: boolean; cliches?: boolean; creating?: boolean; referenceDirectory?: string; carriedTimelines?: Set<string> } = {}): { win: Board; findings: Finding[]; synced: number } {
 /** Apply a patch in memory — the pure half of storyboard_apply, so a test or an API handler can run it without a file. */
   const next: Board = { ...win };
   if (patch.globals) for (const [k, v] of Object.entries(patch.globals)) {
@@ -2128,7 +2128,7 @@ export function applyPatch(win: Board, patch: StoryboardApplyArgs, opts: { outli
   if ((win.STORY as { authoring?: unknown } | undefined)?.authoring === 'story-first' && (next.STORY as { authoring?: unknown } | undefined)?.authoring !== 'story-first')
     findings.push({ level: 'bad', where: 'STORY', what: 'story_order: STORY.authoring "story-first" stays on a board started with story_sequence' });
   findings.push(...validateShots(shots));
-  findings.push(...saveIntents(win,next));
+  findings.push(...saveIntents(win,next,opts.adoptingShot));
   if (!findings.some(f => f.level === 'bad')) findings.push(...directionRegressionWarnings(win,next));
   if (opts.referenceDirectory && !findings.some(f => f.level === 'bad')) {
     const {splitReferenceScenes} = loadFromHere(join(REFERENCES_DIR, 'split-reference-scenes.js')) as {
@@ -2403,7 +2403,7 @@ export function applyStoryboard(args: StoryboardApplyArgs, opts: { actionScene?:
     if ((previous.length || proposed.some(([key])=>key !== '$timeline')) && sameShape(previous) !== sameShape(proposed))
       throw new Error('story_music: edit existing passages and recordings through story_music');
   }
-  const { win: next, findings, synced } = applyPatch(win, args, { ...opts, creating: !exists, referenceDirectory:dirname(file) });
+  const { win: next, findings, synced } = applyPatch(win, args, { ...opts, adoptingShot: localAdoption ? opts.completingShotImage : undefined, creating: !exists, referenceDirectory:dirname(file) });
   if (win.STRUCTURE?.version==='structure-v2' && next.STRUCTURE?.version!=='structure-v2')
     throw Error('sequence_version: cannot downgrade a unified board');
   if (next.STRUCTURE?.version==='structure-v2') {
@@ -2544,6 +2544,17 @@ export function applyStoryboard(args: StoryboardApplyArgs, opts: { actionScene?:
     const writingPrompts = promptScenes.length > 0;
     if (localAdoption) {
       requirePromptHandoff(episode,next,[opts.completingShotImage]);
+      // The reviewed direction is unchanged. Keep old schema notices visible without
+      // requiring an episode migration to store an image. New findings still block.
+      const prior = [...validateShots(win.SCENES ?? []), ...validateStructure(win.STRUCTURE)];
+      for (const issue of findings) {
+        const index = prior.findIndex(old => old.level === 'bad' && old.where === issue.where &&
+          old.code === issue.code && old.what === issue.what);
+        if (index >= 0 && issue.level === 'bad') {
+          issue.level = 'warn';
+          prior.splice(index, 1);
+        }
+      }
     } else if (writingPrompts && (editing.status.stage !== 'prompts' || readAuthoringStatus(episode, next).stage !== 'prompts'))
       throw new Error('authoring_out_of_order: complete the directed storyboard before adding or revising its prompts');
     if (writingPrompts || args.expectedBoardRevision !== undefined)
@@ -5576,6 +5587,10 @@ export function recordShotImage(args: z.infer<typeof shotImageSchema>, request: 
       });
     }
   }
+  // A staged shot already owns this location. Duplicating it changes the reviewed direction.
+  const bound = shots[index].shot?.location as {id?:string; staging?:unknown} | undefined;
+  const inherited = request.sceneImageRole && bound?.staging && bound.id === request.location && !shots[index].visual?.locationId;
+  const staging = request.location && !inherited ? { locationId: request.location } : {};
   const preview = stagedPreview(shots[index]);
   if (preview) {
     assertShotOutputOrigin(request.episode,request.file);
@@ -5586,7 +5601,7 @@ export function recordShotImage(args: z.infer<typeof shotImageSchema>, request: 
     const {guide}=staged;
     if ([preview.start,preview.middle,preview.end,...Object.values(preview.waypoints ?? {})].some(g=>g?.sha256===output.sha256))
       throw new Error('shot_image_proxy: save the finished image instead of the Blender reference');
-    const card = {...shots[index],visual:{...visual,...(request.location ? {locationId:request.location} : {}),
+    const card = {...shots[index],visual:{...visual,...staging,
       ...(request.bystanders ? {bystanders:request.bystanders} : {}),
       ...(!request.sceneImageRole && !request.guideFrame && args.frame==='start' ? {props:request.props} : {})}} as Shot;
     visual.stagedPictures = {...(visual.stagedPictures as object),[key]:{shotId:args.id,guide:guide.sha256,
@@ -5610,7 +5625,6 @@ export function recordShotImage(args: z.infer<typeof shotImageSchema>, request: 
   if (request.sceneImageRole) {
     const owner = st.scenes.find(scene => scene.no === request.sceneNo);
     if (!owner || shots[index].scene !== owner.no) throw new Error('scene_image_scope: image owner changed');
-    const staging = request.location ? { locationId: request.location } : {};
     const cardBefore = (win.SCENES ?? [])[index];
     const sceneOpeningBefore = owner.frames?.start;
     const guide = cardBefore.visual?.guideFrames?.find(row => row.triggers.includes('opening') || row.cameraAnchor === 'start');

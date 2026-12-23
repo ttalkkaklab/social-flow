@@ -288,6 +288,18 @@ export function prepareFlow(args:unknown, localBlocking=false, legacy=false, rep
   try { plans = boardCameraDirections(board).cameraParts; } catch { /* Report per affected prompt. */ }
   let edit:{card:number;handle:number}[] = [];
   try { edit = load('../../skills/produce/references/edit-plan.js').preview(board); } catch { /* Leave handles unknown. */ }
+  // For an individual take, the outgoing handle depends on the next join.
+  // Only use a local window with both neighbours present and the next join in this scene.
+  if (!edit.length && shotBoard && query.part && query.sceneNo) {
+    const i = cards.findIndex(c => c.id === query.part && c.scene === query.sceneNo);
+    const window = cards.slice(i-1,i+2);
+    if (i>0 && window.length===3 && window[2].scene===query.sceneNo && window.every(c=>!['broll','outro'].includes(c.type))) {
+      try {
+        const rows = load('../../skills/produce/references/edit-plan.js').preview({...board,SCENES:window});
+        if (rows[1]?.card===1) edit=[{card:i,handle:rows[1].handle}];
+      } catch { /* Keep the take blocked if either join is unresolved. */ }
+    }
+  }
   const units = [];
   for (const scene of scenes) {
     if (query.sceneNo!==undefined && query.sceneNo!==scene.no) continue;

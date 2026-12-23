@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { test } from 'node:test';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { linkSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ROUTES } from '../dist/handlers.js';
@@ -595,4 +595,17 @@ test('story_write changes one line by event position and guards its source revis
   await assert.rejects(call('story_write',edit),/head_moved/);
   writeFileSync(join(dir,'scenario.md'),manuscript.replace('“The gate is shut.”','“I lost the gate key.”'));
   assert.equal((await call('story_read',{episode})).dialogueFindings[0].scene,'Gate');
+});
+
+test('root episode mirror requires both channel files to share identity',async t=>{
+  const {workspace,episode}=fixture(t);
+  const mirror=join(workspace,'episodes','key');
+  mkdirSync(join(mirror,'storyboard'),{recursive:true});
+  mkdirSync(join(workspace,'assets'),{recursive:true});
+  const read=()=>call('story_read',{episode:mirror});
+  for (const file of ['profile.md','assets/catalog.md']) {
+    await assert.rejects(read,/configured project/);
+    linkSync(join(episode,'..','..',file),join(workspace,file));
+  }
+  assert.equal((await read()).boardSha256,null);
 });

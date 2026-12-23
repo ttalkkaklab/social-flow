@@ -336,3 +336,13 @@ test('structured Flow places native lines at the selected beat and rejects ambig
   delete scene.actionSpec;
   assert.throws(()=>run(),/adoption record/);
 });
+
+test('a single Flow take verifies its adjacent joins despite an unrelated legacy edit',t=>{
+  const {board,shot,run}=fixture(t);
+  board.SCENES=['s0002','s0003','s0001','s0004'].map(id=>({...structuredClone(shot),id}));
+  board.SCENES[0].edit={continuousTake:'old'};
+  const scope={sceneNo:1,part:'s0001'};
+  assert.equal(run(scope).length.handleSeconds,0);
+  board.SCENES[3].edit={unknown:true};
+  assert.ok(run(scope).blockers.includes('edit_plan_unverified'));
+});
