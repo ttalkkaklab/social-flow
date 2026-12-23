@@ -216,7 +216,11 @@ Migration: preserve snapshots and existing choices, obtain the installed catalog
 plan a complete scene, then move callers to plan/execute or add `videoContext`. Confirm
 historical spend before the first managed call. Add a new provider by implementing
 its adapter/schema and registering its deployment; update pricing and behavioral
-tests, regenerate the catalog/bundle, then expose it in settings. Research alone
+tests, regenerate the catalog/bundle, then expose it in settings. An engine that
+submits, recovers and verifies its own delivery also registers a `VideoLifecycle` in
+`server/src/video-lifecycle.ts`. One priced by a live quote fills in `quoted`, and its
+provider must spend a quote at most once. The lifecycle reports what it saw. Approval,
+budget, attempts and the stored job stay in `video-routing.ts`. Research alone
 never enables an unimplemented API.
 
 ## Dialogue coverage and native renders
@@ -341,7 +345,7 @@ Implement wire requests and status decoding in a provider module. Register each 
 
 ## Higgsfield storyboard scenes
 
-Select `engine:"higgsfield"` on the project or on the episode's requested model override. The default recommendation is `seedance_2_5` at `720p`. Use `video_catalog {engine:"higgsfield",operation:"reference"}` to inspect Standard, Flash and MAGI 2. Picture, voice and motion references come from the storyboard. Frame intervals and ordered speaker turns become one model request per scene. The production forecast shows which scenes need a live workspace credit quote. The `video_plan` receipt supplies that price.
+When a channel names the Higgsfield MCP, select `engine:"higgsfield"` on the project or on the episode's requested model override. The GenAI gateway calls that MCP with the storyboard's prompt, character sheets, shot pictures, voices and motion clips. For `wan3_0`, follow the [direct call](../storyboard/references/action-direction.md#action-references-by-model). The default recommendation is `seedance_2_5` at `720p`. Use `video_catalog {engine:"higgsfield",operation:"reference"}` to inspect Standard, Flash and MAGI 2. Picture, voice and motion references come from the storyboard. Frame intervals and ordered speaker turns become one model request per scene. The production forecast shows which scenes need a live workspace credit quote. The `video_plan` receipt supplies that price.
 
 1. Call `video_plan` with the episode, scene number, a stable request ID and the authorized USD reservation. An optional `args.maxCredits` limits the separate Higgsfield quote. Example: `{"episode":"/path/to/episode","sceneNo":2,"requestId":"scene-2-take-1","maxCostUsd":1,"args":{"maxCredits":42}}`. Use the user's actual limits. A reservation is a bookkeeping amount in USD. The provider quotes its own credits.
 2. Inspect `args.prompt`, the media roles and their confirmed IDs in `higgsfieldQuote.medias`, the provider workspace, credits and gateway origin. Seedance uses numbered image, audio and video references. First and last frames occupy separate endpoint roles. MAGI 2 accepts 1080p and requires frame and reference modes to stay separate. Each model accepts a whole 4–30 second scene. Timed interior keyframes and synchronized input dialogue require another operation.

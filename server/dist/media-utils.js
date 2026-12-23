@@ -4,10 +4,12 @@
  * Handles path validation (traversal blocking + extension whitelist) and saving base64
  * images and audio.
  */
+import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { z } from 'zod';
+export const mediaHash = (file) => createHash('sha256').update(fs.readFileSync(file)).digest('hex');
 /** Allowed file extensions (per module) */
 export const ALLOWED_EXTENSIONS = {
     image: ['.png', '.jpg', '.jpeg', '.gif', '.webp', '.bmp'],

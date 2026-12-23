@@ -11,7 +11,7 @@ import { cuboidDirection, prepareSceneRequest, SCENE_FIT_STEPS, SceneInputError,
 import { checkSceneValidation, checkSceneVoices, GENAI_SCENE_FRAMES, GENAI_SCENE_MODELS, genaiSceneFrames, genaiSceneSchema, h3InferenceSteps, h3ReferenceImageShortEdge, resolveScenePrompt as resolveScenePlaceholders, sceneArgsFromComposed, sceneLabels } from './genai-scene.js';
 import { desktopGatewayKey } from './astra-genai-client.js';
 import { h3PacingSchema, openingPositionsSchema, openingPrompt, sceneCastProse, sceneVideoDirectionSchema } from './msr-opening.js';
-import { buildFasth3Body, checkFasth3VoiceReplay, fasth3RenderFrames, fasth3OmniSchema, fasth3VideoAudioCount } from './fasth3-omni.js';
+import { buildFasth3Body, fasth3RenderFrames, fasth3OmniSchema, fasth3VideoAudioCount } from './fasth3-omni.js';
 import { localVideoStrategy } from './local-video-models.js';
 import { desktopAudioWindow, desktopVideoStatus } from './astra-genai-desktop.js';
 import * as fs from 'node:fs';
@@ -39,7 +39,7 @@ import { checkHeygenInputs, heygenImg2VideoSchema, heygenReferenceSchema } from 
 import { checkSeedanceReferenceTasks, seedanceReferenceSchema, pollSeedanceTask, probeVideo, verifySeedanceVideo, SEEDANCE_MODEL_SPECS, DEFAULT_SEEDANCE_MODEL } from './seedance-client.js';
 import { verifyOmniVideo } from './gemini-omni.js';
 import { saveVendorOutput } from './vendor-video.js';
-import { resolveOutputFile } from './media-utils.js';
+import { mediaHash, resolveOutputFile } from './media-utils.js';
 import { priceRateUsd, quoteVideo } from './video-pricing.js';
 import { atomicJson, videoTransaction } from './video-state.js';
 import { checkRegisteredBindings, seedanceBindings } from './seedance-bindings.js';
@@ -57,15 +57,14 @@ import { withMicroGuides } from './camera-guide.js';
 import { assertSelection } from './adapter-parameters.js';
 import { assertSceneDialogue, hasVisualText, resolveScenePrompt, withoutShotClocks, scenePromptSlots, scenePromptTemplate, sceneTransitionWarnings } from './scene-prompt.js';
 import { checkVoiceReplay, compareSuppliedTrack } from './voice-replay.js';
-import { higgsfieldDelivery, readVideoProduction, refreshVideoReview } from './video-review.js';
+import { readVideoProduction, refreshVideoReview } from './video-review.js';
 import { requireReadyProject } from './project.js';
 import { requireAssets } from './asset-coverage.js';
 import { requireSceneCameraReviews } from './scene-camera-review.js';
 import { requireCycleHandoff, requirePromptHandoff, selectedFlowDurations } from './production-workflow.js';
 import { checkDesktopOffering, LOCAL_DESKTOP_ENGINE } from './ltx-desktop-local.js';
-import { composeHiggsfieldScene } from './higgsfield-scene.js';
-import { executeHiggsfield, higgsfieldReceipt, quoteHiggsfield, saveHiggsfieldOutput, verifyHiggsfieldOutput } from './higgsfield-video.js';
-import { higgsfieldOptions, model as higgsfieldModel } from './higgsfield-contract.js';
+import { fasth3Files } from './fasth3-lifecycle.js';
+import { lifecycleFor, lifecycleOf } from './video-lifecycle.js';
 import { imagePixelHash, verifyImageFile } from './image-media.js';
 import { localSources } from './flow-inputs.js';
 import { actionDirection, describesPose } from './action-rehearsal.js';
@@ -555,13 +554,13 @@ function planManifest(plan) {
     const { revisionComparisonUnavailable: _unavailable, revisionComparison: _comparison, promptProfile: _profile, promptGuidance: _guidance, promptSlots: _slots, promptTemplate: _template, promptHeader: _header, sceneValidation: _validation, ...manifest } = plan;
     return manifest;
 }
-function withHiggsfieldQuote(plan, higgsfieldQuote) {
+/** Sign the provider's answer. Only the named key enters the manifest, whatever else an adapter returns. */
+function withEvidence(plan, { higgsfieldQuote }) {
     const { id: _id, ...body } = planManifest(plan);
     return { ...plan, higgsfieldQuote, id: hash({ ...body, higgsfieldQuote }) };
 }
 function saveVideoPlan(plan) {
-    if (plan.tool === 'higgsfield_scene' && !plan.higgsfieldQuote)
-        throw new Error('higgsfield_quote_required: use video_plan for a live credit quote');
+    lifecycleOf(plan)?.quoted?.evidence(plan);
     recordScenePrompt(plan);
     const file = path.join(plan.episode, '.work/video-routing/plans', plan.id + '.json');
     if (!fs.existsSync(file)) {
@@ -576,12 +575,6 @@ function planOutputContract(plan) {
     const operation = plan.tool === 'astra_genai_scene' ? 'scene' : plan.tool === 'astra_genai_msr' ? 'msr' : plan.tool === 'astra_genai_img2video' ? 'image-to-video' : '';
     return msrOutputContract(operation, plan.args);
 }
-function fasth3Files(plan) {
-    const target = resolveOutputFile(String(plan.args.outputPath), String(plan.args.filename), 'video');
-    const folder = path.join(plan.episode, '.work/fasth3', plan.id);
-    return { target, folder, raw: path.join(folder, 'native.mp4'), receipt: path.join(folder, 'delivery.json') };
-}
-const mediaHash = (file) => createHash('sha256').update(fs.readFileSync(file)).digest('hex');
 /** Advisory audio evidence is local. Never reopen a completed job to retry a measurement. */
 function recordVoiceCheck(plan) {
     const remoteH3 = plan.tool === 'astra_genai_scene' && plan.selection.model === 'minimax-h3';
@@ -657,85 +650,12 @@ function recordVoiceCheck(plan) {
         return { status: 'unmeasured' };
     }
 }
-function verifyFasth3Delivery(plan) {
-    const { target, raw, receipt } = fasth3Files(plan);
-    const saved = JSON.parse(fs.readFileSync(receipt, 'utf8'));
-    if (saved.planId !== plan.id || saved.requestId !== plan.requestId ||
-        saved.sha256 !== mediaHash(target) || saved.nativeSha256 !== mediaHash(raw))
-        throw new Error('FastH3 output differs from the approved receipt');
-    return saved;
-}
-async function deliverFasth3(plan, dispatch) {
-    const { target, folder, raw } = fasth3Files(plan);
-    if (fs.existsSync(raw) || fs.existsSync(target))
-        throw new Error('FastH3 output already exists; inspect the existing request');
-    const result = await dispatch(plan.tool, { ...plan.args, outputPath: folder, filename: 'native.mp4' });
-    if (result.isError)
-        return result;
-    const delivered = finalizeFasth3(plan);
-    return { content: [{ type: 'text', text: JSON.stringify(delivered) }] };
-}
-function finalizeFasth3(plan) {
-    const { target, raw, receipt } = fasth3Files(plan);
-    if (fs.existsSync(receipt))
-        return verifyFasth3Delivery(plan);
-    const scene = plan.sceneRequest;
-    const duration = scene.frameCount / scene.fps;
-    const inspect = (file, frames) => {
-        const report = JSON.parse(execFileSync('ffprobe', ['-v', 'error', '-show_entries',
-            'stream=codec_type,width,height,nb_frames,avg_frame_rate,duration', '-of', 'json', file], { encoding: 'utf8' }));
-        const video = report.streams.find((stream) => stream.codec_type === 'video');
-        const audio = report.streams.find((stream) => stream.codec_type === 'audio');
-        if (Number(video?.nb_frames) !== frames || video?.avg_frame_rate !== '24/1' ||
-            video.width !== plan.args.width || video.height !== plan.args.height ||
-            !audio || !Number.isFinite(Number(audio.duration)) || Number(audio.duration) < frames / scene.fps - 0.05)
-            throw new Error('FastH3 output differs from the approved picture or audio timing');
-    };
-    inspect(raw, Number(plan.args.numFrames));
-    const scratch = fs.mkdtempSync(path.join(path.dirname(target), '.fasth3-delivery-'));
-    const temporary = path.join(scratch, 'delivery.mp4');
-    try {
-        if (scene.frameCount !== plan.args.numFrames) {
-            execFileSync('ffmpeg', ['-nostdin', '-v', 'error', '-n', '-i', raw, '-map', '0:v:0', '-map', '0:a:0',
-                '-t', String(duration), '-c:v', 'libx264', '-crf', '16', '-preset', 'fast', '-c:a', 'aac', '-b:a', '192k',
-                '-movflags', '+faststart', temporary], { timeout: 120_000 });
-            inspect(temporary, scene.frameCount);
-        }
-        else
-            fs.copyFileSync(raw, temporary, fs.constants.COPYFILE_EXCL);
-        try {
-            fs.linkSync(temporary, target);
-        }
-        catch (error) {
-            if (error.code !== 'EEXIST' || mediaHash(target) !== mediaHash(temporary))
-                throw error;
-        }
-    }
-    finally {
-        fs.rmSync(scratch, { recursive: true, force: true });
-    }
-    const delivered = { success: true, path: target, nativePath: raw, model: plan.args.model,
-        planId: plan.id, requestId: plan.requestId, frames: scene.frameCount, nativeFrames: plan.args.numFrames,
-        fps: scene.fps, width: plan.args.width, height: plan.args.height, hasAudio: true, durationSeconds: duration,
-        voiceReferenceCheck: checkFasth3VoiceReplay(target, (plan.voiceContinuity?.speakers ?? []).flatMap(s => s.reference && s.audioIndex ? [{ ...s.reference, audioIndex: s.audioIndex, speaker: s.speaker }] : [])),
-        deployment: plan.mlxDeployment, inputs: plan.inputs, sha256: mediaHash(target), nativeSha256: mediaHash(raw) };
-    atomicJson(receipt, delivered);
-    return delivered;
-}
 async function checkCompletedMedia(plan, jobId) {
-    if (plan.higgsfieldQuote) {
-        const args = plan.args;
-        const target = resolveOutputFile(args.outputPath, args.filename, 'video');
-        const status = await videoStatus({ episode: plan.episode, requestId: plan.requestId });
-        const digest = higgsfieldDelivery(plan, status)?.sha256;
-        if (!digest || mediaHash(target) !== digest)
-            throw new Error('Higgsfield delivery changed; refresh the original request');
-        await verifyHiggsfieldOutput(target, args);
-        return;
-    }
-    if (plan.mlxDeployment) {
-        verifyFasth3Delivery(plan);
-        return;
+    const lifecycle = lifecycleOf(plan);
+    if (lifecycle) {
+        // The stored job, as read back, is a VideoJob.
+        const job = await videoStatus({ episode: plan.episode, requestId: plan.requestId });
+        return lifecycle.verify(plan, job);
     }
     if (plan.selection.engine === 'gemini-omni' && jobId) {
         const target = resolveOutputFile(String(plan.args.outputPath), String(plan.args.filename), 'video');
@@ -994,10 +914,10 @@ async function prepareManagedPlan(input) {
     if (context.selection.engine === 'astra-genai')
         await refreshGenaiVideoCatalog();
     let plan = withBoardAdvice(storyboardPlan(input, resolved), context, input.sceneNo);
-    if (plan.tool === 'higgsfield_scene') {
+    const quoted = lifecycleOf(plan)?.quoted;
+    if (quoted) {
         checkVideoEnvironment(plan.tool);
-        const quote = await quoteHiggsfield(plan.id, plan.args, plan.inputs);
-        return saveVideoPlan(withHiggsfieldQuote(plan, quote));
+        return saveVideoPlan(withEvidence(plan, await quoted.quote(plan)));
     }
     if (plan.tool === 'astra_genai_scene')
         return saveVideoPlan({ ...plan, sceneValidation: await validateGenaiScenePlan(plan) });
@@ -1596,6 +1516,7 @@ function guideCard(board, member) {
         ? { ...member, duration: source.duration } : member;
 }
 function requiredPictureInputs(plan, context) {
+    const quoted = lifecycleOf(plan)?.quoted;
     const owner = context.board.STRUCTURE?.scenes?.find(scene => scene.no === context.sceneNo);
     const structured = owner?.directionDefaults?.cameraMoves !== undefined || (context.sceneMembers ?? []).some(card => card.shot?.cameraWork);
     const continuous = shotComposition().composed(context.board);
@@ -1743,18 +1664,8 @@ function requiredPictureInputs(plan, context) {
                     }));
                 }
             }
-            else if (plan.tool === 'higgsfield_scene') {
-                const request = plan.sceneRequest;
-                const pins = request && 'images' in request ? request.images.filter(pin => pin.shotId === shotId && pin.path === file) : [];
-                const media = plan.args.medias.findIndex(row => row.sourcePath === file && pins.some(pin => {
-                    if (pin.role === 'end')
-                        return picture.role !== 'opening' && row.role === 'end_image';
-                    if (pin.role === 'start')
-                        return row.role === 'start_image' || row.role === 'image_references';
-                    return pin.role === 'composition' && row.role === 'image_references';
-                }));
-                if (media >= 0)
-                    field = 'medias[' + media + '].sourcePath';
+            else if (quoted) {
+                field = quoted.pictureField(plan, shotId, file, picture.role);
             }
             else {
                 const startingPicture = picture.role === 'opening' || picture.role.startsWith('camera-start-');
@@ -1789,7 +1700,7 @@ function requiredPictureInputs(plan, context) {
     return { ...plan, requiredPictures: inputs, id: hash({ ...body, requiredPictures: inputs }) };
 }
 function planPictureFiles(plan) {
-    const files = new Set();
+    const files = new Set(), quoted = lifecycleOf(plan)?.quoted;
     if (plan.tool === 'astra_genai_scene') {
         const args = genaiSceneSchema.parse(plan.args);
         for (const member of args.cast)
@@ -1801,10 +1712,9 @@ function planPictureFiles(plan) {
             if (shot.imagePath)
                 files.add(shot.imagePath);
     }
-    else if (plan.tool === 'higgsfield_scene') {
-        for (const media of plan.args.medias)
-            if (['start_image', 'end_image', 'image_references'].includes(media.role))
-                files.add(media.sourcePath);
+    else if (quoted) {
+        for (const file of quoted.pictureFiles(plan))
+            files.add(file);
     }
     else
         for (const ref of plan.imageBindings ?? [])
@@ -2003,7 +1913,7 @@ function bindShotCharacters(plan, context) {
     const finalPrompt = muse?.finalPrompt ?? wan?.finalPrompt ?? bound;
     const rendered = labels ? resolveScenePlaceholders(finalPrompt, labels) : finalPrompt;
     const limit = gateway ? genaiScenePromptLimit(String(plan.args.model))
-        : plan.tool === 'higgsfield_scene' ? 20000 : videoPromptLimit(plan.tool);
+        : lifecycleOf(plan)?.quoted?.promptLimit ?? videoPromptLimit(plan.tool);
     if (limit && [...rendered].length > limit)
         throw new Error('scene_prompt_too_long: shorten the scene directions to leave room for the shot speaker and picture bindings');
     const updated = { ...plan, args: { ...plan.args, prompt: finalPrompt },
@@ -2513,29 +2423,17 @@ function buildH3Plan(input, context, persist) {
         promptTemplate: h3.template, promptSlots: Object.entries(labels).map(([key, label]) => ({ key, label })) };
     return persist ? saveVideoPlan(plan) : plan;
 }
-function buildHiggsfieldPlan(input, context) {
+/** The service keeps the plan's identity and lineage; the engine compiles its own request. */
+function buildQuotedPlan(input, context, tool, quoted) {
     if (!context.sceneMembers?.length || !context.sceneDirection)
-        throw new Error('scene_direction_required: author the Higgsfield scene before planning');
-    const selection = context.selection, model = higgsfieldModel.parse(selection.model);
-    const options = higgsfieldOptions.parse(input.args);
-    if (options.model && options.model !== model || options.resolution && selection.resolution && options.resolution !== selection.resolution)
-        throw new Error('model_selection_mismatch: Higgsfield model or resolution');
-    const reserveUsd = options.reserveUsd ?? input.maxCostUsd;
-    const quote = quoteVideo('higgsfield_scene', { reserveUsd });
-    if (input.maxCostUsd !== undefined && quote.reserveUsd > input.maxCostUsd)
-        throw new Error('video_quote_exceeded');
-    const outputPath = episodeOutputPath(context.episode, options.outputPath ?? 'storyboard/video');
-    const filename = options.filename ?? input.requestId + '.mp4';
-    resolveOutputFile(outputPath, filename, 'video');
+        throw new Error('scene_direction_required: author the ' + VIDEO_ADAPTERS[tool].engine + ' scene before planning');
+    const { selection } = context;
     const direction = sceneVideoDirectionSchema.parse({ ...context.sceneDirection, ...(input.prompt === undefined ? {} : { prompt: input.prompt }) });
-    const composed = composeHiggsfieldScene(context.episode, context.board, context.sceneMembers, direction, {
-        model, resolution: selection.resolution ?? options.resolution ?? (model === 'magi_2' ? '1080p' : '720p'),
-        aspectRatio: options.aspectRatio ?? (context.board.FORMAT === 'shorts-9x16' ? '9:16' : '16:9'), generateAudio: options.generateAudio,
-        outputPath, filename, reserveUsd: quote.reserveUsd, ...(options.maxCredits === undefined ? {} : { maxCredits: options.maxCredits })
-    });
-    const args = { ...composed.args }, { timeline } = composed;
+    const composed = quoted.compile({ episode: context.episode, board: context.board, members: context.sceneMembers, direction, selection, args: input.args,
+        requestId: input.requestId, maxCostUsd: input.maxCostUsd, output: folder => episodeOutputPath(context.episode, folder) });
+    const { args, timeline, quote } = composed;
     const body = { ...shotLineage(context), version: 1, episode: context.episode, sceneNo: input.sceneNo, ...(input.part ? { part: input.part } : {}), shotId: context.shotId, shotIds: timeline.shotIds,
-        requestId: input.requestId, wholeScene: true, tool: 'higgsfield_scene', selection, source: context.source, contextRevision: context.revision,
+        requestId: input.requestId, wholeScene: true, tool, selection, source: context.source, contextRevision: context.revision,
         args, sourceArgs: input.args, inputs: inputFiles(args, context.episode), quote, execution: 'server', speechRoute: context.speechRoute,
         ...(direction.prompt === undefined ? {} : { authoredPrompt: direction.prompt }),
         sceneDurationSeconds: args.durationSeconds, ...(composed.voiceContinuity ? { voiceContinuity: composed.voiceContinuity } : {}), sceneRequest: { ...timeline, sceneNo: input.sceneNo, prompt: args.prompt, modelPacedCuts: true },
@@ -2554,8 +2452,9 @@ function buildVideoPlan(input, { context, tool, sceneTool }, persist, fitStep = 
         const resolved = fs.realpathSync(path.resolve(context.episode, 'storyboard', boardSourceVideo));
         input = { ...input, args: { ...input.args, sourceVideoPath: resolved } };
     }
-    if (tool === 'higgsfield_scene')
-        return buildHiggsfieldPlan(input, context);
+    const quoted = tool ? lifecycleFor(tool)?.quoted : undefined;
+    if (tool && quoted)
+        return buildQuotedPlan(input, context, tool, quoted);
     if (sceneTool && context.selection.model === 'minimax-h3')
         return buildH3Plan(input, context, persist);
     const sourceArgs = input.args;
@@ -3523,18 +3422,14 @@ function rebuildPlan(plan) {
         }
     }
     const refreshed = storyboardPlan(input, resolved, true);
-    if (plan.tool === 'higgsfield_scene') {
-        if (!plan.higgsfieldQuote)
-            throw new Error('higgsfield_quote_required');
-        return withHiggsfieldQuote(refreshed, plan.higgsfieldQuote);
-    }
-    return refreshed;
+    const quoted = lifecycleOf(plan)?.quoted;
+    return quoted ? withEvidence(refreshed, quoted.evidence(plan)) : refreshed;
 }
 function requirePlanApproval(plan) {
     const approvals = readApprovals(plan.episode);
     if (localPoseIds(plan).length && !approvals.plans[plan.id])
         throw new Error('video_approval_required: disclose localPoseIds for this plan');
-    if (plan.tool === 'higgsfield_scene' && !approvals.plans[plan.id])
+    if (lifecycleOf(plan)?.quoted && !approvals.plans[plan.id])
         throw new Error('video_approval_required: approve this workspace credit quote by planId');
     if (!approvals.auto && !approvals.plans[plan.id])
         throw new Error(`video_approval_required: show the user shot ${plan.shotId}'s prompt, images and cost, ` +
@@ -3849,7 +3744,7 @@ export async function executeVideo(raw, dispatch) {
     checkVideoEnvironment(plan.tool);
     const auth = authorization(context);
     const { SCENE_VIDEO_ATTEMPT_LIMIT } = load('../../skills/storyboard/references/production-mode.js');
-    const transact = takeTransactions(plan, context, auth);
+    const transact = takeTransactions(plan, context, auth), lifecycle = lifecycleOf(plan);
     const cached = transact((state, owner, root) => {
         // The gateway checks above may have yielded while the producer changed the grouping.
         if (shotComposition().composed(context.board)) {
@@ -3861,14 +3756,14 @@ export async function executeVideo(raw, dispatch) {
         const existing = state.jobs[plan.requestId];
         if (!existing)
             checkGenerationMedia(plan, context);
-        if (!existing || (plan.higgsfieldQuote && existing.status === 'reserved' && !existing.providerId))
+        if (!existing || (lifecycle?.quoted && existing.status === 'reserved' && !existing.providerId))
             requireCycleHandoff(episode, undefined, undefined, plan.shotIds);
         if (existing) {
             if (existing.planId !== id)
                 throw new Error('request_id_conflict: same request ID has a different plan');
             if (existing.status === 'completed')
                 return { result: existing.result, providerId: existing.providerId };
-            if (plan.higgsfieldQuote && existing.status === 'reserved' && !existing.providerId) {
+            if (lifecycle?.quoted && existing.status === 'reserved' && !existing.providerId) {
                 existing.status = 'submitting';
                 existing.updatedAt = new Date().toISOString();
                 delete existing.evidence;
@@ -3955,8 +3850,7 @@ export async function executeVideo(raw, dispatch) {
                     throw new Error('Invalid provider usage');
                 update({ tokens, ...(plan.quote.tokenRate !== undefined ? { settledUsd: tokens * plan.quote.tokenRate / 1e6 } : {}) });
             },
-        }, () => plan.higgsfieldQuote ? executeHiggsfield(plan.higgsfieldQuote, plan.args) :
-            plan.mlxDeployment ? deliverFasth3(plan, dispatch) : managedDispatch('video', () => dispatch(plan.tool, plan.args)));
+        }, () => lifecycle ? lifecycle.submit(plan, dispatch) : managedDispatch('video', () => dispatch(plan.tool, plan.args)));
         if (rawResult.isError) {
             if (plan.selection.engine === 'seedance' && ['modelark_portrait', 'seedance_original_lookup', 'seedance_inputs'].includes(String(rawResult.structuredContent?.stage)) && rawResult.structuredContent?.videoSubmitted === false) {
                 transact(state => {
@@ -4541,6 +4435,52 @@ export const actionReviewSchema = z.object({
     startFrame: z.number().int().nonnegative(), changeFrame: z.number().int().nonnegative(), reactionFrame: z.number().int().nonnegative(),
     initiator: observation, counterpart: observation, weight: observation, scale: observation, camera: observation, sound: observation,
 }).strict();
+/** Verify or recover one existing job. The engine observes; only this transaction changes the stored job. */
+async function refreshLifecycle(lifecycle, plan, job) {
+    let changed;
+    if (job.status === 'completed') {
+        try {
+            await lifecycle.verify(plan, job);
+            const voiceReferenceCheck = recordVoiceCheck(plan);
+            refreshVideoReview(plan.episode);
+            return { ...job, voiceReferenceCheck };
+        }
+        catch (error) {
+            changed = error;
+        }
+    }
+    const seen = await lifecycle.observe(plan, job);
+    if (seen.state === 'unchanged') {
+        if (changed)
+            throw changed;
+        return { ...job };
+    }
+    if (seen.state === 'unclaimed' && !lifecycle.quoted)
+        throw new Error('video_refresh_invalid: only a quoted engine can report an unclaimed request');
+    if (seen.state === 'completed')
+        recordVoiceCheck(plan);
+    return videoTransaction(plan.episode, current => {
+        const item = current.jobs[plan.requestId], now = new Date().toISOString();
+        if (item.status === 'failed' || item.status === 'completed' && job.status !== 'completed')
+            return { ...item };
+        item.updatedAt = now;
+        if ('providerId' in seen && seen.providerId) {
+            item.providerId = seen.providerId;
+            item.providerIds = [seen.providerId];
+        }
+        if (seen.state === 'completed')
+            Object.assign(item, { status: 'completed', finishedAt: now, result: seen.result });
+        else if (seen.state === 'failed')
+            Object.assign(item, { status: 'failed', finishedAt: now, evidence: seen.evidence, ...(!seen.providerId ? { settledUsd: 0 } : {}) });
+        else if (seen.state === 'submitted')
+            item.status = 'submitted';
+        else {
+            item.status = seen.state === 'unclaimed' && !item.providerId ? 'reserved' : 'submission_unknown';
+            item.evidence = seen.evidence;
+        }
+        return { ...item, ...seen.view };
+    });
+}
 /** Read persisted receipts; refresh polls an existing provider job; reconcile settles an unknown request from billing evidence. */
 export async function videoStatus(raw) {
     const input = z.object({ episode: z.string().min(1), requestId: idSchema.optional(), action: z.enum(['read', 'refresh', 'reconcile', 'check_voice', 'compare_dialogue', 'select_take', 'clear_take']).default('read'),
@@ -4833,70 +4773,22 @@ export async function videoStatus(raw) {
         const wan = job.tool.startsWith('wan_');
         const kling = job.tool.startsWith('kling_');
         const falHosted = wan || kling;
-        const localH3 = job.tool === 'fasth3_omni_reference';
-        if (job.status === 'completed' && !seedance && !omni && !muse && !falHosted && !localH3 && job.tool !== 'higgsfield_scene' && !['astra_genai_msr', 'astra_genai_img2video', 'astra_genai_audio2video', 'astra_genai_scene'].includes(job.tool))
+        const lifecycleTool = lifecycleFor(job.tool);
+        if (job.status === 'completed' && !seedance && !omni && !muse && !falHosted && !lifecycleTool && !['astra_genai_msr', 'astra_genai_img2video', 'astra_genai_audio2video', 'astra_genai_scene'].includes(job.tool))
             return job;
         const hosted = HOSTED_VIDEO_ROUTES[job.tool];
-        if (!hosted && !seedance && !localH3 && !job.tool.startsWith('astra_genai_desktop_') && !['astra_genai_text2video', 'astra_genai_img2video', 'astra_genai_audio2video', 'astra_genai_msr', 'astra_genai_scene'].includes(job.tool))
+        if (!hosted && !seedance && !lifecycleTool && !job.tool.startsWith('astra_genai_desktop_') && !['astra_genai_text2video', 'astra_genai_img2video', 'astra_genai_audio2video', 'astra_genai_msr', 'astra_genai_scene'].includes(job.tool))
             throw new Error('video_refresh_unsupported: use provider-specific recovery');
         const plan = JSON.parse(fs.readFileSync(path.join(episode, '.work/video-routing/plans', job.planId + '.json'), 'utf8'));
         const { id, ...body } = plan;
         if (id !== job.planId || hash(body) !== id || plan.episode !== episode || plan.tool !== job.tool)
             throw new Error('Invalid recovery plan');
-        if (plan.higgsfieldQuote) {
-            const args = plan.args;
-            const delivery = higgsfieldDelivery(plan, job);
-            if (job.status === 'completed') {
-                if (!delivery)
-                    throw new Error('Higgsfield delivery receipt is missing or does not match the approved quote');
-                try {
-                    await checkCompletedMedia(plan, job.providerId);
-                    return { ...job, voiceReferenceCheck: recordVoiceCheck(plan) };
-                }
-                catch { /* Recover the existing provider output. */ }
-            }
-            const receipt = await higgsfieldReceipt(plan.higgsfieldQuote);
-            if (job.providerId && receipt.job_id !== job.providerId)
-                throw new Error('Higgsfield recovery job ID mismatch');
-            const output = receipt.status === 'completed' ? await saveHiggsfieldOutput(receipt, args, delivery?.sha256) : undefined;
-            if (output?.success)
-                recordVoiceCheck(plan);
-            return videoTransaction(episode, current => {
-                const item = current.jobs[requestId], now = new Date().toISOString();
-                if (item.status === 'failed' || item.status === 'completed' && job.status !== 'completed')
-                    return { ...item };
-                item.updatedAt = now;
-                if (receipt.job_id) {
-                    item.providerId = receipt.job_id;
-                    item.providerIds = [receipt.job_id];
-                }
-                if (output?.success)
-                    Object.assign(item, { status: 'completed', finishedAt: now, result: { content: [{ type: 'text', text: JSON.stringify(output) }] } });
-                else if (receipt.status === 'failed')
-                    Object.assign(item, { status: 'failed', finishedAt: now, evidence: receipt.detail, ...(!receipt.job_id ? { settledUsd: 0 } : {}) });
-                else if (receipt.status === 'submitted')
-                    item.status = 'submitted';
-                else if (receipt.status === 'quoted' && !item.providerId) {
-                    item.status = 'reserved';
-                    item.evidence = 'The gateway has not claimed the quote. Execute this approved plan to submit it.';
-                }
-                else {
-                    item.status = 'submission_unknown';
-                    item.evidence = output && !output.success ? output.error : 'Gateway quote status: ' + receipt.status;
-                }
-                return { ...item, gatewayOrigin: receipt.gateway_origin, quoteId: receipt.id, credits: receipt.credits };
-            });
-        }
-        if (localH3 && job.status !== 'completed') {
-            const files = fasth3Files(plan);
-            if (!plan.mlxDeployment || !fs.existsSync(files.raw))
-                return job;
-            const delivered = finalizeFasth3(plan);
-            const result = { content: [{ type: 'text', text: JSON.stringify(delivered) }] };
-            return videoTransaction(episode, state => ({ ...Object.assign(state.jobs[plan.requestId], {
-                    status: 'completed', result, updatedAt: new Date().toISOString(), finishedAt: new Date().toISOString(),
-                }) }));
-        }
+        const lifecycle = lifecycleOf(plan);
+        if (lifecycle)
+            return refreshLifecycle(lifecycle, plan, job);
+        // A plan saved before its engine kept a delivery record has nothing to recover.
+        if (lifecycleTool && job.status !== 'completed')
+            return job;
         if (job.status === 'completed') {
             if (!seedance && !omni && !muse && !falHosted) {
                 await checkCompletedMedia(plan, job.providerId);
