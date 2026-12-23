@@ -901,8 +901,9 @@ function analysePacing(data,{board,measurement,scenarioSha256,reading,required=f
           holds.delete(hold);
           if (over && !tooLong) row.exception = hold.reason;
         } else if (over && !tooLong) {
-          const advice = ['Compare a shorter version or show a change.','Rewrite this local cycle.','Restructure this stretch around a consequential payoff.'][i];
-          issue(level,from || 'start', (from || 'Start')+' → '+to+' · '+seconds+'s > '+limit+'s. '+advice,i ? 'bad':'warn');
+          const advice = ['Compare a shorter version or show a change.','Rewrite this local cycle.','Consider a larger change of stakes in this stretch.'][i];
+          // Readers disagree on what counts as major, so only the sequence clock blocks.
+          issue(level,from || 'start', (from || 'Start')+' → '+to+' · '+seconds+'s > '+limit+'s. '+advice,level==='cycle' ? 'bad':'warn');
         }
       }
       if (end > start) report.windows.push(row);

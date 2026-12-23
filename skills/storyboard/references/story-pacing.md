@@ -327,7 +327,8 @@ move, music cue or paraphrase alone cannot restart a clock.
   scale with the maximum. Isekai Minimap uses its full range without a fixed
   target. A local overrun calls for a rewrite.
 - A `major` turn changes the stakes of the larger story and closes all three
-  intervals. More than 90 seconds without one calls for restructuring. Do not
+  intervals. Aim for one within 90 seconds. A longer wait only warns, since
+  readers differ on what counts as major. Do not relabel a turn to clear it or
   force the central secret out early. A consequential loss can be a major turn.
 
 Use a unique event key for every action and line across the episode. Put an
