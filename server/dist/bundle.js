@@ -105177,7 +105177,7 @@ var init_asset_coverage = __esm({
 // src/outfit-frames.ts
 import { execFileSync as execFileSync24 } from "node:child_process";
 import { createHash as createHash27 } from "node:crypto";
-import { existsSync as existsSync30, mkdirSync as mkdirSync10, readFileSync as readFileSync38, realpathSync as realpathSync11 } from "node:fs";
+import { existsSync as existsSync30, mkdirSync as mkdirSync10, mkdtempSync as mkdtempSync8, renameSync as renameSync6, rmSync as rmSync20, readFileSync as readFileSync38, realpathSync as realpathSync11 } from "node:fs";
 import path27 from "node:path";
 function localFile(episode, file3) {
   if (typeof file3 !== "string" || !file3) return;
@@ -105267,10 +105267,18 @@ function approveOutfitFrame(episode, board, input2) {
   if (!clip2) throw new Error(`outfit_clip_required: select a verified clip for ${shotId} first (video_status select_take)`);
   const relative6 = path27.posix.join("images", "outfit-frames", `${characterId}-${shotId}-${clip2.sha256.slice(0, 12)}-${Math.round(atSeconds * 1e3)}ms.png`);
   const file3 = path27.join(episode, "storyboard", relative6);
-  if (!existsSync30(file3)) {
-    mkdirSync10(path27.dirname(file3), { recursive: true });
-    execFileSync24(process.env.FFMPEG || "ffmpeg", ["-v", "error", "-n", "-ss", String(atSeconds), "-i", clip2.path, "-frames:v", "1", file3], { timeout: 6e4, stdio: "pipe" });
-    if (!existsSync30(file3)) throw new Error(`outfit_frame_outside_clip: ${shotId} has no frame at ${atSeconds} s`);
+  mkdirSync10(path27.dirname(file3), { recursive: true });
+  const temp = mkdtempSync8(path27.join(path27.dirname(file3), ".extract-"));
+  try {
+    const extracted = path27.join(temp, "frame.png");
+    execFileSync24(process.env.FFMPEG || "ffmpeg", ["-v", "error", "-n", "-ss", String(atSeconds), "-i", clip2.path, "-frames:v", "1", extracted], { timeout: 6e4, stdio: "pipe" });
+    if (!existsSync30(extracted)) throw new Error(`outfit_frame_outside_clip: ${shotId} has no frame at ${atSeconds} s`);
+    const expected = verifyImageFile(extracted).sha256;
+    if (input2.frameSha256 && (!existsSync30(file3) || digest3(file3) !== expected || input2.frameSha256 !== expected))
+      throw new Error("outfit_frame_changed: inspect a fresh extraction before approval");
+    renameSync6(extracted, file3);
+  } finally {
+    rmSync20(temp, { recursive: true, force: true });
   }
   const { sha256: sha2564, width, height } = verifyImageFile(file3);
   const candidate2 = { file: file3, sha256: sha2564, width, height, clip: clip2.clip, clipSha256: clip2.sha256, outfit };
@@ -105330,7 +105338,7 @@ function compareOutfit(frame2, observations, view) {
   return { frameId: frame2.id, frameSha256: frame2.sha256, frameFile: frame2.file, observations, mismatches, manual };
 }
 function outfitCorrection(frame2, comparison, image2, face2) {
-  const id8 = frame2.characterId, differs = comparison?.observations.filter((row2) => row2.state === "mismatch") ?? [];
+  const id8 = frame2.characterId, differs = comparison?.observations.filter((row2) => comparison.mismatches.includes(row2.aspect)) ?? [];
   const fixes = differs.map((row2) => `${aspectWords(row2.aspect)} (now: ${row2.observed}${frame2.shows[row2.aspect] ? `; restore: ${frame2.shows[row2.aspect]}` : ""})`);
   return `${image2} is ${outfitPurpose(frame2)}. For ${id8}, change only ${fixes.length ? fixes.join("; ") : "the clothing that differs from " + image2} to match ${image2}.` + (face2 ? ` ${face2} is ${id8}'s registered face: keep that face and hair.` : "");
 }
@@ -105381,7 +105389,7 @@ import {
   mkdirSync as mkdirSync11,
   readFileSync as readFileSync39,
   realpathSync as realpathSync12,
-  rmSync as rmSync20,
+  rmSync as rmSync21,
   statSync as statSync24
 } from "node:fs";
 import { createRequire as createRequire15 } from "node:module";
@@ -105416,7 +105424,7 @@ function withFolderLock(folder, name2, fn) {
       try {
         const st = statSync24(lockDir);
         if (Date.now() - st.mtimeMs > 3e4) {
-          rmSync20(lockDir, { recursive: true, force: true });
+          rmSync21(lockDir, { recursive: true, force: true });
           continue;
         }
       } catch {
@@ -105431,7 +105439,7 @@ function withFolderLock(folder, name2, fn) {
   try {
     return fn();
   } finally {
-    rmSync20(lockDir, { recursive: true, force: true });
+    rmSync21(lockDir, { recursive: true, force: true });
   }
 }
 function readCharacterIdentityFacts(folder) {
@@ -106403,7 +106411,7 @@ function registerProportionBaseline(raw) {
         warnings
       };
     } catch (error2) {
-      for (const f3 of copiedFiles) rmSync20(f3, { force: true });
+      for (const f3 of copiedFiles) rmSync21(f3, { force: true });
       throw error2;
     }
   });
@@ -106512,6 +106520,7 @@ function comparedOutfit(episode, receipt, characterId) {
   const row2 = receipt.target?.shotId ? shotOutfits(episode, receipt.target.shotId, [characterId])[0] : void 0;
   const frame2 = row2?.frames.find((item2) => item2.sha256 === comparison?.frameSha256);
   if (!comparison || !frame2) throw new Error(row2?.stale.length ? staleOutfitMessage(row2) : `outfit_review_required: review ${characterId} against a current outfit frame before correcting the clothing`);
+  if (!comparison.mismatches.length) throw new Error("outfit_review_required: no confirmed clothing mismatch for " + characterId);
   return { frame: frame2, comparison };
 }
 function compareMetric(metric, ref2, baselineValue, measuredValue, tolerance) {
@@ -107263,7 +107272,7 @@ function checkOneImageAgainstGate(params) {
   }
   if (isCanonicalExemptSheet(realChannel, realImage)) return null;
   const imageSha256 = sha256File4(realImage);
-  if (params.outfits?.some((row2) => row2.frames.some((frame2) => frame2.sha256 === imageSha256))) return null;
+  if (role3 === "wardrobe" && characterIds.length === 1 && params.outfits?.some((row2) => row2.characterId === characterIds[0] && row2.frames.some((frame2) => frame2.path === realImage && frame2.sha256 === imageSha256))) return null;
   const relPath = path28.relative(realChannel, realImage).split(path28.sep).join("/");
   const statuses = scopeRoots.map((root) => readReceiptStatus(root, imageSha256));
   for (const st of statuses) {
@@ -107501,7 +107510,7 @@ function evaluateBoardProportionGate(episodeDir, board, shotIds, resolvedInputs 
       if (!ref2?.path || !["video", "both"].includes(String(ref2.use ?? ""))) continue;
       if (["background", "location", "style"].includes(String(ref2.role ?? ""))) continue;
       const owners = ref2.character && SLUG_RE.test(ref2.character) ? [ref2.character] : cast;
-      checkPic(`reference:${ref2.id ?? ref2.role ?? "ref"}`, ref2.path, shotId, owners, bodied, ref2.character ? void 0 : [shotId]);
+      checkPic(ref2.character && ref2.role === "wardrobe" ? "wardrobe" : `reference:${ref2.id ?? ref2.role ?? "ref"}`, ref2.path, shotId, owners, bodied, ref2.character ? void 0 : [shotId]);
     }
     if (sceneNo !== void 0) {
       const sceneObj = structureScenes.find((s2) => s2.no === sceneNo);
@@ -109952,7 +109961,7 @@ var init_background_action = __esm({
 
 // src/scene-camera-review.ts
 import { createHash as createHash31, randomUUID as randomUUID13 } from "node:crypto";
-import { closeSync as closeSync6, constants as constants8, fstatSync, mkdirSync as mkdirSync12, openSync as openSync6, readFileSync as readFileSync42, realpathSync as realpathSync15, rmSync as rmSync21, statSync as statSync27, writeFileSync as writeFileSync17 } from "node:fs";
+import { closeSync as closeSync6, constants as constants8, fstatSync, mkdirSync as mkdirSync12, openSync as openSync6, readFileSync as readFileSync42, realpathSync as realpathSync15, rmSync as rmSync22, statSync as statSync27, writeFileSync as writeFileSync17 } from "node:fs";
 import { createRequire as createRequire20 } from "node:module";
 import { dirname as dirname8, join as join19, resolve as resolve10, sep as sep2 } from "node:path";
 function readBoundedBytes(file3, confineRoot) {
@@ -110595,7 +110604,7 @@ function recordObservation(episode, board, sceneNo, expectedRevision, input2, bo
     writeFileSync17(temporary, JSON.stringify(notes.shots, null, 2) + "\n", { flag: "wx", mode: 384 });
     replaceBoardFile(directory5, temporary, notes.file, { [notes.file]: notes.hash, [join19(directory5, "scenes.js")]: boardSha256 });
   } finally {
-    rmSync21(temporary, { force: true });
+    rmSync22(temporary, { force: true });
   }
   return cameraReviewPacket(episode, board, sceneNo);
 }
@@ -110760,7 +110769,7 @@ function recordSceneCameraReview(episode, board, sceneNo, expectedRevision, inpu
       [file3]: expectedFileHash ?? createHash31("sha256").update(readFileSync42(file3)).digest("hex")
     });
   } finally {
-    rmSync21(temporary, { force: true });
+    rmSync22(temporary, { force: true });
   }
   return record4;
 }
@@ -113031,7 +113040,7 @@ var init_h3_action = __esm({
 // src/h3-scene.ts
 import { execFileSync as execFileSync28 } from "node:child_process";
 import { createHash as createHash34, randomUUID as randomUUID14 } from "node:crypto";
-import { existsSync as existsSync36, mkdirSync as mkdirSync13, realpathSync as realpathSync19, readFileSync as readFileSync45, renameSync as renameSync6, rmSync as rmSync22 } from "node:fs";
+import { existsSync as existsSync36, mkdirSync as mkdirSync13, realpathSync as realpathSync19, readFileSync as readFileSync45, renameSync as renameSync7, rmSync as rmSync23 } from "node:fs";
 import path32 from "node:path";
 import { createRequire as createRequire25 } from "node:module";
 function scenePayoff(board, shotIds) {
@@ -113165,9 +113174,9 @@ function h3VoiceSample(root, source4, edit2) {
     try {
       const mix = edit2 && channels === "1" ? ["-af", "pan=stereo|c0=c0|c1=c0"] : [];
       execFileSync28("ffmpeg", ["-nostdin", "-v", "error", "-i", "file:" + source4.path, "-map", "0:a:0", ...mix, "-ac", edit2 ? "2" : "1", "-ar", "32000", "-c:a", "pcm_s16le", tmp], { timeout: 3e4 });
-      renameSync6(tmp, target);
+      renameSync7(tmp, target);
     } finally {
-      rmSync22(tmp, { force: true });
+      rmSync23(tmp, { force: true });
     }
   }
   return target;
@@ -122390,7 +122399,7 @@ __export(storyboard_exports, {
 import { isDeepStrictEqual as isDeepStrictEqual3 } from "node:util";
 import { createHash as createHash43, randomUUID as randomUUID17 } from "node:crypto";
 import { execFileSync as execFileSync33 } from "node:child_process";
-import { existsSync as existsSync43, mkdirSync as mkdirSync18, readFileSync as readFileSync54, renameSync as renameSync8, statSync as statSync33, unlinkSync as unlinkSync6, writeFileSync as writeFileSync21 } from "node:fs";
+import { existsSync as existsSync43, mkdirSync as mkdirSync18, readFileSync as readFileSync54, renameSync as renameSync9, statSync as statSync33, unlinkSync as unlinkSync6, writeFileSync as writeFileSync21 } from "node:fs";
 import * as nodeModule5 from "node:module";
 import { basename as basename17, dirname as dirname11, isAbsolute as isAbsolute4, join as join21, relative as relative2, resolve as resolve12 } from "node:path";
 import { fileURLToPath as fileURLToPath11 } from "node:url";
@@ -125789,7 +125798,7 @@ function packImageReferences(boardDir, files3, columns) {
       "1",
       temporary
     ], { timeout: 3e4, stdio: "pipe" });
-    renameSync8(temporary, packed);
+    renameSync9(temporary, packed);
   } catch {
     throw new Error("image_reference_pack_failed: ffmpeg could not arrange the Codex shot-image references");
   } finally {
@@ -126273,7 +126282,7 @@ function buildShotImageRequest(args, win) {
       const temporary = prepared + "." + randomUUID17() + ".png";
       try {
         execFileSync33("ffmpeg", ["-v", "error", "-y", "-i", input2, "-vf", `crop=${crop.width}:${crop.height}:${crop.x}:${crop.y}:exact=1,scale=${editWidth}:${editHeight}:flags=lanczos`, "-frames:v", "1", temporary], { timeout: 3e4, stdio: "pipe" });
-        renameSync8(temporary, prepared);
+        renameSync9(temporary, prepared);
       } finally {
         if (existsSync43(temporary)) unlinkSync6(temporary);
       }
@@ -137214,7 +137223,7 @@ init_outfit_frames();
 init_zod();
 import { execFileSync as execFileSync35 } from "node:child_process";
 import { createHash as createHash45, randomUUID as randomUUID18 } from "node:crypto";
-import { lstatSync as lstatSync2, mkdirSync as mkdirSync20, readFileSync as readFileSync56, realpathSync as realpathSync28, renameSync as renameSync10, rmSync as rmSync29, writeFileSync as writeFileSync23 } from "node:fs";
+import { lstatSync as lstatSync2, mkdirSync as mkdirSync20, readFileSync as readFileSync56, realpathSync as realpathSync28, renameSync as renameSync11, rmSync as rmSync30, writeFileSync as writeFileSync23 } from "node:fs";
 import { createRequire as createRequire35 } from "node:module";
 import { basename as basename19, dirname as dirname13, join as join23 } from "node:path";
 
@@ -137226,7 +137235,7 @@ init_production_workflow();
 init_project();
 import { createHash as createHash44 } from "node:crypto";
 import { execFileSync as execFileSync34, spawn as spawn2 } from "node:child_process";
-import { copyFileSync as copyFileSync5, existsSync as existsSync45, mkdirSync as mkdirSync19, mkdtempSync as mkdtempSync9, readFileSync as readFileSync55, realpathSync as realpathSync27, renameSync as renameSync9, rmSync as rmSync28, statSync as statSync34, writeFileSync as writeFileSync22, openSync as openSync10, readSync as readSync3, closeSync as closeSync10 } from "node:fs";
+import { copyFileSync as copyFileSync5, existsSync as existsSync45, mkdirSync as mkdirSync19, mkdtempSync as mkdtempSync10, readFileSync as readFileSync55, realpathSync as realpathSync27, renameSync as renameSync10, rmSync as rmSync29, statSync as statSync34, writeFileSync as writeFileSync22, openSync as openSync10, readSync as readSync3, closeSync as closeSync10 } from "node:fs";
 import { tmpdir as tmpdir8 } from "node:os";
 import { basename as basename18, dirname as dirname12, isAbsolute as isAbsolute5, join as join22, relative as relative3, resolve as resolve13, sep as sep4 } from "node:path";
 import { createRequire as createRequire34 } from "node:module";
@@ -137381,7 +137390,7 @@ function resolveSource(ep, input2, warnings) {
     const file4 = inside(ep.episode, input2.video, "video");
     const { duration: duration5 } = probe3(file4);
     if (duration5 === void 0 || input2.seconds >= duration5) throw new Error(`cover_frame_outside: ${input2.seconds}s is not inside ${input2.video} (${duration5 ?? "?"}s)`);
-    const probeDir = mkdtempSync9(join22(tmpdir8(), "sf-cover-frame-")), still = join22(probeDir, "frame.png");
+    const probeDir = mkdtempSync10(join22(tmpdir8(), "sf-cover-frame-")), still = join22(probeDir, "frame.png");
     try {
       try {
         ffmpeg3(["-ss", String(input2.seconds), "-i", file4, "-frames:v", "1", still]);
@@ -137391,7 +137400,7 @@ function resolveSource(ep, input2, warnings) {
       const path56 = relative3(ep.episode, file4);
       return { size: probe3(still), source: { ...input2, video: path56, path: path56, sha256: sha256File5(file4) } };
     } finally {
-      rmSync28(probeDir, { recursive: true, force: true });
+      rmSync29(probeDir, { recursive: true, force: true });
     }
   }
   if (input2.kind === "art") {
@@ -137495,7 +137504,7 @@ function atomicWrite(file3, data) {
   mkdirSync19(dirname12(file3), { recursive: true });
   const tmp = `${file3}.${process.pid}.tmp`;
   writeFileSync22(tmp, data);
-  renameSync9(tmp, file3);
+  renameSync10(tmp, file3);
 }
 function readDecision(ep) {
   const file3 = join22(ep.storyboard, "cover.json");
@@ -137608,7 +137617,7 @@ function chromePath() {
 function chrome(args, until) {
   const bin = chromePath();
   if (!bin) return Promise.reject(new Error("cover_chrome_missing: Google Chrome was not found; set CHROME to the binary"));
-  const profile = mkdtempSync9(join22(tmpdir8(), "sf-cover-chrome-"));
+  const profile = mkdtempSync10(join22(tmpdir8(), "sf-cover-chrome-"));
   return new Promise((resolveRun, reject) => {
     const child = spawn2(
       bin,
@@ -137636,7 +137645,7 @@ function chrome(args, until) {
       clearTimeout(timer);
       if (child.exitCode === null) child.kill("SIGKILL");
       try {
-        rmSync28(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+        rmSync29(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
       } catch (cleanupError) {
         reject(error2 ?? cleanupError);
         return;
@@ -137676,7 +137685,7 @@ function encodeJpeg(png, out, limit) {
     const bytes = statSync34(out).size;
     if (bytes <= limit) return { bytes, quality: q };
   }
-  rmSync28(out, { force: true });
+  rmSync29(out, { force: true });
   throw new Error(`cover_file_too_large: ${out} stays over ${limit} bytes at every JPEG quality`);
 }
 function luminance([r5, g, b]) {
@@ -137713,7 +137722,7 @@ async function renderCover(path56) {
   if (decision.format !== ep.format) throw new Error(`cover_format_changed: the decision was made for ${decision.format} and the board is now ${ep.format}; set it again`);
   const dir = join22(ep.episode, "output", "cover");
   mkdirSync19(join22(dir, "previews"), { recursive: true });
-  const work = mkdtempSync9(join22(dir, ".work-")), stage3 = join22(work, "out");
+  const work = mkdtempSync10(join22(dir, ".work-")), stage3 = join22(work, "out");
   mkdirSync19(join22(stage3, "previews"), { recursive: true });
   const previous = previousOutputs(dir);
   try {
@@ -137850,7 +137859,7 @@ async function renderCover(path56) {
       }
     }
     warnings.push(...titleWarnings(ep, decision));
-    for (const name2 of [...files3.map((f3) => f3.name), ...previews]) renameSync9(join22(stage3, name2), join22(dir, name2));
+    for (const name2 of [...files3.map((f3) => f3.name), ...previews]) renameSync10(join22(stage3, name2), join22(dir, name2));
     const copied = [];
     if (storyFirst(ep.board.win)) {
       const main2 = files3.find((f3) => f3.role === "main");
@@ -137864,7 +137873,7 @@ async function renderCover(path56) {
       }
     }
     const made = /* @__PURE__ */ new Set([...files3.map((f3) => f3.name), ...previews]);
-    for (const name2 of previous) if (!made.has(name2)) rmSync28(join22(dir, name2), { force: true });
+    for (const name2 of previous) if (!made.has(name2)) rmSync29(join22(dir, name2), { force: true });
     const render = {
       version: 1,
       renderVersion: RENDER_VERSION,
@@ -137892,7 +137901,7 @@ async function renderCover(path56) {
     }
     return { dir, render };
   } finally {
-    rmSync28(work, { recursive: true, force: true });
+    rmSync29(work, { recursive: true, force: true });
   }
 }
 function previousOutputs(dir) {
@@ -138126,9 +138135,9 @@ function save(file3, body) {
   const tmp = file3 + "." + randomUUID18();
   try {
     writeFileSync23(tmp, body, { flag: "wx" });
-    renameSync10(tmp, file3);
+    renameSync11(tmp, file3);
   } finally {
-    rmSync29(tmp, { force: true });
+    rmSync30(tmp, { force: true });
   }
 }
 function context(path56) {
@@ -138462,7 +138471,7 @@ init_storyboard();
 init_shot_composition();
 import { spawnSync as spawnSync4 } from "node:child_process";
 import { createHash as createHash47, randomUUID as randomUUID20 } from "node:crypto";
-import { lstatSync as lstatSync4, readFileSync as readFileSync58, realpathSync as realpathSync30, rmSync as rmSync31, writeFileSync as writeFileSync25 } from "node:fs";
+import { lstatSync as lstatSync4, readFileSync as readFileSync58, realpathSync as realpathSync30, rmSync as rmSync32, writeFileSync as writeFileSync25 } from "node:fs";
 import * as nodeModule7 from "node:module";
 import { dirname as dirname14, join as join24, relative as relative4, sep as sep5 } from "node:path";
 
@@ -139023,7 +139032,7 @@ function writePrompts(input2) {
     writeFileSync25(temporary, source4, { flag: "wx" });
     replaceBoardFile(dir, temporary, file3, { ...files3, [snapshotFile]: snapshot2 === null ? null : hash8(snapshot2), [file3]: sha2564 });
   } finally {
-    rmSync31(temporary, { force: true });
+    rmSync32(temporary, { force: true });
   }
   return { written: true, sha256: hash8(source4), boardRevision: status.boardRevision, ...refreshAuthoringReview(dirname14(dir)) };
 }
@@ -149165,7 +149174,7 @@ init_zod();
 init_config();
 init_media_utils();
 import { execFile as execFile10 } from "node:child_process";
-import { existsSync as existsSync54, mkdirSync as mkdirSync26, mkdtempSync as mkdtempSync10, readFileSync as readFileSync65, renameSync as renameSync14, rmSync as rmSync36 } from "node:fs";
+import { existsSync as existsSync54, mkdirSync as mkdirSync26, mkdtempSync as mkdtempSync11, readFileSync as readFileSync65, renameSync as renameSync15, rmSync as rmSync37 } from "node:fs";
 import { homedir as homedir6 } from "node:os";
 import { basename as basename24, extname as extname13, join as join34 } from "node:path";
 var QWEN3_ASR_MODELS = ["Qwen/Qwen3-ASR-1.7B", "Qwen/Qwen3-ASR-0.6B"];
@@ -149335,7 +149344,7 @@ async function transcribeLocal(request2) {
   );
   const outDir = request2.outputPath || process.cwd();
   mkdirSync26(outDir, { recursive: true });
-  const scratchDir = mkdtempSync10(join34(outDir, ".qwen3-asr-"));
+  const scratchDir = mkdtempSync11(join34(outDir, ".qwen3-asr-"));
   const firstCall = !existsSync54(weightCacheDir2(request2.model)) || request2.timestamps && !existsSync54(alignerCacheDir());
   if (firstCall) {
     console.error(
@@ -149387,26 +149396,26 @@ ${tail}` : ""}`));
       );
     });
   } catch (error2) {
-    rmSync36(scratchDir, { recursive: true, force: true });
+    rmSync37(scratchDir, { recursive: true, force: true });
     const message = error2 instanceof Error ? error2.message : String(error2);
     console.error(`[Qwen3-ASR] Error: ${message.split("\n")[0]}`);
     return { success: false, error: message };
   }
   const cliJsonPath = join34(scratchDir, `${basename24(request2.audioPath, extname13(request2.audioPath))}.json`);
   if (!existsSync54(cliJsonPath)) {
-    rmSync36(scratchDir, { recursive: true, force: true });
+    rmSync37(scratchDir, { recursive: true, force: true });
     return { success: false, error: `mlx-qwen3-asr exited without producing JSON (looked for ${cliJsonPath})` };
   }
   let parsed;
   try {
     parsed = parseCliJson(readFileSync65(cliJsonPath, "utf8"));
   } catch (error2) {
-    rmSync36(scratchDir, { recursive: true, force: true });
+    rmSync37(scratchDir, { recursive: true, force: true });
     const message = error2 instanceof Error ? error2.message : String(error2);
     return { success: false, error: `Failed to parse CLI JSON: ${message}` };
   }
-  renameSync14(cliJsonPath, outFile);
-  rmSync36(scratchDir, { recursive: true, force: true });
+  renameSync15(cliJsonPath, outFile);
+  rmSync37(scratchDir, { recursive: true, force: true });
   const segments = normalizeSegments(parsed);
   const text7 = (parsed.text ?? segments.map((s2) => s2.text).join("")).trim();
   const elapsed = Math.round((Date.now() - startedAt) / 100) / 10;
@@ -149427,7 +149436,7 @@ init_zod();
 init_config();
 init_media_utils();
 import { execFile as execFile11 } from "node:child_process";
-import { existsSync as existsSync55, mkdtempSync as mkdtempSync11, readFileSync as readFileSync66, rmSync as rmSync37, writeFileSync as writeFileSync32 } from "node:fs";
+import { existsSync as existsSync55, mkdtempSync as mkdtempSync12, readFileSync as readFileSync66, rmSync as rmSync38, writeFileSync as writeFileSync32 } from "node:fs";
 import { fileURLToPath as fileURLToPath13 } from "node:url";
 import { tmpdir as tmpdir10 } from "node:os";
 import { dirname as dirname18, extname as extname14, join as join35, resolve as resolve16 } from "node:path";
@@ -149730,7 +149739,7 @@ function runBridge(job, timeoutMs) {
 async function runBridgeUnlocked(job, timeoutMs) {
   const blender = blenderBin();
   if (!blender) return { success: false, error: installHint3("Blender was not found on this machine.") };
-  const dir = mkdtempSync11(join35(tmpdir10(), "blender-bridge-"));
+  const dir = mkdtempSync12(join35(tmpdir10(), "blender-bridge-"));
   const script = join35(dir, "bridge.py");
   const jobPath = join35(dir, "job.json");
   const resultPath = join35(dir, "result.json");
@@ -149767,7 +149776,7 @@ ${raw.trace}` : ""}` };
     return { success: false, error: `Blender exited with code ${run2.code ?? "unknown"} before writing a result:
 ${run2.tail}` };
   } finally {
-    rmSync37(dir, { recursive: true, force: true });
+    rmSync38(dir, { recursive: true, force: true });
   }
 }
 async function readScene(request2) {
@@ -158509,7 +158518,7 @@ async function reviewActing(input2) {
 // src/voice-audition.ts
 init_zod();
 import { createHash as createHash62, randomUUID as randomUUID26 } from "node:crypto";
-import { appendFileSync as appendFileSync5, copyFileSync as copyFileSync6, existsSync as existsSync60, mkdirSync as mkdirSync30, readFileSync as readFileSync70, writeFileSync as writeFileSync35, renameSync as renameSync15 } from "node:fs";
+import { appendFileSync as appendFileSync5, copyFileSync as copyFileSync6, existsSync as existsSync60, mkdirSync as mkdirSync30, readFileSync as readFileSync70, writeFileSync as writeFileSync35, renameSync as renameSync16 } from "node:fs";
 import { basename as basename25, dirname as dirname19, join as join37, resolve as resolve18 } from "node:path";
 import { isDeepStrictEqual as isDeepStrictEqual5 } from "node:util";
 import { createRequire as createRequire47 } from "node:module";
@@ -158661,7 +158670,7 @@ function refreshSheet(identityPath) {
 function save2(file3, value2) {
   const temporary = file3 + "." + randomUUID26() + ".tmp";
   writeFileSync35(temporary, JSON.stringify(value2, null, 2));
-  renameSync15(temporary, file3);
+  renameSync16(temporary, file3);
 }
 function preview3(audition) {
   return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Voice audition</title><style>body{font:18px system-ui;max-width:800px;margin:40px auto;padding:24px;color:#17212b;background:#f5f3ee}article{padding:24px;margin:20px 0;background:white;border:1px solid #d8d4cc;border-radius:12px}audio{width:100%}small{color:#52616b}</style><h1>${audition.candidates.length} voice candidates</h1><p>Listen to the same line and choose your preferred candidate number in chat. The character voice is not locked until you select one.</p><blockquote>${escape3(audition.sampleText)}</blockquote>${audition.candidates.map((c) => `<article><h2>${c.id}. ${escape3(c.label)}</h2><p>${escape3(c.reason)}</p><audio controls preload="metadata" src="candidate-${c.id}.wav"></audio><small>${escape3(c.tts.engine)} \xB7 ${escape3(c.tts.model || "")} \xB7 ${escape3(c.tts.voiceId)}</small></article>`).join("")}</html>`;
@@ -158805,7 +158814,7 @@ function bindRegisteredVoice(args) {
   if (hash9(readFileSync70(identityPath)) !== args.expectedIdentitySha256) throw new Error("voice_registration_stale: identity changed during registration binding");
   const temporary = identityPath + "." + randomUUID26() + ".tmp";
   writeFileSync35(temporary, next);
-  renameSync15(temporary, identityPath);
+  renameSync16(temporary, identityPath);
   return {
     identityPath,
     identitySha256: hash9(next),
@@ -158849,7 +158858,7 @@ function selectCandidate(auditionPath, candidateId, userSelection) {
   writeFileSync35(join37(dirname19(auditionPath), "identity-before-selection.md"), source4, { flag: "wx" });
   const temporary = audition.identityPath + "." + randomUUID26() + ".tmp";
   writeFileSync35(temporary, next);
-  renameSync15(temporary, audition.identityPath);
+  renameSync16(temporary, audition.identityPath);
   audition.status = "selected";
   audition.selected = { ...selection2, identitySha256: hash9(next) };
   save2(auditionPath, audition);
@@ -158964,7 +158973,7 @@ init_video_registry();
 init_zod();
 init_storyboard();
 import { createHash as createHash63, randomUUID as randomUUID27 } from "node:crypto";
-import { readFileSync as readFileSync71, writeFileSync as writeFileSync36, renameSync as renameSync16, mkdirSync as mkdirSync31, existsSync as existsSync61 } from "node:fs";
+import { readFileSync as readFileSync71, writeFileSync as writeFileSync36, renameSync as renameSync17, mkdirSync as mkdirSync31, existsSync as existsSync61 } from "node:fs";
 import { basename as basename26, dirname as dirname20, resolve as resolve19, join as join39, relative as relative5 } from "node:path";
 import * as nodeModule12 from "node:module";
 import { execFileSync as execFileSync38 } from "node:child_process";
@@ -159623,7 +159632,7 @@ function manageSpeech(args, options = {}) {
     if (hash10(readFileSync71(file3)) !== revision3) throw new Error("Storyboard changed during speech edit");
     const tmp = file3 + "." + randomUUID27() + ".tmp";
     writeFileSync36(tmp, nextSource);
-    renameSync16(tmp, file3);
+    renameSync17(tmp, file3);
     refreshVideoReview(dirname20(dirname20(file3)));
   }
   const audioPlans = args.action === "plan_audio" ? selected.map(({ scene, line: line2 }) => {
@@ -159668,7 +159677,7 @@ async function reviewActing2(input2) {
 init_zod();
 init_config();
 import { createHash as createHash64, randomUUID as randomUUID28 } from "node:crypto";
-import { appendFileSync as appendFileSync6, mkdirSync as mkdirSync32, readFileSync as readFileSync72, realpathSync as realpathSync36, renameSync as renameSync17, statSync as statSync40, writeFileSync as writeFileSync37 } from "node:fs";
+import { appendFileSync as appendFileSync6, mkdirSync as mkdirSync32, readFileSync as readFileSync72, realpathSync as realpathSync36, renameSync as renameSync18, statSync as statSync40, writeFileSync as writeFileSync37 } from "node:fs";
 import { dirname as dirname21, join as join40, resolve as resolve20 } from "node:path";
 import { fileURLToPath as fileURLToPath15 } from "node:url";
 import { spawnSync as spawnSync5 } from "node:child_process";
@@ -159724,7 +159733,7 @@ function save3(draft) {
   mkdirSync32(dirname21(file3), { recursive: true });
   const temp = `${file3}.${randomUUID28()}.tmp`;
   writeFileSync37(temp, JSON.stringify(draft), { mode: 384 });
-  renameSync17(temp, file3);
+  renameSync18(temp, file3);
 }
 function load33(id8) {
   const value2 = JSON.parse(readFileSync72(draftLocation(id8).file, "utf8"));

@@ -1736,6 +1736,7 @@ export function comparedOutfit(episode: string, receipt: ProportionReviewReceipt
   const frame = row?.frames.find(item => item.sha256 === comparison?.frameSha256);
   if (!comparison || !frame) throw new Error(row?.stale.length ? staleOutfitMessage(row)
     : `outfit_review_required: review ${characterId} against a current outfit frame before correcting the clothing`);
+  if (!comparison.mismatches.length) throw new Error('outfit_review_required: no confirmed clothing mismatch for ' + characterId);
   return { frame, comparison };
 }
 
@@ -2773,8 +2774,9 @@ export function checkOneImageAgainstGate(params: {
   if (isCanonicalExemptSheet(realChannel, realImage)) return null;
 
   const imageSha256 = sha256File(realImage);
-  // An approved frame is the reference itself.
-  if (params.outfits?.some(row => row.frames.some(frame => frame.sha256 === imageSha256))) return null;
+  // An approved wardrobe attachment never exempts a start, end or group picture.
+  if (role === 'wardrobe' && characterIds.length === 1 && params.outfits?.some(row =>
+    row.characterId === characterIds[0] && row.frames.some(frame => frame.path === realImage && frame.sha256 === imageSha256))) return null;
   const relPath = path.relative(realChannel, realImage).split(path.sep).join('/');
 
   // Inspect ALL scope receipt paths (recording absent higher-priority paths in evidenceFiles too!).
@@ -3112,7 +3114,7 @@ export function evaluateBoardProportionGate(
       if (!ref?.path || !['video', 'both'].includes(String(ref.use ?? ''))) continue;
       if (['background', 'location', 'style'].includes(String(ref.role ?? ''))) continue;
       const owners = ref.character && SLUG_RE.test(ref.character) ? [ref.character] : cast;
-      checkPic(`reference:${ref.id ?? ref.role ?? 'ref'}`, ref.path, shotId, owners, bodied, ref.character ? undefined : [shotId]);
+      checkPic(ref.character && ref.role === 'wardrobe' ? 'wardrobe' : `reference:${ref.id ?? ref.role ?? 'ref'}`, ref.path, shotId, owners, bodied, ref.character ? undefined : [shotId]);
     }
 
     // Scene-level and part-level frames owned by this card's scene (P0-1).

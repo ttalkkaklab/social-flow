@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createRequire } from 'node:module';
 import { evaluateBoardProportionGate, manageCharacterProportion, planProportionCorrection } from '../dist/character-proportion.js';
-import { clipResolver, compareOutfit } from '../dist/outfit-frames.js';
+import { clipResolver, compareOutfit, outfitCorrection } from '../dist/outfit-frames.js';
 import { manageCharacter } from '../dist/character-manage.js';
 import { readVideoProduction } from '../dist/video-review.js';
 import { shotImageRequest } from '../dist/storyboard.js';
@@ -83,7 +83,12 @@ test('an outfit frame comes from the selected clip and expires with it', t => {
   assert.throws(() => manageCharacterProportion({ ...args, shotId: 's0002', through: 's0002' }), /outfit_clip_required/);
   assert.throws(() => manageCharacterProportion({ ...args, through: 's0002', atSeconds: 9 }), /outfit_frame_outside_clip/);
   assert.throws(() => manageCharacterProportion({ ...args, through: 's0002', shows: { neckline: '34 cm wide' } }), /outfit_measurement_refused/);
-  assert.equal(manageCharacterProportion({ ...args, through: 's0002' }).status, 'needs_review');
+  const pending = manageCharacterProportion({ ...args, through: 's0002' });
+  assert.equal(pending.status, 'needs_review');
+  copyFileSync(join(boardDir, 'images', 'second.png'), pending.candidate.file);
+  const replaced = createHash('sha256').update(readFileSync(pending.candidate.file)).digest('hex');
+  assert.throws(() => manageCharacterProportion({ ...args, through: 's0002', approvedBy: 'director', frameSha256: replaced }), /outfit_frame_changed/);
+  assert.equal(manageCharacterProportion({ ...args, through: 's0002' }).candidate.sha256, pending.candidate.sha256);
   const listed = () => manageCharacterProportion({ action: 'outfit_frames', episodeDir, shotId: 's0002' });
   assert.deepEqual(listed().missing, ['lead', 'guest']);
 
@@ -117,6 +122,8 @@ test('visible clothing drift fails in any posture, and unclear parts go to a per
   assert.deepEqual(result({ waist: 'mismatch' }, { posture: 'seated' }).mismatches, [], 'a seated waist cannot be failed against a standing one');
   assert.deepEqual(result({}, { occlusions: ['shoulders'] }).manual, ['outfit_occluded:straps_or_sleeves']);
   assert.deepEqual(result({ neckline: 'not_visible' }).manual, ['outfit_hidden:neckline']);
+  const mixed = result({ neckline: 'mismatch', waist: 'mismatch' }, { posture: 'seated' });
+  assert.doesNotMatch(outfitCorrection(frame, mixed, 'Image 2'), /waist \(now/);
   const behind = result({ neckline: 'mismatch', layers: 'mismatch' }, { viewpoint: 'back' });
   assert.deepEqual(behind.mismatches, ['layers'], 'an added garment shows from any side');
   assert.ok(behind.manual.includes('outfit_other_view:neckline'));
@@ -138,6 +145,9 @@ test('the gate holds an unreviewed or stale picture, and a direct download needs
   assert.equal(gate().issues[0].code, 'proportion_review_stale', 'a review made before the frame does not cover the clothing');
   assert.throws(() => review({}, { ...observe(), outfitObservations: undefined }), /outfit_comparison_required/);
 
+  board.SCENES[1].referenceImage = frame.file;
+  assert.notEqual(gate().status, 'ready', 'a wardrobe reference used as the start picture needs its own review');
+  board.SCENES[1].referenceImage = 'images/second.png';
   const drift = review({}, observe({ neckline: 'mismatch' }, { posture: 'seated' }));
   assert.equal(drift.receipt.verdict, 'fail');
   assert.equal(gate().issues[0].code, 'proportion_out_of_spec');
@@ -210,6 +220,8 @@ test('shot_image edits the reviewed drift and refuses an unreviewed one', t => {
   assert.match(request.prompt, /For lead, change only neckline/);
   assert.match(request.prompt, /Leave guest exactly as they are/);
   assert.deepEqual(request.outfitFrames.map(row => row.id), [frame.id]);
+  manageCharacterProportion({ action: 'review', channelDir, episodeDir, imagePath: picture, target: { shotId: 's0002' }, supersedePriorReview: true, characters: [observe()] });
+  assert.throws(() => edit({ outfitCharacters: ['lead'] }), /no confirmed clothing mismatch/);
 });
 
 test('a pinned take beats the review clip, and an unverified pin gives no clip', t => {

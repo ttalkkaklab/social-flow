@@ -6,7 +6,7 @@
  */
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, realpathSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, renameSync, rmSync, readFileSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
 import { verifyImageFile } from './image-media.js';
@@ -184,10 +184,18 @@ export function approveOutfitFrame(episode: string, board: OutfitBoard, input: A
   if (!clip) throw new Error(`outfit_clip_required: select a verified clip for ${shotId} first (video_status select_take)`);
   const relative = path.posix.join('images', 'outfit-frames', `${characterId}-${shotId}-${clip.sha256.slice(0, 12)}-${Math.round(atSeconds * 1000)}ms.png`);
   const file = path.join(episode, 'storyboard', relative);
-  if (!existsSync(file)) {
-    mkdirSync(path.dirname(file), { recursive: true });
-    execFileSync(process.env.FFMPEG || 'ffmpeg', ['-v', 'error', '-n', '-ss', String(atSeconds), '-i', clip.path, '-frames:v', '1', file], { timeout: 60_000, stdio: 'pipe' });
-    if (!existsSync(file)) throw new Error(`outfit_frame_outside_clip: ${shotId} has no frame at ${atSeconds} s`);
+  mkdirSync(path.dirname(file), { recursive: true });
+  const temp = mkdtempSync(path.join(path.dirname(file), '.extract-'));
+  try {
+    const extracted = path.join(temp, 'frame.png');
+    execFileSync(process.env.FFMPEG || 'ffmpeg', ['-v', 'error', '-n', '-ss', String(atSeconds), '-i', clip.path, '-frames:v', '1', extracted], { timeout: 60_000, stdio: 'pipe' });
+    if (!existsSync(extracted)) throw new Error(`outfit_frame_outside_clip: ${shotId} has no frame at ${atSeconds} s`);
+    const expected = verifyImageFile(extracted).sha256;
+    if (input.frameSha256 && (!existsSync(file) || digest(file) !== expected || input.frameSha256 !== expected))
+      throw new Error('outfit_frame_changed: inspect a fresh extraction before approval');
+    renameSync(extracted, file);
+  } finally {
+    rmSync(temp, { recursive: true, force: true });
   }
   const { sha256, width, height } = verifyImageFile(file);
   const candidate = { file, sha256, width, height, clip: clip.clip, clipSha256: clip.sha256, outfit };
@@ -261,7 +269,7 @@ export function compareOutfit(frame: OutfitFrame, observations: OutfitObservatio
 
 /** One edit line per person: the parts that differ, the frame that shows them, and what stays. */
 export function outfitCorrection(frame: OutfitFrame, comparison: OutfitComparison | undefined, image: string, face?: string): string {
-  const id = frame.characterId, differs = comparison?.observations.filter(row => row.state === 'mismatch') ?? [];
+  const id = frame.characterId, differs = comparison?.observations.filter(row => comparison.mismatches.includes(row.aspect)) ?? [];
   const fixes = differs.map(row => `${aspectWords(row.aspect)} (now: ${row.observed}${frame.shows[row.aspect] ? `; restore: ${frame.shows[row.aspect]}` : ''})`);
   return `${image} is ${outfitPurpose(frame)}. For ${id}, change only ${fixes.length ? fixes.join('; ') : 'the clothing that differs from ' + image} to match ${image}.` +
     (face ? ` ${face} is ${id}'s registered face: keep that face and hair.` : '');
