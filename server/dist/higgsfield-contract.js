@@ -6,7 +6,7 @@ export const HIGGSFIELD_MODELS = {
     seedance_2_5_flash: { resolutions: ['480p', '720p'], imageLimit: 10, audioLimit: 5, videoLimit: 5 },
     magi_2: { resolutions: ['1080p'], imageLimit: 10, audioLimit: 5, videoLimit: 5 },
 };
-export const model = z.enum(['seedance_2_5', 'seedance_2_5_flash', 'magi_2']);
+export const model = z.enum(Object.keys(HIGGSFIELD_MODELS));
 const ratios = z.enum(['21:9', '16:9', '4:3', '1:1', '3:4', '9:16']);
 export const higgsfieldOptions = z
     .object({

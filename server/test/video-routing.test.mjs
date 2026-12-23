@@ -3751,6 +3751,26 @@ test('the same authored names take picture and audio tags on the H3 reference la
      '-c:a','aac',path.join(args.outputPath,args.filename)]);
    return result;
  });
+ // The render finished but its process died before the delivery was recorded: refresh finishes it without another render.
+ const statePath = path.join(f.episode,'.work/video-routing/state.json');
+ const delivery = path.join(f.episode,'.work/fasth3',reordered.id,'delivery.json');
+ const target = path.join(reordered.args.outputPath,reordered.args.filename);
+ const refresh = () => videoStatus({episode:f.episode,requestId:reordered.requestId,action:'refresh'});
+ const interrupt = () => {
+   const state = JSON.parse(fs.readFileSync(statePath,'utf8')), job = state.jobs[reordered.requestId];
+   job.status = 'submission_unknown'; delete job.result; delete job.finishedAt;
+   fs.writeFileSync(statePath,JSON.stringify(state));
+   fs.rmSync(delivery); fs.rmSync(target);
+ };
+ interrupt();
+ const recovered = await refresh();
+ assert.equal(recovered.status,'completed');
+ assert.equal(JSON.parse(recovered.result.content[0].text).sha256,digest(fs.readFileSync(target)));
+ fs.appendFileSync(target,'other bytes');
+ await assert.rejects(refresh(),/differs from the approved receipt/);
+ fs.rmSync(delivery);
+ await assert.rejects(refresh(),/delivery\.json/);
+ assert.equal(JSON.parse(fs.readFileSync(statePath,'utf8')).jobs[reordered.requestId].status,'completed');
  assert.equal(submitted.prompt, reordered.sceneRequest.prompt);
  assert.deepEqual(submitted.referenceVideoPaths,reordered.args.referenceVideoPaths);
  assert.ok(reordered.promptSlots.some(slot => slot.key === 'dolly.motion' && slot.label === '<Video 1>'));
