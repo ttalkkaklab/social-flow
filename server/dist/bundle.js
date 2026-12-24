@@ -122294,6 +122294,32 @@ var init_image_routing = __esm({
   }
 });
 
+// src/speech-acting.ts
+import * as nodeModule5 from "node:module";
+function compileActing(text7, acting, voice) {
+  const shared6 = nodeModule5.createRequire(import.meta.url)("../../skills/_shared/speech-contract.js");
+  return shared6.compileActing(text7, actingSchema.parse(acting || {}), voice);
+}
+var actingText, actingSchema;
+var init_speech_acting = __esm({
+  "src/speech-acting.ts"() {
+    "use strict";
+    init_zod();
+    actingText = external_exports.string().trim().min(1).max(1e3);
+    actingSchema = external_exports.object({
+      context: actingText.optional(),
+      intent: actingText.optional(),
+      emotion: actingText.optional(),
+      vocal: actingText.optional(),
+      visual: actingText.optional(),
+      leadInSeconds: external_exports.number().finite().min(0).max(5).optional(),
+      tailOutSeconds: external_exports.number().finite().min(0).max(5).optional(),
+      direction: external_exports.string().trim().min(1).max(500).regex(/^[^<>\[\]|\r\n]+$/, "Use plain delivery direction, without tag markup").optional(),
+      tags: external_exports.array(external_exports.string().trim().min(1).max(60).regex(/^[A-Za-z][A-Za-z ,'-]*$/, "Use bare English vocal tag names")).max(6).optional()
+    }).strict();
+  }
+});
+
 // src/storyboard.ts
 var storyboard_exports = {};
 __export(storyboard_exports, {
@@ -122407,7 +122433,7 @@ import { isDeepStrictEqual as isDeepStrictEqual3 } from "node:util";
 import { createHash as createHash43, randomUUID as randomUUID17 } from "node:crypto";
 import { execFileSync as execFileSync33 } from "node:child_process";
 import { existsSync as existsSync43, mkdirSync as mkdirSync18, readFileSync as readFileSync54, renameSync as renameSync9, statSync as statSync33, unlinkSync as unlinkSync6, writeFileSync as writeFileSync21 } from "node:fs";
-import * as nodeModule5 from "node:module";
+import * as nodeModule6 from "node:module";
 import { basename as basename17, dirname as dirname11, isAbsolute as isAbsolute4, join as join21, relative as relative2, resolve as resolve12 } from "node:path";
 import { fileURLToPath as fileURLToPath11 } from "node:url";
 function contract2() {
@@ -125469,20 +125495,25 @@ function writeShotDialogue(args) {
       if (line2.voiceoverKind && line2.delivery && line2.delivery !== "voiceover")
         throw new Error("An inner thought requires voiceover delivery");
       const kind2 = line2.voiceoverKind === void 0 ? previous?.voiceoverKind : line2.voiceoverKind;
-      const delivery2 = line2.delivery ?? (kind2 || previous?.voiceoverKind ? "voiceover" : previous?.speaker === line2.speaker && previous.delivery ? previous.delivery : cast.includes(line2.speaker) ? "on_screen" : "voiceover");
-      if (delivery2 === "on_screen" && !cast.includes(line2.speaker))
+      const delivery3 = line2.delivery ?? (kind2 || previous?.voiceoverKind ? "voiceover" : previous?.speaker === line2.speaker && previous.delivery ? previous.delivery : cast.includes(line2.speaker) ? "on_screen" : "voiceover");
+      if (delivery3 === "on_screen" && !cast.includes(line2.speaker))
         throw new Error(`story_order: ${line2.speaker} speaks on screen in ${id8} but is not among its characters \u2014 add them with shot_characters`);
       let lineId = line2.id;
       for (let k = n + 1; !lineId; k++) if (!used.has(`${id8}-l${k}`) && !reserved2.has(`${id8}-l${k}`)) lineId = `${id8}-l${k}`;
       if (used.has(lineId)) throw new Error(`shot_dialogue: line id ${lineId} is already used`);
       used.add(lineId);
-      const updated = { ...previous, id: lineId, speaker: line2.speaker, delivery: delivery2, tts: line2.tts, sub: line2.sub };
+      const updated = { ...previous, id: lineId, speaker: line2.speaker, delivery: delivery3, tts: line2.tts, sub: line2.sub };
+      if (line2.acting === null) delete updated.acting;
+      else if (line2.acting) updated.acting = line2.acting;
+      else if (previous?.acting && (previous.speaker !== line2.speaker || previous.tts !== line2.tts || !!previous.delivery && previous.delivery !== delivery3 || (previous.voiceoverKind ?? null) !== (kind2 ?? null) || // A shot with its own performance rows keeps the listener there, so a stored line may carry none.
+      line2.to !== void 0 && previous.to !== void 0 && previous.to !== line2.to))
+        notes.push({ level: "warn", where: lineId, what: "This line changed and kept its earlier acting. Send its acting again, or null to clear it." });
       if (line2.to && !["self", "audience", "unidentified"].includes(line2.to)) {
         if (!known.ids.has(line2.to)) throw new Error("cast_unknown: listener " + line2.to + " is not in the episode cast");
-        if (delivery2 === "voiceover") throw new Error("shot_dialogue: a voiceover cannot address an in-world listener");
+        if (delivery3 === "voiceover") throw new Error("shot_dialogue: a voiceover cannot address an in-world listener");
       }
       const authored = Array.isArray(shots[index2].performance) && shots[index2].performance.length > 0;
-      if (authored || previous?.speaker !== line2.speaker || previous?.delivery !== delivery2 || previous?.voiceoverKind !== kind2) {
+      if (authored || previous?.speaker !== line2.speaker || previous?.delivery !== delivery3 || previous?.voiceoverKind !== kind2) {
         delete updated.to;
         delete updated.audience;
       }
@@ -125500,7 +125531,7 @@ function writeShotDialogue(args) {
       else if (previous?.tts !== line2.tts) delete updated.sentenceId;
       if (line2.spokenSeconds) Object.assign(updated, { spokenSeconds: line2.spokenSeconds });
       else if (previous?.tts !== line2.tts) delete updated.spokenSeconds;
-      if (kind2 && delivery2 === "voiceover") updated.voiceoverKind = kind2;
+      if (kind2 && delivery3 === "voiceover") updated.voiceoverKind = kind2;
       else delete updated.voiceoverKind;
       return updated;
     });
@@ -125509,7 +125540,24 @@ function writeShotDialogue(args) {
     notes.push(...promptNotes(shots[index2]));
   }
   const result2 = writeOutline(args.path, sha2564, win, st, shots);
-  return { ...result2, findings: [...result2.findings, ...notes] };
+  const written = new Set(args.shots.map((shot2) => shot2.id));
+  const delivery2 = scenarioDelivery(result2.file, { ...win, SCENES: shots });
+  const deliveryNotes = delivery2.open.filter((note) => written.has(note.shot));
+  return {
+    ...result2,
+    findings: [...result2.findings, ...notes],
+    ...delivery2.noted ? { delivery: { noted: delivery2.noted, open: delivery2.open.length } } : {},
+    ...deliveryNotes.length ? { deliveryNotes } : {}
+  };
+}
+function scenarioDelivery(file3, board) {
+  try {
+    const { readContract } = loadFromHere2(join21(REFERENCES_DIR, "scenario-v2.js"));
+    const { openDelivery } = loadFromHere2(join21(REFERENCES_DIR, "scenario-speech.js"));
+    return openDelivery(readContract(readFileSync54(join21(dirname11(file3), "scenario.md"), "utf8")).beats, board) ?? { noted: 0, open: [] };
+  } catch {
+    return { noted: 0, open: [] };
+  }
 }
 function promptNotes(shot2) {
   const drift = contract2().promptDrift(shot2, isFocus);
@@ -127449,6 +127497,11 @@ function renderApply(r5) {
   if (r5.shotVideoRaise) lines.push(...renderShotVideoRaise(r5.shotVideoRaise));
   if (r5.lighting?.length) lines.push("Lighting source by shot:", ...r5.lighting.map((line2) => "  " + line2));
   if (r5.board?.length) lines.push('Board as written \u2014 counts, not targets (storyboard_read level "direction" lists every shot):', ...r5.board.map((line2) => "  " + line2));
+  if (r5.delivery) lines.push("Scenario delivery notes carried on the board: " + (r5.delivery.noted - r5.delivery.open) + " of " + r5.delivery.noted + ".");
+  if (r5.deliveryNotes?.length) lines.push(
+    "Delivery notes the scenario gives these lines and the board does not carry yet (information; set acting.direction in English):",
+    ...r5.deliveryNotes.map((n) => "  " + n.shot + " " + (n.line ?? "") + " \xB7 " + (n.speaker ?? "") + " \xB7 " + n.note)
+  );
   lines.push("Findings:", renderFindings(r5.findings));
   return lines.join("\n");
 }
@@ -127468,6 +127521,7 @@ var init_storyboard = __esm({
   "src/storyboard.ts"() {
     "use strict";
     init_image_client();
+    init_speech_acting();
     init_action_spec();
     init_viewer_intent();
     init_music_media();
@@ -127511,7 +127565,7 @@ var init_storyboard = __esm({
     runtimeFile = fileURLToPath11(import.meta.url);
     runtimeModuleSha256 = createHash43("sha256").update(readFileSync54(runtimeFile)).digest("hex");
     runtimeLoadedAt = (/* @__PURE__ */ new Date()).toISOString();
-    loadFromHere2 = nodeModule5.createRequire(import.meta.url);
+    loadFromHere2 = nodeModule6.createRequire(import.meta.url);
     techniqueSelectionSchema = external_exports.array(external_exports.object({
       id: nonEmptyTechniqueId(),
       reason: external_exports.string().trim().min(1).optional().describe("Why this technique serves this shot\u2019s information or action; camera.static may go without one"),
@@ -128405,6 +128459,7 @@ var init_storyboard = __esm({
           tts: nonEmpty2.describe("The spoken line, in the video's language"),
           sub: external_exports.string().optional().describe("The written notation when it differs from tts"),
           voiceoverKind: external_exports.literal("inner_thought").nullable().optional().describe("Private thought in this character\u2019s voice; null clears the designation"),
+          acting: actingSchema.nullable().optional().describe("How this line is spoken. Omit to keep it, null clears it, an object replaces it."),
           delivery: external_exports.enum(["voiceover", "on_screen", "off_screen"]).optional().describe("Default: on_screen for one of the shot's characters, voiceover for anyone else")
         }).strict()).describe("Every line of the shot in spoken order; [] makes it silent")
       }).strict()).min(1)
@@ -137374,7 +137429,7 @@ init_zod();
 import { execFileSync as execFileSync35 } from "node:child_process";
 import { createHash as createHash45, randomUUID as randomUUID18 } from "node:crypto";
 import { lstatSync as lstatSync2, mkdirSync as mkdirSync20, readFileSync as readFileSync56, realpathSync as realpathSync28, renameSync as renameSync11, rmSync as rmSync30, writeFileSync as writeFileSync23 } from "node:fs";
-import { createRequire as createRequire35 } from "node:module";
+import { createRequire as createRequire36 } from "node:module";
 import { basename as basename19, dirname as dirname13, join as join23 } from "node:path";
 
 // src/cover.ts
@@ -137388,9 +137443,9 @@ import { execFileSync as execFileSync34, spawn as spawn2 } from "node:child_proc
 import { copyFileSync as copyFileSync5, existsSync as existsSync45, mkdirSync as mkdirSync19, mkdtempSync as mkdtempSync10, readFileSync as readFileSync55, realpathSync as realpathSync27, renameSync as renameSync10, rmSync as rmSync29, statSync as statSync34, writeFileSync as writeFileSync22, openSync as openSync10, readSync as readSync3, closeSync as closeSync10 } from "node:fs";
 import { tmpdir as tmpdir8 } from "node:os";
 import { basename as basename18, dirname as dirname12, isAbsolute as isAbsolute5, join as join22, relative as relative3, resolve as resolve13, sep as sep4 } from "node:path";
-import { createRequire as createRequire34 } from "node:module";
+import { createRequire as createRequire35 } from "node:module";
 import { pathToFileURL } from "node:url";
-var load23 = createRequire34(import.meta.url);
+var load23 = createRequire35(import.meta.url);
 var COVER_REFS = join22(PLUGIN_ROOT, "skills", "generate-cover", "references");
 var TEMPLATE_FILE = join22(COVER_REFS, "cover-template.html");
 var MOTION_FONT_DIR = join22(PLUGIN_ROOT, "skills", "storyboard", "references", "motion-fonts");
@@ -138180,7 +138235,7 @@ function readCover(path56) {
 
 // src/packaging.ts
 init_storyboard();
-var load24 = createRequire35(import.meta.url);
+var load24 = createRequire36(import.meta.url);
 var line = external_exports.string().trim().min(1).max(600);
 var title = line.regex(/^[^<>\r\n\u2028\u2029]+$/).refine((v) => Array.from(v).length <= 100, "Maximum 100 characters");
 var policy = external_exports.object({ lockedTitle: title.optional(), avoid: external_exports.array(line).max(100).default([]) }).strict();
@@ -138612,6 +138667,7 @@ init_zod();
 init_esm();
 init_scene_camera_review();
 init_video_prompt();
+init_scene_prompt();
 init_video_review();
 init_msr_opening();
 init_production_workflow();
@@ -138622,8 +138678,8 @@ init_shot_composition();
 import { spawnSync as spawnSync4 } from "node:child_process";
 import { createHash as createHash47, randomUUID as randomUUID20 } from "node:crypto";
 import { lstatSync as lstatSync4, readFileSync as readFileSync58, realpathSync as realpathSync30, rmSync as rmSync32, writeFileSync as writeFileSync25 } from "node:fs";
-import * as nodeModule7 from "node:module";
-import { dirname as dirname14, join as join24, relative as relative4, sep as sep5 } from "node:path";
+import * as nodeModule8 from "node:module";
+import { basename as basename20, dirname as dirname14, join as join24, relative as relative4, sep as sep5 } from "node:path";
 
 // src/character-memory.ts
 init_zod();
@@ -138633,8 +138689,8 @@ init_production_workflow();
 import * as fs29 from "node:fs";
 import path42 from "node:path";
 import { createHash as createHash46, randomUUID as randomUUID19 } from "node:crypto";
-import * as nodeModule6 from "node:module";
-var load25 = nodeModule6.createRequire(import.meta.url);
+import * as nodeModule7 from "node:module";
+var load25 = nodeModule7.createRequire(import.meta.url);
 var memory = () => load25("../../skills/_shared/character-memory.js");
 var id6 = external_exports.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
 var hash7 = external_exports.string().regex(/^[a-f0-9]{64}$/);
@@ -138908,7 +138964,7 @@ function installObjects(root, objects) {
 
 // src/episode-authoring-tools.ts
 init_action_rehearsal();
-var load26 = nodeModule7.createRequire(import.meta.url);
+var load26 = nodeModule8.createRequire(import.meta.url);
 function returnViewing() {
   return load26("../../skills/_shared/episode-authoring/return-viewing.js");
 }
@@ -138926,6 +138982,9 @@ var lineEdit = external_exports.object({
 var detailDocument = external_exports.union([document2, external_exports.object({ expectedSha256: revision2, lineEdit }).strict()]);
 var answer = external_exports.string().trim().min(1);
 var storyStages = external_exports.object({ lack: answer, goal: answer, obstacle: answer, choice: answer, change: answer }).strict();
+var storyRead = episodeSchema.extend({
+  previous: external_exports.string().refine((name2) => /^[\p{L}\p{N}][\p{L}\p{N}._-]*$/u.test(name2), "Name an episode folder beside this one, without a path.").optional().describe("The episode this one follows, as its folder name. Use it before a synopsis records promises.previous, or for a standalone episode with a returning cast.")
+}).strict();
 var storyWrite = episodeSchema.extend({
   expectedStoryboardSha256: revision2.nullable(),
   expectedSynopsisSha256: revision2.nullable().optional(),
@@ -138997,8 +139056,9 @@ function readDocument(file3) {
   const bytes = bytesAt(file3);
   return { content: bytes?.toString("utf8") ?? null, sha256: bytes === null ? null : hash8(bytes) };
 }
-function readStory({ episode }) {
+function readStory({ episode, previous }) {
   const dir = directoryFor(episode);
+  if (previous === basename20(dirname14(dir))) throw new Error("previous_self: previous names this episode");
   const board = bytesAt(join24(dir, "scenes.js"));
   const detail = readDocument(join24(dir, "scenario.md"));
   const { prose: prose2, findings } = load26(join24(PLUGIN_ROOT, "skills/_shared/episode-authoring/story.js")).scenarioDocument(detail.content);
@@ -139023,6 +139083,8 @@ function readStory({ episode }) {
     detail,
     ...detail.content?.includes("{{dialogue:") ? { renderedDetail: prose2 } : {},
     ...findings.length ? { dialogueFindings: findings } : {},
+    // Sheet speech notes and the previous episode's lines, for the writer and director only.
+    ...load26(join24(PLUGIN_ROOT, "skills/_shared/episode-authoring/cast-context.js")).castContext(dir, { synopsis: synopsis.content, previous }),
     boardSha256: board === null ? null : hash8(board)
   };
 }
@@ -139055,6 +139117,35 @@ var shotVideo3 = () => load26(join24(REFERENCES_DIR, "shot-video.js"));
 function videoPromptIssue(board, scene) {
   const cards = (board.SCENES ?? []).filter((card) => card.scene === scene.no && !["broll", "outro"].includes(card.type));
   return load26(join24(PLUGIN_ROOT, "skills/storyboard/references/render-routing.js")).sceneVideoIssue(scene, cards);
+}
+function deliveryTurns(cards) {
+  const { orderedSpeech } = load26(join24(REFERENCES_DIR, "scene-direction.js"));
+  const lines = cards.flatMap((card) => orderedSpeech(card)).filter((line2) => line2.tts?.trim());
+  if (!lines.some((line2) => line2.acting)) return void 0;
+  const script = lines.map((line2) => line2.tts);
+  const compile2 = (line2, localized) => withoutShotClocks(sceneTurnDirection(line2.acting, line2.tts, localized), script).trim();
+  return lines.map((line2) => {
+    const turn2 = {
+      ...line2.id ? { id: line2.id } : {},
+      speaker: line2.speaker,
+      words: line2.tts,
+      ...line2.delivery ? { delivery: line2.delivery } : {},
+      ...line2.voiceoverKind ? { voiceoverKind: line2.voiceoverKind } : {}
+    };
+    if (!line2.acting) return turn2;
+    try {
+      const cue = compile2(line2, false);
+      if (!cue) return turn2;
+      return /["“”„«»「」『』]/u.test(cue) ? { ...turn2, cueIssue: "The cue quotes words, which a prompt reads as one more spoken turn: " + cue } : { ...turn2, cue };
+    } catch (error2) {
+      try {
+        const localCue = compile2(line2, true);
+        return localCue ? { ...turn2, localCue } : turn2;
+      } catch {
+        return { ...turn2, cueIssue: error2.message };
+      }
+    }
+  });
 }
 function readPrompts({ episode }) {
   const dir = directoryFor(episode);
@@ -139105,12 +139196,14 @@ function readPrompts({ episode }) {
       const prompt = holder?.videoDirection?.prompt ?? null;
       const issue2 = cards[0] && actionDraftIssue(cards[0], scene, prompt ?? "");
       const actionCues = cards[0]?.moments?.filter((m2) => m2.actionCue).map((m2) => ({ id: m2.id, visible: m2.visible, ...m2.actionCue }));
+      const turns = deliveryTurns(cards);
       return {
         sceneNo: plan.sceneNo,
         part: plan.part,
         ...actionResidual(scene, plan.part) ? { structuredPrompt: actionResidual(scene, plan.part), actionSpec: scene.actionSpec } : {},
         ...issue2 ? { actionDraftIssue: issue2 } : {},
         ...actionCues?.length ? { actionCues } : {},
+        ...turns ? { turns } : {},
         ...staleShotPrompt(win, plan.sceneNo, plan.part) ? { refreshRequired: true } : {},
         prompt
       };
@@ -139326,10 +139419,10 @@ var episodeAuthoringTools = [
   authoringTool("character_memory_stage", "Stage draft history", "Save an unpublished prefix for a dependent draft or historical correction. Copy the returned memory pin into the next scenario. Never advances the approved head.", memoryPreview, stageMemory),
   authoringTool("character_memory_accept", "Accept reviewed series history", "Only after explicit editorial approval. Repeat the preview input with expectedDigest and independent review. Publishes the complete edition atomically.", memoryAccept, acceptMemory),
   authoringTool("shot_composition_preview", "Preview continuous shots", "Before splitting shots, time the actual spoken lines (via pictureBeats[].sourceSpeech, narration or plan-shot-runs.js) and check routeTiming against the verified video route ceiling \u2014 never guess shot counts from average clip lengths. Save viewer feel and evidence info first with storyboard_shot, then preview the ordered draft with those saved IDs. Test co-staging speakers, listener reactions, props and bystanders in one continuous shot up to min(14s, route maxSeconds) before cutting; preserve justified cuts with a specific visual/legibility keepCutReason. Choose size, why, angle and cameraWork from feel and info. Omit depth unless the beat depends on focus, and inspect directingGuides and cross-scene/cycle findings before saving. Send a ready proposalId and the same draft to storyboard_shot.", compositionPreviewSchema, previewShotComposition),
-  authoringTool("story_read", "Read episode story", "Check cutReview for the ordered fiction events and possible repetitions. Read the five storyStages, episode synopsis, detailed story and their revision hashes. Inspect knowledge for the evidence behind each character\u2019s decisions. Read promiseCoverage for the question, performed evidence and open series questions. Show synopsisPresentation for a reviewed synopsis. Use synopsisFindings to repair a draft.", episodeSchema, readStory),
+  authoringTool("story_read", "Read episode story", "Check cutReview for the ordered fiction events and possible repetitions. Read the five storyStages, episode synopsis, detailed story and their revision hashes. Inspect knowledge for the evidence behind each character\u2019s decisions. Read promiseCoverage for the question, performed evidence and open series questions. Show synopsisPresentation for a reviewed synopsis. Use synopsisFindings to repair a draft. Before writing lines read cast: each character\u2019s sheet speech notes (sheet.missing lists what the sheet leaves open) and precedent, the first and last line they spoke to each listener in the previous episode with its delivery note. previous.state is same, changed or unpinned against the revision the synopsis pinned; changed and unpinned lines are reference, not confirmed canon. Pass previous when no saved synopsis names the earlier episode.", storyRead, readStory),
   authoringTool("story_write", "Write episode story", "Before writing prose, save storyStages alone with expectedStoryStagesSha256 (null for a new plan). Then save the synopsis or detail against the returned stage file hash. For fiction mark character access and uncertainty on performed events. Inspect story_read.knowledge. For fast fiction include scenario-json.pacing. Resolve story_read.pacing findings with the writer before handoff. Use detail.lineEdit with 1-based beat and event positions, the current hashes and the replacement text.", storyWrite, writeStory),
   authoringTool("scene_camera_review", "Review scene camera direction", "Prepare one scene for independent camera review or record the decision against its revision. Inspect crossSceneContext and unresolvedConflicts across scene boundaries and cycles. Give separate observations and alternatives for different viewer intentions. V2 photographic shots need viewer intent, size, angle and camera work. Validate depth when specified or required by a focus effect. Fix missing evidence and requiresRead conflicts before ready. For a deliberate exception give a separate visual justification per shot, code and momentId in conflictResolutions. Cover all parts before authoring prompts. Use observe to save measured playback intervals without rewriting the board.", cameraReview, reviewCamera),
-  authoringTool("prompt_read", "Read episode prompts", "Read image drafts, video prompts and revisions. For videoPromptScope=shot (STORY.shotVideoVersion 1 or 2), videoPrompts lists one row per generated shot with its shot ID in part. Only scene_or_part boards share a prompt across a scene or part. Match sceneNo and part to videoCameraPlans for holds, cues, paths and landings. sceneCameraRanges gives inclusive storyboard shot numbers. cameraPromptIssue identifies missing or conflicting directions.", episodeSchema, readPrompts),
+  authoringTool("prompt_read", "Read episode prompts", "Read image drafts, video prompts and revisions. For videoPromptScope=shot (STORY.shotVideoVersion 1 or 2), videoPrompts lists one row per generated shot with its shot ID in part. Its turns give every spoken turn in performance order. Where the prompt names speakers with {id.voice} lines, write the cue of a turn unchanged above its speaker line. A localCue is in the story language: Flow adds it itself and such a line cannot carry it. Return a cueIssue to the director. Only scene_or_part boards share a prompt across a scene or part. Match sceneNo and part to videoCameraPlans for holds, cues, paths and landings. sceneCameraRanges gives inclusive storyboard shot numbers. cameraPromptIssue identifies missing or conflicting directions.", episodeSchema, readPrompts),
   authoringTool("prompt_write", "Write episode prompts", "Save image and video drafts against the reviewed board and refresh its existing review page. Copy sceneNo and part from prompt_read.videoPrompts. For videoPromptScope=shot every video prompt requires a shot ID in part (scene_shot_required). Save its opening image under shot_reference and later images by guideFrame. The Prompt tab shows generation text and history. A reviewWarning means the save succeeded and the display needs a refresh.", promptWrite, writePrompts),
   authoringTool(
     "glossary_read",
@@ -142803,9 +142896,9 @@ init_project();
 init_storyboard();
 import { createHash as createHash50 } from "node:crypto";
 import * as fs30 from "node:fs";
-import * as nodeModule8 from "node:module";
+import * as nodeModule9 from "node:module";
 import * as path43 from "node:path";
-var load27 = nodeModule8.createRequire(import.meta.url);
+var load27 = nodeModule9.createRequire(import.meta.url);
 var SLUG_RE2 = /^[a-z0-9][a-z0-9-]{0,63}$/;
 var MAX_READ_BYTES = 10 * 1024 * 1024;
 function sha2562(bytes) {
@@ -144876,10 +144969,10 @@ init_routing_files();
 init_flow_inputs();
 init_video_probe();
 import { createHash as createHash53, randomUUID as randomUUID23 } from "node:crypto";
-import { createRequire as createRequire39 } from "node:module";
+import { createRequire as createRequire40 } from "node:module";
 import * as fs33 from "node:fs";
-import { join as join30, basename as basename20 } from "node:path";
-var load28 = createRequire39(import.meta.url);
+import { join as join30, basename as basename21 } from "node:path";
+var load28 = createRequire40(import.meta.url);
 var sha4 = (v) => createHash53("sha256").update(v).digest("hex");
 var digest8 = external_exports.string().regex(/^[a-f0-9]{64}$/);
 var uuid2 = external_exports.string().uuid();
@@ -144946,7 +145039,7 @@ function publish2(changes, prior, backup) {
       if (before?.equals(data)) continue;
       if (before) {
         if (!fs33.existsSync(backup)) fs33.mkdirSync(backup, { mode: 448 });
-        fs33.writeFileSync(join30(backup, basename20(file3)), before, { flag: "wx", mode: 384 });
+        fs33.writeFileSync(join30(backup, basename21(file3)), before, { flag: "wx", mode: 384 });
       }
       replace(file3, data);
       done.push(file3);
@@ -145098,7 +145191,7 @@ async function syncFlowVoice(files3, binding, target, voice, root, call3) {
     const warnings = [];
     try {
       load28("../../skills/storyboard/references/storyboard-html.js").storyboardHtml(files3.directory);
-      load28("../../skills/channel/references/review-library.js").exportChannel(files3.channel, { onlyBoard: basename20(files3.base) });
+      load28("../../skills/channel/references/review-library.js").exportChannel(files3.channel, { onlyBoard: basename21(files3.base) });
     } catch {
       warnings.push("storyboard_refresh_required");
     }
@@ -145130,7 +145223,7 @@ var import_proper_lockfile4 = __toESM(require_proper_lockfile(), 1);
 init_zod();
 init_video_routing();
 init_production_workflow();
-import { createRequire as createRequire41 } from "node:module";
+import { createRequire as createRequire42 } from "node:module";
 
 // src/flow-prepare.ts
 init_action_spec();
@@ -145146,9 +145239,9 @@ init_viewer_intent();
 init_video_prompt();
 init_video_registry();
 import { createHash as createHash54 } from "node:crypto";
-import { createRequire as createRequire40 } from "node:module";
-import { basename as basename21, isAbsolute as isAbsolute9, join as join31 } from "node:path";
-var load29 = createRequire40(import.meta.url);
+import { createRequire as createRequire41 } from "node:module";
+import { basename as basename22, isAbsolute as isAbsolute9, join as join31 } from "node:path";
+var load29 = createRequire41(import.meta.url);
 var inspect2 = external_exports.object({
   action: external_exports.literal("inspect"),
   episode: external_exports.string().min(1).refine(isAbsolute9),
@@ -145576,7 +145669,7 @@ function prepareFlow(args, localBlocking = false, legacy = false, replayTiming =
   return {
     engine: "google-flow",
     action: "inspect",
-    channel: basename21(files3.channel),
+    channel: basename22(files3.channel),
     boardSha256,
     executable: false,
     videoSubmitted: false,
@@ -145857,7 +145950,7 @@ function sheetPlan(files3, state3) {
   };
 }
 function checkStagedImages(card, board, files3, items, input2, aspect3, failures, evidence2) {
-  const load35 = createRequire41(import.meta.url);
+  const load35 = createRequire42(import.meta.url);
   const locations = load35("../../skills/storyboard/references/location-assets.js");
   if (!requiresStagedPicture(board, card, files3.directory)) {
     try {
@@ -146106,7 +146199,7 @@ function manifest(input2, binding, state3, replay, skipEligibility = !!replay, p
   if (structured && card && card.moments?.some((m2) => m2.pictureNeed === "required") && !storyImages)
     failures.add("action_story_images_required");
   const promptWords = single?.prompt?.nodes.map((n) => n.kind === "text" ? n.text : "").join(" ") ?? "";
-  const proxyPrompt = createRequire41(import.meta.url)("../../skills/_shared/video-selection.js").proxyPrompt;
+  const proxyPrompt = createRequire42(import.meta.url)("../../skills/_shared/video-selection.js").proxyPrompt;
   if (replay ? clip2 && !motion2 && /\bVideo 1\b|\bproxies\b/i.test(promptWords) : proxyPrompt(promptWords) || !motion2 && /\bVideo\s*1\b/i.test(promptWords)) failures.add("proxy_prompt");
   items = items.filter((a) => !localGuides.includes(a)).map((a) => promotedEnd && a.sha256 === endFrame ? promotedEnd : a);
   if (mode === "ingredients" || (embedded.length || localGuides.length || promotedEnd && !replay) && items.every((a) => a.uses.every((u) => ["start", "end"].includes(u.role))))
@@ -146781,7 +146874,7 @@ async function flowSession(raw, drive = runEgo) {
       check2(!job.resultKey || job.resultKey === resultKey(plan), "manifest_changed");
       check2(Date.now() < job.proof.expiresAt, "approval_expired");
       check2(job.proof.credits <= input2.maxCredits && spent + job.proof.credits <= input2.maxTotalCredits, "budget_exceeded");
-      const { SCENE_VIDEO_ATTEMPT_LIMIT } = createRequire41(import.meta.url)("../../skills/storyboard/references/production-mode.js");
+      const { SCENE_VIDEO_ATTEMPT_LIMIT } = createRequire42(import.meta.url)("../../skills/storyboard/references/production-mode.js");
       videoTransaction(episode, (state4) => {
         check2(!state4.jobs[job.requestId], "request_conflict");
         const prior = Object.values(state4.jobs).map((row2) => {
@@ -147499,9 +147592,9 @@ var stagingSchema = external_exports.object({
 init_zod();
 init_character_proportion();
 import { existsSync as existsSync52, mkdirSync as mkdirSync25, readFileSync as readFileSync63, writeFileSync as writeFileSync29 } from "node:fs";
-import { createRequire as createRequire42 } from "node:module";
+import { createRequire as createRequire43 } from "node:module";
 import path47 from "node:path";
-var load30 = createRequire42(import.meta.url);
+var load30 = createRequire43(import.meta.url);
 var catalog = () => load30("../../skills/_shared/character-identity.js");
 var pending = external_exports.object({ status: external_exports.literal("pending"), reason: external_exports.string().trim().min(1).max(2e3) }).strict();
 var basic = external_exports.union([external_exports.string().trim().min(1).max(2e3), pending]);
@@ -149364,7 +149457,7 @@ init_media_utils();
 import { execFile as execFile10 } from "node:child_process";
 import { existsSync as existsSync54, mkdirSync as mkdirSync26, mkdtempSync as mkdtempSync11, readFileSync as readFileSync65, renameSync as renameSync15, rmSync as rmSync37 } from "node:fs";
 import { homedir as homedir6 } from "node:os";
-import { basename as basename24, extname as extname13, join as join34 } from "node:path";
+import { basename as basename25, extname as extname13, join as join34 } from "node:path";
 var QWEN3_ASR_MODELS = ["Qwen/Qwen3-ASR-1.7B", "Qwen/Qwen3-ASR-0.6B"];
 var DEFAULT_QWEN3_ASR_MODEL = "Qwen/Qwen3-ASR-1.7B";
 var QWEN3_ASR_LANGUAGES = [
@@ -149589,7 +149682,7 @@ ${tail}` : ""}`));
     console.error(`[Qwen3-ASR] Error: ${message.split("\n")[0]}`);
     return { success: false, error: message };
   }
-  const cliJsonPath = join34(scratchDir, `${basename24(request2.audioPath, extname13(request2.audioPath))}.json`);
+  const cliJsonPath = join34(scratchDir, `${basename25(request2.audioPath, extname13(request2.audioPath))}.json`);
   if (!existsSync54(cliJsonPath)) {
     rmSync37(scratchDir, { recursive: true, force: true });
     return { success: false, error: `mlx-qwen3-asr exited without producing JSON (looked for ${cliJsonPath})` };
@@ -156135,7 +156228,7 @@ Returns revision, ordered matching lines with generationPlan and voice/audio has
     description: `Use it to inspect sequenceReview.cutReview.groups. Edit sequences with storyboard_sequence and expectedSha256.
 Match shot.techniques:[{id,reason}] to camera, size and angle using techniqueCatalog.
 Check videoPromptScope, authoring.nextTask, nextRole and validatedRevisions. Use prompt_read and prompt_write for generation text. Before scenes.js exists, read production_workflow status. Use level=outline for edits or level=full for raw shots.
-Check character access in knowledge.checks. Trace the opening question, payoff and optional cliffhanger in scenarioContinuity.promiseCoverage. Compare source speech in scenarioContinuity.dialogue, editorial ranges in sequenceGroups and shot bindings in pictureCoverage. Each dependency names its scenario evidence, picture, shot and written performance.
+Check character access in knowledge.checks. Trace the opening question, payoff and optional cliffhanger in scenarioContinuity.promiseCoverage. scenarioContinuity.delivery lists unvoiced delivery notes. Compare source speech in scenarioContinuity.dialogue, editorial ranges in sequenceGroups and shot bindings in pictureCoverage. Each dependency names its scenario evidence, picture, shot and written performance.
 audienceSpotting lists scene decisions, reasons and missing or conflicting cues. A use plan may include perspective, shift and exit. Read level=shots for timing and music or catalog sources. Older scenes may be unrecorded.
 level=direction shows shot order, framing and lengths. sceneCameraRanges groups each move by part and shot range. Compare heldBeats (action, lines, framing, held.copiedReason) with movingBeats (move, cue, path, landing). sceneExits pairs departing and arriving pictures and sound with part joins, timing and source. Read sceneExitFindings before handoff.
 accentReview pairs action and dialogue with speed ramps and impact shakes. Compare with normal motion. Record cues in shot_icons.shots[].accents.
@@ -156515,6 +156608,8 @@ Before writing, read the exchange in order from each speaker's current knowledge
 
 Use it to write a shot's lines in spoken order, each attributed to a character from the episode cast. The given lines replace the shot's lines; [] makes it silent. Use an attributed entry for every turn, including off-screen dialogue, narration and private thoughts. Silent listeners may remain visible. The selected video model limits the pinned voices of one render, which video_plan reports (scene_render_voice_limit). Choose the picture's evidence independently of who speaks: a purposeful listener reaction, hand insert, POV or spatial view can carry off_screen physical speech with the same speaker and addressee. Retain visible body parts in the cast and set delivery explicitly; do not default a hand-only speaking character to on_screen or call physical speech voiceover. Set each resulting shot's size and angle with shot_icons. For a private thought set voiceoverKind to inner_thought and use the character's speaker id. Include the exact words and delivery in the native video soundtrack. After writing the complete scene, inspect every storyboard_read.boundaryReview join against an uninterrupted performance, merge only redundant boundaries and compare revised performance duration with videoTiming. Report unsupported voice combinations before generating and preserve all original words. Delivery defaults to on_screen for one of the shot's characters and voiceover for anyone else \u2014 a narrator is a character who speaks without being seen. A line with a known id keeps its acting and audio binding, and changed text makes that audio stale. Refused (story_order) before the shot's characters are set and for an on_screen speaker outside them; an unknown speaker is cast_unknown, and a story-first board repeats story_sequence's cast check (cast_source_missing, character_panel_missing). Local file only; no audio, image or prompt is generated.
 
+When the scenario event has a delivery note (acting on the spoken event), carry its meaning as acting.direction, one short English sentence. The result lists the notes these lines still leave behind as information.
+
 Do NOT write a line the approved scenario does not give: where it reports that someone speaks without the words, write no line for that moment \u2014 stage it so the words are not needed (the listener's face, the speaker's back, distance) or ask. Do NOT generate speech here \u2014 speech_manage plans and binds audio later. Do NOT write icon attributes or visual plans; shot_icons comes next, then storyboard_apply.
 
 Returns: the file written or not, counts, and findings (! violation \xB7 warning).`,
@@ -156541,7 +156636,17 @@ Returns: the file written or not, counts, and findings (! violation \xB7 warning
             tts: { type: "string", description: "The spoken line, in the video's language" },
             sub: { type: "string", description: "Written notation when it differs from tts" },
             voiceoverKind: { type: ["string", "null"], enum: ["inner_thought", null], description: "Private thought in the character voice. Implies voiceover delivery. Null clears the designation." },
-            delivery: { type: "string", enum: ["voiceover", "on_screen", "off_screen"], description: "on_screen needs the speaker among the shot's characters" }
+            delivery: { type: "string", enum: ["voiceover", "on_screen", "off_screen"], description: "on_screen needs the speaker among the shot's characters" },
+            acting: { type: ["object", "null"], additionalProperties: false, description: "How this line is spoken. Omit to keep it, null clears it, an object replaces it. Usually one short English direction.", properties: {
+              ...ACTING_PROPERTY.properties,
+              context: { type: "string", minLength: 1, maxLength: 1e3 },
+              intent: { type: "string", minLength: 1, maxLength: 1e3 },
+              emotion: { type: "string", minLength: 1, maxLength: 1e3 },
+              vocal: { type: "string", minLength: 1, maxLength: 1e3 },
+              visual: { type: "string", minLength: 1, maxLength: 1e3 },
+              leadInSeconds: { type: "number", minimum: 0, maximum: 5 },
+              tailOutSeconds: { type: "number", minimum: 0, maximum: 5 }
+            } }
           } } }
         } } }
       },
@@ -157541,7 +157646,7 @@ function isToolVisible(name2, opts) {
 init_image_state();
 init_openai_job();
 init_image_routing();
-import { basename as basename28, dirname as dirname24 } from "node:path";
+import { basename as basename29, dirname as dirname24 } from "node:path";
 import { realpathSync as realpathSync37 } from "node:fs";
 init_scene_video();
 init_local_video_models();
@@ -157556,7 +157661,7 @@ import * as fs37 from "node:fs";
 import path50 from "node:path";
 import os5 from "node:os";
 import { execFileSync as execFileSync37 } from "node:child_process";
-import { createRequire as createRequire43 } from "node:module";
+import { createRequire as createRequire44 } from "node:module";
 import { fileURLToPath as fileURLToPath14 } from "node:url";
 init_music_song_client();
 init_adapter_parameters();
@@ -157644,7 +157749,7 @@ init_config();
 init_tool_gate();
 init_usage_ledger();
 init_video_review();
-var load31 = createRequire43(import.meta.url);
+var load31 = createRequire44(import.meta.url);
 var selectionHelper2 = fileURLToPath14(new URL("../../skills/_shared/music-selection.js", import.meta.url));
 var spottingHelper = fileURLToPath14(new URL("../../skills/_shared/music-spotting.js", import.meta.url));
 var boardReader = fileURLToPath14(new URL("../../skills/_shared/scenes-vm.js", import.meta.url));
@@ -158054,9 +158159,9 @@ init_video_state();
 init_project();
 import fs38 from "node:fs";
 import path51 from "node:path";
-import { createRequire as createRequire44 } from "node:module";
+import { createRequire as createRequire45 } from "node:module";
 import { createHash as createHash59 } from "node:crypto";
-var load32 = createRequire44(import.meta.url);
+var load32 = createRequire45(import.meta.url);
 var sha6 = (value2) => createHash59("sha256").update(JSON.stringify(value2)).digest("hex");
 var input = external_exports.object({
   episode: external_exports.string().min(1),
@@ -158655,7 +158760,7 @@ init_zod();
 
 // src/voice-target.ts
 init_zod();
-import * as nodeModule9 from "node:module";
+import * as nodeModule10 from "node:module";
 var voiceProfileSchema = external_exports.object({
   vocalGender: external_exports.enum(["female", "male", "neutral", "unspecified"]).optional(),
   perceivedAge: external_exports.string().trim().min(1).max(100).optional(),
@@ -158681,7 +158786,7 @@ var characterTargetSchema = external_exports.object({
   habits: external_exports.string().max(2e3).nullable(),
   emotionalRange: external_exports.string().max(2e3).nullable()
 });
-var shared4 = () => nodeModule9.createRequire(import.meta.url)("../../skills/_shared/voice-target.js");
+var shared4 = () => nodeModule10.createRequire(import.meta.url)("../../skills/_shared/voice-target.js");
 var characterVoiceTarget = (source4, override2 = {}) => {
   const blocks = [...source4.matchAll(/```json\s*\n([\s\S]*?)```/g)].map((match2) => JSON.parse(match2[1]));
   const saved = blocks.find((block) => block?.character)?.voiceProfile;
@@ -158709,7 +158814,7 @@ async function reviewActing(input2) {
 init_zod();
 import { createHash as createHash62, randomUUID as randomUUID26 } from "node:crypto";
 import { appendFileSync as appendFileSync5, copyFileSync as copyFileSync6, existsSync as existsSync60, mkdirSync as mkdirSync30, readFileSync as readFileSync70, writeFileSync as writeFileSync35, renameSync as renameSync16 } from "node:fs";
-import { basename as basename25, dirname as dirname19, join as join37, resolve as resolve18 } from "node:path";
+import { basename as basename26, dirname as dirname19, join as join37, resolve as resolve18 } from "node:path";
 import { isDeepStrictEqual as isDeepStrictEqual5 } from "node:util";
 import { createRequire as createRequire47 } from "node:module";
 
@@ -158767,27 +158872,8 @@ var ttsSchema = external_exports.object(ttsFields).superRefine((tts, ctx) => {
   if (tts.voiceDirection !== void 0 && !["gemini", "astra-genai", "mlx-audio"].includes(tts.engine)) issue2("voiceDirection", "Stable free-text voice direction is supported by Gemini, ASTRA GenAI and MLX Audio; match ElevenLabs by voice ID");
 });
 
-// src/speech-acting.ts
-init_zod();
-import * as nodeModule10 from "node:module";
-var actingText = external_exports.string().trim().min(1).max(1e3);
-var actingSchema = external_exports.object({
-  context: actingText.optional(),
-  intent: actingText.optional(),
-  emotion: actingText.optional(),
-  vocal: actingText.optional(),
-  visual: actingText.optional(),
-  leadInSeconds: external_exports.number().finite().min(0).max(5).optional(),
-  tailOutSeconds: external_exports.number().finite().min(0).max(5).optional(),
-  direction: external_exports.string().trim().min(1).max(500).regex(/^[^<>\[\]|\r\n]+$/, "Use plain delivery direction, without tag markup").optional(),
-  tags: external_exports.array(external_exports.string().trim().min(1).max(60).regex(/^[A-Za-z][A-Za-z ,'-]*$/, "Use bare English vocal tag names")).max(6).optional()
-}).strict();
-function compileActing(text7, acting, voice) {
-  const shared6 = nodeModule10.createRequire(import.meta.url)("../../skills/_shared/speech-contract.js");
-  return shared6.compileActing(text7, actingSchema.parse(acting || {}), voice);
-}
-
 // src/voice-audition.ts
+init_speech_acting();
 init_config();
 init_tool_gate();
 init_usage_ledger();
@@ -158849,7 +158935,7 @@ function compileSample(text7, acting, voice, turns) {
 }
 function refreshSheet(identityPath) {
   const folder = dirname19(identityPath);
-  if (basename25(dirname19(folder)) !== "characters" || basename25(dirname19(dirname19(folder))) !== "assets") return void 0;
+  if (basename26(dirname19(folder)) !== "characters" || basename26(dirname19(dirname19(folder))) !== "assets") return void 0;
   try {
     createRequire47(import.meta.url)("../../skills/channel/references/review-library.js").exportChannel(resolve18(folder, "../../.."));
     return join37(folder, "index.html");
@@ -159163,15 +159249,17 @@ init_video_registry();
 init_routing_files();
 init_zod();
 init_storyboard();
+init_speech_acting();
 import { createHash as createHash63, randomUUID as randomUUID27 } from "node:crypto";
 import { readFileSync as readFileSync71, writeFileSync as writeFileSync36, rmSync as rmSync40, mkdirSync as mkdirSync31, existsSync as existsSync61 } from "node:fs";
-import { basename as basename26, dirname as dirname20, resolve as resolve19, join as join39, relative as relative5 } from "node:path";
+import { basename as basename27, dirname as dirname20, resolve as resolve19, join as join39, relative as relative5 } from "node:path";
 import * as nodeModule12 from "node:module";
 import { execFileSync as execFileSync38 } from "node:child_process";
 init_astra_video_client();
 init_prompt_language();
 init_video_prompt();
 init_video_review();
+init_speech_acting();
 var voiceContract = () => nodeModule12.createRequire(import.meta.url)("../../skills/_shared/character-voice.js");
 var characterSpeechContract = () => nodeModule12.createRequire(import.meta.url)("../../skills/_shared/character-speech.js");
 var speechSpanContract = () => nodeModule12.createRequire(import.meta.url)("../../skills/_shared/speech-span.js");
@@ -159575,7 +159663,7 @@ function manageSpeech(args, options = {}) {
       postLipSync: selectedVideo.postLipSync,
       post_lipsync: selectedVideo.post_lipsync
     });
-    const episodeBoard = basename26(dirname20(file3)) === "storyboard" && basename26(file3) === "scenes.js";
+    const episodeBoard = basename27(dirname20(file3)) === "storyboard" && basename27(file3) === "scenes.js";
     const adapter2 = args.tool ? VIDEO_ADAPTERS[args.tool] : void 0;
     const requested = adapter2 && {
       engine: adapter2.engine,
@@ -160049,7 +160137,7 @@ import {
   writeFileSync as nodeWriteFileSync
 } from "node:fs";
 import { open as nodeOpen, readFile as readFile2, stat as stat4 } from "node:fs/promises";
-import { basename as basename27, dirname as dirname22, extname as extname15, join as join41 } from "node:path";
+import { basename as basename28, dirname as dirname22, extname as extname15, join as join41 } from "node:path";
 function enabledPlatforms() {
   const channelDirs = listChannelDirs();
   return SNS_PLATFORMS.filter(
@@ -161224,7 +161312,7 @@ async function publishYoutube(input2, opts) {
             platform: "YOUTUBE",
             videoId: doneId,
             permalink: `https://www.youtube.com/watch?v=${doneId}`,
-            fileName: basename27(input2.videoFilePath),
+            fileName: basename28(input2.videoFilePath),
             resumed: true,
             note: `This file is already up from the upload started at ${new Date(sessionStartedAt).toISOString()}. It was not re-uploaded.`
           });
@@ -161257,7 +161345,7 @@ async function publishYoutube(input2, opts) {
       platform: "YOUTUBE",
       videoId,
       permalink: `https://www.youtube.com/watch?v=${videoId}`,
-      fileName: basename27(input2.videoFilePath),
+      fileName: basename28(input2.videoFilePath),
       ...thumb ? { thumbnailSet: !thumbnailWarning } : {},
       ...thumbnailWarning ? { thumbnailWarning } : {},
       ...processingNote ? { processingNote } : {},
@@ -165813,7 +165901,7 @@ function selectOpenAIFrame(kind2, dir, input2) {
     result2 = text6(renderApply(applied), applied.findings.some((f3) => f3.level === "bad"));
   } else {
     const request2 = frame2.request;
-    recordCharacterPanel({ ...request2, file: file3, panel: { ...request2.panel, file: basename28(file3) } });
+    recordCharacterPanel({ ...request2, file: file3, panel: { ...request2.panel, file: basename29(file3) } });
   }
   if (!result2.isError) selectOutput(plan, index2);
   return result2;

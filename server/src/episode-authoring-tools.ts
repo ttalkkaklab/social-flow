@@ -5,12 +5,13 @@ import type {Board, Scene} from './storyboard.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { lstatSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import * as nodeModule from 'node:module';
-import { dirname, join, relative, sep } from 'node:path';
+import { basename, dirname, join, relative, sep } from 'node:path';
 import type { Tool } from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';
 import { zodToJsonSchema } from 'zod-to-json-schema';
 import { cameraAssessment, cameraReviewPacket, observation, recordObservation, recordSceneCameraReview, requireSceneCameraReviews } from './scene-camera-review.js';
-import { checkDraftCamera } from './video-prompt.js';
+import { checkDraftCamera, sceneTurnDirection } from './video-prompt.js';
+import { withoutShotClocks } from './scene-prompt.js';
 import { refreshAuthoringReview } from './video-review.js';
 import { sceneVideoDirectionSchema } from './msr-opening.js';
 import { authoringGuard, episodePerformance, readAuthoringStatus, requirePromptHandoff } from './production-workflow.js';
@@ -36,6 +37,10 @@ const lineEdit = z.object({
 const detailDocument = z.union([document, z.object({expectedSha256:revision, lineEdit}).strict()]);
 const answer = z.string().trim().min(1);
 const storyStages = z.object({lack:answer, goal:answer, obstacle:answer, choice:answer, change:answer}).strict();
+const storyRead = episodeSchema.extend({
+  previous:z.string().refine(name => /^[\p{L}\p{N}][\p{L}\p{N}._-]*$/u.test(name), 'Name an episode folder beside this one, without a path.').optional()
+    .describe('The episode this one follows, as its folder name. Use it before a synopsis records promises.previous, or for a standalone episode with a returning cast.'),
+}).strict();
 const storyWrite = episodeSchema.extend({
   expectedStoryboardSha256:revision.nullable(), expectedSynopsisSha256:revision.nullable().optional(),
   expectedStoryStagesSha256:revision.nullable().optional(), storyStages:storyStages.optional(),
@@ -100,8 +105,9 @@ function readDocument(file: string) {
   const bytes = bytesAt(file);
   return {content:bytes?.toString('utf8') ?? null, sha256:bytes === null ? null : hash(bytes)};
 }
-function readStory({episode}: z.infer<typeof episodeSchema>) {
+function readStory({episode, previous}: z.infer<typeof storyRead>) {
   const dir = directoryFor(episode);
+  if (previous === basename(dirname(dir))) throw new Error('previous_self: previous names this episode');
   const board = bytesAt(join(dir, 'scenes.js'));
   const detail = readDocument(join(dir, 'scenario.md'));
   const {prose, findings} = load(join(PLUGIN_ROOT, 'skills/_shared/episode-authoring/story.js')).scenarioDocument(detail.content);
@@ -116,6 +122,8 @@ function readStory({episode}: z.infer<typeof episodeSchema>) {
   return {...returnViewing().episode(dir), ...(units && {cutReview:{events:units.map((u:{id:string})=>u.id), findings:cuts.inspectCuts(units)}}), ...(knowledge && {knowledge}), ...(pacing && {pacing}), ...(synopsis.content || detail.content ? {promiseCoverage:episodeCoverage(dir,{synopsis:synopsis.content,scenario:detail.content})} : {}),
     ...plans.readStoryStages(stageFile.content), storyStagesSha256:stageFile.sha256,
     synopsis, ...(preview ? (preview.presentation ? {synopsisPresentation:preview.presentation} : {synopsisFindings:preview.findings}) : {}), detail, ...(detail.content?.includes('{{dialogue:') ? {renderedDetail:prose} : {}), ...(findings.length ? {dialogueFindings:findings} : {}),
+    // Sheet speech notes and the previous episode's lines, for the writer and director only.
+    ...load(join(PLUGIN_ROOT,'skills/_shared/episode-authoring/cast-context.js')).castContext(dir,{synopsis:synopsis.content,previous}),
     boardSha256:board === null ? null : hash(board)};
 }
 function writeStory(input: z.infer<typeof storyWrite>) {
@@ -142,6 +150,31 @@ function videoPromptIssue(board:Board, scene:Scene) {
   const cards = (board.SCENES ?? []).filter(card => card.scene === scene.no && !['broll','outro'].includes(card.type));
   return load(join(PLUGIN_ROOT,'skills/storyboard/references/render-routing.js')).sceneVideoIssue(scene, cards);
 }
+/** Every spoken turn of a call in performance order, with the delivery cue prompt_write expects above its speaker line. */
+function deliveryTurns(cards: Parameters<typeof bindScenePrompt>[1]) {
+  type Line = {id?:string;speaker?:string;tts?:string;delivery?:string;voiceoverKind?:string;acting?:Parameters<typeof sceneTurnDirection>[0]};
+  const {orderedSpeech} = load(join(REFERENCES_DIR,'scene-direction.js')) as {orderedSpeech(card:unknown):Line[]};
+  const lines = cards.flatMap(card => orderedSpeech(card)).filter(line => line.tts?.trim());
+  if (!lines.some(line => line.acting)) return undefined;
+  const script = lines.map(line => line.tts!);
+  const compile = (line:Line, localized:boolean) => withoutShotClocks(sceneTurnDirection(line.acting,line.tts,localized),script).trim();
+  return lines.map(line => {
+    const turn = {...(line.id ? {id:line.id} : {}), speaker:line.speaker, words:line.tts, ...(line.delivery ? {delivery:line.delivery} : {}),
+      ...(line.voiceoverKind ? {voiceoverKind:line.voiceoverKind} : {})};
+    if (!line.acting) return turn;
+    try {
+      const cue = compile(line,false);
+      if (!cue) return turn;
+      // A quoted phrase above the speaker line is read as one more spoken turn.
+      return /["“”„«»「」『』]/u.test(cue) ? {...turn, cueIssue:'The cue quotes words, which a prompt reads as one more spoken turn: ' + cue} : {...turn, cue};
+    } catch (error) {
+      // A cue in the story language. Flow adds it itself; a {id.voice} speaker line cannot carry it.
+      try { const localCue = compile(line,true); return localCue ? {...turn, localCue} : turn; }
+      catch { return {...turn, cueIssue:(error as Error).message}; }
+    }
+  });
+}
+
 function readPrompts({episode}: z.infer<typeof episodeSchema>) {
   const dir = directoryFor(episode);
   const {win, sha256} = readBoard(dir);
@@ -182,12 +215,15 @@ function readPrompts({episode}: z.infer<typeof episodeSchema>) {
       const prompt=holder?.videoDirection?.prompt ?? null;
       const issue=cards[0] && actionDraftIssue(cards[0],scene,prompt ?? '');
       const actionCues=cards[0]?.moments?.filter(m=>m.actionCue).map(m=>({id:m.id,visible:m.visible,...m.actionCue}));
+      const turns=deliveryTurns(cards);
       return {sceneNo:plan.sceneNo, part:plan.part,
         ...(actionResidual(scene,plan.part)?{structuredPrompt:actionResidual(scene,plan.part),actionSpec:scene.actionSpec}:{}),
         ...(issue ? {actionDraftIssue:issue} : {}),
         ...(actionCues?.length ? {actionCues} : {}),
+        ...(turns ? {turns} : {}),
         ...(staleShotPrompt(win,plan.sceneNo,plan.part) ? {refreshRequired:true} : {}),
         prompt};
+    // ponytail: turns on shot-video rows only. A scene_or_part board reads line acting from storyboard_read level full; add turns from each part's shot list if such a board needs cues.
     }) : videoScenes.flatMap(scene => [
       {sceneNo:scene.no, prompt:scene.videoDirection?.prompt ?? null},
       ...(scene.parts ?? []).map((part,i) => ({sceneNo:scene.no, part:String.fromCharCode(66+i), prompt:part.videoDirection?.prompt ?? null})),
@@ -372,10 +408,10 @@ export const episodeAuthoringTools = [
   authoringTool('character_memory_stage','Stage draft history','Save an unpublished prefix for a dependent draft or historical correction. Copy the returned memory pin into the next scenario. Never advances the approved head.',memoryPreview,stageMemory),
   authoringTool('character_memory_accept','Accept reviewed series history','Only after explicit editorial approval. Repeat the preview input with expectedDigest and independent review. Publishes the complete edition atomically.',memoryAccept,acceptMemory),
   authoringTool('shot_composition_preview','Preview continuous shots','Before splitting shots, time the actual spoken lines (via pictureBeats[].sourceSpeech, narration or plan-shot-runs.js) and check routeTiming against the verified video route ceiling — never guess shot counts from average clip lengths. Save viewer feel and evidence info first with storyboard_shot, then preview the ordered draft with those saved IDs. Test co-staging speakers, listener reactions, props and bystanders in one continuous shot up to min(14s, route maxSeconds) before cutting; preserve justified cuts with a specific visual/legibility keepCutReason. Choose size, why, angle and cameraWork from feel and info. Omit depth unless the beat depends on focus, and inspect directingGuides and cross-scene/cycle findings before saving. Send a ready proposalId and the same draft to storyboard_shot.',compositionPreviewSchema,previewShotComposition),
-  authoringTool('story_read', 'Read episode story', 'Check cutReview for the ordered fiction events and possible repetitions. Read the five storyStages, episode synopsis, detailed story and their revision hashes. Inspect knowledge for the evidence behind each character’s decisions. Read promiseCoverage for the question, performed evidence and open series questions. Show synopsisPresentation for a reviewed synopsis. Use synopsisFindings to repair a draft.', episodeSchema, readStory),
+  authoringTool('story_read', 'Read episode story', 'Check cutReview for the ordered fiction events and possible repetitions. Read the five storyStages, episode synopsis, detailed story and their revision hashes. Inspect knowledge for the evidence behind each character’s decisions. Read promiseCoverage for the question, performed evidence and open series questions. Show synopsisPresentation for a reviewed synopsis. Use synopsisFindings to repair a draft. Before writing lines read cast: each character’s sheet speech notes (sheet.missing lists what the sheet leaves open) and precedent, the first and last line they spoke to each listener in the previous episode with its delivery note. previous.state is same, changed or unpinned against the revision the synopsis pinned; changed and unpinned lines are reference, not confirmed canon. Pass previous when no saved synopsis names the earlier episode.', storyRead, readStory),
   authoringTool('story_write', 'Write episode story', 'Before writing prose, save storyStages alone with expectedStoryStagesSha256 (null for a new plan). Then save the synopsis or detail against the returned stage file hash. For fiction mark character access and uncertainty on performed events. Inspect story_read.knowledge. For fast fiction include scenario-json.pacing. Resolve story_read.pacing findings with the writer before handoff. Use detail.lineEdit with 1-based beat and event positions, the current hashes and the replacement text.', storyWrite, writeStory),
   authoringTool('scene_camera_review', 'Review scene camera direction', 'Prepare one scene for independent camera review or record the decision against its revision. Inspect crossSceneContext and unresolvedConflicts across scene boundaries and cycles. Give separate observations and alternatives for different viewer intentions. V2 photographic shots need viewer intent, size, angle and camera work. Validate depth when specified or required by a focus effect. Fix missing evidence and requiresRead conflicts before ready. For a deliberate exception give a separate visual justification per shot, code and momentId in conflictResolutions. Cover all parts before authoring prompts. Use observe to save measured playback intervals without rewriting the board.', cameraReview, reviewCamera),
-  authoringTool('prompt_read', 'Read episode prompts', 'Read image drafts, video prompts and revisions. For videoPromptScope=shot (STORY.shotVideoVersion 1 or 2), videoPrompts lists one row per generated shot with its shot ID in part. Only scene_or_part boards share a prompt across a scene or part. Match sceneNo and part to videoCameraPlans for holds, cues, paths and landings. sceneCameraRanges gives inclusive storyboard shot numbers. cameraPromptIssue identifies missing or conflicting directions.', episodeSchema, readPrompts),
+  authoringTool('prompt_read', 'Read episode prompts', 'Read image drafts, video prompts and revisions. For videoPromptScope=shot (STORY.shotVideoVersion 1 or 2), videoPrompts lists one row per generated shot with its shot ID in part. Its turns give every spoken turn in performance order. Where the prompt names speakers with {id.voice} lines, write the cue of a turn unchanged above its speaker line. A localCue is in the story language: Flow adds it itself and such a line cannot carry it. Return a cueIssue to the director. Only scene_or_part boards share a prompt across a scene or part. Match sceneNo and part to videoCameraPlans for holds, cues, paths and landings. sceneCameraRanges gives inclusive storyboard shot numbers. cameraPromptIssue identifies missing or conflicting directions.', episodeSchema, readPrompts),
   authoringTool('prompt_write', 'Write episode prompts', 'Save image and video drafts against the reviewed board and refresh its existing review page. Copy sceneNo and part from prompt_read.videoPrompts. For videoPromptScope=shot every video prompt requires a shot ID in part (scene_shot_required). Save its opening image under shot_reference and later images by guideFrame. The Prompt tab shows generation text and history. A reviewWarning means the save succeeded and the display needs a refresh.', promptWrite, writePrompts),
   authoringTool('glossary_read', 'Read the filmmaking glossary', 'Look up setup, payoff, cliffhanger, visual styles, filming techniques and their usage guides.', z.object({}).strict(),
     () => load(join(PLUGIN_ROOT,'skills/_shared/episode-authoring/glossary.js')).readGlossary()),

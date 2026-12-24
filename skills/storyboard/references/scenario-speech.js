@@ -17,9 +17,12 @@ function spokenForm(event) {
   return typeof event.tts==='string' && event.tts.trim() ? event.tts : event.text;
 }
 
+// The event or board line a compared row came from. Hidden from a spread, so findings keep their shape.
+const from = (row, source) => Object.defineProperty(row, 'source', {value:source});
+
 // Match the words the soundtrack receives, including repeats. A change of shot may
 // split a line; a delivery or speaker change may not silently absorb its words.
-function compareScenarioSpeech(beats, board) {
+function align(beats, board) {
   if (!beats.length || beats.some(beat => {
     if (beat?.item === 'CTA' && (beat.events == null || Array.isArray(beat.events) && !beat.events.length)) return false;
     return !Array.isArray(beat?.events) || !beat.events.length || beat.events.some(e => !e ||
@@ -27,7 +30,7 @@ function compareScenarioSpeech(beats, board) {
   })) return null;
   const expected = beats.flatMap((beat, i) => orderedPerformance(beat.events || [])
     .filter(({e}) => ['dialogue', 'narration'].includes(e.kind))
-    .map(({e, j}) => ({beat:i + 1, event:j + 1, speaker:e.character, delivery:e.delivery, voiceoverKind:e.voiceoverKind, optional:beat.item === 'CTA', text:spokenForm(e)})));
+    .map(({e, j}) => from({beat:i + 1, event:j + 1, speaker:e.character, delivery:e.delivery, voiceoverKind:e.voiceoverKind, optional:beat.item === 'CTA', text:spokenForm(e)}, e)));
   const narrator = board.SB_DOC?.narratorCharacterId;
   const spoken = playbackEntries(Array.isArray(board.SCENES) ? board.SCENES : [])
     .filter(({s, unscheduled}) => !unscheduled && s.type !== 'outro' && s.beat !== 'cta')
@@ -41,7 +44,7 @@ function compareScenarioSpeech(beats, board) {
         if (typeof n?.tts !== 'string' || !n.tts.trim()) return [];
         const speaker = n.speaker || narrator;
         const delivery = n.delivery || (narrator && speaker === narrator ? 'voiceover' : 'on_screen');
-        return [{shot:i + 1, shotId:s.id, speaker, delivery, voiceoverKind:n.voiceoverKind, text:n.tts}];
+        return [from({shot:i + 1, shotId:s.id, speaker, delivery, voiceoverKind:n.voiceoverKind, text:n.tts}, n)];
       });
     });
   const tokens = spoken.flatMap(line => speechWords(line.text).map(word => ({word, line})));
@@ -51,7 +54,7 @@ function compareScenarioSpeech(beats, board) {
     starts.get(token.word).push(i);
   }
   let next = 0;
-  const claimed = new Set(), findings = [];
+  const claimed = new Set(), findings = [], links = new Map();
   // Optional CTA words may account for otherwise extra speech but never consume
   // an occurrence needed by the narrative or move its order cursor.
   for (const line of [...expected.filter(l => !l.optional), ...expected.filter(l => l.optional)]) {
@@ -69,11 +72,18 @@ function compareScenarioSpeech(beats, board) {
     }
     if (!line.optional && position < next) findings.push({code:'out_of_order', ...line, shot:tokens[position].line.shot, shotId:tokens[position].line.shotId});
     for (let i = position; i < position + target.length; i++) claimed.add(i);
+    links.set(line, new Set(tokens.slice(position, position + target.length).map(token => token.line)));
     if (!line.optional) next = Math.max(next, position + target.length);
   }
   const unmatched = new Set(tokens.filter((_, i) => !claimed.has(i)).map(token => token.line));
   for (const line of unmatched) findings.push({code:'unexpected_words', ...line});
-  return {status:findings.length ? 'different' : 'matched', expected:expected.filter(line => !line.optional).length, recorded:spoken.length, findings};
+  return {expected, spoken, findings, links};
+}
+
+function compareScenarioSpeech(beats, board) {
+  const found = align(beats, board);
+  return found && {status:found.findings.length ? 'different' : 'matched', expected:found.expected.filter(line => !line.optional).length,
+    recorded:found.spoken.length, findings:found.findings};
 }
 
 function speechFindings(comparison) {
@@ -83,4 +93,29 @@ function speechFindings(comparison) {
   }));
 }
 
-module.exports = {compareScenarioSpeech, speechFindings, speechWords, spokenForm};
+// How the writer wants a spoken event said. Older manuscripts keep it on the event itself.
+function deliveryNote(event) {
+  return [event?.acting?.vocal, event?.acting?.direction, event?.direction].find(value => typeof value === 'string' && value.trim())?.trim();
+}
+
+// Find the writer's delivery notes whose board lines give the voice nothing to play.
+// Lines answer an event the way the speech comparison matches them, split and
+// repeated lines included. An event with no line on the board is not counted.
+function openDelivery(beats, board) {
+  const found = align(beats, board);
+  const noted = found?.expected.filter(row => deliveryNote(row.source));
+  if (!noted?.length) return null;
+  const voiced = line => ['direction','vocal'].some(key => typeof line.acting?.[key] === 'string' && line.acting[key].trim()) || line.acting?.tags?.length > 0;
+  const open = [];
+  let matched = 0;
+  for (const row of noted) {
+    const lines = [...(found.links.get(row) || [])];
+    if (!lines.length) continue;
+    matched++;
+    if (!lines.some(line => voiced(line.source)))
+      open.push({shot:lines[0].shotId, line:lines[0].source.id, ...(row.source.key ? {key:row.source.key} : {}), speaker:row.speaker, note:deliveryNote(row.source)});
+  }
+  return {noted:matched, open};
+}
+
+module.exports = {compareScenarioSpeech, speechFindings, speechWords, spokenForm, openDelivery, deliveryNote};

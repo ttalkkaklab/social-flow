@@ -14,6 +14,8 @@ For every fiction pitch or revision, even a single sequence in chat, [test the s
 
 **Story language.** Read `project_manage status` before drafting. Write every story artifact (`story-stages.json`, `synopsis.md`, `scenario.md`, spoken lines, beats, and promises) in one resolved language: (1) the language the user names for this episode, else (2) the saved `languages.speech`, else (3) the channel's existing language (`profile.md`, cast `tts.language`, earlier episodes), else (4) the language of the user's request. Keep a resumed story in its existing language. Talk to the user and present reviews in the user's language even when the story uses another. Follow [story language and review translations](../storyboard/references/review-localization.md).
 
+Before writing lines, read `story_read.cast` as the [writer](../../agents/episode-writer.md) does: the sheet's speech notes and what each character said to each listener in the previous episode.
+
 For serialized fiction, [load character memory](../_shared/character-memory.md) before drafting or changing what a character knows. Check the approved prefix and each role separately. Preview changes after the cut. Only explicit editorial approval of the reviewed edition permits character_memory_accept.
 
 For any fiction pitch, sequence or rewrite, trace [what each character can know](../storyboard/references/story-knowledge.md) before drafting. Check who witnessed the cue, what they infer and what changes their next choice. Preserve the evidence in the synopsis and detailed story.

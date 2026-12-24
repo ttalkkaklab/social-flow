@@ -7,7 +7,7 @@ const {readContract, scenarioPrerequisites} = require('./scenario-v2.js');
 const {storyPerformance} = require('./story-performance.js');
 const {playbackEntries} = require('./shot-direction.js');
 const {performedShotAction} = require('./render-routing.js');
-const {compareScenarioSpeech, speechWords, spokenForm} = require('./scenario-speech.js');
+const {compareScenarioSpeech, speechWords, spokenForm, openDelivery} = require('./scenario-speech.js');
 
 const words = s => speechWords(s.normalize('NFKC').toLowerCase().replace(/\p{P}+/gu,' '));
 
@@ -17,14 +17,14 @@ function readScenarioContinuity(directory, board) {
   const source = path.join(directory, 'scenario.md');
   const findings = [], links = [];
   const warn = (what, scenes = []) => findings.push({level:'warn', code:'scenario_continuity', where:'scenario.md', what, scenes});
-  let dialogue = null, beatCoverage;
+  let dialogue = null, beatCoverage, delivery;
   let placements;
   const report = status => {
     const promiseCoverage = require('../../_shared/episode-authoring/story-promises.js').episodeCoverage(directory,{
       board, shots:(keys,events) => promiseShots(board,keys,events,placements),
     });
     const returns = require('../../_shared/episode-authoring/return-viewing.js').episode(directory,board);
-    return {...returns,source, status, links, findings, dialogue, ...(beatCoverage ? {beatCoverage} : {}), promiseCoverage};
+    return {...returns,source, status, links, findings, dialogue, ...(delivery ? {delivery} : {}), ...(beatCoverage ? {beatCoverage} : {}), promiseCoverage};
   };
   const newBoard = board.STORY?.scenarioContinuityVersion === 1;
   const hasBindings = board.STRUCTURE?.scenes?.some(scene => scene.pictureBeats?.some(beat => beat.scenarioEvents?.length));
@@ -47,6 +47,9 @@ function readScenarioContinuity(directory, board) {
     return report('unreadable');
   }
   dialogue = compareScenarioSpeech(draft.beats, board);
+  // Counted for the director. It never changes the status.
+  const notes = openDelivery(draft.beats, board);
+  if (notes) delivery = {noted:notes.noted, open:notes.open.length, lines:notes.open};
   if (!dialogue) {
     warn('The structured scenario has no readable event list to compare with the soundtrack.');
     return report('unreadable');

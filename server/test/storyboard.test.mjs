@@ -339,6 +339,39 @@ describe('beat references through public shot edits', () => {
     assert.ok(!('scenarioLine' in board.SCENES[0].narration[0]));
   });
 
+  it('shot_dialogue keeps, replaces and clears a line acting and lists the scenario notes it leaves behind', async () => {
+    const dir = tmp();
+    castFile(dir,['mina']);
+    const card = {id:'s0001',type:'points',scene:1,visual:{character:['mina']},narration:[{id:'l1',speaker:'mina',tts:'Wait.',acting:{emotion:'resolve'}}]};
+    writeFileSync(join(dir,'scenes.js'),serializeBoard({STRUCTURE:structure([scene(1)]),SCENES:[card],STORY:{primaryHookType:'in_medias_res',hookContractVersion:1}}));
+    writeFileSync(join(dir,'scenario.md'),'---\nversion: scenario-v2\nchannel: c\ntopic: door\ndirection: D1\n---\n```scenario-json\n' + JSON.stringify({primaryHookType:'in_medias_res',cast:[],beats:[{item:'Door',events:[
+      {kind:'dialogue',key:'d1',character:'mina',to:'self',text:'Wait.',basis:'invented',acting:{vocal:'낮게 다짐하듯'}}]}]}) + '\n```\n');
+    const write = line => writeShotDialogue({path:dir,shots:[{id:'s0001',lines:[{id:'l1',speaker:'mina',tts:'Wait.',...line}]}]});
+    const saved = () => readBoard(dir).win.SCENES[0].narration[0];
+    const kept = finding => /kept its earlier acting/.test(finding.what);
+    // The writer noted a delivery and the stored acting gives the voice nothing: information, never a refusal.
+    // Resending an unchanged line that stored no delivery is not a change.
+    const bare = write({});
+    assert.equal(bare.written,true,JSON.stringify(bare.findings.filter(f => f.level === 'bad')));
+    assert.deepEqual(bare.deliveryNotes.map(n => [n.shot,n.line,n.note]),[['s0001','l1','낮게 다짐하듯']]);
+    assert.deepEqual(bare.delivery,{noted:1,open:1});
+    assert.ok(!bare.findings.some(kept));
+    // The handler returns text, so the note has to be in it.
+    const shown = await ROUTES.shot_dialogue({path:dir,shots:[{id:'s0001',lines:[{id:'l1',speaker:'mina',tts:'Wait.'}]}]});
+    assert.match(shown.content[0].text,/낮게 다짐하듯/);
+    const acting = {direction:'Low, like a vow.'};
+    const carried = write({acting});
+    assert.equal(carried.deliveryNotes,undefined);
+    assert.deepEqual(carried.delivery,{noted:1,open:0});
+    assert.ok(!write({}).findings.some(kept));
+    // The stored line names no listener, so the first one sent is not a change either.
+    assert.ok(!write({to:'self'}).findings.some(kept));
+    assert.deepEqual(saved().acting,acting);
+    assert.ok(write({tts:'Stop.'}).findings.some(f => f.level === 'warn' && kept(f)));
+    write({tts:'Stop.',acting:null});
+    assert.ok(!('acting' in saved()));
+  });
+
   it('clears previous public roles and addressees when shot_dialogue changes the performer or delivery', async () => {
     const dir = tmp(), quote = 'I signed the release.';
     castFile(dir,['claimant','clerk']);
