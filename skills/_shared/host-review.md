@@ -26,7 +26,7 @@ repair. Keep the same rubric between revisions: 95 means no required correction;
 defects and cannot be converted into a passing score. A composition score is not a
 whole-video score. Avoid exaggerated acting demands for deliberately restrained scenes.
 
-For a completed synopsis or text board, run the [opening review](../storyboard/references/opening-review.md)
+For a completed synopsis, and for a board whose Blender film and real looks are settled, run the [opening review](../storyboard/references/opening-review.md)
 with three fresh host readers per candidate. Give each only the prepared audience packet.
 For a requested stage review (review-context, review-camera, review-cut-images, review-cut-videos)
 and explicitly requested improvement loops, use an independent host reviewer when the host

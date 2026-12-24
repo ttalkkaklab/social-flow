@@ -174,6 +174,6 @@ function compare(image,guide,{mask,people=[],overlay}={}){
   }
   return result;
 }
-module.exports={render,glb,panelCameras,compare,size,WARN_BELOW};
+module.exports={chrome,render,glb,panelCameras,compare,size,WARN_BELOW};
 if(require.main===module&&process.argv[2]==='--child')
   child(JSON.parse(fs.readFileSync(process.argv[3],'utf8'))).then(()=>process.exit(0),e=>{console.error(e.stack||e.message);process.exit(1);});

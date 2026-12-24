@@ -22,7 +22,7 @@ data exists. A local preview cannot predict a percentage.
 [YouTube thumbnail and title guidance](https://support.google.com/youtube/answer/12340300) ·
 [Shorts metrics](https://support.google.com/youtube/answer/12220281).
 
-Run it after the shots have start images (production step 6) or clips, and before publishing.
+Run it after the shots have start images (production step 7) or clips, and before publishing.
 On long-form, the opening plan (`STORY.opening.title`/`thumbnail`, [opening by format](../storyboard/references/opening-by-format.md))
 decided the packaging first; `episode_cover read` shows that plan, and the cover carries it out.
 

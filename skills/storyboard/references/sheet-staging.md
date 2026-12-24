@@ -1,8 +1,9 @@
 # Direct a Blender animatic from the storyboard
 
 Use the bundled `location_manage` tool. The storyboard animatic is a local, silent
-camera and blocking study: opening, middle and closing stills for every shot.
-Render it as soon as the scene has directed shots, before any shot image.
+camera and blocking study: opening, middle and closing stills for every shot, then a
+subtitled film of the whole board. Render the stills as soon as the scene has directed
+shots and the film once the board is staged, both before any shot image.
 Keep the approved sheet panels for identity and appearance. For I2V the camera move
 stays local. Send the opening PNG to the image model first. Start video from the
 reviewed production image.
@@ -39,7 +40,11 @@ Use `sheet_asset` there for a recurring visible character or a prop whose size, 
 or silhouette affects the staging. The first example builds a 19-bone character
 with two wrists; the second builds a box whose base is at its origin. Metres, Z up,
 front toward −Y. Anatomical left is +X. Match body width across outfits. Keep the
-voice and reference images on the existing sheet.
+voice and reference images on the existing sheet. Characters stay plain mannequins.
+Build props at the highest quality you can make from the researched photographs, with
+their real parts, colours, materials and wear, and pass the model as `source`. Then run
+`{"action":"look","manifest":"<asset.json>"}` and compare the front, side, back and
+three-quarter renders with the photographs. Correct the model under a new version.
 
 ```json
 {"action":"sheet_asset","assetRoot":"/show/assets","asset":{"kind":"character","id":"mara","version":1,"height":1.70,"widthScale":1,"color":"#cb7342"}}
@@ -145,12 +150,18 @@ episode video settings and dialogue alone.
 
 The result's `sheets` holds one contact sheet per scene or part: a row per shot in cut
 order with its opening, middle and closing frame. Omit `clips` or set it to `"none"`.
-Camera moves, saved models and earlier renders never enable video.
-Only if the user requests local playback, use `"moves"` for moving cameras or
-`"all"` for all shots and the reel. Keep every MP4 local.
+Use stills while directing a scene, or `"moves"` to check one moving camera.
 A shot whose set, camera keys, blocking,
 sheet versions, staged subjects and preview frames are unchanged keeps its frames
 (`reused` on its row), so rewording a card restages it without Blender.
+
+When every shot is staged, make the film the owner watches. Omit `sceneNo` and pass
+`clips:"all"`. The result holds the silent reel and `captioned`, a copy with the shot
+number, speaker and line in a band under the picture. Write the
+[review translations](review-localization.md#subtitles-on-the-blender-film) first and
+read `captioned.untranslated` and `captioned.tight` before showing it. If the copy cannot
+be made, the silent reel is kept and `captionWarning` says why. Keep every MP4 local.
+Follow [the edit rounds](../../_shared/production-workflow.md#edit-from-the-blender-film).
 
 Open the returned `reviewPage`. Each scene or part shows its contact sheet beside
 the video. Requested movies appear as individual moves or a reel.

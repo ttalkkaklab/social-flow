@@ -106,9 +106,21 @@ test('a local preview never supplies Video 1 or changes the video price', () => 
   assert.deepEqual(plan({previz}),plan({}));
   assert.throws(()=>plan({previz,referenceVideoPaths:[previz.clip]}),/previz_local_only/);
   const {assertGenerationMedia}=require('../../skills/_shared/video-selection.js');
-  const board={SB_DOC:{stagingAnimatics:{1:{parts:[{clip:'review.mp4',sha256:'partHash'}]}}}};
+  const board={SB_DOC:{stagingAnimatics:{1:{parts:[{clip:'review.mp4',sha256:'partHash'}],captioned:{clip:'subtitled.mp4',sha256:'captionHash'}}}}};
   assert.throws(()=>assertGenerationMedia(board,'/board',{video:'/board/review.mp4'}),/previz_local_only/);
   assert.throws(()=>assertGenerationMedia(board,'/board',{}, {'/board/copy.mp4':'partHash'}),/previz_local_only/);
+  assert.throws(()=>assertGenerationMedia(board,'/board',{}, {'/board/copy.mp4':'captionHash'}),/previz_local_only/);
+  // An earlier subtitled copy is no longer on the board, and its name still says what it is.
+  assert.throws(()=>assertGenerationMedia({},'/board',{video:'/board/animatic-x1/animatic.zh-Hans.mp4'}),/previz_local_only/);
+  assert.throws(()=>assertGenerationMedia({},'/board',{video:'/other/animatic.ko.mp4'}),/previz_local_only/);
+  assert.doesNotThrow(()=>assertGenerationMedia({},'/board',{video:'footage/animatic.interview.mov'}));
+  // A newer render replaced the board record. The reel folder still knows its renamed copies.
+  const rendered=mkdtempSync(join(tmpdir(),'sf-reels-'));
+  mkdirSync(join(rendered,'animatic-old'));
+  writeFileSync(join(rendered,'animatic-old/animatic.json'),JSON.stringify({sha256:'oldReel',captioned:['oldCaptions'],parts:[{clip:'part-1A.mp4',sha256:'oldPart'}]}));
+  for(const digest of ['oldReel','oldCaptions','oldPart'])
+    assert.throws(()=>assertGenerationMedia({},rendered,{}, {[join(rendered,'motion/s0001-cuboid.mp4')]:digest}),/previz_local_only/);
+  rmSync(rendered,{recursive:true,force:true});
   assert.throws(()=>assertGenerationMedia(board,'/board',{prompt:'Use Video 1, a 3D clay-model previz.'}),/previz_local_only/);
   assert.doesNotThrow(()=>assertGenerationMedia(board,'/board',{sourceVideoPath:'footage/animatic-interview.mp4'}));
   assert.equal(plan({previz}).tool,'seedance_img2video');

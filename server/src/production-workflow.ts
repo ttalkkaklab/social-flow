@@ -162,6 +162,8 @@ function authoringStatus(episode: string, state: State, board: object) {
     (!state.authoring || validatedRevisions.storyboard===boardRevision);
   return {tab, stage, nextTask, nextRole, validatedRevisions, storyRevision, boardRevision,
     ...(needsRead && {cutReview:current ? 'recorded' : 'required'}),
+    // A directed board whose approved story was edited since. The board may follow it; prompts and paid work wait for both reads.
+    revising:stage==='story' && !!(state.authoring?.story || state.authoring?.storyRead) && !!(board as Board).SCENES?.length,
     documentHashes:documentHashes as Record<string,string|null>, tracked:state.authoring !== undefined};
 }
 
@@ -259,6 +261,9 @@ export function requireCycleHandoff(episode:string, board?:object, requested?:()
   const {state,hash} = readState(episode);
   const narrative = cutChecks().narrativeBoard(dir,current,!!(state.authoring || state.legacyCutRead));
   const unified = shared('../../skills/storyboard/references/story-sequences.js').unified(current);
+  // A factual board has no cut review below, so its own check keeps paid work off a story that is being edited.
+  if (!narrative && state.authoring && authoringStatus(episode,state,current).revising)
+    throw Error('authoring_out_of_order: complete the story and storyboard reads before production');
   if (!policy && !narrative && !unified) return;
   const status = authoringStatus(episode,state,current);
   const files:Record<string,string|null> = {[stateFile(episode)]:hash};
@@ -329,7 +334,15 @@ function progress(episode: string, state: State, completedStage?: AuthoringStage
   const status = authoringStatus(episode, state, board);
   const packet = inspect && currentTransitions(path.join(episode,'storyboard'),board,inspect,status);
   const open = state.transitionIssues?.filter(i=>!i.resolution);
-  return { ...state, ...returns, promiseCoverage, authoringStatus: status, ...(inspect && {transitionPacket:packet ?? null}),
+  // The subtitled reel the owner is watching. A resumed session shows it and waits instead of directing again.
+  // current:false means the board, a translation or the set changed since, so render it again first.
+  const boardDir = path.join(episode,'storyboard');
+  const reel = status.tracked && status.stage !== 'prompts' &&
+    (board.SB_DOC?.stagingAnimatics?.board?.captioned as {clip?:string;language?:string}|undefined);
+  const previewReel = reel && reel.clip && fs.existsSync(path.join(boardDir,reel.clip)) && {path:path.join(boardDir,reel.clip),language:reel.language,
+    current:!!shared('../../skills/storyboard/references/location-assets.js').reviewAnimatics(board,boardDir)
+      .find((row:{scope:string})=>row.scope==='board')?.captioned};
+  return { ...state, ...returns, promiseCoverage, authoringStatus: status, ...(previewReel && {previewReel}), ...(inspect && {transitionPacket:packet ?? null}),
     ...(open?.length && {openConcerns:open.map(({id,stage,at})=>({id,stage,at}))}), next: state.active?.stage ?? STAGES.find(name => !done.has(name)) ?? 'done', episode };
 }
 export function manageWorkflow(raw: unknown) {
@@ -391,6 +404,9 @@ export function manageWorkflow(raw: unknown) {
         const cycles=shared('../../skills/storyboard/references/story-cycles.js').readCycles(dir,board,undefined,undefined,[read.id]);
         requireTiming(cycles.findings);
         checkRetake(dir,board,state,read,cycles);
+        // The board takes new shots while its story is being edited. One of those waits for both reads. Reads already saved stay valid.
+        if (status.revising && !state.authoring!.storyboardRead!.cutReview!.some(group=>group.shots.some(s=>s.id===read.id)))
+          throw Error('cut_review_scope: '+read.id+' joined after the last storyboard read. Complete the story and storyboard reads first.');
         for (const [file,value] of Object.entries(status.documentHashes)) sources[path.join(dir,file)]=value;
         sources[path.join(dir,'scenes.js')]=hash;
         state.shotReads={...state.shotReads,[read.id]:{...read,revision:status.boardRevision}};

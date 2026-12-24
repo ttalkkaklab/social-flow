@@ -21,13 +21,14 @@ const blockingSchema = z.object({
     axis: z.tuple([z.string().min(1), z.string().min(1)]).optional(),
 }).strict();
 export const locationSchema = z.object({
-    action: z.enum(['sites', 'select_study', 'review_site', 'upgrade_site', 'sheet_asset', 'sheet_assets', 'animatic', 'build', 'read', 'sheet', 'bind', 'render', 'previz', 'approve', 'references', 'camera', 'check', 'receipt', 'review', 'match']),
+    action: z.enum(['sites', 'select_study', 'review_site', 'upgrade_site', 'sheet_asset', 'sheet_assets', 'animatic', 'build', 'read', 'sheet', 'look', 'bind', 'render', 'previz', 'approve', 'references', 'camera', 'check', 'receipt', 'review', 'match']),
     basis: z.string().regex(/^[a-f0-9]{64}$/).optional(), reason: z.string().trim().min(1).optional(),
     sourceBlend: z.string().min(1).optional(), zoneId: z.string().min(1).optional(),
     route: z.array(z.string().min(1)).min(1).optional(),
     observations: z.record(z.string().min(1)).optional(), manifestSha256: z.string().regex(/^[a-f0-9]{64}$/).optional(),
     assetRoot: z.string().min(1).optional(), asset: sheetAssetSchema.optional(), staging: stagingSchema.optional(),
     sceneNo: z.number().int().positive().optional(), clips: z.enum(['none', 'moves', 'all']).optional(),
+    subtitleLanguage: z.string().regex(/^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/).optional(),
     renderer: z.enum(['blender', 'threejs']).optional(), locationId: z.string().min(1).optional(), view: z.enum(['front', 'back']).optional(),
     verdict: z.enum(['pass', 'warning', 'fail']).optional(),
     provider: z.enum(['host', 'api', 'blender']).optional(), callId: z.string().optional(), referencePaths: z.array(z.string()).optional(),

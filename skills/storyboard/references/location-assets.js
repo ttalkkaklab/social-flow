@@ -5,6 +5,7 @@ const {execFileSync}=require('node:child_process');
 const sites=require('./whole-set.js');
 const siteIO={blender,load,write,assert,safe,fileHash};
 const sheets=require('./sheet-previz.js');
+const captions=require('./previz-captions.js');
 const layout=require('./screen-layout.js');
 const C=require('./location-contract.js'),G=require('./location-guide.js');
 const digest=v=>crypto.createHash('sha256').update(typeof v==='string'||Buffer.isBuffer(v)?v:JSON.stringify(v)).digest('hex');
@@ -774,6 +775,44 @@ function sheet({manifest,stateId,output,cameras={}}){
   write(path.join(tmp,'sheet.json'),result);fs.rmSync(out,{recursive:true,force:true});fs.renameSync(tmp,out);
   return {output:out,...result};
 }
+// Colour renders of the authored materials and lights, kept beside an immutable revision without changing it.
+// A set uses its registered cameras; a sheet prop or character is shown from the front, side, back and three-quarter.
+function look({manifest,stateId}){
+  if(!manifest)throw new Error('look needs a location.json or asset.json manifest');
+  const p=path.resolve(manifest),dir=path.dirname(p),asset=path.basename(p)==='asset.json'?read(p):undefined;
+  const m=asset?sheets.resolveAsset(p,asset.kind,asset.id,asset.version):load(p);
+  stateId=asset?'sheet':stateId??m.site?.openState??Object.keys(m.states)[0];
+  if(!asset&&!Object.hasOwn(m.states,stateId))throw new Error('unknown state');
+  if(!asset&&!m.assets.blend)throw new Error('location_blender_required: this set has no Blender master');
+  // safe() refuses a look folder that links outside the revision.
+  const out=safe(dir,'look/'+stateId),file=path.join(out,'look.json'),manifestSha256=fileHash(p),cameras=asset?assetCameras(m.bounds):m.cameras;
+  const done=()=>{const r=read(file);return {output:out,...r,frames:Object.fromEntries(Object.entries(r.frames).map(([k,f])=>[k,{...f,path:path.join(out,f.path)}]))};};
+  let r;try{r=read(file);}catch{/* No saved look, or a damaged one: render it. */}
+  if(r?.frames){
+    const whole=Object.keys(cameras).every(k=>{const f=r.frames?.[k],png=path.join(out,k+'.png');return f?.path===k+'.png'&&fs.existsSync(png)&&fileHash(png)===f.sha256;});
+    if(whole&&Object.keys(r.frames).length===Object.keys(cameras).length&&r.version===LOOK_VERSION&&r.manifestSha256===manifestSha256)return {...done(),reused:true};
+  }
+  fs.mkdirSync(path.dirname(out),{recursive:true});
+  const work=fs.mkdtempSync(path.join(path.dirname(out),'.rendering-')),tmp=path.join(work,'new');
+  try{
+    if(asset)blender({action:'asset_look',blend:m.source,cameras,output:tmp});
+    else blender({action:'render',look:true,manifest:m,blend:safe(dir,(m.assets.render||m.assets.blend).path),stateId,cameras,output:tmp});
+    const spatial=path.join(tmp,'spatial.json'),{reviewLight}=read(spatial);
+    fs.rmSync(spatial,{force:true});
+    write(path.join(tmp,'look.json'),{version:LOOK_VERSION,manifestSha256,stateId,reviewLight,
+      frames:Object.fromEntries(Object.keys(cameras).map(k=>[k,{path:k+'.png',sha256:fileHash(path.join(tmp,k+'.png'))}]))});
+    const old=path.join(work,'old');
+    if(fs.existsSync(out))fs.renameSync(out,old);
+    try{fs.renameSync(tmp,out);}catch(e){if(fs.existsSync(old))fs.renameSync(old,out);throw e;}
+  }finally{fs.rmSync(work,{recursive:true,force:true});}
+  return done();
+}
+const LOOK_VERSION=1;
+function assetCameras({min,max}){
+  const target=min.map((v,i)=>(v+max[i])/2),size=Math.max(.02,Math.hypot(...max.map((v,i)=>v-min[i]))),d=size*2.6;
+  const from=(x,y,z)=>{const n=Math.hypot(x,y,z);return {position:[target[0]+x/n*d,target[1]+y/n*d,target[2]+z/n*d],target,lensMm:70,width:1024,height:1024};};
+  return {front:from(0,-1,.12),side:from(1,0,.12),back:from(0,1,.12),'three-quarter':from(-.8,-1,.55)};
+}
 function openingProp(view,staging,models){
   const prop=staging.props.find(p=>p.id===view?.subjectId);
   if(!prop)return;
@@ -1331,6 +1370,9 @@ function angleFrames(p,m){
   return frames;
 }
 function preview(win,dir){return (win.SCENES||[]).flatMap((s,i)=>{if(!s.shot?.location)return [];try{return [{shotId:s.id,title:s.title||s.id,...plan(win,i,dir)}];}catch(e){return [{shotId:s.id,title:s.title||s.id,error:e.message}];}});}
+function captioned(win,dir,reel){
+  try{const saved=captions.current(win,dir,reel);return saved?{captioned:{clip:saved.clip,language:saved.language}}:{};}catch{return {};}
+}
 function reviewAnimatics(win,dir,sceneNo,stillsOnly=false,shotId){
   const items=[];
   for(const [scope,reel] of Object.entries(win?.SB_DOC?.stagingAnimatics||{})){
@@ -1356,7 +1398,7 @@ function reviewAnimatics(win,dir,sceneNo,stillsOnly=false,shotId){
           const start=frame/reel.fps;frame+=frames;
           return {id:s.id,start,end:frame/reel.fps};
         });
-        items.push({scope,...(reel.clip?{clip:reel.clip}:{}),...(reel.sheets?{sheets:reel.sheets.map(({ids,path})=>({ids,path}))}:{}),opening:shots[0].s.id,ranges});
+        items.push({scope,...(reel.clip?{clip:reel.clip}:{}),...(!stillsOnly&&captioned(win,dir,reel)),...(reel.sheets?{sheets:reel.sheets.map(({ids,path})=>({ids,path}))}:{}),opening:shots[0].s.id,ranges});
       }
     }catch{ /* A review export can still open older boards with missing or changed sheet assets. */ }
   }
@@ -1426,6 +1468,24 @@ function upgradeSite(win,dir,{manifest,manifestSha256,patch={}}){
   return {site:m.id,revision:m.revision,shots:ids,next:'Review zone panels and restage the affected shots before images.'};
 }
 function saveBoard(p,win){win={...win,SCENES:require('./render-routing.js').sceneRenderShots(win,true)};const content=Object.entries(win).filter(([k])=>/^[A-Z][A-Z0-9_]*$/.test(k)).map(([k,v])=>'window.'+k+' = '+JSON.stringify(v,null,2)+';').join('\n');const tmp=p+'.'+process.pid+'.tmp';fs.writeFileSync(tmp,content+'\n');fs.renameSync(tmp,p);}
+// The language asked for now, then the saved review language, then the one this board was last captioned in.
+async function captionReel(win,dir,args,result,lastLanguage){
+  const reels=win.SB_DOC.stagingAnimatics,scope=args.shotId??(args.sceneNo===undefined?'board':String(args.sceneNo));
+  try{
+    const saved=savedReviewLanguages(dir);
+    const language=args.subtitleLanguage??saved.find(l=>!captions.sameLanguage(l,win.STORY?.language))??lastLanguage??saved[0];
+    const {record,report}=await captions.write(win,dir,reels[scope],language);
+    reels[scope].captioned=record;
+    // The reel folder keeps the digest after a later render replaces the board record.
+    const log=path.join(path.dirname(result.clip),'animatic.json'),kept=read(log);
+    write(log,{...kept,captioned:[...new Set([...(kept.captioned||[]),record.sha256])]});
+    result.captioned=report;
+  }catch(e){result.captionWarning='The clean reel is ready; its subtitled copy failed and can be retried with the same call: '+e.message;}
+}
+// The review list may open with the story's own language; the owner reads the first one that differs.
+function savedReviewLanguages(dir){
+  try{return require('../../_shared/project-settings.js').requireReadyProject(path.resolve(dir)).config.languages?.review??[];}catch{return [];}
+}
 async function run(args,buildProxy){
   const {action}=args;
   if(action==='sheet_asset')return sheets.register(args,buildProxy,blender);
@@ -1437,10 +1497,14 @@ async function run(args,buildProxy){
     if(spec?.schemaVersion!==2)throw Error('whole_set_required: build a v2 site with sourceBlend, or read an existing legacy revision');
     return build({...args,spec});
   }
+  if(action==='look')return look(args);
   if(action==='sheet')return sheet(args);
   if(action==='read')return load(args.manifest);
   const p=path.resolve(args.board),dir=path.dirname(p),initialHash=fileHash(p),win=readBoard(p),index=win.SCENES.findIndex(s=>s.id===args.shotId);
   if(['sites','select_study','bind','render','previz','approve','references','receipt','review'].includes(action)&&index<0)throw new Error('unknown shot id');
+  // Rendering replaces the reel record, so read its language first.
+  const {board:whole,...parts}=win.SB_DOC?.stagingAnimatics||{};
+  const lastLanguage=[whole,...Object.values(parts)].find(reel=>reel?.captioned?.language)?.captioned.language;
   let result;
   if(action==='sites')return studyOptions(win,index,dir);
   if(action==='select_study')result=selectStudy(win,index,dir,args);
@@ -1457,6 +1521,7 @@ async function run(args,buildProxy){
   else if(action==='match')return panelMatch(win,dir,args.locationId,args.view?[args.view]:undefined,args.zoneId);
   else if(action==='camera')result=applyCamera(win,typeof args.patch==='string'?read(args.patch):args.patch,dir);
   else throw new Error('unknown location action');
+  if(action==='animatic'&&result.clip)await captionReel(win,dir,args,result,lastLanguage);
   if(fileHash(p)!==initialHash)throw new Error('head_moved: storyboard changed during rendering; reread before retrying');
   saveBoard(p,win);
   if(action==='animatic'){
@@ -1470,5 +1535,5 @@ async function run(args,buildProxy){
   return result;
 }
 function detailFilename(topic,id){return digest([topic,id]).slice(0,24)+'.html';}
-module.exports={physical,hasStudyCandidate,legacySites,studyOptions,requireSites,portraitFit,renderEvidence,stageAnimatic,requireStoryboardPreviz,reviewAnimatics,detailFilename,panelMatch,screenPeople,screenPlacement,angleCameras,shotCamera,shotViewpoint,shotFrame,locationPrompt,digest,fileHash,load,build,sheet,sheetView,context,signature,plan,bind,render,previz,renderJob,approve,references,receipt,reviewResult,applyCamera,check,preview,run,saveBoard};
+module.exports={physical,hasStudyCandidate,legacySites,studyOptions,requireSites,portraitFit,renderEvidence,stageAnimatic,requireStoryboardPreviz,reviewAnimatics,detailFilename,panelMatch,screenPeople,screenPlacement,angleCameras,look,shotCamera,shotViewpoint,shotFrame,locationPrompt,digest,fileHash,load,build,sheet,sheetView,context,signature,plan,bind,render,previz,renderJob,approve,references,receipt,reviewResult,applyCamera,check,preview,run,saveBoard};
 if(require.main===module)run(read(process.argv[2])).then(r=>console.log(JSON.stringify(r,null,2))).catch(e=>{console.error(e.message);process.exitCode=1;});

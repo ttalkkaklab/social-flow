@@ -424,7 +424,7 @@ function reviewPartClips(win,dir,reels,check,render=false) {
       const dest=path.resolve(dir,clip),sum=dest+'.sha256';
       const current=fs.existsSync(dest) && fs.existsSync(sum) && fs.readFileSync(sum,'utf8').trim()===sha(dest);
       if(!current){
-        if(check && record.parts?.some(p=>p.clip===clip))throw new Error('Request local playback again to rebuild '+clip);
+        if(check && record.parts?.some(p=>p.clip===clip))throw new Error('Render the animatic again to rebuild '+clip);
         if(!render)return {ids,still:sources[0].start.path,moves:shots.map((s,i)=>({id:s.id,clip:sources[i].clip}))};
         const temp=fs.mkdtempSync(path.join(path.dirname(dest),'.part-'));
         try{
@@ -480,7 +480,6 @@ function assemble(win, dir, args, render) {
       fs.unlinkSync(concat);
       report.sha256=sha(report.clip);
     }
-    fs.writeFileSync(path.join(output,'animatic.json'),JSON.stringify(report,null,2)+'\n');
     win.SB_DOC??={};
     win.SB_DOC.stagingAnimatics={...win.SB_DOC.stagingAnimatics,[scope]:{
       ...(report.clip?{clip:path.relative(dir,report.clip),sha256:report.sha256}:{}),sheets,
@@ -491,7 +490,9 @@ function assemble(win, dir, args, render) {
       const [review]=reviewPartClips(win,dir,[{scope,...record}],false,true);
       record.parts=review.parts.filter(p=>p.clip).map(({clip})=>({clip,sha256:sha(path.resolve(dir,clip))}));
     }
+    // The next render replaces the board record, so the folder keeps every movie digest.
+    fs.writeFileSync(path.join(output,'animatic.json'),JSON.stringify({...report,parts:win.SB_DOC.stagingAnimatics[scope].parts},null,2)+'\n');
     return report;
   } catch(e) { fs.rmSync(output,{recursive:true,force:true}); throw e; }
 }
-module.exports={singleShot,register,catalog,bindStaging,sources,checkCamera,cameraMoving,clipMode,assemble,framePlan,partIds,needsStaging,reviewPartClips};
+module.exports={singleShot,resolveAsset,register,catalog,bindStaging,sources,checkCamera,cameraMoving,clipMode,assemble,framePlan,partIds,needsStaging,reviewPartClips};

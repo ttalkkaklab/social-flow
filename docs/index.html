@@ -294,7 +294,17 @@ OPENAI_API_KEY=
 </article>
 <article id="making-an-episode"><h1>Making an episode</h1>
 <p>This walkthrough continues <a href="#getting-started">Window Light</a>. Use the same channel (<code>field-notes</code>) and episode (<code>window-light</code>) to resume. Both hosts accept the requests in plain language. The slash commands are for Claude Code.</p>
-<p>Plan the whole episode first. Once you have a storyboard, <a href="#making-an-episode-review-one-sequence-at-a-time">review one sequence at a time</a>.</p>
+<p>A new episode goes through seven steps.</p>
+<ol>
+<li>Write the story.</li>
+<li>Direct the storyboard.</li>
+<li>Build the sets and props in Blender, as close to the real thing as possible.</li>
+<li>Render the whole board as a Blender film with subtitles in your language.</li>
+<li>Watch the film and edit. <a href="#making-an-episode-watch-the-blender-film">Watch the Blender film</a></li>
+<li>Check real pictures of the outfits, props and backgrounds.</li>
+<li>Generate the video.</li>
+</ol>
+<p>Steps 1 to 5 use no paid video. For pictures and takes you can <a href="#making-an-episode-review-one-sequence-at-a-time">review one sequence at a time</a>.</p>
 <h2 id="making-an-episode-from-synopsis-to-story">From synopsis to story</h2>
 <p>If you want options before committing to the first idea, ask for three different endings or three entirely different stories.</p>
 <blockquote>
@@ -311,10 +321,17 @@ OPENAI_API_KEY=
 <li><strong>Check the cast.</strong> Each visible performer needs an identity and face, front and back panels. A voice-only role needs an identity. Approve any spending on missing sheets first. On a bound channel, <a href="https://github.com/ttalkkaklab/social-flow/blob/main/skills/_shared/flow-voice.md">sync every sample from Flow</a>. Elsewhere use ElevenLabs <code>eleven_v4</code> for the first sample. Keep existing voice choices. <a href="https://github.com/ttalkkaklab/social-flow/blob/main/skills/channel/SKILL.md">Character setup</a></li>
 <li><strong>Follow the <a href="#making-an-episode-from-story-cycles-to-sequences">sequences</a>.</strong> Find the shot that explains why the potter changes course. Does the result of that choice lead naturally to the next sequence? <a href="https://github.com/ttalkkaklab/social-flow/blob/main/skills/storyboard/references/storyboard-design.md">Sequence design</a></li>
 <li><strong>Read the camera plan.</strong> Each shot records what the viewer should feel (<code>feel</code>) and learn (<code>info</code>). Use both to judge shot size, movement and depth of field. Keep the hand and rim visible together until the glare clears. A close-up can then reveal the glaze. Check the local Blender preview for the actual camera positions and movement.</li>
-<li><strong>Open the board.</strong> Open <code>data/field-notes/episodes/window-light/storyboard/storyboard.html</code> with its sibling files in place. Follow a sequence to its shots. Check the order, framing, speech and sound. Ask for a correction by shot ID. A storyboard request ends at the board, preview and review page.</li>
+<li><strong>Open the board.</strong> Open <code>data/field-notes/episodes/window-light/storyboard/storyboard.html</code> with its sibling files in place. Follow a sequence to its shots. Check the order, framing, speech and sound. Ask for a correction by shot ID. A storyboard request ends at the board, the subtitled Blender film and the review page.</li>
 </ol>
 <p>New generated boards use shot-video version 2. A scene describes a place, time and event. A shot holds one continuous camera run up to 14 seconds, including replies or a reframe that stays in the same view. The opening image and ordered guides show what changes. A story sequence can span several shots. Model calls follow the saved shot or group boundaries.</p>
 <p>To check a term, try <code>/social-flow:glossary match cut</code>. For a single prompt, ask <code>/social-flow:prompt field-notes window-light — Draft the first shot’s video prompt only.</code> The shot composition preview (<code>shot_composition_preview</code>) helps the director check how the action fits in one camera run before committing the shots.</p>
+<h2 id="making-an-episode-watch-the-blender-film">Watch the Blender film</h2>
+<p>The film plays every shot in order with plain mannequins and grey sets. A band under the picture shows the shot number, the speaker and the line in your language. A shot without a line shows what happens in it. The film has no sound.</p>
+<p>Look at shot size, composition, camera movement and whether you can follow what happens. Then say what to change by shot number.</p>
+<blockquote>
+<p>In s0019 the line comes too late. Move it before she turns around. Add a shot of the phone lighting up after s0021, and hold s0024 a little longer.</p>
+</blockquote>
+<p>The assistant changes the story and the board, then renders the film again. Shots that did not change keep their frames. If a moment confuses you, ask for a line or an action that explains it. When the film works, say so. Next you see real pictures of the outfits, props and backgrounds before any shot image or video is made.</p>
 <h2 id="making-an-episode-from-story-cycles-to-sequences">From story cycles to sequences</h2>
 <p>Starting with 0.136.12, one sequence corresponds to one former <strong>story cycle</strong>. Its edited length is 30–80 seconds inclusive on every channel. Plan and review the <strong>goal → attempt → discovery → judgment → choice → consequence</strong> together in one sequence. Several steps can share a shot.</p>
 <p>For example, the potter wants to show the glaze and tilts the cup. The glare stays. A glance at the window tells us the potter has spotted softer light. Moving the cup there reveals the glaze. That whole turn is one sequence, even if you cut to a close-up for the reveal.</p>
@@ -328,7 +345,7 @@ OPENAI_API_KEY=
 <blockquote>
 <p>In sequence 1, show the reflection moving across the glaze as the potter tilts the cup. Let the potter notice the softer light by the window before moving. Show me the revised shots first.</p>
 </blockquote>
-<p><strong>Review the pictures.</strong> After approving the board, prepare the background and prop sheets. Reuse them across sequences. For <a href="#shot-production-google-flow">Google Flow</a>, register everyone who appears on screen in the episode before starting any shot work.</p>
+<p><strong>Review the pictures.</strong> After accepting the Blender film, check the background, prop and outfit pictures. Reuse them across sequences. For <a href="#shot-production-google-flow">Google Flow</a>, register everyone who appears on screen in the episode before starting any shot work.</p>
 <blockquote>
 <p>Show me the studio from both directions and the cup's prop sheet. Then generate only this sequence's shot images. Check which hand holds the cup, where the handle points and which side the light comes from. Stop before video.</p>
 </blockquote>
@@ -353,6 +370,7 @@ OPENAI_API_KEY=
 <p>Let the room sound play alone until the cup moves. Bring in one quiet phrase, carry it across the close-up and stop when the potter sets the cup down. Show me the plan first.</p>
 </blockquote>
 <p>Use <code>story_music</code> to follow the viewer's changing expectations across shots. Keep silence or reuse an existing recording where it fits. For new music, review the passage and its turns in <code>music_plan</code>, then confirm the same inputs before requesting a recording from the connected ACE Music service. If the service is unavailable, leave the cue pending.</p>
+<p>Once the takes are joined, name the film you watched (<code>film</code>, its receipt) in both tools, so lengths and anchors come from that cut. Ask for a <code>style</code> that belongs to this episode, and for <code>lyrics</code> where a passage needs words.</p>
 <p>Audition the selected excerpt against the cut without music, including an excerpt starting at zero. Keep its song ID, relative file and SHA-256 with the cue. Recheck the planned entry and exit against the selected takes and the rendered edit. <a href="https://github.com/ttalkkaklab/social-flow/blob/main/skills/_shared/music-routing.md">Music workflow</a></p>
 <h2 id="making-an-episode-continue-a-series">Continue a series</h2>
 <p>Before writing a sequel, ask “Which characters saw the cracked cup before the potter wrapped it?” A close-up shown only to the audience gives the assistant no reason to make another character mention the crack.</p>

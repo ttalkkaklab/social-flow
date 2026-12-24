@@ -153,8 +153,8 @@ Evidence and its limits: [opening hooks study](https://github.com/ttalkkaklab/so
 Each new or substantially rewritten synopsis candidate and board carries one
 [primary hook type](../../skills/storyboard/references/opening-hook-types.json). Carry the selected
 scenario's ID into the board. A direct board chooses its type on the first sequence.
-After authoring each synopsis and again after completing the text storyboard, give the
-audience's first three seconds to three independent host readers. Revise an above-ceiling
+After authoring each synopsis and again on the board once its Blender film and real looks
+are settled, give the audience's first three seconds to three independent host readers. Revise an above-ceiling
 opening, with at most five revision rounds shared by both stages and all candidates.
 Report the best valid version, its evidence and unresolved findings when the allowance
 runs out. Follow the [opening review](../../skills/storyboard/references/opening-review.md)

@@ -71,7 +71,7 @@ For dialogue images, apply [dialogue coverage](../storyboard/references/dialogue
 In an over-the-shoulder shot, keep the speaking face readable beyond the silent listener. In a two-shot, stage one person speaking and the other reacting. Inspect the actual image, including portrait crops, before
 handing it to video prompting. Correct the plan first if the intended coverage cannot fit.
 
-Step 6 of [the production order](../_shared/production-workflow.md) (user directive
+Step 7 (item 6 of the tool order) in [the production order](../_shared/production-workflow.md) (user directive
 2026-10-31): after every shot has its icon attributes and the props and backgrounds exist,
 compose the shot pictures with `shot_image`. On gateway MiniMax H3 boards without `shotVideoVersion`, use the existing opening or compose it with `role:"scene_start"`, including silent cast as `bystanders`. H3 receives that picture as an untimed composition. An opening without bystanders can also use `role:"shot_reference"`. Attach `role:"shot_reference"` to each later card, including the last. A single-shot H3 scene uses its opening picture. A directed camera move can also use its marked waypoints and landing. Check the saved board version before applying any provider instructions. On generated shot-video calls use the shot opening and one-based `guideFrame` for each later state, including a landing. Skip the legacy scene endpoint instructions below even if the provider accepts endpoints. Keep the project’s approved image route for every guide. Outside Codex, readable signs and tickets use GPT Image 2. Check actual lettering at native scale. If the chosen route cannot deliver the text, report it before changing providers.
 
