@@ -147076,7 +147076,7 @@ async function flowSession(raw, drive = runEgo) {
       const target = voiceRoster(files3, win, required2, binding).find((v) => v.owner === input2.owner);
       check2(target && target.revision === input2.revision, "voice_revision_changed");
       check2(required2.every((c) => c.registered), "character_registration_required");
-      check2(!occupied && !jobs.some((j) => j.phase === "draft" && j.source.spaceId === input2.spaceId && j.proof.expiresAt > Date.now()), "voice_space_busy");
+      check2(!occupied && !await (0, import_proper_lockfile4.check)(path46.join(root, "batch-" + input2.spaceId), { realpath: false, stale: 24e4, lockfilePath: path46.join(root, "batch-" + input2.spaceId + ".guard") }) && !jobs.some((j) => j.phase === "draft" && j.source.spaceId === input2.spaceId && j.proof.expiresAt > Date.now()), "voice_space_busy");
       const { voice, owner } = input2;
       if (voice.operation !== "inspect") check2(!pending2.some((j) => j.signedPlan ? voice.operation !== "sync" && ["dispatching", "processing"].includes(j.phase) && j.signedPlan.plan.voiceLinks.some((v) => v.owner === owner && v.characterId === target.characterId && (voice.operation === "create" || v.id !== voice.flowAudioId)) : j.speakers?.includes(owner) || j.source.voiceDirections?.some((v) => v.speaker === owner)), "voice_pending_request");
       return await syncFlowVoice(files3, binding, target, input2.voice, root, (body) => call3("voice", body));

@@ -6,7 +6,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { episodePin, syncFlowVoice, voiceRequest, voiceRoster } from './flow-voice.js';
 import { assetCoverage } from './asset-coverage.js';
-import { lock } from 'proper-lockfile';
+import { check as isHeld, lock } from 'proper-lockfile';
 import { z } from 'zod';
 import { createRequire } from 'node:module';
 import { previousAttempts } from './video-routing.js';
@@ -980,7 +980,7 @@ export async function flowSession(raw:unknown,drive:Driver=runEgo) {
       const target=voiceRoster(files,win,required,binding).find(v=>v.owner===input.owner);
       check(target && target.revision===input.revision,'voice_revision_changed');
       check(required.every(c=>c.registered),'character_registration_required');
-      check(!occupied &&
+      check(!occupied && !await isHeld(path.join(root,'batch-'+input.spaceId),{realpath:false,stale:240000,lockfilePath:path.join(root,'batch-'+input.spaceId+'.guard')}) &&
         !jobs.some(j=>j.phase==='draft' && j.source.spaceId===input.spaceId && j.proof.expiresAt>Date.now()),'voice_space_busy');
       const {voice,owner}=input;
       // A signed request keeps its own plan, so new local pins cannot strand its result. An older one is

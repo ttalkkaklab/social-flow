@@ -303,13 +303,11 @@ export function editorBoundary(guard) {
     const buttons=[...document.querySelectorAll('button[aria-label="생성 시작"]:not(:disabled)')];
     const accounts=[...document.querySelectorAll('a[aria-label*="@"]')].filter(a=>a.getClientRects().length && a.ariaLabel.includes('Google'));
     const prices=[...document.body.innerText.matchAll(/생성 시\s*([\d,]+)\s*크레딧/g)];
-    const tiles=[...document.querySelectorAll('flow-grid-tile-container')].map(t=>
-      [t.ariaLabel,t.querySelector('[data-media-id]')?.dataset.mediaId,t.querySelector('flow-pending-tile')!==null]);
     const chosen=[...document.querySelectorAll('button[role=radio][aria-checked=true]')].map(e=>e.innerText.split('\n'));
     const model=document.querySelector('button[aria-label="모델 제품군 선택"]')?.innerText.split('\n')[0].trim() ||
       (guard.model==='source-video'?'source-video':null);
     if(model!==guard.model || JSON.stringify(chosen)!==JSON.stringify(guard.chosen)) return false;
-    const revision=JSON.stringify([state,tiles,chosen,model,
+    const revision=JSON.stringify([state,chosen,model,
       [...document.querySelectorAll('button.chip-container img')].map(i=>i.src)]);
     if(buttons.length!==1 || accounts.length!==1 || !document.hasFocus() || document.hidden ||
        location.origin!=='https://flow.google.com' || location.pathname.replace(/\/$/,'')!=='/project/'+project ||
@@ -514,7 +512,8 @@ export async function prepareEditor(page,job,edit) {
   }
   const tiles=await grid(page);
   await checkProjectCast(page,job,tiles);
-  const before=tiles.map(t=>t.id);
+  // A tile still in progress changes its title or ID when it finishes.
+  const before=tiles.map(t=>t.id && (t.type==='pending' || t.progress) ? sha('pending/') : t.id);
   check(before.every(id=>key.test(id)||/^[a-f0-9]{64}$/.test(id)),'busy_project');
   const {motionThumbnail,...editorState}=draft;
   return {...(job.protectedAction || (job.action==='generate' && (job.characters?.length || job.voiceLinks?.length))?{editor:editorState,model:quote.model,chosen:quote.chosen}:{}),credits:quote.credits,before,readback:sha(JSON.stringify({quote,draft,...(job.voiceLinks?.length?{voiceLinks:job.voiceLinks}:{})}))};
@@ -625,18 +624,37 @@ export function insertedTile(before,current) {
   return positions.length===1?positions[0]:-1;
 }
 
-export function sharedCandidates(before,current) {
-  // Old titles are not stable IDs. Refuse missing baselines and extra
-  // occurrences of old titles instead of opening a previous take.
-  const counts=new Map();
+// Rows that joined the gallery after `before`. The page keeps a limited number of rows, so new
+// tiles push the last ones out. A pending tile gets its real identity when it finishes.
+function addedRows(before,current) {
   const pending=sha('pending/');
-  for(const id of before)if(id!==pending)counts.set(id,(counts.get(id)??0)+1);
-  const indices=[];
-  for(const [i,row] of current.entries()) {
-    if(counts.has(row.id))counts.set(row.id,counts.get(row.id)-1);
-    else if(row.type==='video' && row.id && !row.progress)indices.push(i);
+  const known=before.filter(id=>id!==pending);
+  if(!known.length)return current.map((_,i)=>i);
+  // Usually the old rows only moved down together. Position then also tells two equal titles apart.
+  const starts=current.map((_,start)=>start).filter(start=>{
+    const rows=before.slice(0,current.length-start);
+    return rows.filter(id=>id!==pending).length>=Math.min(3,known.length) &&
+      rows.every((id,i)=>id===pending || current[start+i].id===id);
+  });
+  if(starts.length>1)return null;
+  if(starts.length)return current.slice(0,starts[0]).map((_,i)=>i);
+  // Otherwise something joined in between. Keep the old order and refuse a gap or a repeated title:
+  // titles are not stable IDs, and either could hide a previous take.
+  const kept=new Set();
+  let last=-1;
+  for(const id of known) {
+    const next=current.findIndex((row,i)=>i>last && row.id===id);
+    if(next<0)break;
+    kept.add(last=next);
   }
-  return [...counts.values()].some(n=>n!==0)?null:indices;
+  const rest=current.map((_,i)=>i).filter(i=>!kept.has(i));
+  if(!kept.size || rest.some(i=>known.includes(current[i].id)))return null;
+  // A row below the last earlier tile is older than the request.
+  return rest.filter(i=>i<last);
+}
+
+export function sharedCandidates(before,current) {
+  return addedRows(before,current)?.filter(i=>current[i].type==='video' && current[i].id && !current[i].progress) ?? null;
 }
 
 async function observe(page,job) {
@@ -674,7 +692,7 @@ async function observe(page,job) {
   if(match)return job.action==='download'?inspectTile(page,job,current,match.i):match.found;
   if(current.some(row=>row.type==='pending'||row.progress))return {state:'processing'};
   // Nothing is rendering and no new video is this one. A new failed tile is then the only trace left.
-  if(current.some(row=>row.type==='failed' && !job.approved.before.includes(row.id)))
+  if(addedRows(job.approved.before,current).some(i=>current[i].type==='failed'))
     return {state:'unknown',reason:'flow_rejected_check_refund'};
   if(mismatch)throw mismatch;
   return unknown;
