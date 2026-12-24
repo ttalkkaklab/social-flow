@@ -102735,7 +102735,7 @@ function transitionPacket(source4, revision3, board) {
   let previous;
   let between = [];
   for (const row2 of entries2) {
-    if (!row2.id || used.has(row2.id)) throw Error("transition_id: supply distinct event or shot IDs.");
+    if (!unitId.safeParse(row2.id).success || used.has(row2.id)) throw Error("transition_id: supply distinct event or shot IDs.");
     used.add(row2.id);
     const card = cards.get(row2.id);
     const quotes = row2.lostWindow ? [] : row2.cues.flatMap((c) => c.quote?.trim() && !c.unresolvedTiming && !c.unresolvedVisual && !c.ambiguousSpeech && !c.conflictingAction && (c.kind !== "visible state, order unspecified" || card?.moments?.some((m2) => m2.visible === c.quote && m2.readWindow)) ? [c.quote.trim()] : []);
@@ -102779,7 +102779,11 @@ function recordConcerns(packet, issues, readerId, findings, transitions2 = []) {
   for (const entry3 of entries2) {
     if (!anchors.has(entry3.at)) throw Error("transition_id: unknown event or shot " + entry3.at);
     if (!readerId.trim()) throw Error("transition_reader: identify the reader.");
-    if (issues.some((i2) => !i2.resolution && i2.stage === stage3 && i2.revision === revision3 && i2.readerId === readerId.trim() && i2.at === entry3.at && i2.verdict === entry3.verdict && i2.reason === entry3.reason && i2.transition?.from === entry3.transition?.from)) continue;
+    const existing = issues.find((i2) => !i2.resolution && i2.stage === stage3 && i2.revision === revision3 && i2.readerId === readerId.trim() && i2.at === entry3.at && i2.verdict === entry3.verdict && i2.reason === entry3.reason);
+    if (existing) {
+      if (entry3.transition) existing.transition ??= entry3.transition;
+      continue;
+    }
     issues.push({ ...entry3, id: randomUUID13(), readerId: readerId.trim(), stage: stage3, revision: revision3 });
   }
 }
@@ -102811,7 +102815,7 @@ function resolveConcerns(packet, issues, readerId, resolutions2 = []) {
     issue2.resolution = { ...r5, revision: revision3, readerId: readerId.trim() };
   }
 }
-var load4, cuts, text, finding, concernReadSchema, transitionSchema, resolutionSchema, reviewStamp, issueSchema;
+var load4, cuts, text, unitId, finding, concernReadSchema, transitionSchema, resolutionSchema, reviewStamp, issueSchema;
 var init_transition_review = __esm({
   "src/transition-review.ts"() {
     "use strict";
@@ -102819,8 +102823,9 @@ var init_transition_review = __esm({
     load4 = nodeModule3.createRequire(import.meta.url);
     cuts = () => load4("../../skills/storyboard/references/cut-review.js");
     text = external_exports.string().trim().min(1);
+    unitId = external_exports.string().regex(/\S/);
     finding = external_exports.object({
-      at: text,
+      at: unitId,
       verdict: external_exports.enum(["missing", "unclear"]),
       reason: text
     }).strict();
@@ -102829,8 +102834,8 @@ var init_transition_review = __esm({
       findings: external_exports.array(finding).min(1)
     }).strict();
     transitionSchema = external_exports.object({
-      from: text,
-      to: text,
+      from: unitId,
+      to: unitId,
       fromQuote: text.optional(),
       toQuote: text.optional(),
       bridgeQuote: text.optional(),
@@ -102840,7 +102845,7 @@ var init_transition_review = __esm({
     }).strict();
     resolutionSchema = external_exports.object({
       id: text,
-      at: text,
+      at: unitId,
       quote: text,
       reason: text,
       verdict: external_exports.enum(["repaired", "intentional", "rebutted"])

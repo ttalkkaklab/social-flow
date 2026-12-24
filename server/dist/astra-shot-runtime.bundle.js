@@ -59753,8 +59753,9 @@ var helper = resolve4(dirname4(fileURLToPath4(import.meta.url)), "../../skills/_
 import * as nodeModule4 from "node:module";
 var load17 = nodeModule4.createRequire(import.meta.url);
 var text3 = external_exports.string().trim().min(1);
+var unitId = external_exports.string().regex(/\S/);
 var finding = external_exports.object({
-  at: text3,
+  at: unitId,
   verdict: external_exports.enum(["missing", "unclear"]),
   reason: text3
 }).strict();
@@ -59763,8 +59764,8 @@ var concernReadSchema = external_exports.object({
   findings: external_exports.array(finding).min(1)
 }).strict();
 var transitionSchema = external_exports.object({
-  from: text3,
-  to: text3,
+  from: unitId,
+  to: unitId,
   fromQuote: text3.optional(),
   toQuote: text3.optional(),
   bridgeQuote: text3.optional(),
@@ -59774,7 +59775,7 @@ var transitionSchema = external_exports.object({
 }).strict();
 var resolutionSchema = external_exports.object({
   id: text3,
-  at: text3,
+  at: unitId,
   quote: text3,
   reason: text3,
   verdict: external_exports.enum(["repaired", "intentional", "rebutted"])

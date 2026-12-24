@@ -1,6 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {transitionPacket, checkTransitions, recordConcerns, resolveConcerns} from '../dist/transition-review.js';
+import {transitionPacket, checkTransitions, recordConcerns, resolveConcerns,
+  transitionSchema, concernReadSchema, resolutionSchema} from '../dist/transition-review.js';
 
 const action = (key,text) => ({key,kind:'action',text});
 const source = (events,kind='fiction') => ['```scenario-json',JSON.stringify({kind,beats:[{events}]}),'```'].join('\n');
@@ -25,6 +26,28 @@ test('unmarked actions still need both endpoints, including changes across a req
   assert.throws(()=>checkTransitions(packet,[a,{...b,toQuote:'The woman refuses to help.'}]),/transition_quote/);
   assert.throws(()=>checkTransitions(transitionPacket(source([first,request,third]),revision),[a,b]),/transition_coverage/);
   assert.equal(transitionPacket(source(events,'evidence'),revision),undefined);
+});
+
+test('a standalone concern and the same transition share one ID and preserve exact event keys', () => {
+  const a=action('first ', 'She rings.'), b=action(' second ', 'He opens the door.');
+  const packet=transitionPacket(source([a,b]),revision);
+  const reason='Did he hear the bell?', verdict='unclear';
+  const {readerId,findings}=concernReadSchema.parse({readerId:'reader',findings:[{at:b.key,reason,verdict}]});
+  const transition=transitionSchema.parse({from:a.key,to:b.key,reason,verdict});
+  for (const first of [true,false]) {
+    const issues=[];
+    const report=standalone=>recordConcerns(packet,issues,readerId,standalone?findings:[],standalone?[]:[transition]);
+    report(first);
+    const id=issues[0].id;
+    report(!first);
+    assert.equal(issues.length,1);
+    assert.equal(issues[0].id,id);
+    assert.deepEqual(issues[0].transition,transition);
+    resolveConcerns(packet,issues,'checker',[resolutionSchema.parse({id,at:b.key,quote:b.text,
+      reason:'His immediate response implies he heard her.',verdict:'intentional'})]);
+  }
+  checkTransitions(packet,[transitionSchema.parse({...transition,verdict:'linked',fromQuote:a.text,toQuote:b.text})]);
+  assert.throws(()=>transitionPacket(source([action('  ','She waits.')]),revision),/transition_id/);
 });
 
 test('a cut can be questioned using its opening, but only retained evidence can close the issue after a merge', () => {

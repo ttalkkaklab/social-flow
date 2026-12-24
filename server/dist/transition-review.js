@@ -4,19 +4,20 @@ import { z } from 'zod';
 const load = nodeModule.createRequire(import.meta.url);
 const cuts = () => load('../../skills/storyboard/references/cut-review.js');
 const text = z.string().trim().min(1);
+const unitId = z.string().regex(/\S/);
 const finding = z.object({
-    at: text, verdict: z.enum(['missing', 'unclear']), reason: text,
+    at: unitId, verdict: z.enum(['missing', 'unclear']), reason: text,
 }).strict();
 export const concernReadSchema = z.object({
     readerId: text, findings: z.array(finding).min(1),
 }).strict();
 export const transitionSchema = z.object({
-    from: text, to: text, fromQuote: text.optional(), toQuote: text.optional(),
+    from: unitId, to: unitId, fromQuote: text.optional(), toQuote: text.optional(),
     bridgeQuote: text.optional(), prediction: text.optional(), reason: text,
     verdict: z.enum(['linked', 'ellipsis', 'missing', 'unclear']),
 }).strict();
 export const resolutionSchema = z.object({
-    id: text, at: text, quote: text, reason: text, verdict: z.enum(['repaired', 'intentional', 'rebutted']),
+    id: text, at: unitId, quote: text, reason: text, verdict: z.enum(['repaired', 'intentional', 'rebutted']),
 }).strict();
 const reviewStamp = { readerId: text, revision: z.string().regex(/^[a-f0-9]{64}$/) };
 export const issueSchema = finding.extend({
@@ -37,7 +38,7 @@ export function transitionPacket(source, revision, board) {
     let previous;
     let between = [];
     for (const row of entries) {
-        if (!row.id || used.has(row.id))
+        if (!unitId.safeParse(row.id).success || used.has(row.id))
             throw Error('transition_id: supply distinct event or shot IDs.');
         used.add(row.id);
         const card = cards.get(row.id);
@@ -95,9 +96,14 @@ export function recordConcerns(packet, issues, readerId, findings, transitions =
             throw Error('transition_id: unknown event or shot ' + entry.at);
         if (!readerId.trim())
             throw Error('transition_reader: identify the reader.');
-        if (issues.some(i => !i.resolution && i.stage === stage && i.revision === revision && i.readerId === readerId.trim() &&
-            i.at === entry.at && i.verdict === entry.verdict && i.reason === entry.reason && i.transition?.from === entry.transition?.from))
+        const existing = issues.find(i => !i.resolution && i.stage === stage && i.revision === revision && i.readerId === readerId.trim() &&
+            i.at === entry.at && i.verdict === entry.verdict && i.reason === entry.reason);
+        // Each destination has one predecessor per revision. Keep the first report's ID on a full read.
+        if (existing) {
+            if (entry.transition)
+                existing.transition ??= entry.transition;
             continue;
+        }
         issues.push({ ...entry, id: randomUUID(), readerId: readerId.trim(), stage, revision });
     }
 }
