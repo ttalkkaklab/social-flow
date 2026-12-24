@@ -186,6 +186,7 @@ awk -v f="$SPEED" 'BEGIN{exit !(f >= 0.5 && f <= 3.0)}' \
 RATE_LO=${RATE_LO:-$(awk -v f="$SPEED" 'BEGIN{printf "%.2f", 3.2 / f}')}
 RATE_HI=${RATE_HI:-$(awk -v f="$SPEED" 'BEGIN{printf "%.2f", 6.2 / f}')}
 BGM_SEP=${BGM_SEP:-10}             # LU the bed sits under the measured speech loudness (see bgm-scoring.md)
+BGM_FRONT_SEP=${BGM_FRONT_SEP:-3}  # LU under the same reference for music in front: a sung or featured cue over shots without lines. Set by ear, not measured
 BGM_SEP_MIN=${BGM_SEP_MIN:-4}      # review warning below this separation; never an execution gate
 BGM_SEP_MAX=${BGM_SEP_MAX:-20}     # review warning when a timeline span rests further under the speech than this (our practice)
 BGM_LOOP_XF=${BGM_LOOP_XF:-2.0}    # crossfade when a cue is shorter than its span
@@ -309,6 +310,8 @@ say "── make-reels build v3 ($(basename "$WORKDIR"))"
 # The sound compiler's warnings — a scene with no music decision, a cue file with no generation
 # receipt in this episode — belong in the report, not only on the console.
 while IFS= read -r L; do say "⚠ $L"; WARN=1; done < <(node -e 'const fs=require("fs");const line=fs.readFileSync("sound-plan.out","utf8").trim().split("\n").pop();for(const w of JSON.parse(line||"{}").warnings||[])console.log(w)')
+# Its notes state a decision, such as a film scored dry on purpose. They are not warnings.
+while IFS= read -r L; do say "── $L"; done < <(node -e 'const fs=require("fs");const line=fs.readFileSync("sound-plan.out","utf8").trim().split("\n").pop();for(const w of JSON.parse(line||"{}").notes||[])console.log(w)')
 
 # Total reveal-state count per card — capture-reveals.sh records it while capturing. When present,
 # the build also checks "was the last state actually used" (a defect filenames alone can't show).
@@ -1322,11 +1325,12 @@ else
   case "$SPEECH_I" in ''|*[!0-9.+-]*) say "✗ cannot measure primary audio"; exit 1;; esac
 fi
 BED_I=$(awk -v s="$MIX_REFERENCE_I" -v d="$BGM_SEP" 'BEGIN{printf "%.2f", s-d}')
+FRONT_I=$(awk -v s="$MIX_REFERENCE_I" -v d="$BGM_FRONT_SEP" 'BEGIN{printf "%.2f", s-d}')
 
 if [ "$MUSIC_TIMELINE" = "1" ]; then
   # Picture editing is complete: anchors use actual frame counts, never draft lengths.
   #   Each span is measured against the speech before ducking; one past BGM_SEP_MAX is reported, never refused.
-  node "$HERE/music-timeline.js" music-timeline.json work/edit-timeline.tsv "$FPS" "$NT" "$BED_I" work/bed.wav "$MIX_REFERENCE_I" "$BGM_SEP_MAX" > work/music-timeline.log \
+  node "$HERE/music-timeline.js" music-timeline.json work/edit-timeline.tsv "$FPS" "$NT" "$BED_I" work/bed.wav "$MIX_REFERENCE_I" "$BGM_SEP_MAX" "$FRONT_I" > work/music-timeline.log \
     || { cat work/music-timeline.log; say "✗ the music timeline failed to render"; exit 1; }
   while IFS= read -r L; do say "$L"; case "$L" in "⚠"*) WARN=1;; esac; done < work/music-timeline.log
 elif [ "$IMPLICIT_BED" = silent ]; then
@@ -1562,7 +1566,20 @@ if [ -f work/scored-primary.wav ]; then
   SCORE_INDEX=2; [ -z "$AMBIN" ] || SCORE_INDEX=3
   VOICELEGS="[0:a]aformat=channel_layouts=stereo[vo_detect];[${SCORE_INDEX}:a]anull[vo_raw]"
 fi
-ffmpeg -y -v error -i work/narration.wav -i work/bed.wav $AMBIN $SCOREIN -filter_complex "
+# A joined film's sound is everything in the takes: steps, doors and room tone, not only lines. Keyed from all of it, the
+# music ducks under a loud shot nobody speaks in. So the key is the sound of the shots that have a spoken line, which
+# join-cut-videos writes beside the film. It still holds what else sounds in those shots. DUCK_KEY=whole keys from everything.
+KEYIN=""; KEYFILE=""; KEYPAD=""
+if [ -n "${JOINED:-}" ] && [ "${DUCK_KEY:-lines}" != whole ] && [ -f joined/key.wav ]; then
+  # The meter's gate stays open while its key has been digital silence since the first sample, which this key is until
+  # somebody speaks. The shift keeps the gate's detector above zero, 94 dB under its threshold.
+  KEYFILE=joined/key.wav; KEYIN="-i $KEYFILE"; KEYPAD=",apad,dcshift=0.000001"
+  KEY_INDEX=2; [ -z "$AMBIN" ] || KEY_INDEX=3; RAW_INDEX=0
+  if [ -n "$SCOREIN" ]; then RAW_INDEX=$SCORE_INDEX; KEY_INDEX=$((KEY_INDEX + 1)); fi
+  VOICELEGS="[${KEY_INDEX}:a]aformat=channel_layouts=stereo,apad[vo_detect];[${RAW_INDEX}:a]aformat=channel_layouts=stereo[vo_raw]"
+  say "── ducking key: the sound of the shots with a spoken line (DUCK_KEY=whole keys from all of the film's sound)"
+fi
+ffmpeg -y -v error -i work/narration.wav -i work/bed.wav $AMBIN $SCOREIN $KEYIN -filter_complex "
   $VOICELEGS;
   [vo_detect]${DUCKKEY}anull[vo_key];
   $AMBLEG
@@ -1606,7 +1623,7 @@ fi
 measure_i() {   # measure_i <file> [filter_complex-with-loudnorm] — integrated LUFS, or "" when unreadable
   local V
   if [ $# -gt 1 ]; then
-    V=$(ffmpeg -hide_banner -nostats -i "$1" -i work/narration.wav -filter_complex "$2" -f null - 2>&1 \
+    V=$(ffmpeg -hide_banner -nostats -i "$1" -i "${KEYFILE:-work/narration.wav}" -filter_complex "$2" -f null - 2>&1 \
       | tr -d ' \t"' | awk -F: '$1=="input_i"{gsub(/,/,"",$2); print $2}')
   else
     V=$(ffmpeg -hide_banner -nostats -i "$1" -af loudnorm=print_format=json -f null - 2>&1 \
@@ -1619,9 +1636,20 @@ if [ -n "${JOINED:-}" ]; then
 fi
 BED_D=$(measure_i work/bed-ducked.wav)
 BED_S=$(measure_i work/bed-ducked.wav \
-  "[1:a]aformat=channel_layouts=stereo[k];[0:a][k]sidechaingate=threshold=$DUCK_THRESHOLD:ratio=9000:range=0:attack=1:release=50,loudnorm=print_format=json")
+  "[1:a]aformat=channel_layouts=stereo${KEYPAD}[k];[0:a][k]sidechaingate=threshold=$DUCK_THRESHOLD:ratio=9000:range=0:attack=1:release=50,loudnorm=print_format=json")
 if [ "$BED_D" = "-inf" ] || [ "$SPEECH_I" = "-inf" ]; then
   say "── voice-to-bed separation not applicable: primary audio or ducked bed is silent"
+elif [ -n "$KEYFILE" ] && [ "$BED_S" = "-inf" ]; then
+  # No music while the key is over the ducking threshold. Either none plays in a spoken shot, or it plays under lines too
+  # quiet to open the ducker: the same gate at 80 dB under full scale tells the two apart.
+  BED_Q=$(measure_i work/bed-ducked.wav \
+    "[1:a]aformat=channel_layouts=stereo${KEYPAD}[k];[0:a][k]sidechaingate=threshold=0.0001:ratio=9000:range=0:attack=1:release=50,loudnorm=print_format=json")
+  if [ "$BED_Q" = "-inf" ]; then
+    say "── voice-to-bed separation not applicable: no music plays in a shot with a spoken line (ducked bed ${BED_D} LUFS across the whole timeline)"
+  else
+    say "⚠ music plays in shots with a spoken line (${BED_Q:-unread} LUFS there) whose sound never reaches the ducking threshold ($DUCK_THRESHOLD): the ducker does not fire — listen for masked lines, lower DUCK_THRESHOLD or the span's gain"
+    WARN=1
+  fi
 else
 [ -n "$BED_D" ] || { say "✗ cannot measure the ducked bed"; exit 1; }
 SEP=$(awk -v s="$SPEECH_I" -v b="$BED_D" 'BEGIN{printf "%.1f", s-b}')

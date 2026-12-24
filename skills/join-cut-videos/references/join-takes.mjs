@@ -36,6 +36,9 @@ const JOIN = ['picture', 'lead', 'tail', 'why', 'asked'];
 const PICTURE = {cut: [], dissolve: ['frames'], black: ['out', 'hold', 'in']};
 
 const readJson = file => JSON.parse(fs.readFileSync(file, 'utf8')), listDigest = list => createHash('sha256').update(JSON.stringify(list)).digest('hex');
+/** One name for a cut: what is seen and heard of it, without the notes, strips and unused takes of its list. An audition of music remembers the cut it was heard with. */
+const filmId = ({list, sources = {}}) => listDigest([list.fps, list.size, list.cuts.map(c => [c.shot, sources[c.file]?.sha256, c.in ?? 0, c.out ?? sources[c.file]?.frames, c.gainDb ?? 0,
+  c.join ? ['picture', 'frames', 'out', 'hold', 'in', 'lead', 'tail'].map(k => c.join[k] ?? null) : null])]);
 const ffmpeg = args => execFileSync('ffmpeg', ['-nostdin', '-v', 'error', '-y', ...args], {maxBuffer: 1 << 30});
 const whole = n => Number.isInteger(n) && n >= 0;
 const shortName = file => path.join(path.basename(path.dirname(file)), path.basename(file)).slice(-40);   // many folders hold an s0008.mp4
@@ -581,7 +584,8 @@ function look([file, out, range, by]) {
 
 // ---- render and deliver: the film ----
 
-function mixSound({rows, frames}, info, fps) {
+/** scale: the factor another mix of this film was lowered by, for a part of it that keeps the same level. */
+function mixSound({rows, frames}, info, fps, scale) {
   const samples = RATE / fps, total = Math.round(frames * samples), mix = new Float32Array(total * 2);
   for (const r of rows) {
     const sound = soundOf(r.file, info), from = Math.round(r.in * samples), n = Math.round(r.out * samples) - from, start = Math.round(r.at * samples);
@@ -596,10 +600,11 @@ function mixSound({rows, frames}, info, fps) {
     }
   }
   let peak = 0;
-  for (const v of mix) peak = Math.max(peak, Math.abs(v));
+  if (!scale) for (const v of mix) peak = Math.max(peak, Math.abs(v));
   const lowered = Math.max(0, 20 * Math.log10((peak + 1e-9) / PEAK));
-  if (lowered) for (let i = 0; i < mix.length; i++) mix[i] *= PEAK / peak;
-  return {mix, lowered};
+  scale ??= lowered ? PEAK / peak : 1;
+  if (scale !== 1) for (let i = 0; i < mix.length; i++) mix[i] *= scale;
+  return {mix, lowered, scale};
 }
 
 /** What was done at each join, for the receipt, and what in the sound somebody should look at. */
@@ -755,14 +760,29 @@ function render([listFile, out, ...options]) {
   summary(P, joins, film);
 }
 
-/** WORKDIR/joined belongs to one build. Prints the frame rate for the builder; its other files are cards.tsv, segs.tsv and joined/rows.json. */
-function deliver([listFile, workdir, size, storyboard]) {
-  const joined = path.join(workdir, 'joined'), film = openList(listFile, {storyboard, size}), {list, B, info, fps, rate, notes} = film, {SCENES} = B.win;
+/**
+ * The clock of a joined film for the music tools, as one line of JSON from its receipt. Every check of a delivery runs and nothing is rendered.
+ * own: the frames of a shot's first stretch. The rest of its row is a hold, a card, a cutaway or another stretch, which count to it.
+ */
+function filmClock([listFile, storyboard]) {
+  const film = openList(listFile, {storyboard}), {list, info, fps} = film, P = plan(list, info, fps, film.inside), rows = shotRows(P, deliverable(film));
+  console.log(JSON.stringify({fps, frames: P.frames, film: filmId(readJson(listFile)),
+    shots: rows.map(r => ({shotId: r.shot, start: r.start, frames: r.frames, own: r.out - r.in}))}));
+}
+
+/** What the builder cannot make a film of, said before anything is made or bought for it. Returns the board's cards. */
+function deliverable({B, fps, rate}) {
   if (RATE % fps) throw Error(`the builder needs whole samples in a frame, and ${rate} frames a second has none: write "fps": "24/1" or "30/1" in the list, render it under a new name and watch it`);
-  const P = plan(list, info, fps, film.inside), files = [...new Set(list.cuts.map(c => c.file))];
-  const cards = SCENES.map((s, card) => ({...s, card})).filter(s => s.type !== 'outro');
+  const cards = B.win.SCENES.map((s, card) => ({...s, card})).filter(s => s.type !== 'outro');
   const other = cards.find(s => s.type === 'broll' || s.visual?.slide || s.visual?.reuse || s.visual?.video?.groupPlan || s.sound?.audioSource !== 'video' && s.narration?.some(n => n.tts?.trim()));
   if (other) throw Error(`${other.id} is a slide, an inserted or an imported clip, or has a separately recorded voice; this board is still built card by card`);
+  return cards;
+}
+
+/** WORKDIR/joined belongs to one build. Prints the frame rate for the builder; its other files are cards.tsv, segs.tsv, joined/rows.json and joined/key.wav. */
+function deliver([listFile, workdir, size, storyboard]) {
+  const joined = path.join(workdir, 'joined'), film = openList(listFile, {storyboard, size}), {list, B, info, fps, rate, notes} = film, {SCENES} = B.win;
+  const cards = deliverable(film), P = plan(list, info, fps, film.inside), files = [...new Set(list.cuts.map(c => c.file))];
   const rows = shotRows(P, cards), last = P.cuts.at(-1), leaves = require('../../storyboard/references/structure-contract.js').sceneExitPlan(B.win).ending.transition;
   const end = ['dip', 'dip:white'].includes(leaves)                                            // as long as the builder's own; the outro comes out of it
     ? {frames: Math.round(Math.min(0.3 * fps, (last.out - last.in) / 4)), colour: leaves === 'dip' ? 'black' : 'white'} : undefined;
@@ -770,8 +790,12 @@ function deliver([listFile, workdir, size, storyboard]) {
   if (!fs.existsSync(joined)) for (const f of ['cards.tsv', 'segs.tsv'].map(f => path.join(workdir, f))) if (fs.existsSync(f)) fs.renameSync(f, `${f}.board`);
   fs.rmSync(joined, {recursive: true, force: true});
   fs.mkdirSync(joined, {recursive: true});
-  const {mix, lowered} = mixSound(P, info, fps), bytes = RATE / fps * 8;
+  const {mix, lowered, scale} = mixSound(P, info, fps), bytes = RATE / fps * 8;
   if (lowered) notes.push(`whole mix lowered ${lowered.toFixed(1)} dB so its peak stays at -1 dBFS`);
+  // The builder's ducker listens to this, not to the whole film: a rain or a crash in a shot nobody speaks in does not lower the music.
+  // ponytail: a shot with a line keys from its first frame to its last, and a shout the board does not list is not heard. A voice detector would narrow it; speech-span.js cannot tell a voice from a loud effect.
+  const spoken = new Set(cards.filter(s => s.narration?.some(n => n.tts?.trim())).map(s => s.id));
+  writeWav(path.join(joined, 'key.wav'), mixSound({rows: P.rows.filter(r => spoken.has(r.shot)), frames: P.frames}, info, fps, scale).mix);
   describeJoins(P, {...film, first: 1, mix, lowered});
   notes.push(...boardNotes(list, B, true));
   for (const r of rows) {                       // a cue keeps its distance from the first frame of the shot, whatever the list cut out of it or put into it
@@ -791,13 +815,13 @@ function deliver([listFile, workdir, size, storyboard]) {
   const lines = r => SCENES[r.card].narration?.length ? SCENES[r.card].narration : [{}];
   fs.writeFileSync(path.join(workdir, 'cards.tsv'), rows.map(r => `${r.card}\tjoined/n${r.card}.wav\t1\tnone\tsync=1\n`).join(''));
   fs.writeFileSync(path.join(workdir, 'segs.tsv'), rows.flatMap(r => lines(r).map((n, j) => `${r.card}\t${j}\t${r.file}\t${n.tts || ''}\t${n.sub ?? n.tts ?? ''}\n`)).join(''));
-  fs.writeFileSync(path.join(joined, 'rows.json'), JSON.stringify({fps, storyboard, rows, files}, null, 1));
+  fs.writeFileSync(path.join(joined, 'rows.json'), JSON.stringify({fps, storyboard, rows, files, film: filmId(readJson(listFile))}, null, 1));
   for (const n of notes) console.error(`join: ${n}`);
   console.log(fps);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(fs.realpathSync(process.argv[1])).href) {
-  const commands = {draft, pairs, look, render, deliver}, [name, ...args] = process.argv.slice(2);
+  const commands = {draft, pairs, look, render, deliver, clock: filmClock}, [name, ...args] = process.argv.slice(2);
   try {
     if (!commands[name]) throw Error(`use one of ${Object.keys(commands).join(', ')}`);
     await commands[name](args);

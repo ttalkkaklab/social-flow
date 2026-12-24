@@ -107,7 +107,8 @@ Instagram and TikTok publish nothing we could verify either.
   rendered to its span exactly (it used to get the extra 2 s and have them trimmed, so a cue
   generated to the span looped for them). A generated cue that comes up short is crossfaded
   onto itself at the boundary and the log says the exact span to regenerate at. The length to
-  ask for: scenes.js `duration` is not what the builder cuts — a card runs its trimmed TTS plus
+  ask for, once the takes are joined, is `lengths` from `music_plan` with the film's receipt as
+  `film`. Before that: scenes.js `duration` is not what the builder cuts — a card runs its trimmed TTS plus
   about a second of padding — so add up the trimmed TTS lengths of the shots the cue covers,
   about 1 s per shot for the padding, and `BGM_CUE_XF` (2 s) for the handover; round up.
 
@@ -258,9 +259,12 @@ prompt changes because transitions "can be a bit abrupt".
 cues that share their text and differ in weights move less at the crossfade than two written
 from scratch.
 
-For our purpose the prompt has one job beyond mood: **leave the voice its band**. "leaves space for
-a spoken voiceover, no melody in the vocal frequency range" is the established wording. The bed is
-instrumental so the narration stays clear. Reserve sung vocals for episodes where the song itself is the piece.
+For our purpose the prompt has one job beyond mood: **leave the voice its band**. A story cue's
+brief asks for that by itself where a span of the cue covers a spoken line; a legacy `prompt` cue
+writes "leaves space for a spoken voiceover, no melody in the vocal frequency range". A bed under
+lines is instrumental so they stay clear. A cue may be sung where the story needs words
+(`lyrics` on the cue): keep its span off spoken lines, where it plays in front at `BGM_FRONT_SEP`
+(3 LU under the reference, set by ear and not measured).
 
 ## 5. What did not survive
 

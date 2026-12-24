@@ -6739,11 +6739,12 @@ window.STORYBOARD_READY = (async function () {
   function cueRoles(cue) {
     var id = cue && cue.identity;
     if (!id) return "";
-    var ko = LANG === "ko", names = ko ? { underscore: "언더스코어", leitmotif: "라이트모티프", ostinato: "오스티나토", stinger: "스틴저" } : {};
+    var ko = LANG === "ko", names = ko ? { underscore: "언더스코어", leitmotif: "라이트모티프", ostinato: "오스티나토", feature: "전면 음악", stinger: "스틴저" } : {};
     var parts = (Array.isArray(id.roles) ? id.roles : []).map(function (role) {
       return (names[role] || role) + (role === "leitmotif" && id.motifSubject ? " (" + id.motifSubject + ")" : "");
     });
     if (id.worldSource) parts.push((ko ? "극 중 음원 · " : "In-scene source · ") + id.worldSource);
+    if (cue.lyrics) parts.push(ko ? "가사 있음" : "Sung");
     return parts.length ? '<small class="score-continuation">' + esc(parts.join(" · ")) + '</small>' : "";
   }
   function musicCard(items, scene, total) {
@@ -7560,7 +7561,12 @@ window.STORYBOARD_READY = (async function () {
      esc(STORY_V2 ? T.contentTiming : allRec ? T.rateAllRec : hasRec ? T.rateMixed : T.rateGen(FMT.sceneMax)) + "</td></tr>";
   var cueKeys = MUSIC ? Object.keys(MUSIC).filter(function (k) { return k !== "$mix" && k !== "$timeline"; }) : [];
   h += "<tr><th>" + esc(T.cMusic) + "</th><td>" + esc(T.musicBadge(MUSIC ? cueKeys.length : null, dropCount)) +
-     cueKeys.map(function (k) { return MUSIC[k] && MUSIC[k].reason ? "<br><code>" + esc(k) + "</code> " + esc(MUSIC[k].reason) : ""; }).join("") + "</td></tr>";
+     cueKeys.map(function (k) {
+       var cue = MUSIC[k] || {};
+       // A sung cue shows its words line by line: they are read here before anyone pays for the song.
+       return (cue.reason ? "<br><code>" + esc(k) + "</code> " + esc(cue.reason) : "") +
+         (cue.lyrics ? '<br><code>' + esc(k) + '</code> <small style="white-space:pre-line">' + esc(cue.lyrics) + '</small>' : "");
+     }).join("") + "</td></tr>";
   if (CLICHES) h += "<tr><th>" + esc(T.cliche.head) + "</th><td>" + esc(clicheStatus()) + "</td></tr>";
   h += "<tr><th>" + esc(T.cTheme) + "</th><td>" + ["accent", "accent2", "ink"].map(function (k) {
     return '<span class="swatch" style="background:' + esc(THEME[k]) + '"></span><code>' + esc(THEME[k]) + "</code>"; }).join(" &nbsp; ") +

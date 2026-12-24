@@ -122605,7 +122605,7 @@ __export(storyboard_exports, {
 import { isDeepStrictEqual as isDeepStrictEqual3 } from "node:util";
 import { createHash as createHash43, randomUUID as randomUUID18 } from "node:crypto";
 import { execFileSync as execFileSync33 } from "node:child_process";
-import { existsSync as existsSync43, mkdirSync as mkdirSync18, readFileSync as readFileSync54, renameSync as renameSync9, statSync as statSync33, unlinkSync as unlinkSync6, writeFileSync as writeFileSync21 } from "node:fs";
+import { existsSync as existsSync43, mkdirSync as mkdirSync18, readFileSync as readFileSync54, readdirSync as readdirSync7, renameSync as renameSync9, statSync as statSync33, unlinkSync as unlinkSync6, writeFileSync as writeFileSync21 } from "node:fs";
 import * as nodeModule6 from "node:module";
 import { basename as basename17, dirname as dirname11, isAbsolute as isAbsolute4, join as join21, relative as relative2, resolve as resolve12 } from "node:path";
 import { fileURLToPath as fileURLToPath11 } from "node:url";
@@ -125138,6 +125138,7 @@ function writeStoryMusic(args) {
   const edit2 = helper2.passageEdit(win, batch, args.spots);
   const evidence2 = loadFromHere2(join21(PLUGIN_ROOT, "skills/_shared/music-evidence.js"));
   const required2 = /* @__PURE__ */ new Set();
+  const film = args.film ? evidence2.filmClock(dirname11(file3), args.film) : null;
   if (args.auditions?.length && !batch) throw new Error("music_selection: use replacePassages with the current board digest");
   const st = win.STRUCTURE ?? emptyStructure(), shots = win.SCENES ?? [];
   const patchable = Array.isArray(st.sequences) && Array.isArray(st.scenes) && st.scenes.every((scene) => scene && typeof scene === "object") && st.sequences.every((q) => q && typeof q === "object" && Array.isArray(q.scenes));
@@ -125145,11 +125146,12 @@ function writeStoryMusic(args) {
     throw new Error("story_music: STRUCTURE.sequences and STRUCTURE.scenes are arrays of objects \u2014 this board was hand-edited into a shape the tools cannot patch; rewrite it with storyboard_apply `set`");
   const order = patchable ? st.sequences.flatMap((q) => q.scenes) : [];
   const music = { ...win.MUSIC && typeof win.MUSIC === "object" ? win.MUSIC : {} };
+  if (new Set((args.cues ?? []).map((cue) => cue.name)).size !== (args.cues ?? []).length) throw new Error("story_music: name each cue once in a call");
   for (const { name: name2, ...cue } of args.cues ?? []) {
     const prior = music[name2];
     if (prior?.recording) throw new Error("story_music: recorded cue is protected, reuse its name in a spot or define a new cue");
     if (cue.recording) {
-      if (!batch || cue.identity || cue.direction || cue.prompt || cue.reason)
+      if (!batch || cue.identity || cue.direction || cue.prompt || cue.reason || cue.lyrics)
         throw new Error("music_selection: attach only name and recording to a pending brief with replacePassages");
       required2.add(name2);
       helper2.selectedRecording(cue, dirname11(file3));
@@ -125162,7 +125164,7 @@ function writeStoryMusic(args) {
     }
     if (!cue.identity && !Object.hasOwn(music, name2))
       throw new Error("music_identity_required: name the musical roles of the new cue");
-    const { direction: _direction, prompt: _prompt, prompts: _prompts, asset: _asset, recording: _recording, ...kept } = music[name2] ?? {};
+    const { direction: _direction, prompt: _prompt, prompts: _prompts, asset: _asset, recording: _recording, lyrics: _lyrics, ...kept } = music[name2] ?? {};
     music[name2] = { ...kept, ...cue };
   }
   let scenes = patchable ? st.scenes.slice() : [];
@@ -125273,12 +125275,23 @@ function writeStoryMusic(args) {
       if (music[prior.cue]?.recording && timeline.some((s2) => s2.cue === prior.cue) && !timeline.some((s2) => s2.id === prior.id && s2.cue === prior.cue)) required2.add(prior.cue);
     }
     const candidate2 = { ...win, STRUCTURE: { ...st, scenes }, MUSIC: music };
+    const heard = (args.auditions ?? []).map((audition) => {
+      if (!film) {
+        if (!audition.clock) throw new Error("music_selection: give the clock of " + audition.spanId + ", or name the joined film");
+        return audition;
+      }
+      const rows2 = helper2.intentTrace(candidate2).passages.find((p) => p.id === audition.spanId)?.rows ?? [];
+      const clock = rows2.map(({ shotId }) => ({ shotId, durationSeconds: film.shots.get(shotId)?.durationSeconds ?? NaN }));
+      if (audition.clock && (audition.clock.length !== clock.length || audition.clock.some((row2, i2) => row2.shotId !== clock[i2].shotId || Math.abs(row2.durationSeconds - clock[i2].durationSeconds) > 1e-3)))
+        throw new Error("music_selection: the clock of " + audition.spanId + " differs from " + film.receipt + ", which has " + clock.map((row2) => row2.shotId + " " + row2.durationSeconds + " s").join(", "));
+      return { ...audition, clock, film: film.film };
+    });
     const musicEvidence = required2.size ? evidence2.selections(
       candidate2,
       dirname11(file3),
       projectMusic(dirname11(file3)).direction,
       required2,
-      args.auditions ?? [],
+      heard,
       readMusicMetadata
     ) : void 0;
     result2 = applyStoryboard({ path: args.path, expectedSha256: sha2564, draft: true, dryRun: false, structure: { ...st, scenes }, globals: { MUSIC: music } }, { musicEvidence, musicEdit: true });
@@ -125305,13 +125318,76 @@ function writeStoryMusic(args) {
       notes.push({ level: "warn", code: "leitmotif_once", where: `cue ${name2}`, what: `the leitmotif for ${motif.motifSubject} plays once \u2014 spot its return from the same recording where ${motif.motifSubject} comes back` });
   }
   const spanReadout = spotting.spanPlays(board);
-  const { trace: intentTrace } = evidence2.passageEvidence(board, dirname11(file3), project2.direction);
+  const earlier = !writing || args.cues?.some((cue) => cue.direction) ? earlierCues(dirname11(dirname11(file3))) : [];
+  const worded = (text8) => typeof text8 === "string" ? text8.normalize("NFKC").toLowerCase().replace(/\s+/g, " ").replace(/[.!?]+$/, "").trim() : "";
+  for (const [name2, cue] of cues2) {
+    const overLines = spanReadout.filter((play) => play.cue === name2 && play.underLines.length), direction2 = cue?.direction ?? {};
+    if (cue?.lyrics && overLines.length) notes.push({
+      level: "warn",
+      code: "song_over_lines",
+      where: `cue ${name2}`,
+      what: `sung, and ${overLines.map((play) => play.span).join(", ")} cover shots with spoken lines (${[...new Set(overLines.flatMap((play) => play.underLines.map((line2) => line2.split(" ")[0])))].join(", ")}): where they overlap the words compete \u2014 listen, move the entrance, or use bars without singing there`
+    });
+    if (!cue?.identity || cue.asset || cue.recording) continue;
+    const repeats = ["style", "instruments"].flatMap((key) => {
+      const text8 = worded(direction2[key]), others = text8 ? earlier.filter((c) => worded(c[key]) === text8).map((c) => `${c.episode}/${c.cue}`) : [];
+      return others.length ? [`${key} (${others.join(", ")})`] : [];
+    });
+    if (repeats.length) notes.push({
+      level: "warn",
+      code: "music_direction_repeats",
+      where: `cue ${name2}`,
+      what: `stands word for word on an earlier episode's cue: ${repeats.join("; ")} \u2014 choose it for this episode, unless that theme returns on purpose`
+    });
+  }
+  const { trace: intentTrace } = evidence2.passageEvidence(board, dirname11(file3), project2.direction, film?.film);
   for (const passage of intentTrace.passages) {
-    if (passage.selection === "unverified") notes.push({
+    if (passage.film === "changed") notes.push({
+      level: "warn",
+      code: "audition_other_cut",
+      where: passage.id,
+      what: `Auditioned against another cut than ${film.receipt}. Listen to these bars with this film and record the audition again.`
+    });
+    else if (passage.selection === "unverified") notes.push({
       level: "warn",
       where: passage.id,
       what: "Unverified selection. Recheck take timing, intent, source bars and mix before reuse."
     });
+  }
+  const seconds2 = (shotId) => film?.shots.get(shotId)?.exactSeconds ?? (board.SCENES ?? []).find((shot2) => shot2.id === shotId)?.duration;
+  for (const passage of film ? intentTrace.passages : []) {
+    const rows2 = passage.rows.map((row2) => ({ ...row2, ...film.shots.get(row2.shotId) }));
+    if (rows2.some((row2) => row2.durationSeconds === void 0)) continue;
+    passage.clock = rows2.map(({ shotId, durationSeconds }) => ({ shotId, durationSeconds }));
+    passage.filmSeconds = Number(rows2.reduce((sum, row2) => sum + (row2.to === "end" ? row2.exactSeconds : row2.to) - row2.from, 0).toFixed(3));
+    for (const row2 of rows2) for (const at2 of [row2.from, row2.to])
+      if (typeof at2 === "number" && at2 > row2.exactSeconds + 1e-9) notes.push({
+        level: "warn",
+        code: "anchor_outside_film",
+        where: passage.id,
+        what: `the anchor at ${at2} s in ${row2.shotId} is past the ${row2.durationSeconds} s that shot has in ${film.receipt} \u2014 the build refuses it`
+      });
+    const last = rows2[rows2.length - 1], after = Number((last.durationSeconds - last.ownSeconds).toFixed(3));
+    if (last.to === "end" && after >= 0.5) notes.push({
+      level: "warn",
+      code: "span_runs_past_shot",
+      where: passage.id,
+      what: `it ends with ${last.shotId}, whose ${last.durationSeconds} s in the film include ${after} s of a hold, a card, a cutaway or another stretch after its own picture \u2014 the music plays through them; end at ${last.ownSeconds} s to stop with the shot`
+    });
+  }
+  const undecided = new Set(report2.undecided);
+  const shotList = (board.SCENES ?? []).filter((shot2) => shot2.type !== "outro" && typeof shot2.id === "string");
+  const covered = new Set(spotting.spanRanges(board).flatMap(({ first, last }) => (board.SCENES ?? []).slice(first, last + 1).map((shot2) => shot2.id)));
+  const quiet = (shot2) => !covered.has(shot2.id) && !(Array.isArray(shot2.narration) && shot2.narration.some((line2) => typeof line2?.tts === "string" && line2.tts.trim()));
+  const withoutLines = [];
+  for (let i2 = 0; i2 < shotList.length; i2++) {
+    if (!quiet(shotList[i2])) continue;
+    let j = i2;
+    while (j + 1 < shotList.length && quiet(shotList[j + 1])) j++;
+    const run2 = shotList.slice(i2, j + 1), length2 = run2.reduce((sum, shot2) => sum + (seconds2(shot2.id) ?? 0), 0);
+    const sceneNos = [...new Set(run2.map((shot2) => shot2.scene).filter((no) => Number.isInteger(no)))];
+    if (length2 >= 5 && sceneNos.some((no) => undecided.has(no))) withoutLines.push({ from: run2[0].id, to: run2[run2.length - 1].id, seconds: Number(length2.toFixed(3)), scenes: sceneNos });
+    i2 = j;
   }
   return {
     ...result2,
@@ -125331,14 +125407,43 @@ function writeStoryMusic(args) {
         ...cue?.direction ? { direction: cue.direction } : {},
         ...cue?.recording ? { recording: cue.recording } : {},
         ...cue?.reason ? { reason: cue.reason } : {},
-        // The words music_plan hands to ACE for a cue still waiting for its recording: its roles, then its direction.
-        ...cue?.identity && !cue.asset && !cue.recording ? { aceBrief: brief(name2) } : {}
+        // The words music_plan hands to ACE for a cue still waiting for its recording: its direction, then what its roles need.
+        ...cue?.identity && !cue.asset && !cue.recording ? { aceBrief: brief(name2) } : {},
+        ...typeof cue?.lyrics === "string" ? { lyrics: cue.lyrics } : {}
       })),
       direction: project2.direction,
+      // Which lengths the report stands on. Planned card lengths drift from the takes; the joined film's do not.
+      clock: film ? { source: "joined film", receipt: film.receipt, seconds: film.seconds } : { source: "board cards", note: "Planned lengths. Once the takes are joined, pass the receipt of the watched film as film." },
+      ...withoutLines.length ? { withoutLines } : {},
+      ...earlier.length ? { earlier } : {},
       // The saved music model does not choose the provider of a new cue: every new recording comes from ACE.
       route: "New cues are recorded with the connected ACE Music service, whatever models.music holds."
     }
   };
+}
+function earlierCues(episode) {
+  const root = dirname11(episode);
+  if (basename17(root) !== "episodes") return [];
+  const boards = readdirSync7(root).filter((name2) => name2 !== basename17(episode)).map((name2) => join21(root, name2, "storyboard/scenes.js")).filter((file3) => existsSync43(file3)).map((file3) => ({ file: file3, at: statSync33(file3).mtimeMs })).sort((a, b) => b.at - a.at).slice(0, 20);
+  const found = [];
+  for (const { file: file3 } of boards) {
+    if (found.length === 5) break;
+    try {
+      const music = readBoard(file3).win.MUSIC ?? {};
+      const played = new Set((Array.isArray(music.$timeline) ? music.$timeline : []).map((span) => span.cue));
+      const scored = Object.entries(music).filter(([name2, cue]) => !name2.startsWith("$") && played.has(name2) && cue?.identity && cue.direction).map(([name2, cue]) => ({
+        episode: basename17(dirname11(dirname11(file3))),
+        cue: name2,
+        roles: cue.identity.roles ?? [],
+        ...Object.fromEntries(["style", "instruments", "tempo", "mood", "shape", "dialogueSpace"].flatMap((key) => typeof cue.direction[key] === "string" ? [[key, cue.direction[key]]] : [])),
+        ...cue.lyrics ? { sung: true } : {},
+        recorded: !!cue.recording
+      }));
+      if (scored.length) found.push(scored);
+    } catch {
+    }
+  }
+  return found.flat();
 }
 function clicheStamp(production) {
   try {
@@ -128501,10 +128606,10 @@ var init_storyboard = __esm({
     actionExchanges2 = () => loadFromHere2(join21(REFERENCES_DIR, "action-exchanges.js"));
     musicTimeline = () => loadFromHere2(join21(PLUGIN_ROOT, "skills/produce/references/music-timeline.js"));
     musicSeconds = external_exports.number().finite().nonnegative();
-    cueRoles = external_exports.array(external_exports.enum(["underscore", "leitmotif", "ostinato", "stinger"])).nonempty();
+    cueRoles = external_exports.array(external_exports.enum(["underscore", "leitmotif", "ostinato", "feature", "stinger"])).nonempty();
     dramaticCue = external_exports.object({
-      roles: cueRoles.optional().describe("What the cue does for the audience; roles can coexist. They open the ACE brief music_plan composes"),
-      motifSubject: nonEmpty2.optional().describe("The person, faction or event a leitmotif stands for, in English: it opens the ACE brief"),
+      roles: cueRoles.optional().describe("What the cue does for the audience; roles can coexist. feature is music in front, over a passage without lines. The ACE brief states what each role needs after the cue's own direction"),
+      motifSubject: nonEmpty2.optional().describe("The person, faction or event a leitmotif stands for, in English: aceBrief names it"),
       worldSource: nonEmpty2.optional().describe("The prop or performer that plays this music in the scene, heard by the characters too"),
       sourceScenes: external_exports.array(external_exports.number().int().positive()).nonempty().optional()
     }).strict().refine((v) => v.roles || v.worldSource, "Name a musical role or a source in the scene").refine((v) => !v.sourceScenes || v.worldSource, "Name the source that will play in these scenes").refine((v) => !v.roles?.includes("leitmotif") || !!v.motifSubject, "Name the person, threat or event represented by the motif");
@@ -128539,7 +128644,16 @@ var init_storyboard = __esm({
       path: outlinePath,
       cues: external_exports.array(external_exports.object({
         name: external_exports.string().regex(/^[a-zA-Z][a-zA-Z0-9_-]*$/, "a cue name starts with a letter and uses letters, digits, _ and -"),
-        direction: external_exports.object({ mood: nonEmpty2.optional(), instruments: nonEmpty2.optional(), tempo: nonEmpty2.optional(), shape: nonEmpty2.optional(), dialogueSpace: nonEmpty2.optional() }).strict().refine((value2) => Object.keys(value2).length > 0, "name at least one musical choice").optional(),
+        direction: external_exports.object({
+          style: nonEmpty2.optional().describe("The idiom of this cue, in English, taken from this episode's place, period and genre. It opens the ACE brief"),
+          mood: nonEmpty2.optional(),
+          instruments: nonEmpty2.optional(),
+          tempo: nonEmpty2.optional(),
+          shape: nonEmpty2.optional(),
+          dialogueSpace: nonEmpty2.optional().describe("Only what is particular to this cue. The brief already asks for a clear vocal range where a span covers a spoken line"),
+          vocal: nonEmpty2.optional().describe("Who sings the lyrics and how, in English")
+        }).strict().refine((value2) => Object.keys(value2).length > 0, "name at least one musical choice").optional(),
+        lyrics: nonEmpty2.optional().describe("The words of a sung cue, in the language they are sung in. music_plan returns them beside the brief; they never enter it"),
         identity: dramaticCue.optional(),
         recording: aceRecordingSchema.optional().describe("Selected ACE take: song ID, downloaded file relative to the storyboard, and SHA-256 of that file"),
         prompt: nonEmpty2.optional().describe("Historical cue text for earlier clients"),
@@ -128548,7 +128662,7 @@ var init_storyboard = __esm({
       }).strict().refine((cue) => {
         const sources2 = [cue.direction, cue.prompt, cue.asset].filter(Boolean).length;
         return sources2 === 1 && !!cue.reason && !(cue.asset && cue.recording) || sources2 === 0 && !!cue.recording;
-      }, { message: "choose one cue source and reason, or attach a recording to an existing brief" })).optional(),
+      }, { message: "choose one cue source and reason, or attach a recording to an existing brief" }).refine((cue) => !cue.lyrics || !!cue.direction, { message: "lyrics belong to a cue with direction: a sung cue is recorded for this episode" }).refine((cue) => !cue.direction?.vocal || !!cue.lyrics, { message: "direction.vocal describes who sings the lyrics: give the cue its lyrics, or leave vocal out" })).optional(),
       spots: external_exports.array(musicSpotSchema).optional(),
       auditions: external_exports.array(external_exports.object({
         spanId: nonEmpty2,
@@ -128556,9 +128670,10 @@ var init_storyboard = __esm({
         sha256: external_exports.string().regex(/^[a-f0-9]{64}$/),
         observedOffset: musicSeconds,
         use: external_exports.enum(["statement", "replay", "variation"]),
-        clock: external_exports.array(external_exports.object({ shotId: shotIdSchema, durationSeconds: external_exports.number().positive().finite() }).strict()).nonempty(),
+        clock: external_exports.array(external_exports.object({ shotId: shotIdSchema, durationSeconds: external_exports.number().positive().finite() }).strict()).nonempty().optional(),
         heard: nonEmpty2.describe("What you heard at the turn, including protected dialogue or effects")
-      }).strict()).optional().describe("Audition every selected excerpt, including zero. Give full edited shot lengths in playback order."),
+      }).strict()).optional().describe("Audition every selected excerpt, including zero. Give full edited shot lengths in playback order as clock, or name the joined film and omit it."),
+      film: nonEmpty2.optional().describe("Receipt of the joined film (join-cut-videos), relative to the episode, e.g. output/ep02-v2.receipt.json. The report then gives each passage its seconds and clock in that cut, and an audition is checked against it and remembers it"),
       replacePassages: passageSchema.optional().describe("One atomic edit by stable span ID. Cover every owner, including scenes shared by two cues. Use dryDecisions for emptied owners.")
     }).strict();
     cliches = () => loadFromHere2(join21(REFERENCES_DIR, "cliches.js"));
@@ -147174,10 +147289,11 @@ var MUSIC_TOOLS = [
   {
     name: "music_plan",
     title: "Plan an ACE Music cue",
-    description: "Preview a storyboard score from story_music. Translate shot feel and discovery order into musical turns. Supply turns for every recurring passage and named section. Repeat the reviewed request with confirm equal to review. Only ready contains a new score prompt. Blocked and reuse never submit. Standalone songs require standalone scope outside an episode. No provider call or spend.",
+    description: "Preview a storyboard score from story_music. Translate shot feel and discovery order into musical turns. Supply turns for every recurring passage and named section. Once the takes are joined, name the watched film's receipt as film: the seconds in the brief, lengths.minimumSeconds and the check of anchors then come from that cut. A sung cue returns its lyrics beside the brief. Repeat the reviewed request with confirm equal to review. Only ready contains a new score prompt. Blocked and reuse never submit. Standalone songs require standalone scope outside an episode. No provider call or spend.",
     inputSchema: { type: "object", additionalProperties: false, properties: {
       ...context2,
       scope: { type: "string", enum: ["storyboard", "standalone", "effect"] },
+      film: { type: "string", description: "Storyboard scope: receipt of the joined film (join-cut-videos), relative to the episode, e.g. output/ep02-v2.receipt.json. Omit before the takes are joined." },
       confirm: { type: "object", additionalProperties: false, required: ["promptSha256", "evidenceSha256"], properties: { promptSha256: { type: "string" }, evidenceSha256: { type: "string" } } },
       turns: { type: "array", items: { type: "object", additionalProperties: false, required: ["spanId", "shotId", "atSeconds", "action"], properties: {
         spanId: { type: "string" },
@@ -156638,11 +156754,11 @@ Returns: set \u2014 the saved decision, its decisionSha256 and warnings; render 
     name: "story_music",
     title: "Decide each scene's music (music spotting)",
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-    description: `Use it once the lines are written (shot_dialogue) to decide, scene by scene, where music plays and where it stays out. Read intentTrace.rows for shot feel, discovery order and sounds. Keep one span across cuts when the same question continues. For shared or recorded edits use replacePassages with boardSha256 as expectedBoardSha256. Attach a pending recording with auditions for every use, including zero. Read the report's direction first: it is what the user already said about music on this channel. Then define the cues (musical direction for an episode cue, or a channel bed named as an asset). Name what each new cue does in identity.roles: underscore sits under dialogue for explanation, settling feeling or joining scenes; leitmotif returns with a named person, faction or event; ostinato repeats one figure while tension, a chase or a countdown builds; stinger marks one reversal, discovery or shock on a measured action or word, so before a take exists plan it as an audience effect (storyboard_apply.audienceEffects). Give every scene one decision with its reason: native for an existing scored H3 take, score with an ACE recording, or none. Scenes that follow each other can share one unbroken span. For a score name perspective and audienceChange. Supply trigger with start and end anchors (shot boundaries before a take exists, measured seconds after) or explicitly choose coverage whole_scene. An entrance that plays other bars than the cue's opening names them in section before the recording exists; sourceStartSeconds starts it there once it does. Called with path alone it reports and writes nothing.
+    description: `Use it once the lines are written (shot_dialogue) to decide, scene by scene, where music plays and where it stays out. Read intentTrace.rows for shot feel, discovery order and sounds. Keep one span across cuts when the same question continues. For shared or recorded edits use replacePassages with boardSha256 as expectedBoardSha256. Attach a pending recording with auditions for every use, including zero. Read the report's direction first: it is what the user already said about music on this channel. Then define the cues (musical direction for an episode cue, or a channel bed named as an asset). Choose each cue's sound for this episode: direction.style names the idiom of its place, period and genre and opens the ACE brief, and the report's earlier lists what the channel's latest scored episodes used. Where a passage needs words, give the cue lyrics and direction.vocal and keep its span off spoken lines. Name what each new cue does in identity.roles: underscore is a bed behind the scene, under dialogue or joining scenes; feature leads a stretch without lines from the front; leitmotif returns with a named person, faction or event; ostinato repeats one figure while tension, a chase or a countdown builds; stinger marks one reversal, discovery or shock on a measured action or word, so before a take exists plan it as an audience effect (storyboard_apply.audienceEffects). Give every scene one decision with its reason: native for an existing scored H3 take, score with an ACE recording, or none. Scenes that follow each other can share one unbroken span. For a score name perspective and audienceChange. Supply trigger with start and end anchors (shot boundaries before a take exists, measured seconds after) or explicitly choose coverage whole_scene. An entrance that plays other bars than the cue's opening names them in section before the recording exists; sourceStartSeconds starts it there once it does. Called with path alone it reports and writes nothing.
 
 Do NOT leave a scene without a decision because silence is the default \u2014 a scene nobody decided reads undecided, and the report marks payoff and turn scenes. Do NOT name another episode's file as a cue: an original cue is generated for this episode after the user authorizes the spend. For separate beats in one scene, give each an id, trigger and measured start/end; repeat its id to update only that beat. Use gain points for a release under a specific word. Compare the selected excerpt with the dry scene.
 
-Returns: the file written or not, counts, findings (! violation \xB7 warning), and the spotting report \u2014 each scene's decision, cue and mismatch, what each span plays over (plays: whether it is planned on whole shots or measured, the shots it opens and closes on, the spoken lines under it, the bars it asks for and the fades written with it), the spans still planned, the undecided scenes, the cues with the ACE brief music_plan will hand over (aceBrief), and the saved direction.`,
+Returns: the file written or not, counts, findings (! violation \xB7 warning), and the spotting report \u2014 each scene's decision, cue and mismatch, what each span plays over (plays: whether it is planned on whole shots or measured, the shots it opens and closes on, the spoken lines under it, the bars it asks for and the fades written with it), the spans still planned, the undecided scenes, the cues with the ACE brief music_plan will hand over (aceBrief), the saved direction, which clock the lengths stand on (clock), earlier episodes' cues (earlier) and unspoken stretches no undecided scene has spotted (withoutLines). Once the takes are joined, pass the watched film's receipt as film: each passage then carries filmSeconds and its clock, and an audition needs no typed clock.`,
     inputSchema: zodToJsonSchema(storyMusicSchema, { $refStrategy: "none" })
   },
   {
@@ -157859,6 +157975,7 @@ var musicPlanSchema = external_exports.object({
   assetId: idSchema3,
   requestId: idSchema3,
   scope: external_exports.enum(["storyboard", "standalone", "effect"]).optional(),
+  film: external_exports.string().trim().min(1).optional(),
   confirm: external_exports.object({ promptSha256: external_exports.string().regex(/^[a-f0-9]{64}$/), evidenceSha256: external_exports.string().regex(/^[a-f0-9]{64}$/) }).strict().optional(),
   turns: external_exports.array(external_exports.object({
     spanId: idSchema3,
@@ -157942,14 +158059,22 @@ function planAceMusic(raw) {
     if (!score2 || !Object.hasOwn(board?.MUSIC ?? {}, input2.assetId) || !score2.identity || score2.asset)
       return blocked("unknown_score", "Read story_music and select a defined ACE cue.");
     if (Object.keys(input2.args).some((key) => key !== "seconds") || seconds2 !== void 0 && (typeof seconds2 !== "number" || !Number.isFinite(seconds2) || seconds2 <= 0))
-      return blocked("edit_direction", "Merge requested changes into story_music direction. Review again without a prompt suffix or lyrics.");
+      return blocked("edit_direction", "Merge requested changes into story_music direction, and the words of a sung cue into its lyrics. Review again without a prompt suffix or lyrics.");
     const root = path50.dirname(boardFile2);
     const evidence2 = load32(fileURLToPath14(new URL("../../skills/_shared/music-evidence.js", import.meta.url)));
-    const { trace } = evidence2.passageEvidence(board, root, projectMusic(root).direction);
+    let film = null;
+    try {
+      if (input2.film) film = evidence2.filmClock(root, input2.film);
+    } catch (error2) {
+      return blocked("film_refused", error2.message);
+    }
+    const { trace } = evidence2.passageEvidence(board, root, projectMusic(root).direction, film?.film);
     const uses = trace.passages.filter((p) => p.cue === input2.assetId);
     if (!uses.length) return blocked("unplaced_score", "Spot the passages before composing their music.");
     if (score2.recording) {
       load32(spottingHelper).selectedRecording(score2, root);
+      if (uses.some((p) => p.film === "changed"))
+        return blocked("audition_required", `These bars were auditioned against another cut than ${film?.receipt}. Listen to each passage with this film and record the audition in story_music with film.`);
       if (uses.some((p) => p.selection !== "auditioned"))
         return blocked("audition_required", "Recheck selected bars against each current passage in story_music.");
       if (uses.some((p) => p.timing !== "rendered"))
@@ -157959,16 +158084,27 @@ function planAceMusic(raw) {
     const roles = score2.identity.roles ?? [];
     if (!score2.direction || roles.includes("stinger") && roles.length !== 1)
       return blocked("incompatible_direction", "Supply musical direction and isolate standalone stingers.");
-    const brief = load32(spottingHelper).scorePrompt(board, input2.assetId, input2.turns ?? []);
+    for (const p of film ? uses : []) for (const row2 of p.rows) {
+      const shot2 = film.shots.get(row2.shotId);
+      const past = shot2 === void 0 ? void 0 : row2.from >= shot2.exactSeconds ? row2.from : typeof row2.to === "number" && row2.to > shot2.exactSeconds + 1e-9 ? row2.to : void 0;
+      if (past !== void 0) return blocked("anchor_outside_film", `${p.id}: the anchor at ${past} s in ${row2.shotId} is past the ${shot2.durationSeconds} s that shot has in ${film.receipt}. Move it with story_music.`);
+    }
+    const timed = film ? { ...board, SCENES: (board.SCENES ?? []).map((s2) => film.shots.has(s2.id) ? { ...s2, duration: film.shots.get(s2.id).exactSeconds } : s2) } : board;
+    const brief = load32(spottingHelper).scorePrompt(timed, input2.assetId, input2.turns ?? []);
     if (!brief.prompt || nonEnglishOutsideQuotes(brief.prompt))
       return blocked(brief.problem ?? "music_brief_language", "Write only English musical actions, without dialogue, names or control markup. Check the turn anchors.");
-    const prompt2 = brief.prompt;
+    const prompt2 = brief.prompt, lengths = brief.lengths;
+    if (film && typeof seconds2 === "number" && lengths.minimumSeconds !== void 0 && seconds2 < lengths.minimumSeconds)
+      return blocked("seconds_short", `No recording under ${lengths.minimumSeconds} s can play this cue's passages in ${film.receipt}. Ask for more than that floor: a replay needs its bars to run as long as the replay, and sections do not land on exact seconds.`);
+    const receipts = film || !fs37.existsSync(path50.join(directory5, "output")) ? [] : fs37.readdirSync(path50.join(directory5, "output")).filter((name2) => name2.endsWith(".receipt.json")).map((name2) => "output/" + name2);
+    const clock = film ? { source: "joined film", receipt: film.receipt, seconds: film.seconds } : { source: "board cards", note: "Planned lengths. Once the takes are joined, pass the receipt of the watched film as film.", ...receipts.length ? { receipts } : {} };
     const promptSha256 = createHash58("sha256").update(prompt2).digest("hex");
     const { confirm, ...request2 } = input2;
-    const evidenceSha256 = routingHash({ version: 1, request: { ...request2, directory: directory5 }, uses, promptSha256 });
+    const evidenceSha256 = routingHash({ version: 1, request: { ...request2, directory: directory5 }, uses, promptSha256, film: film?.film ?? null, lengths });
     if (confirm && (confirm.evidenceSha256 !== evidenceSha256 || confirm.promptSha256 !== promptSha256))
-      return blocked("stale_review", "The request, shot evidence or musical brief changed. Review the new preview.");
+      return blocked("stale_review", "The request, shot evidence, joined film or musical brief changed. Review the new preview.");
     const review2 = { evidenceSha256, promptSha256 };
+    const voice = { instrumental: !score2.lyrics, ...score2.lyrics ? { lyrics: score2.lyrics } : {} };
     if (!confirm) return {
       ...aceMusicRoute,
       status: "preview",
@@ -157976,6 +158112,9 @@ function planAceMusic(raw) {
       requestId: input2.requestId,
       review: review2,
       preview: prompt2,
+      ...voice,
+      clock,
+      lengths,
       instructions: "Review against story_music intentTrace. Repeat the same inputs with confirm equal to review immediately before an authorized handoff."
     };
     return {
@@ -157985,8 +158124,11 @@ function planAceMusic(raw) {
       requestId: input2.requestId,
       ...review2,
       prompt: prompt2,
+      ...voice,
+      clock,
+      lengths,
       ...typeof seconds2 === "number" ? { seconds: seconds2 } : {},
-      instructions: "Check authorization. Send only the reviewed music to connected ACE Music. Reconcile uncertain requests, keep the selected bytes and audition every use."
+      instructions: "Check authorization. Send only the reviewed music to connected ACE Music" + (score2.lyrics ? ", with lyrics as its words and its instrumental switch off" : ", as an instrumental") + ". lengths.minimumSeconds is a floor, not the length to ask for: a replay needs its bars to run as long as the replay, and sections do not land on exact seconds. Reconcile uncertain requests, keep the selected bytes and audition every use."
     };
   }
   if (!effect2 && input2.scope !== "standalone") return blocked("scope_required", "Use standalone only outside an episode.");

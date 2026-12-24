@@ -1606,10 +1606,12 @@ function check(win, fmt, opts) {
       // An ACE brief owes no record before its take exists, and the selected take is recorded as `recording`.
       if (c.direction === undefined || c.license !== undefined || c.provenance !== undefined) checkAudioLicense(c, at, isShort, bad, warn);
       if (c.direction !== undefined) {
-        const choices = ['mood','instruments','tempo','shape','dialogueSpace'];
+        const choices = ['style','mood','instruments','tempo','shape','dialogueSpace','vocal'];
         if (!c.direction || typeof c.direction !== 'object' || !Object.keys(c.direction).length ||
             Object.entries(c.direction).some(([key,value]) => !choices.includes(key) || typeof value !== 'string' || !value.trim()) ||
             c.asset || c.prompt || c.prompts) bad(at, 'give a cue musical direction with one or more named choices');
+        if (c.lyrics !== undefined && (typeof c.lyrics !== 'string' || !c.lyrics.trim())) bad(at, 'lyrics are the words of a sung cue, as text');
+        if (c.direction?.vocal && !c.lyrics) bad(at, 'direction.vocal describes who sings the lyrics: give the cue its lyrics, or leave vocal out');
         return;
       }
       if (c.asset) return;

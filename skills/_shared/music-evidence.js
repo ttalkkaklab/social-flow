@@ -5,7 +5,8 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const {createHash} = require('node:crypto');
-const {intentTrace, selectedRecording, cueBrief} = require('./music-spotting.js');
+const {spawnSync} = require('node:child_process');
+const {intentTrace, selectedRecording, evidenceBrief} = require('./music-spotting.js');
 const digest = data => createHash('sha256').update(data).digest('hex');
 const stable = value => Array.isArray(value) ? value.map(stable) :
   value && typeof value === 'object' ? Object.fromEntries(Object.keys(value).sort().map(k => [k,stable(value[k])])) : value;
@@ -17,7 +18,8 @@ function channelDirection(directory) {
   try { return require('./project-settings.js').manageProject({action:'status',workspace:root}).config?.production?.musicDirection ?? []; }
   catch { return []; }
 }
-function passageEvidence(board, directory, direction = channelDirection(directory)) {
+// film: the cut the caller is scoring (filmClock().film). An audition heard with another cut is marked film:'changed'.
+function passageEvidence(board, directory, direction = channelDirection(directory), film) {
   const trace = intentTrace(board), files = {}, music = board.MUSIC ?? {};
   const spans = new Map((music.$timeline ?? []).map(s => [s.id,s]));
   const shots = new Map((board.SCENES ?? []).map(s => [s.id,s]));
@@ -53,7 +55,7 @@ function passageEvidence(board, directory, direction = channelDirection(director
     const intent = hash([direction,passage.rows.map(r=>[r.shotId,r.feel,r.info,r.dialogue,r.locationSound,r.effects]),
       span.perspective,span.audienceChange,span.trigger,span.reason]);
     const realization = hash([cards.map(s => [s.duration,s.edit,s.visual,s.narration,s.sound,s.productionPlan]),selected,sources,span.start,span.end]);
-    const edit = hash([span,cue,music.$mix,cueBrief(board,passage.cue)?.prompt]);
+    const edit = hash([span,cue,music.$mix,evidenceBrief(board,passage.cue)?.prompt]);
     passage.basis = {intent,realization,edit};
     passage.evidenceId = hash([1,passage.id,passage.basis]);
     passage.missingMedia = sources.some(group => group.some(([,value]) => !value));
@@ -70,9 +72,12 @@ function passageEvidence(board, directory, direction = channelDirection(director
             passage.selection = 'auditioned';
             passage.audition = saved;
             passage.timing = 'provisional';
+            // Heard with another cut than the one being scored. The build still holds the audition to its clock, so a
+            // changed length stops it; reuse and the report ask for a new listen.
+            if (film && saved.film && saved.film !== film) passage.film = 'changed';
             const work = path.resolve(directory,'../.work');
             const resolved = path.join(work,'work/music-timeline-resolved.json');
-            if (fs.existsSync(resolved)) {
+            if (passage.film !== 'changed' && fs.existsSync(resolved)) {
               const proof = JSON.parse(fs.readFileSync(resolved,'utf8'));
               const item = proof.spans.find(s=>s.id===span.id);
               if (item?.auditionId === passage.evidenceId && Array.isArray(saved.clock) &&
@@ -87,6 +92,19 @@ function passageEvidence(board, directory, direction = channelDirection(director
     }
   }
   return {trace,files};
+}
+// The clock of the joined film somebody names by its receipt. The join tool refuses a receipt of another
+// episode, an edited list and a take that changed since, and renders nothing.
+function filmClock(directory, receipt) {
+  const episode = path.dirname(directory), file = path.resolve(episode, receipt);
+  const run = spawnSync(process.execPath, [path.join(__dirname,'../join-cut-videos/references/join-takes.mjs'),'clock',file,directory], {encoding:'utf8',maxBuffer:1<<26});
+  if (run.status !== 0) throw new Error('music_film: '+((run.stderr || run.error?.message || 'the join tool did not run').trim()));
+  const {fps,frames,film,shots} = JSON.parse(run.stdout.trim().split('\n').pop());
+  // Whole milliseconds, rounded down: a length copied into an anchor then never passes the frame it stands for.
+  const seconds = n => Math.floor(n/fps*1000+1e-6)/1000;
+  // exactSeconds is for sums and limits; the rounded ones are what an anchor and an audition clock take.
+  return {receipt:path.relative(episode,file), film, seconds:seconds(frames),
+    shots:new Map(shots.map(s => [s.shotId,{durationSeconds:seconds(s.frames),ownSeconds:seconds(s.own),exactSeconds:s.frames/fps}]))};
 }
 function evidenceFile(directory,id) {
   return path.join(directory,'.music-history',id+'.json');
@@ -138,4 +156,4 @@ function selections(board,directory,direction,required,observations,metadata) {
     throw new Error('music_selection: unknown or duplicate audition');
   return {files,pending};
 }
-module.exports = {passageEvidence,selections};
+module.exports = {passageEvidence,selections,filmClock};

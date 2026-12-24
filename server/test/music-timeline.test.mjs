@@ -76,6 +76,14 @@ test('real bed starts at source time zero inside a shot and keeps phase and gain
       }
       assert.ok(xy / Math.sqrt(xx * yy) > 0.9999, `continuous source phase at ${at}s`);
     }
+    // A featured cue over shots without lines plays in front. Where a line is spoken under it, it is a bed again.
+    const lead = { ...music(), piano: { identity: { roles: ['feature'] }, direction: { mood: 'Open' } } };
+    const front = compileTimeline(lead, shots, () => source), under = compileTimeline(lead, [{ ...shots[0], narration: [{ tts: 'Hello' }] }, ...shots.slice(1)], () => source);
+    assert.deepEqual([front.spans[0].front, under.spans[0].front], [true, undefined]);
+    renderTimeline(front, rows, 24, 6, -30, output, { frontLufs: -20 });
+    const ahead = rms(pcm(output), 2, 4);
+    renderTimeline(under, rows, 24, 6, -30, output, { frontLufs: -20 });
+    assert.ok(ahead > rms(pcm(output), 2, 4) * 2.5, 'the front level is 10 LU over the bed here');
     renderTimeline({ version: 1, shots: plan.shots, spans: [] }, rows, 24, 6, -30, output);
     assert.equal(rms(pcm(output), 0, 6), 0, '[] supports dialogue/ambience with no music file');
   } finally { rmSync(dir, { recursive: true, force: true }); }

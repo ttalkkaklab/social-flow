@@ -113,8 +113,45 @@ function sourceMusicDirection(board, scene) {
   return sceneMusicSources(board, scene).map(source => `For ${source}, capture the physical handling and listener reactions. Leave its song silent for the editor.`).join(' ');
 }
 
-// What each role asks of the recording, in the order the brief states them. The spot decides where it plays.
+// What each role asks of the recording. The cue's own direction opens the brief and these follow it. The spot decides where it plays.
 const ROLE_BRIEF = {
+  leitmotif: cue => `Leitmotif for ${cue.identity.motifSubject}: state one short motif of three to six notes alone in the opening bars and keep its pitches, rhythm and instrument recognizable to the end.`,
+  ostinato: () => 'Ostinato: one figure of one or two bars repeated from the first beat with no new melody. Add or drop layers to change the tension and end on a clean stop.',
+  underscore: () => 'Underscore: a bed behind the scene, with dynamics even enough to fade in or out at any bar.',
+  feature: () => 'Feature: leads a passage without lines from the foreground, with a full dynamic arc.',
+  stinger: () => 'Stinger: isolated one-shot accents, each starting on its first sample and decaying to silence within three seconds, with two seconds of silence between them. No intro, bed or rhythm.',
+};
+const DIRECTION_LABELS = { style: 'Style', instruments: 'Instruments', tempo: 'Tempo', mood: 'Mood', shape: 'Shape', dialogueSpace: 'Room for speech' };
+const stop = text => /[.!?]$/.test(text.trim()) ? text.trim() : text.trim() + '.';
+// The board decides this sentence, not the author: a cue leaves room for a voice where one of its spans covers a spoken line.
+const speechRoom = (board, name) => !board.MUSIC[name].lyrics && spanPlays(board).some(play => play.cue === name && play.underLines.length)
+  ? 'Lines are spoken over parts of this music: leave the vocal range clear there.' : '';
+// Who is heard. The words of a sung cue travel as lyrics, apart from the brief.
+const voiceLine = ({ lyrics, direction }) => lyrics ? `Sung${direction?.vocal ? ': ' + stop(direction.vocal) : '.'} The words are supplied as lyrics.` : 'Instrumental only, no singing or spoken words.';
+// A sung cue, or one whose role is to lead, plays in front: the builder renders its spans near the level of the film's own sound.
+const inFront = cue => Boolean(cue?.lyrics || cue?.identity?.roles?.includes('feature'));
+
+// The ACE brief of a storyboard cue as the spotting report shows it: its direction, what its roles need, then its sections.
+function cueBrief(board, name) {
+  const cue = board?.MUSIC?.[name];
+  if (!cue || typeof cue !== 'object' || String(name).startsWith('$')) return null;
+  const roles = (cue.identity?.roles ?? []).filter(role => ROLE_BRIEF[role]);
+  const source = cue.identity?.worldSource;
+  // The bars each entrance names, once each, so one recording holds every return the story plays.
+  const entrances = spanRanges(board).filter(range => range.cue === name);
+  const sections = entrances.some(({span}) => span.section)
+    ? entrances.map(({span}) => span.section || 'the opening bars') : [];
+  const prompt = [...Object.entries(DIRECTION_LABELS).flatMap(([key, label]) => typeof cue.direction?.[key] === 'string' ? [`${label}: ${stop(cue.direction[key])}`] : []),
+    ...Object.keys(ROLE_BRIEF).filter(role => roles.includes(role)).map(role => ROLE_BRIEF[role](cue)), source ? `Heard in the scene from ${source}.` : '',
+    speechRoom(board, name),
+    sections.length ? `Sections of the one recording, in story order: ${sections.map((text, i) => `(${i + 1}) ${text.trim().replace(/[.!?]$/, '')}`).join('; ')}.` : '',
+    cue.lyrics || (roles.length && !source) ? voiceLine(cue) : ''].filter(Boolean).join(' ');
+  return prompt ? { roles, prompt, ...(cue.recording ? { recording: cue.recording } : {}) } : null;
+}
+
+// Frozen on 2026-12-24. Audition evidence ids hash this text (music-evidence.js), so a reworded brief would send
+// every auditioned passage back to unverified. Do not edit: ACE gets cueBrief and scorePrompt below.
+const EVIDENCE_ROLES = {
   leitmotif: cue => `Leitmotif for ${cue.identity.motifSubject}: state one short motif of three to six notes alone in the opening bars and keep its pitches, rhythm and instrument recognizable to the end.`,
   ostinato: () => 'Ostinato: one figure of one or two bars repeated from the first beat with no new melody. Add or drop layers to change the tension and end on a clean stop.',
   // A bed that carries a motif keeps it out of the voices' way; a bed alone has no lead line at all.
@@ -123,21 +160,20 @@ const ROLE_BRIEF = {
     : 'Underscore: a restrained bed that stays under speech, with no lead melody in the vocal range and even dynamics that hold through a fade at either end.',
   stinger: () => 'Stinger: isolated one-shot accents, each starting on its first sample and decaying to silence within three seconds, with two seconds of silence between them. No intro, bed or rhythm.',
 };
-const DIRECTION_LABELS = { mood: 'Mood', instruments: 'Instruments', tempo: 'Tempo', shape: 'Shape', dialogueSpace: 'Room for speech' };
+const EVIDENCE_LABELS = { mood: 'Mood', instruments: 'Instruments', tempo: 'Tempo', shape: 'Shape', dialogueSpace: 'Room for speech' };
 
-// The ACE brief of a storyboard cue: its roles first, then the musical choices recorded with it.
-function cueBrief(board, name) {
+function evidenceBrief(board, name) {
   const cue = board?.MUSIC?.[name];
   if (!cue || typeof cue !== 'object' || String(name).startsWith('$')) return null;
-  const roles = (cue.identity?.roles ?? []).filter(role => ROLE_BRIEF[role]);
+  const roles = (cue.identity?.roles ?? []).filter(role => EVIDENCE_ROLES[role]);
   const source = cue.identity?.worldSource;
   const stop = text => /[.!?]$/.test(text.trim()) ? text.trim() : text.trim() + '.';
   // The bars each entrance names, once each, so one recording holds every return the story plays.
   const entrances = spanRanges(board).filter(range => range.cue === name);
   const sections = entrances.some(({span}) => span.section)
     ? entrances.map(({span}) => span.section || 'the opening bars') : [];
-  const prompt = [...Object.keys(ROLE_BRIEF).filter(role => roles.includes(role)).map(role => ROLE_BRIEF[role](cue)), source ? `Heard in the scene from ${source}.` : '',
-    ...Object.entries(DIRECTION_LABELS).flatMap(([key, label]) => typeof cue.direction?.[key] === 'string' ? [`${label}: ${stop(cue.direction[key])}`] : []),
+  const prompt = [...Object.keys(EVIDENCE_ROLES).filter(role => roles.includes(role)).map(role => EVIDENCE_ROLES[role](cue)), source ? `Heard in the scene from ${source}.` : '',
+    ...Object.entries(EVIDENCE_LABELS).flatMap(([key, label]) => typeof cue.direction?.[key] === 'string' ? [`${label}: ${stop(cue.direction[key])}`] : []),
     sections.length ? `Sections of the one recording, in story order: ${sections.map((text, i) => `(${i + 1}) ${text.trim().replace(/[.!?]$/, '')}`).join('; ')}.` : '',
     roles.length && !source ? 'Instrumental, no voices.' : ''].filter(Boolean).join(' ');
   return prompt ? { roles, prompt, ...(cue.recording ? { recording: cue.recording } : {}) } : null;
@@ -156,7 +192,7 @@ function audienceBrief(board, name) {
   return null;
 }
 
-module.exports = { intentTrace, compareSpans, spanRanges, sceneCueLookup, spanPlays, anchorState, selectedRecording, sceneMusicSources, sourceMusicDirection, cueBrief, audienceBrief };
+module.exports = { intentTrace, compareSpans, spanRanges, sceneCueLookup, spanPlays, anchorState, selectedRecording, sceneMusicSources, sourceMusicDirection, cueBrief, evidenceBrief, inFront, audienceBrief };
 
 // Simulate the complete edit before the board writer takes its revision lock.
 // Derive ownership from actual intervals, including on older hand-edited boards.
@@ -232,7 +268,7 @@ function scorePrompt(board,name,turns) {
   if (worldSource) pieces.push('Source music heard within the scene.');
   const fields = Object.keys(DIRECTION_LABELS).flatMap(key=>cue.direction?.[key] ? [cue.direction[key]] : []);
   const passages = intentTrace(board).passages.filter(p=>p.cue === name);
-  const phrases = [];
+  const phrases = [], lengths = [];
   const shots = new Map((board.SCENES ?? []).map(s=>[s.id,s]));
   const normalized = s=>s.normalize('NFKC').replace(/\s+/g,' ').trim();
   const privateWords = (board.SCENES ?? []).flatMap(s=>(s.narration ?? []).flatMap(l=>[l.tts,l.speaker]))
@@ -244,7 +280,7 @@ function scorePrompt(board,name,turns) {
       if (!phrase) return false;
       return text === phrase || ((phrase.includes(' ') || phrase.length > 3) && (' '+text+' ').includes(' '+phrase+' '));
     });
-  if (fields.some(unsafe) || turns.some(t=>unsafe(t.action))) return {problem:'protected_text'};
+  if ([...fields,...(cue.direction?.vocal ? [cue.direction.vocal] : [])].some(unsafe) || turns.some(t=>unsafe(t.action))) return {problem:'protected_text'};
   if (turns.some(t=>!passages.some(p=>p.id===t.spanId))) return {problem:'unknown_span'};
   for (const [index,p] of passages.entries()) {
     const entries = [];
@@ -258,6 +294,10 @@ function scorePrompt(board,name,turns) {
     }
     entries.sort((a,b)=>a.i-b.i || a.t.atSeconds-b.t.atSeconds);
     if ((p.section || passages.length > 1 || p.rows.length > 1) && !entries.length) return {problem:'describe_occurrence'};
+    // What the passage plays for, on the clock the board carries: the joined film's when music_plan names one.
+    const seconds = p.rows.reduce((n,r)=>n+(r.to === 'end' ? shots.get(r.shotId)?.duration ?? NaN : r.to)-r.from,0);
+    // A card nobody gave a length has none until its take is joined.
+    lengths.push({span:p.id,use:entries[0]?.t.use ?? 'statement',...(Number.isFinite(seconds) ? {seconds:Number(seconds.toFixed(3))} : {}),sourceStartSeconds:p.sourceStartSeconds});
     if (entries.length) {
       const use = entries[0].t.use ?? 'statement';
       if ((index && !entries[0].t.use) || (!index && use !== 'statement') || entries.slice(1).some(e=>e.t.use)) return {problem:'invalid_return'};
@@ -267,7 +307,10 @@ function scorePrompt(board,name,turns) {
       phrases.push(label+': '+actions.join('; ')+'.');
     }
   }
-  const prompt = [...pieces,...fields.map(s=>normalized(s).replace(/[.!?]*$/,'.')),...phrases,'Instrumental only, no singing or spoken words.'].join(' ');
-  return {prompt};
+  const prompt = [...fields.map(s=>normalized(s).replace(/[.!?]*$/,'.')),...pieces,speechRoom(board,name),...phrases,voiceLine(cue)].filter(Boolean).join(' ');
+  // The recording has to hold every statement and variation one after another, and any one passage from where it starts in the file.
+  const composed = lengths.filter(l=>l.use !== 'replay').reduce((n,l)=>n+(l.seconds ?? NaN),0);
+  const minimumSeconds = Math.max(composed,...lengths.map(l=>l.sourceStartSeconds+(l.seconds ?? NaN)));
+  return {prompt,lengths:{passages:lengths.map(({sourceStartSeconds,...l})=>l),...(Number.isFinite(minimumSeconds) ? {minimumSeconds:Number(minimumSeconds.toFixed(3))} : {})}};
 }
 module.exports.scorePrompt = scorePrompt;

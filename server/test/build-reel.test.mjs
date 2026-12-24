@@ -320,6 +320,30 @@ test('selected H3 takes play their own music choice once inside a mixed legacy r
   assert.match(missing.stdout+missing.stderr,/bgm.wav missing/);
 });
 
+test('a joined film ducks its music under the shot somebody speaks in, not under a loud shot without lines', {timeout:90000}, t => {
+  const dir = require('node:fs').realpathSync(mkdtempSync(path.join(tmpdir(), 'joined-key-')));
+  t.after(() => rmSync(dir, {recursive:true, force:true}));
+  setupProject(dir);
+  const board = path.join(dir,'storyboard'), work = path.join(dir,'.work'), output = path.join(dir,'output');
+  for (const made of [board, work, output]) mkdirSync(made);
+  // Two three-second takes, both loud. Only the second shot has a line; one recording plays under both.
+  for (const i of [1,2]) ff(['-f','lavfi','-i','testsrc2=size=128x224:rate=24:duration=3','-f','lavfi','-i',`sine=${i*200}:duration=3`,'-pix_fmt','yuv420p',path.join(board,`t${i}.mp4`)]);
+  ff(['-f','lavfi','-i','sine=frequency=900:duration=8',path.join(board,'bed.wav')]);
+  const shots = [1,2].map(i => ({id:'s000'+i,type:'points',scene:i,duration:3,visual:{clip:`t${i}.mp4`},sound:{audioSource:'video'},...(i===2 ? {narration:[{tts:'Now.'}]} : {})}));
+  const recording = {songId:'so_bed',file:'bed.wav',sha256:require('node:crypto').createHash('sha256').update(readFileSync(path.join(board,'bed.wav'))).digest('hex')};
+  const music = {bed:{identity:{roles:['underscore']},direction:{mood:'Still'},recording},
+    $timeline:[{id:'all',cue:'bed',start:{shotId:'s0001',atSeconds:0},end:{shotId:'s0002',atSeconds:'end'},fadeInSeconds:0,fadeOutSeconds:0}]};
+  writeFileSync(path.join(board,'scenes.js'),'window.STRUCTURE='+JSON.stringify({sequences:[{id:'q1',scenes:[1,2]}],scenes:[{no:1},{no:2}]})+';window.SCENES='+JSON.stringify(shots)+';window.MUSIC='+JSON.stringify(music));
+  const join = (...args) => { const made = spawnSync(process.execPath,[path.join(root,'skills/join-cut-videos/references/join-takes.mjs'),...args],{encoding:'utf8'}); assert.equal(made.status,0,made.stderr); };
+  join('draft',dir,path.join(output,'film.json'),'1-2'); join('render',path.join(output,'film.json'),path.join(output,'film.mp4'));
+  const result = spawnSync('bash',[path.join(ref,'build-reel.sh'),work,board],{encoding:'utf8',timeout:80000,
+    env:{...process.env,JOINED:path.join(output,'film.receipt.json'),W:'128',H:'224',OUTRO:'0',SUB:'0',COVER_TS:'1'}});
+  assert.equal(result.status,0,result.stdout+result.stderr);
+  const bed = ff(['-i',path.join(work,'work/bed-ducked.wav'),'-ac','1','-ar','48000','-f','f32le','-']);
+  const rms = second => { let power=0; for(let i=0;i<48000;i++) power+=bed.readFloatLE(4*(second*48000+i))**2; return Math.sqrt(power/48000); };
+  assert.ok(rms(1) > rms(4) * 3, `the bed stays up over the shot without lines (${rms(1)}) and ducks under the line (${rms(4)})`);
+});
+
 test('audience preview and final mix preserve the source and place only selected tones across trimmed cards', {timeout:90000}, () => {
   const dir = mkdtempSync(path.join(tmpdir(),'audience-render-'));
   setupProject(dir);
