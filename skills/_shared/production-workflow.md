@@ -13,7 +13,7 @@ The session coordinates. For each authoring assignment, including revisions and 
 
 | Assignment | Give the fresh agent | Collect |
 | --- | --- | --- |
-| [Writer](../../agents/episode-writer.md) | The brief, story language, relevant canon, sourced material and locked decisions. For an expansion give the selected synopsis and its SHA. | The five story properties first, then a short synopsis and the detailed story with the ordered actions and exact dialogue. In an episode these are `storyboard/story-stages.json`, `storyboard/synopsis.md` and `storyboard/scenario.md`. |
+| [Writer](../../agents/episode-writer.md) | The brief, story language, relevant canon, sourced material and locked decisions. For an episode that follows another, the previous episode's folder name (`story_read {previous}` returns the cast's sheet notes and earlier lines). For an expansion give the selected synopsis and its SHA. | The five story properties first, then a short synopsis and the detailed story with the ordered actions and exact dialogue. In an episode these are `storyboard/story-stages.json`, `storyboard/synopsis.md` and `storyboard/scenario.md`. |
 | [Director](../../agents/episode-director.md) | The checked detailed story, validated story revision, cast, asset sheets, and applicable format constraints. | The directed `storyboard/scenes.js`, with scenes, shots, framing, action, exact lines, cuts and scene or part duration (on a shot-video board, each shot's camera work). Each scene's music decision, the cues with their roles and the planned audience cues (`story_music`, `storyboard_apply.audienceEffects`). |
 | [Implementer](../../agents/episode-implementer.md) | The completed board, validated storyboard revision, selected model, necessary reference files and requested scenes, parts or shots. | Saved shot image drafts and/or native-sound video prompts for that scope. The speaker, exact line and delivery travel with the shot. |
 
@@ -89,7 +89,8 @@ input validation stay. Work in this order:
    follow the character or viewer whose expectation changes. Record the visible turn
    and the word, action or cut that should take over when the cue ends.
 3. Each shot's characters (`shot_characters`, at most four) with each one's `expression` — the
-   visible state the scene's situation puts on their face — then their lines (`shot_dialogue`).
+   visible state the scene's situation puts on their face — then their lines (`shot_dialogue`), each with
+   the delivery its scenario event notes as `acting.direction` in English.
    Then each scene's music decision (`story_music`, user directive 2026-11-14): `score` with a
    cue or `none`, each with its reason, read against the channel's saved music direction.
    The director records these and names each new cue's role (2026-12-09).

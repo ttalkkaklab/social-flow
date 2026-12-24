@@ -4676,7 +4676,7 @@ Returns revision, ordered matching lines with generationPlan and voice/audio has
     description: `Use it to inspect sequenceReview.cutReview.groups. Edit sequences with storyboard_sequence and expectedSha256.
 Match shot.techniques:[{id,reason}] to camera, size and angle using techniqueCatalog.
 Check videoPromptScope, authoring.nextTask, nextRole and validatedRevisions. Use prompt_read and prompt_write for generation text. Before scenes.js exists, read production_workflow status. Use level=outline for edits or level=full for raw shots.
-Check character access in knowledge.checks. Trace the opening question, payoff and optional cliffhanger in scenarioContinuity.promiseCoverage. Compare source speech in scenarioContinuity.dialogue, editorial ranges in sequenceGroups and shot bindings in pictureCoverage. Each dependency names its scenario evidence, picture, shot and written performance.
+Check character access in knowledge.checks. Trace the opening question, payoff and optional cliffhanger in scenarioContinuity.promiseCoverage. scenarioContinuity.delivery lists unvoiced delivery notes. Compare source speech in scenarioContinuity.dialogue, editorial ranges in sequenceGroups and shot bindings in pictureCoverage. Each dependency names its scenario evidence, picture, shot and written performance.
 audienceSpotting lists scene decisions, reasons and missing or conflicting cues. A use plan may include perspective, shift and exit. Read level=shots for timing and music or catalog sources. Older scenes may be unrecorded.
 level=direction shows shot order, framing and lengths. sceneCameraRanges groups each move by part and shot range. Compare heldBeats (action, lines, framing, held.copiedReason) with movingBeats (move, cue, path, landing). sceneExits pairs departing and arriving pictures and sound with part joins, timing and source. Read sceneExitFindings before handoff.
 accentReview pairs action and dialogue with speed ramps and impact shakes. Compare with normal motion. Record cues in shot_icons.shots[].accents.
@@ -5023,6 +5023,8 @@ Before writing, read the exchange in order from each speaker's current knowledge
 
 Use it to write a shot's lines in spoken order, each attributed to a character from the episode cast. The given lines replace the shot's lines; [] makes it silent. Use an attributed entry for every turn, including off-screen dialogue, narration and private thoughts. Silent listeners may remain visible. The selected video model limits the pinned voices of one render, which video_plan reports (scene_render_voice_limit). Choose the picture's evidence independently of who speaks: a purposeful listener reaction, hand insert, POV or spatial view can carry off_screen physical speech with the same speaker and addressee. Retain visible body parts in the cast and set delivery explicitly; do not default a hand-only speaking character to on_screen or call physical speech voiceover. Set each resulting shot's size and angle with shot_icons. For a private thought set voiceoverKind to inner_thought and use the character's speaker id. Include the exact words and delivery in the native video soundtrack. After writing the complete scene, inspect every storyboard_read.boundaryReview join against an uninterrupted performance, merge only redundant boundaries and compare revised performance duration with videoTiming. Report unsupported voice combinations before generating and preserve all original words. Delivery defaults to on_screen for one of the shot's characters and voiceover for anyone else — a narrator is a character who speaks without being seen. A line with a known id keeps its acting and audio binding, and changed text makes that audio stale. Refused (story_order) before the shot's characters are set and for an on_screen speaker outside them; an unknown speaker is cast_unknown, and a story-first board repeats story_sequence's cast check (cast_source_missing, character_panel_missing). Local file only; no audio, image or prompt is generated.
 
+When the scenario event has a delivery note (acting on the spoken event), carry its meaning as acting.direction, one short English sentence. The result lists the notes these lines still leave behind as information.
+
 Do NOT write a line the approved scenario does not give: where it reports that someone speaks without the words, write no line for that moment — stage it so the words are not needed (the listener's face, the speaker's back, distance) or ask. Do NOT generate speech here — speech_manage plans and binds audio later. Do NOT write icon attributes or visual plans; shot_icons comes next, then storyboard_apply.
 
 Returns: the file written or not, counts, and findings (! violation · warning).`,
@@ -5045,6 +5047,12 @@ Returns: the file written or not, counts, and findings (! violation · warning).
             sub: { type: 'string', description: 'Written notation when it differs from tts' },
             voiceoverKind: { type: ['string', 'null'], enum: ['inner_thought', null], description: 'Private thought in the character voice. Implies voiceover delivery. Null clears the designation.' },
             delivery: { type: 'string', enum: ['voiceover', 'on_screen', 'off_screen'], description: 'on_screen needs the speaker among the shot\'s characters' },
+            acting: { type: ['object', 'null'], additionalProperties: false, description: 'How this line is spoken. Omit to keep it, null clears it, an object replaces it. Usually one short English direction.', properties: {
+              ...ACTING_PROPERTY.properties,
+              context: { type: 'string', minLength: 1, maxLength: 1000 }, intent: { type: 'string', minLength: 1, maxLength: 1000 }, emotion: { type: 'string', minLength: 1, maxLength: 1000 },
+              vocal: { type: 'string', minLength: 1, maxLength: 1000 }, visual: { type: 'string', minLength: 1, maxLength: 1000 },
+              leadInSeconds: { type: 'number', minimum: 0, maximum: 5 }, tailOutSeconds: { type: 'number', minimum: 0, maximum: 5 },
+            } },
           } } },
         } } },
       },

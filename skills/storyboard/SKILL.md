@@ -551,7 +551,8 @@ each shot — up to four principal characters, `[]` for nobody, with an unrefere
 `bystanders` entry and unnamed people as `extras` (user directive 2026-11-17) — and then `shot_dialogue` writes
 each shot's lines in spoken order, each attributed to a character from `cast.json`. An on-screen
 speaker is one of the shot's characters; a narrator is a character who speaks in `voiceover`
-without being seen.
+without being seen. Where the scenario event carries a delivery note, send it with the line as
+`acting.direction`, one short English sentence; the result lists the notes a call leaves behind.
 
 Give each on-screen character an `expression` in the same `shot_characters` call (user
 directive 2026-11-16): what their face and body show as the shot opens, in English. A shot

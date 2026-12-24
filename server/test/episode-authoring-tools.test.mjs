@@ -70,6 +70,7 @@ test('Story routes enforce episode scope, document order and atomic batch precon
   writeFileSync(join(dir,'scenes.js'),'window.SCENES = [];');
   await assert.rejects(write({synopsis}), /head_moved/);
   await assert.rejects(call('story_read',{episode:workspace}), /episode/);
+  await assert.rejects(call('story_read',{episode,previous:'../other'}), /episode folder/);
   rmSync(join(dir,'scenario.md'));
   symlinkSync(join(dir,'synopsis.md'),join(dir,'scenario.md'));
   await assert.rejects(read(), /regular file/);
@@ -123,6 +124,20 @@ test('a shot-video board reads and saves one video prompt per shot, bound to tha
   assert.match(savedWithWarning.reviewWarning,/hand-authored/);
   assert.equal(readFileSync(alias,'utf8'),'<p>Hand-authored review</p>');
   assert.match(readBoard(dir).win.SCENES[0].videoDirection.prompt,/^\[Storyboard camera\] [^\n]*\nHold the camera fixed for this setup\. The key drops\.\nPlay the described actions in order\.$/);
+});
+
+test('prompt_read shows an acted turn with the cue its speaker line must sit under', async t => {
+  const {episode, dir} = fixture(t);
+  const cards = [{id:'s0001',scene:1,summary:'The courier answers.',shot:{cameraWork:{technique:'camera.static',reason:'The desk waits.'}},
+    narration:[{id:'l1',speaker:'mina',delivery:'voiceover',tts:'Got it.',acting:{direction:'Dry, almost a whisper.'}},
+      {id:'l2',speaker:'mina',delivery:'voiceover',tts:'확인.',acting:{vocal:'낮게'}}]}];
+  const boards = {STORY:{shotVideoVersion:1}, SCENES:cards,
+    STRUCTURE:{sequences:[{id:'q1',scenes:[1]}],scenes:[{no:1,place:'Office',summary:'A letter arrives.',videoDirection:{sound:'Rain.',openingPositions:[]}}]}};
+  writeFileSync(join(dir,'scenes.js'),Object.entries(boards).map(([k,v])=>'window.'+k+' = '+JSON.stringify(v)+';').join('\n'));
+  const {videoPrompts:[shot]} = await call('prompt_read',{episode});
+  // A cue in the story language is kept apart: a speaker line cannot carry it and Flow adds it itself.
+  assert.deepEqual(shot.turns.map(turn => [turn.id,turn.words,turn.cue,!!turn.localCue,turn.cueIssue]),
+    [['l1','Got it.','Dry, almost a whisper.',false,undefined],['l2','확인.',undefined,true,undefined]]);
 });
 
 test('Prompt routes compare both revisions and save only the requested frames, scene and parts', async t => {
@@ -213,7 +228,10 @@ async function reviewedSequence(t) {
   await call('story_write',{episode,expectedStoryboardSha256:null,expectedStoryStagesSha256:planned.files[0].afterSha256,
     synopsis:{content:plan.document,expectedSha256:null},
     detail:{content:'---\nversion: scenario-v2\nchannel: c\ntopic: fare\ndirection: D1\n---\n```scenario-json\n'+JSON.stringify(scenario)+'\n```',expectedSha256:null}});
-  assert.equal((await call('story_read',{episode})).synopsisPresentation,plan.presentation);
+  const savedStory = await call('story_read',{episode});
+  assert.equal(savedStory.synopsisPresentation,plan.presentation);
+  // The detailed story cites this revision, so a writer who did not save the synopsis reads it here.
+  assert.equal(savedStory.synopsisRevision,plan.revision);
   const workflow = args => call('production_workflow',{episode,...args});
   const status = async () => (await workflow({action:'status'})).authoringStatus;
   const [review]=ticketCutReview(2);
