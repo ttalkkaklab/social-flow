@@ -741,11 +741,29 @@ bpy.ops.wm.save_as_mainfile(filepath=bpy.data.filepath)
       assert.equal(fs.readFileSync(stills.sheets[0].path).readUInt32BE(16),972);
       assert.doesNotThrow(()=>L.requireStoryboardPreviz(readScenes(board),path.dirname(board)));
       const movingClip=path.join(path.dirname(board),stills.shots[0].clip);
+      // A round that names no language keeps the one of the last subtitled copy.
+      const earlier=readScenes(board);
+      earlier.SB_DOC.stagingAnimatics[1].captioned={language:'ko'};
+      L.saveBoard(board,earlier);
       const result=await manageLocation({action:'animatic',board,sceneNo:1,clips:'all'});
       assert.equal(result.shots[0].reused,true);
       assert.equal(path.join(path.dirname(board),result.shots[0].clip),movingClip);
       assert.deepEqual(result.shots.map(r=>[r.shotId,r.startFrame,r.frames]),[['s0001',0,72],['s0002',72,24]]);
       assert.ok(fs.existsSync(result.reviewPage),result.reviewWarning);
+      if(chrome){
+        assert.equal(result.captionWarning,undefined);
+        assert.ok(fs.existsSync(result.captioned.path));
+        assert.equal(readScenes(board).SB_DOC.stagingAnimatics[1].captioned.clip,path.relative(path.dirname(board),result.captioned.path));
+        assert.match(fs.readFileSync(path.join(path.dirname(board),'review-files.js'),'utf8'),/"captioned":\{"clip":"animatic-/);
+        assert.equal(result.captioned.language,'ko');
+      }
+      // Colour renders sit beside the immutable sheet and leave its manifest as it was.
+      const before=L.fileHash(caseSheet.manifest),colour=await manageLocation({action:'look',manifest:caseSheet.manifest});
+      assert.deepEqual(Object.keys(colour.frames),['front','side','back','three-quarter']);
+      assert.ok(Object.values(colour.frames).every(frame=>fs.existsSync(frame.path)));
+      assert.equal(L.fileHash(caseSheet.manifest),before);
+      assert.equal((await manageLocation({action:'look',manifest:caseSheet.manifest})).reused,true);
+      assert.equal((await register({kind:'prop',id:'case',version:1,size:[.19,.14,.12],color:'#f7d83e',grip:[0,0,.06],parts:caseSheet.recipe.parts})).sha256,caseSheet.sha256);
       assert.match(fs.readFileSync(path.join(path.dirname(board),'review-files.js'),'utf8'),/window\.STAGING_ANIMATICS = \[\{"scope":"1"/);
       const contact=result.shots[0].contact.contacts[0];
       assert.ok(contact.gapMetres<.035,JSON.stringify(contact));

@@ -34,20 +34,29 @@ function storyboardInputs(members, scene) {
 }
 
 // Review movies never enter a generation request. Include old board records
-// and the digests of renamed copies, without reading an optional movie.
+// and the digests of renamed copies, without reading an optional movie. A new
+// render replaces its board record, so each reel folder keeps its own digests.
+function renderedReels(directory) {
+  let folders = [];
+  try { folders = fs.readdirSync(directory).filter(name => name.startsWith('animatic-')); } catch { /* no storyboard folder */ }
+  return folders.flatMap(name => {
+    try { const reel = JSON.parse(fs.readFileSync(path.join(directory,name,'animatic.json'),'utf8')); return [reel.sha256, ...(reel.captioned ?? []), ...(reel.parts ?? []).map(part => part.sha256)]; }
+    catch { return []; }
+  }).filter(Boolean);
+}
 function reviewMovies(board = {}, directory = '.') {
   const records = [...(board.SCENES ?? []).flatMap(s => [s.visual?.video?.previz, s.visual?.stagingPreview]),
-    ...Object.values(board.SB_DOC?.stagingAnimatics ?? {}).flatMap(reel=>[reel,...(Array.isArray(reel?.parts)?reel.parts:[])])].filter(p => typeof p?.clip === 'string');
+    ...Object.values(board.SB_DOC?.stagingAnimatics ?? {}).flatMap(reel=>[reel,reel?.captioned,...(Array.isArray(reel?.parts)?reel.parts:[])])].filter(p => typeof p?.clip === 'string');
   const files = new Set(records.map(p => path.resolve(directory,p.clip)));
-  const hashes = new Set(records.map(p => p.sha256).filter(Boolean));
+  const hashes = new Set([...records.map(p => p.sha256).filter(Boolean), ...renderedReels(directory)]);
   return (file, sha256) => {
     if (sha256 && hashes.has(sha256)) return true;
     if (typeof file !== 'string') return false;
     const normalized = path.resolve(directory,file.split(/[?#]/)[0]).replaceAll('\\','/');
     const relative = path.relative(directory,normalized);
     return files.has(normalized) || /^previz\/.*\.(?:mov|mp4)$/i.test(relative) ||
-      /\/(?:locations\/s\d+-(?:stage-|[^/]+-previz-)[^/]+\/[^/]+|animatic-[^/]+\/(?:animatic|part-[^/]+)|previz\/previz)\.(?:mov|mp4)$/i.test(normalized) ||
-      /^(?:previz|animatic)\.(?:mp4|mov)$/i.test(path.basename(normalized));
+      /\/(?:locations\/s\d+-(?:stage-|[^/]+-previz-)[^/]+\/[^/]+|animatic-[^/]+\/(?:animatic(?:\.[^/]+)?|part-[^/]+)|previz\/previz)\.(?:mov|mp4)$/i.test(normalized) ||
+      /^(?:previz|animatic(?:\.[a-z]{2,3}(?:-[a-z0-9]{2,8})*|\.source)?)\.(?:mp4|mov)$/i.test(path.basename(normalized));
   };
 }
 

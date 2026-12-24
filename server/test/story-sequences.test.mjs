@@ -418,6 +418,13 @@ test('an independent read renews only the requested shot in a previously approve
   assert.throws(()=>record({},old),/head_moved/);
   assert.throws(()=>record({quote:'Imaginary dialogue.'}),/cut_review_quote/);
   assert.throws(()=>record({verdict:'merge'}),/cut_review_unresolved/);
+  // A shot added while the story is being edited waits for both reads.
+  const read=authoring.storyboardRead.cutReview;
+  const inserted=read.map(group=>({...group,shots:group.shots.filter(s=>s.id!==target.id)}));
+  const save=cutReview=>writeFileSync(file,JSON.stringify({version:2,completed:[],authoring:{...authoring,storyboardRead:{...authoring.storyboardRead,cutReview}}}));
+  save(inserted);
+  assert.throws(()=>record(),/joined after the last storyboard read/);
+  save(read);
   const before=status();
   record();
   assert.deepEqual(status(),before);

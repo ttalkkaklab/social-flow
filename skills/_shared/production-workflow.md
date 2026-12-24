@@ -5,7 +5,41 @@ For fiction and adaptations run the [cut review](../storyboard/references/cut-re
 Direct [sequences](../storyboard/references/storyboard-design.md#direct-every-board-as-episode--sequences--scenes--shots) in `storyboard_sequence` and read `sequenceReview`. Production calls may cross boundaries. Preserve playback order.
 
 Start a new generated storyboard in [shot video version 2](../storyboard/references/scenes-schema.md#continuous-shots). After `storyboard_sequence` send `storyboard_scene` with `shotVideoVersion: 2` and `scenes: []`. Time the scene's exact dialogue lines and overlapping actions against the active route's verified `maxSeconds` and voice capacity first (`pictureBeats[].sourceSpeech` or `plan-shot-runs.js` — never guess shot counts from average clip lengths or split one card per prop, reaction, speaker or bystander), then write the scene beats and preview their grouping with `shot_composition_preview` before `storyboard_shot`. Keep one camera run up to `min(14 s, route maxSeconds)` on one shot, preserving justified cuts with a concrete visual/legibility `keepCutReason`. Its acting guides carry ordered changes and its `part` for prompts, plans and generation is its shot ID. The scene still owns place, time, event and review. Apply the scene camera, scene prompt and part instructions below only on boards that retain those fields.
-As soon as a scene has its directed shots, run [compose-blender](../compose-blender/SKILL.md). Render and read its local Blender animatic before shot images: a contact sheet of each shot's opening, middle and closing frame. Keep review movies local. Follow [action references by model](../storyboard/references/action-direction.md#action-references-by-model) for H3 change pictures and dedicated Blender cuboid motion clips on premium routes. A scene or full-board render must cover the current shot order, cameras and blocking. A storyboard delivery includes the preview.
+As soon as a scene has its directed shots, run [compose-blender](../compose-blender/SKILL.md). Render and read its local Blender animatic before shot images: a contact sheet of each shot's opening, middle and closing frame. Once the whole board is staged, render the subtitled film for the owner. Keep review movies local. Follow [action references by model](../storyboard/references/action-direction.md#action-references-by-model) for H3 change pictures and dedicated Blender cuboid motion clips on premium routes. A scene or full-board render must cover the current shot order, cameras and blocking. A storyboard delivery includes the preview.
+
+## The seven steps of an episode (user directive, 2026-12-24)
+
+New episodes follow this order by default. An older episode keeps the order it was started in unless its owner asks for this one.
+
+| Step | Work | Ends with |
+| --- | --- | --- |
+| 1. Story | The cast, five story properties, synopsis and detailed story | A completed story revision |
+| 2. Storyboard | Sequences, scenes, shots, characters, lines, music decisions and icon attributes. Settle who wears what, who holds each prop and when it changes hands | A directed text board |
+| 3. Sets and props in Blender | Research the real objects first. Build each place and prop at the [highest quality you can make](../storyboard/references/whole-location-sets.md), render `location_manage look` and compare it with the photographs | A reviewed site and registered prop sheets |
+| 4. Blender film | Stage every shot with [sheet staging](../storyboard/references/sheet-staging.md). Write the [review translations](../storyboard/references/review-localization.md#subtitles-on-the-blender-film), then run `animatic` for the whole board with `clips:"all"` | A silent reel and its copy subtitled in the owner's language |
+| 5. Edit from the film | Show the subtitled film and the review page. [Change the board, not the film](#edit-from-the-blender-film), and render again until the owner is satisfied | The owner's yes to the film |
+| 6. Real looks | Show photoreal pictures of each outfit, prop and background for the IDs already on the board. Then run the board reviews once | The owner's yes to the looks, and completed story and storyboard reviews |
+| 7. Video | Shot images, prompts and approved takes, then the join | Finished takes |
+
+Blender has two quality levels. Sets and props in step 3 are built with real colours, materials, lights and small fittings. The film in step 4 keeps grey sets and plain mannequins, because it only has to show shot size, composition, camera work and content.
+
+Steps 1 to 5 make no paid video. Missing cast panels in step 1 and the pictures in step 6 stay inside the existing image authorization. Step 6 checks outfits with `character_proportion`. On a Flow-bound channel register the characters before any Flow picture. A prop that shows readable text follows the [image routing](image-routing.md) for text. After a take is selected, its approved frame becomes the clothing reference (`character_proportion action:"approve_outfit_frame"`).
+
+A request for part of the work stops at its own step. A story ends at 1, a storyboard at 4 with its film and review page, and a text-only board at 2. A synopsis or a scenario never needs a Blender build. A later production request resumes at step 5 and shows the film first. `production_workflow status` returns it as `previewReel` while the reviews are open. With `current:false` the board has changed since, so render the film again first.
+
+An unattended run does the same work without the two questions in steps 5 and 6. It still runs the independent reviews, checks the film and the looks itself, and lists both as not yet seen by the owner. Never record that check as the owner's approval. `video_approve` still needs the owner's yes or the standing authorization of the growth plan.
+
+### Edit from the Blender film
+
+The owner watches the film and says what to change, by shot number. Every change goes to the source it belongs to.
+
+- **A line, an action, an event or a new shot.** Edit `scenario.md` first, and `synopsis.md` too when a turn of the story changes. Then change the board to match. An approved story that is being edited reports `authoringStatus.revising`. The board takes new scenes and shots in that state, while prompts, shot images and video wait for both reviews. The [single-shot review](../storyboard/references/cut-review.md#review-one-revised-shot) still covers a retake of a shot that an earlier storyboard read approved. A shot added while the story is being edited waits for both reviews.
+- **Framing, camera, position or timing.** Change the board and the staging only.
+- **A confusing moment.** Treat it as a finding about the board. Add the line or the action that explains it. Never explain it in the preview alone.
+
+After each round render the whole board again with `clips:"all"` and no `shotId`. Shots with the same length, set, camera, blocking and props reuse their frames. A longer line can render its own shot again. Show the new film and name the shots that changed.
+
+The story read of step 1 opens the board. Run the storyboard cut review, the board's opening review and the scene camera reviews once, after step 6. If the edits changed the story, read and complete the story again before them. Repeat a review only for the part a later edit changes and for its joins.
 
 ## Episode authoring handoffs
 
@@ -25,7 +59,7 @@ Read the [story](../story/SKILL.md), [storyboard](../storyboard/SKILL.md) or [pr
 - **Codex.** Call the host `spawn_agent` tool. On the collaboration interface use `{"task_name":"episode_writer_1","fork_turns":"none","message":"…standalone task packet…"}`. Give every new assignment a unique task name. In its message explicitly tell the agent to read the absolute path of its bundled role file first. Use the same pattern for director and implementer. On an interface exposing `fork_context`, set it to `false` and send the packet in the tool's task/message argument. Wait for that agent's completion with the host wait tool.
 - Check that the host can start a new child without copying earlier turns. If it cannot, report the host, missing capability, affected role and last completed artifact. Leave the assignment pending. Role labels in the parent chat, reviewer verdicts and workflow writes cannot establish that a child ran.
 
-**Scope and resume.** For a chat-only synopsis dispatch the writer and return its checked prose. For an episode, read `production_workflow {episode,action:"status"}` and use `authoringStatus.nextRole` and `nextTask`. A synopsis-only request ends at the draft, a scenario-only request at the detailed story, and a board-only request at the directed board, its Blender animatic and its review page. Dispatch the implementer for requested prompts or a media job that needs new prompt text. An unchanged approved plan may proceed directly to its authorized production step. Follow an explicit user selection or approval boundary and reuse an existing approval only within its recorded scope.
+**Scope and resume.** For a chat-only synopsis dispatch the writer and return its checked prose. For an episode, read `production_workflow {episode,action:"status"}` and use `authoringStatus.nextRole` and `nextTask`. A synopsis-only request ends at the draft, a scenario-only request at the detailed story, and a board-only request at the directed board, its subtitled Blender film and its review page. Dispatch the implementer for requested prompts or a media job that needs new prompt text. An unchanged approved plan may proceed directly to its authorized production step. Follow an explicit user selection or approval boundary and reuse an existing approval only within its recorded scope.
 
 Apply the [episode question handoff](../story/synopsis-handoff.md#track-the-episode-question) at each stage. Have the same fresh stage reader record the episode question, first answer, reaction and any remaining question before seeing the intended pairings. Preserve that account and request the comparisons afterwards. Return missing evidence to the writer or director. Report any unverified pairs and outstanding questions at delivery, including on unattended runs.
 
@@ -56,7 +90,9 @@ require `status:ready` in that same directory. This also applies to resumed work
 Reuse explicit choices and existing episode snapshots. Pending SNS connections can wait.
 Create or resume the episode with `project_manage episode`.
 
-## The order (user directive, 2026-10-31)
+## The tool order (user directives, 2026-10-31 and 2026-12-24)
+
+The numbers below are tool steps inside the seven steps above.
 
 Before dispatching a prompt implementer, prepare the requested scene with `scene_camera_review`. Give it to an independent reviewer, return unresolved findings to the director, and check for a ready receipt on the current scene revision. Scope the check to the scenes in the assignment.
 
@@ -65,7 +101,7 @@ The story tools enforce story order and cast readiness. The author completes the
 revising a synopsis and before handing it over or opening scenes. Choose one
 [primary hook](../storyboard/references/opening-hook-types.json) per candidate and carry
 the selected ID into the board. The [opening review](../storyboard/references/opening-review.md)
-runs after each completed synopsis and text board. Each scene receives the [independent camera check](../review-camera/SKILL.md#before-authoring-prompts) before prompt authoring. Full-episode reviews run on request. Spending limits, generation authorization and adapter
+runs after each completed synopsis and on the board once the film and the real looks are settled. Each scene receives the [independent camera check](../review-camera/SKILL.md#before-authoring-prompts) before prompt authoring. Full-episode reviews run on request. Spending limits, generation authorization and adapter
 input validation stay. Work in this order:
 
 1. Characters — identity text (`character_manage`) and sheet images (`character_panel`, which draws
@@ -104,8 +140,11 @@ input validation stay. Work in this order:
    `storyboard_read.boundaryReview` and `videoTiming`, revise unnecessary boundaries, and
    preserve speech/performance/continuity before images. This is authoring, not a new gate.
    Set the actors' seats or marks, facing and fixed landmarks in `storyboard_scene.directionDefaults.continuity`, and the camera side and eyelines in `axis`. Set each shot's crop and viewpoint with `shot_icons.view`. Set a shot move only where it changes the default.
-   Render the required Blender animatic now. Reuse the staged opening and landing for each shot.
-5. Props and backgrounds — `SB_DOC.props` and `SB_DOC.locations` with their images.
+   Build the sets and props in Blender from the research described in item 5, stage each scene
+   and read its stills. Then render the subtitled film for the whole board and edit from it with
+   the owner. Reuse the staged opening and landing for each shot.
+5. Props and backgrounds — register `SB_DOC.props` and `SB_DOC.locations` before their Blender
+   models are built. Make their photoreal pictures and the outfit pictures after the owner accepts the film.
    Before registration, save and inspect at least three real search images per prop, outfit
    and location. If no plugin or host search is available, check `storyboard_read` at
    `level:"assets"`. Ask once and wait for explicit consent before skipping search for the
@@ -146,12 +185,12 @@ without `voiceOnly` has its face, front and back panels (`character_panel_missin
 story-first board `shot_characters` and `shot_dialogue` repeat that check, take the cast from
 `cast.json` alone and refuse a `voiceOnly` character on screen (`cast_voice_only`). A synopsis-only
 request ends with its checked prose, opening review receipt and findings.
-A storyboard request ends after step 4 with its local Blender animatic and opening review,
+A storyboard request ends after item 4 with its subtitled Blender film,
 with the cast's panels made first under spending authorization. An image request stops
-after step 6. Missing character media or
+after item 6. Missing character media or
 spending authorization is reported, never silently bypassed.
 
-## Images (step 6)
+## Images (item 6)
 
 `shot_image` runs `image_plan` → `image_execute` with the saved image model and the
 existing spending authorization, then records `visual.frames.start` and `visual.bg` (or
@@ -182,8 +221,8 @@ the start image rides in the background slot, and the plain place picture stays 
 [review-context](../review-context/SKILL.md), the full [review-camera](../review-camera/SKILL.md) pass,
 [review-cut-images](../review-cut-images/SKILL.md)
 and [review-cut-videos](../review-cut-videos/SKILL.md) run only when the user asks for them.
-[generate-cut-images](../generate-cut-images/SKILL.md) is step 6 and
-[generate-cut-videos](../generate-cut-videos/SKILL.md) steps 7–8.
+[generate-cut-images](../generate-cut-images/SKILL.md) is item 6 and
+[generate-cut-videos](../generate-cut-videos/SKILL.md) items 7–8.
 For a new episode cover, use [generate-cover](../generate-cover/SKILL.md) once the shots have
 pictures and before publishing. Choose a moment and headline for the discovery surface, then
 inspect the phone tile beside the picture without copy. Autoproduce follows the same cover step.
@@ -206,4 +245,4 @@ put the same JSON in a request file and run
 {"episode":"/workspace/data/channel/episodes/topic","action":"begin","stage":"characters","entries":[{"id":"hero","text":"../../../assets/characters/hero/identity.md","image":"../../../assets/characters/hero/face.png"}]}
 ```
 
-Existing episodes are regenerated in this order rather than migrated.
+Episodes started earlier keep their order.

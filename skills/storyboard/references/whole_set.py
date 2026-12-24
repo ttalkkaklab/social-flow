@@ -45,6 +45,60 @@ def composition_display(scene):
     scene.display.render_aa = "8"
 
 
+def look_display(scene):
+    # The authored materials, lights and world, for comparison with photographs of
+    # the real place or object. Every composition guide keeps the neutral display above.
+    scene.render.engine = "CYCLES"
+    scene.cycles.samples = 64
+    scene.cycles.use_adaptive_sampling = True
+    scene.cycles.use_denoising = True
+    try:
+        prefs = bpy.context.preferences.addons["cycles"].preferences
+        for kind in ("METAL", "OPTIX", "CUDA"):
+            try:
+                prefs.compute_device_type = kind
+            except TypeError:
+                continue
+            prefs.get_devices()
+            # The processor stays free for other work. A machine without a GPU keeps the CPU default.
+            if not any(device.type == kind for device in prefs.devices):
+                continue
+            for device in prefs.devices:
+                device.use = device.type == kind
+            scene.cycles.device = "GPU"
+            scene.cycles.denoising_use_gpu = True
+            break
+    except KeyError:
+        pass
+    scene.render.use_compositing = False
+    scene.render.film_transparent = False
+
+
+def review_light(scene):
+    """Light a scene that has no lamp and no lit world, so its materials can be judged."""
+    if any(ob.type == "LIGHT" and not ob.hide_render and ob.data.energy > 0 for ob in scene.objects):
+        return False
+    world = scene.world
+    if world and world.use_nodes and any(
+        # Blender's own default world is a 0.05 grey, too dark to judge a material by.
+        n.type == "BACKGROUND" and n.inputs["Strength"].default_value
+        * (1 if n.inputs["Color"].is_linked else max(n.inputs["Color"].default_value[:3])) > 0.1
+        for n in world.node_tree.nodes
+    ):
+        return False
+    scene.world = bpy.data.worlds.new("Review light")
+    scene.world.use_nodes = True
+    background = scene.world.node_tree.nodes["Background"]
+    background.inputs["Color"].default_value = (0.75, 0.8, 0.9, 1)
+    background.inputs["Strength"].default_value = 0.6
+    sun = bpy.data.lights.new("Review sun", "SUN")
+    sun.energy, sun.angle = 3, 0.05
+    ob = bpy.data.objects.new("Review sun", sun)
+    ob.rotation_euler = (0.7, 0.2, 0.6)
+    scene.collection.objects.link(ob)
+    return True
+
+
 def clear_segment(solids, a, b, message):
     a, b = Vector(a), Vector(b)
     if (b - a).length <= 0.004:

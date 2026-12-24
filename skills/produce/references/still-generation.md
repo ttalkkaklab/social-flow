@@ -97,7 +97,7 @@ For each staged shot, use `location_manage` action `animatic` with the default
 composition PNG first to `shot_image` and use cast sheets for appearance.
 Use the closing actor and set state for an end image. Verify the generated image's
 layout, subject edges and gaze before using it as Start or End.
-A preview movie is only for local playback when requested by the user.
+Keep the subtitled preview film local. It never goes into an image or video request.
 
 ### The API table (Claude Code, or `imageProvider:"api"`)
 

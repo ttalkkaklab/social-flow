@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { manageProject } from '../dist/project.js';
 import { ROUTES } from '../dist/handlers.js';
 import { readBoard } from '../dist/storyboard.js';
-import { manageWorkflow, requirePromptHandoff } from '../dist/production-workflow.js';
+import { manageWorkflow, requireCycleHandoff, requirePromptHandoff } from '../dist/production-workflow.js';
 import { reviewedFixture, setupProject, synopsisFixture, readFixture, fictionRead, cycle, ticketCutReview } from './workflow-fixture.mjs';
 import prompts from '../../skills/_shared/episode-authoring/prompt.js';
 import authoring from '../../skills/storyboard/references/episode-authoring.js';
@@ -263,9 +263,18 @@ test('episode handoffs bind each role to reviewed sources and reject mixed or pr
   await assert.rejects(tool('prompt_write',{episode,expectedBoardRevision:ready.boardRevision,expectedSha256:readBoard(dir).sha256,
     imagePromptDrafts:[{id:'s0001',role:'start',prompt:'A torn envelope.'}]}), /authoring_out_of_order/);
   savePlan('Rain falls.',true);
-  await assert.rejects(sequence(), /authoring_out_of_order/);
-  await assert.rejects(tool('story_scene',{path:dir,scenes:[scene]}), /authoring_out_of_order/);
-  await assert.rejects(apply({shotsById:[]}), /authoring_out_of_order/);
+  // The board follows a story that was approved once and is being edited. Prompts wait for both reads.
+  const beforeEdit = readFileSync(boardFile);
+  assert.equal((await status()).revising,true);
+  await tool('story_scene',{path:dir,scenes:[{...scene,pictureBeats:[...scene.pictureBeats,{key:'phone',summary:'A phone lights up.',opening:'A phone on the counter.'}]}]});
+  await tool('story_shot',{path:dir,shots:[{scene:1,pictureBeat:'phone',summary:'A phone lights up.',place:scene.place}]});
+  assert.equal(readBoard(dir).win.SCENES.length,2);
+  assert.throws(()=>requirePromptHandoff(episode,undefined,['s0002']),/authoring_out_of_order/);
+  // Flow and video calls ask this check alone, and a factual board has no cut review to stop them.
+  assert.throws(()=>requireCycleHandoff(episode,undefined,undefined,['s0002']),/complete the story and storyboard reads before production/);
+  await assert.rejects(tool('prompt_write',{episode,expectedBoardRevision:(await status()).boardRevision,expectedSha256:readBoard(dir).sha256,
+    imagePromptDrafts:[{id:'s0002',role:'start',prompt:'A lit phone.'}]}), /authoring_out_of_order/);
+  writeFileSync(boardFile,beforeEdit);
   await patchShot(shot=>({...shot,summary:'Two envelopes arrive.'}));
   assert.equal(readBoard(dir).win.SCENES[0].summary,'Two envelopes arrive.');
   await assert.rejects(patchShot(shot=>({...shot,visual:{...shot.visual,bgPrompt:'Two envelopes.'}})), /authoring_out_of_order/);

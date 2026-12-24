@@ -120933,6 +120933,8 @@ function authoringStatus(episode, state3, board) {
     storyRevision,
     boardRevision,
     ...needsRead && { cutReview: current2 ? "recorded" : "required" },
+    // A directed board whose approved story was edited since. The board may follow it; prompts and paid work wait for both reads.
+    revising: stage3 === "story" && !!(state3.authoring?.story || state3.authoring?.storyRead) && !!board.SCENES?.length,
     documentHashes,
     tracked: state3.authoring !== void 0
   };
@@ -121019,6 +121021,8 @@ function requireCycleHandoff(episode, board, requested, shotIds) {
   const { state: state3, hash: hash11 } = readState(episode);
   const narrative = cutChecks().narrativeBoard(dir, current2, !!(state3.authoring || state3.legacyCutRead));
   const unified = shared3("../../skills/storyboard/references/story-sequences.js").unified(current2);
+  if (!narrative && state3.authoring && authoringStatus(episode, state3, current2).revising)
+    throw Error("authoring_out_of_order: complete the story and storyboard reads before production");
   if (!policy2 && !narrative && !unified) return;
   const status = authoringStatus(episode, state3, current2);
   const files3 = { [stateFile(episode)]: hash11 };
@@ -121083,11 +121087,19 @@ function progress(episode, state3, completedStage, inspect3) {
   const status = authoringStatus(episode, state3, board);
   const packet = inspect3 && currentTransitions(path40.join(episode, "storyboard"), board, inspect3, status);
   const open3 = state3.transitionIssues?.filter((i2) => !i2.resolution);
+  const boardDir = path40.join(episode, "storyboard");
+  const reel = status.tracked && status.stage !== "prompts" && board.SB_DOC?.stagingAnimatics?.board?.captioned;
+  const previewReel = reel && reel.clip && fs25.existsSync(path40.join(boardDir, reel.clip)) && {
+    path: path40.join(boardDir, reel.clip),
+    language: reel.language,
+    current: !!shared3("../../skills/storyboard/references/location-assets.js").reviewAnimatics(board, boardDir).find((row2) => row2.scope === "board")?.captioned
+  };
   return {
     ...state3,
     ...returns,
     promiseCoverage,
     authoringStatus: status,
+    ...previewReel && { previewReel },
     ...inspect3 && { transitionPacket: packet ?? null },
     ...open3?.length && { openConcerns: open3.map(({ id: id8, stage: stage3, at: at2 }) => ({ id: id8, stage: stage3, at: at2 })) },
     next: state3.active?.stage ?? STAGES.find((name2) => !done.has(name2)) ?? "done",
@@ -121160,6 +121172,8 @@ function manageWorkflow(raw) {
         const cycles = shared3("../../skills/storyboard/references/story-cycles.js").readCycles(dir, board, void 0, void 0, [read5.id]);
         requireTiming(cycles.findings);
         checkRetake(dir, board, state3, read5, cycles);
+        if (status.revising && !state3.authoring.storyboardRead.cutReview.some((group) => group.shots.some((s2) => s2.id === read5.id)))
+          throw Error("cut_review_scope: " + read5.id + " joined after the last storyboard read. Complete the story and storyboard reads first.");
         for (const [file3, value2] of Object.entries(status.documentHashes)) sources2[path40.join(dir, file3)] = value2;
         sources2[path40.join(dir, "scenes.js")] = hash11;
         state3.shotReads = { ...state3.shotReads, [read5.id]: { ...read5, revision: status.boardRevision } };
@@ -122106,7 +122120,7 @@ async function executeImage(raw, dispatch2, shot2, verifyShot) {
   if (frame2?.kind === "shot") {
     shot2 = frame2.request;
     if (!verifyShot) throw new Error("shot_image_required");
-    requireCycleHandoff(directory5, void 0, void 0, [plan.assetId]);
+    requirePromptHandoff(directory5, void 0, [plan.assetId]);
     verifyShot(String(frame2.input.path), plan.assetId, frame2.request);
   }
   const context3 = imageContext(directory5, plan.assetId);
@@ -122115,7 +122129,7 @@ async function executeImage(raw, dispatch2, shot2, verifyShot) {
   const currentShot = () => {
     const pending2 = JSON.parse(fs26.readFileSync(plan.pendingShot, "utf8"));
     if (!verifyShot || pending2.completed || pending2.id !== plan.assetId || routingHash(pending2.request) !== plan.pendingShotHash || canonicalPath(pending2.path) !== path41.resolve(path41.dirname(plan.pendingShot), "../scenes.js") || canonicalPath(pending2.request.file) !== plan.outputFile) throw new Error("shot_image_request_mismatch");
-    requireCycleHandoff(directory5, void 0, void 0, [plan.assetId]);
+    requirePromptHandoff(directory5, void 0, [plan.assetId]);
     verifyShot(pending2.path, plan.assetId, pending2.request);
     return pending2.request;
   };
@@ -124248,7 +124262,7 @@ function applyStoryboard(args, opts = {}) {
   }
   const localAdoption = opts.completingShotImage && editing2.status.tracked && editing2.status.stage !== "prompts";
   if (localAdoption) requirePromptHandoff(episode, win, [opts.completingShotImage]);
-  if (!localAdoption && (editing2.status.tracked || !exists2 && (episodeBoard && !existsSync43(join21(episode, ".work/model-settings.json")) || existsSync43(join21(dirname11(file3), "synopsis.md")))) && editing2.status.stage === "story" && !editsSavedShots(args, win))
+  if (!localAdoption && (editing2.status.tracked || !exists2 && (episodeBoard && !existsSync43(join21(episode, ".work/model-settings.json")) || existsSync43(join21(dirname11(file3), "synopsis.md")))) && editing2.status.stage === "story" && !editing2.status.revising && !editsSavedShots(args, win))
     throw new Error("authoring_out_of_order: complete the current synopsis and detailed story before directing the board");
   const previousDoc = win.SB_DOC;
   const incomingDoc = args.globals?.SB_DOC;
@@ -127551,7 +127565,7 @@ function checkShotOpening(card, start) {
 function writeShotPrompt(args) {
   const { win, st, sha256: sha2564 } = readOutline(args.path);
   const handoff = readAuthoringStatus(timingEpisode(scenesPath(args.path)), win);
-  if (handoff.tracked && handoff.stage === "story")
+  if (handoff.tracked && handoff.stage === "story" && !handoff.revising)
     throw new Error("authoring_out_of_order: complete the story before directing shot actions");
   if (handoff.tracked && handoff.stage === "prompts") requireReviewedBoard(args.expectedBoardRevision, handoff.boardRevision);
   const shots = (win.SCENES ?? []).slice();
@@ -137539,7 +137553,7 @@ async function compile(directory5, ids2) {
     const frame2 = loadFrame(p);
     const shot2 = frame2?.kind === "shot" ? frame2.request : void 0;
     if (shot2) {
-      requireCycleHandoff(directory5, void 0, void 0, [p.assetId]);
+      requirePromptHandoff(directory5, void 0, [p.assetId]);
       (await Promise.resolve().then(() => (init_storyboard(), storyboard_exports))).verifyShotImageInputs(String(frame2.input.path), p.assetId, shot2);
     }
     const fresh = planImage({ directory: directory5, assetId: p.assetId, requestId: p.requestId, tool: p.tool, reserveUsd: p.quote.reserveUsd, args: p.sourceArgs }, shot2, frame2);
@@ -153374,13 +153388,14 @@ Use approve_outfit_frame to take a clothing reference from the clip selected for
 
 Before shots, list sites with root set to the channel assets/locations. Inspect legacy Blender rows separately. For a legacy shot use sites with board and shotId to compare the bound study and shared candidates. Bind the shared set when it fits. Only to retain a competing study use select_study with board, shotId, selected manifestSha256, basis and the author's reason. Ask the owner if unclear. Reuse one site across episodes, scenes and rooms. To build, supply a packed sourceBlend and a schemaVersion 2 site spec per skills/storyboard/references/whole-location-sets.md. Inspect the survey, then review_site with manifest, manifestSha256, reviewer, verdict and observations per camera and plan. Bind and match with zoneId. upgrade_site takes board, manifest, manifestSha256 and optional patch by shot ID to advance every pin for that site atomically. Never register a table, room or angle as its own place.
 
-Use for recurring locations, floor plans, actor facing/gaze and shot continuity before storyboard images. build writes root/id/vN; bind stores manifest/stateId/cameraId plus optional blocking/endStateId/continuityGroup on board/shotId; render writes clean start/end, top/side images and spatial.json (world coordinates, actor distances, five camera visibility samples and gaze blockers on authored meshes); sheet renders the registered cameras plus eight compass angles and a plan view of one state into the set's angle sheet; previz uses the same set, camera and actors to write a silent H.264 clip, first/middle/last PNGs and a shot previz record (seconds required, fps defaults to 24). No paid calls.
-For one shot-video staging sheet use action animatic with shotId and omit seconds. A single sheet cannot approve a whole scene or board. For the required storyboard animatic: sheet_asset with assetRoot + asset builds an immutable character rig or prop with a grip under its sheet; sheet_assets lists available IDs, versions and dimensions. bind with assetRoot + staging pins the 3D sources, camera keys, actor wrist targets and prop handovers. Use {at:0,fromShot:true} for the authored size and angle, then key the planned movement. animatic stages every shot of sceneNo (omit for the board) in board order and returns one contact sheet per scene or part (a row per shot: opening, middle and closing frame), the storyboard HTML, frame ranges, endpoint guides and contact findings. Render stills only by default, even for camera moves. Only when the user asks to watch a local preview, set clips to "moves" or "all". Never send a preview movie to video generation. A shot whose set, camera, blocking and staged subjects are unchanged keeps its rendered frames, so a reworded card is restaged without Blender. It uses local Blender and ffmpeg; it does not generate episode footage.
+build writes root/id/vN; bind stores manifest/stateId/cameraId plus optional blocking/endStateId/continuityGroup on board/shotId; render writes clean start/end, top/side images and spatial.json (world coordinates, actor distances, five camera visibility samples and gaze blockers on authored meshes); sheet renders the registered cameras plus eight compass angles and a plan view of one state into the set's angle sheet; previz uses the same set, camera and actors to write a silent H.264 clip, first/middle/last PNGs and a shot previz record (seconds required, fps defaults to 24). No paid calls.
+For one shot-video staging sheet use action animatic with shotId and omit seconds. A single sheet cannot approve a whole scene or board. For the required storyboard animatic: sheet_asset with assetRoot + asset builds an immutable character rig or prop with a grip under its sheet; sheet_assets lists available IDs, versions and dimensions. bind with assetRoot + staging pins the 3D sources, camera keys, actor wrist targets and prop handovers. Use {at:0,fromShot:true} for the authored size and angle, then key the planned movement. animatic stages every shot of sceneNo (omit for the board) in board order and returns one contact sheet per scene or part (opening, middle and closing frame per shot), the storyboard HTML, frame ranges, endpoint guides and contact findings. Render stills while directing a scene. Once the board is staged, render it whole with clips "all": the silent reel plus captioned.path, a copy for the owner with shot number, speaker and line in a band below. Translate review-localization.json first. Never send a preview movie to video generation. Unchanged shots keep their rendered frames.
+look renders a set (manifest: location.json, optional stateId) or sheet asset (asset.json) in its own colours, materials and lights to compare with real photographs. It changes no revision and is never a generation reference. reviewLight:true: the source has no light.
 match renders the set from the location sheet's front and back cameras (board + locationId, optional view) and scores the sheet's panels against those guides, with overlays; paint a missing or misaligned panel from its guide.
-Returns: build {manifest,sha256,renderer}; match {views:{front,back:{guide,panel,score,overlay,status}},next}; render {fingerprint,frames}; previz {clip,blend,firstFrame,sha256,fps,seconds,locationBinding}; references absolute image paths/roles/hashes plus spatial report and spatialPaths for LLM inspection; check ordered findings with level/where/what. Whole sites require a current survey review before staging. The extra per-shot inspection record remains optional. Coordinates: metres, Z up, actors face -Y at zero rotation.
+Returns: build {manifest,sha256,renderer}; match {views:{front,back:{guide,panel,score,overlay,status}},next}; render {fingerprint,frames}; previz {clip,blend,firstFrame,sha256,fps,seconds,locationBinding}; references absolute image paths/roles/hashes plus spatial report and spatialPaths for LLM inspection; check ordered findings with level/where/what. Whole sites require a current survey review before staging. The extra per-shot inspection record remains optional. Metres, Z up, actors face -Y at zero rotation.
 Do NOT use for independent body posing or to read an arbitrary .blend \u2014 use blender_pose_key or blender_scene_read. Read an existing location with action read; see skills/storyboard/references/location-assets.md for camera proposals and generation receipts.`,
     inputSchema: { type: "object", required: ["action"], additionalProperties: false, properties: {
-      action: { type: "string", description: "Operation. build/sheet/render/previz/match write local assets, bind/select_study/camera/approve/receipt update the board, sites/read/references/check are read-only", enum: ["sites", "select_study", "review_site", "upgrade_site", "build", "read", "sheet", "bind", "render", "previz", "approve", "references", "camera", "check", "receipt", "review", "match", "sheet_asset", "sheet_assets", "animatic"] },
+      action: { type: "string", description: "Operation. build/sheet/render/previz/match write local assets, bind/select_study/camera/approve/receipt update the board, sites/read/references/check are read-only", enum: ["sites", "select_study", "review_site", "upgrade_site", "build", "read", "sheet", "look", "bind", "render", "previz", "approve", "references", "camera", "check", "receipt", "review", "match", "sheet_asset", "sheet_assets", "animatic"] },
       sourceBlend: { type: "string", description: "Packed Blender master of the whole physical site" },
       zoneId: { type: "string", description: "Zone within the shared site, used by bind and match" },
       route: { type: "array", items: { type: "string" }, description: "Ordered zones for an unbroken move, starting at zoneId" },
@@ -153392,7 +153407,8 @@ Do NOT use for independent body posing or to read an arbitrary .blend \u2014 use
       asset: zodToJsonSchema(sheetAssetSchema, { $refStrategy: "none" }),
       staging: zodToJsonSchema(stagingSchema, { $refStrategy: "none" }),
       sceneNo: { type: "integer", minimum: 1, description: "animatic: select a whole scene, e.g. 2. Omit to assemble the whole board. seconds may supply a preview total for one untimed scene." },
-      clips: { type: "string", enum: ["none", "moves", "all"], description: "Default none renders staging stills only. Only on user request for local playback, moves renders moving shots and all renders every shot and the reel." },
+      clips: { type: "string", enum: ["none", "moves", "all"], description: "Default none renders staging stills only, for directing a scene. Use all once the whole board is staged: it renders every shot, joins the reel and writes a subtitled copy for the owner to review. moves renders moving shots only." },
+      subtitleLanguage: { type: "string", description: "animatic: language of the subtitled copy, e.g. ko. Pass the language the owner writes in. Omit to use languages.review or the last one used on this board. Lines come from review-localization.json; captioned.untranslated lists what is missing." },
       renderer: { type: "string", enum: ["blender", "threejs"], description: "New sites require Blender. The threejs renderer is for legacy planning assets only." },
       locationId: { type: "string", description: "match: the SB_DOC.locations id whose sheet names the set manifest, e.g. staff-room" },
       view: { type: "string", enum: ["front", "back"], description: "match: one sheet view; omitted matches both" },
@@ -159523,7 +159539,7 @@ var blockingSchema = external_exports.object({
   axis: external_exports.tuple([external_exports.string().min(1), external_exports.string().min(1)]).optional()
 }).strict();
 var locationSchema = external_exports.object({
-  action: external_exports.enum(["sites", "select_study", "review_site", "upgrade_site", "sheet_asset", "sheet_assets", "animatic", "build", "read", "sheet", "bind", "render", "previz", "approve", "references", "camera", "check", "receipt", "review", "match"]),
+  action: external_exports.enum(["sites", "select_study", "review_site", "upgrade_site", "sheet_asset", "sheet_assets", "animatic", "build", "read", "sheet", "look", "bind", "render", "previz", "approve", "references", "camera", "check", "receipt", "review", "match"]),
   basis: external_exports.string().regex(/^[a-f0-9]{64}$/).optional(),
   reason: external_exports.string().trim().min(1).optional(),
   sourceBlend: external_exports.string().min(1).optional(),
@@ -159536,6 +159552,7 @@ var locationSchema = external_exports.object({
   staging: stagingSchema.optional(),
   sceneNo: external_exports.number().int().positive().optional(),
   clips: external_exports.enum(["none", "moves", "all"]).optional(),
+  subtitleLanguage: external_exports.string().regex(/^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/).optional(),
   renderer: external_exports.enum(["blender", "threejs"]).optional(),
   locationId: external_exports.string().min(1).optional(),
   view: external_exports.enum(["front", "back"]).optional(),

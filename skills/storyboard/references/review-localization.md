@@ -81,6 +81,17 @@ continues to use its independent `?lang=en|ko` setting. Translations are escaped
 render time. Selecting a language never edits SCENES, source dialogue, audio,
 performance timing or production prompts. Refresh after every source/translation edit.
 
+## Subtitles on the Blender film
+
+`location_manage animatic` with `clips:"all"` reads this file for the band under the picture.
+It uses `subtitleLanguage`, then the first `languages.review` entry that differs from the
+story language, then the language last used on the board. Before rendering, translate every
+spoken line, the speaker names as they are written on the cast sheets, and the summary of
+each shot without a line. A missing translation shows the source text and is listed in
+`captioned.untranslated`. The film is a local review copy. Delivered video stays without subtitles.
+
+## Subtitle files
+
 Subtitle files are separate artifacts, explicitly requested by the user. Time them
 against the delivered master, record its hash, and preserve silent intervals. Upload
 language tracks only on platforms that accept them. A review translation file does

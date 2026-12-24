@@ -1,4 +1,4 @@
-# Local 3D preview movies on request
+# Articulated 3D previews
 
 For recurring spaces and cross-shot blocking on a Blender project, use the shared location
 workflow first (storyboard SKILL.md §4, [location-assets.md](location-assets.md)).
@@ -10,9 +10,10 @@ with the bound location references. A standalone clip does not certify cross-sho
 
 Keep review movies local. Follow [action references by model](action-direction.md#action-references-by-model) for H3 change pictures and dedicated Blender cuboid motion clips on premium routes.
 
-Use [sheet staging](sheet-staging.md) for all normal storyboard work. The contact sheet
-and the image model's composition PNGs require no movie. A saved renderer only selects
-how to produce a requested preview. The bridge steps below apply to that request.
+Use [sheet staging](sheet-staging.md) for all normal storyboard work, including the subtitled
+film of the board. The image model's composition PNGs require no movie. A saved renderer only
+selects how to produce a preview. The bridge steps below are for one cut whose body action
+needs more than sheet staging.
 
 Seven MCP tools drive the Blender installed on this machine the way the Higgsfield Bridge
 drives it for ChatGPT, without a relay, an add-on or a GUI: `blender_scene_read`,
@@ -197,7 +198,7 @@ bone holds its rest pose relative to the parent — the reply lists it under unm
 
 ## 6. Local review
 
-After an explicit request, keep the clip and its hash in the local review record.
+Keep each local clip and its hash in the review record.
 The storyboard can retain `visual.video.previz` with `handoff: "local"`. Older
 handoff values carry no permission to attach a movie. Do not copy a preview
 into a motion reference, source edit, continuation, URL or uploaded asset.

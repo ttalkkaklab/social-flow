@@ -135,7 +135,7 @@ For a character reference shot, set `visual.character` and the camera’s subjec
 
 For Seedance, follow [character portrait registration](../register-seedance-portrait/SKILL.md) before planning a visible face. Inspect the shot, character, asset and numbered slots in `characterBindings`. Keep existing location and prop references in prompt order. If an old card leaves the performer’s view unresolved, fix that card and plan again. For a selected original, supply the character’s `faceTaskId` and a passed cast continuity review in `faceReviewPath`. Follow the [binding and retry rules](../_shared/video-routing.md).
 
-Steps 7–8 of [the production order](../_shared/production-workflow.md) (user directive
+Step 7 (items 7–8 of the tool order) in [the production order](../_shared/production-workflow.md) (user directive
 2026-10-31). Read [video model selection](../produce/references/video-model-selection.md)
 and [duration planning](../produce/references/video-duration.md).
 
