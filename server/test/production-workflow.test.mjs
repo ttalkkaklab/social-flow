@@ -8,7 +8,7 @@ import { manageProject } from '../dist/project.js';
 import { ROUTES } from '../dist/handlers.js';
 import { readBoard } from '../dist/storyboard.js';
 import { manageWorkflow, requirePromptHandoff } from '../dist/production-workflow.js';
-import { reviewedFixture, setupProject, synopsisFixture, readFixture, cycle, ticketCutReview } from './workflow-fixture.mjs';
+import { reviewedFixture, setupProject, synopsisFixture, readFixture, fictionRead, cycle, ticketCutReview } from './workflow-fixture.mjs';
 import prompts from '../../skills/_shared/episode-authoring/prompt.js';
 import authoring from '../../skills/storyboard/references/episode-authoring.js';
 
@@ -372,4 +372,54 @@ test('a legacy cut review follows the cycle and retained clue without enrolling 
   assert.throws(()=>requirePromptHandoff(episode),/cut_review_required/);
   rmSync(plan);
   assert.throws(()=>requirePromptHandoff(episode),/cut_review_required/);
+});
+
+test('a reader can flag an unlisted event and the concern survives resubmission, rewind and a new draft', t => {
+  const root = mkdtempSync(join(tmpdir(),'sf-reader-'));
+  t.after(()=>rmSync(root,{recursive:true,force:true}));
+  setupProject(root);
+  const {episode} = manageProject({action:'episode',workspace:root,topic:'fares'});
+  const dir = join(episode,'storyboard'), plan = synopsisFixture();
+  const draft = {primaryHookType:plan.option.primaryHookType,synopsisRevision:plan.revision,
+    synopsisBeatEvents:['fare','gift'],...plan.fiction};
+  const source = ['---','version: scenario-v2','direction: D1','---','```scenario-json',JSON.stringify(draft),'```',''].join('\n');
+  writeFileSync(join(dir,'story-stages.json'),JSON.stringify(plan.option.storyStages));
+  writeFileSync(join(dir,'synopsis.md'),plan.document);
+  writeFileSync(join(dir,'scenario.md'),source);
+  const call = (action,data={}) => manageWorkflow({episode,authoringStage:'story',action,...data});
+  const status = () => call('status');
+  const rev = status().transitionPacket.revision;
+  const complete = (patch={},expectedRevision=rev) => call('complete',{expectedRevision,
+    decisionRead:{...fictionRead(expectedRevision),...patch}});
+  assert.throws(()=>complete({transitions:[]}),/transition_coverage/);
+  assert.equal(complete().authoringStatus.validatedRevisions.story,rev);
+  const report = {expectedRevision:rev,concernRead:{readerId:'reviewer',
+    findings:[{at:'fare',reason:'Does the other rider see the fare?',verdict:'unclear'}]}};
+  assert.throws(()=>call('record_concerns',{...report,expectedRevision:'0'.repeat(64)}),/head_moved/);
+  assert.throws(()=>call('record_concerns',{...report,concernRead:{...report.concernRead,
+    findings:[{...report.concernRead.findings[0],at:'absent'}]}}),/transition_id/);
+  assert.equal(status().authoringStatus.validatedRevisions.story,rev);
+  call('record_concerns',report);
+  assert.equal(call('record_concerns',report).transitionIssues.length,1);
+  assert.equal(status().authoringStatus.validatedRevisions.story,null);
+  const blocked = complete({transitions:[{from:'fare',to:'gift',verdict:'missing',reason:'No sign of consent.'}]});
+  assert.equal(blocked.transitionStatus,'needs_revision');
+  assert.equal(blocked.transitionIssues.length,2);
+  call('rewind');
+  assert.throws(()=>complete(),/transition_unresolved/);
+  const resolutions = status().transitionIssues.map((item,i)=>({id:item.id,at:'gift',quote:plan.events[1].text,
+    reason:'Her voluntary payment reveals the choice.',verdict:i?'repaired':'intentional'}));
+  assert.throws(()=>complete({resolutions}),/transition_resolution/);
+  assert.ok(status().transitionIssues.every(i=>!i.resolution));
+  writeFileSync(join(dir,'scenario.md'),source+'\n');
+  const next = status().transitionPacket.revision;
+  assert.throws(()=>complete({},next),/transition_unresolved/);
+  assert.throws(()=>complete({resolutions:[resolutions[0],resolutions[0]]},next),/transition_unresolved/);
+  const saved = complete({readerId:'new-reader',resolutions},next);
+  assert.equal(saved.authoringStatus.validatedRevisions.story,next);
+  assert.equal(saved.transitionIssues[0].readerId,'reviewer');
+  assert.equal(saved.transitionIssues[0].resolution.readerId,'new-reader');
+  assert.equal(saved.transitionIssues[1].resolution.revision,next);
+  assert.equal(saved.transitionIssues[1].transition.from,'fare');
+  assert.deepEqual(status().transitionIssues,saved.transitionIssues);
 });

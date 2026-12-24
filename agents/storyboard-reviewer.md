@@ -117,6 +117,10 @@ to follow the question and later recognize the clue. A silent joke need not expl
 Do not penalize an unspoken theme, absent narrator, quiet ending, several speakers across shots, no CTA,
 no twist or fiction without citations. Dialogue to another character is not viewer address.
 
+For fiction and adaptations, freeze what you expect each person to do before seeing the next risky action. Compare a request with the response it actually gets. Name any action, consent, transfer, opportunity or cost you supplied yourself to explain the cut. Test the strongest natural inference and the possibility of deliberate suspense. A surprising outcome can explain itself as it happens. Report each unsupported change in your own words, even inside a shot or outside the declared decisions.
+
+After the blind pass, map your observations with the [transition review](../skills/storyboard/references/cut-review.md#read-the-transitions). Return open findings immediately for the host to record before matching the writer's choices. Keep the original prediction separate from the explanation you formed after the reveal. Preserve objections when preparing the shorter version.
+
 Record this first reading before opening the author metadata. This separation matters more
 than whether the prose uses a particular form. The renderer's technical labels are not
 information the audience sees, unless the plan explicitly presents them.

@@ -1123,7 +1123,7 @@ var require_signal_exit = __commonJS({
         }
         assert.equal(typeof cb, "function", "a callback must be provided for exit handler");
         if (loaded === false) {
-          load23();
+          load24();
         }
         var ev = "exit";
         if (opts && opts.alwaysLast) {
@@ -1183,7 +1183,7 @@ var require_signal_exit = __commonJS({
         return signals;
       };
       loaded = false;
-      load23 = function load24() {
+      load24 = function load25() {
         if (loaded || !processOk(global.process)) {
           return;
         }
@@ -1200,7 +1200,7 @@ var require_signal_exit = __commonJS({
         process2.emit = processEmit;
         process2.reallyExit = processReallyExit;
       };
-      module.exports.load = load23;
+      module.exports.load = load24;
       originalProcessReallyExit = process2.reallyExit;
       processReallyExit = function processReallyExit2(code) {
         if (!processOk(global.process)) {
@@ -1236,7 +1236,7 @@ var require_signal_exit = __commonJS({
     var emit;
     var sigListeners;
     var loaded;
-    var load23;
+    var load24;
     var originalProcessReallyExit;
     var processReallyExit;
     var originalProcessEmit;
@@ -2023,8 +2023,8 @@ var require_common = __commonJS({
       }
       function redactString(obj, key) {
         if (typeof obj === "object" && obj !== null && typeof obj[key] === "string") {
-          const text3 = obj[key];
-          if (/grant_type=/i.test(text3) || /assertion=/i.test(text3) || /secret/i.test(text3)) {
+          const text4 = obj[key];
+          if (/grant_type=/i.test(text4) || /assertion=/i.test(text4) || /secret/i.test(text4)) {
             obj[key] = REDACT;
           }
         }
@@ -2492,7 +2492,7 @@ var require_browser = __commonJS({
   "node_modules/debug/src/browser.js"(exports, module) {
     exports.formatArgs = formatArgs;
     exports.save = save;
-    exports.load = load23;
+    exports.load = load24;
     exports.useColors = useColors;
     exports.storage = localstorage();
     exports.destroy = /* @__PURE__ */ (() => {
@@ -2628,7 +2628,7 @@ var require_browser = __commonJS({
       } catch (error) {
       }
     }
-    function load23() {
+    function load24() {
       let r2;
       try {
         r2 = exports.storage.getItem("debug") || exports.storage.getItem("DEBUG");
@@ -2666,7 +2666,7 @@ var require_node = __commonJS({
     exports.log = log;
     exports.formatArgs = formatArgs;
     exports.save = save;
-    exports.load = load23;
+    exports.load = load24;
     exports.useColors = useColors;
     exports.destroy = util2.deprecate(
       () => {
@@ -2808,7 +2808,7 @@ var require_node = __commonJS({
         delete process.env.DEBUG;
       }
     }
-    function load23() {
+    function load24() {
       return process.env.DEBUG;
     }
     function init(debug) {
@@ -8681,8 +8681,8 @@ var init_body = __esm({
        * @return  Promise
        */
       async json() {
-        const text3 = await this.text();
-        return JSON.parse(text3);
+        const text4 = await this.text();
+        return JSON.parse(text4);
       }
       /**
        * Decode response as text
@@ -11834,18 +11834,18 @@ var require_parse = __commonJS({
         n: "\n",
         r: "\r",
         t: "	"
-      }, text3, error = function(m2) {
+      }, text4, error = function(m2) {
         throw {
           name: "SyntaxError",
           message: m2,
           at,
-          text: text3
+          text: text4
         };
       }, next = function(c) {
         if (c && c !== ch) {
           error("Expected '" + c + "' instead of '" + ch + "'");
         }
-        ch = text3.charAt(at);
+        ch = text4.charAt(at);
         at += 1;
         return ch;
       }, number = function() {
@@ -11892,12 +11892,12 @@ var require_parse = __commonJS({
           var startAt = at;
           while (next()) {
             if (ch === '"') {
-              if (at - 1 > startAt) string2 += text3.substring(startAt, at - 1);
+              if (at - 1 > startAt) string2 += text4.substring(startAt, at - 1);
               next();
               return string2;
             }
             if (ch === "\\") {
-              if (at - 1 > startAt) string2 += text3.substring(startAt, at - 1);
+              if (at - 1 > startAt) string2 += text4.substring(startAt, at - 1);
               next();
               if (ch === "u") {
                 uffff = 0;
@@ -12030,7 +12030,7 @@ var require_parse = __commonJS({
       };
       return function(source2, reviver) {
         var result;
-        text3 = source2 + "";
+        text4 = source2 + "";
         at = 0;
         ch = " ";
         result = value();
@@ -12932,8 +12932,8 @@ var require_crypto = __commonJS({
         const result = new TextDecoder().decode(uint8array);
         return result;
       }
-      encodeBase64StringUtf8(text3) {
-        const uint8array = new TextEncoder().encode(text3);
+      encodeBase64StringUtf8(text4) {
+        const uint8array = new TextEncoder().encode(text4);
         const result = base64js.fromByteArray(uint8array);
         return result;
       }
@@ -13001,8 +13001,8 @@ var require_crypto2 = __commonJS({
       decodeBase64StringUtf8(base64) {
         return Buffer.from(base64, "base64").toString("utf-8");
       }
-      encodeBase64StringUtf8(text3) {
-        return Buffer.from(text3, "utf-8").toString("base64");
+      encodeBase64StringUtf8(text4) {
+        return Buffer.from(text4, "utf-8").toString("base64");
       }
       /**
        * Computes the SHA-256 hash of the provided string.
@@ -50049,14 +50049,14 @@ function loadEnvFile(file2 = join(process.env.SNS_TOKEN_DIR || join(homedir(), "
   for (const [key, value] of Object.entries(process.env)) {
     if (value && /^\$\{[A-Za-z_][A-Za-z0-9_]*(:-[^}]*)?\}$/.test(value)) delete process.env[key];
   }
-  let text3;
+  let text4;
   try {
-    text3 = readFileSync(file2, "utf8");
+    text4 = readFileSync(file2, "utf8");
   } catch {
     return [];
   }
   const filled = [];
-  for (const raw of text3.split("\n")) {
+  for (const raw of text4.split("\n")) {
     const line = raw.trim();
     if (!line || line.startsWith("#")) continue;
     const eq = line.indexOf("=");
@@ -51224,7 +51224,7 @@ var scenePromptDrafts = external_exports.array(external_exports.object({
   engine: external_exports.string().trim().min(1),
   model: external_exports.string().trim().min(1).optional(),
   operation: external_exports.string().trim().min(1),
-  prompt: external_exports.string().min(1).max(32e3).refine((text3) => !!text3.trim(), "Enter a complete scene prompt")
+  prompt: external_exports.string().min(1).max(32e3).refine((text4) => !!text4.trim(), "Enter a complete scene prompt")
 }).strict()).refine(
   (drafts) => new Set(drafts.map((d) => JSON.stringify([d.engine, d.model, d.operation]))).size === drafts.length,
   "Keep one edited scene prompt per engine, model and operation"
@@ -51268,7 +51268,7 @@ var sceneVideoDirectionSchema = external_exports.object({
   sourceVideoPath: external_exports.string().trim().min(1).optional().describe("Explicit source MP4 to edit on gateway H3. A motion guide alone keeps the selected scene operation."),
   continuation: sceneContinuationSchema.optional(),
   motionReferencePaths: external_exports.array(external_exports.string().trim().min(1)).min(1).max(10).optional().describe("Local clips for camera movement and timing on a compatible reference route (up to 3 on FastH3/Seedance, 5 on Muse/Kling, 9 on Wan edit/extend, 10 on Wan reference). Paths are relative to the storyboard. An embedded soundtrack can consume a FastH3 audio slot."),
-  prompt: external_exports.string().min(1).max(32e3).refine((text3) => !!text3.trim(), "Enter the complete scene prompt").optional().describe("One production prompt covering every shot in this scene, in storyboard order."),
+  prompt: external_exports.string().min(1).max(32e3).refine((text4) => !!text4.trim(), "Enter the complete scene prompt").optional().describe("One production prompt covering every shot in this scene, in storyboard order."),
   promptDrafts: scenePromptDrafts.optional().describe("Archived drafts on older boards. The video request is compiled from current attributes."),
   openingPositions: openingPositionsSchema,
   dialogueVoice: external_exports.literal("model_generated").optional().describe("Allow a synthesized speaking voice for this scene on Gemini Omni, Veo or Seedance first-frame video. Omit when the performance requires the selected voice sample."),
@@ -51436,10 +51436,10 @@ var stillness = [
   /\bholds? (?:the|their|his|her) (?:poses?|positions?|breath)\b/i
 ];
 var intentionalPause = /\b(?:pause|wait|halt|stop)s?\b|\b(?:stunned|suspended|unchanged|at attention|mid-gesture)\b/i;
-var normalized = (text3) => text3.normalize("NFKC").replace(/\s+/g, " ");
-function silentDirection(text3) {
-  const words2 = normalized(text3);
-  return /[a-z]/i.test(words2) && !/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(text3) && !/[{}\[\]<>:"“”]/.test(words2) && !nonEnglishOutsideQuotes(words2) && ![...quotedSegments(words2)].length && !otherDirections.some((pattern) => pattern.test(words2));
+var normalized = (text4) => text4.normalize("NFKC").replace(/\s+/g, " ");
+function silentDirection(text4) {
+  const words2 = normalized(text4);
+  return /[a-z]/i.test(words2) && !/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(text4) && !/[{}\[\]<>:"“”]/.test(words2) && !nonEnglishOutsideQuotes(words2) && ![...quotedSegments(words2)].length && !otherDirections.some((pattern) => pattern.test(words2));
 }
 var backgroundAction = external_exports.discriminatedUnion("mode", [
   external_exports.object({ mode: external_exports.literal("absent") }).strict(),
@@ -52877,16 +52877,16 @@ function geminiUsageUsd(usage2, type, rates) {
   }).safeParse(usage2);
   if (!parsed.success) return;
   const u = parsed.data;
-  let media = 0, audio = 0, text3 = 0;
+  let media = 0, audio = 0, text4 = 0;
   for (const row of u.output_tokens_by_modality) {
     const modality = row.modality.toLowerCase();
     if (modality === type) media += row.tokens;
     else if (type === "video" && modality === "audio") audio += row.tokens;
-    else if (modality === "text") text3 += row.tokens;
+    else if (modality === "text") text4 += row.tokens;
     else return;
   }
-  if (!media || media + audio + text3 !== u.total_output_tokens) return;
-  return (u.total_input_tokens * rates.input + media * rates.media + audio * (rates.audio ?? rates.media) + (text3 + u.total_thought_tokens) * rates.text) / 1e6;
+  if (!media || media + audio + text4 !== u.total_output_tokens) return;
+  return (u.total_input_tokens * rates.input + media * rates.media + audio * (rates.audio ?? rates.media) + (text4 + u.total_thought_tokens) * rates.text) / 1e6;
 }
 
 // src/gemini-omni.ts
@@ -53447,7 +53447,7 @@ function buildMuseSchemas(catalog = MUSE_CONSTRAINTS) {
     filename: bareFilenameSchema("video").refine((name2) => /\.mp4$/i.test(name2), "Use an MP4 filename").optional().describe("MP4 filename.")
   };
   const durationField = external_exports.number().int().min(bounds.minDuration).max(bounds.maxDuration).optional().describe(`Whole seconds (${bounds.minDuration}\u2013${bounds.maxDuration}); defaults to the selected model default.`);
-  const text3 = external_exports.object({ ...shared3, durationSeconds: durationField }).strict().superRefine((v, ctx) => checkModelConstraints("text", v, ctx, catalog));
+  const text4 = external_exports.object({ ...shared3, durationSeconds: durationField }).strict().superRefine((v, ctx) => checkModelConstraints("text", v, ctx, catalog));
   const image2 = external_exports.object({
     ...shared3,
     durationSeconds: durationField,
@@ -53482,7 +53482,7 @@ function buildMuseSchemas(catalog = MUSE_CONSTRAINTS) {
       ctx.addIssue({ code: "custom", path: ["sourceVideoPath"], message: "Provide exactly one of sourceVideoPath or previousVideoId" });
     }
   });
-  return { text: text3, image: image2, reference: reference3, audio, extend };
+  return { text: text4, image: image2, reference: reference3, audio, extend };
 }
 var defaultSchemas = buildMuseSchemas(MUSE_CONSTRAINTS);
 var museTextSchema = defaultSchemas.text;
@@ -53537,9 +53537,9 @@ function parseMuseAudioCopyDirectives(prompt) {
 var EMAIL_SPAN_RE = /[\p{L}\p{N}._%+-]+@[\p{L}\p{N}.-]+\.[\p{L}]{2,}/gu;
 var QUOTED_SPAN_RE = /"[^"\n]*"|“[^”\n]*”|「[^」\n]*」/gu;
 var COMPACT_TAG_RE = /(?<![\p{L}\p{N}_@])@(Image|Audio|Video)(\d+)(?![\p{L}\p{N}_]|\.\d)/gu;
-function stripQuotedAndEmails(text3) {
+function stripQuotedAndEmails(text4) {
   const mask = (s2) => " ".repeat(s2.length);
-  return text3.replace(QUOTED_SPAN_RE, mask).replace(EMAIL_SPAN_RE, mask);
+  return text4.replace(QUOTED_SPAN_RE, mask).replace(EMAIL_SPAN_RE, mask);
 }
 function scanMusePromptTags(prompt) {
   const masked = stripQuotedAndEmails(prompt);
@@ -55567,8 +55567,8 @@ function prepareKlingRequest(tool, rawArgs, ctx = {}) {
   }
   const voiceIds = Array.isArray(parsed.voiceIds) ? parsed.voiceIds.map((v) => String(v)) : [];
   const textsToScan = multiPrompt ? multiPrompt.map((s2) => s2.prompt) : finalPrompt ? [finalPrompt] : [];
-  for (const text3 of textsToScan) {
-    for (const tag of scanKlingPromptTags(text3)) {
+  for (const text4 of textsToScan) {
+    for (const tag of scanKlingPromptTags(text4)) {
       if (tag.kind === "element" && tag.index > elements.length) {
         throw new Error(`Prompt references "${tag.raw}", but only ${elements.length} element(s) are attached`);
       }
@@ -55905,13 +55905,13 @@ async function requestGenaiOnce(method, route, body, timeoutMs, onResponse, sign
     headers: { Authorization: `Bearer ${key}`, ...requestId ? { "X-Request-ID": requestId } : {}, ...body === void 0 ? {} : { "Content-Type": "application/json" } },
     ...body === void 0 ? {} : { body: JSON.stringify(body) }
   });
-  const text3 = await response3.text();
+  const text4 = await response3.text();
   if (!response3.ok) {
-    const detail = text3.replaceAll(key, "[redacted]").slice(0, 2e3);
+    const detail = text4.replaceAll(key, "[redacted]").slice(0, 2e3);
     let priorityHold = false;
     let terminal = response3.status >= 400 && response3.status < 500 && ![408, 409, 425].includes(response3.status);
     try {
-      const evidence = JSON.parse(text3);
+      const evidence = JSON.parse(text4);
       priorityHold = response3.status === 503 && productionHoldSchema.safeParse(evidence).success;
       terminal ||= typeof evidence.request_id === "string" && ["failed", "FAILED", "error"].includes(evidence.status ?? evidence.output?.task_status);
     } catch {
@@ -55927,7 +55927,7 @@ async function requestGenaiOnce(method, route, body, timeoutMs, onResponse, sign
   }
   onResponse?.(response3.headers);
   try {
-    return JSON.parse(text3);
+    return JSON.parse(text4);
   } catch {
     throw new Error("ASTRA GenAI returned a non-JSON response; inspect the existing request before retrying.");
   }
@@ -56762,8 +56762,8 @@ async function requestRaw(method, url, headers2, body, timeoutMs, dispatcher) {
       body: body !== void 0 ? JSON.stringify(body) : void 0,
       signal: AbortSignal.timeout(effectiveTimeoutMs)
     });
-    const text3 = await res2.text();
-    return { ok: res2.ok, status: res2.status, body: text3 };
+    const text4 = await res2.text();
+    return { ok: res2.ok, status: res2.status, body: text4 };
   } catch (error) {
     if (error instanceof Error && error.name === "TimeoutError") {
       return { ok: false, status: 504, body: `Request timed out after ${effectiveTimeoutMs}ms: ${url}` };
@@ -58389,10 +58389,10 @@ async function generateFromAudio(args) {
     annotateReceipt(result.videoPath, { speechSync: { attempt, seed: seed ?? null, ...check } });
     results.push(result);
     attempts.push({ videoPath: result.videoPath, jobId: result.jobId, seed, check });
-    if (!check.findings.some((finding) => finding.reseed)) break;
+    if (!check.findings.some((finding2) => finding2.reseed)) break;
   }
   const last = attempts.length - 1;
-  const chosen = attempts[last].check.findings.some((finding) => finding.reseed) ? attempts.reduce((best, a, i2) => (a.check.sync?.margin ?? -Infinity) > (attempts[best].check.sync?.margin ?? -Infinity) ? i2 : best, 0) : last;
+  const chosen = attempts[last].check.findings.some((finding2) => finding2.reseed) ? attempts.reduce((best, a, i2) => (a.check.sync?.margin ?? -Infinity) > (attempts[best].check.sync?.margin ?? -Infinity) ? i2 : best, 0) : last;
   annotateReceipt(results[chosen].videoPath, { selection: {
     status: "provisional",
     basis: "picture_motion_audio_correlation",
@@ -59453,7 +59453,7 @@ var load14 = createRequire18(import.meta.url);
 var load15 = createRequire19(import.meta.url);
 
 // src/video-routing.ts
-import { createRequire as createRequire26 } from "node:module";
+import { createRequire as createRequire27 } from "node:module";
 import { fileURLToPath as fileURLToPath5 } from "node:url";
 
 // src/video-pricing.ts
@@ -59749,8 +59749,47 @@ import { fileURLToPath as fileURLToPath4 } from "node:url";
 var loadFromHere = nodeModule3.createRequire(import.meta.url);
 var helper = resolve4(dirname4(fileURLToPath4(import.meta.url)), "../../skills/_shared/project-settings.js");
 
-// src/production-workflow.ts
+// src/transition-review.ts
 import * as nodeModule4 from "node:module";
+var load17 = nodeModule4.createRequire(import.meta.url);
+var text3 = external_exports.string().trim().min(1);
+var finding = external_exports.object({
+  at: text3,
+  verdict: external_exports.enum(["missing", "unclear"]),
+  reason: text3
+}).strict();
+var concernReadSchema = external_exports.object({
+  readerId: text3,
+  findings: external_exports.array(finding).min(1)
+}).strict();
+var transitionSchema = external_exports.object({
+  from: text3,
+  to: text3,
+  fromQuote: text3.optional(),
+  toQuote: text3.optional(),
+  bridgeQuote: text3.optional(),
+  prediction: text3.optional(),
+  reason: text3,
+  verdict: external_exports.enum(["linked", "ellipsis", "missing", "unclear"])
+}).strict();
+var resolutionSchema = external_exports.object({
+  id: text3,
+  at: text3,
+  quote: text3,
+  reason: text3,
+  verdict: external_exports.enum(["repaired", "intentional", "rebutted"])
+}).strict();
+var reviewStamp = { readerId: text3, revision: external_exports.string().regex(/^[a-f0-9]{64}$/) };
+var issueSchema = finding.extend({
+  ...reviewStamp,
+  id: text3,
+  stage: external_exports.enum(["story", "storyboard"]),
+  transition: transitionSchema.optional(),
+  resolution: resolutionSchema.extend(reviewStamp).optional()
+}).strict();
+
+// src/production-workflow.ts
+import * as nodeModule5 from "node:module";
 var STAGES = [
   "characters",
   "text_storyboard",
@@ -59905,6 +59944,8 @@ var cutReviewSchema = external_exports.array(external_exports.object({
 }).strict()).min(1).describe("Independent omission test per sequence in playback order. Quote a retained cue per shot and state what would be lost without it. Repair cuts and merges before resubmitting.");
 var legacyCutReadSchema = external_exports.object({ readerId: evidenceText, cutReview: cutReviewSchema }).strict();
 var decisionReadSchema = external_exports.object({
+  transitions: external_exports.array(transitionSchema).optional().describe("In packet order, copy one complete quote from each endpoint and explain each link or intentional ellipsis. Missing or unclear rows reopen the handoff and persist as concerns."),
+  resolutions: external_exports.array(resolutionSchema).optional().describe("Address every open concern for this stage using current evidence, including a replacement shot after a merge."),
   cutReview: cutReviewSchema.optional(),
   knowledge: knowledgeReadSchema.optional(),
   pacingRead: pacingReadSchema.optional(),
@@ -59929,12 +59970,14 @@ var stateSchema = external_exports.object({
   completed: external_exports.array(recordSchema),
   authoring: external_exports.object({ story: external_exports.string().optional(), storyboard: external_exports.string().optional(), storyRead: decisionReadSchema.optional(), storyboardRead: decisionReadSchema.optional() }).optional(),
   active: recordSchema.optional(),
+  transitionIssues: external_exports.array(issueSchema).optional(),
   shotReads: external_exports.record(shotReadSchema.extend({ revision: evidenceText })).optional(),
   legacyCutRead: legacyCutReadSchema.extend({ revision: evidenceText }).optional()
 }).passthrough();
 var workflowSchema = external_exports.object({
   episode: external_exports.string().min(1),
-  action: external_exports.enum(["status", "begin", "complete", "rewind", "review_cuts", "review_shot"]),
+  action: external_exports.enum(["status", "begin", "complete", "rewind", "review_cuts", "review_shot", "record_concerns"]),
+  concernRead: concernReadSchema.optional(),
   shotRead: shotReadSchema.optional(),
   legacyCutRead: legacyCutReadSchema.optional(),
   expectedRevision: external_exports.string().regex(/^[a-f0-9]{64}$/).optional(),
@@ -59944,20 +59987,20 @@ var workflowSchema = external_exports.object({
   entries: external_exports.array(entrySchema).optional(),
   notApplicable: external_exports.string().optional()
 }).strict();
-var load17 = nodeModule4.createRequire(import.meta.url);
+var load18 = nodeModule5.createRequire(import.meta.url);
 
 // src/higgsfield-scene.ts
-import { createRequire as createRequire23 } from "node:module";
-var load18 = createRequire23(import.meta.url);
-
-// src/flow-inputs.ts
 import { createRequire as createRequire24 } from "node:module";
 var load19 = createRequire24(import.meta.url);
+
+// src/flow-inputs.ts
+import { createRequire as createRequire25 } from "node:module";
+var load20 = createRequire25(import.meta.url);
 var MAX_BYTES = 64 * 1024 * 1024;
 
 // src/action-rehearsal.ts
-import { createRequire as createRequire25 } from "node:module";
-var load20 = createRequire25(import.meta.url);
+import { createRequire as createRequire26 } from "node:module";
+var load21 = createRequire26(import.meta.url);
 var word = external_exports.string().trim().min(1).max(100);
 var prose = external_exports.string().trim().min(1).max(480);
 var kind = sceneVideoDirectionSchema.shape.actionKind.unwrap();
@@ -60002,7 +60045,7 @@ var rehearsalSchema = external_exports.object({
 }).strict().refine((v) => !!v.width === !!v.height, "Supply width and height together");
 
 // src/video-routing.ts
-var load21 = createRequire26(import.meta.url);
+var load22 = createRequire27(import.meta.url);
 var shared = fileURLToPath5(new URL("../../skills/_shared/video-selection.js", import.meta.url));
 var modelSettings = fileURLToPath5(new URL("../../skills/_shared/model-settings.js", import.meta.url));
 var structurePath = fileURLToPath5(new URL("../../skills/storyboard/references/structure-contract.js", import.meta.url));
@@ -60033,7 +60076,7 @@ var videoPlanSchema = external_exports.object({
 }).strict();
 var videoExecuteSchema = external_exports.object({ episode: external_exports.string().min(1), planId: external_exports.string().regex(/^[a-f0-9]{64}$/) }).strict();
 function assertSpeechRenderCapacity(tool, model3, scene, cards, route, generateAudio) {
-  load21("../../skills/_shared/scene-cast.js").assertRenderVoiceCapacity({
+  load22("../../skills/_shared/scene-cast.js").assertRenderVoiceCapacity({
     tool,
     model: model3,
     scene,
@@ -60393,9 +60436,9 @@ var policySchema2 = external_exports.object({
 }).strict();
 
 // src/image-routing.ts
-import { createRequire as createRequire27 } from "node:module";
+import { createRequire as createRequire28 } from "node:module";
 import { fileURLToPath as fileURLToPath6 } from "node:url";
-var load22 = createRequire27(import.meta.url);
+var load23 = createRequire28(import.meta.url);
 var selectionHelper = fileURLToPath6(new URL("../../skills/_shared/image-selection.js", import.meta.url));
 var idSchema2 = external_exports.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,119}$/);
 var imagePlanSchema = external_exports.object({
@@ -60427,7 +60470,7 @@ var authorizationSchema = external_exports.object({
 // src/storyboard.ts
 import { createHash as createHash10, randomUUID as randomUUID6 } from "node:crypto";
 import { existsSync as existsSync7, mkdirSync as mkdirSync3, readFileSync as readFileSync15, renameSync as renameSync3, statSync as statSync11, unlinkSync as unlinkSync2, writeFileSync as writeFileSync6 } from "node:fs";
-import * as nodeModule5 from "node:module";
+import * as nodeModule6 from "node:module";
 import { basename as basename11, dirname as dirname5, isAbsolute as isAbsolute2, join as join7, relative, resolve as resolve5 } from "node:path";
 import { fileURLToPath as fileURLToPath7 } from "node:url";
 var PLUGIN_ROOT = resolve5(dirname5(fileURLToPath7(import.meta.url)), "..", "..");
@@ -60438,7 +60481,7 @@ var CHECK_SCENARIO_FILE = join7(REFERENCES_DIR, "check-scenario.js");
 var runtimeFile = fileURLToPath7(import.meta.url);
 var runtimeModuleSha256 = createHash10("sha256").update(readFileSync15(runtimeFile)).digest("hex");
 var runtimeLoadedAt = (/* @__PURE__ */ new Date()).toISOString();
-var loadFromHere2 = nodeModule5.createRequire(import.meta.url);
+var loadFromHere2 = nodeModule6.createRequire(import.meta.url);
 var contractCache;
 function contract() {
   if (!contractCache) contractCache = loadFromHere2(CONTRACT_FILE);
@@ -61345,7 +61388,7 @@ var storyMusicSchema = external_exports.object({
   replacePassages: passageSchema.optional().describe("One atomic edit by stable span ID. Cover every owner, including scenes shared by two cues. Use dryDecisions for emptied owners.")
 }).strict();
 var INVISIBLE = /[\p{Cc}\p{Cs}\p{Zl}\p{Zp}\u115f\u1160\u3164\uffa0\u2800]|(?![\u200c\u200d])\p{Cf}/u;
-var clicheText = (max) => nonEmpty2.max(max).refine((text3) => !INVISIBLE.test(text3) && /[\p{L}\p{N}\p{P}\p{S}]/u.test(text3), { message: "plain text that shows: no control or invisible characters" });
+var clicheText = (max) => nonEmpty2.max(max).refine((text4) => !INVISIBLE.test(text4) && /[\p{L}\p{N}\p{P}\p{S}]/u.test(text4), { message: "plain text that shows: no control or invisible characters" });
 var storyClicheSchema = external_exports.object({
   path: outlinePath,
   uses: external_exports.array(external_exports.object({
@@ -61508,11 +61551,11 @@ var scenarioCheckResultSchema = external_exports.object({
 import { createHash as createHash11, randomUUID as randomUUID7 } from "node:crypto";
 import { readFileSync as readFileSync16, writeFileSync as writeFileSync7, rmSync as rmSync7, mkdirSync as mkdirSync4, existsSync as existsSync8 } from "node:fs";
 import { basename as basename12, dirname as dirname6, resolve as resolve6, join as join8, relative as relative2 } from "node:path";
-import * as nodeModule7 from "node:module";
+import * as nodeModule8 from "node:module";
 import { execFileSync as execFileSync12 } from "node:child_process";
 
 // src/speech-acting.ts
-import * as nodeModule6 from "node:module";
+import * as nodeModule7 from "node:module";
 var actingText = external_exports.string().trim().min(1).max(1e3);
 var actingSchema = external_exports.object({
   context: actingText.optional(),
@@ -61525,23 +61568,23 @@ var actingSchema = external_exports.object({
   direction: external_exports.string().trim().min(1).max(500).regex(/^[^<>\[\]|\r\n]+$/, "Use plain delivery direction, without tag markup").optional(),
   tags: external_exports.array(external_exports.string().trim().min(1).max(60).regex(/^[A-Za-z][A-Za-z ,'-]*$/, "Use bare English vocal tag names")).max(6).optional()
 }).strict();
-function compileActing(text3, acting, voice) {
-  const shared3 = nodeModule6.createRequire(import.meta.url)("../../skills/_shared/speech-contract.js");
-  return shared3.compileActing(text3, actingSchema.parse(acting || {}), voice);
+function compileActing(text4, acting, voice) {
+  const shared3 = nodeModule7.createRequire(import.meta.url)("../../skills/_shared/speech-contract.js");
+  return shared3.compileActing(text4, actingSchema.parse(acting || {}), voice);
 }
 
 // src/tts-models.ts
-import { createRequire as createRequire30 } from "node:module";
-var shared2 = () => createRequire30(import.meta.url)("../../skills/_shared/tts-models.js");
+import { createRequire as createRequire31 } from "node:module";
+var shared2 = () => createRequire31(import.meta.url)("../../skills/_shared/tts-models.js");
 function resolveTtsModel(provider, model3) {
   return shared2().resolveTtsModel(provider, model3);
 }
 
 // src/speech.ts
-var voiceContract = () => nodeModule7.createRequire(import.meta.url)("../../skills/_shared/character-voice.js");
-var characterSpeechContract = () => nodeModule7.createRequire(import.meta.url)("../../skills/_shared/character-speech.js");
-var speechSpanContract = () => nodeModule7.createRequire(import.meta.url)("../../skills/_shared/speech-span.js");
-var audioSignalContract = () => nodeModule7.createRequire(import.meta.url)("../../skills/_shared/audio-signal.js");
+var voiceContract = () => nodeModule8.createRequire(import.meta.url)("../../skills/_shared/character-voice.js");
+var characterSpeechContract = () => nodeModule8.createRequire(import.meta.url)("../../skills/_shared/character-speech.js");
+var speechSpanContract = () => nodeModule8.createRequire(import.meta.url)("../../skills/_shared/speech-span.js");
+var audioSignalContract = () => nodeModule8.createRequire(import.meta.url)("../../skills/_shared/audio-signal.js");
 function requireNativeVideo(file2) {
   let signal;
   try {
@@ -61572,7 +61615,7 @@ function requireNativeVideo(file2) {
   if (signal === "missing") throw new Error("native_speech_missing: the video has no audio stream; regenerate the missing dialogue before attaching this clip");
   if (signal === "silent") throw new Error("native_speech_silent: the decoded soundtrack is below -60 dBFS throughout; regenerate the missing dialogue before attaching this clip");
 }
-var actingContract = () => nodeModule7.createRequire(import.meta.url)("../../skills/_shared/scene-acting.js");
+var actingContract = () => nodeModule8.createRequire(import.meta.url)("../../skills/_shared/scene-acting.js");
 var delivery = external_exports.enum(["voiceover", "on_screen", "off_screen"]);
 var speechManageSchema = external_exports.object({
   path: external_exports.string().min(1),
@@ -61593,7 +61636,7 @@ var speechManageSchema = external_exports.object({
 }).strict();
 var hash2 = (s2) => createHash11("sha256").update(s2).digest("hex");
 var object3 = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : {};
-var speechContract = () => nodeModule7.createRequire(import.meta.url)("../../skills/_shared/speech-contract.js");
+var speechContract = () => nodeModule8.createRequire(import.meta.url)("../../skills/_shared/speech-contract.js");
 var videoSeconds = (file2) => Number(execFileSync12(
   "ffprobe",
   ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=duration", "-of", "default=nw=1:nk=1", file2],
@@ -61627,7 +61670,7 @@ function syncProductionClip(scene, boardDir, videoPath, oldClip, warnings) {
   }
 }
 function bindGeneratedSoundtrack(scene, transition, nextTransition, clipSeconds, videoSha256, warnings, directory) {
-  const { carry } = nodeModule7.createRequire(import.meta.url)("../../skills/produce/references/edit-plan.js");
+  const { carry } = nodeModule8.createRequire(import.meta.url)("../../skills/produce/references/edit-plan.js");
   const edit2 = object3(scene.edit);
   const visual = object3(scene.visual);
   if (!clipSeconds || edit2.pre || edit2.post || visual.slide || visual.reuse !== void 0 || object3(visual.video).groupPlan || scene.type === "broll" || scene.type === "outro" || carry.test(transition) || carry.test(nextTransition) || transition.startsWith("dip") && edit2.pre !== 0) return false;
@@ -61669,7 +61712,7 @@ function speechAudioPlan(line, character, context) {
   if (character) character = characterSpeechContract().characterSpeech(character, context);
   const voice = character?.tts;
   if (!voice) throw new Error("Missing pinned character voice");
-  const validator = nodeModule7.createRequire(import.meta.url)("../../skills/_shared/character-voice.js");
+  const validator = nodeModule8.createRequire(import.meta.url)("../../skills/_shared/character-voice.js");
   const invalid = validator.voiceErrors(voice);
   if (invalid.length) throw new Error(invalid.join("; "));
   const direction = actingContract().directionSupport(voice, line.acting);
@@ -61725,7 +61768,7 @@ function speechVideoPlan(input, capabilities, sceneNo) {
   if (!mode) throw new Error("Selected adapter cannot synchronize on-screen dialogue. Select a capable adapter; do not silently change the scene to silent acting");
   const notes = sceneShotNotes(scene);
   const astra = capabilities.provider.trim().toLowerCase() === "astra";
-  const nativeScene = nativeVoiceover ? { ...scene, narration: lines.map(nodeModule7.createRequire(import.meta.url)("../../skills/_shared/video-selection.js").omniSpeechLine) } : scene;
+  const nativeScene = nativeVoiceover ? { ...scene, narration: lines.map(nodeModule8.createRequire(import.meta.url)("../../skills/_shared/video-selection.js").omniSpeechLine) } : scene;
   const compiled = compileVideoPrompt(nativeScene, { action: notes.action, end: notes.end, sound: notes.sound }, {}, {
     mode,
     measureAudio: (line) => mode === "native" ? null : measuredDuration(line),
@@ -61765,7 +61808,7 @@ function manageSpeech(args, options = {}) {
   args = speechManageSchema.parse(args);
   const before = readFileSync16(scenesPath(args.path), "utf8");
   const { file: file2, win, header, sha256: revision2 } = readBoard(args.path, before);
-  const bound = nodeModule7.createRequire(import.meta.url)("../../skills/_shared/flow-voice.js").boundBoard(file2);
+  const bound = nodeModule8.createRequire(import.meta.url)("../../skills/_shared/flow-voice.js").boundBoard(file2);
   if (bound && (args.action === "attach_audio" || args.action === "plan_audio"))
     throw new Error("flow_native_audio_required: use the video soundtrack");
   const mutates = ["prepare", "update", "attach_audio", "attach_video", "retime"].includes(args.action);
@@ -61895,7 +61938,7 @@ function manageSpeech(args, options = {}) {
     for (const line of scene.narration || []) {
       if (!currentAudio(line, character(line.speaker))) throw new Error("Attach current speech before retiming");
     }
-    const contract2 = nodeModule7.createRequire(import.meta.url)("../../skills/_shared/performance-retiming.js");
+    const contract2 = nodeModule8.createRequire(import.meta.url)("../../skills/_shared/performance-retiming.js");
     const result = contract2.retime(timedShot(scene), args.timingPatch || {}, measuredDuration);
     scene.performance = result.scene.performance;
     scene.duration = result.scene.duration;
@@ -61948,7 +61991,7 @@ function manageSpeech(args, options = {}) {
       operation: adapter.operation,
       model: args.capabilities?.model ?? (args.tool === "astra_genai_msr" ? "ltx-2.5-22b-distilled" : void 0)
     };
-    const context = nodeModule7.createRequire(import.meta.url)("../../skills/_shared/video-selection.js").speechRenderSelection(win, scene, episodeBoard ? episode : void 0, requested);
+    const context = nodeModule8.createRequire(import.meta.url)("../../skills/_shared/video-selection.js").speechRenderSelection(win, scene, episodeBoard ? episode : void 0, requested);
     let verified;
     const physical = selected.some(({ line }) => line.tts?.trim() && line.delivery !== "voiceover");
     if (context && (context.selection.operation || context.route || physical || !args.capabilities || args.action === "attach_video")) {
@@ -61978,7 +62021,7 @@ function manageSpeech(args, options = {}) {
       args = { ...args, capabilities: verified };
     }
     plan = speechVideoPlan({ ...timedShot(scene), narration: selected.map(({ line }) => ({ ...line, audio: currentAudio(line, character(line.speaker)) ? line.audio : void 0 })) }, args.capabilities, owner?.videoDirection ? owner.no : void 0);
-    const continuityContract = nodeModule7.createRequire(import.meta.url)("../../skills/storyboard/references/shot-continuity.js");
+    const continuityContract = nodeModule8.createRequire(import.meta.url)("../../skills/storyboard/references/shot-continuity.js");
     plan = { ...plan, continuity: continuityContract.plan(win, scenes.indexOf(scene), dirname6(file2)) };
     if (args.action === "attach_video") {
       if (!args.videoPath) throw new Error("videoPath is required");
@@ -62025,7 +62068,7 @@ function manageSpeech(args, options = {}) {
         return { lineId: line.id, sha256: line.audio.sha256, revision: line.audio.revision };
       });
       const generationDriver = plan.mode === "audio_conditioned" ? recordedDriver ?? driverSha256 : void 0;
-      const driverPath = generationDriver && nodeModule7.createRequire(import.meta.url)("../../skills/produce/references/compose-speech.js").currentConditioningAudio(scene, dirname6(file2), {
+      const driverPath = generationDriver && nodeModule8.createRequire(import.meta.url)("../../skills/produce/references/compose-speech.js").currentConditioningAudio(scene, dirname6(file2), {
         index: scenes.indexOf(scene),
         timingVersion: doc.performanceTimingVersion,
         driverSha256: generationDriver,
@@ -62063,7 +62106,7 @@ function manageSpeech(args, options = {}) {
       }
       const performanceChanged = priorBinding.performanceRevision && priorBinding.performanceRevision !== plan.performanceRevision;
       const audioChanged = Array.isArray(priorBinding.audio) && JSON.stringify(priorBinding.audio) !== JSON.stringify(audio);
-      const retiming = nodeModule7.createRequire(import.meta.url)("../../skills/_shared/performance-retiming.js");
+      const retiming = nodeModule8.createRequire(import.meta.url)("../../skills/_shared/performance-retiming.js");
       const tailTrim = args.reuse === "tail_trim" && priorBinding.videoSha256 === videoSha256 && !audioChanged && Array.isArray(priorBinding.audio) && retiming.prefixCompatible(priorBinding, plan);
       if (args.reuse && !tailTrim) throw new Error("Tail trim requires identical bound audio, unchanged speech/action starts and semantics, and a shorter end. Regenerate changed speech or staging.");
       let quality = { review: "not_reviewed", camera: "not_reviewed", lipSync: "not_reviewed" };

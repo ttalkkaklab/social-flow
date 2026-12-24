@@ -457,7 +457,7 @@ test('the fantasy channel requires reviewed pacing and binds the handoff to the 
       links:[{from:null,at:'fare',quote:plan.events[0].text,cue:plan.events[0].text,
         motive:'She needs a ride.',reason:'She has a single fare.',clarity:'clear'}]};
     return manageWorkflow({episode,action:'complete',authoringStage,expectedRevision,
-      decisionRead:{...fictionRead(expectedRevision),pacingRead,...(authoringStage==='storyboard' && {cutReview:ticketCutReview(2)})}});
+      decisionRead:{...fictionRead(expectedRevision,authoringStage),pacingRead,...(authoringStage==='storyboard' && {cutReview:ticketCutReview(2)})}});
   };
   saveScript();
   assert.throws(()=>complete('story'),/pacing_required/);
@@ -553,7 +553,7 @@ test('episode tools bind the cold read to the revision, keep notes private and r
   writeFileSync(join(dir,'story-cycles.json'),JSON.stringify({version:1,cycles:[cycle('first',['s0001'])]}));
   const boardRevision=manageWorkflow({episode,action:'status'}).authoringStatus.boardRevision;
   const handoff={episode,action:'complete',authoringStage:'storyboard',expectedRevision:boardRevision,
-    decisionRead:fictionRead(boardRevision)};
+    decisionRead:{...fictionRead(boardRevision),transitions:[]}};
   await assert.rejects(tool('production_workflow',handoff),/pacing_read/);
   handoff.decisionRead.pacingRead={observations};
   await assert.rejects(tool('production_workflow',handoff),/cut_review_required/);

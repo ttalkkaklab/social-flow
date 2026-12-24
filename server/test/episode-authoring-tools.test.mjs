@@ -223,7 +223,7 @@ async function reviewedSequence(t) {
       firstChange:{id:'s0002',quote:plan.events[1].text},verdict:'keep'},
     understanding:[{before:'gift',quotes:[plan.events[0].text],inference:'The single fare cannot cover both riders.',verdict:'clear'}]}];
   const complete = (authoringStage,expectedRevision) => workflow({action:'complete',authoringStage,expectedRevision,decisionRead:{
-    ...fictionRead(expectedRevision),...(authoringStage==='storyboard' && {cutReview})}});
+    ...fictionRead(expectedRevision,authoringStage),...(authoringStage==='storyboard' && {cutReview})}});
   await assert.rejects(workflow({action:'complete',authoringStage:'story',expectedRevision:(await status()).storyRevision}),/knowledge_read/);
   await complete('story',(await status()).storyRevision);
   const board = async (name,args) => {
