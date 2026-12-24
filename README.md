@@ -2,6 +2,12 @@
 
 Social Flow is a Claude Code and Codex plugin for making a channel's short videos and long-form YouTube episodes. It writes the story, directs it shot by shot, generates images, video and music with the models you choose, assembles a subtitle-free master and prepares the post for each platform. The channel's cast, locations, storyboards and selected takes stay in a local folder.
 
+You make an episode by talking. Say what you want in your own words, watch a rough preview of the whole episode, change what bothers you, and only then pay for video.
+
+![Three pictures of the same shot. Red and blue mannequins hold hands beside a grey cone tree, then a young couple stands in the same place in a finished image, then the couple walks and talks in the video.](docs/assets/readme/one-shot.jpg)
+
+*One shot from a published episode. From left to right: the Blender preview, the shot image and a frame of the finished video.*
+
 Paid generation waits for you to approve the plan and its cost. Publishing needs your approval for each post or an approved standing plan.
 
 [User manual](https://ttalkkaklab.github.io/social-flow/) · [Install](#install) · [Update](#update) · [First episode](#first-episode) · [Skills](#skills) · [MCP tools](#mcp-tools) · [Contributing](CONTRIBUTING.md)
@@ -14,6 +20,8 @@ Paid generation waits for you to approve the plan and its cost. Publishing needs
 | --- | --- |
 | Story | Synopses to choose from, then a detailed story with actions and exact dialogue. Character sheets, voices and series memory carry over to later episodes. |
 | Storyboard | A sequence-by-sequence view of the episode, with scenes and shots in playback order. Each shot records its acting, dialogue, camera work and what viewers should feel and learn. You review it on a local HTML page. |
+| Preview film | The whole episode as a silent Blender film with subtitles in your language. You ask for changes by shot number before any video is paid for. |
+| Real look | Pictures of the outfits, props and places as they will appear in the episode. |
 | Shots | Shot images, then video takes from the video model saved in the project, such as Veo, Meta Muse Video 2, Kling, HappyWan or Seedance, with native audio where the model supports it. Google Flow runs as a separate browser workflow. A continuous camera run stays in one shot of up to 14 seconds. |
 | Edit | The selected takes, assembled into a subtitle-free master with an ACE Music score. Explanations go on separate HTML slides, never over moving video. |
 | Delivery | Covers and copy for YouTube, TikTok, Instagram, Facebook Pages and Threads, then performance reports and comment replies. |
@@ -82,33 +90,82 @@ Restart the CLI in your content folder and repeat the connection check above. [C
 
 ## First episode
 
-Plan the whole episode, then make it one sequence at a time. Each sequence lasts 30–80 edited seconds and contains six steps in order, from goal and attempt through discovery and judgment to choice and consequence. Review the images and video for that sequence before starting the next.
+You don't need any commands. Open Claude Code or Codex in your content folder and send these messages one at a time. Mention Social Flow in the first one so the assistant picks this plugin. Swap in your own characters and story.
 
-Send these requests one at a time from your content folder. Replace the potter and cup with your own idea.
+The pictures come from a published Vietnamese episode in which a young man secretly works as Santa. Its text is translated into English here. The messages are examples to adapt.
 
-1. **Set up the project once.** Wait for `ready`.
-   > Set up this folder as a Social Flow project for the channel field-notes. Make English portrait explainers. Leave publishing accounts disconnected. Use native video speech and no new music. Ask me for the remaining choices and show the project status.
-2. **Pick a story.**
-   > For field-notes, pitch three stories about a potter and a cup for episode 1, window-light. Give a short synopsis of each, including the ending. Stop there.
-3. **Write it and prepare the cast.** Character images and voice samples may cost credits.
-   > I choose synopsis 2. Write the full story with actions and exact dialogue, complete the character sheets and list the locations and props. Ask before spending credits.
-4. **Storyboard the episode.**
-   > Storyboard the whole episode. Summarize each sequence in one line, then show me the scenes and shots in sequence 1. Stop before shot images.
-5. **Draw one sequence.**
-   > Generate shot images for this sequence only and check that the potter, cup and room match across shots. Hold off on video.
-6. **Film it.** Choose a take for each shot, then ask for the next sequence and repeat steps 5 and 6.
-   > For this sequence, show me the video prompts, spoken lines and cost, and wait for my approval. Then generate the approved shots with native audio and play them in order with sound.
-7. **Assemble.**
-   > Assemble the selected takes and show me the finished episode. Do not publish it.
+### Set up the channel
 
-[Making an episode](docs/making-an-episode.md#review-one-sequence-at-a-time) explains what to check at each step and [where the files go](docs/making-an-episode.md#find-the-files). In Claude Code each step also has a slash command, such as `/social-flow:storyboard field-notes window-light`. To plan and produce in one unattended run, give [autoproduce](skills/autoproduce/SKILL.md) a complete project and your spending authorization with its limits.
+You do this once per channel.
+
+1. **Start.**
+   > Use Social Flow to set up this folder as a channel for short romantic comedies in English, in portrait format. Ask me about anything you need, one question at a time.
+2. **Describe your characters.** You get a sheet for each one that keeps the face and build the same when the outfit changes. The pictures may cost credits, so ask for the price first.
+   > The leads are Mochi and Bơ, a couple, both 19. She is quick and playful. He is shy and hides things badly. Tell me the cost before you make any pictures.
+
+### Write the story
+
+3. **Ask for ideas.**
+   > Give me three short ideas for a Christmas episode. Don't write any of them out yet.
+4. **Pick one and get the outline.**
+   > I like the second one. Write the outline, including the ending. Stop there.
+5. **Say what doesn't work.**
+   > I don't see why she forgives him so fast. Keep the ending and fix that.
+6. **Get the full story.**
+   > Good. Now write the whole story with every action and line of dialogue. Stop at the story.
+
+![The Story tab of the review page. Five short answers cover what the lead lacks, wants, runs into, chooses and how things change.](docs/assets/readme/story.jpg)
+
+*The story on the local review page.*
+
+### Watch a preview and change it
+
+7. **Ask for the preview.** It uses no paid video.
+   > Plan the shots and show me the whole episode as a Blender preview with English subtitles. Don't make any real video yet.
+8. **Give notes by shot number.** The number is in the band under the picture.
+   > In s0005 the joke goes by too fast. Hold on his face a little longer. In s0003 I can't tell it's the same earring he wore that afternoon.
+
+![Four frames of the Blender preview with mannequins on a grey set. A band under each frame shows the shot number and either the speaker and line or what happens in the shot.](docs/assets/readme/preview-film.jpg)
+
+*Four shots in the Blender preview. A shot without dialogue describes what happens in it.*
+
+Repeat step 8 until the story works. Changes are cheapest here.
+
+### Make the video
+
+9. **See how it will really look.**
+   > The preview works. Now show me the real outfits, props and places. Tell me the cost first.
+10. **Try one shot.**
+    > I like the look. Make only the first shot. Show me its image and the price before you make the video.
+11. **Make the rest within a limit.**
+    > Good. Make the remaining shots. Stop and ask me if the total would go over $20.
+
+    For a longer episode, [make one sequence at a time](docs/making-an-episode.md#review-one-sequence-at-a-time) and check each before the next.
+12. **Put it together.**
+    > Join everything into the finished episode. Don't publish it.
+
+![The same four shots in the finished episode. Santa gives two children presents, wipes his face beside the tree, is offered iced tea and hands over a gift bag.](docs/assets/readme/published-episode.jpg)
+
+*The same four shots in the published episode.*
+
+### Three habits that help
+
+- **Say where to stop.** “Only the outline” or “stop at the preview” keeps the work in your hands. “Make a short end to end” asks for the whole production in one run.
+- **Ask for the price first.** Do it before any pictures or video. In Google Flow, set your limit in credits.
+- **Describe what you felt.** “This part drags” or “I don't know why she's crying” is enough. You don't have to know the fix.
+
+To pick up the next day, say what you already approved. The files are saved, but your yes to the preview and the look is not.
+
+> Let's continue the Christmas episode. I already approved the preview. Where are we, and what comes next?
+
+[Making an episode](docs/making-an-episode.md) explains what to check at each step and [where the files go](docs/making-an-episode.md#find-the-files). If you prefer commands, each step also has one in Claude Code, such as `/social-flow:storyboard`. To plan and produce in one unattended run, give [autoproduce](skills/autoproduce/SKILL.md) a complete project and your spending authorization with its limits.
 
 ## Requirements
 
 | Stage | What you need |
 | --- | --- |
 | Every session | Node.js 20+ and Claude Code or Codex. Writing, directing and prompt drafting need a host that can start fresh subagents. |
-| Storyboard and assembly | Blender for the storyboard's camera staging. FFmpeg with FFprobe, Python 3 and Google Chrome to build the video. [3D staging](skills/compose-blender/SKILL.md) |
+| Preview and assembly | Blender for the sets, props and preview film. FFmpeg with FFprobe, Python 3 and Google Chrome to build the video. [3D staging](skills/compose-blender/SKILL.md) |
 | Browser tasks | Ego Lite on macOS for Google Flow, browser-assisted account setup and TikTok cover checks. [Nano Banana starts in Flow](skills/_shared/image-routing.md#gemini-images), and a paid API fallback needs its own quote and consent. |
 | Media and publishing | Access to the services and accounts you select. Run `capability_status` in the session and check the model catalog or account before spending or uploading. |
 
