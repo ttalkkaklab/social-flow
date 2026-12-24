@@ -67,7 +67,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { createHash, randomUUID } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { evaluateWindowScript } from './scenes-vm.js';
-import { existsSync, mkdirSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import * as nodeModule from 'node:module';
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -3474,10 +3474,10 @@ const musicTimeline = () => loadFromHere(join(PLUGIN_ROOT, 'skills/produce/refer
   spottingReport(board: Board, directory?:string): SpottingReport;
 };
 const musicSeconds = z.number().finite().nonnegative();
-const cueRoles = z.array(z.enum(['underscore', 'leitmotif', 'ostinato', 'stinger'])).nonempty();
+const cueRoles = z.array(z.enum(['underscore', 'leitmotif', 'ostinato', 'feature', 'stinger'])).nonempty();
 const dramaticCue = z.object({
-  roles: cueRoles.optional().describe('What the cue does for the audience; roles can coexist. They open the ACE brief music_plan composes'),
-  motifSubject: nonEmpty.optional().describe('The person, faction or event a leitmotif stands for, in English: it opens the ACE brief'),
+  roles: cueRoles.optional().describe('What the cue does for the audience; roles can coexist. feature is music in front, over a passage without lines. The ACE brief states what each role needs after the cue\'s own direction'),
+  motifSubject: nonEmpty.optional().describe('The person, faction or event a leitmotif stands for, in English: aceBrief names it'),
   worldSource: nonEmpty.optional().describe('The prop or performer that plays this music in the scene, heard by the characters too'),
   sourceScenes: z.array(z.number().int().positive()).nonempty().optional(),
 }).strict().refine(v => v.roles || v.worldSource, 'Name a musical role or a source in the scene')
@@ -3512,7 +3512,13 @@ export const storyMusicSchema = z.object({
   path: outlinePath,
   cues: z.array(z.object({
     name: z.string().regex(/^[a-zA-Z][a-zA-Z0-9_-]*$/, 'a cue name starts with a letter and uses letters, digits, _ and -'),
-    direction: z.object({ mood: nonEmpty.optional(), instruments: nonEmpty.optional(), tempo: nonEmpty.optional(), shape: nonEmpty.optional(), dialogueSpace: nonEmpty.optional() }).strict().refine(value => Object.keys(value).length > 0, 'name at least one musical choice').optional(),
+    direction: z.object({
+      style: nonEmpty.optional().describe('The idiom of this cue, in English, taken from this episode\'s place, period and genre. It opens the ACE brief'),
+      mood: nonEmpty.optional(), instruments: nonEmpty.optional(), tempo: nonEmpty.optional(), shape: nonEmpty.optional(),
+      dialogueSpace: nonEmpty.optional().describe('Only what is particular to this cue. The brief already asks for a clear vocal range where a span covers a spoken line'),
+      vocal: nonEmpty.optional().describe('Who sings the lyrics and how, in English'),
+    }).strict().refine(value => Object.keys(value).length > 0, 'name at least one musical choice').optional(),
+    lyrics: nonEmpty.optional().describe('The words of a sung cue, in the language they are sung in. music_plan returns them beside the brief; they never enter it'),
     identity: dramaticCue.optional(),
     recording: aceRecordingSchema.optional()
       .describe('Selected ACE take: song ID, downloaded file relative to the storyboard, and SHA-256 of that file'),
@@ -3522,14 +3528,17 @@ export const storyMusicSchema = z.object({
   }).strict().refine(cue => {
     const sources = [cue.direction,cue.prompt,cue.asset].filter(Boolean).length;
     return (sources === 1 && !!cue.reason && !(cue.asset && cue.recording)) || (sources === 0 && !!cue.recording);
-  }, { message: 'choose one cue source and reason, or attach a recording to an existing brief' })).optional(),
+  }, { message: 'choose one cue source and reason, or attach a recording to an existing brief' })
+    .refine(cue => !cue.lyrics || !!cue.direction, { message: 'lyrics belong to a cue with direction: a sung cue is recorded for this episode' })
+    .refine(cue => !cue.direction?.vocal || !!cue.lyrics, { message: 'direction.vocal describes who sings the lyrics: give the cue its lyrics, or leave vocal out' })).optional(),
   spots: z.array(musicSpotSchema).optional(),
   auditions: z.array(z.object({
     spanId:nonEmpty, songId:nonEmpty, sha256:z.string().regex(/^[a-f0-9]{64}$/),
     observedOffset:musicSeconds, use:z.enum(['statement','replay','variation']),
-    clock:z.array(z.object({shotId:shotIdSchema,durationSeconds:z.number().positive().finite()}).strict()).nonempty(),
+    clock:z.array(z.object({shotId:shotIdSchema,durationSeconds:z.number().positive().finite()}).strict()).nonempty().optional(),
     heard:nonEmpty.describe('What you heard at the turn, including protected dialogue or effects'),
-  }).strict()).optional().describe('Audition every selected excerpt, including zero. Give full edited shot lengths in playback order.'),
+  }).strict()).optional().describe('Audition every selected excerpt, including zero. Give full edited shot lengths in playback order as clock, or name the joined film and omit it.'),
+  film: nonEmpty.optional().describe('Receipt of the joined film (join-cut-videos), relative to the episode, e.g. output/ep02-v2.receipt.json. The report then gives each passage its seconds and clock in that cut, and an audition is checked against it and remembers it'),
   replacePassages: passageSchema.optional().describe('One atomic edit by stable span ID. Cover every owner, including scenes shared by two cues. Use dryDecisions for emptied owners.'),
 }).strict();
 
@@ -3551,6 +3560,8 @@ export function writeStoryMusic(args: z.infer<typeof storyMusicSchema>): ApplyRe
   const edit = helper.passageEdit(win,batch,args.spots);
   const evidence = loadFromHere(join(PLUGIN_ROOT,'skills/_shared/music-evidence.js'));
   const required = new Set<string>();
+  // The joined film somebody names. Its lengths are the ones an anchor and an audition clock are held to.
+  const film = args.film ? evidence.filmClock(dirname(file), args.film) as { receipt: string; film: string; seconds: number; shots: Map<string, { durationSeconds: number; ownSeconds: number; exactSeconds: number }> } : null;
   if (args.auditions?.length && !batch) throw new Error('music_selection: use replacePassages with the current board digest');
   const st = win.STRUCTURE ?? emptyStructure(), shots = win.SCENES ?? [];
   const patchable = Array.isArray(st.sequences) && Array.isArray(st.scenes) && st.scenes.every((scene) => scene && typeof scene === 'object')
@@ -3559,11 +3570,13 @@ export function writeStoryMusic(args: z.infer<typeof storyMusicSchema>): ApplyRe
     throw new Error('story_music: STRUCTURE.sequences and STRUCTURE.scenes are arrays of objects — this board was hand-edited into a shape the tools cannot patch; rewrite it with storyboard_apply `set`');
   const order = patchable ? st.sequences.flatMap((q) => q.scenes) : [];
   const music: Record<string, unknown> = { ...(win.MUSIC && typeof win.MUSIC === 'object' ? win.MUSIC as Record<string, unknown> : {}) };
+  // One entry a cue: a second one could rewrite a brief or its words and attach an older recording in the same write.
+  if (new Set((args.cues ?? []).map(cue => cue.name)).size !== (args.cues ?? []).length) throw new Error('story_music: name each cue once in a call');
   for (const { name, ...cue } of args.cues ?? []) {
     const prior = music[name] as Record<string,unknown> | undefined;
     if (prior?.recording) throw new Error('story_music: recorded cue is protected, reuse its name in a spot or define a new cue');
     if (cue.recording) {
-      if (!batch || cue.identity || cue.direction || cue.prompt || cue.reason)
+      if (!batch || cue.identity || cue.direction || cue.prompt || cue.reason || cue.lyrics)
         throw new Error('music_selection: attach only name and recording to a pending brief with replacePassages');
       required.add(name);
       helper.selectedRecording(cue,dirname(file));
@@ -3577,7 +3590,7 @@ export function writeStoryMusic(args: z.infer<typeof storyMusicSchema>): ApplyRe
     if (!cue.identity && !Object.hasOwn(music, name))
       throw new Error('music_identity_required: name the musical roles of the new cue');
     // A cue is generated or fetched, never both: the source it had before goes with the change.
-    const { direction: _direction, prompt: _prompt, prompts: _prompts, asset: _asset, recording: _recording, ...kept } = (music[name] ?? {}) as Record<string, unknown>;
+    const { direction: _direction, prompt: _prompt, prompts: _prompts, asset: _asset, recording: _recording, lyrics: _lyrics, ...kept } = (music[name] ?? {}) as Record<string, unknown>;
     music[name] = { ...kept, ...cue };
   }
   let scenes = patchable ? st.scenes.slice() : [];
@@ -3670,8 +3683,20 @@ export function writeStoryMusic(args: z.infer<typeof storyMusicSchema>): ApplyRe
           !timeline.some(s=>s.id===prior.id && s.cue===prior.cue)) required.add(prior.cue);
     }
     const candidate = {...win,STRUCTURE:{...st,scenes},MUSIC:music};
+    // An audition's clock is the film's lengths of the shots under its passage: filled from the named film, and held to it when typed.
+    const heard = (args.auditions ?? []).map(audition => {
+      if (!film) {
+        if (!audition.clock) throw new Error('music_selection: give the clock of '+audition.spanId+', or name the joined film');
+        return audition;
+      }
+      const rows = (helper.intentTrace(candidate).passages as Array<{id:string;rows:Array<{shotId:string}>}>).find(p=>p.id===audition.spanId)?.rows ?? [];
+      const clock = rows.map(({shotId}) => ({shotId,durationSeconds:film.shots.get(shotId)?.durationSeconds ?? NaN}));
+      if (audition.clock && (audition.clock.length !== clock.length || audition.clock.some((row,i)=>row.shotId !== clock[i].shotId || Math.abs(row.durationSeconds-clock[i].durationSeconds)>0.001)))
+        throw new Error('music_selection: the clock of '+audition.spanId+' differs from '+film.receipt+', which has '+clock.map(row=>row.shotId+' '+row.durationSeconds+' s').join(', '));
+      return {...audition,clock,film:film.film};
+    });
     const musicEvidence = required.size ? evidence.selections(candidate,dirname(file),projectMusic(dirname(file)).direction,
-      required,args.auditions ?? [],readMusicMetadata) : undefined;
+      required,heard,readMusicMetadata) : undefined;
     result = applyStoryboard({ path: args.path, expectedSha256:sha256, draft:true, dryRun:false, structure:{ ...st, scenes }, globals:{ MUSIC:music } },{musicEvidence,musicEdit:true});
   }
   const current = result.written ? readBoard(args.path) : {win,sha256};
@@ -3684,7 +3709,8 @@ export function writeStoryMusic(args: z.infer<typeof storyMusicSchema>): ApplyRe
   for (const what of report.playbackFindings) notes.push({ level: 'warn', where: 'playback score', what });
   if (report.undecided.length) notes.push({ level: 'warn', where: 'music', what: `${report.undecided.length} scene(s) have no music decision — ${sceneList(report, report.undecided)}: choose a music source or none for each` });
   if (report.mismatch.length) notes.push({ level: 'warn', where: 'music', what: `the timeline disagrees with the decision on scenes ${sceneList(report, report.mismatch)} — spot them again` });
-  const spotting = loadFromHere(join(PLUGIN_ROOT, 'skills/_shared/music-spotting.js')) as { cueBrief(board: unknown, name: string): { prompt: string } | null; spanPlays(board: unknown): Array<{ scenes: number[] }> };
+  const spotting = loadFromHere(join(PLUGIN_ROOT, 'skills/_shared/music-spotting.js')) as { cueBrief(board: unknown, name: string): { prompt: string } | null;
+    spanPlays(board: unknown): Array<{ span: string; cue: string; scenes: number[]; underLines: string[] }>; spanRanges(board: unknown): Array<{ first: number; last: number }> };
   const brief = (name: string) => spotting.cueBrief(board, name)?.prompt;
   for (const [name, cue] of cues) {
     if (!cue?.direction && !cue?.asset && !cue?.prompt && !cue?.prompts) notes.push({ level: 'warn', where: `cue ${name}`, what: 'no prompt and no asset — produce has nothing to generate or fetch' });
@@ -3699,18 +3725,97 @@ export function writeStoryMusic(args: z.infer<typeof storyMusicSchema>): ApplyRe
   }
   // Under each scored scene, what its spans play over, to read against the reason just written.
   const spanReadout = spotting.spanPlays(board);
-  const {trace:intentTrace} = evidence.passageEvidence(board,dirname(file),project.direction);
+  // Read when the cues are chosen: at the opening read of a spotting and with a write that defines one.
+  const earlier = !writing || args.cues?.some(cue => cue.direction) ? earlierCues(dirname(dirname(file))) : [];
+  const worded = (text: unknown) => typeof text === 'string' ? text.normalize('NFKC').toLowerCase().replace(/\s+/g, ' ').replace(/[.!?]+$/, '').trim() : '';
+  for (const [name, cue] of cues) {
+    const overLines = spanReadout.filter(play => play.cue === name && play.underLines.length), direction = (cue?.direction ?? {}) as Record<string, unknown>;
+    // The words of a song and the words of a line share one band: the mix cannot keep both.
+    if (cue?.lyrics && overLines.length) notes.push({ level: 'warn', code: 'song_over_lines', where: `cue ${name}`,
+      what: `sung, and ${overLines.map(play => play.span).join(', ')} cover shots with spoken lines (${[...new Set(overLines.flatMap(play => play.underLines.map(line => line.split(' ')[0])))].join(', ')}): where they overlap the words compete — listen, move the entrance, or use bars without singing there` });
+    if (!cue?.identity || cue.asset || cue.recording) continue;   // a recorded cue is what it is; the rest reads briefs still to be sent
+    // The idiom and the instruments decide what a cue sounds like. One episode shares a palette on purpose; word for word from an
+    // earlier episode, they were carried over, not chosen.
+    const repeats = ['style', 'instruments'].flatMap(key => {
+      const text = worded(direction[key]), others = text ? earlier.filter(c => worded(c[key]) === text).map(c => `${c.episode}/${c.cue}`) : [];
+      return others.length ? [`${key} (${others.join(', ')})`] : [];
+    });
+    if (repeats.length) notes.push({ level: 'warn', code: 'music_direction_repeats', where: `cue ${name}`,
+      what: `stands word for word on an earlier episode's cue: ${repeats.join('; ')} — choose it for this episode, unless that theme returns on purpose` });
+  }
+  const {trace:intentTrace} = evidence.passageEvidence(board,dirname(file),project.direction,film?.film);
   for (const passage of intentTrace.passages) {
-    if (passage.selection === 'unverified') notes.push({level:'warn',where:passage.id,
+    if (passage.film === 'changed') notes.push({level:'warn',code:'audition_other_cut',where:passage.id,
+      what:`Auditioned against another cut than ${film!.receipt}. Listen to these bars with this film and record the audition again.`});
+    else if (passage.selection === 'unverified') notes.push({level:'warn',where:passage.id,
       what:'Unverified selection. Recheck take timing, intent, source bars and mix before reuse.'});
+  }
+  // On the named film each passage gets its real length and the clock an audition takes.
+  const seconds = (shotId: string) => film?.shots.get(shotId)?.exactSeconds ?? (board.SCENES ?? []).find(shot => shot.id === shotId)?.duration;
+  for (const passage of film ? intentTrace.passages as Array<{ id: string; rows: Array<{ shotId: string; from: number; to: number | 'end' }>; clock?: unknown; filmSeconds?: number }> : []) {
+    const rows = passage.rows.map(row => ({ ...row, ...film!.shots.get(row.shotId) }));
+    if (rows.some(row => row.durationSeconds === undefined)) continue;
+    passage.clock = rows.map(({ shotId, durationSeconds }) => ({ shotId, durationSeconds }));
+    passage.filmSeconds = Number(rows.reduce((sum, row) => sum + (row.to === 'end' ? row.exactSeconds! : row.to) - row.from, 0).toFixed(3));
+    for (const row of rows) for (const at of [row.from, row.to])
+      if (typeof at === 'number' && at > row.exactSeconds! + 1e-9) notes.push({ level: 'warn', code: 'anchor_outside_film', where: passage.id,
+        what: `the anchor at ${at} s in ${row.shotId} is past the ${row.durationSeconds} s that shot has in ${film!.receipt} — the build refuses it` });
+    const last = rows[rows.length - 1], after = Number((last.durationSeconds! - last.ownSeconds!).toFixed(3));
+    if (last.to === 'end' && after >= 0.5) notes.push({ level: 'warn', code: 'span_runs_past_shot', where: passage.id,
+      what: `it ends with ${last.shotId}, whose ${last.durationSeconds} s in the film include ${after} s of a hold, a card, a cutaway or another stretch after its own picture — the music plays through them; end at ${last.ownSeconds} s to stop with the shot` });
+  }
+  // Stretches nobody speaks in, no span covers and no scene has decided: where music could lead, or stay out on purpose.
+  const undecided = new Set(report.undecided);
+  const shotList = (board.SCENES ?? []).filter((shot): shot is Shot & { id: string } => shot.type !== 'outro' && typeof shot.id === 'string');
+  const covered = new Set(spotting.spanRanges(board).flatMap(({ first, last }) => (board.SCENES ?? []).slice(first, last + 1).map(shot => shot.id)));
+  const quiet = (shot: Shot & { id: string }) => !covered.has(shot.id) && !(Array.isArray(shot.narration) && shot.narration.some(line => typeof line?.tts === 'string' && line.tts.trim()));
+  const withoutLines: Array<{ from: string; to: string; seconds: number; scenes: number[] }> = [];
+  for (let i = 0; i < shotList.length; i++) {
+    if (!quiet(shotList[i])) continue;
+    let j = i;
+    while (j + 1 < shotList.length && quiet(shotList[j + 1])) j++;
+    const run = shotList.slice(i, j + 1), length = run.reduce((sum, shot) => sum + (seconds(shot.id) ?? 0), 0);
+    const sceneNos = [...new Set(run.map(shot => shot.scene).filter((no): no is number => Number.isInteger(no)))];
+    if (length >= 5 && sceneNos.some(no => undecided.has(no))) withoutLines.push({ from: run[0].id, to: run[run.length - 1].id, seconds: Number(length.toFixed(3)), scenes: sceneNos });
+    i = j;
   }
 
   return { ...result, findings: [...result.findings, ...notes],
     spotting: { ...report, boardSha256:current.sha256, intentTrace, scenes: report.scenes.map(scene => { const here = spanReadout.filter(play => play.scenes.includes(scene.scene)); return here.length ? { ...scene, plays: here } : scene; }), cues: cues.map(([name, cue]) => ({ name, source: cue?.asset ? 'asset' : cue?.recording ? 'ace' : cue?.identity ? 'ace_pending' : 'legacy_unknown', ...(cue?.identity ? {identity:cue.identity} : {}), ...(cue?.direction ? {direction:cue.direction} : {}), ...(cue?.recording ? {recording:cue.recording} : {}), ...(cue?.reason ? { reason: cue.reason } : {}),
-      // The words music_plan hands to ACE for a cue still waiting for its recording: its roles, then its direction.
-      ...(cue?.identity && !cue.asset && !cue.recording ? { aceBrief: brief(name) } : {}) })), direction: project.direction,
+      // The words music_plan hands to ACE for a cue still waiting for its recording: its direction, then what its roles need.
+      ...(cue?.identity && !cue.asset && !cue.recording ? { aceBrief: brief(name) } : {}), ...(typeof cue?.lyrics === 'string' ? { lyrics: cue.lyrics } : {}) })), direction: project.direction,
+      // Which lengths the report stands on. Planned card lengths drift from the takes; the joined film's do not.
+      clock: film ? { source: 'joined film', receipt: film.receipt, seconds: film.seconds }
+        : { source: 'board cards', note: 'Planned lengths. Once the takes are joined, pass the receipt of the watched film as film.' },
+      ...(withoutLines.length ? { withoutLines } : {}), ...(earlier.length ? { earlier } : {}),
       // The saved music model does not choose the provider of a new cue: every new recording comes from ACE.
       route: 'New cues are recorded with the connected ACE Music service, whatever models.music holds.' } };
+}
+
+/**
+ * What the channel's latest episodes score with, for a director to choose against: the cues a span plays on the five
+ * scored sibling boards changed last. Data, not a verdict: a theme may return on purpose.
+ */
+function earlierCues(episode: string): Array<Record<string, unknown>> {
+  const root = dirname(episode);
+  if (basename(root) !== 'episodes') return [];
+  // ponytail: the 20 boards changed last, by file time. A channel that keeps more drafts than that beside its episodes needs an index.
+  const boards = readdirSync(root).filter(name => name !== basename(episode)).map(name => join(root, name, 'storyboard/scenes.js'))
+    .filter(file => existsSync(file)).map(file => ({ file, at: statSync(file).mtimeMs })).sort((a, b) => b.at - a.at).slice(0, 20);
+  const found: Array<Record<string, unknown>[]> = [];
+  for (const { file } of boards) {
+    if (found.length === 5) break;
+    try {
+      const music = (readBoard(file).win.MUSIC ?? {}) as Record<string, any>;
+      const played = new Set((Array.isArray(music.$timeline) ? music.$timeline : []).map((span: { cue?: string }) => span.cue));
+      const scored = Object.entries(music).filter(([name, cue]) => !name.startsWith('$') && played.has(name) && cue?.identity && cue.direction).map(([name, cue]) => ({
+        episode: basename(dirname(dirname(file))), cue: name, roles: cue.identity.roles ?? [],
+        ...Object.fromEntries(['style', 'instruments', 'tempo', 'mood', 'shape', 'dialogueSpace'].flatMap(key => typeof cue.direction[key] === 'string' ? [[key, cue.direction[key]]] : [])),
+        ...(cue.lyrics ? { sung: true } : {}), recorded: !!cue.recording }));
+      if (scored.length) found.push(scored);
+    } catch { /* a sibling board that does not read is not this episode's problem */ }
+  }
+  return found.flat();
 }
 
 // ── Clichés as story material (user directive 2026-11-18) ───────

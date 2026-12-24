@@ -24,7 +24,7 @@ import { setupProject, png, reviewedFixture, synopsisFixture, fictionRead } from
 import { manageProject } from '../dist/project.js';
 import { manageWorkflow } from '../dist/production-workflow.js';
 import { createRequire } from 'node:module';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 
 const dirs = [];
 const tmp = () => { const d = mkdtempSync(join(tmpdir(), 'sb-')); dirs.push(d); setupProject(d); return d; };
@@ -1210,6 +1210,62 @@ describe('music is decided scene by scene', () => {
     legacyBoard.MUSIC.tension = {prompt:'Strings',reason:'An archived score'};
     writeFileSync(join(dir,'scenes.js'),serializeBoard(legacyBoard));
     assert.equal(writeStoryMusic({path:dir}).spotting.cues[0].source,'legacy_unknown');
+  });
+
+  it('holds an audition to the joined film it was heard with, and keeps the words of a song beside the brief', () => {
+    const root = tmp(), dir = join(root, 'storyboard'), tool = join(import.meta.dirname, '../../skills/join-cut-videos/references/join-takes.mjs');
+    mkdirSync(dir);
+    outline(dir);
+    // Every shot gets a two-second take; somebody speaks in the first one only.
+    const board = readBoard(dir).win;
+    board.SCENES.forEach((shot, i) => Object.assign(shot, { visual: { ...shot.visual, clip: `t${i}.mp4` }, sound: { audioSource: 'video' }, ...(i ? {} : { narration: [{ tts: 'Hello.' }] }) }));
+    writeFileSync(join(dir, 'scenes.js'), serializeBoard(board));
+    for (const i of [0, 1, 2, 3]) execFileSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'testsrc2=size=64x96:rate=24:duration=2', '-f', 'lavfi', '-i', 'sine=300:duration=2', '-pix_fmt', 'yuv420p', join(dir, `t${i}.mp4`)]);
+    const run = (...args) => assert.equal(spawnSync(process.execPath, [tool, ...args], { encoding: 'utf8' }).status, 0, args[0]);
+    mkdirSync(join(root, 'output'));
+    run('draft', root, join(root, 'output/film.json'), '1-3'); run('render', join(root, 'output/film.json'), join(root, 'output/film.mp4'));
+    const recut = JSON.parse(readFileSync(join(root, 'output/film.json'), 'utf8')); recut.cuts[0].out = 12;      // the same takes, the first one shorter
+    writeFileSync(join(root, 'output/recut.json'), JSON.stringify(recut)); run('render', join(root, 'output/recut.json'), join(root, 'output/recut.mp4'));
+
+    const film = 'output/film.receipt.json', lyrics = '비가 와요\n문을 열어요';
+    const song = { name: 'song', identity: { roles: ['feature'] }, direction: { style: '1970s Seoul trot ballad', vocal: 'A tired woman, close and dry' }, lyrics, reason: 'The walk home is hers' };
+    const spot = { decision: 'score', cue: 'song', coverage: 'whole_scene', reason: 'The song carries the walk', perspective: 'The viewer walks with her', audienceChange: 'The viewer hears what she lost' };
+    const write = args => writeStoryMusic(storyMusicSchema.parse({ path: dir, ...args }));
+    const codes = result => result.findings.map(f => f.code);
+    assert.ok(codes(write({ cues: [song], spots: [{ ...spot, scenes: [1] }] })).includes('song_over_lines'));
+    const placed = write({ film, spots: [{ scenes: [1], decision: 'none', reason: 'Her line is enough' }, { ...spot, scenes: [3] }] });
+    assert.ok(!codes(placed).includes('song_over_lines'));
+    const [passage] = placed.spotting.intentTrace.passages, brief = placed.spotting.cues[0].aceBrief;
+    assert.deepEqual([placed.spotting.clock.source, passage.filmSeconds, passage.clock], ['joined film', 2, [{ shotId: 's0004', durationSeconds: 2 }]]);
+    assert.match(brief, /^Style: 1970s Seoul trot ballad\. .*Sung: A tired woman, close and dry\. The words are supplied as lyrics\.$/);
+    assert.equal(readBoard(dir).win.MUSIC.song.lyrics, lyrics);
+    // A cue written again without words has none, and words cannot ride in with a recording.
+    assert.equal(storyMusicSchema.safeParse({ path: dir, cues: [{ name: 'song', lyrics }] }).success, false);
+    write({ cues: [{ ...song, lyrics: undefined, direction: { style: song.direction.style } }] });
+    assert.equal(readBoard(dir).win.MUSIC.song.lyrics, undefined);
+
+    execFileSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'sine=duration=9', join(dir, 'approved.wav')]);
+    const recording = { songId: 'so_song', file: 'approved.wav', sha256: createHash('sha256').update(readFileSync(join(dir, 'approved.wav'))).digest('hex') };
+    const heard = { spanId: passage.id, observedOffset: 0, sha256: recording.sha256, songId: recording.songId, heard: 'The voice enters on the first step.', use: 'statement' };
+    const attach = (audition, cut) => write({ cues: [{ name: 'song', recording }], replacePassages: { expectedBoardSha256: readBoard(dir).sha256 }, auditions: [audition], ...(cut ? { film: cut } : {}) });
+    assert.throws(() => attach(heard), /name the joined film/);
+    assert.throws(() => attach({ ...heard, clock: [{ shotId: 's0004', durationSeconds: 4 }] }, film), /differs from output\/film\.receipt\.json/);
+    const [kept] = attach(heard, film).spotting.intentTrace.passages;
+    assert.deepEqual([kept.selection, kept.audition.clock, typeof kept.audition.film, kept.film], ['auditioned', [{ shotId: 's0004', durationSeconds: 2 }], 'string', undefined]);
+    // Another cut of the same takes: the audition keeps its clock for the build, and the report asks for a new listen.
+    const other = writeStoryMusic({ path: dir, film: 'output/recut.receipt.json' });
+    assert.deepEqual([other.spotting.intentTrace.passages[0].film, other.spotting.intentTrace.passages[0].selection, codes(other).includes('audition_other_cut')], ['changed', 'auditioned', true]);
+  });
+
+  it('keeps the evidence id of an audition when the ACE brief is reworded', () => {
+    // These ids were computed before the brief was reordered on 2026-12-24. Every saved audition is filed under such an id.
+    const board = { SCENES: [{ id: 's0001', scene: 1, duration: 4, narration: [{ tts: 'Hello' }] }, { id: 's0002', scene: 2, duration: 4 }],
+      MUSIC: { bed: { identity: { roles: ['underscore', 'leitmotif'], motifSubject: 'the king' }, direction: { mood: 'Wary', instruments: 'Felt piano', tempo: '72 BPM', shape: 'Rises once', dialogueSpace: 'Leave room' } },
+        $timeline: [{ id: 'a', cue: 'bed', start: { shotId: 's0001', atSeconds: 0 }, end: { shotId: 's0001', atSeconds: 'end' } },
+          { id: 'b', cue: 'bed', section: 'the closing bars', start: { shotId: 's0002', atSeconds: 0 }, end: { shotId: 's0002', atSeconds: 'end' } }] } };
+    const { passageEvidence } = createRequire(import.meta.url)('../../skills/_shared/music-evidence.js');
+    assert.deepEqual(passageEvidence(board, tmp(), []).trace.passages.map(p => p.evidenceId),
+      ['cb35c7d7bc39a14f7a8ccb06af4d9a2d75ba3c35ac679b1249b1312cdd6e783a', '0af31d079954c45c8881501d3021831be7b8e134c4508bc7c6f3220bffbd7afe']);
   });
 
   it('keeps independently timed beats in one scene and removes every owned beat when the scene goes dry', () => {

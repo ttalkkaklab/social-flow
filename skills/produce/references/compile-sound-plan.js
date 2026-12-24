@@ -62,7 +62,7 @@ for (const [idx, shot] of scenes.entries()) {
   const errors = musicEnvelopeFindings(shot?.sound?.musicGain, shot?.duration, shot?.type);
   if (errors.length) die(`shot ${idx + 1}: ${errors.join('; ')}`);
 }
-const removed = [], warnings = [], generated = {};
+const removed = [], warnings = [], notes = [], generated = {};
 const digest = (bytes) => crypto.createHash('sha256').update(bytes).digest('hex');
 function warn(message) { warnings.push(message); process.stderr.write(`compile-sound-plan: warning: ${message}\n`); }
 // A board written with the story tools decides music per scene (story_music). Silence nobody
@@ -72,6 +72,9 @@ if (win.STORY?.authoring === 'story-first' || hasDecisions) {
   if (planned.length) warn(`${planned.length} music span(s) still sit on whole shots (${planned.join(', ')}) — measure each entrance and release on the take against its trigger with story_music, or leave one where the cut is the moment`);
   if (undecided.length) warn(`${undecided.length} scene(s) have no music decision (scenes ${undecided.join(', ')}) — record a music decision with story_music`);
   if (mismatch.length) die(`the music timeline disagrees with the decision on scenes ${mismatch.join(', ')} — spot them again with story_music`);
+  // A film nobody scored is a decision too. Say so in the report, so silence after a join reads as chosen and not as lost.
+  if (storyScenes.length && !music.$timeline?.length && storyScenes.every(scene => scene?.music?.decision === 'none'))
+    notes.push(`no score span: all ${storyScenes.length} scenes are decided dry — the film plays with its own sound`);
 }
 // Report scene decisions before the early return for boards that have no sound files to mix.
 audience.spottingDigest(win).forEach(warn);
@@ -120,7 +123,7 @@ if (!extended) {
   cleanPrevious();
   if (fs.existsSync(markerFile)) fs.rmSync(markerFile);
   process.stdout.write(JSON.stringify({
-    changed: removed.length > 0, reason: 'no extended sound fields', removed, warnings,
+    changed: removed.length > 0, reason: 'no extended sound fields', removed, warnings, ...(notes.length ? { notes } : {}),
   }) + '\n');
   process.exit(0);
 }
@@ -159,7 +162,9 @@ function cueFile(name) {
 
 const timelinePlan = hasTimeline ? compileTimeline(music, scenes, cueFile) : null;
 if (timelinePlan?.spans.some(s=>s.songId)) {
-  const {trace} = require('../../_shared/music-evidence.js').passageEvidence(win,path.dirname(source));
+  // Under a joined film, an audition remembers the cut it was heard with (rows.json names this one).
+  const film = process.env.JOINED_ROWS ? JSON.parse(fs.readFileSync(process.env.JOINED_ROWS,'utf8')).film : undefined;
+  const {trace} = require('../../_shared/music-evidence.js').passageEvidence(win,path.dirname(source),undefined,film);
   for (const item of timelinePlan.spans) {
     if (!item.songId) continue;
     const passage = trace.passages.find(p=>p.id===item.id);
@@ -167,6 +172,8 @@ if (timelinePlan?.spans.some(s=>s.songId)) {
       warn(item.id+': no current excerpt audition. Check source, timing and intended turn before reuse.');
       continue;
     }
+    // The clock below still stops a changed length. An equal length with other takes under it only needs ears.
+    if (passage.film === 'changed') warn(item.id+': these bars were auditioned against another cut of the film. Listen to them with this one and record the audition again.');
     item.auditionId = passage.evidenceId;
     item.auditionClock = passage.audition.clock;
   }
@@ -297,5 +304,5 @@ process.stdout.write(JSON.stringify({
   changed: true,
   bgm: bgm.length, effects: audienceSpans.length,
   drops: drops.length, ambience: ambience.length,
-  silence: silence.length, env: env.length, removed, warnings,
+  silence: silence.length, env: env.length, removed, warnings, ...(notes.length ? { notes } : {}),
 }) + '\n');

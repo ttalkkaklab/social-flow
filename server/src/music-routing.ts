@@ -37,6 +37,7 @@ export const musicContext = (directory: string, assetId: string): Context =>
 const idSchema = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,119}$/);
 export const musicPlanSchema = z.object({ directory: z.string().min(1), assetId: idSchema, requestId: idSchema,
   scope:z.enum(['storyboard','standalone','effect']).optional(),
+  film:z.string().trim().min(1).optional(),
   confirm:z.object({promptSha256:z.string().regex(/^[a-f0-9]{64}$/),evidenceSha256:z.string().regex(/^[a-f0-9]{64}$/)}).strict().optional(),
   turns:z.array(z.object({spanId:idSchema,shotId:idSchema,atSeconds:z.number().nonnegative().finite(),
     action:z.string().trim().min(1),use:z.enum(['statement','replay','variation']).optional()}).strict()).optional(),
@@ -99,7 +100,7 @@ export function planAceMusic(raw: unknown) {
   const boardFile = path.join(directory, 'storyboard/scenes.js');
   type Brief = { roles?: string[]; prompt: string; recording?: { songId?: string }; effect?: { shotId: string; id: string; sfx: string } };
   const helper = load(spottingHelper) as { cueBrief(board: unknown, name: string): Brief | null; audienceBrief(board: unknown, name: string): Brief | null };
-  const board = fs.existsSync(boardFile) ? (load(boardReader) as { evaluateWindowScript(source: string): { MUSIC?: Record<string,{identity?:{roles?:string[]};direction?:unknown;asset?:string;recording?:unknown}> } }).evaluateWindowScript(fs.readFileSync(boardFile, 'utf8')) : null;
+  const board = fs.existsSync(boardFile) ? (load(boardReader) as { evaluateWindowScript(source: string): { SCENES?: Array<{id:string;duration?:number}>; MUSIC?: Record<string,{identity?:{roles?:string[]};direction?:unknown;lyrics?:string;asset?:string;recording?:unknown}> } }).evaluateWindowScript(fs.readFileSync(boardFile, 'utf8')) : null;
   // A score cue by its name, else a planned audience effect by its sound name or effect id.
   const blocked = (reason:string, correction:string) => ({...aceMusicRoute,status:'blocked' as const,reason,correction});
   let episode = directory.split(path.sep).includes('episodes');
@@ -116,38 +117,62 @@ export function planAceMusic(raw: unknown) {
       return blocked('unknown_score','Read story_music and select a defined ACE cue.');
     if (Object.keys(input.args).some(key=>key !== 'seconds') || (seconds !== undefined &&
         (typeof seconds !== 'number' || !Number.isFinite(seconds) || seconds <= 0)))
-      return blocked('edit_direction','Merge requested changes into story_music direction. Review again without a prompt suffix or lyrics.');
+      return blocked('edit_direction','Merge requested changes into story_music direction, and the words of a sung cue into its lyrics. Review again without a prompt suffix or lyrics.');
     const root = path.dirname(boardFile);
     const evidence = load(fileURLToPath(new URL('../../skills/_shared/music-evidence.js',import.meta.url)));
-    const {trace} = evidence.passageEvidence(board,root,projectMusic(root).direction);
-    const uses = trace.passages.filter((p:{cue:string})=>p.cue === input.assetId);
+    // The joined film somebody names: its lengths time the brief, and an audition heard with another cut does not carry over.
+    type Clock = { receipt:string; film:string; seconds:number; shots:Map<string,{durationSeconds:number;exactSeconds:number}> };
+    let film: Clock | null = null;
+    try { if (input.film) film = evidence.filmClock(root,input.film) as Clock; }
+    catch (error) { return blocked('film_refused',(error as Error).message); }
+    const {trace} = evidence.passageEvidence(board,root,projectMusic(root).direction,film?.film);
+    type Use = { id:string; cue:string; selection?:string; timing?:string; film?:string; rows:Array<{shotId:string;from:number;to:number|'end'}> };
+    const uses: Use[] = trace.passages.filter((p:Use)=>p.cue === input.assetId);
     if (!uses.length) return blocked('unplaced_score','Spot the passages before composing their music.');
     if (score.recording) {
       load(spottingHelper).selectedRecording(score,root);
-      if (uses.some((p:{selection:string})=>p.selection !== 'auditioned'))
+      if (uses.some(p=>p.film === 'changed'))
+        return blocked('audition_required',`These bars were auditioned against another cut than ${film?.receipt}. Listen to each passage with this film and record the audition in story_music with film.`);
+      if (uses.some(p=>p.selection !== 'auditioned'))
         return blocked('audition_required','Recheck selected bars against each current passage in story_music.');
-      if (uses.some((p:{timing:string})=>p.timing !== 'rendered'))
+      if (uses.some(p=>p.timing !== 'rendered'))
         return blocked('render_required','Compare the selected edit against the rendered frame clock before reuse.');
       return {...aceMusicRoute,status:'reuse' as const,recording:score.recording,assetId:input.assetId};
     }
     const roles = score.identity.roles ?? [];
     if (!score.direction || (roles.includes('stinger') && roles.length !== 1))
       return blocked('incompatible_direction','Supply musical direction and isolate standalone stingers.');
-    const brief = load(spottingHelper).scorePrompt(board,input.assetId,input.turns ?? []);
+    for (const p of film ? uses : []) for (const row of p.rows) {
+      const shot = film!.shots.get(row.shotId);
+      // An anchor at the very end of its shot leaves nothing to play, so the start is held to less than the length.
+      const past = shot === undefined ? undefined : row.from >= shot.exactSeconds ? row.from : typeof row.to === 'number' && row.to > shot.exactSeconds + 1e-9 ? row.to : undefined;
+      if (past !== undefined) return blocked('anchor_outside_film',`${p.id}: the anchor at ${past} s in ${row.shotId} is past the ${shot!.durationSeconds} s that shot has in ${film!.receipt}. Move it with story_music.`);
+    }
+    // Only the brief reads the film's lengths. The evidence above keeps the board's, so no audition moves with a join.
+    const timed = film ? {...board,SCENES:(board!.SCENES ?? []).map(s=>film!.shots.has(s.id) ? {...s,duration:film!.shots.get(s.id)!.exactSeconds} : s)} : board;
+    const brief = load(spottingHelper).scorePrompt(timed,input.assetId,input.turns ?? []);
     if (!brief.prompt || nonEnglishOutsideQuotes(brief.prompt))
       return blocked(brief.problem ?? 'music_brief_language','Write only English musical actions, without dialogue, names or control markup. Check the turn anchors.');
-    const prompt = brief.prompt as string;
+    const prompt = brief.prompt as string, lengths = brief.lengths as {passages:unknown[];minimumSeconds?:number};
+    if (film && typeof seconds === 'number' && lengths.minimumSeconds !== undefined && seconds < lengths.minimumSeconds)
+      return blocked('seconds_short',`No recording under ${lengths.minimumSeconds} s can play this cue's passages in ${film.receipt}. Ask for more than that floor: a replay needs its bars to run as long as the replay, and sections do not land on exact seconds.`);
+    const receipts = film || !fs.existsSync(path.join(directory,'output')) ? [] : fs.readdirSync(path.join(directory,'output')).filter(name=>name.endsWith('.receipt.json')).map(name=>'output/'+name);
+    const clock = film ? {source:'joined film',receipt:film.receipt,seconds:film.seconds}
+      : {source:'board cards',note:'Planned lengths. Once the takes are joined, pass the receipt of the watched film as film.',...(receipts.length ? {receipts} : {})};
     const promptSha256 = createHash('sha256').update(prompt).digest('hex');
     const {confirm,...request} = input;
-    const evidenceSha256 = routingHash({version:1,request:{...request,directory},uses,promptSha256});
+    const evidenceSha256 = routingHash({version:1,request:{...request,directory},uses,promptSha256,film:film?.film ?? null,lengths});
     if (confirm && (confirm.evidenceSha256 !== evidenceSha256 || confirm.promptSha256 !== promptSha256))
-      return blocked('stale_review','The request, shot evidence or musical brief changed. Review the new preview.');
+      return blocked('stale_review','The request, shot evidence, joined film or musical brief changed. Review the new preview.');
     const review = {evidenceSha256,promptSha256};
+    // A sung cue carries its words on the board. They go to ACE as lyrics, never inside the brief.
+    const voice = {instrumental:!score.lyrics,...(score.lyrics ? {lyrics:score.lyrics} : {})};
     if (!confirm) return {...aceMusicRoute,status:'preview' as const,assetId:input.assetId,requestId:input.requestId,
-      review,preview:prompt,instructions:'Review against story_music intentTrace. Repeat the same inputs with confirm equal to review immediately before an authorized handoff.'};
+      review,preview:prompt,...voice,clock,lengths,instructions:'Review against story_music intentTrace. Repeat the same inputs with confirm equal to review immediately before an authorized handoff.'};
     return {...aceMusicRoute,status:'ready' as const,assetId:input.assetId,requestId:input.requestId,
-      ...review,prompt,...(typeof seconds === 'number' ? {seconds} : {}),
-      instructions:'Check authorization. Send only the reviewed music to connected ACE Music. Reconcile uncertain requests, keep the selected bytes and audition every use.'};
+      ...review,prompt,...voice,clock,lengths,...(typeof seconds === 'number' ? {seconds} : {}),
+      instructions:'Check authorization. Send only the reviewed music to connected ACE Music' + (score.lyrics ? ', with lyrics as its words and its instrumental switch off' : ', as an instrumental')
+        + '. lengths.minimumSeconds is a floor, not the length to ask for: a replay needs its bars to run as long as the replay, and sections do not land on exact seconds. Reconcile uncertain requests, keep the selected bytes and audition every use.'};
   }
   if (!effect && input.scope !== 'standalone') return blocked('scope_required','Use standalone only outside an episode.');
   const cue = effect;

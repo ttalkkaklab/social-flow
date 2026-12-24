@@ -60489,7 +60489,7 @@ var authorizationSchema = external_exports.object({
 
 // src/storyboard.ts
 import { createHash as createHash10, randomUUID as randomUUID6 } from "node:crypto";
-import { existsSync as existsSync7, mkdirSync as mkdirSync3, readFileSync as readFileSync15, renameSync as renameSync3, statSync as statSync11, unlinkSync as unlinkSync2, writeFileSync as writeFileSync6 } from "node:fs";
+import { existsSync as existsSync7, mkdirSync as mkdirSync3, readFileSync as readFileSync15, readdirSync as readdirSync3, renameSync as renameSync3, statSync as statSync11, unlinkSync as unlinkSync2, writeFileSync as writeFileSync6 } from "node:fs";
 import * as nodeModule7 from "node:module";
 import { basename as basename11, dirname as dirname5, isAbsolute as isAbsolute2, join as join7, relative, resolve as resolve5 } from "node:path";
 import { fileURLToPath as fileURLToPath7 } from "node:url";
@@ -61347,10 +61347,10 @@ var compositionPreviewSchema = external_exports.object({
   actionRehearsal: external_exports.record(external_exports.unknown()).optional()
 }).strict();
 var musicSeconds = external_exports.number().finite().nonnegative();
-var cueRoles = external_exports.array(external_exports.enum(["underscore", "leitmotif", "ostinato", "stinger"])).nonempty();
+var cueRoles = external_exports.array(external_exports.enum(["underscore", "leitmotif", "ostinato", "feature", "stinger"])).nonempty();
 var dramaticCue = external_exports.object({
-  roles: cueRoles.optional().describe("What the cue does for the audience; roles can coexist. They open the ACE brief music_plan composes"),
-  motifSubject: nonEmpty2.optional().describe("The person, faction or event a leitmotif stands for, in English: it opens the ACE brief"),
+  roles: cueRoles.optional().describe("What the cue does for the audience; roles can coexist. feature is music in front, over a passage without lines. The ACE brief states what each role needs after the cue's own direction"),
+  motifSubject: nonEmpty2.optional().describe("The person, faction or event a leitmotif stands for, in English: aceBrief names it"),
   worldSource: nonEmpty2.optional().describe("The prop or performer that plays this music in the scene, heard by the characters too"),
   sourceScenes: external_exports.array(external_exports.number().int().positive()).nonempty().optional()
 }).strict().refine((v) => v.roles || v.worldSource, "Name a musical role or a source in the scene").refine((v) => !v.sourceScenes || v.worldSource, "Name the source that will play in these scenes").refine((v) => !v.roles?.includes("leitmotif") || !!v.motifSubject, "Name the person, threat or event represented by the motif");
@@ -61385,7 +61385,16 @@ var storyMusicSchema = external_exports.object({
   path: outlinePath,
   cues: external_exports.array(external_exports.object({
     name: external_exports.string().regex(/^[a-zA-Z][a-zA-Z0-9_-]*$/, "a cue name starts with a letter and uses letters, digits, _ and -"),
-    direction: external_exports.object({ mood: nonEmpty2.optional(), instruments: nonEmpty2.optional(), tempo: nonEmpty2.optional(), shape: nonEmpty2.optional(), dialogueSpace: nonEmpty2.optional() }).strict().refine((value) => Object.keys(value).length > 0, "name at least one musical choice").optional(),
+    direction: external_exports.object({
+      style: nonEmpty2.optional().describe("The idiom of this cue, in English, taken from this episode's place, period and genre. It opens the ACE brief"),
+      mood: nonEmpty2.optional(),
+      instruments: nonEmpty2.optional(),
+      tempo: nonEmpty2.optional(),
+      shape: nonEmpty2.optional(),
+      dialogueSpace: nonEmpty2.optional().describe("Only what is particular to this cue. The brief already asks for a clear vocal range where a span covers a spoken line"),
+      vocal: nonEmpty2.optional().describe("Who sings the lyrics and how, in English")
+    }).strict().refine((value) => Object.keys(value).length > 0, "name at least one musical choice").optional(),
+    lyrics: nonEmpty2.optional().describe("The words of a sung cue, in the language they are sung in. music_plan returns them beside the brief; they never enter it"),
     identity: dramaticCue.optional(),
     recording: aceRecordingSchema.optional().describe("Selected ACE take: song ID, downloaded file relative to the storyboard, and SHA-256 of that file"),
     prompt: nonEmpty2.optional().describe("Historical cue text for earlier clients"),
@@ -61394,7 +61403,7 @@ var storyMusicSchema = external_exports.object({
   }).strict().refine((cue) => {
     const sources = [cue.direction, cue.prompt, cue.asset].filter(Boolean).length;
     return sources === 1 && !!cue.reason && !(cue.asset && cue.recording) || sources === 0 && !!cue.recording;
-  }, { message: "choose one cue source and reason, or attach a recording to an existing brief" })).optional(),
+  }, { message: "choose one cue source and reason, or attach a recording to an existing brief" }).refine((cue) => !cue.lyrics || !!cue.direction, { message: "lyrics belong to a cue with direction: a sung cue is recorded for this episode" }).refine((cue) => !cue.direction?.vocal || !!cue.lyrics, { message: "direction.vocal describes who sings the lyrics: give the cue its lyrics, or leave vocal out" })).optional(),
   spots: external_exports.array(musicSpotSchema).optional(),
   auditions: external_exports.array(external_exports.object({
     spanId: nonEmpty2,
@@ -61402,9 +61411,10 @@ var storyMusicSchema = external_exports.object({
     sha256: external_exports.string().regex(/^[a-f0-9]{64}$/),
     observedOffset: musicSeconds,
     use: external_exports.enum(["statement", "replay", "variation"]),
-    clock: external_exports.array(external_exports.object({ shotId: shotIdSchema, durationSeconds: external_exports.number().positive().finite() }).strict()).nonempty(),
+    clock: external_exports.array(external_exports.object({ shotId: shotIdSchema, durationSeconds: external_exports.number().positive().finite() }).strict()).nonempty().optional(),
     heard: nonEmpty2.describe("What you heard at the turn, including protected dialogue or effects")
-  }).strict()).optional().describe("Audition every selected excerpt, including zero. Give full edited shot lengths in playback order."),
+  }).strict()).optional().describe("Audition every selected excerpt, including zero. Give full edited shot lengths in playback order as clock, or name the joined film and omit it."),
+  film: nonEmpty2.optional().describe("Receipt of the joined film (join-cut-videos), relative to the episode, e.g. output/ep02-v2.receipt.json. The report then gives each passage its seconds and clock in that cut, and an audition is checked against it and remembers it"),
   replacePassages: passageSchema.optional().describe("One atomic edit by stable span ID. Cover every owner, including scenes shared by two cues. Use dryDecisions for emptied owners.")
 }).strict();
 var INVISIBLE = /[\p{Cc}\p{Cs}\p{Zl}\p{Zp}\u115f\u1160\u3164\uffa0\u2800]|(?![\u200c\u200d])\p{Cf}/u;

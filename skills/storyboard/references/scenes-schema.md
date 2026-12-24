@@ -2318,6 +2318,12 @@ A named beat from `story_music` stores its trigger and reason on the span and it
 A selected ACE recording binds `songId`, the storyboard-relative `file` and its
 `sha256` to that cue. Review the chosen excerpt over picture and dialogue before delivery.
 
+A cue for this episode is `{ identity: { roles, motifSubject?, worldSource? }, direction, lyrics?, reason }`.
+`roles` holds `underscore`, `leitmotif`, `ostinato`, `feature` or `stinger`. `direction` holds one or
+more of `style`, `instruments`, `tempo`, `mood`, `shape`, `dialogueSpace` and `vocal`, in English.
+`lyrics` are the words of a sung cue, in the language they are sung in, and `vocal` describes who
+sings them. A `feature` or sung span that covers no spoken line plays in front (`BGM_FRONT_SEP`).
+
 
 One bed under the whole episode is the default and a perfectly good design. This is for when the
 episode changes what it is doing and the music should say so.

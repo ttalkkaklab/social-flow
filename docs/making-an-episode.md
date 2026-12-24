@@ -89,6 +89,8 @@ For every spoken line, give the video model the speaker, exact words and deliver
 
 Use `story_music` to follow the viewer's changing expectations across shots. Keep silence or reuse an existing recording where it fits. For new music, review the passage and its turns in `music_plan`, then confirm the same inputs before requesting a recording from the connected ACE Music service. If the service is unavailable, leave the cue pending.
 
+Once the takes are joined, name the film you watched (`film`, its receipt) in both tools, so lengths and anchors come from that cut. Ask for a `style` that belongs to this episode, and for `lyrics` where a passage needs words.
+
 Audition the selected excerpt against the cut without music, including an excerpt starting at zero. Keep its song ID, relative file and SHA-256 with the cue. Recheck the planned entry and exit against the selected takes and the rendered edit. [Music workflow](../skills/_shared/music-routing.md)
 
 ## Continue a series

@@ -4,6 +4,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { planMusic, executeMusic, musicStatus, resumeMusic } from '../dist/music-routing.js';
 import { config } from '../dist/config.js';
 // Suno polls every 15 s; run that clock forward instead of waiting (astra-video-client.test.mjs).
@@ -96,4 +98,40 @@ test('public music tools hand new work to ACE regardless of the saved provider',
   const historical = f.plan();
   await assert.rejects(ROUTES.music_execute({directory:f.dir,planId:historical.id}),/ace_music_required/);
   assert.equal(fs.existsSync(path.join(f.dir,'.work/music-routing/state.json')),false);
+});
+
+test('a storyboard score is timed by the joined film, and a sung cue hands its words over beside the brief', async t => {
+  const { ROUTES } = await import('../dist/handlers.js');
+  const f = fixture(t), board = path.join(f.dir, 'storyboard'), join = fileURLToPath(new URL('../../skills/join-cut-videos/references/join-takes.mjs', import.meta.url));
+  // Two takes, 1 s and 2 s long, on cards planned at 4 s each. Only the second shot is scored.
+  const shots = [1, 2].map(i => ({ id: 's000' + i, type: 'shot', scene: i, duration: 4, visual: { clip: `t${i}.mp4` }, sound: { audioSource: 'video' } }));
+  const music = { song: { identity: { roles: ['feature'] }, direction: { style: '1970s Seoul trot ballad', vocal: 'A tired woman, close and dry' }, lyrics: '비가 와요\n문을 열어요' },
+    $timeline: [{ id: 'walk', cue: 'song', perspective: 'viewer', audienceChange: 'loss', start: { shotId: 's0002', atSeconds: 0 }, end: { shotId: 's0002', atSeconds: 1.5 } }] };
+  const save = () => fs.writeFileSync(path.join(board, 'scenes.js'), 'window.STRUCTURE=' + JSON.stringify({ sequences: [{ scenes: [1, 2] }], scenes: [{ no: 1 }, { no: 2 }] }) + ';window.SCENES=' + JSON.stringify(shots) + ';window.MUSIC=' + JSON.stringify(music));
+  save();
+  for (const i of [1, 2]) execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', `testsrc2=size=64x96:rate=24:duration=${i}`, '-f', 'lavfi', '-i', `sine=${i * 200}:duration=${i}`, '-pix_fmt', 'yuv420p', path.join(board, `t${i}.mp4`)]);
+  const tool = (...args) => assert.equal(spawnSync(process.execPath, [join, ...args], { encoding: 'utf8' }).status, 0, args[0]);
+  const list = path.join(f.dir, 'output/film.json');
+  fs.mkdirSync(path.join(f.dir, 'output'));
+  tool('draft', f.dir, list, '1-2'); tool('render', list, path.join(f.dir, 'output/film.mp4'));
+  const shorter = JSON.parse(fs.readFileSync(list, 'utf8')); shorter.cuts[1].out = 36;                     // the same takes, the second one cut at 1.5 s
+  fs.writeFileSync(path.join(f.dir, 'output/short.json'), JSON.stringify(shorter)); tool('render', path.join(f.dir, 'output/short.json'), path.join(f.dir, 'output/short.mp4'));
+  const plan = extra => ROUTES.music_plan({ directory: f.dir, assetId: 'song', requestId: 'song-1', ...extra }).then(r => JSON.parse(r.content[0].text));
+
+  const cards = await plan({});
+  assert.deepEqual([cards.status, cards.clock.source, cards.clock.receipts, cards.instrumental, cards.lyrics], ['preview', 'board cards', ['output/film.receipt.json', 'output/short.receipt.json'], false, music.song.lyrics]);
+  const film = 'output/film.receipt.json', first = await plan({ film });
+  assert.deepEqual([first.status, first.clock.source, first.clock.seconds, first.lengths], ['preview', 'joined film', 3, { passages: [{ span: 'walk', use: 'statement', seconds: 1.5 }], minimumSeconds: 1.5 }]);
+  const ready = await plan({ film, confirm: first.review });
+  // The idiom opens the brief, and the words travel beside it.
+  assert.match(ready.prompt, /^1970s Seoul trot ballad\. .*Sung: A tired woman, close and dry\. The words are supplied as lyrics\.$/);
+  assert.deepEqual([ready.status, ready.lyrics, ready.instrumental], ['ready', music.song.lyrics, false]);
+  assert.equal((await plan({ film, args: { lyrics: 'other words' } })).reason, 'edit_direction');
+  assert.equal((await plan({ film, args: { seconds: 1 } })).reason, 'seconds_short');
+  // The review of one cut does not pass for another, and a receipt that is not this episode's film is refused.
+  assert.equal((await plan({ film: 'output/short.receipt.json', confirm: first.review })).reason, 'stale_review');
+  assert.equal((await plan({ film: 'output/film.json' })).reason, 'film_refused');
+  music.$timeline[0].end.atSeconds = 2.5; save();                                                      // inside the 4 s card, past the 2 s take
+  assert.equal((await plan({})).status, 'preview');
+  assert.equal((await plan({ film })).reason, 'anchor_outside_film');
 });

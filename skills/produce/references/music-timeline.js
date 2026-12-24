@@ -6,7 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync, spawnSync } = require('node:child_process');
 const { createHash } = require('node:crypto');
-const { sceneCueLookup, selectedRecording, anchorState } = require('../../_shared/music-spotting.js');
+const { sceneCueLookup, selectedRecording, anchorState, spanPlays, inFront } = require('../../_shared/music-spotting.js');
 const { musicEnvelopeFindings, musicEnvelopeFilter } = require('./sound-mix-contract.js');
 const record = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const seconds = value => typeof value === 'number' && Number.isFinite(value) && value >= 0 && Number(value.toFixed(3)) === value;
@@ -127,11 +127,14 @@ function compileTimeline(music, shots, cueFile) {
   const findings = timelineFindings(music, shots);
   if (findings.length) throw new Error(findings.join('; '));
   const files = new Map();
+  // A sung or featured cue plays in front where its span covers no spoken line. Where the same cue returns under a line it is a bed again.
+  const underLines = new Set(spanPlays({ SCENES: shots, MUSIC: music }).filter(play => play.underLines.length).map(play => play.span));
   return { version: 1, shots: shots.map((shot, card) => ({ id: shot.id, card })),
     spans: music.$timeline.map(span => {
       if (!files.has(span.cue)) files.set(span.cue, cueFile(span.cue));
       const recording = music[span.cue]?.recording;
-      return { ...span, file: files.get(span.cue), ...(recording ? {songId:recording.songId, sourceSha256:recording.sha256} : {}) };
+      return { ...span, file: files.get(span.cue), ...(recording ? {songId:recording.songId, sourceSha256:recording.sha256} : {}),
+        ...(inFront(music[span.cue]) && !underLines.has(span.id) ? { front: true } : {}) };
     }) };
 }
 
@@ -189,6 +192,7 @@ function loudness(file, start, duration) {
 
 // mix.speechLufs is the measured speech the bed sits under; mix.maximumSeparationLu is the review
 // line past which a span is reported as too quiet (our practice, bgm-scoring.md §2).
+// mix.frontLufs is the level of a span marked front; without it such a span plays at the bed's level.
 function renderTimeline(plan, rows, fps, length, target, output, mix = {}) {
   const spans = resolveTimeline(plan, rows, fps, length);
   if (!Number.isFinite(target)) throw new Error('Invalid music loudness target');
@@ -226,7 +230,7 @@ function renderTimeline(plan, rows, fps, length, target, output, mix = {}) {
       const source = path.join(directory, `source-${index}.wav`);
       ffmpeg(['-ss', String(span.sourceStartSeconds ?? 0), '-i', copies.get(span.sourceSha256) ?? span.file, '-t', String(span.durationSeconds), '-c:a', 'pcm_f32le', source]);
       fs.writeFileSync(cueList, `0\t${source}\n`);
-      execFileSync('bash', [path.join(__dirname, 'bgm-bed.sh'), bed, String(span.durationSeconds), String(target), cueList], { stdio: ['ignore', 'pipe', 'pipe'] });
+      execFileSync('bash', [path.join(__dirname, 'bgm-bed.sh'), bed, String(span.durationSeconds), String(span.front && Number.isFinite(mix.frontLufs) ? mix.frontLufs : target), cueList], { stdio: ['ignore', 'pipe', 'pipe'] });
       inputs.push('-i', bed);
       const gain = span.gain ? musicEnvelopeFilter([[0, span.durationSeconds, span.gain]]) : '';
       const fades = `${span.fadeInSeconds ? `afade=t=in:st=0:d=${span.fadeInSeconds},` : ''}${span.fadeOutSeconds ? `afade=t=out:st=${span.durationSeconds - span.fadeOutSeconds}:d=${span.fadeOutSeconds},` : ''}`;
@@ -341,18 +345,21 @@ if (require.main === module) {
       process.exitCode = findings.length ? 1 : 0;
       return;
     }
-    const [planFile, clockFile, fps, length, target, output, speechLufs, maximumSeparationLu] = process.argv.slice(2);
+    const [planFile, clockFile, fps, length, target, output, speechLufs, maximumSeparationLu, frontLufs] = process.argv.slice(2);
     const planBytes = fs.readFileSync(planFile), clockBytes = fs.readFileSync(clockFile);
     const plan = JSON.parse(planBytes.toString('utf8'));
     const rows = clockBytes.toString('utf8').trim().split('\n').filter(Boolean).map(line => line.split('\t'));
     const result = renderTimeline(plan, rows, Number(fps), Number(length), Number(target), path.resolve(output),
-      { speechLufs: speechLufs === undefined ? NaN : Number(speechLufs), maximumSeparationLu: maximumSeparationLu === undefined ? undefined : Number(maximumSeparationLu) });
+      { speechLufs: speechLufs === undefined ? NaN : Number(speechLufs), maximumSeparationLu: maximumSeparationLu === undefined ? undefined : Number(maximumSeparationLu),
+        frontLufs: frontLufs === undefined ? NaN : Number(frontLufs) });
     const hash = bytes => createHash('sha256').update(bytes).digest('hex');
     result.planSha256 = hash(planBytes);
     result.renderedClockSha256 = hash(clockBytes);
     result.bedSha256 = hash(fs.readFileSync(output));
     fs.writeFileSync(path.join(path.dirname(output), 'music-timeline-resolved.json'), JSON.stringify(result, null, 2) + '\n');
     console.log(`Music timeline: ${result.spans.length} span(s) resolved against rendered shots; gaps add no separate music`);
+    const front = result.spans.filter(span => span.front).map(span => span.id);
+    if (front.length) console.log(`── music in front (${frontLufs} LUFS, over shots without lines): ${front.join(', ')}`);
     for (const warning of result.warnings) console.log(`⚠ music ${warning}`);
   } catch (error) { console.error(error.message); process.exitCode = 1; }
 }

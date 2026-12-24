@@ -47,6 +47,17 @@ window.SCENES=[{id:"s0001",type:"points",scene:1},{id:"s0002",type:"points",scen
     assert.match(warnings[0], /no music decision/);
   });
 
+  it('reports a film decided dry as a note, not a warning', () => {
+    const p = room();
+    writeFileSync(join(p.board, 'scenes.js'), `window.STORY={authoring:"story-first"};
+window.STRUCTURE={sequences:[{id:"q1",scenes:[1]}],scenes:[{no:1,music:{decision:"none",reason:"The room is enough"}}]};
+window.SCENES=[{id:"s0001",type:"points",scene:1}];\n`);
+    const result = run(p);
+    assert.equal(result.status, 0, result.stderr);
+    const { warnings, notes } = JSON.parse(result.stdout);
+    assert.deepEqual([warnings, notes.length], [[], 1]);
+  });
+
   it('rejects another cue from this episode and binds the chosen ACE take to its downloaded bytes', () => {
     const p=room(), file=join(p.work,'bgm-threat.wav'), sha256=createHash('sha256').update('farewell').digest('hex');
     const anchor={shotId:'s0001',atSeconds:0}, music={threat:{direction:{mood:'dread'}},$timeline:[

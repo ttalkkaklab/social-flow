@@ -119,7 +119,7 @@ test('takes become a list, a sheet, a film with its receipt and one file for eve
   const episode = name => {
     const board = path.join(root, name, 'storyboard');
     fs.mkdirSync(board, {recursive: true});
-    const shots = [1, 2, 3].map(i => ({id: `s000${i}`, type: 'shot', scene: i === 1 ? 1 : 2, visual: {clip: `t${i}.mp4`}, sound: {audioSource: 'video'}}));
+    const shots = [1, 2, 3].map(i => ({id: `s000${i}`, type: 'shot', scene: i === 1 ? 1 : 2, visual: {clip: `t${i}.mp4`}, sound: {audioSource: 'video'}, ...(i === 3 ? {narration: [{tts: 'Now.'}]} : {})}));
     const scenes = [{no: 2, time: 'Years later', timeCue: 'A grey braid.', exitTransition: {transition: 'dip:white'}}, {no: 1, time: 'Evening'}];
     fs.writeFileSync(path.join(board, 'scenes.js'), `window.STRUCTURE=${JSON.stringify({sequences: [{scenes: [1, 2]}], scenes})};window.SCENES=${JSON.stringify(shots)};window.MUSIC={$timeline:[{start:{shotId:"s0001"}}]};`);
     return board;
@@ -151,6 +151,12 @@ test('takes become a list, a sheet, a film with its receipt and one file for eve
   assert.match(made.stderr, /s0001: its picture runs up to 6 frames ahead of its card/);
   assert.deepEqual(read(path.join(work, 'joined/rows.json')).rows.map(r => [r.shot, r.start, r.frames]), [['s0001', 0, 12], ['s0002', 12, 23], ['s0003', 35, 23]]);
   assert.equal(fs.readFileSync(path.join(work, 'cards.tsv.board'), 'utf8'), 'written for the board');
+  // The clock names the same cut and the same rows without making anything. The ducking key holds only the shot somebody speaks in.
+  const clocked = JSON.parse(run('clock', receipt, board).stdout), delivered = read(path.join(work, 'joined/rows.json'));
+  assert.deepEqual([clocked.film, clocked.shots.map(s => [s.shotId, s.start, s.frames])], [delivered.film, delivered.rows.map(r => [r.shot, r.start, r.frames])]);
+  const key = execFileSync('ffmpeg', ['-v', 'error', '-i', path.join(work, 'joined/key.wav'), '-ac', '1', '-f', 'f32le', '-']);
+  const peak = (from, to) => { let most = 0; for (let i = from * 2000; i < to * 2000; i++) most = Math.max(most, Math.abs(key.readFloatLE(i * 4))); return most; };
+  assert.ok(peak(0, 33) === 0 && peak(36, 58) > 0.01, `the key is silent until s0003 speaks: ${peak(0, 33)} then ${peak(36, 58)}`);
   for (const name of ['v0.mp4', 'v1.mp4', 'v2.mp4', 'n0.wav', 'n1.wav', 'n2.wav']) assert.ok(fs.existsSync(path.join(work, 'joined', name)), name);
   const light = execFileSync('ffmpeg', ['-v', 'error', '-i', path.join(work, 'joined/v2.mp4'), '-vf', 'scale=1:1,format=gray', '-f', 'rawvideo', '-']);
   assert.ok(light.at(-1) > 200 && light.at(-8) < 160, `the last scene leaves through white: ${light.at(-8)} to ${light.at(-1)}`);
