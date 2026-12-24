@@ -20,9 +20,10 @@ export const MUSIC_TOOLS: Tool[] = [
       engine: { type: 'string', enum: ['ace','lyria', 'suno-api', 'elevenlabs', 'mlx', 'stable-audio-mlx'], description: 'Music engine as saved in models.music.engine, e.g. lyria.' },
       model: { type: 'string', description: 'One exact model of that engine, e.g. lyria-3.5. Needs engine.' } } }, annotations: { readOnlyHint: true, openWorldHint: false } },
   { name: 'music_plan', title: 'Plan an ACE Music cue',
-    description: 'Preview a storyboard score from story_music. Translate shot feel and discovery order into musical turns. Supply turns for every recurring passage and named section. Repeat the reviewed request with confirm equal to review. Only ready contains a new score prompt. Blocked and reuse never submit. Standalone songs require standalone scope outside an episode. No provider call or spend.',
+    description: 'Preview a storyboard score from story_music. Translate shot feel and discovery order into musical turns. Supply turns for every recurring passage and named section. Once the takes are joined, name the watched film\'s receipt as film: the seconds in the brief, lengths.minimumSeconds and the check of anchors then come from that cut. A sung cue returns its lyrics beside the brief. Repeat the reviewed request with confirm equal to review. Only ready contains a new score prompt. Blocked and reuse never submit. Standalone songs require standalone scope outside an episode. No provider call or spend.',
     inputSchema: { type: 'object', additionalProperties: false, properties: { ...context,
       scope:{type:'string',enum:['storyboard','standalone','effect']},
+      film:{type:'string',description:'Storyboard scope: receipt of the joined film (join-cut-videos), relative to the episode, e.g. output/ep02-v2.receipt.json. Omit before the takes are joined.'},
       confirm:{type:'object',additionalProperties:false,required:['promptSha256','evidenceSha256'],properties:{promptSha256:{type:'string'},evidenceSha256:{type:'string'}}},
       turns:{type:'array',items:{type:'object',additionalProperties:false,required:['spanId','shotId','atSeconds','action'],properties:{
         spanId:{type:'string'},shotId:{type:'string'},atSeconds:{type:'number',minimum:0,description:'Seconds within this shot.'},

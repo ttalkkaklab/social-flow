@@ -174,7 +174,7 @@ ffmpeg -y -i cover-motion.mp4 -filter_complex \
 - **Korean glued right after a bash variable gets absorbed into the name** — braces are
   mandatory, as in `"${MV}상태"`. Regression check:
   `grep -nP '\$[A-Za-z_][A-Za-z0-9_]*[^\x00-\x7F]'`.
-- **BGM must be instrumental** — vocals mask-collide with the narration.
+- **Music under narration is instrumental** — vocals mask-collide with it. A sung cue (`lyrics` on the cue) plays where no line is spoken.
 - **Don't put the outro in the manifest** — the closing line plays twice.
 - **Never measure oversized typography width with scrollWidth** — in a centered flex container
   `scrollWidth == clientWidth`, so the shrink loop never runs. Measure with

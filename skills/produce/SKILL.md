@@ -468,7 +468,7 @@ All `still_camera` cuts use the unchanged shared camera HTML template and runtim
   **Every scene has a music decision before assembly (user directive, 2026-11-14).** Run `story_music {path}` first and decide the scenes it lists as undecided, with the saved `direction` in view (storyboard §3 Music spotting). `$timeline: []` with no decisions means nobody chose, not that the episode has no score.
   Read `story_music` before generating. Trace the full passage through `intentTrace` and translate the director's feel and discovery order into English musical actions. For a score call `music_plan` with scope storyboard, the cue name as assetId and shot-relative turns. Example: `turns:[{spanId:"return",shotId:"s0002",atSeconds:1,action:"Stop the low pulse and let the open fifth settle",use:"statement"}]`. Include every return in order. Never append a free-text override. Compare the preview against the spoken lines, timing and intended surprise. Repeat the identical request with `confirm` equal to the returned `review` immediately before an authorized call. Only a fresh ready response supplies a new score prompt. Send only the musical prompt and supported options. Reuse keeps the selected bars. Blocked requires correcting the reported problem. Never retry an uncertain submission without reconciling its ID. Standalone songs outside an episode use scope standalone.
 
-  Attach name and recording with `story_music.replacePassages.expectedBoardSha256` from the current report. In the same call upsert any changed offsets and supply top-level `auditions` for each occurrence. Include spanId, songId, sha256, observedOffset (even zero), use (statement, replay or variation), heard (the observed musical result) and clock (ordered shotId and full edited durationSeconds for each covered shot). Preserve previous recordings. A changed brief needs a separate cue name. Compare both previews over the complete passage. Inspect `work/music-passage-mix.json` after music comparison for post-duck windows, especially the hook and short releases. A composite native track only estimates separation. Check the words and key sounds by ear.
+  Attach name and recording with `story_music.replacePassages.expectedBoardSha256` from the current report. In the same call upsert any changed offsets and supply top-level `auditions` for each occurrence. Include spanId, songId, sha256, observedOffset (even zero), use (statement, replay or variation), heard (the observed musical result) and clock (ordered shotId and full edited durationSeconds for each covered shot). After a join, name the watched film's receipt as `film` instead of typing each `clock`, and pass the same `film` to `music_plan`: card lengths are a plan, and the takes differ. Preserve previous recordings. A changed brief needs a separate cue name. Compare both previews over the complete passage. Inspect `work/music-passage-mix.json` after music comparison for post-duck windows, especially the hook and short releases. A composite native track only estimates separation. Check the words and key sounds by ear.
   A cue comes back as long as the model makes it: read the measured duration, then set `sourceStartSeconds` or the span to fit. A span resting more than `maximumSeparationLu` (20) under the speech, or one that loops, is a `⚠ music` line in the build report.
 
   **Check the score across cuts.** For custom masters as well as standard builds, listen
@@ -484,8 +484,8 @@ All `still_camera` cuts use the unchanged shared camera HTML template and runtim
   Use `sound.musicGain` for shot-relative gain curves and `$mix.ducking` for threshold,
   wet mix and detector lookahead as well as ratio/attack/release. Existing boards keep their defaults. The hook is handled there
   too: card 0 sits a further `BGM_HOOK_LU` (6) down and ramps back from card 1, so the opening
-  needs no drone cue. So the prompt only has to make the bed *fit* — the established wording is
-  "leaves space for a spoken voiceover, no melody in the vocal frequency range". The build
+  needs no drone cue. The brief asks for a clear vocal range by itself where a span of the cue covers a spoken
+  line, so `direction` holds only what is particular to the cue. The build
   report prints the separation under speech with the ducking depth it measured and the
   whole-timeline figure next to it. Two craft knobs exist for an A/B and are off or at their old
   values by default: `BGM_EQ` (a dB scoop at 250 Hz and 2.5 kHz) and `DUCK_RATIO` /
@@ -812,7 +812,9 @@ Do not hand-copy joins or use a separate concatenation exporter for delivery.
 To watch takes joined before delivery, use [join-cut-videos](../join-cut-videos/SKILL.md) instead of a one-off script.
 To publish that film, pass its receipt to the builder: `JOINED=<receipt> $REF/build-reel.sh .work storyboard/`. The list in it
 decides takes, cuts and levels, and the builder writes `cards.tsv` and `segs.tsv` from it. Every check, the music, the outro and
-`speedup.sh` stay as they are. Every later build of that film needs `JOINED` too. Change trims, takes, upscaled files and joins in the
+`speedup.sh` stay as they are. Under `JOINED` the music ducks from `joined/key.wav`, the sound of the shots that have a spoken line, so a
+loud shot nobody speaks in keeps its music (`DUCK_KEY=whole` keys from all of the film's sound). A `feature` or sung span over shots
+without lines plays `BGM_FRONT_SEP` (3) LU under the reference instead of `BGM_SEP` (10); set it by ear. Every later build of that film needs `JOINED` too. Change trims, takes, upscaled files and joins in the
 list, not on the board, render it under a new name and pass the new receipt. A warning about `edit.in`, `edit.out`, `edit.pre` or
 `edit.post` means a row of the list.
 

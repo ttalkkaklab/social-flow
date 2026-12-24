@@ -140,12 +140,12 @@ Treat feedback about this cut as episode-specific unless the user extends it.
 
 ### Cue roles reach the brief (user directive, 2026-12-09)
 
-The four roles were labels: across the live boards no scene planned an audience cue, the
+The cue roles were labels: across the live boards no scene planned an audience cue, the
 latest episodes left every scene's music undecided, and each ACE brief was typed by hand.
 The director spots the sound: each scene's music decision, each new cue's `identity.roles`
 and the audience cues are part of the directed board. `music_plan` with a cue's name as
-`assetId` opens the ACE brief with those roles and the cue's `direction`; `story_music`
-returns the same words as `aceBrief`. An ostinato is ordered as one repeating figure. A
+`assetId` composes the ACE brief from the cue's `direction` and what its roles need (the order
+is the 2026-12-24 one below); `story_music` shows that brief as `aceBrief`. An ostinato is ordered as one repeating figure. A
 stinger is planned as an audience effect, which holds it unplaced until its action is
 measured. A cue that has its recording comes back with it, so a
 leitmotif returns from the same bars, and one that plays once is reported
@@ -165,6 +165,42 @@ the take, and `plays` shows the shots it opens and closes on with their sound an
 A brief with letters outside English reports `music_brief_language`. The spotting report
 states that new cues go to ACE whatever `models.music` holds. These report; none refuses. Record:
 [loop 050](https://github.com/ttalkkaklab/social-flow/blob/7b274f7a8ab181293ea4ac8e270985a04a6fed5b/docs/loops/050-sound-spotting-read-back/loop.md).
+
+### Music that fits the episode, timed on the joined film (user directive, 2026-12-24)
+
+The user asked for music that fits each episode instead of the same kind every time, and for a
+song with words where a cue needs one. A review of the join stage the same day found why scores
+came out alike or stayed out: every brief opened with the same stock sentence for its role and
+ended on "no voices", a passage the music was meant to carry was rendered at bed level, and
+cues were planned on card lengths the takes no longer had (EP02: 213.6 s planned, 231.2 s joined).
+
+- **The cue's own sound opens the brief.** `direction.style` names the idiom, taken from this
+  episode's place, period and genre. Instruments, tempo, mood and shape follow, then what each
+  role needs. The brief asks for a clear vocal range only when a span of the cue covers a spoken line.
+- **`feature` is a fifth role**: music in front over a passage without lines. A `feature` or
+  sung span that covers no spoken line is rendered `BGM_FRONT_SEP` (3) LU under the mix
+  reference instead of `BGM_SEP` (10). Where the same cue returns under a line it is a bed again.
+- **A cue may be sung** when the story needs words: `lyrics` on the cue, in the language they are
+  sung in, and `direction.vocal` for the singer. `music_plan` returns the lyrics beside the brief
+  with `instrumental: false`; the words never enter the brief. The song comes from the score or
+  from a source in the scene, not from a mouth on screen. Most cues stay instrumental.
+- **The report shows what came before.** `story_music` lists the cues of the channel's latest
+  scored episodes (`earlier`) and the stretches without lines that no undecided scene has spotted
+  (`withoutLines`). A `style` or `instruments` carried over word for word from an earlier episode
+  is reported (`music_direction_repeats`), and so is a sung cue over spoken lines (`song_over_lines`).
+- **The joined film is the clock.** Once the takes are joined, `music_plan` and `story_music` take
+  the watched film's receipt as `film`. The seconds in the brief, `lengths.minimumSeconds`, the
+  anchors and the audition clock then come from that cut. An audition remembers its cut, and on
+  another cut the report asks for a new listen (`audition_other_cut`). Before the join both tools
+  read the card lengths and say so.
+- **Ducking follows the lines.** The join writes `joined/key.wav`, the sound of the shots that
+  have a spoken line, and under `JOINED` the builder ducks the music from it. A loud shot nobody
+  speaks in keeps its music. `DUCK_KEY=whole` keys from all of the film's sound, as before.
+- **A dry film says so.** A board whose every scene is decided dry builds with a note, not a warning.
+
+Dry first (2026-12-06) stands: these make a chosen cue fit and do not ask for more music. They
+report. `music_plan` blocks only a request it cannot time against the named film
+(`film_refused`, `anchor_outside_film`, `seconds_short`).
 
 ## Authored scene prompts (user directive, 2026-11-24; bounded edits 2026-11-25)
 
