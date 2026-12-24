@@ -27,6 +27,11 @@ current sample. Creation saves and pins immediately. Review a candidate before
 replacing an established sample. Use the verified ID and digest with `attach`
 or `sync`. Play the downloaded WAV from the sheet and verify its digest.
 
+When the user keeps the original voice, leave the owner without a Flow pin.
+Save the sheet's selected sample on the cast entry as `voiceReference` with its
+`path`, `sha256` and `tts`. Other video models then use that sample. Flow takes
+still need the linked Flow voice.
+
 For future episodes, give GenAI that exact WAV as its voice reference and use
 its linked audio ID in Flow, including variants. Verify each episode pin and
 listen to the generated dialogue. Preserve previous episode pins.
