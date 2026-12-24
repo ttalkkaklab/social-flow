@@ -26,7 +26,9 @@ function resolveCharacterVoice(character, boardDir, shot, warnings, archived = f
   const id = text(character.id);
   const flow = require('./flow-voice.js');
   const pin = flow.episodeVoice(boardDir,id);
-  if (!pin && !archived && flow.boundEpisode(boardDir)) throw new Error('flow_voice_sync_required:'+id);
+  const own = object(character.voiceReference);
+  // An original sample pinned on the cast entry stays usable; flow_session checks Flow's own voice link.
+  if (!pin && !archived && !(own.path && own.sha256 && own.tts) && flow.boundEpisode(boardDir)) throw new Error('flow_voice_sync_required:'+id);
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id)) return character;
   const channel = channelRoot(boardDir);
   const required = requiredCharacters(shot).find(person => person.character === id);

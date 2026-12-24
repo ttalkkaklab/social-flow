@@ -4,10 +4,17 @@
 
 ## Contents
 
+- [Isekai Minimap voices (user directive, 2026-12-24)](#isekai-minimap-voices-user-directive-2026-12-24)
 - [Isekai Minimap images (user directive, 2026-12-23)](#isekai-minimap-images-user-directive-2026-12-23)
 - [Ears Up Club images (user directive, 2026-12-21)](#ears-up-club-images-user-directive-2026-12-21)
 - [Ears Up Club Google Flow video default (user directive, 2026-12-19)](#ears-up-club-google-flow-video-default-user-directive-2026-12-19)
 - [Isekai Minimap channel branding (owner directive, 2026-12-06)](#isekai-minimap-channel-branding-owner-directive-2026-12-06)
+
+## Isekai Minimap voices (user directive, 2026-12-24)
+
+For `isekai-minimap`, characters keep their original voice samples. Do not replace
+them with Flow voices at sheet registration. Characters without an original sample
+use their Flow voice. Generate `ep04-second-gift` video with GenAI `minimax-h3`.
 
 ## Isekai Minimap images (user directive, 2026-12-23)
 

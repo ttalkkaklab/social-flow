@@ -511,8 +511,11 @@ test('Flow requires an episode voice for native speech and keeps the original re
   const sheets=await call('sheets');
   assert.deepEqual(sheets.pendingVoices,['mina']);
   const {currentSceneVoice}=await import('../dist/video-voice.js');
-  assert.throws(()=>currentSceneVoice(board,dir,shot,'mina',[]),/flow_voice_sync_required:mina/);
-  const legacy={SB_DOC:{characters:[{...person,id:'Mina_1'}]}};
+  // Flow still waits for its voice above; other video models keep the sample the cast entry pins.
+  assert.equal(currentSceneVoice(board,dir,shot,'mina',[]).sha256,sampleSha256);
+  const unpinned={...person,voiceReference:{path:person.voiceReference.path}};
+  assert.throws(()=>currentSceneVoice({SB_DOC:{characters:[unpinned]}},dir,shot,'mina',[]),/flow_voice_sync_required:mina/);
+  const legacy={SB_DOC:{characters:[{...unpinned,id:'Mina_1'}]}};
   assert.throws(()=>currentSceneVoice(legacy,dir,shot,'Mina_1',[]),/flow_voice_sync_required:Mina_1/);
   const voiceName='Mina',flowAudioId=randomUUID();
   const metadata={voiceName,flowAudioId,audioSha256:sampleSha256,sampleText:'Good morning.',direction:'Gentle.'};
