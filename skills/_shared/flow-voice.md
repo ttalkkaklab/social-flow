@@ -40,6 +40,9 @@ The character sheet needs an identity even for an off-screen role. Each
 `voiceStatus` row reports the owner, active character and a revision.
 A local pin describes the last verified download. Recheck the live link before
 a take. A new outfit with a different Flow character ID needs its own link.
+An unsettled take in another episode or space does not block this work.
+`voice_pending_request` means a take is still rendering with a different voice
+on the same character, or an old request for this owner has no signed copy.
 
 ## Synchronize one owner
 

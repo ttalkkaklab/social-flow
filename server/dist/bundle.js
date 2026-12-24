@@ -33413,11 +33413,11 @@ function __asyncGenerator(thisArg, _arguments, generator) {
     try {
       step(g[n](v));
     } catch (e2) {
-      settle2(q[0][3], e2);
+      settle3(q[0][3], e2);
     }
   }
   function step(r5) {
-    r5.value instanceof __await ? Promise.resolve(r5.value.v).then(fulfill, reject) : settle2(q[0][2], r5);
+    r5.value instanceof __await ? Promise.resolve(r5.value.v).then(fulfill, reject) : settle3(q[0][2], r5);
   }
   function fulfill(value2) {
     resume("next", value2);
@@ -33425,7 +33425,7 @@ function __asyncGenerator(thisArg, _arguments, generator) {
   function reject(value2) {
     resume("throw", value2);
   }
-  function settle2(f3, v) {
+  function settle3(f3, v) {
     if (f3(v), q.shift(), q.length) resume(q[0][0], q[0][1]);
   }
 }
@@ -33438,11 +33438,11 @@ function __asyncValues(o) {
   function verb(n) {
     i2[n] = o[n] && function(v) {
       return new Promise(function(resolve22, reject) {
-        v = o[n](v), settle2(resolve22, reject, v.done, v.value);
+        v = o[n](v), settle3(resolve22, reject, v.done, v.value);
       });
     };
   }
-  function settle2(resolve22, reject, d, v) {
+  function settle3(resolve22, reject, d, v) {
     Promise.resolve(v).then(function(v2) {
       resolve22({ value: v2, done: d });
     }, reject);
@@ -104817,7 +104817,7 @@ function shotVisualDirection(shot2, concise = false, previousDepth = false) {
     on: text2(t2.on),
     entry: catalogue.byId[text2(t2.id)]
   }));
-  const movement = text2(camera.movement), settle2 = cameraLanding(camera), moveWords = cameraMoveWords(camera);
+  const movement = text2(camera.movement), settle3 = cameraLanding(camera), moveWords = cameraMoveWords(camera);
   const rack = picked.find((t2) => t2.entry?.fields.focus);
   if (!previousDepth) {
     const errors = contract3.shotDepthErrors(shot2);
@@ -104851,7 +104851,7 @@ function shotVisualDirection(shot2, concise = false, previousDepth = false) {
     !viewWords && camera.rear && !other.some((t2) => t2.entry.fields.viewpoint === "rear") ? "View the subject from behind." : "",
     !viewWords && camera.pov && !other.some((t2) => t2.entry.fields.viewpoint === "pov") ? sentence(`Point of view: ${text2(camera.pov) || "the named character"}`) : ""
   ].filter(Boolean);
-  return { viewWords, picked, movement, settle: settle2, moveWords, rack, focusWords, sizeWords, angleWords, framing, depthWords, other, accentWords, openingView };
+  return { viewWords, picked, movement, settle: settle3, moveWords, rack, focusWords, sizeWords, angleWords, framing, depthWords, other, accentWords, openingView };
 }
 function withOpeningSoundCues(prompt, cards) {
   const base5 = prompt.split("\n").filter((line2) => !/^Opening sound for shot \d+\. (?:As this shot opens|[\d.]+ seconds after this shot opens): /.test(line2)).join("\n");
@@ -104964,7 +104964,7 @@ function shotVisualWords(shot2, rows2, common10, end, framing, concise = false) 
 function compileVideoPrompt(shot2, source4, names = {}, options = {}) {
   const plan = object4(shot2.shot), visual = object4(shot2.visual), frames2 = object4(visual.frames), camera = object4(visual.camera);
   const msr = frames2.mode === "reference";
-  const { viewWords, picked, movement, settle: settle2, moveWords, rack, focusWords, sizeWords, angleWords, framing, depthWords, accentWords, openingView } = shotVisualDirection(shot2);
+  const { viewWords, picked, movement, settle: settle3, moveWords, rack, focusWords, sizeWords, angleWords, framing, depthWords, accentWords, openingView } = shotVisualDirection(shot2);
   const lines = (Array.isArray(shot2.narration) ? shot2.narration : []).map(object4);
   const mode = options.mode ?? (lines.some((line2) => line2.delivery === "on_screen" || line2.delivery === "off_screen") ? "native" : "voiceover");
   const design2 = object4(plan.videoDesign);
@@ -104986,7 +104986,7 @@ function compileVideoPrompt(shot2, source4, names = {}, options = {}) {
     msr ? framing : "Start from the given first frame.",
     msr ? depthWords : "",
     moveWords,
-    settle2 ? sentence(`Closing frame: ${settle2}`) : "",
+    settle3 ? sentence(`Closing frame: ${settle3}`) : "",
     focusWords,
     // A beat accent (speed ramp, impact shake) names the moment it fires on.
     ...accentWords,
@@ -119663,7 +119663,7 @@ async function executeVideo(raw, dispatch2) {
   const update = (patch2) => videoTransaction(episode, (state3) => {
     Object.assign(state3.jobs[plan.requestId], patch2, { updatedAt: (/* @__PURE__ */ new Date()).toISOString() });
   });
-  const settle2 = (terminal, evidence2, result2) => transact((state3) => {
+  const settle3 = (terminal, evidence2, result2) => transact((state3) => {
     const job = state3.jobs[plan.requestId];
     if (job.status === "completed" || job.status === "failed") return;
     Object.assign(job, { status: terminal ? "failed" : "submission_unknown", ...terminal ? { finishedAt: (/* @__PURE__ */ new Date()).toISOString() } : {}, evidence: evidence2, updatedAt: (/* @__PURE__ */ new Date()).toISOString() }, result2 ? { result: result2 } : {});
@@ -119712,13 +119712,13 @@ async function executeVideo(raw, dispatch2) {
         seedancePreflightBlocked = true;
         return rawResult;
       }
-      settle2(rawResult.terminal === true, rawResult.content.map((item2) => item2.type === "text" ? item2.text : "").join("\n").slice(0, 1e3), rawResult);
+      settle3(rawResult.terminal === true, rawResult.content.map((item2) => item2.type === "text" ? item2.text : "").join("\n").slice(0, 1e3), rawResult);
       return rawResult;
     }
     const durationError = await adaptiveSeedanceOutputError(plan);
     if (durationError) {
       const rejected = { isError: true, content: [{ type: "text", text: durationError }] };
-      settle2(true, durationError, rejected);
+      settle3(true, durationError, rejected);
       return rejected;
     }
     const targetFile = resolveOutputFile(String(plan.args.outputPath), String(plan.args.filename), "video");
@@ -119744,7 +119744,7 @@ async function executeVideo(raw, dispatch2) {
     ok = true;
     return result2;
   } catch (error2) {
-    settle2(error2 instanceof GenaiRequestError && error2.terminal, (error2 instanceof Error ? error2.message : String(error2)).slice(0, 1e3));
+    settle3(error2 instanceof GenaiRequestError && error2.terminal, (error2 instanceof Error ? error2.message : String(error2)).slice(0, 1e3));
     throw error2;
   } finally {
     const price = priceOf(plan.tool, plan.args);
@@ -123371,16 +123371,16 @@ function matchPriorBeats(current2, previous) {
     (a, b) => bounds(a) === bounds(b)
   ];
   for (const equal of passes) {
-    const claims = /* @__PURE__ */ new Map();
+    const claims2 = /* @__PURE__ */ new Map();
     const candidates = current2.map((beat3, i2) => {
       if (matches[i2].original || !isStoryReference(beat3)) return [];
       const rows2 = [...available2].filter((old) => equal(beat3, old));
-      for (const row2 of rows2) claims.set(row2, (claims.get(row2) ?? 0) + 1);
+      for (const row2 of rows2) claims2.set(row2, (claims2.get(row2) ?? 0) + 1);
       return rows2;
     });
     candidates.forEach((rows2, i2) => {
       if (!rows2.length) return;
-      if (rows2.length === 1 && claims.get(rows2[0]) === 1) {
+      if (rows2.length === 1 && claims2.get(rows2[0]) === 1) {
         matches[i2] = { original: rows2[0], ambiguous: false };
         available2.delete(rows2[0]);
       } else matches[i2].ambiguous = true;
@@ -146099,6 +146099,7 @@ var flowSessionSchema = external_exports.discriminatedUnion("action", [
     ...browser,
     action: external_exports.literal("batch"),
     approvedAttemptLimit,
+    parallelSpaceIds: external_exports.array(external_exports.number().int().positive()).min(1).max(3).optional().describe("More dedicated spaces on the same profile. The batch renders one shot in each space at the same time."),
     entries: external_exports.array(batchEntry).min(1).max(40),
     rights: external_exports.literal(true),
     maxTotalCredits: external_exports.number().int().nonnegative().max(1e6),
@@ -146172,7 +146173,8 @@ var result = external_exports.object({
   id: uuid3.optional(),
   reason: external_exports.string().regex(/^flow_[a-z_]+$/).optional(),
   progress: external_exports.string().nullable().optional(),
-  promptMatches: external_exports.boolean().optional()
+  promptMatches: external_exports.boolean().optional(),
+  before: external_exports.array(external_exports.union([uuid3, hex])).optional()
 }).strict();
 var stage2 = new URL("../../skills/generate-cut-videos/references/flow-live.mjs", import.meta.url).href;
 var runEgo = (spaceId, profileId, job) => new Promise((resolve22, reject) => {
@@ -146841,12 +146843,47 @@ var publicJob = (job) => ({
   reason: job.reason,
   resendAllowed: false
 });
+function claims(state3, episode, spaceId) {
+  const jobs = Object.values(state3.jobs), pending2 = jobs.filter(active);
+  return {
+    jobs,
+    pending: pending2,
+    // A remote render occupies its editor and the shots in its signed scope.
+    occupied: pending2.some((j) => j.source.spaceId === spaceId),
+    overlaps: (plan) => pending2.some((j) => {
+      if (!j.resultKey || j.resultKey === resultKey(plan)) return true;
+      if (j.episode !== episode) return false;
+      const a = j.attempt;
+      if (!a?.shotIds?.length) return !j.source.sceneNo || j.source.sceneNo === plan.sceneNo;
+      const ids2 = /* @__PURE__ */ new Set([...a.shotIds, ...a.sourceShotIds]);
+      return [...plan.shotIds, ...plan.sourceShotIds].some((id8) => ids2.has(id8));
+    }),
+    spent: jobs.filter((j) => j.phase !== "draft" && j.phase !== "not_sent").reduce((sum, j) => sum + j.proof.credits, 0)
+  };
+}
+async function holding(root, name2, work, wait = true) {
+  const release = await (0, import_proper_lockfile4.lock)(path46.join(root, name2), {
+    realpath: false,
+    lockfilePath: path46.join(root, name2 + ".guard"),
+    stale: 24e4,
+    update: 1e4,
+    retries: wait ? { retries: 600, factor: 1.3, minTimeout: 20, maxTimeout: 1e3, randomize: true } : 0
+  }).catch((error2) => {
+    throw error2.code === "ELOCKED" ? new Error("flow_busy: " + name2) : error2;
+  });
+  try {
+    return await work();
+  } finally {
+    await release();
+  }
+}
 async function runBatch(input2, drive, root, file3) {
   const { episode, spaceId, maxTotalCredits } = input2;
   check2(fs34.existsSync(file3), "binding_required");
   check2(!fs34.existsSync(path46.join(root, "STOP")), "stopped");
-  const release = await (0, import_proper_lockfile4.lock)(file3, { lockfilePath: path46.join(root, "batch.guard"), stale: 24e4, update: 1e4, retries: 0 });
-  try {
+  const spaces = [.../* @__PURE__ */ new Set([spaceId, ...input2.parallelSpaceIds ?? []])];
+  const reserve2 = (ids2, work) => ids2.length ? holding(root, "batch-" + ids2[0], () => reserve2(ids2.slice(1), work), false) : work();
+  return reserve2(spaces, async () => {
     const files3 = localSources(episode);
     let state3 = files3.optional(file3);
     check2(state3?.binding, "binding_required");
@@ -146876,8 +146913,8 @@ async function runBatch(input2, drive, root, file3) {
     };
     const until = Date.now() + input2.waitSeconds * 1e3;
     const completed = [];
-    const step = (action2, args) => flowSession({ action: action2, episode, spaceId, ...args }, drive);
-    const run2 = async (entry3) => {
+    const run2 = async (entry3, spaceId2) => {
+      const step = (action2, args) => flowSession({ action: action2, episode, spaceId: spaceId2, ...args }, drive);
       const { requestId: requestId3, compositionGuide, maxCredits, ...scope3 } = entry3;
       const request2 = { requestId: requestId3 };
       const prior = state3.jobs[requestId3];
@@ -146906,27 +146943,43 @@ async function runBatch(input2, drive, root, file3) {
       if (job.phase !== "completed") return job;
       completed.push(job);
     };
+    const drain = async (entries2) => {
+      const queue = [...entries2];
+      const waiting = [], errors = [];
+      await Promise.all(spaces.map(async (space) => {
+        while (!waiting.length && !errors.length) {
+          const next = queue.findIndex(({ requestId: requestId3 }) => {
+            const home2 = state3.jobs[requestId3]?.source.spaceId;
+            return home2 === void 0 || home2 === space || !spaces.includes(home2);
+          });
+          if (next < 0) return;
+          const [entry3] = queue.splice(next, 1);
+          try {
+            const left2 = await run2(entry3, space);
+            if (left2) waiting.push(left2);
+          } catch (error2) {
+            errors.push(error2);
+          }
+        }
+      }));
+      if (errors.length) throw errors[0];
+      return waiting;
+    };
+    const paused = ([pending2, ...alsoPending]) => ({ completed, pending: pending2, ...alsoPending.length ? { alsoPending } : {} });
     const submitted = (entry3) => {
       const job = state3.jobs[entry3.requestId];
       return !!job && (active(job) || job.phase === "completed");
     };
     const started = input2.entries.filter(submitted), fresh = input2.entries.filter((entry3) => !submitted(entry3));
-    for (const entry3 of started) {
-      verify(entry3);
-      const pending2 = await run2(entry3);
-      if (pending2) return { completed, pending: pending2 };
-    }
+    started.forEach(verify);
+    const unsettled = await drain(started);
+    if (unsettled.length) return paused(unsettled);
     if (started.length) state3 = files3.optional(file3);
     fresh.forEach(verify);
     if (requests.size) requireCycleHandoff(episode, void 0, () => flowDurations(episode, state3, requests), [...requests.keys()]);
-    for (const entry3 of fresh) {
-      const pending2 = await run2(entry3);
-      if (pending2) return { completed, pending: pending2 };
-    }
-    return { completed };
-  } finally {
-    await release();
-  }
+    const left = await drain(fresh);
+    return left.length ? paused(left) : { completed };
+  });
 }
 async function flowSession(raw, drive = runEgo) {
   const input2 = flowSessionSchema.parse(raw);
@@ -146945,23 +146998,19 @@ async function flowSession(raw, drive = runEgo) {
     if (!fs34.existsSync(stop)) fs34.writeFileSync(stop, "stop\n", { mode: 384, flag: "wx" });
     return { stopped: true, remoteCancel: false };
   }
-  const release = await (0, import_proper_lockfile4.lock)(root, { lockfilePath: path46.join(root, "session.guard"), stale: 24e4, update: 1e4, retries: 0 });
-  try {
+  const read5 = () => {
     const state3 = files3.optional(file3) ?? { version: 1, assets: {}, jobs: {} };
     check2(state3.version === 1 && state3.jobs && state3.assets, "state_invalid");
-    const save4 = () => atomicJson(file3, state3);
-    const jobs = Object.values(state3.jobs);
-    const pending2 = jobs.filter(active);
-    const occupied = pending2.some((j) => "spaceId" in input2 && j.source.spaceId === input2.spaceId);
-    const overlaps = (plan2) => pending2.some((j) => {
-      if (!j.resultKey || j.resultKey === resultKey(plan2)) return true;
-      if (j.episode !== episode) return false;
-      const a = j.attempt;
-      if (!a?.shotIds?.length) return !j.source.sceneNo || j.source.sceneNo === plan2.sceneNo;
-      const ids2 = /* @__PURE__ */ new Set([...a.shotIds, ...a.sourceShotIds]);
-      return [...plan2.shotIds, ...plan2.sourceShotIds].some((id8) => ids2.has(id8));
-    });
-    const spent = jobs.filter((j) => j.phase !== "draft" && j.phase !== "not_sent").reduce((sum, j) => sum + j.proof.credits, 0);
+    return state3;
+  };
+  const ledger = (change2) => holding(root, "session", () => {
+    const state3 = read5();
+    return change2(state3, () => atomicJson(file3, state3));
+  });
+  const work = async () => {
+    const state3 = read5();
+    const { jobs, pending: pending2, occupied, overlaps, spent } = claims(state3, episode, "spaceId" in input2 ? input2.spaceId : void 0);
+    const bound = (now) => check2(routingHash(now.binding) === routingHash(state3.binding), "project_changed");
     if (input2.action === "status") {
       const pendingCharacters = castRequirements(files3, state3).filter((c) => !c.registered).map((c) => c.owner);
       return {
@@ -146981,27 +147030,32 @@ async function flowSession(raw, drive = runEgo) {
     }
     check2(!fs34.existsSync(stop), "stopped");
     if (input2.action === "create" || input2.action === "bind" || input2.action === "replace") {
-      if (input2.action === "replace") check2(state3.binding?.project === input2.previousProject && !jobs.some(active), "replacement_blocked");
-      else check2(!state3.binding, "already_bound");
+      const allowed = (now) => input2.action === "replace" ? check2(now.binding?.project === input2.previousProject && !Object.values(now.jobs).some(active), "replacement_blocked") : check2(!now.binding, "already_bound");
+      allowed(state3);
       const { binding: binding2 } = external_exports.object({ binding: external_exports.object({ name: external_exports.literal(input2.name), account: hex, project: uuid3 }).strict() }).strict().parse(await drive(input2.spaceId, input2.profileId, { action: input2.action === "replace" ? "bind" : input2.action, name: input2.name, stop }));
-      state3.binding = { ...binding2, profileId: input2.profileId };
-      state3.assets = {};
-      state3.characters = {};
-      state3.motionSeconds = {};
-      save4();
-      const pendingCharacters = castRequirements(files3, state3).filter((c) => !c.registered).map((c) => c.owner);
+      const fresh = await ledger((now, save4) => {
+        allowed(now);
+        now.binding = { ...binding2, profileId: input2.profileId };
+        now.assets = {};
+        now.characters = {};
+        now.motionSeconds = {};
+        save4();
+        return now;
+      });
+      const pendingCharacters = castRequirements(files3, fresh).filter((c) => !c.registered).map((c) => c.owner);
       return { name: binding2.name, project: binding2.project, bound: true, pendingCharacters };
     }
     const binding = state3.binding;
     check2(binding, "binding_required");
     if (input2.action === "diff") return manifest(input2, binding, state3);
     if (input2.action === "close") {
-      const job2 = state3.jobs[input2.requestId];
-      check2(job2 && job2.episode === episode && job2.planId === input2.planId && active(job2), "not_pending");
-      job2.phase = "closed";
-      delete job2.signedPlan;
-      save4();
-      return { ...publicJob(job2), remoteCancel: false };
+      return await ledger((now, save4) => {
+        const job2 = now.jobs[input2.requestId];
+        check2(job2 && job2.episode === episode && job2.planId === input2.planId && active(job2), "not_pending");
+        settle2(now, job2, "closed");
+        save4();
+        return { ...publicJob(job2), remoteCancel: false };
+      });
     }
     const call3 = async (action2, body = {}, manifest2) => {
       const job2 = { ...body, action: action2, binding, stop };
@@ -147022,17 +147076,18 @@ async function flowSession(raw, drive = runEgo) {
       const target = voiceRoster(files3, win, required2, binding).find((v) => v.owner === input2.owner);
       check2(target && target.revision === input2.revision, "voice_revision_changed");
       check2(required2.every((c) => c.registered), "character_registration_required");
-      check2(!occupied && !fs34.existsSync(path46.join(root, "batch.guard")) && !jobs.some((j) => j.phase === "draft" && j.source.spaceId === input2.spaceId && j.proof.expiresAt > Date.now()), "voice_space_busy");
-      if (input2.voice.operation !== "inspect") check2(!pending2.some((j) => j.episode === episode || j.speakers?.includes(input2.owner) || j.source.voiceDirections?.some((v) => v.speaker === input2.owner)), "voice_pending_request");
+      check2(!occupied && !await (0, import_proper_lockfile4.check)(path46.join(root, "batch-" + input2.spaceId), { realpath: false, stale: 24e4, lockfilePath: path46.join(root, "batch-" + input2.spaceId + ".guard") }) && !jobs.some((j) => j.phase === "draft" && j.source.spaceId === input2.spaceId && j.proof.expiresAt > Date.now()), "voice_space_busy");
+      const { voice, owner } = input2;
+      if (voice.operation !== "inspect") check2(!pending2.some((j) => j.signedPlan ? voice.operation !== "sync" && ["dispatching", "processing"].includes(j.phase) && j.signedPlan.plan.voiceLinks.some((v) => v.owner === owner && v.characterId === target.characterId && (voice.operation === "create" || v.id !== voice.flowAudioId)) : j.speakers?.includes(owner) || j.source.voiceDirections?.some((v) => v.speaker === owner)), "voice_pending_request");
       return await syncFlowVoice(files3, binding, target, input2.voice, root, (body) => call3("voice", body));
     }
     if (input2.action === "character") {
-      check2(!occupied && !pending2.some((j) => j.episode === episode), "pending_request");
+      check2(!occupied && !pending2.some((j) => j.episode === episode && !j.signedPlan), "pending_request");
       const sheets = sheetPlan(files3, state3);
       check2(input2.manifest === sheets.manifest, "manifest_changed");
       const face2 = sheets.items.find((i2) => i2.sha256 === input2.face && i2.uses.some((u) => u.role === "face" && u.owner === input2.owner));
       check2(face2?.id && uuid3.safeParse(face2.id).success, "character_face_required");
-      const links = state3.characters ??= {};
+      const links = state3.characters ?? {};
       const portrait = routingHash({ owner: input2.owner, face: input2.face });
       const original = links[portrait];
       const revision3 = original?.turnaround && input2.turnaround && original.turnaround !== input2.turnaround;
@@ -147054,10 +147109,15 @@ async function flowSession(raw, drive = runEgo) {
         body: body && { name: body.name, id: body.id },
         expected: expected && { id: expected.id, key: expected.key, ...expected.bodyKey ? { bodyKey: expected.bodyKey } : {} }
       }));
-      check2(Boolean(value2.bodyKey) === Boolean(body) && value2.bodyKey !== value2.key && (!expected || expected.id === value2.id && expected.key === value2.key && (!expected.bodyKey || expected.bodyKey === value2.bodyKey)) && !Object.entries(links).some(([k, c]) => k !== linkKey && c.id === value2.id), "character_changed");
-      links[linkKey] = { ...value2, ...turnaround ? { turnaround } : {}, face: input2.face, owner: input2.owner, name: input2.name };
-      save4();
-      return links[linkKey];
+      check2(Boolean(value2.bodyKey) === Boolean(body) && value2.bodyKey !== value2.key && (!expected || expected.id === value2.id && expected.key === value2.key && (!expected.bodyKey || expected.bodyKey === value2.bodyKey)), "character_changed");
+      return await ledger((now, save4) => {
+        bound(now);
+        const links2 = now.characters ??= {};
+        check2(!Object.entries(links2).some(([k, c]) => k !== linkKey && c.id === value2.id), "character_changed");
+        links2[linkKey] = { ...value2, ...turnaround ? { turnaround } : {}, face: input2.face, owner: input2.owner, name: input2.name };
+        save4();
+        return links2[linkKey];
+      });
     }
     if (input2.action === "balance") return external_exports.object({ credits: external_exports.number().int().safe().nonnegative() }).strict().parse(await call3("balance"));
     if (input2.action === "inventory") return call3("inventory");
@@ -147080,8 +147140,9 @@ async function flowSession(raw, drive = runEgo) {
         check2(new Set(input2.images).size === input2.images.length && input2.images.every((id8) => plan3.items.some((i2) => i2.sha256 === id8)), "asset_scope");
         const stageDir = directory2(root, "staging");
         const outcomes2 = [];
-        for (const item2 of plan3.items.filter((i2) => input2.images.includes(i2.sha256))) {
+        for (const item2 of plan3.items.filter((i2) => input2.images.includes(i2.sha256))) await holding(root, "assets", async () => {
           check2(!fs34.existsSync(stop), "stopped");
+          const known = read5().assets[item2.sha256];
           const local4 = files3.locate(item2.path, files3.channel);
           const bytes = fs34.readFileSync(local4);
           check2(sha5(bytes) === item2.sha256, "image_changed");
@@ -147099,17 +147160,20 @@ async function flowSession(raw, drive = runEgo) {
                 "motion_invalid"
               );
             } else check2(media2.streams.length === 1 && picture2?.codec_type === "video" && picture2.width && picture2.height && ["mjpeg", "png", "webp"].includes(picture2.codec_name) && Number(picture2.nb_read_frames) === 1, "image_invalid");
-            const { items } = external_exports.object({ items: external_exports.array(external_exports.object({ id: uuid3, sha256: external_exports.literal(item2.sha256), uploaded: external_exports.boolean() })).length(1) }).parse(await call3("sync", { rights: true, ...!input2.sheets && plan3.evidenceGuard ? { evidenceGuard: plan3.evidenceGuard } : {}, items: [{ name: item2.name, id: item2.id, sha256: item2.sha256, file: target, pair: input2.pair?.[item2.sha256] }] }, plan3.manifest));
+            const { items } = external_exports.object({ items: external_exports.array(external_exports.object({ id: uuid3, sha256: external_exports.literal(item2.sha256), uploaded: external_exports.boolean() })).length(1) }).parse(await call3("sync", { rights: true, ...!input2.sheets && plan3.evidenceGuard ? { evidenceGuard: plan3.evidenceGuard } : {}, items: [{ name: item2.name, id: known, sha256: item2.sha256, file: target, pair: input2.pair?.[item2.sha256] }] }, plan3.manifest));
             const paired = input2.pair?.[item2.sha256];
-            check2((!item2.id || items[0].id === item2.id) && (!paired || items[0].id === paired) && !Object.entries(state3.assets).some(([digest12, id8]) => digest12 !== item2.sha256 && id8 === items[0].id), "remote_media_changed");
-            if (motion2) (state3.motionSeconds ??= {})[item2.sha256] = input2.seconds;
-            state3.assets[item2.sha256] = items[0].id;
-            save4();
+            await ledger((now2, save4) => {
+              bound(now2);
+              check2((!known || items[0].id === known) && (!paired || items[0].id === paired) && !Object.entries(now2.assets).some(([digest12, id8]) => digest12 !== item2.sha256 && id8 === items[0].id), "remote_media_changed");
+              if (motion2) (now2.motionSeconds ??= {})[item2.sha256] = input2.seconds;
+              now2.assets[item2.sha256] = items[0].id;
+              save4();
+            });
             outcomes2.push(items[0]);
           } finally {
             fs34.rmSync(target, { force: true });
           }
-        }
+        });
         return { items: outcomes2 };
       }
       const plan2 = manifest(input2, binding, state3);
@@ -147144,8 +147208,14 @@ async function flowSession(raw, drive = runEgo) {
         proof: { ...proof, expiresAt: now + 15 * 6e4 },
         createdAt: new Date(now).toISOString()
       };
-      const job2 = state3.jobs[input2.requestId] = { ...draft, signedPlan, phase: "draft", planId: routingHash(draft) };
-      save4();
+      const job2 = { ...draft, signedPlan, phase: "draft", planId: routingHash(draft) };
+      await ledger((now2, save4) => {
+        bound(now2);
+        check2(!now2.jobs[input2.requestId], "request_id_used");
+        check2(!claims(now2, episode).overlaps(plan2), "pending_request");
+        now2.jobs[input2.requestId] = job2;
+        save4();
+      });
       return { ...publicJob(job2), settings: plan2.settings, characters: plan2.characters, prompt: plan2.prompt, refs: plan2.refs };
     }
     const job = state3.jobs[input2.requestId];
@@ -147169,7 +147239,7 @@ async function flowSession(raw, drive = runEgo) {
       characters: plan.characters,
       voiceLinks: plan.voiceLinks,
       prompt: plan.prompt,
-      approved: job.proof,
+      approved: { ...job.proof, before: state3.galleries?.[job.requestId] ?? job.proof.before },
       resultId: job.resultId,
       ...requiredCharacters2.length ? { requiredCharacters: requiredCharacters2 } : {},
       ...input2.action === "generate" && plan.evidenceGuard ? { evidenceGuard: plan.evidenceGuard } : {}
@@ -147191,62 +147261,85 @@ async function flowSession(raw, drive = runEgo) {
           atomicJson(target + ".download.json", { id: job.resultId, planId: job.planId, sha256: digest12 });
           fs34.linkSync(incoming, target);
         }
-        await registerFlowTake(job, plan, files3, target);
+        const output4 = await registerFlowTake(job, plan, files3, target, root);
+        return await ledger((now, save4) => {
+          const done = now.jobs[job.requestId];
+          done.output = output4;
+          settle2(now, done, "completed");
+          save4();
+          return publicJob(done);
+        });
       } finally {
         fs34.rmSync(incoming, { force: true });
       }
-      job.phase = "completed";
-      delete job.signedPlan;
-      save4();
-      return publicJob(job);
     }
     if (input2.action === "generate") {
       check2(job.phase === "draft" && job.planId === input2.planId && !occupied && !overlaps(plan), "already_dispatched");
       verifyPlan(plan, job.source);
       check2(!job.resultKey || job.resultKey === resultKey(plan), "manifest_changed");
       check2(Date.now() < job.proof.expiresAt, "approval_expired");
-      check2(job.proof.credits <= input2.maxCredits && spent + job.proof.credits <= input2.maxTotalCredits, "budget_exceeded");
+      check2(job.proof.credits <= input2.maxCredits, "budget_exceeded");
       const { SCENE_VIDEO_ATTEMPT_LIMIT } = createRequire43(import.meta.url)("../../skills/storyboard/references/production-mode.js");
-      videoTransaction(episode, (state4) => {
-        check2(!state4.jobs[job.requestId], "request_conflict");
+      await ledger((now, save4) => videoTransaction(episode, (state4) => {
+        const claim = claims(now, episode, input2.spaceId), jobs2 = claim.jobs, job2 = now.jobs[input2.requestId];
+        bound(now);
+        check2(job2.phase === "draft" && job2.planId === input2.planId && !claim.occupied && !claim.overlaps(plan), "already_dispatched");
+        check2(claim.spent + job2.proof.credits <= input2.maxTotalCredits, "budget_exceeded");
+        check2(!state4.jobs[job2.requestId], "request_conflict");
         const prior = Object.values(state4.jobs).map((row2) => {
           check2(hex.safeParse(row2.planId).success, "prior_plan_invalid");
           const record4 = files3.optional(path46.join(episode, ".work/video-routing/plans", row2.planId + ".json"));
           check2(record4 && record4.id === row2.planId, "prior_plan_invalid");
           return record4;
         });
-        const closed = jobs.filter((j) => j.episode === episode && j.phase === "closed").map((j) => j.attempt ?? { sceneNo: j.source.sceneNo, part: j.source.part ?? plan.part });
+        const closed = jobs2.filter((j) => j.episode === episode && j.phase === "closed").map((j) => j.attempt ?? { sceneNo: j.source.sceneNo, part: j.source.part ?? plan.part });
         check2(previousAttempts(plan, [...prior, ...closed, ...Object.values(state4.copyAttempts ?? {})]) < (input2.approvedAttemptLimit ?? SCENE_VIDEO_ATTEMPT_LIMIT), "attempt_limit");
         checkEvidenceGuard(plan.evidenceGuard);
-        job.phase = "dispatching";
+        job2.phase = "dispatching";
         save4();
-      }, "defer");
+      }, "defer"));
     } else check2(active(job), "no_submission");
     try {
       const response3 = result.parse(await call3(input2.action, { ...payload, ...input2.action === "generate" ? { maxCredits: input2.maxCredits } : {} }, plan.manifest));
-      if (response3.state === "not_sent" && input2.action === "generate") {
-        job.phase = "not_sent";
-        job.reason = response3.reason;
-        delete job.signedPlan;
-      } else if (response3.state === "candidate" && response3.id && response3.promptMatches && (!job.resultId || response3.id === job.resultId)) {
-        check2(!jobs.some((other) => other !== job && other.resultId === response3.id), "duplicate_result");
-        job.resultId = response3.id;
-        job.phase = "candidate";
-        delete job.reason;
-      } else {
-        job.phase = response3.state === "processing" ? "processing" : "unknown";
-        job.reason = response3.reason;
-      }
-      save4();
-      return { ...publicJob(job), progress: response3.progress };
+      return await ledger((now, save4) => {
+        const job2 = now.jobs[input2.requestId];
+        if (!active(job2)) return publicJob(job2);
+        if (input2.action === "generate" && response3.before) (now.galleries ??= {})[job2.requestId] = response3.before;
+        if (response3.state === "not_sent" && input2.action === "generate") {
+          job2.reason = response3.reason;
+          settle2(now, job2, "not_sent");
+        } else if (response3.state === "candidate" && response3.id && response3.promptMatches && (!job2.resultId || response3.id === job2.resultId)) {
+          check2(!Object.values(now.jobs).some((other) => other !== job2 && other.resultId === response3.id), "duplicate_result");
+          job2.resultId = response3.id;
+          job2.phase = "candidate";
+          delete job2.reason;
+        } else {
+          job2.phase = response3.state === "processing" ? "processing" : "unknown";
+          job2.reason = response3.reason;
+        }
+        save4();
+        return { ...publicJob(job2), progress: response3.progress };
+      });
     } catch (error2) {
-      job.phase = "unknown";
-      save4();
+      await ledger((now, save4) => {
+        const job2 = now.jobs[input2.requestId];
+        if (active(job2)) {
+          job2.phase = "unknown";
+          save4();
+        }
+      });
       throw error2;
     }
-  } finally {
-    await release();
-  }
+  };
+  if (["status", "resume", "diff"].includes(input2.action)) return work();
+  const space = "spaceId" in input2 ? input2.spaceId : "requestId" in input2 && input2.requestId ? read5().jobs[input2.requestId]?.source.spaceId : void 0;
+  const shared6 = ["create", "bind", "replace", "character"].includes(input2.action) || input2.action === "voice" && input2.voice.operation !== "inspect";
+  return holding(root, "space-" + (space ?? 0), () => shared6 ? holding(root, "assets", work) : work());
+}
+function settle2(state3, job, phase) {
+  job.phase = phase;
+  delete job.signedPlan;
+  delete state3.galleries?.[job.requestId];
 }
 async function verifyMedia(plan, target) {
   const media2 = await inspectMedia(target, "Google Flow", true);
@@ -147259,7 +147352,7 @@ async function verifyMedia(plan, target) {
   check2(media2.streams.filter((s2) => s2.codec_type === "video").length === 1 && media2.streams.filter((s2) => s2.codec_type === "audio").length === 1 && Number(audio.nb_read_frames) > 0 && Math.abs(Number(audio.duration) - duration5) < 0.15, "stream_invalid");
   return { duration: duration5, width, height };
 }
-async function registerFlowTake(job, plan, files3, target) {
+async function registerFlowTake(job, plan, files3, target, root) {
   const { episode, requestId: requestId3, resultId } = job;
   check2(resultId && fs34.lstatSync(target).isFile(), "media_missing");
   const checksum = sha5(fs34.readFileSync(target));
@@ -147344,7 +147437,7 @@ async function registerFlowTake(job, plan, files3, target) {
   const id8 = routingHash(body);
   const store = directory2(episode, ".work", "video-routing", "plans");
   const receipt = { ...body.flow, planId: id8, requestId: requestId3, videoPath: target, duration: duration5, width, height };
-  videoTransaction(episode, (state3) => {
+  await holding(root, "session", () => videoTransaction(episode, (state3) => {
     const earlier = state3.jobs[requestId3];
     check2(!earlier || earlier.planId === id8 && earlier.status === "completed", "request_conflict");
     check2(!Object.values(state3.jobs).some((j) => j.tool === tool2 && j.providerId === resultId && j.requestId !== requestId3), "duplicate_result");
@@ -147364,8 +147457,8 @@ async function registerFlowTake(job, plan, files3, target) {
       reserveUsd: 0,
       result: receipt
     };
-  });
-  job.output = { file: target, sha256: checksum, duration: duration5, width, height, selectionPlanId: id8 };
+  }));
+  return { file: target, sha256: checksum, duration: duration5, width, height, selectionPlanId: id8 };
 }
 
 // src/tools.ts
@@ -157627,7 +157720,7 @@ TOOLS.push(
   {
     name: "flow_session",
     title: "Manage an explicitly approved Google Flow project and take",
-    description: "Only on explicit authorization for the direct Google Flow route. Use the user-selected Ego Lite profile and one dedicated agent space per concurrent video. Distinct shots can render concurrently within a project. Character registration is mandatory first: after bind or create, inspect sheets (requiredCharacters and pendingCharacters), sync each non-voiceOnly episode character face (and current turnaround when present) with sheets:true, and register every required character with character before any Flow image generation, shot sync, draft, video generation, batch, or direct editor work. Shot sync, draft, generate and batch refuse while any episode character is unregistered, even on characterless shots or Frames mode. Inspect sheets locally. Create, bind or replace one project per channel. Check balance. Sync approved pictures. Keep all previz movies local. Only explicitly supplied non-previz footage can use motionApproval with Ingredients and matching duration. Check diff.registrations and sync any missing background or prop sheets before drafting. Repeat diff. Generate one take with confirmDirect, confirmCharge, planId, maxCredits and maxTotalCredits. Or batch approved entries with stable request IDs, manifests and caps. No purchases. Observe, download, status, stop or resume. Never retry an uncertain dispatch. Close only when the user accepts losing the full quote. Use video_status select_take on the returned selectionPlanId after review. For every bound character sample use action voice with owner, spaceId, revision from sheets.voiceStatus and voice.operation inspect, sync, attach or create. Inspect by voiceName for library voices. Sync with returned voiceName, flowAudioId and audioSha256. Reuse across variants. Never retry an uncertain create. Check pendingVoices. Spoken shots require Ingredients and verified voiceLinks. Optional voiceDirections cannot replace them. For visible cast use /video (mode: ingredients) with explicit compositionGuide:true approval. The opening guides composition without pinning the first frame. Frames (/animate) disables registered characters. Reserve it for empty-cast shots. Use openingContains only in Frames. Pass reviewedStart and noPreviz:true for staged shots. Verify diff.characters and active materials before charging. Split shots above three visible actors.",
+    description: "Only on explicit authorization for the direct Google Flow route. Use the user-selected Ego Lite profile and one dedicated agent space per concurrent video. Distinct shots can render concurrently within a project. Character registration is mandatory first: after bind or create, inspect sheets (requiredCharacters and pendingCharacters), sync each non-voiceOnly episode character face (and current turnaround when present) with sheets:true, and register every required character with character before any Flow image generation, shot sync, draft, video generation, batch, or direct editor work. Shot sync, draft, generate and batch refuse while any episode character is unregistered, even on characterless shots or Frames mode. Inspect sheets locally. Create, bind or replace one project per channel. Check balance. Sync approved pictures. Keep all previz movies local. Only explicitly supplied non-previz footage can use motionApproval with Ingredients and matching duration. Check diff.registrations and sync any missing background or prop sheets before drafting. Repeat diff. Generate one take with confirmDirect, confirmCharge, planId, maxCredits and maxTotalCredits. Or batch approved entries with stable request IDs, manifests and caps. Pass parallelSpaceIds to batch to render up to four shots at once. No purchases. Observe, download, status, stop or resume. Never retry an uncertain dispatch. Close only when the user accepts losing the full quote. Use video_status select_take on the returned selectionPlanId after review. For every bound character sample use action voice with owner, spaceId, revision from sheets.voiceStatus and voice.operation inspect, sync, attach or create. Inspect by voiceName for library voices. Sync with returned voiceName, flowAudioId and audioSha256. Reuse across variants. Never retry an uncertain create. Check pendingVoices. Spoken shots require Ingredients and verified voiceLinks. Optional voiceDirections cannot replace them. For visible cast use /video (mode: ingredients) with explicit compositionGuide:true approval. The opening guides composition without pinning the first frame. Frames (/animate) disables registered characters. Reserve it for empty-cast shots. Use openingContains only in Frames. Pass reviewedStart and noPreviz:true for staged shots. Verify diff.characters and active materials before charging. Split shots above three visible actors.",
     inputSchema: zodToJsonSchema(flowToolSchema, { $refStrategy: "none" }),
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true }
   },

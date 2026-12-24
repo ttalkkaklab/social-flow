@@ -6,7 +6,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { episodePin, syncFlowVoice, voiceRequest, voiceRoster } from './flow-voice.js';
 import { assetCoverage } from './asset-coverage.js';
-import { lock } from 'proper-lockfile';
+import { check as isHeld, lock } from 'proper-lockfile';
 import { z } from 'zod';
 import { createRequire } from 'node:module';
 import { previousAttempts } from './video-routing.js';
@@ -43,7 +43,10 @@ const approvedAttemptLimit = z.literal(20).optional().describe('Only with explic
 const batchEntry = z.object({ ...unit, ...modes, requestId, manifest: hex, compositionGuide: z.boolean().optional(),
     maxCredits: z.number().int().nonnegative().max(100000) }).strict();
 export const flowSessionSchema = z.discriminatedUnion('action', [
-    z.object({ ...browser, action: z.literal('batch'), approvedAttemptLimit, entries: z.array(batchEntry).min(1).max(40), rights: z.literal(true),
+    z.object({ ...browser, action: z.literal('batch'), approvedAttemptLimit,
+        parallelSpaceIds: z.array(z.number().int().positive()).min(1).max(3).optional()
+            .describe('More dedicated spaces on the same profile. The batch renders one shot in each space at the same time.'),
+        entries: z.array(batchEntry).min(1).max(40), rights: z.literal(true),
         maxTotalCredits: z.number().int().nonnegative().max(1000000), confirmCharge: z.literal(true), confirmDirect: z.literal(true),
         waitSeconds: z.number().int().nonnegative().max(1800).default(0) }).strict(),
     z.object({ ...bind, action: z.literal('create') }).strict(),
@@ -76,7 +79,7 @@ const check = (ok, issue) => { if (!ok)
     throw new Error('flow_' + issue); };
 const result = z.object({ state: z.enum(['processing', 'unknown', 'candidate', 'not_sent']), id: uuid.optional(),
     reason: z.string().regex(/^flow_[a-z_]+$/).optional(),
-    progress: z.string().nullable().optional(), promptMatches: z.boolean().optional() }).strict();
+    progress: z.string().nullable().optional(), promptMatches: z.boolean().optional(), before: z.array(z.union([uuid, hex])).optional() }).strict();
 const stage = new URL('../../skills/generate-cut-videos/references/flow-live.mjs', import.meta.url).href;
 // No user-authored code, shell, URL or selector is executed. The plugin only
 // attaches to the agent's dedicated page on the requested Ego Lite profile.
@@ -836,14 +839,52 @@ const active = (job) => ['dispatching', 'processing', 'unknown', 'candidate'].in
 const publicJob = (job) => ({ requestId: job.requestId, phase: job.phase, planId: job.planId,
     credits: job.proof.credits, expiresAt: job.proof.expiresAt, resultId: job.resultId, output: job.output,
     reason: job.reason, resendAllowed: false });
+/** The claims in one reading of the ledger. Read again inside the ledger lock before writing. */
+function claims(state, episode, spaceId) {
+    const jobs = Object.values(state.jobs), pending = jobs.filter(active);
+    return { jobs, pending,
+        // A remote render occupies its editor and the shots in its signed scope.
+        occupied: pending.some(j => j.source.spaceId === spaceId),
+        overlaps: (plan) => pending.some(j => {
+            // Older active jobs have no history key. Wait until their result is settled.
+            if (!j.resultKey || j.resultKey === resultKey(plan))
+                return true;
+            if (j.episode !== episode)
+                return false;
+            const a = j.attempt;
+            if (!a?.shotIds?.length)
+                return !j.source.sceneNo || j.source.sceneNo === plan.sceneNo;
+            const ids = new Set([...a.shotIds, ...a.sourceShotIds]);
+            return [...plan.shotIds, ...plan.sourceShotIds].some(id => ids.has(id));
+        }),
+        spent: jobs.filter(j => j.phase !== 'draft' && j.phase !== 'not_sent').reduce((sum, j) => sum + j.proof.credits, 0) };
+}
+// Three locks, none held for a render. `session` covers one ledger write and keeps the path older
+// builds use, `space-N` one editor, `assets` one change to the project's shared pictures, characters or voices.
+// The locked path differs per name because proper-lockfile keys its holders by it.
+async function holding(root, name, work, wait = true) {
+    const release = await lock(path.join(root, name), { realpath: false, lockfilePath: path.join(root, name + '.guard'), stale: 240000, update: 10000,
+        retries: wait ? { retries: 600, factor: 1.3, minTimeout: 20, maxTimeout: 1000, randomize: true } : 0 }).catch(error => {
+        throw error.code === 'ELOCKED' ? new Error('flow_busy: ' + name) : error;
+    });
+    try {
+        return await work();
+    }
+    finally {
+        await release();
+    }
+}
 // Only the single-request state machine can reserve credits or click Generate.
 // Replaying the same list after a restart observes an outstanding ID first.
 async function runBatch(input, drive, root, file) {
     const { episode, spaceId, maxTotalCredits } = input;
     check(fs.existsSync(file), 'binding_required');
     check(!fs.existsSync(path.join(root, 'STOP')), 'stopped');
-    const release = await lock(file, { lockfilePath: path.join(root, 'batch.guard'), stale: 240000, update: 10000, retries: 0 });
-    try {
+    const spaces = [...new Set([spaceId, ...input.parallelSpaceIds ?? []])];
+    // One batch per editor. Batches in other editors run at the same time.
+    const reserve = (ids, work) => ids.length
+        ? holding(root, 'batch-' + ids[0], () => reserve(ids.slice(1), work), false) : work();
+    return reserve(spaces, async () => {
         const files = localSources(episode);
         let state = files.optional(file);
         check(state?.binding, 'binding_required');
@@ -878,8 +919,8 @@ async function runBatch(input, drive, root, file) {
         };
         const until = Date.now() + input.waitSeconds * 1000;
         const completed = [];
-        const step = (action, args) => flowSession({ action, episode, spaceId, ...args }, drive);
-        const run = async (entry) => {
+        const run = async (entry, spaceId) => {
+            const step = (action, args) => flowSession({ action, episode, spaceId, ...args }, drive);
             const { requestId, compositionGuide, maxCredits, ...scope } = entry;
             const request = { requestId };
             const prior = state.jobs[requestId];
@@ -905,30 +946,50 @@ async function runBatch(input, drive, root, file) {
                 return job;
             completed.push(job);
         };
+        // A submitted request stays with the editor that holds it. A new one takes the first free editor.
+        // One stopped entry ends the hand-out, and every editor finishes the shot it already started.
+        const drain = async (entries) => {
+            const queue = [...entries];
+            const waiting = [], errors = [];
+            await Promise.all(spaces.map(async (space) => {
+                while (!waiting.length && !errors.length) {
+                    const next = queue.findIndex(({ requestId }) => {
+                        const home = state.jobs[requestId]?.source.spaceId;
+                        return home === undefined || home === space || !spaces.includes(home);
+                    });
+                    if (next < 0)
+                        return;
+                    const [entry] = queue.splice(next, 1);
+                    try {
+                        const left = await run(entry, space);
+                        if (left)
+                            waiting.push(left);
+                    }
+                    catch (error) {
+                        errors.push(error);
+                    }
+                }
+            }));
+            if (errors.length)
+                throw errors[0];
+            return waiting;
+        };
+        const paused = ([pending, ...alsoPending]) => ({ completed, pending, ...(alsoPending.length ? { alsoPending } : {}) });
         // Settle what was already submitted before today's board is asked about anything new.
         const submitted = (entry) => { const job = state.jobs[entry.requestId]; return !!job && (active(job) || job.phase === 'completed'); };
         const started = input.entries.filter(submitted), fresh = input.entries.filter(entry => !submitted(entry));
-        for (const entry of started) {
-            verify(entry);
-            const pending = await run(entry);
-            if (pending)
-                return { completed, pending };
-        }
+        started.forEach(verify);
+        const unsettled = await drain(started);
+        if (unsettled.length)
+            return paused(unsettled);
         if (started.length)
             state = files.optional(file);
         fresh.forEach(verify);
         if (requests.size)
             requireCycleHandoff(episode, undefined, () => flowDurations(episode, state, requests), [...requests.keys()]);
-        for (const entry of fresh) {
-            const pending = await run(entry);
-            if (pending)
-                return { completed, pending };
-        }
-        return { completed };
-    }
-    finally {
-        await release();
-    }
+        const left = await drain(fresh);
+        return left.length ? paused(left) : { completed };
+    });
 }
 export async function flowSession(raw, drive = runEgo) {
     const input = flowSessionSchema.parse(raw);
@@ -949,29 +1010,21 @@ export async function flowSession(raw, drive = runEgo) {
             fs.writeFileSync(stop, 'stop\n', { mode: 0o600, flag: 'wx' });
         return { stopped: true, remoteCancel: false };
     }
-    const release = await lock(root, { lockfilePath: path.join(root, 'session.guard'), stale: 240000, update: 10000, retries: 0 });
-    try {
+    const read = () => {
         const state = (files.optional(file) ?? { version: 1, assets: {}, jobs: {} });
         check(state.version === 1 && state.jobs && state.assets, 'state_invalid');
-        const save = () => atomicJson(file, state);
-        const jobs = Object.values(state.jobs);
-        // Keep ledger writes and each editor transaction under the channel lock.
-        // A remote render occupies its editor and the shots in its signed scope.
-        const pending = jobs.filter(active);
-        const occupied = pending.some(j => 'spaceId' in input && j.source.spaceId === input.spaceId);
-        const overlaps = (plan) => pending.some(j => {
-            // Older active jobs have no history key. Wait until their result is settled.
-            if (!j.resultKey || j.resultKey === resultKey(plan))
-                return true;
-            if (j.episode !== episode)
-                return false;
-            const a = j.attempt;
-            if (!a?.shotIds?.length)
-                return !j.source.sceneNo || j.source.sceneNo === plan.sceneNo;
-            const ids = new Set([...a.shotIds, ...a.sourceShotIds]);
-            return [...plan.shotIds, ...plan.sourceShotIds].some(id => ids.has(id));
-        });
-        const spent = jobs.filter(j => j.phase !== 'draft' && j.phase !== 'not_sent').reduce((sum, j) => sum + j.proof.credits, 0);
+        return state;
+    };
+    // Browser steps in other editors write to the same ledger. Each write starts from a fresh reading
+    // and changes only its own rows. A reading taken before a browser step is never saved.
+    const ledger = (change) => holding(root, 'session', () => {
+        const state = read();
+        return change(state, () => atomicJson(file, state));
+    });
+    const work = async () => {
+        const state = read();
+        const { jobs, pending, occupied, overlaps, spent } = claims(state, episode, 'spaceId' in input ? input.spaceId : undefined);
+        const bound = (now) => check(routingHash(now.binding) === routingHash(state.binding), 'project_changed');
         if (input.action === 'status') {
             const pendingCharacters = castRequirements(files, state).filter(c => !c.registered).map(c => c.owner);
             return { project: state.binding?.name, projectId: state.binding?.project, stopped: fs.existsSync(stop),
@@ -986,18 +1039,22 @@ export async function flowSession(raw, drive = runEgo) {
         }
         check(!fs.existsSync(stop), 'stopped');
         if (input.action === 'create' || input.action === 'bind' || input.action === 'replace') {
-            if (input.action === 'replace')
-                check(state.binding?.project === input.previousProject && !jobs.some(active), 'replacement_blocked');
-            else
-                check(!state.binding, 'already_bound');
+            const allowed = (now) => input.action === 'replace'
+                ? check(now.binding?.project === input.previousProject && !Object.values(now.jobs).some(active), 'replacement_blocked')
+                : check(!now.binding, 'already_bound');
+            allowed(state);
             const { binding } = z.object({ binding: z.object({ name: z.literal(input.name), account: hex, project: uuid }).strict() }).strict()
                 .parse(await drive(input.spaceId, input.profileId, { action: input.action === 'replace' ? 'bind' : input.action, name: input.name, stop }));
-            state.binding = { ...binding, profileId: input.profileId };
-            state.assets = {};
-            state.characters = {};
-            state.motionSeconds = {};
-            save();
-            const pendingCharacters = castRequirements(files, state).filter(c => !c.registered).map(c => c.owner);
+            const fresh = await ledger((now, save) => {
+                allowed(now);
+                now.binding = { ...binding, profileId: input.profileId };
+                now.assets = {};
+                now.characters = {};
+                now.motionSeconds = {};
+                save();
+                return now;
+            });
+            const pendingCharacters = castRequirements(files, fresh).filter(c => !c.registered).map(c => c.owner);
             return { name: binding.name, project: binding.project, bound: true, pendingCharacters };
         }
         const binding = state.binding;
@@ -1005,13 +1062,14 @@ export async function flowSession(raw, drive = runEgo) {
         if (input.action === 'diff')
             return manifest(input, binding, state);
         if (input.action === 'close') {
-            const job = state.jobs[input.requestId];
-            check(job && job.episode === episode && job.planId === input.planId && active(job), 'not_pending');
-            // Discard the local claim only. Keep the full quote and attempt forever.
-            job.phase = 'closed';
-            delete job.signedPlan;
-            save();
-            return { ...publicJob(job), remoteCancel: false };
+            return await ledger((now, save) => {
+                const job = now.jobs[input.requestId];
+                check(job && job.episode === episode && job.planId === input.planId && active(job), 'not_pending');
+                // Discard the local claim only. Keep the full quote and attempt forever.
+                settle(now, job, 'closed');
+                save();
+                return { ...publicJob(job), remoteCancel: false };
+            });
         }
         const call = async (action, body = {}, manifest) => {
             const job = { ...body, action, binding, stop };
@@ -1036,20 +1094,26 @@ export async function flowSession(raw, drive = runEgo) {
             const target = voiceRoster(files, win, required, binding).find(v => v.owner === input.owner);
             check(target && target.revision === input.revision, 'voice_revision_changed');
             check(required.every(c => c.registered), 'character_registration_required');
-            check(!occupied && !fs.existsSync(path.join(root, 'batch.guard')) &&
+            check(!occupied && !await isHeld(path.join(root, 'batch-' + input.spaceId), { realpath: false, stale: 240000, lockfilePath: path.join(root, 'batch-' + input.spaceId + '.guard') }) &&
                 !jobs.some(j => j.phase === 'draft' && j.source.spaceId === input.spaceId && j.proof.expiresAt > Date.now()), 'voice_space_busy');
-            if (input.voice.operation !== 'inspect')
-                check(!pending.some(j => j.episode === episode ||
-                    j.speakers?.includes(input.owner) || j.source.voiceDirections?.some(v => v.speaker === input.owner)), 'voice_pending_request');
+            const { voice, owner } = input;
+            // A signed request keeps its own plan, so new local pins cannot strand its result. An older one is
+            // rebuilt from this owner's files. Flow may read a character's voice until the render ends, so do not
+            // swap the link under one that is still rendering.
+            if (voice.operation !== 'inspect')
+                check(!pending.some(j => j.signedPlan
+                    ? voice.operation !== 'sync' && ['dispatching', 'processing'].includes(j.phase) && j.signedPlan.plan.voiceLinks.some(v => v.owner === owner &&
+                        v.characterId === target.characterId && (voice.operation === 'create' || v.id !== voice.flowAudioId))
+                    : j.speakers?.includes(owner) || j.source.voiceDirections?.some(v => v.speaker === owner)), 'voice_pending_request');
             return await syncFlowVoice(files, binding, target, input.voice, root, body => call('voice', body));
         }
         if (input.action === 'character') {
-            check(!occupied && !pending.some(j => j.episode === episode), 'pending_request');
+            check(!occupied && !pending.some(j => j.episode === episode && !j.signedPlan), 'pending_request');
             const sheets = sheetPlan(files, state);
             check(input.manifest === sheets.manifest, 'manifest_changed');
             const face = sheets.items.find(i => i.sha256 === input.face && i.uses.some(u => u.role === 'face' && u.owner === input.owner));
             check(face?.id && uuid.safeParse(face.id).success, 'character_face_required');
-            const links = state.characters ??= {};
+            const links = state.characters ?? {};
             // Keep the original portrait key for upgrades. A new body revision needs its own name.
             const portrait = routingHash({ owner: input.owner, face: input.face });
             const original = links[portrait];
@@ -1068,11 +1132,15 @@ export async function flowSession(raw, drive = runEgo) {
                 item: { name: face.name, id: face.id }, body: body && { name: body.name, id: body.id },
                 expected: expected && { id: expected.id, key: expected.key, ...(expected.bodyKey ? { bodyKey: expected.bodyKey } : {}) } }));
             check(Boolean(value.bodyKey) === Boolean(body) && value.bodyKey !== value.key &&
-                (!expected || expected.id === value.id && expected.key === value.key && (!expected.bodyKey || expected.bodyKey === value.bodyKey)) &&
-                !Object.entries(links).some(([k, c]) => k !== linkKey && c.id === value.id), 'character_changed');
-            links[linkKey] = { ...value, ...(turnaround ? { turnaround } : {}), face: input.face, owner: input.owner, name: input.name };
-            save();
-            return links[linkKey];
+                (!expected || expected.id === value.id && expected.key === value.key && (!expected.bodyKey || expected.bodyKey === value.bodyKey)), 'character_changed');
+            return await ledger((now, save) => {
+                bound(now);
+                const links = now.characters ??= {};
+                check(!Object.entries(links).some(([k, c]) => k !== linkKey && c.id === value.id), 'character_changed');
+                links[linkKey] = { ...value, ...(turnaround ? { turnaround } : {}), face: input.face, owner: input.owner, name: input.name };
+                save();
+                return links[linkKey];
+            });
         }
         if (input.action === 'balance')
             return z.object({ credits: z.number().int().safe().nonnegative() }).strict().parse(await call('balance'));
@@ -1099,42 +1167,48 @@ export async function flowSession(raw, drive = runEgo) {
                 check(new Set(input.images).size === input.images.length && input.images.every(id => plan.items.some(i => i.sha256 === id)), 'asset_scope');
                 const stageDir = directory(root, 'staging');
                 const outcomes = [];
-                for (const item of plan.items.filter(i => input.images.includes(i.sha256))) {
-                    check(!fs.existsSync(stop), 'stopped');
-                    const local = files.locate(item.path, files.channel);
-                    const bytes = fs.readFileSync(local);
-                    check(sha(bytes) === item.sha256, 'image_changed');
-                    const target = path.join(stageDir, item.name);
-                    if (!fs.existsSync(target))
-                        fs.writeFileSync(target, bytes, { flag: 'wx', mode: 0o600 });
-                    check(fs.lstatSync(target).isFile() && sha(fs.readFileSync(target)) === item.sha256, 'staging_changed');
-                    try {
-                        const motion = item.uses.some(u => u.role === 'motion');
-                        const media = await inspectMedia(target, motion ? 'Flow motion' : 'Flow image', true);
-                        const [picture] = media.streams;
-                        if (motion) {
-                            const video = completeVideo(media, 'Flow motion');
-                            check(media.streams.length === 1 && video.codec_name === 'h264' && !input.sheets &&
-                                Math.abs(Number(video.duration) - input.seconds) < 0.05 && Math.abs(Number(media.format.duration) - input.seconds) < 0.05, 'motion_invalid');
+                // Upload one picture at a time in the project. Two editors sending the same sheet would leave a duplicate tile.
+                for (const item of plan.items.filter(i => input.images.includes(i.sha256)))
+                    await holding(root, 'assets', async () => {
+                        check(!fs.existsSync(stop), 'stopped');
+                        const known = read().assets[item.sha256];
+                        const local = files.locate(item.path, files.channel);
+                        const bytes = fs.readFileSync(local);
+                        check(sha(bytes) === item.sha256, 'image_changed');
+                        const target = path.join(stageDir, item.name);
+                        if (!fs.existsSync(target))
+                            fs.writeFileSync(target, bytes, { flag: 'wx', mode: 0o600 });
+                        check(fs.lstatSync(target).isFile() && sha(fs.readFileSync(target)) === item.sha256, 'staging_changed');
+                        try {
+                            const motion = item.uses.some(u => u.role === 'motion');
+                            const media = await inspectMedia(target, motion ? 'Flow motion' : 'Flow image', true);
+                            const [picture] = media.streams;
+                            if (motion) {
+                                const video = completeVideo(media, 'Flow motion');
+                                check(media.streams.length === 1 && video.codec_name === 'h264' && !input.sheets &&
+                                    Math.abs(Number(video.duration) - input.seconds) < 0.05 && Math.abs(Number(media.format.duration) - input.seconds) < 0.05, 'motion_invalid');
+                            }
+                            else
+                                check(media.streams.length === 1 && picture?.codec_type === 'video' && picture.width && picture.height &&
+                                    ['mjpeg', 'png', 'webp'].includes(picture.codec_name) && Number(picture.nb_read_frames) === 1, 'image_invalid');
+                            const { items } = z.object({ items: z.array(z.object({ id: uuid, sha256: z.literal(item.sha256), uploaded: z.boolean() })).length(1) })
+                                .parse(await call('sync', { rights: true, ...(!input.sheets && plan.evidenceGuard ? { evidenceGuard: plan.evidenceGuard } : {}), items: [{ name: item.name, id: known, sha256: item.sha256, file: target, pair: input.pair?.[item.sha256] }] }, plan.manifest));
+                            const paired = input.pair?.[item.sha256];
+                            await ledger((now, save) => {
+                                bound(now);
+                                check((!known || items[0].id === known) && (!paired || items[0].id === paired) &&
+                                    !Object.entries(now.assets).some(([digest, id]) => digest !== item.sha256 && id === items[0].id), 'remote_media_changed');
+                                if (motion)
+                                    (now.motionSeconds ??= {})[item.sha256] = input.seconds;
+                                now.assets[item.sha256] = items[0].id;
+                                save();
+                            });
+                            outcomes.push(items[0]);
                         }
-                        else
-                            check(media.streams.length === 1 && picture?.codec_type === 'video' && picture.width && picture.height &&
-                                ['mjpeg', 'png', 'webp'].includes(picture.codec_name) && Number(picture.nb_read_frames) === 1, 'image_invalid');
-                        const { items } = z.object({ items: z.array(z.object({ id: uuid, sha256: z.literal(item.sha256), uploaded: z.boolean() })).length(1) })
-                            .parse(await call('sync', { rights: true, ...(!input.sheets && plan.evidenceGuard ? { evidenceGuard: plan.evidenceGuard } : {}), items: [{ name: item.name, id: item.id, sha256: item.sha256, file: target, pair: input.pair?.[item.sha256] }] }, plan.manifest));
-                        const paired = input.pair?.[item.sha256];
-                        check((!item.id || items[0].id === item.id) && (!paired || items[0].id === paired) &&
-                            !Object.entries(state.assets).some(([digest, id]) => digest !== item.sha256 && id === items[0].id), 'remote_media_changed');
-                        if (motion)
-                            (state.motionSeconds ??= {})[item.sha256] = input.seconds;
-                        state.assets[item.sha256] = items[0].id;
-                        save();
-                        outcomes.push(items[0]);
-                    }
-                    finally {
-                        fs.rmSync(target, { force: true });
-                    }
-                }
+                        finally {
+                            fs.rmSync(target, { force: true });
+                        }
+                    });
                 return { items: outcomes };
             }
             const plan = manifest(input, binding, state);
@@ -1154,8 +1228,14 @@ export async function flowSession(raw, drive = runEgo) {
             const draft = { episode, requestId: input.requestId, manifest: plan.manifest, planSha256: routingHash(signedPlan), bindingHash: routingHash(binding), attempt, resultKey: resultKey(plan),
                 ...(plan.voiceLinks.length ? { speakers: plan.voiceLinks.map(v => v.owner) } : {}),
                 source: input, proof: { ...proof, expiresAt: now + 15 * 60000 }, createdAt: new Date(now).toISOString() };
-            const job = state.jobs[input.requestId] = { ...draft, signedPlan, phase: 'draft', planId: routingHash(draft) };
-            save();
+            const job = { ...draft, signedPlan, phase: 'draft', planId: routingHash(draft) };
+            await ledger((now, save) => {
+                bound(now);
+                check(!now.jobs[input.requestId], 'request_id_used');
+                check(!claims(now, episode).overlaps(plan), 'pending_request');
+                now.jobs[input.requestId] = job;
+                save();
+            });
             return { ...publicJob(job), settings: plan.settings, characters: plan.characters, prompt: plan.prompt, refs: plan.refs };
         }
         const job = state.jobs[input.requestId];
@@ -1178,7 +1258,8 @@ export async function flowSession(raw, drive = runEgo) {
         const requiredCharacters = input.action === 'generate'
             ? [...new Set(plan.registrations.filter(r => r.role === 'face' && r.characterName).map(r => r.characterName))]
             : [];
-        const payload = { ...plan.settings, sharedGrid: true, items: plan.items, characters: plan.characters, voiceLinks: plan.voiceLinks, prompt: plan.prompt, approved: job.proof, resultId: job.resultId,
+        const payload = { ...plan.settings, sharedGrid: true, items: plan.items, characters: plan.characters, voiceLinks: plan.voiceLinks, prompt: plan.prompt,
+            approved: { ...job.proof, before: state.galleries?.[job.requestId] ?? job.proof.before }, resultId: job.resultId,
             ...(requiredCharacters.length ? { requiredCharacters } : {}),
             ...(input.action === 'generate' && plan.evidenceGuard ? { evidenceGuard: plan.evidenceGuard } : {}) };
         if (input.action === 'download') {
@@ -1198,24 +1279,32 @@ export async function flowSession(raw, drive = runEgo) {
                     atomicJson(target + '.download.json', { id: job.resultId, planId: job.planId, sha256: digest });
                     fs.linkSync(incoming, target);
                 }
-                await registerFlowTake(job, plan, files, target);
+                const output = await registerFlowTake(job, plan, files, target, root);
+                return await ledger((now, save) => {
+                    const done = now.jobs[job.requestId];
+                    done.output = output;
+                    settle(now, done, 'completed');
+                    save();
+                    return publicJob(done);
+                });
             }
             finally {
                 fs.rmSync(incoming, { force: true });
             }
-            job.phase = 'completed';
-            delete job.signedPlan;
-            save();
-            return publicJob(job);
         }
         if (input.action === 'generate') {
             check(job.phase === 'draft' && job.planId === input.planId && !occupied && !overlaps(plan), 'already_dispatched');
             verifyPlan(plan, job.source);
             check(!job.resultKey || job.resultKey === resultKey(plan), 'manifest_changed');
             check(Date.now() < job.proof.expiresAt, 'approval_expired');
-            check(job.proof.credits <= input.maxCredits && spent + job.proof.credits <= input.maxTotalCredits, 'budget_exceeded');
+            check(job.proof.credits <= input.maxCredits, 'budget_exceeded');
             const { SCENE_VIDEO_ATTEMPT_LIMIT } = createRequire(import.meta.url)('../../skills/storyboard/references/production-mode.js');
-            videoTransaction(episode, state => {
+            // Claim the shot, the editor and the credits in one reading of the ledger, before the browser can click.
+            await ledger((now, save) => videoTransaction(episode, state => {
+                const claim = claims(now, episode, input.spaceId), jobs = claim.jobs, job = now.jobs[input.requestId];
+                bound(now);
+                check(job.phase === 'draft' && job.planId === input.planId && !claim.occupied && !claim.overlaps(plan), 'already_dispatched');
+                check(claim.spent + job.proof.credits <= input.maxTotalCredits, 'budget_exceeded');
                 check(!state.jobs[job.requestId], 'request_conflict');
                 const prior = Object.values(state.jobs).map(row => {
                     check(hex.safeParse(row.planId).success, 'prior_plan_invalid');
@@ -1230,39 +1319,59 @@ export async function flowSession(raw, drive = runEgo) {
                 // Publish the reservation before a gateway or retake can acquire the episode lock.
                 job.phase = 'dispatching';
                 save();
-            }, 'defer');
+            }, 'defer'));
         }
         else
             check(active(job), 'no_submission');
         try {
             const response = result.parse(await call(input.action, { ...payload, ...(input.action === 'generate' ? { maxCredits: input.maxCredits } : {}) }, plan.manifest));
-            if (response.state === 'not_sent' && input.action === 'generate') {
-                job.phase = 'not_sent';
-                job.reason = response.reason;
-                delete job.signedPlan;
-            }
-            else if (response.state === 'candidate' && response.id && response.promptMatches && (!job.resultId || response.id === job.resultId)) {
-                check(!jobs.some(other => other !== job && other.resultId === response.id), 'duplicate_result');
-                job.resultId = response.id;
-                job.phase = 'candidate';
-                delete job.reason;
-            }
-            else {
-                job.phase = response.state === 'processing' ? 'processing' : 'unknown';
-                job.reason = response.reason;
-            }
-            save();
-            return { ...publicJob(job), progress: response.progress };
+            return await ledger((now, save) => {
+                const job = now.jobs[input.requestId];
+                // Another call collected or closed it while this one was looking.
+                if (!active(job))
+                    return publicJob(job);
+                if (input.action === 'generate' && response.before)
+                    (now.galleries ??= {})[job.requestId] = response.before;
+                if (response.state === 'not_sent' && input.action === 'generate') {
+                    job.reason = response.reason;
+                    settle(now, job, 'not_sent');
+                }
+                else if (response.state === 'candidate' && response.id && response.promptMatches && (!job.resultId || response.id === job.resultId)) {
+                    check(!Object.values(now.jobs).some(other => other !== job && other.resultId === response.id), 'duplicate_result');
+                    job.resultId = response.id;
+                    job.phase = 'candidate';
+                    delete job.reason;
+                }
+                else {
+                    job.phase = response.state === 'processing' ? 'processing' : 'unknown';
+                    job.reason = response.reason;
+                }
+                save();
+                return { ...publicJob(job), progress: response.progress };
+            });
         }
         catch (error) {
-            job.phase = 'unknown';
-            save();
+            await ledger((now, save) => {
+                const job = now.jobs[input.requestId];
+                if (active(job)) {
+                    job.phase = 'unknown';
+                    save();
+                }
+            });
             throw error;
         }
-    }
-    finally {
-        await release();
-    }
+    };
+    // Reading never waits for a browser. Changes to shared characters and voices go one at a time.
+    if (['status', 'resume', 'diff'].includes(input.action))
+        return work();
+    const space = 'spaceId' in input ? input.spaceId : 'requestId' in input && input.requestId ? read().jobs[input.requestId]?.source.spaceId : undefined;
+    const shared = ['create', 'bind', 'replace', 'character'].includes(input.action) || input.action === 'voice' && input.voice.operation !== 'inspect';
+    return holding(root, 'space-' + (space ?? 0), () => shared ? holding(root, 'assets', work) : work());
+}
+function settle(state, job, phase) {
+    job.phase = phase;
+    delete job.signedPlan;
+    delete state.galleries?.[job.requestId];
 }
 async function verifyMedia(plan, target) {
     const media = await inspectMedia(target, 'Google Flow', true);
@@ -1277,7 +1386,7 @@ async function verifyMedia(plan, target) {
         Number(audio.nb_read_frames) > 0 && Math.abs(Number(audio.duration) - duration) < .15, 'stream_invalid');
     return { duration, width, height };
 }
-async function registerFlowTake(job, plan, files, target) {
+async function registerFlowTake(job, plan, files, target, root) {
     const { episode, requestId, resultId } = job;
     check(resultId && fs.lstatSync(target).isFile(), 'media_missing');
     const checksum = sha(fs.readFileSync(target));
@@ -1320,7 +1429,8 @@ async function registerFlowTake(job, plan, files, target) {
     const id = routingHash(body);
     const store = directory(episode, '.work', 'video-routing', 'plans');
     const receipt = { ...body.flow, planId: id, requestId, videoPath: target, duration, width, height };
-    videoTransaction(episode, state => {
+    // The episode's own ledger refuses a second writer at once, so queue finished takes behind the channel ledger.
+    await holding(root, 'session', () => videoTransaction(episode, state => {
         const earlier = state.jobs[requestId];
         check(!earlier || earlier.planId === id && earlier.status === 'completed', 'request_conflict');
         check(!Object.values(state.jobs).some(j => j.tool === tool && j.providerId === resultId && j.requestId !== requestId), 'duplicate_result');
@@ -1329,6 +1439,6 @@ async function registerFlowTake(job, plan, files, target) {
         const now = new Date().toISOString();
         state.jobs[requestId] = { tool, planId: id, requestId, providerId: resultId, shotId: plan.shotIds[0],
             status: 'completed', updatedAt: now, startedAt: job.createdAt, finishedAt: now, reserveUsd: 0, result: receipt };
-    });
-    job.output = { file: target, sha256: checksum, duration, width, height, selectionPlanId: id };
+    }));
+    return { file: target, sha256: checksum, duration, width, height, selectionPlanId: id };
 }

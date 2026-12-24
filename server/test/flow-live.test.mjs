@@ -46,6 +46,15 @@ test('observation can see progress without a video ID but never guesses between 
   for(const changes of [{name:'Other'},{account:'changed@example.invalid'},{project:randomUUID()}])
     await assert.rejects(invoke([pending,input],changes),/binding_changed/);
   await assert.rejects(invoke([],{origin:'https://flow.google.com.invalid'}),/project_unverified/);
+  // A neighbour was rendering at the click. Its failed or finished tile never stands in for this request.
+  const hidden=createHash('sha256').update('pending/').digest('hex');
+  Object.assign(job,{sharedGrid:true,approved:{before:[hidden,original]}});
+  const failed={...video,type:'failed',name:'Neighbour'};
+  assert.deepEqual(await invoke([pending,failed,input]),{state:'processing'});
+  assert.deepEqual(await invoke([pending,pending,input]),{state:'processing'});
+  assert.deepEqual(await invoke([failed,input]),{state:'unknown'}); // it failed in the neighbour's own row
+  assert.deepEqual(await invoke([{...failed,name:'Mine'},failed,input]),{state:'unknown',reason:'flow_rejected_check_refund'});
+  assert.deepEqual(await invoke([pending,failed]),{state:'unknown'}); // an earlier tile is missing
 });
 
 test('a missing, ambiguous or insufficient account balance cannot send a request or open a purchase',async t=>{
@@ -123,7 +132,7 @@ test('an opaque motion thumbnail requires the original media ID on the bound edi
     await assert.rejects(run(change),/motion_unverified/);
 });
 
-test('conditional activation rejects stale text, changed price, gallery and lost focus before a single click', async t=>{
+test('conditional activation rejects stale text, changed price and lost focus before a single click', async t=>{
   const {editorBoundary}=await import('../../skills/generate-cut-videos/references/flow-live.mjs');
   const button={click(){clicks++;}};
   const account={ariaLabel:'Google (user@example.invalid)',getClientRects:()=>[1]};
@@ -146,7 +155,8 @@ test('conditional activation rejects stale text, changed price, gallery and lost
   text='Changed';assert.equal(editorBoundary(guard),false);
   text='Reviewed';assert.equal(editorBoundary({...guard,credits:41}),false);
   focused=false;assert.equal(editorBoundary(guard),false);
-  focused=true;tiles=[{ariaLabel:'extra',querySelector:()=>null}];assert.equal(editorBoundary(guard),false);
+  focused=true;tiles=[{ariaLabel:'extra',querySelector:()=>null}]; // a neighbour's new tile changes nothing here
+  assert.equal(editorBoundary({...guard,revision:null}),guard.revision);
   tiles=[];
   tags=[{innerText:'Reviewed',classList:{contains:()=>false},dataset:{entityId:'other',mentionId:'other',referenceType:'entity'}}];
   assert.equal(editorBoundary(guard),false);
@@ -240,6 +250,17 @@ test('shared galleries exclude earlier videos and concurrent uploads and reject 
   const rows=[video('first'),{type:'image',id:'upload'},video('other'),video('old')];
   assert.deepEqual(sharedCandidates(before,rows),[0,2]);
   assert.equal(sharedCandidates(before,rows.slice(0,-1)),null);
+  // New tiles push the last rows out of the page. Rows below the earlier tiles are older takes.
+  const long=['a','b','c','d'], pending=createHash('sha256').update('pending/').digest('hex');
+  assert.deepEqual(sharedCandidates(long,[video('mine'),video('a'),video('b'),video('c')]),[0]);
+  // A retake can carry the title of an earlier take, and a neighbour finishes in its own row.
+  assert.deepEqual(sharedCandidates(long,[video('a'),video('a'),video('b'),video('c')]),[0]);
+  assert.deepEqual(sharedCandidates([pending,...long],[video('mine'),video('neighbour'),video('a'),video('b'),video('c')]),[0]);
+  assert.deepEqual(sharedCandidates(long,[video('a'),video('mine'),video('b'),video('c')]),[1]);
+  assert.deepEqual(sharedCandidates(long,[video('mine'),video('a'),video('b'),video('c'),video('d'),video('older')]),[0]);
+  assert.equal(sharedCandidates(long,[video('mine'),video('a'),video('c'),video('d')]),null);
+  assert.equal(sharedCandidates(long,[video('mine'),video('b'),video('a')]),null);
+  assert.equal(sharedCandidates(long,[video('d'),video('a'),video('b')]),null);
   assert.equal(sharedCandidates(before,[video('old'),...rows]),null);
 });
 
@@ -258,7 +279,7 @@ test('revoking a camera review during browser preparation stops generation with 
   const options = { chosen: [['동영상'], ['프레임'], ['16:9'], ['720p'], ['x1']], model: 'Omni 1.2 Flash', credits: 12, seconds: 4, summary: '4초' };
   const tiles = [{ name: 'sf-0123456789abcdef01234567.png', id: mediaId, type: 'image', progress: null }];
   const readback = createHash('sha256').update(JSON.stringify({
-    quote: options, draft: draftState, before: [mediaId],
+    quote: options, draft: draftState,
   })).digest('hex');
 
   const clicks = [];

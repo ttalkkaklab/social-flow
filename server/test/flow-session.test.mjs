@@ -442,6 +442,7 @@ test('concurrent calls share one reservation and omitting the only shot ID never
     }
     const results=await Promise.allSettled(Array.from({length:8},()=>call('generate',approve)));
     assert.equal(results.filter(r=>r.status==='fulfilled').length,1);
+    for(const {reason} of results.filter(r=>r.status==='rejected'))assert.match(reason.message,/already_dispatched/);
     assert.equal(calls.filter(a=>a==='generate').length,i);
     await call('close',{requestId:id,planId,confirmFullCharge:true});
   }
@@ -1091,6 +1092,90 @@ test('separate Flow episodes can render concurrently without sharing a page, bud
   assert.equal((await call('status')).creditsCommitted,24);
 });
 
+// Two editors reach the same browser step together, so neither may be waiting for the other's.
+const together=(drive,options,actions)=>{
+  const waiting=new Map();
+  return async(space,profile,job)=>{
+    if(actions.includes(job.action))await new Promise((resolve,reject)=>{
+      const other=waiting.get(job.action);
+      if(other) {waiting.delete(job.action);other();resolve();return;}
+      const late=setTimeout(()=>reject(new Error(job.action+' ran alone')),5000);
+      waiting.set(job.action,()=>{clearTimeout(late);resolve();});
+    });
+    options.space=space;
+    return drive(space,profile,job);
+  };
+};
+
+test('two editors at the same browser step both keep their ledger rows and share one credit cap',async t=>{
+  const {call,drive,episode,shot,write,sync,draft,options}=await fixture(t);
+  const second=join(episode,'..','second'),original=shot.videoDirection.prompt;
+  shot.videoDirection.prompt='Hold still in blue light. No voices. Lapping water.';
+  write();
+  fs.cpSync(episode,second,{recursive:true});
+  shot.videoDirection.prompt=original;
+  write();
+  await call('sync',sync);
+  const paired=together(drive,options,['draft']);
+  const editor=(root,requestId,space)=>(action,body)=>flowSession({requestId,spaceId:space,...body,episode:root,action},paired);
+  const a=editor(episode,'flow-a',spaceId),b=editor(second,'flow-b',spaceId+1);
+  const other=await flowSession({...scope,episode:second,action:'diff'},drive);
+  const [first,next]=await Promise.all([a('draft',{...draft,requestId:'flow-a'}),
+    b('draft',{...draft,requestId:'flow-b',spaceId:spaceId+1,manifest:other.manifest})]);
+  const send={confirmCharge:true,confirmDirect:true,maxCredits:12,maxTotalCredits:12};
+  const sent=await Promise.allSettled([a('generate',{...send,planId:first.planId}),b('generate',{...send,planId:next.planId})]);
+  assert.deepEqual(sent.map(r=>r.status).sort(),['fulfilled','rejected']);
+  assert.match(sent.find(r=>r.status==='rejected').reason.message,/budget_exceeded/);
+  const {jobs}=JSON.parse(fs.readFileSync(join(episode,'../../.work/google-flow/session.json'),'utf8'));
+  assert.deepEqual(Object.values(jobs).map(j=>j.phase).sort(),['draft','processing']);
+});
+
+test('a batch renders in two editors at once, uploads one picture at a time and keeps each request in its own editor',async t=>{
+  const {episode,call,drive,board,shot,writeOnly,review,options}=await fixture(t);
+  const blue={prompt:'Hold still in blue light. No voices. Lapping water.'},cut={kind:'setup_cut',reason:'Read the water from another side.',keepCutReason:'The new side hides the first boat.'};
+  const later=(id,beatKey,changes)=>{
+    const next={...structuredClone(shot),id,boundaryBefore:cut,...changes};
+    next.moments=next.moments.map(({id,visible,pictureNeed})=>({id,beatKey,visible:'On the '+beatKey+': '+visible,pictureNeed}));
+    const beats=board.STRUCTURE.scenes[0].pictureBeats;
+    beats.push({...beats[0],key:beatKey,opening:next.moments[0].visible});
+    return withMomentGuides(next);
+  };
+  board.SCENES.push(later('s0002','shore',{videoDirection:blue}),later('s0003','bay'));
+  for(const card of board.SCENES)card.shot.directedFor=card.shot.intentKey=intentKey(card,board.STRUCTURE.scenes[0]);
+  writeOnly();
+  review();
+  const entries=[];
+  for(const part of ['s0001','s0002','s0003']) {
+    const plan=await call('diff',{...scope,part});
+    assert.deepEqual(plan.blockers,[]);
+    entries.push({...scope,part,requestId:'flow-'+part,manifest:plan.manifest,maxCredits:12});
+  }
+  let uploading=0,finished=false;
+  const ids=new Map(),homes=new Map(),spaces=new Set(),paired=together(drive,options,['generate']);
+  const alone=async(space,profile,job)=>{options.space=space;return drive(space,profile,job);};
+  const editor=async(space,profile,job)=>{
+    if(job.action==='sync')assert.equal(++uploading,1);
+    try {
+      if(job.action==='generate') {spaces.add(space);ids.set(job.prompt,randomUUID());homes.set(job.prompt,space);}
+      if(job.action==='observe')assert.equal(homes.get(job.prompt),space);
+      if(job.action==='observe')return {state:'candidate',id:ids.get(job.prompt),promptMatches:true};
+      const value=await (finished?alone:paired)(space,profile,job);
+      return job.action==='download' ? {id:job.resultId} : value;
+    } finally {if(job.action==='sync')uploading--;}
+  };
+  const batch={episode,action:'batch',spaceId,parallelSpaceIds:[spaceId+1],entries,rights:true,confirmDirect:true,confirmCharge:true,maxTotalCredits:36};
+  const run=()=>flowSession(batch,editor);
+  const paused=await run();
+  assert.deepEqual([paused.pending,...paused.alsoPending].map(j=>[j.requestId,j.phase]).sort(),
+    [['flow-s0001','processing'],['flow-s0002','processing']]);
+  assert.deepEqual(new Set([spaceId,spaceId+1]),spaces);
+  finished=true;
+  const next=await run();
+  assert.deepEqual([next.completed.length,next.pending.requestId,next.alsoPending],[2,'flow-s0003',undefined]);
+  assert.equal((await run()).completed.length,3);
+  assert.equal((await call('status')).creditsCommitted,36);
+});
+
 test('Flow enforces ready camera review on new shot sync, draft, generate and batch while keeping sheet registration and paid recovery intact',async t=>{
   const {episode,dir,call,shot,board,writeOnly,review,prepare,sync,draft,calls,resultId}=await fixture(t);
 
@@ -1213,6 +1298,18 @@ test('a visible speaker uses the active character and refuses stale bindings and
   const diff=await call('diff',settings);
   assert.deepEqual(diff.blockers,[]);
   assert.deepEqual(diff.voiceLinks,[{owner,id:flowAudioId,sha256:audioSha256,name:voiceName,characterId:actor.id,standalone:false}]);
+  // A signed request keeps its own copy, so an unsettled one no longer holds up its speaker.
+  await call('sync',{...settings,spaceId,rights:true,manifest:diff.manifest,images:diff.items.map(i=>i.sha256)});
+  const {planId}=await call('draft',{...settings,...request,rights:true,compositionGuide:true,manifest:diff.manifest});
+  await call('generate',{...request,planId,confirmCharge:true,confirmDirect:true,maxCredits:12,maxTotalCredits:12});
+  options.space=spaceId+1;
+  const relink=async(changes={})=>call('voice',{spaceId:options.space,owner,revision:(await row()).revision,voice:{...voice,...changes}});
+  await relink();
+  await assert.rejects(relink({flowAudioId:randomUUID(),confirmReplace:true}),/voice_pending_request/);
+  const ledger=join(episode,'../../.work/google-flow/session.json'),state=JSON.parse(fs.readFileSync(ledger));
+  delete state.jobs[requestId].signedPlan;
+  fs.writeFileSync(ledger,JSON.stringify(state));
+  await assert.rejects(relink(),/voice_pending_request/);
   const path=join(dir,'flow-voices.json'),pins=JSON.parse(fs.readFileSync(path));
   for(const [key,field,status] of [['characterId',randomUUID(),'variant_changed'],['project',randomUUID(),'stale'],['account','b'.repeat(64),'stale']]){
     fs.writeFileSync(path,JSON.stringify({mina:{...pins.mina,[key]:field}}));
