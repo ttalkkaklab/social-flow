@@ -121,7 +121,9 @@ function readStory({episode, previous}: z.infer<typeof storyRead>) {
   const {episodeCoverage} = load(join(PLUGIN_ROOT,'skills/_shared/episode-authoring/story-promises.js'));
   return {...returnViewing().episode(dir), ...(units && {cutReview:{events:units.map((u:{id:string})=>u.id), findings:cuts.inspectCuts(units)}}), ...(knowledge && {knowledge}), ...(pacing && {pacing}), ...(synopsis.content || detail.content ? {promiseCoverage:episodeCoverage(dir,{synopsis:synopsis.content,scenario:detail.content})} : {}),
     ...plans.readStoryStages(stageFile.content), storyStagesSha256:stageFile.sha256,
-    synopsis, ...(preview ? (preview.presentation ? {synopsisPresentation:preview.presentation} : {synopsisFindings:preview.findings}) : {}), detail, ...(detail.content?.includes('{{dialogue:') ? {renderedDetail:prose} : {}), ...(findings.length ? {dialogueFindings:findings} : {}),
+    synopsis, ...(preview ? (preview.presentation ? {synopsisPresentation:preview.presentation} : {synopsisFindings:preview.findings}) : {}),
+    // The detailed story cites this in scenario-json.synopsisRevision; a writer who did not save the synopsis has no other source for it.
+    ...(preview?.revision ? {synopsisRevision:preview.revision} : {}), detail, ...(detail.content?.includes('{{dialogue:') ? {renderedDetail:prose} : {}), ...(findings.length ? {dialogueFindings:findings} : {}),
     // Sheet speech notes and the previous episode's lines, for the writer and director only.
     ...load(join(PLUGIN_ROOT,'skills/_shared/episode-authoring/cast-context.js')).castContext(dir,{synopsis:synopsis.content,previous}),
     boardSha256:board === null ? null : hash(board)};

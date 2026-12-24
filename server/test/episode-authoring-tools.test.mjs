@@ -228,7 +228,10 @@ async function reviewedSequence(t) {
   await call('story_write',{episode,expectedStoryboardSha256:null,expectedStoryStagesSha256:planned.files[0].afterSha256,
     synopsis:{content:plan.document,expectedSha256:null},
     detail:{content:'---\nversion: scenario-v2\nchannel: c\ntopic: fare\ndirection: D1\n---\n```scenario-json\n'+JSON.stringify(scenario)+'\n```',expectedSha256:null}});
-  assert.equal((await call('story_read',{episode})).synopsisPresentation,plan.presentation);
+  const savedStory = await call('story_read',{episode});
+  assert.equal(savedStory.synopsisPresentation,plan.presentation);
+  // The detailed story cites this revision, so a writer who did not save the synopsis reads it here.
+  assert.equal(savedStory.synopsisRevision,plan.revision);
   const workflow = args => call('production_workflow',{episode,...args});
   const status = async () => (await workflow({action:'status'})).authoringStatus;
   const [review]=ticketCutReview(2);

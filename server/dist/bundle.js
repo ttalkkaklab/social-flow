@@ -139280,6 +139280,8 @@ function readStory({ episode, previous }) {
     storyStagesSha256: stageFile.sha256,
     synopsis,
     ...preview4 ? preview4.presentation ? { synopsisPresentation: preview4.presentation } : { synopsisFindings: preview4.findings } : {},
+    // The detailed story cites this in scenario-json.synopsisRevision; a writer who did not save the synopsis has no other source for it.
+    ...preview4?.revision ? { synopsisRevision: preview4.revision } : {},
     detail,
     ...detail.content?.includes("{{dialogue:") ? { renderedDetail: prose2 } : {},
     ...findings.length ? { dialogueFindings: findings } : {},
