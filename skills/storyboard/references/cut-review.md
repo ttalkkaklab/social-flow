@@ -72,6 +72,30 @@ Then map the account to the source IDs. Challenge even unflagged passages.
 The writer or director repairs the source, then a fresh reader checks the revision.
 Never submit the author's intended emotion as the reader's observation.
 
+## Read the transitions
+
+During a fresh fiction or adaptation read, stop the audience prefix before each consequential change. Hide the outline, intended meaning and later outcome. Ask what each person expects and what they might do next. Preserve that first answer before showing the response. A reader can predict the request and still have no reason to expect acceptance. Ask again when the first person gives way to a group, a completed goal gives way to a different errand, or a scarce resource becomes available again.
+
+Compare the last observable state with the next opening. Which action did the viewer have to invent? Check changes inside a single action as well as across cuts. Rehearse the shorter version and ask what it conceals about elapsed time, physical opportunity or who could hear. Let an intentional mystery stand when the reader can follow the immediate action. An unexpected choice can be convincing. Do not demand an extra line or shot to confirm a natural inference.
+
+On a tracked episode, the host follows these steps for each new full story and storyboard reading.
+
+1. **Map the frozen read.** After the audience pass call `production_workflow` with `action: "status"`, the episode and `authoringStage: "story"` or `"storyboard"`. Keep this full response out of the blind packet. The returned `transitionPacket` gives the current revision, units and adjacent pairs. The story pairs consecutive actions across dialogue. The board pairs consecutive retained narrative shots in playback order. Use `contextOnly` opening and ending notes to locate a concern, then verify what survives. Only `quotes` are eligible evidence.
+2. **Preserve objections first.** For a missing cause or unclear result, including concerns outside the writer's decision list, call `production_workflow` with `action: "record_concerns"`, episode, authoringStage, expectedRevision and a concernRead like the example below. Use any current unit ID, including a dialogue event or the shot containing a disputed gesture. The host supplies the actual reader ID. The tool records the supplied identity and cannot authenticate independent judgment. Keep the independent objection verbatim. Never discard it to match the length of knowledge or understanding.
+3. **Review each pair.** For `complete`, fill `decisionRead.transitions` in packet order. Copy one complete current quote for each endpoint. For an intervening spoken cue use `bridgeQuote` from a unit in `between`. Use `prediction` for the frozen expectation at a risky change. Explain the observation supporting the next action or why an ellipsis is legible. Use `linked` or `ellipsis` for resolved transitions. The tool checks order and exact evidence. The independent reader judges the inference.
+4. **Handle a hold.** A transition marked `missing` or `unclear` needs the two IDs and the original reason even when no supporting quote exists. A completion carrying these findings records them automatically. Both reporting paths return `transitionStatus: "needs_revision"` and reopen the affected handoff. Inspect `openConcerns` and `transitionIssues` in status. Do not advance on a recorded objection.
+5. **Close each open concern for this stage.** Have a fresh reader check the current evidence and supply `decisionRead.resolutions` on completion. Give the issue ID, a current unit ID, one complete quote, a reason and a verdict. Use `repaired` after a revision, `intentional` for a defensible omission or `rebutted` for an objection contradicted by the evidence. A replacement or adjacent unit can provide evidence after a merge. The workflow keeps the original finding and the resolving reader and revision across rewinds. Reuse a prior validated handoff without resubmitting its read. Existing legacy reviews, evidence stories and scoped shot renewals keep their own procedures.
+
+Example concernRead and corresponding transition after repair, shown separately from the full handoff:
+
+```json
+{"readerId":"reader-4","findings":[{"at":"counter","verdict":"unclear","reason":"When did she agree to take everyone's orders?"}]}
+```
+
+```json
+{"from":"bell","to":"counter","fromQuote":"The cook rings the bell.","toQuote":"She nods and takes the next ticket.","prediction":"She might finish her break first.","verdict":"linked","reason":"Her nod answers the cook and she takes responsibility for the queue."}
+```
+
 ## Review one revised shot
 
 For a single shot in a previously approved sequence on a tracked structure-v2
