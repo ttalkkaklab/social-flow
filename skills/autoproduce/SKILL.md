@@ -87,7 +87,7 @@ real adapter limits and approved budget. Canvas and length are separate choices.
 
 An invocation authorizes the requested local work; it does not authorize unbounded paid
 media generation or publication. Reuse existing spending authorization. A storyboard-only
-request stops with the directed board and its Blender animatic. A planning-only benchmark stops with plans even if it tests this automatic route.
+request stops with the directed board and its subtitled Blender film. A planning-only benchmark stops with plans even if it tests this automatic route.
 
 Read the channel profile and [project initialization](../project-init/SKILL.md). Reuse saved
 genre, model, style, ratio, format, voice and SNS targets. Create/snapshot a new episode with
@@ -104,7 +104,10 @@ produce's routing contract, never a direct adapter call.
 Prepare shared identities and export the [character sheets](../channel/references/character-identity.md#prepare-the-shared-sheet-before-episode-authoring)
 before text authoring. Follow [production order](../_shared/production-workflow.md):
 project setup and asset preparation, the story, characters and lines, icon attributes,
-the Blender animatic, shot images, video prompts, then each shot's approved video. Missing authorization blocks generation.
+sets and props in Blender, the subtitled Blender film and its edits, the real looks of outfits, props
+and backgrounds, shot images, video prompts, then each shot's approved video. In an interactive run
+stop for the owner's yes after the film and after the looks. An unattended run checks both itself and
+reports them as not yet seen by the owner. Missing authorization blocks generation.
 `storyboard_sequence` waits for the episode cast in `storyboard/cast.json`, each character with its
 identity and, unless `voiceOnly`, its face, front and back panels; without authorization to make
 a missing panel, report it and stop before the story.
@@ -134,25 +137,26 @@ line that makes it possible into the [scene picture plan](../storyboard/referenc
    (`story_music`), then its icon attributes (`shot_icons`). When writing each scene with
    `storyboard_scene`, choose its medium, viewer purpose and reason in `scenes[].render`. Direct a motion-graphic shot with `shot_icons.shots[].motionGraphic`. Resolve `storyboard_read.sceneRenderFindings` at handoff. Set its required `exitTransition` once after the final generation part. Within each take write any model cut cue on the incoming shot (`storyboard_shot.transitionCue`). Choose from the [ten scene exits](../storyboard/references/scenes-schema.md#scene-exits-and-cuts-within-a-take) by the outgoing action and the next opening picture and sound. Direct a part join on the incoming part. Read `storyboard_read(level:"direction").sceneExits` and resolve `sceneExitFindings` before marking the board complete. Then give its `audienceSound` decision (`use` or `none`) and reason. Revisit it
    after the lines and music. Read `storyboard_read.audienceSpotting` and plan the selected
-   cues with `storyboard_apply.audienceEffects`. Prepare props and backgrounds with their images,
+   cues with `storyboard_apply.audienceEffects`. Register props and backgrounds and build them in Blender,
    after searching for and inspecting real pictures of each recognizable prop and background fixture, including signs and posted documents ([prop research](../storyboard/references/prop-research.md)).
    Record the cliché decision with `story_cliche` after the first `storyboard_sequence`. On a
    drama, comedy or romance episode make the pass yourself and record the uses or `none`.
    On any other type an unattended run has no user to pick: record the candidates with
    `offered: true`, apply none and list them in the run report
    ([cliché use](../storyboard/references/cliche-use.md#6-recommend-then-apply-what-the-user-picks)).
-   Once shot actions and timing exist, run `story_opening_review` on the completed text
+   Once the Blender film and the real looks are settled, run `story_opening_review` on the
    board, even if the synopsis passed. Reserve only the remaining shared revisions.
    Include an exhausted or incomplete review with the best available board and continue
    within the run's existing authorization.
-2. Complete the new scene’s picture beats with `storyboard_shot.completeScene`. Before generating media, read `storyboard_read.scenarioContinuity` and `pictureCoverage`. For each missing link, place its action or words in the right scene and bind the shot that delivers it. Run [compose-blender](../compose-blender/SKILL.md) as soon as the scene has its directed shots. Inspect the local animatic before any shot image. Invoke [generate-cut-images](../generate-cut-images/SKILL.md) to attach each picture shot's image and the chosen scene endpoints with `shot_image`.
+2. Complete the new scene’s picture beats with `storyboard_shot.completeScene`. Before generating media, read `storyboard_read.scenarioContinuity` and `pictureCoverage`. For each missing link, place its action or words in the right scene and bind the shot that delivers it. Run [compose-blender](../compose-blender/SKILL.md) as soon as the scene has its directed shots. Inspect the local film before any shot image. Invoke [generate-cut-images](../generate-cut-images/SKILL.md) to attach each picture shot's image and the chosen scene endpoints with `shot_image`.
 3. Invoke [generate-cut-videos](../generate-cut-videos/SKILL.md): one `video_plan` per generation call, with the `sceneNo` and `part` that `prompt_read` returns. On a shot-video board that is each generated shot, or an applied camera pair once; on a `scene_or_part` board it is each scene or part, with its `storyboard_scene.videoDirection`. Execute each approved plan once and reuse the original request ID to recover a pending job.
 
 [review-context](../review-context/SKILL.md), [review-camera](../review-camera/SKILL.md),
 [review-cut-images](../review-cut-images/SKILL.md)
-and [review-cut-videos](../review-cut-videos/SKILL.md) run only when the user asks. For a
-supplied existing episode, regenerate it in this order; preserve its story when the user
-asks to. Enforce real spending/attempt limits. The coordinator never writes a reviewer's verdict.
+and [review-cut-videos](../review-cut-videos/SKILL.md) run only when the user asks. The board's
+`cutReview` and each scene's `scene_camera_review` are required after step 6. For a
+supplied existing episode, continue in the order it was started in. Use this order when the user
+asks for it, and preserve its story when they ask to. Enforce real spending/attempt limits. The coordinator never writes a reviewer's verdict.
 
 After the videos, join the takes with [join-cut-videos](../join-cut-videos/SKILL.md), then use produce
 for assembly, music, requested platform copy and final delivery verification. Place the planned cues on the actual reactions. [Audience cue placement](../produce/references/video-sound.md#audience-effects)
@@ -161,7 +165,8 @@ Publishing remains a separate authorization. Preserve actual costs and failed re
 
 ## Reviews and explicit improvement loops
 
-The three-second opening review runs on both completed authoring stages. Other independent
+The three-second opening review runs on the synopsis and again on the settled board. The board's
+`cutReview` and each scene's `scene_camera_review` run before the first prompt. Other independent
 storyboard and media reviews run when the user asks. Do not manufacture
 scores, freeze stamps or media reviews. Do not invent a passing result to fill a growth queue. Readability, usable files, supported payloads, finite execution timing, concurrency,
 spending and publication authority remain real requirements.

@@ -5,7 +5,7 @@
 ## Contents
 
 - [Scene sound and audience effects (user directive, 2026-11-21)](#scene-sound-and-audience-effects-user-directive-2026-11-21)
-- [Production order (owner directive, 2026-10-19; checks removed 2026-10-31; cast gate 2026-11-01)](#production-order-owner-directive-2026-10-19-checks-removed-2026-10-31-cast-gate-2026-11-01)
+- [Production order (owner directive, 2026-10-19; checks removed 2026-10-31; cast gate 2026-11-01; Blender film first 2026-12-24)](#production-order-owner-directive-2026-10-19-checks-removed-2026-10-31-cast-gate-2026-11-01-blender-film-first-2026-12-24)
 - [Checks removed for speed (user directive, 2026-10-31)](#checks-removed-for-speed-user-directive-2026-10-31)
 - [Guided automation (owner directive, 2026-10-16)](#guided-automation-owner-directive-2026-10-16)
 - [Style ban — report-style stative verbs (user directive, 2026-08-12)](#style-ban-report-style-stative-verbs-user-directive-2026-08-12)
@@ -28,11 +28,21 @@ Generate and mix separate effects only for a planned audience cue
 The builder skips untagged scene effects and uses only the music-off flags from
 legacy `sfx.tsv`. See [Model-aware effects](../../skills/produce/references/video-sound.md).
 
-## Production order (owner directive, 2026-10-19; checks removed 2026-10-31; cast gate 2026-11-01)
+## Production order (owner directive, 2026-10-19; checks removed 2026-10-31; cast gate 2026-11-01; Blender film first 2026-12-24)
 
-Project setup must be ready before any episode authoring. Then characters (text + images),
-the story and its shots, their Blender animatic, props (text + images), backgrounds (text + images), the shots'
-images, and finally video, in that order. Explicit text-only requests stop at text, but the
+Project setup must be ready before any episode authoring. A new episode then runs in this order:
+
+1. The cast, then the story.
+2. The storyboard.
+3. Sets and props built in Blender at the highest quality.
+4. A Blender film with subtitles in the owner's language. Mannequins and grey sets are enough here.
+5. Edits to the board while watching the film.
+6. Photoreal checks of outfits, props and backgrounds.
+7. Shot images and video.
+
+The owner says yes twice, to the film (5) and to the looks (6). The storyboard, opening and camera
+reviews of the board run once after step 6, after a new story read if the edits changed the story. An unattended run skips the two questions, keeps the reviews
+and reports both checks as not yet seen by the owner. Episodes started earlier keep their order. Explicit text-only requests stop at text, but the
 episode cast comes first even then: `story_sequence` refuses to start a board inside an episode,
 and `story_scene`/`story_shot` refuse to continue a story-first one, until `storyboard/cast.json` names its characters, each with `assets/characters/<id>/identity.md`
 and, unless the entry is `voiceOnly` (a narrator who is never seen), its face, front and back
@@ -45,8 +55,9 @@ order and deliverables. See `skills/_shared/production-workflow.md`.
 ## Checks removed for speed (user directive, 2026-10-31)
 
 The story tools enforce story order, cast readiness and the primary hook contract. Since 2026-12-24
-(user decision) a saved shot can still be corrected while the story stage is open. New shots, scenes
-and prompts keep the order.
+(user decision) a saved shot can still be corrected while the story stage is open. Once a story has been
+approved, new scenes and shots can join its board while the story is being edited. Prompts, shot images
+and video wait for the story and storyboard reviews.
 `production_workflow` is an optional progress record:
 stages complete in any order. Image and video plans, storyboard
 writes, Blender renders and assembly no longer wait for workflow stages, independent
@@ -54,8 +65,8 @@ full-episode reviews or reviewed media. The current storyboard animatic is requi
 readability, story order and the primary hook. `storyboard_check` runs editorial checks on request.
 Full-episode review-context, review-camera, review-cut-images and review-cut-videos run
 only when the user asks. Spending limits, generation authorization, adapter input validation,
-`video_prompt_language`, `msr_character_limit` and the voice-lane rules stay. Existing
-episodes are regenerated in the new order rather than migrated.
+`video_prompt_language`, `msr_character_limit` and the voice-lane rules stay. Episodes
+started earlier keep their order.
 
 ## Guided automation (owner directive, 2026-10-16)
 
@@ -243,11 +254,11 @@ The builder reruns source-plan checks and records its version and input hashes b
 
 ## 3D previz for generated cuts (user directive 2026-09-11; optional since 2026-10-18)
 
-**User directive 2026-12-19**. Render preview movies only when the user explicitly requests local playback. Never send a preview movie to a video model.
+**User directive 2026-12-24**. Every new episode gets a local Blender film of the whole board, with a copy subtitled in the owner's language. The subtitles sit in a band under the picture with the shot number and speaker. The film is a review copy, so the rule against type over video still holds for everything delivered. Never send a preview movie to a video model.
 The storyboard uses Blender staging PNGs and contact sheets for every shot.
 Use the composition PNG for image generation and the reviewed finished image for I2V.
 A saved renderer, an earlier preview or a supported motion input grants no permission
-to render or attach a preview. Episode video
+to attach a preview to a generation request. Episode video
 runs through `video_catalog → video_plan → video_approve → video_execute`; a direct adapter call on a configured
 episode needs `videoContext`. Contract: `skills/storyboard/references/blender-previz.md` §6 and
 `production-mode.md`.

@@ -18,6 +18,7 @@ Read the domain directive file for the stage you are working on before making ed
 
 ## Standing Content & Asset Rules (Summary)
 
+- **Episode order** (2026-12-24): story, storyboard, sets and props in Blender at the highest quality, a Blender film subtitled in the owner's language, edits from that film, photoreal checks of outfits and props, then video (`docs/directives/production-and-editing.md`).
 - **Nothing is drawn over video** (2026-09-05, 2026-10-17): no subtitles, labels, arrows or marks over moving video; use HTML/3D studio-stage slides (`docs/directives/production-and-editing.md#nothing-is-drawn-over-video-explanation-is-an-html-slide-user-directive-2026-09-05`).
 - **Korean prose style ban** (2026-08-12): avoid report-style stative verbs in docs/comments/prose (`docs/directives/production-and-editing.md#style-ban-report-style-stative-verbs-user-directive-2026-08-12`).
 - **Images containing text** (2026-10-18): always use **GPT Image 2 (`gpt-image-2`)** (`docs/directives/media-routing-and-local-genai.md#directory-model-selection-user-directive-2026-10-16`).

@@ -7,7 +7,7 @@ import { loadPlan, finishOpenAI, updateJob, recoverOpenAI, recordOpenAIUsage } f
 import { exclusiveOpenAI, scope, privateFile, savePrivate, readPrivate } from './openai-input.js';
 import { openaiHttp, boundedText, decodeReply, safeId, OpenAIError } from './openai-transport.js';
 import { upload } from './openai-resources.js';
-import { requireCycleHandoff } from './production-workflow.js';
+import { requirePromptHandoff } from './production-workflow.js';
 const digest = z.string().regex(/^[a-f0-9]{64}$/);
 export const batchQuery = z.object({ action: z.enum(['plan', 'submit', 'read', 'refresh', 'cancel', 'abandonUpload']), directory: z.string().min(1),
     planIds: z.array(digest).min(1).max(16).optional(), batchKey: digest.optional() }).strict();
@@ -25,7 +25,7 @@ async function compile(directory, ids) {
         const frame = loadFrame(p);
         const shot = frame?.kind === 'shot' ? frame.request : undefined;
         if (shot) {
-            requireCycleHandoff(directory, undefined, undefined, [p.assetId]);
+            requirePromptHandoff(directory, undefined, [p.assetId]);
             (await import('./storyboard.js')).verifyShotImageInputs(String(frame.input.path), p.assetId, shot);
         }
         const fresh = planImage({ directory, assetId: p.assetId, requestId: p.requestId, tool: p.tool, reserveUsd: p.quote.reserveUsd, args: p.sourceArgs }, shot, frame);

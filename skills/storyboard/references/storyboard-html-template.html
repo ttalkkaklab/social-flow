@@ -3813,6 +3813,13 @@ window.STORYBOARD_READY = (async function () {
           esc(T.sceneNamed(reviewLabel(grp)) + ' · ' + shot) + '">▶ ' + esc(shot) + '</button>';
       }).join('') + '</div>';
     else body = '<p class="scene-takes-empty">' + status + '</p>';
+    // The tile keeps the picture at the video's size. The subtitled copy has a band below it, so it opens from a button.
+    var subtitled = [reel].concat(current).find(function (r) { return safeSrc(r?.captioned?.clip) && r.ranges.some(function (s) { return ids.has(s.id); }); });
+    if (subtitled) {
+      var from = subtitled.ranges.find(function (s) { return ids.has(s.id); }).start;
+      body += '<div class="take-moves"><button type="button" aria-haspopup="dialog" data-take-src="' + esc(safeSrc(subtitled.captioned.clip) + (from ? '#t=' + from.toFixed(3) : '')) +
+        '" data-take-title="' + esc(label) + '">▶ ' + (ko ? '자막 릴, 이 장면부터' : 'Subtitled reel from here') + '</button></div>';
+    }
     return '<div class="take-previz"><div class="take-heading"><h3>' + label + '</h3></div>' + body + '</div>';
   }
   function currentPlaybackTake(take) {

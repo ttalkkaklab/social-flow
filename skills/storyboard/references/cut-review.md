@@ -105,7 +105,7 @@ as `expectedRevision` and `shotRead` containing `readerId`, `id`, `quote`, `chan
 `loss` and `verdict`. Only a supported `keep` passes. Check the source events,
 speaker, delivery, timing and viewer intent before recording it. A changed board
 requires another read. The result covers that shot alone. First approvals,
-episode pacing reviews, batches and full handoffs still use the procedure below.
+a shot added while the approved story is being edited, episode pacing reviews, batches and full handoffs still use the procedure below.
 
 For an independently rendered shot, pass the same `shotId` to
 `location_manage` action `animatic` and `scene_camera_review` actions

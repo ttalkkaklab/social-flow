@@ -434,6 +434,19 @@ def spatial_report(actors, phase, spec, state_id):
 
 if job['action'] == 'sheet_asset':
     package(job, material)
+elif job['action'] == 'asset_look':
+    from whole_set import look_display, review_light
+    bpy.ops.wm.open_mainfile(filepath=job['blend'], load_ui=False, use_scripts=False)
+    scene = bpy.context.scene
+    added_light = review_light(scene)
+    look_display(scene)
+    scene.render.image_settings.file_format = 'PNG'
+    for name, spec in job['cameras'].items():
+        camera(spec).data.clip_start = 0.001
+        scene.render.filepath = os.path.join(out, name + '.png')
+        bpy.ops.render.render(write_still=True)
+    with open(os.path.join(out, 'spatial.json'), 'w', encoding='utf-8') as handle:
+        json.dump({'reviewLight': added_light}, handle)
 elif job['action'] == 'site':
     from whole_set import build
     build(job, camera)
@@ -496,6 +509,12 @@ else:
     else:
         bpy.context.scene.render.use_stamp = False
         bpy.context.scene.render.image_settings.file_format = 'PNG'
+        added_light = False
+        if job.get('look'):
+            from whole_set import look_display, review_light
+            apply_state(job['stateId'])
+            added_light = review_light(scene)
+            look_display(scene)
         reports = {}
         for name, spec in job['cameras'].items():
             phase = 'end' if name.startswith('end') else 'start'
@@ -504,13 +523,15 @@ else:
             place_actors(actors, poses(phase), state_id)
             if job.get('staging'):
                 stage.apply(actors, 1 if phase == 'end' else 0, poses(phase))
-            camera(spec)
+            cam = camera(spec)
+            if job.get('look'):
+                cam.data.clip_start = 0.015  # detail cameras stand closer than the 10 cm default, as in the survey
             bpy.context.scene.render.filepath = os.path.join(out, name + '.png')
             bpy.ops.render.render(write_still=True)
             reports[name] = spatial_report(actors, phase, spec, state_id)
         report = {'version': 1, 'units': 'metres', 'up': 'Z',
                   'fingerprint': job.get('fingerprint'),
-                  'provenance': m['provenance'], 'views': reports,
+                  'provenance': m['provenance'], 'views': reports, 'reviewLight': added_light,
                   'limits': ['Authored proxy geometry, not measured reality.',
                              'Opaque mesh ray intersections; transparency is ignored.',
                              'Five actor sample points, not silhouette visibility percentages.',

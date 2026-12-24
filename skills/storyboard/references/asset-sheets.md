@@ -1,8 +1,10 @@
 # Asset sheets before the shot images
 
 Follow [production order](../../_shared/production-workflow.md). Complete project setup,
-then character text/images before text storyboard authoring. Derive props from that text
-and complete their text/images, then backgrounds, before composing the image storyboard.
+then character text/images before text storyboard authoring. Derive props and backgrounds from
+that text, research and register them, and build their Blender models for the preview film.
+Make their photoreal images and the outfit images after the owner accepts the film and before
+the shot images.
 Inspect and reuse existing sheets. Missing media or spending authorization is reported, never
 silently bypassed. Required real-object evidence must be ready before drawing the affected asset.
 

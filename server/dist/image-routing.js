@@ -6,7 +6,7 @@ import { GENERATIONS_ROUTE, GenaiRequestError, astraGenaiBaseUrl } from './astra
 import { checkedAssetResearch, researchDirection } from './asset-research.js';
 import { requireReadyProject } from './project.js';
 import { buildNativeImageBody, isNativeH3Image, nativeImageRoute, recoverNativeImage } from './astra-genai-native-image.js';
-import { requireCycleHandoff, workflowEpisode } from './production-workflow.js';
+import { requirePromptHandoff, workflowEpisode } from './production-workflow.js';
 import * as fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
@@ -472,7 +472,7 @@ export async function executeImage(raw, dispatch, shot, verifyShot) {
         shot = frame.request;
         if (!verifyShot)
             throw new Error('shot_image_required');
-        requireCycleHandoff(directory, undefined, undefined, [plan.assetId]);
+        requirePromptHandoff(directory, undefined, [plan.assetId]);
         verifyShot(String(frame.input.path), plan.assetId, frame.request);
     }
     const context = imageContext(directory, plan.assetId);
@@ -486,7 +486,7 @@ export async function executeImage(raw, dispatch, shot, verifyShot) {
             canonicalPath(pending.path) !== path.resolve(path.dirname(plan.pendingShot), '../scenes.js') ||
             canonicalPath(pending.request.file) !== plan.outputFile)
             throw new Error('shot_image_request_mismatch');
-        requireCycleHandoff(directory, undefined, undefined, [plan.assetId]);
+        requirePromptHandoff(directory, undefined, [plan.assetId]);
         verifyShot(pending.path, plan.assetId, pending.request);
         return pending.request;
     };

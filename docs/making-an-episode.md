@@ -2,7 +2,17 @@
 
 This walkthrough continues [Window Light](getting-started.md). Use the same channel (`field-notes`) and episode (`window-light`) to resume. Both hosts accept the requests in plain language. The slash commands are for Claude Code.
 
-Plan the whole episode first. Once you have a storyboard, [review one sequence at a time](#review-one-sequence-at-a-time).
+A new episode goes through seven steps.
+
+1. Write the story.
+2. Direct the storyboard.
+3. Build the sets and props in Blender, as close to the real thing as possible.
+4. Render the whole board as a Blender film with subtitles in your language.
+5. Watch the film and edit. [Watch the Blender film](#watch-the-blender-film)
+6. Check real pictures of the outfits, props and backgrounds.
+7. Generate the video.
+
+Steps 1 to 5 use no paid video. For pictures and takes you can [review one sequence at a time](#review-one-sequence-at-a-time).
 
 ## From synopsis to story
 
@@ -27,11 +37,21 @@ The writer starts with what the character lacks, wants, faces, chooses and chang
 1. **Check the cast.** Each visible performer needs an identity and face, front and back panels. A voice-only role needs an identity. Approve any spending on missing sheets first. On a bound channel, [sync every sample from Flow](../skills/_shared/flow-voice.md). Elsewhere use ElevenLabs `eleven_v4` for the first sample. Keep existing voice choices. [Character setup](../skills/channel/SKILL.md)
 2. **Follow the [sequences](#from-story-cycles-to-sequences).** Find the shot that explains why the potter changes course. Does the result of that choice lead naturally to the next sequence? [Sequence design](../skills/storyboard/references/storyboard-design.md)
 3. **Read the camera plan.** Each shot records what the viewer should feel (`feel`) and learn (`info`). Use both to judge shot size, movement and depth of field. Keep the hand and rim visible together until the glare clears. A close-up can then reveal the glaze. Check the local Blender preview for the actual camera positions and movement.
-4. **Open the board.** Open `data/field-notes/episodes/window-light/storyboard/storyboard.html` with its sibling files in place. Follow a sequence to its shots. Check the order, framing, speech and sound. Ask for a correction by shot ID. A storyboard request ends at the board, preview and review page.
+4. **Open the board.** Open `data/field-notes/episodes/window-light/storyboard/storyboard.html` with its sibling files in place. Follow a sequence to its shots. Check the order, framing, speech and sound. Ask for a correction by shot ID. A storyboard request ends at the board, the subtitled Blender film and the review page.
 
 New generated boards use shot-video version 2. A scene describes a place, time and event. A shot holds one continuous camera run up to 14 seconds, including replies or a reframe that stays in the same view. The opening image and ordered guides show what changes. A story sequence can span several shots. Model calls follow the saved shot or group boundaries.
 
 To check a term, try `/social-flow:glossary match cut`. For a single prompt, ask `/social-flow:prompt field-notes window-light — Draft the first shot’s video prompt only.` The shot composition preview (`shot_composition_preview`) helps the director check how the action fits in one camera run before committing the shots.
+
+## Watch the Blender film
+
+The film plays every shot in order with plain mannequins and grey sets. A band under the picture shows the shot number, the speaker and the line in your language. A shot without a line shows what happens in it. The film has no sound.
+
+Look at shot size, composition, camera movement and whether you can follow what happens. Then say what to change by shot number.
+
+> In s0019 the line comes too late. Move it before she turns around. Add a shot of the phone lighting up after s0021, and hold s0024 a little longer.
+
+The assistant changes the story and the board, then renders the film again. Shots that did not change keep their frames. If a moment confuses you, ask for a line or an action that explains it. When the film works, say so. Next you see real pictures of the outfits, props and backgrounds before any shot image or video is made.
 
 ## From story cycles to sequences
 
@@ -55,7 +75,7 @@ Open **Storyboard → Sequence 01 → Scenes** to see the shots in order. Switch
 
 > In sequence 1, show the reflection moving across the glaze as the potter tilts the cup. Let the potter notice the softer light by the window before moving. Show me the revised shots first.
 
-**Review the pictures.** After approving the board, prepare the background and prop sheets. Reuse them across sequences. For [Google Flow](shot-production.md#google-flow), register everyone who appears on screen in the episode before starting any shot work.
+**Review the pictures.** After accepting the Blender film, check the background, prop and outfit pictures. Reuse them across sequences. For [Google Flow](shot-production.md#google-flow), register everyone who appears on screen in the episode before starting any shot work.
 
 > Show me the studio from both directions and the cup's prop sheet. Then generate only this sequence's shot images. Check which hand holds the cup, where the handle points and which side the light comes from. Stop before video.
 

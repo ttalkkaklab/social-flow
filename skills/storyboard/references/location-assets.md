@@ -90,7 +90,7 @@ end is complete, not a partial patch. Copy the closing pose into the next cut's 
 `endStateId` supplies the closing set state, for example an opened door; omitted holds
 `stateId`. The start/end renders use their respective actors and set states.
 
-Only for local playback requested by the user, call `location_manage` with `action:"previz"`, `board`, `shotId`, the billed
+To play one bound shot outside the board's film, call `location_manage` with `action:"previz"`, `board`, `shotId`, the billed
 `seconds` and optional `fps` (24 by default). It reopens the same immutable set and renders
 the bound camera path, actor root movement and head gaze into a clean silent H.264 clip,
 start/middle/end PNGs and a local working `.blend`. Translation, body rotation and camera

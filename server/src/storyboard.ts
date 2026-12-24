@@ -2466,7 +2466,7 @@ export function applyStoryboard(args: StoryboardApplyArgs, opts: { actionScene?:
   }
   const localAdoption=opts.completingShotImage && editing.status.tracked && editing.status.stage!=='prompts';
   if (localAdoption) requirePromptHandoff(episode,win,[opts.completingShotImage]);
-  if (!localAdoption && (editing.status.tracked || (!exists && ((episodeBoard && !existsSync(join(episode,'.work/model-settings.json'))) || existsSync(join(dirname(file),'synopsis.md'))))) && editing.status.stage === 'story' && !editsSavedShots(args, win))
+  if (!localAdoption && (editing.status.tracked || (!exists && ((episodeBoard && !existsSync(join(episode,'.work/model-settings.json'))) || existsSync(join(dirname(file),'synopsis.md'))))) && editing.status.stage === 'story' && !editing.status.revising && !editsSavedShots(args, win))
     throw new Error('authoring_out_of_order: complete the current synopsis and detailed story before directing the board');
   const previousDoc = win.SB_DOC as Record<string, unknown> | undefined;
   const incomingDoc = args.globals?.SB_DOC as Record<string, unknown> | undefined;
@@ -6097,7 +6097,7 @@ function checkShotOpening(card:Shot, start:string) {
 export function writeShotPrompt(args: z.infer<typeof shotPromptSchema>): ApplyResult {
   const { win, st, sha256 } = readOutline(args.path);
   const handoff = readAuthoringStatus(timingEpisode(scenesPath(args.path)), win);
-  if (handoff.tracked && handoff.stage === 'story')
+  if (handoff.tracked && handoff.stage === 'story' && !handoff.revising)
     throw new Error('authoring_out_of_order: complete the story before directing shot actions');
   if (handoff.tracked && handoff.stage === 'prompts') requireReviewedBoard(args.expectedBoardRevision, handoff.boardRevision);
   const shots = (win.SCENES ?? []).slice();

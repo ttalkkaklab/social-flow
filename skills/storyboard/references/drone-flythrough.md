@@ -77,7 +77,7 @@ The output directory must be new, so a preparation never replaces an approved re
 arguments and `previzCamera`. `previz.html` and its offline runtime are ready to render.
 This command only prepares files; it does not render, generate assets or record approval.
 
-Only when the user requests local playback, render with one of the following tools. For **three.js**, use the existing renderer.
+To play the flight locally, render with one of the following tools. For **three.js**, use the existing renderer.
 
 ```bash
 node skills/produce/references/render-motion-slide.mjs \
