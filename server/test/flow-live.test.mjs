@@ -46,6 +46,14 @@ test('observation can see progress without a video ID but never guesses between 
   for(const changes of [{name:'Other'},{account:'changed@example.invalid'},{project:randomUUID()}])
     await assert.rejects(invoke([pending,input],changes),/binding_changed/);
   await assert.rejects(invoke([],{origin:'https://flow.google.com.invalid'}),/project_unverified/);
+  // A neighbour was rendering at the click. Its failed or finished tile never stands in for this request.
+  const hidden=createHash('sha256').update('pending/').digest('hex');
+  Object.assign(job,{sharedGrid:true,approved:{before:[hidden,original]}});
+  const failed={...video,type:'failed',name:'Neighbour'};
+  assert.deepEqual(await invoke([pending,failed,input]),{state:'processing'});
+  assert.deepEqual(await invoke([pending,pending,input]),{state:'processing'});
+  assert.deepEqual(await invoke([failed,input]),{state:'unknown',reason:'flow_rejected_check_refund'});
+  assert.deepEqual(await invoke([pending,failed]),{state:'unknown'}); // an earlier tile is missing
 });
 
 test('a missing, ambiguous or insufficient account balance cannot send a request or open a purchase',async t=>{
@@ -258,7 +266,7 @@ test('revoking a camera review during browser preparation stops generation with 
   const options = { chosen: [['동영상'], ['프레임'], ['16:9'], ['720p'], ['x1']], model: 'Omni 1.2 Flash', credits: 12, seconds: 4, summary: '4초' };
   const tiles = [{ name: 'sf-0123456789abcdef01234567.png', id: mediaId, type: 'image', progress: null }];
   const readback = createHash('sha256').update(JSON.stringify({
-    quote: options, draft: draftState, before: [mediaId],
+    quote: options, draft: draftState,
   })).digest('hex');
 
   const clicks = [];

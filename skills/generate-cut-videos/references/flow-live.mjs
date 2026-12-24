@@ -169,7 +169,13 @@ async function sync(page,job) {
   const result=[];
   for (const item of job.items) {
     await verify(page,job);
-    const found=await matches(page,item,job);
+    let found=await matches(page,item,job);
+    if (!found && (item.id || item.pair)) {
+      // Another editor may have uploaded it a moment ago. Let the shared gallery show it.
+      await page.waitForFunction(name=>[...document.querySelectorAll('flow-grid-tile-container')]
+        .some(e=>e.ariaLabel===name || e.ariaLabel===name.replace(/\.mp4$/,'')),item.name,{timeout:15000}).catch(()=>{});
+      found=await matches(page,item,job);
+    }
     if (found) {
       check(item.id || item.pair===found,'unpaired_tile');
       result.push({sha256:item.sha256,id:found,uploaded:false});
@@ -329,7 +335,8 @@ async function guardedClick(page,job,proof) {
   const guard={account,name:job.binding.name,project:job.binding.project,credits:proof.credits,
     expiresAt:job.approved.expiresAt,expected:proof.editor,model:proof.model,chosen:proof.chosen};
   const revision=await page.evaluate(editorBoundary,guard);
-  if(!revision || existsSync(job.stop) || !verifyEvidence(job) || !same((await grid(page)).map(t=>t.id),proof.before)) return false;
+  // Neighbours add and finish tiles at any time. The result is matched by its own history, so only this editor must hold still.
+  if(!revision || existsSync(job.stop) || !verifyEvidence(job)) return false;
   return page.evaluate(editorBoundary,{...guard,revision});
 }
 
@@ -510,7 +517,7 @@ export async function prepareEditor(page,job,edit) {
   const before=tiles.map(t=>t.id);
   check(before.every(id=>key.test(id)||/^[a-f0-9]{64}$/.test(id)),'busy_project');
   const {motionThumbnail,...editorState}=draft;
-  return {...(job.protectedAction || (job.action==='generate' && (job.characters?.length || job.voiceLinks?.length))?{editor:editorState,model:quote.model,chosen:quote.chosen}:{}),credits:quote.credits,before,readback:sha(JSON.stringify({quote,draft,before,...(job.voiceLinks?.length?{voiceLinks:job.voiceLinks}:{})}))};
+  return {...(job.protectedAction || (job.action==='generate' && (job.characters?.length || job.voiceLinks?.length))?{editor:editorState,model:quote.model,chosen:quote.chosen}:{}),credits:quote.credits,before,readback:sha(JSON.stringify({quote,draft,...(job.voiceLinks?.length?{voiceLinks:job.voiceLinks}:{})}))};
 }
 
 async function balance(page,job) {
@@ -583,7 +590,8 @@ export async function drive(page,job,newPage) {
     }
     await page.waitForFunction(count=>document.querySelectorAll('flow-grid-tile-container').length>count,
       proof.before.length,{timeout:20000}).catch(()=>{});
-    return observe(page,job);
+    // Match the result against the gallery at the click, not the older one at the draft.
+    return {...await observe(page,{...job,approved:{...job.approved,before:proof.before}}),before:proof.before};
   }
   if(job.action==='observe') return observe(page,job);
   if(job.action==='download') return download(page,job);
@@ -636,29 +644,43 @@ async function observe(page,job) {
   const current=await grid(page);
   const index=insertedTile(job.approved.before,current);
   const unknown={state:'unknown'};
-  if(index<0) {
-    if(!job.sharedGrid) return unknown;
-    // Concurrent episodes can add inputs and finish in either order. Inspect
-    // only new videos, never assign a result by grid position alone.
-    const candidates=sharedCandidates(job.approved.before,current);
-    if(!candidates) return unknown;
-    let match;
-    for(const i of candidates) {
-      let found;
-      try { found=await inspectTile(page,{...job,action:'observe'},current,i); }
-      catch(error) {
-        if(/^flow_result_(characters|prompt|images|voices)$/.test(error.message))continue;
-        throw error;
-      }
-      if(found.state!=='candidate')continue;
-      if(match) return unknown;
-      match={found,i};
+  // A neighbour that was still rendering at the click changes its tile too, so position proves nothing then.
+  const alone=index>=0 && !(job.sharedGrid && job.approved.before.includes(sha('pending/')));
+  let mismatch;
+  if(alone) {
+    try { return await inspectTile(page,job,current,index); }
+    catch(error) {
+      if(!job.sharedGrid || !otherResult(error))throw error;
+      mismatch=error;
     }
-    if(!match)return current.some(row=>row.type==='pending'||row.progress)?{state:'processing'}:unknown;
-    return job.action==='download'?inspectTile(page,job,current,match.i):match.found;
   }
-  return inspectTile(page,job,current,index);
+  if(!job.sharedGrid) return unknown;
+  // Concurrent episodes can add inputs and finish in either order. Inspect
+  // only new videos, never assign a result by grid position alone.
+  const candidates=sharedCandidates(job.approved.before,current);
+  if(!candidates) return unknown;
+  let match;
+  for(const i of candidates) {
+    let found;
+    try { found=await inspectTile(page,{...job,action:'observe'},current,i); }
+    catch(error) {
+      if(otherResult(error))continue;
+      throw error;
+    }
+    if(found.state!=='candidate')continue;
+    if(match) return unknown;
+    match={found,i};
+  }
+  if(match)return job.action==='download'?inspectTile(page,job,current,match.i):match.found;
+  if(current.some(row=>row.type==='pending'||row.progress))return {state:'processing'};
+  // Nothing is rendering and no new video is this one. A new failed tile is then the only trace left.
+  if(current.some(row=>row.type==='failed' && !job.approved.before.includes(row.id)))
+    return {state:'unknown',reason:'flow_rejected_check_refund'};
+  if(mismatch)throw mismatch;
+  return unknown;
 }
+
+const otherResult=error=>/^flow_result_(characters|prompt|images|voices)$/.test(error.message);
 
 async function inspectTile(page,job,current,index) {
   const unknown={state:'unknown'};
