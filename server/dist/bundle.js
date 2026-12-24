@@ -52888,7 +52888,7 @@ async function generateLyriaSong(raw) {
       { type: "audio", mime_type: info.mimeType, data: data.toString("base64") }
     ];
     const inlinePayloadSize = Buffer.byteLength(JSON.stringify({ ...requestBody, input: inlineInput }));
-    if (inlinePayloadSize <= GEMINI_INLINE_LIMIT) {
+    if (inlinePayloadSize <= LYRIA_INLINE_LIMIT) {
       requestBody.input = inlineInput;
       refTransport = "inline";
     } else {
@@ -52991,7 +52991,7 @@ async function generateElevenMusic(raw) {
     model: body.model_id
   };
 }
-var LYRIA_SONG_MODELS, DEFAULT_LYRIA_SONG_MODEL, LYRIA_REF_MIN_SECONDS, LYRIA_REF_MAX_SECONDS, LYRIA_ZERO_CHARGE_BLOCK_CODES, LYRIA_OFFICIAL_UNIT_USD, files, lyriaFilename, lyriaFiles, lyriaClipSongSchema, lyria35SongSchema, lyria4SongSchema, lyriaSongSchema, LyriaSongError, chunk, elevenMusicSchema;
+var LYRIA_SONG_MODELS, DEFAULT_LYRIA_SONG_MODEL, LYRIA_REF_MIN_SECONDS, LYRIA_REF_MAX_SECONDS, LYRIA_INLINE_LIMIT, LYRIA_ZERO_CHARGE_BLOCK_CODES, LYRIA_OFFICIAL_UNIT_USD, files, lyriaFilename, lyriaFiles, lyriaClipSongSchema, lyria35SongSchema, lyria4SongSchema, lyriaSongSchema, LyriaSongError, chunk, elevenMusicSchema;
 var init_music_song_client = __esm({
   "src/music-song-client.ts"() {
     "use strict";
@@ -53004,6 +53004,7 @@ var init_music_song_client = __esm({
     DEFAULT_LYRIA_SONG_MODEL = "lyria-4";
     LYRIA_REF_MIN_SECONDS = 3;
     LYRIA_REF_MAX_SECONDS = 307;
+    LYRIA_INLINE_LIMIT = 1e8;
     LYRIA_ZERO_CHARGE_BLOCK_CODES = /* @__PURE__ */ new Set([
       "prohibited_content",
       "recitation",
