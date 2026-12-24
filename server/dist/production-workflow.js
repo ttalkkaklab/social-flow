@@ -1,3 +1,4 @@
+import { checkTransitions, concernReadSchema, issueSchema, recordConcerns, resolutionSchema, resolveConcerns, transitionPacket, transitionSchema } from './transition-review.js';
 import { requireDirection } from './viewer-intent.js';
 import * as fs from 'node:fs';
 import path from 'node:path';
@@ -87,6 +88,8 @@ const cutReviewSchema = z.array(z.object({
 }).strict()).min(1).describe('Independent omission test per sequence in playback order. Quote a retained cue per shot and state what would be lost without it. Repair cuts and merges before resubmitting.');
 export const legacyCutReadSchema = z.object({ readerId: evidenceText, cutReview: cutReviewSchema }).strict();
 export const decisionReadSchema = z.object({
+    transitions: z.array(transitionSchema).optional().describe('In packet order, copy one complete quote from each endpoint and explain each link or intentional ellipsis. Missing or unclear rows reopen the handoff and persist as concerns.'),
+    resolutions: z.array(resolutionSchema).optional().describe('Address every open concern for this stage using current evidence, including a replacement shot after a merge.'),
     cutReview: cutReviewSchema.optional(),
     knowledge: knowledgeReadSchema.optional(),
     pacingRead: pacingReadSchema.optional(),
@@ -98,11 +101,13 @@ export const decisionReadSchema = z.object({
 }).strict();
 export const shotReadSchema = cutReviewSchema.element.shape.shots.element.extend({ readerId: evidenceText });
 const stateSchema = z.object({ version: z.literal(2), completed: z.array(recordSchema), authoring: z.object({ story: z.string().optional(), storyboard: z.string().optional(), storyRead: decisionReadSchema.optional(), storyboardRead: decisionReadSchema.optional() }).optional(), active: recordSchema.optional(),
+    transitionIssues: z.array(issueSchema).optional(),
     shotReads: z.record(shotReadSchema.extend({ revision: evidenceText })).optional(),
     legacyCutRead: legacyCutReadSchema.extend({ revision: evidenceText }).optional(),
 }).passthrough();
 export const workflowSchema = z.object({
-    episode: z.string().min(1), action: z.enum(['status', 'begin', 'complete', 'rewind', 'review_cuts', 'review_shot']),
+    episode: z.string().min(1), action: z.enum(['status', 'begin', 'complete', 'rewind', 'review_cuts', 'review_shot', 'record_concerns']),
+    concernRead: concernReadSchema.optional(),
     shotRead: shotReadSchema.optional(),
     legacyCutRead: legacyCutReadSchema.optional(),
     expectedRevision: z.string().regex(/^[a-f0-9]{64}$/).optional(),
@@ -292,7 +297,17 @@ export function requirePromptHandoff(episode, board, shotIds) {
         throw new Error('authoring_out_of_order: complete the current story and directed storyboard before implementing prompts');
     return status;
 }
-function progress(episode, state, completedStage) {
+function currentTransitions(dir, board, stage, status) {
+    const revision = stage === 'story' ? status.storyRevision : status.boardRevision;
+    const hash = status.documentHashes['scenario.md'];
+    if (!revision || !hash)
+        return;
+    const source = fs.readFileSync(path.join(dir, 'scenario.md'), 'utf8');
+    if (createHash('sha256').update(source).digest('hex') !== hash)
+        throw Error('head_moved: reread scenario.md');
+    return transitionPacket(source, revision, stage === 'storyboard' ? board : undefined);
+}
+function progress(episode, state, completedStage, inspect) {
     const done = new Set(state.completed.map(record => record.stage));
     const board = boardSource(episode).board;
     const { episodeCoverage } = shared('../../skills/_shared/episode-authoring/story-promises.js');
@@ -301,7 +316,11 @@ function progress(episode, state, completedStage) {
         saved: state.authoring,
     });
     const returns = shared('../../skills/_shared/episode-authoring/return-viewing.js').episode(path.join(episode, 'storyboard'), completedStage !== 'story' && board.SCENES?.length ? board : undefined);
-    return { ...state, ...returns, promiseCoverage, authoringStatus: authoringStatus(episode, state, board), next: state.active?.stage ?? STAGES.find(name => !done.has(name)) ?? 'done', episode };
+    const status = authoringStatus(episode, state, board);
+    const packet = inspect && currentTransitions(path.join(episode, 'storyboard'), board, inspect, status);
+    const open = state.transitionIssues?.filter(i => !i.resolution);
+    return { ...state, ...returns, promiseCoverage, authoringStatus: status, ...(inspect && { transitionPacket: packet ?? null }),
+        ...(open?.length && { openConcerns: open.map(({ id, stage, at }) => ({ id, stage, at })) }), next: state.active?.stage ?? STAGES.find(name => !done.has(name)) ?? 'done', episode };
 }
 export function manageWorkflow(raw) {
     const input = workflowSchema.parse(raw);
@@ -312,17 +331,21 @@ export function manageWorkflow(raw) {
         throw Error('Use decisionRead with authoringStage completion.');
     if (input.decisionRead?.cutReview && input.authoringStage !== 'storyboard')
         throw Error('cut_review_input: submit cutReview with the directed storyboard.');
+    const recording = input.action === 'record_concerns';
+    if (recording !== !!input.concernRead || recording && (!input.authoringStage || !input.expectedRevision ||
+        input.stage || input.entries || input.notApplicable))
+        throw Error('transition_input: record_concerns needs authoringStage, expectedRevision and concernRead.');
     const retake = input.action === 'review_shot';
     if (retake !== !!input.shotRead || retake && (!input.expectedRevision || input.stage || input.authoringStage || input.entries || input.notApplicable))
         throw Error('cut_review_input: use review_shot with expectedRevision and shotRead.');
     const legacy = input.action === 'review_cuts';
     if (legacy !== !!input.legacyCutRead || legacy && (input.stage || input.authoringStage || !input.expectedRevision))
         throw Error('cut_review_input: use review_cuts with expectedRevision and legacyCutRead only for untracked legacy boards.');
-    if (!legacy && !retake && input.expectedRevision && (input.action !== 'complete' || !input.authoringStage))
+    if (!legacy && !retake && !recording && input.expectedRevision && (input.action !== 'complete' || !input.authoringStage))
         throw new Error('Use expectedRevision with authoringStage completion.');
     if (input.action === 'status')
-        return progress(episode, readState(episode).state);
-    if (input.authoringStage && (input.stage || !['complete', 'rewind'].includes(input.action)))
+        return progress(episode, readState(episode).state, undefined, input.authoringStage);
+    if (input.authoringStage && !recording && (input.stage || !['complete', 'rewind'].includes(input.action)))
         throw new Error('Use authoringStage alone with complete or rewind.');
     if (!legacy && !retake && !input.stage && !input.authoringStage)
         throw new Error('workflow_stage_required');
@@ -343,7 +366,27 @@ export function manageWorkflow(raw) {
             const saved = { ...state.authoring };
             const sources = { [stateFile(episode)]: workflowHash };
             const dir = path.join(episode, 'storyboard');
-            if (retake) {
+            const objections = input.decisionRead?.transitions?.filter(t => t.verdict === 'missing' || t.verdict === 'unclear') ?? [];
+            const hold = recording || objections.length > 0;
+            if (hold) {
+                const { board, hash } = boardSource(episode);
+                const status = authoringStatus(episode, state, board);
+                const packet = currentTransitions(dir, board, name, status);
+                if (!packet || !status.tracked)
+                    throw Error('transition_scope: use a tracked fiction or adapted draft.');
+                if (packet.revision !== input.expectedRevision || (input.decisionRead && input.decisionRead.revision !== packet.revision))
+                    throw Error('head_moved: reread the current ' + name + ' before reporting concerns.');
+                for (const [file, value] of Object.entries(status.documentHashes))
+                    sources[path.join(dir, file)] = value;
+                if (name === 'storyboard')
+                    sources[path.join(dir, 'scenes.js')] = hash;
+                recordConcerns(packet, state.transitionIssues ??= [], input.concernRead?.readerId ?? input.decisionRead.readerId, input.concernRead?.findings ?? [], objections);
+                // Keep the original observations. A previous approval cannot clear a new objection.
+                if (name === 'story')
+                    delete saved.story;
+                delete saved.storyboard;
+            }
+            else if (retake) {
                 const { board, hash } = boardSource(episode);
                 const status = authoringStatus(episode, state, board);
                 const read = input.shotRead;
@@ -516,6 +559,18 @@ export function manageWorkflow(raw) {
                 }
                 if (name === 'story' && saved.story !== revision)
                     delete saved.storyboard;
+                const read = input.decisionRead;
+                const open = state.transitionIssues?.some(i => i.stage === name && !i.resolution);
+                if (read || open) {
+                    const packet = currentTransitions(dir, board, name, status);
+                    if (packet && read) {
+                        checkTransitions(packet, read.transitions);
+                        resolveConcerns(packet, state.transitionIssues ?? [], read.readerId, read.resolutions);
+                    }
+                    else if (open || read?.transitions?.length || read?.resolutions?.length) {
+                        throw Error('transition_scope: resolve outstanding concerns on a current fiction or adapted handoff.');
+                    }
+                }
                 saved[name] = revision;
             }
             if (!legacy && !retake) {
@@ -531,6 +586,8 @@ export function manageWorkflow(raw) {
             finally {
                 fs.rmSync(temporary, { force: true });
             }
+            if (hold)
+                return { ...progress(episode, state), transitionStatus: 'needs_revision' };
             return progress(episode, state, input.action === 'complete' ? name : undefined);
         }
         const stage = input.stage;

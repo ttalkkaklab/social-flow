@@ -44,6 +44,8 @@ planning aid. Render the required Blender preview before any production image re
 
 Before staging the first shot, map [seats, looks and fixed landmarks](references/spatial-continuity.md). Carry the map across scenes and sequences. Check the listener at each turn against [dialogue coverage](references/dialogue-coverage.md#a-listener-changes).
 
+[Read the transitions](references/cut-review.md#read-the-transitions) before shortening. Compare the previous landing with the next opening across scene and sequence boundaries. Identify any decision already made in the new opening. If a prop, resource, witness or opportunity changes, stage the evidence for that change. A glance or a refusal within the existing shot can be enough.
+
 Before splitting a fiction sequence, [try removing each line and action](references/cut-review.md). Block the shortest readable exchange first. Never map one script row to one shot by default. Explain what changes for the viewer in `shot.info` in your own words. Test the join with both neighbours before locking a reaction, a pause or an insert.
 
 For structured v2 action start with `action_resolve` and follow the [attribute workflow](../storyboard/references/action-direction.md#resolve-action-attributes). Keep the generated motion and use the exact structuredPrompt from prompt_read.
