@@ -401,6 +401,13 @@ test('a reader can flag an unlisted event and the concern survives resubmission,
   const complete = (patch={},expectedRevision=rev) => call('complete',{expectedRevision,
     decisionRead:{...fictionRead(expectedRevision),...patch}});
   assert.throws(()=>complete({transitions:[]}),/transition_coverage/);
+  // One refusal carries every independent disagreement and leaves the handoff alone.
+  assert.throws(()=>complete({beatQuotes:fictionRead(rev).beatQuotes.map(()=>'Nobody moves.'),cost:'Nobody pays.',knowledge:[],transitions:[]}),
+    e=>['story_read_evidence','story_read_cost','knowledge_read','transition_coverage'].every(code=>e.message.includes(code)));
+  // A read of another revision explains every other difference, so it stands alone.
+  assert.throws(()=>complete({revision:'0'.repeat(64),knowledge:[]}),
+    e=>/^story_read_required/.test(e.message) && !e.message.includes('knowledge_read'));
+  assert.equal(existsSync(join(episode,'.work/production-workflow.json')),false);
   assert.equal(complete().authoringStatus.validatedRevisions.story,rev);
   const report = {expectedRevision:rev,concernRead:{readerId:'reviewer',
     findings:[{at:'fare',reason:'Does the other rider see the fare?',verdict:'unclear'}]}};
@@ -411,8 +418,11 @@ test('a reader can flag an unlisted event and the concern survives resubmission,
   call('record_concerns',report);
   assert.equal(call('record_concerns',report).transitionIssues.length,1);
   assert.equal(status().authoringStatus.validatedRevisions.story,null);
-  const blocked = complete({transitions:[{from:'fare',to:'gift',verdict:'missing',reason:'No sign of consent.'}]});
+  // Without a record the open concern is unresolved. The draft itself is in scope.
+  assert.throws(()=>call('complete',{expectedRevision:rev}),e=>/transition_unresolved/.test(e.message) && !/transition_scope/.test(e.message));
+  const blocked = complete({knowledge:[],transitions:[{from:'fare',to:'gift',verdict:'missing',reason:'No sign of consent.'}]});
   assert.equal(blocked.transitionStatus,'needs_revision');
+  assert.match(blocked.readFindings,/knowledge_read/);
   assert.equal(blocked.transitionIssues.length,2);
   call('rewind');
   assert.throws(()=>complete(),/transition_unresolved/);
@@ -431,4 +441,10 @@ test('a reader can flag an unlisted event and the concern survives resubmission,
   assert.equal(saved.transitionIssues[1].resolution.revision,next);
   assert.equal(saved.transitionIssues[1].transition.from,'fare');
   assert.deepEqual(status().transitionIssues,saved.transitionIssues);
+  // A story the diagnosis cannot read still takes the reader's objection.
+  const broken = structuredClone(draft);
+  broken.beats[0].events[1].knowledge.evidence[0].via = {toString:'seen'};
+  writeFileSync(join(dir,'scenario.md'),source.replace(JSON.stringify(draft),JSON.stringify(broken)));
+  assert.equal(complete({transitions:[{from:'fare',to:'gift',verdict:'unclear',reason:'Who paid?'}]},
+    status().transitionPacket.revision).transitionStatus,'needs_revision');
 });

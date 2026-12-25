@@ -102792,16 +102792,28 @@ function checkTransitions(packet, reads = []) {
   const { pairs, units: units2 } = packet;
   if (reads.length !== pairs.length)
     throw Error("transition_coverage: expected " + pairs.length + " adjacent pairs. Read production_workflow status with authoringStage.");
+  const shifted = pairs.find((p, i2) => reads[i2].from !== p.from || reads[i2].to !== p.to);
+  if (shifted) throw Error("transition_order: expected " + shifted.from + " -> " + shifted.to);
   const map = new Map(units2.map((u) => [u.id, u]));
+  const problems = /* @__PURE__ */ new Map();
+  const note = (what, where) => problems.set(what, [...problems.get(what) ?? [], where]);
   for (const [i2, { from, to, between }] of pairs.entries()) {
-    const r5 = reads[i2];
-    if (r5.from !== from || r5.to !== to) throw Error("transition_order: expected " + from + " -> " + to);
-    if (!["linked", "ellipsis"].includes(r5.verdict)) throw Error("transition_unresolved: " + to);
-    if (!cites(map.get(from), r5.fromQuote) || !cites(map.get(to), r5.toQuote) || r5.bridgeQuote && !between.some((id8) => cites(map.get(id8), r5.bridgeQuote)))
-      throw Error("transition_quote: cite retained evidence for " + from + " -> " + to);
+    const r5 = reads[i2], pair = from + " -> " + to;
+    if (!["linked", "ellipsis"].includes(r5.verdict)) {
+      note("transition_unresolved: settle the objection on", pair);
+      continue;
+    }
+    const slip = (name2, ids2, quote) => ids2.some((id8) => cites(map.get(id8), quote)) ? [] : [name2 + (quote?.trim() && ids2.some((id8) => map.get(id8)?.quotes.some((q) => q.includes(quote.trim()))) ? " clipped" : " not in the unit")];
+    const uncited = [
+      ...slip("fromQuote", [from], r5.fromQuote),
+      ...slip("toQuote", [to], r5.toQuote),
+      ...r5.bridgeQuote ? slip("bridgeQuote", between, r5.bridgeQuote) : []
+    ];
+    if (uncited.length) note("transition_quote: cite one whole quote of the unit, as transitionPacket lists it, for", pair + " (" + uncited.join(", ") + ")");
     if (!specific(r5.reason) || [r5.fromQuote, r5.toQuote, r5.bridgeQuote].includes(r5.reason))
-      throw Error("transition_reason: explain the link or intended omission before " + to);
+      note("transition_reason: explain the link or intended omission for", pair);
   }
+  if (problems.size) throw Error([...problems].map(([what, where]) => what + " " + where.join("; ")).join("\n"));
 }
 function resolveConcerns(packet, issues, readerId, resolutions2 = []) {
   const { stage: stage3, revision: revision3, units: units2 } = packet;
@@ -102809,12 +102821,14 @@ function resolveConcerns(packet, issues, readerId, resolutions2 = []) {
   const byId = new Map(resolutions2.map((r5) => [r5.id, r5]));
   if (open3.length !== resolutions2.length || byId.size !== open3.length || open3.some((i2) => !byId.has(i2.id)))
     throw Error("transition_unresolved: address each open " + stage3 + " concern once. Check transitionIssues in status.");
+  const unsettled = [];
   for (const issue2 of open3) {
     const r5 = byId.get(issue2.id);
     if (!readerId.trim() || !specific(r5.reason) || r5.reason === r5.quote || r5.reason === issue2.reason || !cites(units2.find((u) => u.id === r5.at), r5.quote) || r5.verdict === "repaired" && issue2.revision === revision3)
-      throw Error("transition_resolution: cite a current passage and explain the disposition of " + issue2.id);
-    issue2.resolution = { ...r5, revision: revision3, readerId: readerId.trim() };
+      unsettled.push(issue2.id);
+    else issue2.resolution = { ...r5, revision: revision3, readerId: readerId.trim() };
   }
+  if (unsettled.length) throw Error("transition_resolution: cite a current passage and explain the disposition of " + unsettled.join(", "));
 }
 var load4, cuts, text, unitId, finding, concernReadSchema, transitionSchema, resolutionSchema, reviewStamp, issueSchema;
 var init_transition_review = __esm({
@@ -103551,12 +103565,13 @@ function saveIntents(before, after, adoptingShot) {
   const errors = [];
   const changes = /* @__PURE__ */ new Map();
   const priorCards = new Map(before.SCENES?.map((card) => [card.id, card]));
-  const reject = (where) => errors.push({ level: "bad", code: "viewer_intent_required", where, what: intentMessage });
+  const reject = (where, early = "") => errors.push({ level: "bad", code: "viewer_intent_required", where, what: intentMessage + early });
   for (const scene of after.STRUCTURE?.scenes ?? []) {
     const oldScene = before.STRUCTURE?.scenes.find((s2) => s2.no === scene.no);
     const sceneChange = !isDeepStrictEqual(sceneDirection(scene), sceneDirection(oldScene)) && sceneDirection(scene).some(Boolean);
     const cards = (after.SCENES ?? []).filter((c) => c.scene === scene.no && generated(scene, c));
-    if (sceneChange && !cards.length && (!scene.render || scene.render.mode === "generated_video")) reject("scene " + scene.no);
+    if (sceneChange && !cards.length && (!scene.render || scene.render.mode === "generated_video"))
+      reject("scene " + scene.no, " Until then leave out " + sceneDirection(scene).flatMap((value2, i2) => value2 ? [sceneFields[i2]] : []).join(", ") + ".");
     for (const card of cards) {
       const old = priorCards.get(card.id);
       const key = intentKey(card, scene);
@@ -103829,7 +103844,7 @@ function directionRegressionWarnings(before, after) {
   }
   return warnings;
 }
-var loadIntentContract, generated, clean, trimText, usable, intentMessage, SCALE_ORDER, EXPRESSIVE_ANGLES, INTENTIONAL_HOLD_MOTIF_RE, isStaticCamera;
+var loadIntentContract, generated, clean, trimText, usable, intentMessage, sceneFields, SCALE_ORDER, EXPRESSIVE_ANGLES, INTENTIONAL_HOLD_MOTIF_RE, isStaticCamera;
 var init_viewer_intent = __esm({
   "src/viewer-intent.ts"() {
     "use strict";
@@ -103841,6 +103856,7 @@ var init_viewer_intent = __esm({
     trimText = (value2) => typeof value2 === "string" && value2.trim() ? value2.trim() : void 0;
     usable = (s2) => !!s2 && !/^(?:tbd|todo|none|null|na|미정|없음|placeholder|unknown|test|\d+)$/.test(s2);
     intentMessage = "viewer_intent_required: first save only scene, summary, feel (viewer expectation) and info (visible evidence) with storyboard_shot. Then direct the saved shot ID.";
+    sceneFields = ["directionDefaults", "videoDirection.camera", "videoDirection.action", "videoDirection.sound", "videoDirection.prompt", "videoDirection.openingPositions"];
     SCALE_ORDER = {
       els: 0,
       ls: 1,
@@ -120987,10 +121003,34 @@ function selectedFlowDurations(state3) {
   }
   return durations;
 }
-function requireTiming(findings) {
+function timingErrors(findings) {
   const priority = (f3) => Number(f3.code === "pacing_required" || f3.code === "cycle_overrun" || f3.code === "sequence_overrun");
-  const errors = findings.filter((f3) => f3.level === "bad").sort((a, b) => priority(b) - priority(a));
-  if (errors.length) throw Error(errors.slice(0, 6).map((f3) => f3.code + " " + f3.where + " " + f3.what).join(" / "));
+  const rows2 = /* @__PURE__ */ new Map();
+  for (const f3 of findings.filter((f4) => f4.level === "bad").sort((a, b) => priority(b) - priority(a))) {
+    const key = f3.code + "\0" + f3.what, row2 = rows2.get(key);
+    if (row2) row2.where.push(f3.where);
+    else rows2.set(key, { code: f3.code, what: f3.what, where: [f3.where] });
+  }
+  return [...rows2.values()].map((r5) => r5.code + " " + r5.where.join(", ") + " " + r5.what).join("\n");
+}
+function requireTiming(findings) {
+  const errors = timingErrors(findings);
+  if (errors) throw Error(errors);
+}
+function performanceFindings(dir, scenario, board, read5) {
+  const pacing = shared3("../../skills/storyboard/references/story-pacing.js").pacingReport(scenario, {
+    dir,
+    board,
+    reading: read5?.pacingRead,
+    required: true
+  });
+  const knowledge = shared3("../../skills/storyboard/references/story-knowledge.js").knowledgeReport(scenario, {
+    directory: dir,
+    board,
+    reading: read5?.knowledge,
+    required: true
+  });
+  return [...pacing?.findings ?? [], ...knowledge?.findings ?? []];
 }
 function checkRetake(dir, board, state3, read5, cycles) {
   const sequence = cutChecks().requireShotRead(board, cycles, read5);
@@ -121145,6 +121185,7 @@ function manageWorkflow(raw) {
       const dir = path40.join(episode, "storyboard");
       const objections = input2.decisionRead?.transitions?.filter((t2) => t2.verdict === "missing" || t2.verdict === "unclear") ?? [];
       const hold = recording || objections.length > 0;
+      let readFindings = "";
       if (hold) {
         const { board, hash: hash11 } = boardSource2(episode);
         const status = authoringStatus(episode, state3, board);
@@ -121161,6 +121202,12 @@ function manageWorkflow(raw) {
           input2.concernRead?.findings ?? [],
           objections
         );
+        if (input2.decisionRead) try {
+          const scenario = fs25.readFileSync(path40.join(dir, "scenario.md"), "utf8");
+          if (createHash41("sha256").update(scenario).digest("hex") === status.documentHashes["scenario.md"])
+            readFindings = timingErrors(performanceFindings(dir, scenario, name2 === "storyboard" ? board : void 0, input2.decisionRead));
+        } catch {
+        }
         if (name2 === "story") delete saved.story;
         delete saved.storyboard;
       } else if (retake) {
@@ -121214,21 +121261,19 @@ function manageWorkflow(raw) {
           return content;
         };
         const synopsis = plans.savedSynopsis(readSource("synopsis.md"), { archived: name2 !== "story" || saved.story === revision3 });
-        const checkPerformance = (scenario) => {
-          const report2 = shared3("../../skills/storyboard/references/story-pacing.js").pacingReport(scenario, {
-            dir,
-            board: name2 === "storyboard" ? board : void 0,
-            reading: input2.decisionRead?.pacingRead,
-            required: true
-          });
-          const knowledge = shared3("../../skills/storyboard/references/story-knowledge.js").knowledgeReport(scenario, {
-            directory: dir,
-            board: name2 === "storyboard" ? board : void 0,
-            reading: input2.decisionRead?.knowledge,
-            required: true
-          });
-          requireTiming([...report2?.findings ?? [], ...knowledge?.findings ?? []]);
+        if (input2.decisionRead && input2.decisionRead.revision !== revision3)
+          throw Error("story_read_required: decisionRead.revision names another " + name2 + " revision. Have the reader judge the current one.");
+        const problems = [];
+        const gather = (check3) => {
+          try {
+            check3();
+          } catch (error2) {
+            const { message } = error2;
+            if (message.startsWith("head_moved")) throw error2;
+            problems.push(message);
+          }
         };
+        const checkPerformance = (scenario) => requireTiming(performanceFindings(dir, scenario, name2 === "storyboard" ? board : void 0, input2.decisionRead));
         const channelPolicy = shared3("../../skills/storyboard/references/story-pacing.js").cyclePolicy(dir);
         if (name2 === "storyboard" && (channelPolicy || saved[name2] === revision3 && !input2.decisionRead && shared3("../../skills/storyboard/references/story-sequences.js").unified(board))) {
           const report2 = shared3("../../skills/storyboard/references/story-cycles.js").readCycles(dir, board);
@@ -121248,14 +121293,16 @@ function manageWorkflow(raw) {
           const stageIssues = plans.storyStageFindings(JSON.parse(readSource("story-stages.json")));
           if (stageIssues.length) throw Error(stageIssues[0].code + ": " + stageIssues[0].what);
           const scenario = readSource("scenario.md");
-          checkPerformance(scenario);
-          const beats = plans.scenarioBeatKeys(synopsis, scenario);
-          plans.requireDecisionRead(
-            input2.decisionRead,
-            revision3,
-            beats.map((b) => [b.text]),
-            beats.filter((b) => b.priceEvidence).map((b) => b.text)
-          );
+          gather(() => checkPerformance(scenario));
+          gather(() => {
+            const beats = plans.scenarioBeatKeys(synopsis, scenario);
+            plans.requireDecisionRead(
+              input2.decisionRead,
+              revision3,
+              beats.map((b) => [b.text]),
+              beats.filter((b) => b.priceEvidence).map((b) => b.text)
+            );
+          });
           saved.storyRead = input2.decisionRead;
           if (saved.story !== revision3) delete saved.storyboardRead;
         }
@@ -121291,38 +121338,41 @@ function manageWorkflow(raw) {
             throw new Error("scenario_speech_changed: " + findings.slice(0, 4).map((f3) => f3.where + " " + f3.what).join(" / ") + ". Read storyboard_read.scenarioContinuity.dialogue for the full comparison before completing this revision.");
           }
           if (saved.storyboard !== revision3 || input2.decisionRead) {
-            checkPerformance(readSource("scenario.md"));
-            if (!synopsis.presentation) throw Error("synopsis_plan_required: recheck the historical synopsis and story before handing off a newly directed board.");
-            const beats = plans.scenarioBeatKeys(synopsis, readSource("scenario.md"));
-            const coverage = continuity2.beatCoverage;
-            if (beats.some((b, i2) => coverage?.[i2]?.key !== b.key || !coverage[i2].passages.length) || continuity2.links.some((link) => link.status !== "linked"))
-              throw Error("synopsis_beat_shot_required: bind the reviewed turns and their causes to performed actions or lines in shot order.");
-            const priceEvidence = coverage.flatMap((b, i2) => beats[i2].priceEvidence ? b.passages : []);
-            plans.requireDecisionRead(input2.decisionRead, revision3, coverage.map((b) => b.passages), priceEvidence);
-            plans.requireAdaptationRead(coverage, input2.decisionRead?.adaptations);
             saved.storyboardRead = input2.decisionRead;
+            gather(() => checkPerformance(readSource("scenario.md")));
+            gather(() => {
+              if (!synopsis.presentation) throw Error("synopsis_plan_required: recheck the historical synopsis and story before handing off a newly directed board.");
+              const beats = plans.scenarioBeatKeys(synopsis, readSource("scenario.md"));
+              const coverage = continuity2.beatCoverage;
+              if (beats.some((b, i2) => coverage?.[i2]?.key !== b.key || !coverage[i2].passages.length) || continuity2.links.some((link) => link.status !== "linked"))
+                throw Error("synopsis_beat_shot_required: bind the reviewed turns and their causes to performed actions or lines in shot order.");
+              const priceEvidence = coverage.flatMap((b, i2) => beats[i2].priceEvidence ? b.passages : []);
+              gather(() => plans.requireDecisionRead(input2.decisionRead, revision3, coverage.map((b) => b.passages), priceEvidence));
+              gather(() => plans.requireAdaptationRead(coverage, input2.decisionRead?.adaptations));
+            });
           }
-          shared3("../../skills/storyboard/references/location-assets.js").requireStoryboardPreviz(board, dir);
+          gather(() => shared3("../../skills/storyboard/references/location-assets.js").requireStoryboardPreviz(board, dir));
           if (!status.cutReview && shared3("../../skills/storyboard/references/story-sequences.js").unified(board))
-            requireTiming(shared3("../../skills/storyboard/references/story-cycles.js").readCycles(dir, board).findings);
-          if (status.cutReview) {
+            gather(() => requireTiming(shared3("../../skills/storyboard/references/story-cycles.js").readCycles(dir, board).findings));
+          if (status.cutReview) gather(() => {
             const cycles = shared3("../../skills/storyboard/references/story-cycles.js").readCycles(dir, board);
             if (cycles.sha256 !== (status.documentHashes["story-cycles.json"] ?? null)) throw Error("head_moved: reread the sequence plan");
             cutChecks().requireCutReview(board, cycles, saved.storyboardRead?.cutReview);
-          }
+          });
         }
         if (name2 === "story" && saved.story !== revision3) delete saved.storyboard;
         const read5 = input2.decisionRead;
         const open3 = state3.transitionIssues?.some((i2) => i2.stage === name2 && !i2.resolution);
         if (read5 || open3) {
           const packet = currentTransitions(dir, board, name2, status);
-          if (packet && read5) {
-            checkTransitions(packet, read5.transitions);
-            resolveConcerns(packet, state3.transitionIssues ?? [], read5.readerId, read5.resolutions);
+          if (packet) {
+            if (read5) gather(() => checkTransitions(packet, read5.transitions));
+            gather(() => resolveConcerns(packet, state3.transitionIssues ?? [], read5?.readerId ?? "", read5?.resolutions));
           } else if (open3 || read5?.transitions?.length || read5?.resolutions?.length) {
-            throw Error("transition_scope: resolve outstanding concerns on a current fiction or adapted handoff.");
+            problems.push("transition_scope: resolve outstanding concerns on a current fiction or adapted handoff.");
           }
         }
+        if (problems.length) throw Error(problems.join("\n"));
         saved[name2] = revision3;
       }
       if (!legacy && !retake) {
@@ -121337,7 +121387,7 @@ function manageWorkflow(raw) {
       } finally {
         fs25.rmSync(temporary, { force: true });
       }
-      if (hold) return { ...progress(episode, state3), transitionStatus: "needs_revision" };
+      if (hold) return { ...progress(episode, state3), transitionStatus: "needs_revision", ...readFindings && { readFindings } };
       return progress(episode, state3, input2.action === "complete" ? name2 : void 0);
     }
     const stage3 = input2.stage;
@@ -127661,6 +127711,11 @@ function checkScenario(args, checkFile = CHECK_SCENARIO_FILE) {
     const findings = storyStageFindings(args.storyStages);
     return { files: [], violations: findings.length, warnings: 0, findings };
   }
+  if ("synopsesPath" in args) {
+    const saved = JSON.parse(readFileSync54(args.synopsesPath, "utf8"));
+    const request2 = Array.isArray(saved) ? { synopses: saved } : Object.hasOwn(Object(saved), "synopses") ? saved : { synopses: [saved] };
+    return checkScenario(scenarioCheckSchema.parse({ ...request2, ...args.format && { format: args.format } }));
+  }
   if ("synopses" in args) return hookContract().checkSynopses(args.synopses, args.format);
   if ("pacingTiming" in args) {
     const scenes = join21(dirname11(args.path), "scenes.js");
@@ -127811,17 +127866,19 @@ function renderShotVideoRaise(report2) {
 function renderApply(r5) {
   const bad = r5.findings.filter((f3) => f3.level === "bad");
   const head = r5.written ? `${r5.created ? "Created" : "Wrote"} ${r5.file}` : bad.length ? `NOT written \u2014 ${bad.length} violation(s) in ${r5.file}` : `Dry run \u2014 ${r5.file} untouched`;
-  const lines = [head, `  ${r5.sequences} sequence(s) \xB7 ${r5.scenes} scene(s) \xB7 ${r5.shots} shot(s) \xB7 ${r5.synced} shot label(s) synced from the structure`];
+  const refused = !r5.written && bad.length > 0;
+  const lines = [head, ...refused ? [renderFindings(bad)] : [], `  ${r5.sequences} sequence(s) \xB7 ${r5.scenes} scene(s) \xB7 ${r5.shots} shot(s) \xB7 ${r5.synced} shot label(s) synced from the structure`];
   if (r5.approvalDropped && r5.written) lines.push("  the stale `// approved:` line was dropped; existing task authorization is unchanged");
   if (r5.shotVideoRaise) lines.push(...renderShotVideoRaise(r5.shotVideoRaise));
   if (r5.lighting?.length) lines.push("Lighting source by shot:", ...r5.lighting.map((line2) => "  " + line2));
-  if (r5.board?.length) lines.push('Board as written \u2014 counts, not targets (storyboard_read level "direction" lists every shot):', ...r5.board.map((line2) => "  " + line2));
+  if (r5.board?.length && !refused) lines.push('Board as written \u2014 counts, not targets (storyboard_read level "direction" lists every shot):', ...r5.board.map((line2) => "  " + line2));
   if (r5.delivery) lines.push("Scenario delivery notes carried on the board: " + (r5.delivery.noted - r5.delivery.open) + " of " + r5.delivery.noted + ".");
   if (r5.deliveryNotes?.length) lines.push(
     "Delivery notes the scenario gives these lines and the board does not carry yet (information; set acting.direction in English):",
     ...r5.deliveryNotes.map((n) => "  " + n.shot + " " + (n.line ?? "") + " \xB7 " + (n.speaker ?? "") + " \xB7 " + n.note)
   );
-  lines.push("Findings:", renderFindings(r5.findings));
+  const rest = refused ? r5.findings.filter((f3) => f3.level !== "bad") : r5.findings;
+  if (rest.length || !refused) lines.push("Findings:", renderFindings(rest));
   return lines.join("\n");
 }
 function renderCheck(r5) {
@@ -128413,7 +128470,8 @@ var init_storyboard = __esm({
       external_exports.object({ path: external_exports.string().min(1), authoring: external_exports.boolean().optional() }).strict(),
       external_exports.object({ path: external_exports.string().min(1), throughEvent: external_exports.number().int().positive() }).strict(),
       // Return a located finding for each incomplete option, as with the file-backed checker.
-      external_exports.object({ synopses: external_exports.array(external_exports.unknown()), format: external_exports.enum(["shorts-9x16", "youtube-long-16x9"]).optional() }).strict()
+      external_exports.object({ synopses: external_exports.array(external_exports.unknown()), format: external_exports.enum(["shorts-9x16", "youtube-long-16x9"]).optional() }).strict(),
+      external_exports.object({ synopsesPath: external_exports.string().min(1), format: external_exports.enum(["shorts-9x16", "youtube-long-16x9"]).optional() }).strict()
     ]);
     productionSchema = external_exports.object({ mode: tuple([...V.PRODUCTION_MODES, "hook_only", "stills_only", "hybrid"]).optional(), renderRatioVersion: external_exports.literal(1).optional() }).passthrough();
     xyz = external_exports.array(external_exports.number().finite()).length(3);
@@ -155671,7 +155729,7 @@ Returns: a text block with the saved .wav path, model, duration, and generation 
     name: "production_workflow",
     title: "Record production stage progress",
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
-    description: "Record an episode's progress through the stages characters, text_storyboard, blender_composition, music_spotting, context_review, props, backgrounds, camera_review, image_storyboard, image_review, video and video_review. Production stages may complete independently. complete stores the hashes of the registered files. begin registers a stage's files; complete records them; rewind drops a stage's record. The story-v2 text_storyboard stage needs each shot\u2019s story and characters. The director handoff requires current Blender staging sheets covering all shots (blender_previz_required). After a blind read use status with authoringStage for transitionPacket. Use record_concerns for missing context outside the planned choices. Submit decisionRead.transitions on new fiction handoffs and decisionRead.cutReview on narrative boards. needs_revision records objections without completing the stage. For one revised shot in a previously approved sequence on a structured sequence board, use review_shot with expectedRevision (current boardRevision) and shotRead from an independent reader. This does not complete any episode stage. Only untracked narrative cycle boards use review_cuts with expectedRevision and legacyCutRead. Use authoringStage with complete or rewind for the ordered story \u2192 storyboard \u2192 prompts handoff. Read authoringStatus.nextRole, nextTask and validatedRevisions before handing work to the next agent. Supply decisionRead.knowledge from the independent read for all knowledge checks on this stage. Complete each new authoring revision with its independent decisionRead (revision, readerId, retelling, one performed beatQuotes excerpt per synopsis turn, cost excerpt and unresolved findings). Translated shot actions also require independent adaptations comparisons against their sourceAction and shot passage from storyboard_read.scenarioContinuity.beatCoverage. A structured story with different spoken words, speakers or delivery on the board reports scenario_speech_changed. Local files only.",
+    description: "Record an episode's progress through the stages characters, text_storyboard, blender_composition, music_spotting, context_review, props, backgrounds, camera_review, image_storyboard, image_review, video and video_review. Production stages may complete independently. complete stores the hashes of the registered files. begin registers a stage's files; complete records them; rewind drops a stage's record. The story-v2 text_storyboard stage needs each shot\u2019s story and characters. The director handoff requires current Blender staging sheets covering all shots (blender_previz_required). After a blind read use status with authoringStage for transitionPacket. Use record_concerns for missing context outside the planned choices. Submit decisionRead.transitions on new fiction handoffs and decisionRead.cutReview on narrative boards. needs_revision records objections without completing the stage. A refused complete changes nothing and lists every disagreement. Submit a saved decisionRead from its file with node <plugin>/server/dist/bundle.js --workflow request.json. For one revised shot in a previously approved sequence on a structured sequence board, use review_shot with expectedRevision (current boardRevision) and shotRead from an independent reader. This does not complete any episode stage. Only untracked narrative cycle boards use review_cuts with expectedRevision and legacyCutRead. Use authoringStage with complete or rewind for the ordered story \u2192 storyboard \u2192 prompts handoff. Read authoringStatus.nextRole, nextTask and validatedRevisions before handing work to the next agent. Supply decisionRead.knowledge from the independent read for all knowledge checks on this stage. Complete each new authoring revision with its independent decisionRead (revision, readerId, retelling, one performed beatQuotes excerpt per synopsis turn, cost excerpt and unresolved findings). Translated shot actions also require independent adaptations comparisons against their sourceAction and shot passage from storyboard_read.scenarioContinuity.beatCoverage. A structured story with different spoken words, speakers or delivery on the board reports scenario_speech_changed. Local files only.",
     inputSchema: { type: "object", additionalProperties: false, required: ["episode", "action"], properties: {
       episode: { type: "string", description: "Absolute episode directory." },
       action: { type: "string", description: "Inspect, register, finish or invalidate a stage.", enum: ["status", "begin", "complete", "rewind", "review_cuts", "review_shot", "record_concerns"] },
@@ -157524,7 +157582,7 @@ Returns: counts (violations \xB7 warnings \xB7 deferred) and two lists \u2014 st
       additionalProperties: false,
       properties: {
         storyStages: { ...storyStagesProperty, description: "Check the five properties before writing inline prose. Supply this alone." },
-        path: { type: "string", minLength: 1, description: "Local candidates directory or its selected scenario.md. Supply one of path, storyStages or synopses." },
+        path: { type: "string", minLength: 1, description: "Local candidates directory or its selected scenario.md. Supply one of path, storyStages, synopses or synopsesPath." },
         pacingTiming: {
           type: "object",
           additionalProperties: false,
@@ -157558,6 +157616,7 @@ Returns: counts (violations \xB7 warnings \xB7 deferred) and two lists \u2014 st
         throughEvent: { type: "integer", minimum: 1, description: "Audience-only read through this 1-based performance event in a single scenario.md, including simultaneous action. Use with path alone." },
         authoring: { type: "boolean", description: "Check a new or rewritten scenario against its selected synopsis, performed beats and primary hook." },
         format: { type: "string", enum: ["shorts-9x16", "youtube-long-16x9"], description: "For inline synopses, return writing and shot practices for each selected hook factor in this format." },
+        synopsesPath: { type: "string", minLength: 1, description: "Absolute path of a JSON file holding {synopses}, the array alone or a single option. Use it instead of synopses when the draft is already saved." },
         synopses: { type: "array", minItems: 1, description: "Synopsis-only options. Validation reads no files.", items: {
           type: "object",
           additionalProperties: false,
@@ -166155,7 +166214,10 @@ ${styleWarnings.join("\n")}` : head;
   },
   location_manage: async (args) => {
     try {
-      return text7(JSON.stringify(await manageLocation(args), null, 2));
+      const result2 = await manageLocation(args);
+      if (args.action === "animatic")
+        result2.shots = result2.shots?.map((shot2) => ({ ...shot2, contact: { ...shot2.contact, samples: "animatic.json beside the sheets" } }));
+      return text7(JSON.stringify(result2, null, 2));
     } catch (error2) {
       return text7(error2 instanceof Error ? error2.message : String(error2), true);
     }
@@ -166597,7 +166659,8 @@ async function main() {
   );
 }
 main().catch((error2) => {
-  console.error("Failed to start social-flow MCP server:", error2);
+  if (process.argv[2]) console.error(error2 instanceof Error ? error2.message : String(error2));
+  else console.error("Failed to start social-flow MCP server:", error2);
   process.exit(1);
 });
 /*! Bundled license information:

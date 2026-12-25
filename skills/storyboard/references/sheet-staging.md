@@ -170,8 +170,8 @@ the corresponding media exists. If an existing review page cannot be refreshed, 
 returns the sheets and its HTML export warning.
 
 Read the sheet through the exchange and the cut, and compare the motion samples. Inspect the opening, landing and
-intermediate mark where the prop should first be visible. For each shot the result
-includes the observed camera position, rotation and focal length at sampled frames, endpoint PNGs and any clip (relative to the board), the transfer
+intermediate mark where the prop should first be visible. For each shot the
+`animatic.json` beside the sheets includes the observed camera position, rotation and focal length at sampled frames, endpoint PNGs and any clip (relative to the board), the transfer
 `gapMetres`, screen coordinates with bottom-left origin, centre-ray `blockedBy`
 and the wrist-to-target error in metres at sampled frames. Blender checks several points on the directed opening subject. If the foreground hides the whole crop, change the camera or the blocking and render again. A centre behind a hand
 may still leave most of a prop visible; inspect its silhouette in the image.

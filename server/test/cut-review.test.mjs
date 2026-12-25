@@ -26,7 +26,7 @@ test('cut review needs specific retained evidence and a resolved decision in vie
   shots[1].loss=shots[0].loss;
   assert.throws(verify,/cut_review_loss/);
   read[0].shorterVersion='TBD';
-  assert.throws(verify,/cut_review_alternative/);
+  assert.throws(verify,e=>['cut_review_alternative','cut_review_loss'].every(code=>e.message.includes(code)));
 });
 
 test('the blind cut review preserves silent reveals and contradictions without exposing director notes or lost cues',t=>{

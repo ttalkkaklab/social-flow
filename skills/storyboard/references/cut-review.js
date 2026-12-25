@@ -229,24 +229,27 @@ function requireCutReview(board,report,review) {
     throw Error('sequence_no_performance: a standalone sequence needs a narrative shot.');
   if (!Array.isArray(review) || review.length!==groups.size || !groups.size)
     throw Error('cut_review_required: supply the independent cutReview for each narrative cycle in playback order.');
-  const losses=new Set();
-  let i=0;
-  for (const [id,rows] of groups) {
-    const entry=review[i++];
+  // A missing shot shifts every later answer, so settle the coverage before judging any of them.
+  for (const [i,[id,rows]] of [...groups].entries()) {
+    const entry=review[i];
     if ((report.unified ? entry?.sequence : entry?.cycle)!==id || entry?.shots?.length!==rows.length ||
-        (report.unified ? entry.cycle : entry.sequence)!==undefined)
+        (report.unified ? entry.cycle : entry.sequence)!==undefined || rows.some((u,j)=>entry.shots[j]?.id!==u.id))
       throw Error('cut_review_coverage: cover every retained shot in '+id+' once, in playback order.');
+  }
+  const losses=new Set(), problems=[];
+  const gather=check=>{ try { check(); } catch (error) { problems.push(error.message); } };
+  for (const [i,[id,rows]] of [...groups].entries()) {
+    const entry=review[i];
     if (report.unified) {
       const previous = units[units.indexOf(rows[0])-1];
-      require('./compare-ending.js').requireComparison(board,report.cycles.find(q=>q.id===id),previous,rows,entry);
+      gather(()=>require('./compare-ending.js').requireComparison(board,report.cycles.find(q=>q.id===id),previous,rows,entry));
     }
     const tests=[entry.stakes,entry.shorterVersion,entry.earlierRevealCost];
     if (!tests.every(specific) || new Set(tests.map(normalize)).size!==tests.length)
-      throw Error('cut_review_alternative: compare the shorter version and the cost of revealing the answer earlier in '+id);
-    for (const [j,u] of rows.entries()) {
-      requireRetainedCue(u,entry.shots[j],losses);
-    }
+      problems.push('cut_review_alternative: compare the shorter version and the cost of revealing the answer earlier in '+id);
+    for (const [j,u] of rows.entries()) gather(()=>requireRetainedCue(u,entry.shots[j],losses));
   }
+  if (problems.length) throw Error(problems.join('\n'));
 }
 
 module.exports={requireShotRead,scriptUnits,boardUnits,inspectCuts,cutPerformance,cutEvidence,cutPacket,narrativeBoard,requireCutReview};

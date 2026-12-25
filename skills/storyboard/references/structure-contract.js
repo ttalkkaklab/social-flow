@@ -1737,9 +1737,10 @@
       const travel = /\b(?:camera|pull(?:s|ing)? (?:back|out)|push(?:es|ing)? in|doll(?:y|ies|ying)|zoom(?:s|ing)?|track(?:s|ing)?|pan(?:s|ning)?|tilt(?:s|ing)?|crane(?:s|d)?|orbit(?:s|ing)?|glid(?:e|es|ing)|drift(?:s|ing)?|eas(?:e|es|ing))\b/i;
       return [...prose.matchAll(size)].some(found => !travel.test(prose.slice(found.index).replace(/^[.;]\s*/,'').split(/[.;]/)[0]));
     };
-    if (guides.slice(1).some(frame => frame.triggers?.includes('angle') && !(continuous && frame.cameraAnchor)) ||
-        directions.some(changesSetup))
-      return issue('shot_setup_change', 'needs a separate card and opening when the camera composition or shot size changes. Keep a continuous camera move on this card.');
+    const cutWords = directions.find(changesSetup);
+    if (cutWords || guides.slice(1).some(frame => frame.triggers?.includes('angle') && !(continuous && frame.cameraAnchor)))
+      return issue('shot_setup_change', 'needs a separate card and opening when the camera composition or shot size changes. Keep a continuous camera move on this card.' +
+        (cutWords ? ' This direction reads as a cut: "' + (cutWords.split(/(?<=[.!?;])\s+|\n+/).find((part, i) => changesSetup((i ? '. ' : '') + part)) ?? cutWords) + '"' : ''));
     const lines = (continuous ? director.orderedSpeech(shot) : shot.narration || []).filter(line => text(line?.tts));
     if (!lines.length && (!continuous || drafting)) return;
     const scene = win.STRUCTURE?.scenes?.find(row => row.no === shot.scene);
