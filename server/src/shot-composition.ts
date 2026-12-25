@@ -437,12 +437,14 @@ export function shotAssignment(board:Board, sceneNo:number, id?:string) {
   const lines:NonNullable<Shot['narration']> = reference('../../skills/storyboard/references/scene-direction.js').orderedSpeech(card);
   const {digest} = reference('../../skills/_shared/episode-authoring/revision.js') as {digest(value:unknown):string};
   const layouts = guideLayouts(card);
+  // Declaring visible words changes how the draft is read, never what the shot performs.
+  const {visibleText:_words,...performed} = card.shot ?? {};
   const actionGuides = 'actionGuides' in direction ? direction.actionGuides : undefined;
   const selected = actionGuides ? shotComposition().resolveActionGuides(card,actionGuides)?.indexSet : undefined;
   return digest({
     ...(layouts.some(Boolean) ? {layouts} : {}),
     ...(actionSlice(scene,id)?{actionBasis:actionSlice(scene,id,board)}:{}),
-    shot:card.shot, performance:card.performance, sound:card.sound, direction,
+    shot:card.shot && performed, performance:card.performance, sound:card.sound, direction,
     defaults:scene.directionDefaults, exit:scene.exitTransition, music:scene.music,
     camera:card.visual?.camera, characters:card.visual?.character ?? card.visual?.characters,
     bystanders:card.visual?.bystanders, speakers:scene.speakers, moments:card.moments,

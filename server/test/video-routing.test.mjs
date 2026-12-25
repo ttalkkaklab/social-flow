@@ -22,6 +22,7 @@ import { config } from '../dist/config.js';
 import { refreshGenaiVideoCatalog } from '../dist/astra-genai-video.js';
 import { dispatchVideo, ROUTES } from '../dist/handlers.js';
 import {readBoard} from '../dist/storyboard.js';
+import {cameraReviewPacket} from '../dist/scene-camera-review.js';
 import { guideImageBasis, sceneImageDirection, startImageBasis } from '../dist/shot-image-basis.js';
 import { TOOLS } from '../dist/tools.js';
 import { astraGenaiBaseUrl } from '../dist/astra-genai-client.js';
@@ -1250,6 +1251,53 @@ test('one shot call takes each person\'s clothes from the first picture that sho
  const clothes=[...plan.promptTemplate.matchAll(/(hero|guest) is ONE person[^\n]*Match the clothes in (\{[^}]+\})/g)].map(m=>[m[1],m[2]]);
  assert.deepEqual(clothes.map(([id])=>id),['hero','guest']);
  assert.notEqual(clothes[0][1],clothes[1][1]);
+});
+
+test('the draft of a shot with visible words can be saved once the shot declares them',async t=>{
+ const {momentImageBasis}=await import('../dist/shot-image-basis.js');
+ const {f,card,hall,make}=await departureStory(t);
+ assert.equal(sceneVideoTiming(f.board,f.episode)[1].finding,undefined);
+ hall.shot.videoDesign.action='The door swings shut and its plate forms “CLOSED”.';
+ f.save();
+ const plan=await make('letters',hall);
+ const save=async(edit=text=>text)=>{
+  const {sha256,boardRevision}=JSON.parse((await ROUTES.prompt_read({episode:f.episode})).content[0].text);
+  return ROUTES.prompt_write({episode:f.episode,expectedSha256:sha256,expectedBoardRevision:boardRevision,
+   videoPrompts:[{sceneNo:1,part:hall.id,prompt:edit(plan.promptTemplate)}]});
+ };
+ assert.equal(sceneVideoTiming(f.board,f.episode)[1].finding?.code,'visible_text_undeclared');
+ await assert.rejects(async()=>save(),/scene_camera_speech/);
+ const approved=cameraReviewPacket(f.episode,f.board,1).directionRevision;
+ hall.shot.visibleText=['CLOSED'];
+ f.save();
+ assert.equal(cameraReviewPacket(f.episode,f.board,1).directionRevision,approved);
+ assert.equal(sceneVideoTiming(f.board,f.episode)[1].finding,undefined);
+ assert.equal((await make('letters-declared',hall)).contextRevision,plan.contextRevision);
+ // A draft that leans on the declaration may only send the planner's own request.
+ for(const [i,edit] of [text=>text+'\nA guard shouts.\nThe door swings shut and its plate forms “CLOSED”.',
+  text=>text.replace(/^.*“CLOSED”.*$/m,line=>line+'\nshouts the guard.'),text=>text.replace(/^[^“]*\n/,'')].entries()){
+  await save(edit);
+  await assert.rejects(async()=>make('letters-edited-'+i,hall),/scene_camera_speech|scene_dialogue_mismatch/);
+ }
+ await save();
+ assert.equal((await make('letters-saved',hall)).args.prompt,plan.args.prompt);
+ // Planning strips a shot time, so the draft is judged as it was saved, with or without the declaration.
+ Object.assign(hall.shot.videoDesign,{action:'The door swings shut.',after:'“CLOSED” glowing above the handle.'});
+ f.save();
+ const lit=await make('letters-end',hall);
+ await save(()=>lit.promptTemplate.replace('End on “','A guard turns to the exit.\nEnd on [00:03] “'));
+ await assert.rejects(async()=>make('letters-timed',hall),/scene_camera_speech/);
+ const file=path.join(f.episode,'storyboard/scenes.js'), declared=fs.readFileSync(file,'utf8');
+ const cleared=declared.replace(/("?visibleText"?:\s*)\[\s*["']CLOSED["'],?\s*\]/,'$1[]');
+ assert.notEqual(cleared,declared);
+ fs.writeFileSync(file,cleared);
+ await assert.rejects(async()=>make('letters-cleared',hall),/scene_camera_speech/);
+ // Planning refuses any quotation in the camera direction, a cue taken from a line included.
+ card.shot.cameraWork={technique:'camera.handheld',cue:'On “Are you ready?” the view stirs.',target:'the guest',amplitude:'micro'};
+ card.visual.guideFrames.forEach((row,i)=>{row.basis=momentImageBasis(card,card.moments[i].id);});
+ f.save();
+ assert.equal(sceneVideoTiming(f.board,f.episode)[0].finding?.code,'camera_quotes_text');
+ await assert.rejects(async()=>make('camera-quote'),/scene_dialogue_mismatch/);
 });
 
 test('a shot whose lines need a third voice is reported before planning refuses it',async t=>{

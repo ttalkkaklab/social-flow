@@ -6,7 +6,7 @@ import { intentKey } from '../dist/viewer-intent.js';
 import { compositionPreview } from '../dist/shot-composition.js';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { assertCameraPrompt, cameraReviewPacket, evaluateSceneCameraReadiness, recordSceneCameraReview, requireSceneCameraReviews } from '../dist/scene-camera-review.js';
+import { assertCameraPrompt, cameraReviewPacket, evaluateSceneCameraReadiness, recordSceneCameraReview, requireSceneCameraReviews, unplacedLettering } from '../dist/scene-camera-review.js';
 import { cameraMoveWords, withSceneCamera } from '../dist/video-prompt.js';
 
 test('a ready verdict needs an actual camera decision for each shot, including later parts', t => {
@@ -214,6 +214,25 @@ test('the outgoing review follows the next opening and shows the separate part e
   assert.notEqual(prepare().pictures['next-shot-guide-1'].sha256,left.pictures['next-shot-guide-1'].sha256);
   for (const slot of ['next-shot-reference','next-shot-start','next-shot-composition-arch'])
     assert.notEqual(prepare().pictures[slot].sha256,packet.pictures[slot].sha256);
+});
+
+test('words a shot declares as visible are lettering only inside the board sentence that quotes them', () => {
+  const scene = {no:1,directionDefaults:{}};
+  const forms = 'The next pane slides in and forms "레어 아이템".', pokes = 'He pokes the gold words "처음 한 번만" with a fingertip.';
+  const card = {id:'s0001',narration:[{tts:'와, 처음 한 번만?'}],moments:[{id:'a',visible:pokes}],
+    shot:{cameraWork:{technique:'camera.static'},videoDesign:{before:'The lamp flashes and shows "멈춤"',action:forms,after:'"닫힘" glows on the plate.'}}};
+  const prompt = 'The lamp flashes and shows "멈춤". ' + forms + ' Then ' + pokes + '\nHe says "와, 처음 한 번만?"';
+  const check = text => assertCameraPrompt(scene,[card],text);
+  assert.deepEqual(unplacedLettering(card),{camera:[],action:['멈춤','레어 아이템','처음 한 번만']});
+  assert.throws(()=>check(prompt),/scene_camera_speech.*visibleText/);
+  card.shot.visibleText = ['레어 아이템'];
+  assert.throws(()=>check(prompt),/scene_camera_speech/);
+  card.shot.visibleText = ['레어 아이템','처음 한 번만','닫힘','멈춤'];
+  check(prompt);
+  for (const edited of [prompt + '\nA guard says "레어 아이템"', prompt + '\nHe reads it aloud: "처음 한 번만"',
+    prompt.replace('forms','whispers'), prompt.replace(' with a fingertip',' into the phone'), prompt.replace('He says "와, 처음 한 번만?"','')]) assert.throws(()=>check(edited),/scene_camera_speech/,edited);
+  card.shot.cameraWork.end = 'The pane at eye level, marked "레어 아이템".';
+  assert.deepEqual(unplacedLettering(card).camera,['레어 아이템']);
 });
 
 test('scene camera prompts keep the move in its setup, separate lettering from speech and preserve ordered turns', () => {

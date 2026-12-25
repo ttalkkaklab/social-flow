@@ -60,7 +60,7 @@ import { checkVoiceReplay, compareSuppliedTrack } from './voice-replay.js';
 import { readVideoProduction, refreshVideoReview } from './video-review.js';
 import { requireReadyProject } from './project.js';
 import { requireAssets } from './asset-coverage.js';
-import { requireSceneCameraReviews } from './scene-camera-review.js';
+import { draftSpeechRefusal, requireSceneCameraReviews, unplacedLettering } from './scene-camera-review.js';
 import { requireCycleHandoff, requirePromptHandoff, selectedFlowDurations } from './production-workflow.js';
 import { checkDesktopOffering, LOCAL_DESKTOP_ENGINE } from './ltx-desktop-local.js';
 import { fasth3Files } from './fasth3-lifecycle.js';
@@ -244,6 +244,15 @@ export function sceneVideoTiming(board, episode, only) {
                         maxReferencedCharacters + ' speakers in one call, so video_plan refuses it. Split the shot where the speaker changes.';
                     // A shot that is also too long is split once, so both reasons go in the finding that blocks.
                     finding = finding ? { ...finding, what: finding.what + ' ' + what } : { level: 'warn', code: 'scene_cast_exceeded', where, what };
+                }
+                const quoted = h3 && !finding ? cards.map(card => ({ id: card.id, ...unplacedLettering(card) })).find(row => row.camera.length || cards.length === 1 && row.action.length) : undefined;
+                if (quoted) {
+                    const words = (list) => list.map(text => '"' + text + '"').join(', ');
+                    const notes = [
+                        quoted.camera.length && 'camera_quotes_text: ' + quoted.id + ' quotes ' + words(quoted.camera) + ' in its camera direction or landing, and video_plan can read a quotation there as speech. Describe the line or the object without quotation marks. Quote visible words in the action.',
+                        cards.length === 1 && quoted.action.length && 'visible_text_undeclared: ' + quoted.id + ' quotes ' + words(quoted.action) + ' in its action or moments, and prompt_write reads that as speech. List words the viewer reads in shot_prompt.visibleText.',
+                    ].filter(note => typeof note === 'string');
+                    finding = { level: 'warn', code: quoted.camera.length ? 'camera_quotes_text' : 'visible_text_undeclared', where, what: notes.join(' ') };
                 }
             }
             let status = fit.status;
@@ -1237,6 +1246,11 @@ function storyboardPlan(input, resolved, historical = false) {
     if (!historical && saved && context.sceneMembers) {
         const owner = context.board.STRUCTURE?.scenes.find(scene => scene.no === context.sceneNo);
         checkStoredCamera(saved, owner, context.sceneMembers, context.selection.model === 'minimax-h3', microCameraWording(undefined, context.selection.model, context.selection.engine));
+        // Only gateway H3 compares such a draft with the planner's own request.
+        const refusal = owner && (context.selection.model !== 'minimax-h3' || sceneVideoTool(context.selection, context.speechRoute?.operation) !== 'astra_genai_scene') &&
+            draftSpeechRefusal(owner, context.sceneMembers, saved);
+        if (refusal)
+            throw refusal;
     }
     const { prompt, ...fromBoard } = input;
     const plan = buildFittedPlan(fromBoard, resolved, false, historical);
@@ -2395,10 +2409,18 @@ function buildH3Plan(input, context, persist) {
     if (options.generateAudio !== false && (takeMusic === true || context.sceneMusicDecision === 'native'))
         throw new Error('scene_music_conflict: native score is for existing takes; use an ACE recording or no score for a new take');
     const outputPath = episodeOutputPath(context.episode, options.outputPath ?? 'storyboard/video');
-    const h3 = composeH3Scene(context.episode, context.board, context.sceneMembers, direction, h3BackgroundMusic, {
+    const members = context.sceneMembers;
+    const compose = (draft) => composeH3Scene(context.episode, context.board, members, direction, h3BackgroundMusic, {
         ...options, resolution: selection.resolution ?? options.resolution, reserveUsd: options.reserveUsd ?? input.maxCostUsd,
         outputPath, filename: options.filename ?? input.requestId + '.mp4'
-    }, input.prompt ?? direction.prompt, context.speechRoute?.opening, pacing, context.nativeEpisodeSpeech);
+    }, draft, context.speechRoute?.opening, pacing, context.nativeEpisodeSpeech);
+    const draft = input.prompt ?? direction.prompt;
+    const h3 = compose(draft);
+    // A draft that needs shot.visibleText to be read may send the planner's own request and nothing else.
+    const owner = context.board.STRUCTURE?.scenes.find(scene => scene.no === context.sceneNo);
+    const refusal = h3.draftRefusal ?? (draft && owner && draftSpeechRefusal(owner, members, draft));
+    if (refusal && h3.modelPrompt !== compose().modelPrompt)
+        throw refusal;
     const { args, timeline, modelPrompt, labels } = h3;
     checkSceneVoices(args);
     verifyDistinctSamples(args.cast.flatMap(member => member.voicePath ? [{ speaker: member.id, path: member.voicePath }] : []));

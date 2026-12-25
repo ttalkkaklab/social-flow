@@ -459,9 +459,15 @@ function readVideoContext(episode, shotId, sceneNo, selectionOnly = false, part 
   return { episode: root, shotId, selection, source, ...h3Music, authoredTurns, ...(omittedSheets?.length ? {omittedSheets} : {}), nativeEpisodeSpeech, ...(cast?.unavailableActionFaces.length ? {unavailableActionFaces:cast.unavailableActionFaces} : {}),
     ...(speechRoute ? {speechRoute:{...speechRoute,opening}} : {}), snapshotRevision: snapshot?.revision || null,
     ...(scene ? {sceneNo, ...(scene.part ? {part:scene.part} : {}), sceneOwnsFrames:scene.frames !== undefined, timed, shotIds: members.map(s => s.id), sceneDirection: scene.videoDirection, sceneMembers: members} : {}),
-    revision: hash({ ...(epoch ? {epoch} : {}), ...(Object.keys(media).length ? {seedanceMedia:media} : {}), ...(scene ? {sceneNo, ...(scene.part ? {part:scene.part} : {}), speakers:scene.speakers, direction: scene.videoDirection, directionDefaults:scene.directionDefaults, members} : {}), selection, source, snapshotRevision: snapshot?.revision, overrides, imagePlan: { characterInputs:shot.visual?.characterInputs, frames: shot.visual?.frames, references: shot.visual?.references, bg: shot.visual?.bg }, shotPrompt: shot.visual?.video?.prompt, shotLines: videoLines(shot), authorization: production.videoAuthorization,
+    revision: hash({ ...(epoch ? {epoch} : {}), ...(Object.keys(media).length ? {seedanceMedia:media} : {}), ...(scene ? {sceneNo, ...(scene.part ? {part:scene.part} : {}), speakers:scene.speakers, direction: scene.videoDirection, directionDefaults:scene.directionDefaults, members:members.map(asPerformed)} : {}), selection, source, snapshotRevision: snapshot?.revision, overrides, imagePlan: { characterInputs:shot.visual?.characterInputs, frames: shot.visual?.frames, references: shot.visual?.references, bg: shot.visual?.bg }, shotPrompt: shot.visual?.video?.prompt, shotLines: videoLines(shot), authorization: production.videoAuthorization,
       ...h3Music, budget: production.videoBudgetUsd, approval: production.approval, maxAttempts: production.maxAttempts }),
     // `board` is the view one call sees. A picture's record is checked against the board as it is stored.
     lines: videoLines(shot), production, board, storedBoard: stored, shot };
+}
+/** visibleText says how a draft is read. Declaring it must not retire a finished take. */
+function asPerformed(card) {
+  if (!card.shot?.visibleText) return card;
+  const { visibleText, ...shot } = card.shot;
+  return {...card, shot};
 }
 module.exports = { proxyPrompt, reviewMovies, reviewStills, assertGenerationMedia, omniSpeechLine, readVideoContext, readVideoSnapshot, nativeSpeechSelected, speechRenderSelection, MissingSceneDirection, selectOperation, seedanceMedia };

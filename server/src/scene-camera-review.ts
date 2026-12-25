@@ -105,6 +105,44 @@ export function assertCameraPrompt(scene:Scene, cards:Shot[], prompt:string, par
   assertCameraParagraphs(scene,members,prompt,localized);
 }
 
+const actionSentences = (card:Shot) => {
+  const {before,action,after} = (card.shot?.videoDesign ?? {}) as Record<string,unknown>;
+  return [before,action,after,...(card.moments ?? []).flatMap(moment => [moment.visible,moment.actionCue?.response,moment.actionCue?.consequence])]
+    .filter((words):words is string => typeof words === 'string' && !!words);
+};
+/** Words the viewer reads: named on their object, or declared in visibleText and quoted by a board sentence copied whole. */
+function letteringIn(prompt:string, cards:Shot[]) {
+  const copies = cards.flatMap(card => card.shot?.visibleText?.length ? actionSentences(card).flatMap(sentence => {
+    const starts:number[] = [];
+    for (let at = prompt.indexOf(sentence); at >= 0; at = prompt.indexOf(sentence,at+1)) starts.push(at);
+    return starts.map(start => ({start,end:start+sentence.length,shown:card.shot!.visibleText!}));
+  }) : []);
+  return (quote:RegExpMatchArray) => {
+    const lead = prompt.slice(0,quote.index);
+    return onScreenInscription(lead) || actionQuotation(lead) || copies.some(({start,end,shown}) =>
+      quote.index! >= start && quote.index!+quote[0].length <= end && shown.includes(quote[0].slice(1,-1)));
+  };
+}
+
+/** The shot as a check reads it that must not take the author's word for what is lettering. */
+export function undeclared(card:Shot):Shot {
+  return card.shot?.visibleText ? {...card,shot:{...card.shot,visibleText:undefined}} : card;
+}
+
+/** Quotations that a later step would read as speech, reported while the shot is still being written. */
+export function unplacedLettering(card:Shot) {
+  const quotes = (words:unknown, placed:(quote:RegExpMatchArray)=>boolean = () => false) => typeof words === 'string'
+    ? [...quotedSegments(words)].filter(quote => !placed(quote)).map(quote => quote[0].slice(1,-1)) : [];
+  const {cue,target,path,end} = (card.shot?.cameraWork ?? {}) as Record<string,unknown>;
+  const closing = (card.shot?.videoDesign as {after?:unknown}|undefined)?.after;
+  return {
+    // video_plan reads a quotation here as speech, a cue taken from a line included.
+    camera:[...new Set([cue,target,path,end,card.shot?.landing?.subject,card.shot?.landing?.crop].flatMap(words => quotes(words)))],
+    action:[...new Set(actionSentences(card).map(sentence => sentence === closing ? 'End on '+sentence : sentence)
+      .flatMap(sentence => quotes(sentence,letteringIn(sentence,[card]))))],
+  };
+}
+
 /** Compare the physical instructions that will reach each setup, before a provider assigns picture slots. */
 export function cameraDirectionProblem(scene:Scene, card:Shot, words:string, incoming = false, shared = false) {
   const row = resolvedDirection(scene,[card]).shots[0].camera;
@@ -161,15 +199,16 @@ export function assertCameraParagraphs(scene:Scene, members:Shot[], prompt:strin
       actingCue:withoutShotClocks(sceneTurnDirection(line.acting as Parameters<typeof sceneTurnDirection>[0],line.tts,localized),script).trim()
     })));
   }
-  function spokenWords(words:string) {
-    return [...quotedSegments(words,script)].flatMap(quote => {
-      const value = quote[0].slice(1,-1);
-      const lead = words.slice(0,quote.index);
-      return onScreenInscription(lead) || actionQuotation(lead) ? [] : [value];
-    });
+  function spokenWords(words:string, cards:Shot[]) {
+    const lettering = letteringIn(words,cards);
+    return [...quotedSegments(words,script)].filter(quote => !lettering(quote)).map(quote => quote[0].slice(1,-1));
   }
-  if (JSON.stringify(spokenWords(prompt)) !== JSON.stringify(script))
-    throw new Error('scene_camera_speech: quote only the approved spoken turns, once in order. Identify any quoted lettering on its visible object.');
+  const read = spokenWords(prompt,members);
+  if (JSON.stringify(read) !== JSON.stringify(script)) {
+    const extra = [...new Set(read.filter(words => !script.includes(words)))];
+    throw new Error('scene_camera_speech: quote only the approved spoken turns, once in order. Identify any quoted lettering on its visible object.' +
+      (extra.length ? ' Read as speech: ' + extra.map(words => '"' + words + '"').join(', ') + '. If the viewer reads these words on an object, list them in shot_prompt.visibleText and save the promptTemplate of video_plan unchanged.' : ''));
+  }
   for (const [i,words] of sections.entries()) {
     const card = members[i];
     const preamble = prompt.split(/^\s*(?:\[Shot \d+\]|Shot \d+:)/im)[0];
@@ -180,11 +219,18 @@ export function assertCameraParagraphs(scene:Scene, members:Shot[], prompt:strin
         other.visual?.guideFrames?.some((guide,index) => guide.cameraAnchor && token[1] === other.id+'-guide-'+(index+1)));
       if (source) throw new Error('scene_camera_anchor_owner: ' + card.id + ' names a camera anchor belonging to ' + source.id + '. Use the guides for this setup.');
     }
-    const occurrences = spokenWords(words);
+    const occurrences = spokenWords(words,[card]);
     if (JSON.stringify(occurrences) !== JSON.stringify(lines[i]))
       throw new Error('scene_camera_speech: ' + members[i].id + ' must contain each original spoken turn once, in order and in quotes.');
   }
 }
+
+/** Why a saved draft reads as speech once nobody vouches for its lettering. Read it as saved: planning strips times and background lines. */
+export function draftSpeechRefusal(scene:Scene, members:Shot[], draft:string) {
+  try { assertCameraParagraphs(scene,members.map(undeclared),draft); }
+  catch (error) { if ((error as Error).message.startsWith('scene_camera_speech')) return error; }
+}
+
 function cameraCoverage(board:Board, scene:Scene|undefined, cards:Shot[]) {
   const parts = new Map(scene?.parts?.map(part => [part.from,part]));
   // On a shot-video board a shot is decided once it states its own camera work; no scene rule decides for it.
