@@ -4996,7 +4996,7 @@ var planCorrectionSchema = external_exports.object({
   channelDir: external_exports.string().min(1),
   episodeDir: external_exports.string().min(1).optional(),
   imagePath: external_exports.string().min(1),
-  characterIds: external_exports.array(external_exports.string().regex(SLUG_RE)).min(1).max(4).optional().describe("Optional subset of characters to adjust; defaults to all failed or rejected characters from the saved review"),
+  characterIds: external_exports.array(external_exports.string().regex(SLUG_RE)).min(1).optional().describe("Optional subset of characters to adjust; defaults to all failed or rejected characters from the saved review"),
   preserveDetails: external_exports.string().trim().min(1).max(1e3).optional()
 }).strict();
 function resolveEpisodeScopes(episodeDir) {

@@ -429,9 +429,11 @@ function manifest(input, binding, state, replay, skipEligibility = !!replay, pre
             failures.add('character_required:' + r.owner);
         return { ...r, characterId: character?.id, ...(character ? { characterName: character.name } : {}) };
     });
+    const single = report.units.length === 1 && !('shots' in first) ? first : undefined;
+    const spoken = single?.turns ?? [];
     // Bind shot identities before any deduplication or removal of embedded sheets.
     // The episode registration list also includes people absent from this shot.
-    const characters = [...visible].flatMap(owner => {
+    const visibleCharacters = [...visible].flatMap(owner => {
         const row = required.find(r => r.role === 'face' && r.owner === owner);
         if (!row?.characterId || !row.characterName) {
             failures.add('character_required:' + owner);
@@ -439,10 +441,30 @@ function manifest(input, binding, state, replay, skipEligibility = !!replay, pre
         }
         return [{ owner, id: row.characterId, name: row.characterName, face: row.sha256 }];
     });
-    if (visible.size > 3)
-        failures.add('character_limit_exceeded');
-    if (new Set(characters.map(c => c.id)).size !== characters.length)
+    if (new Set(visibleCharacters.map(c => c.id)).size !== visibleCharacters.length)
         failures.add('character_id_conflict');
+    // Flow Ingredients supports at most three @character chips per prompt.
+    // Shots with four or more visible cast members prioritize speakers, then principal cast,
+    // and let Image 1 carry any remaining silent visible characters.
+    const onScreenSpeakers = [...new Set(spoken.flatMap(t => t.delivery === 'on_screen' && typeof t.speaker === 'string' && visible.has(t.speaker) ? [t.speaker] : []))];
+    const otherVisibleSpeakers = [...new Set(voices.filter(v => visible.has(v.owner) && !onScreenSpeakers.includes(v.owner)).map(v => v.owner))];
+    const visibleSpeakers = [...onScreenSpeakers, ...otherVisibleSpeakers];
+    if (visibleSpeakers.length > 3)
+        failures.add('character_limit_exceeded');
+    const rawBystanders = card ? card.visual?.bystanders : undefined;
+    const bystanderIds = new Set(Array.isArray(rawBystanders)
+        ? rawBystanders.filter((id) => typeof id === 'string') : []);
+    const prioritizedVisible = visible.size <= 3 ? [...visible] : [
+        ...new Set([
+            ...visibleSpeakers,
+            ...[...visible].filter(owner => !bystanderIds.has(owner)),
+            ...visible,
+        ]),
+    ];
+    const attachedOwners = new Set(prioritizedVisible.slice(0, 3));
+    const characters = visibleCharacters.filter(c => attachedOwners.has(c.owner))
+        .sort((a, b) => prioritizedVisible.indexOf(a.owner) - prioritizedVisible.indexOf(b.owner));
+    const openingOnlyOwners = [...visible].filter(owner => !attachedOwners.has(owner));
     const characterRefs = visible.size && mode === 'ingredients'
         ? all.filter(a => a.uses.every(u => u.role === 'face')) : [];
     let items = all.filter(a => !characterRefs.includes(a));
@@ -457,7 +479,6 @@ function manifest(input, binding, state, replay, skipEligibility = !!replay, pre
             items = all.filter(a => !included.includes(a.sha256));
         }
     }
-    const single = report.units.length === 1 && !('shots' in first) ? first : undefined;
     if (!single)
         failures.add('single_unit_required');
     if (report.savedSpeechEngine !== 'none')
@@ -553,7 +574,6 @@ function manifest(input, binding, state, replay, skipEligibility = !!replay, pre
             return 'Image 1 (continuity only)';
         return 'Image ' + (i + 1) + ' (' + a.uses.map(u => u.role + ' ' + u.slot).join(', ') + ')';
     });
-    const spoken = single?.turns ?? [];
     if (spoken.length)
         failures.add('pinned_voice_unsupported');
     if (!items.length || !items[0].uses.some(u => u.role === 'start'))
@@ -576,7 +596,7 @@ function manifest(input, binding, state, replay, skipEligibility = !!replay, pre
             if (pin && pin.audioSha256 === v.sha256 && pin.characterId === (character?.characterId ?? null) &&
                 (!character || character.characterId)) {
                 return [{ owner: v.owner, id: pin.flowAudioId, name: pin.voiceName, sha256: pin.audioSha256,
-                        characterId: pin.characterId, standalone: !visible.has(v.owner) }];
+                        characterId: pin.characterId, standalone: !attachedOwners.has(v.owner) }];
             }
         }
         catch { /* The input resolver reports the invalid reference too. */ }
@@ -646,7 +666,7 @@ function manifest(input, binding, state, replay, skipEligibility = !!replay, pre
                 return speaker;
             if (localGuides.some(a => a.sha256 === node.sha256))
                 return motion ? 'Video 1' : '';
-            const person = characters.find(c => c.owner + '.face' === node.slot && c.face === node.sha256);
+            const person = visibleCharacters.find(c => c.owner + '.face' === node.slot && c.face === node.sha256);
             if (person)
                 return person.owner;
             const ref = items.findIndex(a => a.sha256 === node.sha256);
@@ -657,7 +677,7 @@ function manifest(input, binding, state, replay, skipEligibility = !!replay, pre
         const rhythm = legacy ? 'Drive fast, committed, overlapping momentum continuously through every beat.' :
             'Respect the authored rhythm and carry each visible change into the next beat.';
         text = [storyImages ? 'Use Images 1 through ' + storyImages.length + ' as visual continuity anchors in one continuous real-time action take. ' + rhythm : continuity ? 'Use Image 1 for identity, wardrobe and setting only. Establish the specified new camera position independently of the reference framing.' : 'Use Image 1 as the composition guide. Preserve the following references in attachment order.',
-            ...labels, body].join('\n');
+            ...labels, ...(openingOnlyOwners.length ? ['Preserve additional visible cast from Image 1: ' + openingOnlyOwners.join(', ') + '.'] : []), body].join('\n');
     }
     if (directions) {
         const people = new Set(spoken.map(turn => turn.speaker));
@@ -811,7 +831,7 @@ function manifest(input, binding, state, replay, skipEligibility = !!replay, pre
                 failures.add('camera_review_required');
         }
     }
-    const plan = { registrations: required, characters, characterRefs, visibleOwners: [...visible], ...(storyImages ? { storyImages } : {}), ...(endFrame ? { endFrame } : {}), manifest: revision, boardSha256: report.boardSha256, items, embedded, localGuides, refs, voiceLinks,
+    const plan = { registrations: required, characters, characterRefs, visibleOwners: [...visible], ...(openingOnlyOwners.length ? { openingOnlyOwners } : {}), ...(storyImages ? { storyImages } : {}), ...(endFrame ? { endFrame } : {}), manifest: revision, boardSha256: report.boardSha256, items, embedded, localGuides, refs, voiceLinks,
         voices: voices.map(v => ({ ...v, localOnly: !voiceLinks.some(link => link.owner === v.owner) })), settings, prompt: text,
         ...(failures.has('character_ingredients_required') ? { modeAdvice: 'Flow /animate disables character references. With approval switch to /video. Run diff with mode: ingredients and omit openingContains and endFrame. Set compositionGuide: true only on draft or a batch entry. The first frame is not pinned.' } : {}),
         sourceShotIds: first.sourceIds, sourceBeatKeys: first.beatKeys,

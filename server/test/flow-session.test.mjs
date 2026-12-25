@@ -1426,3 +1426,68 @@ test('saved Veo 3.1 Lite Flow default applies hybrid routing and validates expli
   assert.equal((await call('diff',{...scope,mode:'ingredients',seconds:4})).settings.model,'Omni 1.2 Flash');
   assert.ok((await call('diff',{...scope,mode:'ingredients',seconds:4,model:'Veo 3.1 - Lite [Lower Priority]'})).blockers.includes('veo_lite_voice_unsupported'));
 });
+
+test('Flow allows four or more visible cast by prioritizing up to three chips and carrying the rest on Image 1',async t=>{
+  const {episode,dir,call,board,shot,write,options}=await fixture(t);
+  const tts={language:'en',engine:'elevenlabs',model:'eleven_v4'};
+  const names=['alice','bob','carol','dave','eve'];
+  const colors=['red','green','blue','yellow','cyan'];
+  const faceSha=new Map(),voiceSha=new Map();
+  const cast=[],people=[];
+  for(const [i,id] of names.entries()) {
+    const folder=join(episode,'../../assets/characters',id);
+    fs.mkdirSync(folder,{recursive:true});
+    fs.writeFileSync(join(folder,'identity.md'),'# '+id);
+    const facePath=join(folder,'face.png');
+    execFileSync('ffmpeg',['-v','error','-y','-f','lavfi','-i',`color=c=${colors[i]}:s=16x16`,'-frames:v','1',facePath]);
+    faceSha.set(id,createHash('sha256').update(fs.readFileSync(facePath)).digest('hex'));
+    fs.writeFileSync(join(folder,'panels.json'),JSON.stringify({panels:{face:{file:'face.png'}}}));
+    const wav=pcmToWav(Buffer.alloc(48000,10+i),24000,1);
+    fs.writeFileSync(join(folder,'voice.wav'),wav);
+    const sampleSha256=createHash('sha256').update(wav).digest('hex');
+    voiceSha.set(id,{wav,sampleSha256});
+    cast.push({id});
+    people.push({id,tts,voiceReference:{path:`../../../assets/characters/${id}/voice.wav`,sha256:sampleSha256,tts}});
+  }
+  fs.writeFileSync(join(dir,'cast.json'),JSON.stringify({characters:cast}));
+  board.SB_DOC={characters:people};
+  board.STRUCTURE.scenes[0].speakers=['dave','carol'];
+  shot.visual={...shot.visual,character:['alice','bob','carol','dave'],bystanders:['eve']};
+  shot.narration=[
+    {speaker:'dave',delivery:'on_screen',tts:'Hold on.'},
+    {speaker:'carol',delivery:'on_screen',tts:'Watch out.'},
+  ];
+  shot.videoDirection.prompt='bob ({bob.face}) waits by the rail. eve ({eve.face}) stands nearby. dave speaks with {dave.voice}: "Hold on." carol speaks with {carol.voice}: "Watch out."';
+  write();
+  const sheets=await call('sheets');
+  await call('sync',{spaceId,sheets:true,manifest:sheets.manifest,images:[...faceSha.values()],rights:true});
+  for(const id of names)
+    await call('character',{spaceId,manifest:sheets.manifest,rights:true,owner:id,face:faceSha.get(id),name:id[0].toUpperCase()+id.slice(1)});
+  for(const id of ['dave','carol']) {
+    const status=(await call('sheets')).voiceStatus.find(v=>v.owner===id);
+    const {wav,sampleSha256}=voiceSha.get(id);
+    const flowAudioId=randomUUID(),voiceName=id[0].toUpperCase()+id.slice(1)+' Voice';
+    options.preview={sample:wav,metadata:{voiceName,flowAudioId,audioSha256:sampleSha256,sampleText:'Sample.',direction:'Steady.'}};
+    await call('voice',{spaceId,owner:id,revision:status.revision,voice:{operation:'sync',voiceName,flowAudioId,audioSha256:sampleSha256,language:'en',rights:true}});
+  }
+  const crowded=await call('diff',{...scope,mode:'ingredients'});
+  assert.deepEqual(crowded.blockers,[]);
+  assert.deepEqual(crowded.visibleOwners,['alice','bob','carol','dave','eve']);
+  assert.deepEqual(crowded.characters.map(c=>c.owner),['dave','carol','alice']);
+  assert.deepEqual(crowded.openingOnlyOwners,['bob','eve']);
+  assert.deepEqual(crowded.voiceLinks.map(v=>[v.owner,v.standalone]),[['carol',false],['dave',false]]);
+  assert.match(crowded.prompt,/Preserve additional visible cast from Image 1: bob, eve\./);
+  assert.match(crowded.prompt,/bob \(bob\) waits by the rail\. eve \(eve\) stands nearby\./);
+
+  // Four visible speakers in a single shot still exceed Flow's three-character chip cap.
+  shot.narration=[
+    {speaker:'alice',delivery:'on_screen',tts:'One.'},
+    {speaker:'bob',delivery:'on_screen',tts:'Two.'},
+    {speaker:'carol',delivery:'on_screen',tts:'Three.'},
+    {speaker:'dave',delivery:'on_screen',tts:'Four.'},
+  ];
+  shot.videoDirection.prompt='{alice.voice}: "One." {bob.voice}: "Two." {carol.voice}: "Three." {dave.voice}: "Four."';
+  write();
+  const fourSpeakers=await call('diff',{...scope,mode:'ingredients'});
+  assert.ok(fourSpeakers.blockers.includes('character_limit_exceeded'));
+});
