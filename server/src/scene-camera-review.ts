@@ -117,17 +117,20 @@ const stopped = new RegExp(STOP+'\\s*$','u');
 
 /**
  * Words the viewer reads: named on their object, or declared in visibleText and quoted by a board sentence that stands alone in the prompt.
- * With the planner's own draft at hand, the line of a declared quotation and the lines next to it have to come from that draft.
+ * With the planner's own drafts at hand, the line of a declared quotation and the lines next to it have to stand together in one of them.
  */
-function letteringIn(prompt:string, cards:Shot[], drafted?:string) {
-  const planned = drafted === undefined ? undefined : new Set(drafted.split('\n').map(line => line.trim()));
-  const lines = prompt.split('\n').map(line => line.trim());
+function letteringIn(prompt:string, cards:Shot[], drafts?:string[]) {
+  const written = (text:string) => text.split('\n').map(line => line.trim()).filter(Boolean);
+  const planned = drafts?.map(written);
   const inDraft = (at:number) => {
     if (!planned) return true;
-    const row = prompt.slice(0,at).split('\n').length-1;
-    const written = (line:string) => line && !/^\[Storyboard camera\].*\[\/Storyboard camera\]$/u.test(line);
+    const lines = written(prompt), row = written(prompt.slice(0,at)+'"').length-1;
+    // The plugin writes the camera block that opens a prompt.
+    const before = row === 1 && /^\[Storyboard camera\].*\[\/Storyboard camera\]$/u.test(lines[0]) ? undefined : lines[row-1];
+    const line = lines[row], after = lines[row+1];
     // `shouts the driver.` on the next line would turn the words into speech.
-    return [lines.slice(0,row).filter(written).at(-1),lines[row],lines.slice(row+1).find(written)].every(line => line === undefined || planned.has(line));
+    return planned.some(rows => rows.some((words,i) => words === line &&
+      (before === undefined || rows[i-1] === before) && (after === undefined || rows[i+1] === after)));
   };
   const copies = cards.flatMap(card => card.shot?.visibleText?.length ? actionSentences(card).flatMap(sentence => {
     const found:{start:number; end:number; shown:string[]}[] = [];
@@ -206,7 +209,7 @@ export function takeCameraProblems(scene:Scene, members:Shot[], direction?:Parti
   return [...new Set(issues)];
 }
 
-export function assertCameraParagraphs(scene:Scene, members:Shot[], prompt:string, localized=false, drafted?:string) {
+export function assertCameraParagraphs(scene:Scene, members:Shot[], prompt:string, localized=false, drafts?:string[]) {
   if (!directsCamera(scene,members)) return;
   const sections = cameraPromptSections(prompt,members.length,false,true);
   if (!sections) throw new Error('scene_camera_scope: write one numbered shot paragraph per setup in this part. Keep waypoints within that paragraph.');
@@ -220,7 +223,7 @@ export function assertCameraParagraphs(scene:Scene, members:Shot[], prompt:strin
     })));
   }
   function spokenWords(words:string, cards:Shot[]) {
-    const lettering = letteringIn(words,cards,drafted);
+    const lettering = letteringIn(words,cards,drafts);
     return [...quotedSegments(words,script)].filter(quote => !lettering(quote)).map(quote => quote[0].slice(1,-1));
   }
   const read = spokenWords(prompt,members);

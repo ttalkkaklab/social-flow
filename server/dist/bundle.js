@@ -110169,14 +110169,15 @@ function assertCameraPrompt(scene, cards, prompt, part = "A", localized = false)
   const members = ids2 ? cards.filter((card) => card.id && ids2.includes(card.id)) : cards;
   assertCameraParagraphs(scene, members, prompt, localized);
 }
-function letteringIn(prompt, cards, drafted) {
-  const planned = drafted === void 0 ? void 0 : new Set(drafted.split("\n").map((line2) => line2.trim()));
-  const lines = prompt.split("\n").map((line2) => line2.trim());
+function letteringIn(prompt, cards, drafts) {
+  const written = (text8) => text8.split("\n").map((line2) => line2.trim()).filter(Boolean);
+  const planned = drafts?.map(written);
   const inDraft = (at2) => {
     if (!planned) return true;
-    const row2 = prompt.slice(0, at2).split("\n").length - 1;
-    const written = (line2) => line2 && !/^\[Storyboard camera\].*\[\/Storyboard camera\]$/u.test(line2);
-    return [lines.slice(0, row2).filter(written).at(-1), lines[row2], lines.slice(row2 + 1).find(written)].every((line2) => line2 === void 0 || planned.has(line2));
+    const lines = written(prompt), row2 = written(prompt.slice(0, at2) + '"').length - 1;
+    const before = row2 === 1 && /^\[Storyboard camera\].*\[\/Storyboard camera\]$/u.test(lines[0]) ? void 0 : lines[row2 - 1];
+    const line2 = lines[row2], after = lines[row2 + 1];
+    return planned.some((rows2) => rows2.some((words2, i2) => words2 === line2 && (before === void 0 || rows2[i2 - 1] === before) && (after === void 0 || rows2[i2 + 1] === after)));
   };
   const copies = cards.flatMap((card) => card.shot?.visibleText?.length ? actionSentences(card).flatMap((sentence2) => {
     const found = [];
@@ -110256,7 +110257,7 @@ function takeCameraProblems(scene, members, direction2) {
   }
   return [...new Set(issues)];
 }
-function assertCameraParagraphs(scene, members, prompt, localized = false, drafted) {
+function assertCameraParagraphs(scene, members, prompt, localized = false, drafts) {
   if (!directsCamera(scene, members)) return;
   const sections = cameraPromptSections(prompt, members.length, false, true);
   if (!sections) throw new Error("scene_camera_scope: write one numbered shot paragraph per setup in this part. Keep waypoints within that paragraph.");
@@ -110271,7 +110272,7 @@ function assertCameraParagraphs(scene, members, prompt, localized = false, draft
     })));
   }
   function spokenWords(words2, cards) {
-    const lettering = letteringIn(words2, cards, drafted);
+    const lettering = letteringIn(words2, cards, drafts);
     return [...quotedSegments(words2, script)].filter((quote) => !lettering(quote)).map((quote) => quote[0].slice(1, -1));
   }
   const read5 = spokenWords(prompt, members);
@@ -113952,6 +113953,7 @@ function composeH3Scene(episode, board, cards, direction2, backgroundMusic, opti
     return pictures?.some((pic) => pic.role === "sheet") && !pictures.some((pic) => pic.role === role3) ? "{" + id9 + ".sheet}" : label3;
   })).join("");
   const stored = normalizedPrompt === void 0 ? void 0 : withoutShotClocks(normalizedPrompt, [...spoken]);
+  let planned = composedPrompt;
   if (continuous && !grouped && stored?.includes(guideHeading) && !stored.includes(guideNotes[0])) {
     const card = cards[0];
     const beats2 = owner?.pictureBeats;
@@ -113966,7 +113968,11 @@ function composeH3Scene(episode, board, cards, direction2, backgroundMusic, opti
       speech.set(id9, [speech.get(id9), words2].filter(Boolean).join("\n"));
     }
     const interleaved = guideFor(card, 0, speech);
-    if (speech.size && stored.includes(interleaved)) guideNotes[0] = interleaved;
+    if (speech.size && stored.includes(interleaved)) {
+      const moved = [...speech.values()].flatMap((words2) => words2.split("\n"));
+      planned = moved.reduce((text8, words2) => text8.replace(words2 + "\n", () => ""), composedPrompt).replace(guideNotes[0], () => interleaved);
+      guideNotes[0] = interleaved;
+    }
   }
   if (stored !== void 0 && stored !== normalizedPrompt)
     warnings.push("h3_prompt_clock_removed: the stored prompt stated a shot time, which H3 does not take. Remove it from videoDirection.prompt.");
@@ -114006,7 +114012,7 @@ function composeH3Scene(episode, board, cards, direction2, backgroundMusic, opti
       cards,
       scoped,
       false,
-      [composedPrompt, ...cameraNotes.map((note) => note + " " + composedPrompt), ...guideNotes].join("\n")
+      [planned, ...cameraNotes.map((note) => note + " " + planned)]
     );
     if ((cards.length > 1 || headings.length) && (headings.length !== cards.length || headings.some((m2, i2) => Number(m2[1]) !== i2 + 1)))
       throw new Error("scene_camera_scope: use one numbered [Shot N] paragraph per setup so each camera and background cue stays with its shot.");

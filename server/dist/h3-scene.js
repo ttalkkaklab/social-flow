@@ -858,6 +858,7 @@ export function composeH3Scene(episode, board, cards, direction, backgroundMusic
         return pictures?.some(pic => pic.role === 'sheet') && !pictures.some(pic => pic.role === role) ? '{' + id + '.sheet}' : label;
     })).join('');
     const stored = normalizedPrompt === undefined ? undefined : withoutShotClocks(normalizedPrompt, [...spoken]);
+    let planned = composedPrompt;
     // A shout outside a long action paragraph can land before the approach or
     // after the fall. Accept the exact native turn at its authored beat boundary.
     // Keep the ordinary paragraph and every existing request unchanged by default.
@@ -877,8 +878,11 @@ export function composeH3Scene(episode, board, cards, direction, backgroundMusic
             speech.set(id, [speech.get(id), words].filter(Boolean).join('\n'));
         }
         const interleaved = guideFor(card, 0, speech);
-        if (speech.size && stored.includes(interleaved))
+        if (speech.size && stored.includes(interleaved)) {
+            const moved = [...speech.values()].flatMap(words => words.split('\n'));
+            planned = moved.reduce((text, words) => text.replace(words + '\n', () => ''), composedPrompt).replace(guideNotes[0], () => interleaved);
             guideNotes[0] = interleaved;
+        }
     }
     if (stored !== undefined && stored !== normalizedPrompt)
         warnings.push('h3_prompt_clock_removed: the stored prompt stated a shot time, which H3 does not take. Remove it from videoDirection.prompt.');
@@ -911,7 +915,7 @@ export function composeH3Scene(episode, board, cards, direction, backgroundMusic
         const headings = [...scoped.matchAll(/^[ \t]*\[Shot (\d+)\]/gim)];
         // A saved draft opens with its camera sentence, which the composed one gets below.
         if (stored && owner)
-            assertCameraParagraphs(owner, cards, scoped, false, [composedPrompt, ...cameraNotes.map(note => note + ' ' + composedPrompt), ...guideNotes].join('\n'));
+            assertCameraParagraphs(owner, cards, scoped, false, [planned, ...cameraNotes.map(note => note + ' ' + planned)]);
         if ((cards.length > 1 || headings.length) && (headings.length !== cards.length || headings.some((m, i) => Number(m[1]) !== i + 1)))
             throw new Error('scene_camera_scope: use one numbered [Shot N] paragraph per setup so each camera and background cue stays with its shot.');
         if (grouped && stored && scoped.slice(0, headings[0].index).includes(guideHeading))

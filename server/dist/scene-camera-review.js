@@ -126,18 +126,21 @@ const sentenceOpens = new RegExp('(?:^|' + STOP + '\\s+|\\[/Storyboard camera\\]
 const stopped = new RegExp(STOP + '\\s*$', 'u');
 /**
  * Words the viewer reads: named on their object, or declared in visibleText and quoted by a board sentence that stands alone in the prompt.
- * With the planner's own draft at hand, the line of a declared quotation and the lines next to it have to come from that draft.
+ * With the planner's own drafts at hand, the line of a declared quotation and the lines next to it have to stand together in one of them.
  */
-function letteringIn(prompt, cards, drafted) {
-    const planned = drafted === undefined ? undefined : new Set(drafted.split('\n').map(line => line.trim()));
-    const lines = prompt.split('\n').map(line => line.trim());
+function letteringIn(prompt, cards, drafts) {
+    const written = (text) => text.split('\n').map(line => line.trim()).filter(Boolean);
+    const planned = drafts?.map(written);
     const inDraft = (at) => {
         if (!planned)
             return true;
-        const row = prompt.slice(0, at).split('\n').length - 1;
-        const written = (line) => line && !/^\[Storyboard camera\].*\[\/Storyboard camera\]$/u.test(line);
+        const lines = written(prompt), row = written(prompt.slice(0, at) + '"').length - 1;
+        // The plugin writes the camera block that opens a prompt.
+        const before = row === 1 && /^\[Storyboard camera\].*\[\/Storyboard camera\]$/u.test(lines[0]) ? undefined : lines[row - 1];
+        const line = lines[row], after = lines[row + 1];
         // `shouts the driver.` on the next line would turn the words into speech.
-        return [lines.slice(0, row).filter(written).at(-1), lines[row], lines.slice(row + 1).find(written)].every(line => line === undefined || planned.has(line));
+        return planned.some(rows => rows.some((words, i) => words === line &&
+            (before === undefined || rows[i - 1] === before) && (after === undefined || rows[i + 1] === after)));
     };
     const copies = cards.flatMap(card => card.shot?.visibleText?.length ? actionSentences(card).flatMap(sentence => {
         const found = [];
@@ -216,7 +219,7 @@ export function takeCameraProblems(scene, members, direction) {
     }
     return [...new Set(issues)];
 }
-export function assertCameraParagraphs(scene, members, prompt, localized = false, drafted) {
+export function assertCameraParagraphs(scene, members, prompt, localized = false, drafts) {
     if (!directsCamera(scene, members))
         return;
     const sections = cameraPromptSections(prompt, members.length, false, true);
@@ -232,7 +235,7 @@ export function assertCameraParagraphs(scene, members, prompt, localized = false
         })));
     }
     function spokenWords(words, cards) {
-        const lettering = letteringIn(words, cards, drafted);
+        const lettering = letteringIn(words, cards, drafts);
         return [...quotedSegments(words, script)].filter(quote => !lettering(quote)).map(quote => quote[0].slice(1, -1));
     }
     const read = spokenWords(prompt, members);
