@@ -547,6 +547,8 @@ export const openingSoundSchema = z.object({
   atSeconds: z.number().finite().nonnegative().describe('Seconds from this shot opening to the first audible cue'),
 }).strict().nullable().describe('Native opening sound for a J-cut, such as a bicycle bell at 0.08 seconds. Null clears the cue.');
 
+const visibleTextSchema = z.array(z.string().trim().min(1).max(120)).min(1).max(20)
+  .describe('Words the viewer reads on objects in this shot, exactly as its action or moments quote them. Never a line someone says.');
 export const shotSchema = z
   .object({
     id: shotIdSchema.optional(),
@@ -579,6 +581,7 @@ export const shotSchema = z
       .object({
         techniques: techniqueSelectionSchema.optional(),
         backgroundAction: backgroundAction.optional(),
+        visibleText: visibleTextSchema.optional(),
         cameraWork: shotCameraWorkSchema.optional().describe('On a shot-video board, the camera work of this one camera run, written with shot_icons move.'),
         intentKey:z.string().optional(),directedFor:z.string().optional(),
         feel: z.string().optional(),
@@ -6077,6 +6080,7 @@ export const shotPromptSchema = z.object({
   id: shotIdSchema,
   start: nonEmpty.optional().describe('The opening picture before the action, in English: where each person is, which way they face, their hands and what they hold'),
   backgroundAction: backgroundAction.nullable().optional(),
+  visibleText: visibleTextSchema.nullable().optional(),
   action: nonEmpty.describe('What happens in the shot, in English: the subjects\' movement from the opening picture'),
   motion: z.object({
     subject: nonEmpty, visibleChange: nonEmpty,
@@ -6128,6 +6132,8 @@ export function writeShotPrompt(args: z.infer<typeof shotPromptSchema>): ApplyRe
   const shotPlan = {...plan};
   if (background === null) delete shotPlan.backgroundAction;
   else if (background) shotPlan.backgroundAction = backgroundAction.parse(background);
+  if (args.visibleText === null) delete shotPlan.visibleText;
+  else if (args.visibleText) shotPlan.visibleText = args.visibleText;
   const motion = args.motion;
   const cuesToWrite = [args.start,args.action,args.end,args.sound,background && background.mode !== 'absent' ? background.cue : undefined,motion?.subject,motion?.visibleChange,...(motion?.beats.map(beat=>beat.state) ?? [])];
   if (msr && cuesToWrite.some(value => value && (shot.narration ?? []).some(line => line.tts && value.includes(line.tts))))

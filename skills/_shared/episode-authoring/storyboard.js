@@ -18,7 +18,8 @@ function sceneDirection(direction = {}) {
 
 function directorShot(shot) {
   if (!shot) return null;
-  const { videoDesign, ...direction } = shot.shot || {};
+  // visibleText says how to read words the action already quotes. It changes no picture or performance.
+  const { videoDesign, visibleText, ...direction } = shot.shot || {};
   const visual = shot.visual || {}, timing = shot.timeline || {};
   const card = [shot.id, shot.type, shot.title, shot.scene, shot.sequence, shot.place, shot.locationId, shot.summary,
     shot.duration, shot.after, shot.transition, shot.transitionCue, shot.pictureBeat, direction,

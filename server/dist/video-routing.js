@@ -60,7 +60,7 @@ import { checkVoiceReplay, compareSuppliedTrack } from './voice-replay.js';
 import { readVideoProduction, refreshVideoReview } from './video-review.js';
 import { requireReadyProject } from './project.js';
 import { requireAssets } from './asset-coverage.js';
-import { requireSceneCameraReviews } from './scene-camera-review.js';
+import { requireSceneCameraReviews, unplacedLettering } from './scene-camera-review.js';
 import { requireCycleHandoff, requirePromptHandoff, selectedFlowDurations } from './production-workflow.js';
 import { checkDesktopOffering, LOCAL_DESKTOP_ENGINE } from './ltx-desktop-local.js';
 import { fasth3Files } from './fasth3-lifecycle.js';
@@ -244,6 +244,13 @@ export function sceneVideoTiming(board, episode, only) {
                         maxReferencedCharacters + ' speakers in one call, so video_plan refuses it. Split the shot where the speaker changes.';
                     // A shot that is also too long is split once, so both reasons go in the finding that blocks.
                     finding = finding ? { ...finding, what: finding.what + ' ' + what } : { level: 'warn', code: 'scene_cast_exceeded', where, what };
+                }
+                const quoted = h3 && !finding ? cards.map(card => ({ id: card.id, ...unplacedLettering(card) })).find(row => row.camera.length || cards.length === 1 && row.action.length) : undefined;
+                if (quoted) {
+                    const words = (list) => list.map(text => '"' + text + '"').join(', ');
+                    finding = { level: 'warn', code: quoted.camera.length ? 'camera_quotes_text' : 'visible_text_undeclared', where, what: quoted.camera.length
+                            ? 'camera_quotes_text: ' + quoted.id + ' quotes ' + words(quoted.camera) + ' in its camera direction or landing, and video_plan refuses a quotation there. Describe the line or the object without quotation marks. Quote visible words in the action.'
+                            : 'visible_text_undeclared: ' + quoted.id + ' quotes ' + words(quoted.action) + ' in its action or moments, and prompt_write reads that as speech. List words the viewer reads in shot_prompt.visibleText.' };
                 }
             }
             let status = fit.status;

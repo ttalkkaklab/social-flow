@@ -60847,6 +60847,7 @@ var openingSoundSchema = external_exports.object({
   description: nonEmpty2.refine((value) => !nonEnglishOutsideQuotes(value), "Describe the audible cue in English for the video model"),
   atSeconds: external_exports.number().finite().nonnegative().describe("Seconds from this shot opening to the first audible cue")
 }).strict().nullable().describe("Native opening sound for a J-cut, such as a bicycle bell at 0.08 seconds. Null clears the cue.");
+var visibleTextSchema = external_exports.array(external_exports.string().trim().min(1).max(120)).min(1).max(20).describe("Words the viewer reads on objects in this shot, exactly as its action or moments quote them. Never a line someone says.");
 var shotSchema = external_exports.object({
   id: shotIdSchema.optional(),
   openingSound: openingSoundSchema.optional(),
@@ -60879,6 +60880,7 @@ var shotSchema = external_exports.object({
   shot: external_exports.object({
     techniques: techniqueSelectionSchema.optional(),
     backgroundAction: backgroundAction.optional(),
+    visibleText: visibleTextSchema.optional(),
     cameraWork: shotCameraWorkSchema.optional().describe("On a shot-video board, the camera work of this one camera run, written with shot_icons move."),
     intentKey: external_exports.string().optional(),
     directedFor: external_exports.string().optional(),
@@ -61552,6 +61554,7 @@ var shotPromptSchema = external_exports.object({
   id: shotIdSchema,
   start: nonEmpty2.optional().describe("The opening picture before the action, in English: where each person is, which way they face, their hands and what they hold"),
   backgroundAction: backgroundAction.nullable().optional(),
+  visibleText: visibleTextSchema.nullable().optional(),
   action: nonEmpty2.describe("What happens in the shot, in English: the subjects' movement from the opening picture"),
   motion: external_exports.object({
     subject: nonEmpty2,
