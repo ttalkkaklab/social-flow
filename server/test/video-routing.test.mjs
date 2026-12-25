@@ -1281,6 +1281,17 @@ test('the draft of a shot with visible words can be saved once the shot declares
  }
  await save();
  assert.equal((await make('letters-saved',hall)).args.prompt,plan.args.prompt);
+ // Planning strips a shot time, so the draft is judged as it was saved, with or without the declaration.
+ Object.assign(hall.shot.videoDesign,{action:'The door swings shut.',after:'“CLOSED” glowing above the handle.'});
+ f.save();
+ const lit=await make('letters-end',hall);
+ await save(()=>lit.promptTemplate.replace('End on “','A guard turns to the exit.\nEnd on [00:03] “'));
+ await assert.rejects(async()=>make('letters-timed',hall),/scene_camera_speech/);
+ const file=path.join(f.episode,'storyboard/scenes.js'), declared=fs.readFileSync(file,'utf8');
+ const cleared=declared.replace(/("?visibleText"?:\s*)\[\s*["']CLOSED["'],?\s*\]/,'$1[]');
+ assert.notEqual(cleared,declared);
+ fs.writeFileSync(file,cleared);
+ await assert.rejects(async()=>make('letters-cleared',hall),/scene_camera_speech/);
  // Planning refuses any quotation in the camera direction, a cue taken from a line included.
  card.shot.cameraWork={technique:'camera.handheld',cue:'On “Are you ready?” the view stirs.',target:'the guest',amplitude:'micro'};
  card.visual.guideFrames.forEach((row,i)=>{row.basis=momentImageBasis(card,card.moments[i].id);});

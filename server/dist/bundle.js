@@ -110283,6 +110283,13 @@ function assertCameraParagraphs(scene, members, prompt, localized = false) {
       throw new Error("scene_camera_speech: " + members[i2].id + " must contain each original spoken turn once, in order and in quotes.");
   }
 }
+function draftSpeechRefusal(scene, members, draft) {
+  try {
+    assertCameraParagraphs(scene, members.map(undeclared), draft);
+  } catch (error2) {
+    if (error2.message.startsWith("scene_camera_speech")) return error2;
+  }
+}
 function cameraCoverage(board, scene, cards) {
   const parts = new Map(scene?.parts?.map((part) => [part.from, part]));
   const shotOwned = load11("../../skills/storyboard/references/shot-video.js").isShotVideo(board);
@@ -117350,8 +117357,8 @@ function storyboardPlan(input2, resolved, historical = false) {
       context3.selection.model === "minimax-h3",
       microCameraWording(void 0, context3.selection.model, context3.selection.engine)
     );
-    if (owner && context3.sceneMembers.some((card) => card.shot?.visibleText?.length) && (context3.selection.model !== "minimax-h3" || sceneVideoTool(context3.selection, context3.speechRoute?.operation) !== "astra_genai_scene"))
-      assertCameraParagraphs(owner, context3.sceneMembers.map(undeclared), saved);
+    const refusal = owner && (context3.selection.model !== "minimax-h3" || sceneVideoTool(context3.selection, context3.speechRoute?.operation) !== "astra_genai_scene") && draftSpeechRefusal(owner, context3.sceneMembers, saved);
+    if (refusal) throw refusal;
   }
   const { prompt, ...fromBoard } = input2;
   const plan = buildFittedPlan(fromBoard, resolved, false, historical);
@@ -118356,15 +118363,18 @@ function buildH3Plan(input2, context3, persist) {
     throw new Error("scene_music_conflict: native score is for existing takes; use an ACE recording or no score for a new take");
   const outputPath = episodeOutputPath(context3.episode, options.outputPath ?? "storyboard/video");
   const members = context3.sceneMembers;
-  const compose = (draft) => composeH3Scene(context3.episode, context3.board, members, direction2, h3BackgroundMusic, {
+  const compose = (draft2) => composeH3Scene(context3.episode, context3.board, members, direction2, h3BackgroundMusic, {
     ...options,
     resolution: selection2.resolution ?? options.resolution,
     reserveUsd: options.reserveUsd ?? input2.maxCostUsd,
     outputPath,
     filename: options.filename ?? input2.requestId + ".mp4"
-  }, draft, context3.speechRoute?.opening, pacing, context3.nativeEpisodeSpeech);
-  const h3 = compose(input2.prompt ?? direction2.prompt);
-  if (h3.draftRefusal && h3.modelPrompt !== compose().modelPrompt) throw h3.draftRefusal;
+  }, draft2, context3.speechRoute?.opening, pacing, context3.nativeEpisodeSpeech);
+  const draft = input2.prompt ?? direction2.prompt;
+  const h3 = compose(draft);
+  const owner = context3.board.STRUCTURE?.scenes.find((scene) => scene.no === context3.sceneNo);
+  const refusal = h3.draftRefusal ?? (draft && owner && draftSpeechRefusal(owner, members, draft));
+  if (refusal && h3.modelPrompt !== compose().modelPrompt) throw refusal;
   const { args, timeline, modelPrompt, labels } = h3;
   checkSceneVoices(args);
   verifyDistinctSamples(args.cast.flatMap((member) => member.voicePath ? [{ speaker: member.id, path: member.voicePath }] : []));

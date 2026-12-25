@@ -224,6 +224,13 @@ export function assertCameraParagraphs(scene:Scene, members:Shot[], prompt:strin
       throw new Error('scene_camera_speech: ' + members[i].id + ' must contain each original spoken turn once, in order and in quotes.');
   }
 }
+
+/** Why a saved draft reads as speech once nobody vouches for its lettering. Read it as saved: planning strips times and background lines. */
+export function draftSpeechRefusal(scene:Scene, members:Shot[], draft:string) {
+  try { assertCameraParagraphs(scene,members.map(undeclared),draft); }
+  catch (error) { if ((error as Error).message.startsWith('scene_camera_speech')) return error; }
+}
+
 function cameraCoverage(board:Board, scene:Scene|undefined, cards:Shot[]) {
   const parts = new Map(scene?.parts?.map(part => [part.from,part]));
   // On a shot-video board a shot is decided once it states its own camera work; no scene rule decides for it.

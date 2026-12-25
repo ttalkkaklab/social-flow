@@ -71,7 +71,7 @@ import { checkVoiceReplay, compareSuppliedTrack, type ReplayReference } from './
 import { readVideoProduction, refreshVideoReview } from './video-review.js';
 import { requireReadyProject } from './project.js';
 import { requireAssets } from './asset-coverage.js';
-import { assertCameraParagraphs, requireSceneCameraReviews, undeclared, unplacedLettering } from './scene-camera-review.js';
+import { draftSpeechRefusal, requireSceneCameraReviews, unplacedLettering } from './scene-camera-review.js';
 import { requireCycleHandoff, requirePromptHandoff, selectedFlowDurations } from './production-workflow.js';
 import { checkDesktopOffering, LOCAL_DESKTOP_ENGINE } from './ltx-desktop-local.js';
 
@@ -1258,9 +1258,9 @@ function storyboardPlan(input: PlanInput, resolved: ReturnType<typeof resolvePla
     checkStoredCamera(saved,owner,context.sceneMembers,context.selection.model === 'minimax-h3',
       microCameraWording(undefined,context.selection.model,context.selection.engine));
     // Only gateway H3 compares such a draft with the planner's own request.
-    if (owner && context.sceneMembers.some(card => (card as Shot).shot?.visibleText?.length) &&
-        (context.selection.model !== 'minimax-h3' || sceneVideoTool(context.selection,context.speechRoute?.operation) !== 'astra_genai_scene'))
-      assertCameraParagraphs(owner,(context.sceneMembers as Shot[]).map(undeclared),saved);
+    const refusal = owner && (context.selection.model !== 'minimax-h3' || sceneVideoTool(context.selection,context.speechRoute?.operation) !== 'astra_genai_scene') &&
+      draftSpeechRefusal(owner,context.sceneMembers as Shot[],saved);
+    if (refusal) throw refusal;
   }
   const { prompt, ...fromBoard } = input;
   const plan = buildFittedPlan(fromBoard, resolved, false, historical);
@@ -2344,9 +2344,12 @@ function buildH3Plan(input: PlanInput, context: Context, persist: boolean): Vide
     ...options,resolution:selection.resolution ?? options.resolution, reserveUsd:options.reserveUsd ?? input.maxCostUsd,
     outputPath,filename:options.filename ?? input.requestId + '.mp4'
   },draft,context.speechRoute?.opening,pacing,context.nativeEpisodeSpeech);
-  const h3 = compose(input.prompt ?? direction.prompt);
+  const draft = input.prompt ?? direction.prompt;
+  const h3 = compose(draft);
   // A draft that needs shot.visibleText to be read may send the planner's own request and nothing else.
-  if (h3.draftRefusal && h3.modelPrompt !== compose().modelPrompt) throw h3.draftRefusal;
+  const owner = (context.board as Board).STRUCTURE?.scenes.find(scene => scene.no === context.sceneNo);
+  const refusal = h3.draftRefusal ?? (draft && owner && draftSpeechRefusal(owner,members as Shot[],draft));
+  if (refusal && h3.modelPrompt !== compose().modelPrompt) throw refusal;
   const {args,timeline,modelPrompt,labels} = h3;
   checkSceneVoices(args);
   verifyDistinctSamples(args.cast.flatMap(member => member.voicePath ? [{speaker:member.id,path:member.voicePath}] : []));
