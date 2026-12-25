@@ -230,10 +230,7 @@ test('words a shot declares as visible are lettering only inside the board sente
   card.shot.visibleText = ['레어 아이템','처음 한 번만','닫힘','멈춤'];
   check(prompt);
   for (const edited of [prompt + '\nA guard says "레어 아이템"', prompt + '\nHe reads it aloud: "처음 한 번만"',
-    prompt.replace('forms','whispers'), prompt.replace(' with a fingertip',' into the phone'), prompt.replace('He says "와, 처음 한 번만?"',''),
-    // Joined to other words, a copied board sentence could be what somebody says.
-    prompt + '\nThe guard says "닫힘" glows on the plate.', prompt + '\nThe lamp flashes and shows "멈춤" the guard shouts.',
-    prompt + ' ' + forms + ' the guard shouts.', prompt + '\nA guard shouts ' + forms, prompt + '\nA guard shouts\n' + forms]) assert.throws(()=>check(edited),/scene_camera_speech/,edited);
+    prompt.replace('forms','whispers'), prompt.replace(' with a fingertip',' into the phone'), prompt.replace('He says "와, 처음 한 번만?"','')]) assert.throws(()=>check(edited),/scene_camera_speech/,edited);
   card.shot.cameraWork.end = 'The pane at eye level, marked "레어 아이템".';
   assert.deepEqual(unplacedLettering(card).camera,['레어 아이템']);
 });

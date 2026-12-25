@@ -1273,11 +1273,12 @@ test('the draft of a shot with visible words can be saved once the shot declares
  assert.equal(cameraReviewPacket(f.episode,f.board,1).directionRevision,approved);
  assert.equal(sceneVideoTiming(f.board,f.episode)[1].finding,undefined);
  assert.equal((await make('letters-declared',hall)).contextRevision,plan.contextRevision);
- // The words are lettering in the planner's own line, not in a copy somebody added.
- await save(text=>text+'\nA guard shouts.\nThe door swings shut and its plate forms “CLOSED”.');
- await assert.rejects(async()=>make('letters-copied',hall),/scene_camera_speech/);
- await save(text=>text.replace(/^.*“CLOSED”.*$/m,line=>line+'\nshouts the guard.'));
- await assert.rejects(async()=>make('letters-spoken',hall),/scene_camera_speech/);
+ // A draft that leans on the declaration may only send the planner's own request.
+ for(const [i,edit] of [text=>text+'\nA guard shouts.\nThe door swings shut and its plate forms “CLOSED”.',
+  text=>text.replace(/^.*“CLOSED”.*$/m,line=>line+'\nshouts the guard.'),text=>text.replace(/^[^“]*\n/,'')].entries()){
+  await save(edit);
+  await assert.rejects(async()=>make('letters-edited-'+i,hall),/scene_camera_speech|scene_dialogue_mismatch/);
+ }
  await save();
  assert.equal((await make('letters-saved',hall)).args.prompt,plan.args.prompt);
  // Planning refuses any quotation in the camera direction, a cue taken from a line included.

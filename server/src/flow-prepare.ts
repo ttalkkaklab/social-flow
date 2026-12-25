@@ -5,7 +5,7 @@ import { createRequire } from 'node:module';
 import { basename, isAbsolute, join } from 'node:path';
 import { z } from 'zod';
 import { episodeCast, flowInputs, localSources } from './flow-inputs.js';
-import { evaluateSceneCameraReadiness, type SceneCameraReadiness } from './scene-camera-review.js';
+import { evaluateSceneCameraReadiness, undeclared, type SceneCameraReadiness } from './scene-camera-review.js';
 import { bindScenePrompt, boardCameraDirections, readBoard, type Board, type Scene, type Shot } from './storyboard.js';
 import { actionDraftIssue, checkContinuousPrompt, checkOrderedStates, checkShotRun, guideHeading, orderedStates, shotComposition, staleShotPrompt } from './shot-composition.js';
 import { nativeVoiceLabel, quotedSegments } from './prompt-language.js';
@@ -147,8 +147,8 @@ function depthSlot(prompt:string, script:string[], blockers:Set<string>) {
 function previewPrompt(card:Shot, scene:Scene, template:string, plan:CameraPlan|undefined, inputs:Inputs,
                        turns:ReturnType<typeof turnsFor>, blockers:Set<string>, localBlocking=false, legacy=false, replayTiming=false, previousPrompt=false, replay=false, previousDepth=false) {
   const residual=previousPrompt||replay?undefined:actionResidual(scene,card.id);
-  // Declared words are lettering only in the planner's own line, and Flow has no such draft to compare.
-  const reader=card.shot?.visibleText ? {...card,shot:{...card.shot,visibleText:undefined}} : card;
+  // Only gateway H3 can compare declared words with the planner's own request.
+  const reader=undeclared(card);
   let embedded:ReadonlyMap<string,string>|undefined;
   if (!template.trim()) { blockers.add('prompt_required'); return null; }
   let prompt = template;

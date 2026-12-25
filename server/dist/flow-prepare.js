@@ -5,7 +5,7 @@ import { createRequire } from 'node:module';
 import { basename, isAbsolute, join } from 'node:path';
 import { z } from 'zod';
 import { episodeCast, flowInputs, localSources } from './flow-inputs.js';
-import { evaluateSceneCameraReadiness } from './scene-camera-review.js';
+import { evaluateSceneCameraReadiness, undeclared } from './scene-camera-review.js';
 import { bindScenePrompt, boardCameraDirections, readBoard } from './storyboard.js';
 import { actionDraftIssue, checkContinuousPrompt, checkOrderedStates, checkShotRun, guideHeading, orderedStates, shotComposition, staleShotPrompt } from './shot-composition.js';
 import { nativeVoiceLabel, quotedSegments } from './prompt-language.js';
@@ -144,8 +144,8 @@ function depthSlot(prompt, script, blockers) {
 // These are review nodes only. A text label never proves a remote selection.
 function previewPrompt(card, scene, template, plan, inputs, turns, blockers, localBlocking = false, legacy = false, replayTiming = false, previousPrompt = false, replay = false, previousDepth = false) {
     const residual = previousPrompt || replay ? undefined : actionResidual(scene, card.id);
-    // Declared words are lettering only in the planner's own line, and Flow has no such draft to compare.
-    const reader = card.shot?.visibleText ? { ...card, shot: { ...card.shot, visibleText: undefined } } : card;
+    // Only gateway H3 can compare declared words with the planner's own request.
+    const reader = undeclared(card);
     let embedded;
     if (!template.trim()) {
         blockers.add('prompt_required');

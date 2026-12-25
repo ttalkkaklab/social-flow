@@ -71,7 +71,7 @@ import { checkVoiceReplay, compareSuppliedTrack, type ReplayReference } from './
 import { readVideoProduction, refreshVideoReview } from './video-review.js';
 import { requireReadyProject } from './project.js';
 import { requireAssets } from './asset-coverage.js';
-import { requireSceneCameraReviews, unplacedLettering } from './scene-camera-review.js';
+import { assertCameraParagraphs, requireSceneCameraReviews, undeclared, unplacedLettering } from './scene-camera-review.js';
 import { requireCycleHandoff, requirePromptHandoff, selectedFlowDurations } from './production-workflow.js';
 import { checkDesktopOffering, LOCAL_DESKTOP_ENGINE } from './ltx-desktop-local.js';
 
@@ -286,7 +286,7 @@ export function sceneVideoTiming(board: Board, episode: string, only?: number) {
           const words = (list:string[]) => list.map(text => '"' + text + '"').join(', ');
           const notes = [
             quoted.camera.length && 'camera_quotes_text: ' + quoted.id + ' quotes ' + words(quoted.camera) + ' in its camera direction or landing, and video_plan can read a quotation there as speech. Describe the line or the object without quotation marks. Quote visible words in the action.',
-            cards.length === 1 && quoted.action.length && 'visible_text_undeclared: ' + quoted.id + ' quotes ' + words(quoted.action) + ' in its action or moments, and prompt_write reads that as speech. List words the viewer reads in shot_prompt.visibleText, name their object before the quotation and end the sentence with a full stop.',
+            cards.length === 1 && quoted.action.length && 'visible_text_undeclared: ' + quoted.id + ' quotes ' + words(quoted.action) + ' in its action or moments, and prompt_write reads that as speech. List words the viewer reads in shot_prompt.visibleText.',
           ].filter(note => typeof note === 'string');
           finding = {level:'warn', code:quoted.camera.length ? 'camera_quotes_text' : 'visible_text_undeclared', where, what:notes.join(' ')};
         }
@@ -1257,6 +1257,10 @@ function storyboardPlan(input: PlanInput, resolved: ReturnType<typeof resolvePla
     const owner = (context.board as Board).STRUCTURE?.scenes.find(scene => scene.no === context.sceneNo);
     checkStoredCamera(saved,owner,context.sceneMembers,context.selection.model === 'minimax-h3',
       microCameraWording(undefined,context.selection.model,context.selection.engine));
+    // Only gateway H3 compares such a draft with the planner's own request.
+    if (owner && context.sceneMembers.some(card => (card as Shot).shot?.visibleText?.length) &&
+        (context.selection.model !== 'minimax-h3' || sceneVideoTool(context.selection,context.speechRoute?.operation) !== 'astra_genai_scene'))
+      assertCameraParagraphs(owner,(context.sceneMembers as Shot[]).map(undeclared),saved);
   }
   const { prompt, ...fromBoard } = input;
   const plan = buildFittedPlan(fromBoard, resolved, false, historical);
@@ -2335,10 +2339,14 @@ function buildH3Plan(input: PlanInput, context: Context, persist: boolean): Vide
   if (options.generateAudio !== false && (takeMusic === true || context.sceneMusicDecision === 'native'))
     throw new Error('scene_music_conflict: native score is for existing takes; use an ACE recording or no score for a new take');
   const outputPath = episodeOutputPath(context.episode, options.outputPath ?? 'storyboard/video');
-  const h3 = composeH3Scene(context.episode,context.board,context.sceneMembers,direction,h3BackgroundMusic,{
+  const members = context.sceneMembers;
+  const compose = (draft?:string) => composeH3Scene(context.episode,context.board,members,direction,h3BackgroundMusic,{
     ...options,resolution:selection.resolution ?? options.resolution, reserveUsd:options.reserveUsd ?? input.maxCostUsd,
     outputPath,filename:options.filename ?? input.requestId + '.mp4'
-  },input.prompt ?? direction.prompt,context.speechRoute?.opening,pacing,context.nativeEpisodeSpeech);
+  },draft,context.speechRoute?.opening,pacing,context.nativeEpisodeSpeech);
+  const h3 = compose(input.prompt ?? direction.prompt);
+  // A draft that needs shot.visibleText to be read may send the planner's own request and nothing else.
+  if (h3.draftRefusal && h3.modelPrompt !== compose().modelPrompt) throw h3.draftRefusal;
   const {args,timeline,modelPrompt,labels} = h3;
   checkSceneVoices(args);
   verifyDistinctSamples(args.cast.flatMap(member => member.voicePath ? [{speaker:member.id,path:member.voicePath}] : []));

@@ -120,44 +120,22 @@ const actionSentences = (card) => {
     return [before, action, after, ...(card.moments ?? []).flatMap(moment => [moment.visible, moment.actionCue?.response, moment.actionCue?.consequence])]
         .filter((words) => typeof words === 'string' && !!words);
 };
-const STOP = '[.!?。！？]["”’」』)\\]]*';
-const sentenceOpens = new RegExp('(?:^|' + STOP + '\\s+|\\[/Storyboard camera\\]\\s*|(?:\\[Shot \\d+\\]|Shot \\d+:)\\s*|' +
-    '(?:^|\\n|:\\s|' + STOP + '\\s+)(?:Open on|Then|End on) (?:\\{[^{}]+\\} (?:\\([^()]*\\) )?)?)$', 'u');
-const stopped = new RegExp(STOP + '\\s*$', 'u');
-/**
- * Words the viewer reads: named on their object, or declared in visibleText and quoted by a board sentence that stands alone in the prompt.
- * With the planner's own drafts at hand, the line of a declared quotation and the lines next to it have to stand together in one of them.
- */
-function letteringIn(prompt, cards, drafts) {
-    const written = (text) => text.split('\n').map(line => line.trim()).filter(Boolean);
-    const planned = drafts?.map(written);
-    const inDraft = (at) => {
-        if (!planned)
-            return true;
-        const lines = written(prompt), row = written(prompt.slice(0, at) + '"').length - 1;
-        // The plugin writes the camera block that opens a prompt.
-        const before = row === 1 && /^\[Storyboard camera\].*\[\/Storyboard camera\]$/u.test(lines[0]) ? undefined : lines[row - 1];
-        const line = lines[row], after = lines[row + 1];
-        // `shouts the driver.` on the next line would turn the words into speech.
-        return planned.some(rows => rows.some((words, i) => words === line &&
-            (before === undefined || rows[i - 1] === before) && (after === undefined || rows[i + 1] === after)));
-    };
+/** Words the viewer reads: named on their object, or declared in visibleText and quoted by a board sentence copied whole. */
+function letteringIn(prompt, cards) {
     const copies = cards.flatMap(card => card.shot?.visibleText?.length ? actionSentences(card).flatMap(sentence => {
-        const found = [];
-        for (let start = prompt.indexOf(sentence); start >= 0; start = prompt.indexOf(sentence, start + 1)) {
-            const end = start + sentence.length, rest = prompt.slice(end).replace(/^[.!?。！？]/u, '');
-            const closed = stopped.test(sentence) || rest.length < prompt.length - end;
-            // Joined to other words, the copy could be what somebody says: `A guard shouts the word "Run".`
-            if (sentenceOpens.test(prompt.slice(0, start)) && (/^\s*(?:\n|$)/u.test(rest) || closed && /^\s+[^\s\p{Ll}]/u.test(rest)))
-                found.push({ start, end, shown: card.shot.visibleText });
-        }
-        return found;
+        const starts = [];
+        for (let at = prompt.indexOf(sentence); at >= 0; at = prompt.indexOf(sentence, at + 1))
+            starts.push(at);
+        return starts.map(start => ({ start, end: start + sentence.length, shown: card.shot.visibleText }));
     }) : []);
     return (quote) => {
         const lead = prompt.slice(0, quote.index);
-        // A sentence that opens on its quotation names no object.
-        return onScreenInscription(lead) || actionQuotation(lead) || copies.some(({ start, end, shown }) => quote.index > start && quote.index + quote[0].length <= end && shown.includes(quote[0].slice(1, -1))) && inDraft(quote.index);
+        return onScreenInscription(lead) || actionQuotation(lead) || copies.some(({ start, end, shown }) => quote.index >= start && quote.index + quote[0].length <= end && shown.includes(quote[0].slice(1, -1)));
     };
+}
+/** The shot as a check reads it that must not take the author's word for what is lettering. */
+export function undeclared(card) {
+    return card.shot?.visibleText ? { ...card, shot: { ...card.shot, visibleText: undefined } } : card;
 }
 /** Quotations that a later step would read as speech, reported while the shot is still being written. */
 export function unplacedLettering(card) {
@@ -169,8 +147,7 @@ export function unplacedLettering(card) {
         // video_plan reads a quotation here as speech, a cue taken from a line included.
         camera: [...new Set([cue, target, path, end, card.shot?.landing?.subject, card.shot?.landing?.crop].flatMap(words => quotes(words)))],
         action: [...new Set(actionSentences(card).map(sentence => sentence === closing ? 'End on ' + sentence : sentence)
-                // The planner goes on after the sentence, so it needs its full stop.
-                .flatMap(sentence => quotes(sentence, letteringIn(sentence + ' Then', [card]))))],
+                .flatMap(sentence => quotes(sentence, letteringIn(sentence, [card]))))],
     };
 }
 /** Compare the physical instructions that will reach each setup, before a provider assigns picture slots. */
@@ -219,7 +196,7 @@ export function takeCameraProblems(scene, members, direction) {
     }
     return [...new Set(issues)];
 }
-export function assertCameraParagraphs(scene, members, prompt, localized = false, drafts) {
+export function assertCameraParagraphs(scene, members, prompt, localized = false) {
     if (!directsCamera(scene, members))
         return;
     const sections = cameraPromptSections(prompt, members.length, false, true);
@@ -235,14 +212,14 @@ export function assertCameraParagraphs(scene, members, prompt, localized = false
         })));
     }
     function spokenWords(words, cards) {
-        const lettering = letteringIn(words, cards, drafts);
+        const lettering = letteringIn(words, cards);
         return [...quotedSegments(words, script)].filter(quote => !lettering(quote)).map(quote => quote[0].slice(1, -1));
     }
     const read = spokenWords(prompt, members);
     if (JSON.stringify(read) !== JSON.stringify(script)) {
         const extra = [...new Set(read.filter(words => !script.includes(words)))];
         throw new Error('scene_camera_speech: quote only the approved spoken turns, once in order. Identify any quoted lettering on its visible object.' +
-            (extra.length ? ' Read as speech: ' + extra.map(words => '"' + words + '"').join(', ') + '. If the viewer reads these words on an object, list them in shot_prompt.visibleText and keep the planner\'s line that quotes them unchanged.' : ''));
+            (extra.length ? ' Read as speech: ' + extra.map(words => '"' + words + '"').join(', ') + '. If the viewer reads these words on an object, list them in shot_prompt.visibleText and save the promptTemplate of video_plan unchanged.' : ''));
     }
     for (const [i, words] of sections.entries()) {
         const card = members[i];
