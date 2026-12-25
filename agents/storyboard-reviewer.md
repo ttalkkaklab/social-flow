@@ -134,13 +134,51 @@ hard contradictions from missing cues and stylistic concerns, and test a plausib
 reading. Lies, questions, guesses and costly self-disclosure can be intentional. Do not
 invent an off-screen exchange or turn ordinary inference into explanatory dialogue.
 
-For dialogue comedy, also record where the audience forms an expectation, which specific
-response changes it, and whether a character's attempted solution creates the next
-complication. Quote the event; "funny tone" is not evidence. Trace a newcomer's business
-and distinguish recognizing a person from knowing their secret. Ask why the speaker says
-this now to this listener, and whether nearby people could hear it. Do not demand a prior
-biography when an entrance cue suffices, or replace inference and subtext with exposition.
-Read unchanged tails after a partial revision; prior scores cover only their own revision.
+In any genre, list each moment that reads as an attempt at humor. Before seeing any
+writer handoff on a comedy draft, independently audit four areas matching
+[causal dialogue](../skills/storyboard/references/causal-dialogue.md#comedy-craft-checklist-canonical-rules):
+
+1. **Knowledge, bans and verdicts:** Check bidirectional knowledge (questions already
+   answered within earshot, coined phrases used by non-witnesses, what remote observers
+   already saw on earlier calls, unstated conditions claimed as motives, bans broken
+   without a loophole/misread/stronger pressure, newcomers entering without an identity
+   reaction first, comparative offers without a stated base, threats without visible
+   authority, and verdicts/rewards contradicting an immediately prior caught lie).
+2. **Physics, timing and simultaneous actions:** Check deadline arithmetic and perceived
+   elapsed time, interval sight lines/working room, upright device supports, support
+   impacts, clothing/fastener continuity, pre-planted cheap-exit blocks, and unfilmable
+   measurements/spatial proofs in action prose. For every simultaneous event, count the
+   separate physical actions and compare their duration against the spoken line.
+   Distinguish impossible physics, contradictory deadline math, simultaneous
+   speech/silence clashes, observer-visible tells ignored by the observer, or blocked
+   sight lines (P0) from unverified staging or mild coincidence.
+3. **Escalation, two-hander methods and jam table:** Independently fill the one-row-per-jam
+   audit table from [story humor](../skills/story-humor/SKILL.md) (`jam | causing choice |
+   what each observer sees & hears | who could prevent it & why they did not | what it
+   costs next | plays without central mishap?`), plus the first-laugh event key, whether
+   the highest-pressure contest plays live on screen, each lead's sincere wrong method,
+   central-object final state/verdict, and the closing beat's polarity and committed
+   answer. Rate each gag separately on expected comic strength (none / smile / clear laugh /
+   strong laugh) and structural impact (weak / moderate / strong / escalating) with one
+   concrete counterexample, never counting on-screen laughter or repeated frozen stares
+   as proof of a landing, and verifying voiced suspicion or discovered harm carries a
+   lasting cost or paid response before the final beat.
+4. **Dialogue, register and closer anticipation:** Audit per-speaker address pairs/particles
+   (and registered shifts), regional collocations/meanings/prop nouns, two-party verb
+   direction, non-native speaking and comprehension bounds, visible shared-language cues,
+   new addressees introduced before off-screen lines, cross-speaker demand repetition,
+   replayed accident causes, name+backstory dumps, name/common-word collisions, and
+   whether the line before the closer tips the closer's key words.
+
+After finishing the blind read, compare your jam table and findings against the writer's
+carried-state and deadline table and report concrete mismatches so the writer cites each
+fix or reason to keep. On detailed-story reviews of comedy drafts, return these findings
+as editorial advice without adding score gates. Quote the event; "funny tone" is not
+evidence. Trace a newcomer's business and distinguish recognizing a person from knowing
+their secret. Ask why the speaker says this now to this listener, and whether nearby
+people could hear it. Do not demand a prior biography when an entrance cue suffices, or
+replace inference and subtext with exposition. Read unchanged tails after a partial
+revision; prior scores cover only their own revision.
 
 For risky agreements, distinguish informed consent from a sufficiently specific motive:
 quote what makes the cost worthwhile for this person, without inventing hidden canon.
@@ -228,6 +266,15 @@ sentiment relies on generic tragedy, passive weeping or unseen score rather than
 relationship evidence. Direct emotional speech is valid when earned. Keep subjective
 emotional-impact observations as editorial advice, never inside mandatory `unresolved`
 completion blockers; keep existing causal, knowledge and evidence failures unchanged.
+
+Where the author intended humor (or where the blind read spotted an unintended or forced
+comic attempt), compare those intentions only after the blind account is frozen. Check
+whether the mismatch registered without explanation, whether removing a trailing gloss
+improves it, whether the speaker's speech level and relationship with that listener
+survived, and whether the joke undercut an established stake or victim. Recognize organic
+laughter spotted by the blind reader even when unflagged. Keep subjective fun
+observations as editorial advice, never inside mandatory `unresolved` completion blockers;
+keep existing causal, knowledge and evidence failures unchanged.
 
 Compare performance with planned shots, source/end states and generation directions:
 
@@ -368,6 +415,9 @@ Return:
 1. The unchanged blind reconstruction and its uncertainties.
 2. Findings by severity, with shot/event quotes and affected visual handoff where relevant.
 3. Five evidence-backed judgments: meaning, progression, payoff, grounding and character.
+   For comedy, include one row per comic attempt (event, impact level, deletion result and
+   plainest alternative) plus carried-state conflicts, convergence check and per-speaker
+   regional markers.
 4. Axis scores, explicit deductions, total and P0 count when the requested material supports
    that scope. Otherwise mark the missing scope unreviewed, without a fabricated total.
 5. Prior finding resolution when applicable, plus concrete correction directions; do not

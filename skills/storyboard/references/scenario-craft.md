@@ -115,7 +115,12 @@ recontextualize earlier scenes without contradicting them. Craft canon.
 
 - **Where the plant goes**: inside a scene doing another job — a caption that reads as
   atmosphere, a detail in the hooking scene's picture. A plant the viewer clocks as a plant
-  is a spoiler; one they only see on replay is the trick working.
+  is a spoiler; one they only see on replay is the trick working. Distinguish four payoff
+  strengths: mere reappearance, causal payoff, reinterpretation (the earlier beat's meaning
+  flips), and comic reversal (that reinterpretation forces an unexpected choice or new jam).
+  For comedy plants, backward-planted accident habits and closing-cut tests, see
+  [causal dialogue](causal-dialogue.md#comedy-craft-checklist-canonical-rules) and
+  [story humor](../../story-humor/SKILL.md).
 - **On `arc:"story"`**: the turn's clue sits in the setup or an early build shot. A turn
   with no plant reads as a cheat; a plant with no payoff is an unpaid promise — the same
   debt the §six hook forms rule tracks for the main hook, extended to every deliberate
@@ -260,21 +265,26 @@ curiosity — the hook has to sit close enough that the answer feels reachable. 
 
 ## 6. The laugh is a broken pattern — comedy at sentence length
 
-A joke is the curiosity machinery run at sentence scale: the setup builds an expectation,
-the punchline forces a re-interpretation (incongruity resolved late). Rule of three: two
-items establish the pattern, the third breaks it — three is the smallest count that makes
-a pattern at all. And the break lands **last** — the funny word at the end of the sentence,
-the funny reveal at the end of the scene; anything after the break dilutes it. Craft canon
-(stand-up playbooks).
+At sentence scale — especially in a spoken-hook title, `quote` line or three-item list —
+a joke can run the curiosity machinery in miniature: the setup builds an expectation and
+the turn forces a re-interpretation. In a list of three, two straight items can set a
+pattern for the third to break. Treat this as a conditional sentence pattern, not a scene
+rule: narrative comedy in dialogue and action follows [causal dialogue](causal-dialogue.md#make-the-situation-funny-not-only-its-labels)
+with no mandatory rule of three, joke quota or forced word-order inversion.
 
-- **Where it lands in our fields**: `quote` lines and spoken-hook titles carry jokes;
-  a points list of three takes the rule of three (two straight, one broken); a comic cold
-  open is misdirection, so a comic episode usually rides `curiosity` or `empathy` — no new
-  `hookType` exists or is needed.
-- **Register survives the joke**: the punchline still passes profile §2 politeness and the
-  D9 spoken-surface rules — a punchline delivered in newspaper endings isn't one. Don't
-  explain the joke in the caption; the screen holding still one beat after the punchline
-  is the timing.
+- **Where it lands in our fields**: `quote` lines, spoken-hook titles and short lists of
+  three; a comic cold open is misdirection, so a comic episode usually rides `curiosity`
+  or `empathy` — no new `hookType` exists or is needed.
+- **Event-level escalation and closing beats**: narrative comedy follows the canonical
+  escalation, convergence and closing-action rules in [causal dialogue](causal-dialogue.md#make-the-situation-funny-not-only-its-labels)
+  and [story humor](../../story-humor/SKILL.md) — separate warm closure from comic
+  reversal, verify the closing beat changes a character's action unexpectedly, and cut any
+  housekeeping lines after the laugh has landed.
+- **Language and register survive the joke**: write directly in the story's language and
+  keep natural word order — cut trailing explanatory clauses rather than twisting a
+  verb-final sentence to force the punch word last. Keep profile §2 politeness and speaker
+  registers intact, never explain the joke in captions, and judge reaction holds against
+  the actual cut rather than a fixed beat count.
 
 ## 7. The peak and the end are what get remembered
 
@@ -289,6 +299,8 @@ frame, so the end is where they are won or thrown away.
 - **One deliberate peak, mid-episode.** On `arc:"story"` the `turn` beat is it — the
   tightest frame of the episode (directing-grammar §6 rule 12) and the `sound.drop` both
   already point there. Answer-first episodes carry it at the result's before/after moment.
+  In comedy, separate the dramatic-tension peak from the comic-reversal peak and follow
+  [story humor](../../story-humor/SKILL.md) so the leads' own choices resolve the turn.
   If the `shot.feel` chart (§2) has no clear maximum, the episode is flat and nothing
   marks it in memory.
 - **The end is a designed beat, not a drift.** The act job's outward loop (scenes-schema

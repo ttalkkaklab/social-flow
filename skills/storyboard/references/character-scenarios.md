@@ -373,7 +373,9 @@ the performance; a text field alone is not proof of an executable or rendered ac
 
 Estimate shot time only after laying out words and actions. Per-line `acting.visual`
 happens with speech. Write the concurrent observable cue as a `performance` action
-with the matching `withGroup`. If technical staging differs from the public wording,
+with the matching `withGroup`, checking that mouth, breath and hands do not conflict
+with speaking (never pair muteness, covering the mouth or holding breath with that same
+character's `withGroup` unless muffled speech is itself the performed gag). If technical staging differs from the public wording,
 put the matching staging sentence in the action's `videoDirection` and its public
 description in `text`. Keep an earlier action in its original interval and remove
 a duplicate instruction on the later line. An independent action or response may need its own interval. Do not
