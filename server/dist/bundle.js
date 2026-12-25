@@ -146810,7 +146810,7 @@ function manifest(input2, binding, state3, replay, skipEligibility = !!replay, p
   if (embedded.length) text8 = (hasEnd ? "Animate directly from Start into End in one continuous real-time take. Only the existing subjects appear; keep their clothing, weapons, and environment unchanged.\n" : !previous || single?.authoredAction ? "Begin on the supplied Start frame and follow the authored rhythm. Keep the existing subjects, clothing, props and environment unchanged.\n" : "Begin on the supplied Start frame and immediately break into dynamic real-time motion. Only the existing subjects appear; keep their clothing, weapons, and environment unchanged.\n") + text8;
   else if (hasEnd) text8 = "Animate directly from Start into End in one continuous real-time take.\n" + text8;
   if (mode === "ingredients" && prompt) {
-    let body = prompt.nodes.map((node) => {
+    const body = prompt.nodes.map((node) => {
       if (node.kind !== "mention") return renderText(node);
       const speaker = voiceName(node);
       if (speaker) return speaker;
@@ -146821,14 +146821,6 @@ function manifest(input2, binding, state3, replay, skipEligibility = !!replay, p
       if (ref2 < 0) failures.add("unmapped_reference");
       return items[ref2] === motion2 ? "Video 1" : "Image " + (ref2 + 1);
     }).join("").replace(/\[Storyboard camera\]\s*/g, "").replace(/\s*\[\/Storyboard camera\]/g, "").replace("Open on Start ", continuity2 ? "Opening action: " : "Open on Image 1 ").replace(/ {2,}/g, " ");
-    if (directVoice && card && !structured && !card.moments?.some((m2) => m2.actionCue) && !input2.indexSpeechCues && !input2.plainSpokenLine) {
-      const saved = card.videoDirection?.prompt?.replace(/\[Storyboard camera\]\s*/g, "").replace(/\s*\[\/Storyboard camera\]/g, "").trim();
-      if (saved && !/[{}]/.test(saved) && body.replace(/\[Line \d+\] /g, "").includes(saved) && spoken.every((t2) => saved.split('"' + t2.words + '"').length === 2)) {
-        let short = saved;
-        for (const [i2, t2] of spoken.entries()) short = short.replace('"' + t2.words + '"', (line2) => "[Line " + (i2 + 1) + "] " + line2);
-        if (body.includes(short)) body = short;
-      }
-    }
     const rhythm2 = legacy ? "Drive fast, committed, overlapping momentum continuously through every beat." : "Respect the authored rhythm and carry each visible change into the next beat.";
     text8 = [
       storyImages ? "Use Images 1 through " + storyImages.length + " as visual continuity anchors in one continuous real-time action take. " + rhythm2 : continuity2 ? "Use Image 1 for identity, wardrobe and setting only. Establish the specified new camera position independently of the reference framing." : "Use Image 1 as the composition guide. Preserve the following references in attachment order.",

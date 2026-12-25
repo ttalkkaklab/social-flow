@@ -638,7 +638,7 @@ function manifest(input, binding, state, replay, skipEligibility = !!replay, pre
     else if (hasEnd)
         text = 'Animate directly from Start into End in one continuous real-time take.\n' + text;
     if (mode === 'ingredients' && prompt) {
-        let body = prompt.nodes.map(node => {
+        const body = prompt.nodes.map(node => {
             if (node.kind !== 'mention')
                 return renderText(node);
             const speaker = voiceName(node);
@@ -654,19 +654,6 @@ function manifest(input, binding, state, replay, skipEligibility = !!replay, pre
                 failures.add('unmapped_reference');
             return items[ref] === motion ? 'Video 1' : 'Image ' + (ref + 1);
         }).join('').replace(/\[Storyboard camera\]\s*/g, '').replace(/\s*\[\/Storyboard camera\]/g, '').replace('Open on Start ', continuity ? 'Opening action: ' : 'Open on Image 1 ').replace(/ {2,}/g, ' ');
-        // Reuse the approved camera and performance once. Keep the full rendering
-        // whenever the text has other bindings, distinct actions or timing cues.
-        if (directVoice && card && !structured && !card.moments?.some(m => m.actionCue) && !input.indexSpeechCues && !input.plainSpokenLine) {
-            const saved = card.videoDirection?.prompt?.replace(/\[Storyboard camera\]\s*/g, '').replace(/\s*\[\/Storyboard camera\]/g, '').trim();
-            if (saved && !/[{}]/.test(saved) && body.replace(/\[Line \d+\] /g, '').includes(saved) &&
-                spoken.every(t => saved.split('"' + t.words + '"').length === 2)) {
-                let short = saved;
-                for (const [i, t] of spoken.entries())
-                    short = short.replace('"' + t.words + '"', line => '[Line ' + (i + 1) + '] ' + line);
-                if (body.includes(short))
-                    body = short;
-            }
-        }
         const rhythm = legacy ? 'Drive fast, committed, overlapping momentum continuously through every beat.' :
             'Respect the authored rhythm and carry each visible change into the next beat.';
         text = [storyImages ? 'Use Images 1 through ' + storyImages.length + ' as visual continuity anchors in one continuous real-time action take. ' + rhythm : continuity ? 'Use Image 1 for identity, wardrobe and setting only. Establish the specified new camera position independently of the reference framing.' : 'Use Image 1 as the composition guide. Preserve the following references in attachment order.',

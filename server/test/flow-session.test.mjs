@@ -1327,6 +1327,15 @@ test('a visible speaker uses the active character and refuses stale bindings and
   assert.equal(direct.voiceLinks[0].standalone,true);
   assert.equal(direct.prompt.split('"Hello."').length,2);
   assert.notEqual(direct.manifest,diff.manifest);
+  const saved=shot.videoDirection.prompt;
+  shot.videoDirection.prompt='Mina says: "Hello."';
+  write();
+  const withSound=await call('diff',withStills);
+  assert.deepEqual(withSound.blockers,[]);
+  assert.ok(withSound.prompt.includes(shot.sound.diegetic));
+  assert.equal(withSound.prompt.split('"Hello."').length,2);
+  shot.videoDirection.prompt=saved;
+  write();
   const explicit={...withStills,model:'Veo 3.1 - Lite [Lower Priority]'};
   assert.deepEqual((await call('diff',explicit)).blockers,[]);
   assert.ok((await call('diff',{...explicit,seconds:6})).blockers.includes('veo_lite_voice_unsupported'));

@@ -1,7 +1,7 @@
 // Imported by the fixed Ego Lite Node program. Only the visible desktop
 // editor is used. Neither account labels nor media URLs leave this module.
 import {flowVoice,insertVoices,verifyVoiceLinks,materialIds} from './flow-voice.mjs';
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { readFileSync, existsSync, unlinkSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 const sha = bytes=>createHash('sha256').update(bytes).digest('hex');
@@ -368,32 +368,42 @@ export function editorBoundary(guard) {
     if(guard.native) {
       // A synthetic click can dismiss the popover without submitting a voice
       // take. Guard the exact button at the native click, including its price.
-      const target=buttons[0];
-      target.dataset.flowApproval='ready';
-      const cancel=()=>{
-        clearTimeout(timer);
-        delete target.dataset.flowApproval;
+      if(document.flowVoiceAttempt) return false;
+      const target=buttons[0], deadline=Math.min(expiresAt,Date.now()+5000);
+      const attempt={id:guard.native,finish(){
         target.removeEventListener('click',validate,true);
-      };
+        delete target.dataset.flowApproval;
+        delete document.flowVoiceAttempt;
+        return attempt.result;
+      }};
       const validate=event=>{
         let valid=false;
         try {
-          valid=editorBoundary({...guard,revision:null})===revision;
+          valid=!attempt.result && Date.now()<deadline && target.dataset.flowApproval===attempt.id &&
+            document.querySelector('button[aria-label="생성 시작"]:not(:disabled)')===target &&
+            editorBoundary({...guard,revision:null})===revision;
         } finally {
-          cancel();
           if(!valid) {
             event.preventDefault();
             event.stopImmediatePropagation();
-            target.dataset.flowApproval='blocked';
           }
+          attempt.result ??= valid?'accepted':'blocked';
+          delete target.dataset.flowApproval;
         }
       };
-      target.addEventListener('click',validate,{capture:true,once:true});
-      const timer=setTimeout(cancel,5000);
+      document.flowVoiceAttempt=attempt;
+      target.dataset.flowApproval=attempt.id;
+      target.addEventListener('click',validate,true);
       return true;
     }
     buttons[0].click();
     return true;
+}
+
+// A submitted button may already be gone when the driver returns.
+export function finishVoiceAttempt(id) {
+  const attempt=document.flowVoiceAttempt;
+  return attempt?.id===id ? attempt.finish() : undefined;
 }
 
 function composition(page) {
@@ -411,16 +421,17 @@ async function guardedClick(page,job,proof) {
   const revision=await page.evaluate(editorBoundary,guard);
   // Neighbours add and finish tiles at any time. The result is matched by its own history, so only this editor must hold still.
   if(!revision || existsSync(job.stop) || !verifyEvidence(job)) return false;
-  const native=job.voiceLinks?.some(v=>v.linkedActor);
+  const native=job.voiceLinks?.some(v=>v.linkedActor) ? randomUUID() : undefined;
   if(!await page.evaluate(editorBoundary,{...guard,revision,native}))return false;
   if(native) {
-    await click(page,button('생성 시작')+'[data-flow-approval="ready"]','Generate approved voice take');
-    check(!await page.evaluate(()=>!!document.querySelector('[data-flow-approval="ready"]')),'activation_unconfirmed');
-    return page.evaluate(()=>{
-      const blocked=document.querySelector('[data-flow-approval="blocked"]');
-      if(blocked)delete blocked.dataset.flowApproval;
-      return !blocked;
-    });
+    let result;
+    try {
+      await click(page,button('생성 시작')+'[data-flow-approval="'+native+'"]','Generate approved voice take');
+    } finally {
+      result=await page.evaluate(finishVoiceAttempt,native);
+    }
+    check(result==='accepted' || result==='blocked','activation_unconfirmed');
+    return result==='accepted';
   }
   return true;
 }

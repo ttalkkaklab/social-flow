@@ -175,7 +175,7 @@ test('an opaque motion thumbnail requires the original media ID on the bound edi
 });
 
 test('conditional activation rejects stale text, changed price and lost focus before a single click', async t=>{
-  const {editorBoundary}=await import('../../skills/generate-cut-videos/references/flow-live.mjs');
+  const {editorBoundary,finishVoiceAttempt}=await import('../../skills/generate-cut-videos/references/flow-live.mjs');
   const button={click(){clicks++;}};
   const account={ariaLabel:'Google (user@example.invalid)',getClientRects:()=>[1]};
   let clicks=0, text='Reviewed', focused=true, tiles=[];
@@ -223,19 +223,30 @@ test('conditional activation rejects stale text, changed price and lost focus be
   assert.equal(clicks,1);
   let validate,blocked=0;
   Object.assign(button,{dataset:{},addEventListener:(_,fn)=>{validate=fn;},removeEventListener:()=>{}});
-  const native={...guard,native:true};
+  const native={...guard,native:'attempt-1'};
   const event={preventDefault:()=>blocked++,stopImmediatePropagation(){}};
   assert.equal(editorBoundary(native),true);
-  assert.equal(button.dataset.flowApproval,'ready');
+  assert.equal(button.dataset.flowApproval,native.native);
+  assert.equal(finishVoiceAttempt('other'),undefined);
   doc.body.innerText='생성 시 43 크레딧';
   validate(event);
   assert.equal(blocked,1);
-  assert.equal(button.dataset.flowApproval,'blocked');
+  assert.equal(finishVoiceAttempt(native.native),'blocked');
   doc.body.innerText='생성 시 42 크레딧';
   assert.equal(editorBoundary(native),true);
   validate(event);
   assert.equal(blocked,1);
+  assert.equal(finishVoiceAttempt(native.native),'accepted');
   assert.equal(button.dataset.flowApproval,undefined);
+  assert.equal(editorBoundary(native),true);
+  assert.equal(finishVoiceAttempt(native.native),undefined);
+  const now=Date.now();
+  t.mock.method(Date,'now',()=>now);
+  assert.equal(editorBoundary(native),true);
+  Date.now.mock.mockImplementation(()=>now+5001);
+  validate(event);
+  assert.equal(finishVoiceAttempt(native.native),'blocked');
+  assert.equal(blocked,2);
   assert.equal(clicks,1);
 });
 
