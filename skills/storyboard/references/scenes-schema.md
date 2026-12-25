@@ -3921,16 +3921,18 @@ Update that shot's wording before planning, approval or dispatch. A review
 caption edit alone keeps the current prompt.
 
 Words the viewer reads on an object go in the shot's action or moment, in
-quotation marks: `the next pane slides in and forms "레어 아이템"`. List the same
+quotation marks: `the next pane slides in and forms "레어 아이템".` List the same
 words in `shot.visibleText` (`shot_prompt.visibleText`, e.g. `["레어 아이템"]`).
 `prompt_write` reads a quotation as speech unless the sentence names it with a
 known form such as `the sign reads "…"`, or the shot declares the words and the
-draft keeps the planner's line that quotes them, unchanged and once. Name the
-object before the quotation: `"레어 아이템" glows` could be anyone's line. The list adds nothing to the prompt and
-keeps the camera review, a saved draft and a finished take current. Never list a line someone
-says. Camera directions and `landing` take no quotations: write `the pane shows
-its name` there. The board check reports `visible_text_undeclared` and
-`camera_quotes_text` while the shot is still being written.
+draft keeps the planner's line that quotes them and the lines next to it
+unchanged. Name the object before the quotation, since `"레어 아이템" glows` could be
+anyone's line, and end the sentence with a full stop. The list adds nothing to
+the prompt and keeps the camera review, a saved draft and a finished take
+current. Never list a line someone says. Camera directions and `landing` take no
+quotations: write `the pane shows its name` there. The board check reports
+`visible_text_undeclared` and `camera_quotes_text` while the shot is still being
+written.
 
 When a beat locks source dialogue, give each utterance a distinct
 `sourceSpeech.sentenceId` and preserve its `source`, `text` and UTF-16 offsets.

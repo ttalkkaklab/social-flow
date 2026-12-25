@@ -126,7 +126,7 @@ const sentenceOpens = new RegExp('(?:^|' + STOP + '\\s+|\\[/Storyboard camera\\]
 const stopped = new RegExp(STOP + '\\s*$', 'u');
 /**
  * Words the viewer reads: named on their object, or declared in visibleText and quoted by a board sentence that stands alone in the prompt.
- * With the planner's own draft at hand, a declared quotation also has to stand in a line of that draft, written once.
+ * With the planner's own draft at hand, the line of a declared quotation and the lines next to it have to come from that draft.
  */
 function letteringIn(prompt, cards, drafted) {
     const planned = drafted === undefined ? undefined : new Set(drafted.split('\n').map(line => line.trim()));
@@ -134,8 +134,10 @@ function letteringIn(prompt, cards, drafted) {
     const inDraft = (at) => {
         if (!planned)
             return true;
-        const line = lines[prompt.slice(0, at).split('\n').length - 1];
-        return planned.has(line) && lines.filter(other => other === line).length === 1;
+        const row = prompt.slice(0, at).split('\n').length - 1;
+        const written = (line) => line && !/^\[Storyboard camera\].*\[\/Storyboard camera\]$/u.test(line);
+        // `shouts the driver.` on the next line would turn the words into speech.
+        return [lines.slice(0, row).filter(written).at(-1), lines[row], lines.slice(row + 1).find(written)].every(line => line === undefined || planned.has(line));
     };
     const copies = cards.flatMap(card => card.shot?.visibleText?.length ? actionSentences(card).flatMap(sentence => {
         const found = [];
@@ -164,7 +166,8 @@ export function unplacedLettering(card) {
         // video_plan reads a quotation here as speech, a cue taken from a line included.
         camera: [...new Set([cue, target, path, end, card.shot?.landing?.subject, card.shot?.landing?.crop].flatMap(words => quotes(words)))],
         action: [...new Set(actionSentences(card).map(sentence => sentence === closing ? 'End on ' + sentence : sentence)
-                .flatMap(sentence => quotes(sentence, letteringIn(sentence, [card]))))],
+                // The planner goes on after the sentence, so it needs its full stop.
+                .flatMap(sentence => quotes(sentence, letteringIn(sentence + ' Then', [card]))))],
     };
 }
 /** Compare the physical instructions that will reach each setup, before a provider assigns picture slots. */

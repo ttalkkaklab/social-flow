@@ -35,7 +35,7 @@ Read `prompt_read` and the validated `storyboard_read`. Match `videoPromptScope`
 
 Use `sceneCameraRanges` to locate the scene and its inclusive storyboard shot numbers in Camera direction. Match the call to `videoCameraPlans` for the shot IDs, holds, cues, paths and landings. Fix any `cameraPromptIssue`. On save, `prompt_write` places a marked camera line in each directed paragraph. Read it back with the action and dialogue.
 
-If `prompt_write` refuses a draft with `scene_camera_speech` and names words the viewer reads on an object, have the director list them in `shot_prompt.visibleText`. Then save the `promptTemplate` that `video_plan` returns, with the line that quotes them unchanged.
+If `prompt_write` refuses a draft with `scene_camera_speech` and names words the viewer reads on an object, have the director list them in `shot_prompt.visibleText`. Then save the `promptTemplate` that `video_plan` returns, with the line that quotes them and the lines next to it unchanged.
 
 Inspect the actual opening, guide and closing pictures for background people, even if nobody listed them as extras. Check each shot's `backgroundAction` against those pictures. A held camera leaves people free to act. Have the director supply missing gestures, intentional holds or an empty-frame decision before the prompt handoff. Gateway H3 inserts the silent cue in its shot at planning time. Avoid repeating it or the camera sentence in the draft. For other models write the cue into the matching setup.
 

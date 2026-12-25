@@ -110174,8 +110174,9 @@ function letteringIn(prompt, cards, drafted) {
   const lines = prompt.split("\n").map((line2) => line2.trim());
   const inDraft = (at2) => {
     if (!planned) return true;
-    const line2 = lines[prompt.slice(0, at2).split("\n").length - 1];
-    return planned.has(line2) && lines.filter((other) => other === line2).length === 1;
+    const row2 = prompt.slice(0, at2).split("\n").length - 1;
+    const written = (line2) => line2 && !/^\[Storyboard camera\].*\[\/Storyboard camera\]$/u.test(line2);
+    return [lines.slice(0, row2).filter(written).at(-1), lines[row2], lines.slice(row2 + 1).find(written)].every((line2) => line2 === void 0 || planned.has(line2));
   };
   const copies = cards.flatMap((card) => card.shot?.visibleText?.length ? actionSentences(card).flatMap((sentence2) => {
     const found = [];
@@ -110199,7 +110200,7 @@ function unplacedLettering(card) {
   return {
     // video_plan reads a quotation here as speech, a cue taken from a line included.
     camera: [...new Set([cue, target, path56, end, card.shot?.landing?.subject, card.shot?.landing?.crop].flatMap((words2) => quotes(words2)))],
-    action: [...new Set(actionSentences(card).map((sentence2) => sentence2 === closing ? "End on " + sentence2 : sentence2).flatMap((sentence2) => quotes(sentence2, letteringIn(sentence2, [card]))))]
+    action: [...new Set(actionSentences(card).map((sentence2) => sentence2 === closing ? "End on " + sentence2 : sentence2).flatMap((sentence2) => quotes(sentence2, letteringIn(sentence2 + " Then", [card]))))]
   };
 }
 function cameraDirectionProblem(scene, card, words2, incoming = false, shared6 = false) {
@@ -116481,7 +116482,7 @@ function sceneVideoTiming(board, episode, only) {
           const words2 = (list2) => list2.map((text8) => '"' + text8 + '"').join(", ");
           const notes = [
             quoted.camera.length && "camera_quotes_text: " + quoted.id + " quotes " + words2(quoted.camera) + " in its camera direction or landing, and video_plan can read a quotation there as speech. Describe the line or the object without quotation marks. Quote visible words in the action.",
-            cards.length === 1 && quoted.action.length && "visible_text_undeclared: " + quoted.id + " quotes " + words2(quoted.action) + " in its action or moments, and prompt_write reads that as speech. List words the viewer reads in shot_prompt.visibleText and name their object before the quotation."
+            cards.length === 1 && quoted.action.length && "visible_text_undeclared: " + quoted.id + " quotes " + words2(quoted.action) + " in its action or moments, and prompt_write reads that as speech. List words the viewer reads in shot_prompt.visibleText, name their object before the quotation and end the sentence with a full stop."
           ].filter((note) => typeof note === "string");
           finding2 = { level: "warn", code: quoted.camera.length ? "camera_quotes_text" : "visible_text_undeclared", where, what: notes.join(" ") };
         }
