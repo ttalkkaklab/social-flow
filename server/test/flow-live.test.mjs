@@ -344,3 +344,75 @@ test('off-screen voices must be active audio mentions in speaker order',()=>{
   assert.throws(()=>verifyCast(job,{...draft,mentions:[...mentions].reverse()},materials),/attachment_changed/);
   assert.throws(()=>verifyCast({...job,mode:'frames'},draft),/voice_ingredients/);
 });
+
+test('prepareEditor selects Veo 3.1 Lite [Lower Priority] with duration radio and verifies 0-credit quote',async()=>{
+  const {prepareEditor}=await import('../../skills/generate-cut-videos/references/flow-live.mjs');
+  const project=randomUUID(),account='owner@example.invalid',name='QA',mediaId=randomUUID();
+  const binding={project,name,account:createHash('sha256').update(account).digest('hex')};
+  const identity={origin:'https://flow.google.com',project,account,name};
+  const summary='Veo 3.1 - Lite [Lower Priority]\n16:9\n6초\nx1';
+  const job={binding,stop:'/does-not-exist/STOP',mode:'frames',aspect:'16:9',resolution:'720p',seconds:6,
+    model:'Veo 3.1 - Lite [Lower Priority]',prompt:'Hold still.',
+    items:[{id:mediaId,name:'sf-0123456789abcdef01234567.png'}]};
+  const clicks=[];
+  const replies=[
+    false,false,false, // ensureEditor
+    {text:'Hold still.',chips:[mediaId],agent:'false',end:true,ready:true,summary}, // initial composition
+    'false', // return-silent-videos
+    false, // hasModeRadios (current /animate popover omits mode radios)
+    {chosen:[['16:9'],['6초'],['x1']],model:'Veo 3.1 - Lite [Lower Priority]',credits:0,seconds:6,summary}, // options state
+    {text:'Hold still.',chips:[mediaId],agent:'false',end:true,ready:true,summary}, // draft composition
+    identity, // verify
+    [{name:'sf-0123456789abcdef01234567.png',id:mediaId,type:'image',progress:null}], // grid
+  ];
+  const proof=await prepareEditor({
+    evaluate:async()=>replies.shift(),
+    click:async selector=>{clicks.push(selector);},
+    waitForSelector:async()=>{},
+    keyboard:{press:async()=>{}},
+  },job,false);
+  assert.equal(proof.credits,0);
+  // Edit path switches model dropdown from Omni 1.2 Flash to Veo 3.1 - Lite [Lower Priority] and picks the 6초 radio (no range press).
+  const editClicks=[];
+  let rangePressed=false;
+  const editReplies=[
+    false,false,false, // ensureEditor
+    {text:'',chips:[],agent:'false',end:true,ready:false,summary:'Omni 1.2 Flash\n16:9\n4초\nx1'}, // initial empty composition
+    'false', // return-silent-videos (edit options)
+    'Omni 1.2 Flash', // currentModel
+    false, // hasModeRadios
+    ['true'], // choose 16:9
+    ['false'], // choose 6초
+    ['true'], // choose x1
+    {chosen:[['16:9'],['6초'],['x1']],model:'Veo 3.1 - Lite [Lower Priority]',credits:0,seconds:6,summary}, // edit options state
+    identity, // verify before attach
+    [{name:'sf-0123456789abcdef01234567.png',id:mediaId,type:'image',progress:null}], // matches grid
+    ['false'], // picker option
+    true, // pickerMatches
+    identity, // verify before picker click
+    false, // listbox closed
+    identity, // verify after attach
+    true, // activeElement matches editor
+    'false', // return-silent-videos (readback options)
+    false, // hasModeRadios
+    {chosen:[['16:9'],['6초'],['x1']],model:'Veo 3.1 - Lite [Lower Priority]',credits:0,seconds:6,summary}, // readback options state
+    {text:'Hold still.',chips:[mediaId],agent:'false',end:true,ready:true,summary}, // draft composition
+    identity, // verify
+    [{name:'sf-0123456789abcdef01234567.png',id:mediaId,type:'image',progress:null}], // grid
+  ];
+  const editProof=await prepareEditor({
+    evaluate:async()=>editReplies.shift(),
+    click:async selector=>{editClicks.push(selector);},
+    focus:async()=>{},
+    fill:async()=>{},
+    press:async()=>{rangePressed=true;},
+    waitForSelector:async()=>{},
+    waitForFunction:async()=>{},
+    keyboard:{press:async()=>{},insertText:async()=>{}},
+  },job,true);
+  assert.equal(editProof.credits,0);
+  assert.equal(rangePressed,false);
+  assert.ok(editClicks.some(c=>c.includes('모델 제품군 선택')));
+  assert.ok(editClicks.some(c=>c.includes('Veo 3.1 - Lite [Lower Priority]')));
+  assert.ok(editClicks.some(c=>c.includes('6초')));
+});

@@ -21,7 +21,7 @@ import { readBoard } from './storyboard.js';
 import { atomicJson, routingHash } from './routing-files.js';
 import { videoTransaction } from './video-state.js';
 import { completeVideo, inspectMedia } from './video-probe.js';
-import { actionDirection, FLOW_EDITOR_MODEL } from './action-rehearsal.js';
+import { actionDirection, FLOW_EDITOR_MODEL, FLOW_EDITOR_MODELS, isFlowEditorModel, isFlowVeoLiteModel } from './action-rehearsal.js';
 const sha = (value) => createHash('sha256').update(value).digest('hex');
 const hex = z.string().regex(/^[a-f0-9]{64}$/);
 const uuid = z.string().uuid();
@@ -36,7 +36,8 @@ const modes = { plainSpokenLine: z.literal(true).optional().describe('Render the
         speaker: z.string().regex(/^[a-z0-9-]+$/), sampleSha256: hex,
         direction: z.string().trim().min(4).max(360).regex(/^[^@"“”\r\n]+$/)
     }).strict()).min(1).max(12).optional(), mode: z.enum(['frames', 'ingredients']).default('frames'), aspect: z.enum(['16:9', '9:16']).optional(),
-    seconds: z.number().int().min(3).max(15).default(4), resolution: z.enum(['360p', '720p']).default('720p') };
+    seconds: z.number().int().min(3).max(15).default(4), resolution: z.enum(['360p', '720p']).default('720p'),
+    model: z.enum(FLOW_EDITOR_MODELS).optional().describe('Google Flow editor model family. Defaults to the channel saved Flow preference (hybrid: Veo 3.1 - Lite [Lower Priority] for silent 720p 4/6/8s shots when saved, falling back to Omni 1.2 Flash for spoken shots, voice links, motion clips, 360p, or other durations) or Omni 1.2 Flash.') };
 const requestId = z.string().regex(/^flow-[a-z0-9][a-z0-9_-]{0,58}$/);
 const request = { ...browser, requestId };
 const approvedAttemptLimit = z.literal(20).optional().describe('Only with explicit user approval for twenty attempts per shot. Applies to generate or all entries of batch. Credit caps still apply.');
@@ -323,7 +324,30 @@ export function indexSpeechCues(text, line) {
         return i >= 0 && words.lastIndexOf(word) === i ? 'spoken word number ' + (i + 1) + ' of the line' : cue;
     }).replace(/\bFinish gently on ([가-힣])(?=[.!?]|$)/gu, (cue, syllable) => end.endsWith(syllable) ? 'Finish gently on the final syllable' : cue)).join(line);
 }
-function manifest(input, binding, state, replay, skipEligibility = !!replay, previousAssets = !!replay, previousDepth = previousAssets || !!replay) {
+const VEO_LITE_SECONDS = new Set([4, 6, 8]);
+function readSavedFlowModel(files) {
+    const parse = (raw) => {
+        const video = raw?.models?.video;
+        return video?.engine === 'host' && video.host === 'google-flow' && isFlowEditorModel(video.model) ? video.model : undefined;
+    };
+    const dataDir = path.dirname(files.channel);
+    const candidates = path.basename(dataDir) === 'data'
+        ? [path.join(path.dirname(dataDir), '.social-flow', 'models.json')]
+        : [path.join(files.channel, '.social-flow', 'models.json')];
+    for (const file of candidates) {
+        if (fs.existsSync(file)) {
+            try {
+                return parse(JSON.parse(fs.readFileSync(file, 'utf8')));
+            }
+            catch {
+                return undefined;
+            }
+        }
+    }
+    const snap = files.optional(path.join(files.base, '.work/model-settings.json'));
+    return parse(snap?.config);
+}
+function manifest(input, binding, state, replay, skipEligibility = !!replay, previousAssets = !!replay, previousDepth = previousAssets || !!replay, forcedDefaultModel) {
     const legacy = replay === 'legacy';
     const { episode, sceneNo, part, mode, resolution, seconds } = input;
     const previous = !!replay && replay !== 'preI2v';
@@ -670,8 +694,24 @@ function manifest(input, binding, state, replay, skipEligibility = !!replay, pre
             failures.add('action_projection_drift');
         }
     }
+    const savedFlowModel = forcedDefaultModel ?? (replay ? FLOW_EDITOR_MODEL : readSavedFlowModel(files));
+    const veoLiteEligible = !spoken.length && !voiceLinks.length && !directions && !motion && resolution === '720p' && VEO_LITE_SECONDS.has(seconds);
+    const model = input.model
+        ?? (savedFlowModel && isFlowVeoLiteModel(savedFlowModel)
+            ? (veoLiteEligible ? savedFlowModel : FLOW_EDITOR_MODEL)
+            : (savedFlowModel ?? FLOW_EDITOR_MODEL));
+    if (isFlowVeoLiteModel(model) && !skipEligibility) {
+        if (!VEO_LITE_SECONDS.has(seconds))
+            failures.add('veo_lite_duration_unsupported');
+        if (resolution !== '720p')
+            failures.add('veo_lite_resolution_unsupported');
+        if (spoken.length || voiceLinks.length || directions)
+            failures.add('veo_lite_voice_unsupported');
+        if (motion)
+            failures.add('veo_lite_motion_unsupported');
+    }
     const refs = items.map((a, i) => ({ index: i + 1, roles: a.uses.map(u => u.slot), id: a.id }));
-    const settings = { mode, aspect, resolution, seconds, model: FLOW_EDITOR_MODEL, ...(reviewedStart ? { reviewedStart } : {}) };
+    const settings = { mode, aspect, resolution, seconds, model, ...(reviewedStart ? { reviewedStart } : {}) };
     const revision = routingHash({ root: episode, binding, settings, ...cast, ...(input.noPreviz ? { noPreviz: true } : {}), ...(endFrame ? { endFrame } : {}), source: report.inspectionSha256, text, ...(directions ? { directions } : {}), ...(embedded.length ? { openingContains: input.openingContains } : {}) });
     // Evaluate current camera-review eligibility outside the hashed manifest payload so
     // historical paid-job recovery stays exact while every new shot sync/draft/generate/batch enforces ready reviews.
@@ -778,6 +818,11 @@ function recoverPlan(source, binding, state, expected) {
     const current = manifest(source, binding, state, undefined, true);
     if (current.manifest === expected)
         return current;
+    if (!source.model) {
+        const omni = manifest(source, binding, state, undefined, true, false, false, FLOW_EDITOR_MODEL);
+        if (omni.manifest === expected)
+            return omni;
+    }
     const previousDepth = manifest(source, binding, state, undefined, true, false, true);
     if (previousDepth.manifest === expected)
         return previousDepth;

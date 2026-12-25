@@ -116054,13 +116054,14 @@ function technique(engine2, model3, op) {
 function actionRoute(tool2, selected) {
   if (tool2 === "google_flow_frames" || tool2 === "google_flow_ingredients") {
     const operation2 = tool2.endsWith("frames") ? "image" : "reference";
-    const model4 = FLOW_EDITOR_MODEL;
+    const model4 = selected ?? FLOW_EDITOR_MODEL;
+    const supported = isFlowEditorModel(model4);
     return {
       tool: tool2,
-      model: selected ?? model4,
+      model: model4,
       operation: operation2,
       engine: "google-flow",
-      status: selected && selected !== model4 ? "unsupported" : "authorable",
+      status: supported ? "authorable" : "unsupported",
       technique: technique("google-flow", model4, operation2)
     };
   }
@@ -116235,7 +116236,7 @@ function checkRehearsalKinds(run2, stored) {
   if (stored && (stored !== run2.kind || (stored === "collision" || stored === "stillness") && run2.shots?.some((s2) => s2.beats.some((b) => b.kind && b.kind !== stored || b.incidental))))
     throw new Error("action_changed: preserve the current action kind and simultaneous collision");
 }
-var FLOW_EDITOR_MODEL, load20, word3, prose, kind, rhythm, state2, track, beat2, shot, rehearsalSchema, coaching, norm, rhythmReview;
+var FLOW_EDITOR_MODEL, FLOW_VEO_LITE_MODEL, FLOW_VEO_LITE_LP_MODEL, FLOW_EDITOR_MODELS, isFlowEditorModel, isFlowVeoLiteModel, load20, word3, prose, kind, rhythm, state2, track, beat2, shot, rehearsalSchema, coaching, norm, rhythmReview;
 var init_action_rehearsal = __esm({
   "src/action-rehearsal.ts"() {
     "use strict";
@@ -116247,6 +116248,15 @@ var init_action_rehearsal = __esm({
     init_shot_composition();
     init_msr_opening();
     FLOW_EDITOR_MODEL = "Omni 1.2 Flash";
+    FLOW_VEO_LITE_MODEL = "Veo 3.1 - Lite";
+    FLOW_VEO_LITE_LP_MODEL = "Veo 3.1 - Lite [Lower Priority]";
+    FLOW_EDITOR_MODELS = [
+      FLOW_EDITOR_MODEL,
+      FLOW_VEO_LITE_MODEL,
+      FLOW_VEO_LITE_LP_MODEL
+    ];
+    isFlowEditorModel = (value2) => typeof value2 === "string" && FLOW_EDITOR_MODELS.includes(value2);
+    isFlowVeoLiteModel = (model3) => model3 === FLOW_VEO_LITE_MODEL || model3 === FLOW_VEO_LITE_LP_MODEL;
     load20 = createRequire30(import.meta.url);
     word3 = external_exports.string().trim().min(1).max(100);
     prose = external_exports.string().trim().min(1).max(480);
@@ -146250,7 +146260,8 @@ var modes = {
   mode: external_exports.enum(["frames", "ingredients"]).default("frames"),
   aspect: external_exports.enum(["16:9", "9:16"]).optional(),
   seconds: external_exports.number().int().min(3).max(15).default(4),
-  resolution: external_exports.enum(["360p", "720p"]).default("720p")
+  resolution: external_exports.enum(["360p", "720p"]).default("720p"),
+  model: external_exports.enum(FLOW_EDITOR_MODELS).optional().describe("Google Flow editor model family. Defaults to the channel saved Flow preference (hybrid: Veo 3.1 - Lite [Lower Priority] for silent 720p 4/6/8s shots when saved, falling back to Omni 1.2 Flash for spoken shots, voice links, motion clips, 360p, or other durations) or Omni 1.2 Flash.")
 };
 var requestId = external_exports.string().regex(/^flow-[a-z0-9][a-z0-9_-]{0,58}$/);
 var request = { ...browser, requestId };
@@ -146561,7 +146572,27 @@ function indexSpeechCues(text8, line2) {
     return i2 >= 0 && words2.lastIndexOf(word4) === i2 ? "spoken word number " + (i2 + 1) + " of the line" : cue;
   }).replace(/\bFinish gently on ([가-힣])(?=[.!?]|$)/gu, (cue, syllable) => end.endsWith(syllable) ? "Finish gently on the final syllable" : cue)).join(line2);
 }
-function manifest(input2, binding, state3, replay, skipEligibility = !!replay, previousAssets = !!replay, previousDepth = previousAssets || !!replay) {
+var VEO_LITE_SECONDS = /* @__PURE__ */ new Set([4, 6, 8]);
+function readSavedFlowModel(files3) {
+  const parse4 = (raw) => {
+    const video2 = raw?.models?.video;
+    return video2?.engine === "host" && video2.host === "google-flow" && isFlowEditorModel(video2.model) ? video2.model : void 0;
+  };
+  const dataDir = path46.dirname(files3.channel);
+  const candidates = path46.basename(dataDir) === "data" ? [path46.join(path46.dirname(dataDir), ".social-flow", "models.json")] : [path46.join(files3.channel, ".social-flow", "models.json")];
+  for (const file3 of candidates) {
+    if (fs34.existsSync(file3)) {
+      try {
+        return parse4(JSON.parse(fs34.readFileSync(file3, "utf8")));
+      } catch {
+        return void 0;
+      }
+    }
+  }
+  const snap = files3.optional(path46.join(files3.base, ".work/model-settings.json"));
+  return parse4(snap?.config);
+}
+function manifest(input2, binding, state3, replay, skipEligibility = !!replay, previousAssets = !!replay, previousDepth = previousAssets || !!replay, forcedDefaultModel) {
   const legacy = replay === "legacy";
   const { episode, sceneNo, part, mode, resolution: resolution3, seconds: seconds2 } = input2;
   const previous = !!replay && replay !== "preI2v";
@@ -146839,8 +146870,17 @@ function manifest(input2, binding, state3, replay, skipEligibility = !!replay, p
       failures.add("action_projection_drift");
     }
   }
+  const savedFlowModel = forcedDefaultModel ?? (replay ? FLOW_EDITOR_MODEL : readSavedFlowModel(files3));
+  const veoLiteEligible = !spoken.length && !voiceLinks.length && !directions3 && !motion2 && resolution3 === "720p" && VEO_LITE_SECONDS.has(seconds2);
+  const model3 = input2.model ?? (savedFlowModel && isFlowVeoLiteModel(savedFlowModel) ? veoLiteEligible ? savedFlowModel : FLOW_EDITOR_MODEL : savedFlowModel ?? FLOW_EDITOR_MODEL);
+  if (isFlowVeoLiteModel(model3) && !skipEligibility) {
+    if (!VEO_LITE_SECONDS.has(seconds2)) failures.add("veo_lite_duration_unsupported");
+    if (resolution3 !== "720p") failures.add("veo_lite_resolution_unsupported");
+    if (spoken.length || voiceLinks.length || directions3) failures.add("veo_lite_voice_unsupported");
+    if (motion2) failures.add("veo_lite_motion_unsupported");
+  }
   const refs = items.map((a, i2) => ({ index: i2 + 1, roles: a.uses.map((u) => u.slot), id: a.id }));
-  const settings = { mode, aspect: aspect3, resolution: resolution3, seconds: seconds2, model: FLOW_EDITOR_MODEL, ...reviewedStart ? { reviewedStart } : {} };
+  const settings = { mode, aspect: aspect3, resolution: resolution3, seconds: seconds2, model: model3, ...reviewedStart ? { reviewedStart } : {} };
   const revision3 = routingHash({ root: episode, binding, settings, ...cast, ...input2.noPreviz ? { noPreviz: true } : {}, ...endFrame ? { endFrame } : {}, source: report2.inspectionSha256, text: text8, ...directions3 ? { directions: directions3 } : {}, ...embedded.length ? { openingContains: input2.openingContains } : {} });
   const cameraReviews = [];
   const proportionIssues = [];
@@ -146954,6 +146994,10 @@ var resultKey = (plan) => routingHash({ prompt: plan.prompt, items: plan.items.m
 function recoverPlan(source4, binding, state3, expected) {
   const current2 = manifest(source4, binding, state3, void 0, true);
   if (current2.manifest === expected) return current2;
+  if (!source4.model) {
+    const omni3 = manifest(source4, binding, state3, void 0, true, false, false, FLOW_EDITOR_MODEL);
+    if (omni3.manifest === expected) return omni3;
+  }
   const previousDepth = manifest(source4, binding, state3, void 0, true, false, true);
   if (previousDepth.manifest === expected) return previousDepth;
   const previousAssets = manifest(source4, binding, state3, void 0, true, true);

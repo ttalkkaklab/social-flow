@@ -45,4 +45,6 @@ test('a conflict stops the whole rehearsal, including the other side of a cut',(
   assert.ok(rush.findings.some(f=>f.code==='density'));
   assert.deepEqual(run({shots:[{...card,speechFloorSeconds:7}]}).proposals,[]);
   assert.equal(run({shots:[{...card,beats:[{...beat,response:'He falls.'}]}]}).review[0].response,'He falls.');
+  assert.equal(run({tool:'google_flow_ingredients',model:'Veo 3.1 - Lite [Lower Priority]'}).route.status,'authorable');
+  assert.equal(run({tool:'google_flow_ingredients',model:'Unknown Flow Model'}).route.status,'unsupported');
 });

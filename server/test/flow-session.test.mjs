@@ -1358,3 +1358,32 @@ test('speech cue indexing keeps the native line verbatim and leaves repeated cue
   assert.equal(indexSpeechCues(text,line),'Finish gently on the final syllable. Hold until spoken word number 2 of the line. On the word 하나 pause. '+line);
   assert.equal(indexSpeechCues(text+line,line),text+line);
 });
+
+test('saved Veo 3.1 Lite Flow default applies hybrid routing and validates explicit overrides',async t=>{
+  const {episode,call,shot,write}=await fixture(t);
+  const workspace=join(episode,'../..');
+  fs.mkdirSync(join(workspace,'.social-flow'),{recursive:true});
+  fs.writeFileSync(join(workspace,'.social-flow/models.json'),JSON.stringify({
+    version:1,workspace,updatedAt:'2026-12-25T00:00:00.000Z',request:'hybrid Flow default',
+    models:{video:{engine:'host',host:'google-flow',model:'Veo 3.1 - Lite [Lower Priority]',resolution:'720p'},
+      image:{engine:'host',host:'ego-browser',model:'host-managed',quality:'2K'},speech:{engine:'none'},music:{engine:'none'}},
+  }));
+  // Silent 4/6/8s at 720p picks the 0-credit Veo 3.1 Lite [Lower Priority] model.
+  for(const seconds of [4,6,8]){
+    const d=await call('diff',{...scope,seconds,resolution:'720p'});
+    assert.equal(d.settings.model,'Veo 3.1 - Lite [Lower Priority]');
+    assert.deepEqual(d.blockers,[]);
+  }
+  // Other durations or 360p fall back automatically to Omni 1.2 Flash.
+  assert.equal((await call('diff',{...scope,seconds:5,resolution:'720p'})).settings.model,'Omni 1.2 Flash');
+  assert.equal((await call('diff',{...scope,seconds:10,resolution:'720p'})).settings.model,'Omni 1.2 Flash');
+  assert.equal((await call('diff',{...scope,seconds:4,resolution:'360p'})).settings.model,'Omni 1.2 Flash');
+  // Explicit Veo 3.1 Lite override blocks unsupported duration and resolution.
+  assert.ok((await call('diff',{...scope,seconds:5,model:'Veo 3.1 - Lite [Lower Priority]'})).blockers.includes('veo_lite_duration_unsupported'));
+  assert.ok((await call('diff',{...scope,seconds:4,resolution:'360p',model:'Veo 3.1 - Lite [Lower Priority]'})).blockers.includes('veo_lite_resolution_unsupported'));
+  // Spoken shots fall back automatically to Omni 1.2 Flash and block explicit Veo 3.1 Lite override.
+  shot.narration=[{speaker:'mina',delivery:'dialogue',tts:'Hello.'}];
+  write();
+  assert.equal((await call('diff',{...scope,mode:'ingredients',seconds:4})).settings.model,'Omni 1.2 Flash');
+  assert.ok((await call('diff',{...scope,mode:'ingredients',seconds:4,model:'Veo 3.1 - Lite [Lower Priority]'})).blockers.includes('veo_lite_voice_unsupported'));
+});
