@@ -482,3 +482,90 @@ Pass evidence: do not merge indiscriminately. Isolate the evidence, stopped hand
 when a new view reveals consequence. Avoid holding a lone shout or a fallen object for a
 preset duration. Fit the adapter limit without rushed dialogue. Baseline: merging every
 scene into one distant shot conceals the crucial responses. Planning is not playback proof.
+
+## Grounded humor rewrite vs detachable quip
+
+Input: a landlord tells a debt collector there is no money today, and the collector replies
+he will return tomorrow. Ask to sharpen the humor without adding a new scene or beat.
+Pass evidence: the author rewrites the existing exchange in character (for example, the
+collector hands over a prepaid parcel by the door so the landlord cannot take it or refuse
+it), changing the landlord's next reaction without adding an event or a trailing
+explanation. Baseline: bolting on a generic quip ("my life is overdue too") that leaves
+the negotiation unchanged.
+
+## Restraint on grief and removal requests
+
+Input: (a) a somber funeral scene where no humor was requested, and (b) a workplace draft
+containing a forced sarcasm line where the user asks to remove the awkward joke.
+Pass evidence: the autonomous pass returns `none` on the funeral scene without adding a
+gag; the removal pass cuts the forced line cleanly and accepts zero jokes as complete. No
+numeric joke quota or forced replacement.
+
+## Speech-level and native-language humor continuity
+
+Input: a junior employee and a manager negotiate overtime in Korean, and a Vietnamese
+sitcom couple negotiate a hurried errand in Vietnamese (`STORY.language: vi`). Ask for a
+lighter exchange.
+Pass evidence: each exchange is drafted directly in the story language with no translated
+English sarcasm, no trailing explanatory gloss, and no unmotivated speech-level or
+address shift; a short retort, return question or silent action is preferred when stronger
+than a full witty sentence. Warm, affectionate humor before an emotional turn remains
+valid when it protects the bond and never mocks a victim.
+
+## Reveal order and cliché boundary in comic direction
+
+Input: a scene where a hidden prop reverses a character's claim, and a channel set to
+`clicheUse: "off"`.
+Pass evidence: the director ties the prop reveal and listener reaction to
+`pictureBeats[].sourceSpeech` after the triggering line so no unlinked opening image or
+moment spoils the turn, adds no signal sound or fixed timer, and introduces no unapproved
+cliché catalog material.
+
+## Comedy premise whose central attempt succeeds on the first try
+
+Input: a family-dinner comedy where an anxious pastry apprentice must repair a tilted
+celebration cake before a strict elder arrives; the initial draft has every precaution
+work smoothly and the cake repair succeed in one summary clause, followed by a mechanical
+box mix-up, a fix whose deletion still leaves the next trouble unchanged, and an
+off-screen hardship whose cheap-exit block appears only after the hardship.
+Pass evidence: the author builds a non-resetting Stage 1 escalation chain with distinct
+performed event keys (`attempt`, `misfire`, `fix`, `what the fix broke`, `ending`) where
+deleting an earlier fix breaks the next jam, plants any cheap-exit block before the
+hardship, folds ordinary cleanup into consequential beats, keeps camera/microphone-only
+action text with verified posture and device states, splits multi-job dialogue turns
+without voicing plot checks, and ends right on the sharpest comic reversal and reaction.
+
+## Blocked sight lines, simultaneous silence conflict and costless suspicion
+
+Input: a tailor-shop comedy draft where an apprentice hides behind a phone propped flat
+against a wall mirror while stitching a torn sleeve, covers their own mouth in silence
+simultaneously with speaking a long warning, and gets caught by a supervisor on speaker
+who immediately drops the suspicion to praise the finished coat.
+Pass evidence: the reviewer flags the impossible hiding geometry behind a wall mirror and
+the simultaneous mouth-cover/speech conflict as physical P0 defects, flags the repair
+reach (full sleeve rebuild in seconds) and the costless suspicion that changes no next
+tactic, and sends the draft back for re-staged working room, ordered silence-then-speech
+beats and an immediate on-screen cost after being caught.
+
+## Reset deadline, uncoupled clean-success ending and repeated frozen stares
+
+Input: a courier-delivery comedy draft where a thirty-minute timer starts across town and
+still reads thirty minutes after the courier arrives, the closing gag still plays unchanged
+if the central parcel spill never happened, and four separate beats end on the same frozen
+stunned stare.
+Pass evidence: the author tracks elapsed travel in the carried-state deadline clock so
+remaining time stays consistent, reconnects the central spill so deleting it breaks the
+closing reversal without an outside authority handing out bundled windfalls, and varies or
+merges repeated silent reactions so each reaction introduces new information or a changed
+tactic.
+
+## Unmotivated ban break and telegraphed closing phrase
+
+Input: a library-desk comedy draft where a clerk hears a strict "do not touch the archive
+cart" ban and immediately wheels it out with no loophole or stronger pressure, and the
+second-to-last line explicitly warns "do not say overdue" right before the closing line
+answers "Not overdue."
+Pass evidence: the reviewer flags the unmotivated ban break (requiring a loophole, misread
+word or visibly stronger pressure consistent with the clerk's own last claim) and flags
+the penultimate line for tipping the closer's key phrase, cutting the reminder so the
+earlier established rule carries the closing reversal on its own.

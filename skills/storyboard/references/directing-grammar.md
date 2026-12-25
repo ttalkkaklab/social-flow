@@ -316,8 +316,9 @@ distance names one size and describes another (`back` "at `fs`" cut at mid-thigh
 ## 3. Angle — the seat you give the audience
 
 The baseline is **the subject's eyes**, not the floor `[course]`. Standing adult ~150–165 cm,
-seated on a chair ~110–120 cm, seated on the floor ~80–90 cm — the moment the subject sits, the
-same tripod height becomes a high angle.
+kneeling upright ~120–135 cm, seated on a chair ~110–120 cm, seated on heels ~95–105 cm,
+crouching or seated on the floor ~80–90 cm — the moment the subject sits, the same tripod
+height becomes a high angle.
 
 | `shot.angle` | On set | What it does | Grade |
 |---|---|---|---|

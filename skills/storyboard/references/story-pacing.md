@@ -72,7 +72,7 @@ Keep prior takes and review notes available while repairing older episodes.
 2. Name the live alternatives. Let an attempt change the cost, knowledge or
    options. Give a local answer, show the affected person's choice, then use the
    result to force the next problem. One action can do several jobs. Vary relief,
-   humor, dread and surprise. A long mystery can run across several local answers.
+   [humor](causal-dialogue.md#make-the-situation-funny-not-only-its-labels) (via [story humor](../../story-humor/SKILL.md)), dread and surprise. A long mystery can run across several local answers.
 3. For a pivotal line try a direct reply, a wish or deflection and a silent action.
    Keep the shortest version that preserves the relationship and stakes. Ask what
    the speaker sincerely wants even while concealing something. Compare what the
