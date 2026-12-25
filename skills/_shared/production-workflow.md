@@ -139,7 +139,7 @@ input validation stay. Work in this order:
    using [shot boundary decisions](../storyboard/references/shot-boundaries.md). Read
    `storyboard_read.boundaryReview` and `videoTiming`, revise unnecessary boundaries, and
    preserve speech/performance/continuity before images. This is authoring, not a new gate.
-   Set the actors' seats or marks, facing and fixed landmarks in `storyboard_scene.directionDefaults.continuity`, and the camera side and eyelines in `axis`. Set each shot's crop and viewpoint with `shot_icons.view`. Set a shot move only where it changes the default.
+   Set the actors' seats or marks, facing and fixed landmarks in `storyboard_scene.directionDefaults.continuity`, and the camera side and eyelines in `axis`. They guide pictures and cuts; a gateway H3 call for one unpaired shot is sent only what the shot states. Set each shot's crop and viewpoint with `shot_icons.view`. Set a shot move only where it changes the default.
    Build the sets and props in Blender from the research described in item 5, stage each scene
    and read its stills. Then render the subtitled film for the whole board and edit from it with
    the owner. Reuse the staged opening and landing for each shot.

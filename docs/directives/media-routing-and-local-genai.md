@@ -295,7 +295,8 @@ two pinned voices across all its cuts. The production GPU budget (2026-11-26) al
 referenced people and two character images per scene, and reserves these slots for speakers first. H3 and staged LTX action scenes can use a free slot for a declared silent cast member. The shot pictures carry other visible people. The planner uses a face
 and body panel for one speaker or one face each for two. Storyboard writes keep the shots together
 and report `scene_cast_exceeded` when the scene needs a third speaker; that scene is generated in
-parts (2026-12-03), with shot order and dialogue kept and each part's opening inspected.
+parts (2026-12-03), with shot order and dialogue kept and each part's opening inspected. On a shot-video board the
+report names the shot whose own lines need a third voice (2026-12-25), and the shot is split where the speaker changes.
 An ending or timed picture inside a
 shot, and a panel a shot named that the scene cast leaves out, are not sent and the plan names
 each (`scene_picture_omitted`, `scene_reference_omitted`) (user's choice, 2026-11-25). The gateway

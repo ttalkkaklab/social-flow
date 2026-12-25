@@ -2142,7 +2142,7 @@ images and boundary playback; metadata cannot measure pupils or prove target dis
 
 ### Depth of field (`shot.depth`, L11)
 
-The shared geography lives in `directionDefaults.continuity`. A local prop or action change goes in `shot.videoDesign.continuity`. When blocking establishes a new layout, set `shot.space.continuity` on the shot where it changes. Later shots inherit the new layout.
+The shared geography lives in `directionDefaults.continuity`. A gateway H3 call for one unpaired shot is not sent it or `axis`, because it draws everyone they name; state what that shot needs on the shot. A local prop or action change goes in `shot.videoDesign.continuity`. When blocking establishes a new layout, set `shot.space.continuity` on the shot where it changes. Later shots inherit the new layout.
 
 Omit `shot.depth` by default, including on live-action close-ups. No placeholder or reason is needed. Reserve `directionDefaults.depthPolicy` for a shared optical choice. When a reveal or simultaneous reading of details depends on focus, name the actual sharp subject in `depth.focus` for shallow focus or list the sharp planes front to back in `depth.planes` for deep focus. Two people at the same distance can share a shallow plane. For moderate depth, give either one `focus` covering the action or two to three distinct `planes` in near-to-far order. `reads` is an optional editorial count. Flat graphics can omit optical direction. A still-camera focus mask uses shallow focus.
 

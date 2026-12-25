@@ -10,7 +10,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { spawn, spawnSync, execFileSync } from 'node:child_process';
-import { previousAttempts, planManagedVideo, planVideo, executeVideo, routeLegacyVideo, routingContext, approveVideo, sceneVideoTiming, readShotVideoTiming, videoStatus } from '../dist/video-routing.js';
+import { previousAttempts, planManagedVideo, planVideo, executeVideo, routeLegacyVideo, routingContext, approveVideo, sceneDurationFindings, sceneVideoTiming, readShotVideoTiming, videoStatus } from '../dist/video-routing.js';
 import { buildLtxApiBody } from '../dist/ltx-api-video.js';
 import { generateWithReferences, seedanceReferenceSchema } from '../dist/seedance-client.js';
 import { buildVeoBody } from '../dist/veo-video.js';
@@ -1196,6 +1196,78 @@ test('clearing every staging field leaves the shot tied to its on-disk Blender m
  fs.mkdirSync(folder,{recursive:true});
  fs.writeFileSync(path.join(folder,'staging.json'),'{}');
  await assert.rejects(async()=>make('cleared'),/blender_previz_required/);
+});
+
+test('one shot call leaves out the scene axis and continuity and says so',async t=>{
+ const {f,card,make}=await departureStory(t);
+ const [scene]=f.board.STRUCTURE.scenes;
+ scene.directionDefaults={axis:'The host stands at screen left. A porter waits by the lift.',continuity:'The guest wears a grey coat. The porter wears a red cap. A sign reads “MOON”.'};
+ card.shot.videoDesign.continuity='The key stays in her left hand.';
+ f.save();
+ const plan=await make('own-rules');
+ assert.doesNotMatch(plan.args.prompt,/porter|grey coat/);
+ assert.match(plan.args.prompt,/The key stays in her left hand\./);
+ const withheld=plan.promptGuidance.advice.find(row=>row.code==='scene_rules_withheld');
+ assert.match(withheld.detail,/porter waits.*red cap/);
+ // A prompt this board locked before the change stays on file and does not refuse the new wording.
+ const lockDir=path.join(f.episode,'.work/video-routing/scene-prompts','1-'+card.id);
+ const [lock]=fs.readdirSync(lockDir);
+ const older=path.join(lockDir,lock.replace('.shot-rules-v1',''));
+ assert.notEqual(older,path.join(lockDir,lock));
+ fs.rmSync(path.join(lockDir,lock));
+ fs.writeFileSync(older,'0'.repeat(64));
+ assert.equal((await make('own-rules-again')).args.prompt,plan.args.prompt);
+ // A saved prompt goes out as written, its lettering included, so the advice quotes the lines it still carries.
+ const {sha256,boardRevision}=JSON.parse((await ROUTES.prompt_read({episode:f.episode})).content[0].text);
+ await ROUTES.prompt_write({episode:f.episode,expectedSha256:sha256,expectedBoardRevision:boardRevision,
+   videoPrompts:[{sceneNo:1,part:card.id,prompt:plan.promptTemplate+'\nContinuity: '+scene.directionDefaults.continuity.replace('wears a red','has a red')}]});
+ const stored=await make('own-rules-saved');
+ assert.match(stored.args.prompt,/red cap\. A sign reads “MOON”/);
+ assert.deepEqual(stored.promptGuidance.advice.filter(row=>row.code.startsWith('scene_rules')).map(row=>[row.code,/red cap/.test(row.detail)]),
+   [['scene_rules_in_saved_prompt',true]]);
+});
+
+test('one shot call takes each person\'s clothes from the first picture that shows them',async t=>{
+ const {f,card,dir,make}=await departureStory(t);
+ const [scene]=f.board.STRUCTURE.scenes;
+ scene.directionDefaults={continuity:'The guest wears a grey coat.'};
+ // The opening frames the host alone. The guest is first seen, by a face region alone, in the second guide.
+ const [opening,arrival]=card.visual.guideFrames;
+ delete opening.visibleSubjects;
+ opening.framing={subjectId:'hero',size:'cu'};
+ arrival.visibleRegions=[{actor:'guest',part:'face'}];
+ for(const row of card.visual.guideFrames) row.basis=guideImageBasis(card,row);
+ for(const id of ['hero','guest']){
+   const folder=path.join(f.episode,'../../assets/characters',id);
+   fs.mkdirSync(folder,{recursive:true});
+   const panels=Object.fromEntries(['face','front','side','back'].map(view=>[view,{file:view+'.png',purpose:'character_reference',view}]));
+   for(const {file} of Object.values(panels)) fs.copyFileSync(path.join(dir,id+'.png'),path.join(folder,file));
+   fs.writeFileSync(path.join(folder,'panels.json'),JSON.stringify({schemaVersion:1,panels}));
+   scene.speakerReferences.find(row=>row.character===id).path=path.relative(dir,path.join(folder,'face.png'));
+ }
+ f.save();
+ const plan=await make('clothes');
+ const clothes=[...plan.promptTemplate.matchAll(/(hero|guest) is ONE person[^\n]*Match the clothes in (\{[^}]+\})/g)].map(m=>[m[1],m[2]]);
+ assert.deepEqual(clothes.map(([id])=>id),['hero','guest']);
+ assert.notEqual(clothes[0][1],clothes[1][1]);
+});
+
+test('a shot whose lines need a third voice is reported before planning refuses it',async t=>{
+ const {f,card,dir,make}=await departureStory(t);
+ assert.equal(sceneVideoTiming(f.board,f.episode)[0].finding,undefined);
+ const guest=f.board.SB_DOC.characters[1];
+ for(const ext of ['png','wav']) fs.copyFileSync(path.join(dir,'guest.'+ext),path.join(dir,'porter.'+ext));
+ f.board.SB_DOC.characters.push({...guest,id:'porter',panels:{face:'porter.png'},voiceReference:{...guest.voiceReference,path:'porter.wav',imagePaths:['porter.png']}});
+ Object.assign(card.narration[2],{speaker:'porter',delivery:'off_screen'});
+ f.save();
+ const [row,hall]=sceneVideoTiming(f.board,f.episode);
+ assert.deepEqual([row.finding?.level,row.finding?.code,hall.finding],['warn','scene_cast_exceeded',undefined]);
+ assert.deepEqual(sceneDurationFindings(f.board,f.episode),[]);
+ await assert.rejects(async()=>make('three-voices'),/scene_cast_exceeded|scene_render_voice_limit/);
+ // Without the board marker the project's own speech setting still has the model voice every line.
+ delete f.board.STORY.shotBoundaryVersion;
+ Object.assign(card.narration[2],{delivery:'voiceover'});
+ assert.equal(sceneVideoTiming(f.board,f.episode)[0].finding?.code,'scene_cast_exceeded');
 });
 
 test('a voice-only narrator reuses the opening slot for a full set of nine ordered pictures',async t=>{

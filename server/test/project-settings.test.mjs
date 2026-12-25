@@ -7,7 +7,8 @@ import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
-const { manageProject } = require('../../skills/_shared/project-settings.js');
+const { manageProject, requireReadyProject, savedSpelling } = require('../../skills/_shared/project-settings.js');
+const { savedPaths } = await import('../dist/project.js');
 const modelSettings = require('../../skills/_shared/model-settings.js');
 const hook = require.resolve('../../hooks/project-context.js');
 const defaults = () => ({
@@ -114,6 +115,28 @@ test('multiple episodes inherit full snapshots and later default edits affect on
   assert.equal(fs.readFileSync(path.join(a.episode, 'storyboard/scenes.js'), 'utf8'), 'approved board');
   assert.equal(call(root, 'episode', { topic: 'history-03' }).snapshot.config.style.preset, 'photoreal');
   assert.throws(() => call(root, 'update', { expectedRevision: first.revision, request: 'Stale change', settings: { style: { preset: 'webtoon' } } }), /revision/);
+});
+
+test('a project folder reached in the other Unicode form is the same project', t => {
+  const name = '이세계 미니맵', saved = path.join(workspace(t), name.normalize('NFC')), other = path.join(path.dirname(saved), name.normalize('NFD'));
+  fs.mkdirSync(other);
+  if (!fs.existsSync(saved)) return t.skip('this file system tells the two forms apart');
+  init(saved);
+  const { episode } = call(saved, 'episode', { topic: 'one' });
+  const settings = path.join(saved, '.social-flow/models.json'), before = fs.readFileSync(settings, 'utf8');
+  assert.equal(call(other, 'status').status, 'ready');
+  // Selecting the folder again in the other form must not rewrite the path that stored plans carry.
+  assert.equal(call(other, 'select', { request: 'Use this project directory' }).workspace, saved);
+  assert.equal(fs.readFileSync(settings, 'utf8'), before);
+  const inside = path.join(other, path.relative(saved, episode));
+  assert.equal(path.dirname(inside), requireReadyProject(inside, episode).paths.episodes);
+  assert.deepEqual(savedPaths({ episode: inside, rows: [{ clip: inside + '/a.mp4' }], note: inside + '/../대사 // 대본' }),
+    { episode, rows: [{ clip: episode + '/a.mp4' }], note: episode + '/../대사 // 대본' });
+  // A copied folder still needs its own selection.
+  const copy = path.join(path.dirname(saved), '복사본');
+  fs.cpSync(saved, copy, { recursive: true });
+  assert.equal(savedSpelling(copy), copy);
+  assert.ok(call(copy, 'status').missing.includes('workspace'));
 });
 
 test('model-only legacy config gains only missing fields and legacy boards are not relabelled', t => {

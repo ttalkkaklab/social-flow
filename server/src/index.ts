@@ -10,6 +10,7 @@ import { isToolVisible, resolveToolProfile } from './tool-profiles.js';
 import { SERVER_INSTRUCTIONS, SNS_PLATFORM_BY_TOOL, TOOLS } from './tools.js';
 import { ROUTES } from './handlers.js';
 import { manageWorkflow } from './production-workflow.js';
+import { savedPaths } from './project.js';
 import { isManagedImageCall } from './image-registry.js';
 import { isManagedVideoCall } from './video-registry.js';
 import { enabledPlatforms } from './sns-client.js';
@@ -48,8 +49,9 @@ server.setRequestHandler(ListToolsRequestSchema, async () => {
 });
 
 server.setRequestHandler(CallToolRequestSchema, async (request) => {
-  const { name, arguments: args } = request.params;
+  const { name, arguments: given } = request.params;
   try {
+    const args = savedPaths(given);
     const handler = ROUTES[name];
     // An unknown tool is a protocol error (-32602), not an execution failure (isError) —
     // the MCP two-layer error model: only failures of tools that exist become tool results
@@ -140,13 +142,13 @@ async function main() {
     return;
   }
   if (process.argv[2] === '--workflow') {
-    console.log(JSON.stringify(manageWorkflow(JSON.parse(readFinalRequest(process.argv[3], 'utf8'))), null, 2));
+    console.log(JSON.stringify(manageWorkflow(savedPaths(JSON.parse(readFinalRequest(process.argv[3], 'utf8')))), null, 2));
     return;
   }
   if (process.argv[2] === '--review-final') {
     const gate = resolveToolGate('tts_review_final', { jsonPatterns: disabledToolPatterns(), jsonFile: disabledToolsFile });
     if (!gate.enabled) throw new Error(`Final speech review is disabled: ${gate.reason}`);
-    const result = await reviewFinalSpeech(JSON.parse(readFinalRequest(process.argv[3], 'utf8')));
+    const result = await reviewFinalSpeech(savedPaths(JSON.parse(readFinalRequest(process.argv[3], 'utf8'))));
     console.log(JSON.stringify(result, null, 2));
     process.exitCode = result.success === true ? 0 : 1;
     return;

@@ -464,4 +464,4 @@ function readVideoContext(episode, shotId, sceneNo, selectionOnly = false, part 
     // `board` is the view one call sees. A picture's record is checked against the board as it is stored.
     lines: videoLines(shot), production, board, storedBoard: stored, shot };
 }
-module.exports = { proxyPrompt, reviewMovies, reviewStills, assertGenerationMedia, omniSpeechLine, readVideoContext, readVideoSnapshot, speechRenderSelection, MissingSceneDirection, selectOperation, seedanceMedia };
+module.exports = { proxyPrompt, reviewMovies, reviewStills, assertGenerationMedia, omniSpeechLine, readVideoContext, readVideoSnapshot, nativeSpeechSelected, speechRenderSelection, MissingSceneDirection, selectOperation, seedanceMedia };

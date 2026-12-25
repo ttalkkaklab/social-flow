@@ -10,6 +10,7 @@ import { existsSync, mkdirSync, mkdtempSync, renameSync, rmSync, readFileSync, r
 import path from 'node:path';
 import { z } from 'zod';
 import { verifyImageFile } from './image-media.js';
+import { savedPaths } from './project.js';
 import { atomicJson, withFileLock, withinDirectory } from './routing-files.js';
 import { readVideoProduction } from './video-review.js';
 
@@ -74,8 +75,8 @@ function localFile(episode: string, file: unknown): string | undefined {
   const target = path.resolve(episode, 'storyboard', file);
   if (!existsSync(target)) return;
   const root = path.basename(path.dirname(episode)) === 'episodes' ? path.dirname(path.dirname(episode)) : episode;
-  const real = realpathSync.native(target);
-  return withinDirectory(realpathSync.native(root), real) ? real : undefined;
+  // The boundary is checked on disk names. The caller compares the result with its own paths, so it keeps their spelling.
+  return withinDirectory(realpathSync.native(root), realpathSync.native(target)) ? realpathSync(target) : undefined;
 }
 
 export function readOutfitFrames(episode: string): OutfitFrame[] {
@@ -108,7 +109,7 @@ export function clipResolver(episode: string, board: OutfitBoard) {
   const found = new Map<string, Clip | undefined>();
   return (shotId: string): Clip | undefined => {
     if (found.has(shotId)) return found.get(shotId);
-    rows ??= Object.values((readVideoProduction(realpathSync.native(episode)).selectedPartVideos ?? {}) as Record<string, NonNullable<typeof rows>[number]>);
+    rows ??= Object.values((readVideoProduction(savedPaths(realpathSync(episode))).selectedPartVideos ?? {}) as Record<string, NonNullable<typeof rows>[number]>);
     const owned = rows.filter(row => row.shotIds.includes(shotId));
     const chosen = owned.find(row => row.status === 'selected');
     const card = board.SCENES?.find(item => item.id === shotId);
