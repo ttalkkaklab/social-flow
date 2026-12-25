@@ -188,6 +188,8 @@ async function main() {
 }
 
 main().catch((error) => {
-  console.error('Failed to start social-flow MCP server:', error);
+  // A refused command-line request is an answer. The server never started.
+  if (process.argv[2]) console.error(error instanceof Error ? error.message : String(error));
+  else console.error('Failed to start social-flow MCP server:', error);
   process.exit(1);
 });

@@ -268,12 +268,12 @@ function requireDecisionRead(reading, revision, beatEvidence, priceEvidence) {
       !Array.isArray(reading.unresolved) || reading.unresolved.length ||
       !Array.isArray(reading.beatQuotes) || reading.beatQuotes.length !== beatEvidence.length)
     throw Error('story_read_required: supply the independent retelling and evidence for each turn of this revision. Resolve its outstanding findings.');
-  for (const [i,passages] of beatEvidence.entries()) {
-    if (!passages.some(passage => cited(clean(passage),reading.beatQuotes[i])))
-      throw Error('story_read_evidence: quote the performed action or speech of beat ' + (i+1));
-  }
+  const missed = beatEvidence.flatMap((passages,i) =>
+    passages.some(passage => cited(clean(passage),reading.beatQuotes[i])) ? [] : [i+1]);
+  const problems = missed.length ? ['story_read_evidence: quote the performed action or speech of beat ' + missed.join(', ')] : [];
   if (!priceEvidence.some(passage => cited(clean(passage),reading.cost)))
-    throw Error('story_read_cost: quote the performed price on the mapped choice or cost turn.');
+    problems.push('story_read_cost: quote the performed price on the mapped choice or cost turn.');
+  if (problems.length) throw Error(problems.join('\n'));
 }
 
 // Reveal both versions after the blind read. Only translations and changed actions
@@ -282,12 +282,13 @@ function requireAdaptationRead(coverage, comparisons = []) {
   const adapted = coverage.filter(row => row.sourceAction);
   if (adapted.length !== comparisons.length || new Set(comparisons.map(item => item.key)).size !== adapted.length)
     throw Error('story_adaptation_read_required: compare each sourceAction and its performed passage in storyboard_read.scenarioContinuity.beatCoverage after the blind read.');
-  for (const beat of adapted) {
+  const changed = adapted.filter(beat => {
     const comparison = comparisons.find(item => item.key === beat.key);
-    if (!comparison?.equivalent || comparison.sourceQuote !== beat.sourceAction ||
-        comparison.shotQuote !== beat.passages[0] || !words(comparison.reason))
-      throw Error('story_adaptation_mismatch: compare the same actor, action and price for ' + beat.key + ' against the shot. Repair a changed action.');
-  }
+    return !comparison?.equivalent || comparison.sourceQuote !== beat.sourceAction ||
+      comparison.shotQuote !== beat.passages[0] || !words(comparison.reason);
+  });
+  if (changed.length)
+    throw Error('story_adaptation_mismatch: compare the same actor, action and price for ' + changed.map(beat => beat.key).join(', ') + ' against the shot. Repair a changed action.');
 }
 
 module.exports = {cited, stages, readStoryStages, storyStageFindings, sameStoryStages, assessSynopsis, savedSynopsis, scenarioBeatKeys, requireDecisionRead, requireAdaptationRead};

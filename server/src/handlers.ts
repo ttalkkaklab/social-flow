@@ -1456,7 +1456,13 @@ export const ROUTES: Record<string, (args: unknown) => Promise<ToolResult>> = {
     return text(JSON.stringify(readCover(path), null, 2));
   },
   location_manage: async (args) => {
-    try { return text(JSON.stringify(await manageLocation(args), null, 2)); }
+    try {
+      const result = await manageLocation(args) as {shots?: {contact?: object}[]};
+      // Inlined, the per-frame samples are most of the reply and push the film path out of a client's preview.
+      if ((args as {action?: string}).action === 'animatic')
+        result.shots = result.shots?.map(shot => ({...shot, contact: {...shot.contact, samples: 'animatic.json beside the sheets'}}));
+      return text(JSON.stringify(result, null, 2));
+    }
     catch (error) { return text(error instanceof Error ? error.message : String(error), true); }
   },
   character_manage: async (args) => {

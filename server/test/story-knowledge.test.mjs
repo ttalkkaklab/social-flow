@@ -146,6 +146,16 @@ test('the cold read must recover the whole source, certainty and actor, includin
     Object.assign(changed[1],change);
     assert.ok(codes(check(changed)).includes('knowledge_read'));
   }
+  const slips=structuredClone(reading);
+  Object.assign(slips[1],{stance:'probe',evidence:[{...evidence(tell,'heard'),quote:'12:54'}]});
+  const said=()=>check(slips).findings.find(f=>f.code==='knowledge_read').what;
+  assert.match(said(),/stance probe, declared \w+; source tell not quoted whole/);
+  slips[1].evidence[0].quote='The train has left.';
+  assert.match(said(),/source tell quoted differently/);
+  slips[1].evidence[0].via='seen';
+  assert.match(said(),/source tell is "heard" in the declaration; source tell quoted differently/);
+  slips[1].evidence[0].source='board';
+  assert.match(said(),/source tell missing; source board is not declared/);
   assert.ok(codes(check(reading.slice(0,2))).includes('knowledge_read'));
   assert.ok(codes(check([...reading,reading[0]])).includes('knowledge_read'));
   reply.knowledge.evidence[0].quote='12:54';

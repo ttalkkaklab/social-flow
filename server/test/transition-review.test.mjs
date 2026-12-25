@@ -21,6 +21,8 @@ test('unmarked actions still need both endpoints, including changes across a req
   checkTransitions(packet,[a,b]);
   assert.throws(()=>checkTransitions(packet,[a]),/transition_coverage/);
   assert.throws(()=>checkTransitions(packet,[{...a,toQuote:'She pours water'},b]),/transition_quote/);
+  assert.throws(()=>checkTransitions(packet,[{...a,toQuote:'She pours water'},{...b,fromQuote:'She drinks it.'}]),
+    /entry -> cup \(toQuote clipped\); cup -> queue \(fromQuote not in the unit\)/);
   assert.throws(()=>checkTransitions(packet,[a,a]),/transition_order/);
   assert.throws(()=>checkTransitions(packet,[{...a,bridgeQuote:request.text},b]),/transition_quote/);
   assert.throws(()=>checkTransitions(packet,[a,{...b,toQuote:'The woman refuses to help.'}]),/transition_quote/);

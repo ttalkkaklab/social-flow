@@ -492,8 +492,9 @@ function connections(plan,groups,byKey,reading,report,issue,disputed) {
       !!cueEvent && matchesEventQuote(cueEvent.passage,witness.cue) &&
       (witness.reaction===undefined ? !reaction || reaction===event :
         !!reaction && witness.reaction?.at===reaction.key && matchesEventQuote(reaction.passage,witness.reaction.quote));
-    if (reading && !confirmed)
-      issue('connection',link.at,'The reader could not recover this motive or consequence from the cited performance. Repair the evidence before adding another cut.');
+    // Without the opening cue the link itself is wrong. That finding is the writer's.
+    if (reading && cueEvent && !confirmed)
+      issue('connection',link.at,'The reader\'s account does not confirm this motive or consequence. Repair any other finding on this link first, then the cited performance, before adding another cut.');
     const gap=e=>round(Math.max(0,(groups[indices.get(e.group)-1]?.end ?? 0)-(cueEvent?.group.end ?? 0)));
     const wait=gap(reaction ?? event);
     if (gap(event)>report.policy.micro)
