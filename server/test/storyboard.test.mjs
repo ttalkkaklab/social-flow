@@ -2469,6 +2469,15 @@ describe('images and the video prompt follow the icon attributes', () => {
     castFile(dir, ['mina'], { root: join(root, 'library') });
     assert.match(shotImageRequest({ path: dir, id: 's0001', frame: 'start', prompt: 'p', location: 'room' }).inputs[1], /library\/assets\/characters\/mina\/face\.png$/);
   });
+  it('shot_characters allows five or more visible cast members across characters and bystanders', () => {
+    const { root, dir } = pictureBoard();
+    castFile(dir, ['mina', 'jun', 'sera', 'doyun', 'hana', 'tae'], { root: join(root, 'data/c') });
+    writeShotCharacters({ path: dir, shots: [{ id: 's0001', characters: ['mina', 'jun', 'sera'], bystanders: ['doyun', 'hana', 'tae'] }] });
+    const shot = readBoard(dir).win.SCENES[0];
+    assert.deepEqual(shot.visual.character, ['mina', 'jun', 'sera']);
+    assert.deepEqual(shot.visual.bystanders, ['doyun', 'hana', 'tae']);
+    assert.throws(() => writeShotCharacters({ path: dir, shots: [{ id: 's0001', characters: ['mina', 'doyun'], bystanders: ['doyun'] }] }), /shot_bystander_listed/);
+  });
   it('requires a composition for each shot and retains visible principals and scene anchor roles', () => {
     const {root,dir} = pictureBoard();
     castFile(dir,['mina','friend'],{root:join(root,'data/c')});

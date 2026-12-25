@@ -108094,7 +108094,7 @@ var init_character_proportion = __esm({
       channelDir: external_exports.string().min(1),
       episodeDir: external_exports.string().min(1).optional(),
       imagePath: external_exports.string().min(1),
-      characterIds: external_exports.array(external_exports.string().regex(SLUG_RE)).min(1).max(4).optional().describe("Optional subset of characters to adjust; defaults to all failed or rejected characters from the saved review"),
+      characterIds: external_exports.array(external_exports.string().regex(SLUG_RE)).min(1).optional().describe("Optional subset of characters to adjust; defaults to all failed or rejected characters from the saved review"),
       preserveDetails: external_exports.string().trim().min(1).max(1e3).optional()
     }).strict();
     outfitOnly = (receipt, id8) => !!receipt?.characters.some((c) => c.characterId === id8 && c.outfitComparison?.mismatches.length && !c.recommendedCorrection);
@@ -125850,7 +125850,6 @@ function writeShotCharacters(args) {
     const bystanders = (asked ?? bystandersOf(shots[index2])).filter((character) => asked || !characters.includes(character));
     const extras = (askedExtras ?? String(shots[index2].visual?.extras ?? "")).trim();
     if (bystanders.some((character) => characters.includes(character))) throw new Error(`shot_bystander_listed: a bystander of ${id8} is also among its characters \u2014 list each person once`);
-    if (characters.length + bystanders.length > 4) throw new Error(`character_limit: ${id8} shows ${characters.length + bystanders.length} of the cast; at most four \u2014 describe anyone else in extras`);
     if (nonEnglishOutsideQuotes(extras)) throw new Error(`image_prompt_language: ${id8}'s extras must be English; they go into the image and video prompts`);
     for (const [character, cue] of Object.entries(expression2 ?? {})) {
       if (!characters.includes(character) && !bystanders.includes(character)) throw new Error(`shot_expression_unknown: ${character} is not among ${id8}'s characters`);
@@ -128944,9 +128943,9 @@ var init_storyboard = __esm({
       path: outlinePath,
       shots: external_exports.array(external_exports.object({
         id: shotIdSchema,
-        characters: external_exports.array(nonEmpty2).max(4).refine((ids2) => new Set(ids2).size === ids2.length, "a character is listed once").describe("Principal characters on screen, subject first; [] when nobody from the cast is on screen"),
+        characters: external_exports.array(nonEmpty2).refine((ids2) => new Set(ids2).size === ids2.length, "a character is listed once").describe("Principal characters on screen, subject first; [] when nobody from the cast is on screen"),
         expression: external_exports.record(nonEmpty2, nonEmpty2).optional().describe("Each listed character's visible state as the shot opens, in English physical cues read from the scene's situation: brows, eyes, mouth, posture. Silent listeners and bystanders too. An earlier call's entry stays when omitted."),
-        bystanders: external_exports.array(nonEmpty2).max(2).refine((ids2) => new Set(ids2).size === ids2.length, "a character is listed once").optional().describe("Additional cast members in the frame without on-screen dialogue. The start image draws them from their sheet panels. A separately designated video reference can identify a silent participant. With characters, at most four cast members appear in the shot. Omit to keep the current list, or use [] to clear it."),
+        bystanders: external_exports.array(nonEmpty2).refine((ids2) => new Set(ids2).size === ids2.length, "a character is listed once").optional().describe("Additional cast members in the frame without on-screen dialogue. The start image draws them from their sheet panels. A separately designated video reference can identify a silent participant. Omit to keep the current list, or use [] to clear it."),
         extras: external_exports.string().optional().describe(`Unnamed people in the frame, in English: how many, what they look like and what they are doing ("six children in orange bibs chasing a ball across the pitch"). The image and video prompts draw them from these words, without a reference. An earlier call's text stays when omitted; "" clears it.`)
       }).strict()).min(1)
     }).strict();
@@ -129043,9 +129042,9 @@ var init_storyboard = __esm({
       matchShot: nonEmpty2.optional().describe("For a new Codex v2 picture, match the cast and wardrobe in the last guide of this earlier shot ID. The current guide still sets framing and action."),
       faceCharacter: nonEmpty2.optional().describe("With editExisting, restore this visible character from their registered face panel while keeping the scene wardrobe"),
       fixOutfit: external_exports.boolean().optional().describe("With editExisting, correct only the clothing or visible build that the saved review found different from the approved outfit frame. Other people and the framing stay"),
-      outfitCharacters: external_exports.array(nonEmpty2).min(1).max(4).optional().describe("With fixOutfit, visible cast IDs to correct; defaults to everyone the saved review found different"),
+      outfitCharacters: external_exports.array(nonEmpty2).min(1).optional().describe("With fixOutfit, visible cast IDs to correct; defaults to everyone the saved review found different"),
       fixProportion: external_exports.boolean().optional().describe("With editExisting, adjust out-of-spec character head-to-body or head-to-shoulder proportions against each target character's approved proportion baseline and face panel while preserving facial identity, outfit and shot composition"),
-      proportionCharacters: external_exports.array(nonEmpty2).min(1).max(4).optional().describe("With fixProportion, visible cast IDs to rescale; defaults to all out-of-spec/rejected characters from the saved proportion review, or the visible cast"),
+      proportionCharacters: external_exports.array(nonEmpty2).min(1).optional().describe("With fixProportion, visible cast IDs to rescale; defaults to all out-of-spec/rejected characters from the saved proportion review, or the visible cast"),
       editExisting: external_exports.boolean().optional().describe("Edit the saved frame in place conceptually, saving a new version; prompt describes only the change"),
       reframe: external_exports.boolean().optional().describe("With editExisting, reapply the saved start-frame size, crop and viewpoint to correct a generated composition; prompt describes the opening action and correction"),
       sourceCrop: external_exports.object({ x: external_exports.number().int().nonnegative(), y: external_exports.number().int().nonnegative(), width: external_exports.number().int().positive(), height: external_exports.number().int().positive() }).strict().optional().describe("With reframe, an inspected rectangle in source-image pixels, e.g. {x:72,y:64,width:720,height:1280}; must fit the source and match output aspect. It becomes the GenAI composition reference, not the final output."),
@@ -146669,7 +146668,9 @@ function manifest(input2, binding, state3, replay, skipEligibility = !!replay, p
     if (r5.role === "face" && !uuid3.safeParse(character?.id).success) failures.add("character_required:" + r5.owner);
     return { ...r5, characterId: character?.id, ...character ? { characterName: character.name } : {} };
   });
-  const characters = [...visible2].flatMap((owner) => {
+  const single = report2.units.length === 1 && !("shots" in first) ? first : void 0;
+  const spoken = single?.turns ?? [];
+  const visibleCharacters = [...visible2].flatMap((owner) => {
     const row2 = required2.find((r5) => r5.role === "face" && r5.owner === owner);
     if (!row2?.characterId || !row2.characterName) {
       failures.add("character_required:" + owner);
@@ -146677,8 +146678,23 @@ function manifest(input2, binding, state3, replay, skipEligibility = !!replay, p
     }
     return [{ owner, id: row2.characterId, name: row2.characterName, face: row2.sha256 }];
   });
-  if (visible2.size > 3) failures.add("character_limit_exceeded");
-  if (new Set(characters.map((c) => c.id)).size !== characters.length) failures.add("character_id_conflict");
+  if (new Set(visibleCharacters.map((c) => c.id)).size !== visibleCharacters.length) failures.add("character_id_conflict");
+  const onScreenSpeakers = [...new Set(spoken.flatMap((t2) => t2.delivery === "on_screen" && typeof t2.speaker === "string" && visible2.has(t2.speaker) ? [t2.speaker] : []))];
+  const otherVisibleSpeakers = [...new Set(voices.filter((v) => visible2.has(v.owner) && !onScreenSpeakers.includes(v.owner)).map((v) => v.owner))];
+  const visibleSpeakers = [...onScreenSpeakers, ...otherVisibleSpeakers];
+  if (visibleSpeakers.length > 3) failures.add("character_limit_exceeded");
+  const rawBystanders = card ? card.visual?.bystanders : void 0;
+  const bystanderIds = new Set(Array.isArray(rawBystanders) ? rawBystanders.filter((id8) => typeof id8 === "string") : []);
+  const prioritizedVisible = visible2.size <= 3 ? [...visible2] : [
+    .../* @__PURE__ */ new Set([
+      ...visibleSpeakers,
+      ...[...visible2].filter((owner) => !bystanderIds.has(owner)),
+      ...visible2
+    ])
+  ];
+  const attachedOwners = new Set(prioritizedVisible.slice(0, 3));
+  const characters = visibleCharacters.filter((c) => attachedOwners.has(c.owner)).sort((a, b) => prioritizedVisible.indexOf(a.owner) - prioritizedVisible.indexOf(b.owner));
+  const openingOnlyOwners = [...visible2].filter((owner) => !attachedOwners.has(owner));
   const characterRefs2 = visible2.size && mode === "ingredients" ? all.filter((a) => a.uses.every((u) => u.role === "face")) : [];
   let items = all.filter((a) => !characterRefs2.includes(a));
   const embedded = [];
@@ -146692,7 +146708,6 @@ function manifest(input2, binding, state3, replay, skipEligibility = !!replay, p
       items = all.filter((a) => !included.includes(a.sha256));
     }
   }
-  const single = report2.units.length === 1 && !("shots" in first) ? first : void 0;
   if (!single) failures.add("single_unit_required");
   if (report2.savedSpeechEngine !== "none") failures.add("native_speech_engine_required");
   const clock = single?.length;
@@ -146754,7 +146769,6 @@ function manifest(input2, binding, state3, replay, skipEligibility = !!replay, p
     if (i2 === 0 && continuity2) return "Image 1 (continuity only)";
     return "Image " + (i2 + 1) + " (" + a.uses.map((u) => u.role + " " + u.slot).join(", ") + ")";
   });
-  const spoken = single?.turns ?? [];
   if (spoken.length) failures.add("pinned_voice_unsupported");
   if (!items.length || !items[0].uses.some((u) => u.role === "start")) failures.add("start_missing");
   if (mode === "frames") {
@@ -146774,7 +146788,7 @@ function manifest(input2, binding, state3, replay, skipEligibility = !!replay, p
           name: pin.voiceName,
           sha256: pin.audioSha256,
           characterId: pin.characterId,
-          standalone: !visible2.has(v.owner)
+          standalone: !attachedOwners.has(v.owner)
         }];
       }
     } catch {
@@ -146815,7 +146829,7 @@ function manifest(input2, binding, state3, replay, skipEligibility = !!replay, p
       const speaker = voiceName(node);
       if (speaker) return speaker;
       if (localGuides.some((a) => a.sha256 === node.sha256)) return motion2 ? "Video 1" : "";
-      const person = characters.find((c) => c.owner + ".face" === node.slot && c.face === node.sha256);
+      const person = visibleCharacters.find((c) => c.owner + ".face" === node.slot && c.face === node.sha256);
       if (person) return person.owner;
       const ref2 = items.findIndex((a) => a.sha256 === node.sha256);
       if (ref2 < 0) failures.add("unmapped_reference");
@@ -146825,6 +146839,7 @@ function manifest(input2, binding, state3, replay, skipEligibility = !!replay, p
     text8 = [
       storyImages ? "Use Images 1 through " + storyImages.length + " as visual continuity anchors in one continuous real-time action take. " + rhythm2 : continuity2 ? "Use Image 1 for identity, wardrobe and setting only. Establish the specified new camera position independently of the reference framing." : "Use Image 1 as the composition guide. Preserve the following references in attachment order.",
       ...labels,
+      ...openingOnlyOwners.length ? ["Preserve additional visible cast from Image 1: " + openingOnlyOwners.join(", ") + "."] : [],
       body
     ].join("\n");
   }
@@ -146963,6 +146978,7 @@ function manifest(input2, binding, state3, replay, skipEligibility = !!replay, p
     characters,
     characterRefs: characterRefs2,
     visibleOwners: [...visible2],
+    ...openingOnlyOwners.length ? { openingOnlyOwners } : {},
     ...storyImages ? { storyImages } : {},
     ...endFrame ? { endFrame } : {},
     manifest: revision3,
@@ -153648,7 +153664,7 @@ Use approve_outfit_frame to take a clothing reference from the clip selected for
         decision: { type: "string", enum: ["approve", "reject"], description: "Manual review resolution decision (resolve_manual)." },
         reviewer: { type: "string", minLength: 1, maxLength: 200, description: "Reviewer name or identifier (resolve_manual)." },
         rationale: { type: "string", minLength: 5, maxLength: 2e3, description: "Reason for the manual review decision (resolve_manual) or for withdrawing a frame (retire_outfit_frame)." },
-        characterIds: { type: "array", minItems: 1, maxItems: 4, items: { type: "string" }, description: "Target character IDs for plan_correction or single-image check_gate." },
+        characterIds: { type: "array", minItems: 1, items: { type: "string" }, description: "Target character IDs for plan_correction or single-image check_gate." },
         preserveDetails: { type: "string", minLength: 1, maxLength: 1e3, description: "Extra details to preserve during proportion correction (plan_correction)." },
         shotIds: { type: "array", items: { type: "string" }, description: "Optional subset of shot IDs to check in check_gate." }
       }
@@ -157223,11 +157239,11 @@ Returns: the file written or not, counts, findings (! violation \xB7 warning), a
     name: "shot_characters",
     title: "Set each shot's characters (step 2: characters, then lines)",
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-    description: `Use it once every sequence, scene and shot story is written (story_sequence \u2192 story_scene \u2192 story_shot): set who from the episode cast is on screen in each shot, up to four principal characters with the subject first, or [] when nobody is. It writes visual.character and keeps a kept character's scope. A character who leaves a shot keeps their lines, now off_screen, with a warning, and their sheet panels leave visual.references; a start image made for the old cast is flagged for shot_image. Refused (story_order) while the story has a gap \u2014 a sequence without scenes, a scene without a shot or summary, a shot without its story \u2014 and for an id outside the episode cast (cast_unknown) \u2014 storyboard/cast.json alone on a story-first board, which repeats story_sequence's cast check (cast_source_missing, character_panel_missing), plus SB_DOC.characters on an older board \u2014 or one marked voiceOnly there (cast_voice_only). Local file only; no image, speech or prompt.
+    description: `Use it once every sequence, scene and shot story is written (story_sequence \u2192 story_scene \u2192 story_shot): set who from the episode cast is on screen in each shot, with the subject first, or [] when nobody is. It writes visual.character and keeps a kept character's scope. A character who leaves a shot keeps their lines, now off_screen, with a warning, and their sheet panels leave visual.references; a start image made for the old cast is flagged for shot_image. Refused (story_order) while the story has a gap \u2014 a sequence without scenes, a scene without a shot or summary, a shot without its story \u2014 and for an id outside the episode cast (cast_unknown) \u2014 storyboard/cast.json alone on a story-first board, which repeats story_sequence's cast check (cast_source_missing, character_panel_missing), plus SB_DOC.characters on an older board \u2014 or one marked voiceOnly there (cast_voice_only). Local file only; no image, speech or prompt.
 
 Give each listed character an expression: what their face and body show in this shot, read from the scene's situation (what just happened and what is at stake), since the one-sentence shot story names an action and not a feeling. Write visible cues \u2014 brows, eyes, mouth, shoulders, hands \u2014 and no emotion label alone: "worried" leaves the face to the model, and a model with no cue draws a pleasant face. The silent listener gets one too. shot_image and video_plan read these words when the user requests images or video, and shot_image warns (expression_missing) for a face without one. English only (image_prompt_language); a character outside the shot is refused (shot_expression_unknown).
 
-A shot may carry lines from several of its characters; the selected video model limits how many pinned voices one render takes, and video_plan reports a scene over it (scene_render_voice_limit). bystanders lists cast members also in view without an on-screen line \u2014 the listener's friend at the table, the child beside the coach: up to four named cast members in the shot. extras describes unnamed people in English (how many, what they look like, what they are doing). shot_image draws bystanders from their face and front panels and extras from the words; bystanders have no separate video input unless a reference explicitly names them. Refused: a bystander who is also a character (shot_bystander_listed), more than four of the cast (character_limit), a bystander with an on-screen line (shot_bystander_speaks), non-English extras (image_prompt_language).
+A shot may carry lines from several of its characters; the selected video model limits how many pinned voices one render takes, and video_plan reports a scene over it (scene_render_voice_limit). bystanders lists cast members also in view without an on-screen line \u2014 the listener's friend at the table, the child beside the coach. extras describes unnamed people in English (how many, what they look like, what they are doing). shot_image draws bystanders from their face and front panels and extras from the words; bystanders have no separate video input unless a reference explicitly names them. Refused: a bystander who is also a character (shot_bystander_listed), a bystander with an on-screen line (shot_bystander_speaks), non-English extras (image_prompt_language).
 
 Every board write answers with the board first, as counts: people in frame, shots with and without a line, sizes, the widest shot of each scene. They are counts, not targets.
 
@@ -157241,9 +157257,9 @@ Returns: the file written or not, counts, and findings (! violation \xB7 warning
         path: { type: "string", description: "The storyboard directory or its scenes.js" },
         shots: { type: "array", minItems: 1, description: "Shots to set", items: { type: "object", additionalProperties: false, required: ["id", "characters"], properties: {
           id: { type: "string", pattern: "^s\\d{4,}$", description: "Stable shot id" },
-          characters: { type: "array", maxItems: 4, uniqueItems: true, items: { type: "string", description: "Character id from the episode cast" }, description: "On-screen principal characters, subject first; [] for nobody" },
+          characters: { type: "array", uniqueItems: true, items: { type: "string", description: "Character id from the episode cast" }, description: "On-screen principal characters, subject first; [] for nobody" },
           expression: { type: "object", additionalProperties: { type: "string", minLength: 1 }, description: `Visible state of each listed character as the shot opens, by character id, in English physical cues, e.g. {"na-ri":"brows drawn together, eyes wide and searching, lips pressed shut, shoulders raised"}. Read it from the scene's situation, not the one shot sentence; include silent listeners and bystanders. An earlier entry stays when omitted.` },
-          bystanders: { type: "array", maxItems: 2, uniqueItems: true, items: { type: "string", description: "Character id from the episode cast" }, description: "Cast members also in view without an on-screen line; with characters, at most four of the cast. The start image draws them from their sheet panels. A separately designated video reference can identify a silent participant. An earlier list stays when omitted; [] clears it." },
+          bystanders: { type: "array", uniqueItems: true, items: { type: "string", description: "Character id from the episode cast" }, description: "Cast members also in view without an on-screen line. The start image draws them from their sheet panels. A separately designated video reference can identify a silent participant. An earlier list stays when omitted; [] clears it." },
           extras: { type: "string", description: 'Unnamed people in the frame, in English: how many, what they look like, what they are doing, e.g. "six children in orange bibs chasing a ball across the pitch". An earlier text stays when omitted; "" clears it.' }
         } } }
       },
@@ -157445,9 +157461,9 @@ Do NOT inspect here. Use storyboard_read. still_camera and generated_video requi
         matchShot: { type: "string", pattern: "^s\\d{4,}$", description: "For a new Codex v2 picture, take the cast and wardrobe from the last guide of this earlier shot ID. The current guide controls the framing and visible action." },
         faceCharacter: { type: "string", description: "With editExisting, attach this visible character\u2019s registered face after the saved picture (and after the guide on a staged shot). Keep the wardrobe and composition of the saved picture." },
         fixOutfit: { type: "boolean", description: "With editExisting (without reframe), correct only the clothing or visible build that character_proportion review found different from the approved outfit frame. Attaches that frame and the face. Every other person, the pose and the framing stay." },
-        outfitCharacters: { type: "array", minItems: 1, maxItems: 4, items: { type: "string" }, description: "With fixOutfit, visible cast IDs to correct; defaults to everyone the saved review found different." },
+        outfitCharacters: { type: "array", minItems: 1, items: { type: "string" }, description: "With fixOutfit, visible cast IDs to correct; defaults to everyone the saved review found different." },
         fixProportion: { type: "boolean", description: "With editExisting (without reframe), attach each flagged visible character\u2019s approved proportion baseline and face panel to rescale only head-to-body/shoulder proportions while preserving facial identity, outfit and shot composition." },
-        proportionCharacters: { type: "array", minItems: 1, maxItems: 4, items: { type: "string" }, description: "With fixProportion, visible cast IDs to adjust; defaults to failed/rejected characters from the saved proportion review, or the visible cast." },
+        proportionCharacters: { type: "array", minItems: 1, items: { type: "string" }, description: "With fixProportion, visible cast IDs to adjust; defaults to failed/rejected characters from the saved proportion review, or the visible cast." },
         editExisting: { type: "boolean", description: "Edit the saved frame using prompt as the change instruction; save a new version. Omit location and props." },
         reframe: { type: "boolean", description: "With editExisting and frame:start, recompile saved shot size, crop and viewpoint to correct the generated image; prompt gives opening action and correction." },
         sourceCrop: { type: "object", additionalProperties: false, description: "Inspected rectangle in saved source-image pixels, e.g. {x:72,y:64,width:720,height:1280}; requires reframe, in bounds and matching output aspect. Prepared as a reference before GenAI generation.", properties: {
