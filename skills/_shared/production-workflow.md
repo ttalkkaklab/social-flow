@@ -129,7 +129,7 @@ input validation stay. Work in this order:
    hear a cue there or why the action or dialogue already carries the moment. For a cue,
    follow the character or viewer whose expectation changes. Record the visible turn
    and the word, action or cut that should take over when the cue ends.
-3. Each shot's characters (`shot_characters`, at most four) with each one's `expression` — the
+3. Each shot's characters (`shot_characters`) with each one's `expression` — the
    visible state the scene's situation puts on their face — then their lines (`shot_dialogue`), each with
    the delivery its scenario event notes as `acting.direction` in English.
    Then each scene's music decision (`story_music`, user directive 2026-11-14): `score` with a

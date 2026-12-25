@@ -51868,7 +51868,7 @@ var planCorrectionSchema = external_exports.object({
   channelDir: external_exports.string().min(1),
   episodeDir: external_exports.string().min(1).optional(),
   imagePath: external_exports.string().min(1),
-  characterIds: external_exports.array(external_exports.string().regex(SLUG_RE)).min(1).max(4).optional().describe("Optional subset of characters to adjust; defaults to all failed or rejected characters from the saved review"),
+  characterIds: external_exports.array(external_exports.string().regex(SLUG_RE)).min(1).optional().describe("Optional subset of characters to adjust; defaults to all failed or rejected characters from the saved review"),
   preserveDetails: external_exports.string().trim().min(1).max(1e3).optional()
 }).strict();
 var checkGateSchema = external_exports.object({
@@ -61441,9 +61441,9 @@ var shotCharactersSchema = external_exports.object({
   path: outlinePath,
   shots: external_exports.array(external_exports.object({
     id: shotIdSchema,
-    characters: external_exports.array(nonEmpty2).max(4).refine((ids) => new Set(ids).size === ids.length, "a character is listed once").describe("Principal characters on screen, subject first; [] when nobody from the cast is on screen"),
+    characters: external_exports.array(nonEmpty2).refine((ids) => new Set(ids).size === ids.length, "a character is listed once").describe("Principal characters on screen, subject first; [] when nobody from the cast is on screen"),
     expression: external_exports.record(nonEmpty2, nonEmpty2).optional().describe("Each listed character's visible state as the shot opens, in English physical cues read from the scene's situation: brows, eyes, mouth, posture. Silent listeners and bystanders too. An earlier call's entry stays when omitted."),
-    bystanders: external_exports.array(nonEmpty2).max(2).refine((ids) => new Set(ids).size === ids.length, "a character is listed once").optional().describe("Additional cast members in the frame without on-screen dialogue. The start image draws them from their sheet panels. A separately designated video reference can identify a silent participant. With characters, at most four cast members appear in the shot. Omit to keep the current list, or use [] to clear it."),
+    bystanders: external_exports.array(nonEmpty2).refine((ids) => new Set(ids).size === ids.length, "a character is listed once").optional().describe("Additional cast members in the frame without on-screen dialogue. The start image draws them from their sheet panels. A separately designated video reference can identify a silent participant. Omit to keep the current list, or use [] to clear it."),
     extras: external_exports.string().optional().describe(`Unnamed people in the frame, in English: how many, what they look like and what they are doing ("six children in orange bibs chasing a ball across the pitch"). The image and video prompts draw them from these words, without a reference. An earlier call's text stays when omitted; "" clears it.`)
   }).strict()).min(1)
 }).strict();
@@ -61532,9 +61532,9 @@ var shotImageSchema = external_exports.object({
   matchShot: nonEmpty2.optional().describe("For a new Codex v2 picture, match the cast and wardrobe in the last guide of this earlier shot ID. The current guide still sets framing and action."),
   faceCharacter: nonEmpty2.optional().describe("With editExisting, restore this visible character from their registered face panel while keeping the scene wardrobe"),
   fixOutfit: external_exports.boolean().optional().describe("With editExisting, correct only the clothing or visible build that the saved review found different from the approved outfit frame. Other people and the framing stay"),
-  outfitCharacters: external_exports.array(nonEmpty2).min(1).max(4).optional().describe("With fixOutfit, visible cast IDs to correct; defaults to everyone the saved review found different"),
+  outfitCharacters: external_exports.array(nonEmpty2).min(1).optional().describe("With fixOutfit, visible cast IDs to correct; defaults to everyone the saved review found different"),
   fixProportion: external_exports.boolean().optional().describe("With editExisting, adjust out-of-spec character head-to-body or head-to-shoulder proportions against each target character's approved proportion baseline and face panel while preserving facial identity, outfit and shot composition"),
-  proportionCharacters: external_exports.array(nonEmpty2).min(1).max(4).optional().describe("With fixProportion, visible cast IDs to rescale; defaults to all out-of-spec/rejected characters from the saved proportion review, or the visible cast"),
+  proportionCharacters: external_exports.array(nonEmpty2).min(1).optional().describe("With fixProportion, visible cast IDs to rescale; defaults to all out-of-spec/rejected characters from the saved proportion review, or the visible cast"),
   editExisting: external_exports.boolean().optional().describe("Edit the saved frame in place conceptually, saving a new version; prompt describes only the change"),
   reframe: external_exports.boolean().optional().describe("With editExisting, reapply the saved start-frame size, crop and viewpoint to correct a generated composition; prompt describes the opening action and correction"),
   sourceCrop: external_exports.object({ x: external_exports.number().int().nonnegative(), y: external_exports.number().int().nonnegative(), width: external_exports.number().int().positive(), height: external_exports.number().int().positive() }).strict().optional().describe("With reframe, an inspected rectangle in source-image pixels, e.g. {x:72,y:64,width:720,height:1280}; must fit the source and match output aspect. It becomes the GenAI composition reference, not the final output."),

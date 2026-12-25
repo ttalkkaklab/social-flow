@@ -3986,12 +3986,12 @@ export const shotCharactersSchema = z.object({
   path: outlinePath,
   shots: z.array(z.object({
     id: shotIdSchema,
-    characters: z.array(nonEmpty).max(4).refine((ids) => new Set(ids).size === ids.length, 'a character is listed once')
+    characters: z.array(nonEmpty).refine((ids) => new Set(ids).size === ids.length, 'a character is listed once')
       .describe('Principal characters on screen, subject first; [] when nobody from the cast is on screen'),
     expression: z.record(nonEmpty, nonEmpty).optional()
       .describe('Each listed character\'s visible state as the shot opens, in English physical cues read from the scene\'s situation: brows, eyes, mouth, posture. Silent listeners and bystanders too. An earlier call\'s entry stays when omitted.'),
-    bystanders: z.array(nonEmpty).max(2).refine((ids) => new Set(ids).size === ids.length, 'a character is listed once').optional()
-      .describe('Additional cast members in the frame without on-screen dialogue. The start image draws them from their sheet panels. A separately designated video reference can identify a silent participant. With characters, at most four cast members appear in the shot. Omit to keep the current list, or use [] to clear it.'),
+    bystanders: z.array(nonEmpty).refine((ids) => new Set(ids).size === ids.length, 'a character is listed once').optional()
+      .describe('Additional cast members in the frame without on-screen dialogue. The start image draws them from their sheet panels. A separately designated video reference can identify a silent participant. Omit to keep the current list, or use [] to clear it.'),
     extras: z.string().optional()
       .describe('Unnamed people in the frame, in English: how many, what they look like and what they are doing ("six children in orange bibs chasing a ball across the pitch"). The image and video prompts draw them from these words, without a reference. An earlier call\'s text stays when omitted; "" clears it.'),
   }).strict()).min(1),
@@ -4103,7 +4103,6 @@ export function writeShotCharacters(args: z.infer<typeof shotCharactersSchema>):
     const bystanders = (asked ?? bystandersOf(shots[index])).filter((character) => asked || !characters.includes(character));
     const extras = (askedExtras ?? String((shots[index].visual as { extras?: unknown } | undefined)?.extras ?? '')).trim();
     if (bystanders.some((character) => characters.includes(character))) throw new Error(`shot_bystander_listed: a bystander of ${id} is also among its characters — list each person once`);
-    if (characters.length + bystanders.length > 4) throw new Error(`character_limit: ${id} shows ${characters.length + bystanders.length} of the cast; at most four — describe anyone else in extras`);
     if (nonEnglishOutsideQuotes(extras)) throw new Error(`image_prompt_language: ${id}'s extras must be English; they go into the image and video prompts`);
     for (const [character, cue] of Object.entries(expression ?? {})) {
       if (!characters.includes(character) && !bystanders.includes(character)) throw new Error(`shot_expression_unknown: ${character} is not among ${id}'s characters`);
@@ -4678,9 +4677,9 @@ export const shotImageSchema = z.object({
   matchShot: nonEmpty.optional().describe('For a new Codex v2 picture, match the cast and wardrobe in the last guide of this earlier shot ID. The current guide still sets framing and action.'),
   faceCharacter: nonEmpty.optional().describe('With editExisting, restore this visible character from their registered face panel while keeping the scene wardrobe'),
   fixOutfit: z.boolean().optional().describe('With editExisting, correct only the clothing or visible build that the saved review found different from the approved outfit frame. Other people and the framing stay'),
-  outfitCharacters: z.array(nonEmpty).min(1).max(4).optional().describe('With fixOutfit, visible cast IDs to correct; defaults to everyone the saved review found different'),
+  outfitCharacters: z.array(nonEmpty).min(1).optional().describe('With fixOutfit, visible cast IDs to correct; defaults to everyone the saved review found different'),
   fixProportion: z.boolean().optional().describe('With editExisting, adjust out-of-spec character head-to-body or head-to-shoulder proportions against each target character\'s approved proportion baseline and face panel while preserving facial identity, outfit and shot composition'),
-  proportionCharacters: z.array(nonEmpty).min(1).max(4).optional().describe('With fixProportion, visible cast IDs to rescale; defaults to all out-of-spec/rejected characters from the saved proportion review, or the visible cast'),
+  proportionCharacters: z.array(nonEmpty).min(1).optional().describe('With fixProportion, visible cast IDs to rescale; defaults to all out-of-spec/rejected characters from the saved proportion review, or the visible cast'),
   editExisting: z.boolean().optional().describe('Edit the saved frame in place conceptually, saving a new version; prompt describes only the change'),
   reframe: z.boolean().optional().describe('With editExisting, reapply the saved start-frame size, crop and viewpoint to correct a generated composition; prompt describes the opening action and correction'),
   sourceCrop: z.object({ x: z.number().int().nonnegative(), y: z.number().int().nonnegative(), width: z.number().int().positive(), height: z.number().int().positive() }).strict().optional()

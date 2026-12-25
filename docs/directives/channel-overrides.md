@@ -13,19 +13,16 @@
 
 ## Isekai Minimap Google Flow video default (user directive, 2026-12-25)
 
-For `isekai-minimap` (`/Volumes/data/story/이세계 미니맵`), use a hybrid Google Flow
-video default in the bound **이세계 미니맵** project (`Profile 3`, `상진(딸깍)`):
+For `isekai-minimap` (`/Volumes/data/story/이세계 미니맵`), always use **`Omni 1.2 Flash`**
+for every Google Flow video generation in the bound **이세계 미니맵** project
+(`Profile 3`, `상진(딸깍)`).
 
-- **Silent shots at 720p (no `@음성` voice links, no motion reference clip):**
-  default to **`Veo 3.1 - Lite [Lower Priority]`** (0 credits) in 4s / 6s / 8s clips.
-  When a silent beat exceeds 8 seconds, split it into separate ≤8s clips (for example,
-  8s + 8s) on `Veo 3.1 - Lite [Lower Priority]` and join them in editing instead of
-  paying for Flow Extend (3 credits/s) or `Omni 1.2 Flash`.
-- **Spoken shots requiring `@음성` voice links, 360p takes, or shots with a source
-  motion video reference:** use **`Omni 1.2 Flash`**.
-
-Verify the selected Flow model and quoted credit cost before generation. Keep GenAI
-`minimax-h3` only where explicitly requested (including the `ep04-second-gift` exception).
+- **Never use `Veo 3.1 - Lite` models** (`Veo 3.1 - Lite` and
+  `Veo 3.1 - Lite [Lower Priority]`), regardless of whether a shot is silent,
+  fits 4s/6s/8s, or costs 0 credits.
+- Verify `Omni 1.2 Flash` is selected before every Flow generation. Keep GenAI
+  `minimax-h3` only where explicitly requested (including the `ep04-second-gift`
+  exception).
 
 ## Isekai Minimap voices (user directive, 2026-12-24)
 

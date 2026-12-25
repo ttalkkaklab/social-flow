@@ -75,7 +75,10 @@ Call `flow_session` with `action:"voice"`, the absolute `episode`, `spaceId`,
    the sample on the storyboard cast card. Resolve any missing link or stale
    file. Keep existing episode pins unless explicitly updating that episode.
 5. Use Ingredients for spoken shots. Check `diff.voiceLinks` against every
-   speaker. Visible actors use their registered Character. Others use a voice
-   mention only. An optional `voiceDirections` entry per speaker adjusts
+   speaker. Visible actors use their registered Character. When reviewed
+   shot images already show the sole on-screen speaker, Ingredients can use
+   `voiceWithImages: true`. Verify `voiceLinks[].linkedActor` against the
+   registered Character and use its linked voice once. Off-screen speakers
+   use a voice mention only. An optional `voiceDirections` entry per speaker adjusts
    delivery and must match the pin hash. Never substitute text for a reference.
    Check the generated take for the correct voice, words, timing and lip sync.
