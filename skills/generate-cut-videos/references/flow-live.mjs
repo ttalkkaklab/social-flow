@@ -1,7 +1,7 @@
 // Imported by the fixed Ego Lite Node program. Only the visible desktop
 // editor is used. Neither account labels nor media URLs leave this module.
 import {flowVoice,insertVoices,verifyVoiceLinks,materialIds} from './flow-voice.mjs';
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { readFileSync, existsSync, unlinkSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 const sha = bytes=>createHash('sha256').update(bytes).digest('hex');
@@ -275,8 +275,40 @@ async function options(page,job,edit) {
     check(required.every(t=>state.chosen.some(group=>group.includes(t))) &&
       state.seconds===job.seconds && (state.model===job.model || state.model==='source-video'),'settings_changed');
     check(Number.isSafeInteger(state.credits) && state.credits>=0,'quote_unavailable');
+    if(job.model==='Veo 3.1 - Lite [Lower Priority]')check(state.credits===0,'free_quote_changed');
     return state;
   } finally { await esc(page); }
+}
+
+// Flow can rotate a gallery preview URL while a chip keeps the previous URL.
+// Compare the actual image bytes for that slot only. Keep URLs in this browser
+// round and recheck both ends synchronously at the click.
+export async function previewAliases(ids) {
+  const media=[...document.querySelectorAll('flow-grid-tile-container img[data-media-id]')];
+  const chips=[...document.querySelectorAll('button.chip-container img')].filter(img=>
+    !img.closest('flow-character-ingredient-chip,flow-audio-ingredient-chip'));
+  const digest=async src=>{
+    const url=new URL(src);
+    if(url.origin!=='https://flow.google.com' || !url.pathname.startsWith('/asb/'))return;
+    const response=await fetch(src,{redirect:'error',signal:AbortSignal.timeout(5000)});
+    if(!response.ok || !response.headers.get('content-type')?.startsWith('image/'))return;
+    const bytes=await response.arrayBuffer();
+    if(bytes.byteLength)return [...new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))].join(',');
+  };
+  const pairs=[];
+  for(const [index,id] of ids.entries()){
+    if(!id)continue;
+    const chip=chips[index]?.src;
+    const matches=media.filter(img=>img.dataset.mediaId===id);
+    if(!chip || matches.length!==1 || media.some(img=>img.src===chip))continue;
+    const tile=matches[0].src;
+    if(!tile || media.filter(img=>img.src===tile).length!==1)continue;
+    try {
+      const [a,b]=await Promise.all([digest(chip),digest(tile)]);
+      if(a && a===b)pairs.push({index,id,chip,tile});
+    } catch { /* An unverified thumbnail stays unresolved. */ }
+  }
+  return pairs;
 }
 
 // Re-read the editor in the same browser task as activation. A thrown
@@ -301,9 +333,11 @@ export function editorBoundary(guard) {
       el.dataset.referenceType!=='entity' ||
       !el.dataset.entityId || el.dataset.entityId!==el.dataset.mentionId ? null :
       {id:el.dataset.entityId,name:el.innerText}) : [];
-    const chips=ingredients.filter(el=>!isCharacter(el) && !isVoice(el)).map(el=>{
+    const chips=ingredients.filter(el=>!isCharacter(el) && !isVoice(el)).map((el,index)=>{
       const img=el.querySelector('img');
-      const owners=media.filter(i=>i.src===img?.src);
+      const alias=guard?.aliases?.find(a=>a.index===index && a.chip===img?.src);
+      const owners=media.filter(i=>i.src===img?.src ||
+        (alias && i.src===alias.tile && i.dataset.mediaId===alias.id));
       return owners.length===1 && img.naturalWidth && el.ariaBusy!=='true'?(owners[0].dataset.mediaId || owners[0].closest('flow-grid-tile-container')?.ariaLabel.replace(/\.mp4$/,'')):null;
     });
     const state={text:boxes.length===1?[...boxes[0].children].map(p=>p.innerText).join('\n').replace(/\r/g,'').trim():null,
@@ -313,7 +347,7 @@ export function editorBoundary(guard) {
       end:[...document.querySelectorAll('button')].some(b=>b.innerText==='종료'),
       ready:!!document.querySelector('button[aria-label="생성 시작"]:not(:disabled)'),
       summary:document.querySelector('button[aria-label="설정 트리거"]')?.innerText};
-    if(!guard) return state;
+    if(!guard?.expected) return state;
     const {expected,project,name,account,credits,expiresAt}=guard;
     const buttons=[...document.querySelectorAll('button[aria-label="생성 시작"]:not(:disabled)')];
     const accounts=[...document.querySelectorAll('a[aria-label*="@"]')].filter(a=>a.getClientRects().length && a.ariaLabel.includes('Google'));
@@ -331,8 +365,45 @@ export function editorBoundary(guard) {
        prices.length!==1 || Number(prices[0][1].replaceAll(',',''))!==credits || Date.now()>=expiresAt) return false;
     if(!guard.revision) return revision;
     if(guard.revision!==revision) return false;
+    if(guard.native) {
+      // A synthetic click can dismiss the popover without submitting a voice
+      // take. Guard the exact button at the native click, including its price.
+      if(document.flowVoiceAttempt) return false;
+      const target=buttons[0], deadline=Math.min(expiresAt,Date.now()+5000);
+      const attempt={id:guard.native,finish(){
+        target.removeEventListener('click',validate,true);
+        delete target.dataset.flowApproval;
+        delete document.flowVoiceAttempt;
+        return attempt.result;
+      }};
+      const validate=event=>{
+        let valid=false;
+        try {
+          valid=!attempt.result && Date.now()<deadline && target.dataset.flowApproval===attempt.id &&
+            document.querySelector('button[aria-label="생성 시작"]:not(:disabled)')===target &&
+            editorBoundary({...guard,revision:null})===revision;
+        } finally {
+          if(!valid) {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+          }
+          attempt.result ??= valid?'accepted':'blocked';
+          delete target.dataset.flowApproval;
+        }
+      };
+      document.flowVoiceAttempt=attempt;
+      target.dataset.flowApproval=attempt.id;
+      target.addEventListener('click',validate,true);
+      return true;
+    }
     buttons[0].click();
     return true;
+}
+
+// A submitted button may already be gone when the driver returns.
+export function finishVoiceAttempt(id) {
+  const attempt=document.flowVoiceAttempt;
+  return attempt?.id===id ? attempt.finish() : undefined;
 }
 
 function composition(page) {
@@ -345,12 +416,24 @@ async function guardedClick(page,job,proof) {
   const email=account?.match(/[^\s()<>]+@[^\s()<>]+/)?.[0];
   check(email && sha(email.toLowerCase())===job.binding.account,'account_changed');
   await click(page,settings,'Verify final Flow quote');
-  const guard={account,name:job.binding.name,project:job.binding.project,credits:proof.credits,
+  const guard={account,aliases:proof.aliases,name:job.binding.name,project:job.binding.project,credits:proof.credits,
     expiresAt:job.approved.expiresAt,expected:proof.editor,model:proof.model,chosen:proof.chosen};
   const revision=await page.evaluate(editorBoundary,guard);
   // Neighbours add and finish tiles at any time. The result is matched by its own history, so only this editor must hold still.
   if(!revision || existsSync(job.stop) || !verifyEvidence(job)) return false;
-  return page.evaluate(editorBoundary,{...guard,revision});
+  const native=job.voiceLinks?.some(v=>v.linkedActor) ? randomUUID() : undefined;
+  if(!await page.evaluate(editorBoundary,{...guard,revision,native}))return false;
+  if(native) {
+    let result;
+    try {
+      await click(page,button('생성 시작')+'[data-flow-approval="'+native+'"]','Generate approved voice take');
+    } finally {
+      result=await page.evaluate(finishVoiceAttempt,native);
+    }
+    check(result==='accepted' || result==='blocked','activation_unconfirmed');
+    return result==='accepted';
+  }
+  return true;
 }
 
 // The picker can close over the motion tile and replace its thumbnail
@@ -409,7 +492,11 @@ async function attach(page,job,item) {
     const src=[...document.querySelectorAll('img[data-media-id],flow-video-tile img.thumbnail')].find(img=>
       img.dataset.mediaId===id || name && img.closest('flow-grid-tile-container')?.ariaLabel.replace(/\.mp4$/,'')===name)?.src;
     return [...document.querySelectorAll('button.chip-container img')].some(img=>img.naturalWidth>0 && img.src===src);
-  },{id:item.id,name:motion?item.name:null},{timeout:10000});
+  },{id:item.id,name:motion?item.name:null},{timeout:10000}).catch(async error=>{
+    if(motion)throw error;
+    const aliases=await page.evaluate(previewAliases,job.items.map(i=>i.id));
+    check(aliases.some(pair=>pair.id===item.id),'attachments_changed');
+  });
 }
 
 // Selecting a Character result inserts both a structured entity and a material.
@@ -481,11 +568,28 @@ export function verifyCast(job,draft,materials=[]) {
 
 // The gallery is virtualized. Attached characters disappear from the picker,
 // so verify remaining episode registrations in its project Characters tab.
-export async function checkProjectCast(page,job,tiles) {
+export async function checkProjectCast(page,job,tiles,newPage) {
   const present=new Set(tiles.filter(t=>t.type==='character').map(t=>t.name));
   for(const c of job.characters ?? [])present.add(c.name);
   const missing=(job.requiredCharacters ?? []).filter(name=>!present.has(name));
   if(!missing.length)return;
+  // Large projects can exceed the picker's visible list. Keep the composer
+  // intact while checking the bound project's Characters gallery.
+  if(newPage) {
+    const gallery=await newPage();
+    try {
+      await enter(gallery,job);
+      await click(gallery,button('캐릭터'),'Check registered project characters');
+      await gallery.waitForFunction(names=>{
+        const visible=[...document.querySelectorAll('flow-grid-tile-container')]
+          .filter(t=>t.querySelector('flow-character-tile')).map(t=>t.ariaLabel);
+        return names.every(name=>visible.filter(n=>n===name).length===1);
+      },missing,{timeout:10000}).catch(()=>fail('character_missing'));
+      await verify(gallery,job);
+    } finally {await gallery.close();}
+    await verify(page,job);
+    return;
+  }
   await click(page,button('프롬프트 상자에 소재 추가'),'Check project characters');
   try {
     await click(page,'loc=role:tab[name*="캐릭터"]','Check registered characters');
@@ -499,7 +603,7 @@ export async function checkProjectCast(page,job,tiles) {
   finally {await esc(page);}
 }
 
-export async function prepareEditor(page,job,edit) {
+export async function prepareEditor(page,job,edit,newPage) {
   await ensureEditor(page,job);
   const initial=await composition(page);
   check(initial.agent==='false','agent_enabled');
@@ -515,7 +619,12 @@ export async function prepareEditor(page,job,edit) {
     await insertCast(page,job);
   }
   const quote=await options(page,job,false);
-  const draft=await composition(page);
+  let draft=await composition(page);
+  let aliases;
+  if(draft.chips.includes(null)) {
+    aliases=await page.evaluate(previewAliases,job.items.map(i=>i===motion?null:i.id));
+    draft=await page.evaluate(editorBoundary,{aliases});
+  }
   verifyCast(job,draft,await materialIds(page,job));
   check(draft.text===job.prompt && draft.agent==='false' && draft.ready && draft.summary===quote.summary,'prompt_changed');
   check(same(draft.chips,job.items.map(i=>i===motion?i.name.slice(0,-4):i.id)) && (job.mode!=='frames'||draft.end===(job.items.length===1)),'attachments_changed');
@@ -526,12 +635,12 @@ export async function prepareEditor(page,job,edit) {
     draft.motionThumbnail=sha(src);
   }
   const tiles=await grid(page);
-  await checkProjectCast(page,job,tiles);
+  await checkProjectCast(page,job,tiles,newPage);
   // A tile still in progress changes its title or ID when it finishes.
   const before=tiles.map(t=>t.id && (t.type==='pending' || t.progress) ? sha('pending/') : t.id);
   check(before.every(id=>key.test(id)||/^[a-f0-9]{64}$/.test(id)),'busy_project');
   const {motionThumbnail,...editorState}=draft;
-  return {...(job.protectedAction || (job.action==='generate' && (job.characters?.length || job.voiceLinks?.length))?{editor:editorState,model:quote.model,chosen:quote.chosen}:{}),credits:quote.credits,before,readback:sha(JSON.stringify({quote,draft,...(job.voiceLinks?.length?{voiceLinks:job.voiceLinks}:{})}))};
+  return {...(job.protectedAction || (job.action==='generate' && (job.characters?.length || job.voiceLinks?.length))?{editor:editorState,model:quote.model,chosen:quote.chosen,aliases}:{}),credits:quote.credits,before,readback:sha(JSON.stringify({quote,draft,...(job.voiceLinks?.length?{voiceLinks:job.voiceLinks}:{})}))};
 }
 
 async function balance(page,job) {
@@ -579,7 +688,7 @@ export async function drive(page,job,newPage) {
   if(job.action==='draft') {
     await verifyVoiceLinks(job,newPage);
     check(verifyEvidence(job),'review_changed');
-    return prepareEditor(page,job,!job.resume);
+    return prepareEditor(page,job,!job.resume,newPage);
   }
   if(job.action==='generate') {
     let proof;
@@ -587,7 +696,7 @@ export async function drive(page,job,newPage) {
       const available=await balance(page,job);
       check(available.credits>=job.approved.credits,'insufficient_credits');
       await verifyVoiceLinks(job,newPage);
-      proof=await prepareEditor(page,job,false);
+      proof=await prepareEditor(page,job,false,newPage);
       check(job.approved.readback===proof.readback && proof.credits===job.approved.credits &&
         proof.credits<=job.maxCredits && Date.now()<job.approved.expiresAt,'quote_changed');
       check(!existsSync(job.stop),'stopped');
@@ -602,13 +711,17 @@ export async function drive(page,job,newPage) {
       if(!verifyEvidence(job)) return {state:'not_sent',reason:'flow_review_changed'};
       await click(page,button('생성 시작'),'Generate one approved Flow video');
     }
-    await page.waitForFunction(count=>document.querySelectorAll('flow-grid-tile-container').length>count,
+    await page.waitForFunction(count=>document.querySelectorAll('flow-grid-tile-container').length>count ||
+      !!document.querySelector('flow-pending-tile,flow-error-tile'),
       proof.before.length,{timeout:20000}).catch(()=>{});
     // Match the result against the gallery at the click, not the older one at the draft.
-    return {...await observe(page,{...job,approved:{...job.approved,before:proof.before}}),before:proof.before};
+    const result=await observe(page,{...job,approved:{...job.approved,before:proof.before}});
+    if(result.state==='unknown' && !result.reason && (await composition(page)).text===job.prompt)
+      result.reason='flow_submission_unconfirmed';
+    return {...result,before:proof.before};
   }
-  if(job.action==='observe') return observe(page,job);
-  if(job.action==='download') return download(page,job);
+  if(job.action==='observe') return observe(page,job,newPage);
+  if(job.action==='download') return download(page,job,newPage);
   fail('unknown_action');
 }
 
@@ -672,9 +785,25 @@ export function sharedCandidates(before,current) {
   return addedRows(before,current)?.filter(i=>current[i].type==='video' && current[i].id && !current[i].progress) ?? null;
 }
 
-async function observe(page,job) {
+async function observe(page,job,newPage) {
   await verify(page,job);
   const current=await grid(page);
+  // The editor may keep its pre-click gallery after another client has
+  // received the result. Read a fresh project view once, without resending.
+  if(newPage && job.sharedGrid && same(current.map(t=>t.id),job.approved.before)) {
+    const gallery=await newPage();
+    try {
+      await enter(gallery,job);
+      await gallery.waitForFunction(ids=>[...document.querySelectorAll('flow-grid-tile-container')]
+        .some(t=>ids.includes(t.querySelector('[data-media-id]')?.dataset.mediaId)),
+        job.items.map(i=>i.id),{timeout:10000}).catch(()=>{});
+      // The initial paint uses pending tiles even for finished videos.
+      await gallery.waitForFunction(()=>!document.querySelector('flow-pending-tile'),null,{timeout:4000}).catch(()=>{});
+      const found=await observe(gallery,job);
+      if(found.state==='unknown' && !found.reason)found.reason='flow_submission_unconfirmed';
+      return found;
+    } finally {await gallery.close();}
+  }
   const index=insertedTile(job.approved.before,current);
   const unknown={state:'unknown'};
   // A neighbour that was still rendering at the click changes its tile too, so position proves nothing then.
@@ -767,13 +896,26 @@ async function inspectTile(page,job,current,index) {
     if(!id || job.resultId && job.resultId!==id) return unknown;
     if(job.action==='download') {
       await click(page,button('미디어 다운로드'),'Check Flow original sizes');
-      const target='loc=role:menuitem[name="'+job.resolution+' 원본 크기"]';
-      await page.waitForSelector(target,{timeout:5000});
-      check(!existsSync(job.stop) && await detail(page,job,refs,portraits)===id,'result_changed');
+      // The accessible name can span two lines. Select the exact original
+      // size from the visible menu and never a neighbouring upscale or GIF.
+      await page.waitForSelector('[role=menuitem]',{timeout:5000});
+      const label=job.resolution+' 원본 크기';
+      const targets=(await page.snapshot()).split('\n')
+        .filter(line=>line.includes('loc=role:menuitem[name="'+label+'"]'))
+        .map(line=>line.match(/ref=(\d+)/)?.[1]);
+      check(targets.length===1 && targets[0],'original_missing');
+      const target='@'+targets[0];
+      check(!existsSync(job.stop) && await detail(page,job,refs,portraits,false)===id,'result_changed');
       const pending=page.waitForEvent('download',{timeout:90000}).catch(()=>null);
       await click(page,target,'Download original Flow video');
       const file=await pending;
       check(file && /\.mp4$/i.test(file.suggestedFilename()),'original_missing');
+      // The menu overlay blocks the audio preview. Check it before opening
+      // the menu and once more after it closes, before saving the file.
+      if(job.voiceLinks?.some(v=>v.standalone)) {
+        await page.waitForSelector('[role=menuitem]',{state:'hidden',timeout:5000});
+        check(await detail(page,job,refs,portraits)===id,'result_changed');
+      }
       await file.saveAs(job.file);
       check(!existsSync(job.stop),'stopped');
       return {id};
@@ -781,6 +923,7 @@ async function inspectTile(page,job,current,index) {
     return {state:'candidate',id,promptMatches:true};
   } finally {
     if(new URL(await page.url()).pathname.startsWith('/project/'+job.binding.project+'/edit/')) {
+      if(job.action==='download' && await page.evaluate(()=>!!document.querySelector('[role=menuitem]')))await esc(page);
       await click(page,button('이전 페이지로 이동하는 뒤로 버튼'),'Return to bound Flow project');
       await page.waitForSelector('flow-video-tile',{timeout:15000});
       await verify(page,job);
@@ -788,7 +931,7 @@ async function inspectTile(page,job,current,index) {
   }
 }
 
-async function detail(page,job,refs,portraits) {
+async function detail(page,job,refs,portraits,inspectAudio=true) {
   const history='[aria-label="기록"] .prompt-text';
   await page.waitForSelector(history,{timeout:15000});
   const proof=await page.evaluate(({history,prompt,refs,characters,names,portraits,voices})=>{
@@ -828,16 +971,16 @@ async function detail(page,job,refs,portraits) {
   if(job.characters?.length)check(proof.cast,'result_characters');
   if(job.voiceLinks?.some(v=>v.standalone)) {
     check(proof.voiceProof,'result_voices');
-    await materialIds(page,job,true);
+    if(inspectAudio)await materialIds(page,job,true);
   }
   check(proof.exact,'result_prompt');
   check(proof.images,'result_images');
   return id;
 }
 
-async function download(page,job) {
+async function download(page,job,newPage) {
   check(key.test(job.resultId),'result_unconfirmed');
-  const transfer=await observe(page,job);
+  const transfer=await observe(page,job,newPage);
   check(!transfer.state && transfer.id===job.resultId,'result_changed');
   return transfer;
 }

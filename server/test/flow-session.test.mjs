@@ -94,7 +94,7 @@ async function fixture(t,scoped=false) {
         images.set(item.sha256,id);
         return {sha256:item.sha256,id,uploaded:!item.id};
       })};
-      case 'draft':options.draftCast=job.characters;return {credits:12,before:[...images.values()],readback:hex};
+      case 'draft':options.draftCast=job.characters;return {credits:options.credits??12,before:[...images.values()],readback:hex};
       case 'generate':options.generateCast=job.characters;if(options.lost)throw new Error('interrupted'); return options.submitted;
       case 'observe':return {state:'candidate',id:resultId,promptMatches:options.match};
       case 'download':{
@@ -173,6 +173,22 @@ test('an uncertain click keeps its full quote across restart, lost confirmation,
   assert.equal((await call('generate',approval)).phase,'closed');
   assert.equal((await call('status')).creditsCommitted,12);
   assert.equal(calls.filter(a=>a==='generate').length,1);
+});
+
+test('an explicit free-only Veo approval adds nothing to a previously charged channel',async t=>{
+  const {call,prepare,options,draft}=await fixture(t);
+  const approval=await prepare();
+  await call('generate',approval);
+  await call('close',{requestId,planId:approval.planId,confirmFullCharge:true});
+  const model='Veo 3.1 - Lite [Lower Priority]';
+  const {manifest}=await call('diff',{...scope,model});
+  options.credits=0;
+  const free=await call('draft',{...draft,model,manifest,requestId:'flow-free'});
+  const send={...approval,requestId:free.requestId,planId:free.planId,maxCredits:0,maxTotalCredits:0};
+  await assert.rejects(call('generate',{...send,maxCredits:1}),/budget_exceeded/);
+  options.submitted={state:'processing'};
+  assert.equal((await call('generate',send)).phase,'processing');
+  assert.equal((await call('status')).creditsCommitted,12);
 });
 
 test('a failed preflight is terminal and reserves no credits, and a shot with speech never reaches the editor',async t=>{
@@ -1301,6 +1317,29 @@ test('a visible speaker uses the active character and refuses stale bindings and
   const diff=await call('diff',settings);
   assert.deepEqual(diff.blockers,[]);
   assert.deepEqual(diff.voiceLinks,[{owner,id:flowAudioId,sha256:audioSha256,name:voiceName,characterId:actor.id,standalone:false}]);
+  const withStills={...settings,voiceWithImages:true,seconds:8};
+  const direct=await call('diff',withStills);
+  assert.deepEqual(direct.blockers,[]);
+  assert.equal(direct.settings.model,'Omni 1.2 Flash');
+  assert.deepEqual(direct.characters,[]);
+  assert.equal(direct.voiceLinks[0].linkedActor.id,actor.id);
+  assert.equal(direct.voiceLinks[0].id,flowAudioId);
+  assert.equal(direct.voiceLinks[0].standalone,true);
+  assert.equal(direct.prompt.split('"Hello."').length,2);
+  assert.notEqual(direct.manifest,diff.manifest);
+  const saved=shot.videoDirection.prompt;
+  shot.videoDirection.prompt='Mina says: "Hello."';
+  write();
+  const withSound=await call('diff',withStills);
+  assert.deepEqual(withSound.blockers,[]);
+  assert.ok(withSound.prompt.includes(shot.sound.diegetic));
+  assert.equal(withSound.prompt.split('"Hello."').length,2);
+  shot.videoDirection.prompt=saved;
+  write();
+  const explicit={...withStills,model:'Veo 3.1 - Lite [Lower Priority]'};
+  assert.deepEqual((await call('diff',explicit)).blockers,[]);
+  assert.ok((await call('diff',{...explicit,seconds:6})).blockers.includes('veo_lite_voice_unsupported'));
+  assert.ok((await call('diff',{...explicit,mode:'frames'})).blockers.includes('single_visible_speaker_required'));
   // A signed request keeps its own copy, so an unsettled one no longer holds up its speaker.
   await call('sync',{...settings,spaceId,rights:true,manifest:diff.manifest,images:diff.items.map(i=>i.sha256)});
   const {planId}=await call('draft',{...settings,...request,rights:true,compositionGuide:true,manifest:diff.manifest});

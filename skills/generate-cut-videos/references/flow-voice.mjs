@@ -196,14 +196,14 @@ export async function flowVoice(page,job){
 }
 
 export async function verifyVoiceLinks(job,newPage){
-  const speakers=(job.voiceLinks||[]).filter(v=>!v.standalone);
+  const speakers=(job.voiceLinks||[]).filter(v=>!v.standalone || v.linkedActor);
   if(!speakers.length)return;
   requireProof(newPage,'verification_unavailable');
   const page=await newPage();
   try {
     for(const v of speakers){
-      const actor=job.characters.find(c=>c.owner===v.owner && c.id===v.characterId);
-      requireProof(actor,'character_changed');
+      const actor=v.linkedActor ?? job.characters.find(c=>c.owner===v.owner && c.id===v.characterId);
+      requireProof(actor && actor.owner===v.owner && actor.id===v.characterId,'character_changed');
       const target={...job,characterId:actor.id,characterName:actor.name};
       await openCharacter(page,target);
       const sample=await characterSample(page,target,v.id);
@@ -218,7 +218,7 @@ export async function insertVoices(page,job,suffix) {
     requireProof(suffix.startsWith(prefix+' '),'prompt_changed');
     await page.keyboard.insertText('@');
     await page.waitForSelector(search);
-    await page.click('loc=role:tab[name*="음성"]',{label:'Choose off-screen voice'});
+    await page.click('loc=role:tab[name*="음성"]',{label:'Choose registered voice'});
     const selected=await existing(page,v.name,v.id);
     requireProof(selected.audioSha256===v.sha256,'sample_changed');
     await scope(page,job);
