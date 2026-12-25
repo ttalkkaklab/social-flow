@@ -107,21 +107,32 @@ export function assertCameraPrompt(scene:Scene, cards:Shot[], prompt:string, par
 
 const actionSentences = (card:Shot) => {
   const {before,action,after} = (card.shot?.videoDesign ?? {}) as Record<string,unknown>;
-  return [before,action,after,...(card.moments ?? []).map(moment => moment.visible)].filter((words):words is string => typeof words === 'string');
+  return [before,action,after,...(card.moments ?? []).flatMap(moment => [moment.visible,moment.actionCue?.response,moment.actionCue?.consequence])]
+    .filter((words):words is string => typeof words === 'string' && !!words);
 };
+const STOP = '[.!?。！？]["”’」』)\\]]*';
+const sentenceOpens = new RegExp('(?:^|'+STOP+'\\s+|\\[/Storyboard camera\\]\\s*|(?:\\[Shot \\d+\\]|Shot \\d+:)\\s*|' +
+  '(?:^|\\n|:\\s|'+STOP+'\\s+)(?:Open on|Then|End on) (?:\\{[^{}]+\\} (?:\\([^()]*\\) )?)?)$','u');
+const stopped = new RegExp(STOP+'\\s*$','u');
 
-/** Words the viewer reads: named on their object, or declared in visibleText and quoted in an action sentence copied whole from the board. */
+/** Words the viewer reads: named on their object, or declared in visibleText and quoted by a board sentence that stands alone in the prompt. */
 function letteringIn(prompt:string, cards:Shot[]) {
   const copies = cards.flatMap(card => card.shot?.visibleText?.length ? actionSentences(card).flatMap(sentence => {
-    const starts:number[] = [];
-    for (let at = prompt.indexOf(sentence); at >= 0; at = prompt.indexOf(sentence,at+1)) starts.push(at);
-    return starts.map(start => ({start,end:start+sentence.length,shown:card.shot!.visibleText!}));
+    const found:{start:number; end:number; shown:string[]}[] = [];
+    for (let start = prompt.indexOf(sentence); start >= 0; start = prompt.indexOf(sentence,start+1)) {
+      const end = start+sentence.length, rest = prompt.slice(end).replace(/^[.!?。！？]/u,'');
+      const closed = stopped.test(sentence) || rest.length < prompt.length-end;
+      // Joined to other words, the copy could be what somebody says: `A guard shouts the word "Run".`
+      if (sentenceOpens.test(prompt.slice(0,start)) && (/^\s*(?:\n|$)/u.test(rest) || closed && /^\s+[^\s\p{Ll}]/u.test(rest)))
+        found.push({start,end,shown:card.shot!.visibleText!});
+    }
+    return found;
   }) : []);
   return (quote:RegExpMatchArray) => {
     const lead = prompt.slice(0,quote.index);
-    // The board's own words must stand on both sides. A quote at either end leaves room to add a speaker.
+    // A sentence that opens on its quotation names no object.
     return onScreenInscription(lead) || actionQuotation(lead) || copies.some(({start,end,shown}) =>
-      quote.index! > start && quote.index!+quote[0].length < end && shown.includes(quote[0].slice(1,-1)));
+      quote.index! > start && quote.index!+quote[0].length <= end && shown.includes(quote[0].slice(1,-1)));
   };
 }
 
@@ -130,10 +141,12 @@ export function unplacedLettering(card:Shot) {
   const quotes = (words:unknown, placed:(quote:RegExpMatchArray)=>boolean = () => false) => typeof words === 'string'
     ? [...quotedSegments(words)].filter(quote => !placed(quote)).map(quote => quote[0].slice(1,-1)) : [];
   const {cue,target,path,end} = (card.shot?.cameraWork ?? {}) as Record<string,unknown>;
+  const closing = (card.shot?.videoDesign as {after?:unknown}|undefined)?.after;
   return {
     // video_plan refuses every quotation here, a cue taken from a line included.
     camera:[...new Set([cue,target,path,end,card.shot?.landing?.subject,card.shot?.landing?.crop].flatMap(words => quotes(words)))],
-    action:[...new Set(actionSentences(card).flatMap(sentence => quotes(sentence,letteringIn(sentence,[card]))))],
+    action:[...new Set(actionSentences(card).map(sentence => sentence === closing ? 'End on '+sentence : sentence)
+      .flatMap(sentence => quotes(sentence,letteringIn(sentence,[card]))))],
   };
 }
 
@@ -201,7 +214,7 @@ export function assertCameraParagraphs(scene:Scene, members:Shot[], prompt:strin
   if (JSON.stringify(read) !== JSON.stringify(script)) {
     const extra = [...new Set(read.filter(words => !script.includes(words)))];
     throw new Error('scene_camera_speech: quote only the approved spoken turns, once in order. Identify any quoted lettering on its visible object.' +
-      (extra.length ? ' Read as speech: ' + extra.map(words => '"' + words + '"').join(', ') + '. If the viewer reads these words on an object, list them in shot_prompt.visibleText and keep the board sentence as written.' : ''));
+      (extra.length ? ' Read as speech: ' + extra.map(words => '"' + words + '"').join(', ') + '. If the viewer reads these words on an object, list them in shot_prompt.visibleText and copy the board sentence as a sentence of its own.' : ''));
   }
   for (const [i,words] of sections.entries()) {
     const card = members[i];

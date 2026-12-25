@@ -52281,6 +52281,9 @@ var receiptSchema = cameraAssessment.extend({
   correctedRevision: external_exports.string().regex(/^[a-f0-9]{64}$/).optional()
 });
 var MAX_EVIDENCE_BYTES = 64 * 1024 * 1024;
+var STOP = '[.!?\u3002\uFF01\uFF1F]["\u201D\u2019\u300D\u300F)\\]]*';
+var sentenceOpens = new RegExp("(?:^|" + STOP + "\\s+|\\[/Storyboard camera\\]\\s*|(?:\\[Shot \\d+\\]|Shot \\d+:)\\s*|(?:^|\\n|:\\s|" + STOP + "\\s+)(?:Open on|Then|End on) (?:\\{[^{}]+\\} (?:\\([^()]*\\) )?)?)$", "u");
+var stopped = new RegExp(STOP + "\\s*$", "u");
 var observation = external_exports.object({
   shotId: text2,
   observedReads: observedReadsSchema.nullable().describe("Use null to clear the marks for this shot.")

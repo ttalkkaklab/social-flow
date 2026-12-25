@@ -221,9 +221,9 @@ test('words a shot declares as visible are lettering only inside the board sente
   const forms = 'The next pane slides in and forms "레어 아이템".', pokes = 'He pokes the gold words "처음 한 번만" with a fingertip.';
   const card = {id:'s0001',narration:[{tts:'와, 처음 한 번만?'}],moments:[{id:'a',visible:pokes}],
     shot:{cameraWork:{technique:'camera.static'},videoDesign:{before:'The lamp flashes and shows "멈춤"',action:forms,after:'"닫힘" glows on the plate.'}}};
-  const prompt = forms + ' Then ' + pokes + '\nHe says "와, 처음 한 번만?"';
+  const prompt = 'The lamp flashes and shows "멈춤". ' + forms + ' Then ' + pokes + '\nHe says "와, 처음 한 번만?"';
   const check = text => assertCameraPrompt(scene,[card],text);
-  assert.deepEqual(unplacedLettering(card),{camera:[],action:['멈춤','레어 아이템','닫힘','처음 한 번만']});
+  assert.deepEqual(unplacedLettering(card),{camera:[],action:['멈춤','레어 아이템','처음 한 번만']});
   assert.throws(()=>check(prompt),/scene_camera_speech.*visibleText/);
   card.shot.visibleText = ['레어 아이템'];
   assert.throws(()=>check(prompt),/scene_camera_speech/);
@@ -231,8 +231,9 @@ test('words a shot declares as visible are lettering only inside the board sente
   check(prompt);
   for (const edited of [prompt + '\nA guard says "레어 아이템"', prompt + '\nHe reads it aloud: "처음 한 번만"',
     prompt.replace('forms','whispers'), prompt.replace(' with a fingertip',' into the phone'), prompt.replace('He says "와, 처음 한 번만?"',''),
-    // A quote at either end of the board sentence leaves room to add a speaker.
-    prompt + '\nThe guard says "닫힘" glows on the plate.', prompt + '\nThe lamp flashes and shows "멈춤" the guard shouts.']) assert.throws(()=>check(edited),/scene_camera_speech/,edited);
+    // Joined to other words, a copied board sentence could be what somebody says.
+    prompt + '\nThe guard says "닫힘" glows on the plate.', prompt + '\nThe lamp flashes and shows "멈춤" the guard shouts.',
+    prompt + ' ' + forms + ' the guard shouts.', prompt + '\nA guard shouts ' + forms, prompt + '\nA guard shouts\n' + forms]) assert.throws(()=>check(edited),/scene_camera_speech/,edited);
   card.shot.cameraWork.end = 'The pane at eye level, marked "레어 아이템".';
   assert.deepEqual(unplacedLettering(card).camera,['레어 아이템']);
 });

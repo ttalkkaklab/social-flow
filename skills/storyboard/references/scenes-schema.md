@@ -3925,8 +3925,8 @@ quotation marks: `the next pane slides in and forms "레어 아이템"`. List th
 words in `shot.visibleText` (`shot_prompt.visibleText`, e.g. `["레어 아이템"]`).
 `prompt_write` reads a quotation as speech unless the sentence names it with a
 known form such as `the sign reads "…"`, or the shot declares the words and the
-draft copies the board sentence whole, with words of that sentence or its full
-stop on both sides of the quotation. The list adds nothing to the prompt and
+draft keeps the board sentence whole, as a sentence of its own. Name the object
+before the quotation: `"레어 아이템" glows` could be anyone's line. The list adds nothing to the prompt and
 keeps the camera review, a saved draft and a finished take current. Never list a line someone
 says. Camera directions and `landing` take no quotations: write `the pane shows
 its name` there. The board check reports `visible_text_undeclared` and

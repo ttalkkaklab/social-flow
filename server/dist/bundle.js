@@ -110171,22 +110171,28 @@ function assertCameraPrompt(scene, cards, prompt, part = "A", localized = false)
 }
 function letteringIn(prompt, cards) {
   const copies = cards.flatMap((card) => card.shot?.visibleText?.length ? actionSentences(card).flatMap((sentence2) => {
-    const starts = [];
-    for (let at2 = prompt.indexOf(sentence2); at2 >= 0; at2 = prompt.indexOf(sentence2, at2 + 1)) starts.push(at2);
-    return starts.map((start) => ({ start, end: start + sentence2.length, shown: card.shot.visibleText }));
+    const found = [];
+    for (let start = prompt.indexOf(sentence2); start >= 0; start = prompt.indexOf(sentence2, start + 1)) {
+      const end = start + sentence2.length, rest = prompt.slice(end).replace(/^[.!?。！？]/u, "");
+      const closed = stopped.test(sentence2) || rest.length < prompt.length - end;
+      if (sentenceOpens.test(prompt.slice(0, start)) && (/^\s*(?:\n|$)/u.test(rest) || closed && /^\s+[^\s\p{Ll}]/u.test(rest)))
+        found.push({ start, end, shown: card.shot.visibleText });
+    }
+    return found;
   }) : []);
   return (quote) => {
     const lead = prompt.slice(0, quote.index);
-    return onScreenInscription(lead) || actionQuotation(lead) || copies.some(({ start, end, shown }) => quote.index > start && quote.index + quote[0].length < end && shown.includes(quote[0].slice(1, -1)));
+    return onScreenInscription(lead) || actionQuotation(lead) || copies.some(({ start, end, shown }) => quote.index > start && quote.index + quote[0].length <= end && shown.includes(quote[0].slice(1, -1)));
   };
 }
 function unplacedLettering(card) {
   const quotes = (words2, placed = () => false) => typeof words2 === "string" ? [...quotedSegments(words2)].filter((quote) => !placed(quote)).map((quote) => quote[0].slice(1, -1)) : [];
   const { cue, target, path: path56, end } = card.shot?.cameraWork ?? {};
+  const closing = card.shot?.videoDesign?.after;
   return {
     // video_plan refuses every quotation here, a cue taken from a line included.
     camera: [...new Set([cue, target, path56, end, card.shot?.landing?.subject, card.shot?.landing?.crop].flatMap((words2) => quotes(words2)))],
-    action: [...new Set(actionSentences(card).flatMap((sentence2) => quotes(sentence2, letteringIn(sentence2, [card]))))]
+    action: [...new Set(actionSentences(card).map((sentence2) => sentence2 === closing ? "End on " + sentence2 : sentence2).flatMap((sentence2) => quotes(sentence2, letteringIn(sentence2, [card]))))]
   };
 }
 function cameraDirectionProblem(scene, card, words2, incoming = false, shared6 = false) {
@@ -110263,7 +110269,7 @@ function assertCameraParagraphs(scene, members, prompt, localized = false) {
   const read5 = spokenWords(prompt, members);
   if (JSON.stringify(read5) !== JSON.stringify(script)) {
     const extra = [...new Set(read5.filter((words2) => !script.includes(words2)))];
-    throw new Error("scene_camera_speech: quote only the approved spoken turns, once in order. Identify any quoted lettering on its visible object." + (extra.length ? " Read as speech: " + extra.map((words2) => '"' + words2 + '"').join(", ") + ". If the viewer reads these words on an object, list them in shot_prompt.visibleText and keep the board sentence as written." : ""));
+    throw new Error("scene_camera_speech: quote only the approved spoken turns, once in order. Identify any quoted lettering on its visible object." + (extra.length ? " Read as speech: " + extra.map((words2) => '"' + words2 + '"').join(", ") + ". If the viewer reads these words on an object, list them in shot_prompt.visibleText and copy the board sentence as a sentence of its own." : ""));
   }
   for (const [i2, words2] of sections.entries()) {
     const card = members[i2];
@@ -111007,7 +111013,7 @@ function requireSceneCameraReviews(episode, board, sceneNumbers, guards, collect
     }
   }
 }
-var load11, text3, conflictResolution, assessment, cameraAssessment, pictureEvidence, shotDirectionSnapshotSchema, receiptSchema4, MAX_EVIDENCE_BYTES, directsCamera, actionSentences, observation, SUPERFICIAL_RESOLUTION_RE;
+var load11, text3, conflictResolution, assessment, cameraAssessment, pictureEvidence, shotDirectionSnapshotSchema, receiptSchema4, MAX_EVIDENCE_BYTES, directsCamera, actionSentences, STOP, sentenceOpens, stopped, observation, SUPERFICIAL_RESOLUTION_RE;
 var init_scene_camera_review = __esm({
   "src/scene-camera-review.ts"() {
     "use strict";
@@ -111085,8 +111091,11 @@ var init_scene_camera_review = __esm({
     directsCamera = (scene, cards) => Array.isArray(scene.directionDefaults?.cameraMoves) || cards.some((card) => card.shot?.cameraWork);
     actionSentences = (card) => {
       const { before, action: action2, after } = card.shot?.videoDesign ?? {};
-      return [before, action2, after, ...(card.moments ?? []).map((moment) => moment.visible)].filter((words2) => typeof words2 === "string");
+      return [before, action2, after, ...(card.moments ?? []).flatMap((moment) => [moment.visible, moment.actionCue?.response, moment.actionCue?.consequence])].filter((words2) => typeof words2 === "string" && !!words2);
     };
+    STOP = '[.!?\u3002\uFF01\uFF1F]["\u201D\u2019\u300D\u300F)\\]]*';
+    sentenceOpens = new RegExp("(?:^|" + STOP + "\\s+|\\[/Storyboard camera\\]\\s*|(?:\\[Shot \\d+\\]|Shot \\d+:)\\s*|(?:^|\\n|:\\s|" + STOP + "\\s+)(?:Open on|Then|End on) (?:\\{[^{}]+\\} (?:\\([^()]*\\) )?)?)$", "u");
+    stopped = new RegExp(STOP + "\\s*$", "u");
     observation = external_exports.object({
       shotId: text3,
       observedReads: observedReadsSchema.nullable().describe("Use null to clear the marks for this shot.")
@@ -116457,7 +116466,11 @@ function sceneVideoTiming(board, episode, only) {
         const quoted = h3 && !finding2 ? cards.map((card) => ({ id: card.id, ...unplacedLettering(card) })).find((row2) => row2.camera.length || cards.length === 1 && row2.action.length) : void 0;
         if (quoted) {
           const words2 = (list2) => list2.map((text8) => '"' + text8 + '"').join(", ");
-          finding2 = { level: "warn", code: quoted.camera.length ? "camera_quotes_text" : "visible_text_undeclared", where, what: quoted.camera.length ? "camera_quotes_text: " + quoted.id + " quotes " + words2(quoted.camera) + " in its camera direction or landing, and video_plan refuses a quotation there. Describe the line or the object without quotation marks. Quote visible words in the action." : "visible_text_undeclared: " + quoted.id + " quotes " + words2(quoted.action) + " in its action or moments, and prompt_write reads that as speech. List words the viewer reads in shot_prompt.visibleText." };
+          const notes = [
+            quoted.camera.length && "camera_quotes_text: " + quoted.id + " quotes " + words2(quoted.camera) + " in its camera direction or landing, and video_plan refuses a quotation there. Describe the line or the object without quotation marks. Quote visible words in the action.",
+            cards.length === 1 && quoted.action.length && "visible_text_undeclared: " + quoted.id + " quotes " + words2(quoted.action) + " in its action or moments, and prompt_write reads that as speech. List words the viewer reads in shot_prompt.visibleText and name their object before the quotation."
+          ].filter((note) => typeof note === "string");
+          finding2 = { level: "warn", code: quoted.camera.length ? "camera_quotes_text" : "visible_text_undeclared", where, what: notes.join(" ") };
         }
       }
       let status = fit.status;
@@ -127137,8 +127150,8 @@ function buildShotImageRequest(args, win) {
   const proportionPlan = characterProportionAttachments(boardDir, shot2, args.id, [...drawn, ...drawnSeen], warnings);
   const people = [...drawn, ...drawnSeen];
   const approved = outfitsForShot(episode, win, args.id, people, inferShotFramingAndViewpoint(shot2, mark));
-  const stopped = approved.find((row2) => !row2.frames.length);
-  if (stopped) throw new Error(staleOutfitMessage(stopped));
+  const stopped2 = approved.find((row2) => !row2.frames.length);
+  if (stopped2) throw new Error(staleOutfitMessage(stopped2));
   const dressed = new Map(approved.map((row2) => [row2.characterId, row2.frames[0]]));
   const undressed = people.filter((id8) => !dressed.has(id8));
   if (dressed.size && undressed.length) warnings.push({
@@ -163612,7 +163625,7 @@ function parseIsoDurationSeconds(iso) {
   const total = days * 86400 + hours * 3600 + minutes * 60 + seconds2;
   return total > 0 ? total : null;
 }
-var STOP = /* @__PURE__ */ new Set([
+var STOP2 = /* @__PURE__ */ new Set([
   "\uADF8",
   "\uC774",
   "\uC800",
@@ -163666,7 +163679,7 @@ var STOP = /* @__PURE__ */ new Set([
   "what"
 ]);
 function tokenizeTitle(title2) {
-  return title2.toLowerCase().replace(/[#|[\]()【】「」]/g, " ").replace(/[^\p{L}\p{N}\s]/gu, " ").split(/\s+/).filter((token) => token.length >= 2 && !STOP.has(token) && !/^\d{4}$/.test(token));
+  return title2.toLowerCase().replace(/[#|[\]()【】「」]/g, " ").replace(/[^\p{L}\p{N}\s]/gu, " ").split(/\s+/).filter((token) => token.length >= 2 && !STOP2.has(token) && !/^\d{4}$/.test(token));
 }
 function extractPhrases(title2) {
   const tokens = tokenizeTitle(title2);
@@ -164324,7 +164337,7 @@ function stripKoParticle(token) {
   return token;
 }
 function keepToken(token) {
-  return token.length >= 2 && !STOP.has(token) && !SNS_STOP.has(token) && !/^\d+$/.test(token);
+  return token.length >= 2 && !STOP2.has(token) && !SNS_STOP.has(token) && !/^\d+$/.test(token);
 }
 function tokenizeSnsText(text8) {
   return tokenizeTitle(text8).filter(keepToken);
