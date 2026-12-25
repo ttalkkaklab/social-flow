@@ -407,3 +407,47 @@ test('a custom finalEdit built from verified managed Wan originals stays selecte
  fs.writeFileSync(path.resolve(dir,second.source.clip),'corrupted-bytes');
  assert.equal(readPart().selectedPartVideos['1-s1'].status,'unverified');
 });
+
+test('local clip resolution matches episode paths across NFC and NFD Unicode normalization',t=>{
+ const tmp=fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(),'vp-unicode-')));
+ t.after(()=>fs.rmSync(tmp,{recursive:true,force:true}));
+ const nfcRoot=path.join(tmp,'이세계 미니맵','ep04');
+ const dir=path.join(nfcRoot,'storyboard');
+ const flowDir=path.join(dir,'videos','google-flow');
+ const store=path.join(nfcRoot,'.work','video-routing');
+ fs.mkdirSync(flowDir,{recursive:true});
+ fs.mkdirSync(path.join(store,'plans'),{recursive:true});
+ const clipBytes='flow-video-bytes';
+ const clipSha=createHash('sha256').update(clipBytes).digest('hex');
+ const clipFile=path.join(flowDir,'take.mp4');
+ fs.writeFileSync(clipFile,clipBytes);
+ const nativeFlowDir=(fs.realpathSync.native||fs.realpathSync)(flowDir);
+ const planId='a'.repeat(64);
+ const approval='b'.repeat(64);
+ const readback='c'.repeat(64);
+ const flowProof={
+  project:'p1', resultId:'r1', approval, readback, credits:36, sha256:clipSha,
+  origin:'https://flow.google.com', planId, requestId:'flow-nfc-nfd-1',
+ };
+ fs.writeFileSync(clipFile+'.flow.json',JSON.stringify(flowProof));
+ fs.writeFileSync(path.join(store,'plans',planId+'.json'),JSON.stringify({
+  id:planId, episode:nativeFlowDir.replace(/\/storyboard\/videos\/google-flow$/,''),
+  requestId:'flow-nfc-nfd-1', sceneNo:1, part:'s1', shotId:'s1', shotIds:['s1'],
+  tool:'google_flow_video', selection:{engine:'google-flow',model:'Omni 1.2 Flash',operation:'reference'},
+  args:{model:'Omni 1.2 Flash',outputPath:nativeFlowDir,filename:'take.mp4',durationSeconds:8},
+  flow:flowProof,
+ }));
+ fs.writeFileSync(path.join(store,'state.json'),JSON.stringify({
+  version:1,
+  jobs:{'flow-nfc-nfd-1':{tool:'google_flow_video',planId,requestId:'flow-nfc-nfd-1',providerId:'r1',shotId:'s1',status:'completed',result:{sha256:clipSha}}},
+ }));
+ const board={
+  STORY:{shotVideoVersion:2},
+  SCENES:[{id:'s1',scene:1,shot:{render:{mode:'generated_video'}}}],
+  STRUCTURE:{scenes:[{no:1,render:{mode:'generated_video'}}]},
+ };
+ const report=review.read(dir,board);
+ const cand=report.candidates.find(c=>c.requestId==='flow-nfc-nfd-1');
+ assert.equal(cand?.clip,'videos/google-flow/take.mp4');
+ assert.equal(cand?.rejectedClip,undefined);
+});
