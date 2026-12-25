@@ -840,10 +840,12 @@ export function composeH3Scene(episode: string, board: Record<string, unknown>, 
   });
   let scoped = clearBackgroundLines(stored ?? composedPrompt);
   if (heldShot) scoped = scoped.replace(/^Follow the described camera movement and actions in order\.\r?$/gm,'Play the described actions in order.');
-  if (grouped || cameraNotes.some(Boolean) || backgrounds.some(Boolean)) {
+  if (grouped || cameraNotes.some(Boolean) || backgrounds.some(Boolean) || cards.some(card => (card as Shot).shot?.visibleText?.length)) {
     scoped = scoped.replace(/^([ \t]*)Shot (\d+):/gim, '$1[Shot $2]');
     const headings = [...scoped.matchAll(/^[ \t]*\[Shot (\d+)\]/gim)];
-    if (stored && owner) assertCameraParagraphs(owner as Scene,cards as Shot[],scoped);
+    // A saved draft opens with its camera sentence, which the composed one gets below.
+    if (stored && owner) assertCameraParagraphs(owner as Scene,cards as Shot[],scoped,false,
+      [composedPrompt,...cameraNotes.map(note => note+' '+composedPrompt),...guideNotes].join('\n'));
     if ((cards.length > 1 || headings.length) && (headings.length !== cards.length || headings.some((m,i) => Number(m[1]) !== i+1)))
       throw new Error('scene_camera_scope: use one numbered [Shot N] paragraph per setup so each camera and background cue stays with its shot.');
     if (grouped && stored && scoped.slice(0,headings[0].index).includes(guideHeading))

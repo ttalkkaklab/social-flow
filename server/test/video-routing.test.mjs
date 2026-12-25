@@ -1260,22 +1260,24 @@ test('the draft of a shot with visible words can be saved once the shot declares
  hall.shot.videoDesign.action='The door swings shut and its plate forms “CLOSED”.';
  f.save();
  const plan=await make('letters',hall);
- const save=async()=>{
+ const save=async(added='')=>{
   const {sha256,boardRevision}=JSON.parse((await ROUTES.prompt_read({episode:f.episode})).content[0].text);
   return ROUTES.prompt_write({episode:f.episode,expectedSha256:sha256,expectedBoardRevision:boardRevision,
-   videoPrompts:[{sceneNo:1,part:hall.id,prompt:plan.promptTemplate}]});
+   videoPrompts:[{sceneNo:1,part:hall.id,prompt:plan.promptTemplate+added}]});
  };
  assert.equal(sceneVideoTiming(f.board,f.episode)[1].finding?.code,'visible_text_undeclared');
- await assert.rejects(save,/scene_camera_speech/);
+ await assert.rejects(async()=>save(),/scene_camera_speech/);
  const approved=cameraReviewPacket(f.episode,f.board,1).directionRevision;
  hall.shot.visibleText=['CLOSED'];
  f.save();
  assert.equal(cameraReviewPacket(f.episode,f.board,1).directionRevision,approved);
  assert.equal(sceneVideoTiming(f.board,f.episode)[1].finding,undefined);
  assert.equal((await make('letters-declared',hall)).contextRevision,plan.contextRevision);
+ // The words are lettering in the planner's own line, not in a copy somebody added.
+ await save('\nA guard shouts.\nThe door swings shut and its plate forms “CLOSED”.');
+ await assert.rejects(async()=>make('letters-added',hall),/scene_camera_speech/);
  await save();
  assert.equal((await make('letters-saved',hall)).args.prompt,plan.args.prompt);
- // Planning reads any quotation in the camera direction as speech, declared or not.
  // Planning refuses any quotation in the camera direction, a cue taken from a line included.
  card.shot.cameraWork={technique:'camera.handheld',cue:'On “Are you ready?” the view stirs.',target:'the guest',amplitude:'micro'};
  card.visual.guideFrames.forEach((row,i)=>{row.basis=momentImageBasis(card,card.moments[i].id);});

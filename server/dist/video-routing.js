@@ -249,7 +249,7 @@ export function sceneVideoTiming(board, episode, only) {
                 if (quoted) {
                     const words = (list) => list.map(text => '"' + text + '"').join(', ');
                     const notes = [
-                        quoted.camera.length && 'camera_quotes_text: ' + quoted.id + ' quotes ' + words(quoted.camera) + ' in its camera direction or landing, and video_plan refuses a quotation there. Describe the line or the object without quotation marks. Quote visible words in the action.',
+                        quoted.camera.length && 'camera_quotes_text: ' + quoted.id + ' quotes ' + words(quoted.camera) + ' in its camera direction or landing, and video_plan can read a quotation there as speech. Describe the line or the object without quotation marks. Quote visible words in the action.',
                         cards.length === 1 && quoted.action.length && 'visible_text_undeclared: ' + quoted.id + ' quotes ' + words(quoted.action) + ' in its action or moments, and prompt_write reads that as speech. List words the viewer reads in shot_prompt.visibleText and name their object before the quotation.',
                     ].filter(note => typeof note === 'string');
                     finding = { level: 'warn', code: quoted.camera.length ? 'camera_quotes_text' : 'visible_text_undeclared', where, what: notes.join(' ') };

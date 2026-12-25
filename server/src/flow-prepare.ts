@@ -147,6 +147,8 @@ function depthSlot(prompt:string, script:string[], blockers:Set<string>) {
 function previewPrompt(card:Shot, scene:Scene, template:string, plan:CameraPlan|undefined, inputs:Inputs,
                        turns:ReturnType<typeof turnsFor>, blockers:Set<string>, localBlocking=false, legacy=false, replayTiming=false, previousPrompt=false, replay=false, previousDepth=false) {
   const residual=previousPrompt||replay?undefined:actionResidual(scene,card.id);
+  // Declared words are lettering only in the planner's own line, and Flow has no such draft to compare.
+  const reader=card.shot?.visibleText ? {...card,shot:{...card.shot,visibleText:undefined}} : card;
   let embedded:ReadonlyMap<string,string>|undefined;
   if (!template.trim()) { blockers.add('prompt_required'); return null; }
   let prompt = template;
@@ -157,7 +159,7 @@ function previewPrompt(card:Shot, scene:Scene, template:string, plan:CameraPlan|
     // go through the same camera and spoken-turn checks as the authored text.
     if (!previousPrompt) {
       if (residual) {
-        if (!card.videoPromptBasis || template!==bindScenePrompt(scene,[card],plan,residual))
+        if (!card.videoPromptBasis || template!==bindScenePrompt(scene,[reader],plan,residual))
           throw Error('action_projection_drift: refresh the structured draft');
         const lines:Line[]=load('../../skills/storyboard/references/scene-direction.js').orderedSpeech(card);
         const spoken=lines.filter(line=>line.tts?.trim());
@@ -193,7 +195,7 @@ function previewPrompt(card:Shot, scene:Scene, template:string, plan:CameraPlan|
       const optics = [depthWords,focusWords].filter(words=>words && !template.includes(words)).join(' ');
       if (optics) prompt += '\n' + optics;
     }
-    prompt = bindScenePrompt(scene,[card],plan,prompt,legacy,!previousPrompt);
+    prompt = bindScenePrompt(scene,[reader],plan,prompt,legacy,!previousPrompt);
   } catch (e) { blockers.add(code(e,'prompt_camera_unverified')); }
   if (card.moments?.length) {
     try {

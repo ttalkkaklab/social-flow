@@ -144,6 +144,8 @@ function depthSlot(prompt, script, blockers) {
 // These are review nodes only. A text label never proves a remote selection.
 function previewPrompt(card, scene, template, plan, inputs, turns, blockers, localBlocking = false, legacy = false, replayTiming = false, previousPrompt = false, replay = false, previousDepth = false) {
     const residual = previousPrompt || replay ? undefined : actionResidual(scene, card.id);
+    // Declared words are lettering only in the planner's own line, and Flow has no such draft to compare.
+    const reader = card.shot?.visibleText ? { ...card, shot: { ...card.shot, visibleText: undefined } } : card;
     let embedded;
     if (!template.trim()) {
         blockers.add('prompt_required');
@@ -158,7 +160,7 @@ function previewPrompt(card, scene, template, plan, inputs, turns, blockers, loc
         // go through the same camera and spoken-turn checks as the authored text.
         if (!previousPrompt) {
             if (residual) {
-                if (!card.videoPromptBasis || template !== bindScenePrompt(scene, [card], plan, residual))
+                if (!card.videoPromptBasis || template !== bindScenePrompt(scene, [reader], plan, residual))
                     throw Error('action_projection_drift: refresh the structured draft');
                 const lines = load('../../skills/storyboard/references/scene-direction.js').orderedSpeech(card);
                 const spoken = lines.filter(line => line.tts?.trim());
@@ -200,7 +202,7 @@ function previewPrompt(card, scene, template, plan, inputs, turns, blockers, loc
             if (optics)
                 prompt += '\n' + optics;
         }
-        prompt = bindScenePrompt(scene, [card], plan, prompt, legacy, !previousPrompt);
+        prompt = bindScenePrompt(scene, [reader], plan, prompt, legacy, !previousPrompt);
     }
     catch (e) {
         blockers.add(code(e, 'prompt_camera_unverified'));

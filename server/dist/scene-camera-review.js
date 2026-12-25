@@ -124,8 +124,19 @@ const STOP = '[.!?。！？]["”’」』)\\]]*';
 const sentenceOpens = new RegExp('(?:^|' + STOP + '\\s+|\\[/Storyboard camera\\]\\s*|(?:\\[Shot \\d+\\]|Shot \\d+:)\\s*|' +
     '(?:^|\\n|:\\s|' + STOP + '\\s+)(?:Open on|Then|End on) (?:\\{[^{}]+\\} (?:\\([^()]*\\) )?)?)$', 'u');
 const stopped = new RegExp(STOP + '\\s*$', 'u');
-/** Words the viewer reads: named on their object, or declared in visibleText and quoted by a board sentence that stands alone in the prompt. */
-function letteringIn(prompt, cards) {
+/**
+ * Words the viewer reads: named on their object, or declared in visibleText and quoted by a board sentence that stands alone in the prompt.
+ * With the planner's own draft at hand, a declared quotation also has to stand in a line of that draft, written once.
+ */
+function letteringIn(prompt, cards, drafted) {
+    const planned = drafted === undefined ? undefined : new Set(drafted.split('\n').map(line => line.trim()));
+    const lines = prompt.split('\n').map(line => line.trim());
+    const inDraft = (at) => {
+        if (!planned)
+            return true;
+        const line = lines[prompt.slice(0, at).split('\n').length - 1];
+        return planned.has(line) && lines.filter(other => other === line).length === 1;
+    };
     const copies = cards.flatMap(card => card.shot?.visibleText?.length ? actionSentences(card).flatMap(sentence => {
         const found = [];
         for (let start = prompt.indexOf(sentence); start >= 0; start = prompt.indexOf(sentence, start + 1)) {
@@ -140,7 +151,7 @@ function letteringIn(prompt, cards) {
     return (quote) => {
         const lead = prompt.slice(0, quote.index);
         // A sentence that opens on its quotation names no object.
-        return onScreenInscription(lead) || actionQuotation(lead) || copies.some(({ start, end, shown }) => quote.index > start && quote.index + quote[0].length <= end && shown.includes(quote[0].slice(1, -1)));
+        return onScreenInscription(lead) || actionQuotation(lead) || copies.some(({ start, end, shown }) => quote.index > start && quote.index + quote[0].length <= end && shown.includes(quote[0].slice(1, -1))) && inDraft(quote.index);
     };
 }
 /** Quotations that a later step would read as speech, reported while the shot is still being written. */
@@ -150,7 +161,7 @@ export function unplacedLettering(card) {
     const { cue, target, path, end } = (card.shot?.cameraWork ?? {});
     const closing = card.shot?.videoDesign?.after;
     return {
-        // video_plan refuses every quotation here, a cue taken from a line included.
+        // video_plan reads a quotation here as speech, a cue taken from a line included.
         camera: [...new Set([cue, target, path, end, card.shot?.landing?.subject, card.shot?.landing?.crop].flatMap(words => quotes(words)))],
         action: [...new Set(actionSentences(card).map(sentence => sentence === closing ? 'End on ' + sentence : sentence)
                 .flatMap(sentence => quotes(sentence, letteringIn(sentence, [card]))))],
@@ -202,7 +213,7 @@ export function takeCameraProblems(scene, members, direction) {
     }
     return [...new Set(issues)];
 }
-export function assertCameraParagraphs(scene, members, prompt, localized = false) {
+export function assertCameraParagraphs(scene, members, prompt, localized = false, drafted) {
     if (!directsCamera(scene, members))
         return;
     const sections = cameraPromptSections(prompt, members.length, false, true);
@@ -218,14 +229,14 @@ export function assertCameraParagraphs(scene, members, prompt, localized = false
         })));
     }
     function spokenWords(words, cards) {
-        const lettering = letteringIn(words, cards);
+        const lettering = letteringIn(words, cards, drafted);
         return [...quotedSegments(words, script)].filter(quote => !lettering(quote)).map(quote => quote[0].slice(1, -1));
     }
     const read = spokenWords(prompt, members);
     if (JSON.stringify(read) !== JSON.stringify(script)) {
         const extra = [...new Set(read.filter(words => !script.includes(words)))];
         throw new Error('scene_camera_speech: quote only the approved spoken turns, once in order. Identify any quoted lettering on its visible object.' +
-            (extra.length ? ' Read as speech: ' + extra.map(words => '"' + words + '"').join(', ') + '. If the viewer reads these words on an object, list them in shot_prompt.visibleText and copy the board sentence as a sentence of its own.' : ''));
+            (extra.length ? ' Read as speech: ' + extra.map(words => '"' + words + '"').join(', ') + '. If the viewer reads these words on an object, list them in shot_prompt.visibleText and keep the planner\'s line that quotes them unchanged.' : ''));
     }
     for (const [i, words] of sections.entries()) {
         const card = members[i];

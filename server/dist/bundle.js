@@ -110169,7 +110169,14 @@ function assertCameraPrompt(scene, cards, prompt, part = "A", localized = false)
   const members = ids2 ? cards.filter((card) => card.id && ids2.includes(card.id)) : cards;
   assertCameraParagraphs(scene, members, prompt, localized);
 }
-function letteringIn(prompt, cards) {
+function letteringIn(prompt, cards, drafted) {
+  const planned = drafted === void 0 ? void 0 : new Set(drafted.split("\n").map((line2) => line2.trim()));
+  const lines = prompt.split("\n").map((line2) => line2.trim());
+  const inDraft = (at2) => {
+    if (!planned) return true;
+    const line2 = lines[prompt.slice(0, at2).split("\n").length - 1];
+    return planned.has(line2) && lines.filter((other) => other === line2).length === 1;
+  };
   const copies = cards.flatMap((card) => card.shot?.visibleText?.length ? actionSentences(card).flatMap((sentence2) => {
     const found = [];
     for (let start = prompt.indexOf(sentence2); start >= 0; start = prompt.indexOf(sentence2, start + 1)) {
@@ -110182,7 +110189,7 @@ function letteringIn(prompt, cards) {
   }) : []);
   return (quote) => {
     const lead = prompt.slice(0, quote.index);
-    return onScreenInscription(lead) || actionQuotation(lead) || copies.some(({ start, end, shown }) => quote.index > start && quote.index + quote[0].length <= end && shown.includes(quote[0].slice(1, -1)));
+    return onScreenInscription(lead) || actionQuotation(lead) || copies.some(({ start, end, shown }) => quote.index > start && quote.index + quote[0].length <= end && shown.includes(quote[0].slice(1, -1))) && inDraft(quote.index);
   };
 }
 function unplacedLettering(card) {
@@ -110190,7 +110197,7 @@ function unplacedLettering(card) {
   const { cue, target, path: path56, end } = card.shot?.cameraWork ?? {};
   const closing = card.shot?.videoDesign?.after;
   return {
-    // video_plan refuses every quotation here, a cue taken from a line included.
+    // video_plan reads a quotation here as speech, a cue taken from a line included.
     camera: [...new Set([cue, target, path56, end, card.shot?.landing?.subject, card.shot?.landing?.crop].flatMap((words2) => quotes(words2)))],
     action: [...new Set(actionSentences(card).map((sentence2) => sentence2 === closing ? "End on " + sentence2 : sentence2).flatMap((sentence2) => quotes(sentence2, letteringIn(sentence2, [card]))))]
   };
@@ -110248,7 +110255,7 @@ function takeCameraProblems(scene, members, direction2) {
   }
   return [...new Set(issues)];
 }
-function assertCameraParagraphs(scene, members, prompt, localized = false) {
+function assertCameraParagraphs(scene, members, prompt, localized = false, drafted) {
   if (!directsCamera(scene, members)) return;
   const sections = cameraPromptSections(prompt, members.length, false, true);
   if (!sections) throw new Error("scene_camera_scope: write one numbered shot paragraph per setup in this part. Keep waypoints within that paragraph.");
@@ -110263,13 +110270,13 @@ function assertCameraParagraphs(scene, members, prompt, localized = false) {
     })));
   }
   function spokenWords(words2, cards) {
-    const lettering = letteringIn(words2, cards);
+    const lettering = letteringIn(words2, cards, drafted);
     return [...quotedSegments(words2, script)].filter((quote) => !lettering(quote)).map((quote) => quote[0].slice(1, -1));
   }
   const read5 = spokenWords(prompt, members);
   if (JSON.stringify(read5) !== JSON.stringify(script)) {
     const extra = [...new Set(read5.filter((words2) => !script.includes(words2)))];
-    throw new Error("scene_camera_speech: quote only the approved spoken turns, once in order. Identify any quoted lettering on its visible object." + (extra.length ? " Read as speech: " + extra.map((words2) => '"' + words2 + '"').join(", ") + ". If the viewer reads these words on an object, list them in shot_prompt.visibleText and copy the board sentence as a sentence of its own." : ""));
+    throw new Error("scene_camera_speech: quote only the approved spoken turns, once in order. Identify any quoted lettering on its visible object." + (extra.length ? " Read as speech: " + extra.map((words2) => '"' + words2 + '"').join(", ") + ". If the viewer reads these words on an object, list them in shot_prompt.visibleText and keep the planner's line that quotes them unchanged." : ""));
   }
   for (const [i2, words2] of sections.entries()) {
     const card = members[i2];
@@ -113990,10 +113997,16 @@ function composeH3Scene(episode, board, cards, direction2, backgroundMusic, opti
   });
   let scoped = clearBackgroundLines(stored ?? composedPrompt);
   if (heldShot) scoped = scoped.replace(/^Follow the described camera movement and actions in order\.\r?$/gm, "Play the described actions in order.");
-  if (grouped || cameraNotes.some(Boolean) || backgrounds.some(Boolean)) {
+  if (grouped || cameraNotes.some(Boolean) || backgrounds.some(Boolean) || cards.some((card) => card.shot?.visibleText?.length)) {
     scoped = scoped.replace(/^([ \t]*)Shot (\d+):/gim, "$1[Shot $2]");
     const headings = [...scoped.matchAll(/^[ \t]*\[Shot (\d+)\]/gim)];
-    if (stored && owner) assertCameraParagraphs(owner, cards, scoped);
+    if (stored && owner) assertCameraParagraphs(
+      owner,
+      cards,
+      scoped,
+      false,
+      [composedPrompt, ...cameraNotes.map((note) => note + " " + composedPrompt), ...guideNotes].join("\n")
+    );
     if ((cards.length > 1 || headings.length) && (headings.length !== cards.length || headings.some((m2, i2) => Number(m2[1]) !== i2 + 1)))
       throw new Error("scene_camera_scope: use one numbered [Shot N] paragraph per setup so each camera and background cue stays with its shot.");
     if (grouped && stored && scoped.slice(0, headings[0].index).includes(guideHeading))
@@ -116467,7 +116480,7 @@ function sceneVideoTiming(board, episode, only) {
         if (quoted) {
           const words2 = (list2) => list2.map((text8) => '"' + text8 + '"').join(", ");
           const notes = [
-            quoted.camera.length && "camera_quotes_text: " + quoted.id + " quotes " + words2(quoted.camera) + " in its camera direction or landing, and video_plan refuses a quotation there. Describe the line or the object without quotation marks. Quote visible words in the action.",
+            quoted.camera.length && "camera_quotes_text: " + quoted.id + " quotes " + words2(quoted.camera) + " in its camera direction or landing, and video_plan can read a quotation there as speech. Describe the line or the object without quotation marks. Quote visible words in the action.",
             cards.length === 1 && quoted.action.length && "visible_text_undeclared: " + quoted.id + " quotes " + words2(quoted.action) + " in its action or moments, and prompt_write reads that as speech. List words the viewer reads in shot_prompt.visibleText and name their object before the quotation."
           ].filter((note) => typeof note === "string");
           finding2 = { level: "warn", code: quoted.camera.length ? "camera_quotes_text" : "visible_text_undeclared", where, what: notes.join(" ") };
@@ -145837,6 +145850,7 @@ function depthSlot(prompt, script, blockers) {
 }
 function previewPrompt(card, scene, template, plan, inputs2, turns, blockers, localBlocking = false, legacy = false, replayTiming = false, previousPrompt = false, replay = false, previousDepth = false) {
   const residual = previousPrompt || replay ? void 0 : actionResidual(scene, card.id);
+  const reader = card.shot?.visibleText ? { ...card, shot: { ...card.shot, visibleText: void 0 } } : card;
   let embedded;
   if (!template.trim()) {
     blockers.add("prompt_required");
@@ -145848,7 +145862,7 @@ function previewPrompt(card, scene, template, plan, inputs2, turns, blockers, lo
     if (!plan) throw new Error("camera_plan_unverified");
     if (!previousPrompt) {
       if (residual) {
-        if (!card.videoPromptBasis || template !== bindScenePrompt(scene, [card], plan, residual))
+        if (!card.videoPromptBasis || template !== bindScenePrompt(scene, [reader], plan, residual))
           throw Error("action_projection_drift: refresh the structured draft");
         const lines = load30("../../skills/storyboard/references/scene-direction.js").orderedSpeech(card);
         const spoken = lines.filter((line2) => line2.tts?.trim());
@@ -145882,7 +145896,7 @@ function previewPrompt(card, scene, template, plan, inputs2, turns, blockers, lo
       const optics = [depthWords, focusWords].filter((words2) => words2 && !template.includes(words2)).join(" ");
       if (optics) prompt += "\n" + optics;
     }
-    prompt = bindScenePrompt(scene, [card], plan, prompt, legacy, !previousPrompt);
+    prompt = bindScenePrompt(scene, [reader], plan, prompt, legacy, !previousPrompt);
   } catch (e2) {
     blockers.add(code(e2, "prompt_camera_unverified"));
   }
