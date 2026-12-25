@@ -42,7 +42,7 @@ export const shotComposition = () => reference('../../skills/storyboard/referenc
   resolveActionGuides(card:Shot,requested?:readonly string[] | null):ResolvedActionGuides | null;
   sameCamera(left:Shot,right:Shot,scene:Scene):boolean;
   entersLater(card:Shot,id:string):boolean;
-  guideShowsActor(frame:Guide,id:string):boolean;
+  guideShowsActor(frame:Pick<Guide,'visibleSubjects'>,id:string):boolean;
   performanceMoments(card:Shot):Shot['moments'];
   hasVisualCutConstraint?(words:string):boolean;
   pictureClock(words:string):boolean;

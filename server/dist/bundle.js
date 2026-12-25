@@ -91091,6 +91091,11 @@ function manageProject(args) {
   const project2 = loadFromHere(helper);
   return project2.manageProject(args);
 }
+function savedPaths(value2) {
+  if (Array.isArray(value2)) return value2.map(savedPaths);
+  if (value2 && typeof value2 === "object") return Object.fromEntries(Object.entries(value2).map(([key, item2]) => [key, savedPaths(item2)]));
+  return typeof value2 === "string" ? loadFromHere(helper).savedSpelling(value2) : value2;
+}
 function requireReadyProject(target, options) {
   const project2 = loadFromHere(helper);
   return project2.requireReadyProject(resolve4(target), void 0, options);
@@ -94174,7 +94179,7 @@ var init_msr_opening = __esm({
       lensPolicy: sceneText.optional(),
       soundPerspective: external_exports.enum(["near", "full"]).optional(),
       axis: sceneText.optional(),
-      continuity: sceneText.optional(),
+      continuity: sceneText.optional().describe("Shared geography, wardrobe and props of the scene. A gateway H3 call for one unpaired shot is not sent it or axis: state what that shot needs in shot_prompt."),
       lighting: sceneText.optional().describe("The one usual light of this scene. A shot that opens in another light takes shot_icons.light; a change inside a shot goes in that moment."),
       attention: sceneText.optional()
     }).strict().describe("Scene rules for camera, lenses, depth, lighting, geography and narrative disclosure. Write cameraMoves, cameraHolds and cameraRest for generated setups, axis for the initial screen side and soundPerspective for the default listening perspective. Older boards can have an inherited camera ID. Local focus, framing and state changes coexist with scene rules.");
@@ -105341,8 +105346,7 @@ function localFile(episode, file3) {
   const target = path27.resolve(episode, "storyboard", file3);
   if (!existsSync30(target)) return;
   const root = path27.basename(path27.dirname(episode)) === "episodes" ? path27.dirname(path27.dirname(episode)) : episode;
-  const real = realpathSync11.native(target);
-  return withinDirectory(realpathSync11.native(root), real) ? real : void 0;
+  return withinDirectory(realpathSync11.native(root), realpathSync11.native(target)) ? realpathSync11(target) : void 0;
 }
 function readOutfitFrames(episode) {
   const file3 = outfitRegistry(episode);
@@ -105368,7 +105372,7 @@ function clipResolver(episode, board) {
   const found = /* @__PURE__ */ new Map();
   return (shotId) => {
     if (found.has(shotId)) return found.get(shotId);
-    rows2 ??= Object.values(readVideoProduction(realpathSync11.native(episode)).selectedPartVideos ?? {});
+    rows2 ??= Object.values(readVideoProduction(savedPaths(realpathSync11(episode))).selectedPartVideos ?? {});
     const owned = rows2.filter((row2) => row2.shotIds.includes(shotId));
     const chosen = owned.find((row2) => row2.status === "selected");
     const card = board.SCENES?.find((item2) => item2.id === shotId);
@@ -105504,6 +105508,7 @@ var init_outfit_frames = __esm({
     "use strict";
     init_zod();
     init_image_media();
+    init_project();
     init_routing_files();
     init_video_review();
     OUTFIT_FRAMES_FILE = "outfit-frames.json";
@@ -113355,6 +113360,7 @@ function composeH3Scene(episode, board, cards, direction2, backgroundMusic, opti
   const owner = board.STRUCTURE?.scenes?.find((scene2) => scene2.no === cards.at(-1)?.scene);
   const shotUnit = owner?.shotUnit === true;
   const continuous = shotUnit && shotComposition().composed(board);
+  const soloShot = shotUnit && cards.length === 1;
   if (continuous && pacing) {
     if (pacing.seconds > shotComposition().LIMIT + 1e-9)
       throw new Error("shot_over_14s: pace one continuous run within 14 seconds before frame padding.");
@@ -113415,9 +113421,15 @@ function composeH3Scene(episode, board, cards, direction2, backgroundMusic, opti
   const external = new Set(actors.filter((person) => person.voiceOnly).map((person) => person.id));
   const inputs2 = {};
   const warnings = [];
+  const withheldRules = [];
   const sceneRules = ["cameraPolicy", "camera", "axis", "continuity"].flatMap((key) => {
     const row2 = coverage.common[key];
     if (!row2) return [];
+    if (soloShot && ["axis", "continuity"].includes(key)) {
+      const rule = attributeWords(key, row2);
+      if (rule) withheldRules.push(rule);
+      return [];
+    }
     if (!nonEnglishOutsideQuotes(row2.value)) return [attributeWords(key, row2)];
     warnings.push("scene_direction_language: the scene " + key + " needs an English rendering to appear in the H3 prompt.");
     return [];
@@ -113668,6 +113680,16 @@ function composeH3Scene(episode, board, cards, direction2, backgroundMusic, opti
     cues2.push(label3 + (phase ? " (" + phase + ")" : ""));
     guideCues.set(frame2.shotId, cues2);
   }
+  const wardrobe = (words2, id9) => {
+    if (!soloShot || !coverage.common.continuity) return words2;
+    const named = [unitVisual?.character, unitVisual?.bystanders].flat().map((person) => typeof person === "string" ? person : person?.id);
+    const shown = orderedFrames.find((frame2) => selectedGuides.has(frame2) && (shotComposition().guideShowsActor(frame2, id9) || frame2.visibleRegions?.some((region3) => region3.actor === id9) || !frame2.index && !frame2.visibleSubjects && !frame2.framing && !frame2.visibleRegions && named.includes(id9)));
+    const picture2 = shown ? selectedGuides.get(shown) : !orderedFrames.length && named.includes(id9) ? openingGuide : void 0;
+    return picture2 ? words2.replace(
+      /(match|use) (?:the outfit unless the scene changes it|the scene wardrobe)\./i,
+      "$1 the clothes in " + picture2 + " unless the action changes them."
+    ) : words2;
+  };
   const cameraNotes = coverage.shots.map((rows2, index2) => {
     const camera = rows2.camera;
     if (!camera?.planned) return "";
@@ -113829,7 +113851,8 @@ function composeH3Scene(episode, board, cards, direction2, backgroundMusic, opti
   const lines = turns.flat();
   const spoken = new Set(lines.map((line2) => line2.tts));
   const directionWords = [brief, bridge, ...sceneRules, sound, ...sharedBeats, ...beats, ...guideNotes].filter(Boolean).join("\n");
-  const shownWords = hasVisualText(directionWords, [...spoken]);
+  const keptRules = withheldRules.filter((rule) => [...quotedSegments(rule)].some((quote) => savedPrompt?.includes(quote[0].slice(1, -1))));
+  const shownWords = hasVisualText([directionWords, ...keptRules].join("\n"), [...spoken]);
   for (const row2 of shotActions) {
     const quotes = row2.sourceAction.matchAll(/“([^”]+)”|‘([^’]+)’|「([^」]+)」|"([^"\n]+)"/gu);
     for (const match2 of quotes) {
@@ -113839,20 +113862,20 @@ function composeH3Scene(episode, board, cards, direction2, backgroundMusic, opti
     }
   }
   const heldShot = coverage.shots.every((row2) => row2.camera?.planned && !row2.camera.route);
-  const composed = [
+  const compose = (rules2) => [
     brief,
     direction2.oneTake && "One uninterrupted take.",
     videoTextPolicy(shownWords),
     direction2.sourceVideoPath && (continuous ? "Follow the movement and timing of <Video 1>. Use the storyboard pictures for the cast, setting and sequence." : "Edit <Video 1> using its movement and timing. Follow the storyboard pictures for the cast, setting and sequence."),
     ...(direction2.motionReferencePaths ?? []).map((_, i2) => "<Video " + (i2 + 2) + "> guides camera movement and timing."),
     bridge && "Spatial continuity: " + bridge,
-    ...sceneRules,
+    ...rules2,
     sound && "Environmental sound: " + sound,
     ...[...referenceUses].filter(([key]) => !bound.has(key.split(".")[0]) && !placed.has(key.split(".")[0])).map(([key, uses]) => {
       const ref2 = references.get(key.split(".")[0]);
       const label3 = "{" + key + "}";
       const introduction = ref2 ? label3 + " provides the " + ref2.role + " reference for " + ref2.id + "." : label3;
-      return introduction + " " + referenceUsesByShot(uses, timeline.shotIds);
+      return introduction + " " + wardrobe(referenceUsesByShot(uses, timeline.shotIds), key.split(".")[0]);
     }),
     !continuous && (heldShot ? "Play the described actions in order." : "Follow the described camera movement and actions in order."),
     cards.length > 1 && (cameraNotes.some(Boolean) ? "Change views at the numbered shot boundaries. Play the guides within each setup continuously." : "Choose when to change views from the action, dialogue and reactions."),
@@ -113868,7 +113891,7 @@ function composeH3Scene(episode, board, cards, direction2, backgroundMusic, opti
       castVoices.length ? "Keep dialogue and location sounds clear." : "Keep location sounds clear."
     ] : ["No background music. Preserve the sounds made within the scene."]
   ].filter(Boolean).join("\n");
-  const composedPrompt = withoutShotClocks(composed, [...spoken]);
+  const composedPrompt = withoutShotClocks(compose(sceneRules), [...spoken]);
   if (continuous && !grouped && actionSlice(owner, String(cards[0].id)) && savedPrompt) {
     const suffix = turns[0].map((line2) => '\n"' + line2.tts.trim() + '"').join("");
     if (!savedPrompt.endsWith(suffix)) throw Error("action_projection_drift: native script changed");
@@ -114022,15 +114045,18 @@ function composeH3Scene(episode, board, cards, direction2, backgroundMusic, opti
     voiceLabel: "{" + line2.speaker + ".voice}",
     actingCue: stored ? withoutShotClocks(sceneTurnDirection(line2.acting, line2.tts), [...spoken]).trim() : void 0
   })) : lines;
-  assertSceneDialogue(
-    prompt,
-    expected,
-    [...cast.keys()].map((speaker) => ({ speaker, name: speaker })),
-    continuous ? composedPrompt : prompt,
-    true,
-    continuous,
-    true
-  );
+  const approvals = [continuous ? composedPrompt : prompt];
+  if (continuous && keptRules.length) approvals.push(withoutShotClocks(compose([...sceneRules, ...withheldRules]), [...spoken]));
+  let refusal;
+  if (!approvals.some((approved) => {
+    try {
+      assertSceneDialogue(prompt, expected, [...cast.keys()].map((speaker) => ({ speaker, name: speaker })), approved, true, continuous, true);
+      return true;
+    } catch (error2) {
+      refusal ??= error2;
+      return false;
+    }
+  })) throw refusal;
   const foreign = nonEnglishOutsideQuotes(prompt, lines.map((line2) => line2.tts));
   if (foreign) throw new Error(`video_prompt_language: "${foreign}" sits outside quotation marks. Write the video prompt in English; only dialogue, inside quotes, uses the video's language.`);
   if (shots.some((shot2) => shot2.strength !== void 0 && shot2.strength !== 1))
@@ -116309,10 +116335,12 @@ function selectedVideoTool(selection2, operation = selection2.operation) {
 }
 function sceneVideoTiming(board, episode, only) {
   const reader = load21(shared2);
-  let snapshot2;
+  let snapshot2, nativeSpeech = false;
   let selectionError;
   try {
-    snapshot2 = reader.readVideoSnapshot(episode)?.config.models.video;
+    const frozen = reader.readVideoSnapshot(episode);
+    snapshot2 = frozen?.config.models.video;
+    nativeSpeech = reader.nativeSpeechSelected(episode, frozen);
     if (!snapshot2 && (board.STORY?.scenePlaceVersion === 1 || shotVideo().isShotVideo(board))) {
       try {
         snapshot2 = requireReadyProject(episode).config?.models?.video;
@@ -116393,6 +116421,15 @@ function sceneVideoTiming(board, episode, only) {
           what: "scene_duration_exceeded: " + where + " (" + shotIds.join(", ") + ") needs at least " + knownSeconds + "s" + (handle ? " plus " + handle + "s of outgoing picture" : "") + "; " + (selection2.model ?? selection2.engine) + " allows " + fit.maxSeconds + "s for one request. " + (part && shotVideo().isShotVideo(board2) ? "One shot is one model call here: shorten it or cut it into two shots at a completed action." : part ? "Move its part boundaries or add a part with story_scene parts." : "Generate it in parts: give story_scene parts the shot where part B starts, at a completed action, reaction or thought" + (starts.length ? ". Part A fits one call when B starts at " + starts.join(", ") + "." : "."))
         };
       }
+      if (part && tool2 === "astra_genai_scene" && shotVideo().isShotVideo(board2)) {
+        const native2 = h3 && (nativeSpeech || board2.STORY?.shotBoundaryVersion === 1);
+        const voices = !native2 && route2.external ? [] : [...new Set(cards.flatMap((card) => card.narration ?? []).filter((line2) => line2.tts?.trim() && line2.speaker && (native2 || line2.delivery !== "voiceover")).map((line2) => line2.speaker))];
+        const { maxReferencedCharacters } = load21("../../skills/_shared/genai-scene-limits.json");
+        if (voices.length > maxReferencedCharacters) {
+          const what = "scene_cast_exceeded: " + where + " gives lines to " + voices.join(", ") + "; " + selection2.model + " voices at most " + maxReferencedCharacters + " speakers in one call, so video_plan refuses it. Split the shot where the speaker changes.";
+          finding2 = finding2 ? { ...finding2, what: finding2.what + " " + what } : { level: "warn", code: "scene_cast_exceeded", where, what };
+        }
+      }
       let status = fit.status;
       if (fit.status === "fits") {
         if (!pacing && !owner.videoDirection?.durationSeconds && durations.some((n) => n === void 0)) status = "timing_unknown";
@@ -116410,7 +116447,7 @@ function sceneVideoTiming(board, episode, only) {
   });
 }
 function sceneDurationFindings(board, episode, only) {
-  return sceneVideoTiming(board, episode, only).flatMap((row2) => row2.finding ? [row2.finding] : []);
+  return sceneVideoTiming(board, episode, only).flatMap((row2) => row2.finding?.level === "bad" ? [row2.finding] : []);
 }
 function shotVideoTiming(context3, tool2, args) {
   const { shot: shot2 } = context3;
@@ -116628,7 +116665,8 @@ function recordScenePrompt(plan) {
   const cameraBound = plan.requiredPictures?.some((row2) => row2.role.startsWith("camera-"));
   const framingVersion = h3Scene ? cameraBound ? ".h3-framing-v3" : ".h3-framing-v2" : "";
   const guideVersion = h3Scene && plan.requiredPictures?.some((row2) => row2.role.startsWith("guide-")) ? ".change-stills-v1" : "";
-  const revision3 = plan.contextRevision + guideVersion + promptVersion + (h3Scene ? plan.h3BackgroundMusic ? ".h3-music-on-v5" : ".h3-music-off-v5" : "") + ".camera-path-v1.reference-roles-v1.cast-v1" + actionCutVersion + framingVersion;
+  const shotRules = h3Scene && plan.authoredPrompt === void 0 && plan.part && plan.shotIds?.length === 1 ? ".shot-rules-v1" : "";
+  const revision3 = plan.contextRevision + guideVersion + promptVersion + (h3Scene ? plan.h3BackgroundMusic ? ".h3-music-on-v5" : ".h3-music-off-v5" : "") + ".camera-path-v1.reference-roles-v1.cast-v1" + actionCutVersion + framingVersion + shotRules;
   const file3 = path39.join(plan.episode, ".work/video-routing/scene-prompts", takeKey(plan.sceneNo, plan.part), revision3);
   const digest12 = hash5(plan.args.prompt);
   fs24.mkdirSync(path39.dirname(file3), { recursive: true });
@@ -117064,6 +117102,13 @@ function withBoardAdvice(plan, context3, sceneNo) {
   const held = shot2 ? Math.round(100 * (shotComposition().composed(context3.board) ? context3.sceneDirection?.durationSeconds ?? 0 : shotVideo().heldSeconds(shot2, context3.board.STORY?.language))) / 100 : 0;
   if (shot2 && plan.sceneDurationSeconds !== void 0 && plan.sceneDurationSeconds - held >= 0.5)
     advice.push({ code: "shot_take_handle", detail: (held ? `${shot2.id} holds ${held} s of lines and stated action` : `${shot2.id} states no line and no length`) + ` and its take renders ${Math.round(plan.sceneDurationSeconds * 100) / 100} s, the length the model renders for it. Direct what fills the take in the shot's action and closing state. The take is kept whole: choose the cut with the card's edit.in and edit.out after watching it.` });
+  if (plan.tool === "astra_genai_scene" && plan.selection.model === "minimax-h3" && plan.authoredPrompt === void 0 && shot2 && cards.length === 1) {
+    const { common: common10 } = resolvedDirection(contextScene(context3), cards);
+    const rules2 = ["axis", "continuity"].flatMap((key) => common10[key] ? [attributeWords(key, common10[key]) || key + ": " + common10[key].value] : []);
+    const saved = context3.sceneDirection?.prompt?.match(/^(?:Screen axis|Continuity): .+$/gm);
+    if (saved) advice.push({ code: "scene_rules_in_saved_prompt", detail: `The saved prompt of ${shot2.id} goes out as written, and one call draws everyone it names. Keep only the people, clothes and places this shot shows in: ` + saved.join(" ") });
+    else if (rules2.length && context3.sceneDirection?.prompt === void 0) advice.push({ code: "scene_rules_withheld", detail: "Kept on the board and not sent, because one call draws everyone they name: " + rules2.join(" ") + ` State what ${shot2.id} itself needs, such as a worn item or a side of the frame, in shot_prompt start, action or end.` });
+  }
   const actors = cards.flatMap((card) => [card.visual?.character ?? []].flat());
   const incomplete = characterPanels().incompleteSheets(path39.join(plan.episode, "storyboard"), actors).filter((row2) => !row2.accepted);
   if (incomplete.length) advice.push({ code: "character_sheet_incomplete", detail: incomplete.map((row2) => row2.character + " has no " + row2.missing.join(", ") + " panel").join("; ") + ". Ask the user before approval whether to complete the sheet with character_panel or continue with the current views." });
@@ -166533,6 +166578,7 @@ Object.assign(ROUTES, NOVEL_ROUTES);
 
 // src/index.ts
 init_production_workflow();
+init_project();
 init_image_registry();
 init_video_registry();
 init_usage_ledger();
@@ -166555,8 +166601,9 @@ server.setRequestHandler(ListToolsRequestSchema, async () => {
   };
 });
 server.setRequestHandler(CallToolRequestSchema, async (request2) => {
-  const { name: name2, arguments: args } = request2.params;
+  const { name: name2, arguments: given } = request2.params;
   try {
+    const args = savedPaths(given);
     const handler = ROUTES[name2];
     if (!handler) throw new McpError(ErrorCode.InvalidParams, `Unknown tool: ${name2}`);
     const gate3 = resolveToolGate(name2, { jsonPatterns: disabledToolPatterns(), jsonFile: disabledToolsFile });
@@ -166629,13 +166676,13 @@ async function main() {
     return;
   }
   if (process.argv[2] === "--workflow") {
-    console.log(JSON.stringify(manageWorkflow(JSON.parse(readFinalRequest(process.argv[3], "utf8"))), null, 2));
+    console.log(JSON.stringify(manageWorkflow(savedPaths(JSON.parse(readFinalRequest(process.argv[3], "utf8")))), null, 2));
     return;
   }
   if (process.argv[2] === "--review-final") {
     const gate3 = resolveToolGate("tts_review_final", { jsonPatterns: disabledToolPatterns(), jsonFile: disabledToolsFile });
     if (!gate3.enabled) throw new Error(`Final speech review is disabled: ${gate3.reason}`);
-    const result2 = await reviewFinalSpeech(JSON.parse(readFinalRequest(process.argv[3], "utf8")));
+    const result2 = await reviewFinalSpeech(savedPaths(JSON.parse(readFinalRequest(process.argv[3], "utf8"))));
     console.log(JSON.stringify(result2, null, 2));
     process.exitCode = result2.success === true ? 0 : 1;
     return;

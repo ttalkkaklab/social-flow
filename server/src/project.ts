@@ -12,6 +12,13 @@ export function manageProject(args: unknown): Record<string, unknown> {
   return project.manageProject(args);
 }
 
+/** Absolute paths anywhere in a request, in the spelling their project saved. Everything else stays as it is. */
+export function savedPaths<T>(value: T): T {
+  if (Array.isArray(value)) return value.map(savedPaths) as T;
+  if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, savedPaths(item)])) as T;
+  return typeof value === 'string' ? (loadFromHere(helper) as { savedSpelling(file: string): string }).savedSpelling(value) as T : value;
+}
+
 type ReadyProject = { config?: {models?: {video?: {engine:string; model?:string; operation?:string; resolution?:string; host?:string}}}; workspace: string; paths: { episodes: string } };
 
 /** Resolve the work's own directory before writing a storyboard or starting production. */

@@ -219,6 +219,8 @@ export function composeH3Scene(episode: string, board: Record<string, unknown>, 
   // One shot planned as its own call (shot-video.js): its continuity is its own opening state, action and closing state.
   const shotUnit = owner?.shotUnit === true;
   const continuous = shotUnit && shotComposition().composed(board);
+  // A camera pair keeps shotUnit from its last shot, and its two shots still share the scene's rules.
+  const soloShot = shotUnit && cards.length === 1;
   if (continuous && pacing) {
     // The requested performance stays inside the limit. The model can pad its own frame grid.
     if (pacing.seconds > shotComposition().LIMIT + 1e-9)
@@ -286,9 +288,17 @@ export function composeH3Scene(episode: string, board: Record<string, unknown>, 
   const inputs: Record<string,string> = {};
   const warnings: string[] = [];
   // Older boards keep editorial camera notes in the storyboard language next to English shot directions.
+  const withheldRules:string[] = [];
   const sceneRules = ['cameraPolicy', 'camera', 'axis', 'continuity'].flatMap(key => {
     const row = coverage.common[key];
     if (!row) return [];
+    // The scene's axis and continuity describe everyone in it. One shot's call draws whoever they name, so it is sent
+    // only what that shot states (2026-12-25). A prompt saved earlier can still carry them.
+    if (soloShot && ['axis','continuity'].includes(key)) {
+      const rule = attributeWords(key,row);
+      if (rule) withheldRules.push(rule);
+      return [];
+    }
     if (!nonEnglishOutsideQuotes(row.value)) return [attributeWords(key, row)];
     warnings.push('scene_direction_language: the scene ' + key + ' needs an English rendering to appear in the H3 prompt.');
     return [];
@@ -435,7 +445,7 @@ export function composeH3Scene(episode: string, board: Record<string, unknown>, 
   // A camera mark defines the framing even if its acting moment is optional.
   const bindCamera = continuous && (board.STORY as {actionPolicyVersion?:number})?.actionPolicyVersion===1;
   const orderedFrames = cards.flatMap((card, shotIndex) => {
-    const frames = (card.visual as {guideFrames?:{id?:string;path?:string;required?:boolean;cameraAnchor?:string;triggers:string[];momentIds?:string[];picture?:string;derived?:boolean}[]})?.guideFrames ?? [];
+    const frames = (card.visual as {guideFrames?:{id?:string;path?:string;required?:boolean;cameraAnchor?:string;triggers:string[];momentIds?:string[];visibleSubjects?:string[];visibleRegions?:{actor:string}[];framing?:object;picture?:string;derived?:boolean}[]})?.guideFrames ?? [];
     return frames.map((frame,index) => ({...frame, path:continuous && index === 0 ? (card as Shot).referenceImage : frame.path,index,shotIndex,shotId:String(card.id)}));
   });
   const selectedGuides = new Map<typeof orderedFrames[number], string>();
@@ -541,6 +551,18 @@ export function composeH3Scene(episode: string, board: Record<string, unknown>, 
     cues.push(label + (phase ? ' (' + phase + ')' : ''));
     guideCues.set(frame.shotId,cues);
   }
+  // Without the scene's continuity the sheet's outfit would win over the staged one. Name the first sent picture that
+  // shows the person instead. Somebody no picture shows keeps the sheet's own sentence.
+  const wardrobe = (words:string, id:string) => {
+    if (!soloShot || !coverage.common.continuity) return words;
+    const named = [unitVisual?.character, unitVisual?.bystanders].flat().map(person => typeof person === 'string' ? person : (person as {id?:string} | undefined)?.id);
+    const shown = orderedFrames.find(frame => selectedGuides.has(frame) &&
+      (shotComposition().guideShowsActor(frame,id) || frame.visibleRegions?.some(region => region.actor === id) ||
+        !frame.index && !frame.visibleSubjects && !frame.framing && !frame.visibleRegions && named.includes(id)));
+    const picture = shown ? selectedGuides.get(shown) : !orderedFrames.length && named.includes(id) ? openingGuide : undefined;
+    return picture ? words.replace(/(match|use) (?:the outfit unless the scene changes it|the scene wardrobe)\./i,
+      '$1 the clothes in ' + picture + ' unless the action changes them.') : words;
+  };
   const cameraNotes = coverage.shots.map((rows,index) => {
     const camera = rows.camera;
     if (!camera?.planned) return '';
@@ -715,7 +737,8 @@ export function composeH3Scene(episode: string, board: Record<string, unknown>, 
   const directionWords = [brief, bridge, ...sceneRules, sound, ...sharedBeats, ...beats, ...guideNotes].filter(Boolean).join('\n');
   // Words a prop displays ride in quotation marks; the text policy then allows exactly those on that object.
   // A quoted piece of a spoken line is a timing cue, not writing.
-  const shownWords = hasVisualText(directionWords,[...spoken]);
+  const keptRules = withheldRules.filter(rule => [...quotedSegments(rule)].some(quote => savedPrompt?.includes(quote[0].slice(1,-1))));
+  const shownWords = hasVisualText([directionWords,...keptRules].join('\n'),[...spoken]);
   for (const row of shotActions) {
     // Curly delimiters can precede a grammatical particle in the board language.
     const quotes = row.sourceAction.matchAll(/“([^”]+)”|‘([^’]+)’|「([^」]+)」|"([^"\n]+)"/gu);
@@ -727,20 +750,20 @@ export function composeH3Scene(episode: string, board: Record<string, unknown>, 
   }
   // A take made entirely of holds has no camera move to follow.
   const heldShot = coverage.shots.every(row => row.camera?.planned && !row.camera.route);
-  const composed = [
+  const compose = (rules:string[]) => [
     brief, direction.oneTake && 'One uninterrupted take.', videoTextPolicy(shownWords),
     direction.sourceVideoPath && (continuous
       ? 'Follow the movement and timing of <Video 1>. Use the storyboard pictures for the cast, setting and sequence.'
       : 'Edit <Video 1> using its movement and timing. Follow the storyboard pictures for the cast, setting and sequence.'),
     ...(direction.motionReferencePaths ?? []).map((_, i) => '<Video ' + (i + 2) + '> guides camera movement and timing.'),
     bridge && 'Spatial continuity: ' + bridge,
-    ...sceneRules,
+    ...rules,
     sound && 'Environmental sound: ' + sound,
     ...[...referenceUses].filter(([key]) => !bound.has(key.split('.')[0]) && !placed.has(key.split('.')[0])).map(([key, uses]) => {
       const ref = references.get(key.split('.')[0]);
       const label = '{' + key + '}';
       const introduction = ref ? label + ' provides the ' + ref.role + ' reference for ' + ref.id + '.' : label;
-      return introduction + ' ' + referenceUsesByShot(uses,timeline.shotIds);
+      return introduction + ' ' + wardrobe(referenceUsesByShot(uses,timeline.shotIds),key.split('.')[0]);
     }),
     !continuous && (heldShot ? 'Play the described actions in order.' : 'Follow the described camera movement and actions in order.'),
     cards.length > 1 && (cameraNotes.some(Boolean) ? 'Change views at the numbered shot boundaries. Play the guides within each setup continuously.' : 'Choose when to change views from the action, dialogue and reactions.'),
@@ -754,7 +777,7 @@ export function composeH3Scene(episode: string, board: Record<string, unknown>, 
     ] : ['No background music. Preserve the sounds made within the scene.']),
   ].filter(Boolean).join('\n');
   // Preserve authored blocking and speech while refreshing the board's generated directions.
-  const composedPrompt = withoutShotClocks(composed, [...spoken]);
+  const composedPrompt = withoutShotClocks(compose(sceneRules), [...spoken]);
   // The router adds these exact bindings after camera composition. A pasted
   // request needs them rebuilt from the current cast, outside the action order.
   if(continuous && !grouped && actionSlice(owner as Scene|undefined,String(cards[0].id)) && savedPrompt){
@@ -906,8 +929,14 @@ export function composeH3Scene(episode: string, board: Record<string, unknown>, 
     ...line, voiceLabel:'{' + line.speaker + '.voice}',
     actingCue:stored ? withoutShotClocks(sceneTurnDirection(line.acting,line.tts),[...spoken]).trim() : undefined
   })) : lines;
-  assertSceneDialogue(prompt,expected,[...cast.keys()].map(speaker=>({speaker,name:speaker})),
-    continuous ? composedPrompt : prompt,true,continuous,true);
+  const approvals = [continuous ? composedPrompt : prompt];
+  // A prompt saved before 2026-12-25 was approved with the scene's sentences in it.
+  if (continuous && keptRules.length) approvals.push(withoutShotClocks(compose([...sceneRules,...withheldRules]), [...spoken]));
+  let refusal:unknown;
+  if (!approvals.some(approved => {
+    try { assertSceneDialogue(prompt,expected,[...cast.keys()].map(speaker=>({speaker,name:speaker})),approved,true,continuous,true); return true; }
+    catch (error) { refusal ??= error; return false; }
+  })) throw refusal;
   const foreign = nonEnglishOutsideQuotes(prompt, lines.map(line => line.tts));
   if (foreign) throw new Error(`video_prompt_language: "${foreign}" sits outside quotation marks. Write the video prompt in English; only dialogue, inside quotes, uses the video's language.`);
   if (shots.some(shot => shot.strength !== undefined && shot.strength !== 1))

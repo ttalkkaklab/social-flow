@@ -390,7 +390,7 @@ function read(directory, board, {verifyInputs=true} = {}) {
  for(const {source,file,record} of records) {
   const plan=json(record);
   if(!plan)continue;
-  if(plan.id!==file.slice(0,-5) || path.resolve(plan.episode || '.')!==source.root) {warnings.push('Invalid production plan: '+file);continue;}
+  if(plan.id!==file.slice(0,-5) || path.resolve(plan.episode || '.').normalize()!==source.root.normalize()) {warnings.push('Invalid production plan: '+file);continue;}
   const job=source.jobs[plan.requestId]?.planId===plan.id?source.jobs[plan.requestId]:null;
   if(source.root!==episode) {
    const sameScene=Array.isArray(plan.shotIds)&&sceneNumbers.get(JSON.stringify(plan.shotIds))===plan.sceneNo&&Number.isInteger(plan.sceneNo);

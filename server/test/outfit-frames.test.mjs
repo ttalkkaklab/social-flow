@@ -25,9 +25,12 @@ const paint = (file, color, extra = []) => {
 const still = (file, color) => paint(file, color, ['-frames:v', '1']);
 
 /** Two people in two shots. The first shot has a chosen clip; the second is the picture to make. */
-function episodeFixture(t, { fitting = false } = {}) {
-  const root = mkdtempSync(join(tmpdir(), 'sf-outfit-'));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
+function episodeFixture(t, { fitting = false, folder = '' } = {}) {
+  const base = mkdtempSync(join(tmpdir(), 'sf-outfit-')), root = join(base, folder.normalize('NFC'));
+  t.after(() => rmSync(base, { recursive: true, force: true }));
+  // macOS keeps the decomposed name on disk while the saved paths use the composed one.
+  mkdirSync(join(base, folder.normalize('NFD')), { recursive: true });
+  mkdirSync(root, { recursive: true });
   setupProject(root);
   const channelDir = join(root, 'data', 'ch'), episodeDir = join(channelDir, 'episodes', 'ep'), boardDir = join(episodeDir, 'storyboard');
   mkdirSync(join(boardDir, 'images'), { recursive: true });
@@ -226,7 +229,7 @@ test('shot_image edits the reviewed drift and refuses an unreviewed one', t => {
 });
 
 test('a pinned take beats the review clip, and an unverified pin gives no clip', t => {
-  const { episodeDir, board, save } = episodeFixture(t);
+  const { episodeDir, board, save } = episodeFixture(t, { folder: '이세계 미니맵' });
   const real = realpathSync(episodeDir), store = join(episodeDir, '.work', 'video-routing'), clip = join(real, 'storyboard', 'videos', 'take-2.mp4'), id = 'a'.repeat(64);
   mkdirSync(join(store, 'plans'), { recursive: true });
   const json = (file, value) => writeFileSync(file, JSON.stringify(value));
@@ -238,7 +241,10 @@ test('a pinned take beats the review clip, and an unverified pin gives no clip',
   const pin = { selectionKind: 'user', planId: id, requestId: 'r', generationId: 'job', sceneNo: 1, part: 's0001', shotIds: ['s0001'], clip: 'videos/take-2.mp4', sha256: sha(clip) };
   const state = selected => json(join(store, 'state.json'), { version: 1, jobs: { r: { planId: id, requestId: 'r', providerId: 'job', status: 'completed', output: { videoPath: clip } } }, selectedTakes: { '1-s0001': selected } });
   state(pin);
-  assert.equal(clipResolver(episodeDir, board)('s0001')?.sha256, sha(clip));
+  const found = clipResolver(episodeDir, board)('s0001');
+  assert.deepEqual([found?.path, found?.sha256], [clip, sha(clip)]);
+  // character_proportion passes the name on disk, which is not the spelling the plan stored.
+  assert.equal(clipResolver(realpathSync.native(episodeDir), board)('s0001')?.sha256, sha(clip));
   state({ ...pin, generationId: 'another' });
   assert.equal(clipResolver(episodeDir, board)('s0001'), undefined);
   const { selectedPartVideos } = readVideoProduction(real);

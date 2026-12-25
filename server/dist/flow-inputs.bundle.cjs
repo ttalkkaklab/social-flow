@@ -470,7 +470,7 @@ function propPicture(entry, snapshot) {
 var import_node_crypto3 = require("node:crypto");
 var import_node_fs4 = require("node:fs");
 var import_node_module4 = require("node:module");
-var import_node_path4 = __toESM(require("node:path"), 1);
+var import_node_path5 = __toESM(require("node:path"), 1);
 
 // node_modules/zod/v3/external.js
 var external_exports = {};
@@ -4513,6 +4513,13 @@ var coerce = {
 };
 var NEVER = INVALID;
 
+// src/project.ts
+var nodeModule = __toESM(require("node:module"), 1);
+var import_node_path4 = require("node:path");
+var import_node_url = require("node:url");
+var loadFromHere = nodeModule.createRequire(__flowInputsUrl);
+var helper = (0, import_node_path4.resolve)((0, import_node_path4.dirname)((0, import_node_url.fileURLToPath)(__flowInputsUrl)), "../../skills/_shared/project-settings.js");
+
 // src/outfit-frames.ts
 var GARMENT_ASPECTS = ["neckline", "straps_or_sleeves", "layers", "fit", "length", "color_and_fabric"];
 var SILHOUETTE_ASPECTS = ["shoulders", "chest", "waist", "hips", "limbs"];
@@ -4629,8 +4636,8 @@ function sha256File(file) {
   return (0, import_node_crypto3.createHash)("sha256").update((0, import_node_fs4.readFileSync)(file)).digest("hex");
 }
 function safeLocalFile(folder, relativeOrName) {
-  if (typeof relativeOrName !== "string" || !relativeOrName || import_node_path4.default.isAbsolute(relativeOrName)) return null;
-  const resolved = import_node_path4.default.resolve(folder, relativeOrName);
+  if (typeof relativeOrName !== "string" || !relativeOrName || import_node_path5.default.isAbsolute(relativeOrName)) return null;
+  const resolved = import_node_path5.default.resolve(folder, relativeOrName);
   try {
     const realRoot = import_node_fs4.realpathSync.native(folder);
     const realTarget = import_node_fs4.realpathSync.native(resolved);
@@ -4642,7 +4649,7 @@ function safeLocalFile(folder, relativeOrName) {
   }
 }
 function readCharacterIdentityFacts(folder) {
-  const identityPath = import_node_path4.default.join(folder, "identity.md");
+  const identityPath = import_node_path5.default.join(folder, "identity.md");
   if (!(0, import_node_fs4.existsSync)(identityPath)) {
     throw new Error(`character_identity_missing: ${identityPath}`);
   }
@@ -4695,7 +4702,7 @@ function computeBaselineFingerprint(b) {
   });
 }
 function readProportionManifest(characterFolder) {
-  const file = import_node_path4.default.join(characterFolder, PROPORTION_MANIFEST_FILE);
+  const file = import_node_path5.default.join(characterFolder, PROPORTION_MANIFEST_FILE);
   if (!(0, import_node_fs4.existsSync)(file)) return null;
   const safe = safeLocalFile(characterFolder, PROPORTION_MANIFEST_FILE);
   if (!safe) throw new Error("proportion_manifest_unsafe: manifest path escapes character folder");
@@ -4706,7 +4713,7 @@ function readProportionManifest(characterFolder) {
   return parsed;
 }
 function inspectCharacterProportionBaseline(characterFolder) {
-  const id3 = import_node_path4.default.basename(characterFolder);
+  const id3 = import_node_path5.default.basename(characterFolder);
   const manifest = readProportionManifest(characterFolder);
   if (!manifest || !manifest.activeVersion) {
     return {
@@ -4949,7 +4956,7 @@ var storedReceiptSchema = external_exports.object({
   history: external_exports.array(external_exports.record(external_exports.unknown())).optional()
 });
 function reviewReceiptPath(scopeRoot, imageSha256) {
-  return import_node_path4.default.join(import_node_path4.default.resolve(scopeRoot), PROPORTION_REVIEWS_DIR, `${imageSha256}.json`);
+  return import_node_path5.default.join(import_node_path5.default.resolve(scopeRoot), PROPORTION_REVIEWS_DIR, `${imageSha256}.json`);
 }
 function validateReceiptIntegrity(parsed, expectedSha256) {
   const checked = storedReceiptSchema.safeParse(parsed);
@@ -4993,15 +5000,15 @@ var planCorrectionSchema = external_exports.object({
   preserveDetails: external_exports.string().trim().min(1).max(1e3).optional()
 }).strict();
 function resolveEpisodeScopes(episodeDir) {
-  let cursor = import_node_fs4.realpathSync.native(import_node_path4.default.resolve(episodeDir));
+  let cursor = import_node_fs4.realpathSync.native(import_node_path5.default.resolve(episodeDir));
   const original = cursor;
   let channelDir = null;
   let owningEpisodeDir = null;
   for (let depth = 0; depth < 12; depth++) {
-    const parent = import_node_path4.default.dirname(cursor);
-    if (import_node_path4.default.basename(parent) === "episodes") {
+    const parent = import_node_path5.default.dirname(cursor);
+    if (import_node_path5.default.basename(parent) === "episodes") {
       owningEpisodeDir = cursor;
-      channelDir = import_node_path4.default.dirname(parent);
+      channelDir = import_node_path5.default.dirname(parent);
       break;
     }
     if (parent === cursor) break;
@@ -5010,11 +5017,11 @@ function resolveEpisodeScopes(episodeDir) {
   if (!channelDir) {
     cursor = original;
     for (let depth = 0; depth < 8; depth++) {
-      if ((0, import_node_fs4.existsSync)(import_node_path4.default.join(cursor, "assets", "characters"))) {
+      if ((0, import_node_fs4.existsSync)(import_node_path5.default.join(cursor, "assets", "characters"))) {
         channelDir = cursor;
         break;
       }
-      const parent = import_node_path4.default.dirname(cursor);
+      const parent = import_node_path5.default.dirname(cursor);
       if (parent === cursor) break;
       cursor = parent;
     }
@@ -5023,13 +5030,13 @@ function resolveEpisodeScopes(episodeDir) {
   return { channelDir, owningEpisodeDir, scopeRoots };
 }
 function isCanonicalExemptSheet(channelDir, realImage) {
-  const charsRoot = import_node_path4.default.join(channelDir, "assets", "characters");
+  const charsRoot = import_node_path5.default.join(channelDir, "assets", "characters");
   if (!withinDirectory(charsRoot, realImage)) return false;
-  const rel = import_node_path4.default.relative(charsRoot, realImage).split(import_node_path4.default.sep);
+  const rel = import_node_path5.default.relative(charsRoot, realImage).split(import_node_path5.default.sep);
   const charId = rel[0];
   if (!charId || !SLUG_RE.test(charId)) return false;
-  const folder = import_node_path4.default.join(charsRoot, charId);
-  const panelsFile = import_node_path4.default.join(folder, "panels.json");
+  const folder = import_node_path5.default.join(charsRoot, charId);
+  const panelsFile = import_node_path5.default.join(folder, "panels.json");
   if ((0, import_node_fs4.existsSync)(panelsFile)) {
     try {
       const panels = JSON.parse((0, import_node_fs4.readFileSync)(panelsFile, "utf8")).panels ?? {};
@@ -5044,7 +5051,7 @@ function isCanonicalExemptSheet(channelDir, realImage) {
   }
   const turnaround = safeLocalFile(folder, "flow-turnaround.png");
   if (turnaround && turnaround === realImage) return true;
-  if (import_node_path4.default.basename(realImage).startsWith("sheet-") && import_node_path4.default.dirname(realImage) === import_node_fs4.realpathSync.native(folder)) return true;
+  if (import_node_path5.default.basename(realImage).startsWith("sheet-") && import_node_path5.default.dirname(realImage) === import_node_fs4.realpathSync.native(folder)) return true;
   const inspection = inspectCharacterProportionBaseline(folder);
   if (inspection.status === "ready" && inspection.activeBaseline) {
     for (const ref of inspection.activeBaseline.references) {
@@ -5057,13 +5064,13 @@ function isCanonicalExemptSheet(channelDir, realImage) {
 function checkOneImageAgainstGate(params) {
   const outfits = params.bodied && !params.role.startsWith("costume:") ? params.outfits ?? [] : [];
   const { channelDir, scopeRoots, imageFile, role, shotId, characterIds, bodied, evidenceFiles } = params;
-  const realChannel = import_node_fs4.realpathSync.native(import_node_path4.default.resolve(channelDir));
+  const realChannel = import_node_fs4.realpathSync.native(import_node_path5.default.resolve(channelDir));
   const baselinedChars = [];
   for (const id3 of characterIds) {
     if (!SLUG_RE.test(id3)) continue;
-    const folder = import_node_path4.default.join(realChannel, "assets", "characters", id3);
-    const manifestPath = import_node_path4.default.join(folder, PROPORTION_MANIFEST_FILE);
-    const identityPath = import_node_path4.default.join(folder, "identity.md");
+    const folder = import_node_path5.default.join(realChannel, "assets", "characters", id3);
+    const manifestPath = import_node_path5.default.join(folder, PROPORTION_MANIFEST_FILE);
+    const identityPath = import_node_path5.default.join(folder, "identity.md");
     if ((0, import_node_fs4.existsSync)(manifestPath)) {
       evidenceFiles[manifestPath] = sha256File(manifestPath);
       if ((0, import_node_fs4.existsSync)(identityPath)) evidenceFiles[identityPath] = sha256File(identityPath);
@@ -5071,7 +5078,7 @@ function checkOneImageAgainstGate(params) {
       if (inspection.activeBaseline) {
         for (const ref of inspection.activeBaseline.references) {
           const refFile = safeLocalFile(folder, ref.file);
-          evidenceFiles[refFile ?? import_node_path4.default.join(folder, ref.file)] = refFile ? sha256File(refFile) : null;
+          evidenceFiles[refFile ?? import_node_path5.default.join(folder, ref.file)] = refFile ? sha256File(refFile) : null;
         }
       }
       baselinedChars.push({ id: id3, inspection });
@@ -5113,7 +5120,7 @@ function checkOneImageAgainstGate(params) {
   if (isCanonicalExemptSheet(realChannel, realImage)) return null;
   const imageSha256 = sha256File(realImage);
   if (role === "wardrobe" && characterIds.length === 1 && params.outfits?.some((row) => row.characterId === characterIds[0] && row.frames.some((frame2) => frame2.path === realImage && frame2.sha256 === imageSha256))) return null;
-  const relPath = import_node_path4.default.relative(realChannel, realImage).split(import_node_path4.default.sep).join("/");
+  const relPath = import_node_path5.default.relative(realChannel, realImage).split(import_node_path5.default.sep).join("/");
   const statuses = scopeRoots.map((root) => readReceiptStatus(root, imageSha256));
   for (const st of statuses) {
     evidenceFiles[st.path] = st.exists ? sha256File(st.path) : null;
@@ -5300,7 +5307,7 @@ var characterProportionSchema = external_exports.discriminatedUnion("action", [
 var import_node_crypto5 = require("node:crypto");
 var import_node_fs6 = require("node:fs");
 var import_node_module12 = require("node:module");
-var import_node_path6 = require("node:path");
+var import_node_path7 = require("node:path");
 var import_node_util = require("node:util");
 
 // src/shot-image-basis.ts
@@ -5550,7 +5557,7 @@ var import_node_module8 = require("node:module");
 var load5 = (0, import_node_module8.createRequire)(__flowInputsUrl);
 
 // src/shot-composition.ts
-var nodeModule = __toESM(require("node:module"), 1);
+var nodeModule2 = __toESM(require("node:module"), 1);
 
 // src/video-prompt.ts
 var import_node_module9 = require("node:module");
@@ -5799,7 +5806,7 @@ var sceneDefaultsSchema = external_exports.object({
   lensPolicy: sceneText.optional(),
   soundPerspective: external_exports.enum(["near", "full"]).optional(),
   axis: sceneText.optional(),
-  continuity: sceneText.optional(),
+  continuity: sceneText.optional().describe("Shared geography, wardrobe and props of the scene. A gateway H3 call for one unpaired shot is not sent it or axis: state what that shot needs in shot_prompt."),
   lighting: sceneText.optional().describe("The one usual light of this scene. A shot that opens in another light takes shot_icons.light; a change inside a shot goes in that moment."),
   attention: sceneText.optional()
 }).strict().describe("Scene rules for camera, lenses, depth, lighting, geography and narrative disclosure. Write cameraMoves, cameraHolds and cameraRest for generated setups, axis for the initial screen side and soundPerspective for the default listening perspective. Older boards can have an inherited camera ID. Local focus, framing and state changes coexist with scene rules.");
@@ -5915,7 +5922,7 @@ var sceneVideoDirectionSchema = external_exports.object({
 var shotVideoDirectionSchema = sceneVideoDirectionSchema.pick({ prompt: true, emotion: true, sound: true, sourceVideoPath: true, motionReferencePaths: true, continuation: true, actionGuides: true }).partial().strict();
 
 // src/shot-composition.ts
-var reference = nodeModule.createRequire(__flowInputsUrl);
+var reference = nodeModule2.createRequire(__flowInputsUrl);
 var shotComposition = () => reference("../../skills/storyboard/references/shot-moments.js");
 var id2 = external_exports.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,95}$/);
 var momentIdsSchema = external_exports.array(id2).length(1);
@@ -5992,7 +5999,7 @@ var storedSources = external_exports.array(external_exports.object({ sourceSpeec
 
 // src/shot-image-basis.ts
 var import_node_fs5 = require("node:fs");
-var import_node_path5 = require("node:path");
+var import_node_path6 = require("node:path");
 var import_node_module11 = require("node:module");
 var load8 = (0, import_node_module11.createRequire)(__flowInputsUrl);
 var productionEvents = (events) => load8("../../skills/_shared/scene-acting.js").productionPerformance(events);
@@ -6125,7 +6132,7 @@ function startImageBasis(shot, format, imageContextWords) {
 function imageFramingStatus(shot, win, boardDir) {
   const visual = shot.visual;
   const frames = visual?.frames;
-  const availability = !boardDir ? void 0 : frames?.start && (0, import_node_fs5.existsSync)((0, import_node_path5.resolve)(boardDir, frames.start)) ? "present" : "missing";
+  const availability = !boardDir ? void 0 : frames?.start && (0, import_node_fs5.existsSync)((0, import_node_path6.resolve)(boardDir, frames.start)) ? "present" : "missing";
   const promptHash = typeof visual?.bgPrompt === "string" ? (0, import_node_crypto4.createHash)("sha256").update(visual.bgPrompt).digest("hex") : null;
   const changed = !!frames?.startBasis && frames.startBasis !== startImageBasis(shot, win.FORMAT, sceneImageDirection(win, shot)) || !!frames?.startPromptSha256 && frames.startPromptSha256 !== promptHash;
   return {
@@ -6151,14 +6158,14 @@ var hash = (bytes) => (0, import_node_crypto5.createHash)("sha256").update(bytes
 var MAX_BYTES = 64 * 1024 * 1024;
 function localSources(episode) {
   const base = import_node_fs6.realpathSync.native(episode);
-  const parent = (0, import_node_path6.dirname)(base);
-  if ((0, import_node_path6.basename)(parent) !== "episodes") throw new Error("flow_channel_required: use a channel episodes directory");
-  const channel = (0, import_node_path6.dirname)(parent), directory = (0, import_node_path6.join)(base, "storyboard");
+  const parent = (0, import_node_path7.dirname)(base);
+  if ((0, import_node_path7.basename)(parent) !== "episodes") throw new Error("flow_channel_required: use a channel episodes directory");
+  const channel = (0, import_node_path7.dirname)(parent), directory = (0, import_node_path7.join)(base, "storyboard");
   const seen = /* @__PURE__ */ new Map();
   function locate(file, from = directory) {
     if (!file || /^(?:[a-z]+:|\/\/)/i.test(file)) throw new Error("source_path_invalid");
-    const path4 = import_node_fs6.realpathSync.native((0, import_node_path6.resolve)(from, file));
-    if (!path4.startsWith(channel + import_node_path6.sep)) throw new Error("source_outside_channel");
+    const path4 = import_node_fs6.realpathSync.native((0, import_node_path7.resolve)(from, file));
+    if (!path4.startsWith(channel + import_node_path7.sep)) throw new Error("source_outside_channel");
     return path4;
   }
   function bytes(path4) {
@@ -6189,7 +6196,7 @@ function localSources(episode) {
     const data = bytes(path4);
     const signature = data.toString("ascii", 0, 4), type = data.toString("ascii", 8, 12);
     const kind = data.subarray(0, 8).toString("hex") === "89504e470d0a1a0a" ? "png" : data.subarray(0, 3).toString("hex") === "ffd8ff" ? "jpg" : signature === "RIFF" && type === "WEBP" ? "webp" : data.toString("ascii", 4, 8) === "ftyp" && /^(isom|iso[2-9]|mp4[12]|avc1)$/.test(type) ? "mp4" : signature === "RIFF" && type === "WAVE" ? "wav" : "unknown";
-    const result = { path: (0, import_node_path6.relative)(channel, path4), sha256: hash(data), size: data.length, kind };
+    const result = { path: (0, import_node_path7.relative)(channel, path4), sha256: hash(data), size: data.length, kind };
     seen.set(path4, result);
     return result;
   }
@@ -6210,7 +6217,7 @@ function flowInputs(files, board, localBlocking = false, previousCast = false, l
     if (review(file)) return false;
     try {
       const source = files.inspect(file);
-      return !review((0, import_node_path6.resolve)(files.channel, source.path), source.sha256);
+      return !review((0, import_node_path7.resolve)(files.channel, source.path), source.sha256);
     } catch {
       return true;
     }
@@ -6299,8 +6306,8 @@ function flowInputs(files, board, localBlocking = false, previousCast = false, l
       const binding2 = cast.filter((p) => p.id === id3), matches = people.filter((p) => p.id === id3);
       if (binding2.length !== 1 || matches.length > 1) blockers.add("cast_binding_unverified");
       const person = { ...binding2[0], ...matches[0] };
-      const folder = (0, import_node_path6.join)(files.channel, "assets/characters", id3);
-      const identity = (0, import_node_path6.join)(folder, "identity.md");
+      const folder = (0, import_node_path7.join)(files.channel, "assets/characters", id3);
+      const identity = (0, import_node_path7.join)(folder, "identity.md");
       let source = "";
       try {
         source = files.read(identity);
@@ -6324,14 +6331,14 @@ function flowInputs(files, board, localBlocking = false, previousCast = false, l
         const input = selected[0] ?? {};
         let registry = {};
         try {
-          registry = object2(files.optional((0, import_node_path6.join)(folder, "panels.json"))?.panels);
+          registry = object2(files.optional((0, import_node_path7.join)(folder, "panels.json"))?.panels);
         } catch {
           blockers.add("panel_registry_invalid");
         }
         const panel = (view2) => {
           const record = object2(registry[view2]);
           const path4 = view2 === "face" ? object2(input.face).path : input.bodyPath;
-          const saved = word(record.file) && (0, import_node_path6.resolve)(folder, word(record.file));
+          const saved = word(record.file) && (0, import_node_path7.resolve)(folder, word(record.file));
           const file = path4 || object2(person.panels)[view2] || saved;
           let registered = record.sha256;
           try {
@@ -6382,10 +6389,10 @@ function flowInputs(files, board, localBlocking = false, previousCast = false, l
       const sample2 = add("voice", id3, id3 + ".voice", reference2.path, reference2.sha256, flowAudioId ? { localOnly: false, flowAudioId } : { localOnly: true });
       if (sample2.source && !sample2.problem) {
         try {
-          const file = (0, import_node_path6.join)(files.channel, sample2.source.path);
+          const file = (0, import_node_path7.join)(files.channel, sample2.source.path);
           for (const sibling of ["audition.json", "sample.txt"]) {
             try {
-              files.locate((0, import_node_path6.join)((0, import_node_path6.dirname)(file), sibling));
+              files.locate((0, import_node_path7.join)((0, import_node_path7.dirname)(file), sibling));
             } catch (e) {
               if (e.code !== "ENOENT") throw e;
             }
@@ -6411,8 +6418,8 @@ function flowInputs(files, board, localBlocking = false, previousCast = false, l
       const places = locations.filter((p) => p.id === location2);
       let sharedFolder = "";
       if (!places.length && /^[a-z0-9_-]+$/i.test(location2)) {
-        sharedFolder = (0, import_node_path6.join)(files.channel, "assets/locations", location2);
-        const shared2 = files.optional((0, import_node_path6.join)(sharedFolder, "background.json"));
+        sharedFolder = (0, import_node_path7.join)(files.channel, "assets/locations", location2);
+        const shared2 = files.optional((0, import_node_path7.join)(sharedFolder, "background.json"));
         if (shared2 && (!shared2.id || shared2.id === location2)) places.push(shared2);
       }
       const place = places[0] ?? {};
@@ -6420,7 +6427,7 @@ function flowInputs(files, board, localBlocking = false, previousCast = false, l
       const view = zone ? zone + "-" + (word(object2(v.camera).backgroundView) || "front") : word(v.locationView);
       const linked = refs.filter((r) => ["background", "location"].includes(word(r.role)));
       const panel = view ? panels[view] : place.imageUrl || place.referenceImage;
-      const path4 = linked.length === 1 ? linked[0].path : sharedFolder && word(panel) ? (0, import_node_path6.resolve)(sharedFolder, word(panel)) : panel;
+      const path4 = linked.length === 1 ? linked[0].path : sharedFolder && word(panel) ? (0, import_node_path7.resolve)(sharedFolder, word(panel)) : panel;
       if (!linked.length && !view && path4) blockers.add("location_view_unverified");
       if (places.length !== 1 || !view && !linked.length && Object.keys(panels).length > 1) blockers.add("location_view_unverified");
       add("background", location2, location2 + ".image", path4, linked.length === 1 ? linked[0].sha256 : void 0, { view, lighting: place.lighting, views: Object.keys(panels) });
@@ -6444,7 +6451,7 @@ function flowInputs(files, board, localBlocking = false, previousCast = false, l
         add("prop", id3, (word(use.instanceId) || id3) + ".image", picture, void 0, { usage: use });
     }
     for (const ref of refs) {
-      if (location2 && ["location", "background"].includes(word(ref.role)) && inputs.some((i) => i.role === "background" && i.source && i.source.path === (0, import_node_path6.relative)(files.channel, (0, import_node_path6.resolve)(files.directory, word(ref.path))))) continue;
+      if (location2 && ["location", "background"].includes(word(ref.role)) && inputs.some((i) => i.role === "background" && i.source && i.source.path === (0, import_node_path7.relative)(files.channel, (0, import_node_path7.resolve)(files.directory, word(ref.path))))) continue;
       add("reference", word(ref.character) || word(ref.id), word(ref.id) + ".image", ref.path, ref.sha256, { role: ref.role, purpose: ref.purpose });
     }
     const linkedProps = props.filter((p) => !objects.has(word(p.id)) && ids(p.shotIds).includes(shotId)).map((p) => p.id);
@@ -6472,7 +6479,7 @@ function sheetInventory(files, board) {
   const pictures = [], issues = [];
   const voices = [];
   function directories(group) {
-    const folder = (0, import_node_path6.join)(files.channel, "assets", group);
+    const folder = (0, import_node_path7.join)(files.channel, "assets", group);
     try {
       return (0, import_node_fs6.readdirSync)(files.locate(folder), { withFileTypes: true }).filter((entry) => entry.isDirectory() && !entry.name.startsWith(".")).map((e) => e.name).sort();
     } catch (e) {
@@ -6483,8 +6490,8 @@ function sheetInventory(files, board) {
   function picture(owner, role, slot, path4, folder, expected) {
     if (!word(path4)) return;
     try {
-      const source = files.inspect((0, import_node_path6.resolve)(folder, word(path4)));
-      if (folder !== files.directory && !source.path.startsWith((0, import_node_path6.relative)(files.channel, folder) + import_node_path6.sep))
+      const source = files.inspect((0, import_node_path7.resolve)(folder, word(path4)));
+      if (folder !== files.directory && !source.path.startsWith((0, import_node_path7.relative)(files.channel, folder) + import_node_path7.sep))
         throw new Error("panel_owner_unverified");
       if (!["png", "jpg", "webp"].includes(source.kind)) throw new Error("source_format_unverified");
       if (expected && source.sha256 !== expected) throw new Error("source_changed");
@@ -6495,21 +6502,21 @@ function sheetInventory(files, board) {
     }
   }
   for (const id3 of directories("characters")) {
-    const folder = (0, import_node_path6.join)(files.channel, "assets/characters", id3);
+    const folder = (0, import_node_path7.join)(files.channel, "assets/characters", id3);
     let source;
     try {
-      source = files.read((0, import_node_path6.join)(folder, "identity.md"));
+      source = files.read((0, import_node_path7.join)(folder, "identity.md"));
     } catch {
       issues.push({ owner: id3, slot: id3, problem: "identity_unverified" });
       continue;
     }
     try {
-      const panels = object2(files.optional((0, import_node_path6.join)(folder, "panels.json"))?.panels);
+      const panels = object2(files.optional((0, import_node_path7.join)(folder, "panels.json"))?.panels);
       for (const view of ["face", "front", "side", "back"]) {
         const panel = object2(panels[view]);
         picture(id3, view === "face" ? "face" : "outfit", id3 + "." + view, panel.file, folder, panel.sha256);
       }
-      const pair = files.optional((0, import_node_path6.join)(folder, "flow-turnaround.json"));
+      const pair = files.optional((0, import_node_path7.join)(folder, "flow-turnaround.json"));
       if (pair) {
         const views = turnaroundViews(panels);
         const hashes = views.map((view) => pictures.find((p) => p.owner === id3 && p.slot === id3 + "." + view)?.source?.sha256);
@@ -6517,7 +6524,7 @@ function sheetInventory(files, board) {
           picture(id3, "outfit", id3 + ".turnaround", pair.file, folder, pair.sha256);
         else issues.push({ owner: id3, slot: id3 + ".turnaround", problem: "turnaround_stale" });
       }
-      const propManifest = files.optional((0, import_node_path6.join)(folder, "proportion-references.json"));
+      const propManifest = files.optional((0, import_node_path7.join)(folder, "proportion-references.json"));
       if (propManifest) {
         const inspection = inspectCharacterProportionBaseline(folder);
         if (inspection.status !== "ready" || !inspection.activeBaseline) {
@@ -6558,8 +6565,8 @@ function sheetInventory(files, board) {
     picture(id3, "background", id3 + ".image", record.imageUrl || record.referenceImage, folder);
   }
   for (const id3 of directories("locations")) {
-    const folder = (0, import_node_path6.join)(files.channel, "assets/locations", id3);
-    const record = files.optional((0, import_node_path6.join)(folder, "background.json"));
+    const folder = (0, import_node_path7.join)(files.channel, "assets/locations", id3);
+    const record = files.optional((0, import_node_path7.join)(folder, "background.json"));
     if (record && (!record.id || record.id === id3)) place(id3, record, folder);
     else if (record) issues.push({ owner: id3, slot: id3, problem: "location_unverified" });
   }
@@ -6571,7 +6578,7 @@ function sheetInventory(files, board) {
     const checkCostume = (slot, picPath) => {
       if (!isCostume || !word(picPath)) return true;
       try {
-        const resolved = (0, import_node_path6.resolve)(files.directory, word(picPath));
+        const resolved = (0, import_node_path7.resolve)(files.directory, word(picPath));
         const issue = checkCostumePictureForSync(files.channel, files.base, resolved, word(row.wearerId), id3);
         if (issue) {
           issues.push({ owner: id3, slot, problem: issue.code });
@@ -6631,11 +6638,11 @@ function episodeCast(files, board, extraOwners = []) {
       result.push({ owner, slot, problem: "invalid_character_id" });
       continue;
     }
-    const folder = (0, import_node_path6.join)(files.channel, "assets/characters", owner);
+    const folder = (0, import_node_path7.join)(files.channel, "assets/characters", owner);
     let face2;
     let panels;
     try {
-      panels = object2(files.optional((0, import_node_path6.join)(folder, "panels.json"))?.panels);
+      panels = object2(files.optional((0, import_node_path7.join)(folder, "panels.json"))?.panels);
       const faceRec = object2(panels.face);
       face2 = files.inspect(files.locate(word(faceRec.file), folder));
       if (!face2.path.startsWith("assets/characters/" + owner + "/") || !["png", "jpg", "webp"].includes(face2.kind) || word(faceRec.sha256) && faceRec.sha256 !== face2.sha256) {
@@ -6649,7 +6656,7 @@ function episodeCast(files, board, extraOwners = []) {
     let turnaround;
     let problem;
     try {
-      const pair = files.optional((0, import_node_path6.join)(folder, "flow-turnaround.json"));
+      const pair = files.optional((0, import_node_path7.join)(folder, "flow-turnaround.json"));
       if (pair) {
         const viewHash = (view) => {
           const rec = object2(panels[view]);

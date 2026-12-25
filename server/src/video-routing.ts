@@ -184,10 +184,12 @@ interface SceneTiming {
 /** Inspect a proposed board in memory, before it has been saved or any media exists. */
 export function sceneVideoTiming(board: Board, episode: string, only?: number) {
   const reader = load(shared);
-  let snapshot: Selection | undefined;
+  let snapshot: Selection | undefined, nativeSpeech = false;
   let selectionError: string | undefined;
   try {
-    snapshot = reader.readVideoSnapshot(episode)?.config.models.video;
+    const frozen = reader.readVideoSnapshot(episode);
+    snapshot = frozen?.config.models.video;
+    nativeSpeech = reader.nativeSpeechSelected(episode, frozen);
     // A newly authored standalone board can live under project settings without an episode snapshot.
     if (!snapshot && ((board.STORY as {scenePlaceVersion?:number})?.scenePlaceVersion === 1 || shotVideo().isShotVideo(board))) {
       try { snapshot = requireReadyProject(episode).config?.models?.video; } catch { /* An unconfigured draft remains provisional. */ }
@@ -267,6 +269,19 @@ export function sceneVideoTiming(board: Board, episode: string, only?: number) {
               : 'Generate it in parts: give story_scene parts the shot where part B starts, at a completed action, reaction or thought' +
                 (starts.length ? '. Part A fits one call when B starts at ' + starts.join(', ') + '.' : '.'))};
       }
+      if (part && tool === 'astra_genai_scene' && shotVideo().isShotVideo(board)) {
+        // A native episode voices every delivery. Any other leaves narration out and may play its speech over the picture.
+        const native = h3 && (nativeSpeech || (board.STORY as {shotBoundaryVersion?:number} | undefined)?.shotBoundaryVersion === 1);
+        const voices = !native && route.external ? [] : [...new Set(cards.flatMap(card => card.narration ?? [])
+          .filter(line => line.tts?.trim() && line.speaker && (native || line.delivery !== 'voiceover')).map(line => line.speaker))];
+        const {maxReferencedCharacters} = load('../../skills/_shared/genai-scene-limits.json') as {maxReferencedCharacters:number};
+        if (voices.length > maxReferencedCharacters) {
+          const what = 'scene_cast_exceeded: ' + where + ' gives lines to ' + voices.join(', ') + '; ' + selection.model + ' voices at most ' +
+            maxReferencedCharacters + ' speakers in one call, so video_plan refuses it. Split the shot where the speaker changes.';
+          // A shot that is also too long is split once, so both reasons go in the finding that blocks.
+          finding = finding ? {...finding, what:finding.what + ' ' + what} : {level:'warn', code:'scene_cast_exceeded', where, what};
+        }
+      }
       let status: string = fit.status;
       if (fit.status === 'fits') {
         if (!pacing && !owner.videoDirection?.durationSeconds && durations.some(n => n === undefined)) status = 'timing_unknown';
@@ -284,8 +299,9 @@ export function sceneVideoTiming(board: Board, episode: string, only?: number) {
   });
 }
 
+/** What stops a picture or a stage handoff. A warning on the same rows stays with the board check. */
 export function sceneDurationFindings(board: Board, episode: string, only?: number): Finding[] {
-  return sceneVideoTiming(board, episode, only).flatMap(row => row.finding ? [row.finding] : []);
+  return sceneVideoTiming(board, episode, only).flatMap(row => row.finding?.level === 'bad' ? [row.finding] : []);
 }
 
 /** The same source coverage and duration grid inform authoring and the executable plan. */
@@ -594,7 +610,9 @@ function recordScenePrompt(plan: VideoPlan) {
   const cameraBound = plan.requiredPictures?.some(row=>row.role.startsWith('camera-'));
   const framingVersion = h3Scene ? (cameraBound ? '.h3-framing-v3' : '.h3-framing-v2') : '';
   const guideVersion = h3Scene && plan.requiredPictures?.some(row => row.role.startsWith('guide-')) ? '.change-stills-v1' : '';
-  const revision = plan.contextRevision + guideVersion + promptVersion + (h3Scene ? (plan.h3BackgroundMusic ? '.h3-music-on-v5' : '.h3-music-off-v5') : '') + '.camera-path-v1.reference-roles-v1.cast-v1' + actionCutVersion + framingVersion;
+  // A shot's own H3 call stopped sending the scene's axis and continuity on 2026-12-25.
+  const shotRules = h3Scene && plan.authoredPrompt === undefined && plan.part && plan.shotIds?.length === 1 ? '.shot-rules-v1' : '';
+  const revision = plan.contextRevision + guideVersion + promptVersion + (h3Scene ? (plan.h3BackgroundMusic ? '.h3-music-on-v5' : '.h3-music-off-v5') : '') + '.camera-path-v1.reference-roles-v1.cast-v1' + actionCutVersion + framingVersion + shotRules;
   const file = path.join(plan.episode, '.work/video-routing/scene-prompts', takeKey(plan.sceneNo, plan.part), revision);
   const digest = hash(plan.args.prompt);
   fs.mkdirSync(path.dirname(file), {recursive:true});
@@ -1023,6 +1041,16 @@ function withBoardAdvice(plan: VideoPlan, context: Context, sceneNo?: number): V
     advice.push({code:'shot_take_handle', detail:(held ? `${shot.id} holds ${held} s of lines and stated action` : `${shot.id} states no line and no length`) +
       ` and its take renders ${Math.round(plan.sceneDurationSeconds * 100) / 100} s, the length the model renders for it. ` +
       'Direct what fills the take in the shot\'s action and closing state. The take is kept whole: choose the cut with the card\'s edit.in and edit.out after watching it.'});
+  if (plan.tool === 'astra_genai_scene' && plan.selection.model === 'minimax-h3' && plan.authoredPrompt === undefined && shot && cards.length === 1) {
+    const {common} = resolvedDirection(contextScene(context),cards);
+    const rules = ['axis','continuity'].flatMap(key => common[key] ? [attributeWords(key,common[key]) || key + ': ' + common[key].value] : []);
+    // A saved prompt is sent as its author left it, so read these lines there.
+    const saved = context.sceneDirection?.prompt?.match(/^(?:Screen axis|Continuity): .+$/gm);
+    if (saved) advice.push({code:'scene_rules_in_saved_prompt', detail:`The saved prompt of ${shot.id} goes out as written, and one call draws everyone it names. ` +
+      'Keep only the people, clothes and places this shot shows in: ' + saved.join(' ')});
+    else if (rules.length && context.sceneDirection?.prompt === undefined) advice.push({code:'scene_rules_withheld', detail:'Kept on the board and not sent, because one call draws everyone they name: ' + rules.join(' ') +
+      ` State what ${shot.id} itself needs, such as a worn item or a side of the frame, in shot_prompt start, action or end.`});
+  }
   const actors = cards.flatMap(card => [(card as {visual?:{character?:unknown}}).visual?.character ?? []].flat() as string[]);
   const incomplete = characterPanels().incompleteSheets(path.join(plan.episode,'storyboard'), actors).filter(row => !row.accepted);
   if (incomplete.length) advice.push({code:'character_sheet_incomplete', detail:incomplete.map(row => row.character + ' has no ' + row.missing.join(', ') + ' panel').join('; ') +

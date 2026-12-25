@@ -98,7 +98,7 @@ One call renders one shot: `video_plan {sceneNo, part: <shot id>}`, refused with
 (`shot_camera_required`, `shot_action_required`). Its stated action is the one statement of what
 happens in it: a cue sentence an earlier whole-scene call left on its performance events is not sent,
 and the camera review does not read it (2026-12-12). The call receives
-the scene's shared rules, that shot's direction, the voice of the one person who speaks in it and
+the scene's shared rules (gateway H3 leaves out two of them, below), that shot's direction, the voice of the one person who speaks in it and
 pictures of the cast it shows (`visual.character`), its speaker first, within the model's limit. A
 bystander's picture rides only where the scene declares one for them, and extras are never
 referenced, since the start image carries them. The start image records whose head stands inside
@@ -107,7 +107,12 @@ enters during the shot is among them though the picture leaves them out, and the
 people and a speaker seen speaking. A frame that shows nobody's head is sent neither the scene's axis nor its continuity, and
 gateway H3 is told to keep that framing with no face in it. On a bench hand insert the face picture
 of the hand's owner, and then the scene's sentences about where its people stand, each brought the
-whole table of people into the take (2026-12-12). The scene's cut plan and the cut cue into the shot
+whole table of people into the take (2026-12-12). Since 2026-12-25 a gateway H3 call for one unpaired shot is never
+sent them, faces or not: those sentences name everyone in the scene, and a take drew a person and clothes its shot
+did not have. The shot's own `space.line`, `space.continuity` and `videoDesign.continuity` still go, the clothes follow
+the first sent picture that shows the person, and the plan lists the withheld sentences as `scene_rules_withheld` so the
+author can state what the shot needs in `shot_prompt`. A saved prompt goes out as written. Paired setups, whole scenes
+and other engines still receive the scene's sentences. The scene's cut plan and the cut cue into the shot
 are not sent, since the cut between shots is the editor's. From the card's own `videoDirection` the
 call reads its prompt, the sentence it opens on (`emotion`; without one the call opens on what the
 shot shows) and a sound of that shot alone; any other key typed there by hand is not sent. Where the

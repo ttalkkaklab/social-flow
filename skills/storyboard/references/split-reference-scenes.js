@@ -42,7 +42,7 @@ function renumberSceneNotes(board, numbers) {
 // a scene that needs more voices than one GenAI call binds is generated in parts (scene-parts.js).
 function splitReferenceScenes(board, previous, boardDir, includeExisting = false) {
   if (!board.STRUCTURE?.scenes?.length || !board.SCENES?.length) return [];
-  // A shot-video board has no parts: each shot is its own call and binds only its own speaker.
+  // A shot-video board has no parts to start. sceneVideoTiming reports a shot whose lines need too many voices.
   if (require('./shot-video.js').isShotVideo(board)) return [];
   const structure = board.STRUCTURE;
   const saved = readVideoSnapshot(path.dirname(boardDir))?.config.models.video;

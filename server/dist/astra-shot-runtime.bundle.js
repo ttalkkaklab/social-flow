@@ -51195,7 +51195,7 @@ var sceneDefaultsSchema = external_exports.object({
   lensPolicy: sceneText.optional(),
   soundPerspective: external_exports.enum(["near", "full"]).optional(),
   axis: sceneText.optional(),
-  continuity: sceneText.optional(),
+  continuity: sceneText.optional().describe("Shared geography, wardrobe and props of the scene. A gateway H3 call for one unpaired shot is not sent it or axis: state what that shot needs in shot_prompt."),
   lighting: sceneText.optional().describe("The one usual light of this scene. A shot that opens in another light takes shot_icons.light; a change inside a shot goes in that moment."),
   attention: sceneText.optional()
 }).strict().describe("Scene rules for camera, lenses, depth, lighting, geography and narrative disclosure. Write cameraMoves, cameraHolds and cameraRest for generated setups, axis for the initial screen side and soundPerspective for the default listening perspective. Older boards can have an inherited camera ID. Local focus, framing and state changes coexist with scene rules.");
@@ -51481,7 +51481,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 var dispatch = new AsyncLocalStorage();
 
 // src/character-proportion.ts
-import { createRequire as createRequire13 } from "node:module";
+import { createRequire as createRequire14 } from "node:module";
 
 // src/image-media.ts
 import { createHash as createHash2 } from "node:crypto";
@@ -51541,13 +51541,20 @@ function verifyImageFile(file2) {
   return metadata;
 }
 
+// src/project.ts
+import * as nodeModule3 from "node:module";
+import { dirname, join as join2, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+var loadFromHere = nodeModule3.createRequire(import.meta.url);
+var helper = resolve(dirname(fileURLToPath(import.meta.url)), "../../skills/_shared/project-settings.js");
+
 // src/video-review.ts
-import { createRequire as createRequire11 } from "node:module";
+import { createRequire as createRequire12 } from "node:module";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath as fileURLToPath2 } from "node:url";
 async function refreshUpscaledReview(source2, verification = []) {
-  const helper2 = fileURLToPath(new URL("../../skills/storyboard/references/scene-delivery.js", import.meta.url));
+  const helper2 = fileURLToPath2(new URL("../../skills/storyboard/references/scene-delivery.js", import.meta.url));
   try {
     const { stdout } = await promisify(execFile)(process.execPath, [helper2, source2, ...verification]);
     return { boards: JSON.parse(stdout) };
@@ -51555,7 +51562,7 @@ async function refreshUpscaledReview(source2, verification = []) {
     return { warning: "The upscale is saved. Storyboard delivery refresh failed: " + (error instanceof Error ? error.message : String(error)) };
   }
 }
-var review = () => createRequire11(import.meta.url)("../../skills/storyboard/references/video-production.js");
+var review = () => createRequire12(import.meta.url)("../../skills/storyboard/references/video-production.js");
 function refreshVideoReview(episode) {
   try {
     review().write(episode);
@@ -51578,8 +51585,8 @@ var outfitObservationSchema = external_exports.object({
 
 // src/scenes-vm.ts
 import vm from "node:vm";
-import { createRequire as createRequire12 } from "node:module";
-var loadSceneRuntime = createRequire12(import.meta.url);
+import { createRequire as createRequire13 } from "node:module";
+var loadSceneRuntime = createRequire13(import.meta.url);
 var SCENES_VM_POLICY = Object.freeze({
   timeoutMs: 5e3,
   codeGeneration: Object.freeze({ strings: false, wasm: false })
@@ -51631,7 +51638,7 @@ function evaluateWindowScript(source2, options = {}) {
 }
 
 // src/character-proportion.ts
-var load8 = createRequire13(import.meta.url);
+var load8 = createRequire14(import.meta.url);
 var FRAMINGS = [
   "full_body",
   "three_quarter_body",
@@ -51915,7 +51922,7 @@ var characterProportionSchema = external_exports.discriminatedUnion("action", [
 ]);
 
 // src/h3-scene.ts
-import { createRequire as createRequire20 } from "node:module";
+import { createRequire as createRequire21 } from "node:module";
 
 // ../skills/_shared/genai-scene-limits.json
 var genai_scene_limits_default = {
@@ -52070,12 +52077,12 @@ var sceneValidationSchema = external_exports.object({
 });
 
 // src/scene-camera-review.ts
-import { createRequire as createRequire15 } from "node:module";
+import { createRequire as createRequire16 } from "node:module";
 
 // src/opening-review.ts
-import * as nodeModule3 from "node:module";
+import * as nodeModule4 from "node:module";
 var import_proper_lockfile = __toESM(require_proper_lockfile(), 1);
-var load9 = nodeModule3.createRequire(import.meta.url);
+var load9 = nodeModule4.createRequire(import.meta.url);
 function hookFactorsContract() {
   return load9("../../skills/storyboard/references/hook-factors.js");
 }
@@ -52217,7 +52224,7 @@ var effectFields = {
 };
 
 // src/scene-camera-review.ts
-var load10 = createRequire15(import.meta.url);
+var load10 = createRequire16(import.meta.url);
 var text2 = external_exports.string().trim().min(1);
 var conflictResolution = external_exports.object({
   code: text2.describe("Exact conflict code from packet.unresolvedConflicts on this shot."),
@@ -52283,7 +52290,7 @@ var observation = external_exports.object({
 import { execFileSync as execFileSync3 } from "node:child_process";
 import { mkdtempSync as mkdtempSync2, readFileSync as readFileSync5, readdirSync as readdirSync2, rmSync as rmSync3, statSync as statSync3 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join as join3 } from "node:path";
+import { join as join4 } from "node:path";
 var FASTH3_OMNI_MODEL = "ddalcu/FastH3-Omni-MLX-Serve-8bit";
 var MLX_H3_REF2VA_MODEL = "ddalcu/MiniMax-H3-REF2VA-MLX-Serve-8bit";
 var LOCAL_H3_MODELS = [FASTH3_OMNI_MODEL, MLX_H3_REF2VA_MODEL];
@@ -52328,7 +52335,7 @@ function ffmpeg(args) {
 }
 function buildFasth3Body(raw) {
   const r2 = fasth3OmniSchema.parse(raw);
-  const temp = mkdtempSync2(join3(tmpdir(), "fasth3-refs-"));
+  const temp = mkdtempSync2(join4(tmpdir(), "fasth3-refs-"));
   let encodedBytes = 0;
   const encode = (file2) => {
     encodedBytes += 4 * Math.ceil(statSync3(file2).size / 3);
@@ -52336,7 +52343,7 @@ function buildFasth3Body(raw) {
     return readFileSync5(file2).toString("base64");
   };
   const audio = (file2, name2, seconds2) => {
-    const target = join3(temp, name2 + ".wav");
+    const target = join4(temp, name2 + ".wav");
     ffmpeg(["-i", file2, "-vn", "-ar", "32000", "-ac", "2", "-c:a", "pcm_s16le", ...seconds2 === void 0 ? [] : ["-t", String(seconds2)], target]);
     return encode(target);
   };
@@ -52353,13 +52360,13 @@ function buildFasth3Body(raw) {
       videoSeconds2 += meta.duration;
       if (videoSeconds2 > 15) throw new Error("Reference videos exceed fifteen seconds total");
       const prefix = `video-${i2}-`;
-      ffmpeg(["-i", file2, "-an", "-vf", "fps=24,scale=768:768:force_original_aspect_ratio=decrease", "-frames:v", "362", join3(temp, prefix + "%04d.jpg")]);
+      ffmpeg(["-i", file2, "-an", "-vf", "fps=24,scale=768:768:force_original_aspect_ratio=decrease", "-frames:v", "362", join4(temp, prefix + "%04d.jpg")]);
       const files = readdirSync2(temp).filter((f3) => f3.startsWith(prefix)).sort();
       const count2 = Math.min(files.length, r2.numFrames);
       const accepted2 = count2 - (count2 - 5) % 17;
       if (accepted2 < 5) throw new Error("Reference video has too few decoded frames");
       if (accepted2 < files.length && !r2.trimReferenceVideos) throw new Error("Reference video must fit the requested output frame count and 17k+5 ladder; trim it explicitly before submitting");
-      return { frames: files.slice(0, accepted2).map((f3) => encode(join3(temp, f3))), ...meta.hasAudio ? { audio: audio(file2, `video-audio-${i2}`, accepted2 / 24) } : {} };
+      return { frames: files.slice(0, accepted2).map((f3) => encode(join4(temp, f3))), ...meta.hasAudio ? { audio: audio(file2, `video-audio-${i2}`, accepted2 / 24) } : {} };
     });
     const audioSeconds = r2.referenceAudioPaths.reduce((sum, file2) => sum + probe(file2).duration, 0);
     if (audioSeconds > 15) throw new Error("Reference audio clips exceed fifteen seconds total");
@@ -52384,7 +52391,7 @@ function buildFasth3Body(raw) {
 }
 
 // src/scene-video.ts
-import { createRequire as createRequire19 } from "node:module";
+import { createRequire as createRequire20 } from "node:module";
 
 // src/higgsfield-contract.ts
 var HIGGSFIELD_ORIGIN = "https://genai.astravision.co.kr";
@@ -56751,7 +56758,7 @@ var HOSTED_VIDEO_ROUTES = {
 };
 
 // src/video-registry.ts
-import { createRequire as createRequire16 } from "node:module";
+import { createRequire as createRequire17 } from "node:module";
 
 // src/mlx-serve-client.ts
 import { existsSync as existsSync4, mkdtempSync as mkdtempSync3, readFileSync as readFileSync12, rmSync as rmSync4, writeFileSync as writeFileSync3 } from "node:fs";
@@ -59138,7 +59145,7 @@ function resolveVideoDuration(tool, input) {
 var ALPHA_NUMERIC = new Set("ABCDEFGHIJKLMNOPQRSTUVXYZabcdefghijklmnopqrstuvxyz0123456789");
 
 // src/video-registry.ts
-var load11 = createRequire16(import.meta.url);
+var load11 = createRequire17(import.meta.url);
 var guided = (slots, people) => ({ start: "guide", slots, ...people ? { people } : {} });
 var OPENING_ONLY = { "*": { start: "first_frame", slots: 0 } };
 var seedanceSlots = Object.entries(SEEDANCE_MODEL_SPECS).map(([model3, spec]) => [model3, spec.referenceImages[1]]);
@@ -59444,39 +59451,39 @@ function speechVideoCapabilities(provider, model3, operation, subjectReferences 
 }
 
 // src/video-image-inputs.ts
-import { createRequire as createRequire17 } from "node:module";
-import { fileURLToPath as fileURLToPath2 } from "node:url";
-var load12 = createRequire17(import.meta.url);
-var imageRouting = () => load12(fileURLToPath2(new URL("../../skills/storyboard/references/render-routing.js", import.meta.url)));
+import { createRequire as createRequire18 } from "node:module";
+import { fileURLToPath as fileURLToPath3 } from "node:url";
+var load12 = createRequire18(import.meta.url);
+var imageRouting = () => load12(fileURLToPath3(new URL("../../skills/storyboard/references/render-routing.js", import.meta.url)));
 function hasVideoSubjectReferences(shot2) {
   return imageRouting().imageReferences(shot2).some((ref) => ref.role !== "background" && ["video", "both"].includes(ref.use));
 }
 
 // src/video-voice.ts
 import path11 from "node:path";
-import { createRequire as createRequire18 } from "node:module";
+import { createRequire as createRequire19 } from "node:module";
 var speakerBindingSchema = external_exports.object({
   speaker: external_exports.string().trim().min(1),
   screenPosition: external_exports.enum(["left", "center", "right"]),
   description: external_exports.string().trim().min(1)
 }).strict();
-var load13 = createRequire18(import.meta.url);
+var load13 = createRequire19(import.meta.url);
 function resolveCharacterVoice(character, context, warnings) {
   return load13("../../skills/_shared/scene-voice.js").resolveCharacterVoice(character, path11.join(context.episode, "storyboard"), context.shot, warnings);
 }
 
 // src/scene-video.ts
-var load14 = createRequire19(import.meta.url);
+var load14 = createRequire20(import.meta.url);
 
 // src/h3-scene.ts
-var load15 = createRequire20(import.meta.url);
+var load15 = createRequire21(import.meta.url);
 
 // src/video-routing.ts
 import { createRequire as createRequire28 } from "node:module";
 import { fileURLToPath as fileURLToPath5 } from "node:url";
 
 // src/video-pricing.ts
-import { fileURLToPath as fileURLToPath3 } from "node:url";
+import { fileURLToPath as fileURLToPath4 } from "node:url";
 
 // src/usage-ledger.ts
 import { execFileSync as execFileSync11 } from "node:child_process";
@@ -59755,18 +59762,11 @@ function charUnits(args) {
 }
 
 // src/video-pricing.ts
-var PRICE_FILE = fileURLToPath3(new URL("../../skills/autoproduce/references/prices.tsv", import.meta.url));
+var PRICE_FILE = fileURLToPath4(new URL("../../skills/autoproduce/references/prices.tsv", import.meta.url));
 
 // src/camera-guide.ts
-import { createRequire as createRequire21 } from "node:module";
-var load16 = createRequire21(import.meta.url);
-
-// src/project.ts
-import * as nodeModule4 from "node:module";
-import { dirname as dirname4, join as join5, resolve as resolve4 } from "node:path";
-import { fileURLToPath as fileURLToPath4 } from "node:url";
-var loadFromHere = nodeModule4.createRequire(import.meta.url);
-var helper = resolve4(dirname4(fileURLToPath4(import.meta.url)), "../../skills/_shared/project-settings.js");
+import { createRequire as createRequire22 } from "node:module";
+var load16 = createRequire22(import.meta.url);
 
 // src/transition-review.ts
 import * as nodeModule5 from "node:module";

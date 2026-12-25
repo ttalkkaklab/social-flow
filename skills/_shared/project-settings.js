@@ -39,10 +39,30 @@ function layout(root, channel) {
   };
 }
 
+// macOS keeps a folder name in the form it was created with, and the same Korean name also arrives in the other
+// Unicode form. Plans and settings compare paths as text, so give a path the spelling its project saved.
+function savedSpelling(file) {
+  if (typeof file !== 'string' || !path.isAbsolute(file) || /^[\x00-\x7f]*$/.test(file)) return file;
+  for (let dir = file; ; dir = path.dirname(dir)) {
+    const root = path.resolve(dir), settings = path.join(root, models.SETTINGS_FILE);
+    // "a/../b" still names a step inside the project. Stop at the project folder itself.
+    if (root === dir.replace(/(?<=.)\/+$/, '') && fs.existsSync(settings)) {
+      let saved;
+      try { saved = JSON.parse(fs.readFileSync(settings, 'utf8')).workspace; } catch { return file; }
+      if (typeof saved !== 'string' || saved === root || saved.normalize() !== root.normalize()) return file;
+      const [a, b] = [saved, root].map(folder => fs.statSync(folder, { throwIfNoEntry: false }));
+      // Only the folder part changes. A sentence that starts with this path keeps the rest of its text.
+      return a && b && a.dev === b.dev && a.ino === b.ino ? saved + file.slice(dir.replace(/\/+$/, '').length) : file;
+    }
+    if (dir === path.dirname(dir)) return file;
+  }
+}
+const samePath = (a, b) => a === b || savedSpelling(a) === savedSpelling(b);
+
 function status(root) {
   const saved = read(root);
   const missing = config.missingProjectFields(saved.config);
-  if (saved.config?.workspace !== root) missing.unshift('workspace');
+  if (!samePath(saved.config?.workspace, root)) missing.unshift('workspace');
   if (saved.status === 'migration_required') missing.push(...saved.retired);
   const paths = saved.config?.project ? layout(root, saved.config.project.channel) : undefined;
   if (paths) for (const [key, file] of Object.entries(paths)) if (!fs.existsSync(file)) missing.push(key);
@@ -79,11 +99,11 @@ function requireReadyProject(target, output, { allowVideoSnapshot = false } = {}
         const snapshotFile = managed(root, path.relative(root, path.join(target, models.SNAPSHOT_FILE)), 'file');
         if (fs.existsSync(snapshotFile)) {
           const snapshot = models.snapshotSettings(root, target);
-          if (snapshot.source === state.file) return state; // The planner still checks the episode's effective model.
+          if (samePath(snapshot.source, state.file)) return state; // The planner still checks the episode's effective model.
         }
       }
       if (state.status !== 'ready') throw new Error(`project_setup_required: ${root} — ${state.missing.join(', ')}; complete project-init for this directory`);
-      if (output && requireReadyProject(output).workspace !== state.workspace)
+      if (output && !samePath(requireReadyProject(output).workspace, state.workspace))
         throw new Error('project_setup_required: the storyboard and output must belong to the same selected workspace');
       return state;
     }
@@ -213,7 +233,7 @@ function manageProject(args) {
     fs.mkdirSync(args.workspace, { recursive: true });
   }
   if (!fs.existsSync(args.workspace)) throw new Error('project_setup_required: workspace does not exist; use select with the user-selected directory');
-  const root = fs.realpathSync(args.workspace);
+  const root = savedSpelling(fs.realpathSync(args.workspace));
   if (!fs.statSync(root).isDirectory()) throw new Error('workspace must be a directory');
   if (args.action === 'status') return status(root);
   if (args.action === 'episode' && !fs.existsSync(path.join(root, models.SETTINGS_FILE)))
@@ -259,7 +279,7 @@ function manageProject(args) {
   } finally { fs.rmdirSync(lock); }
 }
 
-module.exports = { manageProject, handoff, requireReadyProject };
+module.exports = { manageProject, handoff, requireReadyProject, savedSpelling };
 if (require.main === module) {
   try {
     const [action, workspace, argument] = process.argv.slice(2);
