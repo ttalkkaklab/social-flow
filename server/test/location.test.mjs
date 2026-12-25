@@ -9,6 +9,7 @@ import path from 'node:path';
 import {execFileSync} from 'node:child_process';
 import {locationSchema} from '../dist/location.js';
 import {TOOLS} from '../dist/tools.js';
+import {ROUTES} from '../dist/handlers.js';
 import {shotImageRequest,recordShotImage,STRUCTURE_VERSION} from '../dist/storyboard.js';
 import {setupProject,png} from './workflow-fixture.mjs';
 const require=createRequire(import.meta.url);
@@ -741,6 +742,10 @@ bpy.ops.wm.save_as_mainfile(filepath=bpy.data.filepath)
       assert.equal(fs.readFileSync(stills.sheets[0].path).readUInt32BE(16),972);
       assert.doesNotThrow(()=>L.requireStoryboardPreviz(readScenes(board),path.dirname(board)));
       const movingClip=path.join(path.dirname(board),stills.shots[0].clip);
+      // The tool's reply points at the per-frame samples and keeps the findings beside them.
+      const reply=JSON.parse((await ROUTES.location_manage({action:'animatic',board,sceneNo:1,clips:'moves'})).content[0].text);
+      assert.deepEqual(reply.shots[0].contact,{...stills.shots[0].contact,samples:reply.shots[0].contact.samples});
+      assert.equal(typeof reply.shots[0].contact.samples,'string');
       // A round that names no language keeps the one of the last subtitled copy.
       const earlier=readScenes(board);
       earlier.SB_DOC.stagingAnimatics[1].captioned={language:'ko'};

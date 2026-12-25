@@ -1343,7 +1343,11 @@ export const ROUTES = {
     },
     location_manage: async (args) => {
         try {
-            return text(JSON.stringify(await manageLocation(args), null, 2));
+            const result = await manageLocation(args);
+            // Inlined, the per-frame samples are most of the reply and push the film path out of a client's preview.
+            if (args.action === 'animatic')
+                result.shots = result.shots?.map(shot => ({ ...shot, contact: { ...shot.contact, samples: 'animatic.json beside the sheets' } }));
+            return text(JSON.stringify(result, null, 2));
         }
         catch (error) {
             return text(error instanceof Error ? error.message : String(error), true);

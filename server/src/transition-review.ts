@@ -124,17 +124,25 @@ export function checkTransitions(packet: TransitionPacket, reads: Transition[] =
   const {pairs, units} = packet;
   if (reads.length !== pairs.length)
     throw Error('transition_coverage: expected '+pairs.length+' adjacent pairs. Read production_workflow status with authoringStage.');
+  // One missing or extra row shifts every later one, so settle the order before judging the evidence.
+  const shifted = pairs.find((p,i) => reads[i].from !== p.from || reads[i].to !== p.to);
+  if (shifted) throw Error('transition_order: expected '+shifted.from+' -> '+shifted.to);
   const map = new Map(units.map(u => [u.id,u]));
+  const problems = new Map<string,string[]>();
+  const note = (what: string, where: string) => problems.set(what,[...(problems.get(what) ?? []),where]);
   for (const [i,{from,to,between}] of pairs.entries()) {
-    const r = reads[i];
-    if (r.from !== from || r.to !== to) throw Error('transition_order: expected '+from+' -> '+to);
-    if (!['linked','ellipsis'].includes(r.verdict)) throw Error('transition_unresolved: '+to);
-    if (!cites(map.get(from),r.fromQuote) || !cites(map.get(to),r.toQuote) ||
-      (r.bridgeQuote && !between.some(id => cites(map.get(id),r.bridgeQuote))))
-      throw Error('transition_quote: cite retained evidence for '+from+' -> '+to);
+    const r = reads[i], pair = from+' -> '+to;
+    if (!['linked','ellipsis'].includes(r.verdict)) { note('transition_unresolved: settle the objection on',pair); continue; }
+    // The missing words can be the disagreement, so the reader settles a clipped quote too.
+    const slip = (name: string, ids: string[], quote?: string) => ids.some(id => cites(map.get(id),quote)) ? [] :
+      [name+(quote?.trim() && ids.some(id => map.get(id)?.quotes.some(q => q.includes(quote.trim()))) ? ' clipped' : ' not in the unit')];
+    const uncited = [...slip('fromQuote',[from],r.fromQuote), ...slip('toQuote',[to],r.toQuote),
+      ...(r.bridgeQuote ? slip('bridgeQuote',between,r.bridgeQuote) : [])];
+    if (uncited.length) note('transition_quote: cite one whole quote of the unit, as transitionPacket lists it, for',pair+' ('+uncited.join(', ')+')');
     if (!specific(r.reason) || [r.fromQuote,r.toQuote,r.bridgeQuote].includes(r.reason))
-      throw Error('transition_reason: explain the link or intended omission before '+to);
+      note('transition_reason: explain the link or intended omission for',pair);
   }
+  if (problems.size) throw Error([...problems].map(([what,where]) => what+' '+where.join('; ')).join('\n'));
 }
 
 export function resolveConcerns(packet: TransitionPacket, issues: Issue[], readerId: string, resolutions: Resolution[] = []) {
@@ -143,11 +151,13 @@ export function resolveConcerns(packet: TransitionPacket, issues: Issue[], reade
   const byId = new Map(resolutions.map(r => [r.id,r]));
   if (open.length !== resolutions.length || byId.size !== open.length || open.some(i => !byId.has(i.id)))
     throw Error('transition_unresolved: address each open '+stage+' concern once. Check transitionIssues in status.');
+  const unsettled: string[] = [];
   for (const issue of open) {
     const r = byId.get(issue.id)!;
     if (!readerId.trim() || !specific(r.reason) || r.reason===r.quote || r.reason===issue.reason ||
         !cites(units.find(u => u.id===r.at),r.quote) || (r.verdict==='repaired' && issue.revision===revision))
-      throw Error('transition_resolution: cite a current passage and explain the disposition of '+issue.id);
-    issue.resolution = {...r, revision, readerId:readerId.trim()};
+      unsettled.push(issue.id);
+    else issue.resolution = {...r, revision, readerId:readerId.trim()};
   }
+  if (unsettled.length) throw Error('transition_resolution: cite a current passage and explain the disposition of '+unsettled.join(', '));
 }

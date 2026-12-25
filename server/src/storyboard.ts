@@ -1192,6 +1192,7 @@ export const scenarioCheckSchema = z.union([
   z.object({ path: z.string().min(1), throughEvent: z.number().int().positive() }).strict(),
   // Return a located finding for each incomplete option, as with the file-backed checker.
   z.object({ synopses: z.array(z.unknown()), format: z.enum(['shorts-9x16', 'youtube-long-16x9']).optional() }).strict(),
+  z.object({ synopsesPath: z.string().min(1), format: z.enum(['shorts-9x16', 'youtube-long-16x9']).optional() }).strict(),
 ]);
 
 export const productionSchema = z.object({ mode: tuple([...V.PRODUCTION_MODES, 'hook_only', 'stills_only', 'hybrid']).optional(), renderRatioVersion: z.literal(1).optional() }).passthrough();
@@ -6242,6 +6243,11 @@ export function checkScenario(
     const findings = storyStageFindings(args.storyStages);
     return {files:[], violations:findings.length, warnings:0, findings};
   }
+  if ('synopsesPath' in args) {
+    const saved = JSON.parse(readFileSync(args.synopsesPath, 'utf8'));
+    const request = Array.isArray(saved) ? {synopses: saved} : Object.hasOwn(Object(saved), 'synopses') ? saved : {synopses: [saved]};
+    return checkScenario(scenarioCheckSchema.parse({...request, ...(args.format && {format: args.format})}));
+  }
   if ('synopses' in args) return hookContract().checkSynopses(args.synopses, args.format);
   if ('pacingTiming' in args) {
     const scenes = join(dirname(args.path),'scenes.js');
@@ -6380,15 +6386,18 @@ export function renderApply(r: ApplyResult): string {
   const head = r.written
     ? `${r.created ? 'Created' : 'Wrote'} ${r.file}`
     : bad.length ? `NOT written — ${bad.length} violation(s) in ${r.file}` : `Dry run — ${r.file} untouched`;
-  const lines = [head, `  ${r.sequences} sequence(s) · ${r.scenes} scene(s) · ${r.shots} shot(s) · ${r.synced} shot label(s) synced from the structure`];
+  // A refusal leads with its reasons. Counts and advice about a board that was not written come after them.
+  const refused = !r.written && bad.length > 0;
+  const lines = [head, ...(refused ? [renderFindings(bad)] : []), `  ${r.sequences} sequence(s) · ${r.scenes} scene(s) · ${r.shots} shot(s) · ${r.synced} shot label(s) synced from the structure`];
   if (r.approvalDropped && r.written) lines.push('  the stale `// approved:` line was dropped; existing task authorization is unchanged');
   if (r.shotVideoRaise) lines.push(...renderShotVideoRaise(r.shotVideoRaise));
   if (r.lighting?.length) lines.push('Lighting source by shot:', ...r.lighting.map(line => '  ' + line));
-  if (r.board?.length) lines.push('Board as written — counts, not targets (storyboard_read level "direction" lists every shot):', ...r.board.map((line) => '  ' + line));
+  if (r.board?.length && !refused) lines.push('Board as written — counts, not targets (storyboard_read level "direction" lists every shot):', ...r.board.map((line) => '  ' + line));
   if (r.delivery) lines.push('Scenario delivery notes carried on the board: ' + (r.delivery.noted - r.delivery.open) + ' of ' + r.delivery.noted + '.');
   if (r.deliveryNotes?.length) lines.push('Delivery notes the scenario gives these lines and the board does not carry yet (information; set acting.direction in English):',
     ...r.deliveryNotes.map(n => '  ' + n.shot + ' ' + (n.line ?? '') + ' · ' + (n.speaker ?? '') + ' · ' + n.note));
-  lines.push('Findings:', renderFindings(r.findings));
+  const rest = refused ? r.findings.filter(f => f.level !== 'bad') : r.findings;
+  if (rest.length || !refused) lines.push('Findings:', renderFindings(rest));
   return lines.join('\n');
 }
 

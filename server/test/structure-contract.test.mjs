@@ -85,6 +85,7 @@ test('a generated shot has one whole spoken sentence and one camera setup', () =
   assert.equal(finding('',{guideFrames:[{triggers:['opening']},{triggers:['angle']}]}),'shot_setup_change');
   assert.equal(finding('',{action:'She whispers, cut to a close-up of her hand.'}),'shot_setup_change');
   assert.equal(finding('',{action:'She lifts the cup. Close-up of her fingers on the rim.'}),'shot_setup_change');
+  assert.match(structure.shotBoundaryFinding(board,{id:'s0001',narration:[{tts:''}],visual:{action:'Wide shot of the door. Cut to a close-up of her hand.'}},0).what,/reads as a cut: "Cut to/);
   assert.equal(finding('',{action:'She whispers "Cut to the chase."'}),undefined);
   assert.equal(finding('',{action:'Orbit the table and settle above her hand.'}),undefined);
   assert.equal(finding('',{action:'Push in from the doorway to a close-up of her hand.'}),undefined);

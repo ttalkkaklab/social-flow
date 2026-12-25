@@ -59,6 +59,7 @@ function renewedFraming(card:Shot, old?:Shot) {
   return !!(p?.why && clean(p.why)!==clean(old?.shot?.why) && p.size && p.angle && p.cameraWork &&
     usable(clean(p.why)) && !/^(ok|okay|same|keep|유지|그대로)$/i.test(clean(p.why)));
 }
+const sceneFields=['directionDefaults','videoDirection.camera','videoDirection.action','videoDirection.sound','videoDirection.prompt','videoDirection.openingPositions'];
 function sceneDirection(s?:Scene) {
   const v=s?.videoDirection;
   const defaults=Object.entries(s?.directionDefaults ?? {}).filter(([,value])=>Array.isArray(value)?value.length:!!value);
@@ -70,12 +71,13 @@ export function saveIntents(before:Board,after:Board,adoptingShot?:string) {
   const errors:{level:'bad';code:string;where:string;what:string}[]=[];
   const changes=new Map<Shot,NonNullable<Shot['shot']>>();
   const priorCards=new Map(before.SCENES?.map(card=>[card.id,card]));
-  const reject=(where:string)=>errors.push({level:'bad',code:'viewer_intent_required',where,what:intentMessage});
+  const reject=(where:string,early='')=>errors.push({level:'bad',code:'viewer_intent_required',where,what:intentMessage+early});
   for (const scene of after.STRUCTURE?.scenes ?? []) {
     const oldScene=before.STRUCTURE?.scenes.find(s=>s.no===scene.no);
     const sceneChange=!isDeepStrictEqual(sceneDirection(scene),sceneDirection(oldScene)) && sceneDirection(scene).some(Boolean);
     const cards=(after.SCENES ?? []).filter(c=>c.scene===scene.no && generated(scene,c));
-    if (sceneChange && !cards.length && (!scene.render || scene.render.mode==='generated_video')) reject('scene '+scene.no);
+    if (sceneChange && !cards.length && (!scene.render || scene.render.mode==='generated_video'))
+      reject('scene '+scene.no,' Until then leave out '+sceneDirection(scene).flatMap((value,i)=>value ? [sceneFields[i]] : []).join(', ')+'.');
     for (const card of cards) {
       const old=priorCards.get(card.id);
       const key=intentKey(card,scene);

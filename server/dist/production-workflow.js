@@ -206,11 +206,33 @@ export function selectedFlowDurations(state) {
     }
     return durations;
 }
-function requireTiming(findings) {
+/** Every blocking finding, one line per code and message with all its places. A capped list hides the rest until the next submission. */
+function timingErrors(findings) {
     const priority = (f) => Number(f.code === 'pacing_required' || f.code === 'cycle_overrun' || f.code === 'sequence_overrun');
-    const errors = findings.filter(f => f.level === 'bad').sort((a, b) => priority(b) - priority(a));
-    if (errors.length)
-        throw Error(errors.slice(0, 6).map(f => f.code + ' ' + f.where + ' ' + f.what).join(' / '));
+    const rows = new Map();
+    for (const f of findings.filter(f => f.level === 'bad').sort((a, b) => priority(b) - priority(a))) {
+        const key = f.code + '\0' + f.what, row = rows.get(key);
+        if (row)
+            row.where.push(f.where);
+        else
+            rows.set(key, { code: f.code, what: f.what, where: [f.where] });
+    }
+    return [...rows.values()].map(r => r.code + ' ' + r.where.join(', ') + ' ' + r.what).join('\n');
+}
+function requireTiming(findings) {
+    const errors = timingErrors(findings);
+    if (errors)
+        throw Error(errors);
+}
+/** How the reader's pacing and knowledge rows compare with the story, or with the board that performs it. */
+function performanceFindings(dir, scenario, board, read) {
+    const pacing = shared('../../skills/storyboard/references/story-pacing.js').pacingReport(scenario, {
+        dir, board, reading: read?.pacingRead, required: true,
+    });
+    const knowledge = shared('../../skills/storyboard/references/story-knowledge.js').knowledgeReport(scenario, {
+        directory: dir, board, reading: read?.knowledge, required: true,
+    });
+    return [...(pacing?.findings ?? []), ...(knowledge?.findings ?? [])];
 }
 // A retake may renew one independent read on a previously approved board.
 // It cannot establish the first handoff, waive pacing, or approve an episode.
@@ -381,6 +403,7 @@ export function manageWorkflow(raw) {
             const dir = path.join(episode, 'storyboard');
             const objections = input.decisionRead?.transitions?.filter(t => t.verdict === 'missing' || t.verdict === 'unclear') ?? [];
             const hold = recording || objections.length > 0;
+            let readFindings = '';
             if (hold) {
                 const { board, hash } = boardSource(episode);
                 const status = authoringStatus(episode, state, board);
@@ -394,6 +417,14 @@ export function manageWorkflow(raw) {
                 if (name === 'storyboard')
                     sources[path.join(dir, 'scenes.js')] = hash;
                 recordConcerns(packet, state.transitionIssues ??= [], input.concernRead?.readerId ?? input.decisionRead.readerId, input.concernRead?.findings ?? [], objections);
+                // Name the other disagreements too, so the writer repairs them in the same pass. They never cost the reader the saved objection.
+                if (input.decisionRead)
+                    try {
+                        const scenario = fs.readFileSync(path.join(dir, 'scenario.md'), 'utf8');
+                        if (createHash('sha256').update(scenario).digest('hex') === status.documentHashes['scenario.md'])
+                            readFindings = timingErrors(performanceFindings(dir, scenario, name === 'storyboard' ? board : undefined, input.decisionRead));
+                    }
+                    catch { /* The next full check reports a story it cannot read. */ }
                 // Keep the original observations. A previous approval cannot clear a new objection.
                 if (name === 'story')
                     delete saved.story;
@@ -464,15 +495,23 @@ export function manageWorkflow(raw) {
                     return content;
                 };
                 const synopsis = plans.savedSynopsis(readSource('synopsis.md'), { archived: name !== 'story' || saved.story === revision });
-                const checkPerformance = (scenario) => {
-                    const report = shared('../../skills/storyboard/references/story-pacing.js').pacingReport(scenario, {
-                        dir, board: name === 'storyboard' ? board : undefined, reading: input.decisionRead?.pacingRead, required: true,
-                    });
-                    const knowledge = shared('../../skills/storyboard/references/story-knowledge.js').knowledgeReport(scenario, {
-                        directory: dir, board: name === 'storyboard' ? board : undefined, reading: input.decisionRead?.knowledge, required: true,
-                    });
-                    requireTiming([...(report?.findings ?? []), ...(knowledge?.findings ?? [])]);
+                // A read of another revision would turn every comparison below into noise.
+                if (input.decisionRead && input.decisionRead.revision !== revision)
+                    throw Error('story_read_required: decisionRead.revision names another ' + name + ' revision. Have the reader judge the current one.');
+                // These checks stand apart, so one refusal lists what each of them found. Inside a block the later step needs the earlier one.
+                const problems = [];
+                const gather = (check) => {
+                    try {
+                        check();
+                    }
+                    catch (error) {
+                        const { message } = error;
+                        if (message.startsWith('head_moved'))
+                            throw error;
+                        problems.push(message);
+                    }
                 };
+                const checkPerformance = (scenario) => requireTiming(performanceFindings(dir, scenario, name === 'storyboard' ? board : undefined, input.decisionRead));
                 const channelPolicy = shared('../../skills/storyboard/references/story-pacing.js').cyclePolicy(dir);
                 if (name === 'storyboard' && (channelPolicy || (saved[name] === revision && !input.decisionRead &&
                     shared('../../skills/storyboard/references/story-sequences.js').unified(board)))) {
@@ -499,9 +538,11 @@ export function manageWorkflow(raw) {
                     if (stageIssues.length)
                         throw Error(stageIssues[0].code + ': ' + stageIssues[0].what);
                     const scenario = readSource('scenario.md');
-                    checkPerformance(scenario);
-                    const beats = plans.scenarioBeatKeys(synopsis, scenario);
-                    plans.requireDecisionRead(input.decisionRead, revision, beats.map((b) => [b.text]), beats.filter((b) => b.priceEvidence).map((b) => b.text));
+                    gather(() => checkPerformance(scenario));
+                    gather(() => {
+                        const beats = plans.scenarioBeatKeys(synopsis, scenario);
+                        plans.requireDecisionRead(input.decisionRead, revision, beats.map((b) => [b.text]), beats.filter((b) => b.priceEvidence).map((b) => b.text));
+                    });
                     saved.storyRead = input.decisionRead;
                     if (saved.story !== revision)
                         delete saved.storyboardRead;
@@ -550,28 +591,31 @@ export function manageWorkflow(raw) {
                             '. Read storyboard_read.scenarioContinuity.dialogue for the full comparison before completing this revision.');
                     }
                     if (saved.storyboard !== revision || input.decisionRead) {
-                        checkPerformance(readSource('scenario.md'));
-                        if (!synopsis.presentation)
-                            throw Error('synopsis_plan_required: recheck the historical synopsis and story before handing off a newly directed board.');
-                        const beats = plans.scenarioBeatKeys(synopsis, readSource('scenario.md'));
-                        const coverage = continuity.beatCoverage;
-                        if (beats.some((b, i) => coverage?.[i]?.key !== b.key || !coverage[i].passages.length) ||
-                            continuity.links.some((link) => link.status !== 'linked'))
-                            throw Error('synopsis_beat_shot_required: bind the reviewed turns and their causes to performed actions or lines in shot order.');
-                        const priceEvidence = coverage.flatMap((b, i) => beats[i].priceEvidence ? b.passages : []);
-                        plans.requireDecisionRead(input.decisionRead, revision, coverage.map((b) => b.passages), priceEvidence);
-                        plans.requireAdaptationRead(coverage, input.decisionRead?.adaptations);
                         saved.storyboardRead = input.decisionRead;
+                        gather(() => checkPerformance(readSource('scenario.md')));
+                        gather(() => {
+                            if (!synopsis.presentation)
+                                throw Error('synopsis_plan_required: recheck the historical synopsis and story before handing off a newly directed board.');
+                            const beats = plans.scenarioBeatKeys(synopsis, readSource('scenario.md'));
+                            const coverage = continuity.beatCoverage;
+                            if (beats.some((b, i) => coverage?.[i]?.key !== b.key || !coverage[i].passages.length) ||
+                                continuity.links.some((link) => link.status !== 'linked'))
+                                throw Error('synopsis_beat_shot_required: bind the reviewed turns and their causes to performed actions or lines in shot order.');
+                            const priceEvidence = coverage.flatMap((b, i) => beats[i].priceEvidence ? b.passages : []);
+                            gather(() => plans.requireDecisionRead(input.decisionRead, revision, coverage.map((b) => b.passages), priceEvidence));
+                            gather(() => plans.requireAdaptationRead(coverage, input.decisionRead?.adaptations));
+                        });
                     }
-                    shared('../../skills/storyboard/references/location-assets.js').requireStoryboardPreviz(board, dir);
+                    gather(() => shared('../../skills/storyboard/references/location-assets.js').requireStoryboardPreviz(board, dir));
                     if (!status.cutReview && shared('../../skills/storyboard/references/story-sequences.js').unified(board))
-                        requireTiming(shared('../../skills/storyboard/references/story-cycles.js').readCycles(dir, board).findings);
-                    if (status.cutReview) {
-                        const cycles = shared('../../skills/storyboard/references/story-cycles.js').readCycles(dir, board);
-                        if (cycles.sha256 !== (status.documentHashes['story-cycles.json'] ?? null))
-                            throw Error('head_moved: reread the sequence plan');
-                        cutChecks().requireCutReview(board, cycles, saved.storyboardRead?.cutReview);
-                    }
+                        gather(() => requireTiming(shared('../../skills/storyboard/references/story-cycles.js').readCycles(dir, board).findings));
+                    if (status.cutReview)
+                        gather(() => {
+                            const cycles = shared('../../skills/storyboard/references/story-cycles.js').readCycles(dir, board);
+                            if (cycles.sha256 !== (status.documentHashes['story-cycles.json'] ?? null))
+                                throw Error('head_moved: reread the sequence plan');
+                            cutChecks().requireCutReview(board, cycles, saved.storyboardRead?.cutReview);
+                        });
                 }
                 if (name === 'story' && saved.story !== revision)
                     delete saved.storyboard;
@@ -579,14 +623,17 @@ export function manageWorkflow(raw) {
                 const open = state.transitionIssues?.some(i => i.stage === name && !i.resolution);
                 if (read || open) {
                     const packet = currentTransitions(dir, board, name, status);
-                    if (packet && read) {
-                        checkTransitions(packet, read.transitions);
-                        resolveConcerns(packet, state.transitionIssues ?? [], read.readerId, read.resolutions);
+                    if (packet) {
+                        if (read)
+                            gather(() => checkTransitions(packet, read.transitions));
+                        gather(() => resolveConcerns(packet, state.transitionIssues ?? [], read?.readerId ?? '', read?.resolutions));
                     }
                     else if (open || read?.transitions?.length || read?.resolutions?.length) {
-                        throw Error('transition_scope: resolve outstanding concerns on a current fiction or adapted handoff.');
+                        problems.push('transition_scope: resolve outstanding concerns on a current fiction or adapted handoff.');
                     }
                 }
+                if (problems.length)
+                    throw Error(problems.join('\n'));
                 saved[name] = revision;
             }
             if (!legacy && !retake) {
@@ -603,7 +650,7 @@ export function manageWorkflow(raw) {
                 fs.rmSync(temporary, { force: true });
             }
             if (hold)
-                return { ...progress(episode, state), transitionStatus: 'needs_revision' };
+                return { ...progress(episode, state), transitionStatus: 'needs_revision', ...(readFindings && { readFindings }) };
             return progress(episode, state, input.action === 'complete' ? name : undefined);
         }
         const stage = input.stage;

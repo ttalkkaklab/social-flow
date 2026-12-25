@@ -1436,7 +1436,10 @@ describe('icon attributes come after every shot\'s characters', () => {
     const bad = result => result.findings.filter(f => f.level === 'bad').map(f => f.code);
     const card = () => readBoard(dir).win.SCENES[0];
     // A scene board directs the camera on the scene, so a shot cannot state its own.
-    assert.deepEqual(bad(patch({ shotsById: [{ id: 's0001', shot: { ...card(), shot: { ...card().shot, cameraWork: { technique: 'camera.static', reason: hold.reason } } } }] })), ['shot_camera_work']);
+    const refused = patch({ shotsById: [{ id: 's0001', shot: { ...card(), shot: { ...card().shot, cameraWork: { technique: 'camera.static', reason: hold.reason } } } }] });
+    assert.deepEqual(bad(refused), ['shot_camera_work']);
+    // A client's preview cuts the end of a long reply, so the reason comes right after the verdict.
+    assert.ok(storyboardImages.renderApply(refused).split('\n')[1].includes(refused.findings.find(f => f.level === 'bad').what));
 
     const jobs = join(dir, '.work/video-routing/state.json');
     mkdirSync(dirname(jobs), { recursive: true });
@@ -3165,6 +3168,15 @@ describe('scenario_check runner', () => {
     assert.match(preflight({...option.storyStages,obstacle:' '}).findings[0].what,/obstacle/);
     const check = synopses => checkScenario(scenarioCheckSchema.parse({synopses}));
     assert.deepEqual(check([option, synopsisFixture({primaryHookType:'sensory_pattern',direction:'D2'}).option]).synopses.map(x => x.primaryHookType), ['sensory_pattern','sensory_pattern']);
+    const file = join(tmp(),'synopses.json');
+    for (const saved of [option,[option],{synopses:[option]}]) {
+      writeFileSync(file,JSON.stringify(saved));
+      assert.deepEqual(checkScenario(scenarioCheckSchema.parse({synopsesPath:file,format:'shorts-9x16'})).synopses,[option]);
+    }
+    writeFileSync(file,'"draft"');
+    assert.ok(checkScenario(scenarioCheckSchema.parse({synopsesPath:file})).violations);
+    writeFileSync(file,JSON.stringify({synopses:option}));
+    assert.throws(()=>checkScenario(scenarioCheckSchema.parse({synopsesPath:file})));
     const result = check([option, {direction:'D1',text:' ',primaryHookType:['sensory_pattern']}]);
     assert.deepEqual(result.findings.map(f=>f.code), ['synopsis_direction','synopsis_text','hook_type_invalid']);
     assert.equal(result.synopses, undefined);
