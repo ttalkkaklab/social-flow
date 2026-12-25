@@ -146247,6 +146247,7 @@ var modes = {
   plainSpokenLine: external_exports.literal(true).optional().describe("Render the single native spoken line without quotation marks to reduce unwanted subtitles."),
   indexSpeechCues: external_exports.literal(true).optional().describe("For a single Korean line, refer to unique spoken timing cues by position outside the dialogue to avoid stray captions."),
   reviewedStart: hex.optional().describe("SHA-256 of the finished opening after comparing its crop, cast and blocking with the Blender guide. Repeat it for sync and draft."),
+  voiceWithImages: external_exports.literal(true).optional().describe("The approved stills show the sole visible speaker. Verify the registered character and attach its pinned voice once without repeating its portraits. Use Ingredients. Spoken shots default to Omni."),
   storyImages: external_exports.array(hex).min(2).max(5).optional(),
   endFrame: hex.optional(),
   motionApproval: hex.optional(),
@@ -146787,6 +146788,9 @@ function manifest(input2, binding, state3, replay, skipEligibility = !!replay, p
     if (new Set(voiceLinks.map((v) => v.id)).size !== voiceLinks.length || new Set(voiceLinks.map((v) => v.name)).size !== voiceLinks.length) failures.add("voice_conflict");
   }
   const directions3 = input2.voiceDirections ?? (spoken.length && voiceLinks.length === voices.length && voices.length ? voiceLinks.map((v) => ({ speaker: v.owner, sampleSha256: v.sha256, direction: "Use the registered voice for " + v.owner + "." })) : void 0);
+  const actor3 = characters[0], voice = voiceLinks[0];
+  const directVoice = input2.voiceWithImages && mode === "ingredients" && !clip2 && !continuity2 && items.length > 0 && items.length <= 3 && items.every((a) => a.uses.some((u) => u.role === "start" || u.role === "guide")) && (items.length === 1 || !!storyImages) && visible2.size === 1 && characters.length === 1 && voiceLinks.length === 1 && voice.characterId === actor3.id && voice.owner === actor3.owner && !voice.standalone && spoken.length > 0 && spoken.every((t2) => t2.speaker === actor3.owner && t2.kind === "on_screen");
+  if (input2.voiceWithImages && !directVoice) failures.add("single_visible_speaker_required");
   const voiceName = (node) => voices.find((v) => v.slot === node.slot && v.sha256 === node.sha256 && directions3?.some((d) => d.speaker === v.owner))?.owner;
   const renderText = (node) => node.kind === "line" && directions3 ? "[Line " + (spoken.findIndex((t2) => t2.id === node.turnId) + 1) + "] " + node.text : node.text;
   let text8 = prompt?.nodes.map((node) => {
@@ -146806,7 +146810,7 @@ function manifest(input2, binding, state3, replay, skipEligibility = !!replay, p
   if (embedded.length) text8 = (hasEnd ? "Animate directly from Start into End in one continuous real-time take. Only the existing subjects appear; keep their clothing, weapons, and environment unchanged.\n" : !previous || single?.authoredAction ? "Begin on the supplied Start frame and follow the authored rhythm. Keep the existing subjects, clothing, props and environment unchanged.\n" : "Begin on the supplied Start frame and immediately break into dynamic real-time motion. Only the existing subjects appear; keep their clothing, weapons, and environment unchanged.\n") + text8;
   else if (hasEnd) text8 = "Animate directly from Start into End in one continuous real-time take.\n" + text8;
   if (mode === "ingredients" && prompt) {
-    const body = prompt.nodes.map((node) => {
+    let body = prompt.nodes.map((node) => {
       if (node.kind !== "mention") return renderText(node);
       const speaker = voiceName(node);
       if (speaker) return speaker;
@@ -146817,6 +146821,14 @@ function manifest(input2, binding, state3, replay, skipEligibility = !!replay, p
       if (ref2 < 0) failures.add("unmapped_reference");
       return items[ref2] === motion2 ? "Video 1" : "Image " + (ref2 + 1);
     }).join("").replace(/\[Storyboard camera\]\s*/g, "").replace(/\s*\[\/Storyboard camera\]/g, "").replace("Open on Start ", continuity2 ? "Opening action: " : "Open on Image 1 ").replace(/ {2,}/g, " ");
+    if (directVoice && card && !structured && !card.moments?.some((m2) => m2.actionCue) && !input2.indexSpeechCues && !input2.plainSpokenLine) {
+      const saved = card.videoDirection?.prompt?.replace(/\[Storyboard camera\]\s*/g, "").replace(/\s*\[\/Storyboard camera\]/g, "").trim();
+      if (saved && !/[{}]/.test(saved) && body.replace(/\[Line \d+\] /g, "").includes(saved) && spoken.every((t2) => saved.split('"' + t2.words + '"').length === 2)) {
+        let short = saved;
+        for (const [i2, t2] of spoken.entries()) short = short.replace('"' + t2.words + '"', (line2) => "[Line " + (i2 + 1) + "] " + line2);
+        if (body.includes(short)) body = short;
+      }
+    }
     const rhythm2 = legacy ? "Drive fast, committed, overlapping momentum continuously through every beat." : "Respect the authored rhythm and carry each visible change into the next beat.";
     text8 = [
       storyImages ? "Use Images 1 through " + storyImages.length + " as visual continuity anchors in one continuous real-time action take. " + rhythm2 : continuity2 ? "Use Image 1 for identity, wardrobe and setting only. Establish the specified new camera position independently of the reference framing." : "Use Image 1 as the composition guide. Preserve the following references in attachment order.",
@@ -146859,6 +146871,10 @@ function manifest(input2, binding, state3, replay, skipEligibility = !!replay, p
     check2(text8.split(quoted).length === 2, "single_speech_quote_required");
     text8 = text8.replace(quoted, () => "[Line 1] " + line2);
   }
+  if (directVoice) {
+    Object.assign(voice, { standalone: true, linkedActor: actor3 });
+    characters.splice(0, 1);
+  }
   const audio = voiceLinks.filter((v) => v.standalone);
   if (audio.length) text8 = audio.map((v) => v.name + " (voice of " + v.owner + ")").join(" ") + " " + text8;
   const cast = { ...characters.length ? { characters } : {}, ...voiceLinks.length ? { voiceLinks } : {} };
@@ -146876,7 +146892,8 @@ function manifest(input2, binding, state3, replay, skipEligibility = !!replay, p
   if (isFlowVeoLiteModel(model3) && !skipEligibility) {
     if (!VEO_LITE_SECONDS.has(seconds2)) failures.add("veo_lite_duration_unsupported");
     if (resolution3 !== "720p") failures.add("veo_lite_resolution_unsupported");
-    if (spoken.length || voiceLinks.length || directions3) failures.add("veo_lite_voice_unsupported");
+    const explicitVoice = directVoice && input2.model === FLOW_VEO_LITE_LP_MODEL && seconds2 === 8;
+    if ((spoken.length || voiceLinks.length || directions3) && !explicitVoice) failures.add("veo_lite_voice_unsupported");
     if (motion2) failures.add("veo_lite_motion_unsupported");
   }
   const refs = items.map((a, i2) => ({ index: i2 + 1, roles: a.uses.map((u) => u.slot), id: a.id }));
@@ -147497,7 +147514,8 @@ async function flowSession(raw, drive = runEgo) {
         const claim = claims(now, episode, input2.spaceId), jobs2 = claim.jobs, job2 = now.jobs[input2.requestId];
         bound(now);
         check2(job2.phase === "draft" && job2.planId === input2.planId && !claim.occupied && !claim.overlaps(plan), "already_dispatched");
-        check2(claim.spent + job2.proof.credits <= input2.maxTotalCredits, "budget_exceeded");
+        const freeOnly = plan.settings.model === FLOW_VEO_LITE_LP_MODEL && job2.proof.credits === 0 && input2.maxCredits === 0 && input2.maxTotalCredits === 0;
+        check2(freeOnly || claim.spent + job2.proof.credits <= input2.maxTotalCredits, "budget_exceeded");
         check2(!state4.jobs[job2.requestId], "request_conflict");
         const prior = Object.values(state4.jobs).map((row2) => {
           check2(hex.safeParse(row2.planId).success, "prior_plan_invalid");

@@ -21,7 +21,7 @@ import { readBoard, type Board, type Shot } from './storyboard.js';
 import { atomicJson, routingHash } from './routing-files.js';
 import { videoTransaction, type VideoState } from './video-state.js';
 import { completeVideo, inspectMedia } from './video-probe.js';
-import { actionDirection, FLOW_EDITOR_MODEL, FLOW_EDITOR_MODELS, isFlowEditorModel, isFlowVeoLiteModel, type FlowEditorModel } from './action-rehearsal.js';
+import { actionDirection, FLOW_EDITOR_MODEL, FLOW_EDITOR_MODELS, FLOW_VEO_LITE_LP_MODEL, isFlowEditorModel, isFlowVeoLiteModel, type FlowEditorModel } from './action-rehearsal.js';
 
 const sha = (value:Buffer|string)=>createHash('sha256').update(value).digest('hex');
 const hex = z.string().regex(/^[a-f0-9]{64}$/);
@@ -33,6 +33,7 @@ const bind = {...browser,name:z.string().trim().min(1).max(90),profileId:z.strin
 const scope = {sceneNo:z.number().int().positive().optional(),part:z.string().min(1).optional()};
 const unit = {sceneNo:z.number().int().positive(),part:scope.part};
 const modes = {plainSpokenLine:z.literal(true).optional().describe('Render the single native spoken line without quotation marks to reduce unwanted subtitles.'),indexSpeechCues:z.literal(true).optional().describe('For a single Korean line, refer to unique spoken timing cues by position outside the dialogue to avoid stray captions.'),reviewedStart:hex.optional().describe('SHA-256 of the finished opening after comparing its crop, cast and blocking with the Blender guide. Repeat it for sync and draft.'),
+  voiceWithImages:z.literal(true).optional().describe('The approved stills show the sole visible speaker. Verify the registered character and attach its pinned voice once without repeating its portraits. Use Ingredients. Spoken shots default to Omni.'),
   storyImages:z.array(hex).min(2).max(5).optional(),endFrame:hex.optional(),motionApproval:hex.optional(),noPreviz:z.literal(true).optional(),openingContains:z.array(hex).min(1).max(50).optional(),voiceDirections:z.array(z.object({
     speaker:z.string().regex(/^[a-z0-9-]+$/),sampleSha256:hex,
     direction:z.string().trim().min(4).max(360).regex(/^[^@"“”\r\n]+$/)
@@ -542,6 +543,16 @@ function manifest(input:UnitInput,binding:Binding,state:State,replay?:'preI2v'|'
   }
   const directions=input.voiceDirections ?? (spoken.length && voiceLinks.length===voices.length && voices.length
     ? voiceLinks.map(v=>({speaker:v.owner,sampleSha256:v.sha256,direction:'Use the registered voice for '+v.owner+'.'})) : undefined);
+  // A visible character chip includes portraits and its own audio. When the
+  // reviewed stills already show that person, keep the registered link for
+  // verification and spend just one audio slot in the composer.
+  const actor=characters[0],voice=voiceLinks[0];
+  const directVoice=input.voiceWithImages && mode==='ingredients' && !clip && !continuity &&
+    items.length>0 && items.length<=3 && items.every(a=>a.uses.some(u=>u.role==='start'||u.role==='guide')) &&
+    (items.length===1 || !!storyImages) && visible.size===1 && characters.length===1 && voiceLinks.length===1 &&
+    voice.characterId===actor.id && voice.owner===actor.owner && !voice.standalone &&
+    spoken.length>0 && spoken.every(t=>t.speaker===actor.owner && t.kind==='on_screen');
+  if(input.voiceWithImages && !directVoice)failures.add('single_visible_speaker_required');
   const voiceName=(node:{slot:string;sha256?:string})=>voices.find(v=>v.slot===node.slot &&
     v.sha256===node.sha256 && directions?.some(d=>d.speaker===v.owner))?.owner;
   const renderText=(node:{kind:'text';text:string}|{kind:'line';turnId:string;text:string})=>
@@ -567,7 +578,7 @@ function manifest(input:UnitInput,binding:Binding,state:State,replay?:'preI2v'|'
     : 'Begin on the supplied Start frame and immediately break into dynamic real-time motion. Only the existing subjects appear; keep their clothing, weapons, and environment unchanged.\n')+text;
   else if(hasEnd)text='Animate directly from Start into End in one continuous real-time take.\n'+text;
   if(mode==='ingredients' && prompt) {
-    const body=prompt.nodes.map(node=>{
+    let body=prompt.nodes.map(node=>{
       if(node.kind!=='mention')return renderText(node);
       const speaker=voiceName(node);
       if(speaker)return speaker;
@@ -578,6 +589,17 @@ function manifest(input:UnitInput,binding:Binding,state:State,replay?:'preI2v'|'
       if(ref<0) failures.add('unmapped_reference');
       return items[ref]===motion?'Video 1':'Image '+(ref+1);
     }).join('').replace(/\[Storyboard camera\]\s*/g,'').replace(/\s*\[\/Storyboard camera\]/g,'').replace('Open on Start ',continuity?'Opening action: ':'Open on Image 1 ').replace(/ {2,}/g,' ');
+    // Reuse the approved camera and performance once. Keep the full rendering
+    // whenever the text has other bindings, distinct actions or timing cues.
+    if(directVoice && card && !structured && !card.moments?.some(m=>m.actionCue) && !input.indexSpeechCues && !input.plainSpokenLine) {
+      const saved=card.videoDirection?.prompt?.replace(/\[Storyboard camera\]\s*/g,'').replace(/\s*\[\/Storyboard camera\]/g,'').trim();
+      if(saved && !/[{}]/.test(saved) && body.replace(/\[Line \d+\] /g,'').includes(saved) &&
+          spoken.every(t=>saved.split('"'+t.words+'"').length===2)) {
+        let short=saved;
+        for(const [i,t] of spoken.entries())short=short.replace('"'+t.words+'"',line=>'[Line '+(i+1)+'] '+line);
+        if(body.includes(short))body=short;
+      }
+    }
     const rhythm=legacy?'Drive fast, committed, overlapping momentum continuously through every beat.':
       'Respect the authored rhythm and carry each visible change into the next beat.';
     text=[storyImages?'Use Images 1 through '+storyImages.length+' as visual continuity anchors in one continuous real-time action take. '+rhythm:continuity?'Use Image 1 for identity, wardrobe and setting only. Establish the specified new camera position independently of the reference framing.':'Use Image 1 as the composition guide. Preserve the following references in attachment order.',
@@ -616,6 +638,10 @@ function manifest(input:UnitInput,binding:Binding,state:State,replay?:'preI2v'|'
     check(text.split(quoted).length===2,'single_speech_quote_required');
     text=text.replace(quoted,()=> '[Line 1] '+line);
   }
+  if(directVoice) {
+    Object.assign(voice,{standalone:true,linkedActor:actor});
+    characters.splice(0,1);
+  }
   const audio=voiceLinks.filter(v=>v.standalone);
   if(audio.length)text=audio.map(v=>v.name+' (voice of '+v.owner+')').join(' ')+' '+text;
   const cast={...(characters.length ? {characters} : {}),...(voiceLinks.length?{voiceLinks}:{})};
@@ -633,7 +659,8 @@ function manifest(input:UnitInput,binding:Binding,state:State,replay?:'preI2v'|'
   if (isFlowVeoLiteModel(model) && !skipEligibility) {
     if (!VEO_LITE_SECONDS.has(seconds)) failures.add('veo_lite_duration_unsupported');
     if (resolution!=='720p') failures.add('veo_lite_resolution_unsupported');
-    if (spoken.length || voiceLinks.length || directions) failures.add('veo_lite_voice_unsupported');
+    const explicitVoice=directVoice && input.model===FLOW_VEO_LITE_LP_MODEL && seconds===8;
+    if ((spoken.length || voiceLinks.length || directions) && !explicitVoice) failures.add('veo_lite_voice_unsupported');
     if (motion) failures.add('veo_lite_motion_unsupported');
   }
   const refs=items.map((a,i)=>({index:i+1,roles:a.uses.map(u=>u.slot),id:a.id}));
@@ -1207,7 +1234,11 @@ export async function flowSession(raw:unknown,drive:Driver=runEgo) {
         const claim=claims(now,episode,input.spaceId), jobs=claim.jobs, job=now.jobs[input.requestId];
         bound(now);
         check(job.phase==='draft' && job.planId===input.planId && !claim.occupied && !claim.overlaps(plan),'already_dispatched');
-        check(claim.spent+job.proof.credits<=input.maxTotalCredits,'budget_exceeded');
+        // A zero-only approval cannot add to earlier paid channel commitments.
+        // Keep the channel cap for every request that permits a positive quote.
+        const freeOnly=plan.settings.model===FLOW_VEO_LITE_LP_MODEL && job.proof.credits===0 &&
+          input.maxCredits===0 && input.maxTotalCredits===0;
+        check(freeOnly || claim.spent+job.proof.credits<=input.maxTotalCredits,'budget_exceeded');
         check(!state.jobs[job.requestId],'request_conflict');
         const prior=Object.values(state.jobs).map(row=>{
           check(hex.safeParse(row.planId).success,'prior_plan_invalid');

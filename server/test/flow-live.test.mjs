@@ -57,6 +57,48 @@ test('observation can see progress without a video ID but never guesses between 
   assert.deepEqual(await invoke([pending,failed]),{state:'unknown'}); // an earlier tile is missing
 });
 
+test('an unchanged editor can observe a fresh bound gallery without a second click',async()=>{
+  const project=randomUUID(),id=randomUUID(),account='owner@example.invalid',name='Film';
+  const identity={origin:'https://flow.google.com',project,account,name};
+  const job={action:'observe',sharedGrid:true,items:[{id}],approved:{before:[id]},stop:'/does-not-exist/STOP',
+    binding:{project,name,account:createHash('sha256').update(account).digest('hex')}};
+  const input={id,type:'image',name:'one.png'};
+  let closed=0;
+  const page=(rows,who=identity)=>{
+    const replies=[who,who,rows];
+    return {url:async()=>identity.origin+'/project/'+project,evaluate:async()=>replies.shift(),
+      waitForFunction:async()=>{},close:async()=>{closed++;},click:async()=>assert.fail('No generation or import')};
+  };
+  const run=(rows,who)=>drive(page([input]),job,async()=>page(rows,who));
+  assert.deepEqual(await run([input]),{state:'unknown',reason:'flow_submission_unconfirmed'});
+  assert.deepEqual(await run([{type:'pending',progress:'17%'},input]),{state:'processing',progress:'17%'});
+  await assert.rejects(run([input],{...identity,project:randomUUID()}),/binding_changed/);
+  assert.equal(closed,3);
+});
+
+test('rotated thumbnail URLs require byte-identical images and a unique gallery owner',async t=>{
+  const {previewAliases}=await import('../../skills/generate-cut-videos/references/flow-live.mjs');
+  const id=randomUUID(),base='https://flow.google.com/asb/',tile=base+'new',chip=base+'old';
+  const media=[{src:tile,dataset:{mediaId:id}}],chips=[{src:chip,closest:()=>null}];
+  let content='same';
+  const doc={querySelectorAll:q=>q.startsWith('flow-grid')?media:chips};
+  const fetchImage=async src=>new Response(src===tile?'same':content,{headers:{'content-type':'image/png'}});
+  for(const [key,value] of Object.entries({document:doc,fetch:fetchImage})){
+    const old=Object.getOwnPropertyDescriptor(globalThis,key);
+    t.after(()=>old?Object.defineProperty(globalThis,key,old):delete globalThis[key]);
+    Object.defineProperty(globalThis,key,{configurable:true,value});
+  }
+  assert.deepEqual(await previewAliases([id]),[{index:0,id,chip,tile}]);
+  content='different';
+  assert.deepEqual(await previewAliases([id]),[]);
+  content='same';
+  media.push({src:tile,dataset:{mediaId:randomUUID()}});
+  assert.deepEqual(await previewAliases([id]),[]);
+  media.pop();
+  chips[0].src='https://other.example.invalid/asb/old';
+  assert.deepEqual(await previewAliases([id]),[]);
+});
+
 test('a missing, ambiguous or insufficient account balance cannot send a request or open a purchase',async t=>{
   const dir=mkdtempSync(join(tmpdir(),'flow-balance-'));
   t.after(()=>rmSync(dir,{recursive:true,force:true}));
@@ -178,6 +220,22 @@ test('conditional activation rejects stale text, changed price and lost focus be
   assert.equal(clicks,0);
   materials=[];
   assert.equal(editorBoundary(guard),true);
+  assert.equal(clicks,1);
+  let validate,blocked=0;
+  Object.assign(button,{dataset:{},addEventListener:(_,fn)=>{validate=fn;},removeEventListener:()=>{}});
+  const native={...guard,native:true};
+  const event={preventDefault:()=>blocked++,stopImmediatePropagation(){}};
+  assert.equal(editorBoundary(native),true);
+  assert.equal(button.dataset.flowApproval,'ready');
+  doc.body.innerText='생성 시 43 크레딧';
+  validate(event);
+  assert.equal(blocked,1);
+  assert.equal(button.dataset.flowApproval,'blocked');
+  doc.body.innerText='생성 시 42 크레딧';
+  assert.equal(editorBoundary(native),true);
+  validate(event);
+  assert.equal(blocked,1);
+  assert.equal(button.dataset.flowApproval,undefined);
   assert.equal(clicks,1);
 });
 
