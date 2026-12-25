@@ -10,6 +10,18 @@ import { sceneVideoDirectionSchema } from './msr-opening.js';
 import type { Scene, Shot } from './storyboard.js';
 
 export const FLOW_EDITOR_MODEL = 'Omni 1.2 Flash';
+export const FLOW_VEO_LITE_MODEL = 'Veo 3.1 - Lite';
+export const FLOW_VEO_LITE_LP_MODEL = 'Veo 3.1 - Lite [Lower Priority]';
+export const FLOW_EDITOR_MODELS = [
+  FLOW_EDITOR_MODEL,
+  FLOW_VEO_LITE_MODEL,
+  FLOW_VEO_LITE_LP_MODEL,
+] as const;
+export type FlowEditorModel = (typeof FLOW_EDITOR_MODELS)[number];
+export const isFlowEditorModel = (value: unknown): value is FlowEditorModel =>
+  typeof value === 'string' && (FLOW_EDITOR_MODELS as readonly string[]).includes(value);
+export const isFlowVeoLiteModel = (model: string | undefined) =>
+  model === FLOW_VEO_LITE_MODEL || model === FLOW_VEO_LITE_LP_MODEL;
 const load = createRequire(import.meta.url);
 const word = z.string().trim().min(1).max(100);
 const prose = z.string().trim().min(1).max(480);
@@ -69,8 +81,9 @@ function technique(engine:string, model:string|undefined, op:string) {
 function actionRoute(tool:string, selected?:string){
   if(tool==='google_flow_frames'||tool==='google_flow_ingredients'){
     const operation=tool.endsWith('frames')?'image':'reference';
-    const model=FLOW_EDITOR_MODEL;
-    return {tool,model:selected??model,operation,engine:'google-flow',status:selected && selected!==model?'unsupported':'authorable',
+    const model=selected??FLOW_EDITOR_MODEL;
+    const supported=isFlowEditorModel(model);
+    return {tool,model,operation,engine:'google-flow',status:supported?'authorable':'unsupported',
       technique:technique('google-flow',model,operation)};
   }
   if (!Object.hasOwn(VIDEO_ADAPTERS,tool)) return {tool,model:selected,status:tool==='host_external'?'external':'unsupported'};

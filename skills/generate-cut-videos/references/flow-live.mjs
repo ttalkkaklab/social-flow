@@ -231,16 +231,31 @@ async function options(page,job,edit) {
   check(sound==='false','silent_output_enabled');
   await click(page,settings,'Read Flow video settings');
   try {
+    const veoLite=typeof job.model==='string' && job.model.startsWith('Veo 3.1 - Lite');
+    if (edit) {
+      const currentModel=await page.evaluate(()=>document.querySelector('button[aria-label="모델 제품군 선택"]')?.innerText.split('\n')[0].trim() ?? null);
+      if (job.model && currentModel && currentModel!==job.model) {
+        await click(page,button('모델 제품군 선택'),'Select Flow video model');
+        const modelOpt='loc=role:menuitem[name="'+job.model+'"]';
+        await page.waitForSelector(modelOpt,{timeout:5000});
+        await click(page,modelOpt,'Choose Flow video model');
+        await page.waitForFunction(expected=>document.querySelector('button[aria-label="모델 제품군 선택"]')?.innerText.split('\n')[0].trim()===expected,
+          job.model,{timeout:5000});
+      }
+    }
     const mode=job.mode==='frames'?'프레임':'소재';
     const hasModeRadios=await page.evaluate(t=>[...document.querySelectorAll('button[role=radio]')].some(b=>b.getClientRects().length && b.innerText.split('\n').includes(t)),mode);
-    const required=hasModeRadios?['동영상',mode,job.aspect,job.resolution,'x1']:[job.aspect,job.resolution,'x1'];
+    const modelRequired=veoLite?[job.aspect,job.seconds+'초','x1']:[job.aspect,job.resolution,'x1'];
+    const required=hasModeRadios?['동영상',mode,...modelRequired]:modelRequired;
     if (edit) {
       for (const t of required) await choose(page,t);
-      const length='input[type=range][aria-label="길이"]';
-      const current=await page.evaluate(()=>document.querySelector('button[aria-label="설정 트리거"]').innerText.match(/(\d+)초/)?.[1]);
-      if (Number(current)!==job.seconds) {
-        await page.press(length,'Home');
-        for (let i=3;i<job.seconds;i++) await page.press(length,'ArrowRight');
+      if (!veoLite) {
+        const length='input[type=range][aria-label="길이"]';
+        const current=await page.evaluate(()=>document.querySelector('button[aria-label="설정 트리거"]').innerText.match(/(\d+)초/)?.[1]);
+        if (Number(current)!==job.seconds) {
+          await page.press(length,'Home');
+          for (let i=3;i<job.seconds;i++) await page.press(length,'ArrowRight');
+        }
       }
     }
     const state=await page.evaluate(()=>{
