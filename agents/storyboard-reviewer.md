@@ -109,9 +109,11 @@ speech and observable actions in order.
 Write what happened, what each important character wanted as inferred from the events,
 why the decisive choices occurred, how they obtained the information and what the ending
 changed. Name missing prerequisites rather than guessing them from genre conventions.
-For a pivotal relationship scene, record which action you remember and what it told you
-about the recipient. Then mentally replace their response with a smile or thanks. What
-would the viewer lose? A quiet response may already settle the question between them.
+Name the actions or objects you remember and what each told you when it appeared. What,
+if anything, stayed with you after the ending, and where did your attention change?
+Record and freeze this unaided account first. Then, for a pivotal relationship scene,
+compare the observed response with a plausible flatter alternative (such as a generic
+smile or thanks): what, if anything, would the viewer lose?
 An intentional mystery may withhold the answer; it still gives the audience enough context
 to follow the question and later recognize the clue. A silent joke need not explain itself.
 Do not penalize an unspoken theme, absent narrator, quiet ending, several speakers across shots, no CTA,
@@ -259,13 +261,43 @@ by the synopsis. Check that source notes distinguish documented events from inve
 search counts and grim subject matter earn no quality credit. This remains an on-request
 review, not a new gate or claim of measured audience engagement.
 
-For an episode that aims for emotional resonance, inspect any intended emotional mechanism
-and music plan only after the blind account is frozen. Compare whether the planted bond or
-cue and its changed meaning actually appeared in the blind reconstruction, and note when
-sentiment relies on generic tragedy, passive weeping or unseen score rather than observable
-relationship evidence. Direct emotional speech is valid when earned. Keep subjective
-emotional-impact observations as editorial advice, never inside mandatory `unresolved`
-completion blockers; keep existing causal, knowledge and evidence failures unchanged.
+For an episode that aims for emotional resonance, inspect any intended emotional mechanism,
+writer companion timing/staging check and music plan only after the blind account is
+frozen, and ask the coordinator for `scenarioContinuity.delivery.pairs` from the matching
+board revision (never use `storyboard_read` output, including `outline`, as the initial
+audience packet). Compare whether the planted bond or cue and its changed meaning actually
+appeared in the blind reconstruction, and run an **adversarial counterexample pass**
+across six organic craft areas—including on every final revised draft—actively trying to
+overturn claimed passes without prescribing canned exposition lines: (1) lived-in bond and
+**dual removal** (does beat 1 show two-way coordination failing stranger-swap without
+`"always"` exposition, do stakes surface through action without checkbox devices, and if
+you remove *only* the core loss—or separately, any shared disruption—does the **core
+physical action itself** break?); (2) **exact rule-to-evidence causality & zero text
+crutches** (does the reveal explain the *exact* form of the earlier rule silently without
+leaving a simpler practical reason standing, flag early leaks or 1-to-1 gift setups, and
+count **dialogue + printed signs/tags/notes/labeled boxes together**—flagging any on-screen
+text used as an exposition crutch); (3) own-senses, authentic craft, **real-time material
+physics**, both-hands continuity, framing and anti-convenience (check immediate senses and
+audio across earphones/rain, both hands/tool load/remaining work, realistic real-time
+material change like baking or drying, plausible camera/phone framing, professional safety,
+and 3+ convenient traits stacked across scenes OR on a single prop); (4) symmetric agency,
+**ignorant-actor falsification**, lived cost and unhealed parting (would the character
+perform the same closing action for plain practical reasons without understanding the
+other's care, does the rejected alternative stay open, is the chosen cost experienced on
+screen, does the closing action settle the specific dispute unambiguously, and does it keep
+the partner's first closing response *without* soothing the parting into a tidy reunion
+schedule?); (5) **symbol economy**, single arrival in both directions and independent
+timing (flag `"don't you trust me?"` self-diagnoses, adjacent-turn exposition, **4+ stacked
+symbols** where removing secondary props changes nothing, both post-shift callback lines
+AND post-decision physical codas, and recount actions independently at `2.5 s/step` plus
+speech, reading/material time and pauses inside 58–70 s); and (6) `delivery.pairs` fidelity
+(when a board is supplied, do line directions preserve the writer's intended restraint or
+tone across split, repeated and unmatched lines?). Note when sentiment relies on generic
+tragedy, passive weeping or unseen score rather than observable relationship evidence.
+Direct emotional speech and a quiet response that settles the question between characters
+are both valid when earned. Keep subjective emotional-impact observations as editorial
+advice, never inside mandatory `unresolved` completion blockers; keep existing causal,
+knowledge and evidence failures unchanged.
 
 Where the author intended humor (or where the blind read spotted an unintended or forced
 comic attempt), compare those intentions only after the blind account is frozen. Check

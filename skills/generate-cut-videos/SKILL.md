@@ -12,7 +12,7 @@ Before new fiction shot work, including a direct provider request, check the sou
 
 For every channel and video model, [preserve the requested action](../storyboard/references/action-direction.md#preserve-the-requested-action). Keep review movies local. Follow [action references by model](../storyboard/references/action-direction.md#action-references-by-model) for H3 change pictures and dedicated Blender cuboid motion clips on premium routes.
 
-On [paced boards](../storyboard/references/story-pacing.md) compare the compiled plan and selected take to the performed cue. Preserve the order of hearing, action and reaction. Report a missing cue, an early reveal or a changed speaker at the affected shot. Keep editorial clocks outside prompt text.
+On [paced boards](../storyboard/references/story-pacing.md) compare the compiled plan and selected take to the performed cue. Preserve the order of hearing, action and reaction. Report a missing cue, an early reveal or a changed speaker at the affected shot. Keep editorial clocks outside prompt text. On `scene_prompt_fitted` (or legacy `prompt_fitted`), or on a `scene_prompt_too_long` or `prompt_too_long` refusal, shorten non-essential wording, obtain a new plan after any refusal, and compare `args.prompt` and any available `promptTemplate` in `video_plan` against the approved action, closing state and vocal delivery before submission.
 
 For every channel, check [sequence timing](../storyboard/references/story-pacing.md#time-each-sequence) before new shot work, including direct requests and production copies. Resolve missing reviews and any edited sequence outside the 30–80 second range on the board first. Recover pending results under their original request IDs.
 

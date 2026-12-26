@@ -191,3 +191,101 @@ test('explicit scenario pronunciation controls the audible line without relaxing
   delete event.tts;
   assert.equal(read().status,'different');
 });
+
+test('openDelivery pairs distinct writer notes, opposite board directions, blank tags and different-speaker lines', () => {
+  const {openDelivery} = createRequire(import.meta.url)('../../skills/storyboard/references/scenario-speech.js');
+  const beats = [{events:[
+    {kind:'dialogue',key:'d1',character:'dad',delivery:'on_screen',text:'It is getting cold.',acting:{vocal:'Flat, holding back tears.',direction:'Quiet breath on the last word.'}},
+    {kind:'dialogue',key:'d2',character:'mom',delivery:'on_screen',text:'It is getting cold.',acting:{vocal:'Warm.',direction:'Warm.'}},
+    {kind:'dialogue',key:'d3',character:'dad',delivery:'on_screen',text:'Take this.',acting:{vocal:'Low.'}},
+  ]}];
+  const board = {
+    SCENES:[
+      {id:'s0001',type:'points',scene:1,narration:[{id:'l1',speaker:'dad',delivery:'on_screen',tts:'It is getting cold.',acting:{direction:'Sobbing loudly on every word.'}}]},
+      {id:'s0002',type:'points',scene:1,narration:[{id:'l2',speaker:'mom',delivery:'on_screen',tts:'It is getting cold.',acting:{tags:[' ', '']}}]},
+      {id:'s0003',type:'points',scene:1,narration:[{speaker:'dad',delivery:'on_screen',tts:'Take this.',acting:{vocal:'Low.',tags:['soft']}}]},
+    ],
+  };
+  const result = openDelivery(beats, board);
+  assert.equal(result.noted, 3);
+  // Blank-only tags do not satisfy delivery in either `open` or `boardDirection`.
+  assert.equal(result.open.length, 1);
+  assert.equal(result.open[0].line, 'l2');
+  assert.deepEqual(result.pairs[0], {
+    beat:1, event:1, key:'d1', speaker:'dad',
+    sourceNotes:['Flat, holding back tears.', 'Quiet breath on the last word.'],
+    lines:[{shot:'s0001', line:'l1', boardDirection:'Sobbing loudly on every word.'}],
+    repeated:false,
+  });
+  assert.deepEqual(result.pairs[1], {
+    beat:1, event:2, key:'d2', speaker:'mom',
+    sourceNotes:['Warm.'],
+    lines:[{shot:'s0002', line:'l2', boardDirection:null}],
+    repeated:false,
+  });
+  assert.deepEqual(result.pairs[2].lines, [{shot:'s0003', line:null, boardDirection:'Low. / [soft]'}]);
+});
+
+test('openDelivery exposes missing acting on split lines and preserves unmatched required notes in pairs', () => {
+  const {openDelivery} = createRequire(import.meta.url)('../../skills/storyboard/references/scenario-speech.js');
+  const beats = [{events:[
+    {kind:'dialogue',key:'d1',character:'dad',delivery:'on_screen',text:'Wait here please.',acting:{direction:'Steady, hiding worry.'}},
+    {kind:'dialogue',key:'d2',character:'dad',delivery:'on_screen',text:'Do not turn back.',acting:{vocal:'Barely audible.'}},
+  ]}];
+  const board = {
+    SCENES:[
+      {id:'s0001',type:'points',scene:1,narration:[{id:'l1',speaker:'dad',delivery:'on_screen',tts:'Wait here',acting:{direction:'Steady, hiding worry.'}}]},
+      {id:'s0002',type:'points',scene:1,narration:[{id:'l2',speaker:'dad',delivery:'on_screen',tts:'please.'}]},
+    ],
+  };
+  const result = openDelivery(beats, board);
+  assert.equal(result.noted, 1);
+  assert.deepEqual(result.open, []);
+  assert.deepEqual(result.pairs, [
+    {
+      beat:1, event:1, key:'d1', speaker:'dad',
+      sourceNotes:['Steady, hiding worry.'],
+      lines:[
+        {shot:'s0001', line:'l1', boardDirection:'Steady, hiding worry.'},
+        {shot:'s0002', line:'l2', boardDirection:null},
+      ],
+      repeated:false,
+    },
+    {
+      beat:1, event:2, key:'d2', speaker:'dad',
+      sourceNotes:['Barely audible.'],
+      lines:[],
+      repeated:false,
+    },
+  ]);
+});
+
+test('readScenarioContinuity forwards repeated delivery pairs end-to-end', () => {
+  const {openDelivery} = createRequire(import.meta.url)('../../skills/storyboard/references/scenario-speech.js');
+  const {readScenarioContinuity} = createRequire(import.meta.url)('../../skills/storyboard/references/scenario-continuity.js');
+  const beats = [{events:[
+    {kind:'dialogue',key:'d1',character:'dad',delivery:'on_screen',text:'Eat before you go.'},
+    {kind:'dialogue',key:'d2',character:'dad',delivery:'on_screen',text:'Eat before you go.',acting:{vocal:'Warm, gentle.'}},
+  ]}];
+  const board = {
+    SCENES:[
+      {id:'s0001',type:'points',scene:1,narration:[{id:'l1',speaker:'dad',delivery:'on_screen',tts:'Eat before you go.'}]},
+      {id:'s0002',type:'points',scene:1,narration:[{id:'l2',speaker:'dad',delivery:'on_screen',tts:'Eat before you go.',acting:{vocal:'Warm, gentle.'}}]},
+    ],
+  };
+  const expected = openDelivery(beats, board);
+  assert.equal(expected.pairs.length, 1);
+  assert.equal(expected.pairs[0].repeated, true);
+  const dir = mkdtempSync(path.join(tmpdir(), 'sf-speech-pairs-'));
+  try {
+    const scenario = '---\nversion: scenario-v2\n---\n```scenario-json\n' + JSON.stringify({
+      primaryHookType:'cause_mystery', cast:[],
+      beats:[{item:'Scene 1', events:beats[0].events}],
+    }) + '\n```\n';
+    writeFileSync(path.join(dir, 'scenario.md'), scenario);
+    const continuity = readScenarioContinuity(dir, board);
+    assert.equal(continuity.delivery.noted, 1);
+    assert.equal(continuity.delivery.open, 0);
+    assert.deepEqual(continuity.delivery.pairs, expected.pairs);
+  } finally { rmSync(dir, {recursive:true, force:true}); }
+});

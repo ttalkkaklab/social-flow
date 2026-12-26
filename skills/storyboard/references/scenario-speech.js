@@ -93,29 +93,70 @@ function speechFindings(comparison) {
   }));
 }
 
-// How the writer wants a spoken event said. Older manuscripts keep it on the event itself.
-function deliveryNote(event) {
-  return [event?.acting?.vocal, event?.acting?.direction, event?.direction].find(value => typeof value === 'string' && value.trim())?.trim();
+// All writer delivery notes on a spoken event, in priority order, deduplicated.
+function deliveryNotes(event) {
+  return [...new Set(
+    [event?.acting?.vocal, event?.acting?.direction, event?.direction]
+      .filter(value => typeof value === 'string' && value.trim())
+      .map(value => value.trim())
+  )];
 }
 
-// Find the writer's delivery notes whose board lines give the voice nothing to play.
-// Lines answer an event the way the speech comparison matches them, split and
-// repeated lines included. An event with no line on the board is not counted.
+// How the writer wants a spoken event said. Older manuscripts keep it on the event itself.
+function deliveryNote(event) {
+  return deliveryNotes(event)[0];
+}
+
+// Summarize the voice direction recorded on a single board line, or null when missing.
+function boardDelivery(line) {
+  const parts = [line?.acting?.direction, line?.acting?.vocal]
+    .filter(value => typeof value === 'string' && value.trim())
+    .map(value => value.trim());
+  if (Array.isArray(line?.acting?.tags) && line.acting.tags.length) {
+    const tags = line.acting.tags.filter(t => typeof t === 'string' && t.trim()).map(t => t.trim());
+    if (tags.length) parts.push('[' + tags.join(', ') + ']');
+  }
+  return parts.length ? [...new Set(parts)].join(' / ') : null;
+}
+
+// Find the writer's delivery notes whose board lines give the voice nothing to play,
+// and pair each noted event with its matched board lines (or an empty list when a
+// required line is missing on the board) so directors and reviewers can verify that
+// the intended tone survived. Split and repeated lines stay visible.
+// Unmatched events are not counted in `noted` or `open`.
 function openDelivery(beats, board) {
   const found = align(beats, board);
-  const noted = found?.expected.filter(row => deliveryNote(row.source));
+  const noted = found?.expected.filter(row => deliveryNotes(row.source).length);
   if (!noted?.length) return null;
-  const voiced = line => ['direction','vocal'].some(key => typeof line.acting?.[key] === 'string' && line.acting[key].trim()) || line.acting?.tags?.length > 0;
-  const open = [];
+  const voiced = line => boardDelivery(line) !== null;
+  const signature = row => (row.speaker || '') + '\0' + speechWords(row.text).join(' ');
+  const counts = new Map();
+  for (const row of found.expected) {
+    const sig = signature(row);
+    counts.set(sig, (counts.get(sig) || 0) + 1);
+  }
+  const open = [], pairs = [];
   let matched = 0;
   for (const row of noted) {
     const lines = [...(found.links.get(row) || [])];
+    const sourceNotes = deliveryNotes(row.source);
+    if (lines.length || !row.optional) {
+      pairs.push({
+        beat: row.beat,
+        event: row.event,
+        ...(row.source.key ? {key: row.source.key} : {}),
+        speaker: row.speaker,
+        sourceNotes,
+        lines: lines.map(line => ({shot: line.shotId, line: line.source.id ?? null, boardDirection: boardDelivery(line.source)})),
+        repeated: (counts.get(signature(row)) || 0) > 1,
+      });
+    }
     if (!lines.length) continue;
     matched++;
     if (!lines.some(line => voiced(line.source)))
-      open.push({shot:lines[0].shotId, line:lines[0].source.id, ...(row.source.key ? {key:row.source.key} : {}), speaker:row.speaker, note:deliveryNote(row.source)});
+      open.push({shot:lines[0].shotId, line:lines[0].source.id, ...(row.source.key ? {key:row.source.key} : {}), speaker:row.speaker, note:sourceNotes[0]});
   }
-  return {noted:matched, open};
+  return {noted:matched, open, pairs};
 }
 
-module.exports = {compareScenarioSpeech, speechFindings, speechWords, spokenForm, openDelivery, deliveryNote};
+module.exports = {compareScenarioSpeech, speechFindings, speechWords, spokenForm, openDelivery, deliveryNote, deliveryNotes, boardDelivery};
