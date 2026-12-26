@@ -49,7 +49,7 @@ function readScenarioContinuity(directory, board) {
   dialogue = compareScenarioSpeech(draft.beats, board);
   // Counted for the director. It never changes the status.
   const notes = openDelivery(draft.beats, board);
-  if (notes) delivery = {noted:notes.noted, open:notes.open.length, lines:notes.open};
+  if (notes) delivery = {noted:notes.noted, open:notes.open.length, lines:notes.open, pairs:notes.pairs};
   if (!dialogue) {
     warn('The structured scenario has no readable event list to compare with the soundtrack.');
     return report('unreadable');
