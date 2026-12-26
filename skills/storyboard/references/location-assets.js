@@ -322,7 +322,7 @@ function context(win,index,dir){
   if(b.staging){
     const cast=openingCast(s);
     const view=s.visual?.camera?.view;
-    const actors=C.actorsAt(b.blocking,'start');
+    const actors=openingActors(b,sheetModels);
     const opening=()=>shotCamera(m,{zoneId:b.zoneId,stateId:b.stateId,actors,cast,size:s.shot?.size,angle:s.shot?.angle,
       width:camera.width,height:camera.height,side:camera,mustShow:b.mustShow,viewpoint:shotViewpoint(s),
       view,backgroundView:s.visual?.camera?.backgroundView,propSubject:openingProp(view,b.staging,sheetModels)});
@@ -536,7 +536,8 @@ function guideSubjects(ctx){
   }
   const guides=s.visual?.guideFrames||[];
   for(const [i,g] of guides.entries()){
-    const at=g.cameraAnchor==='start'?0:g.cameraAnchor==='end'?1:waypoints.find(w=>w.guideFrame===i+1)?.at;
+    const isStart=g.cameraAnchor==='start'||(!g.cameraAnchor&&g.triggers?.includes('opening'));
+    const at=isStart?0:g.cameraAnchor==='end'?1:waypoints.find(w=>w.guideFrame===i+1)?.at;
     if(at!==undefined)mark(at,g,g.picture,route?.target);
   }
   if(!guides.some(g=>g.cameraAnchor==='end') && (route || b.staging.camera.length>1))mark(1,null,route?.end||b.staging.landing,route?.target);
@@ -849,34 +850,68 @@ function cameraProjection(camera){
   };
 }
 
+function openingActors(b,sheetModels=[]){
+  return C.actorsAt(b.blocking,'start').map(actor=>{
+    const staged=b.staging?.actors?.find(a=>a.id===actor.id);
+    if(!staged)return actor;
+    const model=sheetModels.find(m=>m.kind==='character'&&m.id===actor.id&&m.version===staged.version);
+    const restMax=model?.landmarks?.crownZ??model?.bounds?.max?.[2];
+    let crown=typeof restMax==='number'&&restMax<.95*actor.height?restMax:actor.height;
+    let dz=0;
+    for(const tr of staged.boneKeys||[]){
+      if(!/^(?:root|hips?|pelvis|torso|spine|chest|neck|head)\b/i.test(tr.bone))continue;
+      const k0=tr.keys?.find(k=>k.at===0&&Array.isArray(k.location));
+      if(k0)dz+=k0.location[2];
+    }
+    crown=Math.max(.25*actor.height,crown+dz);
+    return Math.abs(crown-actor.height)>1e-4?{...actor,crownHeight:crown}:actor;
+  });
+}
+
+function actorVerticalAt(actor,fraction){
+  if(actor.crownHeight===undefined)return actor.position[2]+fraction*actor.height;
+  const base=actor.position[2],crown=base+actor.crownHeight;
+  if(fraction>=.4)return Math.max(base,crown-(1-fraction)*actor.height);
+  if(fraction<0)return base+fraction*actor.height;
+  return base+fraction*actor.crownHeight;
+}
+
 function checkMeasuredOpening(shot,actual,planned,actors){
   const view=shot.visual?.camera?.view,project=cameraProjection(actual);
   const fail=message=>{throw new Error('blender_camera_direction: '+shot.id+' '+message);};
+  const fmt=v=>'['+v.map(n=>Number(n).toFixed(3)).join(',')+']';
+  const ref=`reference position=${fmt(planned.position)}, target=${fmt(planned.target)}, lensMm=${planned.lensMm}`;
   const focus=project(planned.target), referenceDepth=Math.hypot(...planned.position.map((v,i)=>v-planned.target[i]));
   const inside=p=>p&&Math.abs(p[0])<=1.02&&Math.abs(p[1])<=1.02;
-  if(!inside(focus))fail('places its opening subject outside the frame.');
+  if(!inside(focus))fail(`places its opening subject outside the frame (projected=${focus?fmt(focus.slice(0,2)):'behind-camera'}; ${ref}).`);
   const magnification=(actual.lensMm/focus[2])/(planned.lensMm/referenceDepth);
-  if(magnification<.5 || magnification>2)fail('needs a measured opening consistent with the authored crop.');
+  if(magnification<.5 || magnification>2)fail(`needs a measured opening consistent with the authored crop (magnification=${magnification.toFixed(2)}, expected=0.50..2.00; ${ref}).`);
   for(const focus of openingSubjects(shot)){
     const subject=actors.find(a=>a.id===focus.id);
     if(!subject || focus.detail)continue;
     const [lo,hi]=focus.bodySpan;
     const heights=focus.fullBody?[.025,(lo+hi)/2,.98]:[(lo+hi)/2];
-    if(heights.some(h=>!inside(project([subject.position[0],subject.position[1],subject.position[2]+subject.height*h]))))
-      fail('places '+subject.id+' outside the opening crop.');
+    const badH=heights.find(h=>!inside(project([subject.position[0],subject.position[1],actorVerticalAt(subject,h)])));
+    if(badH!==undefined){
+      const pt=project([subject.position[0],subject.position[1],actorVerticalAt(subject,badH)]);
+      fail(`places ${subject.id} outside the opening crop (projected=${pt?fmt(pt.slice(0,2)):'behind-camera'}; ${ref}).`);
+    }
   }
   if(view || shotViewpoint(shot) || shot.visual?.camera?.backgroundView){
     const axis=c=>c.position.slice(0,2).map((v,i)=>v-planned.target[i]);
     const a=axis(actual),b=axis(planned),length=Math.hypot(...a)*Math.hypot(...b);
-    if(shot.shot.angle!=='overhead' && length>.001 && (a[0]*b[0]+a[1]*b[1])/length<Math.cos(Math.PI/4))
-      fail('faces the wrong side for its opening viewpoint.');
+    const cos=length>.001?(a[0]*b[0]+a[1]*b[1])/length:1;
+    if(shot.shot.angle!=='overhead' && length>.001 && cos<Math.cos(Math.PI/4)){
+      const deg=Math.round(Math.acos(Math.max(-1,Math.min(1,cos)))*180/Math.PI);
+      fail(`faces the wrong side for its opening viewpoint (bearingErrorDeg=${deg}, max=45; ${ref}).`);
+    }
   }
   if(shot.shot.angle==='ground' && Math.abs(actual.position[2]-planned.position[2])>.4)
-    fail('needs a camera near the floor for its ground angle.');
+    fail(`needs a camera near the floor for its ground angle (cameraZ=${actual.position[2].toFixed(3)}, expected≈${planned.position[2].toFixed(3)}).`);
   if(view?.viewerId){
     const observer=actors.find(a=>a.id===view.viewerId);
     if(observer && Math.hypot(...actual.position.map((v,i)=>v-planned.position[i]))>observer.height*.4)
-      fail('needs its camera at the named observer for '+view.mode+'.');
+      fail(`needs its camera at the named observer for ${view.mode} (${ref}).`);
   }
 }
 
@@ -991,20 +1026,20 @@ function shotCamera(m,{zoneId,stateId,actors=[],cast=[],size,angle,width,height,
   if(viewer){
     // Point of view: the lens sits just in front of the viewer's eyes and looks where they look.
     const seen=subject||actors.find(x=>x.id===viewer.gazeTarget),object=objectSubject||objects.find(o=>o.id===viewer.gazeTarget);
-    const from=[viewer.position[0],viewer.position[1],viewer.position[2]+viewer.height*.93];
-    target=seen?[seen.position[0],seen.position[1],seen.position[2]+seen.height*.93]:object?object.position:[from[0]+facing(viewer)[0]*3,from[1]+facing(viewer)[1]*3,from[2]];
+    const from=[viewer.position[0],viewer.position[1],actorVerticalAt(viewer,.93)];
+    target=seen?[seen.position[0],seen.position[1],actorVerticalAt(seen,.93)]:object?object.position:[from[0]+facing(viewer)[0]*3,from[1]+facing(viewer)[1]*3,from[2]];
     const dir=unit(target.map((v,i)=>v-from[i]))||[0,-1,0];
     position=from.map((v,i)=>v+dir[i]*.3);lensMm=35;
-    if(view && a==='ground' && viewer.height>.5)warnings.push('A ground-level POV needs a low observer pose. Check the opening blocking.');
+    if(view && a==='ground' && (viewer.crownHeight??viewer.height)>.5)warnings.push('A ground-level POV needs a low observer pose. Check the opening blocking.');
   } else if((view?view.mode==='ots':size==='ots'||a==='over')&&(observer?people.length>=1:people.length>=2)){
     // Over the shoulder: past the second listed person's shoulder onto the first, on the reference camera's side of their line.
     const [far,near]=observer?[people[0],observer]:people,dir=unit([far.position[0]-near.position[0],far.position[1]-near.position[1]])||[0,1];
     let lateral=[-dir[1],dir[0]];
     if(dot(lateral,[ref.position[0]-near.position[0],ref.position[1]-near.position[1]])<0)lateral=lateral.map(v=>-v);
-    position=[near.position[0]-dir[0]*.55+lateral[0]*.32,near.position[1]-dir[1]*.55+lateral[1]*.32,near.position[2]+near.height*.95];
-    const [lo,hi]=PERSON_SPAN[frame];
-    target=[far.position[0],far.position[1],far.position[2]+(lo+hi)/2*far.height];
-    const fitSubject=p=>fit(Math.hypot(...p.map((v,i)=>v-target[i])),(hi-lo)*far.height*1.25);
+    position=[near.position[0]-dir[0]*.55+lateral[0]*.32,near.position[1]-dir[1]*.55+lateral[1]*.32,actorVerticalAt(near,.95)];
+    const [lo,hi]=PERSON_SPAN[frame],farLo=actorVerticalAt(far,lo),farHi=actorVerticalAt(far,hi);
+    target=[far.position[0],far.position[1],(farLo+farHi)/2];
+    const fitSubject=p=>fit(Math.hypot(...p.map((v,i)=>v-target[i])),Math.max(.05*far.height,farHi-farLo)*1.25);
     if(a==='low'||a==='high'){
       // Keep the same side of the line and aim above or below the far subject's framing point.
       const shoulder=position[2], clearance=Math.max(.08,Math.min(.18,near.height*.08));
@@ -1040,9 +1075,9 @@ function shotCamera(m,{zoneId,stateId,actors=[],cast=[],size,angle,width,height,
       // The detail itself is centred. Identity references do not force the face into this crop.
       u=people.length?facing(people[0]):[0,-1];
     } else if(people.length&&size!=='insert'&&size!=='cutaway'){
-      const [lo,hi]=PERSON_SPAN[frame],bottom=Math.min(...people.map(x=>x.position[2]+lo*x.height)),top=Math.max(...people.map(x=>x.position[2]+hi*x.height));
+      const [lo,hi]=PERSON_SPAN[frame],bottom=Math.min(...people.map(x=>actorVerticalAt(x,lo))),top=Math.max(...people.map(x=>actorVerticalAt(x,hi)));
       const centre=[0,1].map(i=>people.reduce((s,x)=>s+x.position[i],0)/people.length);
-      target=[centre[0],centre[1],(bottom+top)/2];span=top-bottom;eye=Math.max(...people.map(x=>x.position[2]+x.height*.93));
+      target=[centre[0],centre[1],(bottom+top)/2];span=Math.max(.05,top-bottom);eye=Math.max(...people.map(x=>actorVerticalAt(x,.93)));
       if(people.length===1)u=!view&&side&&!viewpoint?unit([ref.position[0]-target[0],ref.position[1]-target[1]])||facing(people[0]):facing(people[0]);
       else{
         // Two or more: square to their line, on the side their faces turn to, or — facing each other — the reference camera's side (180° rule).
@@ -1112,7 +1147,7 @@ function shotCamera(m,{zoneId,stateId,actors=[],cast=[],size,angle,width,height,
       // Each framed person is checked at their face and two lower heights the size keeps in frame, across their width.
       const [lo]=PERSON_SPAN[frame],base=Math.max(lo,0),others=actors.filter(x=>!people.includes(x)),solids=objects.filter(o=>o.size[2]>=.3&&o.role!=='wall');
       const marks=p=>people.flatMap(x=>{const side=unit([-(p[1]-x.position[1]),p[0]-x.position[0]])||[1,0];
-        return [.93,base+(.93-base)*.6,base+(.93-base)*.2].flatMap(k=>[-.25,0,.25].map(w=>[x.position[0]+side[0]*w,x.position[1]+side[1]*w,x.position[2]+x.height*k]));});
+        return [.93,base+(.93-base)*.6,base+(.93-base)*.2].flatMap(k=>[-.25,0,.25].map(w=>[x.position[0]+side[0]*w,x.position[1]+side[1]*w,actorVerticalAt(x,k)]));});
       const sub=(a,b)=>a.map((v,i)=>v-b[i]),dot3=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
       // Someone off the shot who stands nearer than the subject and inside the frame fills its foreground.
       const fills=(p,lens)=>{
@@ -1138,7 +1173,7 @@ function shotCamera(m,{zoneId,stateId,actors=[],cast=[],size,angle,width,height,
     // projects wider than the lateral fit assumes, so the lens widens until each head (the proxy's) sits inside.
     if(people.length>1&&!view?.target){
       const f3=unit(target.map((v,i)=>v-position[i])),r=unit([f3[1],-f3[0]])||[1,0];
-      const reach=Math.max(...people.map(x=>{const v=[x.position[0]-position[0],x.position[1]-position[1],x.position[2]+.91*x.height-position[2]];
+      const reach=Math.max(...people.map(x=>{const v=[x.position[0]-position[0],x.position[1]-position[1],actorVerticalAt(x,.91)-position[2]];
         const z=v[0]*f3[0]+v[1]*f3[1]+v[2]*f3[2];return z>.05?(Math.abs(v[0]*r[0]+v[1]*r[1])+.09*x.height)/z/(18/lensMm):0;}));
       if(reach>.92){const wide=Math.max(12,lensMm*.92/reach);
         if(lensMm-wide>=.5)warnings.push(`a shown person stands near the lens, so it widens from ${lensMm.toFixed(0)} to ${wide.toFixed(0)} mm to keep every shown head in frame`);lensMm=wide;}
@@ -1526,7 +1561,8 @@ async function run(args,buildProxy){
   saveBoard(p,win);
   if(action==='animatic'){
     try{
-      execFileSync(process.execPath,[path.join(__dirname,'storyboard-html.js'),dir],{stdio:['ignore','pipe','pipe']});
+      const htmlArgs=[path.join(__dirname,'storyboard-html.js'),dir,...(args.shotId!==undefined||args.sceneNo!==undefined?['--episode-only']:[])];
+      execFileSync(process.execPath,htmlArgs,{stdio:['ignore','pipe','pipe']});
       result.reviewPage=path.join(dir,'storyboard.html');
     } catch(e){
       result.reviewWarning='Staging rendered; storyboard HTML export failed: '+e.message;

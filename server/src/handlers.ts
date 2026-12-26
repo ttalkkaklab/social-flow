@@ -1457,10 +1457,21 @@ export const ROUTES: Record<string, (args: unknown) => Promise<ToolResult>> = {
   },
   location_manage: async (args) => {
     try {
-      const result = await manageLocation(args) as {shots?: {contact?: object}[]};
+      const result = await manageLocation(args) as Record<string, unknown> & {shots?: {contact?: object}[]};
       // Inlined, the per-frame samples are most of the reply and push the film path out of a client's preview.
-      if ((args as {action?: string}).action === 'animatic')
-        result.shots = result.shots?.map(shot => ({...shot, contact: {...shot.contact, samples: 'animatic.json beside the sheets'}}));
+      if ((args as {action?: string}).action === 'animatic') {
+        const shots = result.shots?.map(shot => ({...shot, contact: {...shot.contact, samples: 'animatic.json beside the sheets'}}));
+        const {shots: _omit, ...top} = result;
+        const ordered: Record<string, unknown> = {};
+        for (const key of ['captioned', 'captionWarning', 'reviewPage', 'reviewWarning', 'clip', 'sha256', 'sheets', 'clips', 'fps', 'frames', 'seconds']) {
+          if (key in top) ordered[key] = top[key];
+        }
+        for (const [key, value] of Object.entries(top)) {
+          if (!(key in ordered)) ordered[key] = value;
+        }
+        if (shots !== undefined) ordered.shots = shots;
+        return text(JSON.stringify(ordered, null, 2));
+      }
       return text(JSON.stringify(result, null, 2));
     }
     catch (error) { return text(error instanceof Error ? error.message : String(error), true); }

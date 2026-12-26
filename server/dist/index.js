@@ -17,6 +17,10 @@ import { enabledPlatforms } from './sns-client.js';
 import { episodePathArg, isBillableTool, meteredPrice, priceOf, recordUsage } from './usage-ledger.js';
 import { readFileSync as readFinalRequest } from 'node:fs';
 import { reviewFinalSpeech } from './tts-final-quality.js';
+import { createPowerGuard } from './power-guard.js';
+const powerGuard = createPowerGuard({
+    onError: (err) => console.error('[social-flow] caffeinate guard unavailable:', err instanceof Error ? err.message : String(err)),
+});
 // The server version carried in the initialize response — the plugin release, same value as
 // package.json's version and every plugin manifest in skill-lint.js's MANIFESTS (it checks that they agree).
 // If the two drift, the version clients see stops matching the actual package, so bump this
@@ -70,43 +74,49 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
         // at the one point every call passes through, so it does not depend on a skill remembering
         // to append a line after the fact (usage-ledger.ts explains where it lands and why).
         // A failed call is recorded too — a retry after a failure can still have been billed.
-        if (isBillableTool(name) && !isManagedVideoCall(name, args) && !isManagedImageCall(name, args) && !isManagedMusicCall(name, args)) {
-            const callArgs = (args ?? {});
-            const startedAt = Date.now();
-            let ok = false;
-            let result;
-            try {
-                result = await handler(callArgs);
-                ok = !result?.isError;
-                return result;
+        const releasePower = powerGuard.acquire();
+        try {
+            if (isBillableTool(name) && !isManagedVideoCall(name, args) && !isManagedImageCall(name, args) && !isManagedMusicCall(name, args)) {
+                const callArgs = (args ?? {});
+                const startedAt = Date.now();
+                let ok = false;
+                let result;
+                try {
+                    result = await handler(callArgs);
+                    ok = !result?.isError;
+                    return result;
+                }
+                finally {
+                    // ElevenLabs handlers attach the vendor-measured amount; it replaces the argument estimate.
+                    const { key, quantity, note } = meteredPrice(priceOf(name, callArgs), result?.metered);
+                    recordUsage(episodePathArg(callArgs), {
+                        ts: new Date().toISOString(),
+                        tool: name,
+                        ok,
+                        ms: Date.now() - startedAt,
+                        key,
+                        quantity,
+                        ...(note ? { note } : {}),
+                        detail: {
+                            ...(typeof callArgs.requiredSeconds === 'number'
+                                ? { requiredSeconds: callArgs.requiredSeconds }
+                                : {}),
+                            ...(typeof callArgs.model === 'string' ? { model: callArgs.model } : {}),
+                            ...(typeof callArgs.resolution === 'string' ? { resolution: callArgs.resolution } : {}),
+                            ...(typeof callArgs.durationSeconds === 'number'
+                                ? { durationSeconds: callArgs.durationSeconds }
+                                : {}),
+                            ...(typeof callArgs.quality === 'string' ? { quality: callArgs.quality } : {}),
+                            ...(typeof callArgs.filename === 'string' ? { filename: callArgs.filename } : {}),
+                        },
+                    });
+                }
             }
-            finally {
-                // ElevenLabs handlers attach the vendor-measured amount; it replaces the argument estimate.
-                const { key, quantity, note } = meteredPrice(priceOf(name, callArgs), result?.metered);
-                recordUsage(episodePathArg(callArgs), {
-                    ts: new Date().toISOString(),
-                    tool: name,
-                    ok,
-                    ms: Date.now() - startedAt,
-                    key,
-                    quantity,
-                    ...(note ? { note } : {}),
-                    detail: {
-                        ...(typeof callArgs.requiredSeconds === 'number'
-                            ? { requiredSeconds: callArgs.requiredSeconds }
-                            : {}),
-                        ...(typeof callArgs.model === 'string' ? { model: callArgs.model } : {}),
-                        ...(typeof callArgs.resolution === 'string' ? { resolution: callArgs.resolution } : {}),
-                        ...(typeof callArgs.durationSeconds === 'number'
-                            ? { durationSeconds: callArgs.durationSeconds }
-                            : {}),
-                        ...(typeof callArgs.quality === 'string' ? { quality: callArgs.quality } : {}),
-                        ...(typeof callArgs.filename === 'string' ? { filename: callArgs.filename } : {}),
-                    },
-                });
-            }
+            return await handler(args ?? {});
         }
-        return await handler(args ?? {});
+        finally {
+            releasePower();
+        }
     }
     catch (error) {
         if (error instanceof McpError)
@@ -123,11 +133,13 @@ server.onerror = (error) => {
 };
 const gracefulShutdown = async () => {
     console.error('Shutting down social-flow MCP server...');
+    powerGuard.dispose();
     await server.close();
     process.exit(0);
 };
 process.once('SIGINT', gracefulShutdown);
 process.once('SIGTERM', gracefulShutdown);
+process.once('exit', () => powerGuard.dispose());
 async function main() {
     if (process.argv[2] === '--opening-review-summary') {
         const board = process.argv[3];
@@ -154,6 +166,8 @@ async function main() {
     const transport = new StdioServerTransport(process.stdin, process.stdout, {
         maxBufferSize: 128 * 1024 * 1024,
     });
+    process.stdin.once('end', () => powerGuard.dispose());
+    process.stdin.once('close', () => powerGuard.dispose());
     await server.connect(transport);
     // stdout is reserved for the MCP protocol — logs go to stderr only
     console.error('social-flow MCP server started');

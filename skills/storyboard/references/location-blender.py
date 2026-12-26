@@ -216,7 +216,8 @@ def render_previz(actors, stage):
         return math.ceil(at * (scene.frame_end - 1) - 1e-7)
 
     for keys in ([staging.get('camera', [])] + [a.get(k, []) for a in staging.get('actors', []) for k in ('via', 'poses')] + [p['keys'] for p in staging.get('props', [])]
-                 + [h['keys'] for a in staging.get('actors', []) for h in a.get('hands', [])]):
+                 + [h['keys'] for a in staging.get('actors', []) for h in a.get('hands', [])]
+                 + [b['keys'] for a in staging.get('actors', []) for b in a.get('boneKeys', [])]):
         frames = [1 + at_frame(k['at']) for k in keys]
         if len(frames) != len(set(frames)):
             raise ValueError('Two staging keys fall on one preview frame; separate their beats or increase preview time')

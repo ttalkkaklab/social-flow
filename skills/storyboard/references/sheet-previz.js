@@ -14,21 +14,102 @@ function manifestPath(root, kind, id, version) {
   return path.resolve(root, kinds[kind], id, 'previs', 'v' + version, 'asset.json');
 }
 
-async function register({assetRoot, asset}, buildProxy, blender) {
+function canonicalValue(value) {
+  if (Array.isArray(value)) return value.map(canonicalValue);
+  if (!value || typeof value !== 'object') return value;
+  const out = {};
+  for (const key of Object.keys(value).sort()) {
+    if (value[key] !== undefined) out[key] = canonicalValue(value[key]);
+  }
+  return out;
+}
+
+function recipeIdentity(recipe) {
+  const {version: _omit, ...content} = recipe || {};
+  return JSON.stringify(canonicalValue(content));
+}
+
+function scanExistingVersions(parent, root, kind, id, targetIdentity) {
+  let highest = 0, match = null;
+  if (!fs.existsSync(parent)) return {highest, match};
+  const versions = fs.readdirSync(parent)
+    .filter(name => /^v[1-9]\d*$/.test(name))
+    .map(name => Number(name.slice(1)))
+    .filter(Number.isSafeInteger)
+    .sort((a, b) => a - b);
+  for (const ver of versions) {
+    if (ver > highest) highest = ver;
+    const file = manifestPath(root, kind, id, ver);
+    if (!fs.existsSync(file)) continue;
+    try {
+      const valid = resolveAsset(file, kind, id, ver);
+      if (!match && targetIdentity && recipeIdentity(valid.recipe) === targetIdentity) {
+        const {source: _src, ...stored} = valid;
+        match = {manifest: file, ...stored};
+      }
+    } catch {
+      // Ignore damaged or partially written version folders while scanning.
+    }
+  }
+  return {highest, match};
+}
+
+function sleepSync(ms) {
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+}
+
+function withAssetLock(parent, work) {
+  const lockDir = path.join(parent, '.register.lock');
+  const deadline = Date.now() + 30000;
+  let acquired = false;
+  while (!acquired) {
+    try {
+      fs.mkdirSync(lockDir);
+      fs.writeFileSync(path.join(lockDir, 'owner.json'), JSON.stringify({pid: process.pid, at: Date.now()}));
+      acquired = true;
+    } catch (err) {
+      if (err.code !== 'EEXIST') throw err;
+      try {
+        const stat = fs.statSync(lockDir);
+        if (Date.now() - stat.mtimeMs > 120000) fs.rmSync(lockDir, {recursive: true, force: true});
+      } catch { /* Lock released concurrently. */ }
+      if (Date.now() >= deadline) throw new Error('Timed out waiting for sheet registration lock: ' + parent);
+      sleepSync(25);
+    }
+  }
+  try {
+    return work();
+  } finally {
+    fs.rmSync(lockDir, {recursive: true, force: true});
+  }
+}
+
+async function register({assetRoot, asset, autoVersion}, buildProxy, blender) {
   if (!asset) throw new Error('sheet_asset requires asset');
   if (asset.parts && (asset.source || new Set(asset.parts.map(p=>p.name)).size!==asset.parts.length))
     throw new Error('Compound prop parts need unique names and cannot be combined with a source .blend');
   const manifest = manifestPath(assetRoot, asset.kind, asset.id, asset.version);
   const target = path.dirname(manifest), parent = path.dirname(target);
   fs.mkdirSync(parent, {recursive:true});
-  const recipe = {...asset, ...(asset.source ? {source:{object:asset.source.object, sha256:sha(asset.source.blend)}} : {})};
+  const sourceSha = asset.source ? sha(asset.source.blend) : null;
+  const recipe = {...asset, ...(asset.source ? {source:{object:asset.source.object, sha256:sourceSha}} : {})};
+  const identity = recipeIdentity(recipe);
   function existing() {
     const old = read(manifest);
-    if (JSON.stringify(old.recipe) !== JSON.stringify(recipe)) throw new Error('Sheet version exists with a different recipe; choose a new version.');
+    if (JSON.stringify(old.recipe) !== JSON.stringify(recipe)) {
+      const {highest, match} = scanExistingVersions(parent, assetRoot, asset.kind, asset.id, identity);
+      const hint = [highest ? 'highest existing: v' + highest : '', match ? 'matching recipe at v' + match.version : '', 'or pass autoVersion: true'].filter(Boolean).join('; ');
+      throw new Error('Sheet version exists with a different recipe; choose a new version' + (hint ? ' (' + hint + ').' : '.'));
+    }
     resolveAsset(manifest, old.kind, old.id, old.version);
     return {manifest,...old};
   }
-  if (fs.existsSync(manifest)) return existing();
+  if (autoVersion) {
+    const precheck = scanExistingVersions(parent, assetRoot, asset.kind, asset.id, identity);
+    if (precheck.match) return {...precheck.match, reused: true};
+  } else if (fs.existsSync(manifest)) {
+    return existing();
+  }
   const tmp = fs.mkdtempSync(path.join(parent,'.building-'));
   try {
     let source = asset.source?.blend;
@@ -40,14 +121,37 @@ async function register({assetRoot, asset}, buildProxy, blender) {
     const object = asset.source?.object || 'subject';
     const bones = asset.kind === 'character' ? asset.bones || {left:'hand.L',right:'hand.R',head:'head'} : undefined;
     blender({action:'sheet_asset', output:tmp, ...(source?{source:path.resolve(source)}:{parts:asset.parts,color:asset.color}), object, bones});
+    if (asset.source && sha(asset.source.blend) !== sourceSha) {
+      throw new Error('Sheet source .blend changed during registration; retry with a stable file');
+    }
     if (source && !asset.source) fs.unlinkSync(source);
     const bounds=read(path.join(tmp,'bounds.json'));
     fs.unlinkSync(path.join(tmp,'bounds.json'));
+    const landmarksFile = path.join(tmp, 'landmarks.json');
+    const landmarks = fs.existsSync(landmarksFile) ? read(landmarksFile) : undefined;
+    if (landmarksFile && fs.existsSync(landmarksFile)) fs.unlinkSync(landmarksFile);
     if (asset.kind==='character' && asset.widthScale) {
       bounds.min[0]*=asset.widthScale;
       bounds.max[0]*=asset.widthScale;
     }
-    const model = {bounds,kind:asset.kind,id:asset.id,version:asset.version,object,bones,recipe,sha256:sha(path.join(tmp,'source.blend'))};
+    const blendSha = sha(path.join(tmp,'source.blend'));
+    if (autoVersion) {
+      return withAssetLock(parent, () => {
+        const current = scanExistingVersions(parent, assetRoot, asset.kind, asset.id, identity);
+        if (current.match) return {...current.match, reused: true};
+        let ver = Math.max(asset.version, current.highest + 1);
+        while (ver < 100000 && fs.existsSync(path.join(parent, 'v' + ver))) ver++;
+        if (ver >= 100000) throw new Error('Exceeded maximum sheet version allocation for ' + asset.id);
+        const finalManifest = manifestPath(assetRoot, asset.kind, asset.id, ver);
+        const finalTarget = path.dirname(finalManifest);
+        const finalRecipe = {...recipe, version: ver};
+        const model = {bounds, ...(landmarks ? {landmarks} : {}), kind:asset.kind, id:asset.id, version:ver, object, bones, recipe:finalRecipe, sha256:blendSha};
+        fs.writeFileSync(path.join(tmp,'asset.json'), JSON.stringify(model,null,2)+'\n');
+        fs.renameSync(tmp, finalTarget);
+        return {manifest:finalManifest, ...model, reused: false};
+      });
+    }
+    const model = {bounds, ...(landmarks ? {landmarks} : {}), kind:asset.kind, id:asset.id, version:asset.version, object, bones, recipe, sha256:blendSha};
     fs.writeFileSync(path.join(tmp,'asset.json'),JSON.stringify(model,null,2)+'\n');
     try { fs.renameSync(tmp,target); }
     catch (err) { if (fs.existsSync(manifest)) return existing(); throw err; }
@@ -119,14 +223,30 @@ function bindStaging(staging, blocking, m, assetRoot, dir, win) {
       if (sides.has(hand.side)) throw new Error('Duplicate hand path for '+actor.id);
       sides.add(hand.side); validateKeys(hand.keys,actor.id+' '+hand.side);
     }
+    const boneNames=new Set();
+    for (const track of actor.boneKeys||[]) {
+      const name=typeof track?.bone==='string'?track.bone.trim():'';
+      if (!name) throw new Error('Bone track on '+actor.id+' needs a bone name');
+      if (boneNames.has(name)) throw new Error('Duplicate bone track '+name+' for '+actor.id);
+      boneNames.add(name);
+      track.bone=name;
+      if (!Array.isArray(track.keys) || track.keys.some(k=>k.rotationDeg===undefined && k.location===undefined))
+        throw new Error(actor.id+' bone '+name+': each key needs rotationDeg or location');
+      validateKeys(track.keys,actor.id+' bone '+name);
+    }
     validateKeys([{at:0},...(actor.via||[]),{at:1}],actor.id+' floor path');
   }
   for (const prop of staging.props) {
     if (m.objects.some(o=>o.id===prop.id)||blocking?.actors.some(a=>a.id===prop.id)) throw new Error('Sheet prop collides with a set object or actor: '+prop.id);
     if (win.SB_DOC?.props?.length && !win.SB_DOC.props.some(p=>p.id===prop.id)) throw new Error('Unknown prop sheet ID '+prop.id);
     pin('prop',prop); validateKeys(prop.keys,prop.id);
-    for (const k of prop.keys) if (k.space==='hand' && !staging.actors.some(a=>a.id===k.actor))
-      throw new Error(prop.id+' grip needs a staged character rig: '+k.actor);
+    for (const k of prop.keys) {
+      if (k.space!=='hand' && k.grip!==undefined) throw new Error(prop.id+' grip override requires space:"hand"');
+      if (k.grip!==undefined && (!Array.isArray(k.grip) || k.grip.length!==3 || k.grip.some(v=>!Number.isFinite(v))))
+        throw new Error(prop.id+' grip override needs finite [x,y,z] metres');
+      if (k.space==='hand' && !staging.actors.some(a=>a.id===k.actor))
+        throw new Error(prop.id+' grip needs a staged character rig: '+k.actor);
+    }
   }
   return {...staging,pins};
 }
@@ -196,7 +316,7 @@ function checkCamera(scene, shot, keys) {
   const rad=Math.PI/180;
   if (angle==='eye' && Math.abs(pitch)>45*rad || angle==='high' && pitch>-3*rad || angle==='low' && pitch<3*rad ||
       angle==='overhead' && pitch > -80*rad || angle==='dutch' && Math.abs(opening.rollDeg||0)<.5)
-    fail('needs an opening camera matching its '+angle+' angle.');
+    fail('needs an opening camera matching its '+angle+' angle. (pitch='+(pitch*180/Math.PI).toFixed(1)+'deg, roll='+(opening.rollDeg||0).toFixed(1)+'deg)');
   const difference = (a,b) => a.map((v,i)=>v-b[i]);
   const dot = (a,b) => a.reduce((sum,v,i)=>sum+v*b[i],0);
   const range=(p,q)=>Math.hypot(...difference(p,q));
@@ -226,9 +346,9 @@ function checkCamera(scene, shot, keys) {
   } else if (move && move!=='optical focus' && !moving && (still || plan?.id || /^(pan|tilt|dolly|crane|pedestal|zoom|truck|tracking|arc|aerial|whip|handheld)\b/.test(move))) fail('needs camera keys for '+move+'.');
 
   // Signed moves are judged across the path to the landing. A brief anticipation can precede the move.
-  const reject=()=>fail('needs camera keys that perform the planned '+move+'.');
   const travel=total('travel'), forward=total('forward'), rise=total('rise');
   const landing=keys.at(-1);
+  const reject=()=>fail('needs camera keys that perform the planned '+move+'. (travel='+travel.toFixed(3)+'m, forward='+forward.toFixed(3)+'m, yaw='+(total('yaw')*180/Math.PI).toFixed(1)+'deg, lens='+opening.lensMm.toFixed(1)+'->'+landing.lensMm.toFixed(1)+'mm)');
   const angularPixel=2*Math.atan(18/opening.lensMm)/640;
   const depthPixel=range(opening.position,opening.target)/640;
   const axialTravel=Math.max(depthPixel,.05*travel);
@@ -447,6 +567,40 @@ function reviewPartClips(win,dir,reels,check,render=false) {
   });
 }
 
+function summarizeContact(contact) {
+  const samples = Array.isArray(contact?.samples) ? contact.samples : [];
+  const contacts = Array.isArray(contact?.contacts) ? contact.contacts : [];
+  const wrists = samples.flatMap(s => Object.values(s?.wristErrorMetres || {})).filter(Number.isFinite);
+  const gaps = contacts.map(c => c?.gapMetres).filter(Number.isFinite);
+  const blockedMap = new Map();
+  for (const sample of samples) {
+    const frame = sample?.frame;
+    if (!Number.isInteger(frame)) continue;
+    for (const [subject, point] of Object.entries(sample?.subjects || {})) {
+      if (point?.inFrame === true && point.blockedBy != null) {
+        const key = subject + '\0' + point.blockedBy;
+        const entry = blockedMap.get(key);
+        if (entry) {
+          entry.count++;
+          if (frame < entry.firstFrame) entry.firstFrame = frame;
+          if (frame > entry.lastFrame) entry.lastFrame = frame;
+        } else {
+          blockedMap.set(key, {subject, blockedBy: point.blockedBy, count: 1, firstFrame: frame, lastFrame: frame});
+        }
+      }
+    }
+  }
+  const blockedSubjects = [...blockedMap.values()].sort((a, b) =>
+    a.firstFrame - b.firstFrame || a.subject.localeCompare(b.subject) || String(a.blockedBy).localeCompare(String(b.blockedBy)));
+  return {
+    maxWristErrorMetres: wrists.length ? Math.max(...wrists) : 0,
+    wristMeasurementCount: wrists.length,
+    maxContactGapMetres: gaps.length ? Math.max(...gaps) : 0,
+    contactCount: gaps.length,
+    blockedSubjects,
+  };
+}
+
 function assemble(win, dir, args, render) {
   const fps=args.fps??24, shots=framePlan(win,args), scope=args.shotId??(args.sceneNo===undefined?'board':String(args.sceneNo));
   const clips=clipMode(dir,args.clips);
@@ -457,9 +611,10 @@ function assemble(win, dir, args, render) {
     for (const {s,frames} of shots) {
       const before=s.visual?.stagingPreview?.start?.path;
       const preview=render(s,frames,fps,clips);
+      const contact=preview.contact ? {...preview.contact, summary: preview.contact.summary ?? summarizeContact(preview.contact)} : preview.contact;
       ranges.push({shotId:s.id,startFrame,frames,firstFrame:preview.start.path,middleFrame:preview.middle.path,lastFrame:preview.end.path,
         cue:s.shot.location.staging.cue,landing:s.shot.location.staging.landing,
-        fingerprint:preview.fingerprint,...(clips!=='none' && preview.clip?{clip:preview.clip}:{}),reused:before===preview.start.path,contact:preview.contact});
+        fingerprint:preview.fingerprint,...(clips!=='none' && preview.clip?{clip:preview.clip}:{}),reused:before===preview.start.path,contact});
       startFrame+=frames;
     }
     const row=id=>{const r=ranges.find(range=>range.shotId===id);return [r.firstFrame,r.middleFrame,r.lastFrame];};
@@ -495,4 +650,4 @@ function assemble(win, dir, args, render) {
     return report;
   } catch(e) { fs.rmSync(output,{recursive:true,force:true}); throw e; }
 }
-module.exports={singleShot,resolveAsset,register,catalog,bindStaging,sources,checkCamera,cameraMoving,clipMode,assemble,framePlan,partIds,needsStaging,reviewPartClips};
+module.exports={singleShot,resolveAsset,register,catalog,bindStaging,sources,checkCamera,cameraMoving,clipMode,assemble,framePlan,partIds,needsStaging,reviewPartClips,summarizeContact,recipeIdentity};

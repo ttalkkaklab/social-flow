@@ -291,8 +291,9 @@ function sceneState(board) {
           if (Math.abs(xy[0]-p.xy[0])>.13) {
             // Blender measures the head, not the feet. A keyed bow can
             // carry the head sideways without changing the person's seat.
-            const poses=person && loc.staging?.actors?.find(a=>a.id===id)?.poses;
-            const keyed=Array.isArray(poses) && poses.some(k=>{
+            const actorStage=person && loc.staging?.actors?.find(a=>a.id===id);
+            const poses=[...(actorStage?.poses||[]), ...((actorStage?.boneKeys||[]).flatMap(tr=>tr.keys||[]))];
+            const keyed=poses.length>0 && poses.some(k=>{
               const frame=1+Math.ceil(k.at*(frameCount-1)-1e-7);
               const pose=samples.find(r=>r.frame===frame)?.subjects?.[id];
               return frame<=sample.frame && pose?.inFrame && !pose.blockedBy &&

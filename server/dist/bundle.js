@@ -148226,11 +148226,23 @@ var cameraKey = external_exports.union([
   }).strict()
 ]);
 var handPath = external_exports.object({ side: side2, keys: keys4(external_exports.object({ at, position: xyz2 }).strict()) }).strict();
+var boneKey = external_exports.object({
+  at,
+  rotationDeg: xyz2.optional().describe("Local XYZ Euler delta in degrees relative to the bone rest pose."),
+  location: xyz2.optional().describe("Local XYZ translation delta in armature metres relative to the bone rest pose.")
+}).strict().refine((k) => k.rotationDeg !== void 0 || k.location !== void 0, {
+  message: "Each boneKey requires rotationDeg or location."
+});
+var boneTrack = external_exports.object({
+  bone: external_exports.string().trim().min(1).max(64).describe("Pose bone name on the actor armature, e.g. spine, thigh.L, ear.L or tail."),
+  keys: external_exports.array(boneKey).min(1).max(32)
+}).strict();
 var actor2 = external_exports.object({
   id: id7,
   version: version2,
   sideCropReason: external_exports.string().trim().min(1).optional().describe("Why this actor may cross a portrait edge, such as a deliberate exit or a foreground shoulder. Other actors keep their margins."),
   poses: external_exports.array(external_exports.object({ at: external_exports.number().positive().max(1), version: version2 }).strict()).max(32).optional().describe("Change to another measured pose sheet for this actor at each marked fraction. Keep a single camera and floor path."),
+  boneKeys: external_exports.array(boneTrack).max(16).optional().describe("Interpolated bone delta tracks on the active rig for continuous sitting, kneeling, head/spine bows or ear/tail acting without extra pose sheets."),
   hands: external_exports.array(handPath).max(2).optional(),
   via: external_exports.array(external_exports.object({
     at,
@@ -148241,7 +148253,14 @@ var actor2 = external_exports.object({
 }).strict();
 var propKey = external_exports.discriminatedUnion("space", [
   external_exports.object({ at, space: external_exports.literal("world"), position: xyz2, rotationDeg: xyz2.optional() }).strict(),
-  external_exports.object({ at, space: external_exports.literal("hand"), actor: id7, side: side2, rotationDeg: xyz2.optional() }).strict()
+  external_exports.object({
+    at,
+    space: external_exports.literal("hand"),
+    actor: id7,
+    side: side2,
+    rotationDeg: xyz2.optional(),
+    grip: xyz2.optional().describe("Optional prop-local grip point [x,y,z] in metres for this hand hold; defaults to the prop sheet grip.")
+  }).strict()
 ]);
 var stagingSchema = external_exports.object({
   cue: external_exports.string().trim().min(1).describe("Observable trigger, e.g. Mara raises the letter."),
@@ -153721,11 +153740,11 @@ Use approve_outfit_frame to take a clothing reference from the clip selected for
 
 Before shots, list sites with root set to the channel assets/locations. Inspect legacy Blender rows separately. For a legacy shot use sites with board and shotId to compare the bound study and shared candidates. Bind the shared set when it fits. Only to retain a competing study use select_study with board, shotId, selected manifestSha256, basis and the author's reason. Ask the owner if unclear. Reuse one site across episodes, scenes and rooms. To build, supply a packed sourceBlend and a schemaVersion 2 site spec per skills/storyboard/references/whole-location-sets.md. Inspect the survey, then review_site with manifest, manifestSha256, reviewer, verdict and observations per camera and plan. Bind and match with zoneId. upgrade_site takes board, manifest, manifestSha256 and optional patch by shot ID to advance every pin for that site atomically. Never register a table, room or angle as its own place.
 
-build writes root/id/vN; bind stores manifest/stateId/cameraId plus optional blocking/endStateId/continuityGroup on board/shotId; render writes clean start/end, top/side images and spatial.json (world coordinates, actor distances, five camera visibility samples and gaze blockers on authored meshes); sheet renders the registered cameras plus eight compass angles and a plan view of one state into the set's angle sheet; previz uses the same set, camera and actors to write a silent H.264 clip, first/middle/last PNGs and a shot previz record (seconds required, fps defaults to 24). No paid calls.
-For one shot-video staging sheet use action animatic with shotId and omit seconds. A single sheet cannot approve a whole scene or board. For the required storyboard animatic: sheet_asset with assetRoot + asset builds an immutable character rig or prop with a grip under its sheet; sheet_assets lists available IDs, versions and dimensions. bind with assetRoot + staging pins the 3D sources, camera keys, actor wrist targets and prop handovers. Use {at:0,fromShot:true} for the authored size and angle, then key the planned movement. animatic stages every shot of sceneNo (omit for the board) in board order and returns one contact sheet per scene or part (opening, middle and closing frame per shot), the storyboard HTML, frame ranges, endpoint guides and contact findings. Render stills while directing a scene. Once the board is staged, render it whole with clips "all": the silent reel plus captioned.path, a copy for the owner with shot number, speaker and line in a band below. Translate review-localization.json first. Never send a preview movie to video generation. Unchanged shots keep their rendered frames.
+build writes root/id/vN; bind stores manifest/stateId/cameraId plus optional blocking/endStateId/continuityGroup on board/shotId; render writes clean start/end, top/side images and spatial.json (world coordinates, actor distances, five camera visibility samples and gaze blockers on authored meshes); sheet renders registered cameras plus eight compass angles and a plan view into the set's angle sheet; previz writes a silent H.264 clip, first/middle/last PNGs and a shot previz record (seconds required, fps defaults to 24). No paid calls.
+For one shot-video staging sheet use action animatic with shotId and omit seconds. A single sheet cannot approve a whole scene or board. For the required storyboard animatic: sheet_asset with assetRoot + asset (pass autoVersion:true to reuse an existing matching recipe or allocate the next version safely across concurrent sessions) builds an immutable character rig or prop under its sheet; sheet_assets lists IDs, versions and bounds. bind with assetRoot + staging pins 3D sources, camera keys, actor boneKeys/wrist targets and prop handovers (with optional per-key hand grip overrides). Use {at:0,fromShot:true} for the authored size and angle, then key planned movement; camera errors report measured projections and reference framing. animatic stages every shot of sceneNo (omit for the board) in order and returns contact sheets, storyboard HTML, frame ranges, endpoint guides and contact summaries. Render stills while directing a scene. Once staged, render the board with clips "all": silent reel plus captioned.path with shot number, speaker and line in a band below. Translate review-localization.json first. Never send a preview movie to video generation. Unchanged shots reuse rendered frames.
 look renders a set (manifest: location.json, optional stateId) or sheet asset (asset.json) in its own colours, materials and lights to compare with real photographs. It changes no revision and is never a generation reference. reviewLight:true: the source has no light.
-match renders the set from the location sheet's front and back cameras (board + locationId, optional view) and scores the sheet's panels against those guides, with overlays; paint a missing or misaligned panel from its guide.
-Returns: build {manifest,sha256,renderer}; match {views:{front,back:{guide,panel,score,overlay,status}},next}; render {fingerprint,frames}; previz {clip,blend,firstFrame,sha256,fps,seconds,locationBinding}; references absolute image paths/roles/hashes plus spatial report and spatialPaths for LLM inspection; check ordered findings with level/where/what. Whole sites require a current survey review before staging. The extra per-shot inspection record remains optional. Metres, Z up, actors face -Y at zero rotation.
+match renders the set from the location sheet's front and back cameras (board + locationId, optional view) and scores panels against those guides, with overlays; paint a missing or misaligned panel from its guide.
+Returns: build {manifest,sha256,renderer}; match {views:{front,back:{guide,panel,score,overlay,status}},next}; render {fingerprint,frames}; previz {clip,blend,firstFrame,sha256,fps,seconds,locationBinding}; references absolute image paths/roles/hashes plus spatial report and spatialPaths; check ordered findings with level/where/what. Whole sites require a current survey review before staging. Metres, Z up, actors face -Y at zero rotation.
 Do NOT use for independent body posing or to read an arbitrary .blend \u2014 use blender_pose_key or blender_scene_read. Read an existing location with action read; see skills/storyboard/references/location-assets.md for camera proposals and generation receipts.`,
     inputSchema: { type: "object", required: ["action"], additionalProperties: false, properties: {
       action: { type: "string", description: "Operation. build/sheet/render/previz/match write local assets, bind/select_study/camera/approve/receipt update the board, sites/read/references/check are read-only", enum: ["sites", "select_study", "review_site", "upgrade_site", "build", "read", "sheet", "look", "bind", "render", "previz", "approve", "references", "camera", "check", "receipt", "review", "match", "sheet_asset", "sheet_assets", "animatic"] },
@@ -153738,6 +153757,7 @@ Do NOT use for independent body posing or to read an arbitrary .blend \u2014 use
       observations: { type: "object", additionalProperties: { type: "string" }, description: "Observed site condition by zone-front, zone-back and plan" },
       assetRoot: { type: "string", description: "Channel assets directory containing characters/ and props/, e.g. /channel/assets. Required for sheet operations and binding sheet actors or props." },
       asset: zodToJsonSchema(sheetAssetSchema, { $refStrategy: "none" }),
+      autoVersion: { type: "boolean", description: "sheet_asset: reuse an existing version with the same recipe or allocate the next free version atomically." },
       staging: zodToJsonSchema(stagingSchema, { $refStrategy: "none" }),
       sceneNo: { type: "integer", minimum: 1, description: "animatic: select a whole scene, e.g. 2. Omit to assemble the whole board. seconds may supply a preview total for one untimed scene." },
       clips: { type: "string", enum: ["none", "moves", "all"], description: "Default none renders staging stills only, for directing a scene. Use all once the whole board is staged: it renders every shot, joins the reel and writes a subtitled copy for the owner to review. moves renders moving shots only." },
@@ -159884,6 +159904,7 @@ var locationSchema = external_exports.object({
   manifestSha256: external_exports.string().regex(/^[a-f0-9]{64}$/).optional(),
   assetRoot: external_exports.string().min(1).optional(),
   asset: sheetAssetSchema.optional(),
+  autoVersion: external_exports.boolean().optional(),
   staging: stagingSchema.optional(),
   sceneNo: external_exports.number().int().positive().optional(),
   clips: external_exports.enum(["none", "moves", "all"]).optional(),
@@ -159921,7 +159942,11 @@ var locationSchema = external_exports.object({
     width: external_exports.number().int().min(64).max(4096),
     height: external_exports.number().int().min(64).max(4096)
   }).passthrough().nullable()).optional()
-}).strict();
+}).strict().superRefine((val, ctx) => {
+  if (val.autoVersion !== void 0 && val.action !== "sheet_asset") {
+    ctx.addIssue({ code: external_exports.ZodIssueCode.custom, path: ["autoVersion"], message: "autoVersion is only supported for action sheet_asset" });
+  }
+});
 async function buildSheetProxy(file3, spec) {
   const proxy = spec.kind === "character" ? { kind: "person", height: spec.height } : { kind: "box", size: spec.size };
   const result2 = await buildScene(blenderSceneBuildSchema.parse({ blendPath: file3, proxies: [{ name: "subject", color: spec.color, ...proxy }] }));
@@ -166397,8 +166422,19 @@ ${styleWarnings.join("\n")}` : head;
   location_manage: async (args) => {
     try {
       const result2 = await manageLocation(args);
-      if (args.action === "animatic")
-        result2.shots = result2.shots?.map((shot2) => ({ ...shot2, contact: { ...shot2.contact, samples: "animatic.json beside the sheets" } }));
+      if (args.action === "animatic") {
+        const shots = result2.shots?.map((shot2) => ({ ...shot2, contact: { ...shot2.contact, samples: "animatic.json beside the sheets" } }));
+        const { shots: _omit, ...top } = result2;
+        const ordered2 = {};
+        for (const key of ["captioned", "captionWarning", "reviewPage", "reviewWarning", "clip", "sha256", "sheets", "clips", "fps", "frames", "seconds"]) {
+          if (key in top) ordered2[key] = top[key];
+        }
+        for (const [key, value2] of Object.entries(top)) {
+          if (!(key in ordered2)) ordered2[key] = value2;
+        }
+        if (shots !== void 0) ordered2.shots = shots;
+        return text7(JSON.stringify(ordered2, null, 2));
+      }
       return text7(JSON.stringify(result2, null, 2));
     } catch (error2) {
       return text7(error2 instanceof Error ? error2.message : String(error2), true);
@@ -166720,6 +166756,135 @@ init_image_registry();
 init_video_registry();
 init_usage_ledger();
 import { readFileSync as readFinalRequest } from "node:fs";
+
+// src/power-guard.ts
+import { spawn as spawn5 } from "node:child_process";
+import { existsSync as nodeExistsSync } from "node:fs";
+import { homedir as nodeHomedir } from "node:os";
+var CAFFEINATE_BIN = "/usr/bin/caffeinate";
+var DEFAULT_IDLE_MS = 20 * 6e4;
+function createPowerGuard(options = {}) {
+  const platform2 = options.platform ?? process.platform;
+  const env2 = options.env ?? process.env;
+  const home2 = options.homedir ?? safeHomedir();
+  const pid = options.pid ?? process.pid;
+  const idleMs = options.idleMs ?? DEFAULT_IDLE_MS;
+  const exists2 = options.existsSync ?? nodeExistsSync;
+  const spawnChild = options.spawnFn ?? ((cmd, args, opts) => spawn5(cmd, args, opts));
+  const setTimer = options.setTimer ?? ((fn, ms) => setTimeout(fn, ms));
+  const clearTimer = options.clearTimer ?? ((t2) => clearTimeout(t2));
+  const onError = options.onError;
+  const enabled = platform2 === "darwin" && !env2.NODE_TEST_CONTEXT && !env2.SOCIAL_FLOW_NO_CAFFEINATE && !home2.includes("social-flow-test-home-") && safeExists(exists2, CAFFEINATE_BIN);
+  let active2 = 0;
+  let disposed = false;
+  let child = null;
+  let childSeq = 0;
+  let idleTimer = null;
+  function cancelIdleTimer() {
+    if (idleTimer !== null) {
+      clearTimer(idleTimer);
+      idleTimer = null;
+    }
+  }
+  function stopChild() {
+    const current2 = child;
+    child = null;
+    childSeq++;
+    if (!current2) return;
+    try {
+      current2.kill("SIGTERM");
+    } catch {
+    }
+  }
+  function ensureChild() {
+    if (!enabled || disposed || child) return;
+    const seq = ++childSeq;
+    let spawned;
+    try {
+      spawned = spawnChild(CAFFEINATE_BIN, ["-i", "-w", String(pid)], { stdio: "ignore" });
+    } catch (error2) {
+      onError?.(error2);
+      return;
+    }
+    child = spawned;
+    try {
+      spawned.unref?.();
+    } catch {
+    }
+    spawned.on("error", (error2) => {
+      if (childSeq === seq) child = null;
+      onError?.(error2);
+    });
+    spawned.on("exit", () => {
+      if (childSeq === seq) child = null;
+    });
+  }
+  function scheduleIdleRelease() {
+    cancelIdleTimer();
+    if (!enabled || disposed || active2 > 0 || !child) return;
+    if (idleMs <= 0) {
+      stopChild();
+      return;
+    }
+    const timer = setTimer(() => {
+      idleTimer = null;
+      if (active2 === 0) stopChild();
+    }, idleMs);
+    timer?.unref?.();
+    idleTimer = timer;
+  }
+  return {
+    get enabled() {
+      return enabled;
+    },
+    get activeCalls() {
+      return active2;
+    },
+    get holding() {
+      return child !== null;
+    },
+    acquire() {
+      if (!enabled || disposed) return () => {
+      };
+      cancelIdleTimer();
+      active2++;
+      ensureChild();
+      let released = false;
+      return () => {
+        if (released) return;
+        released = true;
+        active2 = Math.max(0, active2 - 1);
+        if (active2 === 0) scheduleIdleRelease();
+      };
+    },
+    dispose() {
+      if (disposed) return;
+      disposed = true;
+      active2 = 0;
+      cancelIdleTimer();
+      stopChild();
+    }
+  };
+}
+function safeHomedir() {
+  try {
+    return nodeHomedir();
+  } catch {
+    return "";
+  }
+}
+function safeExists(exists2, file3) {
+  try {
+    return exists2(file3);
+  } catch {
+    return false;
+  }
+}
+
+// src/index.ts
+var powerGuard = createPowerGuard({
+  onError: (err4) => console.error("[social-flow] caffeinate guard unavailable:", err4 instanceof Error ? err4.message : String(err4))
+});
 var server = new Server(
   { name: "social-flow", version: "0.136.13" },
   { capabilities: { tools: {} }, instructions: SERVER_INSTRUCTIONS }
@@ -166755,37 +166920,42 @@ server.setRequestHandler(CallToolRequestSchema, async (request2) => {
         isError: true
       };
     }
-    if (isBillableTool(name2) && !isManagedVideoCall(name2, args) && !isManagedImageCall(name2, args) && !isManagedMusicCall(name2, args)) {
-      const callArgs = args ?? {};
-      const startedAt = Date.now();
-      let ok = false;
-      let result2;
-      try {
-        result2 = await handler(callArgs);
-        ok = !result2?.isError;
-        return result2;
-      } finally {
-        const { key, quantity, note } = meteredPrice(priceOf(name2, callArgs), result2?.metered);
-        recordUsage(episodePathArg(callArgs), {
-          ts: (/* @__PURE__ */ new Date()).toISOString(),
-          tool: name2,
-          ok,
-          ms: Date.now() - startedAt,
-          key,
-          quantity,
-          ...note ? { note } : {},
-          detail: {
-            ...typeof callArgs.requiredSeconds === "number" ? { requiredSeconds: callArgs.requiredSeconds } : {},
-            ...typeof callArgs.model === "string" ? { model: callArgs.model } : {},
-            ...typeof callArgs.resolution === "string" ? { resolution: callArgs.resolution } : {},
-            ...typeof callArgs.durationSeconds === "number" ? { durationSeconds: callArgs.durationSeconds } : {},
-            ...typeof callArgs.quality === "string" ? { quality: callArgs.quality } : {},
-            ...typeof callArgs.filename === "string" ? { filename: callArgs.filename } : {}
-          }
-        });
+    const releasePower = powerGuard.acquire();
+    try {
+      if (isBillableTool(name2) && !isManagedVideoCall(name2, args) && !isManagedImageCall(name2, args) && !isManagedMusicCall(name2, args)) {
+        const callArgs = args ?? {};
+        const startedAt = Date.now();
+        let ok = false;
+        let result2;
+        try {
+          result2 = await handler(callArgs);
+          ok = !result2?.isError;
+          return result2;
+        } finally {
+          const { key, quantity, note } = meteredPrice(priceOf(name2, callArgs), result2?.metered);
+          recordUsage(episodePathArg(callArgs), {
+            ts: (/* @__PURE__ */ new Date()).toISOString(),
+            tool: name2,
+            ok,
+            ms: Date.now() - startedAt,
+            key,
+            quantity,
+            ...note ? { note } : {},
+            detail: {
+              ...typeof callArgs.requiredSeconds === "number" ? { requiredSeconds: callArgs.requiredSeconds } : {},
+              ...typeof callArgs.model === "string" ? { model: callArgs.model } : {},
+              ...typeof callArgs.resolution === "string" ? { resolution: callArgs.resolution } : {},
+              ...typeof callArgs.durationSeconds === "number" ? { durationSeconds: callArgs.durationSeconds } : {},
+              ...typeof callArgs.quality === "string" ? { quality: callArgs.quality } : {},
+              ...typeof callArgs.filename === "string" ? { filename: callArgs.filename } : {}
+            }
+          });
+        }
       }
+      return await handler(args ?? {});
+    } finally {
+      releasePower();
     }
-    return await handler(args ?? {});
   } catch (error2) {
     if (error2 instanceof McpError) throw error2;
     const message = error2 instanceof Error ? error2.message : String(error2);
@@ -166800,11 +166970,13 @@ server.onerror = (error2) => {
 };
 var gracefulShutdown = async () => {
   console.error("Shutting down social-flow MCP server...");
+  powerGuard.dispose();
   await server.close();
   process.exit(0);
 };
 process.once("SIGINT", gracefulShutdown);
 process.once("SIGTERM", gracefulShutdown);
+process.once("exit", () => powerGuard.dispose());
 async function main() {
   if (process.argv[2] === "--opening-review-summary") {
     const board = process.argv[3];
@@ -166827,6 +166999,8 @@ async function main() {
   const transport = new StdioServerTransport(process.stdin, process.stdout, {
     maxBufferSize: 128 * 1024 * 1024
   });
+  process.stdin.once("end", () => powerGuard.dispose());
+  process.stdin.once("close", () => powerGuard.dispose());
   await server.connect(transport);
   console.error("social-flow MCP server started");
   const snsEnabled = enabledPlatforms();

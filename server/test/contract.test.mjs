@@ -2,11 +2,12 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, it } from 'node:test';
+import { applyPlan, preparePlan } from '../../tools/install-local-plugin.mjs';
 
 import {
   SNS_PLATFORMS,
@@ -513,4 +514,73 @@ it('bundled MCP server announces the package version and dispatches reference pa
   assert.equal(response.error.code, -32602);
   send({ jsonrpc: '2.0', id: 3, method: 'ping' });
   assert.deepEqual(await receive(), { jsonrpc: '2.0', id: 3, result: {} });
+});
+
+describe('install-local-plugin host transforms', () => {
+  const reviewerSource = [
+    '---',
+    'name: brand-reviewer',
+    'description: Reviews brand assets.',
+    'tools: [Read, Grep, Glob, Bash]',
+    '---',
+    '# Brand Reviewer',
+    'Body example kept intact:',
+    'tools: [Read, Grep, Glob, Bash]',
+    '',
+  ].join('\n');
+  const writerSource = [
+    '---',
+    'name: episode-writer',
+    'tools: [Read, Grep, Glob, Bash]',
+    '---',
+    '# Episode Writer',
+    '',
+  ].join('\n');
+
+  it('strips reviewer tools frontmatter only for .gemini/.antigravity targets, stays idempotent, and rejects concurrent edits', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'sf-installer-'));
+    try {
+      const source = join(dir, 'build');
+      const geminiTarget = join(dir, '.gemini', 'config', 'plugins', 'social-flow');
+      const claudeTarget = join(dir, '.claude', 'plugins', 'social-flow');
+      const stateDir = join(dir, 'state');
+
+      mkdirSync(join(source, 'agents'), { recursive: true });
+      mkdirSync(join(geminiTarget, 'agents'), { recursive: true });
+      mkdirSync(claudeTarget, { recursive: true });
+
+      writeFileSync(join(source, 'agents', 'brand-reviewer.md'), reviewerSource);
+      writeFileSync(join(source, 'agents', 'episode-writer.md'), writerSource);
+      // Pre-populate raw copy in .gemini to verify migration of an existing installation.
+      writeFileSync(join(geminiTarget, 'agents', 'brand-reviewer.md'), reviewerSource);
+      writeFileSync(join(geminiTarget, 'agents', 'episode-writer.md'), writerSource);
+
+      const firstPlan = preparePlan(source, [geminiTarget, claudeTarget], stateDir);
+      const firstReport = applyPlan(firstPlan, stateDir);
+      assert.equal(firstReport.installations[0].updatedFiles, 1);
+      assert.ok(firstReport.installations[0].backup);
+      assert.equal(firstReport.installations[1].updatedFiles, 2);
+
+      const installedGeminiReviewer = readFileSync(join(geminiTarget, 'agents', 'brand-reviewer.md'), 'utf8');
+      assert.ok(!installedGeminiReviewer.startsWith('---\nname: brand-reviewer\ndescription: Reviews brand assets.\ntools:'));
+      assert.match(installedGeminiReviewer, /Body example kept intact:\ntools: \[Read, Grep, Glob, Bash\]/);
+      assert.equal(readFileSync(join(geminiTarget, 'agents', 'episode-writer.md'), 'utf8'), writerSource);
+      assert.equal(readFileSync(join(claudeTarget, 'agents', 'brand-reviewer.md'), 'utf8'), reviewerSource);
+
+      // Repeating prepare + apply is a zero-write no-op.
+      const secondPlan = preparePlan(source, [geminiTarget, claudeTarget], stateDir);
+      const secondReport = applyPlan(secondPlan, stateDir);
+      assert.equal(secondReport.installations[0].updatedFiles, 0);
+      assert.equal(secondReport.installations[0].backup, null);
+      assert.equal(secondReport.installations[1].updatedFiles, 0);
+      assert.equal(secondReport.installations[1].backup, null);
+
+      // Concurrent mutation after prepare is refused before applying changes.
+      const thirdPlan = preparePlan(source, [geminiTarget], stateDir);
+      writeFileSync(join(geminiTarget, 'agents', 'episode-writer.md'), writerSource + 'drift\n');
+      assert.throws(() => applyPlan(thirdPlan, stateDir), /Target changed/);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
 });

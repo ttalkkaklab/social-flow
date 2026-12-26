@@ -27,7 +27,7 @@ Steps 1 to 5 make no paid video. Missing cast panels in step 1 and the pictures 
 
 A request for part of the work stops at its own step. A story ends at 1, a storyboard at 4 with its film and review page, and a text-only board at 2. A synopsis or a scenario never needs a Blender build. A later production request resumes at step 5 and shows the film first. `production_workflow status` returns it as `previewReel` while the reviews are open. With `current:false` the board has changed since, so render the film again first.
 
-An unattended run does the same work without the two questions in steps 5 and 6. It still runs the independent reviews, checks the film and the looks itself, and lists both as not yet seen by the owner. Never record that check as the owner's approval. `video_approve` still needs the owner's yes or the standing authorization of the growth plan.
+An unattended run does the same work without the two questions in steps 5 and 6. It still runs the independent reviews, checks the film and the looks itself, and lists both as not yet seen by the owner. An optional independent Blender film review runs only when requested, using at most one pass and one targeted repair of material board or staging defects unless the user specified another loop objective; preserve remaining findings and continue authorized work without holding on creative warnings. Never record that check as the owner's approval. `video_approve` still needs the owner's yes or the standing authorization of the growth plan.
 
 ### Edit from the Blender film
 
@@ -38,6 +38,8 @@ The owner watches the film and says what to change, by shot number. Every change
 - **A confusing moment.** Treat it as a finding about the board. Add the line or the action that explains it. Never explain it in the preview alone.
 
 After each round render the whole board again with `clips:"all"` and no `shotId`. Shots with the same length, set, camera, blocking and props reuse their frames. A longer line can render its own shot again. Show the new film and name the shots that changed.
+
+A reviewer reports findings and a recommendation; in interactive production only the owner accepts the film (step 5) or the photoreal looks (step 6). When an independent or adversarial Blender film review is requested, run one pass on the completed subtitled film and present the film, review page and categorized findings so the owner chooses either to apply selected revisions or to accept the film and continue to step 6 within existing image authorization. A request to proceed "once approved" does not delegate step 5 and step 6 acceptance to the reviewer, and a repair or changed media hash does not trigger another automatic film review unless requested. Step 7 still follows acceptance of the looks, the required board reviews, spending authorization and `video_approve`.
 
 The story read of step 1 opens the board. Run the storyboard cut review, the board's opening review and the scene camera reviews once, after step 6. If the edits changed the story, read and complete the story again before them. Repeat a review only for the part a later edit changes and for its joins.
 

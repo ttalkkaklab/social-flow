@@ -168,21 +168,46 @@
       }
     }
     if(a.staging || b.staging){
+      const boneEnd=(actor,name,field)=>{
+        const tr=actor?.boneKeys?.find(t=>t.bone===name);
+        const vals=(tr?.keys||[]).filter(k=>k[field]!==undefined);
+        return vals.length?vals.at(-1)[field]:[0,0,0];
+      };
+      const boneStart=(actor,name,field)=>{
+        const tr=actor?.boneKeys?.find(t=>t.bone===name);
+        const k0=tr?.keys?.find(k=>k.at===0&&k[field]!==undefined);
+        return k0?k0[field]:[0,0,0];
+      };
       for(const actor of a.staging?.actors||[]){
         const next=b.staging?.actors.find(v=>v.id===actor.id);
-        if(!next || next.version!==actor.version)issues.push(actor.id+': staged character or sheet version changes at cut');
+        const outVer=actor.poses?.length?actor.poses.at(-1).version:actor.version;
+        if(!next || next.version!==outVer)issues.push(actor.id+': staged character or sheet version changes at cut');
         for(const hand of actor.hands||[]){
           const incoming=next?.hands?.find(h=>h.side===hand.side);
           if(incoming && !samePosition(hand.keys.at(-1).position,incoming.keys[0].position))
             issues.push(actor.id+': '+hand.side+' wrist target jumps at cut');
         }
+        if(next){
+          const bones=new Set([...(actor.boneKeys||[]).map(t=>t.bone),...(next.boneKeys||[]).map(t=>t.bone)]);
+          for(const name of bones){
+            const rotOut=boneEnd(actor,name,'rotationDeg'),rotIn=boneStart(next,name,'rotationDeg');
+            const locOut=boneEnd(actor,name,'location'),locIn=boneStart(next,name,'location');
+            if(!rotOut.every((v,i)=>sameAngle(v,rotIn[i]))||!samePosition(locOut,locIn)){
+              issues.push(actor.id+': bone pose '+name+' jumps at cut');
+            }
+          }
+        }
       }
       const first=b.staging?.props||[], last=a.staging?.props||[];
+      const defaultGrip=(ctx,id,ver)=>ctx.sheetModels?.find(m=>m.kind==='prop'&&m.id===id&&m.version===ver)?.recipe?.grip||[0,0,0];
       for(const id of new Set([...first,...last].map(p=>p.id))){
         const prev=last.find(p=>p.id===id), next=first.find(p=>p.id===id);
         if(!prev || !next || prev.version!==next.version){issues.push(id+': staged prop or sheet version changes at cut');continue;}
         const x=prev.keys.at(-1),y=next.keys[0];
+        const gx=x.space==='hand'?(x.grip||defaultGrip(previous,id,prev.version)):null;
+        const gy=y.space==='hand'?(y.grip||defaultGrip(current,id,next.version)):null;
         if(x.space!==y.space || x.actor!==y.actor || x.side!==y.side || (x.position && !samePosition(x.position,y.position||[]))
+           || (gx && gy && !samePosition(gx,gy))
            || !(x.rotationDeg||[0,0,0]).every((v,i)=>sameAngle(v,(y.rotationDeg||[0,0,0])[i])))
           issues.push(id+': prop placement or gripping hand changes at cut');
       }
