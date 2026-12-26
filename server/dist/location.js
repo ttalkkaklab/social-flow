@@ -26,7 +26,7 @@ export const locationSchema = z.object({
     sourceBlend: z.string().min(1).optional(), zoneId: z.string().min(1).optional(),
     route: z.array(z.string().min(1)).min(1).optional(),
     observations: z.record(z.string().min(1)).optional(), manifestSha256: z.string().regex(/^[a-f0-9]{64}$/).optional(),
-    assetRoot: z.string().min(1).optional(), asset: sheetAssetSchema.optional(), staging: stagingSchema.optional(),
+    assetRoot: z.string().min(1).optional(), asset: sheetAssetSchema.optional(), autoVersion: z.boolean().optional(), staging: stagingSchema.optional(),
     sceneNo: z.number().int().positive().optional(), clips: z.enum(['none', 'moves', 'all']).optional(),
     subtitleLanguage: z.string().regex(/^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/).optional(),
     renderer: z.enum(['blender', 'threejs']).optional(), locationId: z.string().min(1).optional(), view: z.enum(['front', 'back']).optional(),
@@ -46,7 +46,11 @@ export const locationSchema = z.object({
         target: z.tuple([z.number().finite(), z.number().finite(), z.number().finite()]),
         lensMm: z.number().min(10).max(300), width: z.number().int().min(64).max(4096), height: z.number().int().min(64).max(4096),
     }).passthrough().nullable()).optional(),
-}).strict();
+}).strict().superRefine((val, ctx) => {
+    if (val.autoVersion !== undefined && val.action !== 'sheet_asset') {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['autoVersion'], message: 'autoVersion is only supported for action sheet_asset' });
+    }
+});
 async function buildSheetProxy(file, spec) {
     const proxy = spec.kind === 'character' ? { kind: 'person', height: spec.height } : { kind: 'box', size: spec.size };
     const result = await buildScene(blenderSceneBuildSchema.parse({ blendPath: file, proxies: [{ name: 'subject', color: spec.color, ...proxy }] }));

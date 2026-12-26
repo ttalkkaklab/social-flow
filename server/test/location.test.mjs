@@ -744,6 +744,9 @@ bpy.ops.wm.save_as_mainfile(filepath=bpy.data.filepath)
       const movingClip=path.join(path.dirname(board),stills.shots[0].clip);
       // The tool's reply points at the per-frame samples and keeps the findings beside them.
       const reply=JSON.parse((await ROUTES.location_manage({action:'animatic',board,sceneNo:1,clips:'moves'})).content[0].text);
+      assert.ok(Object.keys(reply).indexOf('sheets')<Object.keys(reply).indexOf('shots'));
+      assert.ok(Number.isFinite(reply.shots[0].contact.summary?.maxWristErrorMetres));
+      assert.equal(readScenes(board).SCENES[0].visual.stagingPreview.contact.summary,undefined);
       assert.deepEqual(reply.shots[0].contact,{...stills.shots[0].contact,samples:reply.shots[0].contact.samples});
       assert.equal(typeof reply.shots[0].contact.samples,'string');
       // A round that names no language keeps the one of the last subtitled copy.
@@ -1064,7 +1067,7 @@ bpy.ops.wm.save_as_mainfile(filepath=bpy.data.filepath)
       measuredKey(opening.position,opening.target.map((v,i)=>v+(i===1?.05:0)),opening.lensMm);
       assert.doesNotThrow(()=>L.context(measured,1,directory));
       measuredKey(opening.position,opening.target,12);
-      assert.throws(()=>L.context(measured,1,directory),/authored crop/);
+      assert.throws(()=>L.context(measured,1,directory),/authored crop.*reference position=.*lensMm=/);
       measuredKey(opening.position.map((v,i)=>i===0?2*opening.target[i]-v:v),opening.target,opening.lensMm);
       assert.throws(()=>L.context(measured,1,directory),/wrong side/);
       cu.shot.size='insert';cu.visual.camera.view={mode:'front',subjectId:'case',subjectType:'object',subject:'The case',reason:'Show the exchange.',crop:'The yellow case fills the frame.'};
@@ -1151,6 +1154,7 @@ bpy.ops.wm.save_as_mainfile(filepath=bpy.data.filepath)
       assert.equal(restaged.clip,undefined);
       assert.ok(restaged.shots.every(r=>!r.clip));
       assert.deepEqual(restaged.shots.map(r=>r.reused),[true,true]);
+      assert.ok(Number.isFinite(restaged.shots[0].contact.summary?.maxContactGapMetres));
       assert.equal(restaged.shots[1].firstFrame,saved.SCENES[1].visual.stagingPreview.start.path);
       assert.doesNotThrow(ask);
       L.saveBoard(board,saved);
@@ -1162,6 +1166,55 @@ bpy.ops.wm.save_as_mainfile(filepath=bpy.data.filepath)
       fs.appendFileSync(model,'changed');
       assert.throws(()=>L.shotFrame(saved,0,path.dirname(board),{manifest:saved.SCENES[0].shot.location.manifest,cast:[],width:640,height:360}),/Changed sheet/);
       fs.truncateSync(model,size);
+
+      // autoVersion deduplicates identical recipes regardless of requested version and allocates the next free slot for distinct recipes.
+      assert.ok(Number.isFinite(registered.landmarks?.crownZ));
+      const reusedAuto=await manageLocation({action:'sheet_asset',assetRoot,autoVersion:true,asset:{...character,version:99}});
+      assert.equal(reusedAuto.reused,true);
+      assert.equal(reusedAuto.version,1);
+      assert.equal(reusedAuto.sha256,registered.sha256);
+      const allocatedAuto=await manageLocation({action:'sheet_asset',assetRoot,autoVersion:true,asset:{...character,version:1,widthScale:.92}});
+      assert.equal(allocatedAuto.reused,false);
+      assert.equal(allocatedAuto.version,2);
+
+      // Kneeling boneKeys, IK-chain guard, opening guide without cameraAnchor and per-key grip handover work together in Blender.
+      const crouchBoard=structuredClone(saved);
+      delete crouchBoard.STRUCTURE.scenes[0].parts;
+      delete crouchBoard.STRUCTURE.scenes[0].directionDefaults;
+      crouchBoard.STRUCTURE.scenes[0].videoDirection={durationSeconds:1,emotion:'Focus.',openingPositions:[]};
+      const crouchShot=crouchBoard.SCENES[1];
+      crouchBoard.SCENES=[crouchShot];
+      crouchShot.shot.size='mcu';
+      crouchShot.shot.angle='eye';
+      crouchShot.visual.character=['giver'];
+      crouchShot.visual.props=['case'];
+      crouchShot.visual.camera.view={mode:'front',subjectId:'giver',subjectType:'person',subject:'The giver',reason:'Kneeling.',crop:'Chest and face.'};
+      crouchShot.visual.guideFrames=[{triggers:['opening'],visibleRegions:[{actor:'giver',part:'face'}],picture:'The crouched giver holds the case.'}];
+      crouchShot.shot.location.blocking.actors[1].start.position=[2.2,1.2,0];
+      crouchShot.shot.location.staging.camera=[{at:0,fromShot:true}];
+      const standingCam=L.context(crouchBoard,0,directory).camera;
+      const giverStaged=crouchShot.shot.location.staging.actors.find(a=>a.id==='giver');
+      giverStaged.hands=[{side:'right',keys:[wrist(0,[-.34,-.18,.94]),wrist(.5,[-.28,-.18,.96]),wrist(1,[-.28,-.18,.96])]}];
+      giverStaged.boneKeys=[{bone:'forearm.R',keys:[{at:0,rotationDeg:[15,0,0]}]}];
+      L.saveBoard(board,crouchBoard);
+      await assert.rejects(manageLocation({action:'animatic',board,sceneNo:1}),/IK chain bone 'forearm\.R'/);
+
+      giverStaged.boneKeys=[
+        {bone:'hips',keys:[{at:0,location:[0,0,-.45]},{at:1,location:[0,0,-.45]}]},
+        {bone:'spine',keys:[{at:0,rotationDeg:[10,0,0]},{at:1,rotationDeg:[14,0,0]}]},
+      ];
+      crouchShot.shot.location.staging.props=[{id:'case',version:1,keys:[
+        {at:0,space:'hand',actor:'giver',side:'right',grip:[0,0,.04]},
+        {at:.5,space:'hand',actor:'giver',side:'right',grip:[0,0,.09],rotationDeg:[0,0,25]},
+      ]}];
+      const crouchedCam=L.context(crouchBoard,0,directory).camera;
+      assert.ok(standingCam.target[2]-crouchedCam.target[2]>.35,`standing=${standingCam.target[2]} crouched=${crouchedCam.target[2]}`);
+      L.saveBoard(board,crouchBoard);
+      const crouched=await manageLocation({action:'animatic',board,sceneNo:1});
+      assert.equal(crouched.shots[0].contact.samples[0].subjects.giver.inFrame,true);
+      assert.equal(crouched.shots[0].contact.contacts.length,1);
+      assert.ok(crouched.shots[0].contact.contacts[0].rotationGapDeg>20,JSON.stringify(crouched.shots[0].contact.contacts[0]));
+      L.saveBoard(board,saved);
       if(process.env.SOCIAL_FLOW_LOCATION_TEST_OUTPUT)console.log('Sheet animatic:',result.clip);
     } finally {if(!process.env.SOCIAL_FLOW_LOCATION_TEST_OUTPUT)fs.rmSync(dir,{recursive:true,force:true});}
   });
@@ -1172,4 +1225,85 @@ test('the apparent direction at each edge of a wide frame accounts for perspecti
   const [left,right]=L.screenPeople(camera,actors,actors.map(a=>a.id));
   assert.match(left.body,/facing screen-left/);
   assert.match(right.body,/facing screen-right/);
+});
+
+test('schema, camera diagnostics, cut continuity and contact summaries cover boneKeys, per-key grip and autoVersion',()=>{
+  const {checkCamera,summarizeContact}=require('../../skills/storyboard/references/sheet-previz.js');
+  const asset={kind:'character',id:'hero',version:1,height:1.7,color:'#dd8844'};
+  assert.equal(locationSchema.safeParse({action:'sheet_asset',assetRoot:'/tmp/assets',autoVersion:true,asset}).success,true);
+  assert.equal(locationSchema.safeParse({action:'bind',autoVersion:true}).success,false);
+  const baseStaging={cue:'Sit.',landing:'Seated.',camera:[{at:0,fromShot:true}],
+    actors:[{id:'hero',version:1,boneKeys:[{bone:'hips',keys:[{at:0,location:[0,0,-.4]}]}]}],
+    props:[{id:'cup',version:1,keys:[{at:0,space:'hand',actor:'hero',side:'right',grip:[0,0,.04]}]}]};
+  assert.equal(locationSchema.safeParse({action:'bind',staging:baseStaging}).success,true);
+  const emptyBone=structuredClone(baseStaging);
+  emptyBone.actors[0].boneKeys[0].keys=[{at:0}];
+  assert.equal(locationSchema.safeParse({action:'bind',staging:emptyBone}).success,false);
+  const worldGrip=structuredClone(baseStaging);
+  worldGrip.props[0].keys=[{at:0,space:'world',position:[0,0,.8],grip:[0,0,.04]}];
+  assert.equal(locationSchema.safeParse({action:'bind',staging:worldGrip}).success,false);
+
+  // Camera direction diagnostics include measured travel/forward/yaw/lens values.
+  assert.throws(
+    ()=>checkCamera(
+      {directionDefaults:{cameraMoves:[{pictureBeat:'b1',technique:'camera.dolly-in',cue:'In.',target:'hero',path:'Push in.',end:'Closer.'}]}},
+      {id:'s0001',scene:1,pictureBeat:'b1',shot:{size:'ms',angle:'eye',render:{mode:'generated_video'}}},
+      [{at:0,position:[0,-4,1.4],target:[0,0,1.4],lensMm:35},{at:1,position:[0,-5,1.4],target:[0,0,1.4],lensMm:35}],
+    ),
+    /travel=1\.000m.*forward=-1\.000m.*lens=35\.0->35\.0mm/,
+  );
+
+  // Cut continuity compares final poses version, boneKeys endpoints and effective per-key grip.
+  const blk=blocking();
+  delete blk.actors[0].end;
+  const mkCtx=staging=>({
+    s:{shot:{}},
+    m:spec,
+    sheetModels:[{kind:'prop',id:'cup',version:1,recipe:{grip:[0,0,.05]}}],
+    b:{id:spec.id,stateId:'day',continuityGroup:'g1',blocking:blk,staging},
+    camera:{position:[0,-4,1.5],target:[0,0,1.2],lensMm:35,width:1280,height:720},
+  });
+  const shotA=mkCtx({
+    actors:[
+      {id:'A',version:1,poses:[{at:.6,version:2}],boneKeys:[{bone:'hips',keys:[{at:0,location:[0,0,0]},{at:1,location:[0,0,-.4]}]}]},
+      {id:'B',version:1},
+    ],
+    props:[{id:'cup',version:1,keys:[{at:0,space:'hand',actor:'A',side:'right',grip:[0,0,.08]}]}],
+  });
+  const shotBMatch=mkCtx({
+    actors:[
+      {id:'A',version:2,boneKeys:[{bone:'hips',keys:[{at:0,location:[0,0,-.4]}]}]},
+      {id:'B',version:1},
+    ],
+    props:[{id:'cup',version:1,keys:[{at:0,space:'hand',actor:'A',side:'right',grip:[0,0,.08]}]}],
+  });
+  assert.deepEqual(C.continuityIssues(shotA,shotBMatch),[]);
+
+  const shotBMismatch=mkCtx({
+    actors:[
+      {id:'A',version:1,boneKeys:[{bone:'hips',keys:[{at:0,location:[0,0,0]}]}]},
+      {id:'B',version:1},
+    ],
+    props:[{id:'cup',version:1,keys:[{at:0,space:'hand',actor:'A',side:'right'}]}],
+  });
+  const issues=C.continuityIssues(shotA,shotBMismatch);
+  assert.ok(issues.some(msg=>/A: staged character or sheet version changes at cut/.test(msg)),JSON.stringify(issues));
+  assert.ok(issues.some(msg=>/A: bone pose hips jumps at cut/.test(msg)),JSON.stringify(issues));
+  assert.ok(issues.some(msg=>/cup: prop placement or gripping hand changes at cut/.test(msg)),JSON.stringify(issues));
+
+  // Contact summary rolls up wrist IK error, contact gaps and in-frame blockers.
+  const summary=summarizeContact({
+    contacts:[{prop:'cup',frame:12,gapMetres:.012},{prop:'cup',frame:24,gapMetres:.031}],
+    samples:[
+      {frame:1,wristErrorMetres:{'A:right':.004},subjects:{A:{inFrame:true,blockedBy:'desk'},B:{inFrame:false,blockedBy:'wall'}}},
+      {frame:12,wristErrorMetres:{'A:right':.019},subjects:{A:{inFrame:true,blockedBy:'desk'},B:{inFrame:true,blockedBy:null}}},
+    ],
+  });
+  assert.deepEqual(summary,{
+    maxWristErrorMetres:.019,
+    wristMeasurementCount:2,
+    maxContactGapMetres:.031,
+    contactCount:2,
+    blockedSubjects:[{subject:'A',blockedBy:'desk',count:2,firstFrame:1,lastFrame:12}],
+  });
 });

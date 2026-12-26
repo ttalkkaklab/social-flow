@@ -35,17 +35,31 @@ const cameraKey = z.union([
     guideFrame:z.number().int().positive().optional().describe('One-based via guide on this shot. Use when extra camera keys stage holds or travel between guides.')}).strict(),
 ]);
 const handPath = z.object({side, keys:keys(z.object({at,position:xyz}).strict())}).strict();
+const boneKey = z.object({
+  at,
+  rotationDeg:xyz.optional().describe('Local XYZ Euler delta in degrees relative to the bone rest pose.'),
+  location:xyz.optional().describe('Local XYZ translation delta in armature metres relative to the bone rest pose.'),
+}).strict().refine(k => k.rotationDeg !== undefined || k.location !== undefined, {
+  message: 'Each boneKey requires rotationDeg or location.',
+});
+const boneTrack = z.object({
+  bone:z.string().trim().min(1).max(64).describe('Pose bone name on the actor armature, e.g. spine, thigh.L, ear.L or tail.'),
+  keys:z.array(boneKey).min(1).max(32),
+}).strict();
 const actor = z.object({id,version,
   sideCropReason:z.string().trim().min(1).optional().describe('Why this actor may cross a portrait edge, such as a deliberate exit or a foreground shoulder. Other actors keep their margins.'),
   poses:z.array(z.object({at:z.number().positive().max(1),version}).strict()).max(32).optional()
     .describe('Change to another measured pose sheet for this actor at each marked fraction. Keep a single camera and floor path.'),
+  boneKeys:z.array(boneTrack).max(16).optional()
+    .describe('Interpolated bone delta tracks on the active rig for continuous sitting, kneeling, head/spine bows or ear/tail acting without extra pose sheets.'),
   hands:z.array(handPath).max(2).optional(),
   via:z.array(z.object({at,position:xyz,rotationZDeg:z.number().finite(),
     gazeTarget:id.optional().describe('Switch the eyeline to this staged actor, object or prop from this mark until the next look.')}).strict()).max(32).optional()
 }).strict();
 const propKey = z.discriminatedUnion('space', [
   z.object({at,space:z.literal('world'),position:xyz,rotationDeg:xyz.optional()}).strict(),
-  z.object({at,space:z.literal('hand'),actor:id,side,rotationDeg:xyz.optional()}).strict(),
+  z.object({at,space:z.literal('hand'),actor:id,side,rotationDeg:xyz.optional(),
+    grip:xyz.optional().describe('Optional prop-local grip point [x,y,z] in metres for this hand hold; defaults to the prop sheet grip.')}).strict(),
 ]);
 export const stagingSchema = z.object({
   cue:z.string().trim().min(1).describe('Observable trigger, e.g. Mara raises the letter.'),

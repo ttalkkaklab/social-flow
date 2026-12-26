@@ -14,6 +14,7 @@ reviewed production image.
 - [Build the sheets](#build-the-sheets)
 - [Choose the shot before writing coordinates](#choose-the-shot-before-writing-coordinates)
 - [Bind and play](#bind-and-play)
+- [Diagnostics and single-pass film review](#diagnostics-and-single-pass-film-review)
 
 ## Portrait edges
 
@@ -69,7 +70,7 @@ put one armature with a head bone and two wrist bones immediately below each
 forearm. Map custom names with `bones:{head:"Head",left:"LeftHand",right:"RightHand"}`.
 For a static prop, set the origin and grip in the same axes. The [Blender sheet renderer](sheet_staging.py) packages
 that hierarchy into the sheet under `characters/<id>/previs/vN` or
-`props/<id>/previs/vN`. Repeating the recipe reuses it. Give changed geometry a
+`props/<id>/previs/vN`. Repeating the recipe reuses it. Pass `"autoVersion":true` on `sheet_asset` when concurrent episodes share an `assetRoot`: it reuses an existing version with the same recipe or allocates the next free version under a lock. Otherwise give changed geometry a
 new version and select it explicitly when rebinding a shot.
 
 ## Choose the shot before writing coordinates
@@ -91,14 +92,22 @@ new version and select it explicitly when rebinding a shot.
 3. Put each actor's feet in `blocking`, using the height on the sheet. Keep
    off-camera actors so their position survives a reverse angle. Name the gaze
    target separately from body yaw. Use `staging.actors[].via` for an intermediate
-   floor mark. Give wrist targets only to the hands the action directs; coordinates
+   floor mark. Use `staging.actors[].boneKeys` (`[{bone, keys:[{at, rotationDeg, location}]}]`)
+   to interpolate continuous sitting, kneeling, spine/head bows or ear/tail motion
+   on the active rig without registering extra pose sheets; `rotationDeg` and `location`
+   are figure-axis deltas (`+Z` up, `-Y` forward, `+X` left) relative to the bone's rest pose, and active 2-bone wrist IK
+   chains cannot be keyed directly. Give wrist targets only to the hands the action directs; coordinates
    are absolute world positions, including when the body moves.
 4. Give each prop one physical path. A world key places its origin. A hand key
-   puts its grip on the named wrist; optional rotation is in that wrist's axes.
-   A world-to-world path interpolates. Custody changes at the first frame on or
-   after the incoming key. For a handover, place both wrists together at the
-   same fraction, change the prop's hand there, then separate the hands. Copy the
-   receiving hand and closing prop state to the next shot. Keep `visual.props` and
+   puts its grip on the named wrist; optional `rotationDeg` is in that wrist's axes,
+   and optional `grip:[x,y,z]` overrides the prop's default grip offset for that
+   specific actor and hand (for example when two characters have different hand sizes
+   or hold opposite sides of a box). A world-to-world path interpolates. Custody changes at the first frame on or
+   after the incoming key. For a handover sharing one grip point, place both wrists together at the
+   same fraction; when the incoming hand uses a distinct `grip` point on the opposite side,
+   position both wrists so the prop's world transform stays continuous (`gapMetres` and
+   `rotationGapDeg` near zero), change the prop's hand there, then separate. Copy the
+   receiving hand, active grip and closing prop state to the next shot. Keep `visual.props` and
    the story ledger consistent. A ledger entry alone does not animate a grip.
 
 ## Bind and play
@@ -180,3 +189,32 @@ waypoint if the foreground hides the exchange. Rebind, render and compare. Use
 `check` with the continuity group for jumps between cuts. The regular `shot_image`
 request uses the current staged opening as its composition reference and retains
 the usual character, prop and location appearance references.
+
+## Diagnostics and single-pass film review
+
+`blender_camera_direction` failures include measured projection values, expected crop
+bounds, active `portraitScale` and the `shotCamera` reference framing so camera setup
+errors can be corrected in one adjustment.
+
+Each shot row in the `animatic` reply and `animatic.json` carries `contact.summary`:
+`maxWristErrorMetres`, `wristMeasurementCount`, `maxContactGapMetres`, `contactCount`
+and `blockedSubjects` (`{subject, blockedBy, count, firstFrame, lastFrame}`). These
+sampled diagnostics are advisory observations, not zero-threshold execution gates; a
+zero value with a zero count indicates no wrist or handover measurement was taken.
+
+Keep the three review responsibilities distinct:
+
+- **Step 3 Blender masters** check set and prop dimensions, functional fixtures,
+  materials and `location_manage look` comparisons against photographs.
+- **Step 4–5 Workbench animatic** checks shot framing, camera path, 180° axis,
+  eyelines, reachability, prop custody continuity, functional door/clearance interaction,
+  action timing and owner-language subtitles (`captioned.language`, `captioned.untranslated`,
+  `captioned.tight`). Minor mannequin surface tangency, grey Workbench shading and
+  static background appliances that play no part in the action are proxy limitations.
+- **Step 6 photoreal references** check character identity, outfit accuracy and
+  photographic surface detail.
+
+When an independent or adversarial preview-film review is requested, run one pass on
+the completed subtitled film, inspect the local MP4 (`host_review` with `mode:"video"`),
+contact sheets, `animatic.json` and `staging.json` without invoking GPU Blender in a
+restricted sandbox, and report categorized findings to the owner for their Step 5 decision.
