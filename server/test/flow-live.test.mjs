@@ -4,7 +4,7 @@ import {createHash,randomUUID} from 'node:crypto';
 import {mkdtempSync,rmSync,writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import { verifyCast, drive, insertedTile, sharedCandidates } from '../../skills/generate-cut-videos/references/flow-live.mjs';
+import { verifyCast, drive, editorBoundary, insertedTile, sharedCandidates } from '../../skills/generate-cut-videos/references/flow-live.mjs';
 
 function handoff(dir,job) {
   const prepared={...job,stop:join(dir,'STOP'),manifest:'b'.repeat(64),handoff:randomUUID(),handoffExpires:Date.now()+60000};
@@ -521,4 +521,283 @@ test('prepareEditor selects Veo 3.1 Lite [Lower Priority] with duration radio an
   assert.ok(editClicks.some(c=>c.includes('모델 제품군 선택')));
   assert.ok(editClicks.some(c=>c.includes('Veo 3.1 - Lite [Lower Priority]')));
   assert.ok(editClicks.some(c=>c.includes('6초')));
+});
+
+test('detail history validates voice-only ID and tag representations separately without accepting stray tags',async t=>{
+  const project=randomUUID(),account='owner@example.invalid',origin='https://flow.google.com',name='QA',home='/project/'+project;
+  const binding={project,name,account:createHash('sha256').update(account).digest('hex')};
+  const ref={name:'sf-0123456789abcdef01234567.png',id:randomUUID(),type:'image'};
+  const voiceId=randomUUID(), voiceBytes=Buffer.from('RIFFtest'), voiceSha=createHash('sha256').update(voiceBytes).digest('hex');
+  const voiceLink={name:'Mina',id:voiceId,standalone:true,sha256:voiceSha};
+  const prompt='Empty room.';
+  const accountEl={ariaLabel:'Google ('+account+')',getClientRects:()=>[1]};
+  let pathname=home, extraMentions=[], refTags=[], audioChips=[], charChips=[];
+  const videoEl={ariaLabel:'New clip',innerText:'',querySelector:s=>s==='flow-video-tile,video'?{}:null};
+  const refEl={ariaLabel:ref.name,innerText:'',querySelector:s=>s==='[data-media-id]'?{tagName:'IMG',dataset:{mediaId:ref.id}}:null};
+  const body={children:[videoEl,refEl]};
+  videoEl.parentElement=refEl.parentElement=body;
+  const imgNode={dataset:{mediaId:ref.id},src:'https://img/ref',closest:()=>null};
+  const charId=randomUUID(), charTileId=randomUUID(), charPortrait='https://img/char-a', extraPortrait='https://img/char-b';
+  const charTile={ariaLabel:'Mina',innerText:'',querySelector:s=>s==='[data-media-id]'?{tagName:'IMG',dataset:{mediaId:charTileId}}:s==='flow-character-tile'?{}:s==='flow-character-tile img'?{src:charPortrait+'=w128'}:null};
+  const history='[aria-label="기록"] .prompt-text';
+  const audioSrc='https://flow-content.google/audio/'+voiceId;
+  const audioEl={currentSrc:audioSrc,readyState:4,isConnected:true};
+  const previewPane={innerText:'voice\nMina',querySelector:s=>s==='audio'?audioEl:s==='input'?{value:'Mina'}:null,querySelectorAll:()=>[{value:'hi'},{value:'warm'}]};
+  const origFetch=globalThis.fetch;
+  globalThis.fetch=async()=>({ok:true,headers:{get:()=>'audio/wav'},arrayBuffer:async()=>voiceBytes.buffer.slice(voiceBytes.byteOffset,voiceBytes.byteOffset+voiceBytes.byteLength)});
+  t.after(()=>{globalThis.fetch=origFetch;});
+  const makeFaceChip=(...imgs)=>({imgs,querySelectorAll:s=>s==='img'?imgs:[]});
+  const doc={
+    body,
+    querySelector:s=>{
+      if(s==='input[aria-label="수정 가능한 텍스트"]')return {value:name};
+      if(s==='flow-audio-ingredient-preview')return previewPane;
+      if(s==='flow-audio-ingredient-preview audio')return audioEl;
+      return null;
+    },
+    querySelectorAll:s=>{
+      if(s==='a[aria-label*="@"]')return [accountEl];
+      if(s==='flow-grid-tile-container')return body.children;
+      if(s==='img[data-media-id],flow-video-tile img.thumbnail')return [imgNode];
+      if(s===history)return [{textContent:prompt}];
+      if(s===history+' .mention-chip')return extraMentions;
+      if(s===history+' .reference-chip')return refTags.map(t=>typeof t==='string'?{textContent:t}:t);
+      if(s==='[aria-label="기록"] img.chip-image')return [imgNode];
+      if(s==='[aria-label="기록"] flow-character-ingredient-chip')return charChips;
+      if(s==='[aria-label="기록"] flow-character-ingredient-chip img')return charChips.flatMap(c=>c.imgs);
+      if(s==='[aria-label="기록"] flow-audio-ingredient-chip')return audioChips;
+      if(s==='[aria-label="기록"] flow-audio-ingredient-chip button.chip-container')return audioChips;
+      if(s==='flow-audio-ingredient-preview audio')return [audioEl];
+      return [];
+    },
+  };
+  for(const [k,v] of Object.entries({document:doc,location:{get origin(){return origin;},get pathname(){return pathname;}}})){
+    const old=Object.getOwnPropertyDescriptor(globalThis,k);
+    t.after(()=>old?Object.defineProperty(globalThis,k,old):delete globalThis[k]);
+    Object.defineProperty(globalThis,k,{configurable:true,value:v});
+  }
+  const page={
+    url:async()=>origin+pathname,
+    evaluate:async(fn,arg)=>fn(arg),
+    waitForSelector:async()=>{},
+    waitForFunction:async(fn,arg)=>assert.ok(fn(arg)),
+    hover:async()=>{},
+    click:async(_sel,opts)=>{
+      if(opts.label==='Check Flow output history')pathname=home+'/edit/'+randomUUID();
+      else pathname=home;
+    },
+  };
+  const emptyJob={action:'observe',binding,stop:'/does-not-exist/STOP',items:[ref],characters:[],voiceLinks:[],prompt,approved:{before:[ref.id]}};
+  extraMentions=[];refTags=[];audioChips=[];
+  assert.equal((await drive(page,emptyJob)).state,'candidate');
+  extraMentions=[{textContent:'Ghost',dataset:{entityId:randomUUID()}}];
+  await assert.rejects(drive(page,emptyJob),/flow_result_characters/);
+  extraMentions=[{textContent:'Ghost',dataset:{audioId:randomUUID()}}];
+  await assert.rejects(drive(page,emptyJob),/flow_result_voices/);
+  extraMentions=[];refTags=['Ghost'];
+  await assert.rejects(drive(page,emptyJob),/flow_result_characters/);
+
+  const makeAudioChip=(...audios)=>({
+    querySelector:s=>s==='audio'?audios[0]??null:null,
+    querySelectorAll:s=>s==='audio'?audios:[],
+  });
+  const voiceJob={...emptyJob,voiceLinks:[voiceLink]};
+  const validChip=makeAudioChip(audioEl);
+  extraMentions=[{textContent:'Mina',dataset:{audioId:voiceId}}];refTags=[];audioChips=[validChip];
+  assert.equal((await drive(page,voiceJob)).state,'candidate');
+  // Multiple audio elements, malformed URLs and foreign origins inside an audio chip are rejected.
+  audioChips=[makeAudioChip(audioEl,audioEl)];
+  await assert.rejects(drive(page,voiceJob),/flow_result_voices/);
+  audioChips=[makeAudioChip({...audioEl,currentSrc:'not-a-url'})];
+  await assert.rejects(drive(page,voiceJob),/flow_result_voices/);
+  audioChips=[makeAudioChip({...audioEl,currentSrc:'https://evil.example/audio/'+voiceId})];
+  await assert.rejects(drive(page,voiceJob),/flow_result_voices/);
+  audioChips=[validChip];
+  refTags=['Unrelated'];
+  await assert.rejects(drive(page,voiceJob),/flow_result_characters/);
+  extraMentions=[];refTags=['Mina'];
+  assert.equal((await drive(page,voiceJob)).state,'candidate');
+  // Partially annotated audio tag with matching referenceType + mentionId passes.
+  refTags=[{textContent:'Mina',dataset:{referenceType:'audio',mentionId:voiceId}}];
+  assert.equal((await drive(page,voiceJob)).state,'candidate');
+  refTags=['Wrong'];
+  await assert.rejects(drive(page,voiceJob),/flow_result_characters/);
+
+  const charJob={...emptyJob,characters:[{id:charId,name:'Mina'}],approved:{before:[ref.id,createHash('sha256').update('character/Mina').digest('hex')]}};
+  body.children=[videoEl,refEl,charTile];
+  charTile.parentElement=body;
+  extraMentions=[{textContent:'Mina',dataset:{entityId:charId}}];refTags=[];audioChips=[];
+  charChips=[makeFaceChip({src:charPortrait+'=w128'})];
+  assert.equal((await drive(page,charJob)).state,'candidate');
+  // Correct UUID with another character's displayed name or contradictory textContent/innerText must be rejected.
+  extraMentions=[{textContent:'Twin',dataset:{entityId:charId}}];
+  await assert.rejects(drive(page,charJob),/flow_result_characters/);
+  extraMentions=[{textContent:'Mina',innerText:'Min',dataset:{entityId:charId}}];
+  await assert.rejects(drive(page,charJob),/flow_result_characters/);
+  extraMentions=[{textContent:'Mina',innerText:'Mina',dataset:{entityId:charId}}];
+  assert.equal((await drive(page,charJob)).state,'candidate');
+  extraMentions=[{textContent:'Mina',dataset:{entityId:charId}}];
+  charChips=[makeFaceChip({src:charPortrait+'=w128'}),makeFaceChip({src:extraPortrait+'=w128'})];
+  await assert.rejects(drive(page,charJob),/flow_result_characters/);
+  charChips=[makeFaceChip()];
+  await assert.rejects(drive(page,charJob),/flow_result_characters/);
+
+  // Portrait query parameters and matrix path parameters are identity-bearing; only trailing resize suffixes normalize.
+  const queryTile={ariaLabel:'Mina',innerText:'',querySelector:s=>s==='[data-media-id]'?{tagName:'IMG',dataset:{mediaId:charTileId}}:s==='flow-character-tile'?{}:s==='flow-character-tile img'?{src:'https://img/photo?id=a'}:null};
+  body.children=[videoEl,refEl,queryTile];
+  queryTile.parentElement=body;
+  charChips=[makeFaceChip({src:'https://img/photo?id=b'})];
+  await assert.rejects(drive(page,charJob),/flow_result_characters/);
+  charChips=[makeFaceChip({src:'https://img/photo=w128?id=a'})];
+  assert.equal((await drive(page,charJob)).state,'candidate');
+  const matrixTile={ariaLabel:'Mina',innerText:'',querySelector:s=>s==='[data-media-id]'?{tagName:'IMG',dataset:{mediaId:charTileId}}:s==='flow-character-tile'?{}:s==='flow-character-tile img'?{src:'https://img/photo;id=a=w128'}:null};
+  body.children=[videoEl,refEl,matrixTile];
+  matrixTile.parentElement=body;
+  charChips=[makeFaceChip({src:'https://img/photo;id=b=w64'})];
+  await assert.rejects(drive(page,charJob),/flow_result_characters/);
+  charChips=[makeFaceChip({src:'https://img/photo;id=a=w64'})];
+  assert.equal((await drive(page,charJob)).state,'candidate');
+  // Matrix parameter values matching resize tokens (c, d, w128, w64), dot-segment URLs, and currentSrc mismatches.
+  for (const [registered,historyImg,shouldPass] of [
+    ['https://img/photo;id=c',{src:'https://img/photo;id=d'},false],
+    ['https://img/photo;id=w128',{src:'https://img/photo;id=w64'},false],
+    ['https://img/photo;id=c',{src:'https://img/photo;id=c=w64'},true],
+    ['https://img/a/..=w128',{src:'https://img/b/..=w128'},false],
+    ['https://img/a/%2e%2e=w128',{src:'https://img/b/%2e%2e=w128'},false],
+    ['https://img/char-a=w128',{src:'https://img/char-a=w128',currentSrc:'https://img/char-b=w128'},false],
+    ['https://img/char-a=w128',{src:'https://img/char-a=w128',currentSrc:'https://img/char-a=w256'},true],
+    ['https://img/char-a=w128',{src:'https://[',currentSrc:'https://img/char-a=w128'},false],
+  ]) {
+    const tile={ariaLabel:'Mina',innerText:'',querySelector:s=>s==='[data-media-id]'?{tagName:'IMG',dataset:{mediaId:charTileId}}:s==='flow-character-tile'?{}:s==='flow-character-tile img'?{src:registered}:null};
+    body.children=[videoEl,refEl,tile];
+    tile.parentElement=body;
+    extraMentions=[];refTags=['Mina'];
+    charChips=[makeFaceChip(historyImg)];
+    if(shouldPass) assert.equal((await drive(page,charJob)).state,'candidate');
+    else await assert.rejects(drive(page,charJob),/flow_result_characters/);
+  }
+  // Conflicting or multi-image visible grid portrait must fail immediately without falling back to the picker.
+  for (const badTile of [
+    {ariaLabel:'Mina',innerText:'',querySelector:s=>s==='[data-media-id]'?{tagName:'IMG',dataset:{mediaId:charTileId}}:s==='flow-character-tile'?{}:s==='flow-character-tile img'?{src:'https://img/char-a=w128',currentSrc:'https://img/char-b=w128'}:null},
+    {ariaLabel:'Mina',innerText:'',querySelector:s=>s==='[data-media-id]'?{tagName:'IMG',dataset:{mediaId:charTileId}}:s==='flow-character-tile'?{}:null,querySelectorAll:s=>s==='flow-character-tile img'?[{src:'https://img/char-a=w128'},{src:'https://img/char-b=w128'}]:[]},
+  ]) {
+    body.children=[videoEl,refEl,badTile];
+    badTile.parentElement=body;
+    extraMentions=[];refTags=['Mina'];
+    charChips=[makeFaceChip({src:'https://img/char-b=w128'})];
+    await assert.rejects(drive(page,charJob),/flow_result_characters/);
+  }
+  extraMentions=[{textContent:'Mina',dataset:{entityId:charId}}];refTags=[];
+  body.children=[videoEl,refEl,charTile];
+  charTile.parentElement=body;
+
+  // Tag fallback accepts matching partial annotations, rejects contradictory attributes and invalid chips,
+  // and entity mentions reject explicitly empty attributes.
+  extraMentions=[];charChips=[makeFaceChip({src:charPortrait+'=w128'})];
+  refTags=[{textContent:'Mina',dataset:{referenceType:'entity',mentionId:charId}}];
+  assert.equal((await drive(page,charJob)).state,'candidate');
+  refTags=[{textContent:'Mina',dataset:{entityId:randomUUID()}}];
+  await assert.rejects(drive(page,charJob),/flow_result_characters/);
+  refTags=[{textContent:'Mina',classList:{contains:c=>c==='mention-chip-invalid'}}];
+  await assert.rejects(drive(page,charJob),/flow_result_characters/);
+  refTags=[];
+  extraMentions=[{textContent:'Mina',dataset:{entityId:charId,mentionId:''}}];
+  await assert.rejects(drive(page,charJob),/flow_result_characters/);
+  extraMentions=[{textContent:'Mina',dataset:{entityId:charId,referenceType:''}}];
+  await assert.rejects(drive(page,charJob),/flow_result_characters/);
+
+  const secondCharId=randomUUID(), secondTileId=randomUUID();
+  const twinTile={ariaLabel:'Twin',innerText:'',querySelector:s=>s==='[data-media-id]'?{tagName:'IMG',dataset:{mediaId:secondTileId}}:s==='flow-character-tile'?{}:s==='flow-character-tile img'?{src:charPortrait+'=w128'}:null};
+  const twinJob={...emptyJob,characters:[{id:charId,name:'Mina'},{id:secondCharId,name:'Twin'}],approved:{before:[ref.id,createHash('sha256').update('character/Mina').digest('hex'),createHash('sha256').update('character/Twin').digest('hex')]}};
+  body.children=[videoEl,refEl,charTile,twinTile];
+  twinTile.parentElement=body;
+  extraMentions=[{textContent:'Mina',dataset:{entityId:charId}},{textContent:'Twin',dataset:{entityId:secondCharId}}];
+  charChips=[makeFaceChip({src:charPortrait+'=w128'}),makeFaceChip({src:charPortrait+'=w128'})];
+  assert.equal((await drive(page,twinJob)).state,'candidate');
+  // Two portraits stuffed into the first chip with an empty second chip must be rejected.
+  charChips=[makeFaceChip({src:charPortrait+'=w128'},{src:charPortrait+'=w128'}),makeFaceChip()];
+  await assert.rejects(drive(page,twinJob),/flow_result_characters/);
+
+  // Combined character + standalone voice ordering and contradictory mention attributes.
+  const mixedJob={...charJob,voiceLinks:[voiceLink]};
+  body.children=[videoEl,refEl,charTile];
+  charTile.parentElement=body;
+  charChips=[makeFaceChip({src:charPortrait+'=w128'})];
+  audioChips=[validChip];
+  extraMentions=[{textContent:'Mina',dataset:{entityId:charId}},{textContent:'Mina',dataset:{audioId:voiceId}}];
+  assert.equal((await drive(page,mixedJob)).state,'candidate');
+  extraMentions=[{textContent:'Mina',dataset:{audioId:voiceId}},{textContent:'Mina',dataset:{entityId:charId}}];
+  await assert.rejects(drive(page,mixedJob),/flow_result_characters/);
+  charChips=[];
+  extraMentions=[{textContent:'Mina',dataset:{audioId:voiceId,entityId:charId}}];
+  await assert.rejects(drive(page,voiceJob),/flow_result_characters/);
+  extraMentions=[{textContent:'Mina',dataset:{audioId:voiceId,mentionId:randomUUID()}}];
+  await assert.rejects(drive(page,voiceJob),/flow_result_voices/);
+  extraMentions=[{textContent:'Mina',dataset:{audioId:voiceId,referenceType:'entity'}}];
+  await assert.rejects(drive(page,voiceJob),/flow_result_voices/);
+
+  // editorBoundary enforces single portrait per wrapper, currentSrc/src consistency, mention label/attribute consistency,
+  // dot-segment safety, and rejects standalone .reference-chip elements before charging.
+  let editorMentions=[], editorRefs=[], editorCharImgs=[{naturalWidth:128,src:'https://img/photo;id=c=w64'}], editorExtraImgs=[];
+  const editorBox={
+    children:[{innerText:prompt}],
+    getClientRects:()=>[{width:10,height:10}],
+    querySelectorAll:s=>{
+      const parts=s.split(',').map(p=>p.trim());
+      const out=[];
+      if(parts.includes('.mention-chip'))out.push(...editorMentions);
+      if(parts.includes('.reference-chip'))out.push(...editorRefs);
+      return out;
+    },
+  };
+  const charBtn={
+    disabled:false,ariaBusy:'false',innerText:'',
+    closest:s=>s==='flow-character-ingredient-chip'?charWrapper:null,
+    querySelector:s=>s==='img'?editorCharImgs[0]??null:null,
+    querySelectorAll:s=>s==='img'?editorCharImgs:[],
+  };
+  const charWrapper={
+    querySelectorAll:s=>s==='button.chip-container'?[charBtn]:s==='img'?[...editorCharImgs,...editorExtraImgs]:[],
+  };
+  const prevDoc=globalThis.document;
+  Object.defineProperty(globalThis,'document',{configurable:true,value:{
+    querySelectorAll:s=>{
+      if(s==='[contenteditable=true][role=textbox]')return [editorBox];
+      if(s==='button.chip-container')return [charBtn];
+      if(s==='flow-character-ingredient-chip')return [charWrapper];
+      return [];
+    },
+    querySelector:s=>s==='button[aria-label="Flow 에이전트"]'?{getAttribute:()=>'false'}:s==='button[aria-label="생성 시작"]:not(:disabled)'?{}:s==='button[aria-label="설정 트리거"]'?{innerText:'9:16'}:null,
+  }});
+  try {
+    editorMentions=[{textContent:'Mina',innerText:'Mina',classList:{contains:()=>false},dataset:{referenceType:'entity',entityId:charId,mentionId:charId}}];
+    const okState=editorBoundary();
+    assert.deepEqual(okState.mentions,[{id:charId,name:'Mina'}]);
+    assert.deepEqual(okState.portraits,['https://img/photo;id=c']);
+    editorCharImgs=[{naturalWidth:128,src:'https://img/photo;id=d'}];
+    assert.deepEqual(editorBoundary().portraits,['https://img/photo;id=d']);
+    // Multiple portraits inside button or beside button in wrapper, malformed src, and mismatched currentSrc fail closed.
+    editorCharImgs=[{naturalWidth:128,src:'https://img/photo;id=c'},{naturalWidth:128,src:'https://img/photo;id=d'}];
+    assert.deepEqual(editorBoundary().portraits,[null]);
+    editorCharImgs=[{naturalWidth:128,src:'https://img/photo;id=c'}];
+    editorExtraImgs=[{naturalWidth:128,src:'https://img/photo;id=d'}];
+    assert.deepEqual(editorBoundary().portraits,[null]);
+    editorExtraImgs=[];
+    editorCharImgs=[{naturalWidth:128,src:'https://[',currentSrc:'https://img/char-a=w128'}];
+    assert.deepEqual(editorBoundary().portraits,[null]);
+    editorCharImgs=[{naturalWidth:128,src:'https://img/char-a=w128',currentSrc:'https://img/char-b=w128'}];
+    assert.deepEqual(editorBoundary().portraits,[null]);
+    editorCharImgs=[{naturalWidth:128,src:'https://img/char-a=w128',currentSrc:'https://img/char-a=w256'}];
+    assert.deepEqual(editorBoundary().portraits,['https://img/char-a']);
+    // Contradictory labels, mixed audioId/entityId, and standalone .reference-chip alongside a valid mention fail closed.
+    editorMentions=[{textContent:'Other',innerText:'Mina',classList:{contains:()=>false},dataset:{referenceType:'entity',entityId:charId,mentionId:charId}}];
+    assert.deepEqual(editorBoundary().mentions,[null]);
+    editorMentions=[{textContent:'Mina',innerText:'Mina',classList:{contains:()=>false},dataset:{referenceType:'entity',entityId:charId,mentionId:charId,audioId:voiceId}}];
+    assert.deepEqual(editorBoundary().mentions,[null]);
+    editorMentions=[{textContent:'Mina',innerText:'Mina',classList:{contains:()=>false},dataset:{referenceType:'entity',entityId:charId,mentionId:charId}}];
+    editorRefs=[{textContent:'Mina',innerText:'Mina',classList:{contains:c=>c==='reference-chip'},dataset:{referenceType:'entity',entityId:charId,mentionId:charId}}];
+    assert.deepEqual(editorBoundary().mentions,[{id:charId,name:'Mina'},null]);
+  } finally {
+    Object.defineProperty(globalThis,'document',{configurable:true,value:prevDoc});
+  }
 });

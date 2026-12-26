@@ -321,18 +321,66 @@ export function editorBoundary(guard) {
     const isVoice=el=>!!el.closest('flow-audio-ingredient-chip');
     const voiceChips=ingredients.filter(isVoice).map(el=>!el.disabled && !el.querySelector('.inactive') &&
       !el.innerText.includes('error') && el.ariaBusy!=='true' ? el.style?.cssText || true : null);
-    const portraits=ingredients.filter(isCharacter).map(el=>{
-      const img=el.querySelector('img');
-      return !el.disabled && !el.querySelector('.inactive') && !el.innerText.includes('error') &&
-        el.ariaBusy!=='true' && img?.naturalWidth ? img.src.split('=')[0] : null;
-    });
-    const mentions=boxes.length===1 ? [...boxes[0].querySelectorAll('.mention-chip')].map(el=>
-      el.classList.contains('mention-chip-invalid') ? null :
-      el.dataset.referenceType==='audio' && el.dataset.audioId && el.dataset.audioId===el.dataset.mentionId ?
-        {audioId:el.dataset.audioId,name:el.innerText} :
-      el.dataset.referenceType!=='entity' ||
-      !el.dataset.entityId || el.dataset.entityId!==el.dataset.mentionId ? null :
-      {id:el.dataset.entityId,name:el.innerText}) : [];
+    const portraitKey=src=>{
+      if(!src)return null;
+      try {
+        const url=new URL(src);
+        const resize=/=(?:[whs]\d+|d|no|nu|c|p|k|r[jwp]|l\d+|fv|fh|cc|ci|rp|e\d+|v\d+)(?:-(?:[whs]\d+|d|no|nu|c|p|k|r[jwp]|l\d+|fv|fh|cc|ci|rp|e\d+|v\d+))*$/i;
+        const slash=url.pathname.lastIndexOf('/'), dir=url.pathname.slice(0,slash+1), seg=url.pathname.slice(slash+1);
+        const semi=seg.lastIndexOf(';');
+        const nextSeg=semi>=0
+          ? (()=>{ const head=seg.slice(0,semi+1), param=seg.slice(semi+1), eq=param.indexOf('=');
+              return head+(eq>=0?param.slice(0,eq+1)+param.slice(eq+1).replace(resize,''):param.replace(resize,'')); })()
+          : seg.replace(resize,'');
+        if(nextSeg && !/^(?:\.|%2e){1,2}$/i.test(nextSeg)) {
+          const orig=url.pathname;
+          url.pathname=dir+nextSeg;
+          if(url.pathname!==dir+nextSeg)url.pathname=orig;
+        }
+        return url.href;
+      } catch { return null; }
+    };
+    const portraitFromImg=img=>{
+      if(!img)return null;
+      const hasSrc=typeof img.src==='string' && img.src.length>0;
+      const srcKey=hasSrc?portraitKey(img.src):null;
+      if(hasSrc && !srcKey)return null;
+      const hasCurrent=typeof img.currentSrc==='string' && img.currentSrc.length>0;
+      if(!hasCurrent)return srcKey;
+      const curKey=portraitKey(img.currentSrc);
+      if(!curKey)return null;
+      return srcKey?(srcKey===curKey?curKey:null):curKey;
+    };
+    const charWrappers=[...document.querySelectorAll('flow-character-ingredient-chip')];
+    const portraits=charWrappers.length
+      ? charWrappers.map(wrapper=>{
+          const btns=typeof wrapper.querySelectorAll==='function'?[...wrapper.querySelectorAll('button.chip-container')]:[wrapper.querySelector?.('button.chip-container')].filter(Boolean);
+          const imgs=typeof wrapper.querySelectorAll==='function'?[...wrapper.querySelectorAll('img')]:[wrapper.querySelector?.('img')].filter(Boolean);
+          const el=btns.length===1?btns[0]:null, img=imgs.length===1?imgs[0]:null;
+          return el && !el.disabled && !el.querySelector?.('.inactive') && !el.innerText.includes('error') &&
+            el.ariaBusy!=='true' && img?.naturalWidth ? portraitFromImg(img) : null;
+        })
+      : ingredients.filter(isCharacter).map(el=>{
+          const wrapper=el.closest('flow-character-ingredient-chip');
+          const host=wrapper && typeof wrapper.querySelectorAll==='function'?wrapper:el;
+          const imgs=typeof host.querySelectorAll==='function'?[...host.querySelectorAll('img')]:[el.querySelector('img')].filter(Boolean);
+          const img=imgs.length===1?imgs[0]:null;
+          return !el.disabled && !el.querySelector('.inactive') && !el.innerText.includes('error') &&
+            el.ariaBusy!=='true' && img?.naturalWidth ? portraitFromImg(img) : null;
+        });
+    const mentions=boxes.length===1 ? [...boxes[0].querySelectorAll('.mention-chip, .reference-chip')].map(el=>{
+      if(el.classList?.contains?.('mention-chip-invalid') || el.classList?.contains?.('reference-chip') || el.matches?.('.reference-chip'))return null;
+      const ds=el.dataset ?? {};
+      const hasText=typeof el.textContent==='string', hasInner=typeof el.innerText==='string';
+      if((!hasText && !hasInner) || (hasText && hasInner && el.textContent!==el.innerText))return null;
+      const name=hasInner?el.innerText:el.textContent;
+      const hasAudio=Object.hasOwn(ds,'audioId'), hasEntity=Object.hasOwn(ds,'entityId');
+      if(ds.referenceType==='audio' && hasAudio && ds.audioId && !hasEntity && ds.audioId===ds.mentionId)
+        return {audioId:ds.audioId,name};
+      if(ds.referenceType==='entity' && hasEntity && ds.entityId && !hasAudio && ds.entityId===ds.mentionId)
+        return {id:ds.entityId,name};
+      return null;
+    }) : [];
     const chips=ingredients.filter(el=>!isCharacter(el) && !isVoice(el)).map((el,index)=>{
       const img=el.querySelector('img');
       const alias=guard?.aliases?.find(a=>a.index===index && a.chip===img?.src);
@@ -516,21 +564,83 @@ export async function insertCast(page,job) {
     await page.waitForFunction(name=>[...document.querySelectorAll('flow-add-menu-asset-item')]
       .some(e=>e.innerText.trim()===name+'\n캐릭터'),name,{timeout:8000}).catch(()=>fail('character_missing'));
     const pick=await page.evaluate(name=>{
+      const portraitKey=src=>{
+        if(!src)return null;
+        try {
+          const url=new URL(src);
+          const resize=/=(?:[whs]\d+|d|no|nu|c|p|k|r[jwp]|l\d+|fv|fh|cc|ci|rp|e\d+|v\d+)(?:-(?:[whs]\d+|d|no|nu|c|p|k|r[jwp]|l\d+|fv|fh|cc|ci|rp|e\d+|v\d+))*$/i;
+          const slash=url.pathname.lastIndexOf('/'), dir=url.pathname.slice(0,slash+1), seg=url.pathname.slice(slash+1);
+          const semi=seg.lastIndexOf(';');
+          const nextSeg=semi>=0
+            ? (()=>{ const head=seg.slice(0,semi+1), param=seg.slice(semi+1), eq=param.indexOf('=');
+                return head+(eq>=0?param.slice(0,eq+1)+param.slice(eq+1).replace(resize,''):param.replace(resize,'')); })()
+            : seg.replace(resize,'');
+          if(nextSeg && !/^(?:\.|%2e){1,2}$/i.test(nextSeg)) {
+            const orig=url.pathname;
+            url.pathname=dir+nextSeg;
+            if(url.pathname!==dir+nextSeg)url.pathname=orig;
+          }
+          return url.href;
+        } catch { return null; }
+      };
+      const portraitFromImg=img=>{
+        if(!img)return null;
+        const hasSrc=typeof img.src==='string' && img.src.length>0;
+        const srcKey=hasSrc?portraitKey(img.src):null;
+        if(hasSrc && !srcKey)return null;
+        const hasCurrent=typeof img.currentSrc==='string' && img.currentSrc.length>0;
+        if(!hasCurrent)return srcKey;
+        const curKey=portraitKey(img.currentSrc);
+        if(!curKey)return null;
+        return srcKey?(srcKey===curKey?curKey:null):curKey;
+      };
       const all=[...document.querySelectorAll('flow-add-menu-asset-item')];
       const matches=all.filter(e=>e.innerText.trim()===name+'\n캐릭터');
       if(matches.length!==1)return null;
       const item=matches[0];
-      return {src:item.querySelector('img')?.src.split('=')[0]};
+      const imgs=typeof item.querySelectorAll==='function'?[...item.querySelectorAll('img')]:[item.querySelector('img')].filter(Boolean);
+      return {src:imgs.length===1?portraitFromImg(imgs[0]):null};
     },name);
     check(pick?.src,'character_ambiguous');
     await verify(page,job);
     const selected=await page.evaluate(({src,name,project})=>{
+      const portraitKey=urlStr=>{
+        if(!urlStr)return null;
+        try {
+          const url=new URL(urlStr);
+          const resize=/=(?:[whs]\d+|d|no|nu|c|p|k|r[jwp]|l\d+|fv|fh|cc|ci|rp|e\d+|v\d+)(?:-(?:[whs]\d+|d|no|nu|c|p|k|r[jwp]|l\d+|fv|fh|cc|ci|rp|e\d+|v\d+))*$/i;
+          const slash=url.pathname.lastIndexOf('/'), dir=url.pathname.slice(0,slash+1), seg=url.pathname.slice(slash+1);
+          const semi=seg.lastIndexOf(';');
+          const nextSeg=semi>=0
+            ? (()=>{ const head=seg.slice(0,semi+1), param=seg.slice(semi+1), eq=param.indexOf('=');
+                return head+(eq>=0?param.slice(0,eq+1)+param.slice(eq+1).replace(resize,''):param.replace(resize,'')); })()
+            : seg.replace(resize,'');
+          if(nextSeg && !/^(?:\.|%2e){1,2}$/i.test(nextSeg)) {
+            const orig=url.pathname;
+            url.pathname=dir+nextSeg;
+            if(url.pathname!==dir+nextSeg)url.pathname=orig;
+          }
+          return url.href;
+        } catch { return null; }
+      };
+      const portraitFromImg=img=>{
+        if(!img)return null;
+        const hasSrc=typeof img.src==='string' && img.src.length>0;
+        const srcKey=hasSrc?portraitKey(img.src):null;
+        if(hasSrc && !srcKey)return null;
+        const hasCurrent=typeof img.currentSrc==='string' && img.currentSrc.length>0;
+        if(!hasCurrent)return srcKey;
+        const curKey=portraitKey(img.currentSrc);
+        if(!curKey)return null;
+        return srcKey?(srcKey===curKey?curKey:null):curKey;
+      };
       if(document.querySelector('[aria-label="프로젝트 선택"]')?.innerText.trim()!==project)return false;
       // Search completion can reorder tiles between inspection and selection.
       const matches=[...document.querySelectorAll('flow-add-menu-asset-item')].filter(t=>t.innerText.trim()===name+'\n캐릭터');
       if(matches.length!==1)return false;
       const item=matches[0];
-      if(item?.innerText.trim()!==name+'\n캐릭터' || item.querySelector('img')?.src.split('=')[0]!==src)return false;
+      const imgs=typeof item.querySelectorAll==='function'?[...item.querySelectorAll('img')]:[item.querySelector('img')].filter(Boolean);
+      if(item?.innerText.trim()!==name+'\n캐릭터' || imgs.length!==1 || portraitFromImg(imgs[0])!==src)return false;
       item.querySelector('.asset-title').click();
       return true;
     },{...pick,name,project:job.binding.name});
@@ -539,9 +649,41 @@ export async function insertCast(page,job) {
     if(await page.evaluate(()=>!!document.querySelector('input[placeholder="애셋 검색"]')))
       await click(page,confirm,'Attach registered character');
     await page.waitForFunction(({id,src})=>{
+      const portraitKey=urlStr=>{
+        if(!urlStr)return null;
+        try {
+          const url=new URL(urlStr);
+          const resize=/=(?:[whs]\d+|d|no|nu|c|p|k|r[jwp]|l\d+|fv|fh|cc|ci|rp|e\d+|v\d+)(?:-(?:[whs]\d+|d|no|nu|c|p|k|r[jwp]|l\d+|fv|fh|cc|ci|rp|e\d+|v\d+))*$/i;
+          const slash=url.pathname.lastIndexOf('/'), dir=url.pathname.slice(0,slash+1), seg=url.pathname.slice(slash+1);
+          const semi=seg.lastIndexOf(';');
+          const nextSeg=semi>=0
+            ? (()=>{ const head=seg.slice(0,semi+1), param=seg.slice(semi+1), eq=param.indexOf('=');
+                return head+(eq>=0?param.slice(0,eq+1)+param.slice(eq+1).replace(resize,''):param.replace(resize,'')); })()
+            : seg.replace(resize,'');
+          if(nextSeg && !/^(?:\.|%2e){1,2}$/i.test(nextSeg)) {
+            const orig=url.pathname;
+            url.pathname=dir+nextSeg;
+            if(url.pathname!==dir+nextSeg)url.pathname=orig;
+          }
+          return url.href;
+        } catch { return null; }
+      };
+      const portraitFromImg=img=>{
+        if(!img)return null;
+        const hasSrc=typeof img.src==='string' && img.src.length>0;
+        const srcKey=hasSrc?portraitKey(img.src):null;
+        if(hasSrc && !srcKey)return null;
+        const hasCurrent=typeof img.currentSrc==='string' && img.currentSrc.length>0;
+        if(!hasCurrent)return srcKey;
+        const curKey=portraitKey(img.currentSrc);
+        if(!curKey)return null;
+        return srcKey?(srcKey===curKey?curKey:null):curKey;
+      };
       const tag=[...document.querySelectorAll('[contenteditable=true] .mention-chip')].at(-1);
-      const img=[...document.querySelectorAll('flow-character-ingredient-chip img')].at(-1);
-      return tag?.dataset.entityId===id && img?.naturalWidth && img.src.split('=')[0]===src;
+      const chip=[...document.querySelectorAll('flow-character-ingredient-chip')].at(-1);
+      const imgs=chip && typeof chip.querySelectorAll==='function'?[...chip.querySelectorAll('img')]:[chip?.querySelector?.('img')].filter(Boolean);
+      const img=imgs.length===1?imgs[0]:null;
+      return tag?.dataset.entityId===id && img?.naturalWidth && portraitFromImg(img)===src;
     },{id,src:pick.src},{timeout:6000}).catch(()=>fail('character_attachment_changed'));
     check(await page.evaluate(s=>document.activeElement?.matches(s),editor),'editor_focus_lost');
     suffix=suffix.slice(prefix.length);
@@ -864,10 +1006,50 @@ async function inspectTile(page,job,current,index) {
   const refs=await page.evaluate(items=>items.map(({id,name})=>[...document.querySelectorAll('img[data-media-id],flow-video-tile img.thumbnail')].find(img=>
     img.dataset.mediaId===id || name.endsWith('.mp4') && img.closest('flow-grid-tile-container')?.ariaLabel.replace(/\.mp4$/,'')===name.slice(0,-4))?.src),job.items.map(({id,name})=>({id,name})));
   check(selector && refs.length && refs.every(Boolean),'references_missing');
-  const portraits=await page.evaluate(names=>names.map(name=>{
+  const portraitKey=src=>{
+    if(!src)return null;
+    try {
+      const url=new URL(src);
+      const resize=/=(?:[whs]\d+|d|no|nu|c|p|k|r[jwp]|l\d+|fv|fh|cc|ci|rp|e\d+|v\d+)(?:-(?:[whs]\d+|d|no|nu|c|p|k|r[jwp]|l\d+|fv|fh|cc|ci|rp|e\d+|v\d+))*$/i;
+      const slash=url.pathname.lastIndexOf('/'), dir=url.pathname.slice(0,slash+1), seg=url.pathname.slice(slash+1);
+      const semi=seg.lastIndexOf(';');
+      const nextSeg=semi>=0
+        ? (()=>{ const head=seg.slice(0,semi+1), param=seg.slice(semi+1), eq=param.indexOf('=');
+            return head+(eq>=0?param.slice(0,eq+1)+param.slice(eq+1).replace(resize,''):param.replace(resize,'')); })()
+        : seg.replace(resize,'');
+      if(nextSeg && !/^(?:\.|%2e){1,2}$/i.test(nextSeg)) {
+        const orig=url.pathname;
+        url.pathname=dir+nextSeg;
+        if(url.pathname!==dir+nextSeg)url.pathname=orig;
+      }
+      return url.href;
+    } catch { return null; }
+  };
+  const portraitFromImg=img=>{
+    if(!img)return null;
+    const hasSrc=typeof img.src==='string' && img.src.length>0;
+    const srcKey=hasSrc?portraitKey(img.src):null;
+    if(hasSrc && !srcKey)return null;
+    const hasCurrent=typeof img.currentSrc==='string' && img.currentSrc.length>0;
+    if(!hasCurrent)return srcKey;
+    const curKey=portraitKey(img.currentSrc);
+    if(!curKey)return null;
+    return srcKey?(srcKey===curKey?curKey:null):curKey;
+  };
+  const gridPortraits=await page.evaluate(names=>names.map(name=>{
     const rows=[...document.querySelectorAll('flow-grid-tile-container')].filter(t=>t.ariaLabel===name && t.querySelector('flow-character-tile'));
-    return rows.length===1?rows[0].querySelector('flow-character-tile img')?.src.split('=')[0]:null;
+    if(rows.length===0)return {status:'absent'};
+    if(rows.length!==1)return {status:'invalid'};
+    const imgs=typeof rows[0].querySelectorAll==='function'?[...rows[0].querySelectorAll('flow-character-tile img')]:[rows[0].querySelector('flow-character-tile img')].filter(Boolean);
+    return imgs.length===1?{status:'present',img:{src:imgs[0].src,currentSrc:imgs[0].currentSrc}}:{status:'invalid'};
   }),(job.characters??[]).map(c=>c.name));
+  const portraits=gridPortraits.map(entry=>{
+    if(entry.status==='absent')return null;
+    check(entry.status==='present','result_characters');
+    const resolved=portraitFromImg(entry.img);
+    check(resolved,'result_characters');
+    return resolved;
+  });
   // Older character tiles can be outside the virtualized grid. Resolve missing
   // portraits in this project's character picker, retaining the ordered history check.
   if (portraits.some(src=>!src)) {
@@ -877,15 +1059,17 @@ async function inspectTile(page,job,current,index) {
       const names=job.characters.map(c=>c.name);
       await page.waitForFunction(names=>names.every(name=>[...document.querySelectorAll('flow-add-menu-asset-item')]
         .some(e=>e.querySelector('.asset-title')?.innerText.trim()===name && e.querySelector('img')?.src)),names,{timeout:6000});
-      const sources=await page.evaluate(({project,names})=>{
+      const sources=(await page.evaluate(({project,names})=>{
         if(document.querySelector('[aria-label="프로젝트 선택"]')?.innerText.trim()!==project ||
           !document.querySelector('[role=tab][aria-selected=true]')?.innerText.includes('캐릭터'))return [];
         const items=[...document.querySelectorAll('flow-add-menu-asset-item')];
         return names.map(name=>{
           const matches=items.filter(e=>e.querySelector('.asset-title')?.innerText.trim()===name);
-          return matches.length===1?matches[0].querySelector('img')?.src.split('=')[0]:null;
+          if(matches.length!==1)return null;
+          const imgs=typeof matches[0].querySelectorAll==='function'?[...matches[0].querySelectorAll('img')]:[matches[0].querySelector('img')].filter(Boolean);
+          return imgs.length===1?{src:imgs[0].src,currentSrc:imgs[0].currentSrc}:null;
         });
-      },{names,project:job.binding.name});
+      },{names,project:job.binding.name})).map(portraitFromImg);
       check(names.every((_,i)=>sources[i] && (!portraits[i] || portraits[i]===sources[i])),'result_characters');
       portraits.splice(0,portraits.length,...sources);
     } finally {await esc(page);}
@@ -940,27 +1124,103 @@ async function detail(page,job,refs,portraits,inspectAudio=true) {
     const prompts=[...document.querySelectorAll(history)];
     const chips=[...document.querySelectorAll('[aria-label="기록"] img.chip-image')]
        .filter(img=>!img.closest('flow-character-ingredient-chip,flow-audio-ingredient-chip'));
+    const portraitKey=src=>{
+      if(!src)return null;
+      try {
+        const url=new URL(src);
+        const resize=/=(?:[whs]\d+|d|no|nu|c|p|k|r[jwp]|l\d+|fv|fh|cc|ci|rp|e\d+|v\d+)(?:-(?:[whs]\d+|d|no|nu|c|p|k|r[jwp]|l\d+|fv|fh|cc|ci|rp|e\d+|v\d+))*$/i;
+        const slash=url.pathname.lastIndexOf('/'), dir=url.pathname.slice(0,slash+1), seg=url.pathname.slice(slash+1);
+        const semi=seg.lastIndexOf(';');
+        const nextSeg=semi>=0
+          ? (()=>{ const head=seg.slice(0,semi+1), param=seg.slice(semi+1), eq=param.indexOf('=');
+              return head+(eq>=0?param.slice(0,eq+1)+param.slice(eq+1).replace(resize,''):param.replace(resize,'')); })()
+          : seg.replace(resize,'');
+        if(nextSeg && !/^(?:\.|%2e){1,2}$/i.test(nextSeg)) {
+          const orig=url.pathname;
+          url.pathname=dir+nextSeg;
+          if(url.pathname!==dir+nextSeg)url.pathname=orig;
+        }
+        return url.href;
+      } catch { return null; }
+    };
+    const portraitFromImg=img=>{
+      if(!img)return null;
+      const hasSrc=typeof img.src==='string' && img.src.length>0;
+      const srcKey=hasSrc?portraitKey(img.src):null;
+      if(hasSrc && !srcKey)return null;
+      const hasCurrent=typeof img.currentSrc==='string' && img.currentSrc.length>0;
+      if(!hasCurrent)return srcKey;
+      const curKey=portraitKey(img.currentSrc);
+      if(!curKey)return null;
+      return srcKey?(srcKey===curKey?curKey:null):curKey;
+    };
     const mentions=[...document.querySelectorAll(history+' .mention-chip')];
-    const ids=mentions.filter(e=>!e.dataset.audioId).map(e=>e.dataset.entityId);
-    const audio=mentions.filter(e=>e.dataset.audioId).map(e=>e.dataset.audioId);
-    const tags=[...document.querySelectorAll(history+' .reference-chip')].map(t=>t.textContent);
-    const faces=[...document.querySelectorAll('[aria-label="기록"] flow-character-ingredient-chip img')].map(i=>i.src.split('=')[0]);
+    const ids=mentions.filter(e=>Object.hasOwn(e.dataset ?? {},'entityId')).map(e=>e.dataset.entityId);
+    const audio=mentions.filter(e=>Object.hasOwn(e.dataset ?? {},'audioId')).map(e=>e.dataset.audioId);
+    const typedMentions=mentions.map(el=>{
+      if(el.classList?.contains?.('mention-chip-invalid'))return null;
+      const ds=el.dataset ?? {};
+      const hasText=typeof el.textContent==='string', hasInner=typeof el.innerText==='string';
+      if((!hasText && !hasInner) || (hasText && hasInner && el.textContent!==el.innerText))return null;
+      const label=hasText?el.textContent:el.innerText;
+      const hasAudio=Object.hasOwn(ds,'audioId'), hasEntity=Object.hasOwn(ds,'entityId');
+      const hasMention=Object.hasOwn(ds,'mentionId'), hasType=Object.hasOwn(ds,'referenceType');
+      if(hasAudio) return ds.audioId && !hasEntity && (!hasType || ds.referenceType==='audio') && (!hasMention || ds.mentionId===ds.audioId) ? {kind:'audio',id:ds.audioId,name:label} : null;
+      if(hasEntity) return ds.entityId && (!hasType || ds.referenceType==='entity') && (!hasMention || ds.mentionId===ds.entityId) ? {kind:'entity',id:ds.entityId,name:label} : null;
+      return null;
+    });
+    const refEls=[...document.querySelectorAll(history+' .reference-chip')];
+    const tags=refEls.map(t=>t.textContent);
+    const faceChips=[...document.querySelectorAll('[aria-label="기록"] flow-character-ingredient-chip')];
+    const faces=[...document.querySelectorAll('[aria-label="기록"] flow-character-ingredient-chip img')].map(portraitFromImg);
     // Some history views replace editor entity IDs with ordered tags and portraits.
-    // Never substitute labels when an ID is present but mismatched.
-    const match=ids.length===0 && portraits.length===characters.length && portraits.every(Boolean) &&
-      new Set(portraits).size===characters.length && JSON.stringify([...names,...voices.map(v=>v.name)])===JSON.stringify(tags) &&
-      JSON.stringify(faces)===JSON.stringify(portraits);
+    // Never substitute labels when an ID is present but mismatched, and never mix representations.
+    const voiceNames=voices.map(v=>v.name);
+    const expectedMentions=[...characters.map((id,i)=>({kind:'entity',id,name:names[i]})),...voices.map(v=>({kind:'audio',id:v.id,name:v.name}))];
+    const expectedTags=[...names,...voiceNames];
+    const idBased=mentions.length>0;
+    const tagBased=!idBased && tags.length>0;
+    const mentionsOrdered=typedMentions.length===expectedMentions.length &&
+      typedMentions.every((m,i)=>m && m.kind===expectedMentions[i].kind && m.id===expectedMentions[i].id && m.name===expectedMentions[i].name);
+    const tagsValid=refEls.length===expectedTags.length && refEls.every((el,i)=>{
+      if(el.textContent!==expectedTags[i] || (typeof el.innerText==='string' && el.innerText!==el.textContent) || el.classList?.contains?.('mention-chip-invalid'))return false;
+      const ds=el.dataset ?? {};
+      const exp=expectedMentions[i];
+      if(!exp)return false;
+      if(Object.hasOwn(ds,'entityId') && (exp.kind!=='entity' || ds.entityId!==exp.id))return false;
+      if(Object.hasOwn(ds,'audioId') && (exp.kind!=='audio' || ds.audioId!==exp.id))return false;
+      if(Object.hasOwn(ds,'referenceType') && ds.referenceType!==exp.kind)return false;
+      if(Object.hasOwn(ds,'mentionId') && ds.mentionId!==exp.id)return false;
+      return true;
+    });
+    const portraitsOrdered=faceChips.length===characters.length && faces.length===characters.length &&
+      portraits.length===characters.length && portraits.every(Boolean) &&
+      faceChips.every((chip,i)=>{
+        const imgs=[...chip.querySelectorAll('img')];
+        return imgs.length===1 && portraitFromImg(imgs[0])===portraits[i];
+      });
+    const match=tagBased && ids.length===0 && portraitsOrdered &&
+      new Set(portraits).size===characters.length && tagsValid;
     // Names are reusable. A history view without audio IDs cannot prove which voice was used.
     const materials=[...document.querySelectorAll('[aria-label="기록"] flow-audio-ingredient-chip')];
     const idsFromAudio=materials.map(el=>{
-      const source=el.querySelector('audio')?.currentSrc;
-      const url=source && new URL(source);
-      return url?.origin==='https://flow-content.google' && url.pathname.match(/^\/audio\/([a-f0-9-]{36})$/i)?.[1];
+      const audios=typeof el.querySelectorAll==='function'?[...el.querySelectorAll('audio')]:[el.querySelector('audio')].filter(Boolean);
+      if(audios.length>1)return 'invalid';
+      const source=audios[0]?.currentSrc;
+      if(!source)return '';
+      try {
+        const url=new URL(source);
+        return url.origin==='https://flow-content.google' && url.pathname.match(/^\/audio\/([a-f0-9-]{36})$/i)?.[1] || 'invalid';
+      } catch { return 'invalid'; }
     });
-    const voiceProof=(mentions.length ? JSON.stringify(audio)===JSON.stringify(voices.map(v=>v.id)) :
-      JSON.stringify(tags)===JSON.stringify([...names,...voices.map(v=>v.name)])) &&
-      materials.length===voices.length && idsFromAudio.every((id,i)=>!id || id===voices[i].id);
-    return {voiceProof,cast:JSON.stringify(ids)===JSON.stringify(characters) || match,
+    const voiceProof=voices.length
+      ? (idBased ? (tags.length===0 && mentionsOrdered) : (tagBased && tagsValid)) &&
+        materials.length===voices.length && idsFromAudio.every((id,i)=>!id || id===voices[i].id)
+      : audio.length===0 && materials.length===0 && (!idBased || (tags.length===0 && mentionsOrdered));
+    const cast=characters.length
+      ? ((idBased && tags.length===0 && mentionsOrdered && (!faceChips.length || portraitsOrdered)) || match)
+      : ids.length===0 && faceChips.length===0 && faces.length===0 && (tags.length===0 || (tagBased && voices.length>0 && tagsValid));
+    return {voiceProof,cast,
       account:account.length===1 && account[0].ariaLabel.match(/[^\s()<>]+@[^\s()<>]+/)?.[0],
       exact:prompts.length===1 && prompts[0].textContent===prompt,
       images:chips.length===refs.length && chips.every((img,i)=>img.src===refs[i]),
@@ -969,11 +1229,9 @@ async function detail(page,job,refs,portraits,inspectAudio=true) {
   const [,section,project,view,id,...extra]=proof.path.split('/');
   check(proof.origin===home && section==='project' && project===job.binding.project && view==='edit' &&
     !extra.length && key.test(id) && proof.account && sha(proof.account.toLowerCase())===job.binding.account,'result_scope');
-  if(job.characters?.length)check(proof.cast,'result_characters');
-  if(job.voiceLinks?.some(v=>v.standalone)) {
-    check(proof.voiceProof,'result_voices');
-    if(inspectAudio)await materialIds(page,job,true);
-  }
+  check(proof.cast,'result_characters');
+  check(proof.voiceProof,'result_voices');
+  if(job.voiceLinks?.some(v=>v.standalone) && inspectAudio) await materialIds(page,job,true);
   check(proof.exact,'result_prompt');
   check(proof.images,'result_images');
   return id;
