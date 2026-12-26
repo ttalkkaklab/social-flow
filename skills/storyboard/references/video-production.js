@@ -309,14 +309,15 @@ function read(directory, board, {verifyInputs=true} = {}) {
  const sceneNumbers=new Map(takeUnits.map(({no,ids})=>[JSON.stringify(ids),no]));
  const sceneParts_=new Map(takeUnits.filter(unit=>unit.part).map(({part,ids})=>[JSON.stringify(ids),part]));
  const approvedPlans=obj(json(path.join(store,'approvals.json'))?.plans),sceneApprovals={};
+ const realPath=p=>(fs.realpathSync.native||fs.realpathSync)(p);
  const local=(file,root=episode)=>{
   if(typeof file!=='string'||!file||/^[a-z][a-z0-9+.-]*:/i.test(file))return null;
-  const absolute=path.resolve(dir,file), relative=path.relative(dir,absolute).split(path.sep).join('/');
+  const absolute=path.resolve(dir,file);
+  if(!fs.existsSync(absolute))return null;
+  const realRoot=realPath(root), realDir=realPath(dir), realFile=realPath(absolute);
+  const within=path.relative(realRoot,realFile), relative=path.relative(realDir,realFile).split(path.sep).join('/');
   // Only episode output files are published as playable candidates. Reference paths are display text.
-  const within=path.relative(root,absolute);
-  if(within==='..'||within.startsWith('..'+path.sep)||path.isAbsolute(within)||!safePath(relative)||!fs.existsSync(absolute))return null;
-  const real=path.relative(fs.realpathSync(root),fs.realpathSync(absolute));
-  return real==='..'||real.startsWith('..'+path.sep)||path.isAbsolute(real)?null:relative;
+  return within==='..'||within.startsWith('..'+path.sep)||path.isAbsolute(within)||!safePath(relative)?null:relative;
  };
  const adapters=require('../../_shared/video-catalog.json').adapters;
  const faceOf=id=>{
