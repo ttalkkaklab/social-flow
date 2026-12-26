@@ -250,6 +250,43 @@ test('conditional activation rejects stale text, changed price and lost focus be
   assert.equal(clicks,1);
 });
 
+test('native click accepts an identical Generate-button hover tooltip quote and blocks conflicting quotes',async t=>{
+  const {editorBoundary,finishVoiceAttempt}=await import('../../skills/generate-cut-videos/references/flow-live.mjs');
+  let validate,blocked=0;
+  const button={dataset:{},addEventListener:(_,fn)=>{validate=fn;},removeEventListener:()=>{}};
+  const account={ariaLabel:'Google (user@example.invalid)',getClientRects:()=>[1]};
+  const doc={hasFocus:()=>true,hidden:false,body:{innerText:'생성 시 36 크레딧이 사용됩니다'},
+    querySelectorAll:q=>q.includes('contenteditable')?[{getClientRects:()=>[1],querySelectorAll:()=>[],children:[{innerText:'Reviewed'}]}]:
+      q.includes('생성 시작')?[button]:q.includes('@')?[account]:
+      q.includes('role=radio')?[{innerText:'16:9'},{innerText:'720p'}]:[],
+    querySelector:q=>q.includes('수정 가능한')?{value:'Film'}:q.includes('생성 시작')?button:
+      q.includes('모델 제품군 선택')?{innerText:'Omni 1.2 Flash'}:null};
+  for(const [key,value] of Object.entries({document:doc,location:{origin:'https://flow.google.com',pathname:'/project/one'}})){
+    const old=Object.getOwnPropertyDescriptor(globalThis,key);
+    t.after(()=>old?Object.defineProperty(globalThis,key,old):delete globalThis[key]);
+    Object.defineProperty(globalThis,key,{configurable:true,value});
+  }
+  const guard={model:'Omni 1.2 Flash',chosen:[['16:9'],['720p']],account:account.ariaLabel,
+    expected:editorBoundary(null),credits:36,project:'one',name:'Film',expiresAt:Date.now()+60000};
+  guard.revision=editorBoundary(guard);
+  const event={preventDefault:()=>blocked++,stopImmediatePropagation(){}};
+
+  // Hovering the Generate button duplicates the exact approved quote in a tooltip.
+  assert.equal(editorBoundary({...guard,native:'a1'}),true);
+  doc.body.innerText='생성 시 36 크레딧이 사용됩니다\n생성 시 36 크레딧이 사용됩니다';
+  validate(event);
+  assert.equal(finishVoiceAttempt('a1'),'accepted');
+  assert.equal(blocked,0);
+
+  // Conflicting quotes must still be blocked.
+  doc.body.innerText='생성 시 36 크레딧이 사용됩니다';
+  assert.equal(editorBoundary({...guard,native:'a2'}),true);
+  doc.body.innerText='생성 시 36 크레딧이 사용됩니다\n생성 시 48 크레딧이 사용됩니다';
+  validate(event);
+  assert.equal(finishVoiceAttempt('a2'),'blocked');
+  assert.equal(blocked,1);
+});
+
 test('a repeated Flow title requires an unambiguous insertion, even after earlier duplicates',()=>{
   const find=(old,now)=>insertedTile([...old],[...now].map(id=>({type:'video',id})));
   assert.equal(find('abc','xabcde'),0);

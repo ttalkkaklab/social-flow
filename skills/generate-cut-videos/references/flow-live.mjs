@@ -352,6 +352,7 @@ export function editorBoundary(guard) {
     const buttons=[...document.querySelectorAll('button[aria-label="생성 시작"]:not(:disabled)')];
     const accounts=[...document.querySelectorAll('a[aria-label*="@"]')].filter(a=>a.getClientRects().length && a.ariaLabel.includes('Google'));
     const prices=[...document.body.innerText.matchAll(/생성 시\s*([\d,]+)\s*크레딧/g)];
+    const uniquePrices=[...new Set(prices.map(p=>Number(p[1].replaceAll(',',''))))];
     const chosen=[...document.querySelectorAll('button[role=radio][aria-checked=true]')].map(e=>e.innerText.split('\n'));
     const model=document.querySelector('button[aria-label="모델 제품군 선택"]')?.innerText.split('\n')[0].trim() ||
       (guard.model==='source-video'?'source-video':null);
@@ -362,7 +363,7 @@ export function editorBoundary(guard) {
        location.origin!=='https://flow.google.com' || location.pathname.replace(/\/$/,'')!=='/project/'+project ||
        document.querySelector('input[aria-label="수정 가능한 텍스트"]')?.value!==name ||
        accounts[0].ariaLabel!==account || JSON.stringify(expected)!==JSON.stringify(state) ||
-       prices.length!==1 || Number(prices[0][1].replaceAll(',',''))!==credits || Date.now()>=expiresAt) return false;
+       uniquePrices.length!==1 || uniquePrices[0]!==credits || Date.now()>=expiresAt) return false;
     if(!guard.revision) return revision;
     if(guard.revision!==revision) return false;
     if(guard.native) {

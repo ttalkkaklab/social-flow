@@ -357,8 +357,7 @@ An episode came out as fifty waist-up pictures of whoever was speaking: its shot
 per line, so none showed the place, the work a character does or the person a line lands on.
 Who speaks does not decide who is seen. `shot_characters` takes
 `bystanders` — cast members seen without an on-screen line — and `extras`, unnamed people
-described in English. `visual.character` lists the people the shot shows; a GenAI scene's video call references only those with a voiced line, and on a shot-video board a shot's own call also references the silent cast that shot shows, within the model's limit (2026-12-11). A shot
-shows at most four of the cast. `shot_image` draws a bystander from their face and front
+described in English. `visual.character` lists the people the shot shows; a GenAI scene's video call references only those with a voiced line, and on a shot-video board a shot's own call also references the silent cast that shot shows, within the model's limit (2026-12-11). A shot has no hard cap on visible cast count; speaking and reference slots remain limited by the selected video model (2026-12-25). `shot_image` draws a bystander from their face and front
 panels and extras from the words; the video call references no extras, and a bystander only where
 the scene declares a reference picture for them on a route that takes a silent face (gateway H3, a
 staged action scene or a shot's own call), since the start image

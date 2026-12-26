@@ -1997,7 +1997,7 @@ export const planCorrectionSchema = z.object({
     channelDir: z.string().min(1),
     episodeDir: z.string().min(1).optional(),
     imagePath: z.string().min(1),
-    characterIds: z.array(z.string().regex(SLUG_RE)).min(1).max(4).optional()
+    characterIds: z.array(z.string().regex(SLUG_RE)).min(1).optional()
         .describe('Optional subset of characters to adjust; defaults to all failed or rejected characters from the saved review'),
     preserveDetails: z.string().trim().min(1).max(1000).optional(),
 }).strict();
