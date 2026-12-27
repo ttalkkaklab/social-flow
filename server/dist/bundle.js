@@ -102886,8 +102886,8 @@ function requiredRead(m2) {
   return !!(m2?.requiresRead || m2?.pictureNeed === "required" && m2.readWindow);
 }
 function visibleNow(text8, wholeMoment = false) {
-  const parts = stripQuotes(text8).replace(/\b(?:do|does|did|will|would|could|can) not (?!(?:show|see|appear|reveal|include|enter|display)\b)/gi, " ").split(later);
-  return (wholeMoment ? parts : parts.slice(0, 1)).map((part) => part.split(/[.?!;\n,]|\bbut\b/i).filter((c) => !hidden.test(c)).join(" ")).join("; ").replace(/\b(clock|watch) face\b/gi, "$1 dial").replace(/\bdial face\b/gi, "dial").replace(/\bfaces? (each other|one another)\b/gi, "look at $1").replace(/\bfaces? (?:screen )?(?:left|right)\b/gi, " ").replace(/\b(?:faces|face) (?=the |an? |toward|away from)/gi, " ").replace(/\bkey (?:light|grip|point|role|moment|change)\b/gi, " ").replace(/\b(?:phone|bell|alarm|doorbell) rings\b/gi, " ").trim();
+  const parts = stripQuotes(text8).split(later);
+  return (wholeMoment ? parts : parts.slice(0, 1)).map((part) => part.split(/[.?!;\n,]|\bbut\b/i).filter((c) => !hidden.test(c) && !negatedView.test(c)).join(" ")).join("; ").replace(/\b(clock|watch) face\b/gi, "$1 dial").replace(/\bdial face\b/gi, "dial").replace(/\bfaces? (each other|one another)\b/gi, "look at $1").replace(/\bfaces? (?:screen )?(?:left|right)\b/gi, " ").replace(/\b(?:faces|face) (?=the |an? |toward|away from)/gi, " ").replace(/\bkey (?:light|grip|point|role|moment|change)\b/gi, " ").replace(/\b(?:phone|bell|alarm|doorbell) rings\b/gi, " ").trim();
 }
 function sharedGesture(text8) {
   return text8.split(";").some((part) => faceCue.test(part) && hasHand(part) && concurrent.test(part));
@@ -102930,7 +102930,7 @@ function checkRead(text8, view, wide2, tight) {
     return { review: "Identify where the " + missing.map((d) => d.label).join(" and ") + " is legible in the crop." };
   return {};
 }
-var stripQuotes, hidden, later, faceCue, handCue, footCue, low, concurrent, clockHand, hasHand, atHip, NARRATIVE_DETAILS, printOrPointer, distant, foreground, portraitOnly, exclusive;
+var stripQuotes, hidden, negatedView, later, faceCue, handCue, footCue, low, concurrent, clockHand, hasHand, atHip, NARRATIVE_DETAILS, printOrPointer, distant, foreground, portraitOnly, exclusive;
 var init_frame_evidence = __esm({
   "src/frame-evidence.ts"() {
     "use strict";
@@ -102938,7 +102938,8 @@ var init_frame_evidence = __esm({
       /"[^"\n]*"|“[^”\n]*”|「[^」\n]*」|『[^』\n]*』|(?<![\p{L}\p{N}])['‘][^\n]*?['’](?![\p{L}\p{N}])/gu,
       " "
     );
-    hidden = /화면\s*밖|프레임\s*밖|숨겨|보이지\s*않|\b(?:no|not|never (?:visible|seen|shown|in (?:the )?frame)|without (?:showing|revealing|seeing|a view of)|hidden|unseen|off[- ]screen|out of (?:the )?frame|outside (?:the )?frame|excluded|cropped out)\b/i;
+    hidden = /화면\s*밖|프레임\s*밖|숨겨|보이지\s*않|\b(?:no|without (?:showing|revealing|seeing|a view of)|hidden|unseen|off[- ]screen|out of (?:the )?frame|outside (?:the )?frame|excluded|cropped out)\b/i;
+    negatedView = /(?:\b(?:not|never|cannot)|n['’]t)\s+(?:be\s+)?(?:visible|seen|shown|in (?:the )?(?:frame|shot|view)|on[- ]screen|show(?:ing)?|see|appear(?:ing)?|reveal(?:ing)?|include[ds]?|display(?:ed)?|enter (?:the )?frame)\b/i;
     later = /나중|그다음|이후|뒤늦게|\b(?:then|later|eventually|afterwards?|at the end|before revealing)\b/i;
     faceCue = /표정|눈빛|눈동자|눈가|눈물|눈매|얼굴|미소|입술|\b(?:faces?|expressions?|eyes?|gaze|tears?|lips?|cheeks?|smil(?:es?|ed|ing)|grin(?:s|ned|ning)?|grimaces?|jaw clenches)\b/i;
     handCue = /손(?:가락|끝|바닥|목|등|을|이|의|으로)|(?:오른|왼|두\s*)손|주먹|\b(?:hands?|fingers?|fingertips?|thumbs?|palms?|fists?|wrists?)\b/i;

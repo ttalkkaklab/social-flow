@@ -4,17 +4,16 @@ export function requiredRead(m) {
 // A possessive apostrophe is not a quotation mark. Dialogue and a later reveal
 // describe neither a visible subject nor the current crop.
 export const stripQuotes = (s) => s.normalize('NFC').replace(/"[^"\n]*"|“[^”\n]*”|「[^」\n]*」|『[^』\n]*』|(?<![\p{L}\p{N}])['‘][^\n]*?['’](?![\p{L}\p{N}])/gu, ' ');
-const hidden = /화면\s*밖|프레임\s*밖|숨겨|보이지\s*않|\b(?:no|not|never (?:visible|seen|shown|in (?:the )?frame)|without (?:showing|revealing|seeing|a view of)|hidden|unseen|off[- ]screen|out of (?:the )?frame|outside (?:the )?frame|excluded|cropped out)\b/i;
+const hidden = /화면\s*밖|프레임\s*밖|숨겨|보이지\s*않|\b(?:no|without (?:showing|revealing|seeing|a view of)|hidden|unseen|off[- ]screen|out of (?:the )?frame|outside (?:the )?frame|excluded|cropped out)\b/i;
+// Negative motion still needs a visible subject. Only a negated sightline
+// or explicit exclusion removes the cue from consideration.
+const negatedView = /(?:\b(?:not|never|cannot)|n['’]t)\s+(?:be\s+)?(?:visible|seen|shown|in (?:the )?(?:frame|shot|view)|on[- ]screen|show(?:ing)?|see|appear(?:ing)?|reveal(?:ing)?|include[ds]?|display(?:ed)?|enter (?:the )?frame)\b/i;
 const later = /나중|그다음|이후|뒤늦게|\b(?:then|later|eventually|afterwards?|at the end|before revealing)\b/i;
 export function visibleNow(text, wholeMoment = false) {
-    // A still hand remains visible. Keep negated visibility and exclusions
-    // distinct from negative descriptions of the performance.
-    const parts = stripQuotes(text)
-        .replace(/\b(?:do|does|did|will|would|could|can) not (?!(?:show|see|appear|reveal|include|enter|display)\b)/gi, ' ')
-        .split(later);
+    const parts = stripQuotes(text).split(later);
     // Keep all required actions, but do not combine successive cues into
     // one simultaneous gesture or promote a later cue into the opening.
-    return (wholeMoment ? parts : parts.slice(0, 1)).map(part => part.split(/[.?!;\n,]|\bbut\b/i).filter(c => !hidden.test(c)).join(' ')).join('; ')
+    return (wholeMoment ? parts : parts.slice(0, 1)).map(part => part.split(/[.?!;\n,]|\bbut\b/i).filter(c => !hidden.test(c) && !negatedView.test(c)).join(' ')).join('; ')
         .replace(/\b(clock|watch) face\b/gi, '$1 dial')
         .replace(/\bdial face\b/gi, 'dial')
         .replace(/\bfaces? (each other|one another)\b/gi, 'look at $1')
