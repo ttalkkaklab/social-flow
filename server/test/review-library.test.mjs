@@ -80,6 +80,29 @@ test('preflight refuses unowned HTML and symlinked outputs before writing anythi
   } finally { f.clean(); }
 });
 
+test('offline location strips keep distinct files, merge aliases and work without a bound set', () => {
+  const f = fixture();
+  try {
+    const { detailFilename } = require('../../skills/storyboard/references/location-assets.js');
+    const place = (id, panels) => f.write(`assets/locations/${id}/background.json`, JSON.stringify({
+      id, name: 'Alley & studio', description: 'View <from> inside', panels,
+    }));
+    const detail = id => readFileSync(join(f.dir, 'assets/locations/details', detailFilename('', id)), 'utf8');
+    place('room', {front:'one view.png', back:'one view.png'});
+    place('alley', {front:'front.png', back:'back.png'});
+    place('empty', {});
+    for (const path of ['room/one view.png', 'alley/front.png', 'alley/back.png']) f.write('assets/locations/' + path, 'panel');
+    exportChannel(f.dir);
+    const room = detail('room');
+    assert.equal((room.match(/href="..\/room\/one%20view.png"/g) || []).length, 1);
+    assert.match(room, /data-en="Front camera".*data-en="Back camera"/);
+    assert.ok(room.indexOf('class="location-track"') < room.indexOf('View &lt;from&gt; inside'));
+    assert.equal((detail('alley').match(/<figure>/g) || []).length, 2);
+    assert.doesNotMatch(detail('empty'), /<figure>|id="location-viewer-host"/);
+    assert.deepEqual(exportChannel(f.dir, {check:true}).changed, []);
+  } finally { f.clean(); }
+});
+
 test('a legacy storyboard copy can be refreshed only when the base tag is its sole change', () => {
   const f = fixture();
   try {

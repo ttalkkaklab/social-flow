@@ -240,6 +240,8 @@ test('one real Blender master supplies two episodes and rejects a sealed entranc
     assert.ok(html.includes('dining-front.png'));
     const detail=fs.readFileSync(path.join(root,'details',L.detailFilename('',m.id)),'utf8');
     for(const id of ['dining','kitchen'])assert.ok(detail.includes('episodes/'+id+'/storyboard'));
+    assert.match(detail, /id="location-viewer-host".*id="location-images".*id="location-angles".*class="location-resources"/s);
+    assert.ok(detail.includes('href="../market/v1/'+path.relative(folder,view.frames['dining-front'].path)+'"'));
     assert.ok(detail.includes('dining-front.png'));
     assert.ok(detail.includes('href="../market/v1/source.blend"'));
     assert.ok(!detail.includes(folder));

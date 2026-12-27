@@ -134,5 +134,13 @@ alternatives. Fonts settle before preview measurements and dependent views mount
 Headers use the storyboard document title. Search sits in a glass bar. Catalogue,
 hub and character cards are glass cards with sunk media wells, hairline fact rows
 and arrow links; covers fill their well. Prop detail pages reuse the `.character-sheet`
-hero with a 1:1 stage. Location detail pages keep
-`location-review.css` and the 3D runtime.
+hero with a 1:1 stage.
+
+Location details open with the interactive set. Explore fills the stage. Saved
+view restores the registered camera and its aspect ratio. A shot opens in its
+saved view. Keep the zone map and advanced controls in the settings panel.
+Below the stage, separate the background images, set views and selected shot
+frames. The strip pages by viewport and the enlarged view steps one image at a
+time. Keep links to the original stills available offline without WebGL or
+JavaScript. Scope these controls to `.location-sheet` so the storyboard keeps
+its inline viewer.
