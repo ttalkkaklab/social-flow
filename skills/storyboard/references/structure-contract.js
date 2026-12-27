@@ -1711,12 +1711,13 @@
     });
   }
 
-  function shotBoundaryFinding(win, shot, index, drafting = false) {
+  function shotBoundaryFinding(win, shot, index, drafting = false, historicalFlow = false) {
     const continuous = shotVideo()?.moments?.composed(win);
     if ((!continuous && win.STORY?.shotBoundaryVersion !== 1) || shot.shot?.render?.mode && shot.shot.render.mode !== 'generated_video') return;
     const where = shot.id || 'shot ' + (index + 1);
     const issue = (code, detail) => ({level:'bad', code, where, what:code + ': ' + where + ' ' + detail});
     const guides = shot.visual?.guideFrames || [];
+    const director = typeof module === 'object' && module.exports ? require('./scene-direction.js') : root.SCENE_DIRECTION;
     const directions = [shot.shot?.videoDesign?.action, shot.visual?.video?.promptSource?.action,
       shot.visual?.action, shot.timeline?.action, shot.timeline?.framing,
       ...(continuous ? [shot.shot?.videoDesign?.before,shot.shot?.videoDesign?.after,
@@ -1724,8 +1725,7 @@
         ...(shot.moments || []).map(m => m?.visible),
         ...(shot.performance || []).filter(e => e.kind === 'action').flatMap(e => [e.text,e.videoDirection]),
         shot.shot?.cameraWork?.path,shot.shot?.cameraWork?.cue,shot.shot?.cameraWork?.target,
-        shot.shot?.cameraWork?.end,shot.videoDirection?.prompt] : [])].filter(text);
-    const director = typeof module === 'object' && module.exports ? require('./scene-direction.js') : root.SCENE_DIRECTION;
+        shot.shot?.cameraWork?.end,historicalFlow ? shot.videoDirection?.prompt : director.savedFraming(shot)] : [])].filter(text);
     // A cut, or a later sentence that names another shot size without camera travel, is a second setup.
     // A continuous move that lands on another size stays on its card.
     const script = continuous ? director.orderedSpeech(shot).map(line => line?.tts) : [];

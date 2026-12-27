@@ -1,7 +1,8 @@
+import {requiredRead} from './frame-evidence.js';
 import { actionSlice } from './action-spec.js';
 import {cropScale, isComposition} from './shot-size.js';
 import {intentKey,intentMessage} from './viewer-intent.js';
-import { buildBoardDirectingContext, sceneShotKeys } from './directing-context.js';
+import { buildBoardDirectingContext, buildSequenceDirectingContext, sceneShotKeys } from './directing-context.js';
 import { resolveSequenceDirecting } from './directing-resolver.js';
 import { createHash } from 'node:crypto';
 import { closeSync, openSync, readFileSync, readSync, realpathSync, statSync } from 'node:fs';
@@ -341,11 +342,13 @@ export function requireRevisedDirection(card:Shot, prompt:string) {
 
 // Validate the editable draft and both forms of the request with the same
 // single-shot contract. A quoted line or sign is content, never an edit.
-export function checkContinuousPrompt(prompt:string, script:readonly string[]) {
+export function checkContinuousPrompt(prompt:string, script:readonly string[], compilerFrame?:string) {
+  const director = reference('../../skills/storyboard/references/scene-direction.js');
+  if (compilerFrame) prompt = director.continuityText(prompt,compilerFrame);
   const prose = promptSpans(prompt,script).map(part => part.quoted ? '\uFFFC' : part.text).join('');
   if (shotComposition().timedPictureDirection(prose))
     throw new Error('moment_clock: describe the reference pictures in order without time offsets.');
-  if (reference('../../skills/storyboard/references/scene-direction.js').cutsWithinMove(prose,true))
+  if (director.cutsWithinMove(prose,true))
     throw new Error('shot_setup_change: a single camera run cannot instruct the video model to cut to another shot.');
   checkSpeechInstructions(prose,script);
 }
@@ -529,7 +532,14 @@ export function bindShotDraft(board:Board, card:Shot, prior?:Shot, before?:Board
 }
 
 type RouteTimings = ReturnType<typeof import('./video-routing.js').sceneVideoTiming>;
-export function checkShotRun(board: Board, sceneNo: number, shotId?:string, timings?:RouteTimings) {
+export function requiredFrameIssue(board:Board, scene:Scene, card:Shot) {
+  if (!card.moments?.some(requiredRead) || !shotComposition().composed(board)) return;
+  const ctx = buildSequenceDirectingContext(board,scene,[card]);
+  const guide = resolveSequenceDirecting(ctx).shots[ctx.shots[0].shotId];
+  return guide.findings.find(f=>f.code==='moment_coverage_conflict' && f.level==='bad');
+}
+
+export function checkShotRun(board: Board, sceneNo: number, shotId?:string, timings?:RouteTimings, historicalFlow=false) {
   const load = nodeModule.createRequire(import.meta.url);
   load('../../skills/storyboard/references/shot-video.js').assertVersion(board);
   if (!shotComposition().composed(board)) return;
@@ -545,7 +555,9 @@ export function checkShotRun(board: Board, sceneNo: number, shotId?:string, timi
   if (blocking) throw new Error(blocking.what);
   for (const [index,card] of cards.entries()) {
     if (!card.moments || shotId && card.id !== shotId) continue;
-    const problem = contract.shotBoundaryFinding(board,card,index) || contract.shotSpeakerFinding(board,card,index);
+    const frame = !historicalFlow && requiredFrameIssue(board,scene,card);
+    if (frame) throw new Error(frame.code+': '+frame.shotId+'/'+frame.momentId+' '+frame.message);
+    const problem = contract.shotBoundaryFinding(board,card,index,false,historicalFlow) || contract.shotSpeakerFinding(board,card,index);
     if (problem) throw new Error(problem.what);
   }
 }

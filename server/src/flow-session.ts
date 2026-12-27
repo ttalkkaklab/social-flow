@@ -334,7 +334,7 @@ function readSavedFlowModel(files:ReturnType<typeof localSources>): FlowEditorMo
   return parse(snap?.config);
 }
 
-function manifest(input:UnitInput,binding:Binding,state:State,replay?:'preI2v'|'previousPrompt'|'registrationOnly'|'previousCast'|'timed'|'legacy',skipEligibility=!!replay,previousAssets=!!replay,previousDepth=previousAssets || !!replay,forcedDefaultModel?:FlowEditorModel) {
+function manifest(input:UnitInput,binding:Binding,state:State,replay?:'preI2v'|'previousPrompt'|'registrationOnly'|'previousCast'|'timed'|'legacy',skipEligibility=!!replay,previousAssets=!!replay,previousDepth=previousAssets || !!replay,forcedDefaultModel?:FlowEditorModel,previousFraming=false) {
   const legacy=replay==='legacy';
   const {episode,sceneNo,part,mode,resolution,seconds}=input;
   const previous=!!replay && replay!=='preI2v';
@@ -343,7 +343,7 @@ function manifest(input:UnitInput,binding:Binding,state:State,replay?:'preI2v'|'
   const win=loaded.win;
   // Recover current jobs with the same input filters used at dispatch, even after review receipts expire.
   const report=prepareFlow({action:'inspect',episode,sceneNo,part},input.noPreviz===true,
-    legacy,replay==='timed'||legacy,previous && replay!=='previousPrompt' && replay!=='registrationOnly',previous,!!replay,{...loaded,previousAssets,previousDepth},skipEligibility);
+    legacy,replay==='timed'||legacy,previous && replay!=='previousPrompt' && replay!=='registrationOnly',previous,!!replay,{...loaded,previousAssets,previousDepth,previousFraming:skipEligibility && (previousFraming || previousDepth || previousAssets)},skipEligibility);
   const images=new Map<string,Asset>();
   const failures=new Set<string>();
   const visible=new Set<string>();
@@ -774,9 +774,14 @@ const resultKey=(plan:Plan)=>routingHash({prompt:plan.prompt,items:plan.items.ma
 function recoverPlan(source:UnitInput,binding:Binding,state:State,expected:string) {
   const current=manifest(source,binding,state,undefined,true);
   if (current.manifest===expected) return current;
+  // Only recovery may compare the previous framing checks and their signed blockers.
+  const oldFraming=manifest(source,binding,state,undefined,true,false,false,undefined,true);
+  if (oldFraming.manifest===expected) return oldFraming;
   if (!source.model) {
     const omni=manifest(source,binding,state,undefined,true,false,false,FLOW_EDITOR_MODEL);
     if (omni.manifest===expected) return omni;
+    const oldOmni=manifest(source,binding,state,undefined,true,false,false,FLOW_EDITOR_MODEL,true);
+    if (oldOmni.manifest===expected) return oldOmni;
   }
   const previousDepth=manifest(source,binding,state,undefined,true,false,true);
   if (previousDepth.manifest===expected) return previousDepth;

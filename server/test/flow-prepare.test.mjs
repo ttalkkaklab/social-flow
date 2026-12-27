@@ -272,3 +272,39 @@ test('a single Flow take verifies its adjacent joins despite an unrelated legacy
   board.SCENES[3].edit={unknown:true};
   assert.ok(run(scope).blockers.includes('edit_plan_unverified'));
 });
+
+test('fresh object close-ups preserve authored cuts and enforce the required subject without rewriting replay',t=>{
+  const {shot,scene,save,args,file}=fixture(t);
+  const visible='The number on the key becomes legible.';
+  Object.assign(shot.moments[0],{visible,requiresRead:true,readWindow:{start:0.2,end:1}});
+  scene.pictureBeats[0].opening=visible;
+  Object.assign(shot.shot,{info:visible,cutRole:'insert',why:'Read the number.',depth:{mode:'shallow',focus:'key'}});
+  shot.shot.directedFor=shot.shot.intentKey=intentKey(shot,scene);
+  shot.visual.camera={view:{mode:'front',subjectType:'detail',subject:'The key',crop:'Only the key fills the frame.',reason:'See the number.'}};
+  delete shot.visual.guideFrames;
+  Object.assign(shot,withMomentGuides(shot));
+  shot.videoDirection.prompt='The latch clicks.';
+  const run=()=>{save();return prepareFlow(args).units[0];};
+  const prior=()=>prepareFlow(args,false,false,false,false,false,false,{...readBoard(file),previousFraming:true},true).units[0];
+  const fresh=run();
+  assert.deepEqual(fresh.blockers,[]);
+  assert.ok(prior().blockers.includes('shot_setup_change'));
+  assert.match(fresh.prompt.rendered,/Close-up of the subject/);
+  const line=fresh.prompt.rendered.split('\n').find(l=>l.startsWith('Close-up of the subject'));
+  for (const saved of [line+'\nThe latch clicks.', 'The latch clicks.\n'+line]) {
+    shot.videoDirection.prompt=saved;
+    assert.deepEqual(run().blockers,[]);
+  }
+  for (const cut of ['Close-up of the subject.', 'Close-up of the key.', 'Cut to the latch.',line,'\n'+line+'\n'+line]) {
+    shot.videoDirection.prompt='The latch clicks. '+cut;
+    assert.ok(run().blockers.includes('shot_setup_change'),cut);
+  }
+  shot.videoDirection.prompt='The latch clicks.';
+  shot.shot.size='ecu';
+  const correct=run();
+  assert.deepEqual(correct.blockers,[]);
+  assert.equal(correct.previewSha256,prior().previewSha256);
+  Object.assign(shot.visual.camera.view,{subject:'White mug',crop:'Only the white mug fills the screen.'});
+  assert.ok(run().blockers.includes('moment_coverage_conflict'));
+  assert.ok(!prior().blockers.includes('moment_coverage_conflict'));
+});

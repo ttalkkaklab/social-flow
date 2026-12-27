@@ -51,3 +51,82 @@ test('a moving contact needs its own composition, and a later tight landing cann
   card.visual.guideFrames[0].framing.size='mfs';
   assert.equal(guide().moments[1].status,'conflict');
 });
+
+test('a reaction need not be facial, and an insert cannot substitute another subject',()=>{
+  const scene={no:1,pictureBeats:[{key:'a',action:{phase:'reaction',exchange:'beat'}}]};
+  const board={STORY:{shotVideoVersion:2},STRUCTURE:{scenes:[scene]}};
+  const card={id:'s',scene:1,shot:{feel:'Loss',info:'An empty chair.',size:'ws',cutRole:'reaction',cameraWork:{technique:'camera.static'}},
+    visual:{camera:{}},moments:[{id:'m',beatKey:'a',visible:'A guest sits beside an empty chair.',pictureNeed:'opening',requiresRead:true}]};
+  const read=()=>resolveSequenceDirecting(buildSequenceDirectingContext(board,scene,[card])).shots.s.moments[0];
+  assert.equal(read().status,'supported');
+  card.moments[0].visible='Mina faces the door.';
+  assert.equal(read().status,'supported');
+  card.shot.angle='overhead';
+  card.moments[0].visible='The distant clock face shows legible digits.';
+  assert.match(read().note,/marking or clock hand/);
+  assert.ok(!read().needs.includes('facial_response'));
+  assert.ok(!resolveSequenceDirecting(buildSequenceDirectingContext(board,scene,[card])).shots.s.findings.some(f=>f.code==='shot_angle_intent'));
+  card.moments[0].visible='She opens the door, then tears fill her eyes.';
+  assert.equal(read().status,'conflict');
+  card.moments[0].visible='Her eyes never leave the door.';
+  assert.equal(read().status,'conflict');
+  card.shot.size='cu';
+  card.visual.camera.view={subject:'Her face',crop:'Only her face, forehead to chin.'};
+  for(const [visible,status] of [
+    ['Her fingers uncurl at waist level.','conflict'],['Her feet land.','conflict'],
+    ['A tear falls down her cheek.','supported'],['The phone rings.','supported'],
+    ['She says “where is the key?”','supported'],['Her hands stay off-screen. Her eyes widen.','supported'],
+    ['The door is not visible. His fingers uncurl.','conflict'],
+  ]) {
+    card.moments[0].visible=visible;
+    assert.equal(read().status,status,visible);
+  }
+  card.moments[0].visible='Her hand turns the key.';
+  for(const crop of ['Face only without hands','Face only with hands out of frame']) {
+    card.visual.camera.view.crop=crop;
+    assert.equal(read().status,'conflict',crop);
+  }
+  card.shot.cutRole='insert';
+  card.visual.camera.view={subjectType:'detail',subject:'Clock',crop:'Only the clock face fills the frame.'};
+  card.moments[0].visible='Her eyes widen.';
+  assert.equal(read().status,'conflict');
+  card.moments[0].visible='The second hand stops.';
+  assert.equal(read().status,'supported');
+  card.visual.camera.view={subjectType:'detail',subject:'The brass key',crop:'Fills the frame.'};
+  card.moments[0].visible='The key turns in the lock.';
+  assert.equal(read().status,'supported');
+});
+
+test('an unlabeled feeling can offer two opening comparisons without changing the shot',()=>{
+  const scene={no:1};
+  const board={STORY:{shotVideoVersion:2},STRUCTURE:{scenes:[scene]}};
+  const card={id:'s',scene:1,shot:{size:'ws',feel:'한마디가 달리 들린다.',info:'She hears the reply.'},
+    moments:[{id:'open',visible:'She glances toward the teller.'}]};
+  const read=()=>resolveSequenceDirecting(buildSequenceDirectingContext(board,scene,[card])).shots.s;
+  assert.deepEqual(read().basis.alternatives.map(a=>a.size),['mcu','ms']);
+  assert.equal(read().opening,undefined);
+  assert.equal(card.shot.size,'ws');
+  card.moments[0].visible='She waits, then glances toward the teller.';
+  assert.equal(read().basis.alternatives,undefined);
+});
+
+test('resolve a timed picture on its own composition, including overlapping reads and a widening hold',()=>{
+  const scene={no:1};
+  const board={STORY:{shotVideoVersion:2},STRUCTURE:{scenes:[scene]}};
+  const card={id:'s',scene:1,shot:{size:'cu',cameraWork:{technique:'camera.static'}},
+    visual:{camera:{view:{subject:'Her face',crop:'Only her face, forehead to chin.'}}},
+    moments:[{id:'a',visible:'Her eyes widen.',requiresRead:true,readWindow:{start:0,end:1}},
+      {id:'b',visible:'The key rises beside her cheek.',pictureNeed:'required',readWindow:{start:1,end:2}}]};
+  const read=()=>resolveSequenceDirecting(buildSequenceDirectingContext(board,scene,[card])).shots.s;
+  assert.equal(read().moments[1].status,'supported');
+  card.moments[1].visible='The number on the key becomes legible.';
+  card.moments[1].readWindow.start=0.8;
+  assert.ok(read().findings.some(f=>f.code==='moment_coverage_review'&&f.momentId==='b'));
+  card.moments[1].readWindow.start=1;
+  card.shot.landing={subject:'The valley',crop:'Wide shot from across the street.'};
+  assert.ok(read().findings.some(f=>f.code==='moment_coverage_conflict'&&f.level==='bad'&&f.momentId==='b'));
+  card.shot.cameraWork.technique='camera.dolly-in';
+  card.shot.landing={subject:'The face',crop:'MCU'};
+  card.moments.splice(1,0,{id:'mid',visible:'Her jaw clenches.',requiresRead:true,readWindow:{start:1,end:1.1}});
+  assert.ok(read().findings.some(f=>f.code==='moment_coverage_review'&&f.momentId==='mid'));
+});
