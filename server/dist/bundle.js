@@ -122667,7 +122667,8 @@ function imagePlanSummary(plan) {
     ...researchImages?.length ? { researchImages } : {},
     referenceImages: [args.imagePath, ...args.refImagePaths ?? []].filter(Boolean),
     savePath: plan.outputFile,
-    ...plan.flow
+    ...plan.flow,
+    ..."download" in plan.flow && plan.flow.download === "original" && plan.flow.aspectRatio && !plan.flow.limitation ? { batch: { tool: "flow_session", action: "image_batch", parallelism: 4, entry: { directory: plan.directory, planId: plan.id } } } : {}
   } : plan.execution === "host_handoff" && plan.research?.length ? {
     prompt: args.prompt,
     researchImages: plan.research.flatMap((item2) => item2.pictures.map((picture2) => picture2.file))
@@ -127584,11 +127585,12 @@ function buildShotImageRequest(args, win) {
     const uses = shots.filter((other) => other === shot2 || other.visual?.locationId === location2).length;
     warnings.push(uses > 1 ? { level: "warn", code: "location_set_recommended", where: args.id, what: `location_set_recommended: ${uses} shots use ${location2} and its sheet names no built set, so each picture recomposes the room from its ${backgroundView} view and the prompt, and the camera and people's places drift between shots \u2014 build the set (location_manage build), write its manifest on the sheet, and each shot gets a composition guide from its own camera` } : { level: "warn", where: args.id, what: `the ${location2} sheet names no built set, so its ${backgroundView} view supplies the background; exact framing follows the shot prompt \u2014 build the set (location_manage build) and write its manifest on the sheet for a camera-matched start image` });
   }
-  if (set && location2 && (args.frame === "start" || independentEnd)) {
-    const panelState = locationContract().placePanel(win, boardDir, set, { file: typeof selected === "string" ? selected : void 0, zone, openingZone: binding?.zoneId, limit });
+  const panelNeeded = Boolean(set && location2 && (args.frame === "start" || independentEnd || args.frame === "end" && zone && zone !== binding?.zoneId));
+  if (panelNeeded) {
+    const panelState = locationContract().placePanel(win, boardDir, set, { file: typeof selected === "string" ? selected : void 0, zone, limit });
     const panelKey = zone ? `panels["${zone}-${backgroundView}"]` : `panels.${backgroundView}`;
     const legacyHint = zone && !selected && (panels?.front || panels?.back) ? " (move legacy panels.front/panels.back under the zone key)" : "";
-    const detail = panelState.status === "survey" ? `location_panel_missing: ${location2} uses a grey survey image as its ${zone ? `${zone}-${backgroundView}` : backgroundView} panel \u2014 paint a real place picture from the set's guide (location_manage match) and save it as ${panelKey}` : `location_panel_missing: the ${location2} set has no ${zone ? `${zone}-${backgroundView}` : backgroundView} panel, so its look comes from the style and prompt alone \u2014 make the panel from the set's guide (location_manage match) and save it as ${panelKey}${legacyHint}`;
+    const detail = panelState.status === "survey" ? `location_panel_missing: ${location2} uses a grey survey or staging image as its ${zone ? `${zone}-${backgroundView}` : backgroundView} panel \u2014 paint a real place picture from the set's guide (location_manage match) and save it as ${panelKey}` : `location_panel_missing: the ${location2} set has no ${zone ? `${zone}-${backgroundView}` : backgroundView} panel, so its look comes from the style and prompt alone \u2014 make the panel from the set's guide (location_manage match) and save it as ${panelKey}${legacyHint}`;
     if (panelState.refuse) throw new Error(detail);
     if (panelState.status === "missing" || panelState.status === "survey") {
       warnings.push({ level: "warn", code: "location_panel_missing", where: args.id, what: detail });
@@ -127733,7 +127735,7 @@ function buildShotImageRequest(args, win) {
   const matches = codexShot ? continuityPictures(win, shot2, boardDir, args.guideFrame, args.matchShot) : [];
   const matched = matches.map((item2) => item2.ref);
   if (matched.length) refs.push(...matched);
-  let ordered2 = [...head, ...outfitRefs, ...matched, ...composition.length && (args.frame === "start" || independentEnd) ? look : [], ...supplementalAnchor, ...others];
+  let ordered2 = [...head, ...composition.length && panelNeeded ? look : [], ...outfitRefs, ...matched, ...supplementalAnchor, ...others];
   if (supplementalAnchor.length && ordered2.length > limit) {
     ordered2 = ordered2.filter((ref2) => ref2 !== anchor);
     warnings.push({ level: "warn", where: args.id, what: "scene_composition_reference_omitted: the saved model has no spare slot after the requested camera view, characters and props; follow the authored scene layout" });
@@ -127744,12 +127746,15 @@ function buildShotImageRequest(args, win) {
     ordered2 = ordered2.filter((ref2) => !spare.includes(ref2));
     warnings.push({ level: "warn", where: args.id, what: `the saved image model has no room for the bystander ${view2.slice(1)} panel(s), so ${view2 === "-face" ? "the prompt alone draws them \u2014 describe them in prompt" : "their outfit comes from the prompt"}` });
   }
+  const rearFigure = (set?.figures ?? []).some((f3) => !f3.outside && !f3.behind && Number(f3.turn) >= 115);
   const backs = ordered2.filter((ref2) => ref2.role === "character" && ref2.id.endsWith("-back"));
-  if ((outfitRefs.length || !shotOwned && (set && look.some((ref2) => ordered2.includes(ref2)) || propRefList.length > 0)) && ordered2.length > limit && backs.length && view?.mode !== "rear") {
+  if ((outfitRefs.length || set && look.some((ref2) => ordered2.includes(ref2)) || !shotOwned && propRefList.length > 0) && ordered2.length > limit && backs.length && view?.mode !== "rear" && !rearFigure) {
     ordered2 = ordered2.filter((ref2) => !backs.includes(ref2));
     warnings.push({ level: "warn", where: args.id, what: "the saved image model has no room for the characters' back panels beside the set guide, proportion baseline and place picture, so their backs come from the front panels" });
   }
   if (set && look.length && ordered2.length > limit) {
+    if (win.STORY?.wholeSetVersion === 1 && limit > 1)
+      throw new Error(`location_panel_omitted: the saved image model has no room for the ${location2} sheet picture beside the set render (limit ${limit}); switch to a higher-capacity model or reduce references`);
     ordered2 = ordered2.filter((ref2) => !look.includes(ref2));
     warnings.push({ level: "warn", code: "location_panel_omitted", where: args.id, what: `the saved image model has no room for the ${location2} sheet picture beside the set render, so the look comes from the style and prompt alone` });
   }
@@ -145988,7 +145993,7 @@ async function actionEvidence(file3, directory5, origin, duration5, frames2 = []
 init_action_spec();
 init_shot_composition();
 import { createHash as createHash55, randomUUID as randomUUID25 } from "node:crypto";
-import { spawn as spawn4 } from "node:child_process";
+import { execFileSync as execFileSync37, spawn as spawn4 } from "node:child_process";
 import { isDeepStrictEqual as isDeepStrictEqual5 } from "node:util";
 import * as fs34 from "node:fs";
 import * as path46 from "node:path";
@@ -146862,6 +146867,10 @@ async function measureProductionCall(name2, args, run2) {
 init_scene_camera_review();
 init_character_proportion();
 init_flow_inputs();
+init_image_routing();
+init_flow_image();
+init_openai_job();
+init_project();
 init_image_media();
 init_shot_image_basis();
 init_storyboard();
@@ -146906,6 +146915,10 @@ var modes = {
 var requestId = external_exports.string().regex(/^flow-[a-z0-9][a-z0-9_-]{0,58}$/);
 var request = { ...browser, requestId };
 var approvedAttemptLimit = external_exports.literal(20).optional().describe("Only with explicit user approval for twenty attempts per shot. Repeat on preflight, draft and generate, or once for the batch. Credit caps still apply.");
+var batchEditors = {
+  parallelism: external_exports.number().int().min(1).max(4).default(4).describe("Use up to four dedicated Flow editors for independent work. Set 1 for serial execution."),
+  parallelSpaceIds: external_exports.array(external_exports.number().int().positive()).min(1).max(3).optional().describe("Use only these additional dedicated spaces on the same profile instead of opening more.")
+};
 var batchEntry = external_exports.object({
   ...unit,
   ...modes,
@@ -146917,10 +146930,23 @@ var batchEntry = external_exports.object({
 var flowSessionSchema = external_exports.discriminatedUnion("action", [
   external_exports.object({
     ...browser,
+    action: external_exports.literal("image_batch"),
+    ...batchEditors,
+    imageEntries: external_exports.array(external_exports.object({
+      planId: hex,
+      directory: external_exports.string().refine(path46.isAbsolute).optional(),
+      characters: external_exports.array(external_exports.string().min(1)).max(3).default([])
+    }).strict()).min(1).max(40).describe("Independent Google Flow image plans with the registered character owners in prompt order. Use the episode directory unless the plan belongs to its channel or workspace."),
+    rights: external_exports.literal(true),
+    confirmDirect: external_exports.literal(true),
+    maxCredits: external_exports.literal(0)
+  }).strict(),
+  external_exports.object({
+    ...browser,
     action: external_exports.literal("batch"),
     approvedAttemptLimit,
     continueIndependent: external_exports.literal(true).optional().describe("Keep free editors working on independent shots. Return completed, pending, failed and untouched entries. Never resend a submitted request."),
-    parallelSpaceIds: external_exports.array(external_exports.number().int().positive()).min(1).max(3).optional().describe("More dedicated spaces on the same profile. The batch renders one shot in each space at the same time."),
+    ...batchEditors,
     entries: external_exports.array(batchEntry).min(1).max(40),
     rights: external_exports.literal(true),
     maxTotalCredits: external_exports.number().int().nonnegative().max(1e6),
@@ -147016,7 +147042,7 @@ var runEgo = (spaceId, profileId, job) => new Promise((resolve23, reject) => {
     'if(!entry||entry.ownership!=="agent"||entry.createdBy!=="agent"||entry.profileId!==profileId) throw new Error("flow_wrong_space");',
     "const session=await taskSpace(spaceId);",
     'if((await session.tabs()).length!==1||(await session.pages())[0]?.label!=="p1") throw new Error("flow_dedicated_tab_required");',
-    'const value=await drive(session.page("p1"),job,()=>session.newPage());',
+    'const value=job.action==="openEditor" ? {spaceId:(await createTaskSpace(job.name,{profileId})).spaceId} : await drive(session.page("p1"),job,()=>session.newPage());',
     'console.log("FLOW_RESPONSE "+Buffer.from(JSON.stringify(value)).toString("base64url"));'
   ].join("\n");
   const child = spawn4("ego-browser", ["nodejs"], { stdio: ["pipe", "pipe", "pipe"], timeout: 18e4 });
@@ -147749,7 +147775,7 @@ function claims(state3, episode, spaceId) {
     jobs,
     pending: pending2,
     // A remote render occupies its editor and the shots in its signed scope.
-    occupied: pending2.some((j) => j.source.spaceId === spaceId),
+    occupied: pending2.some((j) => j.source.spaceId === spaceId) || Object.values(state3.images ?? {}).some((j) => j.spaceId === spaceId && j.phase !== "completed"),
     overlaps: (plan) => pending2.some((j) => {
       if (!j.resultKey || j.resultKey === resultKey(plan)) return true;
       if (j.episode !== episode) return false;
@@ -147811,6 +147837,7 @@ function checkpoint(files3) {
   const state3 = files3.optional(path46.join(root, "session.json")) ?? { version: 1, assets: {}, jobs: {} };
   check2(state3.version === 1 && state3.jobs && state3.assets, "state_invalid");
   const jobs = Object.values(state3.jobs).filter((job) => job.episode === files3.base);
+  const pendingImages = Object.entries(state3.images ?? {}).flatMap(([planId, j]) => j.episode === files3.base && j.phase !== "completed" ? [{ planId, requestId: j.requestId, spaceId: j.spaceId, phase: j.phase, resultId: j.id, resendAllowed: false }] : []);
   let pins = [];
   let selectionIssue;
   try {
@@ -147863,6 +147890,7 @@ function checkpoint(files3) {
     selectionVerified: false,
     pending: pending2,
     completed,
+    pendingImages,
     counts: { planned: shots.length, selected: selectionIssue ? null : shots.filter((id8) => selected.has(id8)).length, pending: pending2.length, completed: completed.length }
   };
 }
@@ -147881,13 +147909,292 @@ function inspection(files3, state3) {
   const exhausted = (plan, limit) => (history ??= attemptHistory(files3, Object.values(state3.jobs)))(plan, limit);
   return { board, inspect: inspect3, overlaps, spent, recheck, exhausted };
 }
+function editorCall(drive, spaceId, binding, root) {
+  const stop = path46.join(root, "STOP");
+  return async (action2, body = {}, manifest2) => {
+    const job = { ...body, action: action2, binding, stop };
+    if (!["sync", "draft", "generate", "image"].includes(action2)) return drive(spaceId, binding.profileId, job);
+    check2(hex.safeParse(manifest2).success, "manifest_required");
+    const prepared = { ...job, manifest: manifest2, handoff: randomUUID25(), handoffExpires: Date.now() + 18e4 };
+    const receipt = path46.join(root, "dispatch-" + prepared.handoff + ".sha256");
+    try {
+      fs34.writeFileSync(receipt, sha5(JSON.stringify(prepared)), { flag: "wx", mode: 384 });
+    } catch (error2) {
+      if (action2 === "image") return { state: "not_sent", reason: "flow_image_receipt_failed" };
+      throw error2;
+    }
+    try {
+      return await drive(spaceId, binding.profileId, prepared);
+    } catch (error2) {
+      if (action2 !== "image") throw error2;
+      try {
+        fs34.unlinkSync(receipt);
+      } catch {
+        throw error2;
+      }
+      const message = error2.message;
+      return { state: "not_sent", reason: /^flow_[a-z_]+$/.test(message) ? message : "flow_image_preflight_failed" };
+    } finally {
+      fs34.rmSync(receipt, { force: true });
+    }
+  };
+}
+async function syncAsset(root, call3, manifest2, item2, local4, known, paired, motion2 = false, seconds2, evidenceGuard) {
+  const bytes = fs34.readFileSync(local4);
+  check2(sha5(bytes) === item2.sha256, "image_changed");
+  const target = path46.join(directory2(root, "staging"), item2.name);
+  if (!fs34.existsSync(target)) fs34.writeFileSync(target, bytes, { flag: "wx", mode: 384 });
+  check2(fs34.lstatSync(target).isFile() && sha5(fs34.readFileSync(target)) === item2.sha256, "staging_changed");
+  try {
+    const media2 = await inspectMedia(target, motion2 ? "Flow motion" : "Flow image", true);
+    const [picture2] = media2.streams;
+    if (motion2) {
+      const video2 = completeVideo(media2, "Flow motion");
+      check2(
+        media2.streams.length === 1 && video2.codec_name === "h264" && seconds2 !== void 0 && Math.abs(Number(video2.duration) - seconds2) < 0.05 && Math.abs(Number(media2.format.duration) - seconds2) < 0.05,
+        "motion_invalid"
+      );
+    } else check2(media2.streams.length === 1 && picture2?.codec_type === "video" && picture2.width && picture2.height && ["mjpeg", "png", "webp"].includes(picture2.codec_name) && Number(picture2.nb_read_frames) === 1, "image_invalid");
+    const { items } = external_exports.object({ items: external_exports.array(external_exports.object({ id: uuid3, sha256: external_exports.literal(item2.sha256), uploaded: external_exports.boolean() })).length(1) }).parse(await call3("sync", { rights: true, ...evidenceGuard ? { evidenceGuard } : {}, items: [{ name: item2.name, id: known, sha256: item2.sha256, file: target, pair: paired }] }, manifest2));
+    check2((!known || items[0].id === known) && (!paired || items[0].id === paired), "remote_media_changed");
+    return items[0];
+  } finally {
+    fs34.rmSync(target, { force: true });
+  }
+}
+function rememberAsset(state3, { sha256: sha2564, id: id8 }) {
+  check2(!Object.entries(state3.assets).some(([digest12, key]) => digest12 !== sha2564 && key === id8), "remote_media_changed");
+  state3.assets[sha2564] = id8;
+}
+async function withEditors(input2, drive, root, file3, work) {
+  const { spaceId, parallelSpaceIds, parallelism } = input2;
+  const files3 = localSources(input2.episode);
+  const read5 = () => files3.optional(file3);
+  const binding = read5()?.binding;
+  check2(binding, "binding_required");
+  const stop = path46.join(root, "STOP");
+  const registry2 = path46.join(root, "editors-" + spaceId + "-" + routingHash(binding) + ".json");
+  const reserve2 = (id8, fn) => holding(root, "batch-" + id8, fn, false);
+  return reserve2(spaceId, async () => {
+    const saved = parallelSpaceIds ?? (fs34.existsSync(registry2) ? external_exports.array(external_exports.number().int().positive()).max(3).parse(JSON.parse(files3.read(registry2))) : []);
+    const spaces = [.../* @__PURE__ */ new Set([spaceId, ...saved])].slice(0, parallelism);
+    const expand = async (count3, run2) => {
+      if (parallelSpaceIds || spaces.length >= Math.min(count3, parallelism)) return run2();
+      check2(!fs34.existsSync(stop), "stopped");
+      check2(routingHash(read5().binding) === routingHash(binding), "project_changed");
+      const name2 = "Flow " + spaceId + " / " + (spaces.length + 1) + " / " + randomUUID25().slice(0, 8);
+      const next = external_exports.object({ spaceId: external_exports.number().int().positive() }).parse(
+        await drive(spaceId, binding.profileId, { action: "openEditor", name: name2, stop })
+      ).spaceId;
+      check2(!spaces.includes(next), "duplicate_editor");
+      spaces.push(next);
+      atomicJson(registry2, spaces.slice(1));
+      return reserve2(next, () => expand(count3, run2));
+    };
+    const enter = (i2) => i2 < spaces.length ? reserve2(spaces[i2], () => enter(i2 + 1)) : work(spaces, expand);
+    const result2 = await enter(1);
+    return !parallelSpaceIds && spaces.length > 1 ? { ...result2, editorSpaceIds: spaces } : result2;
+  });
+}
+async function runImageBatch(input2, drive, root, file3) {
+  const { episode, imageEntries } = input2;
+  const files3 = localSources(episode), stop = path46.join(root, "STOP");
+  const read5 = () => files3.optional(file3);
+  const initial = read5(), binding = initial?.binding;
+  check2(binding, "binding_required");
+  const current2 = () => {
+    check2(!fs34.existsSync(stop), "stopped");
+    const state3 = read5();
+    check2(routingHash(state3.binding) === routingHash(binding), "project_changed");
+    return state3;
+  };
+  const update = (change2) => holding(root, "session", () => {
+    const state3 = read5();
+    check2(routingHash(state3.binding) === routingHash(binding), "project_changed");
+    change2(state3);
+    atomicJson(file3, state3);
+  });
+  const workspace = fs34.realpathSync.native(requireReadyProject(episode).workspace);
+  const plans = imageEntries.map((entry3) => {
+    const dir = entry3.directory ? fs34.realpathSync.native(entry3.directory) : episode;
+    check2([episode, files3.channel, workspace].includes(dir), "image_directory");
+    const plan = loadPlan(dir, entry3.planId);
+    check2(plan.flow && plan.outputFile && plan.flow.operation !== "upscale" && plan.flow.operation !== "check_availability" && "download" in plan.flow && plan.flow.download === "original" && !plan.flow.limitation, "image_handoff_required");
+    check2(typeof plan.args.prompt === "string" && !!plan.args.prompt.trim() && plan.flow.aspectRatio, "image_settings_required");
+    const refs = [plan.args.imagePath, ...plan.args.refImagePaths ?? []].filter((p) => typeof p === "string");
+    const items = refs.map((source4) => {
+      const { sha256: sha2564, kind: kind2 } = files3.inspect(source4);
+      check2(["png", "jpg", "webp"].includes(kind2) && sha2564 === plan.inputs[source4], "image_changed");
+      return { name: "sf-" + sha2564.slice(0, 24) + "." + kind2, sha256: sha2564, source: source4 };
+    });
+    const promptHash = routingHash(plan.args.prompt.trim());
+    const manifest2 = routingHash({ episode, binding, planId: entry3.planId, characters: entry3.characters });
+    const prior = initial.images?.[entry3.planId];
+    if (prior) check2(prior.manifest === manifest2, "request_conflict");
+    return { entry: entry3, plan, manifest: manifest2, promptHash, prior, items, refs, target: plan.outputFile, flow: plan.flow };
+  });
+  for (const keys5 of [plans.map((p) => p.target), plans.map((p) => p.plan.requestId), plans.map((p) => p.plan.assetId)])
+    check2(new Set(keys5).size === plans.length, "duplicate_batch_entry");
+  check2(!plans.some((p) => plans.some((q) => q.refs.includes(p.target))), "dependent_images");
+  check2(new Set(plans.map((p) => p.promptHash)).size === plans.length, "ambiguous_image_prompts");
+  const validate2 = async ({ plan, target, entry: entry3 }) => {
+    const state3 = current2();
+    const cast = castRequirements(files3, state3);
+    check2(cast.every((c) => c.registered), "character_registration_required");
+    const characters = entry3.characters.map((owner) => {
+      const c = cast.find((c2) => c2.owner === owner);
+      check2(c?.characterId && c.characterName, "character_registration_required");
+      return { owner, id: c.characterId, name: c.characterName };
+    });
+    check2(new Set(entry3.characters).size === characters.length, "duplicate_character");
+    check2(canonicalPath(target) === target && !fs34.existsSync(target), "image_output_exists");
+    const handoff = await executeImage(
+      { directory: plan.directory, planId: plan.id },
+      async () => {
+        throw Error("flow_browser_required");
+      },
+      void 0,
+      verifyShotImageInputs
+    );
+    check2(handoff.structuredContent?.status === "flow_handoff", "image_plan_changed");
+    if (plan.pendingShot) {
+      const req = JSON.parse(files3.read(plan.pendingShot)).request;
+      const visible2 = cast.filter((c) => req.refs.some((r5) => ["character", "bystander"].includes(r5.role) && (r5.id === c.owner || r5.id.startsWith(c.owner + "-"))));
+      check2(visible2.every((c) => entry3.characters.includes(c.owner)), "image_characters_required");
+    }
+    return characters;
+  };
+  for (const task of plans) if (!task.prior) await validate2(task);
+  return withEditors(input2, drive, root, file3, async (spaces, expand) => {
+    const state3 = current2(), queue = plans.filter((p) => !p.prior || p.prior.phase === "candidate");
+    const idle = () => spaces.filter((space) => !claims(state3, episode, space).occupied && !Object.values(state3.jobs).some((j) => j.source.spaceId === space && j.phase === "draft" && j.proof.expiresAt > Date.now()));
+    const busy = spaces.length - idle().length;
+    let halted = false;
+    const errors = /* @__PURE__ */ new Map();
+    const run2 = async (task, spaceId) => {
+      const { plan, target, manifest: manifest2, promptHash, flow, prior } = task;
+      const call3 = editorCall(drive, spaceId, binding, root);
+      let id8 = prior?.id;
+      if (!prior) {
+        const items = [];
+        for (const { name: name2, sha256: sha2564, source: source4 } of task.items) {
+          const item2 = await holding(root, "assets", async () => {
+            const synced = await syncAsset(root, call3, manifest2, { name: name2, sha256: sha2564 }, source4, current2().assets[sha2564]);
+            await update((now) => rememberAsset(now, synced));
+            return { name: name2, id: synced.id, sha256: sha2564 };
+          });
+          items.push(item2);
+        }
+        const characters = await validate2(task);
+        const requiredCharacters2 = castRequirements(files3, current2()).map((c) => c.characterName);
+        if (halted) return;
+        await update((now) => {
+          check2(!halted && !fs34.existsSync(stop), "stopped");
+          check2(!claims(now, episode, spaceId).occupied && !Object.values(now.jobs).some((j) => j.source.spaceId === spaceId && j.phase === "draft" && j.proof.expiresAt > Date.now()), "pending_request");
+          const images = now.images ??= {};
+          check2(!images[plan.id] && !Object.values(images).some((j) => j.file === target || j.promptHash === promptHash && j.phase !== "completed" || j.episode === episode && (j.requestId === plan.requestId || j.assetId === plan.assetId && j.phase !== "completed")), "image_pending");
+          images[plan.id] = { promptHash, episode, spaceId, requestId: plan.requestId, assetId: plan.assetId, file: target, manifest: manifest2, phase: "dispatching" };
+        });
+        const response3 = external_exports.discriminatedUnion("state", [
+          external_exports.object({ state: external_exports.literal("candidate"), id: uuid3 }),
+          external_exports.object({ state: external_exports.literal("not_sent"), reason: external_exports.string().regex(/^flow_[a-z_]+$/) })
+        ]).parse(await call3("image", {
+          mode: "ingredients",
+          items,
+          characters,
+          requiredCharacters: requiredCharacters2,
+          model: flow.model,
+          aspect: flow.aspectRatio,
+          tier: flow.imageSize,
+          prompt: plan.args.prompt,
+          evidenceGuard: { ...plan.inputs, [target]: null }
+        }, manifest2));
+        if (response3.state === "not_sent") {
+          await update((now) => {
+            delete now.images[plan.id];
+          });
+          throw Error(response3.reason);
+        }
+        id8 = response3.id;
+        await update((now) => {
+          check2(!Object.values(now.images).some((j) => j.id === response3.id), "duplicate_result");
+          Object.assign(now.images[plan.id], { phase: "candidate", id: response3.id });
+        });
+      }
+      check2(id8 && uuid3.safeParse(id8).success, "image_unconfirmed");
+      const folder = directory2(root, "originals"), incoming = path46.join(folder, plan.id + "-" + randomUUID25());
+      try {
+        check2(!fs34.existsSync(stop), "stopped");
+        external_exports.object({ id: external_exports.literal(id8) }).parse(await call3("imageDownload", { id: id8, tier: flow.imageSize, file: incoming }));
+        check2(fs34.lstatSync(incoming).isFile(), "download_unconfirmed");
+        const native2 = verifyImageFile(incoming);
+        const original = path46.join(folder, plan.id + "." + native2.mimeType.split("/")[1]);
+        if (!fs34.existsSync(original)) fs34.linkSync(incoming, original);
+        check2(fs34.lstatSync(original).isFile() && sha5(fs34.readFileSync(original)) === native2.sha256, "transfer_changed");
+        checkImageResolution(plan.args, native2);
+        const png = native2.mimeType === "image/png" ? incoming : incoming + ".png";
+        if (png !== incoming) execFileSync37("ffmpeg", ["-v", "error", "-nostdin", "-i", incoming, "-frames:v", "1", "-threads", "1", png], { timeout: 3e4 });
+        const media2 = png === incoming ? native2 : verifyImageFile(png);
+        check2(media2.width === native2.width && media2.height === native2.height && canonicalPath(target) === target && !fs34.existsSync(stop), "transfer_changed");
+        fs34.mkdirSync(path46.dirname(target), { recursive: true });
+        if (!fs34.existsSync(target)) fs34.linkSync(png, target);
+        check2(fs34.lstatSync(target).isFile() && sha5(fs34.readFileSync(target)) === media2.sha256, "transfer_changed");
+        await update((now) => {
+          Object.assign(now.images[plan.id], { phase: "completed", sha256: media2.sha256, original });
+        });
+      } finally {
+        fs34.rmSync(incoming, { force: true });
+        fs34.rmSync(incoming + ".png", { force: true });
+      }
+    };
+    return expand(busy + queue.filter((p) => !p.prior).length, async () => {
+      const available2 = idle();
+      for (const p of queue) if (p.prior && spaces.includes(p.prior.spaceId)) available2.push(p.prior.spaceId);
+      const workers = [...new Set(available2)];
+      await Promise.all(workers.map(async (space) => {
+        while (!halted) {
+          const occupied = claims(read5(), episode, space).occupied;
+          const index2 = queue.findIndex((p) => p.prior ? p.prior.spaceId === space : !occupied);
+          if (index2 < 0) return;
+          const [task] = queue.splice(index2, 1);
+          try {
+            await holding(root, "space-" + space, () => run2(task, space));
+          } catch (error2) {
+            halted = true;
+            errors.set(task.plan.id, error2.message);
+          }
+        }
+      }));
+      const latest = read5();
+      return { images: plans.map(({ plan, refs, manifest: manifest2 }) => {
+        const job = latest.images?.[plan.id];
+        check2(!job || job.manifest === manifest2, "request_conflict");
+        if (job?.phase === "completed") check2(fs34.existsSync(job.file) && sha5(fs34.readFileSync(job.file)) === job.sha256, "image_output_changed");
+        return {
+          planId: plan.id,
+          requestId: plan.requestId,
+          phase: job?.phase ?? "untouched",
+          spaceId: job?.spaceId,
+          resultId: job?.id,
+          error: errors.get(plan.id),
+          resendAllowed: false,
+          ...job?.phase === "completed" ? {
+            file: job.file,
+            original: job.original,
+            sha256: job.sha256,
+            usedReferenceImages: refs,
+            review: "not_reviewed"
+          } : {}
+        };
+      }) };
+    });
+  });
+}
 async function runBatch(input2, drive, root, file3) {
-  const { episode, spaceId, maxTotalCredits } = input2;
+  const { episode, maxTotalCredits } = input2;
   check2(fs34.existsSync(file3), "binding_required");
   check2(!fs34.existsSync(path46.join(root, "STOP")), "stopped");
-  const spaces = [.../* @__PURE__ */ new Set([spaceId, ...input2.parallelSpaceIds ?? []])];
-  const reserve2 = (ids2, work) => ids2.length ? holding(root, "batch-" + ids2[0], () => reserve2(ids2.slice(1), work), false) : work();
-  return reserve2([...spaces].sort((a, b) => a - b), async () => {
+  return withEditors(input2, drive, root, file3, async (spaces, expand) => {
     const files3 = localSources(episode);
     let state3 = files3.optional(file3);
     check2(state3?.binding, "binding_required");
@@ -147982,8 +148289,8 @@ async function runBatch(input2, drive, root, file3) {
     };
     const until = Date.now() + input2.waitSeconds * 1e3;
     const completed = [];
-    const run2 = async (entry3, spaceId2) => {
-      const step = (action2, args) => flowSession({ action: action2, episode, spaceId: spaceId2, ...args }, drive);
+    const run2 = async (entry3, spaceId) => {
+      const step = (action2, args) => flowSession({ action: action2, episode, spaceId, ...args }, drive);
       const { requestId: requestId3, compositionGuide, maxCredits, ...scope3 } = entry3;
       const request2 = { requestId: requestId3 };
       const prior = state3.jobs[requestId3];
@@ -148040,13 +148347,13 @@ async function runBatch(input2, drive, root, file3) {
           if (next < 0) return;
           const [entry3] = queue.splice(next, 1);
           try {
-            const left2 = await run2(entry3, space);
-            if (!left2) continue;
-            waiting.push(left2);
+            const left = await run2(entry3, space);
+            if (!left) continue;
+            waiting.push(left);
             if (input2.continueIndependent) {
-              if (left2.phase === "not_sent" && left2.reason === "flow_prompt_changed") continue;
+              if (left.phase === "not_sent" && left.reason === "flow_prompt_changed") continue;
               parked.add(space);
-              if (left2.phase === "not_sent" || left2.reason && !["flow_submission_unconfirmed", "flow_rejected_check_refund"].includes(left2.reason)) halted = true;
+              if (left.phase === "not_sent" || left.reason && !["flow_submission_unconfirmed", "flow_rejected_check_refund"].includes(left.reason)) halted = true;
             }
           } catch (error2) {
             if (input2.continueIndependent && error2 instanceof Error && ["flow_attempt_limit", "flow_approval_expired"].includes(error2.message)) {
@@ -148078,9 +148385,16 @@ async function runBatch(input2, drive, root, file3) {
     if (halted) return summary2();
     if (requests.size) requireCycleHandoff(episode, snapshot2?.board.win, () => flowDurations(episode, state3, requests), [...requests.keys()]);
     snapshot2?.recheck();
-    const left = await drain(fresh);
-    if (input2.continueIndependent) return summary2();
-    return left.length ? paused(left) : { completed };
+    const ready = fresh.filter(({ requestId: requestId3 }) => !failed.has(requestId3) && !state3.jobs[requestId3]).length;
+    const occupied = spaces.filter((id8) => parked.has(id8) || fresh.some(({ requestId: requestId3 }) => {
+      const prior = state3.jobs[requestId3];
+      return prior?.phase === "draft" && prior.source.spaceId === id8;
+    })).length;
+    return expand(ready + occupied, async () => {
+      const left = await drain(fresh);
+      if (input2.continueIndependent) return summary2();
+      return left.length ? paused(left) : { completed };
+    });
   });
 }
 function preflight(input2, files3) {
@@ -148163,6 +148477,7 @@ async function flowSession(raw, drive = runEgo) {
   const root = directory2(files3.channel, ".work", "google-flow");
   const file3 = path46.join(root, "session.json"), stop = path46.join(root, "STOP");
   if (input2.action === "batch") return runBatch(input2, drive, root, file3);
+  if (input2.action === "image_batch") return runImageBatch(input2, drive, root, file3);
   if (input2.action === "stop") {
     if (!fs34.existsSync(stop)) fs34.writeFileSync(stop, "stop\n", { mode: 384, flag: "wx" });
     return { stopped: true, remoteCancel: false };
@@ -148199,7 +148514,7 @@ async function flowSession(raw, drive = runEgo) {
     }
     check2(!fs34.existsSync(stop), "stopped");
     if (input2.action === "create" || input2.action === "bind" || input2.action === "replace") {
-      const allowed = (now) => input2.action === "replace" ? check2(now.binding?.project === input2.previousProject && !Object.values(now.jobs).some(active), "replacement_blocked") : check2(!now.binding, "already_bound");
+      const allowed = (now) => input2.action === "replace" ? check2(now.binding?.project === input2.previousProject && !Object.values(now.jobs).some(active) && !Object.values(now.images ?? {}).some((j) => j.phase !== "completed"), "replacement_blocked") : check2(!now.binding, "already_bound");
       allowed(state3);
       const { binding: binding2 } = external_exports.object({ binding: external_exports.object({ name: external_exports.literal(input2.name), account: hex, project: uuid3 }).strict() }).strict().parse(await drive(input2.spaceId, input2.profileId, { action: input2.action === "replace" ? "bind" : input2.action, name: input2.name, stop }));
       const fresh = await ledger((now, save4) => {
@@ -148226,19 +148541,7 @@ async function flowSession(raw, drive = runEgo) {
         return { ...publicJob(job2), remoteCancel: false };
       });
     }
-    const call3 = async (action2, body = {}, manifest2) => {
-      const job2 = { ...body, action: action2, binding, stop };
-      if (!["sync", "draft", "generate"].includes(action2)) return drive(input2.spaceId, binding.profileId, job2);
-      check2(hex.safeParse(manifest2).success, "manifest_required");
-      const prepared = { ...job2, manifest: manifest2, handoff: randomUUID25(), handoffExpires: Date.now() + 18e4 };
-      const receipt = path46.join(root, "dispatch-" + prepared.handoff + ".sha256");
-      fs34.writeFileSync(receipt, sha5(JSON.stringify(prepared)), { flag: "wx", mode: 384 });
-      try {
-        return await drive(input2.spaceId, binding.profileId, prepared);
-      } finally {
-        fs34.rmSync(receipt, { force: true });
-      }
-    };
+    const call3 = editorCall(drive, input2.spaceId, binding, root);
     if (input2.action === "voice") {
       const win = readBoard(path46.join(files3.directory, "scenes.js"), files3.read("scenes.js")).win;
       const required2 = castRequirements(files3, state3, win);
@@ -148307,41 +148610,29 @@ async function flowSession(raw, drive = runEgo) {
           check2(!propBlocks.length, "blocked: " + propBlocks.map((b) => `${b.problem}:${b.slot}`).join(", "));
         }
         check2(new Set(input2.images).size === input2.images.length && input2.images.every((id8) => plan3.items.some((i2) => i2.sha256 === id8)), "asset_scope");
-        const stageDir = directory2(root, "staging");
         const outcomes2 = [];
         for (const item2 of plan3.items.filter((i2) => input2.images.includes(i2.sha256))) await holding(root, "assets", async () => {
           check2(!fs34.existsSync(stop), "stopped");
-          const known = read5().assets[item2.sha256];
-          const local4 = files3.locate(item2.path, files3.channel);
-          const bytes = fs34.readFileSync(local4);
-          check2(sha5(bytes) === item2.sha256, "image_changed");
-          const target = path46.join(stageDir, item2.name);
-          if (!fs34.existsSync(target)) fs34.writeFileSync(target, bytes, { flag: "wx", mode: 384 });
-          check2(fs34.lstatSync(target).isFile() && sha5(fs34.readFileSync(target)) === item2.sha256, "staging_changed");
-          try {
-            const motion2 = item2.uses.some((u) => u.role === "motion");
-            const media2 = await inspectMedia(target, motion2 ? "Flow motion" : "Flow image", true);
-            const [picture2] = media2.streams;
-            if (motion2) {
-              const video2 = completeVideo(media2, "Flow motion");
-              check2(
-                media2.streams.length === 1 && video2.codec_name === "h264" && !input2.sheets && Math.abs(Number(video2.duration) - input2.seconds) < 0.05 && Math.abs(Number(media2.format.duration) - input2.seconds) < 0.05,
-                "motion_invalid"
-              );
-            } else check2(media2.streams.length === 1 && picture2?.codec_type === "video" && picture2.width && picture2.height && ["mjpeg", "png", "webp"].includes(picture2.codec_name) && Number(picture2.nb_read_frames) === 1, "image_invalid");
-            const { items } = external_exports.object({ items: external_exports.array(external_exports.object({ id: uuid3, sha256: external_exports.literal(item2.sha256), uploaded: external_exports.boolean() })).length(1) }).parse(await call3("sync", { rights: true, ...!input2.sheets && plan3.evidenceGuard ? { evidenceGuard: plan3.evidenceGuard } : {}, items: [{ name: item2.name, id: known, sha256: item2.sha256, file: target, pair: input2.pair?.[item2.sha256] }] }, plan3.manifest));
-            const paired = input2.pair?.[item2.sha256];
-            await ledger((now2, save4) => {
-              bound(now2);
-              check2((!known || items[0].id === known) && (!paired || items[0].id === paired) && !Object.entries(now2.assets).some(([digest12, id8]) => digest12 !== item2.sha256 && id8 === items[0].id), "remote_media_changed");
-              if (motion2) (now2.motionSeconds ??= {})[item2.sha256] = input2.seconds;
-              now2.assets[item2.sha256] = items[0].id;
-              save4();
-            });
-            outcomes2.push(items[0]);
-          } finally {
-            fs34.rmSync(target, { force: true });
-          }
+          const motion2 = item2.uses.some((u) => u.role === "motion");
+          const synced = await syncAsset(
+            root,
+            call3,
+            plan3.manifest,
+            item2,
+            files3.locate(item2.path, files3.channel),
+            read5().assets[item2.sha256],
+            input2.pair?.[item2.sha256],
+            motion2,
+            input2.sheets ? void 0 : input2.seconds,
+            input2.sheets ? void 0 : plan3.evidenceGuard
+          );
+          await ledger((now2, save4) => {
+            bound(now2);
+            rememberAsset(now2, synced);
+            if (motion2) (now2.motionSeconds ??= {})[item2.sha256] = input2.seconds;
+            save4();
+          });
+          outcomes2.push(synced);
         });
         return { items: outcomes2 };
       }
@@ -154666,7 +154957,7 @@ Use approve_outfit_frame to take a clothing reference from the clip selected for
 Before shots, list sites with root set to the channel assets/locations. Inspect legacy Blender rows separately. For a legacy shot use sites with board and shotId to compare the bound study and shared candidates. Bind the shared set when it fits. Only to retain a competing study use select_study with board, shotId, selected manifestSha256, basis and the author's reason. Ask the owner if unclear. Reuse one site across episodes, scenes and rooms. To build, supply a packed sourceBlend and a schemaVersion 2 site spec per skills/storyboard/references/whole-location-sets.md. Inspect the survey, then review_site with manifest, manifestSha256, reviewer, verdict and observations per camera and plan. Bind and match with zoneId. upgrade_site takes board, manifest, manifestSha256 and optional patch by shot ID to advance every pin for that site atomically. Never register a table, room or angle as its own place.
 
 build writes root/id/vN; bind stores manifest/stateId/cameraId plus optional blocking/endStateId/continuityGroup on board/shotId; render writes clean start/end, top/side images and spatial.json (world coordinates, actor distances, five camera visibility samples and gaze blockers on authored meshes); sheet renders registered cameras plus eight compass angles and a plan view into the set's angle sheet; previz writes a silent H.264 clip, first/middle/last PNGs and a shot previz record (seconds required, fps defaults to 24). No paid calls.
-For one shot-video staging sheet use action animatic with shotId and omit seconds. A single sheet cannot approve a whole scene or board. For the required storyboard animatic: sheet_asset with assetRoot + asset (pass autoVersion:true to reuse an existing matching recipe or allocate the next version safely across concurrent sessions) builds an immutable character rig or prop under its sheet; sheet_assets lists IDs, versions and bounds. bind with assetRoot + staging pins 3D sources, camera keys, actor boneKeys/wrist targets and prop handovers (with optional per-key hand grip overrides). Use {at:0,fromShot:true} for the authored size and angle, then key planned movement; camera errors report measured projections and reference framing. animatic stages every shot of sceneNo (omit for the board) in order and returns contact sheets, storyboard HTML, frame ranges, endpoint guides and contact summaries. Render stills while directing a scene. Once staged, render the board with clips "all": silent reel plus captioned.path with shot number, speaker and line in a band below. Translate review-localization.json first. Never send a preview movie to video generation. Unchanged shots reuse rendered frames.
+For one shot-video staging sheet use action animatic with shotId and omit seconds (cannot approve a whole scene/board). For staging: sheet_asset with assetRoot + asset (autoVersion:true reuses a matching recipe or allocates the next version atomically) builds an immutable character rig or prop; sheet_assets lists versions and bounds. bind with assetRoot + staging pins 3D sources, camera keys, actor boneKeys/wrist targets and prop handovers. Use {at:0,fromShot:true} for authored size/angle, then key moves. animatic stages sceneNo (omit for board) and returns contact sheets, storyboard HTML, frame ranges, endpoint guides and contact summaries. Default clips:"none" renders staging stills only (required before shot images). Optional previz movies (clips:"all"/"moves") run only on user request; on v2 shot-video boards separate sessions can render shots concurrently (shotId, clips:"all", skipHtml:true) without replacing verified stills, then join/caption once reusing cached clips. Translate review-localization.json first for captions. Never send a preview movie to video generation. Unchanged shots reuse frames.
 look renders a set (manifest: location.json, optional stateId) or sheet asset (asset.json) in its own colours, materials and lights to compare with real photographs. It changes no revision and is never a generation reference. reviewLight:true: the source has no light.
 match renders the set from the location sheet's front and back cameras (board + locationId, optional view) and scores panels against those guides, with overlays; paint a missing or misaligned panel from its guide.
 Returns: build {manifest,sha256,renderer}; match {views:{front,back:{guide,panel,score,overlay,status}},next}; render {fingerprint,frames}; previz {clip,blend,firstFrame,sha256,fps,seconds,locationBinding}; references absolute image paths/roles/hashes plus spatial report and spatialPaths; check ordered findings with level/where/what. Whole sites require a current survey review before staging. Metres, Z up, actors face -Y at zero rotation.
@@ -154685,7 +154976,8 @@ Do NOT use for independent body posing or to read an arbitrary .blend \u2014 use
       autoVersion: { type: "boolean", description: "sheet_asset: reuse an existing version with the same recipe or allocate the next free version atomically." },
       staging: zodToJsonSchema(stagingSchema, { $refStrategy: "none" }),
       sceneNo: { type: "integer", minimum: 1, description: "animatic: select a whole scene, e.g. 2. Omit to assemble the whole board. seconds may supply a preview total for one untimed scene." },
-      clips: { type: "string", enum: ["none", "moves", "all"], description: "Default none renders staging stills only, for directing a scene. Use all once the whole board is staged: it renders every shot, joins the reel and writes a subtitled copy for the owner to review. moves renders moving shots only." },
+      clips: { type: "string", enum: ["none", "moves", "all"], description: 'Default none renders staging stills and contact sheets only (required before shot images). Optional previz movies run only on user request: all renders every shot, joins the reel and writes a subtitled copy; moves renders moving shots only. On shot-video v2 boards, per-shot shotId + clips:"all" runs merge safely across concurrent sessions.' },
+      skipHtml: { type: "boolean", description: "animatic: skip storyboard.html export (for concurrent per-shot previz workers before a single final HTML refresh or reel assembly)." },
       subtitleLanguage: { type: "string", description: "animatic: language of the subtitled copy, e.g. ko. Pass the language the owner writes in. Omit to use languages.review or the last one used on this board. Lines come from review-localization.json; captioned.untranslated lists what is missing." },
       renderer: { type: "string", enum: ["blender", "threejs"], description: "New sites require Blender. The threejs renderer is for legacy planning assets only." },
       locationId: { type: "string", description: "match: the SB_DOC.locations id whose sheet names the set manifest, e.g. staff-room" },
@@ -158380,7 +158672,7 @@ For a targeted edit use editExisting:true. On staged shots Image 1 is the Blende
 For frame:start, reframe:true with editExisting:true reapplies the saved composition at delivery aspect. Describe the correction in prompt. Inspect the result for stale framing.
 If reframing fails, sourceCrop prepares an inspected rectangle as a reference. It must fit the source and match output aspect (image_crop_bounds/image_crop_aspect). Describe action rather than another zoom.
 
-For normal generation, a location with a built set uses a camera-matched Blender render as Image 1 and its sheet as a look reference when capacity allows. visual.camera.backgroundView chooses front/back (default front). backgroundPlate selects a shot-specific photograph. Without a set, its panel supplies directional geography; authored crop, height and viewpoint control output and off-frame landmarks stay out. Missing directional panels refuse background_view_missing; legacy front-only sheets can reuse imageUrl with a warning. A built set with conflicting direction refuses background_view_conflict; a render failure refuses location_render_failed without substituting the sheet. Props use frame-specific ledger state/references; hidden props stay out, missing references warn and ledger errors omit affected state.
+For normal generation, a built set supplies its Blender composition PNG as Image 1 and real place panel as Image 2 (required for every filmed zone on wholeSetVersion 1 when limit > 1; missing, grey survey/staging copies, or overflow refuse location_panel_missing / location_panel_omitted). visual.camera.backgroundView chooses front/back (default front); backgroundPlate selects a shot-specific photo. Without a set, its panel supplies directional geography; missing panels refuse background_view_missing (legacy front-only sheets warn with imageUrl). Conflicting direction refuses background_view_conflict; render failure refuses location_render_failed. Props use frame-specific ledger state; hidden props stay out.
 
 frame:end edits the opening image using the closing composition, story state and final focus. A scene end uses the last shot's saved reference when available. A built set supplies its numeric end camera when available; a moving shot without one warns and follows the prompt's landing. An end image keeps the start's location (location is refused) and records endProps separately.
 
@@ -158906,7 +159198,7 @@ TOOLS.push(
   {
     name: "flow_session",
     title: "Manage an explicitly approved Google Flow project and take",
-    description: "Use only for authorized Google Flow. Bind or create one project per channel on the selected Ego Lite profile. Before any Flow image, shot sync, draft, batch or editor work, check sheets and pendingCharacters, sync every non-voiceOnly face and current turnaround with sheets:true, then register each with character. For bound samples use voice with owner, spaceId, sheets.voiceStatus revision and voice.operation inspect, sync, attach or create. Reuse voiceName, flowAudioId and audioSha256. Never retry uncertain creation. Check pendingVoices and balance. Use preflight with up to 40 checks (same shot settings as diff) for compact local blockers and manifests. Inspect includeReview:true or diff for prompt, cast, active materials, voiceLinks and registrations before charging. Sync missing approved pictures. Reserve Frames and openingContains for empty, silent shots. Use Ingredients with compositionGuide:true approval for visible actors and verified voiceLinks for speech. Use reviewedStart and noPreviz:true for staged shots. Keep previz local. Only explicitly supplied footage with matching duration may use motionApproval. Draft then generate once with planId, confirmDirect, confirmCharge, maxCredits and maxTotalCredits. Or batch approved entries with stable IDs, manifests and caps in up to four dedicated spaces via parallelSpaceIds. continueIndependent:true isolates local failures. No purchases. Use checkpoint for progress and recovery, status for detail. Observe uncertain dispatches, never resend. Close only with user approval of full loss. Download, review and use video_status select_take with selectionPlanId.",
+    description: "Use only for authorized Google Flow. Bind or create one project per channel on the selected Ego Lite profile. Before any Flow image, shot sync, draft, batch or editor work, check sheets and pendingCharacters, sync every non-voiceOnly face and current turnaround with sheets:true, then register each with character. For bound samples use voice with owner, spaceId, sheets.voiceStatus revision and voice.operation inspect, sync, attach or create. Reuse voiceName, flowAudioId and audioSha256. Never retry uncertain creation. Check pendingVoices and balance. Use preflight with up to 40 checks (same shot settings as diff) for compact local blockers and manifests. Inspect includeReview:true or diff for prompt, cast, active materials, voiceLinks and registrations before charging. Sync missing approved pictures. Reserve Frames and openingContains for empty, silent shots. Use Ingredients with compositionGuide:true approval for visible actors and verified voiceLinks for speech. Use reviewedStart and noPreviz:true for staged shots. Keep previz local. Only explicitly supplied footage with matching duration may use motionApproval. Draft then generate once with planId, confirmDirect, confirmCharge, maxCredits and maxTotalCredits. Batch approved videos with action batch, stable IDs, manifests and caps. For independent native Google Flow image plans use action image_batch with imageEntries (planId, directory, characters), rights, confirmDirect and maxCredits:0. Both actions open up to four editors by default. Set parallelism:1 for serial work or parallelSpaceIds to supply existing editors. continueIndependent:true isolates local failures. No purchases. Use checkpoint for progress and recovery, status for detail. Observe uncertain dispatches, never resend. Close only with user approval of full loss. Download, review and use video_status select_take with selectionPlanId.",
     inputSchema: zodToJsonSchema(flowToolSchema, { $refStrategy: "none" }),
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true }
   },
@@ -159276,7 +159568,7 @@ import { createHash as createHash58 } from "node:crypto";
 import * as fs37 from "node:fs";
 import path50 from "node:path";
 import os5 from "node:os";
-import { execFileSync as execFileSync37 } from "node:child_process";
+import { execFileSync as execFileSync38 } from "node:child_process";
 import { createRequire as createRequire45 } from "node:module";
 import { fileURLToPath as fileURLToPath14 } from "node:url";
 init_music_song_client();
@@ -159408,7 +159700,7 @@ function gate2(tool2) {
 }
 function environment2(tool2, args) {
   gate2(tool2);
-  for (const binary of ["ffmpeg", "ffprobe"]) execFileSync37(binary, ["-version"], { timeout: 1e4, stdio: "ignore" });
+  for (const binary of ["ffmpeg", "ffprobe"]) execFileSync38(binary, ["-version"], { timeout: 1e4, stdio: "ignore" });
   const engine2 = MUSIC_ADAPTERS[tool2].engine;
   if (engine2 === "lyria") requireGeminiKey();
   if (engine2 === "suno-api") requireSunoKey();
@@ -160864,6 +161156,7 @@ var locationSchema = external_exports.object({
   staging: stagingSchema.optional(),
   sceneNo: external_exports.number().int().positive().optional(),
   clips: external_exports.enum(["none", "moves", "all"]).optional(),
+  skipHtml: external_exports.boolean().optional(),
   subtitleLanguage: external_exports.string().regex(/^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/).optional(),
   renderer: external_exports.enum(["blender", "threejs"]).optional(),
   locationId: external_exports.string().min(1).optional(),
@@ -160902,6 +161195,9 @@ var locationSchema = external_exports.object({
   if (val.autoVersion !== void 0 && val.action !== "sheet_asset") {
     ctx.addIssue({ code: external_exports.ZodIssueCode.custom, path: ["autoVersion"], message: "autoVersion is only supported for action sheet_asset" });
   }
+  if (val.skipHtml !== void 0 && val.action !== "animatic") {
+    ctx.addIssue({ code: external_exports.ZodIssueCode.custom, path: ["skipHtml"], message: "skipHtml is only supported for action animatic" });
+  }
 });
 async function buildSheetProxy(file3, spec) {
   const proxy = spec.kind === "character" ? { kind: "person", height: spec.height } : { kind: "box", size: spec.size };
@@ -160932,7 +161228,7 @@ import { createHash as createHash63, randomUUID as randomUUID28 } from "node:cry
 import { readFileSync as readFileSync71, writeFileSync as writeFileSync36, rmSync as rmSync40, mkdirSync as mkdirSync31, existsSync as existsSync61 } from "node:fs";
 import { basename as basename27, dirname as dirname20, resolve as resolve20, join as join39, relative as relative5 } from "node:path";
 import * as nodeModule13 from "node:module";
-import { execFileSync as execFileSync38 } from "node:child_process";
+import { execFileSync as execFileSync39 } from "node:child_process";
 init_astra_video_client();
 init_prompt_language();
 init_video_prompt();
@@ -160945,7 +161241,7 @@ var audioSignalContract = () => nodeModule13.createRequire(import.meta.url)("../
 function requireNativeVideo(file3) {
   let signal;
   try {
-    const frame2 = execFileSync38("ffmpeg", [
+    const frame2 = execFileSync39("ffmpeg", [
       "-v",
       "error",
       "-nostdin",
@@ -160994,7 +161290,7 @@ var speechManageSchema = external_exports.object({
 var hash10 = (s2) => createHash63("sha256").update(s2).digest("hex");
 var object7 = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : {};
 var speechContract = () => nodeModule13.createRequire(import.meta.url)("../../skills/_shared/speech-contract.js");
-var videoSeconds2 = (file3) => Number(execFileSync38(
+var videoSeconds2 = (file3) => Number(execFileSync39(
   "ffprobe",
   ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=duration", "-of", "default=nw=1:nk=1", file3],
   { encoding: "utf8", timeout: 1e4, stdio: ["ignore", "pipe", "ignore"] }
@@ -161103,7 +161399,7 @@ function audioProvenanceStatus(line2, character) {
 function measuredDuration(line2) {
   if (!line2.audio || !existsSync61(line2.audio.path)) return null;
   try {
-    const value2 = Number(execFileSync38("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "default=nw=1:nk=1", line2.audio.path], { encoding: "utf8", timeout: 1e4, stdio: ["ignore", "pipe", "ignore"] }).trim());
+    const value2 = Number(execFileSync39("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "default=nw=1:nk=1", line2.audio.path], { encoding: "utf8", timeout: 1e4, stdio: ["ignore", "pipe", "ignore"] }).trim());
     return Number.isFinite(value2) && value2 > 0 ? value2 : null;
   } catch {
     return null;
@@ -167570,7 +167866,7 @@ ROUTES.image_plan = async (args) => text7(JSON.stringify(imagePlanSummary(planIm
 ROUTES.image_execute = (args) => executeImage(args, dispatchImage, void 0, verifyShotImageInputs);
 ROUTES.image_status = async (args) => text7(JSON.stringify(await imageStatus(args), null, 2));
 function imageHandoff(plan) {
-  if (plan.flow) return "Google Flow via Ego Lite. " + JSON.stringify({ directory: plan.directory, planId: plan.id, ...plan.flow });
+  if (plan.flow) return "Google Flow via Ego Lite. Group independent native plans with flow_session action image_batch (four editors by default). " + JSON.stringify({ directory: plan.directory, planId: plan.id, ...plan.flow });
   const tier = plan.args.imageSize;
   return "Use the selected host. For Google Flow use Ego Lite and verify Nano Banana at " + (tier ?? "2K") + (tier === "4K" || tier === "8K" ? " via a native 2K image and the requested upscale" : "") + ". Check the downloaded original and all reference images.";
 }

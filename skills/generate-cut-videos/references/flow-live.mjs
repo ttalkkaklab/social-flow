@@ -16,7 +16,7 @@ const click = (page,target,label)=>page.click(target,{label});
 const esc = page=>page.keyboard.press('Escape');
 const same = (a,b)=>JSON.stringify(a)===JSON.stringify(b);
 
-function consumeHandoff(job) {
+function checkHandoff(job,consume=true) {
   check(key.test(job.handoff) && /^[a-f0-9]{64}$/.test(job.manifest) &&
     Number.isSafeInteger(job.handoffExpires) && Date.now()<job.handoffExpires &&
     typeof job.stop==='string','handoff_required');
@@ -25,7 +25,7 @@ function consumeHandoff(job) {
   try {
     expected=readFileSync(receipt,'utf8');
     // Only one caller can remove the receipt, even across browser processes.
-    unlinkSync(receipt);
+    if(consume || expected!==sha(JSON.stringify(job)))unlinkSync(receipt);
   } catch { fail('handoff_required'); }
   check(expected===sha(JSON.stringify(job)),'handoff_changed');
 }
@@ -120,7 +120,7 @@ async function ensureEditor(page,job) {
   const slashNeeded=await page.evaluate(()=>![...document.querySelectorAll('button[aria-label="설정 트리거"]')].some(b=>b.getClientRects().length) && !!document.querySelector('[contenteditable=true][role=textbox]'));
   if (slashNeeded) {
     check(await page.evaluate(()=>!document.querySelector('[contenteditable=true][role=textbox]')?.innerText.trim()),'existing_draft');
-    const cmd=job?.mode==='frames'?'/animate':'/video';
+    const cmd=job?.action==='image'?'/image':job?.mode==='frames'?'/animate':'/video';
     await click(page,editor,'Focus Flow composer for direct command');
     await page.keyboard.insertText('/');
     const opt='loc=role:option[name*="'+cmd+'"]';
@@ -153,9 +153,83 @@ async function motionIdentity(page,job,name) {
   }
 }
 
-async function matches(page,item,job) {
+async function matches(page,item,job,status) {
   const motion=item.name.endsWith('.mp4');
-  const rows=(await grid(page)).filter(row=>row.name===item.name || motion && row.name===item.name.slice(0,-4));
+  let rows=(await grid(page)).filter(row=>row.name===item.name || motion && row.name===item.name.slice(0,-4));
+  if (status) status.onScreen=rows.length>0;
+  if (!rows.length && !motion && item.id) {
+    const cached=await page.evaluate(name=>{
+      const c=globalThis.__sfOffscreen;
+      if(!c || typeof location!=='object' || c.path!==location.pathname)return null;
+      const list=c.byName?.[name];
+      return Array.isArray(list) && list.length?list:null;
+    },item.name);
+    if(cached) rows=cached;
+    else {
+      const scrollInfo=await page.evaluate(()=>{
+        const s=typeof document.querySelector==='function'?document.querySelector('.cdk-virtual-scrollable'):null;
+        return s && s.scrollHeight>s.clientHeight?{saved:s.scrollTop,height:s.scrollHeight,step:Math.max(600,Math.floor(s.clientHeight*0.8))}:null;
+      });
+      if(scrollInfo){
+        const seen=new Map();
+        const harvest=name=>{
+          const c=(globalThis.__sfOffscreen && typeof location==='object' && globalThis.__sfOffscreen.path===location.pathname)
+            ? globalThis.__sfOffscreen
+            : (globalThis.__sfOffscreen={path:typeof location==='object'?location.pathname:'',byName:{},byId:{}});
+          let hitPending=false;
+          const matchesHere=[];
+          for(const tile of document.querySelectorAll('flow-grid-tile-container')){
+            const label=tile.ariaLabel||'';
+            if(!label)continue;
+            const media=tile.querySelector('[data-media-id]');
+            const id=media?.dataset?.mediaId||null;
+            const settledImg=media?.tagName==='IMG' && /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(id||'') && !/\d+%/.test(tile.innerText||'');
+            const type=tile.querySelector('flow-error-tile')?'failed':
+              tile.querySelector('flow-character-tile')?'character':
+              tile.querySelector('flow-video-tile,video')?'video':
+              settledImg?'image':
+              tile.querySelector('flow-pending-tile')?'pending':
+              media?.tagName==='IMG'?'image':'pending';
+            if(type==='image' && id && media?.src){
+              c.byName[label]=[{name:label,id,type,progress:null}];
+              c.byId[id]=Array.from(new Set([...(c.byId[id]||[]),media.src]));
+            }
+            if(label===name){
+              if(type==='pending' && !id)hitPending=true;
+              else matchesHere.push({name:label,id,type,progress:tile.innerText.match(/\d+%/)?.[0]??null});
+            }
+          }
+          return {hitPending,matchesHere};
+        };
+        try {
+          for(let y=0;y<=scrollInfo.height+scrollInfo.step;y+=scrollInfo.step){
+            const curHeight=await page.evaluate(pos=>{
+              const s=document.querySelector('.cdk-virtual-scrollable');
+              if(!s)return 0;
+              s.scrollTop=pos;
+              return s.scrollHeight;
+            },y);
+            if(curHeight>scrollInfo.height)scrollInfo.height=curHeight;
+            await new Promise(r=>setTimeout(r,90));
+            let res=await page.evaluate(harvest,item.name);
+            for(let w=0;w<4 && res.hitPending && !res.matchesHere.length;w++){
+              await new Promise(r=>setTimeout(r,100));
+              res=await page.evaluate(harvest,item.name);
+            }
+            for(const m of res.matchesHere)seen.set((m.id||'')+':'+m.type,m);
+            if(seen.size)break;
+          }
+        } finally {
+          await page.evaluate(pos=>{
+            const s=document.querySelector('.cdk-virtual-scrollable');
+            if(s)s.scrollTop=pos;
+          },scrollInfo.saved);
+          await new Promise(r=>setTimeout(r,120));
+        }
+        rows=[...seen.values()];
+      }
+    }
+  }
   check(rows.length<=1,'duplicate_tile');
   if (!rows.length) return null;
   const row=rows[0];
@@ -171,9 +245,15 @@ async function sync(page,job) {
     await verify(page,job);
     let found=await matches(page,item,job);
     if (!found && (item.id || item.pair)) {
-      // Another editor may have uploaded it a moment ago. Let the shared gallery show it.
-      await page.waitForFunction(name=>[...document.querySelectorAll('flow-grid-tile-container')]
-        .some(e=>e.ariaLabel===name || e.ariaLabel===name.replace(/\.mp4$/,'')),item.name,{timeout:15000}).catch(()=>{});
+      // Another editor may have uploaded it a moment ago. Refresh the shared gallery view when the composer is empty.
+      if(typeof page.reload==='function' && await page.evaluate(()=>!document.querySelector('[contenteditable=true][role=textbox]')?.innerText.trim() && !document.querySelectorAll('button.chip-container').length)){
+        await page.reload();
+        await page.waitForSelector('input[aria-label="수정 가능한 텍스트"]',{timeout:15000});
+        await verify(page,job);
+      } else {
+        await page.waitForFunction(name=>[...document.querySelectorAll('flow-grid-tile-container')]
+          .some(e=>e.ariaLabel===name || e.ariaLabel===name.replace(/\.mp4$/,'')),item.name,{timeout:15000}).catch(()=>{});
+      }
       found=await matches(page,item,job);
     }
     if (found) {
@@ -221,7 +301,7 @@ async function choose(page,text) {
   const selected=await page.evaluate(t=>[...document.querySelectorAll('button[role=radio]')]
     .filter(b=>b.getClientRects().length && b.innerText.split('\n').includes(t)).map(b=>b.getAttribute('aria-checked')),text);
   check(selected.length===1,'setting_unavailable');
-  if (selected[0]!=='true') await click(page,selector,'Set Flow video option');
+  if (selected[0]!=='true') await click(page,selector,'Set Flow generation option');
 }
 
 async function options(page,job,edit) {
@@ -295,18 +375,71 @@ export async function previewAliases(ids) {
     const bytes=await response.arrayBuffer();
     if(bytes.byteLength)return [...new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))].join(',');
   };
+  const offscreen=new Map();
+  const cache=(typeof location==='object' && location?.pathname && globalThis.__sfOffscreen?.path===location.pathname)?globalThis.__sfOffscreen:null;
+  const onScreenWanted=[...new Set(ids.filter(id=>id && media.some(img=>img.dataset.mediaId===id)))];
+  const missingIds=[...new Set(ids.filter(id=>id && !media.some(img=>img.dataset.mediaId===id)))];
+  if(cache?.byId){
+    for(const id of missingIds){
+      const urls=cache.byId[id];
+      if(Array.isArray(urls) && urls.length)offscreen.set(id,new Set(urls));
+    }
+  }
+  const stillMissing=missingIds.filter(id=>!offscreen.has(id));
+  const scroller=stillMissing.length && typeof document.querySelector==='function'?document.querySelector('.cdk-virtual-scrollable'):null;
+  if(scroller && scroller.scrollHeight>scroller.clientHeight){
+    const saved=scroller.scrollTop, wanted=new Set(stillMissing);
+    try {
+      for(let y=0;y<=scroller.scrollHeight;y+=Math.max(600,Math.floor(scroller.clientHeight*0.8))){
+        scroller.scrollTop=y;
+        await new Promise(r=>setTimeout(r,70));
+        for(const img of document.querySelectorAll('flow-grid-tile-container img[data-media-id]')){
+          const id=img.dataset.mediaId;
+          if(!id || !img.src)continue;
+          if(cache?.byId)cache.byId[id]=Array.from(new Set([...(cache.byId[id]||[]),img.src]));
+          if(!wanted.has(id))continue;
+          if(!offscreen.has(id))offscreen.set(id,new Set());
+          offscreen.get(id).add(img.src);
+        }
+        if(stillMissing.every(id=>offscreen.has(id)))break;
+      }
+    } finally {
+      scroller.scrollTop=saved;
+      await new Promise(r=>setTimeout(r,80));
+      for(let wait=0;wait<3 && onScreenWanted.length;wait++){
+        const restored=[...document.querySelectorAll('flow-grid-tile-container img[data-media-id]')];
+        if(onScreenWanted.every(id=>restored.some(img=>img.dataset.mediaId===id && img.src)))break;
+        await new Promise(r=>setTimeout(r,80));
+      }
+    }
+  }
   const pairs=[];
   for(const [index,id] of ids.entries()){
     if(!id)continue;
     const chip=chips[index]?.src;
+    if(!chip)continue;
     const matches=media.filter(img=>img.dataset.mediaId===id);
-    if(!chip || matches.length!==1 || media.some(img=>img.src===chip))continue;
-    const tile=matches[0].src;
-    if(!tile || media.filter(img=>img.src===tile).length!==1)continue;
-    try {
-      const [a,b]=await Promise.all([digest(chip),digest(tile)]);
-      if(a && a===b)pairs.push({index,id,chip,tile});
-    } catch { /* An unverified thumbnail stays unresolved. */ }
+    if(matches.length===1){
+      if(media.some(img=>img.src===chip))continue;
+      const tile=matches[0].src;
+      if(!tile || media.filter(img=>img.src===tile).length!==1)continue;
+      try {
+        const [a,b]=await Promise.all([digest(chip),digest(tile)]);
+        if(a && a===b)pairs.push({index,id,chip,tile});
+      } catch { /* An unverified thumbnail stays unresolved. */ }
+      continue;
+    }
+    if(matches.length===0 && offscreen.get(id)?.size===1){
+      const [tile]=[...offscreen.get(id)];
+      if(tile===chip){
+        pairs.push({index,id,chip,tile,offscreen:true});
+        continue;
+      }
+      try {
+        const [a,b]=await Promise.all([digest(chip),digest(tile)]);
+        if(a && a===b)pairs.push({index,id,chip,tile,offscreen:true});
+      } catch { /* An unverified thumbnail stays unresolved. */ }
+    }
   }
   return pairs;
 }
@@ -386,7 +519,11 @@ export function editorBoundary(guard) {
       const alias=guard?.aliases?.find(a=>a.index===index && a.chip===img?.src);
       const owners=media.filter(i=>i.src===img?.src ||
         (alias && i.src===alias.tile && i.dataset.mediaId===alias.id));
-      return owners.length===1 && img.naturalWidth && el.ariaBusy!=='true'?(owners[0].dataset.mediaId || owners[0].closest('flow-grid-tile-container')?.ariaLabel.replace(/\.mp4$/,'')):null;
+      if(owners.length===1 && img.naturalWidth && el.ariaBusy!=='true')
+        return owners[0].dataset.mediaId || owners[0].closest('flow-grid-tile-container')?.ariaLabel.replace(/\.mp4$/,'');
+      if(!owners.length && alias?.offscreen && alias.id && alias.chip===img?.src && img?.naturalWidth && el.ariaBusy!=='true')
+        return alias.id;
+      return null;
     });
     const state={text:boxes.length===1?[...boxes[0].children].map(p=>p.innerText).join('\n').replace(/\r/g,'').trim():null,
       ...(voiceChips.length?{voiceChips}:{}),
@@ -400,6 +537,13 @@ export function editorBoundary(guard) {
     const buttons=[...document.querySelectorAll('button[aria-label="생성 시작"]:not(:disabled)')];
     const accounts=[...document.querySelectorAll('a[aria-label*="@"]')].filter(a=>a.getClientRects().length && a.ariaLabel.includes('Google'));
     const prices=[...document.body.innerText.matchAll(/생성 시\s*([\d,]+)\s*크레딧/g)];
+    if(guard.imageAspect) {
+      if([...document.querySelectorAll('flow-grid-tile-container')].some(t=>
+        t.querySelector('flow-pending-tile') && t.innerText.includes(guard.imagePrompt)))return false;
+      const quote=document.querySelector('a[href*="g1_ai_credit_menu"]')?.innerText.trim();
+      if(quote!=='0 크레딧' || !document.querySelector('button[aria-label="가로세로 비율: '+guard.imageAspect+'"]'))return false;
+      prices.push(['','0']);
+    }
     const uniquePrices=[...new Set(prices.map(p=>Number(p[1].replaceAll(',',''))))];
     const chosen=[...document.querySelectorAll('button[role=radio][aria-checked=true]')].map(e=>e.innerText.split('\n'));
     const model=document.querySelector('button[aria-label="모델 제품군 선택"]')?.innerText.split('\n')[0].trim() ||
@@ -507,8 +651,9 @@ export async function restoreMotionTile(page,job,name) {
 
 async function attach(page,job,item) {
   const motion=item.name.endsWith('.mp4');
+  const status={onScreen:true};
   if(motion)item={...item,name:item.name.slice(0,-4)};
-  else check(await matches(page,item)===item.id,'asset_missing');
+  else check(await matches(page,item,job,status)===item.id,'asset_missing');
   const frame=item.uses?.some(u=>u.role==='end')?'종료':'시작';
   await click(page,job.mode==='frames'?'loc=role:button[name="'+frame+'"]':button('프롬프트 상자에 소재 추가'),'Open Flow image picker');
   if (job.mode==='ingredients') await click(page,'loc=role:tab[name*="업로드"]','Choose project uploads');
@@ -537,15 +682,25 @@ async function attach(page,job,item) {
     await page.waitForFunction(()=>!document.querySelector('[role=listbox]'));
   }
   if(motion)await restoreMotionTile(page,job,item.name);
-  await page.waitForFunction(({id,name})=>{
-    const src=[...document.querySelectorAll('img[data-media-id],flow-video-tile img.thumbnail')].find(img=>
-      img.dataset.mediaId===id || name && img.closest('flow-grid-tile-container')?.ariaLabel.replace(/\.mp4$/,'')===name)?.src;
-    return [...document.querySelectorAll('button.chip-container img')].some(img=>img.naturalWidth>0 && img.src===src);
-  },{id:item.id,name:motion?item.name:null},{timeout:10000}).catch(async error=>{
-    if(motion)throw error;
-    const aliases=await page.evaluate(previewAliases,job.items.map(i=>i.id));
-    check(aliases.some(pair=>pair.id===item.id),'attachments_changed');
-  });
+  const slotIndex=job.items.indexOf(item);
+  const attachedIds=slotIndex>=0?job.items.slice(0,slotIndex+1).map(i=>i.id):job.items.map(i=>i.id);
+  if(status.onScreen || motion){
+    await page.waitForFunction(({id,name})=>{
+      const src=[...document.querySelectorAll('img[data-media-id],flow-video-tile img.thumbnail')].find(img=>
+        img.dataset.mediaId===id || name && img.closest('flow-grid-tile-container')?.ariaLabel.replace(/\.mp4$/,'')===name)?.src;
+      return [...document.querySelectorAll('button.chip-container img')].some(img=>img.naturalWidth>0 && img.src===src);
+    },{id:item.id,name:motion?item.name:null},{timeout:10000}).catch(async error=>{
+      if(motion)throw error;
+      const aliases=await page.evaluate(previewAliases,attachedIds);
+      check(aliases.some(pair=>pair.id===item.id),'attachments_changed');
+    });
+  } else {
+    await page.waitForFunction(count=>{
+      const chips=[...document.querySelectorAll('button.chip-container img')].filter(img=>
+        !img.closest('flow-character-ingredient-chip,flow-audio-ingredient-chip'));
+      return count>0 && chips.length>=count && chips.every(img=>img.naturalWidth>0);
+    },slotIndex>=0?slotIndex+1:1,{timeout:10000});
+  }
 }
 
 // Selecting a Character result inserts both a structured entity and a material.
@@ -808,11 +963,129 @@ async function balance(page,job) {
   }
 }
 
+// The gallery is shared by every editor. Follow the pending tile with this
+// exact prompt to its media ID. Position in the grid never identifies a shot.
+export async function imageResult(prompt) {
+  return new Promise(resolve=>{
+    const tiles=()=>[...document.querySelectorAll('flow-grid-tile-container')];
+    const matches=()=>tiles().filter(tile=>{
+      const pending=tile.querySelector('flow-pending-tile');
+      if(!pending)return false;
+      // Never match one line inside a different, longer prompt. Flow can
+      // display a progress percentage next to the full text.
+      const text=tile.innerText.replace(/\r/g,'').trim();
+      if(text===prompt)return true;
+      const progress=pending.innerText?.trim();
+      if(!/^\d{1,3}%$/.test(progress))return false;
+      return text===progress+'\n'+prompt || text===prompt+'\n'+progress;
+    });
+    const before=new Set(tiles().map(t=>t.querySelector('flow-image-tile img[data-media-id]')?.dataset.mediaId).filter(Boolean));
+    let tile,title;
+    const finish=id=>{clearTimeout(timer);observer.disconnect();resolve(id);};
+    const inspect=()=>{
+      const pending=matches();
+      if(pending.length>1)return finish(null);
+      if(!tile && pending[0]) {
+        tile=pending[0];
+        title=tile.ariaLabel;
+      }
+      if(!tile)return;
+      if(!tile.isConnected || tile.ariaLabel!==title || tile.querySelector('flow-error-tile') || pending.some(t=>t!==tile))return finish(null);
+      const id=tile.querySelector('flow-image-tile img[data-media-id]')?.dataset.mediaId;
+      if(id && !tile.querySelector('flow-pending-tile'))finish(before.has(id)?null:id);
+    };
+    const observer=new MutationObserver(inspect);
+    const timer=setTimeout(()=>finish(null),105000);
+    observer.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['data-media-id']});
+    inspect();
+  });
+}
+
+async function generateImage(page,job,newPage) {
+  let clicking=false;
+  try {
+    await ensureEditor(page,job);
+    const initial=await composition(page);
+    check(initial.text==='' && !initial.chips.length && !initial.mentions?.length && initial.agent==='false','existing_draft');
+    await click(page,settings,'Check Flow image settings');
+    const model=button('모델 제품군 선택');
+    await page.waitForSelector(model);
+    if(await page.evaluate(()=>[...document.querySelectorAll('button[role=radio]')].some(e=>e.innerText==='이미지')))
+      await choose(page,'이미지');
+    if(!await page.evaluate(name=>document.querySelector('button[aria-label="모델 제품군 선택"]')?.innerText.split('\n')[0].trim()===name,job.model)) {
+      await click(page,model,'Select the approved image model');
+      await click(page,'loc=role:menuitem[name="'+job.model+'"]','Choose the exact model');
+    }
+    await choose(page,job.tier);
+    await choose(page,'x1');
+    const aspect='button[aria-label^="가로세로 비율:"]';
+    if(!await page.evaluate(value=>!!document.querySelector('button[aria-label="가로세로 비율: '+value+'"]'),job.aspect)) {
+      await click(page,aspect,'Choose the approved aspect ratio');
+      await click(page,'[role=menuitemradio]:has-text("'+job.aspect+' ")','Set image aspect');
+    }
+    await esc(page);
+    for(const item of job.items)await attach(page,job,item);
+    await page.focus(editor);
+    const prompt=job.characters.map(c=>c.name+' ('+c.owner+') ').join('')+job.prompt;
+    await insertCast(page,{...job,prompt});
+    const ids=job.items.map(i=>i.id);
+    let draft=await composition(page),aliases;
+    if(draft.chips.includes(null)) {
+      aliases=await page.evaluate(previewAliases,ids);
+      draft=await page.evaluate(editorBoundary,{aliases});
+    }
+    verifyCast(job,draft);
+    check(draft.text===prompt && draft.agent==='false' && draft.ready,'prompt_changed');
+    check(same(draft.chips,ids),'attachments_changed');
+    await checkProjectCast(page,job,await grid(page),newPage);
+    await verify(page,job);
+    check(verifyEvidence(job),'review_changed');
+    await click(page,settings,'Verify the image settings and zero credit quote');
+    const proof=await page.evaluate(()=>({
+      chosen:[...document.querySelectorAll('button[role=radio][aria-checked=true]')].map(e=>e.innerText.split('\n')),
+      account:[...document.querySelectorAll('a[aria-label*="@"]')].find(a=>a.getClientRects().length && a.ariaLabel.includes('Google'))?.ariaLabel
+    }));
+    check(proof.chosen.flat().includes('x1') && proof.chosen.flat().includes(job.tier),'image_settings_changed');
+    const email=proof.account?.match(/[^\s()<>]+@[^\s()<>]+/)?.[0];
+    check(email && sha(email.toLowerCase())===job.binding.account,'account_changed');
+    const guard={...proof,aliases,expected:draft,model:job.model,project:job.binding.project,name:job.binding.name,
+      imageAspect:job.aspect,imagePrompt:job.prompt,credits:0,expiresAt:job.handoffExpires};
+    const revision=await page.evaluate(editorBoundary,guard);
+    check(revision && !existsSync(job.stop) && verifyEvidence(job),'image_quote_changed');
+    // Only the winner of this unlink can activate the editor. If the
+    // transport fails earlier the server can still revoke the permission.
+    clicking=true;
+    checkHandoff(job);
+    const sent=await page.evaluate(editorBoundary,{...guard,revision});
+    if(!sent)return {state:'not_sent',reason:'flow_image_quote_changed'};
+    const id=await page.evaluate(imageResult,prompt);
+    check(key.test(id),'image_unconfirmed');
+    return {state:'candidate',id};
+  } catch(error) {
+    if(clicking)throw error;
+    return {state:'not_sent',reason:/^flow_[a-z_]+$/.test(error.message)?error.message:'flow_image_preflight_failed'};
+  }
+}
+
+async function downloadImage(page,job) {
+  check(key.test(job.id) && ['1K','2K'].includes(job.tier),'image_unconfirmed');
+  const tile='flow-grid-tile-container:has(flow-image-tile img[data-media-id="'+job.id+'"])';
+  await page.hover(tile);
+  await click(page,tile+' '+button('옵션 더보기'),'Open this image menu');
+  await page.hover('[role=menuitem]:has-text("다운로드")');
+  const original='loc=role:menuitem[name="'+job.tier+' 원본 크기('+job.tier+')"]';
+  await page.waitForSelector(original);
+  await verify(page,job);
+  const [file]=await Promise.all([page.waitForEvent('download',{timeout:40000}),click(page,original,'Download native image')]);
+  await file.saveAs(job.file);
+  return {id:job.id};
+}
+
 export async function drive(page,job,newPage) {
   if((job.action==='draft'||job.action==='generate') && job.characters?.length)
     check(job.mode==='ingredients','character_ingredients_required');
-  if(['sync','draft','generate'].includes(job.action)) {
-    consumeHandoff(job);
+  if(['sync','draft','generate','image'].includes(job.action)) {
+    checkHandoff(job,job.action!=='image');
     if(!verifyEvidence(job)) {
       if(job.action==='generate')return {state:'not_sent',reason:'flow_review_changed'};
       fail('review_changed');
@@ -820,6 +1093,8 @@ export async function drive(page,job,newPage) {
   }
   const binding=await enter(page,job);
   if(binding) return binding;
+  if(job.action==='image')return generateImage(page,job,newPage);
+  if(job.action==='imageDownload')return downloadImage(page,job);
   if(job.action==='voice')return flowVoice(page,job);
   if(job.action==='balance')return balance(page,job);
   if(job.action==='character')return character(page,job);
@@ -1003,8 +1278,71 @@ async function inspectTile(page,job,current,index) {
       parts.unshift(':nth-child('+([...p.parentElement.children].indexOf(p)+1)+')');
     return 'body > '+parts.slice(0,-1).join(' > ')+' flow-video-tile';
   },{index,names:current.map(t=>t.name)});
-  const refs=await page.evaluate(items=>items.map(({id,name})=>[...document.querySelectorAll('img[data-media-id],flow-video-tile img.thumbnail')].find(img=>
-    img.dataset.mediaId===id || name.endsWith('.mp4') && img.closest('flow-grid-tile-container')?.ariaLabel.replace(/\.mp4$/,'')===name.slice(0,-4))?.src),job.items.map(({id,name})=>({id,name})));
+  let refs=await page.evaluate(items=>{
+    const c=(typeof location==='object' && globalThis.__sfOffscreen?.path===location.pathname)?globalThis.__sfOffscreen:null;
+    return items.map(({id,name})=>{
+      const dom=[...document.querySelectorAll('img[data-media-id],flow-video-tile img.thumbnail')].find(img=>
+        img.dataset.mediaId===id || name.endsWith('.mp4') && img.closest('flow-grid-tile-container')?.ariaLabel.replace(/\.mp4$/,'')===name.slice(0,-4))?.src;
+      if(dom)return dom;
+      const cached=id && c?.byId?.[id];
+      return Array.isArray(cached) && cached.length===1?cached[0]:null;
+    });
+  },job.items.map(({id,name})=>({id,name})));
+  if(selector && refs.some(r=>!r)){
+    const scrollInfo=await page.evaluate(()=>{
+      const s=typeof document.querySelector==='function'?document.querySelector('.cdk-virtual-scrollable'):null;
+      return s && s.scrollHeight>s.clientHeight?{saved:s.scrollTop,height:s.scrollHeight,step:Math.max(600,Math.floor(s.clientHeight*0.8))}:null;
+    });
+    if(scrollInfo){
+      const found=new Map();
+      try {
+        for(let y=0;y<=scrollInfo.height+scrollInfo.step;y+=scrollInfo.step){
+          const curHeight=await page.evaluate(pos=>{
+            const s=document.querySelector('.cdk-virtual-scrollable');
+            if(!s)return 0;
+            s.scrollTop=pos;
+            return s.scrollHeight;
+          },y);
+          if(curHeight>scrollInfo.height)scrollInfo.height=curHeight;
+          await new Promise(r=>setTimeout(r,90));
+          const entries=await page.evaluate(()=>{
+            const c=(globalThis.__sfOffscreen && typeof location==='object' && globalThis.__sfOffscreen.path===location.pathname)
+              ? globalThis.__sfOffscreen
+              : (globalThis.__sfOffscreen={path:typeof location==='object'?location.pathname:'',byName:{},byId:{}});
+            const list=[];
+            for(const img of document.querySelectorAll('img[data-media-id],flow-video-tile img.thumbnail')){
+              const id=img.dataset?.mediaId;
+              if(id && img.src){
+                c.byId[id]=Array.from(new Set([...(c.byId[id]||[]),img.src]));
+                list.push([id,img.src]);
+              }
+            }
+            return list;
+          });
+          for(const [id,src] of entries)if(!found.has(id))found.set(id,src);
+          if(job.items.every(({id},i)=>refs[i] || (id && found.has(id))))break;
+        }
+      } finally {
+        await page.evaluate(pos=>{
+          const s=document.querySelector('.cdk-virtual-scrollable');
+          if(s)s.scrollTop=pos;
+        },scrollInfo.saved);
+        for(let w=0;w<15;w++){
+          await new Promise(r=>setTimeout(r,100));
+          const ok=await page.evaluate(names=>{
+            const rows=[...document.querySelectorAll('flow-grid-tile-container')];
+            return rows.length===names.length && rows.every((t,i)=>(t.ariaLabel||'')===names[i]);
+          },current.map(t=>t.name));
+          if(ok)break;
+        }
+      }
+      const restoredOk=await page.evaluate(names=>{
+        const rows=[...document.querySelectorAll('flow-grid-tile-container')];
+        return rows.length===names.length && rows.every((t,i)=>(t.ariaLabel||'')===names[i]);
+      },current.map(t=>t.name));
+      refs=restoredOk?job.items.map(({id},i)=>refs[i] || (id?found.get(id):null) || null):[];
+    }
+  }
   check(selector && refs.length && refs.every(Boolean),'references_missing');
   const portraitKey=src=>{
     if(!src)return null;
@@ -1220,10 +1558,14 @@ async function detail(page,job,refs,portraits,inspectAudio=true) {
     const cast=characters.length
       ? ((idBased && tags.length===0 && mentionsOrdered && (!faceChips.length || portraitsOrdered)) || match)
       : ids.length===0 && faceChips.length===0 && faces.length===0 && (tags.length===0 || (tagBased && voices.length>0 && tagsValid));
+    // Each registered character can occupy up to 2 backend reference slots (face + turnaround) out of Flow's 10-image budget,
+    // so history retains all character/audio chips and the leading image chips in exact attachment order.
+    const charSlots=faceChips.length||characters.length, voiceSlots=materials.length||voices.length;
+    const minVisibleRefs=refs.length?Math.min(refs.length,Math.max(1,10-2*charSlots-voiceSlots)):0;
     return {voiceProof,cast,
       account:account.length===1 && account[0].ariaLabel.match(/[^\s()<>]+@[^\s()<>]+/)?.[0],
       exact:prompts.length===1 && prompts[0].textContent===prompt,
-      images:chips.length===refs.length && chips.every((img,i)=>img.src===refs[i]),
+      images:chips.length>=minVisibleRefs && chips.length<=refs.length && chips.every((img,i)=>img.src===refs[i]),
       origin:location.origin,path:location.pathname};
   },{history,voices:(job.voiceLinks??[]).filter(v=>v.standalone),prompt:job.prompt,refs,portraits,names:(job.characters??[]).map(c=>c.name),characters:(job.characters??[]).map(c=>c.id)});
   const [,section,project,view,id,...extra]=proof.path.split('/');

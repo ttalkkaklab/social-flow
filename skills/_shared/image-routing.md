@@ -128,6 +128,46 @@ For upscale use `upscale:true` with `imageSize` set to `2K`, `4K` or `8K`. Omit 
 reference pictures, aspect ratio and background. See [model IDs, limits and costs](gemini-media.md).
 The readable-text rule above still applies.
 
+## Parallel Google Flow images
+
+Use `flow_session` with `action: "image_batch"` for independent native Flow images
+and edits on a bound episode. Finish the cast registration first. Review the
+location anchor before its follow-ups and each source before edits that depend
+on it. Keep dependent work in later batches. A batch accepts up to 40 approved
+plans. Each editor makes one image per prompt and takes the next available plan.
+
+```js
+{
+  action: "image_batch", episode, spaceId,
+  rights: true, confirmDirect: true, maxCredits: 0,
+  imageEntries: [
+    {planId: first.id, directory: first.directory, characters: ["mina"]},
+    {planId: second.id, directory: second.directory, characters: []}
+  ]
+}
+```
+
+Use the plan IDs and directories from the handoffs. For a board, call
+`shot_image` to create the pending requests. Include the registered owners of
+visible characters in prompt order. The driver attaches the ordered plan
+references, checks the character IDs, model, aspect, tier, one output and
+zero credits, then downloads the matching original. Keep other tiers and
+unsupported editor features on their existing handoff path. Never substitute
+a model or size.
+
+Start with one dedicated Ego Lite space. The default is four editors. A lower
+`parallelism` (1–4) limits concurrent work and `parallelSpaceIds` restricts
+the batch to the primary and listed editors. Save `editorSpaceIds` and reuse
+the primary ID and exact list on resume. Use separate primary spaces for
+simultaneous image and video batches. Finish only settled spaces.
+
+Read `images` in request order. Check `checkpoint.pendingImages` after interruption.
+A `candidate` retries only its download. Inspect `dispatching` in its original
+editor and never send it again. Correct errors before continuing untouched entries.
+Inspect each completed image at native size. Adopt reviewed shots one at a time
+in board order with `shot_image` action `complete`, the original request ID,
+frame or guide and `usedReferenceImages`. A download alone does not approve a shot.
+
 ## Explicit OpenAI requests
 
 An authorized `gpt-image` selection can use GPT Image 2.6 or 2.5 Sunburst and Flare, dated 2.5 snapshots and GPT Image 2 until shutdown. Keep the routing rules above. Do not enable this route merely because credentials exist.

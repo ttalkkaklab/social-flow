@@ -601,20 +601,23 @@ function summarizeContact(contact) {
   };
 }
 
-function assemble(win, dir, args, render) {
+function assemble(win, dir, args, render, createdDirs) {
   const fps=args.fps??24, shots=framePlan(win,args), scope=args.shotId??(args.sceneNo===undefined?'board':String(args.sceneNo));
   const clips=clipMode(dir,args.clips);
   const output=fs.mkdtempSync(path.join(dir,'animatic-'));
+  createdDirs?.add(output);
   try {
     let startFrame=0;
     const ranges=[];
     for (const {s,frames} of shots) {
-      const before=s.visual?.stagingPreview?.start?.path;
+      const beforeStart=s.visual?.stagingPreview?.start?.path;
+      const beforeClip=s.visual?.stagingPreview?.clip;
       const preview=render(s,frames,fps,clips);
       const contact=preview.contact ? {...preview.contact, summary: preview.contact.summary ?? summarizeContact(preview.contact)} : preview.contact;
+      const reused=beforeStart===preview.start.path && (clips==='none' || !preview.clip || beforeClip===preview.clip);
       ranges.push({shotId:s.id,startFrame,frames,firstFrame:preview.start.path,middleFrame:preview.middle.path,lastFrame:preview.end.path,
         cue:s.shot.location.staging.cue,landing:s.shot.location.staging.landing,
-        fingerprint:preview.fingerprint,...(clips!=='none' && preview.clip?{clip:preview.clip}:{}),reused:before===preview.start.path,contact});
+        fingerprint:preview.fingerprint,...(clips!=='none' && preview.clip?{clip:preview.clip,clipSha256:preview.sha256}:{}),reused,contact});
       startFrame+=frames;
     }
     const row=id=>{const r=ranges.find(range=>range.shotId===id);return [r.firstFrame,r.middleFrame,r.lastFrame];};

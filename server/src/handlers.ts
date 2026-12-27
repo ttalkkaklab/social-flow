@@ -1646,7 +1646,7 @@ ROUTES.image_plan = async args => text(JSON.stringify(imagePlanSummary(planImage
 ROUTES.image_execute = args => executeImage(args, dispatchImage, undefined, storyboard.verifyShotImageInputs);
 ROUTES.image_status = async args => text(JSON.stringify(await imageStatus(args), null, 2));
 function imageHandoff(plan:ReturnType<typeof planImage>) {
-  if (plan.flow) return 'Google Flow via Ego Lite. '+JSON.stringify({directory:plan.directory,planId:plan.id,...plan.flow});
+  if (plan.flow) return 'Google Flow via Ego Lite. Group independent native plans with flow_session action image_batch (four editors by default). '+JSON.stringify({directory:plan.directory,planId:plan.id,...plan.flow});
   const tier = plan.args.imageSize;
   return 'Use the selected host. For Google Flow use Ego Lite and verify Nano Banana at '+(tier ?? '2K')+
     (tier === '4K' || tier === '8K' ? ' via a native 2K image and the requested upscale' : '')+

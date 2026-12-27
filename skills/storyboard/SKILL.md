@@ -264,7 +264,7 @@ valid decision; this is writing guidance, not a score.
 
 **Production order (user directive, 2026-10-31):** Follow [production order](../_shared/production-workflow.md).
 The story tools enforce story order and cast readiness. Context, camera, image and video
-reviews of the full episode run on request. As soon as a scene has its directed shots, run [compose-blender](../compose-blender/SKILL.md), including for storyboard-only delivery. Once every shot is staged, render the subtitled film and return it with the contact sheets and the board. The [seven steps](../_shared/production-workflow.md#the-seven-steps-of-an-episode-user-directive-2026-12-24) say what comes before and after it. This skill writes the story, each shot's
+reviews of the full episode run on request. As soon as a scene has its directed shots, run [compose-blender](../compose-blender/SKILL.md), including for storyboard-only delivery. Render the Blender staging stills and contact sheets (`clips:"none"`) and return them with the board and review page; render optional previz video (`clips:"all"` / `"moves"`) only when the user explicitly requests it, concurrently per shot in separate sessions on v2 boards. The [seven steps](../_shared/production-workflow.md#the-seven-steps-of-an-episode-user-directive-2026-12-27) say what comes before and after it. This skill writes the story, each shot's
 characters and lines and its icon attributes; [generate-cut-images](../generate-cut-images/SKILL.md)
 and [generate-cut-videos](../generate-cut-videos/SKILL.md) make the images, prompts and
 approved videos.
@@ -300,7 +300,7 @@ This pass is authoring guidance and carries no approval, score or stored-plan re
 First complete project setup and follow [production order](../_shared/production-workflow.md).
 Prepare characters with text (`character_manage`) and images (`character_panel`) → present the scenario → write the story
 (sequences → scenes → shot stories) → set each shot's characters and each character's lines →
-set each shot's icon attributes → build the sets and props in Blender → render the stills and the subtitled film → edit the board from the film → check the real looks of outfits, props and backgrounds → set the scene’s shared axis and lighting before drawing the shot openings with `shot_image`. For `videoPromptScope:"shot"`, direct each shot’s camera, opening positions, action and closing state. A new setup starts a shot. Keep an uninterrupted move and its guides together. Only legacy `scene_or_part` boards use shared opening and ending frames, `videoDirection.durationSeconds` or H3 pacing. Export the bundled review template. Obtain the user's approval with `video_approve` before generating video.
+set each shot's icon attributes → build the sets and props in Blender → render the staging stills and contact sheets (`clips:"none"`) → edit the board from the sheets (render optional previz video only if requested) → check the real looks of outfits, props and backgrounds (including real place panels for every filmed zone) → set the scene’s shared axis and lighting before drawing the shot openings with `shot_image`. For `videoPromptScope:"shot"`, direct each shot’s camera, opening positions, action and closing state. A new setup starts a shot. Keep an uninterrupted move and its guides together. Only legacy `scene_or_part` boards use shared opening and ending frames, `videoDirection.durationSeconds` or H3 pacing. Export the bundled review template. Obtain the user's approval with `video_approve` before generating video.
 Scenario presentation is a progress update, not an approval request. In an interactive
 session, show the premise, characters, causal sequence, ending and selection reason before
 writing the detailed board. For story-led work also state the question the viewer waits on
@@ -311,7 +311,7 @@ which wait for the user's pick ([cliché use](references/cliche-use.md#6-recomme
 in that case wait for their answer. For an unattended run, save the same preview in
 `scenario.md` and include it in the run report. Do not invent a user approval.
 
-Deliver the shared storyboard HTML, the subtitled Blender film and the contact sheets. Keep review movies local. Follow [action references by model](references/action-direction.md#action-references-by-model) for H3 change pictures and dedicated Blender cuboid motion clips on premium routes.
+Deliver the shared storyboard HTML and the Blender contact sheets (plus an optional previz movie only when explicitly requested). Keep review movies local. Follow [action references by model](references/action-direction.md#action-references-by-model) for H3 change pictures and dedicated Blender cuboid motion clips on premium routes.
 Read [storyboard design](references/storyboard-design.md), generate with
 `node "$CLAUDE_PLUGIN_ROOT/skills/storyboard/references/storyboard-html.js" "<episodeDir>/storyboard"`
 after changes. Use `--episode-only` for a single existing episode. Repeat with `--check` to check template and library freshness. Inspect the episode detail from its library link. Storyboard shows directed shots, pictures, dialogue and playback. Keep image and video prompts, including take wording and revisions, in Prompt. Check that a prompt links back to the right shot. Explicit text-only or scenario-only requests stop at that scope.
@@ -405,7 +405,7 @@ story is settled ([cliché use](references/cliche-use.md#3-three-places-in-the-w
 Before the shot images, complete the three sheet categories using
 [asset sheet preparation](references/asset-sheets.md). This includes one-off characters,
 story-relevant props and every background/location, not only recurring assets. Reuse actual
-existing sheets. After the text storyboard, research and register the props and backgrounds and build them in Blender. Draw their photoreal pictures once the owner accepts the Blender film. Search for, save and inspect at least three distinct real images per prop, costume and
+existing sheets. After the text storyboard, research and register the props and backgrounds and build them in Blender. Draw their photoreal pictures once the owner accepts the staged board and contact sheets, before any `shot_image`. Search for, save and inspect at least three distinct real images per prop, costume and
 location **before registration**. If no plugin or host search exists, read the episode's
 `assetSearch` decision and ask once if unresolved. Follow [prop research](references/prop-research.md)
 for consent, sources and visual verification. Read `storyboard_read` at `level:"assets"` to
@@ -413,7 +413,7 @@ review each shot, link visible sheets, track payments and outfit changes and rec
 `visual.assetReview.basis` before generation. Resolve one [whole Blender set](references/whole-location-sets.md) for
 each physical site before staging. Design the complete location from research, including
 areas outside this episode. Inspect the plan, all reverses and close detail in the rendered
-master. Repair weak areas and review again. After the film is accepted, save for each filmed zone the matching
+master. Repair weak areas and review again. Before `shot_image`, save for each filmed zone the matching
 front and reverse panels in `SB_DOC.locations` as `<zone>-front` and `<zone>-back`. Set each shot's
 `shot_icons.backgroundView` from that layout so `shot_image` uses the matching panel;
 follow [asset sheets](references/asset-sheets.md). Missing images are
@@ -571,7 +571,7 @@ action or the next shot. `shot_image` stages the image and the scene writer carr
 When a character leaves a shot later, `shot_characters` keeps their lines
 as `off_screen` and warns, and it warns when the start image shows the old cast; revise them
 with `shot_dialogue` and `shot_image`. The third step, once every shot has its characters, sets what the review's
-icon row shows with `shot_icons` (§4): size, angle, frame plan and optional focus and depth. The incoming generated shot carries its model cue. The outgoing scene carries its edit. Supply a moving setup’s start and landing with `storyboard_shot.guideFrames`. Once a scene has its directed shots, render and inspect its Blender animatic. After the owner has accepted the film and the real looks of outfits, props and backgrounds, make each
+icon row shows with `shot_icons` (§4): size, angle, frame plan and optional focus and depth. The incoming generated shot carries its model cue. The outgoing scene carries its edit. Supply a moving setup’s start and landing with `storyboard_shot.guideFrames`. Once a scene has its directed shots, render and inspect its Blender staging sheet (`clips:"none"`). After the owner has accepted the staged sheets and the real looks of outfits, props and backgrounds, make each
 picture shot's start image with `shot_image` from its characters' sheet panels, place and
 props. Render each required move composition with the one-based `shot_image.guideFrame`. The legacy `first_last` mode has its own endpoint slot. Build and review the whole physical site even for one shot. Use [location assets](references/location-assets.md#sets-for-shared-places-and-their-sheet-panels) to match its zone panels. Each shot image then starts from the
 set's composition guide at the shot's size and angle, with the real place picture as Image 2,
@@ -985,8 +985,8 @@ crosses a drop or recoils on impact. Use the cue, path and ending in the
 ## 6. Validate and deliver the plan honestly
 
 Complete the board's [three-second opening review](references/opening-review.md) once the owner
-has accepted the Blender film and the real looks, and before any shot image, including a direct
-board outside a managed workflow. A storyboard-only delivery ends with the film and reports this
+has accepted the Blender staging sheets and the real looks, and before any shot image, including a direct
+board outside a managed workflow. A storyboard-only delivery ends with the contact sheets and review page (plus a previz movie only if requested) and reports this
 review as pending. Carry the synopsis receipt into
 this stage. Use the remaining rounds of the same five-edit allowance. Report the current
 disposition and the concrete cue behind it.

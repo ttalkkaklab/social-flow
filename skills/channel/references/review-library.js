@@ -359,7 +359,13 @@ function exportChannel(channelDirectory, { check = false, onlyBoard, onlyCharact
     }
     if (!check) for (const file of changed) {
       fs.mkdirSync(path.dirname(file), { recursive: true });
-      fs.writeFileSync(file, outputs.get(file));
+      const tmp = file + '.' + process.pid + '.' + Math.random().toString(16).slice(2, 10) + '.tmp';
+      try {
+        fs.writeFileSync(tmp, outputs.get(file));
+        fs.renameSync(tmp, file);
+      } finally {
+        if (fs.existsSync(tmp)) fs.rmSync(tmp, { force: true });
+      }
     }
     return { checkScope: 'template freshness and media diagnostics; visual identity and framing require inspection', visualReview: 'not_reviewed', changed, warnings, contentWarnings, structuralWarnings, characters: chars.length, episodes: channel.storyboards, novels: novels.length };
   }

@@ -3008,6 +3008,42 @@ describe('images and the video prompt follow the icon attributes', () => {
     reviewCamera(dir);
     assert.throws(()=>shotImageRequest(input),/staged_picture_required/);
   });
+  it('keeps the real place panel right after the Blender guide and refuses when capacity would drop it on wholeSetVersion 1',t=>{
+    const locations=createRequire(import.meta.url)('../../skills/storyboard/references/location-assets.js');
+    const {dir}=pictureBoard();
+    icons(dir);
+    writeStoryScenes(storySceneSchema.parse({ path: dir, shotVideoVersion: 1, scenes: [] }));
+    writeShotIcons({ path: dir, shots: [
+      { id: 's0001', move: { id: 'camera.static', reason: 'Hold on Mina.' } },
+      { id: 's0002', move: { id: 'camera.static', reason: 'Hold on reply.' } },
+    ] });
+    chooseEpisodeImage(dir,{engine:'mlx',model:'flux-2-klein-9b'},'Fixture four-input limit');
+    const guide=join(dir,'places','stage-start.png'),panel=join(dir,'places','living-front.png');
+    execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color=gray:s=36x64','-frames:v','1',guide]);
+    writeFileSync(panel,png);
+    const setManifest=join(dir,'places','location.json');
+    writeFileSync(setManifest,'{}');
+    const mark={path:relative(dir,guide),sha256:readImageMetadata(guide).sha256};
+    const board=readBoard(dir);
+    board.win.STORY.wholeSetVersion=1;
+    board.win.SB_DOC.locations=[{id:'room',name:'방',manifest:relative(dir,setManifest),panels:{'living-front':relative(dir,panel)}}];
+    board.win.SCENES[0].shot.location={id:'room',revision:1,manifest:relative(dir,setManifest),zoneId:'living',stateId:'day',cameraId:'living-front',staging:{camera:[{at:0,position:[0,-3,1.5],target:[0,0,1.2],lensMm:35}],actors:[],props:[],pins:[]}};
+    board.win.SCENES[0].visual.stagingPreview={start:mark,middle:mark,end:mark,fingerprint:'fp1'};
+    board.win.SCENES[0].visual.locationId='room';
+    writeFileSync(board.file,serializeBoard(board.win,board.header));
+    reviewCamera(dir);
+    t.mock.method(locations,'shotFrame',()=>({id:'room',name:'room',revision:1,manifest:relative(dir,setManifest),zoneId:'living',survey:[],
+      camera:{width:36,height:64},blocked:true,fingerprint:'fp1',renderer:'blender',masks:{},people:[],figures:[{id:'mina',turn:0}],entering:[],
+      start:mark,end:mark,prompt:'Room layout.',endPrompt:'Room layout.',warnings:[]}));
+    t.mock.method(locations,'panelMatch',()=>({views:{front:{status:'matched',score:1}}}));
+    // Limit 4: guide + place + face + front fit once Mina's non-rear back panel yields before the place panel.
+    const ok=shotImageRequest({path:dir,id:'s0001',frame:'start',prompt:'Mina waits by the door.'});
+    assert.deepEqual(ok.inputs.slice(0,2),[guide,panel]);
+    assert.equal(ok.inputs.length,4);
+    assert.ok(!ok.inputs.some(file=>file.endsWith('back.png')));
+    // Adding a prop pushes required inputs past 4: wholeSetVersion 1 refuses instead of dropping the place panel.
+    assert.throws(()=>shotImageRequest({path:dir,id:'s0001',frame:'start',props:['key'],prompt:'Mina holds the key.'}),/location_panel_omitted/);
+  });
 });
 
 describe('storyboard_read inspection', () => {
