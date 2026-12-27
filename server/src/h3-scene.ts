@@ -931,7 +931,7 @@ export function composeH3Scene(episode: string, board: Record<string, unknown>, 
   const expected = continuous ? lines.map(line => ({
     ...line, voiceLabel:'{' + line.speaker + '.voice}',
     actingCue:stored ? withoutShotClocks(sceneTurnDirection(line.acting,line.tts),[...spoken]).trim() : undefined
-  })) : lines;
+  })) : lines.map(line => ({...line, inlineCue:stored ? withoutShotClocks(sceneVoiceDirection(line.acting,line.tts)).trim() : undefined}));
   const approvals = [continuous ? composedPrompt : prompt];
   // A prompt saved before 2026-12-25 was approved with the scene's sentences in it.
   if (continuous && keptRules.length) approvals.push(withoutShotClocks(compose([...sceneRules,...withheldRules]), [...spoken]));

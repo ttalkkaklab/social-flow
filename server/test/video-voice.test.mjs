@@ -41,6 +41,8 @@ test('Seedance maps speakers to existing audio order and explicit image ownershi
   const legacy = {...input, prompt:'They exchange a glance. "Hello hero" then "Hello friend".'};
   assert.equal(prepareVideoVoice('seedance_reference',legacy,ctx).args.prompt.split('"Hello hero"').length,2);
   assert.throws(()=>prepareVideoVoice('seedance_reference',{...input,prompt:'"Hello friend" then "Hello hero".'},ctx),/video_dialogue_embedded/);
+  ctx.shot.narration[1].acting={direction:'Speak softly.'};
+  assert.throws(()=>prepareVideoVoice('seedance_reference',legacy,ctx),/scene_dialogue_direction/);
   assert.match(result.args.prompt,/timbre and accent only/);
   assert.equal(result.voiceContinuity.strategy,'reference_voice');
   assert.equal(result.voiceContinuity.review.voiceIdentity,'not_reviewed');

@@ -1,5 +1,7 @@
 import { createRequire } from 'node:module';
 import { checkVoiceoverDirection, nonEnglishOutsideQuotes } from './prompt-language.js';
+import { withoutShotClocks } from './scene-prompt.js';
+import { actingSchema } from './speech-acting.js';
 const load = createRequire(import.meta.url);
 export function referenceDescription(ref) {
     return [ref.purpose, load('../../skills/storyboard/references/render-routing.js').referenceConstraints(ref)].filter(Boolean).join(' ');
@@ -207,10 +209,36 @@ function cameraPredicates(prose) {
     }
     return predicates;
 }
-export function sceneVoiceDirection(acting, spoken, legacy = false, requireEnglish = false, localized = false) {
-    const cues = legacy ? [acting?.vocal || acting?.direction] : [acting?.direction, acting?.vocal];
+// Check the board line itself. Tags, a character's timbre and a visible reaction
+// can all survive compilation even when the director never chose a delivery.
+export const actingRequired = 'shot_acting_required';
+export function actingDirectionIssue(line) {
+    if (!line.tts?.trim())
+        return;
+    const parsed = actingSchema.shape.direction.unwrap().safeParse(object(line.acting).direction);
+    if (!parsed.success || !/[a-z]/i.test(withoutShotClocks(parsed.data)) || nonEnglishOutsideQuotes(parsed.data) ||
+        /["“”„«»「」『』{}]/u.test(parsed.data) || /^(?:tbd|todo|none|null|n\/?a|placeholder|unknown)[.!]?$/i.test(parsed.data) ||
+        parsed.data === line.tts.trim())
+        return actingRequired + ': set acting.direction with shot_dialogue. Describe how to say this line in plain English. Keep the words in tts.';
+}
+export function actingFindings(cards) {
+    return cards.flatMap(card => (card.narration ?? []).flatMap((line, index) => {
+        const issue = actingDirectionIssue(line);
+        if (!issue)
+            return [];
+        const where = [card.id, line.id ?? 'turn ' + (index + 1), line.speaker].filter(Boolean).join(' / ');
+        return [{ level: 'bad', code: actingRequired, where, what: issue }];
+    }));
+}
+export function requireActingDirections(cards) {
+    const issues = actingFindings(cards);
+    if (issues.length)
+        throw new Error(issues[0].what + ' ' + issues.map(f => f.where).join(', '));
+}
+export function sceneVoiceDirection(acting, spoken, requireEnglish = false, localized = false) {
+    const cues = [acting?.direction, acting?.vocal];
     const seen = new Set();
-    return [...cues, ...(acting?.tags || [])].filter((v) => !!v)
+    return [...cues, ...(acting?.tags || [])].filter((v) => typeof v === 'string' && !!v)
         .map(cue => (spoken ? cue.split(spoken).join('the authored line') : cue).trim())
         .filter(cue => {
         const key = cue.toLowerCase().replace(/[.!?\s]+$/, '');
@@ -228,8 +256,8 @@ export function sceneVoiceDirection(acting, spoken, legacy = false, requireEngli
 // A speaker can return later in the same take. Put their gesture and pauses
 // beside this occurrence of the line, including on a localized board.
 export function sceneTurnDirection(acting, spoken, localized = false) {
-    const voice = sceneVoiceDirection(acting, spoken, false, true, localized);
-    const visual = sceneVoiceDirection({ direction: acting?.visual }, spoken, false, true, localized);
+    const voice = sceneVoiceDirection(acting, spoken, true, localized);
+    const visual = sceneVoiceDirection({ direction: acting?.visual }, spoken, true, localized);
     return [acting?.leadInSeconds && 'Pause before speaking.', visual && visual !== voice && visual, voice,
         acting?.tailOutSeconds && 'Let the reaction play after the line.'].filter(Boolean).join(' ');
 }
@@ -750,7 +778,7 @@ export function compileVideoPrompt(shot, source, names = {}, options = {}) {
     const plain = (value) => text(value).replace(/[.\s]+$/, '').toLowerCase();
     const actionInBeat = performance.performance.some(event => event.kind === 'action' && plain(event.videoDirection || event.text) === plain(source.action));
     // Each sentence carries the step at which a prompt over the adapter's limit lets it go: 1 the design notes and
-    // visible states, 2 the beats' acting fields (brief beats), 3 the expressions. 0 never goes — the camera move
+    // visible states, 2 optional acting fields (brief beats), 3 the expressions. 0 never goes — the camera move
     // and its closing frame stay, since a prompt rewritten by hand to fit lost exactly those (mochi_bo, 2026-11-20).
     const attributes = options.sceneAttributes ?? resolvedDirection({}, [shot]).shots[0];
     const shared = Object.entries(attributes).filter(([key]) => !['camera', 'soundPerspective', 'continuityChange'].includes(key)).map(([key, row]) => attributeWords(key, row));
@@ -775,7 +803,7 @@ export function compileVideoPrompt(shot, source, names = {}, options = {}) {
         sentence(`Audio: ${source.sound ? source.sound + (/\b(music|soundtrack|score|bgm|melody|orchestral|song)\b/i.test(source.sound) ? '' : ', no music') : 'no music'}`),
         acting.VIDEO_TEXT_POLICY,
     ].filter(Boolean);
-    const limit = options.maxCharacters, dropped = ['design notes and visible states', 'acting fields of the beats', 'expressions'];
+    const limit = options.maxCharacters, dropped = ['design notes and visible states', 'optional acting fields of the beats', 'expressions'];
     let step = 0, prompt = parts(0).join(' ');
     while (limit && prompt.length > limit && step < dropped.length)
         prompt = parts(++step).join(' ');

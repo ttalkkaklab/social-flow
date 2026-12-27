@@ -33,6 +33,12 @@ Read `prompt_read` and the validated `storyboard_read`. Match `videoPromptScope`
 - `shot` (versions 1 and 2) lists each unpaired generated shot in `videoPrompts`. Applied [H3 camera pairs](../generate-cut-videos/SKILL.md#paired-camera-setups) appear in `prompt_read.cameraGroups` instead. The planner compiles both cards under one `part`. Keep their individual prompt fields empty. A request for a scene selects the shots in it. Copy each row’s `sceneNo` and `part` into `prompt_write`, including the first shot. For example, `videoPrompts:[{sceneNo:3,part:"s0012",prompt:"…"}]` updates only that shot. Keep the scene free of generation prompts and parts.
 - `scene_or_part` applies to existing boards without `shotVideoVersion`. Keep one draft for each saved call. Omit `part` for the opening or part A and copy its letter for B onward. Keep each setup in its own numbered paragraph, including consecutive shots with the same hold.
 
+Read `prompt_read.videoPrompts[].turns` in order. Return a `cueIssue` to the director for
+a line edit with `shot_dialogue`. After acting changes, refresh the camera review and read
+the board again. Put each `cue` unchanged on its own line immediately above the corresponding
+`{id.voice}` speaker line, even when a speaker returns. Keep the cue outside the quoted words.
+Flow compiles each delivery into its numbered row. Check the final prompt against the turns.
+
 Use `sceneCameraRanges` to locate the scene and its inclusive storyboard shot numbers in Camera direction. Match the call to `videoCameraPlans` for the shot IDs, holds, cues, paths and landings. Fix any `cameraPromptIssue`. On save, `prompt_write` places a marked camera line in each directed paragraph. Read it back with the action and dialogue.
 
 If `prompt_write` refuses a draft with `scene_camera_speech` and names words the viewer reads on an object, have the director list them in `shot_prompt.visibleText`. Then save the `promptTemplate` that `video_plan` returns, unchanged.

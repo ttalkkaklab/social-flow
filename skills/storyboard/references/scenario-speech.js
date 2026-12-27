@@ -119,7 +119,7 @@ function boardDelivery(line) {
   return parts.length ? [...new Set(parts)].join(' / ') : null;
 }
 
-// Find the writer's delivery notes whose board lines give the voice nothing to play,
+// Find the writer's delivery notes where any matched line lacks its direction,
 // and pair each noted event with its matched board lines (or an empty list when a
 // required line is missing on the board) so directors and reviewers can verify that
 // the intended tone survived. Split and repeated lines stay visible.
@@ -128,7 +128,6 @@ function openDelivery(beats, board) {
   const found = align(beats, board);
   const noted = found?.expected.filter(row => deliveryNotes(row.source).length);
   if (!noted?.length) return null;
-  const voiced = line => boardDelivery(line) !== null;
   const signature = row => (row.speaker || '') + '\0' + speechWords(row.text).join(' ');
   const counts = new Map();
   for (const row of found.expected) {
@@ -153,8 +152,10 @@ function openDelivery(beats, board) {
     }
     if (!lines.length) continue;
     matched++;
-    if (!lines.some(line => voiced(line.source)))
-      open.push({shot:lines[0].shotId, line:lines[0].source.id, ...(row.source.key ? {key:row.source.key} : {}), speaker:row.speaker, note:sourceNotes[0]});
+    // Count a split event once and point the director to its first undirected line.
+    const missing = lines.find(({source}) => typeof source.acting?.direction !== 'string' || !source.acting.direction.trim());
+    if (missing)
+      open.push({shot:missing.shotId, line:missing.source.id, ...(row.source.key ? {key:row.source.key} : {}), speaker:row.speaker, note:sourceNotes[0]});
   }
   return {noted:matched, open, pairs};
 }

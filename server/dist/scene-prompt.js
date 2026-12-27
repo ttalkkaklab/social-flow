@@ -378,6 +378,13 @@ export function assertSceneDialogue(template, expected, cast, composed, nativeDi
     };
     const approvedDirections = new Set(original.filter(span => !span.quoted)
         .flatMap(span => splitSentences(span.text)).map(unlabel));
+    // FastH3 embeds the direction in a subject binding. An author can also
+    // put those exact words on a separate line before the same turn.
+    for (const { inlineCue } of expected) {
+        if (inlineCue)
+            for (const sentence of splitSentences(inlineCue))
+                approvedDirections.add(sentence.trim());
+    }
     // A draft written before shots were numbered keeps the sentence the planner then wrote between them.
     if (numbered)
         approvedDirections.add('Then cut directly');
@@ -443,6 +450,8 @@ export function assertSceneDialogue(template, expected, cast, composed, nativeDi
         // turn, so a direction for a previous speaker cannot satisfy this line.
         if (line.actingCue)
             checkDeliveryCue(betweenTurns, line.actingCue, index, line.speaker);
+        if (line.inlineCue && !stageText(betweenTurns, []).includes(line.inlineCue))
+            throw new Error('scene_dialogue_direction: restore the delivery for turn ' + index + ' (' + line.speaker + ') before its quote');
         const previous = expected[index - 2];
         if (!modelPacedTurns && previous?.speaker && line.speaker && previous.speaker !== line.speaker &&
             !hasShotBoundary(betweenTurns, numbered && orderedShotLabels))

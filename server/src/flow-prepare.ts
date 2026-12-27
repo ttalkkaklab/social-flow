@@ -11,7 +11,7 @@ import { actionDraftIssue, checkContinuousPrompt, checkOrderedStates, checkShotR
 import { nativeVoiceLabel, quotedSegments } from './prompt-language.js';
 import { promptSpans, withoutShotClocks } from './scene-prompt.js';
 import {readyIntent} from './viewer-intent.js';
-import { checkBearing, attributeWords, withOpeningSoundCues, shotVisualDirection, shotVisualParts, resolvedDirection, sceneShotNotes, sceneTurnDirection } from './video-prompt.js';
+import { actingFindings, actingRequired, checkBearing, attributeWords, withOpeningSoundCues, shotVisualDirection, shotVisualParts, resolvedDirection, sceneShotNotes, sceneTurnDirection } from './video-prompt.js';
 import { pictureInputs } from './video-registry.js';
 import type { VideoState } from './video-state.js';
 
@@ -272,7 +272,7 @@ function previewPrompt(card:Shot, scene:Scene, template:string, plan:CameraPlan|
   return {template,nodes,rendered,...(!previousPrompt && card.shot?.coverage?.referenceUse==='continuity'?{continuityOnly:true}:{})};
 }
 
-export function prepareFlow(args:unknown, localBlocking=false, legacy=false, replayTiming=false, previousCast=false, previousPrompt=legacy || replayTiming || previousCast, replay=false, preloaded?:{win:Board; sha256:string; previousAssets?:boolean; previousDepth?:boolean; previousFraming?:boolean; files?:ReturnType<typeof localSources>; binding?:{project:string;account:string}}, skipCameraReview=replay) {
+export function prepareFlow(args:unknown, localBlocking=false, legacy=false, replayTiming=false, previousCast=false, previousPrompt=legacy || replayTiming || previousCast, replay=false, preloaded?:{win:Board; sha256:string; recovering?:boolean; previousAssets?:boolean; previousDepth?:boolean; previousFraming?:boolean; files?:ReturnType<typeof localSources>; binding?:{project:string;account:string}}, skipCameraReview=replay) {
   const query = inspect.parse(args);
   const files = preloaded?.files ?? localSources(query.episode);
   const file = join(files.directory,'scenes.js');
@@ -328,6 +328,7 @@ export function prepareFlow(args:unknown, localBlocking=false, legacy=false, rep
       const originals = members.filter(c=>shotIds.includes(c.id!));
       if (!previousPrompt && originals.some(c=>video.isGeneratedShot(scene,c) && !readyIntent(c,scene)))
         blockers.add('viewer_intent_required');
+      if (!historical && !preloaded?.recovering && actingFindings(originals).length) blockers.add(actingRequired);
       const base = {sceneNo:scene.no,part,takeKey:parts.takeKey(scene.no,part) as string,shotIds,
         sourceIds:originals.flatMap(c=>shotComposition().sourceIds(c)),beatKeys:originals.flatMap(c=>shotComposition().keys(c))};
       if (grouping?.groups.some(g=>g.key===part)) blockers.add('h3_group_unsupported');

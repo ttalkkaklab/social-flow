@@ -24,7 +24,7 @@ import { assertShotOutputOrigin, imageCall, imageContext } from './image-routing
 import { nonEnglishOutsideQuotes } from './prompt-language.js';
 import { speakerBindingSchema } from './video-voice.js';
 import {imageActing, imageMarkBasis, imageDirectionSchema, imageProjection, isOpening, openingMark, placementWords} from './shot-image-direction.js';
-import { bearingWords, bindDraftCamera, microSetup, resolvedDirection, expressionWords, type ShotCameraSetup } from './video-prompt.js';
+import { actingFindings, bearingWords, bindDraftCamera, microSetup, requireActingDirections, resolvedDirection, expressionWords, type ShotCameraSetup } from './video-prompt.js';
 import { microCameraWording } from './scene-prompt-profile.js';
 import { microGuide } from './camera-guide.js';
 import { hookFactorsContract, hookFactorsSchema, openingWitnessSchema, placedJoinAudio, readOpeningReviewSummary, type HookPractice } from './opening-review.js';
@@ -924,6 +924,12 @@ export function promptHolder(before:Board, after:Board, sceneNo:number, part?:st
   const previous = before.STRUCTURE?.scenes?.find(row => row.no === sceneNo);
   const holder = part && part !== 'A' ? scene.parts?.[part.charCodeAt(0)-66] : scene;
   return {scene, cards, holder, prior:holder && 'from' in holder ? previous?.parts?.find(p => p.from === holder.from) : previous};
+}
+
+/** Validate only the requested call. A legacy scene can hold several independent parts. */
+export function bindAuthoredPrompt(scene:Scene, cards:Shot[], plan:CameraPart, prompt:string) {
+  requireActingDirections(scene.parts?.length ? cards.filter(c=>plan.shots.some(s=>s.shotId===c.id)) : cards);
+  return bindScenePrompt(scene,cards,plan,prompt);
 }
 
 export function bindScenePrompt(scene:Scene, cards:Shot[], plan:CameraPart, prompt:string, legacyPace=false, localized=false, compilerFrame?:string) {
@@ -2701,7 +2707,7 @@ export function applyStoryboard(args: StoryboardApplyArgs, opts: { actionScene?:
       if (!promptScenes.includes(plan.sceneNo)) continue;
       const {scene, cards, holder, prior} = promptHolder(win, next, plan.sceneNo, plan.part);
       if (holder?.videoDirection?.prompt && holder.videoDirection.prompt !== prior?.videoDirection?.prompt)
-        holder.videoDirection.prompt = bindScenePrompt(scene,cards,plan,holder.videoDirection.prompt);
+        holder.videoDirection.prompt = bindAuthoredPrompt(scene,cards,plan,holder.videoDirection.prompt);
     }
   }
   if (shotComposition().composed(next)) {
@@ -4013,7 +4019,7 @@ export const shotDialogueSchema = z.object({
       tts: nonEmpty.describe('The spoken line, in the video\'s language'),
       sub: z.string().optional().describe('The written notation when it differs from tts'),
       voiceoverKind: z.literal('inner_thought').nullable().optional().describe('Private thought in this character’s voice; null clears the designation'),
-      acting: actingSchema.nullable().optional().describe('How this line is spoken. Omit to keep it, null clears it, an object replaces it.'),
+      acting: actingSchema.optional().describe('Give each line an English direction. Omit acting only to reuse a valid direction by line ID.'),
       delivery: z.enum(['voiceover', 'on_screen', 'off_screen']).optional()
         .describe('Default: on_screen for one of the shot\'s characters, voiceover for anyone else'),
     }).strict()).describe('Every line of the shot in spoken order; [] makes it silent'),
@@ -4248,13 +4254,12 @@ export function writeShotDialogue(args: z.infer<typeof shotDialogueSchema>): App
       used.add(lineId);
       // A line revised by its id keeps its acting and audio binding; a changed text makes that audio stale.
       const updated: DialogueLine = { ...previous, id: lineId, speaker: line.speaker, delivery, tts: line.tts, sub: line.sub };
-      if (line.acting === null) delete updated.acting;
-      else if (line.acting) updated.acting = line.acting;
+      if (line.acting !== undefined) updated.acting = line.acting;
       else if (previous?.acting && (previous.speaker !== line.speaker || previous.tts !== line.tts || (!!previous.delivery && previous.delivery !== delivery) ||
           (previous.voiceoverKind ?? null) !== (kind ?? null) ||
           // A shot with its own performance rows keeps the listener there, so a stored line may carry none.
           (line.to !== undefined && previous.to !== undefined && previous.to !== line.to)))
-        notes.push({level:'warn',where:lineId,what:'This line changed and kept its earlier acting. Send its acting again, or null to clear it.'});
+        notes.push({level:'warn',where:lineId,what:'This line changed and kept its earlier acting. Check that the delivery still fits the new line.'});
       if (line.to && !['self','audience','unidentified'].includes(line.to)) {
         if (!known.ids.has(line.to)) throw new Error('cast_unknown: listener ' + line.to + ' is not in the episode cast');
         if (delivery === 'voiceover') throw new Error('shot_dialogue: a voiceover cannot address an in-world listener');
@@ -4286,8 +4291,13 @@ export function writeShotDialogue(args: z.infer<typeof shotDialogueSchema>): App
     shots[index] = { ...shots[index], narration: next, ...(performance !== undefined ? {performance} : {}) };
     notes.push(...promptNotes(shots[index]));
   }
-  const result = writeOutline(args.path, sha256, win, st, shots);
   const written = new Set(args.shots.map(shot => shot.id));
+  // Resolve stable IDs first, then reject the entire batch before any guarded write.
+  const issues = actingFindings(shots.filter(shot => shot.id && written.has(shot.id)));
+  const result:ApplyResult = issues.length ? {
+    file:scenesPath(args.path), written:false, created:false, approvalDropped:false,
+    shots:shots.length, scenes:st.scenes.length, sequences:st.sequences.length, synced:0, findings:issues,
+  } : writeOutline(args.path, sha256, win, st, shots);
   const delivery = scenarioDelivery(result.file, {...win, SCENES:shots});
   const deliveryNotes = delivery.open.filter(note => written.has(note.shot));
   return { ...result, findings: [...result.findings, ...notes], ...(delivery.noted ? {delivery:{noted:delivery.noted, open:delivery.open.length}} : {}),
@@ -6415,8 +6425,8 @@ export function renderApply(r: ApplyResult): string {
   if (r.shotVideoRaise) lines.push(...renderShotVideoRaise(r.shotVideoRaise));
   if (r.lighting?.length) lines.push('Lighting source by shot:', ...r.lighting.map(line => '  ' + line));
   if (r.board?.length && !refused) lines.push('Board as written — counts, not targets (storyboard_read level "direction" lists every shot):', ...r.board.map((line) => '  ' + line));
-  if (r.delivery) lines.push('Scenario delivery notes carried on the board: ' + (r.delivery.noted - r.delivery.open) + ' of ' + r.delivery.noted + '.');
-  if (r.deliveryNotes?.length) lines.push('Delivery notes the scenario gives these lines and the board does not carry yet (information; set acting.direction in English):',
+  if (r.delivery && r.written) lines.push('Scenario delivery notes carried on the board: ' + (r.delivery.noted - r.delivery.open) + ' of ' + r.delivery.noted + '.');
+  if (r.deliveryNotes?.length) lines.push('Use these scenario notes for the English acting.direction on each line.',
     ...r.deliveryNotes.map(n => '  ' + n.shot + ' ' + (n.line ?? '') + ' · ' + (n.speaker ?? '') + ' · ' + n.note));
   const rest = refused ? r.findings.filter(f => f.level !== 'bad') : r.findings;
   if (rest.length || !refused) lines.push('Findings:', renderFindings(rest));

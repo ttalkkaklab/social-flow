@@ -153,6 +153,7 @@ test('keep voice-only thoughts, distinguish owners sharing bytes and reject esca
   assert.equal(unit.inputs[2].alias,unit.inputs[3].alias);
   assert.ok(unit.blockers.includes('pinned_voice_unsupported'));
   assert.equal(unit.turns[0].kind,'inner_thought');
+  assert.ok(unit.blockers.includes('shot_acting_required'));
   assert.equal(unit.prompt.nodes.find(n=>n.kind==='line').turnId,'thought');
   shot.videoDirection.prompt += ' "Keep it."';
   assert.ok(run().blockers.includes('turn_order_mismatch'));

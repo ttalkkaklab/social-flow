@@ -1134,7 +1134,8 @@ The review renders lines in order with the speaker's profile image, name and del
 beside a speech bubble. A shot without lines displays “No dialogue”; it does not acquire a
 narrator automatically. See [shot speech](../../produce/references/shot-speech.md).
 
-Alongside the supported `direction` and `tags`, optional per-line `acting` contains `context`, `intent`, `emotion`, `vocal` and `visual`
+Each spoken line requires `acting.direction` in plain English (up to 500 characters).
+Optional fields in `acting` include `tags` and `context`, `intent`, `emotion`, `vocal` and `visual`
 strings (at most 1,000 characters each), plus `leadInSeconds` and `tailOutSeconds`
 (finite numbers from 0 to 5, default zero). These describe this line's situation,
 purpose, emotion, audible delivery, visible action and reaction time. They do not

@@ -117,7 +117,7 @@ function singleSpeakerScene(f, seconds, trackSeconds = seconds) {
  const audio = path.join(dir, 'dialogue.wav');
  execFileSync('ffmpeg', ['-y','-v','error','-f','lavfi','-i','sine=duration='+trackSeconds,'-ar','48000',audio]);
  const shot = f.board.SCENES[0];
- Object.assign(shot, {duration:seconds, narration:[{id:'line',speaker:'hero',delivery:'on_screen',tts:'Hello'}]});
+ Object.assign(shot, {duration:seconds, narration:[{id:'line',speaker:'hero',acting:{direction:'Warmly.'},delivery:'on_screen',tts:'Hello'}]});
  f.board.STRUCTURE.scenes[0] = {no:1,speakers:['hero'],frames:{start:'opening.png'},videoDirection:{
    emotion:'Relief.',openingPositions:[{character:'hero',images:[],position:'By the desk.'}],audio:{path:'dialogue.wav',cues:[]}}};
  f.board.SB_DOC = {characters:[{id:'hero',name:'Hero',tts:{engine:'gemini',voiceId:'Kore',language:'en',speed:1}}]};
@@ -141,7 +141,7 @@ async function pinnedSpeakerScene(t, operation, ids = ['hero','guest'], video = 
    openingPositions:actors.map((a,i)=>({character:a.id,images:[i+1],position:i?'By the left door.':'By the right lamp.'}))}}]};
  f.board.SCENES = actors.map((actor,i) => ({id:'s'+(i+1),scene:1,duration:(frames[i] ?? 56)/24,shot:{size:'ms',angle:'eye'},
    visual:{action:i?'The guest looks up.':'The host greets the visitor.'},
-   narration:[{id:'line-'+i,speaker:actor.id,delivery:'on_screen',tts:['You came.','I stayed.','Wait for me.'][i]}]}));
+   narration:[{id:'line-'+i,speaker:actor.id,delivery:'on_screen',acting:{direction:i?'Flatly.':'Softly.'},tts:['You came.','I stayed.','Wait for me.'][i]}]}));
  if (video.model==='minimax-h3') f.board.STRUCTURE.scenes[0].videoDirection.referenceContinuity={
    opening:'The host stands to the right of the door.',bridge:'The visitor comes through the same door.',
    closing:'Both stand beside the doorway.',groups:[{throughCard:ids.length,action:'The visitor returns.'}]};
@@ -332,7 +332,7 @@ test('budget gates before dispatch and includes prior successful reservations',a
 test('off-screen-only Seedance dialogue keeps the supplied voice outside the picture', t => {
  const f=fixture(t,{...selection,operation:'reference'}), shot=f.board.SCENES[0];
  f.board.SB_DOC={characters:[{id:'hero',tts:{language:'en',voiceId:'Kore'}}]};
- Object.assign(shot,{duration:5,narration:[{speaker:'hero',delivery:'off_screen',tts:'Wait for me.'}]});
+ Object.assign(shot,{duration:5,narration:[{speaker:'hero',acting:{direction:'Call out.'},delivery:'off_screen',tts:'Wait for me.'}]});
  f.board.STRUCTURE.scenes[0]={no:1,speakers:['hero'],frames:{start:'opening.png'},
    videoDirection:{openingPositions:[],emotion:'The listener hesitates.'}};
  f.save();
@@ -476,6 +476,7 @@ test('a three-shot GenAI scene is one scene-mode request carrying the prompt its
  const authored = planVideo({...input,requestId:'authored',prompt:composed.promptTemplate.replace(sentence,'').trim()},false);
  assert.ok(!authored.args.prompt.includes(sentence) && authored.args.prompt.includes('{guest.voice}'));
  assert.equal(numbered(authored),authored.sceneRequest.prompt);
+ assert.throws(()=>planVideo({...input,requestId:'missing-cue',prompt:composed.promptTemplate.replace('Flatly.','')},false),/scene_dialogue_direction/);
  assert.throws(()=>planVideo({...input,requestId:'reworded',prompt:composed.promptTemplate.replace('You came.','You made it.')},false),/scene_dialogue_mismatch/);
 });
 
@@ -852,7 +853,7 @@ test('a GenAI reference project plans silent and thought shots as scenes on thei
  shot.visual.video.promptSource={action:'The character notices the open door.'};
  f.board.SB_DOC={characters:[{id:'hero',tts:{engine:'gemini',voiceId:'Kore',language:'ko',speed:1}}]};
  const plan=(generateAudio)=>planVideo({episode:f.episode,sceneNo:1,requestId:'thought',args:{duration:5,reserveUsd:0.25,generateAudio}},false);
- for(const narration of [[],[{id:'l1',speaker:'hero',delivery:'voiceover',tts:'A secret thought.'}]]) {
+ for(const narration of [[],[{id:'l1',speaker:'hero',acting:{direction:'Quietly.'},delivery:'voiceover',tts:'A secret thought.'}]]) {
   shot.narration=narration;
   shot.performance=narration.length ? undefined : [{kind:'action',character:'hero',text:'Glances toward the open door.',durationSeconds:1}];
   f.save();
@@ -894,9 +895,9 @@ test('a GenAI reference project plans silent and thought shots as scenes on thei
  shot.visual.video.promptSource.sound='Silent; narration is supplied separately.';
  f.save();
  assert.equal(plan().args.generateAudio,false);
- shot.narration=[{id:'l1',speaker:'hero',delivery:'on_screen',tts:'Hello'},{id:'l2',speaker:'friend',delivery:'on_screen',tts:'Hi'}];f.save();
+ shot.narration=[{id:'l1',speaker:'hero',acting:{direction:'Brightly.'},delivery:'on_screen',tts:'Hello'},{id:'l2',speaker:'friend',acting:{direction:'Brightly.'},delivery:'on_screen',tts:'Hi'}];f.save();
  assert.throws(plan,/shot_multiple_speakers/);
- shot.narration[1]={id:'l2',speaker:'hero',delivery:'voiceover',tts:'A thought'};f.save();
+ shot.narration[1]={id:'l2',speaker:'hero',acting:{direction:'Softly.'},delivery:'voiceover',tts:'A thought'};f.save();
  assert.throws(plan,/msr_speech_route|scene_video_mixed_delivery/);
 });
 
@@ -1124,7 +1125,7 @@ async function departureStory(t) {
  scene.pictureBeats=poses.map((opening,i)=>({key:'b'+i,opening,summary:opening,setupId:'hall',
    ...(i<3?{sourceSpeech:{sentenceId:'line-'+i,source:words[i],text:words[i],start:0,end:words[i].length}}:{})}));
  const card={id:'s0001',type:'points',scene:1,duration:8,edit:{in:0,out:8},
-   narration:words.map((tts,i)=>({id:'line-'+i,tts,speaker:cast[i%2],delivery:'on_screen'})),
+   narration:words.map((tts,i)=>({id:'line-'+i,tts,speaker:cast[i%2],delivery:'on_screen',acting:{direction:['Hurry.','Flatly.','Softly.'][i]}})),
    boundaryBefore:{kind:'scene_start',reason:'Watch the departure.'},
    shot:{size:'ms',angle:'eye',depth:{mode:'shallow',focus:'both friends at the door'},cameraWork:{technique:'camera.static',reason:'Keep both friends visible.'},
      videoDesign:{action:'The friends leave the room.'}},
@@ -1442,6 +1443,12 @@ test('v2 rehearsed speech controls preview, planning, stale approval and the 14 
 
 test('a saved v2 H3 prompt keeps the current acting cue on its own turn', async t=>{
  const {card,make,f}=await departureStory(t);
+ const original=card.narration[1].acting;
+ delete card.narration[1].acting;
+ f.save();
+ await assert.rejects(make('missing'),/shot_acting_required.*s0001.*line-1.*guest/);
+ card.narration[1].acting=original;
+ f.save();
  const initial=await make('initial');
  card.videoDirection={prompt:initial.promptTemplate};
  card.narration[1].acting={direction:'Whisper.'};
@@ -1584,7 +1591,7 @@ test('a v2 production copy follows the original moments, speakers and delivered 
  line.acting={direction:'Whisper.'};
  f.save();
  await assert.rejects(copy.plan('acting'),/scene_split_required/);
- delete line.acting;
+ line.acting={direction:'Flatly.'};
  let calls=0;
  const submit=async()=>{calls++;return result;};
  line.spokenSeconds=2.75;
@@ -2474,7 +2481,7 @@ function addPhoneReply(f, card, opening='opening.png') {
   card.duration ??= 5;
   f.board.SCENES.push({id:'reply',scene:1,duration:1,referenceImage:opening,
     shot:{size:'ms',angle:'eye'},visual:{action:'The visitor listens.'},
-    narration:[{id:'reply',speaker:'caller',delivery:'off_screen',tts:'Yes.'}]});
+    narration:[{id:'reply',speaker:'caller',acting:{direction:'Quickly.'},delivery:'off_screen',tts:'Yes.'}]});
   card.duration -= 1;
   card.shot ??= {size:'ms',angle:'eye'};
   card.visual.frames={mode:'reference',start:opening};
@@ -2489,7 +2496,7 @@ test('hosted reference video binds one or two voices and ends its image list wit
  png('face.png','32x32');png('place.png','64x36');png('start.png','64x36');
  execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','sine=d=3',path.join(f.episode,'hero.wav')]);
  f.board.SB_DOC={characters:[{id:'hero',name:'Hero',tts:{engine:'gemini',voiceId:'Kore',language:'en'},voiceReference:{path:'../hero.wav',imagePaths:['../face.png']}}]};
- f.board.SCENES[0]={id:'s1',narration:[{id:'l1',speaker:'hero',delivery:'on_screen',tts:'Hello there'}],visual:{frames:{mode:'reference',start:'../start.png'},
+ f.board.SCENES[0]={id:'s1',narration:[{id:'l1',speaker:'hero',acting:{direction:'Warmly.'},delivery:'on_screen',tts:'Hello there'}],visual:{frames:{mode:'reference',start:'../start.png'},
   references:[{id:'hero-face',path:'../face.png',role:'character',use:'both',purpose:'Hero face'},{id:'street',path:'../place.png',role:'background',scope:'scene',use:'both',purpose:'the street'}],video:{prompt:'Hero greets the viewer.'}}};
  f.board.SCENES[1]={id:'s2',visual:{frames:{mode:'first',start:'../start.png'},references:[],video:{prompt:'Hero walks on.'}}};const hero=f.board.SB_DOC.characters[0];
  Object.assign(hero.voiceReference,{tts:hero.tts,sha256:digest(fs.readFileSync(path.join(f.episode,'hero.wav')))});
@@ -2550,7 +2557,7 @@ test('a GenAI scene names each shot missing its direction and preserves ordered 
   shot.scene=1; shot.duration=4+i; shot.visual.frames={mode:'first',start:'opening.png'};
   shot.visual.character=[positions[i].character];
   shot.visual.references=[{id:'p'+i,path:positions[i].character+'.png',use:'both',role:'character',purpose:'Face and clothing.'}];
-  shot.narration=[{id:'l'+i,speaker:positions[1-i].character,tts:words[i],delivery:'on_screen',acting:{direction:'Walk over to the witness.',vocal:'Whisper the answer.'}}];
+  shot.narration=[{id:'l'+i,speaker:positions[1-i].character,tts:words[i],delivery:'on_screen',acting:{direction:i?'Speak hesitantly.':'Stress the question.',vocal:i?'Whisper the answer.':'Keep it low.'}}];
  }
  f.save();
  const input={episode:f.episode,sceneNo:1,requestId:'whole-scene',args:{reserveUsd:0.1}};
@@ -2597,7 +2604,8 @@ test('a GenAI scene names each shot missing its direction and preserves ordered 
  assert.ok(sent.startsWith('Opening frame'));
  assert.match(sent,/heir \(Image 1, Audio 1\): "왜 그랬어요\?"[\s\S]+heir \(Image 1, Audio 1\): "제가 찢었습니다\."/);
  assert.equal(sent.split(words[0]).length,2);
- assert.match(sent,/Whisper the answer/);
+ assert.match(sent,/Stress the question\. Keep it low\. heir .*왜 그랬어요\?/);
+ assert.match(sent,/Speak hesitantly\. Whisper the answer\. heir .*제가 찢었습니다\./);
  assert.doesNotMatch(sent,/hard cut|camera holds|tripod|gets to his feet|walk over/i);
  assert.throws(()=>planVideo({...input,shotId:'s1'}),/shotId/);
  assert.throws(()=>planVideo({...input,args:{duration:3}}),/video_duration_short/);
@@ -2747,7 +2755,7 @@ test('Veo keeps off-screen voices external, honors native dialogue authorization
   f.board.STRUCTURE = {scenes:[scene]};
   const card=f.board.SCENES[0]; f.board.SCENES=[card];
   card.duration=4; card.shot={size:'ms',angle:'eye'}; card.visual.action='The listener looks up.';
-  card.narration=[{speaker:'guest',delivery:'off_screen',tts:'Come in.'}];
+  card.narration=[{speaker:'guest',acting:{direction:'Gently.'},delivery:'off_screen',tts:'Come in.'}];
   const plan=()=>planVideo({episode:f.episode,sceneNo:1,requestId:'phone'});
   f.save();
   const accepted=plan();
@@ -2815,7 +2823,7 @@ test('Google Cloud Veo uses saved settings, model-specific budgets, voice policy
   assert.equal(plan.quote.reserveUsd, 0.8);
   assert.throws(() => f.plan('quiet', { generateAudio: false }), /scene_prompt_mismatch/);
   assert.equal(planVideo({episode:f.episode,sceneNo:1,requestId:'estimate',args:{durationSeconds:8,generateAudio:false}},false).quote.reserveUsd,0.64);
-  f.board.SCENES[0].narration = [{ speaker:'hero', delivery:'on_screen', tts:'Hello' }];
+  f.board.SCENES[0].narration = [{ speaker:'hero', acting:{direction:'Warmly.'},delivery:'on_screen', tts:'Hello' }];
   f.save();
   assert.throws(() => f.plan('spoken'), /scene_speech_route|Unsupported Veo operation/);
   delete f.board.SCENES[0].narration;
@@ -3048,7 +3056,7 @@ test('a workshop and a voice cannot buy an on-screen principal for either legacy
   const f = fixture(t, selection, {maxAttempts:1});
   const shot = f.board.SCENES[0], character = 'han-seoyun';
   Object.assign(shot,{id:'s0001',scene:1,duration:5,shot:{size:'fs',angle:'eye'},
-    narration:[{speaker:character,delivery:'on_screen',tts:'Come in.'}],
+    narration:[{speaker:character,acting:{direction:'Warmly.'},delivery:'on_screen',tts:'Come in.'}],
     visual:{character:[character],camera:{movement:'static'},video:{realFaceInput:false,prompt:'Use Image 1 for the workshop. She speaks to the lens.'}}});
   f.board.STRUCTURE={scenes:[{no:1,videoDirection:{openingPositions:[{character,images:[],position:'In the center.'}],emotion:'A warm welcome.'}}]};
   f.board.SB_DOC={characters:[{id:character}]};
@@ -3070,8 +3078,8 @@ test('a workshop and a voice cannot buy an on-screen principal for either legacy
   const {render,read}=require('../../skills/storyboard/references/video-production.js');
   assert.match(render(read(path.join(f.episode,'storyboard')),null,'en',1),/han-seoyun.*face/);
   // A second principal's appearance is evaluated on their own scene interval.
-  const later={...shot,id:'s0002',visual:{character:'later-actor'},narration:[{speaker:'later-actor',delivery:'on_screen',tts:'Wait.'}]};
-  delete shot.visual.character; shot.narration=[{speaker:character,delivery:'on_screen',tts:'Come in.'}];
+  const later={...shot,id:'s0002',visual:{character:'later-actor'},narration:[{speaker:'later-actor',acting:{direction:'Quickly.'},delivery:'on_screen',tts:'Wait.'}]};
+  delete shot.visual.character; shot.narration=[{speaker:character,acting:{direction:'Warmly.'},delivery:'on_screen',tts:'Come in.'}];
   fs.writeFileSync(path.join(f.episode,'storyboard/cast.json'),JSON.stringify({characters:{[character]:{}}}));
   for (const [view,role] of [
     [{mode:'front',subjectId:character},'face'],
@@ -3095,7 +3103,7 @@ test('a workshop and a voice cannot buy an on-screen principal for either legacy
   shot.visual={frames:{mode:'first',start:'opening.png'},video:{prompt:'A still workshop.'}};
   f.save();
   const historical=planVideo({episode:f.episode,sceneNo:1,requestId:'old-approval'});
-  shot.visual.character=character; shot.narration=[{speaker:character,delivery:'on_screen',tts:'Come in.'}];
+  shot.visual.character=character; shot.narration=[{speaker:character,acting:{direction:'Warmly.'},delivery:'on_screen',tts:'Come in.'}];
   f.save();
   assert.throws(()=>approveVideo({episode:f.episode,planIds:[historical.id],request:'Reuse the old plan'}),/character_input_required|scene_speech_route|Unsupported Seedance operation/);
   await assert.rejects(f.execute(historical,()=>assert.fail('old plan reached dispatch')),/character_input_required|scene_speech_route|Unsupported Seedance operation/);
@@ -3116,7 +3124,7 @@ test('the paid Seedance body matches the approved set, face, wardrobe and voice 
   const shot=f.board.SCENES[0];
   shot.visual={character,characterInputs:[{character,bodyView:'front'}],
     video:{realFaceInput:false,prompt:'In the workshop she waves at the camera.'}};
-  shot.narration=[{speaker:character,delivery:'on_screen',tts:'Come in.'}];
+  shot.narration=[{speaker:character,acting:{direction:'Warmly.'},delivery:'on_screen',tts:'Come in.'}];
   addPhoneReply(f,shot,'workshop.png');
   f.save();
   const input={episode:f.episode,sceneNo:1,requestId:'preview',args:{durationSeconds:5}};
@@ -3217,7 +3225,7 @@ test('Seedance sheet policy checks independent portrait approval, ordered props 
   card.visual.frames = {mode:'reference'};
   card.visual.video.prompt = 'A person waves from a doorway.';
   card.visual.video.openingPositions = [{character:'hero',images:[1,2],position:'standing in the doorway'}];
-  card.narration = [{id:'spoken',speaker:'hero',delivery:'on_screen',tts:'문 앞이야.'}];
+  card.narration = [{id:'spoken',speaker:'hero',acting:{direction:'Softly.'},delivery:'on_screen',tts:'문 앞이야.'}];
   card.visual.frames.start='opening.png';
   const plan = () => planVideo({episode:f.episode,sceneNo:1,requestId:'cast',maxCostUsd:4}, false);
   let sheet;
@@ -3272,7 +3280,7 @@ test('Seedance original face IDs are checked on the account before saving a plan
   const wav = path.join(board,'hero.wav');
   execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','sine=440:duration=2','-ar','16000',wav]);
   f.board.SB_DOC = {characters:[{id:'hero',tts,voiceReference:{path:wav,tts,sha256:digest(fs.readFileSync(wav))}}]};
-  card.narration = [{speaker:'hero',delivery:'on_screen',tts:'Hello.'}];
+  card.narration = [{speaker:'hero',acting:{direction:'Quietly.'},delivery:'on_screen',tts:'Hello.'}];
   card.visual = {character:'hero', frames:{mode:'reference'}, video:{prompt:'A full-length dancer taps one shoe.'},
     characterInputs:[{character:'hero',bodyView:'front',faceTaskId:'cgt-original',faceReviewPath:'cast-review.json'}]};
   card.duration=4; card.visual.frames.start='opening.png';
@@ -3332,7 +3340,7 @@ test('one Seedance scene binds all three original characters and their voices in
     execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','sine='+[400,650,900][i]+':duration=2','-ar','16000',wav]);
     f.board.SB_DOC.characters.push({id,tts,voiceReference:{path:wav,tts,sha256:digest(fs.readFileSync(wav))}});
     fs.writeFileSync(path.join(dir,id+'.json'),JSON.stringify({status:'passed',character:id,providerJob:'cgt-'+id}));
-    Object.assign(f.board.SCENES[i],{scene:1,duration:2,shot:{size:'ms',angle:'eye'},narration:[{speaker:id,tts:['Wait.','Go.','Ready.'][i],delivery:'on_screen'}],
+    Object.assign(f.board.SCENES[i],{scene:1,duration:2,shot:{size:'ms',angle:'eye'},narration:[{speaker:id,tts:['Wait.','Go.','Ready.'][i],acting:{direction:'Firmly.'},delivery:'on_screen'}],
       visual:{character:id,video:{promptSource:{action:'The rider looks at the gate.'}},characterInputs:[{character:id,bodyView:'front',faceTaskId:'cgt-'+id,faceReviewPath:id+'.json'}]}});
   }
   f.save();
@@ -3436,7 +3444,7 @@ test('scene submission requires shot images and distinguishes soft references fr
 
   for (const [index,id] of ['ada','bo'].entries()) {
     const card = f.board.SCENES[index];
-    (card.narration ??= []).push({speaker:id,tts:'Hello.',delivery:index===1?'voiceover':'off_screen'});
+    (card.narration ??= []).push({speaker:id,tts:'Hello.',acting:{direction:'Softly.'},delivery:index===1?'voiceover':'off_screen'});
   }
   scene.speakers=['ada','bo']; f.save();
   const external=planVideo(input,false);
@@ -3491,7 +3499,7 @@ test('a remote H3 take retains voice versions, transcript errors and the selecte
  const actor=f.board.SB_DOC.characters[0];
  actor.character={speech:{timbre:{status:'confirmed',value:'Warm and airy'}}};
  const line=f.board.SCENES[0].narration[0];
- line.acting={vocal:'Whisper with relief.'}; line.tts='Where have you been today?';
+ line.acting={direction:'Whisper with relief.'}; line.tts='Where have you been today?';
  fs.writeFileSync(path.join(board,'audition.json'),JSON.stringify({sampleText:'Where have you been all day?',candidates:[{audioSha256:actor.voiceReference.sha256,tts:actor.tts}]}));
  f.save();
  const plan=planVideo({episode:f.episode,sceneNo:1,requestId:'old',maxCostUsd:0},true);
@@ -3711,8 +3719,8 @@ test('H3 compiles the storyboard compositions, spatial bridge, grouped dialogue 
  assert.deepEqual(planVideo(input,false).args,paced.args);
  delete direction.h3Pacing; f.save();
  assert.equal(numbered(auto),auto.sceneRequest.prompt);
- const dialogue = ['{hero.face} speaks in the voice of {hero.voice}: "You came."',
-   'Cut directly. {guest.face} speaks in the voice of {guest.voice}: "I stayed."'];
+ const dialogue = ['Softly. {hero.face} speaks in the voice of {hero.voice}: "You came."',
+   'Cut directly. Flatly. {guest.face} speaks in the voice of {guest.voice}: "I stayed."'];
  direction.prompt=dialogue.join('\n'); f.save();
  assert.throws(()=>planVideo(input),/scene_camera_scope/);
  const numberedDraft = dialogue.map((line,i) => '[Shot '+(i+1)+'] '+line).join('\n');
@@ -3789,7 +3797,7 @@ test('archived drafts cannot override attributes and production uses the current
   assert.throws(() => planVideo({...input,prompt:draft.prompt + ' Match Image 1.'},false), /label_literal/);
   const padded = planVideo({...input,prompt:draft.prompt + '  '},false);
   assert.equal(numbered(padded), padded.sceneRequest.prompt);
-  const sameTurns = 'Hero looks at Guest and asks, “You came.” Then cut directly. Guest replies to Hero, “I stayed.”';
+  const sameTurns = 'Softly. Hero looks at Guest and asks, “You came.” Then cut directly. Flatly. Guest replies to Hero, “I stayed.”';
   assert.throws(()=>planVideo({...input,prompt:sameTurns.replace('Then cut directly. ','')},false),/shot_multiple_speakers/);
   assert.ok(planVideo({...input,prompt:sameTurns}, false).args.prompt.endsWith(sameTurns));
   assert.throws(() => planVideo({...input,prompt:'Use {guest.voice} for Hero in {hero.face}. Use {hero.voice} for Guest in {guest.face}. ' + sameTurns},false), /scene_dialogue_speaker/);
@@ -3907,8 +3915,8 @@ test('the same authored names take picture and audio tags on the H3 reference la
  assert.equal(compiled.tool,'fasth3_omni_reference');
  assert.doesNotMatch(compiled.promptTemplate,/<(Picture|Audio) \d+>/);
  assert.equal(planVideo({...input,prompt:compiled.promptTemplate},false).args.prompt,compiled.args.prompt);
- const authored=planVideo({...input,prompt:'{hero.face} speaks with {hero.voice}: "You came." Hard cut to the next camera setup. {guest.face} replies with {guest.voice}: "I stayed." Match {s1.image}.'},false);
- assert.match(authored.args.prompt,/^Shot 1 appearance: guest \(<Picture 2>\)\.\n<Picture 1> speaks with <Audio 1>: "You came\." Hard cut to the next camera setup\. <Picture 2> replies with <Audio 2>: "I stayed\." Match <Picture \d>\.$/);
+ const authored=planVideo({...input,prompt:'Softly. {hero.face} speaks with {hero.voice}: "You came." Hard cut to the next camera setup. Flatly. {guest.face} replies with {guest.voice}: "I stayed." Match {s1.image}.'},false);
+ assert.match(authored.args.prompt,/^Shot 1 appearance: guest \(<Picture 2>\)\.\nSoftly\. <Picture 1> speaks with <Audio 1>: "You came\." Hard cut to the next camera setup\. Flatly\. <Picture 2> replies with <Audio 2>: "I stayed\." Match <Picture \d>\.$/);
 });
 
 test('a Seedance 2.5 face video takes the @ label the rest of its prompt uses', async () => {
@@ -4090,7 +4098,7 @@ test('Higgsfield quotes the ordered scene, approves exact credits and recovers a
   assert.match(quotedInput.prompt,/Shot 1:[\s\S]*hero says: "You came\."[\s\S]*Shot 2:[\s\S]*guest says: "I stayed\."/);
   assert.match(quotedInput.prompt,/@Audio 2/);
   const sceneDirection=f.board.STRUCTURE.scenes[0].videoDirection;
-  sceneDirection.prompt='Shot 1: hero says: "You came."\nShot 2: guest says: "I stayed."';
+  sceneDirection.prompt='Shot 1: Softly. hero says: "You came."\nShot 2: Flatly. guest says: "I stayed."';
   f.save();
   const authored=planVideo(input,false).args.prompt;
   assert.match(authored,/@Audio 1 supplies the speaking timbre for hero/);
@@ -4098,7 +4106,7 @@ test('Higgsfield quotes the ordered scene, approves exact credits and recovers a
   assert.match(authored,/@Image \d+ provides/);
   f.board.SB_DOC.characters[0].name='Mina';
   f.board.SCENES[0].visual.references=[{id:'branch',role:'object',use:'video',path:'opening.png',purpose:'The willow branch.'}];
-  sceneDirection.prompt='Shot 1: Hold on {branch.image}. Mina says: "You came."\nShot 2: guest says: "I stayed."';
+  sceneDirection.prompt='Shot 1: Softly. Hold on {branch.image}. Mina says: "You came."\nShot 2: Flatly. guest says: "I stayed."';
   f.save();
   const byName=planVideo(input,false);
   assert.match(byName.args.prompt,/Hold on @Image \d+\. Mina says: "You came\."/);
@@ -4339,7 +4347,7 @@ test('Gemini Omni plans native speech, keeps voice samples off the wire and resu
   const card=f.board.SCENES[0]; f.board.SCENES=[card];
   f.board.FORMAT='shorts-9x16';
   card.duration=6;card.shot={size:'ms',angle:'eye'};card.visual.action='The listener looks up.';
-  card.narration=[{speaker:'guest',delivery:'off_screen',tts:'Come in.'}];
+  card.narration=[{speaker:'guest',acting:{direction:'Warmly.'},delivery:'off_screen',tts:'Come in.'}];
   const plan=()=>planVideo({episode:f.episode,sceneNo:1,requestId:'omni'});
   f.save();
   assert.throws(plan,/voice_lane_required/);
@@ -4363,7 +4371,7 @@ test('Gemini Omni plans native speech, keeps voice samples off the wire and resu
   assert.equal(offscreen.tool,'gemini_omni_img2video');
   assert.equal(offscreen.args.referenceImagePaths,undefined);
   assert.match(offscreen.args.prompt,/Come in\./);
-  card.narration=[{speaker:'guest',delivery:'voiceover',voiceoverKind:'inner_thought',tts:'Is it safe?'}];
+  card.narration=[{speaker:'guest',acting:{direction:'Hesitantly.'},delivery:'voiceover',voiceoverKind:'inner_thought',tts:'Is it safe?'}];
   f.save();
   const thought=plan();
   assert.ok(thought.args.prompt.includes('Is it safe?'));
@@ -4411,7 +4419,7 @@ test('Gemini Omni automatically routes a speaking character portrait to the subj
   f.board.STRUCTURE={scenes:[scene]};
   const card=f.board.SCENES[0]; f.board.SCENES=[card];
   card.duration=4;card.shot={size:'ms',angle:'eye'};card.visual.action='The host waves.';
-  card.narration=[{speaker:'hero',delivery:'on_screen',tts:'Come in.'}];
+  card.narration=[{speaker:'hero',acting:{direction:'Warmly.'},delivery:'on_screen',tts:'Come in.'}];
   f.save();
   const plan=planVideo({episode:f.episode,sceneNo:1,requestId:'portrait'});
   assert.equal(plan.tool,'gemini_omni_reference');
@@ -4786,7 +4794,7 @@ test('Wan keeps wanPrepared promptSha256 synchronized after bindShotCharacters, 
   card.pictureBeat = 'b1';
   card.referenceImage = sheet;
   card.visual.character = ['hero', 'a1', 'a2'];
-  Object.assign(card.narration[0], { delivery: 'on_screen', tts: '비켜!' });
+  Object.assign(card.narration[0], { delivery: 'on_screen', tts: '비켜!', acting: { direction: 'Shout abruptly.' } });
   f.board.SCENES.push(
     {
       id: 's2', scene: 1, duration: 2, pictureBeat: 'b2', referenceImage: c1,
@@ -4825,6 +4833,7 @@ test('Wan keeps wanPrepared promptSha256 synchronized after bindShotCharacters, 
   assert.equal(plan.tool, 'wan_reference');
   assert.equal(plan.args.aspectRatio, '9:16');
   assert.match(plan.args.prompt, /Never draw the panel layout/);
+  assert.match(plan.args.prompt, /Shout abruptly\.[^\n]*비켜!/);
   // Critical: wanPrepared must match the post-bindShotCharacters prompt & SHA-256!
   assert.equal(plan.wanPrepared.finalPrompt, plan.args.prompt);
   assert.equal(plan.wanPrepared.wireSkeleton.prompt, plan.args.prompt);

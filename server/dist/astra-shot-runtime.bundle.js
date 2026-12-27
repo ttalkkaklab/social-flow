@@ -50621,8 +50621,137 @@ function checkVoiceoverDirection(direction, lines, compiled = false) {
 
 // src/video-prompt.ts
 import { createRequire as createRequire6 } from "node:module";
+
+// src/scene-edit-grammar.ts
+var material = "(?:brass|metal|glass|wooden|paper|stone|silver|gold|red|blue|green|black|white|brown|small|large|open|closed|left|right|front|back|wet|empty)";
+var object = "(?:key|keys|door|doorway|window|lamp|light|desk|table|chair|counter|floor|wall|shelf|rail|hallway|corridor|street|alley|room|mirror|phone|letter|envelope|book|bag|cup|glass|bowl|box|clock|coat|peg|handle|latch|frame|foreground|background|hand|hands|face|eyes|shoulder|shoulders)";
+var noun = "(?:the|a|an|her|his|their|its) (?:" + material + " ){0,3}" + object;
+var figure = "(?:\u24C8(?:['\u2019]s (?:face|eyes|hands?|shoulders?|coat|back))?|\u24C2)";
+var subject = "(?:" + figure + "|" + noun + ")";
+var location = "(?:(?:at|by|near|beside|behind|past|through|across|towards?|in front of|away from) " + subject + ")";
+var timing = "(?: (?:after|before|during|following) (?:the )?(?:first|second|third|fourth|next|last|final|opening|closing) (?:spoken )?(?:line|turn|sentence)| until \u24C8 (?:finishes|begins|ends) (?:her|his|their|the) (?:first |last |next |final )?(?:line|turn|sentence))?";
+var action = "(?:steps? (?:back|forward|aside)|(?:is |are )?(?:standing|waiting) " + location + "|(?:waits?|stands?|walks?|moves?|leans?|stops?)(?: " + location + ")?|(?:watches?|sees?|greets?|approaches?) " + subject + "|(?:looks?|glances?|turns?) (?:at|to|towards?) " + subject + "|(?:nods?|smiles?|blinks?|frowns?|shrugs?|pauses?|hesitates?|turns? away)(?: slowly| briefly)?|(?:raises?|lowers?) (?:an eyebrow|her eyes|his eyes|their eyes|a hand)|(?:raises?|lifts?) (?:a|her|his|their) hand to answer the (?:door|phone)|exchanges? (?:a glance|glances|a look)(?: " + location + ")?)";
+var stage = new RegExp("^(?:(?:hold on|open on|cut to|show|pan to|push in on|close on) " + subject + "|rack focus from " + subject + " to " + subject + "|keep " + figure + " (?:sharp|in focus|in frame|still)|use a (?:wide|medium|close|tracking) shot of " + figure + "(?: and " + figure + ")?|\u24C8(?: and \u24C8)? " + action + ")(?: (?:as|while) \u24C8 " + action + ")?" + timing + "$", "iu");
+
+// src/scene-prompt-profile.ts
+function seedanceSeries(model3) {
+  if (typeof model3 !== "string") return void 0;
+  return model3.startsWith("dreamina-seedance-2-5-") ? "2.5" : model3.startsWith("dreamina-seedance-2-0-") ? "2.0" : void 0;
+}
+var ordered = {
+  cutTiming: "cut_order",
+  referenceLabels: "indexed",
+  allowsGeneratedVoice: false
+};
+var veo = { ...ordered, writer: "veo", cutTiming: "action_beats", allowsGeneratedVoice: true };
+var omni = { ...ordered, writer: "omni", cutTiming: "action_beats", allowsGeneratedVoice: true };
+var seedance = { ...ordered, writer: "seedance", cutTiming: "action_beats" };
+var muse = { ...ordered, writer: "muse", cutTiming: "action_beats", referenceLabels: "at_compact" };
+var wan = { ...ordered, writer: "wan", cutTiming: "action_beats", referenceLabels: "indexed" };
+var kling = { ...ordered, writer: "kling", cutTiming: "action_beats", referenceLabels: "kling_compact" };
+var pictureTags = { ...seedance, referenceLabels: "picture_audio_tags" };
+var operations = {
+  higgsfield_scene: { ...seedance, referenceLabels: "at_indexed", allowsGeneratedVoice: true },
+  muse_text2video: muse,
+  muse_img2video: muse,
+  muse_reference: muse,
+  muse_audio2video: { ...muse, writer: "recorded" },
+  muse_extend: muse,
+  wan_text2video: wan,
+  wan_img2video: wan,
+  wan_reference: wan,
+  wan_edit: wan,
+  wan_extend: wan,
+  kling_text2video: kling,
+  kling_img2video: kling,
+  kling_reference: kling,
+  kling_draft_upgrade: kling,
+  gemini_omni_text2video: omni,
+  gemini_omni_img2video: omni,
+  gemini_omni_reference: omni,
+  gemini_omni_extend: omni,
+  veo_text2video: veo,
+  veo_img2video: veo,
+  veo_reference: veo,
+  veo_extend: { ...veo, allowsGeneratedVoice: false },
+  seedance_text2video: seedance,
+  seedance_img2video: { ...seedance, allowsGeneratedVoice: true },
+  seedance_reference: seedance,
+  astra_genai_img2video: { ...ordered, writer: "ltx" },
+  // A GenAI scene is composed as one LTX MSR render with an opening frame, as on the image lane.
+  astra_genai_scene: { ...ordered, writer: "ltx" },
+  astra_genai_text2video: { ...ordered, writer: "ltx" },
+  astra_genai_audio2video: { ...ordered, writer: "recorded" },
+  astra_genai_desktop_audio2video: { ...ordered, writer: "recorded" },
+  astra_audio2video: { ...ordered, writer: "recorded" },
+  ltx_api_audio2video: { ...ordered, writer: "recorded" },
+  ltx_desktop_audio2video: { ...ordered, writer: "recorded" },
+  ltx_desktop_img2video: { ...ordered, writer: "ltx" },
+  ltx_desktop_text2video: { ...ordered, writer: "ltx" },
+  ltx_api_img2video: { ...ordered, writer: "ltx" },
+  minimax_img2video: { ...ordered, writer: "hostedH3" },
+  heygen_img2video: { ...ordered, writer: "heygen" },
+  ltx_video_generate: { ...ordered, writer: "ltx" },
+  astra_genai_msr: { ...ordered, writer: "msr" },
+  minimax_reference: { ...ordered, writer: "hostedH3", cutTiming: "action_beats", referenceLabels: "reference_indexed" },
+  fasth3_omni_reference: { ...pictureTags, writer: "fastH3" },
+  heygen_reference: { ...pictureTags, writer: "heygen" }
+};
+function scenePromptProfile(tool, model3) {
+  if (tool === "astra_genai_scene" && model3 === "minimax-h3") return { ...pictureTags, writer: "gatewayH3" };
+  const profile = operations[tool ?? ""] ?? ordered;
+  if (profile.writer === "seedance" && seedanceSeries(model3) === "2.5")
+    return { ...profile, ...tool === "seedance_reference" ? { referenceLabels: "at_indexed" } : {} };
+  return profile;
+}
+function usesGeneratedVoice(tool, dialogueVoice) {
+  return dialogueVoice === "model_generated" && scenePromptProfile(tool).allowsGeneratedVoice;
+}
+function formatReferenceLabel(style, kind2, index) {
+  if (style === "kling_compact") {
+    const mapped = kind2 === "audio" ? "Voice" : kind2[0].toUpperCase() + kind2.slice(1);
+    return "@" + mapped + index;
+  }
+  const normalized2 = kind2 === "voice" ? "audio" : kind2 === "element" ? "image" : kind2;
+  const label2 = normalized2[0].toUpperCase() + normalized2.slice(1);
+  if (style === "picture_audio_tags") return "<" + (normalized2 === "image" ? "Picture" : label2) + " " + index + ">";
+  if (style === "reference_indexed") return "reference " + normalized2 + " " + index;
+  if (style === "at_compact") return "@" + label2 + index;
+  return (style === "at_indexed" ? "@" : "") + label2 + " " + index;
+}
+
+// src/scene-prompt.ts
+var transitions = {
+  on_cue: "change view on the following cue",
+  hard_cut: "cut directly",
+  dissolve: "dissolve to the next view",
+  fade: "fade to the next view",
+  whip_pan: "whip-pan into the next view",
+  foreground_wipe: "cut to the next view while the foreground fills the frame",
+  dip: "dip to black before the next view",
+  "dip:white": "dip to white before the next view",
+  jcut: "bring in sound from the next shot before cutting to its picture",
+  iris: "reveal the next view through a circular iris",
+  blur: "blur into the next view",
+  zoom: "zoom into the next view"
+};
+var transitionDirections = { l2r: "left to right", r2l: "right to left", u2d: "top to bottom", d2u: "bottom to top" };
+var cutSentences = /* @__PURE__ */ new Set([
+  ...Object.values(transitions),
+  "hard cut to the next camera setup",
+  ...Object.values(transitionDirections).flatMap((side2) => ["whip-pan ", "push the frame "].map((move) => move + side2 + " into the next view"))
+]);
+var timeValue = String.raw`(?:\d+(?:\.\d+)?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen)`;
+var shotSeconds = String.raw`(?:${timeValue}\s*(?:seconds?|secs?)|${timeValue}\s+s|1?\d(?:\.\d+)?s)\b`;
+var shotSecondRange = String.raw`${timeValue}\s*(?:seconds?|secs?|s)?\s*(?:[-–—]|to)\s*${shotSeconds}`;
+var minuteSecondCode = String.raw`0\d?:[0-5]\d(?:\.\d+)?`;
+var bracketedCode = String.raw`\[\s*${minuteSecondCode}(?:\s*[-–—]\s*${minuteSecondCode})?\s*\]`;
+var shotTimeOffset = String.raw`(?:${shotSecondRange}|${shotSeconds}|${bracketedCode}|${minuteSecondCode}\b|(?:the )?${timeValue}[- ]second mark\b|frame \d+\b)`;
+var shotClock = new RegExp(String.raw`\b(?:at|by|for|over|within|after|from)\s+(?:about\s+)?${shotTimeOffset}(?:\s+into (?:this|the) (?:shot|scene|take))?|\[\s*${shotSecondRange}\s*\]|\b${shotSecondRange}|${bracketedCode}`, "gi");
+
+// src/video-prompt.ts
 var load4 = createRequire6(import.meta.url);
-var object = (value) => value && typeof value === "object" && !Array.isArray(value) ? value : {};
+var object2 = (value) => value && typeof value === "object" && !Array.isArray(value) ? value : {};
 var text = (value) => typeof value === "string" ? value.trim() : "";
 function planVideoPerformance(shot2, options = {}) {
   const acting = load4("../../skills/_shared/scene-acting.js");
@@ -50634,7 +50763,7 @@ var sentence = (value) => {
   return !s2 ? "" : /[.!?]["'”’)]+$/.test(capped2) ? capped2 : capped2.replace(/[.!?]*$/, "") + ".";
 };
 function expressionWords(shot2, names = {}) {
-  return Object.entries(object(object(shot2.visual).expression)).filter(([, cue]) => text(cue)).map(([id5, cue]) => `${names[id5] && !nonEnglishOutsideQuotes(names[id5]) ? names[id5] : id5}: ${text(cue).replace(/[.\s]+$/, "")}`).join("; ");
+  return Object.entries(object2(object2(shot2.visual).expression)).filter(([, cue]) => text(cue)).map(([id5, cue]) => `${names[id5] && !nonEnglishOutsideQuotes(names[id5]) ? names[id5] : id5}: ${text(cue).replace(/[.\s]+$/, "")}`).join("; ");
 }
 var heldMove = /^(?:static|fixed|locked(?:[- ]off)?)(?: (?:camera|frame|shot))?[.!]?$/i;
 var microMoves = {
@@ -50796,7 +50925,7 @@ var oppositeSides = {
   backward: "forward"
 };
 function bearingWords(value) {
-  const view = object(value);
+  const view = object2(value);
   const a = view.azimuth;
   if (typeof a !== "number") return "";
   if (!Number.isFinite(a) || a < 0 || a > 180) throw new Error("shot_azimuth_invalid: use 0 to 180 degrees");
@@ -50815,7 +50944,7 @@ function rackTiming(card) {
   return { cue, index, landing, guide };
 }
 function shotVisualDirection(shot2, concise = false, previousDepth = false) {
-  const plan = object(shot2.shot), camera = object(object(shot2.visual).camera);
+  const plan = object2(shot2.shot), camera = object2(object2(shot2.visual).camera);
   const words2 = load4("../../skills/storyboard/references/assemble-bg-prompt.js");
   const views = load4("../../skills/storyboard/references/shot-view.js");
   const viewWords = camera.view === void 0 ? "" : views.instructions(camera.view);
@@ -50824,16 +50953,16 @@ function shotVisualDirection(shot2, concise = false, previousDepth = false) {
   const catalogue = load4("../../skills/storyboard/references/film-techniques.js");
   const contract2 = load4("../../skills/storyboard/references/structure-contract.js");
   const frame2 = directions().framing(shot2);
-  const inputs2 = object(shot2.visual).characterInputs;
-  const detail = views.detailOnly(shot2) || Array.isArray(inputs2) && inputs2.length > 0 && inputs2.every((person) => ["hands_only", "body_only"].includes(text(object(person).visibility)));
+  const inputs2 = object2(shot2.visual).characterInputs;
+  const detail = views.detailOnly(shot2) || Array.isArray(inputs2) && inputs2.length > 0 && inputs2.every((person) => ["hands_only", "body_only"].includes(text(object2(person).visibility)));
   const noPerson = detail || views.withoutPeople(shot2);
-  const framingCamera = detail ? { ...camera, view: { ...object(camera.view), subjectType: "detail" } } : camera;
-  const timedFraming = text(object(shot2.timeline).framing);
+  const framingCamera = detail ? { ...camera, view: { ...object2(camera.view), subjectType: "detail" } } : camera;
+  const timedFraming = text(object2(shot2.timeline).framing);
   if (timedFraming && frame2.size) {
-    const conflicts = views.framingConflicts(frame2.size, { subjectType: object(framingCamera.view).subjectType }, views.openingFraming(timedFraming), noPerson);
+    const conflicts = views.framingConflicts(frame2.size, { subjectType: object2(framingCamera.view).subjectType }, views.openingFraming(timedFraming), noPerson);
     if (conflicts.length) throw new Error(`shot_framing_conflict: ${shot2.id || "shot"} timeline.framing conflicts with size ${frame2.size}. Revise its opening crop and keep the remaining composition notes. ${conflicts.join(". ")}`);
   }
-  const picked = (Array.isArray(plan.techniques) ? plan.techniques : []).map(object).map((t2) => ({
+  const picked = (Array.isArray(plan.techniques) ? plan.techniques : []).map(object2).map((t2) => ({
     id: text(t2.id),
     from: text(t2.from),
     to: text(t2.to),
@@ -50856,9 +50985,9 @@ function shotVisualDirection(shot2, concise = false, previousDepth = false) {
   const sizeWords = sentence(size || ""), angleWords = sentence(angle || "");
   const framing = sentence([concise ? size?.split(",")[0] : size, angle, ...directions().framingTerms(shot2)].filter(Boolean).join(", "));
   const firstTarget = opening ?? rack?.from;
-  const initial = !previousDepth && firstTarget && (rack || !plan.depth) ? contract2.guideDepth(object(plan.depth).mode, firstTarget, rack) : plan.depth;
+  const initial = !previousDepth && firstTarget && (rack || !plan.depth) ? contract2.guideDepth(object2(plan.depth).mode, firstTarget, rack) : plan.depth;
   const depth = contract2.depthText(initial, previousDepth);
-  const planned = object(plan.depth);
+  const planned = object2(plan.depth);
   const openingNote = !previousDepth && !rack && depth && plan.depth && opening && JSON.stringify(opening) !== JSON.stringify(planned.planes ?? planned.focus) ? " " + sentence("Opening focus detail: " + (Array.isArray(opening) ? opening.join(" and ") : opening)) : "";
   const depthWords = sentence(depth && rack ? "Opening focus. " + depth : depth) + openingNote;
   const other = picked.filter((t2) => t2.entry && ["camera", "framing"].includes(t2.entry.category) && !t2.entry.fields.movement && !t2.entry.fields.focus && !t2.entry.fields.size && !t2.entry.fields.angle && !(viewWords && t2.entry.fields.viewpoint));
@@ -50867,8 +50996,8 @@ function shotVisualDirection(shot2, concise = false, previousDepth = false) {
     bearingWords(plan.coverage),
     viewWords || (text(camera.framing) ? sentence(concise ? text(camera.framing) : `Opening composition: ${text(camera.framing)}`) : ""),
     directions().opticsWords(camera),
-    text(object(plan.space).layout),
-    text(object(plan.space).facing),
+    text(object2(plan.space).layout),
+    text(object2(plan.space).facing),
     contract2.compositionText(plan.composition),
     contract2.eyelineText(plan.eyeline),
     !viewWords && camera.rear && !other.some((t2) => t2.entry.fields.viewpoint === "rear") ? "View the subject from behind." : "",
@@ -50903,14 +51032,14 @@ function sceneShotNotes(card, concise = false, productionOnly = false, untimed =
   };
 }
 function compileVideoPrompt(shot2, source2, names = {}, options = {}) {
-  const plan = object(shot2.shot), visual = object(shot2.visual), frames = object(visual.frames), camera = object(visual.camera);
+  const plan = object2(shot2.shot), visual = object2(shot2.visual), frames = object2(visual.frames), camera = object2(visual.camera);
   const msr = frames.mode === "reference";
   const { viewWords, picked, movement, settle, moveWords, rack, focusWords, sizeWords, angleWords, framing, depthWords, accentWords, openingView } = shotVisualDirection(shot2);
-  const lines = (Array.isArray(shot2.narration) ? shot2.narration : []).map(object);
+  const lines = (Array.isArray(shot2.narration) ? shot2.narration : []).map(object2);
   const mode = options.mode ?? (lines.some((line) => line.delivery === "on_screen" || line.delivery === "off_screen") ? "native" : "voiceover");
-  const design = object(plan.videoDesign);
-  const motion2 = object(design.motion);
-  const states = [...new Set((Array.isArray(motion2.beats) ? motion2.beats : []).map((beat2) => text(object(beat2).state)).filter(Boolean))];
+  const design = object2(plan.videoDesign);
+  const motion2 = object2(design.motion);
+  const states = [...new Set((Array.isArray(motion2.beats) ? motion2.beats : []).map((beat2) => text(object2(beat2).state)).filter(Boolean))];
   const performance2 = planVideoPerformance(shot2, { ...options, mode });
   const acting = load4("../../skills/_shared/scene-acting.js");
   const beats = acting.performanceBeats(performance2.performance, mode, !msr && !options.bindDialogueSeparately);
@@ -50946,7 +51075,7 @@ function compileVideoPrompt(shot2, source2, names = {}, options = {}) {
     sentence(`Audio: ${source2.sound ? source2.sound + (/\b(music|soundtrack|score|bgm|melody|orchestral|song)\b/i.test(source2.sound) ? "" : ", no music") : "no music"}`),
     acting.VIDEO_TEXT_POLICY
   ].filter(Boolean);
-  const limit = options.maxCharacters, dropped = ["design notes and visible states", "acting fields of the beats", "expressions"];
+  const limit = options.maxCharacters, dropped = ["design notes and visible states", "optional acting fields of the beats", "expressions"];
   let step = 0, prompt = parts(0).join(" ");
   while (limit && prompt.length > limit && step < dropped.length) prompt = parts(++step).join(" ");
   const fitWarnings = !limit || !step ? [] : [prompt.length > limit ? `prompt_over_limit: ${prompt.length} characters after leaving out the ${dropped.slice(0, step).join(", ")}; the adapter takes ${limit}. Shorten the action, end or sound in shot_prompt` : `prompt_fitted: left out the ${dropped.slice(0, step).join(", ")} to fit the adapter's ${limit} characters; the camera, action and lines are whole`];
@@ -50955,7 +51084,7 @@ function compileVideoPrompt(shot2, source2, names = {}, options = {}) {
   const foreign = nonEnglishOutsideQuotes(prompt);
   if (foreign && options.validateLanguage !== false) throw new Error(`video_prompt_language: "${foreign}" sits outside quotation marks; write action and direction in English`);
   const bindings = [
-    { attribute: "render", value: object(plan.render).mode, via: "adapter" },
+    { attribute: "render", value: object2(plan.render).mode, via: "adapter" },
     { attribute: "size", value: plan.size, via: !sizeWords ? "unmapped" : msr ? "prompt" : "image", instruction: sizeWords },
     { attribute: "angle", value: plan.angle, via: !angleWords ? "unmapped" : msr ? "prompt" : "image", instruction: angleWords },
     { attribute: "arrangement", value: plan.arrangement, via: msr ? "prompt" : "image" },
@@ -50987,133 +51116,6 @@ function compileVideoPrompt(shot2, source2, names = {}, options = {}) {
     ...rack && !(rack.from && rack.to) ? ["the rack focus names no subjects \u2014 give focus.from and focus.to in shot_icons"] : []
   ] };
 }
-
-// src/scene-edit-grammar.ts
-var material = "(?:brass|metal|glass|wooden|paper|stone|silver|gold|red|blue|green|black|white|brown|small|large|open|closed|left|right|front|back|wet|empty)";
-var object2 = "(?:key|keys|door|doorway|window|lamp|light|desk|table|chair|counter|floor|wall|shelf|rail|hallway|corridor|street|alley|room|mirror|phone|letter|envelope|book|bag|cup|glass|bowl|box|clock|coat|peg|handle|latch|frame|foreground|background|hand|hands|face|eyes|shoulder|shoulders)";
-var noun = "(?:the|a|an|her|his|their|its) (?:" + material + " ){0,3}" + object2;
-var figure = "(?:\u24C8(?:['\u2019]s (?:face|eyes|hands?|shoulders?|coat|back))?|\u24C2)";
-var subject = "(?:" + figure + "|" + noun + ")";
-var location = "(?:(?:at|by|near|beside|behind|past|through|across|towards?|in front of|away from) " + subject + ")";
-var timing = "(?: (?:after|before|during|following) (?:the )?(?:first|second|third|fourth|next|last|final|opening|closing) (?:spoken )?(?:line|turn|sentence)| until \u24C8 (?:finishes|begins|ends) (?:her|his|their|the) (?:first |last |next |final )?(?:line|turn|sentence))?";
-var action = "(?:steps? (?:back|forward|aside)|(?:is |are )?(?:standing|waiting) " + location + "|(?:waits?|stands?|walks?|moves?|leans?|stops?)(?: " + location + ")?|(?:watches?|sees?|greets?|approaches?) " + subject + "|(?:looks?|glances?|turns?) (?:at|to|towards?) " + subject + "|(?:nods?|smiles?|blinks?|frowns?|shrugs?|pauses?|hesitates?|turns? away)(?: slowly| briefly)?|(?:raises?|lowers?) (?:an eyebrow|her eyes|his eyes|their eyes|a hand)|(?:raises?|lifts?) (?:a|her|his|their) hand to answer the (?:door|phone)|exchanges? (?:a glance|glances|a look)(?: " + location + ")?)";
-var stage = new RegExp("^(?:(?:hold on|open on|cut to|show|pan to|push in on|close on) " + subject + "|rack focus from " + subject + " to " + subject + "|keep " + figure + " (?:sharp|in focus|in frame|still)|use a (?:wide|medium|close|tracking) shot of " + figure + "(?: and " + figure + ")?|\u24C8(?: and \u24C8)? " + action + ")(?: (?:as|while) \u24C8 " + action + ")?" + timing + "$", "iu");
-
-// src/scene-prompt-profile.ts
-function seedanceSeries(model3) {
-  if (typeof model3 !== "string") return void 0;
-  return model3.startsWith("dreamina-seedance-2-5-") ? "2.5" : model3.startsWith("dreamina-seedance-2-0-") ? "2.0" : void 0;
-}
-var ordered = {
-  cutTiming: "cut_order",
-  referenceLabels: "indexed",
-  allowsGeneratedVoice: false
-};
-var veo = { ...ordered, writer: "veo", cutTiming: "action_beats", allowsGeneratedVoice: true };
-var omni = { ...ordered, writer: "omni", cutTiming: "action_beats", allowsGeneratedVoice: true };
-var seedance = { ...ordered, writer: "seedance", cutTiming: "action_beats" };
-var muse = { ...ordered, writer: "muse", cutTiming: "action_beats", referenceLabels: "at_compact" };
-var wan = { ...ordered, writer: "wan", cutTiming: "action_beats", referenceLabels: "indexed" };
-var kling = { ...ordered, writer: "kling", cutTiming: "action_beats", referenceLabels: "kling_compact" };
-var pictureTags = { ...seedance, referenceLabels: "picture_audio_tags" };
-var operations = {
-  higgsfield_scene: { ...seedance, referenceLabels: "at_indexed", allowsGeneratedVoice: true },
-  muse_text2video: muse,
-  muse_img2video: muse,
-  muse_reference: muse,
-  muse_audio2video: { ...muse, writer: "recorded" },
-  muse_extend: muse,
-  wan_text2video: wan,
-  wan_img2video: wan,
-  wan_reference: wan,
-  wan_edit: wan,
-  wan_extend: wan,
-  kling_text2video: kling,
-  kling_img2video: kling,
-  kling_reference: kling,
-  kling_draft_upgrade: kling,
-  gemini_omni_text2video: omni,
-  gemini_omni_img2video: omni,
-  gemini_omni_reference: omni,
-  gemini_omni_extend: omni,
-  veo_text2video: veo,
-  veo_img2video: veo,
-  veo_reference: veo,
-  veo_extend: { ...veo, allowsGeneratedVoice: false },
-  seedance_text2video: seedance,
-  seedance_img2video: { ...seedance, allowsGeneratedVoice: true },
-  seedance_reference: seedance,
-  astra_genai_img2video: { ...ordered, writer: "ltx" },
-  // A GenAI scene is composed as one LTX MSR render with an opening frame, as on the image lane.
-  astra_genai_scene: { ...ordered, writer: "ltx" },
-  astra_genai_text2video: { ...ordered, writer: "ltx" },
-  astra_genai_audio2video: { ...ordered, writer: "recorded" },
-  astra_genai_desktop_audio2video: { ...ordered, writer: "recorded" },
-  astra_audio2video: { ...ordered, writer: "recorded" },
-  ltx_api_audio2video: { ...ordered, writer: "recorded" },
-  ltx_desktop_audio2video: { ...ordered, writer: "recorded" },
-  ltx_desktop_img2video: { ...ordered, writer: "ltx" },
-  ltx_desktop_text2video: { ...ordered, writer: "ltx" },
-  ltx_api_img2video: { ...ordered, writer: "ltx" },
-  minimax_img2video: { ...ordered, writer: "hostedH3" },
-  heygen_img2video: { ...ordered, writer: "heygen" },
-  ltx_video_generate: { ...ordered, writer: "ltx" },
-  astra_genai_msr: { ...ordered, writer: "msr" },
-  minimax_reference: { ...ordered, writer: "hostedH3", cutTiming: "action_beats", referenceLabels: "reference_indexed" },
-  fasth3_omni_reference: { ...pictureTags, writer: "fastH3" },
-  heygen_reference: { ...pictureTags, writer: "heygen" }
-};
-function scenePromptProfile(tool, model3) {
-  if (tool === "astra_genai_scene" && model3 === "minimax-h3") return { ...pictureTags, writer: "gatewayH3" };
-  const profile = operations[tool ?? ""] ?? ordered;
-  if (profile.writer === "seedance" && seedanceSeries(model3) === "2.5")
-    return { ...profile, ...tool === "seedance_reference" ? { referenceLabels: "at_indexed" } : {} };
-  return profile;
-}
-function usesGeneratedVoice(tool, dialogueVoice) {
-  return dialogueVoice === "model_generated" && scenePromptProfile(tool).allowsGeneratedVoice;
-}
-function formatReferenceLabel(style, kind2, index) {
-  if (style === "kling_compact") {
-    const mapped = kind2 === "audio" ? "Voice" : kind2[0].toUpperCase() + kind2.slice(1);
-    return "@" + mapped + index;
-  }
-  const normalized2 = kind2 === "voice" ? "audio" : kind2 === "element" ? "image" : kind2;
-  const label2 = normalized2[0].toUpperCase() + normalized2.slice(1);
-  if (style === "picture_audio_tags") return "<" + (normalized2 === "image" ? "Picture" : label2) + " " + index + ">";
-  if (style === "reference_indexed") return "reference " + normalized2 + " " + index;
-  if (style === "at_compact") return "@" + label2 + index;
-  return (style === "at_indexed" ? "@" : "") + label2 + " " + index;
-}
-
-// src/scene-prompt.ts
-var transitions = {
-  on_cue: "change view on the following cue",
-  hard_cut: "cut directly",
-  dissolve: "dissolve to the next view",
-  fade: "fade to the next view",
-  whip_pan: "whip-pan into the next view",
-  foreground_wipe: "cut to the next view while the foreground fills the frame",
-  dip: "dip to black before the next view",
-  "dip:white": "dip to white before the next view",
-  jcut: "bring in sound from the next shot before cutting to its picture",
-  iris: "reveal the next view through a circular iris",
-  blur: "blur into the next view",
-  zoom: "zoom into the next view"
-};
-var transitionDirections = { l2r: "left to right", r2l: "right to left", u2d: "top to bottom", d2u: "bottom to top" };
-var cutSentences = /* @__PURE__ */ new Set([
-  ...Object.values(transitions),
-  "hard cut to the next camera setup",
-  ...Object.values(transitionDirections).flatMap((side2) => ["whip-pan ", "push the frame "].map((move) => move + side2 + " into the next view"))
-]);
-var timeValue = String.raw`(?:\d+(?:\.\d+)?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen)`;
-var shotSeconds = String.raw`(?:${timeValue}\s*(?:seconds?|secs?)|${timeValue}\s+s|1?\d(?:\.\d+)?s)\b`;
-var shotSecondRange = String.raw`${timeValue}\s*(?:seconds?|secs?|s)?\s*(?:[-–—]|to)\s*${shotSeconds}`;
-var minuteSecondCode = String.raw`0\d?:[0-5]\d(?:\.\d+)?`;
-var bracketedCode = String.raw`\[\s*${minuteSecondCode}(?:\s*[-–—]\s*${minuteSecondCode})?\s*\]`;
-var shotTimeOffset = String.raw`(?:${shotSecondRange}|${shotSeconds}|${bracketedCode}|${minuteSecondCode}\b|(?:the )?${timeValue}[- ]second mark\b|frame \d+\b)`;
-var shotClock = new RegExp(String.raw`\b(?:at|by|for|over|within|after|from)\s+(?:about\s+)?${shotTimeOffset}(?:\s+into (?:this|the) (?:shot|scene|take))?|\[\s*${shotSecondRange}\s*\]|\b${shotSecondRange}|${bracketedCode}`, "gi");
 
 // src/msr-opening.ts
 import { createRequire as createRequire7 } from "node:module";
@@ -61469,7 +61471,7 @@ var shotDialogueSchema = external_exports.object({
       tts: nonEmpty2.describe("The spoken line, in the video's language"),
       sub: external_exports.string().optional().describe("The written notation when it differs from tts"),
       voiceoverKind: external_exports.literal("inner_thought").nullable().optional().describe("Private thought in this character\u2019s voice; null clears the designation"),
-      acting: actingSchema.nullable().optional().describe("How this line is spoken. Omit to keep it, null clears it, an object replaces it."),
+      acting: actingSchema.optional().describe("Give each line an English direction. Omit acting only to reuse a valid direction by line ID."),
       delivery: external_exports.enum(["voiceover", "on_screen", "off_screen"]).optional().describe("Default: on_screen for one of the shot's characters, voiceover for anyone else")
     }).strict()).describe("Every line of the shot in spoken order; [] makes it silent")
   }).strict()).min(1)

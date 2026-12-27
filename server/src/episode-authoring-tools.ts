@@ -10,14 +10,14 @@ import type { Tool } from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';
 import { zodToJsonSchema } from 'zod-to-json-schema';
 import { cameraAssessment, cameraReadinessSnapshot, cameraStatusSummary, cameraReviewPacket, observation, recordObservation, recordSceneCameraReview, requireSceneCameraReviews } from './scene-camera-review.js';
-import { checkDraftCamera, sceneTurnDirection } from './video-prompt.js';
+import { actingDirectionIssue, checkDraftCamera, sceneTurnDirection } from './video-prompt.js';
 import { withoutShotClocks } from './scene-prompt.js';
 import { refreshAuthoringReview } from './video-review.js';
 import { sceneVideoDirectionSchema } from './msr-opening.js';
 import { authoringGuard, episodePerformance, readAuthoringStatus, requirePromptHandoff } from './production-workflow.js';
 import { requireReadyProject } from './project.js';
 import { replaceBoardFile } from './routing-files.js';
-import { previewShotComposition, compositionPreviewSchema, bindScenePrompt, boardCameraDirections, episodeCameraWording, patchImageDrafts, PLUGIN_ROOT, promptHolder, readBoard, REFERENCES_DIR, serializeBoard, storyboardApplySchema } from './storyboard.js';
+import { previewShotComposition, compositionPreviewSchema, bindAuthoredPrompt, boardCameraDirections, episodeCameraWording, patchImageDrafts, PLUGIN_ROOT, promptHolder, readBoard, REFERENCES_DIR, serializeBoard, storyboardApplySchema } from './storyboard.js';
 import { bindShotDraft, checkActionDraft, actionDraftIssue, requireRevisedDirection, staleShotPrompt } from './shot-composition.js';
 import {memoryRead,memoryPreview,memoryAccept,readMemory,previewMemory,stageMemory,acceptMemory} from './character-memory.js';
 import { rehearsalSchema, rehearse } from './action-rehearsal.js';
@@ -171,17 +171,18 @@ function videoPromptIssue(board:Board, scene:Scene) {
   return load(join(PLUGIN_ROOT,'skills/storyboard/references/render-routing.js')).sceneVideoIssue(scene, cards);
 }
 /** Every spoken turn of a call in performance order, with the delivery cue prompt_write expects above its speaker line. */
-function deliveryTurns(cards: Parameters<typeof bindScenePrompt>[1]) {
+function deliveryTurns(cards: Parameters<typeof bindAuthoredPrompt>[1]) {
   type Line = {id?:string;speaker?:string;tts?:string;delivery?:string;voiceoverKind?:string;acting?:Parameters<typeof sceneTurnDirection>[0]};
   const {orderedSpeech} = load(join(REFERENCES_DIR,'scene-direction.js')) as {orderedSpeech(card:unknown):Line[]};
   const lines = cards.flatMap(card => orderedSpeech(card)).filter(line => line.tts?.trim());
-  if (!lines.some(line => line.acting)) return undefined;
+  if (!lines.length) return undefined;
   const script = lines.map(line => line.tts!);
   const compile = (line:Line, localized:boolean) => withoutShotClocks(sceneTurnDirection(line.acting,line.tts,localized),script).trim();
   return lines.map(line => {
     const turn = {...(line.id ? {id:line.id} : {}), speaker:line.speaker, words:line.tts, ...(line.delivery ? {delivery:line.delivery} : {}),
       ...(line.voiceoverKind ? {voiceoverKind:line.voiceoverKind} : {})};
-    if (!line.acting) return turn;
+    const cueIssue = actingDirectionIssue(line);
+    if (cueIssue) return {...turn, cueIssue};
     try {
       const cue = compile(line,false);
       if (!cue) return turn;
@@ -244,11 +245,13 @@ function readPrompts({episode}: z.infer<typeof episodeSchema>) {
         ...(turns ? {turns} : {}),
         ...(staleShotPrompt(win,plan.sceneNo,plan.part) ? {refreshRequired:true} : {}),
         prompt};
-    // ponytail: turns on shot-video rows only. A scene_or_part board reads line acting from storyboard_read level full; add turns from each part's shot list if such a board needs cues.
-    }) : videoScenes.flatMap(scene => [
-      {sceneNo:scene.no, prompt:scene.videoDirection?.prompt ?? null},
-      ...(scene.parts ?? []).map((part,i) => ({sceneNo:scene.no, part:String.fromCharCode(66+i), prompt:part.videoDirection?.prompt ?? null})),
-    ]),
+    }) : videoScenes.flatMap(scene => [scene,...scene.parts ?? []].map((holder,index) => {
+      const part = index ? String.fromCharCode(65+index) : undefined;
+      const plan = videoCameraPlans.find(p=>p.sceneNo===scene.no && (p.part ?? 'A')===(part ?? 'A'));
+      const turns = deliveryTurns((win.SCENES ?? []).filter(c=>c.scene===scene.no &&
+        (!scene.parts?.length || plan?.shots.some(s=>s.shotId===c.id))));
+      return {sceneNo:scene.no, ...(part && {part}), ...(turns && {turns}), prompt:holder.videoDirection?.prompt ?? null};
+    })),
   };
 }
 
@@ -291,7 +294,7 @@ function writePrompts(input: z.infer<typeof promptWrite>) {
     const residual=actionResidual(scene,part);
     if(residual&&prompt!==residual)throw Error('action_projection_drift: copy structuredPrompt from prompt_read');
     if (shotOwned) checkActionDraft(cards[0],scene,prompt);
-    const draft = bindScenePrompt(scene,cards,plan,prompt);
+    const draft = bindAuthoredPrompt(scene,cards,plan,prompt);
     if (shotOwned && staleShotPrompt(win,sceneNo,part)) {
       if (!residual && draft === holder.videoDirection?.prompt)
         throw new Error('shot_prompt_stale: revise the draft to reflect the new direction for ' + part);
@@ -432,8 +435,8 @@ export const episodeAuthoringTools = [
   authoringTool('story_read', 'Read episode story', 'Check cutReview for the ordered fiction events and possible repetitions. Read the five storyStages, episode synopsis, detailed story and their revision hashes. Inspect knowledge for the evidence behind each character’s decisions. Read promiseCoverage for the question, performed evidence and open series questions. Show synopsisPresentation for a reviewed synopsis. Use synopsisFindings to repair a draft. Before writing lines read cast: each character’s sheet speech notes (sheet.missing lists what the sheet leaves open) and precedent, the first and last line they spoke to each listener in the previous episode with its delivery note. previous.state is same, changed or unpinned against the revision the synopsis pinned; changed and unpinned lines are reference, not confirmed canon. Pass previous when no saved synopsis names the earlier episode.', storyRead, readStory),
   authoringTool('story_write', 'Write episode story', 'Before writing prose, save storyStages alone with expectedStoryStagesSha256 (null for a new plan). Then save the synopsis or detail against the returned stage file hash. For fiction mark character access and uncertainty on performed events. Inspect story_read.knowledge. For fast fiction include scenario-json.pacing. Resolve story_read.pacing findings with the writer before handoff. Use detail.lineEdit with 1-based beat and event positions, the current hashes and the replacement text.', storyWrite, writeStory),
   authoringTool('scene_camera_review', 'Review scene camera direction', 'Use status once for all scenes or sceneNos. Check an individual override with sceneNo and shotId. Inspect shotOverrides and reuse ready receipts in their own scope. Prepare and independently review each remaining scope, then record against its revision. Inspect crossSceneContext and unresolvedConflicts across scene boundaries and cycles. Give separate observations and alternatives for different viewer intentions. V2 photographic shots need viewer intent, size, angle and camera work. Validate depth when specified or required by a focus effect. Fix missing evidence and requiresRead conflicts before ready. For a deliberate exception give a separate visual justification per shot, code and momentId in conflictResolutions. Cover all parts before authoring prompts. Use observe to save measured playback intervals without rewriting the board.', cameraReview, reviewCamera),
-  authoringTool('prompt_read', 'Read episode prompts', 'Read image drafts, video prompts and revisions. For videoPromptScope=shot (STORY.shotVideoVersion 1 or 2), videoPrompts lists one row per generated shot with its shot ID in part. Its turns give every spoken turn in performance order. Where the prompt names speakers with {id.voice} lines, write the cue of a turn unchanged above its speaker line. A localCue is in the story language: Flow adds it itself and such a line cannot carry it. Return a cueIssue to the director. Only scene_or_part boards share a prompt across a scene or part. Match sceneNo and part to videoCameraPlans for holds, cues, paths and landings. sceneCameraRanges gives inclusive storyboard shot numbers. cameraPromptIssue identifies missing or conflicting directions.', episodeSchema, readPrompts),
-  authoringTool('prompt_write', 'Write episode prompts', 'Save image and video drafts against the reviewed board and refresh its existing review page. Copy sceneNo and part from prompt_read.videoPrompts. For videoPromptScope=shot every video prompt requires a shot ID in part (scene_shot_required). Save its opening image under shot_reference and later images by guideFrame. The Prompt tab shows generation text and history. A reviewWarning means the save succeeded and the display needs a refresh.', promptWrite, writePrompts),
+  authoringTool('prompt_read', 'Read episode prompts', 'Read image drafts, video prompts and revisions. For videoPromptScope=shot (STORY.shotVideoVersion 1 or 2), videoPrompts lists one row per generated shot with its shot ID in part. Each call lists spoken turns in performance order. Resolve shot_acting_required on the board before writing. Where the prompt names speakers with {id.voice} lines, write the cue of a turn unchanged above its speaker line. A localCue is in the story language: Flow adds it itself and such a line cannot carry it. Return a cueIssue to the director. Only scene_or_part boards share a prompt across a scene or part. Match sceneNo and part to videoCameraPlans for holds, cues, paths and landings. sceneCameraRanges gives inclusive storyboard shot numbers. cameraPromptIssue identifies missing or conflicting directions.', episodeSchema, readPrompts),
+  authoringTool('prompt_write', 'Write episode prompts', 'Save image and video drafts against the reviewed board and refresh its existing review page. Copy sceneNo and part from prompt_read.videoPrompts. Each spoken turn needs an English acting.direction on the board (shot_acting_required). For videoPromptScope=shot every video prompt requires a shot ID in part (scene_shot_required). Save its opening image under shot_reference and later images by guideFrame. The Prompt tab shows generation text and history. A reviewWarning means the save succeeded and the display needs a refresh.', promptWrite, writePrompts),
   authoringTool('glossary_read', 'Read the filmmaking glossary', 'Look up setup, payoff, cliffhanger, visual styles, filming techniques and their usage guides.', z.object({}).strict(),
     () => load(join(PLUGIN_ROOT,'skills/_shared/episode-authoring/glossary.js')).readGlossary()),
 ];

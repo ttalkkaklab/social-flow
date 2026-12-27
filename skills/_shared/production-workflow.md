@@ -133,7 +133,8 @@ input validation stay. Work in this order:
    and the word, action or cut that should take over when the cue ends.
 3. Each shot's characters (`shot_characters`) with each one's `expression` — the
    visible state the scene's situation puts on their face — then their lines (`shot_dialogue`), each with
-   the delivery its scenario event notes as `acting.direction` in English.
+   a short English `acting.direction`. Translate the scenario note or direct the voice from
+   the speaker's intent. Resolve `shot_acting_required` before the storyboard handoff.
    Then each scene's music decision (`story_music`, user directive 2026-11-14): `score` with a
    cue or `none`, each with its reason, read against the channel's saved music direction.
    The director records these and names each new cue's role (2026-12-09).

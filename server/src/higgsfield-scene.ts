@@ -312,7 +312,7 @@ export function composeHiggsfieldScene(
     assertSceneDialogue(
       symbolic(prompt),
       timeline.shots.flatMap((shot, i) => (shot.dialogue ?? []).map(t => ({
-        speaker: t.speaker, tts: t.text, delivery: t.delivery, shotNumber: cards.length > 1 ? i + 1 : undefined,
+        speaker: t.speaker, tts: t.text, delivery: t.delivery, inlineCue: t.direction, shotNumber: cards.length > 1 ? i + 1 : undefined,
       }))),
       promptCast,
       composedTemplate,

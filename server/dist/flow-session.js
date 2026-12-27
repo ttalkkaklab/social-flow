@@ -12,6 +12,7 @@ import { z } from 'zod';
 import { createRequire } from 'node:module';
 import { previousAttempts } from './video-routing.js';
 import { requireCycleHandoff, selectedFlowDurations } from './production-workflow.js';
+import { actingRequired } from './video-prompt.js';
 import { prepareFlow, sizeFlowFixture } from './flow-prepare.js';
 import { productionMetrics } from './production-metrics.js';
 import { cameraReadinessSnapshot, evaluateSceneCameraReadiness } from './scene-camera-review.js';
@@ -378,7 +379,7 @@ function manifest(input, binding, state, replay, skipEligibility = !!replay, pre
     const win = loaded.win;
     // Recover current jobs with the same input filters used at dispatch, even after review receipts expire.
     // The admission check below already reads the effective shot or scene camera receipt.
-    const report = prepareFlow({ action: 'inspect', episode, sceneNo, part }, input.noPreviz === true, legacy, replay === 'timed' || legacy, previous && replay !== 'previousPrompt' && replay !== 'registrationOnly', previous, !!replay, { ...loaded, previousAssets, previousDepth, files, binding, previousFraming: skipEligibility && (previousFraming || previousDepth || previousAssets) }, true);
+    const report = prepareFlow({ action: 'inspect', episode, sceneNo, part }, input.noPreviz === true, legacy, replay === 'timed' || legacy, previous && replay !== 'previousPrompt' && replay !== 'registrationOnly', previous, !!replay, { ...loaded, recovering: skipEligibility, previousAssets, previousDepth, files, binding, previousFraming: skipEligibility && (previousFraming || previousDepth || previousAssets) }, true);
     const images = new Map();
     const failures = new Set();
     const visible = new Set();
@@ -715,9 +716,18 @@ function manifest(input, binding, state, replay, skipEligibility = !!replay, pre
             failures.add('voice_direction_mismatch');
         else {
             failures.delete('pinned_voice_unsupported');
+            // Native speaker templates already carry a cue above the attribution.
+            // Move only that turn's own standalone cue into its numbered row.
+            if (!skipEligibility)
+                text = text.split('\n').filter((row, i, rows) => {
+                    const line = rows[i + 1]?.match(/\[Line (\d+)\] /);
+                    return !line || row.trim() !== spoken[Number(line[1]) - 1]?.deliveryCue?.replace(/ {2,}/g, ' ');
+                }).join('\n');
             const lines = spoken.map((t, index) => {
                 const acting = previous ? t.acting?.direction :
-                    t.deliveryCue && !text.includes(t.deliveryCue + '\n') ? t.deliveryCue : undefined;
+                    skipEligibility && t.deliveryCue && text.includes(t.deliveryCue + '\n') ? undefined : t.deliveryCue;
+                if (!skipEligibility && !acting)
+                    failures.add(actingRequired);
                 return [String(index + 1), t.speaker, t.kind, acting].filter(Boolean).join(' / ');
             });
             text = ['Generate the entire soundtrack natively. Perform only numbered [Line N] dialogue once, in order, in its written language. Leave all other quoted text silent.',
@@ -1458,7 +1468,7 @@ async function runBatch(input, drive, root, file) {
             const blockers = planBlockers(plan, recover);
             // Unknown blockers can affect the entire project. Only skip known shot-local review or input issues.
             if (input.continueIndependent && !recover && blockers.length && blockers.every(code => [
-                'camera_review_required', 'viewer_intent_required', 'shot_prompt_stale', 'prompt_required', 'duration_too_short',
+                actingRequired, 'camera_review_required', 'viewer_intent_required', 'shot_prompt_stale', 'prompt_required', 'duration_too_short',
                 'staged_start_review_required', 'staged_end_review_required', 'staged_picture_required', 'start_missing',
                 'pilot_edit_unsupported', 'shot_take_handle', 'shot_framing_conflict', 'moment_coverage_conflict', 'shot_depth_conflict',
             ].includes(code))) {
@@ -1830,7 +1840,7 @@ export async function flowSession(raw, drive = runEgo) {
                 const plan = input.sheets ? sheetPlan(files, state) : manifest(input, binding, state);
                 check(plan.manifest === input.manifest, 'manifest_changed');
                 if (!input.sheets) {
-                    const missing = plan.blockers.filter(b => b === 'camera_review_required' || b === 'no_video' ||
+                    const missing = plan.blockers.filter(b => b === actingRequired || b === 'camera_review_required' || b === 'no_video' ||
                         b.startsWith('cycle_review:') || b.startsWith('asset_coverage_required:') || b.startsWith('character_') || b.startsWith('staged_') || b.startsWith('proportion_'));
                     check(!missing.length, 'blocked: ' + missing.join(', '));
                     checkEvidenceGuard(plan.evidenceGuard);

@@ -11,7 +11,7 @@ import { actionDraftIssue, checkContinuousPrompt, checkOrderedStates, checkShotR
 import { nativeVoiceLabel, quotedSegments } from './prompt-language.js';
 import { promptSpans, withoutShotClocks } from './scene-prompt.js';
 import { readyIntent } from './viewer-intent.js';
-import { checkBearing, attributeWords, withOpeningSoundCues, shotVisualDirection, shotVisualParts, resolvedDirection, sceneShotNotes, sceneTurnDirection } from './video-prompt.js';
+import { actingFindings, actingRequired, checkBearing, attributeWords, withOpeningSoundCues, shotVisualDirection, shotVisualParts, resolvedDirection, sceneShotNotes, sceneTurnDirection } from './video-prompt.js';
 import { pictureInputs } from './video-registry.js';
 const load = createRequire(import.meta.url);
 const inspect = z.object({
@@ -364,6 +364,8 @@ export function prepareFlow(args, localBlocking = false, legacy = false, replayT
             const originals = members.filter(c => shotIds.includes(c.id));
             if (!previousPrompt && originals.some(c => video.isGeneratedShot(scene, c) && !readyIntent(c, scene)))
                 blockers.add('viewer_intent_required');
+            if (!historical && !preloaded?.recovering && actingFindings(originals).length)
+                blockers.add(actingRequired);
             const base = { sceneNo: scene.no, part, takeKey: parts.takeKey(scene.no, part), shotIds,
                 sourceIds: originals.flatMap(c => shotComposition().sourceIds(c)), beatKeys: originals.flatMap(c => shotComposition().keys(c)) };
             if (grouping?.groups.some(g => g.key === part))
