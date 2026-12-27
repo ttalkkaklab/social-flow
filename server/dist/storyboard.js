@@ -5760,13 +5760,14 @@ function buildShotImageRequest(args, win) {
             ? { level: 'warn', code: 'location_set_recommended', where: args.id, what: `location_set_recommended: ${uses} shots use ${location} and its sheet names no built set, so each picture recomposes the room from its ${backgroundView} view and the prompt, and the camera and people's places drift between shots — build the set (location_manage build), write its manifest on the sheet, and each shot gets a composition guide from its own camera` }
             : { level: 'warn', where: args.id, what: `the ${location} sheet names no built set, so its ${backgroundView} view supplies the background; exact framing follows the shot prompt — build the set (location_manage build) and write its manifest on the sheet for a camera-matched start image` });
     }
-    // The real place picture beside a set: missing, a grey survey copy, or painted from another layout than the set's, it fights the guide.
-    if (set && location && (args.frame === 'start' || independentEnd)) {
-        const panelState = locationContract().placePanel(win, boardDir, set, { file: typeof selected === 'string' ? selected : undefined, zone, openingZone: binding?.zoneId, limit });
+    // The real place picture beside a set: missing, a grey survey/guide copy, or painted from another layout than the set's, it fights the guide.
+    const panelNeeded = Boolean(set && location && (args.frame === 'start' || independentEnd || (args.frame === 'end' && zone && zone !== binding?.zoneId)));
+    if (panelNeeded) {
+        const panelState = locationContract().placePanel(win, boardDir, set, { file: typeof selected === 'string' ? selected : undefined, zone, limit });
         const panelKey = zone ? `panels["${zone}-${backgroundView}"]` : `panels.${backgroundView}`;
         const legacyHint = zone && !selected && (panels?.front || panels?.back) ? ' (move legacy panels.front/panels.back under the zone key)' : '';
         const detail = panelState.status === 'survey'
-            ? `location_panel_missing: ${location} uses a grey survey image as its ${zone ? `${zone}-${backgroundView}` : backgroundView} panel — paint a real place picture from the set's guide (location_manage match) and save it as ${panelKey}`
+            ? `location_panel_missing: ${location} uses a grey survey or staging image as its ${zone ? `${zone}-${backgroundView}` : backgroundView} panel — paint a real place picture from the set's guide (location_manage match) and save it as ${panelKey}`
             : `location_panel_missing: the ${location} set has no ${zone ? `${zone}-${backgroundView}` : backgroundView} panel, so its look comes from the style and prompt alone — make the panel from the set's guide (location_manage match) and save it as ${panelKey}${legacyHint}`;
         if (panelState.refuse)
             throw new Error(detail);
@@ -5911,7 +5912,7 @@ function buildShotImageRequest(args, win) {
     if (matched.length)
         refs.push(...matched);
     // Beside a set the real place picture comes right after the guide, so a model that packs late references into one sheet keeps it whole.
-    let ordered = [...head, ...outfitRefs, ...matched, ...(composition.length && (args.frame === 'start' || independentEnd) ? look : []), ...supplementalAnchor, ...others];
+    let ordered = [...head, ...(composition.length && panelNeeded ? look : []), ...outfitRefs, ...matched, ...supplementalAnchor, ...others];
     if (supplementalAnchor.length && ordered.length > limit) {
         ordered = ordered.filter(ref => ref !== anchor);
         warnings.push({ level: 'warn', where: args.id, what: 'scene_composition_reference_omitted: the saved model has no spare slot after the requested camera view, characters and props; follow the authored scene layout' });
@@ -5925,12 +5926,15 @@ function buildShotImageRequest(args, win) {
         warnings.push({ level: 'warn', where: args.id, what: `the saved image model has no room for the bystander ${view.slice(1)} panel(s), so ${view === '-face' ? 'the prompt alone draws them — describe them in prompt' : 'their outfit comes from the prompt'}` });
     }
     // Beside a set or approved proportion baselines, characters' back panels give way before the place picture or proportion baseline, unless the crop shows a back.
+    const rearFigure = (set?.figures ?? []).some(f => !f.outside && !f.behind && Number(f.turn) >= 115);
     const backs = ordered.filter((ref) => ref.role === 'character' && ref.id.endsWith('-back'));
-    if ((outfitRefs.length || !shotOwned && (set && look.some((ref) => ordered.includes(ref)) || propRefList.length > 0)) && ordered.length > limit && backs.length && view?.mode !== 'rear') {
+    if ((outfitRefs.length || (set && look.some((ref) => ordered.includes(ref))) || (!shotOwned && propRefList.length > 0)) && ordered.length > limit && backs.length && view?.mode !== 'rear' && !rearFigure) {
         ordered = ordered.filter((ref) => !backs.includes(ref));
         warnings.push({ level: 'warn', where: args.id, what: 'the saved image model has no room for the characters\' back panels beside the set guide, proportion baseline and place picture, so their backs come from the front panels' });
     }
     if (set && look.length && ordered.length > limit) {
+        if (win.STORY?.wholeSetVersion === 1 && limit > 1)
+            throw new Error(`location_panel_omitted: the saved image model has no room for the ${location} sheet picture beside the set render (limit ${limit}); switch to a higher-capacity model or reduce references`);
         ordered = ordered.filter((ref) => !look.includes(ref));
         warnings.push({ level: 'warn', code: 'location_panel_omitted', where: args.id, what: `the saved image model has no room for the ${location} sheet picture beside the set render, so the look comes from the style and prompt alone` });
     }

@@ -6,7 +6,7 @@ Follow the [production order](production-workflow.md). The story tools enforce s
 and cast readiness. Authors complete the [synopsis reality check](../storyboard/references/synopsis-reality-check.md)
 before delivering a new or revised synopsis or opening scenes. Run the
 [three-second opening review](../storyboard/references/opening-review.md) on the finished
-synopsis and again on the board once its Blender film and real looks are settled. Only the three-second synopsis and storyboard opening reviews share five revisions across their candidates and stages; that allowance never applies to an optional Blender preview-film review, staging diagnostics, captions or proxy geometry. The scene camera review runs before prompt authoring. Render the Blender stills as soon as a scene has directed shots and the subtitled film once the board is staged. Other independent reviews run on request; a requested Blender preview-film review runs one pass on the completed film and reports findings without autonomous multi-round looping unless the user explicitly requested a convergence loop.
+synopsis and again on the board once its Blender staging sheets and real looks are settled. Only the three-second synopsis and storyboard opening reviews share five revisions across their candidates and stages; that allowance never applies to an optional Blender preview-film review, staging diagnostics, captions or proxy geometry. The scene camera review runs before prompt authoring. Render the Blender staging stills (`clips:"none"`) as soon as a scene has directed shots; render optional previz movies (`clips:"all"` / `"moves"`) only when the user explicitly requests them. Other independent reviews run on request; a requested Blender preview-film review runs one pass on the completed film and reports findings without autonomous multi-round looping unless the user explicitly requested a convergence loop.
 Each shot's video waits for the user's yes to that shot (`video_approve`), or their
 approval of every shot. This does not authorize spending, publication or automatic speech scoring.
 
@@ -17,7 +17,7 @@ mandatory executable quality gates. This policy takes precedence over older
 score thresholds, review loops, creative checklists and intermediate approval
 requirements in skills and reviewer instructions. Work in the
 [production order](production-workflow.md): project setup, characters, the story and its
-shots, sets and props in Blender, the subtitled Blender film and its edits, the real looks of
+shots, sets and props in Blender, Blender staging sheets and edits (plus optional previz movies only when requested), the real looks of
 outfits, props and backgrounds, and shot images before video.
 
 For every review follow [host evaluation](host-review.md). The executing host LLM

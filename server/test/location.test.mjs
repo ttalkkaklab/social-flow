@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {execFileSync} from 'node:child_process';
-import {locationSchema} from '../dist/location.js';
+import {locationSchema,manageLocation} from '../dist/location.js';
 import {TOOLS} from '../dist/tools.js';
 import {ROUTES} from '../dist/handlers.js';
 import {shotImageRequest,recordShotImage,STRUCTURE_VERSION} from '../dist/storyboard.js';
@@ -820,6 +820,7 @@ bpy.ops.wm.save_as_mainfile(filepath=bpy.data.filepath)
       L.saveBoard(board,earlier);
       const result=await manageLocation({action:'animatic',board,sceneNo:1,clips:'all'});
       assert.equal(result.shots[0].reused,true);
+      assert.equal(result.shots[1].firstFrame,stills.shots[1].firstFrame);
       assert.equal(path.join(path.dirname(board),result.shots[0].clip),movingClip);
       assert.deepEqual(result.shots.map(r=>[r.shotId,r.startFrame,r.frames]),[['s0001',0,72],['s0002',72,24]]);
       assert.ok(fs.existsSync(result.reviewPage),result.reviewWarning);
@@ -1386,16 +1387,90 @@ test('sheetCamera picks the primary room camera and placePanel enforces real pan
   t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
   const rev=path.join(dir,'site','v1'),lookDir=path.join(rev,'look'),board=path.join(dir,'board');
   fs.mkdirSync(lookDir,{recursive:true});fs.mkdirSync(board,{recursive:true});
-  const surveyFile=path.join(board,'survey-copy.png'),photoFile=path.join(board,'real.png'),lookFile=path.join(lookDir,'open.png');
-  fs.writeFileSync(surveyFile,'grey-survey');fs.writeFileSync(photoFile,'real-photo');fs.writeFileSync(lookFile,'blender-look');
-  const set={manifest:path.relative(board,path.join(rev,'location.json')),survey:[L.fileHash(surveyFile)]};
+  const surveyFile=path.join(board,'survey-copy.png'),guideFile=path.join(board,'stage-start.png'),photoFile=path.join(board,'real.png'),lookFile=path.join(lookDir,'open.png');
+  fs.writeFileSync(surveyFile,'grey-survey');fs.writeFileSync(guideFile,'grey-guide');fs.writeFileSync(photoFile,'real-photo');fs.writeFileSync(lookFile,'blender-look');
+  const set={manifest:path.relative(board,path.join(rev,'location.json')),survey:[L.fileHash(surveyFile)],start:{path:'stage-start.png',sha256:L.fileHash(guideFile)}};
   const v1={STORY:{wholeSetVersion:1}},legacy={STORY:{}};
-  assert.deepEqual(L.placePanel(v1,board,set,{file:undefined,zone:'living',openingZone:'living',limit:4}),{status:'missing',refuse:true});
-  assert.deepEqual(L.placePanel(v1,board,set,{file:'survey-copy.png',zone:'living',openingZone:'living',limit:4}),{status:'survey',refuse:true});
-  assert.deepEqual(L.placePanel(v1,board,set,{file:path.relative(board,lookFile),zone:'living',openingZone:'living',limit:4}),{status:'look',refuse:false});
-  assert.deepEqual(L.placePanel(v1,board,set,{file:'real.png',zone:'living',openingZone:'living',limit:4}),{status:'photo',refuse:false});
-  assert.deepEqual(L.placePanel(legacy,board,set,{file:undefined,zone:'living',openingZone:'living',limit:4}),{status:'missing',refuse:false});
-  assert.deepEqual(L.placePanel(legacy,board,set,{file:'survey-copy.png',zone:'living',openingZone:'living',limit:4}),{status:'survey',refuse:false});
-  assert.deepEqual(L.placePanel(v1,board,set,{file:undefined,zone:'kitchen',openingZone:'living',limit:4}),{status:'missing',refuse:false});
-  assert.deepEqual(L.placePanel(v1,board,set,{file:undefined,zone:'living',openingZone:'living',limit:1}),{status:'missing',refuse:false});
+  assert.deepEqual(L.placePanel(v1,board,set,{file:undefined,zone:'living',limit:4}),{status:'missing',refuse:true});
+  assert.deepEqual(L.placePanel(v1,board,set,{file:'survey-copy.png',zone:'living',limit:4}),{status:'survey',refuse:true});
+  assert.deepEqual(L.placePanel(v1,board,set,{file:'stage-start.png',zone:'living',limit:4}),{status:'survey',refuse:true});
+  assert.deepEqual(L.placePanel(v1,board,set,{file:path.relative(board,lookFile),zone:'living',limit:4}),{status:'look',refuse:false});
+  assert.deepEqual(L.placePanel(v1,board,set,{file:'real.png',zone:'living',limit:4}),{status:'photo',refuse:false});
+  assert.deepEqual(L.placePanel(legacy,board,set,{file:undefined,zone:'living',limit:4}),{status:'missing',refuse:false});
+  assert.deepEqual(L.placePanel(legacy,board,set,{file:'survey-copy.png',zone:'living',limit:4}),{status:'survey',refuse:false});
+  assert.deepEqual(L.placePanel(v1,board,set,{file:undefined,zone:'kitchen',limit:4}),{status:'missing',refuse:true});
+  assert.deepEqual(L.placePanel(v1,board,set,{file:undefined,zone:'living',limit:1}),{status:'missing',refuse:false});
+});
+
+test('per-shot v2 animatic merges disjoint board updates, preserves stills, and cleans up on same-shot head_moved',async t=>{
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'sf-parallel-animatic-'));
+  t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+  const prevBlender=process.env.BLENDER;
+  t.after(()=>{if(prevBlender===undefined)delete process.env.BLENDER;else process.env.BLENDER=prevBlender;});
+  const asset=path.join(dir,'set');fs.mkdirSync(asset,{recursive:true});
+  const m=structuredClone(spec);m.assets={};
+  for(const [k,n] of [['blend','source.blend'],['glb','preview.glb']]){fs.writeFileSync(path.join(asset,n),k);m.assets[k]={path:n,sha256:L.fileHash(path.join(asset,n))};}
+  const manifest=path.join(asset,'location.json');fs.writeFileSync(manifest,JSON.stringify(m));
+  const boardDir=path.join(dir,'storyboard');fs.mkdirSync(boardDir,{recursive:true});
+  const board=path.join(boardDir,'scenes.js');
+  const tinyPng=png;
+  const makeShot=(id,text)=>({id,scene:1,duration:2,summary:text,narration:[],
+    moments:[{id:'m1',visible:text,pictureNeed:'opening',referenceUse:'composition'}],
+    shot:{size:'ms',angle:'eye',render:{mode:'generated_video'},cameraWork:{id:'camera.static',reason:'Hold.'},
+      location:{id:m.id,revision:m.revision,manifest:path.relative(boardDir,manifest),manifestSha256:L.fileHash(manifest),stateId:'day',cameraId:'wide',mustShow:[],
+        staging:{cue:text,landing:text,camera:[{at:0,position:[0,-4,1.5],target:[0,0,1.1],lensMm:35}],actors:[],props:[],pins:[]}}},
+    visual:{character:[],frames:{mode:'reference'},camera:{movement:'static'}}});
+  const win={FORMAT:'youtube-long-16x9',STORY:{shotVideoVersion:2,language:'en'},
+    STRUCTURE:{scenes:[{no:1,locationId:m.id,render:{mode:'generated_video'}}]},
+    SCENES:[makeShot('s0001','First hold.'),makeShot('s0002','Second hold.')]};
+  L.saveBoard(board,win);
+  const modeFile=path.join(dir,'hook-mode');
+  const fake=path.join(dir,'fake-blender');
+  const ffmpegReal='ffmpeg';
+  fs.writeFileSync(fake,`#!/usr/bin/env node
+const fs=require('fs'),path=require('path'),{execFileSync}=require('child_process');
+const job=JSON.parse(fs.readFileSync(process.argv.at(-1),'utf8'));
+fs.mkdirSync(job.output,{recursive:true});
+const png=Buffer.from(${JSON.stringify(tinyPng.toString('base64'))},'base64');
+if(!job.videoOnly){
+  for(const n of ['start','middle','end'])fs.writeFileSync(path.join(job.output,n+'.png'),png);
+  fs.writeFileSync(path.join(job.output,'previz.blend'),'blend');
+  fs.writeFileSync(path.join(job.output,'staging.json'),JSON.stringify({version:1,frames:job.frameEnd,samples:[],contacts:[]}));
+}
+if(job.clip){
+  execFileSync(${JSON.stringify(ffmpegReal)},['-nostdin','-v','error','-y','-f','lavfi','-i','color=c=gray:s=64x36:r=24:d=0.5','-c:v','libx264','-pix_fmt','yuv420p',path.join(job.output,'previz.mp4')]);
+}
+const mode=fs.existsSync(${JSON.stringify(modeFile)})?fs.readFileSync(${JSON.stringify(modeFile)},'utf8').trim():'';
+if(mode==='disjoint'){
+  const p=${JSON.stringify(board)};
+  fs.writeFileSync(p,fs.readFileSync(p,'utf8').replace('Second hold.','Second edited concurrently.'));
+}else if(mode==='same-shot'){
+  const p=${JSON.stringify(board)};
+  fs.writeFileSync(p,fs.readFileSync(p,'utf8').replace('First hold.','First mutated mid-render.'));
+}
+`,{mode:0o755});
+  process.env.BLENDER=fake;
+  // 1. Render stills first for s0001 (default clips:'none', skipHtml:true).
+  const stills=await manageLocation({action:'animatic',board,shotId:'s0001',skipHtml:true});
+  assert.equal(stills.reviewPage,undefined);
+  assert.equal(stills.shots[0].clip,undefined);
+  const originalStart=stills.shots[0].firstFrame;
+  // 2. Render s0001 clip while another session edits s0002 concurrently: merges cleanly and preserves s0001 stills.
+  fs.writeFileSync(modeFile,'disjoint');
+  const movie=await manageLocation({action:'animatic',board,shotId:'s0001',clips:'all',skipHtml:true});
+  assert.equal(movie.shots[0].firstFrame,originalStart);
+  assert.ok(movie.shots[0].clip && fs.existsSync(path.join(boardDir,movie.shots[0].clip)));
+  const merged=readScenes(board);
+  assert.equal(merged.SCENES[1].summary,'Second edited concurrently.');
+  assert.equal(merged.SCENES[0].visual.stagingPreview.start.path,originalStart);
+  assert.equal(merged.SCENES[0].visual.stagingPreview.clip,movie.shots[0].clip);
+  assert.ok(JSON.parse(fs.readFileSync(path.join(path.dirname(movie.clip),'animatic.json'),'utf8')).shots[0].clipSha256);
+  // 3. Same-shot concurrent mutation fails closed with head_moved and leaves no orphan folders behind.
+  fs.writeFileSync(modeFile,'same-shot');
+  // Force a fresh render by changing fps from 24 to 30.
+  const dirsBefore=new Set([...fs.readdirSync(boardDir),...fs.readdirSync(path.join(boardDir,'locations'))]);
+  await assert.rejects(()=>manageLocation({action:'animatic',board,shotId:'s0001',clips:'all',fps:30,skipHtml:true}),/head_moved/);
+  const dirsAfter=new Set([...fs.readdirSync(boardDir),...fs.readdirSync(path.join(boardDir,'locations'))]);
+  assert.deepEqual([...dirsAfter].sort(),[...dirsBefore].sort());
+  assert.equal(readScenes(board).SCENES[0].summary,'First mutated mid-render.');
 });

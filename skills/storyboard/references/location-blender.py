@@ -312,11 +312,13 @@ def render_previz(actors, stage):
                 scene.frame_set(frame)
                 stage.select_pose((frame-1) / max(1, scene.frame_end-1))
                 inspect_frame(frame)
-        stage.report(out)
+        if not job.get('videoOnly'):
+            stage.report(out)
     scene['locationFingerprint'] = job['fingerprint']
     scene.frame_set(1)
     walk_camera()
-    bpy.ops.wm.save_as_mainfile(filepath=os.path.join(out, 'previz.blend'))
+    if not job.get('videoOnly'):
+        bpy.ops.wm.save_as_mainfile(filepath=os.path.join(out, 'previz.blend'))
     ims = scene.render.image_settings
     # Only explicit requests for local playback enable a movie.
     if job.get('clip', False):
@@ -335,15 +337,16 @@ def render_previz(actors, stage):
         if len(videos) != 1:
             raise RuntimeError('Expected one complete location previz video')
         os.replace(os.path.join(out, videos[0]), os.path.join(out, 'previz.mp4'))
-    if hasattr(ims, 'media_type'):
-        ims.media_type = 'IMAGE'
-    ims.file_format = 'PNG'
-    ims.color_mode = 'RGB'
-    guides = [('guide-' + str(i), at) for i, at in waypoints.items()]
-    for name, frame in [('start', 1), ('middle', (scene.frame_end+1)//2), ('end', scene.frame_end), *guides]:
-        scene.frame_set(frame)
-        scene.render.filepath = os.path.join(out, name + '.png')
-        bpy.ops.render.render(write_still=True)
+    if not job.get('videoOnly'):
+        if hasattr(ims, 'media_type'):
+            ims.media_type = 'IMAGE'
+        ims.file_format = 'PNG'
+        ims.color_mode = 'RGB'
+        guides = [('guide-' + str(i), at) for i, at in waypoints.items()]
+        for name, frame in [('start', 1), ('middle', (scene.frame_end+1)//2), ('end', scene.frame_end), *guides]:
+            scene.frame_set(frame)
+            scene.render.filepath = os.path.join(out, name + '.png')
+            bpy.ops.render.render(write_still=True)
 
 
 def spatial_report(actors, phase, spec, state_id):

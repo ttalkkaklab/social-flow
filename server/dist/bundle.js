@@ -127585,11 +127585,12 @@ function buildShotImageRequest(args, win) {
     const uses = shots.filter((other) => other === shot2 || other.visual?.locationId === location2).length;
     warnings.push(uses > 1 ? { level: "warn", code: "location_set_recommended", where: args.id, what: `location_set_recommended: ${uses} shots use ${location2} and its sheet names no built set, so each picture recomposes the room from its ${backgroundView} view and the prompt, and the camera and people's places drift between shots \u2014 build the set (location_manage build), write its manifest on the sheet, and each shot gets a composition guide from its own camera` } : { level: "warn", where: args.id, what: `the ${location2} sheet names no built set, so its ${backgroundView} view supplies the background; exact framing follows the shot prompt \u2014 build the set (location_manage build) and write its manifest on the sheet for a camera-matched start image` });
   }
-  if (set && location2 && (args.frame === "start" || independentEnd)) {
-    const panelState = locationContract().placePanel(win, boardDir, set, { file: typeof selected === "string" ? selected : void 0, zone, openingZone: binding?.zoneId, limit });
+  const panelNeeded = Boolean(set && location2 && (args.frame === "start" || independentEnd || args.frame === "end" && zone && zone !== binding?.zoneId));
+  if (panelNeeded) {
+    const panelState = locationContract().placePanel(win, boardDir, set, { file: typeof selected === "string" ? selected : void 0, zone, limit });
     const panelKey = zone ? `panels["${zone}-${backgroundView}"]` : `panels.${backgroundView}`;
     const legacyHint = zone && !selected && (panels?.front || panels?.back) ? " (move legacy panels.front/panels.back under the zone key)" : "";
-    const detail = panelState.status === "survey" ? `location_panel_missing: ${location2} uses a grey survey image as its ${zone ? `${zone}-${backgroundView}` : backgroundView} panel \u2014 paint a real place picture from the set's guide (location_manage match) and save it as ${panelKey}` : `location_panel_missing: the ${location2} set has no ${zone ? `${zone}-${backgroundView}` : backgroundView} panel, so its look comes from the style and prompt alone \u2014 make the panel from the set's guide (location_manage match) and save it as ${panelKey}${legacyHint}`;
+    const detail = panelState.status === "survey" ? `location_panel_missing: ${location2} uses a grey survey or staging image as its ${zone ? `${zone}-${backgroundView}` : backgroundView} panel \u2014 paint a real place picture from the set's guide (location_manage match) and save it as ${panelKey}` : `location_panel_missing: the ${location2} set has no ${zone ? `${zone}-${backgroundView}` : backgroundView} panel, so its look comes from the style and prompt alone \u2014 make the panel from the set's guide (location_manage match) and save it as ${panelKey}${legacyHint}`;
     if (panelState.refuse) throw new Error(detail);
     if (panelState.status === "missing" || panelState.status === "survey") {
       warnings.push({ level: "warn", code: "location_panel_missing", where: args.id, what: detail });
@@ -127734,7 +127735,7 @@ function buildShotImageRequest(args, win) {
   const matches = codexShot ? continuityPictures(win, shot2, boardDir, args.guideFrame, args.matchShot) : [];
   const matched = matches.map((item2) => item2.ref);
   if (matched.length) refs.push(...matched);
-  let ordered2 = [...head, ...outfitRefs, ...matched, ...composition.length && (args.frame === "start" || independentEnd) ? look : [], ...supplementalAnchor, ...others];
+  let ordered2 = [...head, ...composition.length && panelNeeded ? look : [], ...outfitRefs, ...matched, ...supplementalAnchor, ...others];
   if (supplementalAnchor.length && ordered2.length > limit) {
     ordered2 = ordered2.filter((ref2) => ref2 !== anchor);
     warnings.push({ level: "warn", where: args.id, what: "scene_composition_reference_omitted: the saved model has no spare slot after the requested camera view, characters and props; follow the authored scene layout" });
@@ -127745,12 +127746,15 @@ function buildShotImageRequest(args, win) {
     ordered2 = ordered2.filter((ref2) => !spare.includes(ref2));
     warnings.push({ level: "warn", where: args.id, what: `the saved image model has no room for the bystander ${view2.slice(1)} panel(s), so ${view2 === "-face" ? "the prompt alone draws them \u2014 describe them in prompt" : "their outfit comes from the prompt"}` });
   }
+  const rearFigure = (set?.figures ?? []).some((f3) => !f3.outside && !f3.behind && Number(f3.turn) >= 115);
   const backs = ordered2.filter((ref2) => ref2.role === "character" && ref2.id.endsWith("-back"));
-  if ((outfitRefs.length || !shotOwned && (set && look.some((ref2) => ordered2.includes(ref2)) || propRefList.length > 0)) && ordered2.length > limit && backs.length && view?.mode !== "rear") {
+  if ((outfitRefs.length || set && look.some((ref2) => ordered2.includes(ref2)) || !shotOwned && propRefList.length > 0) && ordered2.length > limit && backs.length && view?.mode !== "rear" && !rearFigure) {
     ordered2 = ordered2.filter((ref2) => !backs.includes(ref2));
     warnings.push({ level: "warn", where: args.id, what: "the saved image model has no room for the characters' back panels beside the set guide, proportion baseline and place picture, so their backs come from the front panels" });
   }
   if (set && look.length && ordered2.length > limit) {
+    if (win.STORY?.wholeSetVersion === 1 && limit > 1)
+      throw new Error(`location_panel_omitted: the saved image model has no room for the ${location2} sheet picture beside the set render (limit ${limit}); switch to a higher-capacity model or reduce references`);
     ordered2 = ordered2.filter((ref2) => !look.includes(ref2));
     warnings.push({ level: "warn", code: "location_panel_omitted", where: args.id, what: `the saved image model has no room for the ${location2} sheet picture beside the set render, so the look comes from the style and prompt alone` });
   }
@@ -154661,7 +154665,7 @@ Use approve_outfit_frame to take a clothing reference from the clip selected for
 Before shots, list sites with root set to the channel assets/locations. Inspect legacy Blender rows separately. For a legacy shot use sites with board and shotId to compare the bound study and shared candidates. Bind the shared set when it fits. Only to retain a competing study use select_study with board, shotId, selected manifestSha256, basis and the author's reason. Ask the owner if unclear. Reuse one site across episodes, scenes and rooms. To build, supply a packed sourceBlend and a schemaVersion 2 site spec per skills/storyboard/references/whole-location-sets.md. Inspect the survey, then review_site with manifest, manifestSha256, reviewer, verdict and observations per camera and plan. Bind and match with zoneId. upgrade_site takes board, manifest, manifestSha256 and optional patch by shot ID to advance every pin for that site atomically. Never register a table, room or angle as its own place.
 
 build writes root/id/vN; bind stores manifest/stateId/cameraId plus optional blocking/endStateId/continuityGroup on board/shotId; render writes clean start/end, top/side images and spatial.json (world coordinates, actor distances, five camera visibility samples and gaze blockers on authored meshes); sheet renders registered cameras plus eight compass angles and a plan view into the set's angle sheet; previz writes a silent H.264 clip, first/middle/last PNGs and a shot previz record (seconds required, fps defaults to 24). No paid calls.
-For one shot-video staging sheet use action animatic with shotId and omit seconds. A single sheet cannot approve a whole scene or board. For the required storyboard animatic: sheet_asset with assetRoot + asset (pass autoVersion:true to reuse an existing matching recipe or allocate the next version safely across concurrent sessions) builds an immutable character rig or prop under its sheet; sheet_assets lists IDs, versions and bounds. bind with assetRoot + staging pins 3D sources, camera keys, actor boneKeys/wrist targets and prop handovers (with optional per-key hand grip overrides). Use {at:0,fromShot:true} for the authored size and angle, then key planned movement; camera errors report measured projections and reference framing. animatic stages every shot of sceneNo (omit for the board) in order and returns contact sheets, storyboard HTML, frame ranges, endpoint guides and contact summaries. Render stills while directing a scene. Once staged, render the board with clips "all": silent reel plus captioned.path with shot number, speaker and line in a band below. Translate review-localization.json first. Never send a preview movie to video generation. Unchanged shots reuse rendered frames.
+For one shot-video staging sheet use action animatic with shotId and omit seconds (cannot approve a whole scene/board). For staging: sheet_asset with assetRoot + asset (autoVersion:true reuses a matching recipe or allocates the next version atomically) builds an immutable character rig or prop; sheet_assets lists versions and bounds. bind with assetRoot + staging pins 3D sources, camera keys, actor boneKeys/wrist targets and prop handovers. Use {at:0,fromShot:true} for authored size/angle, then key moves. animatic stages sceneNo (omit for board) and returns contact sheets, storyboard HTML, frame ranges, endpoint guides and contact summaries. Default clips:"none" renders staging stills only (required before shot images). Optional previz movies (clips:"all"/"moves") run only on user request; on v2 shot-video boards separate sessions can render shots concurrently (shotId, clips:"all", skipHtml:true) without replacing verified stills, then join/caption once reusing cached clips. Translate review-localization.json first for captions. Never send a preview movie to video generation. Unchanged shots reuse frames.
 look renders a set (manifest: location.json, optional stateId) or sheet asset (asset.json) in its own colours, materials and lights to compare with real photographs. It changes no revision and is never a generation reference. reviewLight:true: the source has no light.
 match renders the set from the location sheet's front and back cameras (board + locationId, optional view) and scores panels against those guides, with overlays; paint a missing or misaligned panel from its guide.
 Returns: build {manifest,sha256,renderer}; match {views:{front,back:{guide,panel,score,overlay,status}},next}; render {fingerprint,frames}; previz {clip,blend,firstFrame,sha256,fps,seconds,locationBinding}; references absolute image paths/roles/hashes plus spatial report and spatialPaths; check ordered findings with level/where/what. Whole sites require a current survey review before staging. Metres, Z up, actors face -Y at zero rotation.
@@ -154680,7 +154684,8 @@ Do NOT use for independent body posing or to read an arbitrary .blend \u2014 use
       autoVersion: { type: "boolean", description: "sheet_asset: reuse an existing version with the same recipe or allocate the next free version atomically." },
       staging: zodToJsonSchema(stagingSchema, { $refStrategy: "none" }),
       sceneNo: { type: "integer", minimum: 1, description: "animatic: select a whole scene, e.g. 2. Omit to assemble the whole board. seconds may supply a preview total for one untimed scene." },
-      clips: { type: "string", enum: ["none", "moves", "all"], description: "Default none renders staging stills only, for directing a scene. Use all once the whole board is staged: it renders every shot, joins the reel and writes a subtitled copy for the owner to review. moves renders moving shots only." },
+      clips: { type: "string", enum: ["none", "moves", "all"], description: 'Default none renders staging stills and contact sheets only (required before shot images). Optional previz movies run only on user request: all renders every shot, joins the reel and writes a subtitled copy; moves renders moving shots only. On shot-video v2 boards, per-shot shotId + clips:"all" runs merge safely across concurrent sessions.' },
+      skipHtml: { type: "boolean", description: "animatic: skip storyboard.html export (for concurrent per-shot previz workers before a single final HTML refresh or reel assembly)." },
       subtitleLanguage: { type: "string", description: "animatic: language of the subtitled copy, e.g. ko. Pass the language the owner writes in. Omit to use languages.review or the last one used on this board. Lines come from review-localization.json; captioned.untranslated lists what is missing." },
       renderer: { type: "string", enum: ["blender", "threejs"], description: "New sites require Blender. The threejs renderer is for legacy planning assets only." },
       locationId: { type: "string", description: "match: the SB_DOC.locations id whose sheet names the set manifest, e.g. staff-room" },
@@ -158375,7 +158380,7 @@ For a targeted edit use editExisting:true. On staged shots Image 1 is the Blende
 For frame:start, reframe:true with editExisting:true reapplies the saved composition at delivery aspect. Describe the correction in prompt. Inspect the result for stale framing.
 If reframing fails, sourceCrop prepares an inspected rectangle as a reference. It must fit the source and match output aspect (image_crop_bounds/image_crop_aspect). Describe action rather than another zoom.
 
-For normal generation, a location with a built set uses a camera-matched Blender render as Image 1 and its sheet as a look reference when capacity allows. visual.camera.backgroundView chooses front/back (default front). backgroundPlate selects a shot-specific photograph. Without a set, its panel supplies directional geography; authored crop, height and viewpoint control output and off-frame landmarks stay out. Missing directional panels refuse background_view_missing; legacy front-only sheets can reuse imageUrl with a warning. A built set with conflicting direction refuses background_view_conflict; a render failure refuses location_render_failed without substituting the sheet. Props use frame-specific ledger state/references; hidden props stay out, missing references warn and ledger errors omit affected state.
+For normal generation, a built set supplies its Blender composition PNG as Image 1 and real place panel as Image 2 (required for every filmed zone on wholeSetVersion 1 when limit > 1; missing, grey survey/staging copies, or overflow refuse location_panel_missing / location_panel_omitted). visual.camera.backgroundView chooses front/back (default front); backgroundPlate selects a shot-specific photo. Without a set, its panel supplies directional geography; missing panels refuse background_view_missing (legacy front-only sheets warn with imageUrl). Conflicting direction refuses background_view_conflict; render failure refuses location_render_failed. Props use frame-specific ledger state; hidden props stay out.
 
 frame:end edits the opening image using the closing composition, story state and final focus. A scene end uses the last shot's saved reference when available. A built set supplies its numeric end camera when available; a moving shot without one warns and follows the prompt's landing. An end image keeps the start's location (location is refused) and records endProps separately.
 
@@ -160829,6 +160834,7 @@ var locationSchema = external_exports.object({
   staging: stagingSchema.optional(),
   sceneNo: external_exports.number().int().positive().optional(),
   clips: external_exports.enum(["none", "moves", "all"]).optional(),
+  skipHtml: external_exports.boolean().optional(),
   subtitleLanguage: external_exports.string().regex(/^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/).optional(),
   renderer: external_exports.enum(["blender", "threejs"]).optional(),
   locationId: external_exports.string().min(1).optional(),
@@ -160866,6 +160872,9 @@ var locationSchema = external_exports.object({
 }).strict().superRefine((val, ctx) => {
   if (val.autoVersion !== void 0 && val.action !== "sheet_asset") {
     ctx.addIssue({ code: external_exports.ZodIssueCode.custom, path: ["autoVersion"], message: "autoVersion is only supported for action sheet_asset" });
+  }
+  if (val.skipHtml !== void 0 && val.action !== "animatic") {
+    ctx.addIssue({ code: external_exports.ZodIssueCode.custom, path: ["skipHtml"], message: "skipHtml is only supported for action animatic" });
   }
 });
 async function buildSheetProxy(file3, spec) {

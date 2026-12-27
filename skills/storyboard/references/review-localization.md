@@ -83,7 +83,7 @@ performance timing or production prompts. Refresh after every source/translation
 
 ## Subtitles on the Blender film
 
-`location_manage animatic` with `clips:"all"` reads this file for the band under the picture.
+Only when the owner explicitly requests a subtitled Blender preview film, `location_manage animatic` with `clips:"all"` reads this file for the band under the picture.
 It uses `subtitleLanguage`, then the first `languages.review` entry that differs from the
 story language, then the language last used on the board. Before rendering, translate every
 spoken line, the speaker names as they are written on the cast sheets, and the summary of
