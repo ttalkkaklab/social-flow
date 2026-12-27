@@ -130,6 +130,33 @@ function searchBox() { return `<div class="review-tools ds-card"><label>${t('검
 function zoomImage(file, target, alt) { return `<a data-image-preview href="${rel(file, target)}" aria-label="${esc(alt)} · 원본 보기 / View original">${image(file, target, alt)}<span class="review-image-action">${t("원본 보기", "View original")}</span></a>`; }
 function image(file, target, alt, cover = false) { return `<img class="review-image${cover ? ' review-cover' : ''}" src="${rel(file, target)}" alt="${esc(alt)}" loading="lazy">`; }
 
+// Keep the original files reachable even without JavaScript or a working 3D context.
+function locationGallery(file, name, panels, fallback, set) {
+  const frames = Object.entries(set?.frames || {});
+  const pictures = new Map();
+  for (const panel of panels) {
+    const href = rel(file, panel.path);
+    if (!pictures.has(href)) pictures.set(href, new Set());
+    pictures.get(href).add(panel.caption);
+  }
+  if (!pictures.size && fallback && !frames.some(([, f]) => f.path === fallback))
+    pictures.set(fallback, new Set([esc(name)]));
+  let serial = 0;
+  const slide = (href, caption, frame) => {
+    const id = 'location-image-' + ++serial;
+    const view = frame?.camera && Object.hasOwn(set.cameras || {}, frame.camera) && Object.hasOwn(set.states || {}, frame.stateId)
+      ? ` data-camera="${esc(frame.camera)}" data-state="${esc(frame.stateId)}"` : '';
+    return `<figure${view}><a href="${href}" aria-labelledby="${id}"><img loading="lazy" src="${href}" alt="${esc(name)}"></a><figcaption id="${id}">${caption}</figcaption></figure>`;
+  };
+  const strip = (id, title, items) => !items.length ? '' :
+    `<section class="location-strip" id="${id}"><h2>${title}</h2><div class="location-track" tabindex="0">${items.join('')}</div></section>`;
+  const photos = strip('location-images', t('배경 이미지', 'Images'),
+    [...pictures].map(([href, labels]) => slide(href, [...labels].join(' · '))));
+  const angles = strip('location-angles', t('세트 구도', 'Set views'),
+    frames.filter(([, frame]) => !pictures.has(frame.path)).map(([key, frame]) => slide(frame.path, esc(key), frame)));
+  return `<div class="location-gallery ds-card">${photos}${angles}<div class="location-pending"${photos || angles ? ' hidden' : ''}>${t('아직 등록한 배경 이미지가 없습니다.', 'No background images yet.')}</div></div>`;
+}
+
 // Reference artwork is a preview, never evidence of a completed panel set.
 function characterPreview(root, folder, character, slots) {
   if (slots.face) return { file: slots.face, reference: false, portrait: true };
@@ -591,17 +618,26 @@ function exportChannel(channelDirectory, { check = false, onlyBoard, onlyCharact
             views.unshift(set.error ? set : {...set, glb: rel(detailFile, set.glb),
               frames: Object.fromEntries(Object.entries(set.frames).map(([k, f]) => [k, {...f, path: rel(detailFile, f.path)}]))});
             if (!set.error && blend && regular(dir, blend)) {
-              blendSection = `<section class="ds-card" id="previs"><h2>${t('프리비즈 모델', 'Previsualization model')}</h2><div><p><a download href="${rel(detailFile, blend)}">Blender v${esc(set.revision)} (.blend)</a></p></div></section>`;
+              blendSection = `<a class="location-download" id="previs" download href="${rel(detailFile, blend)}"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>Blender v${esc(set.revision)} (.blend)</a>`;
             }
           }
           for (const name of ['location-review-runtime.js','location-review.css']) put(path.join(dir,'assets','review',name), fs.readFileSync(path.join(LOCATION_ASSETS,name)));
-          const directional = sitePanels.map(p => `<figure>${zoomImage(detailFile, p.path, name)}<figcaption>${p.caption}</figcaption></figure>`).join('');
-          const usageLinks = usage.map(g=>'<a href="'+rel(detailFile,path.join(g.folder,'storyboard.html'))+'#location-sheets">'+esc(g.board.title)+'</a>').join(' · ');
-          const media = directional || (target && regular(dir,target) ? zoomImage(detailFile,target,name) : empty('참조 이미지 대기','Reference image pending'));
-          const viewer = views.length ? '<div id="location-viewer-host"></div>' : empty('연결된 3D 세트가 없습니다. location_manage build 로 세트를 만들고 시트의 manifest 에 적거나 샷에 연결하세요.','No bound 3D set. Build a location with location_manage, then write its manifest on the sheet or bind a shot.');
-          render(detailFile, name, 'locations', heading(esc(name),esc(entry.description || '')) + media + (usageLinks?'<p>'+usageLinks+'</p>':'') + viewer + blendSection + '<dl>'+details+'</dl>'+
-            `<p><a href="${rel(detailFile,file)}">${t('배경 시트 목록','Background sheets')}</a></p>`+
+          const usageLinks = usage.map(g=>'<a href="'+rel(detailFile,path.join(g.folder,'storyboard.html'))+'#location-sheets">'+esc(g.board.title)+'</a>').join('');
+          const master = views.find(v=>v.sheet);
+          const gallery = locationGallery(detailFile, name, sitePanels, target && regular(dir,target) ? rel(detailFile,target) : null, master);
+          const suffix = ` (Blender 3D v${master?.revision})`;
+          const displayName = master?.revision && String(name).endsWith(suffix) ? name.slice(0,-suffix.length) : name;
+          const viewer = views.length
+            ? `<div id="location-viewer-host" class="ds-card ds-card-hero"><noscript>${t('3D 세트를 보려면 자바스크립트를 켜세요.', 'Enable JavaScript to explore the set.')}</noscript></div>`
+            : `<p class="location-pending">${t('아직 이 배경에 연결한 3D 세트가 없습니다.', 'No 3D set linked to this background yet.')}</p>`;
+          render(detailFile, name, 'locations',
             `<link rel="stylesheet" href="${rel(detailFile,path.join(dir,'assets/review/location-review.css'))}">`+
+            `<article class="location-sheet"><header class="review-header"><a class="review-crumb" href="${rel(detailFile,file)}">‹  ${t('배경 시트 목록','Background sheets')}</a><h1>${esc(displayName)}</h1></header>`+
+            viewer + gallery +
+            `<div class="location-resources"><details class="ds-card"><summary>${t('공간 정보', 'Location details')}<span class="ds-chevron"></span></summary>`+
+            (entry.description ? `<p>${esc(entry.description)}</p>` : '') + `<dl>${details}</dl></details>`+
+            (usageLinks ? `<details class="ds-card"><summary>${t('연결된 스토리보드','Linked storyboards')} <span class="ds-pill">${usage.length}</span><span class="ds-chevron"></span></summary>${usageLinks}</details>` : '') +
+            blendSection + '</div></article>'+
             // file:// pages cannot fetch a GLB; the page carries each set's bytes keyed by the path its entry names.
             `<script>window.LOCATION_REVIEW=${JSON.stringify(views).replace(/</g,'\\u003c')};</script><script>window.LOCATION_GLB=${JSON.stringify(Object.fromEntries(views.filter(v => v.glb).map(v => [v.glb, fs.readFileSync(path.resolve(path.dirname(detailFile), decodeURIComponent(v.glb))).toString('base64')])))};</script>`+
             `<script defer src="${rel(detailFile,path.join(dir,'assets/review/location-review-runtime.js'))}"></script>`);
