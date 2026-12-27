@@ -441,7 +441,14 @@ test('concurrent calls share one reservation and omitting the only shot ID never
   const time=Date.now;
   for(let i=0;i<=21;i++) {
     const id='flow-race-'+i;
-    const {planId}=await call('draft',{...draft,part:i%2?undefined:scope.part,requestId:id});
+    const spec={...draft,part:i%2?undefined:scope.part,requestId:id};
+    if(i===11)await assert.rejects(call('draft',spec),/attempt_limit/);
+    if(i>10)spec.approvedAttemptLimit=20;
+    if(i===21) {
+      await assert.rejects(call('draft',spec),/attempt_limit/);
+      break;
+    }
+    const {planId}=await call('draft',spec);
     const approve={planId,spaceId,requestId:id,confirmDirect:true,confirmCharge:true,maxCredits:12,maxTotalCredits:252};
     if(i===0) {
       try {
@@ -452,10 +459,6 @@ test('concurrent calls share one reservation and omitting the only shot ID never
     }
     if(i===11)await assert.rejects(call('generate',approve),/attempt_limit/);
     if(i>10)approve.approvedAttemptLimit=20;
-    if(i===21) {
-      await assert.rejects(call('generate',approve),/attempt_limit/);
-      continue;
-    }
     const results=await Promise.allSettled(Array.from({length:8},()=>call('generate',approve)));
     assert.equal(results.filter(r=>r.status==='fulfilled').length,1);
     for(const {reason} of results.filter(r=>r.status==='rejected'))assert.match(reason.message,/already_dispatched/);
@@ -1246,6 +1249,9 @@ test('a delayed submission parks one editor while independent shots finish and c
   const parked=await flowSession({...batch,parallelSpaceIds:undefined,continueIndependent:true},()=>assert.fail('wrong editor'));
   assert.equal(parked.pending[0].requiresOriginalSpace,true);
   assert.equal(parked.pending[0].spaceId,held);
+  const replay=await flowSession({...batch,parallelSpaceIds:undefined},()=>assert.fail('wrong editor'));
+  assert.equal(replay.pending.spaceId,held);
+  assert.equal(replay.completed.length,2);
   const file=join(batch.episode,'.work/video-routing/state.json');
   const state=JSON.parse(fs.readFileSync(file));
   const {requestId,selectionPlanId:planId}=result.completed[0];
@@ -1254,6 +1260,7 @@ test('a delayed submission parks one editor while independent shots finish and c
   await call('stop');
   const snapshot=await call('checkpoint');
   assert.equal(snapshot.stopped,true);
+  assert.equal(snapshot.selectionVerified,false);
   assert.deepEqual(snapshot.runtime.stages,[]);
   assert.equal(typeof snapshot.runtime.restartRequired,'boolean');
   assert.deepEqual(snapshot.counts,{planned:3,selected:1,completed:1,pending:1});
@@ -1262,6 +1269,16 @@ test('a delayed submission parks one editor while independent shots finish and c
   assert.doesNotMatch(JSON.stringify(snapshot),/prompt|signedPlan|Hold still/);
   fs.unlinkSync(join(batch.episode,'storyboard/scenes.js'));
   assert.deepEqual((await call('checkpoint')).pending,snapshot.pending);
+  for (const damagedFile of ['{','null',... [[],['s0002']].map(shotIds=>JSON.stringify({
+    ...state,selectedTakes:{one:{...state.selectedTakes.one,shotIds}},
+  }))]) {
+    fs.writeFileSync(file,damagedFile);
+    const damaged=await call('checkpoint');
+    assert.deepEqual(damaged.pending,snapshot.pending);
+    assert.equal(damaged.selectionIssue,'flow_selection_unavailable');
+    assert.equal(damaged.counts.selected,null);
+    assert.equal(damaged.completed.length,2);
+  }
 });
 
 test('Flow enforces ready camera review on new shot sync, draft, generate and batch while keeping sheet registration and paid recovery intact',async t=>{
@@ -1569,6 +1586,7 @@ test('one preflight preserves diff manifests, isolates missing units and never o
   const scan=await call('preflight',{checks});
   assert.equal(scan.executable,false);
   assert.equal(scan.blocked,2);
+  assert.equal(scan.batchBlocked,true);
   assert.equal(scan.checks[0].manifest,direct.manifest);
   assert.deepEqual(scan.checks[0].blockers,[]);
   assert.match(scan.issues[scan.checks[1].blockers[0]],/flow_unit_unknown/);
@@ -1576,15 +1594,25 @@ test('one preflight preserves diff manifests, isolates missing units and never o
   assert.ok(!JSON.stringify(scan).includes('evidenceGuard'));
   assert.ok(!('review' in scan.checks[0]));
   const audit=await call('preflight',{checks:[scope],includeReview:true});
+  assert.equal(audit.batchBlocked,false);
   const {evidenceGuard,boardSha256,blockers,manifest,shotIds,...review}=direct;
   assert.deepEqual(audit.checks[0].review,review);
   assert.equal(audit.boardSha256,boardSha256);
   assert.deepEqual(fs.readdirSync(dir,{recursive:true}),before);
+  const ingredients=await call('preflight',{checks:[{...scope,mode:'ingredients'}]});
+  assert.equal(ingredients.checks[0].requiresCompositionGuide,true);
+  await call('stop');
+  const stopped=await call('preflight',{checks:[scope]});
+  assert.equal(stopped.blocked,0);
+  assert.equal(stopped.batchBlocked,true);
+  assert.equal(stopped.issues[stopped.batchBlockers[0]],'flow_stopped');
+  await call('resume',{confirmProject:true});
   await assert.rejects(call('preflight',{checks:[{...scope,confirmCharge:true}]}));
   assert.equal(calls.length,network);
   shot.shot.angle='high';
   writeOnly();
-  const changed=await call('preflight',{checks:[scope]});
+  const changed=await call('preflight',{checks:[scope,scope]});
+  assert.ok(changed.checks[1].blockers.some(i=>changed.issues[i]==='duplicate_shot'));
   assert.notEqual(changed.checks[0].manifest,direct.manifest);
   assert.ok(changed.issues.includes('camera_review_required'));
   assert.equal(calls.length,network);
@@ -1646,4 +1674,35 @@ test('closing an uncertain charge keeps the global stop on replay even after a f
   assert.equal(replay.failed[0].reason,'flow_project_mismatch');
   assert.equal(replay.untouched.length,2);
   assert.equal((await call('status')).creditsCommitted,12);
+});
+
+test('a renamed beat cannot spend an eleventh attempt while the tenth is still rendering',async t=>{
+  const {batch,call,drive}=await threeShotBatch(t);
+  const journal=join(batch.episode,'../../.work/google-flow/session.json');
+  const state=JSON.parse(fs.readFileSync(journal));
+  const add=(i,phase)=>state.jobs['flow-prior-'+i]={
+    episode:batch.episode,phase,requestId:'flow-prior-'+i,source:{spaceId:21,sceneNo:1,part:'s0099'},
+    proof:{credits:1},resultKey:hex,attempt:{sceneNo:1,part:'s0099',shotIds:['s0099'],sourceShotIds:['s0099'],sourceBeatKeys:['boat']},
+  };
+  for(let i=1;i<10;i++)add(i,'closed');
+  add(10,'processing');
+  fs.writeFileSync(journal,JSON.stringify(state));
+  const calls=[];
+  const editor=(space,profile,job)=>{calls.push(job.action);return drive(space,profile,job);};
+  const run=()=>flowSession({...batch,entries:batch.entries.slice(0,1),parallelSpaceIds:undefined,
+    continueIndependent:true,maxTotalCredits:100},editor);
+  const pending=await run();
+  assert.deepEqual(calls,[]);
+  assert.equal(pending.failed[0].reason,'flow_pending_request');
+  add(10,'closed');
+  fs.writeFileSync(journal,JSON.stringify(state));
+  const result=await flowSession({...batch,entries:batch.entries.slice(0,2),parallelSpaceIds:undefined,
+    continueIndependent:true,maxTotalCredits:100},editor);
+  assert.equal(result.failed[0].reason,'flow_attempt_limit');
+  assert.equal(result.pending[0].part,'s0002');
+  assert.equal(calls.filter(c=>c==='draft').length,1);
+  const limited=await call('preflight',{checks:[scope]});
+  assert.ok(limited.issues.includes('flow_attempt_limit'));
+  const extended=await call('preflight',{checks:[scope],approvedAttemptLimit:20});
+  assert.ok(!extended.issues.includes('flow_attempt_limit'));
 });

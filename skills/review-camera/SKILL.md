@@ -67,6 +67,8 @@ For each shot, describe an observable cue, a different camera choice, and what t
 
 Read `sceneEdit` in the packet. In the assessment for the outgoing shot, compare the last visible action with the next angle, subject arrangement, eyeline and sound perspective. Challenge the effect against a straight cut and check each explicit part entry. For a J-cut compare the first audible onset with the picture lead. A silent action or pause before the line can consume that lead. For a dip compare its fades and zero inserted hold with the written timing. Record a discrepancy as `needs_changes`.
 
+Check `openReviews` alongside `lastReview` when switching between a shot and the whole scene. Correct the rejected shot before approving it separately. Editing another shot leaves the objection open.
+
 For an unresolved problem record `needs_changes`, return the issue to the director, and have a fresh reader check the revised scene before recording `ready`. Put what the recheck found in `review.corrections`. A justified hold can pass. The receipt follows the reviewed direction and the registered opening, landing and guide compositions. Replacing a reviewed picture, including its contents at the same path, requires a new check. A newly generated picture may fill a previously empty slot. Read-only inspection and historical takes remain available. The camera check certifies the host review of the plan; playback requires its own evidence.
 
 ## Requested episode review

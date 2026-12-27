@@ -9,7 +9,7 @@ import { basename, dirname, join, relative, sep } from 'node:path';
 import type { Tool } from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';
 import { zodToJsonSchema } from 'zod-to-json-schema';
-import { cameraAssessment, cameraReadinessSnapshot, cameraReviewPacket, observation, recordObservation, recordSceneCameraReview, requireSceneCameraReviews } from './scene-camera-review.js';
+import { cameraAssessment, cameraReadinessSnapshot, cameraStatusSummary, cameraReviewPacket, observation, recordObservation, recordSceneCameraReview, requireSceneCameraReviews } from './scene-camera-review.js';
 import { checkDraftCamera, sceneTurnDirection } from './video-prompt.js';
 import { withoutShotClocks } from './scene-prompt.js';
 import { refreshAuthoringReview } from './video-review.js';
@@ -79,19 +79,8 @@ function reviewCamera(input:z.infer<typeof cameraReview>) {
       throw Error('camera_review_scope: select one shot in a shot-video scene');
     const numbers=input.sceneNos ?? (input.sceneNo ? [input.sceneNo] : cards.map(c=>c.scene).filter((n):n is number=>typeof n==='number'));
     const check=cameraReadinessSnapshot(input.episode,win,undefined,sha256);
-    const scenes=[...new Set(numbers)].map(n=>{
-      const {evidenceFiles,...summary}=check(n,shotId);
-      if (shotId) return {...summary,shotId};
-      const shotOverrides=cards.flatMap(card=>{
-        const id=card.id;
-        if (card.scene!==n || !id || !/^s[0-9]{4,}$/.test(id) ||
-            !lstatSync(join(input.episode,'.work','scene-camera-reviews',n+'-'+id+'.json'),{throwIfNoEntry:false})) return [];
-        const {status,revision,reason}=check(n,id);
-        if (status===summary.status && revision===summary.revision && reason===summary.reason) return [];
-        return [{shotId:id,status,revision,reason}];
-      });
-      return {...summary,...(shotOverrides.length && {shotOverrides})};
-    });
+    const scenes=[...new Set(numbers)].map(n=>cameraStatusSummary(check,input.episode,n,
+      cards.filter(card=>card.scene===n).map(card=>card.id),shotId));
     return {sha256,scenes};
   }
   const sceneNo=input.sceneNo!;

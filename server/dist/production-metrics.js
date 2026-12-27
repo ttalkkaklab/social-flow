@@ -1,4 +1,4 @@
-import { statSync } from 'node:fs';
+import { realpathSync, statSync } from 'node:fs';
 import { resolve, isAbsolute } from 'node:path';
 // Count completed MCP calls. No prompts, output bodies, request IDs or account data survive the call.
 const tracked = new Set(['flow_prepare', 'flow_session', 'production_workflow', 'scene_camera_review',
@@ -23,8 +23,16 @@ function stamp() {
     }).join('|');
 }
 const loaded = stamp();
+function episodeKey(episode) {
+    try {
+        return realpathSync.native(episode);
+    }
+    catch {
+        return resolve(episode);
+    }
+}
 export function productionMetrics(episode) {
-    const stages = [...episodes.get(resolve(episode)) ?? []].map(([stage, row]) => ({ stage, ...row }));
+    const stages = [...episodes.get(episodeKey(episode)) ?? []].map(([stage, row]) => ({ stage, ...row }));
     return { startedAt, restartRequired: stamp() !== loaded, stages: stages.sort((a, b) => b.ms - a.ms) };
 }
 export async function measureProductionCall(name, args, run) {
@@ -32,7 +40,7 @@ export async function measureProductionCall(name, args, run) {
     if (!tracked.has(name) || typeof episode !== 'string' || !isAbsolute(episode) ||
         (name === 'flow_session' && action === 'checkpoint'))
         return run();
-    const key = resolve(episode);
+    const key = episodeKey(episode);
     const stage = typeof action === 'string' && actions.has(action) ? name + '.' + action : name;
     const start = performance.now();
     let result;

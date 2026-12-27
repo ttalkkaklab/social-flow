@@ -289,3 +289,30 @@ test('a single Flow take verifies its adjacent joins despite an unrelated legacy
   board.SCENES[3].edit={unknown:true};
   assert.ok(run(scope).blockers.includes('edit_plan_unverified'));
 });
+
+test('Flow inspection follows the effective camera decision on a single shot and reports newer shot objections',async t=>{
+  const {episode,file,save,args}=fixture(t);
+  save();
+  const board=readBoard(file).win;
+  const scope={...args,sceneNo:1,part:'s0001'};
+  assert.equal(prepareFlow(scope).cameraReviews[0].revision,cameraReviewPacket(episode,board,1,undefined,scope.part).revision);
+  const record=(id,verdict)=>{
+    const {revision}=cameraReviewPacket(episode,board,1,undefined,id);
+    recordSceneCameraReview(episode,board,1,revision,{
+      reviewer:'Camera reader',independent:true,verdict,
+      assessments:[{shotIds:['s0001'],observation:'The thumb hides the latch.',alternative:'Shift the camera left.',reason:'The latch reveals the break-in.'}],
+    },undefined,id);
+  };
+  record(scope.part,'ready');
+  const approved=prepareFlow(scope);
+  assert.equal(approved.cameraReviews[0].status,'ready');
+  assert.ok(!approved.blockers.includes('camera_review_required'));
+  record(undefined,'ready');
+  record(scope.part,'needs_changes');
+  const inspect=async input=>JSON.parse((await ROUTES.flow_prepare({...input,detail:'summary'})).content[0].text);
+  const revised=await inspect(scope);
+  assert.equal(revised.cameraReviews[0].status,'needs_changes');
+  const all=await inspect(args);
+  assert.ok(all.blockers.includes('camera_review_required'));
+  assert.equal(all.cameraReviews[0].shotOverrides[0].status,'needs_changes');
+});

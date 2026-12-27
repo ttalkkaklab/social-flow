@@ -5,7 +5,7 @@ import { createRequire } from 'node:module';
 import { basename, isAbsolute, join } from 'node:path';
 import { z } from 'zod';
 import { episodeCast, flowInputs, localSources } from './flow-inputs.js';
-import { cameraReadinessSnapshot, undeclared } from './scene-camera-review.js';
+import { cameraReadinessSnapshot, cameraStatusSummary, undeclared } from './scene-camera-review.js';
 import { bindScenePrompt, boardCameraDirections, readBoard } from './storyboard.js';
 import { actionDraftIssue, checkContinuousPrompt, checkOrderedStates, checkShotRun, guideHeading, orderedStates, shotComposition, staleShotPrompt } from './shot-composition.js';
 import { nativeVoiceLabel, quotedSegments } from './prompt-language.js';
@@ -497,13 +497,14 @@ export function prepareFlow(args, localBlocking = false, legacy = false, replayT
         }
         const camera = cameraReadinessSnapshot(files.base, board, files.channel, boardSha256);
         for (const sceneNo of reviewScenes) {
-            const { evidenceFiles: _evidence, ...summary } = camera(sceneNo);
-            cameraReviews.push(summary);
+            const ids = units.filter(unit => unit.sceneNo === sceneNo).flatMap(unit => unit.shotIds);
+            const shotId = shotBoard && query.part && ids.length === 1 ? ids[0] : undefined;
+            cameraReviews.push(cameraStatusSummary(camera, files.base, sceneNo, shotBoard ? ids : [], shotId));
         }
     }
     const assetIssues = skipCameraReview || preloaded ? [] :
         assetCoverage(board, files.directory, units.flatMap(unit => unit.shotIds)).reports.filter(row => row.issues.length);
-    const cameraReviewRequired = cameraReviews.some(r => r.status !== 'ready');
+    const cameraReviewRequired = cameraReviews.some(r => r.status !== 'ready' || r.shotOverrides?.some(o => o.status !== 'ready'));
     return { engine: 'google-flow', action: 'inspect', channel: basename(files.channel), boardSha256,
         executable: false, videoSubmitted: false, quote: null, profile: null,
         savedSpeechEngine, images: [...aliases.values()], requiredCharacters, inspectionSha256: digest([boardSha256, savedSpeechEngine, units]),
@@ -528,10 +529,12 @@ export function inspectFlow(args) {
     const report = prepareFlow(query);
     if (query.detail !== 'summary')
         return report;
-    const { images, units, requiredCharacters, cameraReviews, ...rest } = report;
+    const { images, units, requiredCharacters, cameraReviews, assetIssues, ...rest } = report;
     return { ...rest, detail: 'summary', imageCount: images.length,
+        assetIssues: assetIssues?.map(({ id, issues }) => ({ id, issues })),
         requiredCharacters: requiredCharacters.map(({ owner, problem }) => ({ owner, problem })),
-        cameraReviews: cameraReviews?.map(({ sceneNo, status }) => ({ sceneNo, status })),
+        cameraReviews: cameraReviews?.map(({ sceneNo, status, shotId, shotOverrides }) => ({ sceneNo, status, shotId,
+            shotOverrides: shotOverrides?.map(({ shotId, status }) => ({ shotId, status })) })),
         units: units.map(unit => {
             const rows = 'shots' in unit ? unit.shots : [unit];
             return { sceneNo: unit.sceneNo, part: unit.part, shotIds: unit.shotIds,

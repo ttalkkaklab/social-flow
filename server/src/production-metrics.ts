@@ -1,4 +1,4 @@
-import { statSync } from 'node:fs';
+import { realpathSync, statSync } from 'node:fs';
 import { resolve, isAbsolute } from 'node:path';
 import type { ToolResult } from './handlers.js';
 
@@ -24,8 +24,13 @@ function stamp() {
 }
 const loaded = stamp();
 
+function episodeKey(episode:string) {
+  try { return realpathSync.native(episode); }
+  catch { return resolve(episode); }
+}
+
 export function productionMetrics(episode:string) {
-  const stages = [...episodes.get(resolve(episode)) ?? []].map(([stage,row])=>({stage,...row}));
+  const stages = [...episodes.get(episodeKey(episode)) ?? []].map(([stage,row])=>({stage,...row}));
   return {startedAt, restartRequired:stamp()!==loaded, stages:stages.sort((a,b)=>b.ms-a.ms)};
 }
 
@@ -33,7 +38,7 @@ export async function measureProductionCall(name:string,args:Record<string,unkno
   const {episode,action} = args;
   if (!tracked.has(name) || typeof episode!=='string' || !isAbsolute(episode) ||
       (name==='flow_session' && action==='checkpoint')) return run();
-  const key=resolve(episode);
+  const key=episodeKey(episode);
   const stage=typeof action==='string' && actions.has(action) ? name+'.'+action : name;
   const start=performance.now();
   let result:ToolResult | undefined;

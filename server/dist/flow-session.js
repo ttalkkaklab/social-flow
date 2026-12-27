@@ -2,6 +2,7 @@ import { actionSlice } from './action-spec.js';
 import { checkOrderedStates } from './shot-composition.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { spawn } from 'node:child_process';
+import { isDeepStrictEqual } from 'node:util';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { episodePin, syncFlowVoice, voiceRequest, voiceRoster } from './flow-voice.js';
@@ -42,7 +43,7 @@ const modes = { plainSpokenLine: z.literal(true).optional().describe('Render the
     model: z.enum(FLOW_EDITOR_MODELS).optional().describe('Google Flow editor model family. Defaults to the channel saved Flow preference (hybrid: Veo 3.1 - Lite [Lower Priority] for silent 720p 4/6/8s shots when saved, falling back to Omni 1.2 Flash for spoken shots, voice links, motion clips, 360p, or other durations) or Omni 1.2 Flash.') };
 const requestId = z.string().regex(/^flow-[a-z0-9][a-z0-9_-]{0,58}$/);
 const request = { ...browser, requestId };
-const approvedAttemptLimit = z.literal(20).optional().describe('Only with explicit user approval for twenty attempts per shot. Applies to generate or all entries of batch. Credit caps still apply.');
+const approvedAttemptLimit = z.literal(20).optional().describe('Only with explicit user approval for twenty attempts per shot. Repeat on preflight, draft and generate, or once for the batch. Credit caps still apply.');
 const batchEntry = z.object({ ...unit, ...modes, requestId, manifest: hex, compositionGuide: z.boolean().optional(),
     maxCredits: z.number().int().nonnegative().max(100000) }).strict();
 export const flowSessionSchema = z.discriminatedUnion('action', [
@@ -67,12 +68,12 @@ export const flowSessionSchema = z.discriminatedUnion('action', [
         face: hex, turnaround: hex.optional(), name: z.string().regex(/^[\p{L}\p{N} _-]{1,64}$/u), existing: z.object({ id: uuid, key: uuid, bodyKey: uuid.optional() }).strict().optional() }).strict(),
     z.object({ ...browser, action: z.literal('balance') }).strict(),
     z.object({ ...base, action: z.literal('sheets') }).strict(),
-    z.object({ ...base, action: z.literal('preflight'), includeReview: z.literal(true).optional(),
+    z.object({ ...base, action: z.literal('preflight'), approvedAttemptLimit, includeReview: z.literal(true).optional(),
         checks: z.array(z.object({ ...unit, ...modes }).strict()).min(1).max(40) }).strict(),
     z.object({ ...base, ...scope, ...modes, action: z.literal('diff') }).strict(),
     z.object({ ...browser, ...scope, ...modes, action: z.literal('sync'), manifest: hex, rights: z.literal(true), sheets: z.boolean().optional(),
         images: z.array(hex).min(1).max(100), pair: z.record(hex, uuid).optional() }).strict(),
-    z.object({ ...request, ...unit, ...modes, action: z.literal('draft'), manifest: hex, rights: z.literal(true),
+    z.object({ ...request, ...unit, ...modes, action: z.literal('draft'), approvedAttemptLimit, manifest: hex, rights: z.literal(true),
         compositionGuide: z.boolean().optional(), resumeDraft: z.boolean().optional() }).strict(),
     z.object({ ...request, action: z.literal('generate'), approvedAttemptLimit, planId: hex, confirmCharge: z.literal(true), confirmDirect: z.literal(true),
         maxCredits: z.number().int().nonnegative().max(100000), maxTotalCredits: z.number().int().nonnegative().max(1000000) }).strict(),
@@ -821,25 +822,34 @@ function manifest(input, binding, state, replay, skipEligibility = !!replay, pre
                 failures.add(issue.code + ': ' + (issue.shotId ?? issue.role));
             }
         }
-        const reviewScenes = new Set();
-        for (const u of report.units)
-            reviewScenes.add(u.sceneNo);
+        const scopes = new Map();
+        const include = (no, id) => {
+            if (!scopes.has(no))
+                scopes.set(no, new Set());
+            scopes.get(no).add(id);
+        };
+        for (const u of report.units) {
+            if (!u.shotIds.length)
+                include(u.sceneNo);
+            for (const id of u.shotIds)
+                include(u.sceneNo, id);
+        }
         for (const asset of all) {
             for (const use of asset.uses) {
                 const ownerCard = win.SCENES?.find(c => c.id === use.shot);
                 if (ownerCard?.scene !== undefined)
-                    reviewScenes.add(ownerCard.scene);
+                    include(ownerCard.scene, use.shot);
             }
         }
-        for (const no of reviewScenes) {
-            const scope = report.units.length === 1 && first.shotIds.length === 1 && first.sceneNo === no ? first.shotIds[0] : undefined;
-            const readiness = snapshot?.camera(no, scope) ?? evaluateSceneCameraReadiness(files.base, win, no, files.channel, scope);
-            const { evidenceFiles, ...summary } = readiness;
-            cameraReviews.push(summary);
-            Object.assign(evidenceGuard, evidenceFiles);
-            if (readiness.status !== 'ready')
-                failures.add('camera_review_required');
-        }
+        for (const [no, ids] of scopes)
+            for (const scope of ids) {
+                const readiness = snapshot?.camera(no, scope) ?? evaluateSceneCameraReadiness(files.base, win, no, files.channel, scope);
+                const { evidenceFiles, ...summary } = readiness;
+                cameraReviews.push(summary);
+                Object.assign(evidenceGuard, evidenceFiles);
+                if (readiness.status !== 'ready')
+                    failures.add('camera_review_required');
+            }
     }
     const plan = { registrations: required, characters, characterRefs, visibleOwners: [...visible], ...(openingOnlyOwners.length ? { openingOnlyOwners } : {}), ...(storyImages ? { storyImages } : {}), ...(endFrame ? { endFrame } : {}), manifest: revision, boardSha256: report.boardSha256, items, embedded, localGuides, refs, voiceLinks,
         voices: voices.map(v => ({ ...v, localOnly: !voiceLinks.some(link => link.owner === v.owner) })), settings, prompt: text,
@@ -946,10 +956,32 @@ function claims(state, episode, spaceId) {
             const a = j.attempt;
             if (!a?.shotIds?.length)
                 return !j.source.sceneNo || j.source.sceneNo === plan.sceneNo;
+            if (a.sceneNo === plan.sceneNo && a.sourceBeatKeys?.some(key => plan.sourceBeatKeys.includes(key)))
+                return true;
             const ids = new Set([...a.shotIds, ...a.sourceShotIds]);
             return [...plan.shotIds, ...plan.sourceShotIds].some(id => ids.has(id));
         }),
         spent: jobs.filter(j => j.phase !== 'draft' && j.phase !== 'not_sent').reduce((sum, j) => sum + j.proof.credits, 0) };
+}
+// Read one history per scan and again inside the dispatch lock. An interrupted
+// import can already have a routing receipt while its Flow claim is still active.
+function attemptHistory(files, jobs, routing) {
+    const folder = path.join(files.base, '.work/video-routing');
+    const state = routing ?? files.optional(path.join(folder, 'state.json'));
+    const prior = Object.values(state?.jobs ?? {}).map(row => {
+        check(hex.safeParse(row.planId).success, 'prior_plan_invalid');
+        const record = files.optional(path.join(folder, 'plans', row.planId + '.json'));
+        check(record && record.id === row.planId, 'prior_plan_invalid');
+        return record;
+    });
+    const unimported = jobs.filter(j => j.episode === files.base && (active(j) || j.phase === 'closed' || j.phase === 'completed') &&
+        state?.jobs[j.requestId]?.tool !== 'google_flow_video');
+    const copies = Object.values(state?.copyAttempts ?? {});
+    const { SCENE_VIDEO_ATTEMPT_LIMIT } = createRequire(import.meta.url)('../../skills/storyboard/references/production-mode.js');
+    return (plan, limit = SCENE_VIDEO_ATTEMPT_LIMIT) => {
+        const reserved = unimported.map(j => j.attempt ?? { sceneNo: j.source.sceneNo, part: j.source.part ?? plan.part });
+        return previousAttempts(plan, [...prior, ...reserved, ...copies]) >= limit;
+    };
 }
 // Three locks, none held for a render. `session` covers one ledger write and keeps the path older
 // builds use, `space-N` one editor, `assets` one change to the project's shared pictures, characters or voices.
@@ -978,8 +1010,30 @@ function checkpoint(files) {
     const state = (files.optional(path.join(root, 'session.json')) ?? { version: 1, assets: {}, jobs: {} });
     check(state.version === 1 && state.jobs && state.assets, 'state_invalid');
     const jobs = Object.values(state.jobs).filter(job => job.episode === files.base);
-    const routing = files.optional(path.join(files.base, '.work/video-routing/state.json'));
-    const pins = Object.values(routing?.selectedTakes ?? {});
+    let pins = [];
+    let selectionIssue;
+    try {
+        const routing = files.optional(path.join(files.base, '.work/video-routing/state.json'));
+        if (routing && (routing.version !== 1 || !routing.jobs || typeof routing.jobs !== 'object' || Array.isArray(routing.jobs)))
+            throw Error('flow_state_unsupported');
+        const selected = routing?.selectedTakes;
+        if (selected !== undefined && (!selected || typeof selected !== 'object' || Array.isArray(selected)))
+            throw Error('flow_selection_invalid');
+        pins = Object.values(selected ?? {});
+        for (const pin of pins) {
+            if (!pin || !Array.isArray(pin.shotIds) || !pin.shotIds.length || pin.shotIds.some(id => typeof id !== 'string' || !id.trim()) ||
+                typeof pin.requestId !== 'string' || !pin.requestId || !hex.safeParse(pin.planId).success || !hex.safeParse(pin.sha256).success)
+                throw Error('flow_selection_invalid');
+            const job = state.jobs[pin.requestId];
+            if (job?.episode === files.base && job.attempt?.shotIds?.length && !isDeepStrictEqual(job.attempt.shotIds, pin.shotIds))
+                throw Error('flow_selection_invalid');
+        }
+    }
+    catch {
+        // Paid requests remain recoverable from the independent Flow journal.
+        pins = [];
+        selectionIssue = 'flow_selection_unavailable';
+    }
     const pending = jobs.filter(job => active(job) || job.phase === 'draft' && job.proof.expiresAt > Date.now()).map(pendingJob);
     const completed = jobs.filter(job => job.phase === 'completed' && job.output &&
         !pins.some(pin => pin.requestId === job.requestId && pin.planId === job.output.selectionPlanId && pin.sha256 === job.output.sha256)).map(completedJob);
@@ -1003,8 +1057,8 @@ function checkpoint(files) {
     }
     const selected = new Set(pins.flatMap(pin => pin.shotIds));
     const shots = planned.flatMap(scene => scene.shotIds);
-    return { action: 'checkpoint', runtime: productionMetrics(files.base), stopped: fs.existsSync(path.join(root, 'STOP')), planned, scopeIssue, pending, completed,
-        counts: { planned: shots.length, selected: shots.filter(id => selected.has(id)).length, pending: pending.length, completed: completed.length } };
+    return { action: 'checkpoint', runtime: productionMetrics(files.base), stopped: fs.existsSync(path.join(root, 'STOP')), planned, scopeIssue, selectionIssue, selectionVerified: false, pending, completed,
+        counts: { planned: shots.length, selected: selectionIssue ? null : shots.filter(id => selected.has(id)).length, pending: pending.length, completed: completed.length } };
 }
 // A scan shares input reads. Sync, draft and generate reload evidence under their own locks.
 function inspection(files, state) {
@@ -1014,7 +1068,9 @@ function inspection(files, state) {
         camera: cameraReadinessSnapshot(files.base, board.win, files.channel, board.sha256) };
     const inspect = (entry) => manifest({ ...entry, action: 'diff', episode: files.base }, state.binding, state, undefined, false, false, false, undefined, snapshot);
     const recheck = () => check(sha(files.read('scenes.js')) === board.sha256, 'board_changed');
-    return { board, inspect, overlaps, spent, recheck };
+    let history;
+    const exhausted = (plan, limit) => (history ??= attemptHistory(files, Object.values(state.jobs)))(plan, limit);
+    return { board, inspect, overlaps, spent, recheck, exhausted };
 }
 // Only the single-request state machine can reserve credits or click Generate.
 // Replaying the same list after a restart observes an outstanding ID first.
@@ -1057,8 +1113,8 @@ async function runBatch(input, drive, root, file) {
         };
         // A split renumbers scenes, so a shot is one entry whatever scene it was submitted under. The oldest records name only the scene.
         const once = (entry, shotIds, sceneNo, part) => {
-            const scene = JSON.stringify([sceneNo, part]), keys = [entry.requestId, ...shotIds ?? [scene]];
-            check(!seen.has(scene) && !keys.some(key => seen.has(key)), 'duplicate_batch_entry');
+            const keys = [entry.requestId, JSON.stringify([sceneNo, part]), ...shotIds ?? []];
+            check(!keys.some(key => seen.has(key)), 'duplicate_batch_entry');
             keys.forEach(key => seen.add(key));
         };
         // Before attempts named their shots, the finished take's plan did, and so did a part named by its shot ID.
@@ -1112,11 +1168,18 @@ async function runBatch(input, drive, root, file) {
                 failed.set(entry.requestId, 'flow_pending_request');
                 return;
             }
+            if (!recover && snapshot?.exhausted(plan, input.approvedAttemptLimit)) {
+                check(input.continueIndependent, 'attempt_limit');
+                failed.set(entry.requestId, 'flow_attempt_limit');
+                if (prior?.phase === 'draft')
+                    parked.add(prior.source.spaceId);
+                return;
+            }
             if (!prior)
                 images.set(entry.requestId, plan.items.map(i => i.sha256));
             if (!recover)
                 for (const id of plan.shotIds)
-                    requests.set(id, entry.seconds);
+                    requests.set(id, plan.settings.seconds);
         };
         const until = Date.now() + input.waitSeconds * 1000;
         const completed = [];
@@ -1131,7 +1194,7 @@ async function runBatch(input, drive, root, file) {
                 await step('sync', { ...scope, images: images.get(requestId), rights: true });
                 if (halted)
                     return;
-                job = await step('draft', { ...scope, ...request, compositionGuide, rights: true });
+                job = await step('draft', { ...scope, ...request, compositionGuide, approvedAttemptLimit: input.approvedAttemptLimit, rights: true });
             }
             if (halted && job.phase === 'draft')
                 return;
@@ -1157,7 +1220,15 @@ async function runBatch(input, drive, root, file) {
         // A submitted request stays with the editor that holds it. A new one takes the first free editor.
         // By default any unfinished entry stops hand-out. Opt-in batches park only its editor.
         const drain = async (entries) => {
-            const queue = entries.filter(({ requestId }) => !failed.has(requestId));
+            const queue = entries.filter(({ requestId }) => {
+                if (failed.has(requestId))
+                    return false;
+                const job = state.jobs[requestId];
+                if (job?.phase !== 'completed')
+                    return true;
+                completed.push(publicJob(job));
+                return false;
+            });
             const waiting = [], errors = [];
             // A completed receipt is local. Never move a live draft or submission to a different editor on replay.
             if (!input.continueIndependent)
@@ -1174,7 +1245,7 @@ async function runBatch(input, drive, root, file) {
                 while (!halted && !parked.has(space) && (input.continueIndependent || !waiting.length) && !errors.length) {
                     const next = queue.findIndex(({ requestId }) => {
                         const home = state.jobs[requestId]?.source.spaceId;
-                        return home === undefined || home === space || state.jobs[requestId]?.phase === 'completed';
+                        return home === undefined || home === space;
                     });
                     if (next < 0)
                         return;
@@ -1193,8 +1264,10 @@ async function runBatch(input, drive, root, file) {
                         }
                     }
                     catch (error) {
-                        if (input.continueIndependent && error instanceof Error && ['flow_attempt_limit', 'flow_approval_expired'].includes(error.message))
+                        if (input.continueIndependent && error instanceof Error && ['flow_attempt_limit', 'flow_approval_expired'].includes(error.message)) {
                             failed.set(entry.requestId, error.message);
+                            parked.add(space);
+                        }
                         else {
                             errors.push(error);
                             if (input.continueIndependent)
@@ -1240,8 +1313,9 @@ function preflight(input, files) {
     const state = files.optional(path.join(folder, 'session.json'));
     check(state?.binding, 'binding_required');
     check(state.version === 1 && state.jobs && state.assets, 'state_invalid');
-    const { board, inspect, overlaps, spent, recheck } = inspection(files, state);
+    const { board, inspect, overlaps, spent, recheck, exhausted } = inspection(files, state);
     const requests = new Map();
+    const seen = new Set();
     const issues = [];
     const issue = (message) => {
         const short = message.slice(0, 400);
@@ -1257,13 +1331,19 @@ function preflight(input, files) {
                 blockers.add('prompt_required');
             if (overlaps(plan))
                 blockers.add('pending_request');
-            if (plan.shotIds.some(id => requests.has(id)))
+            const keys = [JSON.stringify([plan.sceneNo, plan.part]), ...plan.shotIds];
+            if (keys.some(id => seen.has(id)))
                 blockers.add('duplicate_shot');
+            for (const id of keys)
+                seen.add(id);
+            if (exhausted(plan, input.approvedAttemptLimit))
+                blockers.add('flow_attempt_limit');
             if (!blockers.size)
                 for (const id of plan.shotIds)
-                    requests.set(id, entry.seconds);
+                    requests.set(id, plan.settings.seconds);
             const { evidenceGuard, boardSha256, blockers: details, manifest, shotIds, ...review } = plan;
             return { ...scope, shotIds, manifest, model: plan.settings.model, blockers: [...blockers].map(issue),
+                ...(entry.mode === 'ingredients' && { requiresCompositionGuide: true }),
                 ...(input.includeReview && { review }) };
         }
         catch (error) {
@@ -1281,9 +1361,10 @@ function preflight(input, files) {
             batchBlockers.push(issue('cycle_review: ' + error.message));
         }
     recheck();
+    const blocked = checks.filter(c => c.blockers.length).length;
     return { action: 'preflight', executable: false, videoSubmitted: false, boardSha256: board.sha256,
         projectId: state.binding.project, creditsCommitted: spent, elapsedMs: Math.round(performance.now() - started),
-        blocked: checks.filter(c => c.blockers.length).length, batchBlockers, issues, checks };
+        blocked, batchBlocked: !!(blocked || batchBlockers.length), batchBlockers, issues, checks };
 }
 export async function flowSession(raw, drive = runEgo) {
     const input = flowSessionSchema.parse(raw);
@@ -1513,6 +1594,7 @@ export async function flowSession(raw, drive = runEgo) {
             check(!state.jobs[input.requestId], 'request_id_used');
             check(!overlaps(plan), 'pending_request');
             verifyPlan(plan, input);
+            check(!attemptHistory(files, jobs)(plan, input.approvedAttemptLimit), 'attempt_limit');
             checkEvidenceGuard(plan.evidenceGuard);
             const requiredCharacters = [...new Set(plan.registrations.filter(r => r.role === 'face' && r.characterName).map(r => r.characterName))];
             const proof = z.object({ credits: z.number().int().nonnegative().safe(), before: z.array(z.union([uuid, hex])), readback: hex }).strict()
@@ -1597,7 +1679,6 @@ export async function flowSession(raw, drive = runEgo) {
             check(!job.resultKey || job.resultKey === resultKey(plan), 'manifest_changed');
             check(Date.now() < job.proof.expiresAt, 'approval_expired');
             check(job.proof.credits <= input.maxCredits, 'budget_exceeded');
-            const { SCENE_VIDEO_ATTEMPT_LIMIT } = createRequire(import.meta.url)('../../skills/storyboard/references/production-mode.js');
             // Claim the shot, the editor and the credits in one reading of the ledger, before the browser can click.
             await ledger((now, save) => videoTransaction(episode, state => {
                 const claim = claims(now, episode, input.spaceId), jobs = claim.jobs, job = now.jobs[input.requestId];
@@ -1609,15 +1690,7 @@ export async function flowSession(raw, drive = runEgo) {
                     input.maxCredits === 0 && input.maxTotalCredits === 0;
                 check(freeOnly || claim.spent + job.proof.credits <= input.maxTotalCredits, 'budget_exceeded');
                 check(!state.jobs[job.requestId], 'request_conflict');
-                const prior = Object.values(state.jobs).map(row => {
-                    check(hex.safeParse(row.planId).success, 'prior_plan_invalid');
-                    const record = files.optional(path.join(episode, '.work/video-routing/plans', row.planId + '.json'));
-                    check(record && record.id === row.planId, 'prior_plan_invalid');
-                    return record;
-                });
-                const closed = jobs.filter(j => j.episode === episode && j.phase === 'closed')
-                    .map(j => j.attempt ?? { sceneNo: j.source.sceneNo, part: j.source.part ?? plan.part });
-                check(previousAttempts(plan, [...prior, ...closed, ...Object.values(state.copyAttempts ?? {})]) < (input.approvedAttemptLimit ?? SCENE_VIDEO_ATTEMPT_LIMIT), 'attempt_limit');
+                check(!attemptHistory(files, jobs, state)(plan, input.approvedAttemptLimit), 'attempt_limit');
                 checkEvidenceGuard(plan.evidenceGuard);
                 // Publish the reservation before a gateway or retake can acquire the episode lock.
                 job.phase = 'dispatching';

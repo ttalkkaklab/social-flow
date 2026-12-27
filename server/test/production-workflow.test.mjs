@@ -469,6 +469,8 @@ test('a cycle retake proves the approved board by restoring exactly one shot and
   Object.assign(group,{sequence:'first',
     comparison:{before:'She can ride.',after:'She has to walk.',axis:'cost',firstChange:{id:'s0002',quote:gift.text},verdict:'keep'},
     understanding:[{before:'gift',quotes:[fare.text],inference:'Only one rider can pay.',verdict:'clear'}]});
+  const pause={kind:'action',text:'She looks at the child.'};
+  const link={...fictionRead('', 'storyboard').transitions[0],fromQuote:pause.text};
   const status=()=>manageWorkflow({episode,action:'status'}).authoringStatus;
   const complete=authoringStage=>{
     const expectedRevision=authoringStage==='story' ? status().storyRevision : status().boardRevision;
@@ -476,7 +478,7 @@ test('a cycle retake proves the approved board by restoring exactly one shot and
       quote:gift.text,reading:'She gives up her seat.'}],links:[{from:null,at:'fare',quote:fare.text,cue:fare.text,
       motive:'She needs a ride.',reason:'She has a single fare.',clarity:'clear'}]};
     return manageWorkflow({episode,action:'complete',authoringStage,expectedRevision,decisionRead:{
-      ...fictionRead(expectedRevision,authoringStage),pacingRead,...(authoringStage==='storyboard' && {cutReview:[group]})}});
+      ...fictionRead(expectedRevision,authoringStage),pacingRead,...(authoringStage==='storyboard' && {cutReview:[group],transitions:[link]})}});
   };
   complete('story');
   const sequence={id:'first',title:'Catch the bus',actor:'Courier',purpose:'Choose who rides.',phase:'plan',
@@ -492,6 +494,7 @@ test('a cycle retake proves the approved board by restoring exactly one shot and
   const board={STORY:{kind:'fiction'},STRUCTURE:{version:'structure-v2',sequences:[sequence],scenes},SCENES:shots};
   const save=()=>writeFileSync(file,Object.entries(board).map(([k,v])=>'window.'+k+'='+JSON.stringify(v)+';').join('\n'));
   const [target,other]=shots;
+  target.performance.push(pause);
   target.edit={in:0,out:15};
   save();
   const shotRead={...group.shots[0],readerId:'independent-retake'};
@@ -527,6 +530,28 @@ test('a cycle retake proves the approved board by restoring exactly one shot and
   writeFileSync(workflow,recorded);
   assert.equal(status().stage,'storyboard');
   for (const ids of [[],[other.id],[target.id,other.id]]) assert.throws(()=>handoff(ids),/cycle_review_required/);
+  pause.text='She looks at the coin.';
+  save();
+  const replacement={...link,fromQuote:pause.text};
+  assert.throws(()=>review(),/transition_quote:.*\n.*shotRead.transitions/);
+  assert.throws(()=>review({transitions:[{...link,to:'s0003'}]}),/transition_scope/);
+  assert.throws(()=>review({transitions:[replacement,replacement]}),/transition_scope/);
+  assert.throws(()=>review({transitions:[{...replacement,toQuote:'Missing.'}]}),/transition_quote/);
+  assert.deepEqual(review({transitions:[replacement]}).shotRead.transitions,[replacement]);
+  handoff();
+  const object=()=>review({transitions:[{...replacement,verdict:'unclear',reason:'Why does she pay?'}]});
+  const held=object();
+  assert.equal(held.transitionStatus,'needs_revision');
+  const [{id,at}]=held.openConcerns;
+  assert.deepEqual(object().openConcerns,held.openConcerns);
+  assert.throws(()=>handoff(),/cycle_review_required/);
+  assert.throws(()=>review({transitions:[replacement]}),/transition_unresolved/);
+  const response={id,at,quote:gift.text,reason:'Her only fare buys the child a ride.'};
+  assert.throws(()=>review({transitions:[replacement],resolutions:[{...response,verdict:'repaired'}]}),/transition_resolution/);
+  review({transitions:[replacement],resolutions:[{...response,verdict:'rebutted'}]});
+  handoff();
+  pause.text=link.fromQuote;
+  save();
   rmSync(join(episode,'.work','approved-shots',approved+'.json'));
   assert.throws(()=>review(),/previousBoard/);
   assert.throws(()=>review({previousBoard:'storyboard/scenes.js'}),/cut_review_scope/);

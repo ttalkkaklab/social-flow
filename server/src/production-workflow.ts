@@ -105,10 +105,13 @@ export const decisionReadSchema = z.object({
 }).strict();
 export const shotReadSchema = cutReviewSchema.element.shape.shots.element.extend({
   readerId:evidenceText,
+  transitions:z.array(transitionSchema).min(1).max(2).optional().describe('For a cycle retake, renew only the adjacent links whose evidence changed. Cite full quotes from the current transition packet.'),
+  resolutions:z.array(resolutionSchema).min(1).optional().describe('Resolve all open concerns from this retake against the current transition packet.'),
   previousBoard:evidenceText.optional().describe('For an older cycle approval without a snapshot, give the episode-relative .js backup containing the approved shot.'),
 });
 const stateSchema = z.object({ version: z.literal(2), completed: z.array(recordSchema), authoring: z.object({ story: z.string().optional(), storyboard: z.string().optional(), storyRead:decisionReadSchema.optional(), storyboardRead:decisionReadSchema.optional() }).optional(), active: recordSchema.optional(),
   transitionIssues:z.array(issueSchema).optional(),
+  retakeHold:z.object({id:evidenceText,baseRevision:z.string().regex(/^[a-f0-9]{64}$/)}).optional(),
   shotReads:z.record(shotReadSchema.extend({revision:evidenceText,baseRevision:evidenceText.optional()})).optional(),
   legacyCutRead:legacyCutReadSchema.extend({revision:evidenceText}).optional(),
 }).passthrough();
@@ -315,6 +318,19 @@ function checkRetake(dir:string,board:Board,state:State,read:z.infer<typeof shot
   return {card,scenario,approved:prior.storyboardRead};
 }
 
+function retakeTransitions(approved:State['authoring'],read:z.infer<typeof shotReadSchema>) {
+  const transitions=[...approved?.storyboardRead?.transitions ?? []];
+  const renewed=new Set<number>();
+  for (const link of read.transitions ?? []) {
+    const i=transitions.findIndex(t=>t.from===link.from && t.to===link.to);
+    if (i<0 || renewed.has(i) || (link.from!==read.id && link.to!==read.id))
+      throw Error('transition_scope: renew each approved link touching '+read.id+' at most once.');
+    transitions[i]=link;
+    renewed.add(i);
+  }
+  return transitions;
+}
+
 function checkCycleRetake(dir:string,board:Board,state:State,read:z.infer<typeof shotReadSchema>,cycles:unknown,
   status:ReturnType<typeof authoringStatus>,flowTakes?:Map<string,number>) {
   if (!status.validatedRevisions.story || state.transitionIssues?.some(i=>!i.resolution))
@@ -324,7 +340,13 @@ function checkCycleRetake(dir:string,board:Board,state:State,read:z.infer<typeof
   cutChecks().requireCutReview(board,cycles,review);
   const packet=currentTransitions(dir,board,'storyboard',status);
   if (!packet) throw Error('transition_scope: review the current scenario and adjacent shots.');
-  checkTransitions(packet,approved.transitions);
+  const transitions=retakeTransitions(state.authoring,read);
+  try { checkTransitions(packet,transitions); }
+  catch(error) {
+    if (error instanceof Error && error.message.includes('transition_quote:'))
+      throw Error(error.message+'\nRenew changed adjacent quotes in shotRead.transitions. For other changes complete the storyboard handoff.');
+    throw error;
+  }
   const {pacing,knowledge,findings}=checkPerformanceRead(dir,scenario,board,approved,flowTakes);
   requireTiming(findings);
   if (pacing?.status!=='reviewed' || knowledge && knowledge.status!=='reviewed')
@@ -461,11 +483,11 @@ export function manageWorkflow(raw: unknown) {
   try {
     const {state,hash:workflowHash} = readState(episode);
     if (input.authoringStage || legacy || retake) {
-      const name = input.authoringStage!;
+      const name = retake ? 'storyboard' : input.authoringStage!;
       const saved = {...state.authoring};
       const sources: Record<string, string|null> = {[stateFile(episode)]:workflowHash};
       const dir = path.join(episode, 'storyboard');
-      const objections = input.decisionRead?.transitions?.filter(t => t.verdict==='missing' || t.verdict==='unclear') ?? [];
+      const objections = (input.decisionRead ?? input.shotRead)?.transitions?.filter(t => t.verdict==='missing' || t.verdict==='unclear') ?? [];
       const hold = recording || objections.length>0;
       let readFindings = '';
       if (hold) {
@@ -477,7 +499,16 @@ export function manageWorkflow(raw: unknown) {
           throw Error('head_moved: reread the current '+name+' before reporting concerns.');
         for (const [file,value] of Object.entries(status.documentHashes)) sources[path.join(dir,file)]=value;
         if (name==='storyboard') sources[path.join(dir,'scenes.js')]=hash;
-        recordConcerns(packet,state.transitionIssues ??= [],input.concernRead?.readerId ?? input.decisionRead!.readerId,
+        if (retake) {
+          const read=input.shotRead!;
+          if (!shared('../../skills/storyboard/references/story-pacing.js').cyclePolicy(dir))
+            throw Error('transition_scope: only cycle retakes take replacement links.');
+          retakeTransitions(saved,read);
+          if (state.retakeHold?.id===read.id) saved.storyboard=state.retakeHold.baseRevision;
+          const baseRevision=verifyRetakeBase(episode,board,{...state,authoring:saved},read);
+          state.retakeHold={id:read.id,baseRevision};
+        }
+        recordConcerns(packet,state.transitionIssues ??= [],(input.concernRead ?? input.decisionRead ?? input.shotRead!).readerId,
           input.concernRead?.findings ?? [],objections);
         // Name the other disagreements too, so the writer repairs them in the same pass. They never cost the reader the saved objection.
         if (input.decisionRead) try {
@@ -501,9 +532,21 @@ export function manageWorkflow(raw: unknown) {
         requireTiming(cycles.findings);
         let baseRevision:string|undefined;
         if (policy) {
+          if (state.retakeHold || read.resolutions) {
+            const packet=currentTransitions(dir,board,name,status);
+            if (!packet || state.retakeHold?.id!==read.id || !state.authoring)
+              throw Error('transition_scope: resolve concerns on the original retake or complete the full handoff.');
+            resolveConcerns(packet,state.transitionIssues ?? [],read.readerId,read.resolutions);
+            // Restore the base only inside this transaction. Reprove the one-shot change before saving.
+            state.authoring.storyboard=state.retakeHold.baseRevision;
+            delete state.retakeHold;
+          }
           baseRevision=verifyRetakeBase(episode,board,state,read);
           checkCycleRetake(dir,board,state,read,cycles,status);
-        } else checkRetake(dir,board,state,read,cycles);
+        } else {
+          if (read.transitions || read.resolutions) throw Error('transition_scope: only cycle retakes take replacement links.');
+          checkRetake(dir,board,state,read,cycles);
+        }
         // The board takes new shots while its story is being edited. One of those waits for both reads. Reads already saved stay valid.
         if (status.revising && !state.authoring!.storyboardRead!.cutReview!.some(group=>group.shots.some(s=>s.id===read.id)))
           throw Error('cut_review_scope: '+read.id+' joined after the last storyboard read. Complete the story and storyboard reads first.');
@@ -663,14 +706,18 @@ export function manageWorkflow(raw: unknown) {
         saved[name] = revision;
         if (name==='storyboard') rememberApprovedShots(episode,board,revision);
       }
-      if (!legacy && !retake) { state.authoring = saved; delete state.shotReads; }
+      if (!legacy && (!retake || hold)) {
+        state.authoring = saved;
+        delete state.shotReads;
+        if (!retake) delete state.retakeHold;
+      }
       fs.mkdirSync(dir, {recursive:true});
       const temporary = path.join(folder, randomUUID() + '.tmp');
       try {
         fs.writeFileSync(temporary, JSON.stringify(state, null, 2) + '\n', {flag:'wx',mode:0o600});
         replaceBoardFile(dir, temporary, stateFile(episode), sources);
       } finally { fs.rmSync(temporary, {force:true}); }
-      if (retake && state.shotReads![input.shotRead!.id].baseRevision)
+      if (retake && !hold && state.shotReads![input.shotRead!.id].baseRevision)
         return {episode,shotRead:state.shotReads![input.shotRead!.id]};
       if (hold) return {...progress(episode,state), transitionStatus:'needs_revision' as const, ...(readFindings && {readFindings})};
       return progress(episode, state, input.action === 'complete' ? name : undefined);

@@ -1,6 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync, symlinkSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { productionMetrics, measureProductionCall } from '../dist/production-metrics.js';
+
+test('a checkpoint finds calls made through an episode alias',async t=>{
+  const dir=mkdtempSync(join(tmpdir(),'sf-metrics-'));
+  t.after(()=>rmSync(dir,{recursive:true,force:true}));
+  const alias=join(dir,'alias');
+  symlinkSync(dir,alias,'junction');
+  await measureProductionCall('flow_session',{episode:alias,action:'preflight'},async()=>({content:[]}));
+  assert.equal(productionMetrics(dir).stages[0].calls,1);
+});
 
 test('metrics count UTF-8 text and failed calls without recording private data or changing results',async()=>{
   const episode='/sample/ep01';
