@@ -206,7 +206,8 @@ function assertPath(dir,p,m) {
 }
 function verify(m,p,api,reviewed=false) {
   const folder=path.dirname(p), files=[...views(m),'plan'];
-  need(m.assets?.master && m.assets?.render && m.assets?.blend && m.assets?.glb,'missing site master or preview');
+  need(m.assets?.master?.path==='source.blend' && m.assets?.render?.path==='render.blend' &&
+    m.assets?.blend?.path==='staging.blend' && m.assets?.glb?.path==='preview.glb','missing site master or preview');
   for(const name of files) {
     const a=m.survey?.[name];
     need(a?.path==='survey/'+name+'.png' && api.fileHash(api.safe(folder,a.path))===a.sha256,'stale site survey '+name);

@@ -1219,6 +1219,7 @@ function shotFrame(win,index,dir,{manifest,guideFrame,cast=[],size,angle,width,h
   const stateId=bound?.stateId||Object.keys(m.states)[0],endStateId=bound?.endStateId||stateId,blocking=bound?.blocking||null;
   if(!bound&&Object.keys(m.states).length>1)warnings.push(`the render shows the set's first state (${m.states[stateId].label}); bind the shot with location_manage to choose another`);
   // The render keeps the picture's aspect, at most 1280 px on the long side, in even pixels.
+  const survey=m.site?Object.values(m.survey||{}).map(f=>f.sha256):[];
   const k=Math.min(1,1280/Math.max(width,height)),w=2*Math.round(width*k/2),h=2*Math.round(height*k/2);
   const ref=bound?(bound.camera||m.cameras[bound.cameraId]):undefined,cam=s.visual?.camera||{};
   if(bound?.staging){
@@ -1247,7 +1248,7 @@ function shotFrame(win,index,dir,{manifest,guideFrame,cast=[],size,angle,width,h
     const instant=anchor==='end'?1:ctx.waypoints.find(mark=>mark.guideFrame===guideFrame)?.at??0;
     const zoneId=ctx.zones.findLast(mark=>mark.at<=instant)?.zoneId;
     const visibleBinding=blocking && !guideFrame && selected ? {...bound,blocking:openingActors.length ? {...blocking,actors:openingActors} : null} : bound;
-    return {id:m.id,name:foreign(m.name)?m.id:m.name,revision:m.revision,manifest,manifestSha256:bound.manifestSha256,stateId,endStateId,zoneId,
+    return {id:m.id,name:foreign(m.name)?m.id:m.name,revision:m.revision,manifest,manifestSha256:bound.manifestSha256,stateId,endStateId,zoneId,...(survey.length?{survey}:{}),
       camera:ctx.camera,endCamera:{...ctx.camera,...ctx.camera.end},blocked:!!blocking,fingerprint,renderer:'blender',masks:{},
       people:(blocking?.actors||[]).map(a=>({id:a.id,color:a.color})),placement:screenPlacement(ctx.camera,C.actorsAt(blocking,'start'),cast.filter(id=>!selected||selected.includes(id))),
       // Every stand-in of the opening frame as the camera sees it, with where it looks: the words a picture painted over the frame needs.
@@ -1299,7 +1300,7 @@ function shotFrame(win,index,dir,{manifest,guideFrame,cast=[],size,angle,width,h
     .concat(C.resolvedObjects(m,stateId).some(o=>foreign(o.label))?['object labels']:[],m.invariants.some(foreign)?['invariants']:[]);
   if(unsaid.length)warnings.push(`the ${m.id} set's ${[...new Set(unsaid)].join(', ')} are not in English and stay out of the image prompt (the render still shows the set) — write them in English in the set spec`);
   const placement=blocking?screenPlacement(shot.camera,C.actorsAt(blocking,'start'),cast):'';
-  return {id:m.id,name:foreign(m.name)?m.id:m.name,revision:m.revision,manifest:path.relative(dir,p),manifestSha256,stateId,endStateId,camera:shot.camera,endCamera,blocked:!!blocking,fingerprint,renderer,masks,people,placement,
+  return {id:m.id,name:foreign(m.name)?m.id:m.name,revision:m.revision,manifest:path.relative(dir,p),manifestSha256,stateId,endStateId,...(survey.length?{survey}:{}),camera:shot.camera,endCamera,blocked:!!blocking,fingerprint,renderer,masks,people,placement,
     start:frame('start'),end:frame('end'),prompt:locationPrompt(m,scope,'start',true),endPrompt:locationPrompt(m,scope,'end',true,!!endCamera),warnings:[...warnings,...shot.warnings]};
 }
 // The location sheet's front and back panels against the set seen from the sheet's two cameras (panelCameras): a
@@ -1313,6 +1314,7 @@ function panelMatch(win,dir,locationId,views=['front','back'],zoneId){
   const slug=/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,54}$/.test(locationId)?locationId:digest(locationId).slice(0,16),result={location:locationId,manifest:entry.manifest,stateId,views:{}};
   if(m.site && (!m.site.zones.some(z=>z.id===zoneId) || manifestSha256!==entry.manifestSha256 || locationId!==m.id))
     throw Error('whole_set_required: match the pinned zone and revision');
+  const surveyHashes=m.site?new Set(Object.values(m.survey||{}).map(f=>f.sha256)):null;
   for(const side of views){
     const view=m.site?sites.panel(zoneId,side):side;
     const panel=typeof entry.panels?.[view]==='string'&&entry.panels[view]?entry.panels[view]:null,file=panel&&path.resolve(dir,panel);
@@ -1336,9 +1338,10 @@ function panelMatch(win,dir,locationId,views=['front','back'],zoneId){
     const r=read(record);
     if(m.site && (r.guide!==relative+'/'+view+'.png' || fileHash(safe(dir,r.guide))!==m.survey[view].sha256))
       throw Error('whole_set_required: changed survey guide for '+view+' in '+relative);
-    result.views[side]={...r,status:!panel?'panel_missing':r.score<G.WARN_BELOW?'misaligned':'aligned'};
+    const status=!panel?'panel_missing':surveyHashes?.has(r.panelSha256)?'survey':r.score<G.WARN_BELOW?'misaligned':'aligned';
+    result.views[side]={...r,status};
   }
-  result.next=Object.entries(result.views).filter(([,v])=>v.status!=='aligned').map(([view,v])=>`${view}: ${v.status==='panel_missing'?'no panel':'score '+v.score+' is under '+G.WARN_BELOW}; make the ${view} panel by editing ${v.guide} into the real place (keep its camera, horizon and every object where it stands; paint materials and light), save it as ${m.site?`panels["${sites.panel(zoneId,view)}"]`:`panels.${view}`} and run match again`);
+  result.next=Object.entries(result.views).filter(([,v])=>v.status!=='aligned').map(([view,v])=>`${view}: ${v.status==='panel_missing'?'no panel':v.status==='survey'?'grey survey image cannot stand in for a real place panel':'score '+v.score+' is under '+G.WARN_BELOW}; make the ${view} panel by editing ${v.guide} into the real place (keep its camera, horizon and every object where it stands; paint materials and light), save it as ${m.site?`panels["${sites.panel(zoneId,view)}"]`:`panels.${view}`} and run match again`);
   return result;
 }
 function approve(win,index,dir,{reviewer,notes}){
@@ -1396,20 +1399,39 @@ function check(win,dir,{ready=false}={}){
       }}catch(e){findings.push({level:'bad',where:'shot '+(i+1)+' location',what:e.message});}}
   return findings;
 }
-// A sheet entry opens the whole Blender set without a shot binding: first state, registered cameras, no blocking.
+const MAIN_ROOM={restaurant:'dining',home:'living',workplace:'work',outdoor:'grounds',custom:'interior'};
+function sheetCamera(m){
+  const zone=m.site?.zones.find(z=>z.kind===MAIN_ROOM[m.site.kind]);
+  const key=zone&&sites.panel(zone.id,'front');
+  return key&&Object.hasOwn(m.cameras,key)?key:Object.keys(m.cameras)[0];
+}
+// Classify a shot's chosen place panel against the built set: missing, a grey survey copy, a Blender look render, or a real picture.
+// A byte copy of a look render is not detected; only its managed look/ path is.
+function placePanel(win,dir,set,{file,zone,openingZone,limit}){
+  const p=typeof file==='string'&&file?path.resolve(dir,file):null;
+  const look=path.join(path.dirname(path.resolve(dir,set.manifest)),'look')+path.sep;
+  const status=!p||!fs.existsSync(p)||!fs.statSync(p).isFile()?'missing'
+    :set.survey?.includes(fileHash(p))?'survey'
+    :p.startsWith(look)?'look':'photo';
+  return {status,refuse:['missing','survey'].includes(status)&&win.STORY?.wholeSetVersion===1&&!!zone&&zone===openingZone&&limit>1};
+}
+// A sheet entry opens the whole Blender set without a shot binding: first state, primary room camera, no blocking.
 function sheetView(manifestPath){
   const p=path.resolve(manifestPath);
-  try{const m=load(p),stateId=m.site?.openState||Object.keys(m.states)[0],cameraId=Object.keys(m.cameras)[0];
+  try{const m=load(p),stateId=m.site?.openState||Object.keys(m.states)[0],cameraId=sheetCamera(m);
+    const source=m.site?m.assets.master:m.assets.blend;
+    const blend=source?safe(path.dirname(p),source.path):null;
     return {sheet:true,shotId:'sheet-'+m.id,title:m.name,id:m.id,name:m.name,revision:m.revision,stateId,endStateId:stateId,state:m.states[stateId],states:m.states,
-      site:m.site,cameras:m.cameras,camera:{...m.cameras[cameraId],end:undefined},invariants:m.invariants,objects:C.resolvedObjects(m,stateId),baseObjects:m.objects,
+      site:m.site,cameraId,cameras:m.cameras,camera:{...m.cameras[cameraId],end:undefined},invariants:m.invariants,objects:C.resolvedObjects(m,stateId),baseObjects:m.objects,
       blocking:null,startActors:[],endActors:[],frames:angleFrames(p,m),spatial:null,spatialAsset:null,resultImage:null,resultReview:null,fresh:false,approved:false,
-      glb:safe(path.dirname(p),m.assets.glb.path)};}
+      glb:safe(path.dirname(p),m.assets.glb.path),blend};}
   catch(e){const id=path.basename(path.dirname(path.dirname(p)));return {sheet:true,shotId:'sheet-'+id,id,title:id,error:e.message};}
 }
 // The managed angle renders of this revision, keyed "<camera> · <state label>"; paths are absolute like glb.
 function angleFrames(p,m){
-  const frames={},sha=fileHash(p);
-  for(const [camera,f] of Object.entries(m.survey||{}))frames[camera]={...f,camera,stateId:m.site.openState,path:safe(path.dirname(p),f.path)};
+  const frames={},sha=fileHash(p),survey=Object.entries(m.survey||{}),first=sheetCamera(m);
+  survey.sort(([a],[b])=>(b===first)-(a===first));
+  for(const [camera,f] of survey)frames[camera]={...f,camera,stateId:m.site.openState,path:safe(path.dirname(p),f.path)};
   for(const [stateId,state] of Object.entries(m.states)){
     const dir=path.join(path.dirname(p),'angles',stateId),file=path.join(dir,'sheet.json');
     if(!fs.existsSync(file))continue;const s=read(file);if(s.manifestSha256!==sha)continue;
@@ -1609,5 +1631,5 @@ async function run(args,buildProxy){
   return result;
 }
 function detailFilename(topic,id){return digest([topic,id]).slice(0,24)+'.html';}
-module.exports={physical,hasStudyCandidate,legacySites,studyOptions,requireSites,portraitFit,renderEvidence,stageAnimatic,requireStoryboardPreviz,reviewAnimatics,detailFilename,panelMatch,screenPeople,screenPlacement,angleCameras,look,shotCamera,shotViewpoint,shotFrame,locationPrompt,digest,fileHash,load,build,sheet,sheetView,context,signature,plan,bind,render,previz,renderJob,approve,references,receipt,reviewResult,applyCamera,check,preview,run,saveBoard};
+module.exports={physical,hasStudyCandidate,legacySites,studyOptions,requireSites,portraitFit,renderEvidence,stageAnimatic,requireStoryboardPreviz,reviewAnimatics,detailFilename,panelMatch,screenPeople,screenPlacement,angleCameras,look,shotCamera,shotViewpoint,shotFrame,locationPrompt,digest,fileHash,load,build,sheet,sheetCamera,placePanel,sheetView,context,signature,plan,bind,render,previz,renderJob,approve,references,receipt,reviewResult,applyCamera,check,preview,run,saveBoard};
 if(require.main===module)run(read(process.argv[2])).then(r=>console.log(JSON.stringify(r,null,2))).catch(e=>{console.error(e.message);process.exitCode=1;});

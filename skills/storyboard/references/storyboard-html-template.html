@@ -7446,7 +7446,7 @@ window.STORYBOARD_READY = (async function () {
     var angleLabel = function (f, set) {
       var m = /^orbit-([a-z]+)$/.exec(f.camera);
       if (m && ANGLE[m[1]]) return word(ANGLE[m[1]][0], ANGLE[m[1]][1]);
-      if (f.camera === "top") return word("평면", "Plan");
+      if (f.camera === "top" || f.camera === "plan") return word("평면", "Plan");
       if (set.cameras && set.cameras[f.camera]) return word("샷 카메라 ", "Shot camera ") + f.camera;
       return word("추가 각도 ", "Added angle ") + f.camera;
     };
@@ -7457,9 +7457,11 @@ window.STORYBOARD_READY = (async function () {
       var frames = set && !set.error ? Object.keys(set.frames || {}).map(function (k) { return set.frames[k]; }) : [];
       var states = frames.reduce(function (a, f) { if (a.indexOf(f.stateId) < 0) a.push(f.stateId); return a; }, []);
       var panels = [];
-      ["front", "back"].forEach(function (view) {
+      var panelKeys = Object.keys(entry.panels || {});
+      if (set && set.cameraId) panelKeys.sort(function (a, b) { return (b === set.cameraId) - (a === set.cameraId); });
+      panelKeys.forEach(function (view) {
         var src = (entry.panels || {})[view];
-        if (safePath(src)) panels.push({ src: src, label: view === "front" ? word("전면 카메라", "Front camera") : word("후면 카메라", "Back camera") });
+        if (safePath(src)) panels.push({ src: src, label: view === "front" ? word("전면 카메라", "Front camera") : view === "back" ? word("후면 카메라", "Back camera") : view });
       });
       if (!panels.length && safePath(entry.imageUrl)) panels.push({ src: entry.imageUrl, label: word("참조 이미지", "Reference image") });
       frames.forEach(function (f) {
@@ -7503,6 +7505,7 @@ window.STORYBOARD_READY = (async function () {
       if (safePath(detailLink)) links.push('<a href="' + esc(detailLink) + '">' + esc(word("라이브러리 배경 상세", "Library background detail")) + '</a>');
       if (safePath(entry.sheetPath)) links.push('<a href="' + esc(entry.sheetPath) + '">' + esc(word("공용 장소 시트", "Shared location sheet")) + '</a>');
       if (safePath(entry.manifest)) links.push('<a href="' + esc(entry.manifest) + '">' + esc(word("세트 데이터", "Set manifest")) + '</a>');
+      if (set && !set.error && safePath(set.blend)) links.push('<a download href="' + esc(set.blend) + '">Blender v' + esc(set.revision) + ' (.blend)</a>');
       if (links.length) html += '<p class="cs-sheet loc-links">' + links.join(" · ") + '</p>';
       html += '</div>';
       if (set && set.error) html += '<p class="loc-viewer cast-note">' + esc(word("3D 세트를 열 수 없습니다: ", "Cannot open the 3D set: ") + set.error) + '</p>';

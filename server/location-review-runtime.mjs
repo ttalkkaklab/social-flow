@@ -137,6 +137,7 @@ function view(e,host){
   function showCamera(){stopWalk();shotView=true;lens.value=original.lensMm;setCamera(original);size();label();}
   if(e.sheet){const camLabel=node('label',word('등록 카메라','Registered camera'),controls),camSelect=node('select',null,camLabel);
     Object.keys(e.cameras||{}).forEach(id=>{node('option',id,camSelect).value=id;});
+    if(e.cameraId&&Object.hasOwn(e.cameras||{},e.cameraId))camSelect.value=e.cameraId;
     camSelect.onchange=()=>{original=structuredClone({...e.cameras[camSelect.value],end:undefined});showCamera();};
     if(e.site && e.frames?.plan){
       const plan=node('div',null,controls);
