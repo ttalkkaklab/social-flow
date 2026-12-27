@@ -405,13 +405,17 @@ function view(e,host,bar){
   },failed=err=>{
     if (bar) {
       if (disposed) return;
+      dispose();
       bar.clear();
       controls.hidden = true;
       unavailable(word('3D 세트를 열지 못했습니다.', 'Could not load the 3D set.'));
       return;
     }
     loading.textContent=word('3D 파일을 열지 못했습니다. 로컬 HTTP 서버로 열어 주세요. ','Cannot load 3D file. Open via a local HTTP server. ')+err.message;stage.dataset.error='true';};
-  if(inline)loader.parse(Uint8Array.from(atob(inline),c=>c.charCodeAt(0)).buffer,'',loaded,failed);else loader.load(url(e.glb),loaded,undefined,failed);
+  try {
+    if(inline)loader.parse(Uint8Array.from(atob(inline),c=>c.charCodeAt(0)).buffer,'',loaded,failed);
+    else loader.load(url(e.glb),loaded,undefined,failed);
+  } catch(err) { failed(err); }
   const ray=new THREE.Raycaster();renderer.domElement.addEventListener('dblclick',ev=>{const r=renderer.domElement.getBoundingClientRect();const rw=shotView?Math.min(r.width,r.height*original.width/original.height):r.width,rh=shotView?rw*original.height/original.width:r.height;ray.setFromCamera(new THREE.Vector2((ev.clientX-r.left-(r.width-rw)/2)/rw*2-1,-(ev.clientY-r.top-(r.height-rh)/2)/rh*2+1),cam);const hit=ray.intersectObjects(model?[model]:[],true).find(h=>h.object.visible);if(hit){objectSelect.value=hit.object.userData.locationId||hit.object.name;objectSelect.onchange();}});
   function draw(){if(disposed)return;walk(Math.min(clock.getDelta(),.1));const w=stage.clientWidth,h=stage.clientHeight;renderer.setScissorTest(false);renderer.clear();if(shotView){const ratio=original.width/original.height;const rw=Math.min(w,h*ratio),rh=rw/ratio;renderer.setViewport((w-rw)/2,(h-rh)/2,rw,rh);}else renderer.setViewport(0,0,w,h);renderer.render(scene,cam);raf=requestAnimationFrame(draw);}draw();
   const spatial=node('details',null,host);spatial.hidden=!!e.sheet;node('summary',word('LLM 공간 정보 · 저장된 촬영 구도','LLM spatial evidence · saved shot'),spatial);
@@ -428,6 +432,24 @@ function view(e,host,bar){
       node('figcaption',item.label,fig);
     }
   }
-  return ()=>{disposed=true;window.removeEventListener('blur',clearKeys);cancelAnimationFrame(raf);observer.disconnect();orbit.dispose();light.shadow.dispose();scene.traverse(o=>{o.geometry?.dispose();for(const mat of (Array.isArray(o.material)?o.material:[o.material])){if(mat){for(const v of Object.values(mat))if(v?.isTexture)v.dispose();mat.dispose();}}});renderer.dispose();};
+  function dispose(){
+    if(disposed)return;
+    disposed=true;
+    window.removeEventListener('blur',clearKeys);
+    cancelAnimationFrame(raf);
+    observer.disconnect();
+    orbit.dispose();
+    light.shadow.dispose();
+    scene.traverse(o=>{
+      o.geometry?.dispose();
+      for(const mat of (Array.isArray(o.material)?o.material:[o.material])){
+        if(!mat)continue;
+        for(const v of Object.values(mat))if(v?.isTexture)v.dispose();
+        mat.dispose();
+      }
+    });
+    renderer.dispose();
+  }
+  return dispose;
 }
 mount();

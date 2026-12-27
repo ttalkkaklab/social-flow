@@ -237,15 +237,36 @@ export function sheetToolbar(section, select) {
       controls.scrollIntoView({block: 'nearest'});
   });
   toggle.setAttribute('aria-controls', 'location-settings');
-  const full = action(tools, 'full', word('전체 화면', 'Full screen'), () =>
-    document.fullscreenElement ? document.exitFullscreen() : section.requestFullscreen());
-  full.hidden = !document.fullscreenEnabled;
-  section.onfullscreenchange = () => {
-    const active = !!document.fullscreenElement;
+  // Some embedded browsers advertise fullscreen support but deny the request on file URLs.
+  const host = section.parentElement;
+  const expanded = element('dialog', host, 'location-expanded');
+  expanded.setAttribute('aria-label', word('3D 세트', '3D set'));
+  const full = action(tools, 'full', word('전체 화면', 'Full screen'), async () => {
+    if (expanded.open) return expanded.close();
+    if (document.fullscreenElement) return document.exitFullscreen();
+    if (document.fullscreenEnabled) {
+      try {
+        await section.requestFullscreen();
+        return;
+      } catch { /* Keep the same canvas and camera in a window-sized dialog. */ }
+    }
+    expanded.append(section);
+    expanded.showModal();
+    updateSizeButton();
+    full.focus();
+  });
+  expanded.onclose = () => {
+    host.prepend(section);
+    updateSizeButton();
+    full.focus({preventScroll:true});
+  };
+  section.onfullscreenchange = updateSizeButton;
+  function updateSizeButton() {
+    const active = !!document.fullscreenElement || expanded.open;
     full.title = active ? word('전체 화면 종료', 'Exit full screen') : word('전체 화면', 'Full screen');
     full.setAttribute('aria-label', full.title);
     full.querySelector('path').setAttribute('d', paths[active ? 'shrink' : 'full']);
-  };
+  }
   return {
     mode(saved) {
       mode.value = saved ? 'saved' : 'free';

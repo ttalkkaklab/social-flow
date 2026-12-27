@@ -221,7 +221,14 @@
 .location-sheet summary { align-content: center; font-weight: 600; }
 .location-map > div + div { display: grid; grid-template-columns: 1fr auto; margin-top: var(--ds-s1); gap: var(--ds-s1); }
 .location-map > div:first-of-type { margin: var(--ds-s5) auto; }
-.location-sheet .location-review:fullscreen { --stage-height: calc(100dvh - 6rem); overflow: auto; background: var(--ds-surface); }
+.location-sheet .location-expanded {
+  width: 100vw; height: 100dvh; max-width: none; max-height: none;
+  padding: 0; border: 0; color: inherit; background: var(--ds-surface);
+}
+.review-page:has(.location-expanded[open]) { overflow: hidden; }
+.location-sheet .location-review:fullscreen, .location-expanded .location-review {
+  --stage-height: calc(100dvh - 6rem); overflow: auto; background: var(--ds-surface);
+}
 .location-sheet .location-review > div > details:not([hidden]) { margin-top: var(--ds-s3); }
 .location-sheet .location-gallery { margin-top: var(--ds-s4); padding: var(--sheet-inset); }
 .location-gallery-head { justify-content: space-between; flex-wrap: wrap; gap: var(--ds-s2); margin-bottom: var(--ds-s3); }
@@ -294,7 +301,7 @@
   .location-toolbar select:only-of-type, .location-toolbar .location-shot[hidden] ~ .location-camera { grid-column: 1 / -1; }
   .location-toolbar h2 { gap: var(--ds-s2); font-size: var(--ds-text-body); }
   .location-toolbar :is(.location-shot,.location-camera) { grid-row: 2; width: 100%; padding-inline: var(--ds-s2); }
-  .location-sheet .location-review:fullscreen { --stage-height: calc(100dvh - 9rem); }
+  .location-sheet .location-review:fullscreen, .location-expanded .location-review { --stage-height: calc(100dvh - 9rem); }
   .location-sheet .ds-tabs button { padding-inline: var(--ds-s2); font-size: var(--ds-text-aux); }
   .location-track figure { flex-basis: clamp(116px, 42%, 168px); }
   .location-sheet .location-stage .location-error { white-space: normal; width: max-content; max-width: 90%; text-align: center; }

@@ -157,6 +157,16 @@ function locationGallery(file, name, panels, fallback, set) {
   return `<div class="location-gallery ds-card">${photos}${angles}<div class="location-pending"${photos || angles ? ' hidden' : ''}>${t('아직 등록한 배경 이미지가 없습니다.', 'No background images yet.')}</div></div>`;
 }
 
+function shotLinks(views) {
+  const links = views.filter(v => !v.sheet && !v.error).flatMap(v => {
+    const stills = Object.entries(v.frames || {}).map(([key, f]) => [key, f.path]);
+    if (v.resultImage) stills.push(['result', v.resultImage]);
+    return stills.map(([key, href]) =>
+      `<li><a href="${esc(href)}">${esc(v.shotId)} · ${esc(v.title)} · ${esc(key)}</a></li>`);
+  });
+  return links.length ? `<noscript><h2>${t('샷 구도', 'Shot views')}</h2><ul>${links.join('')}</ul></noscript>` : '';
+}
+
 // Reference artwork is a preview, never evidence of a completed panel set.
 function characterPreview(root, folder, character, slots) {
   if (slots.face) return { file: slots.face, reference: false, portrait: true };
@@ -633,7 +643,7 @@ function exportChannel(channelDirectory, { check = false, onlyBoard, onlyCharact
           render(detailFile, name, 'locations',
             `<link rel="stylesheet" href="${rel(detailFile,path.join(dir,'assets/review/location-review.css'))}">`+
             `<article class="location-sheet"><header class="review-header"><a class="review-crumb" href="${rel(detailFile,file)}">‹  ${t('배경 시트 목록','Background sheets')}</a><h1>${esc(displayName)}</h1></header>`+
-            viewer + gallery +
+            viewer + gallery + shotLinks(views) +
             `<div class="location-resources"><details class="ds-card"><summary>${t('공간 정보', 'Location details')}<span class="ds-chevron"></span></summary>`+
             (entry.description ? `<p>${esc(entry.description)}</p>` : '') + `<dl>${details}</dl></details>`+
             (usageLinks ? `<details class="ds-card"><summary>${t('연결된 스토리보드','Linked storyboards')} <span class="ds-pill">${usage.length}</span><span class="ds-chevron"></span></summary>${usageLinks}</details>` : '') +
