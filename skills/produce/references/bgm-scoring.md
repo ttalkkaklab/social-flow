@@ -307,25 +307,27 @@ expected change. Keep these editorial notes in the readable board, not new requi
 
 | Content | Arrangement starting point | Shape under speech |
 |---|---|---|
-| Dense explanation | Sparse instrumental pulse, little lead melody | Lower gain; drop on crucial numbers if needed |
-| Intimate dialogue | Few sustained instruments, room for breathing | Keep a stable low bed across short pauses |
-| Suspense | Repeated motif, restrained bass texture | Add density after dialogue; do not reveal the twist early |
-| Comedy | Light or deliberately straight-faced cue | Leave the punch line and reaction room |
-| Action / reveal | Rhythmic layers or a wider arrangement | Build after speech, resolve at the action |
-| Testimony / sensitive history | Minimal score or no score | Avoid telling the audience to celebrate humiliation |
+| Dense explanation | Crisp rhythmic pulse (dry percussion, plucked bass or clean synth) | Lower gain; drop on crucial numbers if needed |
+| Intimate dialogue | Distinct small ensemble tied to the setting (solo reed, acoustic guitar, muted brass, or dry silence) | Keep a steady bed across short pauses instead of pumping |
+| Suspense | Rhythmic ostinato, dry percussion or harmonic drone | Add density after dialogue; do not reveal the twist early |
+| Comedy | Stylized or deadpan genre cue (walking bass jazz, pizzicato woodwinds, brisk funk, or straight-faced ballad) | Leave the punch line and reaction room; hard stops often beat fades |
+| Action / reveal | Driving rhythmic layers, full genre band or sung feature | Build after speech, resolve at the action; shape a brief line inside a feature with a span `gain` curve or separate spans |
+| Testimony / sensitive history | Unscored dry scene or a single restrained instrument | Avoid telling the audience to celebrate humiliation |
 
-These are creative options, not fixed genre-to-BPM rules. Compare sparse/full or no-drums
-versions of the same material before selecting unrelated songs. Existing alternate files can
-be ordinary named cues; the renderer does not isolate stems. `sound.musicGain` shapes a single
-bed in dB at shot-relative times, with silence/drop taking precedence. See scenes-schema for
-the executable fields. Match curve endpoints across cuts when continuity is intended.
+These are creative options, not fixed genre-to-BPM rules. Pick a genre and instrument palette from
+this episode's place, era and tone rather than reusing the channel's last instrumentation. Compare
+alternate generated takes by ear before selecting unrelated songs. Existing alternate files can
+be ordinary named cues; the renderer does not isolate stems. `sound.musicGain` (or span `gain` on
+`$timeline`) shapes one continuous recording in dB without restarting it, with silence/drop taking
+precedence. See scenes-schema for the executable fields. Match curve endpoints across cuts when
+continuity is intended.
 
-Keep global defaults for old boards. New dialogue-heavy work can try ratio 3, release 600 ms,
-lookahead 120 ms and wet mix 0.7, then compare the result. Lookahead advances the detector only;
-it is not semantic phrase detection. A curve spanning a pause is the explicit way to prevent
-an unwanted rise there. Fixed EQ remains optional; no dynamic frequency-selective ducking is
-implemented. Review on a phone, in mono and at modest volume when listening is requested.
-Measure and report the final file; a numeric pass is not a claim that it was heard.
+Keep global defaults for old boards. New dialogue-heavy work can try `$mix.ducking` with ratio 3,
+release 600 ms, lookahead 120 ms and wet mix 0.7, then compare the result by ear. Lookahead advances
+the detector only; it is not semantic phrase detection. A curve spanning a pause is the explicit way
+to prevent an unwanted rise there. Fixed EQ remains optional; no dynamic frequency-selective ducking
+is implemented. Review on a phone, in mono and at modest volume when listening is requested.
+Measure and report the final file; a numeric pass or loudness curve is never a claim that it was heard.
 
 
 ### Final mix evidence

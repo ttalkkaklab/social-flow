@@ -450,8 +450,8 @@ All `still_camera` cuts use the unchanged shared camera HTML template and runtim
   **`seen from behind, face turned away`** so the person is clearly visible.
   The cover capture (`bg=./scene-1.png`) and the video model's input use the same file, so when the cover
   ends that photo starts moving.
-- **BGM**: the storyboard already decided this. Read `window.MUSIC` and each shot's `sound`
-  (scenes-schema §music cues) and turn them into files the builder can find.
+- **BGM**: for a music-only request ("배경음악 넣어줘" / replacing an episode's score), follow [score-music](../score-music/SKILL.md). Otherwise the storyboard already decided this: read `window.MUSIC` and each shot's `sound`
+  (scenes-schema §music cues) and turn them into files the builder can find. Never fabricate `auditions[].heard` from loudness curves — let a human hear generated takes before recording auditions.
 
   For gateway H3, read `h3BackgroundMusic` on the selected take. If included, listen to the clip and carry its soundtrack into the edit. Use `sound.audioSource:"video"` on cards that play the clip audio. Include narration and inner thoughts in that take’s native soundtrack. A changed line needs a fresh take. An unspotted legacy board skips the implicit music bed on cards whose selected H3 take records an include or exclude choice.
 

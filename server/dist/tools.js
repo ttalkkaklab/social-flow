@@ -3266,7 +3266,7 @@ Returns: a text block with the saved .mp3 file path (44.1kHz stereo, exactly 30 
             properties: {
                 prompt: {
                     type: 'string',
-                    description: 'Natural-language description including genre, instruments, BPM, key, mood (e.g., "Calm lo-fi hip hop, 80 BPM, C major, soft piano and vinyl crackle, instrumental only")',
+                    description: 'Natural-language description including genre, instruments, BPM, key, mood (e.g., "Dry upright-bass jazz trio, 108 BPM, D minor, brushed snare and electric organ, wry and brisk, instrumental")',
                 },
                 outputPath: {
                     type: 'string',
@@ -3673,7 +3673,7 @@ Returns: categorized text lists — 32 genres, 25 moods, 22 instruments (non-exh
                 },
                 style: {
                     type: 'string',
-                    description: 'Music style, usable in either mode, at most 1000 characters. Example: "calm lo-fi, soft piano, space for voiceover"',
+                    description: 'Music style, usable in either mode, at most 1000 characters. Example: "1990s Korean acoustic folk guitar, 94 BPM, dry fingerpicked rhythm, crisp acoustic focus"',
                     maxLength: 1000,
                 },
                 title: {
@@ -3748,7 +3748,7 @@ Returns: saved file path(s). Pass filename ending in .wav to transcode for .work
             properties: {
                 prompt: {
                     type: 'string',
-                    description: 'Sound description, max 500 chars (e.g. "soft lo-fi bed, muted keys, leaves space for a spoken voiceover, no melody in the vocal range")',
+                    description: 'Sound description, max 500 chars (e.g. "tight 1980s analog synth pulse, 118 BPM, dry drum machine, restrained midrange under speech")',
                 },
                 soundLoop: {
                     type: 'boolean',
@@ -4748,7 +4748,7 @@ Returns: set — the saved decision, its decisionSha256 and warnings; render —
 
 Do NOT leave a scene without a decision because silence is the default — a scene nobody decided reads undecided, and the report marks payoff and turn scenes. Do NOT name another episode's file as a cue: an original cue is generated for this episode after the user authorizes the spend. For separate beats in one scene, give each an id, trigger and measured start/end; repeat its id to update only that beat. Use gain points for a release under a specific word. Compare the selected excerpt with the dry scene.
 
-Returns: the file written or not, counts, findings (! violation · warning), and the spotting report — each scene's decision, cue and mismatch, what each span plays over (plays: whether it is planned on whole shots or measured, the shots it opens and closes on, the spoken lines under it, the bars it asks for and the fades written with it), the spans still planned, the undecided scenes, the cues with the music brief music_plan will hand over (aceBrief), the saved direction, which clock the lengths stand on (clock), earlier episodes' cues (earlier) and unspoken stretches no undecided scene has spotted (withoutLines). Once the takes are joined, pass the watched film's receipt as film: each passage then carries filmSeconds and its clock, and an audition needs no typed clock.`,
+Returns: the file written or not, counts, findings (! violation · warning), and the spotting report — each scene's decision, cue and mismatch, what each span plays over (plays: whether it is planned on whole shots or measured, the shots it opens and closes on, the spoken lines under it, the bars it asks for and the fades written with it), the spans still planned, the undecided scenes, the cues with their local working brief (aceBrief; music_plan composes the reviewed provider prompt from direction and turns), the saved direction, which clock the lengths stand on (clock), earlier episodes' cues (earlier) and unspoken stretches no undecided scene has spotted (withoutLines). Once the takes are joined, pass the watched film's receipt as film: each passage then carries filmSeconds and its clock, and an audition needs no typed clock.`,
         inputSchema: zodToJsonSchema(storyMusicSchema, { $refStrategy: 'none' }),
     },
     {

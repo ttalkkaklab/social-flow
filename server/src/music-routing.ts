@@ -106,7 +106,7 @@ export function planMusicCue(raw: unknown) {
       args: { prompt, responseFormat: 'wav', instrumental: !words, ...(words ? { lyrics: words } : {}),
         outputPath: input.scope === 'standalone' ? '.work/music' : 'storyboard/audio' } }, { ...input, directory });
     return { planId: plan.id, quote: plan.quote, outputFile: plan.outputFile,
-      instructions: 'Use music_execute with directory and planId within the approved budget. Save the interaction ID, WAV and SHA-256. Audition every excerpt.' };
+      instructions: 'Use music_execute with directory and planId within the approved budget. Save the interaction ID, WAV and SHA-256. Let a human hear the generated audio before recording auditions.' };
   }
   // Only a standalone song or a separate audience effect may use the free-text path.
   const boardFile = path.join(directory, 'storyboard/scenes.js');
@@ -154,6 +154,9 @@ export function planMusicCue(raw: unknown) {
     const roles = score.identity.roles ?? [];
     if (!score.direction || (roles.includes('stinger') && roles.length !== 1))
       return blocked('incompatible_direction','Supply musical direction and isolate standalone stingers.');
+    const direction = score.direction as { style?: unknown };
+    if (!roles.includes('stinger') && (typeof direction.style !== 'string' || !direction.style.trim()))
+      return blocked('music_style_missing','Set direction.style in story_music to a concrete genre, era or musical idiom for this episode before planning music.');
     for (const p of film ? uses : []) for (const row of p.rows) {
       const shot = film!.shots.get(row.shotId);
       // An anchor at the very end of its shot leaves nothing to play, so the start is held to less than the length.
