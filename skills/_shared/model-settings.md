@@ -144,8 +144,8 @@ prices. A configured credential does not guarantee a successful generation.
    For direct Google Flow requests, keep the supported project video selection and
    follow the [separate editor workflow](../generate-cut-videos/SKILL.md#google-flow-with-ego-lite).
 2. **BGM and audience-only tonal cues.** After the video model and its credential
-   check, use connected ACE Music for new background music, drones, risers and stingers.
-   Save `models.music:{engine:"ace"}` or an explicit existing-music choice `{engine:"none"}`. Native episode dialogue and physical effects use the video soundtrack. Historical provider receipts remain available. [Music routing](music-routing.md)
+   check, verify the current Google Lyria model for new background music, drones, risers and stingers.
+   Save `models.music:{engine:"lyria",model:"lyria-4"}` or an explicit existing-music choice `{engine:"none"}`. Native episode dialogue and physical effects use the video soundtrack. Historical provider receipts remain available. [Music routing](music-routing.md)
 
 3. **Image model.** Recommend **ASTRA GenAI** first for images without readable
    text: save `engine:"astra-genai", model:"z-image-turbo"` after the user's choice.
@@ -166,7 +166,7 @@ prices. A configured credential does not guarantee a successful generation.
    the user requests a change. The first [character sheet sample](../channel/references/character-identity.md#generate-and-use)
    uses [ElevenLabs v4](elevenlabs-v4.md) as a timbre reference. Setup itself generates no sample.
 
-**H3 background music.** Historical receipts and project settings can carry `h3BackgroundMusic`. New H3 scene requests keep only native speech and location sound. Choose `score` and attach an ACE track for a new underscore. Use `native` only to retain the score in an existing take.
+**H3 background music.** Historical receipts and project settings can carry `h3BackgroundMusic`. New H3 scene requests keep only native speech and location sound. Choose `score` and attach a Lyria track for a new underscore. Use `native` only to retain the score in an existing take.
 
 **Music direction.** `production.musicDirection` keeps what the user has said about music
 on this channel: up to 20 dated one-sentence notes, e.g. `"2026-11-08 user: music under
@@ -215,7 +215,7 @@ chosen tool supports. Host `quality` is a prompt preference if no parameter exis
 
 ## Credential step after each selection
 
-Check video and image providers with `capability_status`. Verify the connected ACE Music service for new music. Skip credentials for an explicit `none` and reuse existing credentials.
+Check video and image providers with `capability_status`. Verify the current Google Lyria model on the account for new music. Skip credentials for an explicit `none` and reuse existing credentials.
 For a host tool, confirm that the tool is exposed and authenticated through the host;
 for local engines, check the installation. Neither requires an invented API token.
 

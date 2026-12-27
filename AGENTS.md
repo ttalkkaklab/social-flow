@@ -67,7 +67,7 @@ tools and never appear there.
 | Driving a browser | `ego lite` (`ego-browser`, a tool of the user's machine) | claude-in-chrome, chrome-devtools MCP, any other browser automation |
 | Rendering or screenshotting a page | headless Chrome via `skills/produce/references/capture-frames.sh` | browser MCP servers |
 | Images and video where the host CLI ships its own media tools (Codex `image_gen`; Grok `image_gen` · `image_edit` · `image_to_video` · `reference_to_video`) | the saved model choice in `.social-flow/models.json` governs (user directive 2026-10-16); ASTRA GenAI is the image setup recommendation (2026-10-18), a supported host tool is the video setup recommendation, and a fallback after a failed host call is asked for, never silent | any external MCP server |
-| New music | connected ACE Music, with the brief from `music_plan` ([music routing](skills/_shared/music-routing.md)) | any other music model; leave the request pending when ACE is unavailable |
+| New music | Latest Google Lyria, verified against Google's documentation and the account before generation. Save engine `lyria` and the verified model (`lyria-4` on 2026-12-27). Follow [music routing](skills/_shared/music-routing.md). | Substitution when the latest version is unavailable. Keep the request pending and report why. |
 | Images, video, voice, search otherwise | `mcp__social-flow__*` and its plugin-install form `mcp__plugin_social-flow_social-flow__*` — the server this plugin ships | any external MCP server |
 | Web search with no `SERPAPI_API_KEY` or Naver pair | the host's `WebSearch` tool — the one allowed search fallback | any external MCP server |
 | Reading an image | the `Read` tool, which takes images natively | vision MCP servers |

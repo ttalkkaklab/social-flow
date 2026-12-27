@@ -68,8 +68,8 @@ and the bound channel project **쫑긋클럽** (`https://flow.google.com/project
 This supersedes earlier remote GenAI H3 and H3 V2V video defaults for this channel.
 Follow the channel's `.work/google-flow/session.json`, `.work/google-flow/characters.json`,
 `.social-flow/models.json`, and `AGENTS.md`, keep episode speech set to `none` so Flow
-native audio and the registered Flow character voices drive dialogue, and keep ACE Music
-as the sole music generator.
+native audio and the registered Flow character voices drive dialogue, and follow the latest
+[Google Lyria directive](media-routing-and-local-genai.md#new-music-user-directive-2026-12-27) for new music.
 
 ## Isekai Minimap channel branding (owner directive, 2026-12-06)
 

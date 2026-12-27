@@ -176,7 +176,7 @@ export function assertUnscoredPrompt(prompt, lines, reservedSources = []) {
                 continue;
             if (/^soundtrack$/i.test(match[0]) && /\b(?:native|source|original|scene|continuous)\s+$/i.test(before))
                 continue;
-            throw new Error('scene_music_conflict: remove the background-score direction or identify its in-scene source; attach new score from ACE: ' + clause.trim());
+            throw new Error('scene_music_conflict: remove the background-score direction or identify its in-scene source; attach new score from Lyria: ' + clause.trim());
         }
     }
 }

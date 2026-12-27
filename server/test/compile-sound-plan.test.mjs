@@ -184,4 +184,10 @@ it('imports a musical audience accent from ACE and invalidates placement on a ch
   assert.equal(row.source.sha256,recording.sha256);
   writeFileSync(audio,'other bytes');
   assert.throws(inspect,/Selected ACE file changed/);
+  writeFileSync(audio,'accepted bytes');
+  const lyria={...recording,provider:'lyria',model:'lyria-4',songId:'interaction-1'};
+  patch(b,p.board,{sfxEntries:{hit:{prompt:'One dry pluck',recording:lyria}}});
+  assert.equal(inspect().source.provider,'lyria');
+  writeFileSync(audio,'changed Lyria take');
+  assert.throws(inspect,/Selected Lyria file changed/);
 });

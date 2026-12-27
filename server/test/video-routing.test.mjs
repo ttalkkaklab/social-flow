@@ -3569,7 +3569,7 @@ test('new H3 takes preserve speech and source music while all new score goes to 
  for(const projectPreference of [true,false]) {
    f.board.PRODUCTION.h3BackgroundMusic=projectPreference;
    scene.music={decision:'native',reason:'Historical native take'};f.save();
-   assert.throws(()=>plan('new-native-'+projectPreference),/ACE recording/);
+   assert.throws(()=>plan('new-native-'+projectPreference),/Lyria recording/);
    for(const decision of ['none','score',undefined]) {
      if(decision)scene.music={decision,reason:'Only native dialogue'};else delete scene.music;
      f.save();assert.equal(plan('dry-'+projectPreference+'-'+decision).h3BackgroundMusic,false);

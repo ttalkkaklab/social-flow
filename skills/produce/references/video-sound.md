@@ -2,7 +2,7 @@
 
 A shot’s video soundtrack carries the ambience and sounds made by visible actions.
 The separate effects track is for emotional cues for the audience, such as a surprise
-hit or a tension rise. Mark those with `sound.effects[].audience`. A historical H3 take can already contain a score. Add new musical cues from ACE on the editing timeline. An approved request confirms generation, and playback confirms the sound.
+hit or a tension rise. Mark those with `sound.effects[].audience`. A historical H3 take can already contain a score. Add new musical cues from Lyria on the editing timeline. An approved request confirms generation, and playback confirms the sound.
 
 ## Author and prepare
 
@@ -111,7 +111,7 @@ When adding a drone to an existing edit, set `source:"music"` on that event's
 `sfxEntries[id].prompt` or the description of the musical cue. Earlier events keep
 their original sources. Leave the board version as written.
 For a music source, follow [music routing](../../_shared/music-routing.md).
-Use ACE for new material. Put the selected download under storyboard/audio. Set the effect's `sfxEntries[id]` to its original prompt and `recording:{songId,file,sha256}`. Keep the attack, peak and decay needed by the accepted cut.
+Use Lyria for new material. Put the selected download under storyboard/audio. Set the effect's `sfxEntries[id]` to its original prompt and `recording:{songId,file,sha256}`. Keep the attack, peak and decay needed by the accepted cut.
 Once the WAV is available, reread the cue's timing basis and place it. If the recording
 opens with silence or a later passage fits the reaction, set `sourceStartSeconds` on
 `op:"place"`. For example, `atSeconds:0.4, sourceStartSeconds:5.75` starts the sound
