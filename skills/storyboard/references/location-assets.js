@@ -669,15 +669,15 @@ function sameEvidence(dir,old){
 }
 // A storyboard preview has its own playback clock. It never edits provider inputs or authored shot durations.
 // Render a complete in-memory direction before publishing the board revision that owns it.
-function stageAnimatic(win,dir,args){
+function stageAnimatic(win,dir,args,createdDirs){
   if(args.shotId!==undefined){
     const card=sheets.singleShot(win,args);
     args={...args,sceneNo:card.scene};
   }
   requireSites(win,dir,args.shotId?[args.shotId]:args.sceneNo==null?undefined:win.SCENES.filter(s=>s.scene===args.sceneNo).map(s=>s.id));
-  return sheets.assemble(win,dir,args,(shot,frames,fps,clips)=>stagingClip(win,win.SCENES.indexOf(shot),dir,frames,fps,clips));
+  return sheets.assemble(win,dir,args,(shot,frames,fps,clips)=>stagingClip(win,win.SCENES.indexOf(shot),dir,frames,fps,clips,createdDirs),createdDirs);
 }
-function stagingClip(win,index,dir,frames,fps,clips){
+function stagingClip(win,index,dir,frames,fps,clips,createdDirs){
   const ctx=context(win,index,dir);
   if(!/^s\d{4,}$/.test(ctx.s.id)) throw new Error('Stable shot id required');
   const scale=640/Math.max(ctx.camera.width,ctx.camera.height);
@@ -693,22 +693,23 @@ function stagingClip(win,index,dir,frames,fps,clips){
     delete old.clip;
     delete old.sha256;
   }
-  const measuredLayout=old?.layoutKey && old.evidenceKey===renderEvidence(old) && old.layoutKey===layout.layoutKey(ctx.s,old);
-  if(measuredLayout && currentPreview(ctx,dir,signature(ctx),frames,fps,clips)){
-    if(measured&&JSON.stringify(ctx.s.visual.stagingPreview.camera)!==JSON.stringify(measured))ctx.s.visual.stagingPreview=withMeasure(ctx.s.visual.stagingPreview);
-    return forReport(ctx.s.visual.stagingPreview);
-  }
   const subjects={portraitFit:portraitFit(ctx),openingSubjects:openingSubjects(ctx.s),guideSubjects:guideSubjects(ctx),landmarks:layout.landmarks(ctx)};
   const fingerprint=renderSignature(ctx,subjects.guideSubjects);
   // What Blender draws from, by content. The card's words, cue and landing are in the fingerprint and not here.
   const {camera:keys,cameraInterpolation,actors,props,pins}=ctx.b.staging;
-  const keyFor=clip=>digest({version:RENDER_VERSION,staging:{keys,cameraInterpolation,actors,props,pins:pins.map(({kind,id,version,sha256})=>[kind,id,version,sha256])},
+  const keyFor=withClip=>digest({version:RENDER_VERSION,staging:{keys,cameraInterpolation,actors,props,pins:pins.map(({kind,id,version,sha256})=>[kind,id,version,sha256])},
     models:ctx.sheetModels.map(model=>model.sha256),manifest:ctx.b.manifestSha256,stateId:ctx.b.stateId,endStateId:ctx.b.endStateId||ctx.b.stateId,
-    blocking:ctx.b.blocking||null,camera,waypoints:ctx.waypoints,...subjects,clip,frames,...(clip?{fps}:{})});
+    blocking:ctx.b.blocking||null,camera,waypoints:ctx.waypoints,...subjects,clip:withClip,frames,...(withClip?{fps}:{})});
   const renderKey=keyFor(clip);
+  const reuseSame=old?.renderKey===renderKey || (!clip && old?.clip && old.fps===fps && old.renderKey===keyFor(true));
+  const measuredLayout=old?.layoutKey && old.evidenceKey===renderEvidence(old) && old.layoutKey===layout.layoutKey(ctx.s,old);
+  if(measuredLayout && reuseSame && currentPreview(ctx,dir,signature(ctx),frames,fps,clips)){
+    if(measured&&JSON.stringify(ctx.s.visual.stagingPreview.camera)!==JSON.stringify(measured))ctx.s.visual.stagingPreview=withMeasure(ctx.s.visual.stagingPreview);
+    return forReport(ctx.s.visual.stagingPreview);
+  }
   const keep=location=>({...(location?.fingerprint===fingerprint?location:{}),fingerprint,renderer:'blender'});
   // Never sign a changed sample as a new reading of an old render.
-  if((old?.renderKey===renderKey || !clip && old?.clip && old.fps===fps && old.renderKey===keyFor(true)) && sameEvidence(dir,old) && previewFiles(ctx,dir,old,clip)){
+  if(reuseSame && sameEvidence(dir,old) && previewFiles(ctx,dir,old,clip)){
     // The words changed and the staging did not: the same frames answer for the current card.
     const record=withMeasure({...old,fingerprint,fps,frames});
     record.layoutKey=layout.layoutKey(ctx.s,record);
@@ -717,9 +718,22 @@ function stagingClip(win,index,dir,frames,fps,clips){
     ctx.s.visual.location={...location,frames:{...location.frames,start:record.start,end:record.end}};
     return forReport(record);
   }
+  // Preserve verified staging stills when adding an optional preview movie so approved shot images stay valid.
+  const kept=clip && old && !old.clip && old.renderKey===keyFor(false) && sameEvidence(dir,old) && previewFiles(ctx,dir,old,false) ? old : null;
   const relative='locations/'+ctx.s.id+'-stage-'+crypto.randomBytes(8).toString('hex'), output=safe(dir,relative);
+  createdDirs?.add(output);
   try {
-    blender({...renderJob(ctx),action:'previz',blend:safe(path.dirname(ctx.p),ctx.m.assets.blend.path),camera,output,fps,frameEnd:frames,clip,fingerprint,waypoints:ctx.waypoints,...subjects});
+    blender({...renderJob(ctx),action:'previz',blend:safe(path.dirname(ctx.p),ctx.m.assets.blend.path),camera,output,fps,frameEnd:frames,clip,...(kept?{videoOnly:true}:{}),fingerprint,waypoints:ctx.waypoints,...subjects});
+    if(kept){
+      // A test stub may still emit staging.json beside previz.mp4; keep only the movie in this clip folder.
+      fs.rmSync(path.join(output,'staging.json'),{force:true});
+      const record=withMeasure({...kept,fingerprint,renderKey,clip:relative+'/previz.mp4',sha256:fileHash(path.join(output,'previz.mp4')),fps,frames});
+      record.evidenceKey=renderEvidence(record);
+      record.layoutKey=layout.layoutKey(ctx.s,record);
+      ctx.s.visual??={};
+      ctx.s.visual.stagingPreview=record;
+      return record;
+    }
     const frame=name=>({path:relative+'/'+name+'.png',sha256:fileHash(path.join(output,name+'.png'))});
     const record=withMeasure({fingerprint,renderKey,start:frame('start'),middle:frame('middle'),end:frame('end'),
       ...(clip?{clip:relative+'/previz.mp4',sha256:fileHash(path.join(output,'previz.mp4'))}:{}),
@@ -732,7 +746,7 @@ function stagingClip(win,index,dir,frames,fps,clips){
     const location=keep(ctx.s.visual.location);
     ctx.s.visual.location={...location,frames:{...location.frames,start:record.start,end:record.end}};
     return record;
-  } catch(e) {fs.rmSync(output,{recursive:true,force:true}); throw e;}
+  } catch(e) {fs.rmSync(output,{recursive:true,force:true}); createdDirs?.delete(output); throw e;}
 }
 function previz(win,index,dir,{seconds,fps=24}){
   const ctx=context(win,index,dir);if(!ctx)throw new Error('bind a location first');
@@ -1405,15 +1419,16 @@ function sheetCamera(m){
   const key=zone&&sites.panel(zone.id,'front');
   return key&&Object.hasOwn(m.cameras,key)?key:Object.keys(m.cameras)[0];
 }
-// Classify a shot's chosen place panel against the built set: missing, a grey survey copy, a Blender look render, or a real picture.
+// Classify a shot's chosen place panel against the built set: missing, a grey survey/guide copy, a Blender look render, or a real picture.
 // A byte copy of a look render is not detected; only its managed look/ path is.
-function placePanel(win,dir,set,{file,zone,openingZone,limit}){
+function placePanel(win,dir,set,{file,zone,limit}){
   const p=typeof file==='string'&&file?path.resolve(dir,file):null;
   const look=path.join(path.dirname(path.resolve(dir,set.manifest)),'look')+path.sep;
+  const proxies=[...(set.survey||[]),set.start?.sha256,set.end?.sha256,set.guideImage?.sha256].filter(Boolean);
   const status=!p||!fs.existsSync(p)||!fs.statSync(p).isFile()?'missing'
-    :set.survey?.includes(fileHash(p))?'survey'
+    :proxies.includes(fileHash(p))?'survey'
     :p.startsWith(look)?'look':'photo';
-  return {status,refuse:['missing','survey'].includes(status)&&win.STORY?.wholeSetVersion===1&&!!zone&&zone===openingZone&&limit>1};
+  return {status,refuse:['missing','survey'].includes(status)&&win.STORY?.wholeSetVersion===1&&!!zone&&limit>1};
 }
 // A sheet entry opens the whole Blender set without a shot binding: first state, primary room camera, no blocking.
 function sheetView(manifestPath){
@@ -1520,7 +1535,17 @@ function requireStoryboardPreviz(win,dir,sceneNo,shotId){
     throw new Error('blender_previz_required: '+scenes+' needs a current Blender staging sheet. Bind the shot staging and render with location_manage action animatic.');
   }
 }
-function readBoard(p){const {readScenes}=require('../../autoproduce/references/cost-preview.js');return readScenes(p);}
+function readBoardFile(p){
+  const src=fs.readFileSync(p,'utf8');
+  const header=[];
+  for(const line of src.split('\n')){
+    if(/^\s*\/\//.test(line))header.push(line.trim());
+    else if(line.trim())break;
+  }
+  const win=require('../../_shared/scenes-vm.js').evaluateWindowScript(src,{filename:p});
+  return {win,header,sha256:crypto.createHash('sha256').update(src).digest('hex')};
+}
+function readBoard(p){return readBoardFile(p).win;}
 // Upgrade the full set atomically. Invalid shot marks leave the old board untouched.
 function upgradeSite(win,dir,{manifest,manifestSha256,patch={}}){
   const p=path.resolve(manifest),m=load(p),sha=fileHash(p);
@@ -1562,7 +1587,35 @@ function upgradeSite(win,dir,{manifest,manifestSha256,patch={}}){
   Object.assign(win,draft);
   return {site:m.id,revision:m.revision,shots:ids,next:'Review zone panels and restage the affected shots before images.'};
 }
-function saveBoard(p,win){win={...win,SCENES:require('./render-routing.js').sceneRenderShots(win,true)};const content=Object.entries(win).filter(([k])=>/^[A-Z][A-Z0-9_]*$/.test(k)).map(([k,v])=>'window.'+k+' = '+JSON.stringify(v,null,2)+';').join('\n');const tmp=p+'.'+process.pid+'.tmp';fs.writeFileSync(tmp,content+'\n');fs.renameSync(tmp,p);}
+function boardText(win,header=[]){
+  win={...win,SCENES:require('./render-routing.js').sceneRenderShots(win,true)};
+  const lines=header.filter(h=>!/^\/\/\s*approved:/.test(h));
+  const body=Object.entries(win).filter(([k])=>/^[A-Z][A-Z0-9_]*$/.test(k)).map(([k,v])=>'window.'+k+' = '+JSON.stringify(v,null,2)+';');
+  return [...(lines.length?[...lines,'']:[]),...body].join('\n')+'\n';
+}
+function saveBoard(p,win,header=[]){const tmp=p+'.'+process.pid+'.'+crypto.randomBytes(4).toString('hex')+'.tmp';fs.writeFileSync(tmp,boardText(win,header));fs.renameSync(tmp,p);}
+async function commitBoard(p,dir,win,header,hash,graft,preCommit){
+  const {pathToFileURL}=require('node:url');
+  const runtime=path.resolve(__dirname,'../../../server/dist/astra-shot-runtime.bundle.js');
+  const {replaceBoardFile,serializeBoard}=await import(pathToFileURL(runtime).href);
+  for(let attempt=0;attempt<20;attempt++){
+    if(preCommit)preCommit(win);
+    const tmp=p+'.'+process.pid+'.'+crypto.randomBytes(6).toString('hex')+'.tmp';
+    fs.writeFileSync(tmp,serializeBoard(win,header));
+    try{
+      replaceBoardFile(dir,tmp,p,{[p]:hash});
+      return;
+    }catch(e){
+      fs.rmSync(tmp,{force:true});
+      if(!/^head_moved:/.test(String(e?.stderr||'')))throw e;
+      if(!graft)break;
+    }
+    const latest=readBoardFile(p);
+    hash=latest.sha256; header=latest.header;
+    win=graft(latest.win);
+  }
+  throw new Error('head_moved: storyboard changed during rendering; reread before retrying');
+}
 // The language asked for now, then the saved review language, then the one this board was last captioned in.
 async function captionReel(win,dir,args,result,lastLanguage){
   const reels=win.SB_DOC.stagingAnimatics,scope=args.shotId??(args.sceneNo===undefined?'board':String(args.sceneNo));
@@ -1595,31 +1648,61 @@ async function run(args,buildProxy){
   if(action==='look')return look(args);
   if(action==='sheet')return sheet(args);
   if(action==='read')return load(args.manifest);
-  const p=path.resolve(args.board),dir=path.dirname(p),initialHash=fileHash(p),win=readBoard(p),index=win.SCENES.findIndex(s=>s.id===args.shotId);
+  const p=path.resolve(args.board),dir=path.dirname(p),boardFile=readBoardFile(p),initialHash=boardFile.sha256,win=boardFile.win,header=boardFile.header,index=win.SCENES.findIndex(s=>s.id===args.shotId);
   if(['sites','select_study','bind','render','previz','approve','references','receipt','review'].includes(action)&&index<0)throw new Error('unknown shot id');
   // Rendering replaces the reel record, so read its language first.
   const {board:whole,...parts}=win.SB_DOC?.stagingAnimatics||{};
   const lastLanguage=[whole,...Object.values(parts)].find(reel=>reel?.captioned?.language)?.captioned.language;
+  const origShot=index>=0?win.SCENES[index]:null;
+  const beforePreviewDigest=origShot?digest(origShot.visual?.stagingPreview??null):null;
+  const beforeStartPath=origShot?.visual?.stagingPreview?.start?.path??null;
+  const createdDirs=new Set();
   let result;
-  if(action==='sites')return studyOptions(win,index,dir);
-  if(action==='select_study')result=selectStudy(win,index,dir,args);
-  else if(action==='upgrade_site')result=upgradeSite(win,dir,args);
-  else if(action==='animatic')result=stageAnimatic(win,dir,args);
-  else if(action==='bind')result=bind(win,index,dir,args);
-  else if(action==='render')result=render(win,index,dir);
-  else if(action==='previz')result=previz(win,index,dir,args);
-  else if(action==='approve')result=approve(win,index,dir,args);
-  else if(action==='review')result=reviewResult(win,index,dir,args);
-  else if(action==='receipt')result=receipt(win,index,dir,args);
-  else if(action==='references')return references(win,index,dir);
-  else if(action==='check')return check(win,dir,{ready:args.ready});
-  else if(action==='match')return panelMatch(win,dir,args.locationId,args.view?[args.view]:undefined,args.zoneId);
-  else if(action==='camera')result=applyCamera(win,typeof args.patch==='string'?read(args.patch):args.patch,dir);
-  else throw new Error('unknown location action');
-  if(action==='animatic'&&result.clip)await captionReel(win,dir,args,result,lastLanguage);
-  if(fileHash(p)!==initialHash)throw new Error('head_moved: storyboard changed during rendering; reread before retrying');
-  saveBoard(p,win);
-  if(action==='animatic'){
+  try{
+    if(action==='sites')return studyOptions(win,index,dir);
+    if(action==='select_study')result=selectStudy(win,index,dir,args);
+    else if(action==='upgrade_site')result=upgradeSite(win,dir,args);
+    else if(action==='animatic')result=stageAnimatic(win,dir,args,createdDirs);
+    else if(action==='bind')result=bind(win,index,dir,args);
+    else if(action==='render')result=render(win,index,dir);
+    else if(action==='previz')result=previz(win,index,dir,args);
+    else if(action==='approve')result=approve(win,index,dir,args);
+    else if(action==='review')result=reviewResult(win,index,dir,args);
+    else if(action==='receipt')result=receipt(win,index,dir,args);
+    else if(action==='references')return references(win,index,dir);
+    else if(action==='check')return check(win,dir,{ready:args.ready});
+    else if(action==='match')return panelMatch(win,dir,args.locationId,args.view?[args.view]:undefined,args.zoneId);
+    else if(action==='camera')result=applyCamera(win,typeof args.patch==='string'?read(args.patch):args.patch,dir);
+    else throw new Error('unknown location action');
+    if(action==='animatic'&&result.clip)await captionReel(win,dir,args,result,lastLanguage);
+    const shotScope=action==='animatic'&&args.shotId!==undefined&&result.clips!=='none'&&require('./shot-video.js').moments.composed(win)?args.shotId:null;
+    const preCommit=action==='animatic'?latest=>requireSites(latest,dir,args.shotId?[args.shotId]:args.sceneNo==null?undefined:latest.SCENES.filter(s=>s.scene===args.sceneNo).map(s=>s.id)):null;
+    const graft=shotScope?latest=>{
+      const latestIdx=latest.SCENES.findIndex(s=>s.id===shotScope);
+      if(latestIdx<0||latest.SCENES[latestIdx].scene!==origShot.scene)throw new Error('head_moved: shot changed during rendering; reread before retrying');
+      const latestShot=latest.SCENES[latestIdx];
+      if(digest(latestShot.visual?.stagingPreview??null)!==beforePreviewDigest)throw new Error('head_moved: shot preview changed during rendering; reread before retrying');
+      requireSites(latest,dir,[shotScope]);
+      const renderedShot=win.SCENES[index];
+      const renderedPreview=renderedShot.visual.stagingPreview;
+      latestShot.visual={...latestShot.visual,stagingPreview:renderedPreview};
+      if(renderedPreview.start.path!==beforeStartPath && renderedShot.visual.location)
+        latestShot.visual.location=renderedShot.visual.location;
+      latest.SB_DOC={...latest.SB_DOC,stagingAnimatics:{...latest.SB_DOC?.stagingAnimatics,[shotScope]:win.SB_DOC.stagingAnimatics[shotScope]}};
+      const [latestRow]=sheets.framePlan(latest,{...args,sceneNo:latestShot.scene});
+      const latestCtx=context(latest,latestIdx,dir);
+      if(!latestRow||latestRow.frames!==result.shots[0].frames||!currentPreview(latestCtx,dir,signature(latestCtx),latestRow.frames,result.fps,result.clips))
+        throw new Error('head_moved: shot staging changed during rendering; reread before retrying');
+      if(win.SB_DOC.stagingAnimatics[shotScope].captioned && !captions.current(latest,dir,latest.SB_DOC.stagingAnimatics[shotScope]))
+        throw new Error('head_moved: shot dialogue or translations changed during rendering; reread before retrying');
+      return latest;
+    }:null;
+    await commitBoard(p,dir,win,header,initialHash,graft,preCommit);
+  }catch(e){
+    for(const folder of createdDirs)fs.rmSync(folder,{recursive:true,force:true});
+    throw e;
+  }
+  if(action==='animatic'&&!args.skipHtml){
     try{
       const htmlArgs=[path.join(__dirname,'storyboard-html.js'),dir,...(args.shotId!==undefined||args.sceneNo!==undefined?['--episode-only']:[])];
       execFileSync(process.execPath,htmlArgs,{stdio:['ignore','pipe','pipe']});

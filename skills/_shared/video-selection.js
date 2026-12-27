@@ -40,7 +40,7 @@ function renderedReels(directory) {
   let folders = [];
   try { folders = fs.readdirSync(directory).filter(name => name.startsWith('animatic-')); } catch { /* no storyboard folder */ }
   return folders.flatMap(name => {
-    try { const reel = JSON.parse(fs.readFileSync(path.join(directory,name,'animatic.json'),'utf8')); return [reel.sha256, ...(reel.captioned ?? []), ...(reel.parts ?? []).map(part => part.sha256)]; }
+    try { const reel = JSON.parse(fs.readFileSync(path.join(directory,name,'animatic.json'),'utf8')); return [reel.sha256, ...(reel.captioned ?? []), ...(reel.parts ?? []).map(part => part.sha256), ...(reel.shots ?? []).map(shot => shot.clipSha256)]; }
     catch { return []; }
   }).filter(Boolean);
 }

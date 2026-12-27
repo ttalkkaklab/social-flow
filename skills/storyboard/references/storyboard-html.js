@@ -167,8 +167,15 @@ function storyboardHtml(directory, check = false) {
   if (check) return [...previews.changed, ...changed.map(([name]) => name)];
   fs.mkdirSync(dir, { recursive: true });
   for (const [name, content] of changed) {
-    fs.mkdirSync(path.dirname(path.join(dir, name)), { recursive: true });
-    fs.writeFileSync(path.join(dir, name), content);
+    const dest = path.join(dir, name);
+    fs.mkdirSync(path.dirname(dest), { recursive: true });
+    const tmp = dest + '.' + process.pid + '.' + Math.random().toString(16).slice(2, 10) + '.tmp';
+    try {
+      fs.writeFileSync(tmp, content);
+      fs.renameSync(tmp, dest);
+    } finally {
+      if (fs.existsSync(tmp)) fs.rmSync(tmp, { force: true });
+    }
   }
   return [...previews.changed, ...changed.map(([name]) => name)];
 }

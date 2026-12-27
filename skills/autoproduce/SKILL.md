@@ -87,7 +87,7 @@ real adapter limits and approved budget. Canvas and length are separate choices.
 
 An invocation authorizes the requested local work; it does not authorize unbounded paid
 media generation or publication. Reuse existing spending authorization. A storyboard-only
-request stops with the directed board and its subtitled Blender film. A planning-only benchmark stops with plans even if it tests this automatic route.
+request stops with the directed board, its Blender contact sheets and review page (plus a previz movie only when explicitly requested). A planning-only benchmark stops with plans even if it tests this automatic route.
 
 Read the channel profile and [project initialization](../project-init/SKILL.md). Reuse saved
 genre, model, style, ratio, format, voice and SNS targets. Create/snapshot a new episode with
@@ -104,9 +104,9 @@ produce's routing contract, never a direct adapter call.
 Prepare shared identities and export the [character sheets](../channel/references/character-identity.md#prepare-the-shared-sheet-before-episode-authoring)
 before text authoring. Follow [production order](../_shared/production-workflow.md):
 project setup and asset preparation, the story, characters and lines, icon attributes,
-sets and props in Blender, the subtitled Blender film and its edits, the real looks of outfits, props
+sets and props in Blender, Blender staging sheets and edits (plus optional previz video only when requested), the real looks of outfits, props
 and backgrounds, shot images, video prompts, then each shot's approved video. In an interactive run
-stop for the owner's yes after the film and after the looks. An unattended run checks both itself and
+stop for the owner's yes after the staged sheets and after the looks. An unattended run checks both itself and
 reports them as not yet seen by the owner. Missing authorization blocks generation.
 `storyboard_sequence` waits for the episode cast in `storyboard/cast.json`, each character with its
 identity and, unless `voiceOnly`, its face, front and back panels; without authorization to make
@@ -144,11 +144,11 @@ line that makes it possible into the [scene picture plan](../storyboard/referenc
    On any other type an unattended run has no user to pick: record the candidates with
    `offered: true`, apply none and list them in the run report
    ([cliché use](../storyboard/references/cliche-use.md#6-recommend-then-apply-what-the-user-picks)).
-   Once the Blender film and the real looks are settled, run `story_opening_review` on the
+   Once the Blender staging sheets and the real looks are settled, run `story_opening_review` on the
    board, even if the synopsis passed. Reserve only the remaining shared revisions.
    Include an exhausted or incomplete review with the best available board and continue
    within the run's existing authorization.
-2. Complete the new scene’s picture beats with `storyboard_shot.completeScene`. Before generating media, read `storyboard_read.scenarioContinuity` and `pictureCoverage`. For each missing link, place its action or words in the right scene and bind the shot that delivers it. Run [compose-blender](../compose-blender/SKILL.md) as soon as the scene has its directed shots. Inspect the local film before any shot image. Invoke [generate-cut-images](../generate-cut-images/SKILL.md) to attach each picture shot's image and the chosen scene endpoints with `shot_image`.
+2. Complete the new scene’s picture beats with `storyboard_shot.completeScene`. Before generating media, read `storyboard_read.scenarioContinuity` and `pictureCoverage`. For each missing link, place its action or words in the right scene and bind the shot that delivers it. Run [compose-blender](../compose-blender/SKILL.md) as soon as the scene has its directed shots to render the required staging contact sheets (`clips:"none"`). Inspect the sheets before any shot image (render optional previz movies only when explicitly requested). Invoke [generate-cut-images](../generate-cut-images/SKILL.md) to attach each picture shot's image and the chosen scene endpoints with `shot_image`.
 3. Invoke [generate-cut-videos](../generate-cut-videos/SKILL.md): one `video_plan` per generation call, with the `sceneNo` and `part` that `prompt_read` returns. On a shot-video board that is each generated shot, or an applied camera pair once; on a `scene_or_part` board it is each scene or part, with its `storyboard_scene.videoDirection`. Execute each approved plan once and reuse the original request ID to recover a pending job.
 
 [review-context](../review-context/SKILL.md), [review-camera](../review-camera/SKILL.md),

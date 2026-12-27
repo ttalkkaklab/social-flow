@@ -1,11 +1,11 @@
 # Direct a Blender animatic from the storyboard
 
 Use the bundled `location_manage` tool. The storyboard animatic is a local, silent
-camera and blocking study: opening, middle and closing stills for every shot, then a
-subtitled film of the whole board. Render the stills as soon as the scene has directed
-shots and the film once the board is staged, both before any shot image.
+camera and blocking study: opening, middle and closing stills for every shot (`clips:"none"`),
+plus an optional previz video (`clips:"all"` / `"moves"`) only when the owner explicitly asks
+for one. Render the stills as soon as the scene has directed shots and before any shot image.
 Keep the approved sheet panels for identity and appearance. For I2V the camera move
-stays local. Send the opening PNG to the image model first. Start video from the
+stays local. Send the composition PNG (Image 1) and real place panel (Image 2) to the image model. Start video from the
 reviewed production image.
 
 ## Contents
@@ -158,19 +158,24 @@ with no saved duration, pass `seconds` as its preview length. The renderer leave
 episode video settings and dialogue alone.
 
 The result's `sheets` holds one contact sheet per scene or part: a row per shot in cut
-order with its opening, middle and closing frame. Omit `clips` or set it to `"none"`.
-Use stills while directing a scene, or `"moves"` to check one moving camera.
+order with its opening, middle and closing frame. Omit `clips` or set it to `"none"` for all
+normal staging — stills and contact sheets satisfy every shot-image prerequisite.
 A shot whose set, camera keys, blocking,
 sheet versions, staged subjects and preview frames are unchanged keeps its frames
 (`reused` on its row), so rewording a card restages it without Blender.
 
-When every shot is staged, make the film the owner watches. Omit `sceneNo` and pass
-`clips:"all"`. The result holds the silent reel and `captioned`, a copy with the shot
-number, speaker and line in a band under the picture. Write the
-[review translations](review-localization.md#subtitles-on-the-blender-film) first and
-read `captioned.untranslated` and `captioned.tight` before showing it. If the copy cannot
-be made, the silent reel is kept and `captionWarning` says why. Keep every MP4 local.
-Follow [the edit rounds](../../_shared/production-workflow.md#edit-from-the-blender-film).
+Only when the owner explicitly requests previz video, render movies. On a shot-video v2 board,
+dispatch separate sessions concurrently per shot (default 2, max 4 Blender workers) with
+`shotId`, `clips:"all"` and `skipHtml:true`. Each shot preserves its verified staging stills
+(so approved shot images stay valid) and merges safely via `replaceBoardFile`. When two or more
+shots are requested as one joined/subtitled film, write the
+[review translations](review-localization.md#subtitles-on-the-blender-film) first and run one
+final `animatic` with `clips:"all"` (omitting `shotId`, reusing cached shot MP4s with zero
+Blender re-renders). The result holds the silent reel and `captioned`, a copy with the shot
+number, speaker and line in a band under the picture. Read `captioned.untranslated` and
+`captioned.tight` before showing it. If the copy cannot be made, the silent reel is kept and
+`captionWarning` says why. Keep every MP4 local.
+Follow [the edit rounds](../../_shared/production-workflow.md#edit-from-the-staged-board).
 
 Open the returned `reviewPage`. Each scene or part shows its contact sheet beside
 the video. Requested movies appear as individual moves or a reel.

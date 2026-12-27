@@ -20,7 +20,7 @@ Paid generation waits for you to approve the plan and its cost. Publishing needs
 | --- | --- |
 | Story | Synopses to choose from, then a detailed story with actions and exact dialogue. Character sheets, voices and series memory carry over to later episodes. |
 | Storyboard | A sequence-by-sequence view of the episode, with scenes and shots in playback order. Each shot records its acting, dialogue, camera work and what viewers should feel and learn. You review it on a local HTML page. |
-| Preview film | The whole episode as a silent Blender film with subtitles in your language. You ask for changes by shot number before any video is paid for. |
+| Staging & preview | Blender staging contact sheets (`clips:"none"`) pin every shot's camera and blocking before paid images. Optional per-shot or full-board Blender previz movies (with subtitles) run concurrently on request. |
 | Real look | Pictures of the outfits, props and places as they will appear in the episode. |
 | Shots | Shot images, then video takes from the video model saved in the project, such as Veo, Meta Muse Video 2, Kling, HappyWan or Seedance, with native audio where the model supports it. Google Flow runs as a separate browser workflow. A continuous camera run stays in one shot of up to 14 seconds. |
 | Edit | The selected takes, assembled into a subtitle-free master with an ACE Music score. Explanations go on separate HTML slides, never over moving video. |

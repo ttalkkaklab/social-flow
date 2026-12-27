@@ -28,6 +28,7 @@ export const locationSchema = z.object({
     observations: z.record(z.string().min(1)).optional(), manifestSha256: z.string().regex(/^[a-f0-9]{64}$/).optional(),
     assetRoot: z.string().min(1).optional(), asset: sheetAssetSchema.optional(), autoVersion: z.boolean().optional(), staging: stagingSchema.optional(),
     sceneNo: z.number().int().positive().optional(), clips: z.enum(['none', 'moves', 'all']).optional(),
+    skipHtml: z.boolean().optional(),
     subtitleLanguage: z.string().regex(/^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/).optional(),
     renderer: z.enum(['blender', 'threejs']).optional(), locationId: z.string().min(1).optional(), view: z.enum(['front', 'back']).optional(),
     verdict: z.enum(['pass', 'warning', 'fail']).optional(),
@@ -49,6 +50,9 @@ export const locationSchema = z.object({
 }).strict().superRefine((val, ctx) => {
     if (val.autoVersion !== undefined && val.action !== 'sheet_asset') {
         ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['autoVersion'], message: 'autoVersion is only supported for action sheet_asset' });
+    }
+    if (val.skipHtml !== undefined && val.action !== 'animatic') {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['skipHtml'], message: 'skipHtml is only supported for action animatic' });
     }
 });
 async function buildSheetProxy(file, spec) {

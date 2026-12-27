@@ -3854,6 +3854,12 @@ test('the same authored names take picture and audio tags on the H3 reference la
  assert.throws(()=>planVideo(options,false),/previz_local_only/);
  f.board.SB_DOC=originalDoc;
  f.save();
+ // Historical single-shot clipSha256 recorded in animatic.json remains protected after board records clear.
+ const histDir = path.join(f.episode,'storyboard','animatic-hist');
+ fs.mkdirSync(histDir,{recursive:true});
+ fs.writeFileSync(path.join(histDir,'animatic.json'),JSON.stringify({shots:[{shotId:'s0001',clipSha256:reordered.inputs[motion]}]}));
+ assert.throws(()=>planVideo(options,false),/previz_local_only/);
+ fs.rmSync(histDir,{recursive:true,force:true});
  for (const direction of ['Track {dolly.motion} and its {motion-with-audio.soundtrack}.',
    'Track {dolly.motion} and  its {motion-with-audio.soundtrack}.',
    'Track {motion-with-audio.soundtrack} AND ITS {dolly.motion}.']) {

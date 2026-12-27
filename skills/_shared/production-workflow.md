@@ -5,9 +5,9 @@ For fiction and adaptations run the [cut review](../storyboard/references/cut-re
 Direct [sequences](../storyboard/references/storyboard-design.md#direct-every-board-as-episode--sequences--scenes--shots) in `storyboard_sequence` and read `sequenceReview`. Production calls may cross boundaries. Preserve playback order.
 
 Start a new generated storyboard in [shot video version 2](../storyboard/references/scenes-schema.md#continuous-shots). After `storyboard_sequence` send `storyboard_scene` with `shotVideoVersion: 2` and `scenes: []`. Time the scene's exact dialogue lines and overlapping actions against the active route's verified `maxSeconds` and voice capacity first (`pictureBeats[].sourceSpeech` or `plan-shot-runs.js` — never guess shot counts from average clip lengths or split one card per prop, reaction, speaker or bystander), then write the scene beats and preview their grouping with `shot_composition_preview` before `storyboard_shot`. Keep one camera run up to `min(14 s, route maxSeconds)` on one shot, preserving justified cuts with a concrete visual/legibility `keepCutReason`. Its acting guides carry ordered changes and its `part` for prompts, plans and generation is its shot ID. The scene still owns place, time, event and review. Apply the scene camera, scene prompt and part instructions below only on boards that retain those fields.
-As soon as a scene has its directed shots, run [compose-blender](../compose-blender/SKILL.md). Render and read its local Blender animatic before shot images: a contact sheet of each shot's opening, middle and closing frame. Once the whole board is staged, render the subtitled film for the owner. Keep review movies local. Follow [action references by model](../storyboard/references/action-direction.md#action-references-by-model) for H3 change pictures and dedicated Blender cuboid motion clips on premium routes. A scene or full-board render must cover the current shot order, cameras and blocking. A storyboard delivery includes the preview.
+As soon as a scene has its directed shots, run [compose-blender](../compose-blender/SKILL.md). Render and read its local Blender staging contact sheet (`clips:"none"`) before shot images: a contact sheet of each shot's opening, middle and closing frame. Blender previz movies (`clips:"all"` / `"moves"`, and any subtitled reel) are optional and run only when the owner explicitly asks for them; when requested on a shot-video v2 board, render shots concurrently per shot in separate sessions without replacing verified staging stills. Keep review movies local. Follow [action references by model](../storyboard/references/action-direction.md#action-references-by-model) for H3 change pictures and dedicated Blender cuboid motion clips on premium routes. A scene or full-board staging sheet render must cover the current shot order, cameras and blocking. A storyboard delivery includes the contact sheets and review page.
 
-## The seven steps of an episode (user directive, 2026-12-24)
+## The seven steps of an episode (user directive, 2026-12-27)
 
 New episodes follow this order by default. An older episode keeps the order it was started in unless its owner asks for this one.
 
@@ -16,30 +16,30 @@ New episodes follow this order by default. An older episode keeps the order it w
 | 1. Story | The cast, five story properties, synopsis and detailed story | A completed story revision |
 | 2. Storyboard | Sequences, scenes, shots, characters, lines, music decisions and icon attributes. Settle who wears what, who holds each prop and when it changes hands | A directed text board |
 | 3. Sets and props in Blender | Research the real objects first. Build each place and prop at the [highest quality you can make](../storyboard/references/whole-location-sets.md), render `location_manage look` and compare it with the photographs | A reviewed site and registered prop sheets |
-| 4. Blender film | Stage every shot with [sheet staging](../storyboard/references/sheet-staging.md). Write the [review translations](../storyboard/references/review-localization.md#subtitles-on-the-blender-film), then run `animatic` for the whole board with `clips:"all"` | A silent reel and its copy subtitled in the owner's language |
-| 5. Edit from the film | Show the subtitled film and the review page. [Change the board, not the film](#edit-from-the-blender-film), and render again until the owner is satisfied | The owner's yes to the film |
-| 6. Real looks | Show photoreal pictures of each outfit, prop and background for the IDs already on the board. Then run the board reviews once | The owner's yes to the looks, and completed story and storyboard reviews |
-| 7. Video | Shot images, prompts and approved takes, then the join | Finished takes |
+| 4. Blender staging sheets | Stage every shot with [sheet staging](../storyboard/references/sheet-staging.md) and run `animatic` (`clips:"none"`) | Current composition PNGs and contact sheets for every shot |
+| 5. Edit from the sheets (optional previz video) | Show the contact sheets and the review page. [Change the board from notes](#edit-from-the-staged-board), and restage until the owner is satisfied. Render optional previz video (`clips:"all"` or `"moves"`) only when the owner explicitly asks for it, concurrently per shot in separate sessions on v2 boards | The owner's yes to the staged board and sheets |
+| 6. Real looks | Show photoreal pictures of each outfit, prop and background panel (every filmed zone) for the IDs already on the board. Then run the board reviews once | The owner's yes to the looks, and completed story and storyboard reviews |
+| 7. Video | Shot images (requiring both composition PNG and real background panel), prompts and approved takes, then the join | Finished takes |
 
-Blender has two quality levels. Sets and props in step 3 are built with real colours, materials, lights and small fittings. The film in step 4 keeps grey sets and plain mannequins, because it only has to show shot size, composition, camera work and content.
+Blender has two quality levels. Sets and props in step 3 are built with real colours, materials, lights and small fittings. Staging sheets in step 4 (and any requested previz movie) keep grey sets and plain mannequins, because they only have to show shot size, composition, camera work and content.
 
 Steps 1 to 5 make no paid video. Missing cast panels in step 1 and the pictures in step 6 stay inside the existing image authorization. Step 6 checks outfits with `character_proportion`. On a Flow-bound channel register the characters before any Flow picture. A prop that shows readable text follows the [image routing](image-routing.md) for text. After a take is selected, its approved frame becomes the clothing reference (`character_proportion action:"approve_outfit_frame"`).
 
-A request for part of the work stops at its own step. A story ends at 1, a storyboard at 4 with its film and review page, and a text-only board at 2. A synopsis or a scenario never needs a Blender build. A later production request resumes at step 5 and shows the film first. `production_workflow status` returns it as `previewReel` while the reviews are open. With `current:false` the board has changed since, so render the film again first.
+A request for part of the work stops at its own step. A story ends at 1, a storyboard at 4 with its contact sheets and review page (plus a previz movie only if explicitly requested), and a text-only board at 2. A synopsis or a scenario never needs a Blender build. A later production request resumes at step 5 and shows the current contact sheets and review page first. If an optional subtitled film already exists, `production_workflow status` reports it as `previewReel` (`current:true/false`) for information only — do not re-render a movie unless the owner asks for one.
 
-An unattended run does the same work without the two questions in steps 5 and 6. It still runs the independent reviews, checks the film and the looks itself, and lists both as not yet seen by the owner. An optional independent Blender film review runs only when requested, using at most one pass and one targeted repair of material board or staging defects unless the user specified another loop objective; preserve remaining findings and continue authorized work without holding on creative warnings. Never record that check as the owner's approval. `video_approve` still needs the owner's yes or the standing authorization of the growth plan.
+An unattended run does the same work without the two questions in steps 5 and 6. It still runs the independent reviews, checks the contact sheets and the looks itself, and lists both as not yet seen by the owner. An optional independent Blender film review runs only when the owner requested a previz film and asked for that review, using at most one pass and one targeted repair of material board or staging defects unless the user specified another loop objective; preserve remaining findings and continue authorized work without holding on creative warnings. Never record that check as the owner's approval. `video_approve` still needs the owner's yes or the standing authorization of the growth plan.
 
-### Edit from the Blender film
+### Edit from the staged board
 
-The owner watches the film and says what to change, by shot number. Every change goes to the source it belongs to.
+The owner reviews the contact sheets, review page (or an explicitly requested previz movie) and says what to change, by shot number. Every change goes to the source it belongs to.
 
 - **A line, an action, an event or a new shot.** Edit `scenario.md` first, and `synopsis.md` too when a turn of the story changes. Then change the board to match. An approved story that is being edited reports `authoringStatus.revising`. The board takes new scenes and shots in that state, while prompts, shot images and video wait for both reviews. The [single-shot review](../storyboard/references/cut-review.md#review-one-revised-shot) still covers a retake of a shot that an earlier storyboard read approved. A shot added while the story is being edited waits for both reviews.
 - **Framing, camera, position or timing.** Change the board and the staging only.
 - **A confusing moment.** Treat it as a finding about the board. Add the line or the action that explains it. Never explain it in the preview alone.
 
-After each round render the whole board again with `clips:"all"` and no `shotId`. Shots with the same length, set, camera, blocking and props reuse their frames. A longer line can render its own shot again. Show the new film and name the shots that changed.
+After each round render the affected scene or board stills again (`clips:"none"`). Only if the owner also asked for an updated previz movie, re-render the changed shots concurrently per shot (`shotId`, `clips:"all"`, `skipHtml:true`) and optionally re-join the reel (`clips:"all"`, reusing unchanged clips). Shots with the same length, set, camera, blocking and props reuse their frames. Show the updated sheets (and movie if requested) and name the shots that changed.
 
-A reviewer reports findings and a recommendation; in interactive production only the owner accepts the film (step 5) or the photoreal looks (step 6). When an independent or adversarial Blender film review is requested, run one pass on the completed subtitled film and present the film, review page and categorized findings so the owner chooses either to apply selected revisions or to accept the film and continue to step 6 within existing image authorization. A request to proceed "once approved" does not delegate step 5 and step 6 acceptance to the reviewer, and a repair or changed media hash does not trigger another automatic film review unless requested. Step 7 still follows acceptance of the looks, the required board reviews, spending authorization and `video_approve`.
+A reviewer reports findings and a recommendation; in interactive production only the owner accepts the staged board/sheets (step 5) or the photoreal looks (step 6). When an independent or adversarial Blender film review is requested on an explicitly generated film, run one pass on the completed subtitled film and present the film, review page and categorized findings so the owner chooses either to apply selected revisions or to accept and continue to step 6 within existing image authorization. A request to proceed "once approved" does not delegate step 5 and step 6 acceptance to the reviewer, and a repair or changed media hash does not trigger another automatic film review unless requested. Step 7 still follows acceptance of the looks, the required board reviews, spending authorization and `video_approve`.
 
 The story read of step 1 opens the board. Run the storyboard cut review, the board's opening review and the scene camera reviews once, after step 6. If the edits changed the story, read and complete the story again before them. Repeat a review only for the part a later edit changes and for its joins.
 
@@ -62,7 +62,7 @@ Read the [story](../story/SKILL.md), [storyboard](../storyboard/SKILL.md) or [pr
 - Check that the host can start a new child without copying earlier turns. If it cannot, report the host, missing capability, affected role and last completed artifact. Leave the assignment pending. Role labels in the parent chat, reviewer verdicts and workflow writes cannot establish that a child ran.
 - **Look after the first scene.** When a new board goes on to Blender, tell the director to stop once the first scene is staged and return its contact sheet. Open the sheet yourself. Check that each speaker's face is readable in their own line, that nobody's back or shoulder covers the action and that people stand where the last shot left them. Then continue the same agent with your corrections and the remaining scenes. This is one assignment with a stop in the middle, so it needs no fresh agent. If the host cannot continue an agent, start a new one from the saved board.
 
-**Scope and resume.** For a chat-only synopsis dispatch the writer and return its checked prose. For an episode, read `production_workflow {episode,action:"status"}` and use `authoringStatus.nextRole` and `nextTask`. A synopsis-only request ends at the draft, a scenario-only request at the detailed story, and a board-only request at the directed board, its subtitled Blender film and its review page. Dispatch the implementer for requested prompts or a media job that needs new prompt text. An unchanged approved plan may proceed directly to its authorized production step. Follow an explicit user selection or approval boundary and reuse an existing approval only within its recorded scope.
+**Scope and resume.** For a chat-only synopsis dispatch the writer and return its checked prose. For an episode, read `production_workflow {episode,action:"status"}` and use `authoringStatus.nextRole` and `nextTask`. A synopsis-only request ends at the draft, a scenario-only request at the detailed story, and a board-only request at the directed board, its Blender contact sheets and its review page (plus a previz movie only when explicitly requested). Dispatch the implementer for requested prompts or a media job that needs new prompt text. An unchanged approved plan may proceed directly to its authorized production step. Follow an explicit user selection or approval boundary and reuse an existing approval only within its recorded scope.
 
 Apply the [episode question handoff](../story/synopsis-handoff.md#track-the-episode-question) at each stage. Have the same fresh stage reader record the episode question, first answer, reaction and any remaining question before seeing the intended pairings. Preserve that account and request the comparisons afterwards. Return missing evidence to the writer or director. Report any unverified pairs and outstanding questions at delivery, including on unattended runs.
 
@@ -97,7 +97,7 @@ require `status:ready` in that same directory. This also applies to resumed work
 Reuse explicit choices and existing episode snapshots. Pending SNS connections can wait.
 Create or resume the episode with `project_manage episode`.
 
-## The tool order (user directives, 2026-10-31 and 2026-12-24)
+## The tool order (user directives, 2026-10-31 and 2026-12-27)
 
 The numbers below are tool steps inside the seven steps above.
 
@@ -108,7 +108,7 @@ The story tools enforce story order and cast readiness. The author completes the
 revising a synopsis and before handing it over or opening scenes. Choose one
 [primary hook](../storyboard/references/opening-hook-types.json) per candidate and carry
 the selected ID into the board. The [opening review](../storyboard/references/opening-review.md)
-runs after each completed synopsis and on the board once the film and the real looks are settled. Each scene receives the [independent camera check](../review-camera/SKILL.md#before-authoring-prompts) before prompt authoring. Full-episode reviews run on request. Spending limits, generation authorization and adapter
+runs after each completed synopsis and on the board once the staging sheets and the real looks are settled. Each scene receives the [independent camera check](../review-camera/SKILL.md#before-authoring-prompts) before prompt authoring. Full-episode reviews run on request. Spending limits, generation authorization and adapter
 input validation stay. Work in this order:
 
 1. Characters — identity text (`character_manage`) and sheet images (`character_panel`, which draws
@@ -148,10 +148,9 @@ input validation stay. Work in this order:
    preserve speech/performance/continuity before images. This is authoring, not a new gate.
    Set the actors' seats or marks, facing and fixed landmarks in `storyboard_scene.directionDefaults.continuity`, and the camera side and eyelines in `axis`. They guide pictures and cuts; a gateway H3 call for one unpaired shot is sent only what the shot states. Set each shot's crop and viewpoint with `shot_icons.view`. Set a shot move only where it changes the default.
    Build the sets and props in Blender from the research described in item 5, stage each scene
-   and read its stills. Then render the subtitled film for the whole board and edit from it with
-   the owner. Reuse the staged opening and landing for each shot.
+   and read its stills (`clips:"none"`). Edit from the contact sheets and review page with the owner; render optional previz video (`clips:"all"` / `"moves"`) only when explicitly requested, concurrently per shot in separate sessions on v2 boards. Reuse the staged opening and landing for each shot.
 5. Props and backgrounds — register `SB_DOC.props` and `SB_DOC.locations` before their Blender
-   models are built. Make their photoreal pictures and the outfit pictures after the owner accepts the film.
+   models are built. Make their photoreal pictures (including real place panels for every filmed zone) and the outfit pictures after the owner accepts the staged board and contact sheets, before any `shot_image`.
    Before registration, save and inspect at least three real search images per prop, outfit
    and location. If no plugin or host search is available, check `storyboard_read` at
    `level:"assets"`. Ask once and wait for explicit consent before skipping search for the
@@ -192,7 +191,7 @@ without `voiceOnly` has its face, front and back panels (`character_panel_missin
 story-first board `shot_characters` and `shot_dialogue` repeat that check, take the cast from
 `cast.json` alone and refuse a `voiceOnly` character on screen (`cast_voice_only`). A synopsis-only
 request ends with its checked prose, opening review receipt and findings.
-A storyboard request ends after item 4 with its subtitled Blender film,
+A storyboard request ends after item 4 with its Blender contact sheets and review page (plus a previz movie only when explicitly requested),
 with the cast's panels made first under spending authorization. An image request stops
 after item 6. Missing character media or
 spending authorization is reported, never silently bypassed.
@@ -203,7 +202,7 @@ spending authorization is reported, never silently bypassed.
 existing spending authorization, then records `visual.frames.start` and `visual.bg` (or
 `frames.end`), `visual.references`, `locationId` and `props`. One character's references are
 its face, headless front and headless back panels; two characters take each face, then
-each front. Use each staged Blender shot’s composition guide for layout and the sheet panels for appearance. The guide travels as `role:"composition"`, `use:"image"`. The saved image model has to take every
+each front. Use each staged Blender shot’s composition guide for layout (Image 1) and the real place panel (Image 2, mandatory for every filmed zone on `wholeSetVersion: 1` when the model accepts more than one reference) plus character/prop sheet panels for appearance. The guide travels as `role:"composition"`, `use:"image"`. The saved image model has to take every
 picture the frame composes (gpt-image up to 16; astra-genai-native or an MLX Qwen-Image-2.1
 pack up to 10; MLX FLUX.2 klein or Mage-Flow Edit up to 4); otherwise — a one-picture model
 such as astra-genai `z-image-turbo` included — it refuses with `image_references_unsupported`,
