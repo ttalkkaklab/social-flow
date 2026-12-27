@@ -1270,6 +1270,33 @@ describe('music is decided scene by scene', () => {
       ['cb35c7d7bc39a14f7a8ccb06af4d9a2d75ba3c35ac679b1249b1312cdd6e783a', '0af31d079954c45c8881501d3021831be7b8e134c4508bc7c6f3220bffbd7afe']);
   });
 
+  it('warns on missing direction.style and skips copied drafts when listing earlier episodes', () => {
+    const channel = tmp(), episodes = join(channel, 'episodes');
+    const makeEp = (name, style, recorded = false) => {
+      const dir = join(episodes, name, 'storyboard');
+      mkdirSync(dir, { recursive: true });
+      outline(dir);
+      const board = readBoard(dir).win;
+      board.MUSIC = {
+        theme: { identity: { roles: ['underscore'] }, direction: { ...(style ? { style } : {}), instruments: 'Upright bass' },
+          ...(recorded ? { recording: { songId: 'so_' + name, file: 'a.wav', sha256: 'a'.repeat(64) } } : {}) },
+        $timeline: [{ id: 'scene-1', cue: 'theme', coverage: 'whole_scene', perspective: 'viewer', audienceChange: 'shift',
+          reason: 'sets pace', start: { shotId: 's0001', atSeconds: 0 }, end: { shotId: 's0001', atSeconds: 'end' } }],
+      };
+      writeFileSync(join(dir, 'scenes.js'), serializeBoard(board));
+      return dir;
+    };
+    makeEp('ep01', '1960s Tokyo jazz trio', true);
+    makeEp('ep02', '1980s synth funk', true);
+    makeEp('ep02-copy', '1980s synth funk', false);
+    makeEp('ep02-copy2', '1980s synth funk', false);
+    const current = makeEp('ep03', undefined, false);
+    const report = writeStoryMusic({ path: current });
+    assert.ok(report.findings.some(f => f.code === 'music_style_missing'));
+    const earlierEpisodes = report.spotting.earlier.map(row => row.episode);
+    assert.deepEqual(earlierEpisodes.sort(), ['ep01', 'ep02']);
+  });
+
   it('keeps independently timed beats in one scene and removes every owned beat when the scene goes dry', () => {
     const dir = outline(), point = atSeconds => ({shotId:'s0002',atSeconds});
     const beat = {scenes:[2], decision:'score', perspective:'listener', audienceChange:'The listener recognizes the letter', cue:'tension', reason:'Attention shifts to the speaker',

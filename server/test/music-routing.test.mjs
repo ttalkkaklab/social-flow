@@ -70,7 +70,7 @@ test('public music tools prepare Lyria briefs and refuse direct or mismatched ge
   assert.equal(pending.prompt,'Two low notes closing in');
   const shots=[{id:'s0001',scene:1,duration:4,shot:{feel:'apprehension',info:'viewer first'},narration:[{tts:'Where is the letter?'},{tts:'No!',speaker:'A'}]},
     {id:'s0002',scene:2,duration:4,shot:{feel:'relief',info:'shared'}}];
-  const music={king:{identity:{roles:['leitmotif','ostinato'],motifSubject:'secret king'},direction:{instruments:'Low brass',tempo:'58 BPM'}},
+  const music={king:{identity:{roles:['leitmotif','ostinato'],motifSubject:'secret king'},direction:{style:'Brass chamber thriller',instruments:'Low brass',tempo:'58 BPM'}},
     $timeline:[{id:'across',cue:'king',perspective:'child',audienceChange:'recognition',start:{shotId:'s0001',atSeconds:1},end:{shotId:'s0002',atSeconds:'end'}}]};
   const save=()=>fs.writeFileSync(path.join(f.dir,'storyboard/scenes.js'),'window.SCENES='+JSON.stringify(shots)+';window.MUSIC='+JSON.stringify(music));
   save();
@@ -106,7 +106,7 @@ test('only a reviewed cue can create a Lyria 4 WAV plan, with a matching saved p
   const { ROUTES } = await import('../dist/handlers.js');
   const f = fixture(t, undefined, {engine:'lyria',model:'lyria-4'});
   const shots = [{id:'s0001',scene:1,duration:5,shot:{feel:'relief',info:'shared'}}];
-  const score = {hush:{identity:{roles:['underscore']},direction:{instruments:'Soft felt piano',tempo:'76 BPM'}},
+  const score = {hush:{identity:{roles:['underscore']},direction:{style:'Intimate chamber nocturne',instruments:'Soft felt piano',tempo:'76 BPM'}},
     $timeline:[{id:'one',cue:'hush',perspective:'shared',audienceChange:'relief',start:{shotId:'s0001',atSeconds:0},end:{shotId:'s0001',atSeconds:'end'}}]};
   fs.appendFileSync(path.join(f.dir,'storyboard/scenes.js'), ';window.SCENES='+JSON.stringify(shots)+';window.MUSIC='+JSON.stringify(score));
   const plan = extra => ROUTES.music_plan({directory:f.dir,assetId:'hush',requestId:'take1',scope:'storyboard',reserveUsd:0.10,
@@ -170,6 +170,7 @@ test('a storyboard score is timed by the joined film, and a sung cue hands its w
   const ready = await plan({ film, confirm: first.review });
   // The idiom opens the brief, and the words travel beside it.
   assert.match(ready.prompt, /^1970s Seoul trot ballad\. .*Sung: A tired woman, close and dry\. The words are supplied as lyrics\.$/);
+  assert.doesNotMatch(ready.prompt, /^Feature:|full dynamic arc/);
   assert.deepEqual([ready.status, ready.lyrics, ready.instrumental], ['ready', music.song.lyrics, false]);
   music.song.lyrics += '!';
   save();
@@ -184,4 +185,34 @@ test('a storyboard score is timed by the joined film, and a sung cue hands its w
   music.$timeline[0].end.atSeconds = 2.5; save();                                                      // inside the 4 s card, past the 2 s take
   assert.equal((await plan({})).status, 'preview');
   assert.equal((await plan({ film })).reason, 'anchor_outside_film');
+});
+
+test('storyboard planning requires direction.style for non-stingers and avoids flat boilerplate or duplicate speech-room prose', async t => {
+  const { ROUTES } = await import('../dist/handlers.js');
+  const f = fixture(t), board = path.join(f.dir, 'storyboard');
+  const shots = [{ id: 's0001', scene: 1, duration: 4, narration: [{ tts: 'Listen closely.' }] }];
+  const save = music => fs.writeFileSync(path.join(board, 'scenes.js'), 'window.SCENES=' + JSON.stringify(shots) + ';window.MUSIC=' + JSON.stringify(music));
+  const plan = (assetId, turns = []) => ROUTES.music_plan({ directory: f.dir, assetId, requestId: assetId + '-1', turns }).then(r => JSON.parse(r.content[0].text));
+
+  // Missing direction.style is blocked for non-stingers, but allowed for a standalone stinger.
+  save({
+    bed: { identity: { roles: ['underscore'] }, direction: { mood: 'Quiet', instruments: 'Felt piano' } },
+    hit: { identity: { roles: ['stinger'] }, direction: { instruments: 'Dry woodblock' } },
+    $timeline: [
+      { id: 'a', cue: 'bed', start: { shotId: 's0001', atSeconds: 0 }, end: { shotId: 's0001', atSeconds: 2 } },
+      { id: 'b', cue: 'hit', start: { shotId: 's0001', atSeconds: 2 }, end: { shotId: 's0001', atSeconds: 3 } },
+    ],
+  });
+  assert.equal((await plan('bed')).reason, 'music_style_missing');
+  assert.equal((await plan('hit')).status, 'preview');
+
+  // Underscore drops flat-bed boilerplate and skips duplicate speechRoom when dialogueSpace is already set.
+  save({
+    jazz: { identity: { roles: ['underscore'] }, direction: { style: '1960s Tokyo jazz trio', instruments: 'Upright bass and brushed snare', dialogueSpace: 'Keep sax tacit during lines' } },
+    $timeline: [{ id: 'a', cue: 'jazz', start: { shotId: 's0001', atSeconds: 0 }, end: { shotId: 's0001', atSeconds: 'end' } }],
+  });
+  const concise = await plan('jazz');
+  assert.equal(concise.status, 'preview');
+  assert.doesNotMatch(concise.preview, /dynamics even enough|Leave the vocal range clear/);
+  assert.match(concise.preview, /^1960s Tokyo jazz trio\. .*Keep sax tacit during lines\./);
 });
