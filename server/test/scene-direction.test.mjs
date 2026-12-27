@@ -50,13 +50,19 @@ test('one generated framing can name its role and viewpoint without introducing 
     'No other people, voices, music, text, cuts or camera movements.',
     'Close-up of the subject, from ground level, the lens just above the floor, insert shot.',
     'Close-up, the face and the top of the shoulders, crown lightly cropped, at eye level, reaction shot.',
+    'Full shot, head to toe, both feet in frame with a small margin below, at eye level, two-shot.',
+    'Wide establishing shot, full body with room above and below, the surroundings readable, at eye level, three-shot.\nOpening crop: Wide shot of the alley.',
+    'Close-up of the subject, at eye level, single subject.\nOpening attention: Mara looking across. Opening crop: Close-up of Mara raising her chin beside the table.',
+    'Opening crop: Extreme close-up from low angle of Bo bowing his head without glancing at his wristwatch.',
+    'Continuity change: Keep eye-level framing with full headroom, consistent with scene 4.',
     'Opening crop: Full shot from head to toe with room on both sides. Opening viewpoint: frontal view of the subject; gaze follows the action, not automatically the lens.',
   ]) {
     assert.equal(direction.cutsWithinMove(words,true),false,words);
     for (const edit of ['Cut to her partner.', 'Then a wide shot of the stage.', 'Insert shot of the key.'])
       assert.equal(direction.cutsWithinMove(words+' '+edit,true),true,edit);
   }
-  for (const words of ['Close-up, then insert shot.', 'Close-up of her hands. Reaction shot of the audience.',
+  for (const words of ['Close-up, then insert shot.', 'Close-up, then two-shot.', 'Close-up of her hands. Reaction shot of the audience.',
+    'Continuity change: Switch to reverse angle.',
     'Opening crop: Full shot from head to toe. Cut to a frontal view of the subject.'])
     assert.equal(direction.cutsWithinMove(words,true),true,words);
 });

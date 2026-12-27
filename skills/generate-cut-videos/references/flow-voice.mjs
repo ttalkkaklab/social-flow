@@ -72,7 +72,7 @@ async function capture(page,selector,expected) {
 
 async function library(page) {
   await page.click('button[aria-label="프롬프트 상자에 소재 추가"]',{label:'Open Flow asset picker'});
-  await page.click('loc=role:tab[name*="음성"]',{label:'Inspect Flow voice library'});
+  await page.click('css=[role="tab"]:has-text("음성")',{label:'Inspect Flow voice library'});
   await page.waitForSelector(pane,{timeout:8000});
 }
 
@@ -218,7 +218,7 @@ export async function insertVoices(page,job,suffix) {
     requireProof(suffix.startsWith(prefix+' '),'prompt_changed');
     await page.keyboard.insertText('@');
     await page.waitForSelector(search);
-    await page.click('loc=role:tab[name*="음성"]',{label:'Choose registered voice'});
+    await page.click('css=[role="tab"]:has-text("음성")',{label:'Choose registered voice'});
     const selected=await existing(page,v.name,v.id);
     requireProof(selected.audioSha256===v.sha256,'sample_changed');
     await scope(page,job);

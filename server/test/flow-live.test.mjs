@@ -801,3 +801,32 @@ test('detail history validates voice-only ID and tag representations separately 
     Object.defineProperty(globalThis,'document',{configurable:true,value:prevDoc});
   }
 });
+
+test('virtualized offscreen gallery tiles resolve via previewAliases and verify in editorBoundary',async t=>{
+  const {previewAliases}=await import('../../skills/generate-cut-videos/references/flow-live.mjs');
+  const id=randomUUID(),src='https://flow.google.com/asb/offscreen-sheet';
+  let scrollTop=0;
+  const scroller={clientHeight:800,scrollHeight:2400,get scrollTop(){return scrollTop;},set scrollTop(v){scrollTop=v;}};
+  const chipImg={src,naturalWidth:128,closest:()=>null};
+  const chipBtn={disabled:false,ariaBusy:'false',closest:()=>null,querySelector:s=>s==='img'?chipImg:null};
+  const prevDoc=globalThis.document;
+  Object.defineProperty(globalThis,'document',{configurable:true,value:{
+    querySelector:s=>s==='.cdk-virtual-scrollable'?scroller:s==='button[aria-label="Flow 에이전트"]'?{getAttribute:()=>'false'}:s==='button[aria-label="생성 시작"]:not(:disabled)'?{}:s==='button[aria-label="설정 트리거"]'?{innerText:'9:16'}:null,
+    querySelectorAll:s=>{
+      if(s.startsWith('flow-grid'))return scrollTop>=1000?[{src,dataset:{mediaId:id}}]:[];
+      if(s==='button.chip-container img')return [chipImg];
+      if(s==='button.chip-container')return [chipBtn];
+      if(s==='[contenteditable=true][role=textbox]')return [{children:[{innerText:'Prompt'}],getClientRects:()=>[{width:10}],querySelectorAll:()=>[]}];
+      return [];
+    },
+  }});
+  try {
+    const aliases=await previewAliases([id]);
+    assert.equal(scrollTop,0,'scroller returns to top');
+    assert.deepEqual(aliases,[{index:0,id,chip:src,tile:src,offscreen:true}]);
+    assert.deepEqual(editorBoundary({aliases}).chips,[id]);
+    assert.deepEqual(editorBoundary().chips,[null],'unverified offscreen chip fails closed without alias');
+  } finally {
+    Object.defineProperty(globalThis,'document',{configurable:true,value:prevDoc});
+  }
+});
