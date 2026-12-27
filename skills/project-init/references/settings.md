@@ -85,7 +85,6 @@ Only the session's explicit `cwd` is checked; it does not search parent projects
 or initialize an arbitrary working directory. Hosts without this hook use the
 same skill preflight. Hook execution itself is network-free and read-only.
 
-Follow `options.modelSetupOrder` at first setup. For new music use `models.music:{engine:"ace"}` and the
-connected ACE Music service. For existing music or no score use `models.music:{engine:"none"}`.
+Follow `options.modelSetupOrder` at first setup. Verify the latest Google Lyria model for new music and save `models.music:{engine:"lyria",model:"lyria-4"}`. For existing music or no score use `models.music:{engine:"none"}`.
 Choose the image engine and set `models.speech:{engine:"none"}` for native video speech.
-Omit `model` for `none` and `ace`. Project `ready` validates saved choices. Use `capability_status` for provider setup.
+Omit `model` for `none` and historical `ace` selections. Project `ready` validates saved choices. Use `capability_status` for provider setup.

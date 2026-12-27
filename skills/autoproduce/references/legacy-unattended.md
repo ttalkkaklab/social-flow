@@ -4,7 +4,7 @@ Read this file only when resuming an existing unversioned or story-v1 episode.
 Never use it to author or review a new scenario-v2/story-v2 episode. Current authorization,
 budget, speech and automation policies still override historical instructions here.
 The Lyria names in the historical BGM examples identify the adapters used for those files.
-Use connected ACE Music through [music routing](../../_shared/music-routing.md) for any new bed on a resumed episode.
+Use Google Lyria through [music routing](../../_shared/music-routing.md) for any new bed on a resumed episode.
 For new work, return to the corresponding SKILL.md and character-scenarios.md.
 
 ## Contents
@@ -712,7 +712,7 @@ the price.
     measured inserted length. **No palindrome loops** — the audio plays
     backwards.
 - **BGM** — follow the scene decisions and measured cue boundaries. Keep the dry soundtrack for a scene marked `none`.
-  Reuse an approved channel bed when it fits the spot. For a new cue prepare a `music_plan` brief and submit it to connected ACE Music within the authorized budget. Attach the song ID, downloaded file and SHA-256. Keep a pending cue if ACE is unavailable. A resumed episode keeps its existing recordings and timeline.
+  Reuse an approved channel bed when it fits the spot. For a new cue prepare a `music_plan` brief and submit it to Google Lyria within the authorized budget. Attach the interaction ID, downloaded file and SHA-256. Keep a pending cue if Lyria is unavailable. A resumed episode keeps its existing recordings and timeline.
   The level is not a decision here: the builder measures the narration, sets the
   bed 10 LU under it, and **stops the run if the separation lands under 4 LU**
   (produce `references/bgm-scoring.md`).

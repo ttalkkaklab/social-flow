@@ -518,7 +518,9 @@ export const shotSchema = z
     .passthrough();
 export const readLevelSchema = z.enum(['outline', 'scenes', 'shots', 'full', 'direction', 'assets']);
 const audienceId = z.string().trim().min(1);
-const aceRecordingSchema = z.object({ songId: nonEmpty, file: nonEmpty, sha256: z.string().regex(/^[a-f0-9]{64}$/) }).strict();
+// Historical ACE selections have no provider field. Keep their exact shape for audition hashes.
+const recordingFile = z.object({ songId: nonEmpty, file: nonEmpty, sha256: z.string().regex(/^[a-f0-9]{64}$/) }).strict();
+const musicRecordingSchema = z.union([recordingFile, recordingFile.extend({ provider: z.literal('lyria'), model: nonEmpty })]);
 const cueId = audienceId.regex(/^[a-z0-9][a-z0-9-]*$/);
 export const audienceEndForSchema = z.object({ shotId: shotIdSchema, id: audienceId, endShotId: shotIdSchema.nullable() }).strict();
 const audienceKey = { shotId: shotIdSchema, id: audienceId };
@@ -526,7 +528,7 @@ const seconds = z.number().finite().nonnegative();
 export const audienceEffectsSchema = z.array(z.discriminatedUnion('op', [
     z.object({ ...audienceKey, op: z.literal('plan'), sfx: cueId.optional(), intent: audienceId.optional(),
         trigger: audienceId.optional(), description: audienceId.optional(), release: audienceId.nullish(),
-        source: z.enum(['ace', 'music']).nullish().describe('Use connected ACE Music for this event, including on a legacy board. Omit to keep its choice or set null to restore the board default.'),
+        source: z.enum(['ace', 'music', 'lyria']).nullish().describe('Use Google Lyria for this event, including on a legacy board. Omit to keep its choice or set null to restore the board default.'),
         caseId: z.string().regex(/^(00[1-9]|0[1-9]\d|1[01]\d|120)$/).nullish(),
         intensity: z.enum(['subtle', 'normal', 'strong']).nullish(), separationLu: seconds.max(30).nullish() }).strict(),
     z.object({ ...audienceKey, op: z.literal('place'), atSeconds: seconds, timingBasis: z.string().regex(/^[a-f0-9]{64}$/),
@@ -537,8 +539,8 @@ export const audienceEffectsSchema = z.array(z.discriminatedUnion('op', [
     z.object({ ...audienceKey, op: z.literal('remove') }).strict(),
 ])).min(1);
 export const sfxEntriesSchema = z.record(cueId, z.object({ asset: cueId.optional(), prompt: audienceId.optional(),
-    recording: aceRecordingSchema.optional(), seconds: z.number().min(0.5).max(30).optional(), loop: z.boolean().optional() })
-    .passthrough().refine(v => !v.recording || !v.asset, 'an ACE recording and a catalog asset cannot own the same effect').refine(v => !!v.asset !== !!v.prompt, 'name either a channel asset or a generation prompt')
+    recording: musicRecordingSchema.optional(), seconds: z.number().min(0.5).max(30).optional(), loop: z.boolean().optional() })
+    .passthrough().refine(v => !v.recording || !v.asset, 'a recording and a catalog asset cannot own the same effect').refine(v => !!v.asset !== !!v.prompt, 'name either a channel asset or a generation prompt')
     .refine(v => !v.loop || v.seconds === undefined || v.seconds >= 5, 'a loop needs at least five seconds'));
 function audienceSound() { return loadFromHere(join(REFERENCES_DIR, 'audience-effects.js')); }
 export const storyboardReadSchema = z.object({
@@ -3557,7 +3559,7 @@ const musicTimeline = () => loadFromHere(join(PLUGIN_ROOT, 'skills/produce/refer
 const musicSeconds = z.number().finite().nonnegative();
 const cueRoles = z.array(z.enum(['underscore', 'leitmotif', 'ostinato', 'feature', 'stinger'])).nonempty();
 const dramaticCue = z.object({
-    roles: cueRoles.optional().describe('What the cue does for the audience; roles can coexist. feature is music in front, over a passage without lines. The ACE brief states what each role needs after the cue\'s own direction'),
+    roles: cueRoles.optional().describe('What the cue does for the audience; roles can coexist. feature is music in front, over a passage without lines. The music brief states what each role needs after the cue\'s own direction'),
     motifSubject: nonEmpty.optional().describe('The person, faction or event a leitmotif stands for, in English: aceBrief names it'),
     worldSource: nonEmpty.optional().describe('The prop or performer that plays this music in the scene, heard by the characters too'),
     sourceScenes: z.array(z.number().int().positive()).nonempty().optional(),
@@ -3579,7 +3581,7 @@ const musicSpotSchema = z.object({
     trigger: nonEmpty.optional().describe('Visible action or exact spoken words used to measure the entrance and release'),
     gain: z.array(z.object({ atSeconds: musicSeconds, gainDb: z.number().finite().min(-60).max(12) }).strict()).optional(),
     start: musicAnchorSchema.optional(), end: musicAnchorSchema.optional(),
-    section: nonEmpty.optional().describe('Which bars of the cue this entrance plays, in words, when it is not the opening: "the closing bars, where the figure resolves". The ACE brief orders the recording with these sections and the edit sets sourceStartSeconds from them once it exists'),
+    section: nonEmpty.optional().describe('Which bars of the cue this entrance plays, in words, when it is not the opening: "the closing bars, where the figure resolves". The music brief orders the recording with these sections and the edit sets sourceStartSeconds from them once it exists'),
     sourceStartSeconds: musicSeconds.optional(), fadeInSeconds: musicSeconds.optional(), fadeOutSeconds: musicSeconds.optional(),
     gainDb: z.number().finite().min(-60).max(12).optional(),
 }).strict();
@@ -3594,15 +3596,15 @@ export const storyMusicSchema = z.object({
     cues: z.array(z.object({
         name: z.string().regex(/^[a-zA-Z][a-zA-Z0-9_-]*$/, 'a cue name starts with a letter and uses letters, digits, _ and -'),
         direction: z.object({
-            style: nonEmpty.optional().describe('The idiom of this cue, in English, taken from this episode\'s place, period and genre. It opens the ACE brief'),
+            style: nonEmpty.optional().describe('The idiom of this cue, in English, taken from this episode\'s place, period and genre. It opens the music brief'),
             mood: nonEmpty.optional(), instruments: nonEmpty.optional(), tempo: nonEmpty.optional(), shape: nonEmpty.optional(),
             dialogueSpace: nonEmpty.optional().describe('Only what is particular to this cue. The brief already asks for a clear vocal range where a span covers a spoken line'),
             vocal: nonEmpty.optional().describe('Who sings the lyrics and how, in English'),
         }).strict().refine(value => Object.keys(value).length > 0, 'name at least one musical choice').optional(),
         lyrics: nonEmpty.optional().describe('The words of a sung cue, in the language they are sung in. music_plan returns them beside the brief; they never enter it'),
         identity: dramaticCue.optional(),
-        recording: aceRecordingSchema.optional()
-            .describe('Selected ACE take: song ID, downloaded file relative to the storyboard, and SHA-256 of that file'),
+        recording: musicRecordingSchema.optional()
+            .describe('For a Lyria recording include provider lyria, model, interaction ID as songId, storyboard-relative WAV file and SHA-256'),
         prompt: nonEmpty.optional().describe('Historical cue text for earlier clients'),
         asset: nonEmpty.optional().describe('A channel bed id (assets/audio/bgm/<id>.wav) used as it is'),
         reason: nonEmpty.optional().describe('What this cue does for the story. Omit when attaching a recording to an existing brief.'),
@@ -3667,7 +3669,7 @@ export function writeStoryMusic(args) {
             if (!cue.direction && !cue.asset && !cue.prompt) {
                 const existing = music[name];
                 if (!existing || existing.asset)
-                    throw new Error('Define the ACE musical brief before binding its recording');
+                    throw new Error('Define the musical brief before binding its recording');
                 music[name] = { ...existing, ...cue };
                 continue;
             }
@@ -3825,10 +3827,10 @@ export function writeStoryMusic(args) {
             notes.push({ level: 'warn', where: `cue ${name}`, what: 'no span plays this cue' });
         // A motif is recognized on its return. One entrance is a theme nobody hears again.
         const motif = cue?.identity;
-        // The brief goes to ACE as written, so its words are English like every other generation prompt.
+        // The brief goes to Lyria as written, so its words are English like every other generation prompt.
         const foreign = cue?.identity && !cue.asset && !cue.recording ? nonEnglishOutsideQuotes(brief(name) ?? '') : null;
         if (foreign)
-            notes.push({ level: 'warn', code: 'music_brief_language', where: `cue ${name}`, what: `"${foreign}" is not English — write motifSubject and direction in English, since they become the ACE brief` });
+            notes.push({ level: 'warn', code: 'music_brief_language', where: `cue ${name}`, what: `"${foreign}" is not English — write motifSubject and direction in English, since they become the music brief` });
         if (motif?.roles?.includes('leitmotif') && plays.filter((span) => span.cue === name).length === 1)
             notes.push({ level: 'warn', code: 'leitmotif_once', where: `cue ${name}`, what: `the leitmotif for ${motif.motifSubject} plays once — spot its return from the same recording where ${motif.motifSubject} comes back` });
     }
@@ -3901,15 +3903,14 @@ export function writeStoryMusic(args) {
         i = j;
     }
     return { ...result, findings: [...result.findings, ...notes],
-        spotting: { ...report, boardSha256: current.sha256, intentTrace, scenes: report.scenes.map(scene => { const here = spanReadout.filter(play => play.scenes.includes(scene.scene)); return here.length ? { ...scene, plays: here } : scene; }), cues: cues.map(([name, cue]) => ({ name, source: cue?.asset ? 'asset' : cue?.recording ? 'ace' : cue?.identity ? 'ace_pending' : 'legacy_unknown', ...(cue?.identity ? { identity: cue.identity } : {}), ...(cue?.direction ? { direction: cue.direction } : {}), ...(cue?.recording ? { recording: cue.recording } : {}), ...(cue?.reason ? { reason: cue.reason } : {}),
-                // The words music_plan hands to ACE for a cue still waiting for its recording: its direction, then what its roles need.
+        spotting: { ...report, boardSha256: current.sha256, intentTrace, scenes: report.scenes.map(scene => { const here = spanReadout.filter(play => play.scenes.includes(scene.scene)); return here.length ? { ...scene, plays: here } : scene; }), cues: cues.map(([name, cue]) => ({ name, source: cue?.asset ? 'asset' : cue?.recording ? (cue.recording.provider ?? 'ace') : cue?.identity ? 'lyria_pending' : 'legacy_unknown', ...(cue?.identity ? { identity: cue.identity } : {}), ...(cue?.direction ? { direction: cue.direction } : {}), ...(cue?.recording ? { recording: cue.recording } : {}), ...(cue?.reason ? { reason: cue.reason } : {}),
+                // The words music_plan sends to Lyria for a cue still waiting for its recording: its direction, then what its roles need.
                 ...(cue?.identity && !cue.asset && !cue.recording ? { aceBrief: brief(name) } : {}), ...(typeof cue?.lyrics === 'string' ? { lyrics: cue.lyrics } : {}) })), direction: project.direction,
             // Which lengths the report stands on. Planned card lengths drift from the takes; the joined film's do not.
             clock: film ? { source: 'joined film', receipt: film.receipt, seconds: film.seconds }
                 : { source: 'board cards', note: 'Planned lengths. Once the takes are joined, pass the receipt of the watched film as film.' },
             ...(withoutLines.length ? { withoutLines } : {}), ...(earlier.length ? { earlier } : {}),
-            // The saved music model does not choose the provider of a new cue: every new recording comes from ACE.
-            route: 'New cues are recorded with the connected ACE Music service, whatever models.music holds.' } };
+            route: 'Use the latest Google Lyria for new cues. Check the saved music selection before planning.' } };
 }
 /**
  * What the channel's latest episodes score with, for a director to choose against: the cues a span plays on the five

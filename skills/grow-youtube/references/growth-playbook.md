@@ -77,7 +77,7 @@ worldwide block.
 
 ## AI disclosure — this pipeline's core rule
 
-**[official]** social-flow generates the video (the saved video model), music (ACE Music), and voice
+**[official]** social-flow generates the video (the saved video model), music (Google Lyria), and voice
 (TTS), so it's in disclosure scope. YouTube's stated disclosure targets
 literally include **"AI generated music"** and realistic generated footage of
 real places and people.

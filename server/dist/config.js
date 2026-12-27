@@ -366,7 +366,7 @@ export function sunoBaseUrl() {
 export function requireSunoKey() {
     if (!config.sunoApiKey) {
         throw new Error('SUNO_API_KEY is not set. It serves only suno_credits, suno_generate_lyrics and older sunoapi.org ' +
-            'requests (https://sunoapi.org/api-key). New music uses the connected ACE Music service and needs no key here.');
+            'requests (https://sunoapi.org/api-key). New music uses Google Lyria with a Gemini API key.');
     }
     return config.sunoApiKey;
 }

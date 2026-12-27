@@ -122,7 +122,7 @@ happen to end on its own downbeat clicks once per lap. Measured on our 90s meleo
 in a single sample at 90.00s. `bgm-bed.sh` crossfades the bed onto itself instead
 (`BGM_LOOP_XF`, 2.0s). In a synthetic reproduction the butt-join left a sample jump 4.4× the
 local median at every lap; the crossfaded render left none. The better fix is still to not loop
-at all. Request enough material in the ACE brief and measure the selected download.
+at all. Request enough material in the music brief and measure the selected download.
 
 ### Effects and room tone — measured like the bed
 
@@ -166,7 +166,7 @@ whether that excerpt works. Preserve deliberate musical counterpoint when the sc
 Order each needed cue around that dramatic role: the viewpoint, the action or exact words,
 the quality of its attack, its change in intensity, the release and the sound that must remain
 audible. For a returning theme use the same motif only if the selected bars serve this new
-moment. Keep the ACE song ID, the downloaded file and its SHA-256 in the cue's
+moment. Keep the Lyria interaction ID, the downloaded file and its SHA-256 in the cue's
 `recording:{songId,file,sha256}` alongside its musical direction and reason. The file is
 relative to the storyboard. A historical channel asset continues to use its catalog ID.
 
@@ -239,9 +239,9 @@ Our working defaults, all of them ours to overturn:
 
 ## 4. Generating a bed
 
-Use connected ACE Music for new episode score, and bind the selected recording as described above. For existing provider jobs, see [music routing](../../_shared/music-routing.md).
+Use the latest Google Lyria model for new episode score, and bind the selected recording as described above. For existing provider jobs, see [music routing](../../_shared/music-routing.md).
 Name a channel bed as the cue's `asset` only when its dramatic role fits the scene; otherwise the
-cue is generated for this episode, and a file made for another episode's cue is not used. Include the viewpoint, entry, musical role and exit in the ACE brief.
+cue is generated for this episode, and a file made for another episode's cue is not used. Include the viewpoint, entry, musical role and exit in the music brief.
 The Lyria examples below document historical cues. Output duration is measured;
 the builder handles looping and placement. Provider controls are requests, not proof that
 a generated track follows every transition or preserves a motif.

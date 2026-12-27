@@ -23,7 +23,7 @@ Paid generation waits for you to approve the plan and its cost. Publishing needs
 | Staging & preview | Blender staging contact sheets (`clips:"none"`) pin every shot's camera and blocking before paid images. Optional per-shot or full-board Blender previz movies (with subtitles) run concurrently on request. |
 | Real look | Pictures of the outfits, props and places as they will appear in the episode. |
 | Shots | Shot images, then video takes from the video model saved in the project, such as Veo, Meta Muse Video 2, Kling, HappyWan or Seedance, with native audio where the model supports it. Google Flow runs as a separate browser workflow. A continuous camera run stays in one shot of up to 14 seconds. |
-| Edit | The selected takes, assembled into a subtitle-free master with an ACE Music score. Explanations go on separate HTML slides, never over moving video. |
+| Edit | The selected takes, assembled into a subtitle-free master with a Google Lyria score. Explanations go on separate HTML slides, never over moving video. |
 | Delivery | Covers and copy for YouTube, TikTok, Instagram, Facebook Pages and Threads, then performance reports and comment replies. |
 
 ## Install

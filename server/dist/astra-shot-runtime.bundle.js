@@ -60954,7 +60954,8 @@ var shotSchema = external_exports.object({
 }).passthrough();
 var readLevelSchema = external_exports.enum(["outline", "scenes", "shots", "full", "direction", "assets"]);
 var audienceId = external_exports.string().trim().min(1);
-var aceRecordingSchema = external_exports.object({ songId: nonEmpty2, file: nonEmpty2, sha256: external_exports.string().regex(/^[a-f0-9]{64}$/) }).strict();
+var recordingFile = external_exports.object({ songId: nonEmpty2, file: nonEmpty2, sha256: external_exports.string().regex(/^[a-f0-9]{64}$/) }).strict();
+var musicRecordingSchema = external_exports.union([recordingFile, recordingFile.extend({ provider: external_exports.literal("lyria"), model: nonEmpty2 })]);
 var cueId = audienceId.regex(/^[a-z0-9][a-z0-9-]*$/);
 var audienceEndForSchema = external_exports.object({ shotId: shotIdSchema, id: audienceId, endShotId: shotIdSchema.nullable() }).strict();
 var audienceKey = { shotId: shotIdSchema, id: audienceId };
@@ -60968,7 +60969,7 @@ var audienceEffectsSchema = external_exports.array(external_exports.discriminate
     trigger: audienceId.optional(),
     description: audienceId.optional(),
     release: audienceId.nullish(),
-    source: external_exports.enum(["ace", "music"]).nullish().describe("Use connected ACE Music for this event, including on a legacy board. Omit to keep its choice or set null to restore the board default."),
+    source: external_exports.enum(["ace", "music", "lyria"]).nullish().describe("Use Google Lyria for this event, including on a legacy board. Omit to keep its choice or set null to restore the board default."),
     caseId: external_exports.string().regex(/^(00[1-9]|0[1-9]\d|1[01]\d|120)$/).nullish(),
     intensity: external_exports.enum(["subtle", "normal", "strong"]).nullish(),
     separationLu: seconds.max(30).nullish()
@@ -60988,10 +60989,10 @@ var audienceEffectsSchema = external_exports.array(external_exports.discriminate
 var sfxEntriesSchema = external_exports.record(cueId, external_exports.object({
   asset: cueId.optional(),
   prompt: audienceId.optional(),
-  recording: aceRecordingSchema.optional(),
+  recording: musicRecordingSchema.optional(),
   seconds: external_exports.number().min(0.5).max(30).optional(),
   loop: external_exports.boolean().optional()
-}).passthrough().refine((v) => !v.recording || !v.asset, "an ACE recording and a catalog asset cannot own the same effect").refine((v) => !!v.asset !== !!v.prompt, "name either a channel asset or a generation prompt").refine((v) => !v.loop || v.seconds === void 0 || v.seconds >= 5, "a loop needs at least five seconds"));
+}).passthrough().refine((v) => !v.recording || !v.asset, "a recording and a catalog asset cannot own the same effect").refine((v) => !!v.asset !== !!v.prompt, "name either a channel asset or a generation prompt").refine((v) => !v.loop || v.seconds === void 0 || v.seconds >= 5, "a loop needs at least five seconds"));
 var storyboardReadSchema = external_exports.object({
   path: external_exports.string().min(1).describe("The storyboard directory, or its scenes.js"),
   audienceEndFor: audienceEndForSchema.optional(),
@@ -61361,7 +61362,7 @@ var compositionPreviewSchema = external_exports.object({
 var musicSeconds = external_exports.number().finite().nonnegative();
 var cueRoles = external_exports.array(external_exports.enum(["underscore", "leitmotif", "ostinato", "feature", "stinger"])).nonempty();
 var dramaticCue = external_exports.object({
-  roles: cueRoles.optional().describe("What the cue does for the audience; roles can coexist. feature is music in front, over a passage without lines. The ACE brief states what each role needs after the cue's own direction"),
+  roles: cueRoles.optional().describe("What the cue does for the audience; roles can coexist. feature is music in front, over a passage without lines. The music brief states what each role needs after the cue's own direction"),
   motifSubject: nonEmpty2.optional().describe("The person, faction or event a leitmotif stands for, in English: aceBrief names it"),
   worldSource: nonEmpty2.optional().describe("The prop or performer that plays this music in the scene, heard by the characters too"),
   sourceScenes: external_exports.array(external_exports.number().int().positive()).nonempty().optional()
@@ -61381,7 +61382,7 @@ var musicSpotSchema = external_exports.object({
   gain: external_exports.array(external_exports.object({ atSeconds: musicSeconds, gainDb: external_exports.number().finite().min(-60).max(12) }).strict()).optional(),
   start: musicAnchorSchema.optional(),
   end: musicAnchorSchema.optional(),
-  section: nonEmpty2.optional().describe('Which bars of the cue this entrance plays, in words, when it is not the opening: "the closing bars, where the figure resolves". The ACE brief orders the recording with these sections and the edit sets sourceStartSeconds from them once it exists'),
+  section: nonEmpty2.optional().describe('Which bars of the cue this entrance plays, in words, when it is not the opening: "the closing bars, where the figure resolves". The music brief orders the recording with these sections and the edit sets sourceStartSeconds from them once it exists'),
   sourceStartSeconds: musicSeconds.optional(),
   fadeInSeconds: musicSeconds.optional(),
   fadeOutSeconds: musicSeconds.optional(),
@@ -61398,7 +61399,7 @@ var storyMusicSchema = external_exports.object({
   cues: external_exports.array(external_exports.object({
     name: external_exports.string().regex(/^[a-zA-Z][a-zA-Z0-9_-]*$/, "a cue name starts with a letter and uses letters, digits, _ and -"),
     direction: external_exports.object({
-      style: nonEmpty2.optional().describe("The idiom of this cue, in English, taken from this episode's place, period and genre. It opens the ACE brief"),
+      style: nonEmpty2.optional().describe("The idiom of this cue, in English, taken from this episode's place, period and genre. It opens the music brief"),
       mood: nonEmpty2.optional(),
       instruments: nonEmpty2.optional(),
       tempo: nonEmpty2.optional(),
@@ -61408,7 +61409,7 @@ var storyMusicSchema = external_exports.object({
     }).strict().refine((value) => Object.keys(value).length > 0, "name at least one musical choice").optional(),
     lyrics: nonEmpty2.optional().describe("The words of a sung cue, in the language they are sung in. music_plan returns them beside the brief; they never enter it"),
     identity: dramaticCue.optional(),
-    recording: aceRecordingSchema.optional().describe("Selected ACE take: song ID, downloaded file relative to the storyboard, and SHA-256 of that file"),
+    recording: musicRecordingSchema.optional().describe("For a Lyria recording include provider lyria, model, interaction ID as songId, storyboard-relative WAV file and SHA-256"),
     prompt: nonEmpty2.optional().describe("Historical cue text for earlier clients"),
     asset: nonEmpty2.optional().describe("A channel bed id (assets/audio/bgm/<id>.wav) used as it is"),
     reason: nonEmpty2.optional().describe("What this cue does for the story. Omit when attaching a recording to an existing brief.")
@@ -62293,7 +62294,7 @@ var effectSchema = external_exports.object({
     intent: external_exports.string().trim().min(1),
     caseId: external_exports.string().optional(),
     release: external_exports.string().optional(),
-    source: external_exports.enum(["ace", "music"]).optional(),
+    source: external_exports.enum(["ace", "music", "lyria"]).optional(),
     timingBasis: external_exports.string().optional()
   }).strict().optional(),
   end: external_exports.object({ shotId: external_exports.string().min(1), atSeconds: external_exports.union([external_exports.number().finite().nonnegative(), external_exports.literal("end")]) }).strict().optional(),

@@ -68,7 +68,7 @@ data/<slug>/assets/intro/
   brand tone out of step with existing posts. An existing
   `<slug>-sonic-logo.wav` is **reused by default** (replace only on explicit
   request).
-- If a new sonic logo is needed, connected ACE Music makes it
+- If a new sonic logo is needed, the latest Google Lyria makes it
   ([music routing guide](../_shared/music-routing.md)). With `engine:"none"`, or when the
   user chooses no logo, tell the user the intro will use the clip's native sound.
 
@@ -181,9 +181,9 @@ Reuse the approved `<slug>-sonic-logo.wav` by copying it to `.work/sonic.wav`.
 If no logo is available and §1 selected native sound only, continue to §7.
 For a new logo, describe the rise, impact and decay as a 2–3s instrumental in
 the `args.prompt` of `music_plan`. Use the absolute intro asset directory,
-`scope:"standalone"`, `assetId:"sonic-logo"` and a stable `requestId`. Send the brief to connected ACE Music within the authorized budget. Save
-the selected download and song ID with the channel asset and prepare `.work/sonic.wav`
-from that file. Leave the request pending if ACE is unavailable.
+`scope:"standalone"`, `assetId:"sonic-logo"` and a stable `requestId`. Include the current `reserveUsd` and run `music_execute` with the returned plan ID within the authorized budget. Save
+the selected WAV and interaction ID with the channel asset and prepare `.work/sonic.wav`
+from that file. Leave the request pending if Lyria is unavailable.
 
 **Voice tag (optional — when the user wants one)**: premix a TTS reading of
 the channel name, delivered with impact, into the sting. Use `tts_plan` and `tts_execute` with the selected speech model. Fix a **tag-specific voice and delivery** in the brief (it

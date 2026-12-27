@@ -2406,10 +2406,10 @@ function buildH3Plan(input, context, persist) {
         throw new Error('group_capacity: use the agreed duration and native H3 soundtrack');
     const pacing = takePacing ?? direction.h3Pacing;
     // Keep historical native-score receipts readable. New scene soundtracks carry
-    // dialogue and diegetic sound; the selected ACE recording is mixed in post.
+    // dialogue and diegetic sound; the selected recording is mixed in post.
     const h3BackgroundMusic = false;
     if (options.generateAudio !== false && (takeMusic === true || context.sceneMusicDecision === 'native'))
-        throw new Error('scene_music_conflict: native score is for existing takes; use an ACE recording or no score for a new take');
+        throw new Error('scene_music_conflict: native score is for existing takes; use a Lyria recording or no score for a new take');
     const outputPath = episodeOutputPath(context.episode, options.outputPath ?? 'storyboard/video');
     const members = context.sceneMembers;
     const compose = (draft) => composeH3Scene(context.episode, context.board, members, direction, h3BackgroundMusic, {

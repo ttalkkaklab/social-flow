@@ -13,7 +13,7 @@ Start with [Getting started](getting-started.md). The first exercise sets up a c
 | Revise the shots, check the images and watch the video before moving on | [Review one sequence at a time](making-an-episode.md#review-one-sequence-at-a-time) |
 | Render a shot in Google Flow or use a selected model such as Meta Muse Video 2 | [Rendering and choosing a take](shot-production.md) |
 | Check a character’s knowledge before a sequel | [Continue a series](making-an-episode.md#continue-a-series) |
-| Time an ACE Music passage against the selected cut | [Score the edit](making-an-episode.md#score-the-edit) |
+| Time a Google Lyria passage against the selected cut | [Score the edit](making-an-episode.md#score-the-edit) |
 | Connect a channel, check its cover and publish | [Publishing](publishing.md) |
 | Find a missing tool or recover an interrupted job | [Troubleshooting](troubleshooting.md) |
 

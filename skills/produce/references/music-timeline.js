@@ -207,7 +207,7 @@ function renderTimeline(plan, rows, fps, length, target, output, mix = {}) {
         const copy = path.join(directory, 'recording-' + copies.size);
         fs.copyFileSync(span.file, copy);
         if (createHash('sha256').update(fs.readFileSync(copy)).digest('hex') !== span.sourceSha256)
-          throw new Error('Selected ACE file changed before rendering: '+span.cue);
+          throw new Error('Selected music file changed before rendering: '+span.cue);
         copies.set(span.sourceSha256,copy);
       }
       const source = copies.get(span.sourceSha256) ?? span.file;
