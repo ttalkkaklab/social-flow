@@ -1,6 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { bearingWords, checkBearing, checkStoredCamera, bindDraftCamera, cameraDrift, cameraPathUnconfirmed, cameraPromptSections, cameraMoveWords, compileVideoPrompt } from '../dist/video-prompt.js';
+import { sceneTurnDirection, bearingWords, checkBearing, checkStoredCamera, bindDraftCamera, cameraDrift, cameraPathUnconfirmed, cameraPromptSections, cameraMoveWords, compileVideoPrompt } from '../dist/video-prompt.js';
+
+test('delivery keeps the first letters and words of short native lines', () => {
+  for (const [tts,direction] of [['I','Inhale sharply.'],['No','No hesitation, clip the final vowel.']])
+    assert.equal(sceneTurnDirection({direction},tts),direction);
+});
 
 test('temporal action, measured speech and reactions use one timeline; MSR dialogue stays slot-bound', () => {
   const shot = { performance: [{kind:'action',character:'hero',text:'Opens the door.',durationSeconds:1},

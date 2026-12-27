@@ -259,10 +259,13 @@ export function requireActingDirections(cards:Shot[]) {
 }
 
 export function sceneVoiceDirection(acting?: {vocal?: string; direction?: string; tags?: string[]}, spoken?:string, requireEnglish = false, localized = false) {
-  const cues = [acting?.direction, acting?.vocal];
+  // A short line such as "I" can also start an instruction like "Inhale".
+  // Keep the validated direction verbatim. Redact script echoes in extra notes.
+  const extras = [acting?.vocal, ...(acting?.tags || [])]
+    .map(cue => spoken && typeof cue === 'string' ? cue.split(spoken).join('the authored line') : cue);
   const seen = new Set<string>();
-  return [...cues, ...(acting?.tags || [])].filter((v):v is string => typeof v === 'string' && !!v)
-    .map(cue => (spoken ? cue.split(spoken).join('the authored line') : cue).trim())
+  return [acting?.direction, ...extras].filter((v):v is string => typeof v === 'string' && !!v)
+    .map(cue => cue.trim())
     .filter(cue => {
       const key = cue.toLowerCase().replace(/[.!?\s]+$/, '');
       if (!key || seen.has(key)) return false;
@@ -280,7 +283,7 @@ export function sceneTurnDirection(acting?: {
   vocal?:string; direction?:string; tags?:string[]; visual?:string; leadInSeconds?:number; tailOutSeconds?:number
 }, spoken?:string, localized=false) {
   const voice = sceneVoiceDirection(acting,spoken,true,localized);
-  const visual = sceneVoiceDirection({direction:acting?.visual},spoken,true,localized);
+  const visual = sceneVoiceDirection({vocal:acting?.visual},spoken,true,localized);
   return [acting?.leadInSeconds && 'Pause before speaking.',visual && visual !== voice && visual,voice,
     acting?.tailOutSeconds && 'Let the reaction play after the line.'].filter(Boolean).join(' ');
 }

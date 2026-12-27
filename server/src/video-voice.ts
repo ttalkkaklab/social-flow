@@ -8,6 +8,7 @@ import { createRequire } from 'node:module';
 import { VIDEO_ADAPTERS, VENDOR_REFERENCE_TOOLS, nativeAllDeliveries, requiredCharacters, referenceLabel } from './video-registry.js';
 import { lookupRegisteredKlingVoice } from './kling-video.js';
 import { nonEnglishOutsideQuotes } from './prompt-language.js';
+import { checkInlineDelivery } from './scene-prompt.js';
 import { sceneVoiceDirection } from './video-prompt.js';
 import { z } from 'zod';
 
@@ -431,8 +432,7 @@ export function prepareVideoVoice(tool: string, input: Record<string, unknown>, 
         let start = 0;
         for (const [i, match] of embedded.entries()) {
           const cue = text(object(nativeLines[i].acting).direction);
-          if (cue && !body.slice(start,match.index).includes(cue))
-            throw new Error('scene_dialogue_direction: restore the delivery before turn ' + (i+1));
+          if (cue) checkInlineDelivery(body.slice(start,match.index),cue,i+1);
           start = match.index + match[0].length;
         }
         return;

@@ -4101,6 +4101,8 @@ test('Higgsfield quotes the ordered scene, approves exact credits and recovers a
   sceneDirection.prompt='Shot 1: Softly. hero says: "You came."\nShot 2: Flatly. guest says: "I stayed."';
   f.save();
   const authored=planVideo(input,false).args.prompt;
+  assert.throws(()=>planVideo({...input,prompt:sceneDirection.prompt.replace('\nShot 2: Flatly.', ' Flatly.\nShot 2:')},false),
+    /scene_dialogue_direction.*turn 2/);
   assert.match(authored,/@Audio 1 supplies the speaking timbre for hero/);
   assert.match(authored,/@Audio 2 supplies the speaking timbre for guest/);
   assert.match(authored,/@Image \d+ provides/);

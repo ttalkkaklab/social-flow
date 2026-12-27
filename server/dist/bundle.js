@@ -96101,6 +96101,13 @@ function hasShotBoundary(stage3, numbered) {
     return cutSentences.has(cue);
   });
 }
+function checkInlineDelivery(before, cue, turn2) {
+  const stage3 = stageText(before);
+  const at2 = stage3.lastIndexOf(cue);
+  const after = stage3.slice(at2 + cue.length);
+  if (at2 < 0 || hasShotBoundary(after, true) || /^\[Shot \d+\]/mu.test(after))
+    throw new Error("scene_dialogue_direction: restore the delivery in the same shot before turn " + turn2);
+}
 function sceneTransitionWarnings(cuts2, authoredPrompt, lines) {
   if (authoredPrompt === void 0) return [];
   const sentences = (value2) => value2.split(/(?:[.!?](?=\s|$)|\n)\s*/u).map((part) => part.trim().toLowerCase().replace(/\s+/g, " ").replace(/^(?:then |at [\d.]+ seconds, )/, "")).filter(Boolean);
@@ -96404,8 +96411,7 @@ function assertSceneDialogue(template, expected, cast, composed, nativeDialogue 
     if (line2.speaker && clause.trim() !== attributions[index2 - 1] && (line2.voiceLabel || line2.delivery === "voiceover" || !grammar.ownsTurn(clause, line2.speaker, line2.delivery) && (wrappedClause === clause.trim() || !grammar.ownsTurn(wrappedClause, line2.speaker, line2.delivery))))
       throw new Error("scene_dialogue_speaker: introduce the quote directly with its approved speaker. Put complex blocking in a preceding sentence");
     if (line2.actingCue) checkDeliveryCue(betweenTurns, line2.actingCue, index2, line2.speaker);
-    if (line2.inlineCue && !stageText(betweenTurns, []).includes(line2.inlineCue))
-      throw new Error("scene_dialogue_direction: restore the delivery for turn " + index2 + " (" + line2.speaker + ") before its quote");
+    if (line2.inlineCue) checkInlineDelivery(betweenTurns, line2.inlineCue, index2);
     const previous = expected[index2 - 2];
     if (!modelPacedTurns && previous?.speaker && line2.speaker && previous.speaker !== line2.speaker && !hasShotBoundary(betweenTurns, numbered && orderedShotLabels))
       throw new Error("shot_multiple_speakers: keep a shot boundary between different speakers in the scene prompt");
@@ -104221,9 +104227,9 @@ function requireActingDirections(cards) {
   if (issues.length) throw new Error(issues[0].what + " " + issues.map((f3) => f3.where).join(", "));
 }
 function sceneVoiceDirection(acting, spoken, requireEnglish = false, localized = false) {
-  const cues2 = [acting?.direction, acting?.vocal];
+  const extras = [acting?.vocal, ...acting?.tags || []].map((cue) => spoken && typeof cue === "string" ? cue.split(spoken).join("the authored line") : cue);
   const seen = /* @__PURE__ */ new Set();
-  return [...cues2, ...acting?.tags || []].filter((v) => typeof v === "string" && !!v).map((cue) => (spoken ? cue.split(spoken).join("the authored line") : cue).trim()).filter((cue) => {
+  return [acting?.direction, ...extras].filter((v) => typeof v === "string" && !!v).map((cue) => cue.trim()).filter((cue) => {
     const key = cue.toLowerCase().replace(/[.!?\s]+$/, "");
     if (!key || seen.has(key)) return false;
     if (!localized && nonEnglishOutsideQuotes(cue)) {
@@ -104236,7 +104242,7 @@ function sceneVoiceDirection(acting, spoken, requireEnglish = false, localized =
 }
 function sceneTurnDirection(acting, spoken, localized = false) {
   const voice = sceneVoiceDirection(acting, spoken, true, localized);
-  const visual = sceneVoiceDirection({ direction: acting?.visual }, spoken, true, localized);
+  const visual = sceneVoiceDirection({ vocal: acting?.visual }, spoken, true, localized);
   return [
     acting?.leadInSeconds && "Pause before speaking.",
     visual && visual !== voice && visual,
@@ -112718,8 +112724,7 @@ function prepareVideoVoice(tool2, input2, context3) {
         let start = 0;
         for (const [i2, match2] of embedded.entries()) {
           const cue = text4(object5(nativeLines[i2].acting).direction);
-          if (cue && !body.slice(start, match2.index).includes(cue))
-            throw new Error("scene_dialogue_direction: restore the delivery before turn " + (i2 + 1));
+          if (cue) checkInlineDelivery(body.slice(start, match2.index), cue, i2 + 1);
           start = match2.index + match2[0].length;
         }
         return;
@@ -112880,6 +112885,7 @@ var init_video_voice = __esm({
     init_video_registry();
     init_kling_video();
     init_prompt_language();
+    init_scene_prompt();
     init_video_prompt();
     init_zod();
     speakerBindingSchema = external_exports.object({

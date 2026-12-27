@@ -53,6 +53,16 @@ function hasShotBoundary(stage: string, numbered: boolean): boolean {
   });
 }
 
+// Only stage directions after the last cut can direct this speaker. The
+// caller passes the interval since the preceding spoken quote.
+export function checkInlineDelivery(before:string, cue:string, turn:number) {
+  const stage = stageText(before);
+  const at = stage.lastIndexOf(cue);
+  const after = stage.slice(at + cue.length);
+  if (at < 0 || hasShotBoundary(after,true) || /^\[Shot \d+\]/mu.test(after))
+    throw new Error('scene_dialogue_direction: restore the delivery in the same shot before turn ' + turn);
+}
+
 /** A saved prompt owns its wording. Surface a storyboard cue the author should check after an override. */
 export function sceneTransitionWarnings(cuts: SceneTimeline['cuts'], authoredPrompt: string | undefined, lines?: readonly string[]): string[] {
   if (authoredPrompt === undefined) return [];
@@ -437,8 +447,7 @@ export function assertSceneDialogue(template: string, expected: readonly {speake
     // The same character can speak more than once. Check the cue for this
     // turn, so a direction for a previous speaker cannot satisfy this line.
     if (line.actingCue) checkDeliveryCue(betweenTurns,line.actingCue,index,line.speaker);
-    if (line.inlineCue && !stageText(betweenTurns,[]).includes(line.inlineCue))
-      throw new Error('scene_dialogue_direction: restore the delivery for turn ' + index + ' (' + line.speaker + ') before its quote');
+    if (line.inlineCue) checkInlineDelivery(betweenTurns,line.inlineCue,index);
     const previous = expected[index - 2];
     if (!modelPacedTurns && previous?.speaker && line.speaker && previous.speaker !== line.speaker &&
         !hasShotBoundary(betweenTurns, numbered && orderedShotLabels))
