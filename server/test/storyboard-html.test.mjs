@@ -208,5 +208,15 @@ test('review HTML never turns javascript: or data: board values into links', () 
   assert.doesNotMatch(render(), /src="\.\.\/media\/room\.png"/);
   context.doc.locations[0].panels.back = 'javascript:alert(1)';
   assert.doesNotMatch(render(), /(?:src|href)="javascript:/);
-
+  context.doc.locations[0].panels = { 'approach-front': '../media/approach.png', 'hall-front': '../media/hall.png' };
+  context.window.LOCATION_REVIEW = [{ sheet: true, id: 'room', revision: 2, cameraId: 'hall-front', blend: '../../../assets/locations/room/v2/source.blend',
+    cameras: { 'hall-front': {} }, states: { open: { label: 'Open' } },
+    frames: { 'hall-front': { camera: 'hall-front', stateId: 'open', path: 'survey/hall-front.png' }, plan: { camera: 'plan', stateId: 'open', path: 'survey/plan.png' } } }];
+  const zoned = render();
+  assert.match(zoned, /class="cs-stage loc-stage"><img src="\.\.\/media\/hall\.png"/);
+  assert.match(zoned, /src="\.\.\/media\/approach\.png"/);
+  assert.match(zoned, /href="\.\.\/\.\.\/\.\.\/assets\/locations\/room\/v2\/source\.blend">Blender v2 \(\.blend\)/);
+  assert.doesNotMatch(zoned, /추가 각도 plan/);
+  context.window.LOCATION_REVIEW[0].blend = 'javascript:alert(1)';
+  assert.doesNotMatch(render(), /href="javascript:/);
 });

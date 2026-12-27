@@ -32,11 +32,10 @@ Pin the reviewed site on the sheet. For every filmed zone, call
 front and reverse guides. Within the authorized image workflow align materials,
 lighting and perspective. Save the matching views as `panels["<zone>-front"]` and
 `panels["<zone>-back"]`. Run `match` again. For each view it returns the
-guide, the panel's score, an overlay and a status: `aligned`, `misaligned` (under 0.25) or
+guide, the panel's score, an overlay and a status: `aligned`, `misaligned` (under 0.25), `survey` (grey survey copy) or
 `panel_missing`, with the next step in `next`. Results are cached by their inputs under
 `storyboard/locations/<id>-<view>-<fingerprint>/`; the board is not written. Before a shot
-image, `shot_image` reads the selected panel's match and warns `location_panel_missing` or
-`location_panel_misaligned`. Both report; neither refuses.
+image, `shot_image` checks the selected panel: on a `wholeSetVersion: 1` board whose model takes more than one input, a missing or grey survey panel for the opening zone refuses with `location_panel_missing`; older boards, other zones along a route, one-picture models, Blender `look` renders (`location_panel_render`) and misaligned panels (`location_panel_misaligned`) warn without refusing.
 
 The score is oriented edge recall beyond chance at 256 px: the share of the guide's edges that
 a picture edge of a similar direction meets within 2 px, less the share a random place would

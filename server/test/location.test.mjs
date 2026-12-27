@@ -1307,3 +1307,30 @@ test('schema, camera diagnostics, cut continuity and contact summaries cover bon
     blockedSubjects:[{subject:'A',blockedBy:'desk',count:2,firstFrame:1,lastFrame:12}],
   });
 });
+
+test('sheetCamera picks the primary room camera and placePanel enforces real panels on wholeSetVersion 1 boards',t=>{
+  const home={site:{kind:'home',zones:[{id:'approach',kind:'approach'},{id:'living',kind:'living'}]},
+    cameras:{'approach-front':{},'approach-back':{},'living-front':{},'living-back':{}}};
+  assert.equal(L.sheetCamera(home),'living-front');
+  const restaurant={site:{kind:'restaurant',zones:[{id:'approach',kind:'approach'},{id:'main-dining',kind:'dining'}]},
+    cameras:{'approach-front':{},'main-dining-front':{},'main-dining-back':{}}};
+  assert.equal(L.sheetCamera(restaurant),'main-dining-front');
+  assert.equal(L.sheetCamera({cameras:{wide:{},close:{}}}),'wide');
+
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'sf-panel-gate-'));
+  t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+  const rev=path.join(dir,'site','v1'),lookDir=path.join(rev,'look'),board=path.join(dir,'board');
+  fs.mkdirSync(lookDir,{recursive:true});fs.mkdirSync(board,{recursive:true});
+  const surveyFile=path.join(board,'survey-copy.png'),photoFile=path.join(board,'real.png'),lookFile=path.join(lookDir,'open.png');
+  fs.writeFileSync(surveyFile,'grey-survey');fs.writeFileSync(photoFile,'real-photo');fs.writeFileSync(lookFile,'blender-look');
+  const set={manifest:path.relative(board,path.join(rev,'location.json')),survey:[L.fileHash(surveyFile)]};
+  const v1={STORY:{wholeSetVersion:1}},legacy={STORY:{}};
+  assert.deepEqual(L.placePanel(v1,board,set,{file:undefined,zone:'living',openingZone:'living',limit:4}),{status:'missing',refuse:true});
+  assert.deepEqual(L.placePanel(v1,board,set,{file:'survey-copy.png',zone:'living',openingZone:'living',limit:4}),{status:'survey',refuse:true});
+  assert.deepEqual(L.placePanel(v1,board,set,{file:path.relative(board,lookFile),zone:'living',openingZone:'living',limit:4}),{status:'look',refuse:false});
+  assert.deepEqual(L.placePanel(v1,board,set,{file:'real.png',zone:'living',openingZone:'living',limit:4}),{status:'photo',refuse:false});
+  assert.deepEqual(L.placePanel(legacy,board,set,{file:undefined,zone:'living',openingZone:'living',limit:4}),{status:'missing',refuse:false});
+  assert.deepEqual(L.placePanel(legacy,board,set,{file:'survey-copy.png',zone:'living',openingZone:'living',limit:4}),{status:'survey',refuse:false});
+  assert.deepEqual(L.placePanel(v1,board,set,{file:undefined,zone:'kitchen',openingZone:'living',limit:4}),{status:'missing',refuse:false});
+  assert.deepEqual(L.placePanel(v1,board,set,{file:undefined,zone:'living',openingZone:'living',limit:1}),{status:'missing',refuse:false});
+});

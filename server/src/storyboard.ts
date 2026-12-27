@@ -4800,7 +4800,7 @@ function packImageReferences(boardDir: string, files: string[], columns: number)
   }
   return packed;
 }
-type ShotFrame = { id: string; name: string; zoneId?: string; revision: number; manifest: string; manifestSha256: string; stateId: string; camera: { lensMm: number } & Record<string, unknown>; endCamera: ({ lensMm: number } & Record<string, unknown>) | null;
+type ShotFrame = { id: string; name: string; zoneId?: string; survey?: string[]; revision: number; manifest: string; manifestSha256: string; stateId: string; camera: { lensMm: number } & Record<string, unknown>; endCamera: ({ lensMm: number } & Record<string, unknown>) | null;
   blocked: boolean; fingerprint: string; guideImage?: { path: string; sha256: string }; start: { path: string; sha256: string }; end: { path: string; sha256: string }; prompt: string; endPrompt: string; warnings: string[];
   renderer: 'blender' | 'threejs'; masks: { start?: string; end?: string }; people: { id: string; color: string }[]; placement: string;
   screenLayout?: string; setLandmarks?: string; selected?: string[];
@@ -4808,11 +4808,12 @@ type ShotFrame = { id: string; name: string; zoneId?: string; revision: number; 
   figures?: ({ id: string } & Record<string, unknown>)[];
   /** Stand-ins whose head stands inside the staged closing frame: with the opening's, the people the take shows. */
   entering?: string[] };
-type PanelMatch = { views: Record<string, { status: 'aligned' | 'misaligned' | 'panel_missing'; score?: number; guide: string; overlay?: string }> };
+type PanelMatch = { views: Record<string, { status: 'aligned' | 'misaligned' | 'panel_missing' | 'survey'; score?: number; guide: string; overlay?: string }> };
 const locationContract = () => loadFromHere(join(REFERENCES_DIR, 'location-assets.js')) as {
   requireStoryboardPreviz(win: Board, dir: string, sceneNo?: number, shotId?: string): void;
   shotFrame(win: Board, index: number, dir: string, o: { manifest: string; guideFrame?: number; cast: string[]; size: unknown; angle: unknown; width: number; height: number }): ShotFrame;
   panelMatch(win: Board, dir: string, locationId: string, views?: string[], zoneId?: string): PanelMatch;
+  placePanel(win: Board, dir: string, set: ShotFrame, o: { file?: string; zone?: string; openingZone?: string; limit: number }): { status: 'missing' | 'survey' | 'look' | 'photo'; refuse: boolean };
 };
 type GuideCheck = { score: number | null; recall: number; chance: number; metric: string; warnBelow: number; overlay?: string;
   aspect: { mismatch: boolean } };
@@ -5507,17 +5508,28 @@ function buildShotImageRequest(args: z.infer<typeof shotImageSchema> & { prompt:
       ? { level: 'warn', code: 'location_set_recommended', where: args.id, what: `location_set_recommended: ${uses} shots use ${location} and its sheet names no built set, so each picture recomposes the room from its ${backgroundView} view and the prompt, and the camera and people's places drift between shots — build the set (location_manage build), write its manifest on the sheet, and each shot gets a composition guide from its own camera` }
       : { level: 'warn', where: args.id, what: `the ${location} sheet names no built set, so its ${backgroundView} view supplies the background; exact framing follows the shot prompt — build the set (location_manage build) and write its manifest on the sheet for a camera-matched start image` });
   }
-  // The real place picture beside a set: missing, or painted from another layout than the set's, it fights the guide.
-  if (set && location && args.frame === 'start') {
-    if (typeof selected !== 'string' || !selected) warnings.push({ level: 'warn', code: 'location_panel_missing', where: args.id,
-      what: `location_panel_missing: the ${location} set has no ${backgroundView} panel, so its look comes from the style and prompt alone — make the panel from the set's guide (location_manage match) and save it as ${zone ? `panels["${zone}-${backgroundView}"]` : `panels.${backgroundView}`}` });
-    else if (!plate) {
-      try {
-        const matched = locationContract().panelMatch(win, boardDir, location, [backgroundView], zone).views[backgroundView];
-        if (matched?.status === 'misaligned') warnings.push({ level: 'warn', code: 'location_panel_misaligned', where: args.id,
-          what: `location_panel_misaligned: the ${location} ${backgroundView} panel keeps ${matched.score} of the set's layout seen from the sheet camera (overlay ${matched.overlay}), so it may pull the picture away from the guide — repaint it from ${matched.guide} (location_manage match)` });
-      } catch (error) {
-        warnings.push({ level: 'warn', code: 'location_match_unavailable', where: args.id, what: `location_match_unavailable: ${(error as Error).message}` });
+  // The real place picture beside a set: missing, a grey survey copy, or painted from another layout than the set's, it fights the guide.
+  if (set && location && (args.frame === 'start' || independentEnd)) {
+    const panelState = locationContract().placePanel(win, boardDir, set, { file: typeof selected === 'string' ? selected : undefined, zone, openingZone: binding?.zoneId, limit });
+    const panelKey = zone ? `panels["${zone}-${backgroundView}"]` : `panels.${backgroundView}`;
+    const legacyHint = zone && !selected && (panels?.front || panels?.back) ? ' (move legacy panels.front/panels.back under the zone key)' : '';
+    const detail = panelState.status === 'survey'
+      ? `location_panel_missing: ${location} uses a grey survey image as its ${zone ? `${zone}-${backgroundView}` : backgroundView} panel — paint a real place picture from the set's guide (location_manage match) and save it as ${panelKey}`
+      : `location_panel_missing: the ${location} set has no ${zone ? `${zone}-${backgroundView}` : backgroundView} panel, so its look comes from the style and prompt alone — make the panel from the set's guide (location_manage match) and save it as ${panelKey}${legacyHint}`;
+    if (panelState.refuse) throw new Error(detail);
+    if (panelState.status === 'missing' || panelState.status === 'survey') {
+      warnings.push({ level: 'warn', code: 'location_panel_missing', where: args.id, what: detail });
+    } else {
+      if (panelState.status === 'look') warnings.push({ level: 'warn', code: 'location_panel_render', where: args.id,
+        what: `location_panel_render: ${location} uses a Blender look render as its ${zone ? `${zone}-${backgroundView}` : backgroundView} panel — replace it with a real place picture from location_manage match` });
+      if (!plate) {
+        try {
+          const matched = locationContract().panelMatch(win, boardDir, location, [backgroundView], zone).views[backgroundView];
+          if (matched?.status === 'misaligned') warnings.push({ level: 'warn', code: 'location_panel_misaligned', where: args.id,
+            what: `location_panel_misaligned: the ${location} ${backgroundView} panel keeps ${matched.score} of the set's layout seen from the sheet camera (overlay ${matched.overlay}), so it may pull the picture away from the guide — repaint it from ${matched.guide} (location_manage match)` });
+        } catch (error) {
+          warnings.push({ level: 'warn', code: 'location_match_unavailable', where: args.id, what: `location_match_unavailable: ${(error as Error).message}` });
+        }
       }
     }
   }
@@ -5656,7 +5668,7 @@ function buildShotImageRequest(args: z.infer<typeof shotImageSchema> & { prompt:
   }
   if (set && look.length && ordered.length > limit) {
     ordered = ordered.filter((ref) => !look.includes(ref as ImageRef));
-    warnings.push({ level: 'warn', where: args.id, what: `the saved image model has no room for the ${location} sheet picture beside the set render, so the look comes from the style and prompt alone` });
+    warnings.push({ level: 'warn', code: 'location_panel_omitted', where: args.id, what: `the saved image model has no room for the ${location} sheet picture beside the set render, so the look comes from the style and prompt alone` });
   }
   const sourcePaths = ordered.map(ref => resolve(boardDir, ref.path));
   for (const file of sourcePaths) if (!existsSync(file)) throw new Error(`image_input_missing: ${file}`);

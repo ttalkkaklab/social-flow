@@ -319,8 +319,8 @@ measured from the set camera (side, head position, body turn, depth order). In t
 the words and the place picture over the grey guide: the words put the people on their sides of the frame, while the
 guide's camera distance and foreground framing were often not kept, so inspect the overlay for the camera too. After a picture is recorded its composition
 check (edge recall beyond chance against the guide) and an overlay with each guide figure outlined in its colour go
-into `visual.locationFrame.check`. `location_set_recommended`, `location_panel_missing`, `location_panel_misaligned`,
-`guide_cast_outside` and `composition_off_guide` report; none refuses. The score reads layout, not likeness or people,
+into `visual.locationFrame.check`. `location_set_recommended`, `location_panel_misaligned`,
+`guide_cast_outside` and `composition_off_guide` report; none refuses. Since 2026-12-27 `shot_image` refuses a new opening picture on a `wholeSetVersion: 1` board when the filmed zone has no real place panel (`location_panel_missing`); a grey survey does not count, while older boards and one-picture models get a warning. The score reads layout, not likeness or people,
 so check the people on the overlay. See
 [location assets](../../skills/storyboard/references/location-assets.md) and the pilot in
 [loop 044](https://github.com/ttalkkaklab/social-flow/blob/7b274f7a8ab181293ea4ac8e270985a04a6fed5b/docs/loops/044-location-composition/loop.md).
