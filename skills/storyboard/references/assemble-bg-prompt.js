@@ -97,32 +97,7 @@ const SIZE_WORDS = {
   reaction: "reaction close-up, the face of the one who reacts"
 };
 
-// --no-person: the same ladder for a still with nobody in it (a vent box, a tunnel cutaway).
-const SIZE_WORDS_OBJECT = {
-  els: "extreme long shot, the subject tiny in a wide view",
-  ls: "wide shot, the whole subject with room around it",
-  ws: "wide shot, the whole subject with room around it",
-  fs: "full shot, the whole subject edge to edge",
-  mfs: "medium full shot, most of the subject",
-  ms: "medium shot, the subject's upper part",
-  mcu: "medium close-up, the subject's main part filling most of the frame",
-  cu: "close-up of the subject",
-  choker: "tight close-up of one part of the subject",
-  ecu: "extreme close-up",
-  insert: "insert, the object fills the frame",
-  cutaway: "cutaway"
-};
-
-// Prepositional phrases, so "<size words>, <angle words>." reads as one sentence.
-const ANGLE_WORDS = {
-  eye: "at eye level",
-  high: "seen from above",
-  low: "from a low angle, looking up",
-  overhead: "from straight overhead",
-  dutch: "at a dutch angle, horizon tilted",
-  ground: "from ground level, the lens just above the floor",
-  over: "over the shoulder of the near person"
-};
+const {SIZE_WORDS_OBJECT, ANGLE_WORDS} = require('./scene-direction.js');
 
 // Camera-inference ("left view of X"), allocentric ("from the car's right", "to her
 // left"), and metric distances (digits or number words + m/metres). "from the camera",

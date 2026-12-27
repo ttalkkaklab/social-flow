@@ -1035,3 +1035,33 @@ test('a changed join needs a full recheck to resolve an objection on an otherwis
   review(undefined,'ready','The incoming eye-level angle keeps the sightline across the cut.');
   requireSceneCameraReviews(episode,board,[1]);
 });
+
+test('a shared face and low hand needs a justified review, while cropping the hand is non-waivable',t=>{
+  const {episode,board,scene,card,packet,assess,record,save,receipt}=cameraCase(t);
+  const visible='Her eyes narrow while her hand hovers beside the holster on her hip.';
+  Object.assign(card.shot,{feel:'Tension',info:visible,size:'mfs',angle:'eye',why:'Show both cues.'});
+  delete card.shot.depth;
+  Object.assign(card.moments[0],{visible,requiresRead:true,readWindow:{start:0.2,end:2.1}});
+  card.visual={camera:{view:{subject:'The gunfighter',subjectType:'person',mode:'front',
+    crop:'Mid-thigh up, both eyes and the hand at her hip visible.',reason:'Preserve the gap.'}}};
+  card.shot.directedFor=card.shot.intentKey=intentKey(card,scene);
+  save();
+  const decision={...assess,conflictResolutions:[{code:'moment_coverage_review',momentId:'open',
+    justification:'The face and the hovering hand share the lit foreground with a clear gap to the holster.'}]};
+  assert.throws(()=>record(),/camera_review_conflict_unresolved/);
+  const accepted=record(decision);
+  assert.equal(packet().status,'ready');
+  assert.equal(packet().shots[0].directingHint.size,'mfs');
+  card.shot.size='cu';
+  card.visual.camera.view.crop='Only her face, forehead to chin.';
+  save();
+  assert.equal(compositionPreview(board,'hash',1).status,'blocked');
+  assert.ok(packet().unresolvedConflicts.some(c=>c.momentId==='open' && c.requiresRead));
+  assert.throws(()=>record(decision),/camera_review_conflict_unresolved/);
+  // A receipt issued under older checks may have a matching revision.
+  const current=packet();
+  writeFileSync(receipt,JSON.stringify({...accepted,revision:current.revision,directionRevision:current.directionRevision}));
+  assert.equal(packet().status,'stale');
+  assert.throws(()=>requireSceneCameraReviews(episode,board,[1]),/camera_review_required/);
+  assert.doesNotThrow(()=>requireSceneCameraReviews(episode,board,[1],undefined,true));
+});

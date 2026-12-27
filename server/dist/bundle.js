@@ -62985,8 +62985,8 @@ var require_socks5_utils = __commonJS({
         if (net2.isIPv4(ipv4Part)) {
           const octets = ipv4Part.split(".").map(Number);
           const high = (octets[0] << 8 | octets[1]).toString(16);
-          const low = (octets[2] << 8 | octets[3]).toString(16);
-          normalizedAddress = `${address.slice(0, lastColonIndex)}:${high}:${low}`;
+          const low2 = (octets[2] << 8 | octets[3]).toString(16);
+          normalizedAddress = `${address.slice(0, lastColonIndex)}:${high}:${low2}`;
         }
       }
       const doubleColonIndex = normalizedAddress.indexOf("::");
@@ -102881,14 +102881,116 @@ var init_transition_review = __esm({
   }
 });
 
+// src/frame-evidence.ts
+function requiredRead(m2) {
+  return !!(m2?.requiresRead || m2?.pictureNeed === "required" && m2.readWindow);
+}
+function visibleNow(text8, wholeMoment = false) {
+  const parts = stripQuotes(text8).split(later);
+  return (wholeMoment ? parts : parts.slice(0, 1)).map((part) => part.split(/[.?!;\n,]|\bbut\b/i).filter((c) => !hidden.test(c) && !negatedView.test(c)).join(" ")).join("; ").replace(/\b(clock|watch) face\b/gi, "$1 dial").replace(/\bdial face\b/gi, "dial").replace(/\bfaces? (each other|one another)\b/gi, "look at $1").replace(/\bfaces? (?:screen )?(?:left|right)\b/gi, " ").replace(/\b(?:faces|face) (?=the |an? |toward|away from)/gi, " ").replace(/\bkey (?:light|grip|point|role|moment|change)\b/gi, " ").replace(/\b(?:phone|bell|alarm|doorbell) rings\b/gi, " ").trim();
+}
+function sharedGesture(text8) {
+  return text8.split(";").some((part) => faceCue.test(part) && hasHand(part) && concurrent.test(part));
+}
+function detailsIn(text8) {
+  return NARRATIVE_DETAILS.filter((spec) => spec.detect.test(spec.label === "hand/fingers" ? text8.replace(clockHand, " ") : text8));
+}
+function checkRead(text8, view, wide2, tight) {
+  const crop = visibleNow((view?.crop ?? "").replace(/\bwithout\b[^.;\n]*|\b(?:with )?(?:both |the |her |his )?(?:hands?|feet|fingers?) (?:out of (?:the )?frame|cropped out)\b/gi, " "));
+  const frame2 = [visibleNow(view?.subject ?? ""), crop].join(" ").trim();
+  const portrait = portraitOnly.test(crop) && (faceCue.test(crop) || /forehead to chin/i.test(crop));
+  const isolated = portrait || exclusive.test(crop);
+  const generic = /^(?:(?:it|the (?:subject|object|detail)) )?fills? (?:the )?(?:frame|screen)\b|^화면(?:을|에)?\s*가득/i.test(crop);
+  const bounds = isolated && !generic ? crop : frame2;
+  const details = detailsIn(text8);
+  const missing = details.filter((spec) => !spec.covered.test(bounds));
+  const face2 = faceCue.test(text8);
+  const feet = footCue.test(text8);
+  const hand = hasHand(text8);
+  const closeObject = tight && (view?.subjectType === "detail" || view?.subjectType === "object" || isolated && !portrait && !faceCue.test(crop));
+  if (portrait || isolated && closeObject && bounds.trim()) {
+    const excluded = feet && !footCue.test(bounds) ? "feet" : hand && !hasHand(bounds) ? "hand" : void 0;
+    if (excluded) return { conflict: "The exclusive crop excludes the required " + excluded + "." };
+  }
+  if (isolated && closeObject && face2 && !faceCue.test(bounds) && !/forehead|chin|brow|mouth|eyelid|pupil/i.test(bounds))
+    return { conflict: "The isolated subject excludes the required expression." };
+  if (missing.length && (portrait || closeObject && isolated)) {
+    const named = missing.find((d) => !["tears/eyes", "lips", "hand/fingers", "wrist"].includes(d.label));
+    if (named && (printOrPointer.test(text8) || !hasHand(bounds)))
+      return { conflict: "The exclusive crop omits the required " + named.label + "." };
+  }
+  if (wide2 && details.length && printOrPointer.test(text8) && !foreground.test(frame2 + " " + text8)) {
+    if (distant.test(frame2) || /\bdistant\b|멀리/i.test(text8))
+      return { conflict: "The required marking or clock hand is distant in the wide view." };
+    return { review: "Check the size and contrast of the marking or clock hand at delivery resolution." };
+  }
+  if (sharedGesture(text8) && atHip(text8) && tight && !hasHand(frame2))
+    return { review: "Verify that the expression and the hand at hip height share the frame." };
+  if (closeObject && missing.length && printOrPointer.test(text8))
+    return { review: "Identify where the " + missing.map((d) => d.label).join(" and ") + " is legible in the crop." };
+  return {};
+}
+var stripQuotes, hidden, negatedView, later, faceCue, handCue, footCue, low, concurrent, clockHand, hasHand, atHip, NARRATIVE_DETAILS, printOrPointer, distant, foreground, portraitOnly, exclusive;
+var init_frame_evidence = __esm({
+  "src/frame-evidence.ts"() {
+    "use strict";
+    stripQuotes = (s2) => s2.normalize("NFC").replace(
+      /"[^"\n]*"|“[^”\n]*”|「[^」\n]*」|『[^』\n]*』|(?<![\p{L}\p{N}])['‘][^\n]*?['’](?![\p{L}\p{N}])/gu,
+      " "
+    );
+    hidden = /화면\s*밖|프레임\s*밖|숨겨|보이지\s*않|\b(?:no|without (?:showing|revealing|seeing|a view of)|hidden|unseen|off[- ]screen|out of (?:the )?frame|outside (?:the )?frame|excluded|cropped out)\b/i;
+    negatedView = /(?:\b(?:not|never|cannot)|n['’]t)\s+(?:be\s+)?(?:visible|seen|shown|in (?:the )?(?:frame|shot|view)|on[- ]screen|show(?:ing)?|see|appear(?:ing)?|reveal(?:ing)?|include[ds]?|display(?:ed)?|enter (?:the )?frame)\b/i;
+    later = /나중|그다음|이후|뒤늦게|\b(?:then|later|eventually|afterwards?|at the end|before revealing)\b/i;
+    faceCue = /표정|눈빛|눈동자|눈가|눈물|눈매|얼굴|미소|입술|\b(?:faces?|expressions?|eyes?|gaze|tears?|lips?|cheeks?|smil(?:es?|ed|ing)|grin(?:s|ned|ning)?|grimaces?|jaw clenches)\b/i;
+    handCue = /손(?:가락|끝|바닥|목|등|을|이|의|으로)|(?:오른|왼|두\s*)손|주먹|\b(?:hands?|fingers?|fingertips?|thumbs?|palms?|fists?|wrists?)\b/i;
+    footCue = /발끝|발뒤꿈치|디딤발|\b(?:feet|foot|toes?|heels?|boots?|shoes?)\b/i;
+    low = /허리|총집|허벅지|\b(?:waist|hips?|holsters?|belt|thighs?|pockets?)\b/i;
+    concurrent = /함께|동시에|한\s*화면|\b(?:both|while|together|as|simultaneously|at once)\b/i;
+    clockHand = /\b(?:second|minute|hour|clock|watch) hands?\b/gi;
+    hasHand = (text8) => handCue.test(text8.replace(clockHand, " "));
+    atHip = (text8) => low.test(text8);
+    NARRATIVE_DETAILS = [
+      { label: "bracelet", detect: /팔찌|\bbracelets?\b/i, covered: /팔찌|\bbracelets?\b/i },
+      { label: "wrist", detect: /손목|\bwrists?\b/i, covered: /손목|팔찌|\b(wrists?|bracelets?)\b/i },
+      { label: "ring/necklace", detect: /반지|목걸이|\b(rings?|necklaces?|pendants?)\b/i, covered: /반지|목걸이|\b(rings?|necklaces?|pendants?)\b/i },
+      {
+        label: "hand/fingers",
+        detect: /손가락|손끝|손등|손바닥|두\s*손|한\s*손|손을|손이|손에|손의|손으로|\b(fingertips?|fingers?|palms?|knuckles?|thumbs?|hands?)\b/i,
+        covered: /손가락|손끝|손등|손바닥|손목|손|\b(fingertips?|fingers?|palms?|knuckles?|thumbs?|hands?|wrists?)\b/i
+      },
+      { label: "lips", detect: /입술|\blips?\b/i, covered: /입술|입가|\b(lips?|mouth)\b/i },
+      { label: "tears/eyes", detect: /눈물|동공|눈가|\b(tears?|pupils?)\b/i, covered: /눈물|동공|눈가|눈빛|눈|\b(tears?|pupils?|eyes?)\b/i },
+      { label: "note/letter", detect: /쪽지|메모|편지|\b(notes?|letters?|envelopes?)\b/i, covered: /쪽지|메모|편지|\b(notes?|letters?|envelopes?)\b/i },
+      {
+        label: "phone/screen",
+        detect: /휴대폰\s*화면|스마트폰\s*화면|핸드폰\s*화면|문자\s*화면|\b(phone\s*screen|text\s*message|screen\s*display)\b/i,
+        covered: /화면|휴대폰|스마트폰|핸드폰|문자|\b(screen|phone|message|display)\b/i
+      },
+      { label: "key", detect: /열쇠|\bkeys?\b/i, covered: /열쇠|\bkeys?\b/i },
+      {
+        label: "wristwatch/clock",
+        detect: /손목시계|시계\s*바늘|초침|\b(wristwatches?|pocket\s*watches?|second\s*hand|(?:clock|watch)\s*(?:face|dial))\b/i,
+        covered: /시계|초침|\b(watch(?:es)?|clocks?|second\s*hand)\b/i
+      }
+    ];
+    printOrPointer = /초침|각인|숫자|글자|시각|\b(?:inscription|digits?|numbers?|letters?|serial|second hand|engraved|legible|readable)\b/i;
+    distant = /저 멀리|멀리|작게|\b(?:tiny|distant|far away|far distance|across the street|speck)\b/i;
+    foreground = /전경|가까이|\b(?:foreground|fills? (?:the |half the )?(?:frame|screen)|near (?:the )?lens)\b/i;
+    portraitOnly = /얼굴만|\b(?:forehead to chin|face only|only (?:\S+ ){0,3}face|just (?:\S+ ){0,2}face)\b/i;
+    exclusive = /\b(?:only|alone|nothing else|fills? (?:the )?(?:frame|screen))\b|만\s*(?:보|담)|가득/i;
+  }
+});
+
 // src/shot-size.ts
 function sizeFromIntent(plan, opening = "") {
   if (!plan.feel || !plan.info) return;
   const cue = opening || plan.info;
   if ([plan.feel, plan.info, cue].some((s2) => excludedCue.test(stripQuotes(s2)))) return;
-  const relevant = rules.filter((rule) => rule.intent.test(plan.feel));
-  const specified = relevant.filter((rule) => rule.cue.test(plan.info));
-  const matches = (specified.length ? specified : relevant).filter((rule) => rule.cue.test(cue));
+  const start = visibleNow(cue);
+  if (!start || sharedGesture(start) || faceCue.test(start) && atHip(start)) return;
+  const relevant = rules.filter((rule) => rule.intent.test(stripQuotes(plan.feel)));
+  const specified = relevant.filter((rule) => rule.cue.test(visibleNow(plan.info)));
+  const matches = (specified.length ? specified : relevant).filter((rule) => rule.cue.test(start));
   if (!matches.length || matches.some((m2) => m2.size !== matches[0].size)) return;
   const { size: size2, why } = matches[0];
   return { size: size2, why };
@@ -102910,18 +103012,18 @@ function selectiveDepth(plan, opening) {
   const start = stripQuotes(opening || info);
   if (plan.depth?.mode === "none" || sharedPlane.test(info) || sharedPlane.test(start)) return {};
   const reaction = (s2) => face.test(s2) || expression.test(s2);
-  const distant = (s2) => farCue.test(s2) || /문간|출입구|문쪽|문 앞|문가|\bdoorway\b/i.test(s2);
+  const distant2 = (s2) => farCue.test(s2) || /문간|출입구|문쪽|문 앞|문가|\bdoorway\b/i.test(s2);
   const audienceFirst = /(?:관객|시청자).{0,12}먼저|\b(?:viewer|audience)\b.{0,32}\b(?:first|before)\b/i.test(info);
-  if ((fear.test(feel) || discovery.test(feel)) && reaction(start) && reaction(info) && distant(info) && /(?:눈빛|표정|얼굴|시선|\b(?:eyes|face|gaze)\b).{0,48}(?:그때|순간|소리에|돌리자|그다음|\b(?:then|when|on the cue)\b).{0,48}(?:배경|뒤편|문간|문가|문 앞|\b(?:doorway|background|behind)\b)/i.test(info) && !audienceFirst)
+  if ((fear.test(feel) || discovery.test(feel)) && reaction(start) && reaction(info) && distant2(info) && /(?:눈빛|표정|얼굴|시선|\b(?:eyes|face|gaze)\b).{0,48}(?:그때|순간|소리에|돌리자|그다음|\b(?:then|when|on the cue)\b).{0,48}(?:배경|뒤편|문간|문가|문 앞|\b(?:doorway|background|behind)\b)/i.test(info) && !audienceFirst)
     return { recommendedDepth: "rack", depthHint: "For shared discovery, consider shifting from the reaction to the distant cue on the turn or sound. Check the two distances and landing time first." };
   if (laterCue.test(audienceFirst ? info.replace(/\bbefore\b/i, "") : info)) return {};
-  if (fear.test(feel) && audienceFirst && distant(info) && distant(start))
+  if (fear.test(feel) && audienceFirst && distant2(info) && distant2(start))
     return { recommendedDepth: "deep", depthHint: "For suspense, let the viewer see the distant threat and the unaware character at once." };
-  if (loss.test(feel) && /빈자리|빈 의자|\b(?:empty|vacant) (?:seat|chair)\b/i.test(info) && distant(info) && distant(start) && simultaneous.test(info))
+  if (loss.test(feel) && /빈자리|빈 의자|\b(?:empty|vacant) (?:seat|chair)\b/i.test(info) && distant2(info) && distant2(start) && simultaneous.test(info))
     return { recommendedDepth: "deep", depthHint: "Let the viewer feel the absence by holding the person and the distant empty seat in focus together." };
   if ((shy.test(feel) || hurt.test(feel)) && simultaneous.test(info) && focusEvidence({ info }, "").action && gesture.test(start) && reaction(start))
     return { recommendedDepth: "moderate", depthHint: "Keep the gesture and expression readable together if the tension depends on their contrast at different distances." };
-  if ((loss.test(feel) || shy.test(feel) || hurt.test(feel) || /친밀|\bintima\w*/i.test(feel)) && reaction(start) && reaction(info) && !simultaneous.test(info) && !distant(info) && /(?:눈빛|표정|얼굴|눈물|입술|미소)(?:에|을|이)?만|\bonly (?:\w+ ){0,2}(?:eyes|expression|face|tears|smile)\b/i.test(info))
+  if ((loss.test(feel) || shy.test(feel) || hurt.test(feel) || /친밀|\bintima\w*/i.test(feel)) && reaction(start) && reaction(info) && !simultaneous.test(info) && !distant2(info) && /(?:눈빛|표정|얼굴|눈물|입술|미소)(?:에|을|이)?만|\bonly (?:\w+ ){0,2}(?:eyes|expression|face|tears|smile)\b/i.test(info))
     return { recommendedDepth: "shallow", depthHint: "Consider isolating the small reaction to bring the viewer into the character\u2019s experience. Preserve any competing story cue." };
   return {};
 }
@@ -102942,15 +103044,49 @@ function directingFromIntent(plan, opening = "") {
     return { ...hint, recommendedDepth: "moderate", depthHint: "Keep the expression and gesturing hand crisp together throughout the movement." };
   return hint;
 }
+function advisoryFeeling(feel) {
+  return stripQuotes(feel).replace(/경이/g, "\uACBD\uC678").replace(/공감|\bempathy\b/gi, "\uC5F0\uBBFC").replace(/유머|\bhumou?r\b/gi, "\uCF54\uBBF8\uB514").replace(/놀람|\bsurprise\b/gi, "\uCDA9\uACA9").replace(/압박/g, "\uC704\uC555").replace(/쾌감/g, "\uD658\uD76C").replace(/설레는/g, "\uC124\uB818");
+}
+function compareOpeningSizes(feel, opening = "") {
+  if (!feel) return;
+  const intent = advisoryFeeling(feel);
+  const start = visibleNow(opening);
+  const match2 = !excludedCue.test(intent) && comparisons.find(([pattern]) => pattern.test(intent)) || cueComparisons.find(([pattern]) => pattern.test(start));
+  if (match2) return [{ size: match2[1], why: match2[2] }, { size: match2[3], why: match2[4] }];
+  if (detailsIn(start).length || hasHand(start))
+    return [
+      { size: "cu", why: "Does the audience have to read the detail itself?" },
+      { size: "ms", why: "Would losing the owner or surrounding action change its meaning?" }
+    ];
+}
 function openingHint(plan, opening = "") {
   if (!plan?.feel || !plan.info) return;
-  const exact = sizeFromIntent(plan, opening);
-  const feelText = stripQuotes(plan.feel);
-  const infoText = stripQuotes(plan.info);
-  const cueText = stripQuotes(opening || plan.info);
-  if ([feelText, infoText, cueText].some((s2) => excludedCue.test(s2))) return;
+  const start = visibleNow(opening || plan.info);
+  if (!start || excludedCue.test(stripQuotes(plan.feel))) return;
+  const feelText = advisoryFeeling(plan.feel);
+  const gesturePair = sharedGesture(start);
+  const readsFace = faceCue.test(start);
+  const hand = hasHand(start);
+  const threat = /위협|위험|배경|뒤편|뒤에서|그림자|\b(?:threat|danger|behind|background|shadow|lurks?)\b/i.test(start);
+  const framing = (size3, why2) => ({
+    size: size3,
+    why: why2,
+    angleHint: "Keep a clear sightline to the evidence at its actual height.",
+    moveHint: "Hold until the cue reads. Reframe only on a new discovery."
+  });
+  if (gesturePair || readsFace && /총집|\bholster\b/i.test(start))
+    return framing(atHip(start) ? "mfs" : "ms", "Keep the expression and the hand visible together. Check their size at delivery resolution.");
+  if (fear.test(feelText) && readsFace && !threat && !hand)
+    return framing("cu", "Read the expression first. A location alone does not establish a visible threat.");
+  if (fear.test(feelText) && !detailsIn(start).length && /너머|빈\s*(?:도로|거리|길)|멀리|지평선|\b(?:distant|empty road|horizon|across the street)\b/i.test(start) && !readsFace)
+    return framing("ws", "Preserve the gap across which the subject or danger can first be seen.");
+  if (!readsFace && !foreground.test(start) && /호기심|설렘|긴장|불안|놀라|충격|\b(?:curiosity|curious|suspense|tension|anticipation|surprise)\b/i.test(feelText) && (hand || detailsIn(start).length) && !/초침|동공|손끝|\b(?:second hand|pupil|fingertip)\b/i.test(start))
+    return framing("cu", "Isolate the decisive detail with its owner or point of contact. Keep its cause readable.");
+  if (/친밀|설렘|사랑|신뢰|공포|긴장|\b(?:intimacy|trust|love|fear|tension)\b/i.test(feelText) && /마주 앉|서로를|두 사람|\b(?:look at (?:each other|one another)|the pair|both people)\b/i.test(start) && !threat)
+    return framing("ms", "Keep both reactions and the distance between the participants visible.");
+  const exact = sizeFromIntent({ ...plan, feel: feelText }, start);
   const base5 = advisoryRules.find(
-    (rule) => rule.intent.test(feelText) && (!rule.cue || rule.cue.test(infoText) || rule.cue.test(cueText)) && (!rule.excludeCue || !rule.excludeCue.test(infoText) && !rule.excludeCue.test(cueText))
+    (rule) => rule.intent.test(feelText) && (!rule.cue || rule.cue.test(start)) && (!rule.excludeCue || !rule.excludeCue.test(start)) && (rule.size !== "cu" || readsFace) && (rule.cue || readsFace || /어깨|숨|고개|\b(?:shoulders?|breath|head|looks? down|blush\w*)\b/i.test(start))
   );
   if (exact) {
     const matched = base5?.size === exact.size ? base5 : void 0;
@@ -102988,6 +103124,8 @@ function cropScale(crop) {
   if (excluded >= 0) crop = clauses.slice(0, excluded).join(" ");
   const code2 = crop.toLowerCase().match(/\b(els|ls|ws|fs|mfs|ms|mcu|cu|choker|ecu)\b/)?.[1];
   if (code2) return code2;
+  if (/\bews\b/i.test(crop)) return "els";
+  if (/\b(?:mls|medium[- ]long shot|mid[- ]thigh[- ]up)\b/i.test(crop)) return "mfs";
   if (/\bextreme[- ]close[- ]?up\b/i.test(crop)) return "ecu";
   if (/\b(?:tight|big)[- ]close[- ]?up\b/i.test(crop)) return "choker";
   if (/\b(?:medium[- ]close[- ]?up|chest[- ]up)\b/i.test(crop)) return "mcu";
@@ -103016,13 +103154,14 @@ function physicalOpening(plan, opening, phase, kind2) {
   };
 }
 function applyIntentSize(plan, old, opening, guides, scene, moments = old?.moments) {
+  const pinned = openingScale(guides, { moments });
   if (plan.autoSize && old?.shot && plan.size === old.shot.size && plan.why === old.shot.why) {
+    if (!pinned && plan.size && plan.feel === old.shot.feel && plan.info === old.shot.info && opening === old.moments?.[0]?.visible && moments?.[0]?.beatKey === old.moments?.[0]?.beatKey && plan.cutRole === old.shot.cutRole && !scene?.videoDirection?.actionKind) return;
     delete plan.size;
     delete plan.why;
   }
   delete plan.autoSize;
   if (plan.size || !plan.feel || !plan.info) return;
-  const pinned = openingScale(guides, { moments });
   const key = moments?.[0]?.beatKey ?? old?.pictureBeat;
   const phase = scene?.pictureBeats?.find((b) => b.key === key)?.action?.phase;
   const choice2 = physicalOpening(plan, opening ?? "", phase, scene?.videoDirection?.actionKind) ?? sizeFromIntent(plan, opening);
@@ -103082,30 +103221,37 @@ function emotionShiftAdvice(card, isV2 = false) {
 function detailCoveredByFraming(card, spec) {
   const p = card.shot;
   const view = card.visual?.camera?.view;
-  const marks = card.visual?.guideFrames ?? [];
+  const marks = (card.visual?.guideFrames ?? []).filter((g) => isComposition(card, g));
   const viewText = [view?.subject, view?.crop].filter(Boolean).join(" ");
   const evidenceText2 = marks.map((g) => [
     g.picture,
     g.imageDirection?.evidence
   ].filter(Boolean).join(" ")).join(" ");
   const landingText = [p?.landing?.subject, p?.landing?.crop].filter(Boolean).join(" ");
+  const moments = card.moments ?? [];
+  const required2 = moments.filter((m2) => requiredRead(m2) && detailsIn(visibleNow(m2.visible, true)).includes(spec));
+  if (required2.length) return required2.every((m2) => {
+    if (m2 === moments[0] && viewText)
+      return spec.covered.test(visibleNow(viewText)) && (!!p?.size && TIGHT_SCALES.has(p.size) || foreground.test(viewText) || sharedGesture(visibleNow(m2.visible)));
+    if (m2 !== moments[0] && m2 === moments.at(-1) && p?.landing)
+      return spec.covered.test(visibleNow(landingText)) && TIGHT_SCALES.has(cropScale(p.landing.crop) ?? "");
+    return marks.some((g) => g.momentIds?.includes(m2.id) && TIGHT_SCALES.has(g.framing?.size ?? "") && spec.covered.test(visibleNow(g.picture ?? "")));
+  });
   if (p?.cutRole === "insert") {
     const explicit = [viewText, evidenceText2, landingText].filter(Boolean).join(" ");
     return !explicit || spec.covered.test(explicit);
   }
   if (p?.size && TIGHT_SCALES.has(p.size)) {
-    if (view?.subjectType && ["object", "detail"].includes(view.subjectType) && spec.covered.test(viewText)) return true;
     if (spec.covered.test(viewText)) return true;
     if (!viewText && spec.covered.test(evidenceText2)) return true;
   }
   const tightGuideCovers = marks.some((g) => {
-    if (g.referenceUse === "pose") return false;
     const gSize = g.framing?.size;
     if (!gSize || !TIGHT_SCALES.has(gSize)) return false;
     const text8 = [g.picture, g.imageDirection?.evidence].filter(Boolean).join(" ");
     if (!spec.covered.test(text8)) return false;
     const linked = (card.moments ?? []).filter((m2) => g.momentIds?.includes(m2.id));
-    if (linked.some((m2) => m2.requiresRead && !m2.readWindow)) return false;
+    if (linked.some((m2) => requiredRead(m2) && !m2.readWindow)) return false;
     return true;
   });
   if (tightGuideCovers) return true;
@@ -103121,11 +103267,10 @@ function insertDetailAdvice(card, isV2 = false) {
     ...(card.moments ?? []).flatMap((m2) => [m2.visible, m2.actionCue?.response, m2.actionCue?.consequence]),
     ...(card.visual?.guideFrames ?? []).map((g) => g.imageDirection?.evidence),
     ...Array.isArray(card.visual?.props) ? card.visual.props : []
-  ].filter((v) => typeof v === "string" && v.trim().length > 0).join(" ");
+  ].filter((v) => typeof v === "string" && v.trim().length > 0).map((v) => visibleNow(v, true)).join(" ");
   if (!searchPool) return [];
   const missing = [];
-  for (const spec of NARRATIVE_DETAILS) {
-    if (!spec.detect.test(searchPool)) continue;
+  for (const spec of detailsIn(searchPool)) {
     if (detailCoveredByFraming(card, spec)) continue;
     missing.push(spec.label);
   }
@@ -103197,7 +103342,7 @@ function sizeIntentFindings(card) {
       const hintRank = SCALE_RANK[hint.size];
       const landingSize = cropScale(p.landing?.crop);
       const closeRank = end && Object.hasOwn(SCALE_RANK, end) ? SCALE_RANK[end] : landingSize && Object.hasOwn(SCALE_RANK, landingSize) ? SCALE_RANK[landingSize] : void 0;
-      const bridgedByEnd = closeRank !== void 0 && Math.abs(closeRank - hintRank) <= 1 && p.cameraWork?.technique !== "camera.static";
+      const bridgedByEnd = !requiredRead(card.moments?.[0]) && closeRank !== void 0 && Math.abs(closeRank - hintRank) <= 1 && p.cameraWork?.technique !== "camera.static";
       if (Math.abs(actualRank - hintRank) >= 2 && !bridgedByEnd) {
         const dir = actualRank < hintRank ? "wider" : "closer";
         findings.push({
@@ -103209,10 +103354,11 @@ function sizeIntentFindings(card) {
   }
   return findings;
 }
-var SCALE_RANK, WIDE_SCALES, TIGHT_SCALES, stripQuotes, fear, loss, face, rules, excludedCue, hurt, shy, discovery, pursuit, spatialCue, pureSpatialCue, advisoryRules, laterCue, gesture, expression, sharedPlane, simultaneous, separateDistances, farCue, openingScale, scaleContrast, EMOTION_POLES, NEGATED_SHIFT, PIVOT_REVERSAL, NARRATIVE_DETAILS;
+var SCALE_RANK, WIDE_SCALES, TIGHT_SCALES, fear, loss, face, rules, excludedCue, hurt, shy, discovery, pursuit, spatialCue, pureSpatialCue, advisoryRules, laterCue, gesture, expression, sharedPlane, simultaneous, separateDistances, farCue, comparisons, cueComparisons, openingScale, scaleContrast, EMOTION_POLES, NEGATED_SHIFT, PIVOT_REVERSAL;
 var init_shot_size = __esm({
   "src/shot-size.ts"() {
     "use strict";
+    init_frame_evidence();
     SCALE_RANK = {
       els: 0,
       ls: 1,
@@ -103227,7 +103373,6 @@ var init_shot_size = __esm({
     };
     WIDE_SCALES = /* @__PURE__ */ new Set(["els", "ls", "ws", "fs", "mfs"]);
     TIGHT_SCALES = /* @__PURE__ */ new Set(["cu", "choker", "ecu"]);
-    stripQuotes = (s2) => s2.replace(/"[^"\n]*"|“[^”\n]*”|「[^」\n]*」|『[^』\n]*』|'[^'\n]*'/gu, " ");
     fear = /공포|두려|불안|긴장|불길|무서|초조|\b(fear(?:ful|ing|s)?|afraid|dread|terror|terrified|uneasy|unease|anxiety|anxious|suspense|tension|panic\w*)\b/i;
     loss = /슬픔|슬프|상실|고립|고독|외로|외롭|쓸쓸|절망|소외|연민|\b(grief|griev\w*|sad\w*|loss|lonel\w*|isolat\w*|despair|compassion)\b/i;
     face = /얼굴|표정|눈물|눈빛|시선|입술|미소|\b(face|expression|gaze|eyes|tears?|lips?|smile)\b/i;
@@ -103441,6 +103586,54 @@ var init_shot_size = __esm({
     simultaneous = /동시에|함께|한꺼번에|한 화면|같이|\b(both|together|simultaneously|at once|while)\b/i;
     separateDistances = /전경.{0,40}배경|앞쪽.{0,40}뒤쪽|서로 다른 거리|\b(foreground.{0,60}background|different distances)\b/i;
     farCue = /배경|뒤편|뒤에서|멀리|\b(background|behind|far away)\b/i;
+    comparisons = [
+      [fear, "ws", "Can the viewer spot danger before the character?", "cu", "Does recognition on the face reveal the danger first?"],
+      [loss, "ws", "Is the absence readable in the surrounding space?", "mcu", "Do the shoulders or expression carry the loss?"],
+      [shy, "ms", "Do the two gestures have to be compared?", "mcu", "Does one person hesitate before responding?"],
+      [discovery, "cu", "Does a reaction change what we know?", "ws", "Is the discovery a change in the space?"],
+      [/친밀|신뢰|사랑|\b(?:trust|love|intimacy)\b/i, "ms", "Does the distance between two people change?", "cu", "Is one fleeting look decisive?"],
+      [/호기심|궁금|의아|tò mò|\bcurio(?:us|sity)\b/i, "cu", "Which detail becomes legible?", "ms", "Would isolating it hide its owner or cause?"],
+      [/기쁨|코미디|해방|환희|웃음|통쾌|\b(?:joy|comedy|freedom|triumph)\b/i, "fs", "Is the result of a movement the payoff?", "cu", "Is the delayed facial response the payoff?"],
+      [/경외|압도|무력|\b(?:awe|powerless)\b/i, "els", "Can the viewer compare a person with the expanse?", "cu", "Should the audience see the reaction before the scale?"],
+      [/위압|분노|대립|\b(?:pressure|anger|angry|conflict)\b/i, "mfs", "Does one person force the other to retreat?", "cu", "Is the threat a change in expression?"],
+      [/걱정|조바심|철렁|서늘|경계심|초조|lo lắng|hồi hộp|\b(?:worry|worried|uneasy)\b/i, "ws", "Does seeing the source of risk before the actor build suspense?", "mcu", "Would a guarded posture make the risk felt before it is seen?"],
+      [/안도|안심|홀가분|thở phào|nhẹ người|\b(?:relief|relieved)\b/i, "mcu", "Does a breath or a release of the shoulders carry the relief?", "ws", "Do we need to see that the way out is clear?"],
+      [/안쓰럽|안쓰러|애틋|마음이 쓰|눈시울|고맙|따뜻|thương|\b(?:tenderness|gratitude)\b/i, "ms", "Is the caring gesture meaningful only with its recipient in view?", "cu", "Is the private response what matters?"],
+      [hurt, "mcu", "Is the hurt visible in a held breath or averted gaze?", "ms", "Does including the other person explain the reaction?"],
+      [/bất ngờ|뜻밖|깜짝/i, "cu", "Does surprise register first in the face?", "ws", "Should we see the unexpected event before the reaction?"]
+    ];
+    cueComparisons = [
+      [footCue, "fs", "Must the audience see the stance and landing together?", "cu", "Is the point of contact itself the reveal?"],
+      [
+        /전경|배경|너머|어깨 너머|뒤편|\b(?:foreground|background|over .{1,32}shoulder|behind|across the room)\b|phía sau/i,
+        "ws",
+        "Do we need to compare the near and far subjects?",
+        "ms",
+        "Can a nearer view keep the other subject legible and delay the reveal?"
+      ],
+      [
+        /손짓|건네|붙잡|포옹|끌어안|bàn tay|cổ tay|nắm tay|\b(?:reaches|passes|offers|embraces|hugs|hands over)\b/i,
+        "ms",
+        "Should we see the giver and receiver together?",
+        "cu",
+        "Would a small change at contact explain the response?"
+      ],
+      [
+        /시선|고개|눈을|바라보|눈시울|nhìn|ánh mắt|mỉm cười|\b(?:glances?|looks?|blinks?|stares?|nods?|chin|eyebrows?)\b/i,
+        "mcu",
+        "Would a change of gaze or posture carry the beat?",
+        "ms",
+        "Should the viewer see what draws the gaze?"
+      ],
+      [
+        /물러|한 발|달려|돌아선|뛰어|bước|quay đi|\b(?:steps?|runs?|walks?|turns away|backs away|stands up)\b/i,
+        "fs",
+        "Do the feet or distance travelled carry the change?",
+        "ms",
+        "Can the upper body show the decision before the step?"
+      ],
+      [faceCue, "cu", "Which small change in expression would be lost at a distance?", "mcu", "Does the posture change the meaning of the expression?"]
+    ];
     openingScale = (marks, card) => marks?.find((g) => isComposition(card ?? {}, g) && (g.cameraAnchor === "start" || g.triggers?.includes("opening")))?.framing?.size;
     scaleContrast = /거대|괴수|거인|절벽|초고층|발밑|수백\s*미터|까마득|\b(giant|coloss\w*|kaiju|titan|towering|cliff|skyscraper|abyss|dwarfed|hundreds?\s+of\s+meters?)\b/i;
     EMOTION_POLES = [
@@ -103450,30 +103643,6 @@ var init_shot_size = __esm({
     ];
     NEGATED_SHIFT = /\b(never|no|not|without)\s+(?:comes?|arrives?|turns?|shifts?|becomes?|happens?)\b|오지\s*않|바뀌지\s*않|변하지\s*않/iu;
     PIVOT_REVERSAL = /반전|급변|전환|무너지|얼어붙|\b(turns?\s+(?:into|to)|shifts?\s+(?:into|to)|gives?\s+way\s+to|breaks?\s+into|snaps?\s+into)\b/iu;
-    NARRATIVE_DETAILS = [
-      { label: "bracelet", detect: /팔찌|\bbracelets?\b/i, covered: /팔찌|\bbracelets?\b/i },
-      { label: "wrist", detect: /손목|\bwrists?\b/i, covered: /손목|팔찌|\b(wrists?|bracelets?)\b/i },
-      { label: "ring/necklace", detect: /반지|목걸이|\b(rings?|necklaces?|pendants?)\b/i, covered: /반지|목걸이|\b(rings?|necklaces?|pendants?)\b/i },
-      {
-        label: "hand/fingers",
-        detect: /손가락|손끝|손등|손바닥|두\s*손|한\s*손|손을|손이|손에|손의|손으로|\b(fingertips?|fingers?|palms?|knuckles?|hands?)\b/i,
-        covered: /손가락|손끝|손등|손바닥|손목|손|\b(fingertips?|fingers?|palms?|knuckles?|hands?|wrists?)\b/i
-      },
-      { label: "lips", detect: /입술|\blips?\b/i, covered: /입술|입가|\b(lips?|mouth)\b/i },
-      { label: "tears/eyes", detect: /눈물|동공|눈가|\b(tears?|pupils?)\b/i, covered: /눈물|동공|눈가|눈빛|눈|\b(tears?|pupils?|eyes?)\b/i },
-      { label: "note/letter", detect: /쪽지|메모|편지|\b(notes?|letters?|envelopes?)\b/i, covered: /쪽지|메모|편지|\b(notes?|letters?|envelopes?)\b/i },
-      {
-        label: "phone/screen",
-        detect: /휴대폰\s*화면|스마트폰\s*화면|핸드폰\s*화면|문자\s*화면|\b(phone\s*screen|text\s*message|screen\s*display)\b/i,
-        covered: /화면|휴대폰|스마트폰|핸드폰|문자|\b(screen|phone|message|display)\b/i
-      },
-      { label: "key", detect: /열쇠|\bkeys?\b/i, covered: /열쇠|\bkeys?\b/i },
-      {
-        label: "wristwatch/clock",
-        detect: /손목시계|시계\s*바늘|초침|\b(wristwatches?|pocket\s*watches?|second\s*hand|clock\s*face)\b/i,
-        covered: /시계|초침|\b(watches?|clocks?|second\s*hand)\b/i
-      }
-    ];
   }
 });
 
@@ -105238,8 +105407,8 @@ function assetCoverage(board, dir, shotIds, decoded) {
       ...active2.map(([, id8]) => id8),
       ...(v.propUsage ?? []).filter((u) => u.visible !== false).map((u) => u.propId)
     ]);
-    const hidden = (id8) => v.propUsage?.some((u) => u.propId === id8 && u.visible === false);
-    const matches = (kind2, ids2) => props.some((p) => ids2.includes(p.id) && linked.includes(p.id) && !hidden(p.id) && p.kind === kind2);
+    const hidden2 = (id8) => v.propUsage?.some((u) => u.propId === id8 && u.visible === false);
+    const matches = (kind2, ids2) => props.some((p) => ids2.includes(p.id) && linked.includes(p.id) && !hidden2(p.id) && p.kind === kind2);
     const detected = cues(words2.join("\n"));
     for (const kind2 of detected) {
       if (current2 && strings([v.assetReview?.excluded?.[kind2]]).length) continue;
@@ -105252,7 +105421,7 @@ function assetCoverage(board, dir, shotIds, decoded) {
     }
     for (const [actor3, id8] of active2) {
       if (!props.some((p) => p.id === id8 && p.kind === "costume" && p.wearerId === actor3)) issues.push("bind costume " + id8 + " to " + actor3);
-      if (hidden(id8) || marks.some((m2) => m2.visibleSubjects?.includes(actor3) && !m2.visibleSubjects.includes(id8)))
+      if (hidden2(id8) || marks.some((m2) => m2.visibleSubjects?.includes(actor3) && !m2.visibleSubjects.includes(id8)))
         issues.push("show " + id8 + " with " + actor3 + " or explicitly change visual.worn");
     }
     const registeredPictures2 = /* @__PURE__ */ new Set();
@@ -105264,7 +105433,7 @@ function assetCoverage(board, dir, shotIds, decoded) {
       }
       if (props.filter((item2) => item2.id === id8).length !== 1) issues.push("ambiguous prop " + id8);
       if (!linked.includes(id8)) issues.push("add " + id8 + " to visual.props");
-      if (hidden(id8) && !seen.includes(id8) && !staged.includes(id8)) continue;
+      if (hidden2(id8) && !seen.includes(id8) && !staged.includes(id8)) continue;
       if (marks.length && marks.every((m2) => m2.visibleSubjects) && !seen.includes(id8)) issues.push("place " + id8 + " in the visible guide");
       if (p.kind === "costume" && (!p.wearerId || !people.has(p.wearerId))) issues.push("set registered wearerId on " + id8);
       if (p.kind === "costume" && p.wearerId && cast.includes(p.wearerId) && worn.get(p.wearerId) !== id8 && !Object.hasOwn(v.worn ?? {}, p.wearerId)) issues.push("identify the outfit worn by " + p.wearerId + " in visual.worn");
@@ -105493,10 +105662,10 @@ function compareOutfit(frame2, observations, view) {
   const front = ["front", "three_quarter_front"];
   const sameSide = view.viewpoint !== "unknown" && (view.viewpoint === frame2.viewpoint || front.includes(view.viewpoint) && front.includes(frame2.viewpoint));
   const samePose = view.viewpoint === frame2.viewpoint && sameSide && view.posture === frame2.posture && view.posture !== "unknown";
-  const hidden = new Set(view.occlusions.flatMap((name2) => HIDDEN_BY[name2] ?? []));
+  const hidden2 = new Set(view.occlusions.flatMap((name2) => HIDDEN_BY[name2] ?? []));
   const mismatches = [], manual = [];
   for (const { aspect: aspect3, state: state3 } of observations) {
-    const uncertain = state3 === "not_visible" ? "hidden" : state3 === "match" && hidden.has(aspect3) ? "occluded" : !sameSide ? "other_view" : view.perspective !== "normal" ? "perspective" : isSilhouette(aspect3) && !samePose ? "other_pose" : void 0;
+    const uncertain = state3 === "not_visible" ? "hidden" : state3 === "match" && hidden2.has(aspect3) ? "occluded" : !sameSide ? "other_view" : view.perspective !== "normal" ? "perspective" : isSilhouette(aspect3) && !samePose ? "other_pose" : void 0;
     if (state3 === "mismatch" && (!uncertain || aspect3 === "layers")) mismatches.push(aspect3);
     else if (uncertain) manual.push(`outfit_${uncertain}:${aspect3}`);
   }
@@ -106800,10 +106969,10 @@ function evaluateCharacterProportion(channelDir, imagePath, meta, obs) {
   const skippedMetrics = [];
   const confidence = metrics?.confidence ?? obs.confidence ?? 0;
   const method = metrics?.method ?? "none";
-  const makeEval = (status, comparisons2, finalReasons) => {
-    const failed2 = comparisons2.filter((c) => !c.withinTolerance);
+  const makeEval = (status, comparisons3, finalReasons) => {
+    const failed2 = comparisons3.filter((c) => !c.withinTolerance);
     const primary = failed2.find((c) => c.metric === "headHeightToBodyHeight") ?? [...failed2].sort((a, b) => Math.abs(b.deviationRatio) - Math.abs(a.deviationRatio))[0];
-    const usedRefId = primary?.referenceId ?? comparisons2[0]?.referenceId ?? selected.reference?.id ?? null;
+    const usedRefId = primary?.referenceId ?? comparisons3[0]?.referenceId ?? selected.reference?.id ?? null;
     const usedRefObj = baseline.references.find((r5) => r5.id === usedRefId) ?? selected.reference;
     return {
       ...baseResult,
@@ -106816,7 +106985,7 @@ function evaluateCharacterProportion(channelDir, imagePath, meta, obs) {
       referenceSha256: usedRefObj?.sha256 ?? null,
       confidence: r3(confidence),
       method,
-      comparisons: comparisons2,
+      comparisons: comparisons3,
       skippedMetrics,
       reasons: [...new Set(finalReasons)],
       ...primary && status === "fail" ? {
@@ -106860,7 +107029,7 @@ function evaluateCharacterProportion(channelDir, imagePath, meta, obs) {
     reasons.push(`low_confidence:${r2(confidence)}<${tolerances.minConfidence}`);
     return makeEval("manual_review", [], reasons);
   }
-  const comparisons = [];
+  const comparisons2 = [];
   const fullBodyEligibleFraming = obs.framing === "full_body" || obs.framing === "outfit_preview";
   if (fullBodyEligibleFraming) {
     if (occlusions.includes("feet_or_legs") || occlusions.includes("torso")) {
@@ -106879,7 +107048,7 @@ function evaluateCharacterProportion(channelDir, imagePath, meta, obs) {
       reasons.push(`viewpoint_mismatch_no_${obs.viewpoint}_full_body_baseline`);
       return makeEval("manual_review", [], reasons);
     }
-    comparisons.push(
+    comparisons2.push(
       compareMetric(
         "headHeightToBodyHeight",
         fullRef,
@@ -106899,7 +107068,7 @@ function evaluateCharacterProportion(channelDir, imagePath, meta, obs) {
   } else if (!shoulderRef || shoulderRef.measurements.headWidthToShoulderWidth === void 0) {
     skippedMetrics.push({ metric: "headWidthToShoulderWidth", reason: `viewpoint_mismatch_no_${obs.viewpoint}_shoulder_baseline` });
   } else {
-    comparisons.push(
+    comparisons2.push(
       compareMetric(
         "headWidthToShoulderWidth",
         shoulderRef,
@@ -106916,7 +107085,7 @@ function evaluateCharacterProportion(channelDir, imagePath, meta, obs) {
     } else if (!torsoRef || torsoRef.measurements.headHeightToTorsoHeight === void 0) {
       skippedMetrics.push({ metric: "headHeightToTorsoHeight", reason: `viewpoint_mismatch_no_${obs.viewpoint}_torso_baseline` });
     } else {
-      comparisons.push(
+      comparisons2.push(
         compareMetric(
           "headHeightToTorsoHeight",
           torsoRef,
@@ -106927,17 +107096,17 @@ function evaluateCharacterProportion(channelDir, imagePath, meta, obs) {
       );
     }
   }
-  if (!comparisons.length) {
+  if (!comparisons2.length) {
     reasons.push("no_comparable_visible_metric");
     for (const skip of skippedMetrics) reasons.push(`${skip.metric}:${skip.reason}`);
     return makeEval("manual_review", [], reasons);
   }
-  const failed = comparisons.filter((c) => !c.withinTolerance);
+  const failed = comparisons2.filter((c) => !c.withinTolerance);
   if (failed.length) {
     reasons.push(...failed.map((c) => `${c.metric}:${c.direction}(${c.deviationPercent > 0 ? "+" : ""}${c.deviationPercent}%)`));
-    return makeEval("fail", comparisons, reasons);
+    return makeEval("fail", comparisons2, reasons);
   }
-  return makeEval("pass", comparisons, []);
+  return makeEval("pass", comparisons2, []);
 }
 function reviewReceiptPath(scopeRoot, imageSha256) {
   return path28.join(path28.resolve(scopeRoot), PROPORTION_REVIEWS_DIR, `${imageSha256}.json`);
@@ -108174,7 +108343,7 @@ function markDirection(card, mark) {
   }));
   return { row: row2, held };
 }
-function imageActing(card, mark, cast, drawn, hidden, warnings) {
+function imageActing(card, mark, cast, drawn, hidden2, warnings) {
   const { row: row2, held } = markDirection(card, mark);
   const warn = (code2, what) => warnings.push({ level: "warn", where: card.id ?? "shot", code: code2, what: code2 + ": " + what });
   const values = /* @__PURE__ */ new Map();
@@ -108202,7 +108371,7 @@ function imageActing(card, mark, cast, drawn, hidden, warnings) {
   const detail = first && load8("../../skills/storyboard/references/shot-view.js").detailOnly(card);
   const visibleFaces = drawn.filter((id8) => {
     const regions = row2?.visibleRegions?.filter((r5) => r5.actor === id8) ?? [];
-    if (hidden.includes(id8) || detail || first && (view?.viewerId === id8 || view?.mode === "rear" && id8 === (view.subjectId ?? drawn[0]))) return false;
+    if (hidden2.includes(id8) || detail || first && (view?.viewerId === id8 || view?.mode === "rear" && id8 === (view.subjectId ?? drawn[0]))) return false;
     if (regions.some((r5) => ["face", "eyes", "mouth"].includes(r5.part))) return true;
     const input2 = card.visual?.characterInputs?.find((p) => p.character === id8);
     if (input2?.visibility && input2.visibility !== "face_visible") return false;
@@ -108322,7 +108491,7 @@ function extractMoments(scene, card, beatMap, legacyPhase) {
   if (Array.isArray(card.moments) && card.moments.length) {
     return card.moments.map((m2, idx) => {
       const beat3 = m2.beatKey ? beatMap.get(m2.beatKey) : void 0;
-      const guide = nonPoseGuideFor(m2.id) ?? (idx === 0 ? marks.find((g) => isComposition(card, g) && (g.cameraAnchor === "start" || Array.isArray(g.triggers) && g.triggers.includes("opening"))) : void 0) ?? (idx === card.moments.length - 1 ? marks.find((g) => isComposition(card, g) && g.cameraAnchor === "end") : void 0);
+      const guide = m2.referenceUse === "pose" ? void 0 : nonPoseGuideFor(m2.id) ?? (idx === 0 ? marks.find((g) => isComposition(card, g) && !g.momentIds?.length && (g.cameraAnchor === "start" || Array.isArray(g.triggers) && g.triggers.includes("opening"))) : void 0) ?? (idx === card.moments.length - 1 ? marks.find((g) => isComposition(card, g) && !g.momentIds?.length && g.cameraAnchor === "end") : void 0);
       const framingSize2 = asScale(guide?.framing?.size);
       const subjectId = trimText2(guide?.framing?.subjectId);
       return {
@@ -108334,14 +108503,16 @@ function extractMoments(scene, card, beatMap, legacyPhase) {
         ...asScale(m2.cameraSize) ? { cameraSize: asScale(m2.cameraSize) } : {},
         ...trimText2(m2.actionCue?.response) ? { response: trimText2(m2.actionCue?.response) } : {},
         ...trimText2(m2.actionCue?.consequence) ? { consequence: trimText2(m2.actionCue?.consequence) } : {},
-        ...guide && (framingSize2 || subjectId || guide.picture) ? {
+        ...guide && (framingSize2 || subjectId || guide.picture || guide.imageDirection?.evidence) ? {
           compositionFraming: {
             ...framingSize2 ? { size: framingSize2 } : {},
+            ...guide.imageDirection?.evidence ? { evidence: guide.imageDirection.evidence } : {},
             ...subjectId ? { subjectId } : {},
             ...trimText2(guide.picture) ? { picture: trimText2(guide.picture) } : {}
           }
         } : {},
-        requiresRead: Boolean(m2.requiresRead)
+        requiresRead: requiredRead(m2),
+        ...m2.readWindow ? { readWindow: m2.readWindow } : {}
       };
     });
   }
@@ -108474,6 +108645,28 @@ function indexCycleMaps(cycleGroups) {
   }
   return { cycleByShot, stepsByShot };
 }
+function buildSequenceDirectingContext(board, scene, cards, cycleGroups = []) {
+  const momentsMod = load9("../../skills/storyboard/references/shot-moments.js");
+  const sceneDirMod = load9("../../skills/storyboard/references/scene-direction.js");
+  const isV2 = momentsMod.composed(board);
+  const format = normalizeTargetFormat(board);
+  const { cycleByShot, stepsByShot } = indexCycleMaps(cycleGroups);
+  const resolvedScene = typeof sceneDirMod.resolve === "function" ? sceneDirMod.resolve(scene, cards) : void 0;
+  const actionKind = trimText2(scene?.videoDirection?.actionKind);
+  const stagedAction = scene?.videoDirection?.stagedAction;
+  const shots = cards.map(
+    (card, index2) => buildShotDirectingContext(board, scene, card, index2, resolvedScene?.shots?.[index2], cycleByShot, stepsByShot)
+  );
+  return {
+    format,
+    isV2,
+    ...scene?.no !== void 0 ? { sceneNo: scene.no } : {},
+    ...stagedAction !== void 0 ? { stagedAction } : {},
+    ...actionKind ? { actionKind } : {},
+    cycleGroups,
+    shots
+  };
+}
 function sceneShotKeys(ctx, cards) {
   const byCard = new Map(ctx.shots.map((s2) => [s2.card, s2]));
   const labels = /* @__PURE__ */ new Map();
@@ -108552,6 +108745,7 @@ var load9, CYCLE_STEPS, CYCLE_TURN_STEPS, VALID_SCALES, asScale, trimText2;
 var init_directing_context = __esm({
   "src/directing-context.ts"() {
     "use strict";
+    init_frame_evidence();
     init_shot_size();
     init_viewer_intent();
     load9 = createRequire18(import.meta.url);
@@ -108565,9 +108759,10 @@ var init_directing_context = __esm({
 
 // src/directing-resolver.ts
 function classifyMomentNeeds(shot2, m2) {
-  const text8 = [m2.visible, m2.response, m2.consequence].filter(Boolean).join(" ");
+  const text8 = visibleNow(m2.visible, true);
+  const response3 = visibleNow(m2.response ?? "", true);
   const needs = /* @__PURE__ */ new Set();
-  if (shot2.cutRole === "insert") return ["detail"];
+  if (shot2.cutRole === "insert") needs.add("detail");
   const physical = shot2.actionKind !== "stillness" && !shot2.cutRole;
   const interval2 = !m2.phase && physicalInterval(shot2.actionKind, m2.visible);
   const exchange = m2.phase === "start" || m2.phase === "change" || interval2;
@@ -108580,19 +108775,11 @@ function classifyMomentNeeds(shot2, m2) {
       else if (shot2.actionKind === "sustained") needs.add("sustained_action");
       else if (!["solo", "ensemble"].includes(shot2.actionKind ?? "")) needs.add("contact");
     }
-  } else if (m2.phase === "reaction") {
-    const hasBody = BODY_CONSEQUENCE_RE.test(text8);
-    const hasFace = FACIAL_RESPONSE_RE.test(text8);
-    if (hasBody) needs.add("body_consequence");
-    if (hasFace) needs.add("facial_response");
-    if (!hasBody && !hasFace) {
-      needs.add(shot2.cutRole === "reaction" ? "facial_response" : "body_consequence");
-    }
   } else {
-    if (shot2.cutRole === "reaction" || FACIAL_RESPONSE_RE.test(text8)) needs.add("facial_response");
-    if (BODY_CONSEQUENCE_RE.test(text8) && shot2.actionEvidence !== "unknown") needs.add("body_consequence");
+    if (FACIAL_RESPONSE_RE.test(text8) || faceCue.test(text8) || faceCue.test(response3)) needs.add("facial_response");
+    if (shot2.cutRole !== "insert" && shot2.actionEvidence !== "unknown" && BODY_CONSEQUENCE_RE.test(text8.replace(/\b(?:tears?|drops?) (?:falls?|drops?)\b/gi, ""))) needs.add("body_consequence");
   }
-  if (DETAIL_CUE_RE.test(text8)) needs.add("detail");
+  if (DETAIL_CUE_RE.test(text8) || detailsIn(text8).length || hasHand(text8) || footCue.test(text8)) needs.add("detail");
   if (scaleContrast.test(text8)) needs.add("scale_reference");
   return [...needs];
 }
@@ -108609,7 +108796,14 @@ function evaluateMoment(shot2, m2, idx, total) {
   if (!needs.length && !m2.requiresRead) return { momentId: m2.momentId, needs, status: "unknown" };
   if (!needs.length) needs.push("visible_cue");
   const scale = effectiveScaleAtMoment(shot2, m2, idx, total);
+  const cue = visibleNow(m2.visible, true);
+  const soleMove = total === 1 && !isStatic(shot2.camera.cameraTechnique) && !!shot2.closingSize;
+  const review2 = (message) => ({ momentId: m2.momentId, needs, status: "unknown", review: message });
   if (!scale) {
+    if (!shot2.openingSize && isStatic(shot2.camera.cameraTechnique) && !m2.phase)
+      return { momentId: m2.momentId, needs, status: "unknown" };
+    if (m2.requiresRead && needs.every((n) => n === "facial_response") && shot2.openingSize && shot2.closingSize && [shot2.openingSize, shot2.closingSize].every((s2) => FACIAL_READABLE_SCALES.has(s2)))
+      return review2("Confirm the face stays in view through this interval or give the moment its own cameraSize.");
     const decisive = m2.requiresRead || m2.phase === "change" || needs.includes("footwork") || !m2.phase && physicalInterval(shot2.actionKind, m2.visible);
     return {
       momentId: m2.momentId,
@@ -108619,20 +108813,44 @@ function evaluateMoment(shot2, m2, idx, total) {
     };
   }
   const notes = [];
+  const reviews = [];
   const wantsPhysical = needs.includes("spatial_relation") || needs.includes("body_consequence") || needs.includes("support");
   const wantsFace = needs.includes("facial_response");
   const wantsScale = needs.includes("scale_reference");
+  const opening = idx === 0 ? shot2.card.visual?.camera?.view : void 0;
+  if (m2.requiresRead) {
+    const landing = idx > 0 && idx === total - 1 ? shot2.card.shot?.landing : void 0;
+    const guide = m2.compositionFraming;
+    const view = opening ?? landing ?? (guide?.evidence ? { subject: guide.subjectId, crop: guide.evidence } : void 0);
+    const check3 = checkRead(cue, view, WIDE_SCALES2.has(scale), TIGHT_SCALES2.has(scale));
+    if (check3.conflict) {
+      if (soleMove) reviews.push(check3.conflict + " Identify when the moving frame reaches the detail.");
+      else notes.push(check3.conflict);
+    }
+    if (check3.review) reviews.push(check3.review);
+    const window2 = m2.readWindow;
+    if (window2 && TIGHT_SCALES2.has(scale)) {
+      const overlap2 = shot2.moments.find((other, j) => {
+        if (j >= idx || !other.requiresRead || !other.readWindow || other.readWindow.end <= window2.start || other.readWindow.start >= window2.end) return false;
+        const earlier = effectiveScaleAtMoment(shot2, other, j, total);
+        return earlier && TIGHT_SCALES2.has(earlier) && faceCue.test(visibleNow(other.visible, true)) !== faceCue.test(cue) && (needs.includes("detail") || detailsIn(visibleNow(other.visible, true)).length);
+      });
+      if (overlap2) reviews.push("Show how this cue shares the frame with " + overlap2.momentId + " during their overlapping read windows.");
+    }
+  }
   if (needs.includes("footwork") && !["els", "ls", "ws", "fs"].includes(scale)) {
     notes.push(`${m2.momentId} requires footwork but ${scale} crops the feet. Frame the support and travel or isolate the detail in an insert.`);
   } else if (wantsPhysical && (TIGHT_SCALES2.has(scale) || scale === "mcu")) {
     notes.push(`${m2.momentId} needs ${needs.join("/")} but is framed tightly (${scale}).`);
   }
-  if (needs.includes("detail") && WIDE_SCALES2.has(scale) && shot2.cutRole === "insert") {
+  if (needs.includes("detail") && WIDE_SCALES2.has(scale) && shot2.cutRole === "insert" && !foreground.test(cue + " " + (opening?.crop ?? ""))) {
     notes.push(`${m2.momentId} is a detail insert in ${scale}. Verify the detail fills enough of the frame.`);
   }
   if (wantsFace && WIDE_SCALES2.has(scale)) {
     const laterTightLanding = idx < total - 1 && Boolean(shot2.closingSize && FACIAL_READABLE_SCALES.has(shot2.closingSize));
-    if (m2.requiresRead || !laterTightLanding && (isStatic(shot2.camera.cameraTechnique) || idx === total - 1)) {
+    if (m2.requiresRead && (scale === "mfs" && sharedGesture(cue) || soleMove && FACIAL_READABLE_SCALES.has(shot2.closingSize))) {
+      reviews.push("Verify the expression at delivery size during its read window. Name the other visible cue or the arrival of the close view.");
+    } else if (m2.requiresRead || !laterTightLanding && (isStatic(shot2.camera.cameraTechnique) || idx === total - 1)) {
       notes.push(`${m2.momentId} needs facial_response but is wide (${scale}) when the expression must read.`);
     }
   }
@@ -108642,6 +108860,7 @@ function evaluateMoment(shot2, m2, idx, total) {
   if (notes.length) {
     return { momentId: m2.momentId, needs, status: "conflict", note: notes.join(" ") };
   }
+  if (reviews.length) return review2(reviews.join(" "));
   return { momentId: m2.momentId, needs, status: "supported" };
 }
 function commandsTravel(reason) {
@@ -108660,7 +108879,7 @@ function alignmentFindings(shot2, physical) {
   const findings = [];
   const flag2 = (code2, message) => findings.push({ code: code2, level: "warn", scope: "shot", shotId: shot2.shotId, consequential: true, message });
   const camera = shot2.camera;
-  const cue = [shot2.info, shot2.moments[0]?.visible].filter(Boolean).join(" ");
+  const cue = [shot2.moments[0]?.visible, shot2.info].map((s2) => visibleNow(s2 ?? "")).join(" ");
   const focus = camera.focusTarget ?? "";
   const face2 = !physical && shot2.cutRole !== "insert" && FACE_CUE.test(cue) && !HIDDEN.test(cue);
   if (face2 && (["overhead", "ground"].includes(camera.angle) || camera.viewMode === "rear")) {
@@ -108696,7 +108915,8 @@ function evaluateShot(ctx, shot2) {
     info: shot2.info,
     openingCue: first?.visible,
     actionKind: shot2.actionKind,
-    phase: first?.phase
+    phase: first?.phase,
+    ...!opening ? { alternatives: compareOpeningSizes(shot2.feel, first?.visible || shot2.info) } : {}
   };
   const landing = shot2.closingSize || shot2.closingSubject ? { ...shot2.closingSubject ? { subject: shot2.closingSubject } : {}, ...shot2.closingSize ? { size: shot2.closingSize } : {} } : void 0;
   if (!shot2.photographic || shot2.stage === "intent_only") {
@@ -108772,11 +108992,22 @@ function evaluateShot(ctx, shot2) {
       });
     }
   }
-  for (const req of moments) {
+  for (const [index2, req] of moments.entries()) {
+    if (req.review) {
+      findings.push({
+        code: "moment_coverage_review",
+        level: "warn",
+        scope: "moment",
+        shotId: shot2.shotId,
+        momentId: req.momentId,
+        consequential: true,
+        message: req.review
+      });
+    }
     if (req.note) {
       findings.push({
         code: "moment_coverage_conflict",
-        level: "warn",
+        level: shot2.moments[index2].requiresRead ? "bad" : "warn",
         scope: "moment",
         shotId: shot2.shotId,
         momentId: req.momentId,
@@ -109050,6 +109281,7 @@ var WIDE_SCALES2, MEDIUM_OR_WIDER, TIGHT_SCALES2, FACIAL_READABLE_SCALES, HORIZO
 var init_directing_resolver = __esm({
   "src/directing-resolver.ts"() {
     "use strict";
+    init_frame_evidence();
     init_shot_size();
     init_directing_context();
     init_viewer_intent();
@@ -109059,7 +109291,7 @@ var init_directing_resolver = __esm({
     FACIAL_READABLE_SCALES = /* @__PURE__ */ new Set(["mcu", "cu", "choker", "ecu"]);
     HORIZONTAL_PAN_TECHNIQUES = /* @__PURE__ */ new Set(["camera.pan-left", "camera.pan-right", "camera.whip-pan"]);
     BODY_CONSEQUENCE_RE = /무릎|쓰러|넘어|밀려|날아|구르|바닥|벽에|균형|휘청|미끄러|주저앉|\b(kneels?|drops?\s+to|falls?|staggers?|skids?|flies?\s+back|slams?\s+into|loses?\s+balance|hits?\s+the\s+(?:floor|ground|wall)|crashes?)\b/i;
-    FACIAL_RESPONSE_RE = /표정|눈빛|눈동자|눈물|얼굴|공포|경악|충격|질려|올려다보|미소|활짝 웃|입술|굳는다|떨린다|\b(face|expression|eyes?|gaze|tears?|lips?|smil(?:es?|ed|ing)|grin(?:s|ned|ning)?|terrified|horror|shock\w*|looks?\s+up|wide[- ]eyed|flinches?|grimaces?)\b/i;
+    FACIAL_RESPONSE_RE = /표정|눈빛|눈동자|눈물|얼굴|공포|경악|충격|질려|올려다보|미소|활짝 웃|입술|\b(face|expression|eyes?|gaze|tears?|lips?|smil(?:es?|ed|ing)|grin(?:s|ned|ning)?|terrified|horror|shock\w*|looks?\s+up|wide[- ]eyed|flinches?|grimaces?)\b/i;
     DETAIL_CUE_RE = /팔찌|손목|반지|목걸이|쪽지|메모|편지|열쇠|초침|방아쇠|칼날|휴대폰\s*화면|\b(bracelets?|wrists?|rings?|necklaces?|notes?|letters?|keys?|triggers?|blades?|second\s*hand|phone\s*screen)\b/i;
     FOOTWORK_RE = /발차기|디딤발|발뒤꿈치|발끝|발을\s*(?:딛|구르)|\b(?:kicks?|kicking|footwork|boots?|heels?|feet|toes?|planted foot|supporting foot)\b/i;
     WITHHELD_GEOGRAPHY_RE = /어둠|암흑|숨어|잠입|은신|화면\s*밖|손전등|안개|\b(darkness|hidden|stealth|infiltrat\w*|off[- ]screen|flashlight|unseen|ambush)\b/i;
@@ -109298,11 +109530,13 @@ function requireRevisedDirection(card, prompt) {
   if (missingShotDirections(card, prompt).length)
     throw new Error("shot_prompt_stale: include the current action and closing state of " + card.id + " in the revised draft.");
 }
-function checkContinuousPrompt(prompt, script) {
+function checkContinuousPrompt(prompt, script, compilerFrame) {
+  const director = reference("../../skills/storyboard/references/scene-direction.js");
+  if (compilerFrame) prompt = director.continuityText(prompt, compilerFrame);
   const prose2 = promptSpans(prompt, script).map((part) => part.quoted ? "\uFFFC" : part.text).join("");
   if (shotComposition().timedPictureDirection(prose2))
     throw new Error("moment_clock: describe the reference pictures in order without time offsets.");
-  if (reference("../../skills/storyboard/references/scene-direction.js").cutsWithinMove(prose2, true))
+  if (director.cutsWithinMove(prose2, true))
     throw new Error("shot_setup_change: a single camera run cannot instruct the video model to cut to another shot.");
   checkSpeechInstructions(prose2, script);
 }
@@ -109471,7 +109705,13 @@ function bindShotDraft(board, card, prior, before) {
     card.videoPromptBasis = basis;
   }
 }
-function checkShotRun(board, sceneNo, shotId, timings) {
+function requiredFrameIssue(board, scene, card) {
+  if (!card.moments?.some(requiredRead) || !shotComposition().composed(board)) return;
+  const ctx = buildSequenceDirectingContext(board, scene, [card]);
+  const guide = resolveSequenceDirecting(ctx).shots[ctx.shots[0].shotId];
+  return guide.findings.find((f3) => f3.code === "moment_coverage_conflict" && f3.level === "bad");
+}
+function checkShotRun(board, sceneNo, shotId, timings, historicalFlow = false) {
   const load36 = nodeModule4.createRequire(import.meta.url);
   load36("../../skills/storyboard/references/shot-video.js").assertVersion(board);
   if (!shotComposition().composed(board)) return;
@@ -109487,7 +109727,9 @@ function checkShotRun(board, sceneNo, shotId, timings) {
   if (blocking) throw new Error(blocking.what);
   for (const [index2, card] of cards.entries()) {
     if (!card.moments || shotId && card.id !== shotId) continue;
-    const problem = contract3.shotBoundaryFinding(board, card, index2) || contract3.shotSpeakerFinding(board, card, index2);
+    const frame2 = !historicalFlow && requiredFrameIssue(board, scene, card);
+    if (frame2) throw new Error(frame2.code + ": " + frame2.shotId + "/" + frame2.momentId + " " + frame2.message);
+    const problem = contract3.shotBoundaryFinding(board, card, index2, false, historicalFlow) || contract3.shotSpeakerFinding(board, card, index2);
     if (problem) throw new Error(problem.what);
   }
 }
@@ -109707,6 +109949,7 @@ var reference, shotComposition, id4, momentIdsSchema, frameSize, frameWords, pic
 var init_shot_composition = __esm({
   "src/shot-composition.ts"() {
     "use strict";
+    init_frame_evidence();
     init_action_spec();
     init_shot_size();
     init_viewer_intent();
@@ -110578,7 +110821,7 @@ function reviewPacket(episode, board, sceneNo, confineRoot, shotId, context3) {
         if (finding2.consequential) {
           if (isV2 && (finding2.code === "shot_static_travel" || finding2.code === "moment_framing_mismatch")) directionProblems.push(`${finding2.code}: ${id8} ${finding2.message}`);
           const moment = finding2.code === "moment_coverage_conflict" && finding2.momentId ? card.moments?.find((m2) => m2.id === finding2.momentId) : void 0;
-          const reqRead = moment?.requiresRead || moment?.pictureNeed === "required" && moment.readWindow;
+          const reqRead = requiredRead(moment);
           unresolvedConflicts.push({
             code: finding2.code,
             shotId: id8,
@@ -110875,7 +111118,11 @@ function recordObservation(episode, board, sceneNo, expectedRevision, input2, bo
 }
 function assertConsequentialConflictsReviewed(packet, review2, recorded) {
   const conflicts = packet.unresolvedConflicts ?? [];
-  if (!conflicts.length) return;
+  if (!conflicts.length) {
+    if (!recorded && review2.assessments.some((row2) => row2.conflictResolutions?.length))
+      throw new Error("camera_review_conflict_invalid: no current conflicts to resolve.");
+    return;
+  }
   for (const conflict of conflicts) {
     if (conflict.code === "staged_ensemble_repeat") {
       throw new Error(`camera_review_conflict_unresolved: ${conflict.shotId} ${conflict.message} Revise the staging or document an intentional visual callback in the shot direction before approval.`);
@@ -110905,7 +111152,7 @@ function assertConsequentialConflictsReviewed(packet, review2, recorded) {
       );
     }
     const row2 = rows2[0];
-    const resolutions2 = (row2.conflictResolutions ?? []).filter((r5) => !(recorded && r5.code === "camera_emotion_regression" && !codeSet.has(r5.code)));
+    const resolutions2 = (row2.conflictResolutions ?? []).filter((r5) => !recorded || codeSet.has(key(r5)));
     const seenCodes = /* @__PURE__ */ new Set();
     for (const res2 of resolutions2) {
       if (!codeSet.has(key(res2)) || seenCodes.has(key(res2))) {
@@ -111146,6 +111393,7 @@ var load11, text3, conflictResolution, assessment, cameraAssessment, pictureEvid
 var init_scene_camera_review = __esm({
   "src/scene-camera-review.ts"() {
     "use strict";
+    init_frame_evidence();
     init_msr_opening();
     init_directing_context();
     init_directing_resolver();
@@ -123396,7 +123644,7 @@ function promptHolder(before, after, sceneNo, part) {
   const holder = part && part !== "A" ? scene.parts?.[part.charCodeAt(0) - 66] : scene;
   return { scene, cards, holder, prior: holder && "from" in holder ? previous?.parts?.find((p) => p.from === holder.from) : previous };
 }
-function bindScenePrompt(scene, cards, plan, prompt, legacyPace = false, localized = false) {
+function bindScenePrompt(scene, cards, plan, prompt, legacyPace = false, localized = false, compilerFrame) {
   if (plan.issue) throw new Error(plan.issue);
   const residual = cards.length === 1 ? actionResidual(scene, cards[0].id) : void 0;
   if (residual && prompt === residual) prompt = scriptedDraft(residual, cards[0]);
@@ -123405,7 +123653,7 @@ function bindScenePrompt(scene, cards, plan, prompt, legacyPace = false, localiz
   const bound = sceneVideoDirectionSchema.shape.prompt.unwrap().parse(bindDraftCamera(draft, plan.shots));
   assertCameraPrompt(scene, cards, bound, plan.part, localized);
   if (cards.length === 1 && cards[0].moments?.length)
-    checkContinuousPrompt(bound, (cards[0].narration ?? []).map((line2) => line2.tts ?? ""));
+    checkContinuousPrompt(bound, (cards[0].narration ?? []).map((line2) => line2.tts ?? ""), compilerFrame);
   return bound;
 }
 function readStoryboard(args) {
@@ -127530,8 +127778,8 @@ function buildShotImageRequest(args, win) {
       where: args.id,
       what: "opening_translation_required: videoDesign.before is not English; preserve its physical state in the English shot_image prompt."
     });
-  const hidden = [...measured.hidden ?? [], ...first ? (set?.figures ?? []).filter((f3) => f3.outside || f3.behind || f3.obscured || Number(f3.turn) >= 115).map((f3) => f3.id) : []];
-  const { direction: direction2, expressions } = args.frame === "start" ? imageActing(shot2, mark, [...cast, ...seen], [...drawn, ...drawnSeen], hidden, warnings) : { direction: {}, expressions: {} };
+  const hidden2 = [...measured.hidden ?? [], ...first ? (set?.figures ?? []).filter((f3) => f3.outside || f3.behind || f3.obscured || Number(f3.turn) >= 115).map((f3) => f3.id) : []];
+  const { direction: direction2, expressions } = args.frame === "start" ? imageActing(shot2, mark, [...cast, ...seen], [...drawn, ...drawnSeen], hidden2, warnings) : { direction: {}, expressions: {} };
   const instant = loadFromHere2(join21(REFERENCES_DIR, "assemble-bg-prompt.js")).imageOptions(shot2, mark, direction2.focus, measured.lensMm ?? (first ? set?.camera.lensMm : void 0));
   const shotStart = shotOwned && first;
   const evidence2 = direction2.evidence ? "Make this visible now: " + direction2.evidence : "";
@@ -146131,7 +146379,7 @@ function depthSlot(prompt, script, blockers) {
     return prose2;
   }).join("").trimEnd();
 }
-function previewPrompt(card, scene, template, plan, inputs2, turns, blockers, localBlocking = false, legacy = false, replayTiming = false, previousPrompt = false, replay = false, previousDepth = false) {
+function previewPrompt(card, scene, template, plan, inputs2, turns, blockers, localBlocking = false, legacy = false, replayTiming = false, previousPrompt = false, replay = false, previousDepth = false, previousFraming = false) {
   const residual = previousPrompt || replay ? void 0 : actionResidual(scene, card.id);
   const reader = undeclared(card);
   let embedded;
@@ -146140,6 +146388,7 @@ function previewPrompt(card, scene, template, plan, inputs2, turns, blockers, lo
     return null;
   }
   let prompt = template;
+  let compilerFrame;
   const script = turns.map((t2) => t2.words);
   try {
     if (!plan) throw new Error("camera_plan_unverified");
@@ -146168,7 +146417,11 @@ function previewPrompt(card, scene, template, plan, inputs2, turns, blockers, lo
         prompt = depthSlot(prompt, script, blockers);
       for (const part of parts) {
         if (!previousDepth && part.kind === "depth" && blockers.has("shot_depth_conflict")) continue;
-        if (!previousDepth && part.kind === "depth" || !prompt.includes(part.text)) prompt += "\n" + part.text;
+        if (!previousFraming && part.kind === "framing" && part.text !== card.timeline?.framing && /^(?:Tight )?close-up of (?:one part of )?the subject[,.]/i.test(part.text))
+          compilerFrame = part.text;
+        if (!previousDepth && part.kind === "depth" || !prompt.includes(part.text)) {
+          prompt += "\n" + part.text;
+        }
       }
       const performance3 = residual ? [] : [notes.blocking, ...!card.moments?.length ? [notes.action] : [], ...notes.beats, notes.sound, card.sound?.diegetic];
       const extra = [...performance3, rows2.soundPerspective && attributeWords("soundPerspective", rows2.soundPerspective)];
@@ -146179,7 +146432,7 @@ function previewPrompt(card, scene, template, plan, inputs2, turns, blockers, lo
       const optics = [depthWords, focusWords].filter((words2) => words2 && !template.includes(words2)).join(" ");
       if (optics) prompt += "\n" + optics;
     }
-    prompt = bindScenePrompt(scene, [reader], plan, prompt, legacy, !previousPrompt);
+    prompt = bindScenePrompt(scene, [reader], plan, prompt, legacy, !previousPrompt, compilerFrame);
   } catch (e2) {
     blockers.add(code(e2, "prompt_camera_unverified"));
   }
@@ -146195,7 +146448,7 @@ function previewPrompt(card, scene, template, plan, inputs2, turns, blockers, lo
         prompt += "\n" + states;
       }
       checkOrderedStates(card, prompt, replayTiming);
-      checkContinuousPrompt(prompt, script);
+      checkContinuousPrompt(prompt, script, compilerFrame);
     } catch (e2) {
       blockers.add(code(e2, "prompt_moments_unverified"));
     }
@@ -146240,7 +146493,7 @@ function previewPrompt(card, scene, template, plan, inputs2, turns, blockers, lo
   const rendered = nodes.map((n) => n.kind === "mention" ? n.label : n.text).join("");
   if (card.moments?.length) {
     try {
-      checkContinuousPrompt(rendered, script);
+      checkContinuousPrompt(rendered, script, compilerFrame);
       checkOrderedStates(card, rendered, replayTiming);
     } catch (e2) {
       blockers.add(code(e2, "prompt_moments_unverified"));
@@ -146272,6 +146525,7 @@ function prepareFlow(args, localBlocking = false, legacy = false, replayTiming =
   const video2 = load30("../../skills/storyboard/references/shot-video.js");
   const { suppliedFootage } = load30("../../skills/storyboard/references/render-routing.js");
   const shotBoard = video2.isShotVideo(board);
+  const historical = legacy || replay || replayTiming || previousPrompt || !!preloaded?.previousFraming;
   const previousDepth = previousPrompt || replay || !!preloaded?.previousDepth;
   const inputsFor = flowInputs(files3, board, localBlocking, previousCast, legacy, replay, preloaded?.previousAssets, previousDepth, preloaded?.binding);
   const snapshot2 = files3.optional(join31(files3.base, ".work/model-settings.json"));
@@ -146327,12 +146581,13 @@ function prepareFlow(args, localBlocking = false, legacy = false, replayTiming =
         const shots = originals.map((c) => {
           const issues = /* @__PURE__ */ new Set();
           checkMedia(c, scene, issues);
+          if (!historical && requiredFrameIssue(board, scene, c)) issues.add("moment_coverage_conflict");
           const turns2 = turnsFor(c, scene, issues, previousPrompt);
           const sources2 = inputsFor(c, scene, shotBoard, turns2.map((t2) => t2.speaker ?? ""), issues);
           checkVoiceInputs(sources2.inputs, issues);
           const camera = plans.find((p) => p.sceneNo === scene.no && p.part === c.id);
           if (!legacy && shotBoard && staleShotPrompt(board, scene.no, c.id)) issues.add("shot_prompt_stale");
-          const prompt2 = shotBoard ? previewPrompt(c, scene, c.videoDirection?.prompt ?? "", camera, sources2.inputs, turns2, issues, localBlocking, legacy, replayTiming, previousPrompt, replay, previousDepth) : null;
+          const prompt2 = shotBoard ? previewPrompt(c, scene, c.videoDirection?.prompt ?? "", camera, sources2.inputs, turns2, issues, localBlocking, legacy, replayTiming, previousPrompt, replay, previousDepth, historical) : null;
           let length3 = null;
           try {
             length3 = timing2(c, scene, story?.language, edit2.find((e2) => cards[e2.card] === c)?.handle, true, issues);
@@ -146372,7 +146627,7 @@ function prepareFlow(args, localBlocking = false, legacy = false, replayTiming =
       if (story?.shotVideoVersion === 2) {
         try {
           const validation = length2?.source === "empty" && length2.pilot?.seconds ? { ...board, SCENES: cards.map((c) => c === card ? { ...c, duration: length2.pilot.seconds } : c) } : board;
-          checkShotRun(validation, scene.no, card.id);
+          checkShotRun(validation, scene.no, card.id, void 0, historical);
         } catch (e2) {
           const issue3 = code(e2, "shot_run_invalid");
           if (!replayTiming || issue3 !== "action_cue_timed") blockers.add(issue3);
@@ -146385,7 +146640,7 @@ function prepareFlow(args, localBlocking = false, legacy = false, replayTiming =
         for (const m2 of card.moments ?? []) if (m2.pictureNeed === "required" && !inputs2.some((i2) => i2.role === "guide" && i2.source && !i2.problem && Array.isArray(i2.detail?.momentIds) && i2.detail.momentIds.includes(m2.id)))
           blockers.add("action_delivery_missing");
       }
-      const prompt = previewPrompt(card, owner, direction2?.prompt ?? "", plan, inputs2, turns, blockers, localBlocking, legacy, replayTiming, previousPrompt, replay, previousDepth);
+      const prompt = previewPrompt(card, owner, direction2?.prompt ?? "", plan, inputs2, turns, blockers, localBlocking, legacy, replayTiming, previousPrompt, replay, previousDepth, historical);
       if (prompt && heights.length > 1) {
         const text8 = "Scale reference: " + heights.map((h2) => h2.id + " " + h2.cm + " cm").join(", ") + ". Let perspective shift naturally with lunges, closing distance and posture.";
         prompt.nodes.push({ kind: "text", text: "\n" + text8 });
@@ -146982,7 +147237,7 @@ function readSavedFlowModel(files3) {
   const snap = files3.optional(path46.join(files3.base, ".work/model-settings.json"));
   return parse4(snap?.config);
 }
-function manifest(input2, binding, state3, replay, skipEligibility = !!replay, previousAssets = !!replay, previousDepth = previousAssets || !!replay, forcedDefaultModel, snapshot2) {
+function manifest(input2, binding, state3, replay, skipEligibility = !!replay, previousAssets = !!replay, previousDepth = previousAssets || !!replay, forcedDefaultModel, snapshot2, previousFraming = false) {
   const legacy = replay === "legacy";
   const { episode, sceneNo, part, mode, resolution: resolution3, seconds: seconds2 } = input2;
   const previous = !!replay && replay !== "preI2v";
@@ -146997,7 +147252,7 @@ function manifest(input2, binding, state3, replay, skipEligibility = !!replay, p
     previous && replay !== "previousPrompt" && replay !== "registrationOnly",
     previous,
     !!replay,
-    { ...loaded2, previousAssets, previousDepth, files: files3, binding },
+    { ...loaded2, previousAssets, previousDepth, files: files3, binding, previousFraming: skipEligibility && (previousFraming || previousDepth || previousAssets) },
     true
   );
   const images = /* @__PURE__ */ new Map();
@@ -147417,9 +147672,13 @@ var resultKey = (plan) => routingHash({ prompt: plan.prompt, items: plan.items.m
 function recoverPlan(source4, binding, state3, expected) {
   const current2 = manifest(source4, binding, state3, void 0, true);
   if (current2.manifest === expected) return current2;
+  const oldFraming = manifest(source4, binding, state3, void 0, true, false, false, void 0, void 0, true);
+  if (oldFraming.manifest === expected) return oldFraming;
   if (!source4.model) {
     const omni3 = manifest(source4, binding, state3, void 0, true, false, false, FLOW_EDITOR_MODEL);
     if (omni3.manifest === expected) return omni3;
+    const oldOmni = manifest(source4, binding, state3, void 0, true, false, false, FLOW_EDITOR_MODEL, void 0, true);
+    if (oldOmni.manifest === expected) return oldOmni;
   }
   const previousDepth = manifest(source4, binding, state3, void 0, true, false, true);
   if (previousDepth.manifest === expected) return previousDepth;
@@ -147693,6 +147952,7 @@ async function runBatch(input2, drive, root, file3) {
         "pilot_edit_unsupported",
         "shot_take_handle",
         "shot_framing_conflict",
+        "moment_coverage_conflict",
         "shot_depth_conflict"
       ].includes(code2))) {
         check2(entry3.mode === "frames" || entry3.compositionGuide, "batch_consent");
@@ -159820,7 +160080,7 @@ async function inspectBackgroundMotion(file3, check3) {
     if ((x2 || y) && fixed.change(first, x2, y) < 1e-4)
       return inconclusive("Ambiguous landmark. Pick a distinctive corner with texture in both directions.");
   }
-  const landmark = [], foreground = [], background = [];
+  const landmark = [], foreground2 = [], background = [];
   for (let i2 = 1; i2 < samples2; i2++) {
     let search2 = function(range, step) {
       const x0 = dx, y0 = dy;
@@ -159841,12 +160101,12 @@ async function inspectBackgroundMotion(file3, check3) {
     search2(0.75, 0.25);
     if (error2 > 0.1) return inconclusive("Unstable landmark. Check for a cut, camera change or occlusion.");
     landmark.push(error2);
-    foreground.push(subject2.change(frame2, dx, dy));
+    foreground2.push(subject2.change(frame2, dx, dy));
     background.push(people.change(frame2, dx, dy));
   }
   const changes = {
     landmark: rounded(quantile(landmark, 0.9)),
-    foreground: rounded(quantile(foreground, 0.75)),
+    foreground: rounded(quantile(foreground2, 0.75)),
     background: rounded(quantile(background, 0.9)),
     backgroundPeak: rounded(Math.max(...background))
   };
@@ -164620,10 +164880,10 @@ async function loadChannelUploads(channelIds, auth2, videosPerChannel) {
       const uploads = str6(
         item2.contentDetails?.relatedPlaylists?.uploads
       );
-      const hidden = stats.hiddenSubscriberCount === true || stats.hiddenSubscriberCount === "true";
+      const hidden2 = stats.hiddenSubscriberCount === true || stats.hiddenSubscriberCount === "true";
       byChannel.set(channelId, {
         title: str6(snippet.title),
-        subscriberCount: hidden ? null : Number(stats.subscriberCount ?? 0),
+        subscriberCount: hidden2 ? null : Number(stats.subscriberCount ?? 0),
         uploads: []
       });
       if (uploads) playlistByChannel.set(channelId, uploads);

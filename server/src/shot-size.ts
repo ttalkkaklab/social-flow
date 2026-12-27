@@ -1,3 +1,4 @@
+import { atHip, detailsIn, faceCue, footCue, hasHand, foreground, requiredRead, sharedGesture, stripQuotes, visibleNow, type DetailSpec } from './frame-evidence.js';
 import type { Scene, Shot } from './storyboard.js';
 
 type Plan = NonNullable<Shot['shot']>;
@@ -24,8 +25,6 @@ const SCALE_RANK: Record<string, number> = {
 };
 const WIDE_SCALES = new Set(['els', 'ls', 'ws', 'fs', 'mfs']);
 const TIGHT_SCALES = new Set(['cu', 'choker', 'ecu']);
-
-const stripQuotes = (s: string) => s.replace(/"[^"\n]*"|“[^”\n]*”|「[^」\n]*」|『[^』\n]*』|'[^'\n]*'/gu, ' ');
 
 // The author reads the full scene in any language. These conservative defaults cover
 // missing opening decisions only. Never infer the opening from the last picture.
@@ -61,9 +60,11 @@ export function sizeFromIntent(plan:Plan, opening = ''):Choice|undefined {
   // when the information line describes a change later in the same camera run.
   const cue = opening || plan.info;
   if ([plan.feel,plan.info,cue].some(s=>excludedCue.test(stripQuotes(s)))) return;
-  const relevant = rules.filter(rule=>rule.intent.test(plan.feel!));
-  const specified = relevant.filter(rule=>rule.cue.test(plan.info!));
-  const matches = (specified.length ? specified : relevant).filter(rule=>rule.cue.test(cue));
+  const start = visibleNow(cue);
+  if (!start || sharedGesture(start) || (faceCue.test(start) && atHip(start))) return;
+  const relevant = rules.filter(rule=>rule.intent.test(stripQuotes(plan.feel!)));
+  const specified = relevant.filter(rule=>rule.cue.test(visibleNow(plan.info!)));
+  const matches = (specified.length ? specified : relevant).filter(rule=>rule.cue.test(start));
   if (!matches.length || matches.some(m=>m.size!==matches[0].size)) return;
   const {size,why} = matches[0];
   return {size,why};
@@ -293,17 +294,95 @@ export function directingFromIntent(plan: Plan | undefined, opening = ''): Direc
   return hint;
 }
 
+// A feeling alone can narrow the questions to ask, but cannot tell us
+// which subject carries the beat. These comparisons never choose a size.
+type Comparison = [RegExp, Scale, string, Scale, string];
+const comparisons: Comparison[] = [
+  [fear,'ws','Can the viewer spot danger before the character?', 'cu','Does recognition on the face reveal the danger first?'],
+  [loss,'ws','Is the absence readable in the surrounding space?', 'mcu','Do the shoulders or expression carry the loss?'],
+  [shy,'ms','Do the two gestures have to be compared?', 'mcu','Does one person hesitate before responding?'],
+  [discovery,'cu','Does a reaction change what we know?', 'ws','Is the discovery a change in the space?'],
+  [/친밀|신뢰|사랑|\b(?:trust|love|intimacy)\b/i,'ms','Does the distance between two people change?', 'cu','Is one fleeting look decisive?'],
+  [/호기심|궁금|의아|tò mò|\bcurio(?:us|sity)\b/i,'cu','Which detail becomes legible?', 'ms','Would isolating it hide its owner or cause?'],
+  [/기쁨|코미디|해방|환희|웃음|통쾌|\b(?:joy|comedy|freedom|triumph)\b/i,'fs','Is the result of a movement the payoff?', 'cu','Is the delayed facial response the payoff?'],
+  [/경외|압도|무력|\b(?:awe|powerless)\b/i,'els','Can the viewer compare a person with the expanse?', 'cu','Should the audience see the reaction before the scale?'],
+  [/위압|분노|대립|\b(?:pressure|anger|angry|conflict)\b/i,'mfs','Does one person force the other to retreat?', 'cu','Is the threat a change in expression?'],
+  [/걱정|조바심|철렁|서늘|경계심|초조|lo lắng|hồi hộp|\b(?:worry|worried|uneasy)\b/i,'ws','Does seeing the source of risk before the actor build suspense?', 'mcu','Would a guarded posture make the risk felt before it is seen?'],
+  [/안도|안심|홀가분|thở phào|nhẹ người|\b(?:relief|relieved)\b/i,'mcu','Does a breath or a release of the shoulders carry the relief?', 'ws','Do we need to see that the way out is clear?'],
+  [/안쓰럽|안쓰러|애틋|마음이 쓰|눈시울|고맙|따뜻|thương|\b(?:tenderness|gratitude)\b/i,'ms','Is the caring gesture meaningful only with its recipient in view?', 'cu','Is the private response what matters?'],
+  [hurt,'mcu','Is the hurt visible in a held breath or averted gaze?', 'ms','Does including the other person explain the reaction?'],
+  [/bất ngờ|뜻밖|깜짝/i,'cu','Does surprise register first in the face?', 'ws','Should we see the unexpected event before the reaction?'],
+];
+
+// An author can describe a feeling in a sentence with no emotion label.
+// Ask about the visible trade-off without guessing a sentiment or changing
+// an approval. These comparisons never feed automatic sizing.
+const cueComparisons: Comparison[] = [
+  [footCue,'fs','Must the audience see the stance and landing together?', 'cu','Is the point of contact itself the reveal?'],
+  [/전경|배경|너머|어깨 너머|뒤편|\b(?:foreground|background|over .{1,32}shoulder|behind|across the room)\b|phía sau/i,
+    'ws','Do we need to compare the near and far subjects?', 'ms','Can a nearer view keep the other subject legible and delay the reveal?'],
+  [/손짓|건네|붙잡|포옹|끌어안|bàn tay|cổ tay|nắm tay|\b(?:reaches|passes|offers|embraces|hugs|hands over)\b/i,
+    'ms','Should we see the giver and receiver together?', 'cu','Would a small change at contact explain the response?'],
+  [/시선|고개|눈을|바라보|눈시울|nhìn|ánh mắt|mỉm cười|\b(?:glances?|looks?|blinks?|stares?|nods?|chin|eyebrows?)\b/i,
+    'mcu','Would a change of gaze or posture carry the beat?', 'ms','Should the viewer see what draws the gaze?'],
+  [/물러|한 발|달려|돌아선|뛰어|bước|quay đi|\b(?:steps?|runs?|walks?|turns away|backs away|stands up)\b/i,
+    'fs','Do the feet or distance travelled carry the change?', 'ms','Can the upper body show the decision before the step?'],
+  [faceCue,'cu','Which small change in expression would be lost at a distance?', 'mcu','Does the posture change the meaning of the expression?'],
+];
+
+function advisoryFeeling(feel:string) {
+  return stripQuotes(feel).replace(/경이/g,'경외').replace(/공감|\bempathy\b/gi,'연민')
+    .replace(/유머|\bhumou?r\b/gi,'코미디').replace(/놀람|\bsurprise\b/gi,'충격').replace(/압박/g,'위압')
+    .replace(/쾌감/g,'환희').replace(/설레는/g,'설렘');
+}
+
+export function compareOpeningSizes(feel?:string, opening=''):Choice[]|undefined {
+  if (!feel) return;
+  const intent = advisoryFeeling(feel);
+  const start = visibleNow(opening);
+  const match = (!excludedCue.test(intent) && comparisons.find(([pattern])=>pattern.test(intent))) ||
+    cueComparisons.find(([pattern])=>pattern.test(start));
+  if (match) return [{size:match[1],why:match[2]}, {size:match[3],why:match[4]}];
+  if (detailsIn(start).length || hasHand(start))
+    return [{size:'cu',why:'Does the audience have to read the detail itself?'},
+      {size:'ms',why:'Would losing the owner or surrounding action change its meaning?'}];
+}
+
 function openingHint(plan: Plan | undefined, opening = ''): DirectingHint | undefined {
   if (!plan?.feel || !plan.info) return;
-  const exact = sizeFromIntent(plan, opening);
-  const feelText = stripQuotes(plan.feel);
-  const infoText = stripQuotes(plan.info);
-  const cueText = stripQuotes(opening || plan.info);
-  if ([feelText, infoText, cueText].some(s => excludedCue.test(s))) return;
+  const start = visibleNow(opening || plan.info);
+  if (!start || excludedCue.test(stripQuotes(plan.feel))) return;
+  // These aliases expand advice only. They do not grant permission to
+  // assign a size automatically when an author has left it undecided.
+  const feelText = advisoryFeeling(plan.feel);
+  const gesturePair = sharedGesture(start);
+  const readsFace = faceCue.test(start);
+  const hand = hasHand(start);
+  const threat = /위협|위험|배경|뒤편|뒤에서|그림자|\b(?:threat|danger|behind|background|shadow|lurks?)\b/i.test(start);
+  const framing = (size:Scale,why:string):DirectingHint => ({
+    size,why,angleHint:'Keep a clear sightline to the evidence at its actual height.',
+    moveHint:'Hold until the cue reads. Reframe only on a new discovery.',
+  });
+  if (gesturePair || (readsFace && /총집|\bholster\b/i.test(start)))
+    return framing(atHip(start) ? 'mfs' : 'ms','Keep the expression and the hand visible together. Check their size at delivery resolution.');
+  if (fear.test(feelText) && readsFace && !threat && !hand)
+    return framing('cu','Read the expression first. A location alone does not establish a visible threat.');
+  if (fear.test(feelText) && !detailsIn(start).length && /너머|빈\s*(?:도로|거리|길)|멀리|지평선|\b(?:distant|empty road|horizon|across the street)\b/i.test(start) && !readsFace)
+    return framing('ws','Preserve the gap across which the subject or danger can first be seen.');
+  if (!readsFace && !foreground.test(start) &&
+      /호기심|설렘|긴장|불안|놀라|충격|\b(?:curiosity|curious|suspense|tension|anticipation|surprise)\b/i.test(feelText) &&
+      (hand || detailsIn(start).length) && !/초침|동공|손끝|\b(?:second hand|pupil|fingertip)\b/i.test(start))
+    return framing('cu','Isolate the decisive detail with its owner or point of contact. Keep its cause readable.');
+  if (/친밀|설렘|사랑|신뢰|공포|긴장|\b(?:intimacy|trust|love|fear|tension)\b/i.test(feelText) &&
+      /마주 앉|서로를|두 사람|\b(?:look at (?:each other|one another)|the pair|both people)\b/i.test(start) && !threat)
+    return framing('ms','Keep both reactions and the distance between the participants visible.');
+  const exact = sizeFromIntent({...plan,feel:feelText}, start);
   const base = advisoryRules.find(rule =>
     rule.intent.test(feelText) &&
-    (!rule.cue || rule.cue.test(infoText) || rule.cue.test(cueText)) &&
-    (!rule.excludeCue || (!rule.excludeCue.test(infoText) && !rule.excludeCue.test(cueText))),
+    (!rule.cue || rule.cue.test(start)) &&
+    (!rule.excludeCue || !rule.excludeCue.test(start)) &&
+    (rule.size!=='cu' || readsFace) &&
+    (rule.cue || readsFace || /어깨|숨|고개|\b(?:shoulders?|breath|head|looks? down|blush\w*)\b/i.test(start)),
   );
   if (exact) {
     const matched = base?.size === exact.size ? base : undefined;
@@ -353,6 +432,8 @@ export function cropScale(crop?: string): Scale | undefined {
   if (excluded >= 0) crop = clauses.slice(0,excluded).join(' ');
   const code = crop.toLowerCase().match(/\b(els|ls|ws|fs|mfs|ms|mcu|cu|choker|ecu)\b/)?.[1];
   if (code) return code as Scale;
+  if (/\bews\b/i.test(crop)) return 'els';
+  if (/\b(?:mls|medium[- ]long shot|mid[- ]thigh[- ]up)\b/i.test(crop)) return 'mfs';
   if (/\bextreme[- ]close[- ]?up\b/i.test(crop)) return 'ecu';
   if (/\b(?:tight|big)[- ]close[- ]?up\b/i.test(crop)) return 'choker';
   if (/\b(?:medium[- ]close[- ]?up|chest[- ]up)\b/i.test(crop)) return 'mcu';
@@ -395,13 +476,16 @@ export function physicalOpening(plan: Plan | undefined, opening: string, phase?:
 
 // Once the author fixes a view, changing the crop requires a coordinated view edit.
 export function applyIntentSize(plan:Plan, old:Shot|undefined, opening:string|undefined, guides:Guides, scene?:Scene, moments = old?.moments) {
+  const pinned = openingScale(guides, {moments});
   if (plan.autoSize && old?.shot && plan.size===old.shot.size && plan.why===old.shot.why) {
+    if (!pinned && plan.size && plan.feel===old.shot.feel && plan.info===old.shot.info &&
+        opening===old.moments?.[0]?.visible && moments?.[0]?.beatKey===old.moments?.[0]?.beatKey &&
+        plan.cutRole===old.shot.cutRole && !scene?.videoDirection?.actionKind) return;
     delete plan.size;
     delete plan.why;
   }
   delete plan.autoSize;
   if (plan.size || !plan.feel || !plan.info) return;
-  const pinned = openingScale(guides, {moments});
   const key = moments?.[0]?.beatKey ?? old?.pictureBeat;
   const phase = scene?.pictureBeats?.find(b => b.key === key)?.action?.phase;
   const choice = physicalOpening(plan, opening ?? '', phase, scene?.videoDirection?.actionKind) ?? sizeFromIntent(plan,opening);
@@ -476,32 +560,10 @@ export function emotionShiftAdvice(card: Shot, isV2 = false): string[] {
   return advice;
 }
 
-interface DetailSpec {
-  label: string;
-  detect: RegExp;
-  covered: RegExp;
-}
-// Use compound/word-safe patterns: avoid bare "손" (matches "손님") and bare "watch" (verb).
-const NARRATIVE_DETAILS: DetailSpec[] = [
-  { label: 'bracelet', detect: /팔찌|\bbracelets?\b/i, covered: /팔찌|\bbracelets?\b/i },
-  { label: 'wrist', detect: /손목|\bwrists?\b/i, covered: /손목|팔찌|\b(wrists?|bracelets?)\b/i },
-  { label: 'ring/necklace', detect: /반지|목걸이|\b(rings?|necklaces?|pendants?)\b/i, covered: /반지|목걸이|\b(rings?|necklaces?|pendants?)\b/i },
-  { label: 'hand/fingers', detect: /손가락|손끝|손등|손바닥|두\s*손|한\s*손|손을|손이|손에|손의|손으로|\b(fingertips?|fingers?|palms?|knuckles?|hands?)\b/i,
-    covered: /손가락|손끝|손등|손바닥|손목|손|\b(fingertips?|fingers?|palms?|knuckles?|hands?|wrists?)\b/i },
-  { label: 'lips', detect: /입술|\blips?\b/i, covered: /입술|입가|\b(lips?|mouth)\b/i },
-  { label: 'tears/eyes', detect: /눈물|동공|눈가|\b(tears?|pupils?)\b/i, covered: /눈물|동공|눈가|눈빛|눈|\b(tears?|pupils?|eyes?)\b/i },
-  { label: 'note/letter', detect: /쪽지|메모|편지|\b(notes?|letters?|envelopes?)\b/i, covered: /쪽지|메모|편지|\b(notes?|letters?|envelopes?)\b/i },
-  { label: 'phone/screen', detect: /휴대폰\s*화면|스마트폰\s*화면|핸드폰\s*화면|문자\s*화면|\b(phone\s*screen|text\s*message|screen\s*display)\b/i,
-    covered: /화면|휴대폰|스마트폰|핸드폰|문자|\b(screen|phone|message|display)\b/i },
-  { label: 'key', detect: /열쇠|\bkeys?\b/i, covered: /열쇠|\bkeys?\b/i },
-  { label: 'wristwatch/clock', detect: /손목시계|시계\s*바늘|초침|\b(wristwatches?|pocket\s*watches?|second\s*hand|clock\s*face)\b/i,
-    covered: /시계|초침|\b(watches?|clocks?|second\s*hand)\b/i },
-];
-
 function detailCoveredByFraming(card: Shot, spec: DetailSpec): boolean {
   const p = card.shot;
   const view = card.visual?.camera?.view as { subject?: string; crop?: string; subjectType?: string } | undefined;
-  const marks = card.visual?.guideFrames ?? [];
+  const marks = (card.visual?.guideFrames ?? []).filter(g=>isComposition(card,g));
   const viewText = [view?.subject, view?.crop].filter(Boolean).join(' ');
   const evidenceText = marks.map(g => [
     g.picture,
@@ -509,6 +571,19 @@ function detailCoveredByFraming(card: Shot, spec: DetailSpec): boolean {
   ].filter(Boolean).join(' ')).join(' ');
   const landingText = [p?.landing?.subject, p?.landing?.crop].filter(Boolean).join(' ');
 
+  // A close landing or a picture from a different moment cannot serve
+  // an earlier read. Check each occurrence, even for repeated props.
+  const moments = card.moments ?? [];
+  const required = moments.filter(m=>requiredRead(m) && detailsIn(visibleNow(m.visible,true)).includes(spec));
+  if (required.length) return required.every(m=>{
+    if (m===moments[0] && viewText)
+      return spec.covered.test(visibleNow(viewText)) && (!!p?.size && TIGHT_SCALES.has(p.size) ||
+        foreground.test(viewText) || sharedGesture(visibleNow(m.visible)));
+    if (m!==moments[0] && m===moments.at(-1) && p?.landing)
+      return spec.covered.test(visibleNow(landingText)) && TIGHT_SCALES.has(cropScale(p.landing.crop) ?? '');
+    return marks.some(g=>g.momentIds?.includes(m.id) && TIGHT_SCALES.has(g.framing?.size ?? '') &&
+      spec.covered.test(visibleNow(g.picture ?? '')));
+  });
   // Explicit insert role covers the detail when its view/evidence names that detail (or no competing subject is specified).
   if (p?.cutRole === 'insert') {
     const explicit = [viewText, evidenceText, landingText].filter(Boolean).join(' ');
@@ -516,19 +591,17 @@ function detailCoveredByFraming(card: Shot, spec: DetailSpec): boolean {
   }
   // A tight shot (cu/choker/ecu) covers the detail ONLY when the detail itself is framed in view/evidence (not e.g. lips ECU for a bracelet).
   if (p?.size && TIGHT_SCALES.has(p.size)) {
-    if (view?.subjectType && ['object', 'detail'].includes(view.subjectType) && spec.covered.test(viewText)) return true;
     if (spec.covered.test(viewText)) return true;
     if (!viewText && spec.covered.test(evidenceText)) return true;
   }
   // A tight guideFrame or landing covers the detail only when it explicitly names THAT detail tightly AND respects readable intervals.
   const tightGuideCovers = marks.some(g => {
-    if ((g as { referenceUse?: string }).referenceUse === 'pose') return false;
     const gSize = g.framing?.size;
     if (!gSize || !TIGHT_SCALES.has(gSize)) return false;
     const text = [g.picture, (g.imageDirection as { evidence?: string } | undefined)?.evidence].filter(Boolean).join(' ');
     if (!spec.covered.test(text)) return false;
     const linked = (card.moments ?? []).filter(m => g.momentIds?.includes(m.id));
-    if (linked.some(m => m.requiresRead && !m.readWindow)) return false;
+    if (linked.some(m => requiredRead(m) && !m.readWindow)) return false;
     return true;
   });
   if (tightGuideCovers) return true;
@@ -545,11 +618,10 @@ export function insertDetailAdvice(card: Shot, isV2 = false): string[] {
     ...(card.moments ?? []).flatMap(m => [m.visible, m.actionCue?.response, m.actionCue?.consequence]),
     ...(card.visual?.guideFrames ?? []).map(g => (g.imageDirection as { evidence?: string } | undefined)?.evidence),
     ...(Array.isArray(card.visual?.props) ? card.visual.props : []),
-  ].filter((v): v is string => typeof v === 'string' && v.trim().length > 0).join(' ');
+  ].filter((v): v is string => typeof v === 'string' && v.trim().length > 0).map(v=>visibleNow(v,true)).join(' ');
   if (!searchPool) return [];
   const missing: string[] = [];
-  for (const spec of NARRATIVE_DETAILS) {
-    if (!spec.detect.test(searchPool)) continue;
+  for (const spec of detailsIn(searchPool)) {
     if (detailCoveredByFraming(card, spec)) continue;
     missing.push(spec.label);
   }
@@ -639,7 +711,7 @@ export function sizeIntentFindings(card: Shot): IntentAlignmentFinding[] {
         : landingSize && Object.hasOwn(SCALE_RANK, landingSize)
           ? SCALE_RANK[landingSize]
           : undefined;
-      const bridgedByEnd = closeRank !== undefined && Math.abs(closeRank - hintRank) <= 1 && p.cameraWork?.technique !== 'camera.static';
+      const bridgedByEnd = !requiredRead(card.moments?.[0]) && closeRank !== undefined && Math.abs(closeRank - hintRank) <= 1 && p.cameraWork?.technique !== 'camera.static';
       if (Math.abs(actualRank - hintRank) >= 2 && !bridgedByEnd) {
         const dir = actualRank < hintRank ? 'wider' : 'closer';
         findings.push({

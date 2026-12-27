@@ -1177,7 +1177,7 @@ async function threeShotBatch(t) {
     entries.push({...scope,part,requestId:'flow-'+part,manifest:plan.manifest,maxCredits:12});
   }
   const batch={episode,action:'batch',spaceId,parallelSpaceIds:[spaceId+1],entries,rights:true,confirmDirect:true,confirmCharge:true,maxTotalCredits:36};
-  return {batch,call,drive,options};
+  return {batch,call,drive,options,board,shot,writeOnly};
 }
 
 test('a batch renders in two editors at once, uploads one picture at a time and keeps each request in its own editor',async t=>{
@@ -1705,4 +1705,34 @@ test('a renamed beat cannot spend an eleventh attempt while the tenth is still r
   assert.ok(limited.issues.includes('flow_attempt_limit'));
   const extended=await call('preflight',{checks:[scope],approvedAttemptLimit:20});
   assert.ok(!extended.issues.includes('flow_attempt_limit'));
+});
+
+test('an impossible required frame parks only its own entry in an independent batch',async t=>{
+  const {batch,call,drive,board,shot,writeOnly}=await threeShotBatch(t);
+  delete batch.parallelSpaceIds;
+  batch.entries.pop();
+  const visible='Her hands tighten.';
+  Object.assign(shot.moments[0],{visible,requiresRead:true,readWindow:{start:0.2,end:1}});
+  const scene=board.STRUCTURE.scenes[0];
+  scene.pictureBeats[0].opening=visible;
+  shot.visual.camera={view:{subject:'The boat',subjectType:'detail',mode:'front',crop:'Only the boat fills the screen.',reason:'Show the hull.'}};
+  shot.shot.directedFor=shot.shot.intentKey=intentKey(shot,scene);
+  Object.assign(shot,withMomentGuides(shot));
+  writeOnly();
+  const loaded=readBoard(join(batch.episode,'storyboard','scenes.js')).win;
+  const packet=cameraReviewPacket(batch.episode,loaded,1,undefined,'s0002');
+  recordSceneCameraReview(batch.episode,loaded,1,packet.revision,{
+    reviewer:'Independent QA',independent:true,verdict:'ready',
+    assessments:[{shotIds:['s0002'],observation:'The shore and boat are visible.',alternative:'Widen to the bay.',reason:'The shore establishes the route.'}],
+  },undefined,'s0002');
+  for(const entry of batch.entries) {
+    const plan=await call('diff',{...scope,part:entry.part});
+    if(entry.part==='s0001')assert.ok(plan.blockers.includes('moment_coverage_conflict'),plan.blockers.join(','));
+    else assert.deepEqual(plan.blockers,[]);
+    entry.manifest=plan.manifest;
+  }
+  const result=await flowSession({...batch,continueIndependent:true},drive);
+  assert.deepEqual(result.failed.map(f=>f.part),['s0001']);
+  assert.match(result.failed[0].reason,/moment_coverage_conflict/);
+  assert.deepEqual(result.pending.map(job=>job.requestId),['flow-s0002']);
 });

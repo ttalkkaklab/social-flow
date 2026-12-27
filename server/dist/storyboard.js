@@ -818,7 +818,7 @@ export function promptHolder(before, after, sceneNo, part) {
     const holder = part && part !== 'A' ? scene.parts?.[part.charCodeAt(0) - 66] : scene;
     return { scene, cards, holder, prior: holder && 'from' in holder ? previous?.parts?.find(p => p.from === holder.from) : previous };
 }
-export function bindScenePrompt(scene, cards, plan, prompt, legacyPace = false, localized = false) {
+export function bindScenePrompt(scene, cards, plan, prompt, legacyPace = false, localized = false, compilerFrame) {
     if (plan.issue)
         throw new Error(plan.issue);
     const residual = cards.length === 1 ? actionResidual(scene, cards[0].id) : undefined;
@@ -829,7 +829,7 @@ export function bindScenePrompt(scene, cards, plan, prompt, legacyPace = false, 
     const bound = sceneVideoDirectionSchema.shape.prompt.unwrap().parse(bindDraftCamera(draft, plan.shots));
     assertCameraPrompt(scene, cards, bound, plan.part, localized);
     if (cards.length === 1 && cards[0].moments?.length)
-        checkContinuousPrompt(bound, (cards[0].narration ?? []).map(line => line.tts ?? ''));
+        checkContinuousPrompt(bound, (cards[0].narration ?? []).map(line => line.tts ?? ''), compilerFrame);
     return bound;
 }
 /** Read plans and recorded evidence without claiming to have inspected media or validated reviews. */

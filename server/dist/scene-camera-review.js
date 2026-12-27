@@ -1,3 +1,4 @@
+import { requiredRead } from './frame-evidence.js';
 import { shotCameraWorkSchema } from './msr-opening.js';
 import { buildBoardDirectingContext, isPhotographicShot, readBoardCycleGroups, sceneShotKeys } from './directing-context.js';
 import { resolveSequenceDirecting } from './directing-resolver.js';
@@ -560,7 +561,7 @@ function reviewPacket(episode, board, sceneNo, confineRoot, shotId, context) {
                         ? card.moments?.find(m => m.id === finding.momentId) : undefined;
                     // A required picture with a timed read is still a commitment if the
                     // separate flag was omitted. An optional cutaway can be justified.
-                    const reqRead = moment?.requiresRead || moment?.pictureNeed === 'required' && moment.readWindow;
+                    const reqRead = requiredRead(moment);
                     unresolvedConflicts.push({
                         code: finding.code,
                         shotId: id,
@@ -834,8 +835,11 @@ export function recordObservation(episode, board, sceneNo, expectedRevision, inp
 const SUPERFICIAL_RESOLUTION_RE = /^(?:ok|okay|fine|good|valid|pass|approved?|intentional(?:\s+hold)?|keep(?:\s+as\s+is|\s+static|\s+hold)?|no\s+change(?:\s+needed)?|acceptable|confirmed|looks?\s+(?:good|fine|ok))\.?$/iu;
 function assertConsequentialConflictsReviewed(packet, review, recorded) {
     const conflicts = packet.unresolvedConflicts ?? [];
-    if (!conflicts.length)
+    if (!conflicts.length) {
+        if (!recorded && review.assessments.some(row => row.conflictResolutions?.length))
+            throw new Error('camera_review_conflict_invalid: no current conflicts to resolve.');
         return;
+    }
     for (const conflict of conflicts) {
         if (conflict.code === 'staged_ensemble_repeat') {
             throw new Error(`camera_review_conflict_unresolved: ${conflict.shotId} ${conflict.message} Revise the staging or document an intentional visual callback in the shot direction before approval.`);
@@ -861,8 +865,9 @@ function assertConsequentialConflictsReviewed(packet, review, recorded) {
             throw new Error(`camera_review_conflict_unresolved: ${shotId} has unresolved directing conflicts (${uniqueCodes.join(', ')}); review ${shotId} in its own single-shot assessment or record verdict "needs_changes".`);
         }
         const row = rows[0];
-        // Approval resets the comparison baseline. Its regression no longer appears on the next read.
-        const resolutions = (row.conflictResolutions ?? []).filter(r => !(recorded && r.code === 'camera_emotion_regression' && !codeSet.has(r.code)));
+        // A current receipt can predate the removal of a false positive.
+        // Never carry an obsolete resolution over to a new code or moment.
+        const resolutions = (row.conflictResolutions ?? []).filter(r => !recorded || codeSet.has(key(r)));
         const seenCodes = new Set();
         for (const res of resolutions) {
             if (!codeSet.has(key(res)) || seenCodes.has(key(res))) {

@@ -926,7 +926,7 @@ export function promptHolder(before:Board, after:Board, sceneNo:number, part?:st
   return {scene, cards, holder, prior:holder && 'from' in holder ? previous?.parts?.find(p => p.from === holder.from) : previous};
 }
 
-export function bindScenePrompt(scene:Scene, cards:Shot[], plan:CameraPart, prompt:string, legacyPace=false, localized=false) {
+export function bindScenePrompt(scene:Scene, cards:Shot[], plan:CameraPart, prompt:string, legacyPace=false, localized=false, compilerFrame?:string) {
   if (plan.issue) throw new Error(plan.issue);
   const residual=cards.length===1?actionResidual(scene,cards[0].id):undefined;
   if(residual&&prompt===residual)prompt=scriptedDraft(residual,cards[0]);
@@ -935,7 +935,7 @@ export function bindScenePrompt(scene:Scene, cards:Shot[], plan:CameraPart, prom
   const bound = sceneVideoDirectionSchema.shape.prompt.unwrap().parse(bindDraftCamera(draft,plan.shots));
   assertCameraPrompt(scene,cards,bound,plan.part,localized);
   if (cards.length === 1 && cards[0].moments?.length)
-    checkContinuousPrompt(bound,(cards[0].narration ?? []).map(line => line.tts ?? ''));
+    checkContinuousPrompt(bound,(cards[0].narration ?? []).map(line => line.tts ?? ''),compilerFrame);
   return bound;
 }
 

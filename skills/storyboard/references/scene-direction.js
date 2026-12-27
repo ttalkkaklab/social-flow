@@ -39,6 +39,52 @@
     const arrangement = {single:'single subject',two:'two-shot',three:'three-shot',group:'group shot'}[frame.arrangement];
     return [view, arrangement, frame.cutRole && frame.cutRole + ' shot'].filter(Boolean);
   }
+  // --no-person: the same ladder for a still with nobody in it (a vent box, a tunnel cutaway).
+  const SIZE_WORDS_OBJECT = {
+    els: "extreme long shot, the subject tiny in a wide view",
+    ls: "wide shot, the whole subject with room around it",
+    ws: "wide shot, the whole subject with room around it",
+    fs: "full shot, the whole subject edge to edge",
+    mfs: "medium full shot, most of the subject",
+    ms: "medium shot, the subject's upper part",
+    mcu: "medium close-up, the subject's main part filling most of the frame",
+    cu: "close-up of the subject",
+    choker: "tight close-up of one part of the subject",
+    ecu: "extreme close-up",
+    insert: "insert, the object fills the frame",
+    cutaway: "cutaway"
+  };
+
+  // Prepositional phrases, so "<size words>, <angle words>." reads as one sentence.
+  const ANGLE_WORDS = {
+    eye: "at eye level",
+    high: "seen from above",
+    low: "from a low angle, looking up",
+    overhead: "from straight overhead",
+    dutch: "at a dutch angle, horizon tilted",
+    ground: "from ground level, the lens just above the floor",
+    over: "over the shoulder of the near person"
+  };
+  // Validate the compiler's exact object framing line without interpreting
+  // "of the subject" as a new setup. Leave the scale and real cuts in place.
+  function continuityText(prompt, line) {
+    if (!line || !prompt) return prompt;
+    const lines = prompt.split('\n');
+    const i = lines.indexOf(line);
+    if (i < 0 || i !== lines.lastIndexOf(line)) return prompt;
+    lines[i] = line.replace(/^(Close-up|Tight close-up) of (?:one part of )?the subject(?=[,.])/i,'$1');
+    return lines.join('\n');
+  }
+  function savedFraming(card) {
+    const prompt = card.videoDirection?.prompt;
+    if (typeof prompt !== 'string' || !prompt.includes('the subject')) return prompt;
+    const frame = framing(card), view = card.visual?.camera?.view;
+    if (!['cu','choker'].includes(frame.size) || view?.subjectType === 'person' ||
+        !(frame.cutRole === 'insert' || ['object','detail'].includes(view?.subjectType))) return prompt;
+    const words = [SIZE_WORDS_OBJECT[frame.size],ANGLE_WORDS[frame.angle],...framingTerms(card)].filter(Boolean).join(', ');
+    const line = words[0].toUpperCase() + words.slice(1) + '.';
+    return line === card.timeline?.framing ? prompt : continuityText(prompt,line);
+  }
   function opticsWords(camera = {}) {
     return [camera.lensMm && camera.lensMm + ' mm lens', camera.fStop && 'f/' + camera.fStop,
       camera.focusDistanceM && 'focus distance ' + camera.focusDistanceM + ' m'].filter(Boolean).join(', ');
@@ -862,7 +908,7 @@
     flushCrossSceneRun();
     return advice;
   }
-  const api = {labels, statedCameraWork, plannedCamera, cameraState, microDolly, cameraAdvice, cameraMeasure, cameraStateNote, measureCameraKeys, cameraPlanProblems, cutsWithinMove, movement, scales, arrangements, cutRoles, framing, framingTerms, opticsWords, openingSoundWords, closingState, notes, base, resolve, cameraSetup, sceneCameraPlan, withCameraDefaults, actingFields, actingPauses, orderedSpeech, repeatsShotDescription};
+  const api = {SIZE_WORDS_OBJECT, ANGLE_WORDS, continuityText, savedFraming, labels, statedCameraWork, plannedCamera, cameraState, microDolly, cameraAdvice, cameraMeasure, cameraStateNote, measureCameraKeys, cameraPlanProblems, cutsWithinMove, movement, scales, arrangements, cutRoles, framing, framingTerms, opticsWords, openingSoundWords, closingState, notes, base, resolve, cameraSetup, sceneCameraPlan, withCameraDefaults, actingFields, actingPauses, orderedSpeech, repeatsShotDescription};
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.SCENE_DIRECTION = api;
 })(typeof window === 'object' ? window : globalThis);

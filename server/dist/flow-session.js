@@ -355,7 +355,7 @@ function readSavedFlowModel(files) {
     const snap = files.optional(path.join(files.base, '.work/model-settings.json'));
     return parse(snap?.config);
 }
-function manifest(input, binding, state, replay, skipEligibility = !!replay, previousAssets = !!replay, previousDepth = previousAssets || !!replay, forcedDefaultModel, snapshot) {
+function manifest(input, binding, state, replay, skipEligibility = !!replay, previousAssets = !!replay, previousDepth = previousAssets || !!replay, forcedDefaultModel, snapshot, previousFraming = false) {
     const legacy = replay === 'legacy';
     const { episode, sceneNo, part, mode, resolution, seconds } = input;
     const previous = !!replay && replay !== 'preI2v';
@@ -364,7 +364,7 @@ function manifest(input, binding, state, replay, skipEligibility = !!replay, pre
     const win = loaded.win;
     // Recover current jobs with the same input filters used at dispatch, even after review receipts expire.
     // The admission check below already reads the effective shot or scene camera receipt.
-    const report = prepareFlow({ action: 'inspect', episode, sceneNo, part }, input.noPreviz === true, legacy, replay === 'timed' || legacy, previous && replay !== 'previousPrompt' && replay !== 'registrationOnly', previous, !!replay, { ...loaded, previousAssets, previousDepth, files, binding }, true);
+    const report = prepareFlow({ action: 'inspect', episode, sceneNo, part }, input.noPreviz === true, legacy, replay === 'timed' || legacy, previous && replay !== 'previousPrompt' && replay !== 'registrationOnly', previous, !!replay, { ...loaded, previousAssets, previousDepth, files, binding, previousFraming: skipEligibility && (previousFraming || previousDepth || previousAssets) }, true);
     const images = new Map();
     const failures = new Set();
     const visible = new Set();
@@ -875,10 +875,17 @@ function recoverPlan(source, binding, state, expected) {
     const current = manifest(source, binding, state, undefined, true);
     if (current.manifest === expected)
         return current;
+    // Only recovery may compare the previous framing checks and their signed blockers.
+    const oldFraming = manifest(source, binding, state, undefined, true, false, false, undefined, undefined, true);
+    if (oldFraming.manifest === expected)
+        return oldFraming;
     if (!source.model) {
         const omni = manifest(source, binding, state, undefined, true, false, false, FLOW_EDITOR_MODEL);
         if (omni.manifest === expected)
             return omni;
+        const oldOmni = manifest(source, binding, state, undefined, true, false, false, FLOW_EDITOR_MODEL, undefined, true);
+        if (oldOmni.manifest === expected)
+            return oldOmni;
     }
     const previousDepth = manifest(source, binding, state, undefined, true, false, true);
     if (previousDepth.manifest === expected)
@@ -1155,7 +1162,7 @@ async function runBatch(input, drive, root, file) {
             if (input.continueIndependent && !recover && blockers.length && blockers.every(code => [
                 'camera_review_required', 'viewer_intent_required', 'shot_prompt_stale', 'prompt_required', 'duration_too_short',
                 'staged_start_review_required', 'staged_end_review_required', 'staged_picture_required', 'start_missing',
-                'pilot_edit_unsupported', 'shot_take_handle', 'shot_framing_conflict', 'shot_depth_conflict',
+                'pilot_edit_unsupported', 'shot_take_handle', 'shot_framing_conflict', 'moment_coverage_conflict', 'shot_depth_conflict',
             ].includes(code))) {
                 check(entry.mode === 'frames' || entry.compositionGuide, 'batch_consent');
                 failed.set(entry.requestId, blockers.join(', '));

@@ -275,6 +275,20 @@ moves. Keep the opening, the last visible crop in `landing` and the next cut dis
 | Awe, isolation or helplessness | A person dwarfed by their surroundings | `els` | Start closer when the size difference is the reveal. |
 | Disgust, anticipation or resolve | One consequential detail | `ecu` | Establish its owner or cause first if the detail would be ambiguous. |
 
+**Compare the same feeling across different discoveries.** For suspense, a viewer
+can notice a distant figure in a wide view, recognize a change in the eyes in a
+close view, or see a second hand stop in an extreme close-up. If the danger lies
+in the gap between a hand and a holster while the eyes narrow, try a thigh-up
+frame that keeps both readable. Check eye detail at delivery size. If a face
+alone would conceal the hand, changing the lens label cannot solve the shot.
+
+The preview may give two questions in `directingGuides[shotId].basis.alternatives`.
+Use them to compare the cost of each crop. State the decisive cue in the current
+`visible` action. Keep later consequences separate. An overlapping pair of
+`readWindow` intervals commits the same frame to carrying both cues. Check the
+actual composition during the overlap, including foreground details in a wide
+view. A pose supplies no crop and a final close-up cannot restore a missed read.
+
 These are directing options. A [study of close-up frequency](https://www.sciencedirect.com/science/article/pii/S0304422X20302175)
 found no simple increase in spontaneous mental-state attribution with more close-ups.
 [Body cues](https://pubmed.ncbi.nlm.nih.gov/23197536/) can distinguish intense joy from

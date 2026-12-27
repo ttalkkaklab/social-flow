@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { applyIntentSize, depthIntentFindings, directingFromIntent, emotionShiftAdvice, insertDetailAdvice, sizeFromIntent, sizeIntentFindings } from '../dist/shot-size.js';
+import { compareOpeningSizes, cropScale, applyIntentSize, depthIntentFindings, directingFromIntent, emotionShiftAdvice, insertDetailAdvice, sizeFromIntent, sizeIntentFindings } from '../dist/shot-size.js';
 import { compareShotDirection, directionRegressionWarnings, effectiveShotDirection, similarCameraSetup } from '../dist/viewer-intent.js';
 
 test('the visible cue determines which part of the same emotion needs the frame', () => {
@@ -110,4 +110,49 @@ test('regression guards: off-screen cues, wide-to-tight landing, pose guides, an
   nextBoard.SCENES[1].shot.angle = 'eye';
   const regWarnings = directionRegressionWarnings(prevBoard, nextBoard);
   assert.ok(regWarnings.some(w => w.code === 'camera_setup_copied' && w.where === 's0002' && /across scenes 1 -> 2/.test(w.what)));
+});
+
+test('viewer advice follows the first visible task, with synonyms kept separate from automatic assignment', () => {
+  for (const [feel,info,size] of [
+    ['공감','눈물이 맺힌 얼굴','cu'], ['경이','거대한 산과 사람','els'],
+    ['유머','전신으로 춤을 춘다','fs'], ['압박','한 걸음 다가간다','mfs'],
+    ['호기심','열쇠에 새긴 숫자','cu'], ['놀람','눈빛이 바뀐다','cu'],
+    ['친밀','두 사람이 마주 앉는다','ms'], ['설레는 마음','두 사람이 바라본다','ms'],
+    ['intimacy','They face each other.','ms'],
+    ['긴장','Her eyes narrow while her hand hovers at her hip.','mfs'],
+    ['긴장',"The woman's eyes narrow as the man's hand rises.",'ms'],
+    ['긴장','The second hand stops.','ecu'],
+    ['긴장','An empty road stretches across the plain.','ws'],
+    ['긴장','He waits.',''], ['긴장','She says “the door behind him.”',''],
+    ['공포','복도에서 얼굴의 공포를 읽는다','cu'],
+  ]) assert.equal(directingFromIntent({feel,info})?.size ?? '',size,info);
+  assert.equal(directingFromIntent({feel:'긴장',info:'나중에 드러날 복도 끝의 위협'},'Her eyes widen.').size,'cu');
+  for(const feel of ['경이','불안','긴장','압박','해방','고독','친밀','공감','공포','슬픔','호기심','유머','설렘','쾌감','놀람','분노']){
+    const options=compareOpeningSizes(feel);
+    assert.equal(new Set(options.map(o=>o.size)).size,2,feel);
+    assert.ok(options.every(o=>o.why.length));
+  }
+  assert.equal(cropScale('medium long shot'),'mfs');
+  assert.equal(cropScale('EWS'),'els');
+  assert.deepEqual(compareOpeningSizes('Thở phào khi thấy bạn.').map(c=>c.size),['mcu','ws']);
+  assert.deepEqual(compareOpeningSizes('한마디가 달리 들린다.','She glances at the letter.').map(c=>c.size),['mcu','ms']);
+  assert.equal(compareOpeningSizes('한마디가 달리 들린다.','She says “the letter”, then glances over.'),undefined);
+  const turn='She looks back over her shoulder, urging him not to push too far.';
+  assert.equal(directingFromIntent({feel:'결심',info:turn},turn),undefined);
+  assert.equal(compareOpeningSizes('결심',turn).length,2);
+  assert.equal(sizeFromIntent({feel:'경이',info:'거대한 산과 사람'}),undefined);
+  assert.equal(sizeFromIntent({feel:'Fear',info:'He says “her face”.'}),undefined);
+  assert.equal(sizeFromIntent({feel:'Tension',info:'His eyes narrow while his hand reaches his belt.'}),undefined);
+});
+
+test('a later tight landing cannot erase an opening detail that has its own read window', () => {
+  const card={shot:{feel:'Tension',info:'The second hand stops.',size:'ws',why:'Keep the lobby.',
+    cameraWork:{technique:'camera.dolly-in'},landing:{subject:'the second hand',crop:'ECU of the second hand'}},
+    moments:[{id:'a',pictureNeed:'opening',visible:'The second hand stops.',requiresRead:true,readWindow:{start:0,end:1}},
+      {id:'b',pictureNeed:'optional',visible:'A glint on the glass.'}],
+    visual:{guideFrames:[{cameraAnchor:'end',momentIds:['b'],picture:'The second hand.',framing:{size:'ecu'}}]}};
+  assert.ok(sizeIntentFindings(card).some(f=>f.consequential));
+  assert.ok(insertDetailAdvice(card,true).length);
+  card.moments[0].requiresRead=false;
+  assert.ok(!sizeIntentFindings(card).some(f=>f.consequential));
 });
