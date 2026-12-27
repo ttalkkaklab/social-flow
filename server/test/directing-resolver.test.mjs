@@ -73,6 +73,7 @@ test('a reaction need not be facial, and an insert cannot substitute another sub
   card.shot.size='cu';
   card.visual.camera.view={subject:'Her face',crop:'Only her face, forehead to chin.'};
   for(const [visible,status] of [
+    ['Her fingers do not move.','conflict'],['Her fingers are not visible.','supported'],
     ['Her fingers uncurl at waist level.','conflict'],['Her feet land.','conflict'],
     ['A tear falls down her cheek.','supported'],['The phone rings.','supported'],
     ['She says “where is the key?”','supported'],['Her hands stay off-screen. Her eyes widen.','supported'],
@@ -87,6 +88,11 @@ test('a reaction need not be facial, and an insert cannot substitute another sub
     assert.equal(read().status,'conflict',crop);
   }
   card.shot.cutRole='insert';
+  card.visual.camera.view={subjectType:'detail',subject:'A white mug',crop:'Only the white mug fills the screen.'};
+  for(const visible of ['Her hands tighten.','Her boots stop.','Her fingers do not move.']) {
+    card.moments[0].visible=visible;
+    assert.equal(read().status,'conflict',visible);
+  }
   card.visual.camera.view={subjectType:'detail',subject:'Clock',crop:'Only the clock face fills the frame.'};
   card.moments[0].visible='Her eyes widen.';
   assert.equal(read().status,'conflict');

@@ -5,7 +5,7 @@ import { createRequire } from 'node:module';
 import { basename, isAbsolute, join } from 'node:path';
 import { z } from 'zod';
 import { episodeCast, flowInputs, localSources } from './flow-inputs.js';
-import { evaluateSceneCameraReadiness, undeclared, type SceneCameraReadiness } from './scene-camera-review.js';
+import { cameraReadinessSnapshot, cameraStatusSummary, undeclared } from './scene-camera-review.js';
 import { bindScenePrompt, boardCameraDirections, readBoard, type Board, type Scene, type Shot } from './storyboard.js';
 import { actionDraftIssue, checkContinuousPrompt, checkOrderedStates, checkShotRun, guideHeading, orderedStates, requiredFrameIssue, shotComposition, staleShotPrompt } from './shot-composition.js';
 import { nativeVoiceLabel, quotedSegments } from './prompt-language.js';
@@ -18,6 +18,7 @@ import type { VideoState } from './video-state.js';
 const load = createRequire(import.meta.url);
 const inspect = z.object({
   action:z.literal('inspect'), episode:z.string().min(1).refine(isAbsolute),
+  detail:z.enum(['summary','full']).optional(),
   sceneNo:z.number().int().positive().optional(), part:z.string().trim().min(1).optional(),
 }).strict().refine(input=>!input.part || input.sceneNo!==undefined,'part requires sceneNo');
 type Unit = {key?:string; shotIds:string[]};
@@ -55,8 +56,13 @@ function timing(card:Shot, scene:Scene, language:string|undefined, handle:number
   if (handle===undefined) blockers.add('edit_plan_unverified');
   if (handle) blockers.add('pilot_moving_transition');
   if (clock.timing.fps<=0 || !Number.isFinite(minimum) || minimum<0) throw new Error('shot_time_invalid');
-  const edit = card.edit as {in?:number;out?:number}|undefined;
-  if (edit?.in || edit?.out!==undefined) blockers.add('pilot_edit_unsupported');
+  const edit = card.edit as {in?:number;out?:number;continuousTake?:unknown}|undefined;
+  // Older boards explicitly write both boundaries of an untrimmed shot.
+  // Preserve them in the signed board. Never infer a full run from an edit alone.
+  const whole = shotBoard && !unknown && !empty && edit?.continuousTake===undefined &&
+    (edit?.in===undefined || edit.in===0) && edit?.out!==undefined && Number.isFinite(edit.out) &&
+    edit.out>0 && edit.out===card.duration && edit.out===clock.timing.seconds;
+  if (!whole && ((edit?.in!==undefined && edit.in!==0) || edit?.out!==undefined)) blockers.add('pilot_edit_unsupported');
   const requested = empty ? pilot.min/pilot.fps :
     Math.max(minimum,unknown ? 0 : video.callSeconds(card,language,scene));
   const fixture = handle===undefined ? null : sizeFlowFixture(requested,handle,pilot,[4]);
@@ -266,9 +272,9 @@ function previewPrompt(card:Shot, scene:Scene, template:string, plan:CameraPlan|
   return {template,nodes,rendered,...(!previousPrompt && card.shot?.coverage?.referenceUse==='continuity'?{continuityOnly:true}:{})};
 }
 
-export function prepareFlow(args:unknown, localBlocking=false, legacy=false, replayTiming=false, previousCast=false, previousPrompt=legacy || replayTiming || previousCast, replay=false, preloaded?:{win:Board; sha256:string; previousAssets?:boolean; previousDepth?:boolean; previousFraming?:boolean}, skipCameraReview=replay) {
+export function prepareFlow(args:unknown, localBlocking=false, legacy=false, replayTiming=false, previousCast=false, previousPrompt=legacy || replayTiming || previousCast, replay=false, preloaded?:{win:Board; sha256:string; previousAssets?:boolean; previousDepth?:boolean; previousFraming?:boolean; files?:ReturnType<typeof localSources>; binding?:{project:string;account:string}}, skipCameraReview=replay) {
   const query = inspect.parse(args);
-  const files = localSources(query.episode);
+  const files = preloaded?.files ?? localSources(query.episode);
   const file = join(files.directory,'scenes.js');
   const {win:board,sha256:boardSha256} = preloaded ?? readBoard(file,files.read(file));
   if (!previousPrompt && !replay) {
@@ -289,7 +295,7 @@ export function prepareFlow(args:unknown, localBlocking=false, legacy=false, rep
   const shotBoard:boolean = video.isShotVideo(board);
   const historical = legacy || replay || replayTiming || previousPrompt || !!preloaded?.previousFraming;
   const previousDepth = previousPrompt || replay || !!preloaded?.previousDepth;
-  const inputsFor = flowInputs(files,board,localBlocking,previousCast,legacy,replay,preloaded?.previousAssets,previousDepth);
+  const inputsFor = flowInputs(files,board,localBlocking,previousCast,legacy,replay,preloaded?.previousAssets,previousDepth,preloaded?.binding);
   const snapshot = files.optional(join(files.base,'.work/model-settings.json')) as
     {config?:{models?:{speech?:{engine?:string}}}}|undefined;
   const savedSpeechEngine = snapshot?.config?.models?.speech?.engine ?? null;
@@ -424,7 +430,7 @@ export function prepareFlow(args:unknown, localBlocking=false, legacy=false, rep
     }
   }
   const requiredCharacters = episodeCast(files, board);
-  const cameraReviews: Array<Omit<SceneCameraReadiness, 'evidenceFiles'>> = [];
+  const cameraReviews: ReturnType<typeof cameraStatusSummary>[] = [];
   if (!skipCameraReview) {
     const mode = (board.PRODUCTION as {mode?:string})?.mode;
     const reviewScenes = new Set<number>();
@@ -436,14 +442,16 @@ export function prepareFlow(args:unknown, localBlocking=false, legacy=false, rep
           reviewScenes.add(unit.sceneNo);
       }
     }
+    const camera=cameraReadinessSnapshot(files.base,board,files.channel,boardSha256);
     for (const sceneNo of reviewScenes) {
-      const { evidenceFiles: _evidence, ...summary } = evaluateSceneCameraReadiness(files.base, board, sceneNo, files.channel);
-      cameraReviews.push(summary);
+      const ids=units.filter(unit=>unit.sceneNo===sceneNo).flatMap(unit=>unit.shotIds);
+      const shotId=shotBoard && query.part && ids.length===1 ? ids[0] : undefined;
+      cameraReviews.push(cameraStatusSummary(camera,files.base,sceneNo,shotBoard ? ids : [],shotId));
     }
   }
   const assetIssues = skipCameraReview || preloaded ? [] :
     assetCoverage(board,files.directory,units.flatMap(unit=>unit.shotIds)).reports.filter(row=>row.issues.length);
-  const cameraReviewRequired = cameraReviews.some(r => r.status !== 'ready');
+  const cameraReviewRequired = cameraReviews.some(r => r.status !== 'ready' || r.shotOverrides?.some(o=>o.status!=='ready'));
   return {engine:'google-flow',action:'inspect',channel:basename(files.channel),boardSha256,
     executable:false,videoSubmitted:false,quote:null,profile:null,
     savedSpeechEngine,images:[...aliases.values()],requiredCharacters,inspectionSha256:digest([boardSha256,savedSpeechEngine,units]),
@@ -461,4 +469,25 @@ export function prepareFlow(args:unknown, localBlocking=false, legacy=false, rep
       'transfer_consent','verified_price','generation_approval'],
     pictureInputs:{frames:pictureInputs('google_flow_frames'),ingredients:pictureInputs('google_flow_ingredients')},
     fixtureOnly:{operation:'frames',fps:pilot.fps,seconds:4,outputFps:30},units};
+}
+
+/** Keep the in-process inspection intact. Only shorten the reply sent to the host. */
+export function inspectFlow(args:unknown) {
+  const query=inspect.parse(args);
+  const report=prepareFlow(query);
+  if (query.detail!=='summary') return report;
+  const {images,units,requiredCharacters,cameraReviews,assetIssues,...rest}=report;
+  return {...rest,detail:'summary',imageCount:images.length,
+    assetIssues:assetIssues?.map(({id,issues})=>({id,issues})),
+    requiredCharacters:requiredCharacters.map(({owner,problem})=>({owner,problem})),
+    cameraReviews:cameraReviews?.map(({sceneNo,status,shotId,shotOverrides})=>({sceneNo,status,shotId,
+      shotOverrides:shotOverrides?.map(({shotId,status})=>({shotId,status}))})),
+    units:units.map(unit=>{
+      const rows='shots' in unit ? unit.shots : [unit];
+      return {sceneNo:unit.sceneNo,part:unit.part,shotIds:unit.shotIds,
+        seconds:'length' in unit ? unit.length?.requestedSeconds : undefined,
+        requiresIngredients:'requiresIngredients' in unit ? unit.requiresIngredients : undefined,
+        blockers:[...new Set([...unit.blockers,...rows.flatMap(r=>r.blockers)])],
+        problems:rows.flatMap(r=>r.inputs.filter(i=>i.problem).map(({role,owner,problem})=>({role,owner,problem})))};
+    })};
 }

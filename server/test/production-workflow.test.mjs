@@ -448,3 +448,125 @@ test('a reader can flag an unlisted event and the concern survives resubmission,
   assert.equal(complete({transitions:[{from:'fare',to:'gift',verdict:'unclear',reason:'Who paid?'}]},
     status().transitionPacket.revision).transitionStatus,'needs_revision');
 });
+
+test('a cycle retake proves the approved board by restoring exactly one shot and rechecks its evidence', t => {
+  const workspace=mkdtempSync(join(tmpdir(),'sf-cycle-retake-'));
+  t.after(()=>rmSync(workspace,{recursive:true,force:true}));
+  setupProject(workspace,{},'isekai-minimap');
+  const {episode}=manageProject({action:'episode',workspace,topic:'ticket'});
+  const dir=join(episode,'storyboard'), plan=synopsisFixture(), [fare,gift]=plan.events;
+  const script=join(dir,'scenario.md'), file=join(dir,'scenes.js');
+  writeFileSync(join(dir,'synopsis.md'),plan.document);
+  writeFileSync(join(dir,'story-stages.json'),JSON.stringify(plan.option.storyStages));
+  const pacing={version:2,profile:'fantasy',estimates:{fare:15,gift:15},
+    turns:[{at:'gift',level:'cycle',change:'She gives away the coin.',question:'Who rides?',
+      stakes:'Missing the last bus',answer:'The child rides.',next:'Who gets home?'}],
+    links:[{from:null,at:'fare',because:'She needs a ride.'}]};
+  writeFileSync(script,'---\nversion: scenario-v2\ndirection: D1\n---\n```scenario-json\n'+JSON.stringify({
+    primaryHookType:'in_medias_res',synopsisRevision:plan.revision,synopsisBeatEvents:['fare','gift'],...plan.fiction,pacing})+'\n```\n');
+  const [group]=ticketCutReview(2);
+  delete group.cycle;
+  Object.assign(group,{sequence:'first',
+    comparison:{before:'She can ride.',after:'She has to walk.',axis:'cost',firstChange:{id:'s0002',quote:gift.text},verdict:'keep'},
+    understanding:[{before:'gift',quotes:[fare.text],inference:'Only one rider can pay.',verdict:'clear'}]});
+  const pause={kind:'action',text:'She looks at the child.'};
+  const link={...fictionRead('', 'storyboard').transitions[0],fromQuote:pause.text};
+  const status=()=>manageWorkflow({episode,action:'status'}).authoringStatus;
+  const complete=authoringStage=>{
+    const expectedRevision=authoringStage==='story' ? status().storyRevision : status().boardRevision;
+    const pacingRead={observations:[{at:'gift',level:'cycle',engagement:'invested',interest:'Who gets home?',
+      quote:gift.text,reading:'She gives up her seat.'}],links:[{from:null,at:'fare',quote:fare.text,cue:fare.text,
+      motive:'She needs a ride.',reason:'She has a single fare.',clarity:'clear'}]};
+    return manageWorkflow({episode,action:'complete',authoringStage,expectedRevision,decisionRead:{
+      ...fictionRead(expectedRevision,authoringStage),pacingRead,...(authoringStage==='storyboard' && {cutReview:[group],transitions:[link]})}});
+  };
+  complete('story');
+  const sequence={id:'first',title:'Catch the bus',actor:'Courier',purpose:'Choose who rides.',phase:'plan',
+    question:'Who rides?',stakes:group.stakes,scenes:[1,2],answerEvent:'gift',
+    steps:{goal:['fare'],attempt:['fare'],discovery:['fare'],judgment:['gift'],choice:['gift'],consequence:['gift']},
+    mustUnderstand:[{before:'gift',fact:'One fare remains.',evidence:['fare']}]};
+  const scenes=plan.events.map(({key,text},i)=>({no:i+1,place:'Station',time:'Morning',summary:text,
+    render:{mode:'generated_video',purpose:'live_action',reason:'Watch the rider.'},directionDefaults:{cameraMoves:[]},
+    pictureBeats:[{key,scenarioEvents:[key],opening:text}],exitTransition:{transition:i?'end':'cut'}}));
+  const shots=plan.events.map((event,i)=>({id:'s000'+(i+1),scene:i+1,type:'points',duration:15,summary:event.text,
+    shot:{size:'ms',angle:'eye',feel:'Hope',info:event.text,cameraWork:{technique:'camera.static',reason:'Hold the coin.'}},
+    moments:[{id:'opening',beatKey:event.key,visible:event.text}],performance:[event],visual:{action:event.text,character:[]}}));
+  const board={STORY:{kind:'fiction'},STRUCTURE:{version:'structure-v2',sequences:[sequence],scenes},SCENES:shots};
+  const save=()=>writeFileSync(file,Object.entries(board).map(([k,v])=>'window.'+k+'='+JSON.stringify(v)+';').join('\n'));
+  const [target,other]=shots;
+  target.performance.push(pause);
+  target.edit={in:0,out:15};
+  save();
+  const shotRead={...group.shots[0],readerId:'independent-retake'};
+  const review=(params={})=>manageWorkflow({episode,action:'review_shot',expectedRevision:status().boardRevision,shotRead:{...shotRead,...params}});
+  const handoff=(ids=[target.id])=>requirePromptHandoff(episode,undefined,ids);
+  assert.throws(()=>review(),/cut_review_scope/);
+  const staging=t.mock.method(locations,'requireStoryboardPreviz',()=>{});
+  complete('storyboard');
+  const approved=status().boardRevision;
+  const backup='.work/before.js';
+  writeFileSync(join(episode,backup),readFileSync(file));
+  delete target.edit;
+  save();
+  assert.throws(()=>handoff(),/cycle_review_required/);
+  assert.throws(()=>review({quote:'No such cue.'}),/cut_review_quote/);
+  assert.throws(()=>review({loss:group.shots[1].loss}),/cut_review_loss/);
+  assert.throws(()=>review({previousBoard:'../outside.js'}),/cut_review_scope/);
+  staging.mock.mockImplementationOnce(()=>{throw Error('blender_previz_required');});
+  assert.throws(()=>review(),/blender_previz_required/);
+  assert.equal(review().shotRead.baseRevision,approved);
+  handoff();
+  assert.deepEqual(staging.mock.calls.at(-1).arguments.slice(2),[target.scene,target.id]);
+  staging.mock.mockImplementationOnce(()=>{throw Error('blender_previz_required');});
+  assert.throws(()=>handoff(),/blender_previz_required/);
+  assert.throws(()=>requireCycleHandoff(episode,board,()=>new Map([[target.id,1]]),[target.id]),/sequence_underrun/);
+  const workflow=join(episode,'.work','production-workflow.json'), recorded=readFileSync(workflow,'utf8');
+  for (const [field,error] of [['transitions',/transition_coverage/],['knowledge',/knowledge_/],['pacingRead',/pacing_|cycle_review_required/]]) {
+    const invalid=JSON.parse(recorded);
+    delete invalid.authoring.storyboardRead[field];
+    writeFileSync(workflow,JSON.stringify(invalid));
+    assert.throws(()=>handoff(),error);
+  }
+  writeFileSync(workflow,recorded);
+  assert.equal(status().stage,'storyboard');
+  for (const ids of [[],[other.id],[target.id,other.id]]) assert.throws(()=>handoff(ids),/cycle_review_required/);
+  pause.text='She looks at the coin.';
+  save();
+  const replacement={...link,fromQuote:pause.text};
+  assert.throws(()=>review(),/transition_quote:.*\n.*shotRead.transitions/);
+  assert.throws(()=>review({transitions:[{...link,to:'s0003'}]}),/transition_scope/);
+  assert.throws(()=>review({transitions:[replacement,replacement]}),/transition_scope/);
+  assert.throws(()=>review({transitions:[{...replacement,toQuote:'Missing.'}]}),/transition_quote/);
+  assert.deepEqual(review({transitions:[replacement]}).shotRead.transitions,[replacement]);
+  handoff();
+  const object=()=>review({transitions:[{...replacement,verdict:'unclear',reason:'Why does she pay?'}]});
+  const held=object();
+  assert.equal(held.transitionStatus,'needs_revision');
+  const [{id,at}]=held.openConcerns;
+  assert.deepEqual(object().openConcerns,held.openConcerns);
+  assert.throws(()=>handoff(),/cycle_review_required/);
+  assert.throws(()=>review({transitions:[replacement]}),/transition_unresolved/);
+  const response={id,at,quote:gift.text,reason:'Her only fare buys the child a ride.'};
+  assert.throws(()=>review({transitions:[replacement],resolutions:[{...response,verdict:'repaired'}]}),/transition_resolution/);
+  review({transitions:[replacement],resolutions:[{...response,verdict:'rebutted'}]});
+  handoff();
+  pause.text=link.fromQuote;
+  save();
+  rmSync(join(episode,'.work','approved-shots',approved+'.json'));
+  assert.throws(()=>review(),/previousBoard/);
+  assert.throws(()=>review({previousBoard:'storyboard/scenes.js'}),/cut_review_scope/);
+  review({previousBoard:backup});
+  handoff();
+  other.summary='An unrelated change.';
+  save();
+  assert.throws(()=>handoff(),/cycle_review_required/);
+  assert.throws(()=>review({previousBoard:backup}),/cut_review_scope/);
+  other.summary=gift.text;
+  target.duration=1;
+  save();
+  assert.throws(()=>review({previousBoard:backup}),/sequence_underrun/);
+  target.duration=15;
+  save();
+  writeFileSync(script,readFileSync(script,'utf8')+'\nA new ending.');
+  assert.throws(()=>review({previousBoard:backup}),/cut_review_scope|cycle_review_required/);
+});

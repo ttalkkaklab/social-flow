@@ -7,7 +7,11 @@ export const stripQuotes = (s) => s.normalize('NFC').replace(/"[^"\n]*"|“[^”
 const hidden = /화면\s*밖|프레임\s*밖|숨겨|보이지\s*않|\b(?:no|not|never (?:visible|seen|shown|in (?:the )?frame)|without (?:showing|revealing|seeing|a view of)|hidden|unseen|off[- ]screen|out of (?:the )?frame|outside (?:the )?frame|excluded|cropped out)\b/i;
 const later = /나중|그다음|이후|뒤늦게|\b(?:then|later|eventually|afterwards?|at the end|before revealing)\b/i;
 export function visibleNow(text, wholeMoment = false) {
-    const parts = stripQuotes(text).split(later);
+    // A still hand remains visible. Keep negated visibility and exclusions
+    // distinct from negative descriptions of the performance.
+    const parts = stripQuotes(text)
+        .replace(/\b(?:do|does|did|will|would|could|can) not (?!(?:show|see|appear|reveal|include|enter|display)\b)/gi, ' ')
+        .split(later);
     // Keep all required actions, but do not combine successive cues into
     // one simultaneous gesture or promote a later cue into the opening.
     return (wholeMoment ? parts : parts.slice(0, 1)).map(part => part.split(/[.?!;\n,]|\bbut\b/i).filter(c => !hidden.test(c)).join(' ')).join('; ')
@@ -72,8 +76,11 @@ export function checkRead(text, view, wide, tight) {
     const hand = hasHand(text);
     const closeObject = tight && (view?.subjectType === 'detail' || view?.subjectType === 'object' ||
         (isolated && !portrait && !faceCue.test(crop)));
-    if (portrait && ((hand && !hasHand(bounds)) || (feet && !footCue.test(bounds))))
-        return { conflict: 'The face-only crop excludes the required ' + (feet ? 'feet' : 'hand') + '.' };
+    if (portrait || (isolated && closeObject && bounds.trim())) {
+        const excluded = feet && !footCue.test(bounds) ? 'feet' : hand && !hasHand(bounds) ? 'hand' : undefined;
+        if (excluded)
+            return { conflict: 'The exclusive crop excludes the required ' + excluded + '.' };
+    }
     if (isolated && closeObject && face && !faceCue.test(bounds) && !/forehead|chin|brow|mouth|eyelid|pupil/i.test(bounds))
         return { conflict: 'The isolated subject excludes the required expression.' };
     if (missing.length && (portrait || (closeObject && isolated))) {

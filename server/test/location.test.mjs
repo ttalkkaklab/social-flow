@@ -498,6 +498,71 @@ test('a measured portrait protects the speaker while an observer, hand insert an
   assert.equal(L.portraitFit(ctx),undefined);
 });
 
+test('unchanged implicit openings keep their recorded layout and render evidence across a renderer update',()=>{
+  const {layoutKey}=require('../../skills/storyboard/references/screen-layout.js');
+  const guide={triggers:['opening'],picture:'The door opens.',visibleSubjects:['door']};
+  const shot={id:'s0001',scene:1,visual:{guideFrames:[guide]}};
+  const ctx={s:shot,b:{staging:{camera:[{}],actors:[],props:[]}},camera:{width:640,height:360},m:{objects:[{id:'door'}]},waypoints:[]};
+  // Captured from the same inputs before the renderer measured unanchored opening guides.
+  const fingerprint='409d01482de0b734874d428c2ef3716a22c48ae54518f0da89d04a9cc1462400';
+  const fresh=L.signature(ctx);
+  assert.notEqual(fresh,fingerprint);
+  const preview=shot.visual.stagingPreview={fingerprint,renderKey:'r',frames:24,contact:{samples:[]}};
+  preview.layoutKey=layoutKey(shot,preview);
+  preview.evidenceKey=L.renderEvidence(preview);
+  assert.equal(L.signature(ctx),fingerprint);
+  guide.framing={subjectId:'door',size:'cu'};
+  assert.notEqual(L.signature(ctx),fingerprint);
+  delete guide.framing;
+  guide.visibleSubjects=['unstaged'];
+  assert.throws(()=>L.signature(ctx),/unstaged guide subject/);
+  guide.visibleSubjects=['door'];
+  preview.middle={path:'replaced.png'};
+  assert.equal(L.signature(ctx),fresh);
+});
+
+test('a v2 shot can reuse its verified board row while a different scene needs restaging',()=>fixture(f=>{
+  const {win,boardDir}=f,[card,other]=win.SCENES;
+  win.SCENES=[card,other];
+  win.STORY={shotVideoVersion:2};
+  win.STRUCTURE={scenes:[{no:1},{no:2}]};
+  card.scene=1;
+  other.scene=2;
+  card.shot={size:'ws',angle:'high'};
+  card.visual={character:[]};
+  const staging={cue:'The door opens.',landing:'Hold on the doorway.',actors:[],props:[],camera:[{at:0,fromShot:true}]};
+  L.bind(win,0,boardDir,{manifest:f.manifest,stateId:'day',cameraId:'wide',mustShow:['door'],staging});
+  const save=name=>{
+    fs.writeFileSync(path.join(boardDir,name),name);
+    return {path:name,sha256:L.digest(name)};
+  };
+  const fingerprint=L.signature(L.context(win,0,boardDir));
+  const preview=card.visual.stagingPreview={fingerprint,fps:24,frames:96,renderKey:'r',contact:{samples:[]},
+    start:save('start.png'),middle:save('middle.png'),end:save('end.png')};
+  fs.writeFileSync(path.join(boardDir,'staging.json'),JSON.stringify(preview.contact));
+  preview.layoutKey=require('../../skills/storyboard/references/screen-layout.js').layoutKey(card,preview);
+  preview.evidenceKey=L.renderEvidence(preview);
+  const sheet={ids:[card.id],...save('sheet.png')};
+  const row={shotId:card.id,frames:96,fingerprint};
+  win.SB_DOC={stagingAnimatics:{board:{fps:24,clips:'none',shots:[row,{shotId:other.id,frames:96}],
+    sheets:[sheet,{ids:[other.id],path:'missing.png'}]}}};
+  const check=()=>L.requireStoryboardPreviz(win,boardDir,1,card.id);
+  assert.doesNotThrow(check);
+  assert.throws(()=>L.requireStoryboardPreviz(win,boardDir),/blender_previz_required/);
+  win.SB_DOC.stagingAnimatics.board.shots.reverse();
+  assert.throws(check,/blender_previz_required/);
+  win.SB_DOC.stagingAnimatics.board.shots.reverse();
+  row.frames--;
+  assert.throws(check,/blender_previz_required/);
+  row.frames++;
+  card.shot.size='cu';
+  assert.throws(check,/blender_previz_required/);
+  card.shot.size='ws';
+  assert.doesNotThrow(check);
+  fs.appendFileSync(path.join(boardDir,sheet.path),'tamper');
+  assert.throws(check,/blender_previz_required/);
+}));
+
 test('a staged opening follows the shot size and angle, and its keys must perform its scene move',()=>fixture(f=>{
   const shot=f.win.SCENES[0], scene={no:1,directionDefaults:{cameraMoves:[]}};
   f.win.STRUCTURE={scenes:[scene]};
@@ -1306,4 +1371,31 @@ test('schema, camera diagnostics, cut continuity and contact summaries cover bon
     contactCount:2,
     blockedSubjects:[{subject:'A',blockedBy:'desk',count:2,firstFrame:1,lastFrame:12}],
   });
+});
+
+test('sheetCamera picks the primary room camera and placePanel enforces real panels on wholeSetVersion 1 boards',t=>{
+  const home={site:{kind:'home',zones:[{id:'approach',kind:'approach'},{id:'living',kind:'living'}]},
+    cameras:{'approach-front':{},'approach-back':{},'living-front':{},'living-back':{}}};
+  assert.equal(L.sheetCamera(home),'living-front');
+  const restaurant={site:{kind:'restaurant',zones:[{id:'approach',kind:'approach'},{id:'main-dining',kind:'dining'}]},
+    cameras:{'approach-front':{},'main-dining-front':{},'main-dining-back':{}}};
+  assert.equal(L.sheetCamera(restaurant),'main-dining-front');
+  assert.equal(L.sheetCamera({cameras:{wide:{},close:{}}}),'wide');
+
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'sf-panel-gate-'));
+  t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+  const rev=path.join(dir,'site','v1'),lookDir=path.join(rev,'look'),board=path.join(dir,'board');
+  fs.mkdirSync(lookDir,{recursive:true});fs.mkdirSync(board,{recursive:true});
+  const surveyFile=path.join(board,'survey-copy.png'),photoFile=path.join(board,'real.png'),lookFile=path.join(lookDir,'open.png');
+  fs.writeFileSync(surveyFile,'grey-survey');fs.writeFileSync(photoFile,'real-photo');fs.writeFileSync(lookFile,'blender-look');
+  const set={manifest:path.relative(board,path.join(rev,'location.json')),survey:[L.fileHash(surveyFile)]};
+  const v1={STORY:{wholeSetVersion:1}},legacy={STORY:{}};
+  assert.deepEqual(L.placePanel(v1,board,set,{file:undefined,zone:'living',openingZone:'living',limit:4}),{status:'missing',refuse:true});
+  assert.deepEqual(L.placePanel(v1,board,set,{file:'survey-copy.png',zone:'living',openingZone:'living',limit:4}),{status:'survey',refuse:true});
+  assert.deepEqual(L.placePanel(v1,board,set,{file:path.relative(board,lookFile),zone:'living',openingZone:'living',limit:4}),{status:'look',refuse:false});
+  assert.deepEqual(L.placePanel(v1,board,set,{file:'real.png',zone:'living',openingZone:'living',limit:4}),{status:'photo',refuse:false});
+  assert.deepEqual(L.placePanel(legacy,board,set,{file:undefined,zone:'living',openingZone:'living',limit:4}),{status:'missing',refuse:false});
+  assert.deepEqual(L.placePanel(legacy,board,set,{file:'survey-copy.png',zone:'living',openingZone:'living',limit:4}),{status:'survey',refuse:false});
+  assert.deepEqual(L.placePanel(v1,board,set,{file:undefined,zone:'kitchen',openingZone:'living',limit:4}),{status:'missing',refuse:false});
+  assert.deepEqual(L.placePanel(v1,board,set,{file:undefined,zone:'living',openingZone:'living',limit:1}),{status:'missing',refuse:false});
 });

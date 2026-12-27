@@ -484,6 +484,7 @@ function exportChannel(channelDirectory, { check = false, onlyBoard, onlyCharact
   // Show a full site once even if the episode catalogue already references it.
   const sites = require('../../storyboard/references/whole-set.js').catalogue(sharedRoot,(p,e)=>warnings.push(path.relative(dir,p)+': '+e.message));
   const latestSites = new Map();
+  const siteCameras = new Map();
   for (const site of sites) if (!latestSites.has(site.id)) latestSites.set(site.id,site);
   for (const site of latestSites.values()) {
     let group = shared.find(g=>g.entries[0].id===site.id);
@@ -493,9 +494,13 @@ function exportChannel(channelDirectory, { check = false, onlyBoard, onlyCharact
     }
     const entry = group.entries[0], root = group.folder;
     const m = JSON.parse(fs.readFileSync(site.manifest,'utf8'));
-    Object.assign(entry, {id:site.id,siteKey:site.key,name:site.name,description:m.description,
+    const cameraId = locations.sheetCamera(m);
+    siteCameras.set(site.id, cameraId);
+    const survey = m.survey[cameraId] ?? m.survey.plan;
+    const derived = {id:site.id,siteKey:site.key,name:site.name,description:m.description,
       layout:site.zones.map(z=>z.name).join(' · '), manifest:path.relative(root,site.manifest),
-      imageUrl:path.relative(root,path.resolve(path.dirname(site.manifest),m.survey.plan.path))});
+      imageUrl:path.relative(root,path.resolve(path.dirname(site.manifest),survey.path))};
+    Object.assign(entry, {...derived, ...entry, id:site.id, siteKey:site.key});
   }
   const sheetCounts = {};
   for (const [kind, ko, en, anchor] of [
@@ -516,9 +521,45 @@ function exportChannel(channelDirectory, { check = false, onlyBoard, onlyCharact
         const usage = site && board.shared ? groups.filter(g=>Array.isArray(g.entries) && g.entries.some(e=>usesSite(e,g.folder))) : [];
         count++;
         const name = entry.name || entry.id || '—';
-        const reference = (kind === 'locations' && entry.panels?.front) || entry.imageUrl || (Array.isArray(entry.references) ? entry.references.find(ref => ref && !ref.condition)?.path : '');
-        const target = typeof reference === 'string' && reference && !/^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(reference) ? path.resolve(folder, reference) : null;
+        const sitePanels = [];
+        if (kind === 'locations') {
+          const seenPanel = new Set();
+          const addPanel = (base, raw, view, caption, latest) => {
+            const p = localRef(base, raw);
+            if (!p || !regular(dir, p)) return;
+            const key = view + '\0' + fs.realpathSync(p);
+            if (seenPanel.has(key)) return;
+            seenPanel.add(key);
+            sitePanels.push({ view, path: p, caption, latest });
+          };
+          for (const view of site && board.shared ? Object.keys(entry.panels || {}) : ['front', 'back']) {
+            addPanel(folder, entry.panels?.[view], view,
+              site && board.shared ? esc(view) : view === 'front' ? t('전면 카메라', 'Front camera') : t('후면 카메라', 'Back camera'),
+              !site || localRef(folder, entry.manifest) === site.manifest);
+          }
+          if (site && board.shared) {
+            for (const g of usage) {
+              const row = (g.entries || []).find(e => usesSite(e, g.folder));
+              const rev = sites.find(s => s.id === site.id && localRef(g.folder, row?.manifest) === s.manifest);
+              const revTag = rev ? ' · v' + rev.revision : '';
+              const isLatest = rev?.manifest === site.manifest;
+              for (const [view, raw] of Object.entries(row?.panels || {})) {
+                addPanel(g.folder, raw, view, `${esc(view)} · ${esc(g.board.title)}${esc(revTag)}`, isLatest);
+              }
+            }
+          }
+        }
+        const defaultCamera = site ? siteCameras.get(site.id) : null;
+        const latestPanels = sitePanels.filter(p => p.latest);
+        const pickedPanel = kind === 'locations'
+          ? (latestPanels.find(p => p.view === defaultCamera) || latestPanels.find(p => p.view === 'front') || latestPanels[0]
+            || sitePanels.find(p => p.view === defaultCamera) || sitePanels.find(p => p.view === 'front') || sitePanels[0])
+          : null;
+        const reference = (!pickedPanel && ((kind === 'locations' && entry.panels?.front) || entry.imageUrl || (Array.isArray(entry.references) ? entry.references.find(ref => ref && !ref.condition)?.path : ''))) || '';
+        const target = pickedPanel ? pickedPanel.path : (typeof reference === 'string' && reference && !/^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(reference) ? path.resolve(folder, reference) : null);
         const preview = target && regular(dir, target) ? image(file, target, name) : empty('참조 이미지 대기', 'Reference image pending');
+        const surveyOnly = Boolean(kind === 'locations' && site && board.shared && !sitePanels.length);
+        if (surveyOnly) warnings.push(`location ${entry.id}: no real place panels registered; showing 3D survey preview`);
         const fields = kind === 'locations' ? [['layout', '배치·동선', 'Layout / movement'], ['lighting', '시간·조명', 'Time / lighting'], ['invariants', '고정 요소', 'Invariants']] : [['tracking', '추적 방식', 'Tracking']];
         const details = fields.map(([key, labelKo, labelEn]) => field(t(labelKo, labelEn), Array.isArray(entry[key]) ? entry[key].join(' · ') : entry[key])).join('');
         const source = path.join(folder, 'storyboard.html');
@@ -544,20 +585,21 @@ function exportChannel(channelDirectory, { check = false, onlyBoard, onlyCharact
           });
           // The sheet's own built set opens first, so a background is explorable before any shot binds it.
           const manifest = typeof entry.manifest === 'string' && entry.manifest && !/^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(entry.manifest) ? path.resolve(folder, entry.manifest) : null;
+          let blendSection = '';
           if (manifest && regular(dir, manifest)) {
-            const set = locations.sheetView(manifest);
+            const { blend, ...set } = locations.sheetView(manifest);
             views.unshift(set.error ? set : {...set, glb: rel(detailFile, set.glb),
               frames: Object.fromEntries(Object.entries(set.frames).map(([k, f]) => [k, {...f, path: rel(detailFile, f.path)}]))});
+            if (!set.error && blend && regular(dir, blend)) {
+              blendSection = `<section class="ds-card" id="previs"><h2>${t('프리비즈 모델', 'Previsualization model')}</h2><div><p><a download href="${rel(detailFile, blend)}">Blender v${esc(set.revision)} (.blend)</a></p></div></section>`;
+            }
           }
           for (const name of ['location-review-runtime.js','location-review.css']) put(path.join(dir,'assets','review',name), fs.readFileSync(path.join(LOCATION_ASSETS,name)));
-          const directional = (site && board.shared ? Object.keys(entry.panels||{}) : ['front','back']).map(view => {
-            const panel = localRef(folder, entry.panels?.[view]);
-            return panel && regular(dir, panel) ? `<figure>${zoomImage(detailFile, panel, name)}<figcaption>${site && board.shared ? esc(view) : view === 'front' ? t('전면 카메라', 'Front camera') : t('후면 카메라', 'Back camera')}</figcaption></figure>` : '';
-          }).join('');
+          const directional = sitePanels.map(p => `<figure>${zoomImage(detailFile, p.path, name)}<figcaption>${p.caption}</figcaption></figure>`).join('');
           const usageLinks = usage.map(g=>'<a href="'+rel(detailFile,path.join(g.folder,'storyboard.html'))+'#location-sheets">'+esc(g.board.title)+'</a>').join(' · ');
           const media = directional || (target && regular(dir,target) ? zoomImage(detailFile,target,name) : empty('참조 이미지 대기','Reference image pending'));
           const viewer = views.length ? '<div id="location-viewer-host"></div>' : empty('연결된 3D 세트가 없습니다. location_manage build 로 세트를 만들고 시트의 manifest 에 적거나 샷에 연결하세요.','No bound 3D set. Build a location with location_manage, then write its manifest on the sheet or bind a shot.');
-          render(detailFile, name, 'locations', heading(esc(name),esc(entry.description || '')) + media + (usageLinks?'<p>'+usageLinks+'</p>':'') + viewer + '<dl>'+details+'</dl>'+
+          render(detailFile, name, 'locations', heading(esc(name),esc(entry.description || '')) + media + (usageLinks?'<p>'+usageLinks+'</p>':'') + viewer + blendSection + '<dl>'+details+'</dl>'+
             `<p><a href="${rel(detailFile,file)}">${t('배경 시트 목록','Background sheets')}</a></p>`+
             `<link rel="stylesheet" href="${rel(detailFile,path.join(dir,'assets/review/location-review.css'))}">`+
             // file:// pages cannot fetch a GLB; the page carries each set's bytes keyed by the path its entry names.
@@ -575,7 +617,7 @@ function exportChannel(channelDirectory, { check = false, onlyBoard, onlyCharact
           detailHref = rel(file, detailFile);
           detailLink = `<a class="review-primary-link" href="${rel(file, detailFile)}">${t('소품 상세', 'Prop detail')}</a>`;
         }
-        items += `<article class="review-card ds-card" data-card data-search="${esc((name + ' ' + (entry.id || '') + ' ' + board.title).toLocaleLowerCase())}">${detailHref ? `<a class="review-card-art" href="${detailHref}" aria-label="${esc(name)}">${preview}</a>` : preview}<div class="review-card-body"><h2>${detailHref ? `<a href="${detailHref}">${esc(name)}</a>` : esc(name)}</h2><p>${board.shared ? t('채널 공용', 'Shared by the channel') : esc(board.title)} · ${esc(entry.id)}</p><p>${esc(entry.description || '')}</p><dl>${details}</dl>${detailLink}${link}</div></article>`;
+        items += `<article class="review-card ds-card" data-card data-search="${esc((name + ' ' + (entry.id || '') + ' ' + board.title).toLocaleLowerCase())}">${detailHref ? `<a class="review-card-art" href="${detailHref}" aria-label="${esc(name)}">${preview}</a>` : preview}<div class="review-card-body"><h2>${detailHref ? `<a href="${detailHref}">${esc(name)}</a>` : esc(name)}</h2>${surveyOnly ? `<span class="review-reference">${t('3D 미리보기 · 실사 패널 없음', '3D preview · no real panels')}</span>` : ''}<p>${board.shared ? t('채널 공용', 'Shared by the channel') : esc(board.title)} · ${esc(entry.id)}</p><p>${esc(entry.description || '')}</p><dl>${details}</dl>${detailLink}${link}</div></article>`;
       }
     }
     sheetCounts[kind] = count;

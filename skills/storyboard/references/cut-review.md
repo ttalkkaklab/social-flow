@@ -107,6 +107,15 @@ speaker, delivery, timing and viewer intent before recording it. A changed board
 requires another read. The result covers that shot alone. First approvals,
 a shot added while the approved story is being edited, episode pacing reviews, batches and full handoffs still use the procedure below.
 
+For a cycle board, patch the approved shot with `storyboard_apply` so the workflow can save the original. If an older approval lacks this snapshot, set `shotRead.previousBoard` to the episode-relative path of a JavaScript backup containing the approved shot. Restoring that shot alone must reproduce the approved board revision. Check both joins, the cycle duration and the current shot staging. If other shots or the story changed, use the full handoff.
+
+If a cycle retake changes a quoted cue, read the current storyboard transition
+packet. Send the affected incoming or outgoing rows in `shotRead.transitions`.
+Use each adjacent pair once. A `missing` or `unclear` verdict reopens the
+handoff. On the same retake, address every open ID in `shotRead.resolutions`
+with the same evidence required for the full read. A repaired link needs a
+new revision. Changes outside that shot still require the full handoff.
+
 For an independently rendered shot, pass the same `shotId` to
 `location_manage` action `animatic` and `scene_camera_review` actions
 `prepare` and `record`. Inspect the neighboring setups and the new staging

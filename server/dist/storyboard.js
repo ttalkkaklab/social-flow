@@ -16,7 +16,7 @@ import { checkImageResolution } from './flow-image.js';
 import { IMAGE_TIERS } from './gemini-image.js';
 import { imageComposition } from './image-composition.js';
 import { assertCameraPrompt, requireSceneCameraReviews } from './scene-camera-review.js';
-import { authoringGuard, episodePerformance, pacingReadSchema, readAuthoringStatus, requireCycleHandoff, requirePromptHandoff, workflowEpisode } from './production-workflow.js';
+import { authoringGuard, episodePerformance, pacingReadSchema, readAuthoringStatus, rememberApprovedShots, requireCycleHandoff, requirePromptHandoff, workflowEpisode } from './production-workflow.js';
 import { assetCoverage, requireAssets } from './asset-coverage.js';
 import { assetSearchStatus, checkSheetChanges, saveSearchDecision, checkedAssetResearch, researchDirection } from './asset-research.js';
 import { readImageState } from './image-state.js';
@@ -2760,6 +2760,7 @@ export function applyStoryboard(args, opts = {}) {
     // Same-directory temp file + rename: a crash mid-write never leaves a truncated scenes.js behind.
     const tmp = `${file}.${process.pid}.${Date.now()}.tmp`;
     try {
+        rememberApprovedShots(episode, win, editing.status.validatedRevisions.storyboard);
         const kept = new Set((next.SCENES ?? []).map(card => card.id));
         const removesShots = win.SCENES?.some(card => !kept.has(card.id));
         if (removesShots) {
@@ -5759,20 +5760,33 @@ function buildShotImageRequest(args, win) {
             ? { level: 'warn', code: 'location_set_recommended', where: args.id, what: `location_set_recommended: ${uses} shots use ${location} and its sheet names no built set, so each picture recomposes the room from its ${backgroundView} view and the prompt, and the camera and people's places drift between shots — build the set (location_manage build), write its manifest on the sheet, and each shot gets a composition guide from its own camera` }
             : { level: 'warn', where: args.id, what: `the ${location} sheet names no built set, so its ${backgroundView} view supplies the background; exact framing follows the shot prompt — build the set (location_manage build) and write its manifest on the sheet for a camera-matched start image` });
     }
-    // The real place picture beside a set: missing, or painted from another layout than the set's, it fights the guide.
-    if (set && location && args.frame === 'start') {
-        if (typeof selected !== 'string' || !selected)
-            warnings.push({ level: 'warn', code: 'location_panel_missing', where: args.id,
-                what: `location_panel_missing: the ${location} set has no ${backgroundView} panel, so its look comes from the style and prompt alone — make the panel from the set's guide (location_manage match) and save it as ${zone ? `panels["${zone}-${backgroundView}"]` : `panels.${backgroundView}`}` });
-        else if (!plate) {
-            try {
-                const matched = locationContract().panelMatch(win, boardDir, location, [backgroundView], zone).views[backgroundView];
-                if (matched?.status === 'misaligned')
-                    warnings.push({ level: 'warn', code: 'location_panel_misaligned', where: args.id,
-                        what: `location_panel_misaligned: the ${location} ${backgroundView} panel keeps ${matched.score} of the set's layout seen from the sheet camera (overlay ${matched.overlay}), so it may pull the picture away from the guide — repaint it from ${matched.guide} (location_manage match)` });
-            }
-            catch (error) {
-                warnings.push({ level: 'warn', code: 'location_match_unavailable', where: args.id, what: `location_match_unavailable: ${error.message}` });
+    // The real place picture beside a set: missing, a grey survey copy, or painted from another layout than the set's, it fights the guide.
+    if (set && location && (args.frame === 'start' || independentEnd)) {
+        const panelState = locationContract().placePanel(win, boardDir, set, { file: typeof selected === 'string' ? selected : undefined, zone, openingZone: binding?.zoneId, limit });
+        const panelKey = zone ? `panels["${zone}-${backgroundView}"]` : `panels.${backgroundView}`;
+        const legacyHint = zone && !selected && (panels?.front || panels?.back) ? ' (move legacy panels.front/panels.back under the zone key)' : '';
+        const detail = panelState.status === 'survey'
+            ? `location_panel_missing: ${location} uses a grey survey image as its ${zone ? `${zone}-${backgroundView}` : backgroundView} panel — paint a real place picture from the set's guide (location_manage match) and save it as ${panelKey}`
+            : `location_panel_missing: the ${location} set has no ${zone ? `${zone}-${backgroundView}` : backgroundView} panel, so its look comes from the style and prompt alone — make the panel from the set's guide (location_manage match) and save it as ${panelKey}${legacyHint}`;
+        if (panelState.refuse)
+            throw new Error(detail);
+        if (panelState.status === 'missing' || panelState.status === 'survey') {
+            warnings.push({ level: 'warn', code: 'location_panel_missing', where: args.id, what: detail });
+        }
+        else {
+            if (panelState.status === 'look')
+                warnings.push({ level: 'warn', code: 'location_panel_render', where: args.id,
+                    what: `location_panel_render: ${location} uses a Blender look render as its ${zone ? `${zone}-${backgroundView}` : backgroundView} panel — replace it with a real place picture from location_manage match` });
+            if (!plate) {
+                try {
+                    const matched = locationContract().panelMatch(win, boardDir, location, [backgroundView], zone).views[backgroundView];
+                    if (matched?.status === 'misaligned')
+                        warnings.push({ level: 'warn', code: 'location_panel_misaligned', where: args.id,
+                            what: `location_panel_misaligned: the ${location} ${backgroundView} panel keeps ${matched.score} of the set's layout seen from the sheet camera (overlay ${matched.overlay}), so it may pull the picture away from the guide — repaint it from ${matched.guide} (location_manage match)` });
+                }
+                catch (error) {
+                    warnings.push({ level: 'warn', code: 'location_match_unavailable', where: args.id, what: `location_match_unavailable: ${error.message}` });
+                }
             }
         }
     }
@@ -5918,7 +5932,7 @@ function buildShotImageRequest(args, win) {
     }
     if (set && look.length && ordered.length > limit) {
         ordered = ordered.filter((ref) => !look.includes(ref));
-        warnings.push({ level: 'warn', where: args.id, what: `the saved image model has no room for the ${location} sheet picture beside the set render, so the look comes from the style and prompt alone` });
+        warnings.push({ level: 'warn', code: 'location_panel_omitted', where: args.id, what: `the saved image model has no room for the ${location} sheet picture beside the set render, so the look comes from the style and prompt alone` });
     }
     const sourcePaths = ordered.map(ref => resolve(boardDir, ref.path));
     for (const file of sourcePaths)

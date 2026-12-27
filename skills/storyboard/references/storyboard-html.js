@@ -52,7 +52,7 @@ function locationSheets(win, dir) {
   return (win.SB_DOC?.locations || []).filter(e => typeof e?.manifest === 'string' && /^[^/\\:]/.test(e.manifest) && fs.existsSync(path.resolve(dir, e.manifest)))
     .map(e => {
       const v = { ...L.sheetView(path.resolve(dir, e.manifest)), id: e.id, shotId: 'sheet-' + e.id };
-      return v.error ? v : { ...v, glb: relative(v.glb), frames: Object.fromEntries(Object.entries(v.frames).map(([k, f]) => [k, { ...f, path: relative(f.path) }])) };
+      return v.error ? v : { ...v, glb: relative(v.glb), blend: v.blend ? relative(v.blend) : null, frames: Object.fromEntries(Object.entries(v.frames).map(([k, f]) => [k, { ...f, path: relative(f.path) }])) };
     });
 }
 

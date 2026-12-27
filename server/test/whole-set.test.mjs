@@ -217,15 +217,32 @@ test('one real Blender master supplies two episodes and rejects a sealed entranc
       assert.match(L.locationPrompt(m,b,'start'),new RegExp(zoneId+'-table'));
       const matched=L.panelMatch(win,dir,m.id,['back'],zoneId).views.back;
       assert.equal(L.fileHash(path.resolve(dir,matched.guide)),m.survey[zoneId+'-back'].sha256);
+      if(zoneId==='dining'){
+        fs.copyFileSync(path.join(folder,m.survey['dining-back'].path),path.join(dir,'grey-copy.png'));
+        entry.panels={'dining-back':'grey-copy.png'};
+        const spoofed=L.panelMatch(win,dir,m.id,['back'],zoneId);
+        assert.equal(spoofed.views.back.status,'survey');
+        assert.match(spoofed.next[0],/grey survey/);
+        fs.writeFileSync(path.join(dir,'dining-front.png'),'real-dining-photo');
+        entry.panels={'dining-front':'dining-front.png'};
+      }
       L.saveBoard(path.join(dir,'scenes.js'),win);
       entry.manifestSha256='0'.repeat(64);
       assert.throws(()=>L.requireSites(win,dir),/pin the channel/);
     }
+    const view=L.sheetView(manifest);
+    assert.equal(view.cameraId,'dining-front');
+    assert.equal(Object.keys(view.frames)[0],'dining-front');
+    assert.equal(view.blend,path.join(folder,'source.blend'));
     exportChannel(temp);
     const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
     assert.equal(html.match(/<article[^>]*data-card/g)?.length,1);
+    assert.ok(html.includes('dining-front.png'));
     const detail=fs.readFileSync(path.join(root,'details',L.detailFilename('',m.id)),'utf8');
     for(const id of ['dining','kitchen'])assert.ok(detail.includes('episodes/'+id+'/storyboard'));
+    assert.ok(detail.includes('dining-front.png'));
+    assert.ok(detail.includes('href="../market/v1/source.blend"'));
+    assert.ok(!detail.includes(folder));
     const next=path.join(root,m.id,'v2');
     fs.cpSync(folder,next,{recursive:true});
     const newer=path.join(next,'location.json');
@@ -245,6 +262,17 @@ test('one real Blender master supplies two episodes and rejects a sealed entranc
     fs.appendFileSync(path.join(folder,'source.blend'),'changed');
     assert.throws(()=>L.load(manifest),/changed location master/);
   });
+
+test('whole-set verify rejects a master slot pointing at staging.blend',t=>{
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'sf-master-role-'));
+  t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+  const staging=path.join(dir,'staging.blend');
+  fs.writeFileSync(staging,'staging');
+  const asset=p=>({path:p,sha256:L.fileHash(staging)});
+  const m={id:'shop',site:{openState:'open'},cameras:{'dining-front':{}},
+    assets:{master:asset('staging.blend'),render:asset('render.blend'),blend:asset('staging.blend'),glb:asset('preview.glb')},survey:{}};
+  assert.throws(()=>S.verify(m,path.join(dir,'location.json'),{fileHash:L.fileHash,safe:(r,f)=>path.join(r,f)}),/whole_set_required/);
+});
 
 test('an object the state hides does not block a staged sightline',{skip:!fs.existsSync(blender)},t=>{
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),'sf-sightline-'));

@@ -6,7 +6,7 @@ import { intentKey } from '../dist/viewer-intent.js';
 import { compositionPreview } from '../dist/shot-composition.js';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { assertCameraPrompt, cameraReviewPacket, evaluateSceneCameraReadiness, recordSceneCameraReview, requireSceneCameraReviews, unplacedLettering } from '../dist/scene-camera-review.js';
+import { assertCameraPrompt, cameraReadinessSnapshot, cameraReviewPacket, evaluateSceneCameraReadiness, recordSceneCameraReview, requireSceneCameraReviews, unplacedLettering } from '../dist/scene-camera-review.js';
 import { cameraMoveWords, withSceneCamera } from '../dist/video-prompt.js';
 
 test('a ready verdict needs an actual camera decision for each shot, including later parts', t => {
@@ -944,13 +944,96 @@ test('a shot camera receipt covers neither its neighbor nor the full scene and d
   recordSceneCameraReview(episode,board,1,revision,review,undefined,card.id);
   check(card.id);
   assert.equal(evaluateSceneCameraReadiness(episode,board,1,undefined,card.id).status,'ready');
+  const inspect=cameraReadinessSnapshot(episode,board,episode);
+  for (const id of [other.id,undefined,card.id,other.id])
+    assert.deepEqual(inspect(1,id),evaluateSceneCameraReadiness(episode,board,1,episode,id));
   assert.throws(()=>check(),/camera_review_required/);
   assert.throws(()=>check(other.id),/camera_review_required/);
   other.shot.size='ls';
   save();
+  assert.equal(cameraReadinessSnapshot(episode,board,episode)(1,card.id).status,'stale');
   assert.throws(()=>check(card.id),/camera_review_required/);
   delete board.STORY.shotVideoVersion;
   assert.throws(packet,/scope/);
+});
+
+test('changing review scope cannot erase an unresolved camera objection',t=>{
+  for (const rejectScene of [true,false]) {
+    const {episode,board,card,assess,save}=cameraCase(t);
+    const review=(id,verdict,corrections)=>recordSceneCameraReview(episode,board,1,
+      cameraReviewPacket(episode,board,1,undefined,id).revision,
+      {reviewer:'Reader',independent:true,verdict,assessments:[assess],corrections},undefined,id);
+    const source=rejectScene ? undefined : card.id;
+    const target=rejectScene ? card.id : undefined;
+    review(source,'needs_changes');
+    assert.throws(()=>review(target,'ready','I have read the same shot.'),/camera_review_unresolved/);
+    assert.equal(cameraReviewPacket(episode,board,1,undefined,target).openReviews.length,1);
+    card.shot.angle='eye';
+    save();
+    assert.throws(()=>review(target,'ready'),/camera_review_resolution_required/);
+    review(target,'ready','The lower angle now shows the blush on her cheek.');
+    requireSceneCameraReviews(episode,board,[1],undefined,false,target);
+    card.shot.angle='high';
+    save();
+    assert.equal(cameraReviewPacket(episode,board,1,undefined,target).openReviews[0].unchanged,true);
+    assert.throws(()=>review(target,'ready','The angle was reverted.'),/camera_review_unresolved/);
+  }
+});
+
+test('a sibling edit cannot resolve the rejected shot when the reviewer changes scope',t=>{
+  const {episode,board,card,scene,assess,save}=cameraCase(t);
+  const other=structuredClone(card);
+  other.id='s0002';
+  other.shot.directedFor=other.shot.intentKey=intentKey(other,scene);
+  board.SCENES.push(other);
+  save();
+  const review=(id,verdict,assessments)=>recordSceneCameraReview(episode,board,1,
+    cameraReviewPacket(episode,board,1,undefined,id).revision,
+    {reviewer:'Reader',independent:true,verdict,assessments,corrections:'The shot now uses an eye-level view.'},undefined,id);
+  review(undefined,'needs_changes',[{...assess,shotIds:[card.id,other.id]}]);
+  other.shot.angle='eye';
+  save();
+  assert.throws(()=>review(card.id,'ready',[assess]),/camera_review_unresolved/);
+  review(other.id,'ready',[{...assess,shotIds:[other.id]}]);
+});
+
+test('reverting a corrected shot cannot revive an older ready scene',t=>{
+  const {episode,board,card,assess,save,record}=cameraCase(t);
+  record();
+  const review=verdict=>recordSceneCameraReview(episode,board,1,
+    cameraReviewPacket(episode,board,1,undefined,card.id).revision,
+    {reviewer:'Reader',independent:true,verdict,assessments:[assess],corrections:'The lower view reveals her blush.'},undefined,card.id);
+  review('needs_changes');
+  card.shot.angle='low';
+  save();
+  review('ready');
+  card.shot.angle='high';
+  save();
+  assert.throws(()=>requireSceneCameraReviews(episode,board,[1]),/camera_review_required/);
+  const inspect=cameraReadinessSnapshot(episode,board);
+  assert.equal(inspect(1).status,'stale');
+  assert.equal(cameraReviewPacket(episode,board,1).status,'stale');
+  record();
+  requireSceneCameraReviews(episode,board,[1]);
+});
+
+test('a changed join needs a full recheck to resolve an objection on an otherwise unchanged shot',t=>{
+  const {episode,board,scene,card,assess,save}=cameraCase(t);
+  const neighbor=structuredClone(card);
+  neighbor.id='s0002';
+  neighbor.shot.directedFor=neighbor.shot.intentKey=intentKey(neighbor,scene);
+  board.SCENES.push(neighbor);
+  save();
+  const review=(id,verdict,corrections)=>recordSceneCameraReview(episode,board,1,
+    cameraReviewPacket(episode,board,1,undefined,id).revision,
+    {reviewer:'Reader',independent:true,verdict,assessments:[{...assess,shotIds:id?[id]:[card.id,neighbor.id]}],corrections},undefined,id);
+  review(card.id,'needs_changes');
+  neighbor.shot.angle='eye';
+  save();
+  assert.throws(()=>review(card.id,'ready','I saw a new angle.'),/camera_review_unresolved/);
+  assert.throws(()=>review(undefined,'ready'),/camera_review_resolution_required/);
+  review(undefined,'ready','The incoming eye-level angle keeps the sightline across the cut.');
+  requireSceneCameraReviews(episode,board,[1]);
 });
 
 test('a shared face and low hand needs a justified review, while cropping the hand is non-waivable',t=>{
