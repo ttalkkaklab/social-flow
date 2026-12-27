@@ -2326,8 +2326,10 @@ more of `style`, `instruments`, `tempo`, `mood`, `shape`, `dialogueSpace` and `v
 sings them. A `feature` or sung span that covers no spoken line plays in front (`BGM_FRONT_SEP`).
 
 
-One bed under the whole episode is the default and a perfectly good design. This is for when the
-episode changes what it is doing and the music should say so.
+Each scene on a story-first board decides its own music (`score`, `none`, or historical `native`)
+and defines episode-specific cues with a concrete `direction.style` and instrumentation rather
+than reusing one generic bed across the episode. Legacy `prompt` / `prompts` cues below remain
+supported for historical boards:
 
 ```js
 window.MUSIC = {
@@ -2342,9 +2344,10 @@ window.MUSIC = {
     endingFadeSeconds: 2.2,
     silenceRampSeconds: 0.3
   },
-  base:  { prompt: "warm low strings under a calm explanation, leaves space for a spoken voiceover, no melody in the vocal frequency range", bpm: 88,
-           reason: "keeps the explanation calm until the price turns up" },
-  tense: { prompt: "same strings with a low pulsing bass, tighter, still no melody in the vocal range", bpm: 120,
+  // Historical prompt-only cues (new episode cues use identity + direction in story_music):
+  base:  { prompt: "dry upright-bass jazz trio with brushed snare, crisp acoustic focus", bpm: 108,
+           reason: "keeps the street-market exchange brisk until the ledger turns up" },
+  tense: { prompt: "tight 1980s analog synth pulse with dry drum machine, darker harmony", bpm: 120,
            reason: "the chase: one cue across scenes 4–6, building to the catch" },
   close: { asset: "reflect" }            // a channel asset instead of a generated cue
 };
@@ -2358,8 +2361,8 @@ it; don't write a length.
 **Historical Lyria cues** can contain a weighted blend:
 
 ```js
-tense: { prompts: [{ text: "warm low strings, leaves space for a spoken voiceover, no melody in the vocal range", weight: 1.0 },
-                   { text: "low pulsing bass, tighter", weight: 1.5 }],
+tense: { prompts: [{ text: "tight analog bass pulse with brushed percussion", weight: 1.0 },
+                   { text: "muted brass swell, tighter rhythm", weight: 1.5 }],
          bpm: 120, density: 0.4, brightness: 0.4 }
 ```
 

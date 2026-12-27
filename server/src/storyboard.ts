@@ -3739,14 +3739,19 @@ export function writeStoryMusic(args: z.infer<typeof storyMusicSchema>): ApplyRe
   // Under each scored scene, what its spans play over, to read against the reason just written.
   const spanReadout = spotting.spanPlays(board);
   // Read when the cues are chosen: at the opening read of a spotting and with a write that defines one.
-  const earlier = !writing || args.cues?.some(cue => cue.direction) ? earlierCues(dirname(dirname(file))) : [];
+  const earlier = !writing || args.cues?.some(cue => cue.direction) ? earlierCues(dirname(dirname(file)), board.MUSIC as Record<string, unknown> | undefined) : [];
   const worded = (text: unknown) => typeof text === 'string' ? text.normalize('NFKC').toLowerCase().replace(/\s+/g, ' ').replace(/[.!?]+$/, '').trim() : '';
   for (const [name, cue] of cues) {
     const overLines = spanReadout.filter(play => play.cue === name && play.underLines.length), direction = (cue?.direction ?? {}) as Record<string, unknown>;
+    const roles = ((cue?.identity as { roles?: string[] } | undefined)?.roles) ?? [];
     // The words of a song and the words of a line share one band: the mix cannot keep both.
     if (cue?.lyrics && overLines.length) notes.push({ level: 'warn', code: 'song_over_lines', where: `cue ${name}`,
       what: `sung, and ${overLines.map(play => play.span).join(', ')} cover shots with spoken lines (${[...new Set(overLines.flatMap(play => play.underLines.map(line => line.split(' ')[0])))].join(', ')}): where they overlap the words compete — listen, move the entrance, or use bars without singing there` });
     if (!cue?.identity || cue.asset || cue.recording) continue;   // a recorded cue is what it is; the rest reads briefs still to be sent
+    // Without a concrete genre/era idiom in direction.style, generation falls back to generic background beds.
+    if (cue.direction && !roles.includes('stinger') && !worded(direction.style))
+      notes.push({ level: 'warn', code: 'music_style_missing', where: `cue ${name}`,
+        what: 'direction.style is missing — name a concrete genre, era or musical idiom for this episode; music_plan blocks cues without style' });
     // The idiom and the instruments decide what a cue sounds like. One episode shares a palette on purpose; word for word from an
     // earlier episode, they were carried over, not chosen.
     const repeats = ['style', 'instruments'].flatMap(key => {
@@ -3795,7 +3800,7 @@ export function writeStoryMusic(args: z.infer<typeof storyMusicSchema>): ApplyRe
 
   return { ...result, findings: [...result.findings, ...notes],
     spotting: { ...report, boardSha256:current.sha256, intentTrace, scenes: report.scenes.map(scene => { const here = spanReadout.filter(play => play.scenes.includes(scene.scene)); return here.length ? { ...scene, plays: here } : scene; }), cues: cues.map(([name, cue]) => ({ name, source: cue?.asset ? 'asset' : cue?.recording ? ((cue.recording as {provider?: string}).provider ?? 'ace') : cue?.identity ? 'lyria_pending' : 'legacy_unknown', ...(cue?.identity ? {identity:cue.identity} : {}), ...(cue?.direction ? {direction:cue.direction} : {}), ...(cue?.recording ? {recording:cue.recording} : {}), ...(cue?.reason ? { reason: cue.reason } : {}),
-      // The words music_plan sends to Lyria for a cue still waiting for its recording: its direction, then what its roles need.
+      // Local working brief (keeps motifSubject and section notes). music_plan composes the reviewed provider prompt from direction and turns.
       ...(cue?.identity && !cue.asset && !cue.recording ? { aceBrief: brief(name) } : {}), ...(typeof cue?.lyrics === 'string' ? { lyrics: cue.lyrics } : {}) })), direction: project.direction,
       // Which lengths the report stands on. Planned card lengths drift from the takes; the joined film's do not.
       clock: film ? { source: 'joined film', receipt: film.receipt, seconds: film.seconds }
@@ -3806,17 +3811,26 @@ export function writeStoryMusic(args: z.infer<typeof storyMusicSchema>): ApplyRe
 
 /**
  * What the channel's latest episodes score with, for a director to choose against: the cues a span plays on the five
- * scored sibling boards changed last. Data, not a verdict: a theme may return on purpose.
+ * distinct scored sibling boards changed last, preferring recorded boards and skipping copied drafts. Data, not a verdict:
+ * a theme may return on purpose.
  */
-function earlierCues(episode: string): Array<Record<string, unknown>> {
+function cueFingerprint(music: Record<string, any> | undefined): string {
+  const played = new Set((Array.isArray(music?.$timeline) ? music.$timeline : []).map((span: { cue?: string }) => span.cue));
+  return JSON.stringify(Object.entries(music ?? {})
+    .filter(([name, cue]) => !name.startsWith('$') && played.has(name) && cue?.identity && cue.direction)
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([name, cue]) => [name, cue.identity.roles ?? [], ...['style', 'instruments', 'tempo', 'mood', 'shape', 'dialogueSpace'].map(key => cue.direction[key] ?? ''), Boolean(cue.lyrics)]));
+}
+
+function earlierCues(episode: string, currentMusic?: Record<string, unknown>): Array<Record<string, unknown>> {
   const root = dirname(episode);
   if (basename(root) !== 'episodes') return [];
-  // ponytail: the 20 boards changed last, by file time. A channel that keeps more drafts than that beside its episodes needs an index.
+  // Scan the 30 boards changed last by mtime so copied drafts do not crowd out five distinct earlier episodes.
   const boards = readdirSync(root).filter(name => name !== basename(episode)).map(name => join(root, name, 'storyboard/scenes.js'))
-    .filter(file => existsSync(file)).map(file => ({ file, at: statSync(file).mtimeMs })).sort((a, b) => b.at - a.at).slice(0, 20);
-  const found: Array<Record<string, unknown>[]> = [];
-  for (const { file } of boards) {
-    if (found.length === 5) break;
+    .filter(file => existsSync(file)).map(file => ({ file, at: statSync(file).mtimeMs })).sort((a, b) => b.at - a.at).slice(0, 30);
+  const currentFp = cueFingerprint(currentMusic as Record<string, any> | undefined);
+  const candidates: Array<{ at: number; hasRecorded: boolean; fp: string; cues: Array<Record<string, unknown>> }> = [];
+  for (const { file, at } of boards) {
     try {
       const music = (readBoard(file).win.MUSIC ?? {}) as Record<string, any>;
       const played = new Set((Array.isArray(music.$timeline) ? music.$timeline : []).map((span: { cue?: string }) => span.cue));
@@ -3824,8 +3838,19 @@ function earlierCues(episode: string): Array<Record<string, unknown>> {
         episode: basename(dirname(dirname(file))), cue: name, roles: cue.identity.roles ?? [],
         ...Object.fromEntries(['style', 'instruments', 'tempo', 'mood', 'shape', 'dialogueSpace'].flatMap(key => typeof cue.direction[key] === 'string' ? [[key, cue.direction[key]]] : [])),
         ...(cue.lyrics ? { sung: true } : {}), recorded: !!cue.recording }));
-      if (scored.length) found.push(scored);
+      if (!scored.length) continue;
+      const fp = cueFingerprint(music);
+      if (currentFp !== '[]' && fp === currentFp) continue;
+      candidates.push({ at, hasRecorded: scored.some(c => c.recorded), fp, cues: scored });
     } catch { /* a sibling board that does not read is not this episode's problem */ }
+  }
+  candidates.sort((a, b) => Number(b.hasRecorded) - Number(a.hasRecorded) || b.at - a.at);
+  const seen = new Set<string>(), found: Array<Record<string, unknown>[]> = [];
+  for (const item of candidates) {
+    if (seen.has(item.fp)) continue;
+    seen.add(item.fp);
+    found.push(item.cues);
+    if (found.length === 5) break;
   }
   return found.flat();
 }

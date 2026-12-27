@@ -116,17 +116,27 @@ function sourceMusicDirection(board, scene) {
 
 // What each role asks of the recording. The cue's own direction opens the brief and these follow it. The spot decides where it plays.
 const ROLE_BRIEF = {
-  leitmotif: cue => `Leitmotif for ${cue.identity.motifSubject}: state one short motif of three to six notes alone in the opening bars and keep its pitches, rhythm and instrument recognizable to the end.`,
-  ostinato: () => 'Ostinato: one figure of one or two bars repeated from the first beat with no new melody. Add or drop layers to change the tension and end on a clean stop.',
-  underscore: () => 'Underscore: a bed behind the scene, with dynamics even enough to fade in or out at any bar.',
-  feature: () => 'Feature: leads a passage without lines from the foreground, with a full dynamic arc.',
-  stinger: () => 'Stinger: isolated one-shot accents, each starting on its first sample and decaying to silence within three seconds, with two seconds of silence between them. No intro, bed or rhythm.',
+  leitmotif: cue => `Leitmotif for ${cue.identity.motifSubject}: state one short motif of three to six notes early and keep its rhythm and timbre recognizable.`,
+  ostinato: () => 'Ostinato: one repeating figure of one or two bars; add or drop layers to shift tension and end cleanly.',
+  underscore: () => 'Underscore: supports the scene behind the action without taking focus.',
+  feature: () => 'Feature: leads a passage without lines from the foreground.',
+  stinger: () => 'Stinger: isolated one-shot accents hitting on the first sample and decaying cleanly to silence within three seconds, with two seconds of silence between them. No intro or bed.',
+};
+// Role cues kept in the provider prompt. Underscore and feature govern mix placement rather than adding stock filler.
+const SCORE_ROLE_BRIEF = {
+  leitmotif: () => 'State one short recognizable motif early and preserve its rhythm and timbre on each return.',
+  ostinato: () => 'Repeating 1-2 bar rhythmic figure; add or drop layers to shift tension and end cleanly.',
+  stinger: () => 'Isolated one-shot accents hitting immediately and decaying cleanly within three seconds, separated by two seconds of silence. No intro or bed.',
 };
 const DIRECTION_LABELS = { style: 'Style', instruments: 'Instruments', tempo: 'Tempo', mood: 'Mood', shape: 'Shape', dialogueSpace: 'Room for speech' };
 const stop = text => /[.!?]$/.test(text.trim()) ? text.trim() : text.trim() + '.';
-// The board decides this sentence, not the author: a cue leaves room for a voice where one of its spans covers a spoken line.
-const speechRoom = (board, name) => !board.MUSIC[name].lyrics && spanPlays(board).some(play => play.cue === name && play.underLines.length)
-  ? 'Lines are spoken over parts of this music: leave the vocal range clear there.' : '';
+// The board adds one short speech-clearance note only when no authored dialogueSpace already says it.
+const speechRoom = (board, name) => {
+  const cue = board.MUSIC[name];
+  if (cue.lyrics || (typeof cue.direction?.dialogueSpace === 'string' && cue.direction.dialogueSpace.trim())) return '';
+  return spanPlays(board).some(play => play.cue === name && play.underLines.length)
+    ? 'Leave the vocal range clear under spoken lines.' : '';
+};
 // Who is heard. The words of a sung cue travel as lyrics, apart from the brief.
 const voiceLine = ({ lyrics, direction }) => lyrics ? `Sung${direction?.vocal ? ': ' + stop(direction.vocal) : '.'} The words are supplied as lyrics.` : 'Instrumental only, no singing or spoken words.';
 // A sung cue, or one whose role is to lead, plays in front: the builder renders its spans near the level of the film's own sound.
@@ -264,8 +274,7 @@ module.exports.passageEdit = passageEdit;
 function scorePrompt(board,name,turns) {
   const cue = board.MUSIC[name];
   const {roles = [], worldSource} = cue.identity;
-  const pieces = Object.keys(ROLE_BRIEF).filter(role=>roles.includes(role)).map(role =>
-    role === 'leitmotif' ? 'State a short recognizable motif. Preserve its rhythm and contour on each return.' : ROLE_BRIEF[role](cue));
+  const pieces = Object.keys(SCORE_ROLE_BRIEF).filter(role=>roles.includes(role)).map(role => SCORE_ROLE_BRIEF[role](cue));
   if (worldSource) pieces.push('Source music heard within the scene.');
   const fields = Object.keys(DIRECTION_LABELS).flatMap(key=>cue.direction?.[key] ? [cue.direction[key]] : []);
   const passages = intentTrace(board).passages.filter(p=>p.cue === name);

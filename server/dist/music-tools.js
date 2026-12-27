@@ -56,7 +56,7 @@ export const MUSIC_TOOLS = [
         description: 'Generate music using the official ElevenLabs API from prompt OR compositionPlan. Returns local MP3 and song ID. Do NOT use for spoken dialogue — use tts_elevenlabs_generate. Length and forceInstrumental apply only to prompt; seed applies only to plan. Plan styles must be English; lyrics are in chunk text. Configured production uses music_plan. Audio-reference/inpainting chunks are not supported by this adapter.',
         inputSchema: { type: 'object', additionalProperties: false, properties: { ...files,
                 modelId: { type: 'string', enum: ['music_v2', 'music_v2_5'], default: 'music_v2_5', description: 'Eleven Music model ID; managed execution inherits saved selection.' },
-                prompt: { type: 'string', maxLength: 4100, description: 'Music description, e.g. 30 seconds of soft piano under narration. Mutually exclusive with compositionPlan.' },
+                prompt: { type: 'string', maxLength: 4100, description: 'Music description, e.g. 30 seconds of playful French pizzicato woodwinds and brushed snare at 112 BPM. Mutually exclusive with compositionPlan.' },
                 musicLengthMs: { type: 'integer', minimum: 3000, maximum: 600000, description: 'Prompt-mode length in milliseconds, e.g. 30000.' },
                 forceInstrumental: { type: 'boolean', description: 'Prompt-only native no-vocals control, e.g. true for BGM.' },
                 seed: { type: 'integer', minimum: 0, maximum: 2147483647, description: 'Plan-only seed, e.g. 42. Does not guarantee exact reproducibility.' },

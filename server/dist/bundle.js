@@ -126049,10 +126049,11 @@ function writeStoryMusic(args) {
       notes.push({ level: "warn", code: "leitmotif_once", where: `cue ${name2}`, what: `the leitmotif for ${motif.motifSubject} plays once \u2014 spot its return from the same recording where ${motif.motifSubject} comes back` });
   }
   const spanReadout = spotting.spanPlays(board);
-  const earlier = !writing || args.cues?.some((cue) => cue.direction) ? earlierCues(dirname11(dirname11(file3))) : [];
+  const earlier = !writing || args.cues?.some((cue) => cue.direction) ? earlierCues(dirname11(dirname11(file3)), board.MUSIC) : [];
   const worded = (text8) => typeof text8 === "string" ? text8.normalize("NFKC").toLowerCase().replace(/\s+/g, " ").replace(/[.!?]+$/, "").trim() : "";
   for (const [name2, cue] of cues2) {
     const overLines = spanReadout.filter((play) => play.cue === name2 && play.underLines.length), direction2 = cue?.direction ?? {};
+    const roles = cue?.identity?.roles ?? [];
     if (cue?.lyrics && overLines.length) notes.push({
       level: "warn",
       code: "song_over_lines",
@@ -126060,6 +126061,13 @@ function writeStoryMusic(args) {
       what: `sung, and ${overLines.map((play) => play.span).join(", ")} cover shots with spoken lines (${[...new Set(overLines.flatMap((play) => play.underLines.map((line2) => line2.split(" ")[0])))].join(", ")}): where they overlap the words compete \u2014 listen, move the entrance, or use bars without singing there`
     });
     if (!cue?.identity || cue.asset || cue.recording) continue;
+    if (cue.direction && !roles.includes("stinger") && !worded(direction2.style))
+      notes.push({
+        level: "warn",
+        code: "music_style_missing",
+        where: `cue ${name2}`,
+        what: "direction.style is missing \u2014 name a concrete genre, era or musical idiom for this episode; music_plan blocks cues without style"
+      });
     const repeats = ["style", "instruments"].flatMap((key) => {
       const text8 = worded(direction2[key]), others = text8 ? earlier.filter((c) => worded(c[key]) === text8).map((c) => `${c.episode}/${c.cue}`) : [];
       return others.length ? [`${key} (${others.join(", ")})`] : [];
@@ -126138,7 +126146,7 @@ function writeStoryMusic(args) {
         ...cue?.direction ? { direction: cue.direction } : {},
         ...cue?.recording ? { recording: cue.recording } : {},
         ...cue?.reason ? { reason: cue.reason } : {},
-        // The words music_plan sends to Lyria for a cue still waiting for its recording: its direction, then what its roles need.
+        // Local working brief (keeps motifSubject and section notes). music_plan composes the reviewed provider prompt from direction and turns.
         ...cue?.identity && !cue.asset && !cue.recording ? { aceBrief: brief(name2) } : {},
         ...typeof cue?.lyrics === "string" ? { lyrics: cue.lyrics } : {}
       })),
@@ -126151,13 +126159,17 @@ function writeStoryMusic(args) {
     }
   };
 }
-function earlierCues(episode) {
+function cueFingerprint(music) {
+  const played = new Set((Array.isArray(music?.$timeline) ? music.$timeline : []).map((span) => span.cue));
+  return JSON.stringify(Object.entries(music ?? {}).filter(([name2, cue]) => !name2.startsWith("$") && played.has(name2) && cue?.identity && cue.direction).sort(([a], [b]) => a.localeCompare(b)).map(([name2, cue]) => [name2, cue.identity.roles ?? [], ...["style", "instruments", "tempo", "mood", "shape", "dialogueSpace"].map((key) => cue.direction[key] ?? ""), Boolean(cue.lyrics)]));
+}
+function earlierCues(episode, currentMusic) {
   const root = dirname11(episode);
   if (basename17(root) !== "episodes") return [];
-  const boards = readdirSync7(root).filter((name2) => name2 !== basename17(episode)).map((name2) => join21(root, name2, "storyboard/scenes.js")).filter((file3) => existsSync43(file3)).map((file3) => ({ file: file3, at: statSync33(file3).mtimeMs })).sort((a, b) => b.at - a.at).slice(0, 20);
-  const found = [];
-  for (const { file: file3 } of boards) {
-    if (found.length === 5) break;
+  const boards = readdirSync7(root).filter((name2) => name2 !== basename17(episode)).map((name2) => join21(root, name2, "storyboard/scenes.js")).filter((file3) => existsSync43(file3)).map((file3) => ({ file: file3, at: statSync33(file3).mtimeMs })).sort((a, b) => b.at - a.at).slice(0, 30);
+  const currentFp = cueFingerprint(currentMusic);
+  const candidates = [];
+  for (const { file: file3, at: at2 } of boards) {
     try {
       const music = readBoard(file3).win.MUSIC ?? {};
       const played = new Set((Array.isArray(music.$timeline) ? music.$timeline : []).map((span) => span.cue));
@@ -126169,9 +126181,20 @@ function earlierCues(episode) {
         ...cue.lyrics ? { sung: true } : {},
         recorded: !!cue.recording
       }));
-      if (scored.length) found.push(scored);
+      if (!scored.length) continue;
+      const fp = cueFingerprint(music);
+      if (currentFp !== "[]" && fp === currentFp) continue;
+      candidates.push({ at: at2, hasRecorded: scored.some((c) => c.recorded), fp, cues: scored });
     } catch {
     }
+  }
+  candidates.sort((a, b) => Number(b.hasRecorded) - Number(a.hasRecorded) || b.at - a.at);
+  const seen = /* @__PURE__ */ new Set(), found = [];
+  for (const item2 of candidates) {
+    if (seen.has(item2.fp)) continue;
+    seen.add(item2.fp);
+    found.push(item2.cues);
+    if (found.length === 5) break;
   }
   return found.flat();
 }
@@ -149071,7 +149094,7 @@ var MUSIC_TOOLS = [
     inputSchema: { type: "object", additionalProperties: false, properties: {
       ...files2,
       modelId: { type: "string", enum: ["music_v2", "music_v2_5"], default: "music_v2_5", description: "Eleven Music model ID; managed execution inherits saved selection." },
-      prompt: { type: "string", maxLength: 4100, description: "Music description, e.g. 30 seconds of soft piano under narration. Mutually exclusive with compositionPlan." },
+      prompt: { type: "string", maxLength: 4100, description: "Music description, e.g. 30 seconds of playful French pizzicato woodwinds and brushed snare at 112 BPM. Mutually exclusive with compositionPlan." },
       musicLengthMs: { type: "integer", minimum: 3e3, maximum: 6e5, description: "Prompt-mode length in milliseconds, e.g. 30000." },
       forceInstrumental: { type: "boolean", description: "Prompt-only native no-vocals control, e.g. true for BGM." },
       seed: { type: "integer", minimum: 0, maximum: 2147483647, description: "Plan-only seed, e.g. 42. Does not guarantee exact reproducibility." },
@@ -156957,7 +156980,7 @@ Returns: a text block with the saved .mp3 file path (44.1kHz stereo, exactly 30 
       properties: {
         prompt: {
           type: "string",
-          description: 'Natural-language description including genre, instruments, BPM, key, mood (e.g., "Calm lo-fi hip hop, 80 BPM, C major, soft piano and vinyl crackle, instrumental only")'
+          description: 'Natural-language description including genre, instruments, BPM, key, mood (e.g., "Dry upright-bass jazz trio, 108 BPM, D minor, brushed snare and electric organ, wry and brisk, instrumental")'
         },
         outputPath: {
           type: "string",
@@ -157376,7 +157399,7 @@ Returns: categorized text lists \u2014 32 genres, 25 moods, 22 instruments (non-
         },
         style: {
           type: "string",
-          description: 'Music style, usable in either mode, at most 1000 characters. Example: "calm lo-fi, soft piano, space for voiceover"',
+          description: 'Music style, usable in either mode, at most 1000 characters. Example: "1990s Korean acoustic folk guitar, 94 BPM, dry fingerpicked rhythm, crisp acoustic focus"',
           maxLength: 1e3
         },
         title: {
@@ -157451,7 +157474,7 @@ Returns: saved file path(s). Pass filename ending in .wav to transcode for .work
       properties: {
         prompt: {
           type: "string",
-          description: 'Sound description, max 500 chars (e.g. "soft lo-fi bed, muted keys, leaves space for a spoken voiceover, no melody in the vocal range")'
+          description: 'Sound description, max 500 chars (e.g. "tight 1980s analog synth pulse, 118 BPM, dry drum machine, restrained midrange under speech")'
         },
         soundLoop: {
           type: "boolean",
@@ -158501,7 +158524,7 @@ Returns: set \u2014 the saved decision, its decisionSha256 and warnings; render 
 
 Do NOT leave a scene without a decision because silence is the default \u2014 a scene nobody decided reads undecided, and the report marks payoff and turn scenes. Do NOT name another episode's file as a cue: an original cue is generated for this episode after the user authorizes the spend. For separate beats in one scene, give each an id, trigger and measured start/end; repeat its id to update only that beat. Use gain points for a release under a specific word. Compare the selected excerpt with the dry scene.
 
-Returns: the file written or not, counts, findings (! violation \xB7 warning), and the spotting report \u2014 each scene's decision, cue and mismatch, what each span plays over (plays: whether it is planned on whole shots or measured, the shots it opens and closes on, the spoken lines under it, the bars it asks for and the fades written with it), the spans still planned, the undecided scenes, the cues with the music brief music_plan will hand over (aceBrief), the saved direction, which clock the lengths stand on (clock), earlier episodes' cues (earlier) and unspoken stretches no undecided scene has spotted (withoutLines). Once the takes are joined, pass the watched film's receipt as film: each passage then carries filmSeconds and its clock, and an audition needs no typed clock.`,
+Returns: the file written or not, counts, findings (! violation \xB7 warning), and the spotting report \u2014 each scene's decision, cue and mismatch, what each span plays over (plays: whether it is planned on whole shots or measured, the shots it opens and closes on, the spoken lines under it, the bars it asks for and the fades written with it), the spans still planned, the undecided scenes, the cues with their local working brief (aceBrief; music_plan composes the reviewed provider prompt from direction and turns), the saved direction, which clock the lengths stand on (clock), earlier episodes' cues (earlier) and unspoken stretches no undecided scene has spotted (withoutLines). Once the takes are joined, pass the watched film's receipt as film: each passage then carries filmSeconds and its clock, and an audition needs no typed clock.`,
     inputSchema: zodToJsonSchema(storyMusicSchema, { $refStrategy: "none" })
   },
   {
@@ -159822,7 +159845,7 @@ function planMusicCue(raw) {
       planId: plan.id,
       quote: plan.quote,
       outputFile: plan.outputFile,
-      instructions: "Use music_execute with directory and planId within the approved budget. Save the interaction ID, WAV and SHA-256. Audition every excerpt."
+      instructions: "Use music_execute with directory and planId within the approved budget. Save the interaction ID, WAV and SHA-256. Let a human hear the generated audio before recording auditions."
     };
   }
   const boardFile2 = path50.join(directory5, "storyboard/scenes.js");
@@ -159870,6 +159893,9 @@ function planMusicCue(raw) {
     const roles = score2.identity.roles ?? [];
     if (!score2.direction || roles.includes("stinger") && roles.length !== 1)
       return blocked("incompatible_direction", "Supply musical direction and isolate standalone stingers.");
+    const direction2 = score2.direction;
+    if (!roles.includes("stinger") && (typeof direction2.style !== "string" || !direction2.style.trim()))
+      return blocked("music_style_missing", "Set direction.style in story_music to a concrete genre, era or musical idiom for this episode before planning music.");
     for (const p of film ? uses : []) for (const row2 of p.rows) {
       const shot2 = film.shots.get(row2.shotId);
       const past = shot2 === void 0 ? void 0 : row2.from >= shot2.exactSeconds ? row2.from : typeof row2.to === "number" && row2.to > shot2.exactSeconds + 1e-9 ? row2.to : void 0;
