@@ -45,7 +45,12 @@ test('a Flow image follows its own pending tile across reordering and rejects co
     t.after(()=>prev?Object.defineProperty(globalThis,name,prev):delete globalThis[name]);
     Object.defineProperty(globalThis,name,{value,configurable:true});
   }
+  rows=[tile(prompt+'\nAt dusk')];
   const waiting=imageResult(prompt);
+  rows[0].id=randomUUID();
+  notify();
+  rows=[own,other];
+  notify();
   rows.reverse();
   other.id=randomUUID();
   notify();

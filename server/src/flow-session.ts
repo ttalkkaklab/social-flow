@@ -1003,13 +1003,24 @@ function editorCall(drive:Driver,spaceId:number,binding:Binding,root:string) {
     const job={...body,action,binding,stop};
     if(!['sync','draft','generate','image'].includes(action))return drive(spaceId,binding.profileId,job);
     check(hex.safeParse(manifest).success,'manifest_required');
-    // The browser process consumes this single-use receipt before opening the
-    // editor. Bind the entire payload, including the ordered items and guard.
+    // Bind the ordered inputs and guard. Image submissions keep this
+    // permission revocable through preparation, up to the actual click.
     const prepared={...job,manifest,handoff:randomUUID(),handoffExpires:Date.now()+180000};
     const receipt=path.join(root,'dispatch-'+prepared.handoff+'.sha256');
-    fs.writeFileSync(receipt,sha(JSON.stringify(prepared)),{flag:'wx',mode:0o600});
-    try{return await drive(spaceId,binding.profileId,prepared);}
-    finally{fs.rmSync(receipt,{force:true});}
+    try {fs.writeFileSync(receipt,sha(JSON.stringify(prepared)),{flag:'wx',mode:0o600});}
+    catch(error) {
+      if(action==='image')return {state:'not_sent',reason:'flow_image_receipt_failed'};
+      throw error;
+    }
+    try {return await drive(spaceId,binding.profileId,prepared);}
+    catch(error) {
+      if(action!=='image')throw error;
+      // A lost reply after consumption may still represent a live request.
+      // Only revoking an unused receipt proves there was no click.
+      try {fs.unlinkSync(receipt);} catch {throw error;}
+      const message=(error as Error).message;
+      return {state:'not_sent',reason:/^flow_[a-z_]+$/.test(message)?message:'flow_image_preflight_failed'};
+    } finally {fs.rmSync(receipt,{force:true});}
   };
 }
 
@@ -1170,6 +1181,7 @@ async function runImageBatch(input:Extract<Input,{action:'image_batch'}>,drive:D
           items.push(item);
         }
         const characters=await validate(task);
+        const requiredCharacters=castRequirements(files,current()).map(c=>c.characterName);
         if(halted)return;
         await update(now=>{
           check(!halted && !fs.existsSync(stop),'stopped');
@@ -1180,7 +1192,6 @@ async function runImageBatch(input:Extract<Input,{action:'image_batch'}>,drive:D
             j.promptHash===promptHash && j.phase!=='completed' || j.episode===episode && (j.requestId===plan.requestId || j.assetId===plan.assetId && j.phase!=='completed')),'image_pending');
           images[plan.id]={promptHash,episode,spaceId,requestId:plan.requestId,assetId:plan.assetId,file:target,manifest,phase:'dispatching'};
         });
-        const requiredCharacters=castRequirements(files,current()).map(c=>c.characterName);
         const response=z.discriminatedUnion('state',[
           z.object({state:z.literal('candidate'),id:uuid}),
           z.object({state:z.literal('not_sent'),reason:z.string().regex(/^flow_[a-z_]+$/)}),
@@ -1228,7 +1239,8 @@ async function runImageBatch(input:Extract<Input,{action:'image_batch'}>,drive:D
       const workers=[...new Set(available)];
       await Promise.all(workers.map(async space=>{
         while(!halted) {
-          const index=queue.findIndex(p=>p.prior?p.prior.spaceId===space:!claims(state,episode,space).occupied);
+          const occupied=claims(read(),episode,space).occupied;
+          const index=queue.findIndex(p=>p.prior?p.prior.spaceId===space:!occupied);
           if(index<0)return;
           const [task]=queue.splice(index,1);
           try {await holding(root,'space-'+space,()=>run(task,space));}

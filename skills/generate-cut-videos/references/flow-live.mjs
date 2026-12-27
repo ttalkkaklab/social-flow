@@ -16,7 +16,7 @@ const click = (page,target,label)=>page.click(target,{label});
 const esc = page=>page.keyboard.press('Escape');
 const same = (a,b)=>JSON.stringify(a)===JSON.stringify(b);
 
-function consumeHandoff(job) {
+function checkHandoff(job,consume=true) {
   check(key.test(job.handoff) && /^[a-f0-9]{64}$/.test(job.manifest) &&
     Number.isSafeInteger(job.handoffExpires) && Date.now()<job.handoffExpires &&
     typeof job.stop==='string','handoff_required');
@@ -25,7 +25,7 @@ function consumeHandoff(job) {
   try {
     expected=readFileSync(receipt,'utf8');
     // Only one caller can remove the receipt, even across browser processes.
-    unlinkSync(receipt);
+    if(consume || expected!==sha(JSON.stringify(job)))unlinkSync(receipt);
   } catch { fail('handoff_required'); }
   check(expected===sha(JSON.stringify(job)),'handoff_changed');
 }
@@ -968,8 +968,17 @@ async function balance(page,job) {
 export async function imageResult(prompt) {
   return new Promise(resolve=>{
     const tiles=()=>[...document.querySelectorAll('flow-grid-tile-container')];
-    const matches=()=>tiles().filter(t=>t.querySelector('flow-pending-tile') &&
-      ('\n'+t.innerText.replace(/\r/g,'')+'\n').includes('\n'+prompt+'\n'));
+    const matches=()=>tiles().filter(tile=>{
+      const pending=tile.querySelector('flow-pending-tile');
+      if(!pending)return false;
+      // Never match one line inside a different, longer prompt. Flow can
+      // display a progress percentage next to the full text.
+      const text=tile.innerText.replace(/\r/g,'').trim();
+      if(text===prompt)return true;
+      const progress=pending.innerText?.trim();
+      if(!/^\d{1,3}%$/.test(progress))return false;
+      return text===progress+'\n'+prompt || text===prompt+'\n'+progress;
+    });
     const before=new Set(tiles().map(t=>t.querySelector('flow-image-tile img[data-media-id]')?.dataset.mediaId).filter(Boolean));
     let tile,title;
     const finish=id=>{clearTimeout(timer);observer.disconnect();resolve(id);};
@@ -1043,7 +1052,10 @@ async function generateImage(page,job,newPage) {
       imageAspect:job.aspect,imagePrompt:job.prompt,credits:0,expiresAt:job.handoffExpires};
     const revision=await page.evaluate(editorBoundary,guard);
     check(revision && !existsSync(job.stop) && verifyEvidence(job),'image_quote_changed');
+    // Only the winner of this unlink can activate the editor. If the
+    // transport fails earlier the server can still revoke the permission.
     clicking=true;
+    checkHandoff(job);
     const sent=await page.evaluate(editorBoundary,{...guard,revision});
     if(!sent)return {state:'not_sent',reason:'flow_image_quote_changed'};
     const id=await page.evaluate(imageResult,prompt);
@@ -1073,7 +1085,7 @@ export async function drive(page,job,newPage) {
   if((job.action==='draft'||job.action==='generate') && job.characters?.length)
     check(job.mode==='ingredients','character_ingredients_required');
   if(['sync','draft','generate','image'].includes(job.action)) {
-    consumeHandoff(job);
+    checkHandoff(job,job.action!=='image');
     if(!verifyEvidence(job)) {
       if(job.action==='generate')return {state:'not_sent',reason:'flow_review_changed'};
       fail('review_changed');

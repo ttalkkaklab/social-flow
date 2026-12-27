@@ -1242,7 +1242,10 @@ test('independent Flow image plans fill four editors, reuse them and never resen
       entered.push(space);
       if(entered.length===4)release();
       await ready;
-      if(entered.length===5)throw Error('flow_ego_unconfirmed');
+      if(entered.length===5) {
+        fs.unlinkSync(join(job.stop,'..','dispatch-'+job.handoff+'.sha256'));
+        throw Error('flow_ego_unconfirmed');
+      }
       const id=randomUUID();
       results.set(id,space);
       return {state:'candidate',id};
@@ -1283,6 +1286,27 @@ test('independent Flow image plans fill four editors, reuse them and never resen
     throw Error('offline');
   });
   assert.equal(retry.images[0].error,'offline');
+  const more=['east','west'].map(id=>planImage({directory,assetId:id,requestId:id+'-v1',operation:'text',
+    args:{prompt:'A '+id+' view',aspectRatio:'1:1'}}));
+  const serial={...batch,spaceId:56,parallelism:1,imageEntries:more.map(p=>({directory,planId:p.id}))};
+  const before=await flowSession(serial,async()=>{throw Error('flow_wrong_space');});
+  assert.equal(before.images[0].error,'flow_wrong_space');
+  assert.equal(before.images[0].phase,'untouched');
+  const firstId=randomUUID();
+  const pause=await flowSession(serial,async(space,profile,job)=>{
+    if(job.action==='image')return {state:'candidate',id:firstId};
+    throw Error('download interrupted');
+  });
+  assert.deepEqual(pause.images.map(i=>i.phase),['candidate','untouched']);
+  const calls=[];
+  const done=await flowSession(serial,async(space,profile,job)=>{
+    calls.push(job.action);
+    if(job.action==='image')return {state:'candidate',id:randomUUID()};
+    fs.copyFileSync(original,job.file);
+    return {id:job.id};
+  });
+  assert.deepEqual(calls,['imageDownload','image','imageDownload']);
+  assert.deepEqual(done.images.map(i=>i.phase),['completed','completed']);
   assert.deepEqual(replay.images[0].usedReferenceImages,[join(dir,'boat.png')]);
 });
 

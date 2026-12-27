@@ -147912,9 +147912,23 @@ function editorCall(drive, spaceId, binding, root) {
     check2(hex.safeParse(manifest2).success, "manifest_required");
     const prepared = { ...job, manifest: manifest2, handoff: randomUUID25(), handoffExpires: Date.now() + 18e4 };
     const receipt = path46.join(root, "dispatch-" + prepared.handoff + ".sha256");
-    fs34.writeFileSync(receipt, sha5(JSON.stringify(prepared)), { flag: "wx", mode: 384 });
+    try {
+      fs34.writeFileSync(receipt, sha5(JSON.stringify(prepared)), { flag: "wx", mode: 384 });
+    } catch (error2) {
+      if (action2 === "image") return { state: "not_sent", reason: "flow_image_receipt_failed" };
+      throw error2;
+    }
     try {
       return await drive(spaceId, binding.profileId, prepared);
+    } catch (error2) {
+      if (action2 !== "image") throw error2;
+      try {
+        fs34.unlinkSync(receipt);
+      } catch {
+        throw error2;
+      }
+      const message = error2.message;
+      return { state: "not_sent", reason: /^flow_[a-z_]+$/.test(message) ? message : "flow_image_preflight_failed" };
     } finally {
       fs34.rmSync(receipt, { force: true });
     }
@@ -148067,6 +148081,7 @@ async function runImageBatch(input2, drive, root, file3) {
           items.push(item2);
         }
         const characters = await validate2(task);
+        const requiredCharacters2 = castRequirements(files3, current2()).map((c) => c.characterName);
         if (halted) return;
         await update((now) => {
           check2(!halted && !fs34.existsSync(stop), "stopped");
@@ -148075,7 +148090,6 @@ async function runImageBatch(input2, drive, root, file3) {
           check2(!images[plan.id] && !Object.values(images).some((j) => j.file === target || j.promptHash === promptHash && j.phase !== "completed" || j.episode === episode && (j.requestId === plan.requestId || j.assetId === plan.assetId && j.phase !== "completed")), "image_pending");
           images[plan.id] = { promptHash, episode, spaceId, requestId: plan.requestId, assetId: plan.assetId, file: target, manifest: manifest2, phase: "dispatching" };
         });
-        const requiredCharacters2 = castRequirements(files3, current2()).map((c) => c.characterName);
         const response3 = external_exports.discriminatedUnion("state", [
           external_exports.object({ state: external_exports.literal("candidate"), id: uuid3 }),
           external_exports.object({ state: external_exports.literal("not_sent"), reason: external_exports.string().regex(/^flow_[a-z_]+$/) })
@@ -148134,7 +148148,8 @@ async function runImageBatch(input2, drive, root, file3) {
       const workers = [...new Set(available2)];
       await Promise.all(workers.map(async (space) => {
         while (!halted) {
-          const index2 = queue.findIndex((p) => p.prior ? p.prior.spaceId === space : !claims(state3, episode, space).occupied);
+          const occupied = claims(read5(), episode, space).occupied;
+          const index2 = queue.findIndex((p) => p.prior ? p.prior.spaceId === space : !occupied);
           if (index2 < 0) return;
           const [task] = queue.splice(index2, 1);
           try {
