@@ -351,7 +351,7 @@ function openingHint(plan, opening = '') {
     const base = advisoryRules.find(rule => rule.intent.test(feelText) &&
         (!rule.cue || rule.cue.test(start)) &&
         (!rule.excludeCue || !rule.excludeCue.test(start)) &&
-        (rule.intent !== fear || rule.size !== 'cu' || readsFace) &&
+        (rule.size !== 'cu' || readsFace) &&
         (rule.cue || readsFace || /어깨|숨|고개|\b(?:shoulders?|breath|head|looks? down|blush\w*)\b/i.test(start)));
     if (exact) {
         const matched = base?.size === exact.size ? base : undefined;

@@ -381,7 +381,7 @@ function openingHint(plan: Plan | undefined, opening = ''): DirectingHint | unde
     rule.intent.test(feelText) &&
     (!rule.cue || rule.cue.test(start)) &&
     (!rule.excludeCue || !rule.excludeCue.test(start)) &&
-    (rule.intent!==fear || rule.size!=='cu' || readsFace) &&
+    (rule.size!=='cu' || readsFace) &&
     (rule.cue || readsFace || /어깨|숨|고개|\b(?:shoulders?|breath|head|looks? down|blush\w*)\b/i.test(start)),
   );
   if (exact) {

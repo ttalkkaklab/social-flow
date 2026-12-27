@@ -137,6 +137,9 @@ test('viewer advice follows the first visible task, with synonyms kept separate 
   assert.deepEqual(compareOpeningSizes('Thở phào khi thấy bạn.').map(c=>c.size),['mcu','ws']);
   assert.deepEqual(compareOpeningSizes('한마디가 달리 들린다.','She glances at the letter.').map(c=>c.size),['mcu','ms']);
   assert.equal(compareOpeningSizes('한마디가 달리 들린다.','She says “the letter”, then glances over.'),undefined);
+  const turn='She looks back over her shoulder, urging him not to push too far.';
+  assert.equal(directingFromIntent({feel:'결심',info:turn},turn),undefined);
+  assert.equal(compareOpeningSizes('결심',turn).length,2);
   assert.equal(sizeFromIntent({feel:'경이',info:'거대한 산과 사람'}),undefined);
   assert.equal(sizeFromIntent({feel:'Fear',info:'He says “her face”.'}),undefined);
   assert.equal(sizeFromIntent({feel:'Tension',info:'His eyes narrow while his hand reaches his belt.'}),undefined);

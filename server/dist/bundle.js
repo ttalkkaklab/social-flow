@@ -103086,7 +103086,7 @@ function openingHint(plan, opening = "") {
     return framing("ms", "Keep both reactions and the distance between the participants visible.");
   const exact = sizeFromIntent({ ...plan, feel: feelText }, start);
   const base5 = advisoryRules.find(
-    (rule) => rule.intent.test(feelText) && (!rule.cue || rule.cue.test(start)) && (!rule.excludeCue || !rule.excludeCue.test(start)) && (rule.intent !== fear || rule.size !== "cu" || readsFace) && (rule.cue || readsFace || /어깨|숨|고개|\b(?:shoulders?|breath|head|looks? down|blush\w*)\b/i.test(start))
+    (rule) => rule.intent.test(feelText) && (!rule.cue || rule.cue.test(start)) && (!rule.excludeCue || !rule.excludeCue.test(start)) && (rule.size !== "cu" || readsFace) && (rule.cue || readsFace || /어깨|숨|고개|\b(?:shoulders?|breath|head|looks? down|blush\w*)\b/i.test(start))
   );
   if (exact) {
     const matched = base5?.size === exact.size ? base5 : void 0;
