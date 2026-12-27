@@ -16,7 +16,7 @@ import { checkImageResolution } from './flow-image.js';
 import { IMAGE_TIERS } from './gemini-image.js';
 import { imageComposition } from './image-composition.js';
 import { assertCameraPrompt, requireSceneCameraReviews } from './scene-camera-review.js';
-import { authoringGuard, episodePerformance, pacingReadSchema, readAuthoringStatus, requireCycleHandoff, requirePromptHandoff, workflowEpisode } from './production-workflow.js';
+import { authoringGuard, episodePerformance, pacingReadSchema, readAuthoringStatus, rememberApprovedShots, requireCycleHandoff, requirePromptHandoff, workflowEpisode } from './production-workflow.js';
 import { assetCoverage, requireAssets } from './asset-coverage.js';
 import { assetSearchStatus, checkSheetChanges, saveSearchDecision, checkedAssetResearch, researchDirection } from './asset-research.js';
 import { readImageState } from './image-state.js';
@@ -2740,6 +2740,7 @@ export function applyStoryboard(args: StoryboardApplyArgs, opts: { actionScene?:
   // Same-directory temp file + rename: a crash mid-write never leaves a truncated scenes.js behind.
   const tmp = `${file}.${process.pid}.${Date.now()}.tmp`;
   try {
+    rememberApprovedShots(episode,win,editing.status.validatedRevisions.storyboard);
     const kept = new Set((next.SCENES ?? []).map(card => card.id));
     const removesShots = win.SCENES?.some(card => !kept.has(card.id));
     if (removesShots) {

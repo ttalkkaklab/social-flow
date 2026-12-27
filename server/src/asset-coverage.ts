@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { checkedAssetResearch, sheetRows, type SheetAsset } from './asset-research.js';
 import { routingHash } from './routing-files.js';
-import { verifyImageFile } from './image-media.js';
+import { readImageMetadata, verifyImageFile } from './image-media.js';
 
 type Prop = SheetAsset & {id:string; kind?:string; wearerId?:string; quantity?:number; tracking?:string;
   references?: {path:string;version:string;condition?:string}[]; appearanceVersion?:string; imageUrl?:string; shotIds?:string[]};
@@ -55,7 +55,7 @@ function cues(text:string) {
 const strings=(items:unknown[])=>items.filter((s):s is string=>typeof s==='string' && !!s.trim());
 const separate=(values:string[])=>[...new Set(values)];
 
-export function assetCoverage(board:unknown,dir:string,shotIds?:string[]) {
+export function assetCoverage(board:unknown,dir:string,shotIds?:string[],decoded?:Map<string,string>) {
   const {STORY,SCENES:cards=[],SB_DOC:doc={},STRUCTURE}=board as InventoryBoard;
   const props=sheetRows(doc.props), locations=sheetRows(doc.locations), people=new Set(sheetRows(doc.characters).map(c=>c.id));
   const worn=new Map<string,string>();
@@ -142,7 +142,12 @@ export function assetCoverage(board:unknown,dir:string,shotIds?:string[]) {
         const picture=propPicture(p,snap);
         if (!picture) throw Error();
         const file=path.resolve(dir,picture);
-        evidence[file]??=verifyImageFile(file).sha256;
+        if (!evidence[file]) {
+          // Reuse a successful decode only for identical bytes in this inspection.
+          const prior=decoded?.get(file);
+          evidence[file]=prior && readImageMetadata(file).sha256===prior ? prior : verifyImageFile(file).sha256;
+          decoded?.set(file,evidence[file]);
+        }
         registeredPictures.add(file);
       } catch { issues.push('provide a decodable sheet image for '+id); }
     }

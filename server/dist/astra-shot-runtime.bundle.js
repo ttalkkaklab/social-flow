@@ -52273,6 +52273,7 @@ var receiptSchema = cameraAssessment.extend({
   directionRevision: external_exports.string().optional(),
   pictures: pictureEvidence.optional(),
   shotDirections: external_exports.record(shotDirectionSnapshotSchema).optional(),
+  rejectedShots: external_exports.record(external_exports.string().regex(/^[a-f0-9]{64}$/)).optional(),
   approvedBaseline: external_exports.record(shotDirectionSnapshotSchema).optional(),
   version: external_exports.literal(1),
   sceneNo: external_exports.number().int().positive(),
@@ -59984,14 +59985,20 @@ var decisionReadSchema = external_exports.object({
   cost: external_exports.string().min(1),
   unresolved: external_exports.array(external_exports.string())
 }).strict();
-var shotReadSchema = cutReviewSchema.element.shape.shots.element.extend({ readerId: evidenceText });
+var shotReadSchema = cutReviewSchema.element.shape.shots.element.extend({
+  readerId: evidenceText,
+  transitions: external_exports.array(transitionSchema).min(1).max(2).optional().describe("For a cycle retake, renew only the adjacent links whose evidence changed. Cite full quotes from the current transition packet."),
+  resolutions: external_exports.array(resolutionSchema).min(1).optional().describe("Resolve all open concerns from this retake against the current transition packet."),
+  previousBoard: evidenceText.optional().describe("For an older cycle approval without a snapshot, give the episode-relative .js backup containing the approved shot.")
+});
 var stateSchema = external_exports.object({
   version: external_exports.literal(2),
   completed: external_exports.array(recordSchema),
   authoring: external_exports.object({ story: external_exports.string().optional(), storyboard: external_exports.string().optional(), storyRead: decisionReadSchema.optional(), storyboardRead: decisionReadSchema.optional() }).optional(),
   active: recordSchema.optional(),
   transitionIssues: external_exports.array(issueSchema).optional(),
-  shotReads: external_exports.record(shotReadSchema.extend({ revision: evidenceText })).optional(),
+  retakeHold: external_exports.object({ id: evidenceText, baseRevision: external_exports.string().regex(/^[a-f0-9]{64}$/) }).optional(),
+  shotReads: external_exports.record(shotReadSchema.extend({ revision: evidenceText, baseRevision: evidenceText.optional() })).optional(),
   legacyCutRead: legacyCutReadSchema.extend({ revision: evidenceText }).optional()
 }).passthrough();
 var workflowSchema = external_exports.object({

@@ -87,14 +87,15 @@ function staleGuideBasis(card:Shot, guide:Row, board:Board, previousDepth:boolea
   catch { return true; }
 }
 
-export function flowInputs(files:Sources, board:Board, localBlocking=false, previousCast=false, legacy=false, replay=false, previousAssets=replay, previousDepth=replay) {
-  const review = load('../../skills/_shared/video-selection.js').reviewMovies(board,files.directory);
+export function flowInputs(files:Sources, board:Board, localBlocking=false, previousCast=false, legacy=false, replay=false, previousAssets=replay, previousDepth=replay, projectBinding?:{project:string;account:string}) {
+  let review:((file:string,sha256?:string)=>boolean)|undefined;
   const footage = (file:string) => {
     if (replay) return true;
-    if (review(file)) return false;
+    const isPreview = review ??= load('../../skills/_shared/video-selection.js').reviewMovies(board,files.directory) as (file:string,sha256?:string)=>boolean;
+    if (isPreview(file)) return false;
     try {
       const source=files.inspect(file);
-      return !review(resolve(files.channel,source.path),source.sha256);
+      return !isPreview(resolve(files.channel,source.path),source.sha256);
     } catch { return true; } // add() reports unreadable supplied footage.
   };
   const doc = object(board.SB_DOC);
@@ -224,7 +225,7 @@ export function flowInputs(files:Sources, board:Board, localBlocking=false, prev
       let reference = object(person.voiceReference), settings = person.tts;
       let flowAudioId:string|undefined;
       try {
-        const pin=load('../../skills/_shared/flow-voice.js').episodeVoice(files.directory,id);
+        const pin=load('../../skills/_shared/flow-voice.js').episodeVoice(files.directory,id,projectBinding);
         if(pin) {
           flowAudioId=pin.flowVoice.flowAudioId;
           reference=pin.voiceReference;
