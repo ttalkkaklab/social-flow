@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { checkedAssetResearch, sheetRows } from './asset-research.js';
 import { routingHash } from './routing-files.js';
-import { verifyImageFile } from './image-media.js';
+import { readImageMetadata, verifyImageFile } from './image-media.js';
 const continuity = () => createRequire(import.meta.url)('../../skills/storyboard/references/prop-continuity.js');
 export function currentPropPicture(board, card, row) {
     const entry = row;
@@ -32,7 +32,7 @@ function cues(text) {
 }
 const strings = (items) => items.filter((s) => typeof s === 'string' && !!s.trim());
 const separate = (values) => [...new Set(values)];
-export function assetCoverage(board, dir, shotIds) {
+export function assetCoverage(board, dir, shotIds, decoded) {
     const { STORY, SCENES: cards = [], SB_DOC: doc = {}, STRUCTURE } = board;
     const props = sheetRows(doc.props), locations = sheetRows(doc.locations), people = new Set(sheetRows(doc.characters).map(c => c.id));
     const worn = new Map();
@@ -143,7 +143,12 @@ export function assetCoverage(board, dir, shotIds) {
                 if (!picture)
                     throw Error();
                 const file = path.resolve(dir, picture);
-                evidence[file] ??= verifyImageFile(file).sha256;
+                if (!evidence[file]) {
+                    // Reuse a successful decode only for identical bytes in this inspection.
+                    const prior = decoded?.get(file);
+                    evidence[file] = prior && readImageMetadata(file).sha256 === prior ? prior : verifyImageFile(file).sha256;
+                    decoded?.set(file, evidence[file]);
+                }
                 registeredPictures.add(file);
             }
             catch {

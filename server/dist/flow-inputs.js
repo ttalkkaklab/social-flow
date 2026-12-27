@@ -89,16 +89,17 @@ function staleGuideBasis(card, guide, board, previousDepth) {
         return true;
     }
 }
-export function flowInputs(files, board, localBlocking = false, previousCast = false, legacy = false, replay = false, previousAssets = replay, previousDepth = replay) {
-    const review = load('../../skills/_shared/video-selection.js').reviewMovies(board, files.directory);
+export function flowInputs(files, board, localBlocking = false, previousCast = false, legacy = false, replay = false, previousAssets = replay, previousDepth = replay, projectBinding) {
+    let review;
     const footage = (file) => {
         if (replay)
             return true;
-        if (review(file))
+        const isPreview = review ??= load('../../skills/_shared/video-selection.js').reviewMovies(board, files.directory);
+        if (isPreview(file))
             return false;
         try {
             const source = files.inspect(file);
-            return !review(resolve(files.channel, source.path), source.sha256);
+            return !isPreview(resolve(files.channel, source.path), source.sha256);
         }
         catch {
             return true;
@@ -267,7 +268,7 @@ export function flowInputs(files, board, localBlocking = false, previousCast = f
             let reference = object(person.voiceReference), settings = person.tts;
             let flowAudioId;
             try {
-                const pin = load('../../skills/_shared/flow-voice.js').episodeVoice(files.directory, id);
+                const pin = load('../../skills/_shared/flow-voice.js').episodeVoice(files.directory, id, projectBinding);
                 if (pin) {
                     flowAudioId = pin.flowVoice.flowAudioId;
                     reference = pin.voiceReference;
