@@ -126,12 +126,20 @@ test('only a reviewed cue can create a Lyria 4 WAV plan, with a matching saved p
   config.geminiApiKey='test-only';
   t.after(()=>{config.geminiApiKey=oldKey;});
   let calls=0;
+  const boardFile = path.join(f.dir,'storyboard/scenes.js');
+  const reviewed = fs.readFileSync(boardFile,'utf8');
+  f.write(); // The editor removed the cue before execution.
+  await assert.rejects(executeMusic({directory:f.dir,planId:ready.planId}, async () => { calls++; }, true), /music_plan_stale/);
+  assert.equal(calls,0);
+  assert.equal(fs.existsSync(path.join(f.dir,'.work/music-routing/state.json')),false);
+  fs.writeFileSync(boardFile,reviewed);
   await executeMusic({directory:f.dir,planId:ready.planId}, async (name,args)=>{
     calls++;
     fs.mkdirSync(args.outputPath,{recursive:true});
     fs.writeFileSync(path.join(args.outputPath,args.filename),wav());
     return {content:[],musicReceipt:{requestId:'interaction-test'}};
   }, true);
+  f.write(); // A later edit must not block recovery of the completed receipt.
   const cached=await ROUTES.music_execute({directory:f.dir,planId:ready.planId});
   assert.equal(cached.musicReceipt.requestId,'interaction-test');
   assert.equal(calls,1);
@@ -163,6 +171,11 @@ test('a storyboard score is timed by the joined film, and a sung cue hands its w
   // The idiom opens the brief, and the words travel beside it.
   assert.match(ready.prompt, /^1970s Seoul trot ballad\. .*Sung: A tired woman, close and dry\. The words are supplied as lyrics\.$/);
   assert.deepEqual([ready.status, ready.lyrics, ready.instrumental], ['ready', music.song.lyrics, false]);
+  music.song.lyrics += '!';
+  save();
+  assert.equal((await plan({ film, confirm: first.review })).reason, 'stale_review');
+  music.song.lyrics = first.lyrics;
+  save();
   assert.equal((await plan({ film, args: { lyrics: 'other words' } })).reason, 'edit_direction');
   assert.equal((await plan({ film, args: { seconds: 1 } })).reason, 'seconds_short');
   // The review of one cut does not pass for another, and a receipt that is not this episode's film is refused.

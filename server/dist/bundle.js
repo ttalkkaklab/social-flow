@@ -159755,7 +159755,7 @@ function planMusicCue(raw) {
         ...words3 ? { lyrics: words3 } : {},
         outputPath: input2.scope === "standalone" ? ".work/music" : "storyboard/audio"
       }
-    });
+    }, { ...input2, directory: directory5 });
     return {
       planId: plan.id,
       quote: plan.quote,
@@ -159824,7 +159824,7 @@ function planMusicCue(raw) {
     const clock = film ? { source: "joined film", receipt: film.receipt, seconds: film.seconds } : { source: "board cards", note: "Planned lengths. Once the takes are joined, pass the receipt of the watched film as film.", ...receipts.length ? { receipts } : {} };
     const promptSha256 = createHash58("sha256").update(prompt2).digest("hex");
     const { confirm, ...request2 } = input2;
-    const evidenceSha256 = routingHash({ version: 1, route: lyriaMusicRoute, request: { ...request2, directory: directory5 }, uses, promptSha256, film: film?.film ?? null, lengths });
+    const evidenceSha256 = routingHash({ version: 1, route: lyriaMusicRoute, request: { ...request2, directory: directory5 }, uses, promptSha256, lyrics: score2.lyrics, film: film?.film ?? null, lengths });
     if (confirm && (confirm.evidenceSha256 !== evidenceSha256 || confirm.promptSha256 !== promptSha256))
       return blocked("stale_review", "The request, shot evidence, joined film or musical brief changed. Review the new preview.");
     const review2 = { evidenceSha256, promptSha256 };
@@ -159875,7 +159875,7 @@ function planMusicCue(raw) {
     ...prepare3(finalPrompt, words2)
   };
 }
-function planMusic(raw) {
+function planMusic(raw, cueRequest) {
   gate2("music_plan");
   const input2 = musicPlanSchema.parse(raw);
   requireReadyProject(input2.directory);
@@ -159929,7 +159929,8 @@ function planMusic(raw) {
     contextRevision: context3.revision,
     inputs: inputs2,
     outputFile,
-    quote
+    quote,
+    ...cueRequest ? { cueRequest } : {}
   };
   const plan = { ...body, id: routingHash(body) };
   atomicJson(path50.join(context3.directory, ".work/music-routing/plans", plan.id + ".json"), plan);
@@ -159958,8 +159959,14 @@ async function executeMusic(raw, dispatch2, lyriaOnly = false) {
     throw new Error("lyria_music_required: use music_plan with the latest Google Lyria model");
   const context3 = musicContext(directory5, plan.assetId);
   if (context3.revision !== plan.contextRevision) throw new Error("music_plan_stale: selection or authorization changed");
-  const fresh = planMusic({ directory: directory5, assetId: plan.assetId, requestId: plan.requestId, tool: plan.tool, args: plan.sourceArgs, reserveUsd: plan.quote.reserveUsd });
-  if (fresh.id !== id8) throw new Error("music_plan_stale: inputs or contract changed");
+  if (plan.cueRequest) {
+    const fresh = planMusicCue({ ...plan.cueRequest, directory: directory5 });
+    if (!("planId" in fresh) || fresh.planId !== id8) throw new Error("music_plan_stale: review the current cue");
+  } else {
+    if (lyriaOnly) throw new Error("music_plan_stale: prepare a reviewed cue with music_plan");
+    const fresh = planMusic({ directory: directory5, assetId: plan.assetId, requestId: plan.requestId, tool: plan.tool, args: plan.sourceArgs, reserveUsd: plan.quote.reserveUsd });
+    if (fresh.id !== id8) throw new Error("music_plan_stale: inputs or contract changed");
+  }
   environment2(plan.tool, plan.args);
   const auth2 = context3.authorization === void 0 && plan.quote.reserveUsd === 0 ? { reference: "local execution", maxUsd: 0, maxConcurrent: 1, maxAttempts: 3, openingSpendUsd: void 0 } : authorizationSchema2.parse(context3.authorization);
   musicTransaction(directory5, auth2.openingSpendUsd, (state3) => {

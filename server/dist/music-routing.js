@@ -104,7 +104,7 @@ export function planMusicCue(raw) {
         const { assetId, requestId, reserveUsd } = input;
         const plan = planMusic({ directory, assetId, requestId, reserveUsd, engine: lyriaMusicRoute.engine, model: lyriaMusicRoute.model,
             args: { prompt, responseFormat: 'wav', instrumental: !words, ...(words ? { lyrics: words } : {}),
-                outputPath: input.scope === 'standalone' ? '.work/music' : 'storyboard/audio' } });
+                outputPath: input.scope === 'standalone' ? '.work/music' : 'storyboard/audio' } }, { ...input, directory });
         return { planId: plan.id, quote: plan.quote, outputFile: plan.outputFile,
             instructions: 'Use music_execute with directory and planId within the approved budget. Save the interaction ID, WAV and SHA-256. Audition every excerpt.' };
     }
@@ -183,7 +183,7 @@ export function planMusicCue(raw) {
             : { source: 'board cards', note: 'Planned lengths. Once the takes are joined, pass the receipt of the watched film as film.', ...(receipts.length ? { receipts } : {}) };
         const promptSha256 = createHash('sha256').update(prompt).digest('hex');
         const { confirm, ...request } = input;
-        const evidenceSha256 = routingHash({ version: 1, route: lyriaMusicRoute, request: { ...request, directory }, uses, promptSha256, film: film?.film ?? null, lengths });
+        const evidenceSha256 = routingHash({ version: 1, route: lyriaMusicRoute, request: { ...request, directory }, uses, promptSha256, lyrics: score.lyrics, film: film?.film ?? null, lengths });
         if (confirm && (confirm.evidenceSha256 !== evidenceSha256 || confirm.promptSha256 !== promptSha256))
             return blocked('stale_review', 'The request, shot evidence, joined film or musical brief changed. Review the new preview.');
         const review = { evidenceSha256, promptSha256 };
@@ -210,7 +210,7 @@ export function planMusicCue(raw) {
         assetId: input.assetId, requestId: input.requestId, prompt: finalPrompt, ...(cue?.effect ? { audienceEffect: cue.effect } : {}),
         instrumental: !words, ...(words ? { lyrics: words } : {}), ...prepare(finalPrompt, words) };
 }
-export function planMusic(raw) {
+export function planMusic(raw, cueRequest) {
     gate('music_plan');
     const input = musicPlanSchema.parse(raw);
     requireReadyProject(input.directory);
@@ -263,7 +263,8 @@ export function planMusic(raw) {
                 : 'Caller estimate including all returned tracks; not a provider invoice cap',
         revision: officialUnitUsd !== undefined ? '2026-12-20' : '2026-10-18' };
     const body = { version: 1, directory: context.directory, assetId: input.assetId, requestId: input.requestId,
-        tool, args, sourceArgs: input.args, selection, source: context.source, contextRevision: context.revision, inputs, outputFile, quote };
+        tool, args, sourceArgs: input.args, selection, source: context.source, contextRevision: context.revision, inputs, outputFile, quote,
+        ...(cueRequest ? { cueRequest } : {}) };
     const plan = { ...body, id: routingHash(body) };
     atomicJson(path.join(context.directory, '.work/music-routing/plans', plan.id + '.json'), plan);
     return plan;
@@ -296,9 +297,19 @@ export async function executeMusic(raw, dispatch, lyriaOnly = false) {
     const context = musicContext(directory, plan.assetId);
     if (context.revision !== plan.contextRevision)
         throw new Error('music_plan_stale: selection or authorization changed');
-    const fresh = planMusic({ directory, assetId: plan.assetId, requestId: plan.requestId, tool: plan.tool, args: plan.sourceArgs, reserveUsd: plan.quote.reserveUsd });
-    if (fresh.id !== id)
-        throw new Error('music_plan_stale: inputs or contract changed');
+    // Recheck the reviewed cue before spending. A later edit may require silence or reuse.
+    if (plan.cueRequest) {
+        const fresh = planMusicCue({ ...plan.cueRequest, directory });
+        if (!('planId' in fresh) || fresh.planId !== id)
+            throw new Error('music_plan_stale: review the current cue');
+    }
+    else {
+        if (lyriaOnly)
+            throw new Error('music_plan_stale: prepare a reviewed cue with music_plan');
+        const fresh = planMusic({ directory, assetId: plan.assetId, requestId: plan.requestId, tool: plan.tool, args: plan.sourceArgs, reserveUsd: plan.quote.reserveUsd });
+        if (fresh.id !== id)
+            throw new Error('music_plan_stale: inputs or contract changed');
+    }
     environment(plan.tool, plan.args);
     const auth = context.authorization === undefined && plan.quote.reserveUsd === 0
         ? { reference: 'local execution', maxUsd: 0, maxConcurrent: 1, maxAttempts: 3, openingSpendUsd: undefined }
