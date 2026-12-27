@@ -78,6 +78,23 @@ test('the MCP inspection is idempotent, cannot execute and never initializes rou
   assert.ok(incomplete.blockers.includes('shot_time_unknown'));
 });
 
+test('a full-length edit preserves the signed card, while a real trim stays blocked', async t=>{
+  const {shot,run,args,file}=fixture(t);
+  shot.edit={in:0,out:4};
+  const original=run();
+  const bytes=readFileSync(file);
+  assert.ok(!original.blockers.includes('pilot_edit_unsupported'));
+  const summary=JSON.parse((await ROUTES.flow_prepare({...args,detail:'summary'})).content[0].text);
+  assert.deepEqual(summary.units[0].blockers,original.blockers);
+  assert.equal(summary.units[0].seconds,4);
+  assert.ok(!('prompt' in summary.units[0]) && !('inputs' in summary.units[0]));
+  assert.deepEqual(readFileSync(file),bytes);
+  for (const edit of [{in:0,out:3.99},{in:1,out:4},{out:4.01},{in:1},{in:0,out:4,continuousTake:'a'}]) {
+    shot.edit=edit;
+    assert.ok(run().blockers.includes('pilot_edit_unsupported'),JSON.stringify(edit));
+  }
+});
+
 test('preserve original performance, parts, multi-card groups and the two clocks', t=>{
   const {board,shot,scene,run,episode} = fixture(t);
   const grid = {min:72,max:240,step:24,offset:0,fps:24};

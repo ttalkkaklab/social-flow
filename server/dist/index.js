@@ -8,6 +8,7 @@ import { config, disabledToolPatterns, disabledToolsFile, listChannelDirs } from
 import { describeToolGate, resolveToolGate, warnUnknownPatterns } from './tool-gate.js';
 import { isToolVisible, resolveToolProfile } from './tool-profiles.js';
 import { SERVER_INSTRUCTIONS, SNS_PLATFORM_BY_TOOL, TOOLS } from './tools.js';
+import { measureProductionCall } from './production-metrics.js';
 import { ROUTES } from './handlers.js';
 import { manageWorkflow } from './production-workflow.js';
 import { savedPaths } from './project.js';
@@ -112,7 +113,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
                     });
                 }
             }
-            return await handler(args ?? {});
+            return await measureProductionCall(name, args ?? {}, () => handler(args ?? {}));
         }
         finally {
             releasePower();

@@ -450,7 +450,7 @@ function guideFraming(guide,ids,regions,focus){
     picture.match(/\b(left|right) third\b/)?.[1] || (/\bcent(?:er|re)(?:ed|d)\b/.test(picture)?'center':undefined);
   return {subjectId,size,...(position?{position}:{})};
 }
-function guideSubjects(ctx){
+function guideSubjects(ctx,implicitOpening=true){
   const {s,b,m,waypoints,scene}=ctx;
   const known=new Set([...(b.blocking?.actors||[]).map(a=>a.id),...b.staging.props.map(p=>p.id),...m.objects.map(o=>o.id)]);
   const route=scene?.directionDefaults?.cameraMoves?.find(r=>r.pictureBeat===s.pictureBeat);
@@ -536,15 +536,27 @@ function guideSubjects(ctx){
   }
   const guides=s.visual?.guideFrames||[];
   for(const [i,g] of guides.entries()){
-    const isStart=g.cameraAnchor==='start'||(!g.cameraAnchor&&g.triggers?.includes('opening'));
+    const isStart=g.cameraAnchor==='start'||(implicitOpening&&!g.cameraAnchor&&g.triggers?.includes('opening'));
     const at=isStart?0:g.cameraAnchor==='end'?1:waypoints.find(w=>w.guideFrame===i+1)?.at;
     if(at!==undefined)mark(at,g,g.picture,route?.target);
   }
   if(!guides.some(g=>g.cameraAnchor==='end') && (route || b.staging.camera.length>1))mark(1,null,route?.end||b.staging.landing,route?.target);
   return guideMarks;
 }
-function signature(ctx){return digest({...(ctx.b.staging?{staging:ctx.b.staging,portraitFit:portraitFit(ctx),openingSubjects:openingSubjects(ctx.s),
-  guideSubjects:guideSubjects(ctx),...(ctx.room?{room:ctx.room}:{}),
+// Older renders signed opening guides without an anchor as card text only. Keep
+// those readings while the original fingerprint, layout (including hands, regions
+// and framing) and frame evidence all match. A new render measures the opening.
+function signature(ctx){
+  const preview=ctx.s.visual?.stagingPreview;
+  if(ctx.b.staging && preview?.renderKey && ctx.s.visual.guideFrames?.some(g=>!g.cameraAnchor&&g.triggers?.includes('opening')) &&
+     preview.evidenceKey===renderEvidence(preview) && preview.layoutKey===layout.layoutKey(ctx.s,preview)){
+    const previous=renderSignature(ctx,guideSubjects(ctx,false));
+    if(previous===preview.fingerprint)return previous;
+  }
+  return renderSignature(ctx);
+}
+function renderSignature(ctx,marks){return digest({...(ctx.b.staging?{staging:ctx.b.staging,portraitFit:portraitFit(ctx),openingSubjects:openingSubjects(ctx.s),
+  guideSubjects:marks??guideSubjects(ctx),...(ctx.room?{room:ctx.room}:{}),
   action:[ctx.s.summary,ctx.s.timeline?.action,ctx.s.visual?.action,ctx.s.performance,
     ctx.s.shot?.videoDesign?.before,ctx.s.shot?.videoDesign?.action,ctx.s.shot?.videoDesign?.after,
     ctx.s.shot?.videoDesign?.motion,ctx.s.visual?.frames?.endState,ctx.s.visual?.video?.promptSource?.action,
@@ -666,7 +678,7 @@ function stageAnimatic(win,dir,args){
   return sheets.assemble(win,dir,args,(shot,frames,fps,clips)=>stagingClip(win,win.SCENES.indexOf(shot),dir,frames,fps,clips));
 }
 function stagingClip(win,index,dir,frames,fps,clips){
-  const ctx=context(win,index,dir), fingerprint=signature(ctx);
+  const ctx=context(win,index,dir);
   if(!/^s\d{4,}$/.test(ctx.s.id)) throw new Error('Stable shot id required');
   const scale=640/Math.max(ctx.camera.width,ctx.camera.height);
   const camera={...ctx.camera,width:2*Math.max(1,Math.round(ctx.camera.width*scale/2)),height:2*Math.max(1,Math.round(ctx.camera.height*scale/2))};
@@ -682,11 +694,12 @@ function stagingClip(win,index,dir,frames,fps,clips){
     delete old.sha256;
   }
   const measuredLayout=old?.layoutKey && old.evidenceKey===renderEvidence(old) && old.layoutKey===layout.layoutKey(ctx.s,old);
-  if(measuredLayout && currentPreview(ctx,dir,fingerprint,frames,fps,clips)){
+  if(measuredLayout && currentPreview(ctx,dir,signature(ctx),frames,fps,clips)){
     if(measured&&JSON.stringify(ctx.s.visual.stagingPreview.camera)!==JSON.stringify(measured))ctx.s.visual.stagingPreview=withMeasure(ctx.s.visual.stagingPreview);
     return forReport(ctx.s.visual.stagingPreview);
   }
   const subjects={portraitFit:portraitFit(ctx),openingSubjects:openingSubjects(ctx.s),guideSubjects:guideSubjects(ctx),landmarks:layout.landmarks(ctx)};
+  const fingerprint=renderSignature(ctx,subjects.guideSubjects);
   // What Blender draws from, by content. The card's words, cue and landing are in the fingerprint and not here.
   const {camera:keys,cameraInterpolation,actors,props,pins}=ctx.b.staging;
   const keyFor=clip=>digest({version:RENDER_VERSION,staging:{keys,cameraInterpolation,actors,props,pins:pins.map(({kind,id,version,sha256})=>[kind,id,version,sha256])},
@@ -1408,6 +1421,34 @@ function preview(win,dir){return (win.SCENES||[]).flatMap((s,i)=>{if(!s.shot?.lo
 function captioned(win,dir,reel){
   try{const saved=captions.current(win,dir,reel);return saved?{captioned:{clip:saved.clip,language:saved.language}}:{};}catch{return {};}
 }
+function currentRow(win,dir,{s,frames},old,fps,clips){
+  if(s.id!==old?.shotId || frames!==old.frames)return false;
+  const ctx=context(win,win.SCENES.indexOf(s),dir), fingerprint=signature(ctx);
+  return fingerprint===old.fingerprint && currentPreview(ctx,dir,fingerprint,frames,fps,clips);
+}
+// A v2 shot has its own clock. Read its row and verify the containing sheet
+// without opening the Blender assets of every other scene in the board reel.
+function currentShotSheet(win,dir,sceneNo,shotId){
+  const reels=win.SB_DOC?.stagingAnimatics;
+  for(const scope of [shotId,String(sceneNo),'board']){
+    const reel=reels?.[scope];
+    if(!reel?.sheets?.length || reel.shotId!==(scope===shotId?shotId:undefined) ||
+       reel.sceneNo!==(scope==='board'?undefined:sceneNo))continue;
+    try{
+      const order=reel.sheets.flatMap(sheet=>sheet.ids);
+      const index=order.indexOf(shotId);
+      if(index<0 || order.lastIndexOf(shotId)!==index || order.length!==reel.shots.length ||
+         reel.shots.some((row,i)=>row.shotId!==order[i]))continue;
+      const sheet=reel.sheets.find(sheet=>sheet.ids.includes(shotId));
+      const ids=sheets.partIds(win,{...reel,sceneNo}).find(group=>group.includes(shotId));
+      if(JSON.stringify(sheet.ids)!==JSON.stringify(ids))continue;
+      const [row]=sheets.framePlan(win,{shotId,sceneNo,fps:reel.fps});
+      if(row.s.visual?.stagingPreview?.renderKey && currentRow(win,dir,row,reel.shots[index],reel.fps,'none') &&
+         fileHash(safe(dir,sheet.path))===sheet.sha256)return true;
+    }catch{ /* An older shot entry may have a current replacement on the scene or board. */ }
+  }
+  return false;
+}
 function reviewAnimatics(win,dir,sceneNo,stillsOnly=false,shotId){
   const items=[];
   for(const [scope,reel] of Object.entries(win?.SB_DOC?.stagingAnimatics||{})){
@@ -1418,12 +1459,8 @@ function reviewAnimatics(win,dir,sceneNo,stillsOnly=false,shotId){
       if(scope!==(reel.shotId??(reel.sceneNo===undefined?'board':String(reel.sceneNo))))continue;
       if(reel.shotId && !reel.sheets?.length)continue;
       const shots=sheets.framePlan(win,reel);
-      if(shots.length!==reel.shots.length || !shots.every(({s,frames},i)=>{
-        const old=reel.shots[i];
-        if(s.id!==old.shotId || frames!==old.frames)return false;
-        const ctx=context(win,win.SCENES.indexOf(s),dir), fingerprint=signature(ctx);
-        return fingerprint===old.fingerprint && currentPreview(ctx,dir,fingerprint,frames,reel.fps,stillsOnly?'none':reel.clips ?? 'moves');
-      }))continue;
+      if(shots.length!==reel.shots.length || !shots.every((row,i)=>
+        currentRow(win,dir,row,reel.shots[i],reel.fps,stillsOnly?'none':reel.clips ?? 'moves')))continue;
       // A reel made before contact sheets has its clip alone.
       const files=[...((!stillsOnly || !reel.sheets?.length) && reel.clip?[{path:reel.clip,sha256:reel.sha256}]:[]),...(reel.sheets||[])];
       if(reel.sheets && JSON.stringify(reel.sheets.map(sheet=>sheet.ids))!==JSON.stringify(sheets.partIds(win,reel)))continue;
@@ -1448,6 +1485,7 @@ function requireStoryboardPreviz(win,dir,sceneNo,shotId){
     throw Error('blender_previz_required: unknown shot '+target+' in scene '+sceneNo);
   try{requireSites(win,dir,target?[target]:win.SCENES.filter(s=>required.has(s.scene)).map(s=>s.id));}
   catch(e){throw Error('blender_previz_required: '+e.message);}
+  if(target && require('./shot-moments.js').composed(win) && currentShotSheet(win,dir,sceneNo,target))return;
   const reels = reviewAnimatics(win,dir,sceneNo,true,target);
   if(target){
     if(reels.some(reel=>reel.ranges.some(row=>row.id===target)))return;

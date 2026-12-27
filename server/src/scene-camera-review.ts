@@ -342,7 +342,30 @@ export interface CameraReviewConflict {
   message: string;
 }
 
+// Every scene consults the same joins, geography, cycles and surrounding camera setups.
+function cameraContext(episode:string,board:Board,confineRoot?:string) {
+  const contract = load('../../skills/storyboard/references/structure-contract.js');
+  const geography = load('../../skills/storyboard/references/shot-geography.js');
+  const spatial = load('../../skills/storyboard/references/spatial-continuity.js').sceneState(board);
+  const turns = geography.turns(board.SCENES ?? [],spatial) as {lines:unknown[]; eyeline?:unknown; conflicts:{code:string;message:string}[]}[];
+  const edits = contract.sceneEditReview(board,undefined,placedJoinAudio(board,join(episode,'storyboard')));
+  const cycleFile = join(episode, 'storyboard', 'story-cycles.json');
+  const cycleBytes = readBoundedBytes(cycleFile, confineRoot);
+  const cycleHash = cycleBytes ? createHash('sha256').update(cycleBytes).digest('hex') : null;
+  const boardCtx = buildBoardDirectingContext(board, {
+    storyboardDir:join(episode,'storyboard'),
+    cycleGroups: readBoardCycleGroups(board, undefined, cycleBytes),
+  });
+  const directingReport = resolveSequenceDirecting(boardCtx);
+  return {spatial,turns,edits,cycleHash,boardCtx,directingReport};
+}
+
 export function cameraReviewPacket(episode:string, board:Board, sceneNo:number, confineRoot?:string, shotId?:string) {
+  return reviewPacket(episode,board,sceneNo,confineRoot,shotId);
+}
+
+function reviewPacket(episode:string, board:Board, sceneNo:number, confineRoot?:string, shotId?:string,
+    context?:ReturnType<typeof cameraContext>) {
   const scene = board.STRUCTURE?.scenes?.find(s => s.no === sceneNo);
   const members = (board.SCENES ?? []).filter(s => s.scene === sceneNo);
   const cards = shotId===undefined ? members : members.filter(s=>s.id===shotId);
@@ -351,12 +374,9 @@ export function cameraReviewPacket(episode:string, board:Board, sceneNo:number, 
   if (!cards.length) throw new Error('camera_review_scene_missing: no shots in scene ' + sceneNo);
   const { boardDirection } = load('../../skills/_shared/episode-authoring/storyboard.js');
   const contract = load('../../skills/storyboard/references/structure-contract.js');
-  const geography = load('../../skills/storyboard/references/shot-geography.js');
-  const spatial = load('../../skills/storyboard/references/spatial-continuity.js').sceneState(board);
-  const turns = geography.turns(board.SCENES ?? [],spatial) as {lines:unknown[]; eyeline?:unknown; conflicts:{code:string;message:string}[]}[];
+  const {spatial,turns,edits,cycleHash,boardCtx,directingReport} = context ?? cameraContext(episode,board,confineRoot);
   const related = cards.map(card => turns[board.SCENES!.indexOf(card)]);
   const spatialEvidence = cards.map(c=>spatial.get(c.id)).filter(Boolean);
-  const edits = contract.sceneEditReview(board,undefined,placedJoinAudio(board,join(episode,'storyboard')));
   const edit = edits.find((row:{scene:number}) => row.scene === sceneNo);
   const nextOpening = edit?.incoming && board.SCENES?.find(shot => shot.scene === edit.nextScene && !['broll','outro'].includes(shot.type ?? ''));
   const nextScene = edit?.nextScene && board.STRUCTURE?.scenes.find(row => row.no === edit.nextScene);
@@ -390,14 +410,6 @@ export function cameraReviewPacket(episode:string, board:Board, sceneNo:number, 
   const shotVideoRules = load('../../skills/storyboard/references/shot-video.js') as {
     isShotVideo(board:unknown):boolean; isGeneratedShot(scene:unknown,card:unknown):boolean; callCard(card:unknown):unknown;
   };
-  const cycleFile = join(episode, 'storyboard', 'story-cycles.json');
-  const cycleBytes = readBoundedBytes(cycleFile, confineRoot);
-  const cycleHash = cycleBytes ? createHash('sha256').update(cycleBytes).digest('hex') : null;
-  const boardCtx = buildBoardDirectingContext(board, {
-    storyboardDir:join(episode,'storyboard'),
-    cycleGroups: readBoardCycleGroups(board, undefined, cycleBytes),
-  });
-  const directingReport = resolveSequenceDirecting(boardCtx);
   const currentDirections = sceneDirectionSnapshots(scene, members);
   const {byCard, labels:sceneShotIds} = sceneShotKeys(boardCtx, cards);
   const baseline = record?.approvedBaseline ?? record?.shotDirections;
@@ -928,27 +940,50 @@ function selectedReview(episode:string,board:Board,sceneNo:number,root?:string,i
   if (local) evidence[local.file]=local.hash;
   const useLocal=local?.record && (!full.record || local.record.reviewedAt>full.record.reviewedAt);
   const before=useLocal ? local : full;
-  return {before,evidence,packet:cameraReviewPacket(episode,board,sceneNo,root,useLocal?candidate:undefined)};
+  return {before,evidence,scope:useLocal?candidate:undefined};
+}
+
+/** Reuse work only within one synchronous inspection of one board. Never retain this across tool calls. */
+export function cameraReadinessSnapshot(episode:string, board:Board, confineRoot?:string, boardSha256?:string) {
+  let context:ReturnType<typeof cameraContext>|undefined;
+  const memo = new Map<string,SceneCameraReadiness>();
+  const shared = {memo, boardSha256, context:()=>context ??= cameraContext(episode,board,confineRoot)};
+  return (sceneNo:number,shotId?:string): SceneCameraReadiness =>
+    cameraReadiness(episode,board,sceneNo,confineRoot,shotId,shared);
 }
 
 export function evaluateSceneCameraReadiness(episode:string, board:Board, sceneNo:number, confineRoot?:string, shotId?:string): SceneCameraReadiness {
+  return cameraReadiness(episode,board,sceneNo,confineRoot,shotId);
+}
+
+function cameraReadiness(episode:string, board:Board, sceneNo:number, confineRoot?:string, shotId?:string,
+    shared?:{memo:Map<string,SceneCameraReadiness>, boardSha256?:string, context:()=>ReturnType<typeof cameraContext>}): SceneCameraReadiness {
   const receiptFile = join(episode,'.work','scene-camera-reviews',sceneNo + '.json');
   const evidenceFiles: Record<string, string | null> = {};
   try {
-    const {before,evidence,packet}=selectedReview(episode,board,sceneNo,confineRoot,shotId);
+    const {before,evidence,scope}=selectedReview(episode,board,sceneNo,confineRoot,shotId);
+    const key=before.file+':'+before.hash;
+    const cached=shared?.memo.get(key);
+    if (cached) return {...cached,evidenceFiles:{...cached.evidenceFiles,...evidence}};
+    const packet=reviewPacket(episode,board,sceneNo,confineRoot,scope,shared?.context());
     const notes = playbackNotes().receipt(join(episode,'storyboard'), sceneNo);
-    Object.assign(evidenceFiles,evidence);
     evidenceFiles[join(episode,'storyboard','story-cycles.json')] = packet.cycleHash;
     evidenceFiles[before.file] = before.hash;
     evidenceFiles[notes.file] = notes.hash;
     const scenesFile = join(episode,'storyboard','scenes.js');
-    const scenesBytes = readBoundedBytes(scenesFile, confineRoot);
-    evidenceFiles[scenesFile] = scenesBytes ? createHash('sha256').update(scenesBytes).digest('hex') : null;
+    if (shared?.boardSha256) evidenceFiles[scenesFile] = shared.boardSha256;
+    else {
+      const scenesBytes = readBoundedBytes(scenesFile, confineRoot);
+      evidenceFiles[scenesFile] = scenesBytes ? createHash('sha256').update(scenesBytes).digest('hex') : null;
+    }
     for (const picture of Object.values(before.record?.pictures ?? {})) {
       const picPath = resolve(episode,'storyboard',picture.path);
       evidenceFiles[picPath] = picture.sha256;
     }
-    return {sceneNo, status: packet.status as SceneCameraReadiness['status'], revision: packet.revision, evidenceFiles};
+    const result={sceneNo, status: packet.status as SceneCameraReadiness['status'], revision: packet.revision, evidenceFiles};
+    // The chosen scene receipt may be shared. Every shot still guards its own override.
+    shared?.memo.set(key,result);
+    return {...result,evidenceFiles:{...evidenceFiles,...evidence}};
   } catch (error) {
     evidenceFiles[receiptFile] = null;
     return {sceneNo, status: 'invalid', revision: null, reason: (error as Error).message, evidenceFiles};
@@ -957,8 +992,10 @@ export function evaluateSceneCameraReadiness(episode:string, board:Board, sceneN
 
 /** Check the same receipt again under the board writer's compare-and-replace lock. */
 export function requireSceneCameraReviews(episode:string, board:Board, sceneNumbers:Iterable<number>, guards?:Record<string,string|null>, collectingMatchedImage = false, shotId?:string) {
+  let context:ReturnType<typeof cameraContext>|undefined;
   for (const sceneNo of new Set(sceneNumbers)) {
-    const {before,evidence,packet}=selectedReview(episode,board,sceneNo,undefined,shotId);
+    const {before,evidence,scope}=selectedReview(episode,board,sceneNo,undefined,shotId);
+    const packet=reviewPacket(episode,board,sceneNo,undefined,scope,context ??= cameraContext(episode,board));
     const notes = playbackNotes().receipt(join(episode,'storyboard'),sceneNo);
     const {status,cycleHash,reviewedInputs} = packet;
     if (status !== 'ready' && !(collectingMatchedImage && reviewedInputs)) throw new Error('camera_review_required: scene ' + sceneNo + ' is ' + status +

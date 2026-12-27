@@ -101,7 +101,7 @@ Create or resume the episode with `project_manage episode`.
 
 The numbers below are tool steps inside the seven steps above.
 
-Before dispatching a prompt implementer, prepare the requested scene with `scene_camera_review`. Give it to an independent reviewer, return unresolved findings to the director, and check for a ready receipt on the current scene revision. Scope the check to the scenes in the assignment.
+Before dispatching a prompt implementer, call `scene_camera_review` once with `action: "status"` and the assigned `sceneNos`. Reuse current ready receipts. Prepare only the scenes or individual shots that need review. Give each packet to an independent reviewer, return unresolved findings to the director and verify the resulting receipt.
 
 The story tools enforce story order and cast readiness. The author completes the required
 [synopsis reality check](../storyboard/references/synopsis-reality-check.md) after drafting or

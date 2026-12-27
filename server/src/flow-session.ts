@@ -12,7 +12,8 @@ import { createRequire } from 'node:module';
 import { previousAttempts } from './video-routing.js';
 import { requireCycleHandoff, selectedFlowDurations } from './production-workflow.js';
 import { prepareFlow, sizeFlowFixture } from './flow-prepare.js';
-import { evaluateSceneCameraReadiness, type SceneCameraReadiness } from './scene-camera-review.js';
+import { productionMetrics } from './production-metrics.js';
+import { cameraReadinessSnapshot, evaluateSceneCameraReadiness, type SceneCameraReadiness } from './scene-camera-review.js';
 import { evaluateBoardProportionGate, type ProportionGateIssue, type ResolvedVideoPicture } from './character-proportion.js';
 import { episodeCast, localSources, sheetInventory } from './flow-inputs.js';
 import { readImageMetadata } from './image-media.js';
@@ -47,6 +48,8 @@ const batchEntry=z.object({...unit,...modes,requestId,manifest:hex,compositionGu
   maxCredits:z.number().int().nonnegative().max(100000)}).strict();
 export const flowSessionSchema = z.discriminatedUnion('action',[
   z.object({...browser,action:z.literal('batch'),approvedAttemptLimit,
+    continueIndependent:z.literal(true).optional()
+      .describe('Keep free editors working on independent shots. Return completed, pending, failed and untouched entries. Never resend a submitted request.'),
     parallelSpaceIds:z.array(z.number().int().positive()).min(1).max(3).optional()
       .describe('More dedicated spaces on the same profile. The batch renders one shot in each space at the same time.'),
     entries:z.array(batchEntry).min(1).max(40),rights:z.literal(true),
@@ -56,6 +59,7 @@ export const flowSessionSchema = z.discriminatedUnion('action',[
   z.object({...bind,action:z.literal('bind')}).strict(),
   z.object({...bind,action:z.literal('replace'),previousProject:uuid}).strict(),
   z.object({...base,action:z.literal('status'),requestId:requestId.optional()}).strict(),
+  z.object({...base,action:z.literal('checkpoint')}).strict(),
   z.object({...base,action:z.literal('stop')}).strict(),
   z.object({...base,action:z.literal('resume'),confirmProject:z.literal(true)}).strict(),
   z.object({...browser,action:z.literal('inventory')}).strict(),
@@ -64,6 +68,8 @@ export const flowSessionSchema = z.discriminatedUnion('action',[
     face:hex,turnaround:hex.optional(),name:z.string().regex(/^[\p{L}\p{N} _-]{1,64}$/u),existing:z.object({id:uuid,key:uuid,bodyKey:uuid.optional()}).strict().optional()}).strict(),
   z.object({...browser,action:z.literal('balance')}).strict(),
   z.object({...base,action:z.literal('sheets')}).strict(),
+  z.object({...base,action:z.literal('preflight'),includeReview:z.literal(true).optional(),
+    checks:z.array(z.object({...unit,...modes}).strict()).min(1).max(40)}).strict(),
   z.object({...base,...scope,...modes,action:z.literal('diff')}).strict(),
   z.object({...browser,...scope,...modes,action:z.literal('sync'),manifest:hex,rights:z.literal(true),sheets:z.boolean().optional(),
     images:z.array(hex).min(1).max(100),pair:z.record(hex,uuid).optional()}).strict(),
@@ -334,16 +340,19 @@ function readSavedFlowModel(files:ReturnType<typeof localSources>): FlowEditorMo
   return parse(snap?.config);
 }
 
-function manifest(input:UnitInput,binding:Binding,state:State,replay?:'preI2v'|'previousPrompt'|'registrationOnly'|'previousCast'|'timed'|'legacy',skipEligibility=!!replay,previousAssets=!!replay,previousDepth=previousAssets || !!replay,forcedDefaultModel?:FlowEditorModel) {
+type InspectionSnapshot={files:ReturnType<typeof localSources>;board:ReturnType<typeof readBoard>;
+  camera:ReturnType<typeof cameraReadinessSnapshot>;decoded:Map<string,string>};
+function manifest(input:UnitInput,binding:Binding,state:State,replay?:'preI2v'|'previousPrompt'|'registrationOnly'|'previousCast'|'timed'|'legacy',skipEligibility=!!replay,previousAssets=!!replay,previousDepth=previousAssets || !!replay,forcedDefaultModel?:FlowEditorModel,snapshot?:InspectionSnapshot) {
   const legacy=replay==='legacy';
   const {episode,sceneNo,part,mode,resolution,seconds}=input;
   const previous=!!replay && replay!=='preI2v';
-  const files=localSources(episode);
-  const loaded=readBoard(path.join(files.directory,'scenes.js'),files.read('scenes.js'));
+  const files=snapshot?.files ?? localSources(episode);
+  const loaded=snapshot?.board ?? readBoard(path.join(files.directory,'scenes.js'),files.read('scenes.js'));
   const win=loaded.win;
   // Recover current jobs with the same input filters used at dispatch, even after review receipts expire.
+  // The admission check below already reads the effective shot or scene camera receipt.
   const report=prepareFlow({action:'inspect',episode,sceneNo,part},input.noPreviz===true,
-    legacy,replay==='timed'||legacy,previous && replay!=='previousPrompt' && replay!=='registrationOnly',previous,!!replay,{...loaded,previousAssets,previousDepth},skipEligibility);
+    legacy,replay==='timed'||legacy,previous && replay!=='previousPrompt' && replay!=='registrationOnly',previous,!!replay,{...loaded,previousAssets,previousDepth,files,binding},true);
   const images=new Map<string,Asset>();
   const failures=new Set<string>();
   const visible=new Set<string>();
@@ -459,6 +468,8 @@ function manifest(input:UnitInput,binding:Binding,state:State,replay?:'preI2v'|'
   if(!single) failures.add('single_unit_required');
   if(report.savedSpeechEngine!=='none') failures.add('native_speech_engine_required');
   const clock=single?.length;
+  const editOut=card && (card.edit as {out?:number}|undefined)?.out;
+  if (!skipEligibility && typeof editOut==='number' && editOut!==seconds) failures.add('pilot_edit_unsupported');
   if(!clock || clock.handleSeconds===null) failures.add('duration_unverified');
   else {
     const grid={fps:24,min:72,max:360,step:24,offset:0};
@@ -692,7 +703,7 @@ function manifest(input:UnitInput,binding:Binding,state:State,replay?:'preI2v'|'
     } catch (error) {
       failures.add('cycle_review: '+(error as Error).message);
     }
-    const assets=assetCoverage(win,files.directory,report.units.flatMap(unit=>unit.shotIds));
+    const assets=assetCoverage(win,files.directory,report.units.flatMap(unit=>unit.shotIds),snapshot?.decoded);
     for (const row of assets.reports) for (const issue of row.issues) failures.add('asset_coverage_required: '+row.id+' '+issue);
     Object.assign(evidenceGuard,assets.evidence);
     const costumeWearers = new Map<string, string>();
@@ -740,7 +751,7 @@ function manifest(input:UnitInput,binding:Binding,state:State,replay?:'preI2v'|'
     }
     for (const no of reviewScenes) {
       const scope=report.units.length===1 && first.shotIds.length===1 && first.sceneNo===no ? first.shotIds[0] : undefined;
-      const readiness = evaluateSceneCameraReadiness(files.base, win, no, files.channel,scope);
+      const readiness = snapshot?.camera(no,scope) ?? evaluateSceneCameraReadiness(files.base, win, no, files.channel,scope);
       const { evidenceFiles, ...summary } = readiness;
       cameraReviews.push(summary);
       Object.assign(evidenceGuard, evidenceFiles);
@@ -860,6 +871,57 @@ async function holding<T>(root:string,name:string,work:()=>Promise<T>|T,wait=tru
   try { return await work(); } finally { await release(); }
 }
 
+const jobScope=(job:Job)=>({requestId:job.requestId,sceneNo:job.source.sceneNo,part:job.source.part});
+const pendingJob=(job:Job)=>({...jobScope(job),spaceId:job.source.spaceId,phase:job.phase,
+  credits:job.proof.credits,reason:job.reason,resendAllowed:false,
+  ...(job.phase==='candidate'?{action:'download',resultId:job.resultId}:
+    job.phase==='draft'?{action:'status',expiresAt:job.proof.expiresAt}:{action:'observe'})});
+const completedJob=(job:Job)=>({...jobScope(job),selectionPlanId:job.output?.selectionPlanId});
+
+// Read receipts independently of the current board. A broken edit must not hide a paid request.
+function checkpoint(files:ReturnType<typeof localSources>) {
+  const root=path.join(files.channel,'.work/google-flow');
+  const state=(files.optional(path.join(root,'session.json')) ?? {version:1,assets:{},jobs:{}}) as State;
+  check(state.version===1 && state.jobs && state.assets,'state_invalid');
+  const jobs=Object.values(state.jobs).filter(job=>job.episode===files.base);
+  const routing=files.optional(path.join(files.base,'.work/video-routing/state.json')) as VideoState|undefined;
+  const pins=Object.values(routing?.selectedTakes ?? {});
+  const pending=jobs.filter(job=>active(job) || job.phase==='draft' && job.proof.expiresAt>Date.now()).map(pendingJob);
+  const completed=jobs.filter(job=>job.phase==='completed' && job.output &&
+    !pins.some(pin=>pin.requestId===job.requestId && pin.planId===job.output!.selectionPlanId && pin.sha256===job.output!.sha256)
+  ).map(completedJob);
+  let planned:{sceneNo:number;shotIds:string[]}[]=[];
+  let scopeIssue:string|undefined;
+  try {
+    const {win}=readBoard(path.join(files.directory,'scenes.js'),files.read('scenes.js'));
+    const load=createRequire(import.meta.url);
+    const {isGeneratedShot}=load('../../skills/storyboard/references/shot-video.js');
+    const {suppliedFootage}=load('../../skills/storyboard/references/render-routing.js');
+    const mode=(win.PRODUCTION as {mode?:string})?.mode;
+    if(mode!=='no_video' && mode!=='stills_only')planned=(win.STRUCTURE?.scenes ?? []).flatMap(scene=>{
+      const shotIds=(win.SCENES ?? []).filter(card=>card.scene===scene.no && card.id && isGeneratedShot(scene,card)
+        && !suppliedFootage(card) && !card.visual?.reuse).map(card=>card.id!);
+      return shotIds.length?[{sceneNo:scene.no,shotIds}]:[];
+    });
+  } catch {scopeIssue='flow_board_unavailable';}
+  const selected=new Set(pins.flatMap(pin=>pin.shotIds));
+  const shots=planned.flatMap(scene=>scene.shotIds);
+  return {action:'checkpoint',runtime:productionMetrics(files.base),stopped:fs.existsSync(path.join(root,'STOP')),planned,scopeIssue,pending,completed,
+    counts:{planned:shots.length,selected:shots.filter(id=>selected.has(id)).length,pending:pending.length,completed:completed.length}};
+}
+
+// A scan shares input reads. Sync, draft and generate reload evidence under their own locks.
+function inspection(files:ReturnType<typeof localSources>,state:State) {
+  const board=readBoard(path.join(files.directory,'scenes.js'),files.read('scenes.js'));
+  const {overlaps,spent}=claims(state,files.base);
+  const snapshot:InspectionSnapshot={files,board,decoded:new Map(),
+    camera:cameraReadinessSnapshot(files.base,board.win,files.channel,board.sha256)};
+  const inspect=(entry:Extract<Input,{action:'preflight'}>['checks'][number])=>
+    manifest({...entry,action:'diff',episode:files.base},state.binding!,state,undefined,false,false,false,undefined,snapshot);
+  const recheck=()=>check(sha(files.read('scenes.js'))===board.sha256,'board_changed');
+  return {board,inspect,overlaps,spent,recheck};
+}
+
 // Only the single-request state machine can reserve credits or click Generate.
 // Replaying the same list after a restart observes an outstanding ID first.
 async function runBatch(input:Extract<Input,{action:'batch'}>,drive:Driver,root:string,file:string) {
@@ -870,12 +932,35 @@ async function runBatch(input:Extract<Input,{action:'batch'}>,drive:Driver,root:
   // One batch per editor. Batches in other editors run at the same time.
   const reserve=<T>(ids:number[],work:()=>Promise<T>):Promise<T>=>ids.length
     ? holding(root,'batch-'+ids[0],()=>reserve(ids.slice(1),work),false) : work();
-  return reserve(spaces,async()=>{
+  return reserve([...spaces].sort((a,b)=>a-b),async()=>{
     const files=localSources(episode);
     let state=files.optional(file) as State;
     check(state?.binding,'binding_required');
     const seen=new Set<string>();
     const requests=new Map<string,number>();
+    const images=new Map<string,string[]>();
+    const failed=new Map<string,string>();
+    const parked=new Set<number>();
+    let snapshot:ReturnType<typeof inspection>|undefined;
+    let halted=false;
+    const summary=()=>{
+      const latest=files.optional(file) as State;
+      const rows=input.entries.map(({requestId,sceneNo,part})=>{
+        const job=latest.jobs[requestId];
+        check(!job || job.episode===episode,'request_conflict');
+        const reason=failed.get(requestId) ?? (job?.phase==='draft' && job.proof.expiresAt<=Date.now() ? 'flow_approval_expired'
+          : job && ['closed','not_sent'].includes(job.phase) ? job.reason ?? job.phase : undefined);
+        return {job,scope:job?jobScope(job):{requestId,sceneNo,part},reason};
+      });
+      return {
+        completed:rows.flatMap(({job})=>job?.phase==='completed'?[completedJob(job)]:[]),
+        pending:rows.flatMap(({job,reason})=>job && (active(job) || job.phase==='draft' && !reason)
+          ? [{...pendingJob(job),...(!spaces.includes(job.source.spaceId) && {requiresOriginalSpace:true})}]:[]),
+        failed:rows.flatMap(({job,scope,reason})=>reason && (!job || !active(job) && job.phase!=='completed')
+          ? [{...scope,phase:job?.phase ?? 'blocked',reason}]:[]),
+        untouched:rows.flatMap(({job,scope,reason})=>!job && !reason?[scope]:[]),
+      };
+    };
     // A split renumbers scenes, so a shot is one entry whatever scene it was submitted under. The oldest records name only the scene.
     const once=(entry:{requestId:string},shotIds:string[]|undefined,sceneNo?:number,part?:string)=>{
       const scene=JSON.stringify([sceneNo,part]), keys=[entry.requestId,...shotIds ?? [scene]];
@@ -891,14 +976,48 @@ async function runBatch(input:Extract<Input,{action:'batch'}>,drive:Driver,root:
       const prior=state.jobs[entry.requestId];
       const recover=!!prior && (active(prior) || prior.phase==='completed');
       check(!prior || prior.episode===episode && prior.manifest===entry.manifest,'request_conflict');
+      if(prior?.phase==='draft' && prior.proof.expiresAt<=Date.now()) {
+        check(input.continueIndependent,'approval_expired');
+        failed.set(entry.requestId,'flow_approval_expired');
+        return once(entry,prior.attempt?.shotIds ?? takenShots(prior),prior.source.sceneNo,prior.source.part);
+      }
+      // An unsent draft in an absent editor contributes no time to this batch.
+      if(prior?.phase==='draft' && !spaces.includes(prior.source.spaceId))
+        return once(entry,prior.attempt?.shotIds ?? takenShots(prior),prior.source.sceneNo,prior.source.part);
+      if(prior && (prior.phase==='closed' || prior.phase==='not_sent')) {
+        // Validate the whole list before handing out any fresh work, even when the stopped entry is last.
+        check(input.continueIndependent,'batch_settled_request: '+entry.requestId+' '+(prior.reason ?? prior.phase));
+        failed.set(entry.requestId,prior.reason ?? prior.phase);
+        // Preserve a project-wide stop on replay, including changed quotes and unverifiable identities.
+        if(prior.phase==='not_sent' ? prior.reason!=='flow_prompt_changed'
+          : prior.reason && !['flow_submission_unconfirmed','flow_rejected_check_refund'].includes(prior.reason))halted=true;
+        return once(entry,prior.attempt?.shotIds ?? takenShots(prior),prior.source.sceneNo,prior.source.part);
+      }
       // A finished request has its receipt and a signed one its own record. Neither depends on today's board.
       if(recover && (prior.phase==='completed' || prior.signedPlan))
         return once(entry,prior.attempt?.shotIds ?? takenShots(prior),prior.attempt?.sceneNo ?? prior.source.sceneNo,prior.attempt?.part ?? prior.source.part);
-      const source={...entry,episode,action:'diff' as const};
-      const plan=recover ? recoverPlan(source,state.binding!,state,entry.manifest) : manifest(source,state.binding!,state);
-      check(plan.manifest===entry.manifest && !planBlockers(plan,recover).length && plan.prompt.trim(),'batch_manifest');
+      const plan=recover ? recoverPlan({...entry,episode,action:'diff'},state.binding!,state,entry.manifest)
+        : (snapshot??=inspection(files,state)).inspect(entry);
+      check(plan.manifest===entry.manifest,'batch_manifest');
+      const blockers=planBlockers(plan,recover);
+      // Unknown blockers can affect the entire project. Only skip known shot-local review or input issues.
+      if(input.continueIndependent && !recover && blockers.length && blockers.every(code=>[
+        'camera_review_required','viewer_intent_required','shot_prompt_stale','prompt_required','duration_too_short',
+        'staged_start_review_required','staged_end_review_required','staged_picture_required','start_missing',
+        'pilot_edit_unsupported','shot_take_handle','shot_framing_conflict','shot_depth_conflict',
+      ].includes(code))) {
+        check(entry.mode==='frames'||entry.compositionGuide,'batch_consent');
+        failed.set(entry.requestId,blockers.join(', '));
+        return once(entry,plan.shotIds,plan.sceneNo,plan.part);
+      }
+      check(!blockers.length && plan.prompt.trim(),'batch_manifest');
       check(entry.mode==='frames'||entry.compositionGuide,'batch_consent');
       once(entry,plan.shotIds,plan.sceneNo,plan.part);
+      if(input.continueIndependent && !recover && snapshot?.overlaps(plan)) {
+        failed.set(entry.requestId,'flow_pending_request');
+        return;
+      }
+      if(!prior)images.set(entry.requestId,plan.items.map(i=>i.sha256));
       if (!recover) for (const id of plan.shotIds) requests.set(id,entry.seconds);
     };
     const until=Date.now()+input.waitSeconds*1000;
@@ -910,15 +1029,19 @@ async function runBatch(input:Extract<Input,{action:'batch'}>,drive:Driver,root:
       const prior=state.jobs[requestId];
       let job=prior && publicJob(prior);
       if(!prior) {
-        const plan=manifest({...entry,episode,action:'diff'},state.binding!,state);
-        const images=plan.items.map(i=>i.sha256);
-        await step('sync',{...scope,images,rights:true});
+        // Sync checks the manifest and hashes again inside the editor lock.
+        await step('sync',{...scope,images:images.get(requestId),rights:true});
+        if(halted)return;
         job=await step('draft',{...scope,...request,compositionGuide,rights:true});
       }
+      if(halted && job.phase==='draft')return;
       if(job.phase==='draft')job=await step('generate',{...request,planId:job.planId,maxCredits,maxTotalCredits,approvedAttemptLimit:input.approvedAttemptLimit,
         confirmCharge:true,confirmDirect:true});
       else if(['processing','unknown','dispatching'].includes(job.phase))job=await step('observe',request);
-      while(job.phase==='processing' && Date.now()<until) {
+      // A delayed gallery can hide a successful click. Allow one extra read within the polling window.
+      let recheck=!!input.continueIndependent;
+      while(Date.now()<until && (job.phase==='processing' || recheck && job.phase==='unknown' && job.reason==='flow_submission_unconfirmed')) {
+        if(job.phase==='unknown')recheck=false;
         await new Promise(resolve=>setTimeout(resolve,Math.min(5000,Math.max(0,until-Date.now()))));
         job=await step('observe',request);
       }
@@ -927,22 +1050,41 @@ async function runBatch(input:Extract<Input,{action:'batch'}>,drive:Driver,root:
       completed.push(job);
     };
     // A submitted request stays with the editor that holds it. A new one takes the first free editor.
-    // One stopped entry ends the hand-out, and every editor finishes the shot it already started.
+    // By default any unfinished entry stops hand-out. Opt-in batches park only its editor.
     const drain=async(entries:typeof input.entries)=>{
-      const queue=[...entries];
+      const queue=entries.filter(({requestId})=>!failed.has(requestId));
       const waiting:ReturnType<typeof publicJob>[]=[], errors:unknown[]=[];
+      // A completed receipt is local. Never move a live draft or submission to a different editor on replay.
+      if(!input.continueIndependent) for(const entry of queue) {
+        const job=state.jobs[entry.requestId];
+        if(job && (active(job) || job.phase==='draft') && !spaces.includes(job.source.spaceId)) {
+          const pending={...publicJob(job),...pendingJob(job),requiresOriginalSpace:true};
+          waiting.push(pending);
+        }
+      }
+      if(waiting.length)return waiting;
       await Promise.all(spaces.map(async space=>{
-        while(!waiting.length && !errors.length) {
+        while(!halted && !parked.has(space) && (input.continueIndependent || !waiting.length) && !errors.length) {
           const next=queue.findIndex(({requestId})=>{
             const home=state.jobs[requestId]?.source.spaceId;
-            return home===undefined || home===space || !spaces.includes(home);
+            return home===undefined || home===space || state.jobs[requestId]?.phase==='completed';
           });
           if(next<0)return;
           const [entry]=queue.splice(next,1);
           try {
             const left=await run(entry,space);
-            if(left)waiting.push(left);
-          } catch(error) {errors.push(error);}
+            if(!left)continue;
+            waiting.push(left);
+            if(input.continueIndependent) {
+              if(left.phase==='not_sent' && left.reason==='flow_prompt_changed')continue;
+              parked.add(space);
+              if(left.phase==='not_sent' || left.reason && !['flow_submission_unconfirmed','flow_rejected_check_refund'].includes(left.reason))halted=true;
+            }
+          } catch(error) {
+            if(input.continueIndependent && error instanceof Error && ['flow_attempt_limit','flow_approval_expired'].includes(error.message))
+              failed.set(entry.requestId,error.message);
+            else {errors.push(error);if(input.continueIndependent)halted=true;}
+          }
         }
       }));
       if(errors.length)throw errors[0];
@@ -954,13 +1096,61 @@ async function runBatch(input:Extract<Input,{action:'batch'}>,drive:Driver,root:
     const started=input.entries.filter(submitted), fresh=input.entries.filter(entry=>!submitted(entry));
     started.forEach(verify);
     const unsettled=await drain(started);
-    if(unsettled.length)return paused(unsettled);
+    if(!input.continueIndependent && unsettled.length)return paused(unsettled);
+    if(halted)return summary();
     if(started.length)state=files.optional(file) as State;
+    if(input.continueIndependent)for(const job of claims(state,episode).pending)parked.add(job.source.spaceId);
     fresh.forEach(verify);
-    if (requests.size) requireCycleHandoff(episode,undefined,()=>flowDurations(episode,state,requests),[...requests.keys()]);
+    if(halted)return summary();
+    if (requests.size) requireCycleHandoff(episode,snapshot?.board.win,()=>flowDurations(episode,state,requests),[...requests.keys()]);
+    snapshot?.recheck();
     const left=await drain(fresh);
+    if(input.continueIndependent)return summary();
     return left.length ? paused(left) : {completed};
   });
+}
+
+function preflight(input:Extract<Input,{action:'preflight'}>,files:ReturnType<typeof localSources>) {
+  const started=performance.now();
+  const folder=path.join(files.channel,'.work/google-flow');
+  const state=files.optional(path.join(folder,'session.json')) as State|undefined;
+  check(state?.binding,'binding_required');
+  check(state.version===1 && state.jobs && state.assets,'state_invalid');
+  const {board,inspect,overlaps,spent,recheck}=inspection(files,state);
+  const requests=new Map<string,number>();
+  const issues:string[]=[];
+  const issue=(message:string)=>{
+    const short=message.slice(0,400);
+    const index=issues.indexOf(short);
+    return index<0 ? issues.push(short)-1 : index;
+  };
+  const checks=input.checks.map(entry=>{
+    const scope={sceneNo:entry.sceneNo,part:entry.part};
+    try {
+      const plan=inspect(entry);
+      const blockers=new Set(plan.blockers);
+      if(!plan.prompt.trim())blockers.add('prompt_required');
+      if(overlaps(plan))blockers.add('pending_request');
+      if(plan.shotIds.some(id=>requests.has(id)))blockers.add('duplicate_shot');
+      if(!blockers.size)for(const id of plan.shotIds)requests.set(id,entry.seconds);
+      const {evidenceGuard,boardSha256,blockers:details,manifest,shotIds,...review}=plan;
+      return {...scope,shotIds,manifest,model:plan.settings.model,blockers:[...blockers].map(issue),
+        ...(input.includeReview && {review})};
+    } catch(error) {
+      return {...scope,blockers:[issue(error instanceof Error?error.message:'inspection_failed')]};
+    }
+  });
+  const batchBlockers:number[]=[];
+  if(fs.existsSync(path.join(folder,'STOP')))batchBlockers.push(issue('flow_stopped'));
+  if(requests.size>1)try {
+    requireCycleHandoff(files.base,board.win,()=>flowDurations(files.base,state,requests),[...requests.keys()]);
+  } catch(error) {
+    batchBlockers.push(issue('cycle_review: '+(error as Error).message));
+  }
+  recheck();
+  return {action:'preflight',executable:false,videoSubmitted:false,boardSha256:board.sha256,
+    projectId:state.binding.project,creditsCommitted:spent,elapsedMs:Math.round(performance.now()-started),
+    blocked:checks.filter(c=>c.blockers.length).length,batchBlockers,issues,checks};
 }
 
 export async function flowSession(raw:unknown,drive:Driver=runEgo) {
@@ -968,11 +1158,13 @@ export async function flowSession(raw:unknown,drive:Driver=runEgo) {
   const files=localSources(input.episode);
   const episode=files.base;
   input.episode=episode;
+  if(input.action==='preflight')return preflight(input,files);
   if(input.action==='sheets') {
     const file=path.join(files.channel,'.work/google-flow/session.json');
     const state=(files.optional(file) ?? {version:1,assets:{},jobs:{}}) as State;
     return sheetPlan(files,state);
   }
+  if(input.action==='checkpoint')return checkpoint(files);
   const root=directory(files.channel,'.work','google-flow');
   const file=path.join(root,'session.json'),stop=path.join(root,'STOP');
   if(input.action==='batch')return runBatch(input,drive,root,file);
@@ -1232,6 +1424,7 @@ export async function flowSession(raw:unknown,drive:Driver=runEgo) {
       } finally {fs.rmSync(incoming,{force:true});}
     }
     if(input.action==='generate') {
+      check(job.source.spaceId===input.spaceId,'original_space_required');
       check(job.phase==='draft' && job.planId===input.planId && !occupied && !overlaps(plan),'already_dispatched');
       verifyPlan(plan,job.source);
       check(!job.resultKey || job.resultKey===resultKey(plan),'manifest_changed');

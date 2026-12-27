@@ -352,7 +352,27 @@ function sceneDirectionSnapshots(scene, cards) {
     });
     return entries;
 }
+// Every scene consults the same joins, geography, cycles and surrounding camera setups.
+function cameraContext(episode, board, confineRoot) {
+    const contract = load('../../skills/storyboard/references/structure-contract.js');
+    const geography = load('../../skills/storyboard/references/shot-geography.js');
+    const spatial = load('../../skills/storyboard/references/spatial-continuity.js').sceneState(board);
+    const turns = geography.turns(board.SCENES ?? [], spatial);
+    const edits = contract.sceneEditReview(board, undefined, placedJoinAudio(board, join(episode, 'storyboard')));
+    const cycleFile = join(episode, 'storyboard', 'story-cycles.json');
+    const cycleBytes = readBoundedBytes(cycleFile, confineRoot);
+    const cycleHash = cycleBytes ? createHash('sha256').update(cycleBytes).digest('hex') : null;
+    const boardCtx = buildBoardDirectingContext(board, {
+        storyboardDir: join(episode, 'storyboard'),
+        cycleGroups: readBoardCycleGroups(board, undefined, cycleBytes),
+    });
+    const directingReport = resolveSequenceDirecting(boardCtx);
+    return { spatial, turns, edits, cycleHash, boardCtx, directingReport };
+}
 export function cameraReviewPacket(episode, board, sceneNo, confineRoot, shotId) {
+    return reviewPacket(episode, board, sceneNo, confineRoot, shotId);
+}
+function reviewPacket(episode, board, sceneNo, confineRoot, shotId, context) {
     const scene = board.STRUCTURE?.scenes?.find(s => s.no === sceneNo);
     const members = (board.SCENES ?? []).filter(s => s.scene === sceneNo);
     const cards = shotId === undefined ? members : members.filter(s => s.id === shotId);
@@ -362,12 +382,9 @@ export function cameraReviewPacket(episode, board, sceneNo, confineRoot, shotId)
         throw new Error('camera_review_scene_missing: no shots in scene ' + sceneNo);
     const { boardDirection } = load('../../skills/_shared/episode-authoring/storyboard.js');
     const contract = load('../../skills/storyboard/references/structure-contract.js');
-    const geography = load('../../skills/storyboard/references/shot-geography.js');
-    const spatial = load('../../skills/storyboard/references/spatial-continuity.js').sceneState(board);
-    const turns = geography.turns(board.SCENES ?? [], spatial);
+    const { spatial, turns, edits, cycleHash, boardCtx, directingReport } = context ?? cameraContext(episode, board, confineRoot);
     const related = cards.map(card => turns[board.SCENES.indexOf(card)]);
     const spatialEvidence = cards.map(c => spatial.get(c.id)).filter(Boolean);
-    const edits = contract.sceneEditReview(board, undefined, placedJoinAudio(board, join(episode, 'storyboard')));
     const edit = edits.find((row) => row.scene === sceneNo);
     const nextOpening = edit?.incoming && board.SCENES?.find(shot => shot.scene === edit.nextScene && !['broll', 'outro'].includes(shot.type ?? ''));
     const nextScene = edit?.nextScene && board.STRUCTURE?.scenes.find(row => row.no === edit.nextScene);
@@ -400,14 +417,6 @@ export function cameraReviewPacket(episode, board, sceneNo, confineRoot, shotId)
     const views = load('../../skills/storyboard/references/shot-view.js');
     const isV2 = moments.composed(board);
     const shotVideoRules = load('../../skills/storyboard/references/shot-video.js');
-    const cycleFile = join(episode, 'storyboard', 'story-cycles.json');
-    const cycleBytes = readBoundedBytes(cycleFile, confineRoot);
-    const cycleHash = cycleBytes ? createHash('sha256').update(cycleBytes).digest('hex') : null;
-    const boardCtx = buildBoardDirectingContext(board, {
-        storyboardDir: join(episode, 'storyboard'),
-        cycleGroups: readBoardCycleGroups(board, undefined, cycleBytes),
-    });
-    const directingReport = resolveSequenceDirecting(boardCtx);
     const currentDirections = sceneDirectionSnapshots(scene, members);
     const { byCard, labels: sceneShotIds } = sceneShotKeys(boardCtx, cards);
     const baseline = record?.approvedBaseline ?? record?.shotDirections;
@@ -926,26 +935,47 @@ function selectedReview(episode, board, sceneNo, root, id) {
         evidence[local.file] = local.hash;
     const useLocal = local?.record && (!full.record || local.record.reviewedAt > full.record.reviewedAt);
     const before = useLocal ? local : full;
-    return { before, evidence, packet: cameraReviewPacket(episode, board, sceneNo, root, useLocal ? candidate : undefined) };
+    return { before, evidence, scope: useLocal ? candidate : undefined };
+}
+/** Reuse work only within one synchronous inspection of one board. Never retain this across tool calls. */
+export function cameraReadinessSnapshot(episode, board, confineRoot, boardSha256) {
+    let context;
+    const memo = new Map();
+    const shared = { memo, boardSha256, context: () => context ??= cameraContext(episode, board, confineRoot) };
+    return (sceneNo, shotId) => cameraReadiness(episode, board, sceneNo, confineRoot, shotId, shared);
 }
 export function evaluateSceneCameraReadiness(episode, board, sceneNo, confineRoot, shotId) {
+    return cameraReadiness(episode, board, sceneNo, confineRoot, shotId);
+}
+function cameraReadiness(episode, board, sceneNo, confineRoot, shotId, shared) {
     const receiptFile = join(episode, '.work', 'scene-camera-reviews', sceneNo + '.json');
     const evidenceFiles = {};
     try {
-        const { before, evidence, packet } = selectedReview(episode, board, sceneNo, confineRoot, shotId);
+        const { before, evidence, scope } = selectedReview(episode, board, sceneNo, confineRoot, shotId);
+        const key = before.file + ':' + before.hash;
+        const cached = shared?.memo.get(key);
+        if (cached)
+            return { ...cached, evidenceFiles: { ...cached.evidenceFiles, ...evidence } };
+        const packet = reviewPacket(episode, board, sceneNo, confineRoot, scope, shared?.context());
         const notes = playbackNotes().receipt(join(episode, 'storyboard'), sceneNo);
-        Object.assign(evidenceFiles, evidence);
         evidenceFiles[join(episode, 'storyboard', 'story-cycles.json')] = packet.cycleHash;
         evidenceFiles[before.file] = before.hash;
         evidenceFiles[notes.file] = notes.hash;
         const scenesFile = join(episode, 'storyboard', 'scenes.js');
-        const scenesBytes = readBoundedBytes(scenesFile, confineRoot);
-        evidenceFiles[scenesFile] = scenesBytes ? createHash('sha256').update(scenesBytes).digest('hex') : null;
+        if (shared?.boardSha256)
+            evidenceFiles[scenesFile] = shared.boardSha256;
+        else {
+            const scenesBytes = readBoundedBytes(scenesFile, confineRoot);
+            evidenceFiles[scenesFile] = scenesBytes ? createHash('sha256').update(scenesBytes).digest('hex') : null;
+        }
         for (const picture of Object.values(before.record?.pictures ?? {})) {
             const picPath = resolve(episode, 'storyboard', picture.path);
             evidenceFiles[picPath] = picture.sha256;
         }
-        return { sceneNo, status: packet.status, revision: packet.revision, evidenceFiles };
+        const result = { sceneNo, status: packet.status, revision: packet.revision, evidenceFiles };
+        // The chosen scene receipt may be shared. Every shot still guards its own override.
+        shared?.memo.set(key, result);
+        return { ...result, evidenceFiles: { ...evidenceFiles, ...evidence } };
     }
     catch (error) {
         evidenceFiles[receiptFile] = null;
@@ -954,8 +984,10 @@ export function evaluateSceneCameraReadiness(episode, board, sceneNo, confineRoo
 }
 /** Check the same receipt again under the board writer's compare-and-replace lock. */
 export function requireSceneCameraReviews(episode, board, sceneNumbers, guards, collectingMatchedImage = false, shotId) {
+    let context;
     for (const sceneNo of new Set(sceneNumbers)) {
-        const { before, evidence, packet } = selectedReview(episode, board, sceneNo, undefined, shotId);
+        const { before, evidence, scope } = selectedReview(episode, board, sceneNo, undefined, shotId);
+        const packet = reviewPacket(episode, board, sceneNo, undefined, scope, context ??= cameraContext(episode, board));
         const notes = playbackNotes().receipt(join(episode, 'storyboard'), sceneNo);
         const { status, cycleHash, reviewedInputs } = packet;
         if (status !== 'ready' && !(collectingMatchedImage && reviewedInputs))

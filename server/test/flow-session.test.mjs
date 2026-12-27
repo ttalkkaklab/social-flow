@@ -475,6 +475,10 @@ test('an approved batch resumes a pending ID and rejects duplicate entries and s
   await assert.rejects(call('batch',{...batch,confirmCharge:false}));
   assert.equal(calls.includes('sync'),false);
   assert.equal((await call('batch',batch)).pending.phase,'processing');
+  const parked=await call('batch',{...batch,spaceId:spaceId+1});
+  assert.equal(parked.pending.requiresOriginalSpace,true);
+  assert.equal(parked.pending.spaceId,spaceId);
+  assert.equal(parked.pending.action,'observe');
   await call('stop');
   await assert.rejects(call('batch',batch),/flow_stopped/);
   await call('resume',{confirmProject:true});
@@ -1149,7 +1153,7 @@ test('two editors at the same browser step both keep their ledger rows and share
   assert.deepEqual(Object.values(jobs).map(j=>j.phase).sort(),['draft','processing']);
 });
 
-test('a batch renders in two editors at once, uploads one picture at a time and keeps each request in its own editor',async t=>{
+async function threeShotBatch(t) {
   const {episode,call,drive,board,shot,writeOnly,review,options}=await fixture(t);
   const blue={prompt:'Hold still in blue light. No voices. Lapping water.'},cut={kind:'setup_cut',reason:'Read the water from another side.',keepCutReason:'The new side hides the first boat.'};
   const later=(id,beatKey,changes)=>{
@@ -1169,6 +1173,12 @@ test('a batch renders in two editors at once, uploads one picture at a time and 
     assert.deepEqual(plan.blockers,[]);
     entries.push({...scope,part,requestId:'flow-'+part,manifest:plan.manifest,maxCredits:12});
   }
+  const batch={episode,action:'batch',spaceId,parallelSpaceIds:[spaceId+1],entries,rights:true,confirmDirect:true,confirmCharge:true,maxTotalCredits:36};
+  return {batch,call,drive,options};
+}
+
+test('a batch renders in two editors at once, uploads one picture at a time and keeps each request in its own editor',async t=>{
+  const {batch,call,drive,options}=await threeShotBatch(t);
   let uploading=0,finished=false;
   const ids=new Map(),homes=new Map(),spaces=new Set(),paired=together(drive,options,['generate']);
   const alone=async(space,profile,job)=>{options.space=space;return drive(space,profile,job);};
@@ -1182,7 +1192,6 @@ test('a batch renders in two editors at once, uploads one picture at a time and 
       return job.action==='download' ? {id:job.resultId} : value;
     } finally {if(job.action==='sync')uploading--;}
   };
-  const batch={episode,action:'batch',spaceId,parallelSpaceIds:[spaceId+1],entries,rights:true,confirmDirect:true,confirmCharge:true,maxTotalCredits:36};
   const run=()=>flowSession(batch,editor);
   const paused=await run();
   assert.deepEqual([paused.pending,...paused.alsoPending].map(j=>[j.requestId,j.phase]).sort(),
@@ -1193,6 +1202,66 @@ test('a batch renders in two editors at once, uploads one picture at a time and 
   assert.deepEqual([next.completed.length,next.pending.requestId,next.alsoPending],[2,'flow-s0003',undefined]);
   assert.equal((await run()).completed.length,3);
   assert.equal((await call('status')).creditsCommitted,36);
+});
+
+test('independent batches isolate shot blockers and stop on a changed quote without retrying a charge',async t=>{
+  const {batch,call,drive}=await threeShotBatch(t);
+  delete batch.parallelSpaceIds;
+  const first=batch.entries[0], short=await call('diff',{...scope,seconds:3});
+  Object.assign(first,{seconds:3,manifest:short.manifest});
+  await assert.rejects(flowSession(batch,drive),/batch_manifest/);
+  let clicks=0;
+  const editor=(space,profile,job)=>job.action==='generate'
+    ? (++clicks,{state:'not_sent',reason:'flow_quote_changed'}):drive(space,profile,job);
+  const run=()=>flowSession({...batch,continueIndependent:true},editor);
+  const result=await run();
+  assert.deepEqual(result.failed.map(j=>[j.part,j.reason]),[['s0001','duration_too_short'],['s0002','flow_quote_changed']]);
+  assert.deepEqual(result.untouched.map(j=>j.part),['s0003']);
+  assert.deepEqual(await run(),result);
+  assert.equal(clicks,1);
+  assert.equal((await call('status')).creditsCommitted,0);
+});
+
+test('a delayed submission parks one editor while independent shots finish and checkpoint exposes only recovery details',async t=>{
+  const {batch,call,drive,options}=await threeShotBatch(t);
+  const submitted=[],held=spaceId+1,timeout=setTimeout;
+  let observations=0;
+  t.mock.method(globalThis,'setTimeout',(fn,ms,...args)=>timeout(fn,ms===5000?0:ms,...args));
+  const run=(waitSeconds=0)=>flowSession({...batch,continueIndependent:true,waitSeconds},async(space,profile,job)=>{
+    options.space=space;
+    if(job.action==='generate')submitted.push(space);
+    if(job.action==='observe')observations++;
+    if(job.action==='generate' || job.action==='observe')return space===held
+      ? {state:'unknown',reason:'flow_submission_unconfirmed'}:{state:'candidate',id:randomUUID(),promptMatches:true};
+    const value=await drive(space,profile,job);
+    return job.action==='download'?{id:job.resultId}:value;
+  });
+  const result=await run(60);
+  assert.equal(observations,1);
+  assert.deepEqual(result.completed.map(j=>j.part),['s0001','s0003']);
+  assert.deepEqual(result.pending.map(j=>[j.part,j.spaceId,j.action]),[['s0002',held,'observe']]);
+  assert.deepEqual(await run(),result);
+  assert.equal(observations,2);
+  assert.equal(submitted.length,3);
+  const parked=await flowSession({...batch,parallelSpaceIds:undefined,continueIndependent:true},()=>assert.fail('wrong editor'));
+  assert.equal(parked.pending[0].requiresOriginalSpace,true);
+  assert.equal(parked.pending[0].spaceId,held);
+  const file=join(batch.episode,'.work/video-routing/state.json');
+  const state=JSON.parse(fs.readFileSync(file));
+  const {requestId,selectionPlanId:planId}=result.completed[0];
+  state.selectedTakes={one:{requestId,planId,sha256:state.jobs[requestId].result.sha256,shotIds:['s0001']}};
+  fs.writeFileSync(file,JSON.stringify(state));
+  await call('stop');
+  const snapshot=await call('checkpoint');
+  assert.equal(snapshot.stopped,true);
+  assert.deepEqual(snapshot.runtime.stages,[]);
+  assert.equal(typeof snapshot.runtime.restartRequired,'boolean');
+  assert.deepEqual(snapshot.counts,{planned:3,selected:1,completed:1,pending:1});
+  assert.deepEqual(snapshot.pending,result.pending);
+  assert.deepEqual(snapshot.completed,result.completed.slice(1));
+  assert.doesNotMatch(JSON.stringify(snapshot),/prompt|signedPlan|Hold still/);
+  fs.unlinkSync(join(batch.episode,'storyboard/scenes.js'));
+  assert.deepEqual((await call('checkpoint')).pending,snapshot.pending);
 });
 
 test('Flow enforces ready camera review on new shot sync, draft, generate and batch while keeping sheet registration and paid recovery intact',async t=>{
@@ -1490,4 +1559,91 @@ test('Flow allows four or more visible cast by prioritizing up to three chips an
   write();
   const fourSpeakers=await call('diff',{...scope,mode:'ingredients'});
   assert.ok(fourSpeakers.blockers.includes('character_limit_exceeded'));
+});
+
+test('one preflight preserves diff manifests, isolates missing units and never opens the editor',async t=>{
+  const {call,calls,dir,shot,writeOnly}=await fixture(t);
+  const direct=await call('diff',scope);
+  const before=fs.readdirSync(dir,{recursive:true}),network=calls.length;
+  const checks=[scope,{sceneNo:2,part:'s0999'},{...scope,resolution:'360p'}];
+  const scan=await call('preflight',{checks});
+  assert.equal(scan.executable,false);
+  assert.equal(scan.blocked,2);
+  assert.equal(scan.checks[0].manifest,direct.manifest);
+  assert.deepEqual(scan.checks[0].blockers,[]);
+  assert.match(scan.issues[scan.checks[1].blockers[0]],/flow_unit_unknown/);
+  assert.ok(scan.checks[2].blockers.some(i=>scan.issues[i]==='duplicate_shot'));
+  assert.ok(!JSON.stringify(scan).includes('evidenceGuard'));
+  assert.ok(!('review' in scan.checks[0]));
+  const audit=await call('preflight',{checks:[scope],includeReview:true});
+  const {evidenceGuard,boardSha256,blockers,manifest,shotIds,...review}=direct;
+  assert.deepEqual(audit.checks[0].review,review);
+  assert.equal(audit.boardSha256,boardSha256);
+  assert.deepEqual(fs.readdirSync(dir,{recursive:true}),before);
+  await assert.rejects(call('preflight',{checks:[{...scope,confirmCharge:true}]}));
+  assert.equal(calls.length,network);
+  shot.shot.angle='high';
+  writeOnly();
+  const changed=await call('preflight',{checks:[scope]});
+  assert.notEqual(changed.checks[0].manifest,direct.manifest);
+  assert.ok(changed.issues.includes('camera_review_required'));
+  assert.equal(calls.length,network);
+});
+
+test('an explicit full-length range can only admit the same requested duration',async t=>{
+  const {call,shot,write}=await fixture(t);
+  shot.duration=12;
+  shot.edit={in:0,out:12};
+  write();
+  const take=await call('diff',{...scope,seconds:12});
+  assert.deepEqual(take.blockers,[]);
+  for (const seconds of [10,15]) {
+    const mismatch=await call('preflight',{checks:[{...scope,seconds}]});
+    assert.ok(mismatch.issues.includes('pilot_edit_unsupported'));
+  }
+});
+
+test('an expired draft is reported even when its original editor is absent',async t=>{
+  const {batch,call}=await threeShotBatch(t);
+  const {maxCredits,...draft}=batch.entries[0];
+  const plan=await call('diff',scope);
+  await call('sync',{...scope,spaceId,manifest:plan.manifest,images:plan.items.map(i=>i.sha256),rights:true});
+  const saved=await call('draft',{...draft,spaceId,rights:true});
+  await assert.rejects(call('generate',{spaceId:spaceId+1,requestId:draft.requestId,planId:saved.planId,
+    confirmDirect:true,confirmCharge:true,maxCredits,maxTotalCredits:36}),/original_space_required/);
+  const previous=join(batch.episode,'storyboard/scenes.js');
+  const source=fs.readFileSync(previous);
+  fs.appendFileSync(previous,'\n// New board revision in another editor.\n');
+  const absent=await flowSession({...batch,spaceId:spaceId+1,parallelSpaceIds:undefined,entries:batch.entries.slice(0,1),
+    continueIndependent:true},()=>assert.fail('never move a draft to another editor'));
+  assert.equal(absent.pending[0].requiresOriginalSpace,true);
+  assert.equal(absent.pending[0].action,'status');
+  fs.writeFileSync(previous,source);
+  t.mock.method(Date,'now',()=>saved.expiresAt+1);
+  for (const editor of [spaceId,spaceId+1]) {
+    await assert.rejects(flowSession({...batch,spaceId:editor,parallelSpaceIds:undefined,entries:batch.entries.slice(0,1)},
+      ()=>assert.fail('an expired draft cannot recover in either editor')),/flow_approval_expired/);
+  }
+  const expired=await flowSession({...batch,spaceId:spaceId+1,parallelSpaceIds:undefined,entries:batch.entries.slice(0,1),
+    continueIndependent:true},()=>assert.fail('expired draft must stay offline'));
+  assert.deepEqual(expired.pending,[]);
+  assert.deepEqual(expired.failed.map(r=>[r.requestId,r.reason]),[[draft.requestId,'flow_approval_expired']]);
+});
+
+test('closing an uncertain charge keeps the global stop on replay even after a fresh entry',async t=>{
+  const {batch,call,drive}=await threeShotBatch(t);
+  delete batch.parallelSpaceIds;
+  const first=await flowSession({...batch,entries:batch.entries.slice(0,1)},(space,profile,job)=>
+    job.action==='generate'?{state:'unknown',reason:'flow_project_mismatch'}:drive(space,profile,job));
+  const {requestId,planId}=first.pending;
+  await call('close',{requestId,planId,confirmFullCharge:true});
+  for(const entries of [batch.entries,[...batch.entries].reverse()]) {
+    await assert.rejects(flowSession({...batch,entries},()=>assert.fail('a stopped batch cannot reach the editor')),
+      /flow_batch_settled_request: flow-s0001 flow_project_mismatch/);
+  }
+  const replay=await flowSession({...batch,entries:[...batch.entries].reverse(),continueIndependent:true},
+    ()=>assert.fail('a shared uncertainty must stop new editor actions'));
+  assert.equal(replay.failed[0].reason,'flow_project_mismatch');
+  assert.equal(replay.untouched.length,2);
+  assert.equal((await call('status')).creditsCommitted,12);
 });

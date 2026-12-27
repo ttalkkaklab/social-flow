@@ -140,6 +140,32 @@ test('prompt_read shows an acted turn with the cue its speaker line must sit und
     [['l1','Got it.','Dry, almost a whisper.',false,undefined],['l2','확인.',undefined,true,undefined]]);
 });
 
+test('camera status checks multiple scenes without changing decisions and exposes shot exceptions', async t => {
+  const {episode,dir}=fixture(t);
+  const boards={STORY:{shotVideoVersion:1},SCENES:[1,2].map(scene=>({
+      scene,id:'s000'+scene,summary:'The key turns.',shot:{cameraWork:{technique:'camera.static',reason:'Keep the key in view.'}}})),
+    STRUCTURE:{scenes:[{no:1},{no:2}]}};
+  writeFileSync(join(dir,'scenes.js'),Object.entries(boards).map(([k,v])=>'window.'+k+' = '+JSON.stringify(v)+';').join('\n'));
+  const invoke=args=>call('scene_camera_review',{episode,action:'status',...args});
+  const {scenes}=await invoke({});
+  assert.deepEqual(scenes.map(s=>[s.sceneNo,s.status]),[[1,'missing'],[2,'missing']]);
+  assert.equal(scenes[1].revision,(await invoke({action:'prepare',sceneNo:2})).revision);
+  assert.ok(!scenes[0].shots && !scenes[0].evidenceFiles);
+  const scope={sceneNo:1,shotId:'s0001'};
+  const {revision}=await invoke({...scope,action:'prepare'});
+  await invoke({...scope,action:'record',expectedRevision:revision,review:{
+    reviewer:'Director',independent:true,verdict:'needs_changes',assessments:[{shotIds:[scope.shotId],
+      observation:'Her wrist covers the key.',alternative:'Tilt down to the lock.',reason:'The key must be readable.'}]}});
+  const selected=await invoke({sceneNos:[2,1,2]});
+  assert.deepEqual(selected.scenes.map(s=>s.sceneNo),[2,1]);
+  assert.deepEqual(selected.scenes[1].shotOverrides,[{shotId:scope.shotId,status:'needs_changes',revision}]);
+  assert.equal((await invoke(scope)).scenes[0].status,'needs_changes');
+  assert.equal(selected.scenes[1].status,'missing');
+  await assert.rejects(invoke({sceneNo:2,shotId:scope.shotId}),/camera_review_scope/);
+  await assert.rejects(invoke({sceneNos:[1],action:'prepare'}));
+  await assert.rejects(invoke({expectedRevision:revision}));
+});
+
 test('Prompt routes compare both revisions and save only the requested frames, scene and parts', async t => {
   const {episode, dir} = fixture(t);
   const file = join(dir,'scenes.js');

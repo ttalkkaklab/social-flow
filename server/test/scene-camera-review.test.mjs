@@ -6,7 +6,7 @@ import { intentKey } from '../dist/viewer-intent.js';
 import { compositionPreview } from '../dist/shot-composition.js';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { assertCameraPrompt, cameraReviewPacket, evaluateSceneCameraReadiness, recordSceneCameraReview, requireSceneCameraReviews, unplacedLettering } from '../dist/scene-camera-review.js';
+import { assertCameraPrompt, cameraReadinessSnapshot, cameraReviewPacket, evaluateSceneCameraReadiness, recordSceneCameraReview, requireSceneCameraReviews, unplacedLettering } from '../dist/scene-camera-review.js';
 import { cameraMoveWords, withSceneCamera } from '../dist/video-prompt.js';
 
 test('a ready verdict needs an actual camera decision for each shot, including later parts', t => {
@@ -944,10 +944,14 @@ test('a shot camera receipt covers neither its neighbor nor the full scene and d
   recordSceneCameraReview(episode,board,1,revision,review,undefined,card.id);
   check(card.id);
   assert.equal(evaluateSceneCameraReadiness(episode,board,1,undefined,card.id).status,'ready');
+  const inspect=cameraReadinessSnapshot(episode,board,episode);
+  for (const id of [other.id,undefined,card.id,other.id])
+    assert.deepEqual(inspect(1,id),evaluateSceneCameraReadiness(episode,board,1,episode,id));
   assert.throws(()=>check(),/camera_review_required/);
   assert.throws(()=>check(other.id),/camera_review_required/);
   other.shot.size='ls';
   save();
+  assert.equal(cameraReadinessSnapshot(episode,board,episode)(1,card.id).status,'stale');
   assert.throws(()=>check(card.id),/camera_review_required/);
   delete board.STORY.shotVideoVersion;
   assert.throws(packet,/scope/);
