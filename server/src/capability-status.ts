@@ -137,9 +137,8 @@ export function capabilityStatus(): {
     {
       capability: 'music_generation',
       providers: [
-        // Host connections are invisible to this server, so the row never claims ACE Music is ready.
-        { provider: 'ACE Music (host connection)', configured: false, needs: 'the ACE Music service connected in the host app; look for its tools in your own tool list',
-          note: 'The only route for new songs, scores and musical effects. music_plan prepares the handoff; keep the cue pending when ACE is not connected' },
+        { provider: 'Google Lyria', configured: gemini, needs: 'GEMINI_API_KEY or GOOGLE_API_KEY and a paid Gemini API project',
+          note: 'Verify model access before generation. Use music_plan and music_execute for new scores. Leave unavailable cues pending.' },
       ],
     },
     {

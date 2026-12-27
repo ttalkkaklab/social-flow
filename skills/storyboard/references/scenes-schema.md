@@ -2315,7 +2315,7 @@ Cues shorter than the span use the existing seamless-loop renderer; prepare suff
 music or an intentional loop, and do not silently generate another paid take.
 A named beat from `story_music` stores its trigger and reason on the span and its ID in
 `scene.music.spans`. Its measured entry and release may leave most of the scene dry.
-A selected ACE recording binds `songId`, the storyboard-relative `file` and its
+A selected Lyria recording includes `provider:"lyria"` and `model` alongside `songId`, the storyboard-relative `file` and its
 `sha256` to that cue. Review the chosen excerpt over picture and dialogue before delivery.
 
 A cue for this episode is `{ identity: { roles, motifSubject?, worldSource? }, direction, lyrics?, reason }`.
@@ -2349,7 +2349,7 @@ window.MUSIC = {
 };
 ```
 
-Each key names a cue. For new music, write the role and direction in `story_music`. Prepare the ACE brief with `music_plan`, send it to the connected ACE service and attach the selected download with its song ID and SHA-256. `asset` skips generation and
+Each key names a cue. For new music, write the role and direction in `story_music`. Prepare the music brief with `music_plan`, send it to Google Lyria and attach the selected download with its interaction ID and SHA-256. `asset` skips generation and
 uses a channel bed instead — the id `resolve-asset.py <channel dir> bgm <id>` resolves, which is
 `assets/audio/bgm/<id>.wav`. produce works out how long each cue has to run from the shots that use
 it; don't write a length.
@@ -2504,7 +2504,7 @@ these as working practice, as in bgm-scoring §3. On a story-v2 board:
   or a gap between lines covers the exit.
 - **Hit points.** A generated bed is not composed to picture, so there is no tempo map or click
   track. An accent on a cut is an effect at the cut or a `musicGain` swell after the line.
-- **Background music.** New H3 soundtracks carry native speech and location sound. Use `score` for a separate ACE cue or `none` to leave the scene dry. A scene may use `native` to keep music in a previously generated take.
+- **Background music.** New H3 soundtracks carry native speech and location sound. Use `score` for a separate Lyria cue or `none` to leave the scene dry. A scene may use `native` to keep music in a previously generated take.
   unless the sound names music on purpose, such as a radio in the scene.
 
 The review page draws the cue lane under each sequence and scene heading and marks the shots
@@ -2515,7 +2515,7 @@ that change, drop or empty the bed.
 Describe diegetic sound with the action that makes it. An audio-capable video request
 can render it in the clip. A separate effect is an audience cue with
 `sound.effects[].audience.intent`, a visible trigger and a catalog asset. Use
-connected ACE Music for an original [audience-only effect](#audience-only-effects). Place the cue
+Google Lyria for an original [audience-only effect](#audience-only-effects). Place the cue
 against the chosen picture and record its timing basis.
 
 Legacy `sound.sfx` and untagged post effects are retained as board metadata. They
@@ -3877,12 +3877,12 @@ for a gradual entrance within the playable excerpt. A cut into the source uses a
 a one-millisecond fade. Omit either field on a later placement to keep it, or pass
 `null` to clear it. Playback stops when the WAV runs out. Choose
 a WAV long enough to reach the release, with any rising pitch, swell or changing texture
-already in the recording. For a new instrumental cue the ACE brief is
-`sfxEntries[id].prompt` when one is written, else the plan's `description`. The detailed board read and `music_plan` with the `sfx` name return it as the pending ACE Music source. Its WAV plays independently of `MUSIC.$timeline`. A registered channel sound
+already in the recording. For a new instrumental cue the music brief is
+`sfxEntries[id].prompt` when one is written, else the plan's `description`. The detailed board read and `music_plan` with the `sfx` name return it as the pending Google Lyria source. Its WAV plays independently of `MUSIC.$timeline`. A registered channel sound
 can be reused with `sfxEntries[id].asset`. Keep physical sounds already present in the
 selected video on its soundtrack. Plan, place and remove through `storyboard_apply.audienceEffects`.
 On an existing board, `{op:"plan",source:"music",...}` sets `effect.audience.source` on
-that event alone. Bind the ACE download in the SFX entry even when the same ID exists in the
+that event alone. Bind the Lyria WAV in the SFX entry even when the same ID exists in the
 channel catalog. Omit `source` on a later edit to keep the choice or pass `null` to
 restore the board's default. A scene's `audienceSound` records the editorial decision
 independently. Both edits work on older boards with no `STORY.audienceSoundVersion`.

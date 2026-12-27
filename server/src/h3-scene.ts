@@ -176,7 +176,7 @@ export function assertUnscoredPrompt(prompt: string, lines: string[], reservedSo
       if (/^music$/i.test(match[0]) && (/^\s+(?:box|stand|sheets?|room|teacher|class|lesson|store|shop)\b/i.test(after) || /\bsheet\s+$/i.test(before))) continue;
       if (/^score$/i.test(match[0]) && (/^\s+(?:(?:a|the|another|their|her|his) (?:goal|point|basket|touchdown|run)|the winner|board|sheets?)\b/i.test(after) || /\b(?:game|match|test|exam|final|team|tied|check(?:s|ed)? the)\s+$/i.test(before) || /^\s*(?:is|reads|shows|reaches|:)\s*\d/i.test(after))) continue;
       if (/^soundtrack$/i.test(match[0]) && /\b(?:native|source|original|scene|continuous)\s+$/i.test(before)) continue;
-      throw new Error('scene_music_conflict: remove the background-score direction or identify its in-scene source; attach new score from ACE: ' + clause.trim());
+      throw new Error('scene_music_conflict: remove the background-score direction or identify its in-scene source; attach new score from Lyria: ' + clause.trim());
     }
   }
 }

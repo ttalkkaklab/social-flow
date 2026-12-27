@@ -1202,6 +1202,8 @@ describe('music is decided scene by scene', () => {
     assert.deepEqual(attached.direction,tension.direction);
     assert.deepEqual(attached.recording,recording);
     assert.equal(writeStoryMusic({path:dir}).spotting.cues[0].source,'ace');
+    const lyria = {...recording,provider:'lyria',model:'lyria-4'};
+    assert.deepEqual(storyMusicSchema.parse({path:dir,cues:[{name:'tension',recording:lyria}]}).cues[0].recording,lyria);
     const legacyBoard = readBoard(dir).win;
     legacyBoard.SCENES[1].edit={post:0.2};
     writeFileSync(join(dir,'scenes.js'),serializeBoard(legacyBoard));

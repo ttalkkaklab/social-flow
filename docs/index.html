@@ -71,7 +71,7 @@
 <td><a href="#making-an-episode-continue-a-series">Continue a series</a></td>
 </tr>
 <tr>
-<td>Time an ACE Music passage against the selected cut</td>
+<td>Time a Google Lyria passage against the selected cut</td>
 <td><a href="#making-an-episode-score-the-edit">Score the edit</a></td>
 </tr>
 <tr>
@@ -198,7 +198,7 @@ claude --plugin-dir &quot;$HOME/src/social-flow&quot;
 </tr>
 <tr>
 <td>Score</td>
-<td>Use <code>models.music</code> with <code>{"engine":"ace"}</code> for new music or <code>{"engine":"none"}</code> to reuse music or leave a passage unscored. Connect ACE Music separately. Before writing lyrics, read its <code>get_skill</code> guide with <code>name</code> set to <code>lyrics</code>. <a href="#making-an-episode-score-the-edit">Cue selection</a></td>
+<td>Check <a href="https://ai.google.dev/gemini-api/docs/music-generation">Google’s music guide</a> and your paid Gemini API project. Save the latest Google Lyria model in <code>models.music</code> (currently <code>{"engine":"lyria","model":"lyria-4"}</code>). Use <code>{"engine":"none"}</code> for existing music or silence. <a href="#making-an-episode-score-the-edit">Cue selection</a></td>
 </tr>
 <tr>
 <td>Images</td>
@@ -369,9 +369,9 @@ OPENAI_API_KEY=
 <blockquote>
 <p>Let the room sound play alone until the cup moves. Bring in one quiet phrase, carry it across the close-up and stop when the potter sets the cup down. Show me the plan first.</p>
 </blockquote>
-<p>Use <code>story_music</code> to follow the viewer's changing expectations across shots. Keep silence or reuse an existing recording where it fits. For new music, review the passage and its turns in <code>music_plan</code>, then confirm the same inputs before requesting a recording from the connected ACE Music service. If the service is unavailable, leave the cue pending.</p>
+<p>Use <code>story_music</code> to follow the viewer's changing expectations across shots. Keep silence or reuse an existing recording where it fits. For new music, verify the latest Google Lyria model and its price. Include <code>reserveUsd</code> in <code>music_plan</code>. Review the passage and its turns, then confirm the same inputs. Send the returned plan ID to <code>music_execute</code> within the approved budget. If the latest model is unavailable, leave the cue pending.</p>
 <p>Once the takes are joined, name the film you watched (<code>film</code>, its receipt) in both tools, so lengths and anchors come from that cut. Ask for a <code>style</code> that belongs to this episode, and for <code>lyrics</code> where a passage needs words.</p>
-<p>Audition the selected excerpt against the cut without music, including an excerpt starting at zero. Keep its song ID, relative file and SHA-256 with the cue. Recheck the planned entry and exit against the selected takes and the rendered edit. <a href="https://github.com/ttalkkaklab/social-flow/blob/main/skills/_shared/music-routing.md">Music workflow</a></p>
+<p>Audition the selected excerpt against the cut without music, including an excerpt starting at zero. Record the provider, model, interaction ID (<code>songId</code>), relative WAV path and SHA-256 with the cue. Recheck the planned entry and exit against the selected takes and the rendered edit. <a href="https://github.com/ttalkkaklab/social-flow/blob/main/skills/_shared/music-routing.md">Music workflow</a></p>
 <h2 id="making-an-episode-continue-a-series">Continue a series</h2>
 <p>Before writing a sequel, ask “Which characters saw the cracked cup before the potter wrapped it?” A close-up shown only to the audience gives the assistant no reason to make another character mention the crack.</p>
 <ul>

@@ -49,7 +49,7 @@ episode work, continue to that skill after setup without asking for the same cho
    `project_manage action:options` and `capability_status`. Follow
    [model settings](../_shared/model-settings.md) in the following order. **Genre → video model and credentials
    → BGM model and credentials, or no new music → image model and credentials → native episode speech**.
-   Save `models.music:{engine:"ace"}` for new music, or `{engine:"none"}` for existing music or intentionally unscored work. New musical effects also use ACE. A historical provider in an episode snapshot does not select a provider for new generation.
+   Check the latest Google Lyria model and save `models.music:{engine:"lyria",model:"lyria-4"}` for new music, or `{engine:"none"}` for existing music or intentionally unscored work. New musical effects also use Lyria. A historical provider in an episode snapshot does not select a provider for new generation.
    Recommend ASTRA GenAI (`astra-genai` / `z-image-turbo`) for initial image selection,
    not local mflux; readable-text images require GPT Image 2.
    Complete each credential step before the next model question; follow the shared

@@ -43,7 +43,7 @@ scope of those choices: a production budget is not publishing permission.
 
 For a storyboard or video request, ask for the project directory when the user's
 request or prior selection leaves it unclear. Wait for that choice. The video type,
-video model, music choice (ACE or none), image model and native episode speech follow [model settings](model-settings.md),
+video model, music choice (latest Google Lyria or none), image model and native episode speech follow [model settings](model-settings.md),
 and the initial visual style, video ratio and output format follow
 [project-init](../project-init/SKILL.md). Ask for actual choices once at project setup,
 persist them, and reuse them for every later episode and for channel assets (logos,

@@ -458,7 +458,7 @@ All `still_camera` cuts use the unchanged shared camera HTML template and runtim
   **`MUSIC.$timeline` takes precedence:** follow [timeline scoring](../storyboard/references/scenes-schema.md#music-cues-windowmusic-sound). Prepare only referenced files (`base` → `.work/bgm.wav`, others → `.work/bgm-<name>.wav`, or catalog assets).
   An empty timeline plays no separate music bed. Omit `sound.cue` / `sound.musicGain`. Plan entry/exit by dramatic event, then set shot-ID/offset anchors from accepted footage.
   Assembly resolves actual frames, preserves music across cuts and writes `work/music-timeline-resolved.json` (`not_reviewed`). Prepare enough source audio for each span. This covers build-reel cards, not separately spliced clips/outros or build-screencast.
-  Generate new episode score with the connected ACE Music service. If it is unavailable,
+  Generate new episode score with the latest Google Lyria model. If it is unavailable,
   leave the cue pending. Attach its downloaded file and song ID through `story_music.cues[].recording`
   before assembly. The provider examples below describe historical jobs and channel assets.
   Audition each selected excerpt over the actual picture and dialogue against the dry mix with
@@ -466,7 +466,7 @@ All `still_camera` cuts use the unchanged shared camera HTML template and runtim
   release at the spoken word or action. Choose dry when that works better. See
   [spotting and auditioning a scene](references/bgm-scoring.md#spotting-and-auditioning-a-scene).
   **Every scene has a music decision before assembly (user directive, 2026-11-14).** Run `story_music {path}` first and decide the scenes it lists as undecided, with the saved `direction` in view (storyboard §3 Music spotting). `$timeline: []` with no decisions means nobody chose, not that the episode has no score.
-  Read `story_music` before generating. Trace the full passage through `intentTrace` and translate the director's feel and discovery order into English musical actions. For a score call `music_plan` with scope storyboard, the cue name as assetId and shot-relative turns. Example: `turns:[{spanId:"return",shotId:"s0002",atSeconds:1,action:"Stop the low pulse and let the open fifth settle",use:"statement"}]`. Include every return in order. Never append a free-text override. Compare the preview against the spoken lines, timing and intended surprise. Repeat the identical request with `confirm` equal to the returned `review` immediately before an authorized call. Only a fresh ready response supplies a new score prompt. Send only the musical prompt and supported options. Reuse keeps the selected bars. Blocked requires correcting the reported problem. Never retry an uncertain submission without reconciling its ID. Standalone songs outside an episode use scope standalone.
+  Read `story_music` before generating. Trace the full passage through `intentTrace` and translate the director's feel and discovery order into English musical actions. For a score call `music_plan` with scope storyboard, the cue name as assetId and shot-relative turns. Include the verified `reserveUsd` in both calls. Run `music_execute` with the returned `planId` only within the approved budget. Store the Google interaction ID in `songId`. Example: `turns:[{spanId:"return",shotId:"s0002",atSeconds:1,action:"Stop the low pulse and let the open fifth settle",use:"statement"}]`. Include every return in order. Never append a free-text override. Compare the preview against the spoken lines, timing and intended surprise. Repeat the identical request with `confirm` equal to the returned `review` immediately before an authorized call. Only a fresh ready response supplies a new score prompt. Send only the musical prompt and supported options. Reuse keeps the selected bars. Blocked requires correcting the reported problem. Never retry an uncertain submission without reconciling its ID. Standalone songs outside an episode use scope standalone.
 
   Attach name and recording with `story_music.replacePassages.expectedBoardSha256` from the current report. In the same call upsert any changed offsets and supply top-level `auditions` for each occurrence. Include spanId, songId, sha256, observedOffset (even zero), use (statement, replay or variation), heard (the observed musical result) and clock (ordered shotId and full edited durationSeconds for each covered shot). After a join, name the watched film's receipt as `film` instead of typing each `clock`, and pass the same `film` to `music_plan`: card lengths are a plan, and the takes differ. Preserve previous recordings. A changed brief needs a separate cue name. Compare both previews over the complete passage. Inspect `work/music-passage-mix.json` after music comparison for post-duck windows, especially the hook and short releases. A composite native track only estimates separation. Check the words and key sounds by ear.
   A cue comes back as long as the model makes it: read the measured duration, then set `sourceStartSeconds` or the span to fit. A span resting more than `maximumSeparationLu` (20) under the speech, or one that loops, is a `⚠ music` line in the build report.
@@ -477,7 +477,7 @@ All `still_camera` cuts use the unchanged shared camera HTML template and runtim
   recording repeats, check which character or event the audience should recognize.
   Never fill unrelated scenes with the same excerpt, a spare track or a previous
   episode's score. If a cue still feels wrong after adjusting its timing and level,
-  request a new ACE Music take or leave the scene dry. Report unavailable ACE Music
+  request a new Google Lyria take or leave the scene dry. Report unavailable Google Lyria
   and keep the cue pending. When reproducing an unchanged historical cut, preserve its
   recorded files, including channel beds, along with the original placements, gain and
   cue instructions.
@@ -492,8 +492,8 @@ All `still_camera` cuts use the unchanged shared camera HTML template and runtim
   `DUCK_ATTACK` / `DUCK_RELEASE`. Where those numbers come from, and which parts of this are
   evidence and which are our own practice: [bgm-scoring.md](references/bgm-scoring.md).
 
-  Follow [music routing](../_shared/music-routing.md) for the ACE handoff and recording identity. Compare the same accepted picture and native sound with music on and off. Record the audible difference in the [score review](references/bgm-scoring.md#final-mix-evidence).
-- **Audience-only sound.** Read `storyboard_read.audienceSpotting`. An original musical stinger, riser or drone uses ACE. Bind its downloaded recording in `sfxEntries` and place the event with `storyboard_apply.audienceEffects`. A selected catalog sound can be reused. Leave location sound in the video. [Placement](references/video-sound.md#audience-effects)
+  Follow [music routing](../_shared/music-routing.md) for the Lyria plan and recording identity. Compare the same accepted picture and native sound with music on and off. Record the audible difference in the [score review](references/bgm-scoring.md#final-mix-evidence).
+- **Audience-only sound.** Read `storyboard_read.audienceSpotting`. An original musical stinger, riser or drone uses Google Lyria. Bind its downloaded recording in `sfxEntries` and place the event with `storyboard_apply.audienceEffects`. A selected catalog sound can be reused. Leave location sound in the video. [Placement](references/video-sound.md#audience-effects)
   Generate a missing asset only for a used audience cue. Describe physical actions and room
   sound in the video prompt and keep the accepted video soundtrack.
   Listen to a new effect once before it goes into the manifest — a whoosh with a tail under
@@ -513,7 +513,7 @@ was using. The convention's source of truth is
 printf 'image.gpt-image-2.high\t1\tproduce: cover background regenerated\n'          >> .work/cost-tally.tsv
 printf 'seedance.2-0.1080p\t4\tproduce: b-roll a1 — requested 4s, used 4s\n'         >> .work/cost-tally.tsv
 printf 'seedance.2-0.1080p\t5\tproduce: motion background i3 — 5s cut\n' >> .work/cost-tally.tsv
-# Record actual ACE usage and its billing basis from the generation receipt.
+# Record actual Lyria usage and its billing basis from the generation receipt.
 ```
 
 One place where the unit is easy to get wrong.
@@ -523,7 +523,7 @@ One place where the unit is easy to get wrong.
   value is converted from the official example price, so comparing the two later checks the
   conversion.
 
-Record the ACE receipt and its billing units. Report an unknown price separately when the price table lacks an entry.
+Record the Lyria receipt and its billing units. Report an unknown price separately when the price table lacks an entry.
 
 **Carry on the decision log too** (`.work/decisions.tsv`, started by storyboard —
 [decision-log.md](../autoproduce/references/decision-log.md)). Produce is where most of the
@@ -532,7 +532,7 @@ because a key was missing. A fallback that reaches the deliverable without a lin
 an unexplained difference between the storyboard's plan and the video.
 
 ```bash
-printf 'produce\tmusic_source\tepisode BGM\tACE Music\tACE Music; selected instrumental excerpt\n' >> .work/decisions.tsv
+printf 'produce\tmusic_source\tepisode BGM\tGoogle Lyria\tGoogle Lyria; selected instrumental excerpt\n' >> .work/decisions.tsv
 printf 'produce\tfallback\tmotion background i3\thold\tARK_API_KEY absent for the saved Seedance model — waiting for the key, no silent engine switch; recorded in build-report.txt\n' >> .work/decisions.tsv
 ```
 

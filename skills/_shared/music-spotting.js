@@ -90,12 +90,13 @@ function spanPlays(board) {
 function selectedRecording(cue, directory) {
   const fs = require('node:fs'), path = require('node:path'), {createHash} = require('node:crypto');
   const {songId, file: relative, sha256} = cue.recording;
+  const provider = cue.recording.provider === 'lyria' ? 'Lyria' : 'ACE';
   if (cue.asset || typeof songId !== 'string' || !songId.trim() || typeof relative !== 'string' || path.isAbsolute(relative))
-    throw new Error('Invalid selected ACE recording');
+    throw new Error(`Invalid selected ${provider} recording`);
   const root = fs.realpathSync(directory), file = fs.realpathSync(path.resolve(root, relative));
   if (!file.startsWith(root + path.sep) || !fs.statSync(file).isFile() ||
       createHash('sha256').update(fs.readFileSync(file)).digest('hex') !== sha256)
-    throw new Error('Selected ACE file changed or is outside the storyboard');
+    throw new Error(`Selected ${provider} file changed or is outside the storyboard`);
   return file;
 }
 
@@ -131,7 +132,7 @@ const voiceLine = ({ lyrics, direction }) => lyrics ? `Sung${direction?.vocal ? 
 // A sung cue, or one whose role is to lead, plays in front: the builder renders its spans near the level of the film's own sound.
 const inFront = cue => Boolean(cue?.lyrics || cue?.identity?.roles?.includes('feature'));
 
-// The ACE brief of a storyboard cue as the spotting report shows it: its direction, what its roles need, then its sections.
+// The music brief of a storyboard cue as the spotting report shows it: its direction, what its roles need, then its sections.
 function cueBrief(board, name) {
   const cue = board?.MUSIC?.[name];
   if (!cue || typeof cue !== 'object' || String(name).startsWith('$')) return null;
@@ -150,7 +151,7 @@ function cueBrief(board, name) {
 }
 
 // Frozen on 2026-12-24. Audition evidence ids hash this text (music-evidence.js), so a reworded brief would send
-// every auditioned passage back to unverified. Do not edit: ACE gets cueBrief and scorePrompt below.
+// every auditioned passage back to unverified. Do not edit: Lyria gets cueBrief and scorePrompt below.
 const EVIDENCE_ROLES = {
   leitmotif: cue => `Leitmotif for ${cue.identity.motifSubject}: state one short motif of three to six notes alone in the opening bars and keep its pitches, rhythm and instrument recognizable to the end.`,
   ostinato: () => 'Ostinato: one figure of one or two bars repeated from the first beat with no new melody. Add or drop layers to change the tension and end on a clean stop.',
@@ -179,7 +180,7 @@ function evidenceBrief(board, name) {
   return prompt ? { roles, prompt, ...(cue.recording ? { recording: cue.recording } : {}) } : null;
 }
 
-// The ACE brief of a planned audience effect, found by its sound name or its effect id: the words
+// The music brief of a planned audience effect, found by its sound name or its effect id: the words
 // its plan recorded, as the board read hands them over.
 function audienceBrief(board, name) {
   for (const shot of Array.isArray(board?.SCENES) ? board.SCENES : []) for (const effect of Array.isArray(shot?.sound?.effects) ? shot.sound.effects : []) {

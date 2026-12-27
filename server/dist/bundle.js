@@ -7225,7 +7225,7 @@ function sunoBaseUrl() {
 function requireSunoKey() {
   if (!config.sunoApiKey) {
     throw new Error(
-      "SUNO_API_KEY is not set. It serves only suno_credits, suno_generate_lyrics and older sunoapi.org requests (https://sunoapi.org/api-key). New music uses the connected ACE Music service and needs no key here."
+      "SUNO_API_KEY is not set. It serves only suno_credits, suno_generate_lyrics and older sunoapi.org requests (https://sunoapi.org/api-key). New music uses Google Lyria with a Gemini API key."
     );
   }
   return config.sunoApiKey;
@@ -113733,7 +113733,7 @@ function assertUnscoredPrompt(prompt, lines, reservedSources = []) {
       if (/^music$/i.test(match2[0]) && (/^\s+(?:box|stand|sheets?|room|teacher|class|lesson|store|shop)\b/i.test(after) || /\bsheet\s+$/i.test(before))) continue;
       if (/^score$/i.test(match2[0]) && (/^\s+(?:(?:a|the|another|their|her|his) (?:goal|point|basket|touchdown|run)|the winner|board|sheets?)\b/i.test(after) || /\b(?:game|match|test|exam|final|team|tied|check(?:s|ed)? the)\s+$/i.test(before) || /^\s*(?:is|reads|shows|reaches|:)\s*\d/i.test(after))) continue;
       if (/^soundtrack$/i.test(match2[0]) && /\b(?:native|source|original|scene|continuous)\s+$/i.test(before)) continue;
-      throw new Error("scene_music_conflict: remove the background-score direction or identify its in-scene source; attach new score from ACE: " + clause.trim());
+      throw new Error("scene_music_conflict: remove the background-score direction or identify its in-scene source; attach new score from Lyria: " + clause.trim());
     }
   }
 }
@@ -118744,7 +118744,7 @@ function buildH3Plan(input2, context3, persist) {
   const pacing = takePacing ?? direction2.h3Pacing;
   const h3BackgroundMusic = false;
   if (options.generateAudio !== false && (takeMusic === true || context3.sceneMusicDecision === "native"))
-    throw new Error("scene_music_conflict: native score is for existing takes; use an ACE recording or no score for a new take");
+    throw new Error("scene_music_conflict: native score is for existing takes; use a Lyria recording or no score for a new take");
   const outputPath = episodeOutputPath(context3.episode, options.outputPath ?? "storyboard/video");
   const members = context3.sceneMembers;
   const compose = (draft2) => composeH3Scene(context3.episode, context3.board, members, direction2, h3BackgroundMusic, {
@@ -125846,7 +125846,7 @@ function writeStoryMusic(args) {
       helper2.selectedRecording(cue, dirname11(file3));
       if (!cue.direction && !cue.asset && !cue.prompt) {
         const existing = music[name2];
-        if (!existing || existing.asset) throw new Error("Define the ACE musical brief before binding its recording");
+        if (!existing || existing.asset) throw new Error("Define the musical brief before binding its recording");
         music[name2] = { ...existing, ...cue };
         continue;
       }
@@ -126002,7 +126002,7 @@ function writeStoryMusic(args) {
     if (!used.has(name2)) notes.push({ level: "warn", where: `cue ${name2}`, what: "no span plays this cue" });
     const motif = cue?.identity;
     const foreign = cue?.identity && !cue.asset && !cue.recording ? nonEnglishOutsideQuotes(brief(name2) ?? "") : null;
-    if (foreign) notes.push({ level: "warn", code: "music_brief_language", where: `cue ${name2}`, what: `"${foreign}" is not English \u2014 write motifSubject and direction in English, since they become the ACE brief` });
+    if (foreign) notes.push({ level: "warn", code: "music_brief_language", where: `cue ${name2}`, what: `"${foreign}" is not English \u2014 write motifSubject and direction in English, since they become the music brief` });
     if (motif?.roles?.includes("leitmotif") && plays.filter((span) => span.cue === name2).length === 1)
       notes.push({ level: "warn", code: "leitmotif_once", where: `cue ${name2}`, what: `the leitmotif for ${motif.motifSubject} plays once \u2014 spot its return from the same recording where ${motif.motifSubject} comes back` });
   }
@@ -126091,12 +126091,12 @@ function writeStoryMusic(args) {
       }),
       cues: cues2.map(([name2, cue]) => ({
         name: name2,
-        source: cue?.asset ? "asset" : cue?.recording ? "ace" : cue?.identity ? "ace_pending" : "legacy_unknown",
+        source: cue?.asset ? "asset" : cue?.recording ? cue.recording.provider ?? "ace" : cue?.identity ? "lyria_pending" : "legacy_unknown",
         ...cue?.identity ? { identity: cue.identity } : {},
         ...cue?.direction ? { direction: cue.direction } : {},
         ...cue?.recording ? { recording: cue.recording } : {},
         ...cue?.reason ? { reason: cue.reason } : {},
-        // The words music_plan hands to ACE for a cue still waiting for its recording: its direction, then what its roles need.
+        // The words music_plan sends to Lyria for a cue still waiting for its recording: its direction, then what its roles need.
         ...cue?.identity && !cue.asset && !cue.recording ? { aceBrief: brief(name2) } : {},
         ...typeof cue?.lyrics === "string" ? { lyrics: cue.lyrics } : {}
       })),
@@ -126105,8 +126105,7 @@ function writeStoryMusic(args) {
       clock: film ? { source: "joined film", receipt: film.receipt, seconds: film.seconds } : { source: "board cards", note: "Planned lengths. Once the takes are joined, pass the receipt of the watched film as film." },
       ...withoutLines.length ? { withoutLines } : {},
       ...earlier.length ? { earlier } : {},
-      // The saved music model does not choose the provider of a new cue: every new recording comes from ACE.
-      route: "New cues are recorded with the connected ACE Music service, whatever models.music holds."
+      route: "Use the latest Google Lyria for new cues. Check the saved music selection before planning."
     }
   };
 }
@@ -128500,7 +128499,7 @@ function renderCheck(r5) {
   ];
   return lines.join("\n");
 }
-var PLUGIN_ROOT, REFERENCES_DIR, CONTRACT_FILE, CHECK_SCENES_FILE, CHECK_SCENARIO_FILE, runtimeFile, runtimeModuleSha256, runtimeLoadedAt, loadFromHere2, contractCache, techniqueSelectionSchema, tuple, MISSING, primaryHookTypeIds, primaryHookTypeSchema, V, shotFraming, nonEmpty2, arrangementSchema, cutRoleSchema, perspectiveSchema, STRUCTURE_VERSION, audienceDecisionSchema, sceneFramesSchema, sceneSpeakerReferencesSchema, sceneSpeakersSchema, shotTransition, transitionFields, reasonOnChosenJoins, STILL_JOINS, secondsOnMovingJoins, sceneExitSchema, partEntrySchema, scenePartsSchema, pictureBeatsSchema, renderPurposeIds, sceneRenderSchema, renderRouting, sceneSchema, eventRefs, noteSchema, stepSchema, sequenceSteps, sequenceSchema, clearStep, sequencePatch, structureSchema, coverageSchema, lineCrossingSchema, compositionSchema, eyelineSchema, depthSchema, cameraSchema, imagePromptRole, sceneCameraVersion, shotVideo2, usesCameraStates, gripView, guideFramesSchema, visualSchema, shotIdSchema, openingSoundSchema, visibleTextSchema, shotSchema, readLevelSchema, audienceId, aceRecordingSchema, cueId, audienceEndForSchema, audienceKey, seconds, audienceEffectsSchema, sfxEntriesSchema, storyboardReadSchema, spatialContinuity, compositionCheckSchema, storyboardCheckSchema, scenarioCheckSchema, productionSchema, xyz, focusMarkSchema, cameraMarkSchema, verticalMark, personMarkSchema, spatialContinuitySchema, globalsSchema, transitionPatchSchema, nextTransitionSchema, SHOT_VIDEO_INNER_JOIN, reviewedBoardSchema, scenePatchSchema, storyboardApplySchema, GLOBAL_ORDER, sameShape, isStoryReference, sceneFrameRefusal, editsSavedShots, findingKey, round1, OPENING_WINDOWS, outlinePath, titlePlanSchema, storySequenceSchema, storySceneSchema, viewerIntent, storyCardSchema, storyShotSchema, compositionPreviewSchema, emptyStructure, actionExchanges2, musicTimeline, musicSeconds, cueRoles, dramaticCue, musicAnchorSchema, musicSpotSchema, passageSchema, storyMusicSchema, cliches, INVISIBLE, clicheText, storyClicheSchema, shotCharactersSchema, shotDialogueSchema, SHEET_VIEWS, isFocus, DRIFT_WORDS, choice, VIDEO_SPEEDS, STILL_SPEEDS, shotViewContract, shotViewSchema, shotIconsSchema, shotImageSchema, CODEX_IMAGE_REFERENCE_LIMIT, REFERENCE_TILE_SIZE, locationContract, locationGuide, latin, identityCatalog, HEAD_ONLY_SIZES, propContinuity, shotPromptSchema, scenarioCheckResultSchema;
+var PLUGIN_ROOT, REFERENCES_DIR, CONTRACT_FILE, CHECK_SCENES_FILE, CHECK_SCENARIO_FILE, runtimeFile, runtimeModuleSha256, runtimeLoadedAt, loadFromHere2, contractCache, techniqueSelectionSchema, tuple, MISSING, primaryHookTypeIds, primaryHookTypeSchema, V, shotFraming, nonEmpty2, arrangementSchema, cutRoleSchema, perspectiveSchema, STRUCTURE_VERSION, audienceDecisionSchema, sceneFramesSchema, sceneSpeakerReferencesSchema, sceneSpeakersSchema, shotTransition, transitionFields, reasonOnChosenJoins, STILL_JOINS, secondsOnMovingJoins, sceneExitSchema, partEntrySchema, scenePartsSchema, pictureBeatsSchema, renderPurposeIds, sceneRenderSchema, renderRouting, sceneSchema, eventRefs, noteSchema, stepSchema, sequenceSteps, sequenceSchema, clearStep, sequencePatch, structureSchema, coverageSchema, lineCrossingSchema, compositionSchema, eyelineSchema, depthSchema, cameraSchema, imagePromptRole, sceneCameraVersion, shotVideo2, usesCameraStates, gripView, guideFramesSchema, visualSchema, shotIdSchema, openingSoundSchema, visibleTextSchema, shotSchema, readLevelSchema, audienceId, recordingFile, musicRecordingSchema, cueId, audienceEndForSchema, audienceKey, seconds, audienceEffectsSchema, sfxEntriesSchema, storyboardReadSchema, spatialContinuity, compositionCheckSchema, storyboardCheckSchema, scenarioCheckSchema, productionSchema, xyz, focusMarkSchema, cameraMarkSchema, verticalMark, personMarkSchema, spatialContinuitySchema, globalsSchema, transitionPatchSchema, nextTransitionSchema, SHOT_VIDEO_INNER_JOIN, reviewedBoardSchema, scenePatchSchema, storyboardApplySchema, GLOBAL_ORDER, sameShape, isStoryReference, sceneFrameRefusal, editsSavedShots, findingKey, round1, OPENING_WINDOWS, outlinePath, titlePlanSchema, storySequenceSchema, storySceneSchema, viewerIntent, storyCardSchema, storyShotSchema, compositionPreviewSchema, emptyStructure, actionExchanges2, musicTimeline, musicSeconds, cueRoles, dramaticCue, musicAnchorSchema, musicSpotSchema, passageSchema, storyMusicSchema, cliches, INVISIBLE, clicheText, storyClicheSchema, shotCharactersSchema, shotDialogueSchema, SHEET_VIEWS, isFocus, DRIFT_WORDS, choice, VIDEO_SPEEDS, STILL_SPEEDS, shotViewContract, shotViewSchema, shotIconsSchema, shotImageSchema, CODEX_IMAGE_REFERENCE_LIMIT, REFERENCE_TILE_SIZE, locationContract, locationGuide, latin, identityCatalog, HEAD_ONLY_SIZES, propContinuity, shotPromptSchema, scenarioCheckResultSchema;
 var init_storyboard = __esm({
   "src/storyboard.ts"() {
     "use strict";
@@ -128946,7 +128945,8 @@ var init_storyboard = __esm({
     }).passthrough();
     readLevelSchema = external_exports.enum(["outline", "scenes", "shots", "full", "direction", "assets"]);
     audienceId = external_exports.string().trim().min(1);
-    aceRecordingSchema = external_exports.object({ songId: nonEmpty2, file: nonEmpty2, sha256: external_exports.string().regex(/^[a-f0-9]{64}$/) }).strict();
+    recordingFile = external_exports.object({ songId: nonEmpty2, file: nonEmpty2, sha256: external_exports.string().regex(/^[a-f0-9]{64}$/) }).strict();
+    musicRecordingSchema = external_exports.union([recordingFile, recordingFile.extend({ provider: external_exports.literal("lyria"), model: nonEmpty2 })]);
     cueId = audienceId.regex(/^[a-z0-9][a-z0-9-]*$/);
     audienceEndForSchema = external_exports.object({ shotId: shotIdSchema, id: audienceId, endShotId: shotIdSchema.nullable() }).strict();
     audienceKey = { shotId: shotIdSchema, id: audienceId };
@@ -128960,7 +128960,7 @@ var init_storyboard = __esm({
         trigger: audienceId.optional(),
         description: audienceId.optional(),
         release: audienceId.nullish(),
-        source: external_exports.enum(["ace", "music"]).nullish().describe("Use connected ACE Music for this event, including on a legacy board. Omit to keep its choice or set null to restore the board default."),
+        source: external_exports.enum(["ace", "music", "lyria"]).nullish().describe("Use Google Lyria for this event, including on a legacy board. Omit to keep its choice or set null to restore the board default."),
         caseId: external_exports.string().regex(/^(00[1-9]|0[1-9]\d|1[01]\d|120)$/).nullish(),
         intensity: external_exports.enum(["subtle", "normal", "strong"]).nullish(),
         separationLu: seconds.max(30).nullish()
@@ -128980,10 +128980,10 @@ var init_storyboard = __esm({
     sfxEntriesSchema = external_exports.record(cueId, external_exports.object({
       asset: cueId.optional(),
       prompt: audienceId.optional(),
-      recording: aceRecordingSchema.optional(),
+      recording: musicRecordingSchema.optional(),
       seconds: external_exports.number().min(0.5).max(30).optional(),
       loop: external_exports.boolean().optional()
-    }).passthrough().refine((v) => !v.recording || !v.asset, "an ACE recording and a catalog asset cannot own the same effect").refine((v) => !!v.asset !== !!v.prompt, "name either a channel asset or a generation prompt").refine((v) => !v.loop || v.seconds === void 0 || v.seconds >= 5, "a loop needs at least five seconds"));
+    }).passthrough().refine((v) => !v.recording || !v.asset, "a recording and a catalog asset cannot own the same effect").refine((v) => !!v.asset !== !!v.prompt, "name either a channel asset or a generation prompt").refine((v) => !v.loop || v.seconds === void 0 || v.seconds >= 5, "a loop needs at least five seconds"));
     storyboardReadSchema = external_exports.object({
       path: external_exports.string().min(1).describe("The storyboard directory, or its scenes.js"),
       audienceEndFor: audienceEndForSchema.optional(),
@@ -129345,7 +129345,7 @@ var init_storyboard = __esm({
     musicSeconds = external_exports.number().finite().nonnegative();
     cueRoles = external_exports.array(external_exports.enum(["underscore", "leitmotif", "ostinato", "feature", "stinger"])).nonempty();
     dramaticCue = external_exports.object({
-      roles: cueRoles.optional().describe("What the cue does for the audience; roles can coexist. feature is music in front, over a passage without lines. The ACE brief states what each role needs after the cue's own direction"),
+      roles: cueRoles.optional().describe("What the cue does for the audience; roles can coexist. feature is music in front, over a passage without lines. The music brief states what each role needs after the cue's own direction"),
       motifSubject: nonEmpty2.optional().describe("The person, faction or event a leitmotif stands for, in English: aceBrief names it"),
       worldSource: nonEmpty2.optional().describe("The prop or performer that plays this music in the scene, heard by the characters too"),
       sourceScenes: external_exports.array(external_exports.number().int().positive()).nonempty().optional()
@@ -129365,7 +129365,7 @@ var init_storyboard = __esm({
       gain: external_exports.array(external_exports.object({ atSeconds: musicSeconds, gainDb: external_exports.number().finite().min(-60).max(12) }).strict()).optional(),
       start: musicAnchorSchema.optional(),
       end: musicAnchorSchema.optional(),
-      section: nonEmpty2.optional().describe('Which bars of the cue this entrance plays, in words, when it is not the opening: "the closing bars, where the figure resolves". The ACE brief orders the recording with these sections and the edit sets sourceStartSeconds from them once it exists'),
+      section: nonEmpty2.optional().describe('Which bars of the cue this entrance plays, in words, when it is not the opening: "the closing bars, where the figure resolves". The music brief orders the recording with these sections and the edit sets sourceStartSeconds from them once it exists'),
       sourceStartSeconds: musicSeconds.optional(),
       fadeInSeconds: musicSeconds.optional(),
       fadeOutSeconds: musicSeconds.optional(),
@@ -129382,7 +129382,7 @@ var init_storyboard = __esm({
       cues: external_exports.array(external_exports.object({
         name: external_exports.string().regex(/^[a-zA-Z][a-zA-Z0-9_-]*$/, "a cue name starts with a letter and uses letters, digits, _ and -"),
         direction: external_exports.object({
-          style: nonEmpty2.optional().describe("The idiom of this cue, in English, taken from this episode's place, period and genre. It opens the ACE brief"),
+          style: nonEmpty2.optional().describe("The idiom of this cue, in English, taken from this episode's place, period and genre. It opens the music brief"),
           mood: nonEmpty2.optional(),
           instruments: nonEmpty2.optional(),
           tempo: nonEmpty2.optional(),
@@ -129392,7 +129392,7 @@ var init_storyboard = __esm({
         }).strict().refine((value2) => Object.keys(value2).length > 0, "name at least one musical choice").optional(),
         lyrics: nonEmpty2.optional().describe("The words of a sung cue, in the language they are sung in. music_plan returns them beside the brief; they never enter it"),
         identity: dramaticCue.optional(),
-        recording: aceRecordingSchema.optional().describe("Selected ACE take: song ID, downloaded file relative to the storyboard, and SHA-256 of that file"),
+        recording: musicRecordingSchema.optional().describe("For a Lyria recording include provider lyria, model, interaction ID as songId, storyboard-relative WAV file and SHA-256"),
         prompt: nonEmpty2.optional().describe("Historical cue text for earlier clients"),
         asset: nonEmpty2.optional().describe("A channel bed id (assets/audio/bgm/<id>.wav) used as it is"),
         reason: nonEmpty2.optional().describe("What this cue does for the story. Omit when attaching a recording to an existing brief.")
@@ -130517,7 +130517,12 @@ async function generateStableAudio(input2) {
 
 // src/music-registry.ts
 init_adapter_parameters();
-var aceMusicRoute = { engine: "ace", execution: "host_handoff", unavailable: "pending" };
+var lyriaMusicRoute = {
+  engine: "lyria",
+  model: DEFAULT_LYRIA_SONG_MODEL,
+  execution: "music_execute",
+  unavailable: "pending"
+};
 var MUSIC_MODELS = [
   { engine: "mlx", model: MINIMAX_MUSIC3_MODEL, tool: "mlx_music_generate", vocals: true, duration: "1\u2013360 seconds, upper bound", provider: "Local MLX-Serve (8-bit)" },
   { engine: "stable-audio-mlx", model: STABLE_AUDIO_MEDIUM, tool: "music_stable_audio_generate", vocals: false, duration: "Up to 380 seconds, sample-rounded", provider: "Local Stability AI MLX CLI" },
@@ -130630,9 +130635,9 @@ function musicAdapterContracts(engine2, model3) {
 function musicCatalog() {
   return {
     version: 1,
-    revision: "2026-12-20",
+    revision: "2026-12-27",
     models: MUSIC_MODELS,
-    generation: aceMusicRoute,
+    generation: lyriaMusicRoute,
     noGeneration: { engine: "none" },
     adapters: Object.entries(MUSIC_ADAPTERS).map(([tool2, a]) => ({ tool: tool2, engine: a.engine, purpose: a.purpose, fixedModel: a.fixedModel, fields: Object.keys(shape(a.schema)) })),
     local: { engine: "mlx", tool: "mlx_music_generate", model: "Exact installed MLX Core music pack ID; no automatic pack selection" },
@@ -148635,23 +148640,23 @@ var context2 = {
   directory: { type: "string", description: "Absolute episode or workspace directory, e.g. /work/data/demo/episodes/intro." },
   assetId: { type: "string", description: "Stable cue or asset ID, e.g. base or tense." },
   requestId: { type: "string", description: "Stable generation attempt ID, e.g. base-1; reuse after interruptions." },
-  reserveUsd: { type: "number", minimum: 0, description: "Total provider estimate including all variants, e.g. 0.5. Required and positive for API engines; omit or 0 for local MLX. Not an invoice cap." }
+  reserveUsd: { type: "number", exclusiveMinimum: 0, description: "Estimated cost in USD for one Google Lyria request. Omit for a brief only." }
 };
 var MUSIC_TOOLS = [
   {
     name: "music_catalog",
     title: "Read music routes",
-    description: "Read the ACE Music generation route and historical adapter contracts. Use music_plan for new work.",
+    description: "Read the Google Lyria generation route and historical adapter contracts. Use music_plan for new work.",
     inputSchema: { type: "object", additionalProperties: false, properties: {
       engine: { type: "string", enum: ["ace", "lyria", "suno-api", "elevenlabs", "mlx", "stable-audio-mlx"], description: "Music engine as saved in models.music.engine, e.g. lyria." },
-      model: { type: "string", description: "One exact model of that engine, e.g. lyria-3.5. Needs engine." }
+      model: { type: "string", description: "One exact model of that engine, e.g. lyria-4. Needs engine." }
     } },
     annotations: { readOnlyHint: true, openWorldHint: false }
   },
   {
     name: "music_plan",
-    title: "Plan an ACE Music cue",
-    description: "Preview a storyboard score from story_music. Translate shot feel and discovery order into musical turns. Supply turns for every recurring passage and named section. Once the takes are joined, name the watched film's receipt as film: the seconds in the brief, lengths.minimumSeconds and the check of anchors then come from that cut. A sung cue returns its lyrics beside the brief. Repeat the reviewed request with confirm equal to review. Only ready contains a new score prompt. Blocked and reuse never submit. Standalone songs require standalone scope outside an episode. No provider call or spend.",
+    title: "Plan a Google Lyria cue",
+    description: "Preview a storyboard score from story_music. Translate shot feel and discovery order into musical turns. Supply turns for every recurring passage and named section. Once the takes are joined, name the watched film's receipt as film: the seconds in the brief, lengths.minimumSeconds and the check of anchors then come from that cut. A sung cue returns its lyrics beside the brief. Repeat the reviewed request with confirm equal to review. Only ready contains a new score prompt. Blocked and reuse never submit. Standalone songs require standalone scope outside an episode. Include reserveUsd from the first preview to obtain a planId for music_execute. No provider call or spend.",
     inputSchema: { type: "object", additionalProperties: false, properties: {
       ...context2,
       scope: { type: "string", enum: ["storyboard", "standalone", "effect"] },
@@ -148670,8 +148675,8 @@ var MUSIC_TOOLS = [
   },
   {
     name: "music_execute",
-    title: "Recover a historical music result",
-    description: "Read a previously completed managed recording by plan ID. New songs and instrumentals use the external ACE handoff returned by music_plan.",
+    title: "Generate a Lyria recording or read its receipt",
+    description: "Submit a reviewed Google Lyria plan within the saved music authorization. Existing completed plans return their recording without another charge.",
     inputSchema: { type: "object", additionalProperties: false, properties: {
       directory: context2.directory,
       planId: { type: "string", pattern: "^[a-f0-9]{64}$", description: "Plan ID recorded by an earlier managed music request." }
@@ -148681,7 +148686,7 @@ var MUSIC_TOOLS = [
   {
     name: "music_status",
     title: "Inspect or reconcile a music request",
-    description: "Read a local music receipt, resume an interrupted Suno request from its recorded task ID, or update an ambiguous request after verified provider termination and billing evidence. Returns status, reservation, provider ID and output metadata. read and reconcile call no provider; resume only re-queries and downloads the existing task. Never certifies listening quality. Use music_plan and connected ACE Music for new audio. Neither action resubmits; use a new attempt ID only after reconciliation.",
+    description: "Read a local music receipt, resume an interrupted Suno request from its recorded task ID, or update an ambiguous request after verified provider termination and billing evidence. Returns status, reservation, provider ID and output metadata. read and reconcile call no provider; resume only re-queries and downloads the existing task. Never certifies listening quality. Use music_plan and music_execute for new audio. Neither action resubmits; use a new attempt ID only after reconciliation.",
     inputSchema: { type: "object", additionalProperties: false, properties: {
       directory: context2.directory,
       requestId: context2.requestId,
@@ -154170,7 +154175,7 @@ Story: read with \`story_read\`, save with \`story_write\`, and plan pressure (\
 
 Storyboard: direct sequences, scenes and shots with \`storyboard_sequence\`, \`storyboard_scene\` and \`storyboard_shot\`. Use \`story_cliche\`, \`shot_characters\`, \`shot_dialogue\`, \`story_music\` and \`shot_icons\` for their named fields. Use \`shot_prompt\` for action, ending, sound and speaker bindings. Review and edit with \`storyboard_read\`, \`storyboard_apply\` and \`storyboard_check\`. Prompt: use \`prompt_read\` and \`prompt_write\` for generation text. Copy sceneNo and part from videoPrompts. Keep generation text in the Prompt tab. Glossary: look up visual styles and filming terms with \`glossary_read\` at any stage. Use \`shot_image\` for storyboard images, including Codex generation. When video is requested, use \`video_plan\` for the same call. Speech: \`speech_manage\` owns dialogue lines and audio bindings; \`tts_plan\` and \`tts_execute\` generate. Use \`tts_catalog\` for models and \`tts_status\` for receipts. Review: \`host_review\` prepares media evidence and records the host's own observations; it never scores.
 
-Images: \`image_catalog\` \u2192 \`image_plan\` \u2192 \`image_execute\`, then \`image_status\` after interruption. Keep saved models. Legacy calls need imageContext. Nano Banana starts in Flow via Ego Lite. At quota, quote API costs with flowLimit and wait for consent before apiApproval. Music: use the connected ACE Music service for all new musical material. music_plan prepares a host handoff. Attach the selected download and song ID to the storyboard. Keep the cue pending if ACE is unavailable. Sound effects: \`sfx_elevenlabs_generate\`. Free stock footage: \`stock_search\`. Research: serp_*, \`naver_search\`, datago_*, \`youtube_topic_scout\`.
+Images: \`image_catalog\` \u2192 \`image_plan\` \u2192 \`image_execute\`, then \`image_status\` after interruption. Keep saved models. Legacy calls need imageContext. Nano Banana starts in Flow via Ego Lite. At quota, quote API costs with flowLimit and wait for consent before apiApproval. Music: verify the latest Google Lyria model, then use music_plan and music_execute. Attach the WAV and interaction ID to the storyboard. Leave unavailable cues pending. Sound effects: \`sfx_elevenlabs_generate\`. Free stock footage: \`stock_search\`. Research: serp_*, \`naver_search\`, datago_*, \`youtube_topic_scout\`.
 
 TikTok: use \`tiktok_auth\` for OAuth, \`tiktok_upload\` for inbox drafts or \`tiktok_publish\` for approved Direct Post; each upload requires post-specific consent. Start private (SELF_ONLY), edit and verify the saved cover in ego lite, then make the same post public in the browser. If cover editing is blocked, keep it private. Direct Post completion is not public verification; never call tiktok_publish again to change visibility. Track the durable requestId with \`tiktok_status\`; never resubmit an uncertain request.
 
@@ -156934,7 +156939,7 @@ Returns JSON: status, missing fields, canonical paths, config and revision; epis
               renderRatioVersion: { type: "integer", enum: [1], description: "Ratio contract version, always 1 for new settings." },
               format: { type: "string", enum: ["shorts-9x16", "youtube-long-16x9"], description: "Output format, e.g. shorts-9x16." },
               musicDirection: { type: "array", maxItems: 20, items: { type: "string", minLength: 1, maxLength: 300 }, description: "Saved music direction for the channel. Preserve these notes when updating production settings." },
-              h3BackgroundMusic: { type: "boolean", description: "Historical H3 score preference. New H3 takes preserve dialogue and location sound and use ACE for separate score." },
+              h3BackgroundMusic: { type: "boolean", description: "Historical H3 score preference. New H3 takes preserve dialogue and location sound and use Google Lyria for separate score." },
               hookFactors: hookFactorsProperty,
               previzRenderer: { type: "string", enum: ["blender", "threejs"], description: "Optional saved previz choice; e.g. blender. Ask only when needed and missing." },
               episodeBudgetUsd: { type: "number", minimum: 0, description: "Optional per-episode USD ceiling, e.g. 5. Does not replace an actual quote and spending authorization." },
@@ -156983,7 +156988,7 @@ Returns: a capability menu \u2014 video_generation, image_generation, tts, music
     description: `List suggested genres, moods, and instruments for music generation.
 
 Use when the user asks what music styles are available (\uC7A5\uB974 \uBAA9\uB85D) or wants inspiration. The lists are SUGGESTIONS, not a closed set \u2014 all music tools accept free-text descriptions beyond these. Read-only; makes no API call.
-Prepare new cues with music_plan and submit the brief to connected ACE Music.
+Use music_plan and music_execute with Google Lyria for new cues.
 
 Returns: categorized text lists \u2014 32 genres, 25 moods, 22 instruments (non-exhaustive).`,
     inputSchema: {
@@ -158138,11 +158143,11 @@ Returns: set \u2014 the saved decision, its decisionSha256 and warnings; render 
     name: "story_music",
     title: "Decide each scene's music (music spotting)",
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-    description: `Use it once the lines are written (shot_dialogue) to decide, scene by scene, where music plays and where it stays out. Read intentTrace.rows for shot feel, discovery order and sounds. Keep one span across cuts when the same question continues. For shared or recorded edits use replacePassages with boardSha256 as expectedBoardSha256. Attach a pending recording with auditions for every use, including zero. Read the report's direction first: it is what the user already said about music on this channel. Then define the cues (musical direction for an episode cue, or a channel bed named as an asset). Choose each cue's sound for this episode: direction.style names the idiom of its place, period and genre and opens the ACE brief, and the report's earlier lists what the channel's latest scored episodes used. Where a passage needs words, give the cue lyrics and direction.vocal and keep its span off spoken lines. Name what each new cue does in identity.roles: underscore is a bed behind the scene, under dialogue or joining scenes; feature leads a stretch without lines from the front; leitmotif returns with a named person, faction or event; ostinato repeats one figure while tension, a chase or a countdown builds; stinger marks one reversal, discovery or shock on a measured action or word, so before a take exists plan it as an audience effect (storyboard_apply.audienceEffects). Give every scene one decision with its reason: native for an existing scored H3 take, score with an ACE recording, or none. Scenes that follow each other can share one unbroken span. For a score name perspective and audienceChange. Supply trigger with start and end anchors (shot boundaries before a take exists, measured seconds after) or explicitly choose coverage whole_scene. An entrance that plays other bars than the cue's opening names them in section before the recording exists; sourceStartSeconds starts it there once it does. Called with path alone it reports and writes nothing.
+    description: `Use it once the lines are written (shot_dialogue) to decide, scene by scene, where music plays and where it stays out. Read intentTrace.rows for shot feel, discovery order and sounds. Keep one span across cuts when the same question continues. For shared or recorded edits use replacePassages with boardSha256 as expectedBoardSha256. Attach a pending recording with auditions for every use, including zero. Read the report's direction first: it is what the user already said about music on this channel. Then define the cues (musical direction for an episode cue, or a channel bed named as an asset). Choose each cue's sound for this episode: direction.style names the idiom of its place, period and genre and opens the music brief, and the report's earlier lists what the channel's latest scored episodes used. Where a passage needs words, give the cue lyrics and direction.vocal and keep its span off spoken lines. Name what each new cue does in identity.roles: underscore is a bed behind the scene, under dialogue or joining scenes; feature leads a stretch without lines from the front; leitmotif returns with a named person, faction or event; ostinato repeats one figure while tension, a chase or a countdown builds; stinger marks one reversal, discovery or shock on a measured action or word, so before a take exists plan it as an audience effect (storyboard_apply.audienceEffects). Give every scene one decision with its reason: native for an existing scored H3 take, score with a selected recording, or none. Scenes that follow each other can share one unbroken span. For a score name perspective and audienceChange. Supply trigger with start and end anchors (shot boundaries before a take exists, measured seconds after) or explicitly choose coverage whole_scene. An entrance that plays other bars than the cue's opening names them in section before the recording exists; sourceStartSeconds starts it there once it does. Called with path alone it reports and writes nothing.
 
 Do NOT leave a scene without a decision because silence is the default \u2014 a scene nobody decided reads undecided, and the report marks payoff and turn scenes. Do NOT name another episode's file as a cue: an original cue is generated for this episode after the user authorizes the spend. For separate beats in one scene, give each an id, trigger and measured start/end; repeat its id to update only that beat. Use gain points for a release under a specific word. Compare the selected excerpt with the dry scene.
 
-Returns: the file written or not, counts, findings (! violation \xB7 warning), and the spotting report \u2014 each scene's decision, cue and mismatch, what each span plays over (plays: whether it is planned on whole shots or measured, the shots it opens and closes on, the spoken lines under it, the bars it asks for and the fades written with it), the spans still planned, the undecided scenes, the cues with the ACE brief music_plan will hand over (aceBrief), the saved direction, which clock the lengths stand on (clock), earlier episodes' cues (earlier) and unspoken stretches no undecided scene has spotted (withoutLines). Once the takes are joined, pass the watched film's receipt as film: each passage then carries filmSeconds and its clock, and an audition needs no typed clock.`,
+Returns: the file written or not, counts, findings (! violation \xB7 warning), and the spotting report \u2014 each scene's decision, cue and mismatch, what each span plays over (plays: whether it is planned on whole shots or measured, the shots it opens and closes on, the spoken lines under it, the bars it asks for and the fades written with it), the spans still planned, the undecided scenes, the cues with the music brief music_plan will hand over (aceBrief), the saved direction, which clock the lengths stand on (clock), earlier episodes' cues (earlier) and unspoken stretches no undecided scene has spotted (withoutLines). Once the takes are joined, pass the watched film's receipt as film: each passage then carries filmSeconds and its clock, and an audition needs no typed clock.`,
     inputSchema: zodToJsonSchema(storyMusicSchema, { $refStrategy: "none" })
   },
   {
@@ -158955,7 +158960,7 @@ TOOLS.push(
       changeNote: { type: "string", minLength: 1, maxLength: 1e3, description: "What changed for this candidate." },
       operation: { type: "string", enum: ["text", "image", "reference", "audio", "keyframe", "control", "extend", "edit", "retake"], description: "Optional assertion of the operation selected for the scene\u2019s media and voice direction." },
       tool: { type: "string", description: "Optional exact installed adapter tool, checked against the saved selection." },
-      args: { type: "object", additionalProperties: true, description: "Adapter-specific fields. New H3 takes use no native score. Attach an ACE cue for music. generateAudio controls the entire soundtrack. Omit model/resolution to inherit the saved selection." }
+      args: { type: "object", additionalProperties: true, description: "Adapter-specific fields. New H3 takes use no native score. Attach a Lyria cue for music. generateAudio controls the entire soundtrack. Omit model/resolution to inherit the saved selection." }
     } },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false }
   },
@@ -159110,7 +159115,7 @@ var musicContextSchema = { type: "object", description: "Managed music context; 
 for (const tool2 of TOOLS) {
   const adapter2 = MUSIC_ADAPTERS[tool2.name];
   if (!adapter2) continue;
-  tool2.description = "Historical endpoint for " + tool2.name + ". New songs, scores and musical effects use the connected ACE Music service. Call music_plan for a host handoff.";
+  tool2.description = "Historical endpoint for " + tool2.name + ". New songs, scores and musical effects use Google Lyria. Call music_plan and music_execute.";
   tool2.inputSchema.properties = { ...tool2.inputSchema.properties, musicContext: musicContextSchema };
 }
 TOOLS.push(...UPSCALE_TOOLS);
@@ -159434,14 +159439,42 @@ function bindSelection3(tool2, input2, selection2) {
   }
   return args;
 }
-function planAceMusic(raw) {
+function planMusicCue(raw) {
   const input2 = musicPlanSchema.parse(raw);
   const directory5 = fs37.realpathSync(input2.directory);
   const { prompt: typed, lyrics, seconds: seconds2 } = input2.args;
+  const withDuration = (text8) => typeof seconds2 === "number" ? text8 + " Target length: " + seconds2 + " seconds." : text8;
+  function prepare3(prompt2, words3) {
+    if (input2.reserveUsd === void 0) return {
+      instructions: "Verify the current Google Lyria model and budget. Include reserveUsd from the first preview to prepare a plan."
+    };
+    const { assetId, requestId: requestId3, reserveUsd } = input2;
+    const plan = planMusic({
+      directory: directory5,
+      assetId,
+      requestId: requestId3,
+      reserveUsd,
+      engine: lyriaMusicRoute.engine,
+      model: lyriaMusicRoute.model,
+      args: {
+        prompt: prompt2,
+        responseFormat: "wav",
+        instrumental: !words3,
+        ...words3 ? { lyrics: words3 } : {},
+        outputPath: input2.scope === "standalone" ? ".work/music" : "storyboard/audio"
+      }
+    });
+    return {
+      planId: plan.id,
+      quote: plan.quote,
+      outputFile: plan.outputFile,
+      instructions: "Use music_execute with directory and planId within the approved budget. Save the interaction ID, WAV and SHA-256. Audition every excerpt."
+    };
+  }
   const boardFile2 = path50.join(directory5, "storyboard/scenes.js");
   const helper2 = load32(spottingHelper);
   const board = fs37.existsSync(boardFile2) ? load32(boardReader).evaluateWindowScript(fs37.readFileSync(boardFile2, "utf8")) : null;
-  const blocked = (reason, correction) => ({ ...aceMusicRoute, status: "blocked", reason, correction });
+  const blocked = (reason, correction) => ({ ...lyriaMusicRoute, status: "blocked", reason, correction });
   let episode = directory5.split(path50.sep).includes("episodes");
   for (let dir = directory5; dir !== path50.dirname(dir); dir = path50.dirname(dir)) {
     if (fs37.existsSync(path50.join(dir, "storyboard/scenes.js"))) {
@@ -159456,7 +159489,7 @@ function planAceMusic(raw) {
   if (score2 && effect2) return blocked("ambiguous_asset", "Give the effect and score different IDs.");
   if (score2 || input2.scope === "storyboard" || episode && !effect2) {
     if (!score2 || !Object.hasOwn(board?.MUSIC ?? {}, input2.assetId) || !score2.identity || score2.asset)
-      return blocked("unknown_score", "Read story_music and select a defined ACE cue.");
+      return blocked("unknown_score", "Read story_music and select a defined cue.");
     if (Object.keys(input2.args).some((key) => key !== "seconds") || seconds2 !== void 0 && (typeof seconds2 !== "number" || !Number.isFinite(seconds2) || seconds2 <= 0))
       return blocked("edit_direction", "Merge requested changes into story_music direction, and the words of a sung cue into its lyrics. Review again without a prompt suffix or lyrics.");
     const root = path50.dirname(boardFile2);
@@ -159478,7 +159511,7 @@ function planAceMusic(raw) {
         return blocked("audition_required", "Recheck selected bars against each current passage in story_music.");
       if (uses.some((p) => p.timing !== "rendered"))
         return blocked("render_required", "Compare the selected edit against the rendered frame clock before reuse.");
-      return { ...aceMusicRoute, status: "reuse", recording: score2.recording, assetId: input2.assetId };
+      return { ...lyriaMusicRoute, status: "reuse", recording: score2.recording, assetId: input2.assetId };
     }
     const roles = score2.identity.roles ?? [];
     if (!score2.direction || roles.includes("stinger") && roles.length !== 1)
@@ -159492,20 +159525,20 @@ function planAceMusic(raw) {
     const brief = load32(spottingHelper).scorePrompt(timed, input2.assetId, input2.turns ?? []);
     if (!brief.prompt || nonEnglishOutsideQuotes(brief.prompt))
       return blocked(brief.problem ?? "music_brief_language", "Write only English musical actions, without dialogue, names or control markup. Check the turn anchors.");
-    const prompt2 = brief.prompt, lengths = brief.lengths;
+    const prompt2 = withDuration(brief.prompt), lengths = brief.lengths;
     if (film && typeof seconds2 === "number" && lengths.minimumSeconds !== void 0 && seconds2 < lengths.minimumSeconds)
       return blocked("seconds_short", `No recording under ${lengths.minimumSeconds} s can play this cue's passages in ${film.receipt}. Ask for more than that floor: a replay needs its bars to run as long as the replay, and sections do not land on exact seconds.`);
     const receipts = film || !fs37.existsSync(path50.join(directory5, "output")) ? [] : fs37.readdirSync(path50.join(directory5, "output")).filter((name2) => name2.endsWith(".receipt.json")).map((name2) => "output/" + name2);
     const clock = film ? { source: "joined film", receipt: film.receipt, seconds: film.seconds } : { source: "board cards", note: "Planned lengths. Once the takes are joined, pass the receipt of the watched film as film.", ...receipts.length ? { receipts } : {} };
     const promptSha256 = createHash58("sha256").update(prompt2).digest("hex");
     const { confirm, ...request2 } = input2;
-    const evidenceSha256 = routingHash({ version: 1, request: { ...request2, directory: directory5 }, uses, promptSha256, film: film?.film ?? null, lengths });
+    const evidenceSha256 = routingHash({ version: 1, route: lyriaMusicRoute, request: { ...request2, directory: directory5 }, uses, promptSha256, film: film?.film ?? null, lengths });
     if (confirm && (confirm.evidenceSha256 !== evidenceSha256 || confirm.promptSha256 !== promptSha256))
       return blocked("stale_review", "The request, shot evidence, joined film or musical brief changed. Review the new preview.");
     const review2 = { evidenceSha256, promptSha256 };
     const voice = { instrumental: !score2.lyrics, ...score2.lyrics ? { lyrics: score2.lyrics } : {} };
     if (!confirm) return {
-      ...aceMusicRoute,
+      ...lyriaMusicRoute,
       status: "preview",
       assetId: input2.assetId,
       requestId: input2.requestId,
@@ -159514,10 +159547,10 @@ function planAceMusic(raw) {
       ...voice,
       clock,
       lengths,
-      instructions: "Review against story_music intentTrace. Repeat the same inputs with confirm equal to review immediately before an authorized handoff."
+      instructions: "Review against story_music intentTrace. Repeat the same inputs with confirm equal to review before preparing an authorized Google Lyria plan."
     };
     return {
-      ...aceMusicRoute,
+      ...lyriaMusicRoute,
       status: "ready",
       assetId: input2.assetId,
       requestId: input2.requestId,
@@ -159527,26 +159560,27 @@ function planAceMusic(raw) {
       clock,
       lengths,
       ...typeof seconds2 === "number" ? { seconds: seconds2 } : {},
-      instructions: "Check authorization. Send only the reviewed music to connected ACE Music" + (score2.lyrics ? ", with lyrics as its words and its instrumental switch off" : ", as an instrumental") + ". lengths.minimumSeconds is a floor, not the length to ask for: a replay needs its bars to run as long as the replay, and sections do not land on exact seconds. Reconcile uncertain requests, keep the selected bytes and audition every use."
+      ...prepare3(prompt2, score2.lyrics)
     };
   }
   if (!effect2 && input2.scope !== "standalone") return blocked("scope_required", "Use standalone only outside an episode.");
   const cue = effect2;
   const prompt = [cue?.prompt, typeof typed === "string" ? typed.trim() : ""].filter(Boolean).join(" ");
-  if (!prompt) throw new Error("ace_prompt_required: describe the cue and its musical shape, or record its roles and direction with story_music");
-  const reuse = cue?.recording ? `This cue already has its selected recording (${cue.recording.songId}). A returning motif plays from it: add a story_music spot that starts at the wanted bars with sourceStartSeconds. Submit this brief only for a new take the user asked for. ` : "";
+  if (!prompt) throw new Error("music_prompt_required: describe the cue and its musical shape, or record its roles and direction with story_music");
+  if (cue?.recording) return { ...lyriaMusicRoute, status: "reuse", recording: cue.recording, assetId: input2.assetId };
+  const words2 = typeof lyrics === "string" ? lyrics : void 0;
+  const finalPrompt = withDuration(prompt);
   return {
-    ...aceMusicRoute,
-    status: "pending",
+    ...lyriaMusicRoute,
+    status: input2.reserveUsd === void 0 ? "pending" : "ready",
     directory: directory5,
     assetId: input2.assetId,
     requestId: input2.requestId,
-    prompt,
-    ...cue?.effect ? { audienceEffect: cue.effect } : cue ? { roles: cue.roles } : { note: `No score cue or audience effect named ${input2.assetId} at ${boardFile2}: the brief is the typed words alone.` },
-    ...cue?.recording ? { recording: cue.recording } : {},
-    ...typeof lyrics === "string" ? { lyrics } : {},
-    ...typeof seconds2 === "number" ? { seconds: seconds2 } : {},
-    instructions: reuse + "Use the connected ACE Music service within the authorized budget. Before writing or revising lyrics read its lyrics skill. If unavailable keep this cue pending. Save the selected download under storyboard/audio and attach songId, relative file and SHA-256 to the named score or audience effect. Keep the exact downloaded bytes."
+    prompt: finalPrompt,
+    ...cue?.effect ? { audienceEffect: cue.effect } : {},
+    instrumental: !words2,
+    ...words2 ? { lyrics: words2 } : {},
+    ...prepare3(finalPrompt, words2)
   };
 }
 function planMusic(raw) {
@@ -159558,7 +159592,7 @@ function planMusic(raw) {
   assertSelection("music", selection2, input2);
   if (selection2.engine === "none") throw new Error("music_generation_disabled: this selection uses existing music or no score");
   if (selection2.engine === "lyria" && selection2.model === "models/lyria-realtime-exp") {
-    throw new Error("music_model_retired: models/lyria-realtime-exp was shut down on 2026-12-15; select ace");
+    throw new Error("music_model_retired: models/lyria-realtime-exp was shut down on 2026-12-15; select the current Google Lyria model");
   }
   const tool2 = input2.tool ?? (selection2.engine === "mlx" ? "mlx_music_generate" : MUSIC_MODELS.find((m2) => m2.engine === selection2.engine && m2.model === selection2.model)?.tool);
   if (!tool2) throw new Error("music_model_unsupported");
@@ -159609,7 +159643,7 @@ function planMusic(raw) {
   atomicJson(path50.join(context3.directory, ".work/music-routing/plans", plan.id + ".json"), plan);
   return plan;
 }
-async function executeMusic(raw, dispatch2, archiveOnly = false) {
+async function executeMusic(raw, dispatch2, lyriaOnly = false) {
   gate2("music_execute");
   const input2 = musicExecuteSchema.parse(raw);
   requireReadyProject(input2.directory);
@@ -159628,7 +159662,8 @@ async function executeMusic(raw, dispatch2, archiveOnly = false) {
     throw new Error("music_request_pending: inspect music_status; never resubmit this request ID");
   }
   gate2(plan.tool);
-  if (archiveOnly) throw new Error("ace_music_required: use music_plan for an ACE handoff");
+  if (lyriaOnly && (plan.tool !== "music_generate_song" || plan.selection.engine !== lyriaMusicRoute.engine || plan.selection.model !== lyriaMusicRoute.model || plan.args.model !== lyriaMusicRoute.model))
+    throw new Error("lyria_music_required: use music_plan with the latest Google Lyria model");
   const context3 = musicContext(directory5, plan.assetId);
   if (context3.revision !== plan.contextRevision) throw new Error("music_plan_stale: selection or authorization changed");
   const fresh = planMusic({ directory: directory5, assetId: plan.assetId, requestId: plan.requestId, tool: plan.tool, args: plan.sourceArgs, reserveUsd: plan.quote.reserveUsd });
@@ -165759,12 +165794,11 @@ function capabilityStatus() {
     {
       capability: "music_generation",
       providers: [
-        // Host connections are invisible to this server, so the row never claims ACE Music is ready.
         {
-          provider: "ACE Music (host connection)",
-          configured: false,
-          needs: "the ACE Music service connected in the host app; look for its tools in your own tool list",
-          note: "The only route for new songs, scores and musical effects. music_plan prepares the handoff; keep the cue pending when ACE is not connected"
+          provider: "Google Lyria",
+          configured: gemini2,
+          needs: "GEMINI_API_KEY or GOOGLE_API_KEY and a paid Gemini API project",
+          note: "Verify model access before generation. Use music_plan and music_execute for new scores. Leave unavailable cues pending."
         }
       ]
     },
@@ -167100,8 +167134,8 @@ TIPS for better results:
 - Specify instruments for desired sound palette
 - Use BPM to control tempo (60=slow, 120=moderate, 180=fast)
 - Write the dramatic trigger and leave space for spoken words.
-- Use music_plan for the brief, then generate with the connected ACE Music service. Keep the cue pending if unavailable.
-- Attach the selected download, song ID and SHA-256 to the named cue.`
+- Use music_plan for the brief, then use music_execute for the latest Google Lyria model. Keep the cue pending if unavailable.
+- Attach the selected download, interaction ID and SHA-256 to the named cue.`
     );
   },
   // ── music generation (Suno / sunoapi.org) ──
@@ -167659,13 +167693,13 @@ ROUTES.shot_image = async (args) => {
 var musicDispatch = Object.fromEntries(Object.keys(MUSIC_ADAPTERS).map((name2) => [name2, ROUTES[name2]]));
 var dispatchMusic = (name2, args) => musicDispatch[name2](args);
 for (const name2 of Object.keys(MUSIC_ADAPTERS)) ROUTES[name2] = async () => {
-  throw new Error("ace_music_required: use the connected ACE Music service for new music");
+  throw new Error("lyria_music_required: use music_plan and music_execute for Google Lyria");
 };
 ROUTES.music_catalog = async (args) => {
   const { engine: engine2, model: model3 } = catalogQuery("model").parse(args ?? {});
-  return text7(JSON.stringify(engine2 === "ace" ? aceMusicRoute : engine2 ? musicAdapterContracts(engine2, model3) : musicCatalog(), null, 2));
+  return text7(JSON.stringify(engine2 === "ace" ? { engine: engine2, execution: "historical" } : engine2 ? musicAdapterContracts(engine2, model3) : musicCatalog(), null, 2));
 };
-ROUTES.music_plan = async (args) => text7(JSON.stringify(planAceMusic(args), null, 2));
+ROUTES.music_plan = async (args) => text7(JSON.stringify(planMusicCue(args), null, 2));
 ROUTES.music_execute = (args) => executeMusic(args, dispatchMusic, true);
 ROUTES.music_status = async (args) => args?.action === "resume" ? resumeMusic2(args) : text7(JSON.stringify(musicStatus(args), null, 2));
 Object.assign(ROUTES, NOVEL_ROUTES);

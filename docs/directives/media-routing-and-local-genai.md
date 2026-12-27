@@ -116,7 +116,7 @@ uses a reviewed private portrait asset for a visible photoreal sheet face. Keep 
 
 Three episodes got their music at assembly, from files made for other episodes, and the
 user placed each cue by hand. So every scene on a story-first board gets a music decision
-once its lines are written. Record the reason with `story_music`. For new H3 takes use native speech and scene sound. Generate new score only with ACE, attach the downloaded audio and retain its song ID. Historical native-score takes and their saved settings remain readable. A scene nobody decided reads `undecided`;
+once its lines are written. Record the reason with `story_music`. For new H3 takes use native speech and scene sound. Use the latest Google Lyria for new score, attach the selected WAV and retain its interaction ID. Historical native-score takes and their saved settings remain readable. A scene nobody decided reads `undecided`;
 `$timeline: []` without decisions is not a choice of silence. A `prompt` cue is generated
 for its episode after the user authorizes the spend, never filled with another episode's
 file, and the sound compiler reports a cue file with no `music_execute` receipt in the
@@ -144,13 +144,13 @@ The cue roles were labels: across the live boards no scene planned an audience c
 latest episodes left every scene's music undecided, and each ACE brief was typed by hand.
 The director spots the sound: each scene's music decision, each new cue's `identity.roles`
 and the audience cues are part of the directed board. `music_plan` with a cue's name as
-`assetId` composes the ACE brief from the cue's `direction` and what its roles need (the order
+`assetId` composes the music brief from the cue's `direction` and what its roles need (the order
 is the 2026-12-24 one below); `story_music` shows that brief as `aceBrief`. An ostinato is ordered as one repeating figure. A
 stinger is planned as an audience effect, which holds it unplaced until its action is
 measured. A cue that has its recording comes back with it, so a
 leitmotif returns from the same bars, and one that plays once is reported
 (`leitmotif_once`). The review page shows the roles on each cue. These report; none
-refuses. Score stays out of the video prompt and comes from ACE.
+refuses. Score stays out of the video prompt and comes from Google Lyria.
 
 2026-12-10, from a test on EP03: a `story_music` write returns what each span plays over
 (`plays`: its shots, the spoken lines under the music and the bars it asks for), to read against
@@ -163,8 +163,17 @@ and the outro shows no sound decision. A span with a trigger on whole shots is `
 result, the page and the sound compile say so until its entrance and release are measured on
 the take, and `plays` shows the shots it opens and closes on with their sound and its fades.
 A brief with letters outside English reports `music_brief_language`. The spotting report
-states that new cues go to ACE whatever `models.music` holds. These report; none refuses. Record:
+identifies the Google Lyria route. Verify the current model against the account before submitting.
 [loop 050](https://github.com/ttalkkaklab/social-flow/blob/7b274f7a8ab181293ea4ac8e270985a04a6fed5b/docs/loops/050-sound-spotting-read-back/loop.md).
+
+### New music (user directive, 2026-12-27)
+
+Use the latest Google Lyria for new songs, instrumentals, scores and musical effects.
+Check Google's current music guide and the account, then save the verified model.
+For older episode snapshots, record the change as an episode override. Reuse existing
+recordings and keep intentional silence. If the latest model is unavailable, leave the
+cue pending and report why. Follow [music routing](../../skills/_shared/music-routing.md)
+for the reviewed plan, budget, original WAV and interaction ID.
 
 ### Music that fits the episode, timed on the joined film (user directive, 2026-12-24)
 
@@ -404,7 +413,7 @@ is not a generated-image model call. See [image routing](../../skills/_shared/im
 Once the working directory is known, follow `skills/_shared/model-settings.md`: ask
 for the video type first (drama, comedy, documentary, explainer and the researched
 catalog's other options), then the video model and its credentials. Next save
-`models.music:{engine:"ace"}` for new BGM and audience-only drones, risers and stingers, or
+`models.music:{engine:"lyria",model:"lyria-4"}` for new BGM and audience-only drones, risers and stingers, or
 `models.music:{engine:"none"}` for existing music or no score.
 Then ask for the image model and credentials and save `models.speech:{engine:"none"}`
 for native episode speech. Save all choices

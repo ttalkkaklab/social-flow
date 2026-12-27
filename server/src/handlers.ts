@@ -15,7 +15,7 @@ import { generateLocalVideo } from './local-video-models.js';
 import { manageWorkflow } from './production-workflow.js';
 import { generateStableAudio } from './stable-audio-mlx.js';
 import { MUSIC_ADAPTERS, musicCatalog, musicAdapterContracts } from './music-registry.js';
-import { planAceMusic, aceMusicRoute, executeMusic, musicStatus, resumeMusic } from './music-routing.js';
+import { planMusicCue, executeMusic, musicStatus, resumeMusic } from './music-routing.js';
 import { generateLyriaSong, generateElevenMusic, LyriaSongError } from './music-song-client.js';
 import { generateGeminiImage, geminiImageSchema, geminiEditSchema } from './gemini-image.js';
 import { IMAGE_ADAPTERS, imageCatalog, imageAdapterContracts } from './image-registry.js';
@@ -1228,8 +1228,8 @@ export const ROUTES: Record<string, (args: unknown) => Promise<ToolResult>> = {
         `- Specify instruments for desired sound palette\n` +
         `- Use BPM to control tempo (60=slow, 120=moderate, 180=fast)\n` +
         `- Write the dramatic trigger and leave space for spoken words.\n` +
-        `- Use music_plan for the brief, then generate with the connected ACE Music service. Keep the cue pending if unavailable.\n` +
-        `- Attach the selected download, song ID and SHA-256 to the named cue.`,
+        `- Use music_plan for the brief, then use music_execute for the latest Google Lyria model. Keep the cue pending if unavailable.\n` +
+        `- Attach the selected download, interaction ID and SHA-256 to the named cue.`,
     );
   },
 
@@ -1743,12 +1743,12 @@ ROUTES.shot_image = async args => {
 // Music adapters cannot bypass saved selection or reservations in a configured workspace.
 const musicDispatch = Object.fromEntries(Object.keys(MUSIC_ADAPTERS).map(name => [name, ROUTES[name]]));
 const dispatchMusic = (name: string, args: Record<string, unknown>) => musicDispatch[name](args);
-for (const name of Object.keys(MUSIC_ADAPTERS)) ROUTES[name] = async () => { throw new Error('ace_music_required: use the connected ACE Music service for new music'); };
+for (const name of Object.keys(MUSIC_ADAPTERS)) ROUTES[name] = async () => { throw new Error('lyria_music_required: use music_plan and music_execute for Google Lyria'); };
 ROUTES.music_catalog = async args => {
   const { engine, model } = catalogQuery('model').parse(args ?? {});
-  return text(JSON.stringify(engine === 'ace' ? aceMusicRoute : engine ? musicAdapterContracts(engine, model) : musicCatalog(), null, 2));
+  return text(JSON.stringify(engine === 'ace' ? {engine, execution: 'historical'} : engine ? musicAdapterContracts(engine, model) : musicCatalog(), null, 2));
 };
-ROUTES.music_plan = async args => text(JSON.stringify(planAceMusic(args), null, 2));
+ROUTES.music_plan = async args => text(JSON.stringify(planMusicCue(args), null, 2));
 ROUTES.music_execute = args => executeMusic(args, dispatchMusic, true);
 ROUTES.music_status = async args => (args as { action?: unknown })?.action === 'resume' ? resumeMusic(args) : text(JSON.stringify(musicStatus(args), null, 2));
 

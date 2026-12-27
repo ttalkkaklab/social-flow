@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": "2026-12-20",
+  "revision": "2026-12-27",
   "models": [
     {
       "engine": "mlx",
@@ -92,8 +92,9 @@
     }
   ],
   "generation": {
-    "engine": "ace",
-    "execution": "host_handoff",
+    "engine": "lyria",
+    "model": "lyria-4",
+    "execution": "music_execute",
     "unavailable": "pending"
   },
   "noGeneration": {

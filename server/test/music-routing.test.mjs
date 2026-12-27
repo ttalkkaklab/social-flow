@@ -58,14 +58,14 @@ test('resume finishes an interrupted Suno request from its task ID without resub
   await assert.rejects(resumeMusic({ directory: f.dir, requestId: 'suno-1', action: 'resume' }), /resume_requires/);
 });
 
-test('public music tools hand new work to ACE regardless of the saved provider', async t => {
+test('public music tools prepare Lyria briefs and refuse direct or mismatched generation', async t => {
   const { ROUTES } = await import('../dist/handlers.js');
   const f = fixture(t);
   const pending = JSON.parse((await ROUTES.music_plan({directory:path.dirname(f.dir),scope:'standalone',assetId:'pulse',requestId:'pulse-1',args:{prompt:'Two low notes closing in'}})).content[0].text);
   const options = (await ROUTES.music_list_options({})).content[0].text;
-  assert.match(options,/connected ACE Music/);
-  assert.doesNotMatch(options,/music_execute/);
-  assert.equal(pending.engine,'ace');
+  assert.match(options,/Google Lyria/);
+  assert.match(options,/music_execute/);
+  assert.deepEqual([pending.engine,pending.model,pending.planId], ['lyria','lyria-4',undefined]);
   assert.equal(pending.status,'pending');
   assert.equal(pending.prompt,'Two low notes closing in');
   const shots=[{id:'s0001',scene:1,duration:4,shot:{feel:'apprehension',info:'viewer first'},narration:[{tts:'Where is the letter?'},{tts:'No!',speaker:'A'}]},
@@ -81,6 +81,8 @@ test('public music tools hand new work to ACE regardless of the saved provider',
   assert.equal(first.prompt,undefined);
   const ready=await plan({confirm:first.review});
   assert.equal(ready.status,'ready');
+  const quoted = await plan({reserveUsd:0.10});
+  await assert.rejects(plan({reserveUsd:0.10,confirm:quoted.review}), /music_selection_mismatch/);
   assert.match(ready.prompt,/around 4 s into this passage, Stop the pulse/);
   assert.doesNotMatch(ready.prompt,/secret king|letter|apprehension/);
   assert.equal((await plan({args:{prompt:'sing'}})).status,'blocked');
@@ -94,10 +96,45 @@ test('public music tools hand new work to ACE regardless of the saved provider',
   fs.appendFileSync(path.join(f.dir,'storyboard/scenes.js'), ';window.SCENES=' + JSON.stringify([{id:'s0001',sound:{effects:[{id:'dot',sfx:'dot-hit',audience:{source:'ace'},description:'One low hit.'}]}}]));
   const hit = await cue('dot-hit');
   assert.deepEqual([hit.prompt, hit.audienceEffect], ['One low hit.', {shotId:'s0001',id:'dot',sfx:'dot-hit'}]);
-  await assert.rejects(ROUTES.music_elevenlabs_generate({prompt:'pulse'}),/ace_music_required/);
+  await assert.rejects(ROUTES.music_elevenlabs_generate({prompt:'pulse'}),/lyria_music_required/);
   const historical = f.plan();
-  await assert.rejects(ROUTES.music_execute({directory:f.dir,planId:historical.id}),/ace_music_required/);
+  await assert.rejects(ROUTES.music_execute({directory:f.dir,planId:historical.id}),/lyria_music_required/);
   assert.equal(fs.existsSync(path.join(f.dir,'.work/music-routing/state.json')),false);
+});
+
+test('only a reviewed cue can create a Lyria 4 WAV plan, with a matching saved project and quote', async t => {
+  const { ROUTES } = await import('../dist/handlers.js');
+  const f = fixture(t, undefined, {engine:'lyria',model:'lyria-4'});
+  const shots = [{id:'s0001',scene:1,duration:5,shot:{feel:'relief',info:'shared'}}];
+  const score = {hush:{identity:{roles:['underscore']},direction:{instruments:'Soft felt piano',tempo:'76 BPM'}},
+    $timeline:[{id:'one',cue:'hush',perspective:'shared',audienceChange:'relief',start:{shotId:'s0001',atSeconds:0},end:{shotId:'s0001',atSeconds:'end'}}]};
+  fs.appendFileSync(path.join(f.dir,'storyboard/scenes.js'), ';window.SCENES='+JSON.stringify(shots)+';window.MUSIC='+JSON.stringify(score));
+  const plan = extra => ROUTES.music_plan({directory:f.dir,assetId:'hush',requestId:'take1',scope:'storyboard',reserveUsd:0.10,
+    turns:[{spanId:'one',shotId:'s0001',atSeconds:1,action:'Hold the last note',use:'statement'}],...extra}).then(r=>JSON.parse(r.content[0].text));
+  const preview = await plan({});
+  assert.equal(preview.status,'preview');
+  assert.equal(preview.planId,undefined);
+  assert.equal((await plan({reserveUsd:0.20,confirm:preview.review})).reason,'stale_review');
+  const ready = await plan({confirm:preview.review});
+  assert.equal(ready.status,'ready');
+  const stored=JSON.parse(fs.readFileSync(path.join(f.dir,'.work/music-routing/plans',ready.planId+'.json')));
+  assert.deepEqual(stored.selection,{engine:'lyria',model:'lyria-4'});
+  assert.deepEqual([stored.tool,stored.args.prompt,stored.args.instrumental,stored.args.responseFormat],['music_generate_song',preview.preview,true,'wav']);
+  assert.equal(stored.quote.reserveUsd,0.10);
+  assert.equal(fs.existsSync(path.join(f.dir,'.work/music-routing/state.json')),false);
+  const oldKey=config.geminiApiKey;
+  config.geminiApiKey='test-only';
+  t.after(()=>{config.geminiApiKey=oldKey;});
+  let calls=0;
+  await executeMusic({directory:f.dir,planId:ready.planId}, async (name,args)=>{
+    calls++;
+    fs.mkdirSync(args.outputPath,{recursive:true});
+    fs.writeFileSync(path.join(args.outputPath,args.filename),wav());
+    return {content:[],musicReceipt:{requestId:'interaction-test'}};
+  }, true);
+  const cached=await ROUTES.music_execute({directory:f.dir,planId:ready.planId});
+  assert.equal(cached.musicReceipt.requestId,'interaction-test');
+  assert.equal(calls,1);
 });
 
 test('a storyboard score is timed by the joined film, and a sung cue hands its words over beside the brief', async t => {
