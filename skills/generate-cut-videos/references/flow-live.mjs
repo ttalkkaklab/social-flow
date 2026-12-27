@@ -120,7 +120,7 @@ async function ensureEditor(page,job) {
   const slashNeeded=await page.evaluate(()=>![...document.querySelectorAll('button[aria-label="설정 트리거"]')].some(b=>b.getClientRects().length) && !!document.querySelector('[contenteditable=true][role=textbox]'));
   if (slashNeeded) {
     check(await page.evaluate(()=>!document.querySelector('[contenteditable=true][role=textbox]')?.innerText.trim()),'existing_draft');
-    const cmd=job?.mode==='frames'?'/animate':'/video';
+    const cmd=job?.action==='image'?'/image':job?.mode==='frames'?'/animate':'/video';
     await click(page,editor,'Focus Flow composer for direct command');
     await page.keyboard.insertText('/');
     const opt='loc=role:option[name*="'+cmd+'"]';
@@ -301,7 +301,7 @@ async function choose(page,text) {
   const selected=await page.evaluate(t=>[...document.querySelectorAll('button[role=radio]')]
     .filter(b=>b.getClientRects().length && b.innerText.split('\n').includes(t)).map(b=>b.getAttribute('aria-checked')),text);
   check(selected.length===1,'setting_unavailable');
-  if (selected[0]!=='true') await click(page,selector,'Set Flow video option');
+  if (selected[0]!=='true') await click(page,selector,'Set Flow generation option');
 }
 
 async function options(page,job,edit) {
@@ -537,6 +537,13 @@ export function editorBoundary(guard) {
     const buttons=[...document.querySelectorAll('button[aria-label="생성 시작"]:not(:disabled)')];
     const accounts=[...document.querySelectorAll('a[aria-label*="@"]')].filter(a=>a.getClientRects().length && a.ariaLabel.includes('Google'));
     const prices=[...document.body.innerText.matchAll(/생성 시\s*([\d,]+)\s*크레딧/g)];
+    if(guard.imageAspect) {
+      if([...document.querySelectorAll('flow-grid-tile-container')].some(t=>
+        t.querySelector('flow-pending-tile') && t.innerText.includes(guard.imagePrompt)))return false;
+      const quote=document.querySelector('a[href*="g1_ai_credit_menu"]')?.innerText.trim();
+      if(quote!=='0 크레딧' || !document.querySelector('button[aria-label="가로세로 비율: '+guard.imageAspect+'"]'))return false;
+      prices.push(['','0']);
+    }
     const uniquePrices=[...new Set(prices.map(p=>Number(p[1].replaceAll(',',''))))];
     const chosen=[...document.querySelectorAll('button[role=radio][aria-checked=true]')].map(e=>e.innerText.split('\n'));
     const model=document.querySelector('button[aria-label="모델 제품군 선택"]')?.innerText.split('\n')[0].trim() ||
@@ -956,10 +963,116 @@ async function balance(page,job) {
   }
 }
 
+// The gallery is shared by every editor. Follow the pending tile with this
+// exact prompt to its media ID. Position in the grid never identifies a shot.
+export async function imageResult(prompt) {
+  return new Promise(resolve=>{
+    const tiles=()=>[...document.querySelectorAll('flow-grid-tile-container')];
+    const matches=()=>tiles().filter(t=>t.querySelector('flow-pending-tile') &&
+      ('\n'+t.innerText.replace(/\r/g,'')+'\n').includes('\n'+prompt+'\n'));
+    const before=new Set(tiles().map(t=>t.querySelector('flow-image-tile img[data-media-id]')?.dataset.mediaId).filter(Boolean));
+    let tile,title;
+    const finish=id=>{clearTimeout(timer);observer.disconnect();resolve(id);};
+    const inspect=()=>{
+      const pending=matches();
+      if(pending.length>1)return finish(null);
+      if(!tile && pending[0]) {
+        tile=pending[0];
+        title=tile.ariaLabel;
+      }
+      if(!tile)return;
+      if(!tile.isConnected || tile.ariaLabel!==title || tile.querySelector('flow-error-tile') || pending.some(t=>t!==tile))return finish(null);
+      const id=tile.querySelector('flow-image-tile img[data-media-id]')?.dataset.mediaId;
+      if(id && !tile.querySelector('flow-pending-tile'))finish(before.has(id)?null:id);
+    };
+    const observer=new MutationObserver(inspect);
+    const timer=setTimeout(()=>finish(null),105000);
+    observer.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['data-media-id']});
+    inspect();
+  });
+}
+
+async function generateImage(page,job,newPage) {
+  let clicking=false;
+  try {
+    await ensureEditor(page,job);
+    const initial=await composition(page);
+    check(initial.text==='' && !initial.chips.length && !initial.mentions?.length && initial.agent==='false','existing_draft');
+    await click(page,settings,'Check Flow image settings');
+    const model=button('모델 제품군 선택');
+    await page.waitForSelector(model);
+    if(await page.evaluate(()=>[...document.querySelectorAll('button[role=radio]')].some(e=>e.innerText==='이미지')))
+      await choose(page,'이미지');
+    if(!await page.evaluate(name=>document.querySelector('button[aria-label="모델 제품군 선택"]')?.innerText.split('\n')[0].trim()===name,job.model)) {
+      await click(page,model,'Select the approved image model');
+      await click(page,'loc=role:menuitem[name="'+job.model+'"]','Choose the exact model');
+    }
+    await choose(page,job.tier);
+    await choose(page,'x1');
+    const aspect='button[aria-label^="가로세로 비율:"]';
+    if(!await page.evaluate(value=>!!document.querySelector('button[aria-label="가로세로 비율: '+value+'"]'),job.aspect)) {
+      await click(page,aspect,'Choose the approved aspect ratio');
+      await click(page,'[role=menuitemradio]:has-text("'+job.aspect+' ")','Set image aspect');
+    }
+    await esc(page);
+    for(const item of job.items)await attach(page,job,item);
+    await page.focus(editor);
+    const prompt=job.characters.map(c=>c.name+' ('+c.owner+') ').join('')+job.prompt;
+    await insertCast(page,{...job,prompt});
+    const ids=job.items.map(i=>i.id);
+    let draft=await composition(page),aliases;
+    if(draft.chips.includes(null)) {
+      aliases=await page.evaluate(previewAliases,ids);
+      draft=await page.evaluate(editorBoundary,{aliases});
+    }
+    verifyCast(job,draft);
+    check(draft.text===prompt && draft.agent==='false' && draft.ready,'prompt_changed');
+    check(same(draft.chips,ids),'attachments_changed');
+    await checkProjectCast(page,job,await grid(page),newPage);
+    await verify(page,job);
+    check(verifyEvidence(job),'review_changed');
+    await click(page,settings,'Verify the image settings and zero credit quote');
+    const proof=await page.evaluate(()=>({
+      chosen:[...document.querySelectorAll('button[role=radio][aria-checked=true]')].map(e=>e.innerText.split('\n')),
+      account:[...document.querySelectorAll('a[aria-label*="@"]')].find(a=>a.getClientRects().length && a.ariaLabel.includes('Google'))?.ariaLabel
+    }));
+    check(proof.chosen.flat().includes('x1') && proof.chosen.flat().includes(job.tier),'image_settings_changed');
+    const email=proof.account?.match(/[^\s()<>]+@[^\s()<>]+/)?.[0];
+    check(email && sha(email.toLowerCase())===job.binding.account,'account_changed');
+    const guard={...proof,aliases,expected:draft,model:job.model,project:job.binding.project,name:job.binding.name,
+      imageAspect:job.aspect,imagePrompt:job.prompt,credits:0,expiresAt:job.handoffExpires};
+    const revision=await page.evaluate(editorBoundary,guard);
+    check(revision && !existsSync(job.stop) && verifyEvidence(job),'image_quote_changed');
+    clicking=true;
+    const sent=await page.evaluate(editorBoundary,{...guard,revision});
+    if(!sent)return {state:'not_sent',reason:'flow_image_quote_changed'};
+    const id=await page.evaluate(imageResult,prompt);
+    check(key.test(id),'image_unconfirmed');
+    return {state:'candidate',id};
+  } catch(error) {
+    if(clicking)throw error;
+    return {state:'not_sent',reason:/^flow_[a-z_]+$/.test(error.message)?error.message:'flow_image_preflight_failed'};
+  }
+}
+
+async function downloadImage(page,job) {
+  check(key.test(job.id) && ['1K','2K'].includes(job.tier),'image_unconfirmed');
+  const tile='flow-grid-tile-container:has(flow-image-tile img[data-media-id="'+job.id+'"])';
+  await page.hover(tile);
+  await click(page,tile+' '+button('옵션 더보기'),'Open this image menu');
+  await page.hover('[role=menuitem]:has-text("다운로드")');
+  const original='loc=role:menuitem[name="'+job.tier+' 원본 크기('+job.tier+')"]';
+  await page.waitForSelector(original);
+  await verify(page,job);
+  const [file]=await Promise.all([page.waitForEvent('download',{timeout:40000}),click(page,original,'Download native image')]);
+  await file.saveAs(job.file);
+  return {id:job.id};
+}
+
 export async function drive(page,job,newPage) {
   if((job.action==='draft'||job.action==='generate') && job.characters?.length)
     check(job.mode==='ingredients','character_ingredients_required');
-  if(['sync','draft','generate'].includes(job.action)) {
+  if(['sync','draft','generate','image'].includes(job.action)) {
     consumeHandoff(job);
     if(!verifyEvidence(job)) {
       if(job.action==='generate')return {state:'not_sent',reason:'flow_review_changed'};
@@ -968,6 +1081,8 @@ export async function drive(page,job,newPage) {
   }
   const binding=await enter(page,job);
   if(binding) return binding;
+  if(job.action==='image')return generateImage(page,job,newPage);
+  if(job.action==='imageDownload')return downloadImage(page,job);
   if(job.action==='voice')return flowVoice(page,job);
   if(job.action==='balance')return balance(page,job);
   if(job.action==='character')return character(page,job);

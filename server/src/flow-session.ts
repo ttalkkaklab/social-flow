@@ -1,7 +1,7 @@
 import { actionSlice } from './action-spec.js';
 import { checkOrderedStates } from './shot-composition.js';
 import { createHash, randomUUID } from 'node:crypto';
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { isDeepStrictEqual } from 'node:util';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -17,10 +17,14 @@ import { productionMetrics } from './production-metrics.js';
 import { cameraReadinessSnapshot, evaluateSceneCameraReadiness, type SceneCameraReadiness } from './scene-camera-review.js';
 import { evaluateBoardProportionGate, type ProportionGateIssue, type ResolvedVideoPicture } from './character-proportion.js';
 import { episodeCast, localSources, sheetInventory } from './flow-inputs.js';
-import { readImageMetadata } from './image-media.js';
+import { executeImage } from './image-routing.js';
+import { checkImageResolution } from './flow-image.js';
+import { loadPlan } from './openai-job.js';
+import { requireReadyProject } from './project.js';
+import { verifyImageFile, readImageMetadata } from './image-media.js';
 import { matchesStagedPicture, needsScenePreviz, pictureSlots, requiresStagedPicture, stagedPreview, stagedPictureKey } from './shot-image-basis.js';
-import { readBoard, type Board, type Shot } from './storyboard.js';
-import { atomicJson, routingHash } from './routing-files.js';
+import { readBoard, verifyShotImageInputs, type Board, type Shot } from './storyboard.js';
+import { atomicJson, canonicalPath, routingHash } from './routing-files.js';
 import { videoTransaction, type VideoState } from './video-state.js';
 import { completeVideo, inspectMedia } from './video-probe.js';
 import { actionDirection, FLOW_EDITOR_MODEL, FLOW_EDITOR_MODELS, FLOW_VEO_LITE_LP_MODEL, isFlowEditorModel, isFlowVeoLiteModel, type FlowEditorModel } from './action-rehearsal.js';
@@ -45,14 +49,24 @@ const modes = {plainSpokenLine:z.literal(true).optional().describe('Render the s
 const requestId = z.string().regex(/^flow-[a-z0-9][a-z0-9_-]{0,58}$/);
 const request = {...browser,requestId};
 const approvedAttemptLimit=z.literal(20).optional().describe('Only with explicit user approval for twenty attempts per shot. Repeat on preflight, draft and generate, or once for the batch. Credit caps still apply.');
+const batchEditors={
+  parallelism:z.number().int().min(1).max(4).default(4)
+    .describe('Use up to four dedicated Flow editors for independent work. Set 1 for serial execution.'),
+  parallelSpaceIds:z.array(z.number().int().positive()).min(1).max(3).optional()
+    .describe('Use only these additional dedicated spaces on the same profile instead of opening more.'),
+};
 const batchEntry=z.object({...unit,...modes,requestId,manifest:hex,compositionGuide:z.boolean().optional(),
   maxCredits:z.number().int().nonnegative().max(100000)}).strict();
 export const flowSessionSchema = z.discriminatedUnion('action',[
+  z.object({...browser,action:z.literal('image_batch'),...batchEditors,
+    imageEntries:z.array(z.object({planId:hex,directory:z.string().refine(path.isAbsolute).optional(),
+      characters:z.array(z.string().min(1)).max(3).default([])}).strict()).min(1).max(40)
+      .describe('Independent Google Flow image plans with the registered character owners in prompt order. Use the episode directory unless the plan belongs to its channel or workspace.'),
+    rights:z.literal(true),confirmDirect:z.literal(true),maxCredits:z.literal(0)}).strict(),
   z.object({...browser,action:z.literal('batch'),approvedAttemptLimit,
     continueIndependent:z.literal(true).optional()
       .describe('Keep free editors working on independent shots. Return completed, pending, failed and untouched entries. Never resend a submitted request.'),
-    parallelSpaceIds:z.array(z.number().int().positive()).min(1).max(3).optional()
-      .describe('More dedicated spaces on the same profile. The batch renders one shot in each space at the same time.'),
+    ...batchEditors,
     entries:z.array(batchEntry).min(1).max(40),rights:z.literal(true),
     maxTotalCredits:z.number().int().nonnegative().max(1000000),confirmCharge:z.literal(true),confirmDirect:z.literal(true),
     waitSeconds:z.number().int().nonnegative().max(1800).default(0)}).strict(),
@@ -97,7 +111,9 @@ type Job={requestId:string;episode:string;planId:string;manifest:string;bindingH
   signedPlan?:{plan:Plan;paths:Record<string,string>};planSha256?:string;
   output?:{file:string;sha256:string;duration:number;width:number;height:number;selectionPlanId:string}};
 type CharacterLink={name:string;id:string;key:string;bodyKey?:string;turnaround?:string;face:string;owner:string};
-type State={version:1;motionSeconds?:Record<string,number>;characters?:Record<string,CharacterLink>;binding?:Binding;assets:Record<string,string>;jobs:Record<string,Job>;
+type ImageJob={promptHash:string;episode:string;spaceId:number;requestId:string;assetId:string;manifest:string;file:string;
+  phase:'dispatching'|'candidate'|'completed';id?:string;sha256?:string;original?:string};
+type State={version:1;images?:Record<string,ImageJob>;motionSeconds?:Record<string,number>;characters?:Record<string,CharacterLink>;binding?:Binding;assets:Record<string,string>;jobs:Record<string,Job>;
   // The project's tiles at the moment of the click. A neighbour can add some after the draft.
   galleries?:Record<string,string[]>};
 type Driver=(spaceId:number,profileId:string,payload:Record<string,unknown>)=>Promise<unknown>;
@@ -118,7 +134,7 @@ const runEgo:Driver=(spaceId,profileId,job)=>new Promise((resolve,reject)=>{
     'if(!entry||entry.ownership!=="agent"||entry.createdBy!=="agent"||entry.profileId!==profileId) throw new Error("flow_wrong_space");',
     'const session=await taskSpace(spaceId);',
     'if((await session.tabs()).length!==1||(await session.pages())[0]?.label!=="p1") throw new Error("flow_dedicated_tab_required");',
-    'const value=await drive(session.page("p1"),job,()=>session.newPage());',
+    'const value=job.action==="openEditor" ? {spaceId:(await createTaskSpace(job.name,{profileId})).spaceId} : await drive(session.page("p1"),job,()=>session.newPage());',
     'console.log("FLOW_RESPONSE "+Buffer.from(JSON.stringify(value)).toString("base64url"));',
   ].join('\n');
   const child=spawn('ego-browser',['nodejs'],{stdio:['pipe','pipe','pipe'],timeout:180000});
@@ -859,7 +875,7 @@ function claims(state:State,episode:string,spaceId?:number) {
   const jobs=Object.values(state.jobs), pending=jobs.filter(active);
   return {jobs,pending,
     // A remote render occupies its editor and the shots in its signed scope.
-    occupied:pending.some(j=>j.source.spaceId===spaceId),
+    occupied:pending.some(j=>j.source.spaceId===spaceId) || Object.values(state.images??{}).some(j=>j.spaceId===spaceId && j.phase!=='completed'),
     overlaps:(plan:Plan)=>pending.some(j=>{
       // Older active jobs have no history key. Wait until their result is settled.
       if(!j.resultKey || j.resultKey===resultKey(plan))return true;
@@ -918,6 +934,8 @@ function checkpoint(files:ReturnType<typeof localSources>) {
   const state=(files.optional(path.join(root,'session.json')) ?? {version:1,assets:{},jobs:{}}) as State;
   check(state.version===1 && state.jobs && state.assets,'state_invalid');
   const jobs=Object.values(state.jobs).filter(job=>job.episode===files.base);
+  const pendingImages=Object.entries(state.images??{}).flatMap(([planId,j])=>j.episode===files.base && j.phase!=='completed'
+    ? [{planId,requestId:j.requestId,spaceId:j.spaceId,phase:j.phase,resultId:j.id,resendAllowed:false}]:[]);
   let pins:NonNullable<VideoState['selectedTakes']>[string][]=[];
   let selectionIssue:string|undefined;
   try {
@@ -961,7 +979,7 @@ function checkpoint(files:ReturnType<typeof localSources>) {
   } catch {scopeIssue='flow_board_unavailable';}
   const selected=new Set(pins.flatMap(pin=>pin.shotIds));
   const shots=planned.flatMap(scene=>scene.shotIds);
-  return {action:'checkpoint',runtime:productionMetrics(files.base),stopped:fs.existsSync(path.join(root,'STOP')),planned,scopeIssue,selectionIssue,selectionVerified:false,pending,completed,
+  return {action:'checkpoint',runtime:productionMetrics(files.base),stopped:fs.existsSync(path.join(root,'STOP')),planned,scopeIssue,selectionIssue,selectionVerified:false,pending,completed,pendingImages,
     counts:{planned:shots.length,selected:selectionIssue ? null : shots.filter(id=>selected.has(id)).length,pending:pending.length,completed:completed.length}};
 }
 
@@ -979,17 +997,265 @@ function inspection(files:ReturnType<typeof localSources>,state:State) {
   return {board,inspect,overlaps,spent,recheck,exhausted};
 }
 
-// Only the single-request state machine can reserve credits or click Generate.
-// Replaying the same list after a restart observes an outstanding ID first.
+function editorCall(drive:Driver,spaceId:number,binding:Binding,root:string) {
+  const stop=path.join(root,'STOP');
+  return async(action:string,body:Record<string,unknown>={},manifest?:string)=>{
+    const job={...body,action,binding,stop};
+    if(!['sync','draft','generate','image'].includes(action))return drive(spaceId,binding.profileId,job);
+    check(hex.safeParse(manifest).success,'manifest_required');
+    // The browser process consumes this single-use receipt before opening the
+    // editor. Bind the entire payload, including the ordered items and guard.
+    const prepared={...job,manifest,handoff:randomUUID(),handoffExpires:Date.now()+180000};
+    const receipt=path.join(root,'dispatch-'+prepared.handoff+'.sha256');
+    fs.writeFileSync(receipt,sha(JSON.stringify(prepared)),{flag:'wx',mode:0o600});
+    try{return await drive(spaceId,binding.profileId,prepared);}
+    finally{fs.rmSync(receipt,{force:true});}
+  };
+}
+
+// The caller holds the project's assets lock for the upload and ID registration.
+async function syncAsset(root:string,call:ReturnType<typeof editorCall>,manifest:string,
+  item:{name:string;sha256:string},local:string,known?:string,paired?:string,motion=false,seconds?:number,evidenceGuard?:unknown) {
+  const bytes=fs.readFileSync(local);
+  check(sha(bytes)===item.sha256,'image_changed');
+  const target=path.join(directory(root,'staging'),item.name);
+  if(!fs.existsSync(target))fs.writeFileSync(target,bytes,{flag:'wx',mode:0o600});
+  check(fs.lstatSync(target).isFile() && sha(fs.readFileSync(target))===item.sha256,'staging_changed');
+  try {
+    const media=await inspectMedia(target,motion?'Flow motion':'Flow image',true);
+    const [picture]=media.streams;
+    if (motion) {
+      const video=completeVideo(media,'Flow motion');
+      check(media.streams.length===1 && video.codec_name==='h264' && seconds!==undefined &&
+        Math.abs(Number(video.duration)-seconds)<0.05 && Math.abs(Number(media.format.duration)-seconds)<0.05,
+        'motion_invalid');
+    } else check(media.streams.length===1 && picture?.codec_type==='video' && picture.width && picture.height &&
+      ['mjpeg','png','webp'].includes(picture.codec_name) && Number(picture.nb_read_frames)===1,'image_invalid');
+    const {items}=z.object({items:z.array(z.object({id:uuid,sha256:z.literal(item.sha256),uploaded:z.boolean()})).length(1)})
+      .parse(await call('sync',{rights:true,...(evidenceGuard?{evidenceGuard}:{}),items:[{name:item.name,id:known,sha256:item.sha256,file:target,pair:paired}]},manifest));
+    check((!known || items[0].id===known) && (!paired || items[0].id===paired),'remote_media_changed');
+    return items[0];
+  } finally {fs.rmSync(target,{force:true});}
+}
+
+function rememberAsset(state:State,{sha256,id}:{sha256:string;id:string}) {
+  check(!Object.entries(state.assets).some(([digest,key])=>digest!==sha256 && key===id),'remote_media_changed');
+  state.assets[sha256]=id;
+}
+
+// A Flow click checks document focus. Give each concurrent request its own
+// dedicated p1 and keep that editor through recovery, even across MCP restarts.
+async function withEditors<T extends object>(
+  input:Extract<Input,{action:'batch'|'image_batch'}>,
+  drive:Driver,root:string,file:string,
+  work:(spaces:number[],expand:(count:number,run:()=>Promise<T>)=>Promise<T>)=>Promise<T>,
+) {
+  const {spaceId,parallelSpaceIds,parallelism}=input;
+  const files=localSources(input.episode);
+  const read=()=>files.optional(file) as State;
+  const binding=read()?.binding;
+  check(binding,'binding_required');
+  const stop=path.join(root,'STOP');
+  const registry=path.join(root,'editors-'+spaceId+'-'+routingHash(binding)+'.json');
+  const reserve=(id:number,fn:()=>Promise<T>)=>holding(root,'batch-'+id,fn,false);
+  return reserve(spaceId,async()=>{
+    const saved=parallelSpaceIds ?? (fs.existsSync(registry)
+      ? z.array(z.number().int().positive()).max(3).parse(JSON.parse(files.read(registry))) : []);
+    const spaces=[...new Set([spaceId,...saved])].slice(0,parallelism);
+    const expand=async(count:number,run:()=>Promise<T>):Promise<T>=>{
+      if(parallelSpaceIds || spaces.length>=Math.min(count,parallelism))return run();
+      check(!fs.existsSync(stop),'stopped');
+      check(routingHash(read().binding)===routingHash(binding),'project_changed');
+      const name='Flow '+spaceId+' / '+(spaces.length+1)+' / '+randomUUID().slice(0,8);
+      const next=z.object({spaceId:z.number().int().positive()}).parse(
+        await drive(spaceId,binding.profileId,{action:'openEditor',name,stop})).spaceId;
+      check(!spaces.includes(next),'duplicate_editor');
+      spaces.push(next);
+      atomicJson(registry,spaces.slice(1));
+      return reserve(next,()=>expand(count,run));
+    };
+    const enter=(i:number):Promise<T>=>i<spaces.length
+      ? reserve(spaces[i],()=>enter(i+1)) : work(spaces,expand);
+    const result=await enter(1);
+    return !parallelSpaceIds && spaces.length>1 ? {...result,editorSpaceIds:spaces} : result;
+  });
+}
+
+// Image plans already bind the prompt, ordered files, camera review and output.
+// A batch only schedules those plans. Adoption still goes through shot_image.
+async function runImageBatch(input:Extract<Input,{action:'image_batch'}>,drive:Driver,root:string,file:string) {
+  const {episode,imageEntries}=input;
+  const files=localSources(episode), stop=path.join(root,'STOP');
+  const read=()=>files.optional(file) as State;
+  const initial=read(), binding=initial?.binding;
+  check(binding,'binding_required');
+  const current=()=>{
+    check(!fs.existsSync(stop),'stopped');
+    const state=read();
+    check(routingHash(state.binding)===routingHash(binding),'project_changed');
+    return state;
+  };
+  const update=(change:(state:State)=>void)=>holding(root,'session',()=>{
+    const state=read();
+    check(routingHash(state.binding)===routingHash(binding),'project_changed');
+    change(state);
+    atomicJson(file,state);
+  });
+  const workspace=fs.realpathSync.native(requireReadyProject(episode).workspace);
+  const plans=imageEntries.map(entry=>{
+    const dir=entry.directory?fs.realpathSync.native(entry.directory):episode;
+    check([episode,files.channel,workspace].includes(dir),'image_directory');
+    const plan=loadPlan(dir,entry.planId);
+    check(plan.flow && plan.outputFile && plan.flow.operation!=='upscale' && plan.flow.operation!=='check_availability'
+      && 'download' in plan.flow && plan.flow.download==='original' && !plan.flow.limitation,'image_handoff_required');
+    check(typeof plan.args.prompt==='string' && !!plan.args.prompt.trim() && plan.flow.aspectRatio,'image_settings_required');
+    const refs=[plan.args.imagePath,...(plan.args.refImagePaths as string[]??[])].filter((p):p is string=>typeof p==='string');
+    const items=refs.map(source=>{
+      const {sha256,kind}=files.inspect(source);
+      check(['png','jpg','webp'].includes(kind) && sha256===plan.inputs[source],'image_changed');
+      return {name:'sf-'+sha256.slice(0,24)+'.'+kind,sha256,source};
+    });
+    const promptHash=routingHash(plan.args.prompt.trim());
+    const manifest=routingHash({episode,binding,planId:entry.planId,characters:entry.characters});
+    const prior=initial.images?.[entry.planId];
+    if(prior)check(prior.manifest===manifest,'request_conflict');
+    return {entry,plan,manifest,promptHash,prior,items,refs,target:plan.outputFile,flow:plan.flow};
+  });
+  for(const keys of [plans.map(p=>p.target),plans.map(p=>p.plan.requestId),plans.map(p=>p.plan.assetId)])
+    check(new Set(keys).size===plans.length,'duplicate_batch_entry');
+  check(!plans.some(p=>plans.some(q=>q.refs.includes(p.target))),'dependent_images');
+  check(new Set(plans.map(p=>p.promptHash)).size===plans.length,'ambiguous_image_prompts');
+  const validate=async({plan,target,entry}:typeof plans[number])=>{
+    const state=current();
+    const cast=castRequirements(files,state);
+    check(cast.every(c=>c.registered),'character_registration_required');
+    const characters=entry.characters.map(owner=>{
+      const c=cast.find(c=>c.owner===owner);
+      check(c?.characterId && c.characterName,'character_registration_required');
+      return {owner,id:c.characterId,name:c.characterName};
+    });
+    check(new Set(entry.characters).size===characters.length,'duplicate_character');
+    check(canonicalPath(target)===target && !fs.existsSync(target),'image_output_exists');
+    const handoff=await executeImage({directory:plan.directory,planId:plan.id},async()=>{throw Error('flow_browser_required');},
+      undefined,verifyShotImageInputs);
+    check(handoff.structuredContent?.status==='flow_handoff','image_plan_changed');
+    if(plan.pendingShot) {
+      const req=JSON.parse(files.read(plan.pendingShot)).request;
+      const visible=cast.filter(c=>req.refs.some((r:{id:string;role:string})=>
+        ['character','bystander'].includes(r.role) && (r.id===c.owner || r.id.startsWith(c.owner+'-'))));
+      check(visible.every(c=>entry.characters.includes(c.owner)),'image_characters_required');
+    }
+    return characters;
+  };
+  for(const task of plans)if(!task.prior)await validate(task);
+  return withEditors(input,drive,root,file,async(spaces,expand)=>{
+    const state=current(), queue=plans.filter(p=>!p.prior || p.prior.phase==='candidate');
+    const idle=()=>spaces.filter(space=>!claims(state,episode,space).occupied &&
+      !Object.values(state.jobs).some(j=>j.source.spaceId===space && j.phase==='draft' && j.proof.expiresAt>Date.now()));
+    const busy=spaces.length-idle().length;
+    let halted=false;
+    const errors=new Map<string,string>();
+    const run=async(task:typeof plans[number],spaceId:number)=>{
+      const {plan,target,manifest,promptHash,flow,prior}=task;
+      const call=editorCall(drive,spaceId,binding,root);
+      let id=prior?.id;
+      if(!prior) {
+        const items=[];
+        for(const {name,sha256,source} of task.items) {
+          const item=await holding(root,'assets',async()=>{
+            const synced=await syncAsset(root,call,manifest,{name,sha256},source,current().assets[sha256]);
+            await update(now=>rememberAsset(now,synced));
+            return {name,id:synced.id,sha256};
+          });
+          items.push(item);
+        }
+        const characters=await validate(task);
+        if(halted)return;
+        await update(now=>{
+          check(!halted && !fs.existsSync(stop),'stopped');
+          check(!claims(now,episode,spaceId).occupied && !Object.values(now.jobs).some(j=>
+            j.source.spaceId===spaceId && j.phase==='draft' && j.proof.expiresAt>Date.now()),'pending_request');
+          const images=now.images??={};
+          check(!images[plan.id] && !Object.values(images).some(j=>j.file===target ||
+            j.promptHash===promptHash && j.phase!=='completed' || j.episode===episode && (j.requestId===plan.requestId || j.assetId===plan.assetId && j.phase!=='completed')),'image_pending');
+          images[plan.id]={promptHash,episode,spaceId,requestId:plan.requestId,assetId:plan.assetId,file:target,manifest,phase:'dispatching'};
+        });
+        const requiredCharacters=castRequirements(files,current()).map(c=>c.characterName);
+        const response=z.discriminatedUnion('state',[
+          z.object({state:z.literal('candidate'),id:uuid}),
+          z.object({state:z.literal('not_sent'),reason:z.string().regex(/^flow_[a-z_]+$/)}),
+        ]).parse(await call('image',{mode:'ingredients',items,characters,requiredCharacters,model:flow.model,aspect:flow.aspectRatio,
+          tier:flow.imageSize,prompt:plan.args.prompt,evidenceGuard:{...plan.inputs,[target]:null}},manifest));
+        if(response.state==='not_sent') {
+          await update(now=>{delete now.images![plan.id];});
+          throw Error(response.reason);
+        }
+        id=response.id;
+        await update(now=>{
+          check(!Object.values(now.images!).some(j=>j.id===response.id),'duplicate_result');
+          Object.assign(now.images![plan.id],{phase:'candidate',id:response.id});
+        });
+      }
+      check(id && uuid.safeParse(id).success,'image_unconfirmed');
+      const folder=directory(root,'originals'), incoming=path.join(folder,plan.id+'-'+randomUUID());
+      try {
+        check(!fs.existsSync(stop),'stopped');
+        z.object({id:z.literal(id)}).parse(await call('imageDownload',{id,tier:flow.imageSize,file:incoming}));
+        check(fs.lstatSync(incoming).isFile(),'download_unconfirmed');
+        const native=verifyImageFile(incoming);
+        const original=path.join(folder,plan.id+'.'+native.mimeType.split('/')[1]);
+        if(!fs.existsSync(original))fs.linkSync(incoming,original);
+        check(fs.lstatSync(original).isFile() && sha(fs.readFileSync(original))===native.sha256,'transfer_changed');
+        checkImageResolution(plan.args,native);
+        // A Flow original can be JPEG. Preserve its bytes and deliver the
+        // plan's PNG at native dimensions without reframing the shot.
+        const png=native.mimeType==='image/png'?incoming:incoming+'.png';
+        if(png!==incoming)execFileSync('ffmpeg',['-v','error','-nostdin','-i',incoming,'-frames:v','1','-threads','1',png],{timeout:30000});
+        const media=png===incoming?native:verifyImageFile(png);
+        check(media.width===native.width && media.height===native.height && canonicalPath(target)===target && !fs.existsSync(stop),'transfer_changed');
+        fs.mkdirSync(path.dirname(target),{recursive:true});
+        if(!fs.existsSync(target))fs.linkSync(png,target);
+        check(fs.lstatSync(target).isFile() && sha(fs.readFileSync(target))===media.sha256,'transfer_changed');
+        await update(now=>{Object.assign(now.images![plan.id],{phase:'completed',sha256:media.sha256,original});});
+      } finally {
+        fs.rmSync(incoming,{force:true});
+        fs.rmSync(incoming+'.png',{force:true});
+      }
+    };
+    return expand(busy+queue.filter(p=>!p.prior).length,async()=>{
+      const available=idle();
+      for(const p of queue)if(p.prior && spaces.includes(p.prior.spaceId))available.push(p.prior.spaceId);
+      const workers=[...new Set(available)];
+      await Promise.all(workers.map(async space=>{
+        while(!halted) {
+          const index=queue.findIndex(p=>p.prior?p.prior.spaceId===space:!claims(state,episode,space).occupied);
+          if(index<0)return;
+          const [task]=queue.splice(index,1);
+          try {await holding(root,'space-'+space,()=>run(task,space));}
+          catch(error) {
+            halted=true;
+            errors.set(task.plan.id,(error as Error).message);
+          }
+        }
+      }));
+      const latest=read();
+      return {images:plans.map(({plan,refs,manifest})=>{
+        const job=latest.images?.[plan.id];
+        check(!job || job.manifest===manifest,'request_conflict');
+        if(job?.phase==='completed')check(fs.existsSync(job.file) && sha(fs.readFileSync(job.file))===job.sha256,'image_output_changed');
+        return {planId:plan.id,requestId:plan.requestId,phase:job?.phase??'untouched',spaceId:job?.spaceId,resultId:job?.id,
+          error:errors.get(plan.id),resendAllowed:false,...(job?.phase==='completed'?{
+            file:job.file,original:job.original,sha256:job.sha256,usedReferenceImages:refs,review:'not_reviewed'}:{})};
+      })};
+    });
+  });
+}
+
 async function runBatch(input:Extract<Input,{action:'batch'}>,drive:Driver,root:string,file:string) {
-  const {episode,spaceId,maxTotalCredits}=input;
+  const {episode,maxTotalCredits}=input;
   check(fs.existsSync(file),'binding_required');
   check(!fs.existsSync(path.join(root,'STOP')),'stopped');
-  const spaces=[...new Set([spaceId,...input.parallelSpaceIds ?? []])];
-  // One batch per editor. Batches in other editors run at the same time.
-  const reserve=<T>(ids:number[],work:()=>Promise<T>):Promise<T>=>ids.length
-    ? holding(root,'batch-'+ids[0],()=>reserve(ids.slice(1),work),false) : work();
-  return reserve([...spaces].sort((a,b)=>a-b),async()=>{
+  return withEditors(input,drive,root,file,async(spaces,expand)=>{
     const files=localSources(episode);
     let state=files.optional(file) as State;
     check(state?.binding,'binding_required');
@@ -1174,9 +1440,16 @@ async function runBatch(input:Extract<Input,{action:'batch'}>,drive:Driver,root:
     if(halted)return summary();
     if (requests.size) requireCycleHandoff(episode,snapshot?.board.win,()=>flowDurations(episode,state,requests),[...requests.keys()]);
     snapshot?.recheck();
-    const left=await drain(fresh);
-    if(input.continueIndependent)return summary();
-    return left.length ? paused(left) : {completed};
+    const ready=fresh.filter(({requestId})=>!failed.has(requestId) && !state.jobs[requestId]).length;
+    const occupied=spaces.filter(id=>parked.has(id) || fresh.some(({requestId})=>{
+      const prior=state.jobs[requestId];
+      return prior?.phase==='draft' && prior.source.spaceId===id;
+    })).length;
+    return expand(ready+occupied,async()=>{
+      const left=await drain(fresh);
+      if(input.continueIndependent)return summary();
+      return left.length ? paused(left) : {completed};
+    });
   });
 }
 
@@ -1244,6 +1517,7 @@ export async function flowSession(raw:unknown,drive:Driver=runEgo) {
   const root=directory(files.channel,'.work','google-flow');
   const file=path.join(root,'session.json'),stop=path.join(root,'STOP');
   if(input.action==='batch')return runBatch(input,drive,root,file);
+  if(input.action==='image_batch')return runImageBatch(input,drive,root,file);
   if(input.action==='stop') {
     if(!fs.existsSync(stop))fs.writeFileSync(stop,'stop\n',{mode:0o600,flag:'wx'});
     return {stopped:true,remoteCancel:false};
@@ -1277,7 +1551,7 @@ export async function flowSession(raw:unknown,drive:Driver=runEgo) {
     check(!fs.existsSync(stop),'stopped');
     if(input.action==='create'||input.action==='bind'||input.action==='replace') {
       const allowed=(now:State)=>input.action==='replace'
-        ? check(now.binding?.project===input.previousProject && !Object.values(now.jobs).some(active),'replacement_blocked')
+        ? check(now.binding?.project===input.previousProject && !Object.values(now.jobs).some(active) && !Object.values(now.images??{}).some(j=>j.phase!=='completed'),'replacement_blocked')
         : check(!now.binding,'already_bound');
       allowed(state);
       const {binding}=z.object({binding:z.object({name:z.literal(input.name),account:hex,project:uuid}).strict()}).strict()
@@ -1304,18 +1578,7 @@ export async function flowSession(raw:unknown,drive:Driver=runEgo) {
         return {...publicJob(job),remoteCancel:false};
       });
     }
-    const call=async(action:string,body:Record<string,unknown>={},manifest?:string)=>{
-      const job={...body,action,binding,stop};
-      if(!['sync','draft','generate'].includes(action))return drive(input.spaceId,binding.profileId,job);
-      check(hex.safeParse(manifest).success,'manifest_required');
-      // The browser process consumes this single-use receipt before opening the
-      // editor. Bind the entire payload, including the ordered items and guard.
-      const prepared={...job,manifest,handoff:randomUUID(),handoffExpires:Date.now()+180000};
-      const receipt=path.join(root,'dispatch-'+prepared.handoff+'.sha256');
-      fs.writeFileSync(receipt,sha(JSON.stringify(prepared)),{flag:'wx',mode:0o600});
-      try{return await drive(input.spaceId,binding.profileId,prepared);}
-      finally{fs.rmSync(receipt,{force:true});}
-    };
+    const call=editorCall(drive,input.spaceId,binding,root);
     if(input.action==='voice') {
       const win=readBoard(path.join(files.directory,'scenes.js'),files.read('scenes.js')).win;
       const required=castRequirements(files,state,win);
@@ -1389,41 +1652,20 @@ export async function flowSession(raw:unknown,drive:Driver=runEgo) {
           check(!propBlocks.length, 'blocked: ' + propBlocks.map(b => `${b.problem}:${b.slot}`).join(', '));
         }
         check(new Set(input.images).size===input.images.length && input.images.every(id=>plan.items.some(i=>i.sha256===id)),'asset_scope');
-        const stageDir=directory(root,'staging');
-        const outcomes:{id:string;sha256:string;uploaded:boolean}[]=[];
-        // Upload one picture at a time in the project. Two editors sending the same sheet would leave a duplicate tile.
+        const outcomes:Awaited<ReturnType<typeof syncAsset>>[]=[];
         for (const item of plan.items.filter(i=>input.images.includes(i.sha256))) await holding(root,'assets',async()=>{
           check(!fs.existsSync(stop),'stopped');
-          const known=read().assets[item.sha256];
-          const local=files.locate(item.path,files.channel);
-          const bytes=fs.readFileSync(local);
-          check(sha(bytes)===item.sha256,'image_changed');
-          const target=path.join(stageDir,item.name);
-          if(!fs.existsSync(target))fs.writeFileSync(target,bytes,{flag:'wx',mode:0o600});
-          check(fs.lstatSync(target).isFile() && sha(fs.readFileSync(target))===item.sha256,'staging_changed');
-          try {
-            const motion=item.uses.some(u=>u.role==='motion');
-            const media=await inspectMedia(target,motion?'Flow motion':'Flow image',true);
-            const [picture]=media.streams;
-            if (motion) {
-              const video=completeVideo(media,'Flow motion');
-              check(media.streams.length===1 && video.codec_name==='h264' && !input.sheets &&
-                Math.abs(Number(video.duration)-input.seconds)<0.05 && Math.abs(Number(media.format.duration)-input.seconds)<0.05,
-                'motion_invalid');
-            } else check(media.streams.length===1 && picture?.codec_type==='video' && picture.width && picture.height &&
-              ['mjpeg','png','webp'].includes(picture.codec_name) && Number(picture.nb_read_frames)===1,'image_invalid');
-            const {items}=z.object({items:z.array(z.object({id:uuid,sha256:z.literal(item.sha256),uploaded:z.boolean()})).length(1)})
-              .parse(await call('sync',{rights:true,...(!input.sheets && (plan as Plan).evidenceGuard ? {evidenceGuard:(plan as Plan).evidenceGuard} : {}),items:[{name:item.name,id:known,sha256:item.sha256,file:target,pair:input.pair?.[item.sha256]}]},plan.manifest));
-            const paired=input.pair?.[item.sha256];
-            await ledger((now,save)=>{
-              bound(now);
-              check((!known || items[0].id===known) && (!paired || items[0].id===paired) &&
-                !Object.entries(now.assets).some(([digest,id])=>digest!==item.sha256 && id===items[0].id),'remote_media_changed');
-              if (motion) (now.motionSeconds??={})[item.sha256]=input.seconds;
-              now.assets[item.sha256]=items[0].id;save();
-            });
-            outcomes.push(items[0]);
-          } finally {fs.rmSync(target,{force:true});}
+          const motion=item.uses.some(u=>u.role==='motion');
+          const synced=await syncAsset(root,call,plan.manifest,item,files.locate(item.path,files.channel),
+            read().assets[item.sha256],input.pair?.[item.sha256],motion,input.sheets?undefined:input.seconds,
+            input.sheets?undefined:(plan as Plan).evidenceGuard);
+          await ledger((now,save)=>{
+            bound(now);
+            rememberAsset(now,synced);
+            if (motion) (now.motionSeconds??={})[item.sha256]=input.seconds;
+            save();
+          });
+          outcomes.push(synced);
         });
         return {items:outcomes};
       }

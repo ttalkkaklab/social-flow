@@ -4,7 +4,7 @@ import {createHash,randomUUID} from 'node:crypto';
 import {mkdtempSync,rmSync,writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import { verifyCast, drive, editorBoundary, insertedTile, sharedCandidates } from '../../skills/generate-cut-videos/references/flow-live.mjs';
+import { verifyCast, drive, imageResult, editorBoundary, insertedTile, sharedCandidates } from '../../skills/generate-cut-videos/references/flow-live.mjs';
 
 function handoff(dir,job) {
   const prepared={...job,stop:join(dir,'STOP'),manifest:'b'.repeat(64),handoff:randomUUID(),handoffExpires:Date.now()+60000};
@@ -15,7 +15,7 @@ function handoff(dir,job) {
 test('the editor consumes one prepared manifest and refuses direct, changed and replayed requests before opening Flow',async t=>{
   const dir=mkdtempSync(join(tmpdir(),'flow-handoff-'));
   t.after(()=>rmSync(dir,{recursive:true,force:true}));
-  for(const action of ['sync','draft','generate']){
+  for(const action of ['sync','draft','generate','image']){
     const job={action,items:[{sha256:'c'.repeat(64)}],prompt:'Keep the original angle.'};
     await assert.rejects(drive(null,job),/flow_handoff_required/);
     for(const change of [{manifest:'f'.repeat(64)},{items:[]},{prompt:'Change the angle.'}]){
@@ -24,6 +24,41 @@ test('the editor consumes one prepared manifest and refuses direct, changed and 
       await assert.rejects(drive(null,original),/flow_handoff_required/);
     }
   }
+});
+
+test('a Flow image follows its own pending tile across reordering and rejects competing prompts',async t=>{
+  const tile=(innerText,id)=>({innerText,isConnected:true,id,
+    querySelector(q){
+      if(q==='flow-pending-tile')return !this.id;
+      if(q.startsWith('flow-image-tile') && this.id)return {dataset:{mediaId:this.id}};
+    }});
+  const prompt='A blue boat', own=tile(prompt), other=tile(prompt+' at dusk');
+  let rows=[own,other],notify;
+  const document={body:{},querySelectorAll:()=>rows};
+  class MutationObserver {
+    constructor(fn){notify=fn;}
+    observe(){}
+    disconnect(){}
+  }
+  for(const [name,value] of Object.entries({document,MutationObserver})) {
+    const prev=Object.getOwnPropertyDescriptor(globalThis,name);
+    t.after(()=>prev?Object.defineProperty(globalThis,name,prev):delete globalThis[name]);
+    Object.defineProperty(globalThis,name,{value,configurable:true});
+  }
+  const waiting=imageResult(prompt);
+  rows.reverse();
+  other.id=randomUUID();
+  notify();
+  own.id=randomUUID();
+  notify();
+  assert.equal(await waiting,own.id);
+  rows=[tile(prompt),tile(prompt)];
+  assert.equal(await imageResult(prompt),null);
+  rows=[tile(prompt)];
+  const detached=imageResult(prompt);
+  rows[0].isConnected=false;
+  notify();
+  assert.equal(await detached,null);
 });
 
 test('observation can see progress without a video ID but never guesses between results or across a changed gallery',async()=>{
@@ -200,6 +235,18 @@ test('conditional activation rejects stale text, changed price and lost focus be
   focused=true;tiles=[{ariaLabel:'extra',querySelector:()=>null}]; // a neighbour's new tile changes nothing here
   assert.equal(editorBoundary({...guard,revision:null}),guard.revision);
   tiles=[];
+  const get=doc.querySelector;
+  let quote='0 크레딧';
+  doc.querySelector=q=>q.includes('g1_ai_credit_menu')?{innerText:quote}:q.includes('비율: 16:9')?{}:get(q);
+  const image={...guard,imageAspect:'16:9',imagePrompt:text,credits:0,revision:null};
+  assert.equal(editorBoundary(image),false); // conflicting visible price
+  doc.body.innerText='';
+  assert.equal(typeof editorBoundary(image),'string');
+  assert.equal(editorBoundary({...image,imageAspect:'9:16'}),false);
+  quote='1 크레딧';
+  assert.equal(editorBoundary(image),false);
+  doc.querySelector=get;
+  doc.body.innerText='생성 시 42 크레딧';
   tags=[{innerText:'Reviewed',classList:{contains:()=>false},dataset:{entityId:'other',mentionId:'other',referenceType:'entity'}}];
   assert.equal(editorBoundary(guard),false);
   assert.equal(clicks,0);

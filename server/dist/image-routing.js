@@ -389,7 +389,9 @@ export function imagePlanSummary(plan) {
     const { args, sourceArgs: _source, flow: _flow, pendingShot: _pending, ...summary } = plan;
     const researchImages = plan.research?.flatMap(item => item.pictures.map(picture => picture.file));
     const handoff = plan.flow ? { prompt: args.prompt, ...(researchImages?.length ? { researchImages } : {}), referenceImages: [args.imagePath, ...(args.refImagePaths ?? [])].filter(Boolean),
-        savePath: plan.outputFile, ...plan.flow } : plan.execution === 'host_handoff' && plan.research?.length ? {
+        savePath: plan.outputFile, ...plan.flow,
+        ...('download' in plan.flow && plan.flow.download === 'original' && plan.flow.aspectRatio && !plan.flow.limitation
+            ? { batch: { tool: 'flow_session', action: 'image_batch', parallelism: 4, entry: { directory: plan.directory, planId: plan.id } } } : {}), } : plan.execution === 'host_handoff' && plan.research?.length ? {
         prompt: args.prompt, researchImages: plan.research.flatMap(item => item.pictures.map(picture => picture.file)),
     } : undefined;
     const requestedSize = args.imageSize ?? args.size ?? (args.width && args.height ? args.width + 'x' + args.height : undefined);

@@ -13,6 +13,8 @@ import * as fs from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {pcmToWav} from '../dist/media-utils.js';
+import {setupProject} from './workflow-fixture.mjs';
+import {planImage} from '../dist/image-routing.js';
 import {flowSession} from '../dist/flow-session.js';
 import {drive as liveDriver} from '../../skills/generate-cut-videos/references/flow-live.mjs';
 import {cameraReviewPacket,recordSceneCameraReview} from '../dist/scene-camera-review.js';
@@ -1156,7 +1158,7 @@ test('two editors at the same browser step both keep their ledger rows and share
   assert.deepEqual(Object.values(jobs).map(j=>j.phase).sort(),['draft','processing']);
 });
 
-async function threeShotBatch(t) {
+async function threeShotBatch(t,fourth=false) {
   const {episode,call,drive,board,shot,writeOnly,review,options}=await fixture(t);
   const blue={prompt:'Hold still in blue light. No voices. Lapping water.'},cut={kind:'setup_cut',reason:'Read the water from another side.',keepCutReason:'The new side hides the first boat.'};
   const later=(id,beatKey,changes)=>{
@@ -1167,18 +1169,122 @@ async function threeShotBatch(t) {
     return withMomentGuides(next);
   };
   board.SCENES.push(later('s0002','shore',{videoDirection:blue}),later('s0003','bay'));
+  if(fourth)board.SCENES.push(later('s0004','pier'));
   for(const card of board.SCENES)card.shot.directedFor=card.shot.intentKey=intentKey(card,board.STRUCTURE.scenes[0]);
   writeOnly();
   review();
   const entries=[];
-  for(const part of ['s0001','s0002','s0003']) {
+  for(const {id:part} of board.SCENES) {
     const plan=await call('diff',{...scope,part});
     assert.deepEqual(plan.blockers,[]);
     entries.push({...scope,part,requestId:'flow-'+part,manifest:plan.manifest,maxCredits:12});
   }
-  const batch={episode,action:'batch',spaceId,parallelSpaceIds:[spaceId+1],entries,rights:true,confirmDirect:true,confirmCharge:true,maxTotalCredits:36};
+  const batch={episode,action:'batch',spaceId,parallelSpaceIds:[spaceId+1],entries,rights:true,confirmDirect:true,confirmCharge:true,maxTotalCredits:12*entries.length};
   return {batch,call,drive,options,board,shot,writeOnly};
 }
+
+test('Flow opens four editors by default and observes each video in its original space after restart',async t=>{
+  const {batch,drive,options}=await threeShotBatch(t,true);
+  delete batch.parallelSpaceIds;
+  let opened=0,clicks=0;
+  const homes=new Set();
+  const editor=async(space,profile,job)=>{
+    if(job.action==='openEditor')return {spaceId:spaceId+(++opened)};
+    options.space=space;
+    if(job.action==='generate') {clicks++;homes.add(space);}
+    return drive(space,profile,job);
+  };
+  const result=await flowSession({...batch,continueIndependent:true},editor);
+  assert.equal(opened,3);
+  assert.equal(clicks,4);
+  assert.equal(homes.size,4);
+  assert.deepEqual(result.pending.map(j=>j.spaceId).sort(),[...homes].sort());
+  const seen=[];
+  const next=await flowSession({...batch,continueIndependent:true},(space,profile,job)=>{
+    assert.equal(job.action,'observe');
+    seen.push(space);
+    return {state:'processing'};
+  });
+  assert.deepEqual(seen.sort(),[...homes].sort());
+  assert.deepEqual(result.pending,next.pending);
+  assert.deepEqual(next.editorSpaceIds,result.editorSpaceIds);
+});
+
+test('independent Flow image plans fill four editors, reuse them and never resend an uncertain click',async t=>{
+  const {episode,board,dir,writeOnly}=await fixture(t);
+  const image={engine:'gemini-image',model:'gemini-nano-banana-3',imageSize:'2K'};
+  setupProject(join(episode,'../..'),{image});
+  fs.unlinkSync(join(episode,'.work/model-settings.json'));
+  board.PRODUCTION={modelSettings:{models:{image}}};
+  writeOnly();
+  const directory=fs.realpathSync(join(episode,'../..'));
+  const plans=Array.from({length:5},(_,i)=>planImage({directory,requestId:'still-'+i,
+    assetId:'prop-'+i,operation:'edit',args:{prompt:'A blue boat '+i,aspectRatio:'1:1',imagePath:join(dir,'boat.png')}}));
+  const batch={episode,spaceId,action:'image_batch',confirmDirect:true,rights:true,maxCredits:0,
+    imageEntries:plans.map(p=>({directory,planId:p.id}))};
+  const fail=()=>assert.fail('unexpected dispatch');
+  await assert.rejects(flowSession({...batch,parallelism:5},fail));
+  await assert.rejects(flowSession({...batch,maxCredits:1},fail));
+  await assert.rejects(flowSession({...batch,imageEntries:[batch.imageEntries[0],batch.imageEntries[0]]},fail),/duplicate_batch/);
+  const original=join(dir,'original.png');
+  execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color=s=2048x2048','-frames:v','1','-threads','1',original]);
+  const ref=randomUUID(),results=new Map(),entered=[];
+  let opened=0,release;
+  const ready=new Promise(resolve=>{release=resolve;});
+  const editor=async(space,profile,job)=>{
+    assert.equal(profile,'Test');
+    if(job.action==='openEditor')return {spaceId:spaceId+(++opened)};
+    if(job.action==='sync')return {items:[{id:ref,sha256:job.items[0].sha256,uploaded:!job.items[0].id}]};
+    if(job.action==='image'){
+      assert.equal(job.items[0].id,ref);
+      assert.equal(job.model,'Nano Banana 3');
+      assert.equal(job.tier,'2K');
+      entered.push(space);
+      if(entered.length===4)release();
+      await ready;
+      if(entered.length===5)throw Error('flow_ego_unconfirmed');
+      const id=randomUUID();
+      results.set(id,space);
+      return {state:'candidate',id};
+    }
+    assert.equal(job.action,'imageDownload');
+    assert.equal(results.get(job.id),space);
+    fs.copyFileSync(original,job.file);
+    return {id:job.id};
+  };
+  const result=await flowSession(batch,editor);
+  assert.equal(opened,3);
+  assert.equal(new Set(entered.slice(0,4)).size,4);
+  assert.equal(entered.length,5);
+  assert.equal(result.images.filter(j=>j.phase==='completed').length,4);
+  const lost=result.images.find(j=>j.error);
+  assert.equal(lost.error,'flow_ego_unconfirmed');
+  assert.equal(lost.phase,'dispatching');
+  const checkpoint=await flowSession({episode,action:'checkpoint'},fail);
+  assert.deepEqual(checkpoint.pendingImages.map(i=>i.requestId),[lost.requestId]);
+  const replay=await flowSession(batch,fail);
+  assert.deepEqual(replay.images.map(i=>i.phase),result.images.map(i=>i.phase));
+  const extra=planImage({directory,assetId:'poster',requestId:'poster-v1',operation:'text',
+    args:{prompt:'A poster',aspectRatio:'1:1'}});
+  const single={...batch,spaceId:33,imageEntries:[{planId:extra.id,directory}]};
+  const candidate=randomUUID();
+  const interrupted=await flowSession(single,async(space,profile,job)=>{
+    if(job.action==='image')return {state:'candidate',id:candidate};
+    assert.equal(job.action,'imageDownload');
+    fs.copyFileSync(join(dir,'boat.png'),job.file);
+    return {id:candidate};
+  });
+  assert.equal(interrupted.images[0].phase,'candidate');
+  assert.match(interrupted.images[0].error,/image_resolution_mismatch/);
+  assert.ok(!fs.existsSync(extra.outputFile));
+  const retry=await flowSession(single,async(space,profile,job)=>{
+    assert.equal(job.action,'imageDownload');
+    assert.equal(job.id,candidate);
+    throw Error('offline');
+  });
+  assert.equal(retry.images[0].error,'offline');
+  assert.deepEqual(replay.images[0].usedReferenceImages,[join(dir,'boat.png')]);
+});
 
 test('a batch renders in two editors at once, uploads one picture at a time and keeps each request in its own editor',async t=>{
   const {batch,call,drive,options}=await threeShotBatch(t);
@@ -1210,6 +1316,7 @@ test('a batch renders in two editors at once, uploads one picture at a time and 
 test('independent batches isolate shot blockers and stop on a changed quote without retrying a charge',async t=>{
   const {batch,call,drive}=await threeShotBatch(t);
   delete batch.parallelSpaceIds;
+  batch.parallelism=1; // Pin the serial stop-before-next-click case.
   const first=batch.entries[0], short=await call('diff',{...scope,seconds:3});
   Object.assign(first,{seconds:3,manifest:short.manifest});
   await assert.rejects(flowSession(batch,drive),/batch_manifest/);
