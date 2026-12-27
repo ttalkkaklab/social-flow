@@ -208,8 +208,8 @@ test('openDelivery pairs distinct writer notes, opposite board directions, blank
   };
   const result = openDelivery(beats, board);
   assert.equal(result.noted, 3);
-  // Blank-only tags do not satisfy delivery in either `open` or `boardDirection`.
-  assert.equal(result.open.length, 1);
+  // Vocal detail and tags still appear in pairs, but neither supplies a direction.
+  assert.deepEqual(result.open.map(issue=>issue.shot), ['s0002','s0003']);
   assert.equal(result.open[0].line, 'l2');
   assert.deepEqual(result.pairs[0], {
     beat:1, event:1, key:'d1', speaker:'dad',
@@ -240,7 +240,7 @@ test('openDelivery exposes missing acting on split lines and preserves unmatched
   };
   const result = openDelivery(beats, board);
   assert.equal(result.noted, 1);
-  assert.deepEqual(result.open, []);
+  assert.deepEqual(result.open, [{shot:'s0002',line:'l2',key:'d1',speaker:'dad',note:'Steady, hiding worry.'}]);
   assert.deepEqual(result.pairs, [
     {
       beat:1, event:1, key:'d1', speaker:'dad',
@@ -270,7 +270,7 @@ test('readScenarioContinuity forwards repeated delivery pairs end-to-end', () =>
   const board = {
     SCENES:[
       {id:'s0001',type:'points',scene:1,narration:[{id:'l1',speaker:'dad',delivery:'on_screen',tts:'Eat before you go.'}]},
-      {id:'s0002',type:'points',scene:1,narration:[{id:'l2',speaker:'dad',delivery:'on_screen',tts:'Eat before you go.',acting:{vocal:'Warm, gentle.'}}]},
+      {id:'s0002',type:'points',scene:1,narration:[{id:'l2',speaker:'dad',delivery:'on_screen',tts:'Eat before you go.',acting:{direction:'Warm, gentle.'}}]},
     ],
   };
   const expected = openDelivery(beats, board);

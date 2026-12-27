@@ -327,7 +327,7 @@ independent actions. Unknown action durations are valid draft findings; older un
 timing retains its compatibility path and an explicit warning, not a fabricated duration. Keep each speaker’s lines and audio
 receipts separate. The speech composer joins one speaker’s takes per shot in performance order. Reconcile performance group references when splitting at a change of speaker.
 
-Translate the dramatic situation into optional per-line `acting` before production:
+Write an English `acting.direction` for each line. Optional fields include
 `context`, `intent`, `emotion`, `vocal`, `visual`, `leadInSeconds` and `tailOutSeconds`.
 Choose the line boundary by speech purpose as well as emotion. One calm speaker can identify
 themselves, listen, then question an offer. Preserve these as separate speech groups with

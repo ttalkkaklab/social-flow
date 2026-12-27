@@ -258,7 +258,7 @@ export function composeHiggsfieldScene(episode, board, cards, direction, options
             speaker, name: speakers.get(speaker)?.name || String(actors.find(person => person.id === speaker)?.name || speaker),
         }));
         assertSceneDialogue(symbolic(prompt), timeline.shots.flatMap((shot, i) => (shot.dialogue ?? []).map(t => ({
-            speaker: t.speaker, tts: t.text, delivery: t.delivery, shotNumber: cards.length > 1 ? i + 1 : undefined,
+            speaker: t.speaker, tts: t.text, delivery: t.delivery, inlineCue: t.direction, shotNumber: cards.length > 1 ? i + 1 : undefined,
         }))), promptCast, composedTemplate, turns.length > 0, false, true);
         // The provider receives generic media IDs. Keep the board's owner and purpose for every role.
         const authoredLines = new Set(resolved.prompt.split('\n').map(line => line.trim()));

@@ -241,7 +241,7 @@ const VIDEO_PROP_TEXT_POLICY = 'No subtitles, captions, dialogue text, logos or 
 // Shared temporal instructions; native MSR dialogue is mapped to image/audio slots later.
 // A video model reads every sentence, so a beat says each thing once (2026-11-21: on mochi_bo the
 // line's context and visual repeated its action beat word for word, and 71% of compiled prompts
-// ran past the 2,000 characters the GenAI image lane takes). brief leaves the acting fields out.
+// ran past the 2,000 characters the GenAI image lane takes). Brief beats keep the delivery of any line voiced here.
 function performanceBeats(performance, mode, includeDialogue = true, { brief = false } = {}) {
   const {actingFields, actingPauses} = require('../storyboard/references/scene-direction.js');
   const dialogue = performance.filter(line => line.kind !== 'action' && line.delivery !== 'voiceover').map(line => line.text).filter(text => typeof text === 'string' && text.length);
@@ -274,7 +274,9 @@ function performanceBeats(performance, mode, includeDialogue = true, { brief = f
       : 'Keep the speaking face outside the authored crop; retain any planned hands or body detail. All visible mouths stay closed during this interval; show the planned reaction, detail or action without adding a portrait.';
     // Voice direction reaches the model only when the model voices the line; text an action beat
     // or an earlier field already says is not said again.
-    const fields = brief ? [] : actingFields(acting, mode === 'native', new Set(said), visualDirection);
+    const fields = brief
+      ? includeDialogue && mode === 'native' ? actingFields({direction:acting.direction}, true, new Set(), visualDirection) : []
+      : actingFields(acting, mode === 'native', new Set(said), visualDirection);
     const timing = line.speechStartSeconds == null || line.speechEndSeconds == null
       ? (mode === 'native' ? 'The model paces this line within the shot.' : '')
       : `Speech interval ${line.speechStartSeconds}–${line.speechEndSeconds} seconds.`;

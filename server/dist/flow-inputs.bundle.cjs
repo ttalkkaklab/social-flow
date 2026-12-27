@@ -472,7 +472,7 @@ var import_node_fs4 = require("node:fs");
 var import_node_module4 = require("node:module");
 var import_node_path5 = __toESM(require("node:path"), 1);
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/zod/v3/external.js
+// node_modules/zod/v3/external.js
 var external_exports = {};
 __export(external_exports, {
   BRAND: () => BRAND,
@@ -584,7 +584,7 @@ __export(external_exports, {
   void: () => voidType
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/zod/v3/helpers/util.js
+// node_modules/zod/v3/helpers/util.js
 var util;
 (function(util2) {
   util2.assertEqual = (_) => {
@@ -718,7 +718,7 @@ var getParsedType = (data) => {
   }
 };
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/zod/v3/ZodError.js
+// node_modules/zod/v3/ZodError.js
 var ZodIssueCode = util.arrayToEnum([
   "invalid_type",
   "invalid_literal",
@@ -836,7 +836,7 @@ ZodError.create = (issues) => {
   return error;
 };
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/zod/v3/locales/en.js
+// node_modules/zod/v3/locales/en.js
 var errorMap = (issue, _ctx) => {
   let message;
   switch (issue.code) {
@@ -939,7 +939,7 @@ var errorMap = (issue, _ctx) => {
 };
 var en_default = errorMap;
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/zod/v3/errors.js
+// node_modules/zod/v3/errors.js
 var overrideErrorMap = en_default;
 function setErrorMap(map) {
   overrideErrorMap = map;
@@ -948,7 +948,7 @@ function getErrorMap() {
   return overrideErrorMap;
 }
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/zod/v3/helpers/parseUtil.js
+// node_modules/zod/v3/helpers/parseUtil.js
 var makeIssue = (params) => {
   const { data, path: path4, errorMaps, issueData } = params;
   const fullPath = [...path4, ...issueData.path || []];
@@ -1058,14 +1058,14 @@ var isDirty = (x) => x.status === "dirty";
 var isValid = (x) => x.status === "valid";
 var isAsync = (x) => typeof Promise !== "undefined" && x instanceof Promise;
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/zod/v3/helpers/errorUtil.js
+// node_modules/zod/v3/helpers/errorUtil.js
 var errorUtil;
 (function(errorUtil2) {
   errorUtil2.errToObj = (message) => typeof message === "string" ? { message } : message || {};
   errorUtil2.toString = (message) => typeof message === "string" ? message : message?.message;
 })(errorUtil || (errorUtil = {}));
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/zod/v3/types.js
+// node_modules/zod/v3/types.js
 var ParseInputLazyPath = class {
   constructor(parent, value, path4, key) {
     this._cachedPath = [];
@@ -5561,69 +5561,6 @@ var nodeModule2 = __toESM(require("node:module"), 1);
 
 // src/video-prompt.ts
 var import_node_module9 = require("node:module");
-var load6 = (0, import_node_module9.createRequire)(__flowInputsUrl);
-var text = (value) => typeof value === "string" ? value.trim() : "";
-var sentence = (value) => {
-  const s = value.trim(), capped = s.charAt(0).toUpperCase() + s.slice(1);
-  return !s ? "" : /[.!?]["'”’)]+$/.test(capped) ? capped : capped.replace(/[.!?]*$/, "") + ".";
-};
-var heldMove = /^(?:static|fixed|locked(?:[- ]off)?)(?: (?:camera|frame|shot))?[.!]?$/i;
-var microMoves = {
-  "dolly in": ["pushes in", "toward", ""],
-  "dolly out": ["pulls back", "from", ""],
-  "truck parallel to the subject": ["trucks sideways", "alongside", ""],
-  handheld: ["moves handheld", "with", ", with only subtle breathing"]
-};
-function cameraLanding(camera) {
-  const end = [text(camera.end), text(camera.landing)].filter(Boolean).join(" ");
-  if (text(camera.end) || text(camera.amplitude) !== "micro") return end;
-  const target = text(camera.target) || "the subject", scale = Number(camera.scale);
-  const percent = Number.isFinite(scale) ? Math.round(Math.abs(scale - 1) * 100) : 0;
-  const framing = percent ? "the same framing with " + target + " about " + percent + "% " + (scale > 1 ? "larger" : "smaller") : "the same framing on " + target;
-  return [framing, end].filter(Boolean).join(". ");
-}
-function cameraMoveWords(camera) {
-  const movement = text(camera.movement), speed = text(camera.speed), target = text(camera.target);
-  if (!movement) return "";
-  const cue = text(camera.cue);
-  if (cue) return sentence("Camera cue: " + cue) + " " + cameraMoveWords({ ...camera, cue: void 0 });
-  if (heldMove.test(movement)) return "The camera holds a static frame.";
-  const micro = text(camera.amplitude) === "micro" && microMoves[movement.toLowerCase()];
-  if (micro) {
-    const wording = text(camera.wording);
-    const size = wording === "h3" ? " with small amplitude at slow speed" : wording === "seedance25" ? " slightly" : "";
-    return sentence("The camera " + micro[0] + size + " " + micro[1] + " " + (target || "the subject") + micro[2]);
-  }
-  const catalogue = load6("../../skills/storyboard/references/film-techniques.js");
-  const name = movement.toLowerCase().replace(/-/g, " ");
-  const simpleMoves = { pan: "pans", tilt: "tilts", tracking: "tracks" };
-  const entry = catalogue.entries.find((entry2) => entry2.fields.movement?.replace(/-/g, " ") === name);
-  const dollyZoom = name === "dolly zoom in" ? "moves forward while zooming out, keeping {target} the same size as the background recedes" : name === "dolly zoom out" ? "moves back while zooming in, keeping {target} the same size as the background draws closer" : "";
-  const move = dollyZoom || text(camera.path) && entry?.pathPrompt || entry?.prompt;
-  const pace = { slow: "slowly", steady: "steadily", fast: "quickly" }[speed];
-  const extent = text(camera.amplitude);
-  const range = ["small", "medium", "large"].includes(extent) ? " with " + extent + " amplitude" : "";
-  const purpose = text(camera.purpose);
-  const legacyPath = !target && !camera.path && ["pan", "tracking"].includes(name) && !nonEnglishOutsideQuotes(purpose) && /^follow [^.!?;]+? (?:across|along|past|through|to) [^.!?;]+[.!]?$/i.test(purpose) ? purpose : "";
-  const targetIsAction = /[;.!?]\s|^(?:after|when|once|follow|track|pan|tilt|dolly|orbit|keep|start|end)\b/i.test(target);
-  const subject2 = targetIsAction ? "" : target;
-  const verb = move?.replace("{target}", () => subject2 || "the subject") || simpleMoves[name];
-  const direction = verb ? "The camera " + (pace ? pace + " " : "") + verb + (speed && !pace ? " at a " + speed + " pace" : "") : "Camera: " + [speed, movement].filter(Boolean).join(" ");
-  const otherTarget = target && !targetIsAction && !move?.includes("{target}") ? "Camera target: " + target : "";
-  return [...new Set([direction + range, targetIsAction ? target : otherTarget, text(camera.path) || legacyPath].filter(Boolean).map(sentence))].join(" ");
-}
-var routeFillers = new Set("the a an this that his her its their our and or all between both each same one camera subject left right forward backward alongside beside parallel slowly fast steady close low high angle frame final opening end position height level point side screen keeping once until stop stopping visible at eye named then steadily foreground background out of view".split(" "));
-var directions = () => load6("../../skills/storyboard/references/scene-direction.js");
-function resolvedDirection(scene, cards) {
-  return directions().resolve(scene, cards);
-}
-function attributeWords(key, row, camera = {}) {
-  if (key === "soundPerspective") return row.value === "near" ? "Sound perspective: close to the subject." : "Sound perspective: hear the whole room.";
-  if (key === "camera" && row.route) return cameraMoveWords({ ...row.route, movement: row.value, wording: row.wording }) + " " + sentence("Final composition: " + cameraLanding(row.route));
-  if (key === "cameraPolicy") return sentence(row.value);
-  if (key === "camera") return row.id || row.source === "shot" ? cameraMoveWords({ ...row.source === "shot" ? camera : {}, speed: row.speed, movement: row.source === "shot" ? row.value : directions().movement(row.id) }) : row.value;
-  return nonEnglishOutsideQuotes(row.value) ? "" : sentence(directions().labels[key][1] + ": " + row.value);
-}
 
 // src/scene-edit-grammar.ts
 var material = "(?:brass|metal|glass|wooden|paper|stone|silver|gold|red|blue|green|black|white|brown|small|large|open|closed|left|right|front|back|wet|empty)";
@@ -5725,6 +5662,85 @@ var minuteSecondCode = String.raw`0\d?:[0-5]\d(?:\.\d+)?`;
 var bracketedCode = String.raw`\[\s*${minuteSecondCode}(?:\s*[-–—]\s*${minuteSecondCode})?\s*\]`;
 var shotTimeOffset = String.raw`(?:${shotSecondRange}|${shotSeconds}|${bracketedCode}|${minuteSecondCode}\b|(?:the )?${timeValue}[- ]second mark\b|frame \d+\b)`;
 var shotClock = new RegExp(String.raw`\b(?:at|by|for|over|within|after|from)\s+(?:about\s+)?${shotTimeOffset}(?:\s+into (?:this|the) (?:shot|scene|take))?|\[\s*${shotSecondRange}\s*\]|\b${shotSecondRange}|${bracketedCode}`, "gi");
+
+// src/speech-acting.ts
+var actingText = external_exports.string().trim().min(1).max(1e3);
+var actingSchema = external_exports.object({
+  context: actingText.optional(),
+  intent: actingText.optional(),
+  emotion: actingText.optional(),
+  vocal: actingText.optional(),
+  visual: actingText.optional(),
+  leadInSeconds: external_exports.number().finite().min(0).max(5).optional(),
+  tailOutSeconds: external_exports.number().finite().min(0).max(5).optional(),
+  direction: external_exports.string().trim().min(1).max(500).regex(/^[^<>\[\]|\r\n]+$/, "Use plain delivery direction, without tag markup").optional(),
+  tags: external_exports.array(external_exports.string().trim().min(1).max(60).regex(/^[A-Za-z][A-Za-z ,'-]*$/, "Use bare English vocal tag names")).max(6).optional()
+}).strict();
+
+// src/video-prompt.ts
+var load6 = (0, import_node_module9.createRequire)(__flowInputsUrl);
+var text = (value) => typeof value === "string" ? value.trim() : "";
+var sentence = (value) => {
+  const s = value.trim(), capped = s.charAt(0).toUpperCase() + s.slice(1);
+  return !s ? "" : /[.!?]["'”’)]+$/.test(capped) ? capped : capped.replace(/[.!?]*$/, "") + ".";
+};
+var heldMove = /^(?:static|fixed|locked(?:[- ]off)?)(?: (?:camera|frame|shot))?[.!]?$/i;
+var microMoves = {
+  "dolly in": ["pushes in", "toward", ""],
+  "dolly out": ["pulls back", "from", ""],
+  "truck parallel to the subject": ["trucks sideways", "alongside", ""],
+  handheld: ["moves handheld", "with", ", with only subtle breathing"]
+};
+function cameraLanding(camera) {
+  const end = [text(camera.end), text(camera.landing)].filter(Boolean).join(" ");
+  if (text(camera.end) || text(camera.amplitude) !== "micro") return end;
+  const target = text(camera.target) || "the subject", scale = Number(camera.scale);
+  const percent = Number.isFinite(scale) ? Math.round(Math.abs(scale - 1) * 100) : 0;
+  const framing = percent ? "the same framing with " + target + " about " + percent + "% " + (scale > 1 ? "larger" : "smaller") : "the same framing on " + target;
+  return [framing, end].filter(Boolean).join(". ");
+}
+function cameraMoveWords(camera) {
+  const movement = text(camera.movement), speed = text(camera.speed), target = text(camera.target);
+  if (!movement) return "";
+  const cue = text(camera.cue);
+  if (cue) return sentence("Camera cue: " + cue) + " " + cameraMoveWords({ ...camera, cue: void 0 });
+  if (heldMove.test(movement)) return "The camera holds a static frame.";
+  const micro = text(camera.amplitude) === "micro" && microMoves[movement.toLowerCase()];
+  if (micro) {
+    const wording = text(camera.wording);
+    const size = wording === "h3" ? " with small amplitude at slow speed" : wording === "seedance25" ? " slightly" : "";
+    return sentence("The camera " + micro[0] + size + " " + micro[1] + " " + (target || "the subject") + micro[2]);
+  }
+  const catalogue = load6("../../skills/storyboard/references/film-techniques.js");
+  const name = movement.toLowerCase().replace(/-/g, " ");
+  const simpleMoves = { pan: "pans", tilt: "tilts", tracking: "tracks" };
+  const entry = catalogue.entries.find((entry2) => entry2.fields.movement?.replace(/-/g, " ") === name);
+  const dollyZoom = name === "dolly zoom in" ? "moves forward while zooming out, keeping {target} the same size as the background recedes" : name === "dolly zoom out" ? "moves back while zooming in, keeping {target} the same size as the background draws closer" : "";
+  const move = dollyZoom || text(camera.path) && entry?.pathPrompt || entry?.prompt;
+  const pace = { slow: "slowly", steady: "steadily", fast: "quickly" }[speed];
+  const extent = text(camera.amplitude);
+  const range = ["small", "medium", "large"].includes(extent) ? " with " + extent + " amplitude" : "";
+  const purpose = text(camera.purpose);
+  const legacyPath = !target && !camera.path && ["pan", "tracking"].includes(name) && !nonEnglishOutsideQuotes(purpose) && /^follow [^.!?;]+? (?:across|along|past|through|to) [^.!?;]+[.!]?$/i.test(purpose) ? purpose : "";
+  const targetIsAction = /[;.!?]\s|^(?:after|when|once|follow|track|pan|tilt|dolly|orbit|keep|start|end)\b/i.test(target);
+  const subject2 = targetIsAction ? "" : target;
+  const verb = move?.replace("{target}", () => subject2 || "the subject") || simpleMoves[name];
+  const direction = verb ? "The camera " + (pace ? pace + " " : "") + verb + (speed && !pace ? " at a " + speed + " pace" : "") : "Camera: " + [speed, movement].filter(Boolean).join(" ");
+  const otherTarget = target && !targetIsAction && !move?.includes("{target}") ? "Camera target: " + target : "";
+  return [...new Set([direction + range, targetIsAction ? target : otherTarget, text(camera.path) || legacyPath].filter(Boolean).map(sentence))].join(" ");
+}
+var routeFillers = new Set("the a an this that his her its their our and or all between both each same one camera subject left right forward backward alongside beside parallel slowly fast steady close low high angle frame final opening end position height level point side screen keeping once until stop stopping visible at eye named then steadily foreground background out of view".split(" "));
+var directions = () => load6("../../skills/storyboard/references/scene-direction.js");
+function resolvedDirection(scene, cards) {
+  return directions().resolve(scene, cards);
+}
+function attributeWords(key, row, camera = {}) {
+  if (key === "soundPerspective") return row.value === "near" ? "Sound perspective: close to the subject." : "Sound perspective: hear the whole room.";
+  if (key === "camera" && row.route) return cameraMoveWords({ ...row.route, movement: row.value, wording: row.wording }) + " " + sentence("Final composition: " + cameraLanding(row.route));
+  if (key === "cameraPolicy") return sentence(row.value);
+  if (key === "camera") return row.id || row.source === "shot" ? cameraMoveWords({ ...row.source === "shot" ? camera : {}, speed: row.speed, movement: row.source === "shot" ? row.value : directions().movement(row.id) }) : row.value;
+  return nonEnglishOutsideQuotes(row.value) ? "" : sentence(directions().labels[key][1] + ": " + row.value);
+}
 
 // src/msr-opening.ts
 var import_node_module10 = require("node:module");

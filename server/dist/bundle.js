@@ -48,9 +48,9 @@ var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__ge
   mod
 ));
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/graceful-fs/polyfills.js
+// node_modules/graceful-fs/polyfills.js
 var require_polyfills = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/graceful-fs/polyfills.js"(exports, module) {
+  "node_modules/graceful-fs/polyfills.js"(exports, module) {
     var constants11 = __require("constants");
     var origCwd = process.cwd;
     var cwd = null;
@@ -336,9 +336,9 @@ var require_polyfills = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/graceful-fs/legacy-streams.js
+// node_modules/graceful-fs/legacy-streams.js
 var require_legacy_streams = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/graceful-fs/legacy-streams.js"(exports, module) {
+  "node_modules/graceful-fs/legacy-streams.js"(exports, module) {
     var Stream4 = __require("stream").Stream;
     module.exports = legacy;
     function legacy(fs39) {
@@ -432,9 +432,9 @@ var require_legacy_streams = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/graceful-fs/clone.js
+// node_modules/graceful-fs/clone.js
 var require_clone = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/graceful-fs/clone.js"(exports, module) {
+  "node_modules/graceful-fs/clone.js"(exports, module) {
     "use strict";
     module.exports = clone3;
     var getPrototypeOf = Object.getPrototypeOf || function(obj2) {
@@ -455,9 +455,9 @@ var require_clone = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/graceful-fs/graceful-fs.js
+// node_modules/graceful-fs/graceful-fs.js
 var require_graceful_fs = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/graceful-fs/graceful-fs.js"(exports, module) {
+  "node_modules/graceful-fs/graceful-fs.js"(exports, module) {
     var fs39 = __require("fs");
     var polyfills = require_polyfills();
     var legacy = require_legacy_streams();
@@ -825,9 +825,9 @@ var require_graceful_fs = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/proper-lockfile/node_modules/retry/lib/retry_operation.js
+// node_modules/proper-lockfile/node_modules/retry/lib/retry_operation.js
 var require_retry_operation = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/proper-lockfile/node_modules/retry/lib/retry_operation.js"(exports, module) {
+  "node_modules/proper-lockfile/node_modules/retry/lib/retry_operation.js"(exports, module) {
     function RetryOperation(timeouts, options) {
       if (typeof options === "boolean") {
         options = { forever: options };
@@ -956,9 +956,9 @@ var require_retry_operation = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/proper-lockfile/node_modules/retry/lib/retry.js
+// node_modules/proper-lockfile/node_modules/retry/lib/retry.js
 var require_retry = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/proper-lockfile/node_modules/retry/lib/retry.js"(exports) {
+  "node_modules/proper-lockfile/node_modules/retry/lib/retry.js"(exports) {
     var RetryOperation = require_retry_operation();
     exports.operation = function(options) {
       var timeouts = exports.timeouts(options);
@@ -1042,16 +1042,16 @@ var require_retry = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/proper-lockfile/node_modules/retry/index.js
+// node_modules/proper-lockfile/node_modules/retry/index.js
 var require_retry2 = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/proper-lockfile/node_modules/retry/index.js"(exports, module) {
+  "node_modules/proper-lockfile/node_modules/retry/index.js"(exports, module) {
     module.exports = require_retry();
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/signal-exit/signals.js
+// node_modules/signal-exit/signals.js
 var require_signals = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/signal-exit/signals.js"(exports, module) {
+  "node_modules/signal-exit/signals.js"(exports, module) {
     module.exports = [
       "SIGABRT",
       "SIGALRM",
@@ -1086,9 +1086,9 @@ var require_signals = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/signal-exit/index.js
+// node_modules/signal-exit/index.js
 var require_signal_exit = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/signal-exit/index.js"(exports, module) {
+  "node_modules/signal-exit/index.js"(exports, module) {
     var process3 = global.process;
     var processOk = function(process4) {
       return process4 && typeof process4 === "object" && typeof process4.removeListener === "function" && typeof process4.emit === "function" && typeof process4.reallyExit === "function" && typeof process4.listeners === "function" && typeof process4.kill === "function" && typeof process4.pid === "number" && typeof process4.on === "function";
@@ -1245,9 +1245,9 @@ var require_signal_exit = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/proper-lockfile/lib/mtime-precision.js
+// node_modules/proper-lockfile/lib/mtime-precision.js
 var require_mtime_precision = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/proper-lockfile/lib/mtime-precision.js"(exports, module) {
+  "node_modules/proper-lockfile/lib/mtime-precision.js"(exports, module) {
     "use strict";
     var cacheSymbol = /* @__PURE__ */ Symbol();
     function probe5(file3, fs39, callback) {
@@ -1287,9 +1287,9 @@ var require_mtime_precision = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/proper-lockfile/lib/lockfile.js
+// node_modules/proper-lockfile/lib/lockfile.js
 var require_lockfile = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/proper-lockfile/lib/lockfile.js"(exports, module) {
+  "node_modules/proper-lockfile/lib/lockfile.js"(exports, module) {
     "use strict";
     var path56 = __require("path");
     var fs39 = require_graceful_fs();
@@ -1524,9 +1524,9 @@ var require_lockfile = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/proper-lockfile/lib/adapter.js
+// node_modules/proper-lockfile/lib/adapter.js
 var require_adapter = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/proper-lockfile/lib/adapter.js"(exports, module) {
+  "node_modules/proper-lockfile/lib/adapter.js"(exports, module) {
     "use strict";
     var fs39 = require_graceful_fs();
     function createSyncFs(fs40) {
@@ -1589,9 +1589,9 @@ var require_adapter = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/proper-lockfile/index.js
+// node_modules/proper-lockfile/index.js
 var require_proper_lockfile = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/proper-lockfile/index.js"(exports, module) {
+  "node_modules/proper-lockfile/index.js"(exports, module) {
     "use strict";
     var lockfile3 = require_lockfile();
     var { toPromise, toSync, toSyncOptions } = require_adapter();
@@ -1625,10 +1625,10 @@ var require_proper_lockfile = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/zod/v3/helpers/util.js
+// node_modules/zod/v3/helpers/util.js
 var util, objectUtil, ZodParsedType, getParsedType;
 var init_util = __esm({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/zod/v3/helpers/util.js"() {
+  "node_modules/zod/v3/helpers/util.js"() {
     (function(util2) {
       util2.assertEqual = (_) => {
       };
@@ -1762,10 +1762,10 @@ var init_util = __esm({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/zod/v3/ZodError.js
+// node_modules/zod/v3/ZodError.js
 var ZodIssueCode, quotelessJson, ZodError;
 var init_ZodError = __esm({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/zod/v3/ZodError.js"() {
+  "node_modules/zod/v3/ZodError.js"() {
     init_util();
     ZodIssueCode = util.arrayToEnum([
       "invalid_type",
@@ -1886,10 +1886,10 @@ var init_ZodError = __esm({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/zod/v3/locales/en.js
+// node_modules/zod/v3/locales/en.js
 var errorMap, en_default;
 var init_en = __esm({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/zod/v3/locales/en.js"() {
+  "node_modules/zod/v3/locales/en.js"() {
     init_ZodError();
     init_util();
     errorMap = (issue2, _ctx) => {
@@ -1996,7 +1996,7 @@ var init_en = __esm({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/zod/v3/errors.js
+// node_modules/zod/v3/errors.js
 function setErrorMap(map) {
   overrideErrorMap = map;
 }
@@ -2005,13 +2005,13 @@ function getErrorMap() {
 }
 var overrideErrorMap;
 var init_errors = __esm({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/zod/v3/errors.js"() {
+  "node_modules/zod/v3/errors.js"() {
     init_en();
     overrideErrorMap = en_default;
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/zod/v3/helpers/parseUtil.js
+// node_modules/zod/v3/helpers/parseUtil.js
 function addIssueToContext(ctx, issueData) {
   const overrideMap = getErrorMap();
   const issue2 = makeIssue({
@@ -2033,7 +2033,7 @@ function addIssueToContext(ctx, issueData) {
 }
 var makeIssue, EMPTY_PATH, ParseStatus, INVALID, DIRTY, OK, isAborted, isDirty, isValid, isAsync;
 var init_parseUtil = __esm({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/zod/v3/helpers/parseUtil.js"() {
+  "node_modules/zod/v3/helpers/parseUtil.js"() {
     init_errors();
     init_en();
     makeIssue = (params) => {
@@ -2128,16 +2128,16 @@ var init_parseUtil = __esm({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/zod/v3/helpers/typeAliases.js
+// node_modules/zod/v3/helpers/typeAliases.js
 var init_typeAliases = __esm({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/zod/v3/helpers/typeAliases.js"() {
+  "node_modules/zod/v3/helpers/typeAliases.js"() {
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/zod/v3/helpers/errorUtil.js
+// node_modules/zod/v3/helpers/errorUtil.js
 var errorUtil;
 var init_errorUtil = __esm({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/zod/v3/helpers/errorUtil.js"() {
+  "node_modules/zod/v3/helpers/errorUtil.js"() {
     (function(errorUtil2) {
       errorUtil2.errToObj = (message) => typeof message === "string" ? { message } : message || {};
       errorUtil2.toString = (message) => typeof message === "string" ? message : message?.message;
@@ -2145,7 +2145,7 @@ var init_errorUtil = __esm({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/zod/v3/types.js
+// node_modules/zod/v3/types.js
 function processCreateParams(params) {
   if (!params)
     return {};
@@ -2339,7 +2339,7 @@ function custom(check3, _params = {}, fatal) {
 }
 var ParseInputLazyPath, handleResult, ZodType, cuidRegex, cuid2Regex, ulidRegex, uuidRegex, nanoidRegex, jwtRegex, durationRegex, emailRegex, _emojiRegex, emojiRegex, ipv4Regex, ipv4CidrRegex, ipv6Regex, ipv6CidrRegex, base64Regex, base64urlRegex, dateRegexSource, dateRegex, ZodString, ZodNumber, ZodBigInt, ZodBoolean, ZodDate, ZodSymbol, ZodUndefined, ZodNull, ZodAny, ZodUnknown, ZodNever, ZodVoid, ZodArray, ZodObject, ZodUnion, getDiscriminator, ZodDiscriminatedUnion, ZodIntersection, ZodTuple, ZodRecord, ZodMap, ZodSet, ZodFunction, ZodLazy, ZodLiteral, ZodEnum, ZodNativeEnum, ZodPromise, ZodEffects, ZodOptional, ZodNullable, ZodDefault, ZodCatch, ZodNaN, BRAND, ZodBranded, ZodPipeline, ZodReadonly, late, ZodFirstPartyTypeKind, instanceOfType, stringType, numberType, nanType, bigIntType, booleanType, dateType, symbolType, undefinedType, nullType, anyType, unknownType, neverType, voidType, arrayType, objectType, strictObjectType, unionType, discriminatedUnionType, intersectionType, tupleType, recordType, mapType, setType, functionType, lazyType, literalType, enumType, nativeEnumType, promiseType, effectsType, optionalType, nullableType, preprocessType, pipelineType, ostring, onumber, oboolean, coerce, NEVER;
 var init_types = __esm({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/zod/v3/types.js"() {
+  "node_modules/zod/v3/types.js"() {
     init_ZodError();
     init_errors();
     init_errorUtil();
@@ -5601,7 +5601,7 @@ var init_types = __esm({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/zod/v3/external.js
+// node_modules/zod/v3/external.js
 var external_exports = {};
 __export(external_exports, {
   BRAND: () => BRAND,
@@ -5713,7 +5713,7 @@ __export(external_exports, {
   void: () => voidType
 });
 var init_external = __esm({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/zod/v3/external.js"() {
+  "node_modules/zod/v3/external.js"() {
     init_errors();
     init_parseUtil();
     init_typeAliases();
@@ -5723,9 +5723,9 @@ var init_external = __esm({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/zod/index.js
+// node_modules/zod/index.js
 var init_zod = __esm({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/zod/index.js"() {
+  "node_modules/zod/index.js"() {
     init_external();
     init_external();
   }
@@ -7428,9 +7428,9 @@ var init_media_utils = __esm({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/retry/lib/retry_operation.js
+// node_modules/retry/lib/retry_operation.js
 var require_retry_operation2 = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/retry/lib/retry_operation.js"(exports, module) {
+  "node_modules/retry/lib/retry_operation.js"(exports, module) {
     function RetryOperation(timeouts, options) {
       if (typeof options === "boolean") {
         options = { forever: options };
@@ -7563,9 +7563,9 @@ var require_retry_operation2 = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/retry/lib/retry.js
+// node_modules/retry/lib/retry.js
 var require_retry3 = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/retry/lib/retry.js"(exports) {
+  "node_modules/retry/lib/retry.js"(exports) {
     var RetryOperation = require_retry_operation2();
     exports.operation = function(options) {
       var timeouts = exports.timeouts(options);
@@ -7649,16 +7649,16 @@ var require_retry3 = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/retry/index.js
+// node_modules/retry/index.js
 var require_retry4 = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/retry/index.js"(exports, module) {
+  "node_modules/retry/index.js"(exports, module) {
     module.exports = require_retry3();
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/p-retry/index.js
+// node_modules/p-retry/index.js
 var require_p_retry = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/p-retry/index.js"(exports, module) {
+  "node_modules/p-retry/index.js"(exports, module) {
     "use strict";
     var retry2 = require_retry4();
     var networkErrorMsgs = [
@@ -7735,9 +7735,9 @@ var require_p_retry = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/extend/index.js
+// node_modules/extend/index.js
 var require_extend = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/extend/index.js"(exports, module) {
+  "node_modules/extend/index.js"(exports, module) {
     "use strict";
     var hasOwn2 = Object.prototype.hasOwnProperty;
     var toStr = Object.prototype.toString;
@@ -7826,9 +7826,9 @@ var require_extend = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/gaxios/package.json
+// node_modules/gaxios/package.json
 var require_package = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/gaxios/package.json"(exports, module) {
+  "node_modules/gaxios/package.json"(exports, module) {
     module.exports = {
       name: "gaxios",
       version: "7.3.0",
@@ -7937,18 +7937,18 @@ var require_package = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/gaxios/build/cjs/src/util.cjs
+// node_modules/gaxios/build/cjs/src/util.cjs
 var require_util = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/gaxios/build/cjs/src/util.cjs"(exports, module) {
+  "node_modules/gaxios/build/cjs/src/util.cjs"(exports, module) {
     "use strict";
     var pkg = require_package();
     module.exports = { pkg };
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/gaxios/build/cjs/src/common.js
+// node_modules/gaxios/build/cjs/src/common.js
 var require_common = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/gaxios/build/cjs/src/common.js"(exports) {
+  "node_modules/gaxios/build/cjs/src/common.js"(exports) {
     "use strict";
     var __importDefault = exports && exports.__importDefault || function(mod) {
       return mod && mod.__esModule ? mod : { "default": mod };
@@ -8188,9 +8188,9 @@ var require_common = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/gaxios/build/cjs/src/retry.js
+// node_modules/gaxios/build/cjs/src/retry.js
 var require_retry5 = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/gaxios/build/cjs/src/retry.js"(exports) {
+  "node_modules/gaxios/build/cjs/src/retry.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.getRetryConfig = getRetryConfig;
@@ -8293,9 +8293,9 @@ var require_retry5 = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/gaxios/build/cjs/src/interceptor.js
+// node_modules/gaxios/build/cjs/src/interceptor.js
 var require_interceptor = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/gaxios/build/cjs/src/interceptor.js"(exports) {
+  "node_modules/gaxios/build/cjs/src/interceptor.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.GaxiosInterceptorManager = void 0;
@@ -8305,9 +8305,9 @@ var require_interceptor = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ms/index.js
+// node_modules/ms/index.js
 var require_ms = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ms/index.js"(exports, module) {
+  "node_modules/ms/index.js"(exports, module) {
     var s2 = 1e3;
     var m2 = s2 * 60;
     var h2 = m2 * 60;
@@ -8421,9 +8421,9 @@ var require_ms = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/debug/src/common.js
+// node_modules/debug/src/common.js
 var require_common2 = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/debug/src/common.js"(exports, module) {
+  "node_modules/debug/src/common.js"(exports, module) {
     function setup(env2) {
       createDebug.debug = createDebug;
       createDebug.default = createDebug;
@@ -8598,9 +8598,9 @@ var require_common2 = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/debug/src/browser.js
+// node_modules/debug/src/browser.js
 var require_browser = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/debug/src/browser.js"(exports, module) {
+  "node_modules/debug/src/browser.js"(exports, module) {
     exports.formatArgs = formatArgs;
     exports.save = save4;
     exports.load = load36;
@@ -8768,9 +8768,9 @@ var require_browser = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/debug/src/node.js
+// node_modules/debug/src/node.js
 var require_node = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/debug/src/node.js"(exports, module) {
+  "node_modules/debug/src/node.js"(exports, module) {
     var tty = __require("tty");
     var util2 = __require("util");
     exports.init = init;
@@ -8942,9 +8942,9 @@ var require_node = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/debug/src/index.js
+// node_modules/debug/src/index.js
 var require_src = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/debug/src/index.js"(exports, module) {
+  "node_modules/debug/src/index.js"(exports, module) {
     if (typeof process === "undefined" || process.type === "renderer" || process.browser === true || process.__nwjs) {
       module.exports = require_browser();
     } else {
@@ -8953,9 +8953,9 @@ var require_src = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/agent-base/dist/helpers.js
+// node_modules/agent-base/dist/helpers.js
 var require_helpers = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/agent-base/dist/helpers.js"(exports) {
+  "node_modules/agent-base/dist/helpers.js"(exports) {
     "use strict";
     var __createBinding = exports && exports.__createBinding || (Object.create ? (function(o, m2, k, k2) {
       if (k2 === void 0) k2 = k;
@@ -9023,9 +9023,9 @@ var require_helpers = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/agent-base/dist/index.js
+// node_modules/agent-base/dist/index.js
 var require_dist = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/agent-base/dist/index.js"(exports) {
+  "node_modules/agent-base/dist/index.js"(exports) {
     "use strict";
     var __createBinding = exports && exports.__createBinding || (Object.create ? (function(o, m2, k, k2) {
       if (k2 === void 0) k2 = k;
@@ -9179,9 +9179,9 @@ var require_dist = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/https-proxy-agent/dist/parse-proxy-response.js
+// node_modules/https-proxy-agent/dist/parse-proxy-response.js
 var require_parse_proxy_response = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/https-proxy-agent/dist/parse-proxy-response.js"(exports) {
+  "node_modules/https-proxy-agent/dist/parse-proxy-response.js"(exports) {
     "use strict";
     var __importDefault = exports && exports.__importDefault || function(mod) {
       return mod && mod.__esModule ? mod : { "default": mod };
@@ -9275,9 +9275,9 @@ var require_parse_proxy_response = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/https-proxy-agent/dist/index.js
+// node_modules/https-proxy-agent/dist/index.js
 var require_dist2 = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/https-proxy-agent/dist/index.js"(exports) {
+  "node_modules/https-proxy-agent/dist/index.js"(exports) {
     "use strict";
     var __createBinding = exports && exports.__createBinding || (Object.create ? (function(o, m2, k, k2) {
       if (k2 === void 0) k2 = k;
@@ -9425,7 +9425,7 @@ var require_dist2 = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/data-uri-to-buffer/dist/index.js
+// node_modules/data-uri-to-buffer/dist/index.js
 function dataUriToBuffer(uri) {
   if (!/^data:/i.test(uri)) {
     throw new TypeError('`uri` does not appear to be a Data URI (must begin with "data:")');
@@ -9464,14 +9464,14 @@ function dataUriToBuffer(uri) {
 }
 var dist_default;
 var init_dist = __esm({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/data-uri-to-buffer/dist/index.js"() {
+  "node_modules/data-uri-to-buffer/dist/index.js"() {
     dist_default = dataUriToBuffer;
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/web-streams-polyfill/dist/ponyfill.es2018.js
+// node_modules/web-streams-polyfill/dist/ponyfill.es2018.js
 var require_ponyfill_es2018 = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/web-streams-polyfill/dist/ponyfill.es2018.js"(exports, module) {
+  "node_modules/web-streams-polyfill/dist/ponyfill.es2018.js"(exports, module) {
     (function(global2, factory) {
       typeof exports === "object" && typeof module !== "undefined" ? factory(exports) : typeof define === "function" && define.amd ? define(["exports"], factory) : (global2 = typeof globalThis !== "undefined" ? globalThis : global2 || self, factory(global2.WebStreamsPolyfill = {}));
     })(exports, (function(exports2) {
@@ -13744,9 +13744,9 @@ var require_ponyfill_es2018 = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/fetch-blob/streams.cjs
+// node_modules/fetch-blob/streams.cjs
 var require_streams = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/fetch-blob/streams.cjs"() {
+  "node_modules/fetch-blob/streams.cjs"() {
     var POOL_SIZE2 = 65536;
     if (!globalThis.ReadableStream) {
       try {
@@ -13790,7 +13790,7 @@ var require_streams = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/fetch-blob/index.js
+// node_modules/fetch-blob/index.js
 async function* toIterator(parts, clone3 = true) {
   for (const part of parts) {
     if ("stream" in part) {
@@ -13827,7 +13827,7 @@ async function* toIterator(parts, clone3 = true) {
 }
 var import_streams, POOL_SIZE, _Blob, Blob3, fetch_blob_default;
 var init_fetch_blob = __esm({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/fetch-blob/index.js"() {
+  "node_modules/fetch-blob/index.js"() {
     import_streams = __toESM(require_streams(), 1);
     POOL_SIZE = 65536;
     _Blob = class Blob2 {
@@ -13994,10 +13994,10 @@ var init_fetch_blob = __esm({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/fetch-blob/file.js
+// node_modules/fetch-blob/file.js
 var _File, File3, file_default;
 var init_file = __esm({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/fetch-blob/file.js"() {
+  "node_modules/fetch-blob/file.js"() {
     init_fetch_blob();
     _File = class File2 extends fetch_blob_default {
       #lastModified = 0;
@@ -14038,7 +14038,7 @@ var init_file = __esm({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/formdata-polyfill/esm.min.js
+// node_modules/formdata-polyfill/esm.min.js
 function formDataToBlob(F2, B = fetch_blob_default) {
   var b = `${r()}${r()}`.replace(/\./g, "").slice(-28).padStart(32, "-"), c = [], p = `--${b}\r
 Content-Disposition: form-data; name="`;
@@ -14054,7 +14054,7 @@ Content-Type: ${v.type || "application/octet-stream"}\r
 }
 var t, i, h, r, m, f, e, x, FormData2;
 var init_esm_min = __esm({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/formdata-polyfill/esm.min.js"() {
+  "node_modules/formdata-polyfill/esm.min.js"() {
     init_fetch_blob();
     init_file();
     ({ toStringTag: t, iterator: i, hasInstance: h } = Symbol);
@@ -14135,10 +14135,10 @@ var init_esm_min = __esm({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/node-fetch/src/errors/base.js
+// node_modules/node-fetch/src/errors/base.js
 var FetchBaseError;
 var init_base = __esm({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/node-fetch/src/errors/base.js"() {
+  "node_modules/node-fetch/src/errors/base.js"() {
     FetchBaseError = class extends Error {
       constructor(message, type) {
         super(message);
@@ -14155,10 +14155,10 @@ var init_base = __esm({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/node-fetch/src/errors/fetch-error.js
+// node_modules/node-fetch/src/errors/fetch-error.js
 var FetchError;
 var init_fetch_error = __esm({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/node-fetch/src/errors/fetch-error.js"() {
+  "node_modules/node-fetch/src/errors/fetch-error.js"() {
     init_base();
     FetchError = class extends FetchBaseError {
       /**
@@ -14177,10 +14177,10 @@ var init_fetch_error = __esm({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/node-fetch/src/utils/is.js
+// node_modules/node-fetch/src/utils/is.js
 var NAME, isURLSearchParameters, isBlob, isAbortSignal, isDomainOrSubdomain, isSameProtocol;
 var init_is = __esm({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/node-fetch/src/utils/is.js"() {
+  "node_modules/node-fetch/src/utils/is.js"() {
     NAME = Symbol.toStringTag;
     isURLSearchParameters = (object8) => {
       return typeof object8 === "object" && typeof object8.append === "function" && typeof object8.delete === "function" && typeof object8.get === "function" && typeof object8.getAll === "function" && typeof object8.has === "function" && typeof object8.set === "function" && typeof object8.sort === "function" && object8[NAME] === "URLSearchParams";
@@ -14204,9 +14204,9 @@ var init_is = __esm({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/node-domexception/index.js
+// node_modules/node-domexception/index.js
 var require_node_domexception = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/node-domexception/index.js"(exports, module) {
+  "node_modules/node-domexception/index.js"(exports, module) {
     if (!globalThis.DOMException) {
       try {
         const { MessageChannel } = __require("worker_threads"), port = new MessageChannel().port1, ab = new ArrayBuffer();
@@ -14219,12 +14219,12 @@ var require_node_domexception = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/fetch-blob/from.js
+// node_modules/fetch-blob/from.js
 import { statSync as statSync2, createReadStream, promises as fs2 } from "node:fs";
 import { basename as basename2 } from "node:path";
 var import_node_domexception, stat, blobFromSync, blobFrom, fileFrom, fileFromSync, fromBlob, fromFile, BlobDataItem;
 var init_from = __esm({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/fetch-blob/from.js"() {
+  "node_modules/fetch-blob/from.js"() {
     import_node_domexception = __toESM(require_node_domexception(), 1);
     init_file();
     init_fetch_blob();
@@ -14283,7 +14283,7 @@ var init_from = __esm({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/node-fetch/src/utils/multipart-parser.js
+// node_modules/node-fetch/src/utils/multipart-parser.js
 var multipart_parser_exports = {};
 __export(multipart_parser_exports, {
   toFormData: () => toFormData
@@ -14377,7 +14377,7 @@ async function toFormData(Body2, ct) {
 }
 var s, S, f2, F, LF, CR, SPACE, HYPHEN, COLON, A, Z, lower, noop, MultipartParser;
 var init_multipart_parser = __esm({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/node-fetch/src/utils/multipart-parser.js"() {
+  "node_modules/node-fetch/src/utils/multipart-parser.js"() {
     init_from();
     init_esm_min();
     s = 0;
@@ -14645,7 +14645,7 @@ var init_multipart_parser = __esm({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/node-fetch/src/body.js
+// node_modules/node-fetch/src/body.js
 import Stream, { PassThrough } from "node:stream";
 import { types, deprecate, promisify } from "node:util";
 import { Buffer as Buffer2 } from "node:buffer";
@@ -14695,7 +14695,7 @@ async function consumeBody(data) {
 }
 var pipeline, INTERNALS, Body, clone, getNonSpecFormDataBoundary, extractContentType, getTotalBytes, writeToStream;
 var init_body = __esm({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/node-fetch/src/body.js"() {
+  "node_modules/node-fetch/src/body.js"() {
     init_fetch_blob();
     init_esm_min();
     init_fetch_error();
@@ -14903,7 +14903,7 @@ var init_body = __esm({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/node-fetch/src/headers.js
+// node_modules/node-fetch/src/headers.js
 import { types as types2 } from "node:util";
 import http from "node:http";
 function fromRawHeaders(headers2 = []) {
@@ -14926,7 +14926,7 @@ function fromRawHeaders(headers2 = []) {
 }
 var validateHeaderName, validateHeaderValue, Headers2;
 var init_headers = __esm({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/node-fetch/src/headers.js"() {
+  "node_modules/node-fetch/src/headers.js"() {
     validateHeaderName = typeof http.validateHeaderName === "function" ? http.validateHeaderName : (name2) => {
       if (!/^[\^`\-\w!#$%&'*+.|~]+$/.test(name2)) {
         const error2 = new TypeError(`Header name must be a valid HTTP token [${name2}]`);
@@ -15094,10 +15094,10 @@ var init_headers = __esm({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/node-fetch/src/utils/is-redirect.js
+// node_modules/node-fetch/src/utils/is-redirect.js
 var redirectStatus, isRedirect;
 var init_is_redirect = __esm({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/node-fetch/src/utils/is-redirect.js"() {
+  "node_modules/node-fetch/src/utils/is-redirect.js"() {
     redirectStatus = /* @__PURE__ */ new Set([301, 302, 303, 307, 308]);
     isRedirect = (code2) => {
       return redirectStatus.has(code2);
@@ -15105,10 +15105,10 @@ var init_is_redirect = __esm({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/node-fetch/src/response.js
+// node_modules/node-fetch/src/response.js
 var INTERNALS2, Response2;
 var init_response = __esm({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/node-fetch/src/response.js"() {
+  "node_modules/node-fetch/src/response.js"() {
     init_headers();
     init_body();
     init_is_redirect();
@@ -15231,10 +15231,10 @@ var init_response = __esm({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/node-fetch/src/utils/get-search.js
+// node_modules/node-fetch/src/utils/get-search.js
 var getSearch;
 var init_get_search = __esm({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/node-fetch/src/utils/get-search.js"() {
+  "node_modules/node-fetch/src/utils/get-search.js"() {
     getSearch = (parsedURL) => {
       if (parsedURL.search) {
         return parsedURL.search;
@@ -15246,7 +15246,7 @@ var init_get_search = __esm({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/node-fetch/src/utils/referrer.js
+// node_modules/node-fetch/src/utils/referrer.js
 import { isIP } from "node:net";
 function stripURLForUseAsAReferrer(url, originOnly = false) {
   if (url == null) {
@@ -15375,7 +15375,7 @@ function parseReferrerPolicyFromHeader(headers2) {
 }
 var ReferrerPolicy, DEFAULT_REFERRER_POLICY;
 var init_referrer = __esm({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/node-fetch/src/utils/referrer.js"() {
+  "node_modules/node-fetch/src/utils/referrer.js"() {
     ReferrerPolicy = /* @__PURE__ */ new Set([
       "",
       "no-referrer",
@@ -15391,12 +15391,12 @@ var init_referrer = __esm({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/node-fetch/src/request.js
+// node_modules/node-fetch/src/request.js
 import { format as formatUrl } from "node:url";
 import { deprecate as deprecate2 } from "node:util";
 var INTERNALS3, isRequest, doBadDataWarn, Request2, getNodeRequestOptions;
 var init_request = __esm({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/node-fetch/src/request.js"() {
+  "node_modules/node-fetch/src/request.js"() {
     init_headers();
     init_body();
     init_is();
@@ -15596,10 +15596,10 @@ var init_request = __esm({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/node-fetch/src/errors/abort-error.js
+// node_modules/node-fetch/src/errors/abort-error.js
 var AbortError;
 var init_abort_error = __esm({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/node-fetch/src/errors/abort-error.js"() {
+  "node_modules/node-fetch/src/errors/abort-error.js"() {
     init_base();
     AbortError = class extends FetchBaseError {
       constructor(message, type = "aborted") {
@@ -15609,7 +15609,7 @@ var init_abort_error = __esm({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/node-fetch/src/index.js
+// node_modules/node-fetch/src/index.js
 var src_exports = {};
 __export(src_exports, {
   AbortError: () => AbortError,
@@ -15895,7 +15895,7 @@ function fixResponseChunkedTransferBadEnding(request2, errorCallback) {
 }
 var supportedSchemas;
 var init_src = __esm({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/node-fetch/src/index.js"() {
+  "node_modules/node-fetch/src/index.js"() {
     init_dist();
     init_body();
     init_response();
@@ -15912,9 +15912,9 @@ var init_src = __esm({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/gaxios/build/cjs/src/gaxios.js
+// node_modules/gaxios/build/cjs/src/gaxios.js
 var require_gaxios = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/gaxios/build/cjs/src/gaxios.js"(exports) {
+  "node_modules/gaxios/build/cjs/src/gaxios.js"(exports) {
     "use strict";
     var __importDefault = exports && exports.__importDefault || function(mod) {
       return mod && mod.__esModule ? mod : { "default": mod };
@@ -16386,9 +16386,9 @@ Content-Type: ${partContentType}\r
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/gaxios/build/cjs/src/index.js
+// node_modules/gaxios/build/cjs/src/index.js
 var require_src2 = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/gaxios/build/cjs/src/index.js"(exports) {
+  "node_modules/gaxios/build/cjs/src/index.js"(exports) {
     "use strict";
     var __createBinding = exports && exports.__createBinding || (Object.create ? (function(o, m2, k, k2) {
       if (k2 === void 0) k2 = k;
@@ -16425,9 +16425,9 @@ var require_src2 = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/bignumber.js/bignumber.js
+// node_modules/bignumber.js/bignumber.js
 var require_bignumber = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/bignumber.js/bignumber.js"(exports, module) {
+  "node_modules/bignumber.js/bignumber.js"(exports, module) {
     (function(globalObject) {
       "use strict";
       var BigNumber, isNumeric = /^-?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i, mathceil = Math.ceil, mathfloor = Math.floor, bignumberError = "[BigNumber Error] ", tooManyDigits = bignumberError + "Number primitive has more than 15 significant digits: ", BASE2 = 1e14, LOG_BASE = 14, MAX_SAFE_INTEGER = 9007199254740991, POWS_TEN = [1, 10, 100, 1e3, 1e4, 1e5, 1e6, 1e7, 1e8, 1e9, 1e10, 1e11, 1e12, 1e13], SQRT_BASE = 1e7, MAX = 1e9;
@@ -17776,9 +17776,9 @@ var require_bignumber = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/json-bigint/lib/stringify.js
+// node_modules/json-bigint/lib/stringify.js
 var require_stringify = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/json-bigint/lib/stringify.js"(exports, module) {
+  "node_modules/json-bigint/lib/stringify.js"(exports, module) {
     var BigNumber = require_bignumber();
     var JSON2 = module.exports;
     (function() {
@@ -17888,9 +17888,9 @@ var require_stringify = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/json-bigint/lib/parse.js
+// node_modules/json-bigint/lib/parse.js
 var require_parse = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/json-bigint/lib/parse.js"(exports, module) {
+  "node_modules/json-bigint/lib/parse.js"(exports, module) {
     var BigNumber = null;
     var suspectProtoRx = /(?:_|\\u005[Ff])(?:_|\\u005[Ff])(?:p|\\u0070)(?:r|\\u0072)(?:o|\\u006[Ff])(?:t|\\u0074)(?:o|\\u006[Ff])(?:_|\\u005[Ff])(?:_|\\u005[Ff])/;
     var suspectConstructorRx = /(?:c|\\u0063)(?:o|\\u006[Ff])(?:n|\\u006[Ee])(?:s|\\u0073)(?:t|\\u0074)(?:r|\\u0072)(?:u|\\u0075)(?:c|\\u0063)(?:t|\\u0074)(?:o|\\u006[Ff])(?:r|\\u0072)/;
@@ -18169,9 +18169,9 @@ var require_parse = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/json-bigint/index.js
+// node_modules/json-bigint/index.js
 var require_json_bigint = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/json-bigint/index.js"(exports, module) {
+  "node_modules/json-bigint/index.js"(exports, module) {
     var json_stringify = require_stringify().stringify;
     var json_parse = require_parse();
     module.exports = function(options) {
@@ -18185,9 +18185,9 @@ var require_json_bigint = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/gcp-metadata/build/src/gcp-residency.js
+// node_modules/gcp-metadata/build/src/gcp-residency.js
 var require_gcp_residency = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/gcp-metadata/build/src/gcp-residency.js"(exports) {
+  "node_modules/gcp-metadata/build/src/gcp-residency.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.GCE_LINUX_BIOS_PATHS = void 0;
@@ -18240,9 +18240,9 @@ var require_gcp_residency = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/google-logging-utils/build/src/colours.js
+// node_modules/google-logging-utils/build/src/colours.js
 var require_colours = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/google-logging-utils/build/src/colours.js"(exports) {
+  "node_modules/google-logging-utils/build/src/colours.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.Colours = void 0;
@@ -18301,9 +18301,9 @@ var require_colours = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/google-logging-utils/build/src/logging-utils.js
+// node_modules/google-logging-utils/build/src/logging-utils.js
 var require_logging_utils = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/google-logging-utils/build/src/logging-utils.js"(exports) {
+  "node_modules/google-logging-utils/build/src/logging-utils.js"(exports) {
     "use strict";
     var __createBinding = exports && exports.__createBinding || (Object.create ? (function(o, m2, k, k2) {
       if (k2 === void 0) k2 = k;
@@ -18590,9 +18590,9 @@ var require_logging_utils = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/google-logging-utils/build/src/index.js
+// node_modules/google-logging-utils/build/src/index.js
 var require_src3 = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/google-logging-utils/build/src/index.js"(exports) {
+  "node_modules/google-logging-utils/build/src/index.js"(exports) {
     "use strict";
     var __createBinding = exports && exports.__createBinding || (Object.create ? (function(o, m2, k, k2) {
       if (k2 === void 0) k2 = k;
@@ -18615,9 +18615,9 @@ var require_src3 = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/gcp-metadata/build/src/index.js
+// node_modules/gcp-metadata/build/src/index.js
 var require_src4 = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/gcp-metadata/build/src/index.js"(exports) {
+  "node_modules/gcp-metadata/build/src/index.js"(exports) {
     "use strict";
     var __createBinding = exports && exports.__createBinding || (Object.create ? (function(o, m2, k, k2) {
       if (k2 === void 0) k2 = k;
@@ -18871,9 +18871,9 @@ var require_src4 = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/base64-js/index.js
+// node_modules/base64-js/index.js
 var require_base64_js = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/base64-js/index.js"(exports) {
+  "node_modules/base64-js/index.js"(exports) {
     "use strict";
     exports.byteLength = byteLength;
     exports.toByteArray = toByteArray;
@@ -18972,9 +18972,9 @@ var require_base64_js = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/google-auth-library/build/src/crypto/shared.js
+// node_modules/google-auth-library/build/src/crypto/shared.js
 var require_shared = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/google-auth-library/build/src/crypto/shared.js"(exports) {
+  "node_modules/google-auth-library/build/src/crypto/shared.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.fromArrayBufferToHex = fromArrayBufferToHex;
@@ -18987,9 +18987,9 @@ var require_shared = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/google-auth-library/build/src/crypto/browser/crypto.js
+// node_modules/google-auth-library/build/src/crypto/browser/crypto.js
 var require_crypto = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/google-auth-library/build/src/crypto/browser/crypto.js"(exports) {
+  "node_modules/google-auth-library/build/src/crypto/browser/crypto.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.BrowserCrypto = void 0;
@@ -19083,9 +19083,9 @@ var require_crypto = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/google-auth-library/build/src/crypto/node/crypto.js
+// node_modules/google-auth-library/build/src/crypto/node/crypto.js
 var require_crypto2 = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/google-auth-library/build/src/crypto/node/crypto.js"(exports) {
+  "node_modules/google-auth-library/build/src/crypto/node/crypto.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.NodeCrypto = void 0;
@@ -19152,9 +19152,9 @@ var require_crypto2 = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/google-auth-library/build/src/crypto/crypto.js
+// node_modules/google-auth-library/build/src/crypto/crypto.js
 var require_crypto3 = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/google-auth-library/build/src/crypto/crypto.js"(exports) {
+  "node_modules/google-auth-library/build/src/crypto/crypto.js"(exports) {
     "use strict";
     var __createBinding = exports && exports.__createBinding || (Object.create ? (function(o, m2, k, k2) {
       if (k2 === void 0) k2 = k;
@@ -19190,9 +19190,9 @@ var require_crypto3 = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/safe-buffer/index.js
+// node_modules/safe-buffer/index.js
 var require_safe_buffer = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/safe-buffer/index.js"(exports, module) {
+  "node_modules/safe-buffer/index.js"(exports, module) {
     var buffer = __require("buffer");
     var Buffer4 = buffer.Buffer;
     function copyProps(src, dst) {
@@ -19248,9 +19248,9 @@ var require_safe_buffer = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ecdsa-sig-formatter/src/param-bytes-for-alg.js
+// node_modules/ecdsa-sig-formatter/src/param-bytes-for-alg.js
 var require_param_bytes_for_alg = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ecdsa-sig-formatter/src/param-bytes-for-alg.js"(exports, module) {
+  "node_modules/ecdsa-sig-formatter/src/param-bytes-for-alg.js"(exports, module) {
     "use strict";
     function getParamSize(keySize) {
       var result2 = (keySize / 8 | 0) + (keySize % 8 === 0 ? 0 : 1);
@@ -19272,9 +19272,9 @@ var require_param_bytes_for_alg = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ecdsa-sig-formatter/src/ecdsa-sig-formatter.js
+// node_modules/ecdsa-sig-formatter/src/ecdsa-sig-formatter.js
 var require_ecdsa_sig_formatter = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ecdsa-sig-formatter/src/ecdsa-sig-formatter.js"(exports, module) {
+  "node_modules/ecdsa-sig-formatter/src/ecdsa-sig-formatter.js"(exports, module) {
     "use strict";
     var Buffer4 = require_safe_buffer().Buffer;
     var getParamBytesForAlg = require_param_bytes_for_alg();
@@ -19412,9 +19412,9 @@ var require_ecdsa_sig_formatter = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/google-auth-library/build/src/util.js
+// node_modules/google-auth-library/build/src/util.js
 var require_util2 = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/google-auth-library/build/src/util.js"(exports) {
+  "node_modules/google-auth-library/build/src/util.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.LRUCache = void 0;
@@ -19527,9 +19527,9 @@ var require_util2 = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/google-auth-library/package.json
+// node_modules/google-auth-library/package.json
 var require_package2 = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/google-auth-library/package.json"(exports, module) {
+  "node_modules/google-auth-library/package.json"(exports, module) {
     module.exports = {
       name: "google-auth-library",
       version: "10.9.1",
@@ -19623,9 +19623,9 @@ var require_package2 = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/google-auth-library/build/src/shared.cjs
+// node_modules/google-auth-library/build/src/shared.cjs
 var require_shared2 = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/google-auth-library/build/src/shared.cjs"(exports) {
+  "node_modules/google-auth-library/build/src/shared.cjs"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.USER_AGENT = exports.PRODUCT_NAME = exports.pkg = void 0;
@@ -19638,9 +19638,9 @@ var require_shared2 = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/google-auth-library/build/src/auth/authclient.js
+// node_modules/google-auth-library/build/src/auth/authclient.js
 var require_authclient = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/google-auth-library/build/src/auth/authclient.js"(exports) {
+  "node_modules/google-auth-library/build/src/auth/authclient.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.AuthClient = exports.DEFAULT_EAGER_REFRESH_THRESHOLD_MILLIS = exports.DEFAULT_UNIVERSE = void 0;
@@ -19873,9 +19873,9 @@ var require_authclient = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/google-auth-library/build/src/auth/loginticket.js
+// node_modules/google-auth-library/build/src/auth/loginticket.js
 var require_loginticket = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/google-auth-library/build/src/auth/loginticket.js"(exports) {
+  "node_modules/google-auth-library/build/src/auth/loginticket.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.LoginTicket = void 0;
@@ -19925,9 +19925,9 @@ var require_loginticket = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/google-auth-library/build/src/auth/oauth2client.js
+// node_modules/google-auth-library/build/src/auth/oauth2client.js
 var require_oauth2client = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/google-auth-library/build/src/auth/oauth2client.js"(exports) {
+  "node_modules/google-auth-library/build/src/auth/oauth2client.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.OAuth2Client = exports.ClientAuthentication = exports.CertificateFormat = exports.CodeChallengeMethod = void 0;
@@ -20606,9 +20606,9 @@ var require_oauth2client = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/google-auth-library/build/src/auth/computeclient.js
+// node_modules/google-auth-library/build/src/auth/computeclient.js
 var require_computeclient = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/google-auth-library/build/src/auth/computeclient.js"(exports) {
+  "node_modules/google-auth-library/build/src/auth/computeclient.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.Compute = void 0;
@@ -20698,9 +20698,9 @@ var require_computeclient = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/google-auth-library/build/src/auth/idtokenclient.js
+// node_modules/google-auth-library/build/src/auth/idtokenclient.js
 var require_idtokenclient = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/google-auth-library/build/src/auth/idtokenclient.js"(exports) {
+  "node_modules/google-auth-library/build/src/auth/idtokenclient.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.IdTokenClient = void 0;
@@ -20744,9 +20744,9 @@ var require_idtokenclient = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/google-auth-library/build/src/auth/envDetect.js
+// node_modules/google-auth-library/build/src/auth/envDetect.js
 var require_envDetect = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/google-auth-library/build/src/auth/envDetect.js"(exports) {
+  "node_modules/google-auth-library/build/src/auth/envDetect.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.GCPEnv = void 0;
@@ -20821,9 +20821,9 @@ var require_envDetect = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/jws/lib/data-stream.js
+// node_modules/jws/lib/data-stream.js
 var require_data_stream = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/jws/lib/data-stream.js"(exports, module) {
+  "node_modules/jws/lib/data-stream.js"(exports, module) {
     var Buffer4 = require_safe_buffer().Buffer;
     var Stream4 = __require("stream");
     var util2 = __require("util");
@@ -20869,9 +20869,9 @@ var require_data_stream = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/buffer-equal-constant-time/index.js
+// node_modules/buffer-equal-constant-time/index.js
 var require_buffer_equal_constant_time = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/buffer-equal-constant-time/index.js"(exports, module) {
+  "node_modules/buffer-equal-constant-time/index.js"(exports, module) {
     "use strict";
     var Buffer4 = __require("buffer").Buffer;
     var SlowBuffer = __require("buffer").SlowBuffer;
@@ -20903,9 +20903,9 @@ var require_buffer_equal_constant_time = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/jwa/index.js
+// node_modules/jwa/index.js
 var require_jwa = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/jwa/index.js"(exports, module) {
+  "node_modules/jwa/index.js"(exports, module) {
     var Buffer4 = require_safe_buffer().Buffer;
     var crypto2 = __require("crypto");
     var formatEcdsa = require_ecdsa_sig_formatter();
@@ -21127,9 +21127,9 @@ var require_jwa = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/jws/lib/tostring.js
+// node_modules/jws/lib/tostring.js
 var require_tostring = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/jws/lib/tostring.js"(exports, module) {
+  "node_modules/jws/lib/tostring.js"(exports, module) {
     var Buffer4 = __require("buffer").Buffer;
     module.exports = function toString(obj2) {
       if (typeof obj2 === "string")
@@ -21141,9 +21141,9 @@ var require_tostring = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/jws/lib/sign-stream.js
+// node_modules/jws/lib/sign-stream.js
 var require_sign_stream = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/jws/lib/sign-stream.js"(exports, module) {
+  "node_modules/jws/lib/sign-stream.js"(exports, module) {
     var Buffer4 = require_safe_buffer().Buffer;
     var DataStream = require_data_stream();
     var jwa = require_jwa();
@@ -21216,9 +21216,9 @@ var require_sign_stream = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/jws/lib/verify-stream.js
+// node_modules/jws/lib/verify-stream.js
 var require_verify_stream = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/jws/lib/verify-stream.js"(exports, module) {
+  "node_modules/jws/lib/verify-stream.js"(exports, module) {
     var Buffer4 = require_safe_buffer().Buffer;
     var DataStream = require_data_stream();
     var jwa = require_jwa();
@@ -21331,9 +21331,9 @@ var require_verify_stream = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/jws/index.js
+// node_modules/jws/index.js
 var require_jws = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/jws/index.js"(exports) {
+  "node_modules/jws/index.js"(exports) {
     var SignStream = require_sign_stream();
     var VerifyStream = require_verify_stream();
     var ALGORITHMS = [
@@ -21364,9 +21364,9 @@ var require_jws = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/google-auth-library/build/src/gtoken/jwsSign.js
+// node_modules/google-auth-library/build/src/gtoken/jwsSign.js
 var require_jwsSign = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/google-auth-library/build/src/gtoken/jwsSign.js"(exports) {
+  "node_modules/google-auth-library/build/src/gtoken/jwsSign.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.buildPayloadForJwsSign = buildPayloadForJwsSign;
@@ -21398,9 +21398,9 @@ var require_jwsSign = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/google-auth-library/build/src/gtoken/getToken.js
+// node_modules/google-auth-library/build/src/gtoken/getToken.js
 var require_getToken = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/google-auth-library/build/src/gtoken/getToken.js"(exports) {
+  "node_modules/google-auth-library/build/src/gtoken/getToken.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.getToken = getToken;
@@ -21442,9 +21442,9 @@ var require_getToken = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/google-auth-library/build/src/gtoken/errorWithCode.js
+// node_modules/google-auth-library/build/src/gtoken/errorWithCode.js
 var require_errorWithCode = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/google-auth-library/build/src/gtoken/errorWithCode.js"(exports) {
+  "node_modules/google-auth-library/build/src/gtoken/errorWithCode.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.ErrorWithCode = void 0;
@@ -21459,9 +21459,9 @@ var require_errorWithCode = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/google-auth-library/build/src/gtoken/getCredentials.js
+// node_modules/google-auth-library/build/src/gtoken/getCredentials.js
 var require_getCredentials = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/google-auth-library/build/src/gtoken/getCredentials.js"(exports) {
+  "node_modules/google-auth-library/build/src/gtoken/getCredentials.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.getCredentials = getCredentials;
@@ -21560,9 +21560,9 @@ var require_getCredentials = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/google-auth-library/build/src/gtoken/tokenHandler.js
+// node_modules/google-auth-library/build/src/gtoken/tokenHandler.js
 var require_tokenHandler = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/google-auth-library/build/src/gtoken/tokenHandler.js"(exports) {
+  "node_modules/google-auth-library/build/src/gtoken/tokenHandler.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.TokenHandler = void 0;
@@ -21651,9 +21651,9 @@ var require_tokenHandler = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/google-auth-library/build/src/gtoken/revokeToken.js
+// node_modules/google-auth-library/build/src/gtoken/revokeToken.js
 var require_revokeToken = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/google-auth-library/build/src/gtoken/revokeToken.js"(exports) {
+  "node_modules/google-auth-library/build/src/gtoken/revokeToken.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.revokeToken = revokeToken;
@@ -21669,9 +21669,9 @@ var require_revokeToken = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/google-auth-library/build/src/gtoken/googleToken.js
+// node_modules/google-auth-library/build/src/gtoken/googleToken.js
 var require_googleToken = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/google-auth-library/build/src/gtoken/googleToken.js"(exports) {
+  "node_modules/google-auth-library/build/src/gtoken/googleToken.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.GoogleToken = void 0;
@@ -21775,9 +21775,9 @@ var require_googleToken = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/google-auth-library/build/src/auth/jwtaccess.js
+// node_modules/google-auth-library/build/src/auth/jwtaccess.js
 var require_jwtaccess = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/google-auth-library/build/src/auth/jwtaccess.js"(exports) {
+  "node_modules/google-auth-library/build/src/auth/jwtaccess.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.JWTAccess = void 0;
@@ -21945,9 +21945,9 @@ var require_jwtaccess = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/google-auth-library/build/src/auth/jwtclient.js
+// node_modules/google-auth-library/build/src/auth/jwtclient.js
 var require_jwtclient = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/google-auth-library/build/src/auth/jwtclient.js"(exports) {
+  "node_modules/google-auth-library/build/src/auth/jwtclient.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.JWT = void 0;
@@ -22217,9 +22217,9 @@ var require_jwtclient = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/google-auth-library/build/src/auth/refreshclient.js
+// node_modules/google-auth-library/build/src/auth/refreshclient.js
 var require_refreshclient = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/google-auth-library/build/src/auth/refreshclient.js"(exports) {
+  "node_modules/google-auth-library/build/src/auth/refreshclient.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.UserRefreshClient = exports.USER_REFRESH_ACCOUNT_TYPE = void 0;
@@ -22345,9 +22345,9 @@ var require_refreshclient = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/google-auth-library/build/src/auth/impersonated.js
+// node_modules/google-auth-library/build/src/auth/impersonated.js
 var require_impersonated = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/google-auth-library/build/src/auth/impersonated.js"(exports) {
+  "node_modules/google-auth-library/build/src/auth/impersonated.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.Impersonated = exports.IMPERSONATED_ACCOUNT_TYPE = void 0;
@@ -22524,9 +22524,9 @@ var require_impersonated = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/google-auth-library/build/src/auth/oauth2common.js
+// node_modules/google-auth-library/build/src/auth/oauth2common.js
 var require_oauth2common = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/google-auth-library/build/src/auth/oauth2common.js"(exports) {
+  "node_modules/google-auth-library/build/src/auth/oauth2common.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.OAuthClientAuthHandler = void 0;
@@ -22672,9 +22672,9 @@ var require_oauth2common = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/google-auth-library/build/src/auth/stscredentials.js
+// node_modules/google-auth-library/build/src/auth/stscredentials.js
 var require_stscredentials = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/google-auth-library/build/src/auth/stscredentials.js"(exports) {
+  "node_modules/google-auth-library/build/src/auth/stscredentials.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.StsCredentials = void 0;
@@ -22760,9 +22760,9 @@ var require_stscredentials = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/google-auth-library/build/src/auth/baseexternalclient.js
+// node_modules/google-auth-library/build/src/auth/baseexternalclient.js
 var require_baseexternalclient = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/google-auth-library/build/src/auth/baseexternalclient.js"(exports) {
+  "node_modules/google-auth-library/build/src/auth/baseexternalclient.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.BaseExternalAccountClient = exports.CLOUD_RESOURCE_MANAGER = exports.EXTERNAL_ACCOUNT_TYPE = exports.EXPIRATION_TIME_OFFSET = void 0;
@@ -23139,9 +23139,9 @@ var require_baseexternalclient = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/google-auth-library/build/src/auth/filesubjecttokensupplier.js
+// node_modules/google-auth-library/build/src/auth/filesubjecttokensupplier.js
 var require_filesubjecttokensupplier = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/google-auth-library/build/src/auth/filesubjecttokensupplier.js"(exports) {
+  "node_modules/google-auth-library/build/src/auth/filesubjecttokensupplier.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.FileSubjectTokenSupplier = void 0;
@@ -23204,9 +23204,9 @@ var require_filesubjecttokensupplier = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/google-auth-library/build/src/auth/urlsubjecttokensupplier.js
+// node_modules/google-auth-library/build/src/auth/urlsubjecttokensupplier.js
 var require_urlsubjecttokensupplier = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/google-auth-library/build/src/auth/urlsubjecttokensupplier.js"(exports) {
+  "node_modules/google-auth-library/build/src/auth/urlsubjecttokensupplier.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.UrlSubjectTokenSupplier = void 0;
@@ -23262,9 +23262,9 @@ var require_urlsubjecttokensupplier = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/google-auth-library/build/src/auth/certificatesubjecttokensupplier.js
+// node_modules/google-auth-library/build/src/auth/certificatesubjecttokensupplier.js
 var require_certificatesubjecttokensupplier = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/google-auth-library/build/src/auth/certificatesubjecttokensupplier.js"(exports) {
+  "node_modules/google-auth-library/build/src/auth/certificatesubjecttokensupplier.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.CertificateSubjectTokenSupplier = exports.InvalidConfigurationError = exports.CertificateSourceUnavailableError = exports.CERTIFICATE_CONFIGURATION_ENV_VARIABLE = void 0;
@@ -23446,9 +23446,9 @@ var require_certificatesubjecttokensupplier = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/google-auth-library/build/src/auth/identitypoolclient.js
+// node_modules/google-auth-library/build/src/auth/identitypoolclient.js
 var require_identitypoolclient = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/google-auth-library/build/src/auth/identitypoolclient.js"(exports) {
+  "node_modules/google-auth-library/build/src/auth/identitypoolclient.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.IdentityPoolClient = void 0;
@@ -23558,9 +23558,9 @@ var require_identitypoolclient = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/google-auth-library/build/src/auth/awsrequestsigner.js
+// node_modules/google-auth-library/build/src/auth/awsrequestsigner.js
 var require_awsrequestsigner = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/google-auth-library/build/src/auth/awsrequestsigner.js"(exports) {
+  "node_modules/google-auth-library/build/src/auth/awsrequestsigner.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.AwsRequestSigner = void 0;
@@ -23708,9 +23708,9 @@ ${credentialScope}
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/google-auth-library/build/src/auth/defaultawssecuritycredentialssupplier.js
+// node_modules/google-auth-library/build/src/auth/defaultawssecuritycredentialssupplier.js
 var require_defaultawssecuritycredentialssupplier = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/google-auth-library/build/src/auth/defaultawssecuritycredentialssupplier.js"(exports) {
+  "node_modules/google-auth-library/build/src/auth/defaultawssecuritycredentialssupplier.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.DefaultAwsSecurityCredentialsSupplier = void 0;
@@ -23863,9 +23863,9 @@ var require_defaultawssecuritycredentialssupplier = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/google-auth-library/build/src/auth/awsclient.js
+// node_modules/google-auth-library/build/src/auth/awsclient.js
 var require_awsclient = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/google-auth-library/build/src/auth/awsclient.js"(exports) {
+  "node_modules/google-auth-library/build/src/auth/awsclient.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.AwsClient = void 0;
@@ -23977,9 +23977,9 @@ var require_awsclient = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/google-auth-library/build/src/auth/executable-response.js
+// node_modules/google-auth-library/build/src/auth/executable-response.js
 var require_executable_response = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/google-auth-library/build/src/auth/executable-response.js"(exports) {
+  "node_modules/google-auth-library/build/src/auth/executable-response.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.InvalidSubjectTokenError = exports.InvalidMessageFieldError = exports.InvalidCodeFieldError = exports.InvalidTokenTypeFieldError = exports.InvalidExpirationTimeFieldError = exports.InvalidSuccessFieldError = exports.InvalidVersionFieldError = exports.ExecutableResponseError = exports.ExecutableResponse = void 0;
@@ -24108,9 +24108,9 @@ var require_executable_response = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/google-auth-library/build/src/auth/pluggable-auth-handler.js
+// node_modules/google-auth-library/build/src/auth/pluggable-auth-handler.js
 var require_pluggable_auth_handler = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/google-auth-library/build/src/auth/pluggable-auth-handler.js"(exports) {
+  "node_modules/google-auth-library/build/src/auth/pluggable-auth-handler.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.PluggableAuthHandler = exports.ExecutableError = void 0;
@@ -24249,9 +24249,9 @@ var require_pluggable_auth_handler = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/google-auth-library/build/src/auth/pluggable-auth-client.js
+// node_modules/google-auth-library/build/src/auth/pluggable-auth-client.js
 var require_pluggable_auth_client = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/google-auth-library/build/src/auth/pluggable-auth-client.js"(exports) {
+  "node_modules/google-auth-library/build/src/auth/pluggable-auth-client.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.PluggableAuthClient = exports.ExecutableError = void 0;
@@ -24376,9 +24376,9 @@ var require_pluggable_auth_client = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/google-auth-library/build/src/auth/externalclient.js
+// node_modules/google-auth-library/build/src/auth/externalclient.js
 var require_externalclient = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/google-auth-library/build/src/auth/externalclient.js"(exports) {
+  "node_modules/google-auth-library/build/src/auth/externalclient.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.ExternalAccountClient = void 0;
@@ -24425,9 +24425,9 @@ var require_externalclient = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/google-auth-library/build/src/auth/externalAccountAuthorizedUserClient.js
+// node_modules/google-auth-library/build/src/auth/externalAccountAuthorizedUserClient.js
 var require_externalAccountAuthorizedUserClient = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/google-auth-library/build/src/auth/externalAccountAuthorizedUserClient.js"(exports) {
+  "node_modules/google-auth-library/build/src/auth/externalAccountAuthorizedUserClient.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.ExternalAccountAuthorizedUserClient = exports.EXTERNAL_ACCOUNT_AUTHORIZED_USER_TYPE = void 0;
@@ -24612,9 +24612,9 @@ var require_externalAccountAuthorizedUserClient = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/google-auth-library/build/src/auth/gdchclient.js
+// node_modules/google-auth-library/build/src/auth/gdchclient.js
 var require_gdchclient = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/google-auth-library/build/src/auth/gdchclient.js"(exports) {
+  "node_modules/google-auth-library/build/src/auth/gdchclient.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.GdchClient = exports.GDCH_SERVICE_ACCOUNT_TYPE = void 0;
@@ -24895,9 +24895,9 @@ var require_gdchclient = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/google-auth-library/build/src/auth/googleauth.js
+// node_modules/google-auth-library/build/src/auth/googleauth.js
 var require_googleauth = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/google-auth-library/build/src/auth/googleauth.js"(exports) {
+  "node_modules/google-auth-library/build/src/auth/googleauth.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.GoogleAuth = exports.GoogleAuthExceptionMessages = void 0;
@@ -25703,9 +25703,9 @@ var require_googleauth = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/google-auth-library/build/src/auth/iam.js
+// node_modules/google-auth-library/build/src/auth/iam.js
 var require_iam = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/google-auth-library/build/src/auth/iam.js"(exports) {
+  "node_modules/google-auth-library/build/src/auth/iam.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.IAMAuth = void 0;
@@ -25739,9 +25739,9 @@ var require_iam = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/google-auth-library/build/src/auth/downscopedclient.js
+// node_modules/google-auth-library/build/src/auth/downscopedclient.js
 var require_downscopedclient = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/google-auth-library/build/src/auth/downscopedclient.js"(exports) {
+  "node_modules/google-auth-library/build/src/auth/downscopedclient.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.DownscopedClient = exports.EXPIRATION_TIME_OFFSET = exports.MAX_ACCESS_BOUNDARY_RULES_COUNT = void 0;
@@ -25924,9 +25924,9 @@ var require_downscopedclient = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/google-auth-library/build/src/auth/passthrough.js
+// node_modules/google-auth-library/build/src/auth/passthrough.js
 var require_passthrough = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/google-auth-library/build/src/auth/passthrough.js"(exports) {
+  "node_modules/google-auth-library/build/src/auth/passthrough.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.PassThroughClient = void 0;
@@ -25969,9 +25969,9 @@ var require_passthrough = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/google-auth-library/build/src/index.js
+// node_modules/google-auth-library/build/src/index.js
 var require_src5 = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/google-auth-library/build/src/index.js"(exports) {
+  "node_modules/google-auth-library/build/src/index.js"(exports) {
     "use strict";
     var __createBinding = exports && exports.__createBinding || (Object.create ? (function(o, m2, k, k2) {
       if (k2 === void 0) k2 = k;
@@ -26105,9 +26105,9 @@ var require_src5 = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ws/lib/constants.js
+// node_modules/ws/lib/constants.js
 var require_constants = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ws/lib/constants.js"(exports, module) {
+  "node_modules/ws/lib/constants.js"(exports, module) {
     "use strict";
     var BINARY_TYPES = ["nodebuffer", "arraybuffer", "fragments"];
     var hasBlob = typeof Blob !== "undefined";
@@ -26128,9 +26128,9 @@ var require_constants = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ws/lib/buffer-util.js
+// node_modules/ws/lib/buffer-util.js
 var require_buffer_util = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ws/lib/buffer-util.js"(exports, module) {
+  "node_modules/ws/lib/buffer-util.js"(exports, module) {
     "use strict";
     var { EMPTY_BUFFER } = require_constants();
     var FastBuffer = Buffer[Symbol.species];
@@ -26203,9 +26203,9 @@ var require_buffer_util = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ws/lib/limiter.js
+// node_modules/ws/lib/limiter.js
 var require_limiter = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ws/lib/limiter.js"(exports, module) {
+  "node_modules/ws/lib/limiter.js"(exports, module) {
     "use strict";
     var kDone = /* @__PURE__ */ Symbol("kDone");
     var kRun = /* @__PURE__ */ Symbol("kRun");
@@ -26253,9 +26253,9 @@ var require_limiter = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ws/lib/permessage-deflate.js
+// node_modules/ws/lib/permessage-deflate.js
 var require_permessage_deflate = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ws/lib/permessage-deflate.js"(exports, module) {
+  "node_modules/ws/lib/permessage-deflate.js"(exports, module) {
     "use strict";
     var zlib4 = __require("zlib");
     var bufferUtil = require_buffer_util();
@@ -26636,9 +26636,9 @@ var require_permessage_deflate = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ws/lib/validation.js
+// node_modules/ws/lib/validation.js
 var require_validation = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ws/lib/validation.js"(exports, module) {
+  "node_modules/ws/lib/validation.js"(exports, module) {
     "use strict";
     var { isUtf8 } = __require("buffer");
     var { hasBlob } = require_constants();
@@ -26837,9 +26837,9 @@ var require_validation = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ws/lib/receiver.js
+// node_modules/ws/lib/receiver.js
 var require_receiver = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ws/lib/receiver.js"(exports, module) {
+  "node_modules/ws/lib/receiver.js"(exports, module) {
     "use strict";
     var { Writable } = __require("stream");
     var PerMessageDeflate2 = require_permessage_deflate();
@@ -27460,9 +27460,9 @@ var require_receiver = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ws/lib/sender.js
+// node_modules/ws/lib/sender.js
 var require_sender = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ws/lib/sender.js"(exports, module) {
+  "node_modules/ws/lib/sender.js"(exports, module) {
     "use strict";
     var { Duplex } = __require("stream");
     var { randomFillSync } = __require("crypto");
@@ -27953,9 +27953,9 @@ var require_sender = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ws/lib/event-target.js
+// node_modules/ws/lib/event-target.js
 var require_event_target = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ws/lib/event-target.js"(exports, module) {
+  "node_modules/ws/lib/event-target.js"(exports, module) {
     "use strict";
     var { kForOnEventAttribute, kListener } = require_constants();
     var kCode = /* @__PURE__ */ Symbol("kCode");
@@ -28182,9 +28182,9 @@ var require_event_target = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ws/lib/extension.js
+// node_modules/ws/lib/extension.js
 var require_extension = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ws/lib/extension.js"(exports, module) {
+  "node_modules/ws/lib/extension.js"(exports, module) {
     "use strict";
     var { tokenChars } = require_validation();
     function push(dest, name2, elem) {
@@ -28335,9 +28335,9 @@ var require_extension = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ws/lib/websocket.js
+// node_modules/ws/lib/websocket.js
 var require_websocket = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ws/lib/websocket.js"(exports, module) {
+  "node_modules/ws/lib/websocket.js"(exports, module) {
     "use strict";
     var EventEmitter = __require("events");
     var https3 = __require("https");
@@ -29231,9 +29231,9 @@ var require_websocket = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ws/lib/stream.js
+// node_modules/ws/lib/stream.js
 var require_stream = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ws/lib/stream.js"(exports, module) {
+  "node_modules/ws/lib/stream.js"(exports, module) {
     "use strict";
     var WebSocket2 = require_websocket();
     var { Duplex } = __require("stream");
@@ -29329,9 +29329,9 @@ var require_stream = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ws/lib/subprotocol.js
+// node_modules/ws/lib/subprotocol.js
 var require_subprotocol = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ws/lib/subprotocol.js"(exports, module) {
+  "node_modules/ws/lib/subprotocol.js"(exports, module) {
     "use strict";
     var { tokenChars } = require_validation();
     function parse4(header) {
@@ -29374,9 +29374,9 @@ var require_subprotocol = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ws/lib/websocket-server.js
+// node_modules/ws/lib/websocket-server.js
 var require_websocket_server = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ws/lib/websocket-server.js"(exports, module) {
+  "node_modules/ws/lib/websocket-server.js"(exports, module) {
     "use strict";
     var EventEmitter = __require("events");
     var http5 = __require("http");
@@ -29775,10 +29775,10 @@ var require_websocket_server = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ws/wrapper.mjs
+// node_modules/ws/wrapper.mjs
 var import_stream, import_extension, import_permessage_deflate, import_receiver, import_sender, import_subprotocol, import_websocket, import_websocket_server;
 var init_wrapper = __esm({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ws/wrapper.mjs"() {
+  "node_modules/ws/wrapper.mjs"() {
     import_stream = __toESM(require_stream(), 1);
     import_extension = __toESM(require_extension(), 1);
     import_permessage_deflate = __toESM(require_permessage_deflate(), 1);
@@ -29790,7 +29790,7 @@ var init_wrapper = __esm({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/@google/genai/dist/node/index.mjs
+// node_modules/@google/genai/dist/node/index.mjs
 var node_exports = {};
 __export(node_exports, {
   ActivityHandling: () => ActivityHandling,
@@ -44654,7 +44654,7 @@ function getApiKeyFromEnv() {
 }
 var import_p_retry, import_google_auth_library, _defaultBaseGeminiUrl, _defaultBaseVertexUrl, BaseModule, Outcome, Language, FunctionResponseScheduling, Type, AuthType, HttpElementLocation, ApiSpec, Environment, SafetyPolicy, PhishBlockThreshold, Behavior, DynamicRetrievalConfigMode, ThinkingLevel, PersonGeneration, ProminentPeople, HarmCategory, HarmBlockMethod, HarmBlockThreshold, FunctionCallingConfigMode, FinishReason, HarmProbability, HarmSeverity, UrlRetrievalStatus, BlockedReason, TrafficType, MediaModality, ModelStage, MediaResolution, Modality, Delivery, AspectRatio, ImageSize, TuningMode, AdapterSize, ResponseParseType, MatchOperation, ReinforcementTuningThinkingLevel, JobState, TuningJobState, AggregationMetric, PairwiseChoice, VideoOrientation, TuningSpeed, TuningTask, DocumentState, ServiceTier, MediaProcessing, PartMediaResolutionLevel, ToolType, ResourceScope, FeatureSelectionPreference, EmbeddingApiType, SafetyFilterLevel, ImagePromptLanguage, MaskReferenceMode, ControlReferenceType, SubjectReferenceType, EditMode, SegmentMode, VideoGenerationReferenceType, VideoGenerationMaskMode, VideoCompressionQuality, ImageResizeMode, TuningMethod, FileState, FileSource, TurnCompleteReason, InteractionStatus, VadSignalType, VoiceActivityType, StartSensitivity, EndSensitivity, ActivityHandling, TurnCoverage, AudioTranscriptionConfigMode, Scale, MusicGenerationMode, LiveMusicPlaybackControl, ToolResponse, FunctionResponseFileData, FunctionResponseBlob, FunctionResponsePart, FunctionResponse, HttpResponse, GenerateContentResponsePromptFeedback, GenerateContentResponseUsageMetadata, GenerateContentResponse, EmbedContentResponse, GenerateImagesResponse, EditImageResponse, UpscaleImageResponse, RecontextImageResponse, SegmentImageResponse, ListModelsResponse, DeleteModelResponse, AudioResponseFormat, ImageResponseFormat, TextResponseFormat, VideoResponseFormat, ResponseFormat, CountTokensResponse, ComputeTokensResponse, GenerateVideosResponse, GenerateVideosOperation, ReinforcementTuningParseResponseConfig, ReinforcementTuningAutoraterScorerParsedResponseConversionScorer, EvaluateDatasetResponse, ListTuningJobsResponse, CancelTuningJobResponse, ValidateRewardResponse, DeleteCachedContentResponse, ListCachedContentsResponse, ListDocumentsResponse, ListFileSearchStoresResponse, UploadToFileSearchStoreResumableResponse, ImportFileResponse, ImportFileOperation, ListFilesResponse, CreateFileResponse, DeleteFileResponse, RegisterFilesResponse, InlinedResponse, SingleEmbedContentResponse, InlinedEmbedContentResponse, ListBatchJobsResponse, ReplayResponse, RawReferenceImage, MaskReferenceImage, ControlReferenceImage, StyleReferenceImage, SubjectReferenceImage, ContentReferenceImage, LiveServerMessage, LiveClientToolResponse, LiveSendToolResponseParameters, LiveMusicServerMessage, UploadToFileSearchStoreResponse, UploadToFileSearchStoreOperation, PagedItem, Pager, Batches, Caches, Chats, Chat, ApiError, Files$1, CONTENT_TYPE_HEADER, SERVER_TIMEOUT_HEADER, USER_AGENT_HEADER, GOOGLE_API_CLIENT_HEADER, SDK_VERSION, LIBRARY_LABEL, VERTEX_AI_API_DEFAULT_VERSION, GOOGLE_AI_API_DEFAULT_VERSION, MULTI_REGIONAL_LOCATIONS, DEFAULT_RETRY_ATTEMPTS, DEFAULT_RETRY_INITIAL_DELAY, DEFAULT_RETRY_MAX_DELAY, DEFAULT_RETRY_EXP_BASE, DEFAULT_RETRY_JITTER, DEFAULT_RETRY_HTTP_STATUS_CODES, ApiClient, MCP_LABEL, hasMcpToolUsageFromMcpToTool, McpCallableTool, LiveMusic, LiveMusicSession, FUNCTION_RESPONSE_REQUIRES_ID, Live, defaultLiveSendClientContentParamerters, Session, DEFAULT_MAX_REMOTE_CALLS, Models, Operations, Tokens, Documents, FileSearchStores, envMemo, GoogleGenAISecurityProvider, GoogleGenAIAuthHook, HTTPClientError, UnexpectedClientError, InvalidRequestError, RequestAbortedError, RequestTimeoutError, ConnectionError, GoogleGenAiError, GeminiNextGenAPIClientError, APIError, APIUserAbortError, APIConnectionError, APIConnectionTimeoutError, BadRequestError, AuthenticationError, PermissionDeniedError, NotFoundError, ConflictError, UnprocessableEntityError, RateLimitError, InternalServerError, SDKHooks, hasOwn, ServerList, SDK_METADATA, encodeForm, encodeSimple, encodeFormQuery, DEFAULT_FETCHER, HTTPClient, mediaParamSeparator, codeRangeRE$1, defaultBackoff, PermanentError, TemporaryError, codeRangeRE, gt, webWorkerLike, isBrowserLike, ClientSDK, jsonLikeContentTypeRE, jsonlLikeContentTypeRE, GoogleGenAiDefaultError, Stream3, CR2, LF2, BOUNDARIES, MAX_BOUNDARY_LEN, DEFAULT_CONTENT_TYPES, headerValRE, SecurityErrorCode, SecurityError, _a, APIPromise, Agents, Files2, Environments, CancelInteractionByIdServerError, CancelInteractionByIdClientError, CreateInteractionServerError, CreateInteractionClientError, DeleteInteractionServerError, DeleteInteractionClientError, GetInteractionByIdServerError, GetInteractionByIdClientError, Interactions, Triggers, Webhooks, GoogleGenAI$1, LEGACY_LYRIA_MODELS, GeminiNextGenInteractions, GeminiNextGenAgents, GeminiNextGenWebhooks, GeminiNextGenTriggers, GeminiNextGenEnvironmentFiles, GeminiNextGenEnvironments, GOOGLE_API_KEY_HEADER, REQUIRED_VERTEX_AI_SCOPE, NodeAuth, NodeDownloader, NodeWebSocketFactory, NodeWebSocket, Tunings, MAX_CHUNK_SIZE, MAX_RETRY_COUNT, INITIAL_RETRY_DELAY_MS, DELAY_MULTIPLIER, X_GOOG_UPLOAD_STATUS_HEADER_FIELD, NodeUploader, NodeFiles, LANGUAGE_LABEL_PREFIX, GoogleGenAI2;
 var init_node = __esm({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/@google/genai/dist/node/index.mjs"() {
+  "node_modules/@google/genai/dist/node/index.mjs"() {
     import_p_retry = __toESM(require_p_retry(), 1);
     import_google_auth_library = __toESM(require_src5(), 1);
     init_wrapper();
@@ -53100,9 +53100,9 @@ var init_music_song_client = __esm({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/core/symbols.js
+// node_modules/undici/lib/core/symbols.js
 var require_symbols = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/core/symbols.js"(exports, module) {
+  "node_modules/undici/lib/core/symbols.js"(exports, module) {
     "use strict";
     module.exports = {
       kClose: /* @__PURE__ */ Symbol("close"),
@@ -53180,9 +53180,9 @@ var require_symbols = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/util/timers.js
+// node_modules/undici/lib/util/timers.js
 var require_timers = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/util/timers.js"(exports, module) {
+  "node_modules/undici/lib/util/timers.js"(exports, module) {
     "use strict";
     var fastNow = 0;
     var RESOLUTION_MS = 1e3;
@@ -53409,9 +53409,9 @@ var require_timers = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/core/errors.js
+// node_modules/undici/lib/core/errors.js
 var require_errors = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/core/errors.js"(exports, module) {
+  "node_modules/undici/lib/core/errors.js"(exports, module) {
     "use strict";
     var kUndiciError = /* @__PURE__ */ Symbol.for("undici.error.UND_ERR");
     var UndiciError = class extends Error {
@@ -53818,9 +53818,9 @@ var require_errors = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/core/constants.js
+// node_modules/undici/lib/core/constants.js
 var require_constants2 = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/core/constants.js"(exports, module) {
+  "node_modules/undici/lib/core/constants.js"(exports, module) {
     "use strict";
     var wellknownHeaderNames = (
       /** @type {const} */
@@ -53946,9 +53946,9 @@ var require_constants2 = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/core/tree.js
+// node_modules/undici/lib/core/tree.js
 var require_tree = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/core/tree.js"(exports, module) {
+  "node_modules/undici/lib/core/tree.js"(exports, module) {
     "use strict";
     var {
       wellknownHeaderNames,
@@ -54088,9 +54088,9 @@ var require_tree = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/core/util.js
+// node_modules/undici/lib/core/util.js
 var require_util3 = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/core/util.js"(exports, module) {
+  "node_modules/undici/lib/core/util.js"(exports, module) {
     "use strict";
     var assert3 = __require("node:assert");
     var { kDestroyed, kBodyUsed, kListeners, kBody } = require_symbols();
@@ -54909,9 +54909,9 @@ var require_util3 = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/util/stats.js
+// node_modules/undici/lib/util/stats.js
 var require_stats = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/util/stats.js"(exports, module) {
+  "node_modules/undici/lib/util/stats.js"(exports, module) {
     "use strict";
     var {
       kConnected,
@@ -54943,9 +54943,9 @@ var require_stats = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/core/diagnostics.js
+// node_modules/undici/lib/core/diagnostics.js
 var require_diagnostics = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/core/diagnostics.js"(exports, module) {
+  "node_modules/undici/lib/core/diagnostics.js"(exports, module) {
     "use strict";
     var diagnosticsChannel = __require("node:diagnostics_channel");
     var util2 = __require("node:util");
@@ -55160,9 +55160,9 @@ var require_diagnostics = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/core/request.js
+// node_modules/undici/lib/core/request.js
 var require_request = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/core/request.js"(exports, module) {
+  "node_modules/undici/lib/core/request.js"(exports, module) {
     "use strict";
     var {
       InvalidArgumentError,
@@ -55539,9 +55539,9 @@ var require_request = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/handler/wrap-handler.js
+// node_modules/undici/lib/handler/wrap-handler.js
 var require_wrap_handler = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/handler/wrap-handler.js"(exports, module) {
+  "node_modules/undici/lib/handler/wrap-handler.js"(exports, module) {
     "use strict";
     var { InvalidArgumentError } = require_errors();
     module.exports = class WrapHandler {
@@ -55622,9 +55622,9 @@ var require_wrap_handler = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/dispatcher/dispatcher.js
+// node_modules/undici/lib/dispatcher/dispatcher.js
 var require_dispatcher = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/dispatcher/dispatcher.js"(exports, module) {
+  "node_modules/undici/lib/dispatcher/dispatcher.js"(exports, module) {
     "use strict";
     var EventEmitter = __require("node:events");
     var WrapHandler = require_wrap_handler();
@@ -55664,9 +55664,9 @@ var require_dispatcher = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/handler/unwrap-handler.js
+// node_modules/undici/lib/handler/unwrap-handler.js
 var require_unwrap_handler = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/handler/unwrap-handler.js"(exports, module) {
+  "node_modules/undici/lib/handler/unwrap-handler.js"(exports, module) {
     "use strict";
     var { parseHeaders } = require_util3();
     var { InvalidArgumentError } = require_errors();
@@ -55752,9 +55752,9 @@ var require_unwrap_handler = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/dispatcher/dispatcher-base.js
+// node_modules/undici/lib/dispatcher/dispatcher-base.js
 var require_dispatcher_base = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/dispatcher/dispatcher-base.js"(exports, module) {
+  "node_modules/undici/lib/dispatcher/dispatcher-base.js"(exports, module) {
     "use strict";
     var Dispatcher = require_dispatcher();
     var UnwrapHandler = require_unwrap_handler();
@@ -55904,9 +55904,9 @@ var require_dispatcher_base = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/core/connect.js
+// node_modules/undici/lib/core/connect.js
 var require_connect = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/core/connect.js"(exports, module) {
+  "node_modules/undici/lib/core/connect.js"(exports, module) {
     "use strict";
     var net2 = __require("node:net");
     var assert3 = __require("node:assert");
@@ -56030,9 +56030,9 @@ var require_connect = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/llhttp/utils.js
+// node_modules/undici/lib/llhttp/utils.js
 var require_utils = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/llhttp/utils.js"(exports) {
+  "node_modules/undici/lib/llhttp/utils.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.enumToMap = enumToMap;
@@ -56046,9 +56046,9 @@ var require_utils = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/llhttp/constants.js
+// node_modules/undici/lib/llhttp/constants.js
 var require_constants3 = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/llhttp/constants.js"(exports) {
+  "node_modules/undici/lib/llhttp/constants.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.SPECIAL_HEADERS = exports.MINOR = exports.MAJOR = exports.HTAB_SP_VCHAR_OBS_TEXT = exports.QUOTED_STRING = exports.CONNECTION_TOKEN_CHARS = exports.HEADER_CHARS = exports.TOKEN = exports.HEX = exports.URL_CHAR = exports.USERINFO_CHARS = exports.MARK = exports.ALPHANUM = exports.NUM = exports.HEX_MAP = exports.NUM_MAP = exports.ALPHA = exports.STATUSES_HTTP = exports.H_METHOD_MAP = exports.METHOD_MAP = exports.METHODS_RTSP = exports.METHODS_ICE = exports.METHODS_HTTP = exports.HEADER_STATE = exports.FINISH = exports.STATUSES = exports.METHODS = exports.LENIENT_FLAGS = exports.FLAGS = exports.TYPE = exports.ERROR = void 0;
@@ -56669,9 +56669,9 @@ var require_constants3 = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/llhttp/llhttp-wasm.js
+// node_modules/undici/lib/llhttp/llhttp-wasm.js
 var require_llhttp_wasm = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/llhttp/llhttp-wasm.js"(exports, module) {
+  "node_modules/undici/lib/llhttp/llhttp-wasm.js"(exports, module) {
     "use strict";
     var { Buffer: Buffer4 } = __require("node:buffer");
     var wasmBase64 = "AGFzbQEAAAABJwdgAX8Bf2ADf39/AX9gAn9/AGABfwBgBH9/f38Bf2AAAGADf39/AALLAQgDZW52GHdhc21fb25faGVhZGVyc19jb21wbGV0ZQAEA2VudhV3YXNtX29uX21lc3NhZ2VfYmVnaW4AAANlbnYLd2FzbV9vbl91cmwAAQNlbnYOd2FzbV9vbl9zdGF0dXMAAQNlbnYUd2FzbV9vbl9oZWFkZXJfZmllbGQAAQNlbnYUd2FzbV9vbl9oZWFkZXJfdmFsdWUAAQNlbnYMd2FzbV9vbl9ib2R5AAEDZW52GHdhc21fb25fbWVzc2FnZV9jb21wbGV0ZQAAAzU0BQYAAAMAAAAAAAADAQMAAwMDAAACAAAAAAICAgICAgICAgIBAQEBAQEBAQEBAwAAAwAAAAQFAXABExMFAwEAAgYIAX8BQcDZBAsHxQcoBm1lbW9yeQIAC19pbml0aWFsaXplAAgZX19pbmRpcmVjdF9mdW5jdGlvbl90YWJsZQEAC2xsaHR0cF9pbml0AAkYbGxodHRwX3Nob3VsZF9rZWVwX2FsaXZlADcMbGxodHRwX2FsbG9jAAsGbWFsbG9jADkLbGxodHRwX2ZyZWUADARmcmVlAAwPbGxodHRwX2dldF90eXBlAA0VbGxodHRwX2dldF9odHRwX21ham9yAA4VbGxodHRwX2dldF9odHRwX21pbm9yAA8RbGxodHRwX2dldF9tZXRob2QAEBZsbGh0dHBfZ2V0X3N0YXR1c19jb2RlABESbGxodHRwX2dldF91cGdyYWRlABIMbGxodHRwX3Jlc2V0ABMObGxodHRwX2V4ZWN1dGUAFBRsbGh0dHBfc2V0dGluZ3NfaW5pdAAVDWxsaHR0cF9maW5pc2gAFgxsbGh0dHBfcGF1c2UAFw1sbGh0dHBfcmVzdW1lABgbbGxodHRwX3Jlc3VtZV9hZnRlcl91cGdyYWRlABkQbGxodHRwX2dldF9lcnJubwAaF2xsaHR0cF9nZXRfZXJyb3JfcmVhc29uABsXbGxodHRwX3NldF9lcnJvcl9yZWFzb24AHBRsbGh0dHBfZ2V0X2Vycm9yX3BvcwAdEWxsaHR0cF9lcnJub19uYW1lAB4SbGxodHRwX21ldGhvZF9uYW1lAB8SbGxodHRwX3N0YXR1c19uYW1lACAabGxodHRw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AXRrQT5qIQILIAEgAjYCHCABQgA3AhAgAkECdEH01wBqIQACQEHI1QAoAgAiA0EBIAJ0IgdxRQRAIAAgATYCAEHI1QAgAyAHcjYCACABIAA2AhggASABNgIIIAEgATYCDAwBCyAEQRkgAkEBdmtBACACQR9HG3QhAiAAKAIAIQACQANAIAAiAygCBEF4cSAERg0BIAJBHXYhACACQQF0IQIgAyAAQQRxakEQaiIHKAIAIgANAAsgByABNgIAIAEgAzYCGCABIAE2AgwgASABNgIIDAELIAMoAggiACABNgIMIAMgATYCCCABQQA2AhggASADNgIMIAEgADYCCAtB5NUAQeTVACgCAEEBayIAQX8gABs2AgALCwcAIAAtACgLBwAgAC0AKgsHACAALQArCwcAIAAtACkLBwAgAC8BNAsHACAALQAwC0ABBH8gACgCGCEBIAAvAS4hAiAALQAoIQMgACgCOCEEIAAQOCAAIAQ2AjggACADOgAoIAAgAjsBLiAAIAE2AhgL5YUCAgd/A34gASACaiEEAkAgACIDKAIMIgANACADKAIEBEAgAyABNgIECyMAQRBrIgkkAAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAn8CQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkAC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C0HjAQwHC0HXAQwGC0HYAQwFC0HZAQwEC0HaAQwDC0HbAQwCC0HdAQwBC0HcAQshAgNAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQCADAn8CQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAn8CQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAn8CQAJAAkACQAJAAkACQAJ/AkACQAJAAn8CQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAIAMCfwJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACfwJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkAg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ogKiAqICogKiAqICogKiAqICogKiAqICogIAogILIAQgAUEBaiIBRw0AC0HJACECDOwCCyABQQFqIQEgA0Evai0AAEEBcQ2lAiADQQA2AhwgAyABNgIUIANBlxA2AhAgA0EKNgIMQQAhAgzrAgsgASAERwRAA0AgAS0AAEEgRw0VIAQgAUEBaiIBRw0AC0H4ACECDOsCC0H4ACECDOoCCyADQQI6ACgMOAtBACECIANBADYCHCADQb8LNgIQIANBAjYCDCADIAFBAWo2AhQM6AILQQAhAgzOAgtBDSECDM0CC0ETIQIMzAILQRUhAgzLAgtBFiECDMoCC0EYIQIMyQILQRkhAgzIAgtBGiECDMcCC0EbIQIMxgILQRwhAgzFAgtBHSECDMQCC0EeIQIMwwILQR8hAgzCAgtBICECDMECC0EiIQIMwAILQSMhAgy/AgtBJSECDL4CC0HlACECDL0CCyADQT02AhwgAyABNgIUIAMgADYCDEEAIQIM1QILIANBGzYCHCADIAE2AhQgA0GkHDYCECADQRU2AgxBACECDNQCCyADQSA2AhwgAyABNgIUIANBmBo2AhAgA0EVNgIMQQAhAgzTAgsgA0ETNgIcIAMgATYCFCADQZgaNgIQIANBFTYCDEEAIQIM0gILIANBCzYCHCADIAE2AhQgA0GYGjYCECADQRU2AgxBACECDNECCyADQRA2AhwgAyABNgIUIANBmBo2AhAgA0EVNgIMQQAhAgzQAgsgA0EgNgIcIAMgATYCFCADQaQcNgIQIANBFTYCDEEAIQIMzwILIANBCzYCHCADIAE2AhQgA0GkHDYCECADQRU2AgxBACECDM4CCyADQQw2AhwgAyABNgIUIANBpBw2AhAgA0EVNgIMQQAhAgzNAgtBACECIANBADYCHCADIAE2AhQgA0HdDjYCECADQRI2AgwMzAILAkADQAJAIAEtAABBCmsOBAACAgACCyAEIAFBAWoiAUcNAAtB/QEhAgzMAgsCQAJAIAMtADZBAUcNAEEAIQACQCADKAI4IgJFDQAgAigCYCICRQ0AIAMgAhEAACEACyAARQ0AIABBFUcNASADQfwBNgIcIAMgATYCFCADQdwZNgIQIANBFTYCDEEAIQIMzQILQdwBIQIMswILIANBADYCHCADIAE2AhQgA0H5CzYCECADQR82AgxBACECDMsCCwJAAkAgAy0AKEEBaw4CBAEAC0HbASECDLICC0HUASECDLECCyADQQI6ADFBACEAAkAgAygCOCICRQ0AIAIoAgAiAkUNACADIAIRAAAhAAsgAEUEQEHdASECDLECCyAAQRVHBEAgA0EANgIcIAMgATYCFCADQbQMNgIQIANBEDYCDEEAIQIMygILIANB+wE2AhwgAyABNgIUIANBgRo2AhAgA0EVNgIMQQAhAgzJAgsgASAERgRAQfoBIQIMyQILIAEtAABByABGDQEgA0EBOgAoC0HAASECDK4CC0HaASECDK0CCyABIARHBEAgA0EMNgIIIAMgATYCBEHZASECDK0CC0H5ASECDMUCCyABIARGBEBB+AEhAgzFAgsgAS0AAEHIAEcNBCABQQFqIQFB2AEhAgyrAgsgASAERgRAQfcBIQIMxAILAkACQCABLQAAQcUAaw4QAAUFBQUFBQUFBQUFBQUFAQULIAFBAWohAUHWASECDKsCCyABQQFqIQFB1wEhAgyqAgtB9gEhAiABIARGDcICIAMoAgAiACAEIAFraiEFIAEgAGtBAmohBgJAA0AgAS0AACAAQbrVAGotAABHDQMgAEECRg0BIABBAWohACAEIAFBAWoiAUcNAAsgAyAFNgIADMMCCyADKAIEIQAgA0IANwMAIAMgACAGQQFqIgEQLiIARQRAQeMBIQIMqgILIANB9QE2AhwgAyABNgIUIAMgADYCDEEAIQIMwgILQfQBIQIgASAERg3BAiADKAIAIgAgBCABa2ohBSABIABrQQFqIQYCQANAIAEtAAAgAEG41QBqLQAARw0CIABBAUYNASAAQQFqIQAgBCABQQFqIgFHDQALIAMgBTYCAAzCAgsgA0GBBDsBKCADKAIEIQAgA0IANwMAIAMgACAGQQFqIgEQLiIADQMMAgsgA0EANgIAC0EAIQIgA0EANgIcIAMgATYCFCADQeUfNgIQIANBCDYCDAy/AgtB1QEhAgylAgsgA0HzATYCHCADIAE2AhQgAyAANgIMQQAhAgy9AgtBACEAAkAgAygCOCICRQ0AIAIoAkAiAkUNACADIAIRAAAhAAsgAEUNbiAAQRVHBEAgA0EANgIcIAMgATYCFCADQYIPNgIQIANBIDYCDEEAIQIMvQILIANBjwE2AhwgAyABNgIUIANB7Bs2AhAgA0EVNgIMQQAhAgy8AgsgASAERwRAIANBDTYCCCADIAE2AgRB0wEhAgyjAgtB8gEhAgy7AgsgASAERgRAQfEBIQIMuwILAkACQAJAIAEtAABByABrDgsAAQgICAgICAgIAggLIAFBAWohAUHQASECDKMCCyABQQFqIQFB0QEhAgyiAgsgAUEBaiEBQdIBIQIMoQILQfABIQIgASAERg25AiADKAIAIgAgBCABa2ohBiABIABrQQJqIQUDQCABLQAAIABBtdUAai0AAEcNBCAAQQJGDQMgAEEBaiEAIAQgAUEBaiIBRw0ACyADIAY2AgAMuQILQe8BIQIgASAERg24AiADKAIAIgAgBCABa2ohBiABIABrQQFqIQUDQCABLQAAIABBs9UAai0AAEcNAyAAQQFGDQIgAEEBaiEAIAQgAUEBaiIBRw0ACyADIAY2AgAMuAILQe4BIQIgASAERg23AiADKAIAIgAgBCABa2ohBiABIABrQQJqIQUDQCABLQAAIABBsNUAai0AAEcNAiAAQQJGDQEgAEEBaiEAIAQgAUEBaiIBRw0ACyADIAY2AgAMtwILIAMoAgQhACADQgA3AwAgAyAAIAVBAWoiARArIgBFDQIgA0HsATYCHCADIAE2AhQgAyAANgIMQQAhAgy2AgsgA0EANgIACyADKAIEIQAgA0EANgIEIAMgACABECsiAEUNnAIgA0HtATYCHCADIAE2AhQgAyAANgIMQQAhAgy0AgtBzwEhAgyaAgtBACEAAkAgAygCOCICRQ0AIAIoAjQiAkUNACADIAIRAAAhAAsCQCAABEAgAEEVRg0BIANBADYCHCADIAE2AhQgA0HqDTYCECADQSY2AgxBACECDLQCC0HOASECDJoCCyADQesBNgIcIAMgATYCFCADQYAbNgIQIANBFTYCDEEAIQIMsgILIAEgBEYEQEHrASECDLICCyABLQAAQS9GBEAgAUEBaiEBDAELIANBADYCHCADIAE2AhQgA0GyODYCECADQQg2AgxBACECDLECC0HNASECDJcCCyABIARHBEAgA0EONgIIIAMgATYCBEHMASECDJcCC0HqASECDK8CCyABIARGBEBB6QEhAgyvAgsgAS0AAEEwayIAQf8BcUEKSQRAIAMgADoAKiABQQFqIQFBywEhAgyWAgsgAygCBCEAIANBADYCBCADIAAgARAvIgBFDZcCIANB6AE2AhwgAyABNgIUIAMgADYCDEEAIQIMrgILIAEgBEYEQEHnASECDK4CCwJAIAEtAABBLkYEQCABQQFqIQEMAQsgAygCBCEAIANBADYCBCADIAAgARAvIgBFDZgCIANB5gE2AhwgAyABNgIUIAMgADYCDEEAIQIMrgILQcoBIQIMlAILIAEgBEYEQEHlASECDK0CC0EAIQBBASEFQQEhB0EAIQICQAJAAkACQAJAAn8CQAJAAkACQAJAAkACQCABLQAAQTBrDgoKCQABAgMEBQYICwtBAgwGC0EDDAULQQQMBAtBBQwDC0EGDAILQQcMAQtBCAshAkEAIQVBACEHDAILQQkhAkEBIQBBACEFQQAhBwwBC0EAIQVBASECCyADIAI6ACsgAUEBaiEBAkACQCADLQAuQRBxDQACQAJAAkAgAy0AKg4DAQACBAsgB0UNAwwCCyAADQEMAgsgBUUNAQsgAygCBCEAIANBADYCBCADIAAgARAvIgBFDQIgA0HiATYCHCADIAE2AhQgAyAANgIMQQAhAgyvAgsgAygCBCEAIANBADYCBCADIAAgARAvIgBFDZoCIANB4wE2AhwgAyABNgIUIAMgADYCDEEAIQIMrgILIAMoAgQhACADQQA2AgQgAyAAIAEQLyIARQ2YAiADQeQBNgIcIAMgATYCFCADIAA2AgwMrQILQckBIQIMkwILQQAhAAJAIAMoAjgiAkUNACACKAJEIgJFDQAgAyACEQAAIQALAkAgAARAIABBFUYNASADQQA2AhwgAyABNgIUIANBpA02AhAgA0EhNgIMQQAhAgytAgtByAEhAgyTAgsgA0HhATYCHCADIAE2AhQgA0HQGjYCECADQRU2AgxBACECDKsCCyABIARGBEBB4QEhAgyrAgsCQCABLQAAQSBGBEAgA0EAOwE0IAFBAWohAQwBCyADQQA2AhwgAyABNgIUIANBmRE2AhAgA0EJNgIMQQAhAgyrAgtBxwEhAgyRAgsgASAERgRAQeABIQIMqgILAkAgAS0AAEEwa0H/AXEiAkEKSQRAIAFBAWohAQJAIAMvATQiAEGZM0sNACADIABBCmwiADsBNCAAQf7/A3EgAkH//wNzSw0AIAMgACACajsBNAwCC0EAIQIgA0EANgIcIAMgATYCFCADQZUeNgIQIANBDTYCDAyrAgsgA0EANgIcIAMgATYCFCADQZUeNgIQIANBDTYCDEEAIQIMqgILQcYBIQIMkAILIAEgBEYEQEHfASECDKkCCwJAIAEtAABBMGtB/wFxIgJBCkkEQCABQQFqIQECQCADLwE0IgBBmTNLDQAgAyAAQQpsIgA7ATQgAEH+/wNxIAJB//8Dc0sNACADIAAgAmo7ATQMAgtBACECIANBADYCHCADIAE2AhQgA0GVHjYCECADQQ02AgwMqgILIANBADYCHCADIAE2AhQgA0GVHjYCECADQQ02AgxBACECDKkCC0HFASECDI8CCyABIARGBEBB3gEhAgyoAgsCQCABLQAAQTBrQf8BcSICQQpJBEAgAUEBaiEBAkAgAy8BNCIAQZkzSw0AIAMgAEEKbCIAOwE0IABB/v8DcSACQf//A3NLDQAgAyAAIAJqOwE0DAILQQAhAiADQQA2AhwgAyABNgIUIANBlR42AhAgA0ENNgIMDKkCCyADQQA2AhwgAyABNgIUIANBlR42AhAgA0ENNgIMQQAhAgyoAgtBxAEhAgyOAgsgASAERgRAQd0BIQIMpwILAkACQAJAAkAgAS0AAEEKaw4XAgMDAAMDAwMDAwMDAwMDAwMDAwMDAwEDCyABQQFqDAULIAFBAWohAUHDASECDI8CCyABQQFqIQEgA0Evai0AAEEBcQ0IIANBADYCHCADIAE2AhQgA0GNCzYCECADQQ02AgxBACECDKcCCyADQQA2AhwgAyABNgIUIANBjQs2AhAgA0ENNgIMQQAhAgymAgsgASAERwRAIANBDzYCCCADIAE2AgRBASECDI0CC0HcASECDKUCCwJAAkADQAJAIAEtAABBCmsOBAIAAAMACyAEIAFBAWoiAUcNAAtB2wEhAgymAgsgAygCBCEAIANBADYCBCADIAAgARAtIgBFBEAgAUEBaiEBDAQLIANB2gE2AhwgAyAANgIMIAMgAUEBajYCFEEAIQIMpQILIAMoAgQhACADQQA2AgQgAyAAIAEQLSIADQEgAUEBagshAUHBASECDIoCCyADQdkBNgIcIAMgADYCDCADIAFBAWo2AhRBACECDKICC0HCASECDIgCCyADQS9qLQAAQQFxDQEgA0EANgIcIAMgATYCFCADQeQcNgIQIANBGTYCDEEAIQIMoAILIAEgBEYEQEHZASEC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IAFBAWohAUGeASECDOQBCyABQQFqIQFBnwEhAgzjAQtBtwEhAiABIARGDfsBIAMoAgAiACAEIAFraiEFIAEgAGtBA2ohBgJAA0AgAS0AACAAQezUAGotAABHDSggAEEDRg0BIABBAWohACAEIAFBAWoiAUcNAAsgAyAFNgIADPwBCyADQQA2AgAgBkEBaiEBQQ0MKAtBtgEhAiABIARGDfoBIAMoAgAiACAEIAFraiEFIAEgAGtBAmohBgJAA0AgAS0AACAAQaHVAGotAABHDScgAEECRg0BIABBAWohACAEIAFBAWoiAUcNAAsgAyAFNgIADPsBCyADQQA2AgAgBkEBaiEBQQwMJwtBtQEhAiABIARGDfkBIAMoAgAiACAEIAFraiEFIAEgAGtBAWohBgJAA0AgAS0AACAAQerUAGotAABHDSYgAEEBRg0BIABBAWohACAEIAFBAWoiAUcNAAsgAyAFNgIADPoBCyADQQA2AgAgBkEBaiEBQQMMJgtBtAEhAiABIARGDfgBIAMoAgAiACAEIAFraiEFIAEgAGtBAWohBgJAA0AgAS0AACAAQejUAGotAABHDSUgAEEBRg0BIABBAWohACAEIAFBAWoiAUcNAAsgAyAFNgIADPkBCyADQQA2AgAgBkEBaiEBQSYMJQsgASAERgRAQbMBIQIM+AELAkACQCABLQAAQdQAaw4CAAEnCyABQQFqIQFBmQEhAgzfAQsgAUEBaiEBQZoBIQIM3gELQbIBIQIgASAERg32ASADKAIAIgAgBCABa2ohBSABIABrQQFqIQYCQANAIAEtAAAgAEHm1ABqLQAARw0jIABBAUYNASAAQQFqIQAgBCABQQFqIgFHDQALIAMgBTYCAAz3AQsgA0EANgIAIAZBAWohAUEnDCMLQbEBIQIgASAERg31ASADKAIAIgAgBCABa2ohBSABIABrQQFqIQYCQANAIAEtAAAgAEHk1ABqLQAARw0iIABBAUYNASAAQQFqIQAgBCABQQFqIgFHDQALIAMgBTYCAAz2AQsgA0EANgIAIAZBAWohAUEcDCILQbABIQIgASAERg30ASADKAIAIgAgBCABa2ohBSABIABrQQVqIQYCQANAIAEtAAAgAEHe1ABqLQAARw0hIABBBUYNASAAQQFqIQAgBCABQQFqIgFHDQALIAMgBTYCAAz1AQsgA0EANgIAIAZBAWohAUEGDCELQa8BIQIgASAERg3zASADKAIAIgAgBCABa2ohBSABIABrQQRqIQYCQANAIAEtAAAgAEHZ1ABqLQAARw0gIABBBEYNASAAQQFqIQAgBCABQQFqIgFHDQALIAMgBTYCAAz0AQsgA0EANgIAIAZBAWohAUEZDCALIAEgBEYEQEGuASECDPMBCwJAAkACQAJAIAEtAABBLWsOIwAkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJAEkJCQkJAIkJCQDJAsgAUEBaiEBQY4BIQIM3AELIAFBAWohAUGPASECDNsBCyABQQFqIQFBlAEhAgzaAQsgAUEBaiEBQZUBIQIM2QELQa0BIQIgASAERg3xASADKAIAIgAgBCABa2ohBSABIABrQQFqIQYCQANAIAEtAAAgAEHX1ABqLQAARw0eIABBAUYNASAAQQFqIQAgBCABQQFqIgFHDQALIAMgBTYCAAzyAQsgA0EANgIAIAZBAWohAUELDB4LIAEgBEYEQEGsASECDPEBCwJAAkAgAS0AAEHBAGsOAwAgASALIAFBAWohAUGQASECDNgBCyABQQFqIQFBkwEhAgzXAQsgASAERgRAQasBIQIM8AELAkACQCABLQAAQcEAaw4PAB8fHx8fHx8fHx8fHx8BHwsgAUEBaiEBQZEBIQIM1wELIAFBAWohAUGSASECDNYBCyABIARGBEBBqgEhAgzvAQsgAS0AAEHMAEcNHCABQQFqIQFBCgwbC0GpASECIAEgBEYN7QEgAygCACIAIAQgAWtqIQUgASAAa0EFaiEGAkADQCABLQAAIABB0dQAai0AAEcNGiAAQQVGDQEgAEEBaiEAIAQgAUEBaiIBRw0ACyADIAU2AgAM7gELIANBADYCACAGQQFqIQFBHgwaC0GoASECIAEgBEYN7AEgAygCACIAIAQgAWtqIQUgASAAa0EGaiEGAkADQCABLQAAIABBytQAai0AAEcNGSAAQQZGDQEgAEEBaiEAIAQgAUEBaiIBRw0ACyADIAU2AgAM7QELIANBADYCACAGQQFqIQFBFQwZC0GnASECIAEgBEYN6wEgAygCACIAIAQgAWtqIQUgASAAa0ECaiEGAkADQCABLQAAIABBx9QAai0AAEcNGCAAQQJGDQEgAEEBaiEAIAQgAUEBaiIBRw0ACyADIAU2AgAM7AELIANBADYCACAGQQFqIQFBFwwYC0GmASECIAEgBEYN6gEgAygCACIAIAQgAWtqIQUgASAAa0EFaiEGAkADQCABLQAAIABBwdQAai0AAEcNFyAAQQVGDQEgAEEBaiEAIAQgAUEBaiIBRw0ACyADIAU2AgAM6wELIANBADYCACAGQQFqIQFBGAwXCyABIARGBEBBpQEhAgzqAQsCQAJAIAEtAABByQBrDgcAGRkZGRkBGQsgAUEBaiEBQYsBIQIM0QELIAFBAWohAUGMASECDNABC0GkASECIAEgBEYN6AEgAygCACIAIAQgAWtqIQUgASAAa0EBaiEGAkADQCABLQAAIABBptUAai0AAEcNFSAAQQFGDQEgAEEBaiEAIAQgAUEBaiIBRw0ACyADIAU2AgAM6QELIANBADYCACAGQQFqIQFBCQwVC0GjASECIAEgBEYN5wEgAygCACIAIAQgAWtqIQUgASAAa0EBaiEGAkADQCABLQAAIABBpNUAai0AAEcNFCAAQQFGDQEgAEEBaiEAIAQgAUEBaiIBRw0ACyADIAU2AgAM6AELIANBADYCACAGQQFqIQFBHwwUC0GiASECIAEgBEYN5gEgAygCACIAIAQgAWtqIQUgASAAa0ECaiEGAkADQCABLQAAIABBvtQAai0AAEcNEyAAQQJGDQEgAEEBaiEAIAQgAUEBaiIBRw0ACyADIAU2AgAM5wELIANBADYCACAGQQFqIQFBAgwTC0GhASECIAEgBEYN5QEgAygCACIAIAQgAWtqIQUgASAAa0EBaiEGA0AgAS0AACAAQbzUAGotAABHDREgAEEBRg0CIABBAWohACAEIAFBAWoiAUcNAAsgAyAFNgIADOUBCyABIARGBEBBoAEhAgzlAQtBASABLQAAQd8ARw0RGiABQQFqIQFBhwEhAgzLAQsgA0EANgIAIAZBAWohAUGIASECDMoBC0GfASECIAEgBEYN4gEgAygCACIAIAQgAWtqIQUgASAAa0EIaiEGAkADQCABLQAAIABBhNUAai0AAEcNDyAAQQhGDQEgAEEBaiEAIAQgAUEBaiIBRw0ACyADIAU2AgAM4wELIANBADYCACAGQQFqIQFBKQwPC0GeASECIAEgBEYN4QEgAygCACIAIAQgAWtqIQUgASAAa0EDaiEGAkADQCABLQAAIABBuNQAai0AAEcNDiAAQQNGDQEgAEEBaiEAIAQgAUEBaiIBRw0ACyADIAU2AgAM4gELIANBADYCACAGQQFqIQFBLQwOCyABIARGBEBBnQEhAgzhAQsgAS0AAEHFAEcNDiABQQFqIQFBhAEhAgzHAQsgASAERgRAQZwBIQIM4AELAkACQCABLQAAQcwAaw4IAA8PDw8PDwEPCyABQQFqIQFBggEhAgzHAQsgAUEBaiEBQYMBIQIMxgELQZsBIQIgASAERg3eASADKAIAIgAgBCABa2ohBSABIABrQQRqIQYCQANAIAEtAAAgAEGz1ABqLQAARw0LIABBBEYNASAAQQFqIQAgBCABQQFqIgFHDQALIAMgBTYCAAzfAQsgA0EANgIAIAZBAWohAUEjDAsLQZoBIQIgASAERg3dASADKAIAIgAgBCABa2ohBSABIABrQQJqIQYCQANAIAEtAAAgAEGw1ABqLQAARw0KIABBAkYNASAAQQFqIQAgBCABQQFqIgFHDQALIAMgBTYCAAzeAQsgA0EANgIAIAZBAWohAUEADAoLIAEgBEYEQEGZASECDN0BCwJAAkAgAS0AAEHIAGsOCAAMDAwMDAwBDAsgAUEBaiEBQf0AIQIMxAELIAFBAWohAUGAASECDMMBCyABIARGBEBBmAEhAgzcAQsCQAJAIAEtAABBzgBrDgMACwELCyABQQFqIQFB/gAhAgzDAQsgAUEBaiEBQf8AIQIMwgELIAEgBEYEQEGXASECDNsBCyABLQAAQdkARw0IIAFBAWohAUEIDAcLQZYBIQIgASAERg3ZASADKAIAIgAgBCABa2ohBSABIABrQQNqIQYCQANAIAEtAAAgAEGs1ABqLQAARw0GIABBA0YNASAAQQFqIQAgBCABQQFqIgFHDQALIAMgBTYCAAzaAQsgA0EANgIAIAZBAWohAUEFDAYLQZUBIQIgASAERg3YASADKAIAIgAgBCABa2ohBSABIABrQQVqIQYCQANAIAEtAAAgAEGm1ABqLQAARw0FIABBBUYNASAAQQFqIQAgBCABQQFqIgFHDQALIAMgBTYCAAzZAQsgA0EANgIAIAZBAWohAUEWDAULQZQBIQIgASAERg3XASADKAIAIgAgBCABa2ohBSABIABrQQJqIQYCQANAIAEtAAAgAEGh1QBqLQAARw0EIABBAkYNASAAQQFqIQAgBCABQQFqIgFHDQALIAMgBTYCAAzYAQsgA0EANgIAIAZBAWohAUEQDAQLIAEgBEYEQEGTASECDNcBCwJAAkAgAS0AAEHDAGsODAAGBgYGBgYGBgYGAQYLIAFBAWohAUH5ACECDL4BCyABQQFqIQFB+gAhAgy9AQtBkgEhAiABIARGDdUBIAMoAgAiACAEIAFraiEFIAEgAGtBBWohBgJAA0AgAS0AACAAQaDUAGotAABHDQIgAEEFRg0BIABBAWohACAEIAFBAWoiAUcNAAsgAyAFNgIADNYBCyADQQA2AgAgBkEBaiEBQSQMAgsgA0EANgIADAILIAEgBEYEQEGRASECDNQBCyABLQAAQcwARw0BIAFBAWohAUETCzoAKSADKAIEIQAgA0EANgIEIAMgACABEC4iAA0CDAELQQAhAiADQQA2AhwgAyABNgIUIANB/h82AhAgA0EGNgIMDNEBC0H4ACECDLcBCyADQZABNgIcIAMgATYCFCADIAA2AgxBACECDM8BC0EAIQACQCADKAI4IgJFDQAgAigCQCICRQ0AIAMgAhEAACEACyAARQ0AIABBFUYNASADQQA2AhwgAyABNgIUIANBgg82AhAgA0EgNgIMQQAhAgzOAQtB9wAhAgy0AQsgA0GPATYCHCADIAE2AhQgA0HsGzYCECADQRU2AgxBACECDMwBCyABIARGBEBBjwEhAgzMAQsCQCABLQAAQSBGBEAgAUEBaiEBDAELIANBADYCHCADIAE2AhQgA0GbHzYCECADQQY2AgxBACECDMwBC0ECIQIMsgELA0AgAS0AAEEgRw0CIAQgAUEBaiIBRw0AC0GOASECDMoBCyABIARGBEBBjQEhAgzKAQsCQCABLQAAQQlrDgRKAABKAAtB9QAhAgywAQsgAy0AKUEFRgRAQfYAIQIMsAELQfQAIQIMrwELIAEgBEYEQEGMASECDMgBCyADQRA2AgggAyABNgIEDAoLIAEgBEYEQEGLASECDMcBCwJAIAEtAABBCWsOBEcAAEcAC0HzACECDK0BCyABIARHBEAgA0EQNgIIIAMgATYCBEHxACECDK0BC0GKASECDMUBCwJAIAEgBEcEQANAIAEtAABBoNAAai0AACIAQQNHBEACQCAAQQFrDgJJAAQLQfAAIQIMrwELIAQgAUEBaiIBRw0AC0GIASEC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BCABQQFqIgFHDQALQfsAIQIMpwELIAMoAgQhACADQQA2AgQgAyAAIAEQLCIARQ0DIANB2wA2AhwgAyABNgIUIAMgADYCDEEAIQIMpgELIAMoAgQhACADQQA2AgQgAyAAIAEQLCIARQ0DIANB3QA2AhwgAyABNgIUIAMgADYCDEEAIQIMpQELIAMoAgQhACADQQA2AgQgAyAAIAEQLCIARQ0DIANB+gA2AhwgAyABNgIUIAMgADYCDEEAIQIMpAELIANBADYCHCADIAE2AhQgA0G8CjYCECADQQc2AgxBACECDKMBC0HPACECDIkBC0HRACECDIgBC0HnACECDIcBCyABIARGBEBB+gAhAgygAQsCQCABLQAAQQlrDgQgAAAgAAsgAUEBaiEBQeYAIQIMhgELIAEgBEYEQEH5ACECDJ8BCwJAIAEtAABBCWsOBB8AAB8AC0EAIQACQCADKAI4IgJFDQAgAigCOCICRQ0AIAMgAhEAACEACyAARQRAQeIBIQIMhgELIABBFUcEQCADQQA2AhwgAyABNgIUIANByQ02AhAgA0EaNgIMQQAhAgyfAQsgA0H4ADYCHCADIAE2AhQgA0HqGjYCECADQRU2AgxBACECDJ4BCyABIARHBEAgA0ENNgIIIAMgATYCBEHkACECDIUBC0H3ACECDJ0BCyABIARGBEBB9gAhAgydAQsCQAJAAkAgAS0AAEHIAGsOCwABCwsLCwsLCwsCCwsgAUEBaiEBQd0AIQIMhQELIAFBAWohAUHgACECDIQBCyABQQFqIQFB4wAhAgyDAQtB9QAhAiABIARGDZsBIAMoAgAiACAEIAFraiEFIAEgAGtBAmohBgJAA0AgAS0AACAAQbXVAGotAABHDQggAEECRg0BIABBAWohACAEIAFBAWoiAUcNAAsgAyAFNgIADJwBCyADKAIEIQAgA0IANwMAIAMgACAGQQFqIgEQKyIABEAgA0H0ADYCHCADIAE2AhQgAyAANgIMQQAhAgycAQtB4gAhAgyCAQtBACEAAkAgAygCOCICRQ0AIAIoAjQiAkUNACADIAIRAAAhAAsCQCAABEAgAEEVRg0BIANBADYCHCADIAE2AhQgA0HqDTYCECADQSY2AgxBACECDJwBC0HhACECDIIBCyADQfMANgIcIAMgATYCFCADQYAbNgIQIANBFTYCDEEAIQIMmgELIAMtACkiAEEja0ELSQ0JAkAgAEEGSw0AQQEgAHRBygBxRQ0ADAoLQQAhAiADQQA2AhwgAyABNgIUIANB7Qk2AhAgA0EINgIMDJkBC0HyACECIAEgBEYNmAEgAygCACIAIAQgAWtqIQUgASAAa0EBaiEGAkADQCABLQAAIABBs9UAai0AAEcNBSAAQQFGDQEgAEEBaiEAIAQgAUEBaiIBRw0ACyADIAU2AgAMmQELIAMoAgQhACADQgA3AwAgAyAAIAZBAWoiARArIgAEQCADQfEANgIcIAMgATYCFCADIAA2AgxBACECDJkBC0HfACECDH8LQQAhAAJAIAMoAjgiAkUNACACKAI0IgJFDQAgAyACEQAAIQALAkAgAARAIABBFUYNASADQQA2AhwgAyABNgIUIANB6g02AhAgA0EmNgIMQQAhAgyZAQtB3gAhAgx/CyADQfAANgIcIAMgATYCFCADQYAbNgIQIANBFTYCDEEAIQIMlwELIAMtAClBIUYNBiADQQA2AhwgAyABNgIUIANBkQo2AhAgA0EINgIMQQAhAgyWAQtB7wAhAiABIARGDZUBIAMoAgAiACAEIAFraiEFIAEgAGtBAmohBgJAA0AgAS0AACAAQbDVAGotAABHDQIgAEECRg0BIABBAWohACAEIAFBAWoiAUcNAAsgAyAFNgIADJYBCyADKAIEIQAgA0IANwMAIAMgACAGQQFqIgEQKyIARQ0CIANB7QA2AhwgAyABNgIUIAMgADYCDEEAIQIMlQELIANBADYCAAsgAygCBCEAIANBADYCBCADIAAgARArIgBFDYABIANB7gA2AhwgAyABNgIUIAMgADYCDEEAIQIMkwELQdwAIQIMeQtBACEAAkAgAygCOCICRQ0AIAIoAjQiAkUNACADIAIRAAAhAAsCQCAABEAgAEEVRg0BIANBADYCHCADIAE2AhQgA0HqDTYCECADQSY2AgxBACECDJMBC0HbACECDHkLIANB7AA2AhwgAyABNgIUIANBgBs2AhAgA0EVNgIMQQAhAgyRAQsgAy0AKSIAQSNJDQAgAEEuRg0AIANBADYCHCADIAE2AhQgA0HJCTYCECADQQg2AgxBACECDJABC0HaACECDHYLIAEgBEYEQEHrACECDI8BCwJAIAEtAABBL0YEQCABQQFqIQEMAQsgA0EANgIcIAMgATYCFCADQbI4NgIQIANBCDYCDEEAIQIMjwELQdkAIQIMdQsgASAERwRAIANBDjYCCCADIAE2AgRB2AAhAgx1C0HqACECDI0BCyABIARGBEBB6QAhAgyNAQsgAS0AAEEwayIAQf8BcUEKSQRAIAMgADoAKiABQQFqIQFB1wAhAgx0CyADKAIEIQAgA0EANgIEIAMgACABEC8iAEUNeiADQegANgIcIAMgATYCFCADIAA2AgxBACECDIwBCyABIARGBEBB5wAhAgyMAQsCQCABLQAAQS5GBEAgAUEBaiEBDAELIAMoAgQhACADQQA2AgQgAyAAIAEQLyIARQ17IANB5gA2AhwgAyABNgIUIAMgADYCDEEAIQIMjAELQdYAIQIMcgsgASAERgRAQeUAIQIMiwELQQAhAEEBIQVBASEHQQAhAgJAAkACQAJAAkACfwJAAkACQAJAAkACQAJAIAEtAABBMGsOCgoJAAECAwQFBggLC0ECDAYLQQMMBQtBBAwEC0EFDAMLQQYMAgtBBwwBC0EICyECQQAhBUEAIQcMAgtBCSECQQEhAEEAIQVBACEHDAELQQAhBUEBIQILIAMgAjoAKyABQQFqIQECQAJAIAMtAC5BEHENAAJAAkACQCADLQAqDgMBAAIECyAHRQ0DDAILIAANAQwCCyAFRQ0BCyADKAIEIQAgA0EANgIEIAMgACABEC8iAEUNAiADQeIANgIcIAMgATYCFCADIAA2AgxBACECDI0BCyADKAIEIQAgA0EANgIEIAMgACABEC8iAEUNfSADQeMANgIcIAMgATYCFCADIAA2AgxBACECDIwBCyADKAIEIQAgA0EANgIEIAMgACABEC8iAEUNeyADQeQANgIcIAMgATYCFCADIAA2AgwMiwELQdQAIQIMcQsgAy0AKUEiRg2GAUHTACECDHALQQAhAAJAIAMoAjgiAkUNACACKAJEIgJFDQAgAyACEQAAIQALIABFBEBB1QAhAgxwCyAAQRVHBEAgA0EANgIcIAMgATYCFCADQaQNNgIQIANBITYCDEEAIQIMiQELIANB4QA2AhwgAyABNgIUIANB0Bo2AhAgA0EVNgIMQQAhAgyIAQsgASAERgRAQeAAIQIMiAELAkACQAJAAkACQCABLQAAQQprDgQBBAQABAsgAUEBaiEBDAELIAFBAWohASADQS9qLQAAQQFxRQ0BC0HSACECDHALIANBADYCHCADIAE2AhQgA0G2ETYCECADQQk2AgxBACECDIgBCyADQQA2AhwgAyABNgIUIANBthE2AhAgA0EJNgIMQQAhAgyHAQsgASAERgRAQd8AIQIMhwELIAEtAABBCkYEQCABQQFqIQEMCQsgAy0ALkHAAHENCCADQQA2AhwgAyABNgIUIANBthE2AhAgA0ECNgIMQQAhAgyGAQsgASAERgRAQd0AIQIMhgELIAEtAAAiAkENRgRAIAFBAWohAUHQACECDG0LIAEhACACQQlrDgQFAQEFAQsgBCABIgBGBEBB3AAhAgyFAQsgAC0AAEEKRw0AIABBAWoMAgtBACECIANBADYCHCADIAA2AhQgA0HKLTYCECADQQc2AgwMgwELIAEgBEYEQEHbACECDIMBCwJAIAEtAABBCWsOBAMAAAMACyABQQFqCyEBQc4AIQIMaAsgASAERgRAQdoAIQIMgQELIAEtAABBCWsOBAABAQABC0EAIQIgA0EANgIcIANBmhI2AhAgA0EHNgIMIAMgAUEBajYCFAx/CyADQYASOwEqQQAhAAJAIAMoAjgiAkUNACACKAI4IgJFDQAgAyACEQAAIQALIABFDQAgAEEVRw0BIANB2QA2AhwgAyABNgIUIANB6ho2AhAgA0EVNgIMQQAhAgx+C0HNACECDGQLIANBADYCHCADIAE2AhQgA0HJDTYCECADQRo2AgxBACECDHwLIAEgBEYEQEHZACECDHwLIAEtAABBIEcNPSABQQFqIQEgAy0ALkEBcQ09IANBADYCHCADIAE2AhQgA0HCHDYCECADQR42AgxBACECDHsLIAEgBEYEQEHYACECDHsLAkACQAJAAkACQCABLQAAIgBBCmsOBAIDAwABCyABQQFqIQFBLCECDGULIABBOkcNASADQQA2AhwgAyABNgIUIANB5xE2AhAgA0EKNgIMQQAhAgx9CyABQQFqIQEgA0Evai0AAEEBcUUNcyADLQAyQYABcUUEQCADQTJqIQIgAxA1QQAhAAJAIAMoAjgiBkUNACAGKAIoIgZFDQAgAyAGEQAAIQALAkACQCAADhZNTEsBAQEBAQEBAQEBAQEBAQEBAQEAAQsgA0EpNgIcIAMgATYCFCADQawZNgIQIANBFTYCDEEAIQIMfgsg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c3BvbnNlIHN0YXR1cwBFeHBlY3RlZCBMRiBhZnRlciBoZWFkZXJzAEludmFsaWQgY2hhcmFjdGVyIGluIGNodW5rIGV4dGVuc2lvbnMAVXNlciBjYWxsYmFjayBlcnJvcgBgb25fcmVzZXRgIGNhbGxiYWNrIGVycm9yAGBvbl9jaHVua19oZWFkZXJgIGNhbGxiYWNrIGVycm9yAGBvbl9tZXNzYWdlX2JlZ2luYCBjYWxsYmFjayBlcnJvcgBgb25fY2h1bmtfZXh0ZW5zaW9uX3ZhbHVlYCBjYWxsYmFjayBlcnJvcgBgb25fc3RhdHVzX2NvbXBsZXRlYCBjYWxsYmFjayBlcnJvcgBgb25fdmVyc2lvbl9jb21wbGV0ZWAgY2FsbGJhY2sgZXJyb3IAYG9uX3VybF9jb21wbGV0ZWAgY2FsbGJhY2sgZXJyb3IAYG9uX3Byb3RvY29sX2NvbXBsZXRlYCBjYWxsYmFjayBlcnJvcgBgb25fY2h1bmtfY29tcGxldGVgIGNhbGxiYWNrIGVycm9yAGBvbl9oZWFkZXJfdmFsdWVfY29tcGxldGVgIGNhbGxiYWNrIGVycm9yAGBvbl9tZXNzYWdlX2NvbXBsZXRlYCBjYWxsYmFjayBlcnJvcgBgb25fbWV0aG9kX2NvbXBsZXRlYCBjYWxsYmFjayBlcnJvcgBgb25faGVhZGVyX2ZpZWxkX2NvbXBsZXRlYCBjYWxsYmFjayBlcnJvcgBgb25fY2h1bmtfZXh0ZW5zaW9uX25hbWVgIGNhbGxiYWNrIGVycm9yAFVuZXhwZWN0ZWQgY2hhciBpbiB1cmwgc2VydmVyAEludmFsaWQgaGVhZGVyIHZhbHVlIGNoYXIASW52YWxpZCBoZWFkZXIgZmllbGQgY2hhcgBTcGFuIGNhbGxiYWNrIGVycm9yIGluIG9uX3ZlcnNpb24ASW52YWxpZCBtaW5vciB2ZXJzaW9uAEludmFsaWQgbWFqb3IgdmVyc2lvbgBFeHBlY3RlZCBzcGFjZSBhZnRlciB2ZXJzaW9uAEV4cGVjdGVkIENSTEYgYWZ0ZXIgdmVyc2lvbgBJbnZhbGlkIEhUVFAgdmVyc2lvbgBJbnZhbGlkIGhlYWRlciB0b2tlbgBTcGFuIGNhbGxiYWNrIGVycm9yIGluIG9uX3VybABJbnZhbGlkIGNoYXJhY3RlcnMgaW4gdXJsAFVuZXhwZWN0ZWQgc3RhcnQgY2hhciBpbiB1cmwARG91YmxlIEAgaW4gdXJsAFNwYW4gY2FsbGJhY2sgZXJyb3IgaW4gb25fcHJvdG9jb2wARW1wdHkgQ29udGVudC1MZW5ndGgASW52YWxpZCBjaGFyYWN0ZXIgaW4gQ29udGVudC1MZW5ndGgAVHJhbnNmZXItRW5jb2RpbmcgY2FuJ3QgYmUgcHJlc2VudCB3aXRoIENvbnRlbnQtTGVuZ3RoAER1cGxpY2F0ZSBDb250ZW50LUxlbmd0aABJbnZhbGlkIGNoYXIgaW4gdXJsIHBhdGgAQ29udGVudC1MZW5ndGggY2FuJ3QgYmUgcHJlc2VudCB3aXRoIFRyYW5zZmVyLUVuY29kaW5nAE1pc3NpbmcgZXhwZWN0ZWQgQ1IgYWZ0ZXIgY2h1bmsgc2l6ZQBFeHBlY3RlZCBMRiBhZnRlciBjaHVuayBzaXplAEludmFsaWQgY2hhcmFjdGVyIGluIGNodW5rIHNpemUAU3BhbiBjYWxsYmFjayBlcnJvciBpbiBvbl9oZWFkZXJfdmFsdWUAU3BhbiBjYWxsYmFjayBlcnJvciBpbiBvbl9jaHVua19leHRlbnNpb25fdmFsdWUASW52YWxpZCBjaGFyYWN0ZXIgaW4gY2h1bmsgZXh0ZW5zaW9ucyB2YWx1ZQBVbmV4cGVjdGVkIHdoaXRlc3BhY2UgYWZ0ZXIgaGVhZGVyIHZhbHVlAE1pc3NpbmcgZXhwZWN0ZWQgQ1IgYWZ0ZXIgaGVhZGVyIHZhbHVlAE1pc3NpbmcgZXhwZWN0ZWQgTEYgYWZ0ZXIgaGVhZGVyIHZhbHVlAEludmFsaWQgYFRyYW5zZmVyLUVuY29kaW5nYCBoZWFkZXIgdmFsdWUATWlzc2luZyBleHBlY3RlZCBDUiBhZnRlciBjaHVuayBleHRlbnNpb24gdmFsdWUASW52YWxpZCBjaGFyYWN0ZXIgaW4gY2h1bmsgZXh0ZW5zaW9ucyBxdW90ZSB2YWx1ZQBJbnZhbGlkIHF1b3RlZC1wYWlyIGluIGNodW5rIGV4dGVuc2lvbnMgcXVvdGVkIHZhbHVlAEludmFsaWQgY2hhcmFjdGVyIGluIGNodW5rIGV4dGVuc2lvbnMgcXVvdGVkIHZhbHVlAFBhdXNlZCBieSBvbl9oZWFkZXJzX2NvbXBsZXRlAEludmFsaWQgRU9GIHN0YXRlAG9uX3Jlc2V0IHBhdXNlAG9uX2NodW5rX2hlYWRlciBwYXVzZQBvbl9tZXNzYWdlX2JlZ2luIHBhdXNlAG9uX2NodW5rX2V4dGVuc2lvbl92YWx1ZSBwYXVzZQBvbl9zdGF0dXNfY29tcGxldGUgcGF1c2UAb25fdmVyc2lvbl9jb21wbGV0ZSBwYXVzZQBvbl91cmxfY29tcGxldGUgcGF1c2UAb25fcHJvdG9jb2xfY29tcGxldGUgcGF1c2UAb25fY2h1bmtfY29tcGxldGUgcGF1c2UAb25faGVhZGVyX3ZhbHVlX2NvbXBsZXRlIHBhdXNlAG9uX21lc3NhZ2VfY29tcGxldGUgcGF1c2UAb25fbWV0aG9kX2NvbXBsZXRlIHBhdXNlAG9uX2hlYWRlcl9maWVsZF9jb21wbGV0ZSBwYXVzZQBvbl9jaHVua19leHRlbnNpb25fbmFtZSBwYXVzZQBVbmV4cGVjdGVkIHNwYWNlIGFmdGVyIHN0YXJ0IGxpbmUATWlzc2luZyBleHBlY3RlZCBDUiBhZnRlciByZXNwb25zZSBsaW5lAFNwYW4gY2FsbGJhY2sgZXJyb3IgaW4gb25fY2h1bmtfZXh0ZW5zaW9uX25hbWUASW52YWxpZCBjaGFyYWN0ZXIgaW4gY2h1bmsgZXh0ZW5zaW9ucyBuYW1lAE1pc3NpbmcgZXhwZWN0ZWQgQ1IgYWZ0ZXIgY2h1bmsgZXh0ZW5zaW9uIG5hbWUASW52YWxpZCBzdGF0dXMgY29kZQBQYXVzZSBvbiBDT05ORUNUL1VwZ3JhZGUAUGF1c2Ugb24gUFJJL1VwZ3JhZGUARXhwZWN0ZWQgSFRUUC8yIENvbm5lY3Rpb24gUHJlZmFjZQBTcGFuIGNhbGxiYWNrIGVycm9yIGluIG9uX21ldGhvZABFeHBlY3RlZCBzcGFjZSBhZnRlciBtZXRob2QAU3BhbiBjYWxsYmFjayBlcnJvciBpbiBvbl9oZWFkZXJfZmllbGQAUGF1c2VkAEludmFsaWQgd29yZCBlbmNvdW50ZXJlZABJbnZhbGlkIG1ldGhvZCBlbmNvdW50ZXJlZABNaXNzaW5nIGV4cGVjdGVkIENSIGFmdGVyIGNodW5rIGRhdGEARXhwZWN0ZWQgTEYgYWZ0ZXIgY2h1bmsgZGF0YQBVbmV4cGVjdGVkIGNoYXIgaW4gdXJsIHNjaGVtYQBSZXF1ZXN0IGhhcyBpbnZhbGlkIGBUcmFuc2Zlci1FbmNvZGluZ2AARGF0YSBhZnRlciBgQ29ubmVjdGlvbjogY2xvc2VgAFNXSVRDSF9QUk9YWQBVU0VfUFJPWFkATUtBQ1RJVklUWQBVTlBST0NFU1NBQkxFX0VOVElUWQBRVUVSWQBDT1BZAE1PVkVEX1BFUk1BTkVOVExZAFRPT19FQVJMWQBOT1RJRlkARkFJTEVEX0RFUEVOREVOQ1kAQkFEX0dBVEVXQVkAUExBWQBQVVQAQ0hFQ0tPVVQAR0FURVdBWV9USU1FT1VUAFJFUVVFU1RfVElNRU9VVABORVRXT1JLX0NPTk5FQ1RfVElNRU9VVABDT05ORUNUSU9OX1RJTUVPVVQATE9HSU5fVElNRU9VVABORVRXT1JLX1JFQURfVElNRU9VVABQT1NUAE1JU0RJUkVDVEVEX1JFUVVFU1QAQ0xJRU5UX0NMT1NFRF9SRVFVRVNUAENMSUVOVF9DTE9TRURfTE9BRF9CQUxBTkNFRF9SRVFVRVNUAEJBRF9SRVFVRVNUAEhUVFBfUkVRVUVTVF9TRU5UX1RPX0hUVFBTX1BPUlQAUkVQT1JUAElNX0FfVEVBUE9UAFJFU0VUX0NPTlRFTlQATk9fQ09OVEVOVABQQVJUSUFMX0NPTlRFTlQASFBFX0lOVkFMSURfQ09OU1RBTlQASFBFX0NCX1JFU0VUAEdFVABIUEVfU1RSSUNUAENPTkZMSUNUAFRFTVBPUkFSWV9SRURJUkVDVABQRVJNQU5FTlRfUkVESVJFQ1QAQ09OTkVDVABNVUxUSV9TVEFUVVMASFBFX0lOVkFMSURfU1RBVFVTAFRPT19NQU5ZX1JFUVVFU1RTAEVBUkxZX0hJTlRTAFVOQVZBSUxBQkxFX0ZPUl9MRUdBTF9SRUFTT05TAE9QVElPTlMAU1dJVENISU5HX1BST1RPQ09MUwBWQVJJQU5UX0FMU09fTkVHT1RJQVRFUwBNVUxUSVBMRV9DSE9JQ0VTAElOVEVSTkFMX1NFUlZFUl9FUlJPUgBXRUJfU0VSVkVSX1VOS05PV05fRVJST1IAUkFJTEdVTl9FUlJPUgBJREVOVElUWV9QUk9WSURFUl9BVVRIRU5USUNBVElPTl9FUlJPUgBTU0xfQ0VSVElGSUNBVEVfRVJST1IASU5WQUxJRF9YX0ZPUldBUkRFRF9GT1IAU0VUX1BBUkFNRVRFUgBHRVRfUEFSQU1FVEVSAEhQRV9VU0VSAFNFRV9PVEhFUgBIUEVfQ0JfQ0hVTktfSEVBREVSAEV4cGVjdGVkIExGIGFmdGVyIENSAE1LQ0FMRU5EQVIAU0VUVVAAV0VCX1NFUlZFUl9JU19ET1dOAFRFQVJET1dOAEhQRV9DTE9TRURfQ09OTkVDVElPTgBIRVVSSVNUSUNfRVhQSVJBVElPTgBESVNDT05ORUNURURfT1BFUkFUSU9OAE5PTl9BVVRIT1JJVEFUSVZFX0lORk9STUFUSU9OAEhQRV9JTlZBTElEX1ZFUlNJT04ASFBFX0NCX01FU1NBR0VfQkVHSU4AU0lURV9JU19GUk9aRU4ASFBFX0lOVkFMSURfSEVBREVSX1RPS0VOAElOVkFMSURfVE9LRU4ARk9SQklEREVOAEVOSEFOQ0VfWU9VUl9DQUxNAEhQRV9JTlZBTElEX1VSTABCTE9DS0VEX0JZX1BBUkVOVEFMX0NPTlRST0wATUtDT0wAQUNMAEhQRV9JTlRFUk5BTABSRVFVRVNUX0hFQURFUl9GSUVMRFNfVE9PX0xBUkdFX1VOT0ZGSUNJQUwASFBFX09LAFVOTElOSwBVTkxPQ0sAUFJJAFJFVFJZX1dJVEgASFBFX0lOVkFMSURfQ09OVEVOVF9MRU5HVEgASFBFX1VORVhQRUNURURfQ09OVEVOVF9MRU5HVEgARkxVU0gAUFJPUFBBVENIAE0tU0VBUkNIAFVSSV9UT09fTE9ORwBQUk9DRVNTSU5HAE1JU0NFTExBTkVPVVNfUEVSU0lTVEVOVF9XQVJOSU5HAE1JU0NFTExBTkVPVVNfV0FSTklORwBIUEVfSU5WQUxJRF9UUkFOU0ZFUl9FTkNPRElORwBFeHBlY3RlZCBDUkxGAEhQRV9JTlZBTElEX0NIVU5LX1NJWkUATU9WRQBDT05USU5VRQBIUEVfQ0JfU1RBVFVTX0NPTVBMRVRFAEhQRV9DQl9IRUFERVJTX0NPTVBMRVRFAEhQRV9DQl9WRVJTSU9OX0NPTVBMRVRFAEhQRV9DQl9VUkxfQ09NUExFVEUASFBFX0NCX1BST1RPQ09MX0NPTVBMRVRFAEhQRV9DQl9DSFVOS19DT01QTEVURQBIUEVfQ0JfSEVBREVSX1ZBTFVFX0NPTVBMRVRFAEhQRV9DQl9DSFVOS19FWFRFTlNJT05fVkFMVUVfQ09NUExFVEUASFBFX0NCX0NIVU5LX0VYVEVOU0lPTl9OQU1FX0NPTVBMRVRFAEhQRV9DQl9NRVNTQUdFX0NPTVBMRVRFAEhQRV9DQl9NRVRIT0RfQ09NUExFVEUASFBFX0NCX0hFQURFUl9GSUVMRF9DT01QTEVURQBERUxFVEUASFBFX0lOVkFMSURfRU9GX1NUQVRFAElOVkFMSURfU1NMX0NFUlRJRklDQVRFAFBBVVNFAE5PX1JFU1BPTlNFAFVOU1VQUE9SVEVEX01FRElBX1RZUEUAR09ORQBOT1RfQUNDRVBUQUJMRQBTRVJWSUNFX1VOQVZBSUxBQkxFAFJBTkdFX05PVF9TQVRJU0ZJQUJMRQBPUklHSU5fSVNfVU5SRUFDSEFCTEUAUkVTUE9OU0VfSVNfU1RBTEUAUFVSR0UATUVSR0UAUkVRVUVTVF9IRUFERVJfRklFTERTX1RPT19MQVJHRQBSRVFVRVNUX0hFQURFUl9UT09fTEFSR0UAUEFZTE9BRF9UT09fTEFSR0UASU5TVUZGSUNJRU5UX1NUT1JBR0UASFBFX1BBVVNFRF9VUEdSQURFAEhQRV9QQVVTRURfSDJfVVBHUkFERQBTT1VSQ0UAQU5OT1VOQ0UAVFJBQ0UASFBFX1VORVhQRUNURURfU1BBQ0UAREVTQ1JJQkUAVU5TVUJTQ1JJQkUAUkVDT1JEAEhQRV9JTlZBTElEX01FVEhPRABOT1RfRk9VTkQAUFJPUEZJTkQAVU5CSU5EAFJFQklORABVTkFVVEhPUklaRUQATUVUSE9EX05PVF9BTExPV0VEAEhUVFBfVkVSU0lPTl9OT1RfU1VQUE9SVEVEAEFMUkVBRFlfUkVQT1JURUQAQUNDRVBURUQATk9UX0lNUExFTUVOVEVEAExPT1BfREVURUNURUQASFBFX0NSX0VYUEVDVEVEAEhQRV9MRl9FWFBFQ1RFRABDUkVBVEVEAElNX1VTRUQASFBFX1BBVVNFRABUSU1FT1VUX09DQ1VSRUQAUEFZTUVOVF9SRVFVSVJFRABQUkVDT05ESVRJT05fUkVRVUlSRUQAUFJPWFlfQVVUSEVOVElDQVRJT05fUkVRVUlSRUQATkVUV09SS19BVVRIRU5USUNBVElPTl9SRVFVSVJFRABMRU5HVEhfUkVRVUlSRUQAU1NMX0NFUlRJRklDQVRFX1JFUVVJUkVEAFVQR1JBREVfUkVRVUlSRUQAUEFHRV9FWFBJUkVEAFBSRUNPTkRJVElPTl9GQUlMRUQARVhQRUNUQVRJT05fRkFJTEVEAFJFVkFMSURBVElPTl9GQUlMRUQAU1NMX0hBTkRTSEFLRV9GQUlMRUQATE9DS0VEAFRSQU5TRk9STUFUSU9OX0FQUExJRUQATk9UX01PRElGSUVEAE5PVF9FWFRFTkRFRABCQU5EV0lEVEhfTElNSVRfRVhDRUVERUQAU0lURV9JU19PVkVSTE9BREVEAEhFQUQARXhwZWN0ZWQgSFRUUC8sIFJUU1AvIG9yIElDRS8A5xUAAK8VAACkEgAAkhoAACYWAACeFAAA2xkAAHkVAAB+EgAA/hQAADYVAAALFgAA2BYAAPMSAABCGAAArBYAABIVAAAUFwAA7xcAAEgUAABxFwAAshoAAGsZAAB+GQAANRQAAIIaAABEFwAA/RYAAB4YAACHFwAAqhkAAJMSAAAHGAAALBcAAMoXAACkFwAA5xUAAOcVAABYFwAAOxgAAKASAAAtHAAAwxEAAEgRAADeEgAAQhMAAKQZAAD9EAAA9xUAAKUVAADvFgAA+BkAAEoWAABWFgAA9RUAAAoaAAAIGgAAARoAAKsVAABCEgAA1xAAAEwRAAAFGQAAVBYAAB4RAADKGQAAyBkAAE4WAAD/GAAAcRQAAPAVAADuFQAAlBkAAPwVAAC/GQAAmxkAAHwUAABDEQAAcBgAAJUUAAAnFAAAGRQAANUSAADUGQAARBYAAPcQAEG5OwsBAQBB0DsL4AEBAQIBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEDAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQBBuj0LBAEAAAIAQdE9C14DBAMDAwMDAAADAwADAwADAwMDAwMDAwMDAAUAAAAAAAMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAAAAAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMAAwADAEG6PwsEAQAAAgBB0T8LXgMAAwMDAwMAAAMDAAMDAAMDAwMDAwMDAwMABAAFAAAAAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMAAAADAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwADAAMAQbDBAAsNbG9zZWVlcC1hbGl2ZQBBycEACwEBAEHgwQAL4AEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQABAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQBBycMACwEBAEHgwwAL5wEBAQEBAQEBAQEBAQECAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQABAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAWNodW5rZWQAQfHFAAteAQABAQEBAQAAAQEAAQEAAQEBAQEBAQEBAQAAAAAAAAABAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQAAAAEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAAEAAQBB0McACyFlY3Rpb25lbnQtbGVuZ3Rob25yb3h5LWNvbm5lY3Rpb24AQYDIAAsgcmFuc2Zlci1lbmNvZGluZ3BncmFkZQ0KDQpTTQ0KDQoAQanIAAsFAQIAAQMAQcDIAAtfBAUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUAQanKAAsFAQIAAQMAQcDKAAtfBAUFBgUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUAQanMAAsEAQAAAQBBwcwAC14CAgACAgICAgICAgICAgICAgICAgICAgICAgICAgIAAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAEGpzgALBQECAAEDAEHAzgALXwQFAAAFBQUFBQUFBQUFBQYFBQUFBQUFBQUFBQUABQAHCAUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQAFAAUABQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUAAAAFAEGp0AALBQEBAAEBAEHA0AALAQEAQdrQAAtBAgAAAAAAAAMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAAAAAAAAAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMAQanSAAsFAQEAAQEAQcDSAAsBAQBBytIACwYCAAAAAAIAQeHSAAs6AwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMAAAAAAAADAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwBBoNQAC50BTk9VTkNFRUNLT1VUTkVDVEVURUNSSUJFTFVTSEVURUFEU0VBUkNIUkdFQ1RJVklUWUxFTkRBUlZFT1RJRllQVElPTlNDSFNFQVlTVEFUQ0hHRVVFUllPUkRJUkVDVE9SVFJDSFBBUkFNRVRFUlVSQ0VCU0NSSUJFQVJET1dOQUNFSU5ETktDS1VCU0NSSUJFVFRQQ0VUU1BBRFRQLw==";
@@ -56684,9 +56684,9 @@ var require_llhttp_wasm = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/llhttp/llhttp_simd-wasm.js
+// node_modules/undici/lib/llhttp/llhttp_simd-wasm.js
 var require_llhttp_simd_wasm = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/llhttp/llhttp_simd-wasm.js"(exports, module) {
+  "node_modules/undici/lib/llhttp/llhttp_simd-wasm.js"(exports, module) {
     "use strict";
     var { Buffer: Buffer4 } = __require("node:buffer");
     var wasmBase64 = "AGFzbQEAAAABJwdgAX8Bf2ADf39/AX9gAn9/AGABfwBgBH9/f38Bf2AAAGADf39/AALLAQgDZW52GHdhc21fb25faGVhZGVyc19jb21wbGV0ZQAEA2VudhV3YXNtX29uX21lc3NhZ2VfYmVnaW4AAANlbnYLd2FzbV9vbl91cmwAAQNlbnYOd2FzbV9vbl9zdGF0dXMAAQNlbnYUd2FzbV9vbl9oZWFkZXJfZmllbGQAAQNlbnYUd2FzbV9vbl9oZWFkZXJfdmFsdWUAAQNlbnYMd2FzbV9vbl9ib2R5AAEDZW52GHdhc21fb25fbWVzc2FnZV9jb21wbGV0ZQAAAzU0BQYAAAMAAAAAAAADAQMAAwMDAAACAAAAAAICAgICAgICAgIBAQEBAQEBAQEBAwAAAwAAAAQFAXABExMFAwEAAgYIAX8BQcDZBAsHxQcoBm1lbW9yeQIAC19pbml0aWFsaXplAAgZX19pbmRpcmVjdF9mdW5jdGlvbl90YWJsZQEAC2xsaHR0cF9pbml0AAkYbGxodHRwX3Nob3VsZF9rZWVwX2FsaXZlADcMbGxodHRwX2FsbG9jAAsGbWFsbG9jADkLbGxodHRwX2ZyZWUADARmcmVlAAwPbGxodHRwX2dldF90eXBlAA0VbGxodHRwX2dldF9odHRwX21ham9yAA4VbGxodHRwX2dldF9odHRwX21pbm9yAA8RbGxodHRwX2dldF9tZXRob2QAEBZsbGh0dHBfZ2V0X3N0YXR1c19jb2RlABESbGxodHRwX2dldF91cGdyYWRlABIMbGxodHRwX3Jlc2V0ABMObGxodHRwX2V4ZWN1dGUAFBRsbGh0dHBfc2V0dGluZ3NfaW5pdAAVDWxsaHR0cF9maW5pc2gAFgxsbGh0dHBfcGF1c2UAFw1sbGh0dHBfcmVzdW1lABgbbGxodHRwX3Jlc3VtZV9hZnRlcl91cGdyYWRlABkQbGxodHRwX2dldF9lcnJubwAaF2xsaHR0cF9nZXRfZXJyb3JfcmVhc29uABsXbGxodHRwX3NldF9lcnJvcl9yZWFzb24AHBRsbGh0dHBfZ2V0X2Vycm9yX3BvcwAdEWxsaHR0cF9lcnJub19uYW1lAB4SbGxodHRwX21ldGhvZF9uYW1lAB8SbGxodHRwX3N0YXR1c19uYW1lACAabGxodHRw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AXRrQT5qIQILIAEgAjYCHCABQgA3AhAgAkECdEH01wBqIQACQEHI1QAoAgAiA0EBIAJ0IgdxRQRAIAAgATYCAEHI1QAgAyAHcjYCACABIAA2AhggASABNgIIIAEgATYCDAwBCyAEQRkgAkEBdmtBACACQR9HG3QhAiAAKAIAIQACQANAIAAiAygCBEF4cSAERg0BIAJBHXYhACACQQF0IQIgAyAAQQRxakEQaiIHKAIAIgANAAsgByABNgIAIAEgAzYCGCABIAE2AgwgASABNgIIDAELIAMoAggiACABNgIMIAMgATYCCCABQQA2AhggASADNgIMIAEgADYCCAtB5NUAQeTVACgCAEEBayIAQX8gABs2AgALCwcAIAAtACgLBwAgAC0AKgsHACAALQArCwcAIAAtACkLBwAgAC8BNAsHACAALQAwC0ABBH8gACgCGCEBIAAvAS4hAiAALQAoIQMgACgCOCEEIAAQOCAAIAQ2AjggACADOgAoIAAgAjsBLiAAIAE2AhgLhocCAwd/A34BeyABIAJqIQQCQCAAIgMoAgwiAA0AIAMoAgQEQCADIAE2AgQLIwBBEGsiCSQAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACfwJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkAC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DAgLQeMBDAcLQdcBDAYLQdgBDAULQdkBDAQLQdoBDAMLQdsBDAILQd0BDAELQdwBCyECA0ACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAIAMCfwJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACfwJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACfwJAAkACQAJAAkACQAJAAn8CQAJAAkACfwJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkAgAwJ/AkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJ/AkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkACQAJAAkAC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A0EXNgIcIAMgADYCDCADIAFBAWo2AhQM+AILIABBFUYNI0EAIQIgA0EANgIcIAMgATYCFCADQdYMNgIQIANBIzYCDAz3AgsgAygCBCEAQQAhAiADQQA2AgQgAyAAIAEQNCIARQRAIAFBAWohAQwdCyADQRk2AhwgAyAANgIMIAMgAUEBajYCFAz2AgsgAygCBCEAQQAhAiADQQA2AgQgAyAAIAEQNCIARQRAIAFBAWohAQzvAgsgA0EaNgIcIAMgADYCDCADIAFBAWo2AhQM9QILIABBFUYNH0EAIQIgA0EANgIcIAMgATYCFCADQdAPNgIQIANBIjYCDAz0AgsgAygCBCEAIANBADYCBCADIAAgARAzIgBFBEAgAUEBaiEBDBsLIANBHDYCHCADIAA2AgwgAyABQQFqNgIUQQAhAgzzAgsgAygCBCEAIANBADYCBCADIAAgARAzIgBFBEAgAUEBaiEBDOsCCyADQR02AhwgAyAANgIMIAMgAUEBajYCFEEAIQIM8gILIABBO0cNASABQQFqIQELQSYhAgzXAgtBACECIANBADYCHCADIAE2AhQgA0GfFTYCECADQQw2AgwM7wILIAEgBEcEQANAIAEtAABBIEcNhAIgBCABQQFqIgFHDQALQSwhAgzvAgtBLCECDO4CCyABIARGBEBBNCECDO4CCwJAAkADQAJAIAEtAABBCmsOBAIAAAMACyAEIAFBAWoiAUcNAAtBNCECDO8CCyADKAIEIQAgA0EANgIEIAMgACABEDEiAEUNnwIgA0EyNgIcIAMgATYCFCADIAA2AgxBACECDO4CCyADKAIEIQAgA0EANgIEIAMgACABEDEiAEUEQCABQQFqIQEMnwILIANBMjYCHCADIAA2AgwgAyABQQFqNgIUQQAhAgztAgsgASAERwRAAkADQCABLQAAQTBrIgBB/wFxQQpPBEBBOiECDNcCCyADKQMgIgtCmbPmzJmz5swZVg0BIAMgC0IKfiIKNwMgIAogAK1C/wGDIgtCf4VWDQEgAyAKIAt8NwMgIAQgAUEBaiIBRw0AC0HAACECDO4CCyADKAIEIQAgA0EANgIEIAMgACABQQFqIgEQMSIADRcM4gILQcAAIQIM7AILIAEgBEYEQEHJACECDOwCCwJAA0ACQCABLQAAQQlrDhgAAqICogKpAqICogKiAqICogKiAqICogKiAqICogKiAqICogKiAqICogKiAgCiAgsgBCABQQFqIgFHDQALQckAIQIM7AILIAFBAWohASADQS9qLQAAQQFxDaUCIANBADYCHCADIAE2AhQgA0GXEDYCECADQQo2AgxBACECDOsCCyABIARHBEADQCABLQAAQSBHDRUgBCABQQFqIgFHDQALQfgAIQIM6wILQfgAIQIM6gILIANBAjoAKAw4C0EAIQIgA0EANgIcIANBvws2AhAgA0ECNgIMIAMgAUEBajYCFAzoAgtBACECDM4CC0ENIQIMzQILQRMhAgzMAgtBFSECDMsCC0EWIQIMygILQRghAgzJAgtBGSECDMgCC0EaIQIMxwILQRshAgzGAgtBHCECDMUCC0EdIQIMxAILQR4hAgzDAgtBHyECDMICC0EgIQIMwQILQSIhAgzAAgtBIyECDL8CC0ElIQIMvgILQeUAIQIMvQILIANBPTYCHCADIAE2AhQgAyAANgIMQQAhAgzVAgsgA0EbNgIcIAMgATYCFCADQaQcNgIQIANBFTYCDEEAIQIM1AILIANBIDYCHCADIAE2AhQgA0GYGjYCECADQRU2AgxBACECDNMCCyADQRM2AhwgAyABNgIUIANBmBo2AhAgA0EVNgIMQQAhAgzSAgsgA0ELNgIcIAMgATYCFCADQZgaNgIQIANBFTYCDEEAIQIM0QILIANBEDYCHCADIAE2AhQgA0GYGjYCECADQRU2AgxBACECDNACCyADQSA2AhwgAyABNgIUIANBpBw2AhAgA0EVNgIMQQAhAgzPAgsgA0ELNgIcIAMgATYCFCADQaQcNgIQIANBFTYCDEEAIQIMzgILIANBDDYCHCADIAE2AhQgA0GkHDYCECADQRU2AgxBACECDM0CC0EAIQIgA0EANgIcIAMgATYCFCADQd0ONgIQIANBEjYCDAzMAgsCQANAAkAgAS0AAEEKaw4EAAICAAILIAQgAUEBaiIBRw0AC0H9ASECDMwCCwJAAkAgAy0ANkEBRw0AQQAhAAJAIAMoAjgiAkUNACACKAJgIgJFDQAgAyACEQAAIQALIABFDQAgAEEVRw0BIANB/AE2AhwgAyABNgIUIANB3Bk2AhAgA0EVNgIMQQAhAgzNAgtB3AEhAgyzAgsgA0EANgIcIAMgATYCFCADQfkLNgIQIANBHzYCDEEAIQIMywILAkACQCADLQAoQQFrDgIEAQALQdsBIQIMsgILQdQBIQIMsQILIANBAjoAMUEAIQACQCADKAI4IgJFDQAgAigCACICRQ0AIAMgAhEAACEACyAARQRAQd0BIQIMsQILIABBFUcEQCADQQA2AhwgAyABNgIUIANBtAw2AhAgA0EQNgIMQQAhAgzKAgsgA0H7ATYCHCADIAE2AhQgA0GBGjYCECADQRU2AgxBACECDMkCCyABIARGBEBB+gEhAgzJAgsgAS0AAEHIAEYNASADQQE6ACgLQcABIQIMrgILQdoBIQIMrQILIAEgBEcEQCADQQw2AgggAyABNgIEQdkBIQIMrQILQfkBIQIMxQILIAEgBEYEQEH4ASECDMUCCyABLQAAQcgARw0EIAFBAWohAUHYASECDKsCCyABIARGBEBB9wEhAgzEAgsCQAJAIAEtAABBxQBrDhAABQUFBQUFBQUFBQUFBQUBBQsgAUEBaiEBQdYBIQIMqwILIAFBAWohAUHXASECDKoCC0H2ASECIAEgBEYNwgIgAygCACIAIAQgAWtqIQUgASAAa0ECaiEGAkADQCABLQAAIABButUAai0AAEcNAyAAQQJGDQEgAEEBaiEAIAQgAUEBaiIBRw0ACyADIAU2AgAMwwILIAMoAgQhACADQgA3AwAgAyAAIAZBAWoiARAuIgBFBEBB4wEhAgyqAgsgA0H1ATYCHCADIAE2AhQgAyAANgIMQQAhAgzCAgtB9AEhAiABIARGDcECIAMoAgAiACAEIAFraiEFIAEgAGtBAWohBgJAA0AgAS0AACAAQbjVAGotAABHDQIgAEEBRg0BIABBAWohACAEIAFBAWoiAUcNAAsgAyAFNgIADMICCyADQYEEOwEoIAMoAgQhACADQgA3AwAgAyAAIAZBAWoiARAuIgANAwwCCyADQQA2AgALQQAhAiADQQA2AhwgAyABNgIUIANB5R82AhAgA0EINgIMDL8CC0HVASECDKUCCyADQfMBNgIcIAMgATYCFCADIAA2AgxBACECDL0CC0EAIQACQCADKAI4IgJFDQAgAigCQCICRQ0AIAMgAhEAACEACyAARQ1uIABBFUcEQCADQQA2AhwgAyABNgIUIANBgg82AhAgA0EgNgIMQQAhAgy9AgsgA0GPATYCHCADIAE2AhQgA0HsGzYCECADQRU2AgxBACECDLwCCyABIARHBEAgA0ENNgIIIAMgATYCBEHTASECDKMCC0HyASECDLsCCyABIARGBEBB8QEhAgy7AgsCQAJAAkAgAS0AAEHIAGsOCwABCAgICAgICAgCCAsgAUEBaiEBQdABIQIMowILIAFBAWohAUHRASECDKICCyABQQFqIQFB0gEhAgyhAgtB8AEhAiABIARGDbkCIAMoAgAiACAEIAFraiEGIAEgAGtBAmohBQNAIAEtAAAgAEG11QBqLQAARw0EIABBAkYNAyAAQQFqIQAgBCABQQFqIgFHDQALIAMgBjYCAAy5AgtB7wEhAiABIARGDbgCIAMoAgAiACAEIAFraiEGIAEgAGtBAWohBQNAIAEtAAAgAEGz1QBqLQAARw0DIABBAUYNAiAAQQFqIQAgBCABQQFqIgFHDQALIAMgBjYCAAy4AgtB7gEhAiABIARGDbcCIAMoAgAiACAEIAFraiEGIAEgAGtBAmohBQNAIAEtAAAgAEGw1QBqLQAARw0CIABBAkYNASAAQQFqIQAgBCABQQFqIgFHDQALIAMgBjYCAAy3AgsgAygCBCEAIANCADcDACADIAAgBUEBaiIBECsiAEUNAiADQewBNgIcIAMgATYCFCADIAA2AgxBACECDLYCCyADQQA2AgALIAMoAgQhACADQQA2AgQgAyAAIAEQKyIARQ2cAiADQe0BNgIcIAMgATYCFCADIAA2AgxBACECDLQCC0HPASECDJoCC0EAIQACQCADKAI4IgJFDQAgAigCNCICRQ0AIAMgAhEAACEACwJAIAAEQCAAQRVGDQEgA0EANgIcIAMgATYCFCADQeoNNgIQIANBJjYCDEEAIQIMtAILQc4BIQIMmgILIANB6wE2AhwgAyABNgIUIANBgBs2AhAgA0EVNgIMQQAhAgyyAgsgASAERgRAQesBIQIMsgILIAEtAABBL0YEQCABQQFqIQEMAQsgA0EANgIcIAMgATYCFCADQbI4NgIQIANBCDYCDEEAIQIMsQILQc0BIQIMlwILIAEgBEcEQCADQQ42AgggAyABNgIEQcwBIQIMlwILQeoBIQIMrwILIAEgBEYEQEHpASECDK8CCyABLQAAQTBrIgBB/wFxQQpJBEAgAyAAOgAqIAFBAWohAUHLASECDJYCCyADKAIEIQAgA0EANgIEIAMgACABEC8iAEUNlwIgA0HoATYCHCADIAE2AhQgAyAANgIMQQAhAgyuAgsgASAERgRAQecBIQIMrgILAkAgAS0AAEEuRgRAIAFBAWohAQwBCyADKAIEIQAgA0EANgIEIAMgACABEC8iAEUNmAIgA0HmATYCHCADIAE2AhQgAyAANgIMQQAhAgyuAgtBygEhAgyUAgsgASAERgRAQeUBIQIMrQILQQAhAEEBIQVBASEHQQAhAgJAAkACQAJAAkACfwJAAkACQAJAAkACQAJAIAEtAABBMGsOCgoJAAECAwQFBggLC0ECDAYLQQMMBQtBBAwEC0EFDAMLQQYMAgtBBwwBC0EICyECQQAhBUEAIQcMAgtBCSECQQEhAEEAIQVBACEHDAELQQAhBUEBIQILIAMgAjoAKyABQQFqIQECQAJAIAMtAC5BEHENAAJAAkACQCADLQAqDgMBAAIECyAHRQ0DDAILIAANAQwCCyAFRQ0BCyADKAIEIQAgA0EANgIEIAMgACABEC8iAEUNAiADQeIBNgIcIAMgATYCFCADIAA2AgxBACECDK8CCyADKAIEIQAgA0EANgIEIAMgACABEC8iAEUNmgIgA0HjATYCHCADIAE2AhQgAyAANgIMQQAhAgyuAgsgAygCBCEAIANBADYCBCADIAAgARAvIgBFDZgCIANB5AE2AhwgAyABNgIUIAMgADYCDAytAgtByQEhAgyTAgtBACEAAkAgAygCOCICRQ0AIAIoAkQiAkUNACADIAIRAAAhAAsCQCAABEAgAEEVRg0BIANBADYCHCADIAE2AhQgA0GkDTYCECADQSE2AgxBACECDK0CC0HIASECDJMCCyADQeEBNgIcIAMgATYCFCADQdAaNgIQIANBFTYCDEEAIQIMqwILIAEgBEYEQEHhASECDKsCCwJAIAEtAABBIEYEQCADQQA7ATQgAUEBaiEBDAELIANBADYCHCADIAE2AhQgA0GZETYCECADQQk2AgxBACECDKsCC0HHASECDJECCyABIARGBEBB4AEhAgyqAgsCQCABLQAAQTBrQf8BcSICQQpJBEAgAUEBaiEBAkAgAy8BNCIAQZkzSw0AIAMgAEEKbCIAOwE0IABB/v8DcSACQf//A3NLDQAgAyAAIAJqOwE0DAILQQAhAiADQQA2AhwgAyABNgIUIANBlR42AhAgA0ENNgIMDKsCCyADQQA2AhwgAyABNgIUIANBlR42AhAgA0ENNgIMQQAhAgyqAgtBxgEhAgyQAgsgASAERgRAQd8BIQIMqQILAkAgAS0AAEEwa0H/AXEiAkEKSQRAIAFBAWohAQJAIAMvATQiAEGZM0sNACADIABBCmwiADsBNCAAQf7/A3EgAkH//wNzSw0AIAMgACACajsBNAwCC0EAIQIgA0EANgIcIAMgATYCFCADQZUeNgIQIANBDTYCDAyqAgsgA0EANgIcIAMgATYCFCADQZUeNgIQIANBDTYCDEEAIQIMqQILQcUBIQIMjwILIAEgBEYEQEHeASECDKgCCwJAIAEtAABBMGtB/wFxIgJBCkkEQCABQQFqIQECQCADLwE0IgBBmTNLDQAgAyAAQQpsIgA7ATQgAEH+/wNxIAJB//8Dc0sNACADIAAgAmo7ATQMAgtBACECIANBADYCHCADIAE2AhQgA0GVHjYCECADQQ02AgwMqQILIANBADYCHCADIAE2AhQgA0GVHjYCECADQQ02AgxBACECDKgCC0HEASECDI4CCyABIARGBEBB3QEhAgynAgsCQAJAAkACQCABLQAAQQprDhcCAwMAAwMDAwMDAwMDAwMDAwMDAwMDAQMLIAFBAWoMBQsgAUEBaiEBQcMBIQIMjwILIAFBAWohASADQS9qLQAAQQFxDQggA0EANgIcIAMgATYCFCADQY0LNgIQIANBDTYCDEEAIQIMpwILIANBADYCHCADIAE2AhQgA0GNCzYCECADQQ02AgxBACECDKYCCyABIARHBEAgA0EPNgIIIAMgATYCBEEBIQIMjQILQdwBIQIMpQILAkACQANAAkAgAS0AAEEKaw4EAgAAAwALIAQgAUEBaiIBRw0AC0HbASECDKYCCyADKAIEIQAgA0EANgIEIAMgACABEC0iAEUEQCABQQFqIQEMBAsgA0HaATYCHCADIAA2AgwgAyABQQFqNgIUQQAhAgylAgsgAygCBCEAIANBADYCBCADIAAgARAtIgANASABQQFqCyEBQcEBIQIMigILIANB2QE2AhwgAyAANgIMIAMgAUEBajYCFEEAIQIMogILQcIBIQIMiAILIANBL2otAABBAXENASADQQA2AhwgAyABNgIUIANB5Bw2AhAgA0EZNgIMQQAhAgygAgsgASAERgRAQdkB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CyADIAU2AgAMkAILIANBADYCACAGQQFqIQFBGgw8C0HKASECIAEgBEYNjgIgAygCACIAIAQgAWtqIQUgASAAa0EDaiEGAkADQCABLQAAIABBjdUAai0AAEcNOyAAQQNGDQEgAEEBaiEAIAQgAUEBaiIBRw0ACyADIAU2AgAMjwILIANBADYCACAGQQFqIQFBIQw7CyABIARGBEBByQEhAgyOAgsCQAJAIAEtAABBwQBrDhQAPT09PT09PT09PT09PT09PT09AT0LIAFBAWohAUGtASECDPUBCyABQQFqIQFBsAEhAgz0AQsgASAERgRAQcgBIQIMjQILAkACQCABLQAAQdUAaw4LADw8PDw8PDw8PAE8CyABQQFqIQFBrgEhAgz0AQsgAUEBaiEBQa8BIQIM8wELQccBIQIgASAERg2LAiADKAIAIgAgBCABa2ohBSABIABrQQhqIQYCQANAIAEtAAAgAEGE1QBqLQAARw04IABBCEYNASAAQQFqIQAgBCABQQFqIgFHDQALIAMgBTYCAAyMAgsgA0EANgIAIAZBAWohAUEqDDgLIAEgBEYEQEHGASECDIsCCyABLQAAQdAARw04IAFBAWohAUElDDcLQcUBIQIgASAERg2JAiADKAIAIgAgBCABa2ohBSABIABrQQJqIQYCQANAIAEtAAAgAEGB1QBqLQAARw02IABBAkYNASAAQQFqIQAgBCABQQFqIgFHDQALIAMgBTYCAAyKAgsgA0EANgIAIAZBAWohAUEODDYLIAEgBEYEQEHEASECDIkCCyABLQAAQcUARw02IAFBAWohAUGrASECDO8BCyABIARGBEBBwwEhAgyIAgsCQAJAAkACQCABLQAAQcIAaw4PAAECOTk5OTk5OTk5OTkDOQsgAUEBaiEBQacBIQIM8QELIAFBAWohAUGoASECDPABCyABQQFqIQFBqQEhAgzvAQsgAUEBaiEBQaoBIQIM7gELQcIBIQIgASAERg2GAiADKAIAIgAgBCABa2ohBSABIABrQQJqIQYCQANAIAEtAAAgAEH+1ABqLQAARw0zIABBAkYNASAAQQFqIQAgBCABQQFqIgFHDQALIAMgBTYCAAyHAgsgA0EANgIAIAZBAWohAUEUDDMLQcEBIQIgASAERg2FAiADKAIAIgAgBCABa2ohBSABIABrQQRqIQYCQANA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BTYCAAzsAQsgA0EANgIAIAZBAWohAUEXDBgLQaYBIQIgASAERg3qASADKAIAIgAgBCABa2ohBSABIABrQQVqIQYCQANAIAEtAAAgAEHB1ABqLQAARw0XIABBBUYNASAAQQFqIQAgBCABQQFqIgFHDQALIAMgBTYCAAzrAQsgA0EANgIAIAZBAWohAUEYDBcLIAEgBEYEQEGlASECDOoBCwJAAkAgAS0AAEHJAGsOBwAZGRkZGQEZCyABQQFqIQFBiwEhAgzRAQsgAUEBaiEBQYwBIQIM0AELQaQBIQIgASAERg3oASADKAIAIgAgBCABa2ohBSABIABrQQFqIQYCQANAIAEtAAAgAEGm1QBqLQAARw0VIABBAUYNASAAQQFqIQAgBCABQQFqIgFHDQALIAMgBTYCAAzpAQsgA0EANgIAIAZBAWohAUEJDBULQaMBIQIgASAERg3nASADKAIAIgAgBCABa2ohBSABIABrQQFqIQYCQANAIAEtAAAgAEGk1QBqLQAARw0UIABBAUYNASAAQQFqIQAgBCABQQFqIgFHDQALIAMgBTYCAAzoAQsgA0EANgIAIAZBAWohAUEfDBQLQaIBIQIgASAERg3mASADKAIAIgAgBCABa2ohBSABIABrQQJqIQYCQANAIAEtAAAgAEG+1ABqLQAARw0TIABBAkYNASAAQQFqIQAgBCABQQFqIgFHDQALIAMgBTYCAAznAQsgA0EANgIAIAZBAWohAUECDBMLQaEBIQIgASAERg3lASADKAIAIgAgBCABa2ohBSABIABrQQFqIQYDQCABLQAAIABBvNQAai0AAEcNESAAQQFGDQIgAEEBaiEAIAQgAUEBaiIBRw0ACyADIAU2AgAM5QELIAEgBEYEQEGgASECDOUBC0EBIAEtAABB3wBHDREaIAFBAWohAUGHASECDMsBCyADQQA2AgAgBkEBaiEBQYgBIQIMygELQZ8BIQIgASAERg3iASADKAIAIgAgBCABa2ohBSABIABrQQhqIQYCQANAIAEtAAAgAEGE1QBqLQAARw0PIABBCEYNASAAQQFqIQAgBCABQQFqIgFHDQALIAMgBTYCAAzjAQsgA0EANgIAIAZBAWohAUEpDA8LQZ4BIQIgASAERg3hASADKAIAIgAgBCABa2ohBSABIABrQQNqIQYCQANAIAEtAAAgAEG41ABqLQAARw0OIABBA0YNASAAQQFqIQAgBCABQQFqIgFHDQALIAMgBTYCAAziAQsgA0EANgIAIAZBAWohAUEtDA4LIAEgBEYEQEGdASECDOEBCyABLQAAQcUARw0OIAFBAWohAUGEASECDMcBCyABIARGBEBBnAEhAgzgAQsCQAJAIAEtAABBzABrDggADw8PDw8PAQ8LIAFBAWohAUGCASECDMcBCyABQQFqIQFBgwEhAgzGAQtBmwEhAiABIARGDd4BIAMoAgAiACAEIAFraiEFIAEgAGtBBGohBgJAA0AgAS0AACAAQbPUAGotAABHDQsgAEEERg0BIABBAWohACAEIAFBAWoiAUcNAAsgAyAFNgIADN8BCyADQQA2AgAgBkEBaiEBQSMMCwtBmgEhAiABIARGDd0BIAMoAgAiACAEIAFraiEFIAEgAGtBAmohBgJAA0AgAS0AACAAQbDUAGotAABHDQogAEECRg0BIABBAWohACAEIAFBAWoiAUcNAAsgAyAFNgIADN4BCyADQQA2AgAgBkEBaiEBQQAMCgsgASAERgRAQZkBIQIM3QELAkACQCABLQAAQcgAaw4IAAwMDAwMDAEMCyABQQFqIQFB/QAhAgzEAQsgAUEBaiEBQYABIQIMwwELIAEgBEYEQEGYASECDNwBCwJAAkAgAS0AAEHOAGsOAwALAQsLIAFBAWohAUH+ACECDMMBCyABQQFqIQFB/wAhAgzCAQsgASAERgRAQZcBIQIM2wELIAEtAABB2QBHDQggAUEBaiEBQQgMBwtBlgEhAiABIARGDdkBIAMoAgAiACAEIAFraiEFIAEgAGtBA2ohBgJAA0AgAS0AACAAQazUAGotAABHDQYgAEEDRg0BIABBAWohACAEIAFBAWoiAUcNAAsgAyAFNgIADNoBCyADQQA2AgAgBkEBaiEBQQUMBgtBlQEhAiABIARGDdgBIAMoAgAiACAEIAFraiEFIAEgAGtBBWohBgJAA0AgAS0AACAAQabUAGotAABHDQUgAEEFRg0BIABBAWohACAEIAFBAWoiAUcNAAsgAyAFNgIADNkBCyADQQA2AgAgBkEBaiEBQRYMBQtBlAEhAiABIARGDdcBIAMoAgAiACAEIAFraiEFIAEgAGtBAmohBgJAA0AgAS0AACAAQaHVAGotAABHDQQgAEECRg0BIABBAWohACAEIAFBAWoiAUcNAAsgAyAFNgIADNgBCyADQQA2AgAgBkEBaiEBQRAMBAsgASAERgRAQZMBIQIM1wELAkACQCABLQAAQcMAaw4MAAYGBgYGBgYGBgYBBgsgAUEBaiEBQfkAIQIMvgELIAFBAWohAUH6ACECDL0BC0GSASECIAEgBEYN1QEgAygCACIAIAQgAWtqIQUgASAAa0EFaiEGAkADQCABLQAAIABBoNQAai0AAEcNAiAAQQVGDQEgAEEBaiEAIAQgAUEBaiIBRw0ACyADIAU2AgAM1gELIANBADYCACAGQQFqIQFBJAwCCyADQQA2AgAMAgsgASAERgRAQZEBIQIM1AELIAEtAABBzABHDQEgAUEBaiEBQRMLOgApIAMoAgQhACADQQA2AgQgAyAAIAEQLiIADQIMAQtBACECIANBADYCHCADIAE2AhQgA0H+HzYCECADQQY2AgwM0QELQfgAIQIMtwELIANBkAE2AhwgAyABNgIUIAMgADYCDEEAIQIMzwELQQAhAAJAIAMoAjgiAkUNACACKAJAIgJFDQAgAyACEQAAIQALIABFDQAgAEEVRg0BIANBADYCHCADIAE2AhQgA0GCDzYCECADQSA2AgxBACECDM4BC0H3ACECDLQBCyADQY8BNgIcIAMgATYCFCADQewbNgIQIANBFTYCDEEAIQIMzAELIAEgBEYEQEGPASECDMwBCwJAIAEtAABBIEYEQCABQQFqIQEMAQsgA0EANgIcIAMgATYCFCADQZsfNgIQIANBBjYCDEEAIQIMzAELQQIhAgyyAQsDQCABLQAAQSBHDQIgBCABQQFqIgFHDQALQY4BIQIMygELIAEgBEYEQEGNASECDMoBCwJAIAEtAABBCWsOBEoAAEoAC0H1ACECDLABCyADLQApQQVGBEBB9gAhAgywAQtB9AAhAgyvAQsgASAERgRAQYwBIQIMyAELIANBEDYCCCADIAE2AgQMCgsgASAERgRAQYsBIQIMxwELAkAgAS0AAEEJaw4ERwAARwALQfMAIQIMrQELIAEgBEcEQCADQRA2AgggAyABNgIEQfEAIQIMrQELQYoBIQIMxQELAkAgASAERwRAA0AgAS0AAEGg0ABqLQAAIgBBA0cEQAJAIABBAWsOAkkABAtB8AAhAgyvAQsgBCABQQFqIgFHDQALQYgBIQIMxgELQYgBIQIMxQELIANBADYCHCADIAE2AhQgA0HbIDYCECADQQc2AgxBACECDMQBCyABIARGBEBBiQEhAgzEAQsCQAJAAkAgAS0AAEGg0gBqLQAAQQFrDgNGAgABC0HyACECDKwBCyADQQA2AhwgAyABNgIUIANBtBI2AhAgA0EHNgIMQQAhAgzEAQtB6gAhAgyqAQsgASAERwRAIAFBAWohAUHvACECDKoBC0GHASECDMIBCyAEIAEiAEYEQEGGASECDMIBCyAALQAAIgFBL0YEQCAAQQFqIQFB7gAhAgypAQsgAUEJayICQRdLDQEgACEBQQEgAnRBm4CABHENQQwBCyAEIAEiAEYEQEGFASECDMEBCyAALQAAQS9HDQAgAEEBaiEBDAMLQQAhAiADQQA2AhwgAyAANgIUIANB2yA2AhAgA0EHNgIMDL8BCwJAAkACQAJAAkADQCABLQAAQaDOAGotAAAiAEEFRwRAAkACQCAAQQFrDghHBQYHCAAEAQgLQesAIQIMrQELIAFBAWohAUHtACECDKwBCyAEIAFBAWoiAUcNAAtBhAEhAgzDAQsgAUEBagwUCyADKAIEIQAgA0EANgIEIAMgACABECwiAEUNHiADQdsANgIcIAMgATYCFCADIAA2AgxBACECDMEBCyADKAIEIQAgA0EANgIEIAMgACABECwiAEUNHiADQd0ANgIcIAMgATYCFCADIAA2AgxBACECDMABCyADKAIEIQAgA0EANgIEIAMgACABECwiAEUNHiADQfoANgIcIAMgATYCFCADIAA2AgxBACECDL8BCyADQQA2AhwgAyABNgIUIANB+Q82AhAgA0EHNgIMQQAhAgy+AQsgASAERgRAQYMBIQIMvgELAkAgAS0AAEGgzgBqLQAAQQFrDgg+BAUGAAgCAwcLIAFBAWohAQtBAyECDKMBCyABQQFqDA0LQQAhAiADQQA2AhwgA0HREjYCECADQQc2AgwgAyABQQFqNgIUDLoBCyADKAIEIQAgA0EANgIEIAMgACABECwiAEUNFiADQdsANgIcIAMgATYCFCADIAA2AgxBACECDLkBCyADKAIEIQAgA0EANgIEIAMgACABECwiAEUNFiADQd0ANgIcIAMgATYCFCADIAA2AgxBACECDLgBCyADKAIEIQAgA0EANgIEIAMgACABECwiAEUNFiADQfoANgIcIAMgATYCFCADIAA2AgxBACECDLcBCyADQQA2AhwgAyABNgIUIANB+Q82AhAgA0EHNgIMQQAhAgy2AQtB7AAhAgycAQsgASAERgRAQYIBIQIMtQELIAFBAWoMAgsgASAERgRAQYEBIQIMtAELIAFBAWoMAQsgASAERg0BIAFBAWoLIQFBBCECDJgBC0GAASECDLABCwNAIAEtAABBoMwAai0AACIAQQJHBEAgAEEBRwRAQekAIQIMmQELDDELIAQgAUEBaiIBRw0AC0H/ACECDK8BCyABIARGBEBB/gAhAgyvAQsCQCABLQAAQQlrDjcvAwYvBAYGBgYGBgYGBgYGBgYGBgYGBgUGBgIGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYABgsgAUEBagshAUEFIQIMlAELIAFBAWoMBgsgAygCBCEAIANBADYCBCADIAAgARAsIgBFDQggA0HbADYCHCADIAE2AhQgAyAANgIMQQAhAgyrAQsgAygCBCEAIANBADYCBCADIAAgARAsIgBFDQggA0HdADYCHCADIAE2AhQgAyAANgIMQQAhAgyqAQsgAygCBCEAIANBADYCBCADIAAgARAsIgBFDQggA0H6ADYCHCADIAE2AhQgAyAANgIMQQAhAgypAQsgA0EANgIcIAMgATYCFCADQY0UNgIQIANBBzYCDEEAIQIMqAELAkACQAJAAkADQCABLQAAQaDKAGotAAAiAEEFRwRAAkAgAEEBaw4GLgMEBQYABgtB6AAhAgyUAQsgBCABQQFqIgFHDQALQf0AIQIMqwELIAMoAgQhACADQQA2AgQgAyAAIAEQLCIARQ0HIANB2wA2AhwgAyABNgIUIAMgADYCDEEAIQIMqgELIAMoAgQhACADQQA2AgQgAyAAIAEQLCIARQ0HIANB3QA2AhwgAyABNgIUIAMgADYCDEEAIQIMqQELIAMoAgQhACADQQA2AgQgAyAAIAEQLCIARQ0HIANB+gA2AhwgAyABNgIUIAMgADYCDEEAIQIMqAELIANBADYCHCADIAE2AhQgA0HkCDYCECADQQc2AgxBACECDKcBCyABIARGDQEgAUEBagshAUEGIQIMjAELQfwAIQIMpAELAkACQAJAAkADQCABLQAAQaDIAGotAAAiAEEFRwRAIABBAWsOBCkCAwQFCyAEIAFBAWoiAUcNAAtB+wAhAgynAQsgAygCBCEAIANBADYCBCADIAAgARAsIgBFDQMgA0HbADYCHCADIAE2AhQgAyAANgIMQQAhAgymAQsgAygCBCEAIANBADYCBCADIAAgARAsIgBFDQMgA0HdADYCHCADIAE2AhQgAyAANgIMQQAhAgylAQsgAygCBCEAIANBADYCBCADIAAgARAsIgBFDQMgA0H6ADYCHCADIAE2AhQgAyAANgIMQQAhAgykAQsgA0EANgIcIAMgATYCFCADQbwKNgIQIANBBzYCDEEAIQIMowELQc8AIQIMiQELQdEAIQIMiAELQecAIQIMhwELIAEgBEYEQEH6ACECDKABCwJAIAEtAABBCWsOBCAAACAACyABQQFqIQFB5gAhAgyGAQsgASAERgRAQfkAIQIMnwELAkAgAS0AAEEJaw4EHwAAHwALQQAhAAJAIAMoAjgiAkUNACACKAI4IgJFDQAgAyACEQAAIQALIABFBEBB4gEhAgyGAQsgAEEVRwRAIANBADYCHCADIAE2AhQgA0HJDTYCECADQRo2AgxBACECDJ8BCyADQfgANgIcIAMgATYCFCADQeoaNgIQIANBFTYCDEEAIQIMngELIAEgBEcEQCADQQ02AgggAyABNgIEQeQAIQIMhQELQfcAIQIMnQELIAEgBEYEQEH2ACECDJ0BCwJAAkACQCABLQAAQcgAaw4LAAELCwsLCwsLCwILCyABQQFqIQFB3QAhAgyFAQsgAUEBaiEBQeAAIQIMhAELIAFBAWohAUHjACECDIMBC0H1ACECIAEgBEYNmwEgAygCACIAIAQgAWtqIQUgASAAa0ECaiEGAkADQCABLQAAIABBtdUAai0AAEcNCCAAQQJGDQEgAEEBaiEAIAQgAUEBaiIBRw0ACyADIAU2AgAMnAELIAMoAgQhACADQgA3AwAgAyAAIAZBAWoiARArIgAEQCADQfQANgIcIAMgATYCFCADIAA2AgxBACECDJwBC0HiACECDIIBC0EAIQACQCADKAI4IgJFDQAgAigCNCICRQ0AIAMgAhEAACEACwJAIAAEQCAAQRVGDQEgA0EANgIcIAMgATYCFCADQeoNNgIQIANBJjYCDEEAIQIMnAELQeEAIQIMggELIANB8wA2AhwgAyABNgIUIANBgBs2AhAgA0EVNgIMQQAhAgyaAQsgAy0AKSIAQSNrQQtJDQkCQCAAQQZLDQBBASAAdEHKAHFFDQAMCgtBACECIANBADYCHCADIAE2AhQgA0HtCTYCECADQQg2AgwMmQELQfIAIQIgASAERg2YASADKAIAIgAgBCABa2ohBSABIABrQQFqIQYCQANAIAEtAAAgAEGz1QBqLQAARw0FIABBAUYNASAAQQFqIQAgBCABQQFqIgFHDQALIAMgBTYCAAyZAQsgAygCBCEAIANCADcDACADIAAgBkEBaiIBECsiAARAIANB8QA2AhwgAyABNgIUIAMgADYCDEEAIQIMmQELQd8AIQIMfwtBACEAAkAgAygCOCICRQ0AIAIoAjQiAkUNACADIAIRAAAhAAsCQCAABEAgAEEVRg0BIANBADYCHCADIAE2AhQgA0HqDTYCECADQSY2AgxBACECDJkBC0HeACECDH8LIANB8AA2AhwgAyABNgIUIANBgBs2AhAgA0EVNgIMQQAhAgyXAQsgAy0AKUEhRg0GIANBADYCHCADIAE2AhQgA0GRCjYCECADQQg2AgxBACECDJYBC0HvACECIAEgBEYNlQEgAygCACIAIAQgAWtqIQUgASAAa0ECaiEGAkADQCABLQAAIABBsNUAai0AAEcNAiAAQQJGDQEgAEEBaiEAIAQgAUEBaiIBRw0ACyADIAU2AgAMlgELIAMoAgQhACADQgA3AwAgAyAAIAZBAWoiARArIgBFDQIgA0HtADYCHCADIAE2AhQgAyAANgIMQQAhAgyVAQsgA0EANgIACyADKAIEIQAgA0EANgIEIAMgACABECsiAEUNgAEgA0HuADYCHCADIAE2AhQgAyAANgIMQQAhAgyTAQtB3AAhAgx5C0EAIQACQCADKAI4IgJFDQAgAigCNCICRQ0AIAMgAhEAACEACwJAIAAEQCAAQRVGDQEgA0EANgIcIAMgATYCFCADQeoNNgIQIANBJjYCDEEAIQIMkwELQdsAIQIMeQsgA0HsADYCHCADIAE2AhQgA0GAGzYCECADQRU2AgxBACECDJEBCyADLQApIgBBI0kNACAAQS5GDQAgA0EANgIcIAMgATYCFCADQckJNgIQIANBCDYCDEEAIQIMkAELQdoAIQIMdgsgASAERgRAQesAIQIMjwELAkAgAS0AAEEvRgRAIAFBAWohAQwBCyAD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ciBIVFRQL3gueCByZXF1ZXN0AEludmFsaWQgbWV0aG9kIGZvciBSVFNQL3gueCByZXF1ZXN0AEV4cGVjdGVkIFNPVVJDRSBtZXRob2QgZm9yIElDRS94LnggcmVxdWVzdABJbnZhbGlkIGNoYXIgaW4gdXJsIGZyYWdtZW50IHN0YXJ0AEV4cGVjdGVkIGRvdABTcGFuIGNhbGxiYWNrIGVycm9yIGluIG9uX3N0YXR1cwBJbnZhbGlkIHJlc3BvbnNlIHN0YXR1cwBFeHBlY3RlZCBMRiBhZnRlciBoZWFkZXJzAEludmFsaWQgY2hhcmFjdGVyIGluIGNodW5rIGV4dGVuc2lvbnMAVXNlciBjYWxsYmFjayBlcnJvcgBgb25fcmVzZXRgIGNhbGxiYWNrIGVycm9yAGBvbl9jaHVua19oZWFkZXJgIGNhbGxiYWNrIGVycm9yAGBvbl9tZXNzYWdlX2JlZ2luYCBjYWxsYmFjayBlcnJvcgBgb25fY2h1bmtfZXh0ZW5zaW9uX3ZhbHVlYCBjYWxsYmFjayBlcnJvcgBgb25fc3RhdHVzX2NvbXBsZXRlYCBjYWxsYmFjayBlcnJvcgBgb25fdmVyc2lvbl9jb21wbGV0ZWAgY2FsbGJhY2sgZXJyb3IAYG9uX3VybF9jb21wbGV0ZWAgY2FsbGJhY2sgZXJyb3IAYG9uX3Byb3RvY29sX2NvbXBsZXRlYCBjYWxsYmFjayBlcnJvcgBgb25fY2h1bmtfY29tcGxldGVgIGNhbGxiYWNrIGVycm9yAGBvbl9oZWFkZXJfdmFsdWVfY29tcGxldGVgIGNhbGxiYWNrIGVycm9yAGBvbl9tZXNzYWdlX2NvbXBsZXRlYCBjYWxsYmFjayBlcnJvcgBgb25fbWV0aG9kX2NvbXBsZXRlYCBjYWxsYmFjayBlcnJvcgBgb25faGVhZGVyX2ZpZWxkX2NvbXBsZXRlYCBjYWxsYmFjayBlcnJvcgBgb25fY2h1bmtfZXh0ZW5zaW9uX25hbWVgIGNhbGxiYWNrIGVycm9yAFVuZXhwZWN0ZWQgY2hhciBpbiB1cmwgc2VydmVyAEludmFsaWQgaGVhZGVyIHZhbHVlIGNoYXIASW52YWxpZCBoZWFkZXIgZmllbGQgY2hhcgBTcGFuIGNhbGxiYWNrIGVycm9yIGluIG9uX3ZlcnNpb24ASW52YWxpZCBtaW5vciB2ZXJzaW9uAEludmFsaWQgbWFqb3IgdmVyc2lvbgBFeHBlY3RlZCBzcGFjZSBhZnRlciB2ZXJzaW9uAEV4cGVjdGVkIENSTEYgYWZ0ZXIgdmVyc2lvbgBJbnZhbGlkIEhUVFAgdmVyc2lvbgBJbnZhbGlkIGhlYWRlciB0b2tlbgBTcGFuIGNhbGxiYWNrIGVycm9yIGluIG9uX3VybABJbnZhbGlkIGNoYXJhY3RlcnMgaW4gdXJsAFVuZXhwZWN0ZWQgc3RhcnQgY2hhciBpbiB1cmwARG91YmxlIEAgaW4gdXJsAFNwYW4gY2FsbGJhY2sgZXJyb3IgaW4gb25fcHJvdG9jb2wARW1wdHkgQ29udGVudC1MZW5ndGgASW52YWxpZCBjaGFyYWN0ZXIgaW4gQ29udGVudC1MZW5ndGgAVHJhbnNmZXItRW5jb2RpbmcgY2FuJ3QgYmUgcHJlc2VudCB3aXRoIENvbnRlbnQtTGVuZ3RoAER1cGxpY2F0ZSBDb250ZW50LUxlbmd0aABJbnZhbGlkIGNoYXIgaW4gdXJsIHBhdGgAQ29udGVudC1MZW5ndGggY2FuJ3QgYmUgcHJlc2VudCB3aXRoIFRyYW5zZmVyLUVuY29kaW5nAE1pc3NpbmcgZXhwZWN0ZWQgQ1IgYWZ0ZXIgY2h1bmsgc2l6ZQBFeHBlY3RlZCBMRiBhZnRlciBjaHVuayBzaXplAEludmFsaWQgY2hhcmFjdGVyIGluIGNodW5rIHNpemUAU3BhbiBjYWxsYmFjayBlcnJvciBpbiBvbl9oZWFkZXJfdmFsdWUAU3BhbiBjYWxsYmFjayBlcnJvciBpbiBvbl9jaHVua19leHRlbnNpb25fdmFsdWUASW52YWxpZCBjaGFyYWN0ZXIgaW4gY2h1bmsgZXh0ZW5zaW9ucyB2YWx1ZQBVbmV4cGVjdGVkIHdoaXRlc3BhY2UgYWZ0ZXIgaGVhZGVyIHZhbHVlAE1pc3NpbmcgZXhwZWN0ZWQgQ1IgYWZ0ZXIgaGVhZGVyIHZhbHVlAE1pc3NpbmcgZXhwZWN0ZWQgTEYgYWZ0ZXIgaGVhZGVyIHZhbHVlAEludmFsaWQgYFRyYW5zZmVyLUVuY29kaW5nYCBoZWFkZXIgdmFsdWUATWlzc2luZyBleHBlY3RlZCBDUiBhZnRlciBjaHVuayBleHRlbnNpb24gdmFsdWUASW52YWxpZCBjaGFyYWN0ZXIgaW4gY2h1bmsgZXh0ZW5zaW9ucyBxdW90ZSB2YWx1ZQBJbnZhbGlkIHF1b3RlZC1wYWlyIGluIGNodW5rIGV4dGVuc2lvbnMgcXVvdGVkIHZhbHVlAEludmFsaWQgY2hhcmFjdGVyIGluIGNodW5rIGV4dGVuc2lvbnMgcXVvdGVkIHZhbHVlAFBhdXNlZCBieSBvbl9oZWFkZXJzX2NvbXBsZXRlAEludmFsaWQgRU9GIHN0YXRlAG9uX3Jlc2V0IHBhdXNlAG9uX2NodW5rX2hlYWRlciBwYXVzZQBvbl9tZXNzYWdlX2JlZ2luIHBhdXNlAG9uX2NodW5rX2V4dGVuc2lvbl92YWx1ZSBwYXVzZQBvbl9zdGF0dXNfY29tcGxldGUgcGF1c2UAb25fdmVyc2lvbl9jb21wbGV0ZSBwYXVzZQBvbl91cmxfY29tcGxldGUgcGF1c2UAb25fcHJvdG9jb2xfY29tcGxldGUgcGF1c2UAb25fY2h1bmtfY29tcGxldGUgcGF1c2UAb25faGVhZGVyX3ZhbHVlX2NvbXBsZXRlIHBhdXNlAG9uX21lc3NhZ2VfY29tcGxldGUgcGF1c2UAb25fbWV0aG9kX2NvbXBsZXRlIHBhdXNlAG9uX2hlYWRlcl9maWVsZF9jb21wbGV0ZSBwYXVzZQBvbl9jaHVua19leHRlbnNpb25fbmFtZSBwYXVzZQBVbmV4cGVjdGVkIHNwYWNlIGFmdGVyIHN0YXJ0IGxpbmUATWlzc2luZyBleHBlY3RlZCBDUiBhZnRlciByZXNwb25zZSBsaW5lAFNwYW4gY2FsbGJhY2sgZXJyb3IgaW4gb25fY2h1bmtfZXh0ZW5zaW9uX25hbWUASW52YWxpZCBjaGFyYWN0ZXIgaW4gY2h1bmsgZXh0ZW5zaW9ucyBuYW1lAE1pc3NpbmcgZXhwZWN0ZWQgQ1IgYWZ0ZXIgY2h1bmsgZXh0ZW5zaW9uIG5hbWUASW52YWxpZCBzdGF0dXMgY29kZQBQYXVzZSBvbiBDT05ORUNUL1VwZ3JhZGUAUGF1c2Ugb24gUFJJL1VwZ3JhZGUARXhwZWN0ZWQgSFRUUC8yIENvbm5lY3Rpb24gUHJlZmFjZQBTcGFuIGNhbGxiYWNrIGVycm9yIGluIG9uX21ldGhvZABFeHBlY3RlZCBzcGFjZSBhZnRlciBtZXRob2QAU3BhbiBjYWxsYmFjayBlcnJvciBpbiBvbl9oZWFkZXJfZmllbGQAUGF1c2VkAEludmFsaWQgd29yZCBlbmNvdW50ZXJlZABJbnZhbGlkIG1ldGhvZCBlbmNvdW50ZXJlZABNaXNzaW5nIGV4cGVjdGVkIENSIGFmdGVyIGNodW5rIGRhdGEARXhwZWN0ZWQgTEYgYWZ0ZXIgY2h1bmsgZGF0YQBVbmV4cGVjdGVkIGNoYXIgaW4gdXJsIHNjaGVtYQBSZXF1ZXN0IGhhcyBpbnZhbGlkIGBUcmFuc2Zlci1FbmNvZGluZ2AARGF0YSBhZnRlciBgQ29ubmVjdGlvbjogY2xvc2VgAFNXSVRDSF9QUk9YWQBVU0VfUFJPWFkATUtBQ1RJVklUWQBVTlBST0NFU1NBQkxFX0VOVElUWQBRVUVSWQBDT1BZAE1PVkVEX1BFUk1BTkVOVExZAFRPT19FQVJMWQBOT1RJRlkARkFJTEVEX0RFUEVOREVOQ1kAQkFEX0dBVEVXQVkAUExBWQBQVVQAQ0hFQ0tPVVQAR0FURVdBWV9USU1FT1VUAFJFUVVFU1RfVElNRU9VVABORVRXT1JLX0NPTk5FQ1RfVElNRU9VVABDT05ORUNUSU9OX1RJTUVPVVQATE9HSU5fVElNRU9VVABORVRXT1JLX1JFQURfVElNRU9VVABQT1NUAE1JU0RJUkVDVEVEX1JFUVVFU1QAQ0xJRU5UX0NMT1NFRF9SRVFVRVNUAENMSUVOVF9DTE9TRURfTE9BRF9CQUxBTkNFRF9SRVFVRVNUAEJBRF9SRVFVRVNUAEhUVFBfUkVRVUVTVF9TRU5UX1RPX0hUVFBTX1BPUlQAUkVQT1JUAElNX0FfVEVBUE9UAFJFU0VUX0NPTlRFTlQATk9fQ09OVEVOVABQQVJUSUFMX0NPTlRFTlQASFBFX0lOVkFMSURfQ09OU1RBTlQASFBFX0NCX1JFU0VUAEdFVABIUEVfU1RSSUNUAENPTkZMSUNUAFRFTVBPUkFSWV9SRURJUkVDVABQRVJNQU5FTlRfUkVESVJFQ1QAQ09OTkVDVABNVUxUSV9TVEFUVVMASFBFX0lOVkFMSURfU1RBVFVTAFRPT19NQU5ZX1JFUVVFU1RTAEVBUkxZX0hJTlRTAFVOQVZBSUxBQkxFX0ZPUl9MRUdBTF9SRUFTT05TAE9QVElPTlMAU1dJVENISU5HX1BST1RPQ09MUwBWQVJJQU5UX0FMU09fTkVHT1RJQVRFUwBNVUxUSVBMRV9DSE9JQ0VTAElOVEVSTkFMX1NFUlZFUl9FUlJPUgBXRUJfU0VSVkVSX1VOS05PV05fRVJST1IAUkFJTEdVTl9FUlJPUgBJREVOVElUWV9QUk9WSURFUl9BVVRIRU5USUNBVElPTl9FUlJPUgBTU0xfQ0VSVElGSUNBVEVfRVJST1IASU5WQUxJRF9YX0ZPUldBUkRFRF9GT1IAU0VUX1BBUkFNRVRFUgBHRVRfUEFSQU1FVEVSAEhQRV9VU0VSAFNFRV9PVEhFUgBIUEVfQ0JfQ0hVTktfSEVBREVSAEV4cGVjdGVkIExGIGFmdGVyIENSAE1LQ0FMRU5EQVIAU0VUVVAAV0VCX1NFUlZFUl9JU19ET1dOAFRFQVJET1dOAEhQRV9DTE9TRURfQ09OTkVDVElPTgBIRVVSSVNUSUNfRVhQSVJBVElPTgBESVNDT05ORUNURURfT1BFUkFUSU9OAE5PTl9BVVRIT1JJVEFUSVZFX0lORk9STUFUSU9OAEhQRV9JTlZBTElEX1ZFUlNJT04ASFBFX0NCX01FU1NBR0VfQkVHSU4AU0lURV9JU19GUk9aRU4ASFBFX0lOVkFMSURfSEVBREVSX1RPS0VOAElOVkFMSURfVE9LRU4ARk9SQklEREVOAEVOSEFOQ0VfWU9VUl9DQUxNAEhQRV9JTlZBTElEX1VSTABCTE9DS0VEX0JZX1BBUkVOVEFMX0NPTlRST0wATUtDT0wAQUNMAEhQRV9JTlRFUk5BTABSRVFVRVNUX0hFQURFUl9GSUVMRFNfVE9PX0xBUkdFX1VOT0ZGSUNJQUwASFBFX09LAFVOTElOSwBVTkxPQ0sAUFJJAFJFVFJZX1dJVEgASFBFX0lOVkFMSURfQ09OVEVOVF9MRU5HVEgASFBFX1VORVhQRUNURURfQ09OVEVOVF9MRU5HVEgARkxVU0gAUFJPUFBBVENIAE0tU0VBUkNIAFVSSV9UT09fTE9ORwBQUk9DRVNTSU5HAE1JU0NFTExBTkVPVVNfUEVSU0lTVEVOVF9XQVJOSU5HAE1JU0NFTExBTkVPVVNfV0FSTklORwBIUEVfSU5WQUxJRF9UUkFOU0ZFUl9FTkNPRElORwBFeHBlY3RlZCBDUkxGAEhQRV9JTlZBTElEX0NIVU5LX1NJWkUATU9WRQBDT05USU5VRQBIUEVfQ0JfU1RBVFVTX0NPTVBMRVRFAEhQRV9DQl9IRUFERVJTX0NPTVBMRVRFAEhQRV9DQl9WRVJTSU9OX0NPTVBMRVRFAEhQRV9DQl9VUkxfQ09NUExFVEUASFBFX0NCX1BST1RPQ09MX0NPTVBMRVRFAEhQRV9DQl9DSFVOS19DT01QTEVURQBIUEVfQ0JfSEVBREVSX1ZBTFVFX0NPTVBMRVRFAEhQRV9DQl9DSFVOS19FWFRFTlNJT05fVkFMVUVfQ09NUExFVEUASFBFX0NCX0NIVU5LX0VYVEVOU0lPTl9OQU1FX0NPTVBMRVRFAEhQRV9DQl9NRVNTQUdFX0NPTVBMRVRFAEhQRV9DQl9NRVRIT0RfQ09NUExFVEUASFBFX0NCX0hFQURFUl9GSUVMRF9DT01QTEVURQBERUxFVEUASFBFX0lOVkFMSURfRU9GX1NUQVRFAElOVkFMSURfU1NMX0NFUlRJRklDQVRFAFBBVVNFAE5PX1JFU1BPTlNFAFVOU1VQUE9SVEVEX01FRElBX1RZUEUAR09ORQBOT1RfQUNDRVBUQUJMRQBTRVJWSUNFX1VOQVZBSUxBQkxFAFJBTkdFX05PVF9TQVRJU0ZJQUJMRQBPUklHSU5fSVNfVU5SRUFDSEFCTEUAUkVTUE9OU0VfSVNfU1RBTEUAUFVSR0UATUVSR0UAUkVRVUVTVF9IRUFERVJfRklFTERTX1RPT19MQVJHRQBSRVFVRVNUX0hFQURFUl9UT09fTEFSR0UAUEFZTE9BRF9UT09fTEFSR0UASU5TVUZGSUNJRU5UX1NUT1JBR0UASFBFX1BBVVNFRF9VUEdSQURFAEhQRV9QQVVTRURfSDJfVVBHUkFERQBTT1VSQ0UAQU5OT1VOQ0UAVFJBQ0UASFBFX1VORVhQRUNURURfU1BBQ0UAREVTQ1JJQkUAVU5TVUJTQ1JJQkUAUkVDT1JEAEhQRV9JTlZBTElEX01FVEhPRABOT1RfRk9VTkQAUFJPUEZJTkQAVU5CSU5EAFJFQklORABVTkFVVEhPUklaRUQATUVUSE9EX05PVF9BTExPV0VEAEhUVFBfVkVSU0lPTl9OT1RfU1VQUE9SVEVEAEFMUkVBRFlfUkVQT1JURUQAQUNDRVBURUQATk9UX0lNUExFTUVOVEVEAExPT1BfREVURUNURUQASFBFX0NSX0VYUEVDVEVEAEhQRV9MRl9FWFBFQ1RFRABDUkVBVEVEAElNX1VTRUQASFBFX1BBVVNFRABUSU1FT1VUX09DQ1VSRUQAUEFZTUVOVF9SRVFVSVJFRABQUkVDT05ESVRJT05fUkVRVUlSRUQAUFJPWFlfQVVUSEVOVElDQVRJT05fUkVRVUlSRUQATkVUV09SS19BVVRIRU5USUNBVElPTl9SRVFVSVJFRABMRU5HVEhfUkVRVUlSRUQAU1NMX0NFUlRJRklDQVRFX1JFUVVJUkVEAFVQR1JBREVfUkVRVUlSRUQAUEFHRV9FWFBJUkVEAFBSRUNPTkRJVElPTl9GQUlMRUQARVhQRUNUQVRJT05fRkFJTEVEAFJFVkFMSURBVElPTl9GQUlMRUQAU1NMX0hBTkRTSEFLRV9GQUlMRUQATE9DS0VEAFRSQU5TRk9STUFUSU9OX0FQUExJRUQATk9UX01PRElGSUVEAE5PVF9FWFRFTkRFRABCQU5EV0lEVEhfTElNSVRfRVhDRUVERUQAU0lURV9JU19PVkVSTE9BREVEAEhFQUQARXhwZWN0ZWQgSFRUUC8sIFJUU1AvIG9yIElDRS8A5xUAAK8VAACkEgAAkhoAACYWAACeFAAA2xkAAHkVAAB+EgAA/hQAADYVAAALFgAA2BYAAPMSAABCGAAArBYAABIVAAAUFwAA7xcAAEgUAABxFwAAshoAAGsZAAB+GQAANRQAAIIaAABEFwAA/RYAAB4YAACHFwAAqhkAAJMSAAAHGAAALBcAAMoXAACkFwAA5xUAAOcVAABYFwAAOxgAAKASAAAtHAAAwxEAAEgRAADeEgAAQhMAAKQZAAD9EAAA9xUAAKUVAADvFgAA+BkAAEoWAABWFgAA9RUAAAoaAAAIGgAAARoAAKsVAABCEgAA1xAAAEwRAAAFGQAAVBYAAB4RAADKGQAAyBkAAE4WAAD/GAAAcRQAAPAVAADuFQAAlBkAAPwVAAC/GQAAmxkAAHwUAABDEQAAcBgAAJUUAAAnFAAAGRQAANUSAADUGQAARBYAAPcQAEG5OwsBAQBB0DsL4AEBAQIBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEDAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQBBuj0LBAEAAAIAQdE9C14DBAMDAwMDAAADAwADAwADAwMDAwMDAwMDAAUAAAAAAAMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAAAAAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMAAwADAEG6PwsEAQAAAgBB0T8LXgMAAwMDAwMAAAMDAAMDAAMDAwMDAwMDAwMABAAFAAAAAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMAAAADAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwADAAMAQbDBAAsNbG9zZWVlcC1hbGl2ZQBBycEACwEBAEHgwQAL4AEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQABAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQBBycMACwEBAEHgwwAL5wEBAQEBAQEBAQEBAQECAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQABAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAWNodW5rZWQAQfHFAAteAQABAQEBAQAAAQEAAQEAAQEBAQEBAQEBAQAAAAAAAAABAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQAAAAEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAAEAAQBB0McACyFlY3Rpb25lbnQtbGVuZ3Rob25yb3h5LWNvbm5lY3Rpb24AQYDIAAsgcmFuc2Zlci1lbmNvZGluZ3BncmFkZQ0KDQpTTQ0KDQoAQanIAAsFAQIAAQMAQcDIAAtfBAUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUAQanKAAsFAQIAAQMAQcDKAAtfBAUFBgUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUAQanMAAsEAQAAAQBBwcwAC14CAgACAgICAgICAgICAgICAgICAgICAgICAgICAgIAAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAEGpzgALBQECAAEDAEHAzgALXwQFAAAFBQUFBQUFBQUFBQYFBQUFBQUFBQUFBQUABQAHCAUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQAFAAUABQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUAAAAFAEGp0AALBQEBAAEBAEHA0AALAQEAQdrQAAtBAgAAAAAAAAMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAAAAAAAAAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMAQanSAAsFAQEAAQEAQcDSAAsBAQBBytIACwYCAAAAAAIAQeHSAAs6AwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMAAAAAAAADAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwBBoNQAC50BTk9VTkNFRUNLT1VUTkVDVEVURUNSSUJFTFVTSEVURUFEU0VBUkNIUkdFQ1RJVklUWUxFTkRBUlZFT1RJRllQVElPTlNDSFNFQVlTVEFUQ0hHRVVFUllPUkRJUkVDVE9SVFJDSFBBUkFNRVRFUlVSQ0VCU0NSSUJFQVJET1dOQUNFSU5ETktDS1VCU0NSSUJFVFRQQ0VUU1BBRFRQLw==";
@@ -56699,9 +56699,9 @@ var require_llhttp_simd_wasm = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/web/fetch/constants.js
+// node_modules/undici/lib/web/fetch/constants.js
 var require_constants4 = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/web/fetch/constants.js"(exports, module) {
+  "node_modules/undici/lib/web/fetch/constants.js"(exports, module) {
     "use strict";
     var corsSafeListedMethods = (
       /** @type {const} */
@@ -56923,9 +56923,9 @@ var require_constants4 = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/web/fetch/global.js
+// node_modules/undici/lib/web/fetch/global.js
 var require_global = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/web/fetch/global.js"(exports, module) {
+  "node_modules/undici/lib/web/fetch/global.js"(exports, module) {
     "use strict";
     var globalOrigin = /* @__PURE__ */ Symbol.for("undici.globalOrigin.1");
     function getGlobalOrigin() {
@@ -56959,9 +56959,9 @@ var require_global = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/encoding/index.js
+// node_modules/undici/lib/encoding/index.js
 var require_encoding = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/encoding/index.js"(exports, module) {
+  "node_modules/undici/lib/encoding/index.js"(exports, module) {
     "use strict";
     var textDecoder = new TextDecoder();
     function utf8DecodeBytes(buffer) {
@@ -56980,9 +56980,9 @@ var require_encoding = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/web/infra/index.js
+// node_modules/undici/lib/web/infra/index.js
 var require_infra = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/web/infra/index.js"(exports, module) {
+  "node_modules/undici/lib/web/infra/index.js"(exports, module) {
     "use strict";
     var assert3 = __require("node:assert");
     var { utf8DecodeBytes } = require_encoding();
@@ -57093,9 +57093,9 @@ var require_infra = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/web/fetch/data-url.js
+// node_modules/undici/lib/web/fetch/data-url.js
 var require_data_url = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/web/fetch/data-url.js"(exports, module) {
+  "node_modules/undici/lib/web/fetch/data-url.js"(exports, module) {
     "use strict";
     var assert3 = __require("node:assert");
     var { forgivingBase64, collectASequenceOfCodePoints, collectASequenceOfCodePointsFast, isomorphicDecode, removeASCIIWhitespace, removeChars } = require_infra();
@@ -57372,9 +57372,9 @@ var require_data_url = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/util/runtime-features.js
+// node_modules/undici/lib/util/runtime-features.js
 var require_runtime_features = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/util/runtime-features.js"(exports, module) {
+  "node_modules/undici/lib/util/runtime-features.js"(exports, module) {
     "use strict";
     var lazyLoaders = {
       __proto__: null,
@@ -57474,9 +57474,9 @@ var require_runtime_features = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/web/webidl/index.js
+// node_modules/undici/lib/web/webidl/index.js
 var require_webidl = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/web/webidl/index.js"(exports, module) {
+  "node_modules/undici/lib/web/webidl/index.js"(exports, module) {
     "use strict";
     var assert3 = __require("node:assert");
     var { types: types4, inspect: inspect3 } = __require("node:util");
@@ -58076,9 +58076,9 @@ var require_webidl = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/web/fetch/util.js
+// node_modules/undici/lib/web/fetch/util.js
 var require_util4 = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/web/fetch/util.js"(exports, module) {
+  "node_modules/undici/lib/web/fetch/util.js"(exports, module) {
     "use strict";
     var { Transform } = __require("node:stream");
     var zlib4 = __require("node:zlib");
@@ -58843,9 +58843,9 @@ var require_util4 = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/web/fetch/formdata.js
+// node_modules/undici/lib/web/fetch/formdata.js
 var require_formdata = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/web/fetch/formdata.js"(exports, module) {
+  "node_modules/undici/lib/web/fetch/formdata.js"(exports, module) {
     "use strict";
     var { iteratorMixin } = require_util4();
     var { kEnumerableProperty } = require_util3();
@@ -59005,9 +59005,9 @@ var require_formdata = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/web/fetch/formdata-parser.js
+// node_modules/undici/lib/web/fetch/formdata-parser.js
 var require_formdata_parser = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/web/fetch/formdata-parser.js"(exports, module) {
+  "node_modules/undici/lib/web/fetch/formdata-parser.js"(exports, module) {
     "use strict";
     var { bufferToLowerCasedHeaderName } = require_util3();
     var { HTTP_TOKEN_CODEPOINTS } = require_data_url();
@@ -59335,9 +59335,9 @@ var require_formdata_parser = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/util/promise.js
+// node_modules/undici/lib/util/promise.js
 var require_promise = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/util/promise.js"(exports, module) {
+  "node_modules/undici/lib/util/promise.js"(exports, module) {
     "use strict";
     function createDeferredPromise() {
       let res2;
@@ -59354,9 +59354,9 @@ var require_promise = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/web/fetch/body.js
+// node_modules/undici/lib/web/fetch/body.js
 var require_body = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/web/fetch/body.js"(exports, module) {
+  "node_modules/undici/lib/web/fetch/body.js"(exports, module) {
     "use strict";
     var util2 = require_util3();
     var {
@@ -59637,9 +59637,9 @@ Content-Type: ${value2.type || "application/octet-stream"}\r
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/dispatcher/client-h1.js
+// node_modules/undici/lib/dispatcher/client-h1.js
 var require_client_h1 = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/dispatcher/client-h1.js"(exports, module) {
+  "node_modules/undici/lib/dispatcher/client-h1.js"(exports, module) {
     "use strict";
     var assert3 = __require("node:assert");
     var util2 = require_util3();
@@ -60905,9 +60905,9 @@ ${len.toString(16)}\r
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/dispatcher/client-h2.js
+// node_modules/undici/lib/dispatcher/client-h2.js
 var require_client_h2 = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/dispatcher/client-h2.js"(exports, module) {
+  "node_modules/undici/lib/dispatcher/client-h2.js"(exports, module) {
     "use strict";
     var assert3 = __require("node:assert");
     var { pipeline: pipeline2 } = __require("node:stream");
@@ -61663,9 +61663,9 @@ var require_client_h2 = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/dispatcher/client.js
+// node_modules/undici/lib/dispatcher/client.js
 var require_client = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/dispatcher/client.js"(exports, module) {
+  "node_modules/undici/lib/dispatcher/client.js"(exports, module) {
     "use strict";
     var assert3 = __require("node:assert");
     var net2 = __require("node:net");
@@ -62194,9 +62194,9 @@ var require_client = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/dispatcher/fixed-queue.js
+// node_modules/undici/lib/dispatcher/fixed-queue.js
 var require_fixed_queue = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/dispatcher/fixed-queue.js"(exports, module) {
+  "node_modules/undici/lib/dispatcher/fixed-queue.js"(exports, module) {
     "use strict";
     var kSize = 2048;
     var kMask = kSize - 1;
@@ -62265,9 +62265,9 @@ var require_fixed_queue = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/dispatcher/pool-base.js
+// node_modules/undici/lib/dispatcher/pool-base.js
 var require_pool_base = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/dispatcher/pool-base.js"(exports, module) {
+  "node_modules/undici/lib/dispatcher/pool-base.js"(exports, module) {
     "use strict";
     var { PoolStats } = require_stats();
     var DispatcherBase = require_dispatcher_base();
@@ -62441,9 +62441,9 @@ var require_pool_base = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/dispatcher/pool.js
+// node_modules/undici/lib/dispatcher/pool.js
 var require_pool = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/dispatcher/pool.js"(exports, module) {
+  "node_modules/undici/lib/dispatcher/pool.js"(exports, module) {
     "use strict";
     var {
       PoolBase,
@@ -62543,9 +62543,9 @@ var require_pool = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/dispatcher/balanced-pool.js
+// node_modules/undici/lib/dispatcher/balanced-pool.js
 var require_balanced_pool = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/dispatcher/balanced-pool.js"(exports, module) {
+  "node_modules/undici/lib/dispatcher/balanced-pool.js"(exports, module) {
     "use strict";
     var {
       BalancedPoolMissingUpstreamError,
@@ -62693,9 +62693,9 @@ var require_balanced_pool = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/dispatcher/round-robin-pool.js
+// node_modules/undici/lib/dispatcher/round-robin-pool.js
 var require_round_robin_pool = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/dispatcher/round-robin-pool.js"(exports, module) {
+  "node_modules/undici/lib/dispatcher/round-robin-pool.js"(exports, module) {
     "use strict";
     var {
       PoolBase,
@@ -62810,9 +62810,9 @@ var require_round_robin_pool = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/dispatcher/agent.js
+// node_modules/undici/lib/dispatcher/agent.js
 var require_agent = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/dispatcher/agent.js"(exports, module) {
+  "node_modules/undici/lib/dispatcher/agent.js"(exports, module) {
     "use strict";
     var { InvalidArgumentError, MaxOriginsReachedError } = require_errors();
     var { kClients, kRunning, kClose, kDestroy, kDispatch, kUrl } = require_symbols();
@@ -62943,9 +62943,9 @@ var require_agent = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/core/socks5-utils.js
+// node_modules/undici/lib/core/socks5-utils.js
 var require_socks5_utils = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/core/socks5-utils.js"(exports, module) {
+  "node_modules/undici/lib/core/socks5-utils.js"(exports, module) {
     "use strict";
     var { Buffer: Buffer4 } = __require("node:buffer");
     var net2 = __require("node:net");
@@ -63104,9 +63104,9 @@ var require_socks5_utils = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/core/socks5-client.js
+// node_modules/undici/lib/core/socks5-client.js
 var require_socks5_client = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/core/socks5-client.js"(exports, module) {
+  "node_modules/undici/lib/core/socks5-client.js"(exports, module) {
     "use strict";
     var { EventEmitter } = __require("node:events");
     var { Buffer: Buffer4 } = __require("node:buffer");
@@ -63437,9 +63437,9 @@ var require_socks5_client = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/dispatcher/socks5-proxy-agent.js
+// node_modules/undici/lib/dispatcher/socks5-proxy-agent.js
 var require_socks5_proxy_agent = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/dispatcher/socks5-proxy-agent.js"(exports, module) {
+  "node_modules/undici/lib/dispatcher/socks5-proxy-agent.js"(exports, module) {
     "use strict";
     var { URL: URL2 } = __require("node:url");
     var tls;
@@ -63640,9 +63640,9 @@ var require_socks5_proxy_agent = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/dispatcher/proxy-agent.js
+// node_modules/undici/lib/dispatcher/proxy-agent.js
 var require_proxy_agent = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/dispatcher/proxy-agent.js"(exports, module) {
+  "node_modules/undici/lib/dispatcher/proxy-agent.js"(exports, module) {
     "use strict";
     var { kProxy, kClose, kDestroy, kDispatch } = require_symbols();
     var Agent4 = require_agent();
@@ -63897,9 +63897,9 @@ var require_proxy_agent = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/dispatcher/env-http-proxy-agent.js
+// node_modules/undici/lib/dispatcher/env-http-proxy-agent.js
 var require_env_http_proxy_agent = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/dispatcher/env-http-proxy-agent.js"(exports, module) {
+  "node_modules/undici/lib/dispatcher/env-http-proxy-agent.js"(exports, module) {
     "use strict";
     var DispatcherBase = require_dispatcher_base();
     var { kClose, kDestroy, kClosed, kDestroyed, kDispatch, kNoProxyAgent, kHttpProxyAgent, kHttpsProxyAgent } = require_symbols();
@@ -64020,9 +64020,9 @@ var require_env_http_proxy_agent = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/handler/retry-handler.js
+// node_modules/undici/lib/handler/retry-handler.js
 var require_retry_handler = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/handler/retry-handler.js"(exports, module) {
+  "node_modules/undici/lib/handler/retry-handler.js"(exports, module) {
     "use strict";
     var assert3 = __require("node:assert");
     var { kRetryHandlerDefaultRetry } = require_symbols();
@@ -64374,9 +64374,9 @@ var require_retry_handler = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/dispatcher/retry-agent.js
+// node_modules/undici/lib/dispatcher/retry-agent.js
 var require_retry_agent = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/dispatcher/retry-agent.js"(exports, module) {
+  "node_modules/undici/lib/dispatcher/retry-agent.js"(exports, module) {
     "use strict";
     var Dispatcher = require_dispatcher();
     var RetryHandler = require_retry_handler();
@@ -64409,9 +64409,9 @@ var require_retry_agent = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/dispatcher/h2c-client.js
+// node_modules/undici/lib/dispatcher/h2c-client.js
 var require_h2c_client = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/dispatcher/h2c-client.js"(exports, module) {
+  "node_modules/undici/lib/dispatcher/h2c-client.js"(exports, module) {
     "use strict";
     var { InvalidArgumentError } = require_errors();
     var Client = require_client();
@@ -64452,9 +64452,9 @@ var require_h2c_client = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/api/readable.js
+// node_modules/undici/lib/api/readable.js
 var require_readable = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/api/readable.js"(exports, module) {
+  "node_modules/undici/lib/api/readable.js"(exports, module) {
     "use strict";
     var assert3 = __require("node:assert");
     var { Readable: Readable2 } = __require("node:stream");
@@ -64854,9 +64854,9 @@ var require_readable = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/api/api-request.js
+// node_modules/undici/lib/api/api-request.js
 var require_api_request = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/api/api-request.js"(exports, module) {
+  "node_modules/undici/lib/api/api-request.js"(exports, module) {
     "use strict";
     var assert3 = __require("node:assert");
     var { AsyncResource } = __require("node:async_hooks");
@@ -65032,9 +65032,9 @@ var require_api_request = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/api/abort-signal.js
+// node_modules/undici/lib/api/abort-signal.js
 var require_abort_signal = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/api/abort-signal.js"(exports, module) {
+  "node_modules/undici/lib/api/abort-signal.js"(exports, module) {
     "use strict";
     var { addAbortListener } = require_util3();
     var { RequestAbortedError: RequestAbortedError2 } = require_errors();
@@ -65084,9 +65084,9 @@ var require_abort_signal = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/api/api-stream.js
+// node_modules/undici/lib/api/api-stream.js
 var require_api_stream = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/api/api-stream.js"(exports, module) {
+  "node_modules/undici/lib/api/api-stream.js"(exports, module) {
     "use strict";
     var assert3 = __require("node:assert");
     var { finished: finished2 } = __require("node:stream");
@@ -65245,9 +65245,9 @@ var require_api_stream = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/api/api-pipeline.js
+// node_modules/undici/lib/api/api-pipeline.js
 var require_api_pipeline = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/api/api-pipeline.js"(exports, module) {
+  "node_modules/undici/lib/api/api-pipeline.js"(exports, module) {
     "use strict";
     var {
       Readable: Readable2,
@@ -65446,9 +65446,9 @@ var require_api_pipeline = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/api/api-upgrade.js
+// node_modules/undici/lib/api/api-upgrade.js
 var require_api_upgrade = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/api/api-upgrade.js"(exports, module) {
+  "node_modules/undici/lib/api/api-upgrade.js"(exports, module) {
     "use strict";
     var { InvalidArgumentError, SocketError } = require_errors();
     var { AsyncResource } = __require("node:async_hooks");
@@ -65540,9 +65540,9 @@ var require_api_upgrade = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/api/api-connect.js
+// node_modules/undici/lib/api/api-connect.js
 var require_api_connect = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/api/api-connect.js"(exports, module) {
+  "node_modules/undici/lib/api/api-connect.js"(exports, module) {
     "use strict";
     var assert3 = __require("node:assert");
     var { AsyncResource } = __require("node:async_hooks");
@@ -65631,9 +65631,9 @@ var require_api_connect = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/api/index.js
+// node_modules/undici/lib/api/index.js
 var require_api = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/api/index.js"(exports, module) {
+  "node_modules/undici/lib/api/index.js"(exports, module) {
     "use strict";
     module.exports.request = require_api_request();
     module.exports.stream = require_api_stream();
@@ -65643,9 +65643,9 @@ var require_api = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/mock/mock-errors.js
+// node_modules/undici/lib/mock/mock-errors.js
 var require_mock_errors = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/mock/mock-errors.js"(exports, module) {
+  "node_modules/undici/lib/mock/mock-errors.js"(exports, module) {
     "use strict";
     var { UndiciError } = require_errors();
     var kMockNotMatchedError = /* @__PURE__ */ Symbol.for("undici.error.UND_MOCK_ERR_MOCK_NOT_MATCHED");
@@ -65669,9 +65669,9 @@ var require_mock_errors = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/mock/mock-symbols.js
+// node_modules/undici/lib/mock/mock-symbols.js
 var require_mock_symbols = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/mock/mock-symbols.js"(exports, module) {
+  "node_modules/undici/lib/mock/mock-symbols.js"(exports, module) {
     "use strict";
     module.exports = {
       kAgent: /* @__PURE__ */ Symbol("agent"),
@@ -65706,9 +65706,9 @@ var require_mock_symbols = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/mock/mock-utils.js
+// node_modules/undici/lib/mock/mock-utils.js
 var require_mock_utils = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/mock/mock-utils.js"(exports, module) {
+  "node_modules/undici/lib/mock/mock-utils.js"(exports, module) {
     "use strict";
     var { MockNotMatchedError } = require_mock_errors();
     var {
@@ -66083,9 +66083,9 @@ var require_mock_utils = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/mock/mock-interceptor.js
+// node_modules/undici/lib/mock/mock-interceptor.js
 var require_mock_interceptor = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/mock/mock-interceptor.js"(exports, module) {
+  "node_modules/undici/lib/mock/mock-interceptor.js"(exports, module) {
     "use strict";
     var { getResponseData, buildKey, addMockDispatch } = require_mock_utils();
     var {
@@ -66247,9 +66247,9 @@ var require_mock_interceptor = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/mock/mock-client.js
+// node_modules/undici/lib/mock/mock-client.js
 var require_mock_client = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/mock/mock-client.js"(exports, module) {
+  "node_modules/undici/lib/mock/mock-client.js"(exports, module) {
     "use strict";
     var { promisify: promisify10 } = __require("node:util");
     var Client = require_client();
@@ -66308,9 +66308,9 @@ var require_mock_client = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/mock/mock-call-history.js
+// node_modules/undici/lib/mock/mock-call-history.js
 var require_mock_call_history = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/mock/mock-call-history.js"(exports, module) {
+  "node_modules/undici/lib/mock/mock-call-history.js"(exports, module) {
     "use strict";
     var { kMockCallHistoryAddLog } = require_mock_symbols();
     var { InvalidArgumentError } = require_errors();
@@ -66508,9 +66508,9 @@ var require_mock_call_history = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/mock/mock-pool.js
+// node_modules/undici/lib/mock/mock-pool.js
 var require_mock_pool = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/mock/mock-pool.js"(exports, module) {
+  "node_modules/undici/lib/mock/mock-pool.js"(exports, module) {
     "use strict";
     var { promisify: promisify10 } = __require("node:util");
     var Pool = require_pool();
@@ -66569,9 +66569,9 @@ var require_mock_pool = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/mock/pending-interceptors-formatter.js
+// node_modules/undici/lib/mock/pending-interceptors-formatter.js
 var require_pending_interceptors_formatter = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/mock/pending-interceptors-formatter.js"(exports, module) {
+  "node_modules/undici/lib/mock/pending-interceptors-formatter.js"(exports, module) {
     "use strict";
     var { Transform } = __require("node:stream");
     var { Console } = __require("node:console");
@@ -66610,9 +66610,9 @@ var require_pending_interceptors_formatter = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/mock/mock-agent.js
+// node_modules/undici/lib/mock/mock-agent.js
 var require_mock_agent = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/mock/mock-agent.js"(exports, module) {
+  "node_modules/undici/lib/mock/mock-agent.js"(exports, module) {
     "use strict";
     var { kClients } = require_symbols();
     var Agent4 = require_agent();
@@ -66794,9 +66794,9 @@ ${pendingInterceptorsFormatter.format(pending2)}`.trim()
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/mock/snapshot-utils.js
+// node_modules/undici/lib/mock/snapshot-utils.js
 var require_snapshot_utils = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/mock/snapshot-utils.js"(exports, module) {
+  "node_modules/undici/lib/mock/snapshot-utils.js"(exports, module) {
     "use strict";
     var { InvalidArgumentError } = require_errors();
     var { runtimeFeatures } = require_runtime_features();
@@ -66880,9 +66880,9 @@ var require_snapshot_utils = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/mock/snapshot-recorder.js
+// node_modules/undici/lib/mock/snapshot-recorder.js
 var require_snapshot_recorder = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/mock/snapshot-recorder.js"(exports, module) {
+  "node_modules/undici/lib/mock/snapshot-recorder.js"(exports, module) {
     "use strict";
     var { writeFile: writeFile4, readFile: readFile3, mkdir: mkdir3 } = __require("node:fs/promises");
     var { dirname: dirname25, resolve: resolve23 } = __require("node:path");
@@ -67256,9 +67256,9 @@ var require_snapshot_recorder = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/mock/snapshot-agent.js
+// node_modules/undici/lib/mock/snapshot-agent.js
 var require_snapshot_agent = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/mock/snapshot-agent.js"(exports, module) {
+  "node_modules/undici/lib/mock/snapshot-agent.js"(exports, module) {
     "use strict";
     var Agent4 = require_agent();
     var MockAgent = require_mock_agent();
@@ -67543,9 +67543,9 @@ var require_snapshot_agent = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/global.js
+// node_modules/undici/lib/global.js
 var require_global2 = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/global.js"(exports, module) {
+  "node_modules/undici/lib/global.js"(exports, module) {
     "use strict";
     var globalDispatcher = /* @__PURE__ */ Symbol.for("undici.globalDispatcher.2");
     var legacyGlobalDispatcher = /* @__PURE__ */ Symbol.for("undici.globalDispatcher.1");
@@ -67597,9 +67597,9 @@ var require_global2 = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/handler/decorator-handler.js
+// node_modules/undici/lib/handler/decorator-handler.js
 var require_decorator_handler = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/handler/decorator-handler.js"(exports, module) {
+  "node_modules/undici/lib/handler/decorator-handler.js"(exports, module) {
     "use strict";
     var assert3 = __require("node:assert");
     var WrapHandler = require_wrap_handler();
@@ -67653,9 +67653,9 @@ var require_decorator_handler = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/handler/redirect-handler.js
+// node_modules/undici/lib/handler/redirect-handler.js
 var require_redirect_handler = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/handler/redirect-handler.js"(exports, module) {
+  "node_modules/undici/lib/handler/redirect-handler.js"(exports, module) {
     "use strict";
     var util2 = require_util3();
     var { kBodyUsed } = require_symbols();
@@ -67813,9 +67813,9 @@ var require_redirect_handler = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/interceptor/redirect.js
+// node_modules/undici/lib/interceptor/redirect.js
 var require_redirect = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/interceptor/redirect.js"(exports, module) {
+  "node_modules/undici/lib/interceptor/redirect.js"(exports, module) {
     "use strict";
     var RedirectHandler = require_redirect_handler();
     function createRedirectInterceptor({ maxRedirections: defaultMaxRedirections } = {}) {
@@ -67835,9 +67835,9 @@ var require_redirect = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/interceptor/response-error.js
+// node_modules/undici/lib/interceptor/response-error.js
 var require_response_error = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/interceptor/response-error.js"(exports, module) {
+  "node_modules/undici/lib/interceptor/response-error.js"(exports, module) {
     "use strict";
     var DecoratorHandler = require_decorator_handler();
     var { ResponseError } = require_errors();
@@ -67917,9 +67917,9 @@ var require_response_error = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/interceptor/retry.js
+// node_modules/undici/lib/interceptor/retry.js
 var require_retry6 = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/interceptor/retry.js"(exports, module) {
+  "node_modules/undici/lib/interceptor/retry.js"(exports, module) {
     "use strict";
     var RetryHandler = require_retry_handler();
     module.exports = (globalOpts) => {
@@ -67941,9 +67941,9 @@ var require_retry6 = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/interceptor/dump.js
+// node_modules/undici/lib/interceptor/dump.js
 var require_dump = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/interceptor/dump.js"(exports, module) {
+  "node_modules/undici/lib/interceptor/dump.js"(exports, module) {
     "use strict";
     var { InvalidArgumentError, RequestAbortedError: RequestAbortedError2 } = require_errors();
     var DecoratorHandler = require_decorator_handler();
@@ -68018,9 +68018,9 @@ var require_dump = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/interceptor/dns.js
+// node_modules/undici/lib/interceptor/dns.js
 var require_dns = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/interceptor/dns.js"(exports, module) {
+  "node_modules/undici/lib/interceptor/dns.js"(exports, module) {
     "use strict";
     var { isIP: isIP2 } = __require("node:net");
     var { lookup } = __require("node:dns");
@@ -68457,9 +68457,9 @@ var require_dns = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/util/cache.js
+// node_modules/undici/lib/util/cache.js
 var require_cache = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/util/cache.js"(exports, module) {
+  "node_modules/undici/lib/util/cache.js"(exports, module) {
     "use strict";
     var {
       safeHTTPMethods,
@@ -68942,9 +68942,9 @@ var require_cache = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/util/date.js
+// node_modules/undici/lib/util/date.js
 var require_date = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/util/date.js"(exports, module) {
+  "node_modules/undici/lib/util/date.js"(exports, module) {
     "use strict";
     function parseHttpDate(date3) {
       switch (date3[3]) {
@@ -69442,9 +69442,9 @@ var require_date = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/handler/cache-handler.js
+// node_modules/undici/lib/handler/cache-handler.js
 var require_cache_handler = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/handler/cache-handler.js"(exports, module) {
+  "node_modules/undici/lib/handler/cache-handler.js"(exports, module) {
     "use strict";
     var util2 = require_util3();
     var {
@@ -69965,9 +69965,9 @@ var require_cache_handler = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/cache/memory-cache-store.js
+// node_modules/undici/lib/cache/memory-cache-store.js
 var require_memory_cache_store = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/cache/memory-cache-store.js"(exports, module) {
+  "node_modules/undici/lib/cache/memory-cache-store.js"(exports, module) {
     "use strict";
     var { Writable } = __require("node:stream");
     var { EventEmitter } = __require("node:events");
@@ -70173,9 +70173,9 @@ var require_memory_cache_store = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/handler/cache-revalidation-handler.js
+// node_modules/undici/lib/handler/cache-revalidation-handler.js
 var require_cache_revalidation_handler = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/handler/cache-revalidation-handler.js"(exports, module) {
+  "node_modules/undici/lib/handler/cache-revalidation-handler.js"(exports, module) {
     "use strict";
     var assert3 = __require("node:assert");
     var CacheRevalidationHandler = class {
@@ -70260,9 +70260,9 @@ var require_cache_revalidation_handler = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/interceptor/cache.js
+// node_modules/undici/lib/interceptor/cache.js
 var require_cache2 = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/interceptor/cache.js"(exports, module) {
+  "node_modules/undici/lib/interceptor/cache.js"(exports, module) {
     "use strict";
     var assert3 = __require("node:assert");
     var { Readable: Readable2 } = __require("node:stream");
@@ -70678,9 +70678,9 @@ var require_cache2 = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/interceptor/decompress.js
+// node_modules/undici/lib/interceptor/decompress.js
 var require_decompress = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/interceptor/decompress.js"(exports, module) {
+  "node_modules/undici/lib/interceptor/decompress.js"(exports, module) {
     "use strict";
     var { createInflate, createGunzip, createBrotliDecompress, createZstdDecompress } = __require("node:zlib");
     var { pipeline: pipeline2, Transform: TransformStream2 } = __require("node:stream");
@@ -70997,9 +70997,9 @@ var require_decompress = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/handler/deduplication-handler.js
+// node_modules/undici/lib/handler/deduplication-handler.js
 var require_deduplication_handler = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/handler/deduplication-handler.js"(exports, module) {
+  "node_modules/undici/lib/handler/deduplication-handler.js"(exports, module) {
     "use strict";
     var { RequestAbortedError: RequestAbortedError2 } = require_errors();
     var DEFAULT_MAX_BUFFER_SIZE = 5 * 1024 * 1024;
@@ -71356,9 +71356,9 @@ var require_deduplication_handler = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/interceptor/deduplicate.js
+// node_modules/undici/lib/interceptor/deduplicate.js
 var require_deduplicate = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/interceptor/deduplicate.js"(exports, module) {
+  "node_modules/undici/lib/interceptor/deduplicate.js"(exports, module) {
     "use strict";
     var diagnosticsChannel = __require("node:diagnostics_channel");
     var util2 = require_util3();
@@ -71441,9 +71441,9 @@ var require_deduplicate = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/cache/sqlite-cache-store.js
+// node_modules/undici/lib/cache/sqlite-cache-store.js
 var require_sqlite_cache_store = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/cache/sqlite-cache-store.js"(exports, module) {
+  "node_modules/undici/lib/cache/sqlite-cache-store.js"(exports, module) {
     "use strict";
     var { Writable } = __require("node:stream");
     var { assertCacheKey, assertCacheValue } = require_cache();
@@ -71805,9 +71805,9 @@ var require_sqlite_cache_store = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/web/fetch/headers.js
+// node_modules/undici/lib/web/fetch/headers.js
 var require_headers = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/web/fetch/headers.js"(exports, module) {
+  "node_modules/undici/lib/web/fetch/headers.js"(exports, module) {
     "use strict";
     var { kConstruct } = require_symbols();
     var { kEnumerableProperty } = require_util3();
@@ -72266,9 +72266,9 @@ var require_headers = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/web/fetch/response.js
+// node_modules/undici/lib/web/fetch/response.js
 var require_response = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/web/fetch/response.js"(exports, module) {
+  "node_modules/undici/lib/web/fetch/response.js"(exports, module) {
     "use strict";
     var { Headers: Headers3, HeadersList, fill, getHeadersGuard, setHeadersGuard, setHeadersList } = require_headers();
     var { extractBody, cloneBody, mixinBody, streamRegistry, bodyUnusable } = require_body();
@@ -72688,9 +72688,9 @@ var require_response = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/web/fetch/request.js
+// node_modules/undici/lib/web/fetch/request.js
 var require_request2 = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/web/fetch/request.js"(exports, module) {
+  "node_modules/undici/lib/web/fetch/request.js"(exports, module) {
     "use strict";
     var { extractBody, mixinBody, cloneBody, bodyUnusable } = require_body();
     var { Headers: Headers3, fill: fillHeaders, HeadersList, setHeadersGuard, getHeadersGuard, setHeadersList, getHeadersList } = require_headers();
@@ -73444,9 +73444,9 @@ var require_request2 = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/web/subresource-integrity/subresource-integrity.js
+// node_modules/undici/lib/web/subresource-integrity/subresource-integrity.js
 var require_subresource_integrity = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/web/subresource-integrity/subresource-integrity.js"(exports, module) {
+  "node_modules/undici/lib/web/subresource-integrity/subresource-integrity.js"(exports, module) {
     "use strict";
     var assert3 = __require("node:assert");
     var { runtimeFeatures } = require_runtime_features();
@@ -73583,9 +73583,9 @@ var require_subresource_integrity = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/web/fetch/index.js
+// node_modules/undici/lib/web/fetch/index.js
 var require_fetch = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/web/fetch/index.js"(exports, module) {
+  "node_modules/undici/lib/web/fetch/index.js"(exports, module) {
     "use strict";
     var {
       makeNetworkError,
@@ -74727,9 +74727,9 @@ var require_fetch = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/web/cache/util.js
+// node_modules/undici/lib/web/cache/util.js
 var require_util5 = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/web/cache/util.js"(exports, module) {
+  "node_modules/undici/lib/web/cache/util.js"(exports, module) {
     "use strict";
     var assert3 = __require("node:assert");
     var { URLSerializer } = require_data_url();
@@ -74757,9 +74757,9 @@ var require_util5 = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/web/cache/cache.js
+// node_modules/undici/lib/web/cache/cache.js
 var require_cache3 = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/web/cache/cache.js"(exports, module) {
+  "node_modules/undici/lib/web/cache/cache.js"(exports, module) {
     "use strict";
     var assert3 = __require("node:assert");
     var { kConstruct } = require_symbols();
@@ -75306,9 +75306,9 @@ var require_cache3 = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/web/cache/cachestorage.js
+// node_modules/undici/lib/web/cache/cachestorage.js
 var require_cachestorage = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/web/cache/cachestorage.js"(exports, module) {
+  "node_modules/undici/lib/web/cache/cachestorage.js"(exports, module) {
     "use strict";
     var { Cache } = require_cache3();
     var { webidl } = require_webidl();
@@ -75416,9 +75416,9 @@ var require_cachestorage = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/web/cookies/constants.js
+// node_modules/undici/lib/web/cookies/constants.js
 var require_constants5 = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/web/cookies/constants.js"(exports, module) {
+  "node_modules/undici/lib/web/cookies/constants.js"(exports, module) {
     "use strict";
     var maxAttributeValueSize = 1024;
     var maxNameValuePairSize = 4096;
@@ -75429,9 +75429,9 @@ var require_constants5 = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/web/cookies/util.js
+// node_modules/undici/lib/web/cookies/util.js
 var require_util6 = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/web/cookies/util.js"(exports, module) {
+  "node_modules/undici/lib/web/cookies/util.js"(exports, module) {
     "use strict";
     function isCTLExcludingHtab(value2) {
       for (let i2 = 0; i2 < value2.length; ++i2) {
@@ -75637,9 +75637,9 @@ var require_util6 = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/web/cookies/parse.js
+// node_modules/undici/lib/web/cookies/parse.js
 var require_parse2 = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/web/cookies/parse.js"(exports, module) {
+  "node_modules/undici/lib/web/cookies/parse.js"(exports, module) {
     "use strict";
     var { collectASequenceOfCodePointsFast } = require_infra();
     var { maxNameValuePairSize, maxAttributeValueSize } = require_constants5();
@@ -75773,9 +75773,9 @@ var require_parse2 = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/web/cookies/index.js
+// node_modules/undici/lib/web/cookies/index.js
 var require_cookies = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/web/cookies/index.js"(exports, module) {
+  "node_modules/undici/lib/web/cookies/index.js"(exports, module) {
     "use strict";
     var { parseSetCookie } = require_parse2();
     var { stringify } = require_util6();
@@ -75908,9 +75908,9 @@ var require_cookies = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/web/websocket/events.js
+// node_modules/undici/lib/web/websocket/events.js
 var require_events = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/web/websocket/events.js"(exports, module) {
+  "node_modules/undici/lib/web/websocket/events.js"(exports, module) {
     "use strict";
     var { webidl } = require_webidl();
     var { kEnumerableProperty } = require_util3();
@@ -76176,9 +76176,9 @@ var require_events = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/web/websocket/constants.js
+// node_modules/undici/lib/web/websocket/constants.js
 var require_constants6 = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/web/websocket/constants.js"(exports, module) {
+  "node_modules/undici/lib/web/websocket/constants.js"(exports, module) {
     "use strict";
     var uid = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
     var staticPropertyDescriptors = {
@@ -76232,9 +76232,9 @@ var require_constants6 = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/web/websocket/util.js
+// node_modules/undici/lib/web/websocket/util.js
 var require_util7 = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/web/websocket/util.js"(exports, module) {
+  "node_modules/undici/lib/web/websocket/util.js"(exports, module) {
     "use strict";
     var { states, opcodes } = require_constants6();
     var { isUtf8 } = __require("node:buffer");
@@ -76409,9 +76409,9 @@ var require_util7 = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/web/websocket/frame.js
+// node_modules/undici/lib/web/websocket/frame.js
 var require_frame = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/web/websocket/frame.js"(exports, module) {
+  "node_modules/undici/lib/web/websocket/frame.js"(exports, module) {
     "use strict";
     var { runtimeFeatures } = require_runtime_features();
     var { maxUnsigned16Bit, opcodes } = require_constants6();
@@ -76514,9 +76514,9 @@ var require_frame = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/web/websocket/connection.js
+// node_modules/undici/lib/web/websocket/connection.js
 var require_connection = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/web/websocket/connection.js"(exports, module) {
+  "node_modules/undici/lib/web/websocket/connection.js"(exports, module) {
     "use strict";
     var { uid, states, sentCloseFrameState, emptyBuffer, opcodes } = require_constants6();
     var { parseExtensions, isClosed, isClosing, isEstablished, isConnecting, validateCloseCodeAndReason } = require_util7();
@@ -76670,9 +76670,9 @@ var require_connection = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/web/websocket/permessage-deflate.js
+// node_modules/undici/lib/web/websocket/permessage-deflate.js
 var require_permessage_deflate2 = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/web/websocket/permessage-deflate.js"(exports, module) {
+  "node_modules/undici/lib/web/websocket/permessage-deflate.js"(exports, module) {
     "use strict";
     var { createInflateRaw, Z_DEFAULT_WINDOWBITS } = __require("node:zlib");
     var { isValidClientWindowBits } = require_util7();
@@ -76752,9 +76752,9 @@ var require_permessage_deflate2 = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/web/websocket/receiver.js
+// node_modules/undici/lib/web/websocket/receiver.js
 var require_receiver2 = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/web/websocket/receiver.js"(exports, module) {
+  "node_modules/undici/lib/web/websocket/receiver.js"(exports, module) {
     "use strict";
     var { Writable } = __require("node:stream");
     var assert3 = __require("node:assert");
@@ -77111,9 +77111,9 @@ var require_receiver2 = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/web/websocket/sender.js
+// node_modules/undici/lib/web/websocket/sender.js
 var require_sender2 = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/web/websocket/sender.js"(exports, module) {
+  "node_modules/undici/lib/web/websocket/sender.js"(exports, module) {
     "use strict";
     var { WebsocketFrameSend } = require_frame();
     var { opcodes, sendHints } = require_constants6();
@@ -77198,9 +77198,9 @@ var require_sender2 = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/web/websocket/websocket.js
+// node_modules/undici/lib/web/websocket/websocket.js
 var require_websocket2 = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/web/websocket/websocket.js"(exports, module) {
+  "node_modules/undici/lib/web/websocket/websocket.js"(exports, module) {
     "use strict";
     var { isArrayBuffer } = __require("node:util/types");
     var { webidl } = require_webidl();
@@ -77688,9 +77688,9 @@ var require_websocket2 = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/web/websocket/stream/websocketerror.js
+// node_modules/undici/lib/web/websocket/stream/websocketerror.js
 var require_websocketerror = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/web/websocket/stream/websocketerror.js"(exports, module) {
+  "node_modules/undici/lib/web/websocket/stream/websocketerror.js"(exports, module) {
     "use strict";
     var { webidl } = require_webidl();
     var { validateCloseCodeAndReason } = require_util7();
@@ -77768,9 +77768,9 @@ var require_websocketerror = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/web/websocket/stream/websocketstream.js
+// node_modules/undici/lib/web/websocket/stream/websocketstream.js
 var require_websocketstream = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/web/websocket/stream/websocketstream.js"(exports, module) {
+  "node_modules/undici/lib/web/websocket/stream/websocketstream.js"(exports, module) {
     "use strict";
     var { createDeferredPromise } = require_promise();
     var { environmentSettingsObject } = require_util4();
@@ -78079,9 +78079,9 @@ var require_websocketstream = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/web/eventsource/util.js
+// node_modules/undici/lib/web/eventsource/util.js
 var require_util8 = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/web/eventsource/util.js"(exports, module) {
+  "node_modules/undici/lib/web/eventsource/util.js"(exports, module) {
     "use strict";
     function isValidLastEventId(value2) {
       return value2.indexOf("\0") === -1;
@@ -78100,9 +78100,9 @@ var require_util8 = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/web/eventsource/eventsource-stream.js
+// node_modules/undici/lib/web/eventsource/eventsource-stream.js
 var require_eventsource_stream = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/web/eventsource/eventsource-stream.js"(exports, module) {
+  "node_modules/undici/lib/web/eventsource/eventsource-stream.js"(exports, module) {
     "use strict";
     var { Transform } = __require("node:stream");
     var { isASCIINumber, isValidLastEventId } = require_util8();
@@ -78441,9 +78441,9 @@ ${value2}`;
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/web/eventsource/eventsource.js
+// node_modules/undici/lib/web/eventsource/eventsource.js
 var require_eventsource = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/lib/web/eventsource/eventsource.js"(exports, module) {
+  "node_modules/undici/lib/web/eventsource/eventsource.js"(exports, module) {
     "use strict";
     var { pipeline: pipeline2 } = __require("node:stream");
     var { fetching } = require_fetch();
@@ -78758,9 +78758,9 @@ var require_eventsource = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/index.js
+// node_modules/undici/index.js
 var require_undici = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/undici/index.js"(exports, module) {
+  "node_modules/undici/index.js"(exports, module) {
     "use strict";
     var Client = require_client();
     var Dispatcher = require_dispatcher();
@@ -80251,10 +80251,10 @@ var init_music_media = __esm({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/zod-to-json-schema/dist/esm/Options.js
+// node_modules/zod-to-json-schema/dist/esm/Options.js
 var ignoreOverride, defaultOptions, getDefaultOptions;
 var init_Options = __esm({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/zod-to-json-schema/dist/esm/Options.js"() {
+  "node_modules/zod-to-json-schema/dist/esm/Options.js"() {
     ignoreOverride = /* @__PURE__ */ Symbol("Let zodToJsonSchema decide on which parser to use");
     defaultOptions = {
       name: void 0,
@@ -80290,10 +80290,10 @@ var init_Options = __esm({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/zod-to-json-schema/dist/esm/Refs.js
+// node_modules/zod-to-json-schema/dist/esm/Refs.js
 var getRefs;
 var init_Refs = __esm({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/zod-to-json-schema/dist/esm/Refs.js"() {
+  "node_modules/zod-to-json-schema/dist/esm/Refs.js"() {
     init_Options();
     getRefs = (options) => {
       const _options = getDefaultOptions(options);
@@ -80317,7 +80317,7 @@ var init_Refs = __esm({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/zod-to-json-schema/dist/esm/errorMessages.js
+// node_modules/zod-to-json-schema/dist/esm/errorMessages.js
 function addErrorMessage(res2, key, errorMessage, refs) {
   if (!refs?.errorMessages)
     return;
@@ -80333,14 +80333,14 @@ function setResponseValueAndErrors(res2, key, value2, errorMessage, refs) {
   addErrorMessage(res2, key, errorMessage, refs);
 }
 var init_errorMessages = __esm({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/zod-to-json-schema/dist/esm/errorMessages.js"() {
+  "node_modules/zod-to-json-schema/dist/esm/errorMessages.js"() {
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/zod-to-json-schema/dist/esm/getRelativePath.js
+// node_modules/zod-to-json-schema/dist/esm/getRelativePath.js
 var getRelativePath;
 var init_getRelativePath = __esm({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/zod-to-json-schema/dist/esm/getRelativePath.js"() {
+  "node_modules/zod-to-json-schema/dist/esm/getRelativePath.js"() {
     getRelativePath = (pathA, pathB) => {
       let i2 = 0;
       for (; i2 < pathA.length && i2 < pathB.length; i2++) {
@@ -80352,14 +80352,14 @@ var init_getRelativePath = __esm({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/zod/v3/index.js
+// node_modules/zod/v3/index.js
 var init_v3 = __esm({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/zod/v3/index.js"() {
+  "node_modules/zod/v3/index.js"() {
     init_external();
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/zod-to-json-schema/dist/esm/parsers/any.js
+// node_modules/zod-to-json-schema/dist/esm/parsers/any.js
 function parseAnyDef(refs) {
   if (refs.target !== "openAi") {
     return {};
@@ -80375,12 +80375,12 @@ function parseAnyDef(refs) {
   };
 }
 var init_any = __esm({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/zod-to-json-schema/dist/esm/parsers/any.js"() {
+  "node_modules/zod-to-json-schema/dist/esm/parsers/any.js"() {
     init_getRelativePath();
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/zod-to-json-schema/dist/esm/parsers/array.js
+// node_modules/zod-to-json-schema/dist/esm/parsers/array.js
 function parseArrayDef(def, refs) {
   const res2 = {
     type: "array"
@@ -80404,14 +80404,14 @@ function parseArrayDef(def, refs) {
   return res2;
 }
 var init_array = __esm({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/zod-to-json-schema/dist/esm/parsers/array.js"() {
+  "node_modules/zod-to-json-schema/dist/esm/parsers/array.js"() {
     init_v3();
     init_errorMessages();
     init_parseDef();
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/zod-to-json-schema/dist/esm/parsers/bigint.js
+// node_modules/zod-to-json-schema/dist/esm/parsers/bigint.js
 function parseBigintDef(def, refs) {
   const res2 = {
     type: "integer",
@@ -80457,36 +80457,36 @@ function parseBigintDef(def, refs) {
   return res2;
 }
 var init_bigint = __esm({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/zod-to-json-schema/dist/esm/parsers/bigint.js"() {
+  "node_modules/zod-to-json-schema/dist/esm/parsers/bigint.js"() {
     init_errorMessages();
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/zod-to-json-schema/dist/esm/parsers/boolean.js
+// node_modules/zod-to-json-schema/dist/esm/parsers/boolean.js
 function parseBooleanDef() {
   return {
     type: "boolean"
   };
 }
 var init_boolean = __esm({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/zod-to-json-schema/dist/esm/parsers/boolean.js"() {
+  "node_modules/zod-to-json-schema/dist/esm/parsers/boolean.js"() {
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/zod-to-json-schema/dist/esm/parsers/branded.js
+// node_modules/zod-to-json-schema/dist/esm/parsers/branded.js
 function parseBrandedDef(_def, refs) {
   return parseDef(_def.type._def, refs);
 }
 var init_branded = __esm({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/zod-to-json-schema/dist/esm/parsers/branded.js"() {
+  "node_modules/zod-to-json-schema/dist/esm/parsers/branded.js"() {
     init_parseDef();
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/zod-to-json-schema/dist/esm/parsers/catch.js
+// node_modules/zod-to-json-schema/dist/esm/parsers/catch.js
 var parseCatchDef;
 var init_catch = __esm({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/zod-to-json-schema/dist/esm/parsers/catch.js"() {
+  "node_modules/zod-to-json-schema/dist/esm/parsers/catch.js"() {
     init_parseDef();
     parseCatchDef = (def, refs) => {
       return parseDef(def.innerType._def, refs);
@@ -80494,7 +80494,7 @@ var init_catch = __esm({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/zod-to-json-schema/dist/esm/parsers/date.js
+// node_modules/zod-to-json-schema/dist/esm/parsers/date.js
 function parseDateDef(def, refs, overrideDateStrategy) {
   const strategy = overrideDateStrategy ?? refs.dateStrategy;
   if (Array.isArray(strategy)) {
@@ -80520,7 +80520,7 @@ function parseDateDef(def, refs, overrideDateStrategy) {
 }
 var integerDateParser;
 var init_date = __esm({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/zod-to-json-schema/dist/esm/parsers/date.js"() {
+  "node_modules/zod-to-json-schema/dist/esm/parsers/date.js"() {
     init_errorMessages();
     integerDateParser = (def, refs) => {
       const res2 = {
@@ -80559,7 +80559,7 @@ var init_date = __esm({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/zod-to-json-schema/dist/esm/parsers/default.js
+// node_modules/zod-to-json-schema/dist/esm/parsers/default.js
 function parseDefaultDef(_def, refs) {
   return {
     ...parseDef(_def.innerType._def, refs),
@@ -80567,23 +80567,23 @@ function parseDefaultDef(_def, refs) {
   };
 }
 var init_default = __esm({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/zod-to-json-schema/dist/esm/parsers/default.js"() {
+  "node_modules/zod-to-json-schema/dist/esm/parsers/default.js"() {
     init_parseDef();
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/zod-to-json-schema/dist/esm/parsers/effects.js
+// node_modules/zod-to-json-schema/dist/esm/parsers/effects.js
 function parseEffectsDef(_def, refs) {
   return refs.effectStrategy === "input" ? parseDef(_def.schema._def, refs) : parseAnyDef(refs);
 }
 var init_effects = __esm({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/zod-to-json-schema/dist/esm/parsers/effects.js"() {
+  "node_modules/zod-to-json-schema/dist/esm/parsers/effects.js"() {
     init_parseDef();
     init_any();
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/zod-to-json-schema/dist/esm/parsers/enum.js
+// node_modules/zod-to-json-schema/dist/esm/parsers/enum.js
 function parseEnumDef(def) {
   return {
     type: "string",
@@ -80591,11 +80591,11 @@ function parseEnumDef(def) {
   };
 }
 var init_enum = __esm({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/zod-to-json-schema/dist/esm/parsers/enum.js"() {
+  "node_modules/zod-to-json-schema/dist/esm/parsers/enum.js"() {
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/zod-to-json-schema/dist/esm/parsers/intersection.js
+// node_modules/zod-to-json-schema/dist/esm/parsers/intersection.js
 function parseIntersectionDef(def, refs) {
   const allOf = [
     parseDef(def.left._def, {
@@ -80633,7 +80633,7 @@ function parseIntersectionDef(def, refs) {
 }
 var isJsonSchema7AllOfType;
 var init_intersection = __esm({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/zod-to-json-schema/dist/esm/parsers/intersection.js"() {
+  "node_modules/zod-to-json-schema/dist/esm/parsers/intersection.js"() {
     init_parseDef();
     isJsonSchema7AllOfType = (type) => {
       if ("type" in type && type.type === "string")
@@ -80643,7 +80643,7 @@ var init_intersection = __esm({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/zod-to-json-schema/dist/esm/parsers/literal.js
+// node_modules/zod-to-json-schema/dist/esm/parsers/literal.js
 function parseLiteralDef(def, refs) {
   const parsedType2 = typeof def.value;
   if (parsedType2 !== "bigint" && parsedType2 !== "number" && parsedType2 !== "boolean" && parsedType2 !== "string") {
@@ -80663,11 +80663,11 @@ function parseLiteralDef(def, refs) {
   };
 }
 var init_literal = __esm({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/zod-to-json-schema/dist/esm/parsers/literal.js"() {
+  "node_modules/zod-to-json-schema/dist/esm/parsers/literal.js"() {
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/zod-to-json-schema/dist/esm/parsers/string.js
+// node_modules/zod-to-json-schema/dist/esm/parsers/string.js
 function parseStringDef(def, refs) {
   const res2 = {
     type: "string"
@@ -80944,7 +80944,7 @@ function stringifyRegExpWithFlags(regex, refs) {
 }
 var emojiRegex2, zodPatterns, ALPHA_NUMERIC;
 var init_string = __esm({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/zod-to-json-schema/dist/esm/parsers/string.js"() {
+  "node_modules/zod-to-json-schema/dist/esm/parsers/string.js"() {
     init_errorMessages();
     emojiRegex2 = void 0;
     zodPatterns = {
@@ -80998,7 +80998,7 @@ var init_string = __esm({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/zod-to-json-schema/dist/esm/parsers/record.js
+// node_modules/zod-to-json-schema/dist/esm/parsers/record.js
 function parseRecordDef(def, refs) {
   if (refs.target === "openAi") {
     console.warn("Warning: OpenAI may not support records in schemas! Try an array of key-value pairs instead.");
@@ -81050,7 +81050,7 @@ function parseRecordDef(def, refs) {
   return schema2;
 }
 var init_record = __esm({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/zod-to-json-schema/dist/esm/parsers/record.js"() {
+  "node_modules/zod-to-json-schema/dist/esm/parsers/record.js"() {
     init_v3();
     init_parseDef();
     init_string();
@@ -81059,7 +81059,7 @@ var init_record = __esm({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/zod-to-json-schema/dist/esm/parsers/map.js
+// node_modules/zod-to-json-schema/dist/esm/parsers/map.js
 function parseMapDef(def, refs) {
   if (refs.mapStrategy === "record") {
     return parseRecordDef(def, refs);
@@ -81084,14 +81084,14 @@ function parseMapDef(def, refs) {
   };
 }
 var init_map = __esm({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/zod-to-json-schema/dist/esm/parsers/map.js"() {
+  "node_modules/zod-to-json-schema/dist/esm/parsers/map.js"() {
     init_parseDef();
     init_record();
     init_any();
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/zod-to-json-schema/dist/esm/parsers/nativeEnum.js
+// node_modules/zod-to-json-schema/dist/esm/parsers/nativeEnum.js
 function parseNativeEnumDef(def) {
   const object8 = def.values;
   const actualKeys = Object.keys(def.values).filter((key) => {
@@ -81105,11 +81105,11 @@ function parseNativeEnumDef(def) {
   };
 }
 var init_nativeEnum = __esm({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/zod-to-json-schema/dist/esm/parsers/nativeEnum.js"() {
+  "node_modules/zod-to-json-schema/dist/esm/parsers/nativeEnum.js"() {
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/zod-to-json-schema/dist/esm/parsers/never.js
+// node_modules/zod-to-json-schema/dist/esm/parsers/never.js
 function parseNeverDef(refs) {
   return refs.target === "openAi" ? void 0 : {
     not: parseAnyDef({
@@ -81119,12 +81119,12 @@ function parseNeverDef(refs) {
   };
 }
 var init_never = __esm({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/zod-to-json-schema/dist/esm/parsers/never.js"() {
+  "node_modules/zod-to-json-schema/dist/esm/parsers/never.js"() {
     init_any();
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/zod-to-json-schema/dist/esm/parsers/null.js
+// node_modules/zod-to-json-schema/dist/esm/parsers/null.js
 function parseNullDef(refs) {
   return refs.target === "openApi3" ? {
     enum: ["null"],
@@ -81134,11 +81134,11 @@ function parseNullDef(refs) {
   };
 }
 var init_null = __esm({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/zod-to-json-schema/dist/esm/parsers/null.js"() {
+  "node_modules/zod-to-json-schema/dist/esm/parsers/null.js"() {
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/zod-to-json-schema/dist/esm/parsers/union.js
+// node_modules/zod-to-json-schema/dist/esm/parsers/union.js
 function parseUnionDef(def, refs) {
   if (refs.target === "openApi3")
     return asAnyOf(def, refs);
@@ -81193,7 +81193,7 @@ function parseUnionDef(def, refs) {
 }
 var primitiveMappings, asAnyOf;
 var init_union = __esm({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/zod-to-json-schema/dist/esm/parsers/union.js"() {
+  "node_modules/zod-to-json-schema/dist/esm/parsers/union.js"() {
     init_parseDef();
     primitiveMappings = {
       ZodString: "string",
@@ -81212,7 +81212,7 @@ var init_union = __esm({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/zod-to-json-schema/dist/esm/parsers/nullable.js
+// node_modules/zod-to-json-schema/dist/esm/parsers/nullable.js
 function parseNullableDef(def, refs) {
   if (["ZodString", "ZodNumber", "ZodBigInt", "ZodBoolean", "ZodNull"].includes(def.innerType._def.typeName) && (!def.innerType._def.checks || !def.innerType._def.checks.length)) {
     if (refs.target === "openApi3") {
@@ -81244,13 +81244,13 @@ function parseNullableDef(def, refs) {
   return base5 && { anyOf: [base5, { type: "null" }] };
 }
 var init_nullable = __esm({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/zod-to-json-schema/dist/esm/parsers/nullable.js"() {
+  "node_modules/zod-to-json-schema/dist/esm/parsers/nullable.js"() {
     init_parseDef();
     init_union();
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/zod-to-json-schema/dist/esm/parsers/number.js
+// node_modules/zod-to-json-schema/dist/esm/parsers/number.js
 function parseNumberDef(def, refs) {
   const res2 = {
     type: "number"
@@ -81299,12 +81299,12 @@ function parseNumberDef(def, refs) {
   return res2;
 }
 var init_number = __esm({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/zod-to-json-schema/dist/esm/parsers/number.js"() {
+  "node_modules/zod-to-json-schema/dist/esm/parsers/number.js"() {
     init_errorMessages();
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/zod-to-json-schema/dist/esm/parsers/object.js
+// node_modules/zod-to-json-schema/dist/esm/parsers/object.js
 function parseObjectDef(def, refs) {
   const forceOptionalIntoNullable = refs.target === "openAi";
   const result2 = {
@@ -81374,15 +81374,15 @@ function safeIsOptional(schema2) {
   }
 }
 var init_object = __esm({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/zod-to-json-schema/dist/esm/parsers/object.js"() {
+  "node_modules/zod-to-json-schema/dist/esm/parsers/object.js"() {
     init_parseDef();
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/zod-to-json-schema/dist/esm/parsers/optional.js
+// node_modules/zod-to-json-schema/dist/esm/parsers/optional.js
 var parseOptionalDef;
 var init_optional = __esm({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/zod-to-json-schema/dist/esm/parsers/optional.js"() {
+  "node_modules/zod-to-json-schema/dist/esm/parsers/optional.js"() {
     init_parseDef();
     init_any();
     parseOptionalDef = (def, refs) => {
@@ -81405,10 +81405,10 @@ var init_optional = __esm({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/zod-to-json-schema/dist/esm/parsers/pipeline.js
+// node_modules/zod-to-json-schema/dist/esm/parsers/pipeline.js
 var parsePipelineDef;
 var init_pipeline = __esm({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/zod-to-json-schema/dist/esm/parsers/pipeline.js"() {
+  "node_modules/zod-to-json-schema/dist/esm/parsers/pipeline.js"() {
     init_parseDef();
     parsePipelineDef = (def, refs) => {
       if (refs.pipeStrategy === "input") {
@@ -81431,17 +81431,17 @@ var init_pipeline = __esm({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/zod-to-json-schema/dist/esm/parsers/promise.js
+// node_modules/zod-to-json-schema/dist/esm/parsers/promise.js
 function parsePromiseDef(def, refs) {
   return parseDef(def.type._def, refs);
 }
 var init_promise = __esm({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/zod-to-json-schema/dist/esm/parsers/promise.js"() {
+  "node_modules/zod-to-json-schema/dist/esm/parsers/promise.js"() {
     init_parseDef();
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/zod-to-json-schema/dist/esm/parsers/set.js
+// node_modules/zod-to-json-schema/dist/esm/parsers/set.js
 function parseSetDef(def, refs) {
   const items = parseDef(def.valueType._def, {
     ...refs,
@@ -81461,13 +81461,13 @@ function parseSetDef(def, refs) {
   return schema2;
 }
 var init_set = __esm({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/zod-to-json-schema/dist/esm/parsers/set.js"() {
+  "node_modules/zod-to-json-schema/dist/esm/parsers/set.js"() {
     init_errorMessages();
     init_parseDef();
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/zod-to-json-schema/dist/esm/parsers/tuple.js
+// node_modules/zod-to-json-schema/dist/esm/parsers/tuple.js
 function parseTupleDef(def, refs) {
   if (def.rest) {
     return {
@@ -81495,37 +81495,37 @@ function parseTupleDef(def, refs) {
   }
 }
 var init_tuple = __esm({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/zod-to-json-schema/dist/esm/parsers/tuple.js"() {
+  "node_modules/zod-to-json-schema/dist/esm/parsers/tuple.js"() {
     init_parseDef();
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/zod-to-json-schema/dist/esm/parsers/undefined.js
+// node_modules/zod-to-json-schema/dist/esm/parsers/undefined.js
 function parseUndefinedDef(refs) {
   return {
     not: parseAnyDef(refs)
   };
 }
 var init_undefined = __esm({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/zod-to-json-schema/dist/esm/parsers/undefined.js"() {
+  "node_modules/zod-to-json-schema/dist/esm/parsers/undefined.js"() {
     init_any();
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/zod-to-json-schema/dist/esm/parsers/unknown.js
+// node_modules/zod-to-json-schema/dist/esm/parsers/unknown.js
 function parseUnknownDef(refs) {
   return parseAnyDef(refs);
 }
 var init_unknown = __esm({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/zod-to-json-schema/dist/esm/parsers/unknown.js"() {
+  "node_modules/zod-to-json-schema/dist/esm/parsers/unknown.js"() {
     init_any();
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/zod-to-json-schema/dist/esm/parsers/readonly.js
+// node_modules/zod-to-json-schema/dist/esm/parsers/readonly.js
 var parseReadonlyDef;
 var init_readonly = __esm({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/zod-to-json-schema/dist/esm/parsers/readonly.js"() {
+  "node_modules/zod-to-json-schema/dist/esm/parsers/readonly.js"() {
     init_parseDef();
     parseReadonlyDef = (def, refs) => {
       return parseDef(def.innerType._def, refs);
@@ -81533,10 +81533,10 @@ var init_readonly = __esm({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/zod-to-json-schema/dist/esm/selectParser.js
+// node_modules/zod-to-json-schema/dist/esm/selectParser.js
 var selectParser;
 var init_selectParser = __esm({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/zod-to-json-schema/dist/esm/selectParser.js"() {
+  "node_modules/zod-to-json-schema/dist/esm/selectParser.js"() {
     init_v3();
     init_any();
     init_array();
@@ -81645,7 +81645,7 @@ var init_selectParser = __esm({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/zod-to-json-schema/dist/esm/parseDef.js
+// node_modules/zod-to-json-schema/dist/esm/parseDef.js
 function parseDef(def, refs, forceResolution = false) {
   const seenItem = refs.seen.get(def);
   if (refs.override) {
@@ -81677,7 +81677,7 @@ function parseDef(def, refs, forceResolution = false) {
 }
 var get$ref, addMeta;
 var init_parseDef = __esm({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/zod-to-json-schema/dist/esm/parseDef.js"() {
+  "node_modules/zod-to-json-schema/dist/esm/parseDef.js"() {
     init_Options();
     init_selectParser();
     init_getRelativePath();
@@ -81710,16 +81710,16 @@ var init_parseDef = __esm({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/zod-to-json-schema/dist/esm/parseTypes.js
+// node_modules/zod-to-json-schema/dist/esm/parseTypes.js
 var init_parseTypes = __esm({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/zod-to-json-schema/dist/esm/parseTypes.js"() {
+  "node_modules/zod-to-json-schema/dist/esm/parseTypes.js"() {
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/zod-to-json-schema/dist/esm/zodToJsonSchema.js
+// node_modules/zod-to-json-schema/dist/esm/zodToJsonSchema.js
 var zodToJsonSchema;
 var init_zodToJsonSchema = __esm({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/zod-to-json-schema/dist/esm/zodToJsonSchema.js"() {
+  "node_modules/zod-to-json-schema/dist/esm/zodToJsonSchema.js"() {
     init_parseDef();
     init_Refs();
     init_any();
@@ -81786,9 +81786,9 @@ var init_zodToJsonSchema = __esm({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/zod-to-json-schema/dist/esm/index.js
+// node_modules/zod-to-json-schema/dist/esm/index.js
 var init_esm = __esm({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/zod-to-json-schema/dist/esm/index.js"() {
+  "node_modules/zod-to-json-schema/dist/esm/index.js"() {
     init_Options();
     init_Refs();
     init_errorMessages();
@@ -81866,9 +81866,9 @@ var init_adapter_parameters = __esm({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv/dist/compile/codegen/code.js
+// node_modules/ajv/dist/compile/codegen/code.js
 var require_code = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv/dist/compile/codegen/code.js"(exports) {
+  "node_modules/ajv/dist/compile/codegen/code.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.regexpCode = exports.getEsmExportName = exports.getProperty = exports.safeStringify = exports.stringify = exports.strConcat = exports.addCodeArg = exports.str = exports._ = exports.nil = exports._Code = exports.Name = exports.IDENTIFIER = exports._CodeOrName = void 0;
@@ -82020,9 +82020,9 @@ var require_code = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv/dist/compile/codegen/scope.js
+// node_modules/ajv/dist/compile/codegen/scope.js
 var require_scope = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv/dist/compile/codegen/scope.js"(exports) {
+  "node_modules/ajv/dist/compile/codegen/scope.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.ValueScope = exports.ValueScopeName = exports.Scope = exports.varKinds = exports.UsedValueState = void 0;
@@ -82165,9 +82165,9 @@ var require_scope = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv/dist/compile/codegen/index.js
+// node_modules/ajv/dist/compile/codegen/index.js
 var require_codegen = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv/dist/compile/codegen/index.js"(exports) {
+  "node_modules/ajv/dist/compile/codegen/index.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.or = exports.and = exports.not = exports.CodeGen = exports.operators = exports.varKinds = exports.ValueScopeName = exports.ValueScope = exports.Scope = exports.Name = exports.regexpCode = exports.stringify = exports.getProperty = exports.nil = exports.strConcat = exports.str = exports._ = void 0;
@@ -82885,9 +82885,9 @@ var require_codegen = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv/dist/compile/util.js
+// node_modules/ajv/dist/compile/util.js
 var require_util9 = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv/dist/compile/util.js"(exports) {
+  "node_modules/ajv/dist/compile/util.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.checkStrictMode = exports.getErrorPath = exports.Type = exports.useFunc = exports.setEvaluated = exports.evaluatedPropsToName = exports.mergeEvaluated = exports.eachItem = exports.unescapeJsonPointer = exports.escapeJsonPointer = exports.escapeFragment = exports.unescapeFragment = exports.schemaRefOrVal = exports.schemaHasRulesButRef = exports.schemaHasRules = exports.checkUnknownRules = exports.alwaysValidSchema = exports.toHash = void 0;
@@ -83052,9 +83052,9 @@ var require_util9 = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv/dist/compile/names.js
+// node_modules/ajv/dist/compile/names.js
 var require_names = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv/dist/compile/names.js"(exports) {
+  "node_modules/ajv/dist/compile/names.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -83091,9 +83091,9 @@ var require_names = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv/dist/compile/errors.js
+// node_modules/ajv/dist/compile/errors.js
 var require_errors2 = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv/dist/compile/errors.js"(exports) {
+  "node_modules/ajv/dist/compile/errors.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.extendErrors = exports.resetErrorsCount = exports.reportExtraError = exports.reportError = exports.keyword$DataError = exports.keywordError = void 0;
@@ -83213,9 +83213,9 @@ var require_errors2 = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv/dist/compile/validate/boolSchema.js
+// node_modules/ajv/dist/compile/validate/boolSchema.js
 var require_boolSchema = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv/dist/compile/validate/boolSchema.js"(exports) {
+  "node_modules/ajv/dist/compile/validate/boolSchema.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.boolOrEmptySchema = exports.topBoolOrEmptySchema = void 0;
@@ -83264,9 +83264,9 @@ var require_boolSchema = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv/dist/compile/rules.js
+// node_modules/ajv/dist/compile/rules.js
 var require_rules = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv/dist/compile/rules.js"(exports) {
+  "node_modules/ajv/dist/compile/rules.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.getRules = exports.isJSONType = void 0;
@@ -83295,9 +83295,9 @@ var require_rules = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv/dist/compile/validate/applicability.js
+// node_modules/ajv/dist/compile/validate/applicability.js
 var require_applicability = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv/dist/compile/validate/applicability.js"(exports) {
+  "node_modules/ajv/dist/compile/validate/applicability.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.shouldUseRule = exports.shouldUseGroup = exports.schemaHasRulesForType = void 0;
@@ -83318,9 +83318,9 @@ var require_applicability = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv/dist/compile/validate/dataType.js
+// node_modules/ajv/dist/compile/validate/dataType.js
 var require_dataType = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv/dist/compile/validate/dataType.js"(exports) {
+  "node_modules/ajv/dist/compile/validate/dataType.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.reportTypeError = exports.checkDataTypes = exports.checkDataType = exports.coerceAndCheckDataType = exports.getJSONTypes = exports.getSchemaTypes = exports.DataType = void 0;
@@ -83502,9 +83502,9 @@ var require_dataType = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv/dist/compile/validate/defaults.js
+// node_modules/ajv/dist/compile/validate/defaults.js
 var require_defaults = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv/dist/compile/validate/defaults.js"(exports) {
+  "node_modules/ajv/dist/compile/validate/defaults.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.assignDefaults = void 0;
@@ -83539,9 +83539,9 @@ var require_defaults = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv/dist/vocabularies/code.js
+// node_modules/ajv/dist/vocabularies/code.js
 var require_code2 = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv/dist/vocabularies/code.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/code.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.validateUnion = exports.validateArray = exports.usePattern = exports.callValidateCode = exports.schemaProperties = exports.allSchemaProperties = exports.noPropertyInData = exports.propertyInData = exports.isOwnProperty = exports.hasPropFunc = exports.reportMissingProp = exports.checkMissingProp = exports.checkReportMissingProp = void 0;
@@ -83672,9 +83672,9 @@ var require_code2 = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv/dist/compile/validate/keyword.js
+// node_modules/ajv/dist/compile/validate/keyword.js
 var require_keyword = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv/dist/compile/validate/keyword.js"(exports) {
+  "node_modules/ajv/dist/compile/validate/keyword.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.validateKeywordUsage = exports.validSchemaType = exports.funcKeywordCode = exports.macroKeywordCode = void 0;
@@ -83790,9 +83790,9 @@ var require_keyword = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv/dist/compile/validate/subschema.js
+// node_modules/ajv/dist/compile/validate/subschema.js
 var require_subschema = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv/dist/compile/validate/subschema.js"(exports) {
+  "node_modules/ajv/dist/compile/validate/subschema.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.extendSubschemaMode = exports.extendSubschemaData = exports.getSubschema = void 0;
@@ -83873,9 +83873,9 @@ var require_subschema = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/fast-deep-equal/index.js
+// node_modules/fast-deep-equal/index.js
 var require_fast_deep_equal = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/fast-deep-equal/index.js"(exports, module) {
+  "node_modules/fast-deep-equal/index.js"(exports, module) {
     "use strict";
     module.exports = function equal(a, b) {
       if (a === b) return true;
@@ -83908,9 +83908,9 @@ var require_fast_deep_equal = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/json-schema-traverse/index.js
+// node_modules/json-schema-traverse/index.js
 var require_json_schema_traverse = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/json-schema-traverse/index.js"(exports, module) {
+  "node_modules/json-schema-traverse/index.js"(exports, module) {
     "use strict";
     var traverse = module.exports = function(schema2, opts, cb) {
       if (typeof opts == "function") {
@@ -83996,9 +83996,9 @@ var require_json_schema_traverse = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv/dist/compile/resolve.js
+// node_modules/ajv/dist/compile/resolve.js
 var require_resolve = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv/dist/compile/resolve.js"(exports) {
+  "node_modules/ajv/dist/compile/resolve.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.getSchemaRefs = exports.resolveUrl = exports.normalizeId = exports._getFullPath = exports.getFullPath = exports.inlineRef = void 0;
@@ -84152,9 +84152,9 @@ var require_resolve = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv/dist/compile/validate/index.js
+// node_modules/ajv/dist/compile/validate/index.js
 var require_validate = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv/dist/compile/validate/index.js"(exports) {
+  "node_modules/ajv/dist/compile/validate/index.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.getData = exports.KeywordCxt = exports.validateFunctionCode = void 0;
@@ -84660,9 +84660,9 @@ var require_validate = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv/dist/runtime/validation_error.js
+// node_modules/ajv/dist/runtime/validation_error.js
 var require_validation_error = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv/dist/runtime/validation_error.js"(exports) {
+  "node_modules/ajv/dist/runtime/validation_error.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var ValidationError = class extends Error {
@@ -84676,9 +84676,9 @@ var require_validation_error = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv/dist/compile/ref_error.js
+// node_modules/ajv/dist/compile/ref_error.js
 var require_ref_error = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv/dist/compile/ref_error.js"(exports) {
+  "node_modules/ajv/dist/compile/ref_error.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var resolve_1 = require_resolve();
@@ -84693,9 +84693,9 @@ var require_ref_error = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv/dist/compile/index.js
+// node_modules/ajv/dist/compile/index.js
 var require_compile = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv/dist/compile/index.js"(exports) {
+  "node_modules/ajv/dist/compile/index.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.resolveSchema = exports.getCompilingSchema = exports.resolveRef = exports.compileSchema = exports.SchemaEnv = void 0;
@@ -84917,9 +84917,9 @@ var require_compile = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv/dist/refs/data.json
+// node_modules/ajv/dist/refs/data.json
 var require_data = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv/dist/refs/data.json"(exports, module) {
+  "node_modules/ajv/dist/refs/data.json"(exports, module) {
     module.exports = {
       $id: "https://raw.githubusercontent.com/ajv-validator/ajv/master/lib/refs/data.json#",
       description: "Meta-schema for $data reference (JSON AnySchema extension proposal)",
@@ -84936,9 +84936,9 @@ var require_data = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/fast-uri/lib/utils.js
+// node_modules/fast-uri/lib/utils.js
 var require_utils2 = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/fast-uri/lib/utils.js"(exports, module) {
+  "node_modules/fast-uri/lib/utils.js"(exports, module) {
     "use strict";
     var isUUID = RegExp.prototype.test.bind(/^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/iu);
     var isIPv4 = RegExp.prototype.test.bind(/^(?:(?:25[0-5]|2[0-4]\d|1\d{2}|[1-9]\d|\d)\.){3}(?:25[0-5]|2[0-4]\d|1\d{2}|[1-9]\d|\d)$/u);
@@ -85249,9 +85249,9 @@ var require_utils2 = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/fast-uri/lib/schemes.js
+// node_modules/fast-uri/lib/schemes.js
 var require_schemes = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/fast-uri/lib/schemes.js"(exports, module) {
+  "node_modules/fast-uri/lib/schemes.js"(exports, module) {
     "use strict";
     var { isUUID } = require_utils2();
     var URN_REG = /([\da-z][\d\-a-z]{0,31}):((?:[\w!$'()*+,\-.:;=@]|%[\da-f]{2})+)/iu;
@@ -85459,9 +85459,9 @@ var require_schemes = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/fast-uri/index.js
+// node_modules/fast-uri/index.js
 var require_fast_uri = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/fast-uri/index.js"(exports, module) {
+  "node_modules/fast-uri/index.js"(exports, module) {
     "use strict";
     var { normalizeIPv6, removeDotSegments, recomposeAuthority, normalizePercentEncoding, normalizePathEncoding, escapePreservingEscapes, reescapeHostDelimiters, isIPv4, nonSimpleDomain } = require_utils2();
     var { SCHEMES, getSchemeHandler } = require_schemes();
@@ -85771,9 +85771,9 @@ var require_fast_uri = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv/dist/runtime/uri.js
+// node_modules/ajv/dist/runtime/uri.js
 var require_uri = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv/dist/runtime/uri.js"(exports) {
+  "node_modules/ajv/dist/runtime/uri.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var uri = require_fast_uri();
@@ -85782,9 +85782,9 @@ var require_uri = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv/dist/core.js
+// node_modules/ajv/dist/core.js
 var require_core = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv/dist/core.js"(exports) {
+  "node_modules/ajv/dist/core.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.CodeGen = exports.Name = exports.nil = exports.stringify = exports.str = exports._ = exports.KeywordCxt = void 0;
@@ -86393,9 +86393,9 @@ var require_core = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv/dist/vocabularies/core/id.js
+// node_modules/ajv/dist/vocabularies/core/id.js
 var require_id = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv/dist/vocabularies/core/id.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/core/id.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var def = {
@@ -86408,9 +86408,9 @@ var require_id = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv/dist/vocabularies/core/ref.js
+// node_modules/ajv/dist/vocabularies/core/ref.js
 var require_ref = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv/dist/vocabularies/core/ref.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/core/ref.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.callRef = exports.getValidate = void 0;
@@ -86530,9 +86530,9 @@ var require_ref = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv/dist/vocabularies/core/index.js
+// node_modules/ajv/dist/vocabularies/core/index.js
 var require_core2 = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv/dist/vocabularies/core/index.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/core/index.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var id_1 = require_id();
@@ -86551,9 +86551,9 @@ var require_core2 = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv/dist/vocabularies/validation/limitNumber.js
+// node_modules/ajv/dist/vocabularies/validation/limitNumber.js
 var require_limitNumber = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv/dist/vocabularies/validation/limitNumber.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/validation/limitNumber.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -86583,9 +86583,9 @@ var require_limitNumber = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv/dist/vocabularies/validation/multipleOf.js
+// node_modules/ajv/dist/vocabularies/validation/multipleOf.js
 var require_multipleOf = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv/dist/vocabularies/validation/multipleOf.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/validation/multipleOf.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -86611,9 +86611,9 @@ var require_multipleOf = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv/dist/runtime/ucs2length.js
+// node_modules/ajv/dist/runtime/ucs2length.js
 var require_ucs2length = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv/dist/runtime/ucs2length.js"(exports) {
+  "node_modules/ajv/dist/runtime/ucs2length.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     function ucs2length(str7) {
@@ -86637,9 +86637,9 @@ var require_ucs2length = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv/dist/vocabularies/validation/limitLength.js
+// node_modules/ajv/dist/vocabularies/validation/limitLength.js
 var require_limitLength = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv/dist/vocabularies/validation/limitLength.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/validation/limitLength.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -86669,9 +86669,9 @@ var require_limitLength = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv/dist/vocabularies/validation/pattern.js
+// node_modules/ajv/dist/vocabularies/validation/pattern.js
 var require_pattern = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv/dist/vocabularies/validation/pattern.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/validation/pattern.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var code_1 = require_code2();
@@ -86706,9 +86706,9 @@ var require_pattern = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv/dist/vocabularies/validation/limitProperties.js
+// node_modules/ajv/dist/vocabularies/validation/limitProperties.js
 var require_limitProperties = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv/dist/vocabularies/validation/limitProperties.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/validation/limitProperties.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -86735,9 +86735,9 @@ var require_limitProperties = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv/dist/vocabularies/validation/required.js
+// node_modules/ajv/dist/vocabularies/validation/required.js
 var require_required = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv/dist/vocabularies/validation/required.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/validation/required.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var code_1 = require_code2();
@@ -86817,9 +86817,9 @@ var require_required = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv/dist/vocabularies/validation/limitItems.js
+// node_modules/ajv/dist/vocabularies/validation/limitItems.js
 var require_limitItems = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv/dist/vocabularies/validation/limitItems.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/validation/limitItems.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -86846,9 +86846,9 @@ var require_limitItems = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv/dist/runtime/equal.js
+// node_modules/ajv/dist/runtime/equal.js
 var require_equal = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv/dist/runtime/equal.js"(exports) {
+  "node_modules/ajv/dist/runtime/equal.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var equal = require_fast_deep_equal();
@@ -86857,9 +86857,9 @@ var require_equal = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv/dist/vocabularies/validation/uniqueItems.js
+// node_modules/ajv/dist/vocabularies/validation/uniqueItems.js
 var require_uniqueItems = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv/dist/vocabularies/validation/uniqueItems.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/validation/uniqueItems.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var dataType_1 = require_dataType();
@@ -86924,9 +86924,9 @@ var require_uniqueItems = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv/dist/vocabularies/validation/const.js
+// node_modules/ajv/dist/vocabularies/validation/const.js
 var require_const = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv/dist/vocabularies/validation/const.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/validation/const.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -86953,9 +86953,9 @@ var require_const = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv/dist/vocabularies/validation/enum.js
+// node_modules/ajv/dist/vocabularies/validation/enum.js
 var require_enum = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv/dist/vocabularies/validation/enum.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/validation/enum.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -87002,9 +87002,9 @@ var require_enum = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv/dist/vocabularies/validation/index.js
+// node_modules/ajv/dist/vocabularies/validation/index.js
 var require_validation2 = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv/dist/vocabularies/validation/index.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/validation/index.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var limitNumber_1 = require_limitNumber();
@@ -87040,9 +87040,9 @@ var require_validation2 = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv/dist/vocabularies/applicator/additionalItems.js
+// node_modules/ajv/dist/vocabularies/applicator/additionalItems.js
 var require_additionalItems = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv/dist/vocabularies/applicator/additionalItems.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/applicator/additionalItems.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.validateAdditionalItems = void 0;
@@ -87093,9 +87093,9 @@ var require_additionalItems = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv/dist/vocabularies/applicator/items.js
+// node_modules/ajv/dist/vocabularies/applicator/items.js
 var require_items = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv/dist/vocabularies/applicator/items.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/applicator/items.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.validateTuple = void 0;
@@ -87150,9 +87150,9 @@ var require_items = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv/dist/vocabularies/applicator/prefixItems.js
+// node_modules/ajv/dist/vocabularies/applicator/prefixItems.js
 var require_prefixItems = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv/dist/vocabularies/applicator/prefixItems.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/applicator/prefixItems.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var items_1 = require_items();
@@ -87167,9 +87167,9 @@ var require_prefixItems = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv/dist/vocabularies/applicator/items2020.js
+// node_modules/ajv/dist/vocabularies/applicator/items2020.js
 var require_items2020 = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv/dist/vocabularies/applicator/items2020.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/applicator/items2020.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -87202,9 +87202,9 @@ var require_items2020 = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv/dist/vocabularies/applicator/contains.js
+// node_modules/ajv/dist/vocabularies/applicator/contains.js
 var require_contains = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv/dist/vocabularies/applicator/contains.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/applicator/contains.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -87296,9 +87296,9 @@ var require_contains = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv/dist/vocabularies/applicator/dependencies.js
+// node_modules/ajv/dist/vocabularies/applicator/dependencies.js
 var require_dependencies = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv/dist/vocabularies/applicator/dependencies.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/applicator/dependencies.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.validateSchemaDeps = exports.validatePropertyDeps = exports.error = void 0;
@@ -87390,9 +87390,9 @@ var require_dependencies = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv/dist/vocabularies/applicator/propertyNames.js
+// node_modules/ajv/dist/vocabularies/applicator/propertyNames.js
 var require_propertyNames = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv/dist/vocabularies/applicator/propertyNames.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/applicator/propertyNames.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -87433,9 +87433,9 @@ var require_propertyNames = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv/dist/vocabularies/applicator/additionalProperties.js
+// node_modules/ajv/dist/vocabularies/applicator/additionalProperties.js
 var require_additionalProperties = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv/dist/vocabularies/applicator/additionalProperties.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/applicator/additionalProperties.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var code_1 = require_code2();
@@ -87539,9 +87539,9 @@ var require_additionalProperties = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv/dist/vocabularies/applicator/properties.js
+// node_modules/ajv/dist/vocabularies/applicator/properties.js
 var require_properties = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv/dist/vocabularies/applicator/properties.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/applicator/properties.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var validate_1 = require_validate();
@@ -87597,9 +87597,9 @@ var require_properties = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv/dist/vocabularies/applicator/patternProperties.js
+// node_modules/ajv/dist/vocabularies/applicator/patternProperties.js
 var require_patternProperties = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv/dist/vocabularies/applicator/patternProperties.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/applicator/patternProperties.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var code_1 = require_code2();
@@ -87671,9 +87671,9 @@ var require_patternProperties = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv/dist/vocabularies/applicator/not.js
+// node_modules/ajv/dist/vocabularies/applicator/not.js
 var require_not = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv/dist/vocabularies/applicator/not.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/applicator/not.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var util_1 = require_util9();
@@ -87702,9 +87702,9 @@ var require_not = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv/dist/vocabularies/applicator/anyOf.js
+// node_modules/ajv/dist/vocabularies/applicator/anyOf.js
 var require_anyOf = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv/dist/vocabularies/applicator/anyOf.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/applicator/anyOf.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var code_1 = require_code2();
@@ -87719,9 +87719,9 @@ var require_anyOf = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv/dist/vocabularies/applicator/oneOf.js
+// node_modules/ajv/dist/vocabularies/applicator/oneOf.js
 var require_oneOf = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv/dist/vocabularies/applicator/oneOf.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/applicator/oneOf.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -87777,9 +87777,9 @@ var require_oneOf = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv/dist/vocabularies/applicator/allOf.js
+// node_modules/ajv/dist/vocabularies/applicator/allOf.js
 var require_allOf = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv/dist/vocabularies/applicator/allOf.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/applicator/allOf.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var util_1 = require_util9();
@@ -87804,9 +87804,9 @@ var require_allOf = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv/dist/vocabularies/applicator/if.js
+// node_modules/ajv/dist/vocabularies/applicator/if.js
 var require_if = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv/dist/vocabularies/applicator/if.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/applicator/if.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -87873,9 +87873,9 @@ var require_if = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv/dist/vocabularies/applicator/thenElse.js
+// node_modules/ajv/dist/vocabularies/applicator/thenElse.js
 var require_thenElse = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv/dist/vocabularies/applicator/thenElse.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/applicator/thenElse.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var util_1 = require_util9();
@@ -87891,9 +87891,9 @@ var require_thenElse = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv/dist/vocabularies/applicator/index.js
+// node_modules/ajv/dist/vocabularies/applicator/index.js
 var require_applicator = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv/dist/vocabularies/applicator/index.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/applicator/index.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var additionalItems_1 = require_additionalItems();
@@ -87939,9 +87939,9 @@ var require_applicator = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv/dist/vocabularies/format/format.js
+// node_modules/ajv/dist/vocabularies/format/format.js
 var require_format = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv/dist/vocabularies/format/format.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/format/format.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -88029,9 +88029,9 @@ var require_format = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv/dist/vocabularies/format/index.js
+// node_modules/ajv/dist/vocabularies/format/index.js
 var require_format2 = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv/dist/vocabularies/format/index.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/format/index.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var format_1 = require_format();
@@ -88040,9 +88040,9 @@ var require_format2 = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv/dist/vocabularies/metadata.js
+// node_modules/ajv/dist/vocabularies/metadata.js
 var require_metadata = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv/dist/vocabularies/metadata.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/metadata.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.contentVocabulary = exports.metadataVocabulary = void 0;
@@ -88063,9 +88063,9 @@ var require_metadata = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv/dist/vocabularies/draft7.js
+// node_modules/ajv/dist/vocabularies/draft7.js
 var require_draft7 = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv/dist/vocabularies/draft7.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/draft7.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var core_1 = require_core2();
@@ -88085,9 +88085,9 @@ var require_draft7 = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv/dist/vocabularies/discriminator/types.js
+// node_modules/ajv/dist/vocabularies/discriminator/types.js
 var require_types = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv/dist/vocabularies/discriminator/types.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/discriminator/types.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.DiscrError = void 0;
@@ -88099,9 +88099,9 @@ var require_types = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv/dist/vocabularies/discriminator/index.js
+// node_modules/ajv/dist/vocabularies/discriminator/index.js
 var require_discriminator = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv/dist/vocabularies/discriminator/index.js"(exports) {
+  "node_modules/ajv/dist/vocabularies/discriminator/index.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var codegen_1 = require_codegen();
@@ -88204,9 +88204,9 @@ var require_discriminator = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv/dist/refs/json-schema-draft-07.json
+// node_modules/ajv/dist/refs/json-schema-draft-07.json
 var require_json_schema_draft_07 = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv/dist/refs/json-schema-draft-07.json"(exports, module) {
+  "node_modules/ajv/dist/refs/json-schema-draft-07.json"(exports, module) {
     module.exports = {
       $schema: "http://json-schema.org/draft-07/schema#",
       $id: "http://json-schema.org/draft-07/schema#",
@@ -88361,9 +88361,9 @@ var require_json_schema_draft_07 = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv/dist/ajv.js
+// node_modules/ajv/dist/ajv.js
 var require_ajv = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv/dist/ajv.js"(exports, module) {
+  "node_modules/ajv/dist/ajv.js"(exports, module) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.MissingRefError = exports.ValidationError = exports.CodeGen = exports.Name = exports.nil = exports.stringify = exports.str = exports._ = exports.KeywordCxt = exports.Ajv = void 0;
@@ -88431,9 +88431,9 @@ var require_ajv = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv-formats/dist/formats.js
+// node_modules/ajv-formats/dist/formats.js
 var require_formats = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv-formats/dist/formats.js"(exports) {
+  "node_modules/ajv-formats/dist/formats.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.formatNames = exports.fastFormats = exports.fullFormats = void 0;
@@ -88634,9 +88634,9 @@ var require_formats = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv-formats/dist/limit.js
+// node_modules/ajv-formats/dist/limit.js
 var require_limit = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv-formats/dist/limit.js"(exports) {
+  "node_modules/ajv-formats/dist/limit.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.formatLimitDefinition = void 0;
@@ -88706,9 +88706,9 @@ var require_limit = __commonJS({
   }
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv-formats/dist/index.js
+// node_modules/ajv-formats/dist/index.js
 var require_dist3 = __commonJS({
-  "../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/ajv-formats/dist/index.js"(exports, module) {
+  "node_modules/ajv-formats/dist/index.js"(exports, module) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var formats_1 = require_formats();
@@ -96101,6 +96101,13 @@ function hasShotBoundary(stage3, numbered) {
     return cutSentences.has(cue);
   });
 }
+function checkInlineDelivery(before, cue, turn2) {
+  const stage3 = stageText(before);
+  const at2 = stage3.lastIndexOf(cue);
+  const after = stage3.slice(at2 + cue.length);
+  if (at2 < 0 || hasShotBoundary(after, true) || /^\[Shot \d+\]/mu.test(after))
+    throw new Error("scene_dialogue_direction: restore the delivery in the same shot before turn " + turn2);
+}
 function sceneTransitionWarnings(cuts2, authoredPrompt, lines) {
   if (authoredPrompt === void 0) return [];
   const sentences = (value2) => value2.split(/(?:[.!?](?=\s|$)|\n)\s*/u).map((part) => part.trim().toLowerCase().replace(/\s+/g, " ").replace(/^(?:then |at [\d.]+ seconds, )/, "")).filter(Boolean);
@@ -96351,6 +96358,9 @@ function assertSceneDialogue(template, expected, cast, composed, nativeDialogue 
     return timing3 && approvedRanges.has(timing3) ? body.slice(timing3.length).trimStart() : body;
   };
   const approvedDirections = new Set(original.filter((span) => !span.quoted).flatMap((span) => splitSentences(span.text)).map(unlabel));
+  for (const { inlineCue } of expected) {
+    if (inlineCue) for (const sentence2 of splitSentences(inlineCue)) approvedDirections.add(sentence2.trim());
+  }
   if (numbered) approvedDirections.add("Then cut directly");
   const attributions = [];
   const visualQuotes = [];
@@ -96401,6 +96411,7 @@ function assertSceneDialogue(template, expected, cast, composed, nativeDialogue 
     if (line2.speaker && clause.trim() !== attributions[index2 - 1] && (line2.voiceLabel || line2.delivery === "voiceover" || !grammar.ownsTurn(clause, line2.speaker, line2.delivery) && (wrappedClause === clause.trim() || !grammar.ownsTurn(wrappedClause, line2.speaker, line2.delivery))))
       throw new Error("scene_dialogue_speaker: introduce the quote directly with its approved speaker. Put complex blocking in a preceding sentence");
     if (line2.actingCue) checkDeliveryCue(betweenTurns, line2.actingCue, index2, line2.speaker);
+    if (line2.inlineCue) checkInlineDelivery(betweenTurns, line2.inlineCue, index2);
     const previous = expected[index2 - 2];
     if (!modelPacedTurns && previous?.speaker && line2.speaker && previous.speaker !== line2.speaker && !hasShotBoundary(betweenTurns, numbered && orderedShotLabels))
       throw new Error("shot_multiple_speakers: keep a shot boundary between different speakers in the scene prompt");
@@ -104049,9 +104060,778 @@ var init_viewer_intent = __esm({
   }
 });
 
+// src/speech-acting.ts
+import * as nodeModule4 from "node:module";
+function compileActing(text8, acting, voice) {
+  const shared6 = nodeModule4.createRequire(import.meta.url)("../../skills/_shared/speech-contract.js");
+  return shared6.compileActing(text8, actingSchema.parse(acting || {}), voice);
+}
+var actingText, actingSchema;
+var init_speech_acting = __esm({
+  "src/speech-acting.ts"() {
+    "use strict";
+    init_zod();
+    actingText = external_exports.string().trim().min(1).max(1e3);
+    actingSchema = external_exports.object({
+      context: actingText.optional(),
+      intent: actingText.optional(),
+      emotion: actingText.optional(),
+      vocal: actingText.optional(),
+      visual: actingText.optional(),
+      leadInSeconds: external_exports.number().finite().min(0).max(5).optional(),
+      tailOutSeconds: external_exports.number().finite().min(0).max(5).optional(),
+      direction: external_exports.string().trim().min(1).max(500).regex(/^[^<>\[\]|\r\n]+$/, "Use plain delivery direction, without tag markup").optional(),
+      tags: external_exports.array(external_exports.string().trim().min(1).max(60).regex(/^[A-Za-z][A-Za-z ,'-]*$/, "Use bare English vocal tag names")).max(6).optional()
+    }).strict();
+  }
+});
+
+// src/video-prompt.ts
+import { createRequire as createRequire14 } from "node:module";
+function referenceDescription(ref2) {
+  return [ref2.purpose, load5("../../skills/storyboard/references/render-routing.js").referenceConstraints(ref2)].filter(Boolean).join(" ");
+}
+function referenceUsesByShot(uses, shotIds) {
+  const groups = /* @__PURE__ */ new Map();
+  for (const { shotId, words: words2 } of uses) {
+    const shots = groups.get(words2) ?? /* @__PURE__ */ new Set();
+    shots.add(shotIds.indexOf(shotId) + 1);
+    groups.set(words2, shots);
+  }
+  if (groups.size === 1) return uses[0].words;
+  return [...groups].map(([words2, shots]) => (shots.size === 1 ? "Shot " : "Shots ") + [...shots].join(", ") + ": " + words2).join(" ");
+}
+function planVideoPerformance(shot2, options = {}) {
+  const acting = load5("../../skills/_shared/scene-acting.js");
+  const timeline = acting.planScenePerformance(shot2, options.measureAudio);
+  return { ...timeline, timing: options.mode === "native" && timeline.timing === "needs_audio_duration" ? "model_timed" : timeline.timing };
+}
+function expressionWords(shot2, names = {}) {
+  return Object.entries(object4(object4(shot2.visual).expression)).filter(([, cue]) => text2(cue)).map(([id8, cue]) => `${names[id8] && !nonEnglishOutsideQuotes(names[id8]) ? names[id8] : id8}: ${text2(cue).replace(/[.\s]+$/, "")}`).join("; ");
+}
+function cameraLanding(camera) {
+  const end = [text2(camera.end), text2(camera.landing)].filter(Boolean).join(" ");
+  if (text2(camera.end) || text2(camera.amplitude) !== "micro") return end;
+  const target = text2(camera.target) || "the subject", scale = Number(camera.scale);
+  const percent2 = Number.isFinite(scale) ? Math.round(Math.abs(scale - 1) * 100) : 0;
+  const framing = percent2 ? "the same framing with " + target + " about " + percent2 + "% " + (scale > 1 ? "larger" : "smaller") : "the same framing on " + target;
+  return [framing, end].filter(Boolean).join(". ");
+}
+function withMicroWording(rows2, wording) {
+  return wording && rows2.camera?.route?.amplitude === "micro" ? { ...rows2, camera: { ...rows2.camera, wording } } : rows2;
+}
+function cameraMoveWords(camera) {
+  const movement = text2(camera.movement), speed = text2(camera.speed), target = text2(camera.target);
+  if (!movement) return "";
+  const cue = text2(camera.cue);
+  if (cue) return sentence("Camera cue: " + cue) + " " + cameraMoveWords({ ...camera, cue: void 0 });
+  if (heldMove.test(movement)) return "The camera holds a static frame.";
+  const micro = text2(camera.amplitude) === "micro" && microMoves[movement.toLowerCase()];
+  if (micro) {
+    const wording = text2(camera.wording);
+    const size2 = wording === "h3" ? " with small amplitude at slow speed" : wording === "seedance25" ? " slightly" : "";
+    return sentence("The camera " + micro[0] + size2 + " " + micro[1] + " " + (target || "the subject") + micro[2]);
+  }
+  const catalogue = load5("../../skills/storyboard/references/film-techniques.js");
+  const name2 = movement.toLowerCase().replace(/-/g, " ");
+  const simpleMoves = { pan: "pans", tilt: "tilts", tracking: "tracks" };
+  const entry3 = catalogue.entries.find((entry4) => entry4.fields.movement?.replace(/-/g, " ") === name2);
+  const dollyZoom = name2 === "dolly zoom in" ? "moves forward while zooming out, keeping {target} the same size as the background recedes" : name2 === "dolly zoom out" ? "moves back while zooming in, keeping {target} the same size as the background draws closer" : "";
+  const move = dollyZoom || text2(camera.path) && entry3?.pathPrompt || entry3?.prompt;
+  const pace = { slow: "slowly", steady: "steadily", fast: "quickly" }[speed];
+  const extent = text2(camera.amplitude);
+  const range = ["small", "medium", "large"].includes(extent) ? " with " + extent + " amplitude" : "";
+  const purpose = text2(camera.purpose);
+  const legacyPath = !target && !camera.path && ["pan", "tracking"].includes(name2) && !nonEnglishOutsideQuotes(purpose) && /^follow [^.!?;]+? (?:across|along|past|through|to) [^.!?;]+[.!]?$/i.test(purpose) ? purpose : "";
+  const targetIsAction = /[;.!?]\s|^(?:after|when|once|follow|track|pan|tilt|dolly|orbit|keep|start|end)\b/i.test(target);
+  const subject2 = targetIsAction ? "" : target;
+  const verb = move?.replace("{target}", () => subject2 || "the subject") || simpleMoves[name2];
+  const direction2 = verb ? "The camera " + (pace ? pace + " " : "") + verb + (speed && !pace ? " at a " + speed + " pace" : "") : "Camera: " + [speed, movement].filter(Boolean).join(" ");
+  const otherTarget = target && !targetIsAction && !move?.includes("{target}") ? "Camera target: " + target : "";
+  return [...new Set([direction2 + range, targetIsAction ? target : otherTarget, text2(camera.path) || legacyPath].filter(Boolean).map(sentence))].join(" ");
+}
+function cameraMoveUnknown(movement) {
+  const value2 = movement.trim(), name2 = value2.toLowerCase().replace(/-/g, " ");
+  if (!name2 || heldMove.test(value2) || ["pan", "tilt", "tracking", "dolly zoom in", "dolly zoom out"].includes(name2)) return false;
+  const catalogue = load5("../../skills/storyboard/references/film-techniques.js");
+  return !catalogue.entries.some((entry3) => entry3.fields.movement?.replace(/-/g, " ") === name2);
+}
+function cameraMoveUnknownWarning(movement) {
+  return `camera_move_unknown: "${movement.trim()}" is not a camera catalogue move, so the prompt says "Camera: \u2026" and the video model picks the move. Choose a catalogue move with shot_icons.`;
+}
+function cameraMoveUnknownWarnings(cards) {
+  return cards.flatMap((card) => {
+    const movement = text2(object4(object4(card.visual).camera).movement);
+    return movement && cameraMoveUnknown(movement) ? [cameraMoveUnknownWarning(movement)] : [];
+  });
+}
+function sceneCameraDirection(members, explicit) {
+  function mapped(instruction, value2) {
+    const binding = { attribute: "move", value: value2, via: "prompt", instruction };
+    return { instruction, warnings: [], bindings: [binding] };
+  }
+  if (explicit) return mapped(explicit, { source: "videoDirection.camera" });
+  let elapsed = 0;
+  const moves = members.flatMap((shot2) => {
+    const camera = object4(object4(shot2.visual).camera), movement = text2(camera.movement);
+    const start = elapsed;
+    elapsed += Number(shot2.duration);
+    if (!movement || members.length > 1 && heldMove.test(movement)) return [];
+    return [{ id: text2(shot2.id), movement, words: cameraMoveWords(camera), landing: text2(camera.end), start, end: elapsed }];
+  });
+  if (!moves.length) return { instruction: "", warnings: [], bindings: [] };
+  const first = moves[0];
+  const wholeTake = moves.length === members.length && moves.every((m2) => m2.words === first.words && m2.landing === first.landing);
+  if ((wholeTake || moves.length === 1) && !nonEnglishOutsideQuotes(first.words + " " + first.landing)) {
+    const end = Number(first.end.toFixed(3));
+    const cue = wholeTake ? "" : "From " + Number(first.start.toFixed(3)) + " to " + end + " seconds: ";
+    const landing = first.landing && sentence((wholeTake ? "Closing frame: " : "By " + end + " seconds: ") + first.landing);
+    return mapped([cue + first.words, landing].filter(Boolean).join(" "), { source: "visual.camera", shotIds: moves.map((m2) => m2.id) });
+  }
+  const cards = moves.map((m2) => m2.id + " (" + m2.movement + ")").join(", ");
+  return { instruction: "", bindings: [], warnings: ["scene_camera_unresolved: " + cards + " \u2014 write the intended camera cue and landing for this take in English in story_scene.videoDirection.camera"] };
+}
+function cameraPredicates(prose2) {
+  const imperative = /^(?:(?:then|do not|never|slowly|steadily|quickly|gently) )*(?:static frame|locked[- ]off (?:frame|shot)|lock off|hold (?:the |a )?(?:static |fixed |locked )frame|pan|dolly|push in|push past|pull back|crane|tilt|zoom|truck|orbit|arc|circle|track|follow|whip[- ]pan|crash[- ]zoom|glide|move (?:closer|back|forward|alongside|laterally|sideways)|retreat|rise|descend|dive|fly|ride|slide)\b/i;
+  const predicates = [];
+  for (const sentence2 of prose2.replace(/"[^"]*"|“[^”]*”|「[^」]*」/g, " ").split(/[.!?;\n]+/)) {
+    const start = sentence2.trim().replace(/^\[Shot \d+\]\s*/i, "").replace(/^move the camera (?:straight )?back(?:wards?)?\b(?: along (?:its|the) track)?/i, "Dolly out").replace(/^move the camera (?:straight )?forwards?\b(?: along (?:its|the) track)?/i, "Dolly in");
+    if (/^follow (?:the |these )?(?:subsequent |ordered |visible |following )*(?:states|guides|references|instructions|pictures)\b|^follow the changes? in order\b/i.test(start)) continue;
+    if (/^follow (?:directly )?from the (?:previous|preceding) (?:clause|line|sentence)\b/i.test(start) && !/\bcamera\b/i.test(start)) continue;
+    const subject2 = /\b(?:(?:static|locked(?:[- ]off)?|fixed|handheld|body-mounted) )?camera\b|\bshot (?=tracking|panning|tilting|following|moving|zooming)/i.exec(start);
+    const camera = subject2 && !/\b(?:at|towards?|past|near|behind|to|from|of|for|with) (?:the |a )?$/i.test(start.slice(0, subject2.index)) ? start.slice(subject2.index) : "";
+    const bodyMotion = /^(?:(?:her|his|their|the|[\w’'-]+['’]s) )?(?:eyes|gaze|head|shoulders|hands|fingers)\b/i.test(start);
+    const instruction = start.split(/,\s*/).find((part) => imperative.test(part) && !/^\S+ (?:each other|one another)\b/i.test(part) && !(bodyMotion && /^(?:then |slowly |steadily |quickly |gently )*(?:rise|follow|track|descend|slide)\b/i.test(part)));
+    const predicate = imperative.test(start) ? start : camera || instruction;
+    if (predicate && /^camera (?:watches|observes|shows|frames|sees|records|captures)\b/i.test(predicate)) continue;
+    if (predicate) predicates.push(predicate.split(/\s+(?:while|as|so that|and)\s+(?=(?:he|she|they|it|his|her|their|the (?!lens\b|camera\b)|a |an )\b)/i)[0]);
+  }
+  return predicates;
+}
+function actingDirectionIssue(line2) {
+  if (!line2.tts?.trim()) return;
+  const parsed = actingSchema.shape.direction.unwrap().safeParse(object4(line2.acting).direction);
+  if (!parsed.success || !/[a-z]/i.test(withoutShotClocks(parsed.data)) || nonEnglishOutsideQuotes(parsed.data) || /["“”„«»「」『』{}]/u.test(parsed.data) || /^(?:tbd|todo|none|null|n\/?a|placeholder|unknown)[.!]?$/i.test(parsed.data) || parsed.data === line2.tts.trim())
+    return actingRequired + ": set acting.direction with shot_dialogue. Describe how to say this line in plain English. Keep the words in tts.";
+}
+function actingFindings(cards) {
+  return cards.flatMap((card) => (card.narration ?? []).flatMap((line2, index2) => {
+    const issue2 = actingDirectionIssue(line2);
+    if (!issue2) return [];
+    const where = [card.id, line2.id ?? "turn " + (index2 + 1), line2.speaker].filter(Boolean).join(" / ");
+    return [{ level: "bad", code: actingRequired, where, what: issue2 }];
+  }));
+}
+function requireActingDirections(cards) {
+  const issues = actingFindings(cards);
+  if (issues.length) throw new Error(issues[0].what + " " + issues.map((f3) => f3.where).join(", "));
+}
+function sceneVoiceDirection(acting, spoken, requireEnglish = false, localized = false) {
+  const extras = [acting?.vocal, ...acting?.tags || []].map((cue) => spoken && typeof cue === "string" ? cue.split(spoken).join("the authored line") : cue);
+  const seen = /* @__PURE__ */ new Set();
+  return [acting?.direction, ...extras].filter((v) => typeof v === "string" && !!v).map((cue) => cue.trim()).filter((cue) => {
+    const key = cue.toLowerCase().replace(/[.!?\s]+$/, "");
+    if (!key || seen.has(key)) return false;
+    if (!localized && nonEnglishOutsideQuotes(cue)) {
+      if (requireEnglish) throw new Error('video_prompt_language: translate the delivery cue "' + cue + '" into English and preserve the spoken line.');
+      return false;
+    }
+    seen.add(key);
+    return true;
+  }).join(" ");
+}
+function sceneTurnDirection(acting, spoken, localized = false) {
+  const voice = sceneVoiceDirection(acting, spoken, true, localized);
+  const visual = sceneVoiceDirection({ vocal: acting?.visual }, spoken, true, localized);
+  return [
+    acting?.leadInSeconds && "Pause before speaking.",
+    visual && visual !== voice && visual,
+    voice,
+    acting?.tailOutSeconds && "Let the reaction play after the line."
+  ].filter(Boolean).join(" ");
+}
+function scenePromptText(scene, camera, timeline, lines, bindTurns, profile) {
+  const dialogue = bindTurns ? [] : lines.filter((l) => l.delivery !== "voiceover").map((l) => [sceneVoiceDirection(l.acting, l.tts), l.speaker + " (" + l.delivery + '): "' + l.tts + '"'].filter(Boolean).join(" "));
+  const oneTake = scene.oneTake && "One continuous take. No cuts.";
+  const beats = [timeline, ...dialogue];
+  const ordered2 = () => {
+    switch (profile?.writer) {
+      case "recorded":
+        return [camera, scene.action, scene.emotion, oneTake, ...beats, scene.sound];
+      case "msr":
+        return [scene.action, camera, scene.emotion, oneTake, ...beats, scene.sound];
+      case "hostedH3":
+        return [camera, scene.action, scene.emotion, oneTake, ...beats, scene.sound && "Environmental sound: " + scene.sound];
+      case "fastH3":
+      case "seedance":
+        return [scene.action, scene.emotion, camera, oneTake, ...beats, scene.sound];
+      case "omni":
+      case "veo":
+      case "heygen":
+      case "muse":
+        return [camera, scene.action, scene.emotion, oneTake, ...beats, scene.sound && "Sound: " + scene.sound];
+      case "ltx":
+        return [camera, scene.emotion, scene.action, oneTake, ...beats, scene.sound];
+      default:
+        return [scene.emotion, scene.action, scene.sound, camera, oneTake, ...beats];
+    }
+  };
+  return [...ordered2(), videoTextPolicy()].filter(Boolean).join("\n");
+}
+function cameraPromptSections(prompt, shotCount, includeShared = true, keepReferences = false) {
+  if (!keepReferences) prompt = prompt.replace(/\{[\w.-]+\}/g, " ");
+  const headings = [...prompt.matchAll(/^\s*(?:\[Shot (\d+)\]|Shot (\d+):)[ \t]*/gim)];
+  if (!headings.length) return shotCount === 1 ? [prompt] : void 0;
+  if (headings.length !== shotCount || headings.some((h2, i2) => Number(h2[1] ?? h2[2]) !== i2 + 1)) return void 0;
+  const shared6 = prompt.slice(0, headings[0].index);
+  return headings.map((h2, i2) => {
+    const body = prompt.slice(h2.index + h2[0].length, headings[i2 + 1]?.index);
+    return includeShared ? shared6 + "\n" + body : body;
+  });
+}
+function hasBoundCamera(prompt) {
+  return boundCameraLine.test(prompt);
+}
+function withoutOpeningCamera(section) {
+  const body = section.trimStart();
+  const match2 = boundCameraLine.exec(body);
+  return match2?.index === 0 ? body.slice(match2[0].length).trimStart() : body;
+}
+function cameraDetailConflict(words2, shot2, shared6 = false) {
+  const prose2 = words2.replace(/"[^"]*"|“[^”]*”|「[^」]*」/gu, " ");
+  const speed = shot2.amplitude === "micro" ? "slow" : shot2.speed;
+  if (!shot2.speedRamp && (speed === "slow" || speed === "fast")) {
+    for (const instruction of cameraPredicates(prose2)) {
+      if (cameraNegated.test(instruction) || !moveFamily(instruction)) continue;
+      const pace = /^(?:the )?(?:camera[: ]+)?(?:then )?(slowly|quickly|rapidly|fast)\b/i.exec(instruction);
+      if (pace && pace[1].toLowerCase() === "slowly" !== (speed === "slow")) return "speed";
+    }
+  }
+  if (!shared6) return landingExclusion(prose2, cameraLanding(shot2));
+}
+function landingExclusion(prose2, landing, finalOnly = false) {
+  const wordsOf = (s2) => " " + s2.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim() + " ";
+  if (!landing) return;
+  const visible2 = landing.split(/[.,;!?]/).filter((s2) => !/\b(?:out of (?:the )?frame|off[- ]?screen|not|no|without|exclude\w*|hidden|disappear\w*|exits?|leaves?|gone|(?:has|have|had) left|left (?:the )?(?:room|shot|frame|scene)|left behind)\b/i.test(s2));
+  for (const line2 of prose2.split(/[.!?\n]/)) {
+    if (!finalOnly && !/\b(?:end(?:s|ing)? (?:on|with|in)|final (?:composition|frame|view)|land(?:s|ing)? on|finish(?:es)? (?:on|with))\b/i.test(line2)) continue;
+    for (const clause of line2.split(/\b(?:with|keeping|keep|and|while)\b|[,:;]/i)) {
+      const match2 = /^\s*(?:the )?([a-z'-]+(?: [a-z'-]+){0,4}?)\s+(?:(?:is|stays?|remains?) )?(?:out of (?:the )?frame|off[- ]?screen)\b/i.exec(clause);
+      if (!match2) continue;
+      const subject2 = wordsOf(match2[1]);
+      if (visible2.some((s2) => wordsOf(s2.replace(/\b[\w-]+['’]s\s+/gi, " ")).includes(subject2))) return "landing";
+    }
+  }
+}
+function bindDraftCamera(prompt, shots) {
+  if (!shots.some((shot2) => shot2.movement) && !hasBoundCamera(prompt)) return prompt;
+  const sections = cameraPromptSections(prompt, shots.length, false, true);
+  if (!sections) throw new Error("scene_camera_scope: expected " + shots.length + " numbered shot paragraphs for this part. Match each paragraph to its storyboard shot.");
+  const headings = [...prompt.matchAll(/^[ \t]*(?:\[Shot \d+\]|Shot \d+:)[ \t]*/gim)];
+  const preamble = headings.length ? prompt.slice(0, headings[0].index) : "";
+  const bodies = sections.map((section, index2) => {
+    const shot2 = shots[index2];
+    const body = withoutOpeningCamera(section);
+    if (!shot2.movement) return body;
+    const movement = shot2.technique && directions().movement(shot2.technique) || shot2.movement;
+    const conflict = cameraDetailConflict(body, shot2) ?? cameraDetailConflict(preamble, shot2, shots.length > 1);
+    if (conflict) throw new Error("scene_camera_conflict: " + shot2.shotId + " contradicts the planned " + conflict + ".");
+    if (cameraDrift(body, movement) === "contradicted" || cameraDrift(preamble, movement) === "contradicted")
+      throw new Error("scene_camera_conflict: shot " + (index2 + 1) + " (" + shot2.shotId + ") calls for " + movement + ".");
+    const direction2 = [cameraMoveWords({ ...shot2, movement }), cameraLanding(shot2) && sentence("Final composition: " + cameraLanding(shot2))].filter(Boolean).join(" ").replace(/\s+/g, " ").trim();
+    return "[Storyboard camera] " + direction2 + " [/Storyboard camera]" + (body ? "\n" + body : "");
+  });
+  if (!headings.length) return bodies[0];
+  return preamble + headings.map((heading, index2) => heading[0].trimEnd() + "\n" + bodies[index2].trimEnd()).join("\n");
+}
+function cameraDrift(prompt, movement) {
+  if (!movement.trim()) return null;
+  const prose2 = prompt.replace(/"[^"]*"|“[^”]*”|「[^」]*」/g, " ");
+  const clauses = prose2.split(/[.!?;\n]+/);
+  const said = cameraPredicates(prose2);
+  const dollyZoom = /^dolly[- ]zoom (in|out)$/i.exec(movement.trim());
+  const moving = said.filter((s2) => !holdsCamera(s2) && !cameraNegated.test(s2));
+  const families = moving.map(moveFamily).filter((family) => !!family);
+  if (heldMove.test(movement.trim())) return families.length || moving.some((s2) => /\bcamera (?:moves?|travels?|drifts?)\b/i.test(s2)) ? "contradicted" : null;
+  const fixedFrame = /\b(?:preserve|maintain|lock) the (?:opening |original |same )?(?:image )?(?:composition|framing|crop)\b/i;
+  if (clauses.some((s2) => fixedFrame.test(s2) && !/\b(?:at first|initially|until|then|first frame only)\b/i.test(s2))) return "contradicted";
+  if (dollyZoom) {
+    const inward = dollyZoom[1].toLowerCase() === "in";
+    const directions3 = moving.join(" ");
+    const named = /\bdolly[- ]zoom (in|out)\b/i.exec(directions3);
+    if (named) return named[1].toLowerCase() === dollyZoom[1].toLowerCase() ? null : "contradicted";
+    const travel = /\b(?:dolly|dollies|dollying|push(?:es|ing)?|pull(?:s|ing)?|mov(?:e|es|ing)|track(?:s|ing)?) (in|out|forward[s]?|back(?:wards?)?)\b/i.exec(directions3);
+    const lens = /\bzoom(?:s|ing)? (in|out)\b/i.exec(directions3);
+    if (said.some(holdsCamera) || travel && /^(in|forwards?)$/i.test(travel[1]) !== inward || lens && lens[1].toLowerCase() === "out" !== inward) return "contradicted";
+    return travel && lens ? null : "missing";
+  }
+  const canonical5 = movement.trim().toLowerCase().replace(/-/g, " ");
+  const expected = cameraMoves.find(([name2]) => name2 === canonical5)?.[0] || moveFamily(canonical5);
+  const genericMatch = (broad, specific2) => broad === "tracking" ? /^(?:tracking|truck parallel)/.test(specific2 || "") : (broad === "pan" || broad === "tilt") && specific2?.startsWith(broad + " ");
+  const matches = (actual) => expected === actual || genericMatch(expected, actual);
+  const axisMove = /^(pan|tilt|crane|zoom|dolly) (left|right|up|down|in|out)$/.exec(expected ?? "");
+  if (axisMove && families.includes(axisMove[1] + " " + oppositeSides[axisMove[2]])) return "contradicted";
+  if (expected === "tracking from behind" && moving.some((s2) => /^(?:the )?(?:camera )?follows?\b/i.test(s2) && /\bbehind\b/i.test(s2) && !/\bin front of\b/i.test(s2))) return null;
+  if (expected && families.some(matches)) return null;
+  if (expected && (families.some((family) => !genericMatch(family, expected)) || said.some((s2) => cameraNegated.test(s2) && matches(moveFamily(s2))))) return "contradicted";
+  if (said.some(holdsCamera)) return "contradicted";
+  return !expected && moving.some((s2) => s2.toLowerCase().includes(canonical5)) ? null : "missing";
+}
+function sceneCameraMoves(policy2) {
+  const moves = cameraPredicates(policy2).filter((p) => !cameraNegated.test(p)).map((p) => holdsCamera(p) ? "static" : moveFamily(p));
+  return [...new Set(moves.filter((move) => !!move))];
+}
+function routeWords(phrase) {
+  const tokens = phrase.toLowerCase().replace(/[’']s\b/g, "").match(/[a-z]+/g) ?? [];
+  return tokens.filter((word4) => !routeFillers.has(word4)).map((word4) => word4.replace(/(?:ies|s)$/u, (suffix) => suffix === "ies" ? "y" : ""));
+}
+function routeLandmarks(phrase) {
+  const marks = /\b(with|beside|alongside|past|through|towards?|from|to|at|under|behind|along)\s+(?:the |a |an |her |his |their |its )?([^,.;:]+?)(?=\s+(?:with|beside|alongside|past|through|towards?|from|to|at|under|behind|along|and|then|before|when|until|while|as|on|in|into)\b|[,.;:]|$)/gi;
+  return Array.from(phrase.matchAll(marks), (match2) => ({ relation: match2[1].toLowerCase(), phrase: match2[2], words: routeWords(match2[2]) }));
+}
+function namedLandmarks(phrase) {
+  const names = /(?:\b([A-Z][a-z]+(?:-[A-Z][a-z]+)*)[’']s\b|(?:^|\b(?:of|on|at|to|toward|towards|beside|with) )([A-Z][a-z]+(?:-[A-Z][a-z]+)*)\b)/g;
+  return Array.from(phrase.matchAll(names), (match2) => match2[1] || match2[2]).filter((name2) => !/^(?:The|An?|At|On|To|From|Open|Start|End|Hold|Stop|Settle|Finish|Reach|Remain|He|Her|His|She|Their|It|Its)$/.test(name2));
+}
+function travelDirections(prose2) {
+  const axis2 = /\b(?:(?:tracks?|trucks?|pans?|slides?|moves?|cranes?|tilts?|travels?|doll(?:y|ies)|heads?) (?:straight |directly )?|(?:towards?|to) (?:the )?)(?:(?:camera|screen)[- ])?(left|right|east|west|north|south|up|down|forward|backward)(?:ward)?s?\b/gi;
+  return new Set(Array.from(prose2.matchAll(axis2), (m2) => m2[1].toLowerCase()));
+}
+function qualifiedLandmarkConflict(planned, actual) {
+  const marks = /\b(left|right|east|west|north|south|front|rear|inner|outer|inside|outside)[- ](?:the |a |an )?([a-z]+)\b/gi;
+  const placed = /\b([a-z]+) (?:(?:remains?|stays?|is|still|visible|open) )*(?:at|on) (?:the |frame[- ]|screen[- ])?(left|right)\b/gi;
+  const landmarks = (line2) => [
+    ...Array.from(line2.matchAll(marks), (match2) => [match2[1], match2[2]]),
+    ...Array.from(line2.matchAll(placed), (match2) => [match2[2], match2[1]])
+  ];
+  const seen = landmarks(actual.toLowerCase());
+  return landmarks(planned.toLowerCase()).some(([side3, noun2]) => seen.some(([other, landmark]) => other === oppositeSides[side3] && noun2 === landmark) && !seen.some(([other, landmark]) => other === side3 && noun2 === landmark));
+}
+function cameraPathUnconfirmed(paragraph, camera) {
+  const path56 = text2(camera.path), target = text2(camera.target), end = text2(camera.end);
+  if (!path56 && !target && !end) return false;
+  const prose2 = paragraph.replace(/"[^"]*"|“[^”]*”|「[^」]*」/g, " ");
+  const route2 = cameraPredicates(prose2).join(". ");
+  const actualDirections = travelDirections(route2);
+  if ([...travelDirections(path56)].some((side3) => actualDirections.has(oppositeSides[side3]))) return true;
+  const planned = routeLandmarks(path56);
+  const seen = routeLandmarks(route2);
+  const destination = (relation) => /^(?:to|towards?)$/.test(relation);
+  const intendedSubject = namedLandmarks(target);
+  const namedGoal = [...new Set(planned.filter((mark) => destination(mark.relation)).flatMap((mark) => namedLandmarks(mark.phrase)))];
+  const goalNames = namedGoal.length ? namedGoal : intendedSubject;
+  const wrongSubject = (phrase, expected) => {
+    const names = namedLandmarks(phrase);
+    return names.length > 0 && expected.length > 0 && !names.some((name2) => expected.includes(name2));
+  };
+  if (seen.some((mark) => destination(mark.relation) && wrongSubject(mark.phrase, goalNames))) return true;
+  const from = planned.filter((m2) => m2.relation === "from").flatMap((m2) => m2.words);
+  const to = planned.filter((m2) => /^(?:to|towards?)$/.test(m2.relation)).flatMap((m2) => m2.words);
+  if (from.length && to.length && seen.some((mark) => {
+    const starts = mark.relation === "from";
+    if (!starts && !/^(?:to|towards?)$/.test(mark.relation)) return false;
+    const expected = starts ? from : to, opposite = starts ? to : from;
+    return mark.words.some((word4) => opposite.includes(word4) && !expected.includes(word4)) && !mark.words.some((word4) => expected.includes(word4) && !opposite.includes(word4));
+  })) return true;
+  const states = prose2.split(/[.;\n]/).filter((line2) => /^\s*(?:start|open|end|land|settle|stop|finish|hold|remain|reach|reveal)\b/i.test(line2));
+  const landings = prose2.match(/\b(?:ends?|lands?|settles?|stops?|finishes?|holds?|remains?|reaches|reach|ending|landing|settling|(?:wider|closer|closing|final) (?:composition|frame|view))\b[^.;\n]*/gi) ?? [];
+  const goal = seen.filter((mark) => /^(?:to|towards?)$/.test(mark.relation)).map((mark) => mark.phrase);
+  const endsAt = (landings.length ? landings : goal).join(". ");
+  if (qualifiedLandmarkConflict(end, endsAt)) return true;
+  const landingSubject = (line2) => line2.split(/[.,;]|\b(?:while|as|with|beside|behind)\b/i)[0];
+  const endNames = namedLandmarks(landingSubject(end));
+  if (landings.some((landing) => wrongSubject(landingSubject(landing), endNames.length ? endNames : goalNames))) return true;
+  const endpoint2 = /^(?:end|land|stop|settle|finish|hold) (?:on|at|inside|outside|beside|behind|under|beneath|in|with) ([^.,;]+)/i.exec(end);
+  if (endpoint2) {
+    const named = routeWords(endpoint2[1]), reached = new Set(routeWords(endsAt || route2));
+    if (named.length && named.length <= 4 && !named.some((word4) => reached.has(word4))) return true;
+  }
+  if (qualifiedLandmarkConflict(path56, route2) || qualifiedLandmarkConflict(target, route2)) return true;
+  const anchors = [routeWords(target), ...planned.map((mark) => mark.words)].filter((words2) => words2.length && words2.length <= 5);
+  const parallax = prose2.split(/[.;\n]/).filter((line2) => cameraPredicates(line2).length).flatMap((line2) => line2.match(/\b(?:as|while)\b[^.;]*?\b(?:clears?|crosses?|passes?|leaves?|enters?|slides? (?:past|out of))\b[^.;]*?\b(?:frame|edge|lens)\b/gi) ?? []);
+  const evidence2 = new Set(routeWords([route2, ...states, ...parallax].join(" ")));
+  return anchors.some((words2) => !words2.some((word4) => evidence2.has(word4)));
+}
+function bearingWords(value2) {
+  const view = object4(value2);
+  const a = view.azimuth;
+  if (typeof a !== "number") return "";
+  if (!Number.isFinite(a) || a < 0 || a > 180) throw new Error("shot_azimuth_invalid: use 0 to 180 degrees");
+  const description = text2(view.viewDescription);
+  const position2 = a === 90 ? "broadside to the action axis" : Math.abs(90 - a) + " degrees off broadside toward the " + (a < 90 ? "screen-right" : "screen-left") + " end of the axis";
+  return "Horizontal camera bearing " + a + " degrees, " + position2 + ". " + (description ? sentence(description) : "Stay on the established side.");
+}
+function checkBearing(value2, prose2) {
+  const view = object4(value2);
+  const continuity2 = view.referenceUse === "continuity";
+  if (continuity2 && (!text2(view.viewDescription) || typeof view.azimuth !== "number" || !text2(view.angleReason)))
+    return "shot_view_required";
+  if (!continuity2 && typeof view.referenceAzimuth === "number" && view.azimuth !== view.referenceAzimuth)
+    return "shot_reference_angle_conflict";
+  if (continuity2 && /\b(?:open on|continue (?:directly )?from|match (?:the )?(?:composition of )?|preserve (?:the )?framing of )\s*(?:image 1|start)\b/i.test(prose2))
+    return "shot_reference_angle_conflict";
+  const words2 = prose2 + " " + text2(view.viewDescription);
+  const nearer = String.raw`\b(?:nearer|closer to|towards?) (?:the |his |her |both |a )?`;
+  if (new RegExp(nearer + "front", "i").test(words2) && new RegExp(nearer + "profile", "i").test(words2))
+    return "shot_azimuth_conflict";
+  for (const match2 of words2.matchAll(/\b(?:horizontal (?:camera )?bearing|azimuth)\s*(?:of |: *)?(\d+(?:\.\d+)?)/gi))
+    if (typeof view.azimuth === "number" && Number(match2[1]) !== view.azimuth) return "shot_azimuth_conflict";
+}
+function rackTiming(card) {
+  const rack = card.shot?.techniques?.find((t2) => t2.id === "camera.rack-focus");
+  const states = card.moments ?? [];
+  const mentions = (state3, phrase) => !!phrase?.trim() && state3?.toLowerCase().includes(phrase.trim().toLowerCase());
+  const cue = states.findIndex((m2) => mentions(m2.visible, rack?.on));
+  const index2 = states.findIndex((m2, i2) => i2 > cue && i2 > 0 && m2.readWindow && m2.readWindow.start > 0 && mentions(m2.visible, rack?.to));
+  const landing = states[index2];
+  const guide = landing && card.visual?.guideFrames?.find((g) => g.momentIds?.includes(landing.id) && !g.triggers?.includes("opening") && g.cameraAnchor !== "start");
+  return { cue, index: index2, landing, guide };
+}
+function shotVisualDirection(shot2, concise = false, previousDepth = false) {
+  const plan = object4(shot2.shot), camera = object4(object4(shot2.visual).camera);
+  const words2 = load5("../../skills/storyboard/references/assemble-bg-prompt.js");
+  const views = load5("../../skills/storyboard/references/shot-view.js");
+  const viewWords = camera.view === void 0 ? "" : views.instructions(camera.view);
+  if (viewWords && nonEnglishOutsideQuotes(viewWords))
+    throw new Error(`video_prompt_language: ${shot2.id || "shot"} view.subject, view.crop and viewerId must be English`);
+  const catalogue = load5("../../skills/storyboard/references/film-techniques.js");
+  const contract3 = load5("../../skills/storyboard/references/structure-contract.js");
+  const frame2 = directions().framing(shot2);
+  const inputs2 = object4(shot2.visual).characterInputs;
+  const detail = views.detailOnly(shot2) || Array.isArray(inputs2) && inputs2.length > 0 && inputs2.every((person) => ["hands_only", "body_only"].includes(text2(object4(person).visibility)));
+  const noPerson = detail || views.withoutPeople(shot2);
+  const framingCamera = detail ? { ...camera, view: { ...object4(camera.view), subjectType: "detail" } } : camera;
+  const timedFraming = text2(object4(shot2.timeline).framing);
+  if (timedFraming && frame2.size) {
+    const conflicts = views.framingConflicts(frame2.size, { subjectType: object4(framingCamera.view).subjectType }, views.openingFraming(timedFraming), noPerson);
+    if (conflicts.length) throw new Error(`shot_framing_conflict: ${shot2.id || "shot"} timeline.framing conflicts with size ${frame2.size}. Revise its opening crop and keep the remaining composition notes. ${conflicts.join(". ")}`);
+  }
+  const picked = (Array.isArray(plan.techniques) ? plan.techniques : []).map(object4).map((t2) => ({
+    id: text2(t2.id),
+    from: text2(t2.from),
+    to: text2(t2.to),
+    on: text2(t2.on),
+    entry: catalogue.byId[text2(t2.id)]
+  }));
+  const movement = text2(camera.movement), settle3 = cameraLanding(camera), moveWords = cameraMoveWords(camera);
+  const rack = picked.find((t2) => t2.entry?.fields.focus);
+  if (!previousDepth) {
+    const errors = contract3.shotDepthErrors(shot2);
+    if (errors.length) throw new Error("shot_depth_invalid: " + shot2.id + " " + errors.join(". "));
+  }
+  const guides = shot2.visual?.guideFrames ?? [];
+  const opening = guides.find((g) => g.cameraAnchor === "start" || g.triggers?.includes("opening"))?.imageDirection?.focus;
+  const receiving = rack && !previousDepth ? rackTiming(shot2) : void 0;
+  const landing = (receiving?.guide ?? guides.find((g) => g.cameraAnchor === "end"))?.imageDirection?.focus;
+  const arrival = !previousDepth && rack && landing ? " After the pull, keep " + (Array.isArray(landing) ? landing.join(" and ") + " sharp together" : landing + " sharp") + "." : "";
+  const focusWords = !rack ? "" : sentence((rack.from && rack.to ? `Rack focus from ${rack.from} to ${rack.to}` : rack.entry.label.en) + (rack.on ? ", cued by " + rack.on : "")) + arrival;
+  const size2 = words2.frameSizeWords(frame2.size, framingCamera, noPerson, frame2.cutRole) || !viewWords && frame2.crop || "", angle = words2.ANGLE_WORDS[frame2.angle];
+  const sizeWords = sentence(size2 || ""), angleWords = sentence(angle || "");
+  const framing = sentence([concise ? size2?.split(",")[0] : size2, angle, ...directions().framingTerms(shot2)].filter(Boolean).join(", "));
+  const firstTarget = opening ?? rack?.from;
+  const initial = !previousDepth && firstTarget && (rack || !plan.depth) ? contract3.guideDepth(object4(plan.depth).mode, firstTarget, rack) : plan.depth;
+  const depth = contract3.depthText(initial, previousDepth);
+  const planned = object4(plan.depth);
+  const openingNote = !previousDepth && !rack && depth && plan.depth && opening && JSON.stringify(opening) !== JSON.stringify(planned.planes ?? planned.focus) ? " " + sentence("Opening focus detail: " + (Array.isArray(opening) ? opening.join(" and ") : opening)) : "";
+  const depthWords = sentence(depth && rack ? "Opening focus. " + depth : depth) + openingNote;
+  const other = picked.filter((t2) => t2.entry && ["camera", "framing"].includes(t2.entry.category) && !t2.entry.fields.movement && !t2.entry.fields.focus && !t2.entry.fields.size && !t2.entry.fields.angle && !(viewWords && t2.entry.fields.viewpoint));
+  const accentWords = other.map((t2) => sentence(t2.entry.fields.accent && t2.entry.prompt ? t2.entry.prompt.replace("{cue}", t2.on || t2.entry.fields.cue) : t2.entry.instruction));
+  const openingView = [
+    bearingWords(plan.coverage),
+    viewWords || (text2(camera.framing) ? sentence(concise ? text2(camera.framing) : `Opening composition: ${text2(camera.framing)}`) : ""),
+    directions().opticsWords(camera),
+    text2(object4(plan.space).layout),
+    text2(object4(plan.space).facing),
+    contract3.compositionText(plan.composition),
+    contract3.eyelineText(plan.eyeline),
+    !viewWords && camera.rear && !other.some((t2) => t2.entry.fields.viewpoint === "rear") ? "View the subject from behind." : "",
+    !viewWords && camera.pov && !other.some((t2) => t2.entry.fields.viewpoint === "pov") ? sentence(`Point of view: ${text2(camera.pov) || "the named character"}`) : ""
+  ].filter(Boolean);
+  return { viewWords, picked, movement, settle: settle3, moveWords, rack, focusWords, sizeWords, angleWords, framing, depthWords, other, accentWords, openingView };
+}
+function withOpeningSoundCues(prompt, cards) {
+  const base5 = prompt.split("\n").filter((line2) => !/^Opening sound for shot \d+\. (?:As this shot opens|[\d.]+ seconds after this shot opens): /.test(line2)).join("\n");
+  const required2 = cards.flatMap((card, index2) => {
+    const words2 = directions().openingSoundWords(card);
+    const line2 = "Opening sound for shot " + (index2 + 1) + ". " + words2;
+    return words2 ? [line2] : [];
+  });
+  return [base5, ...required2].join("\n");
+}
+function resolvedDirection(scene, cards) {
+  return directions().resolve(scene, cards);
+}
+function checkStoredCamera(prompt, owner, cards, h3AddsPlannedMoves = false, wording) {
+  const rows2 = resolvedDirection(owner, cards).shots;
+  const setups = cards.map((card, i2) => microSetup(directions().cameraSetup(card, rows2[i2].camera), wording));
+  checkDraftCamera(prompt, setups, rows2.map((row2) => h3AddsPlannedMoves && !!row2.camera?.planned));
+}
+function microSetup(setup, wording) {
+  return wording && setup.amplitude === "micro" ? { ...setup, wording } : setup;
+}
+function checkDraftCamera(prompt, setups, suppliedByAdapter = []) {
+  const bound = bindDraftCamera(prompt, setups);
+  if (hasBoundCamera(prompt)) {
+    if (bound !== prompt) throw new Error("scene_camera_stale: save the prompt with the current shot camera directions before planning a new take.");
+    return;
+  }
+  if (!setups.some((shot2) => shot2.movement)) return;
+  const sameMovement = setups.every((shot2) => shot2.movement === setups[0].movement);
+  const sections = cameraPromptSections(prompt, setups.length, sameMovement);
+  for (const [i2, shot2] of setups.entries()) {
+    if (!shot2.movement || suppliedByAdapter[i2]) continue;
+    const movement = shot2.technique && directions().movement(shot2.technique) || shot2.movement;
+    const words2 = sections[i2];
+    const missing = heldMove.test(movement) ? !cameraPredicates(words2).some(holdsCamera) : cameraDrift(words2, movement) === "missing";
+    if (missing) throw new Error("scene_camera_missing: save the current camera direction for shot " + (i2 + 1) + " (" + shot2.shotId + ") before planning a new take.");
+  }
+}
+function framesSpeakingFace(card, speaker) {
+  const plan = object4(card.shot), camera = object4(object4(card.visual).camera), view = object4(camera.view);
+  const frame2 = directions().framing(card), composition = object4(plan.composition);
+  const views = load5("../../skills/storyboard/references/shot-view.js");
+  if (frame2.cutRole || plan.cutType === "insert" || frame2.viewpoint === "rear" || view.viewerId === speaker || view.subjectId && view.subjectId !== speaker || composition.subject && composition.subject !== speaker) return false;
+  if (!camera.view) {
+    if (!frame2.size && frame2.crop && !composition.subjectKind) return false;
+    if (frame2.viewpoint === "ots" && composition.subject !== speaker) return false;
+    const techniques = Array.isArray(plan.techniques) ? plan.techniques.map((item2) => object4(item2).id) : [];
+    if (camera.rear || camera.pov || techniques.includes("camera.rear") || techniques.includes("camera.pov")) return false;
+  }
+  if (frame2.viewpoint === "pov" && view.subjectId !== speaker) return false;
+  if (composition.subjectKind && composition.subjectKind !== "face") return false;
+  const noPerson = !composition.subjectKind && view.subjectId !== speaker && views.withoutPeople(card);
+  return views.subjectKind(camera.view, frame2.size, noPerson, frame2.cutRole) === "person";
+}
+function withSceneCamera(shot2, scenes, wording) {
+  const card = directions().withCameraDefaults([shot2], scenes)[0], camera = object4(object4(card.visual).camera);
+  const worded = wording && camera.amplitude === "micro" ? { ...card, visual: { ...object4(card.visual), camera: { ...camera, wording } } } : card;
+  return load5("../../skills/_shared/scene-acting.js").withThoughtClock(worded, scenes);
+}
+function attributeWords(key, row2, camera = {}) {
+  if (key === "soundPerspective") return row2.value === "near" ? "Sound perspective: close to the subject." : "Sound perspective: hear the whole room.";
+  if (key === "camera" && row2.route) return cameraMoveWords({ ...row2.route, movement: row2.value, wording: row2.wording }) + " " + sentence("Final composition: " + cameraLanding(row2.route));
+  if (key === "cameraPolicy") return sentence(row2.value);
+  if (key === "camera") return row2.id || row2.source === "shot" ? cameraMoveWords({ ...row2.source === "shot" ? camera : {}, speed: row2.speed, movement: row2.source === "shot" ? row2.value : directions().movement(row2.id) }) : row2.value;
+  return nonEnglishOutsideQuotes(row2.value) ? "" : sentence(directions().labels[key][1] + ": " + row2.value);
+}
+function commonCameraWords(rows2) {
+  return [rows2.cameraPolicy?.value, rows2.camera && attributeWords("camera", rows2.camera)].filter(Boolean).join(" ");
+}
+function sceneShotNotes(card, concise = false, productionOnly = false, untimed = false) {
+  const english2 = (s2) => s2 && !nonEnglishOutsideQuotes(s2) ? s2 : "";
+  const notes = directions().notes(card, (cue) => Boolean(english2(cue)), true, concise, true, productionOnly, untimed);
+  const actions4 = notes.actions.map(english2).filter(Boolean);
+  const states = card.moments;
+  const blocking = states?.[0]?.visible === notes.blocking ? "" : english2(notes.blocking);
+  const end = states?.at(-1)?.visible === notes.end ? "" : english2(notes.end);
+  return {
+    action: actions4.join(" ") || notes.fallback.map(english2).find(Boolean) || "",
+    sound: english2(notes.sound),
+    blocking,
+    end,
+    beats: [...notes.beats, ...notes.motion].map(english2).filter(Boolean)
+  };
+}
+function shotVisualParts(shot2, rows2, common10, end, framing, concise = false, localized = false, previousDepth = false) {
+  const dir = shotVisualDirection(shot2, concise, previousDepth), visual = object4(shot2.visual), camera = object4(visual.camera);
+  if (!localized && [dir.depthWords, dir.focusWords].some((words2) => words2 && nonEnglishOutsideQuotes(words2)))
+    throw new Error("video_prompt_language: " + shot2.id + " write optical targets in English for this video route.");
+  const expression2 = expressionWords(shot2);
+  const crop = text2(object4(camera.view).crop).replace(/[.\s]+$/, "");
+  const repeatsCrop = (value2) => !!crop && text2(value2).replace(/[.\s]+$/, "") === crop;
+  const rowKind = (key) => key === "camera" ? "camera" : ["shotLight", "attention"].includes(key) ? "design" : "space";
+  const parts = [
+    { kind: "framing", text: repeatsCrop(framing) ? "" : framing },
+    { kind: "framing", text: dir.framing },
+    ...dir.openingView.map((text8) => ({ kind: "view", text: text8 })),
+    ...previousDepth ? [{ kind: "focus", text: dir.focusWords }, { kind: "depth", text: dir.depthWords }] : [{ kind: "depth", text: dir.depthWords }, { kind: "focus", text: dir.focusWords }],
+    ...dir.accentWords.map((text8) => ({ kind: "accent", text: text8 })),
+    ...Object.entries(rows2).filter(([key, row2]) => key !== "soundPerspective" && !common10[key] && !(key === "continuityChange" && heldMove.test(text2(camera.movement)) && repeatsCrop(row2.value))).map(([key, row2]) => ({ kind: rowKind(key), text: attributeWords(key, row2, camera) })),
+    { kind: "settle", text: dir.settle && sentence("Closing frame: " + dir.settle) },
+    { kind: "expression", text: expression2 && sentence("Expressions: " + expression2) },
+    { kind: "end", text: end && sentence("End on " + end) }
+  ];
+  const seen = /* @__PURE__ */ new Set();
+  return parts.filter((part) => typeof part.text === "string" && Boolean(part.text) && (localized || !nonEnglishOutsideQuotes(part.text)) && !seen.has(part.text) && Boolean(seen.add(part.text)));
+}
+function shotVisualWords(shot2, rows2, common10, end, framing, concise = false) {
+  return shotVisualParts(shot2, rows2, common10, end, framing, concise).map((part) => part.text).join(" ");
+}
+function compileVideoPrompt(shot2, source4, names = {}, options = {}) {
+  const plan = object4(shot2.shot), visual = object4(shot2.visual), frames2 = object4(visual.frames), camera = object4(visual.camera);
+  const msr = frames2.mode === "reference";
+  const { viewWords, picked, movement, settle: settle3, moveWords, rack, focusWords, sizeWords, angleWords, framing, depthWords, accentWords, openingView } = shotVisualDirection(shot2);
+  const lines = (Array.isArray(shot2.narration) ? shot2.narration : []).map(object4);
+  const mode = options.mode ?? (lines.some((line2) => line2.delivery === "on_screen" || line2.delivery === "off_screen") ? "native" : "voiceover");
+  const design2 = object4(plan.videoDesign);
+  const motion2 = object4(design2.motion);
+  const states = [...new Set((Array.isArray(motion2.beats) ? motion2.beats : []).map((beat3) => text2(object4(beat3).state)).filter(Boolean))];
+  const performance3 = planVideoPerformance(shot2, { ...options, mode });
+  const acting = load5("../../skills/_shared/scene-acting.js");
+  const beats = acting.performanceBeats(performance3.performance, mode, !msr && !options.bindDialogueSeparately);
+  const worn = expressionWords(shot2, names);
+  const called = (id8) => names[id8] && !nonEnglishOutsideQuotes(names[id8]) ? names[id8] : id8;
+  const seen = (Array.isArray(visual.bystanders) ? visual.bystanders : []).map(text2).filter(Boolean), extras = text2(visual.extras);
+  const plain = (value2) => text2(value2).replace(/[.\s]+$/, "").toLowerCase();
+  const actionInBeat = performance3.performance.some((event) => event.kind === "action" && plain(event.videoDirection || event.text) === plain(source4.action));
+  const attributes = options.sceneAttributes ?? resolvedDirection({}, [shot2]).shots[0];
+  const shared6 = Object.entries(attributes).filter(([key]) => !["camera", "soundPerspective", "continuityChange"].includes(key)).map(([key, row2]) => attributeWords(key, row2));
+  const listening = attributes.soundPerspective && attributeWords("soundPerspective", attributes.soundPerspective);
+  const parts = (step2) => [
+    ...shared6,
+    msr ? framing : "Start from the given first frame.",
+    msr ? depthWords : "",
+    moveWords,
+    settle3 ? sentence(`Closing frame: ${settle3}`) : "",
+    focusWords,
+    // A beat accent (speed ramp, impact shake) names the moment it fires on.
+    ...accentWords,
+    ...openingView,
+    actionInBeat ? "" : sentence(source4.action),
+    seen.length ? sentence(`The opening picture also shows ${seen.map(called).join(" and ")}, who ${seen.length > 1 ? "stay" : "stays"} in the frame and never speaks`) : "",
+    extras ? sentence(`Unnamed people in the frame: ${extras}`) : "",
+    ...step2 >= 1 ? [] : ["before", "after", "continuity"].map((key) => text2(design2[key]) ? sentence(`${key}: ${text2(design2[key])}`) : ""),
+    ...step2 >= 1 ? [] : states.filter((state3) => ![source4.action, design2.before, design2.after, design2.continuity].includes(state3)).map((state3) => sentence(`Visible state: ${state3}`)),
+    !lines.length && beats.length ? "Perform the planned action without invented speech or voiceover." : "",
+    ...step2 >= 2 ? acting.performanceBeats(performance3.performance, mode, !msr && !options.bindDialogueSeparately, { brief: true }) : beats,
+    // The model's default face is pleasant; the authored state has to be named and held (LTX guide: physical cues, state after the action).
+    worn && step2 < 3 ? sentence(`Expressions, held to the last frame unless the action changes them: ${worn}`) : "",
+    frames2.mode === "first_last" ? sentence(`End on the given last frame${source4.end ? ": " + source4.end : ""}`) : source4.end ? sentence(`End on ${source4.end}`) : "",
+    listening,
+    sentence(`Audio: ${source4.sound ? source4.sound + (/\b(music|soundtrack|score|bgm|melody|orchestral|song)\b/i.test(source4.sound) ? "" : ", no music") : "no music"}`),
+    acting.VIDEO_TEXT_POLICY
+  ].filter(Boolean);
+  const limit = options.maxCharacters, dropped = ["design notes and visible states", "optional acting fields of the beats", "expressions"];
+  let step = 0, prompt = parts(0).join(" ");
+  while (limit && prompt.length > limit && step < dropped.length) prompt = parts(++step).join(" ");
+  const fitWarnings = !limit || !step ? [] : [prompt.length > limit ? `prompt_over_limit: ${prompt.length} characters after leaving out the ${dropped.slice(0, step).join(", ")}; the adapter takes ${limit}. Shorten the action, end or sound in shot_prompt` : `prompt_fitted: left out the ${dropped.slice(0, step).join(", ")} to fit the adapter's ${limit} characters; the camera, action and lines are whole`];
+  for (const value2 of [source4.action, source4.end, source4.sound]) if (value2) checkVoiceoverDirection(value2, lines);
+  if (mode === "voiceover") checkVoiceoverDirection(prompt, lines, true);
+  const foreign = nonEnglishOutsideQuotes(prompt);
+  if (foreign && options.validateLanguage !== false) throw new Error(`video_prompt_language: "${foreign}" sits outside quotation marks; write action and direction in English`);
+  const bindings = [
+    { attribute: "render", value: object4(plan.render).mode, via: "adapter" },
+    { attribute: "size", value: plan.size, via: !sizeWords ? "unmapped" : msr ? "prompt" : "image", instruction: sizeWords },
+    { attribute: "angle", value: plan.angle, via: !angleWords ? "unmapped" : msr ? "prompt" : "image", instruction: angleWords },
+    { attribute: "arrangement", value: plan.arrangement, via: msr ? "prompt" : "image" },
+    { attribute: "cutRole", value: plan.cutRole, via: msr ? "prompt" : "image" },
+    { attribute: "optics", value: directions().opticsWords(camera) || void 0, via: "prompt" },
+    { attribute: "soundPerspective", value: attributes.soundPerspective?.value, via: "prompt", instruction: listening },
+    { attribute: "view", value: camera.view, via: "prompt", instruction: viewWords },
+    { attribute: "move", value: camera, via: movement ? "prompt" : "unmapped", instruction: moveWords },
+    { attribute: "focus", value: rack ? { id: rack.id, from: rack.from, to: rack.to, ...rack.on ? { on: rack.on } : {} } : void 0, via: "prompt", instruction: focusWords },
+    { attribute: "depth", value: plan.depth, via: msr ? "prompt" : "image", instruction: depthWords },
+    { attribute: "framePlan", value: frames2.mode, via: "adapter" },
+    ...picked.map((t2) => ({
+      attribute: "technique",
+      value: t2.id,
+      via: !t2.entry ? "unmapped" : t2.entry.category === "character" ? "image" : t2.entry.category === "timing" ? "guidance" : t2.entry.category === "framing" || t2.entry.fields.angle ? msr ? "prompt" : "image" : "prompt",
+      instruction: t2.entry?.instruction
+    })),
+    { attribute: "transition", value: shot2.transition, via: "assembly" },
+    ...beats.length ? [{ attribute: "performance", value: performance3, via: "prompt", instruction: beats.join("\n") }] : []
+  ];
+  return { prompt, performance: performance3, directionBindings: bindings.filter((b) => b.value !== void 0), warnings: [
+    ...performance3.warnings,
+    ...fitWarnings,
+    ...cameraDrift([source4.action, source4.end].filter(Boolean).join("\n"), movement) === "contradicted" ? ["camera_move_contradicted: shot_prompt action or end conflicts with the camera direction. Reconcile the action cue and landing with visual.camera."] : [],
+    // An unchosen move leaves the camera to the model; on mochi_bo 29 of 33 shots of one episode went out so.
+    ...movement || options.cameraUnset ? [] : ["camera_move_unset: no camera move is chosen, so the video model decides the camera \u2014 set shot_icons move (camera.static for a deliberate hold)"],
+    ...movement && cameraMoveUnknown(movement) ? [cameraMoveUnknownWarning(movement)] : [],
+    ...bindings.filter((b) => b.value !== void 0 && b.via === "unmapped" && b.attribute !== "move").map((b) => `No prompt mapping for ${b.attribute}: ${JSON.stringify(b.value)}`),
+    ...rack && !(rack.from && rack.to) ? ["the rack focus names no subjects \u2014 give focus.from and focus.to in shot_icons"] : []
+  ] };
+}
+function protectedCameraDraft(owner, card, residual, wording) {
+  const rows2 = resolvedDirection(owner, [card]).shots;
+  return bindDraftCamera(residual, [microSetup(directions().cameraSetup(card, rows2[0].camera), wording)]);
+}
+var load5, videoTextPolicy, object4, text2, sentence, heldMove, microMoves, cameraMoves, moveFamily, cameraNegated, holdsCamera, actingRequired, boundCameraLine, routeFillers, oppositeSides, directions;
+var init_video_prompt = __esm({
+  "src/video-prompt.ts"() {
+    "use strict";
+    init_prompt_language();
+    init_scene_prompt();
+    init_speech_acting();
+    load5 = createRequire14(import.meta.url);
+    videoTextPolicy = (shownWords = false) => String(load5("../../skills/_shared/scene-acting.js")[shownWords ? "VIDEO_PROP_TEXT_POLICY" : "VIDEO_TEXT_POLICY"]);
+    object4 = (value2) => value2 && typeof value2 === "object" && !Array.isArray(value2) ? value2 : {};
+    text2 = (value2) => typeof value2 === "string" ? value2.trim() : "";
+    sentence = (value2) => {
+      const s2 = value2.trim(), capped2 = s2.charAt(0).toUpperCase() + s2.slice(1);
+      return !s2 ? "" : /[.!?]["'”’)]+$/.test(capped2) ? capped2 : capped2.replace(/[.!?]*$/, "") + ".";
+    };
+    heldMove = /^(?:static|fixed|locked(?:[- ]off)?)(?: (?:camera|frame|shot))?[.!]?$/i;
+    microMoves = {
+      "dolly in": ["pushes in", "toward", ""],
+      "dolly out": ["pulls back", "from", ""],
+      "truck parallel to the subject": ["trucks sideways", "alongside", ""],
+      handheld: ["moves handheld", "with", ", with only subtle breathing"]
+    };
+    cameraMoves = [
+      ["dolly zoom", /\bdolly[- ]zoom\b|\b(?:doll(?:y|ies|ying)|mov(?:e|es|ing)|track(?:s|ing)?) (?:in|out|forward|back)\w* while zooming\b|\bzoom(?:s|ing)? (?:in|out) while dollying\b/i],
+      ["aerial backward and upward", /\bdrone pullback\b|\b(?:pull(?:s|ing)? back|retreat\w*|backward\w*)\b[^.!?;]*\b(?:ris(?:e|es|ing)|climb\w*|upward\w*|ascend\w*)\b|\b(?:ris(?:e|es|ing)|climb\w*|ascend\w*)\b[^.!?;]*\b(?:pull(?:s|ing)? back|retreat\w*|backward\w*)\b/i],
+      ["aerial dive", /\b(?:drone|aerial|fpv) div(?:e|es|ing)\b|\b(?:dives?|diving|pitches? (?:straight )?down)\b/i],
+      ["tracking mounted on the projectile", /\b(?:weapon|projectile)[- ]cam\b|\b(?:rid(?:e|es|ing) on|mounted (?:on|to)) (?:the |a |an |its )?(?:(?:paper|wooden|metal|blunt|foam|toy) )?(?:projectile|arrow|spear|bullet|dart)\b/i],
+      ["handheld body-mounted facing the subject", /\bsnorricam\b|\bbody[- ]mounted\b|\b(?:mounted|rigged|fixed|strapped) (?:to|on) (?:the |her |his |their |its )?(?:torso|chest|body)\b/i],
+      ["handheld relay", /\brelay\b|\b(?:swing|pass|hand|switch)(?:s|es|ing)?\b[^.!?;]*\b(?:next (?:fighter|person|subject|runner)|handoff|hand-off|from .+ to)\b/i],
+      ["tracking through openings", /\bpass[- ]through\b|\b(?:fl(?:y|ies)|track\w*|pass(?:es)?|glid\w*|travels?|moves?) (?:straight )?through (?:(?:each|successive|multiple|a series of|the|an?|another) )?(?:(?:open|narrow|wide|first|second|stone|wooden) )?(?:opening|doorway|window|arch(?:way)?|gap)s?\b/i],
+      ["dolly out blast", /\bblast pushback\b|\b(?:recoil\w*|(?:blast\w*|knock\w*|jolt\w*) (?:the camera )?(?:back|away))\b/i],
+      ["dolly in past foreground", /\bpush(?:es|ing)?(?: in)? past\b|\b(?:doll(?:y|ies|ying)|glid\w*|mov\w*) (?:in |forward )?past\b/i],
+      ["zoom in crash", /\b(?:crash|snap|whip)[- ]zoom\w*\b|\bzoom\w* in (?:sharply|rapidly|abruptly|in a snap)\b/i],
+      ["whip pan", /\b(?:whip|swish)[- ]pan\w*\b/i],
+      ["arc shot", /\b(?:arc(?:s|ing)?|orbit\w*|circl(?:e|es|ing))\b/i],
+      ["truck parallel to the subject", /\b(?:truck\w*|track\w*|follow\w*|glid\w*|mov(?:e|es|ing)|travels?|slides?)\b[^.!?;]{0,65}?\b(?:sideways|alongside|parallel|laterally|abreast|beside)\b|\b(?:track\w*|truck\w*|slides?|moves?) (?:to the )?(?:left|right)\b/i],
+      ["tracking backward in front of the subject", /\breverse[- ]tracking\b|\b(?:track\w* (?:backward\w*|back)|retreat\w* (?:ahead|in front)|back\w* (?:ahead|in front))\b/i],
+      ["tracking from behind", /\brear[- ]tracking\b|\b(?:follow\w*|track\w*|trail\w*)\b[^.!?;]{0,55}?\bbehind\b|\btrails? (?:her|him|them|the)\b/i],
+      ["zoom in", /\bzoom(?:s|ing)? (?:slowly )?in\b|\bnarrow\w* the (?:field of view|focal angle)\b/i],
+      ["zoom out", /\bzoom(?:s|ing)? out\b|\bwiden\w* the (?:field of view|focal angle)\b/i],
+      ["dolly in", /\b(?:doll(?:y|ies|ying)|push(?:es|ing)?) in\b|\b(?:mov(?:e|es|ing)|glid\w*|track\w*|travel\w*) (?:closer|forward\w*|toward\w*)\b|\bapproach(?:es|ing)?\b/i],
+      ["dolly out", /\b(?:doll(?:y|ies|ying)|pull(?:s|ing)?) (?:back|out|away)\b|\b(?:mov(?:e|es|ing)|glid\w*|travel\w*) (?:back\w*|away)\b|\bretreat(?:s|ing)?\b/i],
+      ["pan left", /\bpan(?:s|ning)? (?:to the )?left\b/i],
+      ["pan right", /\bpan(?:s|ning)? (?:to the )?right\b/i],
+      ["tilt up", /\btilt(?:s|ing)? up(?:ward[s]?)?\b/i],
+      ["tilt down", /\btilt(?:s|ing)? down(?:ward[s]?)?\b/i],
+      ["crane up", /\bcrane(?:s)? (?:up\w*|above)\b|\b(?:rises?|ascend\w*|climb\w*)\b/i],
+      ["crane down", /\bcrane(?:s)? down\w*\b|\b(?:descend\w*|lowers?)\b/i],
+      ["handheld", /\bhand[- ]?held\b|\boperated sway\b/i],
+      ["tracking", /\b(?:track(?:s|ing)?|truck(?:s|ing)?|follow(?:s|ing)?)\b/i],
+      ["pan", /\bpan(?:s|ning)?\b/i],
+      ["tilt", /\btilt(?:s|ing)?\b/i]
+    ];
+    moveFamily = (words2) => cameraMoves.find(([, evidence2]) => evidence2.test(words2))?.[0];
+    cameraNegated = /^(?:camera[: ]+)?(?:never|do(?:es)? not|doesn't|don't|must not)\b/i;
+    holdsCamera = (s2) => !/\bzoom/i.test(s2) && /^(?:static|locked(?:[- ]off)?|fixed) (?:camera|frame|shot)\b|^(?:lock off|hold (?:the |a )?(?:static |fixed |locked )frame)\b|\bcamera[: ]+(?:(?:is|stays?|remains?) |holds? (?:a |the )?)?(?:steady|still|static|fixed|locked|put)\b|\bcamera (?:does not|doesn't|never) moves?\b/i.test(s2);
+    actingRequired = "shot_acting_required";
+    boundCameraLine = /^[ \t]*\[Storyboard camera\] [^\r\n]* \[\/Storyboard camera\][ \t]*\r?$/m;
+    routeFillers = new Set("the a an this that his her its their our and or all between both each same one camera subject left right forward backward alongside beside parallel slowly fast steady close low high angle frame final opening end position height level point side screen keeping once until stop stopping visible at eye named then steadily foreground background out of view".split(" "));
+    oppositeSides = {
+      left: "right",
+      right: "left",
+      in: "out",
+      out: "in",
+      east: "west",
+      west: "east",
+      north: "south",
+      south: "north",
+      front: "rear",
+      rear: "front",
+      inner: "outer",
+      outer: "inner",
+      inside: "outside",
+      outside: "inside",
+      up: "down",
+      down: "up",
+      forward: "backward",
+      backward: "forward"
+    };
+    directions = () => load5("../../skills/storyboard/references/scene-direction.js");
+  }
+});
+
 // src/action-spec.ts
 import { createHash as createHash26 } from "node:crypto";
-import { createRequire as createRequire13 } from "node:module";
+import { createRequire as createRequire15 } from "node:module";
 function actionDigest(value2) {
   return createHash26("sha256").update(JSON.stringify(value2, (key, v) => key === "profiles" && Array.isArray(v) ? [...v].sort() : v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, v[k]])) : v) ?? "null").digest("hex");
 }
@@ -104441,7 +105221,7 @@ function checkProjection(board, sceneNo, spec, shots) {
   if (actionDigest(shots.map(snapshot2)) !== actionDigest(result2.shots.map(snapshot2))) fail3("use the complete ordered shots returned by action_resolve");
 }
 function scriptedDraft(residual, card) {
-  const lines = load5("../../skills/storyboard/references/scene-direction.js").orderedSpeech(card);
+  const lines = load6("../../skills/storyboard/references/scene-direction.js").orderedSpeech(card);
   return residual + lines.filter((line2) => line2.tts?.trim()).map((line2) => '\n"' + line2.tts.trim() + '"').join("");
 }
 function actionTurns(scene, card, turns, render) {
@@ -104464,7 +105244,7 @@ function actionTurns(scene, card, turns, render) {
   }
   return { lead, embedded };
 }
-var id3, label, revision, words, profiles, profileNames, actions, outcomes, sounds, response2, state, keys2, delta, effect, motion, actionSpecSchema, editValue, actionResolveSchema, beat, capital, load5;
+var id3, label, revision, words, profiles, profileNames, actions, outcomes, sounds, response2, state, keys2, delta, effect, motion, actionSpecSchema, editValue, actionResolveSchema, beat, capital, load6;
 var init_action_spec = __esm({
   "src/action-spec.ts"() {
     "use strict";
@@ -104594,734 +105374,12 @@ var init_action_spec = __esm({
     }).strict();
     beat = (shot2, moment) => shot2 + "/" + moment;
     capital = (s2) => s2[0].toUpperCase() + s2.slice(1);
-    load5 = createRequire13(import.meta.url);
-  }
-});
-
-// src/video-prompt.ts
-import { createRequire as createRequire14 } from "node:module";
-function referenceDescription(ref2) {
-  return [ref2.purpose, load6("../../skills/storyboard/references/render-routing.js").referenceConstraints(ref2)].filter(Boolean).join(" ");
-}
-function referenceUsesByShot(uses, shotIds) {
-  const groups = /* @__PURE__ */ new Map();
-  for (const { shotId, words: words2 } of uses) {
-    const shots = groups.get(words2) ?? /* @__PURE__ */ new Set();
-    shots.add(shotIds.indexOf(shotId) + 1);
-    groups.set(words2, shots);
-  }
-  if (groups.size === 1) return uses[0].words;
-  return [...groups].map(([words2, shots]) => (shots.size === 1 ? "Shot " : "Shots ") + [...shots].join(", ") + ": " + words2).join(" ");
-}
-function planVideoPerformance(shot2, options = {}) {
-  const acting = load6("../../skills/_shared/scene-acting.js");
-  const timeline = acting.planScenePerformance(shot2, options.measureAudio);
-  return { ...timeline, timing: options.mode === "native" && timeline.timing === "needs_audio_duration" ? "model_timed" : timeline.timing };
-}
-function expressionWords(shot2, names = {}) {
-  return Object.entries(object4(object4(shot2.visual).expression)).filter(([, cue]) => text2(cue)).map(([id8, cue]) => `${names[id8] && !nonEnglishOutsideQuotes(names[id8]) ? names[id8] : id8}: ${text2(cue).replace(/[.\s]+$/, "")}`).join("; ");
-}
-function cameraLanding(camera) {
-  const end = [text2(camera.end), text2(camera.landing)].filter(Boolean).join(" ");
-  if (text2(camera.end) || text2(camera.amplitude) !== "micro") return end;
-  const target = text2(camera.target) || "the subject", scale = Number(camera.scale);
-  const percent2 = Number.isFinite(scale) ? Math.round(Math.abs(scale - 1) * 100) : 0;
-  const framing = percent2 ? "the same framing with " + target + " about " + percent2 + "% " + (scale > 1 ? "larger" : "smaller") : "the same framing on " + target;
-  return [framing, end].filter(Boolean).join(". ");
-}
-function withMicroWording(rows2, wording) {
-  return wording && rows2.camera?.route?.amplitude === "micro" ? { ...rows2, camera: { ...rows2.camera, wording } } : rows2;
-}
-function cameraMoveWords(camera) {
-  const movement = text2(camera.movement), speed = text2(camera.speed), target = text2(camera.target);
-  if (!movement) return "";
-  const cue = text2(camera.cue);
-  if (cue) return sentence("Camera cue: " + cue) + " " + cameraMoveWords({ ...camera, cue: void 0 });
-  if (heldMove.test(movement)) return "The camera holds a static frame.";
-  const micro = text2(camera.amplitude) === "micro" && microMoves[movement.toLowerCase()];
-  if (micro) {
-    const wording = text2(camera.wording);
-    const size2 = wording === "h3" ? " with small amplitude at slow speed" : wording === "seedance25" ? " slightly" : "";
-    return sentence("The camera " + micro[0] + size2 + " " + micro[1] + " " + (target || "the subject") + micro[2]);
-  }
-  const catalogue = load6("../../skills/storyboard/references/film-techniques.js");
-  const name2 = movement.toLowerCase().replace(/-/g, " ");
-  const simpleMoves = { pan: "pans", tilt: "tilts", tracking: "tracks" };
-  const entry3 = catalogue.entries.find((entry4) => entry4.fields.movement?.replace(/-/g, " ") === name2);
-  const dollyZoom = name2 === "dolly zoom in" ? "moves forward while zooming out, keeping {target} the same size as the background recedes" : name2 === "dolly zoom out" ? "moves back while zooming in, keeping {target} the same size as the background draws closer" : "";
-  const move = dollyZoom || text2(camera.path) && entry3?.pathPrompt || entry3?.prompt;
-  const pace = { slow: "slowly", steady: "steadily", fast: "quickly" }[speed];
-  const extent = text2(camera.amplitude);
-  const range = ["small", "medium", "large"].includes(extent) ? " with " + extent + " amplitude" : "";
-  const purpose = text2(camera.purpose);
-  const legacyPath = !target && !camera.path && ["pan", "tracking"].includes(name2) && !nonEnglishOutsideQuotes(purpose) && /^follow [^.!?;]+? (?:across|along|past|through|to) [^.!?;]+[.!]?$/i.test(purpose) ? purpose : "";
-  const targetIsAction = /[;.!?]\s|^(?:after|when|once|follow|track|pan|tilt|dolly|orbit|keep|start|end)\b/i.test(target);
-  const subject2 = targetIsAction ? "" : target;
-  const verb = move?.replace("{target}", () => subject2 || "the subject") || simpleMoves[name2];
-  const direction2 = verb ? "The camera " + (pace ? pace + " " : "") + verb + (speed && !pace ? " at a " + speed + " pace" : "") : "Camera: " + [speed, movement].filter(Boolean).join(" ");
-  const otherTarget = target && !targetIsAction && !move?.includes("{target}") ? "Camera target: " + target : "";
-  return [...new Set([direction2 + range, targetIsAction ? target : otherTarget, text2(camera.path) || legacyPath].filter(Boolean).map(sentence))].join(" ");
-}
-function cameraMoveUnknown(movement) {
-  const value2 = movement.trim(), name2 = value2.toLowerCase().replace(/-/g, " ");
-  if (!name2 || heldMove.test(value2) || ["pan", "tilt", "tracking", "dolly zoom in", "dolly zoom out"].includes(name2)) return false;
-  const catalogue = load6("../../skills/storyboard/references/film-techniques.js");
-  return !catalogue.entries.some((entry3) => entry3.fields.movement?.replace(/-/g, " ") === name2);
-}
-function cameraMoveUnknownWarning(movement) {
-  return `camera_move_unknown: "${movement.trim()}" is not a camera catalogue move, so the prompt says "Camera: \u2026" and the video model picks the move. Choose a catalogue move with shot_icons.`;
-}
-function cameraMoveUnknownWarnings(cards) {
-  return cards.flatMap((card) => {
-    const movement = text2(object4(object4(card.visual).camera).movement);
-    return movement && cameraMoveUnknown(movement) ? [cameraMoveUnknownWarning(movement)] : [];
-  });
-}
-function sceneCameraDirection(members, explicit) {
-  function mapped(instruction, value2) {
-    const binding = { attribute: "move", value: value2, via: "prompt", instruction };
-    return { instruction, warnings: [], bindings: [binding] };
-  }
-  if (explicit) return mapped(explicit, { source: "videoDirection.camera" });
-  let elapsed = 0;
-  const moves = members.flatMap((shot2) => {
-    const camera = object4(object4(shot2.visual).camera), movement = text2(camera.movement);
-    const start = elapsed;
-    elapsed += Number(shot2.duration);
-    if (!movement || members.length > 1 && heldMove.test(movement)) return [];
-    return [{ id: text2(shot2.id), movement, words: cameraMoveWords(camera), landing: text2(camera.end), start, end: elapsed }];
-  });
-  if (!moves.length) return { instruction: "", warnings: [], bindings: [] };
-  const first = moves[0];
-  const wholeTake = moves.length === members.length && moves.every((m2) => m2.words === first.words && m2.landing === first.landing);
-  if ((wholeTake || moves.length === 1) && !nonEnglishOutsideQuotes(first.words + " " + first.landing)) {
-    const end = Number(first.end.toFixed(3));
-    const cue = wholeTake ? "" : "From " + Number(first.start.toFixed(3)) + " to " + end + " seconds: ";
-    const landing = first.landing && sentence((wholeTake ? "Closing frame: " : "By " + end + " seconds: ") + first.landing);
-    return mapped([cue + first.words, landing].filter(Boolean).join(" "), { source: "visual.camera", shotIds: moves.map((m2) => m2.id) });
-  }
-  const cards = moves.map((m2) => m2.id + " (" + m2.movement + ")").join(", ");
-  return { instruction: "", bindings: [], warnings: ["scene_camera_unresolved: " + cards + " \u2014 write the intended camera cue and landing for this take in English in story_scene.videoDirection.camera"] };
-}
-function cameraPredicates(prose2) {
-  const imperative = /^(?:(?:then|do not|never|slowly|steadily|quickly|gently) )*(?:static frame|locked[- ]off (?:frame|shot)|lock off|hold (?:the |a )?(?:static |fixed |locked )frame|pan|dolly|push in|push past|pull back|crane|tilt|zoom|truck|orbit|arc|circle|track|follow|whip[- ]pan|crash[- ]zoom|glide|move (?:closer|back|forward|alongside|laterally|sideways)|retreat|rise|descend|dive|fly|ride|slide)\b/i;
-  const predicates = [];
-  for (const sentence2 of prose2.replace(/"[^"]*"|“[^”]*”|「[^」]*」/g, " ").split(/[.!?;\n]+/)) {
-    const start = sentence2.trim().replace(/^\[Shot \d+\]\s*/i, "").replace(/^move the camera (?:straight )?back(?:wards?)?\b(?: along (?:its|the) track)?/i, "Dolly out").replace(/^move the camera (?:straight )?forwards?\b(?: along (?:its|the) track)?/i, "Dolly in");
-    if (/^follow (?:the |these )?(?:subsequent |ordered |visible |following )*(?:states|guides|references|instructions|pictures)\b|^follow the changes? in order\b/i.test(start)) continue;
-    if (/^follow (?:directly )?from the (?:previous|preceding) (?:clause|line|sentence)\b/i.test(start) && !/\bcamera\b/i.test(start)) continue;
-    const subject2 = /\b(?:(?:static|locked(?:[- ]off)?|fixed|handheld|body-mounted) )?camera\b|\bshot (?=tracking|panning|tilting|following|moving|zooming)/i.exec(start);
-    const camera = subject2 && !/\b(?:at|towards?|past|near|behind|to|from|of|for|with) (?:the |a )?$/i.test(start.slice(0, subject2.index)) ? start.slice(subject2.index) : "";
-    const bodyMotion = /^(?:(?:her|his|their|the|[\w’'-]+['’]s) )?(?:eyes|gaze|head|shoulders|hands|fingers)\b/i.test(start);
-    const instruction = start.split(/,\s*/).find((part) => imperative.test(part) && !/^\S+ (?:each other|one another)\b/i.test(part) && !(bodyMotion && /^(?:then |slowly |steadily |quickly |gently )*(?:rise|follow|track|descend|slide)\b/i.test(part)));
-    const predicate = imperative.test(start) ? start : camera || instruction;
-    if (predicate && /^camera (?:watches|observes|shows|frames|sees|records|captures)\b/i.test(predicate)) continue;
-    if (predicate) predicates.push(predicate.split(/\s+(?:while|as|so that|and)\s+(?=(?:he|she|they|it|his|her|their|the (?!lens\b|camera\b)|a |an )\b)/i)[0]);
-  }
-  return predicates;
-}
-function sceneVoiceDirection(acting, spoken, legacy = false, requireEnglish = false, localized = false) {
-  const cues2 = legacy ? [acting?.vocal || acting?.direction] : [acting?.direction, acting?.vocal];
-  const seen = /* @__PURE__ */ new Set();
-  return [...cues2, ...acting?.tags || []].filter((v) => !!v).map((cue) => (spoken ? cue.split(spoken).join("the authored line") : cue).trim()).filter((cue) => {
-    const key = cue.toLowerCase().replace(/[.!?\s]+$/, "");
-    if (!key || seen.has(key)) return false;
-    if (!localized && nonEnglishOutsideQuotes(cue)) {
-      if (requireEnglish) throw new Error('video_prompt_language: translate the delivery cue "' + cue + '" into English and preserve the spoken line.');
-      return false;
-    }
-    seen.add(key);
-    return true;
-  }).join(" ");
-}
-function sceneTurnDirection(acting, spoken, localized = false) {
-  const voice = sceneVoiceDirection(acting, spoken, false, true, localized);
-  const visual = sceneVoiceDirection({ direction: acting?.visual }, spoken, false, true, localized);
-  return [
-    acting?.leadInSeconds && "Pause before speaking.",
-    visual && visual !== voice && visual,
-    voice,
-    acting?.tailOutSeconds && "Let the reaction play after the line."
-  ].filter(Boolean).join(" ");
-}
-function scenePromptText(scene, camera, timeline, lines, bindTurns, profile) {
-  const dialogue = bindTurns ? [] : lines.filter((l) => l.delivery !== "voiceover").map((l) => [sceneVoiceDirection(l.acting, l.tts), l.speaker + " (" + l.delivery + '): "' + l.tts + '"'].filter(Boolean).join(" "));
-  const oneTake = scene.oneTake && "One continuous take. No cuts.";
-  const beats = [timeline, ...dialogue];
-  const ordered2 = () => {
-    switch (profile?.writer) {
-      case "recorded":
-        return [camera, scene.action, scene.emotion, oneTake, ...beats, scene.sound];
-      case "msr":
-        return [scene.action, camera, scene.emotion, oneTake, ...beats, scene.sound];
-      case "hostedH3":
-        return [camera, scene.action, scene.emotion, oneTake, ...beats, scene.sound && "Environmental sound: " + scene.sound];
-      case "fastH3":
-      case "seedance":
-        return [scene.action, scene.emotion, camera, oneTake, ...beats, scene.sound];
-      case "omni":
-      case "veo":
-      case "heygen":
-      case "muse":
-        return [camera, scene.action, scene.emotion, oneTake, ...beats, scene.sound && "Sound: " + scene.sound];
-      case "ltx":
-        return [camera, scene.emotion, scene.action, oneTake, ...beats, scene.sound];
-      default:
-        return [scene.emotion, scene.action, scene.sound, camera, oneTake, ...beats];
-    }
-  };
-  return [...ordered2(), videoTextPolicy()].filter(Boolean).join("\n");
-}
-function cameraPromptSections(prompt, shotCount, includeShared = true, keepReferences = false) {
-  if (!keepReferences) prompt = prompt.replace(/\{[\w.-]+\}/g, " ");
-  const headings = [...prompt.matchAll(/^\s*(?:\[Shot (\d+)\]|Shot (\d+):)[ \t]*/gim)];
-  if (!headings.length) return shotCount === 1 ? [prompt] : void 0;
-  if (headings.length !== shotCount || headings.some((h2, i2) => Number(h2[1] ?? h2[2]) !== i2 + 1)) return void 0;
-  const shared6 = prompt.slice(0, headings[0].index);
-  return headings.map((h2, i2) => {
-    const body = prompt.slice(h2.index + h2[0].length, headings[i2 + 1]?.index);
-    return includeShared ? shared6 + "\n" + body : body;
-  });
-}
-function hasBoundCamera(prompt) {
-  return boundCameraLine.test(prompt);
-}
-function withoutOpeningCamera(section) {
-  const body = section.trimStart();
-  const match2 = boundCameraLine.exec(body);
-  return match2?.index === 0 ? body.slice(match2[0].length).trimStart() : body;
-}
-function cameraDetailConflict(words2, shot2, shared6 = false) {
-  const prose2 = words2.replace(/"[^"]*"|“[^”]*”|「[^」]*」/gu, " ");
-  const speed = shot2.amplitude === "micro" ? "slow" : shot2.speed;
-  if (!shot2.speedRamp && (speed === "slow" || speed === "fast")) {
-    for (const instruction of cameraPredicates(prose2)) {
-      if (cameraNegated.test(instruction) || !moveFamily(instruction)) continue;
-      const pace = /^(?:the )?(?:camera[: ]+)?(?:then )?(slowly|quickly|rapidly|fast)\b/i.exec(instruction);
-      if (pace && pace[1].toLowerCase() === "slowly" !== (speed === "slow")) return "speed";
-    }
-  }
-  if (!shared6) return landingExclusion(prose2, cameraLanding(shot2));
-}
-function landingExclusion(prose2, landing, finalOnly = false) {
-  const wordsOf = (s2) => " " + s2.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim() + " ";
-  if (!landing) return;
-  const visible2 = landing.split(/[.,;!?]/).filter((s2) => !/\b(?:out of (?:the )?frame|off[- ]?screen|not|no|without|exclude\w*|hidden|disappear\w*|exits?|leaves?|gone|(?:has|have|had) left|left (?:the )?(?:room|shot|frame|scene)|left behind)\b/i.test(s2));
-  for (const line2 of prose2.split(/[.!?\n]/)) {
-    if (!finalOnly && !/\b(?:end(?:s|ing)? (?:on|with|in)|final (?:composition|frame|view)|land(?:s|ing)? on|finish(?:es)? (?:on|with))\b/i.test(line2)) continue;
-    for (const clause of line2.split(/\b(?:with|keeping|keep|and|while)\b|[,:;]/i)) {
-      const match2 = /^\s*(?:the )?([a-z'-]+(?: [a-z'-]+){0,4}?)\s+(?:(?:is|stays?|remains?) )?(?:out of (?:the )?frame|off[- ]?screen)\b/i.exec(clause);
-      if (!match2) continue;
-      const subject2 = wordsOf(match2[1]);
-      if (visible2.some((s2) => wordsOf(s2.replace(/\b[\w-]+['’]s\s+/gi, " ")).includes(subject2))) return "landing";
-    }
-  }
-}
-function bindDraftCamera(prompt, shots) {
-  if (!shots.some((shot2) => shot2.movement) && !hasBoundCamera(prompt)) return prompt;
-  const sections = cameraPromptSections(prompt, shots.length, false, true);
-  if (!sections) throw new Error("scene_camera_scope: expected " + shots.length + " numbered shot paragraphs for this part. Match each paragraph to its storyboard shot.");
-  const headings = [...prompt.matchAll(/^[ \t]*(?:\[Shot \d+\]|Shot \d+:)[ \t]*/gim)];
-  const preamble = headings.length ? prompt.slice(0, headings[0].index) : "";
-  const bodies = sections.map((section, index2) => {
-    const shot2 = shots[index2];
-    const body = withoutOpeningCamera(section);
-    if (!shot2.movement) return body;
-    const movement = shot2.technique && directions().movement(shot2.technique) || shot2.movement;
-    const conflict = cameraDetailConflict(body, shot2) ?? cameraDetailConflict(preamble, shot2, shots.length > 1);
-    if (conflict) throw new Error("scene_camera_conflict: " + shot2.shotId + " contradicts the planned " + conflict + ".");
-    if (cameraDrift(body, movement) === "contradicted" || cameraDrift(preamble, movement) === "contradicted")
-      throw new Error("scene_camera_conflict: shot " + (index2 + 1) + " (" + shot2.shotId + ") calls for " + movement + ".");
-    const direction2 = [cameraMoveWords({ ...shot2, movement }), cameraLanding(shot2) && sentence("Final composition: " + cameraLanding(shot2))].filter(Boolean).join(" ").replace(/\s+/g, " ").trim();
-    return "[Storyboard camera] " + direction2 + " [/Storyboard camera]" + (body ? "\n" + body : "");
-  });
-  if (!headings.length) return bodies[0];
-  return preamble + headings.map((heading, index2) => heading[0].trimEnd() + "\n" + bodies[index2].trimEnd()).join("\n");
-}
-function cameraDrift(prompt, movement) {
-  if (!movement.trim()) return null;
-  const prose2 = prompt.replace(/"[^"]*"|“[^”]*”|「[^」]*」/g, " ");
-  const clauses = prose2.split(/[.!?;\n]+/);
-  const said = cameraPredicates(prose2);
-  const dollyZoom = /^dolly[- ]zoom (in|out)$/i.exec(movement.trim());
-  const moving = said.filter((s2) => !holdsCamera(s2) && !cameraNegated.test(s2));
-  const families = moving.map(moveFamily).filter((family) => !!family);
-  if (heldMove.test(movement.trim())) return families.length || moving.some((s2) => /\bcamera (?:moves?|travels?|drifts?)\b/i.test(s2)) ? "contradicted" : null;
-  const fixedFrame = /\b(?:preserve|maintain|lock) the (?:opening |original |same )?(?:image )?(?:composition|framing|crop)\b/i;
-  if (clauses.some((s2) => fixedFrame.test(s2) && !/\b(?:at first|initially|until|then|first frame only)\b/i.test(s2))) return "contradicted";
-  if (dollyZoom) {
-    const inward = dollyZoom[1].toLowerCase() === "in";
-    const directions3 = moving.join(" ");
-    const named = /\bdolly[- ]zoom (in|out)\b/i.exec(directions3);
-    if (named) return named[1].toLowerCase() === dollyZoom[1].toLowerCase() ? null : "contradicted";
-    const travel = /\b(?:dolly|dollies|dollying|push(?:es|ing)?|pull(?:s|ing)?|mov(?:e|es|ing)|track(?:s|ing)?) (in|out|forward[s]?|back(?:wards?)?)\b/i.exec(directions3);
-    const lens = /\bzoom(?:s|ing)? (in|out)\b/i.exec(directions3);
-    if (said.some(holdsCamera) || travel && /^(in|forwards?)$/i.test(travel[1]) !== inward || lens && lens[1].toLowerCase() === "out" !== inward) return "contradicted";
-    return travel && lens ? null : "missing";
-  }
-  const canonical5 = movement.trim().toLowerCase().replace(/-/g, " ");
-  const expected = cameraMoves.find(([name2]) => name2 === canonical5)?.[0] || moveFamily(canonical5);
-  const genericMatch = (broad, specific2) => broad === "tracking" ? /^(?:tracking|truck parallel)/.test(specific2 || "") : (broad === "pan" || broad === "tilt") && specific2?.startsWith(broad + " ");
-  const matches = (actual) => expected === actual || genericMatch(expected, actual);
-  const axisMove = /^(pan|tilt|crane|zoom|dolly) (left|right|up|down|in|out)$/.exec(expected ?? "");
-  if (axisMove && families.includes(axisMove[1] + " " + oppositeSides[axisMove[2]])) return "contradicted";
-  if (expected === "tracking from behind" && moving.some((s2) => /^(?:the )?(?:camera )?follows?\b/i.test(s2) && /\bbehind\b/i.test(s2) && !/\bin front of\b/i.test(s2))) return null;
-  if (expected && families.some(matches)) return null;
-  if (expected && (families.some((family) => !genericMatch(family, expected)) || said.some((s2) => cameraNegated.test(s2) && matches(moveFamily(s2))))) return "contradicted";
-  if (said.some(holdsCamera)) return "contradicted";
-  return !expected && moving.some((s2) => s2.toLowerCase().includes(canonical5)) ? null : "missing";
-}
-function sceneCameraMoves(policy2) {
-  const moves = cameraPredicates(policy2).filter((p) => !cameraNegated.test(p)).map((p) => holdsCamera(p) ? "static" : moveFamily(p));
-  return [...new Set(moves.filter((move) => !!move))];
-}
-function routeWords(phrase) {
-  const tokens = phrase.toLowerCase().replace(/[’']s\b/g, "").match(/[a-z]+/g) ?? [];
-  return tokens.filter((word4) => !routeFillers.has(word4)).map((word4) => word4.replace(/(?:ies|s)$/u, (suffix) => suffix === "ies" ? "y" : ""));
-}
-function routeLandmarks(phrase) {
-  const marks = /\b(with|beside|alongside|past|through|towards?|from|to|at|under|behind|along)\s+(?:the |a |an |her |his |their |its )?([^,.;:]+?)(?=\s+(?:with|beside|alongside|past|through|towards?|from|to|at|under|behind|along|and|then|before|when|until|while|as|on|in|into)\b|[,.;:]|$)/gi;
-  return Array.from(phrase.matchAll(marks), (match2) => ({ relation: match2[1].toLowerCase(), phrase: match2[2], words: routeWords(match2[2]) }));
-}
-function namedLandmarks(phrase) {
-  const names = /(?:\b([A-Z][a-z]+(?:-[A-Z][a-z]+)*)[’']s\b|(?:^|\b(?:of|on|at|to|toward|towards|beside|with) )([A-Z][a-z]+(?:-[A-Z][a-z]+)*)\b)/g;
-  return Array.from(phrase.matchAll(names), (match2) => match2[1] || match2[2]).filter((name2) => !/^(?:The|An?|At|On|To|From|Open|Start|End|Hold|Stop|Settle|Finish|Reach|Remain|He|Her|His|She|Their|It|Its)$/.test(name2));
-}
-function travelDirections(prose2) {
-  const axis2 = /\b(?:(?:tracks?|trucks?|pans?|slides?|moves?|cranes?|tilts?|travels?|doll(?:y|ies)|heads?) (?:straight |directly )?|(?:towards?|to) (?:the )?)(?:(?:camera|screen)[- ])?(left|right|east|west|north|south|up|down|forward|backward)(?:ward)?s?\b/gi;
-  return new Set(Array.from(prose2.matchAll(axis2), (m2) => m2[1].toLowerCase()));
-}
-function qualifiedLandmarkConflict(planned, actual) {
-  const marks = /\b(left|right|east|west|north|south|front|rear|inner|outer|inside|outside)[- ](?:the |a |an )?([a-z]+)\b/gi;
-  const placed = /\b([a-z]+) (?:(?:remains?|stays?|is|still|visible|open) )*(?:at|on) (?:the |frame[- ]|screen[- ])?(left|right)\b/gi;
-  const landmarks = (line2) => [
-    ...Array.from(line2.matchAll(marks), (match2) => [match2[1], match2[2]]),
-    ...Array.from(line2.matchAll(placed), (match2) => [match2[2], match2[1]])
-  ];
-  const seen = landmarks(actual.toLowerCase());
-  return landmarks(planned.toLowerCase()).some(([side3, noun2]) => seen.some(([other, landmark]) => other === oppositeSides[side3] && noun2 === landmark) && !seen.some(([other, landmark]) => other === side3 && noun2 === landmark));
-}
-function cameraPathUnconfirmed(paragraph, camera) {
-  const path56 = text2(camera.path), target = text2(camera.target), end = text2(camera.end);
-  if (!path56 && !target && !end) return false;
-  const prose2 = paragraph.replace(/"[^"]*"|“[^”]*”|「[^」]*」/g, " ");
-  const route2 = cameraPredicates(prose2).join(". ");
-  const actualDirections = travelDirections(route2);
-  if ([...travelDirections(path56)].some((side3) => actualDirections.has(oppositeSides[side3]))) return true;
-  const planned = routeLandmarks(path56);
-  const seen = routeLandmarks(route2);
-  const destination = (relation) => /^(?:to|towards?)$/.test(relation);
-  const intendedSubject = namedLandmarks(target);
-  const namedGoal = [...new Set(planned.filter((mark) => destination(mark.relation)).flatMap((mark) => namedLandmarks(mark.phrase)))];
-  const goalNames = namedGoal.length ? namedGoal : intendedSubject;
-  const wrongSubject = (phrase, expected) => {
-    const names = namedLandmarks(phrase);
-    return names.length > 0 && expected.length > 0 && !names.some((name2) => expected.includes(name2));
-  };
-  if (seen.some((mark) => destination(mark.relation) && wrongSubject(mark.phrase, goalNames))) return true;
-  const from = planned.filter((m2) => m2.relation === "from").flatMap((m2) => m2.words);
-  const to = planned.filter((m2) => /^(?:to|towards?)$/.test(m2.relation)).flatMap((m2) => m2.words);
-  if (from.length && to.length && seen.some((mark) => {
-    const starts = mark.relation === "from";
-    if (!starts && !/^(?:to|towards?)$/.test(mark.relation)) return false;
-    const expected = starts ? from : to, opposite = starts ? to : from;
-    return mark.words.some((word4) => opposite.includes(word4) && !expected.includes(word4)) && !mark.words.some((word4) => expected.includes(word4) && !opposite.includes(word4));
-  })) return true;
-  const states = prose2.split(/[.;\n]/).filter((line2) => /^\s*(?:start|open|end|land|settle|stop|finish|hold|remain|reach|reveal)\b/i.test(line2));
-  const landings = prose2.match(/\b(?:ends?|lands?|settles?|stops?|finishes?|holds?|remains?|reaches|reach|ending|landing|settling|(?:wider|closer|closing|final) (?:composition|frame|view))\b[^.;\n]*/gi) ?? [];
-  const goal = seen.filter((mark) => /^(?:to|towards?)$/.test(mark.relation)).map((mark) => mark.phrase);
-  const endsAt = (landings.length ? landings : goal).join(". ");
-  if (qualifiedLandmarkConflict(end, endsAt)) return true;
-  const landingSubject = (line2) => line2.split(/[.,;]|\b(?:while|as|with|beside|behind)\b/i)[0];
-  const endNames = namedLandmarks(landingSubject(end));
-  if (landings.some((landing) => wrongSubject(landingSubject(landing), endNames.length ? endNames : goalNames))) return true;
-  const endpoint2 = /^(?:end|land|stop|settle|finish|hold) (?:on|at|inside|outside|beside|behind|under|beneath|in|with) ([^.,;]+)/i.exec(end);
-  if (endpoint2) {
-    const named = routeWords(endpoint2[1]), reached = new Set(routeWords(endsAt || route2));
-    if (named.length && named.length <= 4 && !named.some((word4) => reached.has(word4))) return true;
-  }
-  if (qualifiedLandmarkConflict(path56, route2) || qualifiedLandmarkConflict(target, route2)) return true;
-  const anchors = [routeWords(target), ...planned.map((mark) => mark.words)].filter((words2) => words2.length && words2.length <= 5);
-  const parallax = prose2.split(/[.;\n]/).filter((line2) => cameraPredicates(line2).length).flatMap((line2) => line2.match(/\b(?:as|while)\b[^.;]*?\b(?:clears?|crosses?|passes?|leaves?|enters?|slides? (?:past|out of))\b[^.;]*?\b(?:frame|edge|lens)\b/gi) ?? []);
-  const evidence2 = new Set(routeWords([route2, ...states, ...parallax].join(" ")));
-  return anchors.some((words2) => !words2.some((word4) => evidence2.has(word4)));
-}
-function bearingWords(value2) {
-  const view = object4(value2);
-  const a = view.azimuth;
-  if (typeof a !== "number") return "";
-  if (!Number.isFinite(a) || a < 0 || a > 180) throw new Error("shot_azimuth_invalid: use 0 to 180 degrees");
-  const description = text2(view.viewDescription);
-  const position2 = a === 90 ? "broadside to the action axis" : Math.abs(90 - a) + " degrees off broadside toward the " + (a < 90 ? "screen-right" : "screen-left") + " end of the axis";
-  return "Horizontal camera bearing " + a + " degrees, " + position2 + ". " + (description ? sentence(description) : "Stay on the established side.");
-}
-function checkBearing(value2, prose2) {
-  const view = object4(value2);
-  const continuity2 = view.referenceUse === "continuity";
-  if (continuity2 && (!text2(view.viewDescription) || typeof view.azimuth !== "number" || !text2(view.angleReason)))
-    return "shot_view_required";
-  if (!continuity2 && typeof view.referenceAzimuth === "number" && view.azimuth !== view.referenceAzimuth)
-    return "shot_reference_angle_conflict";
-  if (continuity2 && /\b(?:open on|continue (?:directly )?from|match (?:the )?(?:composition of )?|preserve (?:the )?framing of )\s*(?:image 1|start)\b/i.test(prose2))
-    return "shot_reference_angle_conflict";
-  const words2 = prose2 + " " + text2(view.viewDescription);
-  const nearer = String.raw`\b(?:nearer|closer to|towards?) (?:the |his |her |both |a )?`;
-  if (new RegExp(nearer + "front", "i").test(words2) && new RegExp(nearer + "profile", "i").test(words2))
-    return "shot_azimuth_conflict";
-  for (const match2 of words2.matchAll(/\b(?:horizontal (?:camera )?bearing|azimuth)\s*(?:of |: *)?(\d+(?:\.\d+)?)/gi))
-    if (typeof view.azimuth === "number" && Number(match2[1]) !== view.azimuth) return "shot_azimuth_conflict";
-}
-function rackTiming(card) {
-  const rack = card.shot?.techniques?.find((t2) => t2.id === "camera.rack-focus");
-  const states = card.moments ?? [];
-  const mentions = (state3, phrase) => !!phrase?.trim() && state3?.toLowerCase().includes(phrase.trim().toLowerCase());
-  const cue = states.findIndex((m2) => mentions(m2.visible, rack?.on));
-  const index2 = states.findIndex((m2, i2) => i2 > cue && i2 > 0 && m2.readWindow && m2.readWindow.start > 0 && mentions(m2.visible, rack?.to));
-  const landing = states[index2];
-  const guide = landing && card.visual?.guideFrames?.find((g) => g.momentIds?.includes(landing.id) && !g.triggers?.includes("opening") && g.cameraAnchor !== "start");
-  return { cue, index: index2, landing, guide };
-}
-function shotVisualDirection(shot2, concise = false, previousDepth = false) {
-  const plan = object4(shot2.shot), camera = object4(object4(shot2.visual).camera);
-  const words2 = load6("../../skills/storyboard/references/assemble-bg-prompt.js");
-  const views = load6("../../skills/storyboard/references/shot-view.js");
-  const viewWords = camera.view === void 0 ? "" : views.instructions(camera.view);
-  if (viewWords && nonEnglishOutsideQuotes(viewWords))
-    throw new Error(`video_prompt_language: ${shot2.id || "shot"} view.subject, view.crop and viewerId must be English`);
-  const catalogue = load6("../../skills/storyboard/references/film-techniques.js");
-  const contract3 = load6("../../skills/storyboard/references/structure-contract.js");
-  const frame2 = directions().framing(shot2);
-  const inputs2 = object4(shot2.visual).characterInputs;
-  const detail = views.detailOnly(shot2) || Array.isArray(inputs2) && inputs2.length > 0 && inputs2.every((person) => ["hands_only", "body_only"].includes(text2(object4(person).visibility)));
-  const noPerson = detail || views.withoutPeople(shot2);
-  const framingCamera = detail ? { ...camera, view: { ...object4(camera.view), subjectType: "detail" } } : camera;
-  const timedFraming = text2(object4(shot2.timeline).framing);
-  if (timedFraming && frame2.size) {
-    const conflicts = views.framingConflicts(frame2.size, { subjectType: object4(framingCamera.view).subjectType }, views.openingFraming(timedFraming), noPerson);
-    if (conflicts.length) throw new Error(`shot_framing_conflict: ${shot2.id || "shot"} timeline.framing conflicts with size ${frame2.size}. Revise its opening crop and keep the remaining composition notes. ${conflicts.join(". ")}`);
-  }
-  const picked = (Array.isArray(plan.techniques) ? plan.techniques : []).map(object4).map((t2) => ({
-    id: text2(t2.id),
-    from: text2(t2.from),
-    to: text2(t2.to),
-    on: text2(t2.on),
-    entry: catalogue.byId[text2(t2.id)]
-  }));
-  const movement = text2(camera.movement), settle3 = cameraLanding(camera), moveWords = cameraMoveWords(camera);
-  const rack = picked.find((t2) => t2.entry?.fields.focus);
-  if (!previousDepth) {
-    const errors = contract3.shotDepthErrors(shot2);
-    if (errors.length) throw new Error("shot_depth_invalid: " + shot2.id + " " + errors.join(". "));
-  }
-  const guides = shot2.visual?.guideFrames ?? [];
-  const opening = guides.find((g) => g.cameraAnchor === "start" || g.triggers?.includes("opening"))?.imageDirection?.focus;
-  const receiving = rack && !previousDepth ? rackTiming(shot2) : void 0;
-  const landing = (receiving?.guide ?? guides.find((g) => g.cameraAnchor === "end"))?.imageDirection?.focus;
-  const arrival = !previousDepth && rack && landing ? " After the pull, keep " + (Array.isArray(landing) ? landing.join(" and ") + " sharp together" : landing + " sharp") + "." : "";
-  const focusWords = !rack ? "" : sentence((rack.from && rack.to ? `Rack focus from ${rack.from} to ${rack.to}` : rack.entry.label.en) + (rack.on ? ", cued by " + rack.on : "")) + arrival;
-  const size2 = words2.frameSizeWords(frame2.size, framingCamera, noPerson, frame2.cutRole) || !viewWords && frame2.crop || "", angle = words2.ANGLE_WORDS[frame2.angle];
-  const sizeWords = sentence(size2 || ""), angleWords = sentence(angle || "");
-  const framing = sentence([concise ? size2?.split(",")[0] : size2, angle, ...directions().framingTerms(shot2)].filter(Boolean).join(", "));
-  const firstTarget = opening ?? rack?.from;
-  const initial = !previousDepth && firstTarget && (rack || !plan.depth) ? contract3.guideDepth(object4(plan.depth).mode, firstTarget, rack) : plan.depth;
-  const depth = contract3.depthText(initial, previousDepth);
-  const planned = object4(plan.depth);
-  const openingNote = !previousDepth && !rack && depth && plan.depth && opening && JSON.stringify(opening) !== JSON.stringify(planned.planes ?? planned.focus) ? " " + sentence("Opening focus detail: " + (Array.isArray(opening) ? opening.join(" and ") : opening)) : "";
-  const depthWords = sentence(depth && rack ? "Opening focus. " + depth : depth) + openingNote;
-  const other = picked.filter((t2) => t2.entry && ["camera", "framing"].includes(t2.entry.category) && !t2.entry.fields.movement && !t2.entry.fields.focus && !t2.entry.fields.size && !t2.entry.fields.angle && !(viewWords && t2.entry.fields.viewpoint));
-  const accentWords = other.map((t2) => sentence(t2.entry.fields.accent && t2.entry.prompt ? t2.entry.prompt.replace("{cue}", t2.on || t2.entry.fields.cue) : t2.entry.instruction));
-  const openingView = [
-    bearingWords(plan.coverage),
-    viewWords || (text2(camera.framing) ? sentence(concise ? text2(camera.framing) : `Opening composition: ${text2(camera.framing)}`) : ""),
-    directions().opticsWords(camera),
-    text2(object4(plan.space).layout),
-    text2(object4(plan.space).facing),
-    contract3.compositionText(plan.composition),
-    contract3.eyelineText(plan.eyeline),
-    !viewWords && camera.rear && !other.some((t2) => t2.entry.fields.viewpoint === "rear") ? "View the subject from behind." : "",
-    !viewWords && camera.pov && !other.some((t2) => t2.entry.fields.viewpoint === "pov") ? sentence(`Point of view: ${text2(camera.pov) || "the named character"}`) : ""
-  ].filter(Boolean);
-  return { viewWords, picked, movement, settle: settle3, moveWords, rack, focusWords, sizeWords, angleWords, framing, depthWords, other, accentWords, openingView };
-}
-function withOpeningSoundCues(prompt, cards) {
-  const base5 = prompt.split("\n").filter((line2) => !/^Opening sound for shot \d+\. (?:As this shot opens|[\d.]+ seconds after this shot opens): /.test(line2)).join("\n");
-  const required2 = cards.flatMap((card, index2) => {
-    const words2 = directions().openingSoundWords(card);
-    const line2 = "Opening sound for shot " + (index2 + 1) + ". " + words2;
-    return words2 ? [line2] : [];
-  });
-  return [base5, ...required2].join("\n");
-}
-function resolvedDirection(scene, cards) {
-  return directions().resolve(scene, cards);
-}
-function checkStoredCamera(prompt, owner, cards, h3AddsPlannedMoves = false, wording) {
-  const rows2 = resolvedDirection(owner, cards).shots;
-  const setups = cards.map((card, i2) => microSetup(directions().cameraSetup(card, rows2[i2].camera), wording));
-  checkDraftCamera(prompt, setups, rows2.map((row2) => h3AddsPlannedMoves && !!row2.camera?.planned));
-}
-function microSetup(setup, wording) {
-  return wording && setup.amplitude === "micro" ? { ...setup, wording } : setup;
-}
-function checkDraftCamera(prompt, setups, suppliedByAdapter = []) {
-  const bound = bindDraftCamera(prompt, setups);
-  if (hasBoundCamera(prompt)) {
-    if (bound !== prompt) throw new Error("scene_camera_stale: save the prompt with the current shot camera directions before planning a new take.");
-    return;
-  }
-  if (!setups.some((shot2) => shot2.movement)) return;
-  const sameMovement = setups.every((shot2) => shot2.movement === setups[0].movement);
-  const sections = cameraPromptSections(prompt, setups.length, sameMovement);
-  for (const [i2, shot2] of setups.entries()) {
-    if (!shot2.movement || suppliedByAdapter[i2]) continue;
-    const movement = shot2.technique && directions().movement(shot2.technique) || shot2.movement;
-    const words2 = sections[i2];
-    const missing = heldMove.test(movement) ? !cameraPredicates(words2).some(holdsCamera) : cameraDrift(words2, movement) === "missing";
-    if (missing) throw new Error("scene_camera_missing: save the current camera direction for shot " + (i2 + 1) + " (" + shot2.shotId + ") before planning a new take.");
-  }
-}
-function framesSpeakingFace(card, speaker) {
-  const plan = object4(card.shot), camera = object4(object4(card.visual).camera), view = object4(camera.view);
-  const frame2 = directions().framing(card), composition = object4(plan.composition);
-  const views = load6("../../skills/storyboard/references/shot-view.js");
-  if (frame2.cutRole || plan.cutType === "insert" || frame2.viewpoint === "rear" || view.viewerId === speaker || view.subjectId && view.subjectId !== speaker || composition.subject && composition.subject !== speaker) return false;
-  if (!camera.view) {
-    if (!frame2.size && frame2.crop && !composition.subjectKind) return false;
-    if (frame2.viewpoint === "ots" && composition.subject !== speaker) return false;
-    const techniques = Array.isArray(plan.techniques) ? plan.techniques.map((item2) => object4(item2).id) : [];
-    if (camera.rear || camera.pov || techniques.includes("camera.rear") || techniques.includes("camera.pov")) return false;
-  }
-  if (frame2.viewpoint === "pov" && view.subjectId !== speaker) return false;
-  if (composition.subjectKind && composition.subjectKind !== "face") return false;
-  const noPerson = !composition.subjectKind && view.subjectId !== speaker && views.withoutPeople(card);
-  return views.subjectKind(camera.view, frame2.size, noPerson, frame2.cutRole) === "person";
-}
-function withSceneCamera(shot2, scenes, wording) {
-  const card = directions().withCameraDefaults([shot2], scenes)[0], camera = object4(object4(card.visual).camera);
-  const worded = wording && camera.amplitude === "micro" ? { ...card, visual: { ...object4(card.visual), camera: { ...camera, wording } } } : card;
-  return load6("../../skills/_shared/scene-acting.js").withThoughtClock(worded, scenes);
-}
-function attributeWords(key, row2, camera = {}) {
-  if (key === "soundPerspective") return row2.value === "near" ? "Sound perspective: close to the subject." : "Sound perspective: hear the whole room.";
-  if (key === "camera" && row2.route) return cameraMoveWords({ ...row2.route, movement: row2.value, wording: row2.wording }) + " " + sentence("Final composition: " + cameraLanding(row2.route));
-  if (key === "cameraPolicy") return sentence(row2.value);
-  if (key === "camera") return row2.id || row2.source === "shot" ? cameraMoveWords({ ...row2.source === "shot" ? camera : {}, speed: row2.speed, movement: row2.source === "shot" ? row2.value : directions().movement(row2.id) }) : row2.value;
-  return nonEnglishOutsideQuotes(row2.value) ? "" : sentence(directions().labels[key][1] + ": " + row2.value);
-}
-function commonCameraWords(rows2) {
-  return [rows2.cameraPolicy?.value, rows2.camera && attributeWords("camera", rows2.camera)].filter(Boolean).join(" ");
-}
-function sceneShotNotes(card, concise = false, productionOnly = false, untimed = false) {
-  const english2 = (s2) => s2 && !nonEnglishOutsideQuotes(s2) ? s2 : "";
-  const notes = directions().notes(card, (cue) => Boolean(english2(cue)), true, concise, true, productionOnly, untimed);
-  const actions4 = notes.actions.map(english2).filter(Boolean);
-  const states = card.moments;
-  const blocking = states?.[0]?.visible === notes.blocking ? "" : english2(notes.blocking);
-  const end = states?.at(-1)?.visible === notes.end ? "" : english2(notes.end);
-  return {
-    action: actions4.join(" ") || notes.fallback.map(english2).find(Boolean) || "",
-    sound: english2(notes.sound),
-    blocking,
-    end,
-    beats: [...notes.beats, ...notes.motion].map(english2).filter(Boolean)
-  };
-}
-function shotVisualParts(shot2, rows2, common10, end, framing, concise = false, localized = false, previousDepth = false) {
-  const dir = shotVisualDirection(shot2, concise, previousDepth), visual = object4(shot2.visual), camera = object4(visual.camera);
-  if (!localized && [dir.depthWords, dir.focusWords].some((words2) => words2 && nonEnglishOutsideQuotes(words2)))
-    throw new Error("video_prompt_language: " + shot2.id + " write optical targets in English for this video route.");
-  const expression2 = expressionWords(shot2);
-  const crop = text2(object4(camera.view).crop).replace(/[.\s]+$/, "");
-  const repeatsCrop = (value2) => !!crop && text2(value2).replace(/[.\s]+$/, "") === crop;
-  const rowKind = (key) => key === "camera" ? "camera" : ["shotLight", "attention"].includes(key) ? "design" : "space";
-  const parts = [
-    { kind: "framing", text: repeatsCrop(framing) ? "" : framing },
-    { kind: "framing", text: dir.framing },
-    ...dir.openingView.map((text8) => ({ kind: "view", text: text8 })),
-    ...previousDepth ? [{ kind: "focus", text: dir.focusWords }, { kind: "depth", text: dir.depthWords }] : [{ kind: "depth", text: dir.depthWords }, { kind: "focus", text: dir.focusWords }],
-    ...dir.accentWords.map((text8) => ({ kind: "accent", text: text8 })),
-    ...Object.entries(rows2).filter(([key, row2]) => key !== "soundPerspective" && !common10[key] && !(key === "continuityChange" && heldMove.test(text2(camera.movement)) && repeatsCrop(row2.value))).map(([key, row2]) => ({ kind: rowKind(key), text: attributeWords(key, row2, camera) })),
-    { kind: "settle", text: dir.settle && sentence("Closing frame: " + dir.settle) },
-    { kind: "expression", text: expression2 && sentence("Expressions: " + expression2) },
-    { kind: "end", text: end && sentence("End on " + end) }
-  ];
-  const seen = /* @__PURE__ */ new Set();
-  return parts.filter((part) => typeof part.text === "string" && Boolean(part.text) && (localized || !nonEnglishOutsideQuotes(part.text)) && !seen.has(part.text) && Boolean(seen.add(part.text)));
-}
-function shotVisualWords(shot2, rows2, common10, end, framing, concise = false) {
-  return shotVisualParts(shot2, rows2, common10, end, framing, concise).map((part) => part.text).join(" ");
-}
-function compileVideoPrompt(shot2, source4, names = {}, options = {}) {
-  const plan = object4(shot2.shot), visual = object4(shot2.visual), frames2 = object4(visual.frames), camera = object4(visual.camera);
-  const msr = frames2.mode === "reference";
-  const { viewWords, picked, movement, settle: settle3, moveWords, rack, focusWords, sizeWords, angleWords, framing, depthWords, accentWords, openingView } = shotVisualDirection(shot2);
-  const lines = (Array.isArray(shot2.narration) ? shot2.narration : []).map(object4);
-  const mode = options.mode ?? (lines.some((line2) => line2.delivery === "on_screen" || line2.delivery === "off_screen") ? "native" : "voiceover");
-  const design2 = object4(plan.videoDesign);
-  const motion2 = object4(design2.motion);
-  const states = [...new Set((Array.isArray(motion2.beats) ? motion2.beats : []).map((beat3) => text2(object4(beat3).state)).filter(Boolean))];
-  const performance3 = planVideoPerformance(shot2, { ...options, mode });
-  const acting = load6("../../skills/_shared/scene-acting.js");
-  const beats = acting.performanceBeats(performance3.performance, mode, !msr && !options.bindDialogueSeparately);
-  const worn = expressionWords(shot2, names);
-  const called = (id8) => names[id8] && !nonEnglishOutsideQuotes(names[id8]) ? names[id8] : id8;
-  const seen = (Array.isArray(visual.bystanders) ? visual.bystanders : []).map(text2).filter(Boolean), extras = text2(visual.extras);
-  const plain = (value2) => text2(value2).replace(/[.\s]+$/, "").toLowerCase();
-  const actionInBeat = performance3.performance.some((event) => event.kind === "action" && plain(event.videoDirection || event.text) === plain(source4.action));
-  const attributes = options.sceneAttributes ?? resolvedDirection({}, [shot2]).shots[0];
-  const shared6 = Object.entries(attributes).filter(([key]) => !["camera", "soundPerspective", "continuityChange"].includes(key)).map(([key, row2]) => attributeWords(key, row2));
-  const listening = attributes.soundPerspective && attributeWords("soundPerspective", attributes.soundPerspective);
-  const parts = (step2) => [
-    ...shared6,
-    msr ? framing : "Start from the given first frame.",
-    msr ? depthWords : "",
-    moveWords,
-    settle3 ? sentence(`Closing frame: ${settle3}`) : "",
-    focusWords,
-    // A beat accent (speed ramp, impact shake) names the moment it fires on.
-    ...accentWords,
-    ...openingView,
-    actionInBeat ? "" : sentence(source4.action),
-    seen.length ? sentence(`The opening picture also shows ${seen.map(called).join(" and ")}, who ${seen.length > 1 ? "stay" : "stays"} in the frame and never speaks`) : "",
-    extras ? sentence(`Unnamed people in the frame: ${extras}`) : "",
-    ...step2 >= 1 ? [] : ["before", "after", "continuity"].map((key) => text2(design2[key]) ? sentence(`${key}: ${text2(design2[key])}`) : ""),
-    ...step2 >= 1 ? [] : states.filter((state3) => ![source4.action, design2.before, design2.after, design2.continuity].includes(state3)).map((state3) => sentence(`Visible state: ${state3}`)),
-    !lines.length && beats.length ? "Perform the planned action without invented speech or voiceover." : "",
-    ...step2 >= 2 ? acting.performanceBeats(performance3.performance, mode, !msr && !options.bindDialogueSeparately, { brief: true }) : beats,
-    // The model's default face is pleasant; the authored state has to be named and held (LTX guide: physical cues, state after the action).
-    worn && step2 < 3 ? sentence(`Expressions, held to the last frame unless the action changes them: ${worn}`) : "",
-    frames2.mode === "first_last" ? sentence(`End on the given last frame${source4.end ? ": " + source4.end : ""}`) : source4.end ? sentence(`End on ${source4.end}`) : "",
-    listening,
-    sentence(`Audio: ${source4.sound ? source4.sound + (/\b(music|soundtrack|score|bgm|melody|orchestral|song)\b/i.test(source4.sound) ? "" : ", no music") : "no music"}`),
-    acting.VIDEO_TEXT_POLICY
-  ].filter(Boolean);
-  const limit = options.maxCharacters, dropped = ["design notes and visible states", "acting fields of the beats", "expressions"];
-  let step = 0, prompt = parts(0).join(" ");
-  while (limit && prompt.length > limit && step < dropped.length) prompt = parts(++step).join(" ");
-  const fitWarnings = !limit || !step ? [] : [prompt.length > limit ? `prompt_over_limit: ${prompt.length} characters after leaving out the ${dropped.slice(0, step).join(", ")}; the adapter takes ${limit}. Shorten the action, end or sound in shot_prompt` : `prompt_fitted: left out the ${dropped.slice(0, step).join(", ")} to fit the adapter's ${limit} characters; the camera, action and lines are whole`];
-  for (const value2 of [source4.action, source4.end, source4.sound]) if (value2) checkVoiceoverDirection(value2, lines);
-  if (mode === "voiceover") checkVoiceoverDirection(prompt, lines, true);
-  const foreign = nonEnglishOutsideQuotes(prompt);
-  if (foreign && options.validateLanguage !== false) throw new Error(`video_prompt_language: "${foreign}" sits outside quotation marks; write action and direction in English`);
-  const bindings = [
-    { attribute: "render", value: object4(plan.render).mode, via: "adapter" },
-    { attribute: "size", value: plan.size, via: !sizeWords ? "unmapped" : msr ? "prompt" : "image", instruction: sizeWords },
-    { attribute: "angle", value: plan.angle, via: !angleWords ? "unmapped" : msr ? "prompt" : "image", instruction: angleWords },
-    { attribute: "arrangement", value: plan.arrangement, via: msr ? "prompt" : "image" },
-    { attribute: "cutRole", value: plan.cutRole, via: msr ? "prompt" : "image" },
-    { attribute: "optics", value: directions().opticsWords(camera) || void 0, via: "prompt" },
-    { attribute: "soundPerspective", value: attributes.soundPerspective?.value, via: "prompt", instruction: listening },
-    { attribute: "view", value: camera.view, via: "prompt", instruction: viewWords },
-    { attribute: "move", value: camera, via: movement ? "prompt" : "unmapped", instruction: moveWords },
-    { attribute: "focus", value: rack ? { id: rack.id, from: rack.from, to: rack.to, ...rack.on ? { on: rack.on } : {} } : void 0, via: "prompt", instruction: focusWords },
-    { attribute: "depth", value: plan.depth, via: msr ? "prompt" : "image", instruction: depthWords },
-    { attribute: "framePlan", value: frames2.mode, via: "adapter" },
-    ...picked.map((t2) => ({
-      attribute: "technique",
-      value: t2.id,
-      via: !t2.entry ? "unmapped" : t2.entry.category === "character" ? "image" : t2.entry.category === "timing" ? "guidance" : t2.entry.category === "framing" || t2.entry.fields.angle ? msr ? "prompt" : "image" : "prompt",
-      instruction: t2.entry?.instruction
-    })),
-    { attribute: "transition", value: shot2.transition, via: "assembly" },
-    ...beats.length ? [{ attribute: "performance", value: performance3, via: "prompt", instruction: beats.join("\n") }] : []
-  ];
-  return { prompt, performance: performance3, directionBindings: bindings.filter((b) => b.value !== void 0), warnings: [
-    ...performance3.warnings,
-    ...fitWarnings,
-    ...cameraDrift([source4.action, source4.end].filter(Boolean).join("\n"), movement) === "contradicted" ? ["camera_move_contradicted: shot_prompt action or end conflicts with the camera direction. Reconcile the action cue and landing with visual.camera."] : [],
-    // An unchosen move leaves the camera to the model; on mochi_bo 29 of 33 shots of one episode went out so.
-    ...movement || options.cameraUnset ? [] : ["camera_move_unset: no camera move is chosen, so the video model decides the camera \u2014 set shot_icons move (camera.static for a deliberate hold)"],
-    ...movement && cameraMoveUnknown(movement) ? [cameraMoveUnknownWarning(movement)] : [],
-    ...bindings.filter((b) => b.value !== void 0 && b.via === "unmapped" && b.attribute !== "move").map((b) => `No prompt mapping for ${b.attribute}: ${JSON.stringify(b.value)}`),
-    ...rack && !(rack.from && rack.to) ? ["the rack focus names no subjects \u2014 give focus.from and focus.to in shot_icons"] : []
-  ] };
-}
-function protectedCameraDraft(owner, card, residual, wording) {
-  const rows2 = resolvedDirection(owner, [card]).shots;
-  return bindDraftCamera(residual, [microSetup(directions().cameraSetup(card, rows2[0].camera), wording)]);
-}
-var load6, videoTextPolicy, object4, text2, sentence, heldMove, microMoves, cameraMoves, moveFamily, cameraNegated, holdsCamera, boundCameraLine, routeFillers, oppositeSides, directions;
-var init_video_prompt = __esm({
-  "src/video-prompt.ts"() {
-    "use strict";
-    init_prompt_language();
-    load6 = createRequire14(import.meta.url);
-    videoTextPolicy = (shownWords = false) => String(load6("../../skills/_shared/scene-acting.js")[shownWords ? "VIDEO_PROP_TEXT_POLICY" : "VIDEO_TEXT_POLICY"]);
-    object4 = (value2) => value2 && typeof value2 === "object" && !Array.isArray(value2) ? value2 : {};
-    text2 = (value2) => typeof value2 === "string" ? value2.trim() : "";
-    sentence = (value2) => {
-      const s2 = value2.trim(), capped2 = s2.charAt(0).toUpperCase() + s2.slice(1);
-      return !s2 ? "" : /[.!?]["'”’)]+$/.test(capped2) ? capped2 : capped2.replace(/[.!?]*$/, "") + ".";
-    };
-    heldMove = /^(?:static|fixed|locked(?:[- ]off)?)(?: (?:camera|frame|shot))?[.!]?$/i;
-    microMoves = {
-      "dolly in": ["pushes in", "toward", ""],
-      "dolly out": ["pulls back", "from", ""],
-      "truck parallel to the subject": ["trucks sideways", "alongside", ""],
-      handheld: ["moves handheld", "with", ", with only subtle breathing"]
-    };
-    cameraMoves = [
-      ["dolly zoom", /\bdolly[- ]zoom\b|\b(?:doll(?:y|ies|ying)|mov(?:e|es|ing)|track(?:s|ing)?) (?:in|out|forward|back)\w* while zooming\b|\bzoom(?:s|ing)? (?:in|out) while dollying\b/i],
-      ["aerial backward and upward", /\bdrone pullback\b|\b(?:pull(?:s|ing)? back|retreat\w*|backward\w*)\b[^.!?;]*\b(?:ris(?:e|es|ing)|climb\w*|upward\w*|ascend\w*)\b|\b(?:ris(?:e|es|ing)|climb\w*|ascend\w*)\b[^.!?;]*\b(?:pull(?:s|ing)? back|retreat\w*|backward\w*)\b/i],
-      ["aerial dive", /\b(?:drone|aerial|fpv) div(?:e|es|ing)\b|\b(?:dives?|diving|pitches? (?:straight )?down)\b/i],
-      ["tracking mounted on the projectile", /\b(?:weapon|projectile)[- ]cam\b|\b(?:rid(?:e|es|ing) on|mounted (?:on|to)) (?:the |a |an |its )?(?:(?:paper|wooden|metal|blunt|foam|toy) )?(?:projectile|arrow|spear|bullet|dart)\b/i],
-      ["handheld body-mounted facing the subject", /\bsnorricam\b|\bbody[- ]mounted\b|\b(?:mounted|rigged|fixed|strapped) (?:to|on) (?:the |her |his |their |its )?(?:torso|chest|body)\b/i],
-      ["handheld relay", /\brelay\b|\b(?:swing|pass|hand|switch)(?:s|es|ing)?\b[^.!?;]*\b(?:next (?:fighter|person|subject|runner)|handoff|hand-off|from .+ to)\b/i],
-      ["tracking through openings", /\bpass[- ]through\b|\b(?:fl(?:y|ies)|track\w*|pass(?:es)?|glid\w*|travels?|moves?) (?:straight )?through (?:(?:each|successive|multiple|a series of|the|an?|another) )?(?:(?:open|narrow|wide|first|second|stone|wooden) )?(?:opening|doorway|window|arch(?:way)?|gap)s?\b/i],
-      ["dolly out blast", /\bblast pushback\b|\b(?:recoil\w*|(?:blast\w*|knock\w*|jolt\w*) (?:the camera )?(?:back|away))\b/i],
-      ["dolly in past foreground", /\bpush(?:es|ing)?(?: in)? past\b|\b(?:doll(?:y|ies|ying)|glid\w*|mov\w*) (?:in |forward )?past\b/i],
-      ["zoom in crash", /\b(?:crash|snap|whip)[- ]zoom\w*\b|\bzoom\w* in (?:sharply|rapidly|abruptly|in a snap)\b/i],
-      ["whip pan", /\b(?:whip|swish)[- ]pan\w*\b/i],
-      ["arc shot", /\b(?:arc(?:s|ing)?|orbit\w*|circl(?:e|es|ing))\b/i],
-      ["truck parallel to the subject", /\b(?:truck\w*|track\w*|follow\w*|glid\w*|mov(?:e|es|ing)|travels?|slides?)\b[^.!?;]{0,65}?\b(?:sideways|alongside|parallel|laterally|abreast|beside)\b|\b(?:track\w*|truck\w*|slides?|moves?) (?:to the )?(?:left|right)\b/i],
-      ["tracking backward in front of the subject", /\breverse[- ]tracking\b|\b(?:track\w* (?:backward\w*|back)|retreat\w* (?:ahead|in front)|back\w* (?:ahead|in front))\b/i],
-      ["tracking from behind", /\brear[- ]tracking\b|\b(?:follow\w*|track\w*|trail\w*)\b[^.!?;]{0,55}?\bbehind\b|\btrails? (?:her|him|them|the)\b/i],
-      ["zoom in", /\bzoom(?:s|ing)? (?:slowly )?in\b|\bnarrow\w* the (?:field of view|focal angle)\b/i],
-      ["zoom out", /\bzoom(?:s|ing)? out\b|\bwiden\w* the (?:field of view|focal angle)\b/i],
-      ["dolly in", /\b(?:doll(?:y|ies|ying)|push(?:es|ing)?) in\b|\b(?:mov(?:e|es|ing)|glid\w*|track\w*|travel\w*) (?:closer|forward\w*|toward\w*)\b|\bapproach(?:es|ing)?\b/i],
-      ["dolly out", /\b(?:doll(?:y|ies|ying)|pull(?:s|ing)?) (?:back|out|away)\b|\b(?:mov(?:e|es|ing)|glid\w*|travel\w*) (?:back\w*|away)\b|\bretreat(?:s|ing)?\b/i],
-      ["pan left", /\bpan(?:s|ning)? (?:to the )?left\b/i],
-      ["pan right", /\bpan(?:s|ning)? (?:to the )?right\b/i],
-      ["tilt up", /\btilt(?:s|ing)? up(?:ward[s]?)?\b/i],
-      ["tilt down", /\btilt(?:s|ing)? down(?:ward[s]?)?\b/i],
-      ["crane up", /\bcrane(?:s)? (?:up\w*|above)\b|\b(?:rises?|ascend\w*|climb\w*)\b/i],
-      ["crane down", /\bcrane(?:s)? down\w*\b|\b(?:descend\w*|lowers?)\b/i],
-      ["handheld", /\bhand[- ]?held\b|\boperated sway\b/i],
-      ["tracking", /\b(?:track(?:s|ing)?|truck(?:s|ing)?|follow(?:s|ing)?)\b/i],
-      ["pan", /\bpan(?:s|ning)?\b/i],
-      ["tilt", /\btilt(?:s|ing)?\b/i]
-    ];
-    moveFamily = (words2) => cameraMoves.find(([, evidence2]) => evidence2.test(words2))?.[0];
-    cameraNegated = /^(?:camera[: ]+)?(?:never|do(?:es)? not|doesn't|don't|must not)\b/i;
-    holdsCamera = (s2) => !/\bzoom/i.test(s2) && /^(?:static|locked(?:[- ]off)?|fixed) (?:camera|frame|shot)\b|^(?:lock off|hold (?:the |a )?(?:static |fixed |locked )frame)\b|\bcamera[: ]+(?:(?:is|stays?|remains?) |holds? (?:a |the )?)?(?:steady|still|static|fixed|locked|put)\b|\bcamera (?:does not|doesn't|never) moves?\b/i.test(s2);
-    boundCameraLine = /^[ \t]*\[Storyboard camera\] [^\r\n]* \[\/Storyboard camera\][ \t]*\r?$/m;
-    routeFillers = new Set("the a an this that his her its their our and or all between both each same one camera subject left right forward backward alongside beside parallel slowly fast steady close low high angle frame final opening end position height level point side screen keeping once until stop stopping visible at eye named then steadily foreground background out of view".split(" "));
-    oppositeSides = {
-      left: "right",
-      right: "left",
-      in: "out",
-      out: "in",
-      east: "west",
-      west: "east",
-      north: "south",
-      south: "north",
-      front: "rear",
-      rear: "front",
-      inner: "outer",
-      outer: "inner",
-      inside: "outside",
-      outside: "inside",
-      up: "down",
-      down: "up",
-      forward: "backward",
-      backward: "forward"
-    };
-    directions = () => load6("../../skills/storyboard/references/scene-direction.js");
+    load6 = createRequire15(import.meta.url);
   }
 });
 
 // src/asset-coverage.ts
-import { createRequire as createRequire15 } from "node:module";
+import { createRequire as createRequire16 } from "node:module";
 import { existsSync as existsSync29, readFileSync as readFileSync37 } from "node:fs";
 import path26 from "node:path";
 function currentPropPicture(board, card, row2) {
@@ -105489,7 +105547,7 @@ function assetCoverage(board, dir, shotIds, decoded) {
   return { reports, evidence: evidence2 };
 }
 function requireAssets(board, dir, ids2) {
-  const locations = createRequire15(import.meta.url)("../../skills/storyboard/references/location-assets.js");
+  const locations = createRequire16(import.meta.url)("../../skills/storyboard/references/location-assets.js");
   locations.requireSites(board, dir, ids2);
   const { reports, evidence: evidence2 } = assetCoverage(board, dir, ids2);
   const gaps = reports.filter((r5) => r5.issues.length);
@@ -105503,7 +105561,7 @@ var init_asset_coverage = __esm({
     init_asset_research();
     init_routing_files();
     init_image_media();
-    continuity = () => createRequire15(import.meta.url)("../../skills/storyboard/references/prop-continuity.js");
+    continuity = () => createRequire16(import.meta.url)("../../skills/storyboard/references/prop-continuity.js");
     strings = (items) => items.filter((s2) => typeof s2 === "string" && !!s2.trim());
     separate = (values) => [...new Set(values)];
   }
@@ -105727,7 +105785,7 @@ import {
   rmSync as rmSync21,
   statSync as statSync24
 } from "node:fs";
-import { createRequire as createRequire16 } from "node:module";
+import { createRequire as createRequire17 } from "node:module";
 import path28 from "node:path";
 function sha256File4(file3) {
   return createHash28("sha256").update(readFileSync39(file3)).digest("hex");
@@ -108023,7 +108081,7 @@ var init_character_proportion = __esm({
     init_outfit_frames();
     init_routing_files();
     init_scenes_vm();
-    load7 = createRequire16(import.meta.url);
+    load7 = createRequire17(import.meta.url);
     FFMPEG = () => process.env.FFMPEG || "ffmpeg";
     PROPORTION_MANIFEST_FILE = "proportion-references.json";
     PROPORTION_REVIEWS_DIR = ".work/proportion-reviews";
@@ -108325,7 +108383,7 @@ var init_character_proportion = __esm({
 });
 
 // src/shot-image-direction.ts
-import { createRequire as createRequire17 } from "node:module";
+import { createRequire as createRequire18 } from "node:module";
 function openingMark(card) {
   return card.visual?.guideFrames?.find((g) => g.triggers?.includes("opening") || g.cameraAnchor === "start");
 }
@@ -108436,7 +108494,7 @@ var init_shot_image_direction = __esm({
     "use strict";
     init_zod();
     init_prompt_language();
-    load8 = createRequire17(import.meta.url);
+    load8 = createRequire18(import.meta.url);
     visible = external_exports.string().trim().min(1).refine((s2) => !nonEnglishOutsideQuotes(s2), "Write visible cues in English.");
     imageDirectionSchema = external_exports.object({
       evidence: visible.optional().describe("The detail the viewer should notice now, in English. Leave later discoveries out."),
@@ -108449,7 +108507,7 @@ var init_shot_image_direction = __esm({
 
 // src/directing-context.ts
 import { readFileSync as readFileSync40, realpathSync as realpathSync13, statSync as statSync25 } from "node:fs";
-import { createRequire as createRequire18 } from "node:module";
+import { createRequire as createRequire19 } from "node:module";
 import { join as join17 } from "node:path";
 function episodeVideoType(storyboardDir) {
   if (!storyboardDir) return;
@@ -108748,7 +108806,7 @@ var init_directing_context = __esm({
     init_frame_evidence();
     init_shot_size();
     init_viewer_intent();
-    load9 = createRequire18(import.meta.url);
+    load9 = createRequire19(import.meta.url);
     CYCLE_STEPS = ["goal", "attempt", "discovery", "judgment", "choice", "consequence"];
     CYCLE_TURN_STEPS = /* @__PURE__ */ new Set(["discovery", "judgment", "choice", "consequence"]);
     VALID_SCALES = /* @__PURE__ */ new Set(["els", "ls", "ws", "fs", "mfs", "ms", "mcu", "cu", "choker", "ecu"]);
@@ -109307,7 +109365,7 @@ var init_directing_resolver = __esm({
 import { createHash as createHash29 } from "node:crypto";
 import { closeSync as closeSync5, openSync as openSync5, readFileSync as readFileSync41, readSync as readSync2, realpathSync as realpathSync14, statSync as statSync26 } from "node:fs";
 import { join as join18, sep } from "node:path";
-import * as nodeModule4 from "node:module";
+import * as nodeModule5 from "node:module";
 function selectedSourceMatches(directory5, card, expected) {
   try {
     const root = realpathSync14(directory5);
@@ -109712,7 +109770,7 @@ function requiredFrameIssue(board, scene, card) {
   return guide.findings.find((f3) => f3.code === "moment_coverage_conflict" && f3.level === "bad");
 }
 function checkShotRun(board, sceneNo, shotId, timings, historicalFlow = false) {
-  const load36 = nodeModule4.createRequire(import.meta.url);
+  const load36 = nodeModule5.createRequire(import.meta.url);
   load36("../../skills/storyboard/references/shot-video.js").assertVersion(board);
   if (!shotComposition().composed(board)) return;
   const scene = board.STRUCTURE?.scenes.find((s2) => s2.no === sceneNo);
@@ -109960,7 +110018,7 @@ var init_shot_composition = __esm({
     init_video_prompt();
     init_scene_prompt();
     init_msr_opening();
-    reference = nodeModule4.createRequire(import.meta.url);
+    reference = nodeModule5.createRequire(import.meta.url);
     shotComposition = () => reference("../../skills/storyboard/references/shot-moments.js");
     id4 = external_exports.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,95}$/);
     momentIdsSchema = external_exports.array(id4).length(1);
@@ -110050,7 +110108,7 @@ var init_shot_composition = __esm({
 import { createHash as createHash30 } from "node:crypto";
 import { existsSync as existsSync32, readdirSync as readdirSync3 } from "node:fs";
 import { resolve as resolve9 } from "node:path";
-import { createRequire as createRequire20 } from "node:module";
+import { createRequire as createRequire21 } from "node:module";
 function bystandersOf(shot2) {
   const listed = shot2.visual?.bystanders;
   return (Array.isArray(listed) ? listed : []).filter((id8) => typeof id8 === "string" && !!id8);
@@ -110275,7 +110333,7 @@ var init_shot_image_basis = __esm({
     init_routing_files();
     init_shot_composition();
     init_video_prompt();
-    load10 = createRequire20(import.meta.url);
+    load10 = createRequire21(import.meta.url);
     productionEvents = (events2) => load10("../../skills/_shared/scene-acting.js").productionPerformance(events2);
   }
 });
@@ -110374,7 +110432,7 @@ var init_background_action = __esm({
 // src/scene-camera-review.ts
 import { createHash as createHash31, randomUUID as randomUUID14 } from "node:crypto";
 import { closeSync as closeSync6, constants as constants8, fstatSync, lstatSync as lstatSync2, mkdirSync as mkdirSync12, openSync as openSync6, readFileSync as readFileSync42, realpathSync as realpathSync15, rmSync as rmSync22, statSync as statSync27, writeFileSync as writeFileSync17 } from "node:fs";
-import { createRequire as createRequire21 } from "node:module";
+import { createRequire as createRequire22 } from "node:module";
 import { dirname as dirname8, join as join19, resolve as resolve10, sep as sep2 } from "node:path";
 function readBoundedBytes(file3, confineRoot) {
   if (confineRoot) {
@@ -111408,7 +111466,7 @@ var init_scene_camera_review = __esm({
     init_shot_composition();
     init_scene_prompt();
     init_video_prompt();
-    load11 = createRequire21(import.meta.url);
+    load11 = createRequire22(import.meta.url);
     text3 = external_exports.string().trim().min(1);
     conflictResolution = external_exports.object({
       code: text3.describe("Exact conflict code from packet.unresolvedConflicts on this shot."),
@@ -111480,7 +111538,7 @@ var init_scene_camera_review = __esm({
 });
 
 // src/video-registry.ts
-import { createRequire as createRequire22 } from "node:module";
+import { createRequire as createRequire23 } from "node:module";
 function requiredCharacters(shot2) {
   return load12("../../skills/_shared/scene-cast.js").requiredCharacters(shot2);
 }
@@ -111750,7 +111808,7 @@ var init_video_registry = __esm({
     init_scene_prompt_profile();
     init_heygen_video();
     init_adapter_parameters();
-    load12 = createRequire22(import.meta.url);
+    load12 = createRequire23(import.meta.url);
     guided = (slots, people) => ({ start: "guide", slots, ...people ? { people } : {} });
     OPENING_ONLY = { "*": { start: "first_frame", slots: 0 } };
     seedanceSlots = Object.entries(SEEDANCE_MODEL_SPECS).map(([model3, spec]) => [model3, spec.referenceImages[1]]);
@@ -111938,7 +111996,7 @@ var init_video_registry = __esm({
 import path29 from "node:path";
 import { createHash as createHash32 } from "node:crypto";
 import { existsSync as existsSync33, realpathSync as realpathSync16, readFileSync as readFileSync43 } from "node:fs";
-import { createRequire as createRequire23 } from "node:module";
+import { createRequire as createRequire24 } from "node:module";
 import { fileURLToPath as fileURLToPath5 } from "node:url";
 function nearestRatio(width, height) {
   const ratios4 = ["21:9", "16:9", "4:3", "1:1", "3:4", "9:16"];
@@ -112354,7 +112412,7 @@ var init_video_image_inputs = __esm({
     init_astra_video_client();
     init_video_duration();
     init_video_registry();
-    load13 = createRequire23(import.meta.url);
+    load13 = createRequire24(import.meta.url);
     imageRouting = () => load13(fileURLToPath5(new URL("../../skills/storyboard/references/render-routing.js", import.meta.url)));
     characterPanels = () => load13(fileURLToPath5(new URL("../../skills/channel/references/character-panels.js", import.meta.url)));
     PANEL_VIEWS = { face: "face", front: "headless front body", back: "headless back body" };
@@ -112366,7 +112424,7 @@ import { createHash as createHash33 } from "node:crypto";
 import { existsSync as existsSync34, readFileSync as readFileSync44, realpathSync as realpathSync17 } from "node:fs";
 import { execFileSync as execFileSync26 } from "node:child_process";
 import path30 from "node:path";
-import { createRequire as createRequire24 } from "node:module";
+import { createRequire as createRequire25 } from "node:module";
 function voiceDescription(character) {
   const tts = object5(character.tts), speech = object5(object5(character.character).speech);
   const confirmed = (key) => {
@@ -112656,18 +112714,25 @@ function prepareVideoVoice(tool2, input2, context3) {
   }
   const turnScript = () => {
     const img = (n) => referenceLabel(tool2, "image", n, args.model), aud = (n) => referenceLabel(tool2, "audio", n, args.model);
-    const quoted = [...String(args.prompt).matchAll(/"([^"]*)"|“([^”]*)”|「([^」]*)」/g)].map((match2) => match2[1] ?? match2[2] ?? match2[3]);
+    const body = String(args.prompt);
+    const quotes = [...body.matchAll(/"([^"]*)"|“([^”]*)”|「([^」]*)」/g)];
+    const quoted = quotes.map((match2) => match2[1] ?? match2[2] ?? match2[3]);
     if (tool2 === "seedance_reference") {
       const authored = nativeLines.map((line2) => text4(line2.tts));
-      const embedded = quoted.filter((words2) => authored.includes(words2));
-      if (embedded.length === authored.length && embedded.every((words2, i2) => words2 === authored[i2])) return;
+      const embedded = quotes.filter((_, i2) => authored.includes(quoted[i2]));
+      if (embedded.length === authored.length && embedded.every((match2, i2) => match2[0].slice(1, -1) === authored[i2])) {
+        let start = 0;
+        for (const [i2, match2] of embedded.entries()) {
+          const cue = text4(object5(nativeLines[i2].acting).direction);
+          if (cue) checkInlineDelivery(body.slice(start, match2.index), cue, i2 + 1);
+          start = match2.index + match2[0].length;
+        }
+        return;
+      }
     }
     if (nativeLines.some((line2) => quoted.some((words2) => words2.includes(text4(line2.tts)))))
       throw new Error("video_dialogue_embedded: keep authored dialogue in shot_dialogue, not args.prompt/action/sound; video_plan compiles every turn with its speaker binding in order");
     const bySpeaker = new Map(speakers.map((speaker) => [speaker.speaker, speaker]));
-    const owners = object5(context3.board.STRUCTURE).scenes;
-    const owner = Array.isArray(owners) && owners.find((scene) => scene.no === context3.shot.scene);
-    const legacyScene = !context3.timed && !owner?.directionDefaults;
     const h3 = tool2 === "fasth3_omni_reference";
     const storyLanguage = text4(object5(context3.board.STORY).language);
     const languages = h3 ? new Intl.DisplayNames(["en"], { type: "language" }) : void 0;
@@ -112685,34 +112750,27 @@ function prepareVideoVoice(tool2, input2, context3) {
         const binding2 = [image2 && img(image2), audio && aud(audio), line2.delivery === "off_screen" && "off screen", direction2].filter(Boolean).join(", ");
         return `<Subject ${subject2}> (${label3}${binding2 ? ", " + binding2 : ""}) (S${subject2}) says <d>${languageName ? "[" + languageName + "] " : ""}${words2}</d>`;
       }
-      if (museVoice) {
+      const cue = direction2 ? direction2 + " " : "";
+      if (museVoice || wanVoice) {
         if (line2.delivery !== "on_screen") {
           const delivery2 = line2.delivery === "off_screen" ? "off screen" : "in voiceover";
-          return `${label3} speaks ${delivery2}${audio ? ` with the voice of ${aud(audio)}` : ""} and says, "${text4(line2.tts)}". Keep visible mouths closed during this line.`;
+          return `${cue}${label3} speaks ${delivery2}${audio ? ` with the voice of ${aud(audio)}` : ""} and says, "${text4(line2.tts)}". Keep visible mouths closed during this line.`;
         }
         const subject2 = image2 ? `${label3} from ${img(image2)}` : label3;
-        return `${subject2} speaks${audio ? ` with the voice of ${aud(audio)}` : ""} and says, "${text4(line2.tts)}"`;
-      }
-      if (wanVoice) {
-        if (line2.delivery !== "on_screen") {
-          const delivery2 = line2.delivery === "off_screen" ? "off screen" : "in voiceover";
-          return `${label3} speaks ${delivery2}${audio ? ` with the voice of ${aud(audio)}` : ""} and says, "${text4(line2.tts)}". Keep visible mouths closed during this line.`;
-        }
-        const subject2 = image2 ? `${label3} from ${img(image2)}` : label3;
-        return `${subject2} speaks${audio ? ` with the voice of ${aud(audio)}` : ""} and says, "${text4(line2.tts)}"`;
+        return `${cue}${subject2} speaks${audio ? ` with the voice of ${aud(audio)}` : ""} and says, "${text4(line2.tts)}"`;
       }
       if (klingVoice) {
         const tag = speaker?.elementIndex ? `@Element${speaker.elementIndex}` : speaker?.voiceIndex ? `@Voice${speaker.voiceIndex}` : label3;
         if (line2.delivery !== "on_screen") {
           const delivery2 = line2.delivery === "off_screen" ? "off screen" : "in voiceover";
-          return `${label3} speaks ${delivery2} with ${tag} and says, "${text4(line2.tts)}". Keep visible mouths closed during this line.`;
+          return `${cue}${label3} speaks ${delivery2} with ${tag} and says, "${text4(line2.tts)}". Keep visible mouths closed during this line.`;
         }
-        return `${label3} (${tag}) speaks and says, "${text4(line2.tts)}"`;
+        return `${cue}${label3} (${tag}) speaks and says, "${text4(line2.tts)}"`;
       }
       if (context3.sceneDirection) {
-        const owner2 = context3.sceneDirection.openingPositions.find((p) => p.character === id8);
-        const imageSlot = image2 ?? owner2?.images[0];
-        const deliveryCue = context3.briefDelivery ? "" : sceneVoiceDirection(object5(line2.acting), text4(line2.tts), legacyScene);
+        const owner = context3.sceneDirection.openingPositions.find((p) => p.character === id8);
+        const imageSlot = image2 ?? owner?.images[0];
+        const deliveryCue = context3.briefDelivery ? direction2 : sceneVoiceDirection(object5(line2.acting), text4(line2.tts));
         const binding2 = [imageSlot && img(imageSlot), audio && aud(audio), line2.delivery === "off_screen" && "off screen"].filter(Boolean).join(", ");
         return `${deliveryCue ? deliveryCue + " " : ""}${id8}${binding2 ? " (" + binding2 + ")" : ""}: "${text4(line2.tts)}"`;
       }
@@ -112827,6 +112885,7 @@ var init_video_voice = __esm({
     init_video_registry();
     init_kling_video();
     init_prompt_language();
+    init_scene_prompt();
     init_video_prompt();
     init_zod();
     speakerBindingSchema = external_exports.object({
@@ -112834,7 +112893,7 @@ var init_video_voice = __esm({
       screenPosition: external_exports.enum(["left", "center", "right"]),
       description: external_exports.string().trim().min(1)
     }).strict();
-    load14 = createRequire24(import.meta.url);
+    load14 = createRequire25(import.meta.url);
     object5 = (value2) => value2 && typeof value2 === "object" && !Array.isArray(value2) ? value2 : {};
     text4 = (value2) => typeof value2 === "string" ? value2.trim() : "";
     stable2 = (value2) => Array.isArray(value2) ? value2.map(stable2) : value2 && typeof value2 === "object" ? Object.fromEntries(Object.entries(value2).sort(([a], [b]) => a.localeCompare(b)).map(([key, v]) => [key, stable2(v)])) : value2;
@@ -112847,7 +112906,7 @@ var init_video_voice = __esm({
 import path31 from "node:path";
 import { execFileSync as execFileSync27 } from "node:child_process";
 import { existsSync as existsSync35, realpathSync as realpathSync18, statSync as statSync28 } from "node:fs";
-import { createRequire as createRequire25 } from "node:module";
+import { createRequire as createRequire26 } from "node:module";
 function cuboidDirection(label3) {
   return "Use " + label3 + " only for trajectories, contact timing, weight transfer and camera movement. Use the production images for appearance and setting from the first frame through the last. Never show blocks, mannequins or a change of visual style. Keep the scripted dialogue.";
 }
@@ -113135,12 +113194,10 @@ function fitSceneTimeline(timeline, members, scene, coverage, concise, step) {
       ...notes.beats.map(keep2)
     ].filter(Boolean).join(" ");
     const { blocking: _blocking, sound, closingState, ...rest } = shot2;
-    const dialogue = step >= 3 ? shot2.dialogue?.map(({ direction: _direction, ...line2 }) => line2) : shot2.dialogue;
     return {
       ...rest,
       framing: framing || shot2.framing,
       action: action2,
-      ...dialogue ? { dialogue } : {},
       ...blocking ? { blocking } : {},
       ...step < 5 && sound ? { sound } : {},
       ...closingState ? { closingState } : {}
@@ -113514,13 +113571,13 @@ var init_scene_video = __esm({
     init_wan_video();
     init_kling_video();
     init_video_voice();
-    load15 = createRequire25(import.meta.url);
+    load15 = createRequire26(import.meta.url);
     temporal = (image2) => ["start", "keyframe", "end"].includes(image2.role) && !image2.reference;
     english = (value2) => value2 && !nonEnglishOutsideQuotes(value2) ? value2 : "";
     SCENE_FIT_STEPS = [
       "repeated sentences and the long panel sentence",
       "lighting and attention notes",
-      "vocal directions and delivery labels",
+      "extra vocal details and delivery labels",
       "shot expressions",
       "per-shot sound"
     ];
@@ -113616,7 +113673,7 @@ import { execFileSync as execFileSync28 } from "node:child_process";
 import { createHash as createHash34, randomUUID as randomUUID15 } from "node:crypto";
 import { existsSync as existsSync36, mkdirSync as mkdirSync13, realpathSync as realpathSync19, readFileSync as readFileSync45, renameSync as renameSync7, rmSync as rmSync23 } from "node:fs";
 import path32 from "node:path";
-import { createRequire as createRequire26 } from "node:module";
+import { createRequire as createRequire27 } from "node:module";
 function scenePayoff(board, shotIds) {
   const story = board.STORY;
   const ref2 = story?.payoff, reveal = story?.reveal;
@@ -114460,7 +114517,7 @@ function composeH3Scene(episode, board, cards, direction2, backgroundMusic, opti
     ...line2,
     voiceLabel: "{" + line2.speaker + ".voice}",
     actingCue: stored ? withoutShotClocks(sceneTurnDirection(line2.acting, line2.tts), [...spoken]).trim() : void 0
-  })) : lines;
+  })) : lines.map((line2) => ({ ...line2, inlineCue: stored ? withoutShotClocks(sceneVoiceDirection(line2.acting, line2.tts)).trim() : void 0 }));
   const approvals = [continuous ? composedPrompt : prompt];
   if (continuous && keptRules.length) approvals.push(withoutShotClocks(compose([...sceneRules, ...withheldRules]), [...spoken]));
   let refusal;
@@ -114560,7 +114617,7 @@ var init_h3_scene = __esm({
     init_scene_prompt();
     init_video_voice();
     init_video_prompt();
-    load16 = createRequire26(import.meta.url);
+    load16 = createRequire27(import.meta.url);
     cameraHold = "Hold the camera fixed for this setup.";
   }
 });
@@ -114995,7 +115052,7 @@ var init_seedance_bindings = __esm({
 import { execFileSync as execFileSync29 } from "node:child_process";
 import { createHash as createHash37 } from "node:crypto";
 import fs22 from "node:fs";
-import { createRequire as createRequire27 } from "node:module";
+import { createRequire as createRequire28 } from "node:module";
 import path35 from "node:path";
 function microDollyMove(board, card) {
   const route2 = directions2().plannedCamera(board.STRUCTURE?.scenes?.find((scene) => scene.no === card.scene), card)?.route;
@@ -115117,7 +115174,7 @@ var init_camera_guide = __esm({
   "src/camera-guide.ts"() {
     "use strict";
     init_image_media();
-    load17 = createRequire27(import.meta.url);
+    load17 = createRequire28(import.meta.url);
     directions2 = () => load17("../../skills/storyboard/references/scene-direction.js");
     contract = () => load17("../../skills/storyboard/references/structure-contract.js");
   }
@@ -115257,7 +115314,7 @@ var init_fasth3_lifecycle = __esm({
 });
 
 // src/higgsfield-scene.ts
-import { createRequire as createRequire28 } from "node:module";
+import { createRequire as createRequire29 } from "node:module";
 import { realpathSync as realpathSync20 } from "node:fs";
 import path37 from "node:path";
 function unsupportedPin(shot2, role3, frame2) {
@@ -115504,6 +115561,7 @@ function composeHiggsfieldScene(episode, board, cards, direction2, options) {
         speaker: t2.speaker,
         tts: t2.text,
         delivery: t2.delivery,
+        inlineCue: t2.direction,
         shotNumber: cards.length > 1 ? i2 + 1 : void 0
       }))),
       promptCast,
@@ -115552,7 +115610,7 @@ var init_higgsfield_scene = __esm({
     init_video_registry();
     init_video_voice();
     init_higgsfield_contract();
-    load18 = createRequire28(import.meta.url);
+    load18 = createRequire29(import.meta.url);
   }
 });
 
@@ -115850,7 +115908,7 @@ var init_video_lifecycle = __esm({
 // src/flow-inputs.ts
 import { createHash as createHash39 } from "node:crypto";
 import { closeSync as closeSync8, constants as constants10, fstatSync as fstatSync2, openSync as openSync8, readFileSync as readFileSync50, readdirSync as readdirSync4, realpathSync as realpathSync21 } from "node:fs";
-import { createRequire as createRequire29 } from "node:module";
+import { createRequire as createRequire30 } from "node:module";
 import { basename as basename15, dirname as dirname9, join as join20, relative, resolve as resolve11, sep as sep3 } from "node:path";
 import { isDeepStrictEqual as isDeepStrictEqual2 } from "node:util";
 function localSources(episode) {
@@ -116379,7 +116437,7 @@ var init_flow_inputs = __esm({
     init_asset_coverage();
     init_character_proportion();
     init_shot_image_basis();
-    load19 = createRequire29(import.meta.url);
+    load19 = createRequire30(import.meta.url);
     object6 = (value2) => value2 && typeof value2 === "object" && !Array.isArray(value2) ? value2 : {};
     list = (value2) => Array.isArray(value2) ? value2 : [];
     word2 = (value2) => typeof value2 === "string" ? value2.trim() : "";
@@ -116393,7 +116451,7 @@ var init_flow_inputs = __esm({
 });
 
 // src/action-rehearsal.ts
-import { createRequire as createRequire30 } from "node:module";
+import { createRequire as createRequire31 } from "node:module";
 function technique(engine2, model3, op) {
   const image2 = op === "image";
   switch (engine2) {
@@ -116631,7 +116689,7 @@ var init_action_rehearsal = __esm({
     ];
     isFlowEditorModel = (value2) => typeof value2 === "string" && FLOW_EDITOR_MODELS.includes(value2);
     isFlowVeoLiteModel = (model3) => model3 === FLOW_VEO_LITE_MODEL || model3 === FLOW_VEO_LITE_LP_MODEL;
-    load20 = createRequire30(import.meta.url);
+    load20 = createRequire31(import.meta.url);
     word3 = external_exports.string().trim().min(1).max(100);
     prose = external_exports.string().trim().min(1).max(480);
     kind = sceneVideoDirectionSchema.shape.actionKind.unwrap();
@@ -116698,7 +116756,7 @@ var init_action_rehearsal = __esm({
 import * as fs24 from "node:fs";
 import { execFileSync as execFileSync32 } from "node:child_process";
 import path39 from "node:path";
-import { createRequire as createRequire31 } from "node:module";
+import { createRequire as createRequire32 } from "node:module";
 import { fileURLToPath as fileURLToPath8 } from "node:url";
 import { createHash as createHash40, randomUUID as randomUUID16 } from "node:crypto";
 function sceneProductionPrompt(direction2, selection2, operation) {
@@ -117378,7 +117436,9 @@ function resolvePlanContext(input2, proposal) {
   const guided2 = saved.SCENES?.some((card) => context3.shotIds?.includes(card.id) && card.videoDirection?.actionGuides);
   if ((guided2 || context3.sceneDirection?.actionGuides) && (!shotComposition().composed(saved) || context3.shotIds?.length !== 1 || context3.selection.engine !== "astra-genai" || context3.selection.model !== "minimax-h3" || !context3.sceneDirection?.actionGuides))
     throw new Error("action_guides_scope: select one continuous gateway H3 shot or clear actionGuides before changing routes.");
-  requireDirection(saved, (saved.SCENES ?? []).filter((c) => c.scene === input2.sceneNo && (!context3.shotIds?.length || context3.shotIds.includes(c.id))));
+  const selected = (saved.SCENES ?? []).filter((c) => c.scene === input2.sceneNo && (!context3.shotIds?.length || context3.shotIds.includes(c.id)));
+  requireDirection(saved, selected);
+  requireActingDirections(selected);
   if (shotComposition().composed(context3.board)) {
     const board = context3.storedBoard;
     const timings = sceneVideoTiming(board, input2.episode);
@@ -118005,7 +118065,7 @@ function requiredPictureInputs(plan, context3) {
   const spoken = cards.flatMap((card) => orderedSpeech(card)).filter((line2) => line2.tts?.trim());
   const script = spoken.map((line2) => line2.tts);
   const authored = plan.args.model === "minimax-h3" && plan.promptTemplate ? plan.promptTemplate : String(plan.args.prompt ?? "");
-  if (continuous) for (const line2 of spoken) sceneVoiceDirection(line2.acting, line2.tts, false, true);
+  if (continuous) for (const line2 of spoken) sceneVoiceDirection(line2.acting, line2.tts, true);
   if (continuous) for (const prompt of /* @__PURE__ */ new Set([authored, plan.sceneRequest?.prompt])) {
     if (prompt === void 0) continue;
     if (plan.args.model === "minimax-h3" && script.length) {
@@ -119378,7 +119438,7 @@ function buildVideoPlan(input2, { context: context3, tool: tool2, sceneTool }, p
       if (!sceneCast.has(id8)) sceneCast.set(id8, names[id8] || id8);
     assertSceneDialogue(
       scenePromptTemplate(validationText(resolved.body), promptSlots, "", script).promptTemplate,
-      allDeliveriesNative ? lines : lines.filter((line2) => line2.delivery !== "voiceover"),
+      (allDeliveriesNative ? lines : lines.filter((line2) => line2.delivery !== "voiceover")).map((line2) => ({ ...line2, inlineCue: line2.acting?.direction?.trim() })),
       Array.from(sceneCast, ([speaker, name2]) => ({ speaker, name: name2 })),
       scenePromptTemplate(validationText(composed2), promptSlots, "", script).promptTemplate,
       ["reference_voice", "model_generated"].includes(voice.voiceContinuity?.strategy ?? ""),
@@ -121330,7 +121390,7 @@ var init_video_routing = __esm({
     init_image_media();
     init_flow_inputs();
     init_action_rehearsal();
-    load21 = createRequire31(import.meta.url);
+    load21 = createRequire32(import.meta.url);
     shared2 = fileURLToPath8(new URL("../../skills/_shared/video-selection.js", import.meta.url));
     modelSettings = fileURLToPath8(new URL("../../skills/_shared/model-settings.js", import.meta.url));
     structurePath = fileURLToPath8(new URL("../../skills/storyboard/references/structure-contract.js", import.meta.url));
@@ -121395,7 +121455,7 @@ var init_video_routing = __esm({
 // src/production-workflow.ts
 import * as fs25 from "node:fs";
 import path40 from "node:path";
-import * as nodeModule5 from "node:module";
+import * as nodeModule6 from "node:module";
 import { fileURLToPath as fileURLToPath9 } from "node:url";
 import { createHash as createHash41, randomUUID as randomUUID17 } from "node:crypto";
 function workflowEpisode(directory5) {
@@ -121916,6 +121976,7 @@ function manageWorkflow(raw) {
           if (undirected.length) throw new Error("shot_camera_required: state the camera work of " + undirected.join(", ") + " with shot_icons move before completing the storyboard. A held frame is camera.static with its reason.");
           if (!shots.length || gaps.length) throw new Error("story_outline_required: " + (gaps.join("; ") || "direct at least one shot"));
           requireDirection(board, shots);
+          requireActingDirections(shots);
           const continuity2 = shared3("../../skills/storyboard/references/scenario-continuity.js").readScenarioContinuity(dir, board);
           const { dialogue } = continuity2;
           if (continuity2.status === "unreadable") throw new Error("scenario_speech_unreadable: " + continuity2.findings.map((f3) => f3.what).join(" / "));
@@ -122016,7 +122077,7 @@ function manageWorkflow(raw) {
 function requireStoryOutline(episode, existing) {
   const file3 = path40.join(episode, "storyboard/scenes.js");
   if (!fs25.existsSync(file3)) return;
-  const load36 = nodeModule5.createRequire(import.meta.url);
+  const load36 = nodeModule6.createRequire(import.meta.url);
   const board = existing ?? boardSource2(episode).board;
   const hooks = load36(fileURLToPath9(new URL("../../skills/storyboard/references/opening-hook.js", import.meta.url)));
   const violations = hooks.checkBoardHook(board, path40.dirname(file3));
@@ -122038,6 +122099,7 @@ var init_production_workflow = __esm({
     "use strict";
     init_transition_review();
     init_viewer_intent();
+    init_video_prompt();
     init_zod();
     init_routing_files();
     init_video_routing();
@@ -122250,7 +122312,7 @@ var init_production_workflow = __esm({
     }).strict();
     digest4 = (file3) => createHash41("sha256").update(fs25.readFileSync(file3)).digest("hex");
     stateFile = (episode) => path40.join(episode, ".work/production-workflow.json");
-    load22 = nodeModule5.createRequire(import.meta.url);
+    load22 = nodeModule6.createRequire(import.meta.url);
     shared3 = (relative6) => load22(fileURLToPath9(new URL(relative6, import.meta.url)));
     cutChecks = () => shared3("../../skills/storyboard/references/cut-review.js");
     retakeFile = (episode, revision3) => path40.join(episode, ".work", "approved-shots", revision3 + ".json");
@@ -122360,7 +122422,7 @@ import { createHash as createHash42 } from "node:crypto";
 import * as fs26 from "node:fs";
 import path41 from "node:path";
 import os3 from "node:os";
-import { createRequire as createRequire33 } from "node:module";
+import { createRequire as createRequire34 } from "node:module";
 import { fileURLToPath as fileURLToPath10 } from "node:url";
 function gate(tool2) {
   const state3 = resolveToolGate(tool2, { jsonPatterns: disabledToolPatterns(), jsonFile: disabledToolsFile });
@@ -123124,7 +123186,7 @@ var init_image_routing = __esm({
     init_tool_gate();
     init_usage_ledger();
     init_astra_genai_image();
-    load23 = createRequire33(import.meta.url);
+    load23 = createRequire34(import.meta.url);
     selectionHelper = fileURLToPath10(new URL("../../skills/_shared/image-selection.js", import.meta.url));
     imageContext = (directory5, assetId) => load23(selectionHelper).readImageContext(directory5, assetId);
     idSchema2 = external_exports.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,119}$/);
@@ -123156,32 +123218,6 @@ var init_image_routing = __esm({
   }
 });
 
-// src/speech-acting.ts
-import * as nodeModule6 from "node:module";
-function compileActing(text8, acting, voice) {
-  const shared6 = nodeModule6.createRequire(import.meta.url)("../../skills/_shared/speech-contract.js");
-  return shared6.compileActing(text8, actingSchema.parse(acting || {}), voice);
-}
-var actingText, actingSchema;
-var init_speech_acting = __esm({
-  "src/speech-acting.ts"() {
-    "use strict";
-    init_zod();
-    actingText = external_exports.string().trim().min(1).max(1e3);
-    actingSchema = external_exports.object({
-      context: actingText.optional(),
-      intent: actingText.optional(),
-      emotion: actingText.optional(),
-      vocal: actingText.optional(),
-      visual: actingText.optional(),
-      leadInSeconds: external_exports.number().finite().min(0).max(5).optional(),
-      tailOutSeconds: external_exports.number().finite().min(0).max(5).optional(),
-      direction: external_exports.string().trim().min(1).max(500).regex(/^[^<>\[\]|\r\n]+$/, "Use plain delivery direction, without tag markup").optional(),
-      tags: external_exports.array(external_exports.string().trim().min(1).max(60).regex(/^[A-Za-z][A-Za-z ,'-]*$/, "Use bare English vocal tag names")).max(6).optional()
-    }).strict();
-  }
-});
-
 // src/storyboard.ts
 var storyboard_exports = {};
 __export(storyboard_exports, {
@@ -123196,6 +123232,7 @@ __export(storyboard_exports, {
   audienceDecisionSchema: () => audienceDecisionSchema,
   audienceEffectsSchema: () => audienceEffectsSchema,
   audienceEndForSchema: () => audienceEndForSchema,
+  bindAuthoredPrompt: () => bindAuthoredPrompt,
   bindScenePrompt: () => bindScenePrompt,
   boardCameraDirections: () => boardCameraDirections,
   cameraContract: () => cameraContract,
@@ -123644,6 +123681,10 @@ function promptHolder(before, after, sceneNo, part) {
   const previous = before.STRUCTURE?.scenes?.find((row2) => row2.no === sceneNo);
   const holder = part && part !== "A" ? scene.parts?.[part.charCodeAt(0) - 66] : scene;
   return { scene, cards, holder, prior: holder && "from" in holder ? previous?.parts?.find((p) => p.from === holder.from) : previous };
+}
+function bindAuthoredPrompt(scene, cards, plan, prompt) {
+  requireActingDirections(scene.parts?.length ? cards.filter((c) => plan.shots.some((s2) => s2.shotId === c.id)) : cards);
+  return bindScenePrompt(scene, cards, plan, prompt);
 }
 function bindScenePrompt(scene, cards, plan, prompt, legacyPace = false, localized = false, compilerFrame) {
   if (plan.issue) throw new Error(plan.issue);
@@ -125131,7 +125172,7 @@ function applyStoryboard(args, opts = {}) {
       if (!promptScenes.includes(plan.sceneNo)) continue;
       const { scene, cards, holder, prior: prior2 } = promptHolder(win, next, plan.sceneNo, plan.part);
       if (holder?.videoDirection?.prompt && holder.videoDirection.prompt !== prior2?.videoDirection?.prompt)
-        holder.videoDirection.prompt = bindScenePrompt(scene, cards, plan, holder.videoDirection.prompt);
+        holder.videoDirection.prompt = bindAuthoredPrompt(scene, cards, plan, holder.videoDirection.prompt);
     }
   }
   if (shotComposition().composed(next)) {
@@ -126492,11 +126533,10 @@ function writeShotDialogue(args) {
       if (used.has(lineId)) throw new Error(`shot_dialogue: line id ${lineId} is already used`);
       used.add(lineId);
       const updated = { ...previous, id: lineId, speaker: line2.speaker, delivery: delivery3, tts: line2.tts, sub: line2.sub };
-      if (line2.acting === null) delete updated.acting;
-      else if (line2.acting) updated.acting = line2.acting;
+      if (line2.acting !== void 0) updated.acting = line2.acting;
       else if (previous?.acting && (previous.speaker !== line2.speaker || previous.tts !== line2.tts || !!previous.delivery && previous.delivery !== delivery3 || (previous.voiceoverKind ?? null) !== (kind2 ?? null) || // A shot with its own performance rows keeps the listener there, so a stored line may carry none.
       line2.to !== void 0 && previous.to !== void 0 && previous.to !== line2.to))
-        notes.push({ level: "warn", where: lineId, what: "This line changed and kept its earlier acting. Send its acting again, or null to clear it." });
+        notes.push({ level: "warn", where: lineId, what: "This line changed and kept its earlier acting. Check that the delivery still fits the new line." });
       if (line2.to && !["self", "audience", "unidentified"].includes(line2.to)) {
         if (!known.ids.has(line2.to)) throw new Error("cast_unknown: listener " + line2.to + " is not in the episode cast");
         if (delivery3 === "voiceover") throw new Error("shot_dialogue: a voiceover cannot address an in-world listener");
@@ -126528,8 +126568,19 @@ function writeShotDialogue(args) {
     shots[index2] = { ...shots[index2], narration: next, ...performance3 !== void 0 ? { performance: performance3 } : {} };
     notes.push(...promptNotes(shots[index2]));
   }
-  const result2 = writeOutline(args.path, sha2564, win, st, shots);
   const written = new Set(args.shots.map((shot2) => shot2.id));
+  const issues = actingFindings(shots.filter((shot2) => shot2.id && written.has(shot2.id)));
+  const result2 = issues.length ? {
+    file: scenesPath(args.path),
+    written: false,
+    created: false,
+    approvalDropped: false,
+    shots: shots.length,
+    scenes: st.scenes.length,
+    sequences: st.sequences.length,
+    synced: 0,
+    findings: issues
+  } : writeOutline(args.path, sha2564, win, st, shots);
   const delivery2 = scenarioDelivery(result2.file, { ...win, SCENES: shots });
   const deliveryNotes = delivery2.open.filter((note) => written.has(note.shot));
   return {
@@ -128507,9 +128558,9 @@ function renderApply(r5) {
   if (r5.shotVideoRaise) lines.push(...renderShotVideoRaise(r5.shotVideoRaise));
   if (r5.lighting?.length) lines.push("Lighting source by shot:", ...r5.lighting.map((line2) => "  " + line2));
   if (r5.board?.length && !refused) lines.push('Board as written \u2014 counts, not targets (storyboard_read level "direction" lists every shot):', ...r5.board.map((line2) => "  " + line2));
-  if (r5.delivery) lines.push("Scenario delivery notes carried on the board: " + (r5.delivery.noted - r5.delivery.open) + " of " + r5.delivery.noted + ".");
+  if (r5.delivery && r5.written) lines.push("Scenario delivery notes carried on the board: " + (r5.delivery.noted - r5.delivery.open) + " of " + r5.delivery.noted + ".");
   if (r5.deliveryNotes?.length) lines.push(
-    "Delivery notes the scenario gives these lines and the board does not carry yet (information; set acting.direction in English):",
+    "Use these scenario notes for the English acting.direction on each line.",
     ...r5.deliveryNotes.map((n) => "  " + n.shot + " " + (n.line ?? "") + " \xB7 " + (n.speaker ?? "") + " \xB7 " + n.note)
   );
   const rest = refused ? r5.findings.filter((f3) => f3.level !== "bad") : r5.findings;
@@ -129484,7 +129535,7 @@ var init_storyboard = __esm({
           tts: nonEmpty2.describe("The spoken line, in the video's language"),
           sub: external_exports.string().optional().describe("The written notation when it differs from tts"),
           voiceoverKind: external_exports.literal("inner_thought").nullable().optional().describe("Private thought in this character\u2019s voice; null clears the designation"),
-          acting: actingSchema.nullable().optional().describe("How this line is spoken. Omit to keep it, null clears it, an object replaces it."),
+          acting: actingSchema.optional().describe("Give each line an English direction. Omit acting only to reuse a valid direction by line ID."),
           delivery: external_exports.enum(["voiceover", "on_screen", "off_screen"]).optional().describe("Default: on_screen for one of the shot's characters, voiceover for anyone else")
         }).strict()).describe("Every line of the shot in spoken order; [] makes it silent")
       }).strict()).min(1)
@@ -130687,7 +130738,7 @@ function isManagedMusicCall(tool2, args) {
   return Object.hasOwn(MUSIC_ADAPTERS, tool2) && !!args && typeof args === "object" && "musicContext" in args;
 }
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/zod/v4/core/core.js
+// node_modules/zod/v4/core/core.js
 var NEVER2 = Object.freeze({
   status: "aborted"
 });
@@ -130746,7 +130797,7 @@ function config2(newConfig) {
   return globalConfig;
 }
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/zod/v4/core/util.js
+// node_modules/zod/v4/core/util.js
 var util_exports = {};
 __export(util_exports, {
   BIGINT_FORMAT_RANGES: () => BIGINT_FORMAT_RANGES,
@@ -131267,7 +131318,7 @@ var Class = class {
   }
 };
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/zod/v4/core/errors.js
+// node_modules/zod/v4/core/errors.js
 var initializer = (inst, def) => {
   inst.name = "$ZodError";
   Object.defineProperty(inst, "_zod", {
@@ -131342,7 +131393,7 @@ function formatError(error2, _mapper) {
   return fieldErrors;
 }
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/zod/v4/core/parse.js
+// node_modules/zod/v4/core/parse.js
 var _parse = (_Err) => (schema2, value2, _ctx, _params) => {
   const ctx = _ctx ? Object.assign(_ctx, { async: false }) : { async: false };
   const result2 = schema2._zod.run({ value: value2, issues: [] }, ctx);
@@ -131392,7 +131443,7 @@ var _safeParseAsync = (_Err) => async (schema2, value2, _ctx) => {
 };
 var safeParseAsync = /* @__PURE__ */ _safeParseAsync($ZodRealError);
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/zod/v4/core/regexes.js
+// node_modules/zod/v4/core/regexes.js
 var cuid = /^[cC][^\s-]{8,}$/;
 var cuid2 = /^[0-9a-z]+$/;
 var ulid = /^[0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{26}$/;
@@ -131450,7 +131501,7 @@ var _null = /null/i;
 var lowercase = /^[^A-Z]*$/;
 var uppercase = /^[^a-z]*$/;
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/zod/v4/core/checks.js
+// node_modules/zod/v4/core/checks.js
 var $ZodCheck = /* @__PURE__ */ $constructor("$ZodCheck", (inst, def) => {
   var _a2;
   inst._zod ?? (inst._zod = {});
@@ -131835,7 +131886,7 @@ var $ZodCheckOverwrite = /* @__PURE__ */ $constructor("$ZodCheckOverwrite", (ins
   };
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/zod/v4/core/doc.js
+// node_modules/zod/v4/core/doc.js
 var Doc = class {
   constructor(args = []) {
     this.content = [];
@@ -131871,14 +131922,14 @@ var Doc = class {
   }
 };
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/zod/v4/core/versions.js
+// node_modules/zod/v4/core/versions.js
 var version = {
   major: 4,
   minor: 0,
   patch: 0
 };
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/zod/v4/core/schemas.js
+// node_modules/zod/v4/core/schemas.js
 var $ZodType = /* @__PURE__ */ $constructor("$ZodType", (inst, def) => {
   var _a2;
   inst ?? (inst = {});
@@ -133116,7 +133167,7 @@ function handleRefineResult(result2, payload, input2, inst) {
   }
 }
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/zod/v4/locales/en.js
+// node_modules/zod/v4/locales/en.js
 var parsedType = (data) => {
   const t2 = typeof data;
   switch (t2) {
@@ -133234,7 +133285,7 @@ function en_default2() {
   };
 }
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/zod/v4/core/registries.js
+// node_modules/zod/v4/core/registries.js
 var $ZodRegistry = class {
   constructor() {
     this._map = /* @__PURE__ */ new Map();
@@ -133282,7 +133333,7 @@ function registry() {
 }
 var globalRegistry = /* @__PURE__ */ registry();
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/zod/v4/core/api.js
+// node_modules/zod/v4/core/api.js
 function _string(Class2, params) {
   return new Class2({
     type: "string",
@@ -133721,7 +133772,7 @@ function _refine(Class2, fn, _params) {
   return schema2;
 }
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/@modelcontextprotocol/sdk/dist/esm/server/zod-compat.js
+// node_modules/@modelcontextprotocol/sdk/dist/esm/server/zod-compat.js
 function isZ4Schema(s2) {
   const schema2 = s2;
   return !!schema2._zod;
@@ -133784,7 +133835,7 @@ function getLiteralValue(schema2) {
   return void 0;
 }
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/zod/v4/classic/iso.js
+// node_modules/zod/v4/classic/iso.js
 var iso_exports = {};
 __export(iso_exports, {
   ZodISODate: () => ZodISODate,
@@ -133825,7 +133876,7 @@ function duration2(params) {
   return _isoDuration(ZodISODuration, params);
 }
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/zod/v4/classic/errors.js
+// node_modules/zod/v4/classic/errors.js
 var initializer2 = (inst, issues) => {
   $ZodError.init(inst, issues);
   inst.name = "ZodError";
@@ -133859,13 +133910,13 @@ var ZodRealError = $constructor("ZodError", initializer2, {
   Parent: Error
 });
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/zod/v4/classic/parse.js
+// node_modules/zod/v4/classic/parse.js
 var parse2 = /* @__PURE__ */ _parse(ZodRealError);
 var parseAsync2 = /* @__PURE__ */ _parseAsync(ZodRealError);
 var safeParse3 = /* @__PURE__ */ _safeParse(ZodRealError);
 var safeParseAsync2 = /* @__PURE__ */ _safeParseAsync(ZodRealError);
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/zod/v4/classic/schemas.js
+// node_modules/zod/v4/classic/schemas.js
 var ZodType2 = /* @__PURE__ */ $constructor("ZodType", (inst, def) => {
   $ZodType.init(inst, def);
   inst.def = def;
@@ -134476,10 +134527,10 @@ function preprocess(fn, schema2) {
   return pipe(transform(fn), schema2);
 }
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/zod/v4/classic/external.js
+// node_modules/zod/v4/classic/external.js
 config2(en_default2());
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/@modelcontextprotocol/sdk/dist/esm/types.js
+// node_modules/@modelcontextprotocol/sdk/dist/esm/types.js
 var LATEST_PROTOCOL_VERSION = "2025-11-25";
 var SUPPORTED_PROTOCOL_VERSIONS = [LATEST_PROTOCOL_VERSION, "2025-06-18", "2025-03-26", "2024-11-05", "2024-10-07"];
 var RELATED_TASK_META_KEY = "io.modelcontextprotocol/related-task";
@@ -135998,12 +136049,12 @@ var UrlElicitationRequiredError = class extends McpError {
   }
 };
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/@modelcontextprotocol/sdk/dist/esm/experimental/tasks/interfaces.js
+// node_modules/@modelcontextprotocol/sdk/dist/esm/experimental/tasks/interfaces.js
 function isTerminal(status) {
   return status === "completed" || status === "failed" || status === "cancelled";
 }
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/@modelcontextprotocol/sdk/dist/esm/server/zod-json-schema-compat.js
+// node_modules/@modelcontextprotocol/sdk/dist/esm/server/zod-json-schema-compat.js
 init_esm();
 function getMethodLiteral(schema2) {
   const shape2 = getObjectShape(schema2);
@@ -136025,7 +136076,7 @@ function parseWithCompat(schema2, data) {
   return result2.data;
 }
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/@modelcontextprotocol/sdk/dist/esm/shared/protocol.js
+// node_modules/@modelcontextprotocol/sdk/dist/esm/shared/protocol.js
 var DEFAULT_REQUEST_TIMEOUT_MSEC = 6e4;
 var Protocol = class {
   constructor(_options) {
@@ -136979,7 +137030,7 @@ function mergeCapabilities(base5, additional) {
   return result2;
 }
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/@modelcontextprotocol/sdk/dist/esm/validation/ajv-provider.js
+// node_modules/@modelcontextprotocol/sdk/dist/esm/validation/ajv-provider.js
 var import_ajv = __toESM(require_ajv(), 1);
 var import_ajv_formats = __toESM(require_dist3(), 1);
 function createDefaultAjvInstance() {
@@ -137047,7 +137098,7 @@ var AjvJsonSchemaValidator = class {
   }
 };
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/@modelcontextprotocol/sdk/dist/esm/experimental/tasks/server.js
+// node_modules/@modelcontextprotocol/sdk/dist/esm/experimental/tasks/server.js
 var ExperimentalServerTasks = class {
   constructor(_server) {
     this._server = _server;
@@ -137260,7 +137311,7 @@ var ExperimentalServerTasks = class {
   }
 };
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/@modelcontextprotocol/sdk/dist/esm/experimental/tasks/helpers.js
+// node_modules/@modelcontextprotocol/sdk/dist/esm/experimental/tasks/helpers.js
 function assertToolsCallTaskCapability(requests, method, entityName) {
   if (!requests) {
     throw new Error(`${entityName} does not support task creation (required for ${method})`);
@@ -137295,7 +137346,7 @@ function assertClientRequestTaskCapability(requests, method, entityName) {
   }
 }
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/@modelcontextprotocol/sdk/dist/esm/server/index.js
+// node_modules/@modelcontextprotocol/sdk/dist/esm/server/index.js
 var Server = class extends Protocol {
   /**
    * Initializes this server with the given name and version information.
@@ -137666,10 +137717,10 @@ var Server = class extends Protocol {
   }
 };
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/@modelcontextprotocol/sdk/dist/esm/server/stdio.js
+// node_modules/@modelcontextprotocol/sdk/dist/esm/server/stdio.js
 import process2 from "node:process";
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/@modelcontextprotocol/sdk/dist/esm/shared/stdio.js
+// node_modules/@modelcontextprotocol/sdk/dist/esm/shared/stdio.js
 var STDIO_DEFAULT_MAX_BUFFER_SIZE = 10 * 1024 * 1024;
 var ReadBuffer = class {
   constructor(options) {
@@ -137706,7 +137757,7 @@ function serializeMessage(message) {
   return JSON.stringify(message) + "\n";
 }
 
-// ../../../../../../../Volumes/data/repository/ttalkkaklab/ttalkkak-story/social-flow/server/node_modules/@modelcontextprotocol/sdk/dist/esm/server/stdio.js
+// node_modules/@modelcontextprotocol/sdk/dist/esm/server/stdio.js
 var StdioServerTransport = class {
   constructor(_stdin = process2.stdin, _stdout = process2.stdout, options) {
     this._stdin = _stdin;
@@ -140177,7 +140228,7 @@ function videoPromptIssue(board, scene) {
 function deliveryTurns(cards) {
   const { orderedSpeech } = load27(join24(REFERENCES_DIR, "scene-direction.js"));
   const lines = cards.flatMap((card) => orderedSpeech(card)).filter((line2) => line2.tts?.trim());
-  if (!lines.some((line2) => line2.acting)) return void 0;
+  if (!lines.length) return void 0;
   const script = lines.map((line2) => line2.tts);
   const compile2 = (line2, localized) => withoutShotClocks(sceneTurnDirection(line2.acting, line2.tts, localized), script).trim();
   return lines.map((line2) => {
@@ -140188,7 +140239,8 @@ function deliveryTurns(cards) {
       ...line2.delivery ? { delivery: line2.delivery } : {},
       ...line2.voiceoverKind ? { voiceoverKind: line2.voiceoverKind } : {}
     };
-    if (!line2.acting) return turn2;
+    const cueIssue = actingDirectionIssue(line2);
+    if (cueIssue) return { ...turn2, cueIssue };
     try {
       const cue = compile2(line2, false);
       if (!cue) return turn2;
@@ -140264,10 +140316,12 @@ function readPrompts({ episode }) {
         ...staleShotPrompt(win, plan.sceneNo, plan.part) ? { refreshRequired: true } : {},
         prompt
       };
-    }) : videoScenes.flatMap((scene) => [
-      { sceneNo: scene.no, prompt: scene.videoDirection?.prompt ?? null },
-      ...(scene.parts ?? []).map((part, i2) => ({ sceneNo: scene.no, part: String.fromCharCode(66 + i2), prompt: part.videoDirection?.prompt ?? null }))
-    ])
+    }) : videoScenes.flatMap((scene) => [scene, ...scene.parts ?? []].map((holder, index2) => {
+      const part = index2 ? String.fromCharCode(65 + index2) : void 0;
+      const plan = videoCameraPlans.find((p) => p.sceneNo === scene.no && (p.part ?? "A") === (part ?? "A"));
+      const turns = deliveryTurns((win.SCENES ?? []).filter((c) => c.scene === scene.no && (!scene.parts?.length || plan?.shots.some((s2) => s2.shotId === c.id))));
+      return { sceneNo: scene.no, ...part && { part }, ...turns && { turns }, prompt: holder.videoDirection?.prompt ?? null };
+    }))
   };
 }
 function writePrompts(input2) {
@@ -140308,7 +140362,7 @@ function writePrompts(input2) {
     const residual = actionResidual(scene, part);
     if (residual && prompt !== residual) throw Error("action_projection_drift: copy structuredPrompt from prompt_read");
     if (shotOwned) checkActionDraft(cards[0], scene, prompt);
-    const draft = bindScenePrompt(scene, cards, plan, prompt);
+    const draft = bindAuthoredPrompt(scene, cards, plan, prompt);
     if (shotOwned && staleShotPrompt(win, sceneNo, part)) {
       if (!residual && draft === holder.videoDirection?.prompt)
         throw new Error("shot_prompt_stale: revise the draft to reflect the new direction for " + part);
@@ -140479,8 +140533,8 @@ var episodeAuthoringTools = [
   authoringTool("story_read", "Read episode story", "Check cutReview for the ordered fiction events and possible repetitions. Read the five storyStages, episode synopsis, detailed story and their revision hashes. Inspect knowledge for the evidence behind each character\u2019s decisions. Read promiseCoverage for the question, performed evidence and open series questions. Show synopsisPresentation for a reviewed synopsis. Use synopsisFindings to repair a draft. Before writing lines read cast: each character\u2019s sheet speech notes (sheet.missing lists what the sheet leaves open) and precedent, the first and last line they spoke to each listener in the previous episode with its delivery note. previous.state is same, changed or unpinned against the revision the synopsis pinned; changed and unpinned lines are reference, not confirmed canon. Pass previous when no saved synopsis names the earlier episode.", storyRead, readStory),
   authoringTool("story_write", "Write episode story", "Before writing prose, save storyStages alone with expectedStoryStagesSha256 (null for a new plan). Then save the synopsis or detail against the returned stage file hash. For fiction mark character access and uncertainty on performed events. Inspect story_read.knowledge. For fast fiction include scenario-json.pacing. Resolve story_read.pacing findings with the writer before handoff. Use detail.lineEdit with 1-based beat and event positions, the current hashes and the replacement text.", storyWrite, writeStory),
   authoringTool("scene_camera_review", "Review scene camera direction", "Use status once for all scenes or sceneNos. Check an individual override with sceneNo and shotId. Inspect shotOverrides and reuse ready receipts in their own scope. Prepare and independently review each remaining scope, then record against its revision. Inspect crossSceneContext and unresolvedConflicts across scene boundaries and cycles. Give separate observations and alternatives for different viewer intentions. V2 photographic shots need viewer intent, size, angle and camera work. Validate depth when specified or required by a focus effect. Fix missing evidence and requiresRead conflicts before ready. For a deliberate exception give a separate visual justification per shot, code and momentId in conflictResolutions. Cover all parts before authoring prompts. Use observe to save measured playback intervals without rewriting the board.", cameraReview, reviewCamera),
-  authoringTool("prompt_read", "Read episode prompts", "Read image drafts, video prompts and revisions. For videoPromptScope=shot (STORY.shotVideoVersion 1 or 2), videoPrompts lists one row per generated shot with its shot ID in part. Its turns give every spoken turn in performance order. Where the prompt names speakers with {id.voice} lines, write the cue of a turn unchanged above its speaker line. A localCue is in the story language: Flow adds it itself and such a line cannot carry it. Return a cueIssue to the director. Only scene_or_part boards share a prompt across a scene or part. Match sceneNo and part to videoCameraPlans for holds, cues, paths and landings. sceneCameraRanges gives inclusive storyboard shot numbers. cameraPromptIssue identifies missing or conflicting directions.", episodeSchema, readPrompts),
-  authoringTool("prompt_write", "Write episode prompts", "Save image and video drafts against the reviewed board and refresh its existing review page. Copy sceneNo and part from prompt_read.videoPrompts. For videoPromptScope=shot every video prompt requires a shot ID in part (scene_shot_required). Save its opening image under shot_reference and later images by guideFrame. The Prompt tab shows generation text and history. A reviewWarning means the save succeeded and the display needs a refresh.", promptWrite, writePrompts),
+  authoringTool("prompt_read", "Read episode prompts", "Read image drafts, video prompts and revisions. For videoPromptScope=shot (STORY.shotVideoVersion 1 or 2), videoPrompts lists one row per generated shot with its shot ID in part. Each call lists spoken turns in performance order. Resolve shot_acting_required on the board before writing. Where the prompt names speakers with {id.voice} lines, write the cue of a turn unchanged above its speaker line. A localCue is in the story language: Flow adds it itself and such a line cannot carry it. Return a cueIssue to the director. Only scene_or_part boards share a prompt across a scene or part. Match sceneNo and part to videoCameraPlans for holds, cues, paths and landings. sceneCameraRanges gives inclusive storyboard shot numbers. cameraPromptIssue identifies missing or conflicting directions.", episodeSchema, readPrompts),
+  authoringTool("prompt_write", "Write episode prompts", "Save image and video drafts against the reviewed board and refresh its existing review page. Copy sceneNo and part from prompt_read.videoPrompts. Each spoken turn needs an English acting.direction on the board (shot_acting_required). For videoPromptScope=shot every video prompt requires a shot ID in part (scene_shot_required). Save its opening image under shot_reference and later images by guideFrame. The Prompt tab shows generation text and history. A reviewWarning means the save succeeded and the display needs a refresh.", promptWrite, writePrompts),
   authoringTool(
     "glossary_read",
     "Read the filmmaking glossary",
@@ -146281,6 +146335,7 @@ var import_proper_lockfile4 = __toESM(require_proper_lockfile(), 1);
 init_zod();
 init_video_routing();
 init_production_workflow();
+init_video_prompt();
 import { createRequire as createRequire43 } from "node:module";
 
 // src/flow-prepare.ts
@@ -146597,6 +146652,7 @@ function prepareFlow(args, localBlocking = false, legacy = false, replayTiming =
       const originals = members.filter((c) => shotIds.includes(c.id));
       if (!previousPrompt && originals.some((c) => video2.isGeneratedShot(scene, c) && !readyIntent(c, scene)))
         blockers.add("viewer_intent_required");
+      if (!historical && !preloaded?.recovering && actingFindings(originals).length) blockers.add(actingRequired);
       const base5 = {
         sceneNo: scene.no,
         part,
@@ -147306,7 +147362,7 @@ function manifest(input2, binding, state3, replay, skipEligibility = !!replay, p
     previous && replay !== "previousPrompt" && replay !== "registrationOnly",
     previous,
     !!replay,
-    { ...loaded2, previousAssets, previousDepth, files: files3, binding, previousFraming: skipEligibility && (previousFraming || previousDepth || previousAssets) },
+    { ...loaded2, recovering: skipEligibility, previousAssets, previousDepth, files: files3, binding, previousFraming: skipEligibility && (previousFraming || previousDepth || previousAssets) },
     true
   );
   const images = /* @__PURE__ */ new Map();
@@ -147553,8 +147609,13 @@ function manifest(input2, binding, state3, replay, skipEligibility = !!replay, p
     if (!valid) failures.add("voice_direction_mismatch");
     else {
       failures.delete("pinned_voice_unsupported");
+      if (!skipEligibility) text8 = text8.split("\n").filter((row2, i2, rows2) => {
+        const line2 = rows2[i2 + 1]?.match(/\[Line (\d+)\] /);
+        return !line2 || row2.trim() !== spoken[Number(line2[1]) - 1]?.deliveryCue?.replace(/ {2,}/g, " ");
+      }).join("\n");
       const lines = spoken.map((t2, index2) => {
-        const acting = previous ? t2.acting?.direction : t2.deliveryCue && !text8.includes(t2.deliveryCue + "\n") ? t2.deliveryCue : void 0;
+        const acting = previous ? t2.acting?.direction : skipEligibility && t2.deliveryCue && text8.includes(t2.deliveryCue + "\n") ? void 0 : t2.deliveryCue;
+        if (!skipEligibility && !acting) failures.add(actingRequired);
         return [String(index2 + 1), t2.speaker, t2.kind, acting].filter(Boolean).join(" / ");
       });
       text8 = [
@@ -148275,6 +148336,7 @@ async function runBatch(input2, drive, root, file3) {
       check2(plan.manifest === entry3.manifest, "batch_manifest");
       const blockers = planBlockers(plan, recover3);
       if (input2.continueIndependent && !recover3 && blockers.length && blockers.every((code2) => [
+        actingRequired,
         "camera_review_required",
         "viewer_intent_required",
         "shot_prompt_stale",
@@ -148623,7 +148685,7 @@ async function flowSession(raw, drive = runEgo) {
         const plan3 = input2.sheets ? sheetPlan(files3, state3) : manifest(input2, binding, state3);
         check2(plan3.manifest === input2.manifest, "manifest_changed");
         if (!input2.sheets) {
-          const missing = plan3.blockers.filter((b) => b === "camera_review_required" || b === "no_video" || b.startsWith("cycle_review:") || b.startsWith("asset_coverage_required:") || b.startsWith("character_") || b.startsWith("staged_") || b.startsWith("proportion_"));
+          const missing = plan3.blockers.filter((b) => b === actingRequired || b === "camera_review_required" || b === "no_video" || b.startsWith("cycle_review:") || b.startsWith("asset_coverage_required:") || b.startsWith("character_") || b.startsWith("staged_") || b.startsWith("proportion_"));
           check2(!missing.length, "blocked: " + missing.join(", "));
           checkEvidenceGuard(plan3.evidenceGuard);
         } else {
@@ -158536,9 +158598,9 @@ Before writing, read the exchange in order from each speaker's current knowledge
 
 Use it to write a shot's lines in spoken order, each attributed to a character from the episode cast. The given lines replace the shot's lines; [] makes it silent. Use an attributed entry for every turn, including off-screen dialogue, narration and private thoughts. Silent listeners may remain visible. The selected video model limits the pinned voices of one render, which video_plan reports (scene_render_voice_limit). Choose the picture's evidence independently of who speaks: a purposeful listener reaction, hand insert, POV or spatial view can carry off_screen physical speech with the same speaker and addressee. Retain visible body parts in the cast and set delivery explicitly; do not default a hand-only speaking character to on_screen or call physical speech voiceover. Set each resulting shot's size and angle with shot_icons. For a private thought set voiceoverKind to inner_thought and use the character's speaker id. Include the exact words and delivery in the native video soundtrack. After writing the complete scene, inspect every storyboard_read.boundaryReview join against an uninterrupted performance, merge only redundant boundaries and compare revised performance duration with videoTiming. Report unsupported voice combinations before generating and preserve all original words. Delivery defaults to on_screen for one of the shot's characters and voiceover for anyone else \u2014 a narrator is a character who speaks without being seen. A line with a known id keeps its acting and audio binding, and changed text makes that audio stale. Refused (story_order) before the shot's characters are set and for an on_screen speaker outside them; an unknown speaker is cast_unknown, and a story-first board repeats story_sequence's cast check (cast_source_missing, character_panel_missing). Local file only; no audio, image or prompt is generated.
 
-When the scenario event has a delivery note (acting on the spoken event), carry its meaning as acting.direction, one short English sentence. The result lists the notes these lines still leave behind as information.
+Every spoken turn needs acting.direction, including off-screen lines, narration and thoughts (shot_acting_required). Translate the scenario note into a short English performance cue. Without a note, choose an audible change in pace, emphasis or breath from the speaker\u2019s immediate intent. Keep the original words in tts. One missing cue blocks the whole write.
 
-Do NOT write a line the approved scenario does not give: where it reports that someone speaks without the words, write no line for that moment \u2014 stage it so the words are not needed (the listener's face, the speaker's back, distance) or ask. Do NOT generate speech here \u2014 speech_manage plans and binds audio later. Do NOT write icon attributes or visual plans; shot_icons comes next, then storyboard_apply.
+Do NOT write a line the approved scenario does not give: where it reports that someone speaks without the words, write no line for that moment \u2014 stage it so the words are not needed (the listener's face, the speaker's back, distance) or ask. Keep speech in the video model\u2019s native soundtrack. Do NOT write icon attributes or visual plans; shot_icons comes next, then storyboard_apply.
 
 Returns: the file written or not, counts, and findings (! violation \xB7 warning).`,
     inputSchema: {
@@ -158565,7 +158627,7 @@ Returns: the file written or not, counts, and findings (! violation \xB7 warning
             sub: { type: "string", description: "Written notation when it differs from tts" },
             voiceoverKind: { type: ["string", "null"], enum: ["inner_thought", null], description: "Private thought in the character voice. Implies voiceover delivery. Null clears the designation." },
             delivery: { type: "string", enum: ["voiceover", "on_screen", "off_screen"], description: "on_screen needs the speaker among the shot's characters" },
-            acting: { type: ["object", "null"], additionalProperties: false, description: "How this line is spoken. Omit to keep it, null clears it, an object replaces it. Usually one short English direction.", properties: {
+            acting: { type: "object", required: ["direction"], additionalProperties: false, description: "Describe how to say this line in English. Omit acting only to reuse a valid direction by line ID.", properties: {
               ...ACTING_PROPERTY.properties,
               context: { type: "string", minLength: 1, maxLength: 1e3 },
               intent: { type: "string", minLength: 1, maxLength: 1e3 },
@@ -159221,7 +159283,7 @@ TOOLS.push(
   {
     name: "flow_session",
     title: "Manage an explicitly approved Google Flow project and take",
-    description: "Use only for authorized Google Flow. Bind or create one project per channel on the selected Ego Lite profile. Before any Flow image, shot sync, draft, batch or editor work, check sheets and pendingCharacters, sync every non-voiceOnly face and current turnaround with sheets:true, then register each with character. For bound samples use voice with owner, spaceId, sheets.voiceStatus revision and voice.operation inspect, sync, attach or create. Reuse voiceName, flowAudioId and audioSha256. Never retry uncertain creation. Check pendingVoices and balance. Use preflight with up to 40 checks (same shot settings as diff) for compact local blockers and manifests. Inspect includeReview:true or diff for prompt, cast, active materials, voiceLinks and registrations before charging. Sync missing approved pictures. Reserve Frames and openingContains for empty, silent shots. Use Ingredients with compositionGuide:true approval for visible actors and verified voiceLinks for speech. Use reviewedStart and noPreviz:true for staged shots. Keep previz local. Only explicitly supplied footage with matching duration may use motionApproval. Draft then generate once with planId, confirmDirect, confirmCharge, maxCredits and maxTotalCredits. Batch approved videos with action batch, stable IDs, manifests and caps. For independent native Google Flow image plans use action image_batch with imageEntries (planId, directory, characters), rights, confirmDirect and maxCredits:0. Both actions open up to four editors by default. Set parallelism:1 for serial work or parallelSpaceIds to supply existing editors. continueIndependent:true isolates local failures. No purchases. Use checkpoint for progress and recovery, status for detail. Observe uncertain dispatches, never resend. Close only with user approval of full loss. Download, review and use video_status select_take with selectionPlanId.",
+    description: "Use only for authorized Google Flow. Preflight blocks spoken lines without English acting.direction (shot_acting_required). Check each numbered delivery in diff after repair. Bind or create one project per channel on the selected Ego Lite profile. Before any Flow image, shot sync, draft, batch or editor work, check sheets and pendingCharacters, sync every non-voiceOnly face and current turnaround with sheets:true, then register each with character. For bound samples use voice with owner, spaceId, sheets.voiceStatus revision and voice.operation inspect, sync, attach or create. Reuse voiceName, flowAudioId and audioSha256. Never retry uncertain creation. Check pendingVoices and balance. Use preflight with up to 40 checks (same shot settings as diff) for compact local blockers and manifests. Inspect includeReview:true or diff for prompt, cast, active materials, voiceLinks and registrations before charging. Sync missing approved pictures. Reserve Frames and openingContains for empty, silent shots. Use Ingredients with compositionGuide:true approval for visible actors and verified voiceLinks for speech. Use reviewedStart and noPreviz:true for staged shots. Keep previz local. Only explicitly supplied footage with matching duration may use motionApproval. Draft then generate once with planId, confirmDirect, confirmCharge, maxCredits and maxTotalCredits. Batch approved videos with action batch, stable IDs, manifests and caps. For independent native Google Flow image plans use action image_batch with imageEntries (planId, directory, characters), rights, confirmDirect and maxCredits:0. Both actions open up to four editors by default. Set parallelism:1 for serial work or parallelSpaceIds to supply existing editors. continueIndependent:true isolates local failures. No purchases. Use checkpoint for progress and recovery, status for detail. Observe uncertain dispatches, never resend. Close only with user approval of full loss. Download, review and use video_status select_take with selectionPlanId.",
     inputSchema: zodToJsonSchema(flowToolSchema, { $refStrategy: "none" }),
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true }
   },

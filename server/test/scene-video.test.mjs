@@ -96,7 +96,7 @@ test('EP2 keeps the dolly in one shot and binds Miran’s line, position and ref
     card.timeline = {startFrame:start,endFrame:end,transition:start ? 'hard_cut' : 'open',framing:'Eye level.',action,
       openingPositions:positions, images:[{role:'start',frame:start,path:'images/'+opening+'.png'},
         {role:'face',character:speaker,frame:start,path:'images/'+face+'.png'}]};
-    card.narration = [{id:id+'-l1',speaker,tts:words,delivery:'on_screen'}];
+    card.narration = [{id:id+'-l1',speaker,tts:words,delivery:'on_screen',acting:{direction:start ? 'Answer quietly.' : 'Stress the demand.'}}];
     card.performance = [{kind:'dialogue',group:1,character:speaker,videoDirection:'Keep the gaze steady.'}];
   }
   accusation.timeline.images.push({role:'end', frame:170,path:'images/ending.png'});
@@ -112,6 +112,7 @@ test('EP2 keeps the dolly in one shot and binds Miran’s line, position and ref
   for (const [i, shot] of wire.shots.entries()) {
     assert.equal(shot.dialogue[0].speaker, setups[i][4]);
     assert.equal(shot.dialogue[0].text, setups[i][5]);
+    assert.ok(wire.prompt.includes(f.members[i].narration[0].acting.direction));
     assert.equal(shot.dialogue[0].lineId, setups[i][1]+'-l1');
     assert.deepEqual(shot.openingPositions,setups[i][8]);
     assert.equal(wire.prompt.split(shot.dialogue[0].text).length,2);

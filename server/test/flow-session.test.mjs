@@ -570,8 +570,9 @@ test('Flow requires an episode voice for native speech and keeps the original re
   }
   const plan=await call('diff',settings);
   assert.deepEqual(plan.blockers,[]);
-  assert.match(plan.prompt,/inner_thought/);
-  assert.ok(plan.prompt.includes(sceneTurnDirection(acting,'Wait.')));
+  const cue=sceneTurnDirection(acting,'Wait.');
+  assert.ok(plan.prompt.includes('1 / mina / inner_thought / '+cue));
+  assert.equal(plan.prompt.split(cue).length,2);
   assert.equal(plan.prompt.match(/"Wait\."/g).length,1);
   assert.match(plan.prompt,/\[Line 1\] "Wait\." The sign reads "EXIT"/);
   const plain=await call('diff',{...settings,plainSpokenLine:true});
@@ -1531,8 +1532,17 @@ test('a visible speaker uses the active character and refuses stale bindings and
   options.preview={metadata,sample};
   assert.equal((await sync()).characterId,actor.id);
   const settings={...scope,mode:'ingredients'};
+  // Even a verified voice and the correct script cannot replace the line's performance.
+  const scan=await call('preflight',{checks:[settings]});
+  assert.equal(scan.blocked,1);
+  assert.deepEqual(scan.checks[0].blockers.map(i=>scan.issues[i]),['shot_acting_required']);
+  const blocked=await call('diff',settings);
+  await assert.rejects(call('draft',{...settings,...request,rights:true,compositionGuide:true,manifest:blocked.manifest}),/shot_acting_required/);
+  shot.narration[0].acting={direction:'Start low and lift the last syllable.'};
+  write();
   const diff=await call('diff',settings);
   assert.deepEqual(diff.blockers,[]);
+  assert.ok(diff.prompt.includes('1 / mina / on_screen / '+shot.narration[0].acting.direction));
   assert.deepEqual(diff.voiceLinks,[{owner,id:flowAudioId,sha256:audioSha256,name:voiceName,characterId:actor.id,standalone:false}]);
   const withStills={...settings,voiceWithImages:true,seconds:8};
   const direct=await call('diff',withStills);
@@ -1545,6 +1555,14 @@ test('a visible speaker uses the active character and refuses stale bindings and
   assert.equal(direct.prompt.split('"Hello."').length,2);
   assert.notEqual(direct.manifest,diff.manifest);
   const saved=shot.videoDirection.prompt;
+  shot.narration.push({...shot.narration[0],tts:'Again.'});
+  shot.videoDirection.prompt=saved+'\nMina speaks with {mina.voice}: "Again."';
+  write();
+  const repeated=await call('diff',settings);
+  assert.deepEqual(repeated.blockers,[]);
+  assert.ok(repeated.prompt.includes('2 / mina / on_screen / '+shot.narration[1].acting.direction));
+  assert.equal(repeated.prompt.split(shot.narration[0].acting.direction).length,3);
+  shot.narration.pop();
   shot.videoDirection.prompt='Mina says: "Hello."';
   write();
   const withSound=await call('diff',withStills);
@@ -1671,8 +1689,8 @@ test('Flow allows four or more visible cast by prioritizing up to three chips an
   board.STRUCTURE.scenes[0].speakers=['dave','carol'];
   shot.visual={...shot.visual,character:['alice','bob','carol','dave'],bystanders:['eve']};
   shot.narration=[
-    {speaker:'dave',delivery:'on_screen',tts:'Hold on.'},
-    {speaker:'carol',delivery:'on_screen',tts:'Watch out.'},
+    {speaker:'dave',delivery:'on_screen',tts:'Hold on.',acting:{direction:'Slow and low.'}},
+    {speaker:'carol',delivery:'on_screen',tts:'Watch out.',acting:{direction:'Shout sharply.'}},
   ];
   shot.videoDirection.prompt='bob ({bob.face}) waits by the rail. eve ({eve.face}) stands nearby. dave speaks with {dave.voice}: "Hold on." carol speaks with {carol.voice}: "Watch out."';
   write();
@@ -1689,6 +1707,7 @@ test('Flow allows four or more visible cast by prioritizing up to three chips an
   }
   const crowded=await call('diff',{...scope,mode:'ingredients'});
   assert.deepEqual(crowded.blockers,[]);
+  assert.match(crowded.prompt,/1 \/ dave \/ on_screen \/ Slow and low\.\n2 \/ carol \/ on_screen \/ Shout sharply\./);
   assert.deepEqual(crowded.visibleOwners,['alice','bob','carol','dave','eve']);
   assert.deepEqual(crowded.characters.map(c=>c.owner),['dave','carol','alice']);
   assert.deepEqual(crowded.openingOnlyOwners,['bob','eve']);

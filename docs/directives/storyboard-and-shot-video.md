@@ -262,6 +262,12 @@ inspect the sequence rather than imposing shot-size quotas. Preserve the axis, e
 story order, acting and line IDs.
 Follow `skills/storyboard/references/dialogue-coverage.md`.
 
+Give each spoken line a short English `acting.direction` in `shot_dialogue`. Translate
+the scenario note or choose the delivery from the speaker’s intent. This includes
+off-screen voices, narration and thoughts. Missing delivery blocks the write, handoff,
+video prompt and new generation plan (`shot_acting_required`). Preserve each cue with
+its turn in the final request, even for a repeated speaker or a shortened prompt.
+
 Silent shots use image2video rather than MSR. Mark a thought as `voiceover` attributed
 to the thinking character, keep mouths closed and put its exact words and private delivery
 in the native-soundtrack request. Split mixed physical/inner speech when the selected
@@ -335,8 +341,8 @@ cafe doorway shifts left in the footage. On the GenAI image and MSR lanes, which
 2,000 characters, 97 of 185 board prompts ran past it (the
 audio-to-video lane takes 5,000, and its prompts were rewritten by hand all the same). So
 `video_plan` compiles the board prompt to the adapter's limit, leaving out design notes, the
-beats' acting fields and then expressions before the camera, action or lines; beats say an
-action once and drop voice direction a model does not voice. An action or landing that contradicts
+extra vocal details and then expressions. Preserve camera, action, words and each
+spoken turn's delivery. An action or landing that contradicts
 the board's move is named (`camera_move_contradicted`); `shot_icons`
 names video shots left with no move (`camera_move_unset`) and a call that holds every video shot
 it sets; board writes count unchosen moves. Each of these reports; none refuses, and no share of

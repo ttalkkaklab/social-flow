@@ -341,11 +341,11 @@ export function prepareSceneRequest(sceneNo, members, scene, episode, dialogue, 
 }
 /**
  * A GenAI scene over its model's prompt cap is composed again with fewer optional words (user's choice 2026-11-25). Step 1
- * says each direction once and shortens the panel sentence; 2 leaves out lighting and attention notes; 3 vocal directions
+ * says each direction once and shortens the panel sentence; 2 leaves out lighting and attention notes; 3 extra vocal details
  * and delivery labels; 4 shot expressions; 5 per-shot sound. Opening evidence, composition, movement, blocking, action
  * beats and closing states stay. If they cannot fit, the plan reports the prompt limit.
  */
-export const SCENE_FIT_STEPS = ['repeated sentences and the long panel sentence', 'lighting and attention notes', 'vocal directions and delivery labels',
+export const SCENE_FIT_STEPS = ['repeated sentences and the long panel sentence', 'lighting and attention notes', 'extra vocal details and delivery labels',
     'shot expressions', 'per-shot sound'];
 function fitSceneTimeline(timeline, members, scene, coverage, concise, step) {
     // Match an entire direction. A phrase quoted or negated in another direction is a separate instruction.
@@ -361,8 +361,7 @@ function fitSceneTimeline(timeline, members, scene, coverage, concise, step) {
             const action = [keep(notes.action || (members.length === 1 ? scene.action || scene.emotion : '')),
                 ...notes.beats.map(keep)].filter(Boolean).join(' ');
             const { blocking: _blocking, sound, closingState, ...rest } = shot;
-            const dialogue = step >= 3 ? shot.dialogue?.map(({ direction: _direction, ...line }) => line) : shot.dialogue;
-            return { ...rest, framing: framing || shot.framing, action, ...(dialogue ? { dialogue } : {}), ...(blocking ? { blocking } : {}),
+            return { ...rest, framing: framing || shot.framing, action, ...(blocking ? { blocking } : {}),
                 ...(step < 5 && sound ? { sound } : {}), ...(closingState ? { closingState } : {}) };
         }) };
 }

@@ -1,6 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { bearingWords, checkBearing, checkStoredCamera, bindDraftCamera, cameraDrift, cameraPathUnconfirmed, cameraPromptSections, cameraMoveWords, compileVideoPrompt } from '../dist/video-prompt.js';
+import { sceneTurnDirection, bearingWords, checkBearing, checkStoredCamera, bindDraftCamera, cameraDrift, cameraPathUnconfirmed, cameraPromptSections, cameraMoveWords, compileVideoPrompt } from '../dist/video-prompt.js';
+
+test('delivery keeps the first letters and words of short native lines', () => {
+  for (const [tts,direction] of [['I','Inhale sharply.'],['No','No hesitation, clip the final vowel.']])
+    assert.equal(sceneTurnDirection({direction},tts),direction);
+});
 
 test('temporal action, measured speech and reactions use one timeline; MSR dialogue stays slot-bound', () => {
   const shot = { performance: [{kind:'action',character:'hero',text:'Opens the door.',durationSeconds:1},
@@ -30,17 +35,18 @@ test('a one-word thought can coincide with the standard subtitle and audio polic
   }
 });
 
-test('a prompt over the limit lets design notes, acting fields and expressions go before the camera, action or lines', () => {
+test('a short prompt keeps camera, action, words and delivery while dropping optional notes', () => {
   const long = word => (word + ' ').repeat(60).trim();
   const shot = { shot: { techniques: [{ id: 'camera.dolly-in' }], videoDesign: { before: long('lamp'), continuity: long('rain') } },
     visual: { frames: { mode: 'first' }, camera: { movement: 'dolly in', speed: 'slow', target: 'Bo' }, expression: { bo: long('calm') } },
     performance: [{ kind: 'action', character: 'bo', text: 'Bo turns.', withGroup: 1 }, { kind: 'dialogue', character: 'bo', group: 1 }],
-    narration: [{ id: 'l1', speaker: 'bo', delivery: 'on_screen', tts: 'Wait.', acting: { context: long('cafe'), intent: 'Stop her.' } }] };
+    narration: [{ id: 'l1', speaker: 'bo', delivery: 'on_screen', tts: 'Wait.', acting: { direction: 'Call out sharply.', context: long('cafe'), intent: 'Stop her.' } }] };
   const full = compileVideoPrompt(shot, { action: 'Bo turns.' }, {}, { mode: 'native' });
   const fitted = compileVideoPrompt(shot, { action: 'Bo turns.' }, {}, { mode: 'native', maxCharacters: 700 });
   assert.ok(full.prompt.length > 700 && fitted.prompt.length <= 700, `${full.prompt.length} → ${fitted.prompt.length}`);
   assert.match(fitted.prompt, /The camera slowly pushes in toward Bo/);
   assert.match(fitted.prompt, /Bo turns\..*"Wait\."/);
+  assert.match(fitted.prompt, /Call out sharply\./);
   assert.doesNotMatch(fitted.prompt, /lamp|rain|cafe/);
   assert.ok(fitted.warnings.some(w => w.startsWith('prompt_fitted')));
   // The action an action beat already carries is said once.

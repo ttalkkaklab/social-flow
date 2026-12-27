@@ -199,7 +199,7 @@ test('episode handoffs bind each role to reviewed sources and reject mixed or pr
   savePlan(undefined,true);
   currentStory = (await status()).storyRevision;
   await complete('story',currentStory);
-  await tool('shot_dialogue',{path:dir,shots:[{id:'s0001',lines:[{speaker:'narrator',tts:line,delivery:'voiceover',spokenSeconds:3.6}]}]});
+  await tool('shot_dialogue',{path:dir,shots:[{id:'s0001',lines:[{speaker:'narrator',tts:line,delivery:'voiceover',spokenSeconds:3.6,acting:{direction:'Speak slowly.'}}]}]});
   const prompt = expectedBoardRevision => tool('shot_prompt',{path:dir,expectedBoardRevision,id:'s0001',action:'Hold as the flap opens.'});
   const apply = patch => tool('storyboard_apply',{path:dir,draft:true,expectedSha256:readBoard(dir).sha256,...patch});
   const patchShot = edit => {
@@ -214,7 +214,10 @@ test('episode handoffs bind each role to reviewed sources and reject mixed or pr
   await assert.rejects(complete('storyboard',directed), /head_moved/);
   const beforeSpeech = readFileSync(boardFile);
   const extra = readBoard(dir).win;
-  extra.SCENES[0].narration = [{speaker:'narrator',delivery:'voiceover',tts:'An invented confession.'}];
+  delete extra.SCENES[0].narration[0].acting;
+  writeFileSync(boardFile, Object.entries(extra).map(([key,value]) => 'window.' + key + '=' + JSON.stringify(value) + ';').join('\n'));
+  await assert.rejects(complete('storyboard',(await status()).boardRevision), /shot_acting_required/);
+  extra.SCENES[0].narration = [{speaker:'narrator',delivery:'voiceover',tts:'An invented confession.',acting:{direction:'Softly.'}}];
   writeFileSync(boardFile, Object.entries(extra).map(([key,value]) => 'window.' + key + '=' + JSON.stringify(value) + ';').join('\n'));
   await assert.rejects(complete('storyboard',(await status()).boardRevision), /scenario_speech_changed/);
   assert.equal((await status()).validatedRevisions.storyboard, null);

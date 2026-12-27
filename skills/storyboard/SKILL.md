@@ -555,8 +555,19 @@ each shot — up to four principal characters, `[]` for nobody, with an unrefere
 `bystanders` entry and unnamed people as `extras` (user directive 2026-11-17) — and then `shot_dialogue` writes
 each shot's lines in spoken order, each attributed to a character from `cast.json`. An on-screen
 speaker is one of the shot's characters; a narrator is a character who speaks in `voiceover`
-without being seen. Where the scenario event carries a delivery note, send it with the line as
-`acting.direction`, one short English sentence; the result lists the notes a call leaves behind.
+without being seen.
+
+Write one short English `acting.direction` for **every** spoken turn, including off-screen
+speech, narration and inner thoughts. Translate the writer's note when present. Otherwise use
+what the speaker wants from the listener now to choose the pace, stress or breath. For a ruler
+trying to hide doubt, for example, “Start low, catch a breath, then clip the order short.”
+Keep spoken words in `tts` and visible reactions in `acting.visual`. A registered voice,
+tags or a general emotion cannot supply the delivery.
+
+One missing cue blocks the entire `shot_dialogue` call with `shot_acting_required`. Use the
+reported shot, line and scenario note to repair it. Send the full line list for each affected
+shot and keep stable IDs to retain existing cues. Use `[]` only for a silent shot.
+Review changed shots again before writing prompts.
 
 Give each on-screen character an `expression` in the same `shot_characters` call (user
 directive 2026-11-16): what their face and body show as the shot opens, in English. A shot

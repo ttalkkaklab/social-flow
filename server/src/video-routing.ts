@@ -63,7 +63,7 @@ import { formatReferenceLabel, microCameraWording, promptGuidance, referenceAdvi
 import { prepareVideoVoice, sampleSeconds, type VoiceContinuity } from './video-voice.js';
 import type { ToolResult } from './handlers.js';
 import { checkNativeTurns, checkVoiceoverDirection, nonEnglishOutsideQuotes } from './prompt-language.js';
-import { cameraPromptSections, checkStoredCamera, withMicroWording, withOpeningSoundCues, referenceDescription, attributeWords, commonCameraWords, resolvedDirection, sceneShotNotes, shotVisualWords, withSceneCamera, cameraDrift, cameraMoveWords, cameraMoveUnknownWarnings, compileVideoPrompt, sceneCameraDirection, scenePromptText, sceneTurnDirection, sceneVoiceDirection, videoTextPolicy, type DirectionBinding, type VideoPromptSource } from './video-prompt.js';
+import { requireActingDirections, cameraPromptSections, checkStoredCamera, withMicroWording, withOpeningSoundCues, referenceDescription, attributeWords, commonCameraWords, resolvedDirection, sceneShotNotes, shotVisualWords, withSceneCamera, cameraDrift, cameraMoveWords, cameraMoveUnknownWarnings, compileVideoPrompt, sceneCameraDirection, scenePromptText, sceneTurnDirection, sceneVoiceDirection, videoTextPolicy, type DirectionBinding, type VideoPromptSource } from './video-prompt.js';
 import { withMicroGuides } from './camera-guide.js';
 import { assertSelection } from './adapter-parameters.js';
 import { assertSceneDialogue, hasVisualText, resolveScenePrompt, withoutShotClocks, scenePromptSlots, scenePromptTemplate, sceneTransitionWarnings, type PromptImage, type PromptIssue } from './scene-prompt.js';
@@ -885,7 +885,9 @@ function resolvePlanContext(input: PlanInput, proposal?:unknown) {
       context.shotIds?.length !== 1 || context.selection.engine !== 'astra-genai' ||
       context.selection.model !== 'minimax-h3' || !context.sceneDirection?.actionGuides))
     throw new Error('action_guides_scope: select one continuous gateway H3 shot or clear actionGuides before changing routes.');
-  requireDirection(saved,(saved.SCENES ?? []).filter(c=>c.scene===input.sceneNo && (!context.shotIds?.length || context.shotIds.includes(c.id!))));
+  const selected = (saved.SCENES ?? []).filter(c=>c.scene===input.sceneNo && (!context.shotIds?.length || context.shotIds.includes(c.id!)));
+  requireDirection(saved,selected);
+  requireActingDirections(selected);
   if (shotComposition().composed(context.board)) {
     const board = context.storedBoard as Board;
     const timings = sceneVideoTiming(board,input.episode);
@@ -1563,7 +1565,7 @@ function requiredPictureInputs(plan: VideoPlan, context: Context): VideoPlan {
   const spoken = cards.flatMap(card => orderedSpeech(card)).filter(line => line.tts?.trim());
   const script = spoken.map(line => line.tts!);
   const authored = plan.args.model === 'minimax-h3' && plan.promptTemplate ? plan.promptTemplate : String(plan.args.prompt ?? '');
-  if (continuous) for (const line of spoken) sceneVoiceDirection(line.acting,line.tts,false,true);
+  if (continuous) for (const line of spoken) sceneVoiceDirection(line.acting,line.tts,true);
   if (continuous) for (const prompt of new Set([authored,plan.sceneRequest?.prompt])) {
     if (prompt === undefined) continue;
     if (plan.args.model === 'minimax-h3' && script.length) {
@@ -2510,7 +2512,7 @@ function buildVideoPlan(input: PlanInput, {context, tool, sceneTool}: ReturnType
       throw new Error('scene_image_scope: declare motion reference videos once on the scene');
     input = {...input, args:{...input.args, referenceVideoPaths:motionReferences.map(ref => ref.path)}};
   }
-  const lines = (context.shot.narration as Array<{ speaker?: string; delivery?: string; tts?: string }> | undefined ?? [])
+  const lines = (context.shot.narration as Array<{ speaker?: string; delivery?: string; tts?: string; acting?: {direction?:string} }> | undefined ?? [])
     .filter(line => line.tts?.trim());
   const promptProfile = scenePromptProfile(tool, selection.model);
   if (selection.engine === 'gemini-omni' && scene?.fps !== undefined && scene.fps !== 24)
@@ -2890,7 +2892,8 @@ function buildVideoPlan(input: PlanInput, {context, tool, sceneTool}: ReturnType
     for (const id of [...(scene?.openingPositions ?? []).map(row => row.character), ...cast.map(person => person.character)])
       if (!sceneCast.has(id)) sceneCast.set(id,names[id] || id);
     assertSceneDialogue(scenePromptTemplate(validationText(resolved.body), promptSlots, '', script).promptTemplate,
-      allDeliveriesNative ? lines : lines.filter(line => line.delivery !== 'voiceover'),
+      (allDeliveriesNative ? lines : lines.filter(line => line.delivery !== 'voiceover'))
+        .map(line=>({...line,inlineCue:line.acting?.direction?.trim()})),
       Array.from(sceneCast,([speaker,name]) => ({speaker,name})), scenePromptTemplate(validationText(composed),promptSlots,'',script).promptTemplate,
       ['reference_voice','model_generated'].includes(voice.voiceContinuity?.strategy ?? ''), false, shotComposition().composed(context.board));
     promptIssues = resolved.issues;

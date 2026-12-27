@@ -130,7 +130,7 @@ test('prompt_read shows an acted turn with the cue its speaker line must sit und
   const {episode, dir} = fixture(t);
   const cards = [{id:'s0001',scene:1,summary:'The courier answers.',shot:{cameraWork:{technique:'camera.static',reason:'The desk waits.'}},
     narration:[{id:'l1',speaker:'mina',delivery:'voiceover',tts:'Got it.',acting:{direction:'Dry, almost a whisper.'}},
-      {id:'l2',speaker:'mina',delivery:'voiceover',tts:'확인.',acting:{vocal:'낮게'}}]}];
+      {id:'l2',speaker:'mina',delivery:'voiceover',tts:'확인.',acting:{direction:'Almost inaudible.',vocal:'낮게'}}]}];
   const boards = {STORY:{shotVideoVersion:1}, SCENES:cards,
     STRUCTURE:{sequences:[{id:'q1',scenes:[1]}],scenes:[{no:1,place:'Office',summary:'A letter arrives.',videoDirection:{sound:'Rain.',openingPositions:[]}}]}};
   writeFileSync(join(dir,'scenes.js'),Object.entries(boards).map(([k,v])=>'window.'+k+' = '+JSON.stringify(v)+';').join('\n'));
@@ -138,6 +138,15 @@ test('prompt_read shows an acted turn with the cue its speaker line must sit und
   // A cue in the story language is kept apart: a speaker line cannot carry it and Flow adds it itself.
   assert.deepEqual(shot.turns.map(turn => [turn.id,turn.words,turn.cue,!!turn.localCue,turn.cueIssue]),
     [['l1','Got it.','Dry, almost a whisper.',false,undefined],['l2','확인.',undefined,true,undefined]]);
+  // A board with no acting at all used to hide every turn from the author.
+  rmSync(join(episode,'.work/model-settings.json'));
+  for (const line of cards[0].narration) delete line.acting;
+  writeFileSync(join(dir,'scenes.js'),Object.entries(boards).map(([k,v])=>'window.'+k+' = '+JSON.stringify(v)+';').join('\n'));
+  const read = await call('prompt_read',{episode});
+  assert.deepEqual(read.videoPrompts[0].turns.map(t=>t.cueIssue.split(':')[0]),['shot_acting_required','shot_acting_required']);
+  await assert.rejects(call('prompt_write',{episode,expectedSha256:read.sha256,expectedBoardRevision:read.boardRevision,
+    videoPrompts:[{sceneNo:1,part:'s0001',prompt:'Mina whispers "Got it." then "확인."'}]}),/shot_acting_required.*s0001.*l1.*mina.*l2/);
+  assert.equal(readBoard(dir).sha256,read.sha256);
 });
 
 test('camera status checks multiple scenes without changing decisions and exposes shot exceptions', async t => {
