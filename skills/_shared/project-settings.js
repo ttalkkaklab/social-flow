@@ -5,6 +5,7 @@ const path = require('node:path');
 const { isDeepStrictEqual } = require('node:util');
 const models = require('./model-settings.js');
 const config = require('./project-config.js');
+const { episodeIdentity, sameFolder } = require('./episode-identity.js');
 const SETTINGS_KEYS = ['models', 'videoType', ...config.PROJECT_FIELDS];
 const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 
@@ -214,6 +215,15 @@ function createEpisode(root, topic) {
   }
   if (fs.existsSync(board)) return { status: 'legacy_episode', episode: dir, note: 'Resume the existing board and its explicit choices; no snapshot or files were rewritten.' };
   if (state.status !== 'ready') throw new Error('migration_required: select a current video model before creating a new episode');
+  // This runs under project.lock. Never redirect an authoring call to a different path.
+  const key = episodeIdentity(topic);
+  for (const entry of fs.readdirSync(state.paths.episodes, { withFileTypes: true })) {
+    if (!entry.isDirectory() || entry.name === topic || entry.name.startsWith('.') ||
+        !sameFolder(key, episodeIdentity(entry.name))) continue;
+    const existing = path.join(state.paths.episodes, entry.name);
+    if (fs.existsSync(path.join(existing, 'storyboard')))
+      throw new Error(`episode_exists: resume ${existing} with topic "${entry.name}" instead of creating ${topic}`);
+  }
   for (const sub of ['storyboard', '.work', 'output']) managed(root, `${base}/${sub}`, 'directory');
   for (const sub of ['storyboard', '.work', 'output']) fs.mkdirSync(path.join(dir, sub), { recursive: true });
   const snapshot = models.snapshotSettings(root, dir, {orderedAuthoring:true});

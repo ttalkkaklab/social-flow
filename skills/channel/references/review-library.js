@@ -4,7 +4,7 @@
 // Static, offline views of the existing channel data. Reads local files only.
 const fs = require('node:fs');
 const path = require('node:path');
-const { listChannels, listStoryboards, isStoryboardTopic, listNovels, listCharacters, characterDetail, insideReal } = require('./serve.js');
+const { channelProfile, listStoryboards, isStoryboardTopic, listNovels, listCharacters, characterDetail, insideReal } = require('./serve.js');
 const locations = require('../../storyboard/references/location-assets.js');
 const LOCATION_ASSETS = path.join(__dirname, '../../storyboard/references');
 const MARKER = '<!-- social-flow:review-library:v1 -->';
@@ -282,13 +282,14 @@ function exportChannel(channelDirectory, { check = false, onlyBoard, onlyCharact
   const dir = path.resolve(channelDirectory);
   if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) throw new Error('Missing channel directory: ' + dir);
   const root = path.dirname(dir), slug = path.basename(dir);
-  const channel = listChannels(root).find(c => c.slug === slug);
+  const channel = channelProfile(root, slug);
   if (!channel) throw new Error('Not a channel: ' + dir);
   const chars = listCharacters(root, slug);
   // A production copy can have a direct review link without a card on either index.
   if (onlyBoard !== undefined && !isStoryboardTopic(dir, onlyBoard))
     throw new Error('Unknown storyboard library entry: ' + onlyBoard);
-  const boards = listStoryboards(root, slug);
+  // The first save publishes the requested HTML and both indexes together.
+  const boards = listStoryboards(root, slug, { pendingHtml: refreshShell ? onlyBoard : undefined });
   const novels = listNovels(root, slug);
   const outputs = new Map();
   const boardAliases = new Map();
@@ -387,7 +388,7 @@ function exportChannel(channelDirectory, { check = false, onlyBoard, onlyCharact
         if (fs.existsSync(tmp)) fs.rmSync(tmp, { force: true });
       }
     }
-    return { checkScope: 'template freshness and media diagnostics; visual identity and framing require inspection', visualReview: 'not_reviewed', changed, warnings, contentWarnings, structuralWarnings, characters: chars.length, episodes: channel.storyboards, novels: novels.length };
+    return { checkScope: 'template freshness and media diagnostics; visual identity and framing require inspection', visualReview: 'not_reviewed', changed, warnings, contentWarnings, structuralWarnings, characters: chars.length, episodes: boards.length, novels: novels.length };
   }
   const render = (file, title, section, body) => put(file, shell({ file, channelDir: dir, channel: channel.name, title, section, body }));
   for (const name of ASSET_NAMES) {

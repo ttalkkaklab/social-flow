@@ -117,6 +117,25 @@ test('multiple episodes inherit full snapshots and later default edits affect on
   assert.throws(() => call(root, 'update', { expectedRevision: first.revision, request: 'Stale change', settings: { style: { preset: 'webtoon' } } }), /revision/);
 });
 
+test('episode setup rejects a second spelling or take before creating a directory and keeps independent releases', t => {
+  const root = workspace(t);
+  init(root);
+  const open = topic => call(root, 'episode', { topic });
+  const original = open('s2e01-key');
+  for (const topic of ['s2e1-key', 's2e01-key-copy-2', 's2e01-key-retake', 's2e01-key-v3', 's02e01-key']) {
+    assert.throws(() => open(topic), e => e.message.includes('episode_exists') && e.message.includes(original.episode));
+    assert.ok(!fs.existsSync(path.join(path.dirname(original.episode), topic)));
+  }
+  assert.equal(open('s2e01-key').status, 'resumed');
+  for (const topic of ['s3e01-key', 'ep01-key', 'ep-l01-key', 'ep01-04-omnibus', 'ep01-key-part-2'])
+    assert.equal(open(topic).status, 'created');
+  open('minimap-guide');
+  for (const suffix of ['draft', 'backup', 'take-2', 'v2'])
+    assert.throws(() => open('minimap-guide-' + suffix), /episode_exists/);
+  open('ep01-ep04-recap');
+  assert.throws(() => open('ep1-ep04-recap'), /episode_exists/);
+});
+
 test('a project folder reached in the other Unicode form is the same project', t => {
   const name = '이세계 미니맵', saved = path.join(workspace(t), name.normalize('NFC')), other = path.join(path.dirname(saved), name.normalize('NFD'));
   fs.mkdirSync(other);

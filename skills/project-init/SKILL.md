@@ -138,7 +138,9 @@ each cast member's face, front and back panels (`story_sequence` refuses until t
 Call `project_manage episode` with the workspace and topic slug before authoring a
 new board. It creates `storyboard/`, `.work/`, `output/` and the immutable settings
 snapshot, returning the `FORMAT`/`PRODUCTION` handoff. Copy those values into a new
-board and apply model adapter mapping from model-settings.md. Existing episode
+board and apply model adapter mapping from model-settings.md. For a retry, reuse
+the original topic. If setup reports `episode_exists`, inspect the reported
+episode before continuing there. Keep takes inside that episode. Existing episode
 resumes use their snapshot/board and explicit overrides; never copy new defaults
 over them. Episode-only changes belong to that episode, not workspace settings.
 

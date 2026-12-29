@@ -382,7 +382,7 @@ For a legacy shared call, show the text once in Prompt under its scene or part. 
 Read the channel profile and project settings. Follow [project initialization](../project-init/SKILL.md)
 and [model settings](../_shared/model-settings.md) for missing preferences only; reuse the
 saved genre, visual style, model, production ratio, output format and voice choices.
-Create the episode with `project_manage episode` or its CLI and preserve its snapshot.
+Check the channel's storyboard list before creating an episode. Reuse the original topic for edits and retakes. Call `project_manage episode` or its CLI and preserve the snapshot. On `episode_exists`, use the reported topic and read that board before editing. Keep requested experiments under the original episode's `.work/` directory.
 A resumed board retains its choices. Complete missing project settings before any authoring, including text-only drafts.
 Never fabricate authorization or a supported model.
 
