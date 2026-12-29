@@ -1,3 +1,4 @@
+import { parseInput } from './tool-define.js';
 import { checkTransitions, concernReadSchema, issueSchema, recordConcerns, resolutionSchema, resolveConcerns,
   transitionPacket, transitionSchema } from './transition-review.js';
 import type {Board} from './storyboard.js';
@@ -456,7 +457,7 @@ function progress(episode: string, state: State, completedStage?: AuthoringStage
     ...(open?.length && {openConcerns:open.map(({id,stage,at})=>({id,stage,at}))}), next: state.active?.stage ?? STAGES.find(name => !done.has(name)) ?? 'done', episode };
 }
 export function manageWorkflow(raw: unknown) {
-  const input = workflowSchema.parse(raw);
+  const input = parseInput(workflowSchema, raw);
   if (input.action !== 'status') requireReadyProject(input.episode);
   const episode = fs.realpathSync(input.episode);
   if (input.decisionRead && (!input.authoringStage || input.action !== 'complete')) throw Error('Use decisionRead with authoringStage completion.');

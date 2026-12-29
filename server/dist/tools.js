@@ -3,6 +3,7 @@ import { batchQuery } from './openai-batch.js';
 import { fileQuery, accessQuery } from './openai-resources.js';
 import { OUTFIT_ASPECTS } from './outfit-frames.js';
 import { packagingSchema } from './packaging.js';
+import { toMcpJsonSchema } from './tool-define.js';
 import { concernReadSchema } from './transition-review.js';
 import { shotReadSchema, legacyCutReadSchema, decisionReadSchema, pacingReadSchema, promisesSchema, promiseReadSchema } from './production-workflow.js';
 import { returnPlanSchema, episodeAuthoringTools, storyboardAliases } from './episode-authoring-tools.js';
@@ -32,7 +33,7 @@ import { sheetAssetSchema, stagingSchema } from './sheet-previz.js';
 import { characterFieldsProperty } from './character-manage.js';
 import { landingSchema, momentsSchema, boundaryBeforeSchema } from './shot-composition.js';
 import { actionGuidesSchema } from './msr-opening.js';
-import { compositionCheckSchema, lineCrossingSchema, coverageSchema, storyboardApplySchema, spatialContinuitySchema, sequencePatch, storySequenceSchema, storyMusicSchema, guideFramesSchema, openingSoundSchema, pictureBeatsSchema, titlePlanSchema, primaryHookTypeIds, audienceDecisionSchema, audienceEndForSchema, sceneFramesSchema, sceneSpeakerReferencesSchema, sceneSpeakersSchema, sceneSchema, scenePatchSchema, sceneExitSchema, partEntrySchema, audienceEffectsSchema, sfxEntriesSchema, techniqueContract, cameraContract, motionThemeContract, motionGraphicTypes, stillCameraEffectList, shotViewContract, contract as storyboardContract } from './storyboard.js';
+import { compositionCheckSchema, lineCrossingSchema, coverageSchema, storyboardApplySchema, spatialContinuitySchema, sequencePatch, storySequenceSchema, storyMusicSchema, guideFramesSchema, openingSoundSchema, authoredPictureBeatsSchema, titlePlanSchema, primaryHookTypeIds, audienceDecisionSchema, storyboardReadSchema, sceneFramesSchema, sceneSpeakerReferencesSchema, sceneSpeakersSchema, sceneSchema, scenePatchSchema, sceneExitSchema, partEntrySchema, audienceEffectsSchema, sfxEntriesSchema, techniqueContract, cameraContract, motionThemeContract, motionGraphicTypes, stillCameraEffectList, shotViewContract, contract as storyboardContract } from './storyboard.js';
 import { MUSIC_GENERATION_MODES, MUSIC_SCALES } from './music-client.js';
 import { storyCatharsisSchema, storyEmotionSchema, storyIntensitySchema } from './story-devices.js';
 import { hookFactorIds, openingReviewSchema, openingWitnessSchema } from './opening-review.js';
@@ -4472,9 +4473,9 @@ Returns revision, ordered matching lines with generationPlan and voice/audio has
         annotations: HINT.local,
         description: `Use it to inspect sequenceReview.cutReview.groups. Edit sequences with storyboard_sequence and expectedSha256.
 Match shot.techniques:[{id,reason}] to camera, size and angle using techniqueCatalog.
-Check videoPromptScope, authoring.nextTask, nextRole and validatedRevisions. Use prompt_read and prompt_write for generation text. Before scenes.js exists, read production_workflow status. Use level=outline for edits or level=full for raw shots.
+Check videoPromptScope, authoring.nextTask, nextRole and validatedRevisions. Use prompt_read and prompt_write for generation text. Before scenes.js exists, read production_workflow status. Use level=outline for edits or level=full for raw shots. Use level=summary to look up short shot rows, or only named fields, of chosen shots or scenes.
 Check character access in knowledge.checks. Trace the opening question, payoff and optional cliffhanger in scenarioContinuity.promiseCoverage. scenarioContinuity.delivery lists unvoiced delivery notes. Compare source speech in scenarioContinuity.dialogue, editorial ranges in sequenceGroups and shot bindings in pictureCoverage. Each dependency names its scenario evidence, picture, shot and written performance.
-audienceSpotting lists scene decisions, reasons and missing or conflicting cues. A use plan may include perspective, shift and exit. Read level=shots for timing and music or catalog sources. Older scenes may be unrecorded.
+audienceSpotting lists scene decisions, reasons and missing or conflicting cues. A use plan may include perspective, shift and exit. Read level=shots for timing and music or catalog sources.
 level=direction shows shot order, framing and lengths. sceneCameraRanges groups each move by part and shot range. Compare heldBeats (action, lines, framing, held.copiedReason) with movingBeats (move, cue, path, landing). sceneExits pairs departing and arriving pictures and sound with part joins, timing and source. Read sceneExitFindings before handoff.
 accentReview pairs action and dialogue with speed ramps and impact shakes. Compare with normal motion. Record cues in shot_icons.shots[].accents.
 Do NOT validate here. Run storyboard_check. Without window.STRUCTURE, inspect unplacedShots.
@@ -4484,21 +4485,14 @@ For inspection, the default includeContext:true adds reviewContext.story (STORY)
 runtime identifies the loaded module and disk hash, excluding dynamic helpers. Reconnect after changes. imageFraming tracks staging/performance and generated-prompt provenance separately from pixel inspection.
 
 sceneVideoTiming sums the ordered generated shots per scene and reports the selected API, model and single-request ceiling. A split_required result identifies the scene and its members.
-boundaryReview (shot-boundaries-v1) records playback joins, full performance, camera and incoming transitions. sceneBoundaries pairs the outgoing and incoming actions with location IDs, continuous-time cues, combinedSeconds, the shared model ceiling (maxSeconds) and combined speakers. Review before making images. Signals are unreviewed. Inspect splice edits (incoming:null). After edits audit lines, acting, references and outer joins. Reconnect older servers if this field is missing.
+boundaryReview (shot-boundaries-v1) records playback joins, full performance, camera and incoming transitions. sceneBoundaries pairs the outgoing and incoming actions with location IDs, continuous-time cues, combinedSeconds, the shared model ceiling (maxSeconds) and combined speakers. Review before making images. Signals are unreviewed. Inspect splice edits (incoming:null). After edits audit lines, acting, references and outer joins.
 
 Includes videoTiming for generated shots: selected route, planned source coverage, frame grid, maximum seconds, and fits/split_required/timing_unknown/limits_unknown. This is not measured speech or output duration. boundaryReview.shots[].performanceTiming times a line nobody timed from its syllables in the board's language (STORY.language; speechRate "uncalibrated" outside Korean, whose rate alone was measured) and gives storedExcessSeconds: the seconds the stored duration holds beyond its lines and timed actions, which a native-speech clip (MSR) plays as silent acting around the line.
 
-Returns: JSON — { file, mediaBaseDirectory, sha256, version, format, shots, sequenceReview or legacy storyCycles, sequences[…scenes[…shots]], unplacedShots, splicedShots (broll · outro), playback (actual insertion order), unscheduledShots, propSheet?, inspection, runtime, imageFraming, boundaryReview, sceneVideoTiming, videoTiming, videoPromptScope, reviewContext?, selectedShot? }.`,
+Returns: JSON — { file, mediaBaseDirectory, sha256, version, format, shots, sequenceReview or legacy storyCycles, sequences[…scenes[…shots]], unplacedShots, splicedShots (broll · outro), playback (insertion order), unscheduledShots, propSheet?, inspection, runtime, imageFraming, boundaryReview, sceneVideoTiming, videoTiming, videoPromptScope, reviewContext?, selectedShot? }.`,
         inputSchema: {
             type: 'object',
-            properties: {
-                path: { type: 'string', description: 'The storyboard directory (data/<channel>/episodes/<topic>/storyboard/) or its scenes.js' },
-                level: { type: 'string', enum: ['outline', 'scenes', 'shots', 'full', 'direction', 'assets'], description: 'assets = per-shot inventory, basis, search status and missing evidence. outline = sequences with scene numbers · scenes = scene cards with shot numbers · shots (default) = every shot summarised under its scene · full = raw shot objects too · direction = camera choices and counts, with actions and dialogue for reviewing timing and impact' },
-                shotId: { type: 'string', description: 'Stable shot ID; adds raw selectedShot with scene and neighboring IDs without removing the overall flow. Unknown or duplicate IDs fail.' },
-                audienceEndFor: zodToJsonSchema(audienceEndForSchema, { $refStrategy: 'none' }),
-                includeTechniques: { type: 'boolean', description: 'Default true: return canonical techniqueCatalog with ids, purposes, unique icons, provider instructions, decision notes (avoid, pair, specify, vertical), guides for the shot_icons values without an entry, current selections and conflicting-plan advice.' },
-                includeContext: { type: 'boolean', description: 'Default true: return STORY, PRODUCTION and SB_DOC for character, background, prop and scenario inspection. Recorded evidence is not verified by this read.' },
-            },
+            properties: toMcpJsonSchema(storyboardReadSchema).properties,
             required: ['path'],
         },
     },
@@ -4605,7 +4599,7 @@ Returns: the file written or not, counts, and findings (! violation · warning).
                             exitTransition: zodToJsonSchema(sceneExitSchema, { $refStrategy: 'none' }),
                             no: { type: 'integer', minimum: 1, description: 'Scene number, unique on the board' },
                             render: zodToJsonSchema(sceneSchema.shape.render.unwrap(), { $refStrategy: 'none' }),
-                            pictureBeats: zodToJsonSchema(pictureBeatsSchema, { $refStrategy: 'none' }),
+                            pictureBeats: zodToJsonSchema(authoredPictureBeatsSchema, { $refStrategy: 'none' }),
                             place: { type: 'string', description: 'One physical filming location. A change of location starts a new scene.' },
                             locationId: { type: 'string', description: 'Location sheet ID shared by the scene’s picture shots.' },
                             time: { type: 'string', description: 'One continuous stretch of time — 낮 · 밤 · 새벽. A card field: it reaches no frame and no soundtrack.' },

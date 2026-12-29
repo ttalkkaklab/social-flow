@@ -1442,6 +1442,33 @@ describe('icon attributes come after every shot\'s characters', () => {
     castFile(dir, ['mina']);
     return dir;
   };
+  it('shot_icons reads a null image plan as an omitted one and refuses a row that says nothing else', async () => {
+    const [nulls, omitted, empty] = [storyBoard(), storyBoard(), storyBoard()];
+    const shots = ['s0001', 's0002'].map(id => ({ id, size: 'ms', angle: 'eye' }));
+    for (const path of [nulls, omitted, empty]) writeShotCharacters({ path, shots: shots.map(({ id }) => ({ id, characters: ['mina'] })) });
+    const result = await ROUTES.shot_icons({ path: nulls, shots: shots.map(row => ({ ...row, frames: null, depth: null })) });
+    await ROUTES.shot_icons({ path: omitted, shots });
+    assert.match(result.content.at(-1).text, /^Input normalized: .*shots\.0\.frames/);
+    assert.deepEqual(readBoard(nulls).win.SCENES, readBoard(omitted).win.SCENES);
+    const before = readBoard(empty).sha256;
+    await assert.rejects(ROUTES.shot_icons({ path: empty, shots: [{ id: 's0001', frames: null }] }), /shots\.0\.frames/);
+    await assert.rejects(ROUTES.shot_icons({ path: empty, shots: [{ id: 's0001', size: null }] }), /shots\.0\.size/);
+    assert.equal(readBoard(empty).sha256, before);
+  });
+  it('a replacement scene cannot be cleared with null while a patch can clear a field', async () => {
+    const dir = storyBoard(), scene = { sequence: 'q1', no: 1, place: '숲', time: '낮', event: 'e', summary: '씬', exitTransition: { transition: 'end' } };
+    const before = readBoard(dir), write = extra => ROUTES.storyboard_scene({ path: dir, scenes: [{ ...scene, ...extra }] });
+    await assert.rejects(write({ exitTransition: null }), /^Error: Invalid arguments — scenes\.0\.exitTransition: expected object, received null\..* Send the value/);
+    await assert.rejects(write({ locationId: null }), /^Error: Invalid arguments — scenes\.0\.locationId: expected string, received null\..* Leave it out/);
+    for (const row of [{ id: 's0001', title: 'Flat' }, { id: 's0001', patch: null }, { id: 's0001', patch: { title: 'Both' }, summary: 'x' }])
+      await assert.rejects(ROUTES.storyboard_apply({ path: dir, expectedSha256: before.sha256, shotPatches: [row] }), /patch:\{shot:/);
+    assert.equal(readBoard(dir).sha256, before.sha256);
+    const patch = value => applyStoryboard(storyboardApplySchema.parse({ path: dir, draft: true, expectedSha256: readBoard(dir).sha256, shotPatches: [{ id: 's0001', patch: { title: value } }] }));
+    patch('Exit');
+    assert.equal(readBoard(dir).win.SCENES[0].title, 'Exit');
+    patch(null);
+    assert.equal('title' in readBoard(dir).win.SCENES[0], false);
+  });
   it('stores the route on the scene and applies it to existing and later shots', () => {
     const dir = storyBoard();
     const scene = {sequence:'q1', no:1, place:'숲', time:'낮', event:'e', summary:'씬', exitTransition:{transition:'end'}};
@@ -3109,6 +3136,24 @@ describe('storyboard_read inspection', () => {
     writeFileSync(join(dir, 'scenes.js'), Object.entries(win).map(([key, value]) => `window.${key}=${JSON.stringify(value)};`).join('\n'));
     return fn(dir);
   };
+  it('a read finds the one board an address names and a write asks for its own key', () => withBoard(async dir => {
+    const episode = join(tmp(), 'episode'), path = join(episode, 'storyboard'), linked = join(tmp(), 'linked');
+    cpSync(dir, path, { recursive: true });
+    symlinkSync(path, linked);
+    const json = async args => { const { content } = await ROUTES.storyboard_read({ level: 'summary', ...args }); return [JSON.parse(content[0].text).sha256, content[1]?.text]; };
+    const [sha] = await json({ path });
+    for (const args of [{ board: path }, { board: join(path, 'scenes.js') }, { episode }, { path: episode }]) {
+      const [read, note] = await json(args);
+      assert.equal(read, sha);
+      assert.ok(note.startsWith('Input normalized: ' + Object.keys(args)[0] + ' read as path: ' + path), note);
+    }
+    assert.equal((await json({ path: join(path, 'scenes.js') }))[1], undefined);
+    for (const args of [{ board: path, episode }, { board: linked + '/missing' }, { board: join(path, 'other.js') }])
+      await assert.rejects(json(args), /Use path instead of /);
+    assert.match((await ROUTES.storyboard_check({ board: path })).content.at(-1).text, /board read as path/);
+    await assert.rejects(ROUTES.storyboard_apply({ board: path, shotPatches: [{ id: 's0001', patch: { title: 'x' } }] }), /Use path instead of board/);
+    assert.equal(readBoard(path).sha256, sha);
+  }));
   it('invalid performance group is visible and never silently receives invented dialogue', () => {
     const win = readWin(); win.SCENES[1].performance[1].group = 99;
     const event = contract().outline(win, 'shots').unplacedShots[1].performance[1];

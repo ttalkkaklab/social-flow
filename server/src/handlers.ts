@@ -1,3 +1,4 @@
+import { parseInput, parseStrictArgs as parseArgs } from './tool-define.js';
 import {basename,dirname} from 'node:path';
 import {realpathSync} from 'node:fs';
 import {readImageState} from './image-state.js';
@@ -101,6 +102,24 @@ function seedancePreflightError(report: Record<string, unknown>): ToolResult {
 
 function text(message: string, isError = false): ToolResult {
   return { content: [{ type: 'text', text: message }], isError };
+}
+
+/** What the server read differently from what was sent, in a block of its own so the JSON beside it stays whole. */
+function noted(result: ToolResult, normalized: string[]): ToolResult {
+  return normalized.length ? { ...result, content: [...result.content, { type: 'text', text: 'Input normalized: ' + normalized.join('. ') }] } : result;
+}
+
+/** shot_icons leaves frames and depth alone when they are absent. A null on a row that sets something else says the same. */
+function omitNullPlans(given: unknown): { args: unknown; normalized: string[] } {
+  const rows = (given as { shots?: unknown } | undefined)?.shots, normalized: string[] = [];
+  if (!Array.isArray(rows)) return { args: given, normalized };
+  const shots = rows.map((row, i) => {
+    if (!row || typeof row !== 'object' || Array.isArray(row) || !Object.keys(row).some(key => !['id', 'frames', 'depth'].includes(key))) return row;
+    const empty = ['frames', 'depth'].filter(key => row[key] === null);
+    normalized.push(...empty.map(key => `shots.${i}.${key} null read as omitted`));
+    return empty.length ? Object.fromEntries(Object.entries(row).filter(([key]) => !empty.includes(key))) : row;
+  });
+  return { args: { ...given as object, shots }, normalized };
 }
 
 /** The worker has exited when this reports, so a failure leaves nothing running. */
@@ -229,54 +248,6 @@ function tryParseObject(body: string): Record<string, unknown> | undefined {
   } catch {
     return undefined;
   }
-}
-
-/**
- * Turns a Zod parse failure into a message the model can correct from.
- *
- * Top-level arguments not in the schema are **rejected**. Zod's default object
- * silently strips unknown keys, and that silence is exactly the failure mode this
- * server is built to remove — e.g. a model that read Naver's official docs sends
- * `filter` (our tool calls it `imageSize`) as-is, gets unfiltered results, and
- * believes the filter was applied. Instead of adding `.strict()` to every schema,
- * catch it here in one place so a new schema can't miss the rule.
- */
-function parseArgs<T extends z.ZodTypeAny>(schema: T, args: unknown): z.infer<T> {
-  const parsed = schema.safeParse(args);
-  if (!parsed.success) {
-    const issues = parsed.error.issues.map((i) => `${i.path.join('.') || '(root)'}: ${i.message}`).join('; ');
-    throw new Error(`Invalid arguments — ${issues}`);
-  }
-  const known = knownKeys(schema);
-  if (known && args && typeof args === 'object' && !Array.isArray(args)) {
-    const unknown = Object.keys(args as Record<string, unknown>).filter((k) => !known.has(k));
-    if (unknown.length > 0) {
-      throw new Error(
-        `Invalid arguments — unknown argument(s): ${unknown.join(', ')}. ` +
-          `This tool accepts: ${[...known].join(', ')}. ` +
-          'Proceeding while ignoring an argument would make you believe a filter was applied when it was not, so the call is rejected.',
-      );
-    }
-  }
-  return parsed.data;
-}
-
-/** Set of the schema's top-level keys — undefined when not an object (check skipped) */
-function knownKeys(schema: z.ZodTypeAny): Set<string> | undefined {
-  // ZodEffects (superRefine / refine / transform) wrap the object; looking only
-  // at the outer typeName would skip the unknown-key check for mlx_music,
-  // mlx_video, and the seedance family.
-  let current: unknown = schema;
-  for (let i = 0; i < 4; i++) {
-    const def = (current as { _def?: { typeName?: string; shape?: unknown; schema?: unknown; innerType?: unknown } })._def;
-    if (!def) return undefined;
-    if (def.typeName === 'ZodObject' && typeof def.shape === 'function') {
-      return new Set(Object.keys((def.shape as () => Record<string, unknown>)()));
-    }
-    current = def.schema ?? def.innerType;
-    if (!current) return undefined;
-  }
-  return undefined;
 }
 
 /**
@@ -1440,7 +1411,10 @@ export const ROUTES: Record<string, (args: unknown) => Promise<ToolResult>> = {
     const input = parseArgs(threadsSearchSchema, args);
     return fromApi(await sns.threadsKeywordSearch(input));
   },
-  production_workflow: async args => text(JSON.stringify(manageWorkflow(args), null, 2)),
+  production_workflow: async args => {
+    const read = (args as { action?: unknown })?.action === 'status' ? storyboard.readAddress(args, 'episode') : { args, normalized: [] };
+    return noted(text(JSON.stringify(manageWorkflow(read.args), null, 2)), read.normalized);
+  },
   // ── Storyboard ──
   episode_packaging: async (args) => {
     try { return text(JSON.stringify(episodePackaging(parseArgs(packagingSchema, args)), null, 2)); }
@@ -1484,8 +1458,8 @@ export const ROUTES: Record<string, (args: unknown) => Promise<ToolResult>> = {
     try { return text(JSON.stringify(manageCharacterProportion(args), null, 2)); }
     catch (error) { return text(error instanceof Error ? error.message : String(error), true); }
   },
-  character_voice_audition: async (args) => text(JSON.stringify(await manageVoiceAudition(voiceAuditionSchema.parse(args)), null, 2)),
-  tts_review_acting: async (args) => text(JSON.stringify(await reviewTtsActing(ttsActingReviewSchema.parse(args)), null, 2)),
+  character_voice_audition: async (args) => text(JSON.stringify(await manageVoiceAudition(parseInput(voiceAuditionSchema, args)), null, 2)),
+  tts_review_acting: async (args) => text(JSON.stringify(await reviewTtsActing(parseInput(ttsActingReviewSchema, args)), null, 2)),
   speech_manage: async (args) => {
     const input = parseArgs(speechManageSchema, args);
     if (input.action !== 'list') requireReadyProject(input.path);
@@ -1495,8 +1469,10 @@ export const ROUTES: Record<string, (args: unknown) => Promise<ToolResult>> = {
   acting_review: async (args) => text(JSON.stringify(await reviewActing(parseArgs(actingReviewSchema, args)), null, 2)),
   storyboard_read: async (args) => {
     storyboard.contract();  // a missing structure-contract.js reports itself here, before the argument schema does
-    const a = parseArgs(storyboard.storyboardReadSchema, args);
-    return text(JSON.stringify(storyboard.readStoryboard(a), null, 2));
+    const read = storyboard.readAddress(args, 'path');
+    const a = parseArgs(storyboard.storyboardReadSchema, read.args);
+    // A summary is sized for one glance, so it travels without indentation.
+    return noted(text(JSON.stringify(storyboard.readStoryboard(a), null, a.level === 'summary' ? 0 : 2)), read.normalized);
   },
   storyboard_apply: async (args) => {
     storyboard.contract();
@@ -1549,8 +1525,9 @@ export const ROUTES: Record<string, (args: unknown) => Promise<ToolResult>> = {
   },
   shot_icons: async (args) => {
     storyboard.contract();
-    const r = storyboard.writeShotIcons(parseArgs(storyboard.shotIconsSchema, args));
-    return text(storyboard.renderApply(r), r.findings.some((f) => f.level === 'bad'));
+    const { args: given, normalized } = omitNullPlans(args);
+    const r = storyboard.writeShotIcons(parseArgs(storyboard.shotIconsSchema, given));
+    return noted(text(storyboard.renderApply(r), r.findings.some((f) => f.level === 'bad')), normalized);
   },
   shot_prompt: async (args) => {
     storyboard.contract();
@@ -1560,8 +1537,9 @@ export const ROUTES: Record<string, (args: unknown) => Promise<ToolResult>> = {
   composition_check: async args => text(JSON.stringify(storyboard.checkComposition(parseArgs(storyboard.compositionCheckSchema, args)))),
   storyboard_check: async (args) => {
     storyboard.contract();
-    const r = storyboard.checkStoryboard(parseArgs(storyboard.storyboardCheckSchema, args));
-    return text(storyboard.renderCheck(r));
+    const read = storyboard.readAddress(args, 'path');
+    const r = storyboard.checkStoryboard(parseArgs(storyboard.storyboardCheckSchema, read.args));
+    return noted(text(storyboard.renderCheck(r)), read.normalized);
   },
   story_opening_review: async args => text(JSON.stringify(await runOpeningReview(args))),
   scenario_check: async (args) => {
@@ -1570,7 +1548,11 @@ export const ROUTES: Record<string, (args: unknown) => Promise<ToolResult>> = {
   },
 };
 
-for (const {tool, call} of episodeAuthoringTools) ROUTES[tool.name] = async args => text(JSON.stringify(call(args), null, 2));
+for (const {tool, call} of episodeAuthoringTools) ROUTES[tool.name] = async args => {
+  const reads = ['story_read', 'prompt_read'].includes(tool.name) || tool.name === 'scene_camera_review' && (args as { action?: unknown })?.action === 'status';
+  const read = reads ? storyboard.readAddress(args, 'episode') : { args, normalized: [] };
+  return noted(text(JSON.stringify(call(read.args), null, 2)), read.normalized);
+};
 for (const {name, source} of storyboardAliases) ROUTES[name] = ROUTES[source];
 
 for (const [name, route] of Object.entries(HOSTED_VIDEO_ROUTES)) {

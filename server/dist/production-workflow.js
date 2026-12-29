@@ -1,3 +1,4 @@
+import { parseInput } from './tool-define.js';
 import { checkTransitions, concernReadSchema, issueSchema, recordConcerns, resolutionSchema, resolveConcerns, transitionPacket, transitionSchema } from './transition-review.js';
 import { requireDirection } from './viewer-intent.js';
 import { requireActingDirections } from './video-prompt.js';
@@ -451,7 +452,7 @@ function progress(episode, state, completedStage, inspect) {
         ...(open?.length && { openConcerns: open.map(({ id, stage, at }) => ({ id, stage, at })) }), next: state.active?.stage ?? STAGES.find(name => !done.has(name)) ?? 'done', episode };
 }
 export function manageWorkflow(raw) {
-    const input = workflowSchema.parse(raw);
+    const input = parseInput(workflowSchema, raw);
     if (input.action !== 'status')
         requireReadyProject(input.episode);
     const episode = fs.realpathSync(input.episode);

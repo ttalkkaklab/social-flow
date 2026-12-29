@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import { shotComposition, compositionPreview, checkShotRun, withMomentGuides, bindShotDraft, completeShotDirection, checkOrderedStates } from '../dist/shot-composition.js';
+import { shotComposition, compositionPreview, checkShotRun, withMomentGuides, bindShotDraft, completeShotDirection, checkOrderedStates, authoredSourceSpeechSchema, sourceSpeechSchema } from '../dist/shot-composition.js';
 import {momentImageBasis} from '../dist/shot-image-basis.js';
 import {pictureBeatsSchema} from '../dist/storyboard.js';
 import video from '../../skills/storyboard/references/shot-video.js';
@@ -219,6 +219,19 @@ test('a fragmented turn preserves source spacing and punctuation at every join',
     card.narration=[{...card.narration[0],tts:source.replace(/\s+/, '')+'!'}];
     assert.throws(()=>checkShotRun(board,1),/shot_source_speech_changed/);
   }
+});
+
+test('authored speech offsets are filled only for words that stand in one place', () => {
+  const read = (source, text, at = {}) => authoredSourceSpeechSchema.safeParse({sentenceId:'go', source, text, ...at});
+  const spans = [read('Well. Come here.', 'Come here.'), read('🙂 Go on.', 'Go on.')].map(result => [result.data?.start, result.data?.end]);
+  assert.deepEqual(spans, [[6,16],[3,9]]);
+  assert.deepEqual(read('No, no, no.', 'no', {start:8,end:10}).data?.start, 8);
+  // A lone half of an emoji is not a place the words stand.
+  assert.equal(read('🙂', '\ude42').success, false);
+  for (const [source, text, at, places] of [['aaa', 'aa', {}, /0 to 2, 1 to 3/], ['No, no.', 'no', {start:4}, /4 to 6/], ['No, no.', 'no', {start:0,end:2}, /4 to 6/], ['No, no.', 'yes', {}, /word for word/]])
+    assert.match(read(source, text, at).error.issues[0].message, places);
+  // A stored span without offsets is still damaged data.
+  assert.equal(sourceSpeechSchema.safeParse({sentenceId:'go', source:'Go.', text:'Go.'}).success, false);
 });
 
 test('the preview and call preserve ordered source speech across turns and reject an embedded cut', () => {

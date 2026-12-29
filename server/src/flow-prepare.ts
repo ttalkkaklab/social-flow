@@ -1,3 +1,4 @@
+import { parseInput } from './tool-define.js';
 import { actionResidual, actionTurns, verifyActionBoard, verifyActionReceipts } from './action-spec.js';
 import {assetCoverage} from './asset-coverage.js';
 import { createHash } from 'node:crypto';
@@ -474,7 +475,7 @@ export function prepareFlow(args:unknown, localBlocking=false, legacy=false, rep
 
 /** Keep the in-process inspection intact. Only shorten the reply sent to the host. */
 export function inspectFlow(args:unknown) {
-  const query=inspect.parse(args);
+  const query=parseInput(inspect,args);
   const report=prepareFlow(query);
   if (query.detail!=='summary') return report;
   const {images,units,requiredCharacters,cameraReviews,assetIssues,...rest}=report;

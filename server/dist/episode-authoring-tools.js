@@ -1,3 +1,4 @@
+import { parseInput } from './tool-define.js';
 import { retentionPoint, cohort, compareRetention, cohortRate } from './return-metrics.js';
 import { actionResolveSchema, resolveAction, actionResidual, verifyActionBoard } from './action-spec.js';
 import { spawnSync } from 'node:child_process';
@@ -34,6 +35,10 @@ const lineEdit = z.object({
 const detailDocument = z.union([document, z.object({ expectedSha256: revision, lineEdit }).strict()]);
 const answer = z.string().trim().min(1);
 const storyStages = z.object({ lack: answer, goal: answer, obstacle: answer, choice: answer, change: answer }).strict();
+const promptRead = episodeSchema.extend({
+    sceneNos: z.array(z.number().int().positive()).min(1).max(100).refine(rows => new Set(rows).size === rows.length, 'Name each scene once').optional()
+        .describe('Return only these scenes, by their board numbers: image drafts, camera plans, reviews, ranges, groups and video prompts. Omit for the whole episode.'),
+}).strict();
 const storyRead = episodeSchema.extend({
     previous: z.string().refine(name => /^[\p{L}\p{N}][\p{L}\p{N}._-]*$/u.test(name), 'Name an episode folder beside this one, without a path.').optional()
         .describe('The episode this one follows, as its folder name. Use it before a synopsis records promises.previous, or for a standalone episode with a returning cast.'),
@@ -211,17 +216,22 @@ function deliveryTurns(cards) {
         }
     });
 }
-function readPrompts({ episode }) {
+function readPrompts({ episode, sceneNos }) {
     const dir = directoryFor(episode);
     const { win, sha256 } = readBoard(dir);
     const { validatedRevisions, boardRevision, tracked } = readAuthoringStatus(dirname(dir), win);
-    const sceneNumbers = [...new Set((win.SCENES ?? []).map(s => s.scene).filter((n) => typeof n === 'number'))];
+    const known = new Set([...(win.STRUCTURE?.scenes ?? []).map(scene => scene.no), ...(win.SCENES ?? []).map(card => card.scene)]);
+    const absent = sceneNos?.filter(no => !known.has(no)) ?? [];
+    if (absent.length)
+        throw new Error('Unknown scene ' + absent.join(', '));
+    const chosen = (no) => !sceneNos || no !== undefined && sceneNos.includes(no);
+    const sceneNumbers = [...new Set((win.SCENES ?? []).map(s => s.scene).filter((n) => typeof n === 'number' && chosen(n)))];
     const check = cameraReadinessSnapshot(episode, win, undefined, sha256);
     const cameraReviews = sceneNumbers.map(n => {
         const { evidenceFiles, ...summary } = check(n);
         return summary;
     });
-    const videoScenes = (win.STRUCTURE?.scenes ?? []).filter(scene => !videoPromptIssue(win, scene));
+    const videoScenes = (win.STRUCTURE?.scenes ?? []).filter(scene => chosen(scene.no) && !videoPromptIssue(win, scene));
     const eligible = new Set(videoScenes.map(scene => scene.no));
     const { videoPromptScope, sceneCameraRanges, cameraParts } = boardCameraDirections(win, episodeCameraWording(episode));
     const videoCameraPlans = cameraParts.filter(part => eligible.has(part.sceneNo)).map(plan => {
@@ -242,11 +252,11 @@ function readPrompts({ episode }) {
         return (record?.groups ?? []).map((group) => ({ sceneNo: scene.no, part: group.key, shotIds: group.shotIds, frames: group.frames }));
     });
     const grouped = new Set(cameraGroups.flatMap(group => group.shotIds));
-    return { sha256, boardRevision, validatedRevisions, tracked, cameraReviews, videoPromptScope,
+    return { sha256, boardRevision, validatedRevisions, tracked, ...(sceneNos && { sceneNos }), cameraReviews, videoPromptScope,
         ...(cameraGroups.length ? { cameraGroups } : {}),
         sceneCameraRanges: sceneCameraRanges.filter(scene => eligible.has(scene.sceneNo)),
         videoCameraPlans,
-        imagePromptDrafts: (win.SCENES ?? []).flatMap(shot => [
+        imagePromptDrafts: (win.SCENES ?? []).filter(shot => chosen(shot.scene)).flatMap(shot => [
             ...Object.entries(shot.visual?.imagePromptDrafts ?? {}).map(([role, prompt]) => ({ id: shot.id, role, prompt })),
             ...(shot.visual?.guideFrames ?? []).flatMap((guide, i) => guide.prompt ? [{ id: shot.id, guideFrame: i + 1, prompt: guide.prompt }] : []),
         ]),
@@ -363,7 +373,7 @@ function authoringTool(name, title, description, schema, run) {
     const tool = { name, title, description,
         annotations: { readOnlyHint: readOnly, openWorldHint: false, ...(readOnly ? {} : { destructiveHint: false, idempotentHint: true }) },
         inputSchema: zodToJsonSchema(schema, { $refStrategy: 'none' }) };
-    return { tool, call: (args) => run(schema.parse(args)) };
+    return { tool, call: (args) => run(parseInput(schema, args)) };
 }
 const platform = z.string().regex(/^[a-z][a-z0-9_-]{0,63}$/);
 const timestamp = z.number().int().nonnegative().safe();
@@ -478,7 +488,7 @@ export const episodeAuthoringTools = [
     authoringTool('story_read', 'Read episode story', 'Check cutReview for the ordered fiction events and possible repetitions. Read the five storyStages, episode synopsis, detailed story and their revision hashes. Inspect knowledge for the evidence behind each character’s decisions. Read promiseCoverage for the question, performed evidence and open series questions. Show synopsisPresentation for a reviewed synopsis. Use synopsisFindings to repair a draft. Before writing lines read cast: each character’s sheet speech notes (sheet.missing lists what the sheet leaves open) and precedent, the first and last line they spoke to each listener in the previous episode with its delivery note. previous.state is same, changed or unpinned against the revision the synopsis pinned; changed and unpinned lines are reference, not confirmed canon. Pass previous when no saved synopsis names the earlier episode.', storyRead, readStory),
     authoringTool('story_write', 'Write episode story', 'Before writing prose, save storyStages alone with expectedStoryStagesSha256 (null for a new plan). Then save the synopsis or detail against the returned stage file hash. For fiction mark character access and uncertainty on performed events. Inspect story_read.knowledge. For fast fiction include scenario-json.pacing. Resolve story_read.pacing findings with the writer before handoff. Use detail.lineEdit with 1-based beat and event positions, the current hashes and the replacement text.', storyWrite, writeStory),
     authoringTool('scene_camera_review', 'Review scene camera direction', 'Use status once for all scenes or sceneNos. Check an individual override with sceneNo and shotId. Inspect shotOverrides and reuse ready receipts in their own scope. Prepare and independently review each remaining scope, then record against its revision. Inspect crossSceneContext and unresolvedConflicts across scene boundaries and cycles. Give separate observations and alternatives for different viewer intentions. V2 photographic shots need viewer intent, size, angle and camera work. Validate depth when specified or required by a focus effect. Fix missing evidence and requiresRead conflicts before ready. For a deliberate exception give a separate visual justification per shot, code and momentId in conflictResolutions. Cover all parts before authoring prompts. Use observe to save measured playback intervals without rewriting the board.', cameraReview, reviewCamera),
-    authoringTool('prompt_read', 'Read episode prompts', 'Read image drafts, video prompts and revisions. For videoPromptScope=shot (STORY.shotVideoVersion 1 or 2), videoPrompts lists one row per generated shot with its shot ID in part. Each call lists spoken turns in performance order. Resolve shot_acting_required on the board before writing. Where the prompt names speakers with {id.voice} lines, write the cue of a turn unchanged above its speaker line. A localCue is in the story language: Flow adds it itself and such a line cannot carry it. Return a cueIssue to the director. Only scene_or_part boards share a prompt across a scene or part. Match sceneNo and part to videoCameraPlans for holds, cues, paths and landings. sceneCameraRanges gives inclusive storyboard shot numbers. cameraPromptIssue identifies missing or conflicting directions.', episodeSchema, readPrompts),
+    authoringTool('prompt_read', 'Read episode prompts', 'Read image drafts, video prompts and revisions. sceneNos narrows every list to those scenes. For videoPromptScope=shot (STORY.shotVideoVersion 1 or 2), videoPrompts lists one row per generated shot with its shot ID in part. Each call lists spoken turns in performance order. Resolve shot_acting_required on the board before writing. Where the prompt names speakers with {id.voice} lines, write the cue of a turn unchanged above its speaker line. A localCue is in the story language: Flow adds it itself and such a line cannot carry it. Return a cueIssue to the director. Only scene_or_part boards share a prompt across a scene or part. Match sceneNo and part to videoCameraPlans for holds, cues, paths and landings. sceneCameraRanges gives inclusive storyboard shot numbers. cameraPromptIssue identifies missing or conflicting directions.', promptRead, readPrompts),
     authoringTool('prompt_write', 'Write episode prompts', 'Save image and video drafts against the reviewed board and refresh its existing review page. Copy sceneNo and part from prompt_read.videoPrompts. Each spoken turn needs an English acting.direction on the board (shot_acting_required). For videoPromptScope=shot every video prompt requires a shot ID in part (scene_shot_required). Save its opening image under shot_reference and later images by guideFrame. The Prompt tab shows generation text and history. A reviewWarning means the save succeeded and the display needs a refresh.', promptWrite, writePrompts),
     authoringTool('glossary_read', 'Read the filmmaking glossary', 'Look up setup, payoff, cliffhanger, visual styles, filming techniques and their usage guides.', z.object({}).strict(), () => load(join(PLUGIN_ROOT, 'skills/_shared/episode-authoring/glossary.js')).readGlossary()),
 ];
