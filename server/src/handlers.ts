@@ -133,6 +133,9 @@ function boardReply(r:storyboard.ApplyResult, suffix=''): ToolResult {
     ...(!isError && boardSha256 !== undefined ? {structuredContent:{written,boardSha256,sha256,boardRevision,storyRevision,insertedShotIds}} : {})};
 }
 
+/** A compact call asked for fewer bytes, so its JSON drops the indentation too. */
+const indent = (args: unknown) => (args as {compact?: unknown} | undefined)?.compact ? 0 : 2;
+
 /** The worker has exited when this reports, so a failure leaves nothing running. */
 function ideogramResult(result: Awaited<ReturnType<typeof ideogram.generateIdeogramImage>>): ToolResult {
   if (!result.success) return { ...text(`Ideogram 4.6 Dev (local) failed: ${result.error}`, true), terminal: true };
@@ -1424,7 +1427,7 @@ export const ROUTES: Record<string, (args: unknown) => Promise<ToolResult>> = {
   },
   production_workflow: async args => {
     const read = (args as { action?: unknown })?.action === 'status' ? storyboard.readAddress(args, 'episode') : { args, normalized: [] };
-    return noted(text(JSON.stringify(manageWorkflow(read.args), null, 2)), read.normalized);
+    return noted(text(JSON.stringify(manageWorkflow(read.args), null, indent(read.args))), read.normalized);
   },
   // ── Storyboard ──
   episode_packaging: async (args) => {
@@ -1566,7 +1569,9 @@ export const ROUTES: Record<string, (args: unknown) => Promise<ToolResult>> = {
 for (const {tool, call} of episodeAuthoringTools) ROUTES[tool.name] = async args => {
   const reads = ['story_read', 'prompt_read'].includes(tool.name) || tool.name === 'scene_camera_review' && (args as { action?: unknown })?.action === 'status';
   const read = reads ? storyboard.readAddress(args, 'episode') : { args, normalized: [] };
-  return noted(text(JSON.stringify(call(read.args), null, 2)), read.normalized);
+  const value = call(read.args) as {results?:{ok?:boolean}[]} | undefined;
+  // A batch reports each row, so the call failed as soon as one row did.
+  return noted(text(JSON.stringify(value, null, indent(read.args)), Array.isArray(value?.results) && value.results.some(row => row.ok === false)), read.normalized);
 };
 for (const {name, source} of storyboardAliases) ROUTES[name] = ROUTES[source];
 

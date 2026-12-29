@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
-import { execFile } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
 import { promisify } from 'node:util';
 import { test } from 'node:test';
-import { linkSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ROUTES } from '../dist/handlers.js';
@@ -205,12 +205,83 @@ test('camera status checks multiple scenes without changing decisions and expose
       observation:'Her wrist covers the key.',alternative:'Tilt down to the lock.',reason:'The key must be readable.'}]}});
   const selected=await invoke({sceneNos:[2,1,2]});
   assert.deepEqual(selected.scenes.map(s=>s.sceneNo),[2,1]);
-  assert.deepEqual(selected.scenes[1].shotOverrides,[{shotId:scope.shotId,status:'needs_changes',revision}]);
+  assert.deepEqual(selected.scenes[1].shotOverrides,[{shotId:scope.shotId,status:'needs_changes',revision,blockedBy:[]}]);
   assert.equal((await invoke(scope)).scenes[0].status,'needs_changes');
   assert.equal(selected.scenes[1].status,'missing');
   await assert.rejects(invoke({sceneNo:2,shotId:scope.shotId}),/camera_review_scope/);
   await assert.rejects(invoke({sceneNos:[1],action:'prepare'}));
   await assert.rejects(invoke({expectedRevision:revision}));
+});
+
+test('a camera batch keeps each scope independent, stops once the board moves and shortens rows only on request', async t => {
+  const {episode,dir,workspace}=fixture(t);
+  const file=join(dir,'scenes.js');
+  writeFileSync(join(dir,'key.png'),'one picture');
+  const boards={STORY:{shotVideoVersion:1},SCENES:[1,2,2].map((scene,i)=>({scene,id:'s000'+(i+1),summary:'The key turns.',
+    referenceImage:'key.png',visual:{props:['brass-key'],guideFrames:[{triggers:['opening'],picture:'The key in the lock.',path:'key.png'}]},
+    shot:{cameraWork:{technique:'camera.static',reason:'Keep the key in view.'}}})),
+    STRUCTURE:{sequences:[{id:'q1',title:'The door',scenes:[1]},{id:'q2',title:'The hall',scenes:[2]}],scenes:[{no:1},{no:2}]}};
+  writeFileSync(file,Object.entries(boards).map(([k,v])=>'window.'+k+' = '+JSON.stringify(v)+';').join('\n'));
+  const receipt=name=>join(episode,'.work/scene-camera-reviews',name+'.json');
+  const invoke=async args=>{
+    const {content,isError}=await ROUTES.scene_camera_review({episode,...args});
+    return {isError,...JSON.parse(content[0].text)};
+  };
+  const review=(...shotIds)=>({reviewer:'Reader',independent:true,verdict:'ready',assessments:[{shotIds,
+    observation:'The teeth of the key stay lit.',alternative:'Move closer to the lock.',reason:'The hand must stay visible.'}]});
+  const old='0'.repeat(64), row={sceneNo:1,expectedRevision:old,review:review('s0001')};
+  for (const refused of [
+    {action:'prepare',sceneNo:1,items:[{sceneNo:2}]}, {action:'status',items:[{sceneNo:1}]}, {action:'status',compact:true},
+    {action:'prepare',items:[]}, {action:'prepare',items:[row]}, {action:'prepare',items:[{sceneNo:1,note:'x'}]},
+    {action:'record',items:[row,{sceneNo:2}]}, {action:'record',items:[row,row]},
+    {action:'record',items:[{...row,sceneNo:2},{...row,sceneNo:2,shotId:'s0002'}]},
+  ]) await assert.rejects(ROUTES.scene_camera_review({episode,...refused}),JSON.stringify(refused));
+  assert.ok(!existsSync(join(episode,'.work/scene-camera-reviews')));
+
+  const prepared=await invoke({action:'prepare',items:[{sceneNo:1},{sceneNo:9},{sceneNo:2,shotId:'s0003'}]});
+  assert.equal(prepared.isError,true);
+  assert.deepEqual(prepared.results.map(({index,target,ok,error})=>[index,target,ok,error?.code]),
+    [[0,{sceneNo:1},true,undefined],[1,{sceneNo:9},false,'camera_review_scene_missing'],[2,{sceneNo:2,shotId:'s0003'},true,undefined]]);
+  const [{value:first},,{value:third}]=prepared.results;
+  assert.deepEqual(first,await call('scene_camera_review',{episode,action:'prepare',sceneNo:1}));
+  assert.deepEqual([first.shots[0].props,first.sequenceContext.map(q=>q.id)],[['brass-key'],['q1']]);
+
+  // An out-of-date second row fails alone and leaves the first receipt in place.
+  const rows=[{...row,expectedRevision:first.revision},{sceneNo:2,shotId:'s0003',expectedRevision:old,review:review('s0003')}];
+  const mixed=await invoke({action:'record',compact:true,items:rows});
+  assert.equal(mixed.isError,true);
+  const {reviewedAt,...saved}=mixed.results[0].value;
+  assert.deepEqual(saved,{sceneNo:1,reviewer:'Reader',verdict:'ready',revision:first.revision,receipt:receipt('1')});
+  assert.deepEqual(JSON.parse(readFileSync(receipt('1'),'utf8')).assessments,rows[0].review.assessments);
+  assert.equal(mixed.results[1].error.code,'camera_review_stale');
+  assert.ok(!existsSync(receipt('2-s0003')));
+  rows[1].expectedRevision=third.revision;
+  const retried=await invoke({action:'record',items:[rows[1]]});
+  assert.equal(retried.isError,false);
+  assert.deepEqual(retried.results[0].value,JSON.parse(readFileSync(receipt('2-s0003'),'utf8')));
+
+  // The short packet carries the same evidence and points to the earlier review instead of repeating it.
+  const full=await call('scene_camera_review',{episode,action:'prepare',sceneNo:1});
+  const short=await call('scene_camera_review',{episode,action:'prepare',sceneNo:1,compact:true});
+  const {lastReview,pictures,shots,...same}=full, {priorReviews,media,shots:shortShots,...rest}=short;
+  assert.deepEqual(rest,same);
+  assert.deepEqual(priorReviews,[{reviewedAt,receipt:receipt('1')}]);
+  assert.ok(!JSON.stringify(short).includes(lastReview.assessments[0].observation));
+  assert.deepEqual(Object.fromEntries(media.flatMap(({path,sha256,slots})=>slots.map(slot=>[slot,{path,sha256}]))),pictures);
+  assert.equal(media.length,1);
+  assert.deepEqual(shortShots.map(s=>({...s,imageMarks:s.imageMarks.map(mark=>({...mark,picture:s.guideFrames[mark.guideFrame-1].picture}))})),shots);
+
+  // Another writer saves the board while the first row is being recorded.
+  const bin=join(workspace,'bin'), python=execFileSync('/usr/bin/which',['python3'],{encoding:'utf8'}).trim(), path=process.env.PATH;
+  mkdirSync(bin);
+  writeFileSync(join(bin,'python3'),'#!/bin/sh\necho >> "'+file+'"\nexec "'+python+'" "$@"\n',{mode:0o755});
+  const before=readFileSync(receipt('1'),'utf8');
+  process.env.PATH=bin+':'+path;
+  t.after(()=>{process.env.PATH=path;});
+  const raced=await invoke({action:'record',items:[rows[0],{sceneNo:2,shotId:'s0002',expectedRevision:old,review:review('s0002')}]});
+  assert.deepEqual(raced.results.map(r=>[r.ok,r.error.code]),[[false,'head_moved'],[false,'not_attempted']]);
+  assert.equal(raced.results[0].error.message,'head_moved: reread scenes.js');
+  assert.equal(readFileSync(receipt('1'),'utf8'),before);
 });
 
 test('Prompt routes compare both revisions and save only the requested frames, scene and parts', async t => {

@@ -112,6 +112,8 @@ function boardReply(r, suffix = '') {
     return { ...text((r.changed ? JSON.stringify(r, null, 2) : storyboard.renderApply(r)) + suffix, isError),
         ...(!isError && boardSha256 !== undefined ? { structuredContent: { written, boardSha256, sha256, boardRevision, storyRevision, insertedShotIds } } : {}) };
 }
+/** A compact call asked for fewer bytes, so its JSON drops the indentation too. */
+const indent = (args) => args?.compact ? 0 : 2;
 /** The worker has exited when this reports, so a failure leaves nothing running. */
 function ideogramResult(result) {
     if (!result.success)
@@ -1304,7 +1306,7 @@ export const ROUTES = {
     },
     production_workflow: async (args) => {
         const read = args?.action === 'status' ? storyboard.readAddress(args, 'episode') : { args, normalized: [] };
-        return noted(text(JSON.stringify(manageWorkflow(read.args), null, 2)), read.normalized);
+        return noted(text(JSON.stringify(manageWorkflow(read.args), null, indent(read.args))), read.normalized);
     },
     // ── Storyboard ──
     episode_packaging: async (args) => {
@@ -1459,7 +1461,9 @@ for (const { tool, call } of episodeAuthoringTools)
     ROUTES[tool.name] = async (args) => {
         const reads = ['story_read', 'prompt_read'].includes(tool.name) || tool.name === 'scene_camera_review' && args?.action === 'status';
         const read = reads ? storyboard.readAddress(args, 'episode') : { args, normalized: [] };
-        return noted(text(JSON.stringify(call(read.args), null, 2)), read.normalized);
+        const value = call(read.args);
+        // A batch reports each row, so the call failed as soon as one row did.
+        return noted(text(JSON.stringify(value, null, indent(read.args)), Array.isArray(value?.results) && value.results.some(row => row.ok === false)), read.normalized);
     };
 for (const { name, source } of storyboardAliases)
     ROUTES[name] = ROUTES[source];

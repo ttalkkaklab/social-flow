@@ -51838,6 +51838,8 @@ var receiptSchema = cameraAssessment.extend({
   shotDirections: external_exports.record(shotDirectionSnapshotSchema).optional(),
   rejectedShots: external_exports.record(external_exports.string().regex(/^[a-f0-9]{64}$/)).optional(),
   approvedBaseline: external_exports.record(shotDirectionSnapshotSchema).optional(),
+  // Says where a later board differs. An unknown version is ignored, never an approval or a refusal.
+  diagnostics: external_exports.object({ version: external_exports.number().int(), shared: external_exports.string(), shots: external_exports.record(external_exports.string()) }).passthrough().optional(),
   version: external_exports.literal(1),
   sceneNo: external_exports.number().int().positive(),
   revision: external_exports.string().regex(/^[a-f0-9]{64}$/),
@@ -60061,6 +60063,7 @@ var stateSchema = external_exports.object({
 var workflowSchema = external_exports.object({
   episode: external_exports.string().min(1),
   action: external_exports.enum(["status", "begin", "complete", "rewind", "review_cuts", "review_shot", "record_concerns"]),
+  compact: external_exports.boolean().optional(),
   concernRead: concernReadSchema.optional(),
   shotRead: shotReadSchema.optional(),
   legacyCutRead: legacyCutReadSchema.optional(),
