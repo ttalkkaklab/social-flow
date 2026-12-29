@@ -190,8 +190,17 @@ function validateKeys(keys, name, finish=false) {
     throw new Error(name+': keys must start at 0 and increase through the shot'+(finish?' (a move ends at 1)':''));
 }
 
+function validateCameraKeys(keys) {
+  validateKeys(keys,'camera',true);
+  for(const key of keys) {
+    if(key.fromShot && key.at!==0)throw Error('fromShot requires the opening camera key');
+    if(key.rollDeg!==undefined && (!Number.isFinite(key.rollDeg) || Math.abs(key.rollDeg)>180))
+      throw Error('camera rollDeg must be between -180 and 180');
+  }
+}
+
 function bindStaging(staging, blocking, m, assetRoot, dir, win) {
-  validateKeys(staging.camera,'camera',true);
+  validateCameraKeys(staging.camera);
   const pins=[];
   const ids=new Set();
   function pin(kind, item) {
@@ -262,14 +271,16 @@ function sources(staging, dir) {
   });
 }
 
-function cameraWaypoints(shot,keys) {
+function cameraWaypoints(shot,keys,fail) {
   const guides=(shot.visual?.guideFrames||[]).flatMap((g,i)=>g.cameraAnchor==='via'?[i+1]:[]);
   const interior=keys.slice(1,-1);
   const named=keys.filter(k=>k.guideFrame!==undefined);
   if(!guides.length&&!named.length)return [];
   const marks=named.length ? named : interior;
-  if(marks.length!==guides.length || marks.some((m,i)=>m.at<=0 || m.at>=1 || named.length&&m.guideFrame!==guides[i]))
-    throw new Error('blender_camera_direction: '+shot.id+' needs one ordered interior camera key for each via guide. Set guideFrame on those keys when there are additional marks.');
+  if(marks.length!==guides.length || marks.some((m,i)=>m.at<=0 || m.at>=1 || named.length&&m.guideFrame!==guides[i])){
+    fail('[via] needs one ordered interior camera key for each via guide (expected='+JSON.stringify(guides)+', keys='+JSON.stringify(marks.map(k=>k.guideFrame??k.at))+'). Set guideFrame when there are additional marks.');
+    return [];
+  }
   return guides.map((guideFrame,i)=>({guideFrame,at:marks[i].at}));
 }
 
@@ -300,14 +311,15 @@ function stillMovement(camera){
   }
 }
 
-function checkCamera(scene, shot, keys) {
+function checkCamera(scene, shot, keys, findings) {
   const direction = require('./scene-direction.js');
   const plan = direction.resolve(scene,[shot]).shots[0].camera;
   const still=(scene?.render?.mode||shot.shot?.render?.mode)==='still_camera'
     ?stillMovement(shot.shot?.render?.camera):undefined;
   const move = (still || direction.movement(plan?.id) || plan?.value || '').toLowerCase();
   const opening = keys[0], angle = shot.shot?.angle;
-  const fail = message => { throw new Error('blender_camera_direction: '+shot.id+' '+message); };
+  const issues = findings ?? new Set();
+  const fail = message => issues.add(message);
   const view = key => {
     const [x,y,z] = key.target.map((value,i)=>value-key.position[i]);
     return {yaw:Math.atan2(x,y), pitch:Math.atan2(z,Math.hypot(x,y))};
@@ -316,7 +328,8 @@ function checkCamera(scene, shot, keys) {
   const rad=Math.PI/180;
   if (angle==='eye' && Math.abs(pitch)>45*rad || angle==='high' && pitch>-3*rad || angle==='low' && pitch<3*rad ||
       angle==='overhead' && pitch > -80*rad || angle==='dutch' && Math.abs(opening.rollDeg||0)<.5)
-    fail('needs an opening camera matching its '+angle+' angle. (pitch='+(pitch*180/Math.PI).toFixed(1)+'deg, roll='+(opening.rollDeg||0).toFixed(1)+'deg)');
+    fail('[angle] needs an opening camera matching its '+angle+' angle. (pitch='+(pitch/rad)+'deg, roll='+(opening.rollDeg||0)+
+      'deg, expected '+({eye:'pitch ±45',high:'pitch ≤-3',low:'pitch ≥3',overhead:'pitch ≤-80',dutch:'absolute roll ≥0.5'})[angle]+'deg)');
   const difference = (a,b) => a.map((v,i)=>v-b[i]);
   const dot = (a,b) => a.reduce((sum,v,i)=>sum+v*b[i],0);
   const range=(p,q)=>Math.hypot(...difference(p,q));
@@ -342,13 +355,13 @@ function checkCamera(scene, shot, keys) {
   const excursion=field=>steps.reduce((sum,step)=>sum+Math.abs(step[field]),0);
   const moving=cameraMoving(keys);
   if (/^(static|locked|fixed|hold)\b/.test(move)) {
-    if (moving) fail('calls for a held camera. Keep its position, aim, roll and lens fixed.');
-  } else if (move && move!=='optical focus' && !moving && (still || plan?.id || /^(pan|tilt|dolly|crane|pedestal|zoom|truck|tracking|arc|aerial|whip|handheld)\b/.test(move))) fail('needs camera keys for '+move+'.');
+    if (moving) fail('[hold] calls for a held camera. Keep its position, aim, roll and lens fixed.');
+  } else if (move && move!=='optical focus' && !moving && (still || plan?.id || /^(pan|tilt|dolly|crane|pedestal|zoom|truck|tracking|arc|aerial|whip|handheld)\b/.test(move))) fail('[motion] needs camera keys for '+move+'.');
 
   // Signed moves are judged across the path to the landing. A brief anticipation can precede the move.
   const travel=total('travel'), forward=total('forward'), rise=total('rise');
   const landing=keys.at(-1);
-  const reject=()=>fail('needs camera keys that perform the planned '+move+'. (travel='+travel.toFixed(3)+'m, forward='+forward.toFixed(3)+'m, yaw='+(total('yaw')*180/Math.PI).toFixed(1)+'deg, lens='+opening.lensMm.toFixed(1)+'->'+landing.lensMm.toFixed(1)+'mm)');
+  const reject=(code='motion')=>fail('['+code+'] needs camera keys that perform the planned '+move+'. (travel='+travel.toFixed(3)+'m, forward='+forward.toFixed(3)+'m, yaw='+(total('yaw')*180/Math.PI).toFixed(1)+'deg, lens='+opening.lensMm.toFixed(1)+'->'+landing.lensMm.toFixed(1)+'mm)');
   const angularPixel=2*Math.atan(18/opening.lensMm)/640;
   const depthPixel=range(opening.position,opening.target)/640;
   const axialTravel=Math.max(depthPixel,.05*travel);
@@ -358,9 +371,9 @@ function checkCamera(scene, shot, keys) {
   const fixed=/\b(?:fixed|stationary|locked[ -]off) (?:camera|station|position|tripod)|\b(?:camera|station|position) (?:stays|remains|is) fixed\b/i.test(pathText);
   const translation=/\b(?:doll(?:y|ies|ying)|truck(?:s|ing)?|track(?:s|ing)?|pedestal(?:s|ing)?|cran(?:e|es|ing))\s+(?:in|out|left|right|up|down|back(?:wards?)?|forward|alongside|with)\b/i.test(pathText);
   const fixedStation=!still && (opticalZoom || fixed || (rotatesOnHead && !translation));
-  if(fixedStation && keys.some(key=>range(key.position,opening.position)>depthPixel))reject();
+  if(fixedStation && keys.some(key=>range(key.position,opening.position)>depthPixel))reject('fixed_station');
   const fixedLens=/\b(?:unchanged|fixed|constant|same) (?:lens|focal length)|\b(?:lens|focal length) (?:stays|remains|is) (?:constant|fixed|unchanged)|\bwithout (?:a |any )?zoom(?:ing)?\b/i.test(pathText);
-  if(fixedLens && excursion('lens')>epsilon)reject();
+  if(fixedLens && excursion('lens')>epsilon)reject('fixed_lens');
   if(move==='still push' || move==='still pull'){
     const scale=key=>key.lensMm/range(key.position,key.target);
     if(Math.log(scale(landing)/scale(opening))*(move==='still push'?1:-1)<1/640)reject();
@@ -408,7 +421,9 @@ function checkCamera(scene, shot, keys) {
     });
     if(!sweep || !bends)reject();
   }
-  return cameraWaypoints(shot,keys);
+  const marks=cameraWaypoints(shot,keys,fail);
+  if(!findings && issues.size)throw new Error('blender_camera_direction: '+shot.id+' '+[...issues].join('\n'));
+  return marks;
 }
 
 // A channel's already rendered, unassigned end card has no new shot direction.
@@ -653,4 +668,4 @@ function assemble(win, dir, args, render, createdDirs) {
     return report;
   } catch(e) { fs.rmSync(output,{recursive:true,force:true}); throw e; }
 }
-module.exports={singleShot,resolveAsset,register,catalog,bindStaging,sources,checkCamera,cameraMoving,clipMode,assemble,framePlan,partIds,needsStaging,reviewPartClips,summarizeContact,recipeIdentity};
+module.exports={singleShot,resolveAsset,register,catalog,bindStaging,validateCameraKeys,sources,checkCamera,cameraMoving,clipMode,assemble,framePlan,partIds,needsStaging,reviewPartClips,summarizeContact,recipeIdentity};

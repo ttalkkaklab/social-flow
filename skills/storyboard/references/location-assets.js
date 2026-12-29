@@ -37,13 +37,51 @@ function load(manifestPath){
   return m;
 }
 const blenderBin=()=>process.env.BLENDER||'/Applications/Blender.app/Contents/MacOS/Blender';
-function blender(job){
+// Only an explicit staging refusal can supply a repair. A Python crash or an
+// unrelated file in the job directory must keep the original error.
+function cameraDiagnostic(job,ctx,out){
+  const {token,shotId}=job.diagnostic;
+  if(!out.includes('ValueError: blender_camera_direction: '+shotId+' '+token))return;
+  const file=path.join(job.output,'camera-direction.json');
+  let report;
+  try{
+    const stat=fs.lstatSync(file);
+    if(!stat.isFile() || stat.size>128*1024)return;
+    report=read(file);
+  }catch{return;}
+  if(report?.token!==token || report.shotId!==shotId || !Array.isArray(report.issues) ||
+    !report.issues.length || !Number.isSafeInteger(report.total) || report.total<report.issues.length ||
+    report.issues.length>80 || !report.issues.every(i=>typeof i?.code==='string' && /^[a-z_]+$/.test(i.code) &&
+      typeof i.message==='string' && i.message.length && !/[\r\n]/.test(i.message)))return;
+  const ref=ctx.openingBounds?.reference;
+  const lines=report.issues.map(i=>'['+i.code+'] '+i.message);
+  if(ref)lines.push(referenceText(ref));
+  const proposal=report.proposal,keys=ctx.b.staging.camera;
+  let suggestion;
+  const invalid=report.issues.some(i=>i.code==='clip'||i.code==='mesh');
+  if(proposal && !invalid && !ctx.derivedMove && Number.isFinite(proposal.scale) && proposal.scale>0 &&
+    Array.isArray(proposal.targets) && proposal.targets.length===keys.length &&
+    proposal.targets.every(t=>Array.isArray(t) && t.length===3 && t.every(Number.isFinite))){
+    const adjusted=keys.map((key,i)=>({...key,target:proposal.targets[i],lensMm:key.lensMm*proposal.scale}));
+    if(cameraPasses(ctx,adjusted,ref,openingActors(ctx.b,ctx.sheetModels)))suggestion=adjusted;
+  }
+  if(suggestion)lines.push('Bind and Blender checks passed. Replace staging.camera and rerun bind and animatic. suggestedCamera='+JSON.stringify(suggestion));
+  else if(invalid)lines.push('Skipped camera search. Resolve clipping or missing geometry first.');
+  else if(ctx.derivedMove)lines.push('Skipped camera search for a derived micro move. Recheck the opening and its derived landing together.');
+  else lines.push('No verified repair in the bounded search. Check the listed blocking, sightlines and camera marks.');
+  return 'blender_camera_direction: '+shotId+' [animatic, '+report.total+' findings] '+lines.join('\n');
+}
+function blender(job,ctx){
+  if(ctx)job.diagnostic={shotId:ctx.s.id,token:crypto.randomBytes(16).toString('hex'),
+    opening:ctx.openingBounds,derived:ctx.derivedMove};
   const jobFile=path.join(job.output,'job.json');write(jobFile,job);
   const bin=blenderBin();
   try{execFileSync(bin,['--background','--disable-autoexec','--python-exit-code','1','--python',path.join(__dirname,'location-blender.py'),'--',jobFile],{stdio:['ignore','pipe','pipe'],timeout:job.manifest?.site?0:600000,maxBuffer:16*1024*1024});}
   catch(e){
     // The job folder names the shot; a staging refusal is raised inside Blender, so put it first with that name.
     const out=String([e.stdout,e.stderr,e.message].filter(Boolean).join('\n')),where=path.basename(job.output);
+    const diagnostic=ctx && e.status===1 && cameraDiagnostic(job,ctx,out);
+    if(diagnostic)throw Error(diagnostic);
     const reason=out.match(/blender_camera_direction:[^\n]*/g)?.pop();
     throw new Error((reason?reason.replace('blender_camera_direction:','blender_camera_direction: '+where+':')+'\n':'')+'Blender location job failed ('+where+'): '+out.slice(-2500));}
   finally{fs.rmSync(jobFile,{force:true});}
@@ -303,7 +341,7 @@ function requireSites(win,dir,ids){
     if(!b.staging?.camera?.some(k=>k.fromShot))sites.checkCamera(m,b,b.camera||m.cameras[b.cameraId]);
   }
 }
-function context(win,index,dir){
+function context(win,index,dir,stage){
   const s=win.SCENES?.[index];let b=s?.shot?.location;if(!b)return null;
   const scene=win.STRUCTURE?.scenes?.find(scene=>scene.no===s.scene);
   // A board may reference the channel library outside storyboard/, but the path must be explicit.
@@ -318,13 +356,16 @@ function context(win,index,dir){
     camera={...camera,width:wide?640:360,height:wide?360:640};
   }
   const sheetModels=b.staging?sheets.sources(b.staging,dir):[];
-  let waypoints=[];
+  let waypoints=[],openingBounds,guideMarks,derivedMove=false;
+  const guideIndices=[];
   if(b.staging){
-    const cast=openingCast(s);
+    if(stage==='animatic')sheets.validateCameraKeys(b.staging.camera);
+    const side=camera,cast=openingCast(s);
     const view=s.visual?.camera?.view;
     const actors=openingActors(b,sheetModels);
-    const opening=()=>shotCamera(m,{zoneId:b.zoneId,stateId:b.stateId,actors,cast,size:s.shot?.size,angle:s.shot?.angle,
-      width:camera.width,height:camera.height,side:camera,mustShow:b.mustShow,viewpoint:shotViewpoint(s),
+    let openingReference;
+    const opening=()=>openingReference??=shotCamera(m,{zoneId:b.zoneId,stateId:b.stateId,actors,cast,size:s.shot?.size,angle:s.shot?.angle,
+      width:side.width,height:side.height,side,mustShow:b.mustShow,viewpoint:shotViewpoint(s),
       view,backgroundView:s.visual?.camera?.backgroundView,propSubject:openingProp(view,b.staging,sheetModels)});
     let keys=b.staging.camera.map(key=>{
       if(!key.fromShot)return key;
@@ -338,6 +379,7 @@ function context(win,index,dir){
     const microDolly=require('./scene-direction.js').microDolly(micro);
     const eased=micro?.amplitude==='micro'&&(microDolly||keys.length===1);
     if(eased){
+      derivedMove=true;
       const {position,target}=keys[0], offset=position.map((v,i)=>v-target[i]);
       let end={position:target.map((v,i)=>v+offset[i]/micro.scale)};
       if(!microDolly){
@@ -351,11 +393,15 @@ function context(win,index,dir){
     b={...b,staging:{...b.staging,camera:keys,...(eased?{cameraInterpolation:'smooth'}:{})}};
     const pose=({position,target,lensMm,rollDeg})=>({position,target,lensMm,rollDeg:rollDeg??0});
     for(const key of keys)assert(C.cameraErrors({...camera,...pose(key)}));
-    if(!s.shot.location.staging.camera[0].fromShot && (view || s.visual?.camera?.backgroundView || b.mustShow.length || s.shot.angle==='ground' || cast.some(id=>actors.some(a=>a.id===id)))){
-      checkMeasuredOpening(s,{...camera,...pose(keys[0])},opening().camera,actors);
-    }
+    const issues=new Set();
     camera={width:camera.width,height:camera.height,...pose(keys[0]),end:pose(keys.at(-1))};
-    waypoints=sheets.checkCamera(scene,s,keys);
+    const fromShot=s.shot.location.staging.camera[0].fromShot;
+    if((!fromShot || stage==='animatic') && (view || s.visual?.camera?.backgroundView || b.mustShow.length ||
+      s.shot.angle==='ground' || cast.some(id=>actors.some(a=>a.id===id)))){
+      openingBounds=checkMeasuredOpening(s,camera,opening().camera,actors,
+        fromShot ? new Set() : issues);
+    }
+    waypoints=sheets.checkCamera(scene,s,keys,issues);
     if(require('./shot-moments.js').composed(win) && s.moments) {
       const moments = require('./shot-moments.js');
       const {frames} = moments.timing(s,scene,win.STORY.language);
@@ -364,6 +410,18 @@ function context(win,index,dir){
         if(g.cameraAnchor || g.triggers?.includes('opening') || !g.momentIds?.length) continue;
         waypoints.push({guideFrame:i+1,at:samples.get(i+1)});
       }
+    }
+    // Only new staging needs to resolve implicit openings. Older signed previews
+    // can still use the original mark list in signature().
+    const guides=new Set();
+    if(stage)guideMarks=guideSubjects({s,b,m,waypoints,scene},true,guides,guideIndices);
+    if(issues.size || guides.size){
+      const ref=openingReference?.camera;
+      const advice=stage==='bind' && !guides.size && !derivedMove && openingBounds &&
+        bindRepair({win,s,b,m,scene,camera},ref,actors,openingBounds);
+      throw new Error('blender_camera_direction: '+s.id+' ['+(stage||'opening')+'] '+[...issues,...guides].join('\n')+
+        (ref?' '+referenceText(ref):'')+
+        (advice?'\nBind checks only. Blender pending. Replace staging.camera with bindCamera='+JSON.stringify(advice):''));
     }
   }
   requireTravel(win,s,b,camera);
@@ -374,7 +432,7 @@ function context(win,index,dir){
   if(b.mustShow.some(id=>resolved.find(o=>o.id===id)?.visible===false))throw new Error('mustShow landmark hidden by location state');
   const spaces=win.SB_DOC?.spatialContinuity?.places;
   const room=spaces?.[b.zoneId ? b.id+'/'+b.zoneId : b.continuityGroup || b.id];
-  return {s,b,m,p,camera,sheetModels,scene,waypoints,room,zones};
+  return {s,b,m,p,camera,sheetModels,scene,waypoints,room,zones,openingBounds,guideMarks,guideIndices,derivedMove};
 }
 // What the set render holds, for the image prompt: inventory, state, invariants, landmarks and which proxy is whom.
 // english keeps out any name in another script, which an image model may letter into the picture.
@@ -430,7 +488,7 @@ function portraitFit(ctx){
   if(actors.length)return {margin:.05,actors};
 }
 // A shot may change scale mid-move. Its opening size cannot describe every marked composition.
-function guideFraming(guide,ids,regions,focus){
+function guideFraming(guide,ids,regions,focus,fail){
   if(!guide)return;
   if(guide.framing)return guide.framing;
   const picture=String(guide.picture||'').toLowerCase();
@@ -445,12 +503,12 @@ function guideFraming(guide,ids,regions,focus){
   if(!size)return;
   const subjects=[...new Set(regions.map(r=>r.actor))];
   const subjectId=subjects.length===1?subjects[0]:ids.includes(focus)?focus:ids.length===1?ids[0]:undefined;
-  if(!subjectId)throw new Error('blender_camera_direction: name the subject for this guide framing.');
+  if(!subjectId)return fail('needs a subject for this guide framing.');
   const position=picture.match(/\b(?:screen[ -]|frame[ -])(left|right)\b/)?.[1] ||
     picture.match(/\b(left|right) third\b/)?.[1] || (/\bcent(?:er|re)(?:ed|d)\b/.test(picture)?'center':undefined);
   return {subjectId,size,...(position?{position}:{})};
 }
-function guideSubjects(ctx,implicitOpening=true){
+function guideSubjects(ctx,implicitOpening=true,findings,indices){
   const {s,b,m,waypoints,scene}=ctx;
   const known=new Set([...(b.blocking?.actors||[]).map(a=>a.id),...b.staging.props.map(p=>p.id),...m.objects.map(o=>o.id)]);
   const route=scene?.directionDefaults?.cameraMoves?.find(r=>r.pictureBeat===s.pictureBeat);
@@ -490,7 +548,11 @@ function guideSubjects(ctx,implicitOpening=true){
     }
     return regions;
   }
-  function mark(at,guide,caption,fallback){
+  function mark(at,guide,caption,fallback,index){
+    const fail=message=>{
+      if(!findings)throw Error('blender_camera_direction: '+s.id+' '+message);
+      findings.add('[guide] guide '+index+' '+message);
+    };
     if(guide?.visibleSubjects?.length===0 && !guide.visibleHands?.length && !guide.visibleRegions?.length && !guide.framing)return;
     let ids=guide?.visibleSubjects??named(caption);
     const contactHands=[],contactProps=[];
@@ -507,7 +569,7 @@ function guideSubjects(ctx,implicitOpening=true){
     if(!ids.length)ids=named(fallback);
     if(!ids.length && guide){
       ids=guide.framing?[guide.framing.subjectId]:guide.visibleHands?.map(h=>h.actor) || guide.visibleRegions?.map(r=>r.actor) || openingSubjects(s).map(subject=>subject.id);
-      if(!ids.length)throw new Error('blender_camera_direction: '+s.id+' guide has no identifiable subject. Set visibleSubjects to the pictured IDs or [] for an empty frame.');
+      if(!ids.length)fail('has no identifiable subject. Set visibleSubjects to the pictured IDs or [] for an empty frame.');
     }
     let hands=guide?.visibleHands;
     if(!hands && guide && /\b(hands?|wrists?|palms?|fingers?)\b/i.test(caption)){
@@ -524,13 +586,16 @@ function guideSubjects(ctx,implicitOpening=true){
         });
       }
     }
-    if(ids.some(id=>!known.has(id)))throw new Error('blender_camera_direction: '+s.id+' has an unstaged guide subject. Bind its actor, prop or landmark.');
-    if(hands?.some(h=>!rigs.has(h.actor)))throw new Error('blender_camera_direction: '+s.id+' guide hand requires its staged character rig.');
+    for(const id of ids)if(!known.has(id))fail('has an unstaged guide subject '+id+'. Bind its actor, prop or landmark.');
+    for(const h of hands||[])if(!rigs.has(h.actor))fail('hand requires a staged character rig for '+h.actor+'.');
     const regions=picturedRegions(guide,ids);
-    if(regions.some(r=>!rigs.has(r.actor)))throw new Error('blender_camera_direction: '+s.id+' guide requires a staged character for its pictured body region.');
-    const framing=guideFraming(guide,ids,regions,s.visual?.camera?.view?.subjectId);
-    if(framing && !known.has(framing.subjectId))throw new Error('blender_camera_direction: '+s.id+' guide crop needs a staged subject.');
-    if(ids.length || hands?.length || regions.length)guideMarks.push({at,ids:[...new Set(ids)],...(hands?.length?{hands}:{}),...(regions.length?{regions}:{}),
+    for(const r of regions)if(!rigs.has(r.actor))fail('requires a staged character for '+r.actor+' '+r.part+'.');
+    const framing=guideFraming(guide,ids,regions,s.visual?.camera?.view?.subjectId,fail);
+    if(framing && !known.has(framing.subjectId))fail('crop needs a staged subject '+framing.subjectId+'.');
+    if(!ids.length && !hands?.length && !regions.length)return;
+    // Guide indices are diagnostics only. Keep them out of signed render inputs.
+    indices?.push(index);
+    guideMarks.push({at,ids:[...new Set(ids)],...(hands?.length?{hands}:{}),...(regions.length?{regions}:{}),
       ...(framing?{framing:{...framing,bodySpan:PERSON_SPAN[framing.size]}}:{}),
       ...(hands?.length && contactProps.length?{contact:[...contactProps,...contactHands.map(h=>h.actor)]}:{})});
   }
@@ -538,7 +603,7 @@ function guideSubjects(ctx,implicitOpening=true){
   for(const [i,g] of guides.entries()){
     const isStart=g.cameraAnchor==='start'||(implicitOpening&&!g.cameraAnchor&&g.triggers?.includes('opening'));
     const at=isStart?0:g.cameraAnchor==='end'?1:waypoints.find(w=>w.guideFrame===i+1)?.at;
-    if(at!==undefined)mark(at,g,g.picture,route?.target);
+    if(at!==undefined || findings && g.cameraAnchor==='via')mark(at,g,g.picture,route?.target,i+1);
   }
   if(!guides.some(g=>g.cameraAnchor==='end') && (route || b.staging.camera.length>1))mark(1,null,route?.end||b.staging.landing,route?.target);
   return guideMarks;
@@ -607,7 +672,7 @@ function plan(win,index,dir,{ready=false}={}){
 function bind(win,index,dir,{manifest,stateId,endStateId,cameraId,zoneId,route,mustShow=[],continuityGroup,continuityBreak,blocking,assetRoot,staging}){
   const p=path.resolve(manifest),m=load(p),s=win.SCENES[index];if(!s)throw new Error('unknown shot');
   const b={...(zoneId?{zoneId}:{}),...(route?{route}:{}),...(staging?{staging:sheets.bindStaging(staging,blocking,m,assetRoot,dir,win)}:{}),id:m.id,revision:m.revision,manifest:path.relative(dir,p),manifestSha256:fileHash(p),stateId,cameraId,mustShow,...(continuityGroup!==undefined?{continuityGroup}:{}),...(endStateId!==undefined?{endStateId}:{}),...(continuityBreak!==undefined?{continuityBreak}:{}),...(blocking!==undefined?{blocking}:{})};assert(C.bindingErrors(b,m));
-  const candidate={...win,SCENES:win.SCENES.map((item,i)=>i===index?{...item,shot:{...item.shot,location:b}}:item)};context(candidate,index,dir);
+  const candidate={...win,SCENES:win.SCENES.map((item,i)=>i===index?{...item,shot:{...item.shot,location:b}}:item)};context(candidate,index,dir,'bind');
   const conflict=require('./structure-contract.js').sceneGeography(candidate,s.scene).findings[0];
   if(conflict)throw new Error(conflict.what);
   s.shot={...s.shot,location:b};if(s.visual)delete s.visual.location;return b;
@@ -678,7 +743,7 @@ function stageAnimatic(win,dir,args,createdDirs){
   return sheets.assemble(win,dir,args,(shot,frames,fps,clips)=>stagingClip(win,win.SCENES.indexOf(shot),dir,frames,fps,clips,createdDirs),createdDirs);
 }
 function stagingClip(win,index,dir,frames,fps,clips,createdDirs){
-  const ctx=context(win,index,dir);
+  const ctx=context(win,index,dir,'animatic');
   if(!/^s\d{4,}$/.test(ctx.s.id)) throw new Error('Stable shot id required');
   const scale=640/Math.max(ctx.camera.width,ctx.camera.height);
   const camera={...ctx.camera,width:2*Math.max(1,Math.round(ctx.camera.width*scale/2)),height:2*Math.max(1,Math.round(ctx.camera.height*scale/2))};
@@ -693,7 +758,7 @@ function stagingClip(win,index,dir,frames,fps,clips,createdDirs){
     delete old.clip;
     delete old.sha256;
   }
-  const subjects={portraitFit:portraitFit(ctx),openingSubjects:openingSubjects(ctx.s),guideSubjects:guideSubjects(ctx),landmarks:layout.landmarks(ctx)};
+  const subjects={portraitFit:portraitFit(ctx),openingSubjects:openingSubjects(ctx.s),guideSubjects:ctx.guideMarks,landmarks:layout.landmarks(ctx)};
   const fingerprint=renderSignature(ctx,subjects.guideSubjects);
   // What Blender draws from, by content. The card's words, cue and landing are in the fingerprint and not here.
   const {camera:keys,cameraInterpolation,actors,props,pins}=ctx.b.staging;
@@ -723,7 +788,8 @@ function stagingClip(win,index,dir,frames,fps,clips,createdDirs){
   const relative='locations/'+ctx.s.id+'-stage-'+crypto.randomBytes(8).toString('hex'), output=safe(dir,relative);
   createdDirs?.add(output);
   try {
-    blender({...renderJob(ctx),action:'previz',blend:safe(path.dirname(ctx.p),ctx.m.assets.blend.path),camera,output,fps,frameEnd:frames,clip,...(kept?{videoOnly:true}:{}),fingerprint,waypoints:ctx.waypoints,...subjects});
+    blender({...renderJob(ctx),action:'previz',blend:safe(path.dirname(ctx.p),ctx.m.assets.blend.path),camera,output,fps,frameEnd:frames,clip,...(kept?{videoOnly:true}:{}),fingerprint,waypoints:ctx.waypoints,...subjects,
+      guideSubjects:subjects.guideSubjects.map((mark,i)=>({...mark,guideFrame:ctx.guideIndices[i]}))},ctx);
     if(kept){
       // A test stub may still emit staging.json beside previz.mp4; keep only the movie in this clip folder.
       fs.rmSync(path.join(output,'staging.json'),{force:true});
@@ -903,25 +969,43 @@ function actorVerticalAt(actor,fraction){
   return base+fraction*actor.crownHeight;
 }
 
-function checkMeasuredOpening(shot,actual,planned,actors){
+const coordinates=v=>'['+v.map(n=>Number(n).toFixed(5)).join(',')+']';
+function referenceText(ref){
+  return 'reference position='+coordinates(ref.position)+', target='+coordinates(ref.target)+', lensMm='+ref.lensMm;
+}
+
+// Perspective offsets and magnification are linear in focal length for a fixed pose.
+// Keep the world marks too, so Blender can reproject them when testing a different aim.
+function checkMeasuredOpening(shot,actual,planned,actors,issues){
   const view=shot.visual?.camera?.view,project=cameraProjection(actual);
-  const fail=message=>{throw new Error('blender_camera_direction: '+shot.id+' '+message);};
-  const fmt=v=>'['+v.map(n=>Number(n).toFixed(3)).join(',')+']';
-  const ref=`reference position=${fmt(planned.position)}, target=${fmt(planned.target)}, lensMm=${planned.lensMm}`;
-  const focus=project(planned.target), referenceDepth=Math.hypot(...planned.position.map((v,i)=>v-planned.target[i]));
-  const inside=p=>p&&Math.abs(p[0])<=1.02&&Math.abs(p[1])<=1.02;
-  if(!inside(focus))fail(`places its opening subject outside the frame (projected=${focus?fmt(focus.slice(0,2)):'behind-camera'}; ${ref}).`);
-  const magnification=(actual.lensMm/focus[2])/(planned.lensMm/referenceDepth);
-  if(magnification<.5 || magnification>2)fail(`needs a measured opening consistent with the authored crop (magnification=${magnification.toFixed(2)}, expected=0.50..2.00; ${ref}).`);
-  for(const focus of openingSubjects(shot)){
-    const subject=actors.find(a=>a.id===focus.id);
-    if(!subject || focus.detail)continue;
-    const [lo,hi]=focus.bodySpan;
-    const heights=focus.fullBody?[.025,(lo+hi)/2,.98]:[(lo+hi)/2];
-    const badH=heights.find(h=>!inside(project([subject.position[0],subject.position[1],actorVerticalAt(subject,h)])));
-    if(badH!==undefined){
-      const pt=project([subject.position[0],subject.position[1],actorVerticalAt(subject,badH)]);
-      fail(`places ${subject.id} outside the opening crop (projected=${pt?fmt(pt.slice(0,2)):'behind-camera'}; ${ref}).`);
+  const depth=Math.hypot(...planned.position.map((v,i)=>v-planned.target[i]));
+  const bounds={reference:planned,points:[],limit:1.02,min:10,max:300};
+  const include=point=>{
+    bounds.points.push(point);
+    const p=project(point);
+    if(!p)bounds.max=0;
+    else bounds.max=Math.min(bounds.max,actual.lensMm*bounds.limit/Math.max(Math.abs(p[0]),Math.abs(p[1])));
+    return p;
+  };
+  const inside=p=>p&&Math.abs(p[0])<=bounds.limit&&Math.abs(p[1])<=bounds.limit;
+  const fmt=p=>p?coordinates(p.slice(0,2)):'behind-camera';
+  const focus=include(planned.target);
+  if(!inside(focus))issues.add('[focus] places its opening subject outside the frame (projected='+fmt(focus)+', limit=±1.02).');
+  if(focus){
+    const unitLens=planned.lensMm*focus[2]/depth;
+    const magnification=(actual.lensMm/focus[2])/(planned.lensMm/depth);
+    bounds.min=Math.max(bounds.min,.5*unitLens);
+    bounds.max=Math.min(bounds.max,2*unitLens);
+    if(magnification<.5 || magnification>2)
+      issues.add('[magnification] needs a measured opening consistent with the authored crop (magnification='+magnification+', expected=0.50..2.00).');
+  }else issues.add('[magnification] skipped because the reference has no usable optical depth.');
+  for(const item of openingSubjects(shot)){
+    const subject=actors.find(a=>a.id===item.id);
+    if(!subject || item.detail)continue;
+    const [lo,hi]=item.bodySpan;
+    for(const h of item.fullBody?[.025,(lo+hi)/2,.98]:[(lo+hi)/2]){
+      const p=include([subject.position[0],subject.position[1],actorVerticalAt(subject,h)]);
+      if(!inside(p))issues.add('[opening_crop] places '+subject.id+' outside the opening crop (fraction='+h+', projected='+fmt(p)+', limit=±1.02).');
     }
   }
   if(view || shotViewpoint(shot) || shot.visual?.camera?.backgroundView){
@@ -929,17 +1013,51 @@ function checkMeasuredOpening(shot,actual,planned,actors){
     const a=axis(actual),b=axis(planned),length=Math.hypot(...a)*Math.hypot(...b);
     const cos=length>.001?(a[0]*b[0]+a[1]*b[1])/length:1;
     if(shot.shot.angle!=='overhead' && length>.001 && cos<Math.cos(Math.PI/4)){
-      const deg=Math.round(Math.acos(Math.max(-1,Math.min(1,cos)))*180/Math.PI);
-      fail(`faces the wrong side for its opening viewpoint (bearingErrorDeg=${deg}, max=45; ${ref}).`);
+      const deg=Math.acos(Math.max(-1,Math.min(1,cos)))*180/Math.PI;
+      issues.add('[bearing] faces the wrong side for its opening viewpoint (bearingErrorDeg='+deg+', max=45).');
     }
   }
   if(shot.shot.angle==='ground' && Math.abs(actual.position[2]-planned.position[2])>.4)
-    fail(`needs a camera near the floor for its ground angle (cameraZ=${actual.position[2].toFixed(3)}, expected≈${planned.position[2].toFixed(3)}).`);
+    issues.add('[ground] needs a camera near the floor for its ground angle (cameraZ='+actual.position[2]+', expected='+planned.position[2]+'±0.4).');
   if(view?.viewerId){
     const observer=actors.find(a=>a.id===view.viewerId);
-    if(observer && Math.hypot(...actual.position.map((v,i)=>v-planned.position[i]))>observer.height*.4)
-      fail(`needs its camera at the named observer for ${view.mode} (${ref}).`);
+    const distance=Math.hypot(...actual.position.map((v,i)=>v-planned.position[i]));
+    if(observer && distance>observer.height*.4)
+      issues.add('[observer] needs its camera at '+observer.id+' for '+view.mode+' (distance='+distance+', max='+observer.height*.4+').');
   }
+  return bounds;
+}
+
+function cameraPasses({win,s,b,m,scene,camera},keys,ref,actors){
+  if(keys.some(key=>C.cameraErrors({...camera,...key}).length))return false;
+  const issues=new Set();
+  if(ref)checkMeasuredOpening(s,{...camera,...keys[0]},ref,actors,issues);
+  sheets.checkCamera(scene,s,keys,issues);
+  if(issues.size)return false;
+  const candidate={...b,staging:{...b.staging,camera:keys}};
+  try{
+    // Bind can change the opening station. Blender trials keep the verified path.
+    if(win)requireTravel(win,s,candidate,camera);
+    if(m.site)sites.checkCamera(m,candidate,camera);
+  }catch{return false;}
+  return true;
+}
+
+function bindRepair(ctx,ref,actors,bounds){
+  const keys=ctx.b.staging.camera,first=keys[0];
+  const low=Math.max(bounds.min/first.lensMm,...keys.map(k=>10/k.lensMm));
+  const high=Math.min(bounds.max/first.lensMm,...keys.map(k=>300/k.lensMm));
+  if(low<=high){
+    const pad=Math.min((high-low)/2,.02);
+    const scale=Math.max(low+pad,Math.min(1,high-pad));
+    const adjusted=keys.map(k=>({...k,lensMm:k.lensMm*scale}));
+    if(cameraPasses(ctx,adjusted,ref,actors))return adjusted;
+  }
+  // A bad bearing or a target behind the lens cannot be fixed by zooming.
+  if(keys.length!==1)return;
+  const {position,target,lensMm}=ref;
+  const opening=[{...first,position,target,lensMm}];
+  if(cameraPasses(ctx,opening,ref,actors))return opening;
 }
 
 // Where each shown person stands in a camera's frame, in words: side, height on screen, depth order and body turn.
