@@ -178,14 +178,25 @@ const cameraMoves = [
 ];
 const moveFamily = (words) => cameraMoves.find(([, evidence]) => evidence.test(words))?.[0];
 const cameraNegated = /^(?:camera[: ]+)?(?:never|do(?:es)? not|doesn't|don't|must not)\b/i;
-const holdsCamera = (s) => !/\bzoom/i.test(s) && /^(?:static|locked(?:[- ]off)?|fixed) (?:camera|frame|shot)\b|^(?:lock off|hold (?:the |a )?(?:static |fixed |locked )frame)\b|\bcamera[: ]+(?:(?:is|stays?|remains?) |holds? (?:a |the )?)?(?:steady|still|static|fixed|locked|put)\b|\bcamera (?:does not|doesn't|never) moves?\b/i.test(s);
+// "no pan, tilt, or zoom" denies its whole list. An item that goes on to a direction starts a new instruction.
+const moveName = '(?:(?:camera|lens|further|extra|any) )?(?:pan(?:s|ning)?|tilt(?:s|ing)?|zoom(?:s|ing)?|doll(?:y|ies|ying)|push(?:es|ing)?(?:[- ]ins?)?|pull(?:s|ing)?(?:[- ](?:back|out)s?)?|' +
+    'track(?:s|ing)?|truck(?:s|ing)?|cran(?:es?|ing)|orbit(?:s|ing)?|arc(?:s|ing)?|roll(?:s|ing)?|drift(?:s|ing)?|shake|sway|reframing|mov(?:es?|ing|ements?)|motion)(?: (?:camera|shot|movements?|moves?|motion))?';
+const moveSides = '(?: (?:left|right|up|down|in|out)(?: (?:or|and|nor) (?:left|right|up|down|in|out))?)?';
+const deniedMoves = new RegExp('\\b(?:no|zero|without)\\s+' + moveName + '\\b' + moveSides +
+    '(?:(?:\\s*,\\s*(?:(?:and|or|nor)\\s+)?|\\s+(?:and|or|nor)\\s+|\\s*/\\s*)(?:(?:no|zero|without)\\s+)?' + moveName + '(?=\\s*(?:[,/]|$)|\\s+(?:and|or|nor|while|as|at|during|throughout|then)\\b))*', 'gi');
+// The rest of a held or denied instruction can still start a move.
+const nextMove = /^(?:(?:it|slowly|steadily|quickly|gently|smoothly|suddenly) )*(?:(?:whip[- ])?pan(?:s|ning)?|tilt(?:s|ing)?|zoom(?:s|ing)?|doll(?:y|ies|ying)|push(?:es|ing)?|pull(?:s|ing)?|track(?:s|ing)?|truck(?:s|ing)?|cran(?:es?|ing)|orbit(?:s|ing)?|arc(?:s|ing)?|follow(?:s|ing)?|glid(?:es?|ing)|mov(?:es?|ing)|ris(?:es?|ing)|descend(?:s|ing)?|retreat(?:s|ing)?|slid(?:es?|ing))\b/i;
+const laterMoves = (s, after) => s.split(after).slice(1).map(part => part.trim()).filter(part => nextMove.test(part) && moveFamily(part));
+const cameraMoving = (said) => said.flatMap(s => cameraNegated.test(s) ? laterMoves(s, /\bthen\b/i)
+    : holdsCamera(s) ? laterMoves(s, /\b(?:then|before)\b/i) : [s]);
+const holdsCamera = (s) => !/\bzoom/i.test(s.split(/\b(?:then|before)\b/i)[0]) && /^(?:static|locked(?:[- ]off)?|fixed) (?:camera|frame|shot)\b|^(?:lock off|hold (?:the |a )?(?:static |fixed |locked )frame)\b|\bcamera[: ]+(?:(?:is|stays?|remains?) |holds? (?:a |the )?)?(?:\w+ly )?(?:steady|still|static|fixed|locked|put)\b|\bcamera (?:does not|doesn't|never) moves?\b/i.test(s);
 // Only an instruction to the camera can establish its travel. Remove actor clauses and
 // dialogue before looking for the movement, preserving simultaneous dolly and lens directions.
 function cameraPredicates(prose) {
     const imperative = /^(?:(?:then|do not|never|slowly|steadily|quickly|gently) )*(?:static frame|locked[- ]off (?:frame|shot)|lock off|hold (?:the |a )?(?:static |fixed |locked )frame|pan|dolly|push in|push past|pull back|crane|tilt|zoom|truck|orbit|arc|circle|track|follow|whip[- ]pan|crash[- ]zoom|glide|move (?:closer|back|forward|alongside|laterally|sideways)|retreat|rise|descend|dive|fly|ride|slide)\b/i;
     const predicates = [];
     for (const sentence of prose.replace(/"[^"]*"|“[^”]*”|「[^」]*」/g, ' ').split(/[.!?;\n]+/)) {
-        const start = sentence.trim().replace(/^\[Shot \d+\]\s*/i, '')
+        const start = sentence.replace(deniedMoves, ' ').trim().replace(/^(?:,\s*)+/, '').replace(/^\[Shot \d+\]\s*/i, '')
             .replace(/^move the camera (?:straight )?back(?:wards?)?\b(?: along (?:its|the) track)?/i, 'Dolly out')
             .replace(/^move the camera (?:straight )?forwards?\b(?: along (?:its|the) track)?/i, 'Dolly in');
         if (/^follow (?:the |these )?(?:subsequent |ordered |visible |following )*(?:states|guides|references|instructions|pictures)\b|^follow the changes? in order\b/i.test(start))
@@ -193,9 +204,10 @@ function cameraPredicates(prose) {
         // A continuation cue for a line split across two shots can also begin with "Follow".
         if (/^follow (?:directly )?from the (?:previous|preceding) (?:clause|line|sentence)\b/i.test(start) && !/\bcamera\b/i.test(start))
             continue;
-        const subject = /\b(?:(?:static|locked(?:[- ]off)?|fixed|handheld|body-mounted) )?camera\b|\bshot (?=tracking|panning|tilting|following|moving|zooming)/i.exec(start);
-        const camera = subject && !/\b(?:at|towards?|past|near|behind|to|from|of|for|with) (?:the |a )?$/i.test(start.slice(0, subject.index))
-            ? start.slice(subject.index) : '';
+        // Someone who faces the camera acts. The camera itself can still move later in the sentence.
+        const subject = [...start.matchAll(/\b(?:(?:static|locked(?:[- ]off)?|fixed|handheld|body-mounted|(?<=^(?:(?:use|with) )?(?:an? |the )?)(?:tracking|panning|orbiting)) )?camera\b|\bshot (?=tracking|panning|tilting|following|moving|zooming)/gi)]
+            .find(found => !/\b(?:at|towards?|past|near|behind|to|from|of|for|with|into|fac(?:es?|ing)) (?:the |a )?$/i.test(start.slice(0, found.index)));
+        const camera = subject ? start.slice(subject.index) : '';
         // A clause that names its subjects' movement toward each other ("circle each other") is theirs, never the camera's.
         // A gaze can have a second verb after a comma without changing the camera.
         const bodyMotion = /^(?:(?:her|his|their|the|[\w’'-]+['’]s) )?(?:eyes|gaze|head|shoulders|hands|fingers)\b/i.test(start);
@@ -205,7 +217,8 @@ function cameraPredicates(prose) {
         if (predicate && /^camera (?:watches|observes|shows|frames|sees|records|captures)\b/i.test(predicate))
             continue;
         if (predicate)
-            predicates.push(predicate.split(/\s+(?:while|as|so that|and)\s+(?=(?:he|she|they|it|his|her|their|the (?!lens\b|camera\b)|a |an )\b)/i)[0]);
+            predicates.push(predicate.split(/\s+(?:while|as|so that|and)\s+(?=(?:he|she|they|it|his|her|their|the (?!lens\b|camera\b)|a |an )\b)/i)[0]
+                .split(/\s+(?:while|as|so that)\s+(?=\p{Lu})|\s+and\s+(?=\p{Lu}[\p{L}’'-]*\s+(?:tracks|follows|circles|rises|slides|moves|glides|tilts|retreats|approaches|pushes|pulls)\b)/u)[0]);
     }
     return predicates;
 }
@@ -372,7 +385,8 @@ export function bindDraftCamera(prompt, shots) {
         if (conflict)
             throw new Error('scene_camera_conflict: ' + shot.shotId + ' contradicts the planned ' + conflict + '.');
         if (cameraDrift(body, movement) === 'contradicted' || cameraDrift(preamble, movement) === 'contradicted')
-            throw new Error('scene_camera_conflict: shot ' + (index + 1) + ' (' + shot.shotId + ') calls for ' + movement + '.');
+            throw new Error('scene_camera_conflict: shot ' + (index + 1) + ' (' + shot.shotId + ') calls for ' + movement + '. Conflicting words: "' +
+                (driftClause(body, movement) ?? driftClause(preamble, movement)) + '".');
         const direction = [cameraMoveWords({ ...shot, movement }), cameraLanding(shot) && sentence('Final composition: ' + cameraLanding(shot))]
             .filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
         return '[Storyboard camera] ' + direction + ' [/Storyboard camera]' + (body ? '\n' + body : '');
@@ -380,6 +394,12 @@ export function bindDraftCamera(prompt, shots) {
     if (!headings.length)
         return bodies[0];
     return preamble + headings.map((heading, index) => heading[0].trimEnd() + '\n' + bodies[index].trimEnd()).join('\n');
+}
+/** The first camera instruction that breaks the planned move, or the sentence it sits in. */
+export function driftClause(prompt, movement) {
+    const prose = prompt.replace(/"[^"]*"|“[^”]*”|「[^」]*」/g, ' '), said = cameraPredicates(prose);
+    return [...cameraMoving(said), ...said, ...prose.split(/[.!?;\n]+/)].map(s => s.trim())
+        .find(s => s && cameraDrift(/\bcamera\b/i.test(s) ? s : 'The camera ' + s, movement) === 'contradicted');
 }
 /** Report clear omissions, holds and reversals in uncompiled prompt text. */
 export function cameraDrift(prompt, movement) {
@@ -389,7 +409,7 @@ export function cameraDrift(prompt, movement) {
     const clauses = prose.split(/[.!?;\n]+/);
     const said = cameraPredicates(prose);
     const dollyZoom = /^dolly[- ]zoom (in|out)$/i.exec(movement.trim());
-    const moving = said.filter(s => !holdsCamera(s) && !cameraNegated.test(s));
+    const moving = cameraMoving(said);
     const families = moving.map(moveFamily).filter((family) => !!family);
     if (heldMove.test(movement.trim()))
         return families.length || moving.some(s => /\bcamera (?:moves?|travels?|drifts?)\b/i.test(s)) ? 'contradicted' : null;

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import { shotComposition, compositionPreview, checkShotRun, withMomentGuides, bindShotDraft, completeShotDirection, checkOrderedStates } from '../dist/shot-composition.js';
+import { shotComposition, compositionPreview, checkShotRun, withMomentGuides, bindShotDraft, completeShotDirection, checkOrderedStates, authoredSourceSpeechSchema, sourceSpeechSchema } from '../dist/shot-composition.js';
 import {momentImageBasis} from '../dist/shot-image-basis.js';
 import {pictureBeatsSchema} from '../dist/storyboard.js';
 import video from '../../skills/storyboard/references/shot-video.js';
@@ -219,6 +219,19 @@ test('a fragmented turn preserves source spacing and punctuation at every join',
     card.narration=[{...card.narration[0],tts:source.replace(/\s+/, '')+'!'}];
     assert.throws(()=>checkShotRun(board,1),/shot_source_speech_changed/);
   }
+});
+
+test('authored speech offsets are filled only for words that stand in one place', () => {
+  const read = (source, text, at = {}) => authoredSourceSpeechSchema.safeParse({sentenceId:'go', source, text, ...at});
+  const spans = [read('Well. Come here.', 'Come here.'), read('🙂 Go on.', 'Go on.')].map(result => [result.data?.start, result.data?.end]);
+  assert.deepEqual(spans, [[6,16],[3,9]]);
+  assert.deepEqual(read('No, no, no.', 'no', {start:8,end:10}).data?.start, 8);
+  // A lone half of an emoji is not a place the words stand.
+  assert.equal(read('🙂', '\ude42').success, false);
+  for (const [source, text, at, places] of [['aaa', 'aa', {}, /0 to 2, 1 to 3/], ['No, no.', 'no', {start:4}, /4 to 6/], ['No, no.', 'no', {start:0,end:2}, /4 to 6/], ['No, no.', 'yes', {}, /word for word/]])
+    assert.match(read(source, text, at).error.issues[0].message, places);
+  // A stored span without offsets is still damaged data.
+  assert.equal(sourceSpeechSchema.safeParse({sentenceId:'go', source:'Go.', text:'Go.'}).success, false);
 });
 
 test('the preview and call preserve ordered source speech across turns and reject an embedded cut', () => {
@@ -622,6 +635,25 @@ test('action prose stays separate from speech, camera annotations and the compil
   assert.throws(()=>checkOrderedStates(shot,body.replace('She lets go.','')),/moment_order/);
   first.actionCue.response='He turns';
   assert.equal(actionDraftIssue(shot,scene,'He turns toward the camera.'),undefined);
+});
+
+test('the joined board words name their conflict before a draft exists',async()=>{
+  const {composedWordsIssue,checkContinuousPrompt}=await import('../dist/shot-composition.js');
+  const {scene,combine}=handoff(), shot=combine();
+  const issue=edit=>{const card=structuredClone(shot);edit(card);return composedWordsIssue(scene,card);};
+  assert.equal(issue(()=>{}),undefined);
+  assert.equal(issue(c=>{c.moments[1].visible='The host turns, facing the camera, no pan, tilt, or zoom.';}),undefined);
+  assert.equal(issue(c=>{c.narration=[{tts:'The camera pans left.'}];c.moments[1].visible='He says "The camera pans left."';}),undefined);
+  const drift=issue(c=>{c.moments[1].visible='He nods, then the camera pans left to the door.';});
+  assert.match(drift,/^scene_camera_conflict: /);
+  assert.match(drift,/"camera pans left to the door"/);
+  // Each direction is valid alone. Joined, they ask one held run for two setups.
+  const close=c=>{c.shot.size='cu';}, wide=c=>{c.shot.videoDesign={continuity:'Keep the wide shot of the counter.'};};
+  assert.equal(issue(close),undefined);
+  assert.equal(issue(wide),undefined);
+  assert.match(issue(c=>{close(c);wide(c);}),/^shot_setup_change: .*"Continuity change: Keep the wide shot of the counter\."/);
+  assert.match(issue(c=>{c.shot.size='ws';c.timeline={framing:'Close-up of the coin.'};}),/^shot_framing_conflict: /);
+  assert.throws(()=>checkContinuousPrompt('He nods. Cut to the road.',[]),/^Error: shot_setup_change: .*"Cut to the road\."/);
 });
 
 test('a mid-move crop travels in the continuous performance even without an illustrated guide', async()=>{

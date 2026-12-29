@@ -807,8 +807,18 @@ For face-to-face generated dialogue, apply [dialogue coverage](references/dialog
 use speaker-facing OTS/reverse when the speaking face carries the new information, or
 purposeful off_screen speech over a reaction, detail or spatial view when that carries it.
 Give each camera setup its own shot size and angle. In a one-take, show the listener responding through action.
+Look up saved values with `storyboard_read {path, level:"summary"}`. It returns the board hash,
+the stage and one short row per shot. Pick shots with `shotIds` or scenes with `sceneNos`, and name
+exact values with `fields`, for example `["shots.visual.guideFrames.path","scenes.exitTransition"]`.
+`projection.unmatched` lists each field no row has with the keys that exist there. Use the same
+selectors with `level:"assets"` for worn assets and missing evidence, and `prompt_read {episode, sceneNos:[2]}`
+for the prompts of one scene. Do not read `scenes.js` with a script.
 To change part of a saved shot, send only the changed fields with `storyboard_apply.shotPatches`
-and the current `expectedSha256`. Do not edit `scenes.js` with a script. A finding the board
+and the current `expectedSha256`: `{id:"s0010", patch:{shot:{size:"cu"}}}`. In a patch null removes
+a field. `storyboard_scene` keeps a saved field that you leave out. A row in `storyboard_apply.scenes`
+replaces the saved scene, so send every field it keeps. A refused call names the
+field, the form it takes and the accepted keys. Correct that field and send the call again.
+Do not edit `scenes.js` with a script. A finding the board
 already had comes back as a warning and does not block the edit. When a chat request changes what a
 picture or take shows, says or does, change the card first and generate from it. A retouch of an
 existing picture goes through `shot_image` with `editExisting`; the board keeps its instruction, and

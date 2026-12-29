@@ -13,6 +13,7 @@ the animatic. Older primitive and three.js sets remain readable for legacy board
 - [Bind and render a shot](#bind-and-render-a-shot)
 - [Shot frames for shot_image](#shot-frames-for-shot_image)
 - [Interactive review and camera changes](#interactive-review-and-camera-changes)
+- [After a small edit to an approved board](#after-a-small-edit-to-an-approved-board)
 - [Checks and compatibility](#checks-and-compatibility)
 
 ## Sets for shared places and their sheet panels
@@ -234,6 +235,29 @@ Refresh with `storyboard-html.js`. Each storyboard shot presents the background 
 
 Review pages carry each set's GLB bytes (`LOCATION_GLB` in `location-review-data.js` and in each library detail page), so the viewer also opens from a file URL. All runtime assets are bundled; no CDN is required.
 Exploration and wall hiding never write the set or the shot. `Export camera proposal` downloads a versioned JSON patch; apply with `{action:"camera",board:".../scenes.js",patch:"/downloaded/proposal.json"}`. It refuses a stale base fingerprint. Render, inspect, record the inspection and refresh afterward. This is an explicit proposal workflow, not a pretend save button on a read-only page. The shared local review shell is preserved.
+
+## After a small edit to an approved board
+
+Ask once before repairing anything:
+`production_workflow {episode,action:"status",shotIds:["s0008","s0010"]}`. Add
+`authoringStage:"storyboard"` for the full handoff. `readiness.rows` lists every blocker,
+review, advice and open question in repair order. `next` names the action and `after` the
+repair to finish first. The report writes nothing, and each real call checks again.
+
+| Row | What it asks for |
+|---|---|
+| `sequence_unknown_time` | A duration for the named shot. A request for a shot in another sequence goes ahead without it. The full handoff waits. |
+| `blender_previz_required` | Still sheets for that shot or scene. An edit stales the shots that see it: their own keyed change, camera or focus mark, the shared people and landmarks, and whatever an earlier shot leaves behind. Unaffected scene sheets inside a board reel still count. An inserted shot changes the sheet of its own scene. Its neighbours reuse their verified stills, so their sheets come back without a Blender run. |
+| `asset_coverage_required` with `field:"visual.assetReview.basis"` | A look at the props, outfits and background. Then save the basis from the row with `shotPatches`. |
+| `staged_picture_required` | The adopted file, or a new picture from the current guide. The row says what the old picture lost. |
+| wording rows such as `scene_camera_conflict` | New words in the quoted clause. The compiler reads the joined board fields before any draft exists. |
+| `cut_review_required`, `cycle_review_required` | An independent read. `review_shot` covers one changed shot with both joins. An insert together with another edit needs the storyboard handoff. |
+
+Older previews signed the whole room. When a place edit does not reach such a shot, the same
+guarded write moves its preview, reel row and picture pins to the shot's own signature and
+reports `staging_kept`. The old signature stays in `stagingPreview.carriedFrom`. A changed
+report, layout, guide or finished file leaves the evidence stale. Render it again. Matching
+pictures alone prove nothing, and a read or a status call never moves a signature.
 
 ## Checks and compatibility
 

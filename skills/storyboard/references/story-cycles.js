@@ -144,7 +144,7 @@ function draftCycles(board, pacing) {
 
 // A step offset locates its first evidence shot. Only the independent event
 // reading can establish when the viewer actually understood it.
-function cycleTiming(directory,board,cycles,flowTakes) {
+function cycleTiming(directory,board,cycles,flowTakes,targets) {
   const sequence = unified(board);
   const policy = cyclePolicy(directory) ?? (sequence ? sequenceLimits : undefined), findings = [];
   const issue = (code,where,what,level='bad') => findings.push({
@@ -185,7 +185,16 @@ function cycleTiming(directory,board,cycles,flowTakes) {
     }
     return {id,plannedSeconds:round(planned),rawSeconds:round(raw),editedSeconds:round(edited),steps};
   });
-  return {timing,findings,...(policy && {policy})};
+  // A missing time names a shot. It leaves a scoped request only when one other
+  // sequence owns that shot and no requested sequence shares its generated take.
+  const elsewhere = f => {
+    if (!targets || f.code!=='sequence_unknown_time') return false;
+    const holders = cycles.filter(q=>q.shotIds.includes(f.where));
+    if (holders.length!==1 || targets.has(holders[0].id)) return false;
+    const take = byId.get(f.where)?.take ?? [];
+    return !cycles.some(q=>targets.has(q.id) && take.some(c=>q.shotIds.includes(c.s.id)));
+  };
+  return {timing,findings:findings.filter(f=>!elsewhere(f)),...(policy && {policy})};
 }
 
 function readCycles(directory, board, pacing, flowTakes, shotIds) {
@@ -233,7 +242,7 @@ function readPlan(directory, board, pacing, flowTakes, shotIds) {
         try { missing=validateCycles({version:1,cycles},board); }
         catch (error) { issues.push({where:'sequences',what:error.message}); }
       }
-      const report = {sha256,unified:true,cycles,missingIntent:missing,...cycleTiming(directory,board,cycles,flowTakes)};
+      const report = {sha256,unified:true,cycles,missingIntent:missing,...cycleTiming(directory,board,cycles,flowTakes,issues.length ? undefined : targets)};
       if (issues.length) {
         report.draft=true;
         report.issue=issues[0].what;

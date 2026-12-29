@@ -391,6 +391,33 @@ test('shot requests keep local sequence checks and the full review still reports
   assert.ok(errors(['s0001']).includes('sequence_plan'));
 });
 
+test('an untimed shot holds back its own sequence and any take it shares, never a separate one',t=>{
+  const {dir,board,shots,q}=draft(t);
+  for (const shot of shots) shot.duration=15;
+  shots[0].duration=32;
+  shots[0].performance.unshift({kind:'action',key:'look',text:'An empty purse.'});
+  const first={...q,answerEvent:'fare',payoffLinks:[],withholdUntil:[],
+    mustUnderstand:[{before:'fare',fact:'No money.',evidence:['look']}],
+    steps:Object.fromEntries(sequences.fields.map(k=>[k,['fare']]))};
+  const second={...q,id:'next',scenes:[2],payoffLinks:[],steps:{...q.steps,goal:['empty'],attempt:['empty']}};
+  board.STRUCTURE.sequences=[first,second];
+  board.STRUCTURE.scenes=[{no:1},{no:2}];
+  shots.slice(1).forEach(shot=>shot.scene=2);
+  const untimed=ids=>groups.readCycles(dir,board,undefined,undefined,ids).findings.some(f=>f.code==='sequence_unknown_time');
+  delete shots[0].duration;
+  assert.equal(untimed(),true);
+  assert.equal(untimed(['s0001']),true);
+  assert.equal(untimed(['s0001','s0003']),true);
+  assert.equal(untimed(['s0003']),false);
+  // One generated scene can cross a sequence boundary. Its missing time affects both sides.
+  shots.forEach(shot=>shot.scene=1);
+  Object.assign(second,{scenes:[],fromShot:'s0002'});
+  assert.equal(untimed(['s0003']),true);
+  shots.slice(1).forEach(shot=>shot.scene=2);
+  Object.assign(second,{scenes:[2],fromShot:undefined,steps:{...second.steps,choice:['missing']}});
+  assert.equal(untimed(['s0003']),true);
+});
+
 test('an independent read renews only the requested shot in a previously approved sequence',t=>{
   const {dir,board,shots,review}=draft(t);
   const {episode}=manageProject({action:'episode',workspace:dir,topic:'ticket'});

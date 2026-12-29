@@ -258,6 +258,7 @@
   const alternatingViews = /\b(?:alternat(?:e[sd]?|ing|ion)|toggl(?:e[sd]?|ing)|intercut(?:s|ting)?|flip(?:s|ped|ping)?|juxtapos(?:e[sd]?|ing)|interlac(?:e[sd]?|ing)|cross[ -]?cut(?:s|ting)?|ping[ -]?pong(?:s|ing)?|back and forth)\b/gi;
   const viewTerm = /^(?:reverse|high|low|overhead|side|front|rear|opposite|different|interior|exterior|aerial|over-the-shoulder|bird|worm|profile|frontal|top|ground|point|ots|pov)\b/i;
   const movesInFrame = /\b(?:walks?|runs?|approach(?:es|ing)|steps?|advances?|leans?|backs?|retreats?|tightens?|widens?|narrows?|fills? the (?:frame|lens)|continuous (?:move|arc|pan|track|orbit)|unbroken (?:move|arc|pan|track|orbit))\b/i;
+  const pairSize = /\b(extreme long|medium full|wide|long|full|medium)(?:[- ](?:body|length|figure))?(?:\s+(?:vertical|horizontal|portrait|landscape|eye-level|\d+:\d+))*\s*$/i;
   const framingKey = term => term.toLowerCase().replace(/[- ]+/g,' ').replace(/^wide establishing\b/,'wide').replace(/ (?:angles?|views?|framings?|shots?)$/,'');
   // An explicit ellipsis belongs on a boundary. A clock face or a sign
   // can change independently of elapsed story time.
@@ -343,7 +344,9 @@
         const lead = sentence.slice(0,term.index);
         if (/\b(?:no|not|without|avoid|never|instead of|rather than)\b/i.test(lead)) continue;
         const axis = viewTerm.test(term[0]) ? 'view' : 'size';
-        const key = framingKey(term[0]), earlier = seen.get(axis);
+        // A two-shot counts people. "Full-body two-shot" repeats a full framing and adds the second person.
+        const own = framingKey(term[0]), pair = own==='two' && pairSize.exec(lead)?.[1];
+        const keys = pair ? [own,pair.toLowerCase()] : [own], earlier = seen.get(axis);
         const sequence = /\b(?:then|another|followed by|next|afterwards?|back to|instead|now)\b|(?:->|→)/i.test(lead);
         const fixed = /\b(?:locked|static|fixed)\b/i.test(lead);
         const introducesSubject = /^\s+(?:of|on|showing|shows|reveals|captures)\b/i.test(sentence.slice(term.index + term[0].length));
@@ -351,11 +354,11 @@
             /^\s*(?:(?:then|now|next)\s+)?(?:(?:a|an|the)\s+)?$/i.test(lead) &&
             /^(?:close[- ]?up|(?:wide|long|medium|two)[- ]shot)\b/i.test(term[0])) return true;
         if (earlier && !/\b(?:no|not|never|without|avoid)\b/i.test(lead) && viewOrder.test(lead)) return true;
-        if (earlier && (key !== earlier.key || sequence && !/\bsame\b/i.test(lead)) &&
+        if (earlier && (!keys.some(key=>earlier.keys.includes(key)) || sequence && !/\bsame\b/i.test(lead)) &&
             ((!moving && !travel) || fixed && earlier.fixed)) return true;
         if (!earlier && seen.size && sequence && !moving && !travel) return true;
         if (travel) seen.clear();
-        seen.set(axis,{key,fixed});
+        seen.set(axis,{keys,fixed});
         travel = false;
       }
     }

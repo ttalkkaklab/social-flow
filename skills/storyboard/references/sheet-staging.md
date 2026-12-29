@@ -197,9 +197,32 @@ the usual character, prop and location appearance references.
 
 ## Diagnostics and single-pass film review
 
-`blender_camera_direction` failures include measured projection values, expected crop
-bounds, active `portraitScale` and the `shotCamera` reference framing so camera setup
-errors can be corrected in one adjustment.
+Read the shot ID and stage in a `blender_camera_direction` refusal. Resolve the
+listed findings together. A refusal leaves the board unchanged.
+
+- At `bind`, check the reference pose, opening, move, via keys and guide subjects.
+  A `bindCamera=` array passes the camera checks available at bind. Blender still
+  needs to measure the actual poses, sightlines and framing.
+- At `animatic`, `guide=2` means the second guide and `guide frame 144` means
+  frame 144 of this shot. Check the measured bounds, blockers and limiting
+  portrait frame. A `scale_conflict` identifies the two limits that prevent a
+  single lens adjustment at the current aim.
+- A `suggestedCamera=` array passes the opening and move checks, the guide
+  measurements and the applicable full-path checks without further widening.
+  Compare the proposed composition with the intended shot. If it fits, replace
+  only `staging.camera` in the bind request, rebind and run `animatic` with
+  `clips:"none"`. On a shot-video v2 board, use `shotId` for the retry, then
+  assemble the board and review the cut. Neither suggestion changes the camera
+  automatically or replaces visual review.
+
+Blender first tries a common lens multiplier at the original aim. It can then
+shift the aim at each key by ±2.5%, ±8% or ±16% horizontally, or ±8% or ±16%
+vertically, measured in frame widths at the target. It keeps stations and timing
+fixed and tests at most two alternate aims against the full portrait meshes.
+If there is no verified suggestion, inspect the listed marks and sightlines.
+Restage a blocked subject or correct incompatible guide requirements. For a
+derived micro move, check the opening and the resulting landing together.
+Keep every required subject and crop. A limited search can miss a viable setup.
 
 Each shot row in the `animatic` reply and `animatic.json` carries `contact.summary`:
 `maxWristErrorMetres`, `wristMeasurementCount`, `maxContactGapMetres`, `contactCount`

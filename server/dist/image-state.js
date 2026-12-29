@@ -1,4 +1,5 @@
 import * as fs from 'node:fs';
+import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { z } from 'zod';
 import { atomicJson } from './routing-files.js';
@@ -22,9 +23,22 @@ export const imageJobSchema = z.object({
     evidence: z.string().optional(), updatedAt: z.string(),
 }).strict();
 const stateSchema = z.object({ version: z.union([z.literal(1), z.literal(2)]), openingSpendUsd: money, jobs: z.record(imageJobSchema) }).strict();
-export function readImageState(directory) {
+export function readImageState(directory, guards) {
     const file = path.join(directory, '.work/image-routing/state.json');
-    return fs.existsSync(file) ? stateSchema.parse(JSON.parse(fs.readFileSync(file, 'utf8'))) : undefined;
+    let bytes;
+    try {
+        bytes = fs.readFileSync(file);
+    }
+    catch (error) {
+        if (error.code !== 'ENOENT')
+            throw error;
+        if (guards)
+            guards[file] = null;
+        return undefined;
+    }
+    if (guards)
+        guards[file] = createHash('sha256').update(bytes).digest('hex');
+    return stateSchema.parse(JSON.parse(bytes.toString('utf8')));
 }
 function hasHistory(directory) {
     const events = path.join(directory, '.work/events.jsonl');

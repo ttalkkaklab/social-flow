@@ -12,6 +12,7 @@ import {
   probeSilhouetteProportion,
   selectProportionReference,
 } from '../dist/character-proportion.js';
+import { ROUTES } from '../dist/handlers.js';
 import { manageCharacter } from '../dist/character-manage.js';
 import { shotImageRequest } from '../dist/storyboard.js';
 import { approveVideo, executeVideo, planVideo } from '../dist/video-routing.js';
@@ -689,6 +690,33 @@ test('adversarial regressions: P1/P2 uncertainty gating, framing-specific baseli
   assert.equal(evaluateBoardProportionGate(epLegacy, boardLegacy, ['s0001']).status, 'ready');
 });
 
+test('proportion batches keep completed decisions when another image changes',async t=>{
+  const {channelDir}=makeWorkspace(t);
+  makeCharacter(channelDir,'legacy',{heightCm:170,proportions:'7.5 heads tall'});
+  const figures=['first','second'].map((name,index)=>makeFigurePng(join(channelDir,name+'.png'),{headH:56+index}));
+  const characters=[{characterId:'legacy',framing:'full_body',viewpoint:'front',measurements:{headsTall:7.5},confidence:.9}];
+  const items=figures.map(imagePath=>({imagePath,characters}));
+  const batch=(action,items)=>ROUTES.character_proportion({channelDir,action,items});
+  for(const invalid of [items[0],{...items[1],episodeDir:channelDir},{...items[1],characters:[]}])
+    assert.throws(()=>manageCharacterProportion({action:'review',channelDir,items:[items[0],invalid]}));
+  const rows=reply=>JSON.parse(reply.content[0].text).results;
+  const reviewed=rows(await batch('review',items));
+  const decision=({target,value})=>({imagePath:target,imageSha256:value.receipt.imageSha256,
+    decision:'approve',reviewer:'Reviewer',rationale:'I checked the head and shoulders.'});
+  const decisions=reviewed.map(decision);
+  makeFigurePng(figures[1],{headH:59});
+  const partial=await batch('resolve_manual',decisions);
+  assert.equal(partial.isError,true);
+  const [saved,stale]=rows(partial);
+  assert.equal(saved.ok,true,saved.error);
+  assert.equal(stale.index,1);
+  assert.match(stale.error,/proportion_review_stale/);
+  const before=readFileSync(saved.value.receiptPath);
+  const [revised]=rows(await batch('review',[items[1]]));
+  const retry=await batch('resolve_manual',[decision(revised)]);
+  assert.equal(retry.isError,false,retry.content[0].text);
+  assert.deepEqual(readFileSync(saved.value.receiptPath),before);
+});
 test('adversarial regressions: Flow driver receives ZERO upload/draft/generate calls when blocked, and sheet sync rejects failed costume previews', async (t) => {
   const { root, channelDir } = makeWorkspace(t);
   const actor = makeCharacter(channelDir, 'hero', { heightCm: 190, proportions: '8.82 heads tall' });

@@ -135,6 +135,48 @@ describe('routing consistency', () => {
   });
 });
 
+describe('refused arguments', () => {
+  it('every entry point answers a bad call in the same words, thrown or returned', async () => {
+    const said = async (name, args) => {
+      try { const { isError, content } = await ROUTES[name](args); return [isError, content[0].text]; } catch (error) { return ['thrown', error.message]; }
+    };
+    for (const [name, args, how, pattern] of [
+      ['storyboard_apply', { path: 'x', shotPatches: [{ id: 's0001', visual: {} }] }, 'thrown', /shotPatches\.0: unknown key\(s\): visual\. Accepted keys: id, patch/],
+      ['storyboard_scene', { board: 'x', scenes: [] }, 'thrown', /Use path instead of board/],
+      ['production_workflow', { action: 'complete', path: 'x' }, 'thrown', /episode/],
+      ['flow_session', { action: 'image_batch', continueIndependent: true }, 'thrown', /continueIndependent belongs to action "batch"/],
+      ['character_proportion', { action: 'check_gate', shotId: 's0001' }, true, /channelDir: Required/],
+      ['location_manage', { action: 'inspect', reviewLight: {} }, true, /unknown argument\(s\): reviewLight/],
+      ['story_music', { path: 'x', cues: [{ id: 'm1', identity: { sourceScenes: [2] } }] }, 'thrown', /worldSource/],
+    ]) {
+      const [thrown, message] = await said(name, args);
+      assert.equal(thrown, how, name);
+      assert.match(message, /^Invalid arguments/, name);
+      assert.match(message, pattern, name);
+    }
+  });
+
+  it('the board reads accept exactly the arguments they publish', async () => {
+    for (const name of ['storyboard_read', 'prompt_read']) {
+      const { properties, required } = byName.get(name).inputSchema;
+      const message = await ROUTES[name]({ bogus: 1 }).then(() => assert.fail('accepted'), error => error.message);
+      assert.deepEqual(message.match(/This tool accepts: ([^.]+)\./)[1].split(', ').sort(), Object.keys(properties).sort(), name);
+      assert.deepEqual([...message.matchAll(/^(?:Invalid arguments — )?(\w+): Required/gm)].map(match => match[1]), required, name);
+    }
+  });
+
+  it('a damaged record or a refused edit is not reported as a bad argument', async t => {
+    const dir = mkdtempSync(join(tmpdir(), 'refused-'));
+    t.after(() => rmSync(dir, { recursive: true, force: true }));
+    const file = join(dir, 'scenes.js'), board = 'window.SCENES = [{"id":"s0001","type":"points"}];\n';
+    writeFileSync(file, 'window.SCENES = [');
+    await assert.rejects(ROUTES.storyboard_read({ path: dir, level: 'summary' }), error => !/Invalid arguments/.test(error.message));
+    writeFileSync(file, board);
+    await assert.rejects(ROUTES.storyboard_apply({ path: dir, expectedSha256: 'f'.repeat(64), shotPatches: [{ id: 's0001', patch: { title: 'x' } }] }), error => !/Invalid arguments/.test(error.message));
+    assert.equal(readFileSync(file, 'utf8'), board);
+  });
+});
+
 /*
  * Operator tool on/off — <SNS_TOKEN_DIR>/disabled-tools.json holds a JSON array of
  * tool-name patterns. A listed tool is hidden from ListTools AND refused by CallTool

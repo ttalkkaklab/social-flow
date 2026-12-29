@@ -42,6 +42,22 @@ the missing, stale or revised scopes. Resolve open findings first. A scene
 status describes its scene receipt. Read `shotOverrides` for individual
 shots whose effective decision differs from the scene. Recheck after any relevant board or picture change.
 
+Clear `blockedBy` before asking for an approval. Each line is a board defect that makes `ready` impossible, such as a missing camera decision, a stale intent or a required moment outside the crop. Send all of them to the director together and check the repaired board again. An empty list approves nothing. A review meant to diagnose the problem may still read the packet and record `needs_changes`.
+
+On a stale scope, `changedShotIds` and `sharedChanged` say where to look first. With `changeScope:"unknown"` the receipt cannot say what moved. Either way every shot in that scope needs a fresh assessment, including the ones that did not change. When a replaced opening made the review stale, have the new opening checked before issuing the guides that depend on it.
+
+### Give the reviewer the evidence first
+
+Prepare all scopes that need a review in one call with `items:[{sceneNo},{sceneNo,shotId}]` and `compact:true`. Use a scene or its single shots, never both in one call. The compact packet lists each picture file once in `media` with the slots it fills, and names earlier reviews in `priorReviews` by receipt path. Prepare without `compact` returns the same evidence with the earlier review written out.
+
+Give one fresh reviewer the packets, their files and each `revision`. Leave earlier verdicts, suggested defences, claimed repairs and the director's reasons out of the task. The reviewer works in this order.
+
+1. Open the contact sheets, guide pictures and end frames. Check the moment windows, focus, contact, measurements, `crossSceneContext`, `sequenceContext` and both joins. Write down what is visible before reading `why` or `cameraWork.reason`.
+2. Compare that account with `feel` and `info`. Answer each conflict that allows an exception by its `code` and `momentId`.
+3. Open the receipts in `priorReviews` last. Say in `corrections` how the current evidence answers an open objection, or keep the objection open.
+
+For each scope the reviewer returns the packet `revision` and `review:{reviewer,independent:true,verdict,assessments,corrections?}`. Every shot ID appears once with its own observation, alternative and reason. Save them as returned with `action:"record"` and `items`. Each row succeeds or fails alone, so send only the failed rows again. `not_attempted` means the board moved during the call: prepare those scopes again and have them read again. Never copy one verdict to another scope or move a saved review to a new revision.
+
 For one independently rendered shot on a shot-video board, include its
 `shotId` and `sceneNo` in both prepare and record. Check both joins and the
 shot's own camera plan. This approval covers only that shot. Shared takes
@@ -67,7 +83,7 @@ For each shot, describe an observable cue, a different camera choice, and what t
 
 Read `sceneEdit` in the packet. In the assessment for the outgoing shot, compare the last visible action with the next angle, subject arrangement, eyeline and sound perspective. Challenge the effect against a straight cut and check each explicit part entry. For a J-cut compare the first audible onset with the picture lead. A silent action or pause before the line can consume that lead. For a dip compare its fades and zero inserted hold with the written timing. Record a discrepancy as `needs_changes`.
 
-Check `openReviews` alongside `lastReview` when switching between a shot and the whole scene. Correct the rejected shot before approving it separately. Editing another shot leaves the objection open.
+Check `openReviews` alongside `lastReview` (`priorReviews` in a compact packet) when switching between a shot and the whole scene. Correct the rejected shot before approving it separately. Editing another shot leaves the objection open.
 
 For an unresolved problem record `needs_changes`, return the issue to the director, and have a fresh reader check the revised scene before recording `ready`. Put what the recheck found in `review.corrections`. A justified hold can pass. The receipt follows the reviewed direction and the registered opening, landing and guide compositions. Replacing a reviewed picture, including its contents at the same path, requires a new check. A newly generated picture may fill a previously empty slot. Read-only inspection and historical takes remain available. The camera check certifies the host review of the plan; playback requires its own evidence.
 

@@ -466,12 +466,6 @@ function propPicture(entry, snapshot) {
   return snapshot?.references[0]?.path ?? refs.find((r) => r.version === entry.appearanceVersion && !r.condition)?.path ?? entry.imageUrl ?? refs[0]?.path;
 }
 
-// src/character-proportion.ts
-var import_node_crypto3 = require("node:crypto");
-var import_node_fs4 = require("node:fs");
-var import_node_module4 = require("node:module");
-var import_node_path5 = __toESM(require("node:path"), 1);
-
 // node_modules/zod/v3/external.js
 var external_exports = {};
 __export(external_exports, {
@@ -4513,6 +4507,15 @@ var coerce = {
 };
 var NEVER = INVALID;
 
+// node_modules/zod-to-json-schema/dist/esm/parsers/string.js
+var ALPHA_NUMERIC = new Set("ABCDEFGHIJKLMNOPQRSTUVXYZabcdefghijklmnopqrstuvxyz0123456789");
+
+// src/character-proportion.ts
+var import_node_crypto3 = require("node:crypto");
+var import_node_fs4 = require("node:fs");
+var import_node_module4 = require("node:module");
+var import_node_path5 = __toESM(require("node:path"), 1);
+
 // src/project.ts
 var nodeModule = __toESM(require("node:module"), 1);
 var import_node_path4 = require("node:path");
@@ -5302,6 +5305,11 @@ var characterProportionSchema = external_exports.discriminatedUnion("action", [
   outfitFramesSchema,
   retireOutfitSchema
 ]);
+var batchScope = { action: true, channelDir: true, episodeDir: true };
+var proportionBatchSchema = external_exports.discriminatedUnion("action", [
+  reviewProportionSchema.pick(batchScope).extend({ items: external_exports.array(reviewProportionSchema.omit(batchScope)).min(1).max(100) }),
+  resolveManualReviewSchema.pick(batchScope).extend({ items: external_exports.array(resolveManualReviewSchema.omit(batchScope)).min(1).max(100) })
+]);
 
 // src/flow-inputs.ts
 var import_node_crypto5 = require("node:crypto");
@@ -5729,6 +5737,9 @@ function cameraMoveWords(camera) {
   const otherTarget = target && !targetIsAction && !move?.includes("{target}") ? "Camera target: " + target : "";
   return [...new Set([direction + range, targetIsAction ? target : otherTarget, text(camera.path) || legacyPath].filter(Boolean).map(sentence))].join(" ");
 }
+var moveName = "(?:(?:camera|lens|further|extra|any) )?(?:pan(?:s|ning)?|tilt(?:s|ing)?|zoom(?:s|ing)?|doll(?:y|ies|ying)|push(?:es|ing)?(?:[- ]ins?)?|pull(?:s|ing)?(?:[- ](?:back|out)s?)?|track(?:s|ing)?|truck(?:s|ing)?|cran(?:es?|ing)|orbit(?:s|ing)?|arc(?:s|ing)?|roll(?:s|ing)?|drift(?:s|ing)?|shake|sway|reframing|mov(?:es?|ing|ements?)|motion)(?: (?:camera|shot|movements?|moves?|motion))?";
+var moveSides = "(?: (?:left|right|up|down|in|out)(?: (?:or|and|nor) (?:left|right|up|down|in|out))?)?";
+var deniedMoves = new RegExp("\\b(?:no|zero|without)\\s+" + moveName + "\\b" + moveSides + "(?:(?:\\s*,\\s*(?:(?:and|or|nor)\\s+)?|\\s+(?:and|or|nor)\\s+|\\s*/\\s*)(?:(?:no|zero|without)\\s+)?" + moveName + "(?=\\s*(?:[,/]|$)|\\s+(?:and|or|nor|while|as|at|during|throughout|then)\\b))*", "gi");
 var routeFillers = new Set("the a an this that his her its their our and or all between both each same one camera subject left right forward backward alongside beside parallel slowly fast steady close low high angle frame final opening end position height level point side screen keeping once until stop stopping visible at eye named then steadily foreground background out of view".split(" "));
 var directions = () => load6("../../skills/storyboard/references/scene-direction.js");
 function resolvedDirection(scene, cards) {
@@ -5989,14 +6000,30 @@ var boundaryBeforeSchema = external_exports.object({
   reason: external_exports.string().trim().min(1)
 }).strict();
 var nonEmpty = external_exports.string().trim().min(1);
-var sourceSpeechSchema = external_exports.object({
+var sourceSpan = external_exports.object({
   sentenceId: nonEmpty,
   source: nonEmpty,
   text: nonEmpty,
   start: external_exports.number().int().nonnegative(),
   end: external_exports.number().int().positive(),
   speaker: nonEmpty.optional().describe("Original speaker when the source identifies them. Keep this actor on every fragment of the line.")
-}).strict().refine((span) => span.end <= span.source.length && span.source.slice(span.start, span.end) === span.text, "Use UTF-16 offsets into the exact source sentence");
+}).strict();
+var sourceSpeechSchema = sourceSpan.refine((span) => span.end <= span.source.length && span.source.slice(span.start, span.end) === span.text, "Use UTF-16 offsets into the exact source sentence");
+function spansOf(source, text2) {
+  const whole = (i) => !(/[\ud800-\udbff]/.test(source[i - 1] ?? "") && /[\udc00-\udfff]/.test(source[i] ?? ""));
+  const found = [];
+  for (let start = source.indexOf(text2); start >= 0; start = source.indexOf(text2, start + 1))
+    if (whole(start) && whole(start + text2.length)) found.push({ start, end: start + text2.length });
+  return found;
+}
+var authoredSourceSpeechSchema = sourceSpan.partial({ start: true, end: true }).transform((span, ctx) => {
+  const places = spansOf(span.source, span.text), { start, end } = span;
+  if (start === void 0 && end === void 0 && places.length === 1) return { ...span, ...places[0] };
+  if (start !== void 0 && end !== void 0 && places.some((place) => place.start === start && place.end === end)) return { ...span, start, end };
+  const listed = places.slice(0, 8).map((place) => place.start + " to " + place.end).join(", ") + (places.length > 8 ? " and " + (places.length - 8) + " more" : "");
+  ctx.addIssue({ code: "custom", fatal: true, message: !places.length ? "text does not stand in source word for word. Copy it from source." : start === void 0 !== (end === void 0) ? "Give both start and end, or leave both out. text stands at " + listed + "." : start === void 0 ? "text stands in source more than once. Give start and end as UTF-16 offsets: " + listed + "." : "Use UTF-16 offsets into the exact source sentence. text stands at " + listed + "." });
+  return external_exports.NEVER;
+}).describe("The spoken words this picture carries. source is the whole line, text the part spoken here. Leave start and end out when text stands in source once. Otherwise give both as UTF-16 offsets.");
 function checkSourceCoverage(beats, ctx) {
   const positions = /* @__PURE__ */ new Map();
   for (const [i, beat] of beats.entries()) {
