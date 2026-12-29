@@ -1,3 +1,4 @@
+import { parseInput } from './tool-define.js';
 import { actionSlice } from './action-spec.js';
 import { checkOrderedStates } from './shot-composition.js';
 import { createHash, randomUUID } from 'node:crypto';
@@ -66,7 +67,7 @@ export const flowSessionSchema = z.discriminatedUnion('action',[
     rights:z.literal(true),confirmDirect:z.literal(true),maxCredits:z.literal(0)}).strict(),
   z.object({...browser,action:z.literal('batch'),approvedAttemptLimit,
     continueIndependent:z.literal(true).optional()
-      .describe('Keep free editors working on independent shots. Return completed, pending, failed and untouched entries. Never resend a submitted request.'),
+      .describe('For action batch only. Keep free editors working on independent shots. Return completed, pending, failed and untouched entries. Never resend a submitted request.'),
     ...batchEditors,
     entries:z.array(batchEntry).min(1).max(40),rights:z.literal(true),
     maxTotalCredits:z.number().int().nonnegative().max(1000000),confirmCharge:z.literal(true),confirmDirect:z.literal(true),
@@ -1523,7 +1524,7 @@ function preflight(input:Extract<Input,{action:'preflight'}>,files:ReturnType<ty
 }
 
 export async function flowSession(raw:unknown,drive:Driver=runEgo) {
-  const input=flowSessionSchema.parse(raw);
+  const input=parseInput(flowSessionSchema,raw);
   const files=localSources(input.episode);
   const episode=files.base;
   input.episode=episode;

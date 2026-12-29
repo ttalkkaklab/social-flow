@@ -51397,14 +51397,30 @@ var boundaryBeforeSchema = external_exports.object({
   reason: external_exports.string().trim().min(1)
 }).strict();
 var nonEmpty = external_exports.string().trim().min(1);
-var sourceSpeechSchema = external_exports.object({
+var sourceSpan = external_exports.object({
   sentenceId: nonEmpty,
   source: nonEmpty,
   text: nonEmpty,
   start: external_exports.number().int().nonnegative(),
   end: external_exports.number().int().positive(),
   speaker: nonEmpty.optional().describe("Original speaker when the source identifies them. Keep this actor on every fragment of the line.")
-}).strict().refine((span) => span.end <= span.source.length && span.source.slice(span.start, span.end) === span.text, "Use UTF-16 offsets into the exact source sentence");
+}).strict();
+var sourceSpeechSchema = sourceSpan.refine((span) => span.end <= span.source.length && span.source.slice(span.start, span.end) === span.text, "Use UTF-16 offsets into the exact source sentence");
+function spansOf(source2, text4) {
+  const whole = (i2) => !(/[\ud800-\udbff]/.test(source2[i2 - 1] ?? "") && /[\udc00-\udfff]/.test(source2[i2] ?? ""));
+  const found = [];
+  for (let start = source2.indexOf(text4); start >= 0; start = source2.indexOf(text4, start + 1))
+    if (whole(start) && whole(start + text4.length)) found.push({ start, end: start + text4.length });
+  return found;
+}
+var authoredSourceSpeechSchema = sourceSpan.partial({ start: true, end: true }).transform((span, ctx) => {
+  const places = spansOf(span.source, span.text), { start, end } = span;
+  if (start === void 0 && end === void 0 && places.length === 1) return { ...span, ...places[0] };
+  if (start !== void 0 && end !== void 0 && places.some((place) => place.start === start && place.end === end)) return { ...span, start, end };
+  const listed = places.slice(0, 8).map((place) => place.start + " to " + place.end).join(", ") + (places.length > 8 ? " and " + (places.length - 8) + " more" : "");
+  ctx.addIssue({ code: "custom", fatal: true, message: !places.length ? "text does not stand in source word for word. Copy it from source." : start === void 0 !== (end === void 0) ? "Give both start and end, or leave both out. text stands at " + listed + "." : start === void 0 ? "text stands in source more than once. Give start and end as UTF-16 offsets: " + listed + "." : "Use UTF-16 offsets into the exact source sentence. text stands at " + listed + "." });
+  return external_exports.NEVER;
+}).describe("The spoken words this picture carries. source is the whole line, text the part spoken here. Leave start and end out when text stands in source once. Otherwise give both as UTF-16 offsets.");
 function checkSourceCoverage(beats, ctx) {
   const positions = /* @__PURE__ */ new Map();
   for (const [i2, beat2] of beats.entries()) {
@@ -51481,6 +51497,28 @@ var backgroundAction = external_exports.discriminatedUnion("mode", [
 // src/episode-dispatch.ts
 import { AsyncLocalStorage } from "node:async_hooks";
 var dispatch = new AsyncLocalStorage();
+
+// node_modules/zod-to-json-schema/dist/esm/parsers/string.js
+var ALPHA_NUMERIC = new Set("ABCDEFGHIJKLMNOPQRSTUVXYZabcdefghijklmnopqrstuvxyz0123456789");
+
+// src/tool-define.ts
+function shapeOf(node, depth) {
+  if (!node) return "any";
+  if ("const" in node) return JSON.stringify(node.const);
+  if (node.enum) return node.enum.map((value) => JSON.stringify(value)).join(" | ");
+  const members = node.anyOf ?? node.oneOf;
+  if (members) return [...new Set(members.map((member) => shapeOf(member, depth)))].join(" | ");
+  if (Array.isArray(node.items)) return "[" + node.items.map((item2) => shapeOf(item2, depth)).join(", ") + "]";
+  if (node.type === "array") return "[" + shapeOf(node.items, depth) + ", \u2026]";
+  if (node.type === "object") {
+    const fields = Object.entries(node.properties ?? {});
+    if (!fields.length) return "{\u2026}";
+    return "{" + fields.map(([key, field]) => key + (node.required?.includes(key) ? "" : "?") + (depth > 0 ? ": " + shapeOf(field, depth - 1) : "")).join(", ") + "}";
+  }
+  if (node.type === "string" && node.pattern) return "string matching " + node.pattern;
+  return Array.isArray(node.type) ? node.type.join(" | ") : node.type ?? "any";
+}
+var inputShape = (node) => [2, 1, 0].map((depth) => shapeOf(node, depth)).find((text4) => text4.length <= 400) ?? shapeOf(node, 0);
 
 // src/character-proportion.ts
 import { createRequire as createRequire14 } from "node:module";
@@ -59144,9 +59182,6 @@ function resolveVideoDuration(tool, input) {
   return { args, timing: timing2 };
 }
 
-// node_modules/zod-to-json-schema/dist/esm/parsers/string.js
-var ALPHA_NUMERIC = new Set("ABCDEFGHIJKLMNOPQRSTUVXYZabcdefghijklmnopqrstuvxyz0123456789");
-
 // src/video-registry.ts
 var load11 = createRequire17(import.meta.url);
 var guided = (slots, people) => ({ start: "guide", slots, ...people ? { people } : {} });
@@ -60498,7 +60533,21 @@ var authorizationSchema = external_exports.object({
 
 // src/storyboard.ts
 import { createHash as createHash10, randomUUID as randomUUID6 } from "node:crypto";
-import { existsSync as existsSync7, mkdirSync as mkdirSync3, readFileSync as readFileSync15, readdirSync as readdirSync3, renameSync as renameSync3, statSync as statSync11, unlinkSync as unlinkSync2, writeFileSync as writeFileSync6 } from "node:fs";
+
+// src/storyboard-summary.ts
+var SHEET_FIELDS = ["characters", "locations", "props", "propContinuity", "spatialContinuity", "stagingAnimatics"];
+var ROOTS = ["shots", "scenes", "sequences", "SB_DOC", "assetCoverage"];
+var UNSAFE = ["__proto__", "constructor", "prototype"];
+function fieldIssue(field) {
+  const [root, ...rest] = field.split(".");
+  if (!ROOTS.includes(root) || !rest.length || rest.length > 8) return "Start with " + ROOTS.join("., ") + ". and name one to eight keys below it.";
+  if (rest.some((key) => !/^[\p{L}\p{N}_-]+$/u.test(key) || UNSAFE.includes(key))) return "Name plain keys joined with dots. An array takes the key of its rows, without an index.";
+  if (root === "SB_DOC" && !SHEET_FIELDS.includes(rest[0])) return "SB_DOC reads " + SHEET_FIELDS.join(", ") + ".";
+  if (root === "assetCoverage" && rest[0] !== "reports") return "Use assetCoverage.reports.";
+}
+
+// src/storyboard.ts
+import { existsSync as existsSync7, lstatSync, mkdirSync as mkdirSync3, readFileSync as readFileSync15, readdirSync as readdirSync3, renameSync as renameSync3, statSync as statSync11, unlinkSync as unlinkSync2, writeFileSync as writeFileSync6 } from "node:fs";
 import * as nodeModule7 from "node:module";
 import { basename as basename11, dirname as dirname5, isAbsolute as isAbsolute2, join as join7, relative, resolve as resolve5 } from "node:path";
 import { fileURLToPath as fileURLToPath7 } from "node:url";
@@ -60657,7 +60706,7 @@ var scenePartsSchema = external_exports.array(external_exports.object({
   videoDirection: sceneVideoDirectionSchema.partial().optional().describe("This part's own model-call fields (prompt, audio, referenceContinuity, h3Pacing, motionReferencePaths) and any direction that differs from the scene's"),
   frames: sceneFramesSchema.optional().describe("This part's opening and closing pictures; the opening defaults to its first shot's start image")
 }).strict()).min(1).describe("Parts B, C\u2026 of a scene longer than one model call can take (scene-parts.js). The scene's own fields direct part A. Part boundaries never change the scene's number, place, time or event.");
-var pictureBeatsSchema = external_exports.array(external_exports.object({
+var pictureBeatRow = external_exports.object({
   key: nonEmpty2.describe("Stable key inside this scene"),
   summary: nonEmpty2.describe("What the viewer sees here, in the story language"),
   opening: nonEmpty2.refine((value) => !nonEnglishOutsideQuotes(value), "Write the visible opening in English").describe("One visible instant in English. Include the evidence carried from the previous picture and keep any later reveal out."),
@@ -60670,7 +60719,10 @@ var pictureBeatsSchema = external_exports.array(external_exports.object({
   sourceSpeech: sourceSpeechSchema.optional(),
   scenarioEvidence: external_exports.record(nonEmpty2, nonEmpty2).optional().describe("For a translated or adapted action, map its scenario event key to the exact visible action phrase on its owning shot."),
   scenarioEvents: external_exports.array(nonEmpty2).optional().describe("Keys of actions or lines from the selected scenario first delivered in this shot, in performance order. Several events can share one shot.")
-}).strict()).refine((beats) => new Set(beats.map((beat2) => beat2.key)).size === beats.length, "Use each picture beat key once").superRefine(checkSourceCoverage);
+}).strict();
+var beatKeysOnce = (beats) => new Set(beats.map((beat2) => beat2.key)).size === beats.length;
+var pictureBeatsSchema = external_exports.array(pictureBeatRow).refine(beatKeysOnce, "Use each picture beat key once").superRefine(checkSourceCoverage);
+var authoredPictureBeatsSchema = external_exports.array(pictureBeatRow.extend({ sourceSpeech: authoredSourceSpeechSchema.optional() })).refine(beatKeysOnce, "Use each picture beat key once").superRefine(checkSourceCoverage);
 var renderPurposeIds = (() => {
   try {
     return renderPurposes();
@@ -60952,7 +61004,7 @@ var shotSchema = external_exports.object({
     }) };
   }).optional()
 }).passthrough();
-var readLevelSchema = external_exports.enum(["outline", "scenes", "shots", "full", "direction", "assets"]);
+var readLevelSchema = external_exports.enum(["summary", "outline", "scenes", "shots", "full", "direction", "assets"]);
 var audienceId = external_exports.string().trim().min(1);
 var recordingFile = external_exports.object({ songId: nonEmpty2, file: nonEmpty2, sha256: external_exports.string().regex(/^[a-f0-9]{64}$/) }).strict();
 var musicRecordingSchema = external_exports.union([recordingFile, recordingFile.extend({ provider: external_exports.literal("lyria"), model: nonEmpty2 })]);
@@ -60993,13 +61045,33 @@ var sfxEntriesSchema = external_exports.record(cueId, external_exports.object({
   seconds: external_exports.number().min(0.5).max(30).optional(),
   loop: external_exports.boolean().optional()
 }).passthrough().refine((v) => !v.recording || !v.asset, "a recording and a catalog asset cannot own the same effect").refine((v) => !!v.asset !== !!v.prompt, "name either a channel asset or a generation prompt").refine((v) => !v.loop || v.seconds === void 0 || v.seconds >= 5, "a loop needs at least five seconds"));
+var once = (rows) => new Set(rows).size === rows.length;
 var storyboardReadSchema = external_exports.object({
-  path: external_exports.string().min(1).describe("The storyboard directory, or its scenes.js"),
+  path: external_exports.string().min(1).describe("The storyboard directory (data/<channel>/episodes/<topic>/storyboard/) or its scenes.js"),
+  level: readLevelSchema.default("shots").describe("summary = start here to inspect: file hash, revisions, stage, scene ownership and one short row per shot (size, move, cast, binding, picture, asset basis), or just the named fields. assets = per-shot inventory, basis, search status and missing evidence. outline = sequences with scene numbers \xB7 scenes = scene cards with shot numbers \xB7 shots (default) = every shot summarised under its scene \xB7 full = raw shot objects too \xB7 direction = camera choices and counts, with actions and dialogue for reviewing timing and impact"),
+  shotId: external_exports.string().min(1).optional().describe("Stable shot ID. summary and assets return that shot. The other levels keep the whole flow and add raw selectedShot with scene and neighboring IDs. Unknown or duplicate IDs fail."),
+  shotIds: external_exports.array(external_exports.string().min(1)).min(1).max(100).refine(once, "Name each shot once").optional().describe("With level summary or assets: the shots to return, in place of shotId. assets then leaves out the bulk sheets."),
+  sceneNos: external_exports.array(external_exports.number().int().positive()).min(1).max(100).refine(once, "Name each scene once").optional().describe("With level summary or assets: the scenes whose shots to return. With shotIds, every shot and scene must belong to each other."),
+  fields: external_exports.array(external_exports.string().superRefine((field, ctx) => {
+    const issue = fieldIssue(field);
+    if (issue) ctx.addIssue({ code: "custom", message: issue });
+  })).min(1).max(32).refine(once, "Name each field once").optional().describe(`With level summary: return only these dotted fields, for example ["shots.shot.location.staging.actors.version","shots.visual.guideFrames.path","scenes.exitTransition","assetCoverage.reports.issues"]. Each starts with shots. (the raw card), scenes., sequences., SB_DOC. (${SHEET_FIELDS.join(", ")}) or assetCoverage.reports. and names up to eight keys. A key below an array applies to every row. projection.unmatched lists fields no row has, with the keys that exist there.`),
+  limit: external_exports.number().int().min(1).max(100).optional().describe("With level summary: shots per page, 50 by default."),
+  offset: external_exports.number().int().nonnegative().optional().describe("With level summary: zero-based position among the selected shots. Copy page.nextOffset."),
+  expectedSha256: external_exports.string().regex(/^[a-f0-9]{64}$/).optional().describe("With level summary: the sha256 of the first page. Every later page needs it."),
   audienceEndFor: audienceEndForSchema.optional(),
-  level: readLevelSchema.default("shots").describe("outline = sequences with scene numbers \xB7 scenes = scene cards with shot numbers \xB7 shots = every shot summarised under its scene \xB7 full = the raw shot objects too \xB7 direction = camera choices and counts, with actions and dialogue for reviewing timing and impact"),
-  shotId: external_exports.string().min(1).optional().describe("Stable shot ID to inspect, with its raw plan and neighboring shot IDs"),
-  includeTechniques: external_exports.boolean().default(true).describe("Return canonical technique ids, purposes, icons and provider instructions"),
-  includeContext: external_exports.boolean().default(true).describe("Include STORY, PRODUCTION and SB_DOC as unverified review context")
+  includeTechniques: external_exports.boolean().default(true).describe("Default true: return canonical techniqueCatalog with ids, purposes, unique icons, provider instructions, decision notes (avoid, pair, specify, vertical), guides for the shot_icons values without an entry, current selections and conflicting-plan advice. summary, direction and assets never carry it."),
+  includeContext: external_exports.boolean().default(true).describe("Default true: return STORY, PRODUCTION and SB_DOC for character, background, prop and scenario inspection. Recorded evidence is not verified by this read. summary, direction and assets never carry it.")
+}).superRefine((args, ctx) => {
+  const refuse = (key, message) => ctx.addIssue({ code: "custom", path: [key], message });
+  const summary = args.level === "summary";
+  if (args.shotId && args.shotIds) refuse("shotIds", "Give shotId or shotIds, not both");
+  for (const key of ["shotIds", "sceneNos"]) if (args[key] && !summary && args.level !== "assets")
+    refuse(key, `level ${args.level} always reads the whole board. Use ${key} with level "summary" or "assets"`);
+  for (const key of ["fields", "limit", "offset", "expectedSha256"]) if (args[key] !== void 0 && !summary)
+    refuse(key, `level ${args.level} does not take ${key}. Use it with level "summary"`);
+  if (summary && args.audienceEndFor) refuse("audienceEndFor", 'level summary does not take audienceEndFor. Use level "shots"');
+  if (summary && args.offset && !args.expectedSha256) refuse("expectedSha256", "Required on every page after the first. Copy sha256 from the first page");
 });
 var compositionCheckSchema = external_exports.object({
   measurements: external_exports.array(external_exports.object({
@@ -61163,7 +61235,8 @@ var transitionPatchSchema = external_exports.object({
 var nextTransitionSchema = external_exports.object(transitionFields).strict().refine(...secondsOnMovingJoins).refine(...reasonOnChosenJoins);
 var reviewedBoardSchema = external_exports.string().regex(/^[a-f0-9]{64}$/).optional().describe("The validated storyboard revision the implementer read before writing this prompt");
 var scenePatchSchema = sceneSchema.extend({
-  render: sceneRenderSchema.nullish().describe("Set the scene medium, or pass null to clear it when playing supplied footage.")
+  render: sceneRenderSchema.nullish().describe("Set the scene medium, or pass null to clear it when playing supplied footage."),
+  pictureBeats: authoredPictureBeatsSchema.optional()
 });
 var storyboardApplySchema = external_exports.object({
   expectedBoardRevision: reviewedBoardSchema,
@@ -61173,11 +61246,11 @@ var storyboardApplySchema = external_exports.object({
   set: external_exports.object({ structure: structureSchema.optional(), shots: external_exports.array(shotSchema).min(1) }).optional().describe("Replace the whole board \u2014 the structure and every shot. The way a new board is written"),
   structure: structureSchema.optional().describe("Replace window.STRUCTURE only"),
   sequences: external_exports.array(sequencePatch).optional().describe("Patch sequences by ID. Keep omitted roles and scenes."),
-  scenes: external_exports.array(scenePatchSchema).optional().describe("Upsert scenes by no. Use {no, render:null} to clear a superseded medium on a supplied scene."),
+  scenes: external_exports.array(scenePatchSchema).optional().describe("Upsert scenes by no. Beyond render or audienceSound alone, send the whole scene with the current value of every field it keeps. Use {no, render:null} to clear a superseded medium on a supplied scene."),
   sceneExits: external_exports.array(external_exports.object({ no: external_exports.number().int().positive(), exitTransition: sceneExitSchema }).strict()).min(1).optional().describe("Replace only the outgoing edits on the named scenes."),
   shots: external_exports.array(external_exports.object({ no: external_exports.number().int().positive(), shot: shotSchema })).optional().describe("Upsert shots by 1-based position; no = length + 1 appends"),
   shotsById: external_exports.array(external_exports.object({ id: shotIdSchema, shot: shotSchema })).optional().describe("Replace shots by their stable id (R6); the shot keeps that id. An unknown id is an error, nothing is written"),
-  shotPatches: external_exports.array(external_exports.object({ id: shotIdSchema, patch: external_exports.record(external_exports.unknown()) }).strict()).min(1).describe("Change only the given fields of saved shots. Objects merge, arrays replace, null removes a field. Needs expectedSha256").optional(),
+  shotPatches: external_exports.array(external_exports.object({ id: shotIdSchema, patch: external_exports.record(external_exports.unknown()) }).strict()).min(1).describe('Change only the given fields of saved shots, inside patch: {id:"s0010", patch:{shot:{size:"cu"}}}. Objects merge, arrays replace, null removes a field. Needs expectedSha256').optional(),
   imagePromptDrafts: external_exports.array(external_exports.union([
     external_exports.object({ id: shotIdSchema, role: imagePromptRole, prompt: nonEmpty2 }).strict(),
     external_exports.object({ id: shotIdSchema, guideFrame: external_exports.number().int().positive(), prompt: nonEmpty2 }).strict()
@@ -61186,7 +61259,7 @@ var storyboardApplySchema = external_exports.object({
     after: external_exports.number().int().min(0).optional(),
     afterId: shotIdSchema.optional(),
     shots: external_exports.array(shotSchema).min(1)
-  }).refine((e2) => e2.after === void 0 !== (e2.afterId === void 0), { message: "give exactly one of after (position) or afterId (shot id)" })).optional().describe("Insert shots after a 1-based position (0 = at the start) or after the shot with afterId. Later positions shift"),
+  }).refine((e2) => e2.after === void 0 !== (e2.afterId === void 0), { message: "give exactly one of after (position) or afterId (shot id)" })).optional().describe('Insert shots after a 1-based position (0 = at the start) or after the shot with afterId: {afterId:"s0010", shots:[\u2026]} with at least one whole shot. Later positions shift'),
   transitions: external_exports.array(transitionPatchSchema).min(1).optional().describe("Patch joins between separately edited cards. Use sceneExits for scene edits and story_shot.transitionCue inside a generated take."),
   removeShots: external_exports.array(external_exports.number().int().positive()).optional().describe("1-based positions to drop, resolved before the insert"),
   removeShotIds: external_exports.array(shotIdSchema).min(1).optional().describe("Shot ids to drop, resolved before the insert"),
@@ -61304,7 +61377,7 @@ var storySceneSchema = external_exports.object({
     speakers: sceneSpeakersSchema.optional(),
     speakerReferences: sceneSpeakerReferencesSchema.optional(),
     frames: sceneFramesSchema.optional(),
-    pictureBeats: pictureBeatsSchema.optional(),
+    pictureBeats: authoredPictureBeatsSchema.optional(),
     directionDefaults: sceneDefaultsSchema.optional(),
     videoDirection: sceneVideoDirectionSchema.optional(),
     parts: scenePartsSchema.nullable().optional().describe("Generate this scene in parts when it is longer than one model call or needs more voices than one call binds. List where parts B, C\u2026 start, each at a completed action, reaction or thought. The scene keeps its number, place, time, event and music. null generates it in one call again."),
@@ -61366,7 +61439,7 @@ var dramaticCue = external_exports.object({
   motifSubject: nonEmpty2.optional().describe("The person, faction or event a leitmotif stands for, in English: aceBrief names it"),
   worldSource: nonEmpty2.optional().describe("The prop or performer that plays this music in the scene, heard by the characters too"),
   sourceScenes: external_exports.array(external_exports.number().int().positive()).nonempty().optional()
-}).strict().refine((v) => v.roles || v.worldSource, "Name a musical role or a source in the scene").refine((v) => !v.sourceScenes || v.worldSource, "Name the source that will play in these scenes").refine((v) => !v.roles?.includes("leitmotif") || !!v.motifSubject, "Name the person, threat or event represented by the motif");
+}).strict().refine((v) => v.roles || v.worldSource, "Name a musical role in roles or a source in the scene in worldSource").refine((v) => !v.sourceScenes || v.worldSource, { path: ["worldSource"], message: 'Name the source that will play in these scenes. sourceScenes needs worldSource beside it, for example {worldSource:"the kitchen radio", sourceScenes:[2]}' }).refine((v) => !v.roles?.includes("leitmotif") || !!v.motifSubject, "Name the person, threat or event represented by the motif");
 var musicAnchorSchema = external_exports.object({ shotId: shotIdSchema, atSeconds: external_exports.union([musicSeconds, external_exports.literal("end")]) }).strict();
 var musicSpotSchema = external_exports.object({
   scenes: external_exports.array(external_exports.number().int().positive()).min(1).describe("One scene, or scenes that follow each other and share one unbroken span"),
@@ -61481,7 +61554,10 @@ var choice = external_exports.object({ id: nonEmpty2, reason: nonEmpty2 }).stric
 var shotViewContract = () => loadFromHere2(join7(REFERENCES_DIR, "shot-view.js"));
 var shotViewSchema = external_exports.custom().superRefine((view, ctx) => {
   const issues = shotViewContract().validate(view);
-  for (const message of issues) ctx.addIssue({ code: external_exports.ZodIssueCode.custom, message });
+  for (const [i2, message] of issues.entries()) ctx.addIssue({
+    code: external_exports.ZodIssueCode.custom,
+    message: i2 < issues.length - 1 ? message : message + ". Expected form: " + inputShape(shotViewContract().SCHEMA)
+  });
   if (issues.length) return;
   for (const field of ["subject", "crop", "viewerId"]) {
     if (view[field] && nonEnglishOutsideQuotes(view[field]))

@@ -466,12 +466,6 @@ function propPicture(entry, snapshot) {
   return snapshot?.references[0]?.path ?? refs.find((r) => r.version === entry.appearanceVersion && !r.condition)?.path ?? entry.imageUrl ?? refs[0]?.path;
 }
 
-// src/character-proportion.ts
-var import_node_crypto3 = require("node:crypto");
-var import_node_fs4 = require("node:fs");
-var import_node_module4 = require("node:module");
-var import_node_path5 = __toESM(require("node:path"), 1);
-
 // node_modules/zod/v3/external.js
 var external_exports = {};
 __export(external_exports, {
@@ -4513,6 +4507,15 @@ var coerce = {
 };
 var NEVER = INVALID;
 
+// node_modules/zod-to-json-schema/dist/esm/parsers/string.js
+var ALPHA_NUMERIC = new Set("ABCDEFGHIJKLMNOPQRSTUVXYZabcdefghijklmnopqrstuvxyz0123456789");
+
+// src/character-proportion.ts
+var import_node_crypto3 = require("node:crypto");
+var import_node_fs4 = require("node:fs");
+var import_node_module4 = require("node:module");
+var import_node_path5 = __toESM(require("node:path"), 1);
+
 // src/project.ts
 var nodeModule = __toESM(require("node:module"), 1);
 var import_node_path4 = require("node:path");
@@ -5989,14 +5992,30 @@ var boundaryBeforeSchema = external_exports.object({
   reason: external_exports.string().trim().min(1)
 }).strict();
 var nonEmpty = external_exports.string().trim().min(1);
-var sourceSpeechSchema = external_exports.object({
+var sourceSpan = external_exports.object({
   sentenceId: nonEmpty,
   source: nonEmpty,
   text: nonEmpty,
   start: external_exports.number().int().nonnegative(),
   end: external_exports.number().int().positive(),
   speaker: nonEmpty.optional().describe("Original speaker when the source identifies them. Keep this actor on every fragment of the line.")
-}).strict().refine((span) => span.end <= span.source.length && span.source.slice(span.start, span.end) === span.text, "Use UTF-16 offsets into the exact source sentence");
+}).strict();
+var sourceSpeechSchema = sourceSpan.refine((span) => span.end <= span.source.length && span.source.slice(span.start, span.end) === span.text, "Use UTF-16 offsets into the exact source sentence");
+function spansOf(source, text2) {
+  const whole = (i) => !(/[\ud800-\udbff]/.test(source[i - 1] ?? "") && /[\udc00-\udfff]/.test(source[i] ?? ""));
+  const found = [];
+  for (let start = source.indexOf(text2); start >= 0; start = source.indexOf(text2, start + 1))
+    if (whole(start) && whole(start + text2.length)) found.push({ start, end: start + text2.length });
+  return found;
+}
+var authoredSourceSpeechSchema = sourceSpan.partial({ start: true, end: true }).transform((span, ctx) => {
+  const places = spansOf(span.source, span.text), { start, end } = span;
+  if (start === void 0 && end === void 0 && places.length === 1) return { ...span, ...places[0] };
+  if (start !== void 0 && end !== void 0 && places.some((place) => place.start === start && place.end === end)) return { ...span, start, end };
+  const listed = places.slice(0, 8).map((place) => place.start + " to " + place.end).join(", ") + (places.length > 8 ? " and " + (places.length - 8) + " more" : "");
+  ctx.addIssue({ code: "custom", fatal: true, message: !places.length ? "text does not stand in source word for word. Copy it from source." : start === void 0 !== (end === void 0) ? "Give both start and end, or leave both out. text stands at " + listed + "." : start === void 0 ? "text stands in source more than once. Give start and end as UTF-16 offsets: " + listed + "." : "Use UTF-16 offsets into the exact source sentence. text stands at " + listed + "." });
+  return external_exports.NEVER;
+}).describe("The spoken words this picture carries. source is the whole line, text the part spoken here. Leave start and end out when text stands in source once. Otherwise give both as UTF-16 offsets.");
 function checkSourceCoverage(beats, ctx) {
   const positions = /* @__PURE__ */ new Map();
   for (const [i, beat] of beats.entries()) {

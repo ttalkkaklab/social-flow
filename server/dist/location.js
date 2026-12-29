@@ -1,4 +1,5 @@
 /** Location tools use the same installed contract as CLI planning and review. */
+import { parseInput } from './tool-define.js';
 import * as nodeModule from 'node:module';
 import { join } from 'node:path';
 import { sheetAssetSchema, stagingSchema } from './sheet-previz.js';
@@ -62,7 +63,7 @@ async function buildSheetProxy(file, spec) {
         throw new Error(result.error);
 }
 export async function manageLocation(args) {
-    const input = locationSchema.parse(args);
+    const input = parseInput(locationSchema, args);
     const contract = loader(join(REFERENCES_DIR, 'location-assets.js'));
     return contract.run(input, buildSheetProxy);
 }

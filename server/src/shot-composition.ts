@@ -381,9 +381,32 @@ export function checkOrderedStates(card:Shot, prompt:string, tempoHints=false) {
 // Validate a locked line against all its picture beats before projecting a
 // single shot. A stored board may have bypassed the canonical writer.
 const nonEmpty = z.string().trim().min(1);
-export const sourceSpeechSchema = z.object({sentenceId:nonEmpty, source:nonEmpty, text:nonEmpty, start:z.number().int().nonnegative(), end:z.number().int().positive(),
-    speaker:nonEmpty.optional().describe('Original speaker when the source identifies them. Keep this actor on every fragment of the line.')}).strict()
+const sourceSpan = z.object({sentenceId:nonEmpty, source:nonEmpty, text:nonEmpty, start:z.number().int().nonnegative(), end:z.number().int().positive(),
+    speaker:nonEmpty.optional().describe('Original speaker when the source identifies them. Keep this actor on every fragment of the line.')}).strict();
+export const sourceSpeechSchema = sourceSpan
     .refine(span => span.end <= span.source.length && span.source.slice(span.start,span.end) === span.text, 'Use UTF-16 offsets into the exact source sentence');
+
+/** Every place the words stand in the source, overlaps included, never starting or ending inside a surrogate pair. */
+function spansOf(source:string, text:string) {
+  const whole = (i:number) => !(/[\ud800-\udbff]/.test(source[i-1] ?? '') && /[\udc00-\udfff]/.test(source[i] ?? ''));
+  const found:{start:number;end:number}[] = [];
+  for (let start=source.indexOf(text); start>=0; start=source.indexOf(text,start+1))
+    if (whole(start) && whole(start+text.length)) found.push({start,end:start+text.length});
+  return found;
+}
+/** What an author may send: offsets are filled only when both are absent and the words stand in one place. Stored boards keep sourceSpeechSchema. */
+export const authoredSourceSpeechSchema = sourceSpan.partial({start:true,end:true}).transform((span,ctx) => {
+  const places = spansOf(span.source,span.text), {start,end} = span;
+  if (start===undefined && end===undefined && places.length===1) return {...span,...places[0]};
+  if (start!==undefined && end!==undefined && places.some(place=>place.start===start && place.end===end)) return {...span,start,end};
+  const listed = places.slice(0,8).map(place=>place.start+' to '+place.end).join(', ') + (places.length>8 ? ' and '+(places.length-8)+' more' : '');
+  // Fatal, so the coverage check beside it never reads a span without offsets.
+  ctx.addIssue({code:'custom',fatal:true,message:!places.length ? 'text does not stand in source word for word. Copy it from source.'
+    : (start===undefined) !== (end===undefined) ? 'Give both start and end, or leave both out. text stands at '+listed+'.'
+    : start===undefined ? 'text stands in source more than once. Give start and end as UTF-16 offsets: '+listed+'.'
+    : 'Use UTF-16 offsets into the exact source sentence. text stands at '+listed+'.'});
+  return z.NEVER;
+}).describe('The spoken words this picture carries. source is the whole line, text the part spoken here. Leave start and end out when text stands in source once. Otherwise give both as UTF-16 offsets.');
 
 type SourceBeat = {sourceSpeech?:z.infer<typeof sourceSpeechSchema>};
 export function checkSourceCoverage(beats:SourceBeat[],ctx:z.RefinementCtx) {

@@ -126,6 +126,23 @@ test('a shot-video board reads and saves one video prompt per shot, bound to tha
   assert.match(readBoard(dir).win.SCENES[0].videoDirection.prompt,/^\[Storyboard camera\] [^\n]*\nHold the camera fixed for this setup\. The key drops\.\nPlay the described actions in order\.$/);
 });
 
+test('prompt_read narrows every section to the named scenes and keeps their numbers', async t => {
+  const {episode, dir} = fixture(t);
+  const cards = [1,2,2].map((scene,i) => ({id:'s000'+(i+1),scene,summary:'The key moves.',shot:{cameraWork:{technique:'camera.static',reason:'The desk waits.'}},
+    visual:{imagePromptDrafts:{start:'A key on desk '+i}},...(i===2 && {narration:[{id:'l1',speaker:'mina',delivery:'voiceover',tts:'Got it.'}]})}));
+  const scenes = [1,2].map(no => ({no,place:'Office',summary:'A letter arrives.',videoDirection:{sound:'Rain.',openingPositions:[]}}));
+  writeFileSync(join(dir,'scenes.js'),Object.entries({STORY:{shotVideoVersion:1},SCENES:cards,STRUCTURE:{sequences:[{id:'q1',scenes:[1,2]}],scenes}})
+    .map(([k,v])=>'window.'+k+' = '+JSON.stringify(v)+';').join('\n'));
+  const whole = await call('prompt_read',{episode}), one = await call('prompt_read',{episode,sceneNos:[2]});
+  assert.equal(whole.sceneNos,undefined);
+  for (const key of ['cameraReviews','sceneCameraRanges','videoCameraPlans','videoPrompts'])
+    assert.deepEqual(one[key],whole[key].filter(row => row.sceneNo === 2),key);
+  assert.ok(whole.videoPrompts.length > one.videoPrompts.length && one.videoPrompts[1].turns[0].cueIssue);
+  assert.deepEqual(one.imagePromptDrafts.map(row => row.id),['s0002','s0003']);
+  await assert.rejects(call('prompt_read',{episode,sceneNos:[7]}),/Unknown scene 7/);
+  for (const sceneNos of [[],[2,2]]) await assert.rejects(call('prompt_read',{episode,sceneNos}),/sceneNos/);
+});
+
 test('prompt_read shows an acted turn with the cue its speaker line must sit under', async t => {
   const {episode, dir} = fixture(t);
   const cards = [{id:'s0001',scene:1,summary:'The courier answers.',shot:{cameraWork:{technique:'camera.static',reason:'The desk waits.'}},

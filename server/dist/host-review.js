@@ -1,4 +1,5 @@
 /** Local evidence handoff. Judgment belongs to the LLM running the plugin. */
+import { parseInput } from './tool-define.js';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { createHash, randomUUID } from 'node:crypto';
@@ -61,7 +62,7 @@ async function inspectMedia(mediaPath) {
     return { file, mediaSha256, duration, video, audio, origin, videoRange: trackRange('video'), audioRange: trackRange('audio') };
 }
 export async function hostReview(input) {
-    const r = hostReviewSchema.parse(input);
+    const r = parseInput(hostReviewSchema, input);
     const candidate = await inspectMedia(r.mediaPath);
     const { file, mediaSha256, duration, video, audio, origin } = candidate;
     if (r.actionFrames || r.actionTrace) {

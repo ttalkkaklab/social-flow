@@ -3,6 +3,7 @@
  * uncertainty-aware manual review routing, proportion-preserving correction
  * planning, outfit preview planning, and video-promotion gates.
  */
+import { parseInput } from './tool-define.js';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
@@ -3328,7 +3329,7 @@ export const characterProportionSchema = z.discriminatedUnion('action', [
 ]);
 
 export function manageCharacterProportion(raw: unknown) {
-  const input = characterProportionSchema.parse(raw);
+  const input = parseInput(characterProportionSchema, raw);
   switch (input.action) {
     case 'register_baseline':
       return registerProportionBaseline(input);
