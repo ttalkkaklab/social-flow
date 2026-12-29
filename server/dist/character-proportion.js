@@ -2862,7 +2862,47 @@ export const characterProportionSchema = z.discriminatedUnion('action', [
     outfitFramesSchema,
     retireOutfitSchema,
 ]);
+const batchScope = { action: true, channelDir: true, episodeDir: true };
+export const proportionBatchSchema = z.discriminatedUnion('action', [
+    reviewProportionSchema.pick(batchScope).extend({ items: z.array(reviewProportionSchema.omit(batchScope)).min(1).max(100) }),
+    resolveManualReviewSchema.pick(batchScope).extend({ items: z.array(resolveManualReviewSchema.omit(batchScope)).min(1).max(100) }),
+]);
+function proportionBatch({ channelDir, episodeDir, items }) {
+    const channel = realpathSync.native(path.resolve(channelDir));
+    const root = episodeDir ? realpathSync.native(path.resolve(episodeDir)) : channel;
+    if (root !== channel && !withinDirectory(channel, root))
+        throw Error('proportion_scope_outside_channel');
+    const paths = new Set(), hashes = new Set();
+    // Receipts are keyed by image bytes, even for two different paths.
+    for (const item of items) {
+        if ('characters' in item && new Set(item.characters.map(c => c.characterId)).size !== item.characters.length)
+            throw Error('proportion_duplicate_character');
+        const absolute = path.resolve(root, item.imagePath);
+        const file = existsSync(absolute) ? realpathSync.native(absolute) : absolute;
+        const hash = 'imageSha256' in item ? item.imageSha256 :
+            withinDirectory(channel, file) && statSync(file, { throwIfNoEntry: false })?.isFile() ? sha256File(file) : undefined;
+        if (paths.has(file) || hash && hashes.has(hash))
+            throw Error('proportion_duplicate_image: review all visible characters together');
+        paths.add(file);
+        if (hash)
+            hashes.add(hash);
+    }
+    return { results: items.map((item, index) => {
+            const target = item.imagePath;
+            try {
+                const value = 'characters' in item
+                    ? reviewImageProportions({ ...item, channelDir, episodeDir, action: 'review' })
+                    : resolveManualProportionReview({ ...item, channelDir, episodeDir, action: 'resolve_manual' });
+                return { index, target, ok: true, value };
+            }
+            catch (error) {
+                return { index, target, ok: false, error: error.message };
+            }
+        }) };
+}
 export function manageCharacterProportion(raw) {
+    if (raw && typeof raw === 'object' && Object.hasOwn(raw, 'items'))
+        return proportionBatch(proportionBatchSchema.parse(raw));
     const input = characterProportionSchema.parse(raw);
     switch (input.action) {
         case 'register_baseline':

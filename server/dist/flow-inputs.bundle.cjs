@@ -5302,6 +5302,11 @@ var characterProportionSchema = external_exports.discriminatedUnion("action", [
   outfitFramesSchema,
   retireOutfitSchema
 ]);
+var batchScope = { action: true, channelDir: true, episodeDir: true };
+var proportionBatchSchema = external_exports.discriminatedUnion("action", [
+  reviewProportionSchema.pick(batchScope).extend({ items: external_exports.array(reviewProportionSchema.omit(batchScope)).min(1).max(100) }),
+  resolveManualReviewSchema.pick(batchScope).extend({ items: external_exports.array(resolveManualReviewSchema.omit(batchScope)).min(1).max(100) })
+]);
 
 // src/flow-inputs.ts
 var import_node_crypto5 = require("node:crypto");

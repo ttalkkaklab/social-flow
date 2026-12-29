@@ -7,7 +7,7 @@ import { z } from 'zod';
 import { REFERENCES_DIR } from './storyboard.js';
 const loader = nodeModule.createRequire(import.meta.url);
 const actorPoseSchema = z.object({
-  position: z.tuple([z.number().finite(), z.number().finite(), z.number().finite()]),
+  position: z.array(z.number().finite()).length(3),
   rotationZDeg: z.number().finite(),
   gazeTarget: z.string().min(1).optional(),
   holds: z.array(z.string().min(1)).optional(),
@@ -18,9 +18,9 @@ const blockingSchema = z.object({
     color: z.string().regex(/^#[a-f0-9]{6}$/i),
     start: actorPoseSchema, end: actorPoseSchema.optional(), travel: z.boolean().optional(),
   }).strict()).max(32),
-  axis: z.tuple([z.string().min(1), z.string().min(1)]).optional(),
+  axis: z.array(z.string().min(1)).length(2).optional(),
 }).strict();
-export const locationSchema = z.object({
+const locationFields = z.object({
   action: z.enum(['sites', 'select_study', 'review_site', 'upgrade_site', 'sheet_asset', 'sheet_assets', 'animatic', 'build', 'read', 'sheet', 'look', 'bind', 'render', 'previz', 'approve', 'references', 'camera', 'check', 'receipt', 'review', 'match']),
   basis: z.string().regex(/^[a-f0-9]{64}$/).optional(), reason: z.string().trim().min(1).optional(),
   sourceBlend: z.string().min(1).optional(), zoneId: z.string().min(1).optional(),
@@ -47,7 +47,21 @@ export const locationSchema = z.object({
     target: z.tuple([z.number().finite(), z.number().finite(), z.number().finite()]),
     lensMm: z.number().min(10).max(300), width: z.number().int().min(64).max(4096), height: z.number().int().min(64).max(4096),
   }).passthrough().nullable()).optional(),
-}).strict().superRefine((val, ctx) => {
+}).strict();
+const bindDefaults = locationFields.pick({manifest:true,stateId:true,endStateId:true,cameraId:true,zoneId:true,
+  route:true,mustShow:true,continuityGroup:true,continuityBreak:true,blocking:true,assetRoot:true,staging:true});
+const binding = bindDefaults.extend({shotId:z.string().regex(/^s\d{4,}$/)});
+export const locationSchema = locationFields.extend({
+  bindings:z.array(binding).min(1).max(100).optional(),
+  expectedSha256:z.string().regex(/^[a-f0-9]{64}$/).optional(),
+}).superRefine((val, ctx) => {
+  if (val.bindings || val.expectedSha256 !== undefined) {
+    const {action,board,bindings,expectedSha256,...shared} = val;
+    if (action !== 'bind' || !board || !bindings || !expectedSha256 || !bindDefaults.safeParse(shared).success)
+      ctx.addIssue({code:'custom',message:'Use board, expectedSha256 and bindings for a batch bind with only shared binding defaults'});
+    if (bindings && new Set(bindings.map(b => b.shotId)).size !== bindings.length)
+      ctx.addIssue({code:'custom',path:['bindings'],message:'Bind each shot once'});
+  }
   if (val.autoVersion !== undefined && val.action !== 'sheet_asset') {
     ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['autoVersion'], message: 'autoVersion is only supported for action sheet_asset' });
   }

@@ -604,13 +604,70 @@ function plan(win,index,dir,{ready=false}={}){
     glb:path.relative(dir,safe(path.dirname(ctx.p),m.assets.glb.path)),frames:fresh?r.frames:{},
     prompt:promptFor('start'),endPrompt:promptFor('end')};
 }
-function bind(win,index,dir,{manifest,stateId,endStateId,cameraId,zoneId,route,mustShow=[],continuityGroup,continuityBreak,blocking,assetRoot,staging}){
-  const p=path.resolve(manifest),m=load(p),s=win.SCENES[index];if(!s)throw new Error('unknown shot');
+function bindingFor(win,dir,{manifest,stateId,endStateId,cameraId,zoneId,route,mustShow=[],continuityGroup,continuityBreak,blocking,assetRoot,staging}){
+  if(!manifest)throw Error('bind requires a manifest');
+  const p=path.resolve(manifest),m=load(p);
   const b={...(zoneId?{zoneId}:{}),...(route?{route}:{}),...(staging?{staging:sheets.bindStaging(staging,blocking,m,assetRoot,dir,win)}:{}),id:m.id,revision:m.revision,manifest:path.relative(dir,p),manifestSha256:fileHash(p),stateId,cameraId,mustShow,...(continuityGroup!==undefined?{continuityGroup}:{}),...(endStateId!==undefined?{endStateId}:{}),...(continuityBreak!==undefined?{continuityBreak}:{}),...(blocking!==undefined?{blocking}:{})};assert(C.bindingErrors(b,m));
-  const candidate={...win,SCENES:win.SCENES.map((item,i)=>i===index?{...item,shot:{...item.shot,location:b}}:item)};context(candidate,index,dir);
+  return b;
+}
+function validateBinding(candidate,index,dir,guards){
+  const ctx=context(candidate,index,dir);
+  const {b,m,p,sheetModels,s}=ctx;
   const conflict=require('./structure-contract.js').sceneGeography(candidate,s.scene).findings[0];
-  if(conflict)throw new Error(conflict.what);
+  if(conflict)throw Error(conflict.what);
+  if(!guards)return ctx;
+  function guard(file,sha){
+    if(Object.hasOwn(guards,file)&&guards[file]!==sha)throw Error('head_moved: location dependency changed');
+    guards[file]=sha;
+  }
+  guard(p,b.manifestSha256);
+  for(const item of [...Object.values(m.assets),...Object.values(m.survey||{})])
+    if(item?.path&&item.sha256)guard(safe(path.dirname(p),item.path),item.sha256);
+  for(const pin of b.staging?.pins||[])guard(path.resolve(dir,pin.manifest),pin.sha256);
+  for(const model of sheetModels)guard(model.source,model.sha256);
+  return ctx;
+}
+function bind(win,index,dir,args,guards){
+  const s=win.SCENES[index];if(!s)throw new Error('unknown shot');
+  const b=bindingFor(win,dir,args);
+  const candidate={...win,SCENES:win.SCENES.map((item,i)=>i===index?{...item,shot:{...item.shot,location:b}}:item)};
+  validateBinding(candidate,index,dir,guards);
   s.shot={...s.shot,location:b};if(s.visual)delete s.visual.location;return b;
+}
+function continuityKey(b){
+  return b?.continuityGroup && (b.zoneId?JSON.stringify([b.id,b.zoneId,b.continuityGroup]):b.continuityGroup);
+}
+function bindBatch(win,dir,{bindings,...shared},guards){
+  const findings=[],bound=[],groups=new Set(),scenes=new Set();
+  const bad=(shotId,error)=>findings.push({level:'bad',shotId,what:error.message});
+  // Build every pin first. Checking against the previous pin of a peer would reject a coupled move.
+  for(const row of bindings){
+    const {shotId}=row;
+    try{
+      const matches=win.SCENES.filter(s=>s.id===shotId);
+      if(matches.length!==1)throw Error('Expected one shot for '+shotId);
+      const s=matches[0],b=bindingFor(win,dir,{...shared,...row});
+      if(s.scene!==undefined)scenes.add(s.scene);
+      groups.add(continuityKey(s.shot?.location));
+      groups.add(continuityKey(b));
+      s.shot={...s.shot,location:b};
+      if(s.visual)delete s.visual.location;
+      bound.push({shotId,stateId:b.stateId,cameraId:b.cameraId,zoneId:b.zoneId});
+    }catch(e){bad(shotId,e);}
+  }
+  const previous=new Map(),targets=new Set(bound.map(row=>row.shotId));
+  for(const [i,s] of win.SCENES.entries()){
+    const b=s.shot?.location,key=continuityKey(b);
+    if(!b||!targets.has(s.id)&&!scenes.has(s.scene)&&(!key||!groups.has(key)))continue;
+    let ctx;
+    try{ctx=validateBinding(win,i,dir,guards);}catch(e){bad(s.id,e);continue;}
+    if(!key)continue;
+    const prior=previous.get(key);
+    if(prior)for(const what of C.continuityIssues(prior,ctx))
+      findings.push({level:'warn',fromShotId:prior.s.id,shotId:s.id,what});
+    previous.set(key,ctx);
+  }
+  return {bindings:findings.some(f=>f.level==='bad')?[]:bound,findings};
 }
 function render(win,index,dir){
   const ctx=context(win,index,dir);if(!ctx)throw new Error('bind a location first');
@@ -1399,8 +1456,7 @@ function check(win,dir,{ready=false}={}){
   const findings=[],groups=new Map();
   if(ready)try{requireSites(win,dir);}catch(e){findings.push({level:'bad',where:'site',what:e.message});}
   for(let i=0;i<(win.SCENES||[]).length;i++){if(!win.SCENES[i].shot?.location)continue;try{const p=plan(win,i,dir,{ready});if(ready&&!p.approved)findings.push({level:'warn',where:'shot '+(i+1)+' location',what:'location reference review missing or stale'});
-      const ctx=context(win,i,dir),group=ctx.b.continuityGroup && (ctx.b.zoneId?
-        JSON.stringify([ctx.b.id,ctx.b.zoneId,ctx.b.continuityGroup]):ctx.b.continuityGroup);
+      const ctx=context(win,i,dir),group=continuityKey(ctx.b);
       if(group){const previous=groups.get(group);if(previous)for(const what of C.continuityIssues(previous,ctx))findings.push({level:'warn',where:'shot '+(i+1)+' location',what});groups.set(group,ctx);}
       const previz=ctx.s.visual?.video?.previz;
       if(previz?.locationBinding&&previz.locationBinding.fingerprint!==p.fingerprint)findings.push({level:'warn',where:'shot '+(i+1)+' location',what:'location previz is stale; rebuild it from the current set/camera/blocking'});
@@ -1543,7 +1599,7 @@ function readBoardFile(p){
     else if(line.trim())break;
   }
   const win=require('../../_shared/scenes-vm.js').evaluateWindowScript(src,{filename:p});
-  return {win,header,sha256:crypto.createHash('sha256').update(src).digest('hex')};
+  return {win,header,source:src,sha256:crypto.createHash('sha256').update(src).digest('hex')};
 }
 function readBoard(p){return readBoardFile(p).win;}
 // Upgrade the full set atomically. Invalid shot marks leave the old board untouched.
@@ -1594,17 +1650,22 @@ function boardText(win,header=[]){
   return [...(lines.length?[...lines,'']:[]),...body].join('\n')+'\n';
 }
 function saveBoard(p,win,header=[]){const tmp=p+'.'+process.pid+'.'+crypto.randomBytes(4).toString('hex')+'.tmp';fs.writeFileSync(tmp,boardText(win,header));fs.renameSync(tmp,p);}
-async function commitBoard(p,dir,win,header,hash,graft,preCommit){
+async function boardRuntime(){
   const {pathToFileURL}=require('node:url');
   const runtime=path.resolve(__dirname,'../../../server/dist/astra-shot-runtime.bundle.js');
-  const {replaceBoardFile,serializeBoard}=await import(pathToFileURL(runtime).href);
+  return import(pathToFileURL(runtime).href);
+}
+async function commitBoard(p,dir,win,header,hash,graft,preCommit,dependencies){
+  const {replaceBoardFile,serializeBoard,boardWriteReceipt}=await boardRuntime();
   for(let attempt=0;attempt<20;attempt++){
     if(preCommit)preCommit(win);
     const tmp=p+'.'+process.pid+'.'+crypto.randomBytes(6).toString('hex')+'.tmp';
-    fs.writeFileSync(tmp,serializeBoard(win,header));
+    const source=serializeBoard(win,header),guards={...dependencies,[p]:hash};
+    const receipt=boardWriteReceipt(p,source,guards);
+    fs.writeFileSync(tmp,source);
     try{
-      replaceBoardFile(dir,tmp,p,{[p]:hash});
-      return;
+      replaceBoardFile(dir,tmp,p,guards);
+      return receipt;
     }catch(e){
       fs.rmSync(tmp,{force:true});
       if(!/^head_moved:/.test(String(e?.stderr||'')))throw e;
@@ -1649,7 +1710,9 @@ async function run(args,buildProxy){
   if(action==='sheet')return sheet(args);
   if(action==='read')return load(args.manifest);
   const p=path.resolve(args.board),dir=path.dirname(p),boardFile=readBoardFile(p),initialHash=boardFile.sha256,win=boardFile.win,header=boardFile.header,index=win.SCENES.findIndex(s=>s.id===args.shotId);
-  if(['sites','select_study','bind','render','previz','approve','references','receipt','review'].includes(action)&&index<0)throw new Error('unknown shot id');
+  if(args.expectedSha256!==undefined && args.expectedSha256!==initialHash)
+    throw Error('head_moved: compare and rebase. boardSha256='+initialHash);
+  if(!args.bindings&&['sites','select_study','bind','render','previz','approve','references','receipt','review'].includes(action)&&index<0)throw new Error('unknown shot id');
   // Rendering replaces the reel record, so read its language first.
   const {board:whole,...parts}=win.SB_DOC?.stagingAnimatics||{};
   const lastLanguage=[whole,...Object.values(parts)].find(reel=>reel?.captioned?.language)?.captioned.language;
@@ -1657,13 +1720,21 @@ async function run(args,buildProxy){
   const beforePreviewDigest=origShot?digest(origShot.visual?.stagingPreview??null):null;
   const beforeStartPath=origShot?.visual?.stagingPreview?.start?.path??null;
   const createdDirs=new Set();
+  const dependencies={};
   let result;
   try{
     if(action==='sites')return studyOptions(win,index,dir);
     if(action==='select_study')result=selectStudy(win,index,dir,args);
     else if(action==='upgrade_site')result=upgradeSite(win,dir,args);
     else if(action==='animatic')result=stageAnimatic(win,dir,args,createdDirs);
-    else if(action==='bind')result=bind(win,index,dir,args);
+    else if(action==='bind'&&args.bindings){
+      result=bindBatch(win,dir,args,dependencies);
+      if(result.findings.some(f=>f.level==='bad')){
+        const {boardWriteReceipt}=await boardRuntime();
+        return {...boardWriteReceipt(p,boardFile.source,{}),written:false,...result};
+      }
+    }
+    else if(action==='bind')result=bind(win,index,dir,args,dependencies);
     else if(action==='render')result=render(win,index,dir);
     else if(action==='previz')result=previz(win,index,dir,args);
     else if(action==='approve')result=approve(win,index,dir,args);
@@ -1697,7 +1768,8 @@ async function run(args,buildProxy){
         throw new Error('head_moved: shot dialogue or translations changed during rendering; reread before retrying');
       return latest;
     }:null;
-    await commitBoard(p,dir,win,header,initialHash,graft,preCommit);
+    const receipt=await commitBoard(p,dir,win,header,initialHash,graft,preCommit,dependencies);
+    result={...receipt,written:true,...result};
   }catch(e){
     for(const folder of createdDirs)fs.rmSync(folder,{recursive:true,force:true});
     throw e;

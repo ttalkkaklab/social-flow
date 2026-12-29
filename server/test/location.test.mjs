@@ -86,6 +86,58 @@ test('MCP location schema accepts shared blocking/previz and refuses malformed e
   assert.deepEqual(lists,[]);
   assert.equal(locationSchema.safeParse({action:'sheet_asset',asset:{kind:'prop',id:'cup',version:1,size:[.1,.1],color:'#aaaaaa',grip:[0,0,0]}}).success,false);
 });
+test('batch bind checks final scene geography and replaces a guarded ten-shot board once',async t=>{
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'sf-binds-'));
+  t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+  const {board}=example(dir), win=readScenes(board);
+  const manifest=id=>{
+    const m={...structuredClone(spec),id,assets:{}};
+    for(const kind of ['blend','glb']){
+      const name='set.'+kind,file=path.join(dir,name);
+      fs.writeFileSync(file,kind);
+      m.assets[kind]={path:name,sha256:L.fileHash(file)};
+    }
+    const file=path.join(dir,id+'.json');
+    fs.writeFileSync(file,JSON.stringify(m));
+    return file;
+  };
+  const a=manifest('studio'),b=manifest('workshop');
+  win.STRUCTURE={version:STRUCTURE_VERSION,scenes:[{no:1,place:'Shop'}],sequences:[]};
+  win.SCENES=Array.from({length:10},(_,i)=>({...structuredClone(win.SCENES[0]),scene:1,id:'s'+String(i+1).padStart(4,'0')}));
+  L.saveBoard(board,win);
+  const bindings=win.SCENES.map(({id})=>({shotId:id}));
+  const base={action:'bind',board,manifest:a,stateId:'day',cameraId:'wide',bindings,expectedSha256:L.fileHash(board)};
+  for(const bad of [{bindings:[]},{shotId:'s0001'},{expectedSha256:undefined},{bindings:[bindings[0],bindings[0]]},
+    {bindings:[{...bindings[0],board}]},{bindings:[{...bindings[0],action:'bind'}]}])
+    assert.equal(locationSchema.safeParse({...base,...bad}).success,false);
+  const first=await manageLocation(base);
+  assert.equal(first.written,true,JSON.stringify(first.findings));
+  const original=fs.readFileSync(board),swap={...base,manifest:b,expectedSha256:first.boardSha256};
+  const mixed=await manageLocation({...swap,bindings:bindings.slice(0,1)});
+  assert.equal(mixed.written,false);
+  assert.match(mixed.findings[0].what,/scene_location_conflict/);
+  const bad=await manageLocation({...swap,bindings:bindings.map((row,i)=>i===1?{...row,cameraId:'missing'}:row)});
+  assert.equal(bad.written,false);
+  assert.equal(bad.boardSha256,first.boardSha256);
+  assert.ok(bad.findings.some(f=>f.shotId==='s0002'&&/camera/.test(f.what)));
+  assert.deepEqual(fs.readFileSync(board),original);
+  const write=fs.writeFileSync;
+  let stages=0;
+  const spy=t.mock.method(fs,'writeFileSync',function(file,...args){
+    if(String(file).startsWith(board+'.')&&file.endsWith('.tmp')) stages++;
+    return write(file,...args);
+  });
+  const moved=await manageLocation(swap);
+  spy.mock.restore();
+  assert.equal(stages,1);
+  assert.equal(moved.bindings.length,10);
+  assert.equal(L.fileHash(board),moved.boardSha256);
+  assert.ok(readScenes(board).SCENES.every(s=>s.shot.location.id==='workshop'));
+  await assert.rejects(manageLocation(swap),/head_moved/);
+  fs.writeFileSync(board,original);
+  const reversed=await manageLocation({...swap,bindings:[...bindings].reverse()});
+  assert.equal(reversed.boardSha256,moved.boardSha256);
+});
 test('blocking validates actor identity, floor poses, gaze targets and held object IDs',()=>{
   assert.deepEqual(C.blockingErrors(blocking(),spec),[]);
   for(const mutate of [b=>b.actors.push(b.actors[0]),b=>b.actors[0].start.position=[NaN,0,0],b=>b.actors[0].height=0,b=>b.actors[0].start.gazeTarget='missing',b=>b.actors[0].start.gazeTarget='A',b=>b.actors[0].start.holds=['missing'],b=>b.axis=['A','A'],b=>b.actors[0].id='door']){
