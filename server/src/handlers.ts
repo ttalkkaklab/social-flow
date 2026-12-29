@@ -103,6 +103,9 @@ function text(message: string, isError = false): ToolResult {
   return { content: [{ type: 'text', text: message }], isError };
 }
 
+/** A compact call asked for fewer bytes, so its JSON drops the indentation too. */
+const indent = (args: unknown) => (args as {compact?: unknown} | undefined)?.compact ? 0 : 2;
+
 /** The worker has exited when this reports, so a failure leaves nothing running. */
 function ideogramResult(result: Awaited<ReturnType<typeof ideogram.generateIdeogramImage>>): ToolResult {
   if (!result.success) return { ...text(`Ideogram 4.6 Dev (local) failed: ${result.error}`, true), terminal: true };
@@ -1440,7 +1443,7 @@ export const ROUTES: Record<string, (args: unknown) => Promise<ToolResult>> = {
     const input = parseArgs(threadsSearchSchema, args);
     return fromApi(await sns.threadsKeywordSearch(input));
   },
-  production_workflow: async args => text(JSON.stringify(manageWorkflow(args), null, 2)),
+  production_workflow: async args => text(JSON.stringify(manageWorkflow(args), null, indent(args))),
   // ── Storyboard ──
   episode_packaging: async (args) => {
     try { return text(JSON.stringify(episodePackaging(parseArgs(packagingSchema, args)), null, 2)); }
@@ -1570,7 +1573,11 @@ export const ROUTES: Record<string, (args: unknown) => Promise<ToolResult>> = {
   },
 };
 
-for (const {tool, call} of episodeAuthoringTools) ROUTES[tool.name] = async args => text(JSON.stringify(call(args), null, 2));
+for (const {tool, call} of episodeAuthoringTools) ROUTES[tool.name] = async args => {
+  const value = call(args) as {results?:{ok?:boolean}[]} | undefined;
+  // A batch reports each row, so the call failed as soon as one row did.
+  return text(JSON.stringify(value, null, indent(args)), Array.isArray(value?.results) && value.results.some(row => row.ok === false));
+};
 for (const {name, source} of storyboardAliases) ROUTES[name] = ROUTES[source];
 
 for (const [name, route] of Object.entries(HOSTED_VIDEO_ROUTES)) {

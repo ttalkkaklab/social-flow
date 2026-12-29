@@ -9,7 +9,7 @@ import { basename, dirname, join, relative, sep } from 'node:path';
 import type { Tool } from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';
 import { zodToJsonSchema } from 'zod-to-json-schema';
-import { cameraAssessment, cameraReadinessSnapshot, cameraStatusSummary, cameraReviewPacket, observation, recordObservation, recordSceneCameraReview, requireSceneCameraReviews } from './scene-camera-review.js';
+import { cameraAssessment, cameraContext, cameraReadinessSnapshot, compactCameraPacket, compactCameraRecord, cameraStatusSummary, cameraReviewPacket, observation, recordObservation, recordSceneCameraReview, requireSceneCameraReviews } from './scene-camera-review.js';
 import { actingDirectionIssue, checkDraftCamera, sceneTurnDirection } from './video-prompt.js';
 import { withoutShotClocks } from './scene-prompt.js';
 import { refreshAuthoringReview } from './video-review.js';
@@ -55,20 +55,42 @@ const promptWrite = episodeSchema.extend({
   videoPrompts:z.array(videoPrompt).min(1).optional(),
 }).refine(input => input.imagePromptDrafts || input.videoPrompts, 'Supply imagePromptDrafts or videoPrompts');
 
+const cameraShot = z.string().regex(/^s[0-9]{4,}$/);
+const cameraItem = z.object({
+  sceneNo:z.number().int().positive(), shotId:cameraShot.optional().describe('One shot of a shot-video scene. Omit for the whole scene.'),
+  expectedRevision:revision.optional().describe('For record, the revision this reader was given for this scope.'),
+  review:cameraAssessment.optional().describe('For record, the findings the reader returned for this scope alone.'),
+}).strict();
 const cameraReview = episodeSchema.extend({
+  items:z.array(cameraItem).min(1).max(100).optional().describe('Prepare or record several scopes in one call, instead of sceneNo. Each row succeeds or fails alone in results. Record rows need their own expectedRevision and review. Example: [{"sceneNo":1},{"sceneNo":2,"shotId":"s0004"}].'),
+  compact:z.boolean().optional().describe('For prepare, list each picture file once in media and earlier reviews by receipt path in priorReviews. For record, return the verdict, revision and receipt path. Saved receipts stay complete.'),
   sceneNo:z.number().int().positive().optional(), action:z.enum(['status','prepare','record','observe']),
   sceneNos:z.array(z.number().int().positive()).min(1).max(100).optional().describe('For status, omit for all scenes or select scene numbers.'),
-  shotId:z.string().regex(/^s[0-9]{4,}$/).optional().describe('Prepare or record one shot-video camera decision. Does not approve the scene.'),
+  shotId:cameraShot.optional().describe('Prepare or record one shot-video camera decision. Does not approve the scene.'),
   observation:observation.optional().describe('For observe, mark readable intervals in a selected shot without changing the approved board.'),
   expectedRevision:revision.optional().describe('For record or observe, use the revision returned by prepare.'),
   review:cameraAssessment.optional().describe('For record, supply the independent findings for every shot.'),
 }).refine(input => {
   const inspect = !input.expectedRevision && !input.review && !input.observation;
+  if (input.compact && !['prepare','record'].includes(input.action)) return false;
+  if (input.items) return inspect && !input.sceneNo && !input.sceneNos && !input.shotId &&
+    (input.action==='record' ? input.items.every(row => row.expectedRevision && row.review) :
+      input.action==='prepare' && input.items.every(row => !row.expectedRevision && !row.review));
   if (input.action==='status') return inspect && !(input.sceneNo && input.sceneNos) && (!input.shotId || !!input.sceneNo);
   if (!input.sceneNo || input.sceneNos) return false;
   if (input.action==='prepare') return inspect;
   return !!input.expectedRevision && (input.action==='record' ? !!input.review && !input.observation : !!input.observation && !input.review);
-}, 'Use status for sceneNos or prepare with sceneNo. Record and observe require sceneNo, expectedRevision and the matching review or observation.');
+}, 'Use status for sceneNos or prepare with sceneNo. Record and observe require sceneNo, expectedRevision and the matching review or observation. Prepare and record also take items alone, each record row with its own expectedRevision and review, and compact.')
+  .refine(({items=[]}) => items.every((row,i) => items.every((other,j) => i===j || row.sceneNo!==other.sceneNo ||
+    !!row.shotId && !!other.shotId && row.shotId!==other.shotId)),
+  'camera_review_scope: name each scene or shot once. Send a scene and one of its shots in separate calls.');
+
+/** The domain code a refusal starts with, and its whole text. A guarded write reports through its child process. */
+function refusal(error:unknown) {
+  const {message,stderr} = error as Error & {stderr?:Buffer|string};
+  const text = String(stderr ?? '').trim() || message;
+  return {code:/^[a-z]+(?:_[a-z0-9]+)+/.exec(text)?.[0] ?? 'camera_review_failed', message:text};
+}
 function reviewCamera(input:z.infer<typeof cameraReview>) {
   const dir=directoryFor(input.episode,true);
   const {win,sha256} = readBoard(dir);
@@ -83,12 +105,35 @@ function reviewCamera(input:z.infer<typeof cameraReview>) {
       cards.filter(card=>card.scene===n).map(card=>card.id),shotId));
     return {sha256,scenes};
   }
+  let context:ReturnType<typeof cameraContext>|undefined;
+  const prepare = (sceneNo:number,shotId?:string) => {
+    const packet = cameraReviewPacket(input.episode,win,sceneNo,undefined,shotId,context ??= cameraContext(input.episode,win));
+    return input.compact ? compactCameraPacket(input.episode,packet) : packet;
+  };
+  const record = (sceneNo:number,expected:string,review:z.infer<typeof cameraAssessment>,shotId?:string) => {
+    const receipt = recordSceneCameraReview(input.episode,win,sceneNo,expected,review,sha256,shotId);
+    return input.compact ? compactCameraRecord(input.episode,receipt,shotId) : receipt;
+  };
+  if (input.items) {
+    let moved = false;
+    return {results:input.items.map(({sceneNo,shotId,expectedRevision,review},index) => {
+      const target = {sceneNo,...(shotId ? {shotId} : {})};
+      if (moved) return {index,target,ok:false,error:{code:'not_attempted',
+        message:'not_attempted: scenes.js changed during this batch. Prepare this scope again and have it reviewed before recording.'}};
+      try {
+        return {index,target,ok:true,value:input.action==='prepare' ? prepare(sceneNo,shotId) : record(sceneNo,expectedRevision!,review!,shotId)};
+      } catch (error) {
+        // Later rows were reviewed on the same board, so none of them can be saved once it moves.
+        moved = input.action==='record' && hash(readFileSync(join(dir,'scenes.js')))!==sha256;
+        return {index,target,ok:false,error:refusal(error)};
+      }
+    })};
+  }
   const sceneNo=input.sceneNo!;
   if (input.shotId && input.action==='observe') throw Error('camera_review_scope: observations use the scene receipt');
   if (input.action === 'observe')
     return recordObservation(input.episode,win,sceneNo,input.expectedRevision!,input.observation!,sha256);
-  return input.action === 'prepare' ? cameraReviewPacket(input.episode,win,sceneNo,undefined,input.shotId)
-    : recordSceneCameraReview(input.episode,win,sceneNo,input.expectedRevision!,input.review!,sha256,input.shotId);
+  return input.action === 'prepare' ? prepare(sceneNo,input.shotId) : record(sceneNo,input.expectedRevision!,input.review!,input.shotId);
 }
 
 function directoryFor(target: string, allowCameraReviewCopy = false) {
@@ -203,7 +248,8 @@ function readPrompts({episode}: z.infer<typeof episodeSchema>) {
   const sceneNumbers = [...new Set((win.SCENES ?? []).map(s=>s.scene).filter((n):n is number=>typeof n === 'number'))];
   const check=cameraReadinessSnapshot(episode,win,undefined,sha256);
   const cameraReviews = sceneNumbers.map(n => {
-    const {evidenceFiles,...summary} = check(n);
+    // The camera status names each defect. Repeating it on every prompt read adds nothing a prompt writer can fix.
+    const {evidenceFiles,blockedBy,...summary} = check(n);
     return summary;
   });
   const videoScenes = (win.STRUCTURE?.scenes ?? []).filter(scene => !videoPromptIssue(win, scene));
@@ -434,7 +480,7 @@ export const episodeAuthoringTools = [
   authoringTool('shot_composition_preview','Preview continuous shots','Before splitting shots, time the actual spoken lines (via pictureBeats[].sourceSpeech, narration or plan-shot-runs.js) and check routeTiming against the verified video route ceiling — never guess shot counts from average clip lengths. Save viewer feel and evidence info first with storyboard_shot, then preview the ordered draft with those saved IDs. Test co-staging speakers, listener reactions, props and bystanders in one continuous shot up to min(14s, route maxSeconds) before cutting; preserve justified cuts with a specific visual/legibility keepCutReason. Choose size, why, angle and cameraWork from feel and info. Omit depth unless the beat depends on focus, and inspect directingGuides and cross-scene/cycle findings before saving. Send a ready proposalId and the same draft to storyboard_shot.',compositionPreviewSchema,previewShotComposition),
   authoringTool('story_read', 'Read episode story', 'Check cutReview for the ordered fiction events and possible repetitions. Read the five storyStages, episode synopsis, detailed story and their revision hashes. Inspect knowledge for the evidence behind each character’s decisions. Read promiseCoverage for the question, performed evidence and open series questions. Show synopsisPresentation for a reviewed synopsis. Use synopsisFindings to repair a draft. Before writing lines read cast: each character’s sheet speech notes (sheet.missing lists what the sheet leaves open) and precedent, the first and last line they spoke to each listener in the previous episode with its delivery note. previous.state is same, changed or unpinned against the revision the synopsis pinned; changed and unpinned lines are reference, not confirmed canon. Pass previous when no saved synopsis names the earlier episode.', storyRead, readStory),
   authoringTool('story_write', 'Write episode story', 'Before writing prose, save storyStages alone with expectedStoryStagesSha256 (null for a new plan). Then save the synopsis or detail against the returned stage file hash. For fiction mark character access and uncertainty on performed events. Inspect story_read.knowledge. For fast fiction include scenario-json.pacing. Resolve story_read.pacing findings with the writer before handoff. Use detail.lineEdit with 1-based beat and event positions, the current hashes and the replacement text.', storyWrite, writeStory),
-  authoringTool('scene_camera_review', 'Review scene camera direction', 'Use status once for all scenes or sceneNos. Check an individual override with sceneNo and shotId. Inspect shotOverrides and reuse ready receipts in their own scope. Prepare and independently review each remaining scope, then record against its revision. Inspect crossSceneContext and unresolvedConflicts across scene boundaries and cycles. Give separate observations and alternatives for different viewer intentions. V2 photographic shots need viewer intent, size, angle and camera work. Validate depth when specified or required by a focus effect. Fix missing evidence and requiresRead conflicts before ready. For a deliberate exception give a separate visual justification per shot, code and momentId in conflictResolutions. Cover all parts before authoring prompts. Use observe to save measured playback intervals without rewriting the board.', cameraReview, reviewCamera),
+  authoringTool('scene_camera_review', 'Review scene camera direction', 'Use status once for all scenes or sceneNos. Check an individual override with sceneNo and shotId. Inspect shotOverrides and reuse ready receipts in their own scope. blockedBy lists board defects no reader can approve. Fix them before asking for a review. An empty list approves nothing. On a stale receipt changedShotIds and sharedChanged say where to look first, and changeScope unknown means check the full scene. Either way the whole scope needs a fresh review. Prepare and independently review each remaining scope, then record against its revision. Send several scopes as items, each with its own reader findings, and retry only the failed rows. Inspect crossSceneContext and unresolvedConflicts across scene boundaries and cycles. Give separate observations and alternatives for different viewer intentions. V2 photographic shots need viewer intent, size, angle and camera work. Validate depth when specified or required by a focus effect. Fix missing evidence and requiresRead conflicts before ready. For a deliberate exception give a separate visual justification per shot, code and momentId in conflictResolutions. Cover all parts before authoring prompts. Use observe to save measured playback intervals without rewriting the board.', cameraReview, reviewCamera),
   authoringTool('prompt_read', 'Read episode prompts', 'Read image drafts, video prompts and revisions. For videoPromptScope=shot (STORY.shotVideoVersion 1 or 2), videoPrompts lists one row per generated shot with its shot ID in part. Each call lists spoken turns in performance order. Resolve shot_acting_required on the board before writing. Where the prompt names speakers with {id.voice} lines, write the cue of a turn unchanged above its speaker line. A localCue is in the story language: Flow adds it itself and such a line cannot carry it. Return a cueIssue to the director. Only scene_or_part boards share a prompt across a scene or part. Match sceneNo and part to videoCameraPlans for holds, cues, paths and landings. sceneCameraRanges gives inclusive storyboard shot numbers. cameraPromptIssue identifies missing or conflicting directions.', episodeSchema, readPrompts),
   authoringTool('prompt_write', 'Write episode prompts', 'Save image and video drafts against the reviewed board and refresh its existing review page. Copy sceneNo and part from prompt_read.videoPrompts. Each spoken turn needs an English acting.direction on the board (shot_acting_required). For videoPromptScope=shot every video prompt requires a shot ID in part (scene_shot_required). Save its opening image under shot_reference and later images by guideFrame. The Prompt tab shows generation text and history. A reviewWarning means the save succeeded and the display needs a refresh.', promptWrite, writePrompts),
   authoringTool('glossary_read', 'Read the filmmaking glossary', 'Look up setup, payoff, cliffhanger, visual styles, filming techniques and their usage guides.', z.object({}).strict(),

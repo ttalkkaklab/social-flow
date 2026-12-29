@@ -84,6 +84,8 @@ function seedancePreflightError(report) {
 function text(message, isError = false) {
     return { content: [{ type: 'text', text: message }], isError };
 }
+/** A compact call asked for fewer bytes, so its JSON drops the indentation too. */
+const indent = (args) => args?.compact ? 0 : 2;
 /** The worker has exited when this reports, so a failure leaves nothing running. */
 function ideogramResult(result) {
     if (!result.success)
@@ -1320,7 +1322,7 @@ export const ROUTES = {
         const input = parseArgs(threadsSearchSchema, args);
         return fromApi(await sns.threadsKeywordSearch(input));
     },
-    production_workflow: async (args) => text(JSON.stringify(manageWorkflow(args), null, 2)),
+    production_workflow: async (args) => text(JSON.stringify(manageWorkflow(args), null, indent(args))),
     // ── Storyboard ──
     episode_packaging: async (args) => {
         try {
@@ -1464,7 +1466,11 @@ export const ROUTES = {
     },
 };
 for (const { tool, call } of episodeAuthoringTools)
-    ROUTES[tool.name] = async (args) => text(JSON.stringify(call(args), null, 2));
+    ROUTES[tool.name] = async (args) => {
+        const value = call(args);
+        // A batch reports each row, so the call failed as soon as one row did.
+        return text(JSON.stringify(value, null, indent(args)), Array.isArray(value?.results) && value.results.some(row => row.ok === false));
+    };
 for (const { name, source } of storyboardAliases)
     ROUTES[name] = ROUTES[source];
 for (const [name, route] of Object.entries(HOSTED_VIDEO_ROUTES)) {

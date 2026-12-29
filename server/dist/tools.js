@@ -3522,6 +3522,7 @@ Returns: a text block with the saved .wav path, model, duration, and generation 
         inputSchema: { type: 'object', additionalProperties: false, required: ['episode', 'action'], properties: {
                 episode: { type: 'string', description: 'Absolute episode directory.' },
                 action: { type: 'string', description: 'Inspect, register, finish or invalidate a stage.', enum: ['status', 'begin', 'complete', 'rewind', 'review_cuts', 'review_shot', 'record_concerns'] },
+                compact: { type: 'boolean', description: 'For status, complete or rewind. Return saved reads as readerId and revision with stateFile, the path that holds their full text. Tasks, holds, concerns, findings and a requested transitionPacket stay whole.' },
                 concernRead: zodToJsonSchema(concernReadSchema, { $refStrategy: 'none' }),
                 shotRead: zodToJsonSchema(shotReadSchema, { $refStrategy: 'none' }),
                 legacyCutRead: zodToJsonSchema(legacyCutReadSchema, { $refStrategy: 'none' }),

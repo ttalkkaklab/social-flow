@@ -155,7 +155,8 @@ async function main() {
     return;
   }
   if (process.argv[2] === '--workflow') {
-    console.log(JSON.stringify(manageWorkflow(savedPaths(JSON.parse(readFinalRequest(process.argv[3], 'utf8')))), null, 2));
+    const request = savedPaths(JSON.parse(readFinalRequest(process.argv[3], 'utf8')));
+    console.log(JSON.stringify(manageWorkflow(request), null, request.compact ? 0 : 2));
     return;
   }
   if (process.argv[2] === '--review-final') {

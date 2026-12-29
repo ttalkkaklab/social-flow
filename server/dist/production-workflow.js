@@ -114,6 +114,7 @@ const stateSchema = z.object({ version: z.literal(2), completed: z.array(recordS
 }).passthrough();
 export const workflowSchema = z.object({
     episode: z.string().min(1), action: z.enum(['status', 'begin', 'complete', 'rewind', 'review_cuts', 'review_shot', 'record_concerns']),
+    compact: z.boolean().optional(),
     concernRead: concernReadSchema.optional(),
     shotRead: shotReadSchema.optional(),
     legacyCutRead: legacyCutReadSchema.optional(),
@@ -450,8 +451,23 @@ function progress(episode, state, completedStage, inspect) {
     return { ...state, ...returns, promiseCoverage, authoringStatus: status, ...(previewReel && { previewReel }), ...(inspect && { transitionPacket: packet ?? null }),
         ...(open?.length && { openConcerns: open.map(({ id, stage, at }) => ({ id, stage, at })) }), next: state.active?.stage ?? STAGES.find(name => !done.has(name)) ?? 'done', episode };
 }
+/** Saved reads by reader and revision. Their full text stays in the state file. */
+function compactProgress({ authoring, legacyCutRead, shotReads, ...rest }) {
+    const brief = ({ readerId, revision }) => ({ readerId, revision });
+    return { ...rest, stateFile: stateFile(rest.episode),
+        ...(authoring && { authoring: { ...authoring, ...(authoring.storyRead && { storyRead: brief(authoring.storyRead) }),
+                ...(authoring.storyboardRead && { storyboardRead: brief(authoring.storyboardRead) }) } }),
+        ...(legacyCutRead && { legacyCutRead: brief(legacyCutRead) }),
+        ...(shotReads && { shotReads: Object.fromEntries(Object.entries(shotReads).map(([id, read]) => [id, brief(read)])) }) };
+}
 export function manageWorkflow(raw) {
-    const input = workflowSchema.parse(raw);
+    const { compact, ...input } = workflowSchema.parse(raw);
+    if (compact && !['status', 'complete', 'rewind'].includes(input.action))
+        throw Error('workflow_compact: use compact with status, complete or rewind.');
+    const result = runWorkflow(input);
+    return compact ? compactProgress(result) : result;
+}
+function runWorkflow(input) {
     if (input.action !== 'status')
         requireReadyProject(input.episode);
     const episode = fs.realpathSync(input.episode);

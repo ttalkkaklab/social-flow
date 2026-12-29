@@ -423,10 +423,16 @@ test('a reader can flag an unlisted event and the concern survives resubmission,
   assert.equal(status().authoringStatus.validatedRevisions.story,null);
   // Without a record the open concern is unresolved. The draft itself is in scope.
   assert.throws(()=>call('complete',{expectedRevision:rev}),e=>/transition_unresolved/.test(e.message) && !/transition_scope/.test(e.message));
-  const blocked = complete({knowledge:[],transitions:[{from:'fare',to:'gift',verdict:'missing',reason:'No sign of consent.'}]});
+  const objection = {knowledge:[],transitions:[{from:'fare',to:'gift',verdict:'missing',reason:'No sign of consent.'}]};
+  const blocked = complete(objection);
   assert.equal(blocked.transitionStatus,'needs_revision');
   assert.match(blocked.readFindings,/knowledge_read/);
   assert.equal(blocked.transitionIssues.length,2);
+  // A short answer to the same objection keeps the hold, every finding and the concerns whole.
+  const held = call('complete',{compact:true,expectedRevision:rev,decisionRead:{...fictionRead(rev),...objection}});
+  for (const key of ['transitionStatus','readFindings','transitionIssues','openConcerns','authoringStatus','next'])
+    assert.deepEqual(held[key],blocked[key],key);
+  assert.throws(()=>call('record_concerns',{...report,compact:true}),/workflow_compact/);
   call('rewind');
   assert.throws(()=>complete(),/transition_unresolved/);
   const resolutions = status().transitionIssues.map((item,i)=>({id:item.id,at:'gift',quote:plan.events[1].text,
@@ -444,6 +450,10 @@ test('a reader can flag an unlisted event and the concern survives resubmission,
   assert.equal(saved.transitionIssues[1].resolution.revision,next);
   assert.equal(saved.transitionIssues[1].transition.from,'fare');
   assert.deepEqual(status().transitionIssues,saved.transitionIssues);
+  const {authoring:full,...rest} = status(), {authoring:brief,stateFile,...short} = call('status',{compact:true});
+  assert.deepEqual(short,rest);
+  assert.deepEqual(brief,{...full,storyRead:{readerId:'new-reader',revision:next}});
+  assert.deepEqual(JSON.parse(readFileSync(stateFile,'utf8')).authoring,full);
   // A story the diagnosis cannot read still takes the reader's objection.
   const broken = structuredClone(draft);
   broken.beats[0].events[1].knowledge.evidence[0].via = {toString:'seen'};
