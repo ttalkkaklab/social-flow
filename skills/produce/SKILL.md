@@ -1092,6 +1092,8 @@ relationship, then the surprising opening incident without its payoff. Adapt to 
 channel language and platform. Include any approved Facebook source/related link in
 that same comment. Respect opt-outs; production prepares this copy without posting it.
 
+If `storyboard/commerce.json` exists with `status: "confirmed"` (from [story commerce](../story-commerce/SKILL.md)), inspect the final assembled video frames against the confirmed real product reference (the live listing when `listingUrl` is set, or the real brand asset for listing-free brand PPL) and record that exact master's digest in `revisions.verifiedMasterSha256`. On visual drift, add `"visual_parity_mismatch"` to `holds` instead of marking commerce ready. Respect `serial.linkThisEpisode: false` on T4 plant/echo episodes (preserve continuity and any required disclosure without drafting a shopping-link pointer). Otherwise, draft required commercial/category disclosures and any product pointer inside the existing platform copy and single `output/<platform>/first-comment.md` (never duplicating first comments or adding unauthorized pin instructions), keeping the delivered video clean and subtitle-free.
+
 For numbered stories, use `STORY.titlePlan.headline` as the platform title or the
 first line of the TikTok caption. Use the same unnumbered headline when drafting
 supporting copy. The plan's `thumbnailCue` guides the episode cover.

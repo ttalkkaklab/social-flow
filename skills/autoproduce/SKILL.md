@@ -119,6 +119,8 @@ not inherit a publishing schedule or automatic queue authorization.
 
 ## Coordinate the steps
 
+Before drafting a new synopsis, apply Stage 0 of [story commerce](../story-commerce/SKILL.md) according to actual execution mode: an interactive human-invoked run checks `storyboard/commerce.json` or runs the one-time HITL prompt before `storyStages`; an unattended run (such as a growth loop) never pauses for HITL and never invents a product — it reuses an explicit episode or standing growth-plan commerce brief when present, continues ordinary non-commerce storytelling when absent, and records `status: "pending_evidence"` with a `holds` entry in `storyboard/commerce.json` if a commissioned placement lacks required product details. When `storyboard/commerce.json` has `status: "pending_evidence"`, `status: "pending_selection"` or any non-empty `holds`, do not mark the episode `queue: ready` for unattended publishing; carry the unresolved commerce checks and holds into the completion report.
+
 Have the writer fill in the five story properties before drafting each candidate. Apply the [synopsis and beat handoff](../story/synopsis-handoff.md) to every candidate. Include its checked presentation in the user-facing handoff before the director expands the selection.
 
 Read [the production order](../_shared/production-workflow.md) (user directive 2026-10-31).
