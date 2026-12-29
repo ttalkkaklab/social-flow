@@ -51,7 +51,9 @@ Create or refresh the review with the bundled script:
 node "$CLAUDE_PLUGIN_ROOT/skills/storyboard/references/storyboard-html.js" "<episodeDir>/storyboard"
 ```
 
-The writer reads the synopsis and detail with `story_read` and saves them with `story_write`. The implementer uses `prompt_read.videoPromptScope` and copies each requested row’s `sceneNo` and `part` to `prompt_write`. For `shot` the ID in `part` identifies the shot, including the first. For `scene_or_part` the opening has no part letter. Storyboard and prompt saves refresh the existing episode template, helpers, video review data and library link. A `reviewWarning` reports a display issue after a successful save. Run the export above with `--episode-only` and repeat it with `--check`.
+The writer reads the synopsis and detail with `story_read` and saves them with `story_write`. The implementer uses `prompt_read.videoPromptScope` and copies each requested row’s `sceneNo` and `part` to `prompt_write`. For `shot` the ID in `part` identifies the shot, including the first. For `scene_or_part` the opening has no part letter.
+
+The first storyboard save creates the episode review. Storyboard and prompt saves refresh the episode template, helpers, video review data, library link, storyboard list and channel home. A `reviewWarning` reports a display issue after a successful save. Run the export above with `--episode-only` and repeat it with `--check`. This checks the episode and both indexes without rebuilding other episodes or asset sheets. Run a full channel export when the sheets change.
 
 When revising an existing board, apply the scene changes with `storyboard_apply` and read the
 saved SHA with `storyboard_read`. For companion document edits, use the installed plugin's [document revision command](revise-story-documents.js)

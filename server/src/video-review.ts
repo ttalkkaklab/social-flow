@@ -32,14 +32,13 @@ export function refreshVideoReview(episode: string): void {
   catch { process.stderr.write('Video review export needs a refresh; request receipts remain authoritative.\n'); }
 }
 
-/** The board is already saved. Keep its existing review page and library link on the same template. */
+/** The board is already saved. Publish its local review and update the channel indexes together. */
 export function refreshAuthoringReview(episode: string): {reviewWarning?:string} {
   const dir = path.join(episode, 'storyboard');
   // The audio preview stamp covers the whole board, including edited prompt text.
   refreshAudienceReview(dir);
   try {
-    if (path.basename(path.dirname(episode)) === 'episodes' && existsSync(path.join(dir, 'storyboard.html')) &&
-        existsSync(path.join(dir, 'review-files.js'))) {
+    if (path.basename(path.dirname(episode)) === 'episodes' && existsSync(path.join(dir, 'scenes.js'))) {
       const library = createRequire(import.meta.url)('../../skills/channel/references/review-library.js');
       library.exportChannel(path.dirname(path.dirname(episode)), {onlyBoard:path.basename(episode), refreshShell:true});
     }
