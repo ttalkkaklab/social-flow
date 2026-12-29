@@ -1,5 +1,6 @@
 import { playbackNotes } from './shot-composition.js';
 import { usesGeneratedVoice } from './scene-prompt-profile.js';
+import { HIGGSFIELD_MUSE } from './higgsfield-contract.js';
 import { hasVideoSubjectReferences } from './video-image-inputs.js';
 import { assertSpeechRenderCapacity, selectedVideoTool } from './video-routing.js';
 import { resolveCharacterVoice } from './video-voice.js';
@@ -67,6 +68,9 @@ export const speechManageSchema = z.object({
 type Line = { id?: string; speaker?: string; tts: string; sub?: string; delivery?: z.infer<typeof delivery>; acting?: z.infer<typeof actingSchema> | null; audio?: { path: string; sha256: string; revision: string; status: string; generation: NonNullable<z.infer<typeof speechManageSchema>['generation']> }; [key: string]: unknown };
 type Character = { voiceReference?: {path: string; sha256: string}; id: string; name?: string; tts?: Record<string, unknown> };
 const hash = (s: string | Buffer) => createHash('sha256').update(s).digest('hex');
+const nativeAllBinding = (binding: Record<string, unknown>) =>
+  ['gemini-omni', 'muse', 'wan', 'kling'].includes(String(binding.provider)) ||
+  binding.provider === 'higgsfield' && binding.model === HIGGSFIELD_MUSE;
 const object = (v: unknown): Record<string, unknown> => v && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, unknown> : {};
 const speechContract = () => nodeModule.createRequire(import.meta.url)('../../skills/_shared/speech-contract.js') as {
   invalidateVoiceoverChange(shot: unknown, before: unknown[]): boolean;
@@ -309,7 +313,7 @@ export function manageSpeech(args: z.infer<typeof speechManageSchema>, options: 
       if (speechRevision(line, character(line.speaker)) !== prior) {
         const video = object(object(scene.visual).video);
         const binding = object(video.speechBinding);
-        const nativeAllTake = binding.mode === 'native' && ['gemini-omni', 'muse', 'wan', 'kling'].includes(String(binding.provider));
+        const nativeAllTake = binding.mode === 'native' && nativeAllBinding(binding);
         const changedRoute = !nativeAllTake && speechContract().invalidateVoiceoverChange(scene, priorLines);
         invalidated = { audio: oldAudio || null, video: nativeAllTake || changedRoute || Object.keys(video).length && (line.delivery === 'on_screen' || oldDelivery === 'on_screen' || Object.hasOwn(args.patch, 'acting')) || ['audio_conditioned','post_lipsync'].includes(String(binding.mode)) ? video : null, edit: true };
         delete line.audio;
@@ -623,5 +627,5 @@ export function manageSpeech(args: z.infer<typeof speechManageSchema>, options: 
     return {shotId: scene.id, lineId: line.id, ...result, generation, arguments: generation,
       ttsPlan: {generator: result.generator, generation: result.generation, speechContext}};
   }) : undefined;
-  return { revision: hash(readFileSync(file)), changed, invalidated, plan, timing, ...(soundtrack ? {soundtrack} : {}), ...(clearedTrim ? {clearedTrim} : {}), ...(voiceWarnings.length ? {voiceWarnings} : {}), ...(audioPlans ? {audioPlans} : {}), lines: selected.map(({ scene, index, line }) => ({ shot: index + 1, shotId: scene.id, ...line, characterName: character(line.speaker)?.name, voice: character(line.speaker)?.tts, generationPlan: inspectionAudioPlan(line,character(line.speaker),{boardDir: dirname(file), board: win}), audioProvenanceStatus:(line.delivery !== 'voiceover' || ['gemini-omni', 'muse', 'wan', 'kling'].includes(String(object(object(object(scene.visual).video).speechBinding).provider))) && object(object(scene.visual).video).speechStatus !== 'stale' && object(object(object(scene.visual).video).speechBinding).mode==='native'?'native_speech':audioProvenanceStatus(line,character(line.speaker)), speechRevision: speechRevision(line, character(line.speaker)), audioCurrent: currentAudio(line,character(line.speaker)) })) };
+  return { revision: hash(readFileSync(file)), changed, invalidated, plan, timing, ...(soundtrack ? {soundtrack} : {}), ...(clearedTrim ? {clearedTrim} : {}), ...(voiceWarnings.length ? {voiceWarnings} : {}), ...(audioPlans ? {audioPlans} : {}), lines: selected.map(({ scene, index, line }) => ({ shot: index + 1, shotId: scene.id, ...line, characterName: character(line.speaker)?.name, voice: character(line.speaker)?.tts, generationPlan: inspectionAudioPlan(line,character(line.speaker),{boardDir: dirname(file), board: win}), audioProvenanceStatus:(line.delivery !== 'voiceover' || nativeAllBinding(object(object(object(scene.visual).video).speechBinding))) && object(object(scene.visual).video).speechStatus !== 'stale' && object(object(object(scene.visual).video).speechBinding).mode==='native'?'native_speech':audioProvenanceStatus(line,character(line.speaker)), speechRevision: speechRevision(line, character(line.speaker)), audioCurrent: currentAudio(line,character(line.speaker)) })) };
 }

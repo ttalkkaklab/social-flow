@@ -36455,7 +36455,7 @@ var sceneVideoDirectionSchema = external_exports.object({
   referenceContinuity: referenceContinuitySchema.optional().describe("For scene-based gateway H3 requests, plan the endpoint compositions, visible bridge and story beats before shot images. Shot video keeps these on each shot."),
   durationSeconds: external_exports.number().finite().positive().optional().describe("Total generation time for this scene or part, across its ordered shots."),
   h3Pacing: h3PacingSchema.optional().describe("Set seconds once for the H3 scene or part. Attach shot pictures and describe actions in order. H3 chooses when to change views."),
-  sourceVideoPath: external_exports.string().trim().min(1).optional().describe("Explicit source MP4 to edit on gateway H3. A motion guide alone keeps the selected scene operation."),
+  sourceVideoPath: external_exports.string().trim().min(1).optional().describe("Explicit source MP4 to edit on gateway H3, HappyWan or Higgsfield Muse Video 2. A motion guide alone keeps the selected scene operation."),
   continuation: sceneContinuationSchema.optional(),
   motionReferencePaths: external_exports.array(external_exports.string().trim().min(1)).min(1).max(10).optional().describe("Local clips for camera movement and timing on a compatible reference route (up to 3 on FastH3/Seedance, 5 on Muse/Kling, 9 on Wan edit/extend, 10 on Wan reference). Paths are relative to the storyboard. An embedded soundtrack can consume a FastH3 audio slot."),
   prompt: external_exports.string().min(1).max(32e3).refine((text) => !!text.trim(), "Enter the complete scene prompt").optional().describe("One production prompt covering every shot in this scene, in storyboard order."),
@@ -37279,6 +37279,72 @@ var timing = "(?: (?:after|before|during|following) (?:the )?(?:first|second|thi
 var action = "(?:steps? (?:back|forward|aside)|(?:is |are )?(?:standing|waiting) " + location + "|(?:waits?|stands?|walks?|moves?|leans?|stops?)(?: " + location + ")?|(?:watches?|sees?|greets?|approaches?) " + subject + "|(?:looks?|glances?|turns?) (?:at|to|towards?) " + subject + "|(?:nods?|smiles?|blinks?|frowns?|shrugs?|pauses?|hesitates?|turns? away)(?: slowly| briefly)?|(?:raises?|lowers?) (?:an eyebrow|her eyes|his eyes|their eyes|a hand)|(?:raises?|lifts?) (?:a|her|his|their) hand to answer the (?:door|phone)|exchanges? (?:a glance|glances|a look)(?: " + location + ")?)";
 var stage = new RegExp("^(?:(?:hold on|open on|cut to|show|pan to|push in on|close on) " + subject + "|rack focus from " + subject + " to " + subject + "|keep " + figure + " (?:sharp|in focus|in frame|still)|use a (?:wide|medium|close|tracking) shot of " + figure + "(?: and " + figure + ")?|\u24C8(?: and \u24C8)? " + action + ")(?: (?:as|while) \u24C8 " + action + ")?" + timing + "$", "iu");
 
+// src/higgsfield-contract.ts
+var HIGGSFIELD_ORIGIN = "https://genai.astravision.co.kr";
+var HIGGSFIELD_MUSE = "muse_video_2_0";
+var HIGGSFIELD_MODELS = {
+  seedance_2_5: { resolutions: ["480p", "720p", "1080p", "4k"], imageLimit: 30, audioLimit: 10, videoLimit: 10 },
+  seedance_2_5_flash: { resolutions: ["480p", "720p"], imageLimit: 10, audioLimit: 5, videoLimit: 5 },
+  magi_2: { resolutions: ["1080p"], imageLimit: 10, audioLimit: 5, videoLimit: 5 },
+  [HIGGSFIELD_MUSE]: {
+    resolutions: ["720p"],
+    imageLimit: 20,
+    audioLimit: 5,
+    videoLimit: 5,
+    modes: ["generate", "video_edit", "video_extend"],
+    durationRange: [4, 30],
+    minVideoSeconds: 4,
+    maxVideoSecondsTotal: 30,
+    nativeAllDeliveries: true,
+    audioToggle: false,
+    nativeAudio: true,
+    openingImage: false,
+    endingImage: false,
+    referenceLabels: "at_compact",
+    promptReference: "skills/generate-cut-videos/references/prompt-muse.md"
+  }
+};
+var model = external_exports.enum(Object.keys(HIGGSFIELD_MODELS));
+var ratios = external_exports.enum(["21:9", "16:9", "4:3", "1:1", "3:4", "9:16"]);
+var higgsfieldOptions = external_exports.object({
+  model: model.optional(),
+  resolution: external_exports.string().optional(),
+  aspectRatio: ratios.optional(),
+  generateAudio: external_exports.boolean().optional(),
+  maxCredits: external_exports.number().finite().nonnegative().optional(),
+  reserveUsd: external_exports.number().finite().nonnegative().optional(),
+  outputPath: external_exports.string().optional(),
+  filename: external_exports.string().optional()
+}).strict();
+var roleSchema = external_exports.enum([
+  "start_image",
+  "end_image",
+  "image_references",
+  "audio_references",
+  "video_references"
+]);
+var confirmedMedia = external_exports.object({
+  role: roleSchema,
+  value: external_exports.string().min(1),
+  sha256: external_exports.string().regex(/^[a-f0-9]{64}$/)
+});
+var quoteSchema = external_exports.object({
+  id: external_exports.string().uuid(),
+  workspace_id: external_exports.string().min(1),
+  request_key: external_exports.string().regex(/^[a-f0-9]{64}$/),
+  quote_ref: external_exports.string().min(1),
+  credits: external_exports.number().finite().nonnegative(),
+  gateway_origin: external_exports.literal(HIGGSFIELD_ORIGIN),
+  medias: external_exports.array(confirmedMedia)
+});
+var receiptSchema = quoteSchema.extend({
+  status: external_exports.enum(["quoted", "submitting", "submitted", "completed", "failed"]),
+  adjustments: external_exports.record(external_exports.unknown()).default({}),
+  job_id: external_exports.string().min(1).nullable(),
+  result_url: external_exports.string().nullable(),
+  detail: external_exports.string().nullable()
+});
+
 // src/scene-prompt-profile.ts
 var ordered = {
   cutTiming: "cut_order",
@@ -37373,8 +37439,8 @@ var shotClock = new RegExp(String.raw`\b(?:at|by|for|over|within|after|from)\s+(
 var GENAI_SCENE_MODELS = ["ltx-2.5-22b-distilled", "minimax-h3"];
 var GENAI_SCENE_FRAMES = { min: 25, max: 361, step: 8 };
 var H3_FRAMES = genai_scene_limits_default.h3Frames;
-function genaiSceneFrames(frames, model, holdToMinDuration = false) {
-  if (model === "minimax-h3") {
+function genaiSceneFrames(frames, model2, holdToMinDuration = false) {
+  if (model2 === "minimax-h3") {
     const rounded = H3_FRAMES.step * Math.ceil(Math.max(0, frames - H3_FRAMES.offset) / H3_FRAMES.step) + H3_FRAMES.offset;
     return holdToMinDuration ? Math.max(H3_FRAMES.min, rounded) : rounded;
   }
@@ -38009,7 +38075,7 @@ function checkOutput(file2, expected, counted = false) {
   if (!(frames > 1 && fps > 0) || audio.length !== Number(expected?.audio ?? true) || expected && (video.width !== expected.width || video.height !== expected.height || Math.abs(fps - expected.fps) > 1e-3 || expected.frames !== void 0 && frames !== expected.frames) || !(Math.abs(Number(video.duration) - frames / fps) <= 0.5 / fps) || audio.length && !(Math.abs(Number(audio[0].duration) - frames / fps) <= Math.max(0.1, 1 / fps)))
     throw new Error("GenAI result does not match the requested video frames, rate, geometry or audio");
 }
-var receiptSchema = external_exports.object({
+var receiptSchema2 = external_exports.object({
   version: external_exports.literal(1),
   baseUrl: external_exports.string(),
   operation: external_exports.string(),
@@ -38085,7 +38151,7 @@ function deliverScene(native, expected, cut) {
   ], { timeout: 12e4 });
 }
 async function getGenaiVideoStatus(input, planned, binding) {
-  let receipt = receiptSchema.parse(JSON.parse(fs3.readFileSync(input.receiptPath, "utf8")));
+  let receipt = receiptSchema2.parse(JSON.parse(fs3.readFileSync(input.receiptPath, "utf8")));
   if (binding && (path7.resolve(receipt.videoPath) !== path7.resolve(binding.target) || binding.jobId && receipt.jobId && receipt.jobId !== binding.jobId))
     throw new Error("GenAI receipt does not belong to the approved output or job");
   if (receipt.expected && planned && JSON.stringify(receipt.expected) !== JSON.stringify(planned))
@@ -38094,7 +38160,7 @@ async function getGenaiVideoStatus(input, planned, binding) {
   if (!receipt.jobId) {
     if (!["scene", "video2video", "h3-upscale"].includes(receipt.operation)) throw new Error("GenAI submission identity is unknown; inspect server usage before retrying.");
     receipt = await withSceneSubmission(input.receiptPath, async () => {
-      const current = receiptSchema.parse(JSON.parse(fs3.readFileSync(input.receiptPath, "utf8")));
+      const current = receiptSchema2.parse(JSON.parse(fs3.readFileSync(input.receiptPath, "utf8")));
       if (current.requestId !== receipt.requestId || current.requestPath !== receipt.requestPath || current.baseUrl !== receipt.baseUrl || current.videoPath !== receipt.videoPath || current.fingerprint !== receipt.fingerprint)
         throw new Error("GenAI receipt changed before recovery. Check the current submission.");
       return current.jobId ? current : replayScene(current, input.receiptPath, input.signal);
@@ -38241,17 +38307,17 @@ async function checkGenaiVideoOptions(tool, args) {
   if (!requested.length && !args.keyframes && !needsAudioModel) return;
   const models = await refreshGenaiVideoCatalog(true);
   if (!models.length) throw new GenaiRequestError("ltx_capabilities_unavailable: cannot verify the requested gateway fields before submission", true, 503);
-  const model = models.find((entry) => entry.id === (mode === "msr" ? "ltx-msr" : args.model));
-  const fields = model?.parameters_by_mode?.[mode] ?? [];
-  if (needsAudioModel && !model?.parameters_by_mode?.audio2video)
+  const model2 = models.find((entry) => entry.id === (mode === "msr" ? "ltx-msr" : args.model));
+  const fields = model2?.parameters_by_mode?.[mode] ?? [];
+  if (needsAudioModel && !model2?.parameters_by_mode?.audio2video)
     throw new GenaiRequestError("ltx_fields_unsupported: this gateway does not advertise distilled audio2video", true, 422);
   const missing = requested.filter(([, wire]) => !fields.includes(wire)).map(([key]) => key);
   if (Array.isArray(args.keyframes)) {
-    const limit = external_exports.object({ temporal_images_including_endpoints: external_exports.number().int() }).safeParse(model?.limits?.[mode]);
+    const limit = external_exports.object({ temporal_images_including_endpoints: external_exports.number().int() }).safeParse(model2?.limits?.[mode]);
     const count = args.keyframes.length + Number(!!(args.imagePath || args.imageUri)) + Number(!!(args.lastFramePath || args.lastFrameUri));
     if (!limit.success || count > limit.data.temporal_images_including_endpoints) missing.push("keyframes");
   }
-  if (missing.length) throw new GenaiRequestError(`ltx_fields_unsupported: ${mode} on ${model?.id ?? args.model} does not advertise ${missing.join(", ")}`, true, 422);
+  if (missing.length) throw new GenaiRequestError(`ltx_fields_unsupported: ${mode} on ${model2?.id ?? args.model} does not advertise ${missing.join(", ")}`, true, 422);
 }
 function claimReceipt(receiptPath, receipt) {
   const claim = receiptPath + "." + randomUUID3() + ".tmp";
@@ -38289,7 +38355,7 @@ async function generateGenaiVideo(operation, input, signal, polling = {}) {
     const deadline = Date.now() + 12e4;
     for (; ; ) {
       signal?.throwIfAborted();
-      const previous = receiptSchema.parse(JSON.parse(fs3.readFileSync(receiptPath, "utf8")));
+      const previous = receiptSchema2.parse(JSON.parse(fs3.readFileSync(receiptPath, "utf8")));
       if (previous.baseUrl !== astraGenaiBaseUrl() || previous.operation !== operation || previous.fingerprint !== fingerprint || previous.videoPath !== videoPath)
         throw new Error("GenAI output receipt conflicts with this request; use a distinct output path.");
       if (previous.jobId) {
@@ -38376,7 +38442,7 @@ async function generateGenaiScene(args, signal, polling = {}) {
     return { ...result, receiptPath };
   };
   if (fs3.existsSync(receiptPath)) {
-    const previous = receiptSchema.parse(JSON.parse(fs3.readFileSync(receiptPath, "utf8")));
+    const previous = receiptSchema2.parse(JSON.parse(fs3.readFileSync(receiptPath, "utf8")));
     if (previous.baseUrl !== astraGenaiBaseUrl() || previous.operation !== local.mode || previous.fingerprint !== fingerprint || previous.videoPath !== videoPath)
       throw new Error("GenAI output receipt conflicts with this request; use a distinct output path.");
     return finish();
@@ -40530,9 +40596,9 @@ async function main() {
   }
   if (action2 === "check") {
     const models = await requestGenai("GET", "/v1/models", void 0, 15e3);
-    const distilled = models?.data?.find((model) => model.id === "ltx-2.5-22b-distilled");
+    const distilled = models?.data?.find((model2) => model2.id === "ltx-2.5-22b-distilled");
     const subjects = Number(distilled?.limits?.image2video?.subject_references ?? 0);
-    const voices = models?.data?.find((model) => model.id === "ltx-msr")?.limits?.voice_references;
+    const voices = models?.data?.find((model2) => model2.id === "ltx-msr")?.limits?.voice_references;
     if (!distilled?.modes?.includes("image2video") || subjects < 1 || !voices) throw Error("GenAI needs distilled image-to-video with subject references and voice samples for live dialogue");
     console.log(
       JSON.stringify({

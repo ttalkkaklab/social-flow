@@ -1910,12 +1910,13 @@
         "maxPinnedVoicesPerRender": {
           "seedance_2_5": 10,
           "seedance_2_5_flash": 5,
-          "magi_2": 5
+          "magi_2": 5,
+          "muse_video_2_0": 5
         },
         "nativeAllDeliveries": false,
         "postLipSync": false,
         "lane": "reference",
-        "dialogue": "requires_model_generated_scene_voice",
+        "dialogue": "allowed",
         "voiceReference": "supported",
         "suppliedSpeech": "unsupported",
         "exactAudioPreservation": false,
@@ -1959,6 +1960,32 @@
           "imageLimit": 10,
           "audioLimit": 5,
           "videoLimit": 5
+        },
+        "muse_video_2_0": {
+          "resolutions": [
+            "720p"
+          ],
+          "imageLimit": 20,
+          "audioLimit": 5,
+          "videoLimit": 5,
+          "modes": [
+            "generate",
+            "video_edit",
+            "video_extend"
+          ],
+          "durationRange": [
+            4,
+            30
+          ],
+          "minVideoSeconds": 4,
+          "maxVideoSecondsTotal": 30,
+          "nativeAllDeliveries": true,
+          "audioToggle": false,
+          "nativeAudio": true,
+          "openingImage": false,
+          "endingImage": false,
+          "referenceLabels": "at_compact",
+          "promptReference": "skills/generate-cut-videos/references/prompt-muse.md"
         }
       }
     },

@@ -23,7 +23,8 @@ async function prepare(board, shotId, tool, request, apply = false) {
   const owner = win.STRUCTURE?.scenes?.find(item => item.no === scene.scene);
   const omni = runtime.VIDEO_ADAPTERS[tool]?.engine === 'gemini-omni';
   const isWan = runtime.VIDEO_ADAPTERS[tool]?.engine === 'wan';
-  const nativeHostedAll = runtime.VIDEO_ADAPTERS[tool]?.engine === 'muse'
+  const higgsfieldMuse = tool === 'higgsfield_scene' && (request?.model ?? scene.visual?.video?.model ?? win.PRODUCTION?.videoModel?.model) === 'muse_video_2_0';
+  const nativeHostedAll = higgsfieldMuse || runtime.VIDEO_ADAPTERS[tool]?.engine === 'muse'
     || tool === 'wan_reference'
     || tool === 'kling_reference';
   const generatedVoice = (omni || spoken.some(line => line.delivery !== 'voiceover')) &&
@@ -34,7 +35,7 @@ async function prepare(board, shotId, tool, request, apply = false) {
     throw new Error(`voice_lane_required: ${tool} uses native video sound for episode speech`);
   const defaultNativeAudio = spoken.length
     ? (nativeHostedAll || generatedVoice || ['astra_genai_msr', ...runtime.VENDOR_REFERENCE_TOOLS].includes(tool))
-    : (runtime.VIDEO_ADAPTERS[tool]?.engine === 'muse' || tool === 'kling_reference' || (isWan && request?.generateAudio !== false));
+    : (higgsfieldMuse || runtime.VIDEO_ADAPTERS[tool]?.engine === 'muse' || tool === 'kling_reference' || (isWan && request?.generateAudio !== false));
   if (sound.audioSource === undefined && (spoken.length || defaultNativeAudio)) {
     sound.audioSource = defaultNativeAudio ? 'video' : 'speech';
   }

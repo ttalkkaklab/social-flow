@@ -4194,6 +4194,112 @@ test('Higgsfield quotes the ordered scene, approves exact credits and recovers a
   assert.equal(submissionCount,1);
 });
 
+test('Higgsfield Muse exports the same native scene and ordered inputs that the gateway quotes', async t => {
+  const video={engine:'higgsfield',model:'muse_video_2_0',resolution:'720p'};
+  const f=await pinnedSpeakerScene(t,'reference',['hero','guest'],video,[72,72],2,{engine:'none'});
+  const dir=path.join(f.episode,'storyboard');
+  const direction=f.board.STRUCTURE.scenes[0].videoDirection;
+  f.board.SCENES[1].referenceImage='guest.png';
+  f.board.SCENES[1].narration[0].delivery='voiceover';
+  f.board.SCENES[1].narration[0].voiceoverKind='inner_thought';
+  f.save();
+  const input={episode:f.episode,sceneNo:1,requestId:'muse-higgsfield',maxCostUsd:1,args:{maxCredits:6}};
+  const dry=()=>planVideo(input,false);
+  const plan=dry();
+  assert.equal(plan.tool,'higgsfield_scene');
+  assert.equal(plan.args.mode,'generate');
+  assert.equal(plan.args.generateAudio,true);
+  assert.equal(plan.authoredTurns[1].voiceoverKind,'inner_thought');
+  assert.match(plan.promptGuidance.reference,/prompt-muse/);
+  assert.match(plan.args.prompt,/@Image1/);
+  assert.match(plan.args.prompt,/@Audio1.*"You came\."/);
+  assert.match(plan.args.prompt,/private inner voice, lips still in the voice of @Audio2: "I stayed\."/);
+  assert.equal(planVideo({...input,prompt:plan.promptTemplate},false).args.prompt,plan.args.prompt);
+  assert.throws(()=>planVideo({...input,prompt:plan.promptTemplate.replace('in the voice of {hero.voice}', 'in the voice of {guest.voice}')},false),/scene_dialogue_speaker/);
+  assert.doesNotMatch(plan.args.prompt,/@(?:Image|Audio|Video) \d/);
+  assert.ok(plan.args.medias.every(m=>m.role.endsWith('_references')));
+  assert.deepEqual(plan.args.medias.filter(m=>m.role==='audio_references').map(m=>path.basename(m.sourcePath)),['hero.wav','guest.wav']);
+  assert.throws(()=>planVideo({...input,args:{generateAudio:false}},false),/native audio|audio_required/);
+  assert.throws(()=>settings.validateModels({video:{...video,resolution:'1080p'}},true),/Higgsfield/);
+  const uploads=new Map();
+  let quoted, receipt, submitted=0;
+  t.mock.method(globalThis,'fetch',async (target,request)=>{
+    const url=new URL(target);
+    if (url.host==='media.example') return new Response(fs.readFileSync(path.join(dir,'native.mp4')));
+    assert.equal(url.origin,'https://genai.astravision.co.kr');
+    if (url.pathname==='/v1/uploads') {
+      const body=JSON.parse(request.body), handle=body.sha256.slice(0,32);
+      uploads.set(handle,body);
+      return Response.json({upload_id:handle,chunk_size:100000,chunks:Math.ceil(body.size/100000)});
+    }
+    if (url.pathname.includes('/chunks/')) return new Response(null,{status:204});
+    if (url.pathname.endsWith('/complete')) {
+      const handle=url.pathname.split('/')[3];
+      return Response.json({file_id:handle,uri:'genai-file://'+handle});
+    }
+    if (url.pathname.endsWith('/submit')) {
+      assert.equal(url.pathname,'/v1/higgsfield/quotes/'+receipt.id+'/submit');
+      submitted++;
+      return Response.json({...receipt,status:'completed',job_id:'muse-job',result_url:'https://media.example/native.mp4'});
+    }
+    assert.equal(url.pathname,'/v1/higgsfield/quotes');
+    quoted=JSON.parse(request.body);
+    receipt={id:'57b3aaed-64cd-48e0-ada2-02bde49686a1',workspace_id:'studio',request_key:quoted.key,
+      credits:6,quote_ref:'quote:muse',gateway_origin:url.origin,status:'quoted',job_id:null,result_url:null,detail:null,
+      medias:quoted.medias.map((m,i)=>({role:m.role,sha256:m.sha256,value:'muse-media-'+i}))};
+    return Response.json(receipt);
+  });
+  const exported=JSON.parse((await ROUTES.video_plan({...input,higgsfieldHandoff:true})).content[0].text);
+  assert.equal(uploads.size,0);
+  assert.equal(exported.executable,false);
+  assert.equal(exported.id,undefined);
+  assert.equal(exported.params.model,video.model);
+  assert.equal(exported.params.generate_audio,undefined);
+  assert.equal(exported.params.resolution,undefined);
+  assert.equal(exported.params.prompt,plan.args.prompt);
+  assert.equal(submitted,0);
+  await assert.rejects(()=>planManagedVideo({...input,requestId:'too-much',args:{maxCredits:5}}),/higgsfield_credit_limit/);
+  const managed=await planManagedVideo(input);
+  assert.equal(managed.higgsfieldQuote.credits,6);
+  assert.equal(quoted.mode,'generate');
+  assert.equal(quoted.prompt,exported.params.prompt);
+  assert.deepEqual(quoted.medias.map(m=>[m.role,m.sha256]),exported.mediaInputs.map(m=>[m.role,m.sha256]));
+  execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color=blue:s=1280x720:r=24:d=6',
+    '-f','lavfi','-i','sine=duration=6','-c:v','libx264','-preset','ultrafast','-c:a','aac','-shortest',path.join(dir,'native.mp4')]);
+  const call={episode:f.episode,planId:managed.id};
+  await assert.rejects(executeVideo(call,dispatchVideo),/approval_required/);
+  assert.equal(submitted,0);
+  approveVideo({episode:f.episode,planIds:[managed.id],request:'Approve the fixture quote'});
+  const result=JSON.parse((await executeVideo(call,dispatchVideo)).content[0].text);
+  assert.equal(result.meta.promptSha256,digest(exported.params.prompt));
+  assert.equal(result.meta.model,video.model);
+  assert.equal(submitted,1);
+  const report=await videoStatus({episode:f.episode});
+  const take=report.candidates.find(row=>row.planId===managed.id);
+  assert.equal(take.nativeSceneDialogue[1].voiceoverKind,'inner_thought');
+  const clip=(name,seconds)=>execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color=blue:s=64x64:r=24:d='+seconds,
+    '-c:v','libx264','-preset','ultrafast',path.join(dir,name)]);
+  clip('source.mp4',4);
+  clip('motion.mp4',5);
+  clip('short.mp4',3);
+  direction.sourceVideoPath='source.mp4';
+  f.save();
+  assert.equal(dry().args.mode,'video_edit');
+  direction.motionReferencePaths=['motion.mp4'];
+  f.save(); assert.throws(dry,/exactly one source/);
+  delete direction.sourceVideoPath;
+  direction.continuation={sourceVideoPath:'source.mp4'};
+  f.save();
+  const extension=dry();
+  assert.equal(extension.args.mode,'video_extend');
+  assert.deepEqual(extension.args.medias.filter(m=>m.role==='video_references').map(m=>path.basename(m.sourcePath)),['source.mp4','motion.mp4']);
+  assert.match(extension.args.prompt,/Continue from the last frame of @Video1/);
+  direction.motionReferencePaths=['short.mp4'];
+  f.save(); assert.throws(dry,/at least 4 seconds/);
+  direction.continuation={previousVideoId:'meta-provider-id'};
+  f.save(); assert.throws(dry,/local continuation/);
+});
+
 test('Higgsfield preserves each shot and refuses model or frame constraints before a quote', t => {
   const f=fixture(t,{engine:'higgsfield',model:'magi_2',resolution:'1080p'});
   f.board.FORMAT='shorts-9x16';
@@ -4300,7 +4406,7 @@ test('Higgsfield project handoff and production forecast select the same storybo
   const {resolveVideoChoice}=require('../../skills/storyboard/references/production-mode.js');
   const {quote}=require('../../skills/autoproduce/references/production-cost.js');
   const {scenePlan}=require('../../skills/produce/references/seedance-route.js');
-  for (const model of ['seedance_2_5','seedance_2_5_flash','magi_2']) {
+  for (const model of ['seedance_2_5','seedance_2_5_flash','magi_2','muse_video_2_0']) {
     const choice={engine:'higgsfield',model,resolution:model==='magi_2'?'1080p':'720p'};
     const f=fixture(t,choice);
     const saved=handoff(settings.snapshotSettings(f.root,f.episode));

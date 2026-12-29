@@ -75,7 +75,7 @@ import { draftSpeechRefusal, requireSceneCameraReviews, unplacedLettering } from
 import { requireCycleHandoff, requirePromptHandoff, selectedFlowDurations } from './production-workflow.js';
 import { checkDesktopOffering, LOCAL_DESKTOP_ENGINE } from './ltx-desktop-local.js';
 
-import type { HiggsfieldQuote } from './higgsfield-contract.js';
+import { HIGGSFIELD_MUSE, type HiggsfieldQuote, type HiggsfieldScene } from './higgsfield-contract.js';
 import { fasth3Files } from './fasth3-lifecycle.js';
 import { lifecycleFor, lifecycleOf, type PlanEvidence, type QuotedScene, type VideoLifecycle } from './video-lifecycle.js';
 import { imagePixelHash, verifyImageFile } from './image-media.js';
@@ -975,6 +975,26 @@ export async function planManagedVideo(raw: unknown) {
     if (report?.videoSubmitted === false) recordBlockedPlan(input, report);
     throw error;
   }
+}
+
+/** Explicit local export for a host's Higgsfield MCP. It has no gateway quote or executable plan ID. */
+export function higgsfieldMuseHandoff(raw: unknown) {
+  const input = videoPlanSchema.parse(raw);
+  input.purpose ??= 'final';
+  const resolved = resolvePlanContext(input);
+  if (resolved.tool !== 'higgsfield_scene' || resolved.context.selection.model !== HIGGSFIELD_MUSE)
+    throw new Error('model_selection_mismatch: the MCP export requires Higgsfield Muse Video 2');
+  const plan = withBoardAdvice(storyboardPlan(input, resolved), resolved.context, input.sceneNo);
+  const scene = plan.args as unknown as HiggsfieldScene;
+  return {
+    execution: 'higgsfield_mcp_handoff', executable: false, videoSubmitted: false,
+    requestId: plan.requestId, sceneNo: plan.sceneNo, shotIds: plan.shotIds, storyboardDigest: plan.id,
+    params: {model:scene.model, mode:scene.mode, prompt:scene.prompt, duration:scene.durationSeconds,
+      aspect_ratio:scene.aspectRatio, count:1},
+    mediaInputs: scene.medias.map(m => ({...m, sha256:plan.inputs[m.sourcePath]})),
+    requiredPictures:plan.requiredPictures, authoredTurns:plan.authoredTurns, promptGuidance:plan.promptGuidance,
+    maxCredits:scene.maxCredits, reserveUsd:scene.reserveUsd, liveQuoteRequired:true,
+  };
 }
 
 async function prepareManagedPlan(input: PlanInput) {
@@ -2413,16 +2433,18 @@ function buildQuotedPlan(input:PlanInput, context:Context, tool:string, quoted:Q
   const body = {...shotLineage(context),version:1 as const,episode:context.episode,sceneNo:input.sceneNo,...(input.part ? {part:input.part} : {}),shotId:context.shotId,shotIds:timeline.shotIds,
     requestId:input.requestId,wholeScene:true as const,tool,selection,source:context.source,contextRevision:context.revision,
     args,sourceArgs:input.args,inputs:inputFiles(args,context.episode),quote,execution:'server' as const,speechRoute:context.speechRoute,
+    ...(context.authoredTurns?.length ? {authoredTurns:context.authoredTurns} : {}),
     ...(direction.prompt === undefined ? {} : {authoredPrompt:direction.prompt}),
     sceneDurationSeconds:args.durationSeconds,...(composed.voiceContinuity ? {voiceContinuity:composed.voiceContinuity} : {}),sceneRequest:{...timeline,sceneNo:input.sceneNo,prompt:args.prompt,modelPacedCuts:true},
     ...(input.maxCostUsd === undefined ? {} : {maxCostUsd:input.maxCostUsd}),...(input.purpose ? {purpose:input.purpose} : {}),
     ...(input.basedOnRequestId ? {basedOnRequestId:input.basedOnRequestId} : {}),...(input.changeNote ? {changeNote:input.changeNote} : {})};
-  return {...body,id:hash(body),promptTemplate:composed.template,promptSlots:composed.slots};
+  return {...body,id:hash(body),promptTemplate:composed.template,promptSlots:composed.slots,
+    promptGuidance:{...promptGuidance(tool,selection.model),advice:[]}};
 }
 function buildVideoPlan(input: PlanInput, {context, tool, sceneTool}: ReturnType<typeof resolvePlanContext>, persist: boolean, fitStep = 0): VideoPlan {
   const shotSourceVideo = (context.shot.visual as { video?: { sourceVideoPath?: string } } | undefined)?.video?.sourceVideoPath;
   const boardSourceVideo = context.sceneDirection?.sourceVideoPath ?? shotSourceVideo;
-  if (boardSourceVideo && tool !== 'wan_edit' && !(sceneTool && context.selection.model === 'minimax-h3'))
+  if (boardSourceVideo && tool !== 'wan_edit' && !(tool === 'higgsfield_scene' && context.selection.model === HIGGSFIELD_MUSE) && !(sceneTool && context.selection.model === 'minimax-h3'))
     throw new Error('scene_inputs_unsupported: the selected scene adapter cannot edit a source video. Use compatible motion references or compose the action in the shot pictures.');
   if (tool === 'wan_edit' && boardSourceVideo) {
     if (input.args.sourceVideoPath !== undefined) throw new Error('scene_image_scope: declare sourceVideoPath once on the storyboard');

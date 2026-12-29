@@ -67,6 +67,8 @@ export function capabilityStatus() {
                     note: 'minimax_img2video (silent cuts) · minimax_reference (character panels, start image and voice sample; first frame not pinned)' },
                 { provider: 'heygen (HeyGen Video 1)', configured: has(config.heygenApiKey), needs: 'HEYGEN_API_KEY',
                     note: 'heygen_img2video (silent cuts, first frame pinned) · heygen_reference (panels, start image, voice sample; first frame not pinned)' },
+                { provider: 'higgsfield (gateway credentials)', configured: has(config.astraGenaiApiKey), needs: 'ASTRA_GENAI_API_KEY',
+                    note: 'higgsfield_scene includes Muse Video 2 (muse_video_2_0). A live quote checks gateway deployment and workspace access. video_plan higgsfieldHandoff exports Muse inputs locally for an explicit host MCP request.' },
                 { provider: 'muse (Meta Muse Video 2)', configured: has(config.metaModelApiKey), needs: 'META_MODEL_API_KEY',
                     note: 'muse_text2video · muse_img2video · muse_reference (up to 20 images, 5 videos, 5 voices) · muse_extend (continuation) · muse_audio2video (standalone soundtrack copy only). 720p 24 fps, native audio always on.' },
                 { provider: 'fal (Wan / Kling)', configured: has(config.falApiKey), needs: 'FAL_KEY',
