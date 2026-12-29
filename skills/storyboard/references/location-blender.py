@@ -12,7 +12,7 @@ args = sys.argv[sys.argv.index('--') + 1:]
 job = json.load(open(args[0], encoding='utf-8'))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from walk_camera import walk_camera
-from sheet_staging import SheetStage, package, sample, camera_sample
+from sheet_staging import CameraCheck, SheetStage, package, sample, camera_sample
 m = job.get('manifest')
 out = job['output']
 os.makedirs(out, exist_ok=True)
@@ -34,8 +34,9 @@ def aim(obj, target):
     obj.rotation_euler = (Vector(target)-obj.location).to_track_quat('-Z', 'Y').to_euler()
 
 
-def camera(spec):
-    cam = bpy.data.objects.get('location-camera')
+def camera(spec, cam=None):
+    if cam is None:
+        cam = bpy.data.objects.get('location-camera')
     if cam is None:
         cam = bpy.data.objects.new('location-camera', bpy.data.cameras.new('location-camera'))
         bpy.context.collection.objects.link(cam)
@@ -177,6 +178,129 @@ def linear_keys():
                 key.interpolation = 'LINEAR'
 
 
+def repair_camera(stage, actors, keys, guide_frames, inspect, solids):
+    """Try a shared focal multiplier, then a small number of fixed-station reframings."""
+    diagnostic = job.get('diagnostic')
+    if not diagnostic or diagnostic.get('derived') or stage.check.invalid_geometry:
+        return
+    scene = bpy.context.scene
+    original, frame, failures = scene.camera, scene.frame_current, stage.check
+    portrait = getattr(stage, 'portrait_fit', None)
+    # Never edit the animated camera or its lens curves during a trial.
+    cam = original.copy()
+    cam.data = original.data.copy()
+    cam.animation_data_clear()
+    cam.data.animation_data_clear()
+    scene.collection.objects.link(cam)
+    scene.camera = cam
+    stage.portrait_fit = None
+    style = job['staging'].get('cameraInterpolation')
+    policy = job.get('portraitFit')
+    opening = diagnostic.get('opening')
+
+    def shifted(key, dx, dy):
+        if not dx and not dy:
+            return key
+        eye = Vector(key['position'])
+        aim = Vector(key['target']) - eye
+        basis = aim.to_track_quat('-Z', 'Y')
+        # Offsets in fractions of the frame width at the fixation distance.
+        shift = basis @ Vector((dx, dy, 0)) * (36 / key['lensMm'])
+        target = eye + (aim.normalized() + shift).normalized() * aim.length
+        return dict(key, target=list(target))
+
+    def place(number, route, clearance=False):
+        t = (number-1) / (scene.frame_end-1)
+        pose = camera_sample(route, t, style)
+        eye = Vector(pose['position'])
+        aim = Vector(pose['target']) - eye
+        if aim.length < 1e-5:
+            return False
+        if clearance and solids:
+            from whole_set import clear_segment
+            try:
+                # The station path has already cleared every segment. Check the
+                # short sight segment that can change with the new aim.
+                clear_segment(solids, eye, eye+aim.normalized()*min(.06, aim.length*.5), 'blocked camera')
+            except ValueError:
+                return False
+        camera({**job['camera'], **pose}, cam)
+        bpy.context.view_layer.update()
+        return True
+
+    def measure(route):
+        check = stage.check = CameraCheck()
+        check.bound('lens', max(10/k['lensMm'] for k in route), min(300/k['lensMm'] for k in route))
+        for number in sorted(guide_frames):
+            scene.frame_set(number)
+            stage.select_pose((number-1) / (scene.frame_end-1))
+            if not place(number, route):
+                return None
+            if number == 1 and opening:
+                ref = opening['reference']
+                depth = (Vector(ref['target'])-Vector(ref['position'])).length
+                for i, point in enumerate(opening['points']):
+                    v = world_to_camera_view(scene, cam, Vector(point))
+                    if v.z <= .01:
+                        return None
+                    if i == 0:
+                        unit = ref['lensMm'] * v.z / (depth * cam.data.lens)
+                        check.bound('opening magnification', .5*unit, 2*unit)
+                    check.bound('opening footprint', high=opening['limit']/max(1e-12, abs(2*v.x-1), abs(2*v.y-1)))
+            inspect(number, False)
+        return check
+
+    try:
+        # Each trial starts from the authored marks and nominal lens. Most
+        # candidates can be ruled out from the guides without a mesh sweep.
+        sweeps = 0
+        offsets = [(0, 0)] + [(d, 0) for d in (-.025,.025,-.08,.08,-.16,.16)] + [(0, d) for d in (-.08,.08,-.16,.16)]
+        for dx, dy in offsets:
+            route = [shifted(k, dx, dy) for k in keys]
+            check = measure(route)
+            if not check:
+                continue
+            if policy:
+                if not dx and not dy:
+                    ceiling = stage.portrait_limit
+                elif check.low <= check.high and sweeps < 2:
+                    sweeps += 1
+                    ceiling = stage.fit_portrait(actors, policy, lambda n: place(n, route))
+                else:
+                    continue
+                check.bound('portrait margin', high=ceiling)
+            if check.low > check.high:
+                if not dx and not dy:
+                    failures.fail('scale_conflict', f'No shared lens scale at this aim. {check.lower} needs ≥{check.low:.8g}, '
+                                  f'{check.upper} allows ≤{check.high:.8g}.')
+                continue
+            pad = min(.02, (check.high-check.low)/2)
+            scale = max(check.low+pad, min(1., check.high-pad))
+            candidate = [dict(k, lensMm=k['lensMm']*scale) for k in route]
+            verified = measure(candidate)
+            if not verified or verified.issues or not verified.low <= 1 <= verified.high:
+                continue
+            # Demand a fit with no further lens change. The replacement must
+            # stand on its own, even if the failed shot was auto-widened.
+            if policy:
+                if stage.fit_portrait(actors, policy, lambda n: place(n, candidate, True)) < 1:
+                    continue
+            else:
+                for n in range(1, scene.frame_end+1):
+                    scene.frame_set(n)
+                    if not place(n, candidate, True):
+                        break
+                else:
+                    return dict(scale=scale, targets=[k['target'] for k in candidate])
+                continue
+            return dict(scale=scale, targets=[k['target'] for k in candidate])
+    finally:
+        scene.camera, stage.check, stage.portrait_fit = original, failures, portrait
+        bpy.data.objects.remove(cam, do_unlink=True)
+        scene.frame_set(frame)
+        stage.select_pose((frame-1) / (scene.frame_end-1))
+
+
 def render_previz(actors, stage):
     """Render the same set, camera and blocking used by the still references."""
     scene = bpy.context.scene
@@ -233,6 +357,7 @@ def render_previz(actors, stage):
     for mark in job.get('guideSubjects', []):
         number = 1 + at_frame(mark['at'])
         focuses = guides_at.setdefault(number, [])
+        start = len(focuses)
         # A visible face or hand establishes the actor in a detail shot.
         detailed = {detail['actor'] for detail in [*mark.get('regions', []), *mark.get('hands', [])]}
         focuses.extend({'id': name} for name in mark['ids'] if name not in detailed)
@@ -244,16 +369,19 @@ def render_previz(actors, stage):
             crop = mark['framing']
             focuses.append({'id': crop['subjectId'], 'crop': crop, 'bodySpan': crop['bodySpan'],
                             'fullBody': crop['size'] in ('fs','ls','ws','els')})
-    def inspect_frame(frame):
+        for focus in focuses[start:]:
+            focus['guideFrame'] = mark.get('guideFrame')
+
+    def inspect_frame(frame, observe=True):
         if frame == 1:
             for focus in job.get('openingSubjects', []):
                 stage.check_subject(focus, actors, job, 'opening')
         for focus in guides_at.get(frame, []):
             stage.check_subject(focus, actors, job, 'guide frame '+str(frame))
-        if frame in marks:
+        if observe and frame in marks:
             stage.observe(actors, frame, [i for i, at in waypoints.items() if at == frame])
 
-    previous = None
+    previous, solids = None, []
     if m.get('site'):
         from whole_set import clear_segment, check_props
         scene.frame_set(1)
@@ -312,6 +440,9 @@ def render_previz(actors, stage):
                 scene.frame_set(frame)
                 stage.select_pose((frame-1) / max(1, scene.frame_end-1))
                 inspect_frame(frame)
+        if stage.check.issues:
+            proposal = repair_camera(stage, actors, camera_keys, {1, *guides_at}, inspect_frame, solids)
+            stage.check.refuse(job, proposal)
         if not job.get('videoOnly'):
             stage.report(out)
     scene['locationFingerprint'] = job['fingerprint']

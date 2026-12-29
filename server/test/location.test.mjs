@@ -590,6 +590,106 @@ test('a staged opening follows the shot size and angle, and its keys must perfor
   assert.throws(current,/held camera/);
 }));
 
+test('bind reports independent opening, move and guide failures and never divides by a missing depth',()=>fixture(f=>{
+  const s=f.win.SCENES[0];
+  s.scene=1;
+  s.shot={size:'ms',angle:'eye',render:{mode:'generated_video'}};
+  s.visual={character:['hero'],camera:{view:{mode:'front',subject:'Hero',subjectId:'hero',reason:'See the turn.',crop:'Waist up.'}}};
+  const actor={id:'hero',height:1.7,color:'#112233',start:{position:[0,0,0],rotationZDeg:0}};
+  const bind=camera=>L.bind(f.win,0,f.boardDir,{manifest:f.manifest,stateId:'day',cameraId:'wide',blocking:{actors:[actor]},
+    staging:{camera,cue:'Turn.',landing:'Hold.',actors:[],props:[]}});
+  bind([{at:0,fromShot:true}]);
+  const {position,target,lensMm}=L.context(f.win,0,f.boardDir).camera;
+  const opening={at:0,position,target,lensMm:lensMm*.49999};
+  const before=structuredClone(s.shot.location);
+  const failure=keys=>{
+    let message;
+    assert.throws(()=>bind(keys),e=>{message=e.message;return message.startsWith('blender_camera_direction: '+s.id);});
+    assert.deepEqual(s.shot.location,before);
+    return message;
+  };
+  const error=failure([opening]);
+  assert.ok(Number(error.match(/magnification=([\d.]+)/)[1])<.5);
+  const close=failure([{...opening,lensMm:lensMm*2.00001}]);
+  assert.ok(Number(close.match(/magnification=([\d.]+)/)[1])>2);
+  const angle=45.001*Math.PI/180,[x,y]=position.map((p,i)=>p-target[i]);
+  const offAxis=[target[0]+x*Math.cos(angle)-y*Math.sin(angle),target[1]+x*Math.sin(angle)+y*Math.cos(angle),position[2]];
+  const bearing=failure([{...opening,position:offAxis,lensMm}]);
+  assert.ok(Number(bearing.match(/bearingErrorDeg=([\d.]+)/)[1])>45);
+  const keys=JSON.parse(error.split('bindCamera=')[1]);
+  assert.deepEqual(keys[0].position,position);
+  assert.equal(failure([opening]),error);
+  s.visual.camera.movement='dolly in';
+  s.visual.guideFrames=[{cameraAnchor:'via',visibleSubjects:['missing'],visibleHands:[{actor:'hero',side:'left'}]},
+    {cameraAnchor:'end',visibleRegions:[{actor:'hero',part:'eyes'}],framing:{subjectId:'prop',size:'cu'}}];
+  const mixed=failure([{...opening,position:[0,2,1],target:[0,4,1]}]);
+  for(const field of ['[focus]','[magnification]','[bearing]','dolly in','via guide','missing','hand','eyes','prop'])
+    assert.ok(mixed.includes(field),mixed);
+  assert.doesNotMatch(mixed,/NaN|Infinity|bindCamera=/);
+  delete s.visual.camera.movement;
+  delete s.visual.guideFrames;
+  assert.doesNotThrow(()=>bind(keys));
+}));
+
+test('staging reports both guide frames, verifies a joint repair and refuses a blocked or contradictory composition',
+  {skip:!fs.existsSync(blenderBin),timeout:90000},async t=>{
+    const dir=fs.mkdtempSync(path.join(os.tmpdir(),'sf-camera-fit-'));
+    t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+    const m=structuredClone(spec);
+    m.objects=m.objects.filter(o=>o.id==='floor');
+    m.objects.push({id:'hidden',label:'Hidden box',kind:'box',position:[0,1,.7],size:[.1,.1,.1],color:'#aaaaaa'},
+      {id:'panel',label:'Panel',kind:'box',position:[0,.55,.7],size:[1,.1,1],color:'#aaaaaa'});
+    m.states={day:{label:'Day',light:1,objects:{}}};
+    m.cameras={wide:{position:[0,-2,.86],target:[0,0,.86],lensMm:30,width:360,height:640}};
+    const {manifest}=L.build({spec:m,root:path.join(dir,'sets')});
+    const board=path.join(dir,'scenes.js'),shotId='s0001';
+    const guides=['start','end'].map(cameraAnchor=>({cameraAnchor,visibleSubjects:['hero'],
+      framing:{subjectId:'hero',size:'fs',position:'center'},picture:'Hero holds still.'}));
+    const win={FORMAT:'shorts-9x16',STRUCTURE:{scenes:[{no:1,locationId:m.id}]},SCENES:[{id:shotId,scene:1,
+      shot:{size:'fs',angle:'eye',render:{mode:'generated_video'}},visual:{character:['hero'],camera:{movement:'static'},guideFrames:guides}}]};
+    L.saveBoard(board,win);
+    const bind=camera=>manageLocation({action:'bind',board,shotId,manifest,stateId:'day',cameraId:'wide',
+      blocking:{actors:[{id:'hero',height:1.7,color:'#112233',start:{position:[0,0,0],rotationZDeg:0}}]},
+      staging:{camera,cue:'Turn.',landing:'Hold.',actors:[],props:[]}});
+    const animate={action:'animatic',board,seconds:.25,clips:'none',skipHtml:true};
+    const reject=async()=>{
+      const before=fs.readFileSync(board);
+      const result=await ROUTES.location_manage(animate);
+      assert.equal(result.isError,true);
+      assert.deepEqual(fs.readFileSync(board),before);
+      assert.ok(!fs.readdirSync(dir).some(f=>f.startsWith('animatic-')));
+      assert.deepEqual(fs.readdirSync(path.join(dir,'locations')),[]);
+      return result.content[0].text;
+    };
+    const original=[{at:0,position:[0,-2,.86],target:[.55,0,.86],lensMm:30}];
+    await bind(original);
+    const error=await reject();
+    for(const part of [shotId,'[crop]','[position]','guide frame 1 ','guide frame 6 ','guide=2','suggestedCamera='])
+      assert.ok(error.includes(part),error);
+    assert.equal(await reject(),error);
+    const keys=JSON.parse(error.split('suggestedCamera=')[1]);
+    assert.deepEqual(keys[0].position,original[0].position);
+    assert.notDeepEqual(keys[0].target,original[0].target);
+    const conflict=readScenes(board);
+    conflict.SCENES[0].visual.guideFrames[1].framing.size='ecu';
+    L.saveBoard(board,conflict);
+    const incompatible=await reject();
+    assert.match(incompatible,/scale_conflict/);
+    assert.doesNotMatch(incompatible,/suggestedCamera=|suggestedLensMm/);
+    conflict.SCENES[0].visual.guideFrames[1].framing.size='fs';
+    conflict.SCENES[0].visual.guideFrames[0].visibleSubjects.push('hidden');
+    L.saveBoard(board,conflict);
+    const blocked=await reject();
+    assert.match(blocked,/hidden is not visible.*panel/);
+    assert.doesNotMatch(blocked,/suggestedCamera=|suggestedLensMm/);
+    L.saveBoard(board,win);
+    await bind(keys);
+    const result=await manageLocation(animate);
+    assert.equal(result.shots[0].contact.portraitFit.scale,1);
+    assert.equal(result.shots[0].contact.portraitFit.frames,6);
+    assert.ok(fs.existsSync(result.sheets[0].path));
+  });
+
 test('a micro move is staged from its opening: a dolly by its scale, eased at both ends, with the measurements the review shows',()=>fixture(f=>{
   const shot=f.win.SCENES[0], micro={pictureBeat:'door',technique:'camera.dolly-in',cue:'The door opens.',target:'the door',amplitude:'micro',scale:1.08};
   const scene={no:1,directionDefaults:{cameraMoves:[micro]}};
