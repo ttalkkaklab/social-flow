@@ -156,6 +156,15 @@ describe('refused arguments', () => {
     }
   });
 
+  it('the board reads accept exactly the arguments they publish', async () => {
+    for (const name of ['storyboard_read', 'prompt_read']) {
+      const { properties, required } = byName.get(name).inputSchema;
+      const message = await ROUTES[name]({ bogus: 1 }).then(() => assert.fail('accepted'), error => error.message);
+      assert.deepEqual(message.match(/This tool accepts: ([^.]+)\./)[1].split(', ').sort(), Object.keys(properties).sort(), name);
+      assert.deepEqual([...message.matchAll(/^(?:Invalid arguments — )?(\w+): Required/gm)].map(match => match[1]), required, name);
+    }
+  });
+
   it('a damaged record or a refused edit is not reported as a bad argument', async t => {
     const dir = mkdtempSync(join(tmpdir(), 'refused-'));
     t.after(() => rmSync(dir, { recursive: true, force: true }));

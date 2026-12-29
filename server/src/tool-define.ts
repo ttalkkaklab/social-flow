@@ -51,7 +51,8 @@ type JsonNode = {
   properties?: Record<string, JsonNode>; required?: string[]; additionalProperties?: boolean | JsonNode;
   items?: JsonNode | JsonNode[]; anyOf?: JsonNode[]; oneOf?: JsonNode[];
 };
-const INPUT_ERROR_LIMIT = 4000;
+// 4,000 characters with the tool name index.ts puts in front.
+const INPUT_ERROR_LIMIT = 3900;
 // The same episode is addressed by a different key in different tools.
 const ADDRESS_KEYS = ['path', 'episode', 'board'];
 const isRecord = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
@@ -165,7 +166,7 @@ function describeIssue(issue: z.ZodIssue, args: unknown, schema: JsonNode): [tex
   if (issue.code === 'invalid_type') {
     if (issue.received === 'undefined') return [(own || 'Required. ') + 'Expected ' + inputShape(node) + '.' + example, note];
     return [own + `expected ${issue.expected}, received ${kindOf(value)}.` + (compound ? ' Expected form: ' + inputShape(node) + '.' : '') +
-      (value === null ? typeof issue.path.at(-1) === 'number' ? ' Remove the null entry or send a complete one.' : ` null does not clear it. ${optional ? 'Leave it out or send' : 'Send'} the value it should hold.` : '') + example, note];
+      (value === null ? typeof issue.path.at(-1) === 'number' ? ' Remove the null entry or send a complete one.' : ' null does not clear it. Send the value it should hold.' + (optional ? ' Leave it out when nothing is saved there.' : '') : '') + example, note];
   }
   if (issue.code === 'invalid_enum_value' || issue.code === 'invalid_literal' || issue.code === 'invalid_union_discriminator') {
     const options = issue.code === 'invalid_literal' ? [issue.expected] : issue.options;

@@ -83,6 +83,20 @@ describe('storyboard_read level summary', () => {
     assert.equal(read({ shotId: 's0001', fields: ['shots.visual.trace.short'] }).shots[0].visual.trace.short, 'kept');
   });
 
+  it('leaves out a row or a section that would not fit the page and names it', t => {
+    const shots = tenShots(), long = 'x'.repeat(4000);
+    shots[0].visual.samples = Array.from({ length: 20 }, () => ({ frame: { note: long }, id: 'f' }));
+    for (const shot of shots.slice(1)) shot.title = long;
+    const read = board(t, shots, { characters: Array.from({ length: 12 }, (_, i) => ({ id: 'c' + i, appearance: long })) });
+    const result = read({ fields: ['shots.title', 'shots.visual.samples.frame.note', 'SB_DOC.characters.appearance'] });
+    assert.deepEqual(result.shots[0], { id: 's0001', no: 1, scene: 1 });
+    assert.equal(result.shots.length, 10);
+    assert.equal(result.SB_DOC, undefined);
+    assert.deepEqual(result.projection.oversized.map(({ field, rows }) => [field, rows]), [['shots', ['s0001']], ['SB_DOC', undefined]]);
+    assert.ok(Buffer.byteLength(JSON.stringify(result)) < 64000);
+    assert.equal(read({ shotId: 's0001', fields: ['SB_DOC.characters.appearance'] }).SB_DOC.characters.length, 12);
+  });
+
   it('refuses inherited keys, unsupported sections, repeats and too many fields', () => {
     for (const fields of [[], ['shots'], ['shots.__proto__.x'], ['shots.constructor'], ['PRODUCTION.audio'], ['SB_DOC.notes'], ['assetCoverage.sheets'], ['shots.visual[0]'],
       ['shots.' + Array(9).fill('a').join('.')], ['shots.title', 'shots.title'], Array.from({ length: 33 }, (_, i) => 'shots.f' + i)])
