@@ -10,7 +10,7 @@ import { join, sep } from 'node:path';
 import * as nodeModule from 'node:module';
 import { z } from 'zod';
 import { checkSpeechInstructions, nonEnglishOutsideQuotes } from './prompt-language.js';
-import { landingExclusion, rackTiming } from './video-prompt.js';
+import { attributeWords, cameraDrift, driftClause, landingExclusion, protectedCameraDraft, rackTiming, resolvedDirection, sceneShotNotes, shotVisualParts } from './video-prompt.js';
 import { promptSpans } from './scene-prompt.js';
 import { shotCameraWorkSchema } from './msr-opening.js';
 import type { Board, Finding, Scene, Shot } from './storyboard.js';
@@ -348,9 +348,41 @@ export function checkContinuousPrompt(prompt:string, script:readonly string[], c
   const prose = promptSpans(prompt,script).map(part => part.quoted ? '\uFFFC' : part.text).join('');
   if (shotComposition().timedPictureDirection(prose))
     throw new Error('moment_clock: describe the reference pictures in order without time offsets.');
-  if (director.cutsWithinMove(prose,true))
-    throw new Error('shot_setup_change: a single camera run cannot instruct the video model to cut to another shot.');
+  if (director.cutsWithinMove(prose,true)) {
+    const sentences = prose.split(/(?<=[.!?;])\s+|\n+/).filter(words => words.trim());
+    const at = sentences.findIndex((_,i) => director.cutsWithinMove(sentences.slice(0,i+1).join('\n'),true));
+    throw new Error('shot_setup_change: a single camera run cannot instruct the video model to cut to another shot.' +
+      (at < 0 ? '' : ' Conflicting words: "' + sentences[at].trim() + '"'));
+  }
   checkSpeechInstructions(prose,script);
+}
+
+/** The board's own words for a single-shot request, in compiler order. The camera binder owns a planned move. */
+export function boardWords(card:Shot, scene:Scene, plannedMove:boolean, {residual=false,previousDepth=false,previousFraming=false} = {}) {
+  const coverage = resolvedDirection(scene,[card]), notes = sceneShotNotes(card,false,true,true);
+  const rows = {...coverage.common,...coverage.shots[0]};
+  const parts = shotVisualParts(card,rows,{},residual ? '' : notes.end,card.timeline?.framing,false,true,previousDepth)
+    .filter(part => part.kind !== 'camera' || !plannedMove);
+  const compilerFrame = previousFraming ? undefined : parts.filter(part => part.kind === 'framing' && part.text !== card.timeline?.framing &&
+    /^(?:Tight )?close-up of (?:one part of )?the subject[,.]/i.test(part.text)).at(-1)?.text;
+  const performance = residual ? [] : [notes.blocking,...(!card.moments?.length ? [notes.action] : []),...notes.beats,notes.sound,card.sound?.diegetic];
+  const extra = [...performance,rows.soundPerspective && attributeWords('soundPerspective',rows.soundPerspective)];
+  return {parts, compilerFrame, performance:[...new Set(extra)].filter((words):words is string => typeof words === 'string' && !!words)};
+}
+
+/** Two valid fields can still conflict once a compiler joins them. Reads the board alone, before any draft or reviewer. */
+export function composedWordsIssue(scene:Scene, card:Shot): string|undefined {
+  try {
+    const camera = resolvedDirection(scene,[card]).shots[0]?.camera, movement = camera?.planned ? camera.value : undefined;
+    const {parts,performance,compilerFrame} = boardWords(card,scene,!!movement);
+    let words = '';
+    for (const text of [...parts.map(part => part.text),...performance]) if (!words.includes(text)) words += text + '\n';
+    const states = card.moments?.length ? orderedStates(card) : '';
+    const clause = movement && cameraDrift(states,movement) === 'contradicted' && driftClause(states,movement);
+    if (clause) return 'scene_camera_conflict: ' + card.id + ' calls for ' + movement + '. Conflicting words: "' + clause + '"';
+    const prompt = protectedCameraDraft(scene,card,words) + '\n' + states;
+    checkContinuousPrompt(prompt,(card.narration ?? []).map(line => line.tts ?? ''),compilerFrame);
+  } catch (error) { return (error as Error).message; }
 }
 
 export function checkOrderedStates(card:Shot, prompt:string, tempoHints=false) {

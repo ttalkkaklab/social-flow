@@ -6,7 +6,8 @@ import { readMusicMetadata } from './music-media.js';
 import { applyIntentSize } from './shot-size.js';
 import { landingSchema, checkContinuousPrompt, bindShotDraft, boundaryBeforeSchema, checkSourceCoverage, sourceSpeechSchema, authoredSourceSpeechSchema, checkShotRun, shotComposition, compositionPreview, momentIdsSchema, momentsSchema, withMomentGuides } from './shot-composition.js';
 import { backgroundAction } from './background-action.js';
-import { stagedPreview, stagedGuide, stagedPictureBasis, stagedPictureKey, pictureSlots, matchesStagedPicture, requiresStagedPicture, guideImageBasis, bystandersOf, imageDirections, sceneImageDirection, sceneRuleWords, pictureOpening, openingImageStale, startImageBasis, imageFramingStatus } from './shot-image-basis.js';
+import { explained } from './shot-readiness.js';
+import { stagedPreview, stagedGuide, stagedPictureBasis, stagedPictureKey, pictureSlots, matchesStagedPicture, pinnedPicture, stagedPictureGap, requiresStagedPicture, guideImageBasis, bystandersOf, imageDirections, sceneImageDirection, sceneRuleWords, pictureOpening, openingImageStale, startImageBasis, imageFramingStatus } from './shot-image-basis.js';
 import { canonicalPath, replaceBoardFile, withinDirectory } from './routing-files.js';
 import { sceneText, actionGuidesSchema, openingPositionsSchema, sceneDefaultsSchema, sceneVideoDirectionSchema, shotCameraWorkInputSchema, shotCameraWorkSchema, shotVideoDirectionSchema, shotTimelineSchema, transitionCueSchema } from './msr-opening.js';
 import { readShotVideoTiming, sceneDurationFindings, sceneVideoTiming } from './video-routing.js';
@@ -2752,6 +2753,8 @@ export function applyStoryboard(args, opts = {}) {
         story.assetInventoryVersion = 1;
     if (!opts.completingShotImage && !args.dryRun)
         checkPictureAdoption(win, next, dirname(file));
+    // After the adoption check: only this proof may move a pin to the shot's own signature.
+    const carried = exists ? locationContract().carryStaging(win, next, dirname(file), (board, card, key) => pinnedPicture(board, card, key, dirname(file))) : [];
     const hook = hookContract().resolveBoardHook(win, next, args, { directory: dirname(file), outline: opts.outline, ...opts.hookChange });
     if (hook.issue)
         findings.push(hook.issue);
@@ -2778,6 +2781,21 @@ export function applyStoryboard(args, opts = {}) {
             findings.push({ level: 'warn', code: 'draft_light_check', where: String(card.id),
                 what: 'draft_light_check: this shot\'s saved picture words were written for another light; they are kept, so reread them' });
     }
+    // Only the director can supply these. Name them with the assigned ID while the insert is still at hand.
+    if ((win.SCENES ?? []).some(card => card.duration !== undefined))
+        for (const card of next.SCENES ?? []) {
+            if (previousShots.has(card.id) || ['broll', 'outro'].includes(card.type ?? ''))
+                continue;
+            const story = next.STORY, moments = shotComposition().composed(next);
+            const staged = win.SCENES.some(old => old.shot?.location?.staging);
+            const missing = Object.entries({ duration: card.duration, 'shot.feel': card.shot?.feel, 'shot.info': card.shot?.info,
+                ...(shotVideo().isShotVideo(next) && { 'shot.cameraWork': card.shot?.cameraWork }), ...(moments && { moments: card.moments }),
+                ...(staged && { 'shot.location.staging': card.shot?.location?.staging }),
+                ...(story?.assetInventoryVersion && { 'visual.assetReview.basis': card.visual?.assetReview }) }).flatMap(([field, value]) => value === undefined ? [field] : []);
+            if (missing.length)
+                findings.push({ level: 'warn', code: 'insert_companions', where: String(card.id),
+                    what: `insert_companions: ${card.id} still needs ${missing.join(', ')}. Direct them on this ID, then read production_workflow status with shotIds:["${card.id}"].` });
+        }
     const lighting = [...relitScenes].map(no => `scene ${no}: ` + (next.SCENES ?? []).filter(card => card.scene === no)
         .map(card => `${card.id} ${card.shot?.light ? 'shot' : 'scene'}`).join(' · '));
     const sceneCasting = loadFromHere('../../skills/_shared/scene-cast.js');
@@ -2987,7 +3005,7 @@ export function applyStoryboard(args, opts = {}) {
         ...headFields(exists ? originalHash : null, editing.status),
         file, written: false, created: !exists, approvalDropped: header.some((h) => /^\/\/\s*approved:/.test(h)),
         shots: (next.SCENES ?? []).length, scenes: st?.scenes?.length ?? 0, sequences: st?.sequences?.length ?? 0,
-        ...audienceResult, synced, findings, ...(lighting.length ? { lighting } : {}), board: [digest, () => {
+        ...audienceResult, synced, findings, ...(lighting.length ? { lighting } : {}), board: [digest, () => carried.length ? ['staging_kept: the place edit leaves the current staging of ' + carried.join(', ') + ' in use'] : [], () => {
                 const report = scenarioContinuity(file, next);
                 return [...report.findings.map(f => f.what), ...report.promiseCoverage.findings
                         .filter(f => f.code !== 'promise_shot_missing' || next.SCENES?.length)
@@ -5678,6 +5696,10 @@ export function requireSheetDecision(args) {
         (stuck.length ? ' A picture of ' + stuck.join(', ') + ' cannot be drawn without the face, front and back.' : ''));
 }
 export function shotImageRequest(args) {
+    const file = scenesPath(args.path);
+    return explained(dirname(file), () => readOutline(args.path).win, args.id, () => planShotImage(args), ids => requirePromptHandoff(timingEpisode(file), undefined, ids));
+}
+function planShotImage(args) {
     args = resolveMomentImage(args);
     if (args.action === 'complete')
         throw new Error('shot_image_action: use completeShotImage for a host completion');
@@ -6497,14 +6519,20 @@ function verifyStagedInputs(win, card, dir, request) {
         throw Error('shot_image_guide_required: restore the current Blender guide for ' + card.id + ' ' + key);
     if (request.editSource) {
         const hash = (file) => request.inputHashes?.[resolve(dir, file)] ?? '';
-        if (slot && (sources?.[0]?.value !== request.inputs[0] || !hash(request.inputs[0])) ||
-            !matchesStagedPicture(win, card, key, hash(request.editSource), hash))
-            throw Error('staged_picture_required: edit the current finished picture for ' + card.id + ' ' + key);
+        const gap = slot && (sources?.[0]?.value !== request.inputs[0] || !hash(request.inputs[0])) ? 'it is not the first input of this request' :
+            stagedPictureGap(win, card, key, hash(request.editSource), hash);
+        if (gap)
+            throw Error('staged_picture_required: edit the current finished picture for ' + card.id + ' ' + key + '. ' +
+                relative(dir, resolve(dir, request.editSource)) + ' cannot be the edit target because ' + gap + '. Restore the adopted file, or draw this slot again from the current guide.');
     }
     return { guide, key };
 }
 /** Use the same asset selection check before charging and before adopting a shot. */
 export function verifyShotImageInputs(path, id, request, win = readOutline(path).win, collecting = false, guards) {
+    const file = scenesPath(path);
+    return explained(dirname(file), () => win, id, () => checkShotImageInputs(path, id, request, win, collecting, guards), ids => requirePromptHandoff(timingEpisode(file), win, ids));
+}
+function checkShotImageInputs(path, id, request, win, collecting, guards) {
     if (request.sourceBasis && request.sourceBasis !== shotImageSourceBasis(path, id, request, win))
         throw new Error('shot_image_request_stale: the shot or asset plan changed after generation was requested; keep the output and plan a new request');
     for (const [file, hash] of Object.entries(request.inputHashes ?? {})) {

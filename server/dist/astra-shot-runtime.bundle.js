@@ -1123,7 +1123,7 @@ var require_signal_exit = __commonJS({
         }
         assert.equal(typeof cb, "function", "a callback must be provided for exit handler");
         if (loaded === false) {
-          load24();
+          load25();
         }
         var ev = "exit";
         if (opts && opts.alwaysLast) {
@@ -1183,7 +1183,7 @@ var require_signal_exit = __commonJS({
         return signals;
       };
       loaded = false;
-      load24 = function load25() {
+      load25 = function load26() {
         if (loaded || !processOk(global.process)) {
           return;
         }
@@ -1200,7 +1200,7 @@ var require_signal_exit = __commonJS({
         process2.emit = processEmit;
         process2.reallyExit = processReallyExit;
       };
-      module.exports.load = load24;
+      module.exports.load = load25;
       originalProcessReallyExit = process2.reallyExit;
       processReallyExit = function processReallyExit2(code) {
         if (!processOk(global.process)) {
@@ -1236,7 +1236,7 @@ var require_signal_exit = __commonJS({
     var emit;
     var sigListeners;
     var loaded;
-    var load24;
+    var load25;
     var originalProcessReallyExit;
     var processReallyExit;
     var originalProcessEmit;
@@ -2492,7 +2492,7 @@ var require_browser = __commonJS({
   "node_modules/debug/src/browser.js"(exports, module) {
     exports.formatArgs = formatArgs;
     exports.save = save;
-    exports.load = load24;
+    exports.load = load25;
     exports.useColors = useColors;
     exports.storage = localstorage();
     exports.destroy = /* @__PURE__ */ (() => {
@@ -2628,7 +2628,7 @@ var require_browser = __commonJS({
       } catch (error) {
       }
     }
-    function load24() {
+    function load25() {
       let r2;
       try {
         r2 = exports.storage.getItem("debug") || exports.storage.getItem("DEBUG");
@@ -2666,7 +2666,7 @@ var require_node = __commonJS({
     exports.log = log;
     exports.formatArgs = formatArgs;
     exports.save = save;
-    exports.load = load24;
+    exports.load = load25;
     exports.useColors = useColors;
     exports.destroy = util2.deprecate(
       () => {
@@ -2808,7 +2808,7 @@ var require_node = __commonJS({
         delete process.env.DEBUG;
       }
     }
-    function load24() {
+    function load25() {
       return process.env.DEBUG;
     }
     function init(debug) {
@@ -50852,21 +50852,27 @@ var cameraMoves = [
 ];
 var moveFamily = (words2) => cameraMoves.find(([, evidence]) => evidence.test(words2))?.[0];
 var cameraNegated = /^(?:camera[: ]+)?(?:never|do(?:es)? not|doesn't|don't|must not)\b/i;
-var holdsCamera = (s2) => !/\bzoom/i.test(s2) && /^(?:static|locked(?:[- ]off)?|fixed) (?:camera|frame|shot)\b|^(?:lock off|hold (?:the |a )?(?:static |fixed |locked )frame)\b|\bcamera[: ]+(?:(?:is|stays?|remains?) |holds? (?:a |the )?)?(?:steady|still|static|fixed|locked|put)\b|\bcamera (?:does not|doesn't|never) moves?\b/i.test(s2);
+var moveName = "(?:(?:camera|lens|further|extra|any) )?(?:pan(?:s|ning)?|tilt(?:s|ing)?|zoom(?:s|ing)?|doll(?:y|ies|ying)|push(?:es|ing)?(?:[- ]ins?)?|pull(?:s|ing)?(?:[- ](?:back|out)s?)?|track(?:s|ing)?|truck(?:s|ing)?|cran(?:es?|ing)|orbit(?:s|ing)?|arc(?:s|ing)?|roll(?:s|ing)?|drift(?:s|ing)?|shake|sway|reframing|mov(?:es?|ing|ements?)|motion)(?: (?:camera|shot|movements?|moves?|motion))?";
+var moveSides = "(?: (?:left|right|up|down|in|out)(?: (?:or|and|nor) (?:left|right|up|down|in|out))?)?";
+var deniedMoves = new RegExp("\\b(?:no|zero|without)\\s+" + moveName + "\\b" + moveSides + "(?:(?:\\s*,\\s*(?:(?:and|or|nor)\\s+)?|\\s+(?:and|or|nor)\\s+|\\s*/\\s*)(?:(?:no|zero|without)\\s+)?" + moveName + "(?=\\s*(?:[,/]|$)|\\s+(?:and|or|nor|while|as|at|during|throughout|then)\\b))*", "gi");
+var nextMove = /^(?:(?:it|slowly|steadily|quickly|gently|smoothly|suddenly) )*(?:(?:whip[- ])?pan(?:s|ning)?|tilt(?:s|ing)?|zoom(?:s|ing)?|doll(?:y|ies|ying)|push(?:es|ing)?|pull(?:s|ing)?|track(?:s|ing)?|truck(?:s|ing)?|cran(?:es?|ing)|orbit(?:s|ing)?|arc(?:s|ing)?|follow(?:s|ing)?|glid(?:es?|ing)|mov(?:es?|ing)|ris(?:es?|ing)|descend(?:s|ing)?|retreat(?:s|ing)?|slid(?:es?|ing))\b/i;
+var laterMoves = (s2, after) => s2.split(after).slice(1).map((part) => part.trim()).filter((part) => nextMove.test(part) && moveFamily(part));
+var cameraMoving = (said) => said.flatMap((s2) => cameraNegated.test(s2) ? laterMoves(s2, /\bthen\b/i) : holdsCamera(s2) ? laterMoves(s2, /\b(?:then|before)\b/i) : [s2]);
+var holdsCamera = (s2) => !/\bzoom/i.test(s2.split(/\b(?:then|before)\b/i)[0]) && /^(?:static|locked(?:[- ]off)?|fixed) (?:camera|frame|shot)\b|^(?:lock off|hold (?:the |a )?(?:static |fixed |locked )frame)\b|\bcamera[: ]+(?:(?:is|stays?|remains?) |holds? (?:a |the )?)?(?:\w+ly )?(?:steady|still|static|fixed|locked|put)\b|\bcamera (?:does not|doesn't|never) moves?\b/i.test(s2);
 function cameraPredicates(prose2) {
   const imperative = /^(?:(?:then|do not|never|slowly|steadily|quickly|gently) )*(?:static frame|locked[- ]off (?:frame|shot)|lock off|hold (?:the |a )?(?:static |fixed |locked )frame|pan|dolly|push in|push past|pull back|crane|tilt|zoom|truck|orbit|arc|circle|track|follow|whip[- ]pan|crash[- ]zoom|glide|move (?:closer|back|forward|alongside|laterally|sideways)|retreat|rise|descend|dive|fly|ride|slide)\b/i;
   const predicates = [];
   for (const sentence2 of prose2.replace(/"[^"]*"|“[^”]*”|「[^」]*」/g, " ").split(/[.!?;\n]+/)) {
-    const start = sentence2.trim().replace(/^\[Shot \d+\]\s*/i, "").replace(/^move the camera (?:straight )?back(?:wards?)?\b(?: along (?:its|the) track)?/i, "Dolly out").replace(/^move the camera (?:straight )?forwards?\b(?: along (?:its|the) track)?/i, "Dolly in");
+    const start = sentence2.replace(deniedMoves, " ").trim().replace(/^(?:,\s*)+/, "").replace(/^\[Shot \d+\]\s*/i, "").replace(/^move the camera (?:straight )?back(?:wards?)?\b(?: along (?:its|the) track)?/i, "Dolly out").replace(/^move the camera (?:straight )?forwards?\b(?: along (?:its|the) track)?/i, "Dolly in");
     if (/^follow (?:the |these )?(?:subsequent |ordered |visible |following )*(?:states|guides|references|instructions|pictures)\b|^follow the changes? in order\b/i.test(start)) continue;
     if (/^follow (?:directly )?from the (?:previous|preceding) (?:clause|line|sentence)\b/i.test(start) && !/\bcamera\b/i.test(start)) continue;
-    const subject2 = /\b(?:(?:static|locked(?:[- ]off)?|fixed|handheld|body-mounted) )?camera\b|\bshot (?=tracking|panning|tilting|following|moving|zooming)/i.exec(start);
-    const camera = subject2 && !/\b(?:at|towards?|past|near|behind|to|from|of|for|with) (?:the |a )?$/i.test(start.slice(0, subject2.index)) ? start.slice(subject2.index) : "";
+    const subject2 = [...start.matchAll(/\b(?:(?:static|locked(?:[- ]off)?|fixed|handheld|body-mounted|(?<=^(?:(?:use|with) )?(?:an? |the )?)(?:tracking|panning|orbiting)) )?camera\b|\bshot (?=tracking|panning|tilting|following|moving|zooming)/gi)].find((found) => !/\b(?:at|towards?|past|near|behind|to|from|of|for|with|into|fac(?:es?|ing)) (?:the |a )?$/i.test(start.slice(0, found.index)));
+    const camera = subject2 ? start.slice(subject2.index) : "";
     const bodyMotion = /^(?:(?:her|his|their|the|[\w’'-]+['’]s) )?(?:eyes|gaze|head|shoulders|hands|fingers)\b/i.test(start);
     const instruction = start.split(/,\s*/).find((part) => imperative.test(part) && !/^\S+ (?:each other|one another)\b/i.test(part) && !(bodyMotion && /^(?:then |slowly |steadily |quickly |gently )*(?:rise|follow|track|descend|slide)\b/i.test(part)));
     const predicate = imperative.test(start) ? start : camera || instruction;
     if (predicate && /^camera (?:watches|observes|shows|frames|sees|records|captures)\b/i.test(predicate)) continue;
-    if (predicate) predicates.push(predicate.split(/\s+(?:while|as|so that|and)\s+(?=(?:he|she|they|it|his|her|their|the (?!lens\b|camera\b)|a |an )\b)/i)[0]);
+    if (predicate) predicates.push(predicate.split(/\s+(?:while|as|so that|and)\s+(?=(?:he|she|they|it|his|her|their|the (?!lens\b|camera\b)|a |an )\b)/i)[0].split(/\s+(?:while|as|so that)\s+(?=\p{Lu})|\s+and\s+(?=\p{Lu}[\p{L}’'-]*\s+(?:tracks|follows|circles|rises|slides|moves|glides|tilts|retreats|approaches|pushes|pulls)\b)/u)[0]);
   }
   return predicates;
 }
@@ -50876,7 +50882,7 @@ function cameraDrift(prompt, movement) {
   const clauses = prose2.split(/[.!?;\n]+/);
   const said = cameraPredicates(prose2);
   const dollyZoom = /^dolly[- ]zoom (in|out)$/i.exec(movement.trim());
-  const moving = said.filter((s2) => !holdsCamera(s2) && !cameraNegated.test(s2));
+  const moving = cameraMoving(said);
   const families = moving.map(moveFamily).filter((family) => !!family);
   if (heldMove.test(movement.trim())) return families.length || moving.some((s2) => /\bcamera (?:moves?|travels?|drifts?)\b/i.test(s2)) ? "contradicted" : null;
   const fixedFrame = /\b(?:preserve|maintain|lock) the (?:opening |original |same )?(?:image )?(?:composition|framing|crop)\b/i;
@@ -51009,12 +51015,12 @@ var directions = () => load4("../../skills/storyboard/references/scene-direction
 function resolvedDirection(scene, cards) {
   return directions().resolve(scene, cards);
 }
-function attributeWords(key, row, camera = {}) {
-  if (key === "soundPerspective") return row.value === "near" ? "Sound perspective: close to the subject." : "Sound perspective: hear the whole room.";
-  if (key === "camera" && row.route) return cameraMoveWords({ ...row.route, movement: row.value, wording: row.wording }) + " " + sentence("Final composition: " + cameraLanding(row.route));
-  if (key === "cameraPolicy") return sentence(row.value);
-  if (key === "camera") return row.id || row.source === "shot" ? cameraMoveWords({ ...row.source === "shot" ? camera : {}, speed: row.speed, movement: row.source === "shot" ? row.value : directions().movement(row.id) }) : row.value;
-  return nonEnglishOutsideQuotes(row.value) ? "" : sentence(directions().labels[key][1] + ": " + row.value);
+function attributeWords(key, row2, camera = {}) {
+  if (key === "soundPerspective") return row2.value === "near" ? "Sound perspective: close to the subject." : "Sound perspective: hear the whole room.";
+  if (key === "camera" && row2.route) return cameraMoveWords({ ...row2.route, movement: row2.value, wording: row2.wording }) + " " + sentence("Final composition: " + cameraLanding(row2.route));
+  if (key === "cameraPolicy") return sentence(row2.value);
+  if (key === "camera") return row2.id || row2.source === "shot" ? cameraMoveWords({ ...row2.source === "shot" ? camera : {}, speed: row2.speed, movement: row2.source === "shot" ? row2.value : directions().movement(row2.id) }) : row2.value;
+  return nonEnglishOutsideQuotes(row2.value) ? "" : sentence(directions().labels[key][1] + ": " + row2.value);
 }
 function sceneShotNotes(card, concise = false, productionOnly = false, untimed = false) {
   const english = (s2) => s2 && !nonEnglishOutsideQuotes(s2) ? s2 : "";
@@ -51049,7 +51055,7 @@ function compileVideoPrompt(shot2, source2, names = {}, options = {}) {
   const plain = (value) => text(value).replace(/[.\s]+$/, "").toLowerCase();
   const actionInBeat = performance2.performance.some((event) => event.kind === "action" && plain(event.videoDirection || event.text) === plain(source2.action));
   const attributes = options.sceneAttributes ?? resolvedDirection({}, [shot2]).shots[0];
-  const shared4 = Object.entries(attributes).filter(([key]) => !["camera", "soundPerspective", "continuityChange"].includes(key)).map(([key, row]) => attributeWords(key, row));
+  const shared4 = Object.entries(attributes).filter(([key]) => !["camera", "soundPerspective", "continuityChange"].includes(key)).map(([key, row2]) => attributeWords(key, row2));
   const listening = attributes.soundPerspective && attributeWords("soundPerspective", attributes.soundPerspective);
   const parts = (step2) => [
     ...shared4,
@@ -51143,22 +51149,22 @@ var cameraMoveShape = {
   amplitude: external_exports.enum(["full", "micro"]).optional().describe("full (default) is a move the viewer notices and needs cue, target, path and end with drawn start and end guides. micro is a barely noticed push, pull, sideways truck or handheld breath with cue and target; it draws nothing more."),
   scale: external_exports.number().min(0.9).max(1.1).optional().describe("Subject size at the landing against the opening on a micro dolly: 1.06 pushes in 6%, 0.94 pulls back 6%. A push-in takes 1.01 to 1.10, a pull-back 0.90 to 0.99.")
 };
-function checkCameraMove(row, ctx) {
+function checkCameraMove(row2, ctx) {
   const issue = (path14, message) => ctx.addIssue({ code: external_exports.ZodIssueCode.custom, path: [path14], message });
-  if (row.amplitude !== "micro") {
-    if (row.path === void 0) issue("path", "Required");
-    if (row.end === void 0) issue("end", "Required");
-    if (row.scale !== void 0) issue("scale", 'scale belongs to a micro dolly; set amplitude "micro"');
+  if (row2.amplitude !== "micro") {
+    if (row2.path === void 0) issue("path", "Required");
+    if (row2.end === void 0) issue("end", "Required");
+    if (row2.scale !== void 0) issue("scale", 'scale belongs to a micro dolly; set amplitude "micro"');
     return;
   }
-  if (!MICRO_TECHNIQUES.includes(row.technique)) issue("technique", "A micro move is " + MICRO_TECHNIQUES.join(", "));
-  if (row.path !== void 0) issue("path", "A micro move has no route; remove path");
-  if (row.speed !== void 0 && row.speed !== "slow") issue("speed", "A micro move is slow");
-  const dolly = row.technique === "camera.dolly-in" ? 1 : row.technique === "camera.dolly-out" ? -1 : 0;
-  if (!dolly && row.scale !== void 0) issue("scale", "scale applies to camera.dolly-in and camera.dolly-out");
-  if (dolly && row.scale === void 0) issue("scale", "A micro dolly needs scale between 0.90 and 1.10");
-  if (dolly > 0 && row.scale !== void 0 && row.scale < 1.01) issue("scale", "A push-in grows the subject: use a scale from 1.01 to 1.10");
-  if (dolly < 0 && row.scale !== void 0 && row.scale > 0.99) issue("scale", "A pull-back shrinks the subject: use a scale from 0.90 to 0.99");
+  if (!MICRO_TECHNIQUES.includes(row2.technique)) issue("technique", "A micro move is " + MICRO_TECHNIQUES.join(", "));
+  if (row2.path !== void 0) issue("path", "A micro move has no route; remove path");
+  if (row2.speed !== void 0 && row2.speed !== "slow") issue("speed", "A micro move is slow");
+  const dolly = row2.technique === "camera.dolly-in" ? 1 : row2.technique === "camera.dolly-out" ? -1 : 0;
+  if (!dolly && row2.scale !== void 0) issue("scale", "scale applies to camera.dolly-in and camera.dolly-out");
+  if (dolly && row2.scale === void 0) issue("scale", "A micro dolly needs scale between 0.90 and 1.10");
+  if (dolly > 0 && row2.scale !== void 0 && row2.scale < 1.01) issue("scale", "A push-in grows the subject: use a scale from 1.01 to 1.10");
+  if (dolly < 0 && row2.scale !== void 0 && row2.scale > 0.99) issue("scale", "A pull-back shrinks the subject: use a scale from 0.90 to 0.99");
 }
 var cameraMoveSchema = external_exports.object({
   pictureBeat: external_exports.string().trim().min(1).describe("Key of the scene picture beat containing this uninterrupted move"),
@@ -51180,14 +51186,14 @@ var shotCameraWorkSchema = external_exports.unknown().transform((value, ctx) => 
 });
 var sceneDefaultsSchema = external_exports.object({
   cameraMoves: external_exports.array(cameraMoveSchema).refine(
-    (rows) => new Set(rows.map((row) => row.pictureBeat)).size === rows.length,
+    (rows) => new Set(rows.map((row2) => row2.pictureBeat)).size === rows.length,
     "Give each moving setup one camera route"
   ).optional().describe("Scene-owned camera moves in viewing order. Use [] when no beat moves. A full move needs guideFrames marked cameraAnchor start, optional via, and end on its shot. A beat listed nowhere follows cameraRest."),
   cameraHolds: external_exports.array(external_exports.object({
     pictureBeat: external_exports.string().trim().min(1).describe("Key of the picture beat that holds"),
     reason: sceneText.describe("One English sentence: why the audience stays in this held frame. It is kept on the board and is not sent to the video model.")
   }).strict()).refine(
-    (rows) => new Set(rows.map((row) => row.pictureBeat)).size === rows.length,
+    (rows) => new Set(rows.map((row2) => row2.pictureBeat)).size === rows.length,
     "Give each held beat one reason"
   ).optional().describe("Beats that hold for a stated reason: a spoken line, words to read on screen, a composition that repeats. Needs sceneCameraVersion 2."),
   cameraRest: external_exports.enum(["locked", "unset"]).optional().describe("What a beat in neither list gets. locked (default) sends the static-frame sentence; unset sends no camera sentence and leaves the camera to the video model. Needs sceneCameraVersion 2."),
@@ -51494,34 +51500,8 @@ var backgroundAction = external_exports.discriminatedUnion("mode", [
     ctx.addIssue({ code: "custom", path: ["cue"], message: "Name the people who hold still and the reason for the pause." });
 });
 
-// src/episode-dispatch.ts
-import { AsyncLocalStorage } from "node:async_hooks";
-var dispatch = new AsyncLocalStorage();
-
-// node_modules/zod-to-json-schema/dist/esm/parsers/string.js
-var ALPHA_NUMERIC = new Set("ABCDEFGHIJKLMNOPQRSTUVXYZabcdefghijklmnopqrstuvxyz0123456789");
-
-// src/tool-define.ts
-function shapeOf(node, depth) {
-  if (!node) return "any";
-  if ("const" in node) return JSON.stringify(node.const);
-  if (node.enum) return node.enum.map((value) => JSON.stringify(value)).join(" | ");
-  const members = node.anyOf ?? node.oneOf;
-  if (members) return [...new Set(members.map((member) => shapeOf(member, depth)))].join(" | ");
-  if (Array.isArray(node.items)) return "[" + node.items.map((item2) => shapeOf(item2, depth)).join(", ") + "]";
-  if (node.type === "array") return "[" + shapeOf(node.items, depth) + ", \u2026]";
-  if (node.type === "object") {
-    const fields = Object.entries(node.properties ?? {});
-    if (!fields.length) return "{\u2026}";
-    return "{" + fields.map(([key, field]) => key + (node.required?.includes(key) ? "" : "?") + (depth > 0 ? ": " + shapeOf(field, depth - 1) : "")).join(", ") + "}";
-  }
-  if (node.type === "string" && node.pattern) return "string matching " + node.pattern;
-  return Array.isArray(node.type) ? node.type.join(" | ") : node.type ?? "any";
-}
-var inputShape = (node) => [2, 1, 0].map((depth) => shapeOf(node, depth)).find((text4) => text4.length <= 400) ?? shapeOf(node, 0);
-
-// src/character-proportion.ts
-import { createRequire as createRequire14 } from "node:module";
+// src/shot-readiness.ts
+import { createRequire as createRequire29 } from "node:module";
 
 // src/image-media.ts
 import { createHash as createHash2 } from "node:crypto";
@@ -51581,52 +51561,39 @@ function verifyImageFile(file2) {
   return metadata;
 }
 
-// src/project.ts
+// src/scene-camera-review.ts
+import { createRequire as createRequire13 } from "node:module";
+
+// node_modules/zod-to-json-schema/dist/esm/parsers/string.js
+var ALPHA_NUMERIC = new Set("ABCDEFGHIJKLMNOPQRSTUVXYZabcdefghijklmnopqrstuvxyz0123456789");
+
+// src/tool-define.ts
+function shapeOf(node, depth) {
+  if (!node) return "any";
+  if ("const" in node) return JSON.stringify(node.const);
+  if (node.enum) return node.enum.map((value) => JSON.stringify(value)).join(" | ");
+  const members = node.anyOf ?? node.oneOf;
+  if (members) return [...new Set(members.map((member) => shapeOf(member, depth)))].join(" | ");
+  if (Array.isArray(node.items)) return "[" + node.items.map((item2) => shapeOf(item2, depth)).join(", ") + "]";
+  if (node.type === "array") return "[" + shapeOf(node.items, depth) + ", \u2026]";
+  if (node.type === "object") {
+    const fields = Object.entries(node.properties ?? {});
+    if (!fields.length) return "{\u2026}";
+    return "{" + fields.map(([key, field]) => key + (node.required?.includes(key) ? "" : "?") + (depth > 0 ? ": " + shapeOf(field, depth - 1) : "")).join(", ") + "}";
+  }
+  if (node.type === "string" && node.pattern) return "string matching " + node.pattern;
+  return Array.isArray(node.type) ? node.type.join(" | ") : node.type ?? "any";
+}
+var inputShape = (node) => [2, 1, 0].map((depth) => shapeOf(node, depth)).find((text4) => text4.length <= 400) ?? shapeOf(node, 0);
+
+// src/opening-review.ts
 import * as nodeModule3 from "node:module";
-import { dirname, join as join2, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
-var loadFromHere = nodeModule3.createRequire(import.meta.url);
-var helper = resolve(dirname(fileURLToPath(import.meta.url)), "../../skills/_shared/project-settings.js");
-
-// src/video-review.ts
-import { createRequire as createRequire12 } from "node:module";
-import { execFile } from "node:child_process";
-import { promisify } from "node:util";
-import { fileURLToPath as fileURLToPath2 } from "node:url";
-async function refreshUpscaledReview(source2, verification = []) {
-  const helper2 = fileURLToPath2(new URL("../../skills/storyboard/references/scene-delivery.js", import.meta.url));
-  try {
-    const { stdout } = await promisify(execFile)(process.execPath, [helper2, source2, ...verification]);
-    return { boards: JSON.parse(stdout) };
-  } catch (error) {
-    return { warning: "The upscale is saved. Storyboard delivery refresh failed: " + (error instanceof Error ? error.message : String(error)) };
-  }
-}
-var review = () => createRequire12(import.meta.url)("../../skills/storyboard/references/video-production.js");
-function refreshVideoReview(episode) {
-  try {
-    review().write(episode);
-  } catch {
-    process.stderr.write("Video review export needs a refresh; request receipts remain authoritative.\n");
-  }
-}
-
-// src/outfit-frames.ts
-var GARMENT_ASPECTS = ["neckline", "straps_or_sleeves", "layers", "fit", "length", "color_and_fabric"];
-var SILHOUETTE_ASPECTS = ["shoulders", "chest", "waist", "hips", "limbs"];
-var OUTFIT_ASPECTS = [...GARMENT_ASPECTS, ...SILHOUETTE_ASPECTS];
-var MEASUREMENT = /\d\s*(?:cm|mm|kg|lbs?|inch(?:es)?|["″]|cups?\b|센티|인치|킬로|컵)|\b\d{2}[- ]?[A-H]\b/i;
-var visibleWords = external_exports.string().trim().min(3).max(300).refine((words2) => !MEASUREMENT.test(words2), "outfit_measurement_refused: describe what is visible, without body sizes or units");
-var outfitObservationSchema = external_exports.object({
-  aspect: external_exports.enum(OUTFIT_ASPECTS),
-  state: external_exports.enum(["match", "mismatch", "not_visible"]),
-  observed: visibleWords
-}).strict();
+var import_proper_lockfile = __toESM(require_proper_lockfile(), 1);
 
 // src/scenes-vm.ts
 import vm from "node:vm";
-import { createRequire as createRequire13 } from "node:module";
-var loadSceneRuntime = createRequire13(import.meta.url);
+import { createRequire as createRequire11 } from "node:module";
+var loadSceneRuntime = createRequire11(import.meta.url);
 var SCENES_VM_POLICY = Object.freeze({
   timeoutMs: 5e3,
   codeGeneration: Object.freeze({ strings: false, wasm: false })
@@ -51677,8 +51644,263 @@ function evaluateWindowScript(source2, options = {}) {
   }
 }
 
+// src/opening-review.ts
+var load8 = nodeModule3.createRequire(import.meta.url);
+function hookFactorsContract() {
+  return load8("../../skills/storyboard/references/hook-factors.js");
+}
+var hookFactorIds = (() => {
+  try {
+    return hookFactorsContract().ids;
+  } catch {
+    return ["__contract-missing__"];
+  }
+})();
+var hookFactorsSchema = external_exports.array(external_exports.enum(hookFactorIds)).refine((ids) => new Set(ids).size === ids.length, "Choose each hook factor once.");
+var name = external_exports.string().trim().min(1);
+var percent = external_exports.number().finite().min(0).max(100);
+var digest = external_exports.string().regex(/^[\da-f]{64}$/);
+var directionId = external_exports.string().regex(/^D[1-9]\d*$/, "Use a canonical direction ID, such as D1 or D2.");
+var stageSchema = external_exports.enum(["synopsis", "storyboard"]);
+var kindSchema = external_exports.enum(["visual", "speech", "text", "sound"]);
+var cueSchema = external_exports.object({
+  start: external_exports.number().finite().nonnegative(),
+  end: external_exports.number().finite().nonnegative(),
+  kind: kindSchema,
+  text: name
+}).strict();
+var openingWitnessSchema = external_exports.object({
+  cues: external_exports.array(external_exports.object({
+    shotId: name,
+    event: external_exports.number().int().positive(),
+    kind: external_exports.enum(["visual", "speech"]),
+    start: external_exports.number().finite().min(0).lt(3),
+    end: external_exports.number().finite().positive().max(3),
+    text: name
+  }).strict().refine((c) => c.end > c.start, "A cue must occupy part of the first three seconds.")).nonempty()
+}).strict().describe("Director estimate for the first three seconds of untimed generated shots. Quote visible actions and spoken prefixes. Use stable shot IDs, one-based performance event numbers and contiguous visible intervals from 0 to 3. These times belong only to the opening review.");
+var synopsisSchema = external_exports.object({
+  direction: directionId,
+  text: name,
+  primaryHookType: name,
+  hookFactors: hookFactorsSchema.optional(),
+  opening: external_exports.array(cueSchema),
+  payoff: name.optional()
+}).strict();
+var policySchema = external_exports.object({
+  combined: external_exports.boolean().default(false),
+  editorialCeiling: percent.default(40),
+  observedCeiling: percent.optional(),
+  minStarts: external_exports.number().int().positive().optional()
+}).strict();
+var ratingSchema = external_exports.object({ score: external_exports.number().int().min(0).max(2), evidence: name.optional() }).strict();
+var verdictSchema = external_exports.object({
+  reviewerId: name,
+  ratings: external_exports.array(ratingSchema).length(5),
+  reasonToStay: name.optional(),
+  reasonToLeave: name.optional()
+}).strict();
+var measurementSchema = external_exports.object({
+  source: name,
+  sourceRevision: digest,
+  surface: name,
+  audience: name,
+  window: name,
+  definition: external_exports.enum(["ended_before_3s", "reels_skip_rate", "other"]),
+  starts: external_exports.number().int().nonnegative(),
+  endedBefore3: external_exports.number().int().nonnegative().optional(),
+  ratePercent: percent.optional(),
+  durationSeconds: external_exports.number().positive(),
+  denominator: name
+}).strict();
+var candidateKey = external_exports.object({ direction: directionId, sourceRevision: digest }).strict();
+var openingReviewSchema = external_exports.object({
+  action: external_exports.enum(["prepare", "record", "reserve_revision"]),
+  stage: stageSchema,
+  path: name.optional().describe("Storyboard directory or scenes.js; supply expectedSha256 from storyboard_read."),
+  expectedSha256: digest.optional(),
+  synopses: external_exports.array(synopsisSchema).nonempty().optional(),
+  receipt: external_exports.record(external_exports.unknown()).optional().describe("Latest inline receipt from this host, or synopsis handoff when enrolling a board."),
+  runId: name.optional(),
+  startNewRun: external_exports.boolean().optional().describe("Only for a separately requested new review. Requires a distinct run ID, board SHA and current receipt revision."),
+  direction: directionId.optional(),
+  surface: name.optional(),
+  audience: name.optional(),
+  playback: external_exports.enum(["sound_on", "muted"]).optional(),
+  language: name.optional(),
+  packaging: name.optional().describe("Only the title or thumbnail description actually visible before playback on this surface."),
+  policy: policySchema.optional(),
+  sourceRevision: digest.optional(),
+  packetDigest: digest.optional(),
+  policyVersion: name.optional(),
+  verdicts: external_exports.array(verdictSchema).length(3).optional(),
+  incompleteReason: name.optional(),
+  measurement: measurementSchema.optional(),
+  editorialFinding: name.optional().describe("Explain a concrete problem with this revision\u2019s type, facts or payoff, including why it is ineligible for restoration."),
+  eligibleForRestore: external_exports.boolean().optional().describe("False when the editor found a false payoff, invalid facts or conflicting type."),
+  expectedReceiptRevision: digest.optional(),
+  requestId: name.optional(),
+  candidates: external_exports.array(candidateKey).nonempty().optional()
+}).strict();
+var keys2 = (...names) => Object.fromEntries(names.map((key) => [key, true]));
+var eventFields = keys2("kind", "text", "character", "to", "group", "withGroup", "durationSeconds");
+var narrationFields = {
+  ...keys2("id", "tts", "speaker", "delivery", "voiceoverKind", "estimatedSeconds"),
+  acting: keys2("leadInSeconds", "tailOutSeconds", "direction", "tags"),
+  audio: keys2("path", "sha256", "revision")
+};
+var frameFields = keys2("start", "end");
+var timelineFields = {
+  ...keys2("startFrame", "endFrame", "transition", "framing", "action"),
+  dialogueCues: keys2("lineId", "frame"),
+  images: keys2("frame", "cue", "role", "path", "character"),
+  openingPositions: keys2("character", "position", "images")
+};
+var shotFields = {
+  ...keys2("id", "type", "after", "scene", "duration", "transition", "referenceImage"),
+  visual: {
+    ...keys2("action", "picture", "overlay", "bg", "src", "locationId", "source", "sync", "clip"),
+    frames: frameFields,
+    reuse: keys2("source", "path", "clip", "sourceRange"),
+    camera: {
+      ...keys2("preset", "move", "lensMm"),
+      view: { ...keys2("mode", "subject", "subjectId", "crop", "subjectType", "viewerId"), target: keys2("point", "span") },
+      end: keys2("x", "y", "scale", "pan", "tilt", "zoom", "focus")
+    }
+  },
+  shot: {
+    ...keys2("size", "angle"),
+    render: keys2("mode"),
+    composition: keys2("mode", "subject", "subjectKind", "position", "eyeHeight", "headroom", "lookRoom", "movement", "leadRoom"),
+    videoDesign: keys2("before", "action", "after")
+  },
+  edit: keys2("in", "out", "pre", "post", "transitionSeconds"),
+  timeline: timelineFields,
+  performance: eventFields,
+  narration: narrationFields,
+  sound: keys2("audioSource", "musicGain")
+};
+var effectFields = {
+  ...keys2("id", "sfx", "description", "trigger", "atSeconds", "sourceStartSeconds", "fadeInSeconds", "fadeOutSeconds", "separationLu", "intensity", "delivery"),
+  end: keys2("shotId", "atSeconds"),
+  audience: keys2("intent", "timingBasis")
+};
+
+// src/scene-camera-review.ts
+var load9 = createRequire13(import.meta.url);
+var text2 = external_exports.string().trim().min(1);
+var conflictResolution = external_exports.object({
+  code: text2.describe("Exact conflict code from packet.unresolvedConflicts on this shot."),
+  momentId: text2.optional().describe("Copy the momentId for each moment conflict. Give each conflicting moment its own resolution."),
+  justification: text2.describe("Specific visual reason this staging preserves readability and emotional intent without revising the board.")
+}).strict();
+var assessment = external_exports.object({
+  shotIds: external_exports.array(text2).min(1),
+  observation: text2,
+  alternative: text2,
+  reason: text2,
+  modelDiscretion: external_exports.literal(true).optional().describe("For one legacy shot without a camera decision, explicitly leave its camera to the model and explain why."),
+  conflictResolutions: external_exports.array(conflictResolution).min(1).optional().describe("Required per unresolved conflict on this shot before recording ready without revising the board.")
+}).strict();
+var cameraAssessment = external_exports.object({
+  reviewer: text2,
+  independent: external_exports.literal(true),
+  verdict: external_exports.enum(["ready", "needs_changes"]),
+  assessments: external_exports.array(assessment).min(1),
+  corrections: text2.optional().describe("How the current scene resolves the previous open review.")
+}).strict();
+var pictureEvidence = external_exports.record(external_exports.object({ path: text2, sha256: external_exports.string().nullable() }));
+var shotDirectionSnapshotSchema = external_exports.object({
+  feel: external_exports.string().optional(),
+  info: external_exports.string().optional(),
+  size: external_exports.string().optional(),
+  angle: external_exports.string(),
+  cameraTechnique: external_exports.string().optional(),
+  cameraTarget: external_exports.string().optional(),
+  cameraPath: external_exports.string().optional(),
+  cameraEnd: external_exports.string().optional(),
+  depthMode: external_exports.string().optional(),
+  focusTarget: external_exports.string().optional(),
+  rackFocus: external_exports.string().optional(),
+  viewMode: external_exports.string().optional(),
+  viewSubject: external_exports.string().optional(),
+  viewSubjectId: external_exports.string().optional(),
+  viewViewerId: external_exports.string().optional(),
+  azimuth: external_exports.number().optional(),
+  landing: external_exports.string().optional(),
+  closingSize: external_exports.string().optional(),
+  closingSubject: external_exports.string().optional(),
+  cutRole: external_exports.string().optional()
+}).strict();
+var receiptSchema = cameraAssessment.extend({
+  directionRevision: external_exports.string().optional(),
+  pictures: pictureEvidence.optional(),
+  shotDirections: external_exports.record(shotDirectionSnapshotSchema).optional(),
+  rejectedShots: external_exports.record(external_exports.string().regex(/^[a-f0-9]{64}$/)).optional(),
+  approvedBaseline: external_exports.record(shotDirectionSnapshotSchema).optional(),
+  version: external_exports.literal(1),
+  sceneNo: external_exports.number().int().positive(),
+  revision: external_exports.string().regex(/^[a-f0-9]{64}$/),
+  reviewedAt: external_exports.string(),
+  correctedRevision: external_exports.string().regex(/^[a-f0-9]{64}$/).optional()
+});
+var MAX_EVIDENCE_BYTES = 64 * 1024 * 1024;
+var observation = external_exports.object({
+  shotId: text2,
+  observedReads: observedReadsSchema.nullable().describe("Use null to clear the marks for this shot.")
+}).strict();
+
+// src/episode-dispatch.ts
+import { AsyncLocalStorage } from "node:async_hooks";
+var dispatch = new AsyncLocalStorage();
+
 // src/character-proportion.ts
-var load8 = createRequire14(import.meta.url);
+import { createRequire as createRequire16 } from "node:module";
+
+// src/project.ts
+import * as nodeModule4 from "node:module";
+import { dirname, join as join2, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+var loadFromHere = nodeModule4.createRequire(import.meta.url);
+var helper = resolve(dirname(fileURLToPath(import.meta.url)), "../../skills/_shared/project-settings.js");
+
+// src/video-review.ts
+import { createRequire as createRequire15 } from "node:module";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+import { fileURLToPath as fileURLToPath2 } from "node:url";
+async function refreshUpscaledReview(source2, verification = []) {
+  const helper2 = fileURLToPath2(new URL("../../skills/storyboard/references/scene-delivery.js", import.meta.url));
+  try {
+    const { stdout } = await promisify(execFile)(process.execPath, [helper2, source2, ...verification]);
+    return { boards: JSON.parse(stdout) };
+  } catch (error) {
+    return { warning: "The upscale is saved. Storyboard delivery refresh failed: " + (error instanceof Error ? error.message : String(error)) };
+  }
+}
+var review = () => createRequire15(import.meta.url)("../../skills/storyboard/references/video-production.js");
+function refreshVideoReview(episode) {
+  try {
+    review().write(episode);
+  } catch {
+    process.stderr.write("Video review export needs a refresh; request receipts remain authoritative.\n");
+  }
+}
+
+// src/outfit-frames.ts
+var GARMENT_ASPECTS = ["neckline", "straps_or_sleeves", "layers", "fit", "length", "color_and_fabric"];
+var SILHOUETTE_ASPECTS = ["shoulders", "chest", "waist", "hips", "limbs"];
+var OUTFIT_ASPECTS = [...GARMENT_ASPECTS, ...SILHOUETTE_ASPECTS];
+var MEASUREMENT = /\d\s*(?:cm|mm|kg|lbs?|inch(?:es)?|["″]|cups?\b|센티|인치|킬로|컵)|\b\d{2}[- ]?[A-H]\b/i;
+var visibleWords = external_exports.string().trim().min(3).max(300).refine((words2) => !MEASUREMENT.test(words2), "outfit_measurement_refused: describe what is visible, without body sizes or units");
+var outfitObservationSchema = external_exports.object({
+  aspect: external_exports.enum(OUTFIT_ASPECTS),
+  state: external_exports.enum(["match", "mismatch", "not_visible"]),
+  observed: visibleWords
+}).strict();
+
+// src/character-proportion.ts
+var load10 = createRequire16(import.meta.url);
 var FRAMINGS = [
   "full_body",
   "three_quarter_body",
@@ -51818,7 +52040,7 @@ var attachmentSchema = external_exports.object({
   role: external_exports.enum(ATTACHMENT_ROLES),
   characterId: external_exports.string().regex(SLUG_RE).optional()
 }).strict().refine(
-  (row) => row.characterId || !["identity", "build", "wardrobe"].includes(row.role),
+  (row2) => row2.characterId || !["identity", "build", "wardrobe"].includes(row2.role),
   "attachment_owner_required: name the character an identity, build or wardrobe picture belongs to"
 );
 var reviewProportionSchema = external_exports.object({
@@ -52120,217 +52342,6 @@ var sceneValidationSchema = external_exports.object({
   }).passthrough(),
   warnings: external_exports.array(external_exports.object({ code: external_exports.string() }).passthrough()).default([])
 });
-
-// src/scene-camera-review.ts
-import { createRequire as createRequire16 } from "node:module";
-
-// src/opening-review.ts
-import * as nodeModule4 from "node:module";
-var import_proper_lockfile = __toESM(require_proper_lockfile(), 1);
-var load9 = nodeModule4.createRequire(import.meta.url);
-function hookFactorsContract() {
-  return load9("../../skills/storyboard/references/hook-factors.js");
-}
-var hookFactorIds = (() => {
-  try {
-    return hookFactorsContract().ids;
-  } catch {
-    return ["__contract-missing__"];
-  }
-})();
-var hookFactorsSchema = external_exports.array(external_exports.enum(hookFactorIds)).refine((ids) => new Set(ids).size === ids.length, "Choose each hook factor once.");
-var name = external_exports.string().trim().min(1);
-var percent = external_exports.number().finite().min(0).max(100);
-var digest = external_exports.string().regex(/^[\da-f]{64}$/);
-var directionId = external_exports.string().regex(/^D[1-9]\d*$/, "Use a canonical direction ID, such as D1 or D2.");
-var stageSchema = external_exports.enum(["synopsis", "storyboard"]);
-var kindSchema = external_exports.enum(["visual", "speech", "text", "sound"]);
-var cueSchema = external_exports.object({
-  start: external_exports.number().finite().nonnegative(),
-  end: external_exports.number().finite().nonnegative(),
-  kind: kindSchema,
-  text: name
-}).strict();
-var openingWitnessSchema = external_exports.object({
-  cues: external_exports.array(external_exports.object({
-    shotId: name,
-    event: external_exports.number().int().positive(),
-    kind: external_exports.enum(["visual", "speech"]),
-    start: external_exports.number().finite().min(0).lt(3),
-    end: external_exports.number().finite().positive().max(3),
-    text: name
-  }).strict().refine((c) => c.end > c.start, "A cue must occupy part of the first three seconds.")).nonempty()
-}).strict().describe("Director estimate for the first three seconds of untimed generated shots. Quote visible actions and spoken prefixes. Use stable shot IDs, one-based performance event numbers and contiguous visible intervals from 0 to 3. These times belong only to the opening review.");
-var synopsisSchema = external_exports.object({
-  direction: directionId,
-  text: name,
-  primaryHookType: name,
-  hookFactors: hookFactorsSchema.optional(),
-  opening: external_exports.array(cueSchema),
-  payoff: name.optional()
-}).strict();
-var policySchema = external_exports.object({
-  combined: external_exports.boolean().default(false),
-  editorialCeiling: percent.default(40),
-  observedCeiling: percent.optional(),
-  minStarts: external_exports.number().int().positive().optional()
-}).strict();
-var ratingSchema = external_exports.object({ score: external_exports.number().int().min(0).max(2), evidence: name.optional() }).strict();
-var verdictSchema = external_exports.object({
-  reviewerId: name,
-  ratings: external_exports.array(ratingSchema).length(5),
-  reasonToStay: name.optional(),
-  reasonToLeave: name.optional()
-}).strict();
-var measurementSchema = external_exports.object({
-  source: name,
-  sourceRevision: digest,
-  surface: name,
-  audience: name,
-  window: name,
-  definition: external_exports.enum(["ended_before_3s", "reels_skip_rate", "other"]),
-  starts: external_exports.number().int().nonnegative(),
-  endedBefore3: external_exports.number().int().nonnegative().optional(),
-  ratePercent: percent.optional(),
-  durationSeconds: external_exports.number().positive(),
-  denominator: name
-}).strict();
-var candidateKey = external_exports.object({ direction: directionId, sourceRevision: digest }).strict();
-var openingReviewSchema = external_exports.object({
-  action: external_exports.enum(["prepare", "record", "reserve_revision"]),
-  stage: stageSchema,
-  path: name.optional().describe("Storyboard directory or scenes.js; supply expectedSha256 from storyboard_read."),
-  expectedSha256: digest.optional(),
-  synopses: external_exports.array(synopsisSchema).nonempty().optional(),
-  receipt: external_exports.record(external_exports.unknown()).optional().describe("Latest inline receipt from this host, or synopsis handoff when enrolling a board."),
-  runId: name.optional(),
-  startNewRun: external_exports.boolean().optional().describe("Only for a separately requested new review. Requires a distinct run ID, board SHA and current receipt revision."),
-  direction: directionId.optional(),
-  surface: name.optional(),
-  audience: name.optional(),
-  playback: external_exports.enum(["sound_on", "muted"]).optional(),
-  language: name.optional(),
-  packaging: name.optional().describe("Only the title or thumbnail description actually visible before playback on this surface."),
-  policy: policySchema.optional(),
-  sourceRevision: digest.optional(),
-  packetDigest: digest.optional(),
-  policyVersion: name.optional(),
-  verdicts: external_exports.array(verdictSchema).length(3).optional(),
-  incompleteReason: name.optional(),
-  measurement: measurementSchema.optional(),
-  editorialFinding: name.optional().describe("Explain a concrete problem with this revision\u2019s type, facts or payoff, including why it is ineligible for restoration."),
-  eligibleForRestore: external_exports.boolean().optional().describe("False when the editor found a false payoff, invalid facts or conflicting type."),
-  expectedReceiptRevision: digest.optional(),
-  requestId: name.optional(),
-  candidates: external_exports.array(candidateKey).nonempty().optional()
-}).strict();
-var keys2 = (...names) => Object.fromEntries(names.map((key) => [key, true]));
-var eventFields = keys2("kind", "text", "character", "to", "group", "withGroup", "durationSeconds");
-var narrationFields = {
-  ...keys2("id", "tts", "speaker", "delivery", "voiceoverKind", "estimatedSeconds"),
-  acting: keys2("leadInSeconds", "tailOutSeconds", "direction", "tags"),
-  audio: keys2("path", "sha256", "revision")
-};
-var frameFields = keys2("start", "end");
-var timelineFields = {
-  ...keys2("startFrame", "endFrame", "transition", "framing", "action"),
-  dialogueCues: keys2("lineId", "frame"),
-  images: keys2("frame", "cue", "role", "path", "character"),
-  openingPositions: keys2("character", "position", "images")
-};
-var shotFields = {
-  ...keys2("id", "type", "after", "scene", "duration", "transition", "referenceImage"),
-  visual: {
-    ...keys2("action", "picture", "overlay", "bg", "src", "locationId", "source", "sync", "clip"),
-    frames: frameFields,
-    reuse: keys2("source", "path", "clip", "sourceRange"),
-    camera: {
-      ...keys2("preset", "move", "lensMm"),
-      view: { ...keys2("mode", "subject", "subjectId", "crop", "subjectType", "viewerId"), target: keys2("point", "span") },
-      end: keys2("x", "y", "scale", "pan", "tilt", "zoom", "focus")
-    }
-  },
-  shot: {
-    ...keys2("size", "angle"),
-    render: keys2("mode"),
-    composition: keys2("mode", "subject", "subjectKind", "position", "eyeHeight", "headroom", "lookRoom", "movement", "leadRoom"),
-    videoDesign: keys2("before", "action", "after")
-  },
-  edit: keys2("in", "out", "pre", "post", "transitionSeconds"),
-  timeline: timelineFields,
-  performance: eventFields,
-  narration: narrationFields,
-  sound: keys2("audioSource", "musicGain")
-};
-var effectFields = {
-  ...keys2("id", "sfx", "description", "trigger", "atSeconds", "sourceStartSeconds", "fadeInSeconds", "fadeOutSeconds", "separationLu", "intensity", "delivery"),
-  end: keys2("shotId", "atSeconds"),
-  audience: keys2("intent", "timingBasis")
-};
-
-// src/scene-camera-review.ts
-var load10 = createRequire16(import.meta.url);
-var text2 = external_exports.string().trim().min(1);
-var conflictResolution = external_exports.object({
-  code: text2.describe("Exact conflict code from packet.unresolvedConflicts on this shot."),
-  momentId: text2.optional().describe("Copy the momentId for each moment conflict. Give each conflicting moment its own resolution."),
-  justification: text2.describe("Specific visual reason this staging preserves readability and emotional intent without revising the board.")
-}).strict();
-var assessment = external_exports.object({
-  shotIds: external_exports.array(text2).min(1),
-  observation: text2,
-  alternative: text2,
-  reason: text2,
-  modelDiscretion: external_exports.literal(true).optional().describe("For one legacy shot without a camera decision, explicitly leave its camera to the model and explain why."),
-  conflictResolutions: external_exports.array(conflictResolution).min(1).optional().describe("Required per unresolved conflict on this shot before recording ready without revising the board.")
-}).strict();
-var cameraAssessment = external_exports.object({
-  reviewer: text2,
-  independent: external_exports.literal(true),
-  verdict: external_exports.enum(["ready", "needs_changes"]),
-  assessments: external_exports.array(assessment).min(1),
-  corrections: text2.optional().describe("How the current scene resolves the previous open review.")
-}).strict();
-var pictureEvidence = external_exports.record(external_exports.object({ path: text2, sha256: external_exports.string().nullable() }));
-var shotDirectionSnapshotSchema = external_exports.object({
-  feel: external_exports.string().optional(),
-  info: external_exports.string().optional(),
-  size: external_exports.string().optional(),
-  angle: external_exports.string(),
-  cameraTechnique: external_exports.string().optional(),
-  cameraTarget: external_exports.string().optional(),
-  cameraPath: external_exports.string().optional(),
-  cameraEnd: external_exports.string().optional(),
-  depthMode: external_exports.string().optional(),
-  focusTarget: external_exports.string().optional(),
-  rackFocus: external_exports.string().optional(),
-  viewMode: external_exports.string().optional(),
-  viewSubject: external_exports.string().optional(),
-  viewSubjectId: external_exports.string().optional(),
-  viewViewerId: external_exports.string().optional(),
-  azimuth: external_exports.number().optional(),
-  landing: external_exports.string().optional(),
-  closingSize: external_exports.string().optional(),
-  closingSubject: external_exports.string().optional(),
-  cutRole: external_exports.string().optional()
-}).strict();
-var receiptSchema = cameraAssessment.extend({
-  directionRevision: external_exports.string().optional(),
-  pictures: pictureEvidence.optional(),
-  shotDirections: external_exports.record(shotDirectionSnapshotSchema).optional(),
-  rejectedShots: external_exports.record(external_exports.string().regex(/^[a-f0-9]{64}$/)).optional(),
-  approvedBaseline: external_exports.record(shotDirectionSnapshotSchema).optional(),
-  version: external_exports.literal(1),
-  sceneNo: external_exports.number().int().positive(),
-  revision: external_exports.string().regex(/^[a-f0-9]{64}$/),
-  reviewedAt: external_exports.string(),
-  correctedRevision: external_exports.string().regex(/^[a-f0-9]{64}$/).optional()
-});
-var MAX_EVIDENCE_BYTES = 64 * 1024 * 1024;
-var observation = external_exports.object({
-  shotId: text2,
-  observedReads: observedReadsSchema.nullable().describe("Use null to clear the marks for this shot.")
-}).strict();
 
 // src/fasth3-omni.ts
 import { execFileSync as execFileSync3 } from "node:child_process";
@@ -52950,11 +52961,11 @@ function geminiUsageUsd(usage2, type, rates) {
   if (!parsed.success) return;
   const u = parsed.data;
   let media = 0, audio = 0, text4 = 0;
-  for (const row of u.output_tokens_by_modality) {
-    const modality = row.modality.toLowerCase();
-    if (modality === type) media += row.tokens;
-    else if (type === "video" && modality === "audio") audio += row.tokens;
-    else if (modality === "text") text4 += row.tokens;
+  for (const row2 of u.output_tokens_by_modality) {
+    const modality = row2.modality.toLowerCase();
+    if (modality === type) media += row2.tokens;
+    else if (type === "video" && modality === "audio") audio += row2.tokens;
+    else if (modality === "text") text4 += row2.tokens;
     else return;
   }
   if (!media || media + audio + text4 !== u.total_output_tokens) return;
@@ -60055,6 +60066,7 @@ var workflowSchema = external_exports.object({
   legacyCutRead: legacyCutReadSchema.optional(),
   expectedRevision: external_exports.string().regex(/^[a-f0-9]{64}$/).optional(),
   decisionRead: decisionReadSchema.optional(),
+  shotIds: external_exports.array(external_exports.string().min(1)).min(1).max(100).refine((ids) => new Set(ids).size === ids.length, "List each shot once").optional(),
   authoringStage: external_exports.enum(["story", "storyboard"]).optional(),
   stage: stageSchema2.optional(),
   entries: external_exports.array(entrySchema).optional(),
@@ -60226,6 +60238,24 @@ var actionReviewSchema = external_exports.object({
   camera: observation2,
   sound: observation2
 }).strict();
+
+// src/shot-readiness.ts
+var load23 = createRequire29(import.meta.url);
+var REPAIRS = {
+  story: 'Finish the story and complete it with production_workflow authoringStage:"story" and an independent decisionRead.',
+  outline: "Correct the named field with story_sequence, story_scene, story_shot or shot_characters.",
+  direction: "Direct the shot with storyboard_shot, or shot_icons for its camera move.",
+  timing: "Set the duration or the edit with storyboard_apply shotPatches.",
+  performance: "Compare storyboard_read scenarioContinuity with the board, then correct the event, line or shot where they part.",
+  staging: 'Bind the staging, then render still sheets with location_manage action:"animatic", clips:"none" and the shotId or sceneNo.',
+  assets: "Register the sheet or link it to the shot with storyboard_apply.",
+  wording: "Reword the named board field so it agrees with the planned camera move.",
+  pictures: "Restore the pinned file. Otherwise draw this slot again from the current guide under the existing authorization.",
+  camera: 'Correct the named direction, then run scene_camera_review action:"prepare".',
+  handoff: "Give an independent reader the current revision. A shot exception covers one changed shot and both of its joins.",
+  request: "Read the refusal of the actual call. It lists what that request still needs."
+};
+var STAGES2 = Object.keys(REPAIRS);
 
 // src/gemini-image.ts
 var GEMINI_IMAGE_MODELS = [
@@ -60551,9 +60581,9 @@ var policySchema2 = external_exports.object({
 }).strict();
 
 // src/image-routing.ts
-import { createRequire as createRequire29 } from "node:module";
+import { createRequire as createRequire30 } from "node:module";
 import { fileURLToPath as fileURLToPath7 } from "node:url";
-var load23 = createRequire29(import.meta.url);
+var load24 = createRequire30(import.meta.url);
 var selectionHelper = fileURLToPath7(new URL("../../skills/_shared/image-selection.js", import.meta.url));
 var idSchema2 = external_exports.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,119}$/);
 var imagePlanSchema = external_exports.object({
@@ -61300,7 +61330,7 @@ function checkPatchKeys(value) {
 var fieldsPatch = external_exports.preprocess((value) => {
   checkPatchKeys(value);
   return value;
-}, external_exports.record(external_exports.unknown()).refine((row) => Object.keys(row).length > 0, "Supply a nonempty patch"));
+}, external_exports.record(external_exports.unknown()).refine((row2) => Object.keys(row2).length > 0, "Supply a nonempty patch"));
 var storyboardApplySchema = external_exports.object({
   patchFile: external_exports.string().regex(/^[A-Za-z0-9][A-Za-z0-9_.-]*\.draft\.json$/).optional(),
   patchFileSha256: external_exports.string().regex(/^[a-f0-9]{64}$/).optional(),
@@ -61788,8 +61818,8 @@ import * as nodeModule8 from "node:module";
 import { execFileSync as execFileSync12 } from "node:child_process";
 
 // src/tts-models.ts
-import { createRequire as createRequire31 } from "node:module";
-var shared3 = () => createRequire31(import.meta.url)("../../skills/_shared/tts-models.js");
+import { createRequire as createRequire32 } from "node:module";
+var shared3 = () => createRequire32(import.meta.url)("../../skills/_shared/tts-models.js");
 function resolveTtsModel(provider, model3) {
   return shared3().resolveTtsModel(provider, model3);
 }

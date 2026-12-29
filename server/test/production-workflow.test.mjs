@@ -361,6 +361,9 @@ test('a legacy cut review follows the cycle and retained clue without enrolling 
   assert.equal(status().cutReview,'required');
   assert.throws(()=>requirePromptHandoff(episode),/cut_review_required/);
   const expectedRevision=status().boardRevision;
+  const reads=args=>manageWorkflow({episode,action:'status',...args}).readiness.rows.filter(r=>r.stage==='handoff').map(r=>[r.kind,r.code]);
+  const both=[{shotIds:[shot.id]},{authoringStage:'storyboard'}];
+  for (const args of both) assert.deepEqual(reads(args),[['review','cut_review_required']]);
   const record=()=>manageWorkflow({episode,action:'review_cuts',expectedRevision,
     legacyCutRead:{readerId:'reader',cutReview:ticketCutReview()}});
   const result=record();
@@ -371,6 +374,7 @@ test('a legacy cut review follows the cycle and retained clue without enrolling 
   save();
   assert.equal(status().boardRevision,expectedRevision);
   requirePromptHandoff(episode);
+  for (const args of both) assert.deepEqual(reads(args),[]);
   shot.edit.out=2;
   save();
   assert.notEqual(status().boardRevision,expectedRevision);
@@ -512,6 +516,9 @@ test('a cycle retake proves the approved board by restoring exactly one shot and
   delete target.edit;
   save();
   assert.throws(()=>handoff(),/cycle_review_required/);
+  const local=(shotIds=[target.id])=>manageWorkflow({episode,action:'status',shotIds}).readiness.rows
+    .filter(r=>r.stage==='handoff').map(r=>[r.scope,r.kind,r.code]);
+  assert.deepEqual(local(),[['shot','review','cycle_review_required']]);
   assert.throws(()=>review({quote:'No such cue.'}),/cut_review_quote/);
   assert.throws(()=>review({loss:group.shots[1].loss}),/cut_review_loss/);
   assert.throws(()=>review({previousBoard:'../outside.js'}),/cut_review_scope/);
@@ -520,6 +527,9 @@ test('a cycle retake proves the approved board by restoring exactly one shot and
   assert.equal(review().shotRead.baseRevision,approved);
   handoff();
   assert.deepEqual(staging.mock.calls.at(-1).arguments.slice(2),[target.scene,target.id]);
+  // The exception covers this shot alone. Its neighbour and the pair still wait for the full read.
+  assert.deepEqual(local(),[]);
+  assert.deepEqual(local([other.id]),[['shot','review','cycle_review_required']]);
   staging.mock.mockImplementationOnce(()=>{throw Error('blender_previz_required');});
   assert.throws(()=>handoff(),/blender_previz_required/);
   assert.throws(()=>requireCycleHandoff(episode,board,()=>new Map([[target.id,1]]),[target.id]),/sequence_underrun/);
@@ -546,6 +556,7 @@ test('a cycle retake proves the approved board by restoring exactly one shot and
   const held=object();
   assert.equal(held.transitionStatus,'needs_revision');
   const [{id,at}]=held.openConcerns;
+  assert.ok(local().some(([,kind,code])=>kind==='review' && code==='transition_unresolved'));
   assert.deepEqual(object().openConcerns,held.openConcerns);
   assert.throws(()=>handoff(),/cycle_review_required/);
   assert.throws(()=>review({transitions:[replacement]}),/transition_unresolved/);

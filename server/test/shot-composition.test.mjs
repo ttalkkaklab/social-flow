@@ -637,6 +637,25 @@ test('action prose stays separate from speech, camera annotations and the compil
   assert.equal(actionDraftIssue(shot,scene,'He turns toward the camera.'),undefined);
 });
 
+test('the joined board words name their conflict before a draft exists',async()=>{
+  const {composedWordsIssue,checkContinuousPrompt}=await import('../dist/shot-composition.js');
+  const {scene,combine}=handoff(), shot=combine();
+  const issue=edit=>{const card=structuredClone(shot);edit(card);return composedWordsIssue(scene,card);};
+  assert.equal(issue(()=>{}),undefined);
+  assert.equal(issue(c=>{c.moments[1].visible='The host turns, facing the camera, no pan, tilt, or zoom.';}),undefined);
+  assert.equal(issue(c=>{c.narration=[{tts:'The camera pans left.'}];c.moments[1].visible='He says "The camera pans left."';}),undefined);
+  const drift=issue(c=>{c.moments[1].visible='He nods, then the camera pans left to the door.';});
+  assert.match(drift,/^scene_camera_conflict: /);
+  assert.match(drift,/"camera pans left to the door"/);
+  // Each direction is valid alone. Joined, they ask one held run for two setups.
+  const close=c=>{c.shot.size='cu';}, wide=c=>{c.shot.videoDesign={continuity:'Keep the wide shot of the counter.'};};
+  assert.equal(issue(close),undefined);
+  assert.equal(issue(wide),undefined);
+  assert.match(issue(c=>{close(c);wide(c);}),/^shot_setup_change: .*"Continuity change: Keep the wide shot of the counter\."/);
+  assert.match(issue(c=>{c.shot.size='ws';c.timeline={framing:'Close-up of the coin.'};}),/^shot_framing_conflict: /);
+  assert.throws(()=>checkContinuousPrompt('He nods. Cut to the road.',[]),/^Error: shot_setup_change: .*"Cut to the road\."/);
+});
+
 test('a mid-move crop travels in the continuous performance even without an illustrated guide', async()=>{
   const {orderedStates,momentSchema,checkContinuousPrompt} = await import('../dist/shot-composition.js');
   const shot={id:'s0001',moments:[

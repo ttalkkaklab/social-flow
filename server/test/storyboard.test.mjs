@@ -80,6 +80,21 @@ function timedShots({path,shots}) {
   return writeStoryShots({path,shots:shots.map((shot,i)=>({...shot,id:cards[i].id}))});
 }
 
+it('an inserted shot comes back with its ID and the companion fields nobody supplied', () => {
+  const dir=tmp(), timed=id=>({id,type:'points',scene:1,duration:5,visual:{character:[]}});
+  const write=shots=>writeFileSync(join(dir,'scenes.js'),serializeBoard({STORY:{shotVideoVersion:2,assetInventoryVersion:1},STRUCTURE:structure([scene(1)]),SCENES:shots},[]));
+  const insert=(shot={})=>applyStoryboard({path:dir,draft:true,dryRun:true,insertShots:[{after:1,shots:[{type:'points',scene:1,...shot}]}]})
+    .findings.find(f=>f.code==='insert_companions');
+  write([timed('s0001')]);
+  const {level,where,what:line}=insert({shot:{size:'cu'}});
+  assert.deepEqual([level,where],['warn','s0002']);
+  for (const field of ['duration','shot.cameraWork','moments','visual.assetReview.basis','shotIds:["s0002"]']) assert.ok(line.includes(field),line);
+  assert.ok(!insert({duration:4,moments:[{id:'a',visible:'A key turns.'}]}).what.includes('duration'));
+  // A board without any directed shot is still being outlined.
+  write([{id:'s0001',type:'points',scene:1}]);
+  assert.equal(insert(),undefined);
+});
+
 it('guards staged picture roles and pins across a draft rewrite', () => {
   const dir=tmp(), id='s0001', start='start.png', end='end.png';
   const card={id,type:'points',scene:1,visual:{frames:{start,end},stagingPreview:{fingerprint:'old'}}};
@@ -3176,9 +3191,19 @@ describe('images and the video prompt follow the icon attributes', () => {
     const swapped=structuredClone(request);
     swapped.args.sources.reverse();
     assert.throws(()=>storyboardImages.verifyShotImageInputs(dir,card.id,swapped),/shot_image_guide_required/);
-    writeFileSync(saved.file,readFileSync(guide));
-    reviewCamera(dir);
-    assert.throws(()=>shotImageRequest(input),/staged_picture_required/);
+    // The refusal names the file that cannot be edited and what it lost.
+    const refused=(edit,why)=>{
+      const changed=readBoard(dir);
+      edit(changed.win.SCENES[0]);
+      writeFileSync(board.file,serializeBoard(changed.win,changed.header));
+      reviewCamera(dir);
+      assert.throws(()=>shotImageRequest(input),e=>e.message.startsWith('staged_picture_required') &&
+        e.message.includes(relative(dir,saved.file)) && why.test(e.message));
+      writeFileSync(board.file,serializeBoard(board.win,board.header));
+    };
+    refused(c=>{delete c.visual.stagedPictures;},/never adopted/);
+    refused(c=>{c.visual.stagingPreview.fingerprint='renewed';},/staging changed/);
+    refused(()=>writeFileSync(saved.file,readFileSync(guide)),/not the picture/);
   });
   it('keeps the real place panel right after the Blender guide and refuses when capacity would drop it on wholeSetVersion 1',t=>{
     const locations=createRequire(import.meta.url)('../../skills/storyboard/references/location-assets.js');

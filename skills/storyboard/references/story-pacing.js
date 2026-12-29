@@ -334,7 +334,7 @@ function applyClipGrids(board,clocks,dir,issue,sceneUnits,flowTakes) {
     const pair = pairs.get(card.id);
     const part = sceneUnits.get(row);
     const unit = part?.members ?? (pair ? clocks.filter(c=>pair.shotIds.includes(c.s.id)) : [row]);
-    unit.forEach(c=>seen.add(c.s));
+    unit.forEach(c=>{ seen.add(c.s); c.take = unit; });
     const flowSeconds = unit.length===1 && flowTakes?.get(card.id);
     if (positive(flowSeconds)) {
       row.rendered = flowSeconds;

@@ -554,3 +554,32 @@ test('mapped action planes are ordered, measured and checked against the observe
   start.ids=['guest'];
   assert.match(f.plan().issues.join(),/spatial_focus_binding/);
 });
+
+test('the state a shot inherits runs on the review clock and keeps the full record of an absent person',()=>{
+  const first=card('s0001'), next=card('s0002');
+  const {hall,board,plan}=fixture(first,next);
+  const inherits=()=>spatial.incomingState(board,next);
+  const guest=()=>Object.fromEntries(inherits().roster).guest;
+  // The second guide is not the second event. Its key decides whether it lands before the ordinary middle.
+  first.visual.guideFrames=[{triggers:['opening']},{triggers:['result'],picture:'She looks up.'}];
+  first.shot.location.staging.camera=[0,.25,1].map(at=>({...front,at,...(at===.25?{guideFrame:2}:{})}));
+  const look=(target,guideFrame)=>({actor:'guest',kind:'look',phase:'middle',target,reason:'A sound.',...(guideFrame?{guideFrame}:{})});
+  hall.changes.s0001=[look('door',2),look('lamp')];
+  assert.equal(guest().target,'lamp');
+  first.shot.location.staging.camera[1].at=.75;
+  assert.equal(guest().target,'door');
+  assert.equal(inherits().settled,true);
+  // sceneState carries the height of somebody who left into the next entrance.
+  hall.changes.s0001=[{actor:'guest',kind:'exit',phase:'end',reason:'She leaves.'}];
+  hall.changes.s0002=[{actor:'guest',kind:'enter',phase:'start',position:[-1,0,0],reason:'She returns.'}];
+  const short=JSON.stringify(inherits());
+  hall.actors.guest.height=1.9;
+  assert.notEqual(JSON.stringify(inherits()),short);
+  assert.equal(guest().exited,true);
+  // An unresolved record cannot prove what the next shot inherits.
+  for (const change of [look('door',7),{...look('door'),reason:''},{actor:'stranger',kind:'exit',phase:'end',reason:'Gone.'}]) {
+    hall.changes.s0001=[change];
+    assert.equal(inherits().settled,false);
+    assert.ok(plan());
+  }
+});

@@ -432,7 +432,8 @@ function context(win,index,dir,stage){
   if(b.mustShow.some(id=>resolved.find(o=>o.id===id)?.visible===false))throw new Error('mustShow landmark hidden by location state');
   const spaces=win.SB_DOC?.spatialContinuity?.places;
   const room=spaces?.[b.zoneId ? b.id+'/'+b.zoneId : b.continuityGroup || b.id];
-  return {s,b,m,p,camera,sheetModels,scene,waypoints,room,zones,openingBounds,guideMarks,guideIndices,derivedMove};
+  const incoming=b.staging && room ? require('./spatial-continuity.js').incomingState(win,s) : undefined;
+  return {s,b,m,p,camera,sheetModels,scene,waypoints,room,incoming,zones,openingBounds,guideMarks,guideIndices,derivedMove};
 }
 // What the set render holds, for the image prompt: inventory, state, invariants, landmarks and which proxy is whom.
 // english keeps out any name in another script, which an image model may letter into the picture.
@@ -608,20 +609,76 @@ function guideSubjects(ctx,implicitOpening=true,findings,indices){
   if(!guides.some(g=>g.cameraAnchor==='end') && (route || b.staging.camera.length>1))mark(1,null,route?.end||b.staging.landing,route?.target);
   return guideMarks;
 }
-// Older renders signed opening guides without an anchor as card text only. Keep
-// those readings while the original fingerprint, layout (including hands, regions
-// and framing) and frame evidence all match. A new render measures the opening.
-function signature(ctx){
-  const preview=ctx.s.visual?.stagingPreview;
-  if(ctx.b.staging && preview?.renderKey && ctx.s.visual.guideFrames?.some(g=>!g.cameraAnchor&&g.triggers?.includes('opening')) &&
-     preview.evidenceKey===renderEvidence(preview) && preview.layoutKey===layout.layoutKey(ctx.s,preview)){
-    const previous=renderSignature(ctx,guideSubjects(ctx,false));
-    if(previous===preview.fingerprint)return previous;
-  }
-  return renderSignature(ctx);
+// Another shot's marks in the same room cannot change this picture. Sign the place
+// itself, this shot's entries and the state it inherits, which stands in for the first
+// marks. Keep any other field whole, and the whole room when that state is unsettled.
+function placeScope({s,room,incoming}){
+  if(!incoming?.settled)return {...room,scope:'room',incoming};
+  const own=rows=>rows && Object.hasOwn(rows,s.id) ? rows[s.id] : null;
+  return {...room,scope:'shot',actors:null,incoming:incoming.roster,
+    changes:own(room.changes),cameras:own(room.cameras),focusMarks:own(room.focusMarks)};
 }
-function renderSignature(ctx,marks){return digest({...(ctx.b.staging?{staging:ctx.b.staging,portraitFit:portraitFit(ctx),openingSubjects:openingSubjects(ctx.s),
-  guideSubjects:marks??guideSubjects(ctx),...(ctx.room?{room:ctx.room}:{}),
+// Older renders signed the whole room, or an opening guide without an anchor as card
+// text only. Keep those readings while the original fingerprint, layout (including
+// hands, regions and framing) and frame evidence all match. A new render signs its own scope.
+function savedReading(ctx){
+  const preview=ctx.s.visual?.stagingPreview;
+  if(!ctx.b.staging || !preview?.renderKey || preview.evidenceKey!==renderEvidence(preview) || preview.layoutKey!==layout.layoutKey(ctx.s,preview))return;
+  const unanchored=ctx.s.visual.guideFrames?.some(g=>!g.cameraAnchor&&g.triggers?.includes('opening'));
+  for(const measured of unanchored?[true,false]:[true]){
+    let marks;
+    // The current measurement can refuse a subject that an older render accepted.
+    try{marks=guideSubjects(ctx,measured);}catch{continue;}
+    for(const room of [placeScope,...(ctx.room?[whole=>whole.room]:[])])
+      if(renderSignature(ctx,marks,room)===preview.fingerprint)return {measured,scoped:room===placeScope};
+  }
+}
+function signature(ctx){
+  return savedReading(ctx) ? ctx.s.visual.stagingPreview.fingerprint : renderSignature(ctx);
+}
+// An edit elsewhere in a room strands a preview that signed all of it. Carry that evidence to the
+// shot's own scope only while the board before the edit still proves it: the exact old signature,
+// the same scoped inputs, report, layout and files. Anything less stays stale and is staged again.
+// `pinned(board,card,key)` tells whether a finished picture still answers for its guide.
+function carryStaging(before,next,dir,pinned){
+  const places=board=>JSON.stringify(board.SB_DOC?.spatialContinuity?.places ?? null), carried=new Map();
+  if(places(before)===places(next))return [];
+  for(const [index,card] of (next.SCENES??[]).entries()){
+    const oldIndex=(before.SCENES??[]).findIndex(s=>s.id===card.id), was=before.SCENES?.[oldIndex], old=was?.visual?.stagingPreview;
+    const {location}=card.visual ?? {};
+    // A separate location render signs its own report with this fingerprint.
+    if(!old?.renderKey || JSON.stringify(old)!==JSON.stringify(card.visual?.stagingPreview) ||
+       location?.spatial || location?.receipt || location?.approval || location?.compositionReceipt || card.visual.video?.previz?.locationBinding)continue;
+    try{
+      const prior=context(before,oldIndex,dir), reading=savedReading(prior), clips=old.clip?'all':'none';
+      if(!reading || reading.scoped || !currentPreview(prior,dir,old.fingerprint,old.frames,old.fps,clips))continue;
+      const now=context(next,index,dir), scope=ctx=>renderSignature(ctx,guideSubjects(ctx,reading.measured)), fingerprint=scope(now);
+      if(scope(prior)!==fingerprint)continue;
+      const signed=record=>record?.fingerprint===old.fingerprint ? {...record,fingerprint} : record;
+      const visual={...card.visual,stagingPreview:{...signed(old),carriedFrom:old.fingerprint}};
+      for(const key of ['location','locationFrame'])if(visual[key])visual[key]=signed(visual[key]);
+      const moved={...card,visual}, board={...next,SCENES:next.SCENES.with(index,moved)};
+      if(!currentPreview({...now,s:moved},dir,fingerprint,old.frames,old.fps,clips))continue;
+      if(visual.stagedPictures)visual.stagedPictures=Object.fromEntries(Object.entries(visual.stagedPictures).map(([key,pin])=>{
+        if(!pinned(before,was,key))return [key,pin];
+        const probe={...moved,visual:{...visual,stagedPictures:{[key]:signed(pin)}}};
+        return [key,pinned({...board,SCENES:board.SCENES.with(index,probe)},probe,key) ? signed(pin) : pin];
+      }));
+      carried.set(card.id,{from:old.fingerprint,fingerprint,card:moved});
+    }catch{ /* Without a readable set there is no proof. */ }
+  }
+  if(!carried.size)return [];
+  next.SCENES=next.SCENES.map(card=>carried.get(card.id)?.card ?? card);
+  const reels=next.SB_DOC.stagingAnimatics;
+  if(reels)next.SB_DOC={...next.SB_DOC,stagingAnimatics:Object.fromEntries(Object.entries(reels).map(([scope,reel])=>[scope,
+    reel?.shots ? {...reel,shots:reel.shots.map(row=>{
+      const kept=carried.get(row.shotId);
+      return kept && row.fingerprint===kept.from ? {...row,fingerprint:kept.fingerprint} : row;
+    })} : reel]))};
+  return [...carried.keys()];
+}
+function renderSignature(ctx,marks,room=placeScope){return digest({...(ctx.b.staging?{staging:ctx.b.staging,portraitFit:portraitFit(ctx),openingSubjects:openingSubjects(ctx.s),
+  guideSubjects:marks??guideSubjects(ctx),...(ctx.room?{room:room(ctx)}:{}),
   action:[ctx.s.summary,ctx.s.timeline?.action,ctx.s.visual?.action,ctx.s.performance,
     ctx.s.shot?.videoDesign?.before,ctx.s.shot?.videoDesign?.action,ctx.s.shot?.videoDesign?.after,
     ctx.s.shot?.videoDesign?.motion,ctx.s.visual?.frames?.endState,ctx.s.visual?.video?.promptSource?.action,
@@ -1660,36 +1717,64 @@ function currentShotSheet(win,dir,sceneNo,shotId){
   }
   return false;
 }
+// A change in one scene leaves the other sheets of a board reel readable. Count a scene
+// only when its parts, rows, cut order and files all verify against the current board.
+function sceneSheets(win,dir,reel,sceneNo){
+  const order=reel.sheets.flatMap(sheet=>sheet.ids);
+  if(order.length!==reel.shots.length || new Set(order).size!==order.length || reel.shots.some((row,i)=>row.shotId!==order[i]))return;
+  const parts=sheets.partIds(win,{sceneNo}), first=reel.sheets.findIndex(sheet=>sheet.ids[0]===parts[0][0]);
+  const own=first<0?[]:reel.sheets.slice(first,first+parts.length);
+  if(JSON.stringify(own.map(sheet=>sheet.ids))!==JSON.stringify(parts))return;
+  const rows=sheets.framePlan(win,{sceneNo,fps:reel.fps}), start=order.indexOf(parts[0][0]);
+  if(!rows.every((row,i)=>currentRow(win,dir,row,reel.shots[start+i],reel.fps,'none')) ||
+     !own.every(sheet=>fileHash(safe(dir,sheet.path))===sheet.sha256))return;
+  return {scope:'board',sceneNo,sheets:own.map(({ids,path})=>({ids,path})),...playRanges(rows,reel.fps)};
+}
+function playRanges(rows,fps){
+  let frame=0;
+  const ranges=rows.map(({s,frames})=>{
+    const start=frame/fps;frame+=frames;
+    return {id:s.id,start,end:frame/fps};
+  });
+  return {opening:rows[0].s.id,ranges};
+}
 function reviewAnimatics(win,dir,sceneNo,stillsOnly=false,shotId){
   const items=[];
   for(const [scope,reel] of Object.entries(win?.SB_DOC?.stagingAnimatics||{})){
     if(reel?.shotId!==undefined){
       if(!shotId || shotId!==reel.shotId || sceneNo!==reel.sceneNo)continue;
     }else if(sceneNo!==undefined && scope!=='board' && scope!==String(sceneNo))continue;
+    const before=items.length;
     try{
       if(scope!==(reel.shotId??(reel.sceneNo===undefined?'board':String(reel.sceneNo))))continue;
       if(reel.shotId && !reel.sheets?.length)continue;
       const shots=sheets.framePlan(win,reel);
-      if(shots.length!==reel.shots.length || !shots.every((row,i)=>
-        currentRow(win,dir,row,reel.shots[i],reel.fps,stillsOnly?'none':reel.clips ?? 'moves')))continue;
       // A reel made before contact sheets has its clip alone.
       const files=[...((!stillsOnly || !reel.sheets?.length) && reel.clip?[{path:reel.clip,sha256:reel.sha256}]:[]),...(reel.sheets||[])];
-      if(reel.sheets && JSON.stringify(reel.sheets.map(sheet=>sheet.ids))!==JSON.stringify(sheets.partIds(win,reel)))continue;
-      if(files.length && files.every(f=>fileHash(safe(dir,f.path))===f.sha256)){
-        let frame=0;
-        const ranges=shots.map(({s,frames})=>{
-          const start=frame/reel.fps;frame+=frames;
-          return {id:s.id,start,end:frame/reel.fps};
-        });
-        items.push({scope,...(reel.clip?{clip:reel.clip}:{}),...(!stillsOnly&&captioned(win,dir,reel)),...(reel.sheets?{sheets:reel.sheets.map(({ids,path})=>({ids,path}))}:{}),opening:shots[0].s.id,ranges});
-      }
+      if(shots.length===reel.shots.length && shots.every((row,i)=>
+          currentRow(win,dir,row,reel.shots[i],reel.fps,stillsOnly?'none':reel.clips ?? 'moves')) &&
+         (!reel.sheets || JSON.stringify(reel.sheets.map(sheet=>sheet.ids))===JSON.stringify(sheets.partIds(win,reel))) &&
+         files.length && files.every(f=>fileHash(safe(dir,f.path))===f.sha256))
+        items.push({scope,...(reel.clip?{clip:reel.clip}:{}),...(!stillsOnly&&captioned(win,dir,reel)),...(reel.sheets?{sheets:reel.sheets.map(({ids,path})=>({ids,path}))}:{}),...playRanges(shots,reel.fps)});
     }catch{ /* A review export can still open older boards with missing or changed sheet assets. */ }
+    if(items.length>before || scope!=='board' || !reel.sheets?.length)continue;
+    for(const no of sceneNo===undefined?new Set(win.SCENES.filter(sheets.needsStaging).map(s=>s.scene)):[sceneNo]){
+      try{const kept=sceneSheets(win,dir,reel,no);if(kept)items.push(kept);}catch{ /* This scene needs staging again. */ }
+    }
   }
   return items;
 }
+const stagedScenes=(win,sceneNo)=>sceneNo===undefined ? new Set((win.SCENES||[]).filter(sheets.needsStaging).map(s=>s.scene)) : new Set([sceneNo]);
+/** Scenes without a current staging sheet. One read of the reels answers for the whole board. */
+function staleScenes(win,dir,sceneNo){
+  const reels=reviewAnimatics(win,dir,sceneNo,true);
+  if(reels.some(reel=>reel.scope==='board' && reel.sceneNo===undefined))return [];
+  const covered=new Set(reels.map(reel=>reel.sceneNo ?? Number(reel.scope)));
+  return [...stagedScenes(win,sceneNo)].filter(no=>!covered.has(no));
+}
 function requireStoryboardPreviz(win,dir,sceneNo,shotId){
   if(!win.SCENES?.length)throw new Error('blender_previz_required: direct the scene and its shots before staging them in Blender');
-  const required = sceneNo===undefined ? new Set((win.SCENES||[]).filter(sheets.needsStaging).map(s=>s.scene)) : new Set([sceneNo]);
+  const required = stagedScenes(win,sceneNo);
   // A shared call still needs the whole scene. A shot reel never covers a scene.
   const target=shotId && require('./shot-video.js').isShotVideo(win) ? shotId : undefined;
   if(target && (sceneNo===undefined || win.SCENES.filter(s=>s.id===target && s.scene===sceneNo).length!==1))
@@ -1697,15 +1782,13 @@ function requireStoryboardPreviz(win,dir,sceneNo,shotId){
   try{requireSites(win,dir,target?[target]:win.SCENES.filter(s=>required.has(s.scene)).map(s=>s.id));}
   catch(e){throw Error('blender_previz_required: '+e.message);}
   if(target && require('./shot-moments.js').composed(win) && currentShotSheet(win,dir,sceneNo,target))return;
-  const reels = reviewAnimatics(win,dir,sceneNo,true,target);
   if(target){
-    if(reels.some(reel=>reel.ranges.some(row=>row.id===target)))return;
+    if(reviewAnimatics(win,dir,sceneNo,true,target).some(reel=>reel.ranges.some(row=>row.id===target)))return;
     throw Error('blender_previz_required: render the current staging sheet with location_manage action animatic and shotId '+target);
   }
-  if(reels.some(reel=>reel.scope==='board'))return;
-  for(const reel of reels)required.delete(Number(reel.scope));
-  if(required.size){
-    const scenes=[...required].map(no=>no===undefined?'unassigned shots':'scene '+no).join(', ');
+  const stale=staleScenes(win,dir,sceneNo);
+  if(stale.length){
+    const scenes=stale.map(no=>no===undefined?'unassigned shots':'scene '+no).join(', ');
     throw new Error('blender_previz_required: '+scenes+' needs a current Blender staging sheet. Bind the shot staging and render with location_manage action animatic.');
   }
 }
@@ -1904,5 +1987,5 @@ async function run(args,buildProxy){
   return result;
 }
 function detailFilename(topic,id){return digest([topic,id]).slice(0,24)+'.html';}
-module.exports={physical,hasStudyCandidate,legacySites,studyOptions,requireSites,portraitFit,renderEvidence,stageAnimatic,requireStoryboardPreviz,reviewAnimatics,detailFilename,panelMatch,screenPeople,screenPlacement,angleCameras,look,shotCamera,shotViewpoint,shotFrame,locationPrompt,digest,fileHash,load,build,sheet,sheetCamera,placePanel,sheetView,context,signature,plan,bind,render,previz,renderJob,approve,references,receipt,reviewResult,applyCamera,check,preview,run,saveBoard};
+module.exports={physical,hasStudyCandidate,legacySites,studyOptions,requireSites,portraitFit,renderEvidence,stageAnimatic,requireStoryboardPreviz,staleScenes,reviewAnimatics,detailFilename,panelMatch,screenPeople,screenPlacement,angleCameras,look,shotCamera,shotViewpoint,shotFrame,locationPrompt,digest,fileHash,load,build,sheet,sheetCamera,placePanel,sheetView,context,signature,carryStaging,plan,bind,render,previz,renderJob,approve,references,receipt,reviewResult,applyCamera,check,preview,run,saveBoard};
 if(require.main===module)run(read(process.argv[2])).then(r=>console.log(JSON.stringify(r,null,2))).catch(e=>{console.error(e.message);process.exitCode=1;});

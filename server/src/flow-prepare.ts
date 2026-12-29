@@ -8,11 +8,11 @@ import { z } from 'zod';
 import { episodeCast, flowInputs, localSources } from './flow-inputs.js';
 import { cameraReadinessSnapshot, cameraStatusSummary, undeclared } from './scene-camera-review.js';
 import { bindScenePrompt, boardCameraDirections, readBoard, type Board, type Scene, type Shot } from './storyboard.js';
-import { actionDraftIssue, checkContinuousPrompt, checkOrderedStates, checkShotRun, guideHeading, orderedStates, requiredFrameIssue, shotComposition, staleShotPrompt } from './shot-composition.js';
+import { actionDraftIssue, boardWords, checkContinuousPrompt, checkOrderedStates, checkShotRun, guideHeading, orderedStates, requiredFrameIssue, shotComposition, staleShotPrompt } from './shot-composition.js';
 import { nativeVoiceLabel, quotedSegments } from './prompt-language.js';
 import { promptSpans, withoutShotClocks } from './scene-prompt.js';
 import {readyIntent} from './viewer-intent.js';
-import { actingFindings, actingRequired, checkBearing, attributeWords, withOpeningSoundCues, shotVisualDirection, shotVisualParts, resolvedDirection, sceneShotNotes, sceneTurnDirection } from './video-prompt.js';
+import { actingFindings, actingRequired, checkBearing, withOpeningSoundCues, shotVisualDirection, sceneTurnDirection } from './video-prompt.js';
 import { pictureInputs } from './video-registry.js';
 import type { VideoState } from './video-state.js';
 
@@ -182,26 +182,18 @@ function previewPrompt(card:Shot, scene:Scene, template:string, plan:CameraPlan|
       if (views.framingConflicts(card.shot?.size,card.visual?.camera?.view,views.openingFraming(prose),views.withoutPeople(card)).length)
         blockers.add('shot_framing_conflict');
       prompt=bindTurnCues(withOpeningSoundCues(prompt,[card]),turns);
-      const coverage=resolvedDirection(scene,[card]);
-      const notes=sceneShotNotes(card,false,true,true);
-      const rows={...coverage.common,...coverage.shots[0]};
       // The camera binder below owns travel and arrival, even on a held shot.
-      const parts=shotVisualParts(card,rows,{},residual?'':notes.end,card.timeline?.framing,false,true,previousDepth)
-        .filter(p=>p.kind!=='camera' || !plan.shots[0]?.movement);
-      if (!previousDepth && (card.shot?.depth || parts.some(p=>p.kind==='depth')))
+      const words=boardWords(card,scene,!!plan.shots[0]?.movement,{residual:!!residual,previousDepth,previousFraming});
+      compilerFrame=words.compilerFrame;
+      if (!previousDepth && (card.shot?.depth || words.parts.some(p=>p.kind==='depth')))
         prompt=depthSlot(prompt,script,blockers);
-      for (const part of parts) {
+      for (const part of words.parts) {
         if (!previousDepth && part.kind==='depth' && blockers.has('shot_depth_conflict')) continue;
-        if (!previousFraming && part.kind==='framing' && part.text!==card.timeline?.framing &&
-            /^(?:Tight )?close-up of (?:one part of )?the subject[,.]/i.test(part.text))
-          compilerFrame=part.text;
         if ((!previousDepth && part.kind==='depth') || !prompt.includes(part.text)) {
           prompt+='\n'+part.text;
         }
       }
-      const performance=residual?[]:[notes.blocking,...(!card.moments?.length?[notes.action]:[]),...notes.beats,notes.sound,card.sound?.diegetic];
-      const extra=[...performance,rows.soundPerspective && attributeWords('soundPerspective',rows.soundPerspective)];
-      for (const words of new Set(extra)) if (typeof words==='string' && words && !prompt.includes(words)) prompt+='\n'+words;
+      for (const cue of words.performance) if (!prompt.includes(cue)) prompt+='\n'+cue;
     }
     if (previousPrompt && !legacy && (card.shot?.depth || card.shot?.techniques?.some(technique=>technique.id==='camera.rack-focus'))) {
       const {depthWords,focusWords} = shotVisualDirection(card,false,true);
