@@ -521,13 +521,13 @@ function reviewPartClips(win,dir,reels,check,render=false) {
   return reels.map(reel=>{
     const record=win.SB_DOC.stagingAnimatics[reel.scope];
     const requested=record.clips==='moves' ? new Set(record.shots.filter(row=>row.clip).map(row=>row.shotId)) : null;
-    const groups=shotGroups(win,record.sceneNo,record.seconds);
+    const groups=shotGroups(win,reel.sceneNo ?? record.sceneNo,record.seconds);
     const folder=path.dirname(reel.clip||reel.sheets[0].path);
     const parts=groups.map(({scene,partIndex,shots})=>{
       const ids=shots.map(s=>s.id);
       const sources=shots.map(s=>{
         const preview=s.visual.stagingPreview;
-        return record.clips==='none' || requested && !requested.has(s.id)
+        return record.clips==='none' || reel.sceneNo!==undefined || requested && !requested.has(s.id)
           ? {start:preview.start} : preview;
       });
       if(!sources.every(source=>source.clip)){

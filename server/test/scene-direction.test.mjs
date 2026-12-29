@@ -51,6 +51,8 @@ test('one generated framing can name its role and viewpoint without introducing 
     'Close-up of the subject, from ground level, the lens just above the floor, insert shot.',
     'Close-up, the face and the top of the shoulders, crown lightly cropped, at eye level, reaction shot.',
     'Full shot, head to toe, both feet in frame with a small margin below, at eye level, two-shot.',
+    'Full shot, head to toe, at eye level, two-shot.\nOpening attention: The bug entering. Opening crop: Full-body vertical 9:16 two-shot showing the oak floorboards.',
+    'A two-shot at the table. The medium two-shot holds.',
     'Wide establishing shot, full body with room above and below, the surroundings readable, at eye level, three-shot.\nOpening crop: Wide shot of the alley.',
     'Close-up of the subject, at eye level, single subject.\nOpening attention: Mara looking across. Opening crop: Close-up of Mara raising her chin beside the table.',
     'Opening crop: Extreme close-up from low angle of Bo bowing his head without glancing at his wristwatch.',
@@ -62,6 +64,8 @@ test('one generated framing can name its role and viewpoint without introducing 
       assert.equal(direction.cutsWithinMove(words+' '+edit,true),true,edit);
   }
   for (const words of ['Close-up, then insert shot.', 'Close-up, then two-shot.', 'Close-up of her hands. Reaction shot of the audience.',
+    'Full shot of the room. Then a two-shot of Mimi and Toby.', 'Full shot of the room. Then a full-body two-shot.', 'Close-up of Mimi. Two-shot of both.',
+    'Mimi leaps in the next cut.',
     'Continuity change: Switch to reverse angle.',
     'Opening crop: Full shot from head to toe. Cut to a frontal view of the subject.'])
     assert.equal(direction.cutsWithinMove(words,true),true,words);

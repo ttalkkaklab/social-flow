@@ -815,6 +815,17 @@ test('v2 review requires camera decisions, valid authored focus and a specific a
   assert.throws(()=>requireSceneCameraReviews(episode,board,[1],undefined,true),/camera_review_required/);
 });
 
+test('a conflict that appears once the board words are joined advises the reader and leaves a receipt current', t=>{
+  const {card,packet,record}=cameraCase(t);
+  assert.ok(!packet().advice?.some(a=>a.startsWith('shot_setup_change')));
+  card.shot.videoDesign={continuity:'Keep the wide shot of the counter.'};
+  record();
+  const read=packet();
+  assert.ok(read.advice.some(a=>a.startsWith('shot_setup_change: s0001 ')&&a.includes('wide shot of the counter')));
+  assert.equal(read.status,'ready');
+  assert.equal(read.cameraCoverage.routeProblems,undefined);
+});
+
 test('camera review follows the same scene route as v2 viewer intent when a shot retains old render metadata', t=>{
   const {scene,card,packet}=cameraCase(t);
   delete card.shot.directedFor;

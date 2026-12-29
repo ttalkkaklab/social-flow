@@ -94,6 +94,33 @@ test('cameraDrift names a hand-written prompt that drops or locks the board move
   assert.equal(cameraDrift('A steady shot tracking the pupils at a walk.', 'truck parallel to the subject'), 'missing');
 });
 
+test('a hold tells a denied list and an actor from a camera move, and names the clause that breaks it', () => {
+  const bind = body => bindDraftCamera(body,[{shotId:'s0008',movement:'static'}]);
+  for (const held of [
+    'Keep the camera completely locked with zero pan, tilt, or zoom.',
+    'The camera stays locked, no pan, tilt, or zoom.',
+    'Static frame without any pan, tilt or zoom.',
+    'Do not pan, tilt, or zoom.',
+    'The cockroach halts dead center facing the camera while Mimi and Toby sit still, tracking it with their eyes.',
+    'Eye tracking while facing the camera.',
+    'The camera stays on the sofa while Mimi tracks the bug.',
+    'The camera stays static, then Mimi tracks the bug.',
+    'She walks in alongside the tracking camera and stops.',
+  ]) assert.doesNotThrow(()=>bind(held),held);
+  for (const [moved,clause] of [
+    ['Zero tilt, then pan left.','pan left'],
+    ['No tilt, pan left.','pan left'],
+    ['No tilt. The camera pans left.','camera pans left'],
+    ['Never tilt, then pan left.','pan left'],
+    ['Camera stays static, then pans left.','pans left'],
+    ['The camera holds still before panning left.','panning left'],
+    ['Facing the camera, Mimi waits as the camera pans left.','camera pans left'],
+    ['The camera slides left past the facing sofa.','camera slides left'],
+    ['A tracking camera behind Mimi.','tracking camera behind Mimi'],
+  ]) assert.throws(()=>bind(moved),e=>e.message.startsWith('scene_camera_conflict: ')&&e.message.includes(clause),moved);
+  assert.equal(cameraDrift('Keep the camera completely locked.','dolly in'),'contradicted');
+});
+
 test('saved camera wording distinguishes the physical moves in the catalogue', async () => {
   const catalogue = (await import('../../skills/storyboard/references/film-techniques.js')).default;
   const entries = catalogue.entries.filter(entry => entry.fields.movement && entry.fields.movement !== 'static');

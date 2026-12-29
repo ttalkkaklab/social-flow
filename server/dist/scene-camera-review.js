@@ -14,7 +14,7 @@ import { pictureOpening, sceneImageDirection, startImageBasis } from './shot-ima
 import { placedJoinAudio } from './opening-review.js';
 import { checkForBackgroundPeople } from './background-action.js';
 import { actionQuotation, checkNativeTurns, onScreenInscription, quotedSegments } from './prompt-language.js';
-import { landingIssues, observedReadIssues, observedReadsSchema, playbackNotes, selectedSourceMatches } from './shot-composition.js';
+import { composedWordsIssue, landingIssues, observedReadIssues, observedReadsSchema, playbackNotes, selectedSourceMatches } from './shot-composition.js';
 import { withoutShotClocks } from './scene-prompt.js';
 import { cameraDetailConflict, cameraDrift, cameraPromptSections, rackTiming, resolvedDirection, sceneCameraMoves, sceneTurnDirection } from './video-prompt.js';
 const load = createRequire(import.meta.url);
@@ -519,6 +519,10 @@ function reviewPacket(episode, board, sceneNo, confineRoot, shotId, context) {
             }
             const plan = card.shot;
             const generated = shotVideoRules.isGeneratedShot(scene, card);
+            // The compiler meets this later. A receipt already on file is judged without it.
+            const words = generated && scene && composedWordsIssue(scene, card);
+            if (words)
+                advice.push(words.replace(/^([a-z_]+): (?!s\d)/, '$1: ' + id + ' '));
             if (generated && !readyIntent(card, scene))
                 directionProblems.push(`camera_intent_stale: ${id} needs direction based on its current saved feel and info.`);
             const missing = [
@@ -1022,6 +1026,22 @@ export function cameraReadinessSnapshot(episode, board, confineRoot, boardSha256
     const memo = new Map();
     const shared = { memo, boardSha256, context: () => context ??= cameraContext(episode, board, confineRoot) };
     return (sceneNo, shotId) => cameraReadiness(episode, board, sceneNo, confineRoot, shotId, shared);
+}
+/** What prepare already refuses for one shot, before a reader starts. One context serves the whole inspection. */
+export function cameraInspection(episode, board) {
+    let context;
+    const check = cameraReadinessSnapshot(episode, board);
+    const owned = load('../../skills/storyboard/references/shot-video.js').isShotVideo(board);
+    return (sceneNo, shotId) => {
+        const { status, reason } = check(sceneNo, shotId);
+        let problems = [];
+        try {
+            const packet = reviewPacket(episode, board, sceneNo, undefined, owned ? shotId : undefined, context ??= cameraContext(episode, board));
+            problems = packet.cameraCoverage.routeProblems ?? [];
+        }
+        catch { /* The status carries the reason. */ }
+        return { status, reason, problems };
+    };
 }
 // A scene-level decision and a later shot correction can disagree. Report each in its own scope.
 export function cameraStatusSummary(check, episode, sceneNo, shotIds, shotId) {
