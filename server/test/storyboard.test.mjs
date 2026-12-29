@@ -628,6 +628,62 @@ describe('file round trip', () => {
     assert.ok(!/approved/.test(readFileSync(file, 'utf8')));
     assert.equal(readBoard(dir).win.SCENES[3].sceneSlug, '옥상 / 밤');
   });
+  it('patches one stored head across scenes, shots and sheets and confines compound drafts', async () => {
+    const path=tmp(), file=join(path,'scenes.js');
+    const shots=board().map((s,i)=>({...s,id:'s000'+(i+1),transition:undefined}));
+    const scenes=[scene(1,{out:'She leaves.',exitTransition:{transition:'cut'}}),scene(2,{exitTransition:{transition:'end'}})];
+    const props=[{id:'key',name:'Key',description:'Old'}, {id:'bag',name:'Bag'}];
+    writeFileSync(file,serializeBoard({STRUCTURE:structure(scenes),SCENES:shots,STORY:{hookContractVersion:1,primaryHookType:'in_medias_res'},SB_DOC:{props}}));
+    offline(path);
+    const bytes=()=>readFileSync(file), hash=data=>createHash('sha256').update(data).digest('hex');
+    const original=bytes(), expectedSha256=hash(original);
+    const edits={
+      scenePatches:[{no:1,patch:{charge:{open:'+'},out:null}}],
+      sheetPatches:[{collection:'props',id:'key',patch:{description:'Brass'}}],
+      shotPatches:[{id:'s0002',patch:{shot:{note:'Hold.'}}}],
+    };
+    const apply=args=>applyStoryboard(storyboardApplySchema.parse({path,expectedSha256,...args}));
+    for(const invalid of [
+      {scenePatches:[...edits.scenePatches,...edits.scenePatches]},
+      {scenePatches:[{no:1,patch:{music:null}}]}, {scenePatches:[{no:1,patch:{}}]},
+      {scenePatches:[{no:3,patch:{time:'Night'}}]}, {...edits,scenes:[scenes[0]]},
+      {sheetPatches:[...edits.sheetPatches,...edits.sheetPatches]},
+      {sheetPatches:[{collection:'props',id:'key',patch:{imageUrl:'fake'}}]},
+      {shotPatches:[{id:'s0001',patch:{id:'s0001'}}]},
+      {shotPatches:[{id:'s0001',patch:JSON.parse('{"shot":{"__proto__":{}}}')}]}]) assert.throws(()=>apply(invalid));
+    const patchFile='board.draft.json', draft=join(path,patchFile);
+    const put=data=>{writeFileSync(draft,data);return {patchFile,patchFileSha256:hash(data)};};
+    for (const data of ['{}','{"path":"."}','{"patchFile":"nested.draft.json"}','{"dryRun":true}',Buffer.from([255]),Buffer.alloc(2097153)])
+      assert.throws(()=>apply(put(data)));
+    const refused=apply(put(JSON.stringify({...edits,shotPatches:[{id:'s0002',patch:{duration:-1}}]})));
+    assert.equal(refused.written,false);
+    assert.equal(refused.boardSha256,expectedSha256);
+    const payload=put(JSON.stringify(edits));
+    assert.throws(()=>apply({...payload,patchFile:'../board.draft.json'}));
+    symlinkSync(draft,join(path,'link.draft.json'));
+    assert.throws(()=>apply({...payload,patchFile:'link.draft.json'}),/patch_file_invalid/);
+    assert.throws(()=>apply({...payload,patchFileSha256:'0'.repeat(64)}),/patch_file_changed/);
+    assert.throws(()=>apply({...payload,...edits}),/patch_file_scope/);
+    assert.equal(apply({...payload,dryRun:true}).boardSha256,expectedSha256);
+    assert.deepEqual(bytes(),original);
+    const response=await ROUTES.storyboard_apply({path,expectedSha256,...payload});
+    assert.equal(response.isError,false,response.content[0].text);
+    const receipt=response.structuredContent;
+    assert.equal(receipt.boardSha256,hash(bytes()));
+    assert.equal(receipt.sha256,receipt.boardSha256);
+    assert.deepEqual(readFileSync(join(path,'.prop-history',expectedSha256+'.js')),original);
+    const {win}=readBoard(path);
+    assert.deepEqual(win.STRUCTURE.scenes[0].charge,{open:'+',close:'+'});
+    assert.equal(Object.hasOwn(win.STRUCTURE.scenes[0],'out'),false);
+    assert.equal(win.SCENES[1].shot.note,'Hold.');
+    assert.equal(win.SCENES[1].shot.size,shots[1].shot.size);
+    assert.deepEqual(win.SB_DOC.props,[{...props[0],description:'Brass'},props[1]]);
+    assert.throws(()=>apply(edits),/head_moved/);
+    const inserted=apply({expectedSha256:receipt.boardSha256,insertShots:[{after:0,shots:[board()[0]]}]});
+    assert.equal(inserted.written,true,JSON.stringify(inserted.findings));
+    assert.deepEqual(inserted.insertedShotIds,[readBoard(path).win.SCENES[0].id]);
+    assert.equal(inserted.sha256,hash(bytes()));
+  });
   it('an edit is refused for what it breaks, not for what the board already had', () => {
     const dir = tmp();
     const shots = board().map((shot, i) => ({...shot, id:'s000' + (i + 1), scene:1}));
@@ -1766,6 +1822,50 @@ describe('images and the video prompt follow the icon attributes', () => {
     reviewCamera(dir);
     return result;
   };
+  it('batches host handoffs without dispatch and adopts only verified outputs in request order', async () => {
+    const {dir}=pictureBoard();
+    icons(dir);
+    const items=[{id:'s0001',location:'room',prompt:'Mina waits.'},{id:'s0002',prompt:'Mina waves.'}];
+    const batch=(action,items)=>ROUTES.shot_image({path:dir,action,items});
+    for(const action of [undefined,'generate','select'])await assert.rejects(batch(action,items));
+    for(const bad of [items[0],{...items[1],reserveUsd:1},{...items[1],frame:'start',guideFrame:2},{...items[1],action:'generate'}])
+      await assert.rejects(batch('handoff',[items[0],bad]));
+    assert.equal((await batch('plan',items)).isError,false);
+    const wave=await batch('plan',[{...items[1],role:'shot_reference'},items[0]]);
+    const [later,first]=JSON.parse(wave.content[0].text).results;
+    assert.match(later.error,/unattempted.*opener s0001/);
+    assert.equal(first.ok,true,first.error);
+    const pending=await batch('handoff',items);
+    assert.equal(pending.isError,false,pending.content[0].text);
+    const {results}=JSON.parse(pending.content[0].text);
+    const complete=results.map(({index,target,value})=>{
+      assert.equal(target,items[index].id);
+      assert.equal(value.status,'pending');
+      assert.ok(!existsSync(value.outputFile));
+      writeFileSync(value.outputFile,png);
+      return {id:target,requestId:value.requestId,usedReferenceImages:value.handoff.referenceImages};
+    });
+    const reference=join(dir,'places/room.png');
+    // The first shot uses the room. Change only that attachment and keep the other shot eligible.
+    writeFileSync(reference,Buffer.concat([png,Buffer.from('changed')]));
+    const partial=await batch('complete',complete);
+    assert.equal(partial.isError,true);
+    const rows=JSON.parse(partial.content[0].text).results;
+    assert.match(rows[0].error,/shot_image_input_changed|shot_image_request_stale/);
+    assert.equal(rows[1].ok,true,rows[1].error);
+    assert.equal(rows[1].value.boardSha256,readBoard(dir).sha256);
+    writeFileSync(reference,png);
+    const mismatch=await batch('complete',[{...complete[0],usedReferenceImages:[]}]);
+    assert.match(JSON.parse(mismatch.content[0].text).results[0].error,/shot_image_reference_mismatch/);
+    const retry=await batch('complete',[complete[0]]);
+    assert.equal(retry.isError,false,retry.content[0].text);
+    assert.equal(JSON.parse(retry.content[0].text).results[0].value.boardSha256,readBoard(dir).sha256);
+    chooseEpisodeImage(dir,{engine:'mlx',model:'Qwen-Image-2.1'},'Fixture server route');
+    reviewCamera(dir);
+    const blocked=await batch('handoff',[items[0]]);
+    assert.equal(blocked.isError,true);
+    assert.match(JSON.parse(blocked.content[0].text).results[0].error,/host_handoff_required/);
+  });
   it('allows writing the first video prompt on a reviewed azimuth shot and stales the review afterward', async () => {
     const { cameraReviewPacket } = await import('../dist/scene-camera-review.js');
     const { dir } = pictureBoard();

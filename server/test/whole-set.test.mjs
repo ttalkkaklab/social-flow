@@ -86,7 +86,12 @@ test('a competing channel Blender sheet needs an explicit study choice tied to t
   await assert.rejects(manageLocation(choose),/author/);
   choose.reason='Only the doorway interior is visible from this angle.';
   await assert.rejects(manageLocation({...choose,manifestSha256:rows[0].manifestSha256}),/legacy_site_required/);
-  const record=await manageLocation(choose);
+  const {boardSha256,sha256,written,boardRevision,storyRevision,...record}=await manageLocation(choose);
+  assert.equal(written,true);
+  assert.equal(boardSha256,L.fileHash(board));
+  assert.equal(sha256,boardSha256);
+  assert.match(boardRevision,/^[a-f0-9]{64}$/);
+  assert.equal(storyRevision,null);
   const saved=require('../../skills/autoproduce/references/cost-preview.js').readScenes(board);
   assert.deepEqual(saved.SCENES[0].shot.location.studyChoice,record);
   assert.equal(record.reason,choose.reason);

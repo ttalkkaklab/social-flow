@@ -65,8 +65,29 @@ test('Story routes enforce episode scope, document order and atomic batch precon
   await assert.rejects(write({synopsis:{content:'Edited story.',expectedSha256:saved.synopsis.sha256},
     detail:{...detail,content:'Missing scenario contract.'}}), /scenario-v2/);
   assert.deepEqual(await read(),saved);
-  await write({detail,expectedSynopsisSha256:saved.synopsis.sha256});
+  const first = await write({detail,expectedSynopsisSha256:saved.synopsis.sha256});
   assert.equal((await read()).detail.content,detail.content);
+  assert.equal(first.boardSha256,null);
+  assert.equal(first.storyStagesSha256,expectedStoryStagesSha256);
+  assert.equal(first.synopsisSha256,saved.synopsis.sha256);
+  assert.equal(first.detailSha256,(await read()).detail.sha256);
+  const revise = (edits,extra={}) => write({detail:{expectedSha256:first.detailSha256,edits},expectedSynopsisSha256:first.synopsisSha256,...extra});
+  const edits = [{find:'A key',replace:'$& key'}, {find:'mail slot',replace:'gap aaa'}];
+  const preview = await revise(edits,{dryRun:true});
+  assert.equal(preview.written,false);
+  assert.equal(preview.detailSha256,first.detailSha256);
+  const next = await revise(edits);
+  assert.equal(next.detailSha256,preview.files[0].afterSha256);
+  assert.match((await read()).detail.content,/\$& key falls through the gap aaa/);
+  await assert.rejects(revise(edits),/head_moved/);
+  for (const terms of [['aa'],['key falls','falls through'],['gap','falls'],['absent'],['key','changed']]) {
+    const detail = {expectedSha256:next.detailSha256,edits:terms.map(find=>({find,replace:'changed'}))};
+    await assert.rejects(revise([],{detail}),/story_edit_conflict/);
+  }
+  await assert.rejects(revise([],{detail:{...detail,edits,expectedSha256:next.detailSha256}}));
+  const synopsisEdit = {expectedSha256:first.synopsisSha256,edits:[{find:'courier',replace:'messenger'}]};
+  assert.equal((await write({synopsis:synopsisEdit})).synopsisSha256,(await read()).synopsis.sha256);
+  assert.equal((await read()).detail.sha256,next.detailSha256);
   writeFileSync(join(dir,'scenes.js'),'window.SCENES = [];');
   await assert.rejects(write({synopsis}), /head_moved/);
   await assert.rejects(call('story_read',{episode:workspace}), /episode/);
@@ -240,6 +261,8 @@ test('Prompt routes compare both revisions and save only the requested frames, s
   assert.notEqual(receipt.sha256,first.sha256);
   const next = await read();
   assert.equal(receipt.sha256,next.sha256);
+  assert.equal(receipt.boardSha256,next.sha256);
+  assert.equal(receipt.boardRevision,next.boardRevision);
   assert.equal(next.boardRevision,first.boardRevision);
   assert.deepEqual(next.imagePromptDrafts,imagePromptDrafts);
   const [held,panned,untouched] = next.videoPrompts;
@@ -254,12 +277,14 @@ test('Prompt routes compare both revisions and save only the requested frames, s
 
   // Two MCP processes use the same refreshed hash. Only one can replace the board.
   const module = new URL('../dist/handlers.js',import.meta.url).href;
-  const script = 'import {ROUTES} from ' + JSON.stringify(module) + '; await ROUTES.prompt_write(JSON.parse(process.argv[1]));';
+  const script = 'import {ROUTES} from ' + JSON.stringify(module) + '; console.log((await ROUTES.prompt_write(JSON.parse(process.argv[1]))).content[0].text);';
   const race = await Promise.allSettled(['First writer.', 'Second writer.'].map(prompt => promisify(execFile)(process.execPath,
     ['--input-type=module','-e',script,JSON.stringify({episode,expectedSha256:next.sha256,expectedBoardRevision:next.boardRevision,
       videoPrompts:[{sceneNo:1,part:'A',prompt}]})])));
   assert.equal(race.filter(result => result.status === 'fulfilled').length,1);
   assert.match(race.find(result => result.status === 'rejected').reason.stderr,/head_moved/);
+  const winner=JSON.parse(race.find(result=>result.status==='fulfilled').value.stdout);
+  assert.equal(winner.boardSha256,readBoard(dir).sha256);
   assert.match((await read()).videoPrompts[0].prompt,/static frame\. \[\/Storyboard camera\]\n(?:First|Second) writer\.$/);
 });
 

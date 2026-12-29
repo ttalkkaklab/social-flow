@@ -69,7 +69,7 @@ function prepare(directory, request) {
     if ((!validHash(doc.expectedSha256) && doc.expectedSha256 !== null) || typeof doc.content !== 'string' || !doc.content.trim() || doc.content.includes('\0'))
       throw Error(doc.name + ' needs nonempty text and expectedSha256 (null for a new file)');
     const file = path.join(directory, doc.name), before = readDocument(file), afterSha256 = digest(doc.content);
-    if (before.sha256 !== afterSha256 && before.sha256 !== doc.expectedSha256)
+    if ((doc.requireOriginal || before.sha256 !== afterSha256) && before.sha256 !== doc.expectedSha256)
       throw Error('head_moved: reread ' + doc.name);
     if (doc.name === 'synopsis.md' && !synopsisProse(doc.content))
       throw Error('synopsis.md needs a prose draft');
@@ -137,6 +137,21 @@ function writeChanges(directory, changed) {
   }
 }
 
+// Read inside the directory lock. A preview's afterSha256 belongs to the draft.
+function storyReceipt(directory, boardSha256) {
+  const receipt = {boardSha256,sha256:boardSha256};
+  try {
+    for (const [key,file] of [['storyStages','story-stages.json'],['synopsis','synopsis.md'],['detail','scenario.md']])
+      receipt[key+'Sha256'] = readDocument(path.join(directory,file)).sha256;
+    const file = path.join(directory,'scenes.js');
+    const board = boardSha256 === null ? {} :
+      require('../../_shared/scenes-vm.js').evaluateWindowScript(fs.readFileSync(file,'utf8'),{filename:file});
+    const {storyRevision,boardRevision} = require('../../_shared/episode-authoring/index.js').episodeAuthoring(directory,board);
+    Object.assign(receipt,{storyRevision,boardRevision});
+  } catch (error) { receipt.receiptWarning = error.message; }
+  return receipt;
+}
+
 function runLocked(directory, dryRun) {
   try {
     const request = JSON.parse(fs.readFileSync(0, 'utf8'));
@@ -147,14 +162,18 @@ function runLocked(directory, dryRun) {
       path:file, beforeSha256, afterSha256,
       status:beforeSha256 === afterSha256 ? 'current' : dryRun ? 'wouldWrite' : 'written',
     }));
-    process.stdout.write(JSON.stringify({pluginVersion:version, boardSha256, dryRun, files, warnings}) + '\n');
+    process.stdout.write(JSON.stringify({pluginVersion:version, ...storyReceipt(directory,boardSha256),
+      written:!dryRun && changed.length>0, dryRun, files, warnings}) + '\n');
   } catch (error) {
-    fail(error);
+    let receipt;
+    try { receipt = storyReceipt(directory,readDocument(path.join(directory,'scenes.js')).sha256); }
+    catch (reason) { receipt = {receiptWarning:reason.message}; }
+    fail(error,receipt);
   }
 }
 
-function fail(error) {
-  process.stderr.write(JSON.stringify({error:error.message}) + '\n');
+function fail(error,receipt) {
+  process.stderr.write(JSON.stringify({error:error.message,...receipt}) + '\n');
   process.exitCode = 1;
 }
 

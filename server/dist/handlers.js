@@ -1,6 +1,6 @@
 import { parseInput, parseStrictArgs as parseArgs } from './tool-define.js';
 import { basename, dirname } from 'node:path';
-import { realpathSync } from 'node:fs';
+import { readFileSync, realpathSync } from 'node:fs';
 import { readImageState } from './image-state.js';
 import { loadPlan, cachedJob, selectOutput } from './openai-job.js';
 import { loadFrame, imageContext } from './image-routing.js';
@@ -67,7 +67,7 @@ import { generateNativeImage } from './astra-genai-native-image.js';
 import { generateDesktopVideo, desktopVideoStatus } from './astra-genai-desktop.js';
 import { localVoxSchema } from './local-voxcpm2.js';
 import { genaiSpeechSchema } from './astra-genai-speech.js';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { genaiCatalog, genaiCatalogKind, genaiJobs } from './astra-genai-client.js';
 import { generateGenaiImage } from './astra-genai-image.js';
 import { contentFeedback } from './content-feedback.js';
@@ -102,6 +102,15 @@ function omitNullPlans(given) {
         return empty.length ? Object.fromEntries(Object.entries(row).filter(([key]) => !empty.includes(key))) : row;
     });
     return { args: { ...given, shots }, normalized };
+}
+function batchReply(batch) {
+    return text(JSON.stringify(batch), batch.results.some(row => !row.ok));
+}
+function boardReply(r, suffix = '') {
+    const { written, boardSha256, sha256, boardRevision, storyRevision, insertedShotIds } = r;
+    const isError = r.findings.some(f => f.level === 'bad');
+    return { ...text((r.changed ? JSON.stringify(r, null, 2) : storyboard.renderApply(r)) + suffix, isError),
+        ...(!isError && boardSha256 !== undefined ? { structuredContent: { written, boardSha256, sha256, boardRevision, storyRevision, insertedShotIds } } : {}) };
 }
 /** The worker has exited when this reports, so a failure leaves nothing running. */
 function ideogramResult(result) {
@@ -1320,12 +1329,14 @@ export const ROUTES = {
     location_manage: async (args) => {
         try {
             const result = await manageLocation(args);
+            if (result?.written === false)
+                return text(JSON.stringify(result), true);
             // Inlined, the per-frame samples are most of the reply and push the film path out of a client's preview.
             if (args.action === 'animatic') {
                 const shots = result.shots?.map(shot => ({ ...shot, contact: { ...shot.contact, samples: 'animatic.json beside the sheets' } }));
                 const { shots: _omit, ...top } = result;
                 const ordered = {};
-                for (const key of ['captioned', 'captionWarning', 'reviewPage', 'reviewWarning', 'clip', 'sha256', 'sheets', 'clips', 'fps', 'frames', 'seconds']) {
+                for (const key of ['boardSha256', 'boardRevision', 'storyRevision', 'written', 'captioned', 'captionWarning', 'reviewPage', 'reviewWarning', 'clip', 'sha256', 'sheets', 'clips', 'fps', 'frames', 'seconds']) {
                     if (key in top)
                         ordered[key] = top[key];
                 }
@@ -1353,7 +1364,8 @@ export const ROUTES = {
     },
     character_proportion: async (args) => {
         try {
-            return text(JSON.stringify(manageCharacterProportion(args), null, 2));
+            const result = manageCharacterProportion(args);
+            return 'results' in result ? batchReply(result) : text(JSON.stringify(result, null, 2));
         }
         catch (error) {
             return text(error instanceof Error ? error.message : String(error), true);
@@ -1379,7 +1391,7 @@ export const ROUTES = {
     storyboard_apply: async (args) => {
         storyboard.contract();
         const r = storyboard.applyStoryboard(parseArgs(storyboard.storyboardApplySchema, args), { requireSceneExits: true });
-        return text(r.changed ? JSON.stringify(r, null, 2) : storyboard.renderApply(r), r.findings.some((f) => f.level === 'bad'));
+        return boardReply(r);
     },
     story_intensity_plan: async (args) => text(JSON.stringify(planStoryIntensity(parseArgs(storyIntensitySchema, args)), null, 2)),
     story_catharsis_plan: async (args) => text(JSON.stringify(planStoryCatharsis(parseArgs(storyCatharsisSchema, args)), null, 2)),
@@ -1387,48 +1399,48 @@ export const ROUTES = {
     story_sequence: async (args) => {
         storyboard.contract();
         const r = storyboard.writeStorySequences(parseArgs(storyboard.storySequenceSchema, args));
-        return text(storyboard.renderApply(r), r.findings.some((f) => f.level === 'bad'));
+        return boardReply(r);
     },
     story_scene: async (args) => {
         storyboard.contract();
         const r = storyboard.writeStoryScenes(parseArgs(storyboard.storySceneSchema, args), true);
-        return text(storyboard.renderApply(r), r.findings.some((f) => f.level === 'bad'));
+        return boardReply(r);
     },
     story_shot: async (args) => {
         storyboard.contract();
         const r = storyboard.writeStoryShots(parseArgs(storyboard.storyShotSchema, args));
-        return text(storyboard.renderApply(r), r.findings.some((f) => f.level === 'bad'));
+        return boardReply(r);
     },
     story_music: async (args) => {
         storyboard.contract();
         const r = storyboard.writeStoryMusic(parseArgs(storyboard.storyMusicSchema, args));
-        return text(storyboard.renderApply(r) + '\n\nMusic spotting:\n' + JSON.stringify(r.spotting, null, 2), r.findings.some((f) => f.level === 'bad'));
+        return boardReply(r, '\n\nMusic spotting:\n' + JSON.stringify(r.spotting, null, 2));
     },
     story_cliche: async (args) => {
         storyboard.contract();
         const r = storyboard.writeStoryCliches(parseArgs(storyboard.storyClicheSchema, args));
-        return text(storyboard.renderApply(r) + '\n\nClichés:\n' + JSON.stringify(r.cliches, null, 2), r.findings.some((f) => f.level === 'bad'));
+        return boardReply(r, '\n\nClichés:\n' + JSON.stringify(r.cliches, null, 2));
     },
     shot_characters: async (args) => {
         storyboard.contract();
         const r = storyboard.writeShotCharacters(parseArgs(storyboard.shotCharactersSchema, args));
-        return text(storyboard.renderApply(r), r.findings.some((f) => f.level === 'bad'));
+        return boardReply(r);
     },
     shot_dialogue: async (args) => {
         storyboard.contract();
         const r = storyboard.writeShotDialogue(parseArgs(storyboard.shotDialogueSchema, args));
-        return text(storyboard.renderApply(r), r.findings.some((f) => f.level === 'bad'));
+        return boardReply(r);
     },
     shot_icons: async (args) => {
         storyboard.contract();
         const { args: given, normalized } = omitNullPlans(args);
         const r = storyboard.writeShotIcons(parseArgs(storyboard.shotIconsSchema, given));
-        return noted(text(storyboard.renderApply(r), r.findings.some((f) => f.level === 'bad')), normalized);
+        return noted(boardReply(r), normalized);
     },
     shot_prompt: async (args) => {
         storyboard.contract();
         const r = storyboard.writeShotPrompt(parseArgs(storyboard.shotPromptSchema, args));
-        return text(storyboard.renderApply(r), r.findings.some((f) => f.level === 'bad'));
+        return boardReply(r);
     },
     composition_check: async (args) => text(JSON.stringify(storyboard.checkComposition(parseArgs(storyboard.compositionCheckSchema, args)))),
     storyboard_check: async (args) => {
@@ -1552,7 +1564,7 @@ function selectOpenAIFrame(kind, dir, input) {
     if (kind === 'shot') {
         const request = frame.request;
         const applied = storyboard.recordShotImage(storyboard.shotImageSchema.parse(frame.input), { ...request, file });
-        result = text(storyboard.renderApply(applied), applied.findings.some(f => f.level === 'bad'));
+        result = boardReply(applied);
     }
     else {
         const request = frame.request;
@@ -1601,25 +1613,73 @@ ROUTES.character_panel = async (args) => {
         lines.push('', `host_handoff: use the route above with the ordered inputs, save the picture to the panel path, then set panels.${request.view} in panels.json to ${JSON.stringify(request.panel)}.`);
     return { ...text(lines.join('\n')), ...(plan.flow ? { structuredContent: imagePlanSummary(plan) } : {}) };
 };
-// shot_image plans and runs one frame through the image service, then records it on the board.
-ROUTES.shot_image = async (args) => {
-    storyboard.contract();
-    const input = parseArgs(storyboard.shotImageSchema, args);
-    if (input.action === 'select')
-        return selectOpenAIFrame('shot', dirname(dirname(storyboard.scenesPath(input.path))), input);
+function prepareShotFrame(input) {
     if ((input.openai?.mask || input.openai?.markup) && !input.editExisting)
         throw new Error('image_frame_edit_target_required');
-    if (input.action === 'complete' && (input.openai || input.planId || input.index !== undefined))
-        throw new Error('image_frame_selection_scope');
-    if (input.action === 'complete') {
-        const result = storyboard.completeShotImage(input);
-        return text(storyboard.renderApply(result), result.findings.some(f => f.level === 'bad'));
-    }
     storyboard.requireSheetDecision(input);
     const request = storyboard.shotImageRequest(input);
     bindFrame(input, request);
     const plan = planImage({ directory: request.episode, assetId: request.assetId, requestId: request.requestId, operation: request.operation,
         ...(request.tool ? { tool: request.tool } : {}), ...(input.reserveUsd !== undefined ? { reserveUsd: input.reserveUsd } : {}), args: request.args }, request, { kind: 'shot', input, request: { ...request } });
+    return { plan, request };
+}
+// Planning and collecting receipts are separate waves. This path never calls executeImage.
+function shotImageBatch(batch) {
+    const { deferred, head } = storyboard.shotImageWave(batch);
+    const { path, action } = batch;
+    let drift = false;
+    const results = batch.items.map((row, index) => {
+        const target = row.id;
+        const wait = drift ? 'board changed, inspect the remaining requests' : deferred.get(target);
+        if (wait)
+            return { index, target, ok: false, error: 'unattempted: ' + wait };
+        try {
+            const input = storyboard.shotImageSchema.parse({ ...row, path, action: action === 'handoff' ? 'generate' : action });
+            if (action === 'complete') {
+                const r = storyboard.completeShotImage(input, head.boardSha256);
+                if (!r.written)
+                    return { index, target, ok: false, error: storyboard.renderApply(r) };
+                const { boardSha256, sha256, boardRevision, storyRevision, findings, reviewWarning } = r;
+                Object.assign(head, { boardSha256, sha256, boardRevision, storyRevision });
+                return { index, target, ok: true, value: { ...head, written: true, requestId: input.requestId, findings, reviewWarning } };
+            }
+            const { plan, request } = prepareShotFrame(input);
+            if (createHash('sha256').update(readFileSync(storyboard.scenesPath(path))).digest('hex') !== head.boardSha256)
+                throw Error('head_moved: inspect the board before using the plan');
+            const summary = imagePlanSummary(plan);
+            if (action === 'plan')
+                return { index, target, ok: true, value: { ...summary, status: 'planned' } };
+            if (plan.execution !== 'host_handoff')
+                throw Error('host_handoff_required: selected route needs separate execution');
+            storyboard.deferShotImage(input, request);
+            return { index, target, ok: true, value: { status: 'pending', requestId: request.requestId, planId: plan.id,
+                    directory: plan.directory, requestedSize: summary.requestedSize, outputFile: request.file, warnings: request.warnings,
+                    handoff: { prompt: request.prompt, referenceImages: request.inputs, ...summary.handoff } } };
+        }
+        catch (e) {
+            const error = e.message;
+            if (error.includes('head_moved'))
+                drift = true;
+            return { index, target, ok: false, error };
+        }
+    });
+    return batchReply({ ...head, results });
+}
+// shot_image plans and runs one frame through the image service, then records it on the board.
+ROUTES.shot_image = async (args) => {
+    storyboard.contract();
+    if (args && Object.hasOwn(args, 'items'))
+        return shotImageBatch(parseArgs(storyboard.shotImageBatchSchema, args));
+    const input = parseArgs(storyboard.shotImageSchema, args);
+    if (input.action === 'select')
+        return selectOpenAIFrame('shot', dirname(dirname(storyboard.scenesPath(input.path))), input);
+    if (input.action === 'complete' && (input.openai || input.planId || input.index !== undefined))
+        throw new Error('image_frame_selection_scope');
+    if (input.action === 'complete') {
+        const result = storyboard.completeShotImage(input);
+        return boardReply(result);
+    }
+    const { plan, request } = prepareShotFrame(input);
     if (input.action === 'plan' || plan.openai?.mode === 'batch')
         return text(JSON.stringify(imagePlanSummary(plan)));
     if (plan.execution === 'server') {
