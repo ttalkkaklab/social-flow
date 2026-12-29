@@ -113,7 +113,7 @@ class Projection {
       return { field, ...(at ? { missing: at, available: [...this.missed.get(at)!] } : { missing: field, available: [] }) };
     });
     const oversized = [...this.large].map(([field, { rows, ...entry }]) => ({ field, ...(rows.size ? { rows: [...rows] } : {}), ...entry }));
-    return { fields: this.fields, unmatched, ...(oversized.length ? { oversized, note: 'Oversized values were left out whole. Name one of their keys, or read the shot with level full.' } : {}),
+    return { fields: this.fields, unmatched, ...(oversized.length ? { oversized, note: 'These were left out whole. Name fewer shots, fewer fields or one of the listed keys.' } : {}),
       omittedSections: ROOTS.filter(root => !this.tree.keys.has(root)) };
   }
 }
@@ -129,7 +129,10 @@ export function boardSummary(win: Board, file: string, sha256: string, args: Sum
     ? assetCoverage(win, dirname(file), candidates.flatMap(i => cards[i].id ? [String(cards[i].id)] : [])).reports : [];
   const shotRow = (i: number): Record<string, unknown> => {
     const card = cards[i], identity = { id: card.id ?? null, no: i + 1, scene: card.scene ?? null };
-    if (projection) return tree?.has('shots') ? { ...identity, ...projection.read(card, tree.get('shots')!, 'shots', String(card.id ?? i + 1)) as object } : identity;
+    if (projection) {
+      const row = String(card.id ?? i + 1), read = tree?.has('shots') ? projection.read(card, tree.get('shots')!, 'shots', row) : undefined;
+      return projection.fits(read, 'shots', row, PAGE_BYTES / 2) ? { ...identity, ...read as object } : identity;
+    }
     const assets = reports.find(report => report.id === card.id);
     const place = card.shot?.location as { id?: string; stateId?: string; cameraId?: string } | undefined, guides = card.visual?.guideFrames ?? [];
     return { ...identity, ...(card.type && ['broll', 'outro'].includes(card.type) ? { type: card.type } : {}),
@@ -139,12 +142,13 @@ export function boardSummary(win: Board, file: string, sha256: string, args: Sum
       ...(assets ? { assetBasis: assets.basis, assetReviewed: (card.visual as { assetReview?: { basis?: string } } | undefined)?.assetReview?.basis === assets.basis, assetIssues: assets.issues.length } : {}) };
   };
   const shots: Record<string, unknown>[] = [];
-  let size = 0;
+  let size = 0, sent = 0;
   for (const i of candidates) {
     const row = shotRow(i);
     size += bytes(row);
     if (shots.length && size > PAGE_BYTES) break;
     shots.push(row);
+    sent = size;
   }
   const next = offset + shots.length, shown = new Set(shots.map(row => row.scene));
   // A scene without shots has no row to ride on, so the first page carries it.
@@ -161,7 +165,8 @@ export function boardSummary(win: Board, file: string, sha256: string, args: Sum
   }), shots };
   const section = (root: string, value: unknown) => {
     const read = projection.read(value, tree.get(root)!, root);
-    if (projection.fits(read, root, '', PAGE_BYTES)) result[root] = read;
+    // The sections share what the rows left of the page.
+    if (projection.fits(read, root, '', PAGE_BYTES - sent)) { result[root] = read; sent += bytes(read); }
   };
   result.partial = true;
   result.shots = shots;

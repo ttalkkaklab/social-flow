@@ -5836,7 +5836,7 @@ function describeIssue(issue2, args, schema2) {
   const example = compound && !note.includes("{") && Object.keys(exampleOf(node)).length ? " Example: " + JSON.stringify(exampleOf(node)) : "";
   if (issue2.code === "invalid_type") {
     if (issue2.received === "undefined") return [(own || "Required. ") + "Expected " + inputShape(node) + "." + example, note];
-    return [own + `expected ${issue2.expected}, received ${kindOf(value2)}.` + (compound ? " Expected form: " + inputShape(node) + "." : "") + (value2 === null ? typeof issue2.path.at(-1) === "number" ? " Remove the null entry or send a complete one." : ` null does not clear it. ${optional2 ? "Leave it out or send" : "Send"} the value it should hold.` : "") + example, note];
+    return [own + `expected ${issue2.expected}, received ${kindOf(value2)}.` + (compound ? " Expected form: " + inputShape(node) + "." : "") + (value2 === null ? typeof issue2.path.at(-1) === "number" ? " Remove the null entry or send a complete one." : " null does not clear it. Send the value it should hold." + (optional2 ? " Leave it out when nothing is saved there." : "") : "") + example, note];
   }
   if (issue2.code === "invalid_enum_value" || issue2.code === "invalid_literal" || issue2.code === "invalid_union_discriminator") {
     const options = issue2.code === "invalid_literal" ? [issue2.expected] : issue2.options;
@@ -5929,7 +5929,7 @@ var init_tool_define = __esm({
     init_esm();
     InputError = class extends Error {
     };
-    INPUT_ERROR_LIMIT = 4e3;
+    INPUT_ERROR_LIMIT = 3900;
     ADDRESS_KEYS = ["path", "episode", "board"];
     isRecord = (value2) => !!value2 && typeof value2 === "object" && !Array.isArray(value2);
     kindOf = (value2) => value2 === null ? "null" : Array.isArray(value2) ? "array" : typeof value2;
@@ -123477,7 +123477,10 @@ function boardSummary(win, file3, sha2564, args, view) {
   const reports = !projection || tree?.has("assetCoverage") ? assetCoverage(win, dirname11(file3), candidates.flatMap((i2) => cards[i2].id ? [String(cards[i2].id)] : [])).reports : [];
   const shotRow = (i2) => {
     const card = cards[i2], identity2 = { id: card.id ?? null, no: i2 + 1, scene: card.scene ?? null };
-    if (projection) return tree?.has("shots") ? { ...identity2, ...projection.read(card, tree.get("shots"), "shots", String(card.id ?? i2 + 1)) } : identity2;
+    if (projection) {
+      const row2 = String(card.id ?? i2 + 1), read5 = tree?.has("shots") ? projection.read(card, tree.get("shots"), "shots", row2) : void 0;
+      return projection.fits(read5, "shots", row2, PAGE_BYTES / 2) ? { ...identity2, ...read5 } : identity2;
+    }
     const assets = reports.find((report2) => report2.id === card.id);
     const place = card.shot?.location, guides = card.visual?.guideFrames ?? [];
     return {
@@ -123494,12 +123497,13 @@ function boardSummary(win, file3, sha2564, args, view) {
     };
   };
   const shots = [];
-  let size2 = 0;
+  let size2 = 0, sent = 0;
   for (const i2 of candidates) {
     const row2 = shotRow(i2);
     size2 += bytes(row2);
     if (shots.length && size2 > PAGE_BYTES) break;
     shots.push(row2);
+    sent = size2;
   }
   const next = offset + shots.length, shown = new Set(shots.map((row2) => row2.scene));
   const scenes = (st?.scenes ?? []).filter((scene) => shown.has(scene.no) || !offset && (!args.shotId && !args.shotIds) && (!args.sceneNos || args.sceneNos.includes(scene.no)) && !cards.some((card) => card.scene === scene.no));
@@ -123524,7 +123528,10 @@ function boardSummary(win, file3, sha2564, args, view) {
   }), shots };
   const section = (root, value2) => {
     const read5 = projection.read(value2, tree.get(root), root);
-    if (projection.fits(read5, root, "", PAGE_BYTES)) result2[root] = read5;
+    if (projection.fits(read5, root, "", PAGE_BYTES - sent)) {
+      result2[root] = read5;
+      sent += bytes(read5);
+    }
   };
   result2.partial = true;
   result2.shots = shots;
@@ -123611,7 +123618,7 @@ var init_storyboard_summary = __esm({
         return {
           fields: this.fields,
           unmatched,
-          ...oversized.length ? { oversized, note: "Oversized values were left out whole. Name one of their keys, or read the shot with level full." } : {},
+          ...oversized.length ? { oversized, note: "These were left out whole. Name fewer shots, fewer fields or one of the listed keys." } : {},
           omittedSections: ROOTS.filter((root) => !this.tree.keys.has(root))
         };
       }
