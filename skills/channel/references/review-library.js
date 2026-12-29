@@ -4,7 +4,7 @@
 // Static, offline views of the existing channel data. Reads local files only.
 const fs = require('node:fs');
 const path = require('node:path');
-const { listChannels, listStoryboards, listNovels, listCharacters, characterDetail, insideReal } = require('./serve.js');
+const { listChannels, listStoryboards, isStoryboardTopic, listNovels, listCharacters, characterDetail, insideReal } = require('./serve.js');
 const locations = require('../../storyboard/references/location-assets.js');
 const LOCATION_ASSETS = path.join(__dirname, '../../storyboard/references');
 const MARKER = '<!-- social-flow:review-library:v1 -->';
@@ -244,7 +244,9 @@ function propSheet({ file, listFile, root, folder, entry, board, win, people, ch
 
 function boardMeta(board) {
   const formats = { 'shorts-9x16': ['숏폼 · 9:16', 'Short form · 9:16'], 'youtube-long-16x9': ['롱폼 · 16:9', 'Long form · 16:9'] };
-  const status = board.status === 'draft' || !board.status ? t('초안', 'Draft') : esc(board.status);
+  const stages = { approved: ['승인', 'Approved'], produced: ['제작 완료', 'Produced'], published: ['게시 완료', 'Published'] };
+  const status = stages[board.stage] ? t(...stages[board.stage])
+    : board.status === 'draft' || !board.status ? t('초안', 'Draft') : esc(board.status);
   const format = formats[board.format] ? t(...formats[board.format]) : esc(board.format || '');
   return `<div class="review-status"><span>${status}</span>${format ? `<span>${format}</span>` : ''}</div>`;
 }
@@ -254,6 +256,10 @@ function boardCover(file, channelDir, board) {
   return cover && regular(channelDir, cover)
     ? image(file, cover, board.title, true)
     : empty('썸네일 없음', 'No thumbnail');
+}
+
+function canLinkStoryboard(html) {
+  return html && /<head[\s>]/i.test(html) && !/<base\b/i.test(html);
 }
 
 // Guard every output component, including symlinked parents. Exporting must never
@@ -279,7 +285,10 @@ function exportChannel(channelDirectory, { check = false, onlyBoard, onlyCharact
   const channel = listChannels(root).find(c => c.slug === slug);
   if (!channel) throw new Error('Not a channel: ' + dir);
   const chars = listCharacters(root, slug);
-  const boards = listStoryboards(root, slug, onlyBoard);
+  // A production copy can have a direct review link without a card on either index.
+  if (onlyBoard !== undefined && !isStoryboardTopic(dir, onlyBoard))
+    throw new Error('Unknown storyboard library entry: ' + onlyBoard);
+  const boards = listStoryboards(root, slug);
   const novels = listNovels(root, slug);
   const outputs = new Map();
   const boardAliases = new Map();
@@ -292,9 +301,8 @@ function exportChannel(channelDirectory, { check = false, onlyBoard, onlyCharact
     contentWarnings.push({ characterId, domain, message });
   };
   const boardWindows = new Map();
-  for (const board of boards) {
+  for (const board of onlyBoard === undefined ? boards : [{ topic: onlyBoard }]) {
     if (onlyCharacter !== undefined) break;
-    if (onlyBoard !== undefined && board.topic !== onlyBoard) continue;
     const folder = path.join(dir, 'episodes', board.topic, 'storyboard');
     const scenes = path.join(folder, 'scenes.js');
     if (!regular(dir, scenes)) continue;
@@ -310,18 +318,30 @@ function exportChannel(channelDirectory, { check = false, onlyBoard, onlyCharact
     const sourceFile = path.join(folder, 'storyboard.html');
     const file = path.join(dir, 'storyboards', topic, 'index.html');
     const source = read(dir, sourceFile);
-    const available = source && /<head[\s>]/i.test(source) && !/<base\b/i.test(source);
-    if (available) {
-      let html = source;
-      if (refreshShell && topic === onlyBoard) {
+    let html = source;
+    if (refreshShell && topic === onlyBoard) {
+      safeOutput(dir, sourceFile);
+      if (fs.existsSync(sourceFile)) {
         if (!source.includes('/* ✎ SB_DOC BEGIN') || !source.includes('./review-files.js'))
           throw new Error('Expected an exported storyboard template: ' + sourceFile);
-        const shell = require('../../storyboard/references/storyboard-html.js').reviewShell(source);
         managedShell = { file: sourceFile, source };
+      }
+      const review = require('../../storyboard/references/storyboard-html.js');
+      if (!source || !regular(dir, path.join(folder, 'review-files.js'))) {
+        // First save. Include the offline dependencies in the same preflight as the indexes.
+        const board = boards.find(row => row.topic === topic);
+        const doc = { channel: slug, channelName: channel.name, topic, displayTitle: board?.title || topic,
+          series: board?.series || '', status: board?.status || 'draft', created: board?.created || '' };
+        for (const [name, content] of review.storyboardFiles(folder, true, doc).files) put(path.join(folder, name), content);
+        html = outputs.get(sourceFile).toString('utf8');
+      } else {
+        const shell = review.reviewShell(source);
         html = shell.html;
         for (const [name, content] of shell.helpers) put(path.join(folder, name), content);
         put(sourceFile, html);
       }
+    }
+    if (canLinkStoryboard(html)) {
       // One renderer: copy the canonical shell, using a relative base for its unchanged
       // scenes.js, helper files and media. Works with both file:// and HTTP.
       const base = rel(file, path.join(folder, 'index.html')).replace(/index\.html$/, '');
@@ -369,16 +389,24 @@ function exportChannel(channelDirectory, { check = false, onlyBoard, onlyCharact
     }
     return { checkScope: 'template freshness and media diagnostics; visual identity and framing require inspection', visualReview: 'not_reviewed', changed, warnings, contentWarnings, structuralWarnings, characters: chars.length, episodes: channel.storyboards, novels: novels.length };
   }
-  if (onlyBoard !== undefined) {
-    if (!boards.some(board => board.topic === onlyBoard) || path.basename(onlyBoard) !== onlyBoard)
-      throw new Error('Unknown storyboard library entry: ' + onlyBoard);
-    if (!queueStoryboard(onlyBoard)) throw new Error(structuralWarnings[0]);
-    return finishExport();
-  }
   const render = (file, title, section, body) => put(file, shell({ file, channelDir: dir, channel: channel.name, title, section, body }));
-  for (const name of ASSET_NAMES) put(path.join(dir, 'assets', 'review', name), fs.readFileSync(path.join(ASSETS, name)));
+  for (const name of ASSET_NAMES) {
+    const file = path.join(dir, 'assets', 'review', name);
+    if (onlyBoard === undefined || !regular(dir, file)) put(file, fs.readFileSync(path.join(ASSETS, name)));
+  }
   const charIndex = path.join(dir, 'assets', 'characters', 'index.html');
   const characterSlots = new Map();
+  const sheetCounts = {};
+  if (onlyBoard !== undefined) {
+    if (!queueStoryboard(onlyBoard)) throw new Error(structuralWarnings[0]);
+    // Use the published sheet lists without regenerating any other sheet or episode.
+    for (const kind of ['props', 'locations']) {
+      const index = read(dir, path.join(dir, 'assets', kind, 'index.html'));
+      sheetCounts[kind] = (index.match(/<article\b[^>]*\bdata-card\b/g) || []).length;
+    }
+    queueBoardNavigation();
+    return finishExport();
+  }
   let cards = '';
   for (const character of chars) {
     if (onlyCharacter !== undefined && character.id !== onlyCharacter) continue;
@@ -545,7 +573,6 @@ function exportChannel(channelDirectory, { check = false, onlyBoard, onlyCharact
       imageUrl:path.relative(root,path.resolve(path.dirname(site.manifest),survey.path))};
     Object.assign(entry, {...derived, ...entry, id:site.id, siteKey:site.key});
   }
-  const sheetCounts = {};
   for (const [kind, ko, en, anchor] of [
     ['props', '소품 시트', 'Prop sheets', 'props'],
     ['locations', '배경 시트', 'Background sheets', 'location-sheets'],
@@ -675,23 +702,6 @@ function exportChannel(channelDirectory, { check = false, onlyBoard, onlyCharact
     sheetCounts[kind] = count;
     render(file, en, kind, heading(t(ko, en), t('에피소드별 시트를 모아 봅니다.', 'Browse sheets by episode.')) + searchBox() + `<div class="review-grid review-catalog">${items}</div><div data-no-results${count ? ' hidden' : ''}>${empty(count ? '검색 조건에 맞는 시트가 없습니다.' : '등록된 시트가 없습니다.', count ? 'No sheets match your search.' : 'No sheets yet.')}</div>`);
   }
-  const boardIndex = path.join(dir, 'storyboards', 'index.html');
-  cards = '';
-  for (const board of boards) {
-    const file = queueStoryboard(board.topic);
-    const available = Boolean(file);
-    cards += `<article class="review-card ds-card" data-card data-format="${esc(board.format || '')}" data-series="${esc(board.series || '')}" data-search="${esc((board.title + ' ' + board.topic + ' ' + (board.series || '')).toLocaleLowerCase())}">${available ? `<a href="${rel(boardIndex, file)}">` : '<div>'}${boardCover(boardIndex, dir, board)}<div class="review-card-body"><h2>${esc(board.title)}</h2>${board.series ? `<p>${esc(board.series)}</p>` : ''}${boardMeta(board)}${available ? '' : `<p>${t('검토 HTML을 먼저 생성하세요.', 'Generate the review HTML first.')}</p>`}</div>${available ? '</a>' : '</div>'}</article>`;
-  }
-  const series = [...new Set(boards.map(b => b.series).filter(Boolean))];
-  const filter = series.length ? `<label>${t('재생목록', 'Playlist')} <select data-series-filter><option value="" data-ko="전체" data-en="All">전체</option>${series.map(s => `<option>${esc(s)}</option>`).join('')}</select></label>` : '';
-  const formatLinks = [
-    ['all', '전체', 'All', boards.length],
-    ['youtube-long-16x9', '롱폼', 'Long form', boards.filter(b => b.format === 'youtube-long-16x9').length],
-    ['shorts-9x16', '숏폼', 'Short form', boards.filter(b => b.format === 'shorts-9x16').length],
-  ].map(([id, ko, en, count]) => `<a href="#${id}" data-format-choice="${id}"${id === 'all' ? ' aria-current="true"' : ''}>${t(ko, en)} (${count})</a>`).join('');
-  const formatNav = `<nav class="review-format-nav" aria-label="영상 형식 / Video format">${formatLinks}</nav>`;
-  render(boardIndex, 'Storyboards', 'storyboards', heading(t('스토리보드', 'Storyboards'), `${boards.length} ${t('편의 에피소드', 'episodes')}`) + formatNav + searchBox().replace('</div>', filter + '</div>') + `<div class="review-grid review-catalog">${cards}</div><div data-no-results${boards.length ? ' hidden' : ''}>${empty(boards.length ? '검색 조건에 맞는 에피소드가 없습니다.' : '등록된 에피소드가 없습니다.', boards.length ? 'No episodes match your search.' : 'No episodes yet.')}</div>`);
-
   // Storyboard submenu: Novels catalog + per-novel offline reader views (no raw /files/<channel>/novels/ links).
   const novelIndex = path.join(dir, 'storyboards', 'novels', 'index.html');
   let novelCards = '';
@@ -737,25 +747,51 @@ function exportChannel(channelDirectory, { check = false, onlyBoard, onlyCharact
     novelCards += `<article class="review-card ds-card" data-card data-search="${esc((novel.title + ' ' + novel.slug + ' ' + (novel.targets || []).join(' ')).toLocaleLowerCase())}"><a href="${rel(novelIndex, detailFile)}">${copiedCover ? image(novelIndex, copiedCover, novel.title, true) : empty('표지 없음', 'No cover')}<div class="review-card-body"><h2>${esc(novel.title)}</h2><p>${esc(novel.slug)} · ${esc(novel.language)}</p><div class="novel-pills">${targetsHtml}</div><div class="review-status"><span>${chapters.length} ${t('화', 'ch')}</span><span>${novel.totalCharsNoSpaces.toLocaleString()} ${t('자', 'chars')}</span></div></div></a></article>`;
   }
   render(novelIndex, 'Novels', 'novels', heading(t('소설', 'Novels'), `${novels.length} ${t('권의 소설', 'novels')} · ${t('스토리보드 에피소드 합본 및 출시 관리', 'Compiled from storyboard episodes')}`) + searchBox() + `<div class="review-grid review-catalog">${novelCards}</div><div data-no-results${novels.length ? ' hidden' : ''}>${empty(novels.length ? '검색 조건에 맞는 소설이 없습니다.' : '등록된 소설이 없습니다. /social-flow:novel 로 에피소드를 묶어보세요.', novels.length ? 'No novels match your search.' : 'No novels yet. Compile episodes with /social-flow:novel.')}</div>`);
-  const home = path.join(dir, 'index.html');
-  const latest = boards.find(board => outputs.has(path.join(dir, 'storyboards', board.topic, 'index.html')));
-  let featured = '';
-  if (latest) {
-    const file = path.join(dir, 'storyboards', latest.topic, 'index.html');
-    featured = `<section class="review-feature"><h2>${t('최근 에피소드', 'Latest episode')}</h2><a class="review-card ds-card ds-card-hero" href="${rel(home, file)}">${boardCover(home, dir, latest)}<div class="review-feature-copy"><h3>${esc(latest.title)}</h3>${latest.series ? `<p>${esc(latest.series)}</p>` : ''}${boardMeta(latest)}<span class="review-primary-link">${t('스토리보드 검토', 'Review storyboard')}</span></div></a></section>`;
-  } else if (chars.length) {
-    const character = chars[0];
-    const folder = path.join(dir, 'assets', 'characters', character.id);
-    const preview = characterPreview(dir, folder, character, characterSlots.get(character.id) || {});
-    const front = preview?.file;
-    featured = `<section class="review-feature"><h2>${t('캐릭터 준비', 'Character preparation')}</h2><a class="review-card ds-card ds-card-hero" href="${rel(home, path.join(folder, 'index.html'))}">${front && regular(dir, path.join(folder, front)) ? image(home, path.join(folder, front), character.name) : empty('캐릭터 이미지를 준비 중입니다.', 'Character images are not available yet.')}<div class="review-feature-copy"><h3>${esc(character.name)}</h3><p>${esc(character.summary || '')}</p><span class="review-primary-link">${t('캐릭터 시트 검토', 'Review character sheet')}</span></div></a></section>`;
-  }
-  const shortcuts = [['identity', '캐릭터 시트', 'Character sheets', charIndex, chars.length], ['story', '스토리보드', 'Storyboards', boardIndex, boards.length],
-    ['appearance', '소품 시트', 'Prop sheets', path.join(dir, 'assets', 'props', 'index.html'), sheetCounts.props || 0],
-    ['continuity', '배경 시트', 'Background sheets', path.join(dir, 'assets', 'locations', 'index.html'), sheetCounts.locations || 0]];
-  render(home, channel.name, '', heading(esc(channel.name), t('캐릭터와 에피소드를 한곳에서 검토합니다.', 'Review characters and episodes in one place.')) + featured +
-    `<div class="review-shortcuts">${shortcuts.map(([icon, ko, en, target, total]) => `<a class="review-card ds-card" href="${rel(home, target)}"><span class="ds-tile">${characterIcon(icon)}</span><h2>${t(ko, en)}</h2><span class="review-total">${total}</span></a>`).join('')}</div>`);
+  queueBoardNavigation();
   return finishExport();
+
+  function queueBoardNavigation() {
+    const boardIndex = path.join(dir, 'storyboards', 'index.html');
+    let cards = '';
+    let latest, latestFile;
+    for (const board of boards) {
+      const alias = path.join(dir, 'storyboards', board.topic, 'index.html');
+      const source = path.join(dir, 'episodes', board.topic, 'storyboard', 'storyboard.html');
+      let file;
+      if (onlyBoard === undefined) file = queueStoryboard(board.topic);
+      else if (board.topic === onlyBoard) file = alias;
+      else if (canLinkStoryboard(read(dir, source))) file = regular(dir, alias) ? alias : source;
+      if (file && !latest) { latest = board; latestFile = file; }
+      const available = Boolean(file);
+      cards += `<article class="review-card ds-card" data-card data-format="${esc(board.format || '')}" data-series="${esc(board.series || '')}" data-search="${esc((board.title + ' ' + board.topic + ' ' + (board.series || '')).toLocaleLowerCase())}">${available ? `<a href="${rel(boardIndex, file)}">` : '<div>'}${boardCover(boardIndex, dir, board)}<div class="review-card-body"><h2>${esc(board.title)}</h2>${board.series ? `<p>${esc(board.series)}</p>` : ''}${boardMeta(board)}${available ? '' : `<p>${t('검토 HTML을 먼저 생성하세요.', 'Generate the review HTML first.')}</p>`}</div>${available ? '</a>' : '</div>'}</article>`;
+    }
+    const series = [...new Set(boards.map(b => b.series).filter(Boolean))];
+    const filter = series.length ? `<label>${t('재생목록', 'Playlist')} <select data-series-filter><option value="" data-ko="전체" data-en="All">전체</option>${series.map(s => `<option>${esc(s)}</option>`).join('')}</select></label>` : '';
+    const formatLinks = [
+      ['all', '전체', 'All', boards.length],
+      ['youtube-long-16x9', '롱폼', 'Long form', boards.filter(b => b.format === 'youtube-long-16x9').length],
+      ['shorts-9x16', '숏폼', 'Short form', boards.filter(b => b.format === 'shorts-9x16').length],
+    ].map(([id, ko, en, count]) => `<a href="#${id}" data-format-choice="${id}"${id === 'all' ? ' aria-current="true"' : ''}>${t(ko, en)} (${count})</a>`).join('');
+    const formatNav = `<nav class="review-format-nav" aria-label="영상 형식 / Video format">${formatLinks}</nav>`;
+    render(boardIndex, 'Storyboards', 'storyboards', heading(t('스토리보드', 'Storyboards'), `${boards.length} ${t('편의 에피소드', 'episodes')}`) + formatNav + searchBox().replace('</div>', filter + '</div>') + `<div class="review-grid review-catalog">${cards}</div><div data-no-results${boards.length ? ' hidden' : ''}>${empty(boards.length ? '검색 조건에 맞는 에피소드가 없습니다.' : '등록된 에피소드가 없습니다.', boards.length ? 'No episodes match your search.' : 'No episodes yet.')}</div>`);
+
+    const home = path.join(dir, 'index.html');
+    let featured = '';
+    if (latest) {
+      featured = `<section class="review-feature"><h2>${t('최근 에피소드', 'Latest episode')}</h2><a class="review-card ds-card ds-card-hero" href="${rel(home, latestFile)}">${boardCover(home, dir, latest)}<div class="review-feature-copy"><h3>${esc(latest.title)}</h3>${latest.series ? `<p>${esc(latest.series)}</p>` : ''}${boardMeta(latest)}<span class="review-primary-link">${t('스토리보드 검토', 'Review storyboard')}</span></div></a></section>`;
+    } else if (chars.length) {
+      const character = chars[0];
+      const folder = path.join(dir, 'assets', 'characters', character.id);
+      const preview = characterPreview(dir, folder, character, characterSlots.get(character.id) || {});
+      const front = preview?.file;
+      featured = `<section class="review-feature"><h2>${t('캐릭터 준비', 'Character preparation')}</h2><a class="review-card ds-card ds-card-hero" href="${rel(home, path.join(folder, 'index.html'))}">${front && regular(dir, path.join(folder, front)) ? image(home, path.join(folder, front), character.name) : empty('캐릭터 이미지를 준비 중입니다.', 'Character images are not available yet.')}<div class="review-feature-copy"><h3>${esc(character.name)}</h3><p>${esc(character.summary || '')}</p><span class="review-primary-link">${t('캐릭터 시트 검토', 'Review character sheet')}</span></div></a></section>`;
+    }
+    const shortcuts = [['identity', '캐릭터 시트', 'Character sheets', charIndex, chars.length], ['story', '스토리보드', 'Storyboards', boardIndex, boards.length],
+      ['appearance', '소품 시트', 'Prop sheets', path.join(dir, 'assets', 'props', 'index.html'), sheetCounts.props || 0],
+      ['continuity', '배경 시트', 'Background sheets', path.join(dir, 'assets', 'locations', 'index.html'), sheetCounts.locations || 0]];
+    render(home, channel.name, '', heading(esc(channel.name), t('캐릭터와 에피소드를 한곳에서 검토합니다.', 'Review characters and episodes in one place.')) + featured +
+      `<div class="review-shortcuts">${shortcuts.map(([icon, ko, en, target, total]) => `<a class="review-card ds-card" href="${rel(home, target)}"><span class="ds-tile">${characterIcon(icon)}</span><h2>${t(ko, en)}</h2><span class="review-total">${total}</span></a>`).join('')}</div>`);
+  }
 }
 
 if (require.main === module) {

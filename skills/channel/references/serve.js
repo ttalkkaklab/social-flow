@@ -165,13 +165,16 @@ function channelDir(root, slug) {
   return path.join(root, slug);
 }
 
+function isStoryboardTopic(dir, topic) {
+  if (!topic || topic.startsWith('.') || path.basename(topic) !== topic) return false;
+  const board = path.join(dir, 'episodes', topic, 'storyboard');
+  return isDir(board) && insideReal(dir, board);
+}
+
 // Older production copies live beside their episode because selected takes still link there.
-function listedStoryboardTopics(dir, requestedTopic) {
+function listedStoryboardTopics(dir) {
   const episodes = path.join(dir, 'episodes');
-  const topics = listDirs(episodes).filter(topic => {
-    const board = path.join(episodes, topic, 'storyboard');
-    return isDir(board) && insideReal(dir, board);
-  });
+  const topics = listDirs(episodes).filter(topic => isStoryboardTopic(dir, topic));
   const candidates = new Set(topics);
   const parents = new Map();
   for (const topic of topics) {
@@ -183,7 +186,7 @@ function listedStoryboardTopics(dir, requestedTopic) {
   // Keep a board visible when its marker cannot identify a standalone parent.
   return topics.filter(topic => {
     const parent = parents.get(topic);
-    return topic === requestedTopic || !parent || parents.has(parent);
+    return !parent || parents.has(parent);
   });
 }
 
@@ -219,21 +222,21 @@ function listChannels(root) {
 }
 
 const TITLE_SUFFIX_RE = /\s*[—–-]?\s*(storyboard|스토리보드)\s*$/i;
-const EPISODE_PREFIX_RE = /^ep(?:isode)?\.?\s*0*(\d+)(?=$|[\s.·:—–-])\s*[.·:—–-]?\s*/i;
+const EPISODE_PREFIX_RE = /^ep(?:isode|-l)?\.?\s*0*(\d+)(?=$|[\s.·:—–-])\s*[.·:—–-]?\s*/i;
 // `series: 소셜 페이지 만들기 (1/3)` → the playlist name and the episode's place in it
 const SERIES_PART_RE = /^(.*?)\s*[(（]\s*(\d+\s*\/\s*\d+)\s*[)）]\s*$/;
 
-/** The playlist an episode belongs to — the frontmatter `series:` line (the same line
- *  pundago's site reads for its tabs). null when the line is absent. */
-function seriesOf(fm) {
-  const raw = (fm.series || '').trim();
+/** Prefer the explicit playlist in storyboard.md. New boards can have only scenes.js. */
+function seriesOf(...candidates) {
+  const raw = candidates.find(value => typeof value === 'string' && value.trim())?.trim();
   if (!raw) return { series: null, seriesPart: null };
   const m = raw.match(SERIES_PART_RE);
   return m ? { series: m[1].trim() || raw, seriesPart: m[2].replace(/\s+/g, '') } : { series: raw, seriesPart: null };
 }
 
 function episodeTitle(topic, candidates) {
-  const episode = topic.match(/^ep0*(\d+)(?=-|$)/i);
+  const episode = topic.match(/^(?:ep(?:-l)?|s\d+e)0*(\d+)(?=[-_]|$)/i);
+  const label = episode && (/^ep-l/i.test(topic) ? 'EP-L' : 'EP') + episode[1].padStart(2, '0');
   for (const value of candidates) {
     if (typeof value !== 'string') continue;
     const title = value.trim();
@@ -241,9 +244,9 @@ function episodeTitle(topic, candidates) {
     if (!episode) return title;
     const prefix = title.match(EPISODE_PREFIX_RE);
     const name = prefix?.[1] === episode[1] ? title.slice(prefix[0].length) : title;
-    if (name) return `EP${episode[1].padStart(2, '0')} · ${name}`;
+    if (name) return label + ' · ' + name;
   }
-  return episode ? `EP${episode[1].padStart(2, '0')}` : topic;
+  return label || topic;
 }
 
 function coverImage(dir, episode, format) {
@@ -259,11 +262,11 @@ function coverImage(dir, episode, format) {
   return null;
 }
 
-function listStoryboards(root, slug, requestedTopic) {
+function listStoryboards(root, slug) {
   const dir = channelDir(root, slug);
   const epRoot = path.join(dir, 'episodes');
   const states = new Map(episodeStates(dir).map((s) => [s.topic, s]));
-  return listedStoryboardTopics(dir, requestedTopic).reverse()
+  return listedStoryboardTopics(dir).sort((a, b) => b.localeCompare(a, 'en', { numeric: true }))
     .map((topic) => {
       const episode = path.join(epRoot, topic), sb = path.join(episode, 'storyboard');
       const md = readInside(dir, path.join(sb, 'storyboard.md'));
@@ -275,11 +278,12 @@ function listStoryboards(root, slug, requestedTopic) {
       const fmt = typeof win?.FORMAT === 'string' ? win.FORMAT : scenes?.match(/window\.FORMAT\s*=\s*["']([^"']+)["']/)?.[1];
       const scenario = readInside(dir, path.join(sb, 'scenario.md'));
       const heading = firstHeading(md)?.replace(TITLE_SUFFIX_RE, '');
-      const title = (win && require('../../storyboard/references/structure-contract.js').episodeTitle(win)) || episodeTitle(topic, [fm.title, win?.SB_DOC?.title, firstHeading(scenario), heading]);
+      const title = (win && require('../../storyboard/references/structure-contract.js').episodeTitle(win))
+        || episodeTitle(topic, [fm.title, win?.SB_DOC?.title, win?.SB_DOC?.displayTitle, win?.STORY?.title, firstHeading(scenario), heading]);
       const st = states.get(topic) || {};
       const base = '/files/' + slug + '/episodes/' + encodeURIComponent(topic) + '/';
       const cover = coverImage(dir, episode, fmt);
-      const { series, seriesPart } = seriesOf(fm);
+      const { series, seriesPart } = seriesOf(fm.series, win?.SB_DOC?.series, win?.STORY?.series);
       return {
         topic,
         title,
@@ -1229,4 +1233,4 @@ function main() {
 
 if (require.main === module) main();
 
-module.exports = { listChannels, listStoryboards, listNovels, listCharacters, characterDetail, insideReal };
+module.exports = { listChannels, listStoryboards, isStoryboardTopic, listNovels, listCharacters, characterDetail, insideReal };

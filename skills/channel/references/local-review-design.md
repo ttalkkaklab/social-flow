@@ -27,9 +27,13 @@ and symlinked output paths are refused before any files are written. Export refr
 current views; obsolete generated files are not deleted automatically. Indexes only
 link current records. Production inputs are never moved.
 
-Storyboard cards use the title in `storyboard.md` frontmatter when supplied, then
-the board title, the scenario heading or the storyboard heading. For numbered
-episode slugs like `ep01-opening`, the label is `EP01 · Title`. The main
+Storyboard cards use the numbered `STORY.titlePlan` when present, then the title
+in `storyboard.md` frontmatter, `SB_DOC.title`, `STORY.title`, the scenario heading
+or the storyboard heading. Episode folders sort in descending numeric order within
+a common prefix. Both `ep01-opening` and `s2e01-opening` show `EP01 · Title`.
+The playlist comes from frontmatter, then `SB_DOC.series` or `STORY.series`.
+The card shows the approval, production or publication stage reported by
+`episode-state.js` when available. The main
 `output/cover/cover-9x16.jpg` or `output/cover/thumbnail-16x9.jpg` appears uncropped.
 An existing designed cover may use the same stem with `.png`. If neither file
 exists for the episode format, the card shows a missing-thumbnail placeholder.

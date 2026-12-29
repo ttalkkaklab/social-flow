@@ -314,7 +314,7 @@ in that case wait for their answer. For an unattended run, save the same preview
 Deliver the shared storyboard HTML and the Blender contact sheets (plus an optional previz movie only when explicitly requested). Keep review movies local. Follow [action references by model](references/action-direction.md#action-references-by-model) for H3 change pictures and dedicated Blender cuboid motion clips on premium routes.
 Read [storyboard design](references/storyboard-design.md), generate with
 `node "$CLAUDE_PLUGIN_ROOT/skills/storyboard/references/storyboard-html.js" "<episodeDir>/storyboard"`
-after changes. Use `--episode-only` for a single existing episode. Repeat with `--check` to check template and library freshness. Inspect the episode detail from its library link. Storyboard shows directed shots, pictures, dialogue and playback. Keep image and video prompts, including take wording and revisions, in Prompt. Check that a prompt links back to the right shot. Explicit text-only or scenario-only requests stop at that scope.
+after changes. Use `--episode-only` for one episode. This also refreshes the storyboard list and channel home. Repeat with `--check` to check all three pages. Open `storyboards/index.html`, verify the title, format and episode count, then follow the card to the episode. Storyboard shows directed shots, pictures, dialogue and playback. Keep image and video prompts, including take wording and revisions, in Prompt. Check that a prompt links back to the right shot. Explicit text-only or scenario-only requests stop at that scope.
 
 The coordinator sends each assigned author the resolved path of this skill and the
 relevant sheet/design references. Relay the writer's preview and reality-check

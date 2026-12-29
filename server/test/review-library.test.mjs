@@ -66,6 +66,49 @@ test('exports offline characters, indexes and the SAME storyboard shell with rel
   } finally { f.clean(); }
 });
 
+test('a single episode refresh repairs both indexes without exporting sibling sheets or listing production copies', () => {
+  const f = fixture();
+  try {
+    const index = join(f.dir, 'storyboards/index.html'), home = join(f.dir, 'index.html');
+    const read = file => readFileSync(file, 'utf8');
+    const writeBoard = (topic, title) => {
+      f.write(`episodes/${topic}/storyboard/scenes.js`, 'window.FORMAT = "shorts-9x16"; window.SCENES = []; window.SB_DOC = {series:"Season 2"}; window.STORY = ' + JSON.stringify({title}) + ';');
+      f.write(`episodes/${topic}/storyboard/storyboard.html`, '<html><head></head><body></body></html>');
+    };
+    writeBoard('s2e2-early', 'Early');
+    exportChannel(f.dir);
+    const before = read(index);
+    f.write('assets/characters/hero/index.html', '<p>Private notes</p>');
+    f.write('episodes/s2e2-early/storyboard/storyboard.html', '<html><head></head><body>Revised</body></html>');
+    writeBoard('s2e10-late', 'Late');
+    f.write('episodes/s2e10-late/output/publish-log.md', '# Posted');
+    writeBoard('s2e10-take', 'Duplicate');
+    f.write('episodes/s2e10-take/.work/review-parent', 's2e10-late\n');
+    const refresh = (check, onlyBoard = 's2e10-late') => exportChannel(f.dir, {onlyBoard, check});
+    const expected = [index, home, join(f.dir, 'storyboards/s2e10-late/index.html')].sort();
+    assert.deepEqual(refresh(true).changed.sort(), expected);
+    assert.equal(read(index), before);
+    assert.deepEqual(refresh(false).changed.sort(), expected);
+    assert.deepEqual(refresh(true).changed, []);
+    assert.deepEqual([...read(index).matchAll(/<h2>(.*?)<\/h2>/g)].map(m => m[1]), ['EP10 · Late', 'EP02 · Early', 'Episode one']);
+    assert.ok(read(index).includes('href="s2e10-late/index.html"'));
+    assert.ok(read(home).includes('href="storyboards/s2e10-late/index.html"'));
+    assert.ok(read(index).includes('data-series="Season 2"'));
+    assert.ok(read(home).includes('data-en="Published"'));
+    assert.equal(refresh(false, 's2e10-take').episodes, 3);
+    assert.ok(!read(index).includes('s2e10-take'));
+    assert.ok(!read(home).includes('s2e10-take'));
+    assert.ok(!read(join(f.dir, 'storyboards/s2e2-early/index.html')).includes('Revised'));
+    writeBoard('s2e10-late', 'New & improved');
+    assert.deepEqual(refresh(true).changed.sort(), [index, home].sort());
+    refresh(false);
+    for (const file of [index, home]) assert.ok(read(file).includes('EP10 · New &amp; improved'));
+    f.write('storyboards/index.html', '<h1>Keep this</h1>');
+    assert.throws(() => refresh(false), /hand-authored/);
+    assert.equal(read(index), '<h1>Keep this</h1>');
+  } finally { f.clean(); }
+});
+
 test('preflight refuses unowned HTML and symlinked outputs before writing anything', () => {
   const f = fixture();
   try {

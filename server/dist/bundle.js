@@ -94329,7 +94329,7 @@ function refreshAuthoringReview(episode) {
   const dir = path17.join(episode, "storyboard");
   refreshAudienceReview(dir);
   try {
-    if (path17.basename(path17.dirname(episode)) === "episodes" && existsSync22(path17.join(dir, "storyboard.html")) && existsSync22(path17.join(dir, "review-files.js"))) {
+    if (path17.basename(path17.dirname(episode)) === "episodes" && existsSync22(path17.join(dir, "scenes.js"))) {
       const library = createRequire9(import.meta.url)("../../skills/channel/references/review-library.js");
       library.exportChannel(path17.dirname(path17.dirname(episode)), { onlyBoard: path17.basename(episode), refreshShell: true });
     }
