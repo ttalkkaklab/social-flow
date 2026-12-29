@@ -56,19 +56,25 @@ function distinctStoryboards(entries) {
       if (!parents.length) ends.add(board);
       for (const parent of parents) visited.add(parent);
     }
-    const [owner] = ends;
-    return ends.size === 1 && compatible(entry, owner) ? owner : entry;
+    const [owner, ...others] = ends;
+    return owner && compatible(entry, owner) && others.every(other =>
+      compatible(entry, other) && sameBoard(owner, other)) ? owner : entry;
   }
   const origins = new Map(roots.map(entry => [entry, origin(entry)]));
-  function duplicate(a, b) {
+  function sameBoard(a, b) {
     if (a.real === b.real) return true;
     if (!compatible(a, b)) return false;
-    if (sameFolder(a.id, b.id) || origins.get(a) === origins.get(b)) return true;
+    if (sameFolder(a.id, b.id)) return true;
     const x = a.row, y = b.row;
     if (!a.id.number || a.id.number !== b.id.number ||
         x.format !== y.format || x.series !== y.series || x.seriesPart !== y.seriesPart) return false;
     if (a.outline && a.outline === b.outline) return true;
     return x.title.normalize() === y.title.normalize() && !/^EP(?:-L)?\d+$/i.test(x.title);
+  }
+  // A source can itself be a hidden copy. Compare the boards it represents
+  // even when the intermediate folder never gets a card.
+  function duplicate(a, b) {
+    return sameBoard(a, b) || (compatible(a, b) && sameBoard(origins.get(a), origins.get(b)));
   }
   // A real release can end in -v3. A renamed board pointing to it is still
   // the copy. Within one folder family, prefer the base and the EP01 spelling.

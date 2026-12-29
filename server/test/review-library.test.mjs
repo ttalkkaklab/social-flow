@@ -121,8 +121,9 @@ test('copies share one card and count without merging other seasons, formats or 
     const shots = [{id:'a', summary:'Find the key'}, {id:'b', summary:'Open the door'}];
     add('s2e01-key', {shots});
     add('s2e01-key-action-016', {title:'Old headline', shots});
-    add('s2e1-key-copy');
-    add('s2e01-shot-19', {source: 's2e01-key', title: 'Alternate framing'});
+    add('s2e1-key-copy', {title: 'Draft'});
+    add('s2e01-shot-19', {source: 's2e1-key-copy', title: 'Alternate framing'});
+    add('s2e01-shot-20', {source: 's2e01-key-action-016', title: 'Earlier framing'});
     add('s2e01-renamed');
     add('s2e01-wide', {format:'youtube-long-16x9'});
     add('s2e01-omnibus');
@@ -172,6 +173,8 @@ test('copied source chains converge on a readable board and preserve ranges and 
     add('ep03-key-copy', 'Ready');
     add('ep04-original-v3', 'Published');
     add('ep04-alt', 'Alternate', 'ep04-original-v3');
+    add('ep04-original-v3-copy', 'Draft');
+    add('ep04-shot', 'Detail', 'ep04-original-v3-copy', 'ep04-original-v3');
     add('guide', 'Guide');
     add('guide-backup', 'Older');
     const expected = ['one', 'ep01-main', 'ep01-04-full', 'ep01-ep04-recap', 'ep01-main-en',
