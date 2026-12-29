@@ -24,9 +24,29 @@ Before youtube_publish use episode_packaging read. Pass the verified handoff tit
 
 Read `data/<channel>/profile.md` before preparing a post from
 `data/<channel>/episodes/<topic>/`. Apply that channel's instructions for product
-links, commission disclosures and covers to each platform's draft. If a required
-platform disclosure is unavailable, keep that post in draft and record the reason
-in the episode's `output/publish-log.md`. Honor any active publication hold.
+links, commission disclosures and covers to each platform's draft. If
+`storyboard/commerce.json` exists (from [story commerce](../story-commerce/SKILL.md)),
+check `status` and `holds` before uploading or flipping a private post public: when
+`status` is `"pending_evidence"` or `"pending_selection"`, or `holds` is non-empty,
+keep the post in draft/private and record the blocker in `output/publish-log.md`.
+When `status` is `"confirmed"`, treat Stage 3 handoff notes as advisory proposals
+only: verify visual parity against the **exact** master file SHA-256 being uploaded
+(`revisions.verifiedMasterSha256` — if `publish` rebuilds or replaces the master
+after upscaling, repeat the final-frame visual parity check on the replacement
+master first); when `serial.linkThisEpisode` is `false` (T4 plant/echo), skip
+shopping links and marketplace listing checks while preserving any required
+disclosures; for listing-free brand placements (`listingUrl: null`), skip
+marketplace URL checks while verifying real-asset parity and disclosures; otherwise
+recheck live listing parity, variant availability and actual platform/account
+shopping capabilities (neither `tiktok_publish` Direct Post nor `youtube_publish`
+accepts native shopping-basket or sticker fields — attach shopping tags only through
+verified supported platform UI flows and never claim success without verifying
+them), preserve private-first delivery (hold TikTok branded-content uploads when
+required disclosures conflict with `SELF_ONLY` private staging), reuse the single
+authorized first-comment record, and pin only on explicit user request. If a
+required platform disclosure or parity check fails, keep that post in draft/private
+and record the blocker in the episode's `output/publish-log.md`. Honor any active
+publication hold.
 
 For a first-comment-only request on existing posts, read their publication receipts
 and verify the target accounts/permalinks. Follow
@@ -184,7 +204,7 @@ audio and subtitle tracks for episode identifiers in any language.
 
   Every format uses the clean master. When requested, YouTube receives a separate
   `subs.srt` track that viewers can enable or disable.
-- Before hosting or uploading an episode video, run `node "$PLUGIN_ROOT/skills/produce/references/scene-takes.js" "$EPISODE/storyboard" --for-upload 2` (substitute the installed plugin root, episode path and requested level). The command finishes the selected H3 takes and prints their verified delivery paths. For a standalone clip, locate its gateway receipt. For each staged H3 take with an adjacent `.astra-genai.json` receipt, call `astra_genai_h3_upscale` with `level: 2`, or the level the user explicitly requested for delivery. Use its completed `videoPath`. For a composite, point each selected shot or scene group at its returned clip, preserve the edit, soundtrack and subtitles, and rebuild the master through the produce assembly and final pace pass. For a film built with `JOINED`, put the returned clips into [its list](../upscale-video/SKILL.md#requested-integrated-master) and pass the new receipt. Use the requested platform canvas. Verify the new delivery proof and host or upload those exact bytes. If an upgrade fails, resume the same receipt before uploading. Keep the requested account, platform and visibility.
+- Before hosting or uploading an episode video, run `node "$PLUGIN_ROOT/skills/produce/references/scene-takes.js" "$EPISODE/storyboard" --for-upload 2` (substitute the installed plugin root, episode path and requested level). The command finishes the selected H3 takes and prints their verified delivery paths. For a standalone clip, locate its gateway receipt. For each staged H3 take with an adjacent `.astra-genai.json` receipt, call `astra_genai_h3_upscale` with `level: 2`, or the level the user explicitly requested for delivery. Use its completed `videoPath`. For a composite, point each selected shot or scene group at its returned clip, preserve the edit, soundtrack and subtitles, and rebuild the master through the produce assembly and final pace pass. For a film built with `JOINED`, put the returned clips into [its list](../upscale-video/SKILL.md#requested-integrated-master) and pass the new receipt. Use the requested platform canvas. Verify the new delivery proof and host or upload those exact bytes. If `storyboard/commerce.json` is `"confirmed"` and rebuilding changed the master SHA-256 from `revisions.verifiedMasterSha256`, repeat the visual product parity check on the rebuilt master before uploading or linking. If an upgrade fails, resume the same receipt before uploading. Keep the requested account, platform and visibility.
 
 - **Confirm the episode is actually finished**, not just marked finished.
 

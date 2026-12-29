@@ -308,6 +308,17 @@ laughter spotted by the blind reader even when unflagged. Keep subjective fun
 observations as editorial advice, never inside mandatory `unresolved` completion blockers;
 keep existing causal, knowledge and evidence failures unchanged.
 
+Where the episode carries a confirmed `storyboard/commerce.json` brief or Stage 2 notes
+from [story commerce](../skills/story-commerce/SKILL.md), inspect them **only after** the
+blind account is frozen (during the blind read itself, flag only ordinary observable
+breaks in immersion, unexplained focus on an object or unsolicited sales wording without
+knowing whether commerce is active). After freezing the account, compare the intended
+integration type (`T1`–`T7` or `evidence_led`), `serial.phase` and causal anchor against
+what the blind read recovered; check spoken claims and AI/category guardrails against
+supplied evidence; report unavailable live-listing or pixel verification explicitly as
+`unverified` rather than verified; and keep all commerce observations as advisory
+editorial notes without adding score gates or changing the `decisionRead` schema.
+
 Compare performance with planned shots, source/end states and generation directions:
 
 Read the board's video directions with `check-story.js storyboard/ --sent`: each shot's English

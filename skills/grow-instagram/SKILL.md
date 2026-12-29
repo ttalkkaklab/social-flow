@@ -367,16 +367,17 @@ Pre-publish checks:
    present, the topic already went out via the publish skill: don't publish,
    clean up to `queue_instagram: done`, and report (this closes the gap opened
    by widening eligibility to `published`).
-2. `output/instagram/caption.md` exists — the caption body is read from here.
-3. Resolve the video's public URL — with `media_hosting: base_url` it's
+2. **Check `storyboard/commerce.json` if present** (from [story commerce](../story-commerce/SKILL.md)). If `status` is `"pending_evidence"` or `"pending_selection"`, `holds` is non-empty, or a confirmed commerce master's SHA-256 differs from `revisions.verifiedMasterSha256`, skip publishing, leave the episode queued/held and report the commerce blocker.
+3. `output/instagram/caption.md` exists — the caption body is read from here.
+4. Resolve the video's public URL — with `media_hosting: base_url` it's
    `<media_base_url>/<topic slug>/**video.mp4**`; with `staged`, the
    frontmatter `video_url`. **IG receives the clean master with no burned subtitles.**
    Never select a historical `video-sub.mp4` or add captions because Instagram lacks
    a separate subtitle parameter. Verify that a staged URL references the clean master.
-4. `curl -sI <URL>` to **confirm 200 and a video MIME**. On failure, don't
+5. `curl -sI <URL>` to **confirm 200 and a video MIME**. On failure, don't
    publish and report the reason (the file isn't on the hosting yet — a human
    handles it).
-5. Apply the [public episode title and media rules](../publish/SKILL.md) to the
+6. Apply the [public episode title and media rules](../publish/SKILL.md) to the
    queued caption, first comment, cover and hosted reel, including its audio.
    Correct any visible, written or spoken episode number before publishing.
 
