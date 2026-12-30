@@ -1,12 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { intentKey } from '../dist/viewer-intent.js';
 import { compositionPreview } from '../dist/shot-composition.js';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { assertCameraPrompt, cameraBlockers, cameraReadinessSnapshot, cameraReviewPacket, evaluateSceneCameraReadiness, recordSceneCameraReview, requireSceneCameraReviews, unplacedLettering } from '../dist/scene-camera-review.js';
+import { assertCameraPrompt, cameraBlockers, cameraReadinessSnapshot, cameraReviewPacket, cameraStatusSummary, evaluateSceneCameraReadiness, recordSceneCameraReview, requireSceneCameraReviews, unplacedLettering } from '../dist/scene-camera-review.js';
 import { cameraMoveWords, withSceneCamera } from '../dist/video-prompt.js';
 
 test('a ready verdict needs an actual camera decision for each shot, including later parts', t => {
@@ -1161,4 +1161,180 @@ test('a stale receipt names the changed shots as a hint and asks for the full sc
   assert.deepEqual(hint(),none);
   middle.shot.angle='eye';
   assert.deepEqual(hint(),{status:'stale',changedShotIds:undefined,sharedChanged:undefined,changeScope:'unknown'});
+});
+
+// Five directed shots in scene 1 and the opening of scene 2.
+function sceneReading(t) {
+  const {episode,board,scene,card,save,receipt}=cameraCase(t);
+  const next={no:2,videoDirection:{stagedAction:false},pictureBeats:[{key:'n',opening:'The gate opens.'}]};
+  board.STRUCTURE.sequences=[{scenes:[1,2]}];
+  board.STRUCTURE.scenes.push(next);
+  const add=(id,owner,beatKey)=>{
+    const shot=structuredClone(card);
+    Object.assign(shot,{id,scene:owner.no,moments:[{...card.moments[0],beatKey}]});
+    shot.shot.directedFor=shot.shot.intentKey=intentKey(shot,owner);
+    board.SCENES.push(shot);
+  };
+  for (const id of ['s0002','s0003','s0004','s0005']) add(id,scene,'a');
+  add('s0006',next,'n');
+  save();
+  const ids=['s0001','s0002','s0003','s0004','s0005'];
+  const row=id=>({shotIds:[id],observation:'The blush reaches her ears in '+id+'.',alternative:'Show both hands in '+id+'.',reason:'Her hesitation changes the reply in '+id+'.'});
+  const read=(verdict,{shotId,...extra}={})=>recordSceneCameraReview(episode,board,1,cameraReviewPacket(episode,board,1,undefined,shotId).revision,
+    {reviewer:'Reader',independent:true,verdict,assessments:(shotId ? [shotId] : ids).map(row),...extra},undefined,shotId);
+  const closed=()=>ids.filter(id=>{
+    const {status}=evaluateSceneCameraReadiness(episode,board,1,undefined,id);
+    const gate=()=>requireSceneCameraReviews(episode,board,[1],{},false,id);
+    if (status==='ready') gate(); else assert.throws(gate,/camera_review_required/);
+    return status!=='ready';
+  });
+  const status=()=>cameraStatusSummary(cameraReadinessSnapshot(episode,board),episode,1,ids);
+  return {episode,board,scene,next,shots:board.SCENES,ids,row,read,closed,status,save,receipt};
+}
+
+test('one scene reading approves each shot, and a later edit reopens that shot and the camera setups beside it',t=>{
+  const {episode,board,scene,next,shots,ids,row,read,closed,status,save,receipt}=sceneReading(t);
+  assert.deepEqual(Object.keys(read('ready').diagnostics.scoped),ids);
+  const edits=[
+    [()=>{shots[2].summary='She waits longer.';},['s0003']],
+    [()=>{shots[2].shot.size='cu';},['s0002','s0003','s0004']],
+    [()=>{shots[5].summary='The guard opens the gate.';},['s0005']],
+    [()=>{next.title='The gate';},[]],
+    [()=>{shots.splice(1,1);},['s0001','s0002','s0003']],
+    [()=>{[shots[3],shots[4]]=[shots[4],shots[3]];},['s0003','s0004','s0005']],
+    [()=>{scene.place='A narrow hall';},ids],
+  ];
+  const original=structuredClone(board.SCENES), {place,title}=scene;
+  for (const [edit,expected] of edits) {
+    edit();
+    save();
+    const present=ids.filter(id=>shots.some(s=>s.id===id));
+    assert.deepEqual(present.filter(id=>evaluateSceneCameraReadiness(episode,board,1,undefined,id).status!=='ready'),expected.filter(id=>present.includes(id)),String(edit));
+    shots.splice(0,shots.length,...structuredClone(original));
+    Object.assign(scene,{place,title});
+    delete next.title;
+    save();
+    assert.deepEqual(closed(),[]);
+  }
+  shots[2].shot.size='cu';
+  save();
+  // The scene itself still needs its full reading. Status names only what a shot reader has left.
+  assert.equal(status().status,'stale');
+  assert.deepEqual(status().recheckShotIds,['s0002','s0003','s0004']);
+  assert.throws(()=>requireSceneCameraReviews(episode,board,[1]),/camera_review_required/);
+  for (const shotId of ['s0002','s0003','s0004']) read('ready',{shotId});
+  assert.deepEqual([closed(),status().recheckShotIds],[[],[]]);
+  // One row for several shots compares them. It approves the scene and no single shot.
+  const {scoped}=read('ready',{assessments:[{...row('s0001'),shotIds:['s0001','s0002']},...['s0003','s0004','s0005'].map(row)]}).diagnostics;
+  assert.deepEqual(Object.keys(scoped),['s0003','s0004','s0005']);
+  // A receipt without the per-shot evidence keeps its own rule.
+  const saved=JSON.parse(readFileSync(receipt,'utf8'));
+  delete saved.diagnostics.scoped;
+  writeFileSync(receipt,JSON.stringify(saved));
+  shots[0].summary='She looks up.';
+  save();
+  assert.equal(evaluateSceneCameraReadiness(episode,board,1,undefined,'s0005').status,'stale');
+  assert.equal(status().recheckShotIds,undefined);
+});
+
+test('an objection that names its shots leaves the rest approved and cannot be cleared by another edit',t=>{
+  const {episode,board,shots,ids,read,closed,save}=sceneReading(t);
+  for (const [verdict,extra] of [['ready',{openShotIds:['s0003']}],['needs_changes',{openShotIds:['s0009']}],['needs_changes',{openShotIds:['s0003'],shotId:'s0003'}]])
+    assert.throws(()=>read(verdict,extra),/camera_review_open_shots/);
+  read('needs_changes',{openShotIds:['s0003']});
+  assert.deepEqual(closed(),['s0003']);
+  const fixed='The lower view shows the blush.';
+  // Reading the same scene again cannot drop the objection or trade it for another.
+  for (const [verdict,extra] of [['ready',{}],['needs_changes',{openShotIds:['s0004']}]])
+    assert.throws(()=>read(verdict,{...extra,corrections:fixed}),/camera_review_unresolved/);
+  assert.throws(()=>read('ready',{shotId:'s0003',corrections:fixed}),/camera_review_unresolved/);
+  shots[0].summary='She looks up.';
+  save();
+  assert.throws(()=>read('ready',{shotId:'s0003',corrections:fixed}),/camera_review_unresolved/);
+  // The first shot was never rejected, so its reader owes no correction.
+  read('ready',{shotId:'s0001'});
+  shots[2].shot.angle='low';
+  save();
+  assert.throws(()=>read('ready',{shotId:'s0003'}),/camera_review_resolution_required/);
+  read('ready',{shotId:'s0003',corrections:fixed});
+  assert.deepEqual(closed(),['s0002','s0004']);
+  for (const shotId of ['s0002','s0004']) read('ready',{shotId});
+  assert.deepEqual(closed(),[]);
+  // A later rejection of one shot outranks the scene reading, and a sibling's edit does not lift it.
+  read('needs_changes',{shotId:'s0001'});
+  shots[4].summary='She leaves.';
+  save();
+  assert.deepEqual(closed(),['s0001','s0005']);
+  // Undoing an approved correction does not bring the older scene reading back.
+  shots[0].shot.angle='low';
+  save();
+  read('ready',{shotId:'s0001',corrections:fixed});
+  shots[0].shot.angle='high';
+  save();
+  assert.ok(closed().includes('s0001'));
+  assert.throws(()=>requireSceneCameraReviews(episode,board,[1]),/camera_review_required/);
+});
+
+test('a scene reading that approves only some shots answers for every earlier objection it drops',t=>{
+  const {shots,ids,read,closed,save}=sceneReading(t);
+  const corrections='The new view shows the blush.';
+  // An objection to the whole scene stays whole until the scene is revised.
+  read('needs_changes');
+  assert.deepEqual(closed(),ids);
+  assert.throws(()=>read('needs_changes',{openShotIds:['s0004'],corrections}),/camera_review_unresolved/);
+  shots[3].summary='She waits longer.';
+  save();
+  assert.throws(()=>read('needs_changes',{openShotIds:['s0004']}),/camera_review_resolution_required/);
+  read('needs_changes',{openShotIds:['s0004'],corrections});
+  assert.deepEqual(closed(),['s0004']);
+  // Another shot's edit cannot bury the named objection, or one recorded on a single shot.
+  read('needs_changes',{shotId:'s0001'});
+  shots[4].summary='She leaves.';
+  save();
+  assert.throws(()=>read('needs_changes',{openShotIds:['s0001','s0005'],corrections}),/camera_review_unresolved/);
+  assert.throws(()=>read('needs_changes',{openShotIds:['s0004'],corrections}),/camera_review_unresolved/);
+  read('needs_changes',{openShotIds:['s0001','s0004']});
+  assert.deepEqual(closed(),['s0001','s0004']);
+});
+
+test('a scene reading approves only the evidence its reader was shown',t=>{
+  const {episode,board,shots,row,read,closed,save}=sceneReading(t);
+  const prepared=(no,id)=>cameraReviewPacket(episode,board,no,undefined,id);
+  const seen=prepared(2);
+  assert.equal(seen.crossSceneContext.previousShot.id,'s0005');
+  shots[4].shot.size='cu';
+  save();
+  assert.throws(()=>recordSceneCameraReview(episode,board,2,seen.revision,
+    {reviewer:'Reader',independent:true,verdict:'ready',assessments:[row('s0006')]}),/camera_review_stale/);
+  // A shot reader follows the whole scene. A sibling's action that moves meanwhile needs another look, and later edits do not.
+  const {revision,sceneActions}=prepared(1,'s0001');
+  assert.equal(sceneActions.length,5);
+  shots[4].summary='She leaves.';
+  save();
+  assert.notEqual(prepared(1,'s0001').revision,revision);
+  // The last approval came from a scene reading, so a shot reader still answers for a flattened angle.
+  for (const shot of shots) shot.shot.angle='low';
+  save();
+  read('ready');
+  shots[2].shot.angle='eye';
+  save();
+  assert.ok(prepared(1,'s0003').unresolvedConflicts.some(c=>c.code==='camera_emotion_regression'));
+  assert.deepEqual(closed(),['s0002','s0003','s0004']);
+});
+
+test('a shot with an explained conflict keeps comparing every camera setup in the scene',t=>{
+  const {episode,board,scene,shots,row,read,closed,save}=sceneReading(t);
+  shots[1].shot.info='Her chin drops.';
+  shots[1].shot.directedFor=shots[1].shot.intentKey=intentKey(shots[1],scene);
+  shots[4].shot.angle='low';
+  save();
+  const {unresolvedConflicts=[]}=cameraReviewPacket(episode,board,1);
+  const explained=new Set(unresolvedConflicts.map(c=>c.shotId));
+  assert.deepEqual([...explained],['s0002','s0003']);
+  read('ready',{assessments:['s0001','s0002','s0003','s0004','s0005'].map(id=>({...row(id),...(explained.has(id) ? {conflictResolutions:
+    unresolvedConflicts.filter(c=>c.shotId===id).map(({code,momentId})=>({code,...(momentId ? {momentId} : {}),justification:'The low view in s0005 restores her authority after '+id+'.'}))} : {})}))});
+  assert.deepEqual(closed(),[]);
+  shots[4].shot.angle='eye';
+  save();
+  assert.deepEqual(closed(),['s0002','s0003','s0004','s0005']);
 });

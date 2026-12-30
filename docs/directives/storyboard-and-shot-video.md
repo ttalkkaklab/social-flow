@@ -233,7 +233,7 @@ On legacy boards, open a shot at each new speaker and spoken sentence, and whene
 
 ## Scene camera review before prompts (owner directive, 2026-12-07)
 
-Direct the whole scene first. Write the camera’s opening position, trigger, route and landing or the reason an audience stays in a held frame. Then select the shot openings and intermediate compositions. Before drafting a scene or shot prompt, have a fresh reader challenge that scene’s camera, correct open findings and record the review of the current revision with `scene_camera_review`. A review covers every part of its scene, and on a shot-video board it reads each shot against its own camera work (2026-12-11). Read-only inspection of an older board and playback of existing takes stay available. See the [pre-prompt check](../../skills/review-camera/SKILL.md#before-authoring-prompts).
+Direct the whole scene first. Write the camera’s opening position, trigger, route and landing or the reason an audience stays in a held frame. Then select the shot openings and intermediate compositions. Before drafting a scene or shot prompt, have a fresh reader challenge that scene’s camera, correct open findings and record the review of the current revision with `scene_camera_review`. A review covers every part of its scene, and on a shot-video board it reads each shot against its own camera work (2026-12-11). There a later edit reopens the edited shot, its joins and the shots whose camera was judged beside it. The rest of the scene stays approved (2026-12-30). Read-only inspection of an older board and playback of existing takes stay available. See the [pre-prompt check](../../skills/review-camera/SKILL.md#before-authoring-prompts).
 
 ## Storyboard timing
 

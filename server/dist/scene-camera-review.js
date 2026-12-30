@@ -31,6 +31,7 @@ const assessment = z.object({ shotIds: z.array(text).min(1), observation: text, 
 export const cameraAssessment = z.object({
     reviewer: text, independent: z.literal(true), verdict: z.enum(['ready', 'needs_changes']), assessments: z.array(assessment).min(1),
     corrections: text.optional().describe('How the current scene resolves the previous open review.'),
+    openShotIds: z.array(text).min(1).optional().describe('For needs_changes on a whole scene of a shot-video board, every shot that has to change. The other shots keep their own approval when their single-shot rows pass the ready checks. Omit it when the finding is about the scene as a whole.'),
 }).strict();
 const pictureEvidence = z.record(z.object({ path: text, sha256: z.string().nullable() }));
 const shotDirectionSnapshotSchema = z.object({
@@ -61,7 +62,12 @@ const receiptSchema = cameraAssessment.extend({
     rejectedShots: z.record(z.string().regex(/^[a-f0-9]{64}$/)).optional(),
     approvedBaseline: z.record(shotDirectionSnapshotSchema).optional(),
     // Says where a later board differs. An unknown version is ignored, never an approval or a refusal.
-    diagnostics: z.object({ version: z.number().int(), shared: z.string(), shots: z.record(z.string()) }).passthrough().optional(),
+    // Newer fields live here too: an installed build that does not know them still reads the receipt.
+    diagnostics: z.object({ version: z.number().int(), shared: z.string(), shots: z.record(z.string()),
+        // Evidence for each shot this reading approved, or rejected by name in openShotIds.
+        scoped: z.record(z.object({ revision: z.string(), pictures: pictureEvidence })).optional(),
+        base: z.string().optional(),
+        openShotIds: z.array(z.string()).optional() }).passthrough().optional(),
     version: z.literal(1), sceneNo: z.number().int().positive(), revision: z.string().regex(/^[a-f0-9]{64}$/), reviewedAt: z.string(),
     correctedRevision: z.string().regex(/^[a-f0-9]{64}$/).optional(),
 });
@@ -437,6 +443,8 @@ function relatedReviews(episode, board, sceneNo, shotId, packet, root) {
             return [];
         }
         const target = shotId ?? id;
+        if (shotId && record.diagnostics?.openShotIds?.includes(shotId) === false)
+            return [];
         const unchanged = record.rejectedShots?.[target] === shotEvidence(board, target, packet.pictures);
         if (previous?.verdict === 'ready' && previous.reviewedAt > record.reviewedAt && packet.status === 'ready')
             return [];
@@ -466,7 +474,7 @@ export function cameraReviewPacket(episode, board, sceneNo, confineRoot, shotId,
     const packet = reviewPacket(episode, board, sceneNo, confineRoot, shotId, context);
     const peers = relatedReviews(episode, board, sceneNo, shotId, packet, confineRoot);
     const status = sceneDecision(episode, board, packet, peers, confineRoot, context);
-    const { diagnostics, ...shown } = packet;
+    const { diagnostics, scoped, base, ...shown } = packet;
     return { ...shown, status, ...(status === 'stale' && packet.status !== 'stale' ? { changeScope: 'unknown' } : {}),
         ...(peers.open.length ? { openReviews: peers.open } : {}) };
 }
@@ -487,10 +495,26 @@ export function compactCameraPacket(episode, { lastReview, openReviews = [], pic
         ...(priorReviews.length ? { priorReviews } : {}) };
 }
 export function compactCameraRecord(episode, record, shotId) {
-    const { sceneNo, reviewer, verdict, revision, reviewedAt } = record;
-    return { sceneNo, ...(shotId ? { shotId } : {}), reviewer, verdict, revision, reviewedAt, receipt: receiptFile(episode, sceneNo, shotId) };
+    const { sceneNo, reviewer, verdict, revision, reviewedAt, diagnostics } = record;
+    return { sceneNo, ...(shotId ? { shotId } : {}), reviewer, verdict, revision, reviewedAt, receipt: receiptFile(episode, sceneNo, shotId),
+        ...(!shotId && diagnostics?.scoped ? { approvedShotIds: Object.keys(diagnostics.scoped).filter(id => !diagnostics.openShotIds?.includes(id)) } : {}) };
 }
-function reviewPacket(episode, board, sceneNo, confineRoot, shotId, context) {
+// A newly named composition changes the model's reference set. An ordinary
+// first picture in an existing frame slot can still be completed after review.
+const samePictures = (now, then) => !Object.keys(now).some(slot => slot.includes('-composition-') && !then[slot]) &&
+    Object.entries(then).every(([slot, seen]) => now[slot]?.path === seen.path && now[slot]?.sha256 === seen.sha256);
+const sameEvidence = (now, then) => !!now && !!then && now.revision === then.revision && samePictures(now.pictures, then.pictures);
+/** The rejected scope still holds exactly what its reader saw. Receipts from before `base` kept that hash in `revision`. */
+const unrevised = ({ lastReview, base, shotId, scoped }) => !!lastReview &&
+    ((lastReview.diagnostics?.base ?? lastReview.revision) === base || !!shotId && sameEvidence(scoped, lastReview.diagnostics?.scoped?.[shotId]));
+/** A scene reader judged this shot in a row of its own. Read alone, that row is a shot approval while the shot's own evidence holds. */
+function sceneCredit(record, shotId) {
+    const rows = record?.assessments.filter(row => shotId && row.shotIds.includes(shotId)) ?? [];
+    if (!record || !shotId || !record.diagnostics?.scoped?.[shotId] || record.diagnostics.openShotIds?.includes(shotId) || rows.length !== 1 || rows[0].shotIds.length !== 1)
+        return undefined;
+    return { ...record, verdict: 'ready', assessments: rows, directionRevision: undefined };
+}
+function reviewPacket(episode, board, sceneNo, confineRoot, shotId, context, credit) {
     const scene = board.STRUCTURE?.scenes?.find(s => s.no === sceneNo);
     const members = (board.SCENES ?? []).filter(s => s.scene === sceneNo);
     const cards = shotId === undefined ? members : members.filter(s => s.id === shotId);
@@ -525,7 +549,7 @@ function reviewPacket(episode, board, sceneNo, confineRoot, shotId, context) {
         ...(related.some(t => t.lines.length || t.eyeline) ? [related] : []),
         ...(spatialEvidence.length ? [spatialEvidence] : []),
         ...nextEvidence, takeEvidence, ...closingEvidence]);
-    const { record } = receiptAt(episode, sceneNo, confineRoot, shotId);
+    const record = credit ?? receiptAt(episode, sceneNo, confineRoot, shotId).record;
     const coverage = cameraCoverage(board, scene, cards);
     const pictures = registeredPictures(episode, scene, cards, nextOpening, nextScene, confineRoot);
     const advice = [];
@@ -539,7 +563,11 @@ function reviewPacket(episode, board, sceneNo, confineRoot, shotId, context) {
     const shotVideoRules = load('../../skills/storyboard/references/shot-video.js');
     const currentDirections = sceneDirectionSnapshots(scene, members);
     const { byCard, labels: sceneShotIds } = sceneShotKeys(boardCtx, cards);
-    const baseline = record?.approvedBaseline ?? record?.shotDirections;
+    // The last approval of a shot may be a scene reading. Its own reader still answers for a flattened camera.
+    const whole = shotId && !credit ? receiptAt(episode, sceneNo, confineRoot).record : null;
+    const approvedWhole = whole && (!record || whole.reviewedAt > record.reviewedAt)
+        ? whole.approvedBaseline ?? (whole.verdict === 'ready' ? whole.shotDirections : undefined) : undefined;
+    const baseline = approvedWhole ?? record?.approvedBaseline ?? record?.shotDirections;
     const directionChanges = {};
     for (const [idx, card] of cards.entries()) {
         const id = card.id ?? 'shot-' + (idx + 1);
@@ -788,7 +816,18 @@ function reviewPacket(episode, board, sceneNo, confineRoot, shotId, context) {
     const sceneRevision = surrounded ? routingHash([localRevision, ...surroundings]) : localRevision;
     // A shot approval sees both joins and cannot be replayed as a scene approval.
     const directionRevision = shotId ? routingHash([sceneRevision, shotId, crossSceneContext, currentDirections]) : sceneRevision;
-    const revision = routingHash([directionRevision, pictures, ...(notes.hash ? [notes.hash] : [])]);
+    const base = routingHash([directionRevision, pictures, ...(notes.hash ? [notes.hash] : [])]);
+    const sequenceContext = (board.STRUCTURE?.sequences ?? []).filter(row => row.scenes?.includes(sceneNo));
+    // Receipt-dependent advice stays out, so recording an approval cannot stale itself.
+    const heldConflicts = unresolvedConflicts.filter(row => row.code !== 'camera_emotion_regression').map(({ message, ...row }) => row);
+    const sceneActions = shotId ? members.map(s => {
+        const { before, action, after } = (s.shot?.videoDesign ?? {});
+        return { id: s.id, action: s.summary ?? s.title, opening: before, change: action, closing: after, moments: s.moments?.map(m => m.visible) };
+    }) : undefined;
+    // One reading here can approve single shots, so the reader's revision also covers what only a shot approval compares.
+    // base alone says whether a rejected scope was revised.
+    const revision = shotVideoRules.isShotVideo(board)
+        ? routingHash([base, crossSceneContext ?? null, related, heldConflicts, sequenceContext, sceneActions ?? null]) : base;
     // The same evidence as the revision, sorted by the shot it belongs to. staleHint compares the pictures slot by slot.
     const shotIds = cards.map((card, i) => card.id ?? 'shot-' + (i + 1));
     const inScope = new Set(shotIds);
@@ -799,11 +838,26 @@ function reviewPacket(episode, board, sceneNo, confineRoot, shotId, context) {
             joinEvidence, nextEvidence, closingEvidence, surrounded ? surroundings : [],
             Object.entries(notes.shots).filter(([id]) => !inScope.has(id)),
             ...(shotId ? [crossSceneContext, Object.entries(currentDirections).filter(([id]) => id !== shotId)] : [])]) };
-    // A newly named composition changes the model's reference set. An ordinary
-    // first picture in an existing frame slot can still be completed after review.
-    const newComposition = Object.keys(pictures).some(slot => slot.includes('-composition-') && !record?.pictures?.[slot]);
-    const current = record?.directionRevision === directionRevision && record.pictures && !newComposition &&
-        Object.entries(record.pictures).every(([slot, seen]) => pictures[slot]?.path === seen.path && pictures[slot]?.sha256 === seen.sha256);
+    // What this one shot is approved on: its own evidence and conflicts, the setups beside it, and a join only where it is an end of that join.
+    // An edit elsewhere in the scene keeps the approval.
+    const joined = !edit?.outgoing || edit.outgoing.shotId === shotId ||
+        edit.partJoins.some((join) => join.outgoing?.shotId === shotId || join.incoming?.shotId === shotId);
+    const scoped = shotId === undefined ? undefined : (() => {
+        const { keys } = moments;
+        const at = members.indexOf(cards[0]), own = keys(cards[0]);
+        const planned = new Set(members.flatMap(card => keys(card)));
+        const shared = scene && { ...scene, exitTransition: joined ? scene.exitTransition : undefined,
+            pictureBeats: scene.pictureBeats?.filter(beat => own.includes(beat.key) || !planned.has(beat.key)) };
+        // An explained conflict may lean on any setup in the scene, so those shots keep comparing all of them.
+        const setups = heldConflicts.length ? currentDirections :
+            [members[at - 1], members[at + 1]].map(card => card?.id && [card.id, currentDirections[card.id]]);
+        return { revision: routingHash([shotId, boardDirection({ FORMAT: board.FORMAT, STRUCTURE: { scenes: shared ? [shared] : [] }, SCENES: cards }),
+                related, spatialEvidence, takeEvidence, closingEvidence, joined ? [joinEvidence, nextEvidence] : [],
+                setups, crossSceneContext ?? null, heldConflicts, sequenceContext]),
+            pictures: joined ? pictures : Object.fromEntries(Object.entries(pictures).filter(([slot]) => !slot.startsWith('next-'))) };
+    })();
+    const current = !!record?.pictures && (record.directionRevision === directionRevision && samePictures(pictures, record.pictures) ||
+        !!shotId && sameEvidence(scoped, record.diagnostics?.scoped?.[shotId]));
     // A matched paid image can still be collected when only new review checks fail.
     const reviewedInputs = !!current && record?.verdict === 'ready' && !coverage.routeProblems?.length &&
         !missingCameraDecisions(coverage, record).length;
@@ -855,8 +909,7 @@ function reviewPacket(episode, board, sceneNo, confineRoot, shotId, context) {
         }
     }
     const status = !record ? 'missing' : stale ? 'stale' : record.verdict;
-    const sequenceContext = (board.STRUCTURE?.sequences ?? []).filter(row => row.scenes?.includes(sceneNo));
-    return { sceneNo, ...(shotId && { shotId }), revision, directionRevision, cycleHash, pictures, status, cameraCoverage: coverage, diagnostics,
+    return { sceneNo, ...(shotId && { shotId }), revision, base, directionRevision, cycleHash, pictures, status, cameraCoverage: coverage, diagnostics, scoped,
         blockedBy: cameraBlockers({ cameraCoverage: coverage, unresolvedConflicts }),
         ...(record && stale ? staleHint(record, diagnostics, pictures) : {}),
         scope: 'Camera plan only. Use composition_check for picture and continuity evidence.',
@@ -867,7 +920,8 @@ function reviewPacket(episode, board, sceneNo, confineRoot, shotId, context) {
         ...(crossSceneContext ? { crossSceneContext } : {}),
         ...(sequenceContext.length ? { sequenceContext } : {}),
         ...(Object.keys(directionChanges).length ? { directionChanges } : {}),
-        sceneEdit: edit, sceneEditFindings: edit ? contract.sceneEditFindings([edit]) : [], scene: { place: scene?.place, event: scene?.event, turn: scene?.turn,
+        ...(sceneActions ? { sceneActions } : {}),
+        sceneEdit: shotId && !joined ? undefined : edit, sceneEditFindings: edit && (!shotId || joined) ? contract.sceneEditFindings([edit]) : [], scene: { place: scene?.place, event: scene?.event, turn: scene?.turn,
             emotion: scene?.videoDirection?.emotion,
             direction: scene?.directionDefaults, exit: scene?.exitTransition, pictures: scene?.pictureBeats,
             parts: scene ? [scene, ...scene.parts ?? []].map(p => ({ from: 'from' in p ? p.from : shots[0].id,
@@ -1018,7 +1072,7 @@ function validateReview(packet, review, isV2, recorded = false) {
     }
 }
 export function recordSceneCameraReview(episode, board, sceneNo, expectedRevision, input, expectedFileHash, shotId) {
-    const review = cameraAssessment.parse(input);
+    const { openShotIds, ...review } = cameraAssessment.parse(input);
     const previous = receiptAt(episode, sceneNo, undefined, shotId);
     const notes = playbackNotes().receipt(join(episode, 'storyboard'), sceneNo);
     const context = cameraContext(episode, board);
@@ -1026,35 +1080,53 @@ export function recordSceneCameraReview(episode, board, sceneNo, expectedRevisio
     const peers = relatedReviews(episode, board, sceneNo, shotId, packet);
     if (packet.revision !== expectedRevision)
         throw new Error('camera_review_stale: prepare the current scene before recording its review');
+    const ownShots = load('../../skills/storyboard/references/shot-video.js').isShotVideo(board);
+    if (openShotIds && (review.verdict !== 'needs_changes' || shotId || !ownShots || openShotIds.some(id => !packet.shots.some(s => s.id === id))))
+        throw new Error('camera_review_open_shots: list shots of the reviewed scene that have to change, with verdict needs_changes on a shot-video board.');
     validateReview(packet, review, load('../../skills/storyboard/references/shot-moments.js').composed(board));
     const sceneObj = board.STRUCTURE?.scenes?.find(s => s.no === sceneNo);
     const sceneCards = (board.SCENES ?? []).filter(s => s.scene === sceneNo);
-    if (review.verdict === 'ready' && previous.record?.verdict === 'needs_changes' &&
-        (previous.record.revision === packet.revision || shotId && previous.record.rejectedShots?.[shotId] === shotEvidence(board, shotId, packet.pictures)))
-        throw new Error('camera_review_unresolved: revise the scene and recheck the outstanding findings');
-    if (review.verdict === 'ready')
-        for (const peer of peers.open) {
-            if (shotId && peer.unchanged)
-                throw Error('camera_review_unresolved: revise the rejected shot ' + shotId + ' before approval.');
-            const original = reviewPacket(episode, board, sceneNo, undefined, peer.shotId, context);
-            if (original.revision === peer.revision)
-                throw Error('camera_review_unresolved: revise the rejected ' + (peer.shotId ?? 'scene') + ' before approving this scope.');
-        }
-    const resolves = review.verdict === 'ready' && previous.record?.verdict === 'needs_changes';
-    if (review.verdict === 'ready' && (resolves || peers.open.length) && !review.corrections)
-        throw new Error('camera_review_resolution_required: describe the correction verified against the previous findings');
+    // A partial objection approves every shot it does not name, under the same terms as ready.
+    const approves = (id) => review.verdict === 'ready' || !!openShotIds && !openShotIds.includes(id);
+    const rejected = previous.record?.verdict === 'needs_changes' ? previous.record : undefined;
+    const named = rejected?.diagnostics?.openShotIds;
+    const resolves = !!rejected && (named ?? packet.shots.map(s => s.id)).some(approves);
     const shotDirections = sceneDirectionSnapshots(sceneObj, sceneCards);
-    const rejectedShots = review.verdict === 'needs_changes' && load('../../skills/storyboard/references/shot-video.js').isShotVideo(board)
-        ? Object.fromEntries(packet.shots.map(({ id }) => [id, shotEvidence(board, id, packet.pictures)])) : undefined;
+    const evidence = (id) => shotId === id ? packet.scoped : reviewPacket(episode, board, sceneNo, undefined, id, context).scoped;
+    // An edit elsewhere in the scene does not answer an objection to a named shot.
+    if (resolves && (unrevised(packet) || shotId && rejected.rejectedShots?.[shotId] === shotEvidence(board, shotId, packet.pictures) ||
+        named?.some(id => approves(id) && sameEvidence(evidence(id), rejected.diagnostics?.scoped?.[id]))))
+        throw new Error('camera_review_unresolved: revise the scene and recheck the outstanding findings' +
+            (openShotIds ? ', or keep each unrevised shot in openShotIds' : ''));
+    const answered = peers.open.filter(peer => approves(peer.shotId));
+    for (const peer of answered) {
+        if (shotId && peer.unchanged)
+            throw Error('camera_review_unresolved: revise the rejected shot ' + shotId + ' before approval.');
+        if (unrevised(reviewPacket(episode, board, sceneNo, undefined, peer.shotId, context)))
+            throw Error('camera_review_unresolved: revise the rejected ' + (peer.shotId ?? 'scene') + ' before approving this scope.');
+    }
+    if ((resolves || answered.length) && !review.corrections)
+        throw new Error('camera_review_resolution_required: describe the correction verified against the previous findings');
+    const rejectedShots = review.verdict === 'needs_changes' && ownShots
+        ? Object.fromEntries(packet.shots.filter(({ id }) => openShotIds?.includes(id) ?? true).map(({ id }) => [id, shotEvidence(board, id, packet.pictures)])) : undefined;
     const approvedBaseline = review.verdict === 'ready'
         ? shotDirections
         : previous.record?.approvedBaseline ?? (previous.record?.verdict === 'ready' ? previous.record.shotDirections : undefined);
-    const record = receiptSchema.parse({
+    const receipt = (scoped, approvedBaseline) => receiptSchema.parse({
         version: 1, sceneNo, revision: packet.revision, directionRevision: packet.directionRevision, pictures: packet.pictures,
-        diagnostics: packet.diagnostics, shotDirections, ...(rejectedShots ? { rejectedShots } : {}), ...(approvedBaseline ? { approvedBaseline } : {}),
+        diagnostics: { ...packet.diagnostics, ...(ownShots ? { base: packet.base, scoped } : {}), ...(openShotIds ? { openShotIds } : {}) }, shotDirections, ...(rejectedShots ? { rejectedShots } : {}), ...(approvedBaseline ? { approvedBaseline } : {}),
         reviewedAt: new Date(Math.max(Date.now(), (Date.parse(peers.latest) || 0) + 1)).toISOString(), ...review,
-        ...(resolves ? { correctedRevision: previous.record.revision } : {}),
+        ...(rejected && review.verdict === 'ready' ? { correctedRevision: rejected.revision } : {}),
     });
+    // Each remaining shot of a scene reading passes the same check its gate will run. One that does not stays with the scene decision.
+    const approved = !ownShots ? [] : shotId ? [[shotId, packet.scoped]] : review.verdict === 'needs_changes' && !openShotIds ? [] :
+        packet.shots.filter(({ id }) => /^s[0-9]{4,}$/.test(id) && !openShotIds?.includes(id)).flatMap(({ id }) => {
+            const { scoped } = reviewPacket(episode, board, sceneNo, undefined, id, context);
+            const credit = sceneCredit(receipt({ [id]: scoped }, approvedBaseline), id);
+            return credit && reviewPacket(episode, board, sceneNo, undefined, id, context, credit).status === 'ready' ? [[id, scoped]] : [];
+        });
+    const record = receipt(Object.fromEntries([...approved, ...(openShotIds ?? []).map(id => [id, evidence(id)])]), openShotIds && approved.length
+        ? { ...approvedBaseline, ...Object.fromEntries(approved.map(([id]) => [id, shotDirections[id]])) } : approvedBaseline);
     const directory = join(episode, 'storyboard'), file = join(directory, 'scenes.js');
     const observed = Object.fromEntries(Object.values(packet.pictures).map(p => [resolve(directory, p.path), p.sha256]));
     mkdirSync(dirname(previous.file), { recursive: true });
@@ -1115,7 +1187,15 @@ export function cameraStatusSummary(check, episode, sceneNo, shotIds, shotId) {
             return [];
         return [{ shotId: id, ...own }];
     });
-    return { ...summary, ...(shotId ? { shotId } : {}), ...(shotOverrides.length ? { shotOverrides } : {}) };
+    const recheckShotIds = shotId ? undefined : recheckShots(check, sceneNo, shotIds, summary.status);
+    return { ...summary, ...(shotId ? { shotId } : {}), ...(recheckShotIds ? { recheckShotIds } : {}), ...(shotOverrides.length ? { shotOverrides } : {}) };
+}
+/** The shots still to be read when others in the scene hold their own approval. Empty: nothing is left to read. Undefined: read the scene. */
+export function recheckShots(check, sceneNo, shotIds, status) {
+    if (status === 'ready' || shotIds.some(id => !id || !/^s[0-9]{4,}$/.test(id)))
+        return undefined;
+    const open = shotIds.filter(id => check(sceneNo, id).status !== 'ready');
+    return open.length < shotIds.length ? open : undefined;
 }
 export function evaluateSceneCameraReadiness(episode, board, sceneNo, confineRoot, shotId) {
     return cameraReadiness(episode, board, sceneNo, confineRoot, shotId);
@@ -1130,9 +1210,26 @@ function cameraReadiness(episode, board, sceneNo, confineRoot, shotId, shared) {
         const scoped = (row) => ({ ...row, evidenceFiles: { ...row.evidenceFiles, ...evidence },
             ...(candidate && !scope && row.blockedBy.length ? { blockedBy: reviewPacket(episode, board, sceneNo, confineRoot, candidate, context()).blockedBy } : {}) });
         const key = before.file + ':' + before.hash + (shotId ? '' : ':scene');
+        const credited = (status) => {
+            const credit = status === 'ready' || scope ? undefined : sceneCredit(before.record, candidate);
+            const packet = credit && reviewPacket(episode, board, sceneNo, confineRoot, candidate, context(), credit);
+            return packet?.status === 'ready' ? { credit: credit, packet } : undefined;
+        };
+        const settled = (row) => {
+            const held = credited(row.status);
+            if (!held)
+                return scoped(row);
+            const { status, revision, blockedBy } = held.packet;
+            const files = { ...row.evidenceFiles, ...evidence };
+            for (const pic of Object.values(before.record?.pictures ?? {}))
+                delete files[resolve(episode, 'storyboard', pic.path)];
+            for (const pic of Object.values(held.credit.diagnostics.scoped[candidate].pictures))
+                files[resolve(episode, 'storyboard', pic.path)] = pic.sha256;
+            return { sceneNo, status: status, revision, blockedBy, evidenceFiles: files };
+        };
         const cached = shared?.memo.get(key);
         if (cached)
-            return scoped(cached);
+            return settled(cached);
         const packet = reviewPacket(episode, board, sceneNo, confineRoot, scope, context());
         const notes = playbackNotes().receipt(join(episode, 'storyboard'), sceneNo);
         evidenceFiles[join(episode, 'storyboard', 'story-cycles.json')] = packet.cycleHash;
@@ -1160,7 +1257,7 @@ function cameraReadiness(episode, board, sceneNo, confineRoot, shotId, shared) {
             ...(changedShotIds ? { changedShotIds, sharedChanged } : {}), ...(changeScope ? { changeScope } : {}), evidenceFiles };
         // The chosen scene receipt may be shared. Every shot still guards its own override.
         shared?.memo.set(key, result);
-        return scoped(result);
+        return settled(result);
     }
     catch (error) {
         evidenceFiles[receiptFile(episode, sceneNo)] = null;
@@ -1172,8 +1269,15 @@ function cameraReadiness(episode, board, sceneNo, confineRoot, shotId, shared) {
 export function requireSceneCameraReviews(episode, board, sceneNumbers, guards, collectingMatchedImage = false, shotId) {
     let context;
     for (const sceneNo of new Set(sceneNumbers)) {
-        const { before, evidence, scope } = selectedReview(episode, board, sceneNo, undefined, shotId);
-        const packet = reviewPacket(episode, board, sceneNo, undefined, scope, context ??= cameraContext(episode, board));
+        const { before, evidence, candidate, scope } = selectedReview(episode, board, sceneNo, undefined, shotId);
+        let packet = reviewPacket(episode, board, sceneNo, undefined, scope, context ??= cameraContext(episode, board));
+        let pictures = before.record?.pictures;
+        const credit = packet.status === 'ready' || scope ? undefined : sceneCredit(before.record, candidate);
+        const own = credit && reviewPacket(episode, board, sceneNo, undefined, candidate, context, credit);
+        if (own && (own.status === 'ready' || collectingMatchedImage && own.reviewedInputs && !packet.reviewedInputs)) {
+            packet = own;
+            pictures = credit.diagnostics.scoped[candidate].pictures;
+        }
         const notes = playbackNotes().receipt(join(episode, 'storyboard'), sceneNo);
         const { status, cycleHash, reviewedInputs } = packet;
         if (!shotId && before.record?.verdict === 'ready') {
@@ -1189,7 +1293,7 @@ export function requireSceneCameraReviews(episode, board, sceneNumbers, guards, 
             guards[join(episode, 'storyboard', 'story-cycles.json')] = cycleHash;
             Object.assign(guards, evidence);
             guards[notes.file] = notes.hash;
-            for (const picture of Object.values(before.record?.pictures ?? {}))
+            for (const picture of Object.values(pictures ?? {}))
                 guards[resolve(episode, 'storyboard', picture.path)] = picture.sha256;
         }
     }
