@@ -78,6 +78,7 @@ Run Stage 0 **once** in the coordinator before filling `storyStages` or drafting
 ## Stage 1 — Pre-synopsis integration brief (after opt-in, before `storyStages`)
 
 1. **Confirm product scope.** Default to one hero item per episode so attention stays focused; allow coordinated multi-item sets (such as a full outfit) or non-affiliate brand PPLs without marketplace URLs when the brief calls for them. Keep unverified listing attributes explicitly marked `unverified`.
+   For TikTok Shop affiliate links, follow [offer and soundtrack planning](../publish/references/tiktok-shop-affiliate.md#before-production) before fixing the wardrobe or props. Record the target market, offer and intended linking step in the existing commerce record. Skip listing checks for unlinked serial appearances.
 2. **Choose the narrative mode:**
    - For **narrative entertainment**, select one primary type from `T1`–`T7` in [product integration](references/product-integration.md#the-eight-integration-types):
      - **T1 Memory-Token & Secret-Sacrifice Gift** — item proves unspoken care or memory at the emotional turn.
