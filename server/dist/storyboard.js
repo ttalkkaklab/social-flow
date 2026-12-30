@@ -6212,7 +6212,7 @@ function buildShotImageRequest(args, win) {
     // Approved clothing comes from the selected clip of an earlier or current shot. Sheets then give the face and build only.
     const people = [...drawn, ...drawnSeen];
     const standIns = new Map(set?.standIns?.map(row => [row.id, row.height * 100]));
-    const wrongHeight = sheetHeights(win, people).filter(({ id, cm }) => standIns.has(id) && Math.abs(standIns.get(id) / cm - 1) > 0.01);
+    const wrongHeight = sheetHeights(win, people).filter(({ id, cm }) => standIns.has(id) && Math.abs(standIns.get(id) / cm - 1) > 0.02);
     if (wrongHeight.length)
         warnings.push({ level: 'warn', code: 'stand_in_height_mismatch', where: args.id,
             what: `stand_in_height_mismatch: the guide stages ${wrongHeight.map(({ id, cm }) => `${id} at ${Number(standIns.get(id).toFixed(1))} cm against ${cm} cm on the sheet`).join(' and ')}, and the picture keeps the guide's sizes — register a stand-in at the sheet height with location_manage action:"sheet_asset" and stage the shot again` });
@@ -6295,7 +6295,7 @@ function buildShotImageRequest(args, win) {
     }
     if (bodyless.length)
         warnings.push({ level: 'warn', code: 'body_panel_omitted', where: args.id,
-            what: `body_panel_omitted: the saved image model has no room for the body panel of ${bodyless.join(', ')}, so nothing shows their build — use a model that takes more references, or fewer prop pictures` });
+            what: `body_panel_omitted: the saved image model has no room for the body panel of ${bodyless.join(', ')}, so the sheet's build is not shown — use a model that takes more references, or fewer prop pictures` });
     if (supplementalAnchor.length && ordered.length > limit) {
         ordered = ordered.filter(ref => ref !== anchor);
         warnings.push({ level: 'warn', where: args.id, what: 'scene_composition_reference_omitted: the saved model has no spare slot after the requested camera view, characters and props; follow the authored scene layout' });

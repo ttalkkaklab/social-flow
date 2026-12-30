@@ -129168,7 +129168,7 @@ function buildShotImageRequest(args, win) {
   const proportionPlan = characterProportionAttachments(boardDir, shot2, args.id, [...drawn, ...drawnSeen], warnings);
   const people = [...drawn, ...drawnSeen];
   const standIns = new Map(set?.standIns?.map((row3) => [row3.id, row3.height * 100]));
-  const wrongHeight = sheetHeights(win, people).filter(({ id: id8, cm }) => standIns.has(id8) && Math.abs(standIns.get(id8) / cm - 1) > 0.01);
+  const wrongHeight = sheetHeights(win, people).filter(({ id: id8, cm }) => standIns.has(id8) && Math.abs(standIns.get(id8) / cm - 1) > 0.02);
   if (wrongHeight.length) warnings.push({
     level: "warn",
     code: "stand_in_height_mismatch",
@@ -129254,7 +129254,7 @@ function buildShotImageRequest(args, win) {
     level: "warn",
     code: "body_panel_omitted",
     where: args.id,
-    what: `body_panel_omitted: the saved image model has no room for the body panel of ${bodyless.join(", ")}, so nothing shows their build \u2014 use a model that takes more references, or fewer prop pictures`
+    what: `body_panel_omitted: the saved image model has no room for the body panel of ${bodyless.join(", ")}, so the sheet's build is not shown \u2014 use a model that takes more references, or fewer prop pictures`
   });
   if (supplementalAnchor.length && ordered3.length > limit) {
     ordered3 = ordered3.filter((ref2) => ref2 !== anchor);

@@ -170,12 +170,13 @@ inspect the actual delivery crop before using that image as a video input.
 
 One character's inputs are its face, headless front and headless back panels; two or more
 characters take each face, then each front. When the saved model has no room, a group gives
-up front panels from the last person and reports `body_panel_omitted`: nothing then shows that
-person's build, so choose a model that takes more references or send fewer props.
-`stand_in_height_mismatch` means the guide itself stages someone at another height than the
-sheet. Register the stand-in at the sheet height and stage the shot again before drawing.
+up front panels from the last person and reports `body_panel_omitted`. The sheet's build is then
+missing for that person, so choose a model that takes more references or send fewer props.
+`stand_in_height_mismatch` means the guide itself stages someone over two percent off the sheet
+height. Register the stand-in at the sheet height and stage the shot again before drawing.
 `proportion_baseline_missing` names people without an approved picture of head and body
-together; ask the user to approve one, never register it yourself. When a character has registered an approved
+together. Raise it with the user once per episode, not on every shot, and register only what
+they approve. When a character has registered an approved
 face-and-body proportion baseline (`proportion-references.json`), `shot_image` also
 attaches the framing-matched approved baseline reference and includes its measured ratios.
 Otherwise the tool adds each character's head count from the sheet (`physical.proportions`, e.g. "7.5

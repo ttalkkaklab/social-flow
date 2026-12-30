@@ -3087,7 +3087,7 @@ describe('images and the video prompt follow the icon attributes', () => {
     // The hidden key stays out. The visible props keep their references, even without an English description.
     const first = shotImageRequest({ path: dir, id: 's0001', frame: 'start', prompt: 'p', location: 'room' });
     assert.deepEqual(first.refs.filter((r) => r.role === 'prop').map((r) => [r.id, r.path]), [['s0001-prop-note', 'places/key.png'], ['s0001-prop-cup', 'places/key.png']]);
-    assert.deepEqual(first.warnings.map((w) => w.what.split(' ').slice(0, 3).join(' ')).filter((w) => /prop/.test(w)), ["the note prop's"]);   // the hidden key is not drawn, so its missing look-up is not this frame's
+    assert.deepEqual(first.warnings.map((w) => w.what.split(' ').slice(0, 3).join(' ')).filter((w) => /prop\b/.test(w)), ["the note prop's"]);   // the hidden key is not drawn, so its missing look-up is not this frame's
     // The opening holds the intact watch of the current version; the closing, after the drop, the cracked one.
     const start = make(dir, 's0002', 'start', { location: 'room' });
     const prop = (request) => request.refs.find((r) => r.role === 'prop');
