@@ -882,3 +882,18 @@ test('virtualized offscreen gallery tiles resolve via previewAliases and verify 
     Object.defineProperty(globalThis,'document',{configurable:true,value:prevDoc});
   }
 });
+
+test('originalDownloadTarget matches both v2.3+ @ref and legacy ref=/loc= snapshot lines strictly',async()=>{
+  const {originalDownloadTarget}=await import('../../skills/generate-cut-videos/references/flow-live.mjs');
+  const v23=[
+    '    @100 role:menuitem[name="270p 애니메이션 GIF"] [collapsed]',
+    '    @101 role:menuitem[name="720p 원본 크기"] [collapsed]',
+    '    @102 role:menuitem[name="1080p 업스케일링됨"] [collapsed]',
+    '    @103 role:menuitem[name="4K 업스케일 · 50크레딧"] [collapsed]',
+  ].join('\n');
+  assert.equal(originalDownloadTarget(v23,'720p'),'@101');
+  assert.equal(originalDownloadTarget(v23,'360p'),null);
+  const legacy='  menuitem ref=54 loc=role:menuitem[name="720p 원본 크기"]\n  menuitem ref=55 loc=role:menuitem[name="1080p 업스케일링됨"]';
+  assert.equal(originalDownloadTarget(legacy,'720p'),'@54');
+  assert.equal(originalDownloadTarget(v23+'\n    @199 role:menuitem[name="720p 원본 크기"]','720p'),null);
+});
