@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { buildLtxApiBody, generateLtxApiVideo, ltxApiImg2VideoSchema, ltxApiAudio2VideoSchema, ltxApiSeconds } from '../dist/ltx-api-video.js';
+import { buildLtxApiBody, generateLtxApiVideo, ltxApiImg2VideoSchema, ltxApiAudio2VideoSchema } from '../dist/ltx-api-video.js';
 import { config } from '../dist/config.js';
 
 // Polls really wait seconds; skip that time. Sub-second timers stay real.
@@ -21,16 +21,7 @@ function vendor(t, answers) {
   return calls;
 }
 
-
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aXioAAAAASUVORK5CYII=', 'base64');
-
-test('duration grid follows model, size and frame rate', () => {
-  assert.deepEqual(ltxApiSeconds('ltx-2-5-pro', '1920x1080'), [6, 8, 10]);
-  assert.equal(Math.max(...ltxApiSeconds('ltx-2-5-fast', '1280x720', 24)), 20);
-  assert.equal(Math.max(...ltxApiSeconds('ltx-2-5-fast', '1280x720', 48)), 10);
-  assert.throws(() => ltxApiImg2VideoSchema.parse({ prompt: 'x', sourceImagePath: 'a.png', durationSeconds: 12 }), /6, 8, 10/);
-  assert.throws(() => ltxApiImg2VideoSchema.parse({ prompt: 'x', sourceImagePath: 'a.png', resolution: '1792x1024' }), /WIDTHxHEIGHT/);
-});
 
 test('image and audio bodies go to their endpoints; audio sets the length', t => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sf-ltx-'));

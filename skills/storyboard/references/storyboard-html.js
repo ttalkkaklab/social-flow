@@ -52,15 +52,24 @@ function locationSheets(win, dir) {
   return (win.SB_DOC?.locations || []).filter(e => typeof e?.manifest === 'string' && /^[^/\\:]/.test(e.manifest) && fs.existsSync(path.resolve(dir, e.manifest)))
     .map(e => {
       const v = { ...L.sheetView(path.resolve(dir, e.manifest)), id: e.id, shotId: 'sheet-' + e.id };
-      return v.error ? v : { ...v, glb: relative(v.glb), frames: Object.fromEntries(Object.entries(v.frames).map(([k, f]) => [k, { ...f, path: relative(f.path) }])) };
+      return v.error ? v : { ...v, glb: relative(v.glb), blend: v.blend ? relative(v.blend) : null, frames: Object.fromEntries(Object.entries(v.frames).map(([k, f]) => [k, { ...f, path: relative(f.path) }])) };
     });
 }
 
-function storyboardHtml(directory, check = false) {
+// Authoring can queue a first review alongside the library pages, without rendering media.
+function storyboardFiles(directory, check = true, initialDoc) {
   const dir = path.resolve(directory);
   const target = path.join(dir, 'storyboard.html');
   const current = fs.existsSync(target) ? fs.readFileSync(target, 'utf8') : null;
-  const {html, helpers} = reviewShell(current);
+  const {html: template, helpers} = reviewShell(current);
+  let html = template;
+  if (current === null && initialDoc) {
+    // A new board opens directly from its card. Keep the two editable fields on later saves.
+    const title = initialDoc.displayTitle.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const doc = JSON.stringify({ ...initialDoc, speechPlanVersion: 1, performanceTimingVersion: 1 }, null, 2).replace(/</g, '\\u003c');
+    html = replaceEditable(html, TITLE, '<title>', '<title>' + title + '</title>');
+    html = replaceEditable(html, /^window\.SB_DOC = \{[^]*?^\};/gm, 'initial SB_DOC assignment', 'window.SB_DOC = ' + doc + ';');
+  }
   const available = ['storyboard.md', 'script.md', 'research.md', 'scenes.js'].filter(name => fs.existsSync(path.join(dir, name)));
   const win = fs.existsSync(path.join(dir, 'scenes.js')) ? require('../../autoproduce/references/cost-preview.js').readScenes(path.join(dir, 'scenes.js')) : null;
   let openingReview = {status: 'not_reviewed'};
@@ -79,7 +88,7 @@ function storyboardHtml(directory, check = false) {
   // file:// pages cannot fetch a GLB, so the data file carries each set's bytes, keyed by the path an entry names.
   const glbs = {};
   for (const v of locationData) if (v.glb && !glbs[v.glb]) glbs[v.glb] = fs.readFileSync(path.resolve(dir, v.glb)).toString('base64');
-  const locationLinks=Object.fromEntries((win?.SB_DOC?.locations||[]).map(e=>[e.id,'../../../assets/locations/details/'+require('./location-assets.js').detailFilename(path.basename(path.dirname(dir)),e.id)]));
+  const locationLinks=Object.fromEntries((win?.SB_DOC?.locations||[]).map(e=>[e.id,'../../../assets/locations/details/'+require('./location-assets.js').detailFilename(e.siteKey?'':path.basename(path.dirname(dir)),e.id)]));
   const portraits = {};
   const typeLabels = Object.fromEntries(require('../../_shared/video-types.json').types.map(type => [type.id, type.label]));
   const hookLabels = Object.fromEntries(require('./opening-hook-types.json').map(({id, en, ko}) => [id, {en, ko}]));
@@ -110,6 +119,7 @@ function storyboardHtml(directory, check = false) {
     saved,board:win?.SCENES?.length ? win : undefined,
   });
   const directed = !!win?.SCENES?.length;
+  Object.assign(authoring,require('../../_shared/episode-authoring/return-viewing.js').episode(dir,directed ? win : undefined,{publicView:true}));
   const reading = directed ? saved?.storyboardRead : saved?.storyRead;
   const revision = directed ? authoring.validatedRevisions.storyboard : authoring.validatedRevisions.story;
   const scenario = path.join(dir,'scenario.md');
@@ -159,17 +169,30 @@ function storyboardHtml(directory, check = false) {
   }
   const files = [['audience-review-data.js', previews.content], ...videoReview.exportFiles(dir, production), ['film-techniques.json', JSON.stringify({version:catalogue.VERSION, entries:catalogue.entries}, null, 2) + '\n'], ['location-review-data.js', 'window.LOCATION_REVIEW = ' + JSON.stringify(locationData).replace(/</g, '\\u003c') + ';\nwindow.LOCATION_GLB = ' + JSON.stringify(glbs) + ';\n'], ['storyboard.html', html], ['review-files.js', reviewData], ...helpers,
     ...ASSETS.map(name => [name, fs.readFileSync(path.join(REVIEW_ASSETS, name))])];
+  return { files, previewChanges: previews.changed };
+}
+
+function storyboardHtml(directory, check = false) {
+  const dir = path.resolve(directory);
+  const { files, previewChanges } = storyboardFiles(dir, check);
   const changed = files.filter(([name, content]) => {
     const file = path.join(dir, name);
     return !fs.existsSync(file) || !fs.readFileSync(file).equals(Buffer.from(content));
   });
-  if (check) return [...previews.changed, ...changed.map(([name]) => name)];
+  if (check) return [...previewChanges, ...changed.map(([name]) => name)];
   fs.mkdirSync(dir, { recursive: true });
   for (const [name, content] of changed) {
-    fs.mkdirSync(path.dirname(path.join(dir, name)), { recursive: true });
-    fs.writeFileSync(path.join(dir, name), content);
+    const dest = path.join(dir, name);
+    fs.mkdirSync(path.dirname(dest), { recursive: true });
+    const tmp = dest + '.' + process.pid + '.' + Math.random().toString(16).slice(2, 10) + '.tmp';
+    try {
+      fs.writeFileSync(tmp, content);
+      fs.renameSync(tmp, dest);
+    } finally {
+      if (fs.existsSync(tmp)) fs.rmSync(tmp, { force: true });
+    }
   }
-  return [...previews.changed, ...changed.map(([name]) => name)];
+  return [...previewChanges, ...changed.map(([name]) => name)];
 }
 
 if (require.main === module) {
@@ -188,8 +211,13 @@ if (require.main === module) {
     if (path.basename(directory) === 'storyboard' && path.basename(path.dirname(path.dirname(directory))) === 'episodes') {
       const { exportChannel } = require('../../channel/references/review-library.js');
       const onlyBoard = args.includes('--episode-only') ? path.basename(path.dirname(directory)) : undefined;
-      const result = exportChannel(path.resolve(directory, '../../..'), { check, onlyBoard });
+      const channel = path.resolve(directory, '../../..');
+      const result = exportChannel(channel, { check, onlyBoard });
       console.log(`Library: ${result.characters} characters, ${result.episodes} episodes, ${result.changed.length} changed files`);
+      if (check && result.changed.length) {
+        const files = result.changed.map(file => path.relative(channel, file));
+        console.error('FAIL — refresh library files ' + files.join(', '));
+      }
       for (const warning of result.structuralWarnings) console.warn('Library structure: ' + warning);
       for (const warning of result.contentWarnings) console.warn('Content readiness [' + warning.domain + ']: ' + warning.message);
       if (result.contentWarnings.length) console.warn('Design check does not certify content readiness; identity/voice/image findings guide the next review without blocking authoring.');
@@ -202,4 +230,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { storyboardHtml, refreshHtml, reviewShell };
+module.exports = { storyboardHtml, storyboardFiles, refreshHtml, reviewShell };

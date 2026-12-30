@@ -11,7 +11,8 @@ from bpy_extras.object_utils import world_to_camera_view
 args = sys.argv[sys.argv.index('--') + 1:]
 job = json.load(open(args[0], encoding='utf-8'))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from sheet_staging import SheetStage, package, sample, camera_sample
+from walk_camera import walk_camera
+from sheet_staging import CameraCheck, SheetStage, package, sample, camera_sample
 m = job.get('manifest')
 out = job['output']
 os.makedirs(out, exist_ok=True)
@@ -33,8 +34,9 @@ def aim(obj, target):
     obj.rotation_euler = (Vector(target)-obj.location).to_track_quat('-Z', 'Y').to_euler()
 
 
-def camera(spec):
-    cam = bpy.data.objects.get('location-camera')
+def camera(spec, cam=None):
+    if cam is None:
+        cam = bpy.data.objects.get('location-camera')
     if cam is None:
         cam = bpy.data.objects.new('location-camera', bpy.data.cameras.new('location-camera'))
         bpy.context.collection.objects.link(cam)
@@ -59,10 +61,16 @@ def apply_state(state_id):
     for base in m['objects']:
         spec = {**base, **state.get('objects', {}).get(base['id'], {})}
         ob = bpy.data.objects[base['id']]
+        if m.get('site'):
+            from whole_set import pose
+            pose(ob, base, state)
+            continue
         ob.location = spec['position']
         ob.rotation_euler = [math.radians(x) for x in
                              spec.get('rotation', [0, 0, 0])]
         ob.hide_render = not spec.get('visible', True)
+    if m.get('site'):
+        return
     for name, energy in [('key', 1100), ('fill', 550)]:
         bpy.data.lights[name].energy = energy * state['light']
     background = bpy.context.scene.world.node_tree.nodes['Background']
@@ -170,6 +178,129 @@ def linear_keys():
                 key.interpolation = 'LINEAR'
 
 
+def repair_camera(stage, actors, keys, guide_frames, inspect, solids):
+    """Try a shared focal multiplier, then a small number of fixed-station reframings."""
+    diagnostic = job.get('diagnostic')
+    if not diagnostic or diagnostic.get('derived') or stage.check.invalid_geometry:
+        return
+    scene = bpy.context.scene
+    original, frame, failures = scene.camera, scene.frame_current, stage.check
+    portrait = getattr(stage, 'portrait_fit', None)
+    # Never edit the animated camera or its lens curves during a trial.
+    cam = original.copy()
+    cam.data = original.data.copy()
+    cam.animation_data_clear()
+    cam.data.animation_data_clear()
+    scene.collection.objects.link(cam)
+    scene.camera = cam
+    stage.portrait_fit = None
+    style = job['staging'].get('cameraInterpolation')
+    policy = job.get('portraitFit')
+    opening = diagnostic.get('opening')
+
+    def shifted(key, dx, dy):
+        if not dx and not dy:
+            return key
+        eye = Vector(key['position'])
+        aim = Vector(key['target']) - eye
+        basis = aim.to_track_quat('-Z', 'Y')
+        # Offsets in fractions of the frame width at the fixation distance.
+        shift = basis @ Vector((dx, dy, 0)) * (36 / key['lensMm'])
+        target = eye + (aim.normalized() + shift).normalized() * aim.length
+        return dict(key, target=list(target))
+
+    def place(number, route, clearance=False):
+        t = (number-1) / (scene.frame_end-1)
+        pose = camera_sample(route, t, style)
+        eye = Vector(pose['position'])
+        aim = Vector(pose['target']) - eye
+        if aim.length < 1e-5:
+            return False
+        if clearance and solids:
+            from whole_set import clear_segment
+            try:
+                # The station path has already cleared every segment. Check the
+                # short sight segment that can change with the new aim.
+                clear_segment(solids, eye, eye+aim.normalized()*min(.06, aim.length*.5), 'blocked camera')
+            except ValueError:
+                return False
+        camera({**job['camera'], **pose}, cam)
+        bpy.context.view_layer.update()
+        return True
+
+    def measure(route):
+        check = stage.check = CameraCheck()
+        check.bound('lens', max(10/k['lensMm'] for k in route), min(300/k['lensMm'] for k in route))
+        for number in sorted(guide_frames):
+            scene.frame_set(number)
+            stage.select_pose((number-1) / (scene.frame_end-1))
+            if not place(number, route):
+                return None
+            if number == 1 and opening:
+                ref = opening['reference']
+                depth = (Vector(ref['target'])-Vector(ref['position'])).length
+                for i, point in enumerate(opening['points']):
+                    v = world_to_camera_view(scene, cam, Vector(point))
+                    if v.z <= .01:
+                        return None
+                    if i == 0:
+                        unit = ref['lensMm'] * v.z / (depth * cam.data.lens)
+                        check.bound('opening magnification', .5*unit, 2*unit)
+                    check.bound('opening footprint', high=opening['limit']/max(1e-12, abs(2*v.x-1), abs(2*v.y-1)))
+            inspect(number, False)
+        return check
+
+    try:
+        # Each trial starts from the authored marks and nominal lens. Most
+        # candidates can be ruled out from the guides without a mesh sweep.
+        sweeps = 0
+        offsets = [(0, 0)] + [(d, 0) for d in (-.025,.025,-.08,.08,-.16,.16)] + [(0, d) for d in (-.08,.08,-.16,.16)]
+        for dx, dy in offsets:
+            route = [shifted(k, dx, dy) for k in keys]
+            check = measure(route)
+            if not check:
+                continue
+            if policy:
+                if not dx and not dy:
+                    ceiling = stage.portrait_limit
+                elif check.low <= check.high and sweeps < 2:
+                    sweeps += 1
+                    ceiling = stage.fit_portrait(actors, policy, lambda n: place(n, route))
+                else:
+                    continue
+                check.bound('portrait margin', high=ceiling)
+            if check.low > check.high:
+                if not dx and not dy:
+                    failures.fail('scale_conflict', f'No shared lens scale at this aim. {check.lower} needs ≥{check.low:.8g}, '
+                                  f'{check.upper} allows ≤{check.high:.8g}.')
+                continue
+            pad = min(.02, (check.high-check.low)/2)
+            scale = max(check.low+pad, min(1., check.high-pad))
+            candidate = [dict(k, lensMm=k['lensMm']*scale) for k in route]
+            verified = measure(candidate)
+            if not verified or verified.issues or not verified.low <= 1 <= verified.high:
+                continue
+            # Demand a fit with no further lens change. The replacement must
+            # stand on its own, even if the failed shot was auto-widened.
+            if policy:
+                if stage.fit_portrait(actors, policy, lambda n: place(n, candidate, True)) < 1:
+                    continue
+            else:
+                for n in range(1, scene.frame_end+1):
+                    scene.frame_set(n)
+                    if not place(n, candidate, True):
+                        break
+                else:
+                    return dict(scale=scale, targets=[k['target'] for k in candidate])
+                continue
+            return dict(scale=scale, targets=[k['target'] for k in candidate])
+    finally:
+        scene.camera, stage.check, stage.portrait_fit = original, failures, portrait
+        bpy.data.objects.remove(cam, do_unlink=True)
+        scene.frame_set(frame)
+        stage.select_pose((frame-1) / (scene.frame_end-1))
+
+
 def render_previz(actors, stage):
     """Render the same set, camera and blocking used by the still references."""
     scene = bpy.context.scene
@@ -209,7 +340,8 @@ def render_previz(actors, stage):
         return math.ceil(at * (scene.frame_end - 1) - 1e-7)
 
     for keys in ([staging.get('camera', [])] + [a.get(k, []) for a in staging.get('actors', []) for k in ('via', 'poses')] + [p['keys'] for p in staging.get('props', [])]
-                 + [h['keys'] for a in staging.get('actors', []) for h in a.get('hands', [])]):
+                 + [h['keys'] for a in staging.get('actors', []) for h in a.get('hands', [])]
+                 + [b['keys'] for a in staging.get('actors', []) for b in a.get('boneKeys', [])]):
         frames = [1 + at_frame(k['at']) for k in keys]
         if len(frames) != len(set(frames)):
             raise ValueError('Two staging keys fall on one preview frame; separate their beats or increase preview time')
@@ -225,6 +357,7 @@ def render_previz(actors, stage):
     for mark in job.get('guideSubjects', []):
         number = 1 + at_frame(mark['at'])
         focuses = guides_at.setdefault(number, [])
+        start = len(focuses)
         # A visible face or hand establishes the actor in a detail shot.
         detailed = {detail['actor'] for detail in [*mark.get('regions', []), *mark.get('hands', [])]}
         focuses.extend({'id': name} for name in mark['ids'] if name not in detailed)
@@ -236,15 +369,24 @@ def render_previz(actors, stage):
             crop = mark['framing']
             focuses.append({'id': crop['subjectId'], 'crop': crop, 'bodySpan': crop['bodySpan'],
                             'fullBody': crop['size'] in ('fs','ls','ws','els')})
-    def inspect_frame(frame):
+        for focus in focuses[start:]:
+            focus['guideFrame'] = mark.get('guideFrame')
+
+    def inspect_frame(frame, observe=True):
         if frame == 1:
             for focus in job.get('openingSubjects', []):
                 stage.check_subject(focus, actors, job, 'opening')
         for focus in guides_at.get(frame, []):
             stage.check_subject(focus, actors, job, 'guide frame '+str(frame))
-        if frame in marks:
+        if observe and frame in marks:
             stage.observe(actors, frame, [i for i, at in waypoints.items() if at == frame])
 
+    previous, solids = None, []
+    if m.get('site'):
+        from whole_set import clear_segment, check_props
+        scene.frame_set(1)
+        solids = [ob for ob in scene.objects if ob.get('role') in ('wall', 'door', 'roof', 'floor')]
+        check_props(solids, staging)
     # Sample the target point each frame so gaze and camera aiming share the path.
     for frame in range(1, scene.frame_end + 1):
         scene.frame_set(frame)
@@ -256,6 +398,13 @@ def render_previz(actors, stage):
             c.update(camera_sample(camera_keys, t, staging.get('cameraInterpolation')))
             if (Vector(c['position'])-Vector(c['target'])).length < 1e-5:
                 raise ValueError('Camera passes through its aim point at frame ' + str(frame))
+        if m.get('site'):
+            eye = Vector(c['position'])
+            if previous is not None:
+                clear_segment(solids, previous, eye, 'camera crosses architecture')
+            sight = Vector(c['target']) - eye
+            clear_segment(solids, eye, eye+sight.normalized()*min(.06,sight.length*.5), 'blocked camera')
+            previous = eye
         cam = camera(c)
         for data_path in ['location', 'rotation_euler']:
             cam.keyframe_insert(data_path=data_path, frame=frame)
@@ -291,10 +440,16 @@ def render_previz(actors, stage):
                 scene.frame_set(frame)
                 stage.select_pose((frame-1) / max(1, scene.frame_end-1))
                 inspect_frame(frame)
-        stage.report(out)
+        if stage.check.issues:
+            proposal = repair_camera(stage, actors, camera_keys, {1, *guides_at}, inspect_frame, solids)
+            stage.check.refuse(job, proposal)
+        if not job.get('videoOnly'):
+            stage.report(out)
     scene['locationFingerprint'] = job['fingerprint']
     scene.frame_set(1)
-    bpy.ops.wm.save_as_mainfile(filepath=os.path.join(out, 'previz.blend'))
+    walk_camera()
+    if not job.get('videoOnly'):
+        bpy.ops.wm.save_as_mainfile(filepath=os.path.join(out, 'previz.blend'))
     ims = scene.render.image_settings
     # Only explicit requests for local playback enable a movie.
     if job.get('clip', False):
@@ -313,15 +468,16 @@ def render_previz(actors, stage):
         if len(videos) != 1:
             raise RuntimeError('Expected one complete location previz video')
         os.replace(os.path.join(out, videos[0]), os.path.join(out, 'previz.mp4'))
-    if hasattr(ims, 'media_type'):
-        ims.media_type = 'IMAGE'
-    ims.file_format = 'PNG'
-    ims.color_mode = 'RGB'
-    guides = [('guide-' + str(i), at) for i, at in waypoints.items()]
-    for name, frame in [('start', 1), ('middle', (scene.frame_end+1)//2), ('end', scene.frame_end), *guides]:
-        scene.frame_set(frame)
-        scene.render.filepath = os.path.join(out, name + '.png')
-        bpy.ops.render.render(write_still=True)
+    if not job.get('videoOnly'):
+        if hasattr(ims, 'media_type'):
+            ims.media_type = 'IMAGE'
+        ims.file_format = 'PNG'
+        ims.color_mode = 'RGB'
+        guides = [('guide-' + str(i), at) for i, at in waypoints.items()]
+        for name, frame in [('start', 1), ('middle', (scene.frame_end+1)//2), ('end', scene.frame_end), *guides]:
+            scene.frame_set(frame)
+            scene.render.filepath = os.path.join(out, name + '.png')
+            bpy.ops.render.render(write_still=True)
 
 
 def spatial_report(actors, phase, spec, state_id):
@@ -413,6 +569,22 @@ def spatial_report(actors, phase, spec, state_id):
 
 if job['action'] == 'sheet_asset':
     package(job, material)
+elif job['action'] == 'asset_look':
+    from whole_set import look_display, review_light
+    bpy.ops.wm.open_mainfile(filepath=job['blend'], load_ui=False, use_scripts=False)
+    scene = bpy.context.scene
+    added_light = review_light(scene)
+    look_display(scene)
+    scene.render.image_settings.file_format = 'PNG'
+    for name, spec in job['cameras'].items():
+        camera(spec).data.clip_start = 0.001
+        scene.render.filepath = os.path.join(out, name + '.png')
+        bpy.ops.render.render(write_still=True)
+    with open(os.path.join(out, 'spatial.json'), 'w', encoding='utf-8') as handle:
+        json.dump({'reviewLight': added_light}, handle)
+elif job['action'] == 'site':
+    from whole_set import build
+    build(job, camera)
 elif job['action'] == 'build':
     bpy.ops.wm.read_factory_settings(use_empty=True)
     for spec in m['objects']:
@@ -455,10 +627,11 @@ elif job['action'] == 'build':
     bpy.context.scene.cycles.samples = 16
     bpy.context.scene.cycles.use_denoising = True
     bpy.context.scene.view_settings.view_transform = 'AgX'
+    walk_camera()
     bpy.ops.wm.save_as_mainfile(filepath=os.path.join(out, 'source.blend'))
     bpy.ops.export_scene.gltf(filepath=os.path.join(out, 'preview.glb'), export_format='GLB', export_extras=True, export_cameras=False, export_lights=False)
 else:
-    bpy.ops.wm.open_mainfile(filepath=job['blend'])
+    bpy.ops.wm.open_mainfile(filepath=job['blend'], load_ui=False, use_scripts=False)
     scene = bpy.context.scene
     for marker in list(scene.timeline_markers):
         if marker.camera:
@@ -471,6 +644,12 @@ else:
     else:
         bpy.context.scene.render.use_stamp = False
         bpy.context.scene.render.image_settings.file_format = 'PNG'
+        added_light = False
+        if job.get('look'):
+            from whole_set import look_display, review_light
+            apply_state(job['stateId'])
+            added_light = review_light(scene)
+            look_display(scene)
         reports = {}
         for name, spec in job['cameras'].items():
             phase = 'end' if name.startswith('end') else 'start'
@@ -479,13 +658,15 @@ else:
             place_actors(actors, poses(phase), state_id)
             if job.get('staging'):
                 stage.apply(actors, 1 if phase == 'end' else 0, poses(phase))
-            camera(spec)
+            cam = camera(spec)
+            if job.get('look'):
+                cam.data.clip_start = 0.015  # detail cameras stand closer than the 10 cm default, as in the survey
             bpy.context.scene.render.filepath = os.path.join(out, name + '.png')
             bpy.ops.render.render(write_still=True)
             reports[name] = spatial_report(actors, phase, spec, state_id)
         report = {'version': 1, 'units': 'metres', 'up': 'Z',
                   'fingerprint': job.get('fingerprint'),
-                  'provenance': m['provenance'], 'views': reports,
+                  'provenance': m['provenance'], 'views': reports, 'reviewLight': added_light,
                   'limits': ['Authored proxy geometry, not measured reality.',
                              'Opaque mesh ray intersections; transparency is ignored.',
                              'Five actor sample points, not silhouette visibility percentages.',

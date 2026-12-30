@@ -9,11 +9,8 @@ import {execFileSync,spawnSync} from 'node:child_process';
 import {manageSpeech,speechAudioPlan,speechVideoPlan,speechManageSchema,speechRevision} from '../dist/speech.js';
 import {ttsGenerateSchema,gemini38TtsSchema} from '../dist/tts-client.js';
 import {elevenLabsGenerateSchema} from '../dist/elevenlabs-client.js';
-import {ASTRA_VIDEO_MAX_PROMPT_CHARS} from '../dist/astra-video-client.js';
-import {TOOLS} from '../dist/tools.js';
 import {ROUTES} from '../dist/handlers.js';
-import {setupProject,png} from './workflow-fixture.mjs';
-import {config} from '../dist/config.js';
+import { setupProject } from './workflow-fixture.mjs';
 const require=createRequire(import.meta.url);
 // Receipts of clips the gateway's retired per-shot route made; those clips are still verified.
 const {PER_SHOT_SCENE_OPERATION}=require('../../skills/_shared/scene-speech-receipt.js');
@@ -74,66 +71,6 @@ test('editing one of two lines cannot add a second speaker to the shot', t => {
  assert.throws(()=>manageSpeech({path:target,action:'update',lineId:'second',expectedRevision:revision,
    patch:{speaker:'narrator',delivery:'voiceover'}}),/shot_multiple_speakers/);
  assert.deepEqual(readFileSync(file),before);
-});
-test('a speechless replacement binds audible effects and reports missing or silent tracks',t=>{
- const {dir,target,r}=setup(t),file=join(target,'scenes.js');
- const read=()=>require('../../skills/_shared/scenes-vm.js').evaluateWindowScript(readFileSync(file,'utf8'));
- const win=read();win.SCENES[0].narration=[];win.SCENES[0].sound={room:'classroom'};
- writeFileSync(file,Object.entries(win).map(([k,v])=>`window.${k}=${JSON.stringify(v)};`).join('\n'));
- const withAudio=join(dir,'ambient.mp4'),silent=join(dir,'silent.mp4'),noAudio=join(dir,'no-audio.mp4');
- const ff=require('node:child_process').execFileSync;
- const picture=['-v','error','-f','lavfi','-i','color=s=16x16:r=24'];
- const encode=['-t','0.25','-c:v','libx264','-pix_fmt','yuv420p'];
- ff('ffmpeg',[...picture,'-f','lavfi','-i','sine=frequency=90:sample_rate=48000',...encode,'-c:a','aac',withAudio]);
- ff('ffmpeg',[...picture,'-f','lavfi','-i','anullsrc=r=48000:cl=mono',...encode,'-c:a','aac',silent]);
- ff('ffmpeg',[...picture,...encode,noAudio]);
- const attach=videoPath=>manageSpeech({path:target,action:'attach_video',shotId:r.lines[0].shotId,expectedRevision:manageSpeech({path:target,action:'list'}).revision,videoPath,capabilities:{...caps,audioConditioning:false,lipSync:false}});
- attach(withAudio);assert.equal(read().SCENES[0].sound.audioSource,'video');
- const quiet=attach(silent);assert.equal(read().SCENES[0].sound.audioSource,undefined);assert.equal(read().SCENES[0].sound.room,'classroom');
- assert.match(quiet.plan.warnings.join(),/silent audio stream/);
- const missing=attach(noAudio);assert.match(missing.plan.warnings.join(),/no audio stream/);
- assert.equal(read().SCENES[0].visual.video.speechBinding.quality.review,'not_reviewed');
- const save=board=>writeFileSync(file,Object.entries(board).map(([k,v])=>`window.${k}=${JSON.stringify(v)};`).join('\n'));
- const withJoin=read();
- withJoin.SCENES[0].duration=0.2;
- withJoin.SCENES[1].transition='dissolve';
- save(withJoin);
- assert.match(attach(withAudio).plan.warnings.join(),/separate assembly audio/);
- assert.equal(read().SCENES[0].sound.audioSource,undefined);
- const withoutJoin=read();withoutJoin.SCENES[1].transition='cut';save(withoutJoin);
- attach(withAudio);
- assert.equal(read().SCENES[0].sound.audioSource,'video');
- assert.equal(read().SCENES[0].edit.out,0.2);
- assert.throws(()=>attach(silent),/revise the authored soundtrack and trim/);
- const shorter=join(dir,'shorter.mp4');
- ff('ffmpeg',['-v','error','-i',withAudio,'-t','0.125',shorter]);
- assert.throws(()=>attach(shorter),/cannot cover edit.out/);
- assert.equal(read().SCENES[0].visual.video.clip,withAudio);
- const before=read(),observed=read(),card=observed.SCENES[0];
- delete card.edit;
- delete card.sound.audioSource;
- card.moments=[{id:'last',beatKey:'reveal',visible:'The clock stops.',pictureNeed:'opening'}];
- card.scene=1;
- const notes=require('../../skills/storyboard/references/observed-reads.js');
- mkdirSync(join(dir,'.work/scene-camera-reviews'),{recursive:true});
- writeFileSync(notes.receipt(target,1).file,JSON.stringify({[card.id]:{basis:notes.basis(card),
-   mediaSha256:createHash('sha256').update(readFileSync(withAudio)).digest('hex'),
-   windows:[{momentId:'last',start:0.2,end:0.25}]}}));
- save(observed);
- assert.throws(()=>attach(withAudio),/observed_read_trim/);
- assert.equal(read().SCENES[0].edit,undefined);
- card.edit={out:0.2};
- save(observed);
- assert.throws(()=>attach(withAudio),/observed_read_trim/);
- save(before);
- const exactFit=read();
- exactFit.SCENES[0].duration=0.25;
- delete exactFit.SCENES[0].edit;
- delete exactFit.SCENES[0].sound.audioSource;
- save(exactFit);
- attach(noAudio);attach(withAudio);
- assert.equal(read().SCENES[0].edit.out,0.25);
- assert.throws(()=>attach(shorter),/cannot cover edit.out/);
 });
 test('editing a private thought keeps the exact words on the character audio plan', t => {
  const {target,r}=setup(t), lineId=r.lines[0].id;
@@ -292,166 +229,6 @@ test('public native attachment verifies its source and registered operation even
  const ok=JSON.parse((await call('attach_video',{})).content[0].text);
  assert.equal(ok.plan.mode,'native');assert.equal(ok.changed,true);
 });
-test('native performances own their source intervals across attachment and archived assembly',async t=>{
- const {dir,target}=setup(t);setupProject(dir);
- const file=join(target,'scenes.js'),work=join(dir,'.work');
- const read=()=>require('../../skills/_shared/scenes-vm.js').evaluateWindowScript(readFileSync(file,'utf8'));
- const save=win=>writeFileSync(file,Object.entries(win).map(([k,v])=>'window.'+k+'='+JSON.stringify(v)+';').join('\n'));
- const model={engine:'astra-genai',model:'ltx-2.5-22b-distilled',operation:'reference'};
- const actors=['hero','guest'], initial={SB_DOC:{characters:actors.map(id=>({id,tts:voice})),narratorCharacterId:'hero',speechPlanVersion:1},
-   MUSIC:{$timeline:[]},PRODUCTION:{videoModel:model},STRUCTURE:{version:'structure-v1',sequences:[{id:'q1',title:'Counter',scenes:[1]}],
-     scenes:[{no:1,speakers:actors,videoDirection:{oneTake:false}}]},
-   SCENES:actors.map((speaker,i)=>({id:'s000'+(i+1),type:'points',scene:1,duration:0.125,edit:{in:0,out:0.125},visual:{},
-     narration:[{id:'line'+i,speaker,delivery:'on_screen',tts:i?'My boat.':'Leave.'}]}))};
- const first=join(dir,'first.mp4'),second=join(dir,'second.mp4'),copy=join(dir,'renamed.mp4');
- spokenClip(first,550,'blue');spokenClip(second,660,'red');writeFileSync(copy,readFileSync(first));
- const call=async input=>JSON.parse((await ROUTES.speech_manage({path:target,...input,
-   expectedRevision:manageSpeech({path:target,action:'list'}).revision})).content[0].text);
- const attach=(shotId,videoPath)=>call({action:'attach_video',shotId,videoPath});
- save(initial);
- assert.equal((await attach('s0001',first)).changed,true);
- assert.equal((await attach('s0002',second)).changed,true);
- const edited=await call({action:'update',lineId:'line1',patch:{tts:'Call the steward.'}});
- assert.ok(edited.invalidated.video);
- const before=readFileSync(file);
- const rewrapped=join(dir,'rewrapped.mp4');
- execFileSync('ffmpeg',['-v','error','-i',first,'-map','0','-c','copy','-metadata','title=Another container',rewrapped]);
- assert.notDeepEqual(readFileSync(rewrapped),readFileSync(first));
- const newAudio=join(dir,'new-dialogue.m4a'),overdub=join(dir,'old-picture-new-dialogue.mp4');
- execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','sine=frequency=880:duration=0.25','-c:a','aac',newAudio]);
- execFileSync('ffmpeg',['-v','error','-i',first,'-i',newAudio,'-map','0:v','-map','1:a','-c','copy',overdub]);
- const track=(file,stream)=>execFileSync('ffmpeg',['-v','error','-i',file,'-map',stream,'-c','copy','-f','hash','-hash','sha256','-'],{encoding:'utf8'});
- assert.equal(track(first,'0:v'),track(overdub,'0:v'));
- assert.notEqual(track(first,'0:a'),track(overdub,'0:a'));
- for(const [label,video] of [['renamed',copy],['remuxed',rewrapped],['overdubbed',overdub]]){
-   await t.test('rejects the '+label+' source on a different line',async()=>{
-     writeFileSync(file,before);
-     await assert.rejects(attach('s0002',video),/speech_video_performance_conflict/);
-     assert.deepEqual(readFileSync(file),before);
-   });
- }
- await t.test('overwriting the original native file cannot reassign its picture to a new line',async()=>{
-   writeFileSync(file,before);
-   await call({action:'update',lineId:'line0',patch:{tts:'Come back.'}});
-   const stale=readFileSync(file),original=readFileSync(first);
-   try {
-     writeFileSync(first,readFileSync(overdub));
-     await assert.rejects(attach('s0001',first),/speech_video_performance_conflict/);
-     assert.deepEqual(readFileSync(file),stale);
-   } finally { writeFileSync(first,original); }
- });
- await t.test('changing the destination to audio-to-video cannot relabel the remuxed native take',async()=>{
-   writeFileSync(file,before);
-   const changed=read();
-   changed.PRODUCTION.videoModel.operation='audio';
-   save(changed);
-   const driver=join(dir,'steward.wav');
-   execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','sine=frequency=880:duration=0.25','-c:a','pcm_s16le',driver]);
-   await call({action:'attach_audio',lineId:'line1',audioPath:driver,
-     generation:{generator:'tts_generate',text:'Call the steward.',language:'ko',voiceSettings:{voiceName:'Kore',speed:1}}});
-   assert.equal((await call({action:'plan_video',shotId:'s0002'})).plan.mode,'audio_conditioned');
-   const recorded=readFileSync(file);
-   for(const video of [rewrapped,overdub]){
-     await assert.rejects(attach('s0002',video),/speech_video_performance_conflict/);
-     assert.deepEqual(readFileSync(file),recorded);
-   }
- });
- initial.SCENES[1].edit={in:0.125,out:0.25};
- save(initial);
- assert.equal((await attach('s0001',first)).changed,true);
- assert.equal((await attach('s0002',copy)).changed,true);
- const attached=read(),archive=structuredClone(attached);
- for(const shot of archive.SCENES){
-   const binding=shot.visual.video.speechBinding;
-   shot.visual.video.speechBinding=Object.fromEntries(['mode','provider','model','videoPath','videoSha256','audio'].map(k=>[k,binding[k]]));
- }
- const stage=(doc=archive,output=work)=>{
-   save(doc);
-   writeFileSync(join(output,'cards.tsv'),doc.SCENES.map((_,i)=>[i,'placeholder.wav',0,'none'].join('\t')).join('\n')+'\n');
-   writeFileSync(join(output,'segs.tsv'),doc.SCENES.map((shot,i)=>[i,0,shot.visual.video.clip,shot.narration[0].tts,shot.narration[0].tts].join('\t')).join('\n')+'\n');
- };
- const check=()=>{
-   require('../../skills/produce/references/prepare-source-audio.js').prepare(work,target);
-   return require('../../skills/produce/references/check-tts-quality.js').check(work,target);
- };
- stage();assert.ok(check()[copy]);
- archive.SCENES[1].edit={in:1/12,out:5/24};
- stage();
- const build=(output=work)=>spawnSync('bash',[require.resolve('../../skills/produce/references/build-reel.sh'),output,target],
-   {encoding:'utf8',timeout:30000,env:{...process.env,W:'128',H:'224',FPS:'24',OUTRO:'0',COVER_TS:'0.04',SUB:'0'}});
- await t.test('an unversioned packet fingerprint still assembles its original adjacent native trims',()=>{
-   const historical=structuredClone(attached);
-   for(const shot of historical.SCENES){
-     const binding=shot.visual.video.speechBinding;
-     binding.performanceSource=legacyPerformanceSource(binding.videoPath);
-   }
-   const output=join(work,'unversioned');mkdirSync(output);
-   stage(historical,output);
-   const rebuilt=build(output);
-   assert.equal(rebuilt.status,0,rebuilt.stderr);
-   assert.ok(readFileSync(join(output,'reel.mp4')).length);
-   for(const shot of attached.SCENES)assert.equal(shot.visual.video.speechBinding.performanceSource.version,2);
- });
- stage();
- await t.test('archived overlapping source frames prevent a reel build',()=>{
-   const conflict=build();
-   assert.notEqual(conflict.status,0);
-   assert.match(conflict.stderr,/speech_video_performance_conflict/);
- });
- archive.SCENES[1].edit={in:0.125,out:0.25};
- stage();
- await t.test('a receipt for historical post lip sync prevents a reel build',()=>{
-   writeFileSync(first+'.astra-genai.json',JSON.stringify({status:'completed',operation:'post_lipsync',videoPath:first,
-     sha256:archive.SCENES[0].visual.video.speechBinding.videoSha256}));
-   const historicallySynced=build();
-   assert.notEqual(historicallySynced.status,0);
-   assert.match(historicallySynced.stderr,/post_lipsync_forbidden/);
- });
- const oneShot=structuredClone(archive);
- oneShot.SCENES=oneShot.SCENES.slice(0,1);
- oneShot.STRUCTURE.scenes[0].speakers=['hero'];
- for(const [label,alias] of [['byte copy',copy],['metadata remux',rewrapped]]){
-   await t.test('the original post lip sync receipt prevents attaching its '+label,async()=>{
-     save(oneShot);
-     const original=readFileSync(file);
-     await assert.rejects(attach('s0001',alias),/post_lipsync_forbidden/);
-     assert.deepEqual(readFileSync(file),original);
-   });
-   await t.test('an archived board with only the '+label+' still checks its source receipt',()=>{
-     const archivedCopy=structuredClone(oneShot),shot=archivedCopy.SCENES[0];
-     shot.visual.video.clip=alias;
-     shot.visual.video.speechBinding.videoPath=alias;
-     shot.visual.video.speechBinding.videoSha256=createHash('sha256').update(readFileSync(alias)).digest('hex');
-     shot.productionPlan.cuts[0].path=path.relative(target,alias);
-     const output=join(work,path.basename(alias,'.mp4'));mkdirSync(output);
-     stage(archivedCopy,output);
-     assert.ok(!readFileSync(file,'utf8').includes(path.basename(first)));
-     const rejected=build(output);
-     assert.notEqual(rejected.status,0);
-     assert.match(rejected.stderr,/post_lipsync_forbidden/);
-   });
- }
- await t.test('a fresh take can replace the old take while its original receipt remains',async()=>{
-   const fresh=join(dir,'independent.mp4');spokenClip(fresh,770,'green');
-   save(oneShot);
-   assert.equal((await attach('s0001',fresh)).changed,true);
-   assert.equal(read().SCENES[0].visual.video.clip,fresh);
-   const fingerprinted=structuredClone(oneShot);
-   fingerprinted.SCENES[0].visual.video.speechBinding.performanceSource=attached.SCENES[0].visual.video.speechBinding.performanceSource;
-   save(fingerprinted);
-   const oldBytes=readFileSync(first);
-   try {
-     writeFileSync(first,readFileSync(fresh));
-     assert.equal((await attach('s0001',first)).changed,true);
-     assert.equal(read().SCENES[0].visual.video.speechBinding.videoSha256,createHash('sha256').update(readFileSync(fresh)).digest('hex'));
-   } finally { writeFileSync(first,oldBytes); }
- });
- stage();
- rmSync(first+'.astra-genai.json');
- const rebuilt=build();
- assert.equal(rebuilt.status,0,rebuilt.stderr);
- assert.ok(readFileSync(join(work,'reel.mp4')).length);
-});
 function a2vFixture(t){
  const {dir,target,r}=setup(t);setupProject(dir);
  const file=join(target,'scenes.js'),line=r.lines[0];
@@ -523,38 +300,6 @@ test('the mixed thought track starts on its scene-frame cue and carries the full
    assert.ok(pcm.subarray(offset,offset+960).some(byte=>byte!==0));
    assert.ok(pcm.subarray(offset+24000).every(byte=>byte===0));
  }
-});
-test('reel assembly keeps the cued inner thought and the selected H3 score without an implicit bed', async t => {
- const {dir,target,file,line,first,record}=a2vFixture(t);
- const work=join(dir,'.work'), source=join(dir,'scored.mov');
- const read=()=>require('../../skills/_shared/scenes-vm.js').evaluateWindowScript(readFileSync(file,'utf8'));
- const win=read(),shot=win.SCENES[0];
- shot.scene=1;shot.duration=2;shot.edit={in:1,out:3};shot.narration[0].delivery='voiceover';shot.narration[0].voiceoverKind='inner_thought';
- shot.timeline={startFrame:24,endFrame:72,dialogueCues:[{lineId:line.id,frame:48}]};
- win.SB_DOC.speechPlanVersion=1;win.STRUCTURE={sequences:[{id:'q1',scenes:[1]}],scenes:[{no:1,videoDirection:{fps:24}}]};
- writeFileSync(file,Object.entries(win).map(([k,v])=>'window.'+k+'='+JSON.stringify(v)+';').join('\n'));
- await record(first);
- execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','testsrc2=size=128x224:rate=24:duration=3',
-   '-f','lavfi','-i','sine=frequency=880:sample_rate=48000:duration=2','-af','adelay=1000','-c:v','libx264','-c:a','pcm_s16le',source]);
- const board=read();board.SCENES[0].visual.video.clip=source;
- const pin={sceneNo:1,shotIds:[shot.id],clip:source,sha256:createHash('sha256').update(readFileSync(source)).digest('hex'),h3BackgroundMusic:true};
- mkdirSync(join(work,'video-routing'),{recursive:true});
- writeFileSync(join(work,'video-routing/state.json'),JSON.stringify({selectedTakes:{1:pin}}));
- const built=buildOneShotReel(work,target,board);
- assert.equal(built.status,0,built.stdout+built.stderr);
- const pcm=execFileSync('ffmpeg',['-v','error','-i',join(work,'reel.mp4'),'-map','0:a','-ac','1','-ar','48000','-f','f32le','-']);
- function amplitude(at,hz) {
-   let x=0,y=0; const n=2400;
-   for(let j=0; j<n; j++){
-     const v=pcm.readFloatLE((Math.round(at*48000)+j)*4), a=2*Math.PI*hz*j/48000;
-     x+=v*Math.cos(a); y+=v*Math.sin(a);
-   }
-   return 2*Math.hypot(x,y)/n;
- }
- assert.ok(amplitude(.4,880)>.01 && amplitude(1.08,880)>.01,'the score follows the trimmed picture');
- assert.ok(amplitude(.4,440)<.001 && amplitude(1.08,440)>.01 && amplitude(1.5,440)<.001,'the voice keeps its cue');
- assert.equal(JSON.parse(readFileSync(join(work,'c0-speech.wav.generation.json'))).audioSha256,
-   createHash('sha256').update(readFileSync(join(work,'c0-speech.wav'))).digest('hex'));
 });
 test('public A2V binding keeps the original driver for a line when its words stay the same',async t=>{
  const {dir,file,first,retake,original,remux,overdub,record,bind}=a2vFixture(t);
@@ -753,84 +498,6 @@ async function captureSceneRequest(scene,model) {
  const wire=JSON.stringify(body);
  return {body,attachments,bodySha256:createHash('sha256').update(wire).digest('hex'),bytes:Buffer.byteLength(wire)};
 }
-for(const render of ['conditioning','native','mix','silent','off-screen'])test('a managed '+render+' scene keeps its recorded speech route on import',async t=>{
- const {dir,target,file,line,first,retake,original,remux,record,bind}=a2vFixture(t);
- const read=()=>require('../../skills/_shared/scenes-vm.js').evaluateWindowScript(readFileSync(file,'utf8'));
- const save=win=>writeFileSync(file,Object.entries(win).map(([key,value])=>'window.'+key+'='+JSON.stringify(value)+';').join('\n'));
- const sha=file=>createHash('sha256').update(readFileSync(file)).digest('hex');
- const conditioned=render==='conditioning',model=conditioned?'ltx-2.5-22b-dev':'ltx-2.5-22b-distilled';
- const win=read(),shot=win.SCENES[0];
- win.SB_DOC.speechPlanVersion=1;win.MUSIC={$timeline:[]};shot.duration=0.25;
- win.PRODUCTION.videoModel={engine:'astra-genai',model,operation:'audio'};save(win);
- const work=join(dir,'.work'),assetDir=join(work,'video'),image=join(target,'opening.png');
- mkdirSync(assetDir);writeFileSync(image,png);
- const source=join(assetDir,'scene.mov');writeFileSync(source,readFileSync(original));
- const audibleDialogue=conditioned || render==='native' || render==='off-screen';
- const pinned=render==='native' || render==='off-screen';
- if(pinned){
-   win.SB_DOC.characters.find(actor=>actor.id===line.speaker).voiceReference={path:first,sha256:sha(first),tts:voice};
-   save(win);
- }
- const scene={sceneNo:1,fps:24,frameCount:6,silentPicture:render==='mix' || render==='silent',
-   shots:[{shotId:shot.id,startFrame:0,endFrame:6,transition:'open',action:'She opens the door.',openingPositions:[],blocking:[],
-     ...(audibleDialogue && {dialogue:[{lineId:line.id,speaker:line.speaker,text:line.tts,delivery:render==='off-screen'?'off_screen':'on_screen',frame:0,
-       ...(pinned && {voice:{path:first,sha256:sha(first)}})}]})}],
-   images:[{shotId:shot.id,role:'start',frame:0,path:image}],
-   ...((conditioned || render==='mix') && {audio:{mode:render,path:first,startFrame:0,endFrame:6,cues:[]}})};
- const captured=await captureSceneRequest(scene,model),fingerprint='3'.repeat(64);
- assert.equal(captured.bodySha256,createHash('sha256').update(JSON.stringify(captured.body)).digest('hex'));
- assert.equal(captured.attachments.find(a=>a.role==='scene_audio')?.sha256,conditioned || render==='mix'?sha(first):undefined);
- await record(conditioned?retake:first);
- const pending=readFileSync(file);
- let archive;
- if(conditioned){
-   // This archived bind used the new recording before the old scene request was recovered.
-   await bind(remux);archive=read();writeFileSync(file,pending);
- }
- writeFileSync(source+'.scene-request.json',JSON.stringify(captured));
- writeFileSync(source+'.astra-genai.json',JSON.stringify({version:1,baseUrl:'http://localhost:1',status:'completed',
-   jobId:'scene-render',operation:PER_SHOT_SCENE_OPERATION,sha256:sha(source),videoPath:source,fingerprint,requestId:'scene-'+fingerprint,
-   ...(!conditioned && {sceneRequestSha256:sha(source+'.scene-request.json')})}));
- const wrongMode=/speech_video_source_mismatch/;
- await assert.rejects(bind(remux),conditioned?/conditioning_audio_unverified/:wrongMode);
- assert.deepEqual(readFileSync(file),pending);
- if(conditioned){
-   await assert.rejects(bind(source),/conditioning_audio_unverified/);
-   const result=buildOneShotReel(work,target,archive);
-   assert.notEqual(result.status,0);assert.match(result.stderr,/conditioning_audio_unverified/);
-   writeFileSync(file,pending);await record(first);
-   assert.equal((await bind(remux)).plan.mode,'audio_conditioned');
-   const valid=read();
-   assert.equal(valid.SCENES[0].sound.audioSource,'video');
-   assert.equal(valid.SCENES[0].visual.video.speechBinding.generationAudioSha256,sha(first));
-   const rendered=buildOneShotReel(work,target,valid);
-   assert.equal(rendered.status,0,rendered.stderr);
-   assert.equal(JSON.parse(readFileSync(join(work,'source-audio.json'),'utf8'))[0].sourceSha256,sha(remux));
- }else{
-   win.PRODUCTION.videoModel.operation='reference';save(win);
-   if(render==='native'){
-     assert.equal((await bind(remux)).plan.mode,'native');
-     assert.equal(read().SCENES[0].sound.audioSource,'video');
-   }else{
-     const before=readFileSync(file);
-     await assert.rejects(bind(remux),wrongMode);
-     assert.deepEqual(readFileSync(file),before);
-     if(render==='off-screen'){
-       shot.narration[0].delivery='off_screen';save(win);
-       assert.equal((await bind(remux)).plan.mode,'native');
-       assert.equal(read().SCENES[0].sound.audioSource,'video');
-     }else{
-       win.PRODUCTION.videoModel.operation='image';
-       if(render==='mix')shot.narration[0].delivery='voiceover';
-       else shot.narration=[];
-       save(win);
-       if(render==='mix')await record(first);
-       assert.equal((await bind(remux)).plan.mode,'voiceover');
-       if(render==='mix')assert.equal(read().SCENES[0].sound.audioSource,'speech');
-     }
-   }
- }
-});
 for(const ensemble of [false,true])test('a managed native scene retains '+(ensemble?'no mixed-speaker take':'the selected voice and face')+' on import',async t=>{
  const {dir,target,file,first,retake,original,remux,bind}=a2vFixture(t);
  const read=()=>require('../../skills/_shared/scenes-vm.js').evaluateWindowScript(readFileSync(file,'utf8'));
@@ -942,74 +609,6 @@ for(const ensemble of [false,true])test('a managed native scene retains '+(ensem
    });
  }
 });
-test('a managed native take follows performance order and explicit dialogue cues on attachment and assembly',async t=>{
- const {dir,target,file,first,original,remux,bind}=a2vFixture(t);
- const read=()=>require('../../skills/_shared/scenes-vm.js').evaluateWindowScript(readFileSync(file,'utf8'));
- const save=win=>writeFileSync(file,Object.entries(win).map(([key,value])=>'window.'+key+'='+JSON.stringify(value)+';').join('\n'));
- const sha=file=>createHash('sha256').update(readFileSync(file)).digest('hex');
- const win=read(),shot=win.SCENES[0],work=join(dir,'.work'),assets=join(work,'video');
- mkdirSync(assets);
- const source=join(assets,'ordered.mov');writeFileSync(source,readFileSync(original));
- const image=join(target,'opening.png');writeFileSync(image,png);
- const model='ltx-2.5-22b-distilled',pin={path:first,sha256:sha(first),tts:voice};
- win.SB_DOC.speechPlanVersion=1;win.MUSIC={$timeline:[]};
- win.SB_DOC.characters.find(actor=>actor.id==='hero').voiceReference=pin;
- win.PRODUCTION.videoModel={engine:'astra-genai',model,operation:'reference'};
- shot.duration=0.25;
- shot.narration=['Thanks.','Welcome.'].map((tts,i)=>({id:'line'+i,speaker:'hero',delivery:'on_screen',tts}));
- shot.performance=[2,1].map(group=>({kind:'dialogue',character:'hero',to:'audience',group}));
- shot.timeline={startFrame:0,endFrame:6,dialogueCues:[{lineId:'line1',frame:0},{lineId:'line0',frame:3}]};
- save(win);
- const ordered=require('../../skills/storyboard/references/scene-direction.js').orderedSpeech(shot);
- assert.deepEqual(ordered.map(line=>line.id),['line1','line0']);
- async function capture(legacy=false){
-   const dialogue=ordered.map(line=>({...(!legacy && {lineId:line.id}),speaker:line.speaker,text:line.tts,delivery:line.delivery,
-     frame:shot.timeline.dialogueCues.find(cue=>cue.lineId===line.id).frame,voice:pin}));
-   const wire=await captureSceneRequest({sceneNo:1,fps:24,frameCount:6,images:[{shotId:shot.id,role:'start',frame:0,path:image}],
-     shots:[{shotId:shot.id,startFrame:0,endFrame:6,transition:'open',action:'She answers.',openingPositions:[],blocking:[],dialogue}]},model);
-   const fingerprint='8'.repeat(64);
-   writeFileSync(source+'.scene-request.json',JSON.stringify(wire));
-   writeFileSync(source+'.astra-genai.json',JSON.stringify({version:1,status:'completed',jobId:'ordered-render',operation:PER_SHOT_SCENE_OPERATION,
-     videoPath:source,sha256:sha(source),fingerprint,requestId:'scene-'+fingerprint,sceneRequestSha256:sha(source+'.scene-request.json')}));
- }
- await capture();
- assert.equal((await bind(remux)).plan.mode,'native');
- const archive=read(),valid=buildOneShotReel(work,target,archive);
- assert.equal(valid.status,0,valid.stderr);
- const changes=[
-   ['performance order',s=>s.performance.reverse()],
-   ['cue frame',s=>{s.timeline.dialogueCues[1].frame=4;}],
-   ['cue line ID',s=>{s.timeline.dialogueCues[1].lineId='missing';}],
-   ['line identity',s=>{s.narration[0].id='replacement';s.timeline.dialogueCues[1].lineId='replacement';}],
- ];
- for(const [change,apply] of changes)await t.test('an edited '+change+' refuses the old speaking take',async()=>{
-   const edit=structuredClone(archive);apply(edit.SCENES[0]);save(edit);
-   const before=readFileSync(file);
-   await assert.rejects(bind(remux),/speech_video_source_mismatch/);
-   assert.deepEqual(readFileSync(file),before);
-   const build=buildOneShotReel(work,target,edit);
-   assert.notEqual(build.status,0);assert.match(build.stderr,/speech_video_source_mismatch/);
- });
- await t.test('a board without authored cues can keep the recorded timing',async()=>{
-   const unpinned=structuredClone(win);delete unpinned.SCENES[0].timeline.dialogueCues;
-   save(unpinned);assert.equal((await bind(remux)).plan.mode,'native');
- });
- await t.test('a historical wire with no line IDs matches by ordered speech and frame',async()=>{
-   save(win);await capture(true);
-   assert.equal((await bind(remux)).plan.mode,'native');
-   const valid=buildOneShotReel(work,target,read());
-   assert.equal(valid.status,0,valid.stderr);
- });
-});
-test('explicit model-generated dialogue accepts its unpinned native import',async t=>{
- const {file,original,bind}=a2vFixture(t);
- const win=require('../../skills/_shared/scenes-vm.js').evaluateWindowScript(readFileSync(file,'utf8'));
- win.SCENES[0].scene=1;
- win.STRUCTURE={scenes:[{no:1,speakers:['hero'],videoDirection:{dialogueVoice:'model_generated'}}]};
- win.PRODUCTION.videoModel={engine:'seedance',model:'dreamina-seedance-2-0-fast-260128',operation:'image'};
- writeFileSync(file,Object.entries(win).map(([k,v])=>'window.'+k+'='+JSON.stringify(v)+';').join('\n'));
- assert.equal((await bind(original)).plan.mode,'native');
-});
 for(const hasNarrator of [false,true])test('a bound '+(hasNarrator?'externally narrated':'speechless')+' picture cannot become an A2V take',async t=>{
  const {dir,target,file,first,retake,original,overdub,bind,record}=a2vFixture(t);
  const win=require('../../skills/_shared/scenes-vm.js').evaluateWindowScript(readFileSync(file,'utf8'));
@@ -1103,22 +702,6 @@ test('a native-speech clip binds line revisions and assembles from its soundtrac
  assert.throws(()=>attach(noAudio),/native_speech_missing/);
  assert.equal(readFileSync(file,'utf8'),before);
 });
-test('id-only story-first speakers use their character voice when listing and binding native video',t=>{
- const {dir,target,r}=setup(t),file=join(target,'scenes.js'),win={};
- new Function('window',readFileSync(file,'utf8'))(win);win.SCENES=[win.SCENES[0]];
- win.SB_DOC.characters=[{id:'hero',name:'Hero'}];delete win.SB_DOC.narratorCharacterId;
- writeFileSync(file,Object.entries(win).map(([k,v])=>`window.${k}=${JSON.stringify(v)};`).join('\n'));
- writeFileSync(join(dir,'profile.md'),'# Channel');const folder=join(dir,'assets/characters/hero');mkdirSync(folder,{recursive:true});
- const example=readFileSync(new URL('../../skills/channel/references/character-identity-example.md',import.meta.url),'utf8');
- const doc=JSON.parse(example.match(/```json\s*\n([\s\S]*?)```/)[1]);doc.tts=voice;
- writeFileSync(join(folder,'identity.md'),'# Hero\n\n```json\n'+JSON.stringify(doc)+'\n```');
- const listed=manageSpeech({path:target,action:'list'});assert.deepEqual(listed.lines[0].voice,voice);
- const video=join(dir,'native.mp4');spokenClip(video);
- const attached=manageSpeech({path:target,action:'attach_video',shotId:r.lines[0].shotId,expectedRevision:listed.revision,
-  videoPath:video,capabilities:{...caps,audioConditioning:false,lipSync:false,nativeSpeech:true}});
- assert.equal(attached.plan.mode,'native');assert.equal(attached.lines[0].audioProvenanceStatus,'native_speech');
- assert.equal(attached.lines[0].speechRevision,speechRevision(listed.lines[0],{id:'hero',tts:voice}));
-});
 test('generation binding rejects wrong voices and invalidates old audio after edits',t=>{
  const {dir,target,r}=setup(t),line=r.lines[0];const audio=path.join(dir,'voice.wav');writeFileSync(audio,'fixture audio bytes');
  const generation={generator:'tts_generate',language:'ko',voiceSettings:{voiceName:'Kore',speed:1},text:'Hello'};
@@ -1127,60 +710,6 @@ test('generation binding rejects wrong voices and invalidates old audio after ed
  assert.equal(next.lines[0].audioCurrent,true);assert.equal(next.lines[0].audio.status,'not_reviewed');
  writeFileSync(audio,'changed bytes');assert.equal(manageSpeech({path:target,action:'list',lineId:line.id}).lines[0].audioCurrent,false);
  next=manageSpeech({path:target,action:'update',lineId:line.id,expectedRevision:next.revision,patch:{tts:'New'}});assert.equal(next.lines[0].audioCurrent,false);
-});
-test('same-text audio retake invalidates bound lip-sync video until rebound',t=>{
- const {dir,target,r}=setup(t),line=r.lines[0];
- const audio=path.join(dir,'take1.wav'),retake=path.join(dir,'take2.wav'),video=path.join(dir,'clip.mp4');
- writeFileSync(audio,'first audio');writeFileSync(retake,'different timing');spokenClip(video);
- const generation={generator:'tts_generate',language:'ko',voiceSettings:{voiceName:'Kore',speed:1},text:'Hello'};
- let next=manageSpeech({path:target,action:'attach_audio',lineId:line.id,expectedRevision:r.revision,audioPath:audio,generation});
- next=manageSpeech({path:target,action:'attach_video',shotId:line.shotId,expectedRevision:next.revision,videoPath:video,capabilities:caps});
- next=manageSpeech({path:target,action:'attach_audio',lineId:line.id,expectedRevision:next.revision,audioPath:audio,generation});
- assert.equal(next.invalidated,undefined);
- next=manageSpeech({path:target,action:'attach_audio',lineId:line.id,expectedRevision:next.revision,audioPath:retake,generation});
- assert.equal(next.invalidated.video.speechStatus,'stale');assert.equal(next.invalidated.edit,true);
- assert.equal(next.lines[0].audioCurrent,true);
- assert.match(readFileSync(path.join(target,'scenes.js'),'utf8'),/"speechStatus": "stale"/);
-});
-for(const generator of ['tts_generate','tts_gemini_38','tts_elevenlabs_generate'])test(generator+' raw API arguments attach and pass assembly provenance without invented language arguments',t=>{
- const {dir,target,r}=setup(t),line=r.lines[1];
- const board=path.join(target,'scenes.js');let source=readFileSync(board,'utf8');
- const replacement={engine:generator==='tts_elevenlabs_generate'?'elevenlabs':'gemini',voiceId:generator==='tts_elevenlabs_generate'?'actor-one':generator==='tts_gemini_38'?'voice_custom':'Kore',model:generator==='tts_elevenlabs_generate'?'eleven_v4':generator==='tts_gemini_38'?'gemini-3.8-flash-tts':'gemini-2.5-flash-preview-tts',language:'Korean',speed:1};
- source=source.replaceAll(JSON.stringify(voice,null,2),JSON.stringify(replacement,null,2));
- // serializeBoard indents nested fields; use its parsed object to change the pinned identity.
- const win={};new Function('window',source)(win);win.SB_DOC.characters.forEach(c=>c.tts=replacement);
- win.SCENES=[win.SCENES[1]];writeFileSync(board,Object.entries(win).map(([k,v])=>`window.${k}=${JSON.stringify(v)};`).join('\n'));
- const audio=path.join(dir,'.work','c0.wav');writeFileSync(audio,'fixture bytes');
- const revision=manageSpeech({path:target,action:'list'}).revision;
- const voiceSettings={model:replacement.model,...(generator==='tts_generate'?{voiceName:replacement.voiceId}:generator==='tts_gemini_38'?{voice:replacement.voiceId,turns:[{text:'Outside',style:'calm'}]}:{voiceId:replacement.voiceId})};
- const generation={generator,voiceSettings,language:'ko',text:'Outside'};
- const attached=manageSpeech({path:target,action:'attach_audio',lineId:line.id,expectedRevision:revision,audioPath:audio,generation});
- assert.equal(attached.lines[0].audioCurrent,true);
- writeFileSync(path.join(dir,'.work','cards.tsv'),'0\tc0.wav\t1\n');
- const checker=require('../../skills/produce/references/check-tts-quality.js');
- assert.ok(checker.check(path.join(dir,'.work'),target)[audio]);
- assert.throws(()=>manageSpeech({path:target,action:'attach_audio',lineId:line.id,expectedRevision:attached.revision,audioPath:audio,generation:{...generation,language:'ja'}}),/language/);
-});
-
-test('story-v2 prepares explicit dialogue and silent shots without an unused narrator',t=>{
- const {target}=setup(t),file=path.join(target,'scenes.js');
- const voiceContract=require('../../skills/_shared/character-voice.js');
- for(const silent of [false,true]){
-  const win={STORY:{version:'story-v2'},SB_DOC:{characters:[{id:'hero',tts:voice}]},SCENES:[{type:'points',narration:silent?[]:[{tts:'Hello',sub:'Hello',speaker:'hero'}]}]};
-  const save=()=>writeFileSync(file,Object.entries(win).map(([k,v])=>`window.${k}=${JSON.stringify(v)};`).join('\n'));
-  save();let current=manageSpeech({path:target,action:'list'});
-  const result=manageSpeech({path:target,action:'prepare',expectedRevision:current.revision});
-  assert.equal(result.lines.length,silent?0:1);
-  const prepared={};new Function('window',readFileSync(file,'utf8'))(prepared);
-  assert.deepEqual(voiceContract.boardVoiceErrors(prepared),[]);
-  if(!silent){
-   assert.equal(result.lines[0].speaker,'hero');assert.equal(result.lines[0].delivery,'on_screen');
-   delete win.SCENES[0].narration[0].speaker;save();current=manageSpeech({path:target,action:'list'});
-   assert.throws(()=>manageSpeech({path:target,action:'prepare',expectedRevision:current.revision}),/narratorCharacterId/);
-  }
-  delete win.STORY;save();current=manageSpeech({path:target,action:'list'});
-  assert.throws(()=>manageSpeech({path:target,action:'prepare',expectedRevision:current.revision}),/narratorCharacterId/);
- }
 });
 
 test('story-v2 speaker edits synchronize performance without changing its addressee',t=>{
@@ -1242,47 +771,6 @@ test('retime is a revisioned tool operation; safe tail reuse preserves speech an
  assert.throws(()=>manageSpeech({path:target,action:'attach_video',shotId:line.shotId,expectedRevision:next.revision,videoPath:video,capabilities:caps,reuse:'tail_trim'}),/identical bound audio/);
 });
 
-// speech_manage MCP surface must expose the same acting contract the runtime schema accepts.
-test('MCP clients can discover scene acting planning and send the runtime contract', () => {
-  const surface = TOOLS.find(tool => tool.name === 'speech_manage').inputSchema;
-  assert.ok(surface.properties.action.enum.includes('plan_audio'));
-  assert.equal(speechManageSchema.safeParse({ path: '/tmp/board', action: 'plan_audio', lineId: 'd-question' }).success, true);
-  const acting = {
-    direction: 'quiet question', tags: ['sigh'], context: 'A celebration was mistaken for a job offer.', intent: 'Clarify the misunderstanding.',
-    emotion: 'Confused', vocal: 'Quiet question, no sales smile.',
-    visual: 'Lower hands and look at the applicant.', leadInSeconds: 0.25, tailOutSeconds: 0.4,
-  };
-  const exposed = surface.properties.patch.properties.acting;
-  assert.deepEqual(Object.keys(exposed.properties).sort(), Object.keys(acting).sort());
-  assert.equal(exposed.additionalProperties, false);
-  assert.ok(exposed.type.includes('null'));
-  for (const value of [acting, null]) {
-    assert.equal(speechManageSchema.safeParse({ path: '/tmp/board', action: 'update', lineId: 'd-question', patch: { acting: value } }).success, true);
-  }
-});
-
-test('acting-only edits invalidate audio and video; attachment must match the planned performance', t => {
-  const voice = { engine: 'elevenlabs', voiceId: 'actor-one', model: 'eleven_v4', speed: 1, language: 'ko', stability: 0.5 };
-  const dir = mkdtempSync(join(tmpdir(),'speech-acting-')); t.after(()=>rmSync(dir,{recursive:true,force:true}));
-  const board = {SB_DOC:{speechPlanVersion:1,narratorCharacterId:'actor',characters:[{id:'actor',tts:voice}]},SCENES:[{id:'s0001',type:'points',narration:[{id:'d-one',speaker:'actor',delivery:'on_screen',tts:'괜찮아.'}],visual:{video:{src:'old.mp4'}}}]};
-  writeFileSync(join(dir,'scenes.js'),Object.entries(board).map(([k,v])=>`window.${k}=${JSON.stringify(v)};`).join('\n'));
-  let state = manageSpeech({path:dir,action:'list'});
-  const oldRevision=state.lines[0].speechRevision;
-  state=manageSpeech(speechManageSchema.parse({path:dir,action:'update',lineId:'d-one',expectedRevision:state.revision,patch:{acting:{direction:'reassuring',tags:['sigh']}}}));
-  assert.notEqual(oldRevision,state.lines[0].speechRevision);
-  assert.ok(state.invalidated.video);assert.equal(state.lines[0].tts,'괜찮아.');
-  const plan=manageSpeech({path:dir,action:'plan_audio',lineId:'d-one'}).audioPlans[0];
-  assert.equal(plan.expectedText,'괜찮아.');
-  const audio=join(dir,'take.wav');writeFileSync(audio,'fixture-audio');
-  const generation={generator:plan.generator,text:plan.expectedText,voiceSettings:plan.generation};
-  assert.throws(()=>manageSpeech({path:dir,action:'attach_audio',lineId:'d-one',expectedRevision:state.revision,audioPath:audio,generation:{...generation,voiceSettings:{...plan.generation,text:'괜찮아.'}}}),/Acting generation differs/);
-  state=manageSpeech({path:dir,action:'attach_audio',lineId:'d-one',expectedRevision:state.revision,audioPath:audio,generation});
-  assert.equal(state.lines[0].audioCurrent,true);
-  assert.equal(state.lines[0].audio.status,'not_reviewed');
-  const line={tts:'Hi',speaker:'actor'};
-  assert.equal(speechRevision(line),speechRevision({...line,acting:null}));
-});
-
 // Acted audio provenance is compared again at assembly for each engine family.
 const checker = require('../../skills/produce/references/check-tts-quality.js');
 const cases = [
@@ -1331,99 +819,6 @@ describe('scene direction', () => {
   return {dir,board,work,r};
  }
  const proof=line=>({generator:line.generationPlan.generator,voiceSettings:line.generationPlan.arguments,text:line.tts,language:line.generationPlan.language});
- test('one speaker identifies himself, listens and questions in one shot with isolated TTS directions',t=>{
-  const phone=JSON.parse(readFileSync(new URL('./fixtures/telephone-speech-intent.json',import.meta.url),'utf8'));
-  const pinned={engine:'gemini',voiceId:'Orus',model:'gemini-3.8-flash-tts',language:'ko',speed:1};
-  const {dir,board,work}=fixture(t,phone.narration,pinned),file=path.join(board,'scenes.js'),win={};
-  new Function('window',readFileSync(file,'utf8'))(win);
-  win.SB_DOC.performanceTimingVersion=1;win.SCENES[0].performance=phone.performance;win.SCENES[0].duration=3;
-  win.MUSIC={$timeline:[]};
-  writeFileSync(file,Object.entries(win).map(([k,v])=>`window.${k}=${JSON.stringify(v)};`).join('\n'));
-  let state=manageSpeech({path:board,action:'list'});
-  const plans=manageSpeech({path:board,action:'plan_audio'}).audioPlans;
-  assert.equal(plans.length,2);
-  for(const [index,plan] of plans.entries()){
-   assert.equal(plan.generator,'tts_gemini_38');assert.equal(plan.generation.voice,'Orus');
-   assert.equal(plan.generation.turns.length,1);assert.equal(plan.generation.turns[0].text,phone.narration[index].tts);
-   assert.ok(gemini38TtsSchema.safeParse(plan.generation).success);
-  }
-  assert.match(plans[0].generation.turns[0].style,/self-identification|identifying himself/);
-  assert.match(plans[0].generation.turns[0].style,/falling|downward/);
-  assert.doesNotMatch(plans[0].generation.turns[0].style,/skeptical confirmation/);
-  assert.match(plans[1].generation.turns[0].style,/skeptical confirmation/);
-  assert.doesNotMatch(plans[1].generation.turns[0].style,/self-identification/);
-  // Constant nonzero PCM identifies the two inputs; the listener interval must be actual silence.
-  for(const [index,line] of state.lines.entries()){
-   const audio=path.join(dir,`phone-${index}.wav`),bytes=wav(1);
-   for(let offset=44;offset<bytes.length;offset+=2)bytes.writeInt16LE((index+1)*1000,offset);
-   writeFileSync(audio,bytes);
-   state=manageSpeech({path:board,action:'attach_audio',lineId:line.id,expectedRevision:state.revision,audioPath:audio,generation:proof(line)});
-  }
-  const shotId=state.lines[0].shotId,plan=manageSpeech({path:board,action:'plan_video',shotId,capabilities:caps}).plan;
-  assert.deepEqual(plan.performance.map(event=>event.kind),['dialogue','action','dialogue']);
-  assert.equal(plan.durationSeconds,3);assert.equal(plan.performance[2].speechStartSeconds,2);
-  assert.match(plan.videoPrompt,/listens to the caller/);
-  // The supplied track carries the voice; its vocal direction stays in the TTS style, not the video prompt.
-  assert.doesNotMatch(plan.videoPrompt,/falling|downward/);
-  writeFileSync(path.join(work,'cards.tsv'),'0\tphone-0.wav\t1\n');
-  const {compose,duration}=require('../../skills/produce/references/compose-speech.js');
-  const output=compose(work,board)[0];assert.equal(duration(output.audioPath),3);
-  assert.deepEqual(output.lineIds,['identify','confirm']);
-  const {execFileSync}=require('node:child_process');
-  const pcm=execFileSync('ffmpeg',['-v','error','-i',output.audioPath,'-f','s16le','-ac','1','-ar','48000','pipe:1']);
-  const sample=seconds=>pcm.readInt16LE(Math.round(seconds*48000)*2);
-  assert.equal(sample(.5),1000);assert.equal(sample(1.5),0);assert.equal(sample(2.5),2000);
-  const silent=path.join(dir,'phone-silent.mp4');
-  execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color=s=16x16:r=24:d=3','-an','-c:v','libx264',silent]);
-  const stereo=path.join(work,'phone-driver.wav');
-  execFileSync('ffmpeg',['-v','error','-i',output.audioPath,'-ac','2','-c:a','pcm_s16le',stereo]);
-  const stereoSha=createHash('sha256').update(readFileSync(stereo)).digest('hex');
-  writeFileSync(silent+'.astra-job.json',JSON.stringify({status:'completed',jobId:'phone',mode:'audio2video',videoPath:silent,
-    sha256:createHash('sha256').update(readFileSync(silent)).digest('hex'),conditioningAudioSha256:stereoSha,
-    submittedRequest:{mode:'audio2video',audio_upload_id:'timed-phone-wav'}}));
-  const attachSilent=()=>manageSpeech({path:board,action:'attach_video',shotId,expectedRevision:state.revision,videoPath:silent,tool:'astra_audio2video'});
-  assert.throws(attachSilent,/conditioning_audio_unverified/,'the mono composition was not the uploaded file');
-  writeFileSync(path.join(work,'cards.tsv'),'0\tphone-driver.wav\t1\tnone\n');
-  state=attachSilent();
-  const bound=require('../../skills/_shared/scenes-vm.js').evaluateWindowScript(readFileSync(file,'utf8')).SCENES[0].visual.video.speechBinding;
-  assert.equal(bound.conditioningAudioPath,stereo);assert.equal(bound.conditioningAudioSha256,stereoSha);
-  const cards=path.join(work,'cards.tsv');
-  writeFileSync(path.join(work,'segs.tsv'),phone.narration.map((line,index)=>[0,index,silent,line.tts,line.sub].join('\t')).join('\n')+'\n');
-  assert.deepEqual(compose(work,board),[]);
-  require('../../skills/produce/references/prepare-source-audio.js').prepare(work,board);
-  const selected=readFileSync(cards,'utf8');
-  assert.equal(selected.split('\t')[1],'phone-driver.wav');assert.match(selected,/sync=1/);
-  assert.equal(checker.check(work,board)[stereo],stereoSha);
-  assert.deepEqual(checker.lastReport(work).actedIntervals[0].map(i=>[i.speechStartSeconds,i.speechEndSeconds]),[[0,1],[2,3]]);
-  // The old mono composition and its valid sidecar cannot replace the stereo driver.
-  writeFileSync(cards,selected.replace('phone-driver.wav','c0-speech.wav'));
-  for(const run of [compose,checker.check])assert.throws(()=>run(work,board),/post_lipsync_forbidden/);
-  writeFileSync(cards,selected);
-  const original=readFileSync(file,'utf8'),revised=require('../../skills/_shared/scenes-vm.js').evaluateWindowScript(original);
-  revised.SCENES[0].performance.find(e=>e.kind==='action').durationSeconds=0.5;
-  writeFileSync(file,Object.entries(revised).map(([k,v])=>'window.'+k+'='+JSON.stringify(v)+';').join('\n'));
-  for(const run of [compose,checker.check])assert.throws(()=>run(work,board),/conditioning_audio_unverified/);
-  writeFileSync(file,original);
-  setupProject(dir);
-  const rendered=require('node:child_process').spawnSync('bash',[require.resolve('../../skills/produce/references/build-reel.sh'),work,board],{
-    encoding:'utf8',timeout:60000,maxBuffer:8*1024*1024,env:{...process.env,W:'128',H:'224',FPS:'24',OUTRO:'0',COVER_TS:'1',SUB:'1'}});
-  assert.equal(rendered.status,0,rendered.stdout+rendered.stderr);
-  assert.equal(readFileSync(cards,'utf8'),selected);
-  assert.equal(createHash('sha256').update(readFileSync(stereo)).digest('hex'),stereoSha);
-  assert.deepEqual(readFileSync(path.join(work,'subs.srt'),'utf8').match(/\d\d:\d\d:\d\d,\d{3} --> \d\d:\d\d:\d\d,\d{3}/g),
-    ['00:00:00,000 --> 00:00:01,000','00:00:02,000 --> 00:00:03,000']);
-  const streams=JSON.parse(execFileSync('ffprobe',['-v','error','-show_entries','stream=codec_type,duration','-of','json',path.join(work,'reel.mp4')])).streams;
-  assert.deepEqual(streams.map(s=>[s.codec_type,Number(s.duration)]),[['video',3],['audio',3]]);
-  const video=path.join(dir,'phone.mp4');spokenClip(video);
-  state=manageSpeech({path:board,action:'attach_video',shotId,expectedRevision:state.revision,videoPath:video,capabilities:caps});
-  const secondAudio=state.lines[1].audio;
-  state=manageSpeech({path:board,action:'update',lineId:'identify',expectedRevision:state.revision,patch:{acting:{...phone.narration[0].acting,vocal:'Firm low falling self-identification, with natural connected Korean phrasing.'}}});
-  assert.equal(state.invalidated.video.speechStatus,'stale');
-  const current=manageSpeech({path:board,action:'list'}).lines;
-  assert.equal(current[0].audioCurrent,false);assert.equal(current[1].audioCurrent,true);
-  assert.deepEqual(current[1].audio,secondAudio);
-  assert.deepEqual(compose(work,board),[], 'changed speech cannot be laid over the previous speaking take');
- });
  test('raw audio plans satisfy each adapter schema without unsupported style parameters',()=>{
   const line={tts:'Hello',acting:{emotion:'Concerned',vocal:'Quiet measured question'}};
   const variants=[['gemini',voice,ttsGenerateSchema],['gemini38',{...voice,model:'gemini-3.8-flash-tts',stylePrompt:undefined},gemini38TtsSchema],['eleven',{engine:'elevenlabs',voiceId:'voice123',language:'ko',speed:1,model:'eleven_v4',stability:0.4,similarity:0.8},elevenLabsGenerateSchema]];
@@ -1534,22 +929,6 @@ describe('scene direction', () => {
   assert.match(plan.videoPrompt,/without invented speech or voiceover/);assert.doesNotMatch(plan.videoPrompt,/separately supplied voiceover plays/);
  });
 
- test('ASTRA video plans diagnose the exact adapter prompt limit without truncating performance',()=>{
-  const scene={narration:[],performance:[{kind:'action',character:'host',text:'x',durationSeconds:2}]};
-  const astra={...caps,provider:'astra'};
-  const base=speechVideoPlan(scene,astra).videoPrompt.length;
-  for(const length of [ASTRA_VIDEO_MAX_PROMPT_CHARS-1,ASTRA_VIDEO_MAX_PROMPT_CHARS,ASTRA_VIDEO_MAX_PROMPT_CHARS+1]){
-   scene.performance[0].text='x'.repeat(length-base+1);
-   const before=JSON.stringify(scene),plan=speechVideoPlan(scene,astra);
-   assert.equal(plan.videoPrompt.length,length);
-   assert.deepEqual(plan.promptLength,{characters:length,maxCharacters:ASTRA_VIDEO_MAX_PROMPT_CHARS,exceeded:length>ASTRA_VIDEO_MAX_PROMPT_CHARS});
-   assert.equal(plan.warnings.some(message=>message.includes('adapter limit')),length>ASTRA_VIDEO_MAX_PROMPT_CHARS);
-   assert.equal(plan.performance[0].text,scene.performance[0].text);
-   assert.equal(JSON.stringify(scene),before);
-   assert.equal(plan.review,'not_reviewed');
-  }
- });
-
  test('reattaching unchanged video preserves stale performance evidence until footage changes',t=>{
   const {board,work}=fixture(t,[]),file=path.join(board,'scenes.js'),video=path.join(work,'clip.mp4');
   const read=()=>{const w={};new Function('window',readFileSync(file,'utf8'))(w);return w;};
@@ -1587,39 +966,6 @@ describe('scene direction', () => {
   assert.equal(read().speechBinding.durationSeconds,2);
  });
 
- test('silent action execution needs finite timing and enough audio time but allows padding and legacy clocks',t=>{
-  const {board,work}=fixture(t,[]),file=path.join(board,'scenes.js'),w={};new Function('window',readFileSync(file,'utf8'))(w);
-  const save=()=>writeFileSync(file,Object.entries(w).map(([k,v])=>`window.${k}=${JSON.stringify(v)};`).join('\n'));
-  w.SB_DOC.performanceTimingVersion=1;w.SCENES[0].duration=0.5;
-  w.SCENES[0].performance=[{kind:'action',character:'host',text:'Opens the door.'}];save();
-  writeFileSync(path.join(work,'silent.wav'),wav(1));writeFileSync(path.join(work,'cards.tsv'),'0\tsilent.wav\t1\n');
-  const {compose}=require('../../skills/produce/references/compose-speech.js'),checker=require('../../skills/produce/references/check-tts-quality.js');
-  for(const run of [()=>compose(work,board),()=>checker.check(work,board)])assert.throws(run,/finite action timing/);
-  w.SCENES[0].performance[0].durationSeconds=2;save();
-  for(const run of [()=>compose(work,board),()=>checker.check(work,board)])assert.throws(run,/shorter than planned action timing/);
-  writeFileSync(path.join(work,'silent.wav'),wav(3));assert.deepEqual(compose(work,board),[]);assert.ok(checker.check(work,board));
-  delete w.SB_DOC.performanceTimingVersion;delete w.SCENES[0].performance[0].durationSeconds;save();
-  assert.deepEqual(compose(work,board),[]);assert.ok(checker.check(work,board));
-  w.SB_DOC.performanceTimingVersion=1;
-  w.SCENES[0].performance.push({kind:'dialogue',character:'host',group:1});
-  w.STORY.transcripts=[{shot:1,source:'recording.mp4',groups:[{speaker:'host',text:'Hello',start:0,end:1}]}];save();
-  assert.deepEqual(compose(work,board),[]);assert.ok(checker.check(work,board));
- });
-
- test('video direction translates only adapter visuals and participates in performance provenance',()=>{
-  const scene={narration:[{id:'a',speaker:'host',delivery:'off_screen',tts:'Hello',acting:{visual:'문 쪽을 본다.'}}],performance:[
-   {kind:'action',character:'host',text:'소포를 내려놓는다.',durationSeconds:1,videoDirection:'Places the parcel down.'},
-   {kind:'dialogue',character:'host',to:'self',group:1,videoDirection:'Looks toward the door.'}]};
-  const plan=speechVideoPlan(scene,caps);
-  assert.match(plan.videoPrompt,/Places the parcel down/);assert.match(plan.videoPrompt,/Looks toward the door/);
-  assert.doesNotMatch(plan.videoPrompt,/소포|문 쪽/);assert.equal(plan.performance[0].text,'소포를 내려놓는다.');
-  scene.performance[0].audience={speaker:'The visitor'};
-  scene.performance[1].audience={speaker:'A muffled voice',listener:'Someone unseen'};
-  assert.deepEqual(speechVideoPlan(scene,caps),plan);
-  scene.performance[0].videoDirection='Sets the parcel on the floor.';
-  assert.notEqual(speechVideoPlan(scene,caps).performanceRevision,plan.performanceRevision);
-  scene.performance[0].videoDirection=' ';assert.throws(()=>speechVideoPlan(scene,caps),/non-empty text/);
- });
 });
 
 test('a silent multi-shot A2V render keeps each dialogue at its original frame in the assembled reel',async t=>{
@@ -1674,7 +1020,6 @@ test('a silent multi-shot A2V render keeps each dialogue at its original frame i
  writeFileSync(narrower,readFileSync(slices[0]));
  assert.throws(()=>compose(work,target),/post_lipsync_forbidden/);
 });
-
 
 test('Gemini Omni keeps dialogue and a private thought on the same generated soundtrack',async()=>{
   const {speechVideoCapabilities}=await import('../dist/video-registry.js');

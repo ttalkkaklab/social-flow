@@ -327,7 +327,7 @@ independent actions. Unknown action durations are valid draft findings; older un
 timing retains its compatibility path and an explicit warning, not a fabricated duration. Keep each speaker’s lines and audio
 receipts separate. The speech composer joins one speaker’s takes per shot in performance order. Reconcile performance group references when splitting at a change of speaker.
 
-Translate the dramatic situation into optional per-line `acting` before production:
+Write an English `acting.direction` for each line. Optional fields include
 `context`, `intent`, `emotion`, `vocal`, `visual`, `leadInSeconds` and `tailOutSeconds`.
 Choose the line boundary by speech purpose as well as emotion. One calm speaker can identify
 themselves, listen, then question an offer. Preserve these as separate speech groups with
@@ -373,7 +373,9 @@ the performance; a text field alone is not proof of an executable or rendered ac
 
 Estimate shot time only after laying out words and actions. Per-line `acting.visual`
 happens with speech. Write the concurrent observable cue as a `performance` action
-with the matching `withGroup`. If technical staging differs from the public wording,
+with the matching `withGroup`, checking that mouth, breath and hands do not conflict
+with speaking (never pair muteness, covering the mouth or holding breath with that same
+character's `withGroup` unless muffled speech is itself the performed gag). If technical staging differs from the public wording,
 put the matching staging sentence in the action's `videoDirection` and its public
 description in `text`. Keep an earlier action in its original interval and remove
 a duplicate instruction on the later line. An independent action or response may need its own interval. Do not

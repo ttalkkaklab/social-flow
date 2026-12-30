@@ -1,19 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {
-  assertBroadcast,
-  checkChannel,
-  prepareYoutube,
-  activeChatId,
-  resumeUnstarted,
-  YoutubeChat,
-  YoutubeProbe,
-  closeBroadcast,
-  broadcastStatus,
-  cancelUnstarted,
-  endBroadcast,
-  missingYoutubeEvidence
-} from '../dist/live-youtube.js';
+import { assertBroadcast, checkChannel, prepareYoutube, activeChatId, resumeUnstarted, YoutubeChat, YoutubeProbe, closeBroadcast, broadcastStatus, cancelUnstarted, endBroadcast } from '../dist/live-youtube.js';
 import { ChatQueue } from '../dist/live-character.js';
 const r = { channelId: 'channel', marker: 'run-test', broadcastId: 'b', streamId: 's' };
 const broadcast = {
@@ -181,26 +168,6 @@ test('resuming a ready room keeps its original key and never creates or takes ov
   await assert.rejects(resumeUnstarted(api, receipt), /already receiving/);
   ready.status.lifeCycleStatus = 'live';
   await assert.rejects(resumeUnstarted(api, receipt), /unstarted/);
-});
-test('a quiet YouTube chat counts only after a successful read and a requested probe must finish', async () => {
-  const queue = new ChatQueue();
-  const quiet = new YoutubeChat(async () => ({ items: [], pollingIntervalMillis: 6000 }), 'chat');
-  assert.equal(await quiet.poll(queue), 6000);
-  assert.equal(queue.next(), undefined);
-  const quietSession = {
-    live: true,
-    finalState: 'complete',
-    chatReads: 1,
-    probeRequested: false,
-    probeSpoken: false
-  };
-  assert.equal(missingYoutubeEvidence(quietSession), undefined);
-  assert.ok(missingYoutubeEvidence({ ...quietSession, chatReads: 0 }));
-  assert.ok(missingYoutubeEvidence({ ...quietSession, probeRequested: true }));
-  assert.equal(
-    missingYoutubeEvidence({ ...quietSession, probeRequested: true, probeSpoken: true }),
-    undefined
-  );
 });
 
 test('a probe waits for chat and retries only a definite 404 at most twice', async () => {

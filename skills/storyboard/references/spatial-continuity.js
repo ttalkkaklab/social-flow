@@ -143,16 +143,85 @@ function propFace(id,mark,camera,world,aspect,phase,warn) {
     ...(mark.edgeOn ? {edgeOn:true} : {})};
 }
 
+function placeOf(card,scenes) {
+  const loc = card.shot?.location || {};
+  return loc.zoneId ? loc.id+'/'+loc.zoneId : loc.continuityGroup || loc.id || card.visual?.locationId || card.locationId || scenes.get(card.scene)?.locationId || card.place;
+}
+
+function playbackCards(board) {
+  const cards = board.SCENES || [];
+  return board.STRUCTURE?.scenes?.length ? outline(board,'shots').playback.map(row=>cards[row.no-1]) : cards;
+}
+
+// One recorded change of an occupant. The review and the staging signature
+// both carry the room forward with it.
+function applyChange(roster,change,warn=()=>{}) {
+  const old = roster.get(change.actor);
+  if (change.kind !== 'enter' && (!old || old.exited)) { warn('spatial_actor_unknown '+change.actor); return; }
+  if (change.kind === 'exit') roster.set(change.actor,{...old,exited:true});
+  if (change.kind === 'enter' || change.kind === 'move') {
+    if (change.kind === 'enter' && old && !old.exited) warn('spatial_duplicate_entry '+change.actor);
+    roster.set(change.actor,{...old,position:change.position,height:change.height ?? old?.height,seat:change.seat,
+      target:change.target ?? old?.target,exited:false});
+  }
+  if (change.kind === 'pose') {
+    if (!vector(change.headOffsetM) || change.position || change.seat || change.height ||
+      Math.hypot(...change.headOffsetM)>old.height*.5) warn('spatial_pose_invalid '+change.actor);
+    else roster.set(change.actor,{...old,headOffsetM:change.headOffsetM});
+  }
+  if (change.kind === 'look') roster.set(change.actor,{...old,target:change.target,vertical:change.vertical,
+    eyesClosed:change.eyesClosed});
+}
+
+const atMark=(c,t)=>c.phase===t.phase && (c.guideFrame===undefined ? !t.guideFrame : c.guideFrame===(t.guideFrame ?? t.matchedGuide));
+
+function cameraTrack(card,spec) {
+  const loc = card.shot?.location || {}, authoredCamera = lookup(spec?.cameras,card.id);
+  return {authoredCamera,keys:loc.staging?.camera || (authoredCamera ? [].concat(authoredCamera) : []),
+    samples:card.visual?.stagingPreview?.contact?.samples || []};
+}
+
+function checkChanges(changes,times,warn) {
+  for (const change of changes) {
+    if (change.guideFrame!==undefined && (change.phase!=='middle' || !Number.isInteger(change.guideFrame) ||
+      !times.some(t=>t.guideFrame===change.guideFrame || t.matchedGuide===change.guideFrame)))
+      warn('spatial_change_waypoint '+change.actor);
+    if (!phases.includes(change.phase) || !safe(change.actor) || !change.reason?.trim() ||
+      (!['enter','exit','move','look','pose'].includes(change.kind) ||
+        change.kind!=='pose' && change.headOffsetM!==undefined)) warn('spatial_change_invalid');
+  }
+}
+
+// Who stands where in a registered place when this shot opens, on the clock and records
+// sceneState uses. Only the result counts: two routes to the same marks are the same room.
+// An unresolved change on the way leaves the state unsettled.
+function incomingState(board,card) {
+  const scenes = new Map((board.STRUCTURE?.scenes || []).map(s=>[s.no,s]));
+  const place = placeOf(card,scenes), spec = lookup(board.SB_DOC?.spatialContinuity?.places,place);
+  if (!spec) return;
+  const roster = new Map(Object.entries(spec.actors || {}));
+  const cards = playbackCards(board), at = cards.indexOf(card);
+  let settled = at>=0;
+  const warn = ()=>{ settled = false; };
+  for (const prior of cards.slice(0,Math.max(at,0))) {
+    const changes = lookup(spec.changes,prior.id) || [];
+    if (!changes.length || placeOf(prior,scenes)!==place) continue;
+    const {keys,samples} = cameraTrack(prior,spec), times = sampleTimes(prior,keys,samples,warn);
+    checkChanges(changes,times,warn);
+    for (const instant of times) for (const change of changes) if (atMark(change,instant)) applyChange(roster,change,warn);
+  }
+  return {settled,roster:[...roster].sort(([a],[b])=>a<b?-1:1).map(([id,{exited,...state}])=>[id,exited ? {...state,exited} : state])};
+}
+
 function sceneState(board) {
   const scenes = new Map((board.STRUCTURE?.scenes || []).map(s=>[s.no,s]));
   const registry = board.SB_DOC?.spatialContinuity;
   if (registry && (registry.version !== 1 || !registry.places)) throw Error('spatial_registry_invalid: supply version 1 and places');
   const rooms = new Map(), results = new Map();
   const cards = board.SCENES || [];
-  const order = board.STRUCTURE?.scenes?.length ? outline(board,'shots').playback.map(row=>cards[row.no-1]) : cards;
-  for (const card of order) {
+  for (const card of playbackCards(board)) {
     const loc = card.shot?.location || {}, visual = card.visual || {};
-    const place = loc.continuityGroup || loc.id || visual.locationId || card.locationId || scenes.get(card.scene)?.locationId || card.place;
+    const place = placeOf(card,scenes);
     const cast = people(card);
     const shared = cast.length>1 && board.STORY?.shotVideoVersion===2 && !visual.slide;
     if (!place) {
@@ -162,9 +231,7 @@ function sceneState(board) {
     const spec = lookup(registry?.places,place);
     const actors = loc.blocking?.actors || [];
     const preview = visual.stagingPreview;
-    const samples = preview?.contact?.samples || [];
-    const authoredCamera = lookup(spec?.cameras,card.id);
-    const keys = loc.staging?.camera || (authoredCamera ? [].concat(authoredCamera) : []);
+    const {authoredCamera,keys,samples} = cameraTrack(card,spec);
     if (!rooms.has(place) || (loc.continuityBreak && !spec)) {
       rooms.set(place,{roster:new Map(Object.entries(spec?.actors || {})),landmarks:spec?.landmarks || {}});
     }
@@ -212,14 +279,7 @@ function sceneState(board) {
       (/\b(?:all|every|only) (?:shots? |views? |cameras? )?(?:(?:are|is|stay|remain) )?(?:locked|static)\b/i.test(policy) || lockedCount.test(policy)) &&
       !/\b(?:except|unless|apart from)\b/i.test(policy))
       warn('spatial_camera_policy '+technique);
-    for (const change of changes) {
-      if (change.guideFrame!==undefined && (change.phase!=='middle' || !Number.isInteger(change.guideFrame) ||
-        !times.some(t=>t.guideFrame===change.guideFrame || t.matchedGuide===change.guideFrame)))
-        warn('spatial_change_waypoint '+change.actor);
-      if (!phases.includes(change.phase) || !safe(change.actor) || !change.reason?.trim() ||
-        (!['enter','exit','move','look','pose'].includes(change.kind) ||
-          change.kind!=='pose' && change.headOffsetM!==undefined)) warn('spatial_change_invalid');
-    }
+    checkChanges(changes,times,warn);
     const focusPlan=lookup(spec?.focusMarks,card.id);
     const rack=card.shot?.techniques?.find(t=>t.id==='camera.rack-focus');
     if (rack && focusPlan) {
@@ -242,28 +302,11 @@ function sceneState(board) {
       .filter(([,mark])=>mark?.normal).map(([id])=>id)));
     const floorMarks=new Map((loc.staging?.actors || []).map(a=>[a.id,a.via || []]));
     const frameCount=preview?.frames || samples.at(-1)?.frame;
-    const atMark=(c,t)=>c.phase===t.phase && (c.guideFrame===undefined ? !t.guideFrame : c.guideFrame===(t.guideFrame ?? t.matchedGuide));
     for (const [index,instant] of times.entries()) {
       const {phase,i,time,sample,camera,guide,guideFrame,matchedGuide}=instant;
       const aspect=camera?.width && camera?.height ? camera.width/camera.height : boardAspect;
       const applies=c=>atMark(c,instant);
-      for (const change of changes.filter(applies)) {
-        const old = roster.get(change.actor);
-        if (change.kind !== 'enter' && (!old || old.exited)) { warn('spatial_actor_unknown '+change.actor); continue; }
-        if (change.kind === 'exit') roster.set(change.actor,{...old,exited:true});
-        if (change.kind === 'enter' || change.kind === 'move') {
-          if (change.kind === 'enter' && old && !old.exited) warn('spatial_duplicate_entry '+change.actor);
-          roster.set(change.actor,{...old,position:change.position,height:change.height ?? old?.height,seat:change.seat,
-            target:change.target ?? old?.target,exited:false});
-        }
-        if (change.kind === 'pose') {
-          if (!vector(change.headOffsetM) || change.position || change.seat || change.height ||
-            Math.hypot(...change.headOffsetM)>old.height*.5) warn('spatial_pose_invalid '+change.actor);
-          else roster.set(change.actor,{...old,headOffsetM:change.headOffsetM});
-        }
-        if (change.kind === 'look') roster.set(change.actor,{...old,target:change.target,vertical:change.vertical,
-          eyesClosed:change.eyesClosed});
-      }
+      for (const change of changes.filter(applies)) applyChange(roster,change,warn);
       const seats = new Set();
       const points = [], world = new Map(), measured = [];
       function pin(id,pos,person,seat) {
@@ -291,8 +334,9 @@ function sceneState(board) {
           if (Math.abs(xy[0]-p.xy[0])>.13) {
             // Blender measures the head, not the feet. A keyed bow can
             // carry the head sideways without changing the person's seat.
-            const poses=person && loc.staging?.actors?.find(a=>a.id===id)?.poses;
-            const keyed=Array.isArray(poses) && poses.some(k=>{
+            const actorStage=person && loc.staging?.actors?.find(a=>a.id===id);
+            const poses=[...(actorStage?.poses||[]), ...((actorStage?.boneKeys||[]).flatMap(tr=>tr.keys||[]))];
+            const keyed=poses.length>0 && poses.some(k=>{
               const frame=1+Math.ceil(k.at*(frameCount-1)-1e-7);
               const pose=samples.find(r=>r.frame===frame)?.subjects?.[id];
               return frame<=sample.frame && pose?.inFrame && !pose.blockedBy &&
@@ -324,7 +368,7 @@ function sceneState(board) {
           if (!cast.includes(id)) warn('spatial_cast_missing '+phase+' '+id);
           if (guide?.framing?.subjectId===id && ((guide.framing.position==='left' && point.x>.56) ||
             (guide.framing.position==='right' && point.x<.44))) warn('spatial_framing_reversed '+phase+' '+id);
-          if (guide?.visibleSubjects && !guide.visibleSubjects.includes(id)) warn('spatial_guide_missing '+phase+' '+id);
+          if (guide?.visibleSubjects && !guide.visibleSubjects.includes(id) && !guide.visibleRegions?.some(r=>r.actor===id)) warn('spatial_guide_missing '+phase+' '+id);
         }
         if (visible && !person && samples.length && !ray) warn('spatial_landmark_unmeasured '+phase+' '+id);
         points.push(point);
@@ -398,7 +442,8 @@ function sceneState(board) {
       for (const item of actors) if (spec && !roster.has(item.id) && (i===2 || sample?.subjects?.[item.id]?.inFrame))
         warn('spatial_unregistered '+phase+' '+item.id);
       const focusKey=guideFrame || matchedGuide;
-      const focus=(focusKey && lookup(focusPlan,'guide-'+focusKey)) || lookup(focusPlan,phase) || focusPlan?.start;
+      const currentMark=(focusKey && lookup(focusPlan,'guide-'+focusKey)) || lookup(focusPlan,phase);
+      const focus=currentMark || focusPlan?.start;
       const settings=focus?.distanceM===undefined ? visual.camera : {...visual.camera,focusDistanceM:focus.distanceM,
         fStop:focus.fStop ?? visual.camera?.fStop};
       const metrics = {downDeg:tilt(camera),focusRange:optics(camera,settings),axes:[]};
@@ -459,7 +504,13 @@ function sceneState(board) {
         const size=guide?.framing?.size || (i===2 && card.shot?.landing?.size) || card.shot?.size;
         const depth=card.shot?.depth;
         const intended=depth?.focusId ?? (depth?.mode==='shallow' ? main : undefined);
-        const targets=new Set(focus?.ids ?? (intended ? [intended] : []));
+        const planes=phase==='start' && Array.isArray(depth?.planeIds) ? depth.planeIds : undefined;
+        const measure=depth?.planeIds ? currentMark : focus;
+        const mapped=planes ?? (depth?.focusId ? [depth.focusId] : undefined);
+        const targets=new Set(measure?.ids ?? mapped ?? (intended ? [intended] : []));
+        if (phase==='start' && mapped?.some(id=>!targets.has(id)))
+          warn('spatial_focus_binding '+phase+' '+mapped.join(' '));
+        if (depth?.planeIds && (planes || measure)) metrics.requireFocus=true;
         const inRange=(id,d)=>{
           if (range && (d<range.nearM || range.farM!==null && d>range.farM))
             warn('spatial_focus_miss '+id+' '+phase);
@@ -469,7 +520,7 @@ function sceneState(board) {
         const marks=Object.keys(focus?.props || {});
         for (const id of marks) if (faces.has(id) && vector(focus.props[id]))
           warn('spatial_prop_orientation_missing '+phase+' '+id);
-        if (focus || depth?.focusId) {
+        if (measure || mapped) {
           if (!range) warn('spatial_focus_optics_missing '+phase);
           metrics.focusTargets=[];
           for (const id of new Set([...targets,...marks])) {
@@ -486,6 +537,12 @@ function sceneState(board) {
             if (!distance) {warn('spatial_focus_target_missing '+phase+' '+id);continue;}
             metrics.focusTargets.push({id,depth:distance});
             inRange(id,distance);
+          }
+          if (phase==='start' && planes) {
+            const depths=planes.map(id=>metrics.focusTargets.find(t=>t.id===id)?.depth);
+            if (depths.some(value=>!Number.isFinite(value))) warn('spatial_focus_binding '+phase+' '+planes.join(' '));
+            else if (depths.some((value,index)=>index>0 && value<depths[index-1]))
+              warn('spatial_focus_order '+phase+' '+planes.join(' '));
           }
           // A visible subject relinquishing focus must leave the sharp
           // plane. Checking only that the new mark is sharp misses a deep hold.
@@ -523,7 +580,7 @@ function sceneState(board) {
             if (limits && (p.bodySpan<limits[0]-allowance || p.bodySpan>limits[1]+allowance))
               warn('spatial_size_mismatch '+size+' '+p.id);
           }
-          if (!focus && (depth?.mode==='deep' || depth?.focus===p.id || intended===p.id))
+          if (!focus && !mapped && !depth?.planeIds && (depth?.mode==='deep' || depth?.focus===p.id || intended===p.id))
             inRange(p.id,p.depth);
         }
       }
@@ -640,7 +697,10 @@ function compare(plan,observations) {
       if (!actual) {problems.push('spatial_missing '+label+' '+p.id); continue;}
       if (p.edgeOn && !actual.edgeOn) problems.push('spatial_prop_edge '+label+' '+p.id);
       if (actual.edgeOn && p.incidence?.camera!==undefined) problems.push('spatial_prop_facing '+label+' '+p.id);
-      if (actual.focus==='soft' && frame.metrics?.focusTargets?.some(t=>t.id===p.id))
+      const required=frame.metrics?.focusTargets?.some(t=>t.id===p.id);
+      if (required && frame.metrics.requireFocus && !actual.focus)
+        problems.push('spatial_unverified focus '+label+' '+p.id);
+      if (actual.focus==='soft' && required)
         problems.push('spatial_focus_soft '+label+' '+p.id);
       if (frame.metrics?.rackSoft) {
         if (actual.focus==='sharp' && frame.metrics.rackSoft.includes(p.id))
@@ -699,4 +759,4 @@ function compare(plan,observations) {
   }
   return problems;
 }
-module.exports={sceneState,promptFor,compare};
+module.exports={sceneState,incomingState,promptFor,compare};

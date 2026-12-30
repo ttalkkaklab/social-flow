@@ -1,6 +1,6 @@
-import { mkdirSync, readFileSync, realpathSync, renameSync, writeFileSync } from 'node:fs';
+import { readFileSync, realpathSync } from 'node:fs';
 import path from 'node:path';
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { z } from 'zod';
 import { requestGenai, requestGenaiMedia } from './astra-genai-client.js';
@@ -322,39 +322,6 @@ export function preparedReply(config, question) {
         .trim();
     const key = normalize(question);
     return config.reactions.find((r) => r.questions.some((q) => normalize(q) === key))?.answer;
-}
-export async function preparedSpeech(config, actor, text, signal) {
-    const dir = path.join(realpathSync(config.project), '.social-flow/live-voices');
-    mkdirSync(dir, { recursive: true, mode: 0o700 });
-    const hash = (b) => createHash('sha256').update(b).digest('hex');
-    const key = hash(JSON.stringify([
-        2,
-        config.channel,
-        config.character,
-        actor.identityHash,
-        actor.language,
-        actor.voice,
-        actor.model,
-        text
-    ]));
-    const file = path.join(dir, key + '.pcm');
-    try {
-        const data = readFileSync(file);
-        const pcm = data.subarray(64);
-        if (pcm.length > 0 &&
-            pcm.length <= RATE * 2 * MAX_SPEECH_SECONDS &&
-            hash(pcm) === data.subarray(0, 64).toString())
-            return pcm;
-    }
-    catch (e) {
-        if (e.code !== 'ENOENT')
-            throw e;
-    }
-    const pcm = await synthesize(actor, text, signal);
-    const tmp = file + '.' + randomUUID() + '.tmp';
-    writeFileSync(tmp, Buffer.concat([Buffer.from(hash(pcm)), pcm]), { mode: 0o600, flag: 'wx' });
-    renameSync(tmp, file);
-    return pcm;
 }
 export const chatEvent = z
     .object({

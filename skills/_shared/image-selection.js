@@ -85,13 +85,27 @@ function readImageContext(directory, assetId) {
   const stagedShots = (board.SCENES ?? []).filter(s => s?.shot?.location?.staging || s?.visual?.stagingPreview)
     .map(s => s.id).filter(id => /^s[0-9]{4,}$/.test(id));
   const managedBoard = Boolean(board.STORY?.shotVideoVersion || board.STORY?.authoring === 'story-first');
-  const managedShots = (board.SCENES ?? [])
-    .filter(s => s?.id && !['broll', 'outro'].includes(s.type) && (managedBoard || /^s[0-9]{4,}$/.test(s.id)))
-    .map(s => String(s.id).toLowerCase());
+  const cards = (board.SCENES ?? [])
+    .filter(s => s?.id && !['broll', 'outro'].includes(s.type) && (managedBoard || /^s[0-9]{4,}$/.test(s.id)));
+  const managedShots = cards.map(s => String(s.id).toLowerCase());
+  // A splice has its own ID. A slide can name several pictures independently
+  // of the card that presents them. Only accept identities the board declares.
+  const nonShotAsset = (board.SCENES ?? []).some(s =>
+    s?.type === 'broll' && s.id === assetId && !s.shot?.location?.staging && !s.visual?.stagingPreview ||
+    Array.isArray(s?.visual?.slide?.arts) && s.visual.slide.arts.some(art =>
+      art?.id === assetId || art?.assetId === assetId || typeof art?.file === 'string' && path.parse(art.file).name === assetId));
+  // A board can point outside images/ after an import. Protect the actual
+  // bindings too, including a guide or shared scene endpoint.
+  const pictures = row => [row?.frames?.start, row?.frames?.end];
+  const shotOutputs = [...cards.flatMap(s => [s.referenceImage, s.visual?.bg, ...pictures(s.visual),
+    ...(s.visual?.guideFrames ?? []).map(g => g?.path)]),
+    ...(board.STRUCTURE?.scenes ?? []).flatMap(s => [...pictures(s), ...(s.parts ?? []).flatMap(pictures)])]
+    .filter(p => typeof p === 'string' && p && !/^[a-z]+:/i.test(p)).map(p => path.resolve(root,'storyboard',p));
   return { directory: root, assetId, selection, source, authorization, sheets, sheetDirectory,
     decisionDirectory: fs.existsSync(boardFile) ? path.dirname(boardFile) : sheetDirectory,
     ...(stagedShots.length ? { stagedShots } : {}),
-    ...(managedShots.length ? { managedShots } : {}),
+    ...(nonShotAsset ? { nonShotAsset } : {}),
+    ...(managedShots.length ? { managedShots, shotOutputs, managedEpisode: managedBoard || path.basename(path.dirname(root)) === 'episodes' } : {}),
     revision: hash({ selection, source, snapshotRevision, authorization, overrides }) };
 }
 module.exports = { readImageContext, findImageWorkspace };

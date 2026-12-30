@@ -44,6 +44,7 @@ export async function quoteHiggsfield(key, args, inputs) {
     const raw = await requestGenai('POST', route, {
         key,
         model: args.model,
+        ...(args.mode ? { mode: args.mode } : {}),
         prompt: args.prompt,
         duration: args.durationSeconds,
         generate_audio: args.generateAudio,
@@ -140,6 +141,8 @@ export async function saveHiggsfieldOutput(receipt, args, expectedSha256) {
     });
     if (saved.success)
         Object.assign(saved.meta, {
+            model: args.model,
+            promptSha256: createHash('sha256').update(args.prompt).digest('hex'),
             quotedResolution: args.resolution,
             native,
             sha256,

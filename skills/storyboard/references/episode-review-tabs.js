@@ -16,6 +16,39 @@ function shotPromptItems(visual, includeVideo, word) {
   ];
   return items.filter(([,text]) => typeof text === 'string' && text.trim());
 }
+function showReturnViewing(story, report, word) {
+  if (!report) return;
+  const panel = document.createElement('details');
+  panel.className = 'ep-prose ep-promises';
+  story.append(panel);
+  const add = (tag,value)=>{
+    const element = document.createElement(tag);
+    element.textContent = value;
+    panel.append(element);
+    return element;
+  };
+  const label = {
+    mapped:word('연결됨','Mapped'), pending:word('확인 전','Pending'), unchecked:word('미확인','Unchecked'),
+    removed:word('누락','Removed'), present:word('확인함','Present'), stale:word('다시 확인','Recheck'),
+    recognition:word('익숙한 행동','Recognition'), change:word('이번 변화','Change'),
+    matched:word('원문 일치','Source matched'),unverified:word('출처 미확인','Unverified')
+  };
+  add('summary',word('다시 찾아올 이유','Why come back?')+' · '+report.motives.map(m=>word(m.ko,m.en)).join(' + '));
+  add('p',report.review ? word('독립 검증 보류','Verification pending') : word('작가의 예상 · 실제 재방문 미측정','Author hypothesis · return not measured'));
+  for (const motive of report.motives) add('h3',word(motive.question.ko,motive.question.en));
+  add('p',word('반복할 경험','Repeat')+' · '+report.plan.repeat);
+  add('p',word('이번 편의 변화','Variation')+' · '+report.plan.variation);
+  add('p',report.plan.reason).className='ep-stage-question';
+  for (const a of report.anchors) {
+    add('h3',[label[a.role],word('비트 ','Beat ')+a.beat,...a.eventKeys,...a.shotIds,label[a.status]].join(' · '));
+    add('p',a.sourcePassage);
+    if (a.performedPassage && a.performedPassage!==a.sourcePassage) add('p',word('연출','Performed')+' · '+a.performedPassage);
+  }
+  if (report.plan.callback) add('p',report.plan.callback.episode+' · '+label[report.history.status]);
+  for (const cut of report.deliveries) add('p',[cut.platform,label[cut.status],...cut.roles.map(r=>label[r.role]+' '+label[r.status])].join(' · '));
+  for (const f of report.findings) add('p',f.code+' · '+f.repair).className='ep-promise-finding';
+}
+
 function showPromises(story, report, cards, word) {
   if (!report || report.status === 'not_recorded') return;
   const add = (parent,tag,value) => {
@@ -307,7 +340,7 @@ function mountCycles(board, report, word, mergePlans, bindTabs) {
   const planned = report?.unified && valid ? report.cycles : reviewSequences(structure,
     shots.map((s,i) => ({id:s.id,scene:Number(articles[i].closest('[data-production-scene]')?.dataset.productionScene ?? s.scene)})));
   const unified = !!(planned || report?.unified || structure?.length);
-  const unit = unified ? 'Sequence' : word('사이클','Cycle');
+  const unit = unified ? 'Sequence' : word('시퀀스','Sequence');
   nav.setAttribute('aria-label',unit + ', Scene, Shot');
   const assigned = !!planned || (!unified && valid);
   const cycles = planned || (assigned ? report.cycles :
@@ -369,7 +402,7 @@ function mountCycles(board, report, word, mergePlans, bindTabs) {
   const history = legacy.length ? document.createElement('details') : null;
   if (history) {
     history.className = 'cycle-production';
-    add(history,'summary','',word('기존 사이클 연출 메모','Original cycle notes') + ' · ' + legacy.length);
+    add(history,'summary','',word('이전 연출 메모','Original notes') + ' · ' + legacy.length);
     archive.before(history);
   }
   const rangeOf = members => members.every((item,j) => Number(item.no) === Number(members[0].no) + j)
@@ -415,7 +448,8 @@ function mountCycles(board, report, word, mergePlans, bindTabs) {
       return panel;
     }
     const body = tab('shots','Scenes',true);
-    const fold = tab('notes',word('연출 메모와 샷별 감정','Direction notes and viewer feelings'),false);
+    const fold = tab('notes',report?.unified ? word('6단계와 샷별 감정','Six steps and viewer feelings') :
+      word('연출 메모와 샷별 감정','Direction notes and viewer feelings'),false);
     bindTabs(tabs);
     renderNotes(fold,head,cycle,cycles,i,unified,members,unified && !report?.unified ? null : report);
     for (const run of runs) {
@@ -468,7 +502,7 @@ function mountCycles(board, report, word, mergePlans, bindTabs) {
       anchor(meta,group.id,assigned ? unit+' ' + num(i+1) : cycle.title);
       anchor(meta,ref.run.section.id,ref.run.label);
       const record = records.get(shot.id);
-      if (record) anchor(meta,'cycle-'+record.c.id,word('사이클 ','Cycle ')+num(record.i+1));
+      if (record) anchor(meta,'cycle-'+record.c.id,word('이전 메모 ','Original note ')+num(record.i+1));
       const evidenceSource = record?.c || cycle;
       const proven = Object.keys(labels).filter(key => evidenceSource[key]?.shots.includes(shot.id));
       if (proven.length) {
@@ -511,7 +545,7 @@ function mountCycles(board, report, word, mergePlans, bindTabs) {
     const group = add(history,'details','cycle-band');
     group.id = 'cycle-' + cycle.id;
     const head = add(group,'summary');
-    add(head,'span','cycle-number',word('사이클 ','Cycle ')+num(i+1));
+    add(head,'span','cycle-number',word('이전 메모 ','Original note ')+num(i+1));
     add(head,'strong','',cycle.title);
     renderNotes(group,head,cycle,legacy,i,false,cycle.shotIds.map(id=>lookup.get(id)),report);
   }
@@ -524,7 +558,8 @@ function mountCycles(board, report, word, mergePlans, bindTabs) {
       cycle.phase === 'edit' ? word('편집본','Edit') : cycle.phase === 'plan' ? word('기획','Plan') : word('초안','Draft'));
     const overview = add(group,'div','cycle-overview');
     const notes = add(overview,'div');
-    add(notes,'h3','',cycle.actor || word('인물 미지정','Character not set'));
+    const actor = window.STORY?.cast?.find?.(person=>person.id===cycle.actor);
+    add(notes,'h3','',actor?.name || cycle.actor || word('인물 미지정','Character not set'));
     if (isSequence) {
       if (cycle.legacySources?.length) {
         const history=add(notes,'details','cycle-context');
@@ -548,6 +583,7 @@ function mountCycles(board, report, word, mergePlans, bindTabs) {
         finding.missing.map(role=>labels[role]).join(', ') : finding.ko ? word(finding.ko,finding.what) : finding.what;
       add(notes,'p','cycle-issue',finding.where===cycle.id ? message : finding.where+' · '+message);
     }
+    if (isSequence && report?.unified) add(notes,'h4','',word('시퀀스 6단계','Six steps in this sequence'));
     const steps = isSequence && !report?.unified ? null : add(notes,'dl','cycle-steps');
     if (steps) for (const [key,label] of Object.entries(labels)) {
       const step = cycle[key];
@@ -591,7 +627,7 @@ function mountCycles(board, report, word, mergePlans, bindTabs) {
       }
     }
     const next = siblings[i+1];
-    if (next) anchor(notes,(isSequence ? 'sequence-' : 'cycle-') + next.id,(isSequence ? 'Next Sequence · ' : word('다음 사이클 · ','Next cycle · ')) + next.title + ' →').className = 'cycle-next';
+    if (next) anchor(notes,(isSequence ? 'sequence-' : 'cycle-') + next.id,(isSequence ? 'Next Sequence · ' : word('다음 메모 · ','Next note · ')) + next.title + ' →').className = 'cycle-next';
     const flow = add(overview,'div','cycle-flow');
     add(flow,'h3','',word('샷별 시청자 감정','Viewer feeling by shot'));
     for (const ref of members) {
@@ -926,6 +962,7 @@ function mountEpisodeStages({cards, byShot, content, storyLang, mergePlans, bind
   story.append(plan);
   prose(word('시놉시스','Synopsis'), data.synopsis, 'synopsis.md', word('시놉시스 초안을 기다리고 있습니다.','Awaiting the synopsis draft.'));
   showPromises(story,data.promiseCoverage,window.SCENES || [],word);
+  showReturnViewing(story,data.returnCoverage,word);
   showPacing(story,data.pacing,window.SCENES || [],word);
   if (data.editOutdated) {
     const warning = document.createElement('p');

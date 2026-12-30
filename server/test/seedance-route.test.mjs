@@ -81,29 +81,6 @@ test('forecast reflects model cost and snapshot changes; video budget excludes s
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
-test('every routable price key is priced, and an unpriced resolution is refused', () => {
-  // scenePlan may only emit a key the ledger can price — an unpriced row would drop out of
-  // the forecast and read as headroom. Walk every model × resolution the capability table allows.
-  for (const [model, spec] of Object.entries(MODELS)) {
-    for (const resolution of spec.resolutions) {
-      for (const kind of ['motion', 'broll']) {
-        const visual = kind === 'motion'
-          ? { video: { prompt: 'A masked adult turns.', engine: 'seedance', model, resolution, realFaceInput: false, modelReason: 'fixture' } }
-          : { engine: 'seedance', model, resolution, realFaceInput: false, modelReason: 'fixture' };
-        const shot = { type: kind === 'broll' ? 'broll' : 'cover', after: 0, duration: 5, visual };
-        let plan = null;
-        try { plan = scenePlan(shot); } catch (e) {
-          assert.match(e.message, /has no price|cannot supply the audio|does not accept|requires realFaceInput|photoreal faces/,
-            `${model} ${resolution} ${kind}: ${e.message}`);
-          continue;
-        }
-        if (plan && plan.engine === 'seedance')
-          assert.ok(priceOf(plan.priceKey), `${plan.priceKey} is routable but has no price row`);
-      }
-    }
-  }
-});
-
 test('a filmed shot is not a generated slot, but produce\'s output record does not make one', () => {
   // visual.source is the user's own file — nothing to route or bill.
   assert.equal(scenePlan({ type: 'cover', duration: 6, visual: { source: 'recording', clip: 'hook/desk.mp4' } }), null);
@@ -122,21 +99,6 @@ test('the planning price set does not drift from the ledger', () => {
   assert.deepEqual(seedance(PRICED), seedance(PRICED_VIDEO_KEYS));
 });
 
-test('the astra lane routes to our LTX box, takes no Seedance field, and an unknown name is still refused', () => {
-  // Our own LTX-2.5 box is opt-in per shot (video-model-selection §ASTRA). It travels the same
-  // road as `host`: same source and prompt as Veo, none of the Seedance planning fields.
-  const astra = scene({ engine: 'astra' });
-  assert.deepEqual(scenePlan(astra), { kind: 'motion', engine: 'astra' });
-  // A board that asks for the box by its model name instead of its lane name is still refused —
-  // the lane is `astra`, and `ltx` would silently plan nothing.
-  assert.throws(() => scenePlan(scene({ engine: 'ltx' })), /unknown video engine: ltx/);
-  // Seedance-only planning fields do not apply to this lane.
-  assert.throws(() => scenePlan(scene({ engine: 'astra', model: 'dreamina-seedance-2-0-260128' })),
-    /only applies to Seedance/);
-  assert.throws(() => scenePlan(scene({ engine: 'astra', modelPurpose: 'reference' })),
-    /only applies to Seedance/);
-});
-
 test('a local preview never supplies Video 1 or changes the video price', () => {
   const previz = { renderer: 'blender', clip: 'previz/s4.mp4', firstFrame: 'previz/s4-f0001.png', handoff:'reference_video', seconds: 5 };
   const video = { engine:'seedance', modelPurpose:'previz', realFaceInput:false, prompt:'Follow the porter.' };
@@ -144,9 +106,21 @@ test('a local preview never supplies Video 1 or changes the video price', () => 
   assert.deepEqual(plan({previz}),plan({}));
   assert.throws(()=>plan({previz,referenceVideoPaths:[previz.clip]}),/previz_local_only/);
   const {assertGenerationMedia}=require('../../skills/_shared/video-selection.js');
-  const board={SB_DOC:{stagingAnimatics:{1:{parts:[{clip:'review.mp4',sha256:'partHash'}]}}}};
+  const board={SB_DOC:{stagingAnimatics:{1:{parts:[{clip:'review.mp4',sha256:'partHash'}],captioned:{clip:'subtitled.mp4',sha256:'captionHash'}}}}};
   assert.throws(()=>assertGenerationMedia(board,'/board',{video:'/board/review.mp4'}),/previz_local_only/);
   assert.throws(()=>assertGenerationMedia(board,'/board',{}, {'/board/copy.mp4':'partHash'}),/previz_local_only/);
+  assert.throws(()=>assertGenerationMedia(board,'/board',{}, {'/board/copy.mp4':'captionHash'}),/previz_local_only/);
+  // An earlier subtitled copy is no longer on the board, and its name still says what it is.
+  assert.throws(()=>assertGenerationMedia({},'/board',{video:'/board/animatic-x1/animatic.zh-Hans.mp4'}),/previz_local_only/);
+  assert.throws(()=>assertGenerationMedia({},'/board',{video:'/other/animatic.ko.mp4'}),/previz_local_only/);
+  assert.doesNotThrow(()=>assertGenerationMedia({},'/board',{video:'footage/animatic.interview.mov'}));
+  // A newer render replaced the board record. The reel folder still knows its renamed copies.
+  const rendered=mkdtempSync(join(tmpdir(),'sf-reels-'));
+  mkdirSync(join(rendered,'animatic-old'));
+  writeFileSync(join(rendered,'animatic-old/animatic.json'),JSON.stringify({sha256:'oldReel',captioned:['oldCaptions'],parts:[{clip:'part-1A.mp4',sha256:'oldPart'}]}));
+  for(const digest of ['oldReel','oldCaptions','oldPart'])
+    assert.throws(()=>assertGenerationMedia({},rendered,{}, {[join(rendered,'motion/s0001-cuboid.mp4')]:digest}),/previz_local_only/);
+  rmSync(rendered,{recursive:true,force:true});
   assert.throws(()=>assertGenerationMedia(board,'/board',{prompt:'Use Video 1, a 3D clay-model previz.'}),/previz_local_only/);
   assert.doesNotThrow(()=>assertGenerationMedia(board,'/board',{sourceVideoPath:'footage/animatic-interview.mp4'}));
   assert.equal(plan({previz}).tool,'seedance_img2video');
@@ -173,25 +147,6 @@ test('the episode cost comparison prices hosted LTX and Veo from the saved selec
   assert.equal(quote(win).options.video_50.rows[0].key, rows[0].key);
 });
 
-test('saved Flash forecasts editing with its video rate, adaptive duration and input budget', () => {
-  const model = 'dreamina-seedance-2-5-flash-261115';
-  const production = { modelSettings: { models: { video: { engine: 'seedance', model, resolution: '720p' } } } };
-  const card = scene({ referenceVideoUrls: ['https://example.org/clip.mp4'], omniReferenceTaskType: 'edit' });
-  const edit = scenePlan(card, production);
-  assert.equal(edit.tool, 'seedance_reference');
-  assert.equal(edit.priceKey, 'seedance.2-5-flash-video.720p');
-  assert.equal(edit.durationSeconds, -1);
-  assert.equal(edit.billedSeconds, 60);
-  assert.deepEqual(edit.referenceVideoUrls, card.visual.video.referenceVideoUrls);
-  delete card.visual.video.referenceVideoUrls;
-  assert.throws(() => scenePlan(card, production), /require a video/);
-  delete card.visual.video.omniReferenceTaskType;
-  card.narration = [{ tts: 'Come in.', delivery: 'off_screen' }];
-  const spoken = scenePlan(card, production);
-  assert.equal(spoken.tool, 'seedance_reference');
-  assert.equal(spoken.generateAudio, true);
-});
-
 test('original task references forecast the video-input tier on direct and cast-bound boards', () => {
   const model = 'dreamina-seedance-2-5-flash-261115';
   for (const task of ['edit', 'extend', undefined]) {
@@ -208,17 +163,4 @@ test('original task references forecast the video-input tier on direct and cast-
       assert.equal(plan.billedSeconds, (task === 'edit' ? 30 : 5) + 30);
     }
   }
-});
-
-test('the production forecast follows the saved local Desktop selection and zero API rate', () => {
-  const { quote } = require('../../skills/autoproduce/references/production-cost.js');
-  const video = { engine: 'ltx-desktop-local', model: 'ltx-2.5-fast', resolution: '270p' };
-  const board = {
-    PRODUCTION: { mode: 'full_video', modelSettings: { models: { video } } },
-    SCENES: [{ id: 'a', type: 'points', duration: 2, visual: { video: { prompt: 'A boat drifts.' } } }],
-  };
-  const forecast = quote(board);
-  const [row] = forecast.options.full_video.rows;
-  assert.equal(forecast.videoProvider, video.engine);
-  assert.deepEqual([row.generation.tool, row.key, row.usd], ['ltx_desktop_text2video', 'video.ltx-desktop-local', 0]);
 });

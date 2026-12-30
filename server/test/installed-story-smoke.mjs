@@ -6,7 +6,7 @@ import { join, resolve } from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import scenarioContract from '../../skills/storyboard/references/scenario-v2.js';
-import { setupProject, storyStages } from './workflow-fixture.mjs';
+import { setupProject, storyStages, synopsisFixture } from './workflow-fixture.mjs';
 import { manageProject } from '../dist/project.js';
 
 const [installed, existing] = process.argv.slice(2);
@@ -58,6 +58,27 @@ try {
     dryRun:true, detail:{expectedSha256:start.detail.sha256,lineEdit:{beat:beat+1,event:event+1,text:'The guard waits.'}}});
   assert.equal(dialogue.files[0].status,'wouldWrite');
   assert.deepEqual(await call('story_read'), start);
+  if (!existing) {
+    const catalog = await call('story_return_review',{action:'catalog'});
+    assert.equal(catalog.motives.length,10);
+    ({episode} = manageProject({action:'episode',workspace:temp,topic:'return-story'}));
+    const recognition={beat:1,quote:'One bus fare'}, change={beat:2,quote:'walks home'};
+    const candidate=synopsisFixture({
+      promises:{version:1,continuity:'standalone',main:{question:'Who walks?',setup:recognition,payoff:change}},
+      returnPlan:{version:1,primary:'character',recognition,change,repeat:'She puts others first.',
+        variation:'This time it costs her a ride.',reason:'What would she sacrifice next?'},
+    });
+    const checked=await client.callTool({name:'scenario_check',arguments:{synopses:[candidate.option]}});
+    assert.ok(!checked.isError,checked.content[0].text);
+    const {handoffs,returnCoverage}=JSON.parse(checked.content[0].text);
+    assert.equal(returnCoverage.D1.tier,'preview');
+    const stages=await call('story_write',{expectedStoryboardSha256:null,expectedStoryStagesSha256:null,storyStages});
+    await call('story_write',{expectedStoryboardSha256:null,expectedStoryStagesSha256:stages.files[0].afterSha256,
+      synopsis:{content:handoffs.D1.document,expectedSha256:null}});
+    const persisted=await call('story_read');
+    assert.equal(persisted.returnCoverage.tier,'informal');
+    assert.deepEqual(persisted.returnCoverage.plan,candidate.option.returnPlan);
+  }
   console.log('Installed story skill and MCP read/write preview passed:', root);
 } finally {
   await client.close();

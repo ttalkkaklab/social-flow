@@ -103,7 +103,7 @@
  *   first frame before the first seek.
  * Exit 0 ok · 1 render/contract failure · 2 usage.
  */
-// Keep this diagnostic ladder equal to still-camera.js RATE; the source-crosscheck test enforces it.
+// Keep this diagnostic ladder equal to still-camera.js RATE.
 const CAMERA_RATE={'very slow':.04,slow:.06,fast:.14,'very fast':.20};
 import { cameraGuard, readContrastFrame, rowContrast, contrastWarning } from './render-evidence.mjs';
 import { dependencyTracker, runtimeInputs, readCachedRender, writeRenderCache } from './motion-render-cache.mjs';

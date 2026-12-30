@@ -42,11 +42,8 @@ successful call, no-text prompt or prior score does not verify the new edit.
   [scenes-schema.md](../../storyboard/references/scenes-schema.md#astra-intermediate-contact-frames).
   Align its times with performance, review its fresh quote and inspect the rendered
   transition. Do not assume a contact image guarantees contact between frames.
-- Restore composition before salvaging a clip with a crop. A tighter shot is an
-  editorial change: check that every required actor, prop and landmark still reads.
-  If a caption-free crop removes the eavesdropper, regenerate within authorization
-  or use another inspected take. Do not call the altered close-up an approved
-  over-the-shoulder shot. Local stabilization must retain valid source pixels, the
+- Never crop and enlarge a clip to save it (owner directive 2026-12-20). Use another
+  inspected take or regenerate within authorization. Local stabilization must retain valid source pixels, the
   planned action and a measured transformation record; it cannot repair world morph.
 - When reframing a wide shot as a reaction close-up, reconcile every submitted
   prompt slot: opening, action, ending, camera, performance and

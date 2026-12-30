@@ -98,11 +98,12 @@ build curiosity about how it came to that; told with a key fact left out they en
   at most one jump and one return. A long episode can replay the same future scene and add
   information each time.
 
-**Mark time in the picture, never with drawn text.** Nothing is drawn over video, so no "3
-hours earlier" card. Give each timeline its own visible code and keep it fixed: the state of
+**Mark time in the picture, never with text over it.** A "3 hours earlier" card stands
+[on a ground of its own](../../_shared/time-passing.md#a-card), and only when the user asked for
+one or agrees. Give each timeline its own visible code and keep it fixed: the state of
 a prop (the cup whole, the cup broken), the light or weather, the place. A costume change
-works only when the shot states it as scene state, since the character sheet pins the default
-outfit. Write the depicted time in `scene.time` and the code the viewer gets in
+needs the garment's own prop picture, linked to every shot of that day and named in each opening:
+the character sheet pulls the default outfit back, and words alone did not hold it. Write the depicted time in `scene.time` and the code the viewer gets in
 `story_scene.timeCue`, show that code in the scene's first shot action, explain the break with
 `continuityBreak` on the first shot after it, and let a narrator or a line name the time when
 one is present. `scene.time` alone reaches no frame; board writes list the moves with no cue. A

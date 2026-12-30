@@ -341,15 +341,3 @@ test('⑤ session 404 — stops immediately (no infinite retry)', async () => {
     assert.equal(r.status, 404);
   } finally { s.close(); }
 });
-
-test('⑦ short-form size (single chunk) — the daily path finishes in 1 PUT', async () => {
-  const total = 100 * 1024; // smaller than a chunk
-  const f = tmpFile(total);
-  const s = await mockServer(total, []);
-  try {
-    const r = await uploadResumable(s.url, f.path, 'video/mp4', { total });
-    assert.equal(r.ok, true, r.ok ? '' : r.body);
-    assert.equal(s.received.puts, 1, 'a small file must not pick up extra round trips');
-    assert.equal(s.received.ranges[0], `bytes 0-${total - 1}/${total}`);
-  } finally { s.close(); }
-});

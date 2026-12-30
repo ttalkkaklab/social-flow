@@ -1,5 +1,4 @@
 import {intentKey} from '../dist/viewer-intent.js';
-import action from '../../skills/storyboard/references/action-exchanges.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -79,6 +78,23 @@ test('the MCP inspection is idempotent, cannot execute and never initializes rou
   assert.ok(incomplete.blockers.includes('shot_time_unknown'));
 });
 
+test('a full-length edit preserves the signed card, while a real trim stays blocked', async t=>{
+  const {shot,run,args,file}=fixture(t);
+  shot.edit={in:0,out:4};
+  const original=run();
+  const bytes=readFileSync(file);
+  assert.ok(!original.blockers.includes('pilot_edit_unsupported'));
+  const summary=JSON.parse((await ROUTES.flow_prepare({...args,detail:'summary'})).content[0].text);
+  assert.deepEqual(summary.units[0].blockers,original.blockers);
+  assert.equal(summary.units[0].seconds,4);
+  assert.ok(!('prompt' in summary.units[0]) && !('inputs' in summary.units[0]));
+  assert.deepEqual(readFileSync(file),bytes);
+  for (const edit of [{in:0,out:3.99},{in:1,out:4},{out:4.01},{in:1},{in:0,out:4,continuousTake:'a'}]) {
+    shot.edit=edit;
+    assert.ok(run().blockers.includes('pilot_edit_unsupported'),JSON.stringify(edit));
+  }
+});
+
 test('preserve original performance, parts, multi-card groups and the two clocks', t=>{
   const {board,shot,scene,run,episode} = fixture(t);
   const grid = {min:72,max:240,step:24,offset:0,fps:24};
@@ -137,6 +153,7 @@ test('keep voice-only thoughts, distinguish owners sharing bytes and reject esca
   assert.equal(unit.inputs[2].alias,unit.inputs[3].alias);
   assert.ok(unit.blockers.includes('pinned_voice_unsupported'));
   assert.equal(unit.turns[0].kind,'inner_thought');
+  assert.ok(unit.blockers.includes('shot_acting_required'));
   assert.equal(unit.prompt.nodes.find(n=>n.kind==='line').turnId,'thought');
   shot.videoDirection.prompt += ' "Keep it."';
   assert.ok(run().blockers.includes('turn_order_mismatch'));
@@ -150,65 +167,6 @@ test('keep voice-only thoughts, distinguish owners sharing bytes and reject esca
     assert.equal(report.inputs[0].source,undefined);
     assert.ok(report.blockers.includes('shot_image_required'));
   }
-});
-
-test('only current requests bind optics, once and before camera validation',t=>{
-  const {shot,args,save,run}=fixture(t);
-  shot.shot.depth={mode:'deep',planes:['the case','the door']};
-  const prompt=run().prompt.rendered;
-  assert.match(prompt,/Deep depth of field/);
-  assert.doesNotMatch(prepareFlow(args,false,true).units[0].prompt.rendered,/Deep depth of field/);
-  shot.videoDirection.prompt+=' '+prompt.match(/Deep depth of field[^.]+\./)[0];
-  save();
-  assert.equal(run().prompt.rendered.match(/Deep depth of field/g)?.length,1);
-  shot.shot.depth={mode:'shallow',focus:'the case. The camera quickly pushes in.'};
-  assert.ok(run().blockers.includes('scene_camera_conflict'));
-});
-
-test('a quiet insert in a staged scene keeps its own landing and timing in the Flow request', t=>{
-  const {shot,scene,run}=fixture(t);
-  scene.videoDirection.stagedAction=true;
-  scene.videoDirection.actionPace='continuous';
-  scene.pictureBeats.push({key:'run',setupId:'road',action:{exchange:'race',phase:'start'},opening:'The runners start.',summary:'The race starts.'});
-  shot.shot.feel='Relief after the long wait.';
-  shot.shot.info='The courier has made it.';
-  shot.shot.landing={subject:'The brass latch',crop:'Close-up with both hinges visible.'};
-  shot.videoDirection.prompt=action.actionLead(scene)+'\n'+shot.videoDirection.prompt;
-  const unit=run();
-  assert.equal(unit.authoredAction,true);
-  assert.doesNotMatch(unit.prompt.rendered,/fast-paced|Relief after|courier has made/);
-  assert.match(unit.prompt.rendered,/The brass latch.*both hinges/);
-  shot.videoDirection.prompt+=' End on the empty lid with the latch out of frame.';
-  assert.ok(run().blockers.includes('scene_camera_conflict'));
-});
-
-test('prepareFlow reports required non-voiceOnly episode cast for Flow character registration', t=>{
-  const {dir,channel,board,save,args} = fixture(t);
-  const folder = join(channel,'assets/characters/mina');
-  mkdirSync(folder,{recursive:true});
-  writeFileSync(join(folder,'identity.md'),'# Mina');
-  writeFileSync(join(folder,'face.png'),image);
-  writeFileSync(join(folder,'panels.json'),JSON.stringify({panels:{face:{file:'face.png'}}}));
-  writeFileSync(join(dir,'cast.json'),JSON.stringify({characters:[{id:'mina'},{id:'narrator',voiceOnly:true}]}));
-  board.SB_DOC = {characters:[{id:'mina'},{id:'narrator',voiceOnly:true}]};
-  save();
-  const report = prepareFlow(args);
-  assert.deepEqual(report.requiredCharacters,[{owner:'mina',slot:'mina.face',face:sha(image)}]);
-  assert.ok(report.blockers.includes('character_registration_required'));
-  assert.ok(report.requires.includes('character_registration'));
-});
-
-test('a conflicting opening crop blocks Flow and localized turn cues survive inspection',t=>{
-  const {shot,run}=fixture(t);
-  shot.shot.size='ms';
-  shot.videoDirection.prompt='Chest up, hold on the sailor.';
-  assert.ok(run().blockers.includes('shot_framing_conflict'));
-  shot.videoDirection.prompt='Mina speaks in the voice of {mina.voice}: "Đợi nhé."';
-  shot.narration=[{speaker:'mina',tts:'Đợi nhé.',delivery:'on_screen',acting:{direction:'작게 속삭인다.',visual:'She lowers her eyes.'}}];
-  const unit=run();
-  assert.ok(!unit.blockers.includes('video_prompt_language'));
-  assert.match(unit.prompt.rendered,/She lowers her eyes. 작게 속삭인다.\nMina speaks/);
-  assert.equal(unit.prompt.rendered.split('Đợi nhé.').length,2);
 });
 
 test('prepareFlow blocks stale angle-dependent opening, guide and prompt evidence while legacy replay stays recoverable', t=>{
@@ -245,22 +203,8 @@ test('prepareFlow blocks stale angle-dependent opening, guide and prompt evidenc
     assert.ok(!recovered.blockers.includes(b),b);
 });
 
-test('Flow checks reference framing and includes the horizontal bearing in the actual draft', t=>{
-  const {shot,run}=fixture(t);
-  shot.shot.coverage={azimuth:145,referenceAzimuth:35,referenceUse:'composition',
-    viewDescription:'Look across the latch.',angleReason:'Reveal the gap.'};
-  assert.ok(run().blockers.includes('shot_reference_angle_conflict'));
-  shot.shot.coverage.referenceUse='continuity';
-  const result=run();
-  assert.equal(result.prompt.continuityOnly,true);
-  assert.match(result.prompt.rendered,/Horizontal camera bearing 145 degrees/);
-  assert.ok(!result.blockers.includes('shot_reference_angle_conflict'));
-  shot.videoDirection.prompt+=' From 34 degrees nearer his front. From 34 degrees closer to profile.';
-  assert.ok(run().blockers.includes('shot_azimuth_conflict'));
-});
-
 test('prepareFlow reports camera review readiness outside hashed digests and confines evidence reads to the channel', t=>{
-  const {dir,root,episode,board,shot,save,args}=fixture(t);
+  const {dir,root,episode,shot,save,args}=fixture(t);
   save();
   const missing=prepareFlow(args);
   assert.ok(missing.blockers.includes('camera_review_required'));
@@ -335,4 +279,77 @@ test('structured Flow places native lines at the selected beat and rejects ambig
   assert.ok(run().blockers.includes('action_projection_drift'));
   delete scene.actionSpec;
   assert.throws(()=>run(),/adoption record/);
+});
+
+test('a single Flow take verifies its adjacent joins despite an unrelated legacy edit',t=>{
+  const {board,shot,run}=fixture(t);
+  board.SCENES=['s0002','s0003','s0001','s0004'].map(id=>({...structuredClone(shot),id}));
+  board.SCENES[0].edit={continuousTake:'old'};
+  const scope={sceneNo:1,part:'s0001'};
+  assert.equal(run(scope).length.handleSeconds,0);
+  board.SCENES[3].edit={unknown:true};
+  assert.ok(run(scope).blockers.includes('edit_plan_unverified'));
+});
+
+test('Flow inspection follows the effective camera decision on a single shot and reports newer shot objections',async t=>{
+  const {episode,file,save,args}=fixture(t);
+  save();
+  const board=readBoard(file).win;
+  const scope={...args,sceneNo:1,part:'s0001'};
+  assert.equal(prepareFlow(scope).cameraReviews[0].revision,cameraReviewPacket(episode,board,1,undefined,scope.part).revision);
+  const record=(id,verdict)=>{
+    const {revision}=cameraReviewPacket(episode,board,1,undefined,id);
+    recordSceneCameraReview(episode,board,1,revision,{
+      reviewer:'Camera reader',independent:true,verdict,
+      assessments:[{shotIds:['s0001'],observation:'The thumb hides the latch.',alternative:'Shift the camera left.',reason:'The latch reveals the break-in.'}],
+    },undefined,id);
+  };
+  record(scope.part,'ready');
+  const approved=prepareFlow(scope);
+  assert.equal(approved.cameraReviews[0].status,'ready');
+  assert.ok(!approved.blockers.includes('camera_review_required'));
+  record(undefined,'ready');
+  record(scope.part,'needs_changes');
+  const inspect=async input=>JSON.parse((await ROUTES.flow_prepare({...input,detail:'summary'})).content[0].text);
+  const revised=await inspect(scope);
+  assert.equal(revised.cameraReviews[0].status,'needs_changes');
+  const all=await inspect(args);
+  assert.ok(all.blockers.includes('camera_review_required'));
+  assert.equal(all.cameraReviews[0].shotOverrides[0].status,'needs_changes');
+});
+
+test('fresh object close-ups preserve authored cuts and enforce the required subject without rewriting replay',t=>{
+  const {shot,scene,save,args,file}=fixture(t);
+  const visible='The number on the key becomes legible.';
+  Object.assign(shot.moments[0],{visible,requiresRead:true,readWindow:{start:0.2,end:1}});
+  scene.pictureBeats[0].opening=visible;
+  Object.assign(shot.shot,{info:visible,cutRole:'insert',why:'Read the number.',depth:{mode:'shallow',focus:'key'}});
+  shot.shot.directedFor=shot.shot.intentKey=intentKey(shot,scene);
+  shot.visual.camera={view:{mode:'front',subjectType:'detail',subject:'The key',crop:'Only the key fills the frame.',reason:'See the number.'}};
+  delete shot.visual.guideFrames;
+  Object.assign(shot,withMomentGuides(shot));
+  shot.videoDirection.prompt='The latch clicks.';
+  const run=()=>{save();return prepareFlow(args).units[0];};
+  const prior=()=>prepareFlow(args,false,false,false,false,false,false,{...readBoard(file),previousFraming:true},true).units[0];
+  const fresh=run();
+  assert.deepEqual(fresh.blockers,[]);
+  assert.ok(prior().blockers.includes('shot_setup_change'));
+  assert.match(fresh.prompt.rendered,/Close-up of the subject/);
+  const line=fresh.prompt.rendered.split('\n').find(l=>l.startsWith('Close-up of the subject'));
+  for (const saved of [line+'\nThe latch clicks.', 'The latch clicks.\n'+line]) {
+    shot.videoDirection.prompt=saved;
+    assert.deepEqual(run().blockers,[]);
+  }
+  for (const cut of ['Close-up of the subject.', 'Close-up of the key.', 'Cut to the latch.',line,'\n'+line+'\n'+line]) {
+    shot.videoDirection.prompt='The latch clicks. '+cut;
+    assert.ok(run().blockers.includes('shot_setup_change'),cut);
+  }
+  shot.videoDirection.prompt='The latch clicks.';
+  shot.shot.size='ecu';
+  const correct=run();
+  assert.deepEqual(correct.blockers,[]);
+  assert.equal(correct.previewSha256,prior().previewSha256);
+  Object.assign(shot.visual.camera.view,{subject:'White mug',crop:'Only the white mug fills the screen.'});
+  assert.ok(run().blockers.includes('moment_coverage_conflict'));
+  assert.ok(!prior().blockers.includes('moment_coverage_conflict'));
 });

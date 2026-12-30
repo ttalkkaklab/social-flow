@@ -1,7 +1,5 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import vm from 'node:vm';
 import {parseWordCues} from '../../skills/produce/references/word-cue-map.mjs';
 
 test('absolute subtitle starts become exact group-local onsets and preserve provenance',()=>{
@@ -10,17 +8,4 @@ test('absolute subtitle starts become exact group-local onsets and preserve prov
 });
 test('invalid, unordered and out-of-window cue input fails explicitly',()=>{
  for(const text of ['# aligned','x\t1\t가','0\t-1\t가','1\t2\t가\n0\t1\t나','2\t3\t가'])assert.throws(()=>parseWordCues(text,0,2000));
-});
-test('all templates apply cues to owned words beyond the first wrapper and reset durations',()=>{
- for(const name of ['kinetic-type','motion-slide','character-act']){
-  const src=fs.readFileSync(new URL(`../../skills/storyboard/references/${name}-template.html`,import.meta.url),'utf8');
-  const start=src.indexOf('  window.__setWordCues = function'),end=src.indexOf('\n  };',start)+6;
-  const word=rg=>{const props=new Map();return{props,closest:()=>({dataset:{rg}}),style:{setProperty:(k,v)=>props.set(k,v),removeProperty:k=>props.delete(k)}}};
-  const a=word('1'),b=word('1'),nested=word('2');
-  const context={window:{},cssMs:()=>560,document:{querySelectorAll:()=>[a,b,nested]}};
-  vm.runInNewContext(src.slice(start,end),context);
-  const result=context.window.__setWordCues({'1':[0,280]});
-  assert.equal(result.applied,2);assert.equal(a.props.get('--wd'),'0ms');assert.equal(a.props.get('--wr'),'280ms');assert.equal(nested.props.size,0);
-  context.window.__setWordCues({'1':[170]});assert.equal(a.props.get('--wr'),undefined);assert.equal(b.props.get('--wd'),undefined);
- }
 });

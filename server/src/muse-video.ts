@@ -6,7 +6,7 @@
  */
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { readFileSync, realpathSync, statSync } from 'node:fs';
+import { readFileSync, realpathSync } from 'node:fs';
 import { basename } from 'node:path';
 import { z } from 'zod';
 import { config } from './config.js';
@@ -95,7 +95,6 @@ export const MUSE_CONSTRAINTS: Readonly<Record<string, MuseModelSpec>> = Object.
   },
 });
 
-export const MUSE_MODELS = Object.keys(MUSE_CONSTRAINTS);
 const IMAGE_EXT = ['.png', '.jpg', '.jpeg', '.webp'] as const;
 const AUDIO_EXT = ['.wav', '.mp3', '.ogg', '.flac', '.m4a'] as const;
 const VIDEO_EXT = ['.mp4', '.mov'] as const;
@@ -267,13 +266,6 @@ export const museImageSchema = defaultSchemas.image;
 export const museReferenceSchema = defaultSchemas.reference;
 export const museAudioSchema = defaultSchemas.audio;
 export const museExtendSchema = defaultSchemas.extend;
-
-export type MuseRequest =
-  | z.infer<typeof museTextSchema>
-  | z.infer<typeof museImageSchema>
-  | z.infer<typeof museReferenceSchema>
-  | z.infer<typeof museAudioSchema>
-  | z.infer<typeof museExtendSchema>;
 
 /** Eight official Meta Muse Video 2 soundtrack-copy templates (audio or video source). */
 export const MUSE_AUDIO_COPY_TEMPLATES = [

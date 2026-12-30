@@ -11,6 +11,8 @@ const load = createRequire(import.meta.url);
 const object = (value) => value && typeof value === 'object' && !Array.isArray(value) ? value : {};
 const list = (value) => Array.isArray(value) ? value : [];
 const word = (value) => typeof value === 'string' ? value.trim() : '';
+/** The panels a Flow turnaround must match. A sheet with a side panel needs a turnaround that shows it. */
+const turnaroundViews = (panels) => ['face', 'front', ...(word(object(panels.side).file) ? ['side'] : []), 'back'];
 const ids = (value) => (typeof value === 'string' ? [value] : list(value)).map(word).filter(Boolean);
 const castIds = (value) => (typeof value === 'string' ? [value] : list(value))
     .map(entry => typeof entry === 'string' ? word(entry) : word(object(entry).id)).filter(Boolean);
@@ -77,26 +79,27 @@ export function localSources(episode) {
     }
     return { directory, base, channel, read, optional, inspect, locate };
 }
-function staleGuideBasis(card, guide, board) {
+function staleGuideBasis(card, guide, board, previousDepth) {
     if (typeof guide.basis !== 'string' || !guide.basis)
         return false;
     try {
-        return guide.basis !== guideImageBasis(card, guide, board);
+        return guide.basis !== guideImageBasis(card, guide, board, previousDepth);
     }
     catch {
         return true;
     }
 }
-export function flowInputs(files, board, localBlocking = false, previousCast = false, legacy = false, replay = false, previousAssets = replay) {
-    const review = load('../../skills/_shared/video-selection.js').reviewMovies(board, files.directory);
+export function flowInputs(files, board, localBlocking = false, previousCast = false, legacy = false, replay = false, previousAssets = replay, previousDepth = replay, projectBinding) {
+    let review;
     const footage = (file) => {
         if (replay)
             return true;
-        if (review(file))
+        const isPreview = review ??= load('../../skills/_shared/video-selection.js').reviewMovies(board, files.directory);
+        if (isPreview(file))
             return false;
         try {
             const source = files.inspect(file);
-            return !review(resolve(files.channel, source.path), source.sha256);
+            return !isPreview(resolve(files.channel, source.path), source.sha256);
         }
         catch {
             return true;
@@ -141,7 +144,7 @@ export function flowInputs(files, board, localBlocking = false, previousCast = f
         const first = add('start', card.id, card.id + '.image', start, opening?.sha256, { momentIds: opening?.momentIds });
         if (!legacy && word(start) && openingImageStale(board, card, word(start)))
             blockers.add('shot_image_stale');
-        if (!legacy && opening && staleGuideBasis(card, opening, board))
+        if (!legacy && opening && staleGuideBasis(card, opening, board, previousDepth))
             blockers.add('moment_image_stale');
         if (opening?.path && opening.path !== start)
             blockers.add('opening_conflict');
@@ -161,7 +164,7 @@ export function flowInputs(files, board, localBlocking = false, previousCast = f
                 continue;
             }
             add('guide', card.id, card.id + '-guide-' + (index + 1) + '.image', g.path, g.sha256, { guideId: g.id, momentIds: g.momentIds, required: g.required });
-            if (!legacy && staleGuideBasis(card, g, board))
+            if (!legacy && staleGuideBasis(card, g, board, previousDepth))
                 blockers.add('moment_image_stale');
         }
         for (const m of card.moments ?? [])
@@ -265,7 +268,7 @@ export function flowInputs(files, board, localBlocking = false, previousCast = f
             let reference = object(person.voiceReference), settings = person.tts;
             let flowAudioId;
             try {
-                const pin = load('../../skills/_shared/flow-voice.js').episodeVoice(files.directory, id);
+                const pin = load('../../skills/_shared/flow-voice.js').episodeVoice(files.directory, id, projectBinding);
                 if (pin) {
                     flowAudioId = pin.flowVoice.flowAudioId;
                     reference = pin.voiceReference;
@@ -312,7 +315,9 @@ export function flowInputs(files, board, localBlocking = false, previousCast = f
                 }
             }
         }
-        const location = word(v.locationId) || (previousAssets ? '' : word(card.locationId) || word(scene.locationId));
+        const binding = object(card.shot?.location);
+        const zone = previousAssets ? '' : word(binding.zoneId);
+        const location = word(v.locationId) || (previousAssets ? '' : word(card.locationId) || word(scene.locationId) || (zone && word(binding.id)));
         if (location) {
             const places = locations.filter(p => p.id === location);
             let sharedFolder = '';
@@ -324,7 +329,7 @@ export function flowInputs(files, board, localBlocking = false, previousCast = f
             }
             const place = places[0] ?? {};
             const panels = object(place.panels);
-            const view = word(v.locationView);
+            const view = zone ? zone + '-' + (word(object(v.camera).backgroundView) || 'front') : word(v.locationView);
             const linked = refs.filter(r => ['background', 'location'].includes(word(r.role)));
             const panel = view ? panels[view] : place.imageUrl || place.referenceImage;
             const path = linked.length === 1 ? linked[0].path : sharedFolder && word(panel) ? resolve(sharedFolder, word(panel)) : panel;
@@ -377,6 +382,19 @@ export function flowInputs(files, board, localBlocking = false, previousCast = f
         return { inputs, linkedProps, heights };
     };
 }
+/** The pictures a take's shots call for today, resolved the way a Flow request resolves them. */
+export function takePictures(episode, board) {
+    const inputsFor = flowInputs(localSources(episode), board);
+    const shotBoard = load('../../skills/storyboard/references/shot-video.js').isShotVideo(board);
+    return (sceneNo, part, shotIds) => {
+        const view = part && !shotBoard ? load('../../skills/storyboard/references/scene-parts.js').partView(board, sceneNo, part) : board;
+        const scene = view.STRUCTURE.scenes.find(row => row.no === sceneNo);
+        return shotIds.flatMap(id => inputsFor(view.SCENES.find(card => card.id === id), scene, shotBoard, [], new Set()).inputs)
+            // A guide nobody has drawn yet asks for nothing. Any other picture that cannot be read matches no take.
+            .filter(input => input.role !== 'voice' && !(input.role === 'guide' && input.problem === 'source_missing'))
+            .map(({ role, source, problem }) => ({ role, sha256: problem ? undefined : source?.sha256 }));
+    };
+}
 // Enumerate only registered pictures. Never infer an upload from a directory
 // listing of media, a free-form prompt or a voice audition.
 export function sheetInventory(files, board) {
@@ -425,15 +443,16 @@ export function sheetInventory(files, board) {
         }
         try {
             const panels = object(files.optional(join(folder, 'panels.json'))?.panels);
-            for (const view of ['face', 'front', 'back']) {
+            for (const view of ['face', 'front', 'side', 'back']) {
                 const panel = object(panels[view]);
                 picture(id, view === 'face' ? 'face' : 'outfit', id + '.' + view, panel.file, folder, panel.sha256);
             }
             const pair = files.optional(join(folder, 'flow-turnaround.json'));
             if (pair) {
-                const panels = ['face', 'front', 'back'].map(view => pictures.find(p => p.owner === id && p.slot === id + '.' + view)?.source?.sha256);
+                const views = turnaroundViews(panels);
+                const hashes = views.map(view => pictures.find(p => p.owner === id && p.slot === id + '.' + view)?.source?.sha256);
                 if (pair.file === 'flow-turnaround.png' && typeof pair.sha256 === 'string' && pair.sha256 &&
-                    panels.every((hash, i) => hash && hash === pair[['face', 'front', 'back'][i]] && hash !== pair.sha256))
+                    hashes.every((hash, i) => hash && hash === pair[views[i]] && hash !== pair.sha256))
                     picture(id, 'outfit', id + '.turnaround', pair.file, folder, pair.sha256);
                 else
                     issues.push({ owner: id, slot: id + '.turnaround', problem: 'turnaround_stale' });
@@ -610,9 +629,10 @@ export function episodeCast(files, board, extraOwners = []) {
                         return undefined;
                     return inspected.sha256;
                 };
-                const hashes = [face.sha256, viewHash('front'), viewHash('back')];
+                const views = turnaroundViews(panels);
+                const hashes = views.map(view => view === 'face' ? face.sha256 : viewHash(view));
                 if (pair.file === 'flow-turnaround.png' && typeof pair.sha256 === 'string' && pair.sha256 &&
-                    hashes.every((h, i) => h && h === pair[['face', 'front', 'back'][i]] && h !== pair.sha256)) {
+                    hashes.every((h, i) => h && h === pair[views[i]] && h !== pair.sha256)) {
                     const sheet = files.inspect(files.locate(pair.file, folder));
                     if (sheet.path.startsWith('assets/characters/' + owner + '/') &&
                         ['png', 'jpg', 'webp'].includes(sheet.kind) && sheet.sha256 === pair.sha256) {

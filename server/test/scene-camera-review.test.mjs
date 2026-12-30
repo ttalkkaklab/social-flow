@@ -1,12 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { intentKey } from '../dist/viewer-intent.js';
 import { compositionPreview } from '../dist/shot-composition.js';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { assertCameraPrompt, cameraReviewPacket, evaluateSceneCameraReadiness, recordSceneCameraReview, requireSceneCameraReviews } from '../dist/scene-camera-review.js';
+import { assertCameraPrompt, cameraBlockers, cameraReadinessSnapshot, cameraReviewPacket, cameraStatusSummary, evaluateSceneCameraReadiness, recordSceneCameraReview, requireSceneCameraReviews, unplacedLettering } from '../dist/scene-camera-review.js';
 import { cameraMoveWords, withSceneCamera } from '../dist/video-prompt.js';
 
 test('a ready verdict needs an actual camera decision for each shot, including later parts', t => {
@@ -216,6 +216,25 @@ test('the outgoing review follows the next opening and shows the separate part e
     assert.notEqual(prepare().pictures[slot].sha256,packet.pictures[slot].sha256);
 });
 
+test('words a shot declares as visible are lettering only inside the board sentence that quotes them', () => {
+  const scene = {no:1,directionDefaults:{}};
+  const forms = 'The next pane slides in and forms "레어 아이템".', pokes = 'He pokes the gold words "처음 한 번만" with a fingertip.';
+  const card = {id:'s0001',narration:[{tts:'와, 처음 한 번만?'}],moments:[{id:'a',visible:pokes}],
+    shot:{cameraWork:{technique:'camera.static'},videoDesign:{before:'The lamp flashes and shows "멈춤"',action:forms,after:'"닫힘" glows on the plate.'}}};
+  const prompt = 'The lamp flashes and shows "멈춤". ' + forms + ' Then ' + pokes + '\nHe says "와, 처음 한 번만?"';
+  const check = text => assertCameraPrompt(scene,[card],text);
+  assert.deepEqual(unplacedLettering(card),{camera:[],action:['멈춤','레어 아이템','처음 한 번만']});
+  assert.throws(()=>check(prompt),/scene_camera_speech.*visibleText/);
+  card.shot.visibleText = ['레어 아이템'];
+  assert.throws(()=>check(prompt),/scene_camera_speech/);
+  card.shot.visibleText = ['레어 아이템','처음 한 번만','닫힘','멈춤'];
+  check(prompt);
+  for (const edited of [prompt + '\nA guard says "레어 아이템"', prompt + '\nHe reads it aloud: "처음 한 번만"',
+    prompt.replace('forms','whispers'), prompt.replace(' with a fingertip',' into the phone'), prompt.replace('He says "와, 처음 한 번만?"','')]) assert.throws(()=>check(edited),/scene_camera_speech/,edited);
+  card.shot.cameraWork.end = 'The pane at eye level, marked "레어 아이템".';
+  assert.deepEqual(unplacedLettering(card).camera,['레어 아이템']);
+});
+
 test('scene camera prompts keep the move in its setup, separate lettering from speech and preserve ordered turns', () => {
   const scene = {no:1,directionDefaults:{cameraMoves:[{pictureBeat:'tray',technique:'camera.follow',
     cue:'Mina takes a step.',target:'Mina',path:'Past the pillar.',end:'The key in the tray.'}]}};
@@ -368,6 +387,41 @@ test('the selected source has its own clock and a replacement invalidates its me
   card.moments[1].readWindow={start:5,end:5.5};
   assert.equal(preview().status,'ready');
   assert.doesNotMatch((packet().cameraCoverage.routeProblems??[]).join(),/moment_read_trim/);
+  card.shot.depth={mode:'moderate',planes:['digits','indicator']};
+  const windows=[{momentId:'last',start:4.125,end:4.167,observedFocus:[{subject:'digits',sharpness:'soft'}]}];
+  writeFileSync(notes.receipt(directory,1).file,JSON.stringify({[card.id]:{
+    basis:notes.basis(card,windows),mediaSha256:sha256,windows}}));
+  assert.match(packet().advice.join(),/observed_focus_soft.*digits/);
+  assert.match(packet().advice.join(),/observed_focus_unverified.*indicator/);
+  assert.ok(preview().findings.some(f=>f.code==='observed_focus_soft'));
+  board.SB_DOC={spatialContinuity:{version:1,places:{desk:{focusMarks:{[card.id]:{start:{ids:['timer'],distanceM:3}}}}}}};
+  card.place='desk';
+  assert.ok(preview().findings.some(f=>f.code==='observed_focus_stale'));
+  assert.ok(!preview().findings.some(f=>f.code==='observed_focus_soft'));
+  delete card.place;
+  delete board.SB_DOC;
+  for (const edit of [c=>c.shot.depth.planes.reverse(),c=>c.visual={camera:{fStop:4}},
+    c=>c.shot.techniques=[{id:'camera.rack-focus',on:'ring'}],c=>c.moments[1].readWindow.start=4,
+    c=>c.visual={guideFrames:[{imageDirection:{focus:'hour hand'}}]}]) {
+    const changed=structuredClone(card);
+    edit(changed);
+    assert.equal(notes.intervals(changed,notes.receipt(directory,1).shots[card.id],sha256),undefined);
+  }
+  const saved=card.shot;
+  const pull={id:'camera.rack-focus',from:'the watch',to:'the dial',fromId:'watch',toId:'dial'};
+  card.shot={...card.shot,techniques:[pull],depth:{mode:'shallow',focus:pull.from}};
+  const observe=subjects=>{
+    const windows=[{momentId:'last',start:4.125,end:4.167,observedFocus:subjects.map(subject=>({subject,sharpness:'sharp'}))}];
+    writeFileSync(notes.receipt(directory,1).file,JSON.stringify({[card.id]:{
+      basis:notes.basis(card,windows),mediaSha256:sha256,windows}}));
+    return preview().findings.filter(f=>f.code==='observed_focus_unverified').map(f=>f.message).join();
+  };
+  assert.equal(observe(['dial']),'');
+  card.visual={guideFrames:[{cameraAnchor:'end',triggers:['result'],imageDirection:{focus:['the dial','the hand']}}]};
+  assert.match(observe(['the dial']),/the hand/);
+  assert.equal(observe(['the dial','the hand']),'');
+  delete card.visual;
+  card.shot=saved;
   card.edit.out=3.25;
   writeFileSync(join(directory,clip),'another take');
   assert.match(packet().cameraCoverage.routeProblems.join(),/moment_read_trim/);
@@ -718,11 +772,14 @@ function cameraCase(t) {
   return {episode,board,scene,card,receipt,packet,assess,record,save};
 }
 
-test('v2 review requires camera decisions, a visible focal subject and a specific assessment on both read and write', t=>{
+test('v2 review requires camera decisions, valid authored focus and a specific assessment on both read and write', t=>{
   const {card,packet,record,assess,episode,board,receipt,save}=cameraCase(t);
   assert.equal(packet().shots[0].directingBasis.videoType,'drama');
   assert.equal(packet().shots[0].directingBasis.priority,'viewer');
-  for (const key of ['feel','info','angle','depth','size']) {
+  delete card.shot.depth;
+  save();
+  assert.doesNotThrow(()=>record());
+  for (const key of ['feel','info','angle','size']) {
     const value=card.shot[key];
     delete card.shot[key];
     assert.throws(()=>record(),/camera_direction_incomplete/);
@@ -756,6 +813,17 @@ test('v2 review requires camera decisions, a visible focal subject and a specifi
   assert.equal(packet().status,'ready');
   card.shot.angle='low';
   assert.throws(()=>requireSceneCameraReviews(episode,board,[1],undefined,true),/camera_review_required/);
+});
+
+test('a conflict that appears once the board words are joined advises the reader and leaves a receipt current', t=>{
+  const {card,packet,record}=cameraCase(t);
+  assert.ok(!packet().advice?.some(a=>a.startsWith('shot_setup_change')));
+  card.shot.videoDesign={continuity:'Keep the wide shot of the counter.'};
+  record();
+  const read=packet();
+  assert.ok(read.advice.some(a=>a.startsWith('shot_setup_change: s0001 ')&&a.includes('wide shot of the counter')));
+  assert.equal(read.status,'ready');
+  assert.equal(read.cameraCoverage.routeProblems,undefined);
 });
 
 test('camera review follows the same scene route as v2 viewer intent when a shot retains old render metadata', t=>{
@@ -867,4 +935,421 @@ test('the pre-prompt reader sees listener changes, explicit looks and the optica
   c.moments[1].visible='Clerk comes into focus.';
   c.visual.guideFrames=[{triggers:['result'],momentIds:['settle']}];
   assert.doesNotMatch(prepare().cameraCoverage.routeProblems.join(),/camera_rack_/);
+});
+
+test('a shot camera receipt covers neither its neighbor nor the full scene and detects a changed join',t=>{
+  const {episode,board,card,save,assess}=cameraCase(t);
+  const other=structuredClone(card);
+  other.id='s0002';
+  other.shot.size='ws';
+  delete other.shot.cameraWork;
+  board.SCENES.push(other);
+  save();
+  const packet=()=>cameraReviewPacket(episode,board,1,undefined,card.id);
+  const check=id=>requireSceneCameraReviews(episode,board,[1],undefined,false,id);
+  const review={reviewer:'Reader',independent:true,verdict:'ready',assessments:[assess]};
+  assert.deepEqual(packet().shots.map(s=>s.id),[card.id]);
+  assert.throws(()=>cameraReviewPacket(episode,board,1,undefined,'../other'),/scope/);
+  const revision=packet().revision;
+  assert.throws(()=>recordSceneCameraReview(episode,board,1,revision,review),/stale/);
+  recordSceneCameraReview(episode,board,1,revision,review,undefined,card.id);
+  check(card.id);
+  assert.equal(evaluateSceneCameraReadiness(episode,board,1,undefined,card.id).status,'ready');
+  const inspect=cameraReadinessSnapshot(episode,board,episode);
+  for (const id of [other.id,undefined,card.id,other.id])
+    assert.deepEqual(inspect(1,id),evaluateSceneCameraReadiness(episode,board,1,episode,id));
+  assert.throws(()=>check(),/camera_review_required/);
+  assert.throws(()=>check(other.id),/camera_review_required/);
+  other.shot.size='ls';
+  save();
+  assert.equal(cameraReadinessSnapshot(episode,board,episode)(1,card.id).status,'stale');
+  assert.throws(()=>check(card.id),/camera_review_required/);
+  delete board.STORY.shotVideoVersion;
+  assert.throws(packet,/scope/);
+});
+
+test('changing review scope cannot erase an unresolved camera objection',t=>{
+  for (const rejectScene of [true,false]) {
+    const {episode,board,card,assess,save}=cameraCase(t);
+    const review=(id,verdict,corrections)=>recordSceneCameraReview(episode,board,1,
+      cameraReviewPacket(episode,board,1,undefined,id).revision,
+      {reviewer:'Reader',independent:true,verdict,assessments:[assess],corrections},undefined,id);
+    const source=rejectScene ? undefined : card.id;
+    const target=rejectScene ? card.id : undefined;
+    review(source,'needs_changes');
+    assert.throws(()=>review(target,'ready','I have read the same shot.'),/camera_review_unresolved/);
+    assert.equal(cameraReviewPacket(episode,board,1,undefined,target).openReviews.length,1);
+    card.shot.angle='eye';
+    save();
+    assert.throws(()=>review(target,'ready'),/camera_review_resolution_required/);
+    review(target,'ready','The lower angle now shows the blush on her cheek.');
+    requireSceneCameraReviews(episode,board,[1],undefined,false,target);
+    card.shot.angle='high';
+    save();
+    assert.equal(cameraReviewPacket(episode,board,1,undefined,target).openReviews[0].unchanged,true);
+    assert.throws(()=>review(target,'ready','The angle was reverted.'),/camera_review_unresolved/);
+  }
+});
+
+test('a sibling edit cannot resolve the rejected shot when the reviewer changes scope',t=>{
+  const {episode,board,card,scene,assess,save}=cameraCase(t);
+  const other=structuredClone(card);
+  other.id='s0002';
+  other.shot.directedFor=other.shot.intentKey=intentKey(other,scene);
+  board.SCENES.push(other);
+  save();
+  const review=(id,verdict,assessments)=>recordSceneCameraReview(episode,board,1,
+    cameraReviewPacket(episode,board,1,undefined,id).revision,
+    {reviewer:'Reader',independent:true,verdict,assessments,corrections:'The shot now uses an eye-level view.'},undefined,id);
+  review(undefined,'needs_changes',[{...assess,shotIds:[card.id,other.id]}]);
+  other.shot.angle='eye';
+  save();
+  assert.throws(()=>review(card.id,'ready',[assess]),/camera_review_unresolved/);
+  review(other.id,'ready',[{...assess,shotIds:[other.id]}]);
+});
+
+test('reverting a corrected shot cannot revive an older ready scene',t=>{
+  const {episode,board,card,assess,save,record}=cameraCase(t);
+  record();
+  const review=verdict=>recordSceneCameraReview(episode,board,1,
+    cameraReviewPacket(episode,board,1,undefined,card.id).revision,
+    {reviewer:'Reader',independent:true,verdict,assessments:[assess],corrections:'The lower view reveals her blush.'},undefined,card.id);
+  review('needs_changes');
+  card.shot.angle='low';
+  save();
+  review('ready');
+  card.shot.angle='high';
+  save();
+  assert.throws(()=>requireSceneCameraReviews(episode,board,[1]),/camera_review_required/);
+  const inspect=cameraReadinessSnapshot(episode,board);
+  assert.equal(inspect(1).status,'stale');
+  assert.equal(cameraReviewPacket(episode,board,1).status,'stale');
+  record();
+  requireSceneCameraReviews(episode,board,[1]);
+});
+
+test('a changed join needs a full recheck to resolve an objection on an otherwise unchanged shot',t=>{
+  const {episode,board,scene,card,assess,save}=cameraCase(t);
+  const neighbor=structuredClone(card);
+  neighbor.id='s0002';
+  neighbor.shot.directedFor=neighbor.shot.intentKey=intentKey(neighbor,scene);
+  board.SCENES.push(neighbor);
+  save();
+  const review=(id,verdict,corrections)=>recordSceneCameraReview(episode,board,1,
+    cameraReviewPacket(episode,board,1,undefined,id).revision,
+    {reviewer:'Reader',independent:true,verdict,assessments:[{...assess,shotIds:id?[id]:[card.id,neighbor.id]}],corrections},undefined,id);
+  review(card.id,'needs_changes');
+  neighbor.shot.angle='eye';
+  save();
+  assert.throws(()=>review(card.id,'ready','I saw a new angle.'),/camera_review_unresolved/);
+  assert.throws(()=>review(undefined,'ready'),/camera_review_resolution_required/);
+  review(undefined,'ready','The incoming eye-level angle keeps the sightline across the cut.');
+  requireSceneCameraReviews(episode,board,[1]);
+});
+
+test('a shared face and low hand needs a justified review, while cropping the hand is non-waivable',t=>{
+  const {episode,board,scene,card,packet,assess,record,save,receipt}=cameraCase(t);
+  const visible='Her eyes narrow while her hand hovers beside the holster on her hip.';
+  Object.assign(card.shot,{feel:'Tension',info:visible,size:'mfs',angle:'eye',why:'Show both cues.'});
+  delete card.shot.depth;
+  Object.assign(card.moments[0],{visible,requiresRead:true,readWindow:{start:0.2,end:2.1}});
+  card.visual={camera:{view:{subject:'The gunfighter',subjectType:'person',mode:'front',
+    crop:'Mid-thigh up, both eyes and the hand at her hip visible.',reason:'Preserve the gap.'}}};
+  card.shot.directedFor=card.shot.intentKey=intentKey(card,scene);
+  save();
+  const decision={...assess,conflictResolutions:[{code:'moment_coverage_review',momentId:'open',
+    justification:'The face and the hovering hand share the lit foreground with a clear gap to the holster.'}]};
+  assert.throws(()=>record(),/camera_review_conflict_unresolved/);
+  const accepted=record(decision);
+  assert.equal(packet().status,'ready');
+  assert.equal(packet().shots[0].directingHint.size,'mfs');
+  card.shot.size='cu';
+  card.visual.camera.view.crop='Only her face, forehead to chin.';
+  save();
+  assert.equal(compositionPreview(board,'hash',1).status,'blocked');
+  assert.ok(packet().unresolvedConflicts.some(c=>c.momentId==='open' && c.requiresRead));
+  assert.throws(()=>record(decision),/camera_review_conflict_unresolved/);
+  // A receipt issued under older checks may have a matching revision.
+  const current=packet();
+  writeFileSync(receipt,JSON.stringify({...accepted,revision:current.revision,directionRevision:current.directionRevision}));
+  assert.equal(packet().status,'stale');
+  assert.throws(()=>requireSceneCameraReviews(episode,board,[1]),/camera_review_required/);
+  assert.doesNotThrow(()=>requireSceneCameraReviews(episode,board,[1],undefined,true));
+});
+
+test('prepare and status list exactly what a ready verdict refuses, in the scope that was asked for',t=>{
+  const {episode,board,scene,card,packet,assess,record,save}=cameraCase(t);
+  const other=structuredClone(card);
+  other.id='s0002';
+  other.shot.directedFor=other.shot.intentKey=intentKey(other,scene);
+  board.SCENES.push(other);
+  save();
+  const both={...assess,shotIds:[card.id,other.id]};
+  const readiness=id=>evaluateSceneCameraReadiness(episode,board,1,undefined,id);
+  assert.deepEqual(packet().blockedBy,[]);
+  const {cameraWork,size}=card.shot, [moment]=card.moments;
+  const blocks=[
+    [()=>{delete card.shot.cameraWork;},()=>{card.shot.cameraWork=cameraWork;},/^camera_review_direction_missing: .*s0001/],
+    [()=>{delete card.shot.size;},()=>{card.shot.size=size;},/^camera_direction_incomplete: s0001/],
+    [()=>{card.moments[0]={...moment,visible:'Her eyes narrow while her hand hovers beside the holster on her hip.',requiresRead:true,readWindow:{start:0.2,end:2.1}};
+      card.visual={camera:{view:{subject:'The gunfighter',subjectType:'person',mode:'front',crop:'Only her face, forehead to chin.',reason:'Stay on her eyes.'}}};
+      card.shot.size='cu';},()=>{card.moments[0]=moment;card.shot.size=size;delete card.visual;},/^camera_review_conflict_unresolved: s0001\/open/],
+  ];
+  for (const [spoil,repair,names] of blocks) {
+    spoil();
+    save();
+    const {blockedBy}=packet();
+    assert.ok(blockedBy.some(line=>names.test(line)),blockedBy.join('\n'));
+    assert.deepEqual(readiness().blockedBy,blockedBy);
+    assert.throws(()=>record(both),error=>blockedBy.every(line=>error.message.includes(line)));
+    assert.deepEqual(readiness(card.id).blockedBy,cameraReviewPacket(episode,board,1,undefined,card.id).blockedBy);
+    assert.deepEqual(cameraReviewPacket(episode,board,1,undefined,other.id).blockedBy,[]);
+    repair();
+    save();
+  }
+  // An objection stays recordable while the board is blocked, and a reader may still justify an ordinary conflict.
+  delete card.shot.cameraWork;
+  save();
+  recordSceneCameraReview(episode,board,1,packet().revision,{reviewer:'Reader',independent:true,verdict:'needs_changes',assessments:[both]});
+  assert.ok(readiness(other.id).status==='needs_changes' && !readiness(other.id).blockedBy.length && readiness(card.id).blockedBy.length);
+  const coverage={unresolvedShotIds:[],allowsModelDiscretion:false};
+  const conflict={shotId:card.id,message:'Same view.'};
+  assert.equal(cameraBlockers({cameraCoverage:coverage,unresolvedConflicts:[{...conflict,code:'staged_ensemble_repeat'}]}).length,1);
+  assert.deepEqual(cameraBlockers({cameraCoverage:coverage,unresolvedConflicts:[{...conflict,code:'shot_size_intent'}]}),[]);
+  assert.deepEqual(cameraBlockers({cameraCoverage:{unresolvedShotIds:[card.id],allowsModelDiscretion:true}}),[]);
+  writeFileSync(join(episode,'.work/scene-camera-reviews/1.json'),'{');
+  assert.deepEqual([readiness().status,readiness().blockedBy],['invalid',[readiness().reason]]);
+});
+
+test('a stale receipt names the changed shots as a hint and asks for the full scene when it cannot tell',t=>{
+  const {episode,board,scene,card,receipt,packet,assess,save}=cameraCase(t);
+  for (const id of ['s0002','s0003']) {
+    const next=structuredClone(card);
+    next.id=id;
+    next.shot.directedFor=next.shot.intentKey=intentKey(next,scene);
+    board.SCENES.push(next);
+  }
+  const [first,middle]=board.SCENES;
+  first.visual={guideFrames:[{triggers:['opening'],picture:'She blushes.',path:'first.png'}]};
+  writeFileSync(join(episode,'storyboard/first.png'),'one');
+  save();
+  const saved=recordSceneCameraReview(episode,board,1,packet().revision,{reviewer:'Reader',independent:true,verdict:'ready',
+    assessments:[{...assess,shotIds:board.SCENES.map(s=>s.id)}]});
+  const hint=()=>{const {status,changedShotIds,sharedChanged,changeScope}=packet();return {status,changedShotIds,sharedChanged,changeScope};};
+  const known=(changedShotIds,sharedChanged)=>({status:'stale',changedShotIds,sharedChanged,changeScope:undefined});
+  const none={status:'ready',changedShotIds:undefined,sharedChanged:undefined,changeScope:undefined};
+  assert.deepEqual(hint(),none);
+  // Filling an empty slot is no change, alone or beside a real one.
+  first.referenceImage='late.png';
+  writeFileSync(join(episode,'storyboard/late.png'),'late');
+  assert.deepEqual(hint(),none);
+  middle.shot.angle='eye';
+  assert.deepEqual(hint(),known(['s0002'],false));
+  assert.deepEqual(evaluateSceneCameraReadiness(episode,board,1).changedShotIds,['s0002']);
+  assert.throws(()=>requireSceneCameraReviews(episode,board,[1],undefined,false,'s0003'),/camera_review_required/);
+  middle.shot.angle='high';
+  scene.place='A narrow hall';
+  assert.deepEqual(hint(),known([],true));
+  delete scene.place;
+  writeFileSync(join(episode,'storyboard/first.png'),'two');
+  assert.deepEqual(hint(),known(['s0001'],false));
+  writeFileSync(join(episode,'storyboard/first.png'),'one');
+  // A receipt from an earlier build keeps its status and claims no scope.
+  const {diagnostics,...old}=saved;
+  assert.deepEqual(Object.keys(diagnostics.shots),['s0001','s0002','s0003']);
+  writeFileSync(receipt,JSON.stringify(old));
+  assert.deepEqual(hint(),none);
+  middle.shot.angle='eye';
+  assert.deepEqual(hint(),{status:'stale',changedShotIds:undefined,sharedChanged:undefined,changeScope:'unknown'});
+});
+
+// Five directed shots in scene 1 and the opening of scene 2.
+function sceneReading(t) {
+  const {episode,board,scene,card,save,receipt}=cameraCase(t);
+  const next={no:2,videoDirection:{stagedAction:false},pictureBeats:[{key:'n',opening:'The gate opens.'}]};
+  board.STRUCTURE.sequences=[{scenes:[1,2]}];
+  board.STRUCTURE.scenes.push(next);
+  const add=(id,owner,beatKey)=>{
+    const shot=structuredClone(card);
+    Object.assign(shot,{id,scene:owner.no,moments:[{...card.moments[0],beatKey}]});
+    shot.shot.directedFor=shot.shot.intentKey=intentKey(shot,owner);
+    board.SCENES.push(shot);
+  };
+  for (const id of ['s0002','s0003','s0004','s0005']) add(id,scene,'a');
+  add('s0006',next,'n');
+  save();
+  const ids=['s0001','s0002','s0003','s0004','s0005'];
+  const row=id=>({shotIds:[id],observation:'The blush reaches her ears in '+id+'.',alternative:'Show both hands in '+id+'.',reason:'Her hesitation changes the reply in '+id+'.'});
+  const read=(verdict,{shotId,...extra}={})=>recordSceneCameraReview(episode,board,1,cameraReviewPacket(episode,board,1,undefined,shotId).revision,
+    {reviewer:'Reader',independent:true,verdict,assessments:(shotId ? [shotId] : ids).map(row),...extra},undefined,shotId);
+  const closed=()=>ids.filter(id=>{
+    const {status}=evaluateSceneCameraReadiness(episode,board,1,undefined,id);
+    const gate=()=>requireSceneCameraReviews(episode,board,[1],{},false,id);
+    if (status==='ready') gate(); else assert.throws(gate,/camera_review_required/);
+    return status!=='ready';
+  });
+  const status=()=>cameraStatusSummary(cameraReadinessSnapshot(episode,board),episode,1,ids);
+  return {episode,board,scene,next,shots:board.SCENES,ids,row,read,closed,status,save,receipt};
+}
+
+test('one scene reading approves each shot, and a later edit reopens that shot and the camera setups beside it',t=>{
+  const {episode,board,scene,next,shots,ids,row,read,closed,status,save,receipt}=sceneReading(t);
+  assert.deepEqual(Object.keys(read('ready').diagnostics.scoped),ids);
+  const edits=[
+    [()=>{shots[2].summary='She waits longer.';},['s0003']],
+    [()=>{shots[2].shot.size='cu';},['s0002','s0003','s0004']],
+    [()=>{shots[5].summary='The guard opens the gate.';},['s0005']],
+    [()=>{next.title='The gate';},[]],
+    [()=>{shots.splice(1,1);},['s0001','s0002','s0003']],
+    [()=>{[shots[3],shots[4]]=[shots[4],shots[3]];},['s0003','s0004','s0005']],
+    [()=>{scene.place='A narrow hall';},ids],
+  ];
+  const original=structuredClone(board.SCENES), {place,title}=scene;
+  for (const [edit,expected] of edits) {
+    edit();
+    save();
+    const present=ids.filter(id=>shots.some(s=>s.id===id));
+    assert.deepEqual(present.filter(id=>evaluateSceneCameraReadiness(episode,board,1,undefined,id).status!=='ready'),expected.filter(id=>present.includes(id)),String(edit));
+    shots.splice(0,shots.length,...structuredClone(original));
+    Object.assign(scene,{place,title});
+    delete next.title;
+    save();
+    assert.deepEqual(closed(),[]);
+  }
+  shots[2].shot.size='cu';
+  save();
+  // The scene itself still needs its full reading. Status names only what a shot reader has left.
+  assert.equal(status().status,'stale');
+  assert.deepEqual(status().recheckShotIds,['s0002','s0003','s0004']);
+  assert.throws(()=>requireSceneCameraReviews(episode,board,[1]),/camera_review_required/);
+  for (const shotId of ['s0002','s0003','s0004']) read('ready',{shotId});
+  assert.deepEqual([closed(),status().recheckShotIds],[[],[]]);
+  // One row for several shots compares them. It approves the scene and no single shot.
+  const {scoped}=read('ready',{assessments:[{...row('s0001'),shotIds:['s0001','s0002']},...['s0003','s0004','s0005'].map(row)]}).diagnostics;
+  assert.deepEqual(Object.keys(scoped),['s0003','s0004','s0005']);
+  // A receipt without the per-shot evidence keeps its own rule.
+  const saved=JSON.parse(readFileSync(receipt,'utf8'));
+  delete saved.diagnostics.scoped;
+  writeFileSync(receipt,JSON.stringify(saved));
+  shots[0].summary='She looks up.';
+  save();
+  assert.equal(evaluateSceneCameraReadiness(episode,board,1,undefined,'s0005').status,'stale');
+  assert.equal(status().recheckShotIds,undefined);
+});
+
+test('every shot answers for a join whose end the board does not name',t=>{
+  const {board,shots,ids,row,read,closed,save}=sceneReading(t);
+  board.STORY.shotVideoVersion=1;
+  delete shots[4].id;
+  save();
+  read('ready',{assessments:[...ids.slice(0,4),'shot-5'].map(row)});
+  shots[0].summary='She looks up.';
+  save();
+  const present=()=>closed().filter(id=>id!=='s0005');
+  assert.deepEqual(present(),['s0001']);
+  shots[5].summary='The guard opens the gate.';
+  save();
+  assert.deepEqual(present(),ids.slice(0,4));
+});
+
+test('an objection that names its shots leaves the rest approved and cannot be cleared by another edit',t=>{
+  const {episode,board,shots,ids,read,closed,save}=sceneReading(t);
+  for (const [verdict,extra] of [['ready',{openShotIds:['s0003']}],['needs_changes',{openShotIds:['s0009']}],['needs_changes',{openShotIds:['s0003'],shotId:'s0003'}]])
+    assert.throws(()=>read(verdict,extra),/camera_review_open_shots/);
+  read('needs_changes',{openShotIds:['s0003']});
+  assert.deepEqual(closed(),['s0003']);
+  const fixed='The lower view shows the blush.';
+  // Reading the same scene again cannot drop the objection or trade it for another.
+  for (const [verdict,extra] of [['ready',{}],['needs_changes',{openShotIds:['s0004']}]])
+    assert.throws(()=>read(verdict,{...extra,corrections:fixed}),/camera_review_unresolved/);
+  assert.throws(()=>read('ready',{shotId:'s0003',corrections:fixed}),/camera_review_unresolved/);
+  shots[0].summary='She looks up.';
+  save();
+  assert.throws(()=>read('ready',{shotId:'s0003',corrections:fixed}),/camera_review_unresolved/);
+  // The first shot was never rejected, so its reader owes no correction.
+  read('ready',{shotId:'s0001'});
+  shots[2].shot.angle='low';
+  save();
+  assert.throws(()=>read('ready',{shotId:'s0003'}),/camera_review_resolution_required/);
+  read('ready',{shotId:'s0003',corrections:fixed});
+  assert.deepEqual(closed(),['s0002','s0004']);
+  for (const shotId of ['s0002','s0004']) read('ready',{shotId});
+  assert.deepEqual(closed(),[]);
+  // A later rejection of one shot outranks the scene reading, and a sibling's edit does not lift it.
+  read('needs_changes',{shotId:'s0001'});
+  shots[4].summary='She leaves.';
+  save();
+  assert.deepEqual(closed(),['s0001','s0005']);
+  // Undoing an approved correction does not bring the older scene reading back.
+  shots[0].shot.angle='low';
+  save();
+  read('ready',{shotId:'s0001',corrections:fixed});
+  shots[0].shot.angle='high';
+  save();
+  assert.ok(closed().includes('s0001'));
+  assert.throws(()=>requireSceneCameraReviews(episode,board,[1]),/camera_review_required/);
+});
+
+test('a scene reading that approves only some shots answers for every earlier objection it drops',t=>{
+  const {shots,ids,read,closed,save}=sceneReading(t);
+  const corrections='The new view shows the blush.';
+  // An objection to the whole scene stays whole until the scene is revised.
+  read('needs_changes');
+  assert.deepEqual(closed(),ids);
+  assert.throws(()=>read('needs_changes',{openShotIds:['s0004'],corrections}),/camera_review_unresolved/);
+  shots[3].summary='She waits longer.';
+  save();
+  assert.throws(()=>read('needs_changes',{openShotIds:['s0004']}),/camera_review_resolution_required/);
+  read('needs_changes',{openShotIds:['s0004'],corrections});
+  assert.deepEqual(closed(),['s0004']);
+  // Another shot's edit cannot bury the named objection, or one recorded on a single shot.
+  read('needs_changes',{shotId:'s0001'});
+  shots[4].summary='She leaves.';
+  save();
+  assert.throws(()=>read('needs_changes',{openShotIds:['s0001','s0005'],corrections}),/camera_review_unresolved/);
+  assert.throws(()=>read('needs_changes',{openShotIds:['s0004'],corrections}),/camera_review_unresolved/);
+  read('needs_changes',{openShotIds:['s0001','s0004']});
+  assert.deepEqual(closed(),['s0001','s0004']);
+});
+
+test('a scene reading approves only the evidence its reader was shown',t=>{
+  const {episode,board,shots,row,read,closed,save}=sceneReading(t);
+  const prepared=(no,id)=>cameraReviewPacket(episode,board,no,undefined,id);
+  const seen=prepared(2);
+  assert.equal(seen.crossSceneContext.previousShot.id,'s0005');
+  shots[4].shot.size='cu';
+  save();
+  assert.throws(()=>recordSceneCameraReview(episode,board,2,seen.revision,
+    {reviewer:'Reader',independent:true,verdict:'ready',assessments:[row('s0006')]}),/camera_review_stale/);
+  // A shot reader follows the whole scene. A sibling's action that moves meanwhile needs another look, and later edits do not.
+  const {revision,sceneActions}=prepared(1,'s0001');
+  assert.equal(sceneActions.length,5);
+  shots[4].summary='She leaves.';
+  save();
+  assert.notEqual(prepared(1,'s0001').revision,revision);
+  // The last approval came from a scene reading, so a shot reader still answers for a flattened angle.
+  for (const shot of shots) shot.shot.angle='low';
+  save();
+  read('ready');
+  shots[2].shot.angle='eye';
+  save();
+  assert.ok(prepared(1,'s0003').unresolvedConflicts.some(c=>c.code==='camera_emotion_regression'));
+  assert.deepEqual(closed(),['s0002','s0003','s0004']);
+});
+
+test('a shot with an explained conflict keeps comparing every camera setup in the scene',t=>{
+  const {episode,board,scene,shots,row,read,closed,save}=sceneReading(t);
+  shots[1].shot.info='Her chin drops.';
+  shots[1].shot.directedFor=shots[1].shot.intentKey=intentKey(shots[1],scene);
+  shots[4].shot.angle='low';
+  save();
+  const {unresolvedConflicts=[]}=cameraReviewPacket(episode,board,1);
+  const explained=new Set(unresolvedConflicts.map(c=>c.shotId));
+  assert.deepEqual([...explained],['s0002','s0003']);
+  read('ready',{assessments:['s0001','s0002','s0003','s0004','s0005'].map(id=>({...row(id),...(explained.has(id) ? {conflictResolutions:
+    unresolvedConflicts.filter(c=>c.shotId===id).map(({code,momentId})=>({code,...(momentId ? {momentId} : {}),justification:'The low view in s0005 restores her authority after '+id+'.'}))} : {})}))});
+  assert.deepEqual(closed(),[]);
+  shots[4].shot.angle='eye';
+  save();
+  assert.deepEqual(closed(),['s0002','s0003','s0004','s0005']);
 });

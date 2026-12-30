@@ -14,21 +14,102 @@ function manifestPath(root, kind, id, version) {
   return path.resolve(root, kinds[kind], id, 'previs', 'v' + version, 'asset.json');
 }
 
-async function register({assetRoot, asset}, buildProxy, blender) {
+function canonicalValue(value) {
+  if (Array.isArray(value)) return value.map(canonicalValue);
+  if (!value || typeof value !== 'object') return value;
+  const out = {};
+  for (const key of Object.keys(value).sort()) {
+    if (value[key] !== undefined) out[key] = canonicalValue(value[key]);
+  }
+  return out;
+}
+
+function recipeIdentity(recipe) {
+  const {version: _omit, ...content} = recipe || {};
+  return JSON.stringify(canonicalValue(content));
+}
+
+function scanExistingVersions(parent, root, kind, id, targetIdentity) {
+  let highest = 0, match = null;
+  if (!fs.existsSync(parent)) return {highest, match};
+  const versions = fs.readdirSync(parent)
+    .filter(name => /^v[1-9]\d*$/.test(name))
+    .map(name => Number(name.slice(1)))
+    .filter(Number.isSafeInteger)
+    .sort((a, b) => a - b);
+  for (const ver of versions) {
+    if (ver > highest) highest = ver;
+    const file = manifestPath(root, kind, id, ver);
+    if (!fs.existsSync(file)) continue;
+    try {
+      const valid = resolveAsset(file, kind, id, ver);
+      if (!match && targetIdentity && recipeIdentity(valid.recipe) === targetIdentity) {
+        const {source: _src, ...stored} = valid;
+        match = {manifest: file, ...stored};
+      }
+    } catch {
+      // Ignore damaged or partially written version folders while scanning.
+    }
+  }
+  return {highest, match};
+}
+
+function sleepSync(ms) {
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+}
+
+function withAssetLock(parent, work) {
+  const lockDir = path.join(parent, '.register.lock');
+  const deadline = Date.now() + 30000;
+  let acquired = false;
+  while (!acquired) {
+    try {
+      fs.mkdirSync(lockDir);
+      fs.writeFileSync(path.join(lockDir, 'owner.json'), JSON.stringify({pid: process.pid, at: Date.now()}));
+      acquired = true;
+    } catch (err) {
+      if (err.code !== 'EEXIST') throw err;
+      try {
+        const stat = fs.statSync(lockDir);
+        if (Date.now() - stat.mtimeMs > 120000) fs.rmSync(lockDir, {recursive: true, force: true});
+      } catch { /* Lock released concurrently. */ }
+      if (Date.now() >= deadline) throw new Error('Timed out waiting for sheet registration lock: ' + parent);
+      sleepSync(25);
+    }
+  }
+  try {
+    return work();
+  } finally {
+    fs.rmSync(lockDir, {recursive: true, force: true});
+  }
+}
+
+async function register({assetRoot, asset, autoVersion}, buildProxy, blender) {
   if (!asset) throw new Error('sheet_asset requires asset');
   if (asset.parts && (asset.source || new Set(asset.parts.map(p=>p.name)).size!==asset.parts.length))
     throw new Error('Compound prop parts need unique names and cannot be combined with a source .blend');
   const manifest = manifestPath(assetRoot, asset.kind, asset.id, asset.version);
   const target = path.dirname(manifest), parent = path.dirname(target);
   fs.mkdirSync(parent, {recursive:true});
-  const recipe = {...asset, ...(asset.source ? {source:{object:asset.source.object, sha256:sha(asset.source.blend)}} : {})};
+  const sourceSha = asset.source ? sha(asset.source.blend) : null;
+  const recipe = {...asset, ...(asset.source ? {source:{object:asset.source.object, sha256:sourceSha}} : {})};
+  const identity = recipeIdentity(recipe);
   function existing() {
     const old = read(manifest);
-    if (JSON.stringify(old.recipe) !== JSON.stringify(recipe)) throw new Error('Sheet version exists with a different recipe; choose a new version.');
+    if (JSON.stringify(old.recipe) !== JSON.stringify(recipe)) {
+      const {highest, match} = scanExistingVersions(parent, assetRoot, asset.kind, asset.id, identity);
+      const hint = [highest ? 'highest existing: v' + highest : '', match ? 'matching recipe at v' + match.version : '', 'or pass autoVersion: true'].filter(Boolean).join('; ');
+      throw new Error('Sheet version exists with a different recipe; choose a new version' + (hint ? ' (' + hint + ').' : '.'));
+    }
     resolveAsset(manifest, old.kind, old.id, old.version);
     return {manifest,...old};
   }
-  if (fs.existsSync(manifest)) return existing();
+  if (autoVersion) {
+    const precheck = scanExistingVersions(parent, assetRoot, asset.kind, asset.id, identity);
+    if (precheck.match) return {...precheck.match, reused: true};
+  } else if (fs.existsSync(manifest)) {
+    return existing();
+  }
   const tmp = fs.mkdtempSync(path.join(parent,'.building-'));
   try {
     let source = asset.source?.blend;
@@ -40,14 +121,37 @@ async function register({assetRoot, asset}, buildProxy, blender) {
     const object = asset.source?.object || 'subject';
     const bones = asset.kind === 'character' ? asset.bones || {left:'hand.L',right:'hand.R',head:'head'} : undefined;
     blender({action:'sheet_asset', output:tmp, ...(source?{source:path.resolve(source)}:{parts:asset.parts,color:asset.color}), object, bones});
+    if (asset.source && sha(asset.source.blend) !== sourceSha) {
+      throw new Error('Sheet source .blend changed during registration; retry with a stable file');
+    }
     if (source && !asset.source) fs.unlinkSync(source);
     const bounds=read(path.join(tmp,'bounds.json'));
     fs.unlinkSync(path.join(tmp,'bounds.json'));
+    const landmarksFile = path.join(tmp, 'landmarks.json');
+    const landmarks = fs.existsSync(landmarksFile) ? read(landmarksFile) : undefined;
+    if (landmarksFile && fs.existsSync(landmarksFile)) fs.unlinkSync(landmarksFile);
     if (asset.kind==='character' && asset.widthScale) {
       bounds.min[0]*=asset.widthScale;
       bounds.max[0]*=asset.widthScale;
     }
-    const model = {bounds,kind:asset.kind,id:asset.id,version:asset.version,object,bones,recipe,sha256:sha(path.join(tmp,'source.blend'))};
+    const blendSha = sha(path.join(tmp,'source.blend'));
+    if (autoVersion) {
+      return withAssetLock(parent, () => {
+        const current = scanExistingVersions(parent, assetRoot, asset.kind, asset.id, identity);
+        if (current.match) return {...current.match, reused: true};
+        let ver = Math.max(asset.version, current.highest + 1);
+        while (ver < 100000 && fs.existsSync(path.join(parent, 'v' + ver))) ver++;
+        if (ver >= 100000) throw new Error('Exceeded maximum sheet version allocation for ' + asset.id);
+        const finalManifest = manifestPath(assetRoot, asset.kind, asset.id, ver);
+        const finalTarget = path.dirname(finalManifest);
+        const finalRecipe = {...recipe, version: ver};
+        const model = {bounds, ...(landmarks ? {landmarks} : {}), kind:asset.kind, id:asset.id, version:ver, object, bones, recipe:finalRecipe, sha256:blendSha};
+        fs.writeFileSync(path.join(tmp,'asset.json'), JSON.stringify(model,null,2)+'\n');
+        fs.renameSync(tmp, finalTarget);
+        return {manifest:finalManifest, ...model, reused: false};
+      });
+    }
+    const model = {bounds, ...(landmarks ? {landmarks} : {}), kind:asset.kind, id:asset.id, version:asset.version, object, bones, recipe, sha256:blendSha};
     fs.writeFileSync(path.join(tmp,'asset.json'),JSON.stringify(model,null,2)+'\n');
     try { fs.renameSync(tmp,target); }
     catch (err) { if (fs.existsSync(manifest)) return existing(); throw err; }
@@ -86,8 +190,17 @@ function validateKeys(keys, name, finish=false) {
     throw new Error(name+': keys must start at 0 and increase through the shot'+(finish?' (a move ends at 1)':''));
 }
 
+function validateCameraKeys(keys) {
+  validateKeys(keys,'camera',true);
+  for(const key of keys) {
+    if(key.fromShot && key.at!==0)throw Error('fromShot requires the opening camera key');
+    if(key.rollDeg!==undefined && (!Number.isFinite(key.rollDeg) || Math.abs(key.rollDeg)>180))
+      throw Error('camera rollDeg must be between -180 and 180');
+  }
+}
+
 function bindStaging(staging, blocking, m, assetRoot, dir, win) {
-  validateKeys(staging.camera,'camera',true);
+  validateCameraKeys(staging.camera);
   const pins=[];
   const ids=new Set();
   function pin(kind, item) {
@@ -119,14 +232,30 @@ function bindStaging(staging, blocking, m, assetRoot, dir, win) {
       if (sides.has(hand.side)) throw new Error('Duplicate hand path for '+actor.id);
       sides.add(hand.side); validateKeys(hand.keys,actor.id+' '+hand.side);
     }
+    const boneNames=new Set();
+    for (const track of actor.boneKeys||[]) {
+      const name=typeof track?.bone==='string'?track.bone.trim():'';
+      if (!name) throw new Error('Bone track on '+actor.id+' needs a bone name');
+      if (boneNames.has(name)) throw new Error('Duplicate bone track '+name+' for '+actor.id);
+      boneNames.add(name);
+      track.bone=name;
+      if (!Array.isArray(track.keys) || track.keys.some(k=>k.rotationDeg===undefined && k.location===undefined))
+        throw new Error(actor.id+' bone '+name+': each key needs rotationDeg or location');
+      validateKeys(track.keys,actor.id+' bone '+name);
+    }
     validateKeys([{at:0},...(actor.via||[]),{at:1}],actor.id+' floor path');
   }
   for (const prop of staging.props) {
     if (m.objects.some(o=>o.id===prop.id)||blocking?.actors.some(a=>a.id===prop.id)) throw new Error('Sheet prop collides with a set object or actor: '+prop.id);
     if (win.SB_DOC?.props?.length && !win.SB_DOC.props.some(p=>p.id===prop.id)) throw new Error('Unknown prop sheet ID '+prop.id);
     pin('prop',prop); validateKeys(prop.keys,prop.id);
-    for (const k of prop.keys) if (k.space==='hand' && !staging.actors.some(a=>a.id===k.actor))
-      throw new Error(prop.id+' grip needs a staged character rig: '+k.actor);
+    for (const k of prop.keys) {
+      if (k.space!=='hand' && k.grip!==undefined) throw new Error(prop.id+' grip override requires space:"hand"');
+      if (k.grip!==undefined && (!Array.isArray(k.grip) || k.grip.length!==3 || k.grip.some(v=>!Number.isFinite(v))))
+        throw new Error(prop.id+' grip override needs finite [x,y,z] metres');
+      if (k.space==='hand' && !staging.actors.some(a=>a.id===k.actor))
+        throw new Error(prop.id+' grip needs a staged character rig: '+k.actor);
+    }
   }
   return {...staging,pins};
 }
@@ -142,14 +271,16 @@ function sources(staging, dir) {
   });
 }
 
-function cameraWaypoints(shot,keys) {
+function cameraWaypoints(shot,keys,fail) {
   const guides=(shot.visual?.guideFrames||[]).flatMap((g,i)=>g.cameraAnchor==='via'?[i+1]:[]);
   const interior=keys.slice(1,-1);
   const named=keys.filter(k=>k.guideFrame!==undefined);
   if(!guides.length&&!named.length)return [];
   const marks=named.length ? named : interior;
-  if(marks.length!==guides.length || marks.some((m,i)=>m.at<=0 || m.at>=1 || named.length&&m.guideFrame!==guides[i]))
-    throw new Error('blender_camera_direction: '+shot.id+' needs one ordered interior camera key for each via guide. Set guideFrame on those keys when there are additional marks.');
+  if(marks.length!==guides.length || marks.some((m,i)=>m.at<=0 || m.at>=1 || named.length&&m.guideFrame!==guides[i])){
+    fail('[via] needs one ordered interior camera key for each via guide (expected='+JSON.stringify(guides)+', keys='+JSON.stringify(marks.map(k=>k.guideFrame??k.at))+'). Set guideFrame when there are additional marks.');
+    return [];
+  }
   return guides.map((guideFrame,i)=>({guideFrame,at:marks[i].at}));
 }
 
@@ -180,14 +311,15 @@ function stillMovement(camera){
   }
 }
 
-function checkCamera(scene, shot, keys) {
+function checkCamera(scene, shot, keys, findings) {
   const direction = require('./scene-direction.js');
   const plan = direction.resolve(scene,[shot]).shots[0].camera;
   const still=(scene?.render?.mode||shot.shot?.render?.mode)==='still_camera'
     ?stillMovement(shot.shot?.render?.camera):undefined;
   const move = (still || direction.movement(plan?.id) || plan?.value || '').toLowerCase();
   const opening = keys[0], angle = shot.shot?.angle;
-  const fail = message => { throw new Error('blender_camera_direction: '+shot.id+' '+message); };
+  const issues = findings ?? new Set();
+  const fail = message => issues.add(message);
   const view = key => {
     const [x,y,z] = key.target.map((value,i)=>value-key.position[i]);
     return {yaw:Math.atan2(x,y), pitch:Math.atan2(z,Math.hypot(x,y))};
@@ -196,7 +328,8 @@ function checkCamera(scene, shot, keys) {
   const rad=Math.PI/180;
   if (angle==='eye' && Math.abs(pitch)>45*rad || angle==='high' && pitch>-3*rad || angle==='low' && pitch<3*rad ||
       angle==='overhead' && pitch > -80*rad || angle==='dutch' && Math.abs(opening.rollDeg||0)<.5)
-    fail('needs an opening camera matching its '+angle+' angle.');
+    fail('[angle] needs an opening camera matching its '+angle+' angle. (pitch='+(pitch/rad)+'deg, roll='+(opening.rollDeg||0)+
+      'deg, expected '+({eye:'pitch ±45',high:'pitch ≤-3',low:'pitch ≥3',overhead:'pitch ≤-80',dutch:'absolute roll ≥0.5'})[angle]+'deg)');
   const difference = (a,b) => a.map((v,i)=>v-b[i]);
   const dot = (a,b) => a.reduce((sum,v,i)=>sum+v*b[i],0);
   const range=(p,q)=>Math.hypot(...difference(p,q));
@@ -222,13 +355,13 @@ function checkCamera(scene, shot, keys) {
   const excursion=field=>steps.reduce((sum,step)=>sum+Math.abs(step[field]),0);
   const moving=cameraMoving(keys);
   if (/^(static|locked|fixed|hold)\b/.test(move)) {
-    if (moving) fail('calls for a held camera. Keep its position, aim, roll and lens fixed.');
-  } else if (move && move!=='optical focus' && !moving && (still || plan?.id || /^(pan|tilt|dolly|crane|pedestal|zoom|truck|tracking|arc|aerial|whip|handheld)\b/.test(move))) fail('needs camera keys for '+move+'.');
+    if (moving) fail('[hold] calls for a held camera. Keep its position, aim, roll and lens fixed.');
+  } else if (move && move!=='optical focus' && !moving && (still || plan?.id || /^(pan|tilt|dolly|crane|pedestal|zoom|truck|tracking|arc|aerial|whip|handheld)\b/.test(move))) fail('[motion] needs camera keys for '+move+'.');
 
   // Signed moves are judged across the path to the landing. A brief anticipation can precede the move.
-  const reject=()=>fail('needs camera keys that perform the planned '+move+'.');
   const travel=total('travel'), forward=total('forward'), rise=total('rise');
   const landing=keys.at(-1);
+  const reject=(code='motion')=>fail('['+code+'] needs camera keys that perform the planned '+move+'. (travel='+travel.toFixed(3)+'m, forward='+forward.toFixed(3)+'m, yaw='+(total('yaw')*180/Math.PI).toFixed(1)+'deg, lens='+opening.lensMm.toFixed(1)+'->'+landing.lensMm.toFixed(1)+'mm)');
   const angularPixel=2*Math.atan(18/opening.lensMm)/640;
   const depthPixel=range(opening.position,opening.target)/640;
   const axialTravel=Math.max(depthPixel,.05*travel);
@@ -238,9 +371,9 @@ function checkCamera(scene, shot, keys) {
   const fixed=/\b(?:fixed|stationary|locked[ -]off) (?:camera|station|position|tripod)|\b(?:camera|station|position) (?:stays|remains|is) fixed\b/i.test(pathText);
   const translation=/\b(?:doll(?:y|ies|ying)|truck(?:s|ing)?|track(?:s|ing)?|pedestal(?:s|ing)?|cran(?:e|es|ing))\s+(?:in|out|left|right|up|down|back(?:wards?)?|forward|alongside|with)\b/i.test(pathText);
   const fixedStation=!still && (opticalZoom || fixed || (rotatesOnHead && !translation));
-  if(fixedStation && keys.some(key=>range(key.position,opening.position)>depthPixel))reject();
+  if(fixedStation && keys.some(key=>range(key.position,opening.position)>depthPixel))reject('fixed_station');
   const fixedLens=/\b(?:unchanged|fixed|constant|same) (?:lens|focal length)|\b(?:lens|focal length) (?:stays|remains|is) (?:constant|fixed|unchanged)|\bwithout (?:a |any )?zoom(?:ing)?\b/i.test(pathText);
-  if(fixedLens && excursion('lens')>epsilon)reject();
+  if(fixedLens && excursion('lens')>epsilon)reject('fixed_lens');
   if(move==='still push' || move==='still pull'){
     const scale=key=>key.lensMm/range(key.position,key.target);
     if(Math.log(scale(landing)/scale(opening))*(move==='still push'?1:-1)<1/640)reject();
@@ -288,14 +421,29 @@ function checkCamera(scene, shot, keys) {
     });
     if(!sweep || !bends)reject();
   }
-  return cameraWaypoints(shot,keys);
+  const marks=cameraWaypoints(shot,keys,fail);
+  if(!findings && issues.size)throw new Error('blender_camera_direction: '+shot.id+' '+[...issues].join('\n'));
+  return marks;
 }
 
 // A channel's already rendered, unassigned end card has no new shot direction.
 function needsStaging(shot){
   return !(shot.type==='outro' && shot.scene==null && !shot.shot && shot.visual?.video?.clip);
 }
-function shotGroups(win, sceneNo, seconds) {
+function singleShot(win,{shotId,sceneNo,seconds}) {
+  const cards=win.SCENES.filter(s=>s.id===shotId);
+  const card=cards[0];
+  if(!require('./shot-video.js').isShotVideo(win) || !/^s[0-9]{4,}$/.test(shotId) || cards.length!==1 ||
+      !Number.isInteger(card.scene) || (sceneNo!==undefined && sceneNo!==card.scene) || seconds!==undefined)
+    throw Error('animatic_scope: choose one shot-video shot with its authored duration.');
+  return card;
+}
+function shotGroups(win, sceneNo, seconds, shotId) {
+  if(shotId!==undefined){
+    const card=singleShot(win,{shotId,sceneNo,seconds});
+    if(!card.shot?.location?.staging)throw Error('Bind staging before rendering '+card.id);
+    return [{scene:card.scene,partIndex:0,shots:[card]}];
+  }
   const ordered=require('./shot-direction.js').playbackEntries(win.SCENES).map(item=>item.s);
   const shots=ordered.filter(s=>needsStaging(s) && (sceneNo===undefined || s.scene===sceneNo));
   if (!shots.length) throw new Error('No shots in the requested scene');
@@ -323,7 +471,7 @@ function shotGroups(win, sceneNo, seconds) {
 
 function framePlan(win, args) {
   const fps=args.fps??24, shots=[];
-  for (const group of shotGroups(win,args.sceneNo,args.seconds)) {
+  for (const group of shotGroups(win,args.sceneNo,args.seconds,args.shotId)) {
     const list=group.shots;
     // A shot of a shot-video board is its own call: it previews at the take that call renders on the saved model's
     // clip grid, so a short line or a short typed length plays as long as it renders. With no such grid it previews
@@ -363,7 +511,7 @@ function framePlan(win, args) {
 
 // The shots of one contact sheet and reel: a scene, or each of its parts. A shot-video board keeps one per scene.
 function partIds(win, reel) {
-  return shotGroups(win,reel.sceneNo,reel.seconds).map(group=>group.shots.map(s=>s.id));
+  return shotGroups(win,reel.sceneNo,reel.seconds,reel.shotId).map(group=>group.shots.map(s=>s.id));
 }
 
 // A saved route or an earlier review never requests another movie.
@@ -388,13 +536,13 @@ function reviewPartClips(win,dir,reels,check,render=false) {
   return reels.map(reel=>{
     const record=win.SB_DOC.stagingAnimatics[reel.scope];
     const requested=record.clips==='moves' ? new Set(record.shots.filter(row=>row.clip).map(row=>row.shotId)) : null;
-    const groups=shotGroups(win,record.sceneNo,record.seconds);
+    const groups=shotGroups(win,reel.sceneNo ?? record.sceneNo,record.seconds);
     const folder=path.dirname(reel.clip||reel.sheets[0].path);
     const parts=groups.map(({scene,partIndex,shots})=>{
       const ids=shots.map(s=>s.id);
       const sources=shots.map(s=>{
         const preview=s.visual.stagingPreview;
-        return record.clips==='none' || requested && !requested.has(s.id)
+        return record.clips==='none' || reel.sceneNo!==undefined || requested && !requested.has(s.id)
           ? {start:preview.start} : preview;
       });
       if(!sources.every(source=>source.clip)){
@@ -411,7 +559,7 @@ function reviewPartClips(win,dir,reels,check,render=false) {
       const dest=path.resolve(dir,clip),sum=dest+'.sha256';
       const current=fs.existsSync(dest) && fs.existsSync(sum) && fs.readFileSync(sum,'utf8').trim()===sha(dest);
       if(!current){
-        if(check && record.parts?.some(p=>p.clip===clip))throw new Error('Request local playback again to rebuild '+clip);
+        if(check && record.parts?.some(p=>p.clip===clip))throw new Error('Render the animatic again to rebuild '+clip);
         if(!render)return {ids,still:sources[0].start.path,moves:shots.map((s,i)=>({id:s.id,clip:sources[i].clip}))};
         const temp=fs.mkdtempSync(path.join(path.dirname(dest),'.part-'));
         try{
@@ -434,23 +582,61 @@ function reviewPartClips(win,dir,reels,check,render=false) {
   });
 }
 
-function assemble(win, dir, args, render) {
-  const fps=args.fps??24, shots=framePlan(win,args), scope=args.sceneNo===undefined?'board':String(args.sceneNo);
+function summarizeContact(contact) {
+  const samples = Array.isArray(contact?.samples) ? contact.samples : [];
+  const contacts = Array.isArray(contact?.contacts) ? contact.contacts : [];
+  const wrists = samples.flatMap(s => Object.values(s?.wristErrorMetres || {})).filter(Number.isFinite);
+  const gaps = contacts.map(c => c?.gapMetres).filter(Number.isFinite);
+  const blockedMap = new Map();
+  for (const sample of samples) {
+    const frame = sample?.frame;
+    if (!Number.isInteger(frame)) continue;
+    for (const [subject, point] of Object.entries(sample?.subjects || {})) {
+      if (point?.inFrame === true && point.blockedBy != null) {
+        const key = subject + '\0' + point.blockedBy;
+        const entry = blockedMap.get(key);
+        if (entry) {
+          entry.count++;
+          if (frame < entry.firstFrame) entry.firstFrame = frame;
+          if (frame > entry.lastFrame) entry.lastFrame = frame;
+        } else {
+          blockedMap.set(key, {subject, blockedBy: point.blockedBy, count: 1, firstFrame: frame, lastFrame: frame});
+        }
+      }
+    }
+  }
+  const blockedSubjects = [...blockedMap.values()].sort((a, b) =>
+    a.firstFrame - b.firstFrame || a.subject.localeCompare(b.subject) || String(a.blockedBy).localeCompare(String(b.blockedBy)));
+  return {
+    maxWristErrorMetres: wrists.length ? Math.max(...wrists) : 0,
+    wristMeasurementCount: wrists.length,
+    maxContactGapMetres: gaps.length ? Math.max(...gaps) : 0,
+    contactCount: gaps.length,
+    blockedSubjects,
+  };
+}
+
+function assemble(win, dir, args, render, createdDirs) {
+  const fps=args.fps??24, shots=framePlan(win,args), scope=args.shotId??(args.sceneNo===undefined?'board':String(args.sceneNo));
   const clips=clipMode(dir,args.clips);
   const output=fs.mkdtempSync(path.join(dir,'animatic-'));
+  createdDirs?.add(output);
   try {
     let startFrame=0;
     const ranges=[];
     for (const {s,frames} of shots) {
-      const before=s.visual?.stagingPreview?.start?.path;
+      const beforeStart=s.visual?.stagingPreview?.start?.path;
+      const beforeClip=s.visual?.stagingPreview?.clip;
       const preview=render(s,frames,fps,clips);
+      const contact=preview.contact ? {...preview.contact, summary: preview.contact.summary ?? summarizeContact(preview.contact)} : preview.contact;
+      const reused=beforeStart===preview.start.path && (clips==='none' || !preview.clip || beforeClip===preview.clip);
       ranges.push({shotId:s.id,startFrame,frames,firstFrame:preview.start.path,middleFrame:preview.middle.path,lastFrame:preview.end.path,
         cue:s.shot.location.staging.cue,landing:s.shot.location.staging.landing,
-        fingerprint:preview.fingerprint,...(clips!=='none' && preview.clip?{clip:preview.clip}:{}),reused:before===preview.start.path,contact:preview.contact});
+        fingerprint:preview.fingerprint,...(clips!=='none' && preview.clip?{clip:preview.clip,clipSha256:preview.sha256}:{}),reused,contact});
       startFrame+=frames;
     }
     const row=id=>{const r=ranges.find(range=>range.shotId===id);return [r.firstFrame,r.middleFrame,r.lastFrame];};
-    const sheets=shotGroups(win,args.sceneNo,args.seconds).map(({scene,partIndex,shots:list},i,groups)=>{
+    const sheets=shotGroups(win,args.sceneNo,args.seconds,args.shotId).map(({scene,partIndex,shots:list},i,groups)=>{
       const label=String(Number(scene)||0)+(groups.filter(group=>group.scene===scene).length===1?'':String.fromCharCode(65+partIndex));
       const file=path.join(output,'sheet-'+String(i+1).padStart(2,'0')+'-'+label+'.png');
       const ids=list.map(s=>s.id);
@@ -467,18 +653,19 @@ function assemble(win, dir, args, render) {
       fs.unlinkSync(concat);
       report.sha256=sha(report.clip);
     }
-    fs.writeFileSync(path.join(output,'animatic.json'),JSON.stringify(report,null,2)+'\n');
     win.SB_DOC??={};
     win.SB_DOC.stagingAnimatics={...win.SB_DOC.stagingAnimatics,[scope]:{
       ...(report.clip?{clip:path.relative(dir,report.clip),sha256:report.sha256}:{}),sheets,
-      fps,sceneNo:args.sceneNo,seconds:args.seconds,clips,
+      fps,sceneNo:args.sceneNo,shotId:args.shotId,seconds:args.seconds,clips,
       shots:ranges.map(({shotId,frames,fingerprint,clip})=>({shotId,frames,fingerprint,...(clip?{clip}:{})}))}};
-    if(clips!=='none'){
+    if(clips!=='none' && !args.shotId){
       const record=win.SB_DOC.stagingAnimatics[scope];
       const [review]=reviewPartClips(win,dir,[{scope,...record}],false,true);
       record.parts=review.parts.filter(p=>p.clip).map(({clip})=>({clip,sha256:sha(path.resolve(dir,clip))}));
     }
+    // The next render replaces the board record, so the folder keeps every movie digest.
+    fs.writeFileSync(path.join(output,'animatic.json'),JSON.stringify({...report,parts:win.SB_DOC.stagingAnimatics[scope].parts},null,2)+'\n');
     return report;
   } catch(e) { fs.rmSync(output,{recursive:true,force:true}); throw e; }
 }
-module.exports={register,catalog,bindStaging,sources,checkCamera,cameraMoving,clipMode,assemble,framePlan,partIds,needsStaging,reviewPartClips};
+module.exports={singleShot,resolveAsset,register,catalog,bindStaging,validateCameraKeys,sources,checkCamera,cameraMoving,clipMode,assemble,framePlan,partIds,needsStaging,reviewPartClips,summarizeContact,recipeIdentity};

@@ -1,3 +1,4 @@
+import { requiredRead } from './frame-evidence.js';
 import { isComposition } from './shot-size.js';
 import { readFileSync, realpathSync, statSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -34,8 +35,9 @@ export interface MomentEvidence {
   consequence?: string;
   cameraSize?: Scale;
   /** Framing from a non-pose guide frame bound to this moment. Pose-only guides never constrain video framing. */
-  compositionFraming?: { size?: Scale; subjectId?: string; picture?: string };
+  compositionFraming?: { size?: Scale; subjectId?: string; picture?: string; evidence?: string };
   requiresRead: boolean;
+  readWindow?: {start:number; end:number};
 }
 
 export interface ShotDirectingContext {
@@ -143,9 +145,9 @@ function extractMoments(
   if (Array.isArray(card.moments) && card.moments.length) {
     return card.moments.map((m, idx) => {
       const beat = m.beatKey ? beatMap.get(m.beatKey) : undefined;
-      const guide = nonPoseGuideFor(m.id)
-        ?? (idx === 0 ? marks.find(g => isComposition(card,g) && (g.cameraAnchor === 'start' || (Array.isArray(g.triggers) && g.triggers.includes('opening')))) : undefined)
-        ?? (idx === card.moments!.length - 1 ? marks.find(g => isComposition(card,g) && g.cameraAnchor === 'end') : undefined);
+      const guide = m.referenceUse==='pose' ? undefined : nonPoseGuideFor(m.id)
+        ?? (idx === 0 ? marks.find(g => isComposition(card,g) && !g.momentIds?.length && (g.cameraAnchor === 'start' || (Array.isArray(g.triggers) && g.triggers.includes('opening')))) : undefined)
+        ?? (idx === card.moments!.length - 1 ? marks.find(g => isComposition(card,g) && !g.momentIds?.length && g.cameraAnchor === 'end') : undefined);
       const framingSize = asScale(guide?.framing?.size);
       const subjectId = trimText((guide?.framing as { subjectId?: string } | undefined)?.subjectId);
       return {
@@ -157,16 +159,18 @@ function extractMoments(
         ...(asScale(m.cameraSize) ? {cameraSize: asScale(m.cameraSize)} : {}),
         ...(trimText(m.actionCue?.response) ? { response: trimText(m.actionCue?.response) } : {}),
         ...(trimText(m.actionCue?.consequence) ? { consequence: trimText(m.actionCue?.consequence) } : {}),
-        ...(guide && (framingSize || subjectId || guide.picture)
+        ...(guide && (framingSize || subjectId || guide.picture || guide.imageDirection?.evidence)
           ? {
               compositionFraming: {
                 ...(framingSize ? { size: framingSize } : {}),
+                ...(guide.imageDirection?.evidence ? {evidence:guide.imageDirection.evidence} : {}),
                 ...(subjectId ? { subjectId } : {}),
                 ...(trimText(guide.picture) ? { picture: trimText(guide.picture) } : {}),
               },
             }
           : {}),
-        requiresRead: Boolean(m.requiresRead),
+        requiresRead: requiredRead(m),
+        ...(m.readWindow ? {readWindow:m.readWindow} : {}),
       };
     });
   }

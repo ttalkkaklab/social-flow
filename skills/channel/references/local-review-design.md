@@ -27,10 +27,24 @@ and symlinked output paths are refused before any files are written. Export refr
 current views; obsolete generated files are not deleted automatically. Indexes only
 link current records. Production inputs are never moved.
 
-Storyboard cards use the title in `storyboard.md` frontmatter when supplied, then
-the board title, the scenario heading or the storyboard heading. For numbered
-episode slugs like `ep01-opening`, the label is `EP01 · Title`. The main
-`output/cover/cover-9x16.jpg` or `output/cover/thumbnail-16x9.jpg` appears uncropped.
+Storyboard cards use the numbered `STORY.titlePlan` when present, then the title
+in `storyboard.md` frontmatter, `SB_DOC.title`, `STORY.title`, the scenario heading
+or the storyboard heading. Episode folders sort in descending numeric order within
+a common prefix. Both `ep01-opening` and `s2e01-opening` show `EP01 · Title`.
+The playlist comes from frontmatter, then `SB_DOC.series` or `STORY.series`.
+The card shows the approval, production or publication stage reported by
+`episode-state.js` when available.
+
+The list and home count each episode once. Setup folders with no board stay
+off the list. Use the same topic for revisions. Put new experiments under the
+episode's `.work/`. For an older sibling copy, set its `.work/review-parent`
+to the original episode folder name. Its files and direct links stay in place.
+The library also recognizes copied source paths and revision suffixes. Within
+the same series, format and episode number, it compares titles and ordered shot
+IDs and summaries. A shared number alone does not identify a copy. Compilations,
+other seasons and separate language editions keep their own cards.
+
+The main `output/cover/cover-9x16.jpg` or `output/cover/thumbnail-16x9.jpg` appears uncropped.
 An existing designed cover may use the same stem with `.png`. If neither file
 exists for the episode format, the card shows a missing-thumbnail placeholder.
 
@@ -115,8 +129,7 @@ one by authored language. Inter supplies Latin (English, Vietnamese, German, Fre
 supplies Korean. Noto Sans JP/SC/TC supplies Japanese, Simplified and Traditional
 Chinese. All faces and individual OFL files travel with generated boards and library
 copies via `review-fonts.js`; no CDN or installed font is required. Provenance and
-coverage live in `review-assets/fonts/manifest.json`. Legacy Wanted Sans assets are
-not copied by the current generator.
+coverage live in `review-assets/fonts/manifest.json`.
 
 The base is 15px/1.65; dialogue 16px/1.8; shot headings 18–20px; document headings
 28–36px, weight 650. Script language is `SB_DOC.contentLanguage`, with optional
@@ -135,5 +148,13 @@ alternatives. Fonts settle before preview measurements and dependent views mount
 Headers use the storyboard document title. Search sits in a glass bar. Catalogue,
 hub and character cards are glass cards with sunk media wells, hairline fact rows
 and arrow links; covers fill their well. Prop detail pages reuse the `.character-sheet`
-hero with a 1:1 stage. Location detail pages keep
-`location-review.css` and the 3D runtime.
+hero with a 1:1 stage.
+
+Location details open with the interactive set. Explore fills the stage. Saved
+view restores the registered camera and its aspect ratio. A shot opens in its
+saved view. Keep the zone map and advanced controls in the settings panel.
+Below the stage, separate the background images, set views and selected shot
+frames. The strip pages by viewport and the enlarged view steps one image at a
+time. Keep links to the original stills available offline without WebGL or
+JavaScript. Scope these controls to `.location-sheet` so the storyboard keeps
+its inline viewer.

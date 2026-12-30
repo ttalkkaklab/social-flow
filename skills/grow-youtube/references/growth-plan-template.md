@@ -22,8 +22,8 @@ autoproduce:                # when the queue runs dry the loop authors directly 
   min_queue: 1              # author only when the ready level is below this
   daily_produce_cap: 1      # this plan's episodes per day (success+failure combined, cap 2 — per-platform hard cap)
   duplicate_threshold: 0.5  # duplicate-verdict threshold (check-duplicate.py) — raise only for series channels
-  max_cost_per_video: 1.00  # USD — passes the economy baseline ($0.27–0.29) and one lite b-roll promotion ($0.91–0.93); with a hook on the mini grade below the promotion needs 1.50, on 2.0 1080p 3.70
-  daily_cost_cap: 2.00      # USD — two economy episodes with one promotion, or one episode with a mini hook and a promotion; a single episode must fit under it
+  max_cost_per_video: 1.00  # USD — the whole-episode estimate on the saved models must fit (unattended-lifecycle.md#cap-check)
+  daily_cost_cap: 2.00      # USD — a single episode must fit under it
   # previz_renderer / video_model — optional overrides, not prerequisites; `.social-flow/models.json` governs the renderer and the video model (model-settings.md · unattended-lifecycle.md#authorization-and-limits)
   weekly_cap: 7.00          # USD
   mark_queues: ["youtube"]  # queues to stamp on authoring success — only platforms with an approved growth plan
@@ -38,7 +38,7 @@ frontmatter `status` is `produced` **or** `published` with `queue: ready` are
 autonomous publish targets. produced alone doesn't go out — "production
 finished" and "cleared to post" are different things.
 Don't drop `published` — `status` is a single field with no platform dimension,
-so when the same topic is queued on Instagram too and that side goes out first,
+so when the publish skill or a human sends the same topic out elsewhere first,
 it flips to `published` and silently vanishes from the YouTube candidates.
 Double publishing is prevented by the `queue` marker and the publish-log check.
 
@@ -114,7 +114,7 @@ topic_keywords: ["Vietnam visa", "expat paperwork"]   # only with topic_source: 
 ## AI disclosure policy
 
 Default `always` — `containsSyntheticMedia` stays on. This channel's videos use
-generated video and Lyria, so they're in disclosure scope, and disclosure costs nothing in
+generated video and music, so they're in disclosure scope, and disclosure costs nothing in
 exposure or revenue.
 If a topic ever falls entirely under the exemptions (script, subtitles, cloning
 your own voice, unrealistic animation only), write that topic here as an
@@ -254,7 +254,7 @@ responses.
 
 `data/<channel>/growth/autoproduce.json` is **channel-shared**, not
 per-platform — one video goes out to both platforms. The schema and lock
-protocol: `skills/autoproduce/SKILL.md` §0 is the source of truth — not copied
+protocol: `skills/autoproduce/references/unattended-lifecycle.md` is the source of truth — not copied
 here. Both growth loops write the same file, so read→author→write happens
 entirely inside the lock.
 
@@ -267,7 +267,7 @@ entirely inside the lock.
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | 08-11 09:30 | 3 | - | 1(09:00) | 412(+7) | 71.3% | abc123 t0 4 | visa-fee episode top reach · Related unlinked |
 | 08-11 10:00 | 0 | - | 0 | - | - | abc123 +38/30m | age 30m · baseline 3/5, calibrating |
-| 08-11 10:30 | 0 | 1($0.05 economy) | 0 | - | - | - | queue 0 → autoproduce |
+| 08-11 10:30 | 0 | 1($0.05) | 0 | - | - | - | queue 0 → autoproduce |
 | 08-11 11:30 | 0 | - | 0 | - | - | - | observation only |
 ```
 

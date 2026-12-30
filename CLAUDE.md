@@ -4,7 +4,7 @@ Channel-based short-form/long-form content pipeline Claude Code plugin.
 
 ## Stage-to-Directive Routing
 
-Read the domain directive file for the stage you are working on before making edits. Precedence: the later-dated directive wins. Full 81-section index: [docs/directives/README.md](docs/directives/README.md).
+Read the domain directive file for the stage you are working on before making edits. Precedence: the later-dated directive wins. Index: [docs/directives/README.md](docs/directives/README.md).
 
 | Stage / Topic | Canonical Tracked Directive File |
 |---|---|
@@ -18,10 +18,11 @@ Read the domain directive file for the stage you are working on before making ed
 
 ## Standing Content & Asset Rules (Summary)
 
+- **Episode order** (2026-12-27): story, storyboard, sets and props in Blender at the highest quality, Blender staging stills and contact sheets (`clips:"none"`), edits from the board and sheets, photoreal checks of outfits, props and backgrounds, then shot images (requiring both the Blender composition PNG and real background panel) and video. Blender previz movies (`clips:"all"` / `"moves"`) are optional and run only on explicit user request, concurrently per shot in separate sessions (`docs/directives/production-and-editing.md`).
 - **Nothing is drawn over video** (2026-09-05, 2026-10-17): no subtitles, labels, arrows or marks over moving video; use HTML/3D studio-stage slides (`docs/directives/production-and-editing.md#nothing-is-drawn-over-video-explanation-is-an-html-slide-user-directive-2026-09-05`).
 - **Korean prose style ban** (2026-08-12): avoid report-style stative verbs in docs/comments/prose (`docs/directives/production-and-editing.md#style-ban-report-style-stative-verbs-user-directive-2026-08-12`).
 - **Images containing text** (2026-10-18): always use **GPT Image 2 (`gpt-image-2`)** (`docs/directives/media-routing-and-local-genai.md#directory-model-selection-user-directive-2026-10-16`).
-- **Character build & voices** (2026-11-29, 2026-12-01): preserve build across outfits and use Google Flow for all character samples on bound channels and ElevenLabs `eleven_v4` for first samples elsewhere (`docs/directives/character-and-assets.md`).
+- **Character build & voices** (2026-12-23): preserve build across outfits. On Flow-bound channels, sync every registration and sheet revision to Flow. Compare existing voices before pinning the downloaded Flow WAV as the shared GenAI and Flow reference (`docs/directives/character-and-assets.md`).
 - **Google Flow character registration** (2026-12-19): register every non-`voiceOnly` episode character in the bound Flow project before any Flow image generation, shot sync, draft, video generation, batch, or direct editor work (`docs/directives/character-and-assets.md#google-flow-character-registration-before-any-flow-work-user-directive-2026-12-19`).
 - **New generated boards** (2026-12-13): use shot-video v2 continuous shots up to 14 s (`docs/directives/storyboard-and-shot-video.md#continuous-shots-and-ordered-references-owner-directive-2026-12-13`).
 
@@ -55,7 +56,8 @@ This section overrides the test-writing defaults of TDD, test-scenario and simil
 On 2026-11-02 the suite was cut again from 2,703 cases (35 s) to about 1,580 (17 s), keeping a
 case only where a miss is costly: money (budgets, ledger, no re-submission), public posting,
 security boundaries, data integrity, the rules this file keeps, branchy pure logic, real
-regressions and the tool-surface contract.
+regressions and the tool-surface contract. On 2026-12-23 the same rule cut it from 2,272
+cases to about 1,320.
 
 - **One file per module.** `render-routing.js` (or `render-routing.ts`) is tested in
   `server/test/render-routing.test.mjs`. Add cases to the module's file; create a file
@@ -84,6 +86,11 @@ regressions and the tool-surface contract.
   setup is a factory with defaults, not a `beforeEach` that hides them.
 
 Background and sources: [test design references](https://github.com/ttalkkaklab/social-flow/blob/1eabc4fb598b99135fe39a1a2be1f7dbe07fd5a9/docs/research/2026-10-18-test-class-practices/README.md).
+## Docs — what the tree keeps (pruned at the user's request, 2026-12-23)
+
+`docs/` went from 506 tracked files to 33: the user manual, the owner directives and the files the
+manual's build reads. References a skill reads at run time moved into that skill. Blueprints, loop
+reports and research notes left the tree; cite them by commit, as the links to `7b274f7a` do.
 ## GitHub authentication
 
 For this repository, prefer `TTALKKAKLAB_GITHUB_TOKEN`. Apply it to both `GH_TOKEN`

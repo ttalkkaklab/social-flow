@@ -1,5 +1,6 @@
 import { createRequire } from 'node:module';
 import { LOCAL_VIDEO_MODELS } from './local-video-models.js';
+import { HIGGSFIELD_MUSE } from './higgsfield-contract.js';
 import { DESKTOP_SCHEMAS } from './astra-genai-desktop.js';
 import { z } from 'zod';
 import * as seedance from './seedance-client.js';
@@ -124,7 +125,7 @@ export const VIDEO_ADAPTERS = Object.freeze({
             const offset = videos.reduce((count, files) => count + (Array.isArray(files) ? files.length : 0), 0);
             const label = (index) => formatReferenceLabel(scenePromptProfile('seedance_reference', args.model).referenceLabels, 'video', index);
             const notes = [...originals.values()].map((character, index) => `Use ${label(offset + index + 1)} only for ${character} facial identity, hair and headwear. Follow the new shot framing, action and dialogue.`);
-            return { ...args, realFaceInput: cast.some(person => person.face) || args.realFaceInput === true,
+            return { ...args, realFaceInput: cast.some(person => person.face || person.bodyView === 'sheet') || args.realFaceInput === true,
                 ...(taskIds.length ? { referenceVideoTaskIds: taskIds, prompt: [args.prompt, ...notes].join('\n') } : {}) };
         },
     },
@@ -263,6 +264,8 @@ export function videoAdapterContracts(engine, operation) {
 }
 /** True when this adapter natively renders all dialogue deliveries (including off-screen/voiceover/thought) in its own soundtrack. */
 export function nativeAllDeliveries(tool, model) {
+    if (tool === 'higgsfield_scene')
+        return model === HIGGSFIELD_MUSE;
     if (tool === 'muse_reference' || tool === 'muse_extend') {
         const m = model ?? 'muse-video-2.0';
         return Boolean(MUSE_CONSTRAINTS[m]?.nativeAllDeliveries);
@@ -287,7 +290,7 @@ export function videoVoiceCapabilities(tool) {
         nativeAllDeliveries: nativeAllDeliveries(tool),
         postLipSync: false,
         lane: adapter.voiceOnSubjects ? 'conditional_reference' : adapter.voice,
-        dialogue: scenePromptProfile(tool).allowsGeneratedVoice ? 'requires_model_generated_scene_voice' : adapter.voiceOnSubjects ? 'requires_subject_references' : adapter.voice === 'none' ? 'refused' : 'allowed',
+        dialogue: tool === 'higgsfield_scene' ? 'allowed' : scenePromptProfile(tool).allowsGeneratedVoice ? 'requires_model_generated_scene_voice' : adapter.voiceOnSubjects ? 'requires_subject_references' : adapter.voice === 'none' ? 'refused' : 'allowed',
         voiceReference: adapter.voiceOnSubjects ? 'backend_dependent_with_subject_references' : adapter.voice !== 'reference' ? 'unsupported' : adapter.voiceByBackend ? 'backend_dependent' : 'supported',
         suppliedSpeech: adapter.voice === 'supplied' ? 'audio_conditioned_reencoded' : 'unsupported',
         exactAudioPreservation: false,
@@ -295,6 +298,9 @@ export function videoVoiceCapabilities(tool) {
     };
 }
 export function speechVideoCapabilities(provider, model, operation, subjectReferences = false, generatedVoice = false) {
+    if (provider === 'higgsfield' && nativeAllDeliveries('higgsfield_scene', model) && (!operation || operation === 'reference'))
+        return { provider, model, audioConditioning: false, lipSync: false, postLipSync: false, nativeSpeech: true, nativeVoiceover: true,
+            evidence: 'Higgsfield Muse Video 2 speaks every authored line in its own soundtrack with optional speaker references.' };
     if (provider === 'wan') {
         const spec = Object.hasOwn(WAN_CONSTRAINTS, model) ? WAN_CONSTRAINTS[model] : undefined;
         if (!spec || (operation && !spec.operations.includes(operation)))

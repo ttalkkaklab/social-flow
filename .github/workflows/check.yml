@@ -63,7 +63,6 @@ jobs:
       - run: node skills/platform-guide/references/check-meta.js --selftest
       - run: python3 skills/autoproduce/references/check-duplicate.py --selftest
       # the remaining python helpers: batch style overlap, asset resolver, final speech rate.
-      # make-matte.py --selftest stays local: it draws its fixture with Pillow, which is not a CI dependency.
       - run: python3 skills/platform-guide/references/check-batch.py --selftest
       - run: python3 skills/channel/references/resolve-asset.py --selftest
       - run: python3 skills/produce/references/check-final-speech-rate.py --selftest

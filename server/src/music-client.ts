@@ -138,7 +138,6 @@ export type MusicGenerateRequest = z.infer<typeof musicGenerateSchema>;
 export type MusicAdvancedRequest = z.infer<typeof musicAdvancedSchema>;
 export type MusicClipRequest = z.infer<typeof musicClipSchema>;
 export type MusicConfig = z.infer<typeof musicConfigSchema>;
-export type WeightedPrompt = z.infer<typeof weightedPromptSchema>;
 
 /**
  * Music generation response.

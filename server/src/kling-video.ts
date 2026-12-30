@@ -15,7 +15,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
-import path, { basename, extname } from 'node:path';
+import path, { basename } from 'node:path';
 import { z } from 'zod';
 import { config } from './config.js';
 import {
@@ -167,8 +167,6 @@ export const KLING_CONSTRAINTS: Readonly<Record<string, KlingModelSpec>> = Objec
     draftUpgradePriceKey: 'kling.v45.draft_upgrade.1080p',
   }),
 });
-
-export const KLING_MODELS = Object.keys(KLING_CONSTRAINTS);
 
 export function klingModelSpec(model: string = KLING_DEFAULT_MODEL, catalog: Readonly<Record<string, KlingModelSpec>> = KLING_CONSTRAINTS): KlingModelSpec {
   if (!Object.hasOwn(catalog, model)) {

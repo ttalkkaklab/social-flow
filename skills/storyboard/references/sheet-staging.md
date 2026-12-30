@@ -1,10 +1,11 @@
 # Direct a Blender animatic from the storyboard
 
 Use the bundled `location_manage` tool. The storyboard animatic is a local, silent
-camera and blocking study: stills for a held camera, a clip for a camera that moves.
-Render it as soon as the scene has directed shots, before any shot image.
+camera and blocking study: opening, middle and closing stills for every shot (`clips:"none"`),
+plus an optional previz video (`clips:"all"` / `"moves"`) only when the owner explicitly asks
+for one. Render the stills as soon as the scene has directed shots and before any shot image.
 Keep the approved sheet panels for identity and appearance. For I2V the camera move
-stays local. Send the opening PNG to the image model first. Start video from the
+stays local. Send the composition PNG (Image 1) and real place panel (Image 2) to the image model. Start video from the
 reviewed production image.
 
 ## Contents
@@ -13,6 +14,7 @@ reviewed production image.
 - [Build the sheets](#build-the-sheets)
 - [Choose the shot before writing coordinates](#choose-the-shot-before-writing-coordinates)
 - [Bind and play](#bind-and-play)
+- [Diagnostics and single-pass film review](#diagnostics-and-single-pass-film-review)
 
 ## Portrait edges
 
@@ -28,7 +30,7 @@ Read `contact.portraitFit` for the protected actors, limiting frame and shared
 lens scale. If the correction needs a lens below 10 mm or more than 33 percent
 widening by focal length, recenter, move back or restage and render again.
 
-A shot-video board (`STORY.shotVideoVersion`) has no parts: each scene gets one contact sheet, and a shot's share of the reel is its own `duration`.
+A shot-video board (`STORY.shotVideoVersion`) has no parts: each scene gets one contact sheet.
 
 ## Build the sheets
 
@@ -39,7 +41,11 @@ Use `sheet_asset` there for a recurring visible character or a prop whose size, 
 or silhouette affects the staging. The first example builds a 19-bone character
 with two wrists; the second builds a box whose base is at its origin. Metres, Z up,
 front toward −Y. Anatomical left is +X. Match body width across outfits. Keep the
-voice and reference images on the existing sheet.
+voice and reference images on the existing sheet. Characters stay plain mannequins.
+Build props at the highest quality you can make from the researched photographs, with
+their real parts, colours, materials and wear, and pass the model as `source`. Then run
+`{"action":"look","manifest":"<asset.json>"}` and compare the front, side, back and
+three-quarter renders with the photographs. Correct the model under a new version.
 
 ```json
 {"action":"sheet_asset","assetRoot":"/show/assets","asset":{"kind":"character","id":"mara","version":1,"height":1.70,"widthScale":1,"color":"#cb7342"}}
@@ -64,13 +70,15 @@ put one armature with a head bone and two wrist bones immediately below each
 forearm. Map custom names with `bones:{head:"Head",left:"LeftHand",right:"RightHand"}`.
 For a static prop, set the origin and grip in the same axes. The [Blender sheet renderer](sheet_staging.py) packages
 that hierarchy into the sheet under `characters/<id>/previs/vN` or
-`props/<id>/previs/vN`. Repeating the recipe reuses it. Give changed geometry a
+`props/<id>/previs/vN`. Repeating the recipe reuses it. Pass `"autoVersion":true` on `sheet_asset` when concurrent episodes share an `assetRoot`: it reuses an existing version with the same recipe or allocates the next free version under a lock. Otherwise give changed geometry a
 new version and select it explicitly when rebinding a shot.
 
 ## Choose the shot before writing coordinates
 
 1. Read the scene actions, cast IDs, prop ledger and the preceding shot's closing
-   state. Read the location manifest's camera coordinates and object positions.
+   state. Resolve the [reviewed site](whole-location-sets.md) and choose its working
+   zone. Read the zone's camera coordinates and object positions. Keep the world origin
+   for each room. For a through move include the ordered route and a key in each zone.
    Identify what the audience should see first, which action changes their
    attention, and what they must see at the cut. Put the first decision in the
    board's opening view and the other two in `staging.cue` and `staging.landing`.
@@ -84,20 +92,28 @@ new version and select it explicitly when rebinding a shot.
 3. Put each actor's feet in `blocking`, using the height on the sheet. Keep
    off-camera actors so their position survives a reverse angle. Name the gaze
    target separately from body yaw. Use `staging.actors[].via` for an intermediate
-   floor mark. Give wrist targets only to the hands the action directs; coordinates
+   floor mark. Use `staging.actors[].boneKeys` (`[{bone, keys:[{at, rotationDeg, location}]}]`)
+   to interpolate continuous sitting, kneeling, spine/head bows or ear/tail motion
+   on the active rig without registering extra pose sheets; `rotationDeg` and `location`
+   are figure-axis deltas (`+Z` up, `-Y` forward, `+X` left) relative to the bone's rest pose, and active 2-bone wrist IK
+   chains cannot be keyed directly. Give wrist targets only to the hands the action directs; coordinates
    are absolute world positions, including when the body moves.
 4. Give each prop one physical path. A world key places its origin. A hand key
-   puts its grip on the named wrist; optional rotation is in that wrist's axes.
-   A world-to-world path interpolates. Custody changes at the first frame on or
-   after the incoming key. For a handover, place both wrists together at the
-   same fraction, change the prop's hand there, then separate the hands. Copy the
-   receiving hand and closing prop state to the next shot. Keep `visual.props` and
+   puts its grip on the named wrist; optional `rotationDeg` is in that wrist's axes,
+   and optional `grip:[x,y,z]` overrides the prop's default grip offset for that
+   specific actor and hand (for example when two characters have different hand sizes
+   or hold opposite sides of a box). A world-to-world path interpolates. Custody changes at the first frame on or
+   after the incoming key. For a handover sharing one grip point, place both wrists together at the
+   same fraction; when the incoming hand uses a distinct `grip` point on the opposite side,
+   position both wrists so the prop's world transform stays continuous (`gapMetres` and
+   `rotationGapDeg` near zero), change the prop's hand there, then separate. Copy the
+   receiving hand, active grip and closing prop state to the next shot. Keep `visual.props` and
    the story ledger consistent. A ledger entry alone does not animate a grip.
 
 ## Bind and play
 
 This example assumes two registered character sheets (`mara` and `eli`), a
-registered `case` and an existing set with state `day` and camera `wide`. The
+registered `case` and an existing set with state `day` and camera `hall-front` in zone `hall`. The
 camera passes to the side; both hands meet in front of the actors. Replace the room
 marks with measurements from the actual location. A single camera key at 0 holds;
 multiple camera keys span 0 to 1. Give each `cameraAnchor:"via"` guide its own
@@ -109,7 +125,7 @@ the authored board keeps its scene or part length and its action-based cut cues.
 ```json
 {
   "action":"bind","board":"/show/episodes/exchange/storyboard/scenes.js","shotId":"s0001",
-  "manifest":"/show/assets/locations/office/v1/location.json","stateId":"day","cameraId":"wide",
+  "manifest":"/show/assets/locations/office/v1/location.json","zoneId":"hall","stateId":"day","cameraId":"hall-front",
   "continuityGroup":"desk-exchange","assetRoot":"/show/assets",
   "blocking":{"axis":["mara","eli"],"actors":[
     {"id":"mara","height":1.70,"color":"#cb7342","start":{"position":[-0.43,0,0],"rotationZDeg":90,"gazeTarget":"eli"}},
@@ -142,13 +158,24 @@ with no saved duration, pass `seconds` as its preview length. The renderer leave
 episode video settings and dialogue alone.
 
 The result's `sheets` holds one contact sheet per scene or part: a row per shot in cut
-order with its opening, middle and closing frame. Omit `clips` or set it to `"none"`.
-Camera moves, saved models and earlier renders never enable video.
-Only if the user requests local playback, use `"moves"` for moving cameras or
-`"all"` for all shots and the reel. Keep every MP4 local.
+order with its opening, middle and closing frame. Omit `clips` or set it to `"none"` for all
+normal staging — stills and contact sheets satisfy every shot-image prerequisite.
 A shot whose set, camera keys, blocking,
 sheet versions, staged subjects and preview frames are unchanged keeps its frames
 (`reused` on its row), so rewording a card restages it without Blender.
+
+Only when the owner explicitly requests previz video, render movies. On a shot-video v2 board,
+dispatch separate sessions concurrently per shot (default 2, max 4 Blender workers) with
+`shotId`, `clips:"all"` and `skipHtml:true`. Each shot preserves its verified staging stills
+(so approved shot images stay valid) and merges safely via `replaceBoardFile`. When two or more
+shots are requested as one joined/subtitled film, write the
+[review translations](review-localization.md#subtitles-on-the-blender-film) first and run one
+final `animatic` with `clips:"all"` (omitting `shotId`, reusing cached shot MP4s with zero
+Blender re-renders). The result holds the silent reel and `captioned`, a copy with the shot
+number, speaker and line in a band under the picture. Read `captioned.untranslated` and
+`captioned.tight` before showing it. If the copy cannot be made, the silent reel is kept and
+`captionWarning` says why. Keep every MP4 local.
+Follow [the edit rounds](../../_shared/production-workflow.md#edit-from-the-staged-board).
 
 Open the returned `reviewPage`. Each scene or part shows its contact sheet beside
 the video. Requested movies appear as individual moves or a reel.
@@ -157,8 +184,8 @@ the corresponding media exists. If an existing review page cannot be refreshed, 
 returns the sheets and its HTML export warning.
 
 Read the sheet through the exchange and the cut, and compare the motion samples. Inspect the opening, landing and
-intermediate mark where the prop should first be visible. For each shot the result
-includes the observed camera position, rotation and focal length at sampled frames, endpoint PNGs and any clip (relative to the board), the transfer
+intermediate mark where the prop should first be visible. For each shot the
+`animatic.json` beside the sheets includes the observed camera position, rotation and focal length at sampled frames, endpoint PNGs and any clip (relative to the board), the transfer
 `gapMetres`, screen coordinates with bottom-left origin, centre-ray `blockedBy`
 and the wrist-to-target error in metres at sampled frames. Blender checks several points on the directed opening subject. If the foreground hides the whole crop, change the camera or the blocking and render again. A centre behind a hand
 may still leave most of a prop visible; inspect its silhouette in the image.
@@ -167,3 +194,55 @@ waypoint if the foreground hides the exchange. Rebind, render and compare. Use
 `check` with the continuity group for jumps between cuts. The regular `shot_image`
 request uses the current staged opening as its composition reference and retains
 the usual character, prop and location appearance references.
+
+## Diagnostics and single-pass film review
+
+Read the shot ID and stage in a `blender_camera_direction` refusal. Resolve the
+listed findings together. A refusal leaves the board unchanged.
+
+- At `bind`, check the reference pose, opening, move, via keys and guide subjects.
+  A `bindCamera=` array passes the camera checks available at bind. Blender still
+  needs to measure the actual poses, sightlines and framing.
+- At `animatic`, `guide=2` means the second guide and `guide frame 144` means
+  frame 144 of this shot. Check the measured bounds, blockers and limiting
+  portrait frame. A `scale_conflict` identifies the two limits that prevent a
+  single lens adjustment at the current aim.
+- A `suggestedCamera=` array passes the opening and move checks, the guide
+  measurements and the applicable full-path checks without further widening.
+  Compare the proposed composition with the intended shot. If it fits, replace
+  only `staging.camera` in the bind request, rebind and run `animatic` with
+  `clips:"none"`. On a shot-video v2 board, use `shotId` for the retry, then
+  assemble the board and review the cut. Neither suggestion changes the camera
+  automatically or replaces visual review.
+
+Blender first tries a common lens multiplier at the original aim. It can then
+shift the aim at each key by ±2.5%, ±8% or ±16% horizontally, or ±8% or ±16%
+vertically, measured in frame widths at the target. It keeps stations and timing
+fixed and tests at most two alternate aims against the full portrait meshes.
+If there is no verified suggestion, inspect the listed marks and sightlines.
+Restage a blocked subject or correct incompatible guide requirements. For a
+derived micro move, check the opening and the resulting landing together.
+Keep every required subject and crop. A limited search can miss a viable setup.
+
+Each shot row in the `animatic` reply and `animatic.json` carries `contact.summary`:
+`maxWristErrorMetres`, `wristMeasurementCount`, `maxContactGapMetres`, `contactCount`
+and `blockedSubjects` (`{subject, blockedBy, count, firstFrame, lastFrame}`). These
+sampled diagnostics are advisory observations, not zero-threshold execution gates; a
+zero value with a zero count indicates no wrist or handover measurement was taken.
+
+Keep the three review responsibilities distinct:
+
+- **Step 3 Blender masters** check set and prop dimensions, functional fixtures,
+  materials and `location_manage look` comparisons against photographs.
+- **Step 4–5 Workbench animatic** checks shot framing, camera path, 180° axis,
+  eyelines, reachability, prop custody continuity, functional door/clearance interaction,
+  action timing and owner-language subtitles (`captioned.language`, `captioned.untranslated`,
+  `captioned.tight`). Minor mannequin surface tangency, grey Workbench shading and
+  static background appliances that play no part in the action are proxy limitations.
+- **Step 6 photoreal references** check character identity, outfit accuracy and
+  photographic surface detail.
+
+When an independent or adversarial preview-film review is requested, run one pass on
+the completed subtitled film, inspect the local MP4 (`host_review` with `mode:"video"`),
+contact sheets, `animatic.json` and `staging.json` without invoking GPU Blender in a
+restricted sandbox, and report categorized findings to the owner for their Step 5 decision.

@@ -105,6 +105,7 @@ prices. A configured credential does not guarantee a successful generation.
    `{"engine":"veo","model":"veo-3.1-fast-generate-001","resolution":"720p"}`. Omit the operation to select text, frames or subject references from each storyboard. Save an operation when the user selects one explicitly.
    For Gemini Omni 1.2 Flash use `{"engine":"gemini-omni","model":"gemini-omni-1.2-flash","resolution":"720p"}` and `speech:{engine:"none"}`. It requires a direct Google connection and generates its own voice. [Omni selection and limits](video-routing.md#gemini-omni-12-flash)
    For a Higgsfield storyboard, save `{"engine":"higgsfield","model":"seedance_2_5","resolution":"720p"}` in the requested episode or project scope. Use the normal scene plan, approval and execution tools. [Higgsfield settings and credit quotes](video-routing.md#higgsfield-storyboard-scenes)
+   For Muse Video 2 on Higgsfield use `{"engine":"higgsfield","model":"muse_video_2_0","resolution":"720p"}` and `speech:{engine:"none"}`. Only the direct Meta route uses `muse-video-2.0` and `META_MODEL_API_KEY`.
    For Seedance save e.g. `{"engine":"seedance","model":"dreamina-seedance-2-5-flash-261115","resolution":"720p"}`. An omitted operation follows the shot's text, frames, references or spoken dialogue. Standard 2.5 supports 4K; Flash supports 480p and 720p. Set `ARK_API_KEY` for the MCP server.
    Use the model-specific reference and resolution limits from `video_catalog`. Gemini Developer API Veo previews, the legacy `omni` engine and Seedance 1.x left the plugin on
    2026-10-31 because none takes a voice reference. Include resolution and reference/audio support.
@@ -124,11 +125,9 @@ prices. A configured credential does not guarantee a successful generation.
    `{engine:"astra-genai", model:"minimax-h3", resolution:"576x1024"}`. GenAI canvas (user directive, 2026-11-27): save `576x1024` for 9:16 and `1024x576` for 16:9.
    The larger `736x1280` / `1280x736` is an explicit choice for an episode or shot the user wants
    sharper, recorded in `PRODUCTION.modelSettings.overrides`; a failed take never switches it.
-   H3 takes both sizes (sides in multiples of 32). LTX generates on a 64-pixel grid, so 736 is
-   not a native LTX side, and no LTX render at either size has been checked yet. At 736x1280 an
-   H3 scene of 345 frames ran about 66 s per sampling step on production (2026-11-27): keep
-   `numInferenceSteps` at about 18 or fewer to stay inside the backend's 1,800 s limit, since an
-   omitted value means the model default of 50.
+   Except for a source video edit, an H3 scene drafts at `544x960` or `960x544` in six steps
+   whatever size is saved. LTX generates on a 64-pixel grid, so 736 is not a native LTX side,
+   and no LTX render at either size has been checked yet.
    Episode cuts then plan
    MSR with the dialogue in the prompt and each speaker's pinned voice sample when one
    exists ([GenAI MSR](astra-genai.md#msr-and-v2-video)); a speaker without a sample is
@@ -146,8 +145,8 @@ prices. A configured credential does not guarantee a successful generation.
    For direct Google Flow requests, keep the supported project video selection and
    follow the [separate editor workflow](../generate-cut-videos/SKILL.md#google-flow-with-ego-lite).
 2. **BGM and audience-only tonal cues.** After the video model and its credential
-   check, use connected ACE Music for new background music, drones, risers and stingers.
-   Save `models.music:{engine:"ace"}` or an explicit existing-music choice `{engine:"none"}`. Native episode dialogue and physical effects use the video soundtrack. Historical provider receipts remain available. [Music routing](music-routing.md)
+   check, verify the current Google Lyria model for new background music, drones, risers and stingers.
+   Save `models.music:{engine:"lyria",model:"lyria-4"}` or an explicit existing-music choice `{engine:"none"}`. Native episode dialogue and physical effects use the video soundtrack. Historical provider receipts remain available. [Music routing](music-routing.md)
 
 3. **Image model.** Recommend **ASTRA GenAI** first for images without readable
    text: save `engine:"astra-genai", model:"z-image-turbo"` after the user's choice.
@@ -168,7 +167,7 @@ prices. A configured credential does not guarantee a successful generation.
    the user requests a change. The first [character sheet sample](../channel/references/character-identity.md#generate-and-use)
    uses [ElevenLabs v4](elevenlabs-v4.md) as a timbre reference. Setup itself generates no sample.
 
-**H3 background music.** Historical receipts and project settings can carry `h3BackgroundMusic`. New H3 scene requests keep only native speech and location sound. Choose `score` and attach an ACE track for a new underscore. Use `native` only to retain the score in an existing take.
+**H3 background music.** Historical receipts and project settings can carry `h3BackgroundMusic`. New H3 scene requests keep only native speech and location sound. Choose `score` and attach a Lyria track for a new underscore. Use `native` only to retain the score in an existing take.
 
 **Music direction.** `production.musicDirection` keeps what the user has said about music
 on this channel: up to 20 dated one-sentence notes, e.g. `"2026-11-08 user: music under
@@ -217,7 +216,7 @@ chosen tool supports. Host `quality` is a prompt preference if no parameter exis
 
 ## Credential step after each selection
 
-Check video and image providers with `capability_status`. Verify the connected ACE Music service for new music. Skip credentials for an explicit `none` and reuse existing credentials.
+Check video and image providers with `capability_status`. Verify the current Google Lyria model on the account for new music. Skip credentials for an explicit `none` and reuse existing credentials.
 For a host tool, confirm that the tool is exposed and authenticated through the host;
 for local engines, check the installation. Neither requires an invented API token.
 
@@ -307,7 +306,7 @@ JSON
 ```
 
 An update replaces the whole selected category, preventing an old engine's
-settings from leaking into its replacement, and preserves the other two. `init`
+settings from leaking into its replacement, and preserves the others. `init`
 refuses to overwrite existing settings; `update` rejects a stale revision. A lock
 conflict reports an error; do not delete another session's lock automatically.
 

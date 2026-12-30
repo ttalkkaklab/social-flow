@@ -84,11 +84,10 @@ MSR renders a cut from subject and background images; any dialogue is written in
 prompt, and MSR's own speech-and-effects soundtrack is the cut's audio. A speaker's pinned
 voice sample is optional: when the speaker is subject 1 or 2 and the gateway accepts
 samples, the sample rides on that subject image; otherwise the prompt voices the speaker
-and the plan records a warning. A request that sends a sample to a gateway without sample
-support is a hard `msr_voice_unsupported` error. There is no external TTS lane for MSR,
+and the plan records a warning. There is no external TTS lane for MSR,
 so its lines get no per-line TTS: `speech_manage` plans and binds an MSR shot as `native`
 (line revisions, no line audio) and an edited line marks the clip stale (2026-10-31).
-A silent cut can use img2video. Following the current episode speech directive, supply inner thoughts with their exact words and private delivery on the generated video take and set the separate speech engine to `none`. Shot references follow the [current selection rules](storyboard-and-shot-video.md#shot-character-references-user-directive-2026-12-12).
+A silent cut can use img2video. Following the current episode speech directive, supply inner thoughts with their exact words and private delivery on the generated video take and set the separate speech engine to `none`. Shot references follow the [current selection rules](storyboard-and-shot-video.md#shot-character-references-user-directive-2026-12-23).
 MSR uses the shot's start image as the background and shares its four subject slots with clothing and props. Voice samples use the first two subjects. For a declared MSR cast, storyboard writes and video planning rebuild
 the character references from the cast's shared panels.json in that same order. Missing
 faces cannot fall back to a body-only picture or an old transport alias; planning reports
@@ -102,9 +101,9 @@ prompt out as the model card does: reference descriptions first, then the action
 ## Voice-consistent video models only (user directive, 2026-10-31)
 
 Google Cloud Veo 3.1 is supported for non-speaking pictures and external voiceover (2026-11-21). LTX keeps its existing image, reference and supplied-audio routes. New providers declare operation and voice capabilities. Gemini Developer API Veo previews, the legacy `omni` engine and Seedance 1.x remain retired. The new `gemini-omni` adapter for Omni 1.2 Flash (2026-12-13) requires an explicit selection and has no voice input. Use [Gemini routing](../../skills/_shared/video-routing.md#gemini-omni-12-flash) only where direct Google requests are allowed. Every adapter in `server/src/video-registry.ts` declares a voice
-lane — `reference` (a pinned per-character voice sample: `astra_genai_msr`, `seedance_reference`,
-`fasth3_omni_reference`), `supplied` (the pinned TTS track drives the clip: the three
-audio2video adapters) or `none`. `video_plan` refuses `voice_lane_required` when a `none`
+lane, listed by `video_catalog` — `reference` (a pinned per-character voice sample),
+`conditional_reference` (the sample rides on a subject picture), `supplied` (a finished
+speech track drives the clip) or `none`. `video_plan` refuses `voice_lane_required` when a `none`
 adapter would speak, except when the adapter supports generated speech and the scene explicitly permits it.
 Omni voices all lines in the video, including narration and thoughts. A saved or override selection
 naming a retired engine reads `migration_required` in settings and fails `video_plan` with
@@ -117,7 +116,7 @@ uses a reviewed private portrait asset for a visible photoreal sheet face. Keep 
 
 Three episodes got their music at assembly, from files made for other episodes, and the
 user placed each cue by hand. So every scene on a story-first board gets a music decision
-once its lines are written. Record the reason with `story_music`. For new H3 takes use native speech and scene sound. Generate new score only with ACE, attach the downloaded audio and retain its song ID. Historical native-score takes and their saved settings remain readable. A scene nobody decided reads `undecided`;
+once its lines are written. Record the reason with `story_music`. For new H3 takes use native speech and scene sound. Use the latest Google Lyria for new score, attach the selected WAV and retain its interaction ID. Historical native-score takes and their saved settings remain readable. A scene nobody decided reads `undecided`;
 `$timeline: []` without decisions is not a choice of silence. A `prompt` cue is generated
 for its episode after the user authorizes the spend, never filled with another episode's
 file, and the sound compiler reports a cue file with no `music_execute` receipt in the
@@ -132,7 +131,7 @@ is outside it. See `skills/storyboard/SKILL.md` §3.
 ### Scene music decisions (owner directive, 2026-12-06)
 
 Start with the dry scene. Spot only the changes in perspective or feeling that benefit
-from music. Leave room for speech and location sound. Follow the user's music provider.
+from music. Leave room for speech and location sound.
 An undecided story-first scene stays dry during production until spotted. A separate
 score or explicit dry decision rules out a scored H3 take. Bind the auditioned recording
 and place each beat against the observed action or spoken line. Compare music on/off in
@@ -141,17 +140,17 @@ Treat feedback about this cut as episode-specific unless the user extends it.
 
 ### Cue roles reach the brief (user directive, 2026-12-09)
 
-The four roles were labels: across the live boards no scene planned an audience cue, the
+The cue roles were labels: across the live boards no scene planned an audience cue, the
 latest episodes left every scene's music undecided, and each ACE brief was typed by hand.
 The director spots the sound: each scene's music decision, each new cue's `identity.roles`
 and the audience cues are part of the directed board. `music_plan` with a cue's name as
-`assetId` opens the ACE brief with those roles and the cue's `direction`; `story_music`
-returns the same words as `aceBrief`. An ostinato is ordered as one repeating figure. A
+`assetId` composes the music brief from the cue's `direction` and what its roles need (the order
+is the 2026-12-24 one below); `story_music` shows that brief as `aceBrief`. An ostinato is ordered as one repeating figure. A
 stinger is planned as an audience effect, which holds it unplaced until its action is
 measured. A cue that has its recording comes back with it, so a
 leitmotif returns from the same bars, and one that plays once is reported
 (`leitmotif_once`). The review page shows the roles on each cue. These report; none
-refuses. Score stays out of the video prompt and comes from ACE.
+refuses. Score stays out of the video prompt and comes from Google Lyria.
 
 2026-12-10, from a test on EP03: a `story_music` write returns what each span plays over
 (`plays`: its shots, the spoken lines under the music and the bars it asks for), to read against
@@ -164,8 +163,53 @@ and the outro shows no sound decision. A span with a trigger on whole shots is `
 result, the page and the sound compile say so until its entrance and release are measured on
 the take, and `plays` shows the shots it opens and closes on with their sound and its fades.
 A brief with letters outside English reports `music_brief_language`. The spotting report
-states that new cues go to ACE whatever `models.music` holds. These report; none refuses. Record:
-[loop 050](../../docs/loops/050-sound-spotting-read-back/loop.md).
+identifies the Google Lyria route. Verify the current model against the account before submitting.
+[loop 050](https://github.com/ttalkkaklab/social-flow/blob/7b274f7a8ab181293ea4ac8e270985a04a6fed5b/docs/loops/050-sound-spotting-read-back/loop.md).
+
+### New music (user directive, 2026-12-27)
+
+Use the latest Google Lyria for new songs, instrumentals, scores and musical effects.
+Check Google's current music guide and the account, then save the verified model.
+For older episode snapshots, record the change as an episode override. Reuse existing
+recordings and keep intentional silence. If the latest model is unavailable, leave the
+cue pending and report why. Follow [music routing](../../skills/_shared/music-routing.md)
+for the reviewed plan, budget, original WAV and interaction ID.
+
+### Music that fits the episode, timed on the joined film (user directive, 2026-12-24)
+
+The user asked for music that fits each episode instead of the same kind every time, and for a
+song with words where a cue needs one. A review of the join stage the same day found why scores
+came out alike or stayed out: every brief opened with the same stock sentence for its role and
+ended on "no voices", a passage the music was meant to carry was rendered at bed level, and
+cues were planned on card lengths the takes no longer had (EP02: 213.6 s planned, 231.2 s joined).
+
+- **The cue's own sound opens the brief.** `direction.style` names the idiom, taken from this
+  episode's place, period and genre. Instruments, tempo, mood and shape follow, then what each
+  role needs. The brief asks for a clear vocal range only when a span of the cue covers a spoken line.
+- **`feature` is a fifth role**: music in front over a passage without lines. A `feature` or
+  sung span that covers no spoken line is rendered `BGM_FRONT_SEP` (3) LU under the mix
+  reference instead of `BGM_SEP` (10). Where the same cue returns under a line it is a bed again.
+- **A cue may be sung** when the story needs words: `lyrics` on the cue, in the language they are
+  sung in, and `direction.vocal` for the singer. `music_plan` returns the lyrics beside the brief
+  with `instrumental: false`; the words never enter the brief. The song comes from the score or
+  from a source in the scene, not from a mouth on screen. Most cues stay instrumental.
+- **The report shows what came before.** `story_music` lists the cues of the channel's latest
+  scored episodes (`earlier`) and the stretches without lines that no undecided scene has spotted
+  (`withoutLines`). A `style` or `instruments` carried over word for word from an earlier episode
+  is reported (`music_direction_repeats`), and so is a sung cue over spoken lines (`song_over_lines`).
+- **The joined film is the clock.** Once the takes are joined, `music_plan` and `story_music` take
+  the watched film's receipt as `film`. The seconds in the brief, `lengths.minimumSeconds`, the
+  anchors and the audition clock then come from that cut. An audition remembers its cut, and on
+  another cut the report asks for a new listen (`audition_other_cut`). Before the join both tools
+  read the card lengths and say so.
+- **Ducking follows the lines.** The join writes `joined/key.wav`, the sound of the shots that
+  have a spoken line, and under `JOINED` the builder ducks the music from it. A loud shot nobody
+  speaks in keeps its music. `DUCK_KEY=whole` keys from all of the film's sound, as before.
+- **A dry film says so.** A board whose every scene is decided dry builds with a note, not a warning.
+
+Dry first (2026-12-06) stands: these make a chosen cue fit and do not ask for more music. They
+report. `music_plan` blocks only a request it cannot time against the named film
+(`film_refused`, `anchor_outside_film`, `seconds_short`).
 
 ## Authored scene prompts (user directive, 2026-11-24; bounded edits 2026-11-25)
 
@@ -194,7 +238,7 @@ planner's own prompt carries and the author's leaves out, and white space an ada
 (`prompt_whitespace_normalized`). Camera direction is not read from an authored prompt for the
 plan's direction record. Cast, shots and lines stay on the board as the evidence for lengths,
 limits and attachment. See
-[scene prompt design](../../docs/research/2026-11-24-video-model-prompting/scene-prompt-design.md).
+[scene prompt design](https://github.com/ttalkkaklab/social-flow/blob/7b274f7a8ab181293ea4ac8e270985a04a6fed5b/docs/research/2026-11-24-video-model-prompting/scene-prompt-design.md).
 
 ## Prompt ownership and the engine interface (user directive, 2026-11-25)
 
@@ -229,7 +273,7 @@ from each registry entry.
 
 That the kept routes add no words is read from the gateway's source, and no render compared
 a plugin-written prompt with a gateway-written one. Record and evidence:
-[loop 036](../../docs/loops/036-prompt-ownership/loop.md).
+[loop 036](https://github.com/ttalkkaklab/social-flow/blob/7b274f7a8ab181293ea4ac8e270985a04a6fed5b/docs/loops/036-prompt-ownership/loop.md).
 
 ## GenAI through the common generation API (user directive, 2026-11-25)
 
@@ -260,21 +304,22 @@ two pinned voices across all its cuts. The production GPU budget (2026-11-26) al
 referenced people and two character images per scene, and reserves these slots for speakers first. H3 and staged LTX action scenes can use a free slot for a declared silent cast member. The shot pictures carry other visible people. The planner uses a face
 and body panel for one speaker or one face each for two. Storyboard writes keep the shots together
 and report `scene_cast_exceeded` when the scene needs a third speaker; that scene is generated in
-parts (2026-12-03), with shot order and dialogue kept and each part's opening inspected.
+parts (2026-12-03), with shot order and dialogue kept and each part's opening inspected. On a shot-video board the
+report names the shot whose own lines need a third voice (2026-12-25), and the shot is split where the speaker changes.
 An ending or timed picture inside a
 shot, and a panel a shot named that the scene cast leaves out, are not sent and the plan names
 each (`scene_picture_omitted`, `scene_reference_omitted`) (user's choice, 2026-11-25). The gateway
 caps the numbered scene prompt (2,000 characters on `ltx-2.5-22b-distilled`); a longer one is
 composed again with fewer optional words, in order: repeated sentences and the long panel sentence,
-design notes, timed acting beats and delivery cues, expressions, then per-shot sound, blocking,
-closing states, axis and continuity. Size, angle, camera move, action and lines stay, the plan
+design notes, extra vocal details and delivery labels, expressions, then per-shot sound.
+Keep size, angle, camera move, action, exact words and each line’s delivery. The plan
 names what went (`scene_prompt_fitted`), and a scene still over at the last step is refused before
 any upload (`scene_prompt_too_long`) (user's choice, 2026-11-25). The direct tools and
 the live character use the common modes `text2video`, `image2video`, `audio2video` and `msr`;
 the gateway refuses at submission what its backend does not take. Clips the retired per-shot
 route made keep their receipts and are still verified and assembled, each card counted as its
 own render. The LTX Desktop engine (`/v1/ltx/desktop/*`) is outside this change. Record and
-evidence: [loop 038](../../docs/loops/038-genai-common-api/loop.md).
+evidence: [loop 038](https://github.com/ttalkkaklab/social-flow/blob/7b274f7a8ab181293ea4ac8e270985a04a6fed5b/docs/loops/038-genai-common-api/loop.md).
 
 ## Per-model guidance at planning (user directive, 2026-11-25)
 
@@ -297,7 +342,7 @@ compared with the planner's own on the local FastH3 build before any compiler ch
 scene with two seeds each, the six-section form spoke both lines exactly twice and the planner's
 once, short of the rule set before the takes, so the planner's form stays. The ranges are the vendors' statements and no Seedance or hosted H3
 render was made. Record and evidence:
-[loop 037](../../docs/loops/037-model-prompt-guidance/loop.md).
+[loop 037](https://github.com/ttalkkaklab/social-flow/blob/7b274f7a8ab181293ea4ac8e270985a04a6fed5b/docs/loops/037-model-prompt-guidance/loop.md).
 
 ## English video prompts (user directive, 2026-10-31)
 
@@ -321,8 +366,7 @@ An episode came out as fifty waist-up pictures of whoever was speaking: its shot
 per line, so none showed the place, the work a character does or the person a line lands on.
 Who speaks does not decide who is seen. `shot_characters` takes
 `bystanders` — cast members seen without an on-screen line — and `extras`, unnamed people
-described in English. `visual.character` lists the people the shot shows; a GenAI scene's video call references only those with a voiced line, and on a shot-video board a shot's own call also references the silent cast that shot shows, within the model's limit (2026-12-11). A shot
-shows at most four of the cast. `shot_image` draws a bystander from their face and front
+described in English. `visual.character` lists the people the shot shows; a GenAI scene's video call references only those with a voiced line, and on a shot-video board a shot's own call also references the silent cast that shot shows, within the model's limit (2026-12-11). A shot has no hard cap on visible cast count; speaking and reference slots remain limited by the selected video model (2026-12-25). `shot_image` draws a bystander from their face and front
 panels and extras from the words; the video call references no extras, and a bystander only where
 the scene declares a reference picture for them on a route that takes a silent face (gateway H3, a
 staged action scene or a shot's own call), since the start image
@@ -340,8 +384,7 @@ counts, never targets or gates. See `skills/storyboard/SKILL.md` §3 and `dialog
 For every storyboard or video request, establish the user's selected project directory first.
 Ask and wait if it is unclear. Record a new or moved directory with `project_manage select`.
 Require that directory's `project_manage status` to return `ready` before authoring or
-production, including resumed work. Fill missing choices once, including music and separate
-TTS (explicit none is valid), and preserve existing episode snapshots.
+production, including resumed work. Fill missing choices once and preserve existing episode snapshots.
 Use `skills/project-init/SKILL.md` for workspace initialization. Save SNS targets
 and connection records, genre, models, visual style, video ratio and format in
 `.social-flow/models.json`. Reuse these defaults for new episodes without repeated
@@ -369,12 +412,11 @@ is not a generated-image model call. See [image routing](../../skills/_shared/im
 **Directory model selection (user directive, 2026-11-21) supersedes automatic routing.**
 Once the working directory is known, follow `skills/_shared/model-settings.md`: ask
 for the video type first (drama, comedy, documentary, explainer and the researched
-catalog's other options), then the video model and its credentials. Ask next for the model
-that makes BGM and audience-only drones, risers and stingers. Use an exact catalog model and
-check its credentials, or save `models.music:{engine:"none"}` for existing music or no score.
-Then ask for the image model and credentials and whether separate TTS is needed.
-If yes, select its model and configure credentials;
-if no, save `models.speech:{engine:"none"}` and skip TTS setup. Save all choices
+catalog's other options), then the video model and its credentials. Next save
+`models.music:{engine:"lyria",model:"lyria-4"}` for new BGM and audience-only drones, risers and stingers, or
+`models.music:{engine:"none"}` for existing music or no score.
+Then ask for the image model and credentials and save `models.speech:{engine:"none"}`
+for native episode speech. Save all choices
 in `.social-flow/models.json`, and use
 those settings for subsequent episodes until the user explicitly requests a change.
 Host-first is an initial recommendation, not a reason to replace a saved choice.

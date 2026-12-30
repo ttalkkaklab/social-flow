@@ -10802,18 +10802,18 @@ var require_proxy_agent = __commonJS({
         }
       }
       [kClose]() {
-        const promises2 = [this[kAgent].close()];
+        const promises = [this[kAgent].close()];
         if (this[kClient]) {
-          promises2.push(this[kClient].close());
+          promises.push(this[kClient].close());
         }
-        return Promise.all(promises2);
+        return Promise.all(promises);
       }
       [kDestroy]() {
-        const promises2 = [this[kAgent].destroy()];
+        const promises = [this[kAgent].destroy()];
         if (this[kClient]) {
-          promises2.push(this[kClient].destroy());
+          promises.push(this[kClient].destroy());
         }
-        return Promise.all(promises2);
+        return Promise.all(promises);
       }
     };
     function buildHeaders(headers) {
@@ -13824,7 +13824,7 @@ var require_snapshot_recorder = __commonJS({
   "node_modules/undici/lib/mock/snapshot-recorder.js"(exports, module) {
     "use strict";
     var { writeFile, readFile: readFile2, mkdir } = __require("node:fs/promises");
-    var { dirname: dirname5, resolve: resolve6 } = __require("node:path");
+    var { dirname: dirname4, resolve: resolve6 } = __require("node:path");
     var { setTimeout: setTimeout2, clearTimeout: clearTimeout2 } = __require("node:timers");
     var { InvalidArgumentError, UndiciError } = require_errors();
     var { hashId, isUrlExcludedFactory, normalizeHeaders, createHeaderFilters } = require_snapshot_utils();
@@ -14055,7 +14055,7 @@ var require_snapshot_recorder = __commonJS({
           throw new InvalidArgumentError("Snapshot path is required");
         }
         const resolvedPath = resolve6(path8);
-        await mkdir(dirname5(resolvedPath), { recursive: true });
+        await mkdir(dirname4(resolvedPath), { recursive: true });
         const data = Array.from(this.#snapshots.entries()).map(([hash2, snapshot]) => ({
           hash: hash2,
           snapshot
@@ -31143,13 +31143,13 @@ var require_websocket_server = __commonJS({
 import { parseArgs } from "node:util";
 import { spawn as spawn2 } from "node:child_process";
 import { resolve as resolve5, join as join11 } from "node:path";
-import { existsSync as existsSync9, mkdirSync as mkdirSync9, readFileSync as readFileSync12, appendFileSync as appendFileSync3 } from "node:fs";
+import { existsSync as existsSync9, mkdirSync as mkdirSync8, readFileSync as readFileSync13, appendFileSync as appendFileSync3 } from "node:fs";
 import { setTimeout as sleep6 } from "node:timers/promises";
 
 // src/live-character.ts
-import { mkdirSync, readFileSync as readFileSync3, realpathSync, renameSync as renameSync2, writeFileSync as writeFileSync2 } from "node:fs";
+import { readFileSync as readFileSync3, realpathSync } from "node:fs";
 import path from "node:path";
-import { createHash as createHash2, randomUUID as randomUUID2 } from "node:crypto";
+import { createHash as createHash2 } from "node:crypto";
 
 // node_modules/zod/v3/external.js
 var external_exports = {};
@@ -36201,8 +36201,8 @@ async function encode(frames, archive, destinations, seconds, signal, pull, log,
 }
 
 // src/live-idle.ts
-import { randomInt, randomUUID as randomUUID5, createHash as createHash6 } from "node:crypto";
-import { existsSync as existsSync5, mkdirSync as mkdirSync4, readFileSync as readFileSync6, renameSync as renameSync4, writeFileSync as writeFileSync6, rmSync as rmSync3 } from "node:fs";
+import { randomInt, randomUUID as randomUUID4, createHash as createHash6 } from "node:crypto";
+import { existsSync as existsSync5, mkdirSync as mkdirSync3, readFileSync as readFileSync7, renameSync as renameSync3, writeFileSync as writeFileSync5, rmSync as rmSync3 } from "node:fs";
 import { join as join4 } from "node:path";
 import { execFile as execFile2 } from "node:child_process";
 import { promisify as promisify2 } from "node:util";
@@ -36215,10 +36215,10 @@ import path3 from "node:path";
 // src/routing-files.ts
 import * as fs from "node:fs";
 import path2 from "node:path";
-import { createHash as createHash3, randomUUID as randomUUID3 } from "node:crypto";
+import { createHash as createHash3, randomUUID as randomUUID2 } from "node:crypto";
 function atomicJson(file2, value) {
   fs.mkdirSync(path2.dirname(file2), { recursive: true });
-  const temporary = file2 + "." + randomUUID3() + ".tmp";
+  const temporary = file2 + "." + randomUUID2() + ".tmp";
   try {
     const fd = fs.openSync(temporary, "wx", 384);
     try {
@@ -36366,8 +36366,8 @@ var sceneDefaultsSchema = external_exports.object({
   lensPolicy: sceneText.optional(),
   soundPerspective: external_exports.enum(["near", "full"]).optional(),
   axis: sceneText.optional(),
-  continuity: sceneText.optional(),
-  lighting: sceneText.optional(),
+  continuity: sceneText.optional().describe("Shared geography, wardrobe and props of the scene. A gateway H3 call for one unpaired shot is not sent it or axis: state what that shot needs in shot_prompt."),
+  lighting: sceneText.optional().describe("The one usual light of this scene. A shot that opens in another light takes shot_icons.light; a change inside a shot goes in that moment."),
   attention: sceneText.optional()
 }).strict().describe("Scene rules for camera, lenses, depth, lighting, geography and narrative disclosure. Write cameraMoves, cameraHolds and cameraRest for generated setups, axis for the initial screen side and soundPerspective for the default listening perspective. Older boards can have an inherited camera ID. Local focus, framing and state changes coexist with scene rules.");
 var frame = external_exports.number().int().nonnegative();
@@ -36455,7 +36455,7 @@ var sceneVideoDirectionSchema = external_exports.object({
   referenceContinuity: referenceContinuitySchema.optional().describe("For scene-based gateway H3 requests, plan the endpoint compositions, visible bridge and story beats before shot images. Shot video keeps these on each shot."),
   durationSeconds: external_exports.number().finite().positive().optional().describe("Total generation time for this scene or part, across its ordered shots."),
   h3Pacing: h3PacingSchema.optional().describe("Set seconds once for the H3 scene or part. Attach shot pictures and describe actions in order. H3 chooses when to change views."),
-  sourceVideoPath: external_exports.string().trim().min(1).optional().describe("Explicit source MP4 to edit on gateway H3. A motion guide alone keeps the selected scene operation."),
+  sourceVideoPath: external_exports.string().trim().min(1).optional().describe("Explicit source MP4 to edit on gateway H3, HappyWan or Higgsfield Muse Video 2. A motion guide alone keeps the selected scene operation."),
   continuation: sceneContinuationSchema.optional(),
   motionReferencePaths: external_exports.array(external_exports.string().trim().min(1)).min(1).max(10).optional().describe("Local clips for camera movement and timing on a compatible reference route (up to 3 on FastH3/Seedance, 5 on Muse/Kling, 9 on Wan edit/extend, 10 on Wan reference). Paths are relative to the storyboard. An embedded soundtrack can consume a FastH3 audio slot."),
   prompt: external_exports.string().min(1).max(32e3).refine((text) => !!text.trim(), "Enter the complete scene prompt").optional().describe("One production prompt covering every shot in this scene, in storyboard order."),
@@ -36541,7 +36541,7 @@ import * as path5 from "node:path";
 // package.json
 var package_default = {
   name: "@zeans/social-flow-mcp-server",
-  version: "0.136.12",
+  version: "0.136.13",
   license: "Apache-2.0",
   description: "Bundled MCP server for Social Flow. Manage channels, write stories, direct shots, review generated media and publish to YouTube, TikTok, Instagram, Facebook Pages and Threads.",
   type: "module",
@@ -36550,7 +36550,7 @@ var package_default = {
     node: ">=20"
   },
   scripts: {
-    build: "tsc && node build-upscale.mjs && node build-video-catalog.mjs && node build-image-catalog.mjs && node build-music-catalog.mjs && npm run bundle && npm run bundle:live && npm run bundle:shot && npm run bundle:mesh && npm run bundle:story",
+    build: "tsc && node build-upscale.mjs && node build-video-catalog.mjs && node build-image-catalog.mjs && node build-music-catalog.mjs && npm run bundle && npm run bundle:live && npm run bundle:shot && npm run bundle:mesh && npm run bundle:story && npm run bundle:flow",
     start: "node dist/index.js",
     test: "node --import ./test/isolate.mjs --test test/*.test.mjs",
     check: "npm run build && npm test",
@@ -36559,7 +36559,8 @@ var package_default = {
     "bundle:shot": `esbuild src/astra-shot-runtime.ts --bundle --platform=node --format=esm --outfile=dist/astra-shot-runtime.bundle.js --banner:js="import { createRequire as __socialFlowRequire } from 'node:module'; const require = __socialFlowRequire(import.meta.url);"`,
     "bundle:mesh": "node build-mesh.mjs",
     "bundle:live": `esbuild src/live-run.ts --bundle --platform=node --format=esm --outfile=dist/character-live.bundle.js --banner:js="import { createRequire as __socialFlowRequire } from 'node:module'; const require = __socialFlowRequire(import.meta.url);"`,
-    "bundle:story": "node build-story-markdown.mjs"
+    "bundle:story": "node build-story-markdown.mjs",
+    "bundle:flow": `esbuild src/flow-inputs.ts --bundle --platform=node --format=cjs --outfile=dist/flow-inputs.bundle.cjs --define:import.meta.url=__flowInputsUrl --banner:js="const __flowInputsUrl = require('node:url').pathToFileURL(__filename).href;"`
   },
   dependencies: {
     "@google/genai": "^2.21.0",
@@ -36648,7 +36649,6 @@ var ASTRA_VIDEO_TIERS = {
   /** `guided_hq` — two-stage high-quality pipeline (15 steps by default). Unmeasured. */
   hq: "guided_hq"
 };
-var VALID_ASTRA_VIDEO_TIERS = Object.keys(ASTRA_VIDEO_TIERS);
 var ASTRA_VIDEO_LORAS = ["cinemagraph", "slow-motion"];
 var ASTRA_VIDEO_MAX_LORAS = 2;
 var ASTRA_VIDEO_MAX_LORA_STRENGTH = 2;
@@ -37134,7 +37134,7 @@ function uploadContentType(filePath) {
 }
 
 // src/astra-genai-video.ts
-import { createHash as createHash5, randomUUID as randomUUID4 } from "node:crypto";
+import { createHash as createHash5, randomUUID as randomUUID3 } from "node:crypto";
 import * as fs3 from "node:fs";
 import * as path7 from "node:path";
 import { execFileSync as execFileSync2 } from "node:child_process";
@@ -37279,6 +37279,72 @@ var timing = "(?: (?:after|before|during|following) (?:the )?(?:first|second|thi
 var action = "(?:steps? (?:back|forward|aside)|(?:is |are )?(?:standing|waiting) " + location + "|(?:waits?|stands?|walks?|moves?|leans?|stops?)(?: " + location + ")?|(?:watches?|sees?|greets?|approaches?) " + subject + "|(?:looks?|glances?|turns?) (?:at|to|towards?) " + subject + "|(?:nods?|smiles?|blinks?|frowns?|shrugs?|pauses?|hesitates?|turns? away)(?: slowly| briefly)?|(?:raises?|lowers?) (?:an eyebrow|her eyes|his eyes|their eyes|a hand)|(?:raises?|lifts?) (?:a|her|his|their) hand to answer the (?:door|phone)|exchanges? (?:a glance|glances|a look)(?: " + location + ")?)";
 var stage = new RegExp("^(?:(?:hold on|open on|cut to|show|pan to|push in on|close on) " + subject + "|rack focus from " + subject + " to " + subject + "|keep " + figure + " (?:sharp|in focus|in frame|still)|use a (?:wide|medium|close|tracking) shot of " + figure + "(?: and " + figure + ")?|\u24C8(?: and \u24C8)? " + action + ")(?: (?:as|while) \u24C8 " + action + ")?" + timing + "$", "iu");
 
+// src/higgsfield-contract.ts
+var HIGGSFIELD_ORIGIN = "https://genai.astravision.co.kr";
+var HIGGSFIELD_MUSE = "muse_video_2_0";
+var HIGGSFIELD_MODELS = {
+  seedance_2_5: { resolutions: ["480p", "720p", "1080p", "4k"], imageLimit: 30, audioLimit: 10, videoLimit: 10 },
+  seedance_2_5_flash: { resolutions: ["480p", "720p"], imageLimit: 10, audioLimit: 5, videoLimit: 5 },
+  magi_2: { resolutions: ["1080p"], imageLimit: 10, audioLimit: 5, videoLimit: 5 },
+  [HIGGSFIELD_MUSE]: {
+    resolutions: ["720p"],
+    imageLimit: 20,
+    audioLimit: 5,
+    videoLimit: 5,
+    modes: ["generate", "video_edit", "video_extend"],
+    durationRange: [4, 30],
+    minVideoSeconds: 4,
+    maxVideoSecondsTotal: 30,
+    nativeAllDeliveries: true,
+    audioToggle: false,
+    nativeAudio: true,
+    openingImage: false,
+    endingImage: false,
+    referenceLabels: "at_compact",
+    promptReference: "skills/generate-cut-videos/references/prompt-muse.md"
+  }
+};
+var model = external_exports.enum(Object.keys(HIGGSFIELD_MODELS));
+var ratios = external_exports.enum(["21:9", "16:9", "4:3", "1:1", "3:4", "9:16"]);
+var higgsfieldOptions = external_exports.object({
+  model: model.optional(),
+  resolution: external_exports.string().optional(),
+  aspectRatio: ratios.optional(),
+  generateAudio: external_exports.boolean().optional(),
+  maxCredits: external_exports.number().finite().nonnegative().optional(),
+  reserveUsd: external_exports.number().finite().nonnegative().optional(),
+  outputPath: external_exports.string().optional(),
+  filename: external_exports.string().optional()
+}).strict();
+var roleSchema = external_exports.enum([
+  "start_image",
+  "end_image",
+  "image_references",
+  "audio_references",
+  "video_references"
+]);
+var confirmedMedia = external_exports.object({
+  role: roleSchema,
+  value: external_exports.string().min(1),
+  sha256: external_exports.string().regex(/^[a-f0-9]{64}$/)
+});
+var quoteSchema = external_exports.object({
+  id: external_exports.string().uuid(),
+  workspace_id: external_exports.string().min(1),
+  request_key: external_exports.string().regex(/^[a-f0-9]{64}$/),
+  quote_ref: external_exports.string().min(1),
+  credits: external_exports.number().finite().nonnegative(),
+  gateway_origin: external_exports.literal(HIGGSFIELD_ORIGIN),
+  medias: external_exports.array(confirmedMedia)
+});
+var receiptSchema = quoteSchema.extend({
+  status: external_exports.enum(["quoted", "submitting", "submitted", "completed", "failed"]),
+  adjustments: external_exports.record(external_exports.unknown()).default({}),
+  job_id: external_exports.string().min(1).nullable(),
+  result_url: external_exports.string().nullable(),
+  detail: external_exports.string().nullable()
+});
+
 // src/scene-prompt-profile.ts
 var ordered = {
   cutTiming: "cut_order",
@@ -37373,8 +37439,8 @@ var shotClock = new RegExp(String.raw`\b(?:at|by|for|over|within|after|from)\s+(
 var GENAI_SCENE_MODELS = ["ltx-2.5-22b-distilled", "minimax-h3"];
 var GENAI_SCENE_FRAMES = { min: 25, max: 361, step: 8 };
 var H3_FRAMES = genai_scene_limits_default.h3Frames;
-function genaiSceneFrames(frames, model, holdToMinDuration = false) {
-  if (model === "minimax-h3") {
+function genaiSceneFrames(frames, model2, holdToMinDuration = false) {
+  if (model2 === "minimax-h3") {
     const rounded = H3_FRAMES.step * Math.ceil(Math.max(0, frames - H3_FRAMES.offset) / H3_FRAMES.step) + H3_FRAMES.offset;
     return holdToMinDuration ? Math.max(H3_FRAMES.min, rounded) : rounded;
   }
@@ -38009,7 +38075,7 @@ function checkOutput(file2, expected, counted = false) {
   if (!(frames > 1 && fps > 0) || audio.length !== Number(expected?.audio ?? true) || expected && (video.width !== expected.width || video.height !== expected.height || Math.abs(fps - expected.fps) > 1e-3 || expected.frames !== void 0 && frames !== expected.frames) || !(Math.abs(Number(video.duration) - frames / fps) <= 0.5 / fps) || audio.length && !(Math.abs(Number(audio[0].duration) - frames / fps) <= Math.max(0.1, 1 / fps)))
     throw new Error("GenAI result does not match the requested video frames, rate, geometry or audio");
 }
-var receiptSchema = external_exports.object({
+var receiptSchema2 = external_exports.object({
   version: external_exports.literal(1),
   baseUrl: external_exports.string(),
   operation: external_exports.string(),
@@ -38085,7 +38151,7 @@ function deliverScene(native, expected, cut) {
   ], { timeout: 12e4 });
 }
 async function getGenaiVideoStatus(input, planned, binding) {
-  let receipt = receiptSchema.parse(JSON.parse(fs3.readFileSync(input.receiptPath, "utf8")));
+  let receipt = receiptSchema2.parse(JSON.parse(fs3.readFileSync(input.receiptPath, "utf8")));
   if (binding && (path7.resolve(receipt.videoPath) !== path7.resolve(binding.target) || binding.jobId && receipt.jobId && receipt.jobId !== binding.jobId))
     throw new Error("GenAI receipt does not belong to the approved output or job");
   if (receipt.expected && planned && JSON.stringify(receipt.expected) !== JSON.stringify(planned))
@@ -38094,7 +38160,7 @@ async function getGenaiVideoStatus(input, planned, binding) {
   if (!receipt.jobId) {
     if (!["scene", "video2video", "h3-upscale"].includes(receipt.operation)) throw new Error("GenAI submission identity is unknown; inspect server usage before retrying.");
     receipt = await withSceneSubmission(input.receiptPath, async () => {
-      const current = receiptSchema.parse(JSON.parse(fs3.readFileSync(input.receiptPath, "utf8")));
+      const current = receiptSchema2.parse(JSON.parse(fs3.readFileSync(input.receiptPath, "utf8")));
       if (current.requestId !== receipt.requestId || current.requestPath !== receipt.requestPath || current.baseUrl !== receipt.baseUrl || current.videoPath !== receipt.videoPath || current.fingerprint !== receipt.fingerprint)
         throw new Error("GenAI receipt changed before recovery. Check the current submission.");
       return current.jobId ? current : replayScene(current, input.receiptPath, input.signal);
@@ -38144,7 +38210,7 @@ async function getGenaiVideoStatus(input, planned, binding) {
     bytes = await downloadGenaiResult(output.url);
   }
   if (bytes.length < 12 || bytes.toString("ascii", 4, 8) !== "ftyp") throw new Error("GenAI result is not MP4");
-  const temp = `${receipt.videoPath}.${randomUUID4()}.download.mp4`, cut = `${receipt.videoPath}.${randomUUID4()}.delivery.mp4`;
+  const temp = `${receipt.videoPath}.${randomUUID3()}.download.mp4`, cut = `${receipt.videoPath}.${randomUUID3()}.delivery.mp4`;
   const expected = receipt.expected ?? planned;
   try {
     fs3.writeFileSync(temp, bytes, { flag: "wx", mode: 384 });
@@ -38241,20 +38307,20 @@ async function checkGenaiVideoOptions(tool, args) {
   if (!requested.length && !args.keyframes && !needsAudioModel) return;
   const models = await refreshGenaiVideoCatalog(true);
   if (!models.length) throw new GenaiRequestError("ltx_capabilities_unavailable: cannot verify the requested gateway fields before submission", true, 503);
-  const model = models.find((entry) => entry.id === (mode === "msr" ? "ltx-msr" : args.model));
-  const fields = model?.parameters_by_mode?.[mode] ?? [];
-  if (needsAudioModel && !model?.parameters_by_mode?.audio2video)
+  const model2 = models.find((entry) => entry.id === (mode === "msr" ? "ltx-msr" : args.model));
+  const fields = model2?.parameters_by_mode?.[mode] ?? [];
+  if (needsAudioModel && !model2?.parameters_by_mode?.audio2video)
     throw new GenaiRequestError("ltx_fields_unsupported: this gateway does not advertise distilled audio2video", true, 422);
   const missing = requested.filter(([, wire]) => !fields.includes(wire)).map(([key]) => key);
   if (Array.isArray(args.keyframes)) {
-    const limit = external_exports.object({ temporal_images_including_endpoints: external_exports.number().int() }).safeParse(model?.limits?.[mode]);
+    const limit = external_exports.object({ temporal_images_including_endpoints: external_exports.number().int() }).safeParse(model2?.limits?.[mode]);
     const count = args.keyframes.length + Number(!!(args.imagePath || args.imageUri)) + Number(!!(args.lastFramePath || args.lastFrameUri));
     if (!limit.success || count > limit.data.temporal_images_including_endpoints) missing.push("keyframes");
   }
-  if (missing.length) throw new GenaiRequestError(`ltx_fields_unsupported: ${mode} on ${model?.id ?? args.model} does not advertise ${missing.join(", ")}`, true, 422);
+  if (missing.length) throw new GenaiRequestError(`ltx_fields_unsupported: ${mode} on ${model2?.id ?? args.model} does not advertise ${missing.join(", ")}`, true, 422);
 }
 function claimReceipt(receiptPath, receipt) {
-  const claim = receiptPath + "." + randomUUID4() + ".tmp";
+  const claim = receiptPath + "." + randomUUID3() + ".tmp";
   try {
     fs3.writeFileSync(claim, JSON.stringify(receipt), { flag: "wx", mode: 384 });
     fs3.linkSync(claim, receiptPath);
@@ -38289,7 +38355,7 @@ async function generateGenaiVideo(operation, input, signal, polling = {}) {
     const deadline = Date.now() + 12e4;
     for (; ; ) {
       signal?.throwIfAborted();
-      const previous = receiptSchema.parse(JSON.parse(fs3.readFileSync(receiptPath, "utf8")));
+      const previous = receiptSchema2.parse(JSON.parse(fs3.readFileSync(receiptPath, "utf8")));
       if (previous.baseUrl !== astraGenaiBaseUrl() || previous.operation !== operation || previous.fingerprint !== fingerprint || previous.videoPath !== videoPath)
         throw new Error("GenAI output receipt conflicts with this request; use a distinct output path.");
       if (previous.jobId) {
@@ -38376,7 +38442,7 @@ async function generateGenaiScene(args, signal, polling = {}) {
     return { ...result, receiptPath };
   };
   if (fs3.existsSync(receiptPath)) {
-    const previous = receiptSchema.parse(JSON.parse(fs3.readFileSync(receiptPath, "utf8")));
+    const previous = receiptSchema2.parse(JSON.parse(fs3.readFileSync(receiptPath, "utf8")));
     if (previous.baseUrl !== astraGenaiBaseUrl() || previous.operation !== local.mode || previous.fingerprint !== fingerprint || previous.videoPath !== videoPath)
       throw new Error("GenAI output receipt conflicts with this request; use a distinct output path.");
     return finish();
@@ -38396,7 +38462,7 @@ async function generateGenaiScene(args, signal, polling = {}) {
   }
   await withSceneSubmission(receiptPath, async () => {
     signal?.throwIfAborted();
-    const requestPath = `${videoPath}.${randomUUID4()}.generation.json`;
+    const requestPath = `${videoPath}.${randomUUID3()}.generation.json`;
     fs3.writeFileSync(requestPath, JSON.stringify(submitted), { flag: "wx", mode: 384 });
     const requestId = "scene-" + createHash5("sha256").update(fingerprint + "\n" + videoPath).digest("hex");
     const receipt = {
@@ -38498,7 +38564,7 @@ function idleRetake(request, index, concept, attempt) {
 }
 function idleCache(image, project, concept) {
   const requests = idleRequests(image, concept);
-  const hash2 = createHash6("sha256").update(readFileSync6(image)).update(astraVideoBaseUrl());
+  const hash2 = createHash6("sha256").update(readFileSync7(image)).update(astraVideoBaseUrl());
   for (const { firstFramePath, lastFramePath, ...request } of requests) hash2.update(JSON.stringify(request));
   const directory = join4(project, ".social-flow", "live-idle", hash2.digest("hex"));
   const gatewayDir = join4(directory, createHash6("sha256").update(astraGenaiBaseUrl()).digest("hex"));
@@ -38507,12 +38573,12 @@ function idleCache(image, project, concept) {
 function idleCacheReady(image, project, concept) {
   const marker = join4(idleCache(image, project, concept).gatewayDir, "verified.json");
   if (!existsSync5(marker)) return false;
-  const files = JSON.parse(readFileSync6(marker, "utf8"));
+  const files = JSON.parse(readFileSync7(marker, "utf8"));
   return files.length === idleCount && files.every((file2) => existsSync5(file2));
 }
 async function prepareIdleClips(image, project, concept, signal, progress) {
   const { requests, directory, gatewayDir } = idleCache(image, project, concept);
-  mkdirSync4(gatewayDir, { recursive: true, mode: 448 });
+  mkdirSync3(gatewayDir, { recursive: true, mode: 448 });
   const paths = [];
   let reference;
   for (const [index, request] of requests.entries()) {
@@ -38558,16 +38624,16 @@ async function prepareIdleClips(image, project, concept, signal, progress) {
     }
   }
   const marker = join4(gatewayDir, "verified.json");
-  const tmp = marker + "." + randomUUID5() + ".tmp";
-  writeFileSync6(tmp, JSON.stringify(paths), { mode: 384 });
-  renameSync4(tmp, marker);
+  const tmp = marker + "." + randomUUID4() + ".tmp";
+  writeFileSync5(tmp, JSON.stringify(paths), { mode: 384 });
+  renameSync3(tmp, marker);
   return paths;
 }
 async function returnToAnchor(source, path8, count, signal) {
   if (existsSync5(path8)) return path8;
   const half = (count + 1) / 2;
   const filter = `[0:v]split[a][b];[a]trim=end_frame=${half},setpts=PTS-STARTPTS[f];[b]trim=end_frame=${half - 1},reverse,setpts=PTS-STARTPTS[r];[f][r]concat=n=2:v=1:a=0`;
-  const tmp = path8 + "." + randomUUID5() + ".mp4";
+  const tmp = path8 + "." + randomUUID4() + ".mp4";
   try {
     await execute("ffmpeg", [
       "-v",
@@ -38586,7 +38652,7 @@ async function returnToAnchor(source, path8, count, signal) {
       "yuv420p",
       tmp
     ], { signal });
-    renameSync4(tmp, path8);
+    renameSync3(tmp, path8);
     return path8;
   } finally {
     rmSync3(tmp, { force: true });
@@ -38596,8 +38662,8 @@ async function fetchIdle(request, legacy, outputPath, filename, signal) {
   const path8 = join4(legacy, filename);
   const receipt = path8 + ".astra-job.json";
   if (existsSync5(receipt)) {
-    const previous = JSON.parse(readFileSync6(receipt, "utf8"));
-    if (previous.status === "completed" && existsSync5(path8) && createHash6("sha256").update(readFileSync6(path8)).digest("hex") === previous.sha256) return path8;
+    const previous = JSON.parse(readFileSync7(receipt, "utf8"));
+    if (previous.status === "completed" && existsSync5(path8) && createHash6("sha256").update(readFileSync7(path8)).digest("hex") === previous.sha256) return path8;
     if (previous.status !== "failed") throw Error("Inspect the previous standby job before replacing it: " + receipt);
   } else if (existsSync5(path8 + ".generating")) throw Error("Inspect the unconfirmed standby submission: " + path8);
   const result = await generateGenaiVideo("image-to-video", {
@@ -38688,8 +38754,8 @@ var IdleRotation = class {
 
 // src/live-native.ts
 import { execFile as execFile3 } from "node:child_process";
-import { createHash as createHash7, randomUUID as randomUUID6 } from "node:crypto";
-import { existsSync as existsSync6, mkdirSync as mkdirSync5, mkdtempSync as mkdtempSync2, readFileSync as readFileSync7, rmSync as rmSync5 } from "node:fs";
+import { createHash as createHash7, randomUUID as randomUUID5 } from "node:crypto";
+import { existsSync as existsSync6, mkdirSync as mkdirSync4, mkdtempSync, readFileSync as readFileSync8, rmSync as rmSync5 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join as join5 } from "node:path";
 import { createRequire as createRequire3 } from "node:module";
@@ -38697,13 +38763,11 @@ import { promisify as promisify3 } from "node:util";
 
 // src/live-motion.ts
 import {
-  mkdtempSync,
   openSync as openSync2,
   closeSync as closeSync2,
   readSync,
   statSync as statSync6,
-  rmSync as rmSync4,
-  realpathSync as realpathSync4
+  rmSync as rmSync4
 } from "node:fs";
 var FRAME_BYTES = WIDTH * HEIGHT * 3;
 var MotionFrames = class {
@@ -38965,7 +39029,7 @@ var NativeTalk = class {
   log;
   width = 720;
   height = nativeHeight;
-  dir = mkdtempSync2(join5(tmpdir(), "native-talk-"));
+  dir = mkdtempSync(join5(tmpdir(), "native-talk-"));
   frames = /* @__PURE__ */ new Set();
   downloads = /* @__PURE__ */ new Map();
   idle = [];
@@ -38990,7 +39054,7 @@ var NativeTalk = class {
     if (![this.width, nativeWidth].includes(stream?.width) || stream.height !== nativeHeight || stream.r_frame_rate !== "24/1")
       throw Error("Unexpected native video geometry or frame rate");
     const filter = "crop=720:1280";
-    const rgb = join5(this.dir, randomUUID6() + ".rgb");
+    const rgb = join5(this.dir, randomUUID5() + ".rgb");
     try {
       await execute2("ffmpeg", [
         "-v",
@@ -39033,7 +39097,7 @@ var NativeTalk = class {
   }
   videoInput(text) {
     const request = spokenVideoRequest(this.actor, this.prompt, text);
-    const key = createHash7("sha256").update(astraGenaiBaseUrl()).update(JSON.stringify(request)).update(readFileSync7(this.actor.asset)).update(readFileSync7(this.actor.voiceSample)).digest("hex");
+    const key = createHash7("sha256").update(astraGenaiBaseUrl()).update(JSON.stringify(request)).update(readFileSync8(this.actor.asset)).update(readFileSync8(this.actor.voiceSample)).digest("hex");
     const outputPath = join5(this.project, ".social-flow", "live-genai");
     return { ...request, outputPath, filename: key + ".mp4" };
   }
@@ -39045,8 +39109,8 @@ var NativeTalk = class {
     const file2 = this.fileFor(text);
     const receipt = file2 + ".astra-genai.json";
     if (!existsSync6(file2) || !existsSync6(receipt)) return false;
-    const saved = JSON.parse(readFileSync7(receipt, "utf8"));
-    return saved.status === "completed" && saved.sha256 === createHash7("sha256").update(readFileSync7(file2)).digest("hex");
+    const saved = JSON.parse(readFileSync8(receipt, "utf8"));
+    return saved.status === "completed" && saved.sha256 === createHash7("sha256").update(readFileSync8(file2)).digest("hex");
   }
   async cached(text, signal) {
     if (!this.hasCompleted(text)) return;
@@ -39056,7 +39120,7 @@ var NativeTalk = class {
     signal.throwIfAborted();
     const input = this.videoInput(text);
     const { outputPath } = input;
-    mkdirSync5(outputPath, { recursive: true, mode: 448 });
+    mkdirSync4(outputPath, { recursive: true, mode: 448 });
     const started = Date.now();
     let download = this.downloads.get(input.filename);
     if (!download) {
@@ -39073,7 +39137,7 @@ var NativeTalk = class {
         if (existsSync6(receiptPath)) {
           let completed = false;
           try {
-            completed = JSON.parse(readFileSync7(receiptPath, "utf8")).status === "completed";
+            completed = JSON.parse(readFileSync8(receiptPath, "utf8")).status === "completed";
           } catch {
           }
           if (!completed) {
@@ -39228,18 +39292,18 @@ ${options}
 }
 
 // src/live-knowledge.ts
-import { createHash as createHash8, randomUUID as randomUUID7 } from "node:crypto";
+import { createHash as createHash8, randomUUID as randomUUID6 } from "node:crypto";
 import { execFileSync as execFileSync3 } from "node:child_process";
 import {
   existsSync as existsSync7,
   lstatSync,
-  mkdirSync as mkdirSync6,
-  mkdtempSync as mkdtempSync3,
-  readFileSync as readFileSync8,
+  mkdirSync as mkdirSync5,
+  mkdtempSync as mkdtempSync2,
+  readFileSync as readFileSync9,
   readdirSync as readdirSync2,
-  renameSync as renameSync5,
+  renameSync as renameSync4,
   rmSync as rmSync6,
-  writeFileSync as writeFileSync7
+  writeFileSync as writeFileSync6
 } from "node:fs";
 import { basename as basename3, extname as extname4, join as join6, resolve as resolve4 } from "node:path";
 import { tmpdir as tmpdir2 } from "node:os";
@@ -39263,11 +39327,11 @@ function ocrLanguages(language, installed) {
   return pack !== "eng" && installed.includes("eng") ? pack + "+eng" : pack;
 }
 function extract(file2, language) {
-  if (extname4(file2).toLowerCase() !== ".pdf") return readFileSync8(file2, "utf8");
+  if (extname4(file2).toLowerCase() !== ".pdf") return readFileSync9(file2, "utf8");
   const options = { encoding: "utf8", timeout: 12e4, maxBuffer: 32 * 1024 * 1024 };
   const pages = execFileSync3("pdftotext", ["-layout", file2, "-"], options).split("\f");
   if (!pages.at(-1)?.trim()) pages.pop();
-  const temp = mkdtempSync3(join6(tmpdir2(), "live-knowledge-"));
+  const temp = mkdtempSync2(join6(tmpdir2(), "live-knowledge-"));
   let ocr;
   try {
     return pages.map((page, index) => {
@@ -39307,7 +39371,7 @@ var LiveKnowledge = class {
     const correctedOcr = files.some((file2) => /\.pdf$/i.test(file2)) && (!["en", "ko", "vi", "ja", "zh"].includes(parts.language) || parts.language === "zh" && parts.maximize().script === "Hant");
     const hash2 = createHash8("sha256").update((correctedOcr ? "live-index-v2:" : "live-index-v1:") + language);
     for (const file2 of files)
-      hash2.update(JSON.stringify([file2, createHash8("sha256").update(readFileSync8(file2)).digest("hex")]));
+      hash2.update(JSON.stringify([file2, createHash8("sha256").update(readFileSync9(file2)).digest("hex")]));
     this.fingerprint = hash2.digest("hex");
     const dir = join6(project, ".social-flow", "live-knowledge");
     const target = join6(dir, this.fingerprint + ".json");
@@ -39316,7 +39380,7 @@ var LiveKnowledge = class {
       return;
     }
     if (existsSync7(target)) {
-      this.passages = JSON.parse(readFileSync8(target, "utf8"));
+      this.passages = JSON.parse(readFileSync9(target, "utf8"));
       return;
     }
     this.passages = files.flatMap((file2) => {
@@ -39324,10 +39388,10 @@ var LiveKnowledge = class {
       if (!content) throw Error("Could not extract knowledge from " + basename3(file2));
       return (content.match(/[\s\S]{1,900}/gu) ?? []).map((text) => ({ file: basename3(file2), text }));
     });
-    mkdirSync6(dir, { recursive: true, mode: 448 });
-    const temp = target + "." + randomUUID7() + ".tmp";
-    writeFileSync7(temp, JSON.stringify(this.passages), { flag: "wx", mode: 384 });
-    renameSync5(temp, target);
+    mkdirSync5(dir, { recursive: true, mode: 448 });
+    const temp = target + "." + randomUUID6() + ".tmp";
+    writeFileSync6(temp, JSON.stringify(this.passages), { flag: "wx", mode: 384 });
+    renameSync4(temp, target);
   }
   search(query) {
     return this.ranked(query).filter((item) => item.score > 0).slice(0, 5).map((item) => item.p);
@@ -39361,15 +39425,15 @@ var LiveKnowledge = class {
 };
 
 // src/live-answers.ts
-import { createHash as createHash9, randomUUID as randomUUID8 } from "node:crypto";
+import { createHash as createHash9, randomUUID as randomUUID7 } from "node:crypto";
 import {
   appendFileSync as appendFileSync2,
   existsSync as existsSync8,
-  mkdirSync as mkdirSync7,
-  readFileSync as readFileSync9,
+  mkdirSync as mkdirSync6,
+  readFileSync as readFileSync10,
   readdirSync as readdirSync3,
-  renameSync as renameSync6,
-  writeFileSync as writeFileSync8
+  renameSync as renameSync5,
+  writeFileSync as writeFileSync7
 } from "node:fs";
 import { join as join7 } from "node:path";
 function normalize(text) {
@@ -39396,11 +39460,11 @@ var LiveAnswers = class {
       throw error;
     }
     for (const file2 of files.filter((name) => /^faq-[a-f0-9]{64}\.json$/.test(name)).sort()) {
-      const row = JSON.parse(readFileSync9(join7(this.directory, file2), "utf8"));
+      const row = JSON.parse(readFileSync10(join7(this.directory, file2), "utf8"));
       if (valid(row) && this.fits(row.answer)) this.anticipated.push(row);
     }
     for (const file2 of files.filter((name) => /^\d{13}-[a-f0-9]{64}\.json$/.test(name)).sort().reverse()) {
-      const row = JSON.parse(readFileSync9(join7(this.directory, file2), "utf8"));
+      const row = JSON.parse(readFileSync10(join7(this.directory, file2), "utf8"));
       if (valid(row) && this.fits(row.answer)) this.learned.push(row);
     }
   }
@@ -39456,20 +39520,20 @@ var LiveAnswers = class {
     return rows.length;
   }
   write(name, row) {
-    mkdirSync7(this.directory, { recursive: true, mode: 448 });
+    mkdirSync6(this.directory, { recursive: true, mode: 448 });
     const final = join7(this.directory, name + ".json");
-    const temp = final + "." + randomUUID8() + ".tmp";
-    writeFileSync8(temp, JSON.stringify(row), { flag: "wx", mode: 384 });
-    renameSync6(temp, final);
+    const temp = final + "." + randomUUID7() + ".tmp";
+    writeFileSync7(temp, JSON.stringify(row), { flag: "wx", mode: 384 });
+    renameSync5(temp, final);
   }
   recordDuration(seconds) {
-    mkdirSync7(this.directory, { recursive: true, mode: 448 });
+    mkdirSync6(this.directory, { recursive: true, mode: 448 });
     appendFileSync2(join7(this.directory, "render-seconds.log"), Math.ceil(seconds) + "\n", { mode: 384 });
   }
   estimate(count, complete, otherVideos, now = Date.now()) {
     const cached = this.expected(count, complete).filter((row) => complete(row.answer)).length;
     const file2 = join7(this.directory, "render-seconds.log");
-    const samples = existsSync8(file2) ? readFileSync9(file2, "utf8").trim().split(/\s+/).slice(-40).map(Number).filter((n) => Number.isFinite(n) && n > 0).sort((a, b) => a - b) : [];
+    const samples = existsSync8(file2) ? readFileSync10(file2, "utf8").trim().split(/\s+/).slice(-40).map(Number).filter((n) => Number.isFinite(n) && n > 0).sort((a, b) => a - b) : [];
     const secondsPerVideo = samples.length ? samples[Math.floor(samples.length * 0.75)] : 150;
     const generationSeconds = (count - cached + otherVideos) * secondsPerVideo;
     const bufferSeconds = Math.max(120, Math.ceil(generationSeconds * 0.2));
@@ -39521,8 +39585,8 @@ function spokenAddress(name, language) {
 }
 
 // src/live-tiktok.ts
-import { createHash as createHash10, randomUUID as randomUUID9 } from "node:crypto";
-import { readFileSync as readFileSync10 } from "node:fs";
+import { createHash as createHash10, randomUUID as randomUUID8 } from "node:crypto";
+import { readFileSync as readFileSync11 } from "node:fs";
 import { join as join8 } from "node:path";
 import { createInterface as createInterface3 } from "node:readline/promises";
 import { Writable } from "node:stream";
@@ -39619,7 +39683,7 @@ function bridgeAddress() {
 }
 function createTikTokPlatform({ config: config2, out, log }) {
   const path8 = join8(out, "tiktok.json");
-  const sessionId = randomUUID9();
+  const sessionId = randomUUID8();
   let prepared = false;
   let relayConnected = false, chatConnected = false;
   let connections = 0, comments = 0;
@@ -39645,7 +39709,7 @@ function createTikTokPlatform({ config: config2, out, log }) {
     acceptsStdin: config2.tiktokChat === "stdin",
     commands: {
       status() {
-        const receipt = JSON.parse(readFileSync10(path8, "utf8"));
+        const receipt = JSON.parse(readFileSync11(path8, "utf8"));
         if (receipt.platform !== "tiktok" || receipt.channel !== config2.channel)
           throw Error("TikTok session belongs to a different channel");
         return receipt;
@@ -39753,8 +39817,8 @@ function createTikTokPlatform({ config: config2, out, log }) {
 }
 
 // src/live-youtube-platform.ts
-import { randomUUID as randomUUID10 } from "node:crypto";
-import { mkdirSync as mkdirSync8, readFileSync as readFileSync11, writeFileSync as writeFileSync9 } from "node:fs";
+import { randomUUID as randomUUID9 } from "node:crypto";
+import { mkdirSync as mkdirSync7, readFileSync as readFileSync12, writeFileSync as writeFileSync8 } from "node:fs";
 import { join as join10 } from "node:path";
 import { setTimeout as sleep5 } from "node:timers/promises";
 
@@ -39762,7 +39826,7 @@ import { setTimeout as sleep5 } from "node:timers/promises";
 import { createHash as createHash11 } from "node:crypto";
 
 // src/tiktok-client.ts
-import { dirname as dirname4, extname as extname5, isAbsolute, join as join9 } from "node:path";
+import { dirname as dirname3, extname as extname5, isAbsolute, join as join9 } from "node:path";
 var channelSchema = external_exports.string().regex(CHANNEL_SLUG_RE).describe("Channel slug, e.g. mochi-bo. Never falls back to another channel.");
 var handleSchema = external_exports.string().regex(/^[a-zA-Z0-9_.]{1,24}$/);
 var clientSchema = external_exports.object({
@@ -40145,7 +40209,7 @@ function createYoutubePlatform(options, openApi = youtubeApi) {
   const channelId = config2.youtubeChannelId;
   if (!channelId) throw Error("Set youtubeChannelId before connecting");
   const receiptFile = join10(out, "youtube.json");
-  let receipt = { channelId, marker: randomUUID10(), topic: config2.topic, speechLanguage: config2.speechLanguage, faqCount: options.faqCount, knowledgeFingerprint: options.knowledgeFingerprint };
+  let receipt = { channelId, marker: randomUUID9(), topic: config2.topic, speechLanguage: config2.speechLanguage, faqCount: options.faqCount, knowledgeFingerprint: options.knowledgeFingerprint };
   const save = () => saveLiveReceipt(receiptFile, receipt);
   let client;
   const connect = () => client ??= openApi(config2.youtubeCredentialChannel ?? config2.channel);
@@ -40158,13 +40222,13 @@ function createYoutubePlatform(options, openApi = youtubeApi) {
     return title;
   }
   function readOwned(dir) {
-    const saved = JSON.parse(readFileSync11(join10(dir, "youtube.json"), "utf8"));
+    const saved = JSON.parse(readFileSync12(join10(dir, "youtube.json"), "utf8"));
     if (saved.channelId !== channelId || !saved.broadcastId) throw Error("No owned broadcast receipt");
     return saved;
   }
   function readResume(dir) {
     receipt = readOwned(dir);
-    const journal = readFileSync11(join10(dir, "events.jsonl"), "utf8").trim().split("\n");
+    const journal = readFileSync12(join10(dir, "events.jsonl"), "utf8").trim().split("\n");
     const closed = journal.some((line) => {
       const event = JSON.parse(line);
       return event.id === receipt.broadcastId && (event.event === "youtube_reserved" || event.event === "youtube_final" && event.state === "ready" && event.ingestLive === false);
@@ -40184,7 +40248,7 @@ function createYoutubePlatform(options, openApi = youtubeApi) {
     else if (action2 === "cancel-unstarted") {
       state = await cancelUnstarted(api, receipt, () => {
         if (receipt.cancellation === "requested")
-          writeFileSync9(join10(out, "cancel-requested"), receipt.broadcastId, { mode: 384, flag: "wx" });
+          writeFileSync8(join10(out, "cancel-requested"), receipt.broadcastId, { mode: 384, flag: "wx" });
         save();
       });
     } else state = await broadcastStatus(api, receipt);
@@ -40207,7 +40271,7 @@ function createYoutubePlatform(options, openApi = youtubeApi) {
       async reserve() {
         const name = checkedTitle();
         const api = await connect();
-        mkdirSync8(out, { mode: 448 });
+        mkdirSync7(out, { mode: 448 });
         receipt.scheduledStartTime = options.scheduledStartTime;
         save();
         await prepareYoutube(api, config2, name, receipt, save);
@@ -40223,7 +40287,7 @@ function createYoutubePlatform(options, openApi = youtubeApi) {
       let target;
       if (resumeFrom) {
         target = await resumeUnstarted(api, receipt);
-        writeFileSync9(join10(resumeFrom, "resume-claimed"), out, { flag: "wx", mode: 384 });
+        writeFileSync8(join10(resumeFrom, "resume-claimed"), out, { flag: "wx", mode: 384 });
         ownsRun = true;
         save();
       } else {
@@ -40398,8 +40462,8 @@ async function main() {
     return;
   }
   const resumed = v["resume-from"] && join11(resolve5(v["resume-from"]), "youtube.json");
-  const receipt = resumed && existsSync9(resumed) ? JSON.parse(readFileSync12(resumed, "utf8")) : void 0;
-  const session = JSON.parse(readFileSync12(v.config, "utf8"));
+  const receipt = resumed && existsSync9(resumed) ? JSON.parse(readFileSync13(resumed, "utf8")) : void 0;
+  const session = JSON.parse(readFileSync13(v.config, "utf8"));
   if (startsShow || ["knowledge", "estimate", "warm"].includes(action2)) {
     const existing = session.speechLanguage ?? receipt?.speechLanguage;
     const language = await liveSpeechLanguage(existing);
@@ -40436,7 +40500,7 @@ async function main() {
   if (intake && !cfg.topic) throw Error("Ask for the broadcast topic and save it as topic.");
   if (intake && cfg.knowledgeBase === void 0) throw Error("Ask for knowledge files or directories. Save knowledgeBase: [] for an explicit choice of no sources.");
   const paths = recovery ? [] : cfg.knowledgeBase ?? [];
-  const sourceLanguage = !paths.length ? "und" : cfg.knowledgeLanguage ?? cfg.speechLanguage ?? JSON.parse(readFileSync12(join11(cfg.project, ".social-flow/models.json"), "utf8")).languages?.speech;
+  const sourceLanguage = !paths.length ? "und" : cfg.knowledgeLanguage ?? cfg.speechLanguage ?? JSON.parse(readFileSync13(join11(cfg.project, ".social-flow/models.json"), "utf8")).languages?.speech;
   if (!sourceLanguage) throw Error("Set the project or session speech language for knowledge extraction.");
   const knowledge = new LiveKnowledge(cfg.project, paths, sourceLanguage);
   if (action2 === "knowledge") {
@@ -40532,9 +40596,9 @@ async function main() {
   }
   if (action2 === "check") {
     const models = await requestGenai("GET", "/v1/models", void 0, 15e3);
-    const distilled = models?.data?.find((model) => model.id === "ltx-2.5-22b-distilled");
+    const distilled = models?.data?.find((model2) => model2.id === "ltx-2.5-22b-distilled");
     const subjects = Number(distilled?.limits?.image2video?.subject_references ?? 0);
-    const voices = models?.data?.find((model) => model.id === "ltx-msr")?.limits?.voice_references;
+    const voices = models?.data?.find((model2) => model2.id === "ltx-msr")?.limits?.voice_references;
     if (!distilled?.modes?.includes("image2video") || subjects < 1 || !voices) throw Error("GenAI needs distilled image-to-video with subject references and voice samples for live dialogue");
     console.log(
       JSON.stringify({
@@ -40591,7 +40655,7 @@ async function main() {
   const seconds = Number(v.seconds);
   if (!Number.isInteger(seconds) || seconds < 5 || seconds > 86400)
     throw Error("Duration must be 5\u201386400 seconds");
-  mkdirSync9(out, { mode: 448 });
+  mkdirSync8(out, { mode: 448 });
   const controller = new AbortController();
   const stop = () => controller.abort();
   process.once("SIGINT", stop);

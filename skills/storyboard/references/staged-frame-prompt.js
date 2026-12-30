@@ -20,7 +20,8 @@ function personSentence(figure, person, depth) {
   const height = figure.span > 0.97 ? 'filling the frame height' : 'about ' + Math.round(figure.span * 100) + '% of the frame height';
   const look = [
     person.face && (showsFace(figure) ? `face and hair from ${person.face}` : `hair and head shape from ${person.face}, no face shown`),
-    person.back && !showsFace(figure) ? `body and outfit seen from behind from ${person.back}` : person.body && `body and outfit from ${person.body}`,
+    person.outfit ? [person.body && `build from ${person.body}`, `clothing from ${person.outfit}`].filter(Boolean).join(', ')
+      : person.back && !showsFace(figure) ? `body and outfit seen from behind from ${person.back}` : person.body && `body and outfit from ${person.body}`,
   ].filter(Boolean).join(', ');
   return `${figure.id} is the figure ${figure.where}${depth}, ${figure.body}, ${height}` +
     (figure.gaze ? `, looking at ${figure.gaze}` : '') + (look ? `: ${look}` : '') +
@@ -42,7 +43,7 @@ function inOpening(figures = [], ids = [], viewer) {
   return ids.filter(id => id === viewer || figures.some(figure => figure.id === id && shown(figure)));
 }
 
-function stagedFramePrompt({ figures = [], people = {}, viewer, extras = '', opening = '', objects = [], rules = '', build = '', place, style = [], quoted = false }) {
+function stagedFramePrompt({ figures = [], people = {}, viewer, extras = '', opening = '', objects = [], rules = '', build = '', place, ownLight = false, style = [], quoted = false }) {
   const obscured = figures.filter(figure => shown(figure) && figure.obscured);
   const inFrame = figures.filter(figure => shown(figure) && !figure.obscured);
   const whole = inFrame.filter(figure => !figure.outside).sort((a, b) => a.across - b.across);
@@ -54,6 +55,8 @@ function stagedFramePrompt({ figures = [], people = {}, viewer, extras = '', ope
   // The person whose own view this is stands at the camera: not in the frame, and not missing from it.
   const missing = Object.keys(people).filter(id => id !== viewer && !figures.some(figure => figure.id === id && shown(figure)));
   const count = named.length + partly.length;
+  // A full request can leave a body panel out, and then the words do not point that person at one.
+  const dressed = [...named, ...partly].filter(figure => people[figure.id].body || people[figure.id].back);
   const detail = !whole.length && partly.length > 0;
   const lines = [
     'Repaint Image 1, an untextured 3D blockout of this shot, into one finished picture. Keep Image 1\'s camera, lens, framing and horizon, ' +
@@ -61,7 +64,7 @@ function stagedFramePrompt({ figures = [], people = {}, viewer, extras = '', ope
       'and stand-in detail with the real person, object or material it marks, so that none of the blockout remains.',
     detail ? 'This is a close detail frame: no face is in it, and only the parts of each person that Image 1 shows are drawn.' : '',
     viewer ? `This is ${viewer}'s own view: their face is not seen, and a hand or sleeve of theirs in the frame takes its skin and clothing from ` +
-      `${people[viewer]?.body ?? 'the first instant below'}.` : '',
+      `${people[viewer]?.outfit ?? people[viewer]?.body ?? 'the first instant below'}.` : '',
     obscured.length ? 'Keep the occlusions in Image 1. For ' + obscured.map(f => f.id).join(' and ') +
       ', retain only the parts visible around the obstruction. Do not uncover a hidden face.' :
     count || unnamed.length ? `${NUMBERS[count] ?? count} named ${count === 1 ? 'person is' : 'people are'} in this frame` +
@@ -69,15 +72,16 @@ function stagedFramePrompt({ figures = [], people = {}, viewer, extras = '', ope
       : viewer ? 'Nobody else is in this frame.' : 'Nobody is in this frame.',
     named.length ? 'From screen left to screen right: ' + named.map(figure => personSentence(figure, people[figure.id], depth(figure))).join(' ') : '',
     ...partly.map(figure => `Part of ${figure.id} reaches into the frame ${figure.where}, where Image 1 shows part of a figure` +
-      (people[figure.id].body ? `: clothing and skin from ${people[figure.id].body}` : '') + '.'),
+      (people[figure.id].outfit ? `: clothing from ${people[figure.id].outfit}` : people[figure.id].body ? `: clothing and skin from ${people[figure.id].body}` : '') + '.'),
     unnamed.length ? `The other ${unnamed.length === 1 ? 'figure' : NUMBERS[unnamed.length]?.toLowerCase() + ' figures'} of Image 1 (${unnamed.map(figure => figure.where).join('; ')}) ` +
       (extras ? `${unnamed.length === 1 ? 'is' : 'are'}: ${sentence(extras)}.` : unnamed.length === 1 ? 'is an unnamed person of this place.' : 'are unnamed people of this place.')
       : extras ? `Also in the frame: ${sentence(extras)}.` : '',
-    inFrame.length ? 'A figure\'s flat colour, its marker and any crown or prop shape on it are placeholders and are not drawn: each person wears the outfit of their own ' +
-      'body picture, unless a wardrobe picture or the wardrobe rule below gives them another.' : '',
+    inFrame.length ? 'A figure\'s flat colour, its marker and any crown or prop shape on it are placeholders and are not drawn' +
+      (dressed.length ? `: each person ${dressed.length < count ? 'with a body picture ' : ''}wears the outfit of their own ` +
+      'body picture, unless a wardrobe picture or the wardrobe rule below gives them another.' : '.') : '',
     opening ? `The first instant: ${sentence(opening)}.` : '',
     ...objects.map(words => sentence(words) && sentence(words) + '.'), rules, build,
-    place ? `Take materials, colours and light from ${place}, the real place, but not its viewpoint or framing.` : '',
+    place ? `Take materials${ownLight ? ' and colours' : ', colours and light'} from ${place}, the real place, but not its viewpoint or framing.` : '',
     ...style,
     quoted ? 'The only lettering in the picture is the quoted words above, on the object that shows them: no caption, subtitle or watermark.'
       : 'No lettering anywhere in the picture: no caption, subtitle, sign text or watermark.',

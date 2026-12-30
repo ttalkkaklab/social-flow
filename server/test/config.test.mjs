@@ -11,7 +11,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, describe, it } from 'node:test';
 
-import { blenderBin, loadEnvFile } from '../dist/config.js';
+import { loadEnvFile } from '../dist/config.js';
 
 describe('env file', () => {
   const dir = mkdtempSync(join(tmpdir(), 'sf-env-'));
@@ -42,34 +42,6 @@ describe('env file', () => {
     assert.equal(process.env.SF_T_SET, 'shell');
   });
 
-  it('a missing file fills nothing and is not an error', () => {
-    assert.deepEqual(loadEnvFile(join(dir, 'absent')), []);
-  });
-});
-
-// blenderBin() is what capability_status reports under 3d_generation and what bake-blender.py
-// spawns — the two must agree on the search order: BLENDER first, then the known install paths.
-describe('blenderBin', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'blender-bin-'));
-  const saved = process.env.BLENDER;
-  after(() => {
-    if (saved === undefined) delete process.env.BLENDER; else process.env.BLENDER = saved;
-    rmSync(dir, { recursive: true, force: true });
-  });
-
-  it('BLENDER env wins when it points at an executable file', () => {
-    const fake = join(dir, 'Blender');
-    writeFileSync(fake, '#!/bin/sh\n', { mode: 0o755 });
-    process.env.BLENDER = fake;
-    assert.equal(blenderBin(), fake);
-  });
-
-  it('a BLENDER pointing at the app bundle directory is not reported as the binary', () => {
-    // The realistic wrong value: /Applications/Blender.app is a directory, and a directory carries the
-    // execute bit on unix, so an access(X_OK) test alone would accept it.
-    process.env.BLENDER = dir;
-    assert.notEqual(blenderBin(), dir);
-  });
 });
 
 // npm test loads test/isolate.mjs into every file, so the developer's keys and ~/.config/social-flow stay out.

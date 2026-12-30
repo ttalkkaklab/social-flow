@@ -98,7 +98,7 @@ A board made in `learn_it` moved in time at seven scene joins on hard cuts, kept
 its choices in card fields and story sentences, and typed every line's length as its shot's
 length minus 0.4 s. Its author had read 19% of the storyboard skill, and a cold reader lost the
 thread at ten places. So a scene whose time differs from the scene before names what the viewer sees or
-hears in `story_scene.timeCue`, and every story-first board write prints the joins that move in
+hears in `story_scene.timeCue`, and every story-first or shot-video board write prints the joins that move in
 time, the transition each comes in on, and those with no cue (`scene.time` reaches no frame), and
 names shot sentences that state a time the picture cannot show. The same writes print lines longer
 than their shot by the syllable rate, typed line lengths under it, and shots whose action holds more
@@ -153,8 +153,8 @@ Evidence and its limits: [opening hooks study](https://github.com/ttalkkaklab/so
 Each new or substantially rewritten synopsis candidate and board carries one
 [primary hook type](../../skills/storyboard/references/opening-hook-types.json). Carry the selected
 scenario's ID into the board. A direct board chooses its type on the first sequence.
-After authoring each synopsis and again after completing the text storyboard, give the
-audience's first three seconds to three independent host readers. Revise an above-ceiling
+After authoring each synopsis and again on the board once its Blender staging sheets and real looks
+are settled, give the audience's first three seconds to three independent host readers. Revise an above-ceiling
 opening, with at most five revision rounds shared by both stages and all candidates.
 Report the best valid version, its evidence and unresolved findings when the allowance
 runs out. Follow the [opening review](../../skills/storyboard/references/opening-review.md)

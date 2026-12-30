@@ -7,9 +7,9 @@ description: >
   plans shots and content-led timing, then produces the media within saved choices and
   spending limits. Storyboard delivers the plan and its Blender preview; produce builds an existing approved board.
 argument-hint: "[episode-or-storyboard-path | channel topic]"
-allowed-tools: ["mcp__social-flow__episode_packaging", "mcp__plugin_social-flow_social-flow__episode_packaging", "mcp__social-flow__character_memory_read", "mcp__plugin_social-flow_social-flow__character_memory_read", "mcp__social-flow__character_memory_preview", "mcp__plugin_social-flow_social-flow__character_memory_preview", "mcp__social-flow__character_memory_stage", "mcp__plugin_social-flow_social-flow__character_memory_stage", "mcp__social-flow__character_memory_accept", "mcp__plugin_social-flow_social-flow__character_memory_accept", "mcp__social-flow__location_manage", "mcp__plugin_social-flow_social-flow__location_manage", "mcp__social-flow__story_read", "mcp__plugin_social-flow_social-flow__story_read", "mcp__social-flow__story_write", "mcp__plugin_social-flow_social-flow__story_write", "mcp__social-flow__storyboard_sequence", "mcp__plugin_social-flow_social-flow__storyboard_sequence", "mcp__social-flow__storyboard_scene", "mcp__plugin_social-flow_social-flow__storyboard_scene", "mcp__social-flow__storyboard_shot", "mcp__plugin_social-flow_social-flow__storyboard_shot", "mcp__social-flow__prompt_read", "mcp__plugin_social-flow_social-flow__prompt_read", "mcp__social-flow__prompt_write", "mcp__plugin_social-flow_social-flow__prompt_write", "mcp__social-flow__serp_image_search", "mcp__plugin_social-flow_social-flow__serp_image_search",
+allowed-tools: ["mcp__social-flow__story_return_review", "mcp__plugin_social-flow_social-flow__story_return_review", "mcp__social-flow__episode_packaging", "mcp__plugin_social-flow_social-flow__episode_packaging", "mcp__social-flow__character_memory_read", "mcp__plugin_social-flow_social-flow__character_memory_read", "mcp__social-flow__character_memory_preview", "mcp__plugin_social-flow_social-flow__character_memory_preview", "mcp__social-flow__character_memory_stage", "mcp__plugin_social-flow_social-flow__character_memory_stage", "mcp__social-flow__character_memory_accept", "mcp__plugin_social-flow_social-flow__character_memory_accept", "mcp__social-flow__location_manage", "mcp__plugin_social-flow_social-flow__location_manage", "mcp__social-flow__story_read", "mcp__plugin_social-flow_social-flow__story_read", "mcp__social-flow__story_write", "mcp__plugin_social-flow_social-flow__story_write", "mcp__social-flow__storyboard_sequence", "mcp__plugin_social-flow_social-flow__storyboard_sequence", "mcp__social-flow__storyboard_scene", "mcp__plugin_social-flow_social-flow__storyboard_scene", "mcp__social-flow__storyboard_shot", "mcp__plugin_social-flow_social-flow__storyboard_shot", "mcp__social-flow__prompt_read", "mcp__plugin_social-flow_social-flow__prompt_read", "mcp__social-flow__prompt_write", "mcp__plugin_social-flow_social-flow__prompt_write", "mcp__social-flow__serp_image_search", "mcp__plugin_social-flow_social-flow__serp_image_search",
   "mcp__social-flow__episode_cover", "mcp__plugin_social-flow_social-flow__episode_cover", "mcp__social-flow__scenario_check", "mcp__plugin_social-flow_social-flow__scenario_check", "mcp__social-flow__story_opening_review", "mcp__plugin_social-flow_social-flow__story_opening_review",
-  "mcp__social-flow__character_manage", "mcp__social-flow__character_panel", "mcp__plugin_social-flow_social-flow__character_manage", "mcp__plugin_social-flow_social-flow__character_panel", "mcp__social-flow__production_workflow", "mcp__plugin_social-flow_social-flow__production_workflow", "mcp__social-flow__music_catalog", "mcp__plugin_social-flow_social-flow__music_catalog", "mcp__social-flow__music_plan", "mcp__plugin_social-flow_social-flow__music_plan", "mcp__social-flow__music_execute", "mcp__plugin_social-flow_social-flow__music_execute", "mcp__social-flow__music_status", "mcp__plugin_social-flow_social-flow__music_status", "mcp__social-flow__music_generate_song", "mcp__plugin_social-flow_social-flow__music_generate_song", "mcp__social-flow__music_elevenlabs_generate", "mcp__plugin_social-flow_social-flow__music_elevenlabs_generate", "mcp__social-flow__suno_generate", "mcp__plugin_social-flow_social-flow__suno_generate", "mcp__social-flow__project_manage", "mcp__plugin_social-flow_social-flow__project_manage", "mcp__social-flow__capability_status", "mcp__plugin_social-flow_social-flow__capability_status", "Read", "Write", "Edit", "Glob", "Bash", "AskUserQuestion", "Agent", "mcp__social-flow__astra_genai_catalog", "mcp__plugin_social-flow_social-flow__astra_genai_catalog", "mcp__social-flow__astra_genai_jobs", "mcp__plugin_social-flow_social-flow__astra_genai_jobs", "mcp__social-flow__tts_route", "mcp__social-flow__tts_catalog", "mcp__social-flow__tts_plan", "mcp__social-flow__tts_execute", "mcp__social-flow__tts_status", "mcp__plugin_social-flow_social-flow__tts_route", "mcp__plugin_social-flow_social-flow__tts_catalog", "mcp__plugin_social-flow_social-flow__tts_plan", "mcp__plugin_social-flow_social-flow__tts_execute", "mcp__plugin_social-flow_social-flow__tts_status", "mcp__social-flow__tts_astra_genai", "mcp__plugin_social-flow_social-flow__tts_astra_genai", "mcp__social-flow__story_intensity_plan", "mcp__plugin_social-flow_social-flow__story_intensity_plan", "mcp__social-flow__story_catharsis_plan", "mcp__plugin_social-flow_social-flow__story_catharsis_plan", "mcp__social-flow__story_emotion_plan", "mcp__plugin_social-flow_social-flow__story_emotion_plan",
+  "mcp__social-flow__character_manage", "mcp__social-flow__character_panel", "mcp__plugin_social-flow_social-flow__character_manage", "mcp__plugin_social-flow_social-flow__character_panel", "mcp__social-flow__production_workflow", "mcp__plugin_social-flow_social-flow__production_workflow", "mcp__social-flow__music_catalog", "mcp__plugin_social-flow_social-flow__music_catalog", "mcp__social-flow__music_plan", "mcp__plugin_social-flow_social-flow__music_plan", "mcp__social-flow__music_execute", "mcp__plugin_social-flow_social-flow__music_execute", "mcp__social-flow__music_status", "mcp__plugin_social-flow_social-flow__music_status", "mcp__social-flow__project_manage", "mcp__plugin_social-flow_social-flow__project_manage", "mcp__social-flow__capability_status", "mcp__plugin_social-flow_social-flow__capability_status", "Read", "Write", "Edit", "Glob", "Bash", "AskUserQuestion", "Agent", "mcp__social-flow__astra_genai_catalog", "mcp__plugin_social-flow_social-flow__astra_genai_catalog", "mcp__social-flow__astra_genai_jobs", "mcp__plugin_social-flow_social-flow__astra_genai_jobs", "mcp__social-flow__tts_route", "mcp__social-flow__tts_catalog", "mcp__social-flow__tts_plan", "mcp__social-flow__tts_execute", "mcp__social-flow__tts_status", "mcp__plugin_social-flow_social-flow__tts_route", "mcp__plugin_social-flow_social-flow__tts_catalog", "mcp__plugin_social-flow_social-flow__tts_plan", "mcp__plugin_social-flow_social-flow__tts_execute", "mcp__plugin_social-flow_social-flow__tts_status", "mcp__social-flow__tts_astra_genai", "mcp__plugin_social-flow_social-flow__tts_astra_genai", "mcp__social-flow__story_intensity_plan", "mcp__plugin_social-flow_social-flow__story_intensity_plan", "mcp__social-flow__story_catharsis_plan", "mcp__plugin_social-flow_social-flow__story_catharsis_plan", "mcp__social-flow__story_emotion_plan", "mcp__plugin_social-flow_social-flow__story_emotion_plan",
   "WebSearch", "WebFetch",
   "mcp__social-flow__naver_search", "mcp__plugin_social-flow_social-flow__naver_search", "mcp__social-flow__serp_web_search", "mcp__plugin_social-flow_social-flow__serp_web_search",
   "mcp__social-flow__serp_news_search", "mcp__plugin_social-flow_social-flow__serp_news_search", "mcp__social-flow__serp_naver_search", "mcp__plugin_social-flow_social-flow__serp_naver_search",
@@ -21,8 +21,7 @@ allowed-tools: ["mcp__social-flow__episode_packaging", "mcp__plugin_social-flow_
   "mcp__social-flow__speech_manage", "mcp__plugin_social-flow_social-flow__speech_manage", "mcp__social-flow__tts_generate", "mcp__plugin_social-flow_social-flow__tts_generate", "mcp__social-flow__tts_gemini_38", "mcp__plugin_social-flow_social-flow__tts_gemini_38", "mcp__social-flow__tts_elevenlabs_generate", "mcp__plugin_social-flow_social-flow__tts_elevenlabs_generate", "mcp__social-flow__tts_elevenlabs_dialogue", "mcp__plugin_social-flow_social-flow__tts_elevenlabs_dialogue", "mcp__social-flow__sfx_elevenlabs_generate", "mcp__plugin_social-flow_social-flow__sfx_elevenlabs_generate",
   "mcp__social-flow__tts_list_voices", "mcp__plugin_social-flow_social-flow__tts_list_voices",
   "mcp__social-flow__shot_image", "mcp__plugin_social-flow_social-flow__shot_image", "mcp__social-flow__shot_prompt", "mcp__plugin_social-flow_social-flow__shot_prompt", "mcp__social-flow__video_approve", "mcp__plugin_social-flow_social-flow__video_approve",
-  "mcp__social-flow__video_catalog", "mcp__plugin_social-flow_social-flow__video_catalog", "mcp__social-flow__video_plan", "mcp__plugin_social-flow_social-flow__video_plan", "mcp__social-flow__video_execute", "mcp__plugin_social-flow_social-flow__video_execute", "mcp__social-flow__video_status", "mcp__plugin_social-flow_social-flow__video_status",
-  "mcp__social-flow__music_generate_clip", "mcp__plugin_social-flow_social-flow__music_generate_clip", "mcp__social-flow__mlx_music_generate", "mcp__plugin_social-flow_social-flow__mlx_music_generate"]
+  "mcp__social-flow__video_catalog", "mcp__plugin_social-flow_social-flow__video_catalog", "mcp__social-flow__video_plan", "mcp__plugin_social-flow_social-flow__video_plan", "mcp__social-flow__video_execute", "mcp__plugin_social-flow_social-flow__video_execute", "mcp__social-flow__video_status", "mcp__plugin_social-flow_social-flow__video_status"]
 ---
 
 Use the [title and thumbnail workflow](../generate-cover/references/title-pairs.md) on the approved episode. Carry the selected draft title through produce and recheck the master before handoff.
@@ -30,11 +29,13 @@ Use the [title and thumbnail workflow](../generate-cover/references/title-pairs.
 
 # One topic to a finished local episode
 
+For a new series direction or rewrite, use the [return viewing guide](../story/return-viewing.md) before drafting. Preserve a complete local answer. Keep one-offs independent.
+
 For serialized fiction, [load character memory](../_shared/character-memory.md) before drafting or changing what a character knows. Check the approved prefix and each role separately. Preview changes after the cut. Only explicit editorial approval of the reviewed edition permits character_memory_accept.
 
 Carry [story pacing](../storyboard/references/story-pacing.md) through the writer and director handoffs on fast serials. Include the blind observations at both revisions and repair disputed changes before locking speech. Keep the private answer out of the prompt.
 
-For new multi-cycle episodes require the writer’s `pacing.links`, then the reader’s `pacingRead.links` from the performed material. Review the final edit with its actual `pacingTiming.views`, including inserts within shots. A timing pass alone cannot establish viewer comprehension.
+For new multi-sequence episodes require the writer’s `pacing.links`, then the reader’s `pacingRead.links` from the performed material. Review the final edit with its actual `pacingTiming.views`, including inserts within shots. A timing pass alone cannot establish viewer comprehension.
 
 Coordinate three fresh host subagents in order. Dispatch the writer for the synopsis and detailed story, the director for the shot board, and the implementer for image and video prompts. Pass `prompt_read.videoPromptScope` and the selected rows. On `shot` boards write one video prompt per generated shot, using its ID as `part`. Keep shared calls only for `scene_or_part` boards. Use the [episode authoring handoffs](../_shared/production-workflow.md#episode-authoring-handoffs) for the host calls, scoped packets, revision checks, and resume. Report a missing host capability against the affected role.
 
@@ -86,7 +87,7 @@ real adapter limits and approved budget. Canvas and length are separate choices.
 
 An invocation authorizes the requested local work; it does not authorize unbounded paid
 media generation or publication. Reuse existing spending authorization. A storyboard-only
-request stops with the directed board and its Blender animatic. A planning-only benchmark stops with plans even if it tests this automatic route.
+request stops with the directed board, its Blender contact sheets and review page (plus a previz movie only when explicitly requested). A planning-only benchmark stops with plans even if it tests this automatic route.
 
 Read the channel profile and [project initialization](../project-init/SKILL.md). Reuse saved
 genre, model, style, ratio, format, voice and SNS targets. Create/snapshot a new episode with
@@ -103,7 +104,10 @@ produce's routing contract, never a direct adapter call.
 Prepare shared identities and export the [character sheets](../channel/references/character-identity.md#prepare-the-shared-sheet-before-episode-authoring)
 before text authoring. Follow [production order](../_shared/production-workflow.md):
 project setup and asset preparation, the story, characters and lines, icon attributes,
-the Blender animatic, shot images, video prompts, then each shot's approved video. Missing authorization blocks generation.
+sets and props in Blender, Blender staging sheets and edits (plus optional previz video only when requested), the real looks of outfits, props
+and backgrounds, shot images, video prompts, then each shot's approved video. In an interactive run
+stop for the owner's yes after the staged sheets and after the looks. An unattended run checks both itself and
+reports them as not yet seen by the owner. Missing authorization blocks generation.
 `storyboard_sequence` waits for the episode cast in `storyboard/cast.json`, each character with its
 identity and, unless `voiceOnly`, its face, front and back panels; without authorization to make
 a missing panel, report it and stop before the story.
@@ -114,6 +118,8 @@ selection, duplicate checks, counters and queue scope. Human-invoked local draft
 not inherit a publishing schedule or automatic queue authorization.
 
 ## Coordinate the steps
+
+Before drafting a new synopsis, apply Stage 0 of [story commerce](../story-commerce/SKILL.md) according to actual execution mode: an interactive human-invoked run checks `storyboard/commerce.json` or runs the one-time HITL prompt before `storyStages`; an unattended run (such as a growth loop) never pauses for HITL and never invents a product — it reuses an explicit episode or standing growth-plan commerce brief when present, continues ordinary non-commerce storytelling when absent, and records `status: "pending_evidence"` with a `holds` entry in `storyboard/commerce.json` if a commissioned placement lacks required product details. When `storyboard/commerce.json` has `status: "pending_evidence"`, `status: "pending_selection"` or any non-empty `holds`, do not mark the episode `queue: ready` for unattended publishing; carry the unresolved commerce checks and holds into the completion report.
 
 Have the writer fill in the five story properties before drafting each candidate. Apply the [synopsis and beat handoff](../story/synopsis-handoff.md) to every candidate. Include its checked presentation in the user-facing handoff before the director expands the selection.
 
@@ -133,34 +139,36 @@ line that makes it possible into the [scene picture plan](../storyboard/referenc
    (`story_music`), then its icon attributes (`shot_icons`). When writing each scene with
    `storyboard_scene`, choose its medium, viewer purpose and reason in `scenes[].render`. Direct a motion-graphic shot with `shot_icons.shots[].motionGraphic`. Resolve `storyboard_read.sceneRenderFindings` at handoff. Set its required `exitTransition` once after the final generation part. Within each take write any model cut cue on the incoming shot (`storyboard_shot.transitionCue`). Choose from the [ten scene exits](../storyboard/references/scenes-schema.md#scene-exits-and-cuts-within-a-take) by the outgoing action and the next opening picture and sound. Direct a part join on the incoming part. Read `storyboard_read(level:"direction").sceneExits` and resolve `sceneExitFindings` before marking the board complete. Then give its `audienceSound` decision (`use` or `none`) and reason. Revisit it
    after the lines and music. Read `storyboard_read.audienceSpotting` and plan the selected
-   cues with `storyboard_apply.audienceEffects`. Prepare props and backgrounds with their images,
+   cues with `storyboard_apply.audienceEffects`. Register props and backgrounds and build them in Blender,
    after searching for and inspecting real pictures of each recognizable prop and background fixture, including signs and posted documents ([prop research](../storyboard/references/prop-research.md)).
    Record the cliché decision with `story_cliche` after the first `storyboard_sequence`. On a
    drama, comedy or romance episode make the pass yourself and record the uses or `none`.
    On any other type an unattended run has no user to pick: record the candidates with
    `offered: true`, apply none and list them in the run report
    ([cliché use](../storyboard/references/cliche-use.md#6-recommend-then-apply-what-the-user-picks)).
-   Once shot actions and timing exist, run `story_opening_review` on the completed text
+   Once the Blender staging sheets and the real looks are settled, run `story_opening_review` on the
    board, even if the synopsis passed. Reserve only the remaining shared revisions.
    Include an exhausted or incomplete review with the best available board and continue
    within the run's existing authorization.
-2. Complete the new scene’s picture beats with `storyboard_shot.completeScene`. Before generating media, read `storyboard_read.scenarioContinuity` and `pictureCoverage`. For each missing link, place its action or words in the right scene and bind the shot that delivers it. Run [compose-blender](../compose-blender/SKILL.md) as soon as the scene has its directed shots. Inspect the local animatic before any shot image. Invoke [generate-cut-images](../generate-cut-images/SKILL.md) to attach each picture shot's image and the chosen scene endpoints with `shot_image`.
-3. Invoke [generate-cut-videos](../generate-cut-videos/SKILL.md): one `storyboard_scene.videoDirection` and one `video_plan` with `sceneNo` per generated scene. Execute each approved scene once and reuse the original request ID to recover a pending job.
+2. Complete the new scene’s picture beats with `storyboard_shot.completeScene`. Before generating media, read `storyboard_read.scenarioContinuity` and `pictureCoverage`. For each missing link, place its action or words in the right scene and bind the shot that delivers it. Run [compose-blender](../compose-blender/SKILL.md) as soon as the scene has its directed shots to render the required staging contact sheets (`clips:"none"`). Inspect the sheets before any shot image (render optional previz movies only when explicitly requested). Invoke [generate-cut-images](../generate-cut-images/SKILL.md) to attach each picture shot's image and the chosen scene endpoints with `shot_image`.
+3. Invoke [generate-cut-videos](../generate-cut-videos/SKILL.md): one `video_plan` per generation call, with the `sceneNo` and `part` that `prompt_read` returns. On a shot-video board that is each generated shot, or an applied camera pair once; on a `scene_or_part` board it is each scene or part, with its `storyboard_scene.videoDirection`. Execute each approved plan once and reuse the original request ID to recover a pending job.
 
 [review-context](../review-context/SKILL.md), [review-camera](../review-camera/SKILL.md),
 [review-cut-images](../review-cut-images/SKILL.md)
-and [review-cut-videos](../review-cut-videos/SKILL.md) run only when the user asks. For a
-supplied existing episode, regenerate it in this order; preserve its story when the user
-asks to. Enforce real spending/attempt limits. The coordinator never writes a reviewer's verdict.
+and [review-cut-videos](../review-cut-videos/SKILL.md) run only when the user asks. The board's
+`cutReview` and each scene's `scene_camera_review` are required after step 6. For a
+supplied existing episode, continue in the order it was started in. Use this order when the user
+asks for it, and preserve its story when they ask to. Enforce real spending/attempt limits. The coordinator never writes a reviewer's verdict.
 
-After the videos, use produce for assembly, music, requested platform copy and final
-delivery verification. Place the planned cues on the actual reactions. [Audience cue placement](../produce/references/video-sound.md#audience-effects)
+After the videos, join the takes with [join-cut-videos](../join-cut-videos/SKILL.md), then use produce
+for assembly, music, requested platform copy and final delivery verification. Place the planned cues on the actual reactions. [Audience cue placement](../produce/references/video-sound.md#audience-effects)
 Keep speech provenance without automatic speech-scoring/STT gates.
 Publishing remains a separate authorization. Preserve actual costs and failed reports.
 
 ## Reviews and explicit improvement loops
 
-The three-second opening review runs on both completed authoring stages. Other independent
+The three-second opening review runs on the synopsis and again on the settled board. The board's
+`cutReview` and each scene's `scene_camera_review` run before the first prompt. Other independent
 storyboard and media reviews run when the user asks. Do not manufacture
 scores, freeze stamps or media reviews. Do not invent a passing result to fill a growth queue. Readability, usable files, supported payloads, finite execution timing, concurrency,
 spending and publication authority remain real requirements.

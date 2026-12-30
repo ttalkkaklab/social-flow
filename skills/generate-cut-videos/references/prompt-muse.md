@@ -1,7 +1,10 @@
 # Meta Muse Video 2 (`muse-video-2.0`)
 
-Use this guide only for an explicit `muse` selection. The adapter submits directly to the
-official Meta Model API v1 (`https://api.meta.ai/v1`) using `META_MODEL_API_KEY`.
+The direct `muse` engine submits `muse-video-2.0` to the official Meta Model API v1
+(`https://api.meta.ai/v1`) using `META_MODEL_API_KEY`. On [Higgsfield](../../_shared/video-routing.md#higgsfield-muse-video-2)
+use `higgsfield` / `muse_video_2_0`. Both use compact tags and native audio.
+For Higgsfield edits and extensions, the source clip occupies `@Video1`.
+Keep the named face and voice placeholders in the storyboard prompt.
 
 Choose a whole number of seconds from 4 to 30 at 24 fps and `720p`. Supported ratios are
 `16:9`, `9:16`, `4:3`, `3:4`, `1:1` and `21:9`.
@@ -9,6 +12,8 @@ Choose a whole number of seconds from 4 to 30 at 24 fps and `720p`. Supported ra
 Reference tags are compact and case-sensitive with no space: `@Image1`..`@Image20`,
 `@Video1`..`@Video5`, `@Audio1`..`@Audio5`. Every tag referenced in the prompt must match an
 attached input slot.
+
+The following operations belong to the direct Meta adapter.
 
 - `text` (`muse_text2video`) generates from prose alone for channel assets or reference-free cuts.
 - `image` (`muse_img2video`) guides the opening with one picture (`@Image1`, prompt-guided rather than pixel-locked) for non-speaking cuts.

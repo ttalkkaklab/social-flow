@@ -17,7 +17,9 @@ Before shot prompts, put the occupants, seat marks and fixed landmarks of a cont
 `SB_DOC.spatialContinuity`. Keep the same map through scene changes, cutaways and sequences.
 Use `storyboard_read` to retrieve it. With `storyboard_apply`, merge the property into the complete
 existing `globals.SB_DOC` and supply the current `expectedSha256`. Preserve cast, props and places.
-Use the Blender location ID as the place key, or the stable `shot.location.continuityGroup` if set.
+For a whole site, key each place by `<site>/<zone>`, such as `market/dining`. Keep every
+zone in the same Blender coordinate system. On legacy boards use the Blender location ID
+or the stable `shot.location.continuityGroup` if set.
 Use a different group for a different physical set. Cameras on opposite sides of a table share
 one world. Converting two local origins requires measuring them against common set marks.
 
@@ -290,8 +292,11 @@ Give a held intermediate plane its own distance and IDs at the guide. Check
 in each original. A cue word alone cannot prove a pull.
 
 Keep `shot.depth.focus` readable. Give the corresponding stable `shot.depth.focusId`
-for a shallow setup. Where a prop must also be sharp, register its measured world
-position. For a rack, put both settings under the same shot in the place map.
+for a single target. For moderate or deep focus across several distances, map
+`shot.depth.planes` to `shot.depth.planeIds` in the same order. Give each plane a
+distinct staged subject, with all the opening IDs in the starting focus mark.
+Check the near-to-far order and the sharp range. Later marks can change the targets.
+Where a prop must also be sharp, register its measured world position. For a rack, put both settings under the same shot in the place map.
 
 ```json
 {"focusMarks":{"s0004":{

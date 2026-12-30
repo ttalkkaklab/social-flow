@@ -3,17 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import {
-  buildWanWireBody,
-  generateWanVideo,
-  prepareWanRequest,
-  scanWanPromptTags,
-  WAN_CONSTRAINTS,
-  wanApprovedDigests,
-  wanPictureInputs,
-  wanSeconds,
-  wanVoiceLimit,
-} from '../dist/wan-video.js';
+import { buildWanWireBody, generateWanVideo, prepareWanRequest, wanApprovedDigests } from '../dist/wan-video.js';
 import { videoEvents } from '../dist/video-events.js';
 import { falAccountFingerprint } from '../dist/fal-queue.js';
 
@@ -42,21 +32,6 @@ const mockProbe = (overrides = {}) => file => {
     }],
   };
 };
-
-test('WAN_CONSTRAINTS rejects happywan-prime and exposes per-op limits', () => {
-  assert.deepEqual(Object.keys(WAN_CONSTRAINTS), ['happywan']);
-  assert.equal(wanSeconds('happywan').length, 44);
-  assert.equal(wanSeconds('happywan')[0], 2);
-  assert.equal(wanSeconds('happywan').at(-1), 45);
-  assert.equal(wanVoiceLimit('happywan', 'reference'), 10);
-  assert.equal(wanVoiceLimit('happywan', 'extend'), 0);
-  assert.deepEqual(wanPictureInputs('happywan', 'reference'), { start: 'guide', slots: 50 });
-  assert.equal(wanPictureInputs('happywan', 'extend'), undefined);
-  assert.throws(
-    () => prepareWanRequest('wan_text2video', { model: 'happywan-prime', prompt: 'Hello' }),
-    /Invalid enum value|Unsupported Wan model|happywan/,
-  );
-});
 
 test('prepareWanRequest + buildWanWireBody serializes all 5 endpoints with explicit resolution & aspect_ratio', async () => {
   const dir = realpathSync(mkdtempSync(join(tmpdir(), 'wan-video-test-')));
@@ -182,11 +157,6 @@ test('prepareWanRequest + buildWanWireBody serializes all 5 endpoints with expli
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
-});
-
-test('scanWanPromptTags ignores quoted speech and emails', () => {
-  const tags = scanWanPromptTags('Image 1 says "See Image 99 and mail test@Image2.com" while Video 2 pans.');
-  assert.deepEqual(tags.map(t => `${t.kind}:${t.index}`), ['image:1', 'video:2']);
 });
 
 test('generateWanVideo enforces approvedExecution bundle, account scope, and post-approval file integrity', async () => {

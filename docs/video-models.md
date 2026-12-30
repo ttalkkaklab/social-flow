@@ -24,15 +24,15 @@ operation and the plugin does not expose it; "—" means the vendor does not off
 | [`veo`](#google-cloud-vertex-ai-veo) | `veo_text2video` | `veo_img2video` | — | `veo_reference` | `veo_extend` |
 | [`higgsfield`](#higgsfield-scenes) | — | — | — | `higgsfield_scene` | Check the gateway workspace and separate credit quote |
 | [`muse`](#meta-muse-video-2) | `muse_text2video` | `muse_img2video` | `muse_audio2video` (standalone/channel assets only) | `muse_reference` | `muse_extend` |
-| [`wan`](blueprints/011-hosted-video-muse-kling-wan/blueprint.md) | `wan_text2video` | `wan_img2video` | — | `wan_reference` | `wan_extend` · `wan_edit` (non-speaking/standalone) |
-| [`kling`](blueprints/011-hosted-video-muse-kling-wan/blueprint.md) | `kling_text2video` | `kling_img2video` | — | `kling_reference` (`kling-4.0` + `kling_voice_register`) | `kling_draft_upgrade` (`kling-4.5-preview`) |
+| [`wan`](../skills/generate-cut-videos/references/prompt-wan.md) | `wan_text2video` | `wan_img2video` | — | `wan_reference` | `wan_extend` · `wan_edit` (non-speaking/standalone) |
+| [`kling`](../skills/generate-cut-videos/references/prompt-kling.md) | `kling_text2video` | `kling_img2video` | — | `kling_reference` (`kling-4.0` + `kling_voice_register`) | `kling_draft_upgrade` (`kling-4.5-preview`) |
 | [`astra`](#legacy-astra-self-hosted-ltx-server) (legacy) | `astra_text2video` | `astra_img2video` | `astra_audio2video` | `astra_ic_lora` (one ingredients sheet) | `astra_keyframe_video`, `astra_ic_lora`, `astra_video_retake` |
 
 `mlx_video_generate` is a deprecated alias of `ltx_video_generate`.
 
 ## Gemini Omni
 
-Choose `gemini-omni` and `gemini-omni-1.2-flash` with `GEMINI_API_KEY` or `GOOGLE_API_KEY`. An episode uses an opening image with an optional end, or up to six references including the opening guide. Text-only generation is for channel assets. The adapter uses 24 fps and 3–15 whole seconds, up to 10 seconds with both endpoints. A speaking shot needs approval for a model-generated voice because Omni cannot take a pinned sample. [Prompt guide](../skills/generate-cut-videos/references/prompt-gemini-omni.md) · [Recovery](research/2026-12-13-gemini-media/README.md#video-request-and-recovery)
+Choose `gemini-omni` and `gemini-omni-1.2-flash` with `GEMINI_API_KEY` or `GOOGLE_API_KEY`. An episode uses an opening image with an optional end, or up to six references including the opening guide. Text-only generation is for channel assets. The adapter uses 24 fps and 3–15 whole seconds, up to 10 seconds with both endpoints. A speaking shot needs approval for a model-generated voice because Omni cannot take a pinned sample. [Prompt guide](../skills/generate-cut-videos/references/prompt-gemini-omni.md) · [Recovery](../skills/_shared/gemini-media.md#video-request-and-recovery)
 
 ## Higgsfield scenes
 
@@ -54,7 +54,7 @@ Muse generates audio. Specify silence or no music where needed. Keep the voice r
 
 ## Alibaba HappyWan and Kuaishou Kling 4.0 / 4.5 (fal.ai)
 
-HappyWan (`engine: "wan"`, `happywan` — explicit Wan 3.0 selection) and Kling (`engine: "kling"`, `kling-4.0`, `kling-4.5-preview`) run over the fal.ai Queue API (`FAL_KEY`). Both render native speech in `reference` mode (Kling 4.0 registers solo speaker voices once through `kling_voice_register`; `kling-4.5-preview` is text/image only). On HappyWan, `wan_img2video` pins first and optional last frames (2 slots, non-speaking), while `wan_reference` uses untimed image guides (`Image 1..50`) alongside reference videos (`Video 1..10`) and native original-language voice samples (`Audio 1..10`). [HappyWan prompt and action guide](../skills/generate-cut-videos/references/prompt-wan.md) · [Kling prompt guide](../skills/generate-cut-videos/references/prompt-kling.md) · [Blueprint](blueprints/011-hosted-video-muse-kling-wan/blueprint.md)
+HappyWan (`engine: "wan"`, `happywan` — explicit Wan 3.0 selection) and Kling (`engine: "kling"`, `kling-4.0`, `kling-4.5-preview`) run over the fal.ai Queue API (`FAL_KEY`). Both render native speech in `reference` mode (Kling 4.0 registers solo speaker voices once through `kling_voice_register`; `kling-4.5-preview` is text/image only). On HappyWan, `wan_img2video` pins first and optional last frames (2 slots, non-speaking), while `wan_reference` uses untimed image guides (`Image 1..50`) alongside reference videos (`Video 1..10`) and native original-language voice samples (`Audio 1..10`). [HappyWan prompt and action guide](../skills/generate-cut-videos/references/prompt-wan.md) · [Kling prompt guide](../skills/generate-cut-videos/references/prompt-kling.md)
 
 ## Character consistency at a glance
 
@@ -190,7 +190,7 @@ references.
   `POST /v1/generations {kind:"video", model, mode:"text2video", input:{text}, parameters:{width, height, fps, generate_audio, duration_seconds|num_frames, seed?, lora?, num_generated_keyframes?, guidance?, num_inference_steps?, negative_prompt?}}`.
   Optional fields are first checked against `/v1/models` `parameters_by_mode`. The plugin's
   bodies for every direct mode pass the gateway's own `VideoGeneration` model and adapter
-  (`docs/loops/038-genai-common-api/gateway-validate.md`).
+  ([validation record](https://github.com/ttalkkaklab/social-flow/blob/7b274f7a8ab181293ea4ac8e270985a04a6fed5b/docs/loops/038-genai-common-api/gateway-validate.md)).
 - **Limits:**
   - Frames: 25–361, `8k+1`. The gateway rounds a duration up to `8k+1` and trims back [12]. The
     `8k+1` rule comes from the model [5].
@@ -1158,7 +1158,7 @@ and `fast` is off for distilled packs [1].
 
 - **Vendor offers, plugin does not expose:**
   - LTX: audio-to-video, `stage2_steps`, CFG/STG scales, LoRAs and `preview`.
-  - H3: the FL2VA, REF2VA-base and HyperFlow Flash packs, first/last-frame keyframes, `chain_windows` and `turbo`.
+  - H3: the FL2VA and HyperFlow Flash packs, first/last-frame keyframes, `chain_windows` and `turbo`.
 - **Mismatches still open:**
   - LTX: the plugin requires a 64 px grid when `pipeline` is omitted, on the belief that the server default is two-stage. The server default is `one_stage` [1].
   - LTX: the plugin accepts prompts up to 32,000 chars, but the server keeps only the last 1,024 tokens [1].
@@ -1609,7 +1609,7 @@ it is unverified. The plugin exposes no audio-to-video route. `minimax_reference
     refuses `adaptive`.
   - `referenceImagePaths`: 1–9, required.
   - `referenceAudioPaths`: 0–3 WAV or MP3 files, default `[]`.
-  - The planner uses it only for shots in which a character speaks. Silent and voiceover shots are
+  - A silent shot sends its pictures without a voice sample. Voiceover shots are
     refused with `reference_speech_route` ([video-routing.ts](../server/src/video-routing.ts)).
 - **Wire request:** `POST /v2/video_generation`
   ```json
@@ -1635,7 +1635,7 @@ it is unverified. The plugin exposes no audio-to-video route. `minimax_reference
   - The planner sends the cast's sheet panels in cast order with the background picture left out.
     The shot's start image goes last.
   - It adds an "Image reference roles:" block that names each picture's role.
-  - The standalone MSR adapter refuses more than two referenced characters (`msr_character_limit`); a GenAI scene references only its speakers
+  - The standalone MSR adapter refuses more than two referenced characters (`msr_character_limit`); a GenAI scene references its speakers first, then visible leads in a free slot on H3, shot-video and staged action calls
     ([video-image-inputs.ts](../server/src/video-image-inputs.ts)).
 - **Voice:** a `reference_audio` clip is tied to a speaker only by prompt text.
   - MiniMax's API example reads "Voice timbre follows reference audio 1" [1].
@@ -1854,7 +1854,7 @@ The vendor offers supplied-speech rendering on other endpoints; the plugin does 
   - `heygen_reference` takes the shared fields plus `ratio` (`adaptive` default, `21:9`, `16:9`, `4:3`, `1:1`, `3:4`, `9:16`).
   - It also takes `referenceImagePaths` (1–9, required) and `referenceAudioPaths` (0–3, default `[]`). Images plus audio may total at most 12 ([heygen-video.ts](../server/src/heygen-video.ts)).
   - Registry: voice lane `reference`. HeyGen documents three numbered audio inputs. Listen for the intended voice in the rendered dialogue. Up to 3 pinned voices per render ([video-registry.ts](../server/src/video-registry.ts)).
-  - Only shots where a character speaks go here. Silent and voiceover shots are refused with `reference_speech_route` ([video-routing.ts](../server/src/video-routing.ts)).
+  - A silent shot sends its pictures without a voice sample. Voiceover shots are refused with `reference_speech_route` ([video-routing.ts](../server/src/video-routing.ts)).
 - **Wire request** — `POST /v3/models/videos`:
   ```json
   {"mode":"reference_to_video","model":"heygen-video-1","prompt":"…","prompt_enhancement":"disabled",
@@ -1971,7 +1971,7 @@ Credentials:
 
 Google lists only Veo 3.1, 3.1 Fast and 3.1 Lite today [13]. There is no newer Veo model. The model
 versions page names `gemini-omni-1.2-flash` as the replacement for Veo 3.1 [12]. Omni is a
-separate model on a separate API (`interactions`), and the plugin does not use it.
+separate model on a separate API (`interactions`); see [Gemini Omni](#gemini-omni).
 
 ### Calling it
 

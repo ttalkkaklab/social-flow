@@ -28,8 +28,7 @@ function retiredVideo(choice) {
 function retiredImage(choice, today = new Date().toISOString().slice(0, 10)) {
   if (!choice || choice.engine !== 'gpt-image' || typeof choice.model !== 'string') return false;
   const contracts = require('./image-catalog.json').gptContracts;
-  const family = Object.keys(contracts).filter(key => choice.model === key || choice.model.startsWith(key + '-'))
-    .sort((a, b) => b.length - a.length)[0];
+  const family = require('./image-catalog.json').gptFamilies[choice.model];
   const shutdown = family && contracts[family].shutdown;
   return Boolean(shutdown) && today >= shutdown;
 }
@@ -167,7 +166,8 @@ function validateModels(models, partial = false, allowRetired = false) {
       if (choice.engine === 'gpt-image') {
         const catalog = require('./image-catalog.json');
         if (!catalog.gptModels.includes(choice.model)) throw new Error('Unsupported image model; consult image_catalog');
-        if (choice.quality !== undefined && !['auto', 'low', 'medium', 'high'].includes(choice.quality)) throw new Error('Invalid image quality');
+        const contract = catalog.gptContracts[catalog.gptFamilies[choice.model]];
+        if (choice.quality !== undefined && !(contract.qualities || ['auto', 'low', 'medium', 'high']).includes(choice.quality)) throw new Error('Invalid image quality');
       } else if (choice.engine !== 'host' && choice.quality !== undefined) {
         throw new Error('Image quality tiers are not supported by the selected adapter');
       }
@@ -183,7 +183,7 @@ function validateModels(models, partial = false, allowRetired = false) {
       if (!keyframes && !extend && !edit && !draftUpgrade && !['text','image','audio','reference'].includes(choice.operation))
         throw new Error('video.operation must be supported by this engine');
     }
-    if (kind === 'music' && retiredMusic(choice) && !retired) throw new Error(`${choice.model} was shut down on 2026-12-15; choose lyria-4, lyria-3.5 or ace`);
+    if (kind === 'music' && retiredMusic(choice) && !retired) throw new Error(`${choice.model} was shut down on 2026-12-15; choose the current Google Lyria model`);
     if (kind === 'music' && choice.engine !== 'mlx') {
       const supported = require('./music-catalog.json').models;
       if (!supported.some(m => m.engine === choice.engine && m.model === choice.model)) throw new Error('Unsupported music selection; consult music_catalog');
@@ -232,7 +232,7 @@ function readSettings(workspace) {
     retired.includes('speech') && 'Speech model is retired. Explicitly update speech to Gemini or ElevenLabs eleven_v4 before new generation.',
     retired.includes('video') && 'Saved video endpoint is retired. Select a current video_catalog model before new generation; Google Cloud Veo requires its own credentials.',
     retired.includes('image') && 'Image model reached its provider shutdown date. Explicitly choose a current image model before new generation.',
-    retired.includes('music') && 'Saved music model (models/lyria-realtime-exp) was shut down on 2026-12-15. Explicitly choose lyria-4, lyria-3.5 or ace before new generation.',
+    retired.includes('music') && 'Saved music model (models/lyria-realtime-exp) was shut down on 2026-12-15. Explicitly choose the current Google Lyria model before new generation.',
     'Saved media and episode snapshots are preserved.'].filter(Boolean).join(' ') };
   const incomplete = ['video', 'image', 'speech'].some(kind => !config.models?.[kind]);
   return { status: incomplete ? 'setup_required' : config.videoType ? 'configured' : 'video_type_required', file, revision: revision(config), config };

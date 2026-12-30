@@ -11,7 +11,6 @@
  */
 
 import { spawnSync } from 'node:child_process';
-import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { z } from 'zod';
 import { requireSunoKey, sunoBaseUrl } from './config.js';
@@ -636,17 +635,3 @@ export async function getCredits(): Promise<SunoCreditsResponse> {
   }
 }
 
-/** Model card — no API call. suno_credits / music_list_options style text. */
-export function modelGuide(): string {
-  return [
-    'sunoapi.org third-party music API, not the official Suno Platform.',
-    'Supported: V6, V6_MINI, V6_WILD. Legacy V4/V5 families are retired.',
-    'Use music_catalog and the saved models.music through music_plan → music_execute.',
-    'Custom mode requires style, lyrics or negativeTags; duration 10–360 seconds.',
-    'Non-custom mode requires style or lyrics; prompt alone is insufficient.',
-    'Two tracks per request; downloaded immediately (provider retention: 14 days).',
-    'Check suno_credits and current account pricing; do not assume historical credit rates.',
-  ].join('\n');
-}
-
-export const SUNO_DUMMY_CALLBACK_URL = DUMMY_CALLBACK_URL;

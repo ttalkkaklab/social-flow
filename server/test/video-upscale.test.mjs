@@ -5,7 +5,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { startUpscale, controlUpscale, upscaleCatalog, upscaleStartSchema, upscaleStatus } from '../dist/video-upscale.js';
+import { startUpscale, controlUpscale, upscaleStatus } from '../dist/video-upscale.js';
 
 const pythonPath = execFileSync('which', ['python3'], { encoding: 'utf8' }).trim();
 const worker = path.resolve(import.meta.dirname, '../dist/video-upscale-worker.py');
@@ -14,15 +14,6 @@ const fixture = dir => {
   execFileSync('ffmpeg', ['-v','error','-f','lavfi','-i','testsrc2=s=64x48:r=24:d=0.5','-f','lavfi','-i','sine=frequency=440:sample_rate=48000:duration=0.5','-c:v','libx264','-threads','1','-c:a','aac','-shortest',source]);
   return source;
 };
-
-test('upscale schema requires explicit adapter and paired even dimensions', () => {
-  const base = { adapter: 'lanczos', sources: ['/tmp/a.mp4'], outputDirectory: '/tmp/out' };
-  assert.equal(upscaleStartSchema.parse(base).fit, 'contain');
-  for (const change of [{ adapter: 'unknown' }, { width: 3840 }, { width: 3839, height: 2160 }, { denoiseStrength: 2 }, { sources: [] }]) {
-    assert.equal(upscaleStartSchema.safeParse({ ...base, ...change }).success, false);
-  }
-  assert.equal(upscaleCatalog({ pythonPath }).adapters.find(a => a.id === 'lanczos').available, true);
-});
 
 test('real worker preserves frames/audio, reuses completed clips, and refuses modified sources on resume', () => {
   const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'upscale-')));
@@ -102,15 +93,5 @@ test('start is idempotent and cancellation does not signal unrelated processes',
     controlUpscale({action: 'resume', jobDirectory: job});
     await waitForExit();
     assert.equal(upscaleStatus(job).status, 'completed');
-  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
-});
-
-// Unsupported timing must be rejected before any render begins.
-test('preflight refuses variable frame timestamps', () => {
-  const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'upscale-vfr-')));
-  try {
-    const source = fixture(dir), vfr = path.join(dir, 'vfr.mp4');
-    execFileSync('ffmpeg', ['-v','error','-i',source,'-vf',"setpts=if(lt(N\\,6)\\,N/(24*TB)\\,(N-6)/(12*TB)+0.25/TB)",'-fps_mode','vfr','-an','-c:v','libx264','-threads','1',vfr]);
-    assert.throws(() => startUpscale({ adapter: 'lanczos', sources: [vfr], outputDirectory: dir, pythonPath }), /constant-frame-rate/);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });

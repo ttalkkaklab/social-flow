@@ -5,10 +5,13 @@
  * images and audio.
  */
 
+import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { z } from 'zod';
+
+export const mediaHash = (file: string) => createHash('sha256').update(fs.readFileSync(file)).digest('hex');
 
 /** Allowed file extensions (per module) */
 export const ALLOWED_EXTENSIONS = {
@@ -45,42 +48,6 @@ export function validateFilePath(
       );
     }
   }
-}
-
-/** Extracts the error message. */
-export function formatError(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
-
-/** Formats a byte count in human-readable units (B/KB/MB). */
-export function formatFileSize(bytes: number): string {
-  if (bytes < 1024) return `${bytes}B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)}KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)}MB`;
-}
-
-/**
- * Saves base64 image data to a file.
- *
- * - Creates the parent directory automatically.
- * - Throws if the extension isn't an image format.
- * - Returns the absolute path and size (bytes) of the saved file.
- */
-export async function saveBase64Image(
-  base64Data: string,
-  filePath: string,
-): Promise<{ filePath: string; size: number }> {
-  validateFilePath(filePath, { allowedExtensions: ALLOWED_EXTENSIONS.image });
-
-  const resolved = path.resolve(filePath);
-  await fs.promises.mkdir(path.dirname(resolved), { recursive: true });
-
-  const buffer = Buffer.from(base64Data, 'base64');
-  // Never replace an earlier asset: an existing file fails the save instead.
-  await fs.promises.writeFile(resolved, buffer, { flag: 'wx' });
-
-  const stats = await fs.promises.stat(resolved);
-  return { filePath: resolved, size: stats.size };
 }
 
 /**

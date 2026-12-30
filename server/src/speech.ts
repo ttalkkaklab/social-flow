@@ -1,12 +1,14 @@
 import { playbackNotes } from './shot-composition.js';
 import { usesGeneratedVoice } from './scene-prompt-profile.js';
+import { HIGGSFIELD_MUSE } from './higgsfield-contract.js';
 import { hasVideoSubjectReferences } from './video-image-inputs.js';
 import { assertSpeechRenderCapacity, selectedVideoTool } from './video-routing.js';
 import { resolveCharacterVoice } from './video-voice.js';
 import { speechVideoCapabilities, VIDEO_ADAPTERS } from './video-registry.js';
 /** Model-independent dialogue addressing, revision tracking and media dependencies. */
 import { createHash, randomUUID } from 'node:crypto';
-import { readFileSync, writeFileSync, renameSync, mkdirSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, rmSync, mkdirSync, existsSync } from 'node:fs';
+import { replaceBoardFile } from './routing-files.js';
 import { basename, dirname, resolve, join, relative } from 'node:path';
 import { z } from 'zod';
 import * as nodeModule from 'node:module';
@@ -17,8 +19,8 @@ const characterSpeechContract = () => nodeModule.createRequire(import.meta.url)(
   verifiedSpeechGeneration(audioPath: string, proof: unknown, voice: unknown, line: unknown, options?: {required: boolean; referenceSha256?: string}): NonNullable<z.infer<typeof speechManageSchema>['generation']>;
   conditioningAudioSha256(videoPath: string): string | undefined;
 };
-import { contract, readBoard, serializeBoard } from './storyboard.js';
-import { actingSchema, compileActing, type SpeechActing } from './speech-acting.js';
+import { contract, readBoard, scenesPath, serializeBoard } from './storyboard.js';
+import { actingSchema, compileActing } from './speech-acting.js';
 import { resolveTtsModel } from './tts-models.js';
 import { ASTRA_VIDEO_MAX_PROMPT_CHARS } from './astra-video-client.js';
 import { nonEnglishOutsideQuotes } from './prompt-language.js';
@@ -66,6 +68,9 @@ export const speechManageSchema = z.object({
 type Line = { id?: string; speaker?: string; tts: string; sub?: string; delivery?: z.infer<typeof delivery>; acting?: z.infer<typeof actingSchema> | null; audio?: { path: string; sha256: string; revision: string; status: string; generation: NonNullable<z.infer<typeof speechManageSchema>['generation']> }; [key: string]: unknown };
 type Character = { voiceReference?: {path: string; sha256: string}; id: string; name?: string; tts?: Record<string, unknown> };
 const hash = (s: string | Buffer) => createHash('sha256').update(s).digest('hex');
+const nativeAllBinding = (binding: Record<string, unknown>) =>
+  ['gemini-omni', 'muse', 'wan', 'kling'].includes(String(binding.provider)) ||
+  binding.provider === 'higgsfield' && binding.model === HIGGSFIELD_MUSE;
 const object = (v: unknown): Record<string, unknown> => v && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, unknown> : {};
 const speechContract = () => nodeModule.createRequire(import.meta.url)('../../skills/_shared/speech-contract.js') as {
   invalidateVoiceoverChange(shot: unknown, before: unknown[]): boolean;
@@ -201,7 +206,7 @@ export function speechVideoPlan(input: Line[] | {narration?: Line[]; [key: strin
   // Keep the original performance revision even when Gemini voices a private thought.
   const physicalSpeech = lines.some(line => line.delivery === 'on_screen' || line.delivery === 'off_screen');
   if (!nativeVoiceover && physicalSpeech && lines.some(line => line.delivery === 'voiceover') && (capabilities.nativeSpeech || onScreen && capabilities.audioConditioning))
-    throw new Error('msr_speech_route: split physical dialogue and inner thoughts into separate shots; thoughts use image2video with timed TTS');
+    throw new Error('msr_speech_route: split physical dialogue and inner thoughts into separate shots, and perform the thought on a route with a native soundtrack');
   const mode = capabilities.nativeSpeech && (physicalSpeech || nativeVoiceover && lines.length) ? 'native' : !onScreen ? 'voiceover' : capabilities.audioConditioning ? 'audio_conditioned' : null;
   if (!mode) throw new Error('Selected adapter cannot synchronize on-screen dialogue. Select a capable adapter; do not silently change the scene to silent acting');
   const notes = sceneShotNotes(scene);
@@ -229,12 +234,11 @@ export function speechVideoPlan(input: Line[] | {narration?: Line[]; [key: strin
 
 export function manageSpeech(args: z.infer<typeof speechManageSchema>, options: {registeredNativeAttachment?:boolean} = {}) {
   args = speechManageSchema.parse(args);
-  const { file, win, header } = readBoard(args.path);
+  const before = readFileSync(scenesPath(args.path), 'utf8');
+  const { file, win, header, sha256: revision } = readBoard(args.path, before);
   const bound=nodeModule.createRequire(import.meta.url)('../../skills/_shared/flow-voice.js').boundBoard(file);
   if(bound && (args.action==='attach_audio' || args.action==='plan_audio'))
     throw new Error('flow_native_audio_required: use the video soundtrack');
-  const before = readFileSync(file, 'utf8');
-  const revision = hash(before);
   const mutates = ['prepare', 'update', 'attach_audio', 'attach_video', 'retime'].includes(args.action);
   if (mutates && args.expectedRevision !== revision) throw new Error('Read speech first and supply its current expectedRevision; the storyboard may have changed');
   function checkSpeakers(targets: typeof win.SCENES) {
@@ -309,7 +313,7 @@ export function manageSpeech(args: z.infer<typeof speechManageSchema>, options: 
       if (speechRevision(line, character(line.speaker)) !== prior) {
         const video = object(object(scene.visual).video);
         const binding = object(video.speechBinding);
-        const nativeAllTake = binding.mode === 'native' && ['gemini-omni', 'muse', 'wan', 'kling'].includes(String(binding.provider));
+        const nativeAllTake = binding.mode === 'native' && nativeAllBinding(binding);
         const changedRoute = !nativeAllTake && speechContract().invalidateVoiceoverChange(scene, priorLines);
         invalidated = { audio: oldAudio || null, video: nativeAllTake || changedRoute || Object.keys(video).length && (line.delivery === 'on_screen' || oldDelivery === 'on_screen' || Object.hasOwn(args.patch, 'acting')) || ['audio_conditioned','post_lipsync'].includes(String(binding.mode)) ? video : null, edit: true };
         delete line.audio;
@@ -609,10 +613,9 @@ export function manageSpeech(args: z.infer<typeof speechManageSchema>, options: 
     const backup = join(work, revision + '.js');
     if (!existsSync(backup)) writeFileSync(backup, before);
     const nextSource = serializeBoard(win, header);
-    // Refuse to overwrite edits made since the read, even in the same invocation.
-    if (hash(readFileSync(file)) !== revision) throw new Error('Storyboard changed during speech edit');
     const tmp = file + '.' + randomUUID() + '.tmp';
-    writeFileSync(tmp, nextSource); renameSync(tmp, file);
+    try { writeFileSync(tmp, nextSource); replaceBoardFile(dirname(file), tmp, file, {[file]: revision}); }
+    finally { rmSync(tmp, { force: true }); }
     refreshVideoReview(dirname(dirname(file)));
   }
   const audioPlans = args.action === 'plan_audio' ? selected.map(({scene,line}) => {
@@ -624,5 +627,5 @@ export function manageSpeech(args: z.infer<typeof speechManageSchema>, options: 
     return {shotId: scene.id, lineId: line.id, ...result, generation, arguments: generation,
       ttsPlan: {generator: result.generator, generation: result.generation, speechContext}};
   }) : undefined;
-  return { revision: hash(readFileSync(file)), changed, invalidated, plan, timing, ...(soundtrack ? {soundtrack} : {}), ...(clearedTrim ? {clearedTrim} : {}), ...(voiceWarnings.length ? {voiceWarnings} : {}), ...(audioPlans ? {audioPlans} : {}), lines: selected.map(({ scene, index, line }) => ({ shot: index + 1, shotId: scene.id, ...line, characterName: character(line.speaker)?.name, voice: character(line.speaker)?.tts, generationPlan: inspectionAudioPlan(line,character(line.speaker),{boardDir: dirname(file), board: win}), audioProvenanceStatus:(line.delivery !== 'voiceover' || ['gemini-omni', 'muse', 'wan', 'kling'].includes(String(object(object(object(scene.visual).video).speechBinding).provider))) && object(object(scene.visual).video).speechStatus !== 'stale' && object(object(object(scene.visual).video).speechBinding).mode==='native'?'native_speech':audioProvenanceStatus(line,character(line.speaker)), speechRevision: speechRevision(line, character(line.speaker)), audioCurrent: currentAudio(line,character(line.speaker)) })) };
+  return { revision: hash(readFileSync(file)), changed, invalidated, plan, timing, ...(soundtrack ? {soundtrack} : {}), ...(clearedTrim ? {clearedTrim} : {}), ...(voiceWarnings.length ? {voiceWarnings} : {}), ...(audioPlans ? {audioPlans} : {}), lines: selected.map(({ scene, index, line }) => ({ shot: index + 1, shotId: scene.id, ...line, characterName: character(line.speaker)?.name, voice: character(line.speaker)?.tts, generationPlan: inspectionAudioPlan(line,character(line.speaker),{boardDir: dirname(file), board: win}), audioProvenanceStatus:(line.delivery !== 'voiceover' || nativeAllBinding(object(object(object(scene.visual).video).speechBinding))) && object(object(scene.visual).video).speechStatus !== 'stale' && object(object(object(scene.visual).video).speechBinding).mode==='native'?'native_speech':audioProvenanceStatus(line,character(line.speaker)), speechRevision: speechRevision(line, character(line.speaker)), audioCurrent: currentAudio(line,character(line.speaker)) })) };
 }

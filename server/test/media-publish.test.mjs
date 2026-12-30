@@ -4,7 +4,7 @@ import * as http from 'node:http';
 import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { serveLocally, publishViaUpload, publishViaTunnel } from '../dist/media-publish.js';
+import { serveLocally, publishViaUpload } from '../dist/media-publish.js';
 
 const tmp = mkdtempSync(join(tmpdir(), 'sf-publish-'));
 const clip = join(tmp, 'previz.mp4');

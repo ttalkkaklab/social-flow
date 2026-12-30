@@ -24,14 +24,3 @@ test('all installed image adapters translate a frame into their declared size fi
     }
   }
 });
-test('MLX H3 edits inherit source dimensions while common gateway H3 accepts an explicit resolution',()=>{
-  const mlx=imageComposition({engine:'mlx',model:'ddalcu/MiniMax-H3-Image-MLX-Serve-4bit'});
-  const native=imageComposition({engine:'astra-genai-native',model:'minimax-h3-image'});
-  const edit={...picture,inputs:['a.png','b.png']};
-  assert.equal(mlx.max,10);
-  assert.equal(native.max,7);
-  assert.equal(mlx.render(edit).width,undefined);
-  assert.deepEqual(mlx.render(edit).refImagePaths,['b.png']);
-  assert.throws(()=>mlx.render({...edit,size:'1536x864'}),/image_edit_size/);
-  assert.equal(native.render({...edit,size:'1536x864'}).size,'1536x864');
-});

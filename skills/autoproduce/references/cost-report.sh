@@ -9,7 +9,7 @@
 #   e.g. image.gpt-image-2.high	1	storyboard: cover background scene-1
 #       image.local	3	storyboard: points backgrounds scene-2~4
 #       seedance.2-0.1080p	4	produce: b-roll a1
-#       tts.local	0.412	produce: narration, 412 chars
+#       tts.voxcpm2-local	0.412	produce: narration, 412 chars
 #       music.lyria-clip	1	produce: BGM 30s
 #
 # **The quantity is whatever prices.tsv's unit column says** — an amount in that

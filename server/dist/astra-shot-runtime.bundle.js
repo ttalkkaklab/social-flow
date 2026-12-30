@@ -50,7 +50,7 @@ var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__ge
 // node_modules/graceful-fs/polyfills.js
 var require_polyfills = __commonJS({
   "node_modules/graceful-fs/polyfills.js"(exports, module) {
-    var constants2 = __require("constants");
+    var constants3 = __require("constants");
     var origCwd = process.cwd;
     var cwd = null;
     var platform = process.env.GRACEFUL_FS_PLATFORM || process.platform;
@@ -73,54 +73,54 @@ var require_polyfills = __commonJS({
     }
     var chdir;
     module.exports = patch;
-    function patch(fs8) {
-      if (constants2.hasOwnProperty("O_SYMLINK") && process.version.match(/^v0\.6\.[0-2]|^v0\.5\./)) {
-        patchLchmod(fs8);
+    function patch(fs9) {
+      if (constants3.hasOwnProperty("O_SYMLINK") && process.version.match(/^v0\.6\.[0-2]|^v0\.5\./)) {
+        patchLchmod(fs9);
       }
-      if (!fs8.lutimes) {
-        patchLutimes(fs8);
+      if (!fs9.lutimes) {
+        patchLutimes(fs9);
       }
-      fs8.chown = chownFix(fs8.chown);
-      fs8.fchown = chownFix(fs8.fchown);
-      fs8.lchown = chownFix(fs8.lchown);
-      fs8.chmod = chmodFix(fs8.chmod);
-      fs8.fchmod = chmodFix(fs8.fchmod);
-      fs8.lchmod = chmodFix(fs8.lchmod);
-      fs8.chownSync = chownFixSync(fs8.chownSync);
-      fs8.fchownSync = chownFixSync(fs8.fchownSync);
-      fs8.lchownSync = chownFixSync(fs8.lchownSync);
-      fs8.chmodSync = chmodFixSync(fs8.chmodSync);
-      fs8.fchmodSync = chmodFixSync(fs8.fchmodSync);
-      fs8.lchmodSync = chmodFixSync(fs8.lchmodSync);
-      fs8.stat = statFix(fs8.stat);
-      fs8.fstat = statFix(fs8.fstat);
-      fs8.lstat = statFix(fs8.lstat);
-      fs8.statSync = statFixSync(fs8.statSync);
-      fs8.fstatSync = statFixSync(fs8.fstatSync);
-      fs8.lstatSync = statFixSync(fs8.lstatSync);
-      if (fs8.chmod && !fs8.lchmod) {
-        fs8.lchmod = function(path13, mode, cb) {
+      fs9.chown = chownFix(fs9.chown);
+      fs9.fchown = chownFix(fs9.fchown);
+      fs9.lchown = chownFix(fs9.lchown);
+      fs9.chmod = chmodFix(fs9.chmod);
+      fs9.fchmod = chmodFix(fs9.fchmod);
+      fs9.lchmod = chmodFix(fs9.lchmod);
+      fs9.chownSync = chownFixSync(fs9.chownSync);
+      fs9.fchownSync = chownFixSync(fs9.fchownSync);
+      fs9.lchownSync = chownFixSync(fs9.lchownSync);
+      fs9.chmodSync = chmodFixSync(fs9.chmodSync);
+      fs9.fchmodSync = chmodFixSync(fs9.fchmodSync);
+      fs9.lchmodSync = chmodFixSync(fs9.lchmodSync);
+      fs9.stat = statFix(fs9.stat);
+      fs9.fstat = statFix(fs9.fstat);
+      fs9.lstat = statFix(fs9.lstat);
+      fs9.statSync = statFixSync(fs9.statSync);
+      fs9.fstatSync = statFixSync(fs9.fstatSync);
+      fs9.lstatSync = statFixSync(fs9.lstatSync);
+      if (fs9.chmod && !fs9.lchmod) {
+        fs9.lchmod = function(path14, mode, cb) {
           if (cb) process.nextTick(cb);
         };
-        fs8.lchmodSync = function() {
+        fs9.lchmodSync = function() {
         };
       }
-      if (fs8.chown && !fs8.lchown) {
-        fs8.lchown = function(path13, uid, gid, cb) {
+      if (fs9.chown && !fs9.lchown) {
+        fs9.lchown = function(path14, uid, gid, cb) {
           if (cb) process.nextTick(cb);
         };
-        fs8.lchownSync = function() {
+        fs9.lchownSync = function() {
         };
       }
       if (platform === "win32") {
-        fs8.rename = typeof fs8.rename !== "function" ? fs8.rename : (function(fs$rename) {
+        fs9.rename = typeof fs9.rename !== "function" ? fs9.rename : (function(fs$rename) {
           function rename(from, to, cb) {
             var start = Date.now();
             var backoff = 0;
             fs$rename(from, to, function CB(er) {
               if (er && (er.code === "EACCES" || er.code === "EPERM" || er.code === "EBUSY") && Date.now() - start < 6e4) {
                 setTimeout(function() {
-                  fs8.stat(to, function(stater, st) {
+                  fs9.stat(to, function(stater, st) {
                     if (stater && stater.code === "ENOENT")
                       fs$rename(from, to, CB);
                     else
@@ -136,9 +136,9 @@ var require_polyfills = __commonJS({
           }
           if (Object.setPrototypeOf) Object.setPrototypeOf(rename, fs$rename);
           return rename;
-        })(fs8.rename);
+        })(fs9.rename);
       }
-      fs8.read = typeof fs8.read !== "function" ? fs8.read : (function(fs$read) {
+      fs9.read = typeof fs9.read !== "function" ? fs9.read : (function(fs$read) {
         function read(fd, buffer, offset, length, position, callback_) {
           var callback;
           if (callback_ && typeof callback_ === "function") {
@@ -146,22 +146,22 @@ var require_polyfills = __commonJS({
             callback = function(er, _, __) {
               if (er && er.code === "EAGAIN" && eagCounter < 10) {
                 eagCounter++;
-                return fs$read.call(fs8, fd, buffer, offset, length, position, callback);
+                return fs$read.call(fs9, fd, buffer, offset, length, position, callback);
               }
               callback_.apply(this, arguments);
             };
           }
-          return fs$read.call(fs8, fd, buffer, offset, length, position, callback);
+          return fs$read.call(fs9, fd, buffer, offset, length, position, callback);
         }
         if (Object.setPrototypeOf) Object.setPrototypeOf(read, fs$read);
         return read;
-      })(fs8.read);
-      fs8.readSync = typeof fs8.readSync !== "function" ? fs8.readSync : /* @__PURE__ */ (function(fs$readSync) {
+      })(fs9.read);
+      fs9.readSync = typeof fs9.readSync !== "function" ? fs9.readSync : /* @__PURE__ */ (function(fs$readSync) {
         return function(fd, buffer, offset, length, position) {
           var eagCounter = 0;
           while (true) {
             try {
-              return fs$readSync.call(fs8, fd, buffer, offset, length, position);
+              return fs$readSync.call(fs9, fd, buffer, offset, length, position);
             } catch (er) {
               if (er.code === "EAGAIN" && eagCounter < 10) {
                 eagCounter++;
@@ -171,92 +171,92 @@ var require_polyfills = __commonJS({
             }
           }
         };
-      })(fs8.readSync);
-      function patchLchmod(fs9) {
-        fs9.lchmod = function(path13, mode, callback) {
-          fs9.open(
-            path13,
-            constants2.O_WRONLY | constants2.O_SYMLINK,
+      })(fs9.readSync);
+      function patchLchmod(fs10) {
+        fs10.lchmod = function(path14, mode, callback) {
+          fs10.open(
+            path14,
+            constants3.O_WRONLY | constants3.O_SYMLINK,
             mode,
             function(err, fd) {
               if (err) {
                 if (callback) callback(err);
                 return;
               }
-              fs9.fchmod(fd, mode, function(err2) {
-                fs9.close(fd, function(err22) {
+              fs10.fchmod(fd, mode, function(err2) {
+                fs10.close(fd, function(err22) {
                   if (callback) callback(err2 || err22);
                 });
               });
             }
           );
         };
-        fs9.lchmodSync = function(path13, mode) {
-          var fd = fs9.openSync(path13, constants2.O_WRONLY | constants2.O_SYMLINK, mode);
+        fs10.lchmodSync = function(path14, mode) {
+          var fd = fs10.openSync(path14, constants3.O_WRONLY | constants3.O_SYMLINK, mode);
           var threw = true;
           var ret;
           try {
-            ret = fs9.fchmodSync(fd, mode);
+            ret = fs10.fchmodSync(fd, mode);
             threw = false;
           } finally {
             if (threw) {
               try {
-                fs9.closeSync(fd);
+                fs10.closeSync(fd);
               } catch (er) {
               }
             } else {
-              fs9.closeSync(fd);
+              fs10.closeSync(fd);
             }
           }
           return ret;
         };
       }
-      function patchLutimes(fs9) {
-        if (constants2.hasOwnProperty("O_SYMLINK") && fs9.futimes) {
-          fs9.lutimes = function(path13, at, mt, cb) {
-            fs9.open(path13, constants2.O_SYMLINK, function(er, fd) {
+      function patchLutimes(fs10) {
+        if (constants3.hasOwnProperty("O_SYMLINK") && fs10.futimes) {
+          fs10.lutimes = function(path14, at, mt, cb) {
+            fs10.open(path14, constants3.O_SYMLINK, function(er, fd) {
               if (er) {
                 if (cb) cb(er);
                 return;
               }
-              fs9.futimes(fd, at, mt, function(er2) {
-                fs9.close(fd, function(er22) {
+              fs10.futimes(fd, at, mt, function(er2) {
+                fs10.close(fd, function(er22) {
                   if (cb) cb(er2 || er22);
                 });
               });
             });
           };
-          fs9.lutimesSync = function(path13, at, mt) {
-            var fd = fs9.openSync(path13, constants2.O_SYMLINK);
+          fs10.lutimesSync = function(path14, at, mt) {
+            var fd = fs10.openSync(path14, constants3.O_SYMLINK);
             var ret;
             var threw = true;
             try {
-              ret = fs9.futimesSync(fd, at, mt);
+              ret = fs10.futimesSync(fd, at, mt);
               threw = false;
             } finally {
               if (threw) {
                 try {
-                  fs9.closeSync(fd);
+                  fs10.closeSync(fd);
                 } catch (er) {
                 }
               } else {
-                fs9.closeSync(fd);
+                fs10.closeSync(fd);
               }
             }
             return ret;
           };
-        } else if (fs9.futimes) {
-          fs9.lutimes = function(_a, _b, _c, cb) {
+        } else if (fs10.futimes) {
+          fs10.lutimes = function(_a, _b, _c, cb) {
             if (cb) process.nextTick(cb);
           };
-          fs9.lutimesSync = function() {
+          fs10.lutimesSync = function() {
           };
         }
       }
       function chmodFix(orig) {
         if (!orig) return orig;
         return function(target, mode, cb) {
-          return orig.call(fs8, target, mode, function(er) {
+          return orig.call(fs9, target, mode, function(er) {
             if (chownErOk(er)) er = null;
             if (cb) cb.apply(this, arguments);
           });
@@ -266,7 +266,7 @@ var require_polyfills = __commonJS({
         if (!orig) return orig;
         return function(target, mode) {
           try {
-            return orig.call(fs8, target, mode);
+            return orig.call(fs9, target, mode);
           } catch (er) {
             if (!chownErOk(er)) throw er;
           }
@@ -275,7 +275,7 @@ var require_polyfills = __commonJS({
       function chownFix(orig) {
         if (!orig) return orig;
         return function(target, uid, gid, cb) {
-          return orig.call(fs8, target, uid, gid, function(er) {
+          return orig.call(fs9, target, uid, gid, function(er) {
             if (chownErOk(er)) er = null;
             if (cb) cb.apply(this, arguments);
           });
@@ -285,7 +285,7 @@ var require_polyfills = __commonJS({
         if (!orig) return orig;
         return function(target, uid, gid) {
           try {
-            return orig.call(fs8, target, uid, gid);
+            return orig.call(fs9, target, uid, gid);
           } catch (er) {
             if (!chownErOk(er)) throw er;
           }
@@ -305,13 +305,13 @@ var require_polyfills = __commonJS({
             }
             if (cb) cb.apply(this, arguments);
           }
-          return options ? orig.call(fs8, target, options, callback) : orig.call(fs8, target, callback);
+          return options ? orig.call(fs9, target, options, callback) : orig.call(fs9, target, callback);
         };
       }
       function statFixSync(orig) {
         if (!orig) return orig;
         return function(target, options) {
-          var stats = options ? orig.call(fs8, target, options) : orig.call(fs8, target);
+          var stats = options ? orig.call(fs9, target, options) : orig.call(fs9, target);
           if (stats) {
             if (stats.uid < 0) stats.uid += 4294967296;
             if (stats.gid < 0) stats.gid += 4294967296;
@@ -340,16 +340,16 @@ var require_legacy_streams = __commonJS({
   "node_modules/graceful-fs/legacy-streams.js"(exports, module) {
     var Stream3 = __require("stream").Stream;
     module.exports = legacy;
-    function legacy(fs8) {
+    function legacy(fs9) {
       return {
         ReadStream,
         WriteStream
       };
-      function ReadStream(path13, options) {
-        if (!(this instanceof ReadStream)) return new ReadStream(path13, options);
+      function ReadStream(path14, options) {
+        if (!(this instanceof ReadStream)) return new ReadStream(path14, options);
         Stream3.call(this);
         var self2 = this;
-        this.path = path13;
+        this.path = path14;
         this.fd = null;
         this.readable = true;
         this.paused = false;
@@ -383,7 +383,7 @@ var require_legacy_streams = __commonJS({
           });
           return;
         }
-        fs8.open(this.path, this.flags, this.mode, function(err, fd) {
+        fs9.open(this.path, this.flags, this.mode, function(err, fd) {
           if (err) {
             self2.emit("error", err);
             self2.readable = false;
@@ -394,10 +394,10 @@ var require_legacy_streams = __commonJS({
           self2._read();
         });
       }
-      function WriteStream(path13, options) {
-        if (!(this instanceof WriteStream)) return new WriteStream(path13, options);
+      function WriteStream(path14, options) {
+        if (!(this instanceof WriteStream)) return new WriteStream(path14, options);
         Stream3.call(this);
-        this.path = path13;
+        this.path = path14;
         this.fd = null;
         this.writable = true;
         this.flags = "w";
@@ -422,7 +422,7 @@ var require_legacy_streams = __commonJS({
         this.busy = false;
         this._queue = [];
         if (this.fd === null) {
-          this._open = fs8.open;
+          this._open = fs9.open;
           this._queue.push([this._open, this.path, this.flags, this.mode, void 0]);
           this.flush();
         }
@@ -457,7 +457,7 @@ var require_clone = __commonJS({
 // node_modules/graceful-fs/graceful-fs.js
 var require_graceful_fs = __commonJS({
   "node_modules/graceful-fs/graceful-fs.js"(exports, module) {
-    var fs8 = __require("fs");
+    var fs9 = __require("fs");
     var polyfills = require_polyfills();
     var legacy = require_legacy_streams();
     var clone2 = require_clone();
@@ -489,12 +489,12 @@ var require_graceful_fs = __commonJS({
         m2 = "GFS4: " + m2.split(/\n/).join("\nGFS4: ");
         console.error(m2);
       };
-    if (!fs8[gracefulQueue]) {
+    if (!fs9[gracefulQueue]) {
       queue = global[gracefulQueue] || [];
-      publishQueue(fs8, queue);
-      fs8.close = (function(fs$close) {
+      publishQueue(fs9, queue);
+      fs9.close = (function(fs$close) {
         function close(fd, cb) {
-          return fs$close.call(fs8, fd, function(err) {
+          return fs$close.call(fs9, fd, function(err) {
             if (!err) {
               resetQueue();
             }
@@ -506,48 +506,48 @@ var require_graceful_fs = __commonJS({
           value: fs$close
         });
         return close;
-      })(fs8.close);
-      fs8.closeSync = (function(fs$closeSync) {
-        function closeSync3(fd) {
-          fs$closeSync.apply(fs8, arguments);
+      })(fs9.close);
+      fs9.closeSync = (function(fs$closeSync) {
+        function closeSync5(fd) {
+          fs$closeSync.apply(fs9, arguments);
           resetQueue();
         }
-        Object.defineProperty(closeSync3, previousSymbol, {
+        Object.defineProperty(closeSync5, previousSymbol, {
           value: fs$closeSync
         });
-        return closeSync3;
-      })(fs8.closeSync);
+        return closeSync5;
+      })(fs9.closeSync);
       if (/\bgfs4\b/i.test(process.env.NODE_DEBUG || "")) {
         process.on("exit", function() {
-          debug(fs8[gracefulQueue]);
-          __require("assert").equal(fs8[gracefulQueue].length, 0);
+          debug(fs9[gracefulQueue]);
+          __require("assert").equal(fs9[gracefulQueue].length, 0);
         });
       }
     }
     var queue;
     if (!global[gracefulQueue]) {
-      publishQueue(global, fs8[gracefulQueue]);
+      publishQueue(global, fs9[gracefulQueue]);
     }
-    module.exports = patch(clone2(fs8));
-    if (process.env.TEST_GRACEFUL_FS_GLOBAL_PATCH && !fs8.__patched) {
-      module.exports = patch(fs8);
-      fs8.__patched = true;
+    module.exports = patch(clone2(fs9));
+    if (process.env.TEST_GRACEFUL_FS_GLOBAL_PATCH && !fs9.__patched) {
+      module.exports = patch(fs9);
+      fs9.__patched = true;
     }
-    function patch(fs9) {
-      polyfills(fs9);
-      fs9.gracefulify = patch;
-      fs9.createReadStream = createReadStream2;
-      fs9.createWriteStream = createWriteStream;
-      var fs$readFile = fs9.readFile;
-      fs9.readFile = readFile;
-      function readFile(path13, options, cb) {
+    function patch(fs10) {
+      polyfills(fs10);
+      fs10.gracefulify = patch;
+      fs10.createReadStream = createReadStream2;
+      fs10.createWriteStream = createWriteStream;
+      var fs$readFile = fs10.readFile;
+      fs10.readFile = readFile;
+      function readFile(path14, options, cb) {
         if (typeof options === "function")
           cb = options, options = null;
-        return go$readFile(path13, options, cb);
-        function go$readFile(path14, options2, cb2, startTime) {
-          return fs$readFile(path14, options2, function(err) {
+        return go$readFile(path14, options, cb);
+        function go$readFile(path15, options2, cb2, startTime) {
+          return fs$readFile(path15, options2, function(err) {
             if (err && (err.code === "EMFILE" || err.code === "ENFILE"))
-              enqueue([go$readFile, [path14, options2, cb2], err, startTime || Date.now(), Date.now()]);
+              enqueue([go$readFile, [path15, options2, cb2], err, startTime || Date.now(), Date.now()]);
             else {
               if (typeof cb2 === "function")
                 cb2.apply(this, arguments);
@@ -555,16 +555,16 @@ var require_graceful_fs = __commonJS({
           });
         }
       }
-      var fs$writeFile = fs9.writeFile;
-      fs9.writeFile = writeFile;
-      function writeFile(path13, data, options, cb) {
+      var fs$writeFile = fs10.writeFile;
+      fs10.writeFile = writeFile;
+      function writeFile(path14, data, options, cb) {
         if (typeof options === "function")
           cb = options, options = null;
-        return go$writeFile(path13, data, options, cb);
-        function go$writeFile(path14, data2, options2, cb2, startTime) {
-          return fs$writeFile(path14, data2, options2, function(err) {
+        return go$writeFile(path14, data, options, cb);
+        function go$writeFile(path15, data2, options2, cb2, startTime) {
+          return fs$writeFile(path15, data2, options2, function(err) {
             if (err && (err.code === "EMFILE" || err.code === "ENFILE"))
-              enqueue([go$writeFile, [path14, data2, options2, cb2], err, startTime || Date.now(), Date.now()]);
+              enqueue([go$writeFile, [path15, data2, options2, cb2], err, startTime || Date.now(), Date.now()]);
             else {
               if (typeof cb2 === "function")
                 cb2.apply(this, arguments);
@@ -572,17 +572,17 @@ var require_graceful_fs = __commonJS({
           });
         }
       }
-      var fs$appendFile = fs9.appendFile;
+      var fs$appendFile = fs10.appendFile;
       if (fs$appendFile)
-        fs9.appendFile = appendFile;
-      function appendFile(path13, data, options, cb) {
+        fs10.appendFile = appendFile;
+      function appendFile(path14, data, options, cb) {
         if (typeof options === "function")
           cb = options, options = null;
-        return go$appendFile(path13, data, options, cb);
-        function go$appendFile(path14, data2, options2, cb2, startTime) {
-          return fs$appendFile(path14, data2, options2, function(err) {
+        return go$appendFile(path14, data, options, cb);
+        function go$appendFile(path15, data2, options2, cb2, startTime) {
+          return fs$appendFile(path15, data2, options2, function(err) {
             if (err && (err.code === "EMFILE" || err.code === "ENFILE"))
-              enqueue([go$appendFile, [path14, data2, options2, cb2], err, startTime || Date.now(), Date.now()]);
+              enqueue([go$appendFile, [path15, data2, options2, cb2], err, startTime || Date.now(), Date.now()]);
             else {
               if (typeof cb2 === "function")
                 cb2.apply(this, arguments);
@@ -590,9 +590,9 @@ var require_graceful_fs = __commonJS({
           });
         }
       }
-      var fs$copyFile = fs9.copyFile;
+      var fs$copyFile = fs10.copyFile;
       if (fs$copyFile)
-        fs9.copyFile = copyFile;
+        fs10.copyFile = copyFile;
       function copyFile(src, dest, flags, cb) {
         if (typeof flags === "function") {
           cb = flags;
@@ -610,34 +610,34 @@ var require_graceful_fs = __commonJS({
           });
         }
       }
-      var fs$readdir = fs9.readdir;
-      fs9.readdir = readdir;
+      var fs$readdir = fs10.readdir;
+      fs10.readdir = readdir;
       var noReaddirOptionVersions = /^v[0-5]\./;
-      function readdir(path13, options, cb) {
+      function readdir(path14, options, cb) {
         if (typeof options === "function")
           cb = options, options = null;
-        var go$readdir = noReaddirOptionVersions.test(process.version) ? function go$readdir2(path14, options2, cb2, startTime) {
-          return fs$readdir(path14, fs$readdirCallback(
-            path14,
+        var go$readdir = noReaddirOptionVersions.test(process.version) ? function go$readdir2(path15, options2, cb2, startTime) {
+          return fs$readdir(path15, fs$readdirCallback(
+            path15,
             options2,
             cb2,
             startTime
           ));
-        } : function go$readdir2(path14, options2, cb2, startTime) {
-          return fs$readdir(path14, options2, fs$readdirCallback(
-            path14,
+        } : function go$readdir2(path15, options2, cb2, startTime) {
+          return fs$readdir(path15, options2, fs$readdirCallback(
+            path15,
             options2,
             cb2,
             startTime
           ));
         };
-        return go$readdir(path13, options, cb);
-        function fs$readdirCallback(path14, options2, cb2, startTime) {
+        return go$readdir(path14, options, cb);
+        function fs$readdirCallback(path15, options2, cb2, startTime) {
           return function(err, files) {
             if (err && (err.code === "EMFILE" || err.code === "ENFILE"))
               enqueue([
                 go$readdir,
-                [path14, options2, cb2],
+                [path15, options2, cb2],
                 err,
                 startTime || Date.now(),
                 Date.now()
@@ -652,21 +652,21 @@ var require_graceful_fs = __commonJS({
         }
       }
       if (process.version.substr(0, 4) === "v0.8") {
-        var legStreams = legacy(fs9);
+        var legStreams = legacy(fs10);
         ReadStream = legStreams.ReadStream;
         WriteStream = legStreams.WriteStream;
       }
-      var fs$ReadStream = fs9.ReadStream;
+      var fs$ReadStream = fs10.ReadStream;
       if (fs$ReadStream) {
         ReadStream.prototype = Object.create(fs$ReadStream.prototype);
         ReadStream.prototype.open = ReadStream$open;
       }
-      var fs$WriteStream = fs9.WriteStream;
+      var fs$WriteStream = fs10.WriteStream;
       if (fs$WriteStream) {
         WriteStream.prototype = Object.create(fs$WriteStream.prototype);
         WriteStream.prototype.open = WriteStream$open;
       }
-      Object.defineProperty(fs9, "ReadStream", {
+      Object.defineProperty(fs10, "ReadStream", {
         get: function() {
           return ReadStream;
         },
@@ -676,7 +676,7 @@ var require_graceful_fs = __commonJS({
         enumerable: true,
         configurable: true
       });
-      Object.defineProperty(fs9, "WriteStream", {
+      Object.defineProperty(fs10, "WriteStream", {
         get: function() {
           return WriteStream;
         },
@@ -687,7 +687,7 @@ var require_graceful_fs = __commonJS({
         configurable: true
       });
       var FileReadStream = ReadStream;
-      Object.defineProperty(fs9, "FileReadStream", {
+      Object.defineProperty(fs10, "FileReadStream", {
         get: function() {
           return FileReadStream;
         },
@@ -698,7 +698,7 @@ var require_graceful_fs = __commonJS({
         configurable: true
       });
       var FileWriteStream = WriteStream;
-      Object.defineProperty(fs9, "FileWriteStream", {
+      Object.defineProperty(fs10, "FileWriteStream", {
         get: function() {
           return FileWriteStream;
         },
@@ -708,7 +708,7 @@ var require_graceful_fs = __commonJS({
         enumerable: true,
         configurable: true
       });
-      function ReadStream(path13, options) {
+      function ReadStream(path14, options) {
         if (this instanceof ReadStream)
           return fs$ReadStream.apply(this, arguments), this;
         else
@@ -728,7 +728,7 @@ var require_graceful_fs = __commonJS({
           }
         });
       }
-      function WriteStream(path13, options) {
+      function WriteStream(path14, options) {
         if (this instanceof WriteStream)
           return fs$WriteStream.apply(this, arguments), this;
         else
@@ -746,22 +746,22 @@ var require_graceful_fs = __commonJS({
           }
         });
       }
-      function createReadStream2(path13, options) {
-        return new fs9.ReadStream(path13, options);
+      function createReadStream2(path14, options) {
+        return new fs10.ReadStream(path14, options);
       }
-      function createWriteStream(path13, options) {
-        return new fs9.WriteStream(path13, options);
+      function createWriteStream(path14, options) {
+        return new fs10.WriteStream(path14, options);
       }
-      var fs$open = fs9.open;
-      fs9.open = open;
-      function open(path13, flags, mode, cb) {
+      var fs$open = fs10.open;
+      fs10.open = open;
+      function open(path14, flags, mode, cb) {
         if (typeof mode === "function")
           cb = mode, mode = null;
-        return go$open(path13, flags, mode, cb);
-        function go$open(path14, flags2, mode2, cb2, startTime) {
-          return fs$open(path14, flags2, mode2, function(err, fd) {
+        return go$open(path14, flags, mode, cb);
+        function go$open(path15, flags2, mode2, cb2, startTime) {
+          return fs$open(path15, flags2, mode2, function(err, fd) {
             if (err && (err.code === "EMFILE" || err.code === "ENFILE"))
-              enqueue([go$open, [path14, flags2, mode2, cb2], err, startTime || Date.now(), Date.now()]);
+              enqueue([go$open, [path15, flags2, mode2, cb2], err, startTime || Date.now(), Date.now()]);
             else {
               if (typeof cb2 === "function")
                 cb2.apply(this, arguments);
@@ -769,20 +769,20 @@ var require_graceful_fs = __commonJS({
           });
         }
       }
-      return fs9;
+      return fs10;
     }
     function enqueue(elem) {
       debug("ENQUEUE", elem[0].name, elem[1]);
-      fs8[gracefulQueue].push(elem);
+      fs9[gracefulQueue].push(elem);
       retry();
     }
     var retryTimer;
     function resetQueue() {
       var now = Date.now();
-      for (var i2 = 0; i2 < fs8[gracefulQueue].length; ++i2) {
-        if (fs8[gracefulQueue][i2].length > 2) {
-          fs8[gracefulQueue][i2][3] = now;
-          fs8[gracefulQueue][i2][4] = now;
+      for (var i2 = 0; i2 < fs9[gracefulQueue].length; ++i2) {
+        if (fs9[gracefulQueue][i2].length > 2) {
+          fs9[gracefulQueue][i2][3] = now;
+          fs9[gracefulQueue][i2][4] = now;
         }
       }
       retry();
@@ -790,9 +790,9 @@ var require_graceful_fs = __commonJS({
     function retry() {
       clearTimeout(retryTimer);
       retryTimer = void 0;
-      if (fs8[gracefulQueue].length === 0)
+      if (fs9[gracefulQueue].length === 0)
         return;
-      var elem = fs8[gracefulQueue].shift();
+      var elem = fs9[gracefulQueue].shift();
       var fn = elem[0];
       var args = elem[1];
       var err = elem[2];
@@ -814,7 +814,7 @@ var require_graceful_fs = __commonJS({
           debug("RETRY", fn.name, args);
           fn.apply(null, args.concat([startTime]));
         } else {
-          fs8[gracefulQueue].push(elem);
+          fs9[gracefulQueue].push(elem);
         }
       }
       if (retryTimer === void 0) {
@@ -943,11 +943,11 @@ var require_retry_operation = __commonJS({
       for (var i2 = 0; i2 < this._errors.length; i2++) {
         var error = this._errors[i2];
         var message = error.message;
-        var count = (counts[message] || 0) + 1;
-        counts[message] = count;
-        if (count >= mainErrorCount) {
+        var count2 = (counts[message] || 0) + 1;
+        counts[message] = count2;
+        if (count2 >= mainErrorCount) {
           mainError = error;
-          mainErrorCount = count;
+          mainErrorCount = count2;
         }
       }
       return mainError;
@@ -1123,7 +1123,7 @@ var require_signal_exit = __commonJS({
         }
         assert.equal(typeof cb, "function", "a callback must be provided for exit handler");
         if (loaded === false) {
-          load23();
+          load25();
         }
         var ev = "exit";
         if (opts && opts.alwaysLast) {
@@ -1183,7 +1183,7 @@ var require_signal_exit = __commonJS({
         return signals;
       };
       loaded = false;
-      load23 = function load24() {
+      load25 = function load26() {
         if (loaded || !processOk(global.process)) {
           return;
         }
@@ -1200,7 +1200,7 @@ var require_signal_exit = __commonJS({
         process2.emit = processEmit;
         process2.reallyExit = processReallyExit;
       };
-      module.exports.load = load23;
+      module.exports.load = load25;
       originalProcessReallyExit = process2.reallyExit;
       processReallyExit = function processReallyExit2(code) {
         if (!processOk(global.process)) {
@@ -1236,7 +1236,7 @@ var require_signal_exit = __commonJS({
     var emit;
     var sigListeners;
     var loaded;
-    var load23;
+    var load25;
     var originalProcessReallyExit;
     var processReallyExit;
     var originalProcessEmit;
@@ -1249,10 +1249,10 @@ var require_mtime_precision = __commonJS({
   "node_modules/proper-lockfile/lib/mtime-precision.js"(exports, module) {
     "use strict";
     var cacheSymbol = /* @__PURE__ */ Symbol();
-    function probe3(file2, fs8, callback) {
-      const cachedPrecision = fs8[cacheSymbol];
+    function probe3(file2, fs9, callback) {
+      const cachedPrecision = fs9[cacheSymbol];
       if (cachedPrecision) {
-        return fs8.stat(file2, (err, stat2) => {
+        return fs9.stat(file2, (err, stat2) => {
           if (err) {
             return callback(err);
           }
@@ -1260,16 +1260,16 @@ var require_mtime_precision = __commonJS({
         });
       }
       const mtime = new Date(Math.ceil(Date.now() / 1e3) * 1e3 + 5);
-      fs8.utimes(file2, mtime, mtime, (err) => {
+      fs9.utimes(file2, mtime, mtime, (err) => {
         if (err) {
           return callback(err);
         }
-        fs8.stat(file2, (err2, stat2) => {
+        fs9.stat(file2, (err2, stat2) => {
           if (err2) {
             return callback(err2);
           }
           const precision = stat2.mtime.getTime() % 1e3 === 0 ? "s" : "ms";
-          Object.defineProperty(fs8, cacheSymbol, { value: precision });
+          Object.defineProperty(fs9, cacheSymbol, { value: precision });
           callback(null, stat2.mtime, precision);
         });
       });
@@ -1290,8 +1290,8 @@ var require_mtime_precision = __commonJS({
 var require_lockfile = __commonJS({
   "node_modules/proper-lockfile/lib/lockfile.js"(exports, module) {
     "use strict";
-    var path13 = __require("path");
-    var fs8 = require_graceful_fs();
+    var path14 = __require("path");
+    var fs9 = require_graceful_fs();
     var retry = require_retry2();
     var onExit = require_signal_exit();
     var mtimePrecision = require_mtime_precision();
@@ -1301,7 +1301,7 @@ var require_lockfile = __commonJS({
     }
     function resolveCanonicalPath(file2, options, callback) {
       if (!options.realpath) {
-        return callback(null, path13.resolve(file2));
+        return callback(null, path14.resolve(file2));
       }
       options.fs.realpath(file2, callback);
     }
@@ -1422,7 +1422,7 @@ var require_lockfile = __commonJS({
         update: null,
         realpath: true,
         retries: 0,
-        fs: fs8,
+        fs: fs9,
         onCompromised: (err) => {
           throw err;
         },
@@ -1466,7 +1466,7 @@ var require_lockfile = __commonJS({
     }
     function unlock(file2, options, callback) {
       options = {
-        fs: fs8,
+        fs: fs9,
         realpath: true,
         ...options
       };
@@ -1488,7 +1488,7 @@ var require_lockfile = __commonJS({
       options = {
         stale: 1e4,
         realpath: true,
-        fs: fs8,
+        fs: fs9,
         ...options
       };
       options.stale = Math.max(options.stale || 0, 2e3);
@@ -1527,16 +1527,16 @@ var require_lockfile = __commonJS({
 var require_adapter = __commonJS({
   "node_modules/proper-lockfile/lib/adapter.js"(exports, module) {
     "use strict";
-    var fs8 = require_graceful_fs();
-    function createSyncFs(fs9) {
+    var fs9 = require_graceful_fs();
+    function createSyncFs(fs10) {
       const methods = ["mkdir", "realpath", "stat", "rmdir", "utimes"];
-      const newFs = { ...fs9 };
+      const newFs = { ...fs10 };
       methods.forEach((method) => {
         newFs[method] = (...args) => {
           const callback = args.pop();
           let ret;
           try {
-            ret = fs9[`${method}Sync`](...args);
+            ret = fs10[`${method}Sync`](...args);
           } catch (err) {
             return callback(err);
           }
@@ -1574,7 +1574,7 @@ var require_adapter = __commonJS({
     }
     function toSyncOptions(options) {
       options = { ...options };
-      options.fs = createSyncFs(options.fs || fs8);
+      options.fs = createSyncFs(options.fs || fs9);
       if (typeof options.retries === "number" && options.retries > 0 || options.retries && typeof options.retries.retries === "number" && options.retries.retries > 0) {
         throw Object.assign(new Error("Cannot use retries with the sync api"), { code: "ESYNC" });
       }
@@ -1915,10 +1915,10 @@ var require_common = __commonJS({
         }
         return Function.prototype[Symbol.hasInstance].call(_GaxiosError, instance);
       }
-      constructor(message, config2, response2, cause) {
+      constructor(message, config2, response3, cause) {
         super(message, { cause });
         this.config = config2;
-        this.response = response2;
+        this.response = response3;
         this.error = cause instanceof Error ? cause : void 0;
         this.config = (0, extend_1.default)(true, {}, config2);
         if (this.response) {
@@ -2023,8 +2023,8 @@ var require_common = __commonJS({
       }
       function redactString(obj, key) {
         if (typeof obj === "object" && obj !== null && typeof obj[key] === "string") {
-          const text3 = obj[key];
-          if (/grant_type=/i.test(text3) || /assertion=/i.test(text3) || /secret/i.test(text3)) {
+          const text4 = obj[key];
+          if (/grant_type=/i.test(text4) || /assertion=/i.test(text4) || /secret/i.test(text4)) {
             obj[key] = REDACT;
           }
         }
@@ -2492,7 +2492,7 @@ var require_browser = __commonJS({
   "node_modules/debug/src/browser.js"(exports, module) {
     exports.formatArgs = formatArgs;
     exports.save = save;
-    exports.load = load23;
+    exports.load = load25;
     exports.useColors = useColors;
     exports.storage = localstorage();
     exports.destroy = /* @__PURE__ */ (() => {
@@ -2628,7 +2628,7 @@ var require_browser = __commonJS({
       } catch (error) {
       }
     }
-    function load23() {
+    function load25() {
       let r2;
       try {
         r2 = exports.storage.getItem("debug") || exports.storage.getItem("DEBUG");
@@ -2666,7 +2666,7 @@ var require_node = __commonJS({
     exports.log = log;
     exports.formatArgs = formatArgs;
     exports.save = save;
-    exports.load = load23;
+    exports.load = load25;
     exports.useColors = useColors;
     exports.destroy = util2.deprecate(
       () => {
@@ -2808,7 +2808,7 @@ var require_node = __commonJS({
         delete process.env.DEBUG;
       }
     }
-    function load23() {
+    function load25() {
       return process.env.DEBUG;
     }
     function init(debug) {
@@ -5944,10 +5944,10 @@ var require_ponyfill_es2018 = __commonJS({
         return ctor;
       }
       const DOMException3 = getFromGlobal() || createPolyfill();
-      function ReadableStreamPipeTo(source, dest, preventClose, preventAbort, preventCancel, signal) {
-        const reader = AcquireReadableStreamDefaultReader(source);
+      function ReadableStreamPipeTo(source2, dest, preventClose, preventAbort, preventCancel, signal) {
+        const reader = AcquireReadableStreamDefaultReader(source2);
         const writer = AcquireWritableStreamDefaultWriter(dest);
-        source._disturbed = true;
+        source2._disturbed = true;
         let shuttingDown = false;
         let currentWrite = promiseResolvedWith(void 0);
         return newPromise((resolve7, reject) => {
@@ -5966,8 +5966,8 @@ var require_ponyfill_es2018 = __commonJS({
               }
               if (!preventCancel) {
                 actions2.push(() => {
-                  if (source._state === "readable") {
-                    return ReadableStreamCancel(source, error);
+                  if (source2._state === "readable") {
+                    return ReadableStreamCancel(source2, error);
                   }
                   return promiseResolvedWith(void 0);
                 });
@@ -6009,7 +6009,7 @@ var require_ponyfill_es2018 = __commonJS({
               });
             });
           }
-          isOrBecomesErrored(source, reader._closedPromise, (storedError) => {
+          isOrBecomesErrored(source2, reader._closedPromise, (storedError) => {
             if (!preventAbort) {
               shutdownWithAction(() => WritableStreamAbort(dest, storedError), true, storedError);
             } else {
@@ -6019,13 +6019,13 @@ var require_ponyfill_es2018 = __commonJS({
           });
           isOrBecomesErrored(dest, writer._closedPromise, (storedError) => {
             if (!preventCancel) {
-              shutdownWithAction(() => ReadableStreamCancel(source, storedError), true, storedError);
+              shutdownWithAction(() => ReadableStreamCancel(source2, storedError), true, storedError);
             } else {
               shutdown(true, storedError);
             }
             return null;
           });
-          isOrBecomesClosed(source, reader._closedPromise, () => {
+          isOrBecomesClosed(source2, reader._closedPromise, () => {
             if (!preventClose) {
               shutdownWithAction(() => WritableStreamDefaultWriterCloseWithErrorPropagation(writer));
             } else {
@@ -6036,7 +6036,7 @@ var require_ponyfill_es2018 = __commonJS({
           if (WritableStreamCloseQueuedOrInFlight(dest) || dest._state === "closed") {
             const destClosed = new TypeError("the destination writable stream closed before all data could be piped to it");
             if (!preventCancel) {
-              shutdownWithAction(() => ReadableStreamCancel(source, destClosed), true, destClosed);
+              shutdownWithAction(() => ReadableStreamCancel(source2, destClosed), true, destClosed);
             } else {
               shutdown(true, destClosed);
             }
@@ -6672,11 +6672,11 @@ var require_ponyfill_es2018 = __commonJS({
       function isReadableStreamLike(stream) {
         return typeIsObject(stream) && typeof stream.getReader !== "undefined";
       }
-      function ReadableStreamFrom(source) {
-        if (isReadableStreamLike(source)) {
-          return ReadableStreamFromDefaultReader(source.getReader());
+      function ReadableStreamFrom(source2) {
+        if (isReadableStreamLike(source2)) {
+          return ReadableStreamFromDefaultReader(source2.getReader());
         }
-        return ReadableStreamFromIterable(source);
+        return ReadableStreamFromIterable(source2);
       }
       function ReadableStreamFromIterable(asyncIterable) {
         let stream;
@@ -6763,9 +6763,9 @@ var require_ponyfill_es2018 = __commonJS({
         stream = CreateReadableStream(startAlgorithm, pullAlgorithm, cancelAlgorithm, 0);
         return stream;
       }
-      function convertUnderlyingDefaultOrByteSource(source, context) {
-        assertDictionary(source, context);
-        const original = source;
+      function convertUnderlyingDefaultOrByteSource(source2, context) {
+        assertDictionary(source2, context);
+        const original = source2;
         const autoAllocateChunkSize = original === null || original === void 0 ? void 0 : original.autoAllocateChunkSize;
         const cancel = original === null || original === void 0 ? void 0 : original.cancel;
         const pull = original === null || original === void 0 ? void 0 : original.pull;
@@ -8118,22 +8118,22 @@ var init_from = __esm({
     init_file();
     init_fetch_blob();
     ({ stat } = fs4);
-    blobFromSync = (path13, type) => fromBlob(statSync6(path13), path13, type);
-    blobFrom = (path13, type) => stat(path13).then((stat2) => fromBlob(stat2, path13, type));
-    fileFrom = (path13, type) => stat(path13).then((stat2) => fromFile(stat2, path13, type));
-    fileFromSync = (path13, type) => fromFile(statSync6(path13), path13, type);
-    fromBlob = (stat2, path13, type = "") => new fetch_blob_default([new BlobDataItem({
-      path: path13,
+    blobFromSync = (path14, type) => fromBlob(statSync6(path14), path14, type);
+    blobFrom = (path14, type) => stat(path14).then((stat2) => fromBlob(stat2, path14, type));
+    fileFrom = (path14, type) => stat(path14).then((stat2) => fromFile(stat2, path14, type));
+    fileFromSync = (path14, type) => fromFile(statSync6(path14), path14, type);
+    fromBlob = (stat2, path14, type = "") => new fetch_blob_default([new BlobDataItem({
+      path: path14,
       size: stat2.size,
       lastModified: stat2.mtimeMs,
       start: 0
     })], { type });
-    fromFile = (stat2, path13, type = "") => new file_default([new BlobDataItem({
-      path: path13,
+    fromFile = (stat2, path14, type = "") => new file_default([new BlobDataItem({
+      path: path14,
       size: stat2.size,
       lastModified: stat2.mtimeMs,
       start: 0
-    })], basename3(path13), { type, lastModified: stat2.mtimeMs });
+    })], basename3(path14), { type, lastModified: stat2.mtimeMs });
     BlobDataItem = class _BlobDataItem {
       #path;
       #start;
@@ -8536,7 +8536,7 @@ var init_multipart_parser = __esm({
 
 // node_modules/node-fetch/src/body.js
 import Stream, { PassThrough } from "node:stream";
-import { types, deprecate, promisify as promisify2 } from "node:util";
+import { types, deprecate, promisify as promisify3 } from "node:util";
 import { Buffer as Buffer2 } from "node:buffer";
 async function consumeBody(data) {
   if (data[INTERNALS].disturbed) {
@@ -8590,7 +8590,7 @@ var init_body = __esm({
     init_fetch_error();
     init_base();
     init_is();
-    pipeline = promisify2(Stream.pipeline);
+    pipeline = promisify3(Stream.pipeline);
     INTERNALS = /* @__PURE__ */ Symbol("Body internals");
     Body = class {
       constructor(body, {
@@ -8681,8 +8681,8 @@ var init_body = __esm({
        * @return  Promise
        */
       async json() {
-        const text3 = await this.text();
-        return JSON.parse(text3);
+        const text4 = await this.text();
+        return JSON.parse(text4);
       }
       /**
        * Decode response as text
@@ -9085,9 +9085,9 @@ var init_response = __esm({
         });
       }
       static error() {
-        const response2 = new _Response(null, { status: 0, statusText: "" });
-        response2[INTERNALS2].type = "error";
-        return response2;
+        const response3 = new _Response(null, { status: 0, statusText: "" });
+        response3[INTERNALS2].type = "error";
+        return response3;
       }
       static json(data = void 0, init = {}) {
         const body = JSON.stringify(data);
@@ -9530,23 +9530,23 @@ async function fetch2(url, options_) {
     }
     if (parsedURL.protocol === "data:") {
       const data = dist_default(request.url);
-      const response3 = new Response(data, { headers: { "Content-Type": data.typeFull } });
-      resolve7(response3);
+      const response4 = new Response(data, { headers: { "Content-Type": data.typeFull } });
+      resolve7(response4);
       return;
     }
     const send = (parsedURL.protocol === "https:" ? https : http2).request;
     const { signal } = request;
-    let response2 = null;
+    let response3 = null;
     const abort = () => {
       const error = new AbortError("The operation was aborted.");
       reject(error);
       if (request.body && request.body instanceof Stream2.Readable) {
         request.body.destroy(error);
       }
-      if (!response2 || !response2.body) {
+      if (!response3 || !response3.body) {
         return;
       }
-      response2.body.emit("error", error);
+      response3.body.emit("error", error);
     };
     if (signal && signal.aborted) {
       abort();
@@ -9571,8 +9571,8 @@ async function fetch2(url, options_) {
       finalize();
     });
     fixResponseChunkedTransferBadEnding(request_, (error) => {
-      if (response2 && response2.body) {
-        response2.body.destroy(error);
+      if (response3 && response3.body) {
+        response3.body.destroy(error);
       }
     });
     if (process.version < "v14") {
@@ -9582,10 +9582,10 @@ async function fetch2(url, options_) {
           endedWithEventsCount = s2._eventsCount;
         });
         s2.prependListener("close", (hadError) => {
-          if (response2 && endedWithEventsCount < s2._eventsCount && !hadError) {
+          if (response3 && endedWithEventsCount < s2._eventsCount && !hadError) {
             const error = new Error("Premature close");
             error.code = "ERR_STREAM_PREMATURE_CLOSE";
-            response2.body.emit("error", error);
+            response3.body.emit("error", error);
           }
         });
       });
@@ -9674,7 +9674,7 @@ async function fetch2(url, options_) {
       if (process.version < "v12.10") {
         response_.on("aborted", abortAndFinalize);
       }
-      const responseOptions = {
+      const responseOptions2 = {
         url: request.url,
         status: response_.statusCode,
         statusText: response_.statusMessage,
@@ -9685,8 +9685,8 @@ async function fetch2(url, options_) {
       };
       const codings = headers2.get("Content-Encoding");
       if (!request.compress || request.method === "HEAD" || codings === null || response_.statusCode === 204 || response_.statusCode === 304) {
-        response2 = new Response(body, responseOptions);
-        resolve7(response2);
+        response3 = new Response(body, responseOptions2);
+        resolve7(response3);
         return;
       }
       const zlibOptions = {
@@ -9699,8 +9699,8 @@ async function fetch2(url, options_) {
             reject(error);
           }
         });
-        response2 = new Response(body, responseOptions);
-        resolve7(response2);
+        response3 = new Response(body, responseOptions2);
+        resolve7(response3);
         return;
       }
       if (codings === "deflate" || codings === "x-deflate") {
@@ -9723,13 +9723,13 @@ async function fetch2(url, options_) {
               }
             });
           }
-          response2 = new Response(body, responseOptions);
-          resolve7(response2);
+          response3 = new Response(body, responseOptions2);
+          resolve7(response3);
         });
         raw.once("end", () => {
-          if (!response2) {
-            response2 = new Response(body, responseOptions);
-            resolve7(response2);
+          if (!response3) {
+            response3 = new Response(body, responseOptions2);
+            resolve7(response3);
           }
         });
         return;
@@ -9740,12 +9740,12 @@ async function fetch2(url, options_) {
             reject(error);
           }
         });
-        response2 = new Response(body, responseOptions);
-        resolve7(response2);
+        response3 = new Response(body, responseOptions2);
+        resolve7(response3);
         return;
       }
-      response2 = new Response(body, responseOptions);
-      resolve7(response2);
+      response3 = new Response(body, responseOptions2);
+      resolve7(response3);
     });
     writeToStream(request_, request).catch(reject);
   });
@@ -9755,8 +9755,8 @@ function fixResponseChunkedTransferBadEnding(request, errorCallback) {
   let isChunkedTransfer = false;
   let properLastChunkReceived = false;
   let previousChunk;
-  request.on("response", (response2) => {
-    const { headers: headers2 } = response2;
+  request.on("response", (response3) => {
+    const { headers: headers2 } = response3;
     isChunkedTransfer = headers2["transfer-encoding"] === "chunked" && !headers2["content-length"];
   });
   request.on("socket", (socket) => {
@@ -9817,7 +9817,7 @@ var require_gaxios = __commonJS({
     var retry_js_1 = require_retry3();
     var stream_1 = __require("stream");
     var interceptor_js_1 = require_interceptor();
-    var randomUUID8 = async () => globalThis.crypto?.randomUUID() || (await import("crypto")).randomUUID();
+    var randomUUID9 = async () => globalThis.crypto?.randomUUID() || (await import("crypto")).randomUUID();
     var HTTP_STATUS_NO_CONTENT = 204;
     var Gaxios = class {
       agentCache = /* @__PURE__ */ new Map();
@@ -9923,11 +9923,11 @@ var require_gaxios = __commonJS({
           }
           if (!opts.validateStatus(translatedResponse.status)) {
             if (opts.responseType === "stream") {
-              const response2 = [];
+              const response3 = [];
               for await (const chunk of translatedResponse.data) {
-                response2.push(chunk);
+                response3.push(chunk);
               }
-              translatedResponse.data = Buffer.concat(response2.map((c) => typeof c === "string" ? Buffer.from(c) : c)).toString("utf8");
+              translatedResponse.data = Buffer.concat(response3.map((c) => typeof c === "string" ? Buffer.from(c) : c)).toString("utf8");
             }
             const errorInfo = common_js_1.GaxiosError.extractAPIErrorFromResponse(translatedResponse, `Request failed with status code ${translatedResponse.status}`);
             throw new common_js_1.GaxiosError(errorInfo?.message, opts, translatedResponse, errorInfo);
@@ -10035,8 +10035,8 @@ var require_gaxios = __commonJS({
        *
        * @returns {Promise<GaxiosOptionsPrepared>} Promise that resolves to the set of options or response after interceptors are applied.
        */
-      async #applyResponseInterceptors(response2) {
-        let promiseChain = Promise.resolve(response2);
+      async #applyResponseInterceptors(response3) {
+        let promiseChain = Promise.resolve(response3);
         for (const interceptor of this.interceptors.response.values()) {
           if (interceptor) {
             promiseChain = promiseChain.then(interceptor.resolved, interceptor.rejected);
@@ -10090,7 +10090,7 @@ var require_gaxios = __commonJS({
          */
         ["Blob", "File", "FormData"].includes(opts.data?.constructor?.name || "");
         if (opts.multipart?.length) {
-          const boundary = await randomUUID8();
+          const boundary = await randomUUID9();
           preparedHeaders.set("content-type", `multipart/related; boundary=${boundary}`);
           opts.body = stream_1.Readable.from(this.getMultipartRequest(opts.multipart, boundary));
         } else if (shouldDirectlyPassData) {
@@ -10170,23 +10170,23 @@ var require_gaxios = __commonJS({
        * @param {Response} response the HTTP response.
        * @returns a promise that resolves to the response data.
        */
-      async getResponseDataFromContentType(response2) {
-        let contentType = response2.headers.get("Content-Type");
+      async getResponseDataFromContentType(response3) {
+        let contentType = response3.headers.get("Content-Type");
         if (contentType === null) {
-          return response2.text();
+          return response3.text();
         }
         contentType = contentType.toLowerCase();
         if (contentType.includes("application/json")) {
-          let data = await response2.text();
+          let data = await response3.text();
           try {
             data = JSON.parse(data);
           } catch {
           }
           return data;
         } else if (contentType.match(/^text\//)) {
-          return response2.text();
+          return response3.text();
         } else {
-          return response2.blob();
+          return response3.blob();
         }
       }
       /**
@@ -10877,7 +10877,7 @@ var require_bignumber = __commonJS({
             return q;
           };
         })();
-        function format(n, i2, rm, id4) {
+        function format(n, i2, rm, id5) {
           var c0, e2, ne, len, str2;
           if (rm == null) rm = ROUNDING_MODE;
           else intCheck(rm, 0, 8);
@@ -10886,17 +10886,17 @@ var require_bignumber = __commonJS({
           ne = n.e;
           if (i2 == null) {
             str2 = coeffToString(n.c);
-            str2 = id4 == 1 || id4 == 2 && (ne <= TO_EXP_NEG || ne >= TO_EXP_POS) ? toExponential(str2, ne) : toFixedPoint(str2, ne, "0");
+            str2 = id5 == 1 || id5 == 2 && (ne <= TO_EXP_NEG || ne >= TO_EXP_POS) ? toExponential(str2, ne) : toFixedPoint(str2, ne, "0");
           } else {
             n = round2(new BigNumber2(n), i2, rm);
             e2 = n.e;
             str2 = coeffToString(n.c);
             len = str2.length;
-            if (id4 == 1 || id4 == 2 && (i2 <= e2 || e2 <= TO_EXP_NEG)) {
+            if (id5 == 1 || id5 == 2 && (i2 <= e2 || e2 <= TO_EXP_NEG)) {
               for (; len < i2; str2 += "0", len++) ;
               str2 = toExponential(str2, e2);
             } else {
-              i2 -= ne + (id4 === 2 && e2 > ne);
+              i2 -= ne + (id5 === 2 && e2 > ne);
               str2 = toFixedPoint(str2, e2, "0");
               if (e2 + 1 > len) {
                 if (--i2 > 0) for (str2 += "."; i2--; str2 += "0") ;
@@ -11834,18 +11834,18 @@ var require_parse = __commonJS({
         n: "\n",
         r: "\r",
         t: "	"
-      }, text3, error = function(m2) {
+      }, text4, error = function(m2) {
         throw {
           name: "SyntaxError",
           message: m2,
           at,
-          text: text3
+          text: text4
         };
       }, next = function(c) {
         if (c && c !== ch) {
           error("Expected '" + c + "' instead of '" + ch + "'");
         }
-        ch = text3.charAt(at);
+        ch = text4.charAt(at);
         at += 1;
         return ch;
       }, number = function() {
@@ -11892,12 +11892,12 @@ var require_parse = __commonJS({
           var startAt = at;
           while (next()) {
             if (ch === '"') {
-              if (at - 1 > startAt) string2 += text3.substring(startAt, at - 1);
+              if (at - 1 > startAt) string2 += text4.substring(startAt, at - 1);
               next();
               return string2;
             }
             if (ch === "\\") {
-              if (at - 1 > startAt) string2 += text3.substring(startAt, at - 1);
+              if (at - 1 > startAt) string2 += text4.substring(startAt, at - 1);
               next();
               if (ch === "u") {
                 uffff = 0;
@@ -12028,9 +12028,9 @@ var require_parse = __commonJS({
             return ch >= "0" && ch <= "9" ? number() : word2();
         }
       };
-      return function(source, reviver) {
+      return function(source2, reviver) {
         var result;
-        text3 = source + "";
+        text4 = source2 + "";
         at = 0;
         ch = " ";
         result = value();
@@ -12109,10 +12109,10 @@ var require_gcp_residency = __commonJS({
     }
     function isGoogleComputeEngineMACAddress() {
       const interfaces = (0, os_1.networkInterfaces)();
-      for (const item of Object.values(interfaces)) {
-        if (!item)
+      for (const item2 of Object.values(interfaces)) {
+        if (!item2)
           continue;
-        for (const { mac } of item) {
+        for (const { mac } of item2) {
           if (GCE_MAC_ADDRESS_REGEX.test(mac)) {
             return true;
           }
@@ -12585,7 +12585,7 @@ var require_src4 = __commonJS({
       }
       return new URL(exports.BASE_PATH, baseUrl).href;
     }
-    function validate(options) {
+    function validate2(options) {
       Object.keys(options).forEach((key) => {
         switch (key) {
           case "params":
@@ -12616,7 +12616,7 @@ var require_src4 = __commonJS({
       if (typeof options === "string") {
         metadataKey += `/${options}`;
       } else {
-        validate(options);
+        validate2(options);
         if (options.property) {
           metadataKey += `/${options.property}`;
         }
@@ -12667,10 +12667,10 @@ var require_src4 = __commonJS({
     }
     async function bulk(properties) {
       const r2 = {};
-      await Promise.all(properties.map((item) => {
+      await Promise.all(properties.map((item2) => {
         return (async () => {
-          const res2 = await metadataAccessor(item);
-          const key = item.metadataKey;
+          const res2 = await metadataAccessor(item2);
+          const key = item2.metadataKey;
           r2[key] = res2;
         })();
       }));
@@ -12895,8 +12895,8 @@ var require_crypto = __commonJS({
         const outputBuffer = await window.crypto.subtle.digest("SHA-256", inputBuffer);
         return base64js.fromByteArray(new Uint8Array(outputBuffer));
       }
-      randomBytesBase64(count) {
-        const array = new Uint8Array(count);
+      randomBytesBase64(count2) {
+        const array = new Uint8Array(count2);
         window.crypto.getRandomValues(array);
         return base64js.fromByteArray(array);
       }
@@ -12932,8 +12932,8 @@ var require_crypto = __commonJS({
         const result = new TextDecoder().decode(uint8array);
         return result;
       }
-      encodeBase64StringUtf8(text3) {
-        const uint8array = new TextEncoder().encode(text3);
+      encodeBase64StringUtf8(text4) {
+        const uint8array = new TextEncoder().encode(text4);
         const result = base64js.fromByteArray(uint8array);
         return result;
       }
@@ -12983,8 +12983,8 @@ var require_crypto2 = __commonJS({
       async sha256DigestBase64(str2) {
         return crypto2.createHash("sha256").update(str2).digest("base64");
       }
-      randomBytesBase64(count) {
-        return crypto2.randomBytes(count).toString("base64");
+      randomBytesBase64(count2) {
+        return crypto2.randomBytes(count2).toString("base64");
       }
       async verify(pubkey, data, signature) {
         const verifier = crypto2.createVerify("RSA-SHA256");
@@ -13001,8 +13001,8 @@ var require_crypto2 = __commonJS({
       decodeBase64StringUtf8(base64) {
         return Buffer.from(base64, "base64").toString("utf-8");
       }
-      encodeBase64StringUtf8(text3) {
-        return Buffer.from(text3, "utf-8").toString("base64");
+      encodeBase64StringUtf8(text4) {
+        return Buffer.from(text4, "utf-8").toString("base64");
       }
       /**
        * Computes the SHA-256 hash of the provided string.
@@ -13312,9 +13312,9 @@ var require_util2 = __commonJS({
     exports.removeUndefinedValuesInObject = removeUndefinedValuesInObject;
     exports.isValidFile = isValidFile;
     exports.getWellKnownCertificateConfigFileLocation = getWellKnownCertificateConfigFileLocation;
-    var fs8 = __require("fs");
+    var fs9 = __require("fs");
     var os = __require("os");
-    var path13 = __require("path");
+    var path14 = __require("path");
     var WELL_KNOWN_CERTIFICATE_CONFIG_FILE = "certificate_config.json";
     var CLOUDSDK_CONFIG_DIRECTORY = "gcloud";
     function snakeToCamel(str2) {
@@ -13369,12 +13369,12 @@ var require_util2 = __commonJS({
        * @param key the key to retrieve
        */
       get(key) {
-        const item = this.#cache.get(key);
-        if (!item)
+        const item2 = this.#cache.get(key);
+        if (!item2)
           return;
-        this.#moveToEnd(key, item.value);
+        this.#moveToEnd(key, item2.value);
         this.#evict();
-        return item.value;
+        return item2.value;
       }
       /**
        * Maintain the cache based on capacity and TTL.
@@ -13400,15 +13400,15 @@ var require_util2 = __commonJS({
     }
     async function isValidFile(filePath) {
       try {
-        const stats = await fs8.promises.lstat(filePath);
+        const stats = await fs9.promises.lstat(filePath);
         return stats.isFile();
       } catch (e2) {
         return false;
       }
     }
     function getWellKnownCertificateConfigFileLocation() {
-      const configDir = process.env.CLOUDSDK_CONFIG || (_isWindows() ? path13.join(process.env.APPDATA || "", CLOUDSDK_CONFIG_DIRECTORY) : path13.join(process.env.HOME || "", ".config", CLOUDSDK_CONFIG_DIRECTORY));
-      return path13.join(configDir, WELL_KNOWN_CERTIFICATE_CONFIG_FILE);
+      const configDir = process.env.CLOUDSDK_CONFIG || (_isWindows() ? path14.join(process.env.APPDATA || "", CLOUDSDK_CONFIG_DIRECTORY) : path14.join(process.env.HOME || "", ".config", CLOUDSDK_CONFIG_DIRECTORY));
+      return path14.join(configDir, WELL_KNOWN_CERTIFICATE_CONFIG_FILE);
     }
     function _isWindows() {
       return os.platform().startsWith("win");
@@ -13654,9 +13654,9 @@ var require_authclient = __commonJS({
        * @param source the headers to source from
        * @returns the target headers
        */
-      addUserProjectAndAuthHeaders(target, source) {
-        const xGoogUserProject = source.get("x-goog-user-project");
-        const authorizationHeader = source.get("authorization");
+      addUserProjectAndAuthHeaders(target, source2) {
+        const xGoogUserProject = source2.get("x-goog-user-project");
+        const authorizationHeader = source2.get("authorization");
         if (xGoogUserProject) {
           target.set("x-goog-user-project", xGoogUserProject);
         }
@@ -13698,19 +13698,19 @@ var require_authclient = __commonJS({
         }
       };
       static DEFAULT_RESPONSE_INTERCEPTOR = {
-        resolved: async (response2) => {
+        resolved: async (response3) => {
           try {
-            const symbols = response2.config;
+            const symbols = response3.config;
             const methodName = symbols[_AuthClient.RequestMethodNameSymbol];
             const logId = symbols[_AuthClient.RequestLogIdSymbol];
             if (methodName) {
-              _AuthClient.log.info("%s [%s] response %j", methodName, logId, response2.data);
+              _AuthClient.log.info("%s [%s] response %j", methodName, logId, response3.data);
             } else {
-              _AuthClient.log.info("[%s] response %j", logId, response2.data);
+              _AuthClient.log.info("[%s] response %j", logId, response3.data);
             }
           } catch (e2) {
           }
-          return response2;
+          return response3;
         },
         rejected: async (error) => {
           try {
@@ -14247,8 +14247,8 @@ var require_oauth2client = __commonJS({
         if (!options.idToken) {
           throw new Error("The verifyIdToken method requires an ID Token");
         }
-        const response2 = await this.getFederatedSignonCertsAsync();
-        const login = await this.verifySignedJwtWithCertsAsync(options.idToken, response2.certs, options.audience, this.issuers, options.maxExpiry);
+        const response3 = await this.getFederatedSignonCertsAsync();
+        const login = await this.verifySignedJwtWithCertsAsync(options.idToken, response3.certs, options.audience, this.issuers, options.maxExpiry);
         return login;
       }
       /**
@@ -15317,8 +15317,8 @@ var require_getToken = __commonJS({
       }
       try {
         const gaxiosOptions = generateRequestOptions(tokenOptions);
-        const response2 = await tokenOptions.transporter.request(gaxiosOptions);
-        return response2.data;
+        const response3 = await tokenOptions.transporter.request(gaxiosOptions);
+        return response3.data;
       } catch (e2) {
         const err = e2;
         const errorData = err.response?.data;
@@ -15354,11 +15354,11 @@ var require_getCredentials = __commonJS({
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.getCredentials = getCredentials;
-    var path13 = __require("path");
-    var fs8 = __require("fs");
+    var path14 = __require("path");
+    var fs9 = __require("fs");
     var util_1 = __require("util");
     var errorWithCode_1 = require_errorWithCode();
-    var readFile = fs8.readFile ? (0, util_1.promisify)(fs8.readFile) : async () => {
+    var readFile = fs9.readFile ? (0, util_1.promisify)(fs9.readFile) : async () => {
       throw new errorWithCode_1.ErrorWithCode("use key rather than keyFile.", "MISSING_CREDENTIALS");
     };
     var ExtensionFiles;
@@ -15426,7 +15426,7 @@ var require_getCredentials = __commonJS({
        * @returns An instance of a class that implements ICredentialsProvider.
        */
       static create(keyFilePath) {
-        const keyFileExtension = path13.extname(keyFilePath);
+        const keyFileExtension = path14.extname(keyFilePath);
         switch (keyFileExtension) {
           case ExtensionFiles.JSON:
             return new JsonCredentialsProvider(keyFilePath);
@@ -16629,9 +16629,9 @@ var require_stscredentials = __commonJS({
         authclient_1.AuthClient.setMethodName(opts, "exchangeToken");
         this.applyClientAuthenticationOptions(opts);
         try {
-          const response2 = await this.transporter.request(opts);
-          const stsSuccessfulResponse = response2.data;
-          stsSuccessfulResponse.res = response2;
+          const response3 = await this.transporter.request(opts);
+          const stsSuccessfulResponse = response3.data;
+          stsSuccessfulResponse.res = response3;
           return stsSuccessfulResponse;
         } catch (error) {
           if (error instanceof gaxios_1.GaxiosError && error.response) {
@@ -16846,8 +16846,8 @@ var require_baseexternalclient = __commonJS({
             responseType: "json"
           };
           authclient_1.AuthClient.setMethodName(opts, "getProjectId");
-          const response2 = await this.transporter.request(opts);
-          this.projectId = response2.data.projectId;
+          const response3 = await this.transporter.request(opts);
+          this.projectId = response3.data.projectId;
           return this.projectId;
         }
         return null;
@@ -16860,12 +16860,12 @@ var require_baseexternalclient = __commonJS({
        * @return A promise that resolves with the successful response.
        */
       async requestAsync(opts, reAuthRetried = false) {
-        let response2;
+        let response3;
         try {
           const requestHeaders = await this.getRequestHeaders();
           opts.headers = gaxios_1.Gaxios.mergeHeaders(opts.headers);
           this.addUserProjectAndAuthHeaders(opts.headers, requestHeaders);
-          response2 = await this.transporter.request(opts);
+          response3 = await this.transporter.request(opts);
         } catch (e2) {
           const res2 = e2.response;
           if (res2) {
@@ -16879,7 +16879,7 @@ var require_baseexternalclient = __commonJS({
           }
           throw e2;
         }
-        return response2;
+        return response3;
       }
       /**
        * Forces token refresh, even if unexpired tokens are currently cached.
@@ -16986,13 +16986,13 @@ var require_baseexternalclient = __commonJS({
           responseType: "json"
         };
         authclient_1.AuthClient.setMethodName(opts, "getImpersonatedAccessToken");
-        const response2 = await this.transporter.request(opts);
-        const successResponse = response2.data;
+        const response3 = await this.transporter.request(opts);
+        const successResponse = response3.data;
         return {
           access_token: successResponse.accessToken,
           // Convert from ISO format to timestamp.
           expiry_date: new Date(successResponse.expireTime).getTime(),
-          res: response2
+          res: response3
         };
       }
       /**
@@ -17035,12 +17035,12 @@ var require_filesubjecttokensupplier = __commonJS({
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.FileSubjectTokenSupplier = void 0;
     var util_1 = __require("util");
-    var fs8 = __require("fs");
-    var readFile = (0, util_1.promisify)(fs8.readFile ?? (() => {
+    var fs9 = __require("fs");
+    var readFile = (0, util_1.promisify)(fs9.readFile ?? (() => {
     }));
-    var realpath = (0, util_1.promisify)(fs8.realpath ?? (() => {
+    var realpath = (0, util_1.promisify)(fs9.realpath ?? (() => {
     }));
-    var lstat = (0, util_1.promisify)(fs8.lstat ?? (() => {
+    var lstat = (0, util_1.promisify)(fs9.lstat ?? (() => {
     }));
     var FileSubjectTokenSupplier = class {
       filePath;
@@ -17135,11 +17135,11 @@ var require_urlsubjecttokensupplier = __commonJS({
         authclient_1.AuthClient.setMethodName(opts, "getSubjectToken");
         let subjectToken;
         if (this.formatType === "text") {
-          const response2 = await context.transporter.request(opts);
-          subjectToken = response2.data;
+          const response3 = await context.transporter.request(opts);
+          subjectToken = response3.data;
         } else if (this.formatType === "json" && this.subjectTokenFieldName) {
-          const response2 = await context.transporter.request(opts);
-          subjectToken = response2.data[this.subjectTokenFieldName];
+          const response3 = await context.transporter.request(opts);
+          subjectToken = response3.data[this.subjectTokenFieldName];
         }
         if (!subjectToken) {
           throw new Error("Unable to parse the subject_token from the credential_source URL");
@@ -17158,7 +17158,7 @@ var require_certificatesubjecttokensupplier = __commonJS({
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.CertificateSubjectTokenSupplier = exports.InvalidConfigurationError = exports.CertificateSourceUnavailableError = exports.CERTIFICATE_CONFIGURATION_ENV_VARIABLE = void 0;
     var util_1 = require_util2();
-    var fs8 = __require("fs");
+    var fs9 = __require("fs");
     var crypto_1 = __require("crypto");
     var https3 = __require("https");
     exports.CERTIFICATE_CONFIGURATION_ENV_VARIABLE = "GOOGLE_API_CERTIFICATE_CONFIG";
@@ -17252,7 +17252,7 @@ var require_certificatesubjecttokensupplier = __commonJS({
         const configPath = this.certificateConfigPath;
         let fileContents;
         try {
-          fileContents = await fs8.promises.readFile(configPath, "utf8");
+          fileContents = await fs9.promises.readFile(configPath, "utf8");
         } catch (err) {
           throw new CertificateSourceUnavailableError(`Failed to read certificate config file at: ${configPath}`);
         }
@@ -17277,14 +17277,14 @@ var require_certificatesubjecttokensupplier = __commonJS({
       async #getKeyAndCert(certPath, keyPath) {
         let cert, key;
         try {
-          cert = await fs8.promises.readFile(certPath);
+          cert = await fs9.promises.readFile(certPath);
           new crypto_1.X509Certificate(cert);
         } catch (err) {
           const message = err instanceof Error ? err.message : String(err);
           throw new CertificateSourceUnavailableError(`Failed to read certificate file at ${certPath}: ${message}`);
         }
         try {
-          key = await fs8.promises.readFile(keyPath);
+          key = await fs9.promises.readFile(keyPath);
           (0, crypto_1.createPrivateKey)(key);
         } catch (err) {
           const message = err instanceof Error ? err.message : String(err);
@@ -17303,7 +17303,7 @@ var require_certificatesubjecttokensupplier = __commonJS({
           return JSON.stringify([leafCert.raw.toString("base64")]);
         }
         try {
-          const chainPems = await fs8.promises.readFile(this.trustChainPath, "utf8");
+          const chainPems = await fs9.promises.readFile(this.trustChainPath, "utf8");
           const pemBlocks = chainPems.match(/-----BEGIN CERTIFICATE-----[^-]+-----END CERTIFICATE-----/g) ?? [];
           const chainCerts = pemBlocks.map((pem, index) => {
             try {
@@ -17649,8 +17649,8 @@ var require_defaultawssecuritycredentialssupplier = __commonJS({
           headers: metadataHeaders
         };
         authclient_1.AuthClient.setMethodName(opts, "getAwsRegion");
-        const response2 = await context.transporter.request(opts);
-        return response2.data.substr(0, response2.data.length - 1);
+        const response3 = await context.transporter.request(opts);
+        return response3.data.substr(0, response3.data.length - 1);
       }
       /**
        * Returns AWS security credentials. This first checks to see if the credentials
@@ -17690,8 +17690,8 @@ var require_defaultawssecuritycredentialssupplier = __commonJS({
           headers: { "x-aws-ec2-metadata-token-ttl-seconds": "300" }
         };
         authclient_1.AuthClient.setMethodName(opts, "#getImdsV2SessionToken");
-        const response2 = await transporter.request(opts);
-        return response2.data;
+        const response3 = await transporter.request(opts);
+        return response3.data;
       }
       /**
        * @param headers The headers to be used in the metadata request.
@@ -17711,8 +17711,8 @@ var require_defaultawssecuritycredentialssupplier = __commonJS({
           headers: headers2
         };
         authclient_1.AuthClient.setMethodName(opts, "#getAwsRoleName");
-        const response2 = await transporter.request(opts);
-        return response2.data;
+        const response3 = await transporter.request(opts);
+        return response3.data;
       }
       /**
        * Retrieves the temporary AWS credentials by calling the security-credentials
@@ -17731,8 +17731,8 @@ var require_defaultawssecuritycredentialssupplier = __commonJS({
           responseType: "json"
         };
         authclient_1.AuthClient.setMethodName(opts, "#retrieveAwsSecurityCredentials");
-        const response2 = await transporter.request(opts);
-        return response2.data;
+        const response3 = await transporter.request(opts);
+        return response3.data;
       }
       get #regionFromEnv() {
         return process.env["AWS_REGION"] || process.env["AWS_DEFAULT_REGION"] || null;
@@ -18005,7 +18005,7 @@ var require_pluggable_auth_handler = __commonJS({
     exports.PluggableAuthHandler = exports.ExecutableError = void 0;
     var executable_response_1 = require_executable_response();
     var childProcess = __require("child_process");
-    var fs8 = __require("fs");
+    var fs9 = __require("fs");
     var ExecutableError = class extends Error {
       /**
        * The exit code returned by the executable.
@@ -18066,8 +18066,8 @@ var require_pluggable_auth_handler = __commonJS({
             if (code === 0) {
               try {
                 const responseJson = JSON.parse(output);
-                const response2 = new executable_response_1.ExecutableResponse(responseJson);
-                return resolve7(response2);
+                const response3 = new executable_response_1.ExecutableResponse(responseJson);
+                return resolve7(response3);
               } catch (error) {
                 if (error instanceof executable_response_1.ExecutableResponseError) {
                   return reject(error);
@@ -18090,14 +18090,14 @@ var require_pluggable_auth_handler = __commonJS({
         }
         let filePath;
         try {
-          filePath = await fs8.promises.realpath(this.outputFile);
+          filePath = await fs9.promises.realpath(this.outputFile);
         } catch {
           return void 0;
         }
-        if (!(await fs8.promises.lstat(filePath)).isFile()) {
+        if (!(await fs9.promises.lstat(filePath)).isFile()) {
           return void 0;
         }
-        const responseString = await fs8.promises.readFile(filePath, {
+        const responseString = await fs9.promises.readFile(filePath, {
           encoding: "utf8"
         });
         if (responseString === "") {
@@ -18105,8 +18105,8 @@ var require_pluggable_auth_handler = __commonJS({
         }
         try {
           const responseJson = JSON.parse(responseString);
-          const response2 = new executable_response_1.ExecutableResponse(responseJson);
-          if (response2.isValid()) {
+          const response3 = new executable_response_1.ExecutableResponse(responseJson);
+          if (response3.isValid()) {
             return new executable_response_1.ExecutableResponse(responseJson);
           }
           return void 0;
@@ -18364,9 +18364,9 @@ var require_externalAccountAuthorizedUserClient = __commonJS({
         authclient_1.AuthClient.setMethodName(opts, "refreshToken");
         this.applyClientAuthenticationOptions(opts);
         try {
-          const response2 = await this.transporter.request(opts);
-          const tokenRefreshResponse = response2.data;
-          tokenRefreshResponse.res = response2;
+          const response3 = await this.transporter.request(opts);
+          const tokenRefreshResponse = response3.data;
+          tokenRefreshResponse.res = response3;
           return tokenRefreshResponse;
         } catch (error) {
           if (error instanceof gaxios_1.GaxiosError && error.response) {
@@ -18449,12 +18449,12 @@ var require_externalAccountAuthorizedUserClient = __commonJS({
        * @return A promise that resolves with the successful response.
        */
       async requestAsync(opts, reAuthRetried = false) {
-        let response2;
+        let response3;
         try {
           const requestHeaders = await this.getRequestHeaders();
           opts.headers = gaxios_1.Gaxios.mergeHeaders(opts.headers);
           this.addUserProjectAndAuthHeaders(opts.headers, requestHeaders);
-          response2 = await this.transporter.request(opts);
+          response3 = await this.transporter.request(opts);
         } catch (e2) {
           const res2 = e2.response;
           if (res2) {
@@ -18468,7 +18468,7 @@ var require_externalAccountAuthorizedUserClient = __commonJS({
           }
           throw e2;
         }
-        return response2;
+        return response3;
       }
       /**
        * Forces token refresh, even if unexpired tokens are currently cached.
@@ -18508,7 +18508,7 @@ var require_gdchclient = __commonJS({
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.GdchClient = exports.GDCH_SERVICE_ACCOUNT_TYPE = void 0;
     var crypto2 = __require("crypto");
-    var fs8 = __require("fs");
+    var fs9 = __require("fs");
     var https3 = __require("https");
     var oauth2client_1 = require_oauth2client();
     var DEFAULT_LIFETIME_IN_SECONDS = 3600;
@@ -18731,7 +18731,7 @@ var require_gdchclient = __commonJS({
         const currentPath = this.caCertPath;
         this.caAgentPromise = (async () => {
           try {
-            const ca = await fs8.promises.readFile(currentPath);
+            const ca = await fs9.promises.readFile(currentPath);
             return new https3.Agent({ ca });
           } catch (err) {
             if (this.cachedCaCertPath === currentPath) {
@@ -18791,11 +18791,11 @@ var require_googleauth = __commonJS({
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.GoogleAuth = exports.GoogleAuthExceptionMessages = void 0;
     var child_process_1 = __require("child_process");
-    var fs8 = __require("fs");
+    var fs9 = __require("fs");
     var gaxios_1 = require_src2();
     var gcpMetadata = require_src4();
     var os = __require("os");
-    var path13 = __require("path");
+    var path14 = __require("path");
     var crypto_1 = require_crypto3();
     var computeclient_1 = require_computeclient();
     var idtokenclient_1 = require_idtokenclient();
@@ -19080,20 +19080,20 @@ var require_googleauth = __commonJS({
         if (!configDir) {
           if (this._isWindows()) {
             if (process.env["APPDATA"]) {
-              configDir = path13.join(process.env["APPDATA"], "gcloud");
+              configDir = path14.join(process.env["APPDATA"], "gcloud");
             }
           } else {
             const home = process.env["HOME"];
             if (home) {
-              configDir = path13.join(home, ".config", "gcloud");
+              configDir = path14.join(home, ".config", "gcloud");
             }
           }
         }
         if (!configDir) {
           return null;
         }
-        const location2 = path13.join(configDir, "application_default_credentials.json");
-        if (!fs8.existsSync(location2)) {
+        const location2 = path14.join(configDir, "application_default_credentials.json");
+        if (!fs9.existsSync(location2)) {
           return null;
         }
         const client = await this._getApplicationCredentialsFromFilePath(location2, options);
@@ -19110,8 +19110,8 @@ var require_googleauth = __commonJS({
           throw new Error("The file path is invalid.");
         }
         try {
-          filePath = fs8.realpathSync(filePath);
-          if (!fs8.lstatSync(filePath).isFile()) {
+          filePath = fs9.realpathSync(filePath);
+          if (!fs9.lstatSync(filePath).isFile()) {
             throw new Error();
           }
         } catch (err) {
@@ -19120,7 +19120,7 @@ var require_googleauth = __commonJS({
           }
           throw err;
         }
-        const readStream = fs8.createReadStream(filePath);
+        const readStream = fs9.createReadStream(filePath);
         return this.fromStream(readStream, options);
       }
       /**
@@ -19447,8 +19447,8 @@ var require_googleauth = __commonJS({
         if (this.jsonContent) {
           return this._cacheClientFromJSON(this.jsonContent, this.clientOptions);
         } else if (this.keyFilename) {
-          const filePath = path13.resolve(this.keyFilename);
-          const stream = fs8.createReadStream(filePath);
+          const filePath = path14.resolve(this.keyFilename);
+          const stream = fs9.createReadStream(filePath);
           return await this.fromStreamAsync(stream, this.clientOptions);
         } else if (this.apiKey) {
           const client = await this.fromAPIKey(this.apiKey, this.clientOptions);
@@ -19742,12 +19742,12 @@ var require_downscopedclient = __commonJS({
        * @return A promise that resolves with the successful response.
        */
       async requestAsync(opts, reAuthRetried = false) {
-        let response2;
+        let response3;
         try {
           const requestHeaders = await this.getRequestHeaders();
           opts.headers = gaxios_1.Gaxios.mergeHeaders(opts.headers);
           this.addUserProjectAndAuthHeaders(opts.headers, requestHeaders);
-          response2 = await this.transporter.request(opts);
+          response3 = await this.transporter.request(opts);
         } catch (e2) {
           const res2 = e2.response;
           if (res2) {
@@ -19761,7 +19761,7 @@ var require_downscopedclient = __commonJS({
           }
           throw e2;
         }
-        return response2;
+        return response3;
       }
       /**
        * Forces token refresh, even if unexpired tokens are currently cached.
@@ -21102,14 +21102,14 @@ var require_util3 = __commonJS({
         }
         const port = url.port != null ? url.port : url.protocol === "https:" ? 443 : 80;
         let origin = url.origin != null ? url.origin : `${url.protocol || ""}//${url.hostname || ""}:${port}`;
-        let path13 = url.path != null ? url.path : `${url.pathname || ""}${url.search || ""}`;
+        let path14 = url.path != null ? url.path : `${url.pathname || ""}${url.search || ""}`;
         if (origin[origin.length - 1] === "/") {
           origin = origin.slice(0, origin.length - 1);
         }
-        if (path13 && path13[0] !== "/") {
-          path13 = `/${path13}`;
+        if (path14 && path14[0] !== "/") {
+          path14 = `/${path14}`;
         }
-        return new URL(`${origin}${path13}`);
+        return new URL(`${origin}${path14}`);
       }
       if (!isHttpOrHttpsPrefixed(url.origin || url.protocol)) {
         throw new InvalidArgumentError("Invalid URL protocol: the URL must start with `http:` or `https:`.");
@@ -21930,9 +21930,9 @@ var require_diagnostics = __commonJS({
         "undici:client:sendHeaders",
         (evt) => {
           const {
-            request: { method, path: path13, origin }
+            request: { method, path: path14, origin }
           } = evt;
-          debugLog("sending request to %s %s%s", method, origin, path13);
+          debugLog("sending request to %s %s%s", method, origin, path14);
         }
       );
     }
@@ -21950,14 +21950,14 @@ var require_diagnostics = __commonJS({
         "undici:request:headers",
         (evt) => {
           const {
-            request: { method, path: path13, origin },
+            request: { method, path: path14, origin },
             response: { statusCode }
           } = evt;
           debugLog(
             "received response to %s %s%s - HTTP %d",
             method,
             origin,
-            path13,
+            path14,
             statusCode
           );
         }
@@ -21966,23 +21966,23 @@ var require_diagnostics = __commonJS({
         "undici:request:trailers",
         (evt) => {
           const {
-            request: { method, path: path13, origin }
+            request: { method, path: path14, origin }
           } = evt;
-          debugLog("trailers received from %s %s%s", method, origin, path13);
+          debugLog("trailers received from %s %s%s", method, origin, path14);
         }
       );
       diagnosticsChannel.subscribe(
         "undici:request:error",
         (evt) => {
           const {
-            request: { method, path: path13, origin },
+            request: { method, path: path14, origin },
             error
           } = evt;
           debugLog(
             "request to %s %s%s errored - %s",
             method,
             origin,
-            path13,
+            path14,
             error.message
           );
         }
@@ -22097,7 +22097,7 @@ var require_request = __commonJS({
     var kHandler = /* @__PURE__ */ Symbol("handler");
     var Request2 = class {
       constructor(origin, {
-        path: path13,
+        path: path14,
         method,
         body,
         headers: headers2,
@@ -22114,11 +22114,11 @@ var require_request = __commonJS({
         maxRedirections,
         typeOfService
       }, handler) {
-        if (typeof path13 !== "string") {
+        if (typeof path14 !== "string") {
           throw new InvalidArgumentError("path must be a string");
-        } else if (path13[0] !== "/" && !(path13.startsWith("http://") || path13.startsWith("https://")) && method !== "CONNECT") {
+        } else if (path14[0] !== "/" && !(path14.startsWith("http://") || path14.startsWith("https://")) && method !== "CONNECT") {
           throw new InvalidArgumentError("path must be an absolute URL or start with a slash");
-        } else if (invalidPathRegex.test(path13)) {
+        } else if (invalidPathRegex.test(path14)) {
           throw new InvalidArgumentError("invalid request path");
         }
         if (typeof method !== "string") {
@@ -22193,7 +22193,7 @@ var require_request = __commonJS({
         this.completed = false;
         this.aborted = false;
         this.upgrade = upgrade || null;
-        this.path = query ? serializePathWithQuery(path13, query) : path13;
+        this.path = query ? serializePathWithQuery(path14, query) : path14;
         this.origin = origin;
         this.protocol = getProtocolFromUrlString(origin);
         this.idempotent = idempotent == null ? method === "HEAD" || method === "GET" : idempotent;
@@ -22511,7 +22511,7 @@ var require_wrap_handler = __commonJS({
       }
     };
     function toRawHeaderValue(value) {
-      return Array.isArray(value) ? value.map((item) => Buffer.from(item, "latin1")) : Buffer.from(value, "latin1");
+      return Array.isArray(value) ? value.map((item2) => Buffer.from(item2, "latin1")) : Buffer.from(value, "latin1");
     }
   }
 });
@@ -24985,21 +24985,21 @@ var require_util4 = __commonJS({
     var { isUint8Array } = __require("node:util/types");
     var { webidl } = require_webidl();
     var { isomorphicEncode, collectASequenceOfCodePoints, removeChars } = require_infra();
-    function responseURL(response2) {
-      const urlList = response2.urlList;
+    function responseURL(response3) {
+      const urlList = response3.urlList;
       const length = urlList.length;
       return length === 0 ? null : urlList[length - 1].toString();
     }
-    function responseLocationURL(response2, requestFragment) {
-      if (!redirectStatusSet.has(response2.status)) {
+    function responseLocationURL(response3, requestFragment) {
+      if (!redirectStatusSet.has(response3.status)) {
         return null;
       }
-      let location2 = response2.headersList.get("location", true);
+      let location2 = response3.headersList.get("location", true);
       if (location2 !== null && isValidHeaderValue(location2)) {
         if (!isValidEncodedURL(location2)) {
           location2 = normalizeBinaryStringToUtf8(location2);
         }
-        location2 = new URL(location2, responseURL(response2));
+        location2 = new URL(location2, responseURL(response3));
       }
       if (location2 && !location2.hash) {
         location2.hash = requestFragment;
@@ -26301,17 +26301,17 @@ var require_body = __commonJS({
       }
       assert(webidl.is.ReadableStream(stream));
       let action2 = null;
-      let source = null;
+      let source2 = null;
       let length = null;
       let type = null;
       if (typeof object4 === "string") {
-        source = object4;
+        source2 = object4;
         type = "text/plain;charset=UTF-8";
       } else if (webidl.is.URLSearchParams(object4)) {
-        source = object4.toString();
+        source2 = object4.toString();
         type = "application/x-www-form-urlencoded;charset=UTF-8";
       } else if (webidl.is.BufferSource(object4)) {
-        source = webidl.util.getCopyOfBytesHeldByBufferSource(object4);
+        source2 = webidl.util.getCopyOfBytesHeldByBufferSource(object4);
       } else if (webidl.is.FormData(object4)) {
         const boundary = `----formdata-undici-0${`${random(1e11)}`.padStart(11, "0")}`;
         const prefix = `--${boundary}\r
@@ -26350,7 +26350,7 @@ Content-Type: ${value.type || "application/octet-stream"}\r
         if (hasUnknownSizeValue) {
           length = null;
         }
-        source = object4;
+        source2 = object4;
         action2 = async function* () {
           for (const part of blobParts) {
             if (part.stream) {
@@ -26362,7 +26362,7 @@ Content-Type: ${value.type || "application/octet-stream"}\r
         };
         type = `multipart/form-data; boundary=${boundary}`;
       } else if (webidl.is.Blob(object4)) {
-        source = object4;
+        source2 = object4;
         length = object4.size;
         if (object4.type) {
           type = object4.type;
@@ -26378,10 +26378,10 @@ Content-Type: ${value.type || "application/octet-stream"}\r
         }
         stream = webidl.is.ReadableStream(object4) ? object4 : ReadableStreamFrom(object4);
       }
-      if (typeof source === "string" || isUint8Array(source)) {
+      if (typeof source2 === "string" || isUint8Array(source2)) {
         action2 = () => {
-          length = typeof source === "string" ? Buffer.byteLength(source) : source.length;
-          return source;
+          length = typeof source2 === "string" ? Buffer.byteLength(source2) : source2.length;
+          return source2;
         };
       }
       if (action2 != null) {
@@ -26402,7 +26402,7 @@ Content-Type: ${value.type || "application/octet-stream"}\r
           queueMicrotask(() => readableStreamClose(controller));
         })();
       }
-      const body = { stream, source, length };
+      const body = { stream, source: source2, length };
       return [body, type];
     }
     function safelyExtractBody(object4, keepalive = false) {
@@ -26586,7 +26586,7 @@ var require_client_h1 = __commonJS({
       kHTTPContext,
       kClosed
     } = require_symbols();
-    var constants2 = require_constants2();
+    var constants3 = require_constants2();
     var EMPTY_BUF = Buffer.alloc(0);
     var FastBuffer = Buffer[Symbol.species];
     var removeAllListeners = util2.removeAllListeners;
@@ -26715,7 +26715,7 @@ var require_client_h1 = __commonJS({
          */
       constructor(client, socket, { exports: exports2 }) {
         this.llhttp = exports2;
-        this.ptr = this.llhttp.llhttp_alloc(constants2.TYPE.RESPONSE);
+        this.ptr = this.llhttp.llhttp_alloc(constants3.TYPE.RESPONSE);
         this.client = client;
         this.socket = socket;
         this.timeout = null;
@@ -26811,11 +26811,11 @@ var require_client_h1 = __commonJS({
             currentParser = null;
             currentBufferRef = null;
           }
-          if (ret !== constants2.ERROR.OK) {
+          if (ret !== constants3.ERROR.OK) {
             const data = chunk.subarray(llhttp.llhttp_get_error_pos(this.ptr) - currentBufferPtr);
-            if (ret === constants2.ERROR.PAUSED_UPGRADE) {
+            if (ret === constants3.ERROR.PAUSED_UPGRADE) {
               this.onUpgrade(data);
-            } else if (ret === constants2.ERROR.PAUSED) {
+            } else if (ret === constants3.ERROR.PAUSED) {
               this.paused = true;
               socket.unshift(data);
             } else {
@@ -26838,10 +26838,10 @@ var require_client_h1 = __commonJS({
         } finally {
           currentParser = null;
         }
-        if (ret === constants2.ERROR.OK) {
+        if (ret === constants3.ERROR.OK) {
           return null;
         }
-        if (ret === constants2.ERROR.PAUSED || ret === constants2.ERROR.PAUSED_UPGRADE) {
+        if (ret === constants3.ERROR.PAUSED || ret === constants3.ERROR.PAUSED_UPGRADE) {
           this.paused = true;
           return null;
         }
@@ -26858,7 +26858,7 @@ var require_client_h1 = __commonJS({
           const len = new Uint8Array(llhttp.memory.buffer, ptr).indexOf(0);
           message = "Response does not match the HTTP/1.1 protocol (" + Buffer.from(llhttp.memory.buffer, ptr, len).toString() + ")";
         }
-        return new HTTPParserError(message, constants2.ERROR[ret], data);
+        return new HTTPParserError(message, constants3.ERROR[ret], data);
       }
       destroy() {
         assert(currentParser === null);
@@ -27068,7 +27068,7 @@ var require_client_h1 = __commonJS({
           socket[kBlocking] = false;
           client[kResume]();
         }
-        return pause ? constants2.ERROR.PAUSED : 0;
+        return pause ? constants3.ERROR.PAUSED : 0;
       }
       /**
        * @param {Buffer} buf
@@ -27094,7 +27094,7 @@ var require_client_h1 = __commonJS({
         }
         this.bytesRead += buf.length;
         if (request.onData(buf) === false) {
-          return constants2.ERROR.PAUSED;
+          return constants3.ERROR.PAUSED;
         }
         return 0;
       }
@@ -27134,13 +27134,13 @@ var require_client_h1 = __commonJS({
         if (socket[kWriting]) {
           assert(client[kRunning] === 0);
           util2.destroy(socket, new InformationalError("reset"));
-          return constants2.ERROR.PAUSED;
+          return constants3.ERROR.PAUSED;
         } else if (!shouldKeepAlive) {
           util2.destroy(socket, new InformationalError("reset"));
-          return constants2.ERROR.PAUSED;
+          return constants3.ERROR.PAUSED;
         } else if (socket[kReset] && client[kRunning] === 0) {
           util2.destroy(socket, new InformationalError("reset"));
-          return constants2.ERROR.PAUSED;
+          return constants3.ERROR.PAUSED;
         } else if (client[kPipelining] == null || client[kPipelining] === 1) {
           setImmediate(client[kResume]);
         } else {
@@ -27375,7 +27375,7 @@ var require_client_h1 = __commonJS({
       return method !== "GET" && method !== "HEAD" && method !== "OPTIONS" && method !== "TRACE" && method !== "CONNECT";
     }
     function writeH1(client, request) {
-      const { method, path: path13, host, upgrade, blocking, reset } = request;
+      const { method, path: path14, host, upgrade, blocking, reset } = request;
       let { body, headers: headers2, contentLength } = request;
       const expectsPayload = method === "PUT" || method === "POST" || method === "PATCH" || method === "QUERY" || method === "PROPFIND" || method === "PROPPATCH";
       if (util2.isFormDataLike(body)) {
@@ -27453,7 +27453,7 @@ var require_client_h1 = __commonJS({
       if (socket.setTypeOfService) {
         socket.setTypeOfService(request.typeOfService);
       }
-      let header = `${method} ${path13} HTTP/1.1\r
+      let header = `${method} ${path14} HTTP/1.1\r
 `;
       if (typeof host === "string") {
         header += `host: ${host}\r
@@ -28029,8 +28029,8 @@ var require_client_h2 = __commonJS({
       this[kSocket][kError] = err;
       this[kClient][kOnError](err);
     }
-    function onHttp2FrameError(type, code, id4) {
-      if (id4 === 0) {
+    function onHttp2FrameError(type, code, id5) {
+      if (id5 === 0) {
         const err = new InformationalError(`HTTP/2: "frameError" received - type ${type}, code ${code}`);
         this[kSocket][kError] = err;
         this[kClient][kOnError](err);
@@ -28132,7 +28132,7 @@ var require_client_h2 = __commonJS({
       const headersTimeout = request.headersTimeout ?? client[kHeadersTimeout];
       const bodyTimeout = request.bodyTimeout ?? client[kBodyTimeout];
       const session = client[kHTTP2Session];
-      const { method, path: path13, host, upgrade, expectContinue, signal, protocol, headers: reqHeaders } = request;
+      const { method, path: path14, host, upgrade, expectContinue, signal, protocol, headers: reqHeaders } = request;
       let { body } = request;
       if (upgrade != null && upgrade !== "websocket") {
         util2.errorRequest(client, request, new InvalidArgumentError(`Custom upgrade "${upgrade}" not supported over HTTP/2`));
@@ -28201,7 +28201,7 @@ var require_client_h2 = __commonJS({
           }
           headers2[HTTP2_HEADER_METHOD] = "CONNECT";
           headers2[HTTP2_HEADER_PROTOCOL] = "websocket";
-          headers2[HTTP2_HEADER_PATH] = path13;
+          headers2[HTTP2_HEADER_PATH] = path14;
           if (protocol === "ws:" || protocol === "wss:") {
             headers2[HTTP2_HEADER_SCHEME] = protocol === "ws:" ? "http" : "https";
           } else {
@@ -28243,7 +28243,7 @@ var require_client_h2 = __commonJS({
         stream.setTimeout(headersTimeout);
         return true;
       }
-      headers2[HTTP2_HEADER_PATH] = path13;
+      headers2[HTTP2_HEADER_PATH] = path14;
       headers2[HTTP2_HEADER_SCHEME] = protocol === "http:" ? "http" : "https";
       const expectsPayload = method === "PUT" || method === "POST" || method === "PATCH";
       if (body && typeof body.read === "function") {
@@ -29187,12 +29187,12 @@ var require_pool_base = __commonJS({
         const queue = this[kQueue];
         let needDrain = false;
         while (!needDrain) {
-          const item = queue.shift();
-          if (!item) {
+          const item2 = queue.shift();
+          if (!item2) {
             break;
           }
           this[kQueued]--;
-          needDrain = !client.dispatch(item.opts, item.handler);
+          needDrain = !client.dispatch(item2.opts, item2.handler);
         }
         client[kNeedDrain] = needDrain;
         if (!needDrain && this[kNeedDrain]) {
@@ -29278,11 +29278,11 @@ var require_pool_base = __commonJS({
       }
       [kDestroy](err) {
         while (true) {
-          const item = this[kQueue].shift();
-          if (!item) {
+          const item2 = this[kQueue].shift();
+          if (!item2) {
             break;
           }
-          item.handler.onError(err);
+          item2.handler.onError(err);
         }
         const destroyAll = new Array(this[kClients].length);
         for (let i2 = 0; i2 < this[kClients].length; i2++) {
@@ -30595,10 +30595,10 @@ var require_proxy_agent = __commonJS({
         };
         const {
           origin,
-          path: path13 = "/",
+          path: path14 = "/",
           headers: headers2 = {}
         } = opts;
-        opts.path = origin + path13;
+        opts.path = origin + path14;
         if (!("host" in headers2) && !("Host" in headers2)) {
           const { host } = new URL(origin);
           headers2.host = host;
@@ -30757,18 +30757,18 @@ var require_proxy_agent = __commonJS({
         }
       }
       [kClose]() {
-        const promises2 = [this[kAgent].close()];
+        const promises = [this[kAgent].close()];
         if (this[kClient]) {
-          promises2.push(this[kClient].close());
+          promises.push(this[kClient].close());
         }
-        return Promise.all(promises2);
+        return Promise.all(promises);
       }
       [kDestroy]() {
-        const promises2 = [this[kAgent].destroy()];
+        const promises = [this[kAgent].destroy()];
         if (this[kClient]) {
-          promises2.push(this[kClient].destroy());
+          promises.push(this[kClient].destroy());
         }
-        return Promise.all(promises2);
+        return Promise.all(promises);
       }
     };
     function buildHeaders(headers2) {
@@ -32707,20 +32707,20 @@ var require_mock_utils = __commonJS({
       }
       return normalizedQp;
     }
-    function safeUrl(path13) {
-      if (typeof path13 !== "string") {
-        return path13;
+    function safeUrl(path14) {
+      if (typeof path14 !== "string") {
+        return path14;
       }
-      const pathSegments = path13.split("?", 3);
+      const pathSegments = path14.split("?", 3);
       if (pathSegments.length !== 2) {
-        return path13;
+        return path14;
       }
       const qp = new URLSearchParams(pathSegments.pop());
       qp.sort();
       return [...pathSegments, qp.toString()].join("?");
     }
-    function matchKey(mockDispatch2, { path: path13, method, body, headers: headers2 }) {
-      const pathMatch = matchValue(mockDispatch2.path, path13);
+    function matchKey(mockDispatch2, { path: path14, method, body, headers: headers2 }) {
+      const pathMatch = matchValue(mockDispatch2.path, path14);
       const methodMatch = matchValue(mockDispatch2.method, method);
       const bodyMatch = typeof mockDispatch2.body !== "undefined" ? matchValue(mockDispatch2.body, body) : true;
       const headersMatch = matchHeaders(mockDispatch2, headers2);
@@ -32745,8 +32745,8 @@ var require_mock_utils = __commonJS({
       const basePath = key.query ? serializePathWithQuery(key.path, key.query) : key.path;
       const resolvedPath = typeof basePath === "string" ? safeUrl(basePath) : basePath;
       const resolvedPathWithoutTrailingSlash = removeTrailingSlash(resolvedPath);
-      let matchedMockDispatches = mockDispatches.filter(({ consumed }) => !consumed).filter(({ path: path13, ignoreTrailingSlash }) => {
-        return ignoreTrailingSlash ? matchValue(removeTrailingSlash(safeUrl(path13)), resolvedPathWithoutTrailingSlash) : matchValue(safeUrl(path13), resolvedPath);
+      let matchedMockDispatches = mockDispatches.filter(({ consumed }) => !consumed).filter(({ path: path14, ignoreTrailingSlash }) => {
+        return ignoreTrailingSlash ? matchValue(removeTrailingSlash(safeUrl(path14)), resolvedPathWithoutTrailingSlash) : matchValue(safeUrl(path14), resolvedPath);
       });
       if (matchedMockDispatches.length === 0) {
         throw new MockNotMatchedError(`Mock dispatch not matched for path '${resolvedPath}'`);
@@ -32785,19 +32785,19 @@ var require_mock_utils = __commonJS({
         mockDispatches.splice(index, 1);
       }
     }
-    function removeTrailingSlash(path13) {
-      while (path13.endsWith("/")) {
-        path13 = path13.slice(0, -1);
+    function removeTrailingSlash(path14) {
+      while (path14.endsWith("/")) {
+        path14 = path14.slice(0, -1);
       }
-      if (path13.length === 0) {
-        path13 = "/";
+      if (path14.length === 0) {
+        path14 = "/";
       }
-      return path13;
+      return path14;
     }
     function buildKey(opts) {
-      const { path: path13, method, body, headers: headers2, query } = opts;
+      const { path: path14, method, body, headers: headers2, query } = opts;
       return {
-        path: path13,
+        path: path14,
         method,
         body,
         headers: headers2,
@@ -33054,11 +33054,11 @@ var require_mock_interceptor = __commonJS({
         this[kDefaultTrailers] = {};
         this[kContentLength] = false;
       }
-      createMockScopeDispatchData({ statusCode, data, responseOptions }) {
+      createMockScopeDispatchData({ statusCode, data, responseOptions: responseOptions2 }) {
         const responseData = getResponseData(data);
         const contentLength = this[kContentLength] ? { "content-length": responseData.length } : {};
-        const headers2 = { ...this[kDefaultHeaders], ...contentLength, ...responseOptions.headers };
-        const trailers = { ...this[kDefaultTrailers], ...responseOptions.trailers };
+        const headers2 = { ...this[kDefaultHeaders], ...contentLength, ...responseOptions2.headers };
+        const trailers = { ...this[kDefaultTrailers], ...responseOptions2.trailers };
         return { statusCode, data, headers: headers2, trailers };
       }
       validateReplyParameters(replyParameters) {
@@ -33487,10 +33487,10 @@ var require_pending_interceptors_formatter = __commonJS({
       }
       format(pendingInterceptors) {
         const withPrettyHeaders = pendingInterceptors.map(
-          ({ method, path: path13, data: { statusCode }, persist, times, timesInvoked, origin }) => ({
+          ({ method, path: path14, data: { statusCode }, persist, times, timesInvoked, origin }) => ({
             Method: method,
             Origin: origin,
-            Path: path13,
+            Path: path14,
             "Status code": statusCode,
             Persistent: persist ? PERSISTENT : NOT_PERSISTENT,
             Invocations: timesInvoked,
@@ -33572,9 +33572,9 @@ var require_mock_agent = __commonJS({
         const acceptNonStandardSearchParameters = this[kMockAgentAcceptsNonStandardSearchParameters];
         const dispatchOpts = { ...opts };
         if (acceptNonStandardSearchParameters && dispatchOpts.path) {
-          const [path13, searchParams] = dispatchOpts.path.split("?");
+          const [path14, searchParams] = dispatchOpts.path.split("?");
           const normalizedSearchParams = normalizeSearchParams(searchParams, acceptNonStandardSearchParameters);
-          dispatchOpts.path = `${path13}?${normalizedSearchParams}`;
+          dispatchOpts.path = `${path14}?${normalizedSearchParams}`;
         }
         return this[kAgent].dispatch(dispatchOpts, handler);
       }
@@ -33779,7 +33779,7 @@ var require_snapshot_recorder = __commonJS({
   "node_modules/undici/lib/mock/snapshot-recorder.js"(exports, module) {
     "use strict";
     var { writeFile, readFile, mkdir } = __require("node:fs/promises");
-    var { dirname: dirname8, resolve: resolve7 } = __require("node:path");
+    var { dirname: dirname7, resolve: resolve7 } = __require("node:path");
     var { setTimeout: setTimeout2, clearTimeout: clearTimeout2 } = __require("node:timers");
     var { InvalidArgumentError, UndiciError } = require_errors();
     var { hashId, isUrlExcludedFactory, normalizeHeaders, createHeaderFilters } = require_snapshot_utils();
@@ -33897,7 +33897,7 @@ var require_snapshot_recorder = __commonJS({
        * @param {SnapshotEntryResponse} response - Response data to record
        * @return {Promise<void>} - Resolves when the recording is complete
        */
-      async record(requestOpts, response2) {
+      async record(requestOpts, response3) {
         if (!this.shouldRecord(requestOpts)) {
           return;
         }
@@ -33906,12 +33906,12 @@ var require_snapshot_recorder = __commonJS({
         }
         const request = formatRequestKey(requestOpts, this.#headerFilters, this.matchOptions);
         const hash3 = createRequestHash(request);
-        const normalizedHeaders = normalizeHeaders(response2.headers);
+        const normalizedHeaders = normalizeHeaders(response3.headers);
         const responseData = {
-          statusCode: response2.statusCode,
+          statusCode: response3.statusCode,
           headers: filterHeadersForStorage(normalizedHeaders, this.#headerFilters, this.matchOptions),
-          body: Buffer.isBuffer(response2.body) ? response2.body.toString("base64") : Buffer.from(String(response2.body || "")).toString("base64"),
-          trailers: response2.trailers
+          body: Buffer.isBuffer(response3.body) ? response3.body.toString("base64") : Buffer.from(String(response3.body || "")).toString("base64"),
+          trailers: response3.trailers
         };
         if (this.#snapshots.size >= this.#maxSnapshots && !this.#snapshots.has(hash3)) {
           const oldestKey = this.#snapshots.keys().next().value;
@@ -33975,12 +33975,12 @@ var require_snapshot_recorder = __commonJS({
        * @return {Promise<void>} - Resolves when snapshots are loaded
        */
       async loadSnapshots(filePath) {
-        const path13 = filePath || this.#snapshotPath;
-        if (!path13) {
+        const path14 = filePath || this.#snapshotPath;
+        if (!path14) {
           throw new InvalidArgumentError("Snapshot path is required");
         }
         try {
-          const data = await readFile(resolve7(path13), "utf8");
+          const data = await readFile(resolve7(path14), "utf8");
           const parsed = JSON.parse(data);
           if (Array.isArray(parsed)) {
             this.#snapshots.clear();
@@ -33994,7 +33994,7 @@ var require_snapshot_recorder = __commonJS({
           if (error.code === "ENOENT") {
             this.#snapshots.clear();
           } else {
-            throw new UndiciError(`Failed to load snapshots from ${path13}`, { cause: error });
+            throw new UndiciError(`Failed to load snapshots from ${path14}`, { cause: error });
           }
         }
       }
@@ -34005,12 +34005,12 @@ var require_snapshot_recorder = __commonJS({
        * @returns {Promise<void>} - Resolves when snapshots are saved
        */
       async saveSnapshots(filePath) {
-        const path13 = filePath || this.#snapshotPath;
-        if (!path13) {
+        const path14 = filePath || this.#snapshotPath;
+        if (!path14) {
           throw new InvalidArgumentError("Snapshot path is required");
         }
-        const resolvedPath = resolve7(path13);
-        await mkdir(dirname8(resolvedPath), { recursive: true });
+        const resolvedPath = resolve7(path14);
+        await mkdir(dirname7(resolvedPath), { recursive: true });
         const data = Array.from(this.#snapshots.entries()).map(([hash3, snapshot]) => ({
           hash: hash3,
           snapshot
@@ -34296,7 +34296,7 @@ var require_snapshot_agent = __commonJS({
        */
       #replaySnapshot(snapshot, handler) {
         try {
-          const { response: response2 } = snapshot;
+          const { response: response3 } = snapshot;
           const controller = {
             pause() {
             },
@@ -34310,10 +34310,10 @@ var require_snapshot_agent = __commonJS({
             paused: false
           };
           handler.onRequestStart(controller);
-          handler.onResponseStart(controller, response2.statusCode, response2.headers);
-          const body = Buffer.from(response2.body, "base64");
+          handler.onResponseStart(controller, response3.statusCode, response3.headers);
+          const body = Buffer.from(response3.body, "base64");
           handler.onResponseData(controller, body);
-          handler.onResponseEnd(controller, response2.trailers);
+          handler.onResponseEnd(controller, response3.trailers);
         } catch (error) {
           handler.onError?.(error);
         }
@@ -34355,10 +34355,10 @@ var require_snapshot_agent = __commonJS({
        */
       #setupMockInterceptors() {
         for (const snapshot of this[kSnapshotRecorder].getSnapshots()) {
-          const { request, responses, response: response2 } = snapshot;
+          const { request, responses, response: response3 } = snapshot;
           const url = new URL(request.url);
           const mockPool = this.get(url.origin);
-          const responseData = responses ? responses[0] : response2;
+          const responseData = responses ? responses[0] : response3;
           if (!responseData) continue;
           mockPool.intercept({
             path: url.pathname + url.search,
@@ -34641,15 +34641,15 @@ var require_redirect_handler = __commonJS({
           return;
         }
         const { origin, pathname, search } = util2.parseURL(new URL(this.location, this.opts.origin && new URL(this.opts.path, this.opts.origin)));
-        const path13 = search ? `${pathname}${search}` : pathname;
-        const redirectUrlString = `${origin}${path13}`;
+        const path14 = search ? `${pathname}${search}` : pathname;
+        const redirectUrlString = `${origin}${path14}`;
         for (const historyUrl of this.history) {
           if (historyUrl.toString() === redirectUrlString) {
             throw new InvalidArgumentError(`Redirect loop detected. Cannot redirect to ${origin}. This typically happens when using a Client or Pool with cross-origin redirects. Use an Agent for cross-origin redirects.`);
           }
         }
         this.opts.headers = cleanRequestHeaders(this.opts.headers, statusCode === 303, this.opts.origin !== origin);
-        this.opts.path = path13;
+        this.opts.path = path14;
         this.opts.origin = origin;
         this.opts.query = null;
       }
@@ -36409,10 +36409,10 @@ var require_cache_handler = __commonJS({
       }
       return locationUrl.pathname + locationUrl.search;
     }
-    function deleteCachedUri(store, cacheKey, path13) {
+    function deleteCachedUri(store, cacheKey, path14) {
       deleteCachedValue(store, {
         ...cacheKey,
-        path: path13
+        path: path14
       });
       for (let i2 = 0; i2 < util2.safeHTTPMethods.length; i2++) {
         const method = util2.safeHTTPMethods[i2];
@@ -36420,7 +36420,7 @@ var require_cache_handler = __commonJS({
           deleteCachedValue(store, {
             ...cacheKey,
             method,
-            path: path13
+            path: path14
           });
         }
       }
@@ -36431,9 +36431,9 @@ var require_cache_handler = __commonJS({
       }
       const values = Array.isArray(headerValue) ? headerValue : [headerValue];
       for (let i2 = 0; i2 < values.length; i2++) {
-        const path13 = getSameOriginPath(cacheKey, values[i2]);
-        if (path13 !== void 0) {
-          deleteCachedUri(store, cacheKey, path13);
+        const path14 = getSameOriginPath(cacheKey, values[i2]);
+        if (path14 !== void 0) {
+          deleteCachedUri(store, cacheKey, path14);
         }
       }
     }
@@ -39334,28 +39334,28 @@ var require_response = __commonJS({
       /**
        * @param {Response} response
        */
-      static getResponseHeaders(response2) {
-        return response2.#headers;
+      static getResponseHeaders(response3) {
+        return response3.#headers;
       }
       /**
        * @param {Response} response
        * @param {Headers} newHeaders
        */
-      static setResponseHeaders(response2, newHeaders) {
-        response2.#headers = newHeaders;
+      static setResponseHeaders(response3, newHeaders) {
+        response3.#headers = newHeaders;
       }
       /**
        * @param {Response} response
        */
-      static getResponseState(response2) {
-        return response2.#state;
+      static getResponseState(response3) {
+        return response3.#state;
       }
       /**
        * @param {Response} response
        * @param {any} newState
        */
-      static setResponseState(response2, newState) {
-        response2.#state = newState;
+      static setResponseState(response3, newState) {
+        response3.#state = newState;
       }
     };
     var { getResponseHeaders, setResponseHeaders, getResponseState, setResponseState } = Response2;
@@ -39385,16 +39385,16 @@ var require_response = __commonJS({
       redirect: kEnumerableProperty,
       error: kEnumerableProperty
     });
-    function cloneResponse(response2) {
-      if (response2.internalResponse) {
+    function cloneResponse(response3) {
+      if (response3.internalResponse) {
         return filterResponse(
-          cloneResponse(response2.internalResponse),
-          response2.type
+          cloneResponse(response3.internalResponse),
+          response3.type
         );
       }
-      const newResponse = makeResponse({ ...response2, body: null });
-      if (response2.body != null) {
-        newResponse.body = cloneBody(response2.body);
+      const newResponse = makeResponse({ ...response3, body: null });
+      if (response3.body != null) {
+        newResponse.body = cloneBody(response3.body);
       }
       return newResponse;
     }
@@ -39423,19 +39423,19 @@ var require_response = __commonJS({
         aborted: reason && reason.name === "AbortError"
       });
     }
-    function isNetworkError(response2) {
+    function isNetworkError(response3) {
       return (
         // A network error is a response whose type is "error",
-        response2.type === "error" && // status is 0
-        response2.status === 0
+        response3.type === "error" && // status is 0
+        response3.status === 0
       );
     }
-    function makeFilteredResponse(response2, state2) {
+    function makeFilteredResponse(response3, state2) {
       state2 = {
-        internalResponse: response2,
+        internalResponse: response3,
         ...state2
       };
-      return new Proxy(response2, {
+      return new Proxy(response3, {
         get(target, p) {
           return p in state2 ? state2[p] : target[p];
         },
@@ -39446,19 +39446,19 @@ var require_response = __commonJS({
         }
       });
     }
-    function filterResponse(response2, type) {
+    function filterResponse(response3, type) {
       if (type === "basic") {
-        return makeFilteredResponse(response2, {
+        return makeFilteredResponse(response3, {
           type: "basic",
-          headersList: response2.headersList
+          headersList: response3.headersList
         });
       } else if (type === "cors") {
-        return makeFilteredResponse(response2, {
+        return makeFilteredResponse(response3, {
           type: "cors",
-          headersList: response2.headersList
+          headersList: response3.headersList
         });
       } else if (type === "opaque") {
-        return makeFilteredResponse(response2, {
+        return makeFilteredResponse(response3, {
           type: "opaque",
           urlList: [],
           status: 0,
@@ -39466,7 +39466,7 @@ var require_response = __commonJS({
           body: null
         });
       } else if (type === "opaqueredirect") {
-        return makeFilteredResponse(response2, {
+        return makeFilteredResponse(response3, {
           type: "opaqueredirect",
           status: 0,
           statusText: "",
@@ -39481,7 +39481,7 @@ var require_response = __commonJS({
       assert(isCancelled(fetchParams));
       return isAborted2(fetchParams) ? makeNetworkError(Object.assign(new DOMException("The operation was aborted.", "AbortError"), { cause: err })) : makeNetworkError(Object.assign(new DOMException("Request was cancelled."), { cause: err }));
     }
-    function initializeResponse(response2, init, body) {
+    function initializeResponse(response3, init, body) {
       if (init.status !== null && (init.status < 200 || init.status > 599)) {
         throw new RangeError('init["status"] must be in the range of 200 to 599, inclusive.');
       }
@@ -39491,38 +39491,38 @@ var require_response = __commonJS({
         }
       }
       if ("status" in init && init.status != null) {
-        getResponseState(response2).status = init.status;
+        getResponseState(response3).status = init.status;
       }
       if ("statusText" in init && init.statusText != null) {
-        getResponseState(response2).statusText = init.statusText;
+        getResponseState(response3).statusText = init.statusText;
       }
       if ("headers" in init && init.headers != null) {
-        fill(getResponseHeaders(response2), init.headers);
+        fill(getResponseHeaders(response3), init.headers);
       }
       if (body) {
-        if (nullBodyStatus.includes(response2.status)) {
+        if (nullBodyStatus.includes(response3.status)) {
           throw webidl.errors.exception({
             header: "Response constructor",
-            message: `Invalid response status code ${response2.status}`
+            message: `Invalid response status code ${response3.status}`
           });
         }
-        getResponseState(response2).body = body.body;
-        if (body.type != null && !getResponseState(response2).headersList.contains("content-type", true)) {
-          getResponseState(response2).headersList.append("content-type", body.type, true);
+        getResponseState(response3).body = body.body;
+        if (body.type != null && !getResponseState(response3).headersList.contains("content-type", true)) {
+          getResponseState(response3).headersList.append("content-type", body.type, true);
         }
       }
     }
     function fromInnerResponse(innerResponse, guard) {
-      const response2 = new Response2(kConstruct);
-      setResponseState(response2, innerResponse);
+      const response3 = new Response2(kConstruct);
+      setResponseState(response3, innerResponse);
       const headers2 = new Headers3(kConstruct);
-      setResponseHeaders(response2, headers2);
+      setResponseHeaders(response3, headers2);
       setHeadersList(headers2, innerResponse.headersList);
       setHeadersGuard(headers2, guard);
       if (innerResponse.urlList.length !== 0 && innerResponse.body?.stream) {
-        streamRegistry.register(response2, new WeakRef(innerResponse.body.stream));
+        streamRegistry.register(response3, new WeakRef(innerResponse.body.stream));
       }
-      return response2;
+      return response3;
     }
     webidl.converters.XMLHttpRequestBodyInit = function(V2, prefix, name2) {
       if (typeof V2 === "string") {
@@ -40376,9 +40376,9 @@ var require_subresource_integrity = __commonJS({
         return true;
       }
       const metadata = getStrongestMetadata(parsedMetadata);
-      for (const item of metadata) {
-        const algorithm = item.alg;
-        const expectedValue = item.val;
+      for (const item2 of metadata) {
+        const algorithm = item2.alg;
+        const expectedValue = item2.val;
         const actualValue = applyAlgorithmToBytes(algorithm, bytes);
         if (caseSensitiveMatch(actualValue, expectedValue)) {
           return true;
@@ -40389,11 +40389,11 @@ var require_subresource_integrity = __commonJS({
     function getStrongestMetadata(metadataList) {
       const result = [];
       let strongest = null;
-      for (const item of metadataList) {
-        assert(isValidSRIHashAlgorithm(item.alg), "Invalid SRI hash algorithm token");
+      for (const item2 of metadataList) {
+        assert(isValidSRIHashAlgorithm(item2.alg), "Invalid SRI hash algorithm token");
         if (result.length === 0) {
-          result.push(item);
-          strongest = item;
+          result.push(item2);
+          strongest = item2;
           continue;
         }
         const currentAlgorithm = (
@@ -40401,24 +40401,24 @@ var require_subresource_integrity = __commonJS({
           strongest.alg
         );
         const currentAlgorithmIndex = getSRIHashAlgorithmIndex(currentAlgorithm);
-        const newAlgorithm = item.alg;
+        const newAlgorithm = item2.alg;
         const newAlgorithmIndex = getSRIHashAlgorithmIndex(newAlgorithm);
         if (newAlgorithmIndex < currentAlgorithmIndex) {
           continue;
         } else if (newAlgorithmIndex > currentAlgorithmIndex) {
-          strongest = item;
-          result[0] = item;
+          strongest = item2;
+          result[0] = item2;
           result.length = 1;
         } else {
-          result.push(item);
+          result.push(item2);
         }
       }
       return result;
     }
     function parseMetadata(metadata) {
       const result = [];
-      for (const item of metadata.split(" ")) {
-        const expressionAndOptions = item.split("?", 1);
+      for (const item2 of metadata.split(" ")) {
+        const expressionAndOptions = item2.split("?", 1);
         const algorithmExpression = expressionAndOptions[0];
         let base64Value = "";
         const algorithmAndValue = [algorithmExpression.slice(0, 6), algorithmExpression.slice(7)];
@@ -40580,8 +40580,8 @@ var require_fetch = __commonJS({
         this.emit("terminated", error);
       }
     };
-    function handleFetchDone(response2) {
-      finalizeAndReportTiming(response2, "fetch");
+    function handleFetchDone(response3) {
+      finalizeAndReportTiming(response3, "fetch");
     }
     function fetch3(input, init = void 0) {
       webidl.argumentLengthCheck(arguments, 1, "globalThis.fetch");
@@ -40615,19 +40615,19 @@ var require_fetch = __commonJS({
           abortFetch(p, request, realResponse, requestObject.signal.reason, controller.controller);
         }
       );
-      const processResponse = (response2) => {
+      const processResponse = (response3) => {
         if (locallyAborted) {
           return;
         }
-        if (response2.aborted) {
+        if (response3.aborted) {
           abortFetch(p, request, responseObject, controller.serializedAbortReason, controller.controller);
           return;
         }
-        if (response2.type === "error") {
-          p.reject(new TypeError("fetch failed", { cause: response2.error }));
+        if (response3.type === "error") {
+          p.reject(new TypeError("fetch failed", { cause: response3.error }));
           return;
         }
-        responseObject = new WeakRef(fromInnerResponse(response2, "immutable"));
+        responseObject = new WeakRef(fromInnerResponse(response3, "immutable"));
         p.resolve(responseObject.deref());
         p = null;
       };
@@ -40643,30 +40643,30 @@ var require_fetch = __commonJS({
       });
       return p.promise;
     }
-    function finalizeAndReportTiming(response2, initiatorType = "other") {
-      if (response2.type === "error" && response2.aborted) {
+    function finalizeAndReportTiming(response3, initiatorType = "other") {
+      if (response3.type === "error" && response3.aborted) {
         return;
       }
-      if (!response2.urlList?.length) {
+      if (!response3.urlList?.length) {
         return;
       }
-      const originalURL = response2.urlList[0];
-      let timingInfo = response2.timingInfo;
-      let cacheState = response2.cacheState;
+      const originalURL = response3.urlList[0];
+      let timingInfo = response3.timingInfo;
+      let cacheState = response3.cacheState;
       if (!urlIsHttpHttpsScheme(originalURL)) {
         return;
       }
       if (timingInfo === null) {
         return;
       }
-      if (!response2.timingAllowPassed) {
+      if (!response3.timingAllowPassed) {
         timingInfo = createOpaqueTimingInfo({
           startTime: timingInfo.startTime
         });
         cacheState = "";
       }
       timingInfo.endTime = coarsenedSharedCurrentTime();
-      response2.timingInfo = timingInfo;
+      response3.timingInfo = timingInfo;
       markResourceTiming(
         timingInfo,
         originalURL.href,
@@ -40675,7 +40675,7 @@ var require_fetch = __commonJS({
         cacheState,
         "",
         // bodyType
-        response2.status
+        response3.status
       );
     }
     var markResourceTiming = performance.markResourceTiming;
@@ -40694,8 +40694,8 @@ var require_fetch = __commonJS({
       if (responseObject == null) {
         return;
       }
-      const response2 = getResponseState(responseObject);
-      if (response2.body?.stream != null && isReadable(response2.body.stream)) {
+      const response3 = getResponseState(responseObject);
+      if (response3.body?.stream != null && isReadable(response3.body.stream)) {
         controller.error(error);
       }
     }
@@ -40770,13 +40770,13 @@ var require_fetch = __commonJS({
     async function mainFetch(fetchParams, recursive) {
       try {
         const request = fetchParams.request;
-        let response2 = null;
+        let response3 = null;
         if (request.localURLsOnly && !urlIsLocal(requestCurrentURL(request))) {
-          response2 = makeNetworkError("local URLs only");
+          response3 = makeNetworkError("local URLs only");
         }
         tryUpgradeRequestToAPotentiallyTrustworthyURL(request);
         if (requestBadPort(request) === "blocked") {
-          response2 = makeNetworkError("bad port");
+          response3 = makeNetworkError("bad port");
         }
         if (request.referrerPolicy === "") {
           request.referrerPolicy = request.policyContainer.referrerPolicy;
@@ -40784,7 +40784,7 @@ var require_fetch = __commonJS({
         if (request.referrer !== "no-referrer") {
           request.referrer = determineRequestsReferrer2(request);
         }
-        if (response2 === null) {
+        if (response3 === null) {
           const currentURL = requestCurrentURL(request);
           if (
             // - request’s current URL’s origin is same origin with request’s origin,
@@ -40794,59 +40794,59 @@ var require_fetch = __commonJS({
             (request.mode === "navigate" || request.mode === "websocket")
           ) {
             request.responseTainting = "basic";
-            response2 = await schemeFetch(fetchParams);
+            response3 = await schemeFetch(fetchParams);
           } else if (request.mode === "same-origin") {
-            response2 = makeNetworkError('request mode cannot be "same-origin"');
+            response3 = makeNetworkError('request mode cannot be "same-origin"');
           } else if (request.mode === "no-cors") {
             if (request.redirect !== "follow") {
-              response2 = makeNetworkError(
+              response3 = makeNetworkError(
                 'redirect mode cannot be "follow" for "no-cors" request'
               );
             } else {
               request.responseTainting = "opaque";
-              response2 = await schemeFetch(fetchParams);
+              response3 = await schemeFetch(fetchParams);
             }
           } else if (!urlIsHttpHttpsScheme(requestCurrentURL(request))) {
-            response2 = makeNetworkError("URL scheme must be a HTTP(S) scheme");
+            response3 = makeNetworkError("URL scheme must be a HTTP(S) scheme");
           } else {
             request.responseTainting = "cors";
-            response2 = await httpFetch(fetchParams);
+            response3 = await httpFetch(fetchParams);
           }
         }
         if (recursive) {
-          return response2;
+          return response3;
         }
-        if (response2.status !== 0 && !response2.internalResponse) {
+        if (response3.status !== 0 && !response3.internalResponse) {
           if (request.responseTainting === "cors") {
           }
           if (request.responseTainting === "basic") {
-            response2 = filterResponse(response2, "basic");
+            response3 = filterResponse(response3, "basic");
           } else if (request.responseTainting === "cors") {
-            response2 = filterResponse(response2, "cors");
+            response3 = filterResponse(response3, "cors");
           } else if (request.responseTainting === "opaque") {
-            response2 = filterResponse(response2, "opaque");
+            response3 = filterResponse(response3, "opaque");
           } else {
             assert(false);
           }
         }
-        let internalResponse = response2.status === 0 ? response2 : response2.internalResponse;
+        let internalResponse = response3.status === 0 ? response3 : response3.internalResponse;
         if (internalResponse.urlList.length === 0) {
           internalResponse.urlList.push(...request.urlList);
         }
         if (!request.timingAllowFailed) {
-          response2.timingAllowPassed = true;
+          response3.timingAllowPassed = true;
         }
-        if (response2.type === "opaque" && internalResponse.status === 206 && internalResponse.rangeRequested && !request.headers.contains("range", true)) {
-          response2 = internalResponse = makeNetworkError();
+        if (response3.type === "opaque" && internalResponse.status === 206 && internalResponse.rangeRequested && !request.headers.contains("range", true)) {
+          response3 = internalResponse = makeNetworkError();
         }
-        if (response2.status !== 0 && (request.method === "HEAD" || request.method === "CONNECT" || nullBodyStatus.includes(internalResponse.status))) {
+        if (response3.status !== 0 && (request.method === "HEAD" || request.method === "CONNECT" || nullBodyStatus.includes(internalResponse.status))) {
           internalResponse.body = null;
           fetchParams.controller.dump = true;
         }
         if (request.integrity) {
           const processBodyError = (reason) => fetchFinale(fetchParams, makeNetworkError(reason));
-          if (request.responseTainting === "opaque" || response2.body == null) {
-            processBodyError(response2.error);
+          if (request.responseTainting === "opaque" || response3.body == null) {
+            processBodyError(response3.error);
             return;
           }
           const processBody = (bytes) => {
@@ -40854,12 +40854,12 @@ var require_fetch = __commonJS({
               processBodyError("integrity mismatch");
               return;
             }
-            response2.body = safelyExtractBody(bytes)[0];
-            fetchFinale(fetchParams, response2);
+            response3.body = safelyExtractBody(bytes)[0];
+            fetchFinale(fetchParams, response3);
           };
-          fullyReadBody(response2.body, processBody, processBodyError);
+          fullyReadBody(response3.body, processBody, processBodyError);
         } else {
-          fetchFinale(fetchParams, response2);
+          fetchFinale(fetchParams, response3);
         }
       } catch (err) {
         fetchParams.controller.terminate(err);
@@ -40887,18 +40887,18 @@ var require_fetch = __commonJS({
           if (request.method !== "GET" || !webidl.is.Blob(blob)) {
             return Promise.resolve(makeNetworkError("invalid method"));
           }
-          const response2 = makeResponse();
+          const response3 = makeResponse();
           const fullLength = blob.size;
           const serializedFullLength = isomorphicEncode(`${fullLength}`);
           const type = blob.type;
           if (!request.headersList.contains("range", true)) {
             const bodyWithType = extractBody(blob);
-            response2.statusText = "OK";
-            response2.body = bodyWithType[0];
-            response2.headersList.set("content-length", serializedFullLength, true);
-            response2.headersList.set("content-type", type, true);
+            response3.statusText = "OK";
+            response3.body = bodyWithType[0];
+            response3.headersList.set("content-length", serializedFullLength, true);
+            response3.headersList.set("content-type", type, true);
           } else {
-            response2.rangeRequested = true;
+            response3.rangeRequested = true;
             const rangeHeader = request.headersList.get("range", true);
             const rangeValue = simpleRangeHeaderValue(rangeHeader, true);
             if (rangeValue === "failure") {
@@ -40918,16 +40918,16 @@ var require_fetch = __commonJS({
             }
             const slicedBlob = blob.slice(rangeStart, rangeEnd + 1, type);
             const slicedBodyWithType = extractBody(slicedBlob);
-            response2.body = slicedBodyWithType[0];
+            response3.body = slicedBodyWithType[0];
             const serializedSlicedLength = isomorphicEncode(`${slicedBlob.size}`);
             const contentRange = buildContentRange(rangeStart, rangeEnd, fullLength);
-            response2.status = 206;
-            response2.statusText = "Partial Content";
-            response2.headersList.set("content-length", serializedSlicedLength, true);
-            response2.headersList.set("content-type", type, true);
-            response2.headersList.set("content-range", contentRange, true);
+            response3.status = 206;
+            response3.statusText = "Partial Content";
+            response3.headersList.set("content-length", serializedSlicedLength, true);
+            response3.headersList.set("content-type", type, true);
+            response3.headersList.set("content-range", contentRange, true);
           }
-          return Promise.resolve(response2);
+          return Promise.resolve(response3);
         }
         case "data:": {
           const currentURL = requestCurrentURL(request);
@@ -40956,13 +40956,13 @@ var require_fetch = __commonJS({
         }
       }
     }
-    function finalizeResponse(fetchParams, response2) {
+    function finalizeResponse(fetchParams, response3) {
       fetchParams.request.done = true;
       if (fetchParams.processResponseDone != null) {
-        queueMicrotask(() => fetchParams.processResponseDone(response2));
+        queueMicrotask(() => fetchParams.processResponseDone(response3));
       }
     }
-    function fetchFinale(fetchParams, response2) {
+    function fetchFinale(fetchParams, response3) {
       let timingInfo = fetchParams.timingInfo;
       const processResponseEndOfBody = () => {
         const unsafeEndTime = Date.now();
@@ -40974,16 +40974,16 @@ var require_fetch = __commonJS({
             return;
           }
           timingInfo.endTime = unsafeEndTime;
-          let cacheState = response2.cacheState;
-          const bodyInfo = response2.bodyInfo;
-          if (!response2.timingAllowPassed) {
+          let cacheState = response3.cacheState;
+          const bodyInfo = response3.bodyInfo;
+          if (!response3.timingAllowPassed) {
             timingInfo = createOpaqueTimingInfo(timingInfo);
             cacheState = "";
           }
           let responseStatus = 0;
-          if (fetchParams.request.mode !== "navigate" || !response2.hasCrossOriginRedirects) {
-            responseStatus = response2.status;
-            const mimeType = extractMimeType(response2.headersList);
+          if (fetchParams.request.mode !== "navigate" || !response3.hasCrossOriginRedirects) {
+            responseStatus = response3.status;
+            const mimeType = extractMimeType(response3.headersList);
             if (mimeType !== "failure") {
               bodyInfo.contentType = minimizeSupportedMimeType(mimeType);
             }
@@ -40995,7 +40995,7 @@ var require_fetch = __commonJS({
         const processResponseEndOfBodyTask = () => {
           fetchParams.request.done = true;
           if (fetchParams.processResponseEndOfBody != null) {
-            queueMicrotask(() => fetchParams.processResponseEndOfBody(response2));
+            queueMicrotask(() => fetchParams.processResponseEndOfBody(response3));
           }
           if (fetchParams.request.initiatorType != null) {
             fetchParams.controller.reportTimingSteps();
@@ -41005,11 +41005,11 @@ var require_fetch = __commonJS({
       };
       if (fetchParams.processResponse != null) {
         queueMicrotask(() => {
-          fetchParams.processResponse(response2);
+          fetchParams.processResponse(response3);
           fetchParams.processResponse = null;
         });
       }
-      const internalResponse = response2.type === "error" ? response2 : response2.internalResponse ?? response2;
+      const internalResponse = response3.type === "error" ? response3 : response3.internalResponse ?? response3;
       if (internalResponse.body == null) {
         processResponseEndOfBody();
       } else {
@@ -41020,24 +41020,24 @@ var require_fetch = __commonJS({
     }
     async function httpFetch(fetchParams) {
       const request = fetchParams.request;
-      let response2 = null;
+      let response3 = null;
       let actualResponse = null;
       const timingInfo = fetchParams.timingInfo;
       if (request.serviceWorkers === "all") {
       }
-      if (response2 === null) {
+      if (response3 === null) {
         if (request.redirect === "follow") {
           request.serviceWorkers = "none";
         }
-        actualResponse = response2 = await httpNetworkOrCacheFetch(fetchParams);
-        if (request.responseTainting === "cors" && corsCheck(request, response2) === "failure") {
+        actualResponse = response3 = await httpNetworkOrCacheFetch(fetchParams);
+        if (request.responseTainting === "cors" && corsCheck(request, response3) === "failure") {
           return makeNetworkError("cors failure");
         }
-        if (TAOCheck(request, response2) === "failure") {
+        if (TAOCheck(request, response3) === "failure") {
           request.timingAllowFailed = true;
         }
       }
-      if ((request.responseTainting === "opaque" || response2.type === "opaque") && crossOriginResourcePolicyCheck(
+      if ((request.responseTainting === "opaque" || response3.type === "opaque") && crossOriginResourcePolicyCheck(
         request.origin,
         request.client,
         request.destination,
@@ -41050,21 +41050,21 @@ var require_fetch = __commonJS({
           fetchParams.controller.connection.destroy(void 0, false);
         }
         if (request.redirect === "error") {
-          response2 = makeNetworkError("unexpected redirect");
+          response3 = makeNetworkError("unexpected redirect");
         } else if (request.redirect === "manual") {
-          response2 = actualResponse;
+          response3 = actualResponse;
         } else if (request.redirect === "follow") {
-          response2 = await httpRedirectFetch(fetchParams, response2);
+          response3 = await httpRedirectFetch(fetchParams, response3);
         } else {
           assert(false);
         }
       }
-      response2.timingInfo = timingInfo;
-      return response2;
+      response3.timingInfo = timingInfo;
+      return response3;
     }
-    function httpRedirectFetch(fetchParams, response2) {
+    function httpRedirectFetch(fetchParams, response3) {
       const request = fetchParams.request;
-      const actualResponse = response2.internalResponse ? response2.internalResponse : response2;
+      const actualResponse = response3.internalResponse ? response3.internalResponse : response3;
       let locationURL;
       try {
         locationURL = responseLocationURL(
@@ -41072,7 +41072,7 @@ var require_fetch = __commonJS({
           requestCurrentURL(request).hash
         );
         if (locationURL == null) {
-          return response2;
+          return response3;
         }
       } catch (err) {
         return Promise.resolve(makeNetworkError(err));
@@ -41125,7 +41125,7 @@ var require_fetch = __commonJS({
       const request = fetchParams.request;
       let httpFetchParams = null;
       let httpRequest = null;
-      let response2 = null;
+      let response3 = null;
       const httpCache = null;
       const revalidatingFlag = false;
       if (request.window === "no-window" && request.redirect === "error") {
@@ -41201,7 +41201,7 @@ var require_fetch = __commonJS({
       }
       if (httpRequest.cache !== "no-store" && httpRequest.cache !== "reload") {
       }
-      if (response2 == null) {
+      if (response3 == null) {
         if (httpRequest.cache === "only-if-cached") {
           return makeNetworkError("only if cached");
         }
@@ -41214,19 +41214,19 @@ var require_fetch = __commonJS({
         }
         if (revalidatingFlag && forwardResponse.status === 304) {
         }
-        if (response2 == null) {
-          response2 = forwardResponse;
+        if (response3 == null) {
+          response3 = forwardResponse;
         }
       }
-      response2.urlList = [...httpRequest.urlList];
+      response3.urlList = [...httpRequest.urlList];
       if (httpRequest.headersList.contains("range", true)) {
-        response2.rangeRequested = true;
+        response3.rangeRequested = true;
       }
-      response2.requestIncludesCredentials = includeCredentials;
-      if (response2.status === 401 && httpRequest.responseTainting !== "cors" && includeCredentials && (request.useURLCredentials !== void 0 || isTraversableNavigable(request.traversableForUserPrompts))) {
+      response3.requestIncludesCredentials = includeCredentials;
+      if (response3.status === 401 && httpRequest.responseTainting !== "cors" && includeCredentials && (request.useURLCredentials !== void 0 || isTraversableNavigable(request.traversableForUserPrompts))) {
         if (request.body != null) {
           if (request.body.source == null) {
-            return response2;
+            return response3;
           }
           request.body = safelyExtractBody(request.body.source)[0];
         }
@@ -41234,12 +41234,12 @@ var require_fetch = __commonJS({
           if (isCancelled(fetchParams)) {
             return makeAppropriateNetworkError(fetchParams);
           }
-          return response2;
+          return response3;
         }
         fetchParams.controller.connection.destroy();
-        response2 = await httpNetworkOrCacheFetch(fetchParams, true);
+        response3 = await httpNetworkOrCacheFetch(fetchParams, true);
       }
-      if (response2.status === 407) {
+      if (response3.status === 407) {
         if (request.window === "no-window") {
           return makeNetworkError();
         }
@@ -41250,7 +41250,7 @@ var require_fetch = __commonJS({
       }
       if (
         // response’s status is 421
-        response2.status === 421 && // isNewConnectionFetch is false
+        response3.status === 421 && // isNewConnectionFetch is false
         !isNewConnectionFetch && // request’s body is null, or request’s body is non-null and request’s body’s source is non-null
         (request.body == null || request.body.source != null)
       ) {
@@ -41258,7 +41258,7 @@ var require_fetch = __commonJS({
           return makeAppropriateNetworkError(fetchParams);
         }
         fetchParams.controller.connection.destroy();
-        response2 = await httpNetworkOrCacheFetch(
+        response3 = await httpNetworkOrCacheFetch(
           fetchParams,
           isAuthenticationFetch,
           true
@@ -41266,7 +41266,7 @@ var require_fetch = __commonJS({
       }
       if (isAuthenticationFetch) {
       }
-      return response2;
+      return response3;
     }
     async function httpNetworkFetch(fetchParams, includeCredentials = false, forceNewConnection = false) {
       assert(!fetchParams.controller.connection || fetchParams.controller.connection.destroyed);
@@ -41283,7 +41283,7 @@ var require_fetch = __commonJS({
         }
       };
       const request = fetchParams.request;
-      let response2 = null;
+      let response3 = null;
       const timingInfo = fetchParams.timingInfo;
       const httpCache = null;
       if (httpCache == null) {
@@ -41336,11 +41336,11 @@ var require_fetch = __commonJS({
       try {
         const { body, status, statusText, headersList, socket } = await dispatch2({ body: requestBody });
         if (socket) {
-          response2 = makeResponse({ status, statusText, headersList, socket });
+          response3 = makeResponse({ status, statusText, headersList, socket });
         } else {
           const iterator = body[Symbol.asyncIterator]();
           fetchParams.controller.next = () => iterator.next();
-          response2 = makeResponse({ status, statusText, headersList });
+          response3 = makeResponse({ status, statusText, headersList });
         }
       } catch (err) {
         if (err.name === "AbortError") {
@@ -41367,7 +41367,7 @@ var require_fetch = __commonJS({
           type: "bytes"
         }
       );
-      response2.body = { stream, source: null, length: null };
+      response3.body = { stream, source: null, length: null };
       if (!fetchParams.controller.resume) {
         fetchParams.controller.on("terminated", onAborted);
       }
@@ -41391,7 +41391,7 @@ var require_fetch = __commonJS({
           }
           if (bytes === void 0) {
             readableStreamClose(fetchParams.controller.controller);
-            finalizeResponse(fetchParams, response2);
+            finalizeResponse(fetchParams, response3);
             return;
           }
           timingInfo.decodedBodySize += bytes?.byteLength ?? 0;
@@ -41414,7 +41414,7 @@ var require_fetch = __commonJS({
       };
       function onAborted(reason) {
         if (isAborted2(fetchParams)) {
-          response2.aborted = true;
+          response3.aborted = true;
           if (isReadable(stream)) {
             fetchParams.controller.controller.error(
               fetchParams.controller.serializedAbortReason
@@ -41429,15 +41429,15 @@ var require_fetch = __commonJS({
         }
         fetchParams.controller.connection.destroy();
       }
-      return response2;
+      return response3;
       function dispatch2({ body }) {
         const url = requestCurrentURL(request);
         const agent = fetchParams.controller.dispatcher;
-        const path13 = url.pathname + url.search;
+        const path14 = url.pathname + url.search;
         const hasTrailingQuestionMark = url.search.length === 0 && url.href[url.href.length - url.hash.length - 1] === "?";
         return new Promise((resolve7, reject) => agent.dispatch(
           {
-            path: hasTrailingQuestionMark ? `${path13}?` : path13,
+            path: hasTrailingQuestionMark ? `${path14}?` : path14,
             origin: url.origin,
             method: request.method,
             body: agent.isMockActive ? request.body && (request.body.source || request.body.stream) : body,
@@ -41747,14 +41747,14 @@ var require_cache3 = __commonJS({
           const responsePromise = createDeferredPromise();
           fetchControllers.push(fetching({
             request: r2,
-            processResponse(response2) {
-              if (response2.type === "error" || response2.status === 206 || response2.status < 200 || response2.status > 299) {
+            processResponse(response3) {
+              if (response3.type === "error" || response3.status === 206 || response3.status < 200 || response3.status > 299) {
                 responsePromise.reject(webidl.errors.exception({
                   header: "Cache.addAll",
                   message: "Received an invalid status code or the request failed."
                 }));
-              } else if (response2.headersList.contains("vary")) {
-                const fieldValues = getFieldValues(response2.headersList.get("vary"));
+              } else if (response3.headersList.contains("vary")) {
+                const fieldValues = getFieldValues(response3.headersList.get("vary"));
                 for (const fieldValue of fieldValues) {
                   if (fieldValue === "*") {
                     responsePromise.reject(webidl.errors.exception({
@@ -41769,12 +41769,12 @@ var require_cache3 = __commonJS({
                 }
               }
             },
-            processResponseEndOfBody(response2) {
-              if (response2.aborted) {
+            processResponseEndOfBody(response3) {
+              if (response3.aborted) {
                 responsePromise.reject(new DOMException("aborted", "AbortError"));
                 return;
               }
-              responsePromise.resolve(response2);
+              responsePromise.resolve(response3);
             }
           }));
           responsePromises.push(responsePromise.promise);
@@ -41783,13 +41783,13 @@ var require_cache3 = __commonJS({
         const responses = await p;
         const operations2 = [];
         let index = 0;
-        for (const response2 of responses) {
+        for (const response3 of responses) {
           const operation = {
             type: "put",
             // 7.3.2
             request: requestList[index],
             // 7.3.3
-            response: response2
+            response: response3
             // 7.3.4
           };
           operations2.push(operation);
@@ -41811,12 +41811,12 @@ var require_cache3 = __commonJS({
         });
         return cacheJobPromise.promise;
       }
-      async put(request, response2) {
+      async put(request, response3) {
         webidl.brandCheck(this, _Cache);
         const prefix = "Cache.put";
         webidl.argumentLengthCheck(arguments, 2, prefix);
         request = webidl.converters.RequestInfo(request);
-        response2 = webidl.converters.Response(response2, prefix, "response");
+        response3 = webidl.converters.Response(response3, prefix, "response");
         let innerRequest = null;
         if (webidl.is.Request(request)) {
           innerRequest = getRequestState(request);
@@ -41829,7 +41829,7 @@ var require_cache3 = __commonJS({
             message: "Expected an http/s scheme when method is not GET"
           });
         }
-        const innerResponse = getResponseState(response2);
+        const innerResponse = getResponseState(response3);
         if (innerResponse.status === 206) {
           throw webidl.errors.exception({
             header: prefix,
@@ -42089,7 +42089,7 @@ var require_cache3 = __commonJS({
        * @param {import('../../../types/cache').CacheQueryOptions | undefined} options
        * @returns {boolean}
        */
-      #requestMatchesCachedItem(requestQuery, request, response2 = null, options) {
+      #requestMatchesCachedItem(requestQuery, request, response3 = null, options) {
         const queryURL = new URL(requestQuery.url);
         const cachedURL = new URL(request.url);
         if (options?.ignoreSearch) {
@@ -42099,10 +42099,10 @@ var require_cache3 = __commonJS({
         if (!urlEquals(queryURL, cachedURL, true)) {
           return false;
         }
-        if (response2 == null || options?.ignoreVary || !response2.headersList.contains("vary")) {
+        if (response3 == null || options?.ignoreVary || !response3.headersList.contains("vary")) {
           return true;
         }
-        const fieldValues = getFieldValues(response2.headersList.get("vary"));
+        const fieldValues = getFieldValues(response3.headersList.get("vary"));
         for (const fieldValue of fieldValues) {
           if (fieldValue === "*") {
             return false;
@@ -42139,8 +42139,8 @@ var require_cache3 = __commonJS({
           }
         }
         const responseList = [];
-        for (const response2 of responses) {
-          const responseObject = fromInnerResponse(cloneResponse(response2), "immutable");
+        for (const response3 of responses) {
+          const responseObject = fromInnerResponse(cloneResponse(response3), "immutable");
           responseList.push(responseObject);
           if (responseList.length >= maxResponses) {
             break;
@@ -42234,9 +42234,9 @@ var require_cachestorage = __commonJS({
         } else {
           for (const cacheList of this.#caches.values()) {
             const cache = new Cache(kConstruct, cacheList);
-            const response2 = await cache.match(request, options);
-            if (response2 !== void 0) {
-              return response2;
+            const response3 = await cache.match(request, options);
+            if (response3 !== void 0) {
+              return response3;
             }
           }
         }
@@ -42384,9 +42384,9 @@ var require_util6 = __commonJS({
         }
       }
     }
-    function validateCookiePath(path13) {
-      for (let i2 = 0; i2 < path13.length; ++i2) {
-        const code = path13.charCodeAt(i2);
+    function validateCookiePath(path14) {
+      for (let i2 = 0; i2 < path14.length; ++i2) {
+        const code = path14.charCodeAt(i2);
         if (code < 32 || // exclude CTLs (0-31)
         code > 126 || // exclude DEL and non-ascii
         code === 59) {
@@ -42848,7 +42848,7 @@ var require_events = __commonJS({
         }
         return this.#eventInit.ports;
       }
-      initMessageEvent(type, bubbles = false, cancelable = false, data = null, origin = "", lastEventId = "", source = null, ports = []) {
+      initMessageEvent(type, bubbles = false, cancelable = false, data = null, origin = "", lastEventId = "", source2 = null, ports = []) {
         webidl.brandCheck(this, _MessageEvent);
         webidl.argumentLengthCheck(arguments, 1, "MessageEvent.initMessageEvent");
         return new _MessageEvent(type, {
@@ -42857,7 +42857,7 @@ var require_events = __commonJS({
           data,
           origin,
           lastEventId,
-          source,
+          source: source2,
           ports
         });
       }
@@ -43453,40 +43453,40 @@ var require_connection = __commonJS({
         request,
         useParallelQueue: true,
         dispatcher: options.dispatcher,
-        processResponse(response2) {
-          if (response2.type === "error" || response2.status !== 101) {
-            if (response2.socket?.session == null) {
-              failWebsocketConnection(handler, 1002, "Received network error or non-101 status code.", response2.error);
+        processResponse(response3) {
+          if (response3.type === "error" || response3.status !== 101) {
+            if (response3.socket?.session == null) {
+              failWebsocketConnection(handler, 1002, "Received network error or non-101 status code.", response3.error);
               return;
             }
-            if (response2.status !== 200) {
-              failWebsocketConnection(handler, 1002, "Received network error or non-200 status code.", response2.error);
+            if (response3.status !== 200) {
+              failWebsocketConnection(handler, 1002, "Received network error or non-200 status code.", response3.error);
               return;
             }
           }
-          if (warningEmitted === false && response2.socket?.session != null) {
+          if (warningEmitted === false && response3.socket?.session != null) {
             process.emitWarning("WebSocket over HTTP2 is experimental, and subject to change.", "ExperimentalWarning");
             warningEmitted = true;
           }
-          if (protocols.length !== 0 && !response2.headersList.get("Sec-WebSocket-Protocol")) {
+          if (protocols.length !== 0 && !response3.headersList.get("Sec-WebSocket-Protocol")) {
             failWebsocketConnection(handler, 1002, "Server did not respond with sent protocols.");
             return;
           }
-          if (response2.socket.session == null && response2.headersList.get("Upgrade")?.toLowerCase() !== "websocket") {
+          if (response3.socket.session == null && response3.headersList.get("Upgrade")?.toLowerCase() !== "websocket") {
             failWebsocketConnection(handler, 1002, 'Server did not set Upgrade header to "websocket".');
             return;
           }
-          if (response2.socket.session == null && response2.headersList.get("Connection")?.toLowerCase() !== "upgrade") {
+          if (response3.socket.session == null && response3.headersList.get("Connection")?.toLowerCase() !== "upgrade") {
             failWebsocketConnection(handler, 1002, 'Server did not set Connection header to "upgrade".');
             return;
           }
-          const secWSAccept = response2.headersList.get("Sec-WebSocket-Accept");
+          const secWSAccept = response3.headersList.get("Sec-WebSocket-Accept");
           const digest2 = crypto2.hash("sha1", keyValue + uid, "base64");
           if (secWSAccept !== digest2) {
             failWebsocketConnection(handler, 1002, "Incorrect hash received in Sec-WebSocket-Accept header.");
             return;
           }
-          const secExtension = response2.headersList.get("Sec-WebSocket-Extensions");
+          const secExtension = response3.headersList.get("Sec-WebSocket-Extensions");
           let extensions;
           if (secExtension !== null) {
             extensions = parseExtensions(secExtension);
@@ -43495,7 +43495,7 @@ var require_connection = __commonJS({
               return;
             }
           }
-          const secProtocol = response2.headersList.get("Sec-WebSocket-Protocol");
+          const secProtocol = response3.headersList.get("Sec-WebSocket-Protocol");
           if (secProtocol !== null) {
             const requestProtocols = getDecodeSplit("sec-websocket-protocol", request.headersList);
             if (requestProtocols === null || !requestProtocols.includes(secProtocol)) {
@@ -43503,19 +43503,19 @@ var require_connection = __commonJS({
               return;
             }
           }
-          response2.socket.on("data", handler.onSocketData);
-          response2.socket.on("close", handler.onSocketClose);
-          response2.socket.on("error", handler.onSocketError);
+          response3.socket.on("data", handler.onSocketData);
+          response3.socket.on("close", handler.onSocketClose);
+          response3.socket.on("error", handler.onSocketError);
           handler.wasEverConnected = true;
-          handler.onConnectionEstablished(response2, extensions);
+          handler.onConnectionEstablished(response3, extensions);
         }
       });
       return controller;
     }
-    function closeWebSocketConnection(object4, code, reason, validate = false) {
+    function closeWebSocketConnection(object4, code, reason, validate2 = false) {
       code ??= null;
       reason ??= "";
-      if (validate) validateCloseCodeAndReason(code, reason);
+      if (validate2) validateCloseCodeAndReason(code, reason);
       if (isClosed(object4.readyState) || isClosing(object4.readyState)) {
       } else if (!isEstablished(object4.readyState)) {
         failWebsocketConnection(object4);
@@ -44026,30 +44026,30 @@ var require_sender = __commonJS({
       constructor(socket) {
         this.#socket = socket;
       }
-      add(item, cb, hint) {
+      add(item2, cb, hint) {
         if (hint !== sendHints.blob) {
           if (!this.#running) {
             if (hint === sendHints.text) {
-              const { 0: head, 1: body } = WebsocketFrameSend.createFastTextFrame(item);
+              const { 0: head, 1: body } = WebsocketFrameSend.createFastTextFrame(item2);
               this.#socket.cork();
               this.#socket.write(head);
               this.#socket.write(body, cb);
               this.#socket.uncork();
             } else {
-              this.#socket.write(createFrame(item, hint), cb);
+              this.#socket.write(createFrame(item2, hint), cb);
             }
           } else {
             const node2 = {
               promise: null,
               callback: cb,
-              frame: createFrame(item, hint)
+              frame: createFrame(item2, hint)
             };
             this.#queue.push(node2);
           }
           return;
         }
         const node = {
-          promise: item.arrayBuffer().then((ab) => {
+          promise: item2.arrayBuffer().then((ab) => {
             node.promise = null;
             node.frame = createFrame(ab, hint);
           }),
@@ -44143,7 +44143,7 @@ var require_websocket = __commonJS({
       #sendQueue;
       /** @type {Handler} */
       #handler = {
-        onConnectionEstablished: (response2, extensions) => this.#onConnectionEstablished(response2, extensions),
+        onConnectionEstablished: (response3, extensions) => this.#onConnectionEstablished(response3, extensions),
         onMessage: (opcode, data) => this.#onMessage(opcode, data),
         onParserError: (err) => failWebsocketConnection(this.#handler, null, err.message),
         onParserDrain: () => this.#onParserDrain(),
@@ -44380,8 +44380,8 @@ var require_websocket = __commonJS({
       /**
        * @see https://websockets.spec.whatwg.org/#feedback-from-the-protocol
        */
-      #onConnectionEstablished(response2, parsedExtensions) {
-        this.#handler.socket = response2.socket;
+      #onConnectionEstablished(response3, parsedExtensions) {
+        this.#handler.socket = response3.socket;
         const webSocketOptions = this.#handler.controller.dispatcher?.webSocketOptions;
         const maxFragments = webSocketOptions?.maxFragments;
         const maxPayloadSize = webSocketOptions?.maxPayloadSize;
@@ -44392,27 +44392,27 @@ var require_websocket = __commonJS({
         parser.on("drain", () => this.#handler.onParserDrain());
         parser.on("error", (err) => this.#handler.onParserError(err));
         this.#parser = parser;
-        this.#sendQueue = new SendQueue(response2.socket);
+        this.#sendQueue = new SendQueue(response3.socket);
         this.#handler.readyState = states.OPEN;
-        const extensions = response2.headersList.get("sec-websocket-extensions");
+        const extensions = response3.headersList.get("sec-websocket-extensions");
         if (extensions !== null) {
           this.#extensions = extensions;
         }
-        const protocol = response2.headersList.get("sec-websocket-protocol");
+        const protocol = response3.headersList.get("sec-websocket-protocol");
         if (protocol !== null) {
           this.#protocol = protocol;
         }
         fireEvent("open", this);
         if (channels.open.hasSubscribers) {
-          const headers2 = response2.headersList.entries;
+          const headers2 = response3.headersList.entries;
           channels.open.publish({
-            address: getSocketAddress(response2.socket),
+            address: getSocketAddress(response3.socket),
             protocol: this.#protocol,
             extensions: this.#extensions,
             websocket: this,
             handshakeResponse: {
-              status: response2.status,
-              statusText: response2.statusText,
+              status: response3.status,
+              statusText: response3.statusText,
               headers: headers2
             }
           });
@@ -44702,7 +44702,7 @@ var require_websocketstream = __commonJS({
       /** @type {import('../websocket').Handler} */
       #handler = {
         // https://whatpr.org/websockets/48/7b748d3...d5570f3.html#feedback-to-websocket-stream-from-the-protocol
-        onConnectionEstablished: (response2, extensions) => this.#onConnectionEstablished(response2, extensions),
+        onConnectionEstablished: (response3, extensions) => this.#onConnectionEstablished(response3, extensions),
         onMessage: (opcode, data) => this.#onMessage(opcode, data),
         onParserError: (err) => failWebsocketConnection(this.#handler, null, err.message),
         onParserDrain: () => this.#handler.socket.resume(),
@@ -44830,8 +44830,8 @@ var require_websocketstream = __commonJS({
         return promise.promise;
       }
       /** @type {import('../websocket').Handler['onConnectionEstablished']} */
-      #onConnectionEstablished(response2, parsedExtensions) {
-        this.#handler.socket = response2.socket;
+      #onConnectionEstablished(response3, parsedExtensions) {
+        this.#handler.socket = response3.socket;
         const maxFragments = this.#handler.controller.dispatcher?.webSocketOptions?.maxFragments;
         const maxPayloadSize = this.#handler.controller.dispatcher?.webSocketOptions?.maxPayloadSize;
         const parser = new ByteParser(this.#handler, parsedExtensions, {
@@ -44843,7 +44843,7 @@ var require_websocketstream = __commonJS({
         this.#parser = parser;
         this.#handler.readyState = states.OPEN;
         const extensions = parsedExtensions ?? "";
-        const protocol = response2.headersList.get("sec-websocket-protocol") ?? "";
+        const protocol = response3.headersList.get("sec-websocket-protocol") ?? "";
         const readable = new ReadableStream({
           start: (controller) => {
             this.#readableStreamController = controller;
@@ -45287,15 +45287,15 @@ ${value}`;
           pos = 0;
         }
       }
-      discardLeadingBytes(count) {
-        while (count > 0 && this.lineChunkIndex < this.chunks.length) {
+      discardLeadingBytes(count2) {
+        while (count2 > 0 && this.lineChunkIndex < this.chunks.length) {
           const chunk = this.chunks[this.lineChunkIndex];
           const remaining = chunk.length - this.linePos;
-          if (count < remaining) {
-            this.linePos += count;
-            count = 0;
+          if (count2 < remaining) {
+            this.linePos += count2;
+            count2 = 0;
           } else {
-            count -= remaining;
+            count2 -= remaining;
             this.lineChunkIndex++;
             this.linePos = 0;
           }
@@ -45460,15 +45460,15 @@ var require_eventsource = __commonJS({
           request: this.#request,
           dispatcher: this.#dispatcher
         };
-        const processEventSourceEndOfBody = (response2) => {
-          if (!isNetworkError(response2)) {
+        const processEventSourceEndOfBody = (response3) => {
+          if (!isNetworkError(response3)) {
             return this.#reconnect();
           }
         };
         fetchParams.processResponseEndOfBody = processEventSourceEndOfBody;
-        fetchParams.processResponse = (response2) => {
-          if (isNetworkError(response2)) {
-            if (response2.aborted) {
+        fetchParams.processResponse = (response3) => {
+          if (isNetworkError(response3)) {
+            if (response3.aborted) {
               this.close();
               this.dispatchEvent(new Event("error"));
               return;
@@ -45477,17 +45477,17 @@ var require_eventsource = __commonJS({
               return;
             }
           }
-          const contentType = response2.headersList.get("content-type", true);
+          const contentType = response3.headersList.get("content-type", true);
           const mimeType = contentType !== null ? parseMIMEType(contentType) : "failure";
           const contentTypeValid = mimeType !== "failure" && mimeType.essence === "text/event-stream";
-          if (response2.status !== 200 || contentTypeValid === false) {
+          if (response3.status !== 200 || contentTypeValid === false) {
             this.close();
             this.dispatchEvent(new Event("error"));
             return;
           }
           this.#readyState = OPEN;
           this.dispatchEvent(new Event("open"));
-          this.#state.origin = response2.urlList[response2.urlList.length - 1].origin;
+          this.#state.origin = response3.urlList[response3.urlList.length - 1].origin;
           const eventSourceStream = new EventSourceStream({
             eventSourceSettings: this.#state,
             push: (event) => {
@@ -45498,7 +45498,7 @@ var require_eventsource = __commonJS({
             }
           });
           pipeline2(
-            response2.body.stream,
+            response3.body.stream,
             eventSourceStream,
             (error) => {
               if (error?.aborted === false) {
@@ -45734,11 +45734,11 @@ var require_undici = __commonJS({
           if (typeof opts.path !== "string") {
             throw new InvalidArgumentError("invalid opts.path");
           }
-          let path13 = opts.path;
+          let path14 = opts.path;
           if (!opts.path.startsWith("/")) {
-            path13 = `/${path13}`;
+            path14 = `/${path14}`;
           }
-          url = new URL(util2.parseOrigin(url).origin + path13);
+          url = new URL(util2.parseOrigin(url).origin + path14);
         } else {
           if (!opts) {
             opts = typeof url === "object" ? url : {};
@@ -45910,9 +45910,6 @@ var require_video_duration = __commonJS({
   }
 });
 
-// src/action-spec.ts
-import { createRequire } from "node:module";
-
 // node_modules/zod/v3/external.js
 var external_exports = {};
 __export(external_exports, {
@@ -46039,8 +46036,8 @@ var util;
   util2.assertNever = assertNever;
   util2.arrayToEnum = (items) => {
     const obj = {};
-    for (const item of items) {
-      obj[item] = item;
+    for (const item2 of items) {
+      obj[item2] = item2;
     }
     return obj;
   };
@@ -46067,9 +46064,9 @@ var util;
     return keys3;
   };
   util2.find = (arr, checker) => {
-    for (const item of arr) {
-      if (checker(item))
-        return item;
+    for (const item2 of arr) {
+      if (checker(item2))
+        return item2;
     }
     return void 0;
   };
@@ -46391,8 +46388,8 @@ function getErrorMap() {
 
 // node_modules/zod/v3/helpers/parseUtil.js
 var makeIssue = (params) => {
-  const { data, path: path13, errorMaps, issueData } = params;
-  const fullPath = [...path13, ...issueData.path || []];
+  const { data, path: path14, errorMaps, issueData } = params;
+  const fullPath = [...path14, ...issueData.path || []];
   const fullIssue = {
     ...issueData,
     path: fullPath
@@ -46508,11 +46505,11 @@ var errorUtil;
 
 // node_modules/zod/v3/types.js
 var ParseInputLazyPath = class {
-  constructor(parent, value, path13, key) {
+  constructor(parent, value, path14, key) {
     this._cachedPath = [];
     this.parent = parent;
     this.data = value;
-    this._path = path13;
+    this._path = path14;
     this._key = key;
   }
   get path() {
@@ -48209,14 +48206,14 @@ var ZodArray = class _ZodArray extends ZodType {
       }
     }
     if (ctx.common.async) {
-      return Promise.all([...ctx.data].map((item, i2) => {
-        return def.type._parseAsync(new ParseInputLazyPath(ctx, item, ctx.path, i2));
+      return Promise.all([...ctx.data].map((item2, i2) => {
+        return def.type._parseAsync(new ParseInputLazyPath(ctx, item2, ctx.path, i2));
       })).then((result2) => {
         return ParseStatus.mergeArray(status, result2);
       });
     }
-    const result = [...ctx.data].map((item, i2) => {
-      return def.type._parseSync(new ParseInputLazyPath(ctx, item, ctx.path, i2));
+    const result = [...ctx.data].map((item2, i2) => {
+      return def.type._parseSync(new ParseInputLazyPath(ctx, item2, ctx.path, i2));
     });
     return ParseStatus.mergeArray(status, result);
   }
@@ -48276,7 +48273,7 @@ function deepPartialify(schema) {
   } else if (schema instanceof ZodNullable) {
     return ZodNullable.create(deepPartialify(schema.unwrap()));
   } else if (schema instanceof ZodTuple) {
-    return ZodTuple.create(schema.items.map((item) => deepPartialify(item)));
+    return ZodTuple.create(schema.items.map((item2) => deepPartialify(item2)));
   } else {
     return schema;
   }
@@ -48940,11 +48937,11 @@ var ZodTuple = class _ZodTuple extends ZodType {
       });
       status.dirty();
     }
-    const items = [...ctx.data].map((item, itemIndex) => {
+    const items = [...ctx.data].map((item2, itemIndex) => {
       const schema = this._def.items[itemIndex] || this._def.rest;
       if (!schema)
         return null;
-      return schema._parse(new ParseInputLazyPath(ctx, item, ctx.path, itemIndex));
+      return schema._parse(new ParseInputLazyPath(ctx, item2, ctx.path, itemIndex));
     }).filter((x2) => !!x2);
     if (ctx.common.async) {
       return Promise.all(items).then((results) => {
@@ -49144,7 +49141,7 @@ var ZodSet = class _ZodSet extends ZodType {
       }
       return { status: status.value, value: parsedSet };
     }
-    const elements = [...ctx.data.values()].map((item, i2) => valueType._parse(new ParseInputLazyPath(ctx, item, ctx.path, i2)));
+    const elements = [...ctx.data.values()].map((item2, i2) => valueType._parse(new ParseInputLazyPath(ctx, item2, ctx.path, i2)));
     if (ctx.common.async) {
       return Promise.all(elements).then((elements2) => finalizeSet(elements2));
     } else {
@@ -49954,1113 +49951,112 @@ var coerce = {
 };
 var NEVER = INVALID;
 
-// src/action-spec.ts
-var id = external_exports.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$/);
-var label = external_exports.string().regex(/^[A-Za-z][A-Za-z'-]*( [A-Za-z][A-Za-z'-]*){0,3}$/);
-var revision = external_exports.string().regex(/^[a-f0-9]{64}$/);
-var words = {
-  limb: ["hand", "forearm", "elbow", "knee", "foot"],
-  side: ["left", "right", "both"],
-  grip: ["left hand", "right hand", "both hands"],
-  exit: ["left", "right", "upward", "downward"],
-  reach: ["extended", "close"],
-  pivot: ["inward", "outward", "none"],
-  recovery: ["retract", "land", "continue"],
-  gap: ["closing", "steady", "opening"],
-  phase: ["rising", "apex", "descending", "landing"],
-  medium: ["light", "water", "fire", "air"],
-  spread: ["ray", "area", "projectile"],
-  load: ["heavy", "light", "restrained"],
-  role: ["active", "waiting", "down", "offscreen", "supporting"],
-  traction: ["gripping", "drifting", "regaining"],
-  flight: ["released", "in flight"]
-};
-var profiles = {
-  unarmed: ["limb", "side", "support", "recovery"],
-  sword: ["prop", "grip", "exit"],
-  polearm: ["prop", "grip", "reach", "tip"],
-  kick: ["side", "support", "pivot", "recovery"],
-  dodge_counter: ["threat", "clearance", "reply"],
-  rush_chase: ["destination", "gap"],
-  aerial: ["phase", "support", "recovery"],
-  magic: ["source", "medium", "spread"],
-  giant: ["comparator", "load"],
-  group: ["roster"],
-  projectile: ["launcher", "object", "flight"],
-  vehicle: ["vehicle", "road", "traction"]
-};
-var profileNames = Object.keys(profiles);
-var actions = {
-  extract: "pulls free",
-  swing: "swings",
-  thrust: "thrusts",
-  kick: "kicks",
-  punch: "punches",
-  advance: "advances",
-  evade: "sidesteps",
-  leap: "leaps",
-  land: "lands",
-  cast: "casts",
-  release: "releases",
-  drive: "drives",
-  hold: "holds position",
-  turn: "turns",
-  fall: "falls",
-  brace: "braces",
-  carry: "carries",
-  slide: "slides",
-  descend: "descends",
-  raise: "raises"
-};
-var outcomes = {
-  miss: "clears",
-  block: "stops against",
-  deflect: "glances off",
-  contact: "strikes",
-  sustain: "stays against",
-  release: "leaves",
-  land: "lands on",
-  travel: "reaches",
-  hold: "stays beside",
-  hidden: "disappears behind"
-};
-var sounds = { air: "Air whistles past", stone: "Stone cracks", metal: "Metal rings", cloth: "Fabric rustles", step: "A footstep sounds", wood: "Wood snaps", breath: "A breath catches" };
-var response = { recoil: "recoils", brace: "braces", duck: "ducks", step: "steps back", turn: "turns aside", hold: "holds still", stagger: "staggers", fall: "falls" };
-var keys = (v) => Object.keys(v);
-var delta = external_exports.object({ entity: id, property: external_exports.enum(["pose", "custody", "support", "location"]), before: id, after: id, observed: external_exports.boolean().optional(), gapReason: external_exports.string().trim().min(1).max(160).optional() }).strict();
-var effect = external_exports.object({
-  id,
-  shot: id,
-  moment: id,
-  target: id.optional(),
-  outcome: external_exports.enum(keys(outcomes)).optional(),
-  witness: id.optional(),
-  response: external_exports.enum(keys(response)).optional(),
-  sound: external_exports.enum(keys(sounds)).optional(),
-  deltas: external_exports.array(delta).max(8).optional()
-}).strict();
-var motion = external_exports.object({
-  id,
-  shot: id,
-  moment: id,
-  actor: id.optional(),
-  prop: id.optional(),
-  cause: id.optional(),
-  kind: external_exports.enum(["directed", "collision", "solo", "sustained", "noncontact", "ensemble", "stillness"]).optional(),
-  profiles: external_exports.array(external_exports.enum(profileNames)).max(12).optional(),
-  verb: external_exports.enum(keys(actions)).optional(),
-  path: external_exports.enum(["left", "right", "forward", "backward", "upward", "downward", "in a rising arc", "in a downward arc", "in place"]).optional(),
-  rhythm: external_exports.enum(["load", "drive", "brake", "carry", "hold"]).optional(),
-  attributes: external_exports.record(id, id.or(external_exports.string().max(32))).optional(),
-  roster: external_exports.array(external_exports.object({ entity: id, role: external_exports.enum(words.role) }).strict()).max(24).optional(),
-  effects: external_exports.array(effect).max(16).optional()
-}).strict();
-var actionSpecSchema = external_exports.object({
-  version: external_exports.literal(1),
-  source: external_exports.string().trim().min(1).max(480).optional(),
-  entities: external_exports.record(id, label),
-  motions: external_exports.array(motion).min(1).max(256),
-  locks: external_exports.array(external_exports.object({ path: external_exports.string().min(1).max(160), value: external_exports.string().max(120), evidence: external_exports.string().trim().min(1).max(240) }).strict()).max(128).optional(),
-  reset: external_exports.object({
-    keys: external_exports.array(external_exports.string().regex(/^[a-zA-Z0-9_-]+[.](pose|custody|location|support)$/)).min(1).max(64),
-    evidence: external_exports.string().trim().min(1).max(240)
-  }).strict().optional(),
-  texture: external_exports.enum(["natural", "muted", "crisp"]).optional()
-}).strict();
-var editValue = external_exports.union([external_exports.string().max(480), motion.shape.profiles.unwrap(), motion.shape.roster.unwrap(), motion.shape.effects.unwrap()]).nullable();
-var actionResolveSchema = external_exports.object({
-  path: external_exports.string().min(1),
-  sceneNo: external_exports.number().int().positive(),
-  expectedSha256: revision,
-  draft: actionSpecSchema.optional(),
-  route: external_exports.enum(["gateway_h3", "google_flow", "higgsfield_wan3_0", "other"]).optional(),
-  previousDigest: revision.optional(),
-  edits: external_exports.array(external_exports.object({ path: external_exports.string().max(160), before: editValue, value: editValue }).strict()).min(1).max(64).optional()
-}).strict();
-var load = createRequire(import.meta.url);
-
-// src/shot-size.ts
-var fear = /공포|두려|불안|긴장|불길|무서|초조|\b(fear(?:ful|ing|s)?|afraid|dread|terror|terrified|uneasy|unease|anxiety|anxious|suspense|tension|panic\w*)\b/i;
-var loss = /슬픔|슬프|상실|고독|외로|외롭|쓸쓸|절망|소외|연민|\b(grief|griev\w*|sad\w*|loss|lonel\w*|isolat\w*|despair|compassion)\b/i;
-var face = /얼굴|표정|눈물|눈빛|시선|입술|미소|\b(face|expression|gaze|eyes|tears?|lips?|smile)\b/i;
-var rules = [
-  {
-    intent: /경외|압도|무력|\b(awe|overwhelmed|powerless\w*)\b/i,
-    cue: /풍경|지평선|광활|거대|\b(vast|tiny|dwarfed|horizon|landscape)\b/i,
-    size: "els",
-    why: "Keep a human reference against the full expanse. A closer view loses the scale difference."
-  },
-  {
-    intent: loss,
-    cue: /빈자리|빈 의자|텅 빈|혼자|홀로|\b(alone|empty|vacant|apart)\b/i,
-    size: "ws",
-    why: "Let the audience discover the absence in the space around the person. A face alone hides it."
-  },
-  {
-    intent: fear,
-    cue: /배경|뒤편|뒤에서|뒷문|복도|\b(background|behind|doorway|corridor|hallway)\b/i,
-    size: "ws",
-    why: "Keep the possible danger and the unaware person visible together so the audience can notice it first."
-  },
-  {
-    intent: /웃음|코미디|민망|환희|기쁨|해방|\b(comedy|amusement|embarrass\w*|joy|triumph|freedom)\b/i,
-    cue: /전신|발걸음|넘어|달려|춤|\b(trips?|falls?|runs?|danc\w*|feet|whole body)\b/i,
-    size: "fs",
-    why: "Keep the feet and the outcome of the movement in view. A face crop loses the physical payoff."
-  },
-  {
-    intent: /분노|위압|대립|갈등|\b(anger|angry|rage|intimidat\w*|conflict)\b/i,
-    cue: /다가|물러|뒤로|걸음|\b(steps?|advances?|backs away|recoils?)\b/i,
-    size: "mfs",
-    why: "Keep the change of stance and distance legible before isolating the reaction."
-  },
-  {
-    intent: fear,
-    cue: /손끝|초침|동공|땀방울|\b(fingertip|second hand|pupil|bead of sweat)\b/i,
-    size: "ecu",
-    why: "Isolate the minute change that sustains anticipation. It would disappear in a wider view."
-  },
-  {
-    intent: /설렘|친밀|사랑|신뢰|긴장|갈등|위험|\b(love|trust|intima\w*|tension|conflict|danger)\b/i,
-    cue: /두 사람|두 인물|둘이|\b(both (people|characters|riders|actors)|the pair|each other|between them)\b/i,
-    size: "ms",
-    why: "Hold both people and their gestures together so the audience can compare their reactions."
-  },
-  {
-    intent: /안도|안심|설렘|망설|수치|죄책|\b(relief|relieved|hesitat\w*|shame|guilt|longing)\b/i,
-    cue: /어깨|숨|호흡|고개|시선|\b(shoulders?|breath\w*|exhale\w*|gaze|head)\b/i,
-    size: "mcu",
-    why: "Read the expression and the release or hesitation in the upper body together. A tighter crop loses the posture."
-  },
-  ...[fear, loss, /분노|사랑|충격|경악|결심|\b(anger|love|shock\w*|resolve|determination)\b/i].map((intent) => ({
-    intent,
-    cue: face,
-    size: "cu",
-    why: "Let the audience read the change in expression. A wider shot would make that reaction harder to see."
-  }))
+// src/image-models.ts
+var GPT_IMAGE_MODELS = [
+  "gpt-image-2.6-sunburst",
+  "gpt-image-2.6-flare",
+  "gpt-image-2.5-sunburst",
+  "gpt-image-2.5-flare",
+  "gpt-image-2.5-sunburst-2026-09-08",
+  "gpt-image-2.5-flare-2026-09-08",
+  "gpt-image-2",
+  "gpt-image-2-2026-04-21",
+  "gpt-image-1.5",
+  "gpt-image-1",
+  "gpt-image-1-mini",
+  "gpt-image-1.5-2025-12-16"
 ];
-
-// src/viewer-intent.ts
-import { createRequire as createRequire2 } from "node:module";
-
-// src/routing-files.ts
-import * as fs from "node:fs";
-import path from "node:path";
-import { createHash, randomUUID } from "node:crypto";
-function atomicJson(file2, value) {
-  fs.mkdirSync(path.dirname(file2), { recursive: true });
-  const temporary = file2 + "." + randomUUID() + ".tmp";
-  try {
-    const fd = fs.openSync(temporary, "wx", 384);
-    try {
-      fs.writeFileSync(fd, JSON.stringify(value, null, 2) + "\n");
-      fs.fsyncSync(fd);
-    } finally {
-      fs.closeSync(fd);
-    }
-    fs.renameSync(temporary, file2);
-  } finally {
-    if (fs.existsSync(temporary)) fs.unlinkSync(temporary);
-  }
-}
-function canonicalPath(file2) {
-  if (fs.existsSync(file2)) return fs.realpathSync(file2);
-  const parent = path.dirname(file2);
-  if (parent === file2) throw new Error("Cannot resolve path");
-  return path.join(canonicalPath(parent), path.basename(file2));
-}
-
-// src/viewer-intent.ts
-var loadIntentContract = createRequire2(import.meta.url);
-
-// src/directing-context.ts
-import { createRequire as createRequire3 } from "node:module";
-var load2 = createRequire3(import.meta.url);
-
-// src/shot-composition.ts
-import * as nodeModule from "node:module";
-
-// src/prompt-language.ts
-import { createRequire as createRequire4 } from "node:module";
-var QUOTED_SEGMENT = /"[^"\n]*"|“[^”\n]*”|「[^」\n]*」|『[^』\n]*』|«[^»\n]*»|‘[^\n]*?’(?![\p{L}\p{N}])|(?<![\p{L}\p{N}])'[^\n]*?'(?![\p{L}\p{N}])/gu;
-var delimiters = [['"', '"'], ["\u201C", "\u201D"], ["\u300C", "\u300D"], ["\u300E", "\u300F"], ["\xAB", "\xBB"], ["\u2018", "\u2019"], ["'", "'"]];
-function quotedSegments(prompt, lines = []) {
-  const literals = [...new Set(lines.filter(Boolean))].sort((a, b) => b.length - a.length).flatMap((line) => delimiters.map(([open, close]) => (open + line + close).replace(/[$.*+?^{}()|[\]\\]/g, "\\$&")));
-  const pattern = literals.length ? new RegExp(literals.join("|") + "|" + QUOTED_SEGMENT.source, "gu") : QUOTED_SEGMENT;
-  return prompt.matchAll(pattern);
-}
-var NON_LATIN_RUN = /[^\P{L}\p{Script=Latin}]+(?:[ \t]+[^\P{L}\p{Script=Latin}]+)*/u;
-function nonEnglishOutsideQuotes(prompt, lines = []) {
-  let start = 0;
-  for (const quote of quotedSegments(prompt, lines)) {
-    const outside = prompt.slice(start, quote.index).match(NON_LATIN_RUN);
-    if (outside) return outside[0];
-    start = quote.index + quote[0].length;
-  }
-  const match = prompt.slice(start).match(NON_LATIN_RUN);
-  return match ? match[0] : null;
-}
-var load3 = createRequire4(import.meta.url);
-function checkVoiceoverDirection(direction, lines, compiled = false) {
-  const contract2 = load3("../../skills/_shared/voiceover-direction.js");
-  contract2.checkVoiceoverDirection(direction, lines, compiled);
-  if (compiled && lines.some((line) => line.voiceoverKind === "inner_thought") && lines.every((line) => line.delivery === "voiceover"))
-    contract2.checkThoughtPerformance(direction);
-}
-
-// src/video-prompt.ts
-import { createRequire as createRequire5 } from "node:module";
-var load4 = createRequire5(import.meta.url);
-var object = (value) => value && typeof value === "object" && !Array.isArray(value) ? value : {};
-var text = (value) => typeof value === "string" ? value.trim() : "";
-function planVideoPerformance(shot2, options = {}) {
-  const acting = load4("../../skills/_shared/scene-acting.js");
-  const timeline = acting.planScenePerformance(shot2, options.measureAudio);
-  return { ...timeline, timing: options.mode === "native" && timeline.timing === "needs_audio_duration" ? "model_timed" : timeline.timing };
-}
-var sentence = (value) => {
-  const s2 = value.trim(), capped2 = s2.charAt(0).toUpperCase() + s2.slice(1);
-  return !s2 ? "" : /[.!?]["'”’)]+$/.test(capped2) ? capped2 : capped2.replace(/[.!?]*$/, "") + ".";
+var GPT_IMAGE_QUALITIES = ["low", "medium", "high", "auto", "xhigh", "max"];
+var GPT_IMAGE_FORMATS = ["png", "jpeg", "webp", "svg", "gif"];
+var snapshots = {
+  "gpt-image-2.5-sunburst-2026-09-08": "gpt-image-2.5-sunburst",
+  "gpt-image-2.5-flare-2026-09-08": "gpt-image-2.5-flare",
+  "gpt-image-2-2026-04-21": "gpt-image-2",
+  "gpt-image-1.5-2025-12-16": "gpt-image-1.5"
 };
-function expressionWords(shot2, names = {}) {
-  return Object.entries(object(object(shot2.visual).expression)).filter(([, cue]) => text(cue)).map(([id4, cue]) => `${names[id4] && !nonEnglishOutsideQuotes(names[id4]) ? names[id4] : id4}: ${text(cue).replace(/[.\s]+$/, "")}`).join("; ");
+function gptImageFamily(model3) {
+  return Object.hasOwn(snapshots, model3) ? snapshots[model3] : model3;
 }
-var heldMove = /^(?:static|fixed|locked(?:[- ]off)?)(?: (?:camera|frame|shot))?[.!]?$/i;
-var microMoves = {
-  "dolly in": ["pushes in", "toward", ""],
-  "dolly out": ["pulls back", "from", ""],
-  "truck parallel to the subject": ["trucks sideways", "alongside", ""],
-  handheld: ["moves handheld", "with", ", with only subtle breathing"]
+var common = {
+  flexibleSize: true,
+  transparency: "supported",
+  fidelity: [],
+  rates: { text: 5, image: 8, output: 30 },
+  qualities: GPT_IMAGE_QUALITIES,
+  formats: GPT_IMAGE_FORMATS.slice(0, 3),
+  markup: true,
+  complexity: false,
+  batch: true,
+  stored: false,
+  encrypted: false,
+  shutdown: null
 };
-function cameraLanding(camera) {
-  const end = [text(camera.end), text(camera.landing)].filter(Boolean).join(" ");
-  if (text(camera.end) || text(camera.amplitude) !== "micro") return end;
-  const target = text(camera.target) || "the subject", scale = Number(camera.scale);
-  const percent2 = Number.isFinite(scale) ? Math.round(Math.abs(scale - 1) * 100) : 0;
-  const framing = percent2 ? "the same framing with " + target + " about " + percent2 + "% " + (scale > 1 ? "larger" : "smaller") : "the same framing on " + target;
-  return [framing, end].filter(Boolean).join(". ");
-}
-function cameraMoveWords(camera) {
-  const movement = text(camera.movement), speed = text(camera.speed), target = text(camera.target);
-  if (!movement) return "";
-  const cue = text(camera.cue);
-  if (cue) return sentence("Camera cue: " + cue) + " " + cameraMoveWords({ ...camera, cue: void 0 });
-  if (heldMove.test(movement)) return "The camera holds a static frame.";
-  const micro = text(camera.amplitude) === "micro" && microMoves[movement.toLowerCase()];
-  if (micro) {
-    const wording = text(camera.wording);
-    const size = wording === "h3" ? " with small amplitude at slow speed" : wording === "seedance25" ? " slightly" : "";
-    return sentence("The camera " + micro[0] + size + " " + micro[1] + " " + (target || "the subject") + micro[2]);
-  }
-  const catalogue = load4("../../skills/storyboard/references/film-techniques.js");
-  const name2 = movement.toLowerCase().replace(/-/g, " ");
-  const simpleMoves = { pan: "pans", tilt: "tilts", tracking: "tracks" };
-  const entry2 = catalogue.entries.find((entry3) => entry3.fields.movement?.replace(/-/g, " ") === name2);
-  const dollyZoom = name2 === "dolly zoom in" ? "moves forward while zooming out, keeping {target} the same size as the background recedes" : name2 === "dolly zoom out" ? "moves back while zooming in, keeping {target} the same size as the background draws closer" : "";
-  const move = dollyZoom || text(camera.path) && entry2?.pathPrompt || entry2?.prompt;
-  const pace = { slow: "slowly", steady: "steadily", fast: "quickly" }[speed];
-  const extent = text(camera.amplitude);
-  const range = ["small", "medium", "large"].includes(extent) ? " with " + extent + " amplitude" : "";
-  const purpose = text(camera.purpose);
-  const legacyPath = !target && !camera.path && ["pan", "tracking"].includes(name2) && !nonEnglishOutsideQuotes(purpose) && /^follow [^.!?;]+? (?:across|along|past|through|to) [^.!?;]+[.!]?$/i.test(purpose) ? purpose : "";
-  const targetIsAction = /[;.!?]\s|^(?:after|when|once|follow|track|pan|tilt|dolly|orbit|keep|start|end)\b/i.test(target);
-  const subject2 = targetIsAction ? "" : target;
-  const verb = move?.replace("{target}", () => subject2 || "the subject") || simpleMoves[name2];
-  const direction = verb ? "The camera " + (pace ? pace + " " : "") + verb + (speed && !pace ? " at a " + speed + " pace" : "") : "Camera: " + [speed, movement].filter(Boolean).join(" ");
-  const otherTarget = target && !targetIsAction && !move?.includes("{target}") ? "Camera target: " + target : "";
-  return [...new Set([direction + range, targetIsAction ? target : otherTarget, text(camera.path) || legacyPath].filter(Boolean).map(sentence))].join(" ");
-}
-function cameraMoveUnknown(movement) {
-  const value = movement.trim(), name2 = value.toLowerCase().replace(/-/g, " ");
-  if (!name2 || heldMove.test(value) || ["pan", "tilt", "tracking", "dolly zoom in", "dolly zoom out"].includes(name2)) return false;
-  const catalogue = load4("../../skills/storyboard/references/film-techniques.js");
-  return !catalogue.entries.some((entry2) => entry2.fields.movement?.replace(/-/g, " ") === name2);
-}
-function cameraMoveUnknownWarning(movement) {
-  return `camera_move_unknown: "${movement.trim()}" is not a camera catalogue move, so the prompt says "Camera: \u2026" and the video model picks the move. Choose a catalogue move with shot_icons.`;
-}
-var cameraMoves = [
-  ["dolly zoom", /\bdolly[- ]zoom\b|\b(?:doll(?:y|ies|ying)|mov(?:e|es|ing)|track(?:s|ing)?) (?:in|out|forward|back)\w* while zooming\b|\bzoom(?:s|ing)? (?:in|out) while dollying\b/i],
-  ["aerial backward and upward", /\bdrone pullback\b|\b(?:pull(?:s|ing)? back|retreat\w*|backward\w*)\b[^.!?;]*\b(?:ris(?:e|es|ing)|climb\w*|upward\w*|ascend\w*)\b|\b(?:ris(?:e|es|ing)|climb\w*|ascend\w*)\b[^.!?;]*\b(?:pull(?:s|ing)? back|retreat\w*|backward\w*)\b/i],
-  ["aerial dive", /\b(?:drone|aerial|fpv) div(?:e|es|ing)\b|\b(?:dives?|diving|pitches? (?:straight )?down)\b/i],
-  ["tracking mounted on the projectile", /\b(?:weapon|projectile)[- ]cam\b|\b(?:rid(?:e|es|ing) on|mounted (?:on|to)) (?:the |a |an |its )?(?:(?:paper|wooden|metal|blunt|foam|toy) )?(?:projectile|arrow|spear|bullet|dart)\b/i],
-  ["handheld body-mounted facing the subject", /\bsnorricam\b|\bbody[- ]mounted\b|\b(?:mounted|rigged|fixed|strapped) (?:to|on) (?:the |her |his |their |its )?(?:torso|chest|body)\b/i],
-  ["handheld relay", /\brelay\b|\b(?:swing|pass|hand|switch)(?:s|es|ing)?\b[^.!?;]*\b(?:next (?:fighter|person|subject|runner)|handoff|hand-off|from .+ to)\b/i],
-  ["tracking through openings", /\bpass[- ]through\b|\b(?:fl(?:y|ies)|track\w*|pass(?:es)?|glid\w*|travels?|moves?) (?:straight )?through (?:(?:each|successive|multiple|a series of|the|an?|another) )?(?:(?:open|narrow|wide|first|second|stone|wooden) )?(?:opening|doorway|window|arch(?:way)?|gap)s?\b/i],
-  ["dolly out blast", /\bblast pushback\b|\b(?:recoil\w*|(?:blast\w*|knock\w*|jolt\w*) (?:the camera )?(?:back|away))\b/i],
-  ["dolly in past foreground", /\bpush(?:es|ing)?(?: in)? past\b|\b(?:doll(?:y|ies|ying)|glid\w*|mov\w*) (?:in |forward )?past\b/i],
-  ["zoom in crash", /\b(?:crash|snap|whip)[- ]zoom\w*\b|\bzoom\w* in (?:sharply|rapidly|abruptly|in a snap)\b/i],
-  ["whip pan", /\b(?:whip|swish)[- ]pan\w*\b/i],
-  ["arc shot", /\b(?:arc(?:s|ing)?|orbit\w*|circl(?:e|es|ing))\b/i],
-  ["truck parallel to the subject", /\b(?:truck\w*|track\w*|follow\w*|glid\w*|mov(?:e|es|ing)|travels?|slides?)\b[^.!?;]{0,65}?\b(?:sideways|alongside|parallel|laterally|abreast|beside)\b|\b(?:track\w*|truck\w*|slides?|moves?) (?:to the )?(?:left|right)\b/i],
-  ["tracking backward in front of the subject", /\breverse[- ]tracking\b|\b(?:track\w* (?:backward\w*|back)|retreat\w* (?:ahead|in front)|back\w* (?:ahead|in front))\b/i],
-  ["tracking from behind", /\brear[- ]tracking\b|\b(?:follow\w*|track\w*|trail\w*)\b[^.!?;]{0,55}?\bbehind\b|\btrails? (?:her|him|them|the)\b/i],
-  ["zoom in", /\bzoom(?:s|ing)? (?:slowly )?in\b|\bnarrow\w* the (?:field of view|focal angle)\b/i],
-  ["zoom out", /\bzoom(?:s|ing)? out\b|\bwiden\w* the (?:field of view|focal angle)\b/i],
-  ["dolly in", /\b(?:doll(?:y|ies|ying)|push(?:es|ing)?) in\b|\b(?:mov(?:e|es|ing)|glid\w*|track\w*|travel\w*) (?:closer|forward\w*|toward\w*)\b|\bapproach(?:es|ing)?\b/i],
-  ["dolly out", /\b(?:doll(?:y|ies|ying)|pull(?:s|ing)?) (?:back|out|away)\b|\b(?:mov(?:e|es|ing)|glid\w*|travel\w*) (?:back\w*|away)\b|\bretreat(?:s|ing)?\b/i],
-  ["pan left", /\bpan(?:s|ning)? (?:to the )?left\b/i],
-  ["pan right", /\bpan(?:s|ning)? (?:to the )?right\b/i],
-  ["tilt up", /\btilt(?:s|ing)? up(?:ward[s]?)?\b/i],
-  ["tilt down", /\btilt(?:s|ing)? down(?:ward[s]?)?\b/i],
-  ["crane up", /\bcrane(?:s)? (?:up\w*|above)\b|\b(?:rises?|ascend\w*|climb\w*)\b/i],
-  ["crane down", /\bcrane(?:s)? down\w*\b|\b(?:descend\w*|lowers?)\b/i],
-  ["handheld", /\bhand[- ]?held\b|\boperated sway\b/i],
-  ["tracking", /\b(?:track(?:s|ing)?|truck(?:s|ing)?|follow(?:s|ing)?)\b/i],
-  ["pan", /\bpan(?:s|ning)?\b/i],
-  ["tilt", /\btilt(?:s|ing)?\b/i]
-];
-var moveFamily = (words2) => cameraMoves.find(([, evidence]) => evidence.test(words2))?.[0];
-var cameraNegated = /^(?:camera[: ]+)?(?:never|do(?:es)? not|doesn't|don't|must not)\b/i;
-var holdsCamera = (s2) => !/\bzoom/i.test(s2) && /^(?:static|locked(?:[- ]off)?|fixed) (?:camera|frame|shot)\b|^(?:lock off|hold (?:the |a )?(?:static |fixed |locked )frame)\b|\bcamera[: ]+(?:(?:is|stays?|remains?) |holds? (?:a |the )?)?(?:steady|still|static|fixed|locked|put)\b|\bcamera (?:does not|doesn't|never) moves?\b/i.test(s2);
-function cameraPredicates(prose2) {
-  const imperative = /^(?:(?:then|do not|never|slowly|steadily|quickly|gently) )*(?:static frame|locked[- ]off (?:frame|shot)|lock off|hold (?:the |a )?(?:static |fixed |locked )frame|pan|dolly|push in|push past|pull back|crane|tilt|zoom|truck|orbit|arc|circle|track|follow|whip[- ]pan|crash[- ]zoom|glide|move (?:closer|back|forward|alongside|laterally|sideways)|retreat|rise|descend|dive|fly|ride|slide)\b/i;
-  const predicates = [];
-  for (const sentence2 of prose2.replace(/"[^"]*"|“[^”]*”|「[^」]*」/g, " ").split(/[.!?;\n]+/)) {
-    const start = sentence2.trim().replace(/^\[Shot \d+\]\s*/i, "").replace(/^move the camera (?:straight )?back(?:wards?)?\b(?: along (?:its|the) track)?/i, "Dolly out").replace(/^move the camera (?:straight )?forwards?\b(?: along (?:its|the) track)?/i, "Dolly in");
-    if (/^follow (?:the |these )?(?:subsequent |ordered |visible |following )*(?:states|guides|references|instructions|pictures)\b|^follow the changes? in order\b/i.test(start)) continue;
-    if (/^follow (?:directly )?from the (?:previous|preceding) (?:clause|line|sentence)\b/i.test(start) && !/\bcamera\b/i.test(start)) continue;
-    const subject2 = /\b(?:(?:static|locked(?:[- ]off)?|fixed|handheld|body-mounted) )?camera\b|\bshot (?=tracking|panning|tilting|following|moving|zooming)/i.exec(start);
-    const camera = subject2 && !/\b(?:at|towards?|past|near|behind|to|from|of|for|with) (?:the |a )?$/i.test(start.slice(0, subject2.index)) ? start.slice(subject2.index) : "";
-    const bodyMotion = /^(?:(?:her|his|their|the|[\w’'-]+['’]s) )?(?:eyes|gaze|head|shoulders|hands|fingers)\b/i.test(start);
-    const instruction = start.split(/,\s*/).find((part) => imperative.test(part) && !/^\S+ (?:each other|one another)\b/i.test(part) && !(bodyMotion && /^(?:then |slowly |steadily |quickly |gently )*(?:rise|follow|track|descend|slide)\b/i.test(part)));
-    const predicate = imperative.test(start) ? start : camera || instruction;
-    if (predicate && /^camera (?:watches|observes|shows|frames|sees|records|captures)\b/i.test(predicate)) continue;
-    if (predicate) predicates.push(predicate.split(/\s+(?:while|as|so that|and)\s+(?=(?:he|she|they|it|his|her|their|the (?!lens\b|camera\b)|a |an )\b)/i)[0]);
-  }
-  return predicates;
-}
-function cameraDrift(prompt, movement) {
-  if (!movement.trim()) return null;
-  const prose2 = prompt.replace(/"[^"]*"|“[^”]*”|「[^」]*」/g, " ");
-  const clauses = prose2.split(/[.!?;\n]+/);
-  const said = cameraPredicates(prose2);
-  const dollyZoom = /^dolly[- ]zoom (in|out)$/i.exec(movement.trim());
-  const moving = said.filter((s2) => !holdsCamera(s2) && !cameraNegated.test(s2));
-  const families = moving.map(moveFamily).filter((family) => !!family);
-  if (heldMove.test(movement.trim())) return families.length || moving.some((s2) => /\bcamera (?:moves?|travels?|drifts?)\b/i.test(s2)) ? "contradicted" : null;
-  const fixedFrame = /\b(?:preserve|maintain|lock) the (?:opening |original |same )?(?:image )?(?:composition|framing|crop)\b/i;
-  if (clauses.some((s2) => fixedFrame.test(s2) && !/\b(?:at first|initially|until|then|first frame only)\b/i.test(s2))) return "contradicted";
-  if (dollyZoom) {
-    const inward = dollyZoom[1].toLowerCase() === "in";
-    const directions2 = moving.join(" ");
-    const named = /\bdolly[- ]zoom (in|out)\b/i.exec(directions2);
-    if (named) return named[1].toLowerCase() === dollyZoom[1].toLowerCase() ? null : "contradicted";
-    const travel = /\b(?:dolly|dollies|dollying|push(?:es|ing)?|pull(?:s|ing)?|mov(?:e|es|ing)|track(?:s|ing)?) (in|out|forward[s]?|back(?:wards?)?)\b/i.exec(directions2);
-    const lens = /\bzoom(?:s|ing)? (in|out)\b/i.exec(directions2);
-    if (said.some(holdsCamera) || travel && /^(in|forwards?)$/i.test(travel[1]) !== inward || lens && lens[1].toLowerCase() === "out" !== inward) return "contradicted";
-    return travel && lens ? null : "missing";
-  }
-  const canonical = movement.trim().toLowerCase().replace(/-/g, " ");
-  const expected = cameraMoves.find(([name2]) => name2 === canonical)?.[0] || moveFamily(canonical);
-  const genericMatch = (broad, specific) => broad === "tracking" ? /^(?:tracking|truck parallel)/.test(specific || "") : (broad === "pan" || broad === "tilt") && specific?.startsWith(broad + " ");
-  const matches = (actual) => expected === actual || genericMatch(expected, actual);
-  const axisMove = /^(pan|tilt|crane|zoom|dolly) (left|right|up|down|in|out)$/.exec(expected ?? "");
-  if (axisMove && families.includes(axisMove[1] + " " + oppositeSides[axisMove[2]])) return "contradicted";
-  if (expected === "tracking from behind" && moving.some((s2) => /^(?:the )?(?:camera )?follows?\b/i.test(s2) && /\bbehind\b/i.test(s2) && !/\bin front of\b/i.test(s2))) return null;
-  if (expected && families.some(matches)) return null;
-  if (expected && (families.some((family) => !genericMatch(family, expected)) || said.some((s2) => cameraNegated.test(s2) && matches(moveFamily(s2))))) return "contradicted";
-  if (said.some(holdsCamera)) return "contradicted";
-  return !expected && moving.some((s2) => s2.toLowerCase().includes(canonical)) ? null : "missing";
-}
-var routeFillers = new Set("the a an this that his her its their our and or all between both each same one camera subject left right forward backward alongside beside parallel slowly fast steady close low high angle frame final opening end position height level point side screen keeping once until stop stopping visible at eye named then steadily foreground background out of view".split(" "));
-var oppositeSides = {
-  left: "right",
-  right: "left",
-  in: "out",
-  out: "in",
-  east: "west",
-  west: "east",
-  north: "south",
-  south: "north",
-  front: "rear",
-  rear: "front",
-  inner: "outer",
-  outer: "inner",
-  inside: "outside",
-  outside: "inside",
-  up: "down",
-  down: "up",
-  forward: "backward",
-  backward: "forward"
+var v26 = { ...common, formats: [...GPT_IMAGE_FORMATS], complexity: true, batch: false, encrypted: true };
+var GPT_IMAGE_CONTRACTS = {
+  "gpt-image-2.6-sunburst": { ...v26, stored: true },
+  "gpt-image-2.6-flare": v26,
+  "gpt-image-2.5-sunburst": common,
+  "gpt-image-2.5-flare": common,
+  "gpt-image-2": {
+    ...common,
+    shutdown: "2027-02-10",
+    qualities: GPT_IMAGE_QUALITIES.slice(0, 4),
+    transparency: "preview",
+    markup: false,
+    batch: false
+  },
+  "gpt-image-1.5": { shutdown: "2026-12-01", flexibleSize: false, transparency: "supported", fidelity: ["low", "high"], rates: { text: 5, image: 8, output: 32 } },
+  "gpt-image-1": { shutdown: "2026-10-23", flexibleSize: false, transparency: "supported", fidelity: ["low", "high"], rates: { text: 5, image: 10, output: 40 } },
+  "gpt-image-1-mini": { shutdown: "2026-12-01", flexibleSize: false, transparency: "supported", fidelity: ["low"], rates: { text: 2, image: 2.5, output: 8 } }
 };
-function bearingWords(value) {
-  const view = object(value);
-  const a = view.azimuth;
-  if (typeof a !== "number") return "";
-  if (!Number.isFinite(a) || a < 0 || a > 180) throw new Error("shot_azimuth_invalid: use 0 to 180 degrees");
-  const description = text(view.viewDescription);
-  const position = a === 90 ? "broadside to the action axis" : Math.abs(90 - a) + " degrees off broadside toward the " + (a < 90 ? "screen-right" : "screen-left") + " end of the axis";
-  return "Horizontal camera bearing " + a + " degrees, " + position + ". " + (description ? sentence(description) : "Stay on the established side.");
+function gptImageContract(model3) {
+  const family = gptImageFamily(model3);
+  return Object.hasOwn(GPT_IMAGE_CONTRACTS, family) ? GPT_IMAGE_CONTRACTS[family] : void 0;
 }
-function shotVisualDirection(shot2, concise = false) {
-  const plan = object(shot2.shot), camera = object(object(shot2.visual).camera);
-  const words2 = load4("../../skills/storyboard/references/assemble-bg-prompt.js");
-  const views = load4("../../skills/storyboard/references/shot-view.js");
-  const viewWords = camera.view === void 0 ? "" : views.instructions(camera.view);
-  if (viewWords && nonEnglishOutsideQuotes(viewWords))
-    throw new Error(`video_prompt_language: ${shot2.id || "shot"} view.subject, view.crop and viewerId must be English`);
-  const catalogue = load4("../../skills/storyboard/references/film-techniques.js");
-  const contract2 = load4("../../skills/storyboard/references/structure-contract.js");
-  const frame2 = directions().framing(shot2);
-  const inputs2 = object(shot2.visual).characterInputs;
-  const detail = views.detailOnly(shot2) || Array.isArray(inputs2) && inputs2.length > 0 && inputs2.every((person) => ["hands_only", "body_only"].includes(text(object(person).visibility)));
-  const noPerson = detail || views.withoutPeople(shot2);
-  const framingCamera = detail ? { ...camera, view: { ...object(camera.view), subjectType: "detail" } } : camera;
-  const timedFraming = text(object(shot2.timeline).framing);
-  if (timedFraming && frame2.size) {
-    const conflicts = views.framingConflicts(frame2.size, { subjectType: object(framingCamera.view).subjectType }, views.openingFraming(timedFraming), noPerson);
-    if (conflicts.length) throw new Error(`shot_framing_conflict: ${shot2.id || "shot"} timeline.framing conflicts with size ${frame2.size}. Revise its opening crop and keep the remaining composition notes. ${conflicts.join(". ")}`);
+function mlxImageFamily(model3 = "") {
+  if (/^(?:[^/]+\/)?MiniMax-H3-Image(?:-MLX-Serve-(?:4|8)bit)?$/i.test(model3)) return "h3-image";
+  if (/qwen.*image.*2[.-]1/i.test(model3)) return "qwen-2.1";
+  if (/mage[-_]?flow/i.test(model3)) return /edit/i.test(model3) ? "mage-edit" : "mage";
+  if (/krea[-_]?2/i.test(model3)) return "krea";
+  if (/flux[.-]?2[-_]?klein/i.test(model3)) return "flux-klein";
+  return "unknown";
+}
+function validateMlxImageOperation(model3, operation, args) {
+  const family = mlxImageFamily(model3);
+  if (operation === "edit" && !["flux-klein", "mage-edit", "qwen-2.1", "h3-image"].includes(family))
+    throw new Error("image_operation_unsupported: select an identified editing pack");
+  if (operation === "variation" && !["flux-klein", "krea"].includes(family))
+    throw new Error("image_operation_unsupported: this pack has no verified strength-based variation");
+  if (args.transparent === true && family !== "qwen-2.1")
+    throw new Error("image_transparency_unsupported: transparent requires Qwen-Image-2.1");
+  const refs = Array.isArray(args.refImagePaths) ? args.refImagePaths.length : 0;
+  if (refs > (family === "qwen-2.1" || family === "h3-image" ? 9 : 3)) throw new Error("image_reference_limit");
+  if (family === "h3-image") {
+    if (args.steps !== void 0 || args.transparent !== void 0 || args.strength !== void 0)
+      throw new Error("image_operation_unsupported: H3 Image uses its six-step schedule; omit steps, transparent and strength");
+    if (operation === "edit" && (args.width !== void 0 || args.height !== void 0))
+      throw new Error("image_edit_size: H3 Image takes the source dimensions; omit width and height");
   }
-  const picked = (Array.isArray(plan.techniques) ? plan.techniques : []).map(object).map((t2) => ({
-    id: text(t2.id),
-    from: text(t2.from),
-    to: text(t2.to),
-    on: text(t2.on),
-    entry: catalogue.byId[text(t2.id)]
-  }));
-  const movement = text(camera.movement), settle = cameraLanding(camera), moveWords = cameraMoveWords(camera);
-  const rack = picked.find((t2) => t2.entry?.fields.focus);
-  const focusWords = !rack ? "" : sentence((rack.from && rack.to ? `Rack focus from ${rack.from} to ${rack.to}` : rack.entry.label.en) + (rack.on ? ", cued by " + rack.on : ""));
-  const size = words2.frameSizeWords(frame2.size, framingCamera, noPerson, frame2.cutRole) || !viewWords && frame2.crop || "", angle = words2.ANGLE_WORDS[frame2.angle];
-  const sizeWords = sentence(size || ""), angleWords = sentence(angle || "");
-  const framing = sentence([concise ? size?.split(",")[0] : size, angle, ...directions().framingTerms(shot2)].filter(Boolean).join(", "));
-  const depth = plan.depth ? contract2.depthText(plan.depth) : "";
-  const depthWords = sentence(depth && rack ? "Opening focus. " + depth : depth);
-  const other = picked.filter((t2) => t2.entry && ["camera", "framing"].includes(t2.entry.category) && !t2.entry.fields.movement && !t2.entry.fields.focus && !t2.entry.fields.size && !t2.entry.fields.angle && !(viewWords && t2.entry.fields.viewpoint));
-  const accentWords = other.map((t2) => sentence(t2.entry.fields.accent && t2.entry.prompt ? t2.entry.prompt.replace("{cue}", t2.on || t2.entry.fields.cue) : t2.entry.instruction));
-  const openingView = [
-    bearingWords(plan.coverage),
-    viewWords || (text(camera.framing) ? sentence(concise ? text(camera.framing) : `Opening composition: ${text(camera.framing)}`) : ""),
-    directions().opticsWords(camera),
-    text(object(plan.space).layout),
-    text(object(plan.space).facing),
-    contract2.compositionText(plan.composition),
-    contract2.eyelineText(plan.eyeline),
-    !viewWords && camera.rear && !other.some((t2) => t2.entry.fields.viewpoint === "rear") ? "View the subject from behind." : "",
-    !viewWords && camera.pov && !other.some((t2) => t2.entry.fields.viewpoint === "pov") ? sentence(`Point of view: ${text(camera.pov) || "the named character"}`) : ""
-  ].filter(Boolean);
-  return { viewWords, picked, movement, settle, moveWords, rack, focusWords, sizeWords, angleWords, framing, depthWords, other, accentWords, openingView };
+  if (family === "qwen-2.1" && /turbo/i.test(model3 || "") && args.steps !== void 0 && args.steps !== 8)
+    throw new Error("image_schedule_fixed: Qwen Turbo uses its saved 8-step schedule");
 }
-var directions = () => load4("../../skills/storyboard/references/scene-direction.js");
-function resolvedDirection(scene, cards) {
-  return directions().resolve(scene, cards);
-}
-function attributeWords(key, row, camera = {}) {
-  if (key === "soundPerspective") return row.value === "near" ? "Sound perspective: close to the subject." : "Sound perspective: hear the whole room.";
-  if (key === "camera" && row.route) return cameraMoveWords({ ...row.route, movement: row.value, wording: row.wording }) + " " + sentence("Final composition: " + cameraLanding(row.route));
-  if (key === "cameraPolicy") return sentence(row.value);
-  if (key === "camera") return row.id || row.source === "shot" ? cameraMoveWords({ ...row.source === "shot" ? camera : {}, speed: row.speed, movement: row.source === "shot" ? row.value : directions().movement(row.id) }) : row.value;
-  return nonEnglishOutsideQuotes(row.value) ? "" : sentence(directions().labels[key][1] + ": " + row.value);
-}
-function sceneShotNotes(card, concise = false, productionOnly = false, untimed = false) {
-  const english = (s2) => s2 && !nonEnglishOutsideQuotes(s2) ? s2 : "";
-  const notes = directions().notes(card, (cue) => Boolean(english(cue)), true, concise, true, productionOnly, untimed);
-  const actions2 = notes.actions.map(english).filter(Boolean);
-  const states = card.moments;
-  const blocking = states?.[0]?.visible === notes.blocking ? "" : english(notes.blocking);
-  const end = states?.at(-1)?.visible === notes.end ? "" : english(notes.end);
-  return {
-    action: actions2.join(" ") || notes.fallback.map(english).find(Boolean) || "",
-    sound: english(notes.sound),
-    blocking,
-    end,
-    beats: [...notes.beats, ...notes.motion].map(english).filter(Boolean)
-  };
-}
-function compileVideoPrompt(shot2, source, names = {}, options = {}) {
-  const plan = object(shot2.shot), visual = object(shot2.visual), frames = object(visual.frames), camera = object(visual.camera);
-  const msr = frames.mode === "reference";
-  const { viewWords, picked, movement, settle, moveWords, rack, focusWords, sizeWords, angleWords, framing, depthWords, accentWords, openingView } = shotVisualDirection(shot2);
-  const lines = (Array.isArray(shot2.narration) ? shot2.narration : []).map(object);
-  const mode = options.mode ?? (lines.some((line) => line.delivery === "on_screen" || line.delivery === "off_screen") ? "native" : "voiceover");
-  const design = object(plan.videoDesign);
-  const motion2 = object(design.motion);
-  const states = [...new Set((Array.isArray(motion2.beats) ? motion2.beats : []).map((beat2) => text(object(beat2).state)).filter(Boolean))];
-  const performance2 = planVideoPerformance(shot2, { ...options, mode });
-  const acting = load4("../../skills/_shared/scene-acting.js");
-  const beats = acting.performanceBeats(performance2.performance, mode, !msr && !options.bindDialogueSeparately);
-  const worn = expressionWords(shot2, names);
-  const called = (id4) => names[id4] && !nonEnglishOutsideQuotes(names[id4]) ? names[id4] : id4;
-  const seen = (Array.isArray(visual.bystanders) ? visual.bystanders : []).map(text).filter(Boolean), extras = text(visual.extras);
-  const plain = (value) => text(value).replace(/[.\s]+$/, "").toLowerCase();
-  const actionInBeat = performance2.performance.some((event) => event.kind === "action" && plain(event.videoDirection || event.text) === plain(source.action));
-  const attributes = options.sceneAttributes ?? resolvedDirection({}, [shot2]).shots[0];
-  const shared3 = Object.entries(attributes).filter(([key]) => !["camera", "soundPerspective", "continuityChange"].includes(key)).map(([key, row]) => attributeWords(key, row));
-  const listening = attributes.soundPerspective && attributeWords("soundPerspective", attributes.soundPerspective);
-  const parts = (step2) => [
-    ...shared3,
-    msr ? framing : "Start from the given first frame.",
-    msr ? depthWords : "",
-    moveWords,
-    settle ? sentence(`Closing frame: ${settle}`) : "",
-    focusWords,
-    // A beat accent (speed ramp, impact shake) names the moment it fires on.
-    ...accentWords,
-    ...openingView,
-    actionInBeat ? "" : sentence(source.action),
-    seen.length ? sentence(`The opening picture also shows ${seen.map(called).join(" and ")}, who ${seen.length > 1 ? "stay" : "stays"} in the frame and never speaks`) : "",
-    extras ? sentence(`Unnamed people in the frame: ${extras}`) : "",
-    ...step2 >= 1 ? [] : ["before", "after", "continuity"].map((key) => text(design[key]) ? sentence(`${key}: ${text(design[key])}`) : ""),
-    ...step2 >= 1 ? [] : states.filter((state2) => ![source.action, design.before, design.after, design.continuity].includes(state2)).map((state2) => sentence(`Visible state: ${state2}`)),
-    !lines.length && beats.length ? "Perform the planned action without invented speech or voiceover." : "",
-    ...step2 >= 2 ? acting.performanceBeats(performance2.performance, mode, !msr && !options.bindDialogueSeparately, { brief: true }) : beats,
-    // The model's default face is pleasant; the authored state has to be named and held (LTX guide: physical cues, state after the action).
-    worn && step2 < 3 ? sentence(`Expressions, held to the last frame unless the action changes them: ${worn}`) : "",
-    frames.mode === "first_last" ? sentence(`End on the given last frame${source.end ? ": " + source.end : ""}`) : source.end ? sentence(`End on ${source.end}`) : "",
-    listening,
-    sentence(`Audio: ${source.sound ? source.sound + (/\b(music|soundtrack|score|bgm|melody|orchestral|song)\b/i.test(source.sound) ? "" : ", no music") : "no music"}`),
-    acting.VIDEO_TEXT_POLICY
-  ].filter(Boolean);
-  const limit = options.maxCharacters, dropped = ["design notes and visible states", "acting fields of the beats", "expressions"];
-  let step = 0, prompt = parts(0).join(" ");
-  while (limit && prompt.length > limit && step < dropped.length) prompt = parts(++step).join(" ");
-  const fitWarnings = !limit || !step ? [] : [prompt.length > limit ? `prompt_over_limit: ${prompt.length} characters after leaving out the ${dropped.slice(0, step).join(", ")}; the adapter takes ${limit}. Shorten the action, end or sound in shot_prompt` : `prompt_fitted: left out the ${dropped.slice(0, step).join(", ")} to fit the adapter's ${limit} characters; the camera, action and lines are whole`];
-  for (const value of [source.action, source.end, source.sound]) if (value) checkVoiceoverDirection(value, lines);
-  if (mode === "voiceover") checkVoiceoverDirection(prompt, lines, true);
-  const foreign = nonEnglishOutsideQuotes(prompt);
-  if (foreign && options.validateLanguage !== false) throw new Error(`video_prompt_language: "${foreign}" sits outside quotation marks; write action and direction in English`);
-  const bindings = [
-    { attribute: "render", value: object(plan.render).mode, via: "adapter" },
-    { attribute: "size", value: plan.size, via: !sizeWords ? "unmapped" : msr ? "prompt" : "image", instruction: sizeWords },
-    { attribute: "angle", value: plan.angle, via: !angleWords ? "unmapped" : msr ? "prompt" : "image", instruction: angleWords },
-    { attribute: "arrangement", value: plan.arrangement, via: msr ? "prompt" : "image" },
-    { attribute: "cutRole", value: plan.cutRole, via: msr ? "prompt" : "image" },
-    { attribute: "optics", value: directions().opticsWords(camera) || void 0, via: "prompt" },
-    { attribute: "soundPerspective", value: attributes.soundPerspective?.value, via: "prompt", instruction: listening },
-    { attribute: "view", value: camera.view, via: "prompt", instruction: viewWords },
-    { attribute: "move", value: camera, via: movement ? "prompt" : "unmapped", instruction: moveWords },
-    { attribute: "focus", value: rack ? { id: rack.id, from: rack.from, to: rack.to, ...rack.on ? { on: rack.on } : {} } : void 0, via: "prompt", instruction: focusWords },
-    { attribute: "depth", value: plan.depth, via: msr ? "prompt" : "image", instruction: depthWords },
-    { attribute: "framePlan", value: frames.mode, via: "adapter" },
-    ...picked.map((t2) => ({
-      attribute: "technique",
-      value: t2.id,
-      via: !t2.entry ? "unmapped" : t2.entry.category === "character" ? "image" : t2.entry.category === "timing" ? "guidance" : t2.entry.category === "framing" || t2.entry.fields.angle ? msr ? "prompt" : "image" : "prompt",
-      instruction: t2.entry?.instruction
-    })),
-    { attribute: "transition", value: shot2.transition, via: "assembly" },
-    ...beats.length ? [{ attribute: "performance", value: performance2, via: "prompt", instruction: beats.join("\n") }] : []
-  ];
-  return { prompt, performance: performance2, directionBindings: bindings.filter((b) => b.value !== void 0), warnings: [
-    ...performance2.warnings,
-    ...fitWarnings,
-    ...cameraDrift([source.action, source.end].filter(Boolean).join("\n"), movement) === "contradicted" ? ["camera_move_contradicted: shot_prompt action or end conflicts with the camera direction. Reconcile the action cue and landing with visual.camera."] : [],
-    // An unchosen move leaves the camera to the model; on mochi_bo 29 of 33 shots of one episode went out so.
-    ...movement || options.cameraUnset ? [] : ["camera_move_unset: no camera move is chosen, so the video model decides the camera \u2014 set shot_icons move (camera.static for a deliberate hold)"],
-    ...movement && cameraMoveUnknown(movement) ? [cameraMoveUnknownWarning(movement)] : [],
-    ...bindings.filter((b) => b.value !== void 0 && b.via === "unmapped" && b.attribute !== "move").map((b) => `No prompt mapping for ${b.attribute}: ${JSON.stringify(b.value)}`),
-    ...rack && !(rack.from && rack.to) ? ["the rack focus names no subjects \u2014 give focus.from and focus.to in shot_icons"] : []
-  ] };
-}
-
-// src/scene-edit-grammar.ts
-var material = "(?:brass|metal|glass|wooden|paper|stone|silver|gold|red|blue|green|black|white|brown|small|large|open|closed|left|right|front|back|wet|empty)";
-var object2 = "(?:key|keys|door|doorway|window|lamp|light|desk|table|chair|counter|floor|wall|shelf|rail|hallway|corridor|street|alley|room|mirror|phone|letter|envelope|book|bag|cup|glass|bowl|box|clock|coat|peg|handle|latch|frame|foreground|background|hand|hands|face|eyes|shoulder|shoulders)";
-var noun = "(?:the|a|an|her|his|their|its) (?:" + material + " ){0,3}" + object2;
-var figure = "(?:\u24C8(?:['\u2019]s (?:face|eyes|hands?|shoulders?|coat|back))?|\u24C2)";
-var subject = "(?:" + figure + "|" + noun + ")";
-var location = "(?:(?:at|by|near|beside|behind|past|through|across|towards?|in front of|away from) " + subject + ")";
-var timing = "(?: (?:after|before|during|following) (?:the )?(?:first|second|third|fourth|next|last|final|opening|closing) (?:spoken )?(?:line|turn|sentence)| until \u24C8 (?:finishes|begins|ends) (?:her|his|their|the) (?:first |last |next |final )?(?:line|turn|sentence))?";
-var action = "(?:steps? (?:back|forward|aside)|(?:is |are )?(?:standing|waiting) " + location + "|(?:waits?|stands?|walks?|moves?|leans?|stops?)(?: " + location + ")?|(?:watches?|sees?|greets?|approaches?) " + subject + "|(?:looks?|glances?|turns?) (?:at|to|towards?) " + subject + "|(?:nods?|smiles?|blinks?|frowns?|shrugs?|pauses?|hesitates?|turns? away)(?: slowly| briefly)?|(?:raises?|lowers?) (?:an eyebrow|her eyes|his eyes|their eyes|a hand)|(?:raises?|lifts?) (?:a|her|his|their) hand to answer the (?:door|phone)|exchanges? (?:a glance|glances|a look)(?: " + location + ")?)";
-var stage = new RegExp("^(?:(?:hold on|open on|cut to|show|pan to|push in on|close on) " + subject + "|rack focus from " + subject + " to " + subject + "|keep " + figure + " (?:sharp|in focus|in frame|still)|use a (?:wide|medium|close|tracking) shot of " + figure + "(?: and " + figure + ")?|\u24C8(?: and \u24C8)? " + action + ")(?: (?:as|while) \u24C8 " + action + ")?" + timing + "$", "iu");
-
-// src/scene-prompt-profile.ts
-function seedanceSeries(model3) {
-  if (typeof model3 !== "string") return void 0;
-  return model3.startsWith("dreamina-seedance-2-5-") ? "2.5" : model3.startsWith("dreamina-seedance-2-0-") ? "2.0" : void 0;
-}
-var ordered = {
-  cutTiming: "cut_order",
-  referenceLabels: "indexed",
-  allowsGeneratedVoice: false
-};
-var veo = { ...ordered, writer: "veo", cutTiming: "action_beats", allowsGeneratedVoice: true };
-var omni = { ...ordered, writer: "omni", cutTiming: "action_beats", allowsGeneratedVoice: true };
-var seedance = { ...ordered, writer: "seedance", cutTiming: "action_beats" };
-var muse = { ...ordered, writer: "muse", cutTiming: "action_beats", referenceLabels: "at_compact" };
-var wan = { ...ordered, writer: "wan", cutTiming: "action_beats", referenceLabels: "indexed" };
-var kling = { ...ordered, writer: "kling", cutTiming: "action_beats", referenceLabels: "kling_compact" };
-var pictureTags = { ...seedance, referenceLabels: "picture_audio_tags" };
-var operations = {
-  higgsfield_scene: { ...seedance, referenceLabels: "at_indexed", allowsGeneratedVoice: true },
-  muse_text2video: muse,
-  muse_img2video: muse,
-  muse_reference: muse,
-  muse_audio2video: { ...muse, writer: "recorded" },
-  muse_extend: muse,
-  wan_text2video: wan,
-  wan_img2video: wan,
-  wan_reference: wan,
-  wan_edit: wan,
-  wan_extend: wan,
-  kling_text2video: kling,
-  kling_img2video: kling,
-  kling_reference: kling,
-  kling_draft_upgrade: kling,
-  gemini_omni_text2video: omni,
-  gemini_omni_img2video: omni,
-  gemini_omni_reference: omni,
-  gemini_omni_extend: omni,
-  veo_text2video: veo,
-  veo_img2video: veo,
-  veo_reference: veo,
-  veo_extend: { ...veo, allowsGeneratedVoice: false },
-  seedance_text2video: seedance,
-  seedance_img2video: { ...seedance, allowsGeneratedVoice: true },
-  seedance_reference: seedance,
-  astra_genai_img2video: { ...ordered, writer: "ltx" },
-  // A GenAI scene is composed as one LTX MSR render with an opening frame, as on the image lane.
-  astra_genai_scene: { ...ordered, writer: "ltx" },
-  astra_genai_text2video: { ...ordered, writer: "ltx" },
-  astra_genai_audio2video: { ...ordered, writer: "recorded" },
-  astra_genai_desktop_audio2video: { ...ordered, writer: "recorded" },
-  astra_audio2video: { ...ordered, writer: "recorded" },
-  ltx_api_audio2video: { ...ordered, writer: "recorded" },
-  ltx_desktop_audio2video: { ...ordered, writer: "recorded" },
-  ltx_desktop_img2video: { ...ordered, writer: "ltx" },
-  ltx_desktop_text2video: { ...ordered, writer: "ltx" },
-  ltx_api_img2video: { ...ordered, writer: "ltx" },
-  minimax_img2video: { ...ordered, writer: "hostedH3" },
-  heygen_img2video: { ...ordered, writer: "heygen" },
-  ltx_video_generate: { ...ordered, writer: "ltx" },
-  astra_genai_msr: { ...ordered, writer: "msr" },
-  minimax_reference: { ...ordered, writer: "hostedH3", cutTiming: "action_beats", referenceLabels: "reference_indexed" },
-  fasth3_omni_reference: { ...pictureTags, writer: "fastH3" },
-  heygen_reference: { ...pictureTags, writer: "heygen" }
-};
-function scenePromptProfile(tool, model3) {
-  if (tool === "astra_genai_scene" && model3 === "minimax-h3") return { ...pictureTags, writer: "gatewayH3" };
-  const profile = operations[tool ?? ""] ?? ordered;
-  if (profile.writer === "seedance" && seedanceSeries(model3) === "2.5")
-    return { ...profile, ...tool === "seedance_reference" ? { referenceLabels: "at_indexed" } : {} };
-  return profile;
-}
-function usesGeneratedVoice(tool, dialogueVoice) {
-  return dialogueVoice === "model_generated" && scenePromptProfile(tool).allowsGeneratedVoice;
-}
-function formatReferenceLabel(style, kind2, index) {
-  if (style === "kling_compact") {
-    const mapped = kind2 === "audio" ? "Voice" : kind2[0].toUpperCase() + kind2.slice(1);
-    return "@" + mapped + index;
-  }
-  const normalized2 = kind2 === "voice" ? "audio" : kind2 === "element" ? "image" : kind2;
-  const label2 = normalized2[0].toUpperCase() + normalized2.slice(1);
-  if (style === "picture_audio_tags") return "<" + (normalized2 === "image" ? "Picture" : label2) + " " + index + ">";
-  if (style === "reference_indexed") return "reference " + normalized2 + " " + index;
-  if (style === "at_compact") return "@" + label2 + index;
-  return (style === "at_indexed" ? "@" : "") + label2 + " " + index;
-}
-
-// src/scene-prompt.ts
-var transitions = {
-  on_cue: "change view on the following cue",
-  hard_cut: "cut directly",
-  dissolve: "dissolve to the next view",
-  fade: "fade to the next view",
-  whip_pan: "whip-pan into the next view",
-  foreground_wipe: "cut to the next view while the foreground fills the frame",
-  dip: "dip to black before the next view",
-  "dip:white": "dip to white before the next view",
-  jcut: "bring in sound from the next shot before cutting to its picture",
-  iris: "reveal the next view through a circular iris",
-  blur: "blur into the next view",
-  zoom: "zoom into the next view"
-};
-var transitionDirections = { l2r: "left to right", r2l: "right to left", u2d: "top to bottom", d2u: "bottom to top" };
-var cutSentences = /* @__PURE__ */ new Set([
-  ...Object.values(transitions),
-  "hard cut to the next camera setup",
-  ...Object.values(transitionDirections).flatMap((side2) => ["whip-pan ", "push the frame "].map((move) => move + side2 + " into the next view"))
-]);
-var timeValue = String.raw`(?:\d+(?:\.\d+)?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen)`;
-var shotSeconds = String.raw`(?:${timeValue}\s*(?:seconds?|secs?)|${timeValue}\s+s|1?\d(?:\.\d+)?s)\b`;
-var shotSecondRange = String.raw`${timeValue}\s*(?:seconds?|secs?|s)?\s*(?:[-–—]|to)\s*${shotSeconds}`;
-var minuteSecondCode = String.raw`0\d?:[0-5]\d(?:\.\d+)?`;
-var bracketedCode = String.raw`\[\s*${minuteSecondCode}(?:\s*[-–—]\s*${minuteSecondCode})?\s*\]`;
-var shotTimeOffset = String.raw`(?:${shotSecondRange}|${shotSeconds}|${bracketedCode}|${minuteSecondCode}\b|(?:the )?${timeValue}[- ]second mark\b|frame \d+\b)`;
-var shotClock = new RegExp(String.raw`\b(?:at|by|for|over|within|after|from)\s+(?:about\s+)?${shotTimeOffset}(?:\s+into (?:this|the) (?:shot|scene|take))?|\[\s*${shotSecondRange}\s*\]|\b${shotSecondRange}|${bracketedCode}`, "gi");
-
-// src/msr-opening.ts
-import { createRequire as createRequire6 } from "node:module";
-var QUOTED_WORDS = '. Words the picture shows or a character says keep their own language inside quotation marks, e.g. a note reading "\u2026"';
-var openingPositionsSchema = external_exports.array(external_exports.object({
-  character: external_exports.string().trim().min(1).describe("Cast ID, or an English character name for a standalone render."),
-  images: external_exports.array(external_exports.number().int().positive()).describe("1-based subject image numbers for this person, including clothing panels. Use [] for a bystander without a reference."),
-  position: external_exports.string().trim().min(1).refine((value) => !nonEnglishOutsideQuotes(value), "Describe the opening position in English" + QUOTED_WORDS).describe("Where the viewer sees this person at the start: side, depth, posture or orientation, and a visible landmark. Describe an off-screen start explicitly.")
-}).strict(), { required_error: "openingPositions required: inspect the opening image and describe each character and its reference images" }).describe("Required with MSR references. Identify every character in the opening scene, including silent listeners. Use [] only for a character-free scene.");
-var sceneText = external_exports.string().trim().min(1).refine((value) => !nonEnglishOutsideQuotes(value), "Write scene direction in English" + QUOTED_WORDS);
-var load5 = createRequire6(import.meta.url);
-var movingTechniqueOr = (whereAHoldGoes) => sceneText.refine((id4) => {
-  const move = load5("../../skills/storyboard/references/scene-direction.js").movement(id4);
-  return !!move && move !== "static";
-}, "Choose a moving camera technique. " + whereAHoldGoes);
-var movingTechnique = movingTechniqueOr("A beat that holds goes in cameraHolds or follows cameraRest.");
-var MICRO_TECHNIQUES = ["camera.dolly-in", "camera.dolly-out", "camera.side-tracking", "camera.handheld"];
-var cameraMoveShape = {
-  technique: movingTechnique,
-  cue: sceneText,
-  target: sceneText,
-  path: sceneText.optional().describe("Route of a full move. A micro move has none."),
-  end: sceneText.optional().describe("Landing composition. Required on a full move; on a micro move it replaces the landing derived from scale."),
-  speed: external_exports.enum(["slow", "steady", "fast"]).optional(),
-  amplitude: external_exports.enum(["full", "micro"]).optional().describe("full (default) is a move the viewer notices and needs cue, target, path and end with drawn start and end guides. micro is a barely noticed push, pull, sideways truck or handheld breath with cue and target; it draws nothing more."),
-  scale: external_exports.number().min(0.9).max(1.1).optional().describe("Subject size at the landing against the opening on a micro dolly: 1.06 pushes in 6%, 0.94 pulls back 6%. A push-in takes 1.01 to 1.10, a pull-back 0.90 to 0.99.")
-};
-function checkCameraMove(row, ctx) {
-  const issue = (path13, message) => ctx.addIssue({ code: external_exports.ZodIssueCode.custom, path: [path13], message });
-  if (row.amplitude !== "micro") {
-    if (row.path === void 0) issue("path", "Required");
-    if (row.end === void 0) issue("end", "Required");
-    if (row.scale !== void 0) issue("scale", 'scale belongs to a micro dolly; set amplitude "micro"');
-    return;
-  }
-  if (!MICRO_TECHNIQUES.includes(row.technique)) issue("technique", "A micro move is " + MICRO_TECHNIQUES.join(", "));
-  if (row.path !== void 0) issue("path", "A micro move has no route; remove path");
-  if (row.speed !== void 0 && row.speed !== "slow") issue("speed", "A micro move is slow");
-  const dolly = row.technique === "camera.dolly-in" ? 1 : row.technique === "camera.dolly-out" ? -1 : 0;
-  if (!dolly && row.scale !== void 0) issue("scale", "scale applies to camera.dolly-in and camera.dolly-out");
-  if (dolly && row.scale === void 0) issue("scale", "A micro dolly needs scale between 0.90 and 1.10");
-  if (dolly > 0 && row.scale !== void 0 && row.scale < 1.01) issue("scale", "A push-in grows the subject: use a scale from 1.01 to 1.10");
-  if (dolly < 0 && row.scale !== void 0 && row.scale > 0.99) issue("scale", "A pull-back shrinks the subject: use a scale from 0.90 to 0.99");
-}
-var cameraMoveSchema = external_exports.object({
-  pictureBeat: external_exports.string().trim().min(1).describe("Key of the scene picture beat containing this uninterrupted move"),
-  ...cameraMoveShape
-}).strict().superRefine(checkCameraMove);
-var whyOnBoard = sceneText.optional().describe("One English sentence: why. Kept on the board and not sent to the video model.");
-var shotMoveSchema = external_exports.object({ ...cameraMoveShape, technique: movingTechniqueOr("A held frame is camera.static with its reason."), reason: whyOnBoard }).strict().superRefine(checkCameraMove);
-var shotHoldSchema = external_exports.object({
-  technique: external_exports.literal("camera.static"),
-  reason: sceneText.describe("One English sentence: why the audience stays in this held frame. Kept on the board and not sent to the video model.")
-}).strict();
-var shotCameraWorkInputSchema = external_exports.union([shotHoldSchema, shotMoveSchema]);
-var shotCameraWorkSchema = external_exports.unknown().transform((value, ctx) => {
-  const held = value?.technique === "camera.static";
-  const parsed = (held ? shotHoldSchema : shotMoveSchema).safeParse(value);
-  if (parsed.success) return parsed.data;
-  for (const found of parsed.error.issues) ctx.addIssue(found);
-  return external_exports.NEVER;
-});
-var sceneDefaultsSchema = external_exports.object({
-  cameraMoves: external_exports.array(cameraMoveSchema).refine(
-    (rows) => new Set(rows.map((row) => row.pictureBeat)).size === rows.length,
-    "Give each moving setup one camera route"
-  ).optional().describe("Scene-owned camera moves in viewing order. Use [] when no beat moves. A full move needs guideFrames marked cameraAnchor start, optional via, and end on its shot. A beat listed nowhere follows cameraRest."),
-  cameraHolds: external_exports.array(external_exports.object({
-    pictureBeat: external_exports.string().trim().min(1).describe("Key of the picture beat that holds"),
-    reason: sceneText.describe("One English sentence: why the audience stays in this held frame. It is kept on the board and is not sent to the video model.")
-  }).strict()).refine(
-    (rows) => new Set(rows.map((row) => row.pictureBeat)).size === rows.length,
-    "Give each held beat one reason"
-  ).optional().describe("Beats that hold for a stated reason: a spoken line, words to read on screen, a composition that repeats. Needs sceneCameraVersion 2."),
-  cameraRest: external_exports.enum(["locked", "unset"]).optional().describe("What a beat in neither list gets. locked (default) sends the static-frame sentence; unset sends no camera sentence and leaves the camera to the video model. Needs sceneCameraVersion 2."),
-  camera: sceneText.refine((id4) => !!load5("../../skills/storyboard/references/scene-direction.js").movement(id4), "Choose a movement ID from the camera catalogue").optional(),
-  cameraPolicy: sceneText.optional(),
-  depthPolicy: sceneText.optional(),
-  lensPolicy: sceneText.optional(),
-  soundPerspective: external_exports.enum(["near", "full"]).optional(),
-  axis: sceneText.optional(),
-  continuity: sceneText.optional(),
-  lighting: sceneText.optional(),
-  attention: sceneText.optional()
-}).strict().describe("Scene rules for camera, lenses, depth, lighting, geography and narrative disclosure. Write cameraMoves, cameraHolds and cameraRest for generated setups, axis for the initial screen side and soundPerspective for the default listening perspective. Older boards can have an inherited camera ID. Local focus, framing and state changes coexist with scene rules.");
-var frame = external_exports.number().int().nonnegative();
-var transitionCueSchema = sceneText.describe("Visible action or sound cue for the video model to enter this shot within the same take. Omit on scene and part openings.");
-var shotTimelineSchema = external_exports.object({
-  startFrame: frame,
-  endFrame: frame.describe("Exclusive end, in zero-based scene frames."),
-  transition: external_exports.enum(["open", "hard_cut", "dissolve", "fade", "whip_pan", "foreground_wipe"]),
-  transitionCue: sceneText.optional().describe("For a whip pan, name the direction and what the camera lands on. For a foreground wipe, name what fills the frame and what it reveals. Required for both transitions."),
-  framing: sceneText,
-  action: sceneText,
-  openingPositions: openingPositionsSchema.optional().describe("Positions at this shot opening. Image numbers refer to this shot\u2019s subject references."),
-  dialogueCues: external_exports.array(external_exports.object({
-    lineId: external_exports.string().trim().min(1),
-    frame
-  }).strict()).optional().describe("Exact speech onsets in scene frames for authored narration lines. Omit for model-paced speech."),
-  images: external_exports.array(external_exports.object({
-    path: external_exports.string().trim().min(1),
-    frame,
-    role: external_exports.enum(["start", "keyframe", "end", "face", "outfit"]),
-    character: external_exports.string().trim().min(1).optional(),
-    cue: sceneText.optional(),
-    strength: external_exports.number().min(0).max(1).optional()
-  }).strict()).optional()
-}).strict().superRefine((shot2, ctx) => {
-  const issue = (message) => ctx.addIssue({ code: "custom", message });
-  if (shot2.startFrame >= shot2.endFrame) issue("Shot needs a positive frame interval");
-  if (["whip_pan", "foreground_wipe"].includes(shot2.transition) && !shot2.transitionCue)
-    issue("Write a transitionCue for " + shot2.transition);
-  if (shot2.transition === "open" && shot2.transitionCue) issue("An opening shot has no incoming transition");
-  const lines = /* @__PURE__ */ new Set();
-  for (const cue of shot2.dialogueCues ?? []) {
-    if (cue.frame < shot2.startFrame || cue.frame >= shot2.endFrame) issue("Dialogue cue outside its shot: " + cue.lineId);
-    if (lines.has(cue.lineId)) issue("Repeated dialogue cue: " + cue.lineId);
-    lines.add(cue.lineId);
-  }
-  for (const image2 of shot2.images ?? []) {
-    if (image2.frame < shot2.startFrame || image2.frame >= shot2.endFrame) issue("Image frame outside its shot: " + image2.path);
-    if (image2.role === "start" && image2.frame !== shot2.startFrame) issue("Start image must anchor the first frame of its shot");
-    if (["face", "outfit"].includes(image2.role) && !image2.character) issue("Identify the owner of a face or outfit reference");
-  }
-});
-var scenePromptDrafts = external_exports.array(external_exports.object({
-  engine: external_exports.string().trim().min(1),
-  model: external_exports.string().trim().min(1).optional(),
-  operation: external_exports.string().trim().min(1),
-  prompt: external_exports.string().min(1).max(32e3).refine((text3) => !!text3.trim(), "Enter a complete scene prompt")
-}).strict()).refine(
-  (drafts) => new Set(drafts.map((d) => JSON.stringify([d.engine, d.model, d.operation]))).size === drafts.length,
-  "Keep one edited scene prompt per engine, model and operation"
-);
-var h3PacingSchema = external_exports.object({
-  seconds: external_exports.number().positive().max(345 / 24),
-  brief: external_exports.string().trim().min(1).optional().describe("English situation and mood when they differ from the scene direction."),
-  endpoints: external_exports.object({
-    openingSpeaker: external_exports.string().min(1).optional(),
-    closingSpeaker: external_exports.string().min(1).optional(),
-    speakerDescriptions: external_exports.record(sceneText).optional().describe("Name the person speaking when the picture is shared, distant or shows the listener."),
-    beats: external_exports.array(external_exports.string().trim().min(1)).min(2).optional().describe("Older per-card notes. The compiler uses referenceContinuity.groups.")
-  }).strict().optional().describe("Use only the opening and final compositions. Identify a distinct speaking person in each and describe each storyboard beat in order.")
-}).strict();
-var referenceContinuitySchema = external_exports.object({
-  opening: sceneText.describe("What the opening picture establishes: identify the subjects and their screen positions or a fixed landmark."),
-  bridge: sceneText.describe("The visible change connecting the two compositions, including travel or gaze direction when it changes."),
-  closing: sceneText.describe("What the audience sees in the closing composition and where the subjects finish."),
-  closingReference: external_exports.string().trim().min(1).optional().describe("For H3, the ID of a video composition reference on the final shot of this scene or part. Its picture guides the resulting pose after the action."),
-  groups: external_exports.array(external_exports.object({
-    throughCard: external_exports.number().int().positive().describe("Inclusive one-based position of the last story card in this dramatic beat."),
-    action: sceneText.describe("The story event shared by these cards. Keep replies together while the situation holds.")
-  }).strict()).min(1)
-}).strict().refine(
-  (value) => value.groups.every((group, i2) => !i2 || group.throughCard > value.groups[i2 - 1].throughCard),
-  "Reference continuity groups must end at increasing card numbers."
-);
-var sceneContinuationSchema = external_exports.union([
-  external_exports.object({ sourceVideoPath: external_exports.string().trim().min(1) }).strict(),
-  external_exports.object({ previousVideoId: external_exports.string().trim().min(1) }).strict()
-]).describe("Explicit continuation from a prior clip (local path or verified provider video ID). Strict XOR.");
-var actionGuidesSchema = external_exports.array(external_exports.string().trim().min(1)).min(1).max(9).describe("Ordered production stills for one continuous gateway H3 shot (matching guideFrames[].id, momentIds[0], guide-N or storyboard-relative path, starting with the opening).");
-var sceneVideoDirectionSchema = external_exports.object({
-  actionPace: external_exports.enum(["continuous", "authored"]).optional(),
-  actionKind: external_exports.enum(["directed", "collision", "solo", "sustained", "noncontact", "ensemble", "stillness"]).optional(),
-  actionGuides: actionGuidesSchema.optional(),
-  stagedAction: external_exports.boolean().optional().describe("Set true for a fight, chase, sports play or other staged contact, and plan each exchange in pictureBeats as start, change and reaction with action {exchange, phase}. Version 2 keeps the phases on one shot with distinct required moment pictures when the camera continues within 14 seconds. Legacy boards give each phase its own shot and picture. Every new scene requires a decision. Set false when no contact is staged."),
-  referenceContinuity: referenceContinuitySchema.optional().describe("For scene-based gateway H3 requests, plan the endpoint compositions, visible bridge and story beats before shot images. Shot video keeps these on each shot."),
-  durationSeconds: external_exports.number().finite().positive().optional().describe("Total generation time for this scene or part, across its ordered shots."),
-  h3Pacing: h3PacingSchema.optional().describe("Set seconds once for the H3 scene or part. Attach shot pictures and describe actions in order. H3 chooses when to change views."),
-  sourceVideoPath: external_exports.string().trim().min(1).optional().describe("Explicit source MP4 to edit on gateway H3. A motion guide alone keeps the selected scene operation."),
-  continuation: sceneContinuationSchema.optional(),
-  motionReferencePaths: external_exports.array(external_exports.string().trim().min(1)).min(1).max(10).optional().describe("Local clips for camera movement and timing on a compatible reference route (up to 3 on FastH3/Seedance, 5 on Muse/Kling, 9 on Wan edit/extend, 10 on Wan reference). Paths are relative to the storyboard. An embedded soundtrack can consume a FastH3 audio slot."),
-  prompt: external_exports.string().min(1).max(32e3).refine((text3) => !!text3.trim(), "Enter the complete scene prompt").optional().describe("One production prompt covering every shot in this scene, in storyboard order."),
-  promptDrafts: scenePromptDrafts.optional().describe("Archived drafts on older boards. The video request is compiled from current attributes."),
-  openingPositions: openingPositionsSchema,
-  dialogueVoice: external_exports.literal("model_generated").optional().describe("Allow a synthesized speaking voice for this scene on Gemini Omni, Veo or Seedance first-frame video. Omit when the performance requires the selected voice sample."),
-  fps: external_exports.number().int().positive().optional().describe("Frames per second on the scene timeline; defaults to 24."),
-  keyframes: external_exports.array(external_exports.object({
-    frame: frame.positive(),
-    path: external_exports.string().trim().min(1),
-    strength: external_exports.number().gt(0).max(1).optional()
-  }).strict()).min(1).optional().describe("Images of specific action states at interior scene frames, numbered from zero. Use the scene endpoints for the first and last frames. Each image conditions the same scene request on a compatible adapter."),
-  oneTake: external_exports.boolean().optional().describe("True only for an explicitly requested uninterrupted shot."),
-  audio: external_exports.object({
-    mode: external_exports.enum(["conditioning", "mix"]).optional().describe("Condition generation by default, or mix this track once with native shot sound."),
-    path: external_exports.string().trim().min(1).describe("Scene-length track from frame zero, including any lead-in silence."),
-    cues: external_exports.array(external_exports.object({ frame, action: sceneText }).strict()).optional()
-  }).strict().optional(),
-  emotion: sceneText.describe("The emotional change, naming each participant. For a factual scene give its visible subject and purpose."),
-  action: sceneText.optional().describe("Only story-essential movement, tied to the same visible landmark as the opening position."),
-  sound: sceneText.optional().describe("Room tone or sound from an essential action."),
-  camera: sceneText.optional().describe("Scene camera rule on older boards. Use directionDefaults.cameraPolicy for new work.")
-}).strict();
-var shotVideoDirectionSchema = sceneVideoDirectionSchema.pick({ prompt: true, emotion: true, sound: true, sourceVideoPath: true, motionReferencePaths: true, continuation: true, actionGuides: true }).partial().strict();
-function openingPrompt(prompt, positions = [], imageLabel = (index) => "Image " + index) {
-  if (!positions.length) return prompt;
-  const header = positions.map(({ character, images, position }) => {
-    const refs = images.map(imageLabel).join(", ");
-    return character + (refs ? " (" + refs + ")" : "") + ": " + position;
-  });
-  const prefix = "Opening frame, from the viewer\u2019s perspective:\n" + header.join("\n") + "\n\n";
-  return prompt.startsWith(prefix) ? prompt : prefix + prompt;
-}
-function validateOpening(prompt, positions, references, issue, maxChars = 2e3) {
-  if (!positions) {
-    issue("openingPositions required: match each character to the opening frame and their subject images");
-    return;
-  }
-  const subjects = references.filter((ref) => !ref.background);
-  const mapped = /* @__PURE__ */ new Set();
-  const names = /* @__PURE__ */ new Set();
-  for (const { character, images } of positions) {
-    if (names.has(character)) issue("openingPositions: list each character once");
-    names.add(character);
-    for (const index of images) {
-      if (!subjects[index - 1] || subjects[index - 1].nonCharacter || mapped.has(index))
-        issue("openingPositions: invalid, non-character or repeated subject Image " + index);
-      mapped.add(index);
-    }
-  }
-  subjects.forEach((ref, i2) => {
-    if (!mapped.has(i2 + 1) && (!ref.nonCharacter || ref.audioPath || ref.audioUri))
-      issue("openingPositions: identify the character in Image " + (i2 + 1) + " or mark an object reference nonCharacter:true");
-  });
-  if ([...openingPrompt(prompt, positions)].length > maxChars)
-    issue("The prompt including openingPositions exceeds " + maxChars + " characters; shorten the action or placement descriptions");
-}
-
-// src/shot-composition.ts
-var reference = nodeModule.createRequire(import.meta.url);
-var id2 = external_exports.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,95}$/);
-var momentIdsSchema = external_exports.array(id2).length(1);
-var frameSize = external_exports.enum(["els", "ls", "ws", "fs", "mfs", "ms", "mcu", "cu", "choker", "ecu"]);
-var pictureWords = external_exports.string().trim().min(1).refine((words2) => !nonEnglishOutsideQuotes(words2), "Use English picture direction.");
-var landingSchema = external_exports.object({
-  subject: pictureWords.describe("The person, detail or space the audience sees at the end."),
-  crop: pictureWords.describe("Final shot size or visible bounds, including context that must stay in frame.")
-}).strict();
-var observedReadsSchema = external_exports.object({
-  mediaSha256: external_exports.string().regex(/^[a-f0-9]{64}$/),
-  windows: external_exports.array(external_exports.object({
-    momentId: id2,
-    start: external_exports.number().finite().nonnegative(),
-    end: external_exports.number().finite().positive(),
-    observedSize: frameSize.optional().describe("Actual crop in the selected clip during this interval. Report drift from the planned camera size.")
-  }).strict().refine((w) => w.end > w.start, "Use a positive interval on the untrimmed source.")).min(1)
-}).strict().describe("Observed readable intervals in seconds on the selected single-shot file, bound to its SHA-256. Recheck after replacing the take.");
-var playbackNotes = () => reference("../../skills/storyboard/references/observed-reads.js");
-var momentSchema = external_exports.object({
-  id: id2,
-  beatKey: external_exports.string().trim().min(1),
-  atFrame: external_exports.number().int().nonnegative().nullable().optional().describe("Optional Blender preview sample. Omit it for ordered descriptions. Never a model time constraint."),
-  actionCue: external_exports.object({
-    response: external_exports.string().trim().min(1).optional().describe("Visible response while this event unfolds, including who notices the change."),
-    consequence: external_exports.string().trim().min(1).optional().describe("Observable change that persists into the next event or the closing view.")
-  }).strict().optional().describe("For directed action, keep the cause in visible and its response and lasting result here. Omit per-action timestamps; reflect speed in the shot duration."),
-  visible: external_exports.string().trim().min(1).describe("The visible action or physical rebound chain at this beat in English, in the same continuous view (for physical action, write concrete limb, footwork, weapon-rebound and follow-through mechanics connecting straight into the next beat rather than a static frozen pose)."),
-  pictureNeed: external_exports.enum(["opening", "required", "optional", "none"]),
-  cameraSize: frameSize.optional().describe("Planned crop at this moment in the continuous take, especially during travel when a picture only supplies a pose. Must agree with any composition guide, opening or landing."),
-  caption: external_exports.string().trim().min(1).optional().describe("Short local-language description below this reference, in performance order."),
-  requiresRead: external_exports.boolean().optional().describe("Mark a decisive number, reveal or reaction whose readable interval must survive editing. Supply readWindow with it."),
-  readWindow: external_exports.object({
-    start: external_exports.number().finite().nonnegative(),
-    end: external_exports.number().finite().positive()
-  }).strict().refine((w) => w.end > w.start, "End the visible interval after its start.").optional().describe("Seconds in the untrimmed shot during which the audience must see this evidence. Editorial review only. Concurrent evidence may overlap."),
-  referenceUse: external_exports.enum(["composition", "pose"]).optional().describe("Use pose for a body state from another angle. Only a composition can establish framing."),
-  sourceShotId: external_exports.string().regex(/^s\d{4,}$/).optional(),
-  sourceMomentId: id2.optional()
-}).strict();
-var momentsSchema = external_exports.array(momentSchema).min(1);
-var boundaryBeforeSchema = external_exports.object({
-  kind: external_exports.enum(["scene_start", "setup_cut", "time_cut", "editorial_cut", "duration_cut"]),
-  keepCutReason: external_exports.string().trim().min(1).optional().describe("For a short continuous exchange, name evidence a shared view would conceal or a production limit that requires this cut."),
-  reason: external_exports.string().trim().min(1)
-}).strict();
-var nonEmpty = external_exports.string().trim().min(1);
-var sourceSpeechSchema = external_exports.object({
-  sentenceId: nonEmpty,
-  source: nonEmpty,
-  text: nonEmpty,
-  start: external_exports.number().int().nonnegative(),
-  end: external_exports.number().int().positive(),
-  speaker: nonEmpty.optional().describe("Original speaker when the source identifies them. Keep this actor on every fragment of the line.")
-}).strict().refine((span) => span.end <= span.source.length && span.source.slice(span.start, span.end) === span.text, "Use UTF-16 offsets into the exact source sentence");
-function checkSourceCoverage(beats, ctx) {
-  const positions = /* @__PURE__ */ new Map();
-  for (const [i2, beat2] of beats.entries()) {
-    const span = beat2.sourceSpeech;
-    if (!span) continue;
-    const prior = positions.get(span.sentenceId);
-    if (prior && (prior.source !== span.source || prior.speaker !== span.speaker) || span.start < (prior?.end ?? 0) || span.source.slice(prior?.end ?? 0, span.start).trim()) {
-      ctx.addIssue({ code: "custom", path: [i2, "sourceSpeech"], message: "Keep the spans of each locked line complete, in order and from the same source." });
-    }
-    positions.set(span.sentenceId, { source: span.source, end: span.end, speaker: span.speaker });
-  }
-  for (const [id4, last] of positions) if (last.source.slice(last.end).trim())
-    ctx.addIssue({ code: "custom", message: "Missing final words of locked sentence " + id4 });
-}
-var storedSources = external_exports.array(external_exports.object({ sourceSpeech: sourceSpeechSchema.optional() })).superRefine(checkSourceCoverage);
-
-// src/shot-image-direction.ts
-import { createRequire as createRequire8 } from "node:module";
-var load6 = createRequire8(import.meta.url);
-var visible = external_exports.string().trim().min(1).refine((s2) => !nonEnglishOutsideQuotes(s2), "Write visible cues in English.");
-var imageDirectionSchema = external_exports.object({
-  evidence: visible.optional().describe("The detail the viewer should notice now, in English. Leave later discoveries out."),
-  focus: external_exports.union([visible, external_exports.array(visible).min(2).max(3)]).optional().describe("One sharp subject or two to three planes in order from near to far at this instant."),
-  expression: external_exports.record(external_exports.string().min(1), visible.nullable()).optional().describe("Visible cues by actor ID at this instant. Use hold to continue the last cue or null to clear it.")
-}).strict();
-
-// src/shot-image-basis.ts
-import { createRequire as createRequire9 } from "node:module";
-var load7 = createRequire9(import.meta.url);
-
-// src/background-action.ts
-var otherDirections = [
-  // Speech, including unquoted lines. Allow silent responses such as "nods in reply".
-  /\b(?:say|speak|talk|whisper|shout|sing|yell|chant|murmur|utter|ask|exclaim|call|tell|scream|holler|mutter|convers|recit|announc|narrat|address|vocaliz|chat|cry|crie|cheer|bellow|hum|swear|blurt|chatter|proclaim|pronounc|declar|squeal|roar|quipp|gossip|confer|argu|debat|echo)(?:s|es|e|d|ed|ing|ting)?\b/i,
-  /\b(?:said|spoke|told|aloud|out loud|in chorus|verbally|spoken|words?|lyrics?|conversation|audible|audibly|dialogue|voices?|voice[- ]?over|speech|monologue|narration|sang|cried)\b/i,
-  // A response must name the gesture. A bare "with" can also introduce a spoken answer.
-  /\b(?:(?:respond|answer)(?:s|ed|ing)?|(?<!in )repl(?:y|ies|ied|ying))\b(?! (?:with|by) (?:\w+ ){0,3}(?:nod|shake|smile|glance|look|gesture|shrug|wave|bow|blink|tilt|turn|dip|point|frown|grin|wink|salute|(?:raised|lowered|lifted) (?:glass|goblet|cup|hand)|raising|lowering|lifting|nodding|shaking|smiling|bowing|turning|glancing|waving|shrugging)\b)/i,
-  // Shot boundaries, camera commands, sound cues and timing.
-  /\b(?:camera|dolly|zoom|pan(?:s|ning)?|shot|scene|cut(?:s|ting)? to|fade(?:s)? (?:out|to)|dissolve|soundtrack|audio|seconds|secs|minutes|one second|a second later|frame \d+|\d+(?:\.\d+)?\s*(?:s|seconds?|frames?))\b/i,
-  // Entrances, departures and additions to the cast.
-  /\b(?:new|additional|extra|more) (?:\w+ ){0,2}(?:guests?|people|extras?|characters?|crowd|waiters?|servants?|diners?|men|women|figures?)\b/i,
-  /\b(?:enter|exit|appear|disappear|arriv|add|introduc|insert|spawn|emerg|materializ|vanish)(?:s|es|e|d|ed|ing)?\b/i,
-  /\b(?:departs?|(?:into|out of) (?:the )?(?:frame|view|picture|hall|room|scene)|(?:from|to) off[- ]?screen|join(?:s|ing)? (?:the|a) (?:guests|crowd|group))\b/i,
-  /\b(?:(?:walk|step|come|run|slip|file|move|drift|stride|stroll|march|burst|pour|stream|sneak|wander)s?|rush(?:es)?) (?:in|out|into|through (?:the )?door(?:way)?)\b(?! (?:step|turn|different|opposite|place|time|sync|unison|position|formation|pairs|line)\b)/i
-];
-var stillness = [
-  /\b(?:motionless|frozen|immobile|unmoving|stationary|static|stillness|freezes?|standstill|petrified)\b/i,
-  /\b(?:(?:stay|remain|stand|hold|keep|sit)s?|is|are) (?:perfectly |completely |absolutely |very )?(?:still|fixed|rigid)\b/i,
-  /\b(?:(?:not|never|don['’]t|doesn['’]t|won['’]t) (?:move|budge|stir)|(?:no one|nobody|nothing) moves|no (?:motion|movement)|without moving|not moving)\b/i,
-  /\bholds? (?:the|their|his|her) (?:poses?|positions?|breath)\b/i
-];
-var intentionalPause = /\b(?:pause|wait|halt|stop)s?\b|\b(?:stunned|suspended|unchanged|at attention|mid-gesture)\b/i;
-var normalized = (text3) => text3.normalize("NFKC").replace(/\s+/g, " ");
-function silentDirection(text3) {
-  const words2 = normalized(text3);
-  return /[a-z]/i.test(words2) && !/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(text3) && !/[{}\[\]<>:"“”]/.test(words2) && !nonEnglishOutsideQuotes(words2) && ![...quotedSegments(words2)].length && !otherDirections.some((pattern) => pattern.test(words2));
-}
-var backgroundAction = external_exports.discriminatedUnion("mode", [
-  external_exports.object({ mode: external_exports.literal("absent") }).strict(),
-  external_exports.object({ mode: external_exports.enum(["motion", "hold"]), cue: external_exports.string().trim().min(1).max(400).refine(
-    silentDirection,
-    "Write one line of English background direction for people already visible. Keep speech, timing, camera, edits and media slots out of the cue."
-  ) }).strict()
-]).superRefine((action2, ctx) => {
-  if (action2.mode === "absent") return;
-  const words2 = normalized(action2.cue);
-  const fixed = stillness.some((pattern) => pattern.test(words2));
-  if (action2.mode === "motion" && fixed)
-    ctx.addIssue({ code: "custom", path: ["cue"], message: "Describe a visible change for motion. Use hold for deliberate stillness." });
-  if (action2.mode === "hold" && !fixed && !intentionalPause.test(words2))
-    ctx.addIssue({ code: "custom", path: ["cue"], message: "Name the people who hold still and the reason for the pause." });
-});
-
-// src/episode-dispatch.ts
-import { AsyncLocalStorage } from "node:async_hooks";
-var dispatch = new AsyncLocalStorage();
-
-// src/character-proportion.ts
-import { createRequire as createRequire11 } from "node:module";
 
 // src/config.ts
-import { accessSync, constants, existsSync as existsSync2, readFileSync as readFileSync2, readdirSync, statSync as statSync2 } from "node:fs";
+import { accessSync, constants, existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { delimiter, join } from "node:path";
 function loadEnvFile(file2 = join(process.env.SNS_TOKEN_DIR || join(homedir(), ".config", "social-flow"), ".env")) {
   for (const [key, value] of Object.entries(process.env)) {
     if (value && /^\$\{[A-Za-z_][A-Za-z0-9_]*(:-[^}]*)?\}$/.test(value)) delete process.env[key];
   }
-  let text3;
+  let text4;
   try {
-    text3 = readFileSync2(file2, "utf8");
+    text4 = readFileSync(file2, "utf8");
   } catch {
     return [];
   }
   const filled = [];
-  for (const raw of text3.split("\n")) {
+  for (const raw of text4.split("\n")) {
     const line = raw.trim();
     if (!line || line.startsWith("#")) continue;
     const eq = line.indexOf("=");
@@ -51169,10 +50165,1415 @@ function requireAstraVideoKey() {
   return config.astraVideoApiKey;
 }
 
+// src/openai-transport.ts
+var remoteId = external_exports.string().regex(/^[a-zA-Z0-9_-]{1,200}$/);
+var count = external_exports.number().int().nonnegative().safe();
+var units = external_exports.object({ image_tokens: count.optional(), text_tokens: count.optional(), cached_tokens: count.optional(), reasoning_tokens: count.optional() });
+var usage = external_exports.object({
+  input_tokens: count.optional(),
+  output_tokens: count.optional(),
+  total_tokens: count.optional(),
+  input_tokens_details: units.optional(),
+  output_tokens_details: units.optional()
+});
+var item = external_exports.object({ b64_json: external_exports.string().optional(), encrypted_edit_state: external_exports.string().optional(), revised_prompt: external_exports.string().nullish().transform((v) => v ?? void 0) });
+var imageResponse = external_exports.object({
+  model: external_exports.string().optional(),
+  size: external_exports.string().optional(),
+  quality: external_exports.string().optional(),
+  output_format: external_exports.string().optional(),
+  usage: usage.optional(),
+  svg_usage: usage.extend({ model: remoteId.optional() }).optional(),
+  data: external_exports.array(item).max(10)
+});
+var response = external_exports.object({ id: remoteId, status: external_exports.string(), usage: usage.optional(), output: external_exports.array(external_exports.unknown()).optional() });
+var call = external_exports.object({
+  type: external_exports.literal("image_generation_call"),
+  status: external_exports.string(),
+  id: remoteId,
+  result: external_exports.string().nullish(),
+  action: external_exports.string().nullish(),
+  revised_prompt: external_exports.string().nullish(),
+  output_format: external_exports.string().nullish(),
+  svg_usage: imageResponse.shape.svg_usage
+});
+
+// src/image-client.ts
+var VALID_GPT_IMAGE_BACKGROUNDS = ["opaque", "transparent", "auto"];
+var VALID_GPT_IMAGE_INPUT_MIME = ["image/png", "image/jpeg", "image/webp"];
+var VALID_GPT_IMAGE_INPUT_FIDELITY = ["high", "low"];
+var GPT_IMAGE_SIZE_PRESETS = ["auto", "1024x1024", "1536x1024", "1024x1536"];
+var locator = external_exports.object({
+  kind: external_exports.enum(["path", "dataUrl", "fileId"]),
+  value: external_exports.string().min(1)
+}).strict();
+var source = locator.extend({ role: external_exports.enum(["target", "guide", "reference"]) });
+var id = external_exports.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,119}$/);
+var turn = external_exports.discriminatedUnion("kind", [
+  external_exports.object({ kind: external_exports.enum(["save", "capture"]) }).strict(),
+  external_exports.object({ kind: external_exports.enum(["stored", "state", "response", "item"]), requestId: id, index: external_exports.number().int().min(0).max(9) }).strict()
+]);
+var responseOptions = external_exports.object({
+  model: id.refine((m2) => !m2.startsWith("gpt-image-"), "Choose a mainline model for Responses"),
+  action: external_exports.enum(["auto", "generate", "edit"]),
+  store: external_exports.boolean(),
+  maxOutputTokens: external_exports.number().int().positive()
+}).strict();
+var openaiFrameOptions = external_exports.object({
+  quality: external_exports.enum(GPT_IMAGE_QUALITIES).optional(),
+  complexity: external_exports.enum(["low", "medium", "high"]).optional(),
+  moderation: external_exports.enum(["auto", "low"]).optional(),
+  n: external_exports.number().int().min(1).max(10).optional(),
+  mask: locator.optional(),
+  markup: locator.optional(),
+  api: external_exports.enum(["images", "responses"]).optional(),
+  responses: responseOptions.optional(),
+  mode: external_exports.enum(["sync", "batch", "background"]).optional(),
+  stream: external_exports.boolean().optional(),
+  partialImages: external_exports.number().int().min(0).max(3).optional()
+}).strict();
+var common2 = openaiFrameOptions.omit({ mask: true, markup: true }).extend({
+  model: external_exports.enum(GPT_IMAGE_MODELS).default("gpt-image-2"),
+  prompt: external_exports.string().regex(/\S/).refine((p) => Array.from(p).length <= 32e3, "image_prompt_too_long"),
+  api: external_exports.enum(["images", "responses"]).default("images"),
+  mode: external_exports.enum(["sync", "batch", "background"]).default("sync"),
+  encoding: external_exports.enum(["multipart", "json"]).optional(),
+  size: external_exports.string().regex(/^(auto|[1-9]\d{0,3}x[1-9]\d{0,3})$/).default("auto"),
+  quality: external_exports.enum(GPT_IMAGE_QUALITIES).default("auto"),
+  background: external_exports.enum(VALID_GPT_IMAGE_BACKGROUNDS).default("opaque"),
+  outputFormat: external_exports.enum(GPT_IMAGE_FORMATS).default("png"),
+  outputCompression: external_exports.number().int().min(0).max(100).optional(),
+  n: external_exports.number().int().min(1).max(10).default(1),
+  frameCount: external_exports.number().int().min(2).max(16).optional(),
+  frameDurationMs: external_exports.number().int().min(20).max(2e3).optional(),
+  svg: external_exports.object({ model: id, reasoning: external_exports.object({ effort: external_exports.enum(["none", "minimal", "low", "medium", "high", "xhigh", "max"]) }).strict().optional() }).strict().optional(),
+  continuation: turn.optional(),
+  savePath: external_exports.string().min(1).optional()
+});
+var editing = common2.extend({
+  sources: external_exports.array(source).min(1).max(16).optional(),
+  sourceImagesBase64: external_exports.array(external_exports.string().min(1)).min(1).max(16).optional(),
+  sourceMimeType: external_exports.enum(VALID_GPT_IMAGE_INPUT_MIME).optional(),
+  maskBase64: external_exports.string().min(1).optional(),
+  mask: locator.optional(),
+  markup: locator.optional(),
+  inputFidelity: external_exports.enum(VALID_GPT_IMAGE_INPUT_FIDELITY).optional()
+});
+function validate(a, edit2, ctx) {
+  const c = gptImageContract(a.model);
+  const issue = (key, why) => ctx.addIssue({ code: "custom", path: [key], message: why });
+  const gif = a.outputFormat === "gif", svg = a.outputFormat === "svg", responses = a.api === "responses";
+  const kind2 = a.continuation?.kind;
+  const mask = a.mask || a.maskBase64;
+  const sources = a.sources ?? [];
+  const count2 = sources.length + (a.sourceImagesBase64?.length ?? 0);
+  const special = "formats" in c;
+  if (special && !c.qualities.includes(a.quality)) issue("quality", "Unsupported quality for the selected model");
+  if (special && !c.formats.includes(a.outputFormat)) issue("outputFormat", "Unsupported format for the selected model");
+  if (a.complexity && !(special && c.complexity)) issue("complexity", "Requires GPT Image 2.6");
+  if (a.markup && !(special && c.markup)) issue("markup", "Requires GPT Image 2.5 or 2.6");
+  if (a.inputFidelity && !c.fidelity.includes(a.inputFidelity)) issue("inputFidelity", "Omit inputFidelity on GPT Image 2 and later");
+  if (a.size !== "auto") {
+    const [w, h2] = a.size.split("x").map(Number);
+    if (!c.flexibleSize && !GPT_IMAGE_SIZE_PRESETS.some((size) => size === a.size) || w % 16 || h2 % 16 || Math.max(w, h2) > 3840 || !gif && (w * h2 < 655360 || w * h2 > 8294400 || Math.max(w, h2) > 3 * Math.min(w, h2)))
+      issue("size", "Use multiples of 16, up to 3840 per edge. Stills need 655360\u20138294400 pixels and an aspect within 1:3\u20133:1.");
+  }
+  if (a.background === "transparent" && !["png", "webp"].includes(a.outputFormat)) issue("background", "Use PNG or WebP for transparency");
+  if (a.outputCompression !== void 0 && !["jpeg", "webp"].includes(a.outputFormat)) issue("outputCompression", "Only JPEG and WebP support compression");
+  if (a.partialImages && !a.stream) issue("partialImages", "Streaming is required");
+  if (a.svg && !svg) issue("svg", "Choose SVG output");
+  if (svg && (a.stream || a.partialImages || a.n !== 1)) issue("svg", "Request a single non-streamed SVG");
+  if (!gif && (a.frameCount || a.frameDurationMs)) issue("frameCount", "Only GIF accepts timing and frame controls");
+  if (gif && (mask || a.partialImages || a.stream && !responses)) issue("outputFormat", "GIF cannot use masks, partial images or direct streaming");
+  if (a.sources && a.sourceImagesBase64 || a.sourceMimeType && !a.sourceImagesBase64) issue("sources", "Choose one source representation");
+  if (a.mask && a.maskBase64 || mask && a.markup) issue("mask", "Choose one mask or markup");
+  if (sources.slice(1).some((s2) => s2.role === "target") || (mask || a.markup) && (sources[0]?.role !== "target" && !a.sourceImagesBase64))
+    issue("sources", "The first image must be the only edit target");
+  if (edit2 && !count2 && !["stored", "state", "response", "item"].includes(kind2 || "")) issue("sources", "Supply images or a previous edit");
+  if (responses !== !!a.responses || responses && (a.markup || a.n !== 1 || a.mode === "batch" || (edit2 ? a.responses?.action !== "edit" : a.responses?.action === "edit")))
+    issue("responses", "Use one matching Responses tool call without markup or Batch");
+  if (a.mode === "background" && !responses) issue("mode", "Background requires Responses");
+  if (a.mode === "batch" && (!(special && c.batch) || a.stream || kind2)) issue("mode", "Batch needs an eligible independent non-streaming request");
+  if (kind2 && (responses !== ["response", "item"].includes(kind2) || !edit2 && kind2 !== "capture")) issue("continuation", "Wrong continuation protocol");
+  if (kind2 === "save" || kind2 === "stored") {
+    if (!(special && c.stored) || kind2 === "stored" && count2 || a.n !== 1 || a.stream || svg || gif)
+      issue("continuation", "Use a single eligible JSON edit. Omit images on a stored follow-up.");
+  }
+  if (kind2 === "capture" || kind2 === "state") {
+    if (!(special && c.encrypted) || svg || gif || a.n !== 1 || a.stream || mask || a.markup || count2 > 2 || kind2 === "state" && (count2 > 1 || count2 && sources[0]?.role !== "reference"))
+      issue("continuation", "Encrypted state requires one unchanged result and at most one added reference");
+  }
+  if (a.encoding === "multipart" && (!edit2 || responses || a.mode === "batch" || kind2 === "stored" || kind2 === "save" || [...sources, a.mask, a.markup].some((l) => l?.kind === "fileId")))
+    issue("encoding", "This combination requires JSON");
+}
+var text2ImageSchema = common2.superRefine((a, ctx) => validate(a, false, ctx));
+var img2ImgSchema = editing.superRefine((a, ctx) => validate(a, true, ctx));
+
+// src/speech-acting.ts
+import * as nodeModule from "node:module";
+var actingText = external_exports.string().trim().min(1).max(1e3);
+var actingSchema = external_exports.object({
+  context: actingText.optional(),
+  intent: actingText.optional(),
+  emotion: actingText.optional(),
+  vocal: actingText.optional(),
+  visual: actingText.optional(),
+  leadInSeconds: external_exports.number().finite().min(0).max(5).optional(),
+  tailOutSeconds: external_exports.number().finite().min(0).max(5).optional(),
+  direction: external_exports.string().trim().min(1).max(500).regex(/^[^<>\[\]|\r\n]+$/, "Use plain delivery direction, without tag markup").optional(),
+  tags: external_exports.array(external_exports.string().trim().min(1).max(60).regex(/^[A-Za-z][A-Za-z ,'-]*$/, "Use bare English vocal tag names")).max(6).optional()
+}).strict();
+function compileActing(text4, acting, voice) {
+  const shared4 = nodeModule.createRequire(import.meta.url)("../../skills/_shared/speech-contract.js");
+  return shared4.compileActing(text4, actingSchema.parse(acting || {}), voice);
+}
+
+// src/action-spec.ts
+import { createRequire as createRequire2 } from "node:module";
+var id2 = external_exports.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$/);
+var label = external_exports.string().regex(/^[A-Za-z][A-Za-z'-]*( [A-Za-z][A-Za-z'-]*){0,3}$/);
+var revision = external_exports.string().regex(/^[a-f0-9]{64}$/);
+var words = {
+  limb: ["hand", "forearm", "elbow", "knee", "foot"],
+  side: ["left", "right", "both"],
+  grip: ["left hand", "right hand", "both hands"],
+  exit: ["left", "right", "upward", "downward"],
+  reach: ["extended", "close"],
+  pivot: ["inward", "outward", "none"],
+  recovery: ["retract", "land", "continue"],
+  gap: ["closing", "steady", "opening"],
+  phase: ["rising", "apex", "descending", "landing"],
+  medium: ["light", "water", "fire", "air"],
+  spread: ["ray", "area", "projectile"],
+  load: ["heavy", "light", "restrained"],
+  role: ["active", "waiting", "down", "offscreen", "supporting"],
+  traction: ["gripping", "drifting", "regaining"],
+  flight: ["released", "in flight"]
+};
+var profiles = {
+  unarmed: ["limb", "side", "support", "recovery"],
+  sword: ["prop", "grip", "exit"],
+  polearm: ["prop", "grip", "reach", "tip"],
+  kick: ["side", "support", "pivot", "recovery"],
+  dodge_counter: ["threat", "clearance", "reply"],
+  rush_chase: ["destination", "gap"],
+  aerial: ["phase", "support", "recovery"],
+  magic: ["source", "medium", "spread"],
+  giant: ["comparator", "load"],
+  group: ["roster"],
+  projectile: ["launcher", "object", "flight"],
+  vehicle: ["vehicle", "road", "traction"]
+};
+var profileNames = Object.keys(profiles);
+var actions = {
+  extract: "pulls free",
+  swing: "swings",
+  thrust: "thrusts",
+  kick: "kicks",
+  punch: "punches",
+  advance: "advances",
+  evade: "sidesteps",
+  leap: "leaps",
+  land: "lands",
+  cast: "casts",
+  release: "releases",
+  drive: "drives",
+  hold: "holds position",
+  turn: "turns",
+  fall: "falls",
+  brace: "braces",
+  carry: "carries",
+  slide: "slides",
+  descend: "descends",
+  raise: "raises"
+};
+var outcomes = {
+  miss: "clears",
+  block: "stops against",
+  deflect: "glances off",
+  contact: "strikes",
+  sustain: "stays against",
+  release: "leaves",
+  land: "lands on",
+  travel: "reaches",
+  hold: "stays beside",
+  hidden: "disappears behind"
+};
+var sounds = { air: "Air whistles past", stone: "Stone cracks", metal: "Metal rings", cloth: "Fabric rustles", step: "A footstep sounds", wood: "Wood snaps", breath: "A breath catches" };
+var response2 = { recoil: "recoils", brace: "braces", duck: "ducks", step: "steps back", turn: "turns aside", hold: "holds still", stagger: "staggers", fall: "falls" };
+var keys = (v) => Object.keys(v);
+var delta = external_exports.object({ entity: id2, property: external_exports.enum(["pose", "custody", "support", "location"]), before: id2, after: id2, observed: external_exports.boolean().optional(), gapReason: external_exports.string().trim().min(1).max(160).optional() }).strict();
+var effect = external_exports.object({
+  id: id2,
+  shot: id2,
+  moment: id2,
+  target: id2.optional(),
+  outcome: external_exports.enum(keys(outcomes)).optional(),
+  witness: id2.optional(),
+  response: external_exports.enum(keys(response2)).optional(),
+  sound: external_exports.enum(keys(sounds)).optional(),
+  deltas: external_exports.array(delta).max(8).optional()
+}).strict();
+var motion = external_exports.object({
+  id: id2,
+  shot: id2,
+  moment: id2,
+  actor: id2.optional(),
+  prop: id2.optional(),
+  cause: id2.optional(),
+  kind: external_exports.enum(["directed", "collision", "solo", "sustained", "noncontact", "ensemble", "stillness"]).optional(),
+  profiles: external_exports.array(external_exports.enum(profileNames)).max(12).optional(),
+  verb: external_exports.enum(keys(actions)).optional(),
+  path: external_exports.enum(["left", "right", "forward", "backward", "upward", "downward", "in a rising arc", "in a downward arc", "in place"]).optional(),
+  rhythm: external_exports.enum(["load", "drive", "brake", "carry", "hold"]).optional(),
+  attributes: external_exports.record(id2, id2.or(external_exports.string().max(32))).optional(),
+  roster: external_exports.array(external_exports.object({ entity: id2, role: external_exports.enum(words.role) }).strict()).max(24).optional(),
+  effects: external_exports.array(effect).max(16).optional()
+}).strict();
+var actionSpecSchema = external_exports.object({
+  version: external_exports.literal(1),
+  source: external_exports.string().trim().min(1).max(480).optional(),
+  entities: external_exports.record(id2, label),
+  motions: external_exports.array(motion).min(1).max(256),
+  locks: external_exports.array(external_exports.object({ path: external_exports.string().min(1).max(160), value: external_exports.string().max(120), evidence: external_exports.string().trim().min(1).max(240) }).strict()).max(128).optional(),
+  reset: external_exports.object({
+    keys: external_exports.array(external_exports.string().regex(/^[a-zA-Z0-9_-]+[.](pose|custody|location|support)$/)).min(1).max(64),
+    evidence: external_exports.string().trim().min(1).max(240)
+  }).strict().optional(),
+  texture: external_exports.enum(["natural", "muted", "crisp"]).optional()
+}).strict();
+var editValue = external_exports.union([external_exports.string().max(480), motion.shape.profiles.unwrap(), motion.shape.roster.unwrap(), motion.shape.effects.unwrap()]).nullable();
+var actionResolveSchema = external_exports.object({
+  path: external_exports.string().min(1),
+  sceneNo: external_exports.number().int().positive(),
+  expectedSha256: revision,
+  draft: actionSpecSchema.optional(),
+  route: external_exports.enum(["gateway_h3", "google_flow", "higgsfield_wan3_0", "other"]).optional(),
+  previousDigest: revision.optional(),
+  edits: external_exports.array(external_exports.object({ path: external_exports.string().max(160), before: editValue, value: editValue }).strict()).min(1).max(64).optional()
+}).strict();
+var load = createRequire2(import.meta.url);
+
+// src/shot-size.ts
+var fear = /공포|두려|불안|긴장|불길|무서|초조|\b(fear(?:ful|ing|s)?|afraid|dread|terror|terrified|uneasy|unease|anxiety|anxious|suspense|tension|panic\w*)\b/i;
+var loss = /슬픔|슬프|상실|고립|고독|외로|외롭|쓸쓸|절망|소외|연민|\b(grief|griev\w*|sad\w*|loss|lonel\w*|isolat\w*|despair|compassion)\b/i;
+var face = /얼굴|표정|눈물|눈빛|시선|입술|미소|\b(face|expression|gaze|eyes|tears?|lips?|smile)\b/i;
+var rules = [
+  {
+    intent: /경외|압도|무력|\b(awe|overwhelmed|powerless\w*)\b/i,
+    cue: /풍경|지평선|광활|거대|\b(vast|tiny|dwarfed|horizon|landscape)\b/i,
+    size: "els",
+    why: "Keep a human reference against the full expanse. A closer view loses the scale difference."
+  },
+  {
+    intent: loss,
+    cue: /빈자리|빈 의자|텅 빈|혼자|홀로|\b(alone|empty|vacant|apart)\b/i,
+    size: "ws",
+    why: "Let the audience discover the absence in the space around the person. A face alone hides it."
+  },
+  {
+    intent: fear,
+    cue: /배경|뒤편|뒤에서|뒷문|복도|\b(background|behind|doorway|corridor|hallway)\b/i,
+    size: "ws",
+    why: "Keep the possible danger and the unaware person visible together so the audience can notice it first."
+  },
+  {
+    intent: /웃음|코미디|민망|환희|기쁨|해방|\b(comedy|amusement|embarrass\w*|joy|triumph|freedom)\b/i,
+    cue: /전신|발걸음|넘어|달려|춤|\b(trips?|falls?|runs?|danc\w*|feet|whole body)\b/i,
+    size: "fs",
+    why: "Keep the feet and the outcome of the movement in view. A face crop loses the physical payoff."
+  },
+  {
+    intent: /분노|위압|대립|갈등|\b(anger|angry|rage|intimidat\w*|conflict)\b/i,
+    cue: /다가|물러|뒤로|걸음|\b(steps?|advances?|backs away|recoils?)\b/i,
+    size: "mfs",
+    why: "Keep the change of stance and distance legible before isolating the reaction."
+  },
+  {
+    intent: fear,
+    cue: /손끝|초침|동공|땀방울|\b(fingertip|second hand|pupil|bead of sweat)\b/i,
+    size: "ecu",
+    why: "Isolate the minute change that sustains anticipation. It would disappear in a wider view."
+  },
+  {
+    intent: /설렘|친밀|사랑|신뢰|긴장|갈등|위험|\b(love|trust|intima\w*|tension|conflict|danger)\b/i,
+    cue: /두 사람|두 인물|둘이|\b(both (people|characters|riders|actors)|the pair|each other|between them)\b/i,
+    size: "ms",
+    why: "Hold both people and their gestures together so the audience can compare their reactions."
+  },
+  {
+    intent: /안도|안심|설렘|망설|수치|죄책|\b(relief|relieved|hesitat\w*|shame|guilt|longing)\b/i,
+    cue: /어깨|숨|호흡|고개|시선|\b(shoulders?|breath\w*|exhale\w*|gaze|head)\b/i,
+    size: "mcu",
+    why: "Read the expression and the release or hesitation in the upper body together. A tighter crop loses the posture."
+  },
+  ...[fear, loss, /분노|사랑|충격|경악|결심|\b(anger|love|shock\w*|resolve|determination)\b/i].map((intent) => ({
+    intent,
+    cue: face,
+    size: "cu",
+    why: "Let the audience read the change in expression. A wider shot would make that reaction harder to see."
+  }))
+];
+
+// src/viewer-intent.ts
+import { createRequire as createRequire3 } from "node:module";
+
+// src/routing-files.ts
+import * as fs from "node:fs";
+import path from "node:path";
+import { execFileSync } from "node:child_process";
+import { createHash, randomUUID } from "node:crypto";
+function atomicJson(file2, value) {
+  fs.mkdirSync(path.dirname(file2), { recursive: true });
+  const temporary = file2 + "." + randomUUID() + ".tmp";
+  try {
+    const fd = fs.openSync(temporary, "wx", 384);
+    try {
+      fs.writeFileSync(fd, JSON.stringify(value, null, 2) + "\n");
+      fs.fsyncSync(fd);
+    } finally {
+      fs.closeSync(fd);
+    }
+    fs.renameSync(temporary, file2);
+  } finally {
+    if (fs.existsSync(temporary)) fs.unlinkSync(temporary);
+  }
+}
+function canonicalPath(file2) {
+  if (fs.existsSync(file2)) return fs.realpathSync(file2);
+  const parent = path.dirname(file2);
+  if (parent === file2) throw new Error("Cannot resolve path");
+  return path.join(canonicalPath(parent), path.basename(file2));
+}
+function replaceBoardFile(directory, temporary, target, expected, evidence = []) {
+  execFileSync("python3", ["-c", [
+    "import fcntl, hashlib, json, os, sys, tempfile",
+    "from pathlib import Path",
+    "directory, temporary, target = sys.argv[1:]",
+    "def stamp(file):",
+    "    try: s = file.stat()",
+    "    except FileNotFoundError: return None",
+    "    return (s.st_dev,s.st_ino,s.st_size,s.st_mtime_ns,s.st_ctime_ns)",
+    "def checksum(file):",
+    "    if not file.exists(): return None",
+    "    h = hashlib.sha256()",
+    '    with file.open("rb") as source:',
+    '        for chunk in iter(lambda: source.read(1024*1024), b""): h.update(chunk)',
+    "    return h.hexdigest()",
+    "lock = os.open(directory, os.O_RDONLY)",
+    "fcntl.flock(lock, fcntl.LOCK_EX)",
+    "observed = {}",
+    "expected, evidence = json.load(sys.stdin)",
+    "for name, digest in expected.items():",
+    "    file = Path(name)",
+    "    observed[file] = stamp(file)",
+    "    now = checksum(file)",
+    '    if now != digest: sys.exit("head_moved: reread " + file.name)',
+    "for entry in evidence:",
+    '    dest = Path(entry["file"])',
+    '    if dest.parent.resolve() != Path(directory).resolve() / ".music-history": sys.exit("invalid music history directory")',
+    '    with tempfile.NamedTemporaryFile(mode="w", dir=directory, delete=False) as out:',
+    '        json.dump(entry["data"],out)',
+    "    os.replace(out.name,dest)",
+    "for file, original in observed.items():",
+    '    if stamp(file) != original: sys.exit("head_moved: reread " + file.name)',
+    "os.replace(temporary, target)"
+  ].join("\n"), directory, temporary, target], { input: JSON.stringify([expected, evidence]), stdio: ["pipe", "pipe", "pipe"] });
+}
+
+// src/viewer-intent.ts
+var loadIntentContract = createRequire3(import.meta.url);
+
+// src/directing-context.ts
+import { createRequire as createRequire4 } from "node:module";
+var load2 = createRequire4(import.meta.url);
+
+// src/shot-composition.ts
+import * as nodeModule2 from "node:module";
+
+// src/prompt-language.ts
+import { createRequire as createRequire5 } from "node:module";
+var QUOTED_SEGMENT = /"[^"\n]*"|“[^”\n]*”|「[^」\n]*」|『[^』\n]*』|«[^»\n]*»|‘[^\n]*?’(?![\p{L}\p{N}])|(?<![\p{L}\p{N}])'[^\n]*?'(?![\p{L}\p{N}])/gu;
+var delimiters = [['"', '"'], ["\u201C", "\u201D"], ["\u300C", "\u300D"], ["\u300E", "\u300F"], ["\xAB", "\xBB"], ["\u2018", "\u2019"], ["'", "'"]];
+function quotedSegments(prompt, lines = []) {
+  const literals = [...new Set(lines.filter(Boolean))].sort((a, b) => b.length - a.length).flatMap((line) => delimiters.map(([open, close]) => (open + line + close).replace(/[$.*+?^{}()|[\]\\]/g, "\\$&")));
+  const pattern = literals.length ? new RegExp(literals.join("|") + "|" + QUOTED_SEGMENT.source, "gu") : QUOTED_SEGMENT;
+  return prompt.matchAll(pattern);
+}
+var NON_LATIN_RUN = /[^\P{L}\p{Script=Latin}]+(?:[ \t]+[^\P{L}\p{Script=Latin}]+)*/u;
+function nonEnglishOutsideQuotes(prompt, lines = []) {
+  let start = 0;
+  for (const quote of quotedSegments(prompt, lines)) {
+    const outside = prompt.slice(start, quote.index).match(NON_LATIN_RUN);
+    if (outside) return outside[0];
+    start = quote.index + quote[0].length;
+  }
+  const match = prompt.slice(start).match(NON_LATIN_RUN);
+  return match ? match[0] : null;
+}
+var load3 = createRequire5(import.meta.url);
+function checkVoiceoverDirection(direction, lines, compiled = false) {
+  const contract2 = load3("../../skills/_shared/voiceover-direction.js");
+  contract2.checkVoiceoverDirection(direction, lines, compiled);
+  if (compiled && lines.some((line) => line.voiceoverKind === "inner_thought") && lines.every((line) => line.delivery === "voiceover"))
+    contract2.checkThoughtPerformance(direction);
+}
+
+// src/video-prompt.ts
+import { createRequire as createRequire6 } from "node:module";
+
+// src/scene-edit-grammar.ts
+var material = "(?:brass|metal|glass|wooden|paper|stone|silver|gold|red|blue|green|black|white|brown|small|large|open|closed|left|right|front|back|wet|empty)";
+var object = "(?:key|keys|door|doorway|window|lamp|light|desk|table|chair|counter|floor|wall|shelf|rail|hallway|corridor|street|alley|room|mirror|phone|letter|envelope|book|bag|cup|glass|bowl|box|clock|coat|peg|handle|latch|frame|foreground|background|hand|hands|face|eyes|shoulder|shoulders)";
+var noun = "(?:the|a|an|her|his|their|its) (?:" + material + " ){0,3}" + object;
+var figure = "(?:\u24C8(?:['\u2019]s (?:face|eyes|hands?|shoulders?|coat|back))?|\u24C2)";
+var subject = "(?:" + figure + "|" + noun + ")";
+var location = "(?:(?:at|by|near|beside|behind|past|through|across|towards?|in front of|away from) " + subject + ")";
+var timing = "(?: (?:after|before|during|following) (?:the )?(?:first|second|third|fourth|next|last|final|opening|closing) (?:spoken )?(?:line|turn|sentence)| until \u24C8 (?:finishes|begins|ends) (?:her|his|their|the) (?:first |last |next |final )?(?:line|turn|sentence))?";
+var action = "(?:steps? (?:back|forward|aside)|(?:is |are )?(?:standing|waiting) " + location + "|(?:waits?|stands?|walks?|moves?|leans?|stops?)(?: " + location + ")?|(?:watches?|sees?|greets?|approaches?) " + subject + "|(?:looks?|glances?|turns?) (?:at|to|towards?) " + subject + "|(?:nods?|smiles?|blinks?|frowns?|shrugs?|pauses?|hesitates?|turns? away)(?: slowly| briefly)?|(?:raises?|lowers?) (?:an eyebrow|her eyes|his eyes|their eyes|a hand)|(?:raises?|lifts?) (?:a|her|his|their) hand to answer the (?:door|phone)|exchanges? (?:a glance|glances|a look)(?: " + location + ")?)";
+var stage = new RegExp("^(?:(?:hold on|open on|cut to|show|pan to|push in on|close on) " + subject + "|rack focus from " + subject + " to " + subject + "|keep " + figure + " (?:sharp|in focus|in frame|still)|use a (?:wide|medium|close|tracking) shot of " + figure + "(?: and " + figure + ")?|\u24C8(?: and \u24C8)? " + action + ")(?: (?:as|while) \u24C8 " + action + ")?" + timing + "$", "iu");
+
+// src/higgsfield-contract.ts
+var HIGGSFIELD_ORIGIN = "https://genai.astravision.co.kr";
+var HIGGSFIELD_MUSE = "muse_video_2_0";
+var HIGGSFIELD_MODELS = {
+  seedance_2_5: { resolutions: ["480p", "720p", "1080p", "4k"], imageLimit: 30, audioLimit: 10, videoLimit: 10 },
+  seedance_2_5_flash: { resolutions: ["480p", "720p"], imageLimit: 10, audioLimit: 5, videoLimit: 5 },
+  magi_2: { resolutions: ["1080p"], imageLimit: 10, audioLimit: 5, videoLimit: 5 },
+  [HIGGSFIELD_MUSE]: {
+    resolutions: ["720p"],
+    imageLimit: 20,
+    audioLimit: 5,
+    videoLimit: 5,
+    modes: ["generate", "video_edit", "video_extend"],
+    durationRange: [4, 30],
+    minVideoSeconds: 4,
+    maxVideoSecondsTotal: 30,
+    nativeAllDeliveries: true,
+    audioToggle: false,
+    nativeAudio: true,
+    openingImage: false,
+    endingImage: false,
+    referenceLabels: "at_compact",
+    promptReference: "skills/generate-cut-videos/references/prompt-muse.md"
+  }
+};
+var model = external_exports.enum(Object.keys(HIGGSFIELD_MODELS));
+var ratios = external_exports.enum(["21:9", "16:9", "4:3", "1:1", "3:4", "9:16"]);
+var higgsfieldOptions = external_exports.object({
+  model: model.optional(),
+  resolution: external_exports.string().optional(),
+  aspectRatio: ratios.optional(),
+  generateAudio: external_exports.boolean().optional(),
+  maxCredits: external_exports.number().finite().nonnegative().optional(),
+  reserveUsd: external_exports.number().finite().nonnegative().optional(),
+  outputPath: external_exports.string().optional(),
+  filename: external_exports.string().optional()
+}).strict();
+var roleSchema = external_exports.enum([
+  "start_image",
+  "end_image",
+  "image_references",
+  "audio_references",
+  "video_references"
+]);
+var confirmedMedia = external_exports.object({
+  role: roleSchema,
+  value: external_exports.string().min(1),
+  sha256: external_exports.string().regex(/^[a-f0-9]{64}$/)
+});
+var quoteSchema = external_exports.object({
+  id: external_exports.string().uuid(),
+  workspace_id: external_exports.string().min(1),
+  request_key: external_exports.string().regex(/^[a-f0-9]{64}$/),
+  quote_ref: external_exports.string().min(1),
+  credits: external_exports.number().finite().nonnegative(),
+  gateway_origin: external_exports.literal(HIGGSFIELD_ORIGIN),
+  medias: external_exports.array(confirmedMedia)
+});
+var receiptSchema = quoteSchema.extend({
+  status: external_exports.enum(["quoted", "submitting", "submitted", "completed", "failed"]),
+  adjustments: external_exports.record(external_exports.unknown()).default({}),
+  job_id: external_exports.string().min(1).nullable(),
+  result_url: external_exports.string().nullable(),
+  detail: external_exports.string().nullable()
+});
+
+// src/scene-prompt-profile.ts
+function seedanceSeries(model3) {
+  if (typeof model3 !== "string") return void 0;
+  return model3.startsWith("dreamina-seedance-2-5-") ? "2.5" : model3.startsWith("dreamina-seedance-2-0-") ? "2.0" : void 0;
+}
+var ordered = {
+  cutTiming: "cut_order",
+  referenceLabels: "indexed",
+  allowsGeneratedVoice: false
+};
+var veo = { ...ordered, writer: "veo", cutTiming: "action_beats", allowsGeneratedVoice: true };
+var omni = { ...ordered, writer: "omni", cutTiming: "action_beats", allowsGeneratedVoice: true };
+var seedance = { ...ordered, writer: "seedance", cutTiming: "action_beats" };
+var muse = { ...ordered, writer: "muse", cutTiming: "action_beats", referenceLabels: "at_compact" };
+var wan = { ...ordered, writer: "wan", cutTiming: "action_beats", referenceLabels: "indexed" };
+var kling = { ...ordered, writer: "kling", cutTiming: "action_beats", referenceLabels: "kling_compact" };
+var pictureTags = { ...seedance, referenceLabels: "picture_audio_tags" };
+var operations = {
+  higgsfield_scene: { ...seedance, referenceLabels: "at_indexed", allowsGeneratedVoice: true },
+  muse_text2video: muse,
+  muse_img2video: muse,
+  muse_reference: muse,
+  muse_audio2video: { ...muse, writer: "recorded" },
+  muse_extend: muse,
+  wan_text2video: wan,
+  wan_img2video: wan,
+  wan_reference: wan,
+  wan_edit: wan,
+  wan_extend: wan,
+  kling_text2video: kling,
+  kling_img2video: kling,
+  kling_reference: kling,
+  kling_draft_upgrade: kling,
+  gemini_omni_text2video: omni,
+  gemini_omni_img2video: omni,
+  gemini_omni_reference: omni,
+  gemini_omni_extend: omni,
+  veo_text2video: veo,
+  veo_img2video: veo,
+  veo_reference: veo,
+  veo_extend: { ...veo, allowsGeneratedVoice: false },
+  seedance_text2video: seedance,
+  seedance_img2video: { ...seedance, allowsGeneratedVoice: true },
+  seedance_reference: seedance,
+  astra_genai_img2video: { ...ordered, writer: "ltx" },
+  // A GenAI scene is composed as one LTX MSR render with an opening frame, as on the image lane.
+  astra_genai_scene: { ...ordered, writer: "ltx" },
+  astra_genai_text2video: { ...ordered, writer: "ltx" },
+  astra_genai_audio2video: { ...ordered, writer: "recorded" },
+  astra_genai_desktop_audio2video: { ...ordered, writer: "recorded" },
+  astra_audio2video: { ...ordered, writer: "recorded" },
+  ltx_api_audio2video: { ...ordered, writer: "recorded" },
+  ltx_desktop_audio2video: { ...ordered, writer: "recorded" },
+  ltx_desktop_img2video: { ...ordered, writer: "ltx" },
+  ltx_desktop_text2video: { ...ordered, writer: "ltx" },
+  ltx_api_img2video: { ...ordered, writer: "ltx" },
+  minimax_img2video: { ...ordered, writer: "hostedH3" },
+  heygen_img2video: { ...ordered, writer: "heygen" },
+  ltx_video_generate: { ...ordered, writer: "ltx" },
+  astra_genai_msr: { ...ordered, writer: "msr" },
+  minimax_reference: { ...ordered, writer: "hostedH3", cutTiming: "action_beats", referenceLabels: "reference_indexed" },
+  fasth3_omni_reference: { ...pictureTags, writer: "fastH3" },
+  heygen_reference: { ...pictureTags, writer: "heygen" }
+};
+function scenePromptProfile(tool, model3) {
+  if (tool === "astra_genai_scene" && model3 === "minimax-h3") return { ...pictureTags, writer: "gatewayH3" };
+  if (tool === "higgsfield_scene" && model3 === HIGGSFIELD_MUSE) return { ...muse, allowsGeneratedVoice: true };
+  const profile = operations[tool ?? ""] ?? ordered;
+  if (profile.writer === "seedance" && seedanceSeries(model3) === "2.5")
+    return { ...profile, ...tool === "seedance_reference" ? { referenceLabels: "at_indexed" } : {} };
+  return profile;
+}
+function usesGeneratedVoice(tool, dialogueVoice) {
+  return dialogueVoice === "model_generated" && scenePromptProfile(tool).allowsGeneratedVoice;
+}
+function formatReferenceLabel(style, kind2, index) {
+  if (style === "kling_compact") {
+    const mapped = kind2 === "audio" ? "Voice" : kind2[0].toUpperCase() + kind2.slice(1);
+    return "@" + mapped + index;
+  }
+  const normalized2 = kind2 === "voice" ? "audio" : kind2 === "element" ? "image" : kind2;
+  const label2 = normalized2[0].toUpperCase() + normalized2.slice(1);
+  if (style === "picture_audio_tags") return "<" + (normalized2 === "image" ? "Picture" : label2) + " " + index + ">";
+  if (style === "reference_indexed") return "reference " + normalized2 + " " + index;
+  if (style === "at_compact") return "@" + label2 + index;
+  return (style === "at_indexed" ? "@" : "") + label2 + " " + index;
+}
+
+// src/scene-prompt.ts
+var transitions = {
+  on_cue: "change view on the following cue",
+  hard_cut: "cut directly",
+  dissolve: "dissolve to the next view",
+  fade: "fade to the next view",
+  whip_pan: "whip-pan into the next view",
+  foreground_wipe: "cut to the next view while the foreground fills the frame",
+  dip: "dip to black before the next view",
+  "dip:white": "dip to white before the next view",
+  jcut: "bring in sound from the next shot before cutting to its picture",
+  iris: "reveal the next view through a circular iris",
+  blur: "blur into the next view",
+  zoom: "zoom into the next view"
+};
+var transitionDirections = { l2r: "left to right", r2l: "right to left", u2d: "top to bottom", d2u: "bottom to top" };
+var cutSentences = /* @__PURE__ */ new Set([
+  ...Object.values(transitions),
+  "hard cut to the next camera setup",
+  ...Object.values(transitionDirections).flatMap((side2) => ["whip-pan ", "push the frame "].map((move) => move + side2 + " into the next view"))
+]);
+var timeValue = String.raw`(?:\d+(?:\.\d+)?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen)`;
+var shotSeconds = String.raw`(?:${timeValue}\s*(?:seconds?|secs?)|${timeValue}\s+s|1?\d(?:\.\d+)?s)\b`;
+var shotSecondRange = String.raw`${timeValue}\s*(?:seconds?|secs?|s)?\s*(?:[-–—]|to)\s*${shotSeconds}`;
+var minuteSecondCode = String.raw`0\d?:[0-5]\d(?:\.\d+)?`;
+var bracketedCode = String.raw`\[\s*${minuteSecondCode}(?:\s*[-–—]\s*${minuteSecondCode})?\s*\]`;
+var shotTimeOffset = String.raw`(?:${shotSecondRange}|${shotSeconds}|${bracketedCode}|${minuteSecondCode}\b|(?:the )?${timeValue}[- ]second mark\b|frame \d+\b)`;
+var shotClock = new RegExp(String.raw`\b(?:at|by|for|over|within|after|from)\s+(?:about\s+)?${shotTimeOffset}(?:\s+into (?:this|the) (?:shot|scene|take))?|\[\s*${shotSecondRange}\s*\]|\b${shotSecondRange}|${bracketedCode}`, "gi");
+
+// src/video-prompt.ts
+var load4 = createRequire6(import.meta.url);
+var object2 = (value) => value && typeof value === "object" && !Array.isArray(value) ? value : {};
+var text = (value) => typeof value === "string" ? value.trim() : "";
+function planVideoPerformance(shot2, options = {}) {
+  const acting = load4("../../skills/_shared/scene-acting.js");
+  const timeline = acting.planScenePerformance(shot2, options.measureAudio);
+  return { ...timeline, timing: options.mode === "native" && timeline.timing === "needs_audio_duration" ? "model_timed" : timeline.timing };
+}
+var sentence = (value) => {
+  const s2 = value.trim(), capped2 = s2.charAt(0).toUpperCase() + s2.slice(1);
+  return !s2 ? "" : /[.!?]["'”’)]+$/.test(capped2) ? capped2 : capped2.replace(/[.!?]*$/, "") + ".";
+};
+function expressionWords(shot2, names = {}) {
+  return Object.entries(object2(object2(shot2.visual).expression)).filter(([, cue]) => text(cue)).map(([id5, cue]) => `${names[id5] && !nonEnglishOutsideQuotes(names[id5]) ? names[id5] : id5}: ${text(cue).replace(/[.\s]+$/, "")}`).join("; ");
+}
+var heldMove = /^(?:static|fixed|locked(?:[- ]off)?)(?: (?:camera|frame|shot))?[.!]?$/i;
+var microMoves = {
+  "dolly in": ["pushes in", "toward", ""],
+  "dolly out": ["pulls back", "from", ""],
+  "truck parallel to the subject": ["trucks sideways", "alongside", ""],
+  handheld: ["moves handheld", "with", ", with only subtle breathing"]
+};
+function cameraLanding(camera) {
+  const end = [text(camera.end), text(camera.landing)].filter(Boolean).join(" ");
+  if (text(camera.end) || text(camera.amplitude) !== "micro") return end;
+  const target = text(camera.target) || "the subject", scale = Number(camera.scale);
+  const percent2 = Number.isFinite(scale) ? Math.round(Math.abs(scale - 1) * 100) : 0;
+  const framing = percent2 ? "the same framing with " + target + " about " + percent2 + "% " + (scale > 1 ? "larger" : "smaller") : "the same framing on " + target;
+  return [framing, end].filter(Boolean).join(". ");
+}
+function cameraMoveWords(camera) {
+  const movement = text(camera.movement), speed = text(camera.speed), target = text(camera.target);
+  if (!movement) return "";
+  const cue = text(camera.cue);
+  if (cue) return sentence("Camera cue: " + cue) + " " + cameraMoveWords({ ...camera, cue: void 0 });
+  if (heldMove.test(movement)) return "The camera holds a static frame.";
+  const micro = text(camera.amplitude) === "micro" && microMoves[movement.toLowerCase()];
+  if (micro) {
+    const wording = text(camera.wording);
+    const size = wording === "h3" ? " with small amplitude at slow speed" : wording === "seedance25" ? " slightly" : "";
+    return sentence("The camera " + micro[0] + size + " " + micro[1] + " " + (target || "the subject") + micro[2]);
+  }
+  const catalogue = load4("../../skills/storyboard/references/film-techniques.js");
+  const name2 = movement.toLowerCase().replace(/-/g, " ");
+  const simpleMoves = { pan: "pans", tilt: "tilts", tracking: "tracks" };
+  const entry2 = catalogue.entries.find((entry3) => entry3.fields.movement?.replace(/-/g, " ") === name2);
+  const dollyZoom = name2 === "dolly zoom in" ? "moves forward while zooming out, keeping {target} the same size as the background recedes" : name2 === "dolly zoom out" ? "moves back while zooming in, keeping {target} the same size as the background draws closer" : "";
+  const move = dollyZoom || text(camera.path) && entry2?.pathPrompt || entry2?.prompt;
+  const pace = { slow: "slowly", steady: "steadily", fast: "quickly" }[speed];
+  const extent = text(camera.amplitude);
+  const range = ["small", "medium", "large"].includes(extent) ? " with " + extent + " amplitude" : "";
+  const purpose = text(camera.purpose);
+  const legacyPath = !target && !camera.path && ["pan", "tracking"].includes(name2) && !nonEnglishOutsideQuotes(purpose) && /^follow [^.!?;]+? (?:across|along|past|through|to) [^.!?;]+[.!]?$/i.test(purpose) ? purpose : "";
+  const targetIsAction = /[;.!?]\s|^(?:after|when|once|follow|track|pan|tilt|dolly|orbit|keep|start|end)\b/i.test(target);
+  const subject2 = targetIsAction ? "" : target;
+  const verb = move?.replace("{target}", () => subject2 || "the subject") || simpleMoves[name2];
+  const direction = verb ? "The camera " + (pace ? pace + " " : "") + verb + (speed && !pace ? " at a " + speed + " pace" : "") : "Camera: " + [speed, movement].filter(Boolean).join(" ");
+  const otherTarget = target && !targetIsAction && !move?.includes("{target}") ? "Camera target: " + target : "";
+  return [...new Set([direction + range, targetIsAction ? target : otherTarget, text(camera.path) || legacyPath].filter(Boolean).map(sentence))].join(" ");
+}
+function cameraMoveUnknown(movement) {
+  const value = movement.trim(), name2 = value.toLowerCase().replace(/-/g, " ");
+  if (!name2 || heldMove.test(value) || ["pan", "tilt", "tracking", "dolly zoom in", "dolly zoom out"].includes(name2)) return false;
+  const catalogue = load4("../../skills/storyboard/references/film-techniques.js");
+  return !catalogue.entries.some((entry2) => entry2.fields.movement?.replace(/-/g, " ") === name2);
+}
+function cameraMoveUnknownWarning(movement) {
+  return `camera_move_unknown: "${movement.trim()}" is not a camera catalogue move, so the prompt says "Camera: \u2026" and the video model picks the move. Choose a catalogue move with shot_icons.`;
+}
+var cameraMoves = [
+  ["dolly zoom", /\bdolly[- ]zoom\b|\b(?:doll(?:y|ies|ying)|mov(?:e|es|ing)|track(?:s|ing)?) (?:in|out|forward|back)\w* while zooming\b|\bzoom(?:s|ing)? (?:in|out) while dollying\b/i],
+  ["aerial backward and upward", /\bdrone pullback\b|\b(?:pull(?:s|ing)? back|retreat\w*|backward\w*)\b[^.!?;]*\b(?:ris(?:e|es|ing)|climb\w*|upward\w*|ascend\w*)\b|\b(?:ris(?:e|es|ing)|climb\w*|ascend\w*)\b[^.!?;]*\b(?:pull(?:s|ing)? back|retreat\w*|backward\w*)\b/i],
+  ["aerial dive", /\b(?:drone|aerial|fpv) div(?:e|es|ing)\b|\b(?:dives?|diving|pitches? (?:straight )?down)\b/i],
+  ["tracking mounted on the projectile", /\b(?:weapon|projectile)[- ]cam\b|\b(?:rid(?:e|es|ing) on|mounted (?:on|to)) (?:the |a |an |its )?(?:(?:paper|wooden|metal|blunt|foam|toy) )?(?:projectile|arrow|spear|bullet|dart)\b/i],
+  ["handheld body-mounted facing the subject", /\bsnorricam\b|\bbody[- ]mounted\b|\b(?:mounted|rigged|fixed|strapped) (?:to|on) (?:the |her |his |their |its )?(?:torso|chest|body)\b/i],
+  ["handheld relay", /\brelay\b|\b(?:swing|pass|hand|switch)(?:s|es|ing)?\b[^.!?;]*\b(?:next (?:fighter|person|subject|runner)|handoff|hand-off|from .+ to)\b/i],
+  ["tracking through openings", /\bpass[- ]through\b|\b(?:fl(?:y|ies)|track\w*|pass(?:es)?|glid\w*|travels?|moves?) (?:straight )?through (?:(?:each|successive|multiple|a series of|the|an?|another) )?(?:(?:open|narrow|wide|first|second|stone|wooden) )?(?:opening|doorway|window|arch(?:way)?|gap)s?\b/i],
+  ["dolly out blast", /\bblast pushback\b|\b(?:recoil\w*|(?:blast\w*|knock\w*|jolt\w*) (?:the camera )?(?:back|away))\b/i],
+  ["dolly in past foreground", /\bpush(?:es|ing)?(?: in)? past\b|\b(?:doll(?:y|ies|ying)|glid\w*|mov\w*) (?:in |forward )?past\b/i],
+  ["zoom in crash", /\b(?:crash|snap|whip)[- ]zoom\w*\b|\bzoom\w* in (?:sharply|rapidly|abruptly|in a snap)\b/i],
+  ["whip pan", /\b(?:whip|swish)[- ]pan\w*\b/i],
+  ["arc shot", /\b(?:arc(?:s|ing)?|orbit\w*|circl(?:e|es|ing))\b/i],
+  ["truck parallel to the subject", /\b(?:truck\w*|track\w*|follow\w*|glid\w*|mov(?:e|es|ing)|travels?|slides?)\b[^.!?;]{0,65}?\b(?:sideways|alongside|parallel|laterally|abreast|beside)\b|\b(?:track\w*|truck\w*|slides?|moves?) (?:to the )?(?:left|right)\b/i],
+  ["tracking backward in front of the subject", /\breverse[- ]tracking\b|\b(?:track\w* (?:backward\w*|back)|retreat\w* (?:ahead|in front)|back\w* (?:ahead|in front))\b/i],
+  ["tracking from behind", /\brear[- ]tracking\b|\b(?:follow\w*|track\w*|trail\w*)\b[^.!?;]{0,55}?\bbehind\b|\btrails? (?:her|him|them|the)\b/i],
+  ["zoom in", /\bzoom(?:s|ing)? (?:slowly )?in\b|\bnarrow\w* the (?:field of view|focal angle)\b/i],
+  ["zoom out", /\bzoom(?:s|ing)? out\b|\bwiden\w* the (?:field of view|focal angle)\b/i],
+  ["dolly in", /\b(?:doll(?:y|ies|ying)|push(?:es|ing)?) in\b|\b(?:mov(?:e|es|ing)|glid\w*|track\w*|travel\w*) (?:closer|forward\w*|toward\w*)\b|\bapproach(?:es|ing)?\b/i],
+  ["dolly out", /\b(?:doll(?:y|ies|ying)|pull(?:s|ing)?) (?:back|out|away)\b|\b(?:mov(?:e|es|ing)|glid\w*|travel\w*) (?:back\w*|away)\b|\bretreat(?:s|ing)?\b/i],
+  ["pan left", /\bpan(?:s|ning)? (?:to the )?left\b/i],
+  ["pan right", /\bpan(?:s|ning)? (?:to the )?right\b/i],
+  ["tilt up", /\btilt(?:s|ing)? up(?:ward[s]?)?\b/i],
+  ["tilt down", /\btilt(?:s|ing)? down(?:ward[s]?)?\b/i],
+  ["crane up", /\bcrane(?:s)? (?:up\w*|above)\b|\b(?:rises?|ascend\w*|climb\w*)\b/i],
+  ["crane down", /\bcrane(?:s)? down\w*\b|\b(?:descend\w*|lowers?)\b/i],
+  ["handheld", /\bhand[- ]?held\b|\boperated sway\b/i],
+  ["tracking", /\b(?:track(?:s|ing)?|truck(?:s|ing)?|follow(?:s|ing)?)\b/i],
+  ["pan", /\bpan(?:s|ning)?\b/i],
+  ["tilt", /\btilt(?:s|ing)?\b/i]
+];
+var moveFamily = (words2) => cameraMoves.find(([, evidence]) => evidence.test(words2))?.[0];
+var cameraNegated = /^(?:camera[: ]+)?(?:never|do(?:es)? not|doesn't|don't|must not)\b/i;
+var moveName = "(?:(?:camera|lens|further|extra|any) )?(?:pan(?:s|ning)?|tilt(?:s|ing)?|zoom(?:s|ing)?|doll(?:y|ies|ying)|push(?:es|ing)?(?:[- ]ins?)?|pull(?:s|ing)?(?:[- ](?:back|out)s?)?|track(?:s|ing)?|truck(?:s|ing)?|cran(?:es?|ing)|orbit(?:s|ing)?|arc(?:s|ing)?|roll(?:s|ing)?|drift(?:s|ing)?|shake|sway|reframing|mov(?:es?|ing|ements?)|motion)(?: (?:camera|shot|movements?|moves?|motion))?";
+var moveSides = "(?: (?:left|right|up|down|in|out)(?: (?:or|and|nor) (?:left|right|up|down|in|out))?)?";
+var deniedMoves = new RegExp("\\b(?:no|zero|without)\\s+" + moveName + "\\b" + moveSides + "(?:(?:\\s*,\\s*(?:(?:and|or|nor)\\s+)?|\\s+(?:and|or|nor)\\s+|\\s*/\\s*)(?:(?:no|zero|without)\\s+)?" + moveName + "(?=\\s*(?:[,/]|$)|\\s+(?:and|or|nor|while|as|at|during|throughout|then)\\b))*", "gi");
+var nextMove = /^(?:(?:it|slowly|steadily|quickly|gently|smoothly|suddenly) )*(?:(?:whip[- ])?pan(?:s|ning)?|tilt(?:s|ing)?|zoom(?:s|ing)?|doll(?:y|ies|ying)|push(?:es|ing)?|pull(?:s|ing)?|track(?:s|ing)?|truck(?:s|ing)?|cran(?:es?|ing)|orbit(?:s|ing)?|arc(?:s|ing)?|follow(?:s|ing)?|glid(?:es?|ing)|mov(?:es?|ing)|ris(?:es?|ing)|descend(?:s|ing)?|retreat(?:s|ing)?|slid(?:es?|ing))\b/i;
+var laterMoves = (s2, after) => s2.split(after).slice(1).map((part) => part.trim()).filter((part) => nextMove.test(part) && moveFamily(part));
+var cameraMoving = (said) => said.flatMap((s2) => cameraNegated.test(s2) ? laterMoves(s2, /\bthen\b/i) : holdsCamera(s2) ? laterMoves(s2, /\b(?:then|before)\b/i) : [s2]);
+var holdsCamera = (s2) => !/\bzoom/i.test(s2.split(/\b(?:then|before)\b/i)[0]) && /^(?:static|locked(?:[- ]off)?|fixed) (?:camera|frame|shot)\b|^(?:lock off|hold (?:the |a )?(?:static |fixed |locked )frame)\b|\bcamera[: ]+(?:(?:is|stays?|remains?) |holds? (?:a |the )?)?(?:\w+ly )?(?:steady|still|static|fixed|locked|put)\b|\bcamera (?:does not|doesn't|never) moves?\b/i.test(s2);
+function cameraPredicates(prose2) {
+  const imperative = /^(?:(?:then|do not|never|slowly|steadily|quickly|gently) )*(?:static frame|locked[- ]off (?:frame|shot)|lock off|hold (?:the |a )?(?:static |fixed |locked )frame|pan|dolly|push in|push past|pull back|crane|tilt|zoom|truck|orbit|arc|circle|track|follow|whip[- ]pan|crash[- ]zoom|glide|move (?:closer|back|forward|alongside|laterally|sideways)|retreat|rise|descend|dive|fly|ride|slide)\b/i;
+  const predicates = [];
+  for (const sentence2 of prose2.replace(/"[^"]*"|“[^”]*”|「[^」]*」/g, " ").split(/[.!?;\n]+/)) {
+    const start = sentence2.replace(deniedMoves, " ").trim().replace(/^(?:,\s*)+/, "").replace(/^\[Shot \d+\]\s*/i, "").replace(/^move the camera (?:straight )?back(?:wards?)?\b(?: along (?:its|the) track)?/i, "Dolly out").replace(/^move the camera (?:straight )?forwards?\b(?: along (?:its|the) track)?/i, "Dolly in");
+    if (/^follow (?:the |these )?(?:subsequent |ordered |visible |following )*(?:states|guides|references|instructions|pictures)\b|^follow the changes? in order\b/i.test(start)) continue;
+    if (/^follow (?:directly )?from the (?:previous|preceding) (?:clause|line|sentence)\b/i.test(start) && !/\bcamera\b/i.test(start)) continue;
+    const subject2 = [...start.matchAll(/\b(?:(?:static|locked(?:[- ]off)?|fixed|handheld|body-mounted|(?<=^(?:(?:use|with) )?(?:an? |the )?)(?:tracking|panning|orbiting)) )?camera\b|\bshot (?=tracking|panning|tilting|following|moving|zooming)/gi)].find((found) => !/\b(?:at|towards?|past|near|behind|to|from|of|for|with|into|fac(?:es?|ing)) (?:the |a )?$/i.test(start.slice(0, found.index)));
+    const camera = subject2 ? start.slice(subject2.index) : "";
+    const bodyMotion = /^(?:(?:her|his|their|the|[\w’'-]+['’]s) )?(?:eyes|gaze|head|shoulders|hands|fingers)\b/i.test(start);
+    const instruction = start.split(/,\s*/).find((part) => imperative.test(part) && !/^\S+ (?:each other|one another)\b/i.test(part) && !(bodyMotion && /^(?:then |slowly |steadily |quickly |gently )*(?:rise|follow|track|descend|slide)\b/i.test(part)));
+    const predicate = imperative.test(start) ? start : camera || instruction;
+    if (predicate && /^camera (?:watches|observes|shows|frames|sees|records|captures)\b/i.test(predicate)) continue;
+    if (predicate) predicates.push(predicate.split(/\s+(?:while|as|so that|and)\s+(?=(?:he|she|they|it|his|her|their|the (?!lens\b|camera\b)|a |an )\b)/i)[0].split(/\s+(?:while|as|so that)\s+(?=\p{Lu})|\s+and\s+(?=\p{Lu}[\p{L}’'-]*\s+(?:tracks|follows|circles|rises|slides|moves|glides|tilts|retreats|approaches|pushes|pulls)\b)/u)[0]);
+  }
+  return predicates;
+}
+function cameraDrift(prompt, movement) {
+  if (!movement.trim()) return null;
+  const prose2 = prompt.replace(/"[^"]*"|“[^”]*”|「[^」]*」/g, " ");
+  const clauses = prose2.split(/[.!?;\n]+/);
+  const said = cameraPredicates(prose2);
+  const dollyZoom = /^dolly[- ]zoom (in|out)$/i.exec(movement.trim());
+  const moving = cameraMoving(said);
+  const families = moving.map(moveFamily).filter((family) => !!family);
+  if (heldMove.test(movement.trim())) return families.length || moving.some((s2) => /\bcamera (?:moves?|travels?|drifts?)\b/i.test(s2)) ? "contradicted" : null;
+  const fixedFrame = /\b(?:preserve|maintain|lock) the (?:opening |original |same )?(?:image )?(?:composition|framing|crop)\b/i;
+  if (clauses.some((s2) => fixedFrame.test(s2) && !/\b(?:at first|initially|until|then|first frame only)\b/i.test(s2))) return "contradicted";
+  if (dollyZoom) {
+    const inward = dollyZoom[1].toLowerCase() === "in";
+    const directions2 = moving.join(" ");
+    const named = /\bdolly[- ]zoom (in|out)\b/i.exec(directions2);
+    if (named) return named[1].toLowerCase() === dollyZoom[1].toLowerCase() ? null : "contradicted";
+    const travel = /\b(?:dolly|dollies|dollying|push(?:es|ing)?|pull(?:s|ing)?|mov(?:e|es|ing)|track(?:s|ing)?) (in|out|forward[s]?|back(?:wards?)?)\b/i.exec(directions2);
+    const lens = /\bzoom(?:s|ing)? (in|out)\b/i.exec(directions2);
+    if (said.some(holdsCamera) || travel && /^(in|forwards?)$/i.test(travel[1]) !== inward || lens && lens[1].toLowerCase() === "out" !== inward) return "contradicted";
+    return travel && lens ? null : "missing";
+  }
+  const canonical = movement.trim().toLowerCase().replace(/-/g, " ");
+  const expected = cameraMoves.find(([name2]) => name2 === canonical)?.[0] || moveFamily(canonical);
+  const genericMatch = (broad, specific) => broad === "tracking" ? /^(?:tracking|truck parallel)/.test(specific || "") : (broad === "pan" || broad === "tilt") && specific?.startsWith(broad + " ");
+  const matches = (actual) => expected === actual || genericMatch(expected, actual);
+  const axisMove = /^(pan|tilt|crane|zoom|dolly) (left|right|up|down|in|out)$/.exec(expected ?? "");
+  if (axisMove && families.includes(axisMove[1] + " " + oppositeSides[axisMove[2]])) return "contradicted";
+  if (expected === "tracking from behind" && moving.some((s2) => /^(?:the )?(?:camera )?follows?\b/i.test(s2) && /\bbehind\b/i.test(s2) && !/\bin front of\b/i.test(s2))) return null;
+  if (expected && families.some(matches)) return null;
+  if (expected && (families.some((family) => !genericMatch(family, expected)) || said.some((s2) => cameraNegated.test(s2) && matches(moveFamily(s2))))) return "contradicted";
+  if (said.some(holdsCamera)) return "contradicted";
+  return !expected && moving.some((s2) => s2.toLowerCase().includes(canonical)) ? null : "missing";
+}
+var routeFillers = new Set("the a an this that his her its their our and or all between both each same one camera subject left right forward backward alongside beside parallel slowly fast steady close low high angle frame final opening end position height level point side screen keeping once until stop stopping visible at eye named then steadily foreground background out of view".split(" "));
+var oppositeSides = {
+  left: "right",
+  right: "left",
+  in: "out",
+  out: "in",
+  east: "west",
+  west: "east",
+  north: "south",
+  south: "north",
+  front: "rear",
+  rear: "front",
+  inner: "outer",
+  outer: "inner",
+  inside: "outside",
+  outside: "inside",
+  up: "down",
+  down: "up",
+  forward: "backward",
+  backward: "forward"
+};
+function bearingWords(value) {
+  const view = object2(value);
+  const a = view.azimuth;
+  if (typeof a !== "number") return "";
+  if (!Number.isFinite(a) || a < 0 || a > 180) throw new Error("shot_azimuth_invalid: use 0 to 180 degrees");
+  const description = text(view.viewDescription);
+  const position = a === 90 ? "broadside to the action axis" : Math.abs(90 - a) + " degrees off broadside toward the " + (a < 90 ? "screen-right" : "screen-left") + " end of the axis";
+  return "Horizontal camera bearing " + a + " degrees, " + position + ". " + (description ? sentence(description) : "Stay on the established side.");
+}
+function rackTiming(card) {
+  const rack = card.shot?.techniques?.find((t2) => t2.id === "camera.rack-focus");
+  const states = card.moments ?? [];
+  const mentions = (state2, phrase) => !!phrase?.trim() && state2?.toLowerCase().includes(phrase.trim().toLowerCase());
+  const cue = states.findIndex((m2) => mentions(m2.visible, rack?.on));
+  const index = states.findIndex((m2, i2) => i2 > cue && i2 > 0 && m2.readWindow && m2.readWindow.start > 0 && mentions(m2.visible, rack?.to));
+  const landing = states[index];
+  const guide = landing && card.visual?.guideFrames?.find((g) => g.momentIds?.includes(landing.id) && !g.triggers?.includes("opening") && g.cameraAnchor !== "start");
+  return { cue, index, landing, guide };
+}
+function shotVisualDirection(shot2, concise = false, previousDepth = false) {
+  const plan = object2(shot2.shot), camera = object2(object2(shot2.visual).camera);
+  const words2 = load4("../../skills/storyboard/references/assemble-bg-prompt.js");
+  const views = load4("../../skills/storyboard/references/shot-view.js");
+  const viewWords = camera.view === void 0 ? "" : views.instructions(camera.view);
+  if (viewWords && nonEnglishOutsideQuotes(viewWords))
+    throw new Error(`video_prompt_language: ${shot2.id || "shot"} view.subject, view.crop and viewerId must be English`);
+  const catalogue = load4("../../skills/storyboard/references/film-techniques.js");
+  const contract2 = load4("../../skills/storyboard/references/structure-contract.js");
+  const frame2 = directions().framing(shot2);
+  const inputs2 = object2(shot2.visual).characterInputs;
+  const detail = views.detailOnly(shot2) || Array.isArray(inputs2) && inputs2.length > 0 && inputs2.every((person) => ["hands_only", "body_only"].includes(text(object2(person).visibility)));
+  const noPerson = detail || views.withoutPeople(shot2);
+  const framingCamera = detail ? { ...camera, view: { ...object2(camera.view), subjectType: "detail" } } : camera;
+  const timedFraming = text(object2(shot2.timeline).framing);
+  if (timedFraming && frame2.size) {
+    const conflicts = views.framingConflicts(frame2.size, { subjectType: object2(framingCamera.view).subjectType }, views.openingFraming(timedFraming), noPerson);
+    if (conflicts.length) throw new Error(`shot_framing_conflict: ${shot2.id || "shot"} timeline.framing conflicts with size ${frame2.size}. Revise its opening crop and keep the remaining composition notes. ${conflicts.join(". ")}`);
+  }
+  const picked = (Array.isArray(plan.techniques) ? plan.techniques : []).map(object2).map((t2) => ({
+    id: text(t2.id),
+    from: text(t2.from),
+    to: text(t2.to),
+    on: text(t2.on),
+    entry: catalogue.byId[text(t2.id)]
+  }));
+  const movement = text(camera.movement), settle = cameraLanding(camera), moveWords = cameraMoveWords(camera);
+  const rack = picked.find((t2) => t2.entry?.fields.focus);
+  if (!previousDepth) {
+    const errors = contract2.shotDepthErrors(shot2);
+    if (errors.length) throw new Error("shot_depth_invalid: " + shot2.id + " " + errors.join(". "));
+  }
+  const guides = shot2.visual?.guideFrames ?? [];
+  const opening = guides.find((g) => g.cameraAnchor === "start" || g.triggers?.includes("opening"))?.imageDirection?.focus;
+  const receiving = rack && !previousDepth ? rackTiming(shot2) : void 0;
+  const landing = (receiving?.guide ?? guides.find((g) => g.cameraAnchor === "end"))?.imageDirection?.focus;
+  const arrival = !previousDepth && rack && landing ? " After the pull, keep " + (Array.isArray(landing) ? landing.join(" and ") + " sharp together" : landing + " sharp") + "." : "";
+  const focusWords = !rack ? "" : sentence((rack.from && rack.to ? `Rack focus from ${rack.from} to ${rack.to}` : rack.entry.label.en) + (rack.on ? ", cued by " + rack.on : "")) + arrival;
+  const size = words2.frameSizeWords(frame2.size, framingCamera, noPerson, frame2.cutRole) || !viewWords && frame2.crop || "", angle = words2.ANGLE_WORDS[frame2.angle];
+  const sizeWords = sentence(size || ""), angleWords = sentence(angle || "");
+  const framing = sentence([concise ? size?.split(",")[0] : size, angle, ...directions().framingTerms(shot2)].filter(Boolean).join(", "));
+  const firstTarget = opening ?? rack?.from;
+  const initial = !previousDepth && firstTarget && (rack || !plan.depth) ? contract2.guideDepth(object2(plan.depth).mode, firstTarget, rack) : plan.depth;
+  const depth = contract2.depthText(initial, previousDepth);
+  const planned = object2(plan.depth);
+  const openingNote = !previousDepth && !rack && depth && plan.depth && opening && JSON.stringify(opening) !== JSON.stringify(planned.planes ?? planned.focus) ? " " + sentence("Opening focus detail: " + (Array.isArray(opening) ? opening.join(" and ") : opening)) : "";
+  const depthWords = sentence(depth && rack ? "Opening focus. " + depth : depth) + openingNote;
+  const other = picked.filter((t2) => t2.entry && ["camera", "framing"].includes(t2.entry.category) && !t2.entry.fields.movement && !t2.entry.fields.focus && !t2.entry.fields.size && !t2.entry.fields.angle && !(viewWords && t2.entry.fields.viewpoint));
+  const accentWords = other.map((t2) => sentence(t2.entry.fields.accent && t2.entry.prompt ? t2.entry.prompt.replace("{cue}", t2.on || t2.entry.fields.cue) : t2.entry.instruction));
+  const openingView = [
+    bearingWords(plan.coverage),
+    viewWords || (text(camera.framing) ? sentence(concise ? text(camera.framing) : `Opening composition: ${text(camera.framing)}`) : ""),
+    directions().opticsWords(camera),
+    text(object2(plan.space).layout),
+    text(object2(plan.space).facing),
+    contract2.compositionText(plan.composition),
+    contract2.eyelineText(plan.eyeline),
+    !viewWords && camera.rear && !other.some((t2) => t2.entry.fields.viewpoint === "rear") ? "View the subject from behind." : "",
+    !viewWords && camera.pov && !other.some((t2) => t2.entry.fields.viewpoint === "pov") ? sentence(`Point of view: ${text(camera.pov) || "the named character"}`) : ""
+  ].filter(Boolean);
+  return { viewWords, picked, movement, settle, moveWords, rack, focusWords, sizeWords, angleWords, framing, depthWords, other, accentWords, openingView };
+}
+var directions = () => load4("../../skills/storyboard/references/scene-direction.js");
+function resolvedDirection(scene, cards) {
+  return directions().resolve(scene, cards);
+}
+function attributeWords(key, row2, camera = {}) {
+  if (key === "soundPerspective") return row2.value === "near" ? "Sound perspective: close to the subject." : "Sound perspective: hear the whole room.";
+  if (key === "camera" && row2.route) return cameraMoveWords({ ...row2.route, movement: row2.value, wording: row2.wording }) + " " + sentence("Final composition: " + cameraLanding(row2.route));
+  if (key === "cameraPolicy") return sentence(row2.value);
+  if (key === "camera") return row2.id || row2.source === "shot" ? cameraMoveWords({ ...row2.source === "shot" ? camera : {}, speed: row2.speed, movement: row2.source === "shot" ? row2.value : directions().movement(row2.id) }) : row2.value;
+  return nonEnglishOutsideQuotes(row2.value) ? "" : sentence(directions().labels[key][1] + ": " + row2.value);
+}
+function sceneShotNotes(card, concise = false, productionOnly = false, untimed = false) {
+  const english = (s2) => s2 && !nonEnglishOutsideQuotes(s2) ? s2 : "";
+  const notes = directions().notes(card, (cue) => Boolean(english(cue)), true, concise, true, productionOnly, untimed);
+  const actions2 = notes.actions.map(english).filter(Boolean);
+  const states = card.moments;
+  const blocking = states?.[0]?.visible === notes.blocking ? "" : english(notes.blocking);
+  const end = states?.at(-1)?.visible === notes.end ? "" : english(notes.end);
+  return {
+    action: actions2.join(" ") || notes.fallback.map(english).find(Boolean) || "",
+    sound: english(notes.sound),
+    blocking,
+    end,
+    beats: [...notes.beats, ...notes.motion].map(english).filter(Boolean)
+  };
+}
+function compileVideoPrompt(shot2, source2, names = {}, options = {}) {
+  const plan = object2(shot2.shot), visual = object2(shot2.visual), frames = object2(visual.frames), camera = object2(visual.camera);
+  const msr = frames.mode === "reference";
+  const { viewWords, picked, movement, settle, moveWords, rack, focusWords, sizeWords, angleWords, framing, depthWords, accentWords, openingView } = shotVisualDirection(shot2);
+  const lines = (Array.isArray(shot2.narration) ? shot2.narration : []).map(object2);
+  const mode = options.mode ?? (lines.some((line) => line.delivery === "on_screen" || line.delivery === "off_screen") ? "native" : "voiceover");
+  const design = object2(plan.videoDesign);
+  const motion2 = object2(design.motion);
+  const states = [...new Set((Array.isArray(motion2.beats) ? motion2.beats : []).map((beat2) => text(object2(beat2).state)).filter(Boolean))];
+  const performance2 = planVideoPerformance(shot2, { ...options, mode });
+  const acting = load4("../../skills/_shared/scene-acting.js");
+  const beats = acting.performanceBeats(performance2.performance, mode, !msr && !options.bindDialogueSeparately);
+  const worn = expressionWords(shot2, names);
+  const called = (id5) => names[id5] && !nonEnglishOutsideQuotes(names[id5]) ? names[id5] : id5;
+  const seen = (Array.isArray(visual.bystanders) ? visual.bystanders : []).map(text).filter(Boolean), extras = text(visual.extras);
+  const plain = (value) => text(value).replace(/[.\s]+$/, "").toLowerCase();
+  const actionInBeat = performance2.performance.some((event) => event.kind === "action" && plain(event.videoDirection || event.text) === plain(source2.action));
+  const attributes = options.sceneAttributes ?? resolvedDirection({}, [shot2]).shots[0];
+  const shared4 = Object.entries(attributes).filter(([key]) => !["camera", "soundPerspective", "continuityChange"].includes(key)).map(([key, row2]) => attributeWords(key, row2));
+  const listening = attributes.soundPerspective && attributeWords("soundPerspective", attributes.soundPerspective);
+  const parts = (step2) => [
+    ...shared4,
+    msr ? framing : "Start from the given first frame.",
+    msr ? depthWords : "",
+    moveWords,
+    settle ? sentence(`Closing frame: ${settle}`) : "",
+    focusWords,
+    // A beat accent (speed ramp, impact shake) names the moment it fires on.
+    ...accentWords,
+    ...openingView,
+    actionInBeat ? "" : sentence(source2.action),
+    seen.length ? sentence(`The opening picture also shows ${seen.map(called).join(" and ")}, who ${seen.length > 1 ? "stay" : "stays"} in the frame and never speaks`) : "",
+    extras ? sentence(`Unnamed people in the frame: ${extras}`) : "",
+    ...step2 >= 1 ? [] : ["before", "after", "continuity"].map((key) => text(design[key]) ? sentence(`${key}: ${text(design[key])}`) : ""),
+    ...step2 >= 1 ? [] : states.filter((state2) => ![source2.action, design.before, design.after, design.continuity].includes(state2)).map((state2) => sentence(`Visible state: ${state2}`)),
+    !lines.length && beats.length ? "Perform the planned action without invented speech or voiceover." : "",
+    ...step2 >= 2 ? acting.performanceBeats(performance2.performance, mode, !msr && !options.bindDialogueSeparately, { brief: true }) : beats,
+    // The model's default face is pleasant; the authored state has to be named and held (LTX guide: physical cues, state after the action).
+    worn && step2 < 3 ? sentence(`Expressions, held to the last frame unless the action changes them: ${worn}`) : "",
+    frames.mode === "first_last" ? sentence(`End on the given last frame${source2.end ? ": " + source2.end : ""}`) : source2.end ? sentence(`End on ${source2.end}`) : "",
+    listening,
+    sentence(`Audio: ${source2.sound ? source2.sound + (/\b(music|soundtrack|score|bgm|melody|orchestral|song)\b/i.test(source2.sound) ? "" : ", no music") : "no music"}`),
+    acting.VIDEO_TEXT_POLICY
+  ].filter(Boolean);
+  const limit = options.maxCharacters, dropped = ["design notes and visible states", "optional acting fields of the beats", "expressions"];
+  let step = 0, prompt = parts(0).join(" ");
+  while (limit && prompt.length > limit && step < dropped.length) prompt = parts(++step).join(" ");
+  const fitWarnings = !limit || !step ? [] : [prompt.length > limit ? `prompt_over_limit: ${prompt.length} characters after leaving out the ${dropped.slice(0, step).join(", ")}; the adapter takes ${limit}. Shorten the action, end or sound in shot_prompt` : `prompt_fitted: left out the ${dropped.slice(0, step).join(", ")} to fit the adapter's ${limit} characters; the camera, action and lines are whole`];
+  for (const value of [source2.action, source2.end, source2.sound]) if (value) checkVoiceoverDirection(value, lines);
+  if (mode === "voiceover") checkVoiceoverDirection(prompt, lines, true);
+  const foreign = nonEnglishOutsideQuotes(prompt);
+  if (foreign && options.validateLanguage !== false) throw new Error(`video_prompt_language: "${foreign}" sits outside quotation marks; write action and direction in English`);
+  const bindings = [
+    { attribute: "render", value: object2(plan.render).mode, via: "adapter" },
+    { attribute: "size", value: plan.size, via: !sizeWords ? "unmapped" : msr ? "prompt" : "image", instruction: sizeWords },
+    { attribute: "angle", value: plan.angle, via: !angleWords ? "unmapped" : msr ? "prompt" : "image", instruction: angleWords },
+    { attribute: "arrangement", value: plan.arrangement, via: msr ? "prompt" : "image" },
+    { attribute: "cutRole", value: plan.cutRole, via: msr ? "prompt" : "image" },
+    { attribute: "optics", value: directions().opticsWords(camera) || void 0, via: "prompt" },
+    { attribute: "soundPerspective", value: attributes.soundPerspective?.value, via: "prompt", instruction: listening },
+    { attribute: "view", value: camera.view, via: "prompt", instruction: viewWords },
+    { attribute: "move", value: camera, via: movement ? "prompt" : "unmapped", instruction: moveWords },
+    { attribute: "focus", value: rack ? { id: rack.id, from: rack.from, to: rack.to, ...rack.on ? { on: rack.on } : {} } : void 0, via: "prompt", instruction: focusWords },
+    { attribute: "depth", value: plan.depth, via: msr ? "prompt" : "image", instruction: depthWords },
+    { attribute: "framePlan", value: frames.mode, via: "adapter" },
+    ...picked.map((t2) => ({
+      attribute: "technique",
+      value: t2.id,
+      via: !t2.entry ? "unmapped" : t2.entry.category === "character" ? "image" : t2.entry.category === "timing" ? "guidance" : t2.entry.category === "framing" || t2.entry.fields.angle ? msr ? "prompt" : "image" : "prompt",
+      instruction: t2.entry?.instruction
+    })),
+    { attribute: "transition", value: shot2.transition, via: "assembly" },
+    ...beats.length ? [{ attribute: "performance", value: performance2, via: "prompt", instruction: beats.join("\n") }] : []
+  ];
+  return { prompt, performance: performance2, directionBindings: bindings.filter((b) => b.value !== void 0), warnings: [
+    ...performance2.warnings,
+    ...fitWarnings,
+    ...cameraDrift([source2.action, source2.end].filter(Boolean).join("\n"), movement) === "contradicted" ? ["camera_move_contradicted: shot_prompt action or end conflicts with the camera direction. Reconcile the action cue and landing with visual.camera."] : [],
+    // An unchosen move leaves the camera to the model; on mochi_bo 29 of 33 shots of one episode went out so.
+    ...movement || options.cameraUnset ? [] : ["camera_move_unset: no camera move is chosen, so the video model decides the camera \u2014 set shot_icons move (camera.static for a deliberate hold)"],
+    ...movement && cameraMoveUnknown(movement) ? [cameraMoveUnknownWarning(movement)] : [],
+    ...bindings.filter((b) => b.value !== void 0 && b.via === "unmapped" && b.attribute !== "move").map((b) => `No prompt mapping for ${b.attribute}: ${JSON.stringify(b.value)}`),
+    ...rack && !(rack.from && rack.to) ? ["the rack focus names no subjects \u2014 give focus.from and focus.to in shot_icons"] : []
+  ] };
+}
+
+// src/msr-opening.ts
+import { createRequire as createRequire7 } from "node:module";
+var QUOTED_WORDS = '. Words the picture shows or a character says keep their own language inside quotation marks, e.g. a note reading "\u2026"';
+var openingPositionsSchema = external_exports.array(external_exports.object({
+  character: external_exports.string().trim().min(1).describe("Cast ID, or an English character name for a standalone render."),
+  images: external_exports.array(external_exports.number().int().positive()).describe("1-based subject image numbers for this person, including clothing panels. Use [] for a bystander without a reference."),
+  position: external_exports.string().trim().min(1).refine((value) => !nonEnglishOutsideQuotes(value), "Describe the opening position in English" + QUOTED_WORDS).describe("Where the viewer sees this person at the start: side, depth, posture or orientation, and a visible landmark. Describe an off-screen start explicitly.")
+}).strict(), { required_error: "openingPositions required: inspect the opening image and describe each character and its reference images" }).describe("Required with MSR references. Identify every character in the opening scene, including silent listeners. Use [] only for a character-free scene.");
+var sceneText = external_exports.string().trim().min(1).refine((value) => !nonEnglishOutsideQuotes(value), "Write scene direction in English" + QUOTED_WORDS);
+var load5 = createRequire7(import.meta.url);
+var movingTechniqueOr = (whereAHoldGoes) => sceneText.refine((id5) => {
+  const move = load5("../../skills/storyboard/references/scene-direction.js").movement(id5);
+  return !!move && move !== "static";
+}, "Choose a moving camera technique. " + whereAHoldGoes);
+var movingTechnique = movingTechniqueOr("A beat that holds goes in cameraHolds or follows cameraRest.");
+var MICRO_TECHNIQUES = ["camera.dolly-in", "camera.dolly-out", "camera.side-tracking", "camera.handheld"];
+var cameraMoveShape = {
+  technique: movingTechnique,
+  cue: sceneText,
+  target: sceneText,
+  path: sceneText.optional().describe("Route of a full move. A micro move has none."),
+  end: sceneText.optional().describe("Landing composition. Required on a full move; on a micro move it replaces the landing derived from scale."),
+  speed: external_exports.enum(["slow", "steady", "fast"]).optional(),
+  amplitude: external_exports.enum(["full", "micro"]).optional().describe("full (default) is a move the viewer notices and needs cue, target, path and end with drawn start and end guides. micro is a barely noticed push, pull, sideways truck or handheld breath with cue and target; it draws nothing more."),
+  scale: external_exports.number().min(0.9).max(1.1).optional().describe("Subject size at the landing against the opening on a micro dolly: 1.06 pushes in 6%, 0.94 pulls back 6%. A push-in takes 1.01 to 1.10, a pull-back 0.90 to 0.99.")
+};
+function checkCameraMove(row2, ctx) {
+  const issue = (path14, message) => ctx.addIssue({ code: external_exports.ZodIssueCode.custom, path: [path14], message });
+  if (row2.amplitude !== "micro") {
+    if (row2.path === void 0) issue("path", "Required");
+    if (row2.end === void 0) issue("end", "Required");
+    if (row2.scale !== void 0) issue("scale", 'scale belongs to a micro dolly; set amplitude "micro"');
+    return;
+  }
+  if (!MICRO_TECHNIQUES.includes(row2.technique)) issue("technique", "A micro move is " + MICRO_TECHNIQUES.join(", "));
+  if (row2.path !== void 0) issue("path", "A micro move has no route; remove path");
+  if (row2.speed !== void 0 && row2.speed !== "slow") issue("speed", "A micro move is slow");
+  const dolly = row2.technique === "camera.dolly-in" ? 1 : row2.technique === "camera.dolly-out" ? -1 : 0;
+  if (!dolly && row2.scale !== void 0) issue("scale", "scale applies to camera.dolly-in and camera.dolly-out");
+  if (dolly && row2.scale === void 0) issue("scale", "A micro dolly needs scale between 0.90 and 1.10");
+  if (dolly > 0 && row2.scale !== void 0 && row2.scale < 1.01) issue("scale", "A push-in grows the subject: use a scale from 1.01 to 1.10");
+  if (dolly < 0 && row2.scale !== void 0 && row2.scale > 0.99) issue("scale", "A pull-back shrinks the subject: use a scale from 0.90 to 0.99");
+}
+var cameraMoveSchema = external_exports.object({
+  pictureBeat: external_exports.string().trim().min(1).describe("Key of the scene picture beat containing this uninterrupted move"),
+  ...cameraMoveShape
+}).strict().superRefine(checkCameraMove);
+var whyOnBoard = sceneText.optional().describe("One English sentence: why. Kept on the board and not sent to the video model.");
+var shotMoveSchema = external_exports.object({ ...cameraMoveShape, technique: movingTechniqueOr("A held frame is camera.static with its reason."), reason: whyOnBoard }).strict().superRefine(checkCameraMove);
+var shotHoldSchema = external_exports.object({
+  technique: external_exports.literal("camera.static"),
+  reason: sceneText.describe("One English sentence: why the audience stays in this held frame. Kept on the board and not sent to the video model.")
+}).strict();
+var shotCameraWorkInputSchema = external_exports.union([shotHoldSchema, shotMoveSchema]);
+var shotCameraWorkSchema = external_exports.unknown().transform((value, ctx) => {
+  const held = value?.technique === "camera.static";
+  const parsed = (held ? shotHoldSchema : shotMoveSchema).safeParse(value);
+  if (parsed.success) return parsed.data;
+  for (const found of parsed.error.issues) ctx.addIssue(found);
+  return external_exports.NEVER;
+});
+var sceneDefaultsSchema = external_exports.object({
+  cameraMoves: external_exports.array(cameraMoveSchema).refine(
+    (rows) => new Set(rows.map((row2) => row2.pictureBeat)).size === rows.length,
+    "Give each moving setup one camera route"
+  ).optional().describe("Scene-owned camera moves in viewing order. Use [] when no beat moves. A full move needs guideFrames marked cameraAnchor start, optional via, and end on its shot. A beat listed nowhere follows cameraRest."),
+  cameraHolds: external_exports.array(external_exports.object({
+    pictureBeat: external_exports.string().trim().min(1).describe("Key of the picture beat that holds"),
+    reason: sceneText.describe("One English sentence: why the audience stays in this held frame. It is kept on the board and is not sent to the video model.")
+  }).strict()).refine(
+    (rows) => new Set(rows.map((row2) => row2.pictureBeat)).size === rows.length,
+    "Give each held beat one reason"
+  ).optional().describe("Beats that hold for a stated reason: a spoken line, words to read on screen, a composition that repeats. Needs sceneCameraVersion 2."),
+  cameraRest: external_exports.enum(["locked", "unset"]).optional().describe("What a beat in neither list gets. locked (default) sends the static-frame sentence; unset sends no camera sentence and leaves the camera to the video model. Needs sceneCameraVersion 2."),
+  camera: sceneText.refine((id5) => !!load5("../../skills/storyboard/references/scene-direction.js").movement(id5), "Choose a movement ID from the camera catalogue").optional(),
+  cameraPolicy: sceneText.optional(),
+  depthPolicy: sceneText.optional(),
+  lensPolicy: sceneText.optional(),
+  soundPerspective: external_exports.enum(["near", "full"]).optional(),
+  axis: sceneText.optional(),
+  continuity: sceneText.optional().describe("Shared geography, wardrobe and props of the scene. A gateway H3 call for one unpaired shot is not sent it or axis: state what that shot needs in shot_prompt."),
+  lighting: sceneText.optional().describe("The one usual light of this scene. A shot that opens in another light takes shot_icons.light; a change inside a shot goes in that moment."),
+  attention: sceneText.optional()
+}).strict().describe("Scene rules for camera, lenses, depth, lighting, geography and narrative disclosure. Write cameraMoves, cameraHolds and cameraRest for generated setups, axis for the initial screen side and soundPerspective for the default listening perspective. Older boards can have an inherited camera ID. Local focus, framing and state changes coexist with scene rules.");
+var frame = external_exports.number().int().nonnegative();
+var transitionCueSchema = sceneText.describe("Visible action or sound cue for the video model to enter this shot within the same take. Omit on scene and part openings.");
+var shotTimelineSchema = external_exports.object({
+  startFrame: frame,
+  endFrame: frame.describe("Exclusive end, in zero-based scene frames."),
+  transition: external_exports.enum(["open", "hard_cut", "dissolve", "fade", "whip_pan", "foreground_wipe"]),
+  transitionCue: sceneText.optional().describe("For a whip pan, name the direction and what the camera lands on. For a foreground wipe, name what fills the frame and what it reveals. Required for both transitions."),
+  framing: sceneText,
+  action: sceneText,
+  openingPositions: openingPositionsSchema.optional().describe("Positions at this shot opening. Image numbers refer to this shot\u2019s subject references."),
+  dialogueCues: external_exports.array(external_exports.object({
+    lineId: external_exports.string().trim().min(1),
+    frame
+  }).strict()).optional().describe("Exact speech onsets in scene frames for authored narration lines. Omit for model-paced speech."),
+  images: external_exports.array(external_exports.object({
+    path: external_exports.string().trim().min(1),
+    frame,
+    role: external_exports.enum(["start", "keyframe", "end", "face", "outfit"]),
+    character: external_exports.string().trim().min(1).optional(),
+    cue: sceneText.optional(),
+    strength: external_exports.number().min(0).max(1).optional()
+  }).strict()).optional()
+}).strict().superRefine((shot2, ctx) => {
+  const issue = (message) => ctx.addIssue({ code: "custom", message });
+  if (shot2.startFrame >= shot2.endFrame) issue("Shot needs a positive frame interval");
+  if (["whip_pan", "foreground_wipe"].includes(shot2.transition) && !shot2.transitionCue)
+    issue("Write a transitionCue for " + shot2.transition);
+  if (shot2.transition === "open" && shot2.transitionCue) issue("An opening shot has no incoming transition");
+  const lines = /* @__PURE__ */ new Set();
+  for (const cue of shot2.dialogueCues ?? []) {
+    if (cue.frame < shot2.startFrame || cue.frame >= shot2.endFrame) issue("Dialogue cue outside its shot: " + cue.lineId);
+    if (lines.has(cue.lineId)) issue("Repeated dialogue cue: " + cue.lineId);
+    lines.add(cue.lineId);
+  }
+  for (const image2 of shot2.images ?? []) {
+    if (image2.frame < shot2.startFrame || image2.frame >= shot2.endFrame) issue("Image frame outside its shot: " + image2.path);
+    if (image2.role === "start" && image2.frame !== shot2.startFrame) issue("Start image must anchor the first frame of its shot");
+    if (["face", "outfit"].includes(image2.role) && !image2.character) issue("Identify the owner of a face or outfit reference");
+  }
+});
+var scenePromptDrafts = external_exports.array(external_exports.object({
+  engine: external_exports.string().trim().min(1),
+  model: external_exports.string().trim().min(1).optional(),
+  operation: external_exports.string().trim().min(1),
+  prompt: external_exports.string().min(1).max(32e3).refine((text4) => !!text4.trim(), "Enter a complete scene prompt")
+}).strict()).refine(
+  (drafts) => new Set(drafts.map((d) => JSON.stringify([d.engine, d.model, d.operation]))).size === drafts.length,
+  "Keep one edited scene prompt per engine, model and operation"
+);
+var h3PacingSchema = external_exports.object({
+  seconds: external_exports.number().positive().max(345 / 24),
+  brief: external_exports.string().trim().min(1).optional().describe("English situation and mood when they differ from the scene direction."),
+  endpoints: external_exports.object({
+    openingSpeaker: external_exports.string().min(1).optional(),
+    closingSpeaker: external_exports.string().min(1).optional(),
+    speakerDescriptions: external_exports.record(sceneText).optional().describe("Name the person speaking when the picture is shared, distant or shows the listener."),
+    beats: external_exports.array(external_exports.string().trim().min(1)).min(2).optional().describe("Older per-card notes. The compiler uses referenceContinuity.groups.")
+  }).strict().optional().describe("Use only the opening and final compositions. Identify a distinct speaking person in each and describe each storyboard beat in order.")
+}).strict();
+var referenceContinuitySchema = external_exports.object({
+  opening: sceneText.describe("What the opening picture establishes: identify the subjects and their screen positions or a fixed landmark."),
+  bridge: sceneText.describe("The visible change connecting the two compositions, including travel or gaze direction when it changes."),
+  closing: sceneText.describe("What the audience sees in the closing composition and where the subjects finish."),
+  closingReference: external_exports.string().trim().min(1).optional().describe("For H3, the ID of a video composition reference on the final shot of this scene or part. Its picture guides the resulting pose after the action."),
+  groups: external_exports.array(external_exports.object({
+    throughCard: external_exports.number().int().positive().describe("Inclusive one-based position of the last story card in this dramatic beat."),
+    action: sceneText.describe("The story event shared by these cards. Keep replies together while the situation holds.")
+  }).strict()).min(1)
+}).strict().refine(
+  (value) => value.groups.every((group, i2) => !i2 || group.throughCard > value.groups[i2 - 1].throughCard),
+  "Reference continuity groups must end at increasing card numbers."
+);
+var sceneContinuationSchema = external_exports.union([
+  external_exports.object({ sourceVideoPath: external_exports.string().trim().min(1) }).strict(),
+  external_exports.object({ previousVideoId: external_exports.string().trim().min(1) }).strict()
+]).describe("Explicit continuation from a prior clip (local path or verified provider video ID). Strict XOR.");
+var actionGuidesSchema = external_exports.array(external_exports.string().trim().min(1)).min(1).max(9).describe("Ordered production stills for one continuous gateway H3 shot (matching guideFrames[].id, momentIds[0], guide-N or storyboard-relative path, starting with the opening).");
+var sceneVideoDirectionSchema = external_exports.object({
+  actionPace: external_exports.enum(["continuous", "authored"]).optional(),
+  actionKind: external_exports.enum(["directed", "collision", "solo", "sustained", "noncontact", "ensemble", "stillness"]).optional(),
+  actionGuides: actionGuidesSchema.optional(),
+  stagedAction: external_exports.boolean().optional().describe("Set true for a fight, chase, sports play or other staged contact, and plan each exchange in pictureBeats as start, change and reaction with action {exchange, phase}. Version 2 keeps the phases on one shot with distinct required moment pictures when the camera continues within 14 seconds. Legacy boards give each phase its own shot and picture. Every new scene requires a decision. Set false when no contact is staged."),
+  referenceContinuity: referenceContinuitySchema.optional().describe("For scene-based gateway H3 requests, plan the endpoint compositions, visible bridge and story beats before shot images. Shot video keeps these on each shot."),
+  durationSeconds: external_exports.number().finite().positive().optional().describe("Total generation time for this scene or part, across its ordered shots."),
+  h3Pacing: h3PacingSchema.optional().describe("Set seconds once for the H3 scene or part. Attach shot pictures and describe actions in order. H3 chooses when to change views."),
+  sourceVideoPath: external_exports.string().trim().min(1).optional().describe("Explicit source MP4 to edit on gateway H3, HappyWan or Higgsfield Muse Video 2. A motion guide alone keeps the selected scene operation."),
+  continuation: sceneContinuationSchema.optional(),
+  motionReferencePaths: external_exports.array(external_exports.string().trim().min(1)).min(1).max(10).optional().describe("Local clips for camera movement and timing on a compatible reference route (up to 3 on FastH3/Seedance, 5 on Muse/Kling, 9 on Wan edit/extend, 10 on Wan reference). Paths are relative to the storyboard. An embedded soundtrack can consume a FastH3 audio slot."),
+  prompt: external_exports.string().min(1).max(32e3).refine((text4) => !!text4.trim(), "Enter the complete scene prompt").optional().describe("One production prompt covering every shot in this scene, in storyboard order."),
+  promptDrafts: scenePromptDrafts.optional().describe("Archived drafts on older boards. The video request is compiled from current attributes."),
+  openingPositions: openingPositionsSchema,
+  dialogueVoice: external_exports.literal("model_generated").optional().describe("Allow a synthesized speaking voice for this scene on Gemini Omni, Veo or Seedance first-frame video. Omit when the performance requires the selected voice sample."),
+  fps: external_exports.number().int().positive().optional().describe("Frames per second on the scene timeline; defaults to 24."),
+  keyframes: external_exports.array(external_exports.object({
+    frame: frame.positive(),
+    path: external_exports.string().trim().min(1),
+    strength: external_exports.number().gt(0).max(1).optional()
+  }).strict()).min(1).optional().describe("Images of specific action states at interior scene frames, numbered from zero. Use the scene endpoints for the first and last frames. Each image conditions the same scene request on a compatible adapter."),
+  oneTake: external_exports.boolean().optional().describe("True only for an explicitly requested uninterrupted shot."),
+  audio: external_exports.object({
+    mode: external_exports.enum(["conditioning", "mix"]).optional().describe("Condition generation by default, or mix this track once with native shot sound."),
+    path: external_exports.string().trim().min(1).describe("Scene-length track from frame zero, including any lead-in silence."),
+    cues: external_exports.array(external_exports.object({ frame, action: sceneText }).strict()).optional()
+  }).strict().optional(),
+  emotion: sceneText.describe("The emotional change, naming each participant. For a factual scene give its visible subject and purpose."),
+  action: sceneText.optional().describe("Only story-essential movement, tied to the same visible landmark as the opening position."),
+  sound: sceneText.optional().describe("Room tone or sound from an essential action."),
+  camera: sceneText.optional().describe("Scene camera rule on older boards. Use directionDefaults.cameraPolicy for new work.")
+}).strict();
+var shotVideoDirectionSchema = sceneVideoDirectionSchema.pick({ prompt: true, emotion: true, sound: true, sourceVideoPath: true, motionReferencePaths: true, continuation: true, actionGuides: true }).partial().strict();
+function openingPrompt(prompt, positions = [], imageLabel = (index) => "Image " + index) {
+  if (!positions.length) return prompt;
+  const header = positions.map(({ character, images, position }) => {
+    const refs = images.map(imageLabel).join(", ");
+    return character + (refs ? " (" + refs + ")" : "") + ": " + position;
+  });
+  const prefix = "Opening frame, from the viewer\u2019s perspective:\n" + header.join("\n") + "\n\n";
+  return prompt.startsWith(prefix) ? prompt : prefix + prompt;
+}
+function validateOpening(prompt, positions, references, issue, maxChars = 2e3) {
+  if (!positions) {
+    issue("openingPositions required: match each character to the opening frame and their subject images");
+    return;
+  }
+  const subjects = references.filter((ref) => !ref.background);
+  const mapped = /* @__PURE__ */ new Set();
+  const names = /* @__PURE__ */ new Set();
+  for (const { character, images } of positions) {
+    if (names.has(character)) issue("openingPositions: list each character once");
+    names.add(character);
+    for (const index of images) {
+      if (!subjects[index - 1] || subjects[index - 1].nonCharacter || mapped.has(index))
+        issue("openingPositions: invalid, non-character or repeated subject Image " + index);
+      mapped.add(index);
+    }
+  }
+  subjects.forEach((ref, i2) => {
+    if (!mapped.has(i2 + 1) && (!ref.nonCharacter || ref.audioPath || ref.audioUri))
+      issue("openingPositions: identify the character in Image " + (i2 + 1) + " or mark an object reference nonCharacter:true");
+  });
+  if ([...openingPrompt(prompt, positions)].length > maxChars)
+    issue("The prompt including openingPositions exceeds " + maxChars + " characters; shorten the action or placement descriptions");
+}
+
+// src/shot-composition.ts
+var reference = nodeModule2.createRequire(import.meta.url);
+var id3 = external_exports.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,95}$/);
+var momentIdsSchema = external_exports.array(id3).length(1);
+var frameSize = external_exports.enum(["els", "ls", "ws", "fs", "mfs", "ms", "mcu", "cu", "choker", "ecu"]);
+var pictureWords = external_exports.string().trim().min(1).refine((words2) => !nonEnglishOutsideQuotes(words2), "Use English picture direction.");
+var landingSchema = external_exports.object({
+  subject: pictureWords.describe("The person, detail or space the audience sees at the end."),
+  crop: pictureWords.describe("Final shot size or visible bounds, including context that must stay in frame.")
+}).strict();
+var observedReadsSchema = external_exports.object({
+  mediaSha256: external_exports.string().regex(/^[a-f0-9]{64}$/),
+  windows: external_exports.array(external_exports.object({
+    momentId: id3,
+    start: external_exports.number().finite().nonnegative(),
+    end: external_exports.number().finite().positive(),
+    observedFocus: external_exports.array(external_exports.object({
+      subject: external_exports.string().trim().min(1),
+      sharpness: external_exports.enum(["sharp", "soft", "unverified"])
+    }).strict()).min(1).optional().describe("Inspect each required detail during playback. Use the exact target name from the guide or shot."),
+    observedSize: frameSize.optional().describe("Actual crop in the selected clip during this interval. Report drift from the planned camera size.")
+  }).strict().refine((w) => w.end > w.start, "Use a positive interval on the untrimmed source.")).min(1)
+}).strict().describe("Observed readable intervals in seconds on the selected single-shot file, bound to its SHA-256. Recheck after replacing the take.");
+var playbackNotes = () => reference("../../skills/storyboard/references/observed-reads.js");
+var momentSchema = external_exports.object({
+  id: id3,
+  beatKey: external_exports.string().trim().min(1),
+  atFrame: external_exports.number().int().nonnegative().nullable().optional().describe("Optional Blender preview sample. Omit it for ordered descriptions. Never a model time constraint."),
+  actionCue: external_exports.object({
+    response: external_exports.string().trim().min(1).optional().describe("Visible response while this event unfolds, including who notices the change."),
+    consequence: external_exports.string().trim().min(1).optional().describe("Observable change that persists into the next event or the closing view.")
+  }).strict().optional().describe("For directed action, keep the cause in visible and its response and lasting result here. Omit per-action timestamps; reflect speed in the shot duration."),
+  visible: external_exports.string().trim().min(1).describe("The visible action or physical rebound chain at this beat in English, in the same continuous view (for physical action, write concrete limb, footwork, weapon-rebound and follow-through mechanics connecting straight into the next beat rather than a static frozen pose)."),
+  pictureNeed: external_exports.enum(["opening", "required", "optional", "none"]),
+  cameraSize: frameSize.optional().describe("Planned crop at this moment in the continuous take, especially during travel when a picture only supplies a pose. Must agree with any composition guide, opening or landing."),
+  caption: external_exports.string().trim().min(1).optional().describe("Short local-language description below this reference, in performance order."),
+  requiresRead: external_exports.boolean().optional().describe("Mark a decisive number, reveal or reaction whose readable interval must survive editing. Supply readWindow with it."),
+  readWindow: external_exports.object({
+    start: external_exports.number().finite().nonnegative(),
+    end: external_exports.number().finite().positive()
+  }).strict().refine((w) => w.end > w.start, "End the visible interval after its start.").optional().describe("Seconds in the untrimmed shot during which the audience must see this evidence. Editorial review only. Concurrent evidence may overlap."),
+  referenceUse: external_exports.enum(["composition", "pose"]).optional().describe("Use pose for a body state from another angle. Only a composition can establish framing."),
+  sourceShotId: external_exports.string().regex(/^s\d{4,}$/).optional(),
+  sourceMomentId: id3.optional()
+}).strict();
+var momentsSchema = external_exports.array(momentSchema).min(1);
+var boundaryBeforeSchema = external_exports.object({
+  kind: external_exports.enum(["scene_start", "setup_cut", "time_cut", "editorial_cut", "duration_cut"]),
+  keepCutReason: external_exports.string().trim().min(1).optional().describe("For a short continuous exchange, name evidence a shared view would conceal or a production limit that requires this cut."),
+  reason: external_exports.string().trim().min(1)
+}).strict();
+var nonEmpty = external_exports.string().trim().min(1);
+var sourceSpan = external_exports.object({
+  sentenceId: nonEmpty,
+  source: nonEmpty,
+  text: nonEmpty,
+  start: external_exports.number().int().nonnegative(),
+  end: external_exports.number().int().positive(),
+  speaker: nonEmpty.optional().describe("Original speaker when the source identifies them. Keep this actor on every fragment of the line.")
+}).strict();
+var sourceSpeechSchema = sourceSpan.refine((span) => span.end <= span.source.length && span.source.slice(span.start, span.end) === span.text, "Use UTF-16 offsets into the exact source sentence");
+function spansOf(source2, text4) {
+  const whole = (i2) => !(/[\ud800-\udbff]/.test(source2[i2 - 1] ?? "") && /[\udc00-\udfff]/.test(source2[i2] ?? ""));
+  const found = [];
+  for (let start = source2.indexOf(text4); start >= 0; start = source2.indexOf(text4, start + 1))
+    if (whole(start) && whole(start + text4.length)) found.push({ start, end: start + text4.length });
+  return found;
+}
+var authoredSourceSpeechSchema = sourceSpan.partial({ start: true, end: true }).transform((span, ctx) => {
+  const places = spansOf(span.source, span.text), { start, end } = span;
+  if (start === void 0 && end === void 0 && places.length === 1) return { ...span, ...places[0] };
+  if (start !== void 0 && end !== void 0 && places.some((place) => place.start === start && place.end === end)) return { ...span, start, end };
+  const listed = places.slice(0, 8).map((place) => place.start + " to " + place.end).join(", ") + (places.length > 8 ? " and " + (places.length - 8) + " more" : "");
+  ctx.addIssue({ code: "custom", fatal: true, message: !places.length ? "text does not stand in source word for word. Copy it from source." : start === void 0 !== (end === void 0) ? "Give both start and end, or leave both out. text stands at " + listed + "." : start === void 0 ? "text stands in source more than once. Give start and end as UTF-16 offsets: " + listed + "." : "Use UTF-16 offsets into the exact source sentence. text stands at " + listed + "." });
+  return external_exports.NEVER;
+}).describe("The spoken words this picture carries. source is the whole line, text the part spoken here. Leave start and end out when text stands in source once. Otherwise give both as UTF-16 offsets.");
+function checkSourceCoverage(beats, ctx) {
+  const positions = /* @__PURE__ */ new Map();
+  for (const [i2, beat2] of beats.entries()) {
+    const span = beat2.sourceSpeech;
+    if (!span) continue;
+    const prior = positions.get(span.sentenceId);
+    if (prior && (prior.source !== span.source || prior.speaker !== span.speaker) || span.start < (prior?.end ?? 0) || span.source.slice(prior?.end ?? 0, span.start).trim()) {
+      ctx.addIssue({ code: "custom", path: [i2, "sourceSpeech"], message: "Keep the spans of each locked line complete, in order and from the same source." });
+    }
+    positions.set(span.sentenceId, { source: span.source, end: span.end, speaker: span.speaker });
+  }
+  for (const [id5, last] of positions) if (last.source.slice(last.end).trim())
+    ctx.addIssue({ code: "custom", message: "Missing final words of locked sentence " + id5 });
+}
+var storedSources = external_exports.array(external_exports.object({ sourceSpeech: sourceSpeechSchema.optional() })).superRefine(checkSourceCoverage);
+
+// src/shot-image-direction.ts
+import { createRequire as createRequire9 } from "node:module";
+var load6 = createRequire9(import.meta.url);
+var visible = external_exports.string().trim().min(1).refine((s2) => !nonEnglishOutsideQuotes(s2), "Write visible cues in English.");
+var imageDirectionSchema = external_exports.object({
+  evidence: visible.optional().describe("The detail the viewer should notice now, in English. Leave later discoveries out."),
+  focus: external_exports.union([visible, external_exports.array(visible).min(2).max(3)]).optional().describe("One sharp subject or two to three planes in order from near to far at this instant."),
+  expression: external_exports.record(external_exports.string().min(1), visible.nullable()).optional().describe("Visible cues by actor ID at this instant. Use hold to continue the last cue or null to clear it.")
+}).strict();
+
+// src/shot-image-basis.ts
+import { createRequire as createRequire10 } from "node:module";
+var load7 = createRequire10(import.meta.url);
+
+// src/background-action.ts
+var otherDirections = [
+  // Speech, including unquoted lines. Allow silent responses such as "nods in reply".
+  /\b(?:say|speak|talk|whisper|shout|sing|yell|chant|murmur|utter|ask|exclaim|call|tell|scream|holler|mutter|convers|recit|announc|narrat|address|vocaliz|chat|cry|crie|cheer|bellow|hum|swear|blurt|chatter|proclaim|pronounc|declar|squeal|roar|quipp|gossip|confer|argu|debat|echo)(?:s|es|e|d|ed|ing|ting)?\b/i,
+  /\b(?:said|spoke|told|aloud|out loud|in chorus|verbally|spoken|words?|lyrics?|conversation|audible|audibly|dialogue|voices?|voice[- ]?over|speech|monologue|narration|sang|cried)\b/i,
+  // A response must name the gesture. A bare "with" can also introduce a spoken answer.
+  /\b(?:(?:respond|answer)(?:s|ed|ing)?|(?<!in )repl(?:y|ies|ied|ying))\b(?! (?:with|by) (?:\w+ ){0,3}(?:nod|shake|smile|glance|look|gesture|shrug|wave|bow|blink|tilt|turn|dip|point|frown|grin|wink|salute|(?:raised|lowered|lifted) (?:glass|goblet|cup|hand)|raising|lowering|lifting|nodding|shaking|smiling|bowing|turning|glancing|waving|shrugging)\b)/i,
+  // Shot boundaries, camera commands, sound cues and timing.
+  /\b(?:camera|dolly|zoom|pan(?:s|ning)?|shot|scene|cut(?:s|ting)? to|fade(?:s)? (?:out|to)|dissolve|soundtrack|audio|seconds|secs|minutes|one second|a second later|frame \d+|\d+(?:\.\d+)?\s*(?:s|seconds?|frames?))\b/i,
+  // Entrances, departures and additions to the cast.
+  /\b(?:new|additional|extra|more) (?:\w+ ){0,2}(?:guests?|people|extras?|characters?|crowd|waiters?|servants?|diners?|men|women|figures?)\b/i,
+  /\b(?:enter|exit|appear|disappear|arriv|add|introduc|insert|spawn|emerg|materializ|vanish)(?:s|es|e|d|ed|ing)?\b/i,
+  /\b(?:departs?|(?:into|out of) (?:the )?(?:frame|view|picture|hall|room|scene)|(?:from|to) off[- ]?screen|join(?:s|ing)? (?:the|a) (?:guests|crowd|group))\b/i,
+  /\b(?:(?:walk|step|come|run|slip|file|move|drift|stride|stroll|march|burst|pour|stream|sneak|wander)s?|rush(?:es)?) (?:in|out|into|through (?:the )?door(?:way)?)\b(?! (?:step|turn|different|opposite|place|time|sync|unison|position|formation|pairs|line)\b)/i
+];
+var stillness = [
+  /\b(?:motionless|frozen|immobile|unmoving|stationary|static|stillness|freezes?|standstill|petrified)\b/i,
+  /\b(?:(?:stay|remain|stand|hold|keep|sit)s?|is|are) (?:perfectly |completely |absolutely |very )?(?:still|fixed|rigid)\b/i,
+  /\b(?:(?:not|never|don['’]t|doesn['’]t|won['’]t) (?:move|budge|stir)|(?:no one|nobody|nothing) moves|no (?:motion|movement)|without moving|not moving)\b/i,
+  /\bholds? (?:the|their|his|her) (?:poses?|positions?|breath)\b/i
+];
+var intentionalPause = /\b(?:pause|wait|halt|stop)s?\b|\b(?:stunned|suspended|unchanged|at attention|mid-gesture)\b/i;
+var normalized = (text4) => text4.normalize("NFKC").replace(/\s+/g, " ");
+function silentDirection(text4) {
+  const words2 = normalized(text4);
+  return /[a-z]/i.test(words2) && !/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(text4) && !/[{}\[\]<>:"“”]/.test(words2) && !nonEnglishOutsideQuotes(words2) && ![...quotedSegments(words2)].length && !otherDirections.some((pattern) => pattern.test(words2));
+}
+var backgroundAction = external_exports.discriminatedUnion("mode", [
+  external_exports.object({ mode: external_exports.literal("absent") }).strict(),
+  external_exports.object({ mode: external_exports.enum(["motion", "hold"]), cue: external_exports.string().trim().min(1).max(400).refine(
+    silentDirection,
+    "Write one line of English background direction for people already visible. Keep speech, timing, camera, edits and media slots out of the cue."
+  ) }).strict()
+]).superRefine((action2, ctx) => {
+  if (action2.mode === "absent") return;
+  const words2 = normalized(action2.cue);
+  const fixed = stillness.some((pattern) => pattern.test(words2));
+  if (action2.mode === "motion" && fixed)
+    ctx.addIssue({ code: "custom", path: ["cue"], message: "Describe a visible change for motion. Use hold for deliberate stillness." });
+  if (action2.mode === "hold" && !fixed && !intentionalPause.test(words2))
+    ctx.addIssue({ code: "custom", path: ["cue"], message: "Name the people who hold still and the reason for the pause." });
+});
+
+// src/shot-readiness.ts
+import { createRequire as createRequire29 } from "node:module";
+
 // src/image-media.ts
 import { createHash as createHash2 } from "node:crypto";
 import { closeSync as closeSync2, mkdtempSync, openSync as openSync2, readFileSync as readFileSync3, readSync, rmSync as rmSync2 } from "node:fs";
-import { execFileSync } from "node:child_process";
+import { execFileSync as execFileSync2 } from "node:child_process";
 function imageMetadata(bytes) {
   let width = 0, height = 0, mimeType = "";
   if (bytes.length >= 33 && bytes.subarray(0, 8).equals(Buffer.from("89504e470d0a1a0a", "hex")) && bytes.toString("ascii", 12, 16) === "IHDR") {
@@ -51223,14 +51624,43 @@ function readImageMetadata(file2) {
 }
 function verifyImageFile(file2) {
   const metadata = readImageMetadata(file2);
-  execFileSync("ffmpeg", ["-v", "error", "-xerror", "-i", file2, "-frames:v", "1", "-f", "null", "-"], { timeout: 3e4, stdio: "pipe" });
+  execFileSync2("ffmpeg", ["-v", "error", "-xerror", "-i", file2, "-frames:v", "1", "-f", "null", "-"], { timeout: 3e4, stdio: "pipe" });
   return metadata;
 }
 
+// src/scene-camera-review.ts
+import { createRequire as createRequire13 } from "node:module";
+
+// node_modules/zod-to-json-schema/dist/esm/parsers/string.js
+var ALPHA_NUMERIC = new Set("ABCDEFGHIJKLMNOPQRSTUVXYZabcdefghijklmnopqrstuvxyz0123456789");
+
+// src/tool-define.ts
+function shapeOf(node, depth) {
+  if (!node) return "any";
+  if ("const" in node) return JSON.stringify(node.const);
+  if (node.enum) return node.enum.map((value) => JSON.stringify(value)).join(" | ");
+  const members = node.anyOf ?? node.oneOf;
+  if (members) return [...new Set(members.map((member) => shapeOf(member, depth)))].join(" | ");
+  if (Array.isArray(node.items)) return "[" + node.items.map((item2) => shapeOf(item2, depth)).join(", ") + "]";
+  if (node.type === "array") return "[" + shapeOf(node.items, depth) + ", \u2026]";
+  if (node.type === "object") {
+    const fields = Object.entries(node.properties ?? {});
+    if (!fields.length) return "{\u2026}";
+    return "{" + fields.map(([key, field]) => key + (node.required?.includes(key) ? "" : "?") + (depth > 0 ? ": " + shapeOf(field, depth - 1) : "")).join(", ") + "}";
+  }
+  if (node.type === "string" && node.pattern) return "string matching " + node.pattern;
+  return Array.isArray(node.type) ? node.type.join(" | ") : node.type ?? "any";
+}
+var inputShape = (node) => [2, 1, 0].map((depth) => shapeOf(node, depth)).find((text4) => text4.length <= 400) ?? shapeOf(node, 0);
+
+// src/opening-review.ts
+import * as nodeModule3 from "node:module";
+var import_proper_lockfile = __toESM(require_proper_lockfile(), 1);
+
 // src/scenes-vm.ts
 import vm from "node:vm";
-import { createRequire as createRequire10 } from "node:module";
-var loadSceneRuntime = createRequire10(import.meta.url);
+import { createRequire as createRequire11 } from "node:module";
+var loadSceneRuntime = createRequire11(import.meta.url);
 var SCENES_VM_POLICY = Object.freeze({
   timeoutMs: 5e3,
   codeGeneration: Object.freeze({ strings: false, wasm: false })
@@ -51253,7 +51683,7 @@ function describeEvaluationError(error, filename) {
   wrapped.cause = error;
   return wrapped;
 }
-function evaluateWindowScript(source, options = {}) {
+function evaluateWindowScript(source2, options = {}) {
   const timeout = options.timeoutMs ?? SCENES_VM_POLICY.timeoutMs;
   const filename = options.filename ?? "scenes.js";
   const context = vm.createContext(/* @__PURE__ */ Object.create(null), {
@@ -51265,7 +51695,7 @@ function evaluateWindowScript(source, options = {}) {
       context,
       { timeout }
     );
-    vm.runInContext(source, context, { filename, timeout });
+    vm.runInContext(source2, context, { filename, timeout });
     const json = vm.runInContext("JSON.stringify(window)", context, { timeout });
     if (typeof json !== "string") throw new Error("the script did not leave a window object");
     const plain = JSON.parse(json);
@@ -51281,402 +51711,10 @@ function evaluateWindowScript(source, options = {}) {
   }
 }
 
-// src/character-proportion.ts
-var load8 = createRequire11(import.meta.url);
-var FRAMINGS = [
-  "full_body",
-  "three_quarter_body",
-  "upper_body",
-  "medium_close_up",
-  "outfit_preview",
-  "close_up",
-  "detail"
-];
-var BASELINE_FRAMINGS = [
-  "full_body",
-  "three_quarter_body",
-  "upper_body",
-  "medium_close_up",
-  "outfit_preview"
-];
-var VIEWPOINTS = [
-  "front",
-  "three_quarter_front",
-  "profile_left",
-  "profile_right",
-  "rear",
-  "top_down",
-  "worms_eye",
-  "unknown"
-];
-var POSTURES = [
-  "standing_upright",
-  "seated",
-  "crouched",
-  "bent",
-  "reclining",
-  "dynamic",
-  "unknown"
-];
-var OCCLUSIONS = [
-  "none",
-  "head",
-  "crown_or_chin",
-  "shoulders",
-  "torso",
-  "feet_or_legs",
-  "foreground_object",
-  "other_character",
-  "bulky_garment",
-  "hair_covering_shoulders"
-];
-var PERSPECTIVES = ["normal", "foreshortened", "extreme_angle", "wide_distortion"];
-var SHA256_RE = /^[a-f0-9]{64}$/;
-var VERSION_RE = /^v[1-9]\d*$/;
-var SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
-var boxTuple = external_exports.tuple([
-  external_exports.number().finite().min(0),
-  external_exports.number().finite().min(0),
-  external_exports.number().finite().positive(),
-  external_exports.number().finite().positive()
-]);
-var landmarksSchema = external_exports.object({
-  coordinateSpace: external_exports.enum(["normalized", "pixels"]).default("normalized"),
-  headBox: boxTuple.optional().describe("[x, y, width, height] from crown to chin and cranium/face width"),
-  bodyBox: boxTuple.optional().describe("[x, y, width, height] for full standing figure from crown to sole"),
-  shoulderSpan: external_exports.object({
-    leftX: external_exports.number().finite().min(0),
-    rightX: external_exports.number().finite().min(0),
-    y: external_exports.number().finite().min(0)
-  }).strict().refine((s2) => s2.rightX > s2.leftX, "shoulderSpan.rightX must exceed leftX").optional(),
-  torsoBox: boxTuple.optional().describe("[x, y, width, height] from neck/shoulders to waist/hip")
-}).strict();
-var directMetricsSchema = external_exports.object({
-  headHeightToBodyHeight: external_exports.number().finite().gt(0.05).lt(0.8).optional(),
-  headsTall: external_exports.number().finite().min(1.5).max(12).optional(),
-  headWidthToShoulderWidth: external_exports.number().finite().gt(0.1).lt(1.2).optional(),
-  shoulderToHeadWidth: external_exports.number().finite().gt(0.8).lt(8).optional(),
-  headHeightToTorsoHeight: external_exports.number().finite().gt(0.1).lt(1.5).optional()
-}).strict();
-var tolerancesSchema = external_exports.object({
-  headHeightToBodyHeight: external_exports.number().finite().min(0.02).max(0.35).optional(),
-  headWidthToShoulderWidth: external_exports.number().finite().min(0.02).max(0.35).optional(),
-  headHeightToTorsoHeight: external_exports.number().finite().min(0.02).max(0.35).optional(),
-  minConfidence: external_exports.number().finite().min(0.3).max(0.99).optional()
-}).strict();
-var baselineReferenceInputSchema = external_exports.object({
-  id: external_exports.string().regex(SLUG_RE).describe("Unique reference slot id within this version, e.g. full-front, upper-front, outfit-vest"),
-  framing: external_exports.enum(BASELINE_FRAMINGS),
-  viewpoint: external_exports.enum(VIEWPOINTS).default("front"),
-  file: external_exports.string().min(1).describe("Path to the approved reference image (inside the character folder or channel directory; external channel files are copied into proportion-refs/)"),
-  showsFaceAndBody: external_exports.boolean().default(true).describe("Must be true for proportion baseline anchors where both face and body are visible together"),
-  outfit: external_exports.string().trim().min(1).max(200).optional(),
-  landmarks: landmarksSchema.optional(),
-  measurements: directMetricsSchema.optional(),
-  autoProbe: external_exports.boolean().optional().describe("Measure clean uniform-background studio figure automatically with ffmpeg"),
-  confidence: external_exports.number().finite().min(0).max(1).optional()
-}).strict();
-var registerBaselineSchema = external_exports.object({
-  action: external_exports.literal("register_baseline"),
-  identityPath: external_exports.string().min(1).describe("<channel>/assets/characters/<id>/identity.md"),
-  approvedBy: external_exports.string().trim().min(1).max(200),
-  version: external_exports.string().regex(VERSION_RE).optional().describe("Explicit version tag like v1, v2; defaults to next sequential version"),
-  tolerances: tolerancesSchema.optional(),
-  note: external_exports.string().trim().min(1).max(1e3).optional(),
-  references: external_exports.array(baselineReferenceInputSchema).min(1).max(12)
-}).strict();
-var inspectBaselineSchema = external_exports.object({
-  action: external_exports.literal("inspect_baseline"),
-  identityPath: external_exports.string().min(1),
-  framing: external_exports.enum(FRAMINGS).optional(),
-  viewpoint: external_exports.enum(VIEWPOINTS).optional(),
-  outfit: external_exports.string().trim().min(1).optional()
-}).strict();
-var planOutfitPreviewSchema = external_exports.object({
-  action: external_exports.literal("plan_outfit_preview"),
-  identityPath: external_exports.string().min(1),
-  outfitName: external_exports.string().trim().min(1).max(200),
-  outfitDescription: external_exports.string().trim().min(1).max(2e3),
-  framing: external_exports.enum(["full_body", "three_quarter_body", "upper_body"]).default("full_body"),
-  viewpoint: external_exports.enum(["front", "three_quarter_front"]).default("front"),
-  garmentReferences: external_exports.array(external_exports.string().min(1)).max(4).default([]),
-  outputPath: external_exports.string().min(1).optional()
-}).strict();
-var characterObservationSchema = external_exports.object({
-  characterId: external_exports.string().regex(SLUG_RE),
-  framing: external_exports.enum(FRAMINGS),
-  viewpoint: external_exports.enum(VIEWPOINTS).default("front"),
-  posture: external_exports.enum(POSTURES).default("standing_upright"),
-  occlusions: external_exports.array(external_exports.enum(OCCLUSIONS)).default([]),
-  perspective: external_exports.enum(PERSPECTIVES).default("normal"),
-  outfit: external_exports.string().trim().min(1).max(200).optional(),
-  confidence: external_exports.number().finite().min(0).max(1).optional(),
-  landmarks: landmarksSchema.optional(),
-  measurements: directMetricsSchema.optional(),
-  autoProbe: external_exports.boolean().optional().describe("Only for single-subject plain-background studio images")
-}).strict();
-var reviewProportionSchema = external_exports.object({
-  action: external_exports.literal("review"),
-  channelDir: external_exports.string().min(1).describe("Channel directory containing assets/characters/<id>/"),
-  episodeDir: external_exports.string().min(1).optional().describe("Episode directory when reviewing a storyboard shot or episode costume image"),
-  imagePath: external_exports.string().min(1).describe("Path to the generated, outfit-preview, or externally registered (e.g. Google Flow) image"),
-  source: external_exports.enum(["shot_image", "outfit_preview", "google_flow", "external_import"]).default("shot_image"),
-  target: external_exports.object({
-    shotId: external_exports.string().trim().min(1).optional(),
-    frame: external_exports.enum(["start", "end", "guide"]).optional(),
-    guideFrame: external_exports.number().int().positive().optional(),
-    propId: external_exports.string().trim().min(1).optional(),
-    outfitName: external_exports.string().trim().min(1).optional()
-  }).strict().optional(),
-  previousImageSha256: external_exports.string().regex(SHA256_RE).optional().describe("SHA-256 of the prior rejected/failed candidate when re-reviewing after proportion correction"),
-  supersedePriorReview: external_exports.boolean().optional().describe("Explicitly supersede an existing failed/rejected review on the exact same imageSha256 (e.g. after updating the baseline); cannot downgrade a prior failure to not_applicable"),
-  characters: external_exports.array(characterObservationSchema).min(1).max(8)
-}).strict();
-var storedReceiptSchema = external_exports.object({
-  schemaVersion: external_exports.literal(1),
-  reviewId: external_exports.string().regex(SHA256_RE),
-  reviewedAt: external_exports.string().min(1),
-  source: external_exports.enum(["shot_image", "outfit_preview", "google_flow", "external_import"]),
-  imagePath: external_exports.string().min(1),
-  imageSha256: external_exports.string().regex(SHA256_RE),
-  width: external_exports.number().int().positive(),
-  height: external_exports.number().int().positive(),
-  target: external_exports.record(external_exports.unknown()).optional(),
-  characters: external_exports.array(external_exports.object({
-    characterId: external_exports.string().regex(SLUG_RE),
-    status: external_exports.enum(["pass", "fail", "manual_review", "not_applicable"]),
-    baselineVersion: external_exports.string().nullable(),
-    baselineIdentitySha256: external_exports.string().nullable(),
-    baselineFingerprint: external_exports.string().nullable().optional(),
-    referenceId: external_exports.string().nullable(),
-    referenceFile: external_exports.string().nullable(),
-    referenceSha256: external_exports.string().nullable(),
-    framing: external_exports.enum(FRAMINGS),
-    viewpoint: external_exports.enum(VIEWPOINTS),
-    posture: external_exports.enum(POSTURES),
-    occlusions: external_exports.array(external_exports.enum(OCCLUSIONS)),
-    perspective: external_exports.enum(PERSPECTIVES),
-    outfit: external_exports.string().optional(),
-    confidence: external_exports.number().finite().min(0).max(1),
-    method: external_exports.enum(["landmarks", "direct", "silhouette_probe", "none"]),
-    comparisons: external_exports.array(external_exports.record(external_exports.unknown())),
-    skippedMetrics: external_exports.array(external_exports.object({ metric: external_exports.string(), reason: external_exports.string() })),
-    reasons: external_exports.array(external_exports.string()),
-    recommendedCorrection: external_exports.record(external_exports.unknown()).optional()
-  })).min(1),
-  verdict: external_exports.enum(["pass", "fail", "manual_review"]),
-  promotionAllowed: external_exports.boolean(),
-  previousImageSha256: external_exports.string().regex(SHA256_RE).optional(),
-  improvement: external_exports.array(external_exports.record(external_exports.unknown())).optional(),
-  manualResolution: external_exports.object({
-    decision: external_exports.enum(["approve", "reject"]),
-    reviewer: external_exports.string().min(1),
-    rationale: external_exports.string().min(5),
-    reviewedAt: external_exports.string().min(1),
-    imageSha256: external_exports.string().regex(SHA256_RE)
-  }).optional(),
-  history: external_exports.array(external_exports.record(external_exports.unknown())).optional()
-});
-var resolveManualReviewSchema = external_exports.object({
-  action: external_exports.literal("resolve_manual"),
-  channelDir: external_exports.string().min(1),
-  episodeDir: external_exports.string().min(1).optional(),
-  imagePath: external_exports.string().min(1),
-  imageSha256: external_exports.string().regex(SHA256_RE),
-  decision: external_exports.enum(["approve", "reject"]),
-  reviewer: external_exports.string().trim().min(1).max(200),
-  rationale: external_exports.string().trim().min(5).max(2e3)
-}).strict();
-var planCorrectionSchema = external_exports.object({
-  action: external_exports.literal("plan_correction"),
-  channelDir: external_exports.string().min(1),
-  episodeDir: external_exports.string().min(1).optional(),
-  imagePath: external_exports.string().min(1),
-  characterIds: external_exports.array(external_exports.string().regex(SLUG_RE)).min(1).max(4).optional().describe("Optional subset of characters to adjust; defaults to all failed or rejected characters from the saved review"),
-  preserveDetails: external_exports.string().trim().min(1).max(1e3).optional()
-}).strict();
-var checkGateSchema = external_exports.object({
-  action: external_exports.literal("check_gate"),
-  channelDir: external_exports.string().min(1),
-  episodeDir: external_exports.string().min(1).optional(),
-  shotIds: external_exports.array(external_exports.string().trim().min(1)).optional(),
-  imagePath: external_exports.string().min(1).optional(),
-  characterIds: external_exports.array(external_exports.string().regex(SLUG_RE)).optional()
-}).strict();
-var characterProportionSchema = external_exports.discriminatedUnion("action", [
-  registerBaselineSchema,
-  inspectBaselineSchema,
-  planOutfitPreviewSchema,
-  reviewProportionSchema,
-  resolveManualReviewSchema,
-  planCorrectionSchema,
-  checkGateSchema
-]);
-
-// src/h3-scene.ts
-import { createRequire as createRequire19 } from "node:module";
-
-// ../skills/_shared/genai-scene-limits.json
-var genai_scene_limits_default = {
-  maxReferencedCharacters: 2,
-  maxCharacterImages: 2,
-  h3Frames: { min: 124, max: 345, step: 17, offset: 5, fps: 24 }
-};
-
-// src/media-utils.ts
-import * as fs2 from "node:fs";
-import * as path2 from "node:path";
-var ALLOWED_EXTENSIONS = {
-  image: [".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp"],
-  video: [".mp4", ".webm", ".mov", ".avi"],
-  audio: [".wav", ".mp3", ".ogg", ".webm", ".aac", ".flac"],
-  json: [".json"],
-  mesh: [".glb"]
-};
-function validateFilePath(filePath, options) {
-  const resolved = path2.resolve(filePath);
-  if (filePath.includes("..")) {
-    throw new Error(`Path traversal detected: ${filePath}`);
-  }
-  if (options?.allowedExtensions) {
-    const ext = path2.extname(resolved).toLowerCase();
-    if (!options.allowedExtensions.includes(ext)) {
-      throw new Error(
-        `File extension "${ext}" is not allowed. Allowed: ${options.allowedExtensions.join(", ")}`
-      );
-    }
-  }
-}
-function resolveOutputFile(outputDir, filename, kind2) {
-  if (/[/\\]/.test(filename) || filename.includes("..")) {
-    throw new Error(`filename must be a bare file name without path separators: "${filename}"`);
-  }
-  validateFilePath(filename, { allowedExtensions: ALLOWED_EXTENSIONS[kind2] });
-  const dir = path2.resolve(outputDir);
-  fs2.mkdirSync(dir, { recursive: true });
-  return path2.join(dir, filename);
-}
-function bareFilenameSchema(kind2) {
-  const allowed = ALLOWED_EXTENSIONS[kind2];
-  return external_exports.string().min(1).refine((name2) => !/[/\\]/.test(name2) && !name2.includes(".."), {
-    message: "filename must be a bare file name without path separators (use outputPath for the directory)"
-  }).refine((name2) => allowed.includes(path2.extname(name2).toLowerCase()), {
-    message: `filename extension must be one of: ${allowed.join(", ")}`
-  });
-}
-
-// src/genai-scene.ts
-var GENAI_SCENE_MODELS = ["ltx-2.5-22b-distilled", "minimax-h3"];
-var GENAI_SCENE_FRAMES = { min: 25, max: 361, step: 8 };
-var H3_FRAMES = genai_scene_limits_default.h3Frames;
-function genaiSceneFrames(frames, model3, holdToMinDuration = false) {
-  if (model3 === "minimax-h3") {
-    const rounded = H3_FRAMES.step * Math.ceil(Math.max(0, frames - H3_FRAMES.offset) / H3_FRAMES.step) + H3_FRAMES.offset;
-    return holdToMinDuration ? Math.max(H3_FRAMES.min, rounded) : rounded;
-  }
-  return Math.max(GENAI_SCENE_FRAMES.min, GENAI_SCENE_FRAMES.step * Math.ceil((frames - 1) / GENAI_SCENE_FRAMES.step) + 1);
-}
-var LIMITS = { subjects: 4, backgrounds: 1, voices: 2 };
-var H3_SCENE_PICTURES = 9;
-var id3 = external_exports.string().regex(/^[A-Za-z0-9_-]{1,64}$/, "Use 1-64 characters of A-Z, a-z, 0-9, _ and -");
-var role = id3.refine((value) => !["voice", "image"].includes(value), "voice and image name other inputs");
-var file = external_exports.string().min(1);
-var h3InferenceSteps = external_exports.number().int().min(6).max(50).describe("H3 scene drafts use six steps. Source video edits take 8..50 steps and default to 16.");
-var h3ReferenceImageShortEdge = external_exports.number().int().min(256).max(2048).describe("Reference image short edge for an H3 source video edit. A scene draft determines its own reference size.");
-var resolution = external_exports.string().regex(/^[1-9]\d*x[1-9]\d*$/);
-var genaiSceneSchema = external_exports.object({
-  model: external_exports.enum(GENAI_SCENE_MODELS),
-  prompt: external_exports.string().min(1).max(16e3).describe("The whole scene in one prompt. Name inputs with placeholders: {cast.role}, {cast.image} for a cast member with one picture, {cast.voice} and {reference.image}; write {{ and }} for literal braces. The gateway numbers them."),
-  cast: external_exports.array(external_exports.object({
-    id: id3,
-    images: external_exports.array(external_exports.object({ role, imagePath: file }).strict()).min(1).max(genai_scene_limits_default.maxCharacterImages),
-    voicePath: file.optional().describe("Pinned voice sample; it rides on the member's first picture.")
-  }).strict()).max(genai_scene_limits_default.maxReferencedCharacters, "scene_cast_exceeded: the model supports at most two speaking people in the scene").default([]),
-  references: external_exports.array(external_exports.object({ id: id3, role: external_exports.enum(["background", "object"]), imagePath: file }).strict()).max(9).default([]),
-  sourceVideoPath: file.optional(),
-  motionReferencePaths: external_exports.array(file).min(1).max(2).optional(),
-  shots: external_exports.array(external_exports.object({
-    id: id3,
-    frames: external_exports.number().int().positive(),
-    imagePath: file.optional().describe("The picture the shot opens on. The first is the opening frame; a later one guides the model."),
-    strength: external_exports.number().min(0).max(1).optional()
-  }).strict()).min(1).max(8),
-  resolution,
-  fps: external_exports.union([external_exports.literal(24), external_exports.literal(25), external_exports.literal(48), external_exports.literal(50)]).default(24),
-  seed: external_exports.number().int().min(0).max(2147483647).optional(),
-  referenceImageShortEdge: h3ReferenceImageShortEdge.optional(),
-  numInferenceSteps: h3InferenceSteps.optional(),
-  holdToMinDuration: external_exports.boolean().optional().describe("Render an extra final hold when the H3 scene is shorter than the model minimum. The delivered clip has the original storyboard frame count."),
-  generateAudio: external_exports.boolean().default(true).describe("false removes the generated soundtrack from the delivered clip."),
-  reserveUsd: external_exports.number().finite().nonnegative(),
-  outputPath: external_exports.string().optional(),
-  filename: bareFilenameSchema("video").refine((name2) => name2.endsWith(".mp4"), "Use an .mp4 filename").optional()
-}).strict().superRefine((args, ctx) => {
-  const issue = (message) => ctx.addIssue({ code: "custom", message });
-  if ((args.referenceImageShortEdge !== void 0 || args.numInferenceSteps !== void 0 || args.holdToMinDuration) && args.model !== "minimax-h3") issue("H3 reference image and sampling settings require MiniMax H3");
-  const ids = [...args.cast.map((m2) => m2.id), ...args.references.map((r2) => r2.id), ...args.shots.map((s2) => s2.id)];
-  if (new Set(ids).size !== ids.length) issue("Cast, reference and shot IDs share one namespace and must be distinct");
-  for (const member of args.cast) if (new Set(member.images.map((i2) => i2.role)).size !== member.images.length)
-    issue(member.id + ": picture roles must be distinct");
-  const characterImages = args.cast.reduce((n, m2) => n + m2.images.length, 0);
-  if (characterImages > genai_scene_limits_default.maxCharacterImages) issue("scene_character_image_limit: select at most two character pictures across the scene; use one per person for a pair");
-  const subjects = characterImages + args.references.filter((r2) => r2.role === "object").length;
-  const [width, height] = args.resolution.split("x").map(Number);
-  if (args.motionReferencePaths && !args.sourceVideoPath) issue("Motion clips on gateway H3 require an explicit source video edit.");
-  if (args.sourceVideoPath && args.model !== "minimax-h3") issue("The selected GenAI scene model does not support source video edits.");
-  if (args.model === "minimax-h3") {
-    const pictures = characterImages + args.references.length + args.shots.filter((shot2) => shot2.imagePath).length;
-    if (pictures < 1 || pictures > H3_SCENE_PICTURES) issue(`H3 scene mode takes 1..${H3_SCENE_PICTURES} pictures including the opening picture of each shot. Keep the scene intact and reduce optional references.`);
-    if (args.sourceVideoPath) {
-      const clips = [args.sourceVideoPath, ...args.motionReferencePaths ?? []];
-      if (new Set(clips).size !== clips.length) issue("Use distinct source and motion clips.");
-      if (clips.length + pictures + args.cast.filter((member) => member.voicePath).length > 12) issue("H3 edits take at most 12 inputs including the source clip.");
-      if (args.numInferenceSteps !== void 0 && args.numInferenceSteps < 8) issue("H3 edits take 8..50 inference steps.");
-      if ([width, height].some((side2) => side2 < 256 || side2 > 2048 || side2 % 32) || width * height > 1032192)
-        issue("H3 edits need sides in 256..2048 on a 32-pixel grid and at most 1032192 pixels.");
-    }
-    if (args.cast.filter((member) => member.voicePath).length > 2) issue("H3 scene mode takes two voices. This scene exceeds the model voice limit.");
-    if (args.fps !== 24 || width === height)
-      issue("H3 drafts use 24 fps and a landscape or portrait canvas.");
-    const frames = genaiSceneFrames(sceneFrames(args), args.model, args.holdToMinDuration);
-    if (frames < H3_FRAMES.min || frames > H3_FRAMES.max) issue("H3 renders 124..345 frames on its 17k+5 grid. Adjust the scene length, or generate a longer scene in parts (story_scene parts).");
-    if (args.shots.some((shot2) => shot2.strength !== void 0 && shot2.strength !== 1)) issue("H3 shot pictures are untimed references and take no strength.");
-    return;
-  }
-  const roundedWidth = Math.ceil(width / 64) * 64, roundedHeight = Math.ceil(height / 64) * 64;
-  if (Math.min(width, height) < 64 || width % 2 || height % 2 || Math.max(roundedWidth, roundedHeight) > 1920 || roundedWidth * roundedHeight > 2064384)
-    issue("LTX needs even sides of at least 64, fitting 1920 and 2,064,384 pixels after rounding to multiples of 64.");
-  if (subjects < 1 || subjects > LIMITS.subjects) issue(`LTX scene mode takes 1..${LIMITS.subjects} cast pictures and object references`);
-  if (args.references.filter((r2) => r2.role === "background").length > LIMITS.backgrounds) issue("LTX scene mode takes one background");
-  if (args.cast.filter((m2) => m2.voicePath).length > LIMITS.voices) issue(`LTX scene mode takes ${LIMITS.voices} voices`);
-  if (genaiSceneFrames(sceneFrames(args), args.model, args.holdToMinDuration) > GENAI_SCENE_FRAMES.max) issue(`The scene runs past ${GENAI_SCENE_FRAMES.max} frames`);
-}).transform((args) => args.model === "minimax-h3" && !args.sourceVideoPath ? { ...args, resolution: h3DraftResolution(args.resolution), numInferenceSteps: 6, referenceImageShortEdge: void 0 } : args);
-function h3DraftResolution(resolution3) {
-  const [width, height] = resolution3.split("x").map(Number);
-  if (width === height) throw new Error("H3 drafts require a landscape or portrait canvas");
-  return width > height ? "960x544" : "544x960";
-}
-var sceneFrames = (args) => args.shots.reduce((sum, shot2) => sum + shot2.frames, 0);
-var sceneValidationSchema = external_exports.object({
-  resolved: external_exports.object({
-    num_frames: external_exports.number().int(),
-    prompt: external_exports.string(),
-    labels: external_exports.record(external_exports.string()),
-    reference_image_short_edge: external_exports.number().int().optional(),
-    shots: external_exports.array(external_exports.object({ id: external_exports.string(), start_frame: external_exports.number().int() }).passthrough())
-  }).passthrough(),
-  warnings: external_exports.array(external_exports.object({ code: external_exports.string() }).passthrough()).default([])
-});
-
-// src/scene-camera-review.ts
-import { createRequire as createRequire13 } from "node:module";
-
 // src/opening-review.ts
-import * as nodeModule2 from "node:module";
-var import_proper_lockfile = __toESM(require_proper_lockfile(), 1);
-var load9 = nodeModule2.createRequire(import.meta.url);
+var load8 = nodeModule3.createRequire(import.meta.url);
 function hookFactorsContract() {
-  return load9("../../skills/storyboard/references/hook-factors.js");
+  return load8("../../skills/storyboard/references/hook-factors.js");
 }
 var hookFactorIds = (() => {
   try {
@@ -51816,7 +51854,7 @@ var effectFields = {
 };
 
 // src/scene-camera-review.ts
-var load10 = createRequire13(import.meta.url);
+var load9 = createRequire13(import.meta.url);
 var text2 = external_exports.string().trim().min(1);
 var conflictResolution = external_exports.object({
   code: text2.describe("Exact conflict code from packet.unresolvedConflicts on this shot."),
@@ -51836,7 +51874,8 @@ var cameraAssessment = external_exports.object({
   independent: external_exports.literal(true),
   verdict: external_exports.enum(["ready", "needs_changes"]),
   assessments: external_exports.array(assessment).min(1),
-  corrections: text2.optional().describe("How the current scene resolves the previous open review.")
+  corrections: text2.optional().describe("How the current scene resolves the previous open review."),
+  openShotIds: external_exports.array(text2).min(1).optional().describe("For needs_changes on a whole scene of a shot-video board, every shot that has to change. The other shots keep their own approval when their single-shot rows pass the ready checks. Omit it when the finding is about the scene as a whole.")
 }).strict();
 var pictureEvidence = external_exports.record(external_exports.object({ path: text2, sha256: external_exports.string().nullable() }));
 var shotDirectionSnapshotSchema = external_exports.object({
@@ -51861,11 +51900,22 @@ var shotDirectionSnapshotSchema = external_exports.object({
   closingSubject: external_exports.string().optional(),
   cutRole: external_exports.string().optional()
 }).strict();
-var receiptSchema = cameraAssessment.extend({
+var receiptSchema2 = cameraAssessment.extend({
   directionRevision: external_exports.string().optional(),
   pictures: pictureEvidence.optional(),
   shotDirections: external_exports.record(shotDirectionSnapshotSchema).optional(),
+  rejectedShots: external_exports.record(external_exports.string().regex(/^[a-f0-9]{64}$/)).optional(),
   approvedBaseline: external_exports.record(shotDirectionSnapshotSchema).optional(),
+  // Says where a later board differs. An unknown version is ignored, never an approval or a refusal.
+  // Newer fields live here too: an installed build that does not know them still reads the receipt.
+  diagnostics: external_exports.object({
+    version: external_exports.number().int(),
+    shared: external_exports.string(),
+    shots: external_exports.record(external_exports.string()),
+    // Evidence for each shot this reading approved, or rejected by name in openShotIds.
+    scoped: external_exports.record(external_exports.object({ revision: external_exports.string(), pictures: pictureEvidence })).optional(),
+    openShotIds: external_exports.array(external_exports.string()).optional()
+  }).passthrough().optional(),
   version: external_exports.literal(1),
   sceneNo: external_exports.number().int().positive(),
   revision: external_exports.string().regex(/^[a-f0-9]{64}$/),
@@ -51878,15 +51928,589 @@ var observation = external_exports.object({
   observedReads: observedReadsSchema.nullable().describe("Use null to clear the marks for this shot.")
 }).strict();
 
+// src/episode-dispatch.ts
+import { AsyncLocalStorage } from "node:async_hooks";
+var dispatch = new AsyncLocalStorage();
+
+// src/character-proportion.ts
+import { createRequire as createRequire16 } from "node:module";
+
+// src/project.ts
+import * as nodeModule4 from "node:module";
+import { dirname, join as join2, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+var loadFromHere = nodeModule4.createRequire(import.meta.url);
+var helper = resolve(dirname(fileURLToPath(import.meta.url)), "../../skills/_shared/project-settings.js");
+
+// src/video-review.ts
+import { createRequire as createRequire15 } from "node:module";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+import { fileURLToPath as fileURLToPath2 } from "node:url";
+async function refreshUpscaledReview(source2, verification = []) {
+  const helper2 = fileURLToPath2(new URL("../../skills/storyboard/references/scene-delivery.js", import.meta.url));
+  try {
+    const { stdout } = await promisify(execFile)(process.execPath, [helper2, source2, ...verification]);
+    return { boards: JSON.parse(stdout) };
+  } catch (error) {
+    return { warning: "The upscale is saved. Storyboard delivery refresh failed: " + (error instanceof Error ? error.message : String(error)) };
+  }
+}
+var review = () => createRequire15(import.meta.url)("../../skills/storyboard/references/video-production.js");
+function refreshVideoReview(episode) {
+  try {
+    review().write(episode);
+  } catch {
+    process.stderr.write("Video review export needs a refresh; request receipts remain authoritative.\n");
+  }
+}
+
+// src/outfit-frames.ts
+var GARMENT_ASPECTS = ["neckline", "straps_or_sleeves", "layers", "fit", "length", "color_and_fabric"];
+var SILHOUETTE_ASPECTS = ["shoulders", "chest", "waist", "hips", "limbs"];
+var OUTFIT_ASPECTS = [...GARMENT_ASPECTS, ...SILHOUETTE_ASPECTS];
+var MEASUREMENT = /\d\s*(?:cm|mm|kg|lbs?|inch(?:es)?|["″]|cups?\b|센티|인치|킬로|컵)|\b\d{2}[- ]?[A-H]\b/i;
+var visibleWords = external_exports.string().trim().min(3).max(300).refine((words2) => !MEASUREMENT.test(words2), "outfit_measurement_refused: describe what is visible, without body sizes or units");
+var outfitObservationSchema = external_exports.object({
+  aspect: external_exports.enum(OUTFIT_ASPECTS),
+  state: external_exports.enum(["match", "mismatch", "not_visible"]),
+  observed: visibleWords
+}).strict();
+
+// src/character-proportion.ts
+var load10 = createRequire16(import.meta.url);
+var FRAMINGS = [
+  "full_body",
+  "three_quarter_body",
+  "upper_body",
+  "medium_close_up",
+  "outfit_preview",
+  "close_up",
+  "detail"
+];
+var BASELINE_FRAMINGS = [
+  "full_body",
+  "three_quarter_body",
+  "upper_body",
+  "medium_close_up",
+  "outfit_preview"
+];
+var VIEWPOINTS = [
+  "front",
+  "three_quarter_front",
+  "profile_left",
+  "profile_right",
+  "rear",
+  "top_down",
+  "worms_eye",
+  "unknown"
+];
+var POSTURES = [
+  "standing_upright",
+  "seated",
+  "crouched",
+  "bent",
+  "reclining",
+  "dynamic",
+  "unknown"
+];
+var OCCLUSIONS = [
+  "none",
+  "head",
+  "crown_or_chin",
+  "shoulders",
+  "torso",
+  "feet_or_legs",
+  "foreground_object",
+  "other_character",
+  "bulky_garment",
+  "hair_covering_shoulders"
+];
+var PERSPECTIVES = ["normal", "foreshortened", "extreme_angle", "wide_distortion"];
+var SHA256_RE = /^[a-f0-9]{64}$/;
+var VERSION_RE = /^v[1-9]\d*$/;
+var SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+var boxTuple = external_exports.tuple([
+  external_exports.number().finite().min(0),
+  external_exports.number().finite().min(0),
+  external_exports.number().finite().positive(),
+  external_exports.number().finite().positive()
+]);
+var landmarksSchema = external_exports.object({
+  coordinateSpace: external_exports.enum(["normalized", "pixels"]).default("normalized"),
+  headBox: boxTuple.optional().describe("[x, y, width, height] from crown to chin and cranium/face width"),
+  bodyBox: boxTuple.optional().describe("[x, y, width, height] for full standing figure from crown to sole"),
+  shoulderSpan: external_exports.object({
+    leftX: external_exports.number().finite().min(0),
+    rightX: external_exports.number().finite().min(0),
+    y: external_exports.number().finite().min(0)
+  }).strict().refine((s2) => s2.rightX > s2.leftX, "shoulderSpan.rightX must exceed leftX").optional(),
+  torsoBox: boxTuple.optional().describe("[x, y, width, height] from neck/shoulders to waist/hip")
+}).strict();
+var directMetricsSchema = external_exports.object({
+  headHeightToBodyHeight: external_exports.number().finite().gt(0.05).lt(0.8).optional(),
+  headsTall: external_exports.number().finite().min(1.5).max(12).optional(),
+  headWidthToShoulderWidth: external_exports.number().finite().gt(0.1).lt(1.2).optional(),
+  shoulderToHeadWidth: external_exports.number().finite().gt(0.8).lt(8).optional(),
+  headHeightToTorsoHeight: external_exports.number().finite().gt(0.1).lt(1.5).optional()
+}).strict();
+var tolerancesSchema = external_exports.object({
+  headHeightToBodyHeight: external_exports.number().finite().min(0.02).max(0.35).optional(),
+  headWidthToShoulderWidth: external_exports.number().finite().min(0.02).max(0.35).optional(),
+  headHeightToTorsoHeight: external_exports.number().finite().min(0.02).max(0.35).optional(),
+  minConfidence: external_exports.number().finite().min(0.3).max(0.99).optional()
+}).strict();
+var baselineReferenceInputSchema = external_exports.object({
+  id: external_exports.string().regex(SLUG_RE).describe("Unique reference slot id within this version, e.g. full-front, upper-front, outfit-vest"),
+  framing: external_exports.enum(BASELINE_FRAMINGS),
+  viewpoint: external_exports.enum(VIEWPOINTS).default("front"),
+  file: external_exports.string().min(1).describe("Path to the approved reference image (inside the character folder or channel directory; external channel files are copied into proportion-refs/)"),
+  showsFaceAndBody: external_exports.boolean().default(true).describe("Must be true for proportion baseline anchors where both face and body are visible together"),
+  outfit: external_exports.string().trim().min(1).max(200).optional(),
+  landmarks: landmarksSchema.optional(),
+  measurements: directMetricsSchema.optional(),
+  autoProbe: external_exports.boolean().optional().describe("Measure clean uniform-background studio figure automatically with ffmpeg"),
+  confidence: external_exports.number().finite().min(0).max(1).optional()
+}).strict();
+var registerBaselineSchema = external_exports.object({
+  action: external_exports.literal("register_baseline"),
+  identityPath: external_exports.string().min(1).describe("<channel>/assets/characters/<id>/identity.md"),
+  approvedBy: external_exports.string().trim().min(1).max(200),
+  version: external_exports.string().regex(VERSION_RE).optional().describe("Explicit version tag like v1, v2; defaults to next sequential version"),
+  tolerances: tolerancesSchema.optional(),
+  note: external_exports.string().trim().min(1).max(1e3).optional(),
+  references: external_exports.array(baselineReferenceInputSchema).min(1).max(12)
+}).strict();
+var inspectBaselineSchema = external_exports.object({
+  action: external_exports.literal("inspect_baseline"),
+  identityPath: external_exports.string().min(1),
+  framing: external_exports.enum(FRAMINGS).optional(),
+  viewpoint: external_exports.enum(VIEWPOINTS).optional(),
+  outfit: external_exports.string().trim().min(1).optional()
+}).strict();
+var planOutfitPreviewSchema = external_exports.object({
+  action: external_exports.literal("plan_outfit_preview"),
+  identityPath: external_exports.string().min(1),
+  outfitName: external_exports.string().trim().min(1).max(200),
+  outfitDescription: external_exports.string().trim().min(1).max(2e3),
+  framing: external_exports.enum(["full_body", "three_quarter_body", "upper_body"]).default("full_body"),
+  viewpoint: external_exports.enum(["front", "three_quarter_front"]).default("front"),
+  garmentReferences: external_exports.array(external_exports.string().min(1)).max(4).default([]),
+  outputPath: external_exports.string().min(1).optional()
+}).strict();
+var characterObservationSchema = external_exports.object({
+  characterId: external_exports.string().regex(SLUG_RE),
+  framing: external_exports.enum(FRAMINGS),
+  viewpoint: external_exports.enum(VIEWPOINTS).default("front"),
+  posture: external_exports.enum(POSTURES).default("standing_upright"),
+  occlusions: external_exports.array(external_exports.enum(OCCLUSIONS)).default([]),
+  perspective: external_exports.enum(PERSPECTIVES).default("normal"),
+  outfit: external_exports.string().trim().min(1).max(200).optional(),
+  confidence: external_exports.number().finite().min(0).max(1).optional(),
+  landmarks: landmarksSchema.optional(),
+  measurements: directMetricsSchema.optional(),
+  autoProbe: external_exports.boolean().optional().describe("Only for single-subject plain-background studio images"),
+  outfitObservations: external_exports.array(outfitObservationSchema).min(1).max(OUTFIT_ASPECTS.length).optional()
+}).strict();
+var ATTACHMENT_ROLES = ["staging", "identity", "build", "wardrobe", "prop", "place", "style"];
+var attachmentSchema = external_exports.object({
+  file: external_exports.string().min(1),
+  role: external_exports.enum(ATTACHMENT_ROLES),
+  characterId: external_exports.string().regex(SLUG_RE).optional()
+}).strict().refine(
+  (row2) => row2.characterId || !["identity", "build", "wardrobe"].includes(row2.role),
+  "attachment_owner_required: name the character an identity, build or wardrobe picture belongs to"
+);
+var reviewProportionSchema = external_exports.object({
+  action: external_exports.literal("review"),
+  channelDir: external_exports.string().min(1).describe("Channel directory containing assets/characters/<id>/"),
+  episodeDir: external_exports.string().min(1).optional().describe("Episode directory when reviewing a storyboard shot or episode costume image"),
+  imagePath: external_exports.string().min(1).describe("Path to the generated, outfit-preview, or externally registered (e.g. Google Flow) image"),
+  source: external_exports.enum(["shot_image", "outfit_preview", "google_flow", "external_import"]).default("shot_image"),
+  target: external_exports.object({
+    shotId: external_exports.string().trim().min(1).optional(),
+    frame: external_exports.enum(["start", "end", "guide"]).optional(),
+    guideFrame: external_exports.number().int().positive().optional(),
+    propId: external_exports.string().trim().min(1).optional(),
+    outfitName: external_exports.string().trim().min(1).optional()
+  }).strict().optional(),
+  previousImageSha256: external_exports.string().regex(SHA256_RE).optional().describe("SHA-256 of the prior rejected/failed candidate when re-reviewing after proportion correction"),
+  supersedePriorReview: external_exports.boolean().optional().describe("Explicitly supersede an existing failed/rejected review on the exact same imageSha256 (e.g. after updating the baseline); cannot downgrade a prior failure to not_applicable"),
+  attachments: external_exports.array(attachmentSchema).max(20).optional().describe("Pictures seen attached to the actual request, for google_flow and external_import"),
+  characters: external_exports.array(characterObservationSchema).min(1).max(8)
+}).strict();
+var storedReceiptSchema = external_exports.object({
+  schemaVersion: external_exports.literal(1),
+  reviewId: external_exports.string().regex(SHA256_RE),
+  reviewedAt: external_exports.string().min(1),
+  source: external_exports.enum(["shot_image", "outfit_preview", "google_flow", "external_import"]),
+  imagePath: external_exports.string().min(1),
+  imageSha256: external_exports.string().regex(SHA256_RE),
+  width: external_exports.number().int().positive(),
+  height: external_exports.number().int().positive(),
+  target: external_exports.record(external_exports.unknown()).optional(),
+  characters: external_exports.array(external_exports.object({
+    characterId: external_exports.string().regex(SLUG_RE),
+    status: external_exports.enum(["pass", "fail", "manual_review", "not_applicable"]),
+    baselineVersion: external_exports.string().nullable(),
+    baselineIdentitySha256: external_exports.string().nullable(),
+    baselineFingerprint: external_exports.string().nullable().optional(),
+    referenceId: external_exports.string().nullable(),
+    referenceFile: external_exports.string().nullable(),
+    referenceSha256: external_exports.string().nullable(),
+    framing: external_exports.enum(FRAMINGS),
+    viewpoint: external_exports.enum(VIEWPOINTS),
+    posture: external_exports.enum(POSTURES),
+    occlusions: external_exports.array(external_exports.enum(OCCLUSIONS)),
+    perspective: external_exports.enum(PERSPECTIVES),
+    outfit: external_exports.string().optional(),
+    confidence: external_exports.number().finite().min(0).max(1),
+    method: external_exports.enum(["landmarks", "direct", "silhouette_probe", "none"]),
+    comparisons: external_exports.array(external_exports.record(external_exports.unknown())),
+    skippedMetrics: external_exports.array(external_exports.object({ metric: external_exports.string(), reason: external_exports.string() })),
+    reasons: external_exports.array(external_exports.string()),
+    recommendedCorrection: external_exports.record(external_exports.unknown()).optional(),
+    outfitComparison: external_exports.object({
+      frameId: external_exports.string(),
+      frameSha256: external_exports.string().regex(SHA256_RE),
+      frameFile: external_exports.string(),
+      observations: external_exports.array(outfitObservationSchema),
+      mismatches: external_exports.array(external_exports.enum(OUTFIT_ASPECTS)),
+      manual: external_exports.array(external_exports.string())
+    }).strict().optional()
+  })).min(1),
+  attachments: external_exports.array(external_exports.record(external_exports.unknown())).optional(),
+  verdict: external_exports.enum(["pass", "fail", "manual_review"]),
+  promotionAllowed: external_exports.boolean(),
+  previousImageSha256: external_exports.string().regex(SHA256_RE).optional(),
+  improvement: external_exports.array(external_exports.record(external_exports.unknown())).optional(),
+  manualResolution: external_exports.object({
+    decision: external_exports.enum(["approve", "reject"]),
+    reviewer: external_exports.string().min(1),
+    rationale: external_exports.string().min(5),
+    reviewedAt: external_exports.string().min(1),
+    imageSha256: external_exports.string().regex(SHA256_RE)
+  }).optional(),
+  history: external_exports.array(external_exports.record(external_exports.unknown())).optional()
+});
+var resolveManualReviewSchema = external_exports.object({
+  action: external_exports.literal("resolve_manual"),
+  channelDir: external_exports.string().min(1),
+  episodeDir: external_exports.string().min(1).optional(),
+  imagePath: external_exports.string().min(1),
+  imageSha256: external_exports.string().regex(SHA256_RE),
+  decision: external_exports.enum(["approve", "reject"]),
+  reviewer: external_exports.string().trim().min(1).max(200),
+  rationale: external_exports.string().trim().min(5).max(2e3)
+}).strict();
+var planCorrectionSchema = external_exports.object({
+  action: external_exports.literal("plan_correction"),
+  channelDir: external_exports.string().min(1),
+  episodeDir: external_exports.string().min(1).optional(),
+  imagePath: external_exports.string().min(1),
+  characterIds: external_exports.array(external_exports.string().regex(SLUG_RE)).min(1).optional().describe("Optional subset of characters to adjust; defaults to all failed or rejected characters from the saved review"),
+  preserveDetails: external_exports.string().trim().min(1).max(1e3).optional()
+}).strict();
+var checkGateSchema = external_exports.object({
+  action: external_exports.literal("check_gate"),
+  channelDir: external_exports.string().min(1),
+  episodeDir: external_exports.string().min(1).optional(),
+  shotIds: external_exports.array(external_exports.string().trim().min(1)).optional(),
+  imagePath: external_exports.string().min(1).optional(),
+  characterIds: external_exports.array(external_exports.string().regex(SLUG_RE)).optional()
+}).strict();
+var frameId = external_exports.string().min(1).max(200);
+var approveOutfitSchema = external_exports.object({
+  action: external_exports.literal("approve_outfit_frame"),
+  episodeDir: external_exports.string().min(1),
+  shotId: external_exports.string().trim().min(1),
+  characterId: external_exports.string().regex(SLUG_RE),
+  atSeconds: external_exports.number().finite().nonnegative(),
+  viewpoint: external_exports.enum(VIEWPOINTS),
+  framing: external_exports.enum(FRAMINGS),
+  posture: external_exports.enum(POSTURES),
+  shows: external_exports.object(Object.fromEntries(OUTFIT_ASPECTS.map((aspect3) => [aspect3, visibleWords.optional()]))).strict(),
+  frameSha256: external_exports.string().regex(SHA256_RE).optional(),
+  approvedBy: external_exports.string().trim().min(1).max(200).optional(),
+  from: external_exports.string().trim().min(1).optional(),
+  through: external_exports.string().trim().min(1).optional()
+}).strict();
+var outfitFramesSchema = external_exports.object({
+  action: external_exports.literal("outfit_frames"),
+  episodeDir: external_exports.string().min(1),
+  shotId: external_exports.string().trim().min(1),
+  framing: external_exports.enum(FRAMINGS).optional(),
+  viewpoint: external_exports.enum(VIEWPOINTS).optional()
+}).strict();
+var retireOutfitSchema = external_exports.object({
+  action: external_exports.literal("retire_outfit_frame"),
+  episodeDir: external_exports.string().min(1),
+  frameId,
+  rationale: external_exports.string().trim().min(5).max(2e3)
+}).strict();
+var characterProportionSchema = external_exports.discriminatedUnion("action", [
+  registerBaselineSchema,
+  inspectBaselineSchema,
+  planOutfitPreviewSchema,
+  reviewProportionSchema,
+  resolveManualReviewSchema,
+  planCorrectionSchema,
+  checkGateSchema,
+  approveOutfitSchema,
+  outfitFramesSchema,
+  retireOutfitSchema
+]);
+var batchScope = { action: true, channelDir: true, episodeDir: true };
+var proportionBatchSchema = external_exports.discriminatedUnion("action", [
+  reviewProportionSchema.pick(batchScope).extend({ items: external_exports.array(reviewProportionSchema.omit(batchScope)).min(1).max(100) }),
+  resolveManualReviewSchema.pick(batchScope).extend({ items: external_exports.array(resolveManualReviewSchema.omit(batchScope)).min(1).max(100) })
+]);
+
+// src/commerce-parity.ts
+var sha = external_exports.string().regex(/^[a-f0-9]{64}$/, "Expected a 64-character lowercase hex SHA-256 digest");
+var slug = external_exports.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Expected a lowercase kebab-case identifier");
+var shotIdSchema = external_exports.string().trim().min(1).max(80);
+var momentIdSchema = external_exports.string().trim().min(1).max(120);
+var unit = external_exports.number().finite().min(0).max(1);
+var parityPhotoSchema = external_exports.object({
+  file: external_exports.string().trim().min(1).max(300),
+  sha256: sha,
+  view: external_exports.string().trim().min(1).max(40)
+}).strict();
+var parityInvariantSchema = external_exports.object({
+  id: slug,
+  expect: external_exports.string().trim().min(3).max(300),
+  required: external_exports.literal(true).optional(),
+  exactText: external_exports.string().trim().min(1).max(200).optional()
+}).strict();
+var parityContractSchema = external_exports.object({
+  variant: external_exports.string().trim().min(1).max(300),
+  photos: external_exports.array(parityPhotoSchema).min(1).max(8),
+  invariants: external_exports.array(parityInvariantSchema).min(1).max(24),
+  unverifiedViews: external_exports.array(external_exports.string().trim().min(1).max(40)).max(8).default([])
+}).strict().superRefine((val, ctx) => {
+  const seen = /* @__PURE__ */ new Set();
+  for (const [index, inv] of val.invariants.entries()) {
+    if (seen.has(inv.id)) {
+      ctx.addIssue({
+        code: external_exports.ZodIssueCode.custom,
+        path: ["invariants", index, "id"],
+        message: `duplicate invariant id "${inv.id}"`
+      });
+    }
+    seen.add(inv.id);
+  }
+  if (!val.invariants.some((inv) => inv.required === true)) {
+    ctx.addIssue({
+      code: external_exports.ZodIssueCode.custom,
+      path: ["invariants"],
+      message: "mark at least one invariant required:true"
+    });
+  }
+});
+var commerceReadRefSchema = external_exports.object({
+  shotId: shotIdSchema,
+  momentId: momentIdSchema
+}).strict();
+var commerceParityViewSchema = external_exports.object({
+  box: external_exports.tuple([unit, unit, unit, unit]),
+  atSeconds: external_exports.number().finite().nonnegative().optional(),
+  read: commerceReadRefSchema.optional()
+}).strict();
+var commerceObservationSchema = external_exports.object({
+  id: slug,
+  state: external_exports.enum(["match", "mismatch", "not_visible"]),
+  seen: external_exports.string().trim().min(3).max(500),
+  read: external_exports.string().max(200).optional()
+}).strict();
+var commerceParitySchema = external_exports.discriminatedUnion("action", [
+  external_exports.object({
+    action: external_exports.literal("check"),
+    episodeDir: external_exports.string().trim().min(1)
+  }).strict(),
+  external_exports.object({
+    action: external_exports.literal("prepare"),
+    episodeDir: external_exports.string().trim().min(1),
+    propId: slug,
+    target: external_exports.enum(["still", "take", "master"]),
+    mediaPath: external_exports.string().trim().min(1),
+    views: external_exports.array(commerceParityViewSchema).min(1).max(24)
+  }).strict(),
+  external_exports.object({
+    action: external_exports.literal("review"),
+    episodeDir: external_exports.string().trim().min(1),
+    evidenceId: sha,
+    reviewer: external_exports.string().trim().min(1).max(200),
+    notShown: external_exports.literal(true).optional(),
+    observations: external_exports.array(commerceObservationSchema).max(24).default([]),
+    supersede: external_exports.string().trim().min(10).max(500).optional()
+  }).strict()
+]);
+
+// src/h3-scene.ts
+import { createRequire as createRequire21 } from "node:module";
+
+// ../skills/_shared/genai-scene-limits.json
+var genai_scene_limits_default = {
+  maxReferencedCharacters: 2,
+  maxCharacterImages: 2,
+  h3Frames: { min: 124, max: 345, step: 17, offset: 5, fps: 24 }
+};
+
+// src/media-utils.ts
+import * as fs2 from "node:fs";
+import * as path2 from "node:path";
+var ALLOWED_EXTENSIONS = {
+  image: [".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp"],
+  video: [".mp4", ".webm", ".mov", ".avi"],
+  audio: [".wav", ".mp3", ".ogg", ".webm", ".aac", ".flac"],
+  json: [".json"],
+  mesh: [".glb"]
+};
+function validateFilePath(filePath, options) {
+  const resolved = path2.resolve(filePath);
+  if (filePath.includes("..")) {
+    throw new Error(`Path traversal detected: ${filePath}`);
+  }
+  if (options?.allowedExtensions) {
+    const ext = path2.extname(resolved).toLowerCase();
+    if (!options.allowedExtensions.includes(ext)) {
+      throw new Error(
+        `File extension "${ext}" is not allowed. Allowed: ${options.allowedExtensions.join(", ")}`
+      );
+    }
+  }
+}
+function resolveOutputFile(outputDir, filename, kind2) {
+  if (/[/\\]/.test(filename) || filename.includes("..")) {
+    throw new Error(`filename must be a bare file name without path separators: "${filename}"`);
+  }
+  validateFilePath(filename, { allowedExtensions: ALLOWED_EXTENSIONS[kind2] });
+  const dir = path2.resolve(outputDir);
+  fs2.mkdirSync(dir, { recursive: true });
+  return path2.join(dir, filename);
+}
+function bareFilenameSchema(kind2) {
+  const allowed = ALLOWED_EXTENSIONS[kind2];
+  return external_exports.string().min(1).refine((name2) => !/[/\\]/.test(name2) && !name2.includes(".."), {
+    message: "filename must be a bare file name without path separators (use outputPath for the directory)"
+  }).refine((name2) => allowed.includes(path2.extname(name2).toLowerCase()), {
+    message: `filename extension must be one of: ${allowed.join(", ")}`
+  });
+}
+
+// src/genai-scene.ts
+var GENAI_SCENE_MODELS = ["ltx-2.5-22b-distilled", "minimax-h3"];
+var GENAI_SCENE_FRAMES = { min: 25, max: 361, step: 8 };
+var H3_FRAMES = genai_scene_limits_default.h3Frames;
+function genaiSceneFrames(frames, model3, holdToMinDuration = false) {
+  if (model3 === "minimax-h3") {
+    const rounded = H3_FRAMES.step * Math.ceil(Math.max(0, frames - H3_FRAMES.offset) / H3_FRAMES.step) + H3_FRAMES.offset;
+    return holdToMinDuration ? Math.max(H3_FRAMES.min, rounded) : rounded;
+  }
+  return Math.max(GENAI_SCENE_FRAMES.min, GENAI_SCENE_FRAMES.step * Math.ceil((frames - 1) / GENAI_SCENE_FRAMES.step) + 1);
+}
+var LIMITS = { subjects: 4, backgrounds: 1, voices: 2 };
+var H3_SCENE_PICTURES = 9;
+var id4 = external_exports.string().regex(/^[A-Za-z0-9_-]{1,64}$/, "Use 1-64 characters of A-Z, a-z, 0-9, _ and -");
+var role = id4.refine((value) => !["voice", "image"].includes(value), "voice and image name other inputs");
+var file = external_exports.string().min(1);
+var h3InferenceSteps = external_exports.number().int().min(6).max(50).describe("H3 scene drafts use six steps. Source video edits take 8..50 steps and default to 16.");
+var h3ReferenceImageShortEdge = external_exports.number().int().min(256).max(2048).describe("Reference image short edge for an H3 source video edit. A scene draft determines its own reference size.");
+var resolution = external_exports.string().regex(/^[1-9]\d*x[1-9]\d*$/);
+var genaiSceneSchema = external_exports.object({
+  model: external_exports.enum(GENAI_SCENE_MODELS),
+  prompt: external_exports.string().min(1).max(16e3).describe("The whole scene in one prompt. Name inputs with placeholders: {cast.role}, {cast.image} for a cast member with one picture, {cast.voice} and {reference.image}; write {{ and }} for literal braces. The gateway numbers them."),
+  cast: external_exports.array(external_exports.object({
+    id: id4,
+    images: external_exports.array(external_exports.object({ role, imagePath: file }).strict()).min(1).max(genai_scene_limits_default.maxCharacterImages),
+    voicePath: file.optional().describe("Pinned voice sample; it rides on the member's first picture.")
+  }).strict()).max(genai_scene_limits_default.maxReferencedCharacters, "scene_cast_exceeded: the model supports at most two speaking people in the scene").default([]),
+  references: external_exports.array(external_exports.object({ id: id4, role: external_exports.enum(["background", "object"]), imagePath: file }).strict()).max(9).default([]),
+  sourceVideoPath: file.optional(),
+  motionReferencePaths: external_exports.array(file).min(1).max(2).optional(),
+  shots: external_exports.array(external_exports.object({
+    id: id4,
+    frames: external_exports.number().int().positive(),
+    imagePath: file.optional().describe("The picture the shot opens on. The first is the opening frame; a later one guides the model."),
+    strength: external_exports.number().min(0).max(1).optional()
+  }).strict()).min(1).max(8),
+  resolution,
+  fps: external_exports.union([external_exports.literal(24), external_exports.literal(25), external_exports.literal(48), external_exports.literal(50)]).default(24),
+  seed: external_exports.number().int().min(0).max(2147483647).optional(),
+  referenceImageShortEdge: h3ReferenceImageShortEdge.optional(),
+  numInferenceSteps: h3InferenceSteps.optional(),
+  holdToMinDuration: external_exports.boolean().optional().describe("Render an extra final hold when the H3 scene is shorter than the model minimum. The delivered clip has the original storyboard frame count."),
+  generateAudio: external_exports.boolean().default(true).describe("false removes the generated soundtrack from the delivered clip."),
+  reserveUsd: external_exports.number().finite().nonnegative(),
+  outputPath: external_exports.string().optional(),
+  filename: bareFilenameSchema("video").refine((name2) => name2.endsWith(".mp4"), "Use an .mp4 filename").optional()
+}).strict().superRefine((args, ctx) => {
+  const issue = (message) => ctx.addIssue({ code: "custom", message });
+  if ((args.referenceImageShortEdge !== void 0 || args.numInferenceSteps !== void 0 || args.holdToMinDuration) && args.model !== "minimax-h3") issue("H3 reference image and sampling settings require MiniMax H3");
+  const ids = [...args.cast.map((m2) => m2.id), ...args.references.map((r2) => r2.id), ...args.shots.map((s2) => s2.id)];
+  if (new Set(ids).size !== ids.length) issue("Cast, reference and shot IDs share one namespace and must be distinct");
+  for (const member of args.cast) if (new Set(member.images.map((i2) => i2.role)).size !== member.images.length)
+    issue(member.id + ": picture roles must be distinct");
+  const characterImages = args.cast.reduce((n, m2) => n + m2.images.length, 0);
+  if (characterImages > genai_scene_limits_default.maxCharacterImages) issue("scene_character_image_limit: select at most two character pictures across the scene; use one per person for a pair");
+  const subjects = characterImages + args.references.filter((r2) => r2.role === "object").length;
+  const [width, height] = args.resolution.split("x").map(Number);
+  if (args.motionReferencePaths && !args.sourceVideoPath) issue("Motion clips on gateway H3 require an explicit source video edit.");
+  if (args.sourceVideoPath && args.model !== "minimax-h3") issue("The selected GenAI scene model does not support source video edits.");
+  if (args.model === "minimax-h3") {
+    const pictures = characterImages + args.references.length + args.shots.filter((shot2) => shot2.imagePath).length;
+    if (pictures < 1 || pictures > H3_SCENE_PICTURES) issue(`H3 scene mode takes 1..${H3_SCENE_PICTURES} pictures including the opening picture of each shot. Keep the scene intact and reduce optional references.`);
+    if (args.sourceVideoPath) {
+      const clips = [args.sourceVideoPath, ...args.motionReferencePaths ?? []];
+      if (new Set(clips).size !== clips.length) issue("Use distinct source and motion clips.");
+      if (clips.length + pictures + args.cast.filter((member) => member.voicePath).length > 12) issue("H3 edits take at most 12 inputs including the source clip.");
+      if (args.numInferenceSteps !== void 0 && args.numInferenceSteps < 8) issue("H3 edits take 8..50 inference steps.");
+      if ([width, height].some((side2) => side2 < 256 || side2 > 2048 || side2 % 32) || width * height > 1032192)
+        issue("H3 edits need sides in 256..2048 on a 32-pixel grid and at most 1032192 pixels.");
+    }
+    if (args.cast.filter((member) => member.voicePath).length > 2) issue("H3 scene mode takes two voices. This scene exceeds the model voice limit.");
+    if (args.fps !== 24 || width === height)
+      issue("H3 drafts use 24 fps and a landscape or portrait canvas.");
+    const frames = genaiSceneFrames(sceneFrames(args), args.model, args.holdToMinDuration);
+    if (frames < H3_FRAMES.min || frames > H3_FRAMES.max) issue("H3 renders 124..345 frames on its 17k+5 grid. Adjust the scene length, or generate a longer scene in parts (story_scene parts).");
+    if (args.shots.some((shot2) => shot2.strength !== void 0 && shot2.strength !== 1)) issue("H3 shot pictures are untimed references and take no strength.");
+    return;
+  }
+  const roundedWidth = Math.ceil(width / 64) * 64, roundedHeight = Math.ceil(height / 64) * 64;
+  if (Math.min(width, height) < 64 || width % 2 || height % 2 || Math.max(roundedWidth, roundedHeight) > 1920 || roundedWidth * roundedHeight > 2064384)
+    issue("LTX needs even sides of at least 64, fitting 1920 and 2,064,384 pixels after rounding to multiples of 64.");
+  if (subjects < 1 || subjects > LIMITS.subjects) issue(`LTX scene mode takes 1..${LIMITS.subjects} cast pictures and object references`);
+  if (args.references.filter((r2) => r2.role === "background").length > LIMITS.backgrounds) issue("LTX scene mode takes one background");
+  if (args.cast.filter((m2) => m2.voicePath).length > LIMITS.voices) issue(`LTX scene mode takes ${LIMITS.voices} voices`);
+  if (genaiSceneFrames(sceneFrames(args), args.model, args.holdToMinDuration) > GENAI_SCENE_FRAMES.max) issue(`The scene runs past ${GENAI_SCENE_FRAMES.max} frames`);
+}).transform((args) => args.model === "minimax-h3" && !args.sourceVideoPath ? { ...args, resolution: h3DraftResolution(args.resolution), numInferenceSteps: 6, referenceImageShortEdge: void 0 } : args);
+function h3DraftResolution(resolution3) {
+  const [width, height] = resolution3.split("x").map(Number);
+  if (width === height) throw new Error("H3 drafts require a landscape or portrait canvas");
+  return width > height ? "960x544" : "544x960";
+}
+var sceneFrames = (args) => args.shots.reduce((sum, shot2) => sum + shot2.frames, 0);
+var sceneValidationSchema = external_exports.object({
+  resolved: external_exports.object({
+    num_frames: external_exports.number().int(),
+    prompt: external_exports.string(),
+    labels: external_exports.record(external_exports.string()),
+    reference_image_short_edge: external_exports.number().int().optional(),
+    shots: external_exports.array(external_exports.object({ id: external_exports.string(), start_frame: external_exports.number().int() }).passthrough())
+  }).passthrough(),
+  warnings: external_exports.array(external_exports.object({ code: external_exports.string() }).passthrough()).default([])
+});
+
 // src/fasth3-omni.ts
-import { execFileSync as execFileSync2 } from "node:child_process";
-import { mkdtempSync as mkdtempSync2, readFileSync as readFileSync4, readdirSync as readdirSync2, rmSync as rmSync3, statSync as statSync3 } from "node:fs";
+import { execFileSync as execFileSync3 } from "node:child_process";
+import { mkdtempSync as mkdtempSync2, readFileSync as readFileSync5, readdirSync as readdirSync2, rmSync as rmSync3, statSync as statSync3 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join as join3 } from "node:path";
+import { join as join4 } from "node:path";
 var FASTH3_OMNI_MODEL = "ddalcu/FastH3-Omni-MLX-Serve-8bit";
 var MLX_H3_REF2VA_MODEL = "ddalcu/MiniMax-H3-REF2VA-MLX-Serve-8bit";
 var LOCAL_H3_MODELS = [FASTH3_OMNI_MODEL, MLX_H3_REF2VA_MODEL];
-var isLocalH3Model = (id4) => LOCAL_H3_MODELS.some((model3) => model3 === id4);
+var isLocalH3Model = (id5) => LOCAL_H3_MODELS.some((model3) => model3 === id5);
 var FASTH3_FRAME_LIMITS = { min: 124, max: 362, step: 17, frameRate: 24, frameOffset: 5 };
 var FASTH3_MAX_RGB_BYTES = 256 * 1024 * 1024;
 var MAX_REQUEST_BYTES = 60 * 1024 * 1024;
@@ -51917,25 +52541,25 @@ var fasth3OmniSchema = external_exports.object({
   if (v.width * v.height * v.numFrames * 3 > FASTH3_MAX_RGB_BYTES) issue("Decoded RGB exceeds the adapter 256 MiB compatibility limit; reduce dimensions or frames");
 });
 function probe(file2) {
-  const data = JSON.parse(execFileSync2("ffprobe", ["-v", "error", "-show_entries", "format=duration:stream=codec_type", "-of", "json", file2], { encoding: "utf8", timeout: 15e3 }));
+  const data = JSON.parse(execFileSync3("ffprobe", ["-v", "error", "-show_entries", "format=duration:stream=codec_type", "-of", "json", file2], { encoding: "utf8", timeout: 15e3 }));
   const duration3 = Number(data.format?.duration);
   if (!Number.isFinite(duration3) || duration3 < 2 || duration3 > 15) throw new Error("Reference media must be 2\u201315 seconds: " + file2);
   return { duration: duration3, hasAudio: data.streams?.some((s2) => s2.codec_type === "audio") === true };
 }
 function ffmpeg(args) {
-  execFileSync2("ffmpeg", ["-hide_banner", "-loglevel", "error", "-nostdin", "-y", ...args], { timeout: 12e4, maxBuffer: 1024 * 1024 });
+  execFileSync3("ffmpeg", ["-hide_banner", "-loglevel", "error", "-nostdin", "-y", ...args], { timeout: 12e4, maxBuffer: 1024 * 1024 });
 }
 function buildFasth3Body(raw) {
   const r2 = fasth3OmniSchema.parse(raw);
-  const temp = mkdtempSync2(join3(tmpdir(), "fasth3-refs-"));
+  const temp = mkdtempSync2(join4(tmpdir(), "fasth3-refs-"));
   let encodedBytes = 0;
   const encode = (file2) => {
     encodedBytes += 4 * Math.ceil(statSync3(file2).size / 3);
     if (encodedBytes > MAX_REQUEST_BYTES - 64e3) throw new Error("Reference payload exceeds the 60 MiB upload limit");
-    return readFileSync4(file2).toString("base64");
+    return readFileSync5(file2).toString("base64");
   };
   const audio = (file2, name2, seconds2) => {
-    const target = join3(temp, name2 + ".wav");
+    const target = join4(temp, name2 + ".wav");
     ffmpeg(["-i", file2, "-vn", "-ar", "32000", "-ac", "2", "-c:a", "pcm_s16le", ...seconds2 === void 0 ? [] : ["-t", String(seconds2)], target]);
     return encode(target);
   };
@@ -51952,13 +52576,13 @@ function buildFasth3Body(raw) {
       videoSeconds2 += meta.duration;
       if (videoSeconds2 > 15) throw new Error("Reference videos exceed fifteen seconds total");
       const prefix = `video-${i2}-`;
-      ffmpeg(["-i", file2, "-an", "-vf", "fps=24,scale=768:768:force_original_aspect_ratio=decrease", "-frames:v", "362", join3(temp, prefix + "%04d.jpg")]);
+      ffmpeg(["-i", file2, "-an", "-vf", "fps=24,scale=768:768:force_original_aspect_ratio=decrease", "-frames:v", "362", join4(temp, prefix + "%04d.jpg")]);
       const files = readdirSync2(temp).filter((f3) => f3.startsWith(prefix)).sort();
-      const count = Math.min(files.length, r2.numFrames);
-      const accepted2 = count - (count - 5) % 17;
+      const count2 = Math.min(files.length, r2.numFrames);
+      const accepted2 = count2 - (count2 - 5) % 17;
       if (accepted2 < 5) throw new Error("Reference video has too few decoded frames");
       if (accepted2 < files.length && !r2.trimReferenceVideos) throw new Error("Reference video must fit the requested output frame count and 17k+5 ladder; trim it explicitly before submitting");
-      return { frames: files.slice(0, accepted2).map((f3) => encode(join3(temp, f3))), ...meta.hasAudio ? { audio: audio(file2, `video-audio-${i2}`, accepted2 / 24) } : {} };
+      return { frames: files.slice(0, accepted2).map((f3) => encode(join4(temp, f3))), ...meta.hasAudio ? { audio: audio(file2, `video-audio-${i2}`, accepted2 / 24) } : {} };
     });
     const audioSeconds = r2.referenceAudioPaths.reduce((sum, file2) => sum + probe(file2).duration, 0);
     if (audioSeconds > 15) throw new Error("Reference audio clips exceed fifteen seconds total");
@@ -51983,58 +52607,10 @@ function buildFasth3Body(raw) {
 }
 
 // src/scene-video.ts
-import { createRequire as createRequire18 } from "node:module";
-
-// src/higgsfield-contract.ts
-var HIGGSFIELD_ORIGIN = "https://genai.astravision.co.kr";
-var HIGGSFIELD_MODELS = {
-  seedance_2_5: { resolutions: ["480p", "720p", "1080p", "4k"], imageLimit: 30, audioLimit: 10, videoLimit: 10 },
-  seedance_2_5_flash: { resolutions: ["480p", "720p"], imageLimit: 10, audioLimit: 5, videoLimit: 5 },
-  magi_2: { resolutions: ["1080p"], imageLimit: 10, audioLimit: 5, videoLimit: 5 }
-};
-var model = external_exports.enum(["seedance_2_5", "seedance_2_5_flash", "magi_2"]);
-var ratios = external_exports.enum(["21:9", "16:9", "4:3", "1:1", "3:4", "9:16"]);
-var higgsfieldOptions = external_exports.object({
-  model: model.optional(),
-  resolution: external_exports.string().optional(),
-  aspectRatio: ratios.optional(),
-  generateAudio: external_exports.boolean().optional(),
-  maxCredits: external_exports.number().finite().nonnegative().optional(),
-  reserveUsd: external_exports.number().finite().nonnegative().optional(),
-  outputPath: external_exports.string().optional(),
-  filename: external_exports.string().optional()
-}).strict();
-var roleSchema = external_exports.enum([
-  "start_image",
-  "end_image",
-  "image_references",
-  "audio_references",
-  "video_references"
-]);
-var confirmedMedia = external_exports.object({
-  role: roleSchema,
-  value: external_exports.string().min(1),
-  sha256: external_exports.string().regex(/^[a-f0-9]{64}$/)
-});
-var quoteSchema = external_exports.object({
-  id: external_exports.string().uuid(),
-  workspace_id: external_exports.string().min(1),
-  request_key: external_exports.string().regex(/^[a-f0-9]{64}$/),
-  quote_ref: external_exports.string().min(1),
-  credits: external_exports.number().finite().nonnegative(),
-  gateway_origin: external_exports.literal(HIGGSFIELD_ORIGIN),
-  medias: external_exports.array(confirmedMedia)
-});
-var receiptSchema2 = quoteSchema.extend({
-  status: external_exports.enum(["quoted", "submitting", "submitted", "completed", "failed"]),
-  adjustments: external_exports.record(external_exports.unknown()).default({}),
-  job_id: external_exports.string().min(1).nullable(),
-  result_url: external_exports.string().nullable(),
-  detail: external_exports.string().nullable()
-});
+import { createRequire as createRequire20 } from "node:module";
 
 // src/ltx-api-video.ts
-import { execFileSync as execFileSync3 } from "node:child_process";
+import { execFileSync as execFileSync4 } from "node:child_process";
 
 // src/vendor-video.ts
 import fs3 from "node:fs";
@@ -52044,8 +52620,8 @@ import { randomUUID as randomUUID2 } from "node:crypto";
 // src/video-events.ts
 import { AsyncLocalStorage as AsyncLocalStorage2 } from "node:async_hooks";
 var videoEvents = new AsyncLocalStorage2();
-function recordVideoSubmission(id4, meta) {
-  if (id4) videoEvents.getStore()?.submitted(id4, meta);
+function recordVideoSubmission(id5, meta) {
+  if (id5) videoEvents.getStore()?.submitted(id5, meta);
 }
 
 // src/vendor-video.ts
@@ -52059,16 +52635,16 @@ var VendorHttpError = class extends Error {
   terminal;
 };
 async function vendorJson(url, init) {
-  const response2 = await fetch(url, { ...init, signal: AbortSignal.timeout(init.timeoutMs ?? 12e4) });
-  const body = await response2.text();
-  if (!response2.ok) {
-    const terminal = response2.status >= 400 && response2.status < 500 && ![408, 409, 425, 429].includes(response2.status);
-    throw new VendorHttpError(`HTTP ${response2.status}: ${body.slice(0, 500)}`, response2.status, terminal);
+  const response3 = await fetch(url, { ...init, signal: AbortSignal.timeout(init.timeoutMs ?? 12e4) });
+  const body = await response3.text();
+  if (!response3.ok) {
+    const terminal = response3.status >= 400 && response3.status < 500 && ![408, 409, 425, 429].includes(response3.status);
+    throw new VendorHttpError(`HTTP ${response3.status}: ${body.slice(0, 500)}`, response3.status, terminal);
   }
   try {
     return JSON.parse(body);
   } catch {
-    throw new VendorHttpError(`Non-JSON response: ${body.slice(0, 200)}`, response2.status, false);
+    throw new VendorHttpError(`Non-JSON response: ${body.slice(0, 200)}`, response3.status, false);
   }
 }
 var MIME = {
@@ -52103,9 +52679,9 @@ async function runVendorJob(job) {
   } catch (error) {
     return { success: false, error: error instanceof Error ? error.message : String(error), terminal: true };
   }
-  let id4;
+  let id5;
   try {
-    id4 = await job.submit();
+    id5 = await job.submit();
   } catch (error) {
     return {
       success: false,
@@ -52113,27 +52689,27 @@ async function runVendorJob(job) {
       terminal: error instanceof VendorHttpError && error.terminal
     };
   }
-  recordVideoSubmission(id4, job.appId ? { appId: job.appId } : void 0);
+  recordVideoSubmission(id5, job.appId ? { appId: job.appId } : void 0);
   const maxPolls = job.maxPolls ?? 180, interval = job.intervalMs ?? 1e4;
   let retried = false;
   for (let poll = 1; poll <= maxPolls; poll += 1) {
     await sleep(interval);
     let status;
     try {
-      status = await job.poll(id4);
+      status = await job.poll(id5);
       retried = false;
     } catch (error) {
-      if (retried) return { success: false, error: `${job.vendor} status check failed: ${error instanceof Error ? error.message : String(error)}`, terminal: false, providerId: id4 };
+      if (retried) return { success: false, error: `${job.vendor} status check failed: ${error instanceof Error ? error.message : String(error)}`, terminal: false, providerId: id5 };
       retried = true;
       continue;
     }
     if (status.state === "running") continue;
-    if (status.state === "failed") return { success: false, error: `${job.vendor} job ${id4} failed: ${status.error}`, terminal: true, providerId: id4 };
-    return saveVendorOutput(status, target, id4, job.verify);
+    if (status.state === "failed") return { success: false, error: `${job.vendor} job ${id5} failed: ${status.error}`, terminal: true, providerId: id5 };
+    return saveVendorOutput(status, target, id5, job.verify);
   }
-  return { success: false, error: `${job.vendor} job ${id4} still running after ${maxPolls * interval / 6e4} minutes; check it at the vendor and settle the request with video_status action:reconcile \u2014 do not resubmit`, terminal: false, providerId: id4 };
+  return { success: false, error: `${job.vendor} job ${id5} still running after ${maxPolls * interval / 6e4} minutes; check it at the vendor and settle the request with video_status action:reconcile \u2014 do not resubmit`, terminal: false, providerId: id5 };
 }
-async function saveVendorOutput(status, target, id4, verify) {
+async function saveVendorOutput(status, target, id5, verify) {
   const temporary = target + "." + randomUUID2() + ".tmp";
   try {
     let bytes;
@@ -52147,9 +52723,9 @@ async function saveVendorOutput(status, target, id4, verify) {
     fs3.writeFileSync(temporary, bytes, { flag: "wx" });
     if (verify) await verify(temporary);
     fs3.renameSync(temporary, target);
-    return { success: true, videoPath: target, providerId: id4, meta: status.meta ?? {} };
+    return { success: true, videoPath: target, providerId: id5, meta: status.meta ?? {} };
   } catch (error) {
-    return { success: false, terminal: false, providerId: id4, error: "Output download or save failed: " + String(error) + "; recover the existing job, do not resubmit" };
+    return { success: false, terminal: false, providerId: id5, error: "Output download or save failed: " + String(error) + "; recover the existing job, do not resubmit" };
   } finally {
     fs3.rmSync(temporary, { force: true });
   }
@@ -52172,7 +52748,7 @@ function ltxApiSeconds(model3, resolution3, fps = 24) {
   return long ? [6, 8, 10, 12, 14, 16, 18, 20] : [6, 8, 10];
 }
 var ltxApiAudioMax = (model3, resolution3) => model3 === "ltx-2-5-fast" && ["720p", "1080p"].includes(ltxApiTier(resolution3) ?? "") ? 20 : 10;
-var common = {
+var common3 = {
   prompt: external_exports.string().max(5e3).describe("English action, camera and sound."),
   model: external_exports.enum(LTX_API_MODELS).default("ltx-2-5-pro").describe("LTX API model id."),
   resolution: external_exports.string().refine((value) => Boolean(ltxApiTier(value)), "Use a WIDTHxHEIGHT the LTX API lists, e.g. 1920x1080").default("1920x1080").describe("Output size, e.g. 1920x1080 or 1080x1920."),
@@ -52184,8 +52760,8 @@ var common = {
   filename: bareFilenameSchema("video").optional().describe("MP4 filename.")
 };
 var ltxApiImg2VideoSchema = external_exports.object({
-  ...common,
-  prompt: common.prompt.min(1),
+  ...common3,
+  prompt: common3.prompt.min(1),
   durationSeconds: external_exports.number().int().default(6).describe("6, 8 or 10 seconds (Fast at 720p/1080p, 24/25 fps: up to 20)."),
   generateAudio: external_exports.boolean().default(false).describe("Generate a soundtrack; false for cuts whose sound comes from assembly.")
 }).strict().superRefine((v, ctx) => {
@@ -52193,16 +52769,16 @@ var ltxApiImg2VideoSchema = external_exports.object({
     ctx.addIssue({ code: "custom", path: ["durationSeconds"], message: `${v.model} at ${v.resolution}/${v.fps} fps takes ${ltxApiSeconds(v.model, v.resolution, v.fps).join(", ")} seconds` });
 });
 var ltxApiAudio2VideoSchema = external_exports.object({
-  ...common,
-  sourceImagePath: common.sourceImagePath.optional(),
-  prompt: common.prompt.default(""),
+  ...common3,
+  sourceImagePath: common3.sourceImagePath.optional(),
+  prompt: common3.prompt.default(""),
   audioPath: external_exports.string().min(1).describe("The composed pinned-voice track; its length sets the clip length (2\u201310 s, Fast at 720p/1080p up to 20 s).")
 }).strict().superRefine((args, ctx) => {
   if (!args.sourceImagePath && (!args.prompt.trim() || args.lastImagePath))
     ctx.addIssue({ code: "custom", path: ["sourceImagePath"], message: "A first image is required with a last image or an empty prompt" });
 });
 function ltxApiAudioSeconds(file2) {
-  const seconds2 = Number(execFileSync3("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", file2], { encoding: "utf8", timeout: 15e3 }));
+  const seconds2 = Number(execFileSync4("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", file2], { encoding: "utf8", timeout: 15e3 }));
   if (!Number.isFinite(seconds2) || seconds2 <= 0) throw new Error("Cannot read the length of " + file2);
   return seconds2;
 }
@@ -52231,9 +52807,9 @@ function ltxApiStatus(json) {
   if (status === "failed") return { state: "failed", error: json.error?.message ?? "failed" };
   return { state: "running" };
 }
-async function pollLtxApi(endpoint2, id4) {
+async function pollLtxApi(endpoint2, id5) {
   return ltxApiStatus(await vendorJson(
-    LTX_API_BASE_URL + "/v2/" + endpoint2 + "/" + encodeURIComponent(id4),
+    LTX_API_BASE_URL + "/v2/" + endpoint2 + "/" + encodeURIComponent(id5),
     { headers: { Authorization: "Bearer " + config.ltxApiKey, "Content-Type": "application/json" } }
   ));
 }
@@ -52257,20 +52833,20 @@ async function generateLtxApiVideo(request) {
       if (typeof json.id !== "string" || !json.id) throw new Error("No job id in LTX response");
       return json.id;
     },
-    poll: (id4) => pollLtxApi("audioPath" in request ? "audio-to-video" : "image-to-video", id4)
+    poll: (id5) => pollLtxApi("audioPath" in request ? "audio-to-video" : "image-to-video", id5)
   });
 }
 
 // src/gemini-omni.ts
-import { execFileSync as execFileSync4 } from "node:child_process";
+import { execFileSync as execFileSync5 } from "node:child_process";
 import { createHash as createHash3 } from "node:crypto";
-import { readFileSync as readFileSync6, statSync as statSync5 } from "node:fs";
+import { readFileSync as readFileSync7, statSync as statSync5 } from "node:fs";
 
 // src/video-probe.ts
-import { execFile } from "node:child_process";
-import { promisify } from "node:util";
+import { execFile as execFile2 } from "node:child_process";
+import { promisify as promisify2 } from "node:util";
 import * as path4 from "node:path";
-var runProbe = promisify(execFile);
+var runProbe = promisify2(execFile2);
 function parseRationalFps(rate) {
   if (!rate || !/^\d+\/\d+$/.test(rate)) return null;
   const [num2, den] = rate.split("/").map(Number);
@@ -52291,9 +52867,9 @@ function streamRotationDegrees(stream) {
     const n = Number(tag);
     if (Number.isFinite(n) && n % 360 !== 0) return n;
   }
-  for (const item of stream.side_data_list ?? []) {
-    if (item.rotation !== void 0 && item.rotation !== "") {
-      const n = Number(item.rotation);
+  for (const item2 of stream.side_data_list ?? []) {
+    if (item2.rotation !== void 0 && item2.rotation !== "") {
+      const n = Number(item2.rotation);
       if (Number.isFinite(n) && n % 360 !== 0) return n;
     }
   }
@@ -52328,7 +52904,7 @@ function completeVideo(media, provider) {
 }
 
 // src/gemini-media.ts
-import { readFileSync as readFileSync5, statSync as statSync4 } from "node:fs";
+import { readFileSync as readFileSync6, statSync as statSync4 } from "node:fs";
 import { basename as basename2 } from "node:path";
 import { MIMEType } from "node:util";
 var geminiOrigin = "https://generativelanguage.googleapis.com/v1beta";
@@ -52350,7 +52926,7 @@ function geminiInputs(paths2, prompt, uploaded) {
   let bytes = Buffer.byteLength(prompt ?? "");
   const pictures = paths2.map((file2) => {
     const uri = uploaded?.get(file2);
-    const data = readFileSync5(file2);
+    const data = readFileSync6(file2);
     const mime_type = imageMetadata(data).mimeType;
     if (uri) return { type: "image", mime_type, uri };
     bytes += 4 * Math.ceil(data.length / 3);
@@ -52366,7 +52942,7 @@ function geminiJson(body) {
 }
 async function uploadGeminiFile(filePath, mimeType) {
   const key = requireGeminiKey();
-  const data = readFileSync5(filePath);
+  const data = readFileSync6(filePath);
   const start = await fetch(geminiUploadOrigin + "/files", {
     method: "POST",
     redirect: "error",
@@ -52435,21 +53011,21 @@ async function uploadGeminiFile(filePath, mimeType) {
 async function geminiRequest(resource, body) {
   const key = requireGeminiKey();
   const download = resource.endsWith(":download?alt=media");
-  let response2 = await fetch(geminiOrigin + "/" + resource, {
+  let response3 = await fetch(geminiOrigin + "/" + resource, {
     method: body ? "POST" : "GET",
     body,
     redirect: download ? "manual" : "error",
     signal: AbortSignal.timeout(3e5),
     headers: { "x-goog-api-key": key, "Content-Type": "application/json", "Api-Revision": "2026-05-20" }
   });
-  if (download && [301, 302, 303, 307, 308].includes(response2.status)) {
-    const target = new URL(response2.headers.get("location") ?? "", geminiOrigin);
+  if (download && [301, 302, 303, 307, 308].includes(response3.status)) {
+    const target = new URL(response3.headers.get("location") ?? "", geminiOrigin);
     if (target.protocol !== "https:" || target.username || target.password || target.port || !/\.(googleapis|googleusercontent)\.com$/.test(target.hostname)) throw new Error("Unexpected Gemini download redirect");
-    response2 = await fetch(target, { method: "GET", redirect: "error", signal: AbortSignal.timeout(3e5) });
+    response3 = await fetch(target, { method: "GET", redirect: "error", signal: AbortSignal.timeout(3e5) });
   }
-  if (!response2.ok) {
-    const status = response2.status;
-    const details = await response2.json().catch(() => null);
+  if (!response3.ok) {
+    const status = response3.status;
+    const details = await response3.json().catch(() => null);
     const message = String(details?.error?.message ?? "").replaceAll(key, "[redacted]").slice(0, 350);
     throw new VendorHttpError(
       "Gemini HTTP " + status + ": " + message,
@@ -52457,7 +53033,7 @@ async function geminiRequest(resource, body) {
       status >= 400 && status < 500 && ![408, 409, 425, 429].includes(status)
     );
   }
-  return response2;
+  return response3;
 }
 var geminiPart = external_exports.object({ type: external_exports.string(), mime_type: external_exports.string().optional(), data: external_exports.string().optional(), uri: external_exports.string().optional() });
 function validImagePart(part) {
@@ -52481,30 +53057,30 @@ var imageOutputPart = external_exports.record(external_exports.unknown()).refine
 function geminiOutput(result, type) {
   const schema = type === "image" ? imageOutputPart : geminiPart;
   const outputs = (result.steps ?? []).filter((step) => step.type === "model_output").flatMap((step) => external_exports.array(schema).parse(step.content));
-  const parts = outputs.filter((item) => item.type === type);
+  const parts = outputs.filter((item2) => item2.type === type);
   if (parts.length !== 1) throw new Error("Expected one Gemini " + type + " output, received " + parts.length);
   return parts[0];
 }
-function geminiUsageUsd(usage, type, rates) {
-  const count = external_exports.number().int().nonnegative();
+function geminiUsageUsd(usage2, type, rates) {
+  const count2 = external_exports.number().int().nonnegative();
   const parsed = external_exports.object({
-    total_input_tokens: count,
-    total_output_tokens: count,
-    total_thought_tokens: count.default(0),
-    output_tokens_by_modality: external_exports.array(external_exports.object({ modality: external_exports.string(), tokens: count }))
-  }).safeParse(usage);
+    total_input_tokens: count2,
+    total_output_tokens: count2,
+    total_thought_tokens: count2.default(0),
+    output_tokens_by_modality: external_exports.array(external_exports.object({ modality: external_exports.string(), tokens: count2 }))
+  }).safeParse(usage2);
   if (!parsed.success) return;
   const u = parsed.data;
-  let media = 0, audio = 0, text3 = 0;
-  for (const row of u.output_tokens_by_modality) {
-    const modality = row.modality.toLowerCase();
-    if (modality === type) media += row.tokens;
-    else if (type === "video" && modality === "audio") audio += row.tokens;
-    else if (modality === "text") text3 += row.tokens;
+  let media = 0, audio = 0, text4 = 0;
+  for (const row2 of u.output_tokens_by_modality) {
+    const modality = row2.modality.toLowerCase();
+    if (modality === type) media += row2.tokens;
+    else if (type === "video" && modality === "audio") audio += row2.tokens;
+    else if (modality === "text") text4 += row2.tokens;
     else return;
   }
-  if (!media || media + audio + text3 !== u.total_output_tokens) return;
-  return (u.total_input_tokens * rates.input + media * rates.media + audio * (rates.audio ?? rates.media) + (text3 + u.total_thought_tokens) * rates.text) / 1e6;
+  if (!media || media + audio + text4 !== u.total_output_tokens) return;
+  return (u.total_input_tokens * rates.input + media * rates.media + audio * (rates.audio ?? rates.media) + (text4 + u.total_thought_tokens) * rates.text) / 1e6;
 }
 
 // src/gemini-omni.ts
@@ -52562,7 +53138,7 @@ var omniExtendSchema = external_exports.object({
 }).strict();
 function probeOmniMp4(file2, maxSeconds, label2) {
   if (!/\.mp4$/i.test(file2)) throw new Error(label2 + " requires an MP4 file");
-  const probe3 = JSON.parse(execFileSync4("ffprobe", [
+  const probe3 = JSON.parse(execFileSync5("ffprobe", [
     "-v",
     "error",
     "-select_streams",
@@ -52581,13 +53157,13 @@ function videoPart(file2, uploaded, allowOversized = false) {
   const uri = uploaded?.get(file2);
   if (uri) return { type: "video", mime_type: "video/mp4", uri };
   if (allowOversized) return { type: "video", mime_type: "video/mp4", data: "" };
-  return { type: "video", mime_type: "video/mp4", data: readFileSync6(file2).toString("base64") };
+  return { type: "video", mime_type: "video/mp4", data: readFileSync7(file2).toString("base64") };
 }
 function imageParts(files, uploaded, allowOversized = false) {
   if (!allowOversized) return geminiInputs(files, void 0, uploaded);
   return files.map((file2) => {
     const uri = uploaded?.get(file2);
-    const mime_type = imageMetadata(readFileSync6(file2)).mimeType;
+    const mime_type = imageMetadata(readFileSync7(file2)).mimeType;
     return uri ? { type: "image", mime_type, uri } : { type: "image", mime_type, data: "" };
   });
 }
@@ -52643,7 +53219,7 @@ async function resolveOmniUploads(args) {
   }
   if (oversized) {
     for (const file2 of images) {
-      const mimeType = imageMetadata(readFileSync6(file2)).mimeType;
+      const mimeType = imageMetadata(readFileSync7(file2)).mimeType;
       const res2 = await uploadGeminiFile(file2, mimeType);
       uploaded.set(file2, res2.uri);
     }
@@ -52663,10 +53239,10 @@ async function readVideo(uri) {
   if (file2.state !== "ACTIVE") throw new Error("Gemini file unavailable: " + file2.state);
   return Buffer.from(await (await geminiRequest(resource + ":download?alt=media")).arrayBuffer());
 }
-async function pollOmni(id4, prompt) {
-  const response2 = await geminiRequest("interactions/" + encodeURIComponent(id4));
-  const result = geminiInteraction.parse(await response2.json());
-  if (result.id !== id4 || result.model && result.model !== OMNI_MODEL) throw new Error("Gemini interaction mismatch");
+async function pollOmni(id5, prompt) {
+  const response3 = await geminiRequest("interactions/" + encodeURIComponent(id5));
+  const result = geminiInteraction.parse(await response3.json());
+  if (result.id !== id5 || result.model && result.model !== OMNI_MODEL) throw new Error("Gemini interaction mismatch");
   if (["queued", "in_progress"].includes(result.status)) return { state: "running" };
   if (["failed", "cancelled", "canceled"].includes(result.status)) return { state: "failed", error: "Gemini interaction " + result.status };
   if (result.status !== "completed") throw new Error("Unexpected Gemini status: " + result.status);
@@ -52704,10 +53280,10 @@ async function generateOmni(args) {
     outputPath: args.outputPath ?? process.cwd(),
     filename: args.filename ?? "omni-" + Date.now() + ".mp4",
     submit: async () => {
-      const response2 = await geminiRequest("interactions", body);
-      return external_exports.object({ id: external_exports.string().min(1) }).parse(await response2.json()).id;
+      const response3 = await geminiRequest("interactions", body);
+      return external_exports.object({ id: external_exports.string().min(1) }).parse(await response3.json()).id;
     },
-    poll: (id4) => pollOmni(id4, args.prompt)
+    poll: (id5) => pollOmni(id5, args.prompt)
   });
 }
 
@@ -52715,7 +53291,7 @@ async function generateOmni(args) {
 var import_google_auth_library = __toESM(require_src5(), 1);
 import fs5 from "node:fs";
 import path5 from "node:path";
-import { execFileSync as execFileSync5 } from "node:child_process";
+import { execFileSync as execFileSync6 } from "node:child_process";
 var VEO_MODELS = ["veo-3.1-generate-001", "veo-3.1-fast-generate-001", "veo-3.1-lite-generate-001"];
 var [standard, fast, lite] = VEO_MODELS;
 var VEO_CONSTRAINTS = Object.fromEntries(VEO_MODELS.map((model3) => [model3, {
@@ -52735,7 +53311,7 @@ function veoSubjectIssue(assets, model3 = standard, owners = [], registered) {
   const limit = VEO_CONSTRAINTS[model3]?.maxAssetImages ?? 0;
   if (!limit || !assets.length || assets.length > limit)
     return model3 + " accepts " + (limit ? "1 to " + limit : "no") + " subject images";
-  const subjects = new Set(owners.map((id4) => "character:" + id4));
+  const subjects = new Set(owners.map((id5) => "character:" + id5));
   const folders = /* @__PURE__ */ new Set();
   const roles = /* @__PURE__ */ new Set();
   for (const asset of assets) {
@@ -52744,14 +53320,14 @@ function veoSubjectIssue(assets, model3 = standard, owners = [], registered) {
     if (role2 !== "continuity") roles.add(role2);
     if (asset.character) subjects.add("character:" + asset.character);
     const identities = registered?.get(asset.path);
-    for (const id4 of identities ?? []) subjects.add(id4);
+    for (const id5 of identities ?? []) subjects.add(id5);
     const dir = path5.dirname(asset.path);
     if (path5.basename(path5.dirname(dir)) === "characters") subjects.add("character:" + path5.basename(dir));
     else if (!identities?.size && fs5.existsSync(path5.join(dir, "panels.json"))) folders.add(dir);
   }
   if (subjects.size > 1 || folders.size > 1 || roles.size > 1) return "Veo asset references must show the same subject";
 }
-var common2 = {
+var common4 = {
   model: external_exports.enum(VEO_MODELS).default(standard),
   prompt: external_exports.string().trim().min(1),
   resolution: external_exports.enum(["720p", "1080p", "4k"]).default("720p"),
@@ -52772,10 +53348,10 @@ var checkResolution = (v, ctx) => {
   if ((v.resolution === "1080p" || v.resolution === "4k") && v.durationSeconds !== void 0 && v.durationSeconds !== 8)
     ctx.addIssue({ code: "custom", path: ["durationSeconds"], message: "1080p and 4k require durationSeconds: 8" });
 };
-var veoTextSchema = external_exports.object({ ...common2, ...duration }).strict().superRefine(checkResolution);
-var veoImageSchema = external_exports.object({ ...common2, ...duration, sourceImagePath: external_exports.string().min(1), lastImagePath: external_exports.string().min(1).optional() }).strict().superRefine(checkResolution);
+var veoTextSchema = external_exports.object({ ...common4, ...duration }).strict().superRefine(checkResolution);
+var veoImageSchema = external_exports.object({ ...common4, ...duration, sourceImagePath: external_exports.string().min(1), lastImagePath: external_exports.string().min(1).optional() }).strict().superRefine(checkResolution);
 var veoReferenceSchema = external_exports.object({
-  ...common2,
+  ...common4,
   durationSeconds: external_exports.literal(8).default(8),
   referenceImagePaths: external_exports.array(external_exports.string().min(1)).min(1).max(3)
 }).strict().superRefine((v, ctx) => {
@@ -52783,9 +53359,9 @@ var veoReferenceSchema = external_exports.object({
   if (v.model === lite) ctx.addIssue({ code: "custom", path: ["model"], message: "Veo Lite does not accept asset reference images" });
 });
 var veoExtendSchema = external_exports.object({
-  ...common2,
-  resolution: common2.resolution.removeDefault().optional(),
-  aspectRatio: common2.aspectRatio.removeDefault().optional(),
+  ...common4,
+  resolution: common4.resolution.removeDefault().optional(),
+  aspectRatio: common4.aspectRatio.removeDefault().optional(),
   sourceVideoPath: external_exports.string().min(1)
 }).strict().superRefine(checkResolution);
 function image(file2) {
@@ -52805,7 +53381,7 @@ function buildVeoBody(request) {
   } else if ("sourceVideoPath" in request) {
     const file2 = request.sourceVideoPath;
     if (fs5.statSync(file2).size > 20 * 1024 * 1024) throw new Error("Veo input video exceeds 20 MB");
-    const probe3 = JSON.parse(execFileSync5("ffprobe", [
+    const probe3 = JSON.parse(execFileSync6("ffprobe", [
       "-v",
       "error",
       "-select_streams",
@@ -52862,10 +53438,10 @@ async function headers() {
   const authorization = token ? { Authorization: "Bearer " + token } : Object.fromEntries(await auth.getRequestHeaders());
   return { ...authorization, "Content-Type": "application/json" };
 }
-function veoStatus(response2) {
-  if (response2.error) return { state: "failed", error: String(response2.error.message ?? "Google Cloud operation failed") };
-  if (response2.done !== true) return { state: "running" };
-  const result = response2.response;
+function veoStatus(response3) {
+  if (response3.error) return { state: "failed", error: String(response3.error.message ?? "Google Cloud operation failed") };
+  if (response3.done !== true) return { state: "running" };
+  const result = response3.response;
   const video = result?.videos?.[0];
   if (!video?.bytesBase64Encoded || video.mimeType !== "video/mp4")
     return { state: "failed", error: "No MP4 returned; filtered outputs: " + (result?.raiMediaFilteredCount ?? 0) };
@@ -52873,11 +53449,11 @@ function veoStatus(response2) {
   if (bytes.length < 12 || bytes.toString("ascii", 4, 8) !== "ftyp") return { state: "failed", error: "Invalid inline MP4 in completed Veo response" };
   return { state: "done", bytes };
 }
-async function pollVeo(model3, id4) {
+async function pollVeo(model3, id5) {
   const resource = modelResource(model3);
-  if (!id4.startsWith(resource + "/operations/") || !/^[a-zA-Z0-9_-]+$/.test(id4.slice((resource + "/operations/").length)))
+  if (!id5.startsWith(resource + "/operations/") || !/^[a-zA-Z0-9_-]+$/.test(id5.slice((resource + "/operations/").length)))
     throw new Error("Operation does not belong to the selected Google Cloud project and model");
-  return veoStatus(await vendorJson(endpoint(resource) + ":fetchPredictOperation", { method: "POST", headers: await headers(), body: JSON.stringify({ operationName: id4 }) }));
+  return veoStatus(await vendorJson(endpoint(resource) + ":fetchPredictOperation", { method: "POST", headers: await headers(), body: JSON.stringify({ operationName: id5 }) }));
 }
 async function generateVeo(request) {
   let body, resource, submitHeaders;
@@ -52897,7 +53473,7 @@ async function generateVeo(request) {
       if (typeof op.name !== "string" || !op.name.startsWith(resource + "/operations/")) throw new Error("Missing Google Cloud operation name");
       return op.name;
     },
-    poll: (id4) => pollVeo(request.model, id4)
+    poll: (id5) => pollVeo(request.model, id5)
   });
 }
 function veoPriceKey(model3, resolution3, audio) {
@@ -52907,8 +53483,8 @@ function veoPriceKey(model3, resolution3, audio) {
 
 // src/muse-video.ts
 import { createHash as createHash4 } from "node:crypto";
-import { execFileSync as execFileSync6 } from "node:child_process";
-import { readFileSync as readFileSync7, realpathSync as realpathSync2 } from "node:fs";
+import { execFileSync as execFileSync7 } from "node:child_process";
+import { readFileSync as readFileSync8, realpathSync as realpathSync2 } from "node:fs";
 import { basename as basename4 } from "node:path";
 var MUSE_RATIOS = ["16:9", "9:16", "4:3", "3:4", "1:1", "21:9"];
 var MUSE_DEFAULT_MODEL = "muse-video-2.0";
@@ -52958,7 +53534,6 @@ var MUSE_CONSTRAINTS = Object.freeze({
     }
   }
 });
-var MUSE_MODELS = Object.keys(MUSE_CONSTRAINTS);
 var IMAGE_EXT2 = [".png", ".jpg", ".jpeg", ".webp"];
 var AUDIO_EXT2 = [".wav", ".mp3", ".ogg", ".flac", ".m4a"];
 var VIDEO_EXT = [".mp4", ".mov"];
@@ -53055,7 +53630,7 @@ function checkModelConstraints(operation, v, ctx, catalog = MUSE_CONSTRAINTS) {
 }
 function buildMuseSchemas(catalog = MUSE_CONSTRAINTS) {
   const bounds = catalogBounds(catalog);
-  const shared3 = {
+  const shared4 = {
     model: external_exports.string().min(1).default(MUSE_DEFAULT_MODEL).describe("Meta Muse video model ID."),
     prompt: external_exports.string().trim().min(1).max(bounds.maxPrompt).describe("English scene, action, camera and sound; quoted dialogue in the video language. Tags: @Image1, @Video1, @Audio1 (no space, case-sensitive)."),
     resolution: external_exports.string().min(1).optional().describe("Output resolution; defaults to the selected model default (720p on muse-video-2.0)."),
@@ -53066,28 +53641,28 @@ function buildMuseSchemas(catalog = MUSE_CONSTRAINTS) {
     filename: bareFilenameSchema("video").refine((name2) => /\.mp4$/i.test(name2), "Use an MP4 filename").optional().describe("MP4 filename.")
   };
   const durationField = external_exports.number().int().min(bounds.minDuration).max(bounds.maxDuration).optional().describe(`Whole seconds (${bounds.minDuration}\u2013${bounds.maxDuration}); defaults to the selected model default.`);
-  const text3 = external_exports.object({ ...shared3, durationSeconds: durationField }).strict().superRefine((v, ctx) => checkModelConstraints("text", v, ctx, catalog));
+  const text4 = external_exports.object({ ...shared4, durationSeconds: durationField }).strict().superRefine((v, ctx) => checkModelConstraints("text", v, ctx, catalog));
   const image2 = external_exports.object({
-    ...shared3,
+    ...shared4,
     durationSeconds: durationField,
     sourceImagePath: external_exports.string().min(1).describe("Opening guide image (PNG/JPEG/WebP), sent as @Image1; prompt-guided, not pixel-locked.")
   }).strict().superRefine((v, ctx) => checkModelConstraints("image", v, ctx, catalog));
   const reference3 = external_exports.object({
-    ...shared3,
+    ...shared4,
     durationSeconds: durationField,
     referenceImagePaths: external_exports.array(external_exports.string().min(1)).min(1).max(bounds.maxImages).describe("Ordered reference images (@Image1..@ImageN), opening composition last when guided."),
     referenceAudioPaths: external_exports.array(external_exports.string().min(1)).max(bounds.maxAudios).default([]).describe("Voice/audio references (@Audio1..@AudioN); 10\u201312 s clean solo speech works best."),
     referenceVideoPaths: external_exports.array(external_exports.string().min(1)).max(bounds.maxVideos).default([]).describe("Reference videos (@Video1..@VideoN): MP4/MOV, exact 24 fps, zero rotation, 720p, 4\u201330 s each, 30 s total.")
   }).strict().superRefine((v, ctx) => checkModelConstraints("reference", v, ctx, catalog));
   const audio = external_exports.object({
-    ...shared3,
+    ...shared4,
     durationSeconds: external_exports.number().int().min(bounds.minDuration).max(bounds.maxDuration).optional().describe("Optional whole seconds; when omitted, derived from audioPath length clamped up to the model minimum."),
     audioPath: external_exports.string().min(1).describe("Finished soundtrack (WAV recommended, up to 30 s), copied as @Audio1. Standalone/non-episode only."),
     referenceImagePaths: external_exports.array(external_exports.string().min(1)).max(bounds.maxImages).default([]).describe("Ordered reference images (@Image1..@ImageN), opening composition last when guided."),
     standaloneAudioAuthorized: external_exports.boolean().optional().describe("Explicit standalone authorization for soundtrack copying outside episode production.")
   }).strict().superRefine((v, ctx) => checkModelConstraints("audio", v, ctx, catalog));
   const extend = external_exports.object({
-    ...shared3,
+    ...shared4,
     durationSeconds: durationField,
     sourceVideoPath: external_exports.string().min(1).optional().describe("Local video to continue (MP4/MOV, exact 24 fps, zero rotation, exact output size, 4\u201364 s, \u226430 s total with referenceVideoPaths). Mutually exclusive with previousVideoId."),
     previousVideoId: external_exports.string().trim().min(1).optional().describe("Completed Meta video_id of your project to continue. Mutually exclusive with sourceVideoPath."),
@@ -53101,7 +53676,7 @@ function buildMuseSchemas(catalog = MUSE_CONSTRAINTS) {
       ctx.addIssue({ code: "custom", path: ["sourceVideoPath"], message: "Provide exactly one of sourceVideoPath or previousVideoId" });
     }
   });
-  return { text: text3, image: image2, reference: reference3, audio, extend };
+  return { text: text4, image: image2, reference: reference3, audio, extend };
 }
 var defaultSchemas = buildMuseSchemas(MUSE_CONSTRAINTS);
 var museTextSchema = defaultSchemas.text;
@@ -53156,9 +53731,9 @@ function parseMuseAudioCopyDirectives(prompt) {
 var EMAIL_SPAN_RE = /[\p{L}\p{N}._%+-]+@[\p{L}\p{N}.-]+\.[\p{L}]{2,}/gu;
 var QUOTED_SPAN_RE = /"[^"\n]*"|“[^”\n]*”|「[^」\n]*」/gu;
 var COMPACT_TAG_RE = /(?<![\p{L}\p{N}_@])@(Image|Audio|Video)(\d+)(?![\p{L}\p{N}_]|\.\d)/gu;
-function stripQuotedAndEmails(text3) {
+function stripQuotedAndEmails(text4) {
   const mask = (s2) => " ".repeat(s2.length);
-  return text3.replace(QUOTED_SPAN_RE, mask).replace(EMAIL_SPAN_RE, mask);
+  return text4.replace(QUOTED_SPAN_RE, mask).replace(EMAIL_SPAN_RE, mask);
 }
 function scanMusePromptTags(prompt) {
   const masked = stripQuotedAndEmails(prompt);
@@ -53185,11 +53760,11 @@ function stripMuseVoiceAdjectives(prompt) {
   return parts.map((part) => part.quoted ? part.text : part.text.replace(ACOUSTIC_ADJECTIVE_RE, "").replace(/[ \t]{2,}/g, " ")).join("");
 }
 function sha256File(file2) {
-  const buf = readFileSync7(file2);
+  const buf = readFileSync8(file2);
   return { sha256: createHash4("sha256").update(buf).digest("hex"), bytes: buf.length };
 }
 function probeMediaSync(file2) {
-  const stdout = execFileSync6("ffprobe", [
+  const stdout = execFileSync7("ffprobe", [
     "-v",
     "error",
     "-show_entries",
@@ -53457,7 +54032,7 @@ function museHeaders() {
   return { Authorization: `Bearer ${config.metaModelApiKey}` };
 }
 async function uploadMuseFile(entry2) {
-  const bytes = readFileSync7(entry2.path);
+  const bytes = readFileSync8(entry2.path);
   const actualSha = createHash4("sha256").update(bytes).digest("hex");
   if (actualSha !== entry2.sha256) {
     throw new Error(`muse_input_changed_after_approval: ${basename4(entry2.path)} changed after validation (expected ${entry2.sha256.slice(0, 12)}, got ${actualSha.slice(0, 12)})`);
@@ -53473,8 +54048,8 @@ async function uploadMuseFile(entry2) {
     body: form,
     timeoutMs: 5 * 6e4
   });
-  const id4 = json.id, returnedBytes = json.bytes, purpose = json.purpose, createdAt = json.created_at, expiresAt = json.expires_at;
-  if (typeof id4 !== "string" || !id4) throw new Error("Meta Files API response missing id");
+  const id5 = json.id, returnedBytes = json.bytes, purpose = json.purpose, createdAt = json.created_at, expiresAt = json.expires_at;
+  if (typeof id5 !== "string" || !id5) throw new Error("Meta Files API response missing id");
   if (typeof returnedBytes === "number" && returnedBytes !== bytes.length) {
     throw new Error(`Meta Files API byte mismatch for ${basename4(entry2.path)}: expected ${bytes.length}, got ${returnedBytes}`);
   }
@@ -53484,18 +54059,18 @@ async function uploadMuseFile(entry2) {
   if (typeof expiresAt !== "number" || !Number.isFinite(expiresAt) || typeof createdAt === "number" && expiresAt < createdAt + 3600 - 60) {
     throw new Error("Meta Files API did not confirm file expiration policy; failing closed to protect team storage");
   }
-  return id4;
+  return id5;
 }
 async function buildMuseWireBody(prepared, upload) {
   const uploadedFileIds = [];
   const up = async (entry2) => {
-    const actualSha = createHash4("sha256").update(readFileSync7(entry2.path)).digest("hex");
+    const actualSha = createHash4("sha256").update(readFileSync8(entry2.path)).digest("hex");
     if (actualSha !== entry2.sha256) {
       throw new Error(`input_changed_after_approval: ${basename4(entry2.path)} changed after validation (expected ${entry2.sha256.slice(0, 12)}, got ${actualSha.slice(0, 12)})`);
     }
-    const id4 = await upload(entry2);
-    uploadedFileIds.push(id4);
-    return id4;
+    const id5 = await upload(entry2);
+    uploadedFileIds.push(id5);
+    return id5;
   };
   const body = {
     model: prepared.model,
@@ -53529,20 +54104,20 @@ function formatMuseError(err) {
   const retry = typeof e2.retryable === "boolean" ? ` (retryable=${e2.retryable})` : "";
   return [typeof e2.code === "string" && e2.code, typeof e2.message === "string" && e2.message].filter(Boolean).join(": ") + reasons + retry || "Meta Muse job failed";
 }
-async function pollMuse(id4, ctx = {}) {
+async function pollMuse(id5, ctx = {}) {
   const now = ctx.now ?? Date.now;
   let json;
   try {
-    json = await vendorJson(`${config.metaModelBaseUrl}/videos/${encodeURIComponent(id4)}`, { headers: museHeaders() });
+    json = await vendorJson(`${config.metaModelBaseUrl}/videos/${encodeURIComponent(id5)}`, { headers: museHeaders() });
   } catch (error) {
     if (error instanceof VendorHttpError && error.status === 404 && typeof ctx.acceptedAt === "number") {
       const elapsedMs = now() - ctx.acceptedAt;
       if (elapsedMs < MUSE_FRESH_404_GRACE_MS) return { state: "running" };
-      throw new VendorHttpError(`Meta Muse job ${id4} returned HTTP 404 after ${Math.round(elapsedMs / 1e3)}s grace window`, 404, false);
+      throw new VendorHttpError(`Meta Muse job ${id5} returned HTTP 404 after ${Math.round(elapsedMs / 1e3)}s grace window`, 404, false);
     }
     throw error;
   }
-  if (typeof json.id === "string" && json.id !== id4) throw new Error(`Meta Muse job ID mismatch: expected ${id4}, got ${json.id}`);
+  if (typeof json.id === "string" && json.id !== id5) throw new Error(`Meta Muse job ID mismatch: expected ${id5}, got ${json.id}`);
   if (ctx.expectedModel && typeof json.model === "string" && json.model !== ctx.expectedModel) {
     throw new Error(`Meta Muse model mismatch: expected ${ctx.expectedModel}, got ${json.model}`);
   }
@@ -53552,14 +54127,14 @@ async function pollMuse(id4, ctx = {}) {
   if (status !== "completed") throw new Error(`Unexpected Meta Muse status: ${status || "empty"}`);
   const secondsRaw = json.seconds;
   const seconds2 = typeof secondsRaw === "string" && /^[1-9]\d*$/.test(secondsRaw) ? Number(secondsRaw) : typeof secondsRaw === "number" && Number.isInteger(secondsRaw) && secondsRaw > 0 ? secondsRaw : void 0;
-  const response2 = await fetch(`${config.metaModelBaseUrl}/videos/${encodeURIComponent(id4)}/content`, {
+  const response3 = await fetch(`${config.metaModelBaseUrl}/videos/${encodeURIComponent(id5)}/content`, {
     headers: museHeaders(),
     signal: AbortSignal.timeout(10 * 6e4)
   });
-  if (!response2.ok) {
-    throw new VendorHttpError(`Meta Muse content download failed (HTTP ${response2.status})`, response2.status, false);
+  if (!response3.ok) {
+    throw new VendorHttpError(`Meta Muse content download failed (HTTP ${response3.status})`, response3.status, false);
   }
-  const bytes = Buffer.from(await response2.arrayBuffer());
+  const bytes = Buffer.from(await response3.arrayBuffer());
   if (bytes.length < 12 || bytes.toString("ascii", 4, 8) !== "ftyp") {
     throw new Error("Invalid Meta Muse MP4 output (missing ftyp header)");
   }
@@ -53567,7 +54142,7 @@ async function pollMuse(id4, ctx = {}) {
     state: "done",
     bytes,
     meta: {
-      providerId: id4,
+      providerId: id5,
       model: typeof json.model === "string" ? json.model : ctx.expectedModel ?? MUSE_DEFAULT_MODEL,
       size: typeof json.size === "string" ? json.size : void 0,
       seconds: seconds2,
@@ -53577,7 +54152,7 @@ async function pollMuse(id4, ctx = {}) {
   };
 }
 async function verifyMuseVideo(file2, expected) {
-  const head = readFileSync7(file2).subarray(0, 12);
+  const head = readFileSync8(file2).subarray(0, 12);
   if (head.length < 12 || head.toString("ascii", 4, 8) !== "ftyp") {
     throw new Error("Invalid Meta Muse MP4: missing ftyp header");
   }
@@ -53601,9 +54176,9 @@ async function verifyMuseVideo(file2, expected) {
   }
 }
 async function cleanupUploadedFiles(fileIds) {
-  for (const id4 of fileIds) {
+  for (const id5 of fileIds) {
     try {
-      await fetch(`${config.metaModelBaseUrl}/files/${encodeURIComponent(id4)}`, {
+      await fetch(`${config.metaModelBaseUrl}/files/${encodeURIComponent(id5)}`, {
         method: "DELETE",
         headers: museHeaders(),
         signal: AbortSignal.timeout(15e3)
@@ -53664,7 +54239,7 @@ async function generateMuseVideo(tool, rawArgs, ctx = {}) {
       acceptedAt = now();
       return json.id;
     },
-    poll: (id4) => pollMuse(id4, { acceptedAt, now, expectedModel: prepared.model })
+    poll: (id5) => pollMuse(id5, { acceptedAt, now, expectedModel: prepared.model })
   });
   if (result.success) {
     await cleanupUploadedFiles(wire.uploadedFileIds);
@@ -53687,14 +54262,14 @@ async function generateMuseVideo(tool, rawArgs, ctx = {}) {
 
 // src/wan-video.ts
 import { createHash as createHash6 } from "node:crypto";
-import { execFileSync as execFileSync7 } from "node:child_process";
-import { readFileSync as readFileSync9, realpathSync as realpathSync3 } from "node:fs";
+import { execFileSync as execFileSync8 } from "node:child_process";
+import { readFileSync as readFileSync10, realpathSync as realpathSync3 } from "node:fs";
 import { basename as basename6, extname as extname2 } from "node:path";
 
 // src/fal-queue.ts
 import { createHash as createHash5 } from "node:crypto";
 import dns from "node:dns";
-import { readFileSync as readFileSync8 } from "node:fs";
+import { readFileSync as readFileSync9 } from "node:fs";
 import http3 from "node:http";
 import https2 from "node:https";
 import net from "node:net";
@@ -53886,7 +54461,7 @@ function falAuthHeaders(opts, extra = {}) {
   return { Authorization: `Key ${apiKey}`, ...extra };
 }
 async function uploadFalFile(entry2, opts = {}) {
-  const bytes = readFileSync8(entry2.path);
+  const bytes = readFileSync9(entry2.path);
   if (bytes.length > FAL_MAX_SINGLE_PUT_BYTES) {
     throw new Error(`fal_upload_size_exceeded: ${basename5(entry2.path)} is ${bytes.length} bytes; single-PUT limit is ${FAL_MAX_SINGLE_PUT_BYTES} bytes`);
   }
@@ -54121,7 +54696,7 @@ async function runFalVideoJob(params) {
       params.onAccepted?.({ ...submitted, acceptedAt });
       return submitted.requestId;
     },
-    poll: (id4) => pollFalVideoJob(appId, id4, { ...opts, acceptedAt, model: params.model, endpointId: params.endpointId })
+    poll: (id5) => pollFalVideoJob(appId, id5, { ...opts, acceptedAt, model: params.model, endpointId: params.endpointId })
   });
 }
 
@@ -54169,7 +54744,6 @@ var WAN_CONSTRAINTS = Object.freeze({
     })
   })
 });
-var WAN_MODELS = Object.keys(WAN_CONSTRAINTS);
 function wanModelSpec(model3 = WAN_DEFAULT_MODEL, catalog = WAN_CONSTRAINTS) {
   if (!Object.hasOwn(catalog, model3)) {
     throw new Error(`video_engine_unsupported: unsupported Wan model "${model3}" (available: ${Object.keys(catalog).join(", ")})`);
@@ -54220,7 +54794,7 @@ function buildWanSchemas(catalog = WAN_CONSTRAINTS) {
   const promptField = external_exports.string().trim().min(1).max(maxPrompt).describe("English video prompt. Reference inputs as Image 1..50, Video 1..10, Audio 1..10.");
   const durField = external_exports.number().int().min(minDur).max(maxDur).optional().describe("Output duration in whole seconds (2\u201345; default: 5).");
   const audioField = external_exports.boolean().optional().describe("Generate synchronized audio track (default: true; set false for silent output).");
-  const common8 = {
+  const common10 = {
     model: modelEnum,
     prompt: promptField,
     resolution: resEnum,
@@ -54259,16 +54833,16 @@ function buildWanSchemas(catalog = WAN_CONSTRAINTS) {
     }
   };
   return {
-    text: external_exports.object({ ...common8, durationSeconds: durField, aspectRatio: ratioEnum }).strict().superRefine(checkModelOp("text")),
+    text: external_exports.object({ ...common10, durationSeconds: durField, aspectRatio: ratioEnum }).strict().superRefine(checkModelOp("text")),
     image: external_exports.object({
-      ...common8,
+      ...common10,
       sourceImagePath: external_exports.string().trim().min(1).describe("Local opening frame image (PNG/JPEG/WebP)."),
       lastImagePath: external_exports.string().trim().min(1).optional().describe("Optional local ending frame image."),
       durationSeconds: durField,
       aspectRatio: ratioEnum
     }).strict().superRefine(checkModelOp("image")),
     reference: external_exports.object({
-      ...common8,
+      ...common10,
       referenceImagePaths: external_exports.array(external_exports.string().trim().min(1)).max(maxImgs).optional().describe("Up to 50 ordered reference images (Image 1..50)."),
       referenceVideoPaths: external_exports.array(external_exports.string().trim().min(1)).max(maxVids).optional().describe("Up to 10 reference videos (Video 1..10, 2\u201345 s each, \u226445 s total)."),
       referenceAudioPaths: external_exports.array(external_exports.string().trim().min(1)).max(maxAuds).optional().describe("Up to 10 WAV/MP3 voice/audio clips (Audio 1..10, 2\u201345 s each, \u226415 MB, \u226445 s total)."),
@@ -54276,14 +54850,14 @@ function buildWanSchemas(catalog = WAN_CONSTRAINTS) {
       aspectRatio: ratioEnum
     }).strict().superRefine(checkModelOp("reference")),
     edit: external_exports.object({
-      ...common8,
+      ...common10,
       sourceVideoPath: external_exports.string().trim().min(1).describe("Local source video to edit (Video 1). Output follows source length."),
       referenceImagePaths: external_exports.array(external_exports.string().trim().min(1)).max(maxImgs).optional().describe("Up to 50 ordered reference images (Image 1..50)."),
       referenceVideoPaths: external_exports.array(external_exports.string().trim().min(1)).max(maxExtraVids).optional().describe("Up to 9 extra reference videos (Video 2..10; combined with source \u226445 s)."),
       referenceAudioPaths: external_exports.array(external_exports.string().trim().min(1)).max(maxAuds).optional().describe("Up to 10 WAV/MP3 audio clips (standalone/non-episode only).")
     }).strict().superRefine(checkModelOp("edit")),
     extend: external_exports.object({
-      ...common8,
+      ...common10,
       sourceVideoPath: external_exports.string().trim().min(1).describe("Local source video to extend (Video 1)."),
       referenceVideoPaths: external_exports.array(external_exports.string().trim().min(1)).max(maxExtraVids).optional().describe("Up to 9 extra reference videos (Video 2..10; combined with source \u226445 s)."),
       durationSeconds: durField
@@ -54309,11 +54883,11 @@ function scanWanPromptTags(prompt) {
   }));
 }
 function sha256File2(file2) {
-  const buf = readFileSync9(file2);
+  const buf = readFileSync10(file2);
   return { sha256: createHash6("sha256").update(buf).digest("hex"), bytes: buf.length };
 }
 function probeMediaSync2(file2) {
-  const stdout = execFileSync7("ffprobe", [
+  const stdout = execFileSync8("ffprobe", [
     "-v",
     "error",
     "-show_entries",
@@ -54533,7 +55107,7 @@ async function buildWanWireBody(prepared, upload) {
   return body;
 }
 async function verifyWanVideo(file2, expected) {
-  const head = readFileSync9(file2).subarray(0, 12);
+  const head = readFileSync10(file2).subarray(0, 12);
   if (head.length < 12 || head.toString("ascii", 4, 8) !== "ftyp") {
     throw new Error("Invalid HappyWan MP4: missing ftyp header");
   }
@@ -54581,7 +55155,7 @@ async function generateWanVideo(tool, rawArgs, ctx = {}) {
   try {
     wireBody = await buildWanWireBody(prepared, async (entry2) => {
       if (approvedDigests) {
-        const actualSha = createHash6("sha256").update(readFileSync9(entry2.path)).digest("hex");
+        const actualSha = createHash6("sha256").update(readFileSync10(entry2.path)).digest("hex");
         if (actualSha !== entry2.sha256 || approvedDigests.get(entry2.path) !== actualSha) {
           throw new Error(`input_changed_after_approval: ${basename6(entry2.path)} changed after plan approval`);
         }
@@ -54622,8 +55196,8 @@ async function generateWanVideo(tool, rawArgs, ctx = {}) {
 
 // src/kling-video.ts
 import { createHash as createHash7, randomUUID as randomUUID3 } from "node:crypto";
-import { execFileSync as execFileSync8 } from "node:child_process";
-import { existsSync as existsSync3, readFileSync as readFileSync10, realpathSync as realpathSync4, statSync as statSync8 } from "node:fs";
+import { execFileSync as execFileSync9 } from "node:child_process";
+import { existsSync as existsSync3, readFileSync as readFileSync11, realpathSync as realpathSync4, statSync as statSync7 } from "node:fs";
 import path6, { basename as basename7 } from "node:path";
 var KLING_V4_TEXT_ASPECT_RATIOS = ["16:9", "9:16", "1:1", "4:3", "3:4", "21:9"];
 var KLING_ALL_ASPECT_RATIOS = ["auto", "16:9", "9:16", "1:1", "4:3", "3:4", "21:9"];
@@ -54714,7 +55288,6 @@ var KLING_CONSTRAINTS = Object.freeze({
     draftUpgradePriceKey: "kling.v45.draft_upgrade.1080p"
   })
 });
-var KLING_MODELS = Object.keys(KLING_CONSTRAINTS);
 function klingModelSpec(model3 = KLING_DEFAULT_MODEL, catalog = KLING_CONSTRAINTS) {
   if (!Object.hasOwn(catalog, model3)) {
     throw new Error(`video_engine_unsupported: unsupported Kling model "${model3}" (available: ${Object.keys(catalog).join(", ")})`);
@@ -54992,11 +55565,11 @@ function scanKlingPromptTags(prompt) {
   });
 }
 function sha256File3(file2) {
-  const buf = readFileSync10(file2);
+  const buf = readFileSync11(file2);
   return { sha256: createHash7("sha256").update(buf).digest("hex"), bytes: buf.length };
 }
 function probeMediaSync3(file2) {
-  const stdout = execFileSync8("ffprobe", [
+  const stdout = execFileSync9("ffprobe", [
     "-v",
     "error",
     "-show_entries",
@@ -55188,8 +55761,8 @@ function prepareKlingRequest(tool, rawArgs, ctx = {}) {
   }
   const voiceIds = Array.isArray(parsed.voiceIds) ? parsed.voiceIds.map((v) => String(v)) : [];
   const textsToScan = multiPrompt ? multiPrompt.map((s2) => s2.prompt) : finalPrompt ? [finalPrompt] : [];
-  for (const text3 of textsToScan) {
-    for (const tag of scanKlingPromptTags(text3)) {
+  for (const text4 of textsToScan) {
+    for (const tag of scanKlingPromptTags(text4)) {
       if (tag.kind === "element" && tag.index > elements.length) {
         throw new Error(`Prompt references "${tag.raw}", but only ${elements.length} element(s) are attached`);
       }
@@ -55304,16 +55877,16 @@ async function buildKlingWireBody(prepared, upload) {
           ...el.voiceId ? { voice_id: el.voiceId } : {}
         });
       } else {
-        const item = {
+        const item2 = {
           frontal_image_url: await upload(el.frontalImage)
         };
         if (el.referenceImages?.length) {
           const refs = [];
           for (const r2 of el.referenceImages) refs.push(await upload(r2));
-          item.reference_image_urls = refs;
+          item2.reference_image_urls = refs;
         }
-        if (el.voiceId) item.voice_id = el.voiceId;
-        serialized.push(item);
+        if (el.voiceId) item2.voice_id = el.voiceId;
+        serialized.push(item2);
       }
     }
     body.elements = serialized;
@@ -55321,7 +55894,7 @@ async function buildKlingWireBody(prepared, upload) {
   return body;
 }
 async function verifyKlingVideo(file2, expected) {
-  const head = readFileSync10(file2).subarray(0, 12);
+  const head = readFileSync11(file2).subarray(0, 12);
   if (head.length < 12 || head.toString("ascii", 4, 8) !== "ftyp") {
     throw new Error("Invalid Kling MP4: missing ftyp header");
   }
@@ -55377,7 +55950,7 @@ async function generateKlingVideo(tool, rawArgs, ctx = {}) {
   try {
     wireBody = await buildKlingWireBody(prepared, async (entry2) => {
       if (approvedDigests) {
-        const actualSha = createHash7("sha256").update(readFileSync10(entry2.path)).digest("hex");
+        const actualSha = createHash7("sha256").update(readFileSync11(entry2.path)).digest("hex");
         if (actualSha !== entry2.sha256 || approvedDigests.get(entry2.path) !== actualSha) {
           throw new Error(`input_changed_after_approval: ${basename7(entry2.path)} changed after plan approval`);
         }
@@ -55424,7 +55997,7 @@ async function generateKlingVideo(tool, rawArgs, ctx = {}) {
 }
 
 // src/ltx-desktop-local.ts
-import { statSync as statSync9 } from "node:fs";
+import { statSync as statSync8 } from "node:fs";
 import path7 from "node:path";
 
 // src/astra-genai-client.ts
@@ -55518,7 +56091,7 @@ async function requestGenai(method, route, body, timeoutMs = 6e4, onResponse, si
 }
 async function requestGenaiOnce(method, route, body, timeoutMs, onResponse, signal, requestId, credentialRoute) {
   const key = requireAstraGenaiKey(credentialRoute);
-  const response2 = await fetch(astraGenaiBaseUrl(credentialRoute) + route, {
+  const response3 = await fetch(astraGenaiBaseUrl(credentialRoute) + route, {
     method,
     redirect: "error",
     signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]) : AbortSignal.timeout(timeoutMs),
@@ -55526,29 +56099,29 @@ async function requestGenaiOnce(method, route, body, timeoutMs, onResponse, sign
     headers: { Authorization: `Bearer ${key}`, ...requestId ? { "X-Request-ID": requestId } : {}, ...body === void 0 ? {} : { "Content-Type": "application/json" } },
     ...body === void 0 ? {} : { body: JSON.stringify(body) }
   });
-  const text3 = await response2.text();
-  if (!response2.ok) {
-    const detail = text3.replaceAll(key, "[redacted]").slice(0, 2e3);
+  const text4 = await response3.text();
+  if (!response3.ok) {
+    const detail = text4.replaceAll(key, "[redacted]").slice(0, 2e3);
     let priorityHold = false;
-    let terminal = response2.status >= 400 && response2.status < 500 && ![408, 409, 425].includes(response2.status);
+    let terminal = response3.status >= 400 && response3.status < 500 && ![408, 409, 425].includes(response3.status);
     try {
-      const evidence = JSON.parse(text3);
-      priorityHold = response2.status === 503 && productionHoldSchema.safeParse(evidence).success;
+      const evidence = JSON.parse(text4);
+      priorityHold = response3.status === 503 && productionHoldSchema.safeParse(evidence).success;
       terminal ||= typeof evidence.request_id === "string" && ["failed", "FAILED", "error"].includes(evidence.status ?? evidence.output?.task_status);
     } catch {
     }
-    const retryAfter = response2.headers.get("retry-after");
+    const retryAfter = response3.headers.get("retry-after");
     const Failure = priorityHold ? ProductionHold : GenaiRequestError;
     throw new Failure(
-      `ASTRA GenAI HTTP ${response2.status}: ${detail}`,
+      `ASTRA GenAI HTTP ${response3.status}: ${detail}`,
       terminal,
-      response2.status,
+      response3.status,
       retryAfter !== null && /^\d+$/.test(retryAfter) ? Number(retryAfter) : void 0
     );
   }
-  onResponse?.(response2.headers);
+  onResponse?.(response3.headers);
   try {
-    return JSON.parse(text3);
+    return JSON.parse(text4);
   } catch {
     throw new Error("ASTRA GenAI returned a non-JSON response; inspect the existing request before retrying.");
   }
@@ -55574,9 +56147,9 @@ async function pollGenaiJob(check, pending, signal, statusRetries = 1) {
 async function downloadGenaiResult(uri) {
   const url = new URL(uri, astraGenaiBaseUrl() + "/");
   if (!["https:", "http:"].includes(url.protocol) || url.username || url.password) throw new Error("Invalid GenAI result URL");
-  const response2 = await fetch(url, { redirect: "error", signal: AbortSignal.timeout(12e4) });
-  if (!response2.ok) throw new Error(`ASTRA GenAI result download failed (HTTP ${response2.status}); reuse the existing job, do not regenerate.`);
-  return Buffer.from(await response2.arrayBuffer());
+  const response3 = await fetch(url, { redirect: "error", signal: AbortSignal.timeout(12e4) });
+  if (!response3.ok) throw new Error(`ASTRA GenAI result download failed (HTTP ${response3.status}); reuse the existing job, do not regenerate.`);
+  return Buffer.from(await response3.arrayBuffer());
 }
 var genaiImageUriSchema = external_exports.string().min(1).refine((value) => {
   if (/^data:image\/(png|jpeg);base64,[A-Za-z0-9+/]+=*$/.test(value)) return true;
@@ -55592,7 +56165,7 @@ async function requestGenaiMedia(route, body, credentialRoute = route, signal) {
     throw new Error("Unsupported private gateway media route");
   const key = requireAstraGenaiKey(credentialRoute);
   const form = body instanceof FormData;
-  const response2 = await fetch(astraGenaiBaseUrl(credentialRoute) + route, {
+  const response3 = await fetch(astraGenaiBaseUrl(credentialRoute) + route, {
     method: body === void 0 ? "GET" : "POST",
     redirect: "error",
     signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(30 * 6e4)]) : AbortSignal.timeout(30 * 6e4),
@@ -55600,16 +56173,16 @@ async function requestGenaiMedia(route, body, credentialRoute = route, signal) {
     headers: { Authorization: `Bearer ${key}`, ...body && !form ? { "Content-Type": "application/json" } : {} },
     ...body === void 0 ? {} : { body: form ? body : JSON.stringify(body) }
   });
-  if (!response2.ok) {
-    const retryAfter = response2.headers.get("retry-after");
+  if (!response3.ok) {
+    const retryAfter = response3.headers.get("retry-after");
     throw new GenaiRequestError(
-      `ASTRA GenAI HTTP ${response2.status}: ${(await response2.text()).replaceAll(key, "[redacted]").slice(0, 2e3)}`,
-      response2.status >= 400 && response2.status < 500 && ![408, 409, 425].includes(response2.status),
-      response2.status,
-      response2.status === 429 && retryAfter !== null && /^\d+$/.test(retryAfter) ? Number(retryAfter) : void 0
+      `ASTRA GenAI HTTP ${response3.status}: ${(await response3.text()).replaceAll(key, "[redacted]").slice(0, 2e3)}`,
+      response3.status >= 400 && response3.status < 500 && ![408, 409, 425].includes(response3.status),
+      response3.status,
+      response3.status === 429 && retryAfter !== null && /^\d+$/.test(retryAfter) ? Number(retryAfter) : void 0
     );
   }
-  return Buffer.from(await response2.arrayBuffer());
+  return Buffer.from(await response3.arrayBuffer());
 }
 var genaiCatalogKind = external_exports.enum(["image", "speech", "common", "video", "desktop_video", "loras", "contracts"]);
 var genaiJobsSchema = external_exports.object({
@@ -55628,7 +56201,7 @@ var local = {
   outputPath: external_exports.string().optional(),
   filename: bareFilenameSchema("video").refine((n) => n.endsWith(".mp4")).optional()
 };
-var common3 = external_exports.object({
+var common5 = external_exports.object({
   model: model2,
   prompt: external_exports.string().trim().min(1),
   resolution: resolution2,
@@ -55638,14 +56211,14 @@ var common3 = external_exports.object({
   cameraMotion: external_exports.enum(["none", "dolly_in", "dolly_out", "dolly_left", "dolly_right", "jib_up", "jib_down", "static", "focus_shift"]).optional(),
   ...local
 }).strict();
-var desktopTextSchema = common3.extend({ duration: duration2, aspectRatio: aspect.default("16:9"), loras: loras.optional() }).strict();
-var desktopImageSchema = common3.extend({
+var desktopTextSchema = common5.extend({ duration: duration2, aspectRatio: aspect.default("16:9"), loras: loras.optional() }).strict();
+var desktopImageSchema = common5.extend({
   duration: duration2,
   aspectRatio: external_exports.union([aspect, external_exports.literal("auto")]).default("auto"),
   imagePath: external_exports.string().min(1),
   lastFramePath: external_exports.string().min(1).optional()
 }).strict();
-var desktopAudioSchema = common3.extend({
+var desktopAudioSchema = common5.extend({
   resolution: resolution2.default("540p"),
   prompt: external_exports.string().trim().default(""),
   seed: external_exports.number().int().safe().nullish(),
@@ -55743,7 +56316,7 @@ var LOCAL_DESKTOP_ENGINE = "ltx-desktop-local";
 var modelId = external_exports.string().regex(/^ltx-[a-z0-9.-]+$/i);
 var aspect2 = external_exports.enum(["21:9", "16:9", "3:2", "4:3", "1:1", "4:5", "9:16"]);
 var res = external_exports.enum(["270p", "360p", "540p", "720p", "1080p", "1440p", "2160p"]);
-var common4 = external_exports.object({
+var common6 = external_exports.object({
   model: modelId,
   prompt: external_exports.string().trim().min(1),
   resolution: res,
@@ -55753,7 +56326,7 @@ var common4 = external_exports.object({
   filename: bareFilenameSchema("video").refine((s2) => s2.endsWith(".mp4")).optional()
 }).strict();
 var DESKTOP_SECONDS = [2, 3, 4, 5, 6, 8, 10, 12, 14, 16, 18, 20];
-var picture = common4.extend({
+var picture = common6.extend({
   durationSeconds: external_exports.number().int().refine((n) => DESKTOP_SECONDS.includes(n)).default(2)
 });
 var localTextSchema = picture.extend({ aspectRatio: aspect2.default("16:9") });
@@ -55762,7 +56335,7 @@ var localImageSchema = picture.extend({
   imagePath: external_exports.string().min(1),
   lastFramePath: external_exports.string().min(1).optional()
 });
-var localAudioSchema = common4.extend({
+var localAudioSchema = common6.extend({
   aspectRatio: aspect2.default("16:9"),
   audioPath: external_exports.string().min(1),
   imagePath: external_exports.string().min(1).optional()
@@ -55813,7 +56386,7 @@ async function callDesktop(endpoint2, body) {
   const origin = localOrigin();
   const key = process.env.LTX_DESKTOP_API_KEY;
   if (!key) throw new Error("Set LTX_DESKTOP_API_KEY to the local Desktop backend credential.");
-  const response2 = await fetch(origin + endpoint2, {
+  const response3 = await fetch(origin + endpoint2, {
     method: body === void 0 ? "GET" : "POST",
     headers: {
       Authorization: "Bearer " + key,
@@ -55823,16 +56396,16 @@ async function callDesktop(endpoint2, body) {
     redirect: "error",
     signal: AbortSignal.timeout(6e4)
   });
-  if (!response2.ok) {
-    await response2.body?.cancel();
-    const status = response2.status;
+  if (!response3.ok) {
+    await response3.body?.cancel();
+    const status = response3.status;
     throw new VendorHttpError(
       "LTX Desktop " + endpoint2 + " returned HTTP " + status,
       status,
       status >= 400 && status < 500 && ![408, 409, 425, 429].includes(status)
     );
   }
-  return response2;
+  return response3;
 }
 async function localDesktopCatalog() {
   const specs = localSpecs.parse(await (await callDesktop("/api/generate/models-specs")).json());
@@ -55852,14 +56425,14 @@ function validateDesktopFiles(args) {
       // LTX Desktop's asset ingest refuses .ogg.
       field === "audioPath" ? [".mp3", ".wav", ".m4a"] : [".jpg", ".jpeg", ".png", ".webp"]
     );
-    const stat2 = statSync9(file2);
+    const stat2 = statSync8(file2);
     if (!stat2.isFile() || stat2.size === 0) throw new Error("Expected a nonempty local media file: " + file2);
   }
   if ("audioPath" in args) desktopAudioWindow(args, ltxApiAudioSeconds(args.audioPath));
 }
 var identifier = external_exports.string().regex(/^[a-zA-Z0-9_-]+$/);
-async function pollLocalDesktop(id4) {
-  const raw = await (await callDesktop("/api/generations/" + identifier.parse(id4))).json();
+async function pollLocalDesktop(id5) {
+  const raw = await (await callDesktop("/api/generations/" + identifier.parse(id5))).json();
   const job = external_exports.object({
     id: identifier,
     lane: external_exports.literal("local"),
@@ -55867,15 +56440,15 @@ async function pollLocalDesktop(id4) {
     error_code: external_exports.string().nullable().optional(),
     outputs: external_exports.array(external_exports.object({ id: identifier, media_kind: external_exports.string() }))
   }).parse(raw);
-  if (job.id !== id4) throw new Error("Desktop returned a different generation ID.");
+  if (job.id !== id5) throw new Error("Desktop returned a different generation ID.");
   if (["failed", "canceled", "cancelled"].includes(job.status))
     return { state: "failed", error: job.error_code || job.status };
   if (["queued", "running", "cancelling"].includes(job.status)) return { state: "running" };
   if (job.status !== "succeeded") throw new Error("Unrecognized Desktop generation status: " + job.status);
-  const asset = job.outputs.find((item) => item.media_kind === "video");
+  const asset = job.outputs.find((item2) => item2.media_kind === "video");
   if (!asset) throw new Error("Desktop returned no video asset.");
-  const response2 = await callDesktop("/api/assets/" + asset.id + "/bytes");
-  const bytes = Buffer.from(await response2.arrayBuffer());
+  const response3 = await callDesktop("/api/assets/" + asset.id + "/bytes");
+  const bytes = Buffer.from(await response3.arrayBuffer());
   if (bytes.toString("ascii", 4, 8) !== "ftyp") throw new Error("Desktop output is not an MP4.");
   return {
     state: "done",
@@ -55885,7 +56458,7 @@ async function pollLocalDesktop(id4) {
 }
 async function checkDesktopOffering(args, minimumSeconds) {
   const catalog = await localDesktopCatalog();
-  const model3 = catalog.models.find((item) => item.id === args.model);
+  const model3 = catalog.models.find((item2) => item2.id === args.model);
   const audio = typeof args.audioPath === "string";
   const operation = audio ? "a2v" : args.imagePath ? "i2v" : "t2v";
   if (catalog.unavailableReason || !model3?.capabilities?.[operation])
@@ -55994,7 +56567,7 @@ var omni2 = {
   configured: () => Boolean(config.geminiApiKey),
   modelConstraints: OMNI_CONSTRAINTS,
   seconds: omniSeconds,
-  poll: (args, id4) => pollOmni(id4, String(args.prompt))
+  poll: (args, id5) => pollOmni(id5, String(args.prompt))
 };
 var veo2 = {
   engine: "veo",
@@ -56003,14 +56576,14 @@ var veo2 = {
   configured: () => Boolean(config.googleCloudProject),
   modelConstraints: VEO_CONSTRAINTS,
   soundtrack: true,
-  poll: (args, id4) => pollVeo(String(args.model), id4)
+  poll: (args, id5) => pollVeo(String(args.model), id5)
 };
 var desktop = {
   engine: LOCAL_DESKTOP_ENGINE,
   deployment: "native-desktop-loopback",
   configured: localDesktopConfigured,
   modelConstraints: { discovery: "video_catalog with engine ltx-desktop-local", note: "Use a downloaded offering on this machine." },
-  poll: (_, id4) => pollLocalDesktop(id4)
+  poll: (_, id5) => pollLocalDesktop(id5)
 };
 var muse2 = {
   engine: "muse",
@@ -56018,7 +56591,7 @@ var muse2 = {
   configured: () => Boolean(config.metaModelApiKey),
   modelConstraints: MUSE_CONSTRAINTS,
   seconds: (args) => museSeconds(String(args.model ?? MUSE_DEFAULT_MODEL)),
-  poll: (args, id4, ctx) => pollMuse(id4, { acceptedAt: ctx?.acceptedAt, expectedModel: String(args.model ?? MUSE_DEFAULT_MODEL) }),
+  poll: (args, id5, ctx) => pollMuse(id5, { acceptedAt: ctx?.acceptedAt, expectedModel: String(args.model ?? MUSE_DEFAULT_MODEL) }),
   verify: (file2, args) => {
     const model3 = String(args.model ?? MUSE_DEFAULT_MODEL);
     const spec = museModelSpec(model3);
@@ -56044,7 +56617,7 @@ var wan2 = {
   modelConstraints: WAN_CONSTRAINTS,
   soundtrack: true,
   seconds: (args) => wanSeconds(String(args.model ?? WAN_DEFAULT_MODEL)),
-  poll: (args, id4, ctx) => pollWan(String(args.model ?? WAN_DEFAULT_MODEL), id4, { acceptedAt: ctx?.acceptedAt, appId: ctx?.appId }),
+  poll: (args, id5, ctx) => pollWan(String(args.model ?? WAN_DEFAULT_MODEL), id5, { acceptedAt: ctx?.acceptedAt, appId: ctx?.appId }),
   verify: (file2, args) => {
     const model3 = String(args.model ?? WAN_DEFAULT_MODEL);
     const spec = wanModelSpec(model3);
@@ -56066,7 +56639,7 @@ var kling2 = {
   configured: () => Boolean(config.falApiKey),
   modelConstraints: KLING_CONSTRAINTS,
   seconds: (args) => klingSeconds(String(args.model ?? KLING_DEFAULT_MODEL)),
-  poll: (args, id4, ctx) => pollKling(String(args.model ?? KLING_DEFAULT_MODEL), id4, { acceptedAt: ctx?.acceptedAt, appId: ctx?.appId }),
+  poll: (args, id5, ctx) => pollKling(String(args.model ?? KLING_DEFAULT_MODEL), id5, { acceptedAt: ctx?.acceptedAt, appId: ctx?.appId }),
   verify: async (file2, args) => {
     const model3 = String(args.model ?? KLING_DEFAULT_MODEL);
     const spec = klingModelSpec(model3);
@@ -56091,7 +56664,7 @@ var HOSTED_VIDEO_ROUTES = {
     deployment: "genai-gateway-higgsfield-mcp",
     operation: "reference",
     voice: "reference",
-    pinnedVoices: Object.fromEntries(Object.entries(HIGGSFIELD_MODELS).map(([id4, spec]) => [id4, spec.audioLimit])),
+    pinnedVoices: Object.fromEntries(Object.entries(HIGGSFIELD_MODELS).map(([id5, spec]) => [id5, spec.audioLimit])),
     modelConstraints: HIGGSFIELD_MODELS,
     schema: higgsfieldOptions,
     seconds: () => Array.from({ length: 27 }, (_, i2) => i2 + 4),
@@ -56145,7 +56718,7 @@ var HOSTED_VIDEO_ROUTES = {
     title: "Generate an LTX API video from a start frame",
     description: "Generate from a first and optional last frame using LTX_API_KEY. Use audio-to-video for supplied speech.",
     seconds: (a) => ltxApiSeconds(String(a.model ?? "ltx-2-5-pro"), String(a.resolution ?? "1920x1080"), Number(a.fps ?? 24)),
-    poll: (_, id4) => pollLtxApi("image-to-video", id4)
+    poll: (_, id5) => pollLtxApi("image-to-video", id5)
   },
   ltx_api_audio2video: {
     ...ltx,
@@ -56154,7 +56727,7 @@ var HOSTED_VIDEO_ROUTES = {
     voice: "supplied",
     title: "Generate an LTX API video from a voice track",
     description: "The supplied audio controls the clip length and speech. Supply a prompt or a first image, or both. Requires LTX_API_KEY.",
-    poll: (_, id4) => pollLtxApi("audio-to-video", id4)
+    poll: (_, id5) => pollLtxApi("audio-to-video", id5)
   },
   gemini_omni_text2video: {
     ...omni2,
@@ -56353,62 +56926,11 @@ var HOSTED_VIDEO_ROUTES = {
 };
 
 // src/video-registry.ts
-import { createRequire as createRequire15 } from "node:module";
+import { createRequire as createRequire17 } from "node:module";
 
 // src/mlx-serve-client.ts
-import { existsSync as existsSync4, mkdtempSync as mkdtempSync3, readFileSync as readFileSync11, rmSync as rmSync4, writeFileSync as writeFileSync3 } from "node:fs";
+import { existsSync as existsSync4, mkdtempSync as mkdtempSync3, readFileSync as readFileSync12, rmSync as rmSync4, writeFileSync as writeFileSync3 } from "node:fs";
 var import_undici3 = __toESM(require_undici(), 1);
-
-// src/image-models.ts
-var GPT_IMAGE_MODELS = [
-  "gpt-image-2",
-  "gpt-image-1.5",
-  "gpt-image-1",
-  "gpt-image-1-mini",
-  "gpt-image-2-2026-04-21",
-  "gpt-image-1.5-2025-12-16"
-];
-function gptImageFamily(model3) {
-  if (model3 === "gpt-image-2-2026-04-21") return "gpt-image-2";
-  if (model3 === "gpt-image-1.5-2025-12-16") return "gpt-image-1.5";
-  return model3;
-}
-var GPT_IMAGE_CONTRACTS = {
-  "gpt-image-2": { shutdown: null, flexibleSize: true, transparency: "preview", fidelity: [], rates: { text: 5, image: 8, output: 30 } },
-  "gpt-image-1.5": { shutdown: "2026-12-01", flexibleSize: false, transparency: "supported", fidelity: ["low", "high"], rates: { text: 5, image: 8, output: 32 } },
-  "gpt-image-1": { shutdown: "2026-10-23", flexibleSize: false, transparency: "supported", fidelity: ["low", "high"], rates: { text: 5, image: 10, output: 40 } },
-  "gpt-image-1-mini": { shutdown: "2026-12-01", flexibleSize: false, transparency: "supported", fidelity: ["low"], rates: { text: 2, image: 2.5, output: 8 } }
-};
-function gptImageContract(model3) {
-  return GPT_IMAGE_CONTRACTS[gptImageFamily(model3)];
-}
-function mlxImageFamily(model3 = "") {
-  if (/^(?:[^/]+\/)?MiniMax-H3-Image(?:-MLX-Serve-(?:4|8)bit)?$/i.test(model3)) return "h3-image";
-  if (/qwen.*image.*2[.-]1/i.test(model3)) return "qwen-2.1";
-  if (/mage[-_]?flow/i.test(model3)) return /edit/i.test(model3) ? "mage-edit" : "mage";
-  if (/krea[-_]?2/i.test(model3)) return "krea";
-  if (/flux[.-]?2[-_]?klein/i.test(model3)) return "flux-klein";
-  return "unknown";
-}
-function validateMlxImageOperation(model3, operation, args) {
-  const family = mlxImageFamily(model3);
-  if (operation === "edit" && !["flux-klein", "mage-edit", "qwen-2.1", "h3-image"].includes(family))
-    throw new Error("image_operation_unsupported: select an identified editing pack");
-  if (operation === "variation" && !["flux-klein", "krea"].includes(family))
-    throw new Error("image_operation_unsupported: this pack has no verified strength-based variation");
-  if (args.transparent === true && family !== "qwen-2.1")
-    throw new Error("image_transparency_unsupported: transparent requires Qwen-Image-2.1");
-  const refs = Array.isArray(args.refImagePaths) ? args.refImagePaths.length : 0;
-  if (refs > (family === "qwen-2.1" || family === "h3-image" ? 9 : 3)) throw new Error("image_reference_limit");
-  if (family === "h3-image") {
-    if (args.steps !== void 0 || args.transparent !== void 0 || args.strength !== void 0)
-      throw new Error("image_operation_unsupported: H3 Image uses its six-step schedule; omit steps, transparent and strength");
-    if (operation === "edit" && (args.width !== void 0 || args.height !== void 0))
-      throw new Error("image_edit_size: H3 Image takes the source dimensions; omit width and height");
-  }
-  if (family === "qwen-2.1" && /turbo/i.test(model3 || "") && args.steps !== void 0 && args.steps !== 8)
-    throw new Error("image_schedule_fixed: Qwen Turbo uses its saved 8-step schedule");
-}
 
 // src/http.ts
 var import_undici2 = __toESM(require_undici(), 1);
@@ -56434,8 +56956,8 @@ async function requestRaw(method, url, headers2, body, timeoutMs, dispatcher) {
       body: body !== void 0 ? JSON.stringify(body) : void 0,
       signal: AbortSignal.timeout(effectiveTimeoutMs)
     });
-    const text3 = await res2.text();
-    return { ok: res2.ok, status: res2.status, body: text3 };
+    const text4 = await res2.text();
+    return { ok: res2.ok, status: res2.status, body: text4 };
   } catch (error) {
     if (error instanceof Error && error.name === "TimeoutError") {
       return { ok: false, status: 504, body: `Request timed out after ${effectiveTimeoutMs}ms: ${url}` };
@@ -56617,7 +57139,7 @@ function videoMemoryMessage(width, height, frames) {
 function fileToBase64(filePath) {
   if (!existsSync4(filePath)) return { ok: false, error: `File not found: ${filePath}` };
   try {
-    return { ok: true, b64: readFileSync11(filePath).toString("base64") };
+    return { ok: true, b64: readFileSync12(filePath).toString("base64") };
   } catch (error) {
     return { ok: false, error: error instanceof Error ? error.message : String(error) };
   }
@@ -56654,7 +57176,7 @@ var LOCAL_VIDEO_MODELS = {
     schema: mlxVideoGenerateSchema,
     defaultFrames: DEFAULT_MLX_VIDEO_FRAMES,
     frames: { min: MIN_MLX_VIDEO_FRAMES, max: MAX_MLX_VIDEO_FRAMES, step: MLX_VIDEO_FRAME_STEP, frameRate: MLX_VIDEO_FPS },
-    acceptsModel: (id4) => /ltx/i.test(id4),
+    acceptsModel: (id5) => /ltx/i.test(id5),
     prepare: (raw) => buildLtxVideoBody(mlxVideoGenerateSchema.parse(raw))
   },
   fasth3_omni_reference: {
@@ -56937,29 +57459,6 @@ var seedanceReferenceSchema = external_exports.object({
   }
 }).transform((data) => ({ ...data, durationSeconds: data.durationSeconds ?? (data.omniReferenceTaskType === "edit" ? -1 : DEFAULT_SEEDANCE_DURATION) }));
 
-// src/video-review.ts
-import { createRequire as createRequire14 } from "node:module";
-import { execFile as execFile2 } from "node:child_process";
-import { promisify as promisify3 } from "node:util";
-import { fileURLToPath } from "node:url";
-async function refreshUpscaledReview(source, verification = []) {
-  const helper2 = fileURLToPath(new URL("../../skills/storyboard/references/scene-delivery.js", import.meta.url));
-  try {
-    const { stdout } = await promisify3(execFile2)(process.execPath, [helper2, source, ...verification]);
-    return { boards: JSON.parse(stdout) };
-  } catch (error) {
-    return { warning: "The upscale is saved. Storyboard delivery refresh failed: " + (error instanceof Error ? error.message : String(error)) };
-  }
-}
-var review = () => createRequire14(import.meta.url)("../../skills/storyboard/references/video-production.js");
-function refreshVideoReview(episode) {
-  try {
-    review().write(episode);
-  } catch {
-    process.stderr.write("Video review export needs a refresh; request receipts remain authoritative.\n");
-  }
-}
-
 // src/astra-video-client.ts
 import { createHash as createHash8, randomInt, randomUUID as randomUUID4 } from "node:crypto";
 import * as fs6 from "node:fs";
@@ -56968,7 +57467,7 @@ import * as path9 from "node:path";
 // package.json
 var package_default = {
   name: "@zeans/social-flow-mcp-server",
-  version: "0.136.12",
+  version: "0.136.13",
   license: "Apache-2.0",
   description: "Bundled MCP server for Social Flow. Manage channels, write stories, direct shots, review generated media and publish to YouTube, TikTok, Instagram, Facebook Pages and Threads.",
   type: "module",
@@ -56977,7 +57476,7 @@ var package_default = {
     node: ">=20"
   },
   scripts: {
-    build: "tsc && node build-upscale.mjs && node build-video-catalog.mjs && node build-image-catalog.mjs && node build-music-catalog.mjs && npm run bundle && npm run bundle:live && npm run bundle:shot && npm run bundle:mesh && npm run bundle:story",
+    build: "tsc && node build-upscale.mjs && node build-video-catalog.mjs && node build-image-catalog.mjs && node build-music-catalog.mjs && npm run bundle && npm run bundle:live && npm run bundle:shot && npm run bundle:mesh && npm run bundle:story && npm run bundle:flow",
     start: "node dist/index.js",
     test: "node --import ./test/isolate.mjs --test test/*.test.mjs",
     check: "npm run build && npm test",
@@ -56986,7 +57485,8 @@ var package_default = {
     "bundle:shot": `esbuild src/astra-shot-runtime.ts --bundle --platform=node --format=esm --outfile=dist/astra-shot-runtime.bundle.js --banner:js="import { createRequire as __socialFlowRequire } from 'node:module'; const require = __socialFlowRequire(import.meta.url);"`,
     "bundle:mesh": "node build-mesh.mjs",
     "bundle:live": `esbuild src/live-run.ts --bundle --platform=node --format=esm --outfile=dist/character-live.bundle.js --banner:js="import { createRequire as __socialFlowRequire } from 'node:module'; const require = __socialFlowRequire(import.meta.url);"`,
-    "bundle:story": "node build-story-markdown.mjs"
+    "bundle:story": "node build-story-markdown.mjs",
+    "bundle:flow": `esbuild src/flow-inputs.ts --bundle --platform=node --format=cjs --outfile=dist/flow-inputs.bundle.cjs --define:import.meta.url=__flowInputsUrl --banner:js="const __flowInputsUrl = require('node:url').pathToFileURL(__filename).href;"`
   },
   dependencies: {
     "@google/genai": "^2.21.0",
@@ -57219,7 +57719,6 @@ var ASTRA_VIDEO_TIERS = {
   /** `guided_hq` — two-stage high-quality pipeline (15 steps by default). Unmeasured. */
   hq: "guided_hq"
 };
-var VALID_ASTRA_VIDEO_TIERS = Object.keys(ASTRA_VIDEO_TIERS);
 var ASTRA_VIDEO_LORAS = ["cinemagraph", "slow-motion"];
 var ASTRA_VIDEO_MAX_LORAS = 2;
 var ASTRA_VIDEO_MAX_LORA_STRENGTH = 2;
@@ -57842,11 +58341,11 @@ function authHeaders() {
 function jobsUrl(suffix = "") {
   return `${astraVideoBaseUrl()}/v1/jobs${suffix}`;
 }
-async function withBackoff(what, call, baseDelayMs = 2e3) {
+async function withBackoff(what, call2, baseDelayMs = 2e3) {
   let delay = baseDelayMs;
   let last;
   for (let attempt = 0; attempt < 4; attempt += 1) {
-    const result = await call();
+    const result = await call2();
     if (result.ok || result.status !== 429 && result.status !== 503) return result;
     last = result;
     await sleep3(delay);
@@ -57887,13 +58386,13 @@ async function uploadFile(filePath) {
   const headers2 = authHeaders();
   const result = await withBackoff("upload", async () => {
     try {
-      const response2 = await fetch(`${astraVideoBaseUrl()}/v1/uploads`, {
+      const response3 = await fetch(`${astraVideoBaseUrl()}/v1/uploads`, {
         method: "POST",
         headers: { ...headers2, "Content-Type": contentType },
         body: contents,
         signal: AbortSignal.timeout(TRANSFER_TIMEOUT_MS)
       });
-      return { ok: response2.ok, status: response2.status, body: await response2.text() };
+      return { ok: response3.ok, status: response3.status, body: await response3.text() };
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       return { ok: false, status: 502, body: `Upload unreachable: ${message}` };
@@ -57957,14 +58456,14 @@ async function awaitResult(jobId, signal) {
     if (job.status === "succeeded") {
       const download = await withBackoff("result download", async () => {
         try {
-          const response2 = await fetch(jobsUrl(`/${jobId}/result`), {
+          const response3 = await fetch(jobsUrl(`/${jobId}/result`), {
             headers: authHeaders(),
             signal: AbortSignal.timeout(TRANSFER_TIMEOUT_MS)
           });
           return {
-            ok: response2.ok,
-            status: response2.status,
-            bytes: Buffer.from(await response2.arrayBuffer())
+            ok: response3.ok,
+            status: response3.status,
+            bytes: Buffer.from(await response3.arrayBuffer())
           };
         } catch (error) {
           const message = error instanceof Error ? error.message : String(error);
@@ -58020,11 +58519,11 @@ async function runJob(mode, prompt, body, outputPath, filename, signal, conditio
     throw error;
   });
   atomicVideoFile(videoPath, bytes);
-  const response2 = { videoPath, jobId, mode, prompt, bytes: bytes.length, elapsedSeconds, ...request ? { request } : {} };
-  writeReceipt({ ...submitted, ...response2, sha256: createHash8("sha256").update(bytes).digest("hex"), status: "completed", completedAt: (/* @__PURE__ */ new Date()).toISOString() });
-  return response2;
+  const response3 = { videoPath, jobId, mode, prompt, bytes: bytes.length, elapsedSeconds, ...request ? { request } : {} };
+  writeReceipt({ ...submitted, ...response3, sha256: createHash8("sha256").update(bytes).digest("hex"), status: "completed", completedAt: (/* @__PURE__ */ new Date()).toISOString() });
+  return response3;
 }
-async function generateFromImage(args, signal) {
+async function generateFromImage2(args, signal) {
   signal?.throwIfAborted();
   const first = await uploadFile(args.firstFramePath);
   const images = [{ uploadId: first.uploadId, frameIdx: 0, strength: args.strength ?? 1 }];
@@ -58084,10 +58583,10 @@ async function generateFromAudio(args) {
     annotateReceipt(result.videoPath, { speechSync: { attempt, seed: seed ?? null, ...check } });
     results.push(result);
     attempts.push({ videoPath: result.videoPath, jobId: result.jobId, seed, check });
-    if (!check.findings.some((finding) => finding.reseed)) break;
+    if (!check.findings.some((finding2) => finding2.reseed)) break;
   }
   const last = attempts.length - 1;
-  const chosen = attempts[last].check.findings.some((finding) => finding.reseed) ? attempts.reduce((best, a, i2) => (a.check.sync?.margin ?? -Infinity) > (attempts[best].check.sync?.margin ?? -Infinity) ? i2 : best, 0) : last;
+  const chosen = attempts[last].check.findings.some((finding2) => finding2.reseed) ? attempts.reduce((best, a, i2) => (a.check.sync?.margin ?? -Infinity) > (attempts[best].check.sync?.margin ?? -Infinity) ? i2 : best, 0) : last;
   annotateReceipt(results[chosen].videoPath, { selection: {
     status: "provisional",
     basis: "picture_motion_audio_correlation",
@@ -58107,7 +58606,7 @@ function annotateReceipt(videoPath, extra) {
 import { createHash as createHash9, randomUUID as randomUUID5 } from "node:crypto";
 import * as fs7 from "node:fs";
 import * as path10 from "node:path";
-import { execFileSync as execFileSync9 } from "node:child_process";
+import { execFileSync as execFileSync10 } from "node:child_process";
 var import_proper_lockfile3 = __toESM(require_proper_lockfile(), 1);
 
 // src/astra-genai-upload.ts
@@ -58351,7 +58850,7 @@ var mediaContract = external_exports.object({
   audio: external_exports.boolean()
 });
 function checkOutput(file2, expected, counted = false) {
-  const probe3 = JSON.parse(execFileSync9(
+  const probe3 = JSON.parse(execFileSync10(
     "ffprobe",
     [
       "-v",
@@ -58401,7 +58900,7 @@ var receiptSchema4 = external_exports.object({
 var STATUS = { queued: "pending", running: "processing", succeeded: "completed", failed: "failed", cancelled: "cancelled" };
 var genaiVideoStatusSchema = external_exports.object({ receiptPath: external_exports.string().min(1), download: external_exports.boolean().default(false) }).strict();
 var SUBMIT_TIMEOUT_MS2 = 15 * 6e4;
-var accepted = (response2) => external_exports.object({ id: external_exports.string().min(1) }).passthrough().parse(response2).id;
+var accepted = (response3) => external_exports.object({ id: external_exports.string().min(1) }).passthrough().parse(response3).id;
 async function withSceneSubmission(file2, submit) {
   const release = await (0, import_proper_lockfile3.lock)(canonicalPath(file2), { realpath: false, stale: 24e4, update: 1e4, retries: 0 });
   try {
@@ -58424,7 +58923,7 @@ async function replayScene(receipt, receiptPath, signal) {
 }
 function deliverScene(native, expected, cut) {
   const seconds2 = expected.frames / expected.fps;
-  execFileSync9("ffmpeg", [
+  execFileSync10("ffmpeg", [
     "-nostdin",
     "-v",
     "error",
@@ -58527,9 +59026,9 @@ async function getGenaiVideoStatus(input, planned, binding) {
     const final = fs7.readFileSync(delivered), sha256 = createHash9("sha256").update(final).digest("hex");
     const nativePath = delivered !== temp ? receipt.videoPath + ".native.mp4" : void 0;
     const nativeSha256 = receipt.native ? createHash9("sha256").update(bytes).digest("hex") : void 0;
-    for (const [source, target, digest2] of [[delivered, receipt.videoPath, sha256], ...nativePath ? [[temp, nativePath, nativeSha256]] : []]) {
+    for (const [source2, target, digest2] of [[delivered, receipt.videoPath, sha256], ...nativePath ? [[temp, nativePath, nativeSha256]] : []]) {
       try {
-        fs7.linkSync(source, target);
+        fs7.linkSync(source2, target);
       } catch (error) {
         if (error.code !== "EEXIST") throw error;
         if (createHash9("sha256").update(fs7.readFileSync(target)).digest("hex") !== digest2)
@@ -58673,7 +59172,7 @@ var MINIMAX_MODELS = {
 };
 var MINIMAX_MAX_SECONDS = 15;
 var MINIMAX_RATIOS = ["adaptive", "21:9", "16:9", "4:3", "1:1", "3:4", "9:16"];
-var common5 = {
+var common7 = {
   prompt: external_exports.string().min(1).max(7e3).describe("English scene, action and sound; quoted dialogue in the video's language."),
   model: external_exports.enum(Object.keys(MINIMAX_MODELS)).default("MiniMax-H3").describe("MiniMax H3 model id, e.g. MiniMax-H3."),
   resolution: external_exports.enum(["480P", "768P", "2K"]).default("768P").describe("Output resolution; 2K only on MiniMax-H3."),
@@ -58688,12 +59187,12 @@ function checkModel(v, ctx) {
   if (v.durationSeconds < spec.minSeconds) ctx.addIssue({ code: "custom", path: ["durationSeconds"], message: `${v.model} needs at least ${spec.minSeconds} seconds` });
 }
 var minimaxImg2VideoSchema = external_exports.object({
-  ...common5,
+  ...common7,
   sourceImagePath: external_exports.string().min(1).describe("First frame image (PNG/JPEG/WEBP)."),
   lastImagePath: external_exports.string().min(1).optional().describe("Optional last frame image.")
 }).strict().superRefine(checkModel);
 var minimaxReferenceSchema = external_exports.object({
-  ...common5,
+  ...common7,
   ratio: external_exports.enum(MINIMAX_RATIOS).default("adaptive").describe("Output ratio; MiniMax-H3-Lite needs a concrete ratio."),
   referenceImagePaths: external_exports.array(external_exports.string().min(1)).min(1).max(9).describe('Reference pictures, numbered "reference image N" in the prompt.'),
   referenceAudioPaths: external_exports.array(external_exports.string().min(1)).max(3).default([]).describe('Voice samples (WAV/MP3, 2\u201315 s each, 15 s total), "reference audio N" in the prompt.')
@@ -58706,7 +59205,7 @@ var minimaxReferenceSchema = external_exports.object({
 var HEYGEN_MODEL = "heygen-video-1";
 var HEYGEN_SECONDS = { min: 5, max: 15 };
 var HEYGEN_RATIOS = ["adaptive", "21:9", "16:9", "4:3", "1:1", "3:4", "9:16"];
-var common6 = {
+var common8 = {
   prompt: external_exports.string().min(1).max(16e3).describe("English scene, action and sound; quoted dialogue in the video's language. References are <Picture N> and <Audio N>."),
   model: external_exports.literal(HEYGEN_MODEL).default(HEYGEN_MODEL).describe("HeyGen model id."),
   // 1080p and 2k have no published standard price after the launch promotion, so they stay out.
@@ -58717,12 +59216,12 @@ var common6 = {
   filename: bareFilenameSchema("video").optional().describe("MP4 filename.")
 };
 var heygenImg2VideoSchema = external_exports.object({
-  ...common6,
+  ...common8,
   sourceImagePath: external_exports.string().min(1).describe("First frame image; the clip opens on it exactly."),
   lastImagePath: external_exports.string().min(1).optional().describe("Optional end image the clip moves toward.")
 }).strict();
 var heygenReferenceSchema = external_exports.object({
-  ...common6,
+  ...common8,
   ratio: external_exports.enum(HEYGEN_RATIOS).default("adaptive").describe("Output ratio; adaptive follows the first picture."),
   referenceImagePaths: external_exports.array(external_exports.string().min(1)).min(1).max(9).describe("Reference pictures, <Picture N> in the prompt."),
   referenceAudioPaths: external_exports.array(external_exports.string().min(1)).max(3).default([]).describe("Voice samples, <Audio N> in the prompt.")
@@ -58810,11 +59309,8 @@ function resolveVideoDuration(tool, input) {
   return { args, timing: timing2 };
 }
 
-// node_modules/zod-to-json-schema/dist/esm/parsers/string.js
-var ALPHA_NUMERIC = new Set("ABCDEFGHIJKLMNOPQRSTUVXYZabcdefghijklmnopqrstuvxyz0123456789");
-
 // src/video-registry.ts
-var load11 = createRequire15(import.meta.url);
+var load11 = createRequire17(import.meta.url);
 var guided = (slots, people) => ({ start: "guide", slots, ...people ? { people } : {} });
 var OPENING_ONLY = { "*": { start: "first_frame", slots: 0 } };
 var seedanceSlots = Object.entries(SEEDANCE_MODEL_SPECS).map(([model3, spec]) => [model3, spec.referenceImages[1]]);
@@ -58882,22 +59378,22 @@ var VIDEO_ADAPTERS = Object.freeze({
     bindCharacterSources(args, cast) {
       const originals = /* @__PURE__ */ new Map();
       for (const person of cast) {
-        const id4 = person.face?.taskId;
-        if (!id4) continue;
-        if (originals.has(id4) && originals.get(id4) !== person.character)
+        const id5 = person.face?.taskId;
+        if (!id5) continue;
+        if (originals.has(id5) && originals.get(id5) !== person.character)
           throw new Error("character_face_source_ambiguous: each facial reference needs one identifiable character");
-        originals.set(id4, person.character);
+        originals.set(id5, person.character);
       }
       const taskIds = [...originals.keys()];
       if (args.realFaceInput === false && taskIds.length || taskIds.length && args.referenceVideoTaskIds !== void 0 && JSON.stringify(args.referenceVideoTaskIds) !== JSON.stringify(taskIds))
         throw new Error("character_inputs_mismatch: use the face sources declared on the storyboard");
       const videos = [args.referenceVideoPaths, args.referenceVideoUrls];
-      const offset = videos.reduce((count, files) => count + (Array.isArray(files) ? files.length : 0), 0);
+      const offset = videos.reduce((count2, files) => count2 + (Array.isArray(files) ? files.length : 0), 0);
       const label2 = (index) => formatReferenceLabel(scenePromptProfile("seedance_reference", args.model).referenceLabels, "video", index);
       const notes = [...originals.values()].map((character, index) => `Use ${label2(offset + index + 1)} only for ${character} facial identity, hair and headwear. Follow the new shot framing, action and dialogue.`);
       return {
         ...args,
-        realFaceInput: cast.some((person) => person.face) || args.realFaceInput === true,
+        realFaceInput: cast.some((person) => person.face || person.bodyView === "sheet") || args.realFaceInput === true,
         ...taskIds.length ? { referenceVideoTaskIds: taskIds, prompt: [args.prompt, ...notes].join("\n") } : {}
       };
     }
@@ -58985,7 +59481,34 @@ var FRAME_FIELDS = {
   minimax_img2video: ["sourceImagePath", "lastImagePath"],
   heygen_img2video: ["sourceImagePath", "lastImagePath"]
 };
+function nativeAllDeliveries(tool, model3) {
+  if (tool === "higgsfield_scene") return model3 === HIGGSFIELD_MUSE;
+  if (tool === "muse_reference" || tool === "muse_extend") {
+    const m2 = model3 ?? "muse-video-2.0";
+    return Boolean(MUSE_CONSTRAINTS[m2]?.nativeAllDeliveries);
+  }
+  if (tool === "wan_reference") {
+    const m2 = model3 ?? "happywan";
+    return Boolean(WAN_CONSTRAINTS[m2]?.nativeAllDeliveries);
+  }
+  if (tool === "kling_reference") {
+    const m2 = model3 ?? "kling-4.0";
+    return Boolean(KLING_CONSTRAINTS[m2]?.nativeAllDeliveries);
+  }
+  return false;
+}
 function speechVideoCapabilities(provider, model3, operation, subjectReferences = false, generatedVoice = false) {
+  if (provider === "higgsfield" && nativeAllDeliveries("higgsfield_scene", model3) && (!operation || operation === "reference"))
+    return {
+      provider,
+      model: model3,
+      audioConditioning: false,
+      lipSync: false,
+      postLipSync: false,
+      nativeSpeech: true,
+      nativeVoiceover: true,
+      evidence: "Higgsfield Muse Video 2 speaks every authored line in its own soundtrack with optional speaker references."
+    };
   if (provider === "wan") {
     const spec = Object.hasOwn(WAN_CONSTRAINTS, model3) ? WAN_CONSTRAINTS[model3] : void 0;
     if (!spec || operation && !spec.operations.includes(operation))
@@ -59108,7 +59631,7 @@ function speechVideoCapabilities(provider, model3, operation, subjectReferences 
   const localReference = provider === "mlx" && LOCAL_VIDEO_MODELS.fasth3_omni_reference.acceptsModel(model3);
   if (operation === "reference" && (localReference || ["minimax", "heygen", "higgsfield"].includes(provider))) return { provider, model: model3, audioConditioning: false, lipSync: false, postLipSync: false, nativeSpeech: true, evidence: "Native speech from the prompt dialogue with an optional voice sample; voice identity is imitation, not preserved audio" };
   if (provider === "astra-genai" && (operation === "reference" || operation === "image" && model3 === "ltx-2.5-22b-distilled" && subjectReferences)) return { provider, model: model3, audioConditioning: false, lipSync: false, postLipSync: false, nativeSpeech: true, evidence: "MSR speaks the prompt dialogue with lip movement into its own soundtrack; it takes no line audio" };
-  if (operation === "audio" && (provider === "astra" || provider === "astra-genai-desktop" || provider === "ltx-api" || provider === "ltx-desktop-local" || provider === "astra-genai" && GENAI_VIDEO_MODELS.some((id4) => id4 === model3)))
+  if (operation === "audio" && (provider === "astra" || provider === "astra-genai-desktop" || provider === "ltx-api" || provider === "ltx-desktop-local" || provider === "astra-genai" && GENAI_VIDEO_MODELS.some((id5) => id5 === model3)))
     return { provider, model: model3, audioConditioning: true, lipSync: false, postLipSync: false, evidence: "The supplied track conditions video generation. Mouth movement and phoneme alignment require output review." };
   if (provider === "seedance" && operation === "reference")
     return { provider, model: model3, audioConditioning: false, lipSync: false, postLipSync: false, nativeSpeech: true, evidence: "Seedance speaks the authored dialogue with an optional voice reference. The sample guides timbre and does not fix phoneme timing." };
@@ -59120,42 +59643,42 @@ function speechVideoCapabilities(provider, model3, operation, subjectReferences 
 }
 
 // src/video-image-inputs.ts
-import { createRequire as createRequire16 } from "node:module";
-import { fileURLToPath as fileURLToPath2 } from "node:url";
-var load12 = createRequire16(import.meta.url);
-var imageRouting = () => load12(fileURLToPath2(new URL("../../skills/storyboard/references/render-routing.js", import.meta.url)));
+import { createRequire as createRequire18 } from "node:module";
+import { fileURLToPath as fileURLToPath3 } from "node:url";
+var load12 = createRequire18(import.meta.url);
+var imageRouting = () => load12(fileURLToPath3(new URL("../../skills/storyboard/references/render-routing.js", import.meta.url)));
 function hasVideoSubjectReferences(shot2) {
   return imageRouting().imageReferences(shot2).some((ref) => ref.role !== "background" && ["video", "both"].includes(ref.use));
 }
 
 // src/video-voice.ts
 import path11 from "node:path";
-import { createRequire as createRequire17 } from "node:module";
+import { createRequire as createRequire19 } from "node:module";
 var speakerBindingSchema = external_exports.object({
   speaker: external_exports.string().trim().min(1),
   screenPosition: external_exports.enum(["left", "center", "right"]),
   description: external_exports.string().trim().min(1)
 }).strict();
-var load13 = createRequire17(import.meta.url);
+var load13 = createRequire19(import.meta.url);
 function resolveCharacterVoice(character, context, warnings) {
   return load13("../../skills/_shared/scene-voice.js").resolveCharacterVoice(character, path11.join(context.episode, "storyboard"), context.shot, warnings);
 }
 
 // src/scene-video.ts
-var load14 = createRequire18(import.meta.url);
+var load14 = createRequire20(import.meta.url);
 
 // src/h3-scene.ts
-var load15 = createRequire19(import.meta.url);
+var load15 = createRequire21(import.meta.url);
 
 // src/video-routing.ts
-import { createRequire as createRequire26 } from "node:module";
-import { fileURLToPath as fileURLToPath5 } from "node:url";
+import { createRequire as createRequire28 } from "node:module";
+import { fileURLToPath as fileURLToPath6 } from "node:url";
 
 // src/video-pricing.ts
-import { fileURLToPath as fileURLToPath3 } from "node:url";
+import { fileURLToPath as fileURLToPath4 } from "node:url";
 
 // src/usage-ledger.ts
-import { execFileSync as execFileSync10 } from "node:child_process";
+import { execFileSync as execFileSync11 } from "node:child_process";
 import path12 from "node:path";
 var EPISODE_MARKER = path12.join("storyboard", "scenes.js");
 var PRICED_VIDEO_KEYS = new Set(Object.entries(SEEDANCE_MODEL_SPECS).flatMap(([model3, spec]) => {
@@ -59166,7 +59689,7 @@ var ELEVENLABS_KEY = { eleven_v4: "tts.elevenlabs" };
 var GEMINI_UNPRICED = "unit price unconfirmed (? in prices.tsv) \u2014 cost-report.sh flags the line instead of counting it as $0";
 function probeSeconds(file2) {
   try {
-    const out = execFileSync10("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", file2], {
+    const out = execFileSync11("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", file2], {
       encoding: "utf8",
       timeout: 15e3,
       stdio: ["ignore", "pipe", "ignore"]
@@ -59431,21 +59954,58 @@ function charUnits(args) {
 }
 
 // src/video-pricing.ts
-var PRICE_FILE = fileURLToPath3(new URL("../../skills/autoproduce/references/prices.tsv", import.meta.url));
+var PRICE_FILE = fileURLToPath4(new URL("../../skills/autoproduce/references/prices.tsv", import.meta.url));
 
 // src/camera-guide.ts
-import { createRequire as createRequire20 } from "node:module";
-var load16 = createRequire20(import.meta.url);
+import { createRequire as createRequire22 } from "node:module";
+var load16 = createRequire22(import.meta.url);
 
-// src/project.ts
-import * as nodeModule3 from "node:module";
-import { dirname as dirname5, join as join5, resolve as resolve4 } from "node:path";
-import { fileURLToPath as fileURLToPath4 } from "node:url";
-var loadFromHere = nodeModule3.createRequire(import.meta.url);
-var helper = resolve4(dirname5(fileURLToPath4(import.meta.url)), "../../skills/_shared/project-settings.js");
+// src/transition-review.ts
+import * as nodeModule5 from "node:module";
+var load17 = nodeModule5.createRequire(import.meta.url);
+var text3 = external_exports.string().trim().min(1);
+var unitId = external_exports.string().regex(/\S/);
+var finding = external_exports.object({
+  at: unitId,
+  verdict: external_exports.enum(["missing", "unclear"]),
+  reason: text3
+}).strict();
+var concernReadSchema = external_exports.object({
+  readerId: text3,
+  findings: external_exports.array(finding).min(1)
+}).strict();
+var transitionSchema = external_exports.object({
+  from: unitId,
+  to: unitId,
+  fromQuote: text3.optional(),
+  toQuote: text3.optional(),
+  bridgeQuote: text3.optional(),
+  prediction: text3.optional(),
+  reason: text3,
+  verdict: external_exports.enum(["linked", "ellipsis", "missing", "unclear"])
+}).strict();
+var resolutionSchema = external_exports.object({
+  id: text3,
+  at: unitId,
+  quote: text3,
+  reason: text3,
+  verdict: external_exports.enum(["repaired", "intentional", "rebutted"])
+}).strict();
+var reviewStamp = { readerId: text3, revision: external_exports.string().regex(/^[a-f0-9]{64}$/) };
+var issueSchema = finding.extend({
+  ...reviewStamp,
+  id: text3,
+  stage: external_exports.enum(["story", "storyboard"]),
+  transition: transitionSchema.optional(),
+  resolution: resolutionSchema.extend(reviewStamp).optional()
+}).strict();
 
 // src/production-workflow.ts
-import * as nodeModule4 from "node:module";
+import * as fs8 from "node:fs";
+import path13 from "node:path";
+import * as nodeModule6 from "node:module";
+import { fileURLToPath as fileURLToPath5 } from "node:url";
+import { createHash as createHash10, randomUUID as randomUUID6 } from "node:crypto";
 var STAGES = [
   "characters",
   "text_storyboard",
@@ -59600,6 +60160,8 @@ var cutReviewSchema = external_exports.array(external_exports.object({
 }).strict()).min(1).describe("Independent omission test per sequence in playback order. Quote a retained cue per shot and state what would be lost without it. Repair cuts and merges before resubmitting.");
 var legacyCutReadSchema = external_exports.object({ readerId: evidenceText, cutReview: cutReviewSchema }).strict();
 var decisionReadSchema = external_exports.object({
+  transitions: external_exports.array(transitionSchema).optional().describe("In packet order, copy one complete quote from each endpoint and explain each link or intentional ellipsis. Missing or unclear rows reopen the handoff and persist as concerns."),
+  resolutions: external_exports.array(resolutionSchema).optional().describe("Address every open concern for this stage using current evidence, including a replacement shot after a merge."),
   cutReview: cutReviewSchema.optional(),
   knowledge: knowledgeReadSchema.optional(),
   pacingRead: pacingReadSchema.optional(),
@@ -59618,38 +60180,93 @@ var decisionReadSchema = external_exports.object({
   cost: external_exports.string().min(1),
   unresolved: external_exports.array(external_exports.string())
 }).strict();
+var shotReadSchema = cutReviewSchema.element.shape.shots.element.extend({
+  readerId: evidenceText,
+  transitions: external_exports.array(transitionSchema).min(1).max(2).optional().describe("For a cycle retake, renew only the adjacent links whose evidence changed. Cite full quotes from the current transition packet."),
+  resolutions: external_exports.array(resolutionSchema).min(1).optional().describe("Resolve all open concerns from this retake against the current transition packet."),
+  previousBoard: evidenceText.optional().describe("For an older cycle approval without a snapshot, give the episode-relative .js backup containing the approved shot.")
+});
 var stateSchema = external_exports.object({
   version: external_exports.literal(2),
   completed: external_exports.array(recordSchema),
   authoring: external_exports.object({ story: external_exports.string().optional(), storyboard: external_exports.string().optional(), storyRead: decisionReadSchema.optional(), storyboardRead: decisionReadSchema.optional() }).optional(),
   active: recordSchema.optional(),
+  transitionIssues: external_exports.array(issueSchema).optional(),
+  retakeHold: external_exports.object({ id: evidenceText, baseRevision: external_exports.string().regex(/^[a-f0-9]{64}$/) }).optional(),
+  shotReads: external_exports.record(shotReadSchema.extend({ revision: evidenceText, baseRevision: evidenceText.optional() })).optional(),
   legacyCutRead: legacyCutReadSchema.extend({ revision: evidenceText }).optional()
 }).passthrough();
 var workflowSchema = external_exports.object({
   episode: external_exports.string().min(1),
-  action: external_exports.enum(["status", "begin", "complete", "rewind", "review_cuts"]),
+  action: external_exports.enum(["status", "begin", "complete", "rewind", "review_cuts", "review_shot", "record_concerns"]),
+  compact: external_exports.boolean().optional(),
+  concernRead: concernReadSchema.optional(),
+  shotRead: shotReadSchema.optional(),
   legacyCutRead: legacyCutReadSchema.optional(),
   expectedRevision: external_exports.string().regex(/^[a-f0-9]{64}$/).optional(),
   decisionRead: decisionReadSchema.optional(),
+  shotIds: external_exports.array(external_exports.string().min(1)).min(1).max(100).refine((ids) => new Set(ids).size === ids.length, "List each shot once").optional(),
   authoringStage: external_exports.enum(["story", "storyboard"]).optional(),
   stage: stageSchema2.optional(),
   entries: external_exports.array(entrySchema).optional(),
   notApplicable: external_exports.string().optional()
 }).strict();
-var load17 = nodeModule4.createRequire(import.meta.url);
+var stateFile = (episode) => path13.join(episode, ".work/production-workflow.json");
+function readState(episode) {
+  const file2 = stateFile(episode);
+  const source2 = fs8.existsSync(file2) ? fs8.readFileSync(file2, "utf8") : null;
+  const raw = source2 === null ? {} : JSON.parse(source2);
+  if (!raw.authoring && shared("../../skills/_shared/episode-authoring/index.js").tracksAuthoring(episode, raw.authoring))
+    raw.authoring = {};
+  return {
+    state: stateSchema.parse({ ...raw, version: 2, completed: raw.completed ?? [] }),
+    hash: source2 === null ? null : createHash10("sha256").update(source2).digest("hex")
+  };
+}
+var load18 = nodeModule6.createRequire(import.meta.url);
+var shared = (relative3) => load18(fileURLToPath5(new URL(relative3, import.meta.url)));
+function authoringStatus(episode, state2, board) {
+  const { tab, stage: stage2, nextTask, nextRole, validatedRevisions, storyRevision, boardRevision, documentHashes } = shared("../../skills/_shared/episode-authoring/index.js").episodeAuthoring(path13.join(episode, "storyboard"), board, state2.authoring);
+  const cutRead = state2.authoring ? state2.authoring.storyboardRead : state2.legacyCutRead;
+  const needsRead = cutChecks().narrativeBoard(path13.join(episode, "storyboard"), board, !!(state2.authoring || state2.legacyCutRead));
+  const current = cutRead?.revision === boardRevision && !!cutRead?.cutReview && (!state2.authoring || validatedRevisions.storyboard === boardRevision);
+  return {
+    tab,
+    stage: stage2,
+    nextTask,
+    nextRole,
+    validatedRevisions,
+    storyRevision,
+    boardRevision,
+    ...needsRead && { cutReview: current ? "recorded" : "required" },
+    // A directed board whose approved story was edited since. The board may follow it; prompts and paid work wait for both reads.
+    revising: stage2 === "story" && !!(state2.authoring?.story || state2.authoring?.storyRead) && !!board.SCENES?.length,
+    documentHashes,
+    tracked: state2.authoring !== void 0
+  };
+}
+var cutChecks = () => shared("../../skills/storyboard/references/cut-review.js");
+function authoringGuard(episode, board) {
+  const { state: state2, hash: hash3 } = readState(episode);
+  const status = authoringStatus(episode, state2, board);
+  const files = { [stateFile(episode)]: hash3 };
+  if (status.tracked || "story-cycles.json" in status.documentHashes)
+    for (const [name2, value] of Object.entries(status.documentHashes)) files[path13.join(episode, "storyboard", name2)] = value;
+  return { status, files };
+}
 
 // src/higgsfield-scene.ts
-import { createRequire as createRequire23 } from "node:module";
-var load18 = createRequire23(import.meta.url);
+import { createRequire as createRequire25 } from "node:module";
+var load19 = createRequire25(import.meta.url);
 
 // src/flow-inputs.ts
-import { createRequire as createRequire24 } from "node:module";
-var load19 = createRequire24(import.meta.url);
+import { createRequire as createRequire26 } from "node:module";
+var load20 = createRequire26(import.meta.url);
 var MAX_BYTES = 64 * 1024 * 1024;
 
 // src/action-rehearsal.ts
-import { createRequire as createRequire25 } from "node:module";
-var load20 = createRequire25(import.meta.url);
+import { createRequire as createRequire27 } from "node:module";
+var load21 = createRequire27(import.meta.url);
 var word = external_exports.string().trim().min(1).max(100);
 var prose = external_exports.string().trim().min(1).max(480);
 var kind = sceneVideoDirectionSchema.shape.actionKind.unwrap();
@@ -59694,11 +60311,11 @@ var rehearsalSchema = external_exports.object({
 }).strict().refine((v) => !!v.width === !!v.height, "Supply width and height together");
 
 // src/video-routing.ts
-var load21 = createRequire26(import.meta.url);
-var shared = fileURLToPath5(new URL("../../skills/_shared/video-selection.js", import.meta.url));
-var modelSettings = fileURLToPath5(new URL("../../skills/_shared/model-settings.js", import.meta.url));
-var structurePath = fileURLToPath5(new URL("../../skills/storyboard/references/structure-contract.js", import.meta.url));
-var partsPath = fileURLToPath5(new URL("../../skills/storyboard/references/scene-parts.js", import.meta.url));
+var load22 = createRequire28(import.meta.url);
+var shared2 = fileURLToPath6(new URL("../../skills/_shared/video-selection.js", import.meta.url));
+var modelSettings = fileURLToPath6(new URL("../../skills/_shared/model-settings.js", import.meta.url));
+var structurePath = fileURLToPath6(new URL("../../skills/storyboard/references/structure-contract.js", import.meta.url));
+var partsPath = fileURLToPath6(new URL("../../skills/storyboard/references/scene-parts.js", import.meta.url));
 function selectedVideoTool(selection, operation = selection.operation) {
   if (operation === "image" && selection.engine === "mlx" && selection.model && localVideoStrategy("ltx_video_generate")?.acceptsModel(selection.model))
     return "ltx_video_generate";
@@ -59725,7 +60342,7 @@ var videoPlanSchema = external_exports.object({
 }).strict();
 var videoExecuteSchema = external_exports.object({ episode: external_exports.string().min(1), planId: external_exports.string().regex(/^[a-f0-9]{64}$/) }).strict();
 function assertSpeechRenderCapacity(tool, model3, scene, cards, route, generateAudio) {
-  load21("../../skills/_shared/scene-cast.js").assertRenderVoiceCapacity({
+  load22("../../skills/_shared/scene-cast.js").assertRenderVoiceCapacity({
     tool,
     model: model3,
     scene,
@@ -59760,6 +60377,24 @@ var actionReviewSchema = external_exports.object({
   camera: observation2,
   sound: observation2
 }).strict();
+
+// src/shot-readiness.ts
+var load23 = createRequire29(import.meta.url);
+var REPAIRS = {
+  story: 'Finish the story and complete it with production_workflow authoringStage:"story" and an independent decisionRead.',
+  outline: "Correct the named field with story_sequence, story_scene, story_shot or shot_characters.",
+  direction: "Direct the shot with storyboard_shot, or shot_icons for its camera move.",
+  timing: "Set the duration or the edit with storyboard_apply shotPatches.",
+  performance: "Compare storyboard_read scenarioContinuity with the board, then correct the event, line or shot where they part.",
+  staging: 'Bind the staging, then render still sheets with location_manage action:"animatic", clips:"none" and the shotId or sceneNo.',
+  assets: "Register the sheet or link it to the shot with storyboard_apply.",
+  wording: "Reword the named board field so it agrees with the planned camera move.",
+  pictures: "Restore the pinned file. Otherwise draw this slot again from the current guide under the existing authorization.",
+  camera: 'Correct the named direction, then run scene_camera_review action:"prepare".',
+  handoff: "Give an independent reader the current revision. A shot exception covers one changed shot and both of its joins.",
+  request: "Read the refusal of the actual call. It lists what that request still needs."
+};
+var STAGES2 = Object.keys(REPAIRS);
 
 // src/gemini-image.ts
 var GEMINI_IMAGE_MODELS = [
@@ -59886,7 +60521,7 @@ var nativeImageEditSchema = nativeImageSchema.extend({
   strength: external_exports.number().finite().gt(0).max(1).optional(),
   refResolution: external_exports.number().int().min(256).max(1024).optional()
 }).strict();
-var imageResponse = external_exports.object({ data: external_exports.array(external_exports.object({ b64_json: external_exports.string().min(1) })).length(1) }).passthrough();
+var imageResponse2 = external_exports.object({ data: external_exports.array(external_exports.object({ b64_json: external_exports.string().min(1) })).length(1) }).passthrough();
 var nativeReceiptSchema = external_exports.object({
   baseUrl: external_exports.string(),
   imagePath: external_exports.string(),
@@ -59935,7 +60570,7 @@ var IDEOGRAM_COMPOSE_STEPS = 12;
 var IDEOGRAM_MAX_INPUTS = 10;
 var side = external_exports.number().int().min(256).max(2048).refine((v) => v % 16 === 0, "width/height must be a multiple of 16 (9:16 is 1088x1920)");
 var steps = external_exports.number().int().min(1).max(50);
-var common7 = {
+var common9 = {
   prompt: external_exports.string().min(1).max(32e3),
   seed: external_exports.number().int().min(0).max(2 ** 31 - 1).optional(),
   model: external_exports.literal(IDEOGRAM_MODEL).optional(),
@@ -59943,13 +60578,13 @@ var common7 = {
   filename: bareFilenameSchema("image").optional()
 };
 var ideogramGenerateSchema = external_exports.object({
-  ...common7,
+  ...common9,
   width: side.default(1024),
   height: side.default(1024),
   steps: steps.default(IDEOGRAM_TEXT_STEPS)
 });
 var ideogramEditSchema = external_exports.object({
-  ...common7,
+  ...common9,
   imagePath: external_exports.string().min(1),
   refImagePaths: external_exports.array(external_exports.string().min(1)).max(IDEOGRAM_MAX_INPUTS - 1).optional(),
   width: side.optional(),
@@ -59961,119 +60596,6 @@ var ideogramEditSchema = external_exports.object({
   return { ...args, steps: args.steps ?? (local3 ? IDEOGRAM_EDIT_STEPS : IDEOGRAM_COMPOSE_STEPS), snapback: args.snapback ?? local3 };
 });
 var CONFIG = join6(homedir2(), ".config/social-flow/ideogram46.json");
-
-// src/image-client.ts
-var VALID_GPT_IMAGE_MODELS = GPT_IMAGE_MODELS;
-var DEFAULT_MODEL = "gpt-image-2";
-var GPT_IMAGE_SIZE_PRESETS = [
-  "auto",
-  "1024x1024",
-  "1536x1024",
-  // landscape
-  "1024x1536"
-  // portrait
-];
-var WH_SIZE_RE = /^(\d+)x(\d+)$/;
-var GPT_IMAGE_MAX_EDGE = 3840;
-var GPT_IMAGE_MIN_TOTAL_PIXELS = 655360;
-var GPT_IMAGE_MAX_TOTAL_PIXELS = 8294400;
-var GPT_IMAGE_MAX_ASPECT = 3;
-var GptImageSizeSchema = external_exports.string().refine(
-  (s2) => GPT_IMAGE_SIZE_PRESETS.includes(s2) || WH_SIZE_RE.test(s2),
-  {
-    message: 'size must be one of auto/1024x1024/1536x1024/1024x1536, or a custom "WIDTHxHEIGHT" string (e.g. "1536x864").'
-  }
-);
-var VALID_GPT_IMAGE_QUALITIES = ["low", "medium", "high", "auto"];
-var VALID_GPT_IMAGE_BACKGROUNDS = ["opaque", "transparent", "auto"];
-var VALID_GPT_IMAGE_FORMATS = ["png", "jpeg", "webp"];
-var VALID_GPT_IMAGE_INPUT_FIDELITY = ["high", "low"];
-var VALID_GPT_IMAGE_INPUT_MIME = ["image/png", "image/jpeg", "image/webp"];
-function validateSizeAgainstModel(model3, size, ctx) {
-  if (GPT_IMAGE_SIZE_PRESETS.includes(size)) return;
-  const match = WH_SIZE_RE.exec(size);
-  if (!match) return;
-  if (!gptImageContract(model3)?.flexibleSize) {
-    ctx.addIssue({
-      code: external_exports.ZodIssueCode.custom,
-      path: ["size"],
-      message: `Custom resolutions ("${size}") are only supported on gpt-image-2. On other models use ${GPT_IMAGE_SIZE_PRESETS.join(" / ")} only.`
-    });
-    return;
-  }
-  const width = Number(match[1]);
-  const height = Number(match[2]);
-  const violations = [];
-  if (width % 16 !== 0 || height % 16 !== 0) {
-    violations.push("width and height must be multiples of 16");
-  }
-  if (Math.max(width, height) > GPT_IMAGE_MAX_EDGE) {
-    violations.push(`the longest edge must be at most ${GPT_IMAGE_MAX_EDGE}px`);
-  }
-  const shortEdge = Math.min(width, height);
-  if (shortEdge === 0 || Math.max(width, height) / shortEdge > GPT_IMAGE_MAX_ASPECT) {
-    violations.push("the aspect ratio must be within 1:3 ~ 3:1");
-  }
-  const totalPixels = width * height;
-  if (totalPixels < GPT_IMAGE_MIN_TOTAL_PIXELS || totalPixels > GPT_IMAGE_MAX_TOTAL_PIXELS) {
-    violations.push(
-      `the total pixel count must be within ${GPT_IMAGE_MIN_TOTAL_PIXELS.toLocaleString()}~${GPT_IMAGE_MAX_TOTAL_PIXELS.toLocaleString()}`
-    );
-  }
-  if (violations.length > 0) {
-    ctx.addIssue({
-      code: external_exports.ZodIssueCode.custom,
-      path: ["size"],
-      message: `Custom resolution "${size}" violates constraints: ${violations.join(", ")}`
-    });
-  }
-}
-function validateBackground(background, outputFormat, ctx) {
-  if (background !== "transparent") return;
-  if (outputFormat === "jpeg") {
-    ctx.addIssue({
-      code: external_exports.ZodIssueCode.custom,
-      path: ["outputFormat"],
-      message: "Transparent backgrounds are only possible with png or webp output (not jpeg)."
-    });
-  }
-}
-var text2ImageSchema = external_exports.object({
-  prompt: external_exports.string().min(1, "Prompt is required").max(32e3, "Prompt exceeds the 32,000-character limit for GPT Image models"),
-  model: external_exports.enum(VALID_GPT_IMAGE_MODELS).optional().default(DEFAULT_MODEL),
-  size: GptImageSizeSchema.optional().default("auto"),
-  quality: external_exports.enum(VALID_GPT_IMAGE_QUALITIES).optional().default("auto"),
-  background: external_exports.enum(VALID_GPT_IMAGE_BACKGROUNDS).optional().default("opaque"),
-  outputFormat: external_exports.enum(VALID_GPT_IMAGE_FORMATS).optional().default("png"),
-  savePath: external_exports.string().optional()
-}).superRefine((data, ctx) => {
-  validateSizeAgainstModel(data.model, data.size, ctx);
-  validateBackground(data.background, data.outputFormat, ctx);
-});
-var img2ImgSchema = external_exports.object({
-  prompt: external_exports.string().min(1, "Prompt is required").max(32e3, "Prompt exceeds the 32,000-character limit for GPT Image models"),
-  sourceImagesBase64: external_exports.array(external_exports.string().min(1)).min(1, "At least one source image is required").max(16, "At most 16 source images are supported"),
-  sourceMimeType: external_exports.enum(VALID_GPT_IMAGE_INPUT_MIME).optional().default("image/png"),
-  maskBase64: external_exports.string().optional(),
-  model: external_exports.enum(VALID_GPT_IMAGE_MODELS).optional().default(DEFAULT_MODEL),
-  size: GptImageSizeSchema.optional().default("auto"),
-  quality: external_exports.enum(VALID_GPT_IMAGE_QUALITIES).optional().default("auto"),
-  background: external_exports.enum(VALID_GPT_IMAGE_BACKGROUNDS).optional().default("opaque"),
-  outputFormat: external_exports.enum(VALID_GPT_IMAGE_FORMATS).optional().default("png"),
-  inputFidelity: external_exports.enum(VALID_GPT_IMAGE_INPUT_FIDELITY).optional(),
-  savePath: external_exports.string().optional()
-}).superRefine((data, ctx) => {
-  validateSizeAgainstModel(data.model, data.size, ctx);
-  validateBackground(data.background, data.outputFormat, ctx);
-  const allowed = gptImageContract(data.model)?.fidelity ?? [];
-  if (data.inputFidelity && !allowed.includes(data.inputFidelity)) {
-    ctx.addIssue({
-      code: external_exports.ZodIssueCode.custom,
-      path: ["inputFidelity"],
-      message: allowed.length ? `${data.model} accepts inputFidelity ${allowed.join("/")} only.` : `${data.model} does not accept inputFidelity (fixed high fidelity). Omit the parameter.`
-    });
-  }
-});
 
 // src/zimage-client.ts
 var DEFAULT_ZIMAGE_STEPS = 9;
@@ -60121,7 +60643,23 @@ var imageJobSchema = external_exports.object({
   requestId: external_exports.string(),
   assetId: external_exports.string(),
   tool: external_exports.string(),
-  status: external_exports.enum(["submitting", "submission_unknown", "completed", "failed"]),
+  status: external_exports.enum(["submitting", "submission_unknown", "pending", "completed", "failed"]),
+  openai: external_exports.object({
+    scope: external_exports.string(),
+    paths: external_exports.array(external_exports.string()),
+    responseId: external_exports.string().optional(),
+    itemId: external_exports.string().optional(),
+    firstSavedAt: external_exports.number().optional(),
+    privateDigest: external_exports.string().optional(),
+    batchKey: external_exports.string().optional(),
+    outputs: external_exports.array(external_exports.object({ path: external_exports.string(), sha256: external_exports.string(), index: external_exports.number().int() }).passthrough()).optional(),
+    preview: external_exports.object({ index: external_exports.number(), sha256: external_exports.string() }).optional(),
+    deleted: external_exports.boolean().optional(),
+    reportedModel: external_exports.string().optional(),
+    stageDigest: external_exports.string().optional(),
+    continuationUnavailable: external_exports.boolean().optional(),
+    selected: external_exports.number().int().optional()
+  }).strict().optional(),
   apiApproval: apiApprovalSchema.optional(),
   ownerPid: external_exports.number().int().positive().optional(),
   ownerHost: external_exports.string().optional(),
@@ -60134,13 +60672,58 @@ var imageJobSchema = external_exports.object({
   evidence: external_exports.string().optional(),
   updatedAt: external_exports.string()
 }).strict();
-var stateSchema2 = external_exports.object({ version: external_exports.literal(1), openingSpendUsd: money, jobs: external_exports.record(imageJobSchema) }).strict();
+var stateSchema2 = external_exports.object({ version: external_exports.union([external_exports.literal(1), external_exports.literal(2)]), openingSpendUsd: money, jobs: external_exports.record(imageJobSchema) }).strict();
+
+// src/openai-media.ts
+var staticSvg = String.raw`
+import sys, re, json, xml.etree.ElementTree as ET
+s=sys.stdin.buffer.read().decode('utf-8-sig').strip()
+s=re.sub(r'^<\?xml\s+[^?]*\?>','',s)
+if '<!' in s or '<?' in s or '\x00' in s: raise ValueError()
+root=ET.fromstring(s)
+ns='{http://www.w3.org/2000/svg}'
+if root.tag != ns+'svg': raise ValueError()
+tags='svg g path rect circle ellipse line polyline polygon defs title desc text tspan clipPath mask linearGradient radialGradient stop pattern marker symbol use'.split()
+for e in root.iter():
+    if not e.tag.startswith(ns) or e.tag[len(ns):] not in tags: raise ValueError()
+    for k,v in e.attrib.items():
+        key=k.split('}')[-1].lower()
+        if key.startswith('on') or key in ['style','src','base'] or re.search(r'[\\@]|/\*|javascript:|data:|https?:|//',v,re.I): raise ValueError()
+        if key=='href' and not re.fullmatch('#[a-zA-Z0-9_.-]+',v): raise ValueError()
+        if 'url' in v.lower() and not re.fullmatch(r'url\(#[a-zA-Z0-9_.-]+\)',v): raise ValueError()
+b=root.get('viewBox','').replace(',',' ').split()
+def side(key,i):
+    raw=root.get(key)
+    n=float(raw.removesuffix('px')) if raw else float(b[i])
+    if not 0<n<=16384 or n!=int(n): raise ValueError()
+    return int(n)
+print(json.dumps([side('width',2),side('height',3)]))
+`;
+
+// src/openai-input.ts
+var policySchema2 = external_exports.object({
+  project: external_exports.string().min(1),
+  zdr: external_exports.boolean().optional(),
+  storage: external_exports.boolean().optional(),
+  files: external_exports.boolean().optional(),
+  batch: external_exports.boolean().optional(),
+  background: external_exports.boolean().optional(),
+  responses: external_exports.array(external_exports.string()).optional(),
+  svg: external_exports.boolean().optional(),
+  svgAuthors: external_exports.record(external_exports.array(external_exports.string())).optional(),
+  gif: external_exports.boolean().optional(),
+  maxOutputs: external_exports.number().int().min(1).max(10).optional(),
+  maxBatchItems: external_exports.number().int().min(1).max(16).optional(),
+  reservePerOutputUsd: external_exports.number().finite().positive().optional(),
+  secondaryReserveUsd: external_exports.number().finite().positive().optional(),
+  maxOutputTokens: external_exports.number().int().positive().optional()
+}).strict();
 
 // src/image-routing.ts
-import { createRequire as createRequire27 } from "node:module";
-import { fileURLToPath as fileURLToPath6 } from "node:url";
-var load22 = createRequire27(import.meta.url);
-var selectionHelper = fileURLToPath6(new URL("../../skills/_shared/image-selection.js", import.meta.url));
+import { createRequire as createRequire30 } from "node:module";
+import { fileURLToPath as fileURLToPath7 } from "node:url";
+var load24 = createRequire30(import.meta.url);
+var selectionHelper = fileURLToPath7(new URL("../../skills/_shared/image-selection.js", import.meta.url));
 var idSchema2 = external_exports.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,119}$/);
 var imagePlanSchema = external_exports.object({
   directory: external_exports.string().min(1),
@@ -60160,6 +60743,7 @@ var imageExecuteSchema = external_exports.object({
   apiApproval: apiApprovalSchema.optional()
 }).strict();
 var authorizationSchema = external_exports.object({
+  openai: policySchema2.optional(),
   reference: external_exports.string().min(1),
   maxUsd: external_exports.number().finite().nonnegative(),
   maxConcurrent: external_exports.number().int().min(1).max(16).default(1),
@@ -60168,20 +60752,34 @@ var authorizationSchema = external_exports.object({
 }).strict();
 
 // src/storyboard.ts
-import { createHash as createHash10, randomUUID as randomUUID6 } from "node:crypto";
-import { existsSync as existsSync7, mkdirSync as mkdirSync3, readFileSync as readFileSync14, renameSync as renameSync3, statSync as statSync12, unlinkSync as unlinkSync2, writeFileSync as writeFileSync6 } from "node:fs";
-import * as nodeModule5 from "node:module";
-import { basename as basename11, dirname as dirname6, isAbsolute as isAbsolute2, join as join7, relative, resolve as resolve5 } from "node:path";
-import { fileURLToPath as fileURLToPath7 } from "node:url";
-var PLUGIN_ROOT = resolve5(dirname6(fileURLToPath7(import.meta.url)), "..", "..");
+import { createHash as createHash11, randomUUID as randomUUID7 } from "node:crypto";
+
+// src/storyboard-summary.ts
+var SHEET_FIELDS = ["characters", "locations", "props", "propContinuity", "spatialContinuity", "stagingAnimatics"];
+var ROOTS = ["shots", "scenes", "sequences", "SB_DOC", "assetCoverage"];
+var UNSAFE = ["__proto__", "constructor", "prototype"];
+function fieldIssue(field) {
+  const [root, ...rest] = field.split(".");
+  if (!ROOTS.includes(root) || !rest.length || rest.length > 8) return "Start with " + ROOTS.join("., ") + ". and name one to eight keys below it.";
+  if (rest.some((key) => !/^[\p{L}\p{N}_-]+$/u.test(key) || UNSAFE.includes(key))) return "Name plain keys joined with dots. An array takes the key of its rows, without an index.";
+  if (root === "SB_DOC" && !SHEET_FIELDS.includes(rest[0])) return "SB_DOC reads " + SHEET_FIELDS.join(", ") + ".";
+  if (root === "assetCoverage" && rest[0] !== "reports") return "Use assetCoverage.reports.";
+}
+
+// src/storyboard.ts
+import { closeSync as closeSync4, constants as constants2, existsSync as existsSync8, fstatSync, lstatSync as lstatSync2, mkdirSync as mkdirSync4, openSync as openSync4, readFileSync as readFileSync16, readSync as readSync2, readdirSync as readdirSync3, renameSync as renameSync3, statSync as statSync11, unlinkSync as unlinkSync3, writeFileSync as writeFileSync7 } from "node:fs";
+import * as nodeModule7 from "node:module";
+import { basename as basename11, dirname as dirname5, isAbsolute as isAbsolute2, join as join7, relative, resolve as resolve5 } from "node:path";
+import { fileURLToPath as fileURLToPath8 } from "node:url";
+var PLUGIN_ROOT = resolve5(dirname5(fileURLToPath8(import.meta.url)), "..", "..");
 var REFERENCES_DIR = join7(PLUGIN_ROOT, "skills", "storyboard", "references");
 var CONTRACT_FILE = join7(REFERENCES_DIR, "structure-contract.js");
 var CHECK_SCENES_FILE = join7(REFERENCES_DIR, "check-scenes.js");
 var CHECK_SCENARIO_FILE = join7(REFERENCES_DIR, "check-scenario.js");
-var runtimeFile = fileURLToPath7(import.meta.url);
-var runtimeModuleSha256 = createHash10("sha256").update(readFileSync14(runtimeFile)).digest("hex");
+var runtimeFile = fileURLToPath8(import.meta.url);
+var runtimeModuleSha256 = createHash11("sha256").update(readFileSync16(runtimeFile)).digest("hex");
 var runtimeLoadedAt = (/* @__PURE__ */ new Date()).toISOString();
-var loadFromHere2 = nodeModule5.createRequire(import.meta.url);
+var loadFromHere2 = nodeModule7.createRequire(import.meta.url);
 var contractCache;
 function contract() {
   if (!contractCache) contractCache = loadFromHere2(CONTRACT_FILE);
@@ -60328,7 +60926,7 @@ var scenePartsSchema = external_exports.array(external_exports.object({
   videoDirection: sceneVideoDirectionSchema.partial().optional().describe("This part's own model-call fields (prompt, audio, referenceContinuity, h3Pacing, motionReferencePaths) and any direction that differs from the scene's"),
   frames: sceneFramesSchema.optional().describe("This part's opening and closing pictures; the opening defaults to its first shot's start image")
 }).strict()).min(1).describe("Parts B, C\u2026 of a scene longer than one model call can take (scene-parts.js). The scene's own fields direct part A. Part boundaries never change the scene's number, place, time or event.");
-var pictureBeatsSchema = external_exports.array(external_exports.object({
+var pictureBeatRow = external_exports.object({
   key: nonEmpty2.describe("Stable key inside this scene"),
   summary: nonEmpty2.describe("What the viewer sees here, in the story language"),
   opening: nonEmpty2.refine((value) => !nonEnglishOutsideQuotes(value), "Write the visible opening in English").describe("One visible instant in English. Include the evidence carried from the previous picture and keep any later reveal out."),
@@ -60341,7 +60939,10 @@ var pictureBeatsSchema = external_exports.array(external_exports.object({
   sourceSpeech: sourceSpeechSchema.optional(),
   scenarioEvidence: external_exports.record(nonEmpty2, nonEmpty2).optional().describe("For a translated or adapted action, map its scenario event key to the exact visible action phrase on its owning shot."),
   scenarioEvents: external_exports.array(nonEmpty2).optional().describe("Keys of actions or lines from the selected scenario first delivered in this shot, in performance order. Several events can share one shot.")
-}).strict()).refine((beats) => new Set(beats.map((beat2) => beat2.key)).size === beats.length, "Use each picture beat key once").superRefine(checkSourceCoverage);
+}).strict();
+var beatKeysOnce = (beats) => new Set(beats.map((beat2) => beat2.key)).size === beats.length;
+var pictureBeatsSchema = external_exports.array(pictureBeatRow).refine(beatKeysOnce, "Use each picture beat key once").superRefine(checkSourceCoverage);
+var authoredPictureBeatsSchema = external_exports.array(pictureBeatRow.extend({ sourceSpeech: authoredSourceSpeechSchema.optional() })).refine(beatKeysOnce, "Use each picture beat key once").superRefine(checkSourceCoverage);
 var renderPurposeIds = (() => {
   try {
     return renderPurposes();
@@ -60522,13 +61123,14 @@ var visualSchema = external_exports.object({
     faceTaskId: external_exports.string().regex(/^cgt-[A-Za-z0-9_-]{1,120}$/).optional().describe("Eligible same-account Seedance original selected for this actor\u2019s face")
   }).strict()).nonempty().optional()
 }).passthrough();
-var shotIdSchema = external_exports.string().regex(/^s\d{4,}$/);
+var shotIdSchema2 = external_exports.string().regex(/^s\d{4,}$/);
 var openingSoundSchema = external_exports.object({
   description: nonEmpty2.refine((value) => !nonEnglishOutsideQuotes(value), "Describe the audible cue in English for the video model"),
   atSeconds: external_exports.number().finite().nonnegative().describe("Seconds from this shot opening to the first audible cue")
 }).strict().nullable().describe("Native opening sound for a J-cut, such as a bicycle bell at 0.08 seconds. Null clears the cue.");
+var visibleTextSchema = external_exports.array(external_exports.string().trim().min(1).max(120)).min(1).max(20).describe("Words the viewer reads on objects in this shot, exactly as its action or moments quote them. Never a line someone says.");
 var shotSchema = external_exports.object({
-  id: shotIdSchema.optional(),
+  id: shotIdSchema2.optional(),
   openingSound: openingSoundSchema.optional(),
   pictureBeat: nonEmpty2.optional(),
   moments: momentsSchema.optional(),
@@ -60559,6 +61161,7 @@ var shotSchema = external_exports.object({
   shot: external_exports.object({
     techniques: techniqueSelectionSchema.optional(),
     backgroundAction: backgroundAction.optional(),
+    visibleText: visibleTextSchema.optional(),
     cameraWork: shotCameraWorkSchema.optional().describe("On a shot-video board, the camera work of this one camera run, written with shot_icons move."),
     intentKey: external_exports.string().optional(),
     directedFor: external_exports.string().optional(),
@@ -60567,6 +61170,7 @@ var shotSchema = external_exports.object({
     size: external_exports.string().optional(),
     autoSize: external_exports.literal(true).optional(),
     angle: external_exports.string().optional(),
+    light: sceneText.optional(),
     arrangement: arrangementSchema.optional(),
     cutRole: cutRoleSchema.optional(),
     why: external_exports.string().optional(),
@@ -60620,12 +61224,13 @@ var shotSchema = external_exports.object({
     }) };
   }).optional()
 }).passthrough();
-var readLevelSchema = external_exports.enum(["outline", "scenes", "shots", "full", "direction", "assets"]);
+var readLevelSchema = external_exports.enum(["summary", "outline", "scenes", "shots", "full", "direction", "assets"]);
 var audienceId = external_exports.string().trim().min(1);
-var aceRecordingSchema = external_exports.object({ songId: nonEmpty2, file: nonEmpty2, sha256: external_exports.string().regex(/^[a-f0-9]{64}$/) }).strict();
+var recordingFile = external_exports.object({ songId: nonEmpty2, file: nonEmpty2, sha256: external_exports.string().regex(/^[a-f0-9]{64}$/) }).strict();
+var musicRecordingSchema = external_exports.union([recordingFile, recordingFile.extend({ provider: external_exports.literal("lyria"), model: nonEmpty2 })]);
 var cueId = audienceId.regex(/^[a-z0-9][a-z0-9-]*$/);
-var audienceEndForSchema = external_exports.object({ shotId: shotIdSchema, id: audienceId, endShotId: shotIdSchema.nullable() }).strict();
-var audienceKey = { shotId: shotIdSchema, id: audienceId };
+var audienceEndForSchema = external_exports.object({ shotId: shotIdSchema2, id: audienceId, endShotId: shotIdSchema2.nullable() }).strict();
+var audienceKey = { shotId: shotIdSchema2, id: audienceId };
 var seconds = external_exports.number().finite().nonnegative();
 var audienceEffectsSchema = external_exports.array(external_exports.discriminatedUnion("op", [
   external_exports.object({
@@ -60636,7 +61241,7 @@ var audienceEffectsSchema = external_exports.array(external_exports.discriminate
     trigger: audienceId.optional(),
     description: audienceId.optional(),
     release: audienceId.nullish(),
-    source: external_exports.enum(["ace", "music"]).nullish().describe("Use connected ACE Music for this event, including on a legacy board. Omit to keep its choice or set null to restore the board default."),
+    source: external_exports.enum(["ace", "music", "lyria"]).nullish().describe("Use Google Lyria for this event, including on a legacy board. Omit to keep its choice or set null to restore the board default."),
     caseId: external_exports.string().regex(/^(00[1-9]|0[1-9]\d|1[01]\d|120)$/).nullish(),
     intensity: external_exports.enum(["subtle", "normal", "strong"]).nullish(),
     separationLu: seconds.max(30).nullish()
@@ -60647,7 +61252,7 @@ var audienceEffectsSchema = external_exports.array(external_exports.discriminate
     atSeconds: seconds,
     timingBasis: external_exports.string().regex(/^[a-f0-9]{64}$/),
     sourceStartSeconds: seconds.nullish().describe("Start within the full source audio, in seconds. Omit to keep the current in-point or use null to play from zero."),
-    end: external_exports.object({ shotId: shotIdSchema, atSeconds: external_exports.union([seconds, external_exports.literal("end")]) }).strict().nullish(),
+    end: external_exports.object({ shotId: shotIdSchema2, atSeconds: external_exports.union([seconds, external_exports.literal("end")]) }).strict().nullish(),
     fadeInSeconds: seconds.nullish().describe("Fade up over this many seconds of the playable excerpt. Omit to keep it or use null to clear it."),
     fadeOutSeconds: seconds.nullish()
   }).strict(),
@@ -60656,19 +61261,52 @@ var audienceEffectsSchema = external_exports.array(external_exports.discriminate
 var sfxEntriesSchema = external_exports.record(cueId, external_exports.object({
   asset: cueId.optional(),
   prompt: audienceId.optional(),
-  recording: aceRecordingSchema.optional(),
+  recording: musicRecordingSchema.optional(),
   seconds: external_exports.number().min(0.5).max(30).optional(),
   loop: external_exports.boolean().optional()
-}).passthrough().refine((v) => !v.recording || !v.asset, "an ACE recording and a catalog asset cannot own the same effect").refine((v) => !!v.asset !== !!v.prompt, "name either a channel asset or a generation prompt").refine((v) => !v.loop || v.seconds === void 0 || v.seconds >= 5, "a loop needs at least five seconds"));
+}).passthrough().refine((v) => !v.recording || !v.asset, "a recording and a catalog asset cannot own the same effect").refine((v) => !!v.asset !== !!v.prompt, "name either a channel asset or a generation prompt").refine((v) => !v.loop || v.seconds === void 0 || v.seconds >= 5, "a loop needs at least five seconds"));
+var once = (rows) => new Set(rows).size === rows.length;
 var storyboardReadSchema = external_exports.object({
-  path: external_exports.string().min(1).describe("The storyboard directory, or its scenes.js"),
+  path: external_exports.string().min(1).describe("The storyboard directory (data/<channel>/episodes/<topic>/storyboard/) or its scenes.js"),
+  level: readLevelSchema.default("shots").describe("summary = start here to inspect: file hash, revisions, stage, scene ownership and one short row per shot (size, move, cast, binding, picture, asset basis), or just the named fields. assets = per-shot inventory, basis, search status and missing evidence. outline = sequences with scene numbers \xB7 scenes = scene cards with shot numbers \xB7 shots (default) = every shot summarised under its scene \xB7 full = raw shot objects too \xB7 direction = camera choices and counts, with actions and dialogue for reviewing timing and impact"),
+  shotId: external_exports.string().min(1).optional().describe("Stable shot ID. summary and assets return that shot. The other levels keep the whole flow and add raw selectedShot with scene and neighboring IDs. Unknown or duplicate IDs fail."),
+  shotIds: external_exports.array(external_exports.string().min(1)).min(1).max(100).refine(once, "Name each shot once").optional().describe("With level summary or assets: the shots to return, in place of shotId. assets then leaves out the bulk sheets."),
+  sceneNos: external_exports.array(external_exports.number().int().positive()).min(1).max(100).refine(once, "Name each scene once").optional().describe("With level summary or assets: the scenes whose shots to return. With shotIds, every shot and scene must belong to each other."),
+  fields: external_exports.array(external_exports.string().superRefine((field, ctx) => {
+    const issue = fieldIssue(field);
+    if (issue) ctx.addIssue({ code: "custom", message: issue });
+  })).min(1).max(32).refine(once, "Name each field once").optional().describe(`With level summary: return only these dotted fields, for example ["shots.shot.location.staging.actors.version","shots.visual.guideFrames.path","scenes.exitTransition","assetCoverage.reports.issues"]. Each starts with shots. (the raw card), scenes., sequences., SB_DOC. (${SHEET_FIELDS.join(", ")}) or assetCoverage.reports. and names up to eight keys. A key below an array applies to every row. projection.unmatched lists fields no row has, with the keys that exist there.`),
+  limit: external_exports.number().int().min(1).max(100).optional().describe("With level summary: shots per page, 50 by default."),
+  offset: external_exports.number().int().nonnegative().optional().describe("With level summary: zero-based position among the selected shots. Copy page.nextOffset."),
+  expectedSha256: external_exports.string().regex(/^[a-f0-9]{64}$/).optional().describe("With level summary: the sha256 of the first page. Every later page needs it."),
   audienceEndFor: audienceEndForSchema.optional(),
-  level: readLevelSchema.default("shots").describe("outline = sequences with scene numbers \xB7 scenes = scene cards with shot numbers \xB7 shots = every shot summarised under its scene \xB7 full = the raw shot objects too \xB7 direction = camera choices and counts, with actions and dialogue for reviewing timing and impact"),
-  shotId: external_exports.string().min(1).optional().describe("Stable shot ID to inspect, with its raw plan and neighboring shot IDs"),
-  includeTechniques: external_exports.boolean().default(true).describe("Return canonical technique ids, purposes, icons and provider instructions"),
-  includeContext: external_exports.boolean().default(true).describe("Include STORY, PRODUCTION and SB_DOC as unverified review context")
+  includeTechniques: external_exports.boolean().default(true).describe("Default true: return canonical techniqueCatalog with ids, purposes, unique icons, provider instructions, decision notes (avoid, pair, specify, vertical), guides for the shot_icons values without an entry, current selections and conflicting-plan advice. summary, direction and assets never carry it."),
+  includeContext: external_exports.boolean().default(true).describe("Default true: return STORY, PRODUCTION and SB_DOC for character, background, prop and scenario inspection. Recorded evidence is not verified by this read. summary, direction and assets never carry it.")
+}).superRefine((args, ctx) => {
+  const refuse = (key, message) => ctx.addIssue({ code: "custom", path: [key], message });
+  const summary = args.level === "summary";
+  if (args.shotId && args.shotIds) refuse("shotIds", "Give shotId or shotIds, not both");
+  for (const key of ["shotIds", "sceneNos"]) if (args[key] && !summary && args.level !== "assets")
+    refuse(key, `level ${args.level} always reads the whole board. Use ${key} with level "summary" or "assets"`);
+  for (const key of ["fields", "limit", "offset", "expectedSha256"]) if (args[key] !== void 0 && !summary)
+    refuse(key, `level ${args.level} does not take ${key}. Use it with level "summary"`);
+  if (summary && args.audienceEndFor) refuse("audienceEndFor", 'level summary does not take audienceEndFor. Use level "shots"');
+  if (summary && args.offset && !args.expectedSha256) refuse("expectedSha256", "Required on every page after the first. Copy sha256 from the first page");
 });
+var bodySpan = external_exports.object({ crown: external_exports.number().min(0).max(1), feet: external_exports.number().min(0).max(1) }).strict().refine((row2) => row2.feet > row2.crown, "feet must lie below the crown: measure both from the top edge");
 var compositionCheckSchema = external_exports.object({
+  bodyReads: external_exports.array(external_exports.object({
+    shotId: nonEmpty2,
+    slot: nonEmpty2,
+    sha256: external_exports.string().regex(/^[a-f0-9]{64}$/),
+    guideSha256: external_exports.string().regex(/^[a-f0-9]{64}$/),
+    people: external_exports.array(external_exports.object({
+      id: nonEmpty2,
+      guide: bodySpan.optional(),
+      picture: bodySpan.optional(),
+      build: external_exports.enum(["match", "changed", "hidden"]).optional()
+    }).strict()).min(1)
+  }).strict()).optional(),
   measurements: external_exports.array(external_exports.object({
     shotId: nonEmpty2,
     basis: external_exports.string().regex(/^[a-f0-9]{64}$/),
@@ -60755,7 +61393,8 @@ var scenarioCheckSchema = external_exports.union([
   external_exports.object({ path: external_exports.string().min(1), authoring: external_exports.boolean().optional() }).strict(),
   external_exports.object({ path: external_exports.string().min(1), throughEvent: external_exports.number().int().positive() }).strict(),
   // Return a located finding for each incomplete option, as with the file-backed checker.
-  external_exports.object({ synopses: external_exports.array(external_exports.unknown()), format: external_exports.enum(["shorts-9x16", "youtube-long-16x9"]).optional() }).strict()
+  external_exports.object({ synopses: external_exports.array(external_exports.unknown()), format: external_exports.enum(["shorts-9x16", "youtube-long-16x9"]).optional() }).strict(),
+  external_exports.object({ synopsesPath: external_exports.string().min(1), format: external_exports.enum(["shorts-9x16", "youtube-long-16x9"]).optional() }).strict()
 ]);
 var productionSchema = external_exports.object({ mode: tuple([...V.PRODUCTION_MODES, "hook_only", "stills_only", "hybrid"]).optional(), renderRatioVersion: external_exports.literal(1).optional() }).passthrough();
 var xyz = external_exports.array(external_exports.number().finite()).length(3);
@@ -60829,9 +61468,26 @@ var transitionPatchSchema = external_exports.object({
 var nextTransitionSchema = external_exports.object(transitionFields).strict().refine(...secondsOnMovingJoins).refine(...reasonOnChosenJoins);
 var reviewedBoardSchema = external_exports.string().regex(/^[a-f0-9]{64}$/).optional().describe("The validated storyboard revision the implementer read before writing this prompt");
 var scenePatchSchema = sceneSchema.extend({
-  render: sceneRenderSchema.nullish().describe("Set the scene medium, or pass null to clear it when playing supplied footage.")
+  render: sceneRenderSchema.nullish().describe("Set the scene medium, or pass null to clear it when playing supplied footage."),
+  pictureBeats: authoredPictureBeatsSchema.optional()
 });
+function checkPatchKeys(value) {
+  if (!value || typeof value !== "object") return;
+  if (!Array.isArray(value) && ![Object.prototype, null].includes(Object.getPrototypeOf(value))) throw Error("unsafe_patch_object");
+  for (const [key, child] of Object.entries(value)) {
+    if (["__proto__", "constructor", "prototype"].includes(key)) throw Error("unsafe_patch_key: " + key);
+    checkPatchKeys(child);
+  }
+}
+var fieldsPatch = external_exports.preprocess((value) => {
+  checkPatchKeys(value);
+  return value;
+}, external_exports.record(external_exports.unknown()).refine((row2) => Object.keys(row2).length > 0, "Supply a nonempty patch"));
 var storyboardApplySchema = external_exports.object({
+  patchFile: external_exports.string().regex(/^[A-Za-z0-9][A-Za-z0-9_.-]*\.draft\.json$/).optional(),
+  patchFileSha256: external_exports.string().regex(/^[a-f0-9]{64}$/).optional(),
+  scenePatches: external_exports.array(external_exports.object({ no: external_exports.number().int().positive(), patch: fieldsPatch }).strict()).min(1).max(100).optional(),
+  sheetPatches: external_exports.array(external_exports.object({ collection: external_exports.enum(["characters", "locations", "props"]), id: nonEmpty2, patch: fieldsPatch }).strict()).min(1).max(100).optional(),
   expectedBoardRevision: reviewedBoardSchema,
   splitReferenceScenes: external_exports.boolean().optional().describe("Apply user-requested GenAI reference splits to an existing storyboard"),
   path: external_exports.string().min(1).describe("The storyboard directory (scenes.js is created there when missing), or its scenes.js"),
@@ -60839,26 +61495,27 @@ var storyboardApplySchema = external_exports.object({
   set: external_exports.object({ structure: structureSchema.optional(), shots: external_exports.array(shotSchema).min(1) }).optional().describe("Replace the whole board \u2014 the structure and every shot. The way a new board is written"),
   structure: structureSchema.optional().describe("Replace window.STRUCTURE only"),
   sequences: external_exports.array(sequencePatch).optional().describe("Patch sequences by ID. Keep omitted roles and scenes."),
-  scenes: external_exports.array(scenePatchSchema).optional().describe("Upsert scenes by no. Use {no, render:null} to clear a superseded medium on a supplied scene."),
+  scenes: external_exports.array(scenePatchSchema).optional().describe("Upsert scenes by no. Beyond render or audienceSound alone, send the whole scene with the current value of every field it keeps. Use {no, render:null} to clear a superseded medium on a supplied scene."),
   sceneExits: external_exports.array(external_exports.object({ no: external_exports.number().int().positive(), exitTransition: sceneExitSchema }).strict()).min(1).optional().describe("Replace only the outgoing edits on the named scenes."),
   shots: external_exports.array(external_exports.object({ no: external_exports.number().int().positive(), shot: shotSchema })).optional().describe("Upsert shots by 1-based position; no = length + 1 appends"),
-  shotsById: external_exports.array(external_exports.object({ id: shotIdSchema, shot: shotSchema })).optional().describe("Replace shots by their stable id (R6); the shot keeps that id. An unknown id is an error, nothing is written"),
+  shotsById: external_exports.array(external_exports.object({ id: shotIdSchema2, shot: shotSchema })).optional().describe("Replace shots by their stable id (R6); the shot keeps that id. An unknown id is an error, nothing is written"),
+  shotPatches: external_exports.array(external_exports.object({ id: shotIdSchema2, patch: fieldsPatch }).strict()).min(1).describe('Change only the given fields of saved shots, inside patch: {id:"s0010", patch:{shot:{size:"cu"}}}. Objects merge, arrays replace, null removes a field. Needs expectedSha256').optional(),
   imagePromptDrafts: external_exports.array(external_exports.union([
-    external_exports.object({ id: shotIdSchema, role: imagePromptRole, prompt: nonEmpty2 }).strict(),
-    external_exports.object({ id: shotIdSchema, guideFrame: external_exports.number().int().positive(), prompt: nonEmpty2 }).strict()
+    external_exports.object({ id: shotIdSchema2, role: imagePromptRole, prompt: nonEmpty2 }).strict(),
+    external_exports.object({ id: shotIdSchema2, guideFrame: external_exports.number().int().positive(), prompt: nonEmpty2 }).strict()
   ])).min(1).optional().describe("Supply the current expectedSha256. For each draft, select the shot ID and either a frame role or a one-based guideFrame."),
   insertShots: external_exports.array(external_exports.object({
     after: external_exports.number().int().min(0).optional(),
-    afterId: shotIdSchema.optional(),
+    afterId: shotIdSchema2.optional(),
     shots: external_exports.array(shotSchema).min(1)
-  }).refine((e2) => e2.after === void 0 !== (e2.afterId === void 0), { message: "give exactly one of after (position) or afterId (shot id)" })).optional().describe("Insert shots after a 1-based position (0 = at the start) or after the shot with afterId. Later positions shift"),
+  }).refine((e2) => e2.after === void 0 !== (e2.afterId === void 0), { message: "give exactly one of after (position) or afterId (shot id)" })).optional().describe('Insert shots after a 1-based position (0 = at the start) or after the shot with afterId: {afterId:"s0010", shots:[\u2026]} with at least one whole shot. Later positions shift'),
   transitions: external_exports.array(transitionPatchSchema).min(1).optional().describe("Patch joins between separately edited cards. Use sceneExits for scene edits and story_shot.transitionCue inside a generated take."),
   removeShots: external_exports.array(external_exports.number().int().positive()).optional().describe("1-based positions to drop, resolved before the insert"),
-  removeShotIds: external_exports.array(shotIdSchema).min(1).optional().describe("Shot ids to drop, resolved before the insert"),
+  removeShotIds: external_exports.array(shotIdSchema2).min(1).optional().describe("Shot ids to drop, resolved before the insert"),
   removeScenes: external_exports.array(external_exports.number().int().positive()).optional(),
   removeSequences: external_exports.array(external_exports.string()).optional(),
   globals: globalsSchema.optional().describe("Set other window.* blocks \u2014 FORMAT, THEME, COMPREHENSION, STORY, PRODUCTION, MUSIC, SFX, VOICE, MOTION_POLICY. CLICHES belongs to story_cliche"),
-  expectedSha256: external_exports.string().regex(/^[a-f0-9]{64}$/).optional().describe("Required for propSheet file edits; use the hash from storyboard_read"),
+  expectedSha256: external_exports.string().regex(/^[a-f0-9]{64}$/).optional().describe("Current scenes.js hash for field patches, prop sheets and file-backed drafts"),
   audienceEffects: audienceEffectsSchema.optional(),
   sfxEntries: sfxEntriesSchema.optional(),
   assetSearch: external_exports.discriminatedUnion("action", [
@@ -60876,17 +61533,21 @@ var storyboardApplySchema = external_exports.object({
     continuity: external_exports.record(external_exports.unknown()).optional()
   }).strict().optional().describe("Replace the prop registry and optional version:1 continuity ledger together. SB_DOC.characters must register every owner and holder. See prop-continuity.md"),
   dryRun: external_exports.boolean().default(false).describe("Validate and report, write nothing")
-});
+}).strict();
+function timingEpisode(file2) {
+  const directory = dirname5(file2);
+  return basename11(directory) === "storyboard" ? dirname5(directory) : directory;
+}
 function scenesPath(target) {
   const abs = resolve5(target);
   if (basename11(abs) === "scenes.js") return abs;
   return join7(abs, "scenes.js");
 }
-function readBoard(target, source) {
+function readBoard(target, source2) {
   const file2 = scenesPath(target);
-  if (!existsSync7(file2)) throw new Error(`no scenes.js at ${file2}`);
-  if (!statSync12(file2).isFile()) throw new Error(`${file2} is not a file`);
-  const src = source ?? readFileSync14(file2, "utf8");
+  if (!existsSync8(file2)) throw new Error(`no scenes.js at ${file2}`);
+  if (!statSync11(file2).isFile()) throw new Error(`${file2} is not a file`);
+  const src = source2 ?? readFileSync16(file2, "utf8");
   const header = [];
   for (const line of src.split("\n")) {
     if (/^\s*\/\//.test(line)) header.push(line.trim());
@@ -60899,7 +61560,7 @@ function readBoard(target, source) {
     throw new Error(`failed to evaluate ${file2}: ${e2.message}`);
   }
   if (!Array.isArray(win.SCENES)) throw new Error(`${file2} has no window.SCENES array`);
-  return { file: file2, header, win, sha256: createHash10("sha256").update(src).digest("hex") };
+  return { file: file2, header, win, sha256: createHash11("sha256").update(src).digest("hex") };
 }
 var GLOBAL_ORDER = ["FORMAT", "VOICE", "THEME", "COMPREHENSION", "STORY", "PRODUCTION", "MOTION_POLICY", "MUSIC", "SFX", "STRUCTURE", "SCENES"];
 function serializeBoard(win, header = []) {
@@ -60916,6 +61577,30 @@ function serializeBoard(win, header = []) {
     lines.push(`window.${k} = ${JSON.stringify(value, null, 2)};`);
   }
   return lines.join("\n") + "\n";
+}
+var draftEnvelope = {
+  path: true,
+  expectedSha256: true,
+  expectedBoardRevision: true,
+  draft: true,
+  dryRun: true,
+  patchFile: true,
+  patchFileSha256: true
+};
+var fileChanges = storyboardApplySchema.omit({ ...draftEnvelope, assetSearch: true }).strict();
+function headFields(sha256, { boardRevision, storyRevision }) {
+  return { boardSha256: sha256, sha256, boardRevision, storyRevision };
+}
+function boardWriteReceipt(file2, source2, guards) {
+  const win = evaluateWindowScript(source2, { filename: file2 });
+  const { status, files } = authoringGuard(timingEpisode(file2), win);
+  for (const [name2, hash3] of Object.entries(status.documentHashes))
+    files[join7(timingEpisode(file2), "storyboard", name2)] = hash3;
+  for (const [path14, hash3] of Object.entries(files)) {
+    if (Object.hasOwn(guards, path14) && guards[path14] !== hash3) throw Error("head_moved: reread " + basename11(path14));
+    guards[path14] = hash3;
+  }
+  return headFields(createHash11("sha256").update(source2).digest("hex"), status);
 }
 var outlinePath = external_exports.string().min(1).describe("The storyboard directory (scenes.js is created there when missing) or its scenes.js");
 var titlePlanSchema = external_exports.object({
@@ -60950,7 +61635,7 @@ var storySceneSchema = external_exports.object({
   sceneCameraVersion: external_exports.literal(2).optional().describe("Raise a sceneCameraVersion 1 board to 2 with this write, so its scenes can take cameraHolds, cameraRest and micro moves. Beats listed nowhere keep locking until a scene sets cameraRest. A board never goes back."),
   shotVideoVersion: external_exports.union([external_exports.literal(1), external_exports.literal(2)]).optional().describe("Choose 2 before adding shots to bind moments to continuous camera runs of up to 14 seconds. Version 1 keeps the old shot openings. Write scenes []. Each scene keeps what its shots share; lengths, camera rows, openings and sounds move to the shots their calls covered, and parts go. A shot no camera row named then asks for its camera work. A board never goes back."),
   split: external_exports.object({
-    beforeShot: shotIdSchema.describe("First existing shot of the second scene. The first scene must retain at least one shot."),
+    beforeShot: shotIdSchema2.describe("First existing shot of the second scene. The first scene must retain at least one shot."),
     newSceneNo: external_exports.number().int().positive().optional().describe("Number of the second part in playback order. By default the two parts and all following scenes are numbered consecutively.")
   }).strict().optional().describe("Move the suffix of a scene into its own storyboard scene in the same write as both complete prompts."),
   scenes: external_exports.array(external_exports.object({
@@ -60961,7 +61646,7 @@ var storySceneSchema = external_exports.object({
     locationId: nonEmpty2.optional(),
     render: sceneRenderSchema.optional(),
     exitTransition: sceneExitSchema,
-    timeCue: nonEmpty2.nullable().optional().describe("When the time differs from the scene before: what the viewer sees or hears that tells them \u2014 a changed prop, light, clothes written as scene state, a line. Never drawn text; the time field itself reaches no frame. null clears a cue the scene no longer needs."),
+    timeCue: nonEmpty2.nullable().optional().describe("When the time differs from the scene before: what the viewer sees or hears that tells them \u2014 a changed prop, light, clothes with a prop picture of their own, a line. Never drawn text; the time field itself reaches no frame. null clears a cue the scene no longer needs."),
     event: nonEmpty2.describe("The one thing that happens in this scene"),
     summary: nonEmpty2.describe("The scene's story in one sentence"),
     turn: nonEmpty2.optional(),
@@ -60969,7 +61654,7 @@ var storySceneSchema = external_exports.object({
     speakers: sceneSpeakersSchema.optional(),
     speakerReferences: sceneSpeakerReferencesSchema.optional(),
     frames: sceneFramesSchema.optional(),
-    pictureBeats: pictureBeatsSchema.optional(),
+    pictureBeats: authoredPictureBeatsSchema.optional(),
     directionDefaults: sceneDefaultsSchema.optional(),
     videoDirection: sceneVideoDirectionSchema.optional(),
     parts: scenePartsSchema.nullable().optional().describe("Generate this scene in parts when it is longer than one model call or needs more voices than one call binds. List where parts B, C\u2026 start, each at a completed action, reaction or thought. The scene keeps its number, place, time, event and music. null generates it in one call again."),
@@ -60995,7 +61680,7 @@ var storyCardSchema = external_exports.object({
   motionReferencePaths: sceneVideoDirectionSchema.shape.motionReferencePaths.nullable().describe("Shot motion files relative to storyboard. For premium action use motion/<shot>-cuboid.mp4. Pass null to clear."),
   actionGuides: actionGuidesSchema.nullable().optional().describe("Ordered production stills for one continuous gateway H3 shot (matching guideFrames[].id, momentIds[0], guide-N or path, starting with the opening). Pass null to restore the default picture selection."),
   openingSound: openingSoundSchema.optional(),
-  id: shotIdSchema.optional().describe("Revise this shot; without it a new shot is added at the end of its scene"),
+  id: shotIdSchema2.optional().describe("Revise this shot; without it a new shot is added at the end of its scene"),
   scene: external_exports.number().int().positive().describe("The scene number \u2014 written first with story_scene"),
   place: nonEmpty2.optional(),
   locationId: nonEmpty2.optional(),
@@ -61025,14 +61710,14 @@ var compositionPreviewSchema = external_exports.object({
   actionRehearsal: external_exports.record(external_exports.unknown()).optional()
 }).strict();
 var musicSeconds = external_exports.number().finite().nonnegative();
-var cueRoles = external_exports.array(external_exports.enum(["underscore", "leitmotif", "ostinato", "stinger"])).nonempty();
+var cueRoles = external_exports.array(external_exports.enum(["underscore", "leitmotif", "ostinato", "feature", "stinger"])).nonempty();
 var dramaticCue = external_exports.object({
-  roles: cueRoles.optional().describe("What the cue does for the audience; roles can coexist. They open the ACE brief music_plan composes"),
-  motifSubject: nonEmpty2.optional().describe("The person, faction or event a leitmotif stands for, in English: it opens the ACE brief"),
+  roles: cueRoles.optional().describe("What the cue does for the audience; roles can coexist. feature is music in front, over a passage without lines. The music brief states what each role needs after the cue's own direction"),
+  motifSubject: nonEmpty2.optional().describe("The person, faction or event a leitmotif stands for, in English: aceBrief names it"),
   worldSource: nonEmpty2.optional().describe("The prop or performer that plays this music in the scene, heard by the characters too"),
   sourceScenes: external_exports.array(external_exports.number().int().positive()).nonempty().optional()
-}).strict().refine((v) => v.roles || v.worldSource, "Name a musical role or a source in the scene").refine((v) => !v.sourceScenes || v.worldSource, "Name the source that will play in these scenes").refine((v) => !v.roles?.includes("leitmotif") || !!v.motifSubject, "Name the person, threat or event represented by the motif");
-var musicAnchorSchema = external_exports.object({ shotId: shotIdSchema, atSeconds: external_exports.union([musicSeconds, external_exports.literal("end")]) }).strict();
+}).strict().refine((v) => v.roles || v.worldSource, "Name a musical role in roles or a source in the scene in worldSource").refine((v) => !v.sourceScenes || v.worldSource, { path: ["worldSource"], message: 'Name the source that will play in these scenes. sourceScenes needs worldSource beside it, for example {worldSource:"the kitchen radio", sourceScenes:[2]}' }).refine((v) => !v.roles?.includes("leitmotif") || !!v.motifSubject, "Name the person, threat or event represented by the motif");
+var musicAnchorSchema = external_exports.object({ shotId: shotIdSchema2, atSeconds: external_exports.union([musicSeconds, external_exports.literal("end")]) }).strict();
 var musicSpotSchema = external_exports.object({
   scenes: external_exports.array(external_exports.number().int().positive()).min(1).describe("One scene, or scenes that follow each other and share one unbroken span"),
   decision: external_exports.enum(["score", "native", "none"]),
@@ -61042,12 +61727,12 @@ var musicSpotSchema = external_exports.object({
   reason: nonEmpty2.describe("Why music plays here, or why this scene stays without it"),
   cue: nonEmpty2.optional(),
   id: external_exports.string().regex(/^[a-zA-Z0-9_-]+$/).optional().describe("Stable beat name within a single scene"),
-  sync: external_exports.object({ shotId: shotIdSchema, atSeconds: musicSeconds, leadSeconds: musicSeconds, releaseSeconds: musicSeconds }).strict().optional().describe("Observed word or action in the edited shot, music lead before it, and fade duration from it"),
+  sync: external_exports.object({ shotId: shotIdSchema2, atSeconds: musicSeconds, leadSeconds: musicSeconds, releaseSeconds: musicSeconds }).strict().optional().describe("Observed word or action in the edited shot, music lead before it, and fade duration from it"),
   trigger: nonEmpty2.optional().describe("Visible action or exact spoken words used to measure the entrance and release"),
   gain: external_exports.array(external_exports.object({ atSeconds: musicSeconds, gainDb: external_exports.number().finite().min(-60).max(12) }).strict()).optional(),
   start: musicAnchorSchema.optional(),
   end: musicAnchorSchema.optional(),
-  section: nonEmpty2.optional().describe('Which bars of the cue this entrance plays, in words, when it is not the opening: "the closing bars, where the figure resolves". The ACE brief orders the recording with these sections and the edit sets sourceStartSeconds from them once it exists'),
+  section: nonEmpty2.optional().describe('Which bars of the cue this entrance plays, in words, when it is not the opening: "the closing bars, where the figure resolves". The music brief orders the recording with these sections and the edit sets sourceStartSeconds from them once it exists'),
   sourceStartSeconds: musicSeconds.optional(),
   fadeInSeconds: musicSeconds.optional(),
   fadeOutSeconds: musicSeconds.optional(),
@@ -61063,16 +61748,25 @@ var storyMusicSchema = external_exports.object({
   path: outlinePath,
   cues: external_exports.array(external_exports.object({
     name: external_exports.string().regex(/^[a-zA-Z][a-zA-Z0-9_-]*$/, "a cue name starts with a letter and uses letters, digits, _ and -"),
-    direction: external_exports.object({ mood: nonEmpty2.optional(), instruments: nonEmpty2.optional(), tempo: nonEmpty2.optional(), shape: nonEmpty2.optional(), dialogueSpace: nonEmpty2.optional() }).strict().refine((value) => Object.keys(value).length > 0, "name at least one musical choice").optional(),
+    direction: external_exports.object({
+      style: nonEmpty2.optional().describe("The idiom of this cue, in English, taken from this episode's place, period and genre. It opens the music brief"),
+      mood: nonEmpty2.optional(),
+      instruments: nonEmpty2.optional(),
+      tempo: nonEmpty2.optional(),
+      shape: nonEmpty2.optional(),
+      dialogueSpace: nonEmpty2.optional().describe("Only what is particular to this cue. The brief already asks for a clear vocal range where a span covers a spoken line"),
+      vocal: nonEmpty2.optional().describe("Who sings the lyrics and how, in English")
+    }).strict().refine((value) => Object.keys(value).length > 0, "name at least one musical choice").optional(),
+    lyrics: nonEmpty2.optional().describe("The words of a sung cue, in the language they are sung in. music_plan returns them beside the brief; they never enter it"),
     identity: dramaticCue.optional(),
-    recording: aceRecordingSchema.optional().describe("Selected ACE take: song ID, downloaded file relative to the storyboard, and SHA-256 of that file"),
+    recording: musicRecordingSchema.optional().describe("For a Lyria recording include provider lyria, model, interaction ID as songId, storyboard-relative WAV file and SHA-256"),
     prompt: nonEmpty2.optional().describe("Historical cue text for earlier clients"),
     asset: nonEmpty2.optional().describe("A channel bed id (assets/audio/bgm/<id>.wav) used as it is"),
     reason: nonEmpty2.optional().describe("What this cue does for the story. Omit when attaching a recording to an existing brief.")
   }).strict().refine((cue) => {
     const sources = [cue.direction, cue.prompt, cue.asset].filter(Boolean).length;
     return sources === 1 && !!cue.reason && !(cue.asset && cue.recording) || sources === 0 && !!cue.recording;
-  }, { message: "choose one cue source and reason, or attach a recording to an existing brief" })).optional(),
+  }, { message: "choose one cue source and reason, or attach a recording to an existing brief" }).refine((cue) => !cue.lyrics || !!cue.direction, { message: "lyrics belong to a cue with direction: a sung cue is recorded for this episode" }).refine((cue) => !cue.direction?.vocal || !!cue.lyrics, { message: "direction.vocal describes who sings the lyrics: give the cue its lyrics, or leave vocal out" })).optional(),
   spots: external_exports.array(musicSpotSchema).optional(),
   auditions: external_exports.array(external_exports.object({
     spanId: nonEmpty2,
@@ -61080,13 +61774,14 @@ var storyMusicSchema = external_exports.object({
     sha256: external_exports.string().regex(/^[a-f0-9]{64}$/),
     observedOffset: musicSeconds,
     use: external_exports.enum(["statement", "replay", "variation"]),
-    clock: external_exports.array(external_exports.object({ shotId: shotIdSchema, durationSeconds: external_exports.number().positive().finite() }).strict()).nonempty(),
+    clock: external_exports.array(external_exports.object({ shotId: shotIdSchema2, durationSeconds: external_exports.number().positive().finite() }).strict()).nonempty().optional(),
     heard: nonEmpty2.describe("What you heard at the turn, including protected dialogue or effects")
-  }).strict()).optional().describe("Audition every selected excerpt, including zero. Give full edited shot lengths in playback order."),
+  }).strict()).optional().describe("Audition every selected excerpt, including zero. Give full edited shot lengths in playback order as clock, or name the joined film and omit it."),
+  film: nonEmpty2.optional().describe("Receipt of the joined film (join-cut-videos), relative to the episode, e.g. output/ep02-v2.receipt.json. The report then gives each passage its seconds and clock in that cut, and an audition is checked against it and remembers it"),
   replacePassages: passageSchema.optional().describe("One atomic edit by stable span ID. Cover every owner, including scenes shared by two cues. Use dryDecisions for emptied owners.")
 }).strict();
 var INVISIBLE = /[\p{Cc}\p{Cs}\p{Zl}\p{Zp}\u115f\u1160\u3164\uffa0\u2800]|(?![\u200c\u200d])\p{Cf}/u;
-var clicheText = (max) => nonEmpty2.max(max).refine((text3) => !INVISIBLE.test(text3) && /[\p{L}\p{N}\p{P}\p{S}]/u.test(text3), { message: "plain text that shows: no control or invisible characters" });
+var clicheText = (max) => nonEmpty2.max(max).refine((text4) => !INVISIBLE.test(text4) && /[\p{L}\p{N}\p{P}\p{S}]/u.test(text4), { message: "plain text that shows: no control or invisible characters" });
 var storyClicheSchema = external_exports.object({
   path: outlinePath,
   uses: external_exports.array(external_exports.object({
@@ -61105,17 +61800,17 @@ var storyClicheSchema = external_exports.object({
 var shotCharactersSchema = external_exports.object({
   path: outlinePath,
   shots: external_exports.array(external_exports.object({
-    id: shotIdSchema,
-    characters: external_exports.array(nonEmpty2).max(4).refine((ids) => new Set(ids).size === ids.length, "a character is listed once").describe("Principal characters on screen, subject first; [] when nobody from the cast is on screen"),
+    id: shotIdSchema2,
+    characters: external_exports.array(nonEmpty2).refine((ids) => new Set(ids).size === ids.length, "a character is listed once").describe("Principal characters on screen, subject first; [] when nobody from the cast is on screen"),
     expression: external_exports.record(nonEmpty2, nonEmpty2).optional().describe("Each listed character's visible state as the shot opens, in English physical cues read from the scene's situation: brows, eyes, mouth, posture. Silent listeners and bystanders too. An earlier call's entry stays when omitted."),
-    bystanders: external_exports.array(nonEmpty2).max(2).refine((ids) => new Set(ids).size === ids.length, "a character is listed once").optional().describe("Additional cast members in the frame without on-screen dialogue. The start image draws them from their sheet panels. A separately designated video reference can identify a silent participant. With characters, at most four cast members appear in the shot. Omit to keep the current list, or use [] to clear it."),
+    bystanders: external_exports.array(nonEmpty2).refine((ids) => new Set(ids).size === ids.length, "a character is listed once").optional().describe("Additional cast members in the frame without on-screen dialogue. The start image draws them from their sheet panels. A separately designated video reference can identify a silent participant. Omit to keep the current list, or use [] to clear it."),
     extras: external_exports.string().optional().describe(`Unnamed people in the frame, in English: how many, what they look like and what they are doing ("six children in orange bibs chasing a ball across the pitch"). The image and video prompts draw them from these words, without a reference. An earlier call's text stays when omitted; "" clears it.`)
   }).strict()).min(1)
 }).strict();
 var shotDialogueSchema = external_exports.object({
   path: outlinePath,
   shots: external_exports.array(external_exports.object({
-    id: shotIdSchema,
+    id: shotIdSchema2,
     lines: external_exports.array(external_exports.object({
       id: nonEmpty2.optional().describe("Stable line id to revise; omitted ids are assigned"),
       scenarioLine: nonEmpty2.nullable().optional().describe("Scenario event key for this line in the picture beat. Omit to keep it when id, speaker and words match. Null removes it."),
@@ -61127,6 +61822,7 @@ var shotDialogueSchema = external_exports.object({
       tts: nonEmpty2.describe("The spoken line, in the video's language"),
       sub: external_exports.string().optional().describe("The written notation when it differs from tts"),
       voiceoverKind: external_exports.literal("inner_thought").nullable().optional().describe("Private thought in this character\u2019s voice; null clears the designation"),
+      acting: actingSchema.optional().describe("Give each line an English direction. Omit acting only to reuse a valid direction by line ID."),
       delivery: external_exports.enum(["voiceover", "on_screen", "off_screen"]).optional().describe("Default: on_screen for one of the shot's characters, voiceover for anyone else")
     }).strict()).describe("Every line of the shot in spoken order; [] makes it silent")
   }).strict()).min(1)
@@ -61135,7 +61831,10 @@ var choice = external_exports.object({ id: nonEmpty2, reason: nonEmpty2 }).stric
 var shotViewContract = () => loadFromHere2(join7(REFERENCES_DIR, "shot-view.js"));
 var shotViewSchema = external_exports.custom().superRefine((view, ctx) => {
   const issues = shotViewContract().validate(view);
-  for (const message of issues) ctx.addIssue({ code: external_exports.ZodIssueCode.custom, message });
+  for (const [i2, message] of issues.entries()) ctx.addIssue({
+    code: external_exports.ZodIssueCode.custom,
+    message: i2 < issues.length - 1 ? message : message + ". Expected form: " + inputShape(shotViewContract().SCHEMA)
+  });
   if (issues.length) return;
   for (const field of ["subject", "crop", "viewerId"]) {
     if (view[field] && nonEnglishOutsideQuotes(view[field]))
@@ -61145,13 +61844,14 @@ var shotViewSchema = external_exports.custom().superRefine((view, ctx) => {
 var shotIconsSchema = external_exports.object({
   path: outlinePath,
   shots: external_exports.array(external_exports.object({
-    id: shotIdSchema,
+    id: shotIdSchema2,
     render: sceneRenderSchema.optional().describe("Compatibility input for the owning scene"),
     motionGraphic: shotSchema.shape.shot.unwrap().shape.motionGraphic.unwrap().nullable().optional(),
     ...viewerIntent,
     arrangement: arrangementSchema.nullable().optional(),
     cutRole: cutRoleSchema.nullable().optional(),
     space: external_exports.object({ line: nonEmpty2.nullable() }).strict().optional(),
+    light: sceneText.nullable().optional(),
     lineNeutral: external_exports.literal(true).nullable().optional(),
     lineCrossing: lineCrossingSchema.nullable().optional(),
     angle: tuple(V.ANGLES.filter((angle) => angle !== "over")).optional().describe("Camera angle. An over-the-shoulder viewpoint belongs in view.mode."),
@@ -61181,8 +61881,11 @@ var shotIconsSchema = external_exports.object({
 }).strict();
 var shotImageSchema = external_exports.object({
   path: outlinePath,
-  id: shotIdSchema,
-  action: external_exports.enum(["generate", "complete"]).default("generate").describe("generate plans/runs a new image; complete adopts a saved host output without generating"),
+  id: shotIdSchema2,
+  openai: openaiFrameOptions.optional(),
+  planId: external_exports.string().regex(/^[a-f0-9]{64}$/).optional(),
+  index: external_exports.number().int().min(0).max(9).optional(),
+  action: external_exports.enum(["generate", "complete", "plan", "select"]).default("generate").describe("generate plans/runs a new image; complete adopts a saved host output without generating"),
   requestId: nonEmpty2.optional().describe("The host handoff requestId to complete"),
   frame: external_exports.enum(["start", "end"]).default("start").describe("start: the first image; end: the last image of a first_last shot"),
   momentId: nonEmpty2.optional().describe("Select the required picture of one moment on a continuous shot."),
@@ -61191,8 +61894,10 @@ var shotImageSchema = external_exports.object({
   usedReferenceImages: external_exports.array(nonEmpty2).optional().describe("On host completion, report the ordered file paths attached to the actual host image call"),
   matchShot: nonEmpty2.optional().describe("For a new Codex v2 picture, match the cast and wardrobe in the last guide of this earlier shot ID. The current guide still sets framing and action."),
   faceCharacter: nonEmpty2.optional().describe("With editExisting, restore this visible character from their registered face panel while keeping the scene wardrobe"),
+  fixOutfit: external_exports.boolean().optional().describe("With editExisting, correct only the clothing or visible build that the saved review found different from the approved outfit frame. Other people and the framing stay"),
+  outfitCharacters: external_exports.array(nonEmpty2).min(1).optional().describe("With fixOutfit, visible cast IDs to correct; defaults to everyone the saved review found different"),
   fixProportion: external_exports.boolean().optional().describe("With editExisting, adjust out-of-spec character head-to-body or head-to-shoulder proportions against each target character's approved proportion baseline and face panel while preserving facial identity, outfit and shot composition"),
-  proportionCharacters: external_exports.array(nonEmpty2).min(1).max(4).optional().describe("With fixProportion, visible cast IDs to rescale; defaults to all out-of-spec/rejected characters from the saved proportion review, or the visible cast"),
+  proportionCharacters: external_exports.array(nonEmpty2).min(1).optional().describe("With fixProportion, visible cast IDs to rescale; defaults to all out-of-spec/rejected characters from the saved proportion review, or the visible cast"),
   editExisting: external_exports.boolean().optional().describe("Edit the saved frame in place conceptually, saving a new version; prompt describes only the change"),
   reframe: external_exports.boolean().optional().describe("With editExisting, reapply the saved start-frame size, crop and viewpoint to correct a generated composition; prompt describes the opening action and correction"),
   sourceCrop: external_exports.object({ x: external_exports.number().int().nonnegative(), y: external_exports.number().int().nonnegative(), width: external_exports.number().int().positive(), height: external_exports.number().int().positive() }).strict().optional().describe("With reframe, an inspected rectangle in source-image pixels, e.g. {x:72,y:64,width:720,height:1280}; must fit the source and match output aspect. It becomes the GenAI composition reference, not the final output."),
@@ -61201,16 +61906,35 @@ var shotImageSchema = external_exports.object({
   role: external_exports.enum(["shot_reference", "scene_start", "scene_end"]).optional(),
   bystanders: external_exports.array(nonEmpty2).refine((ids) => new Set(ids).size === ids.length, "List each person once").optional().describe("Additional visible cast IDs for this opening image only; each contributes their sheet to image composition."),
   props: external_exports.array(nonEmpty2).optional().describe("SB_DOC.props ids seen in the frame; an earlier call's choice stays when omitted"),
+  acceptIncompleteSheets: external_exports.array(nonEmpty2).min(1).optional().describe("Cast IDs whose sheet lacks the side view and which the user chose to draw as they are"),
   imageSize: external_exports.enum(IMAGE_TIERS).optional(),
   size: external_exports.string().regex(/^[1-9]\d{2,4}x[1-9]\d{2,4}$/).optional().describe("Output WIDTHxHEIGHT; default 1536x864 for 16:9, 864x1536 for 9:16. Fixed-size GPT models keep their supported preset with a framing warning."),
   reserveUsd: external_exports.number().finite().nonnegative().optional()
 }).strict();
+var frameItem = shotImageSchema.omit({ path: true, action: true, planId: true, index: true, acceptIncompleteSheets: true }).extend({ frame: shotImageSchema.shape.frame.removeDefault().optional() });
+var completionFields = frameItem.pick({ id: true, frame: true, role: true, guideFrame: true, momentId: true, usedReferenceImages: true }).extend({ requestId: nonEmpty2 });
+var plannedFields = frameItem.omit({ requestId: true, usedReferenceImages: true });
+var shotImageBatchSchema = external_exports.discriminatedUnion("action", [
+  external_exports.object({ path: outlinePath, action: external_exports.literal("plan"), items: external_exports.array(plannedFields).min(1).max(100) }).strict(),
+  external_exports.object({ path: outlinePath, action: external_exports.literal("handoff"), items: external_exports.array(plannedFields.omit({ openai: true, reserveUsd: true })).min(1).max(100) }).strict(),
+  external_exports.object({ path: outlinePath, action: external_exports.literal("complete"), items: external_exports.array(completionFields).min(1).max(100) }).strict()
+]).superRefine(({ items }, ctx) => {
+  const seen = /* @__PURE__ */ new Set();
+  for (const [index, item2] of items.entries()) {
+    const path14 = ["items", index];
+    if (seen.has(item2.id)) ctx.addIssue({ code: "custom", path: path14, message: "Use one frame per distinct shot" });
+    seen.add(item2.id);
+    if ([item2.frame, item2.role, item2.guideFrame, item2.momentId].filter((v) => v !== void 0).length > 1)
+      ctx.addIssue({ code: "custom", path: path14, message: "Choose only one frame, role, guideFrame or momentId" });
+  }
+});
 var shotPromptSchema = external_exports.object({
   expectedBoardRevision: reviewedBoardSchema,
   path: outlinePath,
-  id: shotIdSchema,
+  id: shotIdSchema2,
   start: nonEmpty2.optional().describe("The opening picture before the action, in English: where each person is, which way they face, their hands and what they hold"),
   backgroundAction: backgroundAction.nullable().optional(),
+  visibleText: visibleTextSchema.nullable().optional(),
   action: nonEmpty2.describe("What happens in the shot, in English: the subjects' movement from the opening picture"),
   motion: external_exports.object({
     subject: nonEmpty2,
@@ -61225,6 +61949,7 @@ var shotPromptSchema = external_exports.object({
 var scenarioCheckResultSchema = external_exports.object({
   knowledge: external_exports.record(external_exports.unknown()).optional(),
   pacing: external_exports.record(external_exports.unknown()).optional(),
+  returnCoverage: external_exports.record(external_exports.unknown()).optional(),
   promiseCoverage: external_exports.record(external_exports.unknown()).optional(),
   files: external_exports.array(external_exports.string()),
   violations: external_exports.number().int().nonnegative(),
@@ -61238,47 +61963,28 @@ var scenarioCheckResultSchema = external_exports.object({
 });
 
 // src/speech.ts
-import { createHash as createHash11, randomUUID as randomUUID7 } from "node:crypto";
-import { readFileSync as readFileSync15, writeFileSync as writeFileSync7, renameSync as renameSync4, mkdirSync as mkdirSync4, existsSync as existsSync8 } from "node:fs";
-import { basename as basename12, dirname as dirname7, resolve as resolve6, join as join8, relative as relative2 } from "node:path";
-import * as nodeModule7 from "node:module";
-import { execFileSync as execFileSync11 } from "node:child_process";
-
-// src/speech-acting.ts
-import * as nodeModule6 from "node:module";
-var actingText = external_exports.string().trim().min(1).max(1e3);
-var actingSchema = external_exports.object({
-  context: actingText.optional(),
-  intent: actingText.optional(),
-  emotion: actingText.optional(),
-  vocal: actingText.optional(),
-  visual: actingText.optional(),
-  leadInSeconds: external_exports.number().finite().min(0).max(5).optional(),
-  tailOutSeconds: external_exports.number().finite().min(0).max(5).optional(),
-  direction: external_exports.string().trim().min(1).max(500).regex(/^[^<>\[\]|\r\n]+$/, "Use plain delivery direction, without tag markup").optional(),
-  tags: external_exports.array(external_exports.string().trim().min(1).max(60).regex(/^[A-Za-z][A-Za-z ,'-]*$/, "Use bare English vocal tag names")).max(6).optional()
-}).strict();
-function compileActing(text3, acting, voice) {
-  const shared3 = nodeModule6.createRequire(import.meta.url)("../../skills/_shared/speech-contract.js");
-  return shared3.compileActing(text3, actingSchema.parse(acting || {}), voice);
-}
+import { createHash as createHash12, randomUUID as randomUUID8 } from "node:crypto";
+import { readFileSync as readFileSync17, writeFileSync as writeFileSync8, rmSync as rmSync8, mkdirSync as mkdirSync5, existsSync as existsSync9 } from "node:fs";
+import { basename as basename12, dirname as dirname6, resolve as resolve6, join as join8, relative as relative2 } from "node:path";
+import * as nodeModule8 from "node:module";
+import { execFileSync as execFileSync12 } from "node:child_process";
 
 // src/tts-models.ts
-import { createRequire as createRequire30 } from "node:module";
-var shared2 = () => createRequire30(import.meta.url)("../../skills/_shared/tts-models.js");
+import { createRequire as createRequire32 } from "node:module";
+var shared3 = () => createRequire32(import.meta.url)("../../skills/_shared/tts-models.js");
 function resolveTtsModel(provider, model3) {
-  return shared2().resolveTtsModel(provider, model3);
+  return shared3().resolveTtsModel(provider, model3);
 }
 
 // src/speech.ts
-var voiceContract = () => nodeModule7.createRequire(import.meta.url)("../../skills/_shared/character-voice.js");
-var characterSpeechContract = () => nodeModule7.createRequire(import.meta.url)("../../skills/_shared/character-speech.js");
-var speechSpanContract = () => nodeModule7.createRequire(import.meta.url)("../../skills/_shared/speech-span.js");
-var audioSignalContract = () => nodeModule7.createRequire(import.meta.url)("../../skills/_shared/audio-signal.js");
+var voiceContract = () => nodeModule8.createRequire(import.meta.url)("../../skills/_shared/character-voice.js");
+var characterSpeechContract = () => nodeModule8.createRequire(import.meta.url)("../../skills/_shared/character-speech.js");
+var speechSpanContract = () => nodeModule8.createRequire(import.meta.url)("../../skills/_shared/speech-span.js");
+var audioSignalContract = () => nodeModule8.createRequire(import.meta.url)("../../skills/_shared/audio-signal.js");
 function requireNativeVideo(file2) {
   let signal;
   try {
-    const frame2 = execFileSync11("ffmpeg", [
+    const frame2 = execFileSync12("ffmpeg", [
       "-v",
       "error",
       "-nostdin",
@@ -61305,7 +62011,7 @@ function requireNativeVideo(file2) {
   if (signal === "missing") throw new Error("native_speech_missing: the video has no audio stream; regenerate the missing dialogue before attaching this clip");
   if (signal === "silent") throw new Error("native_speech_silent: the decoded soundtrack is below -60 dBFS throughout; regenerate the missing dialogue before attaching this clip");
 }
-var actingContract = () => nodeModule7.createRequire(import.meta.url)("../../skills/_shared/scene-acting.js");
+var actingContract = () => nodeModule8.createRequire(import.meta.url)("../../skills/_shared/scene-acting.js");
 var delivery = external_exports.enum(["voiceover", "on_screen", "off_screen"]);
 var speechManageSchema = external_exports.object({
   path: external_exports.string().min(1),
@@ -61324,10 +62030,11 @@ var speechManageSchema = external_exports.object({
   generation: external_exports.object({ generator: external_exports.string().min(1), voiceSettings: external_exports.record(external_exports.unknown()), text: external_exports.string().min(1), language: external_exports.string().min(1).optional(), receiptPath: external_exports.string().min(1).optional() }).strict().optional(),
   capabilities: external_exports.object({ provider: external_exports.string().min(1), model: external_exports.string().min(1), audioConditioning: external_exports.boolean(), lipSync: external_exports.boolean(), postLipSync: external_exports.boolean(), nativeSpeech: external_exports.boolean().optional(), nativeVoiceover: external_exports.boolean().optional(), evidence: external_exports.string().min(1) }).strict().optional()
 }).strict();
-var hash2 = (s2) => createHash11("sha256").update(s2).digest("hex");
+var hash2 = (s2) => createHash12("sha256").update(s2).digest("hex");
+var nativeAllBinding = (binding) => ["gemini-omni", "muse", "wan", "kling"].includes(String(binding.provider)) || binding.provider === "higgsfield" && binding.model === HIGGSFIELD_MUSE;
 var object3 = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : {};
-var speechContract = () => nodeModule7.createRequire(import.meta.url)("../../skills/_shared/speech-contract.js");
-var videoSeconds = (file2) => Number(execFileSync11(
+var speechContract = () => nodeModule8.createRequire(import.meta.url)("../../skills/_shared/speech-contract.js");
+var videoSeconds = (file2) => Number(execFileSync12(
   "ffprobe",
   ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=duration", "-of", "default=nw=1:nk=1", file2],
   { encoding: "utf8", timeout: 1e4, stdio: ["ignore", "pipe", "ignore"] }
@@ -61360,7 +62067,7 @@ function syncProductionClip(scene, boardDir, videoPath, oldClip, warnings) {
   }
 }
 function bindGeneratedSoundtrack(scene, transition, nextTransition, clipSeconds, videoSha256, warnings, directory) {
-  const { carry } = nodeModule7.createRequire(import.meta.url)("../../skills/produce/references/edit-plan.js");
+  const { carry } = nodeModule8.createRequire(import.meta.url)("../../skills/produce/references/edit-plan.js");
   const edit2 = object3(scene.edit);
   const visual = object3(scene.visual);
   if (!clipSeconds || edit2.pre || edit2.post || visual.slide || visual.reuse !== void 0 || object3(visual.video).groupPlan || scene.type === "broll" || scene.type === "outro" || carry.test(transition) || carry.test(nextTransition) || transition.startsWith("dip") && edit2.pre !== 0) return false;
@@ -61393,7 +62100,7 @@ function currentAudio(line, character) {
       line,
       { required: character?.tts?.engine === "mlx-audio", referenceSha256: character?.voiceReference?.sha256 }
     );
-    return !!line.audio && line.audio.revision === speechRevision(line, character) && line.audio.generation?.text === line.tts && voiceContract().generationVoiceErrors(character?.tts, line.audio.generation, line).length === 0 && existsSync8(line.audio.path) && hash2(readFileSync15(line.audio.path)) === line.audio.sha256;
+    return !!line.audio && line.audio.revision === speechRevision(line, character) && line.audio.generation?.text === line.tts && voiceContract().generationVoiceErrors(character?.tts, line.audio.generation, line).length === 0 && existsSync9(line.audio.path) && hash2(readFileSync17(line.audio.path)) === line.audio.sha256;
   } catch {
     return false;
   }
@@ -61402,7 +62109,7 @@ function speechAudioPlan(line, character, context) {
   if (character) character = characterSpeechContract().characterSpeech(character, context);
   const voice = character?.tts;
   if (!voice) throw new Error("Missing pinned character voice");
-  const validator = nodeModule7.createRequire(import.meta.url)("../../skills/_shared/character-voice.js");
+  const validator = nodeModule8.createRequire(import.meta.url)("../../skills/_shared/character-voice.js");
   const invalid = validator.voiceErrors(voice);
   if (invalid.length) throw new Error(invalid.join("; "));
   const direction = actingContract().directionSupport(voice, line.acting);
@@ -61428,15 +62135,15 @@ function audioProvenanceStatus(line, character) {
   const voice = character?.tts;
   const historical = ["supertonic", "mlx"].includes(String(voice?.engine)) || voice?.engine === "elevenlabs" && ["eleven_v3", "eleven_v3_conversational", "eleven_multilingual_v2", "eleven_flash_v2_5", "eleven_turbo_v2_5"].includes(String(voice?.model));
   try {
-    if (historical && line.audio.revision === speechRevision(line, character) && line.audio.generation?.text === line.tts && hash2(readFileSync15(line.audio.path)) === line.audio.sha256) return "preserved_historical_recording_unverified";
+    if (historical && line.audio.revision === speechRevision(line, character) && line.audio.generation?.text === line.tts && hash2(readFileSync17(line.audio.path)) === line.audio.sha256) return "preserved_historical_recording_unverified";
   } catch {
   }
   return "stale_or_missing";
 }
 function measuredDuration(line) {
-  if (!line.audio || !existsSync8(line.audio.path)) return null;
+  if (!line.audio || !existsSync9(line.audio.path)) return null;
   try {
-    const value = Number(execFileSync11("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "default=nw=1:nk=1", line.audio.path], { encoding: "utf8", timeout: 1e4, stdio: ["ignore", "pipe", "ignore"] }).trim());
+    const value = Number(execFileSync12("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "default=nw=1:nk=1", line.audio.path], { encoding: "utf8", timeout: 1e4, stdio: ["ignore", "pipe", "ignore"] }).trim());
     return Number.isFinite(value) && value > 0 ? value : null;
   } catch {
     return null;
@@ -61453,12 +62160,12 @@ function speechVideoPlan(input, capabilities, sceneNo) {
     throw new Error("voice_lane_required: Gemini Omni needs explicit model_generated delivery");
   const physicalSpeech = lines.some((line) => line.delivery === "on_screen" || line.delivery === "off_screen");
   if (!nativeVoiceover && physicalSpeech && lines.some((line) => line.delivery === "voiceover") && (capabilities.nativeSpeech || onScreen && capabilities.audioConditioning))
-    throw new Error("msr_speech_route: split physical dialogue and inner thoughts into separate shots; thoughts use image2video with timed TTS");
+    throw new Error("msr_speech_route: split physical dialogue and inner thoughts into separate shots, and perform the thought on a route with a native soundtrack");
   const mode = capabilities.nativeSpeech && (physicalSpeech || nativeVoiceover && lines.length) ? "native" : !onScreen ? "voiceover" : capabilities.audioConditioning ? "audio_conditioned" : null;
   if (!mode) throw new Error("Selected adapter cannot synchronize on-screen dialogue. Select a capable adapter; do not silently change the scene to silent acting");
   const notes = sceneShotNotes(scene);
   const astra = capabilities.provider.trim().toLowerCase() === "astra";
-  const nativeScene = nativeVoiceover ? { ...scene, narration: lines.map(nodeModule7.createRequire(import.meta.url)("../../skills/_shared/video-selection.js").omniSpeechLine) } : scene;
+  const nativeScene = nativeVoiceover ? { ...scene, narration: lines.map(nodeModule8.createRequire(import.meta.url)("../../skills/_shared/video-selection.js").omniSpeechLine) } : scene;
   const compiled = compileVideoPrompt(nativeScene, { action: notes.action, end: notes.end, sound: notes.sound }, {}, {
     mode,
     measureAudio: (line) => mode === "native" ? null : measuredDuration(line),
@@ -61496,12 +62203,11 @@ function speechVideoPlan(input, capabilities, sceneNo) {
 }
 function manageSpeech(args, options = {}) {
   args = speechManageSchema.parse(args);
-  const { file: file2, win, header } = readBoard(args.path);
-  const bound = nodeModule7.createRequire(import.meta.url)("../../skills/_shared/flow-voice.js").boundBoard(file2);
+  const before = readFileSync17(scenesPath(args.path), "utf8");
+  const { file: file2, win, header, sha256: revision2 } = readBoard(args.path, before);
+  const bound = nodeModule8.createRequire(import.meta.url)("../../skills/_shared/flow-voice.js").boundBoard(file2);
   if (bound && (args.action === "attach_audio" || args.action === "plan_audio"))
     throw new Error("flow_native_audio_required: use the video soundtrack");
-  const before = readFileSync15(file2, "utf8");
-  const revision2 = hash2(before);
   const mutates = ["prepare", "update", "attach_audio", "attach_video", "retime"].includes(args.action);
   if (mutates && args.expectedRevision !== revision2) throw new Error("Read speech first and supply its current expectedRevision; the storyboard may have changed");
   function checkSpeakers(targets) {
@@ -61515,9 +62221,9 @@ function manageSpeech(args, options = {}) {
   const doc = object3(win.SB_DOC);
   const rawCharacters = doc.characters;
   const voiceWarnings = [];
-  const characters = (Array.isArray(rawCharacters) ? rawCharacters : Object.entries(object3(rawCharacters)).map(([id4, c]) => ({ ...object3(c), id: id4 }))).map((c) => bound ? object3(c) : resolveCharacterVoice(object3(c), { episode: dirname7(dirname7(file2)), board: win, shot: {} }, voiceWarnings));
-  const character = (id4) => characters.find((c) => c.id === id4);
-  const audioCharacter = (id4) => characterSpeechContract().characterSpeech(character(id4), { boardDir: dirname7(file2), board: win });
+  const characters = (Array.isArray(rawCharacters) ? rawCharacters : Object.entries(object3(rawCharacters)).map(([id5, c]) => ({ ...object3(c), id: id5 }))).map((c) => bound ? object3(c) : resolveCharacterVoice(object3(c), { episode: dirname6(dirname6(file2)), board: win, shot: {} }, voiceWarnings));
+  const character = (id5) => characters.find((c) => c.id === id5);
+  const audioCharacter = (id5) => characterSpeechContract().characterSpeech(character(id5), { boardDir: dirname6(file2), board: win });
   const scenes = win.SCENES;
   const timedShot = (scene) => actingContract().withThoughtClock(scene, object3(win.STRUCTURE).scenes);
   let changed = false;
@@ -61534,7 +62240,7 @@ function manageSpeech(args, options = {}) {
     for (const scene of scenes) {
       scene.id ||= "s" + String(++next).padStart(4, "0");
       for (const line of scene.narration || []) {
-        line.id ||= "d-" + randomUUID7();
+        line.id ||= "d-" + randomUUID8();
         line.speaker ||= doc.narratorCharacterId;
         line.delivery ||= line.speaker === doc.narratorCharacterId ? "voiceover" : "on_screen";
       }
@@ -61575,7 +62281,7 @@ function manageSpeech(args, options = {}) {
       if (speechRevision(line, character(line.speaker)) !== prior) {
         const video = object3(object3(scene.visual).video);
         const binding = object3(video.speechBinding);
-        const nativeAllTake = binding.mode === "native" && ["gemini-omni", "muse", "wan", "kling"].includes(String(binding.provider));
+        const nativeAllTake = binding.mode === "native" && nativeAllBinding(binding);
         const changedRoute = !nativeAllTake && speechContract().invalidateVoiceoverChange(scene, priorLines);
         invalidated = { audio: oldAudio || null, video: nativeAllTake || changedRoute || Object.keys(video).length && (line.delivery === "on_screen" || oldDelivery === "on_screen" || Object.hasOwn(args.patch, "acting")) || ["audio_conditioned", "post_lipsync"].includes(String(binding.mode)) ? video : null, edit: true };
         delete line.audio;
@@ -61585,13 +62291,13 @@ function manageSpeech(args, options = {}) {
       }
     } else {
       if (!args.audioPath) throw new Error("audioPath is required");
-      const audioPath = resolve6(dirname7(file2), args.audioPath);
+      const audioPath = resolve6(dirname6(file2), args.audioPath);
       if (!args.generation || args.generation.text !== line.tts) throw new Error("Attach the actual generation arguments and exact line text");
       const actor = audioCharacter(line.speaker);
       const voice = actor?.tts;
       const voiceErrors = voiceContract().generationVoiceErrors(voice, args.generation, line);
       if (voiceErrors.length) throw new Error("Generation arguments do not match the pinned character voice: " + voiceErrors.join("; "));
-      const bytes = readFileSync15(audioPath);
+      const bytes = readFileSync17(audioPath);
       if (!bytes.length) throw new Error("Audio file is empty");
       const generation = characterSpeechContract().verifiedSpeechGeneration(
         audioPath,
@@ -61624,12 +62330,12 @@ function manageSpeech(args, options = {}) {
     changed = true;
   }
   if (args.action === "retime") {
-    const scene = scenes.find((item) => item.id === args.shotId);
+    const scene = scenes.find((item2) => item2.id === args.shotId);
     if (!scene || args.lineId || args.speaker || args.query) throw new Error("Retime one complete shot by shotId");
     for (const line of scene.narration || []) {
       if (!currentAudio(line, character(line.speaker))) throw new Error("Attach current speech before retiming");
     }
-    const contract2 = nodeModule7.createRequire(import.meta.url)("../../skills/_shared/performance-retiming.js");
+    const contract2 = nodeModule8.createRequire(import.meta.url)("../../skills/_shared/performance-retiming.js");
     const result = contract2.retime(timedShot(scene), args.timingPatch || {}, measuredDuration);
     scene.performance = result.scene.performance;
     scene.duration = result.scene.duration;
@@ -61656,13 +62362,13 @@ function manageSpeech(args, options = {}) {
     if (args.tool === "wan_edit")
       throw new Error("wan_edit_speech_unsupported: episode speech must use wan_reference; wan_edit is for non-speaking V2V edits or standalone use");
     if (args.tool && !Object.hasOwn(VIDEO_ADAPTERS, args.tool)) throw new Error("video_tool_unknown: " + args.tool);
-    const scene = scenes.find((item) => item.id === args.shotId);
+    const scene = scenes.find((item2) => item2.id === args.shotId);
     if (!args.shotId || !scene) throw new Error("Select one existing shot");
     if (selected.some(({ line }) => !line.id || !line.speaker || !line.delivery)) throw new Error("Prepare explicit speech before planning video");
     if (args.lineId || args.speaker || args.query) throw new Error("Video planning uses all lines in the shot; remove line filters");
     for (const { line } of selected) actingSchema.nullable().optional().parse(line.acting);
-    const episode = dirname7(dirname7(file2));
-    const owner = win.STRUCTURE?.scenes?.find((item) => item.no === scene.scene);
+    const episode = dirname6(dirname6(file2));
+    const owner = win.STRUCTURE?.scenes?.find((item2) => item2.no === scene.scene);
     const selectedVideo = object3(scene.visual?.video);
     speechContract().assertNoPostLipSync({
       direction: owner?.videoDirection,
@@ -61675,14 +62381,14 @@ function manageSpeech(args, options = {}) {
       postLipSync: selectedVideo.postLipSync,
       post_lipsync: selectedVideo.post_lipsync
     });
-    const episodeBoard = basename12(dirname7(file2)) === "storyboard" && basename12(file2) === "scenes.js";
+    const episodeBoard = basename12(dirname6(file2)) === "storyboard" && basename12(file2) === "scenes.js";
     const adapter = args.tool ? VIDEO_ADAPTERS[args.tool] : void 0;
     const requested = adapter && {
       engine: adapter.engine,
       operation: adapter.operation,
       model: args.capabilities?.model ?? (args.tool === "astra_genai_msr" ? "ltx-2.5-22b-distilled" : void 0)
     };
-    const context = nodeModule7.createRequire(import.meta.url)("../../skills/_shared/video-selection.js").speechRenderSelection(win, scene, episodeBoard ? episode : void 0, requested);
+    const context = nodeModule8.createRequire(import.meta.url)("../../skills/_shared/video-selection.js").speechRenderSelection(win, scene, episodeBoard ? episode : void 0, requested);
     let verified;
     const physical = selected.some(({ line }) => line.tts?.trim() && line.delivery !== "voiceover");
     if (context && (context.selection.operation || context.route || physical || !args.capabilities || args.action === "attach_video")) {
@@ -61712,24 +62418,24 @@ function manageSpeech(args, options = {}) {
       args = { ...args, capabilities: verified };
     }
     plan = speechVideoPlan({ ...timedShot(scene), narration: selected.map(({ line }) => ({ ...line, audio: currentAudio(line, character(line.speaker)) ? line.audio : void 0 })) }, args.capabilities, owner?.videoDirection ? owner.no : void 0);
-    const continuityContract = nodeModule7.createRequire(import.meta.url)("../../skills/storyboard/references/shot-continuity.js");
-    plan = { ...plan, continuity: continuityContract.plan(win, scenes.indexOf(scene), dirname7(file2)) };
+    const continuityContract = nodeModule8.createRequire(import.meta.url)("../../skills/storyboard/references/shot-continuity.js");
+    plan = { ...plan, continuity: continuityContract.plan(win, scenes.indexOf(scene), dirname6(file2)) };
     if (args.action === "attach_video") {
       if (!args.videoPath) throw new Error("videoPath is required");
-      const videoPath = resolve6(dirname7(file2), args.videoPath);
-      const bytes = readFileSync15(videoPath);
+      const videoPath = resolve6(dirname6(file2), args.videoPath);
+      const bytes = readFileSync17(videoPath);
       if (!bytes.length) throw new Error("Video file is empty");
       const videoSha256 = hash2(bytes);
-      const receipts = speechContract().episodeVideoReceipts(scenes, dirname7(file2), videoPath);
-      const recordedDriver = speechContract().assertVideoSpeechProvenance(videoPath, videoSha256, { ...plan, sourceShot: scene, boardDir: dirname7(file2), board: win }, receipts);
+      const receipts = speechContract().episodeVideoReceipts(scenes, dirname6(file2), videoPath);
+      const recordedDriver = speechContract().assertVideoSpeechProvenance(videoPath, videoSha256, { ...plan, sourceShot: scene, boardDir: dirname6(file2), board: win }, receipts);
       const renderedScene = receipts.sceneRenders.get(videoPath);
       const renderedShot = renderedScene && renderedScene.shots.length > 1 && renderedScene.shots.find((shot2) => shot2.shot_id === scene.id);
       for (const card of scenes) {
         const video2 = object3(card.visual?.video), binding = object3(video2.speechBinding);
         if (!binding.videoSha256 && !speechContract().hasPostLipSync(binding)) continue;
-        const source = binding.videoPath ?? video2.clip ?? video2.src;
-        const original = typeof source === "string" ? resolve6(dirname7(file2), source) : void 0;
-        const matches = binding.videoSha256 ? binding.videoSha256 === videoSha256 : original && (original === videoPath || existsSync8(original) && hash2(readFileSync15(original)) === videoSha256);
+        const source2 = binding.videoPath ?? video2.clip ?? video2.src;
+        const original = typeof source2 === "string" ? resolve6(dirname6(file2), source2) : void 0;
+        const matches = binding.videoSha256 ? binding.videoSha256 === videoSha256 : original && (original === videoPath || existsSync9(original) && hash2(readFileSync17(original)) === videoSha256);
         if (!matches) continue;
         speechContract().assertNoPostLipSync(binding);
         const other = renderedShot && renderedScene?.shots.find((shot2) => shot2.shot_id === card.id);
@@ -61753,13 +62459,13 @@ function manageSpeech(args, options = {}) {
       }
       const audio = selected.map(({ line }) => {
         if (native) return { lineId: line.id, revision: speechRevision(line, character(line.speaker)) };
-        if (!line.audio || line.audio.revision !== speechRevision(line, character(line.speaker)) || hash2(readFileSync15(line.audio.path)) !== line.audio.sha256) throw new Error("Generate and attach current speech before binding video");
+        if (!line.audio || line.audio.revision !== speechRevision(line, character(line.speaker)) || hash2(readFileSync17(line.audio.path)) !== line.audio.sha256) throw new Error("Generate and attach current speech before binding video");
         const errors = voiceContract().generationVoiceErrors(character(line.speaker)?.tts, line.audio.generation, line);
         if (line.audio.generation.text !== line.tts || errors.length) throw new Error("Speech generation evidence changed: " + errors.join("; "));
         return { lineId: line.id, sha256: line.audio.sha256, revision: line.audio.revision };
       });
       const generationDriver = plan.mode === "audio_conditioned" ? recordedDriver ?? driverSha256 : void 0;
-      const driverPath = generationDriver && nodeModule7.createRequire(import.meta.url)("../../skills/produce/references/compose-speech.js").currentConditioningAudio(scene, dirname7(file2), {
+      const driverPath = generationDriver && nodeModule8.createRequire(import.meta.url)("../../skills/produce/references/compose-speech.js").currentConditioningAudio(scene, dirname6(file2), {
         index: scenes.indexOf(scene),
         timingVersion: doc.performanceTimingVersion,
         driverSha256: generationDriver,
@@ -61793,16 +62499,16 @@ function manageSpeech(args, options = {}) {
           edit: sourceEdit,
           visual: { video: { speechBinding: { mode: plan.mode, videoPath, videoSha256, audio, performanceSource, conditioningAudioSha256: driverSha256 } } }
         };
-        speechContract().assertVideoPerformanceOwnership(scenes, dirname7(file2), candidate, receipts);
+        speechContract().assertVideoPerformanceOwnership(scenes, dirname6(file2), candidate, receipts);
       }
       const performanceChanged = priorBinding.performanceRevision && priorBinding.performanceRevision !== plan.performanceRevision;
       const audioChanged = Array.isArray(priorBinding.audio) && JSON.stringify(priorBinding.audio) !== JSON.stringify(audio);
-      const retiming = nodeModule7.createRequire(import.meta.url)("../../skills/_shared/performance-retiming.js");
+      const retiming = nodeModule8.createRequire(import.meta.url)("../../skills/_shared/performance-retiming.js");
       const tailTrim = args.reuse === "tail_trim" && priorBinding.videoSha256 === videoSha256 && !audioChanged && Array.isArray(priorBinding.audio) && retiming.prefixCompatible(priorBinding, plan);
       if (args.reuse && !tailTrim) throw new Error("Tail trim requires identical bound audio, unchanged speech/action starts and semantics, and a shorter end. Regenerate changed speech or staging.");
       let quality = { review: "not_reviewed", camera: "not_reviewed", lipSync: "not_reviewed" };
       try {
-        const receipt = JSON.parse(readFileSync15(videoPath + ".astra-job.json", "utf8"));
+        const receipt = JSON.parse(readFileSync17(videoPath + ".astra-job.json", "utf8"));
         if (receipt.sha256 === videoSha256) quality = { ...quality, speechSync: receipt.speechSync || null, selection: receipt.selection || null };
         else if (!receipt.sha256 && receipt.videoPath === videoPath)
           quality = { ...quality, unverifiedSpeechSync: receipt.speechSync || null, receiptBinding: "unverified" };
@@ -61814,7 +62520,7 @@ function manageSpeech(args, options = {}) {
         video.speechStatus = "stale";
         invalidated = { video, edit: true };
       } else {
-        if (!tailTrim) boundSeconds = syncProductionClip(scene, dirname7(file2), videoPath, video.clip, plan.warnings);
+        if (!tailTrim) boundSeconds = syncProductionClip(scene, dirname6(file2), videoPath, video.clip, plan.warnings);
         const trim2 = object3(scene.edit);
         if (native && replacement && (trim2.in !== void 0 || trim2.out !== void 0)) {
           const { in: sourceIn, out: sourceOut, ...kept } = trim2;
@@ -61884,7 +62590,7 @@ function manageSpeech(args, options = {}) {
           const next = scenes.slice(scenes.indexOf(scene) + 1).find((shot2) => shot2.type !== "broll" && shot2.type !== "outro");
           const exits = contract().sceneExitPlan(win).incoming;
           const transition = (shot2) => shot2 ? String(exits.get(scenes.indexOf(shot2))?.transition ?? shot2.transition ?? "cut") : "";
-          if (!bindGeneratedSoundtrack(scene, transition(scene), transition(next), boundSeconds, videoSha256, plan.warnings, dirname7(file2)))
+          if (!bindGeneratedSoundtrack(scene, transition(scene), transition(next), boundSeconds, videoSha256, plan.warnings, dirname6(file2)))
             plan.warnings.push("This edit does not use the clip as sync footage. Carry its sound into the separate assembly audio or add post effects and ambience.");
         } else if (status === "silent" || status === "missing") {
           const reason = status === "missing" ? "has no audio stream" : "has a silent audio stream";
@@ -61910,23 +62616,26 @@ function manageSpeech(args, options = {}) {
       ids.add(line.id);
       const actor = character(line.speaker);
       if (actor?.tts) continue;
-      const owner = win.STRUCTURE?.scenes?.find((item) => item.no === scene.scene);
+      const owner = win.STRUCTURE?.scenes?.find((item2) => item2.no === scene.scene);
       if (!actor || !["on_screen", "off_screen"].includes(line.delivery ?? "") || owner?.videoDirection?.dialogueVoice !== "model_generated")
         throw new Error(`Missing pinned voice for ${line.speaker}`);
     }
-    const work = resolve6(dirname7(file2), "../.work/speech-history");
-    mkdirSync4(work, { recursive: true });
+    const work = resolve6(dirname6(file2), "../.work/speech-history");
+    mkdirSync5(work, { recursive: true });
     const backup = join8(work, revision2 + ".js");
-    if (!existsSync8(backup)) writeFileSync7(backup, before);
+    if (!existsSync9(backup)) writeFileSync8(backup, before);
     const nextSource = serializeBoard(win, header);
-    if (hash2(readFileSync15(file2)) !== revision2) throw new Error("Storyboard changed during speech edit");
-    const tmp = file2 + "." + randomUUID7() + ".tmp";
-    writeFileSync7(tmp, nextSource);
-    renameSync4(tmp, file2);
-    refreshVideoReview(dirname7(dirname7(file2)));
+    const tmp = file2 + "." + randomUUID8() + ".tmp";
+    try {
+      writeFileSync8(tmp, nextSource);
+      replaceBoardFile(dirname6(file2), tmp, file2, { [file2]: revision2 });
+    } finally {
+      rmSync8(tmp, { force: true });
+    }
+    refreshVideoReview(dirname6(dirname6(file2)));
   }
   const audioPlans = args.action === "plan_audio" ? selected.map(({ scene, line }) => {
-    const result = speechAudioPlan(line, character(line.speaker), { boardDir: dirname7(file2), board: win });
+    const result = speechAudioPlan(line, character(line.speaker), { boardDir: dirname6(file2), board: win });
     const speechContext = { path: file2, lineId: line.id, expectedRevision: revision2 };
     const generation = { ...result.generation, ...["tts_astra_genai", "tts_local_voxcpm2"].includes(result.generator) ? {
       speechContext
@@ -61940,7 +62649,7 @@ function manageSpeech(args, options = {}) {
       ttsPlan: { generator: result.generator, generation: result.generation, speechContext }
     };
   }) : void 0;
-  return { revision: hash2(readFileSync15(file2)), changed, invalidated, plan, timing: timing2, ...soundtrack ? { soundtrack } : {}, ...clearedTrim ? { clearedTrim } : {}, ...voiceWarnings.length ? { voiceWarnings } : {}, ...audioPlans ? { audioPlans } : {}, lines: selected.map(({ scene, index, line }) => ({ shot: index + 1, shotId: scene.id, ...line, characterName: character(line.speaker)?.name, voice: character(line.speaker)?.tts, generationPlan: inspectionAudioPlan(line, character(line.speaker), { boardDir: dirname7(file2), board: win }), audioProvenanceStatus: (line.delivery !== "voiceover" || ["gemini-omni", "muse", "wan", "kling"].includes(String(object3(object3(object3(scene.visual).video).speechBinding).provider))) && object3(object3(scene.visual).video).speechStatus !== "stale" && object3(object3(object3(scene.visual).video).speechBinding).mode === "native" ? "native_speech" : audioProvenanceStatus(line, character(line.speaker)), speechRevision: speechRevision(line, character(line.speaker)), audioCurrent: currentAudio(line, character(line.speaker)) })) };
+  return { revision: hash2(readFileSync17(file2)), changed, invalidated, plan, timing: timing2, ...soundtrack ? { soundtrack } : {}, ...clearedTrim ? { clearedTrim } : {}, ...voiceWarnings.length ? { voiceWarnings } : {}, ...audioPlans ? { audioPlans } : {}, lines: selected.map(({ scene, index, line }) => ({ shot: index + 1, shotId: scene.id, ...line, characterName: character(line.speaker)?.name, voice: character(line.speaker)?.tts, generationPlan: inspectionAudioPlan(line, character(line.speaker), { boardDir: dirname6(file2), board: win }), audioProvenanceStatus: (line.delivery !== "voiceover" || nativeAllBinding(object3(object3(object3(scene.visual).video).speechBinding))) && object3(object3(scene.visual).video).speechStatus !== "stale" && object3(object3(object3(scene.visual).video).speechBinding).mode === "native" ? "native_speech" : audioProvenanceStatus(line, character(line.speaker)), speechRevision: speechRevision(line, character(line.speaker)), audioCurrent: currentAudio(line, character(line.speaker)) })) };
 }
 
 // src/video-sound.ts
@@ -61956,7 +62665,7 @@ var effectSchema = external_exports.object({
     intent: external_exports.string().trim().min(1),
     caseId: external_exports.string().optional(),
     release: external_exports.string().optional(),
-    source: external_exports.enum(["ace", "music"]).optional(),
+    source: external_exports.enum(["ace", "music", "lyria"]).optional(),
     timingBasis: external_exports.string().optional()
   }).strict().optional(),
   end: external_exports.object({ shotId: external_exports.string().min(1), atSeconds: external_exports.union([external_exports.number().finite().nonnegative(), external_exports.literal("end")]) }).strict().optional(),
@@ -62082,14 +62791,16 @@ export {
   astraAudio2VideoSchema,
   astraImg2VideoSchema,
   astraKeyframeVideoSchema,
+  boardWriteReceipt,
   generateFromAudio,
-  generateFromImage,
+  generateFromImage2 as generateFromImage,
   generateFromKeyframes,
   h3UploadPath,
   manageSpeech,
   prepareVideoSound,
   priceOf,
   readBoard,
+  replaceBoardFile,
   resolveVideoDuration,
   serializeBoard,
   usesGeneratedVoice

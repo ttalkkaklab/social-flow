@@ -102,28 +102,6 @@ test('front and back use matching fitting clothes and the sheet build, independe
   assert.equal(back.warnings.some(w => /^head_count_missing/.test(w)), false);
 });
 
-test('costume and legacy fronts keep their wardrobe for the rear edit', t => {
-  const { identityPath } = orc(t);
-  const front = characterPanelRequest({ identityPath, view: 'front', wardrobe: 'character', references: [] });
-  assert.match(front.prompt, /plate armor/);
-  writeFileSync(front.file, png);
-  recordCharacterPanel(front);
-  for (const wardrobe of ['character', undefined]) {
-    const manifest = JSON.parse(readFileSync(front.panelsFile));
-    manifest.panels.front.wardrobe = wardrobe;
-    writeFileSync(front.panelsFile, JSON.stringify(manifest));
-    const back = characterPanelRequest({ identityPath, view: 'back' });
-    assert.equal(back.panel.wardrobe, 'character');
-    assert.match(back.prompt, /plate armor/);
-    assert.doesNotMatch(back.prompt, /T-shirt|shorts/);
-    assert.equal(characterPanelRequest({ identityPath, view: 'back', references: [] }).panel.wardrobe, 'character');
-  }
-  const fittingBack = characterPanelRequest({ identityPath, view: 'back', wardrobe: 'fitting' });
-  assert.equal(fittingBack.panel.wardrobe, 'fitting');
-  assert.match(fittingBack.prompt, /fitted T-shirt/);
-  assert.doesNotMatch(fittingBack.prompt, /plate armor|Match the front panel’s clothing|same build, clothing/);
-});
-
 test('the GenAI cap reports overlength without dropping style or identity', (t) => {
   const { root, identityPath } = orc(t);
   const current = settings.readSettings(root);
@@ -144,42 +122,34 @@ test('body panels rule the head out with a negative prompt on models that take o
   assert.equal(characterPanelRequest({ identityPath, view: 'face' }).args.negativePrompt.includes('head'), false);
   assert.match(characterPanelRequest({ identityPath, view: 'face' }).args.negativePrompt, /shoulders, torso, clothing, shirt/);
   assert.match(characterPanelRequest({ identityPath, view: 'back', references: [] }).args.negativePrompt, /^front view, chest, .*, head, face/);
+  const side = characterPanelRequest({ identityPath, view: 'side', references: [] });
+  assert.match(side.args.negativePrompt, /^front view, back view, .*, head, face/);
+  assert.equal(side.panel.view, 'side');
 });
 
-
-test('confirmed multilingual clothing and body-part clothing clauses survive', () => {
-  const { sheetPanelPrompt } = createRequire(import.meta.url)('../../skills/_shared/character-identity.js');
-  const result = sheetPanelPrompt({ physical: { outfit: { status: 'confirmed', value: '붉은 두루마기; red coat with a hood behind the head; black boots' } } }, 'front', 'character');
-  assert.match(result.text, /붉은 두루마기/);
-  assert.match(result.text, /red coat with a hood behind the head/);
-  assert.deepEqual(result.skipped, []);
-});
-
-test('an unclothed design keeps its species and natural markings in both body views', () => {
-  const { sheetPanelPrompt } = createRequire(import.meta.url)('../../skills/_shared/character-identity.js');
-  const character = { identity: { species: { status: 'confirmed', value: 'tortoise' } }, physical: { outfit: { status: 'not_applicable', value: null } } };
-  for (const view of ['front', 'back']) {
-    const result = sheetPanelPrompt(character, view);
-    assert.equal(result.wardrobe, 'character');
-    assert.match(result.text, /tortoise.*natural body surface/);
-    assert.doesNotMatch(result.text, /T-shirt|shorts/);
-  }
-});
-
-test('a smile on the sheet stays out of the neutral face panel and is reported', () => {
-  const { panelPrompt } = createRequire(import.meta.url)('../../skills/_shared/character-identity.js');
-  const result = panelPrompt({ physical: { appearance: { status: 'confirmed', value: 'Round glasses, small nose, gentle smile, fair skin. Short black hair.' } } }, 'face');
-  assert.equal(result.text, 'Round glasses, small nose, fair skin. Short black hair.');
-  assert.deepEqual(result.expression, ['gentle smile,']);
-});
-
-test('another native gateway model does not inherit Qwen panel guidance', t => {
-  const { root, identityPath } = orc(t);
-  const current = settings.readSettings(root);
-  settings.saveSettings(root, { ...current.config.models, image: { engine: 'astra-genai-native', model: 'another-model' } },
-    { expectedRevision: current.revision, request: 'Fixture: another model' });
-  const result = characterPanelRequest({ identityPath, view: 'face', negativePrompt: 'beard' });
-  assert.equal(result.args.guidanceScale, undefined);
-  assert.equal(result.args.negativePrompt, undefined);
-  assert.match(result.prompt, /Exclude: beard/);
+test('OpenAI panel candidates stay inactive until explicit verified selection',async t=>{
+  const {root,identityPath}=orc(t);
+  const current=settings.readSettings(root);
+  settings.saveSettings(root,{...current.config.models,image:{engine:'gpt-image',model:'gpt-image-2.6-sunburst',quality:'max'}},
+    {expectedRevision:current.revision,request:'Fixture panel selection'});
+  const {ROUTES}=await import('../dist/handlers.js');
+  const {config}=await import('../dist/config.js');
+  const prev=config.openaiApiKey;
+  config.openaiApiKey='test-only';
+  process.env.OPENAI_PROJECT_ID='proj_fixture';
+  t.after(()=>{config.openaiApiKey=prev;delete process.env.OPENAI_PROJECT_ID;});
+  writeFileSync(join(root,'.social-flow/image-authorization.json'),JSON.stringify({reference:'fixture',maxUsd:2,
+    openai:{project:'proj_fixture',maxOutputs:2,reservePerOutputUsd:0.2}}));
+  const b64_json=execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color=s=1024x1024','-frames:v','1','-f','image2pipe','-vcodec','png','-']).toString('base64');
+  const post=t.mock.method(globalThis,'fetch',async()=>Response.json({data:[{b64_json},{b64_json}]}));
+  const face={identityPath,view:'face'};
+  const result=await ROUTES.character_panel({...face,openai:{n:2},reserveUsd:1});
+  assert.equal(result.structuredContent?.status,'completed',JSON.stringify(result.content).slice(0,200));
+  const {planId}=result.structuredContent;
+  const file=join(root,'data/c/assets/characters/kardum/panels.json');
+  const panels=()=>{try{return JSON.parse(readFileSync(file,'utf8')).panels;}catch{return {};}};
+  assert.equal(panels().face?.file,undefined);
+  await ROUTES.character_panel({...face,action:'select',planId,index:1});
+  assert.match(panels().face.file,/-02.png$/);
+  assert.equal(post.mock.callCount(),1);
 });

@@ -35,7 +35,7 @@ function voiceErrors(tts) {
   if (tts.engine === 'elevenlabs' && !/^[A-Za-z0-9_-]{1,64}$/.test(tts.voiceId)) errors.push('Invalid ElevenLabs voiceId');
   for (const key of ['stability','similarity']) if (tts[key] !== undefined && (tts.engine !== 'elevenlabs' || typeof tts[key] !== 'number' || !Number.isFinite(tts[key]) || tts[key] < 0 || tts[key] > 1)) errors.push(`tts.${key} requires ElevenLabs and a number between 0 and 1`);
   if (tts.stylePrompt !== undefined && (tts.engine !== 'gemini' || (typeof tts.model === 'string' && tts.model.startsWith('gemini-3.8-')))) errors.push('This engine does not accept stylePrompt');
-  if (tts.voiceDirection !== undefined && !['gemini', 'astra-genai', 'mlx-audio'].includes(tts.engine)) errors.push('Stable voiceDirection is supported by Gemini only');
+  if (tts.voiceDirection !== undefined && !['gemini', 'astra-genai', 'mlx-audio'].includes(tts.engine)) errors.push('Stable voiceDirection is supported by gemini, astra-genai and mlx-audio only');
   return errors;
 }
 

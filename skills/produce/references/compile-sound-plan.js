@@ -62,7 +62,7 @@ for (const [idx, shot] of scenes.entries()) {
   const errors = musicEnvelopeFindings(shot?.sound?.musicGain, shot?.duration, shot?.type);
   if (errors.length) die(`shot ${idx + 1}: ${errors.join('; ')}`);
 }
-const removed = [], warnings = [], generated = {};
+const removed = [], warnings = [], notes = [], generated = {};
 const digest = (bytes) => crypto.createHash('sha256').update(bytes).digest('hex');
 function warn(message) { warnings.push(message); process.stderr.write(`compile-sound-plan: warning: ${message}\n`); }
 // A board written with the story tools decides music per scene (story_music). Silence nobody
@@ -72,6 +72,9 @@ if (win.STORY?.authoring === 'story-first' || hasDecisions) {
   if (planned.length) warn(`${planned.length} music span(s) still sit on whole shots (${planned.join(', ')}) — measure each entrance and release on the take against its trigger with story_music, or leave one where the cut is the moment`);
   if (undecided.length) warn(`${undecided.length} scene(s) have no music decision (scenes ${undecided.join(', ')}) — record a music decision with story_music`);
   if (mismatch.length) die(`the music timeline disagrees with the decision on scenes ${mismatch.join(', ')} — spot them again with story_music`);
+  // A film nobody scored is a decision too. Say so in the report, so silence after a join reads as chosen and not as lost.
+  if (storyScenes.length && !music.$timeline?.length && storyScenes.every(scene => scene?.music?.decision === 'none'))
+    notes.push(`no score span: all ${storyScenes.length} scenes are decided dry — the film plays with its own sound`);
 }
 // Report scene decisions before the early return for boards that have no sound files to mix.
 audience.spottingDigest(win).forEach(warn);
@@ -120,7 +123,7 @@ if (!extended) {
   cleanPrevious();
   if (fs.existsSync(markerFile)) fs.rmSync(markerFile);
   process.stdout.write(JSON.stringify({
-    changed: removed.length > 0, reason: 'no extended sound fields', removed, warnings,
+    changed: removed.length > 0, reason: 'no extended sound fields', removed, warnings, ...(notes.length ? { notes } : {}),
   }) + '\n');
   process.exit(0);
 }
@@ -144,7 +147,7 @@ function cueFile(name) {
     return file;
   }
   if (typeof cue.asset === 'string' && cue.asset.trim()) return catalog('bgm', cue.asset.trim());
-  if (cue.identity) die(`ACE recording pending for ${name}: attach the selected song ID, file and hash`);
+  if (cue.identity) die(`Lyria recording pending for ${name}: attach the selected song ID, file and hash`);
   const file = path.join(work, name === 'base' ? 'bgm.wav' : `bgm-${safeCell(name, 'music cue')}.wav`);
   if (!fs.existsSync(file)) die(`generated music cue "${name}" is missing at ${file}`);
   // A cue without `asset` is generated for this episode. A file with no receipt here was made for
@@ -152,14 +155,16 @@ function cueFile(name) {
   const owners = receipts.get(digest(fs.readFileSync(file)));
   if (owners?.size && !owners.has(name)) die(`music cue "${name}" uses a recording registered to ${[...owners].join(', ')}; select the correct recording or explicitly bind the reused take`);
   if (!owners)
-    warn(`music cue "${name}": ${file} has no generation receipt in this episode (.work/music-routing) — bind the selected ACE download and song ID, or name a channel asset; a file made for another episode is not this cue`);
+    warn(`music cue "${name}": ${file} has no generation receipt in this episode (.work/music-routing) — bind the selected Lyria WAV and interaction ID, or name a channel asset; a file made for another episode is not this cue`);
   cueFiles.set(name, file);
   return file;
 }
 
 const timelinePlan = hasTimeline ? compileTimeline(music, scenes, cueFile) : null;
 if (timelinePlan?.spans.some(s=>s.songId)) {
-  const {trace} = require('../../_shared/music-evidence.js').passageEvidence(win,path.dirname(source));
+  // Under a joined film, an audition remembers the cut it was heard with (rows.json names this one).
+  const film = process.env.JOINED_ROWS ? JSON.parse(fs.readFileSync(process.env.JOINED_ROWS,'utf8')).film : undefined;
+  const {trace} = require('../../_shared/music-evidence.js').passageEvidence(win,path.dirname(source),undefined,film);
   for (const item of timelinePlan.spans) {
     if (!item.songId) continue;
     const passage = trace.passages.find(p=>p.id===item.id);
@@ -167,6 +172,8 @@ if (timelinePlan?.spans.some(s=>s.songId)) {
       warn(item.id+': no current excerpt audition. Check source, timing and intended turn before reuse.');
       continue;
     }
+    // The clock below still stops a changed length. An equal length with other takes under it only needs ears.
+    if (passage.film === 'changed') warn(item.id+': these bars were auditioned against another cut of the film. Listen to them with this one and record the audition again.');
     item.auditionId = passage.evidenceId;
     item.auditionClock = passage.audition.clock;
   }
@@ -179,11 +186,11 @@ function audienceFile(source) {
   const derivation = source.derivation;
   if (derivation?.status === 'invalid') die(`audience_derivation_invalid: ${source.assetId}: ${derivation.reason}`);
   if (!source.available) {
-    if (source.provider === 'ace') die(`ACE recording pending for audience effect ${source.assetId}; bind the downloaded recording before assembly`);
+    if (source.provider === 'lyria') die(`Lyria recording pending for audience effect ${source.assetId}; bind the downloaded recording before assembly`);
     if (source.kind === 'catalog') die(source.lookupError || `cannot resolve audience SFX catalog asset "${source.assetId}"`);
     die(`missing audience music: ${source.path} — use the music_plan handoff in storyboard_read.audienceEffects, then place the cue against that WAV`);
   }
-  if (source.provider === 'ace') return safeCell(source.path, 'ACE audience effect path');
+  if (source.provider === 'ace' || source.provider === 'lyria') return safeCell(source.path, 'audience effect path');
   if (source.kind === 'music' && !checkedAudienceMusic.has(source.path)) {
     if (derivation) {
       const replay = spawnSync('python3', [preparer, source.directory, '--verify-receipt', derivation.receiptPath], { encoding: 'utf8' });
@@ -297,5 +304,5 @@ process.stdout.write(JSON.stringify({
   changed: true,
   bgm: bgm.length, effects: audienceSpans.length,
   drops: drops.length, ambience: ambience.length,
-  silence: silence.length, env: env.length, removed, warnings,
+  silence: silence.length, env: env.length, removed, warnings, ...(notes.length ? { notes } : {}),
 }) + '\n');

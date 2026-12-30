@@ -275,6 +275,20 @@ moves. Keep the opening, the last visible crop in `landing` and the next cut dis
 | Awe, isolation or helplessness | A person dwarfed by their surroundings | `els` | Start closer when the size difference is the reveal. |
 | Disgust, anticipation or resolve | One consequential detail | `ecu` | Establish its owner or cause first if the detail would be ambiguous. |
 
+**Compare the same feeling across different discoveries.** For suspense, a viewer
+can notice a distant figure in a wide view, recognize a change in the eyes in a
+close view, or see a second hand stop in an extreme close-up. If the danger lies
+in the gap between a hand and a holster while the eyes narrow, try a thigh-up
+frame that keeps both readable. Check eye detail at delivery size. If a face
+alone would conceal the hand, changing the lens label cannot solve the shot.
+
+The preview may give two questions in `directingGuides[shotId].basis.alternatives`.
+Use them to compare the cost of each crop. State the decisive cue in the current
+`visible` action. Keep later consequences separate. An overlapping pair of
+`readWindow` intervals commits the same frame to carrying both cues. Check the
+actual composition during the overlap, including foreground details in a wide
+view. A pose supplies no crop and a final close-up cannot restore a missed read.
+
 These are directing options. A [study of close-up frequency](https://www.sciencedirect.com/science/article/pii/S0304422X20302175)
 found no simple increase in spontaneous mental-state attribution with more close-ups.
 [Body cues](https://pubmed.ncbi.nlm.nih.gov/23197536/) can distinguish intense joy from
@@ -316,8 +330,9 @@ distance names one size and describes another (`back` "at `fs`" cut at mid-thigh
 ## 3. Angle — the seat you give the audience
 
 The baseline is **the subject's eyes**, not the floor `[course]`. Standing adult ~150–165 cm,
-seated on a chair ~110–120 cm, seated on the floor ~80–90 cm — the moment the subject sits, the
-same tripod height becomes a high angle.
+kneeling upright ~120–135 cm, seated on a chair ~110–120 cm, seated on heels ~95–105 cm,
+crouching or seated on the floor ~80–90 cm — the moment the subject sits, the same tripod
+height becomes a high angle.
 
 | `shot.angle` | On set | What it does | Grade |
 |---|---|---|---|
@@ -602,7 +617,7 @@ it (the evidence base for stills is practitioner practice, not measurement, so c
 less). And rationing: every `still_camera` cut picks its `shot.render.camera` effect from the
 cut's purpose (render-routing.md — introduce a face with focus-in, inspect then a face with
 rack focus, approach a detail, pull back for context), never from the card's odd/even index
-(CLAUDE.md §Physical subjects: do not cycle effects by shot number); a punch is the cover's
+(do not cycle effects by shot number); a punch is the cover's
 move; drift is spent where presence or unease is the feel, not sprinkled for "energy".
 
 **How hard the window moves follows the beat** `[blog]`. A 46s reference short measured frame
@@ -903,7 +918,14 @@ universal 5% inset. Check the actual final crop and moving-shot endpoints.
 
 ## L11 — Deep focus and shallow depth of field
 
-Choose the subject or planes the audience should see sharply. Two faces on one plane can both be sharp in a shallow shot. Record any focus handoff with its subjects and an action or sound cue. Set listening perspective separately. Review both the focus change and the sound against the finished take. The still-camera focus effect uses a mask and can show edge artifacts.
+Start with the feeling and the visible evidence that causes it. Try blocking, light and framing first. Record a focus choice only if changing what stays sharp would change the experience.
+
+- **Subjective isolation.** When the surrounding action competes with a private reaction, consider a shallow plane. [James Laxton on The Underground Railroad](https://britishcinematographer.co.uk/james-laxton-asc-the-underground-railroad/) describes drawing the audience into Cora’s perspective with framing or selective focus. A sad face alone needs no optical instruction.
+- **Unease or intimacy between people.** If a gesture contradicts a smile, keep both legible through the movement. Use only as much depth as their actual separation needs. [Bruno de Keyzer on The Princess of Montpensier](https://theasc.com/post/the-film-book/princess-of-montpensier-2-bruno-de-keyzer-bsc/) discusses keeping both performances sharp while reducing background emphasis.
+- **Anticipation or absence.** Keep foreground and background readable together when the audience must notice danger first or feel the gap between a person and an empty chair. [Gregg Toland on Citizen Kane](https://theasc.com/article/realism-for-citizen-kane/) describes staging equally important action at both distances.
+- **A change in empathy or discovery.** When attention must move on a precise cue within one take, consider a rack. [Laxton on If Beale Street Could Talk](https://filmmakermagazine.com/106532-laxton/) describes moving focus to Daniel at an emotional turn. Confirm separate planes and enough time to read the landing.
+
+Leave depth unset unless the story depends on which subjects or planes are sharp. Two faces on one plane can both be sharp in a shallow shot. Record any focus handoff with its subjects and an action or sound cue. Set listening perspective separately. Review both the focus change and the sound against the finished take. The still-camera focus effect uses a mask and can show edge artifacts.
 
 ## L13–L15 — Camera moves: pan and tilt, dolly and truck, dolly zoom
 

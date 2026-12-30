@@ -39,6 +39,52 @@
     const arrangement = {single:'single subject',two:'two-shot',three:'three-shot',group:'group shot'}[frame.arrangement];
     return [view, arrangement, frame.cutRole && frame.cutRole + ' shot'].filter(Boolean);
   }
+  // --no-person: the same ladder for a still with nobody in it (a vent box, a tunnel cutaway).
+  const SIZE_WORDS_OBJECT = {
+    els: "extreme long shot, the subject tiny in a wide view",
+    ls: "wide shot, the whole subject with room around it",
+    ws: "wide shot, the whole subject with room around it",
+    fs: "full shot, the whole subject edge to edge",
+    mfs: "medium full shot, most of the subject",
+    ms: "medium shot, the subject's upper part",
+    mcu: "medium close-up, the subject's main part filling most of the frame",
+    cu: "close-up of the subject",
+    choker: "tight close-up of one part of the subject",
+    ecu: "extreme close-up",
+    insert: "insert, the object fills the frame",
+    cutaway: "cutaway"
+  };
+
+  // Prepositional phrases, so "<size words>, <angle words>." reads as one sentence.
+  const ANGLE_WORDS = {
+    eye: "at eye level",
+    high: "seen from above",
+    low: "from a low angle, looking up",
+    overhead: "from straight overhead",
+    dutch: "at a dutch angle, horizon tilted",
+    ground: "from ground level, the lens just above the floor",
+    over: "over the shoulder of the near person"
+  };
+  // Validate the compiler's exact object framing line without interpreting
+  // "of the subject" as a new setup. Leave the scale and real cuts in place.
+  function continuityText(prompt, line) {
+    if (!line || !prompt) return prompt;
+    const lines = prompt.split('\n');
+    const i = lines.indexOf(line);
+    if (i < 0 || i !== lines.lastIndexOf(line)) return prompt;
+    lines[i] = line.replace(/^(Close-up|Tight close-up) of (?:one part of )?the subject(?=[,.])/i,'$1');
+    return lines.join('\n');
+  }
+  function savedFraming(card) {
+    const prompt = card.videoDirection?.prompt;
+    if (typeof prompt !== 'string' || !prompt.includes('the subject')) return prompt;
+    const frame = framing(card), view = card.visual?.camera?.view;
+    if (!['cu','choker'].includes(frame.size) || view?.subjectType === 'person' ||
+        !(frame.cutRole === 'insert' || ['object','detail'].includes(view?.subjectType))) return prompt;
+    const words = [SIZE_WORDS_OBJECT[frame.size],ANGLE_WORDS[frame.angle],...framingTerms(card)].filter(Boolean).join(', ');
+    const line = words[0].toUpperCase() + words.slice(1) + '.';
+    return line === card.timeline?.framing ? prompt : continuityText(prompt,line);
+  }
   function opticsWords(camera = {}) {
     return [camera.lensMm && camera.lensMm + ' mm lens', camera.fStop && 'f/' + camera.fStop,
       camera.focusDistanceM && 'focus distance ' + camera.focusDistanceM + ' m'].filter(Boolean).join(', ');
@@ -208,11 +254,12 @@
   // this clause. The words between them can describe timing or framing.
   // A shot size and an angle describe different aspects of one setup.
   // Track both across clauses so punctuation cannot conceal a second setup.
-  const framingTerm = /\b(?:(?:(?:extreme|medium|tight|wide)[ -]+)?close[ -]?ups?|(?:wide|long|full|medium|two|establishing|reaction|detail|insert|tracking|tight|locked|static|fixed|wide[ -]angle)[ -](?:shots?|framings?|views?)|(?:wide|medium|tight)(?=\s*:)|(?:reverse|high|low|overhead|side|front|rear|opposite|different|interior|exterior|aerial|over-the-shoulder|(?:bird|worm)['’]?s?[ -]eye|profile|frontal|top[ -]down|ground[ -]level|point[ -]of[ -]view)[ -](?:angles?|views?|shots?)|(?:interior|exterior|aerial|overhead)(?=[ -](?:wide|long|full|tight|medium|two)[ -]shot)|cu|ecu|mcu|ws|ls|ots|pov)\b/gi;
+  const framingTerm = /\b(?:(?:(?:extreme|medium|tight|wide)[ -]+)?close[ -]?ups?|(?:wide[ -]+establishing|wide|long|full|medium|two|establishing|reaction|detail|insert|tracking|tight|locked|static|fixed|wide[ -]angle)[ -](?:shots?|framings?|views?)|(?:wide|medium|tight)(?=\s*:)|(?:reverse|high|low|overhead|side|front|rear|opposite|different|interior|exterior|aerial|over-the-shoulder|(?:bird|worm)['’]?s?[ -]eye|profile|frontal|top[ -]down|ground[ -]level|point[ -]of[ -]view)[ -](?:angles?|views?|shots?)|(?:interior|exterior|aerial|overhead)(?=[ -](?:wide|long|full|tight|medium|two)[ -]shot)|cu|ecu|mcu|ws|ls|ots|pov)\b/gi;
   const alternatingViews = /\b(?:alternat(?:e[sd]?|ing|ion)|toggl(?:e[sd]?|ing)|intercut(?:s|ting)?|flip(?:s|ped|ping)?|juxtapos(?:e[sd]?|ing)|interlac(?:e[sd]?|ing)|cross[ -]?cut(?:s|ting)?|ping[ -]?pong(?:s|ing)?|back and forth)\b/gi;
   const viewTerm = /^(?:reverse|high|low|overhead|side|front|rear|opposite|different|interior|exterior|aerial|over-the-shoulder|bird|worm|profile|frontal|top|ground|point|ots|pov)\b/i;
   const movesInFrame = /\b(?:walks?|runs?|approach(?:es|ing)|steps?|advances?|leans?|backs?|retreats?|tightens?|widens?|narrows?|fills? the (?:frame|lens)|continuous (?:move|arc|pan|track|orbit)|unbroken (?:move|arc|pan|track|orbit))\b/i;
-  const framingKey = term => term.toLowerCase().replace(/[- ]+/g,' ').replace(/ (?:angles?|views?|framings?|shots?)$/,'');
+  const pairSize = /\b(extreme long|medium full|wide|long|full|medium)(?:[- ](?:body|length|figure))?(?:\s+(?:vertical|horizontal|portrait|landscape|eye-level|\d+:\d+))*\s*$/i;
+  const framingKey = term => term.toLowerCase().replace(/[- ]+/g,' ').replace(/^wide establishing\b/,'wide').replace(/ (?:angles?|views?|framings?|shots?)$/,'');
   // An explicit ellipsis belongs on a boundary. A clock face or a sign
   // can change independently of elapsed story time.
   const longInterval = /\b(?:minutes?|hours?|days?|weeks?|months?|years?|decades?|centur(?:y|ies)|(?:1[5-9]|[2-9]\d|\d{3,}|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty)\s+seconds?)\b/i;
@@ -255,6 +302,11 @@
       // The opening viewpoint describes the same subject as the crop just above it.
       if (/^\s*Opening viewpoint:\s*frontal\s*$/i.test(lead) && /^view of$/i.test(term[0]) &&
           /^\s+the subject\b/i.test(prose.slice(term.index+term[0].length))) continue;
+      // The compiler's generic scale line ("Close-up of the subject") and its
+      // own "Opening crop:" line describe the same single setup, not a cut.
+      if (/^\s*$/.test(lead) && /^close[ -]?up of$/i.test(term[0]) &&
+          /^\s+the subject\b/i.test(prose.slice(term.index+term[0].length))) continue;
+      if (/^\s*Opening crop:/i.test(lead) && !/\b(?:then|next|another|now|cut|followed by|switch|to an?)\b|→|->/i.test(lead)) continue;
       if (/\b(?:no|not|never|avoid|without|instead of|rather than)\b[^,;]*$/i.test(lead) ||
           /\b(?:same|this|that|keep the|hold the|stay on the|match the|until the|before the next|for the next)\s*$/i.test(lead)) continue;
       const implicit = /^(?:one|another)$/i.test(term[1]);
@@ -292,7 +344,9 @@
         const lead = sentence.slice(0,term.index);
         if (/\b(?:no|not|without|avoid|never|instead of|rather than)\b/i.test(lead)) continue;
         const axis = viewTerm.test(term[0]) ? 'view' : 'size';
-        const key = framingKey(term[0]), earlier = seen.get(axis);
+        // A two-shot counts people. "Full-body two-shot" repeats a full framing and adds the second person.
+        const own = framingKey(term[0]), pair = own==='two' && pairSize.exec(lead)?.[1];
+        const keys = pair ? [own,pair.toLowerCase()] : [own], earlier = seen.get(axis);
         const sequence = /\b(?:then|another|followed by|next|afterwards?|back to|instead|now)\b|(?:->|→)/i.test(lead);
         const fixed = /\b(?:locked|static|fixed)\b/i.test(lead);
         const introducesSubject = /^\s+(?:of|on|showing|shows|reveals|captures)\b/i.test(sentence.slice(term.index + term[0].length));
@@ -300,11 +354,11 @@
             /^\s*(?:(?:then|now|next)\s+)?(?:(?:a|an|the)\s+)?$/i.test(lead) &&
             /^(?:close[- ]?up|(?:wide|long|medium|two)[- ]shot)\b/i.test(term[0])) return true;
         if (earlier && !/\b(?:no|not|never|without|avoid)\b/i.test(lead) && viewOrder.test(lead)) return true;
-        if (earlier && (key !== earlier.key || sequence && !/\bsame\b/i.test(lead)) &&
+        if (earlier && (!keys.some(key=>earlier.keys.includes(key)) || sequence && !/\bsame\b/i.test(lead)) &&
             ((!moving && !travel) || fixed && earlier.fixed)) return true;
         if (!earlier && seen.size && sequence && !moving && !travel) return true;
         if (travel) seen.clear();
-        seen.set(axis,{key,fixed});
+        seen.set(axis,{keys,fixed});
         travel = false;
       }
     }
@@ -413,9 +467,11 @@
     let prose = text(words).replace(/"[^"\n]*"|“[^”\n]*”|「[^」\n]*」|『[^』\n]*』|«[^»\n]*»|‘[^\n]*?’(?![\p{L}\p{N}])|(?<![\p{L}\p{N}])'[^\n]*?'(?![\p{L}\p{N}])/gu,' ');
     const edit = /\b(?:cut(?:s|ting)? (?:to|away|back)|(?:jump|hard|match) cut\b|(?:dissolve|fade|switch)(?:s)? to (?:a |the )?(?:shot|view|close[- ]?up|insert|reverse)|(?:take|show|switch to) (?:a |the )?(?:reverse angle|insert shot))\b|(?:^|[.!?;:]\s*|,\s*(?:then\s+)?|\bthen\s+)(?:reverse (?:angle|to)|insert (?:shot|close[- ]?up))\b/gi;
     if (singleShot) {
-      // The compiler appends a cut role to one scale and angle. Keep the
-      // scale in the check so a subsequent unmotivated setup is still visible.
-      prose = prose.replace(/(^|[.!?;\n])(\s*(?:(?:extreme|big|medium|tight)[ -])?(?:close[- ]?up|(?:long|wide|full|medium|medium full) shot)\b[^.!?;\n]{0,220}),\s*(?:insert|reaction) shot(?=\s*(?:[.!?;\n]|$))/gi,
+      // A negative list can end in "cuts" or name it between two other exclusions.
+      prose = prose.replace(/\bno\s+(?:(?:other people|voices?|dialogue|music|captions?|subtitles?|text)(?:\s*,\s*|\s+)(?:(?:or|and)\s+)?)+cuts\b(?=\s*(?:[,.!?;]|or\b|and\b|$))/gi,'no cuts');
+      // The compiler appends an arrangement or cut role to one scale and angle.
+      // Keep the scale in the check so a subsequent unmotivated setup is still visible.
+      prose = prose.replace(/(^|[.!?;\n])(\s*(?:(?:extreme|big|medium|tight)[ -])?(?:close[- ]?up|(?:extreme long|long|wide|full|medium|medium full) shot)\b[^.!?;\n]{0,220}?)(?:,\s*two-shot(?:,\s*(?:insert|reaction) shot)?|,\s*(?:insert|reaction) shot)(?=\s*(?:[.!?;\n]|$))/gi,
         (all, boundary, framing) => /\b(?:then|next|another|now|cut|followed by|switch|to an?)\b|→|->/i.test(framing) ? all : boundary + framing);
       // Remove drink servings before counting shots and their abbreviated repeats.
       prose = prose.replace(/\b(?:shots?|one)\s+of\s+(?:an? |the )?(?:hot |cold |iced |strong |double |single )?(?:espresso|coffee|whiske?y|tequila|vodka|rum|liquor|milk|syrup|ginger|juice)\b/gi,'a drink');
@@ -455,6 +511,8 @@
         if (rule === editVerb && /^cuts?$/i.test(found[0]) &&
             /\b(?:until|before|through|up to|for|to)\s+(?:the\s+)?(?:next\s+|final\s+)?$/i.test(clause + ' ') &&
             !/^\s+(?:to|between|on|into|from|away|back)\b/i.test(prose.slice(found.index + found[0].length))) continue;
+        if (rule === editVerb && /^change$/i.test(found[0]) && /\bcontinuity\s*$/i.test(clause) &&
+            /^\s*:/.test(prose.slice(found.index + found[0].length))) continue;
         if (rule === editVerb && !editCommand(found[0],clause,prose.slice(found.index + found[0].length))) continue;
         // Allow a physical cut described as a result and references to the
         // boundary which follows this performance.
@@ -472,9 +530,11 @@
           const sentence = prose.slice(0,found.index).split(/[.!?;\n]/).at(-1);
           if (travelVerb.test(sentence) && !/\b(?:abrupt|sudden|jump|switch|cut|edit)\b/i.test(clause)) continue;
         }
-        // Continuity notes can prepare the next edit without requesting it here.
+        // Continuity notes can prepare the next edit or cite an established scene without requesting a cut here.
         if (singleShot && /\b(?:next|following)(?:\s+[\w-]+){0,4}\s+(?:shot|view|angle|setup|scene|location|setting)\b/i.test(found[0]) &&
             /\b(?:for|before|until|bridge to|match(?:es|ing)?)(?:\s+the)?\s*$/i.test(clause)) continue;
+        if (singleShot && /^scene\s*(?:#|number|no\.?)?\s*(?:[2-9]|[1-9]\d+|two|three|four|five|six|seven|eight|nine|ten)\b/i.test(found[0]) &&
+            /\b(?:consistent with|matching|from|as in)\s*$/i.test(clause)) continue;
         if (singleShot && /fad|dissolv/i.test(found[0]) && audioCue.test(clause.replace(/\bcross[ -]?$/i,'')) &&
             !screenSubject.test(clause)) continue;
         // An element can appear or vanish within the same view.
@@ -607,7 +667,8 @@
       else if (text(space.line) || crossed) rows.axis = {value:text(space.line) || crossed, source:space.line || plan.lineCrossing ? 'shot' : 'carry'};
       if (text(space.continuity)) layout = text(space.continuity);
       if (layout) rows.continuity = {value:layout, source:text(space.continuity) ? 'shot' : 'carry'};
-      if (text(space.light)) rows.shotLight = {value:space.light, source:'shot'};
+      if (text(plan.light)) rows.lighting = {value:text(plan.light), source:'shot'};
+      else if (text(space.light)) rows.shotLight = {value:space.light, source:'shot'};
       if (text(plan.videoDesign?.continuity)) rows.continuityChange = {value:plan.videoDesign.continuity, source:'shot'};
       const perspective = card.sound?.perspective || plan.depth?.sound;
       if (perspective) rows.soundPerspective = {value:perspective, source:'shot'};
@@ -859,7 +920,7 @@
     flushCrossSceneRun();
     return advice;
   }
-  const api = {labels, statedCameraWork, plannedCamera, cameraState, microDolly, cameraAdvice, cameraMeasure, cameraStateNote, measureCameraKeys, cameraPlanProblems, cutsWithinMove, movement, scales, arrangements, cutRoles, framing, framingTerms, opticsWords, openingSoundWords, closingState, notes, base, resolve, cameraSetup, sceneCameraPlan, withCameraDefaults, actingFields, actingPauses, orderedSpeech, repeatsShotDescription};
+  const api = {SIZE_WORDS_OBJECT, ANGLE_WORDS, continuityText, savedFraming, labels, statedCameraWork, plannedCamera, cameraState, microDolly, cameraAdvice, cameraMeasure, cameraStateNote, measureCameraKeys, cameraPlanProblems, cutsWithinMove, movement, scales, arrangements, cutRoles, framing, framingTerms, opticsWords, openingSoundWords, closingState, notes, base, resolve, cameraSetup, sceneCameraPlan, withCameraDefaults, actingFields, actingPauses, orderedSpeech, repeatsShotDescription};
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.SCENE_DIRECTION = api;
 })(typeof window === 'object' ? window : globalThis);

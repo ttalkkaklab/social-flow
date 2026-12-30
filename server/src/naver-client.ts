@@ -81,10 +81,6 @@ export function sortsForType(type: NaverSearchType): SortOption[] {
   return SEARCH_TYPES[type].sorts;
 }
 
-export function maxLimitForType(type: NaverSearchType): number {
-  return SEARCH_TYPES[type].maxLimit;
-}
-
 export interface NaverResult {
   text: string;
   isError: boolean;

@@ -9,7 +9,7 @@ export const openingPositionsSchema = z.array(z.object({
     position: z.string().trim().min(1).refine(value => !nonEnglishOutsideQuotes(value), 'Describe the opening position in English' + QUOTED_WORDS)
         .describe('Where the viewer sees this person at the start: side, depth, posture or orientation, and a visible landmark. Describe an off-screen start explicitly.'),
 }).strict(), { required_error: 'openingPositions required: inspect the opening image and describe each character and its reference images' }).describe('Required with MSR references. Identify every character in the opening scene, including silent listeners. Use [] only for a character-free scene.');
-const sceneText = z.string().trim().min(1).refine(value => !nonEnglishOutsideQuotes(value), 'Write scene direction in English' + QUOTED_WORDS);
+export const sceneText = z.string().trim().min(1).refine(value => !nonEnglishOutsideQuotes(value), 'Write scene direction in English' + QUOTED_WORDS);
 const load = createRequire(import.meta.url);
 const movingTechniqueOr = (whereAHoldGoes) => sceneText.refine(id => {
     const move = load('../../skills/storyboard/references/scene-direction.js').movement(id);
@@ -86,7 +86,7 @@ export const sceneDefaultsSchema = z.object({
     camera: sceneText.refine(id => !!load('../../skills/storyboard/references/scene-direction.js').movement(id), 'Choose a movement ID from the camera catalogue').optional(),
     cameraPolicy: sceneText.optional(), depthPolicy: sceneText.optional(), lensPolicy: sceneText.optional(),
     soundPerspective: z.enum(['near', 'full']).optional(),
-    axis: sceneText.optional(), continuity: sceneText.optional(), lighting: sceneText.optional(), attention: sceneText.optional(),
+    axis: sceneText.optional(), continuity: sceneText.optional().describe('Shared geography, wardrobe and props of the scene. A gateway H3 call for one unpaired shot is not sent it or axis: state what that shot needs in shot_prompt.'), lighting: sceneText.optional().describe('The one usual light of this scene. A shot that opens in another light takes shot_icons.light; a change inside a shot goes in that moment.'), attention: sceneText.optional(),
 }).strict().describe('Scene rules for camera, lenses, depth, lighting, geography and narrative disclosure. Write cameraMoves, cameraHolds and cameraRest for generated setups, axis for the initial screen side and soundPerspective for the default listening perspective. Older boards can have an inherited camera ID. Local focus, framing and state changes coexist with scene rules.');
 const frame = z.number().int().nonnegative();
 export const transitionCueSchema = sceneText.describe('Visible action or sound cue for the video model to enter this shot within the same take. Omit on scene and part openings.');
@@ -168,7 +168,7 @@ export const sceneVideoDirectionSchema = z.object({
     referenceContinuity: referenceContinuitySchema.optional().describe('For scene-based gateway H3 requests, plan the endpoint compositions, visible bridge and story beats before shot images. Shot video keeps these on each shot.'),
     durationSeconds: z.number().finite().positive().optional().describe("Total generation time for this scene or part, across its ordered shots."),
     h3Pacing: h3PacingSchema.optional().describe('Set seconds once for the H3 scene or part. Attach shot pictures and describe actions in order. H3 chooses when to change views.'),
-    sourceVideoPath: z.string().trim().min(1).optional().describe('Explicit source MP4 to edit on gateway H3. A motion guide alone keeps the selected scene operation.'),
+    sourceVideoPath: z.string().trim().min(1).optional().describe('Explicit source MP4 to edit on gateway H3, HappyWan or Higgsfield Muse Video 2. A motion guide alone keeps the selected scene operation.'),
     continuation: sceneContinuationSchema.optional(),
     motionReferencePaths: z.array(z.string().trim().min(1)).min(1).max(10).optional().describe('Local clips for camera movement and timing on a compatible reference route (up to 3 on FastH3/Seedance, 5 on Muse/Kling, 9 on Wan edit/extend, 10 on Wan reference). Paths are relative to the storyboard. An embedded soundtrack can consume a FastH3 audio slot.'),
     prompt: z.string().min(1).max(32000).refine(text => !!text.trim(), 'Enter the complete scene prompt')

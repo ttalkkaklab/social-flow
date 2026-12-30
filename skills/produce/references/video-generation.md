@@ -41,10 +41,8 @@ voice reference; their existing clips stay reusable through `visual.reuse`.
 
 - **A spoken cut** — an `on_screen` line, or a native slot (`visual.clip` or a b-roll) where
   the model would voice lines with its audio on — needs a voice lane: a reference adapter
-  (`astra_genai_msr`, `seedance_reference`, `fasth3_omni_reference` — a pinned per-character
-  voice sample sets the speaker's timbre) or an audio2video adapter (`astra_audio2video`,
-  `astra_genai_audio2video`, `astra_genai_desktop_audio2video` — the pinned TTS track drives
-  the clip). `video_plan` refuses any other adapter with `voice_lane_required`. MSR's sample
+  (a pinned per-character voice sample sets the speaker's timbre) or an audio2video
+  adapter (a finished speech track drives the clip); `video_catalog` shows each `voice.lane`. `video_plan` refuses a lane-`none` adapter with `voice_lane_required` unless the model and the scene allow a generated voice. MSR's sample
   is optional: without one the prompt voices the speaker and the plan warns.
 - **A non-speaking cut** — narration or voiceover over a picture nobody speaks in — runs on
   any adapter, image-to-video included.
@@ -100,7 +98,7 @@ and 66–184s of wall clock, renders one job at a time behind a 20-job queue, an
 ceiling is 361 on every mode (the server's `/v1/models` limit; above 121 only some modes and sizes are measured — see the tool's numFrames description). Use it where the episode can wait; stay on
 the saved API model whenever the clip is needed now. Its voice lane is `supplied` on
 `astra_audio2video` and `none` on every other astra tool (①).
-Which tool a cut calls is in [full-video.md](full-video.md) §Asset generation step 4.
+Which tool a cut calls is in [full-video.md](full-video.md) §Generation and cost step 4.
 
 **Every astra clip comes back with a generated AAC track unless the call passes `generateAudio: false`**,
 which strips it after generation (same render time). Pass it when the board's `generateAudio:false`
@@ -174,7 +172,7 @@ generated cover. These three are generated only when the episode has that kind o
   selected model resolution.
 
   - **Ask for the used length** — `requiredSeconds` = that scene's `duration`, at the saved
-    resolution; a saved 720p is not upscaled by hand, the final canvas scales it (CLAUDE.md 2026-09-12).
+    resolution; a saved 720p is not upscaled by hand, the final canvas scales it ([directive](../../../docs/directives/production-and-editing.md#existing-video-reuse-user-directive-2026-09-12)).
     The model floor can make the clip longer than the scene; trim the head of the original
     right before the splice in §6. Keep the original
     (**`.work/broll/broll-a<after>.mp4`**) — it's the reference point for a retrim.
@@ -186,7 +184,7 @@ generated cover. These three are generated only when the episode has that kind o
   - **Make the two slots from their own sources** — run the same PNG twice with only the
     motion changed and the same scene shows up twice, leaving the video circling in place.
     The second slot's source is the background of the scene it attaches to, and that image
-    has to be a gpt_image high (or host-tool) still with something for the clip to move
+    has to be a still from the saved image model with something for the clip to move
     (absolute rules 11·12 — a person only when the shot needs one).
   - **Don't use a palindrome loop** — forward plus reverse plays the sound backwards
     (absolute rule 9 makes this stretch use the video's audio).
@@ -205,7 +203,7 @@ generated cover. These three are generated only when the episode has that kind o
   the budget are the ceiling, b-roll included (a channel's `generated_video_max` is a ceiling only;
   scenes-schema §Channel true-motion policy).
 - **quote speaking clip** (when planned): the saved model's reference adapter as the plan
-  selects — `astra_genai_msr`, `seedance_reference` or `fasth3_omni_reference` — with the
+  selects, with the
   speaker's panels in the plan's reference order and the pinned voice sample; an adapter with
   no voice lane is refused. Compile the speaker’s current shot direction, blocking, dialogue and sound with `video_plan`. Inspect the reference roles and the actual request.
   Exclusions on this lane are written into the prompt as **positive

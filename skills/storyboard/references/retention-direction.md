@@ -25,7 +25,7 @@ that viewers finish a video.
 Read [story-quality.md](story-quality.md) first. Establish the supported content and ending
 before the opening. Its optional-CTA rule overrides any mandatory closing question here;
 modern examples and emotional reversals are tools, not requirements for every subject.
-An ask stays optional; a forwardable thing does not — an ask requests behaviour from the viewer,
+An ask and a forwardable thing are both optional — an ask requests behaviour from the viewer,
 while a forwardable thing is one sentence, figure or verdict they can pass on as-is. Asking to be
 shared is an ask, not a trigger.
 

@@ -111,13 +111,6 @@ function flagFor(name, flags) {
     return prefixHit;
 }
 /**
- * Env-only verdict. Tests pass an empty object so a developer shell leftover
- * SOCIAL_FLOW_* cannot shake the suite.
- */
-export function isToolEnabled(name, env = process.env) {
-    return resolveToolGate(name, { env, jsonPatterns: [] });
-}
-/**
  * Combined verdict: env first, then disabled-tools.json as a persistent denylist.
  *
  * A per-tool env override can turn a JSON-disabled tool back on for one session.
@@ -216,6 +209,3 @@ export function describeToolGate(knownNames, env = process.env, jsonPatterns = [
     ].filter(Boolean);
     return `tool gate ${on.length} on / ${off} off (${bits.join('; ')})`;
 }
-export const TOOL_GATE_FLAGS_VAR = FLAGS_VAR;
-export const TOOL_GATE_ALLOW_VAR = ALLOW_VAR;
-export const TOOL_GATE_DENY_VAR = DENY_VAR;

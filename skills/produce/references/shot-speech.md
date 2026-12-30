@@ -19,6 +19,8 @@ approval gate. Generate, record provenance and continue. A later user correction
 edit-speech. Do not report a generated file as listened to or approved. This supersedes older
 mandatory `tts_generate_checked`, final listening, voice-lock ASR and speech-warning HITL steps.
 Historical proof parsers remain for old artifacts; they are not new-production requirements.
+A recording the retired voice lock converted can be reused with its original provenance; do not convert
+voices again.
 
 ## Common data
 
@@ -143,7 +145,7 @@ direction is unsupported by the compiled request. Write a short audible cue that
 the same scene, then replan; do not treat the warning as proof that the desired acting
 was synthesized. Gemini retains its separate style/prompt mapping.
 
-Gemini and ElevenLabs v4 are the supported speech engines; preserve existing recordings from removed engines without silently regenerating them. Do not add unsupported API keys, silently change models or claim that planning
+Preserve existing recordings from removed engines without silently regenerating them. Do not add unsupported API keys, silently change models or claim that planning
 alone improves the audible result. Preserve existing spending authorization.
 
 Use the same context, intent and emotion with the visual action in `plan_video` and the

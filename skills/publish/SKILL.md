@@ -1,20 +1,20 @@
 ---
 name: publish
 description: >
-  Publishes finished episodes and their first comments to SNS. Use when the
+  Publishes episodes and first comments or adds TikTok Shop affiliate links. Use when the
   user asks to "게시해", "올려줘", "SNS 게시", "첫 댓글 달아줘", "publish to social", "스레드/인스타/페북/유튜브/틱톡에 올려", or once
   production is done. Takes the per-platform content under
   data/[channel]/episodes/[topic]/output/ through account checks and public media hosting,
   stops for the user's publishing authorization, publishes through the social-flow platform
   tools (Threads, Instagram and Facebook post at once; YouTube uploads private and flips
-  public with youtube_update; TikTok uploads private, verifies its cover in ego lite,
+  public with youtube_update; TikTok uploads private, verifies its cover,
   then makes the same post public), posts authorized character-and-hook first comments,
   and records post and comment outcomes in publish-log.md.
 argument-hint: "<channel> <topic> [platformCSV|auto]"
 # *_publish/facebook_comment are deliberately left un-pre-approved — the native
 # permission prompt on every irreversible publish call has to act as a second line of
 # defense, separate from the HITL approval gate.
-allowed-tools: ["mcp__social-flow__episode_packaging", "mcp__plugin_social-flow_social-flow__episode_packaging", "mcp__social-flow__astra_genai_h3_upscale", "mcp__plugin_social-flow_social-flow__astra_genai_h3_upscale", "mcp__social-flow__facebook_captions", "mcp__plugin_social-flow_social-flow__facebook_captions", "mcp__social-flow__project_manage", "mcp__plugin_social-flow_social-flow__project_manage", "Read", "Write", "Edit", "Glob", "Bash", "AskUserQuestion", "mcp__social-flow__sns_account_check", "mcp__plugin_social-flow_social-flow__sns_account_check", "mcp__social-flow__capability_status", "mcp__plugin_social-flow_social-flow__capability_status"]
+allowed-tools: ["mcp__social-flow__commerce_parity", "mcp__plugin_social-flow_social-flow__commerce_parity", "mcp__social-flow__episode_packaging", "mcp__plugin_social-flow_social-flow__episode_packaging", "mcp__social-flow__astra_genai_h3_upscale", "mcp__plugin_social-flow_social-flow__astra_genai_h3_upscale", "mcp__social-flow__facebook_captions", "mcp__plugin_social-flow_social-flow__facebook_captions", "mcp__social-flow__project_manage", "mcp__plugin_social-flow_social-flow__project_manage", "Read", "Write", "Edit", "Glob", "Bash", "AskUserQuestion", "mcp__social-flow__sns_account_check", "mcp__plugin_social-flow_social-flow__sns_account_check", "mcp__social-flow__capability_status", "mcp__plugin_social-flow_social-flow__capability_status"]
 ---
 
 Before youtube_publish use episode_packaging read. Pass the verified handoff title, thumbnailFilePath, thumbnailSha256 and videoFilePath together. This overrides main-cover defaults below. Reconcile drafts and changes against the authorized pair. Use the legacy path only for legacy records.
@@ -24,9 +24,37 @@ Before youtube_publish use episode_packaging read. Pass the verified handoff tit
 
 Read `data/<channel>/profile.md` before preparing a post from
 `data/<channel>/episodes/<topic>/`. Apply that channel's instructions for product
-links, commission disclosures and covers to each platform's draft. If a required
-platform disclosure is unavailable, keep that post in draft and record the reason
-in the episode's `output/publish-log.md`. Honor any active publication hold.
+links, commission disclosures and covers to each platform's draft.
+
+For a TikTok Shop affiliate link, follow the [market and music checks](references/tiktok-shop-affiliate.md)
+even when the episode predates `storyboard/commerce.json`. For a link on an existing post,
+verify its ID and use [Link Products](references/tiktok-shop-affiliate.md#existing-post).
+Skip hosting, uploading, changing visibility and first comments for a link-only request.
+For a new video, attach the product during [the initial upload](references/tiktok-shop-affiliate.md#new-upload).
+
+If `storyboard/commerce.json` exists (from [story commerce](../story-commerce/SKILL.md)),
+check `status` and `holds` before uploading, linking or releasing a post.
+If `status` is `"pending_evidence"` or `"pending_selection"`, or `holds` is non-empty,
+leave existing posts unchanged, keep new ones private and record the blocker in
+`output/publish-log.md`.
+When `status` is `"confirmed"`, treat Stage 3 handoff notes as advisory proposals
+only: verify visual parity against the **exact** master file SHA-256 being uploaded
+(`revisions.verifiedMasterSha256` — if `publish` rebuilds or replaces the master
+after upscaling, repeat the final-frame visual parity check on the replacement
+master first with `commerce_parity target:"master"`); when `serial.linkThisEpisode` is `false` (T4 plant/echo), skip
+shopping links and marketplace listing checks while preserving any required
+disclosures; for listing-free brand placements (`listingUrl: null`), skip
+marketplace URL checks while verifying real-asset parity and disclosures; otherwise
+recheck live listing parity, variant availability and actual platform/account
+shopping capabilities (neither `tiktok_publish` Direct Post nor `youtube_publish`
+accepts native shopping-basket or sticker fields — attach shopping tags only through
+verified supported platform UI flows and never claim success without verifying
+them), preserve private-first delivery (hold TikTok branded-content uploads when
+required disclosures conflict with `SELF_ONLY` private staging), reuse the single
+authorized first-comment record, and pin only on explicit user request. If a
+required platform disclosure or parity check fails, keep that post in draft/private
+and record the blocker in the episode's `output/publish-log.md`. Honor any active
+publication hold.
 
 For a first-comment-only request on existing posts, read their publication receipts
 and verify the target accounts/permalinks. Follow
@@ -42,7 +70,7 @@ outcomes in §5. Skip media hosting and video upload; do not republish an existi
 
 Publishes the finished artifacts in `output/` with the per-platform publish tools.
 **Threads, Instagram and Facebook post the moment the tool is called; YouTube uploads
-private (rule 9). TikTok starts private and becomes public only after the browser cover
+private (rule 9). TikTok starts private and becomes public only after the cover
 step below.** The user's approval (§1) and the native permission prompt that fires on
 every publish call (never pre-approved) are the two lines of defense. Don't nudge the user
 into promoting that prompt to "always allow".
@@ -132,7 +160,7 @@ audio and subtitle tracks for episode identifiers in any language.
 10. **Long-form publishes in two stages** — upload the 8–15 minute video as
    `privacyStatus: "private"`, **have a human check the encode, subtitles and chapters**
    on the watch page, then flip it to public with `youtube_update`. Going straight
-   public like short-form means the viewer sees the failure first — a 12-minute video
+   public means the viewer sees the failure first — a 12-minute video
    takes a few minutes to process, and a low-quality copy is exposed meanwhile.
    Procedure in §3-2. **Don't add `#Shorts`** — on landscape long-form it gets
    misfiled onto the shorts surface. Rule 9 (portrait first frame) doesn't apply to
@@ -184,7 +212,7 @@ audio and subtitle tracks for episode identifiers in any language.
 
   Every format uses the clean master. When requested, YouTube receives a separate
   `subs.srt` track that viewers can enable or disable.
-- Before hosting or uploading an episode video, run `node "$PLUGIN_ROOT/skills/produce/references/scene-takes.js" "$EPISODE/storyboard" --for-upload 2` (substitute the installed plugin root, episode path and requested level). The command finishes the selected H3 takes and prints their verified delivery paths. For a standalone clip, locate its gateway receipt. For each staged H3 take with an adjacent `.astra-genai.json` receipt, call `astra_genai_h3_upscale` with `level: 2`, or the level the user explicitly requested for delivery. Use its completed `videoPath`. For a composite, point each selected shot or scene group at its returned clip, preserve the edit, soundtrack and subtitles, and rebuild the master through the produce assembly and final pace pass. Use the requested platform canvas. Verify the new delivery proof and host or upload those exact bytes. If an upgrade fails, resume the same receipt before uploading. Keep the requested account, platform and visibility.
+- Before hosting or uploading an episode video, run `node "$PLUGIN_ROOT/skills/produce/references/scene-takes.js" "$EPISODE/storyboard" --for-upload 2` (substitute the installed plugin root, episode path and requested level). The command finishes the selected H3 takes and prints their verified delivery paths. For a standalone clip, locate its gateway receipt. For each staged H3 take with an adjacent `.astra-genai.json` receipt, call `astra_genai_h3_upscale` with `level: 2`, or the level the user explicitly requested for delivery. Use its completed `videoPath`. For a composite, point each selected shot or scene group at its returned clip, preserve the edit, soundtrack and subtitles, and rebuild the master through the produce assembly and final pace pass. For a film built with `JOINED`, put the returned clips into [its list](../upscale-video/SKILL.md#requested-integrated-master) and pass the new receipt. Use the requested platform canvas. Verify the new delivery proof and host or upload those exact bytes. If `storyboard/commerce.json` is `"confirmed"` and rebuilding changed the master SHA-256 from `revisions.verifiedMasterSha256`, repeat the visual product parity check on the rebuilt master with `commerce_parity target:"master"` before uploading or linking. If an upgrade fails, resume the same receipt before uploading. Keep the requested account, platform and visibility.
 
 - **Confirm the episode is actually finished**, not just marked finished.
 
@@ -283,7 +311,7 @@ editing a sentence, so rule 4's re-approval doesn't apply.
 
 The `imageUrl`/`videoUrl` on the publish tools must be a **publicly reachable HTTPS
 URL** — the platform crawls it, so local paths and authenticated URLs won't do
-(YouTube is the one exception: it uploads the local file, so no hosting needed).
+(YouTube and TikTok are the exceptions: they upload the local file, so no hosting needed).
 **Subtitle files are passed as local paths on every platform** — they aren't hosted.
 
 Use the same subtitle-free master on every platform.
@@ -345,7 +373,7 @@ permalink, say).
    just it in YouTube Studio. No standalone existing-video caption-upload MCP tool
    is exposed here; never call youtube_publish again merely to add or repair a track.
    **Don't set `containsSyntheticMedia`** (it defaults to true). This pipeline uses generated
-   video and Lyria music, so it falls under AI disclosure, and YouTube states that
+   video and music, so it falls under AI disclosure, and YouTube states that
    disclosure doesn't affect reach or monetization eligibility while warning that
    habitual non-disclosure brings forced labels, removal, and YPP suspension. Turning
    it off requires the user to confirm an exemption reason (the exemption list:
@@ -456,7 +484,7 @@ permalink, say).
 After each platform's public post is confirmed, publish its authorized
 `output/<platform>/first-comment.md` following
 [episode first comments](../_shared/first-comment.md). This includes browser-published
-posts and TikTok only after the browser cover and public-visibility checks finish;
+posts and TikTok only after the cover and public-visibility checks finish;
 inbox drafts and completed private Direct Posts wait for their actual public post. Record `output/first-comments.json` before sending and verify
 the author and text afterward. Reuse the Facebook comment above and any approved Threads
 self-reply rather than creating duplicate opening comments.
@@ -586,7 +614,7 @@ Record unresolved findings without claiming a passing review.
   episode carries the fix. Comment replies are the exception; they're the post-publish
   work, and the copy check above covers them.
 - Update `storyboard.md` to `status: published`.
-- If you used a temporary tunnel, verify the teardown per §1, then give the final
+- If you used a temporary tunnel, verify the teardown per §2, then give the final
   report as a platform/permalink table.
 
 ## Additional Resources
@@ -610,12 +638,11 @@ all existing episode snapshots. Pending connection state does not authorize uplo
 
 ## TikTok video delivery
 
-**Owner directive (2026-11-18): upload private → edit and verify the cover in
-browser → make the same post public.** This order applies to every channel and
-both browser and API-assisted uploads. A private upload is not a completed public
-publication. Read [TikTok private upload and cover](references/tiktok-private-cover.md)
-for the browser steps, saved evidence and recovery. Do not upload publicly first
-and plan to fix the cover afterwards.
+**Stage privately, verify the cover, then release the same item.** If the channel
+requires a native app, follow its instructions for staging, cover and release.
+Use the browser and API routes below only where the channel permits them.
+Read [TikTok private upload and cover](references/tiktok-private-cover.md)
+for browser steps, evidence and recovery. Never upload publicly to fix a cover later.
 
 Use the channel's clean final video and approved caption; for Mochi & Bơ use the
 Vietnamese caption. Match the live account to the channel before uploading. Reuse

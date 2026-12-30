@@ -1,6 +1,12 @@
+import { text2ImageSchema, img2ImgSchema, openaiFrameOptions } from './image-client.js';
+import { batchQuery } from './openai-batch.js';
+import { fileQuery, accessQuery } from './openai-resources.js';
+import { OUTFIT_ASPECTS } from './outfit-frames.js';
 import { packagingSchema } from './packaging.js';
-import { legacyCutReadSchema, decisionReadSchema, pacingReadSchema, promisesSchema, promiseReadSchema } from './production-workflow.js';
-import { episodeAuthoringTools, storyboardAliases } from './episode-authoring-tools.js';
+import { toMcpJsonSchema } from './tool-define.js';
+import { concernReadSchema } from './transition-review.js';
+import { shotReadSchema, legacyCutReadSchema, decisionReadSchema, pacingReadSchema, promisesSchema, promiseReadSchema } from './production-workflow.js';
+import { returnPlanSchema, episodeAuthoringTools, storyboardAliases } from './episode-authoring-tools.js';
 import { RESEARCH_TOOLS } from './tools-research.js';
 import { sceneDefaultsSchema, sceneVideoDirectionSchema, shotCameraWorkInputSchema, shotTimelineSchema, transitionCueSchema } from './msr-opening.js';
 import { TIKTOK_TOOLS } from './tiktok-tools.js';
@@ -11,6 +17,8 @@ import { actionReviewSchema } from './video-routing.js';
 import { actionFrames, actionTrace } from './action-trace.js';
 import { flowToolSchema } from './flow-session.js';
 import { zodToJsonSchema } from 'zod-to-json-schema';
+import { locationSchema } from './location.js';
+import { proportionBatchSchema } from './character-proportion.js';
 import { fasth3OmniSchema } from './fasth3-omni.js';
 import { MUSIC_ADAPTERS } from './music-registry.js';
 import { MUSIC_TOOLS } from './music-tools.js';
@@ -27,7 +35,7 @@ import { sheetAssetSchema, stagingSchema } from './sheet-previz.js';
 import { characterFieldsProperty } from './character-manage.js';
 import { landingSchema, momentsSchema, boundaryBeforeSchema } from './shot-composition.js';
 import { actionGuidesSchema } from './msr-opening.js';
-import { compositionCheckSchema, lineCrossingSchema, coverageSchema, storyboardApplySchema, spatialContinuitySchema, sequencePatch, storySequenceSchema, storyMusicSchema, guideFramesSchema, openingSoundSchema, pictureBeatsSchema, titlePlanSchema, primaryHookTypeIds, audienceDecisionSchema, audienceEndForSchema, sceneFramesSchema, sceneSpeakerReferencesSchema, sceneSpeakersSchema, sceneSchema, scenePatchSchema, sceneExitSchema, partEntrySchema, audienceEffectsSchema, sfxEntriesSchema, techniqueContract, cameraContract, motionThemeContract, motionGraphicTypes, stillCameraEffectList, shotViewContract, contract as storyboardContract } from './storyboard.js';
+import { compositionCheckSchema, lineCrossingSchema, coverageSchema, storyboardApplySchema, shotImageBatchSchema, spatialContinuitySchema, sequencePatch, storySequenceSchema, storyMusicSchema, guideFramesSchema, openingSoundSchema, authoredPictureBeatsSchema, titlePlanSchema, primaryHookTypeIds, audienceDecisionSchema, storyboardReadSchema, sceneFramesSchema, sceneSpeakerReferencesSchema, sceneSpeakersSchema, sceneSchema, scenePatchSchema, sceneExitSchema, partEntrySchema, audienceEffectsSchema, sfxEntriesSchema, techniqueContract, cameraContract, motionThemeContract, motionGraphicTypes, stillCameraEffectList, shotViewContract, contract as storyboardContract } from './storyboard.js';
 import { MUSIC_GENERATION_MODES, MUSIC_SCALES } from './music-client.js';
 import { storyCatharsisSchema, storyEmotionSchema, storyIntensitySchema } from './story-devices.js';
 import { hookFactorIds, openingReviewSchema, openingWitnessSchema } from './opening-review.js';
@@ -77,27 +85,16 @@ import { DEFAULT_SUNO_MODEL, SUNO_V6_MODELS, SUNO_PERSONA_MODELS, SUNO_SOUND_KEY
 import { DEFAULT_MLX_IMAGE_SIZE, DEFAULT_MLX_MUSIC_SECONDS, DEFAULT_MLX_VIDEO_FRAMES, DEFAULT_MLX_VIDEO_HEIGHT, DEFAULT_MLX_VIDEO_WIDTH, MAX_MLX_IMAGE_DIMENSION, MAX_MLX_IMAGE_REFS, MAX_MLX_MUSIC_SECONDS, MAX_MLX_VIDEO_DIMENSION, MAX_MLX_VIDEO_FRAMES, MAX_VIDEO_RGB_BYTES, MIN_MLX_IMAGE_DIMENSION, MIN_MLX_MUSIC_SECONDS, MIN_MLX_VIDEO_DIMENSION, MIN_MLX_VIDEO_FRAMES, MLX_IMAGE_DIMENSION_STEP, MLX_VIDEO_DIMENSION_STEP, MLX_VIDEO_DIMENSION_STEP_ONE_STAGE, MLX_VIDEO_FRAME_STEP, MLX_VIDEO_FPS, } from './mlx-serve-client.js';
 import { speechCatalogSchema, speechPlanSchema, speechExecuteSchema, speechStatusSchema } from './tts-routing.js';
 /**
- * Tool surface definitions (83 tools) — 9 research (incl. stock_search) + 5 open-data +
- * 40 generation (5 image + 12 video + 9 voice + 1 STT + 9 music + 1 mesh +
- * youtube_topic_scout + sns_issue_scout + content_feedback) +
- * 6 per-platform publishing + 3 inbound comments + 5 growth lookups (Threads
- * insights/keyword search · YouTube insights · Instagram insights · recent-content
- * feedback — the insights trio is for the grow-* skills only; content_feedback covers
- * both video platforms and writes an HTML report) + 2 growth review + 2 checks
- * (sns_account_check · capability_status) + 7 blender previz + 4 storyboard. The six
- * mlx_* tools wrap MLX Core / mlx-serve on loopback; they are not a second MCP server. 72 of those
- * list without SNS tokens; explicit tool-disable settings can reduce that further
- * (README §MCP tools is the per-tool table).
+ * Tool surface definitions. README §MCP tools is the per-tool table. Tools of a platform without a
+ * credential file stay hidden, and tool profiles or disable settings can hide more.
  *
- * Publish tool descriptions embed the HITL contract — this server has no
- * review gate, so a call is an immediately public post, and the descriptions
- * say never to call without user approval.
+ * Publish tool descriptions embed the HITL contract: this server has no review gate, so most
+ * publish calls are public at once (YouTube and TikTok uploads start private), and the
+ * descriptions say never to call without user approval.
  *
- * Generation tools use provider-specific credentials. New music runs through
- * music_plan → music_execute with the saved models.music. The catalog identifies
- * the Lyria, ElevenLabs, sunoapi.org and local MLX adapters. Sound effects use
- * sfx_elevenlabs_generate. Descriptions carry the short-form pipeline context
- * (channel profile voice, pinned seeds). Keys are validated at call time.
+ * Generation tools use provider-specific credentials, validated at call time. New music goes
+ * through music_plan and music_execute to Google Lyria. Sound effects use sfx_elevenlabs_generate. Descriptions carry the short-form
+ * pipeline context (channel profile voice, pinned seeds).
  *
  * Video engines declare their voice support. Gemini Omni 1.2 and Cloud Veo
  * generate speech without a pinned voice. The source of truth for which to use when is
@@ -275,7 +272,7 @@ const SEEDANCE_DURATION_PROPERTY = {
 };
 const SEEDANCE_AUDIO_PROPERTY = {
     type: 'boolean',
-    description: 'Generate a soundtrack with the video (default: false — this pipeline adds narration separately with tts_*). The vendor default is true. A character who speaks in the clip goes through seedance_reference with the speaker\'s voice sample; video_plan refuses spoken cuts on the text and image lanes.',
+    description: 'Generate a soundtrack with the video (default: false). The vendor default is true. A character who speaks in the clip goes through seedance_reference with the speaker\'s voice sample; video_plan refuses spoken cuts on the text and image lanes.',
     default: false,
 };
 const SEEDANCE_WATERMARK_PROPERTY = {
@@ -727,7 +724,7 @@ const compositionInput = (() => {
 })();
 const depthInput = (() => {
     try {
-        return { type: 'object', additionalProperties: true, description: 'Choose the focal planes from viewer discovery order. Name one sharp subject or near-to-far planes.',
+        return { type: 'object', additionalProperties: true, description: 'Omit by default. Specify only when focus controls what the viewer discovers. Choose shallow for one plane, moderate for shared action, deep for near and far clues.',
             properties: storyboardContract().DEPTH_SCHEMA.properties };
     }
     catch {
@@ -963,11 +960,11 @@ Story: read with \`story_read\`, save with \`story_write\`, and plan pressure (\
 
 Storyboard: direct sequences, scenes and shots with \`storyboard_sequence\`, \`storyboard_scene\` and \`storyboard_shot\`. Use \`story_cliche\`, \`shot_characters\`, \`shot_dialogue\`, \`story_music\` and \`shot_icons\` for their named fields. Use \`shot_prompt\` for action, ending, sound and speaker bindings. Review and edit with \`storyboard_read\`, \`storyboard_apply\` and \`storyboard_check\`. Prompt: use \`prompt_read\` and \`prompt_write\` for generation text. Copy sceneNo and part from videoPrompts. Keep generation text in the Prompt tab. Glossary: look up visual styles and filming terms with \`glossary_read\` at any stage. Use \`shot_image\` for storyboard images, including Codex generation. When video is requested, use \`video_plan\` for the same call. Speech: \`speech_manage\` owns dialogue lines and audio bindings; \`tts_plan\` and \`tts_execute\` generate. Use \`tts_catalog\` for models and \`tts_status\` for receipts. Review: \`host_review\` prepares media evidence and records the host's own observations; it never scores.
 
-Images: \`image_catalog\` → \`image_plan\` → \`image_execute\`, then \`image_status\` after interruption. Keep saved models. Legacy calls need imageContext. Nano Banana starts in Flow via Ego Lite. At quota, quote API costs with flowLimit and wait for consent before apiApproval. Music: use the connected ACE Music service for all new musical material. music_plan prepares a host handoff. Attach the selected download and song ID to the storyboard. Keep the cue pending if ACE is unavailable. Sound effects: \`sfx_elevenlabs_generate\`. Free stock footage: \`stock_search\`. Research: serp_*, \`naver_search\`, datago_*, \`youtube_topic_scout\`.
+Images: \`image_catalog\` → \`image_plan\` → \`image_execute\`, then \`image_status\` after interruption. Keep saved models. Legacy calls need imageContext. Nano Banana starts in Flow via Ego Lite. At quota, quote API costs with flowLimit and wait for consent before apiApproval. Music: verify the latest Google Lyria model, then use music_plan and music_execute. Attach the WAV and interaction ID to the storyboard. Leave unavailable cues pending. Sound effects: \`sfx_elevenlabs_generate\`. Free stock footage: \`stock_search\`. Research: serp_*, \`naver_search\`, datago_*, \`youtube_topic_scout\`.
 
 TikTok: use \`tiktok_auth\` for OAuth, \`tiktok_upload\` for inbox drafts or \`tiktok_publish\` for approved Direct Post; each upload requires post-specific consent. Start private (SELF_ONLY), edit and verify the saved cover in ego lite, then make the same post public in the browser. If cover editing is blocked, keep it private. Direct Post completion is not public verification; never call tiktok_publish again to change visibility. Track the durable requestId with \`tiktok_status\`; never resubmit an uncertain request.
 
-SNS: run \`sns_account_check\` first; publish tools appear only for platforms with a credential file. \`threads_publish\`, \`instagram_publish\`, \`facebook_publish\`, \`youtube_publish\` and \`sns_comment_reply\` are public the moment they run — call them only with the user's approval for that post or inside a growth-plan.md standing authorization.
+SNS: run \`sns_account_check\` first; publish tools appear only for platforms with a credential file. \`threads_publish\`, \`instagram_publish\`, \`facebook_publish\`, \`facebook_comment\` and \`sns_comment_reply\` are public the moment they run. \`youtube_publish\` uploads private and \`youtube_update\` makes it public. Call them only with the user's approval for that post or under a growth-plan.md authorization.
 
 Spending: generation tools bill the provider and write the episode ledger. Saved defaults and budget caps are not approval to spend; stay inside the authorization the user gave.
 
@@ -976,6 +973,20 @@ const motionRegion = { type: 'object', additionalProperties: false, required: ['
         x: { type: 'number', minimum: 0, maximum: 1 }, y: { type: 'number', minimum: 0, maximum: 1 },
         width: { type: 'number', minimum: .04, maximum: 1 }, height: { type: 'number', minimum: .04, maximum: 1 },
     } };
+// Publish the same per-action row schemas that run before any batch side effects.
+function batchVariant(schema) {
+    const { $schema, ...fields } = zodToJsonSchema(schema, { $refStrategy: 'none', postProcess(node) {
+            // Clients use 2020-12. Keep the individual landmark coordinate bounds on tuples.
+            if (node && 'items' in node && Array.isArray(node.items)) {
+                const { items, ...array } = node;
+                return { ...array, prefixItems: items };
+            }
+            return node;
+        } });
+    return fields;
+}
+const batchItems = { type: 'array', minItems: 1, maxItems: 100, items: { type: 'object' },
+    description: 'One item per distinct target. See the action-specific fields in oneOf.' };
 export const TOOLS = [
     {
         name: 'tts_local_voxcpm2', title: 'Local VoxCPM2 speech', annotations: HINT.generate,
@@ -1201,17 +1212,19 @@ Do NOT use for voices, images or episode cast handoffs (character-sheet.js compi
     {
         name: 'character_panel', title: "Make a character sheet panel from the identity",
         annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
-        description: `Make one panel of a shared character's sheet — the face close-up, the headless front or the headless back — from its identity.md, with no hand-written prompt.
+        description: `Make one panel of a shared character's sheet — the face close-up or the headless front, side or back — from its identity.md, with no hand-written prompt.
 
-Use for a new character's panels or a requested redo. The face uses physical.appearance. The body views use the sheet's height, weight, build and proportions. Use a fitted T-shirt and short shorts for those views when practical. Pass wardrobe:"character" for a design with integral clothing or a user-requested costume. physical.outfit supplies the usual scene wardrobe. The project style and studio framing are added (1:1 face, 2:3 body at 85 % height). The front uses the face panel as its reference. The back turns the front panel around 180 degrees and matches its clothing. Pass references to edit from other pictures. Nano Banana returns a Google Flow handoff with a plan ID. Check the selected model and download tier in Ego Lite. Only use a paid API after quoting and obtaining explicit approval. Other server selections run image_plan → image_execute with the saved image model and spending authorization, saves <id>-<view>-vN.png next to identity.md, records the slot in panels.json and refreshes the sheets. The GenAI gateway reports a prompt above its 800-character cap before submission.
+Use for a new character's panels or a requested redo. The face uses physical.appearance. The body views use the sheet's height, weight, build and proportions. Use a fitted T-shirt and short shorts for those views when practical. Pass wardrobe:"character" for a design with integral clothing or a user-requested costume. physical.outfit supplies the usual scene wardrobe. The project style and studio framing are added (1:1 face, 2:3 body at 85 % height). The front uses the face panel as its reference. The side turns the front panel 90 degrees, the back turns it 180 degrees, and both match its clothing. Video calls send face, front, side and back as one sheet per character. Pass references to edit from other pictures. Nano Banana returns a Google Flow handoff with a plan ID. Check the selected model and download tier in Ego Lite. Only use a paid API after quoting and obtaining explicit approval. Other server selections run image_plan → image_execute with the saved image model and spending authorization, saves <id>-<view>-vN.png next to identity.md, records the slot in panels.json and refreshes the sheets. The GenAI gateway reports a prompt above its 800-character cap before submission.
 Returns the file, ordered inputs, prompt and warnings, including head_count_missing when physical.proportions holds no head count such as "7.5 heads tall". A host selection returns the generation and registration instructions.
 Do NOT use it for scene images (shot_image) or text-bearing art. Refused (character_panel_missing) when a default reference panel does not exist yet, and (image_references_unsupported) when the saved model cannot take that many pictures — ask the user before changing models. A story-first board picks the new files up on its next story or shot write, which syncs SB_DOC.characters panels from the character's panels.json; an older board updates its SB_DOC.characters panels by hand.`,
         inputSchema: { type: 'object', additionalProperties: false, required: ['identityPath', 'view'], properties: {
+                action: { type: 'string', enum: ['generate', 'plan', 'select'] }, openai: zodToJsonSchema(openaiFrameOptions, { $refStrategy: 'none' }),
+                planId: { type: 'string' }, index: { type: 'integer', minimum: 0, maximum: 9 },
                 identityPath: { type: 'string', description: 'Absolute <channel>/assets/characters/<id>/identity.md' },
-                view: { type: 'string', enum: ['face', 'front', 'back'], description: 'face: 1:1 head close-up · front / back: 2:3 headless body' },
+                view: { type: 'string', enum: ['face', 'front', 'side', 'back'], description: 'face: 1:1 head close-up · front / side / back: 2:3 headless body' },
                 imageSize: imageTier, size: imagePixels,
-                wardrobe: { type: 'string', enum: ['fitting', 'character'], description: 'Body views. fitting uses a fitted T-shirt and short shorts where practical. character uses the established design. A rear edit of the registered front inherits its choice.' },
-                references: { type: 'array', maxItems: 4, items: { type: 'string' }, description: 'Pictures to edit from, in order (absolute or relative to the character folder); [] draws from text. Default: none for face, the face panel for front, the front panel for back' },
+                wardrobe: { type: 'string', enum: ['fitting', 'character'], description: 'Body views. fitting uses a fitted T-shirt and short shorts where practical. character uses the established design. A side or rear edit of the registered front inherits its choice.' },
+                references: { type: 'array', maxItems: 4, items: { type: 'string' }, description: 'Pictures to edit from, in order (absolute or relative to the character folder); [] draws from text. Default: none for face, the face panel for front, the front panel for side and back' },
                 negativePrompt: { type: 'string', minLength: 1, maxLength: 1000, description: 'Extra things to keep out, added to the default (front/back: head, face, hair, ears, tusks, helmet; every view: text, watermark, collage), e.g. beard. Sent only to models that take one (astra-genai-native).' },
                 reserveUsd: { type: 'number', minimum: 0, description: 'API reservation estimate, as in image_plan' },
             } }
@@ -1219,18 +1232,22 @@ Do NOT use it for scene images (shot_image) or text-bearing art. Refused (charac
     {
         name: 'character_proportion', title: 'Manage character proportion baselines and reviews',
         annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
-        description: `Register versioned face-and-body character proportion baselines, plan proportion-anchored outfit previews, measure visible body proportions in generated or external images, route uncertain poses to manual review, plan proportion-only corrections, and verify video-promotion readiness.
+        description: `Register character proportions and review visible bodies. Batch distinct images with {action:"review",channelDir,episodeDir,items:[{imagePath,characters}]} or action:"resolve_manual" with {imagePath,imageSha256,decision,reviewer,rationale} per item. Include every visible character together. Check results by index and retry only failed images after inspection.
 
-Use register_baseline to store approved versioned references (full_body with showsFaceAndBody:true plus optional upper_body, three_quarter_body, medium_close_up or outfit_preview views) in assets/characters/<id>/proportion-references.json. Use inspect_baseline to check freshness and identity drift or select the best reference for a framing and viewpoint. Use plan_outfit_preview to assemble an outfit preview request combining the approved proportion baseline, face panel, body panel, garment references and confirmed build. Use review to evaluate visible per-character metrics (full-body headHeightToBodyHeight, comparable-viewpoint headWidthToShoulderWidth, optional headHeightToTorsoHeight) from landmarks, direct measurements, or autoProbe on clean studio figures, recording confidence, deviations, head scale and correction factor in a SHA-256-bound receipt. Profile, rear, occluded, foreshortened, low-confidence or viewpoint-mismatched cases route to manual_review instead of issuing false pass/fail verdicts. Use resolve_manual to approve or reject a manual_review receipt for its exact image SHA-256. Use plan_correction to build an edit plan that preserves facial identity, hair, outfit and shot composition while rescaling only head/body proportions. Use check_gate to verify readiness before video_plan or flow_session. Local files only; no paid calls.`,
+Use register_baseline to store approved versioned references (full_body with showsFaceAndBody:true plus optional upper_body, three_quarter_body, medium_close_up or outfit_preview views) in assets/characters/<id>/proportion-references.json. Use inspect_baseline to check freshness and identity drift or select the best reference for a framing and viewpoint. Use plan_outfit_preview to assemble an outfit preview request combining the approved proportion baseline, face panel, body panel, garment references and confirmed build. Use review to evaluate visible per-character metrics (full-body headHeightToBodyHeight, comparable-viewpoint headWidthToShoulderWidth, optional headHeightToTorsoHeight) from landmarks, direct measurements, or autoProbe on clean studio figures, recording confidence, deviations, head scale and correction factor in a SHA-256-bound receipt. Profile, rear, occluded, foreshortened, low-confidence or viewpoint-mismatched cases route to manual_review instead of issuing false pass/fail verdicts. Use resolve_manual to approve or reject a manual_review receipt for its exact image SHA-256. Use plan_correction to build an edit plan that preserves facial identity, hair, outfit and shot composition while rescaling only head/body proportions. Use check_gate to verify readiness before video_plan or flow_session.
+
+Use approve_outfit_frame to take a clothing reference from the clip selected for a shot: the first call extracts the frame at atSeconds, and after you look at it the second call registers it with frameSha256 and approvedBy. shot_image then attaches it ahead of sheets for every covered shot in the same outfit. It stops counting when the selected clip, the frame or the recorded outfit changes. Use outfit_frames to list what to attach per person, by role, for a picture made directly in an editor. Use retire_outfit_frame to withdraw one. A review with episodeDir and target.shotId must compare each such character through outfitObservations. A visible difference fails, and hidden or differently posed parts go to manual_review. Never state body sizes. For google_flow and external_import list the pictures actually attached in attachments. Local files only; no paid calls.`,
         inputSchema: {
             type: 'object',
             additionalProperties: false,
             required: ['action'],
+            oneOf: [{ not: { required: ['items'] } }, ...proportionBatchSchema.options.map(batchVariant)],
             properties: {
+                items: batchItems,
                 action: {
                     type: 'string',
-                    enum: ['register_baseline', 'inspect_baseline', 'plan_outfit_preview', 'review', 'resolve_manual', 'plan_correction', 'check_gate'],
-                    description: 'Operation to perform: register_baseline, inspect_baseline, plan_outfit_preview, review, resolve_manual, plan_correction, or check_gate.',
+                    enum: ['register_baseline', 'inspect_baseline', 'plan_outfit_preview', 'review', 'resolve_manual', 'plan_correction', 'check_gate', 'approve_outfit_frame', 'outfit_frames', 'retire_outfit_frame'],
+                    description: 'Operation to perform: register_baseline, inspect_baseline, plan_outfit_preview, review, resolve_manual, plan_correction, check_gate, approve_outfit_frame, outfit_frames or retire_outfit_frame.',
                 },
                 identityPath: { type: 'string', description: 'Absolute <channel>/assets/characters/<id>/identity.md (register_baseline, inspect_baseline, plan_outfit_preview).' },
                 approvedBy: { type: 'string', minLength: 1, maxLength: 200, description: 'Who approved this proportion baseline (register_baseline).' },
@@ -1317,15 +1334,145 @@ Use register_baseline to store approved versioned references (full_body with sho
                             landmarks: { type: 'object', description: 'Optional normalized or pixel headBox, bodyBox, shoulderSpan and torsoBox.' },
                             measurements: { type: 'object', description: 'Optional direct visible ratio measurements.' },
                             autoProbe: { type: 'boolean', description: 'Measure a single-subject uniform-background studio image with ffmpeg.' },
+                            outfitObservations: { type: 'array', minItems: 1, maxItems: 11, description: 'One row for each aspect the approved outfit frame shows, plus layers. Look at both pictures.', items: { type: 'object', additionalProperties: false, required: ['aspect', 'state', 'observed'], properties: {
+                                        aspect: { type: 'string', enum: [...OUTFIT_ASPECTS], description: 'Part of the clothing or visible silhouette.' },
+                                        state: { type: 'string', enum: ['match', 'mismatch', 'not_visible'], description: 'Against the frame. An added garment is a layers mismatch. Without a frame, only a mismatch with the planned outfit can be recorded.' },
+                                        observed: { type: 'string', minLength: 3, maxLength: 300, description: 'What this picture shows, in English, without body sizes.' },
+                                    } } },
                         },
                     },
                 },
+                attachments: { type: 'array', maxItems: 20, description: 'Pictures read back from the request that made a google_flow or external_import image (review). Without the approved outfit frame in the list the review goes to manual_review.', items: { type: 'object', additionalProperties: false, required: ['file', 'role'], properties: {
+                            file: { type: 'string', description: 'Local file that was attached, absolute or relative to episodeDir.' },
+                            role: { type: 'string', enum: ['staging', 'identity', 'build', 'wardrobe', 'prop', 'place', 'style'], description: 'The one thing this picture was attached for.' },
+                            characterId: { type: 'string', description: 'Whose face, build or clothing it shows. Required for identity, build and wardrobe.' },
+                        } } },
+                shotId: { type: 'string', description: 'Shot whose selected clip supplies the frame (approve_outfit_frame), or the shot to draw (outfit_frames).' },
+                characterId: { type: 'string', description: 'Visible character whose clothing the frame shows (approve_outfit_frame).' },
+                atSeconds: { type: 'number', minimum: 0, description: 'Time of the frame inside the selected clip, e.g. 2.5 (approve_outfit_frame).' },
+                posture: { type: 'string', enum: ['standing_upright', 'seated', 'crouched', 'bent', 'reclining', 'dynamic', 'unknown'], description: 'Posture in the frame (approve_outfit_frame).' },
+                shows: { type: 'object', additionalProperties: false, description: 'What the frame clearly shows, in English words without sizes, e.g. {"neckline":"round collar","layers":"knitted top under an open cardigan"}. Leave out hidden parts (approve_outfit_frame).',
+                    properties: Object.fromEntries(OUTFIT_ASPECTS.map(aspect => [aspect, { type: 'string', description: 'Visible ' + aspect.replaceAll('_', ' ') + '.' }])) },
+                frameSha256: { type: 'string', pattern: '^[a-f0-9]{64}$', description: 'SHA-256 of the extracted frame you looked at. Omit it on the first call (approve_outfit_frame).' },
+                from: { type: 'string', description: 'First shot the frame covers. Default: shotId (approve_outfit_frame).' },
+                through: { type: 'string', description: 'Last shot the frame covers. Required when the board records no visual.worn outfit for this character (approve_outfit_frame).' },
+                frameId: { type: 'string', description: 'Frame to withdraw (retire_outfit_frame).' },
                 decision: { type: 'string', enum: ['approve', 'reject'], description: 'Manual review resolution decision (resolve_manual).' },
                 reviewer: { type: 'string', minLength: 1, maxLength: 200, description: 'Reviewer name or identifier (resolve_manual).' },
-                rationale: { type: 'string', minLength: 5, maxLength: 2000, description: 'Explicit reason supporting the manual review decision (resolve_manual).' },
-                characterIds: { type: 'array', minItems: 1, maxItems: 4, items: { type: 'string' }, description: 'Target character IDs for plan_correction or single-image check_gate.' },
+                rationale: { type: 'string', minLength: 5, maxLength: 2000, description: 'Reason for the manual review decision (resolve_manual) or for withdrawing a frame (retire_outfit_frame).' },
+                characterIds: { type: 'array', minItems: 1, items: { type: 'string' }, description: 'Target character IDs for plan_correction or single-image check_gate.' },
                 preserveDetails: { type: 'string', minLength: 1, maxLength: 1000, description: 'Extra details to preserve during proportion correction (plan_correction).' },
                 shotIds: { type: 'array', items: { type: 'string' }, description: 'Optional subset of shot IDs to check in check_gate.' },
+            },
+        },
+    },
+    {
+        name: 'commerce_parity', title: 'Check a commercial product against its listing photos',
+        annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+        description: 'Compare a commercial product in shot stills, takes and the finished master with the real listing photos. Use check to see what a confirmed storyboard/commerce.json still needs. Use prepare to crop the product and place it beside the listing photos, open every returned picture, then use review to record each invariant as match, mismatch or not_visible. A failed or missing review of a declared product read stops new video requests. A passing master review records verifiedMasterSha256. Episodes without a confirmed record are unaffected.',
+        inputSchema: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['action', 'episodeDir'],
+            properties: {
+                action: {
+                    type: 'string',
+                    enum: ['check', 'prepare', 'review'],
+                    description: 'check inspects current parity status; prepare extracts full-frame, crop and side-by-side comparison pictures; review records a SHA-256-bound invariant receipt.',
+                },
+                episodeDir: {
+                    type: 'string',
+                    minLength: 1,
+                    description: 'Absolute <channel>/episodes/<episode> directory containing storyboard/scenes.js and storyboard/commerce.json.',
+                },
+                propId: {
+                    type: 'string',
+                    pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$',
+                    description: 'Registered prop ID whose parity contract lives in assets/props/<propId>/product.json (prepare).',
+                },
+                target: {
+                    type: 'string',
+                    enum: ['still', 'take', 'master'],
+                    description: 'Media stage under inspection: still (board picture), take (shot/scene clip) or master (assembled episode video) (prepare).',
+                },
+                mediaPath: {
+                    type: 'string',
+                    minLength: 1,
+                    description: 'Path to the still, take or master video inside the channel or episode directory (prepare).',
+                },
+                views: {
+                    type: 'array',
+                    minItems: 1,
+                    maxItems: 24,
+                    description: 'Regions to extract (1 view without atSeconds for still; timed views for take; 3 distinct timestamps per declared read for master) (prepare).',
+                    items: {
+                        type: 'object',
+                        additionalProperties: false,
+                        required: ['box'],
+                        properties: {
+                            box: {
+                                type: 'array',
+                                minItems: 4,
+                                maxItems: 4,
+                                items: { type: 'number', minimum: 0, maximum: 1 },
+                                description: 'Normalized [x, y, width, height] rectangle inside [0, 1] enclosing the product.',
+                            },
+                            atSeconds: {
+                                type: 'number',
+                                minimum: 0,
+                                description: 'Timestamp in seconds for take or master extraction; omit for still.',
+                            },
+                            read: {
+                                type: 'object',
+                                additionalProperties: false,
+                                required: ['shotId', 'momentId'],
+                                description: 'Declared product read {shotId, momentId} covered by this master view.',
+                                properties: {
+                                    shotId: { type: 'string', minLength: 1, maxLength: 80, description: 'Shot ID from products[].reads.' },
+                                    momentId: { type: 'string', minLength: 1, maxLength: 120, description: 'Moment ID from products[].reads.' },
+                                },
+                            },
+                        },
+                    },
+                },
+                evidenceId: {
+                    type: 'string',
+                    pattern: '^[a-f0-9]{64}$',
+                    description: '64-character SHA-256 evidence packet ID returned by prepare (review).',
+                },
+                reviewer: {
+                    type: 'string',
+                    minLength: 1,
+                    maxLength: 200,
+                    description: 'Identifier of the reviewer recording the visual inspection (review).',
+                },
+                notShown: {
+                    type: 'boolean',
+                    enum: [true],
+                    description: 'Set true on a still review only when this secondary guide frame does not depict the product at all (review).',
+                },
+                observations: {
+                    type: 'array',
+                    maxItems: 24,
+                    description: 'One observation per invariant in parity.invariants; omit when notShown is true (review).',
+                    items: {
+                        type: 'object',
+                        additionalProperties: false,
+                        required: ['id', 'state', 'seen'],
+                        properties: {
+                            id: { type: 'string', pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$', description: 'Invariant ID from parity.invariants.' },
+                            state: { type: 'string', enum: ['match', 'mismatch', 'not_visible'], description: 'Visual match verdict (overridden deterministically when exactText is configured on the invariant).' },
+                            seen: { type: 'string', minLength: 3, maxLength: 500, description: 'Concrete visual description of what appears in crop-NN.png and frame-NN.png.' },
+                            read: { type: 'string', maxLength: 200, description: 'Verbatim lettering transcribed from crop-NN.png before opening compare-NN.png, for invariants with exactText.' },
+                        },
+                    },
+                },
+                supersede: {
+                    type: 'string',
+                    minLength: 10,
+                    maxLength: 500,
+                    description: 'Required explanation when replacing a prior fail receipt on the exact same media bytes and contract (review).',
+                },
             },
         },
     },
@@ -1370,21 +1517,43 @@ Use register_baseline to store approved versioned references (full_body with sho
     {
         name: 'location_manage', title: 'Build, bind and review a persistent 3D location',
         annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
-        description: `Create and update local 3D location sets, shot blocking and spatial previz. Build the storyboard set in Blender. Bind each directed shot and render its staging sheet before shot images.
+        description: `Build 3D locations and check staging in Blender. Bind a scene together with {action:"bind",board,expectedSha256,manifest,stateId,bindings:[{shotId:"s0001",cameraId:"wide"}]}. Rows replace shared values in full. Check per-shot errors. On success reuse boardSha256 and run one scene or board animatic with clips:"none".
 
-Use for recurring locations, floor plans, actor facing/gaze and shot continuity before storyboard images. build writes root/id/vN; bind stores manifest/stateId/cameraId plus optional blocking/endStateId/continuityGroup on board/shotId; render writes clean start/end, top/side images and spatial.json (world coordinates, actor distances, five camera visibility samples and gaze blockers on authored meshes); sheet renders the registered cameras plus eight compass angles and a plan view of one state into the set's angle sheet; previz uses the same set, camera and actors to write a silent H.264 clip, first/middle/last PNGs and a shot previz record (seconds required, fps defaults to 24). No paid calls.
-For the required storyboard animatic: sheet_asset with assetRoot + asset builds an immutable character rig or prop with a grip under its sheet; sheet_assets lists available IDs, versions and dimensions. bind with assetRoot + staging pins the 3D sources, camera keys, actor wrist targets and prop handovers. Use {at:0,fromShot:true} for the authored size and angle, then key the planned movement. animatic stages every shot of sceneNo (omit for the board) in board order and returns one contact sheet per scene or part (a row per shot: opening, middle and closing frame), the storyboard HTML, frame ranges, endpoint guides and contact findings. Render stills only by default, even for camera moves. Only when the user asks to watch a local preview, set clips to "moves" or "all". Never send a preview movie to video generation. A shot whose set, camera, blocking and staged subjects are unchanged keeps its rendered frames, so a reworded card is restaged without Blender. It uses local Blender and ffmpeg; it does not generate episode footage.
-match renders the set from the location sheet's front and back cameras (board + locationId, optional view) and scores the sheet's panels against those guides, with overlays; paint a missing or misaligned panel from its guide.
-Returns: build {manifest,sha256,renderer}; match {views:{front,back:{guide,panel,score,overlay,status}},next}; render {fingerprint,frames}; previz {clip,blend,firstFrame,sha256,fps,seconds,locationBinding}; references absolute image paths/roles/hashes plus spatial report and spatialPaths for LLM inspection; check ordered findings with level/where/what. ready requires fresh files; actual reviews remain optional. Coordinates: metres, Z up, actors face -Y at zero rotation.
+Before shots, list sites with root set to the channel assets/locations. Inspect legacy Blender rows separately. For a legacy shot use sites with board and shotId to compare the bound study and shared candidates. Bind the shared set when it fits. Only to retain a competing study use select_study with board, shotId, selected manifestSha256, basis and the author's reason. Ask the owner if unclear. Reuse one site across episodes, scenes and rooms. To build, supply a packed sourceBlend and a schemaVersion 2 site spec per skills/storyboard/references/whole-location-sets.md. Inspect the survey, then review_site with manifest, manifestSha256, reviewer, verdict and observations per camera and plan. Bind and match with zoneId. upgrade_site takes board, manifest, manifestSha256 and optional patch by shot ID to advance every pin for that site atomically. Never register a table, room or angle as its own place.
+
+build writes root/id/vN. Single bind takes shotId. render writes clean frames and spatial.json. sheet renders a plan and angle sheet. previz writes a silent clip and stills. No paid calls.
+For one shot-video staging sheet use action animatic with shotId and omit seconds (cannot approve a whole scene/board). For staging: sheet_asset with assetRoot + asset (autoVersion:true reuses a matching recipe or allocates the next version atomically) builds an immutable character rig or prop; sheet_assets lists versions and bounds. bind with assetRoot + staging pins 3D sources, camera keys, actor boneKeys/wrist targets and prop handovers. Use {at:0,fromShot:true} for authored size/angle, then key moves. animatic stages sceneNo (omit for board) and returns contact sheets, storyboard HTML, frame ranges, endpoint guides and contact summaries. Default clips:"none" renders staging stills only (required before shot images). Optional previz movies (clips:"all"/"moves") run only on user request; on v2 shot-video boards separate sessions can render shots concurrently (shotId, clips:"all", skipHtml:true) without replacing verified stills, then join/caption once reusing cached clips. Translate review-localization.json first for captions. Never send a preview movie to video generation. Unchanged shots reuse frames.
+look renders a set (manifest: location.json, optional stateId) or sheet asset (asset.json) in its own colours, materials and lights to compare with real photographs. It changes no revision and is never a generation reference. reviewLight:true: the source has no light.
+match renders the set from the location sheet's front and back cameras (board + locationId, optional view) and scores panels against those guides, with overlays; paint a missing or misaligned panel from its guide.
+Returns: build {manifest,sha256,renderer}; match {views:{front,back:{guide,panel,score,overlay,status}},next}; render {fingerprint,frames}; previz {clip,blend,firstFrame,sha256,fps,seconds,locationBinding}; references absolute image paths/roles/hashes plus spatial report and spatialPaths; check ordered findings with level/where/what. Whole sites require a current survey review before staging. Metres, Z up, actors face -Y at zero rotation.
 Do NOT use for independent body posing or to read an arbitrary .blend — use blender_pose_key or blender_scene_read. Read an existing location with action read; see skills/storyboard/references/location-assets.md for camera proposals and generation receipts.`,
-        inputSchema: { type: 'object', required: ['action'], additionalProperties: false, properties: {
-                action: { type: 'string', description: 'Operation; build/sheet/render/previz/match write local assets, bind/camera/approve/receipt update the board, read/references/check are read-only', enum: ['build', 'read', 'sheet', 'bind', 'render', 'previz', 'approve', 'references', 'camera', 'check', 'receipt', 'review', 'match', 'sheet_asset', 'sheet_assets', 'animatic'] },
+        inputSchema: { type: 'object', required: ['action'], additionalProperties: false, oneOf: [
+                { not: { anyOf: [{ required: ['bindings'] }, { required: ['expectedSha256'] }] } },
+                { required: ['board', 'expectedSha256', 'bindings'], additionalProperties: false, properties: {
+                        action: { const: 'bind' }, board: { minLength: 1 }, expectedSha256: {}, bindings: {},
+                        ...Object.fromEntries(Object.keys(locationSchema.innerType().shape.bindings.unwrap().element.shape)
+                            .filter(key => key !== 'shotId').map(key => [key, {}])),
+                    } },
+            ], properties: {
+                expectedSha256: batchVariant(locationSchema.innerType().shape.expectedSha256.unwrap()),
+                bindings: batchVariant(locationSchema.innerType().shape.bindings.unwrap()),
+                action: { type: 'string', description: 'Operation. build/sheet/render/previz/match write local assets, bind/select_study/camera/approve/receipt update the board, sites/read/references/check are read-only', enum: ['sites', 'select_study', 'review_site', 'upgrade_site', 'build', 'read', 'sheet', 'look', 'bind', 'render', 'previz', 'approve', 'references', 'camera', 'check', 'receipt', 'review', 'match', 'sheet_asset', 'sheet_assets', 'animatic'] },
+                sourceBlend: { type: 'string', description: 'Packed Blender master of the whole physical site' },
+                zoneId: { type: 'string', description: 'Zone within the shared site, used by bind and match' },
+                route: { type: 'array', items: { type: 'string' }, description: 'Ordered zones for an unbroken move, starting at zoneId' },
+                manifestSha256: { type: 'string', description: 'Exact manifest inspected for review_site or selected for select_study' },
+                basis: { type: 'string', description: 'Current comparison hash returned by sites for this board and shotId' },
+                reason: { type: 'string', minLength: 1, description: 'Author’s reason for keeping the selected study after inspecting the alternatives' },
+                observations: { type: 'object', additionalProperties: { type: 'string' }, description: 'Observed site condition by zone-front, zone-back and plan' },
                 assetRoot: { type: 'string', description: 'Channel assets directory containing characters/ and props/, e.g. /channel/assets. Required for sheet operations and binding sheet actors or props.' },
                 asset: zodToJsonSchema(sheetAssetSchema, { $refStrategy: 'none' }),
+                autoVersion: { type: 'boolean', description: 'sheet_asset: reuse an existing version with the same recipe or allocate the next free version atomically.' },
                 staging: zodToJsonSchema(stagingSchema, { $refStrategy: 'none' }),
                 sceneNo: { type: 'integer', minimum: 1, description: 'animatic: select a whole scene, e.g. 2. Omit to assemble the whole board. seconds may supply a preview total for one untimed scene.' },
-                clips: { type: 'string', enum: ['none', 'moves', 'all'], description: 'Default none renders staging stills only. Only on user request for local playback, moves renders moving shots and all renders every shot and the reel.' },
-                renderer: { type: 'string', enum: ['blender', 'threejs'], description: 'build: threejs writes the set without Blender (preview.glb only; render and previz then need a Blender build); omitted uses Blender when installed' },
+                clips: { type: 'string', enum: ['none', 'moves', 'all'], description: 'Default none renders staging stills and contact sheets only (required before shot images). Optional previz movies run only on user request: all renders every shot, joins the reel and writes a subtitled copy; moves renders moving shots only. On shot-video v2 boards, per-shot shotId + clips:"all" runs merge safely across concurrent sessions.' },
+                skipHtml: { type: 'boolean', description: 'animatic: skip storyboard.html export (for concurrent per-shot previz workers before a single final HTML refresh or reel assembly).' },
+                subtitleLanguage: { type: 'string', description: 'animatic: language of the subtitled copy, e.g. ko. Pass the language the owner writes in. Omit to use languages.review or the last one used on this board. Lines come from review-localization.json; captioned.untranslated lists what is missing.' },
+                renderer: { type: 'string', enum: ['blender', 'threejs'], description: 'New sites require Blender. The threejs renderer is for legacy planning assets only.' },
                 locationId: { type: 'string', description: 'match: the SB_DOC.locations id whose sheet names the set manifest, e.g. staff-room' },
                 view: { type: 'string', enum: ['front', 'back'], description: 'match: one sheet view; omitted matches both' },
                 verdict: { type: 'string', enum: ['pass', 'warning', 'fail'], description: 'Observed generation result verdict; review never certifies unseen images' },
@@ -1402,6 +1571,7 @@ Do NOT use for independent body posing or to read an arbitrary .blend — use bl
                 blocking: { type: 'object', additionalProperties: false, required: ['actors'], description: 'Shared world-space actor states; keep off-camera actors in the set. End omitted holds the complete start pose.', properties: {
                         axis: { type: 'array', minItems: 2, maxItems: 2, items: { type: 'string' }, description: 'Ordered action-axis endpoints, e.g. [A,B]; actor or set-object IDs' },
                         actors: { type: 'array', maxItems: 32, description: 'Persistent actor IDs matching cast IDs, e.g. A; body proxies and head gaze, without limb acting', items: { type: 'object', additionalProperties: false, required: ['id', 'height', 'color', 'start'], properties: {
+                                    travel: { type: 'boolean', description: 'Set true for movement across the set. Stage a distinct end or intermediate via position.' },
                                     id: { type: 'string', description: 'Stable cast ID distinct from set object IDs, e.g. A' }, height: { type: 'number', minimum: 0.1, maximum: 10, description: 'Height in metres, e.g. 1.7' }, color: { type: 'string', pattern: '^#[a-fA-F0-9]{6}$', description: 'Proxy colour, e.g. #d0342c; appearance comes from cast sheets' },
                                     start: { type: 'object', additionalProperties: false, required: ['position', 'rotationZDeg'], description: 'Opening world pose, e.g. position [0,0,0], rotationZDeg 90, gazeTarget B', properties: {
                                             position: { type: 'array', minItems: 3, maxItems: 3, items: { type: 'number' }, description: 'Floor point XYZ in metres, e.g. [0,0,0]' }, rotationZDeg: { type: 'number', description: 'Body yaw in degrees; 0 faces -Y, 90 faces +X' }, gazeTarget: { type: 'string', description: 'Actor or set-object ID, e.g. B; omitted follows body facing' }, holds: { type: 'array', items: { type: 'string' }, description: 'Held set-object IDs, e.g. [toolbox]; author their physical positions in location states' }
@@ -1419,126 +1589,31 @@ Do NOT use for independent body posing or to read an arbitrary .blend — use bl
     ...RESEARCH_TOOLS,
     // ── Image generation (OpenAI GPT Image) ──
     {
-        name: 'gpt_image_text2img',
-        title: 'Image generation (text → image)',
-        annotations: HINT.generate,
-        description: 'Generate one image with the selected OpenAI GPT Image API model. Use for a new image; use gpt_image_img2img for references or masks. OPENAI_API_KEY required; billed text/image input and output. Saved image selection takes precedence over default recommendations. GPT Image 2 transparency is preview; retired models fail without substitution. Returns base64 image, saved path when requested, and provider usage receipt. For configured production use image_plan/image_execute or imageContext.',
-        inputSchema: {
-            type: 'object',
-            properties: {
-                prompt: {
-                    type: 'string',
-                    description: 'Image generation prompt (max 32,000 characters)',
-                    maxLength: 32000,
-                },
-                model: {
-                    type: 'string',
-                    description: 'OpenAI GPT Image model (default: "gpt-image-2")',
-                    enum: AVAILABLE_GPT_IMAGE_MODELS,
-                    default: 'gpt-image-2',
-                },
-                size: {
-                    type: 'string',
-                    description: 'Output size (default: "auto"). Presets: "1024x1024" / "1536x1024" / "1024x1536" / "auto". Custom "WIDTHxHEIGHT" is gpt-image-2 only (edges multiple of 16, aspect 1:3–3:1, max edge 3840px, total pixels 655,360–8,294,400).',
-                    default: 'auto',
-                },
-                quality: {
-                    type: 'string',
-                    description: 'Generation quality (default: "auto")',
-                    enum: ['low', 'medium', 'high', 'auto'],
-                    default: 'auto',
-                },
-                background: {
-                    type: 'string',
-                    description: 'Background mode (default: "opaque"). "transparent" requires PNG/WebP; GPT Image 2 support is preview.',
-                    enum: ['opaque', 'transparent', 'auto'],
-                    default: 'opaque',
-                },
-                outputFormat: {
-                    type: 'string',
-                    description: 'Output image format (default: "png")',
-                    enum: ['png', 'jpeg', 'webp'],
-                    default: 'png',
-                },
-                savePath: {
-                    type: 'string',
-                    description: 'Absolute file path to save the generated image; its extension matches outputFormat (.png, .jpg/.jpeg or .webp). An existing file is never replaced. Parent directories are created automatically.',
-                },
-            },
-            required: ['prompt'],
-        },
+        name: 'gpt_image_text2img', title: 'Generate images with OpenAI', annotations: HINT.generate,
+        description: 'Generate with an explicitly selected OpenAI model and a funded imageContext. Use image_plan for multiple outputs, SVG, GIF or asynchronous work. Use gpt_image_img2img for edits.',
+        inputSchema: zodToJsonSchema(text2ImageSchema, { $refStrategy: 'none' }),
     },
     {
-        name: 'gpt_image_img2img',
-        title: 'Image edit & compose (image → image)',
-        annotations: HINT.generate,
-        description: 'Edit or compose an image with up to 16 references and an optional PNG mask using OpenAI GPT Image. Use gpt_image_text2img for text-only generation. OPENAI_API_KEY required; billed input and output. inputFidelity: low/high for 1 and 1.5, low only for mini, omit for 2. Transparent output requires PNG/WebP. Returns image and provider usage. Saved selection is binding; use imageContext for configured production.',
-        inputSchema: {
-            type: 'object',
-            properties: {
-                prompt: {
-                    type: 'string',
-                    description: 'Edit / composition prompt (max 32,000 characters)',
-                    maxLength: 32000,
-                },
-                sourceImagesBase64: {
-                    type: 'array',
-                    description: 'Base64-encoded reference images (1 to 16 entries)',
-                    items: { type: 'string' },
-                    minItems: 1,
-                    maxItems: 16,
-                },
-                sourceMimeType: {
-                    type: 'string',
-                    description: 'MIME type of each source image (default: "image/png")',
-                    enum: ['image/png', 'image/jpeg', 'image/webp'],
-                    default: 'image/png',
-                },
-                maskBase64: {
-                    type: 'string',
-                    description: 'Optional base64-encoded PNG mask with alpha channel; transparent pixels are repainted. Must match the first source image dimensions.',
-                },
-                model: {
-                    type: 'string',
-                    description: 'OpenAI GPT Image model (default: "gpt-image-2")',
-                    enum: AVAILABLE_GPT_IMAGE_MODELS,
-                    default: 'gpt-image-2',
-                },
-                size: {
-                    type: 'string',
-                    description: 'Output size (default: "auto"). Presets: "1024x1024" / "1536x1024" / "1024x1536" / "auto". Custom "WIDTHxHEIGHT" is gpt-image-2 only (edges multiple of 16, aspect 1:3–3:1, max edge 3840px, total pixels 655,360–8,294,400).',
-                    default: 'auto',
-                },
-                quality: {
-                    type: 'string',
-                    description: 'Generation quality (default: "auto")',
-                    enum: ['low', 'medium', 'high', 'auto'],
-                    default: 'auto',
-                },
-                background: {
-                    type: 'string',
-                    description: 'Background mode (default: "opaque"). "transparent" requires PNG/WebP; GPT Image 2 support is preview.',
-                    enum: ['opaque', 'transparent', 'auto'],
-                    default: 'opaque',
-                },
-                outputFormat: {
-                    type: 'string',
-                    description: 'Output image format (default: "png")',
-                    enum: ['png', 'jpeg', 'webp'],
-                    default: 'png',
-                },
-                inputFidelity: {
-                    type: 'string',
-                    description: 'How strongly to preserve fine details (faces, logos, layout) of the input images. Use low/high for gpt-image-1 or 1.5, low only for mini. Omit for gpt-image-2 and its snapshot (always high fidelity).',
-                    enum: ['high', 'low'],
-                },
-                savePath: {
-                    type: 'string',
-                    description: 'Absolute file path to save the edited image; its extension matches outputFormat (.png, .jpg/.jpeg or .webp). An existing file is never replaced.',
-                },
-            },
-            required: ['prompt', 'sourceImagesBase64'],
-        },
+        name: 'gpt_image_img2img', title: 'Edit images with OpenAI', annotations: HINT.generate,
+        description: 'Edit up to 16 ordered references with a funded imageContext. Put the target first for a PNG mask or markup. See image_catalog for model support. Use image_plan to continue a saved result.',
+        inputSchema: zodToJsonSchema(img2ImgSchema, { $refStrategy: 'none' }),
+    },
+    {
+        name: 'image_access', title: 'Check OpenAI image model visibility', annotations: { readOnlyHint: true, openWorldHint: true },
+        description: 'Check model visibility with the configured OpenAI project. This diagnostic sends no image and cannot verify specific options.',
+        inputSchema: zodToJsonSchema(accessQuery, { $refStrategy: 'none' }),
+    },
+    {
+        name: 'image_files', title: 'Manage scoped OpenAI image references',
+        annotations: { readOnlyHint: false, openWorldHint: true, destructiveHint: true, idempotentHint: false },
+        description: 'Register a verified existing vision file or upload a local source. Read local metadata by fileId. ⚠️ HITL approval is required for upload, registration and deletion. Only owned files may be deleted.',
+        inputSchema: zodToJsonSchema(fileQuery, { $refStrategy: 'none' }),
+    },
+    {
+        name: 'image_batch', title: 'Manage an OpenAI image batch',
+        annotations: { readOnlyHint: false, openWorldHint: true, destructiveHint: true, idempotentHint: false },
+        description: 'Plan independent image_plan IDs, then submit one funded batch by batchKey. Read locally or refresh results without resubmitting. ⚠️ HITL approval is required to cancel work or abandon an orphaned upload.',
+        inputSchema: zodToJsonSchema(batchQuery, { $refStrategy: 'none' }),
     },
     {
         name: 'image_local_generate',
@@ -2975,8 +3050,8 @@ Returns: a text block with the mp4 path, still paths (and any requested still ou
                         texts: { description: 'Complete scene texts in playback order.', type: 'array', minItems: 1, maxItems: 80, items: { type: 'string', minLength: 1, maxLength: 4000 } },
                         index: { description: 'Index of this scene in texts, starting at zero.', type: 'integer', minimum: 0 }, seed: { description: 'One seed fixed across the episode and all retakes.', type: 'integer', minimum: 0, maximum: 4294967295 },
                     }, required: ['texts', 'index', 'seed'] },
-                segments: { type: 'array', minItems: 1, maxItems: 80, items: { type: 'string', minLength: 1, maxLength: 1000 }, description: 'Legacy field; the single-take path inserts no pauses. The scene\'s narration[].tts sentences in order (joined they read as expectedText). Every single-voice take gets a fixed pause at each segment boundary — the boundary the builder\'s reveals and subtitle cues use. Without it, pauses go after sentence-final punctuation.' },
-                sentencePause: { type: 'number', minimum: 0.25, maximum: 1.5, default: 0.5, description: 'Legacy field; the single-take path inserts no pauses. Silence between sentences in the take\'s own timeline, seconds. The builder detects pauses from 0.16s and fits a 0.35s reveal fade inside one.' },
+                segments: { type: 'array', minItems: 1, maxItems: 80, items: { type: 'string', minLength: 1, maxLength: 1000 }, description: 'Legacy field; no pauses are inserted. The scene\'s narration[].tts sentences in order. Joined, they must read as expectedText.' },
+                sentencePause: { type: 'number', minimum: 0.25, maximum: 1.5, default: 0.5, description: 'Legacy field; accepted and ignored. No pauses are inserted.' },
                 playbackSpeed: { type: 'number', minimum: 0.5, maximum: 3, default: 1, description: 'Legacy field; the single-take path does not apply it. ElevenLabs requires 1 — eleven_v4 has no speed control, so pace goes in [audio tags]. Another engine needs an explicit user request in outputPath/speed-authorization.json for any non-1 factor.' },
                 transcriptCheck: { type: 'object', additionalProperties: false, required: ['requestedBy', 'reason'], description: 'Present only when the user asked for a blind-transcription (STT) check; it is recorded for the host review. No transcription or listening runs automatically. Carries who asked and their actual words — there is no environment default.', properties: {
                         requestedBy: { type: 'string', minLength: 1, maxLength: 200, description: 'Who asked for the dictation check, e.g. "user".' }, reason: { type: 'string', minLength: 10, maxLength: 1000, description: 'The actual request that turned it on, quoted or referenced.' },
@@ -3329,7 +3404,7 @@ Returns: a text block with the saved .mp3 file path (44.1kHz stereo, exactly 30 
             properties: {
                 prompt: {
                     type: 'string',
-                    description: 'Natural-language description including genre, instruments, BPM, key, mood (e.g., "Calm lo-fi hip hop, 80 BPM, C major, soft piano and vinyl crackle, instrumental only")',
+                    description: 'Natural-language description including genre, instruments, BPM, key, mood (e.g., "Dry upright-bass jazz trio, 108 BPM, D minor, brushed snare and electric organ, wry and brisk, instrumental")',
                 },
                 outputPath: {
                     type: 'string',
@@ -3581,14 +3656,18 @@ Returns: a text block with the saved .wav path, model, duration, and generation 
         name: 'production_workflow',
         title: 'Record production stage progress',
         annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
-        description: 'Record an episode\'s progress through the stages characters, text_storyboard, blender_composition, music_spotting, context_review, props, backgrounds, camera_review, image_storyboard, image_review, video and video_review. Production stages may complete independently. complete stores the hashes of the registered files. begin registers a stage\'s files; complete records them; rewind drops a stage\'s record. The story-v2 text_storyboard stage needs each shot’s story and characters. The director handoff requires current Blender staging sheets covering all shots (blender_previz_required). Supply decisionRead.cutReview at the narrative storyboard handoff. Only untracked narrative cycle boards use review_cuts with expectedRevision and legacyCutRead. Use authoringStage with complete or rewind for the ordered story → storyboard → prompts handoff. Read authoringStatus.nextRole, nextTask and validatedRevisions before handing work to the next agent. Supply decisionRead.knowledge from the independent read for all knowledge checks on this stage. Complete each new authoring revision with its independent decisionRead (revision, readerId, retelling, one performed beatQuotes excerpt per synopsis turn, cost excerpt and unresolved findings). Translated shot actions also require independent adaptations comparisons against their sourceAction and shot passage from storyboard_read.scenarioContinuity.beatCoverage. A structured story with different spoken words, speakers or delivery on the board reports scenario_speech_changed. Local files only.',
+        description: 'Record an episode\'s progress through the stages characters, text_storyboard, blender_composition, music_spotting, context_review, props, backgrounds, camera_review, image_storyboard, image_review, video and video_review. Production stages may complete independently. complete stores the hashes of the registered files. begin registers a stage\'s files; complete records them; rewind drops a stage\'s record. The story-v2 text_storyboard stage needs each shot’s story and characters. The director handoff requires current Blender staging sheets covering all shots (blender_previz_required). Before touching an approved board call status with shotIds, authoringStage storyboard or both. readiness lists every blocker, review, advice and open question with its next step and records nothing. After a blind read use status with authoringStage for transitionPacket. Use record_concerns for missing context outside the planned choices. Submit decisionRead.transitions on new fiction handoffs and decisionRead.cutReview on narrative boards. needs_revision records objections without completing the stage. A refused complete changes nothing and lists every disagreement. Submit a saved decisionRead from its file with node <plugin>/server/dist/bundle.js --workflow request.json. For one revised shot in a previously approved sequence on a structured sequence or cycle board, use review_shot with expectedRevision (current boardRevision) and shotRead from an independent reader. For older cycle approvals without a snapshot include shotRead.previousBoard, an episode-relative JS backup with the approved shot. This does not complete any episode stage. Only untracked narrative cycle boards use review_cuts with expectedRevision and legacyCutRead. Use authoringStage with complete or rewind for the ordered story → storyboard → prompts handoff. Read authoringStatus.nextRole, nextTask and validatedRevisions before handing work to the next agent. Supply decisionRead.knowledge from the independent read for all knowledge checks on this stage. Complete each new authoring revision with its independent decisionRead (revision, readerId, retelling, one performed beatQuotes excerpt per synopsis turn, cost excerpt and unresolved findings). Translated shot actions also require independent adaptations comparisons against their sourceAction and shot passage from storyboard_read.scenarioContinuity.beatCoverage. A structured story with different spoken words, speakers or delivery on the board reports scenario_speech_changed. Local files only.',
         inputSchema: { type: 'object', additionalProperties: false, required: ['episode', 'action'], properties: {
                 episode: { type: 'string', description: 'Absolute episode directory.' },
-                action: { type: 'string', description: 'Inspect, register, finish or invalidate a stage.', enum: ['status', 'begin', 'complete', 'rewind', 'review_cuts'] },
+                action: { type: 'string', description: 'Inspect, register, finish or invalidate a stage.', enum: ['status', 'begin', 'complete', 'rewind', 'review_cuts', 'review_shot', 'record_concerns'] },
+                compact: { type: 'boolean', description: 'For status, complete or rewind. Return saved reads as readerId and revision with stateFile, the path that holds their full text. Tasks, holds, concerns, findings and a requested transitionPacket stay whole.' },
+                concernRead: zodToJsonSchema(concernReadSchema, { $refStrategy: 'none' }),
+                shotRead: zodToJsonSchema(shotReadSchema, { $refStrategy: 'none' }),
                 legacyCutRead: zodToJsonSchema(legacyCutReadSchema, { $refStrategy: 'none' }),
-                expectedRevision: { type: 'string', pattern: '^[a-f0-9]{64}$', description: 'Required for authoringStage completion. Pass the storyRevision or boardRevision read with the draft being handed off.' },
+                expectedRevision: { type: 'string', pattern: '^[a-f0-9]{64}$', description: 'Required for record_concerns and authoringStage completion. Pass the storyRevision or boardRevision read with the draft being handed off.' },
                 decisionRead: zodToJsonSchema(decisionReadSchema, { $refStrategy: 'none' }),
-                authoringStage: { type: 'string', enum: ['story', 'storyboard'], description: 'Complete a reviewed authoring draft or rewind it and its dependent handoff. Omit stage. Story needs a synopsis.md draft and a detailed scenario.md; storyboard requires directed shots.' },
+                shotIds: { type: 'array', items: { type: 'string', minLength: 1 }, minItems: 1, maxItems: 100, uniqueItems: true, description: 'With status only. Report readiness of these stable shot IDs, e.g. ["s0008","s0010"]. Add authoringStage storyboard to include the full handoff.' },
+                authoringStage: { type: 'string', enum: ['story', 'storyboard'], description: 'Complete a reviewed authoring draft or rewind it and its dependent handoff. With status, storyboard adds readiness for the full handoff. Omit stage. Story needs a synopsis.md draft and a detailed scenario.md; storyboard requires directed shots.' },
                 stage: { type: 'string', description: 'Production stage for begin, complete and rewind. Omit when using authoringStage.', enum: ['characters', 'text_storyboard', 'blender_composition', 'music_spotting', 'context_review', 'props', 'backgrounds', 'camera_review', 'image_storyboard', 'image_review', 'video', 'video_review'] },
                 entries: { type: 'array', description: 'The stage\'s files, registered on begin.', items: { type: 'object', additionalProperties: false, required: ['id', 'text'], properties: {
                             id: { type: 'string', description: 'Use this exact assetId in image_plan.' },
@@ -3655,7 +3734,7 @@ Returns JSON: status, missing fields, canonical paths, config and revision; epis
                                 renderRatioVersion: { type: 'integer', enum: [1], description: 'Ratio contract version, always 1 for new settings.' },
                                 format: { type: 'string', enum: ['shorts-9x16', 'youtube-long-16x9'], description: 'Output format, e.g. shorts-9x16.' },
                                 musicDirection: { type: 'array', maxItems: 20, items: { type: 'string', minLength: 1, maxLength: 300 }, description: 'Saved music direction for the channel. Preserve these notes when updating production settings.' },
-                                h3BackgroundMusic: { type: 'boolean', description: 'Historical H3 score preference. New H3 takes preserve dialogue and location sound and use ACE for separate score.' },
+                                h3BackgroundMusic: { type: 'boolean', description: 'Historical H3 score preference. New H3 takes preserve dialogue and location sound and use Google Lyria for separate score.' },
                                 hookFactors: hookFactorsProperty,
                                 previzRenderer: { type: 'string', enum: ['blender', 'threejs'], description: 'Optional saved previz choice; e.g. blender. Ask only when needed and missing.' },
                                 episodeBudgetUsd: { type: 'number', minimum: 0, description: 'Optional per-episode USD ceiling, e.g. 5. Does not replace an actual quote and spending authorization.' },
@@ -3700,7 +3779,7 @@ Returns: a capability menu — video_generation, image_generation, tts, music_ge
         description: `List suggested genres, moods, and instruments for music generation.
 
 Use when the user asks what music styles are available (장르 목록) or wants inspiration. The lists are SUGGESTIONS, not a closed set — all music tools accept free-text descriptions beyond these. Read-only; makes no API call.
-Prepare new cues with music_plan and submit the brief to connected ACE Music.
+Use music_plan and music_execute with Google Lyria for new cues.
 
 Returns: categorized text lists — 32 genres, 25 moods, 22 instruments (non-exhaustive).`,
         inputSchema: {
@@ -3734,7 +3813,7 @@ Returns: categorized text lists — 32 genres, 25 moods, 22 instruments (non-exh
                 },
                 style: {
                     type: 'string',
-                    description: 'Music style, usable in either mode, at most 1000 characters. Example: "calm lo-fi, soft piano, space for voiceover"',
+                    description: 'Music style, usable in either mode, at most 1000 characters. Example: "1990s Korean acoustic folk guitar, 94 BPM, dry fingerpicked rhythm, crisp acoustic focus"',
                     maxLength: 1000,
                 },
                 title: {
@@ -3809,7 +3888,7 @@ Returns: saved file path(s). Pass filename ending in .wav to transcode for .work
             properties: {
                 prompt: {
                     type: 'string',
-                    description: 'Sound description, max 500 chars (e.g. "soft lo-fi bed, muted keys, leaves space for a spoken voiceover, no melody in the vocal range")',
+                    description: 'Sound description, max 500 chars (e.g. "tight 1980s analog synth pulse, 118 BPM, dry drum machine, restrained midrange under speech")',
                 },
                 soundLoop: {
                     type: 'boolean',
@@ -4073,7 +4152,7 @@ Returns: integer credit balance.`,
         title: '⚠️ YouTube upload (starts private)',
         annotations: HINT.publish,
         outputSchema: YOUTUBE_PUBLISH_OUTPUT,
-        description: `⚠️ Direct YouTube publishing — uploads a **local video file as a private video** with the local OAuth refresh token (the target channel is the token-owning account). privacyStatus defaults to private and a request for public is rejected: upload private (or unlisted), check the watch page, then flip it public with youtube_update. There is no separate review gate, so call only right after the user has checked and approved the final copy and video (HITL — never call without the user's approval or an approved standing growth plan). Portrait 9:16 videos of 3 minutes or less are auto-classified as Shorts (no separate flag). The only platform that needs no public URL hosting (direct file upload — subtitle files included). **Every video stays subtitle-free.** Give videoFilePath the clean master. Only when the user requests separate YouTube subtitles, pass an .srt via captionFilePath or requested captionTracks; otherwise omit caption inputs. Uploads draw from the videos.insert-only "Video Uploads" quota bucket — 1 unit per call, 100/day by default, so there is no reason to ration episode publishing (the old "1,600 units = 6/day" limit disappeared in the 2026 quota overhaul). ${SNS_HITL_LINE}`,
+        description: `⚠️ Direct YouTube publishing — uploads a **local video file as a private video** with the local OAuth refresh token (the target channel is the token-owning account). privacyStatus defaults to private and a request for public is rejected: upload private (or unlisted), check the watch page, then flip it public with youtube_update. There is no separate review gate, so call only right after the user has checked and approved the final copy and video (HITL — never call without the user's approval or an approved standing growth plan). Portrait 9:16 videos of 3 minutes or less are auto-classified as Shorts (no separate flag). Needs no public URL hosting (direct file upload — subtitle files included). **Every video stays subtitle-free.** Give videoFilePath the clean master. Only when the user requests separate YouTube subtitles, pass an .srt via captionFilePath or requested captionTracks; otherwise omit caption inputs. Uploads draw from the videos.insert-only "Video Uploads" quota bucket — 1 unit per call, 100/day by default, so there is no reason to ration episode publishing (the old "1,600 units = 6/day" limit disappeared in the 2026 quota overhaul). ${SNS_HITL_LINE}`,
         inputSchema: {
             type: 'object',
             properties: {
@@ -4125,7 +4204,7 @@ Returns: integer credit balance.`,
                 },
                 containsSyntheticMedia: {
                     type: 'boolean',
-                    description: 'Synthetic-media self-disclosure — **default true** (this pipeline uses generated video and Lyria music). YouTube requires disclosure for realistic-looking AI-generated or altered content (AI-generated music, realistic generated footage of real places or people) and warns that habitual non-disclosure brings forced labels, removal, and YPP suspension. It also states outright that disclosure "does not affect exposure or monetization eligibility", so when in doubt leaving it on costs nothing. It may be set false only for clearly exempt uses — script/title/thumbnail generation, subtitle generation, idea generation, cloning your own voice, non-realistic animation or fantasy footage, color grading and beauty filters.',
+                    description: 'Synthetic-media self-disclosure — **default true** (this pipeline uses generated video and music). YouTube requires disclosure for realistic-looking AI-generated or altered content (AI-generated music, realistic generated footage of real places or people) and warns that habitual non-disclosure brings forced labels, removal, and YPP suspension. It also states outright that disclosure "does not affect exposure or monetization eligibility", so when in doubt leaving it on costs nothing. It may be set false only for clearly exempt uses — script/title/thumbnail generation, subtitle generation, idea generation, cloning your own voice, non-realistic animation or fantasy footage, color grading and beauty filters.',
                     default: true,
                 },
                 channel: SNS_CHANNEL_PROPERTY,
@@ -4516,7 +4595,7 @@ Returns revision, ordered matching lines with generationPlan and voice/audio has
         description: "Legacy alias of host_review prepare for one clip or audio file: probes the media, extracts timestamped frames when visual and returns evidence for the host LLM to inspect. Use only when an existing plan or script already calls acting_review for a requested performance or cinematography review (mode audiovisual, audio or video; focus performance or cinematography); new reviews use host_review. Returns status=not_reviewed, score=null, mediaPath, SHA256, duration in seconds, rubric and nextAction. It does not judge or upload media. Unsupported modalities remain unverified. No external evaluation call. Do NOT use for synthesis — use the selected raw generator.",
         inputSchema: {
             type: 'object', additionalProperties: false, properties: {
-                mediaPath: { type: 'string', minLength: 1, description: 'Local clip/audio file, e.g. /Volumes/data/story/meleon/test/shot-21.mp4.' },
+                mediaPath: { type: 'string', minLength: 1, description: 'Local clip/audio file, e.g. /path/to/episode/clips/shot-21.mp4.' },
                 expectedText: { type: 'string', maxLength: 8000, default: '', description: 'Exact intended spoken words, e.g. What did you pass? Empty for silent media.' },
                 direction: { type: 'string', minLength: 20, maxLength: 12000, description: 'Scene situation, intent, emotion, audible delivery, visible actions and timing, e.g. Celebration ends; lower hands and quietly ask the applicant what he passed.' },
                 mode: { type: 'string', enum: ['audiovisual', 'audio', 'video'], default: 'audiovisual', description: 'Tracks to inspect; audiovisual requests both sound and picture.' },
@@ -4533,9 +4612,9 @@ Returns revision, ordered matching lines with generationPlan and voice/audio has
         annotations: HINT.local,
         description: `Use it to inspect sequenceReview.cutReview.groups. Edit sequences with storyboard_sequence and expectedSha256.
 Match shot.techniques:[{id,reason}] to camera, size and angle using techniqueCatalog.
-Check videoPromptScope, authoring.nextTask, nextRole and validatedRevisions. Use prompt_read and prompt_write for generation text. Before scenes.js exists, read production_workflow status. Use level=outline for edits or level=full for raw shots.
-Check character access in knowledge.checks. Trace the opening question, payoff and optional cliffhanger in scenarioContinuity.promiseCoverage. Compare source speech in scenarioContinuity.dialogue, editorial ranges in sequenceGroups and shot bindings in pictureCoverage. Each dependency names its scenario evidence, picture, shot and written performance.
-audienceSpotting lists scene decisions, reasons and missing or conflicting cues. A use plan may include perspective, shift and exit. Read level=shots for timing and music or catalog sources. Older scenes may be unrecorded.
+Check videoPromptScope, authoring.nextTask, nextRole and validatedRevisions. Use prompt_read and prompt_write for generation text. Before scenes.js exists, read production_workflow status. Use level=outline for edits or level=full for raw shots. Use level=summary to look up short shot rows, or only named fields, of chosen shots or scenes.
+Check character access in knowledge.checks. Trace the opening question, payoff and optional cliffhanger in scenarioContinuity.promiseCoverage. scenarioContinuity.delivery lists unvoiced delivery notes. Compare source speech in scenarioContinuity.dialogue, editorial ranges in sequenceGroups and shot bindings in pictureCoverage. Each dependency names its scenario evidence, picture, shot and written performance.
+audienceSpotting lists scene decisions, reasons and missing or conflicting cues. A use plan may include perspective, shift and exit. Read level=shots for timing and music or catalog sources.
 level=direction shows shot order, framing and lengths. sceneCameraRanges groups each move by part and shot range. Compare heldBeats (action, lines, framing, held.copiedReason) with movingBeats (move, cue, path, landing). sceneExits pairs departing and arriving pictures and sound with part joins, timing and source. Read sceneExitFindings before handoff.
 accentReview pairs action and dialogue with speed ramps and impact shakes. Compare with normal motion. Record cues in shot_icons.shots[].accents.
 Do NOT validate here. Run storyboard_check. Without window.STRUCTURE, inspect unplacedShots.
@@ -4545,21 +4624,14 @@ For inspection, the default includeContext:true adds reviewContext.story (STORY)
 runtime identifies the loaded module and disk hash, excluding dynamic helpers. Reconnect after changes. imageFraming tracks staging/performance and generated-prompt provenance separately from pixel inspection.
 
 sceneVideoTiming sums the ordered generated shots per scene and reports the selected API, model and single-request ceiling. A split_required result identifies the scene and its members.
-boundaryReview (shot-boundaries-v1) records playback joins, full performance, camera and incoming transitions. sceneBoundaries pairs the outgoing and incoming actions with location IDs, continuous-time cues, combinedSeconds, the shared model ceiling (maxSeconds) and combined speakers. Review before making images. Signals are unreviewed. Inspect splice edits (incoming:null). After edits audit lines, acting, references and outer joins. Reconnect older servers if this field is missing.
+boundaryReview (shot-boundaries-v1) records playback joins, full performance, camera and incoming transitions. sceneBoundaries pairs the outgoing and incoming actions with location IDs, continuous-time cues, combinedSeconds, the shared model ceiling (maxSeconds) and combined speakers. Review before making images. Signals are unreviewed. Inspect splice edits (incoming:null). After edits audit lines, acting, references and outer joins.
 
 Includes videoTiming for generated shots: selected route, planned source coverage, frame grid, maximum seconds, and fits/split_required/timing_unknown/limits_unknown. This is not measured speech or output duration. boundaryReview.shots[].performanceTiming times a line nobody timed from its syllables in the board's language (STORY.language; speechRate "uncalibrated" outside Korean, whose rate alone was measured) and gives storedExcessSeconds: the seconds the stored duration holds beyond its lines and timed actions, which a native-speech clip (MSR) plays as silent acting around the line.
 
-Returns: JSON — { file, mediaBaseDirectory, sha256, version, format, shots, sequenceReview or legacy storyCycles, sequences[…scenes[…shots]], unplacedShots, splicedShots (broll · outro), playback (actual insertion order), unscheduledShots, propSheet?, inspection, runtime, imageFraming, boundaryReview, sceneVideoTiming, videoTiming, videoPromptScope, reviewContext?, selectedShot? }.`,
+Returns: JSON — { file, mediaBaseDirectory, sha256, version, format, shots, sequenceReview or legacy storyCycles, sequences[…scenes[…shots]], unplacedShots, splicedShots (broll · outro), playback (insertion order), unscheduledShots, propSheet?, inspection, runtime, imageFraming, boundaryReview, sceneVideoTiming, videoTiming, videoPromptScope, reviewContext?, selectedShot? }.`,
         inputSchema: {
             type: 'object',
-            properties: {
-                path: { type: 'string', description: 'The storyboard directory (data/<channel>/episodes/<topic>/storyboard/) or its scenes.js' },
-                level: { type: 'string', enum: ['outline', 'scenes', 'shots', 'full', 'direction', 'assets'], description: 'assets = per-shot inventory, basis, search status and missing evidence. outline = sequences with scene numbers · scenes = scene cards with shot numbers · shots (default) = every shot summarised under its scene · full = raw shot objects too · direction = camera choices and counts, with actions and dialogue for reviewing timing and impact' },
-                shotId: { type: 'string', description: 'Stable shot ID; adds raw selectedShot with scene and neighboring IDs without removing the overall flow. Unknown or duplicate IDs fail.' },
-                audienceEndFor: zodToJsonSchema(audienceEndForSchema, { $refStrategy: 'none' }),
-                includeTechniques: { type: 'boolean', description: 'Default true: return canonical techniqueCatalog with ids, purposes, unique icons, provider instructions, decision notes (avoid, pair, specify, vertical), guides for the shot_icons values without an entry, current selections and conflicting-plan advice.' },
-                includeContext: { type: 'boolean', description: 'Default true: return STORY, PRODUCTION and SB_DOC for character, background, prop and scenario inspection. Recorded evidence is not verified by this read.' },
-            },
+            properties: toMcpJsonSchema(storyboardReadSchema).properties,
             required: ['path'],
         },
     },
@@ -4666,11 +4738,11 @@ Returns: the file written or not, counts, and findings (! violation · warning).
                             exitTransition: zodToJsonSchema(sceneExitSchema, { $refStrategy: 'none' }),
                             no: { type: 'integer', minimum: 1, description: 'Scene number, unique on the board' },
                             render: zodToJsonSchema(sceneSchema.shape.render.unwrap(), { $refStrategy: 'none' }),
-                            pictureBeats: zodToJsonSchema(pictureBeatsSchema, { $refStrategy: 'none' }),
+                            pictureBeats: zodToJsonSchema(authoredPictureBeatsSchema, { $refStrategy: 'none' }),
                             place: { type: 'string', description: 'One physical filming location. A change of location starts a new scene.' },
                             locationId: { type: 'string', description: 'Location sheet ID shared by the scene’s picture shots.' },
                             time: { type: 'string', description: 'One continuous stretch of time — 낮 · 밤 · 새벽. A card field: it reaches no frame and no soundtrack.' },
-                            timeCue: { type: ['string', 'null'], description: 'When the time differs from the scene before: what the viewer sees or hears that tells them — a changed prop, light, clothes written as scene state, a spoken line. Never drawn text. Show it in the scene’s first shot. Null clears a cue the scene no longer needs.' },
+                            timeCue: { type: ['string', 'null'], description: 'When the time differs from the scene before: what the viewer sees or hears that tells them — a changed prop, light, clothes with a prop picture of their own, a spoken line. Never drawn text. Show it in the scene’s first shot. Null clears a cue the scene no longer needs.' },
                             event: { type: 'string', description: 'The one thing that happens in this scene' },
                             summary: { type: 'string', description: "The scene's story in one sentence" },
                             turn: { type: 'string', description: 'What flipped between the open and the close' },
@@ -4805,11 +4877,11 @@ Returns: set — the saved decision, its decisionSha256 and warnings; render —
         name: 'story_music',
         title: 'Decide each scene\'s music (music spotting)',
         annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-        description: `Use it once the lines are written (shot_dialogue) to decide, scene by scene, where music plays and where it stays out. Read intentTrace.rows for shot feel, discovery order and sounds. Keep one span across cuts when the same question continues. For shared or recorded edits use replacePassages with boardSha256 as expectedBoardSha256. Attach a pending recording with auditions for every use, including zero. Read the report's direction first: it is what the user already said about music on this channel. Then define the cues (musical direction for an episode cue, or a channel bed named as an asset). Name what each new cue does in identity.roles: underscore sits under dialogue for explanation, settling feeling or joining scenes; leitmotif returns with a named person, faction or event; ostinato repeats one figure while tension, a chase or a countdown builds; stinger marks one reversal, discovery or shock on a measured action or word, so before a take exists plan it as an audience effect (storyboard_apply.audienceEffects). Give every scene one decision with its reason: native for an existing scored H3 take, score with an ACE recording, or none. Scenes that follow each other can share one unbroken span. For a score name perspective and audienceChange. Supply trigger with start and end anchors (shot boundaries before a take exists, measured seconds after) or explicitly choose coverage whole_scene. An entrance that plays other bars than the cue's opening names them in section before the recording exists; sourceStartSeconds starts it there once it does. Called with path alone it reports and writes nothing.
+        description: `Use it once the lines are written (shot_dialogue) to decide, scene by scene, where music plays and where it stays out. Read intentTrace.rows for shot feel, discovery order and sounds. Keep one span across cuts when the same question continues. For shared or recorded edits use replacePassages with boardSha256 as expectedBoardSha256. Attach a pending recording with auditions for every use, including zero. Read the report's direction first: it is what the user already said about music on this channel. Then define the cues (musical direction for an episode cue, or a channel bed named as an asset). Choose each cue's sound for this episode: direction.style names the idiom of its place, period and genre and opens the music brief, and the report's earlier lists what the channel's latest scored episodes used. Where a passage needs words, give the cue lyrics and direction.vocal and keep its span off spoken lines. Name what each new cue does in identity.roles: underscore is a bed behind the scene, under dialogue or joining scenes; feature leads a stretch without lines from the front; leitmotif returns with a named person, faction or event; ostinato repeats one figure while tension, a chase or a countdown builds; stinger marks one reversal, discovery or shock on a measured action or word, so before a take exists plan it as an audience effect (storyboard_apply.audienceEffects). Give every scene one decision with its reason: native for an existing scored H3 take, score with a selected recording, or none. Scenes that follow each other can share one unbroken span. For a score name perspective and audienceChange. Supply trigger with start and end anchors (shot boundaries before a take exists, measured seconds after) or explicitly choose coverage whole_scene. An entrance that plays other bars than the cue's opening names them in section before the recording exists; sourceStartSeconds starts it there once it does. Called with path alone it reports and writes nothing.
 
 Do NOT leave a scene without a decision because silence is the default — a scene nobody decided reads undecided, and the report marks payoff and turn scenes. Do NOT name another episode's file as a cue: an original cue is generated for this episode after the user authorizes the spend. For separate beats in one scene, give each an id, trigger and measured start/end; repeat its id to update only that beat. Use gain points for a release under a specific word. Compare the selected excerpt with the dry scene.
 
-Returns: the file written or not, counts, findings (! violation · warning), and the spotting report — each scene's decision, cue and mismatch, what each span plays over (plays: whether it is planned on whole shots or measured, the shots it opens and closes on, the spoken lines under it, the bars it asks for and the fades written with it), the spans still planned, the undecided scenes, the cues with the ACE brief music_plan will hand over (aceBrief), and the saved direction.`,
+Returns: the file written or not, counts, findings (! violation · warning), and the spotting report — each scene's decision, cue and mismatch, what each span plays over (plays: whether it is planned on whole shots or measured, the shots it opens and closes on, the spoken lines under it, the bars it asks for and the fades written with it), the spans still planned, the undecided scenes, the cues with their local working brief (aceBrief; music_plan composes the reviewed provider prompt from direction and turns), the saved direction, which clock the lengths stand on (clock), earlier episodes' cues (earlier) and unspoken stretches no undecided scene has spotted (withoutLines). Once the takes are joined, pass the watched film's receipt as film: each passage then carries filmSeconds and its clock, and an audition needs no typed clock.`,
         inputSchema: zodToJsonSchema(storyMusicSchema, { $refStrategy: 'none' }),
     },
     {
@@ -4845,11 +4917,11 @@ Returns: the file written or not, counts, findings (! violation · warning), and
         name: 'shot_characters',
         title: "Set each shot's characters (step 2: characters, then lines)",
         annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-        description: `Use it once every sequence, scene and shot story is written (story_sequence → story_scene → story_shot): set who from the episode cast is on screen in each shot, up to four principal characters with the subject first, or [] when nobody is. It writes visual.character and keeps a kept character's scope. A character who leaves a shot keeps their lines, now off_screen, with a warning, and their sheet panels leave visual.references; a start image made for the old cast is flagged for shot_image. Refused (story_order) while the story has a gap — a sequence without scenes, a scene without a shot or summary, a shot without its story — and for an id outside the episode cast (cast_unknown) — storyboard/cast.json alone on a story-first board, which repeats story_sequence's cast check (cast_source_missing, character_panel_missing), plus SB_DOC.characters on an older board — or one marked voiceOnly there (cast_voice_only). Local file only; no image, speech or prompt.
+        description: `Use it once every sequence, scene and shot story is written (story_sequence → story_scene → story_shot): set who from the episode cast is on screen in each shot, with the subject first, or [] when nobody is. It writes visual.character and keeps a kept character's scope. A character who leaves a shot keeps their lines, now off_screen, with a warning, and their sheet panels leave visual.references; a start image made for the old cast is flagged for shot_image. Refused (story_order) while the story has a gap — a sequence without scenes, a scene without a shot or summary, a shot without its story — and for an id outside the episode cast (cast_unknown) — storyboard/cast.json alone on a story-first board, which repeats story_sequence's cast check (cast_source_missing, character_panel_missing), plus SB_DOC.characters on an older board — or one marked voiceOnly there (cast_voice_only). Local file only; no image, speech or prompt.
 
 Give each listed character an expression: what their face and body show in this shot, read from the scene's situation (what just happened and what is at stake), since the one-sentence shot story names an action and not a feeling. Write visible cues — brows, eyes, mouth, shoulders, hands — and no emotion label alone: "worried" leaves the face to the model, and a model with no cue draws a pleasant face. The silent listener gets one too. shot_image and video_plan read these words when the user requests images or video, and shot_image warns (expression_missing) for a face without one. English only (image_prompt_language); a character outside the shot is refused (shot_expression_unknown).
 
-A shot may carry lines from several of its characters; the selected video model limits how many pinned voices one render takes, and video_plan reports a scene over it (scene_render_voice_limit). bystanders lists cast members also in view without an on-screen line — the listener's friend at the table, the child beside the coach: up to four named cast members in the shot. extras describes unnamed people in English (how many, what they look like, what they are doing). shot_image draws bystanders from their face and front panels and extras from the words; bystanders have no separate video input unless a reference explicitly names them. Refused: a bystander who is also a character (shot_bystander_listed), more than four of the cast (character_limit), a bystander with an on-screen line (shot_bystander_speaks), non-English extras (image_prompt_language).
+A shot may carry lines from several of its characters; the selected video model limits how many pinned voices one render takes, and video_plan reports a scene over it (scene_render_voice_limit). bystanders lists cast members also in view without an on-screen line — the listener's friend at the table, the child beside the coach. extras describes unnamed people in English (how many, what they look like, what they are doing). shot_image draws bystanders from their face and front panels and extras from the words; bystanders have no separate video input unless a reference explicitly names them. Refused: a bystander who is also a character (shot_bystander_listed), a bystander with an on-screen line (shot_bystander_speaks), non-English extras (image_prompt_language).
 
 Every board write answers with the board first, as counts: people in frame, shots with and without a line, sizes, the widest shot of each scene. They are counts, not targets.
 
@@ -4862,9 +4934,9 @@ Returns: the file written or not, counts, and findings (! violation · warning).
                 path: { type: 'string', description: 'The storyboard directory or its scenes.js' },
                 shots: { type: 'array', minItems: 1, description: 'Shots to set', items: { type: 'object', additionalProperties: false, required: ['id', 'characters'], properties: {
                             id: { type: 'string', pattern: '^s\\d{4,}$', description: 'Stable shot id' },
-                            characters: { type: 'array', maxItems: 4, uniqueItems: true, items: { type: 'string', description: 'Character id from the episode cast' }, description: 'On-screen principal characters, subject first; [] for nobody' },
+                            characters: { type: 'array', uniqueItems: true, items: { type: 'string', description: 'Character id from the episode cast' }, description: 'On-screen principal characters, subject first; [] for nobody' },
                             expression: { type: 'object', additionalProperties: { type: 'string', minLength: 1 }, description: 'Visible state of each listed character as the shot opens, by character id, in English physical cues, e.g. {"na-ri":"brows drawn together, eyes wide and searching, lips pressed shut, shoulders raised"}. Read it from the scene\'s situation, not the one shot sentence; include silent listeners and bystanders. An earlier entry stays when omitted.' },
-                            bystanders: { type: 'array', maxItems: 2, uniqueItems: true, items: { type: 'string', description: 'Character id from the episode cast' }, description: 'Cast members also in view without an on-screen line; with characters, at most four of the cast. The start image draws them from their sheet panels. A separately designated video reference can identify a silent participant. An earlier list stays when omitted; [] clears it.' },
+                            bystanders: { type: 'array', uniqueItems: true, items: { type: 'string', description: 'Character id from the episode cast' }, description: 'Cast members also in view without an on-screen line. The start image draws them from their sheet panels. A separately designated video reference can identify a silent participant. An earlier list stays when omitted; [] clears it.' },
                             extras: { type: 'string', description: 'Unnamed people in the frame, in English: how many, what they look like, what they are doing, e.g. "six children in orange bibs chasing a ball across the pitch". An earlier text stays when omitted; "" clears it.' },
                         } } },
             },
@@ -4881,7 +4953,9 @@ Before writing, read the exchange in order from each speaker's current knowledge
 
 Use it to write a shot's lines in spoken order, each attributed to a character from the episode cast. The given lines replace the shot's lines; [] makes it silent. Use an attributed entry for every turn, including off-screen dialogue, narration and private thoughts. Silent listeners may remain visible. The selected video model limits the pinned voices of one render, which video_plan reports (scene_render_voice_limit). Choose the picture's evidence independently of who speaks: a purposeful listener reaction, hand insert, POV or spatial view can carry off_screen physical speech with the same speaker and addressee. Retain visible body parts in the cast and set delivery explicitly; do not default a hand-only speaking character to on_screen or call physical speech voiceover. Set each resulting shot's size and angle with shot_icons. For a private thought set voiceoverKind to inner_thought and use the character's speaker id. Include the exact words and delivery in the native video soundtrack. After writing the complete scene, inspect every storyboard_read.boundaryReview join against an uninterrupted performance, merge only redundant boundaries and compare revised performance duration with videoTiming. Report unsupported voice combinations before generating and preserve all original words. Delivery defaults to on_screen for one of the shot's characters and voiceover for anyone else — a narrator is a character who speaks without being seen. A line with a known id keeps its acting and audio binding, and changed text makes that audio stale. Refused (story_order) before the shot's characters are set and for an on_screen speaker outside them; an unknown speaker is cast_unknown, and a story-first board repeats story_sequence's cast check (cast_source_missing, character_panel_missing). Local file only; no audio, image or prompt is generated.
 
-Do NOT write a line the approved scenario does not give: where it reports that someone speaks without the words, write no line for that moment — stage it so the words are not needed (the listener's face, the speaker's back, distance) or ask. Do NOT generate speech here — speech_manage plans and binds audio later. Do NOT write icon attributes or visual plans; shot_icons comes next, then storyboard_apply.
+Every spoken turn needs acting.direction, including off-screen lines, narration and thoughts (shot_acting_required). Translate the scenario note into a short English performance cue. Without a note, choose an audible change in pace, emphasis or breath from the speaker’s immediate intent. Keep the original words in tts. One missing cue blocks the whole write.
+
+Do NOT write a line the approved scenario does not give: where it reports that someone speaks without the words, write no line for that moment — stage it so the words are not needed (the listener's face, the speaker's back, distance) or ask. Keep speech in the video model’s native soundtrack. Do NOT write icon attributes or visual plans; shot_icons comes next, then storyboard_apply.
 
 Returns: the file written or not, counts, and findings (! violation · warning).`,
         inputSchema: {
@@ -4903,6 +4977,12 @@ Returns: the file written or not, counts, and findings (! violation · warning).
                                         sub: { type: 'string', description: 'Written notation when it differs from tts' },
                                         voiceoverKind: { type: ['string', 'null'], enum: ['inner_thought', null], description: 'Private thought in the character voice. Implies voiceover delivery. Null clears the designation.' },
                                         delivery: { type: 'string', enum: ['voiceover', 'on_screen', 'off_screen'], description: 'on_screen needs the speaker among the shot\'s characters' },
+                                        acting: { type: 'object', required: ['direction'], additionalProperties: false, description: 'Describe how to say this line in English. Omit acting only to reuse a valid direction by line ID.', properties: {
+                                                ...ACTING_PROPERTY.properties,
+                                                context: { type: 'string', minLength: 1, maxLength: 1000 }, intent: { type: 'string', minLength: 1, maxLength: 1000 }, emotion: { type: 'string', minLength: 1, maxLength: 1000 },
+                                                vocal: { type: 'string', minLength: 1, maxLength: 1000 }, visual: { type: 'string', minLength: 1, maxLength: 1000 },
+                                                leadInSeconds: { type: 'number', minimum: 0, maximum: 5 }, tailOutSeconds: { type: 'number', minimum: 0, maximum: 5 },
+                                            } },
                                     } } },
                         } } },
             },
@@ -4913,13 +4993,13 @@ Returns: the file written or not, counts, and findings (! violation · warning).
         name: 'shot_icons',
         title: "Set each shot's icon attributes (step 3)",
         annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-        description: `Use it after every shot has its story and characters (story_shot → shot_characters), normally after shot_dialogue, to set its size, angle, opening view, move, focus, depth, frame plan and any edit between separate cards. Local file only; generates no media. Do NOT generate images or video here.
+        description: `Group all ready shots in shots[] after assigning story and characters (story_shot → shot_characters), normally after shot_dialogue, to set its size, angle, opening view, move, optional focus and depth, frame plan and any edit between separate cards. Local file only; generates no media. Do NOT generate images or video here.
 
 For motion_html, use shots[].motionGraphic for each shot’s design. Choose the medium with storyboard_scene. Read shot-view.md and storyboard_read.techniqueCatalog for the visible subject, crop, viewpoint and reason.
 
 Set feel (viewer response) and info (discovery). Set view with subject, crop, mode and reason. Give why for size and view.reason for viewpoint. Missing reasons are advisory. Use landing for the final subject and crop. Subject and crop are English provider text. This view supersedes old opening framing, rear/pov flags and viewpoint/framing techniques in the image and video prompts. Left/right name the visible side of the subject; angle separately controls height. Set subjectId for a blocked actor or set object; ots also needs a different viewerId, pov only viewerId (what it sees stays in subject when no id stands for it). Built-set body inserts/ecu need target with the actual staged world point and vertical span; objects use their subjectId. Use storyboard_apply for blocking and closing camera endpoints.
 
-Use feel, info and staged distances to choose which subjects read together. For a rack focus, match depth.focus to focus.from and give focus.to and focus.on in English.
+Omit depth by default, including on close-ups. Add it only when focus or simultaneous clarity across planes serves feel and info. For a rack focus, match depth.focus to focus.from and give focus.to and focus.on in English.
 
 Size is distance (els … ecu). Record single/two/three/group in arrangement and insert/reaction/cutaway in cutRole. Set size and view.crop together when changing the crop. Person shots keep anatomical size boundaries even with a view; set view.subjectType to object or detail when the subject is a prop or body detail despite a character being in the cast. Explicit contradictory crop declarations fail image planning with shot_framing_conflict. Composition labels two/three/ots/pov/back/cutaway/reaction carry no crop; new boards use a distance with view. The catalogue includes guidance for adjacent shots and vertical framing.
 
@@ -4946,6 +5026,7 @@ Refused: missing story/characters (story_order), invalid attributes, incompatibl
                             landing: zodToJsonSchema(landingSchema.nullable(), { $refStrategy: 'none' }),
                             space: { type: 'object', additionalProperties: false, properties: { line: { type: ['string', 'null'], minLength: 1 } },
                                 description: 'Update only the axis label. A neutral view clears the previous label. A crossing sets its destination.' },
+                            light: { type: ['string', 'null'], minLength: 1, description: 'Light as this shot opens, in English, when it differs from the scene lighting. Replaces it for this shot only. Null returns to the scene.' },
                             lineNeutral: { enum: [true, null], description: 'A measured view on the axis. Clear with null.' },
                             lineCrossing: { anyOf: [storyboardShotInput.properties.shot.properties.lineCrossing, { type: 'null' }],
                                 description: 'Name both sides and explain the change. For neutral use the bridge ID or board number.' },
@@ -5003,37 +5084,39 @@ Refused: missing story/characters (story_order), invalid attributes, incompatibl
         name: 'shot_image',
         title: "Make a shot's start or end image (step 4)",
         annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
-        description: `Create a shot’s start or end image.
+        description: `Create a shot image after shot_icons. Finish the scene opener first. Group independent shots as {path,action:"handoff",items:[{id:"s0002",prompt:"Ari waits."}]}. Use one frame selector per ID. handoff prepares host requests only. plan returns plans only. After inspection use action:"complete" with {id,requestId,usedReferenceImages} per item. No batch execution or selection. Read results and retry only unresolved rows.
 
-Use it after shot_icons to compose each shot with its cast, props and place. Set the axis in story_scene. The first layout guides later shots.
-
-For a targeted edit use editExisting:true. On staged shots Image 1 is always the Blender guide, followed by the saved picture. With faceCharacter the registered face follows the picture. preserve names details to keep. Size defaults to the saved frame. Omit location and props.
+For a targeted edit use editExisting:true. On staged shots Image 1 is the Blender guide and Image 2 the saved picture; a gpt-image selection takes the saved picture first and the guide second. With faceCharacter the registered face follows both. preserve names details to keep. Size defaults to the saved frame. Omit location and props.
 For frame:start, reframe:true with editExisting:true reapplies the saved composition at delivery aspect. Describe the correction in prompt. Inspect the result for stale framing.
 If reframing fails, sourceCrop prepares an inspected rectangle as a reference. It must fit the source and match output aspect (image_crop_bounds/image_crop_aspect). Describe action rather than another zoom.
 
-For normal generation, a location with a built set uses a camera-matched Blender render as Image 1 and its sheet as a look reference when capacity allows. visual.camera.backgroundView chooses front/back (default front). backgroundPlate selects a shot-specific photograph. Without a set, its panel supplies directional geography; authored crop, height and viewpoint control output and off-frame landmarks stay out. Missing directional panels refuse background_view_missing; legacy front-only sheets can reuse imageUrl with a warning. A built set with conflicting direction refuses background_view_conflict; a render failure refuses location_render_failed without substituting the sheet. Props use frame-specific ledger state/references; hidden props stay out, missing references warn and ledger errors omit affected state.
+For normal generation, a built set supplies its Blender composition PNG as Image 1 and real place panel as Image 2 (required for every filmed zone on wholeSetVersion 1 when limit > 1; missing, grey survey/staging copies, or overflow refuse location_panel_missing / location_panel_omitted). visual.camera.backgroundView chooses front/back (default front); backgroundPlate selects a shot-specific photo. Without a set, its panel supplies directional geography; missing panels refuse background_view_missing (legacy front-only sheets warn with imageUrl). Conflicting direction refuses background_view_conflict; render failure refuses location_render_failed. Props use frame-specific ledger state; hidden props stay out.
 
 frame:end edits the opening image using the closing composition, story state and final focus. A scene end uses the last shot's saved reference when available. A built set supplies its numeric end camera when available; a moving shot without one warns and follows the prompt's landing. An end image keeps the start's location (location is refused) and records endProps separately.
 
-Nano Banana uses Google Flow in Ego Lite first. Quote any paid fallback with image_execute and wait for explicit approval. Other server routes use the saved budget. Saves a new version under storyboard/images and records visual.frames.start/bg or frames.end, prompt, references and asset bindings. Framing contradictions refuse shot_framing_conflict. Flexible-size models use delivery aspect; fixed-size GPT models warn with their supported preset. Revising a start invalidates its old end with a warning; files are preserved. storyboard_read.imageFraming compares the recorded start inputs with the current plan (current/stale/unknown), separately from visual review. Inspect the returned image against the saved size and crop; a matching prompt is not pixel evidence. GPT inputs of mixed PNG/JPEG types become PNG copies.
+Nano Banana uses Google Flow in Ego Lite first. Quote any paid fallback with image_execute and wait for explicit approval. Other server routes use the saved budget. Saves a new version under storyboard/images and records visual.frames.start/bg or frames.end, prompt, references and asset bindings. On character_sheet_incomplete ask the user to complete the sheet or continue. Framing contradictions refuse shot_framing_conflict. Flexible-size models use delivery aspect; fixed-size GPT models warn with their supported preset. Revising a start invalidates its old end with a warning; files are preserved. storyboard_read.imageFraming compares the recorded start inputs with the current plan (current/stale/unknown), separately from visual review. Inspect the returned image against the saved size and crop; a matching prompt is not pixel evidence. GPT inputs of mixed PNG/JPEG types become PNG copies.
 
-Do NOT inspect here. Use storyboard_read. still_camera and generated_video require a current Blender animatic (blender_previz_required) and real-object evidence (asset_research_required). story_order refuses missing icon attributes, an end before its start or outside first_last. image_references_unsupported refuses inputs beyond the saved model's capacity; never switch models silently. Follow the host’s image rules. Returns: file, input order, prompt and warnings; a host selection returns a requestId and handoff while preserving active frames. Save the output, inspect it, then call action:complete with path/id/frame/requestId and usedReferenceImages copied from the actual host call in order. Completion decodes the file and checks the saved shot/reference inputs before adoption; changed inputs refuse shot_image_request_stale or shot_image_input_changed. Missing output refuses shot_image_output_missing. Generate with an explicit prompt or a saved draft for this frame role. Completion adopts the rendered file.`,
+Inspect storyboard_read. still_camera and generated_video require current Blender and asset evidence. Keep every reference within the saved model’s limits. Never switch silently. For host handoffs save and inspect the output, then complete with the exact requestId, frame and paths actually attached in order. Completion checks saved inputs and output. On shot_image_request_stale or shot_image_input_changed inspect before retrying.`,
         inputSchema: {
             type: 'object', additionalProperties: false,
             properties: {
+                items: batchItems,
                 momentId: { type: 'string', description: 'Choose the picture of an acting moment on a shot-video v2 board.' },
                 guideFrame: { type: 'integer', minimum: 1, description: 'One-based index in visual.guideFrames. Compose this row from its English picture or an explicit English prompt and adopt the versioned file into this row’s path. Include the same index on completion. Omit frame and role. To correct only this saved row, include editExisting and an English change prompt.' },
                 path: { type: 'string', description: 'The storyboard directory or its scenes.js, e.g. data/channel/episodes/topic/storyboard' },
                 id: { type: 'string', pattern: '^s\\d{4,}$', description: 'Stable shot id, e.g. s0001' },
                 frame: { type: 'string', enum: ['start', 'end'], default: 'start', description: 'start: the first image · end: the last image of a first_last shot. On a shot-video board a generated shot has no end image (shot_video_owner): compose a later composition of the same shot as one of its guide frames with guideFrame.' },
-                action: { type: 'string', enum: ['generate', 'complete'], default: 'generate', description: 'generate requests a new image; complete adopts an existing host output without generating' },
+                action: { type: 'string', enum: ['generate', 'complete', 'plan', 'select', 'handoff'], description: 'Plan a managed OpenAI frame or select one verified candidate by planId and zero-based index. Complete adopts a host output.' },
+                openai: zodToJsonSchema(openaiFrameOptions, { $refStrategy: 'none' }), planId: { type: 'string' }, index: { type: 'integer', minimum: 0, maximum: 9 },
                 requestId: { type: 'string', description: 'Exact host handoff requestId for action:complete, e.g. s0001-start-v2' },
                 prompt: { type: 'string', description: 'What the frame shows, in English: position, action, gaze and light. A new generation can omit this when the shot has a saved draft for the same frame role. Supply the requested change for editExisting.' },
                 usedReferenceImages: { type: 'array', items: { type: 'string' }, description: 'For completion, the ordered paths actually attached to the host image call. Required for new handoffs with reference images.' },
                 matchShot: { type: 'string', pattern: '^s\\d{4,}$', description: 'For a new Codex v2 picture, take the cast and wardrobe from the last guide of this earlier shot ID. The current guide controls the framing and visible action.' },
-                faceCharacter: { type: 'string', description: 'With editExisting, use this visible character’s registered face as Image 2. Keep the wardrobe and composition of Image 1.' },
+                faceCharacter: { type: 'string', description: 'With editExisting, attach this visible character’s registered face after the saved picture (and after the guide on a staged shot). Keep the wardrobe and composition of the saved picture.' },
+                fixOutfit: { type: 'boolean', description: 'With editExisting (without reframe), correct only the clothing or visible build that character_proportion review found different from the approved outfit frame. Attaches that frame and the face. Every other person, the pose and the framing stay.' },
+                outfitCharacters: { type: 'array', minItems: 1, items: { type: 'string' }, description: 'With fixOutfit, visible cast IDs to correct; defaults to everyone the saved review found different.' },
                 fixProportion: { type: 'boolean', description: 'With editExisting (without reframe), attach each flagged visible character’s approved proportion baseline and face panel to rescale only head-to-body/shoulder proportions while preserving facial identity, outfit and shot composition.' },
-                proportionCharacters: { type: 'array', minItems: 1, maxItems: 4, items: { type: 'string' }, description: 'With fixProportion, visible cast IDs to adjust; defaults to failed/rejected characters from the saved proportion review, or the visible cast.' },
+                proportionCharacters: { type: 'array', minItems: 1, items: { type: 'string' }, description: 'With fixProportion, visible cast IDs to adjust; defaults to failed/rejected characters from the saved proportion review, or the visible cast.' },
                 editExisting: { type: 'boolean', description: 'Edit the saved frame using prompt as the change instruction; save a new version. Omit location and props.' },
                 reframe: { type: 'boolean', description: 'With editExisting and frame:start, recompile saved shot size, crop and viewpoint to correct the generated image; prompt gives opening action and correction.' },
                 sourceCrop: { type: 'object', additionalProperties: false, description: 'Inspected rectangle in saved source-image pixels, e.g. {x:72,y:64,width:720,height:1280}; requires reframe, in bounds and matching output aspect. Prepared as a reference before GenAI generation.', properties: {
@@ -5045,10 +5128,13 @@ Do NOT inspect here. Use storyboard_read. still_camera and generated_video requi
                 role: { type: 'string', enum: ['shot_reference', 'scene_start', 'scene_end'], description: 'Gateway H3 takes one opening composition. Use scene_start when it includes bystanders and shot_reference on later cards, including the last. Use scene_end for a route with a temporal ending. On a shot-video board every generated shot is its own call and its picture is its own start image: shot_reference is the default there, and scene_start and scene_end are refused, since a scene has no opening or ending picture (shot_video_owner).' },
                 bystanders: { type: 'array', uniqueItems: true, items: { type: 'string' }, description: 'Additional cast IDs visible in the opening image. Their portraits condition only this still.' },
                 props: { type: 'array', items: { type: 'string' }, description: 'SB_DOC.props ids seen in the frame (e.g. ["cup"]); an earlier choice stays when omitted' },
+                acceptIncompleteSheets: { type: 'array', minItems: 1, items: { type: 'string' }, description: 'After character_sheet_incomplete, the cast IDs the user chose to draw without a side view. The episode keeps the answer. Never fill this in without asking.' },
                 imageSize: imageTier, size: imagePixels,
                 reserveUsd: { type: 'number', minimum: 0, description: 'API reservation estimate in USD, as in image_plan; e.g. 0 for an authorized local run' },
             },
-            required: ['path', 'id'],
+            required: ['path'],
+            oneOf: [{ required: ['id'], not: { required: ['items'] }, properties: { action: { enum: ['generate', 'complete', 'plan', 'select'] } } },
+                ...shotImageBatchSchema.innerType().options.map(batchVariant)],
         },
     },
     {
@@ -5067,6 +5153,7 @@ Do NOT inspect here. Use storyboard_read. still_camera and generated_video requi
                         { type: 'object', additionalProperties: false, required: ['mode', 'cue'], properties: { mode: { type: 'string', enum: ['motion', 'hold'] }, cue: { type: 'string', minLength: 1, maxLength: 400 } } },
                         { type: 'object', additionalProperties: false, required: ['mode'], properties: { mode: { type: 'string', enum: ['absent'] } } }, { type: 'null' }
                     ] },
+                visibleText: { type: ['array', 'null'], minItems: 1, maxItems: 20, items: { type: 'string', minLength: 1, maxLength: 120 }, description: 'Words the viewer reads on objects in this shot, exactly as its action or moments quote them, e.g. ["레어 아이템"] for: the pane forms "레어 아이템". prompt_write then accepts those board sentences. Never list a line someone says. Describe the object without quotation marks in camera directions. Omit to retain, null to clear.' },
                 action: { type: 'string', description: "What happens in the shot, in English: the subjects' movement from the opening picture" },
                 motion: { type: ['object', 'null'], additionalProperties: false, required: ['subject', 'visibleChange', 'beats'], description: 'Pass null to clear prior motion. Otherwise replace the subject movement on this card. Name the moving actor, list the visible changes in order and finish with the result. Omit beat times for H3.', properties: {
                         subject: { type: 'string', minLength: 1 }, visibleChange: { type: 'string', minLength: 1 }, beats: { type: 'array', minItems: 2, items: {
@@ -5091,11 +5178,11 @@ Do NOT inspect here. Use storyboard_read. still_camera and generated_video requi
         name: 'storyboard_apply',
         title: 'Write or patch a storyboard with validation',
         annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
-        description: `Write a storyboard's scenes.js from a sequence → scene → shot model, or patch part of it, in one call. Every shot is checked against the shot schema (type and render.mode vocabularies, transition join, stable id format and uniqueness, camera input, line-crossing and motion-graphic records), the structure against its schema (version, typed scenes and sequences) and the story order, and the derived shot labels (sceneSlug · sequence) are written from the structure. Nothing is written when a violation is found — the findings come back instead. No creative or production rule runs on a write; storyboard_check runs them on request.
+        description: `Patch related fields together with expectedSha256 from storyboard_read or the last committed boardSha256. Send only scenePatches:[{no,patch}], shotPatches:[{id,patch}] or sheetPatches:[{collection,id,patch}] for existing records. Objects merge, arrays replace, null deletes. Keep identity, evidence and approvals intact. For a large change put operations alone in a local name.draft.json (2 MiB max), send patchFile and patchFileSha256 instead of inline changes. Keep path, guards, draft and dryRun outside. Edit the draft in place and rehash it on refusal. After head_moved compare and rebase the delta.
 
-A new episode board starts with its story (story_sequence → story_scene → story_shot), then each shot's characters and lines (shot_characters → shot_dialogue), then its icon attributes (shot_icons), its structured action and sound. Image and video requests follow separately; storyboard_apply refuses to create a board inside an episode. Use it after those steps to add camera endpoints, blocking and visual plans (storyboard §4), and to change one thing later (scenes / sequences by key, shots by id — shotsById · insertShots.afterId · removeShotIds — or by position, globals for FORMAT · THEME · COMPREHENSION · STORY · PRODUCTION · MUSIC · SFX). Address shots by id once the board has them (every board written by this tool does): a review note names s0007, and positions shift with every insert; a patch mixes id and position addressing at its own peril — it is refused. Set sceneExits after scenes and parts[].entryTransition on incoming takes. Choose from both pictures and sound. Cut for an immediate answer. Dip when the fade marks a break. Use audienceEffects to plan, place or remove one audience-only post cue and sfxEntries to register its material. To generate one new cue with the saved music model on an older board, pass source:"music" in that cue’s plan. Both edits require expectedSha256. Read level shots for currentTimingBasis, or audienceEndFor for a proposed end shot. One call carries the whole change — do not write scenes.js by hand and do not call this once per shot. dryRun:true validates without writing.
+Start episode boards with story_sequence → story_scene → story_shot, then shot_characters, shot_dialogue and shot_icons. Group each stage in its array. Images and videos follow separately. Use sceneExits for outgoing edits and parts[].entryTransition for incoming takes. Address saved shots by ID. Keep positions separate, including insertShots.after:0 for prepending. dryRun:true validates without writing. storyboard_check runs production checks.
 storyboard_apply assigns stable shot ids (s0001…) and advances STRUCTURE.nextShotId; preserve those ids and do not edit them by hand.
-Set scenes[].render once for all member shots. Shot creation, upserts and inserts expose type, shot.videoDesign, visual.camera and the three plan records shot.eyeline · shot.composition · shot.depth in the input schema. shot.depth names the sharp subject or planes. Set listening perspective in sound.perspective, participant arrangement and cutRole separately from size. For a drone shot choose preset:"drone-flythrough", variant:"cinematic" or "fpv", and the trajectory. The preset does not change the episode style or select a paid model.
+Set scenes[].render once for all member shots. Shot creation, upserts and inserts expose type, shot.videoDesign, visual.camera and the three plan records shot.eyeline · shot.composition · shot.depth in the input schema. Omit shot.depth unless the shot needs a particular sharp subject or planes. Set listening perspective in sound.perspective, participant arrangement and cutRole separately from size. For a drone shot choose preset:"drone-flythrough", variant:"cinematic" or "fpv", and the trajectory. The preset does not change the episode style or select a paid model.
 Do NOT pass a shot's visual plan through a summary — pass the object scenes-schema.md defines (visual · shot.space · visual.camera · visual.video …); unknown keys on a shot pass through untouched. Nonblocking edit_* findings expose performed-speech changes, removed actions, inherited images and dangling prop-event shot ids. They require an editorial comparison, not regeneration or approval. Editing a board drops its stale \`// approved:\` line; existing task authorization is unchanged.
 
 Scene: { no, place, time, event, summary, charge: { open: "+"|"-", close: "+"|"-"|"++"|"--" }, turn, out? } — on a story-first board a scene without its one-sentence summary is refused (story_order). Production GenAI boards keep their authored scene boundaries and report the voice limit when a third speaker enters. Preview a user-requested reference split with splitReferenceScenes and dryRun. A one-take or single shot over the limit reports its cast and shot ID. Sequence: { id, title, purpose, question?, payoff?, scenes: [no…] }. The reasons for each field are in scenes-schema.md §structure.
@@ -5103,6 +5190,11 @@ Scene: { no, place, time, event, summary, charge: { open: "+"|"-", close: "+"|"-
 Returns: the file written or not, counts, and findings (! violation · warning).`,
         inputSchema: {
             type: 'object',
+            additionalProperties: false,
+            dependentRequired: { shotPatches: ['expectedSha256'], scenePatches: ['expectedSha256'], sheetPatches: ['expectedSha256'],
+                patchFile: ['patchFileSha256', 'expectedSha256'], patchFileSha256: ['patchFile'] },
+            if: { required: ['patchFile'] },
+            then: { additionalProperties: false, properties: { path: {}, patchFile: {}, patchFileSha256: {}, expectedSha256: {}, expectedBoardRevision: {}, draft: {}, dryRun: {} } },
             properties: {
                 expectedBoardRevision: { type: 'string', pattern: '^[a-f0-9]{64}$', description: 'For ordered prompt writes, pass validatedRevisions.storyboard from the reviewed handoff.' },
                 path: { type: 'string', description: 'The storyboard directory (scenes.js is created there when missing) or its scenes.js' },
@@ -5127,8 +5219,14 @@ Returns: the file written or not, counts, and findings (! violation · warning).
                 audienceEffects: zodToJsonSchema(audienceEffectsSchema, { $refStrategy: 'none' }),
                 sfxEntries: zodToJsonSchema(sfxEntriesSchema, { $refStrategy: 'none' }),
                 imagePromptDrafts: zodToJsonSchema(storyboardApplySchema.shape.imagePromptDrafts.unwrap(), { $refStrategy: 'none' }),
+                patchFile: batchVariant(storyboardApplySchema.shape.patchFile.unwrap()),
+                patchFileSha256: batchVariant(storyboardApplySchema.shape.patchFileSha256.unwrap()),
+                scenePatches: batchVariant(storyboardApplySchema.shape.scenePatches.unwrap()),
+                sheetPatches: { ...batchVariant(storyboardApplySchema.shape.sheetPatches.unwrap()),
+                    description: 'Edit name, description, summary, layout, lighting, invariants, appearance, notes or tracking on an existing characters, locations or props entry.' },
+                shotPatches: zodToJsonSchema(storyboardApplySchema.shape.shotPatches.unwrap(), { $refStrategy: 'none' }),
                 shotsById: { type: 'array', items: { type: 'object', description: 'One upsert by id', properties: { id: { type: 'string', pattern: '^s\\d{4,}$', description: 'The stable shot id (s0007) to replace' }, shot: storyboardShotInput }, required: ['id', 'shot'] }, description: 'Replace shots by their stable id — the shot keeps that id, an unknown id writes nothing. Preferred over shots once the board has ids: positions shift with every insert, ids do not' },
-                insertShots: { type: 'array', items: { type: 'object', description: 'One insert', properties: { after: { type: 'number', description: '1-based position to insert after; 0 = at the start' }, afterId: { type: 'string', pattern: '^s\\d{4,}$', description: 'The shot id to insert after — instead of after' }, shots: { type: 'array', items: storyboardShotInput, description: 'Shots to insert, in order' } }, required: ['shots'] }, description: 'Insert shots after a 1-based position (0 = at the start) or after the shot with afterId — exactly one of the two per entry' },
+                insertShots: { type: 'array', items: { type: 'object', description: 'One insert', properties: { after: { type: 'number', description: 'Position (0 prepends) to insert after; 0 = at the start' }, afterId: { type: 'string', pattern: '^s\\d{4,}$', description: 'The shot id to insert after — instead of after' }, shots: { type: 'array', items: storyboardShotInput, description: 'Shots to insert, in order' } }, required: ['shots'] }, description: 'Insert shots after a 1-based position (0 = at the start) or after the shot with afterId — exactly one of the two per entry' },
                 transitions: {
                     type: 'array', minItems: 1,
                     description: 'Patch incoming edits between separately assembled cards by final shot position. Use sceneExits to change the outgoing scene edit. Use story_shot.transitionCue for the video model within a take.',
@@ -5149,7 +5247,7 @@ Returns: the file written or not, counts, and findings (! violation · warning).
                                 spatialContinuity: zodToJsonSchema(spatialContinuitySchema, { $refStrategy: 'none' }),
                             } },
                     }, additionalProperties: true, description: 'Other window.* blocks to set — FORMAT, THEME (motionGraphicTheme: {id: auto or theme id, context?, reason?} sets the common motion theme; explicit shot ids or contexts override it), COMPREHENSION, STORY, PRODUCTION, MUSIC, SFX, VOICE, MOTION_POLICY. CLICHES belongs to story_cliche and cannot be changed here (cliche_record); PRODUCTION.clicheUse keeps the value the board has (cliche_choice_kept), and a PRODUCTION patch that changes whether clichés apply by default is reported (cliche_mode_changed). MUSIC.$mix is optional sound-design metadata; SFX keeps logical asset ids only. PRODUCTION.mode: full_video, video_80, video_50, video_30, video_lt10, no_video (hook_only/stills_only/hybrid are legacy). New selections write renderRatioVersion:1.' },
-                expectedSha256: { type: 'string', pattern: '^[a-f0-9]{64}$', description: 'Current scenes.js hash from storyboard_read; required when editing propSheet on an existing board.' },
+                expectedSha256: { type: 'string', pattern: '^[a-f0-9]{64}$', description: 'Current boardSha256. Required for field patches, patchFile and existing prop sheets.' },
                 assetSearch: { type: 'object', description: 'Standalone with expectedSha256. Only when all search tools including host are unavailable, ask once and record the explicit reply for subsequent props, outfits and backgrounds on this board. Never infer consent from too few results. Restore to require search again.', additionalProperties: false, required: ['action'], properties: {
                         action: { type: 'string', enum: ['skip', 'restore'] }, hostSearchUnavailable: { type: 'boolean' }, confirmWithoutSearch: { type: 'boolean' }, reason: { type: 'string' }, userReply: { type: 'string' }
                     } },
@@ -5230,6 +5328,8 @@ Returns: the file written or not, counts, and findings (! violation · warning).
                                     } } },
                         }
                     } },
+                bodyReads: { ...zodToJsonSchema(compositionCheckSchema.shape.bodyReads.unwrap(), { $refStrategy: 'none' }),
+                    description: 'Body sizes for a bodyChecks slot. Read the crown and the lowest visible foot of the same person in the Blender guide and in the finished picture, each 0 to 1 from the top edge. Omit both when either end is cropped or covered in one of them. Compare build with the panel file: shoulder width, girth, limb length and head size against the body. The result is advice and changes no verdict.' },
                 reviewed: { type: 'array', description: 'Previously inspected incoming cuts.', items: { type: 'object', additionalProperties: false, required: ['shotId', 'basis'], properties: { shotId: { type: 'string', minLength: 1 }, basis: { type: 'string', pattern: '^[a-f0-9]{64}$' } } } },
             } },
     },
@@ -5261,7 +5361,7 @@ Returns: counts (violations · warnings · deferred) and two lists — structure
             type: 'object', additionalProperties: false,
             properties: {
                 storyStages: { ...storyStagesProperty, description: 'Check the five properties before writing inline prose. Supply this alone.' },
-                path: { type: 'string', minLength: 1, description: 'Local candidates directory or its selected scenario.md. Supply one of path, storyStages or synopses.' },
+                path: { type: 'string', minLength: 1, description: 'Local candidates directory or its selected scenario.md. Supply one of path, storyStages, synopses or synopsesPath.' },
                 pacingTiming: { type: 'object', additionalProperties: false, required: ['scenarioSha256', 'source', 'durationSeconds', 'ends'],
                     description: 'With path alone, recheck a named edit against scenario-json.pacing using measured end seconds per event. Concurrent events share one end. Read pacing.scenarioSha256 first.',
                     properties: { pacingRead: zodToJsonSchema(pacingReadSchema, { $refStrategy: 'none' }),
@@ -5277,6 +5377,7 @@ Returns: counts (violations · warnings · deferred) and two lists — structure
                 throughEvent: { type: 'integer', minimum: 1, description: 'Audience-only read through this 1-based performance event in a single scenario.md, including simultaneous action. Use with path alone.' },
                 authoring: { type: 'boolean', description: 'Check a new or rewritten scenario against its selected synopsis, performed beats and primary hook.' },
                 format: { type: 'string', enum: ['shorts-9x16', 'youtube-long-16x9'], description: 'For inline synopses, return writing and shot practices for each selected hook factor in this format.' },
+                synopsesPath: { type: 'string', minLength: 1, description: 'Absolute path of a JSON file holding {synopses}, the array alone or a single option. Use it instead of synopses when the draft is already saved.' },
                 synopses: { type: 'array', minItems: 1, description: 'Synopsis-only options. Validation reads no files.', items: {
                         type: 'object', additionalProperties: false, required: ['direction', 'text', 'primaryHookType', 'beats', 'storyStages'], properties: {
                             direction: { type: 'string', pattern: '^D[1-9][0-9]*$' }, text: { type: 'string', minLength: 1 }, primaryHookType: { type: 'string', enum: primaryHookTypeIds },
@@ -5286,6 +5387,7 @@ Returns: counts (violations · warnings · deferred) and two lists — structure
                             beats: { type: 'array', minItems: 2, items: { type: 'object', additionalProperties: false, required: ['functions', 'name', 'quote', 'turn'],
                                     properties: { functions: { type: 'array', minItems: 1, uniqueItems: true, items: { type: 'string', enum: beatFunctions.map(row => row[0]) } }, name: passageProperty, quote: passageProperty, turn: passageProperty } } },
                             storyStages: storyStagesProperty,
+                            returnPlan: returnPlanSchema,
                             promises: zodToJsonSchema(promisesSchema, { $refStrategy: 'none' }),
                             reading: synopsisReading,
                         },
@@ -5391,12 +5493,13 @@ TOOLS.push({ name: 'kling_voice_register', title: 'Register a Kling voice ID',
             operation: { type: 'string', enum: [...new Set(Object.values(VIDEO_ADAPTERS).map(adapter => adapter.operation))], description: 'One operation of that engine, e.g. image. Needs engine.' }
         },
         additionalProperties: false }, annotations: { readOnlyHint: true, openWorldHint: false } }, { name: 'flow_session', title: 'Manage an explicitly approved Google Flow project and take',
-    description: 'Only on explicit authorization for the direct Google Flow route. Use the user-selected Ego Lite profile and one dedicated agent space per concurrent video. Distinct shots can render concurrently within a project. Character registration is mandatory first: after bind or create, inspect sheets (requiredCharacters and pendingCharacters), sync each non-voiceOnly episode character face (and current turnaround when present) with sheets:true, and register every required character with character before any Flow image generation, shot sync, draft, video generation, batch, or direct editor work. Shot sync, draft, generate and batch refuse while any episode character is unregistered, even on characterless shots or Frames mode. Inspect sheets locally. Create, bind or replace one project per channel. Check balance. Sync approved pictures. Keep all previz movies local. Only explicitly supplied non-previz footage can use motionApproval with Ingredients and matching duration. Check diff.registrations and sync any missing background or prop sheets before drafting. Repeat diff. Generate one take with confirmDirect, confirmCharge, planId, maxCredits and maxTotalCredits. Or batch approved entries with stable request IDs, manifests and caps. No purchases. Observe, download, status, stop or resume. Never retry an uncertain dispatch. Close only when the user accepts losing the full quote. Use video_status select_take on the returned selectionPlanId after review. For every bound character sample use action voice with owner, spaceId, revision from sheets.voiceStatus and voice.operation inspect, sync, attach or create. Inspect by voiceName for library voices. Sync with returned voiceName, flowAudioId and audioSha256. Reuse across variants. Never retry an uncertain create. Check pendingVoices. Spoken shots require Ingredients and verified voiceLinks. Optional voiceDirections cannot replace them. For visible cast use /video (mode: ingredients) with explicit compositionGuide:true approval. The opening guides composition without pinning the first frame. Frames (/animate) disables registered characters. Reserve it for empty-cast shots. Use openingContains only in Frames. Pass reviewedStart and noPreviz:true for staged shots. Verify diff.characters and active materials before charging. Split shots above three visible actors.',
+    description: 'Use only for authorized Google Flow. Preflight blocks spoken lines without English acting.direction (shot_acting_required). Check each numbered delivery in diff after repair. Bind or create one project per channel on the selected Ego Lite profile. Before any Flow image, shot sync, draft, batch or editor work, check sheets and pendingCharacters, sync every non-voiceOnly face and current turnaround with sheets:true, then register each with character. For bound samples use voice with owner, spaceId, sheets.voiceStatus revision and voice.operation inspect, sync, attach or create. Reuse voiceName, flowAudioId and audioSha256. Never retry uncertain creation. Check pendingVoices and balance. Use preflight with up to 40 checks (same shot settings as diff) for compact local blockers and manifests. Inspect includeReview:true or diff for prompt, cast, active materials, voiceLinks and registrations before charging. Sync missing approved pictures. Reserve Frames and openingContains for empty, silent shots. Use Ingredients with compositionGuide:true approval for visible actors and verified voiceLinks for speech. Use reviewedStart and noPreviz:true for staged shots. Keep previz local. Only explicitly supplied footage with matching duration may use motionApproval. Draft then generate once with planId, confirmDirect, confirmCharge, maxCredits and maxTotalCredits. Batch approved videos with action batch, stable IDs, manifests and caps. For independent native Google Flow image plans use action image_batch with imageEntries (planId, directory, characters), rights, confirmDirect and maxCredits:0. Both actions open up to four editors by default. Set parallelism:1 for serial work or parallelSpaceIds to supply existing editors. continueIndependent:true isolates local failures. No purchases. Use checkpoint for progress and recovery, status for detail. Observe uncertain dispatches, never resend. Close only with user approval of full loss. Download, review and use video_status select_take with selectionPlanId.',
     inputSchema: zodToJsonSchema(flowToolSchema, { $refStrategy: 'none' }),
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true } }, { name: 'flow_prepare', title: 'Inspect a storyboard for Google Flow',
-    description: 'Preview Google Flow locally. Inspect one saved shot or part, a scene or all episode units. Reports ordered images, requiredCharacters that must be registered in Flow first, local voice pins, native lines, draft prompt, timing and blockers. No browser, upload, remote quote, approval, model change or generation. A preview cannot be executed.',
+    description: 'Preview Google Flow locally. Start with detail:summary for all units. Inspect a scene or shot in full for details. Reports ordered images, requiredCharacters that must be registered in Flow first, local voice pins, native lines, draft prompt, timing and blockers. No browser, upload, remote quote, approval, model change or generation. A preview cannot be executed.',
     inputSchema: { type: 'object', additionalProperties: false, required: ['action', 'episode'], properties: {
             action: { type: 'string', enum: ['inspect'] },
+            detail: { type: 'string', enum: ['summary', 'full'], default: 'full' },
             episode: { type: 'string', description: 'Absolute episode directory under the channel episodes folder.' },
             sceneNo: { type: 'integer', minimum: 1 },
             part: { type: 'string', minLength: 1, description: 'Saved shot ID, part letter or applied group key. Requires sceneNo.' },
@@ -5407,8 +5510,9 @@ TOOLS.push({ name: 'kling_voice_register', title: 'Register a Kling voice ID',
     description: 'Repeat the preview inputs with expectedRevision and proposalId from video_group_preview. Save the returned call boundaries. Protect submitted work and approvals. No generation or approval. Plan exactly once per returned part.',
     inputSchema: { type: 'object', additionalProperties: false, properties: { ...groupProperties, expectedRevision: groupDigest, proposalId: groupDigest },
         required: ['episode', 'sceneNo', 'expectedRevision', 'proposalId'] },
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false } }, { name: 'video_plan', title: 'Plan a video with saved model settings', description: 'For an applied H3 camera pair use its group key as part once for both shots. Otherwise plan one generated scene with episode, sceneNo and requestId, or on a shot-video board (STORY.shotVideoVersion 1 or 2) one shot with part set to its shot id: that call carries the shot\'s own camera work, three states, start image and the cast it shows, and is refused until the shot states them (scene_shot_required, shot_camera_required, shot_action_required). Its length is planned from what the shot holds: its lines at the board language\'s rate, or a longer staged action the card states as duration, on the model\'s clip grid. Every generated shot needs a storyboard opening (shot_image_required). On version 2 keep the continuous run within 14 seconds. Inspect requiredPictures for ordered moment IDs, shot IDs, file hashes and adapter fields. Unsupported combinations report each unmapped shot, frame and input before a plan can be approved. The result contains member shotIds, image and voice bindings, a quote, the named promptTemplate of what the call renders and a plan ID for video_approve and video_execute. For a revision, compare changed prompt lines and reference slots in revisionComparison before generation. Name the previous request or exact plan, or use purpose revision to compare the selected take in this production store. For an unpaired shot the plan carries that one shot: revise its direction on the card (shot_icons, shot_prompt) and save an authored prompt with prompt_write and part set to the shot id; a scene there has no prompt, referenceContinuity or parts, and each shot has its own ten attempts. On other boards a plan carries the whole scene. It compiles all member shots in playback order, including framing, actions, timed image roles, cut boundaries and one continuous audio track, and the first shot can use the scene opening. On shot_image_unbound, use splitBefore and shotGroups to author parts of the same scene and replan them. For gateway H3 edit shot directions and referenceContinuity. For routes accepting an authored prompt, edit story_scene.videoDirection.prompt. Keep all original shots in one request, including in a production copy. A scene generated in parts (story_scene parts) is planned once per part with part (A for the first); each part is one request over its own shots, with its own ten attempts, and keeps the scene number. On the GenAI engine the call is one scene-mode request (POST /v1/generations, mode scene): the prompt keeps its {name} placeholders, the gateway numbers them, and /v1/generations/validate confirms the numbering, frames and cuts before the plan is saved (sceneValidation). promptGuidance carries the writing sentence for the selected model, its reference page and an advice entry for each count outside the range the vendor guide recommends; advice never refuses a plan. The planner uses the authored speech delivery, scene soundtrack, pinned voices and model-generated voice choice to select a supported operation. Voice and image capacity apply to the selected render. No generation.',
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false } }, { name: 'video_plan', title: 'Plan a video with saved model settings', description: 'For an applied H3 camera pair use its group key as part once for both shots. Otherwise plan one generated scene with episode, sceneNo and requestId, or on a shot-video board (STORY.shotVideoVersion 1 or 2) one shot with part set to its shot id: that call carries the shot\'s own camera work, three states, start image and the cast it shows, and is refused until the shot states them (scene_shot_required, shot_camera_required, shot_action_required). Its length is planned from what the shot holds: its lines at the board language\'s rate, or a longer staged action the card states as duration, on the model\'s clip grid. Every generated shot needs a storyboard opening (shot_image_required). On version 2 keep the continuous run within 14 seconds. Inspect requiredPictures for ordered moment IDs, shot IDs, file hashes and adapter fields. Unsupported combinations report each unmapped shot, frame and input before a plan can be approved. The result contains member shotIds, image and voice bindings, a quote, the named promptTemplate of what the call renders and a plan ID for video_approve and video_execute. For a revision, compare changed prompt lines and reference slots in revisionComparison before generation. Name the previous request or exact plan, or use purpose revision to compare the selected take in this production store. For an unpaired shot the plan carries that one shot: revise its direction on the card (shot_icons, shot_prompt) and save an authored prompt with prompt_write and part set to the shot id; a scene there has no prompt, referenceContinuity or parts, and each shot has its own ten attempts. On other boards a plan carries the whole scene. It compiles all member shots in playback order, including framing, actions, timed image roles, cut boundaries and one continuous audio track, and the first shot can use the scene opening. On shot_image_unbound, use splitBefore and shotGroups to author parts of the same scene and replan them. Edit shot directions and referenceContinuity, or save the exact wording in story_scene.videoDirection.prompt; every route sends it, gateway H3 included. Keep all original shots in one request, including in a production copy. A scene generated in parts (story_scene parts) is planned once per part with part (A for the first); each part is one request over its own shots, with its own ten attempts, and keeps the scene number. On the GenAI engine the call is one scene-mode request (POST /v1/generations, mode scene): the prompt keeps its {name} placeholders, the gateway numbers them, and /v1/generations/validate confirms the numbering, frames and cuts before the plan is saved (sceneValidation). promptGuidance carries the writing sentence for the selected model, its reference page and an advice entry for each count outside the range the vendor guide recommends; advice never refuses a plan. The planner uses the authored speech delivery, scene soundtrack, pinned voices and model-generated voice choice to select a supported operation. Voice and image capacity apply to the selected render. No generation.',
     inputSchema: { ...videoContextSchema, properties: { ...videoContextSchema.properties,
+            higgsfieldHandoff: { type: 'boolean', description: 'Explicit Higgsfield Muse Video 2 MCP export only. Returns local ordered references, hashes and generation parameters without upload, credit quote, approval or executable plan. Use the host MCP for a fresh quote and obtain consent before submission.' },
             wholeScene: { type: 'boolean', enum: [true], description: 'Storyboard authoring mode. Requires one native request for the complete scene. Refuses a route that would split it.' },
             prompt: { type: 'string', minLength: 1, maxLength: 32000, description: 'Optional assertion of the complete storyboard prompt. Save revisions with story_scene.videoDirection.prompt and combine the original scene’s shot directions in its one prompt. For an unpaired shot the prompt is one shot’s: save it with prompt_write and part set to the shot id.' },
             sceneNo: { type: 'integer', minimum: 1, description: 'Storyboard scene number. Plans one clip for all its ordered shots, with part for the shots of that part, or on a shot-video board for the saved pair or unpaired shot named by part.' },
@@ -5421,7 +5525,7 @@ TOOLS.push({ name: 'kling_voice_register', title: 'Register a Kling voice ID',
             changeNote: { type: 'string', minLength: 1, maxLength: 1000, description: 'What changed for this candidate.' },
             operation: { type: 'string', enum: ['text', 'image', 'reference', 'audio', 'keyframe', 'control', 'extend', 'edit', 'retake'], description: 'Optional assertion of the operation selected for the scene’s media and voice direction.' },
             tool: { type: 'string', description: 'Optional exact installed adapter tool, checked against the saved selection.' },
-            args: { type: 'object', additionalProperties: true, description: 'Adapter-specific fields. New H3 takes use no native score. Attach an ACE cue for music. generateAudio controls the entire soundtrack. Omit model/resolution to inherit the saved selection.' } } },
+            args: { type: 'object', additionalProperties: true, description: 'Adapter-specific fields. New H3 takes use no native score. Attach a Lyria cue for music. generateAudio controls the entire soundtrack. Omit model/resolution to inherit the saved selection.' } } },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false } }, { name: 'video_execute', title: 'Execute an authorized video plan', description: 'Execute a saved video_plan under the episode spending authorization. Refused (video_approval_required) until the user approves this plan with video_approve, or approves every shot (auto). Revalidates selection, inputs, price and provider configuration, reserves budget atomically and records submission identity. Repeated completed requests reuse their result; pending or ambiguous submissions are never resubmitted. API work can incur charges; host-managed video requires an external host handoff.',
     inputSchema: { type: 'object', additionalProperties: false, properties: { episode: { type: 'string', description: 'Absolute episode directory used by video_plan.' }, planId: { type: 'string', pattern: '^[a-f0-9]{64}$', description: 'Plan ID returned by video_plan.' } }, required: ['episode', 'planId'] },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true } }, { name: 'video_approve', title: "Record approval for a scene or shot video",
@@ -5466,6 +5570,11 @@ for (const tool of TOOLS) {
     if (!IMAGE_ADAPTERS[tool.name])
         continue;
     tool.inputSchema.properties = { ...tool.inputSchema.properties, imageContext: { ...imageContextSchema, description: 'Managed image context: binds saved selection, spending limits and duplicate protection.' } };
+    if (tool.name.startsWith('gpt_image_')) {
+        Object.assign(tool.inputSchema.properties.model, { enum: AVAILABLE_GPT_IMAGE_MODELS });
+        Object.assign(tool.inputSchema.properties.prompt, { maxLength: 32000 });
+        tool.inputSchema.required = [...(tool.inputSchema.required ?? []), 'imageContext'];
+    }
     if (tool.name.startsWith('mlx_image_')) {
         Object.assign(tool.inputSchema.properties, { transparent: { type: 'boolean', description: 'Qwen-Image-2.1 only; preserve native PNG alpha. Requires compatible installed backend.' } });
         const steps = tool.inputSchema.properties.steps;
@@ -5477,6 +5586,7 @@ TOOLS.push({ name: 'image_catalog', title: 'Inspect image adapters and models',
     description: 'Read installed image adapter contracts, model retirement dates and capability boundaries. Name an engine, and an operation to narrow it, for those adapters with their parameters as JSON Schema: parameters.common holds the names that mean the same across image adapters and parameters.options the adapter\'s own. No provider request or model loading. Research-only APIs are listed as unimplemented. Use image_plan to validate a concrete request.',
     inputSchema: { type: 'object', properties: {
             engine: { type: 'string', enum: [...new Set(Object.values(IMAGE_ADAPTERS).map(adapter => adapter.engine))], description: 'Image engine as saved in models.image.engine, e.g. astra-genai.' },
+            model: { type: 'string', enum: AVAILABLE_GPT_IMAGE_MODELS }, api: { type: 'string', enum: ['images', 'responses'] },
             operation: { type: 'string', enum: ['text', 'edit'], description: 'One operation of that engine. Needs engine.' }
         },
         additionalProperties: false }, annotations: { readOnlyHint: true, openWorldHint: false } }, { name: 'image_plan', title: 'Plan an image with saved selection',
@@ -5492,9 +5602,9 @@ TOOLS.push({ name: 'image_catalog', title: 'Inspect image adapters and models',
     inputSchema: { type: 'object', additionalProperties: false, properties: { directory: { type: 'string', description: 'Absolute directory from image_plan.' }, planId: { type: 'string', pattern: '^[a-f0-9]{64}$', description: 'Saved plan ID.' },
             flowLimit: zodToJsonSchema(flowLimitSchema, { $refStrategy: 'none' }), apiApproval: zodToJsonSchema(apiApprovalSchema, { $refStrategy: 'none' }) }, required: ['directory', 'planId'] },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true } }, { name: 'image_status', title: 'Inspect or reconcile an image receipt',
-    description: 'Read, refresh or reconcile a managed image receipt. Read is local. Refresh recovers the existing provider result and updates the receipt. A lost H3 acknowledgement can be recovered within 23 hours with the exact body and idempotency key. The gateway returns the existing job or accepts the first submission if it never arrived. Reconcile requires terminal and billing evidence plus spentUsd. For a stopped stateless Gemini attempt with no ID, use retainReservation instead of spentUsd only with explicit operator authorization and evidence. Use image_plan and image_execute for a distinct attempt. Do not reconcile a request still running at the provider.',
-    inputSchema: { type: 'object', additionalProperties: false, properties: { directory: { type: 'string', description: 'Absolute directory.' }, requestId: { type: 'string', description: 'Original request ID.' }, action: { type: 'string', enum: ['read', 'reconcile', 'refresh'], description: 'Defaults to local read. Refresh recovers an existing GenAI image request. An unacknowledged H3 request can replay the exact submission under the same key.' }, executorStopped: { type: 'boolean', description: 'Required true to reconcile submitting: verify the executor has exited and provider is terminal. A live local owner is rejected.' }, evidence: { type: 'string', description: 'For reconcile: actual terminal status and billing evidence reference.' }, retainReservation: { type: 'boolean', const: true, description: 'Close an uncertain Gemini call without a remote ID. Requires executorStopped and operator evidence. Keep the reservation until billing is verified.' }, spentUsd: { type: 'number', minimum: 0, description: 'For reconcile: verified total charge, including failed generation.' } }, required: ['directory', 'requestId'] },
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true } });
+    description: '⚠️ HITL approval is required to cancel background work or delete a stored Responses result. Read, refresh or reconcile a managed image receipt. Read is local. Refresh recovers the existing provider result and updates the receipt. A lost H3 acknowledgement can be recovered within 23 hours with the exact body and idempotency key. The gateway returns the existing job or accepts the first submission if it never arrived. Reconcile requires terminal and billing evidence plus spentUsd. For a stopped stateless Gemini attempt with no ID, use retainReservation instead of spentUsd only with explicit operator authorization and evidence. Use image_plan and image_execute for a distinct attempt. Do not reconcile a request still running at the provider.',
+    inputSchema: { type: 'object', additionalProperties: false, properties: { directory: { type: 'string', description: 'Absolute directory.' }, requestId: { type: 'string', description: 'Original request ID.' }, action: { type: 'string', enum: ['read', 'reconcile', 'refresh', 'cancel', 'delete'], description: 'Defaults to local read. Refresh recovers an existing GenAI image request. An unacknowledged H3 request can replay the exact submission under the same key.' }, executorStopped: { type: 'boolean', description: 'Required true to reconcile submitting: verify the executor has exited and provider is terminal. A live local owner is rejected.' }, evidence: { type: 'string', description: 'For reconcile: actual terminal status and billing evidence reference.' }, retainReservation: { type: 'boolean', const: true, description: 'Close an uncertain Gemini call without a remote ID. Requires executorStopped and operator evidence. Keep the reservation until billing is verified.' }, spentUsd: { type: 'number', minimum: 0, description: 'For reconcile: verified total charge, including failed generation.' } }, required: ['directory', 'requestId'] },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true } });
 TOOLS.push(...episodeAuthoringTools.map(entry => entry.tool));
 for (const { name, source, description } of storyboardAliases) {
     const original = TOOLS.find(tool => tool.name === source);
@@ -5511,7 +5621,7 @@ for (const tool of TOOLS) {
     const adapter = MUSIC_ADAPTERS[tool.name];
     if (!adapter)
         continue;
-    tool.description = 'Historical endpoint for ' + tool.name + '. New songs, scores and musical effects use the connected ACE Music service. Call music_plan for a host handoff.';
+    tool.description = 'Historical endpoint for ' + tool.name + '. New songs, scores and musical effects use Google Lyria. Call music_plan and music_execute.';
     tool.inputSchema.properties = { ...tool.inputSchema.properties, musicContext: musicContextSchema };
 }
 TOOLS.push(...UPSCALE_TOOLS);

@@ -269,7 +269,7 @@ function savedStillEngine(imageModel) {
   if (!e) return null;
   if (e === 'gemini-image') return {engine:e, model:imageModel.model};
   const engine = e === 'host' ? 'host' : e === 'gpt-image' ? 'gpt' : 'local';   // zimage · mlx — on-device, $0
-  return { engine, quality: engine === 'gpt' ? imageModel.quality || 'high' : undefined };
+  return { engine, ...(engine==='gpt'?{model:imageModel.model}:{}), quality: engine === 'gpt' ? imageModel.quality || 'high' : undefined };
 }
 
 function stillSlots(scenes, imageProvider, imageModel) {
@@ -359,6 +359,10 @@ function costFingerprint(scenes) {
 function forecastRows(slots) {
   return slots.map((slot) => {
     const plan = slot.plan;
+    if(slot.engine==='gpt'&&slot.model&&!['gpt-image-2','gpt-image-2-2026-04-21'].includes(slot.model)){
+      const why='Use image_plan for '+slot.model+' with all inputs and outputs.';
+      return {key:null,qty:1,liveQuoteRequired:true,memo:why,slot,route:{why}};
+    }
     if (plan?.liveQuoteRequired) return {key:null, qty:slot.duration, liveQuoteRequired:true, memo:plan.reason, slot, route:{why:plan.reason}};
     const base = slot.engine === 'gemini-image' ? {key:'image.' + slot.model + '.1K', fixedQty:1, why:'Gemini 1K output only. Add input and thinking tokens.'} : plan ? { key: plan.priceKey, fixedSeconds: plan.billedSeconds || plan.durationSeconds,
       why: plan.tool + ' · ' + plan.model + ' · ' + plan.reason } : ROUTES[slot.kind + '/' + slot.engine];

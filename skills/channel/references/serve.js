@@ -40,6 +40,7 @@ const path = require('path');
 const http = require('http');
 const os = require('os');
 const vm = require('vm');
+const { episodeIdentity, distinctStoryboards } = require('../../_shared/episode-identity.js');
 const { evaluateWindowScript } = require('../../_shared/scenes-vm.js');
 const { execFileSync, spawn } = require('child_process');
 
@@ -165,75 +166,48 @@ function channelDir(root, slug) {
   return path.join(root, slug);
 }
 
-// Older production copies live beside their episode because selected takes still link there.
-function listedStoryboardTopics(dir, requestedTopic) {
-  const episodes = path.join(dir, 'episodes');
-  const topics = listDirs(episodes).filter(topic => {
-    const board = path.join(episodes, topic, 'storyboard');
-    return isDir(board) && insideReal(dir, board);
-  });
-  const candidates = new Set(topics);
-  const parents = new Map();
-  for (const topic of topics) {
-    const marker = path.join(episodes, topic, '.work', 'review-parent');
-    if (!isFile(marker)) continue;
-    const parent = readInside(dir, marker)?.trim();
-    if (parent !== topic && candidates.has(parent)) parents.set(topic, parent);
-  }
-  // Keep a board visible when its marker cannot identify a standalone parent.
-  return topics.filter(topic => {
-    const parent = parents.get(topic);
-    return topic === requestedTopic || !parent || parents.has(parent);
-  });
+function isStoryboardTopic(dir, topic) {
+  if (!topic || topic.startsWith('.') || path.basename(topic) !== topic) return false;
+  const board = path.join(dir, 'episodes', topic, 'storyboard');
+  return isDir(board) && insideReal(dir, board);
 }
 
-/** Every directory under data/ that looks like a channel — a slug-shaped name holding a
- *  profile.md, episodes/ or assets/. Stray files at the root (a screenshot, README.md)
- *  and directories in another naming are skipped. */
+function channelProfile(root, slug) {
+  if (!SLUG_RE.test(slug)) return null;
+  const dir = channelDir(root, slug);
+  const profile = path.join(dir, 'profile.md');
+  if (!isFile(profile) && !isDir(path.join(dir, 'episodes')) && !isDir(path.join(dir, 'assets'))) return null;
+  const source = readInside(dir, profile);
+  const fm = frontmatter(source);
+  return { slug, name: fm.name || slug, status: fm.status || null, profile: source !== null };
+}
+
+/** Every channel badge counts exactly the entries shown on its corresponding page. */
 function listChannels(root) {
-  return listDirs(root)
-    .filter((slug) => SLUG_RE.test(slug))
-    .map((slug) => {
-      const dir = channelDir(root, slug);
-      const hasProfile = isFile(path.join(dir, 'profile.md'));
-      if (!hasProfile && !isDir(path.join(dir, 'episodes')) && !isDir(path.join(dir, 'assets'))) return null;
-      const profileText = readInside(dir, path.join(dir, 'profile.md'));
-      const fm = frontmatter(profileText);
-      return {
-        slug,
-        name: fm.name || slug,
-        status: fm.status || null,
-        // `hasProfile` decides whether the channel is listed at all; what the badge reports
-        // is whether the profile could actually be read (a symlink out is refused).
-        profile: profileText !== null,
-        // The same predicate the two list routes apply — otherwise the badge counts an
-        // episode the page will not show.
-        storyboards: listedStoryboardTopics(dir).length,
-        novels: listNovels(root, slug).length,
-        // Through the lister, not a directory count — it also drops a character dir with
-        // neither an identity sheet nor an image, and the badge has to match the page.
-        characters: listCharacters(root, slug).length,
-      };
-    })
-    .filter(Boolean);
+  return listDirs(root).map(slug => channelProfile(root, slug)).filter(Boolean).map(profile => ({
+    ...profile,
+    storyboards: listStoryboards(root, profile.slug, { countOnly: true }).length,
+    novels: listNovels(root, profile.slug).length,
+    characters: listCharacters(root, profile.slug).length,
+  }));
 }
 
 const TITLE_SUFFIX_RE = /\s*[—–-]?\s*(storyboard|스토리보드)\s*$/i;
-const EPISODE_PREFIX_RE = /^ep(?:isode)?\.?\s*0*(\d+)(?=$|[\s.·:—–-])\s*[.·:—–-]?\s*/i;
+const EPISODE_PREFIX_RE = /^ep(?:isode|-l)?\.?\s*0*(\d+)(?=$|[\s.·:—–-])\s*[.·:—–-]?\s*/i;
 // `series: 소셜 페이지 만들기 (1/3)` → the playlist name and the episode's place in it
 const SERIES_PART_RE = /^(.*?)\s*[(（]\s*(\d+\s*\/\s*\d+)\s*[)）]\s*$/;
 
-/** The playlist an episode belongs to — the frontmatter `series:` line (the same line
- *  pundago's site reads for its tabs). null when the line is absent. */
-function seriesOf(fm) {
-  const raw = (fm.series || '').trim();
+/** Prefer the explicit playlist in storyboard.md. New boards can have only scenes.js. */
+function seriesOf(...candidates) {
+  const raw = candidates.find(value => typeof value === 'string' && value.trim())?.trim();
   if (!raw) return { series: null, seriesPart: null };
   const m = raw.match(SERIES_PART_RE);
   return m ? { series: m[1].trim() || raw, seriesPart: m[2].replace(/\s+/g, '') } : { series: raw, seriesPart: null };
 }
 
 function episodeTitle(topic, candidates) {
-  const episode = topic.match(/^ep0*(\d+)(?=-|$)/i);
+  const episode = topic.match(/^(?:ep(?:-l)?|s\d+e)0*(\d+)(?=[-_]|$)/i);
+  const label = episode && (/^ep-l/i.test(topic) ? 'EP-L' : 'EP') + episode[1].padStart(2, '0');
   for (const value of candidates) {
     if (typeof value !== 'string') continue;
     const title = value.trim();
@@ -241,9 +215,9 @@ function episodeTitle(topic, candidates) {
     if (!episode) return title;
     const prefix = title.match(EPISODE_PREFIX_RE);
     const name = prefix?.[1] === episode[1] ? title.slice(prefix[0].length) : title;
-    if (name) return `EP${episode[1].padStart(2, '0')} · ${name}`;
+    if (name) return label + ' · ' + name;
   }
-  return episode ? `EP${episode[1].padStart(2, '0')}` : topic;
+  return label || topic;
 }
 
 function coverImage(dir, episode, format) {
@@ -259,28 +233,32 @@ function coverImage(dir, episode, format) {
   return null;
 }
 
-function listStoryboards(root, slug, requestedTopic) {
+function listStoryboards(root, slug, { countOnly = false, pendingHtml } = {}) {
   const dir = channelDir(root, slug);
   const epRoot = path.join(dir, 'episodes');
-  const states = new Map(episodeStates(dir).map((s) => [s.topic, s]));
-  return listedStoryboardTopics(dir, requestedTopic).reverse()
-    .map((topic) => {
+  const states = new Map((countOnly ? [] : episodeStates(dir)).map(s => [s.topic, s]));
+  const entries = listDirs(epRoot).filter(topic => isStoryboardTopic(dir, topic))
+    .flatMap(topic => {
       const episode = path.join(epRoot, topic), sb = path.join(episode, 'storyboard');
       const md = readInside(dir, path.join(sb, 'storyboard.md'));
       const fm = frontmatter(md);
       const scenes = readInside(dir, path.join(sb, 'scenes.js'));
+      const html = path.join(sb, 'storyboard.html');
+      const hasHtml = topic === pendingHtml || (isFile(html) && insideReal(dir, html));
+      if (scenes == null && md == null && !hasHtml) return [];
       let win;
       try { if (scenes) win = evaluateWindowScript(scenes, { timeoutMs: 2000 }); }
       catch { /* Markdown and literal format remain available if the board cannot run. */ }
       const fmt = typeof win?.FORMAT === 'string' ? win.FORMAT : scenes?.match(/window\.FORMAT\s*=\s*["']([^"']+)["']/)?.[1];
       const scenario = readInside(dir, path.join(sb, 'scenario.md'));
       const heading = firstHeading(md)?.replace(TITLE_SUFFIX_RE, '');
-      const title = (win && require('../../storyboard/references/structure-contract.js').episodeTitle(win)) || episodeTitle(topic, [fm.title, win?.SB_DOC?.title, firstHeading(scenario), heading]);
+      const title = (win && require('../../storyboard/references/structure-contract.js').episodeTitle(win))
+        || episodeTitle(topic, [fm.title, win?.SB_DOC?.title, win?.SB_DOC?.displayTitle, win?.STORY?.title, firstHeading(scenario), heading]);
       const st = states.get(topic) || {};
       const base = '/files/' + slug + '/episodes/' + encodeURIComponent(topic) + '/';
-      const cover = coverImage(dir, episode, fmt);
-      const { series, seriesPart } = seriesOf(fm);
-      return {
+      const cover = !countOnly && coverImage(dir, episode, fmt);
+      const { series, seriesPart } = seriesOf(fm.series, win?.SB_DOC?.series, win?.STORY?.series);
+      const row = {
         topic,
         title,
         status: fm.status || null,
@@ -289,9 +267,9 @@ function listStoryboards(root, slug, requestedTopic) {
         seriesPart,
         format: fmt || null,
         cover: cover ? base + cover : null,
-        images: listFiles(path.join(sb, 'images')).filter((f) => IMAGE_RE.test(f)).length,
+        images: countOnly ? 0 : listFiles(path.join(sb, 'images')).filter((f) => IMAGE_RE.test(f)).length,
         has: {
-          html: isFile(path.join(sb, 'storyboard.html')),
+          html: hasHtml,
           research: isFile(path.join(sb, 'research.md')),
           script: isFile(path.join(sb, 'script.md')),
           scenes: !!scenes,
@@ -301,7 +279,25 @@ function listStoryboards(root, slug, requestedTopic) {
         blocked: st.blocked || [],
         href: base + 'storyboard/storyboard.html',
       };
+      const parent = readInside(dir, path.join(episode, '.work', 'review-parent'))?.trim();
+      const sources = [fm.topic, frontmatter(scenario).topic, win?.SB_DOC?.topic, win?.STORY?.topic];
+      const snapshot = win?.PRODUCTION?.projectSettings?.snapshot;
+      if (typeof snapshot === 'string' && path.isAbsolute(snapshot)) {
+        const origin = path.dirname(path.dirname(snapshot));
+        if (path.dirname(origin).normalize() === epRoot.normalize() &&
+            snapshot === path.join(origin, '.work', 'model-settings.json')) sources.push(path.basename(origin));
+      }
+      const language = win?.STORY?.language || win?.LANGUAGES?.speech;
+      // A retake may change the headline and replace every media path.
+      const shots = win?.SCENES;
+      const outline = Array.isArray(shots) && shots.length > 1 && shots.every(s =>
+        typeof s?.id === 'string' && s.id.trim() && typeof s.summary === 'string' && s.summary.trim())
+        ? JSON.stringify(shots.map(s => [s.id, s.summary])) : null;
+      let real;
+      try { real = fs.realpathSync(sb); } catch { return []; }
+      return [{ row, parent, sources, language, outline, real, id: episodeIdentity(topic, win?.STORY?.titlePlan) }];
     });
+  return distinctStoryboards(entries);
 }
 
 /** catalog.md rows of kind "character": id → note. */
@@ -318,17 +314,18 @@ function catalogNotes(dir) {
   return notes;
 }
 
-// Panel order — face, then front, then back, which is the order the reference set is handed
+// Panel order — face, then front, then side, then back, which is the order the reference set is handed
 // to a generation call (video-model-selection §The character panels) and the order a person reads a model sheet.
 // Naming is not uniform across channels, so the rank is read off the filename: anything
-// carrying face/head is the face, anything carrying back/rear is the rear, everything else
+// carrying face/head is the face, side is the side, anything carrying back/rear is the rear, everything else
 // (body, front, front-body, real, three-quarter) is a front view. Within one rank the
 // shorter name wins, because a variant earns its length from a suffix — head-closeup.png
 // comes before head-closeup-pre-led.png, so a card shows the canonical panel, not an old take.
 function panelRank(file) {
   const n = file.toLowerCase();
   if (/(^|[^a-z])(face|head)([^a-z]|$)/.test(n)) return 0;
-  if (/(^|[^a-z])(back|rear)([^a-z]|$)/.test(n)) return 2;
+  if (/(^|[^a-z])(back|rear)([^a-z]|$)/.test(n)) return 3;
+  if (/(^|[^a-z])side([^a-z]|$)/.test(n)) return 2;
   return 1;
 }
 
@@ -1228,4 +1225,4 @@ function main() {
 
 if (require.main === module) main();
 
-module.exports = { listChannels, listStoryboards, listNovels, listCharacters, characterDetail, insideReal };
+module.exports = { listChannels, channelProfile, listStoryboards, isStoryboardTopic, listNovels, listCharacters, characterDetail, insideReal };

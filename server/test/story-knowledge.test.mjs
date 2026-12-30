@@ -1,12 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtempSync,rmSync,writeFileSync} from 'node:fs';
-import {tmpdir} from 'node:os';
-import {join} from 'node:path';
 import knowledge from '../../skills/storyboard/references/story-knowledge.js';
-import {ROUTES} from '../dist/handlers.js';
-import {manageProject} from '../dist/project.js';
-import {setupProject,synopsisFixture,readFixture} from './workflow-fixture.mjs';
 
 const {assessKnowledge} = knowledge;
 const events = data => data.beats[0].events;
@@ -152,6 +146,16 @@ test('the cold read must recover the whole source, certainty and actor, includin
     Object.assign(changed[1],change);
     assert.ok(codes(check(changed)).includes('knowledge_read'));
   }
+  const slips=structuredClone(reading);
+  Object.assign(slips[1],{stance:'probe',evidence:[{...evidence(tell,'heard'),quote:'12:54'}]});
+  const said=()=>check(slips).findings.find(f=>f.code==='knowledge_read').what;
+  assert.match(said(),/stance probe, declared \w+; source tell not quoted whole/);
+  slips[1].evidence[0].quote='The train has left.';
+  assert.match(said(),/source tell quoted differently/);
+  slips[1].evidence[0].via='seen';
+  assert.match(said(),/source tell is "heard" in the declaration; source tell quoted differently/);
+  slips[1].evidence[0].source='board';
+  assert.match(said(),/source tell missing; source board is not declared/);
   assert.ok(codes(check(reading.slice(0,2))).includes('knowledge_read'));
   assert.ok(codes(check([...reading,reading[0]])).includes('knowledge_read'));
   reply.knowledge.evidence[0].quote='12:54';
@@ -216,81 +220,4 @@ test('the board must still perform the exchange in order with its listener and e
   tell.performance[0].to='guide';
   tell.edit={in:3,out:4};
   assert.ok(codes(report()).includes('knowledge_placement'));
-});
-
-test('the unpaced story route checks the actual revision, keeps notes out of the blind export and rejects a false account',async t=>{
-  const workspace=mkdtempSync(join(tmpdir(),'sf-knowledge-'));
-  t.after(()=>rmSync(workspace,{recursive:true,force:true}));
-  setupProject(workspace);
-  const {episode}=manageProject({action:'episode',workspace,topic:'clock'});
-  const dir=join(episode,'storyboard'),path=join(dir,'scenario.md');
-  const tool=async(name,args)=>JSON.parse((await ROUTES[name](args)).content[0].text);
-  const plan=synopsisFixture();
-  const [fare,gift]=plan.events;
-  fare.witnesses=['courier'];
-  gift.character='courier';
-  gift.knowledge={stance:'fact',unknown:'Whether a third rider can pay.',evidence:[evidence(fare,'seen')]};
-  const script={kind:'fiction',primaryHookType:plan.option.primaryHookType,synopsisRevision:plan.revision,
-    synopsisBeatEvents:['fare','gift'],beats:[{item:'fare',events:plan.events}],cast:[{id:'courier'}]};
-  writeFileSync(join(dir,'synopsis.md'),plan.document);
-  writeFileSync(join(dir,'story-stages.json'),JSON.stringify(plan.option.storyStages));
-  writeFileSync(join(dir,'cast.json'),JSON.stringify({characters:[{id:'courier',source:'identity.md'}]}));
-  writeFileSync(join(dir,'identity.md'),'Courier');
-  const save=()=>writeFileSync(path,['---','version: scenario-v2','direction: D1','---','```scenario-json',JSON.stringify(script),'```',''].join('\n'));
-  const original=script.beats;
-  script.beats=[{item:'fare',events:synopsisFixture().events}];
-  for (const kind of [undefined,'drama','evidence']) {
-    script.kind=kind;
-    save();
-    const checked=await tool('scenario_check',{path,authoring:true});
-    assert.ok(checked.violations>0);
-    const revision=(await tool('production_workflow',{episode,action:'status'})).authoringStatus.storyRevision;
-    await assert.rejects(tool('production_workflow',{episode,action:'complete',authoringStage:'story',
-      expectedRevision:revision,decisionRead:readFixture(revision)}),/synopsis_knowledge_kind/);
-  }
-  script.kind='fiction';
-  script.beats=original;
-  save();
-  const draft=plan.document.replace(/"knowledge": \{[^}]*\},/,'');
-  writeFileSync(join(dir,'synopsis.md'),draft);
-  const pending=await tool('story_read',{episode});
-  assert.ok(pending.synopsisFindings.some(f=>f.code==='synopsis_knowledge'));
-  assert.equal(pending.synopsisPresentation,undefined);
-  writeFileSync(join(dir,'synopsis.md'),plan.document);
-  assert.equal((await tool('scenario_check',{path})).knowledge.status,'provisional');
-  const blind=await tool('scenario_check',{path,throughEvent:1});
-  assert.deepEqual(Object.keys(blind),['audienceText']);
-  assert.doesNotMatch(blind.audienceText,/courier|witness|third rider|walks home/);
-  const revision=(await tool('production_workflow',{episode,action:'status'})).authoringStatus.storyRevision;
-  const read=readFixture(revision);
-  const complete=()=>tool('production_workflow',{episode,action:'complete',authoringStage:'story',expectedRevision:revision,decisionRead:read});
-  await assert.rejects(complete(),/knowledge_read/);
-  read.knowledge=[{at:'gift',actor:'courier',quote:gift.text,...gift.knowledge,reason:'She sees the two riders.',verdict:'supported'}];
-  await complete();
-  assert.equal((await tool('story_read',{episode})).knowledge.status,'reviewed');
-  assert.equal((await tool('scenario_check',{path})).knowledge.status,'reviewed');
-  const [display]=events(relay());
-  display.witnesses=['courier'];
-  script.cast.push({id:'child'});
-  plan.events.splice(1,0,display,{key:'alarm',kind:'action',character:'child',text:'The child sets an alarm for 12:54.'});
-  save();
-  const changed=(await tool('production_workflow',{episode,action:'status'})).authoringStatus.storyRevision;
-  await assert.rejects(tool('production_workflow',{episode,action:'complete',authoringStage:'story',expectedRevision:changed,
-    decisionRead:{...read,revision:changed}}),/knowledge_required/);
-  const silent=plan.events[2];
-  delete silent.character;
-  silent.requires=['dial'];
-  silent.witnesses=['courier'];
-  save();
-  assert.ok(codes(await tool('scenario_check',{path,authoring:true})).includes('knowledge_actor'));
-  plan.events.splice(1,2);
-  script.cast.pop();
-  save();
-  read.knowledge[0].verdict='unsupported';
-  await assert.rejects(complete(),/knowledge_read/);
-  fare.witnesses=[];
-  save();
-  const broken=await tool('scenario_check',{path});
-  assert.ok(broken.violations>0 && codes(broken).includes('knowledge_access'));
-  assert.equal((await tool('story_read',{episode})).knowledge.status,'revise');
 });

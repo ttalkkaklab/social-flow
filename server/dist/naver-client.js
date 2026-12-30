@@ -59,9 +59,6 @@ export const NAVER_IMAGE_FILTERS = ['all', 'large', 'medium', 'small'];
 export function sortsForType(type) {
     return SEARCH_TYPES[type].sorts;
 }
-export function maxLimitForType(type) {
-    return SEARCH_TYPES[type].maxLimit;
-}
 function err(message) {
     return { text: message, isError: true };
 }

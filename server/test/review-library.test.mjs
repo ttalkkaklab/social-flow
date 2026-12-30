@@ -6,7 +6,6 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 const require = createRequire(import.meta.url);
 const { exportChannel } = require('../../skills/channel/references/review-library.js');
-const { listChannels, listStoryboards } = require('../../skills/channel/references/serve.js');
 const example = readFileSync(new URL('../../skills/channel/references/character-identity-example.md', import.meta.url), 'utf8');
 const identityBlock = example.match(/```json\s*\n([\s\S]*?)```/)[1];
 const { storyboardHtml } = require('../../skills/storyboard/references/storyboard-html.js');
@@ -27,37 +26,6 @@ function fixture() {
   storyboardHtml(join(dir, 'episodes/one/storyboard'));
   return { root, dir, write, clean: () => rmSync(root, { recursive: true, force: true }) };
 }
-
-test('the catalog counts the parent episode once and preserves links to production copies', () => {
-  const f = fixture();
-  try {
-    const md = readFileSync(join(f.dir, 'episodes/one/storyboard/storyboard.md'), 'utf8');
-    for (const copy of ['line-test', 'punch-preview']) {
-      f.write(`episodes/${copy}/storyboard/storyboard.md`, md);
-      f.write(`episodes/${copy}/.work/review-parent`, 'one\n');
-    }
-    f.write('episodes/line-test/storyboard/storyboard.html', '<html><head></head></html>');
-    f.write('episodes/line-test/storyboard/video/take.mp4', 'selected take');
-    f.write('episodes/one/.work/nested-test/storyboard/storyboard.md', md);
-    f.write('episodes/another-draft/storyboard/storyboard.md', md);
-    f.write('episodes/orphan/storyboard/storyboard.md', md);
-    f.write('episodes/orphan/.work/review-parent', 'missing');
-
-    const topics = ['another-draft', 'one', 'orphan'];
-    assert.deepEqual(listStoryboards(f.root, 'channel').map(board => board.topic).sort(), topics);
-    assert.equal(listChannels(f.root)[0].storyboards, topics.length);
-    assert.equal(exportChannel(f.dir).episodes, topics.length);
-    const index = readFileSync(join(f.dir, 'storyboards/index.html'), 'utf8');
-    assert.equal((index.match(/<article\b/g) || []).length, topics.length);
-    assert.match(index, /href="one\/index\.html"/);
-    assert.doesNotMatch(index, /line-test|punch-preview|nested-test/);
-    const scoped = exportChannel(f.dir, { onlyBoard: 'line-test' });
-    assert.deepEqual(scoped.changed, [join(f.dir, 'storyboards/line-test/index.html')]);
-    assert.equal(scoped.episodes, topics.length);
-    assert.equal(readFileSync(join(f.dir, 'storyboards/index.html'), 'utf8'), index);
-    assert.equal(readFileSync(join(f.dir, 'episodes/one/storyboard/../../line-test/storyboard/video/take.mp4'), 'utf8'), 'selected take');
-  } finally { f.clean(); }
-});
 
 test('exports offline characters, indexes and the SAME storyboard shell with relative dependencies', () => {
   const f = fixture();
@@ -98,6 +66,130 @@ test('exports offline characters, indexes and the SAME storyboard shell with rel
   } finally { f.clean(); }
 });
 
+test('a single episode refresh repairs both indexes without exporting sibling sheets or listing production copies', () => {
+  const f = fixture();
+  try {
+    const index = join(f.dir, 'storyboards/index.html'), home = join(f.dir, 'index.html');
+    const read = file => readFileSync(file, 'utf8');
+    const writeBoard = (topic, title) => {
+      f.write(`episodes/${topic}/storyboard/scenes.js`, 'window.FORMAT = "shorts-9x16"; window.SCENES = []; window.SB_DOC = {series:"Season 2"}; window.STORY = ' + JSON.stringify({title}) + ';');
+      f.write(`episodes/${topic}/storyboard/storyboard.html`, '<html><head></head><body></body></html>');
+    };
+    writeBoard('s2e2-early', 'Early');
+    exportChannel(f.dir);
+    const before = read(index);
+    f.write('assets/characters/hero/index.html', '<p>Private notes</p>');
+    f.write('episodes/s2e2-early/storyboard/storyboard.html', '<html><head></head><body>Revised</body></html>');
+    writeBoard('s2e10-late', 'Late');
+    f.write('episodes/s2e10-late/output/publish-log.md', '# Posted');
+    writeBoard('s2e10-take', 'Duplicate');
+    f.write('episodes/s2e10-take/.work/review-parent', 's2e10-late\n');
+    const refresh = (check, onlyBoard = 's2e10-late') => exportChannel(f.dir, {onlyBoard, check});
+    const expected = [index, home, join(f.dir, 'storyboards/s2e10-late/index.html')].sort();
+    assert.deepEqual(refresh(true).changed.sort(), expected);
+    assert.equal(read(index), before);
+    assert.deepEqual(refresh(false).changed.sort(), expected);
+    assert.deepEqual(refresh(true).changed, []);
+    assert.deepEqual([...read(index).matchAll(/<h2>(.*?)<\/h2>/g)].map(m => m[1]), ['EP10 · Late', 'EP02 · Early', 'Episode one']);
+    assert.ok(read(index).includes('href="s2e10-late/index.html"'));
+    assert.ok(read(home).includes('href="storyboards/s2e10-late/index.html"'));
+    assert.ok(read(index).includes('data-series="Season 2"'));
+    assert.ok(read(home).includes('data-en="Published"'));
+    assert.equal(refresh(false, 's2e10-take').episodes, 3);
+    assert.ok(!read(index).includes('s2e10-take'));
+    assert.ok(!read(home).includes('s2e10-take'));
+    assert.ok(!read(join(f.dir, 'storyboards/s2e2-early/index.html')).includes('Revised'));
+    writeBoard('s2e10-late', 'New & improved');
+    assert.deepEqual(refresh(true).changed.sort(), [index, home].sort());
+    refresh(false);
+    for (const file of [index, home]) assert.ok(read(file).includes('EP10 · New &amp; improved'));
+    f.write('storyboards/index.html', '<h1>Keep this</h1>');
+    assert.throws(() => refresh(false), /hand-authored/);
+    assert.equal(read(index), '<h1>Keep this</h1>');
+  } finally { f.clean(); }
+});
+
+test('copies share one card and count without merging other seasons, formats or compilations', () => {
+  const f = fixture();
+  try {
+    const { listChannels, listStoryboards } = require('../../skills/channel/references/serve.js');
+    const add = (topic, {title = 'Key', source, format = 'shorts-9x16', series, shots = []} = {}) => {
+      f.write(`episodes/${topic}/storyboard/scenes.js`, 'window.FORMAT = ' + JSON.stringify(format) +
+        '; window.SCENES = ' + JSON.stringify(shots) + '; window.SB_DOC = ' + JSON.stringify({title, series, topic: source}) + ';');
+      f.write(`episodes/${topic}/storyboard/storyboard.html`, '<html><head></head><body></body></html>');
+    };
+    const shots = [{id:'a', summary:'Find the key'}, {id:'b', summary:'Open the door'}];
+    add('s2e01-key', {shots});
+    add('s2e01-key-action-016', {title:'Old headline', shots});
+    add('s2e1-key-copy', {title: 'Draft'});
+    add('s2e01-shot-19', {source: 's2e1-key-copy', title: 'Alternate framing'});
+    add('s2e01-shot-20', {source: 's2e01-key-action-016', title: 'Earlier framing'});
+    add('s2e01-renamed');
+    add('s2e01-wide', {format:'youtube-long-16x9'});
+    add('s2e01-omnibus');
+    add('s3e01-key');
+    add('s2e01-other', {title:'Another release', shots:[...shots].reverse()});
+    add('s2e01-other-series', {series:'Another series'});
+    add('second-copy');
+    add('third-copy');
+    f.write('episodes/second-copy/.work/review-parent', 's2e01-key');
+    f.write('episodes/third-copy/.work/review-parent', 'second-copy');
+    f.write('episodes/not-written/storyboard/cast.json', '{}');
+    const expected = ['one','s2e01-key','s2e01-wide','s2e01-omnibus','s3e01-key','s2e01-other','s2e01-other-series'].sort();
+    assert.deepEqual(listStoryboards(f.root, 'channel').map(b => b.topic).sort(), expected);
+    assert.equal(listChannels(f.root)[0].storyboards, expected.length);
+    exportChannel(f.dir);
+    const index = join(f.dir, 'storyboards/index.html');
+    const before = readFileSync(index, 'utf8');
+    assert.equal((before.match(/<article /g) || []).length, expected.length);
+    assert.equal(exportChannel(f.dir, {onlyBoard:'s2e01-shot-19'}).episodes, expected.length);
+    assert.equal(readFileSync(index, 'utf8'), before);
+    assert.ok(existsSync(join(f.dir, 'storyboards/s2e01-shot-19/index.html')));
+    assert.ok(existsSync(join(f.dir, 'episodes/third-copy/storyboard/scenes.js')));
+  } finally { f.clean(); }
+});
+
+test('copied source chains converge on a readable board and preserve ranges and languages', () => {
+  const f = fixture();
+  try {
+    const { listStoryboards } = require('../../skills/channel/references/serve.js');
+    const add = (topic, title, source, snapshot, language) => {
+      const settings = snapshot && {snapshot: join(f.dir, 'episodes', snapshot, '.work/model-settings.json')};
+      const data = { SCENES: [], SB_DOC: {title, topic: source}, STORY: {language}, PRODUCTION: {projectSettings: settings} };
+      f.write(`episodes/${topic}/storyboard/scenes.js`, 'Object.assign(window, ' + JSON.stringify(data) + ');');
+      f.write(`episodes/${topic}/storyboard/storyboard.html`, '<html><head></head><body></body></html>');
+    };
+    add('ep01-alt-cut', 'Alt cut', 'ep01-v1', 'ep01-main');
+    add('ep01-v1', 'Earlier', 'ep01-main');
+    add('ep01-main', 'Main', undefined, undefined, 'ko');
+    add('ep01-04-full', 'Main', 'ep01-main');
+    add('ep01-ep04-recap', 'Main', 'ep01-main');
+    add('ep01-main-en', 'Main', 'ep01-main');
+    add('ep01-localized', 'Main', 'ep01-main', undefined, 'vi');
+    add('ep02-key', 'Key', 'ep02-key-draft');
+    f.write('episodes/ep02-key-draft/storyboard/storyboard.md', '# Draft');
+    add('ep2-key', 'Key');
+    f.write('episodes/ep03-key/storyboard/storyboard.md', '# Notes');
+    add('ep03-key-copy', 'Ready');
+    add('ep04-original-v3', 'Published');
+    add('ep04-alt', 'Alternate', 'ep04-original-v3');
+    add('ep04-original-v3-copy', 'Draft');
+    add('ep04-shot', 'Detail', 'ep04-original-v3-copy', 'ep04-original-v3');
+    add('guide', 'Guide');
+    add('guide-backup', 'Older');
+    const expected = ['one', 'ep01-main', 'ep01-04-full', 'ep01-ep04-recap', 'ep01-main-en',
+      'ep01-localized', 'ep02-key', 'ep03-key-copy', 'ep04-original-v3', 'guide'].sort();
+    const topics = () => listStoryboards(f.root, 'channel').map(b => b.topic).sort();
+    assert.deepEqual(topics(), expected);
+    f.write('episodes/ep03-key/storyboard/scenes.js', 'window.SCENES = [];');
+    const refresh = check => exportChannel(f.dir, {onlyBoard:'ep03-key', refreshShell:true, check});
+    refresh(false);
+    assert.deepEqual(refresh(true).changed, []);
+    assert.ok(readFileSync(join(f.dir, 'storyboards/index.html'), 'utf8').includes('href="ep03-key/index.html"'));
+    assert.deepEqual(topics(), expected.map(t => t === 'ep03-key-copy' ? 'ep03-key' : t));
+  } finally { f.clean(); }
+});
+
 test('preflight refuses unowned HTML and symlinked outputs before writing anything', () => {
   const f = fixture();
   try {
@@ -112,19 +204,26 @@ test('preflight refuses unowned HTML and symlinked outputs before writing anythi
   } finally { f.clean(); }
 });
 
-test('an episode-only export and check ignore a sibling draft without a review page', () => {
+test('offline location strips keep distinct files, merge aliases and work without a bound set', () => {
   const f = fixture();
   try {
-    f.write('episodes/two/storyboard/storyboard.md', '# Another draft');
-    f.write('episodes/two/storyboard/scenes.js', 'window.SCENES = [];');
-    const alias = join(f.dir,'storyboards/one/index.html');
-    assert.deepEqual(exportChannel(f.dir,{onlyBoard:'one'}).changed,[alias]);
-    const scoped = exportChannel(f.dir,{onlyBoard:'one',check:true});
-    assert.deepEqual(scoped.changed,[]);
-    assert.deepEqual(scoped.structuralWarnings,[]);
-    assert.equal(existsSync(join(f.dir,'storyboards/index.html')),false);
-    assert.ok(exportChannel(f.dir,{check:true}).structuralWarnings.some(message=>message.includes('two:')));
-    assert.throws(()=>exportChannel(f.dir,{onlyBoard:'two',check:true}),/missing\/unsupported storyboard/);
+    const { detailFilename } = require('../../skills/storyboard/references/location-assets.js');
+    const place = (id, panels) => f.write(`assets/locations/${id}/background.json`, JSON.stringify({
+      id, name: 'Alley & studio', description: 'View <from> inside', panels,
+    }));
+    const detail = id => readFileSync(join(f.dir, 'assets/locations/details', detailFilename('', id)), 'utf8');
+    place('room', {front:'one view.png', back:'one view.png'});
+    place('alley', {front:'front.png', back:'back.png'});
+    place('empty', {});
+    for (const path of ['room/one view.png', 'alley/front.png', 'alley/back.png']) f.write('assets/locations/' + path, 'panel');
+    exportChannel(f.dir);
+    const room = detail('room');
+    assert.equal((room.match(/href="..\/room\/one%20view.png"/g) || []).length, 1);
+    assert.match(room, /data-en="Front camera".*data-en="Back camera"/);
+    assert.ok(room.indexOf('class="location-track"') < room.indexOf('View &lt;from&gt; inside'));
+    assert.equal((detail('alley').match(/<figure>/g) || []).length, 2);
+    assert.doesNotMatch(detail('empty'), /<figure>|id="location-viewer-host"/);
+    assert.deepEqual(exportChannel(f.dir, {check:true}).changed, []);
   } finally { f.clean(); }
 });
 
@@ -146,126 +245,5 @@ test('a legacy storyboard copy can be refreshed only when the base tag is its so
     exportChannel(f.dir);
     assert.deepEqual(exportChannel(f.dir, { check: true }).changed, []);
     assert.ok(readFileSync(join(f.dir, 'storyboards/index.html'), 'utf8').includes('href="one/index.html"'));
-  } finally { f.clean(); }
-});
-
-
-test('episode cards normalize titles and use only the main rendered thumbnail', () => {
-  const f = fixture();
-  try {
-    rmSync(join(f.dir, 'episodes/one'), { recursive: true });
-    const short = 'episodes/ep02-opening';
-    const long = 'episodes/ep03-in-depth';
-    f.write(short + '/storyboard/storyboard.md', '# EP2 샷 계획');
-    f.write(short + '/storyboard/scenario.md', '# Earlier title');
-    f.write(short + '/storyboard/scenes.js', [
-      "window.FORMAT = 'shorts-9x16';",
-      "window.SB_DOC = { title: 'EP2 · Anh ấy nói gì?' };",
-      "window.SCENES = [{ visual: { bg: 'images/start.png' } }];",
-    ].join('\n'));
-    f.write(short + '/storyboard/images/start.png', 'shot');
-    f.write(short + '/output/video/cover.jpg', 'extracted video frame');
-    f.write(short + '/output/cover/thumbnail-16x9.jpg', 'old format');
-    f.write(long + '/storyboard/scenario.md', '# Earlier title');
-    f.write(long + '/storyboard/storyboard.md', '---\ntitle: How to Storyboard\n---\n# Draft');
-    f.write(long + '/storyboard/scenes.js', "window.FORMAT = 'youtube-long-16x9'; window.SCENES = [];");
-    storyboardHtml(join(f.dir, short, 'storyboard'));
-    storyboardHtml(join(f.dir, long, 'storyboard'));
-    f.write(long + '/output/cover/thumbnail-16x9.png', 'imported cover');
-    f.write(long + '/output/cover/thumbnail-16x9-b.jpg', 'variant');
-    const index = () => readFileSync(join(f.dir, 'storyboards/index.html'), 'utf8');
-    exportChannel(f.dir);
-    const shortCard = index().match(/<article[^>]+ep02-opening.*?<\/article>/)?.[0];
-    assert.match(shortCard, /<h2>EP02 · Anh ấy nói gì\?<\/h2>/);
-    assert.match(shortCard, /No thumbnail/);
-    assert.doesNotMatch(shortCard, /<img/);
-    assert.match(index(), /<h2>EP03 · How to Storyboard<\/h2>/);
-    assert.match(index(), /src="\.\.\/episodes\/ep03-in-depth\/output\/cover\/thumbnail-16x9\.png"/);
-    f.write(long + '/output/cover/thumbnail-16x9.jpg', 'main cover');
-    exportChannel(f.dir);
-    assert.match(index(), /src="\.\.\/episodes\/ep03-in-depth\/output\/cover\/thumbnail-16x9\.jpg"/);
-    assert.match(readFileSync(join(f.dir, 'index.html'), 'utf8'), /src="episodes\/ep03-in-depth\/output\/cover\/thumbnail-16x9\.jpg"/);
-  } finally { f.clean(); }
-});
-
-test('background details show both camera panels without a legacy imageUrl', () => {
-  const f = fixture();
-  try {
-    f.write('episodes/one/storyboard/front.png', 'front');
-    f.write('episodes/one/storyboard/back.png', 'back');
-    f.write('episodes/one/storyboard/scenes.js', 'window.SCENES = []; window.SB_DOC = ' + JSON.stringify({
-      locations: [{ id: 'room', name: 'Room', panels: { front: 'front.png', back: 'back.png' } }],
-    }) + ';');
-    exportChannel(f.dir);
-    const { detailFilename } = require('../../skills/storyboard/references/location-assets.js');
-    const html = readFileSync(join(f.dir, 'assets/locations/details', detailFilename('one', 'room')), 'utf8');
-    assert.match(html, /src="[^"\n]*front\.png"/);
-    assert.match(html, /src="[^"\n]*back\.png"/);
-  } finally { f.clean(); }
-});
-
-test('a channel-shared background lists before episode sheets with its own panels', () => {
-  const f = fixture();
-  try {
-    f.write('assets/locations/beach/front.png', 'front');
-    f.write('assets/locations/beach/back.png', 'back');
-    f.write('assets/locations/beach/background.json', JSON.stringify({ name: 'Beach', layout: 'Sea north', panels: { front: 'front.png', back: 'back.png' } }));
-    f.write('assets/locations/broken/background.json', '{');
-    const result = exportChannel(f.dir);
-    assert.ok(result.structuralWarnings.some(w => w.includes('broken/background.json')));
-    const index = readFileSync(join(f.dir, 'assets/locations/index.html'), 'utf8');
-    assert.match(index, /src="beach\/front\.png"/);
-    assert.ok(!index.includes('검토 HTML 미등록'));
-    const { detailFilename } = require('../../skills/storyboard/references/location-assets.js');
-    const html = readFileSync(join(f.dir, 'assets/locations/details', detailFilename('', 'beach')), 'utf8');
-    assert.match(html, /src="\.\.\/beach\/back\.png"/);
-  } finally { f.clean(); }
-});
-
-test('exports Storyboard -> Novels submenu, catalog, and self-contained offline novel detail views', () => {
-  const f = fixture();
-  try {
-    f.write('novels/dawn-book/book.json', JSON.stringify({
-      schemaVersion: 1,
-      bookId: '00000000-0000-4000-8000-000000000001',
-      slug: 'dawn-book',
-      revision: 1,
-      metadata: { title: '새벽의 소설', subtitle: '합본 1권', author: '작가', language: 'ko', synopsis: '에피소드 합본 시놉시스.' },
-      chapters: [{
-        chapterId: '00000000-0000-4000-8000-000000000002',
-        order: 1,
-        file: 'chapters/c1.md',
-        title: '1화. 시작',
-        authorNote: '작가의 말 테스트',
-        metrics: { charsNoSpaces: 3400, words: 820 },
-      }],
-      targets: ['epub-generic', 'novelpia'],
-      cover: { serialPath: 'cover/serial.png' },
-      latestReleaseId: 'r1-test',
-      updatedAt: '2026-12-19T00:00:00Z',
-    }));
-    f.write('novels/dawn-book/chapters/c1.md', '첫 문단 <script>alert(1)</script>\n\n둘째 문단.');
-    f.write('novels/dawn-book/cover/serial.png', 'png-bytes');
-
-    const result = exportChannel(f.dir);
-    assert.equal(result.novels, 1);
-
-    const sbIndex = readFileSync(join(f.dir, 'storyboards/index.html'), 'utf8');
-    assert.ok(sbIndex.includes('class="review-subnav"'));
-    assert.ok(sbIndex.includes('href="novels/index.html"'));
-
-    const novelIndex = readFileSync(join(f.dir, 'storyboards/novels/index.html'), 'utf8');
-    assert.ok(novelIndex.includes('새벽의 소설'));
-    assert.ok(novelIndex.includes('href="dawn-book/index.html"'));
-    assert.ok(novelIndex.includes('src="dawn-book/cover.png"'));
-    assert.ok(!novelIndex.includes('/files/'));
-
-    const detail = readFileSync(join(f.dir, 'storyboards/novels/dawn-book/index.html'), 'utf8');
-    assert.ok(detail.includes('1화. 시작'));
-    assert.ok(detail.includes('&lt;script&gt;alert(1)&lt;/script&gt;'));
-    assert.ok(!detail.includes('<script>alert(1)'));
-    assert.ok(detail.includes('작가의 말 테스트'));
-    assert.ok(detail.includes('r1-test'));
-    assert.ok(existsSync(join(f.dir, 'storyboards/novels/dawn-book/cover.png')));
   } finally { f.clean(); }
 });

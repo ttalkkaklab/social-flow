@@ -29,9 +29,8 @@ content-reviewer agent all take this skill's playbook as their baseline.
 3. **The first encounter is everything** — the first line on Threads, the first
    125 characters of an IG caption, the YT title+thumbnail, the first second and
    then the first 3 seconds of the video. If you don't win there, the rest never
-   gets read. The first second is a measurement, not a feeling: after the build,
-   the first subtitle cue's start time is read off the shipped SRT, and past
-   1.0s it warns (playbook §7).
+   gets read. When a subtitle sidecar was requested, the build reads its
+   first cue's start time and warns past 1.0s (playbook §7).
 4. **Golden-hour replies** — answer comments in the first 60 minutes after
    publishing; the same reactions spread further when they land early (grow-threads
    `references/growth-playbook.md` §Principles). The one sourced lift figure is
@@ -47,7 +46,7 @@ content-reviewer agent all take this skill's playbook as their baseline.
 
 | | Threads | Instagram | Facebook | YouTube |
 |---|---|---|---|---|
-| Form | text · 1 image · video on the post (`videoUrl`) | reels · carousel ≤10 images | text/image/regular video | Shorts (9:16 ≤3 min) |
+| Form | text · 1 image · video on the post (`videoUrl`) | reels · carousel ≤10 images | text/image/video (Reel for a 9:16 short of 3–90 s) | Shorts (9:16 ≤3 min) |
 | Body limit | 500 chars | caption 2,200 chars | 5,000 chars | title 100 · description 5,000 |
 | Register | casual spoken, short by default (§3) | hook in the first 125 chars; a save prompt is optional | structured expository | one spoken sentence, result withheld |
 | Links | none in the body — the video rides on the post; a self-reply link only as the fallback (§3) | caption links not clickable → comment | banned in body → first comment | description OK |
@@ -124,4 +123,4 @@ standing authorization for that external action.
 - **`references/safezone-landscape.md`** — the 16:9 safe-zone measurements (2026-08-17): x 96/1920 · top 96/1080 · bottom 285/1080, and which surfaces stay provisional. `formats.js`, the video template and the storyboard template all cite it
 - **`references/reply-gate.md`** — reply context and optional editing diagnostics, with actual sending authorization kept separate
 - **`references/formats.js`** / **`references/format-resolve.js`** / **`references/format-lint.js`** — the format presets, the resolver the builders call, and the linter that holds the inline mirrors to them
-- **`references/skill-lint.js`** — the skill-surface check: routing descriptions, tool lanes, reference links and orphans, manifest parity, the tool count in prose (16 rules; `--list` · `--selftest`)
+- **`references/skill-lint.js`** — the skill-surface check: routing descriptions, tool lanes, reference links and orphans, manifest parity, the tool count in prose (19 rules; `--list` · `--selftest`)

@@ -10,7 +10,7 @@
  * clips 2.15–2.8) and the pundago slides (85–97% of samples under 1.5).
  *
  * A Ken Burns still moves a few pixels per second, which this proxy cannot see — the still
- * lane is not gated here (build-reel.sh already refuses a still card without a camera move).
+ * lane is not gated here (build-reel.sh already warns on a still card without a camera move).
  */
 const { spawnSync } = require('node:child_process');
 const SAMPLE_FPS = 4;

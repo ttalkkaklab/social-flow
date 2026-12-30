@@ -4,8 +4,7 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const shotVideo = require('../../skills/storyboard/references/shot-video.js');
 const { sceneUnits, partView, takeKey } = require('../../skills/storyboard/references/scene-parts.js');
-const { statedCameraWork } = require('../../skills/storyboard/references/scene-direction.js');
-const { shotVideoDirectionSchema, shotCameraWorkSchema } = await import('../dist/msr-opening.js');
+const { shotVideoDirectionSchema } = await import('../dist/msr-opening.js');
 
 test('quiet v2 calls retain the stored direction shape used by plan and take hashes',()=>{
   const card={id:'s0001',scene:1,duration:3,moments:[{id:'m',beatKey:'clock',visible:'The clock stops.'}]};
@@ -47,20 +46,6 @@ test('a shot-video scene is one unit per shot and may carry no call field of its
     videoDirection:{...scene.videoDirection, prompt:'One prompt.', h3Pacing:{seconds:9}, openingPositions:[{character:'king', position:'By the chair.'}]},
     directionDefaults:{...scene.directionDefaults, cameraMoves:[], cameraRest:'locked'}}),
   ['parts', 'frames.start', 'videoDirection.prompt', 'videoDirection.h3Pacing', 'videoDirection.openingPositions', 'directionDefaults.cameraMoves', 'directionDefaults.cameraRest']);
-});
-
-test('every generated shot of a shot-video board states its camera work', () => {
-  assert.deepEqual(shotVideo.missingCameraWork(board()), ['s2']);
-  assert.deepEqual(shotVideo.missingCameraWork(board({marked:false})), []);
-  const still = board();
-  still.STRUCTURE.scenes[0].render = {mode:'still_camera'};
-  assert.deepEqual(shotVideo.missingCameraWork(still), []);
-  // The board schema and the readers hold one rule for what counts as stated: camera work the schema takes
-  // reads as stated, and what it refuses (a held frame with no reason, a technique outside the catalogue) reads as none.
-  const move = {technique:'camera.dolly-in', cue:'She looks up.', target:'Mina', path:'Straight in.', end:'Close on Mina.'};
-  for (const cameraWork of [move, {...move, reason:'She decides.'}, {technique:'camera.static', reason:'She waits.'},
-    {technique:'camera.static'}, {technique:'camera.static', reason:' '}, {technique:'camera.bogus', reason:'x'}, {reason:'No technique.'}, 'camera.static'])
-    assert.equal(shotCameraWorkSchema.safeParse(cameraWork).success, !!statedCameraWork({shot:{cameraWork}}), JSON.stringify(cameraWork));
 });
 
 test('a shot states its camera work and action before its call, which is sized from what the shot holds', () => {

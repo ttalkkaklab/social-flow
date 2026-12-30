@@ -2061,11 +2061,11 @@ window.SB_DOC = {
   // to generation; two send each face, then each front — character-panels.js).
   characters: [
     // { id: "claude", name: "Claude", role: "the AI — answers carefully",
-    //   tts: { engine: "supertonic", voiceId: "M1", speed: 1 },
+    //   tts: { engine: "elevenlabs", model: "eleven_v4", voiceId: "VOICE_ID_FROM_LOOKUP", language: "ko", speed: 1 },
     //   panels: { face: "../../../assets/characters/claude/face.png",
     //             front: "../../../assets/characters/claude/front.png",
     //             back: "../../../assets/characters/claude/back.png" },
-    //   note: "no lettered wordmark · voice is profile §2 Leda" }
+    //   note: "no lettered wordmark" }
   ],
   speechPlanVersion: 1, // explicit line ids, speakers and delivery on new boards
   performanceTimingVersion: 1, // new boards time independent actions before production
@@ -2246,9 +2246,10 @@ window.STORYBOARD_READY = (async function () {
       depthKey: "depth of field",
       camMoveKey: "camera move · one per shot", camFocusKey: "focus · adds to a move",
       camGroup: { fix: "Locked", travel: "Travel", lens: "Lens", turn: "Rotate", follow: "Follow", rise: "Orbit · height", body: "Body-mounted", accent: "Beat accent" },
-      depth: { shallow: "shallow depth", deep: "deep focus", none: "no depth choice", unset: "depth not planned" },
+      depth: { shallow: "shallow depth", moderate: "moderate depth", deep: "deep focus", none: "no depth choice", unset: "depth not planned" },
       depthHint: {
         shallow: "One plane stays sharp and the rest falls soft. Name the sharp target: whose eye, which object. A blurred background is never the default.",
+        moderate: "Keep the expression and gesture clear across the action. Separate the distant background gently.",
         deep: "Every named plane is sharp, listed front to back. Stage the viewing order with movement, a line or light.",
         none: "No depth to choose, as on a flat chart or a text plate.",
         unset: "No depth plan is recorded for this shot."
@@ -2640,9 +2641,10 @@ window.STORYBOARD_READY = (async function () {
       depthKey: "심도",
       camMoveKey: "카메라 이동 · 샷당 하나", camFocusKey: "초점 · 이동에 더함",
       camGroup: { fix: "고정", travel: "앞뒤 이동", lens: "렌즈", turn: "회전", follow: "따라가기", rise: "궤도·높이", body: "몸에 붙은 카메라", accent: "순간 강조" },
-      depth: { shallow: "얕은 심도", deep: "딥포커스", none: "심도 선택 없음", unset: "심도 미설정" },
+      depth: { shallow: "얕은 심도", moderate: "중간 심도", deep: "딥포커스", none: "심도 선택 없음", unset: "심도 미설정" },
       depthHint: {
         shallow: "한 면만 선명하고 나머지는 부드럽게 흐려집니다. 누구의 눈인지, 어떤 물건인지 선명한 대상을 적으세요. 배경 흐림은 기본값이 아닙니다.",
+        moderate: "인물이 움직여도 표정과 손짓이 함께 선명하게 보입니다. 먼 배경만 살짝 흐려집니다.",
         deep: "이름을 적은 모든 면이 앞부터 뒤까지 선명합니다. 움직임, 시선, 빛으로 보는 순서를 만드세요.",
         none: "평면 그래프나 글자 판처럼 심도를 고르지 않는 컷입니다.",
         unset: "이 샷에는 심도 계획이 기록되지 않았습니다."
@@ -3811,6 +3813,13 @@ window.STORYBOARD_READY = (async function () {
           esc(T.sceneNamed(reviewLabel(grp)) + ' · ' + shot) + '">▶ ' + esc(shot) + '</button>';
       }).join('') + '</div>';
     else body = '<p class="scene-takes-empty">' + status + '</p>';
+    // The tile keeps the picture at the video's size. The subtitled copy has a band below it, so it opens from a button.
+    var subtitled = [reel].concat(current).find(function (r) { return safeSrc(r?.captioned?.clip) && r.ranges.some(function (s) { return ids.has(s.id); }); });
+    if (subtitled) {
+      var from = subtitled.ranges.find(function (s) { return ids.has(s.id); }).start;
+      body += '<div class="take-moves"><button type="button" aria-haspopup="dialog" data-take-src="' + esc(safeSrc(subtitled.captioned.clip) + (from ? '#t=' + from.toFixed(3) : '')) +
+        '" data-take-title="' + esc(label) + '">▶ ' + (ko ? '자막 릴, 이 장면부터' : 'Subtitled reel from here') + '</button></div>';
+    }
     return '<div class="take-previz"><div class="take-heading"><h3>' + label + '</h3></div>' + body + '</div>';
   }
   function currentPlaybackTake(take) {
@@ -4355,6 +4364,7 @@ window.STORYBOARD_READY = (async function () {
   var DEPTH_FAR = '<circle cx="22.5" cy="9" r="2.4"/><path d="M18.2 17.4c.6-3 2.3-4.3 4.3-4.3s3.7 1.3 4.3 4.3"/>';
   var DEPTH_ICON = {
     shallow: DEPTH_NEAR + '<g style="opacity:.32">' + DEPTH_FAR + "</g>",
+    moderate: DEPTH_NEAR + '<g style="opacity:.65">' + DEPTH_FAR + "</g>",
     deep: DEPTH_NEAR + DEPTH_FAR,
     none: '<rect x="6" y="8" width="20" height="16" rx="3"/><path d="M8 26L24 6"/>',
     unset: '<circle cx="16" cy="16" r="9" stroke-dasharray="3 3.2"/><circle cx="16" cy="16" r="1.6" class="ico-fill"/>'
@@ -4513,7 +4523,7 @@ window.STORYBOARD_READY = (async function () {
     return (T.transitionNames[kind] || kind) + " — " + (T.transitionHint[kind] || "") +
       (kind === "push" || kind === "whip" ? "\n" + T.transitionDirKey : "") + "\n" + kind + (kind === "push" || kind === "whip" ? ":l2r|r2l|u2d|d2u" : "");
   }
-  function depthTitle(mode) { var g = window.FILM_TECHNIQUES.guide("depth", mode); return (T.depth[mode] || mode) + " — " + (LANG === "ko" && g ? guideTip(g) : (T.depthHint[mode] || "")) + (mode === "shallow" || mode === "deep" ? "\n" + T.depthRule : ""); }
+  function depthTitle(mode) { var g = window.FILM_TECHNIQUES.guide("depth", mode); return (T.depth[mode] || mode) + " — " + (LANG === "ko" && g ? guideTip(g) : (T.depthHint[mode] || "")) + (mode === "shallow" || mode === "moderate" || mode === "deep" ? "\n" + T.depthRule : ""); }
   /* Render-route pictograms — what makes the picture move: an AI clip, an HTML animation,
      or a camera over a photo. Same tile and the same 2px line as the size icons. */
   var RENDER_ICON = {
@@ -4643,7 +4653,7 @@ window.STORYBOARD_READY = (async function () {
       }).join("") + "</div>" +
       '<div class="size-key" data-topic="focus"><span class="kt">' + esc(T.camFocusKey) + "</span>" + camKeyTile("camera.rack-focus") + "</div>" +
       '<div class="size-key" data-topic="depth"><span class="kt">' + esc(T.depthKey) + "</span>" +
-      ["shallow", "deep", "none"].map(function (k) {
+      ["shallow", "moderate", "deep", "none"].map(function (k) {
         return '<span class="k" tabindex="0" data-tip="' + esc(depthTitle(k)) + '">' + depthIcon(k) + '<span>' + esc(T.depth[k]) + "</span></span>";
       }).join("") + "</div>" +
       '<div class="size-key joins" data-topic="transition"><span class="kt">' + esc(T.transitionKey) + "</span>" +
@@ -5392,7 +5402,10 @@ window.STORYBOARD_READY = (async function () {
 
   SCENES.forEach(function (s, i) {
     var v = (s && s.visual) || {}, sl = v.slide;
-    if (window.RENDER_ROUTING) window.RENDER_ROUTING.checkScene(s, { production: window.PRODUCTION }).forEach(function (message) { flag("bad", T.shotCap(i + 1), message); });
+    // A sequence draft can have a chosen medium before it has generation inputs.
+    var planning = ["story", "storyboard"].includes(window.EPISODE_AUTHORING?.stage);
+    var pendingVideo = planning && s.shot?.render?.mode === "generated_video" && !sl && !v.video && v.reuse === undefined;
+    if (window.RENDER_ROUTING) window.RENDER_ROUTING.checkScene(s, { production: window.PRODUCTION, draft: pendingVideo }).forEach(function (message) { flag("bad", T.shotCap(i + 1), message); });
     else flag("bad", T.shotCap(i + 1), "Missing render-routing.js; copy it with the storyboard template");
     var infoType = s && s.shot && s.shot.infoType;
     var infoTypes = ["other", "timeline", "statistic", "principle"];
@@ -6733,11 +6746,12 @@ window.STORYBOARD_READY = (async function () {
   function cueRoles(cue) {
     var id = cue && cue.identity;
     if (!id) return "";
-    var ko = LANG === "ko", names = ko ? { underscore: "언더스코어", leitmotif: "라이트모티프", ostinato: "오스티나토", stinger: "스틴저" } : {};
+    var ko = LANG === "ko", names = ko ? { underscore: "언더스코어", leitmotif: "라이트모티프", ostinato: "오스티나토", feature: "전면 음악", stinger: "스틴저" } : {};
     var parts = (Array.isArray(id.roles) ? id.roles : []).map(function (role) {
       return (names[role] || role) + (role === "leitmotif" && id.motifSubject ? " (" + id.motifSubject + ")" : "");
     });
     if (id.worldSource) parts.push((ko ? "극 중 음원 · " : "In-scene source · ") + id.worldSource);
+    if (cue.lyrics) parts.push(ko ? "가사 있음" : "Sung");
     return parts.length ? '<small class="score-continuation">' + esc(parts.join(" · ")) + '</small>' : "";
   }
   function musicCard(items, scene, total) {
@@ -7045,7 +7059,7 @@ window.STORYBOARD_READY = (async function () {
       dtip = (LANG === 'ko' ? '심도: ' : 'Depth: ') + dlabel;
       if (depth && typeof depth.reads === 'number') dtip += LANG === 'ko' ? ' · 읽을 정보 ' + depth.reads + '개' : ' · ' + depth.reads + ' thing(s) to read';
       if (depth && dc) { var dtext = dc.depthText(depth); if (dtext) dtip += '\n' + dtext; }
-      if (depth && depth.reason && dmode === 'none') dtip += '\n' + depth.reason;
+      if (depth && depth.reason) dtip += '\n' + depth.reason;
       var deff = s.shot && s.shot.render && s.shot.render.camera && s.shot.render.camera.effect;
       if (deff === 'focus-in' || deff === 'rack-focus') dtip += LANG === 'ko' ? '\n스틸 레인의 초점은 타원 마스크 흉내입니다. 같은 거리의 물체가 다르게 흐려지면 그 컷은 초점 효과 대상이 아닙니다.' : '\nThe still lane fakes focus with an elliptical mask. If objects at the same distance blur differently, this cut is not a focus-effect cut.';
       dtip += LANG === 'ko' ? '\n계획 검사입니다. 실제 초점은 이미지·영상에서 확인합니다.' : '\nPlan check. Confirm the actual focus in the image and video.';
@@ -7432,7 +7446,7 @@ window.STORYBOARD_READY = (async function () {
     var angleLabel = function (f, set) {
       var m = /^orbit-([a-z]+)$/.exec(f.camera);
       if (m && ANGLE[m[1]]) return word(ANGLE[m[1]][0], ANGLE[m[1]][1]);
-      if (f.camera === "top") return word("평면", "Plan");
+      if (f.camera === "top" || f.camera === "plan") return word("평면", "Plan");
       if (set.cameras && set.cameras[f.camera]) return word("샷 카메라 ", "Shot camera ") + f.camera;
       return word("추가 각도 ", "Added angle ") + f.camera;
     };
@@ -7443,9 +7457,11 @@ window.STORYBOARD_READY = (async function () {
       var frames = set && !set.error ? Object.keys(set.frames || {}).map(function (k) { return set.frames[k]; }) : [];
       var states = frames.reduce(function (a, f) { if (a.indexOf(f.stateId) < 0) a.push(f.stateId); return a; }, []);
       var panels = [];
-      ["front", "back"].forEach(function (view) {
+      var panelKeys = Object.keys(entry.panels || {});
+      if (set && set.cameraId) panelKeys.sort(function (a, b) { return (b === set.cameraId) - (a === set.cameraId); });
+      panelKeys.forEach(function (view) {
         var src = (entry.panels || {})[view];
-        if (safePath(src)) panels.push({ src: src, label: view === "front" ? word("전면 카메라", "Front camera") : word("후면 카메라", "Back camera") });
+        if (safePath(src)) panels.push({ src: src, label: view === "front" ? word("전면 카메라", "Front camera") : view === "back" ? word("후면 카메라", "Back camera") : view });
       });
       if (!panels.length && safePath(entry.imageUrl)) panels.push({ src: entry.imageUrl, label: word("참조 이미지", "Reference image") });
       frames.forEach(function (f) {
@@ -7489,6 +7505,7 @@ window.STORYBOARD_READY = (async function () {
       if (safePath(detailLink)) links.push('<a href="' + esc(detailLink) + '">' + esc(word("라이브러리 배경 상세", "Library background detail")) + '</a>');
       if (safePath(entry.sheetPath)) links.push('<a href="' + esc(entry.sheetPath) + '">' + esc(word("공용 장소 시트", "Shared location sheet")) + '</a>');
       if (safePath(entry.manifest)) links.push('<a href="' + esc(entry.manifest) + '">' + esc(word("세트 데이터", "Set manifest")) + '</a>');
+      if (set && !set.error && safePath(set.blend)) links.push('<a download href="' + esc(set.blend) + '">Blender v' + esc(set.revision) + ' (.blend)</a>');
       if (links.length) html += '<p class="cs-sheet loc-links">' + links.join(" · ") + '</p>';
       html += '</div>';
       if (set && set.error) html += '<p class="loc-viewer cast-note">' + esc(word("3D 세트를 열 수 없습니다: ", "Cannot open the 3D set: ") + set.error) + '</p>';
@@ -7554,7 +7571,12 @@ window.STORYBOARD_READY = (async function () {
      esc(STORY_V2 ? T.contentTiming : allRec ? T.rateAllRec : hasRec ? T.rateMixed : T.rateGen(FMT.sceneMax)) + "</td></tr>";
   var cueKeys = MUSIC ? Object.keys(MUSIC).filter(function (k) { return k !== "$mix" && k !== "$timeline"; }) : [];
   h += "<tr><th>" + esc(T.cMusic) + "</th><td>" + esc(T.musicBadge(MUSIC ? cueKeys.length : null, dropCount)) +
-     cueKeys.map(function (k) { return MUSIC[k] && MUSIC[k].reason ? "<br><code>" + esc(k) + "</code> " + esc(MUSIC[k].reason) : ""; }).join("") + "</td></tr>";
+     cueKeys.map(function (k) {
+       var cue = MUSIC[k] || {};
+       // A sung cue shows its words line by line: they are read here before anyone pays for the song.
+       return (cue.reason ? "<br><code>" + esc(k) + "</code> " + esc(cue.reason) : "") +
+         (cue.lyrics ? '<br><code>' + esc(k) + '</code> <small style="white-space:pre-line">' + esc(cue.lyrics) + '</small>' : "");
+     }).join("") + "</td></tr>";
   if (CLICHES) h += "<tr><th>" + esc(T.cliche.head) + "</th><td>" + esc(clicheStatus()) + "</td></tr>";
   h += "<tr><th>" + esc(T.cTheme) + "</th><td>" + ["accent", "accent2", "ink"].map(function (k) {
     return '<span class="swatch" style="background:' + esc(THEME[k]) + '"></span><code>' + esc(THEME[k]) + "</code>"; }).join(" &nbsp; ") +
@@ -7946,7 +7968,7 @@ window.STORYBOARD_READY = window.STORYBOARD_READY.then(async function (promptRev
   if (document.querySelector('.review-shots article.scene[id^="shot-"]')) {
     const nav = document.createElement('nav');
     nav.className = 'shot-nav';
-    nav.setAttribute('aria-label', document.documentElement.lang === 'ko' ? '사이클과 샷 바로가기' : 'Cycle and shot navigation');
+    nav.setAttribute('aria-label', document.documentElement.lang === 'ko' ? '시퀀스와 샷 바로가기' : 'Sequence and shot navigation');
     function measureNav() {
       // A return link scrolls before ResizeObserver sees the storyboard tab again.
       if (!nav.offsetHeight) return;

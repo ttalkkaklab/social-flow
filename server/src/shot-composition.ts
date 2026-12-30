@@ -1,7 +1,8 @@
+import {requiredRead} from './frame-evidence.js';
 import { actionSlice } from './action-spec.js';
 import {cropScale, isComposition} from './shot-size.js';
 import {intentKey,intentMessage} from './viewer-intent.js';
-import { buildBoardDirectingContext, sceneShotKeys } from './directing-context.js';
+import { buildBoardDirectingContext, buildSequenceDirectingContext, sceneShotKeys } from './directing-context.js';
 import { resolveSequenceDirecting } from './directing-resolver.js';
 import { createHash } from 'node:crypto';
 import { closeSync, openSync, readFileSync, readSync, realpathSync, statSync } from 'node:fs';
@@ -9,7 +10,7 @@ import { join, sep } from 'node:path';
 import * as nodeModule from 'node:module';
 import { z } from 'zod';
 import { checkSpeechInstructions, nonEnglishOutsideQuotes } from './prompt-language.js';
-import { landingExclusion } from './video-prompt.js';
+import { attributeWords, cameraDrift, driftClause, landingExclusion, protectedCameraDraft, rackTiming, resolvedDirection, sceneShotNotes, shotVisualParts } from './video-prompt.js';
 import { promptSpans } from './scene-prompt.js';
 import { shotCameraWorkSchema } from './msr-opening.js';
 import type { Board, Finding, Scene, Shot } from './storyboard.js';
@@ -42,8 +43,9 @@ export const shotComposition = () => reference('../../skills/storyboard/referenc
   resolveActionGuides(card:Shot,requested?:readonly string[] | null):ResolvedActionGuides | null;
   sameCamera(left:Shot,right:Shot,scene:Scene):boolean;
   entersLater(card:Shot,id:string):boolean;
-  guideShowsActor(frame:Guide,id:string):boolean;
+  guideShowsActor(frame:Pick<Guide,'visibleSubjects'>,id:string):boolean;
   performanceMoments(card:Shot):Shot['moments'];
+  hasVisualCutConstraint?(words:string):boolean;
   pictureClock(words:string):boolean;
   timedPictureDirection(words:string):boolean;
 };
@@ -64,6 +66,9 @@ export const observedReadsSchema = z.object({
   mediaSha256:z.string().regex(/^[a-f0-9]{64}$/),
   windows:z.array(z.object({
     momentId:id, start:z.number().finite().nonnegative(), end:z.number().finite().positive(),
+    observedFocus:z.array(z.object({
+      subject:z.string().trim().min(1), sharpness:z.enum(['sharp','soft','unverified']),
+    }).strict()).min(1).optional().describe('Inspect each required detail during playback. Use the exact target name from the guide or shot.'),
     observedSize:frameSize.optional().describe('Actual crop in the selected clip during this interval. Report drift from the planned camera size.'),
   }).strict().refine(w=>w.end>w.start,'Use a positive interval on the untrimmed source.')).min(1),
 }).strict().describe('Observed readable intervals in seconds on the selected single-shot file, bound to its SHA-256. Recheck after replacing the take.');
@@ -102,14 +107,15 @@ export function landingIssues(card:Shot):Issue[] {
     what:'shot_landing_conflict: '+where+' excludes a subject shown in the final composition. Reconcile cameraWork.end and the final picture.'}];
 }
 
-type ReadNote = z.infer<typeof observedReadsSchema> & {basis:string};
+type ReadNote = z.infer<typeof observedReadsSchema> & {basis:string;focusSet?:string};
 export const playbackNotes = () => reference('../../skills/storyboard/references/observed-reads.js') as {
   receipt(directory:string,sceneNo:number):{file:string;hash:string|null;shots:Record<string,ReadNote>;invalid?:boolean};
-  basis(card:Shot):string;
+  focusSet(board:Board,card:Shot):string|undefined;
+  basis(card:Shot,windows?:ReadNote['windows']):string;
   intervals(card:unknown,note:ReadNote|undefined,sha256:string):ReadNote['windows']|undefined;
   lost(card:Shot,windows:ReadNote['windows']):ReadNote['windows'];
 };
-export function observedReadIssues(directory:string|undefined, card:Shot, read:ReadNote|undefined, planned:Issue[]):Issue[] {
+export function observedReadIssues(directory:string|undefined, card:Shot, read:ReadNote|undefined, planned:Issue[],board:Board):Issue[] {
   if (!directory || !read) return [];
   const where = card.id ?? 'new shot';
   const windows = playbackNotes().intervals(card,read,read.mediaSha256);
@@ -121,10 +127,37 @@ export function observedReadIssues(directory:string|undefined, card:Shot, read:R
       issue.level='warn';
   }
   const drift:Issue[] = [];
-  for (const {momentId,observedSize} of windows) {
-    if (!observedSize) continue;
-    const moment = card.moments?.find(m=>m.id===momentId);
+  const staleSet = windows.some(w=>w.observedFocus) && read.focusSet!==playbackNotes().focusSet(board,card);
+  if (staleSet) drift.push({level:'warn',code:'observed_focus_stale',where,
+    what:'observed_focus_stale: '+where+' recheck the selected take against the new camera or focus marks.'});
+  const rack = card.shot?.techniques?.find(t=>t.id==='camera.rack-focus');
+  const timing = rack && rackTiming(card);
+  for (const {momentId,observedSize,observedFocus} of windows) {
+    const momentIndex = card.moments?.findIndex(m=>m.id===momentId) ?? -1;
+    const moment = card.moments?.[momentIndex];
     const guide = card.visual?.guideFrames?.find(g=>isComposition(card,g) && g.momentIds?.includes(momentId));
+    const depth = card.shot?.depth;
+    const first = moment===card.moments?.[0], last = moment===card.moments?.at(-1);
+    const anchor = card.visual?.guideFrames?.find(g=>isComposition(card,g) &&
+      (first ? g.cameraAnchor==='start' || g.triggers?.includes('opening') : last && g.cameraAnchor==='end'));
+    const specified = guide?.imageDirection?.focus ?? anchor?.imageDirection?.focus;
+    const receiving = rack && timing && !first && (last || guide?.cameraAnchor==='end' ||
+      timing.index>0 && momentIndex>=timing.index);
+    const target = specified ?? (rack ? (receiving ? rack.to : rack.from) : depth?.planes ?? depth?.focus);
+    const names = (Array.isArray(target) ? target : [target]).filter((name):name is string=>typeof name==='string');
+    const ids = rack ? [receiving ? rack.toId : rack.fromId] :
+      depth?.planes && Array.isArray(depth.planeIds) ? depth.planeIds : [depth?.focusId];
+    const observations = staleSet ? undefined : observedFocus;
+    for (const focus of observations ?? []) if (focus.sharpness!=='sharp') {
+      const code='observed_focus_'+focus.sharpness;
+      drift.push({level:'warn',code,where,momentId,
+        what:code+': '+where+'/'+momentId+' '+focus.subject+' is '+focus.sharpness+' in the selected take.'});
+    }
+    const missing = names.filter((name,index)=>!observations?.some(f=>f.subject===name ||
+      (specified===undefined && f.subject===ids[index])));
+    if (missing.length) drift.push({level:'warn',code:'observed_focus_unverified',where,momentId,
+      what:'observed_focus_unverified: '+where+'/'+momentId+' verify '+missing.join(', ')+' during playback.'});
+    if (!observedSize) continue;
     const expected = moment?.cameraSize ?? guide?.framing?.size ??
       (moment===card.moments?.[0] ? card.shot?.size : moment===card.moments?.at(-1) ? cropScale(card.shot?.landing?.crop) : undefined);
     if (expected && expected!==observedSize && !(['ls','ws'].includes(expected) && ['ls','ws'].includes(observedSize)))
@@ -309,13 +342,47 @@ export function requireRevisedDirection(card:Shot, prompt:string) {
 
 // Validate the editable draft and both forms of the request with the same
 // single-shot contract. A quoted line or sign is content, never an edit.
-export function checkContinuousPrompt(prompt:string, script:readonly string[]) {
+export function checkContinuousPrompt(prompt:string, script:readonly string[], compilerFrame?:string) {
+  const director = reference('../../skills/storyboard/references/scene-direction.js');
+  if (compilerFrame) prompt = director.continuityText(prompt,compilerFrame);
   const prose = promptSpans(prompt,script).map(part => part.quoted ? '\uFFFC' : part.text).join('');
   if (shotComposition().timedPictureDirection(prose))
     throw new Error('moment_clock: describe the reference pictures in order without time offsets.');
-  if (reference('../../skills/storyboard/references/scene-direction.js').cutsWithinMove(prose,true))
-    throw new Error('shot_setup_change: a single camera run cannot instruct the video model to cut to another shot.');
+  if (director.cutsWithinMove(prose,true)) {
+    const sentences = prose.split(/(?<=[.!?;])\s+|\n+/).filter(words => words.trim());
+    const at = sentences.findIndex((_,i) => director.cutsWithinMove(sentences.slice(0,i+1).join('\n'),true));
+    throw new Error('shot_setup_change: a single camera run cannot instruct the video model to cut to another shot.' +
+      (at < 0 ? '' : ' Conflicting words: "' + sentences[at].trim() + '"'));
+  }
   checkSpeechInstructions(prose,script);
+}
+
+/** The board's own words for a single-shot request, in compiler order. The camera binder owns a planned move. */
+export function boardWords(card:Shot, scene:Scene, plannedMove:boolean, {residual=false,previousDepth=false,previousFraming=false} = {}) {
+  const coverage = resolvedDirection(scene,[card]), notes = sceneShotNotes(card,false,true,true);
+  const rows = {...coverage.common,...coverage.shots[0]};
+  const parts = shotVisualParts(card,rows,{},residual ? '' : notes.end,card.timeline?.framing,false,true,previousDepth)
+    .filter(part => part.kind !== 'camera' || !plannedMove);
+  const compilerFrame = previousFraming ? undefined : parts.filter(part => part.kind === 'framing' && part.text !== card.timeline?.framing &&
+    /^(?:Tight )?close-up of (?:one part of )?the subject[,.]/i.test(part.text)).at(-1)?.text;
+  const performance = residual ? [] : [notes.blocking,...(!card.moments?.length ? [notes.action] : []),...notes.beats,notes.sound,card.sound?.diegetic];
+  const extra = [...performance,rows.soundPerspective && attributeWords('soundPerspective',rows.soundPerspective)];
+  return {parts, compilerFrame, performance:[...new Set(extra)].filter((words):words is string => typeof words === 'string' && !!words)};
+}
+
+/** Two valid fields can still conflict once a compiler joins them. Reads the board alone, before any draft or reviewer. */
+export function composedWordsIssue(scene:Scene, card:Shot): string|undefined {
+  try {
+    const camera = resolvedDirection(scene,[card]).shots[0]?.camera, movement = camera?.planned ? camera.value : undefined;
+    const {parts,performance,compilerFrame} = boardWords(card,scene,!!movement);
+    let words = '';
+    for (const text of [...parts.map(part => part.text),...performance]) if (!words.includes(text)) words += text + '\n';
+    const states = card.moments?.length ? orderedStates(card) : '';
+    const clause = movement && cameraDrift(states,movement) === 'contradicted' && driftClause(states,movement);
+    if (clause) return 'scene_camera_conflict: ' + card.id + ' calls for ' + movement + '. Conflicting words: "' + clause + '"';
+    const prompt = protectedCameraDraft(scene,card,words) + '\n' + states;
+    checkContinuousPrompt(prompt,(card.narration ?? []).map(line => line.tts ?? ''),compilerFrame);
+  } catch (error) { return (error as Error).message; }
 }
 
 export function checkOrderedStates(card:Shot, prompt:string, tempoHints=false) {
@@ -346,9 +413,32 @@ export function checkOrderedStates(card:Shot, prompt:string, tempoHints=false) {
 // Validate a locked line against all its picture beats before projecting a
 // single shot. A stored board may have bypassed the canonical writer.
 const nonEmpty = z.string().trim().min(1);
-export const sourceSpeechSchema = z.object({sentenceId:nonEmpty, source:nonEmpty, text:nonEmpty, start:z.number().int().nonnegative(), end:z.number().int().positive(),
-    speaker:nonEmpty.optional().describe('Original speaker when the source identifies them. Keep this actor on every fragment of the line.')}).strict()
+const sourceSpan = z.object({sentenceId:nonEmpty, source:nonEmpty, text:nonEmpty, start:z.number().int().nonnegative(), end:z.number().int().positive(),
+    speaker:nonEmpty.optional().describe('Original speaker when the source identifies them. Keep this actor on every fragment of the line.')}).strict();
+export const sourceSpeechSchema = sourceSpan
     .refine(span => span.end <= span.source.length && span.source.slice(span.start,span.end) === span.text, 'Use UTF-16 offsets into the exact source sentence');
+
+/** Every place the words stand in the source, overlaps included, never starting or ending inside a surrogate pair. */
+function spansOf(source:string, text:string) {
+  const whole = (i:number) => !(/[\ud800-\udbff]/.test(source[i-1] ?? '') && /[\udc00-\udfff]/.test(source[i] ?? ''));
+  const found:{start:number;end:number}[] = [];
+  for (let start=source.indexOf(text); start>=0; start=source.indexOf(text,start+1))
+    if (whole(start) && whole(start+text.length)) found.push({start,end:start+text.length});
+  return found;
+}
+/** What an author may send: offsets are filled only when both are absent and the words stand in one place. Stored boards keep sourceSpeechSchema. */
+export const authoredSourceSpeechSchema = sourceSpan.partial({start:true,end:true}).transform((span,ctx) => {
+  const places = spansOf(span.source,span.text), {start,end} = span;
+  if (start===undefined && end===undefined && places.length===1) return {...span,...places[0]};
+  if (start!==undefined && end!==undefined && places.some(place=>place.start===start && place.end===end)) return {...span,start,end};
+  const listed = places.slice(0,8).map(place=>place.start+' to '+place.end).join(', ') + (places.length>8 ? ' and '+(places.length-8)+' more' : '');
+  // Fatal, so the coverage check beside it never reads a span without offsets.
+  ctx.addIssue({code:'custom',fatal:true,message:!places.length ? 'text does not stand in source word for word. Copy it from source.'
+    : (start===undefined) !== (end===undefined) ? 'Give both start and end, or leave both out. text stands at '+listed+'.'
+    : start===undefined ? 'text stands in source more than once. Give start and end as UTF-16 offsets: '+listed+'.'
+    : 'Use UTF-16 offsets into the exact source sentence. text stands at '+listed+'.'});
+  return z.NEVER;
+}).describe('The spoken words this picture carries. source is the whole line, text the part spoken here. Leave start and end out when text stands in source once. Otherwise give both as UTF-16 offsets.');
 
 type SourceBeat = {sourceSpeech?:z.infer<typeof sourceSpeechSchema>};
 export function checkSourceCoverage(beats:SourceBeat[],ctx:z.RefinementCtx) {
@@ -405,12 +495,14 @@ export function shotAssignment(board:Board, sceneNo:number, id?:string) {
   const lines:NonNullable<Shot['narration']> = reference('../../skills/storyboard/references/scene-direction.js').orderedSpeech(card);
   const {digest} = reference('../../skills/_shared/episode-authoring/revision.js') as {digest(value:unknown):string};
   const layouts = guideLayouts(card);
+  // Declaring visible words changes how the draft is read, never what the shot performs.
+  const {visibleText:_words,...performed} = card.shot ?? {};
   const actionGuides = 'actionGuides' in direction ? direction.actionGuides : undefined;
   const selected = actionGuides ? shotComposition().resolveActionGuides(card,actionGuides)?.indexSet : undefined;
   return digest({
     ...(layouts.some(Boolean) ? {layouts} : {}),
     ...(actionSlice(scene,id)?{actionBasis:actionSlice(scene,id,board)}:{}),
-    shot:card.shot, performance:card.performance, sound:card.sound, direction,
+    shot:card.shot && performed, performance:card.performance, sound:card.sound, direction,
     defaults:scene.directionDefaults, exit:scene.exitTransition, music:scene.music,
     camera:card.visual?.camera, characters:card.visual?.character ?? card.visual?.characters,
     bystanders:card.visual?.bystanders, speakers:scene.speakers, moments:card.moments,
@@ -495,7 +587,14 @@ export function bindShotDraft(board:Board, card:Shot, prior?:Shot, before?:Board
 }
 
 type RouteTimings = ReturnType<typeof import('./video-routing.js').sceneVideoTiming>;
-export function checkShotRun(board: Board, sceneNo: number, shotId?:string, timings?:RouteTimings) {
+export function requiredFrameIssue(board:Board, scene:Scene, card:Shot) {
+  if (!card.moments?.some(requiredRead) || !shotComposition().composed(board)) return;
+  const ctx = buildSequenceDirectingContext(board,scene,[card]);
+  const guide = resolveSequenceDirecting(ctx).shots[ctx.shots[0].shotId];
+  return guide.findings.find(f=>f.code==='moment_coverage_conflict' && f.level==='bad');
+}
+
+export function checkShotRun(board: Board, sceneNo: number, shotId?:string, timings?:RouteTimings, historicalFlow=false) {
   const load = nodeModule.createRequire(import.meta.url);
   load('../../skills/storyboard/references/shot-video.js').assertVersion(board);
   if (!shotComposition().composed(board)) return;
@@ -511,7 +610,9 @@ export function checkShotRun(board: Board, sceneNo: number, shotId?:string, timi
   if (blocking) throw new Error(blocking.what);
   for (const [index,card] of cards.entries()) {
     if (!card.moments || shotId && card.id !== shotId) continue;
-    const problem = contract.shotBoundaryFinding(board,card,index) || contract.shotSpeakerFinding(board,card,index);
+    const frame = !historicalFlow && requiredFrameIssue(board,scene,card);
+    if (frame) throw new Error(frame.code+': '+frame.shotId+'/'+frame.momentId+' '+frame.message);
+    const problem = contract.shotBoundaryFinding(board,card,index,false,historicalFlow) || contract.shotSpeakerFinding(board,card,index);
     if (problem) throw new Error(problem.what);
   }
 }
@@ -561,11 +662,13 @@ export function compositionPreview(board: Board, boardSha256: string, sceneNo: n
       if (!key || !prior || prior.shot?.intentKey!==key || intentKey(prior,scene)!==key)
         issues.push({level:'bad',code:'viewer_intent_required',where:card.id ?? 'new shot',what:intentMessage});
     }
+    for (const error of contract.shotDepthErrors(card))
+      issues.push({level:draft?'bad':'warn',code:'shot_depth_invalid',where:card.id ?? 'new shot',what:error});
     const shotId = keys?.byCard.get(card)?.shotId ?? '';
     for (const finding of directingReport?.shots[shotId]?.findings ?? []) {
       issues.push({level:finding.level,code:finding.code,where:card.id ?? 'new shot '+(index+1),momentId:finding.momentId,what:finding.message});
     }
-    issues.push(...landingIssues(card),...observedReadIssues(directory,card,notes[card.id ?? ''],issues));
+    issues.push(...landingIssues(card),...observedReadIssues(directory,card,notes[card.id ?? ''],issues,board));
     const boundary = contract.shotBoundaryFinding(board,card,index,!!draft);
     const speaker = contract.shotSpeakerFinding(board,card,index);
     if (boundary) issues.push(boundary);
@@ -629,6 +732,26 @@ export function compositionPreview(board: Board, boardSha256: string, sceneNo: n
       findings.push({code:'shot_camera_required',level:'warn',scope:'shot',shotId:card.id ?? 'new shot',momentId:undefined,
         message:'Choose a held camera or a continuous move before confirming this run.'});
   }
+  const sceneRouteRows = Array.isArray(timings) ? timings.filter(t => t.sceneNo === sceneNo) : [];
+  let routeTiming: {status:'verified'|'unverified'; maxSeconds:number|null; effectiveMaxSeconds:number; boardLimitSeconds:number; engine?:string; model?:string; tool?:string} | undefined;
+  if (sceneRouteRows.length) {
+    const caps = sceneRouteRows.map(r => r.maxSeconds).filter((n): n is number => typeof n === 'number' && Number.isFinite(n) && n > 0);
+    const maxSeconds = caps.length ? Math.min(...caps) : null;
+    const unverified = maxSeconds === null || sceneRouteRows.some(r => ['not_verified', 'limits_unknown'].includes(r.status));
+    routeTiming = {
+      status: unverified ? 'unverified' : 'verified',
+      maxSeconds,
+      effectiveMaxSeconds: maxSeconds === null ? shotComposition().LIMIT : Math.min(shotComposition().LIMIT, maxSeconds),
+      boardLimitSeconds: shotComposition().LIMIT,
+      ...(sceneRouteRows[0].engine ? {engine: sceneRouteRows[0].engine} : {}),
+      ...(sceneRouteRows[0].model ? {model: sceneRouteRows[0].model} : {}),
+      ...(sceneRouteRows[0].tool ? {tool: sceneRouteRows[0].tool} : {}),
+    };
+    if (unverified && (current || draft)) {
+      findings.push({code:'route_limit_unverified',level:'warn',scope:'scene',shotId:'scene ' + sceneNo,momentId:undefined,
+        message:'route_limit_unverified: video route ceiling is unverified for scene ' + sceneNo + '. Check project_manage status or video_catalog before finalizing cuts instead of assuming an average or default duration.'});
+    }
+  }
   const status = findings.some(f => f.level === 'bad') ? 'blocked' : !current || !groups.length ||
     findings.some(f => ['shot_time_unknown','shot_path_discontinuous','shot_camera_required'].includes(f.code ?? '')) ? 'needs_direction' : 'ready';
   const proposalId = status === 'ready' ? createHash('sha256').update(JSON.stringify(
@@ -638,5 +761,6 @@ export function compositionPreview(board: Board, boardSha256: string, sceneNo: n
     ? Object.fromEntries([...keys.labels].map(([key,label]) => [label, directingReport.shots[key]]))
     : undefined;
   return {status,proposalId,boardSha256,groups:missingIntent?[]:groups,findings,
+    ...(routeTiming ? {routeTiming} : {}),
     ...(scopedDirectingGuides && !missingIntent ? {directingGuides:scopedDirectingGuides} : {})};
 }

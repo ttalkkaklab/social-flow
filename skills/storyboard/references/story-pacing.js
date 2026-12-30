@@ -11,6 +11,7 @@ const {playbackEntries} = require('./shot-direction.js');
 const {timing} = require('./shot-moments.js');
 
 const limits = {short_comedy:10,short_drama:15,fast_serial_drama:30,fantasy:30,mystery:30,romance:40,emotional_drama:60};
+const sequenceLimits = Object.freeze({minimum:30,maximum:80});
 // The project path, including production copies under an episode, owns the
 // policy. Neither a missing scenario nor an editable genre can switch it off.
 function cyclePolicy(directory) {
@@ -19,7 +20,7 @@ function cyclePolicy(directory) {
   const canonical = fs.existsSync(dir) ? fs.realpathSync.native(dir) : dir;
   const scoped = /(?:^|[/\\])data[/\\]isekai-minimap[/\\]episodes[/\\][^/\\]+(?:[/\\]|$)/i;
   if (scoped.test(canonical) || scoped.test(dir))
-    return {profile:'fantasy',minimum:30,maximum:80};
+    return {profile:'fantasy',...sequenceLimits};
 }
 const levels = ['micro','cycle','major'];
 const text = s => typeof s === 'string' && !!s.trim();
@@ -89,7 +90,7 @@ function shotClocks(board, cards, issue, measured) {
       }
     }
     const seconds = clock.seconds;
-    clocks.push({s,seconds:positive(seconds) ? seconds : 0,groups:[]});
+    clocks.push({s,source:clock.source,seconds:positive(seconds) ? seconds : 0,groups:[]});
   }
   return clocks;
 }
@@ -235,8 +236,50 @@ function resolvePlayback(board,clocks,dir,issue,flowTakes) {
   }
 }
 
-function cycleClocks(board,dir,issue,flowTakes) {
+// A finished single-shot edit can be shorter than the estimated spoken line.
+// Never apply a review clip to a new request, a pair or a shared source.
+function reviewFile(dir,relative) {
+  if (!dir || typeof relative !== 'string' || path.isAbsolute(relative) || !/\.(mp4|mov|m4v)$/i.test(relative)) return;
+  try {
+    const root=fs.realpathSync(dir);
+    const file=fs.realpathSync(path.resolve(root,relative));
+    if (!file.startsWith(root+path.sep)) return;
+    const stat=fs.statSync(file,{bigint:true});
+    if (stat.isFile()) return {file,key:stat.dev+'/'+stat.ino};
+  } catch { /* A missing review file leaves the estimate in place. */ }
+}
+
+function reviewSeconds(file) {
+  try {
+    const seconds=Number(require('node:child_process').execFileSync('ffprobe',[
+      '-v','error','-protocol_whitelist','file','-f','mov','-select_streams','v:0',
+      '-show_entries','stream=duration','-of','csv=p=0',file
+    ], {encoding:'utf8',timeout:3000,stdio:['ignore','pipe','ignore']}));
+    if (positive(seconds)) return seconds;
+  } catch { /* Keep the performance estimate when no local video can be measured. */ }
+}
+
+function cycleClocks(board,dir,issue,flowTakes,cycles=[]) {
   const clocks = shotClocks(board,storyEntries(board,true),issue,false);
+  const editShots = new Set(cycles.filter(q=>q.phase==='edit').flatMap(q=>q.shotIds));
+  if (editShots.size) {
+    const clips = board.SB_DOC?.shotReviewClips ?? {};
+    const files = new Map(), counts = new Map();
+    for (const [id,row] of Object.entries(clips)) {
+      const ref = Array.isArray(row) && reviewFile(dir,row[1]);
+      if (!ref) continue;
+      files.set(id,ref);
+      counts.set(ref.key,(counts.get(ref.key) ?? 0)+1);
+    }
+    flowTakes = new Map(flowTakes);
+    for (const {s,source} of clocks) {
+      if (!editShots.has(s.id) || source!=='speech_estimate' || s.edit?.out!=null || flowTakes.has(s.id)) continue;
+      const ref = files.get(s.id);
+      if (!ref || counts.get(ref.key)!==1) continue;
+      const seconds = reviewSeconds(ref.file);
+      if (seconds) flowTakes.set(s.id,seconds);
+    }
+  }
   resolvePlayback(board,clocks,dir,issue,flowTakes);
   return clocks;
 }
@@ -291,7 +334,7 @@ function applyClipGrids(board,clocks,dir,issue,sceneUnits,flowTakes) {
     const pair = pairs.get(card.id);
     const part = sceneUnits.get(row);
     const unit = part?.members ?? (pair ? clocks.filter(c=>pair.shotIds.includes(c.s.id)) : [row]);
-    unit.forEach(c=>seen.add(c.s));
+    unit.forEach(c=>{ seen.add(c.s); c.take = unit; });
     const flowSeconds = unit.length===1 && flowTakes?.get(card.id);
     if (positive(flowSeconds)) {
       row.rendered = flowSeconds;
@@ -449,8 +492,9 @@ function connections(plan,groups,byKey,reading,report,issue,disputed) {
       !!cueEvent && matchesEventQuote(cueEvent.passage,witness.cue) &&
       (witness.reaction===undefined ? !reaction || reaction===event :
         !!reaction && witness.reaction?.at===reaction.key && matchesEventQuote(reaction.passage,witness.reaction.quote));
-    if (reading && !confirmed)
-      issue('connection',link.at,'The reader could not recover this motive or consequence from the cited performance. Repair the evidence before adding another cut.');
+    // Without the opening cue the link itself is wrong. That finding is the writer's.
+    if (reading && cueEvent && !confirmed)
+      issue('connection',link.at,'The reader\'s account does not confirm this motive or consequence. Repair any other finding on this link first, then the cited performance, before adding another cut.');
     const gap=e=>round(Math.max(0,(groups[indices.get(e.group)-1]?.end ?? 0)-(cueEvent?.group.end ?? 0)));
     const wait=gap(reaction ?? event);
     if (gap(event)>report.policy.micro)
@@ -858,8 +902,9 @@ function analysePacing(data,{board,measurement,scenarioSha256,reading,required=f
           holds.delete(hold);
           if (over && !tooLong) row.exception = hold.reason;
         } else if (over && !tooLong) {
-          const advice = ['Compare a shorter version or show a change.','Rewrite this local cycle.','Restructure this stretch around a consequential payoff.'][i];
-          issue(level,from || 'start', (from || 'Start')+' → '+to+' · '+seconds+'s > '+limit+'s. '+advice,i ? 'bad':'warn');
+          const advice = ['Compare a shorter version or show a change.','Rewrite this local cycle.','Consider a larger change of stakes in this stretch.'][i];
+          // Readers disagree on what counts as major, so only the sequence clock blocks.
+          issue(level,from || 'start', (from || 'Start')+' → '+to+' · '+seconds+'s > '+limit+'s. '+advice,level==='cycle' ? 'bad':'warn');
         }
       }
       if (end > start) report.windows.push(row);
@@ -923,23 +968,9 @@ function savedDecisionRead(file,source) {
     return saved.storyRead;
 }
 
-function savedStoryReading(file,source) {
-  return savedDecisionRead(file,source)?.pacingRead;
-}
-
 function hasPacing(source) {
   try { return readContract(source).pacing !== undefined; } catch { return false; }
 }
 
-// Older edits have a picture list but no verified event endpoints. Inspect
-// their interruptions without inventing an event clock or validating a story.
-function reviewViews({views,durationSeconds,source}) {
-  if (!positive(durationSeconds) || !text(source)) throw Error('Supply the narrative duration and edit name.');
-  const report={source,seconds:durationSeconds,timeline:[],findings:[]};
-  pictureChanges(views,report,null,(code,where,what,level='bad')=>
-    report.findings.push({code:'pacing_'+code,where,what,level}),true);
-  return {source,pictures:report.pictures,findings:report.findings};
-}
-
-module.exports = {analysePacing,pacingReport,hasPacing,savedStoryReading,savedDecisionRead,playbackSettings,reviewViews,
-  cyclePolicy,cycleClocks,storyEntries};
+module.exports = {analysePacing,pacingReport,hasPacing,savedDecisionRead,playbackSettings,
+  sequenceLimits,cyclePolicy,cycleClocks,storyEntries};

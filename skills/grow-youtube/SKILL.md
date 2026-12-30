@@ -34,8 +34,7 @@ allowed-tools: ["mcp__social-flow__episode_packaging", "mcp__plugin_social-flow_
   "mcp__social-flow__video_catalog", "mcp__plugin_social-flow_social-flow__video_catalog",
   "mcp__social-flow__video_plan", "mcp__plugin_social-flow_social-flow__video_plan",
   "mcp__social-flow__video_execute", "mcp__plugin_social-flow_social-flow__video_execute",
-  "mcp__social-flow__video_status", "mcp__plugin_social-flow_social-flow__video_status", "mcp__social-flow__astra_genai_jobs", "mcp__plugin_social-flow_social-flow__astra_genai_jobs",
-  "mcp__social-flow__music_generate_clip", "mcp__plugin_social-flow_social-flow__music_generate_clip", "mcp__social-flow__mlx_music_generate", "mcp__plugin_social-flow_social-flow__mlx_music_generate"]
+  "mcp__social-flow__video_status", "mcp__plugin_social-flow_social-flow__video_status", "mcp__social-flow__astra_genai_jobs", "mcp__plugin_social-flow_social-flow__astra_genai_jobs"]
 ---
 
 Before youtube_publish use episode_packaging read. Pass its handoff title, thumbnailFilePath, thumbnailSha256 and videoFilePath together. For legacy records check the approved queue pair. Reconcile drift before uploading. No experiments on Shorts.
@@ -454,10 +453,15 @@ gone for the day.
 
 **Drain `state.pendingFlip` before scanning the queue.** An entry there is a
 video this loop already uploaded private whose flip to public did not happen
-(step 3 below failed, or the tick ended between upload and flip). Run steps 2–3
-on it and the On-success bookkeeping, and clear the entry; never upload that
-topic again (absolute rule 3). The entry claims the topic, so the queue scan
-below skips any topic named in `state.pendingFlip`.
+(step 3 below failed, or the tick ended between upload and flip). Before flipping
+any `state.pendingFlip` entry public, check `storyboard/commerce.json` if present:
+if `status` is `"pending_evidence"` or `"pending_selection"`, `holds` is
+non-empty, or `status` is `"confirmed"` and `state.pendingFlip.masterSha256` is
+missing or does not match `revisions.verifiedMasterSha256` (never substituting
+the current local file's hash for an unrecorded upload), leave the video private,
+keep the hold logged, and skip the flip. Otherwise run steps 2–3 on it and the On-success bookkeeping,
+and clear the entry; never upload that topic again (absolute rule 3). The entry
+claims the topic, so the queue scan below skips any topic named in `state.pendingFlip`.
 
 Queue candidates are the `data/<channel>/episodes/*/storyboard/storyboard.md`
 whose frontmatter `status` is `produced` **or** `published` with `queue: ready`,
@@ -478,7 +482,11 @@ Pre-publish checks — first, **look for an existing YOUTUBE row in
 `output/publish-log.md`.** If present, the topic already went out via the
 publish skill: don't publish, clean up to `queue: done`, and report
 (`state.publishedTopics` holds only what this loop published, so it can't block
-what a human published). Then check that `output/video/video.mp4` (**the clean
+what a human published). Next, if `storyboard/commerce.json` exists with
+`status: "pending_evidence"` or `"pending_selection"`, non-empty `holds`, or a
+confirmed commerce master whose SHA-256 does not match `revisions.verifiedMasterSha256`,
+skip uploading, leave the episode unpublished and report the commerce hold. Then
+check that `output/video/video.mp4` (**the clean
 master without subtitles**) and `output/youtube/meta.md` exist, and that
 `output/video/cover.jpg` exists (without it an arbitrary frame becomes the
 thumbnail — report to the user and skip). No subtitle file is a precondition:
@@ -500,7 +508,7 @@ tool descriptions' standing-growth-plan clause):
    privacyStatus: "private")` — the server uploads private by default and
    refuses a `public` request. Don't set `containsSyntheticMedia` (defaults
    true). The response carries the `videoId`. **Write
-   `{ videoId, topic, uploadedAt }` into `state.pendingFlip` and save state
+   `{ videoId, topic, uploadedAt, masterSha256 }` into `state.pendingFlip` and save state
    right away** — from this moment the video exists on YouTube, and this entry
    is what keeps a later tick from uploading the topic a second time.
 2. Confirm the thumbnail and the metadata: no `thumbnailWarning` in the
@@ -529,7 +537,7 @@ On success:
 - **Set the Shorts vertical-surface frame** — `thumbnailFilePath` changes only
   the landscape surface; the vertical frame in the Shorts feed and the
   channel's Shorts tab is set in web Studio ("Select from video", driven with ego
-  lite — the only browser lane; publish skill §Shorts frame). The emulator route
+  lite — the only browser lane; publish skill rule 9). The emulator route
   in `skills/publish/references/shorts-surface-adb.md` covers a missing picker or
   a cover absent from the candidates. Confirm the shorts-tab tile once the video
   is public. If ego lite is missing or the browser needs a login the tick can't

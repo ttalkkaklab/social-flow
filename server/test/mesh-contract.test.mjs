@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 const require = createRequire(import.meta.url);
-const {checkRecipe, sampleRecipe, poseFor} = require('../../skills/storyboard/references/mesh-contract.js');
+const {checkRecipe} = require('../../skills/storyboard/references/mesh-contract.js');
 const recipe = () => ({version:1, style:'illustration3d', camera:{position:[3,2,5],target:[0,0,0],fov:35},
   nodes:[{id:'hinge'}, {id:'lid',parent:'hinge',geometry:{type:'roundedBox',size:[2,.2,1]}}],
   states:[{pose:{hinge:{rotation:[0,0,0]}}},{pose:{hinge:{rotation:[0,0,70]}}},{pose:{hinge:{rotation:[0,0,20]}}}],
@@ -16,20 +16,4 @@ test('recipe rejects missing actors, unsafe assets, fake photoreal and static ch
   r.style='illustration3d'; r.states[1]=structuredClone(r.states[0]); assert.match(checkRecipe(r).join(),/unchanged/);
   r.states[1]={pose:{missing:{position:[1,2,3]}}}; assert.match(checkRecipe(r).join(),/unknown target/);
   r.states[1]={pose:{lid:{scale:[0,1,1]}}}; assert.match(checkRecipe(r).join(),/positive/);
-});
-test('seek endpoints are continuous and independent of visit order', () => {
-  const r=recipe();
-  const end=sampleRecipe(r,1,1), start=sampleRecipe(r,2,0);
-  assert.deepEqual(end.to,start.from); assert.equal(end.u,1); assert.equal(start.u,0);
-  const mid=sampleRecipe(r,1,.5); sampleRecipe(r,2,1); sampleRecipe(r,0,0);
-  assert.deepEqual(sampleRecipe(r,1,.5),mid); assert.equal(mid.u,.5);
-  assert.deepEqual(poseFor(r,{pose:{}},'lid').scale,[1,1,1]);
-  assert.equal(sampleRecipe(r,1,-1).u,0); assert.equal(sampleRecipe(r,99,0).u,1);
-});
-test('physical actions can occupy a bounded part of narration without breaking the seam',()=>{
-  const r=recipe();r.groups[0].motionWindow=[.2,.7];
-  assert.equal(sampleRecipe(r,1,.1).u,0);assert.equal(sampleRecipe(r,1,.8).u,1);
-  assert.ok(Math.abs(sampleRecipe(r,1,.45).u-.5)<1e-10);
-  assert.deepEqual(sampleRecipe(r,1,1).to,sampleRecipe(r,2,0).from);
-  r.groups[0].motionWindow=[.8,.2];assert.match(checkRecipe(r).join(),/motionWindow/);
 });

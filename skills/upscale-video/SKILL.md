@@ -78,7 +78,9 @@ do not copy the job controller or audio handling into a one-off episode script.
 ## Requested integrated master
 
 If the user also requests integration, continue with [produce](../produce/SKILL.md) after the
-batch finishes. Preserve the established shot order, transitions, dialogue pauses and music.
+batch finishes. Preserve the established shot order, transitions, dialogue pauses and music. For a film made by
+[join-cut-videos](../join-cut-videos/SKILL.md), copy the list out of its receipt under a new name,
+put the upscaled files in, delete `size` and render it.
 Use each completed receipt's output path/hash for the video binding and retained-soundtrack
 binding. Keep the original clip path/hash in provenance. Do not generate new speech.
 

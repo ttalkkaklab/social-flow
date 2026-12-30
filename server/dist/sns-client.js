@@ -1664,10 +1664,9 @@ const ytDate = (ms) => new Date(ms).toISOString().slice(0, 10);
 /**
  * Edits a published video's visibility and metadata (`videos.update`).
  *
- * Long-form needs this tool because it publishes in two stages — upload the 8-15 minute
- * video as `private`, have a human check it on the watch page, then flip it public.
- * Going straight to public the way short-form does means viewers see encoding failures
- * and misaligned subtitles first.
+ * Every upload publishes in two stages: it starts `private`, a person checks the watch page,
+ * then this call makes it public. Going straight to public would show viewers encoding
+ * failures first.
  *
  * **`videos.update` overwrites — it is not a partial update.** It replaces the whole set
  * of fields in the resource named by `part`, so sending `snippet` without `title` wipes

@@ -1,8 +1,10 @@
+import {manageProject} from '../dist/project.js';
+import {manageWorkflow,requirePromptHandoff} from '../dist/production-workflow.js';
 import {execFileSync} from 'node:child_process';
 import {test} from 'node:test';
 import {fileURLToPath} from 'node:url';
 import assert from 'node:assert/strict';
-import {mkdtempSync,rmSync,writeFileSync,readFileSync,existsSync} from 'node:fs';
+import {mkdirSync,mkdtempSync,rmSync,writeFileSync,readFileSync,existsSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import sequences from '../../skills/storyboard/references/story-sequences.js';
@@ -14,7 +16,7 @@ import contract from '../../skills/storyboard/references/structure-contract.js';
 import documents from '../../skills/storyboard/references/revise-story-documents.js';
 import {applyPatch,storyboardApplySchema,applyStoryboard,readStoryboard,serializeBoard,readBoard,storySequenceSchema,structureSchema} from '../dist/storyboard.js';
 import {readBoardCycleGroups} from '../dist/directing-context.js';
-import {setupProject,cycle} from './workflow-fixture.mjs';
+import {setupProject,cycle,readFixture} from './workflow-fixture.mjs';
 
 const draft = t=>{
   const dir=mkdtempSync(join(tmpdir(),'sequence-'));
@@ -91,6 +93,7 @@ test('one source drives playback including inserts, answer, role cues, timing an
 
 test('the audience needs a retained cue before a decision, even inside a single shot',t=>{
   const {dir,board,shots,q,review}=draft(t);
+  shots[0].duration=shots[3].duration=12;
   const report=groups.readCycles(dir,board);
   assert.equal(report.issue,undefined);
   writeFileSync(join(dir,'scenes.js'),serializeBoard(board));
@@ -337,4 +340,126 @@ test('blind prefix checks speech endpoints and unkeyed, aliased or duplicated ac
   delete window.readWindow;
   window.requiresRead=false;
   assert.throws(prefix,/cannot verify/);
+});
+
+test('every channel checks the six ordered steps and the inclusive edited sequence length',t=>{
+  const {dir,board,shots,q}=draft(t);
+  const report=()=>groups.readCycles(dir,board);
+  const errors=()=>report().findings.filter(f=>f.level==='bad').map(f=>f.code);
+  for (const seconds of [30,80,29.99,80.01]) {
+    for (const shot of shots) shot.duration=seconds/4;
+    assert.equal(report().timing[0].editedSeconds,seconds);
+    assert.equal(errors().includes('sequence_underrun'),seconds<30);
+    assert.equal(errors().includes('sequence_overrun'),seconds>80);
+    assert.ok(!errors().includes('pacing_required'));
+  }
+  for (const shot of shots) {
+    shot.edit={in:0,out:10};
+    shot.performance[0].durationSeconds=6;
+  }
+  assert.equal(report().timing[0].editedSeconds,40);
+  assert.deepEqual(errors(),[],report().issue);
+  q.steps.attempt=['gift'];
+  assert.match(report().issue,/discovery precedes attempt/);
+  q.steps.attempt={shots:['s0001'],text:'Asks about the fare.'};
+  assert.ok(errors().includes('sequence_incomplete'));
+  delete q.steps.attempt;
+  assert.ok(errors().includes('sequence_plan'));
+});
+
+test('shot requests keep local sequence checks and the full review still reports unrelated errors',t=>{
+  const {dir,board,shots,q}=draft(t);
+  shots[0].duration=32;
+  const first={...q,answerEvent:'fare',payoffLinks:[],withholdUntil:[],
+    mustUnderstand:[],steps:Object.fromEntries(sequences.fields.map(k=>[k,['fare']]))};
+  const second={...q,scenes:[],fromShot:'s0002',id:'next',mustUnderstand:[],payoffLinks:[],
+    steps:{...q.steps,goal:['empty'],attempt:['gift']}};
+  board.STRUCTURE.sequences=[first,second];
+  const check=ids=>groups.readCycles(dir,board,undefined,undefined,ids);
+  const errors=ids=>check(ids).findings.filter(f=>f.level==='bad').map(f=>f.code);
+  const full=errors();
+  for (const code of ['sequence_plan','sequence_underrun','sequence_incomplete']) assert.ok(full.includes(code));
+  for (const ids of [[],['unknown'],['s0001','s0002']]) assert.deepEqual(errors(ids),full);
+  assert.deepEqual(errors(['s0001']),['sequence_incomplete']);
+  shots[0].performance.unshift({kind:'action',key:'look',text:'An empty purse.'});
+  first.mustUnderstand=[{before:'fare',fact:'No money.',evidence:['look']}];
+  assert.deepEqual(errors(['s0001']),[]);
+  assert.deepEqual(check(['s0001']).cycles.map(c=>c.id),['first','next']);
+  assert.deepEqual(errors(['s0002']),errors());
+  assert.equal(errors().length,3);
+  second.steps.discovery=['missing'];
+  assert.ok(errors(['s0001']).includes('sequence_plan'));
+});
+
+test('an untimed shot holds back its own sequence and any take it shares, never a separate one',t=>{
+  const {dir,board,shots,q}=draft(t);
+  for (const shot of shots) shot.duration=15;
+  shots[0].duration=32;
+  shots[0].performance.unshift({kind:'action',key:'look',text:'An empty purse.'});
+  const first={...q,answerEvent:'fare',payoffLinks:[],withholdUntil:[],
+    mustUnderstand:[{before:'fare',fact:'No money.',evidence:['look']}],
+    steps:Object.fromEntries(sequences.fields.map(k=>[k,['fare']]))};
+  const second={...q,id:'next',scenes:[2],payoffLinks:[],steps:{...q.steps,goal:['empty'],attempt:['empty']}};
+  board.STRUCTURE.sequences=[first,second];
+  board.STRUCTURE.scenes=[{no:1},{no:2}];
+  shots.slice(1).forEach(shot=>shot.scene=2);
+  const untimed=ids=>groups.readCycles(dir,board,undefined,undefined,ids).findings.some(f=>f.code==='sequence_unknown_time');
+  delete shots[0].duration;
+  assert.equal(untimed(),true);
+  assert.equal(untimed(['s0001']),true);
+  assert.equal(untimed(['s0001','s0003']),true);
+  assert.equal(untimed(['s0003']),false);
+  // One generated scene can cross a sequence boundary. Its missing time affects both sides.
+  shots.forEach(shot=>shot.scene=1);
+  Object.assign(second,{scenes:[],fromShot:'s0002'});
+  assert.equal(untimed(['s0003']),true);
+  shots.slice(1).forEach(shot=>shot.scene=2);
+  Object.assign(second,{scenes:[2],fromShot:undefined,steps:{...second.steps,choice:['missing']}});
+  assert.equal(untimed(['s0003']),true);
+});
+
+test('an independent read renews only the requested shot in a previously approved sequence',t=>{
+  const {dir,board,shots,review}=draft(t);
+  const {episode}=manageProject({action:'episode',workspace:dir,topic:'ticket'});
+  const folder=join(episode,'storyboard');
+  mkdirSync(folder,{recursive:true});
+  const file=join(episode,'.work','production-workflow.json');
+  const old='a'.repeat(64);
+  const authoring={story:old,storyboard:old,storyRead:readFixture(old),storyboardRead:{...readFixture(old),cutReview:review}};
+  const write=()=>writeFileSync(join(folder,'scenes.js'),serializeBoard(board));
+  for(const shot of shots)shot.duration=8;
+  const target=shots[1];
+  target.shot={...target.shot,size:'ms',angle:'eye',cameraWork:{technique:'camera.static',reason:'Hold the empty pockets.'}};
+  target.moments=[{id:'opening',beatKey:'p2',visible:target.performance[0].text}];
+  board.STRUCTURE.scenes[0].pictureBeats=[{key:'p2',scenarioEvents:['empty']}];
+  const scenario={beats:[{events:target.performance}]};
+  writeFileSync(join(folder,'synopsis.md'),'Rae has one coin.');
+  writeFileSync(join(folder,'scenario.md'),'He turns out empty pockets.\n\n```scenario-json\n'+JSON.stringify(scenario)+'\n```\n');
+  write();
+  const status=()=>manageWorkflow({episode,action:'status'}).authoringStatus;
+  const shotRead={...review[0].shots[1],readerId:'fresh-reader'};
+  const record=(patch={},expectedRevision=status().boardRevision)=>manageWorkflow({episode,action:'review_shot',expectedRevision,shotRead:{...shotRead,...patch}});
+  const check=(ids)=>requirePromptHandoff(episode,undefined,ids);
+  assert.throws(()=>record(),/cut_review_scope/);
+  writeFileSync(file,JSON.stringify({version:2,completed:[],authoring}));
+  assert.throws(()=>record({},old),/head_moved/);
+  assert.throws(()=>record({quote:'Imaginary dialogue.'}),/cut_review_quote/);
+  assert.throws(()=>record({verdict:'merge'}),/cut_review_unresolved/);
+  // A shot added while the story is being edited waits for both reads.
+  const read=authoring.storyboardRead.cutReview;
+  const inserted=read.map(group=>({...group,shots:group.shots.filter(s=>s.id!==target.id)}));
+  const save=cutReview=>writeFileSync(file,JSON.stringify({version:2,completed:[],authoring:{...authoring,storyboardRead:{...authoring.storyboardRead,cutReview}}}));
+  save(inserted);
+  assert.throws(()=>record(),/joined after the last storyboard read/);
+  save(read);
+  const before=status();
+  record();
+  assert.deepEqual(status(),before);
+  assert.doesNotThrow(()=>check([target.id]));
+  for(const scope of [undefined,[],[shots[0].id],[target.id,shots[0].id]])assert.throws(()=>check(scope),/cut_review_required/);
+  target.performance.push({kind:'dialogue',key:'extra',character:'Rae',group:1});
+  target.narration=[{id:'extra',speaker:'Rae',delivery:'on_screen',tts:'Goodbye.'}];
+  write();
+  assert.throws(()=>check([target.id]),/cut_review_required|scenario_speech_changed/);
+  assert.throws(()=>record(),/scenario_speech_changed/);
 });

@@ -107,7 +107,8 @@ Instagram and TikTok publish nothing we could verify either.
   rendered to its span exactly (it used to get the extra 2 s and have them trimmed, so a cue
   generated to the span looped for them). A generated cue that comes up short is crossfaded
   onto itself at the boundary and the log says the exact span to regenerate at. The length to
-  ask for: scenes.js `duration` is not what the builder cuts — a card runs its trimmed TTS plus
+  ask for, once the takes are joined, is `lengths` from `music_plan` with the film's receipt as
+  `film`. Before that: scenes.js `duration` is not what the builder cuts — a card runs its trimmed TTS plus
   about a second of padding — so add up the trimmed TTS lengths of the shots the cue covers,
   about 1 s per shot for the padding, and `BGM_CUE_XF` (2 s) for the handover; round up.
 
@@ -121,7 +122,7 @@ happen to end on its own downbeat clicks once per lap. Measured on our 90s meleo
 in a single sample at 90.00s. `bgm-bed.sh` crossfades the bed onto itself instead
 (`BGM_LOOP_XF`, 2.0s). In a synthetic reproduction the butt-join left a sample jump 4.4× the
 local median at every lap; the crossfaded render left none. The better fix is still to not loop
-at all. Request enough material in the ACE brief and measure the selected download.
+at all. Request enough material in the music brief and measure the selected download.
 
 ### Effects and room tone — measured like the bed
 
@@ -165,7 +166,7 @@ whether that excerpt works. Preserve deliberate musical counterpoint when the sc
 Order each needed cue around that dramatic role: the viewpoint, the action or exact words,
 the quality of its attack, its change in intensity, the release and the sound that must remain
 audible. For a returning theme use the same motif only if the selected bars serve this new
-moment. Keep the ACE song ID, the downloaded file and its SHA-256 in the cue's
+moment. Keep the Lyria interaction ID, the downloaded file and its SHA-256 in the cue's
 `recording:{songId,file,sha256}` alongside its musical direction and reason. The file is
 relative to the storyboard. A historical channel asset continues to use its catalog ID.
 
@@ -238,9 +239,9 @@ Our working defaults, all of them ours to overturn:
 
 ## 4. Generating a bed
 
-Use connected ACE Music for new episode score, and bind the selected recording as described above. For existing provider jobs, see [music routing](../../_shared/music-routing.md).
+Use the latest Google Lyria model for new episode score, and bind the selected recording as described above. For existing provider jobs, see [music routing](../../_shared/music-routing.md).
 Name a channel bed as the cue's `asset` only when its dramatic role fits the scene; otherwise the
-cue is generated for this episode, and a file made for another episode's cue is not used. Include the viewpoint, entry, musical role and exit in the ACE brief.
+cue is generated for this episode, and a file made for another episode's cue is not used. Include the viewpoint, entry, musical role and exit in the music brief.
 The Lyria examples below document historical cues. Output duration is measured;
 the builder handles looping and placement. Provider controls are requests, not proof that
 a generated track follows every transition or preserves a motif.
@@ -258,9 +259,12 @@ prompt changes because transitions "can be a bit abrupt".
 cues that share their text and differ in weights move less at the crossfade than two written
 from scratch.
 
-For our purpose the prompt has one job beyond mood: **leave the voice its band**. "leaves space for
-a spoken voiceover, no melody in the vocal frequency range" is the established wording. The bed is
-instrumental so the narration stays clear. Reserve sung vocals for episodes where the song itself is the piece.
+For our purpose the prompt has one job beyond mood: **leave the voice its band**. A story cue's
+brief asks for that by itself where a span of the cue covers a spoken line; a legacy `prompt` cue
+writes "leaves space for a spoken voiceover, no melody in the vocal frequency range". A bed under
+lines is instrumental so they stay clear. A cue may be sung where the story needs words
+(`lyrics` on the cue): keep its span off spoken lines, where it plays in front at `BGM_FRONT_SEP`
+(3 LU under the reference, set by ear and not measured).
 
 ## 5. What did not survive
 
@@ -303,25 +307,27 @@ expected change. Keep these editorial notes in the readable board, not new requi
 
 | Content | Arrangement starting point | Shape under speech |
 |---|---|---|
-| Dense explanation | Sparse instrumental pulse, little lead melody | Lower gain; drop on crucial numbers if needed |
-| Intimate dialogue | Few sustained instruments, room for breathing | Keep a stable low bed across short pauses |
-| Suspense | Repeated motif, restrained bass texture | Add density after dialogue; do not reveal the twist early |
-| Comedy | Light or deliberately straight-faced cue | Leave the punch line and reaction room |
-| Action / reveal | Rhythmic layers or a wider arrangement | Build after speech, resolve at the action |
-| Testimony / sensitive history | Minimal score or no score | Avoid telling the audience to celebrate humiliation |
+| Dense explanation | Crisp rhythmic pulse (dry percussion, plucked bass or clean synth) | Lower gain; drop on crucial numbers if needed |
+| Intimate dialogue | Distinct small ensemble tied to the setting (solo reed, acoustic guitar, muted brass, or dry silence) | Keep a steady bed across short pauses instead of pumping |
+| Suspense | Rhythmic ostinato, dry percussion or harmonic drone | Add density after dialogue; do not reveal the twist early |
+| Comedy | Stylized or deadpan genre cue (walking bass jazz, pizzicato woodwinds, brisk funk, or straight-faced ballad) | Leave the punch line and reaction room; hard stops often beat fades |
+| Action / reveal | Driving rhythmic layers, full genre band or sung feature | Build after speech, resolve at the action; shape a brief line inside a feature with a span `gain` curve or separate spans |
+| Testimony / sensitive history | Unscored dry scene or a single restrained instrument | Avoid telling the audience to celebrate humiliation |
 
-These are creative options, not fixed genre-to-BPM rules. Compare sparse/full or no-drums
-versions of the same material before selecting unrelated songs. Existing alternate files can
-be ordinary named cues; the renderer does not isolate stems. `sound.musicGain` shapes a single
-bed in dB at shot-relative times, with silence/drop taking precedence. See scenes-schema for
-the executable fields. Match curve endpoints across cuts when continuity is intended.
+These are creative options, not fixed genre-to-BPM rules. Pick a genre and instrument palette from
+this episode's place, era and tone rather than reusing the channel's last instrumentation. Compare
+alternate generated takes by ear before selecting unrelated songs. Existing alternate files can
+be ordinary named cues; the renderer does not isolate stems. `sound.musicGain` (or span `gain` on
+`$timeline`) shapes one continuous recording in dB without restarting it, with silence/drop taking
+precedence. See scenes-schema for the executable fields. Match curve endpoints across cuts when
+continuity is intended.
 
-Keep global defaults for old boards. New dialogue-heavy work can try ratio 3, release 600 ms,
-lookahead 120 ms and wet mix 0.7, then compare the result. Lookahead advances the detector only;
-it is not semantic phrase detection. A curve spanning a pause is the explicit way to prevent
-an unwanted rise there. Fixed EQ remains optional; no dynamic frequency-selective ducking is
-implemented. Review on a phone, in mono and at modest volume when listening is requested.
-Measure and report the final file; a numeric pass is not a claim that it was heard.
+Keep global defaults for old boards. New dialogue-heavy work can try `$mix.ducking` with ratio 3,
+release 600 ms, lookahead 120 ms and wet mix 0.7, then compare the result by ear. Lookahead advances
+the detector only; it is not semantic phrase detection. A curve spanning a pause is the explicit way
+to prevent an unwanted rise there. Fixed EQ remains optional; no dynamic frequency-selective ducking
+is implemented. Review on a phone, in mono and at modest volume when listening is requested.
+Measure and report the final file; a numeric pass or loudness curve is never a claim that it was heard.
 
 
 ### Final mix evidence

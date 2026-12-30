@@ -167,7 +167,7 @@ whose inputs changed reads `stale` (automation-guidance.md). `beat:"cta"` retain
 identifier but means the closing beat: an ask or question is optional. A concrete payoff must
 precede any ask. A forwardable thing — one sentence, figure or verdict the viewer can pass on
 as-is — makes a close travel, and `shot.share` is where a board writes it; it is optional, and
-`check-scenes.js` accepts a close without it (CTA checks are removed, CLAUDE.md 2026-10-16).
+`check-scenes.js` accepts a close without it (CTA checks are removed, 2026-10-16).
 Asking to be shared is an ask, not a trigger. (Older act-stage and comment-question
 requirements are gone; an ask is optional everywhere.)
 
@@ -293,6 +293,19 @@ It's orthogonal to the grammar axis.
 
 ## Structure — `window.STRUCTURE` (sequences and scenes)
 
+On structure-v2 boards, a shot request checks the length, step order and choice
+evidence of every sequence it touches. Unknown shot IDs, episode reviews and
+channels with a separate episode pacing policy keep the full check. A shared
+scene can cross a sequence boundary. The shot IDs in playback order determine
+which sequences the request touches. Story approval and the independent cut
+review still apply to the current board revision.
+
+For an edit with an estimated spoken duration, the playback check can measure
+the video stream of a single local `SB_DOC.shotReviewClips` file with ffprobe.
+Explicit out points and supplied Flow durations take precedence. The planned
+time stays visible. The sum of individual clips excludes transitions that exist
+only in the assembled export.
+
 The two units above the shot are objects, not labels. `SCENES[]` stays flat because produce
 reads it by index; the hierarchy sits beside it, and `storyboard_apply` writes the two derived
 shot labels (`sceneSlug`, `sequence`) from it on every save. The rules are in
@@ -365,8 +378,9 @@ answer to each.
    or `"over two weeks"`. It becomes two scenes when a second event with its own turn starts (the
    morning the memorial arrives). `time` is the depicted time; a retrospective voice-over
    ("after two weeks of using it…") does not move it. A span needs a shot that draws it — a montage, three
-   tries, a date card; when no shot shows the repetition, the shots are one moment and belong
-   to that moment's scene. A scene cut for a time break shows the time in its first shot's
+   tries, a date card. Over several days give each day its own clothes, weather or a thing that piles
+   up; a change of light alone reads as one night. When no shot shows the repetition, the shots are
+   one moment and belong to that moment's scene. A scene cut for a time break shows the time in its first shot's
    `space.layout` (a lamp, a dark window, a clock) — and a scene whose time says time has
    passed ("two weeks later") shows that too (a date card, dust, a changed object); a transition effect
    or a retrospective line is not evidence of time. On a story-first board the scene names
@@ -700,7 +714,7 @@ Left unwritten, the renderer reads it this way. `type:"cover"` → hook, `type:"
 drip or a `beat:"cta"` close, that opens on hooking/result/body/turn, or that dumps
 `COMPREHENSION.answer` on a cover riding **neither** `hookType:"spoiler"` **nor**
 `hookForm:"payoff"` — warnings for the author, not a block, and a close without `shot.share` or
-a spoken ask is accepted (CTA checks are removed, CLAUDE.md 2026-10-16). `spoiler` and `payoff`
+a spoken ask is accepted (CTA checks are removed, 2026-10-16). `spoiler` and `payoff`
 are legal on a short — either one puts the result at 0 s, so either one excuses the dump. On
 long-form the arc reads are the same kind of warning: first shot isn't the cover, no hooking or
 the shot after the cover isn't hooking; on answer-first, body before result; on a story arc,
@@ -721,7 +735,7 @@ Use [production-mode.md](production-mode.md) for the machine fields and the six 
 (`full_video` · `video_80` · `video_50` · `video_30` · `video_lt10` · `no_video`). A new board
 inherits `mode` from the project snapshot in `.social-flow/models.json` and writes
 `renderRatioVersion: 1` beside it; the saved ratio is a standing preference and is not asked
-again (CLAUDE.md 2026-10-16). The ratio is a planning target and the cost ceiling: the band's
+again (2026-10-16). The ratio is a planning target and the cost ceiling: the band's
 upper bound and the episode budget are enforced, the lower bound is not — fewer generated cuts
 than the target is reported, never padded with unneeded video and never an error (owner
 decision 2026-10-18). Other new cuts use purpose-routed HTML/still-camera scenes. `hook_only`,
@@ -732,9 +746,8 @@ style, including physical explanations; this replaces only the hybrid renderer a
 generated-count restrictions below. `MOTION_POLICY` remains the channel snapshot. Actual
 approval binds the quote fingerprint; changing inputs requires a new quote.
 `check-production.js` blocks missing/stale approval and over-budget calls.
-`imageProvider` and `videoProvider` (`host` | `api`) record which lane generates — `host` where
-the CLI running the skill ships the tool (`image_gen` on Codex and Grok, `image_to_video` on
-Grok), otherwise `api`; an absent field reads as `api` (production-mode.md).
+`imageProvider` (`host` | `api`) and `videoProvider` (`host` | `astra` | `api`) record the saved
+model selection; an absent field reads as `api` (production-mode.md).
 
 `shot.videoDesign` in full_video carries `look`, `worldId`, `motion`, `before`, `action`,
 `continuity` and `reject`, plus `after` as the final state; on a `subject_action` shot the last
@@ -799,7 +812,7 @@ Before authoring, follow [visual-style.md](visual-style.md). Both production mod
 `selection: { kind: "user" | "standing", reference: "actual choice or plan" }`.
 The `spatial-explainer` preset is accepted for existing boards only. New episodes inherit the
 preset from the project snapshot (`.social-flow/models.json`, `selection.kind:"standing"`) and
-ask only when no saved or explicit episode choice exists (CLAUDE.md 2026-10-16).
+ask only when no saved or explicit episode choice exists (2026-10-16).
 `production-mode.js` reports a board without `style.preset` and its `selection`, the story pass
 (`--draft`) included; the six detail fields (`reference`, `world`, `materials`, `palette`,
 `lighting`, `camera`) are needed once the board holds a generated cut, because
@@ -874,7 +887,7 @@ the required `style.world` is the fallback.
 New generated shots declare `visual.frames` and `visual.references` (an empty array
 means no extra conditioning). Keep the number of images tied to visible requirements,
 not the model's maximum slot count. MSR (`astra_genai_msr`, `frames.mode:"reference"`) defaults to
-[faces first, then additional views](../../_shared/video-routing.md#shot-character-references) with
+[one sheet per character](../../_shared/video-routing.md#shot-character-references) with
 `use:"video"` or `"both"`, and the shot's start image rides in the background slot while
 the plain place picture stays `use:"image"` (user directive 2026-10-31;
 [GenAI MSR](../../_shared/astra-genai.md#msr-and-v2-video)). `shot_image` writes these
@@ -1026,8 +1039,9 @@ shot: {
     layout: "person on the left third, kitchen door on the right",
     facing: "person faces camera-right, three-quarter view",
     line:   "A left, B right",             // 180° lock — two people, or a person and what they look at
-    light:  "key from camera-left"         // optional
-  }
+    light:  "key from camera-left"         // older boards; on a shot-video board use shot.light
+  },
+  light: "One bare bulb behind her; her face stays dark." // optional — only when this shot opens in another light than its scene (§shot light)
 }
 ```
 
@@ -1041,16 +1055,15 @@ shot: {
   stage, never a generated clip (user directive 2026-09-05, CLAUDE.md §Nothing is drawn over
   video) — they cannot fall back to a still, kinetic type, or a photo with moving annotations.
   A `full_video` board renders them as generated scenes instead (§Production mode; the
-  cinematic-miniature branch in CLAUDE.md). What no mode relaxes is the no-marks rule: nothing
+  cinematic-miniature branch in docs/directives/production-and-editing.md). What no mode relaxes is the no-marks rule: nothing
   is drawn over a moving picture, in any ratio and any style. When a thing is the subject the
   slide carries a rendered object (`slide.object`); the bar is
   `skills/storyboard/examples/reference-slide.html`. If one shot needs two
   types, split the shot; one authored frame carries one visual argument.
 - **`share` is what the viewer would forward.** One sentence, figure or verdict they can pass
   on as-is, written the way `info` is written — the words themselves, not a description of
-  them. It is **optional on every shot**, the close included (CLAUDE.md 2026-10-16: CTA checks
-  are removed); `check-scenes.js` accepts a short whose closing shot has no `share`, and only
-  the vocabulary of `shareType` is checked when one is written. A forwardable thing still makes
+  them. It is **optional on every shot**, the close included (2026-10-16: CTA checks
+  are removed); `check-scenes.js` accepts a short whose closing shot has no `share`. A forwardable thing still makes
   a close travel — write one when the story has it. An ask stays optional too — an ask requests
   behaviour from the viewer, while a forwardable thing is one sentence, figure or verdict they
   can pass on as-is. Asking to be shared is an ask, not a trigger. "Share this with someone" in
@@ -1121,7 +1134,8 @@ The review renders lines in order with the speaker's profile image, name and del
 beside a speech bubble. A shot without lines displays “No dialogue”; it does not acquire a
 narrator automatically. See [shot speech](../../produce/references/shot-speech.md).
 
-Alongside the supported `direction` and `tags`, optional per-line `acting` contains `context`, `intent`, `emotion`, `vocal` and `visual`
+Each spoken line requires `acting.direction` in plain English (up to 500 characters).
+Optional fields in `acting` include `tags` and `context`, `intent`, `emotion`, `vocal` and `visual`
 strings (at most 1,000 characters each), plus `leadInSeconds` and `tailOutSeconds`
 (finite numbers from 0 to 5, default zero). These describe this line's situation,
 purpose, emotion, audible delivery, visible action and reaction time. They do not
@@ -1240,7 +1254,7 @@ title and figure in HTML over a still photo is the default. Don't merge the two 
 
 | `picture` | Screen body | The structural clue |
 |---|---|---|
-| `still` | Still photo or illustration. A `still_camera` cut moves through `shot.render.camera` and the camera HTML runtime; a card that reaches the builder as a bare image gets the builder's Ken Burns move — a frozen still is refused at build | `visual.bg` present, no `video` or `clip` |
+| `still` | Still photo or illustration. A `still_camera` cut moves through `shot.render.camera` and the camera HTML runtime; a card that reaches the builder as a bare image gets the builder's Ken Burns move — the build warns on a frozen still | `visual.bg` present, no `video` or `clip` |
 | `ai-video` | Generated video — motion background, b-roll, speech clip | `type==="broll"`, or `visual.video`, or `visual.clip` |
 | `recording` | **A clip the user filmed themselves** (§filmed scenes), or one window of a screen recording spliced into an otherwise generated episode (§screencast splice) | `visual.source==="recording"` \| `"screencast"` |
 | `stock` | **A free stock or archive clip** the storyboard found and produce downloads (§stock material). A stock photograph is a `still` with `visual.source==="stock"` | `visual.source==="stock"` with `visual.clip` |
@@ -1254,7 +1268,7 @@ rate) too. The renderer, the check badges, and the reviewer all look per scene.
 
 | `overlay` | Over the screen | When |
 |---|---|---|
-| `none` | No text overlay. Just the video itself | b-roll, the shared outro, slide scenes (the slide draws its own text), and the default of every video cut — nothing is drawn over video (CLAUDE.md 2026-09-05); a video cut that writes `html` gets no warning, produce decides what it stages |
+| `none` | No text overlay. Just the video itself | b-roll, the shared outro, slide scenes (the slide draws its own text), and the default of every video cut — nothing is drawn over video (CLAUDE.md 2026-09-05) |
 
 Left unwritten, storyboard.html infers from the clues above. When the written value disagrees
 with the structure, the check strip catches it — `picture:"ai-video"` with no `video`, `clip`,
@@ -1295,7 +1309,7 @@ cheapest loss first:
    `ceil(window + 0.5)` with the route's floor (4 s on Seedance), where the window is the
    sentence's measured length plus its gap (the last sentence + 0.45 s POST) — not the
    `ceil(chars / 4.5) + 1` estimate the board was written with. The builder does not
-   time-stretch: a clip shorter than its window freezes on the last frame, so the window is a
+   time-stretch: it stops on a clip shorter than its window, so the window is a
    hard floor and anything above it is money for nothing.
 2. **Reprise before regenerate.** A beat that returns to a place already shown reuses that
    shot's clip (`visual.reuse` — the field check-scenes and cost-preview read); a reused shot
@@ -1344,7 +1358,7 @@ policy; a profile may raise, lower, or switch each off with `off`:
   when the picture itself changes: a generated clip (a motion background, a b-roll, a quote
   clip), a recording, or a new still under the next sentence (`narration[].img`). Captions, a
   counting number, ambient drift and a callout do not reset it; the still's camera move is
-  what makes the cut read as footage (the builder refuses a frozen still), and it is the
+  what makes the cut read as footage (the builder warns on a frozen still), and it is the
   reason the guide is a whole cut — 8 s is the top of the directing-grammar §5 length column.
   A cut that runs longer usually swaps the still per sentence or splits; `check-scenes.js`
   and the slide read report the estimate as a finding. An HTML plate is one
@@ -1748,9 +1762,9 @@ voice already says it.
   speaker: "Minji",
   role: "3-year expat · AI",       // marking AI renders with emphasis — never hide an AI byline
   text: "I missed it last year and got fined too.",
-  narration: [ {tts,sub}, {tts,sub} ],   // 2 segments — both use the same overlay
+  narration: [ {tts,sub}, {tts,sub} ],   // 2 segments
   visual: {
-    picture: "ai-video", overlay: "html",  // no clip means picture:"still" — a still quotation card
+    picture: "ai-video", overlay: "none",  // no clip means picture:"still", overlay:"html" — a still quotation card
     bg: null,
     clip: {                               // the speech clip plan (produce generates it) — without it, a still quotation card
       avatar: "…path to the avatar image, or null",
@@ -1759,8 +1773,8 @@ voice already says it.
 }
 ```
 
-- On the alpha capture only the top signature (name + role) renders — the quotation itself is
-  said by the narration.
+- Over a speech clip nothing is typed, the name and role included; the still quotation card
+  carries them.
 - No synthesizing a real person's face or voice. Characters only in styles that can't be
   mistaken for live action.
 
@@ -1810,7 +1824,8 @@ transitionCue: "As the hoof strikes the puddle, cut to the guard."
 
 **Read the outgoing action into the next opening. Cut for an immediate answer,
 dissolve across elapsed travel or related images, and fade through black for a
-chapter break or an interval withheld from the viewer.**
+chapter break or an interval withheld from the viewer.** This choice comes before the pictures.
+[join-cut-videos](../../join-cut-videos/SKILL.md#3-decide-each-join) asks again once the takes exist.
 The table below explains those choices. One home;
 directing-grammar §6 rule 16 points here. What the audience sees is what the builder draws
 (`../produce/references/build-reel.sh` §7.4).
@@ -1912,9 +1927,9 @@ directing-grammar §4 (still lane): `very slow` for explain, `slow` for the payo
 converts the word into the card's `span=`/`ease=` knobs. A still's move is chosen by the cut's
 purpose (`shot.render.camera`, render-routing.md — introduce a face with focus-in, inspect a
 detail then a face with rack focus, approach, pull back for context), never by the card's
-odd/even index (CLAUDE.md §Physical subjects). `static` is not a still move: a still never sits
+odd/even index. `static` is not a still move: a still never sits
 frozen under the voice (owner directive 2026-09-03) — `check-scenes.js` reports `static`/`hold`
-on a still, and `build-reel.sh` refuses a still card with `zoom=none` or a bare `hold`; the
+on a still, and `build-reel.sh` warns on a still card with `zoom=none` or a bare `hold`; the
 frozen frame is for footage that already moves. The reason it is
 written here and not at generation time: **the four values are settled before the first call
 that costs money.** The video request reads these slots when the user asks for generation.
@@ -2005,7 +2020,7 @@ When an image is requested, `shot_image` composes the source-image prompt from t
 | `layout` | generated still, unless `insert`/`ecu` fills the frame with one object | sides from the camera (`left third`, `right of frame`, `centred`) |
 | `facing` | a person is on screen (an oriented object — a car, a desk — may take one too) | the visible result (`faces camera-right`, `seen from behind`, `the car faces left of frame`). Never `left view of` |
 | `line` | two people, or a person and what they look at, share the `scene` number | the 180° sentence, kept true on every shot of that scene |
-| `light` | optional | key direction in the same camera frame (`key from camera-left`) |
+| `light` | optional | older boards: key direction in the same camera frame (`key from camera-left`). On a shot-video board write [`shot.light`](#shot-light) |
 
 ### Content-led opening view (`visual.camera.view`)
 
@@ -2128,9 +2143,11 @@ images and boundary playback; metadata cannot measure pupils or prove target dis
 
 ### Depth of field (`shot.depth`, L11)
 
-The shared geography lives in `directionDefaults.continuity`. A local prop or action change goes in `shot.videoDesign.continuity`. When blocking establishes a new layout, set `shot.space.continuity` on the shot where it changes. Later shots inherit the new layout.
+The shared geography lives in `directionDefaults.continuity`. A gateway H3 call for one unpaired shot is not sent it or `axis`, because it draws everyone they name; state what that shot needs on the shot. A local prop or action change goes in `shot.videoDesign.continuity`. When blocking establishes a new layout, set `shot.space.continuity` on the shot where it changes. Later shots inherit the new layout.
 
-A scene can set `directionDefaults.depthPolicy` and `lensPolicy`. A photographic shot names its actual sharp subject in `depth.focus` for shallow focus or lists the sharp planes front to back in `depth.planes` for deep focus. Two people at the same distance can share a shallow plane. `reads` is an optional editorial count. Flat graphics can omit optical direction. A still-camera focus mask uses shallow focus.
+Omit `shot.depth` by default, including on live-action close-ups. No placeholder or reason is needed. Reserve `directionDefaults.depthPolicy` for a shared optical choice. When a reveal or simultaneous reading of details depends on focus, name the actual sharp subject in `depth.focus` for shallow focus or list the sharp planes front to back in `depth.planes` for deep focus. Two people at the same distance can share a shallow plane. For moderate depth, give either one `focus` covering the action or two to three distinct `planes` in near-to-far order. `reads` is an optional editorial count. Flat graphics can omit optical direction. A still-camera focus mask uses shallow focus.
+
+For example, use `{mode:'moderate', planes:['the offered palm','the faltering smile'], planeIds:['palm','host']}` when the viewer must see both during a greeting. Omit the optional IDs until you can locate those targets in the set. Use `{mode:'deep', planes:['the palm','the smile','the witness in the doorway']}` when the witness matters too. A framing label such as “medium shot” has no focal distance. Put the size in `shot.size`. Each guide can refine its own instant with `imageDirection.focus`, either a detail or a near-to-far list. A rack can settle on several readable details. Keep the first still free of the instructions for later moments.
 
 Choose the shot's depth from `feel`, `info` and the staged distances. For suspense where the viewer sees a threat before the character does, keep the character in the foreground and the doorway in the background readable together. For suspense where the discovery is shared, open with the character's eyes sharp and the doorway soft. Move focus to the doorway when the character turns at the latch click, then hold long enough to read what appeared. If an unoccupied chair carries the feeling of loss, keep it readable with the character. If a small reaction carries the feeling, let the surroundings soften. Put the concrete viewing reason in `depth.reason` and include the sharp subjects in the opening or landing image direction.
 
@@ -2206,7 +2223,7 @@ is scoped** — one reference alone has nothing to leak into.
 
 On a story-first board the id must be a `storyboard/cast.json` member, and its references are
 the sheet panels its `panels.json` registers: one character sends face, front and back; two send
-each face, then each front for `shot_image` (`video-model-selection.md` §The character panels). GenAI video uses at most two pictures for the entire scene — the storyboard says **who is on screen**, not which panel. An older
+each face, then each front for `shot_image`, while a video call sends one sheet per character (`video-model-selection.md` §The character panels). GenAI video uses at most two pictures for the entire scene — the storyboard says **who is on screen**, not which panel. An older
 board without a cast resolves the id against `PRODUCTION.cast` first, then the channel panels
 (`resolve-asset.py <channel dir> character <id>` → `assets/characters/<id>/`).
 
@@ -2299,12 +2316,20 @@ Cues shorter than the span use the existing seamless-loop renderer; prepare suff
 music or an intentional loop, and do not silently generate another paid take.
 A named beat from `story_music` stores its trigger and reason on the span and its ID in
 `scene.music.spans`. Its measured entry and release may leave most of the scene dry.
-A selected ACE recording binds `songId`, the storyboard-relative `file` and its
+A selected Lyria recording includes `provider:"lyria"` and `model` alongside `songId`, the storyboard-relative `file` and its
 `sha256` to that cue. Review the chosen excerpt over picture and dialogue before delivery.
 
+A cue for this episode is `{ identity: { roles, motifSubject?, worldSource? }, direction, lyrics?, reason }`.
+`roles` holds `underscore`, `leitmotif`, `ostinato`, `feature` or `stinger`. `direction` holds one or
+more of `style`, `instruments`, `tempo`, `mood`, `shape`, `dialogueSpace` and `vocal`, in English.
+`lyrics` are the words of a sung cue, in the language they are sung in, and `vocal` describes who
+sings them. A `feature` or sung span that covers no spoken line plays in front (`BGM_FRONT_SEP`).
 
-One bed under the whole episode is the default and a perfectly good design. This is for when the
-episode changes what it is doing and the music should say so.
+
+Each scene on a story-first board decides its own music (`score`, `none`, or historical `native`)
+and defines episode-specific cues with a concrete `direction.style` and instrumentation rather
+than reusing one generic bed across the episode. Legacy `prompt` / `prompts` cues below remain
+supported for historical boards:
 
 ```js
 window.MUSIC = {
@@ -2319,15 +2344,16 @@ window.MUSIC = {
     endingFadeSeconds: 2.2,
     silenceRampSeconds: 0.3
   },
-  base:  { prompt: "warm low strings under a calm explanation, leaves space for a spoken voiceover, no melody in the vocal frequency range", bpm: 88,
-           reason: "keeps the explanation calm until the price turns up" },
-  tense: { prompt: "same strings with a low pulsing bass, tighter, still no melody in the vocal range", bpm: 120,
+  // Historical prompt-only cues (new episode cues use identity + direction in story_music):
+  base:  { prompt: "dry upright-bass jazz trio with brushed snare, crisp acoustic focus", bpm: 108,
+           reason: "keeps the street-market exchange brisk until the ledger turns up" },
+  tense: { prompt: "tight 1980s analog synth pulse with dry drum machine, darker harmony", bpm: 120,
            reason: "the chase: one cue across scenes 4–6, building to the catch" },
   close: { asset: "reflect" }            // a channel asset instead of a generated cue
 };
 ```
 
-Each key names a cue. For new music, write the role and direction in `story_music`. Prepare the ACE brief with `music_plan`, send it to the connected ACE service and attach the selected download with its song ID and SHA-256. `asset` skips generation and
+Each key names a cue. For new music, write the role and direction in `story_music`. Prepare the music brief with `music_plan`, send it to Google Lyria and attach the selected download with its interaction ID and SHA-256. `asset` skips generation and
 uses a channel bed instead — the id `resolve-asset.py <channel dir> bgm <id>` resolves, which is
 `assets/audio/bgm/<id>.wav`. produce works out how long each cue has to run from the shots that use
 it; don't write a length.
@@ -2335,8 +2361,8 @@ it; don't write a length.
 **Historical Lyria cues** can contain a weighted blend:
 
 ```js
-tense: { prompts: [{ text: "warm low strings, leaves space for a spoken voiceover, no melody in the vocal range", weight: 1.0 },
-                   { text: "low pulsing bass, tighter", weight: 1.5 }],
+tense: { prompts: [{ text: "tight analog bass pulse with brushed percussion", weight: 1.0 },
+                   { text: "muted brass swell, tighter rhythm", weight: 1.5 }],
          bpm: 120, density: 0.4, brightness: 0.4 }
 ```
 
@@ -2482,7 +2508,7 @@ these as working practice, as in bgm-scoring §3. On a story-v2 board:
   or a gap between lines covers the exit.
 - **Hit points.** A generated bed is not composed to picture, so there is no tempo map or click
   track. An accent on a cut is an effect at the cut or a `musicGain` swell after the line.
-- **Background music.** New H3 soundtracks carry native speech and location sound. Use `score` for a separate ACE cue or `none` to leave the scene dry. A scene may use `native` to keep music in a previously generated take.
+- **Background music.** New H3 soundtracks carry native speech and location sound. Use `score` for a separate Lyria cue or `none` to leave the scene dry. A scene may use `native` to keep music in a previously generated take.
   unless the sound names music on purpose, such as a radio in the scene.
 
 The review page draws the cue lane under each sequence and scene heading and marks the shots
@@ -2492,8 +2518,8 @@ that change, drop or empty the bed.
 
 Describe diegetic sound with the action that makes it. An audio-capable video request
 can render it in the clip. A separate effect is an audience cue with
-`sound.effects[].audience.intent`, a visible trigger and a catalog asset. Use the saved
-music model for an original [audience-only effect](#audience-only-effects). Place the cue
+`sound.effects[].audience.intent`, a visible trigger and a catalog asset. Use
+Google Lyria for an original [audience-only effect](#audience-only-effects). Place the cue
 against the chosen picture and record its timing basis.
 
 Legacy `sound.sfx` and untagged post effects are retained as board metadata. They
@@ -2598,12 +2624,11 @@ clip takes is the one number that does belong in the prompt body. And
 **if a prop has to be readable, spell the words out** — the exact three lines on the notepad,
 the exact label on the box — and hold the shot long enough to read them (about 2 s for a short
 line). Anything vaguer and the model fills the surface with squiggles that pass at speed and
-read as slop the moment anyone pauses. Screen text for the viewer is a code-rendered overlay
-either way (absolute rule 10); this is about words that live inside the picture.
+read as slop the moment anyone pauses. Text for the viewer goes
+on its own authored screen; this is about words that live inside the picture.
 
 - **When to use it**: on a short, **the cover when its scene uses generated video** (or when a
-  channel explicitly turns `hook_video` on) — this is the form it takes, since the title stays
-  code-rendered on top — and **any cut where the movement itself is the content**, with the
+  channel explicitly turns `hook_video` on) — and **any cut where the movement itself is the content**, with the
   reason written in `visual.why`. A place to show only the picture with nothing said is
   `broll` (spliced between scenes); **when the background has to move while you talk, that's
   a motion background**. Every other spoken beat is a still under its camera move (the still
@@ -2649,12 +2674,11 @@ either way (absolute rule 10); this is about words that live inside the picture.
   track, so the clip's audio is discarded and TTS and BGM carry on; the delivered video has no
   subtitles, and a subtitle file is a sidecar made only on request.
 - **Not combined with per-line illustrations (`narration[].img`)** — a motion background lays one
-  video across the whole scene, so per-segment background swapping can't hold (the alpha capture
-  has only text). To turn an illustration-mode scene into video, use the single representative
+  video across the whole scene, so per-segment background swapping can't hold. To turn an illustration-mode scene into video, use the single representative
   illustration (`visual.bg`) as the source.
 - Keep `duration` inside one clip — Seedance makes only as many seconds as you ask and bills that much, but
   the 2.0 grades take **4–15s** and 2.5 **4–30s** (server-validated), and the check strip warns past the
-  route's cap. Measure the speech and action timing (storyboard SKILL §5). If the scene exceeds the route’s cap, report the required duration and any compatible whole-scene operation. A shorter background clip loops at playback.
+  route's cap. Measure the speech and action timing (storyboard SKILL §5). If the scene exceeds the route’s cap, report the required duration and any compatible whole-scene operation. The builder refuses a clip shorter than its window; it never loops or freezes one.
 - The plan check is the same as b-roll's (absolute rule 13) — go through the rule's list
   yourself before calling the video adapter; the plan-mode delegation of 0.49 is not part of the flow.
 
@@ -2710,9 +2734,8 @@ opening and the other sits where a run of still cuts is dragging.
   both slots cuts roughly 8 seconds of information delivery out of the main body. Put them only
   where the episode can afford that loss within the length contract (the total-length band per
   format).
-- **Don't use it on the cover.** Generated video isn't trusted with text, so screens with the
-  hook title and the hero stat are code-rendered (absolute rule 10). `after: 0` — that's **after** the cover. The
-  cover's own moving form is the motion background under its title (§cover).
+- **Don't use it on the cover.** `after: 0` is **after** the cover. A moving cover is a motion
+  background with no title on it (§cover).
 - `src` is **the same file as `SCENES[after]`'s `visual.bg`** (absolute rule 12) — the transition
   is the photo the previous scene showed as a still starting to move, so one image does two jobs.
   It is a PNG in the episode's visual-style preset (a photoreal person scene only when the preset
@@ -3152,7 +3175,7 @@ read a timeline, cross a transition, or feel the verdict land; the cut's `shot.r
 still chosen by purpose (`object_html` for a mechanism, `data_graph` for a measured comparison,
 `motion_html` for an abstract motion scene), and only the text-led quote or verdict cut takes the
 limited `editorial_html` route (§fields common to every shot). A short informational episode uses as many editorial frames as its cuts need (no fixed
-count — CLAUDE.md §Choose each cut by purpose). Give them one shared `motif`; vary the composition and let the motif provide continuity. Two to four atomic
+count). Give them one shared `motif`; vary the composition and let the motif provide continuity. Two to four atomic
 moves may happen across the scene, but only one primary read changes at a time.
 
 An editorial frame is not a text treatment for a photo. When it uses a local scan, photo, or
@@ -3240,9 +3263,8 @@ What replaces it:
 - **An event, a place, an action** is a motion background (`visual.video`) or a b-roll clip —
   the generated picture alone. No mark, no label, no callout, no matte, no subtitle.
 
-The clip helpers (`h.footage` · `h.matte` · `h.mark.*` on a clip ground) stay in the template
-as history and are not called by the flow; `footage-lane.md`, `footage-frames.sh` and
-`make-matte.py` (produce) were removed with the lane (git history keeps them). `h.mark.*` with `pen:true` is still the pen stroke on a studio slide (slide-design.md
+The flow never calls the template's clip helpers (`h.footage` · `h.matte` · `h.mark.*` on a clip
+ground). `h.mark.*` with `pen:true` is still the pen stroke on a studio slide (slide-design.md
 §6.2).
 
 ### Motion slides — a slide whose numbers move (`visual.slide.motion: true`)
@@ -3859,12 +3881,12 @@ for a gradual entrance within the playable excerpt. A cut into the source uses a
 a one-millisecond fade. Omit either field on a later placement to keep it, or pass
 `null` to clear it. Playback stops when the WAV runs out. Choose
 a WAV long enough to reach the release, with any rising pitch, swell or changing texture
-already in the recording. For a new instrumental cue the ACE brief is
-`sfxEntries[id].prompt` when one is written, else the plan's `description`. The detailed board read and `music_plan` with the `sfx` name return it as the pending ACE Music source. Its WAV plays independently of `MUSIC.$timeline`. A registered channel sound
+already in the recording. For a new instrumental cue the music brief is
+`sfxEntries[id].prompt` when one is written, else the plan's `description`. The detailed board read and `music_plan` with the `sfx` name return it as the pending Google Lyria source. Its WAV plays independently of `MUSIC.$timeline`. A registered channel sound
 can be reused with `sfxEntries[id].asset`. Keep physical sounds already present in the
 selected video on its soundtrack. Plan, place and remove through `storyboard_apply.audienceEffects`.
 On an existing board, `{op:"plan",source:"music",...}` sets `effect.audience.source` on
-that event alone. Bind the ACE download in the SFX entry even when the same ID exists in the
+that event alone. Bind the Lyria WAV in the SFX entry even when the same ID exists in the
 channel catalog. Omit `source` on a later edit to keep the choice or pass `null` to
 restore the board's default. A scene's `audienceSound` records the editorial decision
 independently. Both edits work on older boards with no `STORY.audienceSoundVersion`.
@@ -3901,6 +3923,20 @@ when saving the shot's prompt. Leave that field to the writer. If the direction
 changes, `prompt_read` keeps the prior text with `refreshRequired: true`.
 Update that shot's wording before planning, approval or dispatch. A review
 caption edit alone keeps the current prompt.
+
+Words the viewer reads on an object go in the shot's action or moment, in
+quotation marks: `the next pane slides in and forms "레어 아이템"`. List the same
+words in `shot.visibleText` (`shot_prompt.visibleText`, e.g. `["레어 아이템"]`).
+`prompt_write` reads a quotation as speech unless the sentence names it with a
+known form such as `the sign reads "…"`, or the shot declares the words. A draft
+that needs the declaration is saved as the `promptTemplate` that `video_plan`
+returned: planning on gateway H3 refuses it once it asks for anything the
+planner did not write, so change the wording on the board. Other engines and
+Flow do not use the declaration. The list adds nothing to the prompt and keeps
+the camera review, a saved draft and a finished take current. Never list a line
+someone says. Camera directions and `landing` take no quotations: write `the
+pane shows its name` there. The board check reports `visible_text_undeclared`
+and `camera_quotes_text` while the shot is still being written.
 
 When a beat locks source dialogue, give each utterance a distinct
 `sourceSpeech.sentenceId` and preserve its `source`, `text` and UTF-16 offsets.
@@ -4005,6 +4041,22 @@ directionDefaults: {
   attention: "Follow the unopened seal, then the witness's reaction."
 }
 ```
+
+### Shot light
+
+`directionDefaults.lighting` holds the one usual light of the scene. Two times of day or a before and after in that sentence reach every shot of the scene. Put each light where it happens:
+
+| Light | Field |
+|---|---|
+| the scene's usual light | `storyboard_scene.directionDefaults.lighting` |
+| a shot that opens in another light | `shot_icons` `light`, saved as `shot.light` |
+| a change inside a shot | `visible` of the moment where it changes and of every later moment |
+
+`shot.light` replaces the scene lighting for that shot only: the next shot returns to the scene. `null` removes it. It is English and needs `STORY.shotVideoVersion`; older boards refuse it (`shot_light_scope`). The start picture then takes materials and colours from the place picture, not its light, and drops `style.lighting`. Later pictures of the shot get no lighting sentence, so their moments state it.
+
+A new shot light makes the shot's pictures, saved video prompt and scene camera review stale. The Blender frames stay valid; a changed scene lighting makes those stale too. Saved picture words are kept and reported (`draft_light_check`), because they also hold seats, clothes and framing. A saved video prompt goes out as written, so name the new light when you rewrite it.
+
+Choose the light with [lighting direction](lighting-direction.md).
 
 Use a movement ID from the film technique catalogue. Leave a shot’s move unset to inherit the default. To restore inheritance on an existing shot, call `shot_icons` with `move:null`. For a single dolly, set that shot’s `shot_icons.move` with its speed and target. The next shot inherits the scene default again. Describe each move once. Existing free-text `videoDirection.camera` supplies the camera default when the scene has no catalogue choice. Each shot can override movement and specify the current axis. Local light and shot state add detail to the scene lighting and geography. An explicit replacement layout in `shot.space.continuity` carries forward from that shot. An explicit axis crossing establishes the new side for following shots. The review page labels each icon with its scope. Location, light and spatial continuity inform the shot images. The scene request carries shared direction once and puts exceptions in their shot intervals.
 

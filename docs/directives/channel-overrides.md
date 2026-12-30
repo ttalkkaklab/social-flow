@@ -4,9 +4,42 @@
 
 ## Contents
 
+- [Isekai Minimap Google Flow video default (user directive, 2026-12-25)](#isekai-minimap-google-flow-video-default-user-directive-2026-12-25)
+- [Isekai Minimap voices (user directive, 2026-12-24)](#isekai-minimap-voices-user-directive-2026-12-24)
+- [Isekai Minimap images (user directive, 2026-12-23)](#isekai-minimap-images-user-directive-2026-12-23)
 - [Ears Up Club images (user directive, 2026-12-21)](#ears-up-club-images-user-directive-2026-12-21)
 - [Ears Up Club Google Flow video default (user directive, 2026-12-19)](#ears-up-club-google-flow-video-default-user-directive-2026-12-19)
 - [Isekai Minimap channel branding (owner directive, 2026-12-06)](#isekai-minimap-channel-branding-owner-directive-2026-12-06)
+
+## Isekai Minimap Google Flow video default (user directive, 2026-12-25)
+
+For `isekai-minimap` (`/Volumes/data/story/이세계 미니맵`), always use **`Omni 1.2 Flash`**
+for every Google Flow video generation in the bound **이세계 미니맵** project
+(`Profile 3`, `상진(딸깍)`).
+
+- **Never use `Veo 3.1 - Lite` models** (`Veo 3.1 - Lite` and
+  `Veo 3.1 - Lite [Lower Priority]`), regardless of whether a shot is silent,
+  fits 4s/6s/8s, or costs 0 credits.
+- Verify `Omni 1.2 Flash` is selected before every Flow generation. Keep GenAI
+  `minimax-h3` only where explicitly requested (including the `ep04-second-gift`
+  exception).
+
+## Isekai Minimap voices (user directive, 2026-12-24)
+
+For `isekai-minimap`, characters keep their original voice samples. Do not replace
+them with Flow voices at sheet registration. Characters without an original sample
+use their Flow voice. Generate `ep04-second-gift` video with GenAI `minimax-h3`.
+
+## Isekai Minimap images (user directive, 2026-12-23)
+
+For `isekai-minimap`, generate and edit every image at native **2K** with the
+latest Nano Banana in the existing Google Flow project through Ego Lite. This
+includes drafts, character panels, wardrobe, backgrounds, props, shot references,
+covers, thumbnails and branding. Verify the selected model and tier before
+generation and inspect the downloaded original's dimensions and content. Use
+the reviewed 2K original directly. Skip upscaling and preserve existing higher
+resolution files. If the model or tier is unavailable, report why and ask before
+changing either. Keep video resolution independent.
 
 ## Ears Up Club images (user directive, 2026-12-21)
 
@@ -35,8 +68,8 @@ and the bound channel project **쫑긋클럽** (`https://flow.google.com/project
 This supersedes earlier remote GenAI H3 and H3 V2V video defaults for this channel.
 Follow the channel's `.work/google-flow/session.json`, `.work/google-flow/characters.json`,
 `.social-flow/models.json`, and `AGENTS.md`, keep episode speech set to `none` so Flow
-native audio and the registered Flow character voices drive dialogue, and keep ACE Music
-as the sole music generator.
+native audio and the registered Flow character voices drive dialogue, and follow the latest
+[Google Lyria directive](media-routing-and-local-genai.md#new-music-user-directive-2026-12-27) for new music.
 
 ## Isekai Minimap channel branding (owner directive, 2026-12-06)
 

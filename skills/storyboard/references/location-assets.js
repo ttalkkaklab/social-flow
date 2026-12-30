@@ -2,11 +2,28 @@
 'use strict';
 const fs=require('node:fs'), path=require('node:path'), crypto=require('node:crypto');
 const {execFileSync}=require('node:child_process');
+const sites=require('./whole-set.js');
+const siteIO={blender,load,write,assert,safe,fileHash};
 const sheets=require('./sheet-previz.js');
+const captions=require('./previz-captions.js');
 const layout=require('./screen-layout.js');
 const C=require('./location-contract.js'),G=require('./location-guide.js');
 const digest=v=>crypto.createHash('sha256').update(typeof v==='string'||Buffer.isBuffer(v)?v:JSON.stringify(v)).digest('hex');
-const fileHash=p=>digest(fs.readFileSync(p));
+// A site may be hundreds of MB and be opened once per shot on the same board.
+const largeFiles=new Map();
+function fileHash(p){
+  const stat=fs.statSync(p,{bigint:true});
+  if(stat.size<4194304n)return digest(fs.readFileSync(p));
+  const key=[stat.dev,stat.ino,stat.size,stat.mtimeNs,stat.ctimeNs].join('/');
+  if(largeFiles.has(key))return largeFiles.get(key);
+  const fd=fs.openSync(p,'r'),buf=Buffer.allocUnsafe(1024*1024),hash=crypto.createHash('sha256');
+  try{for(let n;(n=fs.readSync(fd,buf,0,buf.length,null));)hash.update(buf.subarray(0,n));}
+  finally{fs.closeSync(fd);}
+  const value=hash.digest('hex');
+  if(largeFiles.size>=128)largeFiles.delete(largeFiles.keys().next().value);
+  largeFiles.set(key,value);
+  return value;
+}
 const read=p=>JSON.parse(fs.readFileSync(p,'utf8'));
 function write(p,v){fs.mkdirSync(path.dirname(p),{recursive:true});const t=p+'.'+process.pid+'.tmp';fs.writeFileSync(t,JSON.stringify(v,null,2)+'\n');fs.renameSync(t,p);}
 function assert(e){if(e.length)throw new Error(e.join('; '));}
@@ -15,24 +32,65 @@ function load(manifestPath){
   const m=read(manifestPath);assert(C.validate(m));
   if(!m.assets)throw new Error('location has no built assets');
   // A set built without Blender has no source.blend: its three.js guide and glb stand in.
-  for(const k of ['blend','glb']){const a=m.assets[k];if(!a&&k==='blend')continue;if(!a||fileHash(safe(path.dirname(manifestPath),a.path))!==a.sha256)throw new Error('changed location '+k+'; build a new revision');}
+  for(const k of m.site?['master','render','blend','glb']:['blend','glb']){const a=m.assets[k];if(!a&&k==='blend')continue;if(!a||fileHash(safe(path.dirname(manifestPath),a.path))!==a.sha256)throw new Error('changed location '+k+'; build a new revision');}
+  if(m.site){ sites.validateBuilt(m); sites.verify(m,manifestPath,siteIO); }
   return m;
 }
 const blenderBin=()=>process.env.BLENDER||'/Applications/Blender.app/Contents/MacOS/Blender';
-function blender(job){
+// Only an explicit staging refusal can supply a repair. A Python crash or an
+// unrelated file in the job directory must keep the original error.
+function cameraDiagnostic(job,ctx,out){
+  const {token,shotId}=job.diagnostic;
+  if(!out.includes('ValueError: blender_camera_direction: '+shotId+' '+token))return;
+  const file=path.join(job.output,'camera-direction.json');
+  let report;
+  try{
+    const stat=fs.lstatSync(file);
+    if(!stat.isFile() || stat.size>128*1024)return;
+    report=read(file);
+  }catch{return;}
+  if(report?.token!==token || report.shotId!==shotId || !Array.isArray(report.issues) ||
+    !report.issues.length || !Number.isSafeInteger(report.total) || report.total<report.issues.length ||
+    report.issues.length>80 || !report.issues.every(i=>typeof i?.code==='string' && /^[a-z_]+$/.test(i.code) &&
+      typeof i.message==='string' && i.message.length && !/[\r\n]/.test(i.message)))return;
+  const ref=ctx.openingBounds?.reference;
+  const lines=report.issues.map(i=>'['+i.code+'] '+i.message);
+  if(ref)lines.push(referenceText(ref));
+  const proposal=report.proposal,keys=ctx.b.staging.camera;
+  let suggestion;
+  const invalid=report.issues.some(i=>i.code==='clip'||i.code==='mesh');
+  if(proposal && !invalid && !ctx.derivedMove && Number.isFinite(proposal.scale) && proposal.scale>0 &&
+    Array.isArray(proposal.targets) && proposal.targets.length===keys.length &&
+    proposal.targets.every(t=>Array.isArray(t) && t.length===3 && t.every(Number.isFinite))){
+    const adjusted=keys.map((key,i)=>({...key,target:proposal.targets[i],lensMm:key.lensMm*proposal.scale}));
+    if(cameraPasses(ctx,adjusted,ref,openingActors(ctx.b,ctx.sheetModels)))suggestion=adjusted;
+  }
+  if(suggestion)lines.push('Bind and Blender checks passed. Replace staging.camera and rerun bind and animatic. suggestedCamera='+JSON.stringify(suggestion));
+  else if(invalid)lines.push('Skipped camera search. Resolve clipping or missing geometry first.');
+  else if(ctx.derivedMove)lines.push('Skipped camera search for a derived micro move. Recheck the opening and its derived landing together.');
+  else lines.push('No verified repair in the bounded search. Check the listed blocking, sightlines and camera marks.');
+  return 'blender_camera_direction: '+shotId+' [animatic, '+report.total+' findings] '+lines.join('\n');
+}
+function blender(job,ctx){
+  if(ctx)job.diagnostic={shotId:ctx.s.id,token:crypto.randomBytes(16).toString('hex'),
+    opening:ctx.openingBounds,derived:ctx.derivedMove};
   const jobFile=path.join(job.output,'job.json');write(jobFile,job);
   const bin=blenderBin();
-  try{execFileSync(bin,['--background','--disable-autoexec','--python-exit-code','1','--python',path.join(__dirname,'location-blender.py'),'--',jobFile],{stdio:['ignore','pipe','pipe'],timeout:600000,maxBuffer:16*1024*1024});}
+  try{execFileSync(bin,['--background','--disable-autoexec','--python-exit-code','1','--python',path.join(__dirname,'location-blender.py'),'--',jobFile],{stdio:['ignore','pipe','pipe'],timeout:job.manifest?.site?0:600000,maxBuffer:16*1024*1024});}
   catch(e){
     // The job folder names the shot; a staging refusal is raised inside Blender, so put it first with that name.
     const out=String([e.stdout,e.stderr,e.message].filter(Boolean).join('\n')),where=path.basename(job.output);
+    const diagnostic=ctx && e.status===1 && cameraDiagnostic(job,ctx,out);
+    if(diagnostic)throw Error(diagnostic);
     const reason=out.match(/blender_camera_direction:[^\n]*/g)?.pop();
     throw new Error((reason?reason.replace('blender_camera_direction:','blender_camera_direction: '+where+':')+'\n':'')+'Blender location job failed ('+where+'): '+out.slice(-2500));}
   finally{fs.rmSync(jobFile,{force:true});}
 }
 // Blender writes source.blend and preview.glb; with renderer threejs, or no Blender installed, three.js writes the glb alone.
-function build({spec,root,renderer}){
-  const m=typeof spec==='string'?read(spec):structuredClone(spec);assert(C.validate(m));delete m.assets;
+function build({spec,root,renderer,sourceBlend}){
+  const m=typeof spec==='string'?read(spec):structuredClone(spec);delete m.assets;
+  if(m.schemaVersion===2)return sites.build({root,renderer,sourceBlend},m,siteIO);
+  assert(C.validate(m));
   const dir=path.join(path.resolve(root),m.id,'v'+m.revision);
   if(fs.existsSync(dir))throw new Error('immutable revision already exists: '+dir);
   const withBlender=renderer!=='threejs'&&fs.existsSync(blenderBin());
@@ -45,22 +103,269 @@ function build({spec,root,renderer}){
   }catch(e){fs.rmSync(tmp,{recursive:true,force:true});throw e;}
   return {manifest:path.join(dir,'location.json'),sha256:fileHash(path.join(dir,'location.json')),renderer:withBlender?'blender':'threejs'};
 }
-function context(win,index,dir){
+function physical(win,card){
+  return win.STORY?.wholeSetVersion===1 && sheets.needsStaging(card) &&
+    !(card.visual?.slide && !card.visual?.locationId && !card.locationId && !card.shot?.location &&
+      win.SB_DOC?.assetSheetNotes?.locations);
+}
+function sitePin(win,card,dir,p,m,reviewed){
+  const b=card.shot?.location;
+  if(!m.site){
+    if(physical(win,card))throw Error('whole_set_required: '+card.id+' needs a channel site, not a legacy set');
+    return;
+  }
+  sites.assertPath(dir,p,m);
+  sites.binding(m,b);
+  const entries=win.SB_DOC?.locations?.filter(row=>row.id===m.id)||[];
+  const entry=entries[0];
+  if(entries.length!==1 || !entry.manifest || path.isAbsolute(entry.manifest) || path.resolve(dir,entry.manifest)!==p ||
+      entry.manifestSha256!==b.manifestSha256 || entry.siteKey!==m.site.key)
+    throw Error('whole_set_required: pin the channel manifest, manifestSha256 and siteKey on one sheet for '+m.id);
+  for(const other of win.SCENES||[]){
+    const pin=other.shot?.location;
+    if(pin?.id===m.id && pin.manifestSha256!==b.manifestSha256)
+      throw Error('whole_set_required: conflicting site revisions for '+m.id);
+  }
+  const conflict=require('./structure-contract.js').sceneGeography(win,card.scene).findings[0];
+  if(conflict) throw Error(conflict.what);
+  if(reviewed)sites.verify(m,p,siteIO,true);
+}
+// Legacy channel sheets register a particular Blender revision. A folder full of
+// episode studies is not a registry. Keep these rows out of v2 reservations.
+function legacyInventory(root,boardSheets=[],dir,inspect=true){
+  if(!root || !fs.existsSync(root))return [];
+  const rows=[];
+  for(const entry of fs.readdirSync(root,{withFileTypes:true}).sort((a,b)=>a.name.localeCompare(b.name))){
+    if(!entry.isDirectory())continue;
+    const id=entry.name,folder=path.join(root,id),file=path.join(folder,'background.json');
+    const registered=boardSheets.find(row=>row.id===id && row.manifest && (row.sheetPath || row.panels || row.siteKey));
+    let sheet={id};
+    try{
+      if(fs.existsSync(file))sheet=read(safe(folder,'background.json'));
+      else if(registered)sheet={...registered,manifest:path.relative(folder,path.resolve(dir,registered.manifest))};
+      else continue;
+      if(!sheet.manifest)continue;
+      const manifest=safe(folder,sheet.manifest),spec=read(manifest);
+      if(spec.schemaVersion===2 || !spec.assets?.blend)continue;
+      const m=inspect?load(manifest):spec,manifestSha256=fileHash(manifest);
+      if(sheet.id!==id || m.id!==id || manifest!==path.join(folder,'v'+m.revision,'location.json') ||
+        (sheet.manifestSha256 && sheet.manifestSha256!==manifestSha256))throw Error('inconsistent sheet or revision');
+      const site={legacy:true,id,name:sheet.name||m.name,revision:m.revision,manifest,manifestSha256,
+        sheetSha256:digest(sheet),sourceBlend:safe(path.dirname(manifest),m.assets.blend.path),sourceSha256:m.assets.blend.sha256,
+        cameras:Object.keys(m.cameras),states:Object.keys(m.states)};
+      rows.push({site,sheet});
+    }catch(error){
+      // A damaged related sheet needs attention. Other sets remain usable.
+      rows.push({id,sheet:sheet||{id},error:error.message});
+    }
+  }
+  return rows;
+}
+function legacySites(root){
+  return legacyInventory(path.resolve(root)).flatMap(row=>row.site?[row.site]:[]);
+}
+// A v2 revision owns its own registration, even without a background sheet.
+// Check the heavy Blender and survey files only after matching this shot.
+function wholeInventory(root,rows){
+  const matches=[];
+  const catalogue=sites.catalogue(root,(manifest,error)=>{
+    const id=path.basename(path.dirname(path.dirname(manifest)));
+    matches.push({id,sheet:{id},error:error.message});
+  });
+  for(const row of catalogue){
+    const {id,key,aliases,manifest}=row;
+    const sheet={id,siteKey:key,aliases};
+    try{
+      const m=read(safe(root,path.relative(root,manifest)));
+      const board=rows.find(entry=>entry.id===id);
+      const background=path.join(root,id,'background.json');
+      const disk=fs.existsSync(background)?read(safe(root,path.relative(root,background))):null;
+      const sources=[m,m.site,board,disk].flatMap(item=>item?.research?.sources||[]);
+      sheet.research={sources};
+      const site={...row,legacy:false,manifestSha256:fileHash(manifest),sheetSha256:digest(sheet)};
+      matches.push({site,sheet});
+    }catch(error){matches.push({id,sheet,error:error.message});}
+  }
+  return matches;
+}
+function channelStudies(win,dir,marksOnly=false){
+  const base=path.resolve(dir);
+  if(path.basename(path.dirname(path.dirname(base)))!=='episodes')return {sites:[]};
+  const root=path.resolve(base,'../../../assets/locations'),episode=path.basename(path.dirname(base));
+  const rows=win.SB_DOC?.locations||[];
+  const sites=marksOnly?[]:[...legacyInventory(root,rows,base,false),...wholeInventory(root,rows)];
+  // Some old boards lost a binding during a rewrite. The episode's own
+  // studies may still register both a camera and an opening state for it.
+  let marks;
+  function studiesForShot(shotId){
+    if(!marks){
+      marks=new Map();
+      for(const row of rows){
+        if(!row.id?.startsWith(episode+'-') || !row.manifest)continue;
+        const manifest=path.resolve(base,row.manifest);
+        try{
+          const spec=read(safe(root,path.relative(root,manifest)));
+          if(spec.id!==row.id || spec.schemaVersion!==1 || !spec.assets?.blend ||
+            manifest!==path.join(root,row.id,'v'+spec.revision,'location.json'))continue;
+          for(const key of Object.keys(spec.cameras)){
+            if(Object.hasOwn(spec.states,key+'_start'))marks.set(key,[...(marks.get(key)||[]),row.id]);
+          }
+        }catch{continue;}
+      }
+    }
+    return marks.get(shotId)||[];
+  }
+  return {sites,studiesForShot};
+}
+function studyOptions(win,index,dir,inventory=channelStudies(win,dir),inspect=true){
+  const card=win.SCENES[index],b=card.shot?.location;
+  const scene=win.STRUCTURE?.scenes?.find(row=>row.no===card.scene);
+  const ids=[b?.id,card.visual?.locationId,card.locationId,scene?.locationId].filter(Boolean);
+  if(!ids.length && inventory.sites.length)ids.push(...inventory.studiesForShot(card.id));
+  const sheets=[...(win.SB_DOC?.locations||[]),...inventory.sites.map(row=>row.sheet)].filter(row=>ids.includes(row.id));
+  const aliases=sheet=>Array.isArray(sheet.aliases)?sheet.aliases:[];
+  const normalize=value=>typeof value==='string'?value.normalize('NFKC').toLowerCase().replace(/[\s_-]+/g,''):'';
+  const keys=new Set([...ids,...sheets.flatMap(row=>[row.siteKey,...aliases(row)])].map(normalize).filter(Boolean));
+  const originals=sheet=>Array.isArray(sheet.research?.sources)?sheet.research.sources.map(source=>source?.originalUrl).filter(Boolean):[];
+  const images=new Set(sheets.flatMap(originals));
+  const selected=b?.manifest?{id:b.id,revision:b.revision,manifest:path.resolve(dir,b.manifest),manifestSha256:b.manifestSha256}:null;
+  const candidates=[];
+  for(const item of inventory.sites){
+    const {site,sheet,id,error}=item;
+    const key=[site?.id||id,sheet.siteKey,...aliases(sheet)].find(value=>keys.has(normalize(value)));
+    const originalUrl=originals(sheet).find(url=>images.has(url));
+    // Shared research flags a possible conflict for human review. It never
+    // establishes that two locations are the same, or authorizes a rebind.
+    if(!key && (!originalUrl || (sheet.siteKey && sheets.some(row=>row.siteKey && row.siteKey!==sheet.siteKey))))continue;
+    if(error)throw Error('legacy_site_required: inspect '+id+' for '+card.id+' ('+error+')');
+    if(inspect && !item.checked){
+      const m=load(site.manifest),source=m.assets.master||m.assets.blend;
+      Object.assign(site,{sourceBlend:safe(path.dirname(site.manifest),source.path),sourceSha256:source.sha256,
+        cameras:Object.keys(m.cameras),states:Object.keys(m.states)});
+      item.checked=true;
+    }
+    if(site.manifest===selected?.manifest && site.manifestSha256===selected.manifestSha256)continue;
+    candidates.push({...site,evidence:key?{key}:{originalUrl}});
+  }
+  const basis=digest({shotId:card.id,selected,candidates});
+  return {selected,candidates,basis};
+}
+function legacyPhysical(card){
+  const routing=require('./render-routing.js');
+  return sheets.needsStaging(card) && !card.visual?.slide && card.visual?.source!=='stock' && routing.isDirectedCard(card);
+}
+function hasStudyCandidate(win,card,dir){
+  if(card.shot?.location?.manifest || !legacyPhysical(card))return false;
+  try{
+    const scene=win.STRUCTURE?.scenes?.find(row=>row.no===card.scene);
+    if(!(card.shot?.location?.id || card.visual?.locationId || card.locationId || scene?.locationId))
+      return !!channelStudies(win,dir,true).studiesForShot?.(card.id).length;
+    const inventory=channelStudies(win,dir);
+    if(!inventory.sites.length)return false;
+    return studyOptions({...win,SCENES:[card]},0,dir,inventory,false).candidates.length>0;
+  }catch{return true;}
+}
+function studyEvidence({selected,candidates,basis}){
+  return {basis,selected,candidates:candidates.map(({id,revision,manifest,manifestSha256,sheetSha256,sourceSha256,evidence})=>
+    ({id,revision,manifest,manifestSha256,sheetSha256,sourceSha256,evidence}))};
+}
+function selectStudy(win,index,dir,{manifestSha256,basis,reason}){
+  const options=studyOptions(win,index,dir),b=win.SCENES[index].shot?.location;
+  if(!options.candidates.length || !options.selected || b.zoneId || physical(win,win.SCENES[index]) ||
+     basis!==options.basis || manifestSha256!==b.manifestSha256 || !reason?.trim())
+    throw Error('legacy_site_required: inspect current sites for this shot and give the author’s reason for keeping the bound study');
+  const m=load(options.selected.manifest);
+  assert(C.bindingErrors(b,m));
+  if(m.site || fileHash(options.selected.manifest)!==manifestSha256)throw Error('legacy_site_required: rebind the changed study');
+  b.studyChoice={...studyEvidence(options),reason:reason.trim()};
+  return b.studyChoice;
+}
+function requireTravel(win,s,b,camera=b?.camera){
+  if(!b)return;
+  const scene=win.STRUCTURE?.scenes?.find(row=>row.no===s.scene);
+  const plan=require('./scene-direction.js').plannedCamera(scene,s);
+  const tracking=plan?.route?.amplitude!=='micro' && ['camera.follow','camera.reverse-tracking','camera.side-tracking'].includes(plan?.id);
+  const view=s.visual?.camera?.view;
+  const actors=b.blocking?.actors||[];
+  const moving=new Set(actors.filter(a=>a.travel===true).map(a=>a.id));
+  if(tracking && view?.subjectType==='person' && view.subjectId)moving.add(view.subjectId);
+  const place=b.zoneId?b.id+'/'+b.zoneId:b.continuityGroup||b.id;
+  for(const change of win.SB_DOC?.spatialContinuity?.places?.[place]?.changes?.[s.id]||[]){
+    if(change.kind==='move' && ['middle','end'].includes(change.phase))moving.add(change.actor);
+  }
+  // Count intermediate excursions, including a return to the opening mark.
+  const travels=points=>points.some(p=>p?.position?.some((v,i)=>Math.abs(v-points[0]?.position?.[i])>1e-6));
+  for(const id of moving){
+    const actor=actors.find(a=>a.id===id),via=b.staging?.actors?.find(a=>a.id===id)?.via||[];
+    if(!travels([actor?.start,...via,actor?.end]))
+      throw Error('stationary_travel: '+s.id+' needs a measured position change for '+id+' at an intermediate or closing mark');
+  }
+  const keys=b.staging?.camera||(camera && [camera,camera.end]);
+  if(keys && (tracking || new Set(b.route).size>1) && !(keys.length>1 && keys[0].fromShot) && !travels(keys))
+    throw Error('stationary_travel: '+s.id+' needs a measured camera path');
+}
+function requireSites(win,dir,ids){
+  const cache=new Map();
+  let inventory;
+  for(const [index,s] of (win.SCENES||[]).entries()){
+    if(ids && !ids.includes(s.id))continue;
+    const b=s.shot?.location;
+    if(!physical(win,s) && !b?.zoneId){
+      if(!b?.manifest && !legacyPhysical(s))continue;
+      inventory??=channelStudies(win,dir);
+      if(inventory.sites.length || b?.studyChoice){
+        const options=studyOptions(win,index,dir,inventory);
+        const {reason,...saved}=b?.studyChoice||{};
+        if((options.candidates.length || b?.studyChoice) && (!options.selected || !options.candidates.length ||
+          !reason?.trim() || digest(saved)!==digest(studyEvidence(options))))
+          throw Error('legacy_site_required: '+s.id+' inspect sites with board and shotId. Bind the shared location or select_study with a reason. Ask the owner if unclear.');
+        if(b?.studyChoice){
+          const p=options.selected.manifest;
+          if(!cache.has(p))cache.set(p,load(p));
+          assert(C.bindingErrors(b,cache.get(p)));
+          if(fileHash(p)!==b.manifestSha256)throw Error('legacy_site_required: rebind the changed study');
+        }
+      }
+      requireTravel(win,s,b);
+      continue;
+    }
+    if(!b?.manifest || path.isAbsolute(b.manifest) || !b.zoneId)
+      throw Error('whole_set_required: bind '+s.id+' to a reviewed site and zone');
+    const p=path.resolve(dir,b.manifest);
+    if(!cache.has(p))cache.set(p,load(p));
+    const m=cache.get(p);
+    if(!m.site || fileHash(p)!==b.manifestSha256)throw Error('whole_set_required: changed or legacy set for '+s.id);
+    assert(C.bindingErrors(b,m));
+    sitePin(win,s,dir,p,m,true);
+    requireTravel(win,s,b,b.camera||m.cameras[b.cameraId]);
+    if(!b.staging?.camera?.some(k=>k.fromShot))sites.checkCamera(m,b,b.camera||m.cameras[b.cameraId]);
+  }
+}
+function context(win,index,dir,stage){
   const s=win.SCENES?.[index];let b=s?.shot?.location;if(!b)return null;
   const scene=win.STRUCTURE?.scenes?.find(scene=>scene.no===s.scene);
   // A board may reference the channel library outside storyboard/, but the path must be explicit.
   if(typeof b.manifest!=='string'||path.isAbsolute(b.manifest))throw new Error('location manifest must be relative to storyboard');
   const p=path.resolve(dir,b.manifest),m=load(p);assert(C.bindingErrors(b,m));
   if(fileHash(p)!==b.manifestSha256)throw new Error('location manifest changed; bind an explicit revision');
+  sitePin(win,s,dir,p,m,false);
   let camera=b.camera||m.cameras[b.cameraId];
+  if(m.site && !b.camera && win.FORMAT) {
+    // Reproject the actual camera for this board instead of resizing a surveyed still.
+    const wide=win.FORMAT==='youtube-long-16x9';
+    camera={...camera,width:wide?640:360,height:wide?360:640};
+  }
   const sheetModels=b.staging?sheets.sources(b.staging,dir):[];
-  let waypoints=[];
+  let waypoints=[],openingBounds,guideMarks,derivedMove=false;
+  const guideIndices=[];
   if(b.staging){
-    const cast=openingCast(s);
+    if(stage==='animatic')sheets.validateCameraKeys(b.staging.camera);
+    const side=camera,cast=openingCast(s);
     const view=s.visual?.camera?.view;
-    const actors=C.actorsAt(b.blocking,'start');
-    const opening=()=>shotCamera(m,{stateId:b.stateId,actors,cast,size:s.shot?.size,angle:s.shot?.angle,
-      width:camera.width,height:camera.height,side:camera,mustShow:b.mustShow,viewpoint:shotViewpoint(s),
+    const actors=openingActors(b,sheetModels);
+    let openingReference;
+    const opening=()=>openingReference??=shotCamera(m,{zoneId:b.zoneId,stateId:b.stateId,actors,cast,size:s.shot?.size,angle:s.shot?.angle,
+      width:side.width,height:side.height,side,mustShow:b.mustShow,viewpoint:shotViewpoint(s),
       view,backgroundView:s.visual?.camera?.backgroundView,propSubject:openingProp(view,b.staging,sheetModels)});
     let keys=b.staging.camera.map(key=>{
       if(!key.fromShot)return key;
@@ -74,6 +379,7 @@ function context(win,index,dir){
     const microDolly=require('./scene-direction.js').microDolly(micro);
     const eased=micro?.amplitude==='micro'&&(microDolly||keys.length===1);
     if(eased){
+      derivedMove=true;
       const {position,target}=keys[0], offset=position.map((v,i)=>v-target[i]);
       let end={position:target.map((v,i)=>v+offset[i]/micro.scale)};
       if(!microDolly){
@@ -87,11 +393,15 @@ function context(win,index,dir){
     b={...b,staging:{...b.staging,camera:keys,...(eased?{cameraInterpolation:'smooth'}:{})}};
     const pose=({position,target,lensMm,rollDeg})=>({position,target,lensMm,rollDeg:rollDeg??0});
     for(const key of keys)assert(C.cameraErrors({...camera,...pose(key)}));
-    if(!s.shot.location.staging.camera[0].fromShot && (view || s.visual?.camera?.backgroundView || b.mustShow.length || s.shot.angle==='ground' || cast.some(id=>actors.some(a=>a.id===id)))){
-      checkMeasuredOpening(s,{...camera,...pose(keys[0])},opening().camera,actors);
-    }
+    const issues=new Set();
     camera={width:camera.width,height:camera.height,...pose(keys[0]),end:pose(keys.at(-1))};
-    waypoints=sheets.checkCamera(scene,s,keys);
+    const fromShot=s.shot.location.staging.camera[0].fromShot;
+    if((!fromShot || stage==='animatic') && (view || s.visual?.camera?.backgroundView || b.mustShow.length ||
+      s.shot.angle==='ground' || cast.some(id=>actors.some(a=>a.id===id)))){
+      openingBounds=checkMeasuredOpening(s,camera,opening().camera,actors,
+        fromShot ? new Set() : issues);
+    }
+    waypoints=sheets.checkCamera(scene,s,keys,issues);
     if(require('./shot-moments.js').composed(win) && s.moments) {
       const moments = require('./shot-moments.js');
       const {frames} = moments.timing(s,scene,win.STORY.language);
@@ -101,24 +411,43 @@ function context(win,index,dir){
         waypoints.push({guideFrame:i+1,at:samples.get(i+1)});
       }
     }
+    // Only new staging needs to resolve implicit openings. Older signed previews
+    // can still use the original mark list in signature().
+    const guides=new Set();
+    if(stage)guideMarks=guideSubjects({s,b,m,waypoints,scene},true,guides,guideIndices);
+    if(issues.size || guides.size){
+      const ref=openingReference?.camera;
+      const advice=stage==='bind' && !guides.size && !derivedMove && openingBounds &&
+        bindRepair({win,s,b,m,scene,camera},ref,actors,openingBounds);
+      throw new Error('blender_camera_direction: '+s.id+' ['+(stage||'opening')+'] '+[...issues,...guides].join('\n')+
+        (ref?' '+referenceText(ref):'')+
+        (advice?'\nBind checks only. Blender pending. Replace staging.camera with bindCamera='+JSON.stringify(advice):''));
+    }
   }
+  requireTravel(win,s,b,camera);
   const ratio=win.FORMAT==='youtube-long-16x9'?16/9:9/16;
   if(win.FORMAT&&Math.abs(camera.width/camera.height-ratio)>.002)throw new Error('location camera aspect differs from episode FORMAT');
+  const zones=m.site?sites.checkCamera(m,b,camera):[];
   const resolved=C.resolvedObjects(m,b.stateId);
   if(b.mustShow.some(id=>resolved.find(o=>o.id===id)?.visible===false))throw new Error('mustShow landmark hidden by location state');
-  const room=win.SB_DOC?.spatialContinuity?.places?.[b.continuityGroup || b.id];
-  return {s,b,m,p,camera,sheetModels,scene,waypoints,room};
+  const spaces=win.SB_DOC?.spatialContinuity?.places;
+  const room=spaces?.[b.zoneId ? b.id+'/'+b.zoneId : b.continuityGroup || b.id];
+  const incoming=b.staging && room ? require('./spatial-continuity.js').incomingState(win,s) : undefined;
+  return {s,b,m,p,camera,sheetModels,scene,waypoints,room,incoming,zones,openingBounds,guideMarks,guideIndices,derivedMove};
 }
 // What the set render holds, for the image prompt: inventory, state, invariants, landmarks and which proxy is whom.
 // english keeps out any name in another script, which an image model may letter into the picture.
 const foreign=v=>/(?!\p{Script=Latin})\p{L}/u.test(v);
 function locationPrompt(m,b,phase,english=false,composition=true){
   const stateId=phase==='end'?(b.endStateId||b.stateId):b.stateId,keep=v=>!english||!foreign(v);
-  const inventory=[...new Set(C.resolvedObjects(m,stateId).filter(o=>o.visible!==false).map(o=>o.label))].filter(keep),invariants=m.invariants.filter(keep),state=m.states[stateId].label;
-  return [composition?'Keep exactly the supplied location composition and object inventory. Surface texture polish may not add plants, furniture, art, openings or props.'
+  const zone=phase==='end' ? b.route?.at(-1)||b.zoneId : b.zoneId;
+  const inventory=[...new Set(C.resolvedObjects(m,stateId).filter(o=>o.visible!==false &&
+    (!zone || (o.zoneId===zone && !['roof','floor','wall','detail'].includes(o.role)) || b.mustShow?.includes(o.id))).map(o=>o.label))].filter(keep),invariants=m.invariants.filter(keep),state=m.states[stateId].label;
+  return [zone ? 'Use the Blender guide for framing, scale, depth and occlusion. Preserve the openings, clearances and visible silhouettes. Take colour, materials and lighting from the shot direction and photographic references.' :
+    composition?'Keep exactly the supplied location composition and object inventory. Surface texture polish may not add plants, furniture, art, openings or props.'
     :'Preserve the location object inventory and world layout while following the planned closing camera. Surface texture polish may not add plants, furniture, art, openings or props.',
-    inventory.length?`Visible set inventory: ${inventory.join(', ')}.`:'',`Location ${keep(m.name)?m.name:m.id}, revision ${m.revision}.`,keep(state)?`State: ${state}.`:'',
-    'The location reference controls architecture, fixed objects, materials and their spatial relationships.',invariants.length?`Preserve: ${invariants.join('; ')}.`:'',
+    zone?`Camera zone: ${zone}. Only show fixtures in view.`:'',inventory.length?`Visible set inventory: ${inventory.join(', ')}.`:'',`Location ${keep(m.name)?m.name:m.id}, revision ${m.revision}.`,keep(state)?`State: ${state}.`:'',
+    zone?'':'The location reference controls architecture, fixed objects, materials and their spatial relationships.',invariants.length?`Preserve: ${invariants.join('; ')}.`:'',
     b.mustShow?.length?`Required landmarks: ${b.mustShow.join(', ')}.`:'',C.blockingPrompt(b.blocking,phase)].filter(Boolean).join(' ');
 }
 // A person who enters during a move belongs to the shot but does not widen its opening crop.
@@ -160,7 +489,7 @@ function portraitFit(ctx){
   if(actors.length)return {margin:.05,actors};
 }
 // A shot may change scale mid-move. Its opening size cannot describe every marked composition.
-function guideFraming(guide,ids,regions,focus){
+function guideFraming(guide,ids,regions,focus,fail){
   if(!guide)return;
   if(guide.framing)return guide.framing;
   const picture=String(guide.picture||'').toLowerCase();
@@ -175,12 +504,12 @@ function guideFraming(guide,ids,regions,focus){
   if(!size)return;
   const subjects=[...new Set(regions.map(r=>r.actor))];
   const subjectId=subjects.length===1?subjects[0]:ids.includes(focus)?focus:ids.length===1?ids[0]:undefined;
-  if(!subjectId)throw new Error('blender_camera_direction: name the subject for this guide framing.');
+  if(!subjectId)return fail('needs a subject for this guide framing.');
   const position=picture.match(/\b(?:screen[ -]|frame[ -])(left|right)\b/)?.[1] ||
     picture.match(/\b(left|right) third\b/)?.[1] || (/\bcent(?:er|re)(?:ed|d)\b/.test(picture)?'center':undefined);
   return {subjectId,size,...(position?{position}:{})};
 }
-function guideSubjects(ctx){
+function guideSubjects(ctx,implicitOpening=true,findings,indices){
   const {s,b,m,waypoints,scene}=ctx;
   const known=new Set([...(b.blocking?.actors||[]).map(a=>a.id),...b.staging.props.map(p=>p.id),...m.objects.map(o=>o.id)]);
   const route=scene?.directionDefaults?.cameraMoves?.find(r=>r.pictureBeat===s.pictureBeat);
@@ -220,7 +549,11 @@ function guideSubjects(ctx){
     }
     return regions;
   }
-  function mark(at,guide,caption,fallback){
+  function mark(at,guide,caption,fallback,index){
+    const fail=message=>{
+      if(!findings)throw Error('blender_camera_direction: '+s.id+' '+message);
+      findings.add('[guide] guide '+index+' '+message);
+    };
     if(guide?.visibleSubjects?.length===0 && !guide.visibleHands?.length && !guide.visibleRegions?.length && !guide.framing)return;
     let ids=guide?.visibleSubjects??named(caption);
     const contactHands=[],contactProps=[];
@@ -237,7 +570,7 @@ function guideSubjects(ctx){
     if(!ids.length)ids=named(fallback);
     if(!ids.length && guide){
       ids=guide.framing?[guide.framing.subjectId]:guide.visibleHands?.map(h=>h.actor) || guide.visibleRegions?.map(r=>r.actor) || openingSubjects(s).map(subject=>subject.id);
-      if(!ids.length)throw new Error('blender_camera_direction: '+s.id+' guide has no identifiable subject. Set visibleSubjects to the pictured IDs or [] for an empty frame.');
+      if(!ids.length)fail('has no identifiable subject. Set visibleSubjects to the pictured IDs or [] for an empty frame.');
     }
     let hands=guide?.visibleHands;
     if(!hands && guide && /\b(hands?|wrists?|palms?|fingers?)\b/i.test(caption)){
@@ -254,26 +587,98 @@ function guideSubjects(ctx){
         });
       }
     }
-    if(ids.some(id=>!known.has(id)))throw new Error('blender_camera_direction: '+s.id+' has an unstaged guide subject. Bind its actor, prop or landmark.');
-    if(hands?.some(h=>!rigs.has(h.actor)))throw new Error('blender_camera_direction: '+s.id+' guide hand requires its staged character rig.');
+    for(const id of ids)if(!known.has(id))fail('has an unstaged guide subject '+id+'. Bind its actor, prop or landmark.');
+    for(const h of hands||[])if(!rigs.has(h.actor))fail('hand requires a staged character rig for '+h.actor+'.');
     const regions=picturedRegions(guide,ids);
-    if(regions.some(r=>!rigs.has(r.actor)))throw new Error('blender_camera_direction: '+s.id+' guide requires a staged character for its pictured body region.');
-    const framing=guideFraming(guide,ids,regions,s.visual?.camera?.view?.subjectId);
-    if(framing && !known.has(framing.subjectId))throw new Error('blender_camera_direction: '+s.id+' guide crop needs a staged subject.');
-    if(ids.length || hands?.length || regions.length)guideMarks.push({at,ids:[...new Set(ids)],...(hands?.length?{hands}:{}),...(regions.length?{regions}:{}),
+    for(const r of regions)if(!rigs.has(r.actor))fail('requires a staged character for '+r.actor+' '+r.part+'.');
+    const framing=guideFraming(guide,ids,regions,s.visual?.camera?.view?.subjectId,fail);
+    if(framing && !known.has(framing.subjectId))fail('crop needs a staged subject '+framing.subjectId+'.');
+    if(!ids.length && !hands?.length && !regions.length)return;
+    // Guide indices are diagnostics only. Keep them out of signed render inputs.
+    indices?.push(index);
+    guideMarks.push({at,ids:[...new Set(ids)],...(hands?.length?{hands}:{}),...(regions.length?{regions}:{}),
       ...(framing?{framing:{...framing,bodySpan:PERSON_SPAN[framing.size]}}:{}),
       ...(hands?.length && contactProps.length?{contact:[...contactProps,...contactHands.map(h=>h.actor)]}:{})});
   }
   const guides=s.visual?.guideFrames||[];
   for(const [i,g] of guides.entries()){
-    const at=g.cameraAnchor==='start'?0:g.cameraAnchor==='end'?1:waypoints.find(w=>w.guideFrame===i+1)?.at;
-    if(at!==undefined)mark(at,g,g.picture,route?.target);
+    const isStart=g.cameraAnchor==='start'||(implicitOpening&&!g.cameraAnchor&&g.triggers?.includes('opening'));
+    const at=isStart?0:g.cameraAnchor==='end'?1:waypoints.find(w=>w.guideFrame===i+1)?.at;
+    if(at!==undefined || findings && g.cameraAnchor==='via')mark(at,g,g.picture,route?.target,i+1);
   }
   if(!guides.some(g=>g.cameraAnchor==='end') && (route || b.staging.camera.length>1))mark(1,null,route?.end||b.staging.landing,route?.target);
   return guideMarks;
 }
-function signature(ctx){return digest({...(ctx.b.staging?{staging:ctx.b.staging,portraitFit:portraitFit(ctx),openingSubjects:openingSubjects(ctx.s),
-  guideSubjects:guideSubjects(ctx),...(ctx.room?{room:ctx.room}:{}),
+// Another shot's marks in the same room cannot change this picture. Sign the place
+// itself, this shot's entries and the state it inherits, which stands in for the first
+// marks. Keep any other field whole, and the whole room when that state is unsettled.
+function placeScope({s,room,incoming}){
+  if(!incoming?.settled)return {...room,scope:'room',incoming};
+  const own=rows=>rows && Object.hasOwn(rows,s.id) ? rows[s.id] : null;
+  return {...room,scope:'shot',actors:null,incoming:incoming.roster,
+    changes:own(room.changes),cameras:own(room.cameras),focusMarks:own(room.focusMarks)};
+}
+// Older renders signed the whole room, or an opening guide without an anchor as card
+// text only. Keep those readings while the original fingerprint, layout (including
+// hands, regions and framing) and frame evidence all match. A new render signs its own scope.
+function savedReading(ctx){
+  const preview=ctx.s.visual?.stagingPreview;
+  if(!ctx.b.staging || !preview?.renderKey || preview.evidenceKey!==renderEvidence(preview) || preview.layoutKey!==layout.layoutKey(ctx.s,preview))return;
+  const unanchored=ctx.s.visual.guideFrames?.some(g=>!g.cameraAnchor&&g.triggers?.includes('opening'));
+  for(const measured of unanchored?[true,false]:[true]){
+    let marks;
+    // The current measurement can refuse a subject that an older render accepted.
+    try{marks=guideSubjects(ctx,measured);}catch{continue;}
+    for(const room of [placeScope,...(ctx.room?[whole=>whole.room]:[])])
+      if(renderSignature(ctx,marks,room)===preview.fingerprint)return {measured,scoped:room===placeScope};
+  }
+}
+function signature(ctx){
+  return savedReading(ctx) ? ctx.s.visual.stagingPreview.fingerprint : renderSignature(ctx);
+}
+// An edit elsewhere in a room strands a preview that signed all of it. Carry that evidence to the
+// shot's own scope only while the board before the edit still proves it: the exact old signature,
+// the same scoped inputs, report, layout and files. Anything less stays stale and is staged again.
+// `pinned(board,card,key)` tells whether a finished picture still answers for its guide.
+function carryStaging(before,next,dir,pinned){
+  const places=board=>JSON.stringify(board.SB_DOC?.spatialContinuity?.places ?? null), carried=new Map();
+  if(places(before)===places(next))return [];
+  for(const [index,card] of (next.SCENES??[]).entries()){
+    const oldIndex=(before.SCENES??[]).findIndex(s=>s.id===card.id), was=before.SCENES?.[oldIndex], old=was?.visual?.stagingPreview;
+    const {location}=card.visual ?? {};
+    // A separate location render signs its own report with this fingerprint.
+    if(!old?.renderKey || JSON.stringify(old)!==JSON.stringify(card.visual?.stagingPreview) ||
+       location?.spatial || location?.receipt || location?.approval || location?.compositionReceipt || card.visual.video?.previz?.locationBinding)continue;
+    try{
+      const prior=context(before,oldIndex,dir), reading=savedReading(prior), clips=old.clip?'all':'none';
+      if(!reading || reading.scoped || !currentPreview(prior,dir,old.fingerprint,old.frames,old.fps,clips))continue;
+      const now=context(next,index,dir), scope=ctx=>renderSignature(ctx,guideSubjects(ctx,reading.measured)), fingerprint=scope(now);
+      if(scope(prior)!==fingerprint)continue;
+      const signed=record=>record?.fingerprint===old.fingerprint ? {...record,fingerprint} : record;
+      const visual={...card.visual,stagingPreview:{...signed(old),carriedFrom:old.fingerprint}};
+      for(const key of ['location','locationFrame'])if(visual[key])visual[key]=signed(visual[key]);
+      const moved={...card,visual}, board={...next,SCENES:next.SCENES.with(index,moved)};
+      if(!currentPreview({...now,s:moved},dir,fingerprint,old.frames,old.fps,clips))continue;
+      if(visual.stagedPictures)visual.stagedPictures=Object.fromEntries(Object.entries(visual.stagedPictures).map(([key,pin])=>{
+        if(!pinned(before,was,key))return [key,pin];
+        const probe={...moved,visual:{...visual,stagedPictures:{[key]:signed(pin)}}};
+        return [key,pinned({...board,SCENES:board.SCENES.with(index,probe)},probe,key) ? signed(pin) : pin];
+      }));
+      carried.set(card.id,{from:old.fingerprint,fingerprint,card:moved});
+    }catch{ /* Without a readable set there is no proof. */ }
+  }
+  if(!carried.size)return [];
+  next.SCENES=next.SCENES.map(card=>carried.get(card.id)?.card ?? card);
+  const reels=next.SB_DOC.stagingAnimatics;
+  if(reels)next.SB_DOC={...next.SB_DOC,stagingAnimatics:Object.fromEntries(Object.entries(reels).map(([scope,reel])=>[scope,
+    reel?.shots ? {...reel,shots:reel.shots.map(row=>{
+      const kept=carried.get(row.shotId);
+      return kept && row.fingerprint===kept.from ? {...row,fingerprint:kept.fingerprint} : row;
+    })} : reel]))};
+  return [...carried.keys()];
+}
+function renderSignature(ctx,marks,room=placeScope){return digest({...(ctx.b.staging?{staging:ctx.b.staging,portraitFit:portraitFit(ctx),openingSubjects:openingSubjects(ctx.s),
+  guideSubjects:marks??guideSubjects(ctx),...(ctx.room?{room:room(ctx)}:{}),
   action:[ctx.s.summary,ctx.s.timeline?.action,ctx.s.visual?.action,ctx.s.performance,
     ctx.s.shot?.videoDesign?.before,ctx.s.shot?.videoDesign?.action,ctx.s.shot?.videoDesign?.after,
     ctx.s.shot?.videoDesign?.motion,ctx.s.visual?.frames?.endState,ctx.s.visual?.video?.promptSource?.action,
@@ -287,7 +692,7 @@ function signature(ctx){return digest({...(ctx.b.staging?{staging:ctx.b.staging,
   scene:ctx.s.scene,pictureBeat:ctx.s.pictureBeat,techniques:ctx.s.shot?.techniques,sceneDirection:ctx.scene?.directionDefaults,
   beat:ctx.scene?.pictureBeats?.find(beat=>beat.key===ctx.s.pictureBeat),
   cast:[ctx.s.visual?.character,ctx.s.visual?.characters,ctx.s.visual?.bystanders,ctx.s.visual?.extras,ctx.s.visual?.expression],
-  guides:ctx.s.visual?.guideFrames?.map(g=>[g.triggers,g.cameraAnchor,g.picture,g.visibleSubjects])}:{}),manifest:ctx.b.manifestSha256,state:ctx.b.stateId,camera:ctx.camera,mustShow:ctx.b.mustShow,continuity:ctx.b.continuityGroup||null,cameraDirection:ctx.s.visual?.camera||null,
+  guides:ctx.s.visual?.guideFrames?.map(g=>[g.triggers,g.cameraAnchor,g.picture,g.visibleSubjects])}:{}),manifest:ctx.b.manifestSha256,zone:ctx.b.zoneId,route:ctx.b.route,state:ctx.b.stateId,camera:ctx.camera,mustShow:ctx.b.mustShow,continuity:ctx.b.continuityGroup||null,cameraDirection:ctx.s.visual?.camera||null,
   ...(ctx.b.blocking!==undefined?{blocking:ctx.b.blocking}:{}),...(ctx.b.endStateId?{endState:ctx.b.endStateId}:{})});}
 function plan(win,index,dir,{ready=false}={}){
   const ctx=context(win,index,dir);if(!ctx)return null;
@@ -321,13 +726,70 @@ function plan(win,index,dir,{ready=false}={}){
     glb:path.relative(dir,safe(path.dirname(ctx.p),m.assets.glb.path)),frames:fresh?r.frames:{},
     prompt:promptFor('start'),endPrompt:promptFor('end')};
 }
-function bind(win,index,dir,{manifest,stateId,endStateId,cameraId,mustShow=[],continuityGroup,continuityBreak,blocking,assetRoot,staging}){
-  const p=path.resolve(manifest),m=load(p),s=win.SCENES[index];if(!s)throw new Error('unknown shot');
-  const b={...(staging?{staging:sheets.bindStaging(staging,blocking,m,assetRoot,dir,win)}:{}),id:m.id,revision:m.revision,manifest:path.relative(dir,p),manifestSha256:fileHash(p),stateId,cameraId,mustShow,...(continuityGroup!==undefined?{continuityGroup}:{}),...(endStateId!==undefined?{endStateId}:{}),...(continuityBreak!==undefined?{continuityBreak}:{}),...(blocking!==undefined?{blocking}:{})};assert(C.bindingErrors(b,m));
-  const candidate={...win,SCENES:win.SCENES.map((item,i)=>i===index?{...item,shot:{...item.shot,location:b}}:item)};context(candidate,index,dir);
+function bindingFor(win,dir,{manifest,stateId,endStateId,cameraId,zoneId,route,mustShow=[],continuityGroup,continuityBreak,blocking,assetRoot,staging}){
+  if(!manifest)throw Error('bind requires a manifest');
+  const p=path.resolve(manifest),m=load(p);
+  const b={...(zoneId?{zoneId}:{}),...(route?{route}:{}),...(staging?{staging:sheets.bindStaging(staging,blocking,m,assetRoot,dir,win)}:{}),id:m.id,revision:m.revision,manifest:path.relative(dir,p),manifestSha256:fileHash(p),stateId,cameraId,mustShow,...(continuityGroup!==undefined?{continuityGroup}:{}),...(endStateId!==undefined?{endStateId}:{}),...(continuityBreak!==undefined?{continuityBreak}:{}),...(blocking!==undefined?{blocking}:{})};assert(C.bindingErrors(b,m));
+  return b;
+}
+function validateBinding(candidate,index,dir,guards){
+  const ctx=context(candidate,index,dir,'bind');
+  const {b,m,p,sheetModels,s}=ctx;
   const conflict=require('./structure-contract.js').sceneGeography(candidate,s.scene).findings[0];
-  if(conflict)throw new Error(conflict.what);
+  if(conflict)throw Error(conflict.what);
+  if(!guards)return ctx;
+  function guard(file,sha){
+    if(Object.hasOwn(guards,file)&&guards[file]!==sha)throw Error('head_moved: location dependency changed');
+    guards[file]=sha;
+  }
+  guard(p,b.manifestSha256);
+  for(const item of [...Object.values(m.assets),...Object.values(m.survey||{})])
+    if(item?.path&&item.sha256)guard(safe(path.dirname(p),item.path),item.sha256);
+  for(const pin of b.staging?.pins||[])guard(path.resolve(dir,pin.manifest),pin.sha256);
+  for(const model of sheetModels)guard(model.source,model.sha256);
+  return ctx;
+}
+function bind(win,index,dir,args,guards){
+  const s=win.SCENES[index];if(!s)throw new Error('unknown shot');
+  const b=bindingFor(win,dir,args);
+  const candidate={...win,SCENES:win.SCENES.map((item,i)=>i===index?{...item,shot:{...item.shot,location:b}}:item)};
+  validateBinding(candidate,index,dir,guards);
   s.shot={...s.shot,location:b};if(s.visual)delete s.visual.location;return b;
+}
+function continuityKey(b){
+  return b?.continuityGroup && (b.zoneId?JSON.stringify([b.id,b.zoneId,b.continuityGroup]):b.continuityGroup);
+}
+function bindBatch(win,dir,{bindings,...shared},guards){
+  const findings=[],bound=[],groups=new Set(),scenes=new Set();
+  const bad=(shotId,error)=>findings.push({level:'bad',shotId,what:error.message});
+  // Build every pin first. Checking against the previous pin of a peer would reject a coupled move.
+  for(const row of bindings){
+    const {shotId}=row;
+    try{
+      const matches=win.SCENES.filter(s=>s.id===shotId);
+      if(matches.length!==1)throw Error('Expected one shot for '+shotId);
+      const s=matches[0],b=bindingFor(win,dir,{...shared,...row});
+      if(s.scene!==undefined)scenes.add(s.scene);
+      groups.add(continuityKey(s.shot?.location));
+      groups.add(continuityKey(b));
+      s.shot={...s.shot,location:b};
+      if(s.visual)delete s.visual.location;
+      bound.push({shotId,stateId:b.stateId,cameraId:b.cameraId,zoneId:b.zoneId});
+    }catch(e){bad(shotId,e);}
+  }
+  const previous=new Map(),targets=new Set(bound.map(row=>row.shotId));
+  for(const [i,s] of win.SCENES.entries()){
+    const b=s.shot?.location,key=continuityKey(b);
+    if(!b||!targets.has(s.id)&&!scenes.has(s.scene)&&(!key||!groups.has(key)))continue;
+    let ctx;
+    try{ctx=validateBinding(win,i,dir,guards);}catch(e){bad(s.id,e);continue;}
+    if(!key)continue;
+    const prior=previous.get(key);
+    if(prior)for(const what of C.continuityIssues(prior,ctx))
+      findings.push({level:'warn',fromShotId:prior.s.id,shotId:s.id,what});
+    previous.set(key,ctx);
+  }
+  return {bindings:findings.some(f=>f.level==='bad')?[]:bound,findings};
 }
 function render(win,index,dir){
   const ctx=context(win,index,dir);if(!ctx)throw new Error('bind a location first');
@@ -356,7 +818,7 @@ function render(win,index,dir){
 }
 function renderJob(ctx){
   if(!ctx.m.assets.blend)throw new Error('location_blender_required: '+ctx.m.id+' was built without Blender; render and previz need a Blender build, and shot images use its three.js guide');
-  return {...(ctx.b.staging?{staging:ctx.b.staging,sheetModels:ctx.sheetModels}:{}),manifest:ctx.m,blend:safe(path.dirname(ctx.p),ctx.m.assets.blend.path),stateId:ctx.b.stateId,endStateId:ctx.b.endStateId||ctx.b.stateId,blocking:ctx.b.blocking||null};}
+  return {...(ctx.b.staging?{staging:ctx.b.staging,sheetModels:ctx.sheetModels}:{}),manifest:ctx.m,blend:safe(path.dirname(ctx.p),(ctx.m.assets.render||ctx.m.assets.blend).path),stateId:ctx.b.stateId,endStateId:ctx.b.endStateId||ctx.b.stateId,blocking:ctx.b.blocking||null};}
 // Bump when the Blender scripts draw the same job differently.
 const RENDER_VERSION=4;
 const needsClip=(ctx,clips)=>clips==='all'||clips==='moves' && sheets.cameraMoving(ctx.b.staging.camera);
@@ -368,6 +830,7 @@ function previewFiles(ctx,dir,preview,clip){
 function currentPreview(ctx,dir,fingerprint,frames,fps,clips){
   const preview=ctx.s.visual?.stagingPreview;
   if(!preview||preview.fingerprint!==fingerprint||preview.frames!==frames||preview.fps!==fps)return false;
+  if(preview.renderKey && (!sameEvidence(dir,preview) || preview.layoutKey!==layout.layoutKey(ctx.s,preview)))return false;
   if(!preview.clip && needsClip(ctx,clips))return false;
   return previewFiles(ctx,dir,preview,needsClip(ctx,clips));
 }
@@ -385,11 +848,16 @@ function sameEvidence(dir,old){
 }
 // A storyboard preview has its own playback clock. It never edits provider inputs or authored shot durations.
 // Render a complete in-memory direction before publishing the board revision that owns it.
-function stageAnimatic(win,dir,args){
-  return sheets.assemble(win,dir,args,(shot,frames,fps,clips)=>stagingClip(win,win.SCENES.indexOf(shot),dir,frames,fps,clips));
+function stageAnimatic(win,dir,args,createdDirs){
+  if(args.shotId!==undefined){
+    const card=sheets.singleShot(win,args);
+    args={...args,sceneNo:card.scene};
+  }
+  requireSites(win,dir,args.shotId?[args.shotId]:args.sceneNo==null?undefined:win.SCENES.filter(s=>s.scene===args.sceneNo).map(s=>s.id));
+  return sheets.assemble(win,dir,args,(shot,frames,fps,clips)=>stagingClip(win,win.SCENES.indexOf(shot),dir,frames,fps,clips,createdDirs),createdDirs);
 }
-function stagingClip(win,index,dir,frames,fps,clips){
-  const ctx=context(win,index,dir), fingerprint=signature(ctx);
+function stagingClip(win,index,dir,frames,fps,clips,createdDirs){
+  const ctx=context(win,index,dir,'animatic');
   if(!/^s\d{4,}$/.test(ctx.s.id)) throw new Error('Stable shot id required');
   const scale=640/Math.max(ctx.camera.width,ctx.camera.height);
   const camera={...ctx.camera,width:2*Math.max(1,Math.round(ctx.camera.width*scale/2)),height:2*Math.max(1,Math.round(ctx.camera.height*scale/2))};
@@ -404,21 +872,23 @@ function stagingClip(win,index,dir,frames,fps,clips){
     delete old.clip;
     delete old.sha256;
   }
+  const subjects={portraitFit:portraitFit(ctx),openingSubjects:openingSubjects(ctx.s),guideSubjects:ctx.guideMarks,landmarks:layout.landmarks(ctx)};
+  const fingerprint=renderSignature(ctx,subjects.guideSubjects);
+  // What Blender draws from, by content. The card's words, cue and landing are in the fingerprint and not here.
+  const {camera:keys,cameraInterpolation,actors,props,pins}=ctx.b.staging;
+  const keyFor=withClip=>digest({version:RENDER_VERSION,staging:{keys,cameraInterpolation,actors,props,pins:pins.map(({kind,id,version,sha256})=>[kind,id,version,sha256])},
+    models:ctx.sheetModels.map(model=>model.sha256),manifest:ctx.b.manifestSha256,stateId:ctx.b.stateId,endStateId:ctx.b.endStateId||ctx.b.stateId,
+    blocking:ctx.b.blocking||null,camera,waypoints:ctx.waypoints,...subjects,clip:withClip,frames,...(withClip?{fps}:{})});
+  const renderKey=keyFor(clip);
+  const reuseSame=old?.renderKey===renderKey || (!clip && old?.clip && old.fps===fps && old.renderKey===keyFor(true));
   const measuredLayout=old?.layoutKey && old.evidenceKey===renderEvidence(old) && old.layoutKey===layout.layoutKey(ctx.s,old);
-  if(measuredLayout && currentPreview(ctx,dir,fingerprint,frames,fps,clips)){
+  if(measuredLayout && reuseSame && currentPreview(ctx,dir,signature(ctx),frames,fps,clips)){
     if(measured&&JSON.stringify(ctx.s.visual.stagingPreview.camera)!==JSON.stringify(measured))ctx.s.visual.stagingPreview=withMeasure(ctx.s.visual.stagingPreview);
     return forReport(ctx.s.visual.stagingPreview);
   }
-  const subjects={portraitFit:portraitFit(ctx),openingSubjects:openingSubjects(ctx.s),guideSubjects:guideSubjects(ctx),landmarks:layout.landmarks(ctx)};
-  // What Blender draws from, by content. The card's words, cue and landing are in the fingerprint and not here.
-  const {camera:keys,cameraInterpolation,actors,props,pins}=ctx.b.staging;
-  const keyFor=clip=>digest({version:RENDER_VERSION,staging:{keys,cameraInterpolation,actors,props,pins:pins.map(({kind,id,version,sha256})=>[kind,id,version,sha256])},
-    models:ctx.sheetModels.map(model=>model.sha256),manifest:ctx.b.manifestSha256,stateId:ctx.b.stateId,endStateId:ctx.b.endStateId||ctx.b.stateId,
-    blocking:ctx.b.blocking||null,camera,waypoints:ctx.waypoints,...subjects,clip,frames,...(clip?{fps}:{})});
-  const renderKey=keyFor(clip);
   const keep=location=>({...(location?.fingerprint===fingerprint?location:{}),fingerprint,renderer:'blender'});
   // Never sign a changed sample as a new reading of an old render.
-  if((old?.renderKey===renderKey || !clip && old?.clip && old.fps===fps && old.renderKey===keyFor(true)) && sameEvidence(dir,old) && previewFiles(ctx,dir,old,clip)){
+  if(reuseSame && sameEvidence(dir,old) && previewFiles(ctx,dir,old,clip)){
     // The words changed and the staging did not: the same frames answer for the current card.
     const record=withMeasure({...old,fingerprint,fps,frames});
     record.layoutKey=layout.layoutKey(ctx.s,record);
@@ -427,9 +897,23 @@ function stagingClip(win,index,dir,frames,fps,clips){
     ctx.s.visual.location={...location,frames:{...location.frames,start:record.start,end:record.end}};
     return forReport(record);
   }
+  // Preserve verified staging stills when adding an optional preview movie so approved shot images stay valid.
+  const kept=clip && old && !old.clip && old.renderKey===keyFor(false) && sameEvidence(dir,old) && previewFiles(ctx,dir,old,false) ? old : null;
   const relative='locations/'+ctx.s.id+'-stage-'+crypto.randomBytes(8).toString('hex'), output=safe(dir,relative);
+  createdDirs?.add(output);
   try {
-    blender({...renderJob(ctx),action:'previz',camera,output,fps,frameEnd:frames,clip,fingerprint,waypoints:ctx.waypoints,...subjects});
+    blender({...renderJob(ctx),action:'previz',blend:safe(path.dirname(ctx.p),ctx.m.assets.blend.path),camera,output,fps,frameEnd:frames,clip,...(kept?{videoOnly:true}:{}),fingerprint,waypoints:ctx.waypoints,...subjects,
+      guideSubjects:subjects.guideSubjects.map((mark,i)=>({...mark,guideFrame:ctx.guideIndices[i]}))},ctx);
+    if(kept){
+      // A test stub may still emit staging.json beside previz.mp4; keep only the movie in this clip folder.
+      fs.rmSync(path.join(output,'staging.json'),{force:true});
+      const record=withMeasure({...kept,fingerprint,renderKey,clip:relative+'/previz.mp4',sha256:fileHash(path.join(output,'previz.mp4')),fps,frames});
+      record.evidenceKey=renderEvidence(record);
+      record.layoutKey=layout.layoutKey(ctx.s,record);
+      ctx.s.visual??={};
+      ctx.s.visual.stagingPreview=record;
+      return record;
+    }
     const frame=name=>({path:relative+'/'+name+'.png',sha256:fileHash(path.join(output,name+'.png'))});
     const record=withMeasure({fingerprint,renderKey,start:frame('start'),middle:frame('middle'),end:frame('end'),
       ...(clip?{clip:relative+'/previz.mp4',sha256:fileHash(path.join(output,'previz.mp4'))}:{}),
@@ -442,7 +926,7 @@ function stagingClip(win,index,dir,frames,fps,clips){
     const location=keep(ctx.s.visual.location);
     ctx.s.visual.location={...location,frames:{...location.frames,start:record.start,end:record.end}};
     return record;
-  } catch(e) {fs.rmSync(output,{recursive:true,force:true}); throw e;}
+  } catch(e) {fs.rmSync(output,{recursive:true,force:true}); createdDirs?.delete(output); throw e;}
 }
 function previz(win,index,dir,{seconds,fps=24}){
   const ctx=context(win,index,dir);if(!ctx)throw new Error('bind a location first');
@@ -456,7 +940,7 @@ function previz(win,index,dir,{seconds,fps=24}){
   if(ctx.camera.width%2||ctx.camera.height%2)throw new Error('previz needs even H.264 dimensions');
   if(!ctx.s.id||!/^s\d{4,}$/.test(ctx.s.id))throw new Error('stable shot id required');
   const fingerprint=signature(ctx),relative='locations/'+ctx.s.id+'-'+fingerprint.slice(0,16)+'-previz-'+crypto.randomBytes(4).toString('hex'),output=safe(dir,relative);
-  try{blender({...renderJob(ctx),action:'previz',clip:true,camera:ctx.camera,output,fps,frameEnd:Math.round(seconds*fps),fingerprint});}catch(e){fs.rmSync(output,{recursive:true,force:true});throw e;}
+  try{blender({...renderJob(ctx),action:'previz',blend:safe(path.dirname(ctx.p),ctx.m.assets.blend.path),clip:true,camera:ctx.camera,output,fps,frameEnd:Math.round(seconds*fps),fingerprint});}catch(e){fs.rmSync(output,{recursive:true,force:true});throw e;}
   const frames=Object.fromEntries(['start','end'].map(k=>[k,{path:relative+'/'+k+'.png',sha256:fileHash(path.join(output,k+'.png'))}]));
   const record={renderer:'blender',clip:relative+'/previz.mp4',blend:relative+'/previz.blend',firstFrame:frames.start.path,sha256:fileHash(path.join(output,'previz.mp4')),fps,seconds,
     camera:{movement:ctx.s.visual.camera.movement},locationBinding:{fingerprint,frameSha256:frames.start.sha256},
@@ -486,7 +970,7 @@ function sheet({manifest,stateId,output,cameras={}}){
   const p=path.resolve(manifest),m=load(p);if(!Object.hasOwn(m.states,stateId))throw new Error('unknown state');
   const managed=output===undefined,out=managed?path.join(path.dirname(p),'angles',stateId):path.resolve(output);
   if(!managed&&fs.existsSync(out))throw new Error('sheet output exists; use a new output directory');
-  const standard=angleCameras(m),added={...(managed&&fs.existsSync(path.join(out,'sheet.json'))?read(path.join(out,'sheet.json')).added:null)};
+  const standard=m.site?{}:angleCameras(m),added={...(managed&&fs.existsSync(path.join(out,'sheet.json'))?read(path.join(out,'sheet.json')).added:null)};
   for(const [k,c] of Object.entries(cameras||{})){
     if(!/^[a-z0-9][a-z0-9_-]{0,54}$/i.test(k)||Object.hasOwn(m.cameras,k)||Object.hasOwn(standard,k))throw new Error('camera id must be new and safe: '+k);
     if(c===null){delete added[k];continue;}
@@ -494,10 +978,48 @@ function sheet({manifest,stateId,output,cameras={}}){
   }
   const all={...m.cameras,...standard,...added},tmp=out+'.rendering-'+process.pid;
   fs.rmSync(tmp,{recursive:true,force:true});
-  try{if(m.assets.blend)blender({action:'render',manifest:m,blend:safe(path.dirname(p),m.assets.blend.path),stateId,cameras:all,output:tmp});else G.render({manifest:m,stateId,cameras:all},tmp);}catch(e){fs.rmSync(tmp,{recursive:true,force:true});throw e;}
+  try{if(m.assets.blend)blender({action:'render',manifest:m,blend:safe(path.dirname(p),(m.assets.render||m.assets.blend).path),stateId,cameras:all,output:tmp});else G.render({manifest:m,stateId,cameras:all},tmp);}catch(e){fs.rmSync(tmp,{recursive:true,force:true});throw e;}
   const result={manifestSha256:fileHash(p),stateId,added,frames:Object.fromEntries(Object.keys(all).map(k=>[k,{path:k+'.png',sha256:fileHash(path.join(tmp,k+'.png')),camera:all[k]}]))};
   write(path.join(tmp,'sheet.json'),result);fs.rmSync(out,{recursive:true,force:true});fs.renameSync(tmp,out);
   return {output:out,...result};
+}
+// Colour renders of the authored materials and lights, kept beside an immutable revision without changing it.
+// A set uses its registered cameras; a sheet prop or character is shown from the front, side, back and three-quarter.
+function look({manifest,stateId}){
+  if(!manifest)throw new Error('look needs a location.json or asset.json manifest');
+  const p=path.resolve(manifest),dir=path.dirname(p),asset=path.basename(p)==='asset.json'?read(p):undefined;
+  const m=asset?sheets.resolveAsset(p,asset.kind,asset.id,asset.version):load(p);
+  stateId=asset?'sheet':stateId??m.site?.openState??Object.keys(m.states)[0];
+  if(!asset&&!Object.hasOwn(m.states,stateId))throw new Error('unknown state');
+  if(!asset&&!m.assets.blend)throw new Error('location_blender_required: this set has no Blender master');
+  // safe() refuses a look folder that links outside the revision.
+  const out=safe(dir,'look/'+stateId),file=path.join(out,'look.json'),manifestSha256=fileHash(p),cameras=asset?assetCameras(m.bounds):m.cameras;
+  const done=()=>{const r=read(file);return {output:out,...r,frames:Object.fromEntries(Object.entries(r.frames).map(([k,f])=>[k,{...f,path:path.join(out,f.path)}]))};};
+  let r;try{r=read(file);}catch{/* No saved look, or a damaged one: render it. */}
+  if(r?.frames){
+    const whole=Object.keys(cameras).every(k=>{const f=r.frames?.[k],png=path.join(out,k+'.png');return f?.path===k+'.png'&&fs.existsSync(png)&&fileHash(png)===f.sha256;});
+    if(whole&&Object.keys(r.frames).length===Object.keys(cameras).length&&r.version===LOOK_VERSION&&r.manifestSha256===manifestSha256)return {...done(),reused:true};
+  }
+  fs.mkdirSync(path.dirname(out),{recursive:true});
+  const work=fs.mkdtempSync(path.join(path.dirname(out),'.rendering-')),tmp=path.join(work,'new');
+  try{
+    if(asset)blender({action:'asset_look',blend:m.source,cameras,output:tmp});
+    else blender({action:'render',look:true,manifest:m,blend:safe(dir,(m.assets.render||m.assets.blend).path),stateId,cameras,output:tmp});
+    const spatial=path.join(tmp,'spatial.json'),{reviewLight}=read(spatial);
+    fs.rmSync(spatial,{force:true});
+    write(path.join(tmp,'look.json'),{version:LOOK_VERSION,manifestSha256,stateId,reviewLight,
+      frames:Object.fromEntries(Object.keys(cameras).map(k=>[k,{path:k+'.png',sha256:fileHash(path.join(tmp,k+'.png'))}]))});
+    const old=path.join(work,'old');
+    if(fs.existsSync(out))fs.renameSync(out,old);
+    try{fs.renameSync(tmp,out);}catch(e){if(fs.existsSync(old))fs.renameSync(old,out);throw e;}
+  }finally{fs.rmSync(work,{recursive:true,force:true});}
+  return done();
+}
+const LOOK_VERSION=1;
+function assetCameras({min,max}){
+  const target=min.map((v,i)=>(v+max[i])/2),size=Math.max(.02,Math.hypot(...max.map((v,i)=>v-min[i]))),d=size*2.6;
+  const from=(x,y,z)=>{const n=Math.hypot(x,y,z);return {position:[target[0]+x/n*d,target[1]+y/n*d,target[2]+z/n*d],target,lensMm:70,width:1024,height:1024};};
+  return {front:from(0,-1,.12),side:from(1,0,.12),back:from(0,1,.12),'three-quarter':from(-.8,-1,.55)};
 }
 function openingProp(view,staging,models){
   const prop=staging.props.find(p=>p.id===view?.subjectId);
@@ -535,35 +1057,121 @@ function cameraProjection(camera){
   };
 }
 
-function checkMeasuredOpening(shot,actual,planned,actors){
+function openingActors(b,sheetModels=[]){
+  return C.actorsAt(b.blocking,'start').map(actor=>{
+    const staged=b.staging?.actors?.find(a=>a.id===actor.id);
+    if(!staged)return actor;
+    const model=sheetModels.find(m=>m.kind==='character'&&m.id===actor.id&&m.version===staged.version);
+    const restMax=model?.landmarks?.crownZ??model?.bounds?.max?.[2];
+    let crown=typeof restMax==='number'&&restMax<.95*actor.height?restMax:actor.height;
+    let dz=0;
+    for(const tr of staged.boneKeys||[]){
+      if(!/^(?:root|hips?|pelvis|torso|spine|chest|neck|head)\b/i.test(tr.bone))continue;
+      const k0=tr.keys?.find(k=>k.at===0&&Array.isArray(k.location));
+      if(k0)dz+=k0.location[2];
+    }
+    crown=Math.max(.25*actor.height,crown+dz);
+    return Math.abs(crown-actor.height)>1e-4?{...actor,crownHeight:crown}:actor;
+  });
+}
+
+function actorVerticalAt(actor,fraction){
+  if(actor.crownHeight===undefined)return actor.position[2]+fraction*actor.height;
+  const base=actor.position[2],crown=base+actor.crownHeight;
+  if(fraction>=.4)return Math.max(base,crown-(1-fraction)*actor.height);
+  if(fraction<0)return base+fraction*actor.height;
+  return base+fraction*actor.crownHeight;
+}
+
+const coordinates=v=>'['+v.map(n=>Number(n).toFixed(5)).join(',')+']';
+function referenceText(ref){
+  return 'reference position='+coordinates(ref.position)+', target='+coordinates(ref.target)+', lensMm='+ref.lensMm;
+}
+
+// Perspective offsets and magnification are linear in focal length for a fixed pose.
+// Keep the world marks too, so Blender can reproject them when testing a different aim.
+function checkMeasuredOpening(shot,actual,planned,actors,issues){
   const view=shot.visual?.camera?.view,project=cameraProjection(actual);
-  const fail=message=>{throw new Error('blender_camera_direction: '+shot.id+' '+message);};
-  const focus=project(planned.target), referenceDepth=Math.hypot(...planned.position.map((v,i)=>v-planned.target[i]));
-  const inside=p=>p&&Math.abs(p[0])<=1.02&&Math.abs(p[1])<=1.02;
-  if(!inside(focus))fail('places its opening subject outside the frame.');
-  const magnification=(actual.lensMm/focus[2])/(planned.lensMm/referenceDepth);
-  if(magnification<.5 || magnification>2)fail('needs a measured opening consistent with the authored crop.');
-  for(const focus of openingSubjects(shot)){
-    const subject=actors.find(a=>a.id===focus.id);
-    if(!subject || focus.detail)continue;
-    const [lo,hi]=focus.bodySpan;
-    const heights=focus.fullBody?[.025,(lo+hi)/2,.98]:[(lo+hi)/2];
-    if(heights.some(h=>!inside(project([subject.position[0],subject.position[1],subject.position[2]+subject.height*h]))))
-      fail('places '+subject.id+' outside the opening crop.');
+  const depth=Math.hypot(...planned.position.map((v,i)=>v-planned.target[i]));
+  const bounds={reference:planned,points:[],limit:1.02,min:10,max:300};
+  const include=point=>{
+    bounds.points.push(point);
+    const p=project(point);
+    if(!p)bounds.max=0;
+    else bounds.max=Math.min(bounds.max,actual.lensMm*bounds.limit/Math.max(Math.abs(p[0]),Math.abs(p[1])));
+    return p;
+  };
+  const inside=p=>p&&Math.abs(p[0])<=bounds.limit&&Math.abs(p[1])<=bounds.limit;
+  const fmt=p=>p?coordinates(p.slice(0,2)):'behind-camera';
+  const focus=include(planned.target);
+  if(!inside(focus))issues.add('[focus] places its opening subject outside the frame (projected='+fmt(focus)+', limit=±1.02).');
+  if(focus){
+    const unitLens=planned.lensMm*focus[2]/depth;
+    const magnification=(actual.lensMm/focus[2])/(planned.lensMm/depth);
+    bounds.min=Math.max(bounds.min,.5*unitLens);
+    bounds.max=Math.min(bounds.max,2*unitLens);
+    if(magnification<.5 || magnification>2)
+      issues.add('[magnification] needs a measured opening consistent with the authored crop (magnification='+magnification+', expected=0.50..2.00).');
+  }else issues.add('[magnification] skipped because the reference has no usable optical depth.');
+  for(const item of openingSubjects(shot)){
+    const subject=actors.find(a=>a.id===item.id);
+    if(!subject || item.detail)continue;
+    const [lo,hi]=item.bodySpan;
+    for(const h of item.fullBody?[.025,(lo+hi)/2,.98]:[(lo+hi)/2]){
+      const p=include([subject.position[0],subject.position[1],actorVerticalAt(subject,h)]);
+      if(!inside(p))issues.add('[opening_crop] places '+subject.id+' outside the opening crop (fraction='+h+', projected='+fmt(p)+', limit=±1.02).');
+    }
   }
   if(view || shotViewpoint(shot) || shot.visual?.camera?.backgroundView){
     const axis=c=>c.position.slice(0,2).map((v,i)=>v-planned.target[i]);
     const a=axis(actual),b=axis(planned),length=Math.hypot(...a)*Math.hypot(...b);
-    if(shot.shot.angle!=='overhead' && length>.001 && (a[0]*b[0]+a[1]*b[1])/length<Math.cos(Math.PI/4))
-      fail('faces the wrong side for its opening viewpoint.');
+    const cos=length>.001?(a[0]*b[0]+a[1]*b[1])/length:1;
+    if(shot.shot.angle!=='overhead' && length>.001 && cos<Math.cos(Math.PI/4)){
+      const deg=Math.acos(Math.max(-1,Math.min(1,cos)))*180/Math.PI;
+      issues.add('[bearing] faces the wrong side for its opening viewpoint (bearingErrorDeg='+deg+', max=45).');
+    }
   }
   if(shot.shot.angle==='ground' && Math.abs(actual.position[2]-planned.position[2])>.4)
-    fail('needs a camera near the floor for its ground angle.');
+    issues.add('[ground] needs a camera near the floor for its ground angle (cameraZ='+actual.position[2]+', expected='+planned.position[2]+'±0.4).');
   if(view?.viewerId){
     const observer=actors.find(a=>a.id===view.viewerId);
-    if(observer && Math.hypot(...actual.position.map((v,i)=>v-planned.position[i]))>observer.height*.4)
-      fail('needs its camera at the named observer for '+view.mode+'.');
+    const distance=Math.hypot(...actual.position.map((v,i)=>v-planned.position[i]));
+    if(observer && distance>observer.height*.4)
+      issues.add('[observer] needs its camera at '+observer.id+' for '+view.mode+' (distance='+distance+', max='+observer.height*.4+').');
   }
+  return bounds;
+}
+
+function cameraPasses({win,s,b,m,scene,camera},keys,ref,actors){
+  if(keys.some(key=>C.cameraErrors({...camera,...key}).length))return false;
+  const issues=new Set();
+  if(ref)checkMeasuredOpening(s,{...camera,...keys[0]},ref,actors,issues);
+  sheets.checkCamera(scene,s,keys,issues);
+  if(issues.size)return false;
+  const candidate={...b,staging:{...b.staging,camera:keys}};
+  try{
+    // Bind can change the opening station. Blender trials keep the verified path.
+    if(win)requireTravel(win,s,candidate,camera);
+    if(m.site)sites.checkCamera(m,candidate,camera);
+  }catch{return false;}
+  return true;
+}
+
+function bindRepair(ctx,ref,actors,bounds){
+  const keys=ctx.b.staging.camera,first=keys[0];
+  const low=Math.max(bounds.min/first.lensMm,...keys.map(k=>10/k.lensMm));
+  const high=Math.min(bounds.max/first.lensMm,...keys.map(k=>300/k.lensMm));
+  if(low<=high){
+    const pad=Math.min((high-low)/2,.02);
+    const scale=Math.max(low+pad,Math.min(1,high-pad));
+    const adjusted=keys.map(k=>({...k,lensMm:k.lensMm*scale}));
+    if(cameraPasses(ctx,adjusted,ref,actors))return adjusted;
+  }
+  // A bad bearing or a target behind the lens cannot be fixed by zooming.
+  if(keys.length!==1)return;
+  const {position,target,lensMm}=ref;
+  const opening=[{...first,position,target,lensMm}];
+  if(cameraPasses(ctx,opening,ref,actors))return opening;
 }
 
 // Where each shown person stands in a camera's frame, in words: side, height on screen, depth order and body turn.
@@ -634,7 +1242,7 @@ function hitsBody(p,q,x){
  * The camera a shot's size and angle ask for in this set: aimed at the shot's blocked cast (or the set when
  * nobody is blocked), from the side the reference camera stands on, distance fitted to the lens's field of view.
  */
-function shotCamera(m,{stateId,actors=[],cast=[],size,angle,width,height,side,mustShow=[],viewpoint,view,backgroundView,propSubject}){
+function shotCamera(m,{zoneId,stateId,actors=[],cast=[],size,angle,width,height,side,mustShow=[],viewpoint,view,backgroundView,propSubject}){
   const V=require('./shot-view.js');V.checked(view);
   const framingConflicts=V.framingConflicts(size,view,'',!cast.length);
   if(framingConflicts.length)throw new Error('shot_framing_conflict: '+framingConflicts.join('; '));
@@ -644,7 +1252,8 @@ function shotCamera(m,{stateId,actors=[],cast=[],size,angle,width,height,side,mu
   const facing=a=>[Math.sin(a.rotationZDeg*deg),-Math.cos(a.rotationZDeg*deg)];
   const frame=PERSON_SPAN[size]?size:COMPOSED[size]||'ms';
   if(!PERSON_SPAN[size]&&!COMPOSED[size])warnings.push(`size ${size||'(none)'} names no crop, so the set render frames a medium shot`);
-  const sensorV=36*height/width,objects=C.resolvedObjects(m,stateId).filter(o=>o.visible!==false);
+  const sensorV=36*height/width,objects=C.resolvedObjects(m,stateId).filter(o=>o.visible!==false &&
+    (!zoneId || o.zoneId===zoneId || mustShow.includes(o.id) || o.zoneId==='site' && (o.id===view?.subjectId || o.role==='wall')));
   const subject=view?.subjectId&&actors.find(x=>x.id===view.subjectId),objectSubject=propSubject||(view?.subjectId&&objects.find(x=>x.id===view.subjectId));
   if(view?.subjectId&&!subject&&!objectSubject)throw new Error('shot_view_subject_missing: '+view.subjectId+' is not blocked or visible in this set');
   // visual.character lists everyone the shot shows: a person view subject sets the bearing and attention, and the
@@ -661,7 +1270,7 @@ function shotCamera(m,{stateId,actors=[],cast=[],size,angle,width,height,side,mu
   if(unblocked.length)warnings.push(`${unblocked.join(' and ')} ${unblocked.length>1?'are':'is'} not blocked in the ${m.id} set: the render is framed on the set and the prompt places them — bind the shot's blocking with location_manage for exact places`);
   const ref=side||Object.values(m.cameras)[0],a=angle||'eye';
   // The sheet's establishing camera defines world front, independently of actor facing or a shot camera.
-  const front=m.cameras.front||Object.values(m.cameras)[0];
+  const front=m.cameras[zoneId?sites.panel(zoneId,'front'):'front']||Object.values(m.cameras)[0];
   const direction=backgroundView===undefined?null:unit([front.position[0]-front.target[0],front.position[1]-front.target[1]]);
   if(backgroundView!==undefined&&!['front','back'].includes(backgroundView))throw new Error('background_view_invalid: use front or back');
   if(backgroundView!==undefined&&!direction)throw new Error('background_camera_required: the set needs a non-overhead front camera');
@@ -676,20 +1285,20 @@ function shotCamera(m,{stateId,actors=[],cast=[],size,angle,width,height,side,mu
   if(viewer){
     // Point of view: the lens sits just in front of the viewer's eyes and looks where they look.
     const seen=subject||actors.find(x=>x.id===viewer.gazeTarget),object=objectSubject||objects.find(o=>o.id===viewer.gazeTarget);
-    const from=[viewer.position[0],viewer.position[1],viewer.position[2]+viewer.height*.93];
-    target=seen?[seen.position[0],seen.position[1],seen.position[2]+seen.height*.93]:object?object.position:[from[0]+facing(viewer)[0]*3,from[1]+facing(viewer)[1]*3,from[2]];
+    const from=[viewer.position[0],viewer.position[1],actorVerticalAt(viewer,.93)];
+    target=seen?[seen.position[0],seen.position[1],actorVerticalAt(seen,.93)]:object?object.position:[from[0]+facing(viewer)[0]*3,from[1]+facing(viewer)[1]*3,from[2]];
     const dir=unit(target.map((v,i)=>v-from[i]))||[0,-1,0];
     position=from.map((v,i)=>v+dir[i]*.3);lensMm=35;
-    if(view && a==='ground' && viewer.height>.5)warnings.push('A ground-level POV needs a low observer pose. Check the opening blocking.');
+    if(view && a==='ground' && (viewer.crownHeight??viewer.height)>.5)warnings.push('A ground-level POV needs a low observer pose. Check the opening blocking.');
   } else if((view?view.mode==='ots':size==='ots'||a==='over')&&(observer?people.length>=1:people.length>=2)){
     // Over the shoulder: past the second listed person's shoulder onto the first, on the reference camera's side of their line.
     const [far,near]=observer?[people[0],observer]:people,dir=unit([far.position[0]-near.position[0],far.position[1]-near.position[1]])||[0,1];
     let lateral=[-dir[1],dir[0]];
     if(dot(lateral,[ref.position[0]-near.position[0],ref.position[1]-near.position[1]])<0)lateral=lateral.map(v=>-v);
-    position=[near.position[0]-dir[0]*.55+lateral[0]*.32,near.position[1]-dir[1]*.55+lateral[1]*.32,near.position[2]+near.height*.95];
-    const [lo,hi]=PERSON_SPAN[frame];
-    target=[far.position[0],far.position[1],far.position[2]+(lo+hi)/2*far.height];
-    const fitSubject=p=>fit(Math.hypot(...p.map((v,i)=>v-target[i])),(hi-lo)*far.height*1.25);
+    position=[near.position[0]-dir[0]*.55+lateral[0]*.32,near.position[1]-dir[1]*.55+lateral[1]*.32,actorVerticalAt(near,.95)];
+    const [lo,hi]=PERSON_SPAN[frame],farLo=actorVerticalAt(far,lo),farHi=actorVerticalAt(far,hi);
+    target=[far.position[0],far.position[1],(farLo+farHi)/2];
+    const fitSubject=p=>fit(Math.hypot(...p.map((v,i)=>v-target[i])),Math.max(.05*far.height,farHi-farLo)*1.25);
     if(a==='low'||a==='high'){
       // Keep the same side of the line and aim above or below the far subject's framing point.
       const shoulder=position[2], clearance=Math.max(.08,Math.min(.18,near.height*.08));
@@ -712,7 +1321,7 @@ function shotCamera(m,{stateId,actors=[],cast=[],size,angle,width,height,side,mu
       };
       const adjusted=[0,.6,1.2,1.8].map(distance=>[
         position[0]-dir[0]*distance,position[1]-dir[1]*distance,position[2],
-      ]).find(p=>keepsShoulder(p)&&!objects.some(o=>o.role==='wall'&&entersBox(p,target,o)!==null));
+      ]).find(p=>keepsShoulder(p)&&!objects.some(o=>o.role==='wall'&&o.kind!=='mesh'&&entersBox(p,target,o)!==null));
       if(adjusted)position=adjusted;
       else warnings.push('The requested angle and crop may push the foreground shoulder out of frame; check the set render.');
     } else if(!['eye','over'].includes(a))warnings.push(`angle ${a} cannot be rendered while holding this over-the-shoulder setup; the set camera stays at shoulder height`);
@@ -725,9 +1334,9 @@ function shotCamera(m,{stateId,actors=[],cast=[],size,angle,width,height,side,mu
       // The detail itself is centred. Identity references do not force the face into this crop.
       u=people.length?facing(people[0]):[0,-1];
     } else if(people.length&&size!=='insert'&&size!=='cutaway'){
-      const [lo,hi]=PERSON_SPAN[frame],bottom=Math.min(...people.map(x=>x.position[2]+lo*x.height)),top=Math.max(...people.map(x=>x.position[2]+hi*x.height));
+      const [lo,hi]=PERSON_SPAN[frame],bottom=Math.min(...people.map(x=>actorVerticalAt(x,lo))),top=Math.max(...people.map(x=>actorVerticalAt(x,hi)));
       const centre=[0,1].map(i=>people.reduce((s,x)=>s+x.position[i],0)/people.length);
-      target=[centre[0],centre[1],(bottom+top)/2];span=top-bottom;eye=Math.max(...people.map(x=>x.position[2]+x.height*.93));
+      target=[centre[0],centre[1],(bottom+top)/2];span=Math.max(.05,top-bottom);eye=Math.max(...people.map(x=>actorVerticalAt(x,.93)));
       if(people.length===1)u=!view&&side&&!viewpoint?unit([ref.position[0]-target[0],ref.position[1]-target[1]])||facing(people[0]):facing(people[0]);
       else{
         // Two or more: square to their line, on the side their faces turn to, or — facing each other — the reference camera's side (180° rule).
@@ -778,7 +1387,7 @@ function shotCamera(m,{stateId,actors=[],cast=[],size,angle,width,height,side,mu
     const d=Math.max(span/2/((sensorV/2)/lensMm),spread/2/(18/lensMm),.35);
     if(a==='dutch')warnings.push('dutch: the renderer has no camera roll, so the set render stays level and the prompt tilts the horizon');
     else if(!['eye','over','pov','high','low','ground','overhead'].includes(a))warnings.push(`angle ${a} has no camera height, so the set render stays at eye level`);
-    const walls=objects.filter(o=>o.role==='wall');
+    const walls=objects.filter(o=>o.role==='wall' && o.kind!=='mesh');
     // One camera on direction v: the angle's height and pitch. A wall between it and the subject brings it in,
     // at the same height, 0.25 m short of the wall, and the lens widens to keep the framing.
     const place=v=>{
@@ -797,7 +1406,7 @@ function shotCamera(m,{stateId,actors=[],cast=[],size,angle,width,height,side,mu
       // Each framed person is checked at their face and two lower heights the size keeps in frame, across their width.
       const [lo]=PERSON_SPAN[frame],base=Math.max(lo,0),others=actors.filter(x=>!people.includes(x)),solids=objects.filter(o=>o.size[2]>=.3&&o.role!=='wall');
       const marks=p=>people.flatMap(x=>{const side=unit([-(p[1]-x.position[1]),p[0]-x.position[0]])||[1,0];
-        return [.93,base+(.93-base)*.6,base+(.93-base)*.2].flatMap(k=>[-.25,0,.25].map(w=>[x.position[0]+side[0]*w,x.position[1]+side[1]*w,x.position[2]+x.height*k]));});
+        return [.93,base+(.93-base)*.6,base+(.93-base)*.2].flatMap(k=>[-.25,0,.25].map(w=>[x.position[0]+side[0]*w,x.position[1]+side[1]*w,actorVerticalAt(x,k)]));});
       const sub=(a,b)=>a.map((v,i)=>v-b[i]),dot3=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
       // Someone off the shot who stands nearer than the subject and inside the frame fills its foreground.
       const fills=(p,lens)=>{
@@ -823,7 +1432,7 @@ function shotCamera(m,{stateId,actors=[],cast=[],size,angle,width,height,side,mu
     // projects wider than the lateral fit assumes, so the lens widens until each head (the proxy's) sits inside.
     if(people.length>1&&!view?.target){
       const f3=unit(target.map((v,i)=>v-position[i])),r=unit([f3[1],-f3[0]])||[1,0];
-      const reach=Math.max(...people.map(x=>{const v=[x.position[0]-position[0],x.position[1]-position[1],x.position[2]+.91*x.height-position[2]];
+      const reach=Math.max(...people.map(x=>{const v=[x.position[0]-position[0],x.position[1]-position[1],actorVerticalAt(x,.91)-position[2]];
         const z=v[0]*f3[0]+v[1]*f3[1]+v[2]*f3[2];return z>.05?(Math.abs(v[0]*r[0]+v[1]*r[1])+.09*x.height)/z/(18/lensMm):0;}));
       if(reach>.92){const wide=Math.max(12,lensMm*.92/reach);
         if(lensMm-wide>=.5)warnings.push(`a shown person stands near the lens, so it widens from ${lensMm.toFixed(0)} to ${wide.toFixed(0)} mm to keep every shown head in frame`);lensMm=wide;}
@@ -848,13 +1457,15 @@ function shotFrame(win,index,dir,{manifest,guideFrame,cast=[],size,angle,width,h
   if(typeof manifest!=='string'||path.isAbsolute(manifest))throw new Error('location manifest must be relative to storyboard');
   const p=path.resolve(dir,manifest),m=load(p),s=win.SCENES?.[index];
   if(!s?.id||!/^s\d{4,}$/.test(s.id))throw new Error('stable shot id required');
+  requireSites(win,dir,[s.id]);
   const warnings=[],b=s.shot?.location,bound=b&&b.id===m.id&&b.revision===m.revision?b:null;
-  if(b?.staging && (!bound || path.resolve(dir,b.manifest)!==p))
+  if((m.site || b?.staging) && (!bound || path.resolve(dir,b.manifest)!==p))
     throw new Error('Staged shot and location sheet name different manifests; rebind this shot');
   if(b&&!bound)warnings.push(`the shot is bound to ${b.id} v${b.revision}, not the sheet's ${m.id} v${m.revision}, so its blocking stays out of the render`);
   const stateId=bound?.stateId||Object.keys(m.states)[0],endStateId=bound?.endStateId||stateId,blocking=bound?.blocking||null;
   if(!bound&&Object.keys(m.states).length>1)warnings.push(`the render shows the set's first state (${m.states[stateId].label}); bind the shot with location_manage to choose another`);
   // The render keeps the picture's aspect, at most 1280 px on the long side, in even pixels.
+  const survey=m.site?Object.values(m.survey||{}).map(f=>f.sha256):[];
   const k=Math.min(1,1280/Math.max(width,height)),w=2*Math.round(width*k/2),h=2*Math.round(height*k/2);
   const ref=bound?(bound.camera||m.cameras[bound.cameraId]):undefined,cam=s.visual?.camera||{};
   if(bound?.staging){
@@ -880,9 +1491,13 @@ function shotFrame(win,index,dir,{manifest,guideFrame,cast=[],size,angle,width,h
       ' shows '+conflicts.join(', ')+' outside the selected subjects. Check the camera crop and visibleSubjects before generating.');
     const selected=screens[guideFrame ?? 0]?.selected;
     const openingActors=(blocking?.actors||[]).filter(a=>guideFrame || !selected || selected.includes(a.id));
+    const instant=anchor==='end'?1:ctx.waypoints.find(mark=>mark.guideFrame===guideFrame)?.at??0;
+    const zoneId=ctx.zones.findLast(mark=>mark.at<=instant)?.zoneId;
     const visibleBinding=blocking && !guideFrame && selected ? {...bound,blocking:openingActors.length ? {...blocking,actors:openingActors} : null} : bound;
-    return {id:m.id,name:foreign(m.name)?m.id:m.name,revision:m.revision,manifest,manifestSha256:bound.manifestSha256,stateId,endStateId,
+    return {id:m.id,name:foreign(m.name)?m.id:m.name,revision:m.revision,manifest,manifestSha256:bound.manifestSha256,stateId,endStateId,zoneId,...(survey.length?{survey}:{}),
       camera:ctx.camera,endCamera:{...ctx.camera,...ctx.camera.end},blocked:!!blocking,fingerprint,renderer:'blender',masks:{},
+      // An imported .blend records its bounds, which a seated or bent pose makes shorter than the person.
+      standIns:ctx.sheetModels.filter(m=>m.kind==='character'&&!m.recipe.source).map(m=>({id:m.id,height:m.recipe.height})),
       people:(blocking?.actors||[]).map(a=>({id:a.id,color:a.color})),placement:screenPlacement(ctx.camera,C.actorsAt(blocking,'start'),cast.filter(id=>!selected||selected.includes(id))),
       // Every stand-in of the opening frame as the camera sees it, with where it looks: the words a picture painted over the frame needs.
       figures:screenPeople(ctx.camera,C.actorsAt(blocking,'start'),openingActors.map(a=>a.id),
@@ -893,20 +1508,21 @@ function shotFrame(win,index,dir,{manifest,guideFrame,cast=[],size,angle,width,h
         .filter(figure=>!figure.behind&&!figure.outside).map(figure=>figure.id),
       screenLayout:screens[guideFrame ?? 0]?.text,selected,
       setLandmarks:screens[0]?.set,
-      guideImage,start:guide.start,end:guide.end,prompt:locationPrompt(m,visibleBinding,'start',true),endPrompt:locationPrompt(m,bound,'end',true),warnings};
+      guideImage,start:guide.start,end:guide.end,prompt:locationPrompt(m,{...visibleBinding,zoneId},'start',true),endPrompt:locationPrompt(m,bound,'end',true),warnings};
   }
   const viewpoint=shotViewpoint(s);
-  const shot=shotCamera(m,{stateId,actors:C.actorsAt(blocking,'start'),cast,size,angle,width:w,height:h,side:ref,mustShow:bound?.mustShow||[],viewpoint,view:cam.view,backgroundView:cam.backgroundView??'front'});
+  const shot=shotCamera(m,{zoneId:bound?.zoneId,stateId,actors:C.actorsAt(blocking,'start'),cast,size,angle,width:w,height:h,side:ref,mustShow:bound?.mustShow||[],viewpoint,view:cam.view,backgroundView:cam.backgroundView??'front'});
   // Text cannot specify a Blender transform. Without an authored endpoint a moving shot uses text for its landing,
   // rather than locking its end image to a second render of the opening camera.
   const fixed=/^(static|fixed|locked)/i.test(String(cam.movement||'').trim());
   const moving=!fixed&&!!(cam.movement||cam.end||ref?.end);
   const endCamera=!moving?shot.camera:ref?.end?{...shot.camera,...ref.end,width:w,height:h}:null;
+  if(m.site)sites.checkCamera(m,bound,{...shot.camera,end:endCamera});
   if(endCamera)assert(C.cameraErrors(endCamera));
   else warnings.push('the moving shot has no numeric camera endpoint; its end image follows camera.end and the move in text, without a locked set end composition — author shot.location.camera.end for an exact Blender landing');
   // The three.js guide is the default: flat greys and coloured people, composition only. Blender renders the set's own
   // colours when it is the saved previz renderer and the set has a Blender build.
-  const wantBlender=win.PRODUCTION?.previz?.renderer==='blender',renderer=wantBlender&&m.assets.blend?'blender':'threejs';
+  const wantBlender=!!m.site||win.PRODUCTION?.previz?.renderer==='blender',renderer=wantBlender&&m.assets.blend?'blender':'threejs';
   if(wantBlender&&!m.assets.blend)warnings.push(`the saved previz renderer is Blender, but the ${m.id} set was built without Blender, so its three.js guide frames the shot`);
   const manifestSha256=fileHash(p),fingerprint=digest({manifestSha256,stateId,endStateId,blocking,camera:shot.camera,endCamera,renderer});
   const relative='locations/'+s.id+'-frame-'+fingerprint.slice(0,16),output=safe(dir,relative);
@@ -914,13 +1530,13 @@ function shotFrame(win,index,dir,{manifest,guideFrame,cast=[],size,angle,width,h
     const tmp=output+'.rendering-'+process.pid;fs.rmSync(tmp,{recursive:true,force:true});
     const cameras={start:shot.camera,end:endCamera||shot.camera};
     try{
-      if(renderer==='blender')blender({action:'render',manifest:m,blend:safe(path.dirname(p),m.assets.blend.path),stateId,endStateId,blocking,cameras,output:tmp,fingerprint});
+      if(renderer==='blender')blender({action:'render',manifest:m,blend:safe(path.dirname(p),(m.assets.render||m.assets.blend).path),stateId,endStateId,blocking,cameras,output:tmp,fingerprint});
       else G.render({manifest:m,stateId,endStateId,startActors:C.actorsAt(blocking,'start'),endActors:C.actorsAt(blocking,'end'),cameras},tmp);
     }
     catch(e){fs.rmSync(tmp,{recursive:true,force:true});throw new Error('location_render_failed: '+e.message);}
     fs.rmSync(output,{recursive:true,force:true});fs.renameSync(tmp,output);
   }
-  const frame=n=>({path:relative+'/'+n+'.png',sha256:fileHash(path.join(output,n+'.png'))}),scope={stateId,endStateId,mustShow:bound?.mustShow||[],blocking};
+  const frame=n=>({path:relative+'/'+n+'.png',sha256:fileHash(path.join(output,n+'.png'))}),scope={stateId,endStateId,zoneId:bound?.zoneId,route:bound?.route,mustShow:bound?.mustShow||[],blocking};
   // The three.js lane also keeps each person's silhouette (<frame>-mask.png) for the composition check after generation.
   const masks=renderer==='threejs'?Object.fromEntries(['start','end'].filter(n=>fs.existsSync(path.join(output,n+'-mask.png'))).map(n=>[n,relative+'/'+n+'-mask.png'])):{};
   const people=(blocking?.actors||[]).map(a=>({id:a.id,color:a.color}));
@@ -932,29 +1548,35 @@ function shotFrame(win,index,dir,{manifest,guideFrame,cast=[],size,angle,width,h
     .concat(C.resolvedObjects(m,stateId).some(o=>foreign(o.label))?['object labels']:[],m.invariants.some(foreign)?['invariants']:[]);
   if(unsaid.length)warnings.push(`the ${m.id} set's ${[...new Set(unsaid)].join(', ')} are not in English and stay out of the image prompt (the render still shows the set) — write them in English in the set spec`);
   const placement=blocking?screenPlacement(shot.camera,C.actorsAt(blocking,'start'),cast):'';
-  return {id:m.id,name:foreign(m.name)?m.id:m.name,revision:m.revision,manifest:path.relative(dir,p),manifestSha256,stateId,endStateId,camera:shot.camera,endCamera,blocked:!!blocking,fingerprint,renderer,masks,people,placement,
+  return {id:m.id,name:foreign(m.name)?m.id:m.name,revision:m.revision,manifest:path.relative(dir,p),manifestSha256,stateId,endStateId,...(survey.length?{survey}:{}),camera:shot.camera,endCamera,blocked:!!blocking,fingerprint,renderer,masks,people,placement,
     start:frame('start'),end:frame('end'),prompt:locationPrompt(m,scope,'start',true),endPrompt:locationPrompt(m,scope,'end',true,!!endCamera),warnings:[...warnings,...shot.warnings]};
 }
 // The location sheet's front and back panels against the set seen from the sheet's two cameras (panelCameras): a
 // guide for each view at the panel's size, and when the panel exists its alignment score and overlay. Cached by inputs
 // under locations/<id>-<view>-<fingerprint>/; the board is not written. Paint a missing or misaligned panel from its guide.
-function panelMatch(win,dir,locationId,views=['front','back']){
+function panelMatch(win,dir,locationId,views=['front','back'],zoneId){
   const entry=(win.SB_DOC?.locations||[]).find(l=>l?.id===locationId);
   if(!entry)throw new Error('unknown location id: '+locationId);
   if(typeof entry.manifest!=='string'||path.isAbsolute(entry.manifest))throw new Error(`location_set_missing: ${locationId} names no built set; build one with location_manage build and write its manifest, relative to the storyboard, on the sheet`);
-  const p=path.resolve(dir,entry.manifest),m=load(p),manifestSha256=fileHash(p),stateId=Object.keys(m.states)[0],wide=win.FORMAT==='youtube-long-16x9';
+  const p=path.resolve(dir,entry.manifest),m=load(p),manifestSha256=fileHash(p),stateId=m.site?.openState||Object.keys(m.states)[0],wide=win.FORMAT==='youtube-long-16x9';
   const slug=/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,54}$/.test(locationId)?locationId:digest(locationId).slice(0,16),result={location:locationId,manifest:entry.manifest,stateId,views:{}};
-  for(const view of views){
+  if(m.site && (!m.site.zones.some(z=>z.id===zoneId) || manifestSha256!==entry.manifestSha256 || locationId!==m.id))
+    throw Error('whole_set_required: match the pinned zone and revision');
+  const surveyHashes=m.site?new Set(Object.values(m.survey||{}).map(f=>f.sha256)):null;
+  for(const side of views){
+    const view=m.site?sites.panel(zoneId,side):side;
     const panel=typeof entry.panels?.[view]==='string'&&entry.panels[view]?entry.panels[view]:null,file=panel&&path.resolve(dir,panel);
     if(file&&!fs.existsSync(file))throw new Error(`location panel missing: ${panel}`);
     const dims=file?G.size(file):wide?{width:1280,height:720}:{width:720,height:1280},k=Math.min(1,1280/Math.max(dims.width,dims.height));
-    const camera=G.panelCameras(m,{width:2*Math.round(dims.width*k/2),height:2*Math.round(dims.height*k/2)})[view];
+    const camera=m.site?m.cameras[view]:G.panelCameras(m,{width:2*Math.round(dims.width*k/2),height:2*Math.round(dims.height*k/2)})[view];
     const fingerprint=digest({manifestSha256,stateId,view,camera,panel:file?fileHash(file):null});
     const relative='locations/'+slug+'-'+view+'-'+fingerprint.slice(0,16),output=safe(dir,relative),record=path.join(output,'match.json');
     if(!fs.existsSync(record)){
       const tmp=output+'.rendering-'+process.pid;fs.rmSync(tmp,{recursive:true,force:true});
       try{
-        G.render({manifest:m,stateId,cameras:{[view]:camera}},tmp);
+        fs.mkdirSync(tmp,{recursive:true});
+        if(m.site)fs.copyFileSync(safe(path.dirname(p),m.survey[view].path),path.join(tmp,view+'.png'));
+        else G.render({manifest:m,stateId,cameras:{[view]:camera}},tmp);
         const check=file?G.compare(file,path.join(tmp,view+'.png'),{overlay:path.join(tmp,'overlay.png')}):null;
         write(path.join(tmp,'match.json'),{view,fingerprint,manifestSha256,stateId,camera,guide:relative+'/'+view+'.png',panel,panelSha256:file?fileHash(file):null,
           ...(check?{score:check.score,recall:check.recall,chance:check.chance,metric:check.metric,aspect:check.aspect,overlay:relative+'/overlay.png'}:{})});
@@ -962,9 +1584,12 @@ function panelMatch(win,dir,locationId,views=['front','back']){
       fs.rmSync(output,{recursive:true,force:true});fs.renameSync(tmp,output);
     }
     const r=read(record);
-    result.views[view]={...r,status:!panel?'panel_missing':r.score<G.WARN_BELOW?'misaligned':'aligned'};
+    if(m.site && (r.guide!==relative+'/'+view+'.png' || fileHash(safe(dir,r.guide))!==m.survey[view].sha256))
+      throw Error('whole_set_required: changed survey guide for '+view+' in '+relative);
+    const status=!panel?'panel_missing':surveyHashes?.has(r.panelSha256)?'survey':r.score<G.WARN_BELOW?'misaligned':'aligned';
+    result.views[side]={...r,status};
   }
-  result.next=Object.entries(result.views).filter(([,v])=>v.status!=='aligned').map(([view,v])=>`${view}: ${v.status==='panel_missing'?'no panel':'score '+v.score+' is under '+G.WARN_BELOW}; make the ${view} panel by editing ${v.guide} into the real place (keep its camera, horizon and every object where it stands; paint materials and light), save it as panels.${view} and run match again`);
+  result.next=Object.entries(result.views).filter(([,v])=>v.status!=='aligned').map(([view,v])=>`${view}: ${v.status==='panel_missing'?'no panel':v.status==='survey'?'grey survey image cannot stand in for a real place panel':'score '+v.score+' is under '+G.WARN_BELOW}; make the ${view} panel by editing ${v.guide} into the real place (keep its camera, horizon and every object where it stands; paint materials and light), save it as ${m.site?`panels["${sites.panel(zoneId,view)}"]`:`panels.${view}`} and run match again`);
   return result;
 }
 function approve(win,index,dir,{reviewer,notes}){
@@ -972,6 +1597,7 @@ function approve(win,index,dir,{reviewer,notes}){
   win.SCENES[index].visual.location.approval={fingerprint:p.fingerprint,evidenceSha256:digest({frames:win.SCENES[index].visual.location.frames,renderer:win.SCENES[index].visual.location.renderer||null}),reviewer,notes,at:new Date().toISOString()};return win.SCENES[index].visual.location.approval;
 }
 function references(win,index,dir){
+  requireSites(win,dir,[win.SCENES[index].id]);
   const p=plan(win,index,dir,{ready:true});if(!p)return null;
   return {...p,spatialPaths:p.spatial?Object.values(p.frames).map(f=>path.resolve(dir,f.path)):[],paths:[path.resolve(dir,p.frames.start.path)],endPaths:[path.resolve(dir,p.frames.end.path)],roles:['location geometry, camera and authored character blocking; excludes character appearance'],binding:{fingerprint:p.fingerprint,manifestSha256:p.manifestSha256,frameSha256:p.frames.start.sha256}};
 }
@@ -1004,8 +1630,10 @@ function reviewResult(win,index,dir,args){
   r.review={verdict:args.verdict,reviewer:args.reviewer,notes:args.notes,outputSha256:r.output.sha256,fingerprint:p.fingerprint,at:new Date().toISOString()};return r.review;
 }
 function check(win,dir,{ready=false}={}){
-  const findings=[],groups=new Map();for(let i=0;i<(win.SCENES||[]).length;i++){if(!win.SCENES[i].shot?.location)continue;try{const p=plan(win,i,dir,{ready});if(ready&&!p.approved)findings.push({level:'warn',where:'shot '+(i+1)+' location',what:'location reference review missing or stale'});
-      const ctx=context(win,i,dir),group=ctx.b.continuityGroup;
+  const findings=[],groups=new Map();
+  if(ready)try{requireSites(win,dir);}catch(e){findings.push({level:'bad',where:'site',what:e.message});}
+  for(let i=0;i<(win.SCENES||[]).length;i++){if(!win.SCENES[i].shot?.location)continue;try{const p=plan(win,i,dir,{ready});if(ready&&!p.approved)findings.push({level:'warn',where:'shot '+(i+1)+' location',what:'location reference review missing or stale'});
+      const ctx=context(win,i,dir),group=continuityKey(ctx.b);
       if(group){const previous=groups.get(group);if(previous)for(const what of C.continuityIssues(previous,ctx))findings.push({level:'warn',where:'shot '+(i+1)+' location',what});groups.set(group,ctx);}
       const previz=ctx.s.visual?.video?.previz;
       if(previz?.locationBinding&&previz.locationBinding.fingerprint!==p.fingerprint)findings.push({level:'warn',where:'shot '+(i+1)+' location',what:'location previz is stale; rebuild it from the current set/camera/blocking'});
@@ -1018,19 +1646,40 @@ function check(win,dir,{ready=false}={}){
       }}catch(e){findings.push({level:'bad',where:'shot '+(i+1)+' location',what:e.message});}}
   return findings;
 }
-// A sheet entry opens the whole Blender set without a shot binding: first state, registered cameras, no blocking.
+const MAIN_ROOM={restaurant:'dining',home:'living',workplace:'work',outdoor:'grounds',custom:'interior'};
+function sheetCamera(m){
+  const zone=m.site?.zones.find(z=>z.kind===MAIN_ROOM[m.site.kind]);
+  const key=zone&&sites.panel(zone.id,'front');
+  return key&&Object.hasOwn(m.cameras,key)?key:Object.keys(m.cameras)[0];
+}
+// Classify a shot's chosen place panel against the built set: missing, a grey survey/guide copy, a Blender look render, or a real picture.
+// A byte copy of a look render is not detected; only its managed look/ path is.
+function placePanel(win,dir,set,{file,zone,limit}){
+  const p=typeof file==='string'&&file?path.resolve(dir,file):null;
+  const look=path.join(path.dirname(path.resolve(dir,set.manifest)),'look')+path.sep;
+  const proxies=[...(set.survey||[]),set.start?.sha256,set.end?.sha256,set.guideImage?.sha256].filter(Boolean);
+  const status=!p||!fs.existsSync(p)||!fs.statSync(p).isFile()?'missing'
+    :proxies.includes(fileHash(p))?'survey'
+    :p.startsWith(look)?'look':'photo';
+  return {status,refuse:['missing','survey'].includes(status)&&win.STORY?.wholeSetVersion===1&&!!zone&&limit>1};
+}
+// A sheet entry opens the whole Blender set without a shot binding: first state, primary room camera, no blocking.
 function sheetView(manifestPath){
   const p=path.resolve(manifestPath);
-  try{const m=load(p),stateId=Object.keys(m.states)[0],cameraId=Object.keys(m.cameras)[0];
+  try{const m=load(p),stateId=m.site?.openState||Object.keys(m.states)[0],cameraId=sheetCamera(m);
+    const source=m.site?m.assets.master:m.assets.blend;
+    const blend=source?safe(path.dirname(p),source.path):null;
     return {sheet:true,shotId:'sheet-'+m.id,title:m.name,id:m.id,name:m.name,revision:m.revision,stateId,endStateId:stateId,state:m.states[stateId],states:m.states,
-      cameras:m.cameras,camera:{...m.cameras[cameraId],end:undefined},invariants:m.invariants,objects:C.resolvedObjects(m,stateId),baseObjects:m.objects,
+      site:m.site,cameraId,cameras:m.cameras,camera:{...m.cameras[cameraId],end:undefined},invariants:m.invariants,objects:C.resolvedObjects(m,stateId),baseObjects:m.objects,
       blocking:null,startActors:[],endActors:[],frames:angleFrames(p,m),spatial:null,spatialAsset:null,resultImage:null,resultReview:null,fresh:false,approved:false,
-      glb:safe(path.dirname(p),m.assets.glb.path)};}
+      glb:safe(path.dirname(p),m.assets.glb.path),blend};}
   catch(e){const id=path.basename(path.dirname(path.dirname(p)));return {sheet:true,shotId:'sheet-'+id,id,title:id,error:e.message};}
 }
 // The managed angle renders of this revision, keyed "<camera> · <state label>"; paths are absolute like glb.
 function angleFrames(p,m){
-  const frames={},sha=fileHash(p);
+  const frames={},sha=fileHash(p),survey=Object.entries(m.survey||{}),first=sheetCamera(m);
+  survey.sort(([a],[b])=>(b===first)-(a===first));
+  for(const [camera,f] of survey)frames[camera]={...f,camera,stateId:m.site.openState,path:safe(path.dirname(p),f.path)};
   for(const [stateId,state] of Object.entries(m.states)){
     const dir=path.join(path.dirname(p),'angles',stateId),file=path.join(dir,'sheet.json');
     if(!fs.existsSync(file))continue;const s=read(file);if(s.manifestSha256!==sha)continue;
@@ -1039,74 +1688,299 @@ function angleFrames(p,m){
   return frames;
 }
 function preview(win,dir){return (win.SCENES||[]).flatMap((s,i)=>{if(!s.shot?.location)return [];try{return [{shotId:s.id,title:s.title||s.id,...plan(win,i,dir)}];}catch(e){return [{shotId:s.id,title:s.title||s.id,error:e.message}];}});}
-function reviewAnimatics(win,dir,sceneNo,stillsOnly=false){
+function captioned(win,dir,reel){
+  try{const saved=captions.current(win,dir,reel);return saved?{captioned:{clip:saved.clip,language:saved.language}}:{};}catch{return {};}
+}
+function currentRow(win,dir,{s,frames},old,fps,clips){
+  if(s.id!==old?.shotId || frames!==old.frames)return false;
+  const ctx=context(win,win.SCENES.indexOf(s),dir), fingerprint=signature(ctx);
+  return fingerprint===old.fingerprint && currentPreview(ctx,dir,fingerprint,frames,fps,clips);
+}
+// A v2 shot has its own clock. Read its row and verify the containing sheet
+// without opening the Blender assets of every other scene in the board reel.
+function currentShotSheet(win,dir,sceneNo,shotId){
+  const reels=win.SB_DOC?.stagingAnimatics;
+  for(const scope of [shotId,String(sceneNo),'board']){
+    const reel=reels?.[scope];
+    if(!reel?.sheets?.length || reel.shotId!==(scope===shotId?shotId:undefined) ||
+       reel.sceneNo!==(scope==='board'?undefined:sceneNo))continue;
+    try{
+      const order=reel.sheets.flatMap(sheet=>sheet.ids);
+      const index=order.indexOf(shotId);
+      if(index<0 || order.lastIndexOf(shotId)!==index || order.length!==reel.shots.length ||
+         reel.shots.some((row,i)=>row.shotId!==order[i]))continue;
+      const sheet=reel.sheets.find(sheet=>sheet.ids.includes(shotId));
+      const ids=sheets.partIds(win,{...reel,sceneNo}).find(group=>group.includes(shotId));
+      if(JSON.stringify(sheet.ids)!==JSON.stringify(ids))continue;
+      const [row]=sheets.framePlan(win,{shotId,sceneNo,fps:reel.fps});
+      if(row.s.visual?.stagingPreview?.renderKey && currentRow(win,dir,row,reel.shots[index],reel.fps,'none') &&
+         fileHash(safe(dir,sheet.path))===sheet.sha256)return true;
+    }catch{ /* An older shot entry may have a current replacement on the scene or board. */ }
+  }
+  return false;
+}
+// A change in one scene leaves the other sheets of a board reel readable. Count a scene
+// only when its parts, rows, cut order and files all verify against the current board.
+function sceneSheets(win,dir,reel,sceneNo){
+  const order=reel.sheets.flatMap(sheet=>sheet.ids);
+  if(order.length!==reel.shots.length || new Set(order).size!==order.length || reel.shots.some((row,i)=>row.shotId!==order[i]))return;
+  const parts=sheets.partIds(win,{sceneNo}), first=reel.sheets.findIndex(sheet=>sheet.ids[0]===parts[0][0]);
+  const own=first<0?[]:reel.sheets.slice(first,first+parts.length);
+  if(JSON.stringify(own.map(sheet=>sheet.ids))!==JSON.stringify(parts))return;
+  const rows=sheets.framePlan(win,{sceneNo,fps:reel.fps}), start=order.indexOf(parts[0][0]);
+  if(!rows.every((row,i)=>currentRow(win,dir,row,reel.shots[start+i],reel.fps,'none')) ||
+     !own.every(sheet=>fileHash(safe(dir,sheet.path))===sheet.sha256))return;
+  return {scope:'board',sceneNo,sheets:own.map(({ids,path})=>({ids,path})),...playRanges(rows,reel.fps)};
+}
+function playRanges(rows,fps){
+  let frame=0;
+  const ranges=rows.map(({s,frames})=>{
+    const start=frame/fps;frame+=frames;
+    return {id:s.id,start,end:frame/fps};
+  });
+  return {opening:rows[0].s.id,ranges};
+}
+function reviewAnimatics(win,dir,sceneNo,stillsOnly=false,shotId){
   const items=[];
   for(const [scope,reel] of Object.entries(win?.SB_DOC?.stagingAnimatics||{})){
-    if(sceneNo!==undefined && scope!=='board' && scope!==String(sceneNo))continue;
+    if(reel?.shotId!==undefined){
+      if(!shotId || shotId!==reel.shotId || sceneNo!==reel.sceneNo)continue;
+    }else if(sceneNo!==undefined && scope!=='board' && scope!==String(sceneNo))continue;
+    const before=items.length;
     try{
-      if(scope!==(reel.sceneNo===undefined?'board':String(reel.sceneNo)))continue;
+      if(scope!==(reel.shotId??(reel.sceneNo===undefined?'board':String(reel.sceneNo))))continue;
+      if(reel.shotId && !reel.sheets?.length)continue;
       const shots=sheets.framePlan(win,reel);
-      if(shots.length!==reel.shots.length || !shots.every(({s,frames},i)=>{
-        const old=reel.shots[i];
-        if(s.id!==old.shotId || frames!==old.frames)return false;
-        const ctx=context(win,win.SCENES.indexOf(s),dir), fingerprint=signature(ctx);
-        return fingerprint===old.fingerprint && currentPreview(ctx,dir,fingerprint,frames,reel.fps,stillsOnly?'none':reel.clips ?? 'moves');
-      }))continue;
       // A reel made before contact sheets has its clip alone.
       const files=[...((!stillsOnly || !reel.sheets?.length) && reel.clip?[{path:reel.clip,sha256:reel.sha256}]:[]),...(reel.sheets||[])];
-      if(reel.sheets && JSON.stringify(reel.sheets.map(sheet=>sheet.ids))!==JSON.stringify(sheets.partIds(win,reel)))continue;
-      if(files.length && files.every(f=>fileHash(safe(dir,f.path))===f.sha256)){
-        let frame=0;
-        const ranges=shots.map(({s,frames})=>{
-          const start=frame/reel.fps;frame+=frames;
-          return {id:s.id,start,end:frame/reel.fps};
-        });
-        items.push({scope,...(reel.clip?{clip:reel.clip}:{}),...(reel.sheets?{sheets:reel.sheets.map(({ids,path})=>({ids,path}))}:{}),opening:shots[0].s.id,ranges});
-      }
+      if(shots.length===reel.shots.length && shots.every((row,i)=>
+          currentRow(win,dir,row,reel.shots[i],reel.fps,stillsOnly?'none':reel.clips ?? 'moves')) &&
+         (!reel.sheets || JSON.stringify(reel.sheets.map(sheet=>sheet.ids))===JSON.stringify(sheets.partIds(win,reel))) &&
+         files.length && files.every(f=>fileHash(safe(dir,f.path))===f.sha256))
+        items.push({scope,...(reel.clip?{clip:reel.clip}:{}),...(!stillsOnly&&captioned(win,dir,reel)),...(reel.sheets?{sheets:reel.sheets.map(({ids,path})=>({ids,path}))}:{}),...playRanges(shots,reel.fps)});
     }catch{ /* A review export can still open older boards with missing or changed sheet assets. */ }
+    if(items.length>before || scope!=='board' || !reel.sheets?.length)continue;
+    for(const no of sceneNo===undefined?new Set(win.SCENES.filter(sheets.needsStaging).map(s=>s.scene)):[sceneNo]){
+      try{const kept=sceneSheets(win,dir,reel,no);if(kept)items.push(kept);}catch{ /* This scene needs staging again. */ }
+    }
   }
   return items;
 }
-function requireStoryboardPreviz(win,dir,sceneNo){
+const stagedScenes=(win,sceneNo)=>sceneNo===undefined ? new Set((win.SCENES||[]).filter(sheets.needsStaging).map(s=>s.scene)) : new Set([sceneNo]);
+/** Scenes without a current staging sheet. One read of the reels answers for the whole board. */
+function staleScenes(win,dir,sceneNo){
+  const reels=reviewAnimatics(win,dir,sceneNo,true);
+  if(reels.some(reel=>reel.scope==='board' && reel.sceneNo===undefined))return [];
+  const covered=new Set(reels.map(reel=>reel.sceneNo ?? Number(reel.scope)));
+  return [...stagedScenes(win,sceneNo)].filter(no=>!covered.has(no));
+}
+function requireStoryboardPreviz(win,dir,sceneNo,shotId){
   if(!win.SCENES?.length)throw new Error('blender_previz_required: direct the scene and its shots before staging them in Blender');
-  const required = sceneNo===undefined ? new Set((win.SCENES||[]).filter(sheets.needsStaging).map(s=>s.scene)) : new Set([sceneNo]);
-  const reels = reviewAnimatics(win,dir,sceneNo,true);
-  if(reels.some(reel=>reel.scope==='board'))return;
-  for(const reel of reels)required.delete(Number(reel.scope));
-  if(required.size){
-    const scenes=[...required].map(no=>no===undefined?'unassigned shots':'scene '+no).join(', ');
+  const required = stagedScenes(win,sceneNo);
+  // A shared call still needs the whole scene. A shot reel never covers a scene.
+  const target=shotId && require('./shot-video.js').isShotVideo(win) ? shotId : undefined;
+  if(target && (sceneNo===undefined || win.SCENES.filter(s=>s.id===target && s.scene===sceneNo).length!==1))
+    throw Error('blender_previz_required: unknown shot '+target+' in scene '+sceneNo);
+  try{requireSites(win,dir,target?[target]:win.SCENES.filter(s=>required.has(s.scene)).map(s=>s.id));}
+  catch(e){throw Error('blender_previz_required: '+e.message);}
+  if(target && require('./shot-moments.js').composed(win) && currentShotSheet(win,dir,sceneNo,target))return;
+  if(target){
+    if(reviewAnimatics(win,dir,sceneNo,true,target).some(reel=>reel.ranges.some(row=>row.id===target)))return;
+    throw Error('blender_previz_required: render the current staging sheet with location_manage action animatic and shotId '+target);
+  }
+  const stale=staleScenes(win,dir,sceneNo);
+  if(stale.length){
+    const scenes=stale.map(no=>no===undefined?'unassigned shots':'scene '+no).join(', ');
     throw new Error('blender_previz_required: '+scenes+' needs a current Blender staging sheet. Bind the shot staging and render with location_manage action animatic.');
   }
 }
-function readBoard(p){const {readScenes}=require('../../autoproduce/references/cost-preview.js');return readScenes(p);}
-function saveBoard(p,win){win={...win,SCENES:require('./render-routing.js').sceneRenderShots(win,true)};const content=Object.entries(win).filter(([k])=>/^[A-Z][A-Z0-9_]*$/.test(k)).map(([k,v])=>'window.'+k+' = '+JSON.stringify(v,null,2)+';').join('\n');const tmp=p+'.'+process.pid+'.tmp';fs.writeFileSync(tmp,content+'\n');fs.renameSync(tmp,p);}
+function readBoardFile(p){
+  const src=fs.readFileSync(p,'utf8');
+  const header=[];
+  for(const line of src.split('\n')){
+    if(/^\s*\/\//.test(line))header.push(line.trim());
+    else if(line.trim())break;
+  }
+  const win=require('../../_shared/scenes-vm.js').evaluateWindowScript(src,{filename:p});
+  return {win,header,source:src,sha256:crypto.createHash('sha256').update(src).digest('hex')};
+}
+function readBoard(p){return readBoardFile(p).win;}
+// Upgrade the full set atomically. Invalid shot marks leave the old board untouched.
+function upgradeSite(win,dir,{manifest,manifestSha256,patch={}}){
+  const p=path.resolve(manifest),m=load(p),sha=fileHash(p);
+  if(!m.site || sha!==manifestSha256)throw Error('whole_set_required: read the new site revision first');
+  sites.assertPath(dir,p,m);
+  sites.verify(m,p,siteIO,true);
+  const draft=structuredClone(win);
+  const entry=draft.SB_DOC?.locations?.find(row=>row.id===m.id);
+  if(!entry || (entry.siteKey && entry.siteKey!==m.site.key))throw Error('whole_set_required: no matching site sheet');
+  const rel=path.relative(dir,p);
+  const ids=[], errors=[];
+  for(const shot of draft.SCENES){
+    const prior=shot.shot?.location;
+    if(prior?.id!==m.id)continue;
+    if(prior.revision>=m.revision)throw Error('upgrade_site requires a newer revision');
+    const edit=patch[shot.id]||{};
+    if(Object.keys(edit).some(k=>!['cameraId','zoneId','route','stateId','endStateId','mustShow'].includes(k)))
+      throw Error('edit only zone, route, state, camera ID and visible landmarks on '+shot.id);
+    shot.shot.location={...prior,...edit,manifest:rel,manifestSha256:sha,revision:m.revision};
+    delete shot.shot.location.camera;
+    if(shot.visual){
+      delete shot.visual.location;
+      delete shot.visual.stagingPreview;
+      delete shot.visual.locationFrame;
+      delete shot.visual.assetReview;
+      if(shot.visual.camera)delete shot.visual.camera.backgroundPlate;
+    }
+    ids.push(shot.id);
+  }
+  if(!ids.length || Object.keys(patch).some(k=>!ids.includes(k)))throw Error('upgrade_site requires existing shots on this site');
+  Object.assign(entry,{siteKey:m.site.key,manifest:rel,manifestSha256:sha});
+  delete entry.panels;
+  delete entry.imageUrl;
+  for(const id of ids){
+    try{context(draft,draft.SCENES.findIndex(s=>s.id===id),dir);}
+    catch(e){errors.push(id+': '+e.message);}
+  }
+  assert(errors);
+  Object.assign(win,draft);
+  return {site:m.id,revision:m.revision,shots:ids,next:'Review zone panels and restage the affected shots before images.'};
+}
+function boardText(win,header=[]){
+  win={...win,SCENES:require('./render-routing.js').sceneRenderShots(win,true)};
+  const lines=header.filter(h=>!/^\/\/\s*approved:/.test(h));
+  const body=Object.entries(win).filter(([k])=>/^[A-Z][A-Z0-9_]*$/.test(k)).map(([k,v])=>'window.'+k+' = '+JSON.stringify(v,null,2)+';');
+  return [...(lines.length?[...lines,'']:[]),...body].join('\n')+'\n';
+}
+function saveBoard(p,win,header=[]){const tmp=p+'.'+process.pid+'.'+crypto.randomBytes(4).toString('hex')+'.tmp';fs.writeFileSync(tmp,boardText(win,header));fs.renameSync(tmp,p);}
+async function boardRuntime(){
+  const {pathToFileURL}=require('node:url');
+  const runtime=path.resolve(__dirname,'../../../server/dist/astra-shot-runtime.bundle.js');
+  return import(pathToFileURL(runtime).href);
+}
+async function commitBoard(p,dir,win,header,hash,graft,preCommit,dependencies){
+  const {replaceBoardFile,serializeBoard,boardWriteReceipt}=await boardRuntime();
+  for(let attempt=0;attempt<20;attempt++){
+    if(preCommit)preCommit(win);
+    const tmp=p+'.'+process.pid+'.'+crypto.randomBytes(6).toString('hex')+'.tmp';
+    const source=serializeBoard(win,header),guards={...dependencies,[p]:hash};
+    const receipt=boardWriteReceipt(p,source,guards);
+    fs.writeFileSync(tmp,source);
+    try{
+      replaceBoardFile(dir,tmp,p,guards);
+      return receipt;
+    }catch(e){
+      fs.rmSync(tmp,{force:true});
+      if(!/^head_moved:/.test(String(e?.stderr||'')))throw e;
+      if(!graft)break;
+    }
+    const latest=readBoardFile(p);
+    hash=latest.sha256; header=latest.header;
+    win=graft(latest.win);
+  }
+  throw new Error('head_moved: storyboard changed during rendering; reread before retrying');
+}
+// The language asked for now, then the saved review language, then the one this board was last captioned in.
+async function captionReel(win,dir,args,result,lastLanguage){
+  const reels=win.SB_DOC.stagingAnimatics,scope=args.shotId??(args.sceneNo===undefined?'board':String(args.sceneNo));
+  try{
+    const saved=savedReviewLanguages(dir);
+    const language=args.subtitleLanguage??saved.find(l=>!captions.sameLanguage(l,win.STORY?.language))??lastLanguage??saved[0];
+    const {record,report}=await captions.write(win,dir,reels[scope],language);
+    reels[scope].captioned=record;
+    // The reel folder keeps the digest after a later render replaces the board record.
+    const log=path.join(path.dirname(result.clip),'animatic.json'),kept=read(log);
+    write(log,{...kept,captioned:[...new Set([...(kept.captioned||[]),record.sha256])]});
+    result.captioned=report;
+  }catch(e){result.captionWarning='The clean reel is ready; its subtitled copy failed and can be retried with the same call: '+e.message;}
+}
+// The review list may open with the story's own language; the owner reads the first one that differs.
+function savedReviewLanguages(dir){
+  try{return require('../../_shared/project-settings.js').requireReadyProject(path.resolve(dir)).config.languages?.review??[];}catch{return [];}
+}
 async function run(args,buildProxy){
   const {action}=args;
   if(action==='sheet_asset')return sheets.register(args,buildProxy,blender);
   if(action==='sheet_assets')return sheets.catalog(args.assetRoot);
-  if(action==='build')return build(args);
+  if(action==='sites'&&!args.board)return [...sites.catalogue(path.resolve(args.root)),...legacySites(args.root)];
+  if(action==='review_site')return sites.review(args,siteIO);
+  if(action==='build'){
+    const spec=typeof args.spec==='string'?read(args.spec):args.spec;
+    if(spec?.schemaVersion!==2)throw Error('whole_set_required: build a v2 site with sourceBlend, or read an existing legacy revision');
+    return build({...args,spec});
+  }
+  if(action==='look')return look(args);
   if(action==='sheet')return sheet(args);
   if(action==='read')return load(args.manifest);
-  const p=path.resolve(args.board),dir=path.dirname(p),initialHash=fileHash(p),win=readBoard(p),index=win.SCENES.findIndex(s=>s.id===args.shotId);
-  if(['bind','render','previz','approve','references','receipt','review'].includes(action)&&index<0)throw new Error('unknown shot id');
+  const p=path.resolve(args.board),dir=path.dirname(p),boardFile=readBoardFile(p),initialHash=boardFile.sha256,win=boardFile.win,header=boardFile.header,index=win.SCENES.findIndex(s=>s.id===args.shotId);
+  if(args.expectedSha256!==undefined && args.expectedSha256!==initialHash)
+    throw Error('head_moved: compare and rebase. boardSha256='+initialHash);
+  if(!args.bindings&&['sites','select_study','bind','render','previz','approve','references','receipt','review'].includes(action)&&index<0)throw new Error('unknown shot id');
+  // Rendering replaces the reel record, so read its language first.
+  const {board:whole,...parts}=win.SB_DOC?.stagingAnimatics||{};
+  const lastLanguage=[whole,...Object.values(parts)].find(reel=>reel?.captioned?.language)?.captioned.language;
+  const origShot=index>=0?win.SCENES[index]:null;
+  const beforePreviewDigest=origShot?digest(origShot.visual?.stagingPreview??null):null;
+  const beforeStartPath=origShot?.visual?.stagingPreview?.start?.path??null;
+  const createdDirs=new Set();
+  const dependencies={};
   let result;
-  if(action==='animatic')result=stageAnimatic(win,dir,args);
-  else if(action==='bind')result=bind(win,index,dir,args);
-  else if(action==='render')result=render(win,index,dir);
-  else if(action==='previz')result=previz(win,index,dir,args);
-  else if(action==='approve')result=approve(win,index,dir,args);
-  else if(action==='review')result=reviewResult(win,index,dir,args);
-  else if(action==='receipt')result=receipt(win,index,dir,args);
-  else if(action==='references')return references(win,index,dir);
-  else if(action==='check')return check(win,dir,{ready:args.ready});
-  else if(action==='match')return panelMatch(win,dir,args.locationId,args.view?[args.view]:undefined);
-  else if(action==='camera')result=applyCamera(win,typeof args.patch==='string'?read(args.patch):args.patch,dir);
-  else throw new Error('unknown location action');
-  if(fileHash(p)!==initialHash)throw new Error('head_moved: storyboard changed during rendering; reread before retrying');
-  saveBoard(p,win);
-  if(action==='animatic'){
+  try{
+    if(action==='sites')return studyOptions(win,index,dir);
+    if(action==='select_study')result=selectStudy(win,index,dir,args);
+    else if(action==='upgrade_site')result=upgradeSite(win,dir,args);
+    else if(action==='animatic')result=stageAnimatic(win,dir,args,createdDirs);
+    else if(action==='bind'&&args.bindings){
+      result=bindBatch(win,dir,args,dependencies);
+      if(result.findings.some(f=>f.level==='bad')){
+        const {boardWriteReceipt}=await boardRuntime();
+        return {...boardWriteReceipt(p,boardFile.source,{}),written:false,...result};
+      }
+    }
+    else if(action==='bind')result=bind(win,index,dir,args,dependencies);
+    else if(action==='render')result=render(win,index,dir);
+    else if(action==='previz')result=previz(win,index,dir,args);
+    else if(action==='approve')result=approve(win,index,dir,args);
+    else if(action==='review')result=reviewResult(win,index,dir,args);
+    else if(action==='receipt')result=receipt(win,index,dir,args);
+    else if(action==='references')return references(win,index,dir);
+    else if(action==='check')return check(win,dir,{ready:args.ready});
+    else if(action==='match')return panelMatch(win,dir,args.locationId,args.view?[args.view]:undefined,args.zoneId);
+    else if(action==='camera')result=applyCamera(win,typeof args.patch==='string'?read(args.patch):args.patch,dir);
+    else throw new Error('unknown location action');
+    if(action==='animatic'&&result.clip)await captionReel(win,dir,args,result,lastLanguage);
+    const shotScope=action==='animatic'&&args.shotId!==undefined&&result.clips!=='none'&&require('./shot-video.js').moments.composed(win)?args.shotId:null;
+    const preCommit=action==='animatic'?latest=>requireSites(latest,dir,args.shotId?[args.shotId]:args.sceneNo==null?undefined:latest.SCENES.filter(s=>s.scene===args.sceneNo).map(s=>s.id)):null;
+    const graft=shotScope?latest=>{
+      const latestIdx=latest.SCENES.findIndex(s=>s.id===shotScope);
+      if(latestIdx<0||latest.SCENES[latestIdx].scene!==origShot.scene)throw new Error('head_moved: shot changed during rendering; reread before retrying');
+      const latestShot=latest.SCENES[latestIdx];
+      if(digest(latestShot.visual?.stagingPreview??null)!==beforePreviewDigest)throw new Error('head_moved: shot preview changed during rendering; reread before retrying');
+      requireSites(latest,dir,[shotScope]);
+      const renderedShot=win.SCENES[index];
+      const renderedPreview=renderedShot.visual.stagingPreview;
+      latestShot.visual={...latestShot.visual,stagingPreview:renderedPreview};
+      if(renderedPreview.start.path!==beforeStartPath && renderedShot.visual.location)
+        latestShot.visual.location=renderedShot.visual.location;
+      latest.SB_DOC={...latest.SB_DOC,stagingAnimatics:{...latest.SB_DOC?.stagingAnimatics,[shotScope]:win.SB_DOC.stagingAnimatics[shotScope]}};
+      const [latestRow]=sheets.framePlan(latest,{...args,sceneNo:latestShot.scene});
+      const latestCtx=context(latest,latestIdx,dir);
+      if(!latestRow||latestRow.frames!==result.shots[0].frames||!currentPreview(latestCtx,dir,signature(latestCtx),latestRow.frames,result.fps,result.clips))
+        throw new Error('head_moved: shot staging changed during rendering; reread before retrying');
+      if(win.SB_DOC.stagingAnimatics[shotScope].captioned && !captions.current(latest,dir,latest.SB_DOC.stagingAnimatics[shotScope]))
+        throw new Error('head_moved: shot dialogue or translations changed during rendering; reread before retrying');
+      return latest;
+    }:null;
+    const receipt=await commitBoard(p,dir,win,header,initialHash,graft,preCommit,dependencies);
+    result={...receipt,written:true,...result};
+  }catch(e){
+    for(const folder of createdDirs)fs.rmSync(folder,{recursive:true,force:true});
+    throw e;
+  }
+  if(action==='animatic'&&!args.skipHtml){
     try{
-      execFileSync(process.execPath,[path.join(__dirname,'storyboard-html.js'),dir],{stdio:['ignore','pipe','pipe']});
+      const htmlArgs=[path.join(__dirname,'storyboard-html.js'),dir,...(args.shotId!==undefined||args.sceneNo!==undefined?['--episode-only']:[])];
+      execFileSync(process.execPath,htmlArgs,{stdio:['ignore','pipe','pipe']});
       result.reviewPage=path.join(dir,'storyboard.html');
     } catch(e){
       result.reviewWarning='Staging rendered; storyboard HTML export failed: '+e.message;
@@ -1115,5 +1989,5 @@ async function run(args,buildProxy){
   return result;
 }
 function detailFilename(topic,id){return digest([topic,id]).slice(0,24)+'.html';}
-module.exports={portraitFit,renderEvidence,stageAnimatic,requireStoryboardPreviz,reviewAnimatics,detailFilename,panelMatch,screenPeople,screenPlacement,angleCameras,shotCamera,shotViewpoint,shotFrame,locationPrompt,digest,fileHash,load,build,sheet,sheetView,context,signature,plan,bind,render,previz,renderJob,approve,references,receipt,reviewResult,applyCamera,check,preview,run,saveBoard};
+module.exports={physical,hasStudyCandidate,legacySites,studyOptions,requireSites,portraitFit,renderEvidence,stageAnimatic,requireStoryboardPreviz,staleScenes,reviewAnimatics,detailFilename,panelMatch,screenPeople,screenPlacement,angleCameras,look,shotCamera,shotViewpoint,shotFrame,locationPrompt,digest,fileHash,load,build,sheet,sheetCamera,placePanel,sheetView,context,signature,carryStaging,plan,bind,render,previz,renderJob,approve,references,receipt,reviewResult,applyCamera,check,preview,run,saveBoard};
 if(require.main===module)run(read(process.argv[2])).then(r=>console.log(JSON.stringify(r,null,2))).catch(e=>{console.error(e.message);process.exitCode=1;});

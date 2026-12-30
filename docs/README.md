@@ -13,7 +13,7 @@ Start with [Getting started](getting-started.md). The first exercise sets up a c
 | Revise the shots, check the images and watch the video before moving on | [Review one sequence at a time](making-an-episode.md#review-one-sequence-at-a-time) |
 | Render a shot in Google Flow or use a selected model such as Meta Muse Video 2 | [Rendering and choosing a take](shot-production.md) |
 | Check a character’s knowledge before a sequel | [Continue a series](making-an-episode.md#continue-a-series) |
-| Time an ACE Music passage against the selected cut | [Score the edit](making-an-episode.md#score-the-edit) |
+| Time a Google Lyria passage against the selected cut | [Score the edit](making-an-episode.md#score-the-edit) |
 | Connect a channel, check its cover and publish | [Publishing](publishing.md) |
 | Find a missing tool or recover an interrupted job | [Troubleshooting](troubleshooting.md) |
 
@@ -31,8 +31,6 @@ For the browser edition, open `docs/index.html` from a checkout. It includes eve
 - [Recovering an interrupted image request](image-request-recovery.md)
 - [Stock media and attribution](stock-media.md)
 - [Video model call reference](video-models.md) covers request fields, reference limits and character binding for video adapters
-- [Video model prompt research and examples](research/2026-11-24-video-model-prompting/README.md) and [scene prompt design](research/2026-11-24-video-model-prompting/scene-prompt-design.md)
-- [Reference limits for MiniMax H3, LTX-2.5 MSR and Seedance](research/2026-11-25-reference-limits/index.html): characters, voices and shot pictures per request
 - [Local LTX video](mlx-ltx-2.5.md) and [FastH3 Omni video](fasth3-omni.md)
 - [MCP tool contracts](tool-contracts.md) and the [pipeline manifest](pipeline-manifest.md)
 - [Offline review pages](design-system/DESIGN.md), [motion graphics](design-system/MOTION.md) and [bundled fonts](design-system/FONTS.md)

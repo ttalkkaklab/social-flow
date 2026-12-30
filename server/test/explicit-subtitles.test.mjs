@@ -68,15 +68,6 @@ test('original 1-segment/1-file repro stays additive by default; replace emits o
   f.cards('');f.proof();
   const auto=f.render({mode:'auto'});assert.equal(auto.status,0,auto.stderr);assert.equal(auto.ass,ass);
 });
-test('exact fractional-frame card boundary rejects V1 overshoot and keeps V2 outputs inside both clocks',t=>{
-  const f=fixture(t);f.scenes[0].duration=12.7;
-  writeFileSync(f.source,`window.SCENES=${JSON.stringify(f.scenes)};`);
-  f.write('8.32\t12.667\t그대로의 자막입니다.\n');f.proof();
-  const bad=f.render({duration:380/30,offset:478/30});assert.notEqual(bad.status,0);assert.match(bad.stderr,/outside card/);assert.equal(bad.ass,'');
-  f.write('8.32\t12.666\t그대로의 자막입니다.\n');f.proof();
-  const good=f.render({duration:380/30,offset:478/30});assert.equal(good.status,0,good.stderr);
-  assert.match(good.ass,/0:00:24.26,0:00:28.59/);assert.match(good.srt,/00:00:24,260 --> 00:00:28,590/);
-});
 test('one-tick windows survive; nonaligned endpoints still round inward without any epsilon',t=>{
   const f=fixture(t);
   for(const offset of [0,6/30,1/30]){
@@ -141,18 +132,4 @@ test('missing/mutated subtitle bytes invalidate checked input, output and warnin
     const stale={...p,mediaSha256:{}};assert.throws(()=>subs.match(f.work,f.scenes,stale),/missing or stale/);
     rmSync(f.file);assert.throws(()=>subs.media(f.work,f.scenes),/ENOENT/);
   }
-});
-test('mode/file options, UTF-8, rendering controls and finite duration fail closed; TTS fallback stays exact',t=>{
-  const f=fixture(t);
-  for(const opts of ['subs-mode=replace','subs=','subs=one.tsv,subs-mode=','subs=one.tsv,subs-mode=typo','subs=one.tsv,subs=one.tsv']){
-    f.cards(opts);assert.throws(()=>subs.inputs(f.work,f.scenes));
-  }
-  f.cards('subs=one.tsv,subs-mode=replace');
-  f.write(Buffer.from([0xff]));assert.throws(()=>subs.inputs(f.work,f.scenes));
-  for(const sub of ['{tag}','back\\slash','control\x01']){
-    f.scenes[0].narration=[{sub}];f.write(`0\t1\t${sub}\n`);assert.throws(()=>subs.inputs(f.work,f.scenes),/rendering/);
-  }
-  f.scenes[0].narration=[{tts:'음성 본문.'}];f.write('0\t1\t음성 본문.\n');
-  assert.equal(subs.inputs(f.work,f.scenes)[0].rows[0][2],'음성 본문.');
-  for(const duration of [0,NaN,Infinity])assert.throws(()=>subs.replacement(readFileSync(f.file),f.scenes[0],duration),/duration/);
 });

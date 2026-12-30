@@ -134,7 +134,7 @@ function panelPrompt(character, view, { includeOutfit = true } = {}) {
 // The fitting outfit belongs to the turnaround. physical.outfit describes what the character wears in a scene.
 function sheetPanelPrompt(character, view, wardrobe, front) {
   if (view === 'face') return panelPrompt(character, view);
-  const frontWardrobe = view === 'back' && front?.file ? front.wardrobe ?? 'character' : undefined;
+  const frontWardrobe = ['side','back'].includes(view) && front?.file ? front.wardrobe ?? 'character' : undefined;
   const unclothed = character.physical?.outfit?.status === 'not_applicable';
   const fitting = (wardrobe ?? frontWardrobe ?? 'fitting') === 'fitting' && !unclothed;
   const words = panelPrompt(character, view, { includeOutfit: !fitting });
