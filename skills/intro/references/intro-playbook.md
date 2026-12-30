@@ -188,7 +188,7 @@ screen. But text left to a generative model produces typos and near-glyphs
 ## 7. Sonic logo — a channel asset
 
 Aim for 2–5 seconds with three beats, **rise → impact (logo hit) → tail (decay)**.
-For a new sting, send the mood and timed impact in the `music_plan` brief to connected ACE Music. Save the song ID with the selected download. For example,
+For a new sting, send the mood and timed impact in the `music_plan` brief to Google Lyria. Save the interaction ID with the selected download. For example,
 
 > "A 2.5-second sonic logo: soft rising synth swell, one warm confident
 > impact, short airy decay. Clean, modern, memorable. No vocals."

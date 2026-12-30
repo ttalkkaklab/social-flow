@@ -8,21 +8,28 @@ import { config, disabledToolPatterns, disabledToolsFile, listChannelDirs } from
 import { describeToolGate, resolveToolGate, warnUnknownPatterns } from './tool-gate.js';
 import { isToolVisible, resolveToolProfile } from './tool-profiles.js';
 import { SERVER_INSTRUCTIONS, SNS_PLATFORM_BY_TOOL, TOOLS } from './tools.js';
+import { measureProductionCall } from './production-metrics.js';
 import { ROUTES } from './handlers.js';
 import { manageWorkflow } from './production-workflow.js';
+import { savedPaths } from './project.js';
 import { isManagedImageCall } from './image-registry.js';
 import { isManagedVideoCall } from './video-registry.js';
 import { enabledPlatforms } from './sns-client.js';
 import { episodePathArg, isBillableTool, meteredPrice, priceOf, recordUsage } from './usage-ledger.js';
 import { readFileSync as readFinalRequest } from 'node:fs';
 import { reviewFinalSpeech } from './tts-final-quality.js';
+import { createPowerGuard } from './power-guard.js';
+
+const powerGuard = createPowerGuard({
+  onError: (err) => console.error('[social-flow] caffeinate guard unavailable:', err instanceof Error ? err.message : String(err)),
+});
 
 // The server version carried in the initialize response — the plugin release, same value as
 // package.json's version and every plugin manifest in skill-lint.js's MANIFESTS (it checks that they agree).
 // If the two drift, the version clients see stops matching the actual package, so bump this
 // line together with package.json (the contract test checks that the two agree).
 const server = new Server(
-  { name: 'social-flow', version: '0.136.12' },
+  { name: 'social-flow', version: '0.136.13' },
   { capabilities: { tools: {} }, instructions: SERVER_INSTRUCTIONS },
 );
 
@@ -48,8 +55,9 @@ server.setRequestHandler(ListToolsRequestSchema, async () => {
 });
 
 server.setRequestHandler(CallToolRequestSchema, async (request) => {
-  const { name, arguments: args } = request.params;
+  const { name, arguments: given } = request.params;
   try {
+    const args = savedPaths(given);
     const handler = ROUTES[name];
     // An unknown tool is a protocol error (-32602), not an execution failure (isError) —
     // the MCP two-layer error model: only failures of tools that exist become tool results
@@ -74,42 +82,47 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
     // at the one point every call passes through, so it does not depend on a skill remembering
     // to append a line after the fact (usage-ledger.ts explains where it lands and why).
     // A failed call is recorded too — a retry after a failure can still have been billed.
-    if (isBillableTool(name) && !isManagedVideoCall(name, args) && !isManagedImageCall(name, args) && !isManagedMusicCall(name, args)) {
-      const callArgs = (args ?? {}) as Record<string, unknown>;
-      const startedAt = Date.now();
-      let ok = false;
-      let result: Awaited<ReturnType<typeof handler>> | undefined;
-      try {
-        result = await handler(callArgs);
-        ok = !result?.isError;
-        return result;
-      } finally {
-        // ElevenLabs handlers attach the vendor-measured amount; it replaces the argument estimate.
-        const { key, quantity, note } = meteredPrice(priceOf(name, callArgs), result?.metered as Record<string, unknown> | undefined);
-        recordUsage(episodePathArg(callArgs), {
-          ts: new Date().toISOString(),
-          tool: name,
-          ok,
-          ms: Date.now() - startedAt,
-          key,
-          quantity,
-          ...(note ? { note } : {}),
-          detail: {
-            ...(typeof callArgs.requiredSeconds === 'number'
-              ? { requiredSeconds: callArgs.requiredSeconds }
-              : {}),
-            ...(typeof callArgs.model === 'string' ? { model: callArgs.model } : {}),
-            ...(typeof callArgs.resolution === 'string' ? { resolution: callArgs.resolution } : {}),
-            ...(typeof callArgs.durationSeconds === 'number'
-              ? { durationSeconds: callArgs.durationSeconds }
-              : {}),
-            ...(typeof callArgs.quality === 'string' ? { quality: callArgs.quality } : {}),
-            ...(typeof callArgs.filename === 'string' ? { filename: callArgs.filename } : {}),
-          },
-        });
+    const releasePower = powerGuard.acquire();
+    try {
+      if (isBillableTool(name) && !isManagedVideoCall(name, args) && !isManagedImageCall(name, args) && !isManagedMusicCall(name, args)) {
+        const callArgs = (args ?? {}) as Record<string, unknown>;
+        const startedAt = Date.now();
+        let ok = false;
+        let result: Awaited<ReturnType<typeof handler>> | undefined;
+        try {
+          result = await handler(callArgs);
+          ok = !result?.isError;
+          return result;
+        } finally {
+          // ElevenLabs handlers attach the vendor-measured amount; it replaces the argument estimate.
+          const { key, quantity, note } = meteredPrice(priceOf(name, callArgs), result?.metered as Record<string, unknown> | undefined);
+          recordUsage(episodePathArg(callArgs), {
+            ts: new Date().toISOString(),
+            tool: name,
+            ok,
+            ms: Date.now() - startedAt,
+            key,
+            quantity,
+            ...(note ? { note } : {}),
+            detail: {
+              ...(typeof callArgs.requiredSeconds === 'number'
+                ? { requiredSeconds: callArgs.requiredSeconds }
+                : {}),
+              ...(typeof callArgs.model === 'string' ? { model: callArgs.model } : {}),
+              ...(typeof callArgs.resolution === 'string' ? { resolution: callArgs.resolution } : {}),
+              ...(typeof callArgs.durationSeconds === 'number'
+                ? { durationSeconds: callArgs.durationSeconds }
+                : {}),
+              ...(typeof callArgs.quality === 'string' ? { quality: callArgs.quality } : {}),
+              ...(typeof callArgs.filename === 'string' ? { filename: callArgs.filename } : {}),
+            },
+          });
+        }
       }
+      return await measureProductionCall(name,args ?? {},()=>handler(args ?? {}));
+    } finally {
+      releasePower();
     }
-    return await handler(args ?? {});
   } catch (error) {
     if (error instanceof McpError) throw error;
     const message = error instanceof Error ? error.message : String(error);
@@ -126,11 +139,13 @@ server.onerror = (error) => {
 
 const gracefulShutdown = async () => {
   console.error('Shutting down social-flow MCP server...');
+  powerGuard.dispose();
   await server.close();
   process.exit(0);
 };
 process.once('SIGINT', gracefulShutdown);
 process.once('SIGTERM', gracefulShutdown);
+process.once('exit', () => powerGuard.dispose());
 
 async function main() {
   if (process.argv[2] === '--opening-review-summary') {
@@ -140,13 +155,14 @@ async function main() {
     return;
   }
   if (process.argv[2] === '--workflow') {
-    console.log(JSON.stringify(manageWorkflow(JSON.parse(readFinalRequest(process.argv[3], 'utf8'))), null, 2));
+    const request = savedPaths(JSON.parse(readFinalRequest(process.argv[3], 'utf8')));
+    console.log(JSON.stringify(manageWorkflow(request), null, request.compact ? 0 : 2));
     return;
   }
   if (process.argv[2] === '--review-final') {
     const gate = resolveToolGate('tts_review_final', { jsonPatterns: disabledToolPatterns(), jsonFile: disabledToolsFile });
     if (!gate.enabled) throw new Error(`Final speech review is disabled: ${gate.reason}`);
-    const result = await reviewFinalSpeech(JSON.parse(readFinalRequest(process.argv[3], 'utf8')));
+    const result = await reviewFinalSpeech(savedPaths(JSON.parse(readFinalRequest(process.argv[3], 'utf8'))));
     console.log(JSON.stringify(result, null, 2));
     process.exitCode = result.success === true ? 0 : 1;
     return;
@@ -156,6 +172,8 @@ async function main() {
   const transport = new StdioServerTransport(process.stdin, process.stdout, {
     maxBufferSize: 128 * 1024 * 1024,
   });
+  process.stdin.once('end', () => powerGuard.dispose());
+  process.stdin.once('close', () => powerGuard.dispose());
   await server.connect(transport);
   // stdout is reserved for the MCP protocol — logs go to stderr only
   console.error('social-flow MCP server started');
@@ -172,10 +190,10 @@ async function main() {
     `Credentials: serpapi key ${config.serpApiKey ? 'set' : 'MISSING (serp_* and sns_issue_scout tools will fail)'}, ` +
       `naver keys ${config.naverClientId && config.naverClientSecret ? 'set' : 'MISSING (naver_search will fail)'}, ` +
       `data.go.kr key ${config.dataGoKrApiKey ? 'set' : 'MISSING (datago_file_fetch/datago_api_call will fail — search/detail/download still work)'}, ` +
-      `gemini key ${config.geminiApiKey ? 'set' : 'MISSING (tts_generate/tts_multi_speaker/tts_gemini_38/music_* will fail)'}, ` +
+      `gemini key ${config.geminiApiKey ? 'set' : 'MISSING (Gemini speech, image and video tools will fail)'}, ` +
       `openai key ${config.openaiApiKey ? 'set' : 'MISSING (gpt_image_* image generation tools will fail — image_local_generate does not need it)'}, ` +
       `ark key ${config.arkApiKey ? 'set' : 'MISSING (seedance_* video generation tools will fail)'}, ` +
-      `suno key ${config.sunoApiKey ? 'set' : 'MISSING (suno_* will fail — music_*(Lyria) does not need it)'}, ` +
+      `suno key ${config.sunoApiKey ? 'set' : 'MISSING (suno_credits, suno_generate_lyrics and older Suno cues will fail)'}, ` +
       `elevenlabs key ${config.elevenLabsApiKey ? 'set' : 'MISSING (tts_elevenlabs_* and sfx_elevenlabs_generate will fail — tts_generate does not need it)'}, ` +
       `local image mflux ${process.env.MFLUX_ZIMAGE_BIN ? process.env.MFLUX_ZIMAGE_BIN : '~/.local/bin/mflux-generate-z-image-turbo (default — set MFLUX_ZIMAGE_BIN if elsewhere)'}, ` +
       `local stt mlx-qwen3-asr ${process.env.QWEN3_ASR_BIN ? process.env.QWEN3_ASR_BIN : '~/.local/bin/mlx-qwen3-asr (default — set QWEN3_ASR_BIN if elsewhere)'}, ` +
@@ -188,6 +206,8 @@ async function main() {
 }
 
 main().catch((error) => {
-  console.error('Failed to start social-flow MCP server:', error);
+  // A refused command-line request is an answer. The server never started.
+  if (process.argv[2]) console.error(error instanceof Error ? error.message : String(error));
+  else console.error('Failed to start social-flow MCP server:', error);
   process.exit(1);
 });

@@ -3,16 +3,16 @@
 `thumbnailFilePath` (the `thumbnails.set` API) only changes the **landscape surface**
 (hq720/maxresdefault — search results, link previews, embeds, ordinary suggestions).
 The **portrait frame (`oar*`)** used by the shorts feed, the channel shorts tab and
-shorts search results changes **only through frame selection** — in web Studio (`⋮` over the portrait
-image → "Select from video", measured 2026-08-19, publish §Shorts frame — the default) or
+shorts search results is set through **frame selection** — in web Studio (`⋮` over the portrait
+image → "Select from video", measured 2026-08-19, publish rule 9 — the default) or
 in the YouTube native app (this file's emulator route, the fallback when the picker is
-missing) — never via the API. Leave it unset and YouTube auto-picks a random mid-video
+missing). YouTube documents the API cover for Shorts since 2026-11-03, but this channel
+hasn't measured it, so keep this step. Leave it unset and YouTube auto-picks a random mid-video
 frame and shows it as the shorts first frame. A YouTube publish isn't finished until
 this step is done (publish SKILL §3).
 
 > Since 2026-07-27 YouTube has officially supported custom shorts thumbnail uploads
-> (desktop Studio), but it's rolling out to YPP channels first — for a non-YPP channel
-> this procedure is the only way.
+> (desktop Studio), but it's rolling out to YPP channels first.
 
 ## Prerequisite — a channel-dedicated AVD
 
@@ -115,7 +115,7 @@ them as a reference and pull them again per screen with `uiautomator dump`.
      didn't take (go back into the editor).
    - `oar1`/`oar2` and the web channel grid serve the old frame for days. On the web
      Studio route `oardefault.jpg` stays 404 (measured 2026-08-19), so the verdict there
-     is the shorts-tab tile itself (publish §Shorts frame); on this emulator route
+     is the shorts-tab tile itself (publish rule 9); on this emulator route
      oardefault 200 is the verdict. Don't redo the work; wait for the cache to catch up.
    - After the frame is set, `maxresdefault` turns into a letterboxed version of the
      chosen frame — if the content is the cover that's normal, so don't "fix" it with

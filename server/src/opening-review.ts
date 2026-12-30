@@ -1,3 +1,4 @@
+import { parseInput } from './tool-define.js';
 import { execFileSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
@@ -7,7 +8,6 @@ import lockfile from 'proper-lockfile';
 import { z } from 'zod';
 import { evaluateWindowScript } from './scenes-vm.js';
 import { validateSpeechAlignment, validateSpeechAudio } from './tts-audio.js';
-import type { Alignment } from './sentence-spacing.js';
 
 const load = nodeModule.createRequire(import.meta.url);
 export type HookPractice = { id: string; en: string; ko: string; synopsis: string; storyboard: string };
@@ -247,7 +247,7 @@ function alignedLine(line: Obj, directory: string) {
     const bytes = readFileSync(wav);
     if (createHash('sha256').update(bytes).digest('hex') !== audio.sha256) return;
     const duration = validateSpeechAudio(bytes,'wav'), document = JSON.parse(readFileSync(sidecar,'utf8'));
-    const alignment = document.alignment as Alignment | undefined;
+    const alignment = document.alignment as { characters: string[]; character_start_times_seconds: number[]; character_end_times_seconds: number[] } | undefined;
     if (!alignment || alignment.characters.join('') !== line.tts) return;
     validateSpeechAlignment(alignment,duration);
     return {duration,alignment};
@@ -1013,7 +1013,7 @@ function perform(args: Input, ledger: Ledger, selected?: Selection) {
 
 /** Inline calls use the one host's latest receipt; the on-disk ledger serializes board calls across processes. */
 export async function runOpeningReview(input: unknown): Promise<Record<string, unknown>> {
-  const args = openingReviewSchema.parse(input);
+  const args = parseInput(openingReviewSchema, input);
   if ((args.stage === 'storyboard') !== Boolean(args.path) || (args.path && args.synopses))
     fail('source','Use path for a storyboard and inline synopses or a receipt for a synopsis.');
   if (args.path && !args.expectedSha256) fail('stale','Supply the current board SHA from storyboard_read.');

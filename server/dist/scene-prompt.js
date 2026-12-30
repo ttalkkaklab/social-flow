@@ -35,6 +35,15 @@ function hasShotBoundary(stage, numbered) {
         return cutSentences.has(cue);
     });
 }
+// Only stage directions after the last cut can direct this speaker. The
+// caller passes the interval since the preceding spoken quote.
+export function checkInlineDelivery(before, cue, turn) {
+    const stage = stageText(before);
+    const at = stage.lastIndexOf(cue);
+    const after = stage.slice(at + cue.length);
+    if (at < 0 || hasShotBoundary(after, true) || /^\[Shot \d+\]/mu.test(after))
+        throw new Error('scene_dialogue_direction: restore the delivery in the same shot before turn ' + turn);
+}
 /** A saved prompt owns its wording. Surface a storyboard cue the author should check after an override. */
 export function sceneTransitionWarnings(cuts, authoredPrompt, lines) {
     if (authoredPrompt === undefined)
@@ -378,6 +387,13 @@ export function assertSceneDialogue(template, expected, cast, composed, nativeDi
     };
     const approvedDirections = new Set(original.filter(span => !span.quoted)
         .flatMap(span => splitSentences(span.text)).map(unlabel));
+    // FastH3 embeds the direction in a subject binding. An author can also
+    // put those exact words on a separate line before the same turn.
+    for (const { inlineCue } of expected) {
+        if (inlineCue)
+            for (const sentence of splitSentences(inlineCue))
+                approvedDirections.add(sentence.trim());
+    }
     // A draft written before shots were numbered keeps the sentence the planner then wrote between them.
     if (numbered)
         approvedDirections.add('Then cut directly');
@@ -443,6 +459,8 @@ export function assertSceneDialogue(template, expected, cast, composed, nativeDi
         // turn, so a direction for a previous speaker cannot satisfy this line.
         if (line.actingCue)
             checkDeliveryCue(betweenTurns, line.actingCue, index, line.speaker);
+        if (line.inlineCue)
+            checkInlineDelivery(betweenTurns, line.inlineCue, index);
         const previous = expected[index - 2];
         if (!modelPacedTurns && previous?.speaker && line.speaker && previous.speaker !== line.speaker &&
             !hasShotBoundary(betweenTurns, numbered && orderedShotLabels))

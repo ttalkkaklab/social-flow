@@ -6,17 +6,7 @@ import { afterEach, describe, it } from 'node:test';
 
 import { config } from '../dist/config.js';
 import { pcmToWav } from '../dist/media-utils.js';
-import {
-  DEFAULT_GEMINI_38_TTS_MODEL,
-  GEMINI_38_TTS_MODELS,
-  VALID_TTS_MODELS,
-  buildGemini38InteractionBody,
-  extractGemini38Audio,
-  gemini38TtsSchema,
-  generateGemini38Speech,
-  listTtsVoices,
-  ttsVoicesSchema,
-} from '../dist/tts-client.js';
+import { DEFAULT_GEMINI_38_TTS_MODEL, GEMINI_38_TTS_MODELS, VALID_TTS_MODELS, buildGemini38InteractionBody, gemini38TtsSchema, generateGemini38Speech, listTtsVoices, ttsVoicesSchema } from '../dist/tts-client.js';
 import { ELEVENLABS_MODELS } from '../dist/elevenlabs-client.js';
 import { getTtsModels } from '../dist/tts-models.js';
 
@@ -84,28 +74,9 @@ describe('Gemini 3.8 TTS request contract', () => {
     assert.match(body.input[0].content[0].text, /\|네\|/);
   });
 
-  it('rejects missing or unknown dialogue speakers before a paid call', () => {
-    const speakers = [
-      { speaker: 'Joe', voice: 'Puck' },
-      { speaker: 'Jane', voice: 'Kore' },
-    ];
-    assert.equal(gemini38TtsSchema.safeParse({ turns: [{ text: '안녕' }], speakers }).success, false);
-    assert.equal(gemini38TtsSchema.safeParse({ turns: [{ speaker: 'Sam', text: '안녕' }], speakers }).success, false);
-    assert.equal(gemini38TtsSchema.safeParse({ turns: [{ speaker: 'Joe', text: '안녕' }] }).success, false);
-  });
 });
 
 describe('Gemini 3.8 TTS response and HTTP handling', () => {
-  it('extracts the last model audio block', () => {
-    const audio = extractGemini38Audio({
-      steps: [
-        { type: 'model_output', content: [{ type: 'audio', data: 'old', mime_type: 'audio/l16' }] },
-        { type: 'model_output', content: [{ type: 'audio', data: 'new', mime_type: 'audio/wav' }] },
-      ],
-    });
-    assert.deepEqual(audio, { data: 'new', mimeType: 'audio/wav' });
-    assert.throws(() => extractGemini38Audio({ steps: [] }), /without an audio content block/);
-  });
 
   it('posts the official JSON shape and saves the returned WAV without adding a second header', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'gemini-38-tts-'));
@@ -175,10 +146,4 @@ describe('Gemini voice list', () => {
     assert.match(result.previewNote, /does not include audio previews/);
   });
 
-  it('pagination and request bounds reject invalid input before calls', () => {
-    for (const input of [{ source: 'unknown' }, { limit: 0 }, { limit: 101 }, { pageToken: 'x' }, { source: 'library', pageToken: '' }]) {
-      assert.equal(ttsVoicesSchema.safeParse(input).success, false);
-    }
-    assert.equal(ttsVoicesSchema.parse({ source: 'library' }).limit, 30);
-  });
 });

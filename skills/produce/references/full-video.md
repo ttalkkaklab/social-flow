@@ -302,8 +302,8 @@ plan reaches the model; never replace it with a global "static or subtle drift" 
 1. Run `check-scenes.js storyboard/`, then
    `node ${CLAUDE_PLUGIN_ROOT}/skills/produce/references/check-production.js storyboard/ --selection`.
    Check actual authorization before new paid calls. An estimate above the authorized cap blocks that spend, not independent local planning.
-2. Generate and inspect source images at high quality. With `imageProvider:'host'` (Codex,
-   Grok — the storyboard's detection), use the CLI's own `image_gen` / `image_edit` on its
+2. Generate and inspect source images at high quality. With `imageProvider:'host'` (the
+   saved image selection), use the CLI's own `image_gen` / `image_edit` on its
    allowance. If unavailable, ask before any separately billed image API.
    Pass the shot's staged composition PNG first. Keep the finished pictures under storyboard/images/. Inspect silhouette,
    topology, scale, materials and continuity before spending on motion.

@@ -19,8 +19,8 @@ function readGlossary() {
       {term:'Leitmotif', use:'A returning musical idea associated with a named character, threat or event.'},
       {term:'Ostinato', use:'A repeating musical figure. Direct its development and the beat where it stops.'},
       {term:'Stinger', use:'A brief accent. Place it at the reveal or reaction in the accepted take.'},
-      {term:'Diegetic', use:'A sound with a source in the story world. A specific new radio song can use ACE in post.'},
-      {term:'Non-diegetic', use:'A sound outside the story world. Score uses ACE. Episode narration stays in the native video soundtrack.'},
+      {term:'Diegetic', use:'A sound with a source in the story world. A specific new radio song can use Lyria in post.'},
+      {term:'Non-diegetic', use:'A sound outside the story world. Score uses Google Lyria. Episode narration stays in the native video soundtrack.'},
     ],
   };
 }

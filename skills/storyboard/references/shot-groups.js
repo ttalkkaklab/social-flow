@@ -37,6 +37,8 @@ function units(board, no, record) {
 function creativeShot(source) {
   const card = structuredClone(source);
   delete card.productionPlan;
+  // Says how a draft is read, not what the pair films.
+  if (card.shot) delete card.shot.visibleText;
   if (card.edit) {
     delete card.edit.in;
     delete card.edit.out;

@@ -67,7 +67,8 @@ async function capture({ chrome, url, output, width, height, alpha = false }) {
     clearTimeout(timeout);
     child.kill('SIGKILL');
     await closed;
-    fs.rmSync(profile, { recursive: true, force: true });
+    // Chrome's helpers can still write the profile for a moment. A temp folder left behind must not discard the picture.
+    try { fs.rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); } catch { /* harmless */ }
   }
 }
 

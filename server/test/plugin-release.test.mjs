@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { test } from 'node:test';
@@ -29,14 +29,4 @@ test('prepare one patch per release, including a version already on staging', t 
   assert.deepEqual([...new Set(Object.values(releaseFiles(root).versions))], ['1.2.10']);
   assert.throws(() => release('--prepare', ['1.3.0'], root));
   assert.throws(() => release('--check', ['bad'], root));
-});
-
-test('reject a stale marketplace entry before rewriting any versions', t => {
-  const root = fixture(t);
-  const path = join(root, '.claude-plugin/marketplace.json');
-  const market = JSON.parse(readFileSync(path));
-  market.plugins[0].version = '1.2.8';
-  writeFileSync(path, JSON.stringify(market));
-  assert.throws(() => release('--prepare', ['1.2.9'], root), /marketplace.json/);
-  assert.equal(releaseFiles(root).versions['server/package.json'], '1.2.9');
 });

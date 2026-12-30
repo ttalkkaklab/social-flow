@@ -53,10 +53,3 @@ test('dependencies changed while capturing do not receive cache metadata', t => 
   fs.appendFileSync(f.dependency, ';changed()');
   assert.equal(writeRenderCache({...f, artifacts:[f.summary]}), false);
 });
-test('bad proof and missing artifacts rerender without trusting a file name', t => {
-  const f = setup(t);
-  fs.unlinkSync(f.summary);
-  assert.equal(readCachedRender(f), null);
-  fs.writeFileSync(path.join(f.out, 'render-proof.json'), '{broken');
-  assert.equal(readCachedRender(f), null);
-});

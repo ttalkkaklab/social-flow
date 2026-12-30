@@ -6,7 +6,7 @@
 
 - [Paired H3 camera setups (2026-12-13)](#paired-h3-camera-setups-2026-12-13)
 - [Continuous shots and ordered references (owner directive, 2026-12-13)](#continuous-shots-and-ordered-references-owner-directive-2026-12-13)
-- [Shot character references (user directive, 2026-12-12)](#shot-character-references-user-directive-2026-12-12)
+- [Shot character references (user directive, 2026-12-23)](#shot-character-references-user-directive-2026-12-23)
 - [Shot video: one shot, one camera, one call (user directive, 2026-12-11)](#shot-video-one-shot-one-camera-one-call-user-directive-2026-12-11)
 - [Action exchanges (user directive, 2026-12-10)](#action-exchanges-user-directive-2026-12-10)
 - [Blender animatic after shot direction (owner directive, 2026-12-09; stills for held cameras 2026-12-09)](#blender-animatic-after-shot-direction-owner-directive-2026-12-09-stills-for-held-cameras-2026-12-09)
@@ -26,6 +26,7 @@
 - [Scenes by story, parts by model call (user directive, 2026-12-03)](#scenes-by-story-parts-by-model-call-user-directive-2026-12-03)
 - [Gateway H3 shot pictures (owner directive, 2026-12-04)](#gateway-h3-shot-pictures-owner-directive-2026-12-04)
 - [What a scene take must keep (user directive, 2026-12-03)](#what-a-scene-take-must-keep-user-directive-2026-12-03)
+- [Total duration paces action, no per-action timestamps (owner directive, 2026-12-17)](#total-duration-paces-action-no-per-action-timestamps-owner-directive-2026-12-17)
 
 ## Paired H3 camera setups (2026-12-13)
 
@@ -44,12 +45,13 @@ and word. A reply, sentence, action phase or continuous reframe alone never forc
 Earlier sentence, speaker, camera-row and per-phase card rules below describe older formats.
 Keep existing boards and takes on their saved version.
 
-## Shot character references (user directive, 2026-12-12)
+## Shot character references (user directive, 2026-12-23)
 
-Keep the storyboard face thumbnails and still-image workflow. For video calls send each selected
-principal's original face first, even on a rear view or an insert that names its owner.
-Keep any face outside the authored crop out of the shot. Add the face, front and back sheet for
-ordinary shots and turns, or the original back for a fixed rear view when capacity permits.
+Keep the storyboard face thumbnails and still-image workflow. For video calls on every model send
+each selected principal as one sheet: face close-up, front, side and back in a single picture. Use the
+same sheet for close-ups, rear views, turns and inserts, and keep any face outside the authored crop
+out of the shot. A sheet without a side panel holds the other three views. Send the face alone only
+when a body panel is missing.
 Reserve slots for speakers and then visible leads. Keep the start picture and report omissions.
 Respect selected originals, first-frame-only contracts and Seedance approval for each exact portrait.
 See [video routing](../../skills/_shared/video-routing.md#shot-character-references).
@@ -61,8 +63,7 @@ a model call: the thirteen story scenes of `ep03-sixth-red-dot` showed as thirty
 nine icons on a scene band described a call or a shot. A board raised with
 `story_scene {shotVideoVersion: 1, scenes: []}` carries `STORY.shotVideoVersion` and works as a set
 does. A scene is one place, one stretch of time and one event. A shot is one uninterrupted camera run
-with its own camera work, pictures, prompt and model call. Other boards keep the scene contract below,
-and a new board starts on it until a pilot has been rendered.
+with its own camera work, pictures, prompt and model call. Other boards keep the scene contract below.
 
 The scene keeps what its shots share: place, time, event, the speakers and their reference pictures,
 the render mode, the exit transition, music and audience sound, the picture beats, the axis,
@@ -97,7 +98,7 @@ One call renders one shot: `video_plan {sceneNo, part: <shot id>}`, refused with
 (`shot_camera_required`, `shot_action_required`). Its stated action is the one statement of what
 happens in it: a cue sentence an earlier whole-scene call left on its performance events is not sent,
 and the camera review does not read it (2026-12-12). The call receives
-the scene's shared rules, that shot's direction, the voice of the one person who speaks in it and
+the scene's shared rules (gateway H3 leaves out two of them, below), that shot's direction, the voice of the one person who speaks in it and
 pictures of the cast it shows (`visual.character`), its speaker first, within the model's limit. A
 bystander's picture rides only where the scene declares one for them, and extras are never
 referenced, since the start image carries them. The start image records whose head stands inside
@@ -106,7 +107,12 @@ enters during the shot is among them though the picture leaves them out, and the
 people and a speaker seen speaking. A frame that shows nobody's head is sent neither the scene's axis nor its continuity, and
 gateway H3 is told to keep that framing with no face in it. On a bench hand insert the face picture
 of the hand's owner, and then the scene's sentences about where its people stand, each brought the
-whole table of people into the take (2026-12-12). The scene's cut plan and the cut cue into the shot
+whole table of people into the take (2026-12-12). Since 2026-12-25 a gateway H3 call for one unpaired shot is never
+sent them, faces or not: those sentences name everyone in the scene, and a take drew a person and clothes its shot
+did not have. The shot's own `space.line`, `space.continuity` and `videoDesign.continuity` still go, the clothes follow
+the first sent picture that shows the person, and the plan lists the withheld sentences as `scene_rules_withheld` so the
+author can state what the shot needs in `shot_prompt`. A saved prompt goes out as written. Paired setups, whole scenes
+and other engines still receive the scene's sentences. The scene's cut plan and the cut cue into the shot
 are not sent, since the cut between shots is the editor's. From the card's own `videoDirection` the
 call reads its prompt, the sentence it opens on (`emotion`; without one the call opens on what the
 shot shows) and a sound of that shot alone; any other key typed there by hand is not sent. Where the
@@ -177,7 +183,7 @@ and refuses to write it. These checks read the board and the request. The first 
 shot-video board were rendered on a bench copy on 2026-12-12: in each the shot's action filled the
 5.17 seconds and its line was spoken once; two takes measure nothing. On boards without the marker the signed direction, review
 revisions, write findings and replayed plan ids were compared with the previous build and did not
-differ. See [loop 051](../../docs/loops/051-shot-video/loop.md).
+differ. See [loop 051](https://github.com/ttalkkaklab/social-flow/blob/7b274f7a8ab181293ea4ac8e270985a04a6fed5b/docs/loops/051-shot-video/loop.md).
 
 ## Action exchanges (user directive, 2026-12-10)
 
@@ -211,11 +217,11 @@ phase in that shot or name its picture there (`action_picture_unrecorded`, `acti
 whole. `storyboard_read.actionCoverage` and the plan's `actionReferenceCoverage.exchanges` list
 the shot and picture of every phase. These checks read the inputs; whether a model follows the
 pictures is not measured. See [fight staging](../../skills/storyboard/references/action-direction.md#stage-a-fictional-fight)
-and [loop 050](../../docs/loops/050-action-exchanges/loop.md).
+and [loop 050](https://github.com/ttalkkaklab/social-flow/blob/7b274f7a8ab181293ea4ac8e270985a04a6fed5b/docs/loops/050-action-exchanges/loop.md).
 
 ## Blender animatic after shot direction (owner directive, 2026-12-09; stills for held cameras 2026-12-09)
 
-As soon as a storyboard scene has its directed shots, render its Blender animatic. Frame each shot from its size, angle, subject and camera side. Stage holds and camera moves from their opening through each cue and waypoint to the landing. Stage moving and held shots as opening, middle and closing stills. Render preview movies only when the user explicitly requests local playback. Never send a preview movie to a video model. Each scene or part has one contact sheet with a row per shot in cut order. Read the cuts on it, check the sampled moves and correct the staging before generating shot images. A reworded card with the same set, camera and blocking keeps its rendered frames. Return the current contact sheets with the storyboard. The review page shows each scene's previz beside its video at the same size. Follow [compose-blender](../../skills/compose-blender/SKILL.md).
+As soon as a storyboard scene has its directed shots, render its Blender staging contact sheet (`clips:"none"`). Frame each shot from its size, angle, subject and camera side. Stage holds and camera moves from their opening through each cue and waypoint to the landing. Stage moving and held shots as opening, middle and closing stills. Blender previz movies (`clips:"all"` or `"moves"`, and any subtitled copy) are optional and run only when the owner explicitly requests them (2026-12-27); when requested on a shot-video v2 board, render shots concurrently per shot in separate sessions without replacing verified staging stills, then optionally assemble a joined/subtitled reel reusing cached clips. Never send a preview movie to a video model. Each scene or part has one contact sheet with a row per shot in cut order. Read the cuts on it, check the sampled moves and correct the staging before generating shot images. A reworded card with the same set, camera and blocking keeps its rendered frames. Return the current contact sheets with the storyboard. The review page shows each scene's previz beside its video at the same size. Follow [compose-blender](../../skills/compose-blender/SKILL.md).
 
 ## Scene-owned camera movement (owner directive, 2026-12-08; four camera states and cropped micro guides 2026-12-10)
 
@@ -227,7 +233,7 @@ On legacy boards, open a shot at each new speaker and spoken sentence, and whene
 
 ## Scene camera review before prompts (owner directive, 2026-12-07)
 
-Direct the whole scene first. Write the camera’s opening position, trigger, route and landing or the reason an audience stays in a held frame. Then select the shot openings and intermediate compositions. Before drafting a scene or shot prompt, have a fresh reader challenge that scene’s camera, correct open findings and record the review of the current revision with `scene_camera_review`. A review covers every part of its scene, and on a shot-video board it reads each shot against its own camera work (2026-12-11). Read-only inspection of an older board and playback of existing takes stay available. See the [pre-prompt check](../../skills/review-camera/SKILL.md#before-authoring-prompts).
+Direct the whole scene first. Write the camera’s opening position, trigger, route and landing or the reason an audience stays in a held frame. Then select the shot openings and intermediate compositions. Before drafting a scene or shot prompt, have a fresh reader challenge that scene’s camera, correct open findings and record the review of the current revision with `scene_camera_review`. A review covers every part of its scene, and on a shot-video board it reads each shot against its own camera work (2026-12-11). There a later edit reopens the edited shot, its joins and the shots whose camera was judged beside it. The rest of the scene stays approved (2026-12-30). Read-only inspection of an older board and playback of existing takes stay available. See the [pre-prompt check](../../skills/review-camera/SKILL.md#before-authoring-prompts).
 
 ## Storyboard timing
 
@@ -256,12 +262,16 @@ inspect the sequence rather than imposing shot-size quotas. Preserve the axis, e
 story order, acting and line IDs.
 Follow `skills/storyboard/references/dialogue-coverage.md`.
 
-Silent and inner-thought shots use image2video rather than MSR. Mark thoughts as
-`voiceover` attributed to the thinking character, generate pinned-voice TTS, measure
-and compose it with the shot's action, lead-in and tail-out, then plan the full video
-coverage. Keep mouths closed and use the composed TTS as assembly audio. Split mixed
-physical/inner speech before generation. Missing TTS setup is reported, never replaced
-with native MSR thoughts. Existing usable clips do not require regeneration.
+Give each spoken line a short English `acting.direction` in `shot_dialogue`. Translate
+the scenario note or choose the delivery from the speaker’s intent. This includes
+off-screen voices, narration and thoughts. Missing delivery blocks the write, handoff,
+video prompt and new generation plan (`shot_acting_required`). Preserve each cue with
+its turn in the final request, even for a repeated speaker or a shortened prompt.
+
+Silent shots use image2video rather than MSR. Mark a thought as `voiceover` attributed
+to the thinking character, keep mouths closed and put its exact words and private delivery
+in the native-soundtrack request. Split mixed physical/inner speech when the selected
+operation cannot voice both. Existing usable clips do not require regeneration.
 
 ## One storyboard template (user directive, 2026-10-31)
 
@@ -275,10 +285,10 @@ episode. `storyboard-html.js` copies it with its helpers, keeping only `<title>`
 Once the scenario is settled, the storyboard's first step writes only the story, one layer at a
 time: `story_sequence` → `story_scene` → `story_shot` (one sentence per shot). No image, speech,
 prompt, camera or dialogue work happens in it. The second step sets each shot's characters with
-`shot_characters` (at most two, or none), then each character's lines with `shot_dialogue`. The
+`shot_characters` (or none), then each character's lines with `shot_dialogue`. The
 scene owns the production route (`storyboard_scene.scenes[].render`), shown on its heading. The
 third step sets the shot attributes the review shows with `shot_icons`: size,
-angle, camera move, focus, depth and frame plan. Use `next` for separately assembled cards. Inside a generated take the incoming shot’s `transitionCue` directs the video model. The scene’s `exitTransition` directs the editor once after the last part. The generation icon names the primary input (T2V, I2V, A2V or V2V). A saved LTX request can also show MSR conditioning in its details. Each tool refuses a layer
+angle, camera move and frame plan. Omit depth by default on live-action shots. Specify it only when the viewer must discover a cue through selective focus, read several planes together or follow a focus change. Use `next` for separately assembled cards. Inside a generated take the incoming shot’s `transitionCue` directs the video model. The scene’s `exitTransition` directs the editor once after the last part. The generation icon names the primary input (T2V, I2V, A2V or V2V). A saved LTX request can also show MSR conditioning in its details. Each tool refuses a layer
 whose parent is missing (`story_order`); `shot_characters` waits for a story with no gaps and
 `shot_icons` for every shot's characters. Inside an episode a new board starts with
 `story_sequence` — `storyboard_apply` does not create one — and carries
@@ -290,7 +300,7 @@ on screen (`cast_voice_only`). Older boards keep their contract.
 `production_workflow` completes a story-v2 `text_storyboard` only with every shot story and
 every shot's characters written (`story_outline_required`).
 
-After the Blender animatic, make each picture shot’s start image with `shot_image`. Its staged frame supplies composition. Character panels, location and prop sheets supply appearance. The shot’s size, angle, depth, techniques, episode style and English description inform the prompt. It runs
+After the Blender staging sheets and real background panels are ready, make each picture shot’s start image with `shot_image`. Its staged frame supplies composition (Image 1) and the real place panel supplies background appearance (Image 2). Character panels, location and prop sheets supply appearance. The shot’s size, angle, depth, techniques, episode style and English description inform the prompt. It runs
 `image_plan` → `image_execute` with the saved model. An end image follows only for a
 `first_last` shot (`frame:"end"`, edited from the start image). A model that takes one
 picture refuses (`image_references_unsupported`); the user chooses the replacement. The storyboard stores shot action, closing state and diegetic sound as attributes before or after shot images. A video request runs `video_plan` on the current scene and its ordered shots, or on one shot of a shot-video board.
@@ -303,6 +313,8 @@ approval the user did not give.
 
 ## Location composition from a set (user directive, 2026-12-03)
 
+2026-12-22 update. Design each physical place as a [complete filming set](../../skills/storyboard/references/whole-location-sets.md) from the first shot. Keep one editable Blender master across the property. A restaurant includes its surroundings, street access, parking, entrance, dining and service areas, kitchen and toilets. Resolve the site once across episodes and move the camera within it. Give the authoring model freedom to design the architecture, working fixtures and sight lines. Since 2026-12-24 build sets and props at the highest quality, with real colours, materials, lights and small fittings, and compare the `location_manage look` renders with photographs. Composition guides and the preview film stay grey. The photographic references still decide the look of generated pictures. Inspect the full site, including future angles, and repair weak areas before shooting.
+
 Shot images kept moving the camera and the people: no channel had built a set (0 of 319 boards),
 so each picture recomposed the room from one sheet panel and the prompt, and the front and back
 panels were drawn as two different rooms. Build shared sets in Blender before the storyboard animatic. Bind camera and blocking per shot. The staged endpoints guide image composition and the sheets supply appearance. The standalone three.js guide remains available for location planning. `location_manage match`
@@ -313,11 +325,11 @@ measured from the set camera (side, head position, body turn, depth order). In t
 the words and the place picture over the grey guide: the words put the people on their sides of the frame, while the
 guide's camera distance and foreground framing were often not kept, so inspect the overlay for the camera too. After a picture is recorded its composition
 check (edge recall beyond chance against the guide) and an overlay with each guide figure outlined in its colour go
-into `visual.locationFrame.check`. `location_set_recommended`, `location_panel_missing`, `location_panel_misaligned`,
-`guide_cast_outside` and `composition_off_guide` report; none refuses. The score reads layout, not likeness or people,
+into `visual.locationFrame.check`. `location_set_recommended`, `location_panel_misaligned`,
+`guide_cast_outside` and `composition_off_guide` report; none refuses. Since 2026-12-27 `shot_image` requires both the current Blender composition PNG (Image 1) and the real place panel (Image 2) for every filmed zone on a `wholeSetVersion: 1` board when the model takes more than one reference — refusing missing panels, grey survey or staging-guide copies (`location_panel_missing`), and refusing if reference capacity would drop the required place panel (`location_panel_omitted`); older boards and one-picture models get a warning. The score reads layout, not likeness or people,
 so check the people on the overlay. See
 [location assets](../../skills/storyboard/references/location-assets.md) and the pilot in
-[loop 044](../../docs/loops/044-location-composition/loop.md).
+[loop 044](https://github.com/ttalkkaklab/social-flow/blob/7b274f7a8ab181293ea4ac8e270985a04a6fed5b/docs/loops/044-location-composition/loop.md).
 
 ## Camera moves reach the video (user directive, 2026-11-21)
 
@@ -329,9 +341,9 @@ cafe doorway shifts left in the footage. On the GenAI image and MSR lanes, which
 2,000 characters, 97 of 185 board prompts ran past it (the
 audio-to-video lane takes 5,000, and its prompts were rewritten by hand all the same). So
 `video_plan` compiles the board prompt to the adapter's limit, leaving out design notes, the
-beats' acting fields and then expressions before the camera, action or lines; beats say an
-action once and drop voice direction a model does not voice. A hand-written prompt saved on the board that drops or
-locks the board's move is named (`camera_move_missing`, `camera_move_contradicted`); `shot_icons`
+extra vocal details and then expressions. Preserve camera, action, words and each
+spoken turn's delivery. An action or landing that contradicts
+the board's move is named (`camera_move_contradicted`); `shot_icons`
 names video shots left with no move (`camera_move_unset`) and a call that holds every video shot
 it sets; board writes count unchosen moves. Each of these reports; none refuses, and no share of
 moving shots is asked for. These observations cover two clips. See

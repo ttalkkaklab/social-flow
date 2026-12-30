@@ -56,28 +56,29 @@ function visualDirection(card) {
 }
 function renewedFraming(card, old) {
     const p = card.shot;
-    return !!(p?.why && clean(p.why) !== clean(old?.shot?.why) && p.size && p.angle && p.depth && p.cameraWork &&
+    return !!(p?.why && clean(p.why) !== clean(old?.shot?.why) && p.size && p.angle && p.cameraWork &&
         usable(clean(p.why)) && !/^(ok|okay|same|keep|유지|그대로)$/i.test(clean(p.why)));
 }
+const sceneFields = ['directionDefaults', 'videoDirection.camera', 'videoDirection.action', 'videoDirection.sound', 'videoDirection.prompt', 'videoDirection.openingPositions'];
 function sceneDirection(s) {
     const v = s?.videoDirection;
     const defaults = Object.entries(s?.directionDefaults ?? {}).filter(([, value]) => Array.isArray(value) ? value.length : !!value);
     return [defaults.length ? defaults : undefined, v?.camera, v?.action, v?.sound, v?.prompt, v?.openingPositions?.length ? v.openingPositions : undefined];
 }
 // Compare against the previous file, never against an earlier row of this request.
-export function saveIntents(before, after) {
+export function saveIntents(before, after, adoptingShot) {
     if (!managed(after))
         return [];
     const errors = [];
     const changes = new Map();
     const priorCards = new Map(before.SCENES?.map(card => [card.id, card]));
-    const reject = (where) => errors.push({ level: 'bad', code: 'viewer_intent_required', where, what: intentMessage });
+    const reject = (where, early = '') => errors.push({ level: 'bad', code: 'viewer_intent_required', where, what: intentMessage + early });
     for (const scene of after.STRUCTURE?.scenes ?? []) {
         const oldScene = before.STRUCTURE?.scenes.find(s => s.no === scene.no);
         const sceneChange = !isDeepStrictEqual(sceneDirection(scene), sceneDirection(oldScene)) && sceneDirection(scene).some(Boolean);
         const cards = (after.SCENES ?? []).filter(c => c.scene === scene.no && generated(scene, c));
         if (sceneChange && !cards.length && (!scene.render || scene.render.mode === 'generated_video'))
-            reject('scene ' + scene.no);
+            reject('scene ' + scene.no, ' Until then leave out ' + sceneDirection(scene).flatMap((value, i) => value ? [sceneFields[i]] : []).join(', ') + '.');
         for (const card of cards) {
             const old = priorCards.get(card.id);
             const key = intentKey(card, scene);
@@ -93,6 +94,9 @@ export function saveIntents(before, after) {
             if ((!prior && (directed || prompt)) || (!key && (card.shot?.feel !== old?.shot?.feel || card.shot?.info !== old?.shot?.info)))
                 reject(String(card.id));
             if (!card.shot)
+                continue;
+            // An image receipt must not migrate legacy intent stamps on unrelated shots.
+            if (adoptingShot && card.id !== adoptingShot && !directed && !prompt && isDeepStrictEqual(card.shot, old?.shot))
                 continue;
             const plan = { ...card.shot };
             changes.set(card, plan);
@@ -129,9 +133,6 @@ export function scaleBand(size) {
     if (rank <= 4)
         return 'medium';
     return 'close';
-}
-export function isStaticCameraTechnique(technique) {
-    return isStaticCamera(technique);
 }
 export function holdReasonOf(scene, card) {
     const shotReason = trimText(card.shot?.cameraWork?.reason);

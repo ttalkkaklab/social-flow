@@ -1,3 +1,4 @@
+import { parseInput } from './tool-define.js';
 import { actionResidual, actionTurns, verifyActionBoard, verifyActionReceipts } from './action-spec.js';
 import { assetCoverage } from './asset-coverage.js';
 import { createHash } from 'node:crypto';
@@ -5,17 +6,18 @@ import { createRequire } from 'node:module';
 import { basename, isAbsolute, join } from 'node:path';
 import { z } from 'zod';
 import { episodeCast, flowInputs, localSources } from './flow-inputs.js';
-import { evaluateSceneCameraReadiness } from './scene-camera-review.js';
+import { cameraReadinessSnapshot, cameraStatusSummary, undeclared } from './scene-camera-review.js';
 import { bindScenePrompt, boardCameraDirections, readBoard } from './storyboard.js';
-import { actionDraftIssue, checkContinuousPrompt, checkOrderedStates, checkShotRun, guideHeading, orderedStates, shotComposition, staleShotPrompt } from './shot-composition.js';
+import { actionDraftIssue, boardWords, checkContinuousPrompt, checkOrderedStates, checkShotRun, guideHeading, orderedStates, requiredFrameIssue, shotComposition, staleShotPrompt } from './shot-composition.js';
 import { nativeVoiceLabel, quotedSegments } from './prompt-language.js';
 import { promptSpans, withoutShotClocks } from './scene-prompt.js';
 import { readyIntent } from './viewer-intent.js';
-import { checkBearing, attributeWords, withOpeningSoundCues, shotVisualDirection, shotVisualParts, resolvedDirection, sceneShotNotes, sceneTurnDirection } from './video-prompt.js';
+import { actingFindings, actingRequired, checkBearing, withOpeningSoundCues, shotVisualDirection, sceneTurnDirection } from './video-prompt.js';
 import { pictureInputs } from './video-registry.js';
 const load = createRequire(import.meta.url);
 const inspect = z.object({
     action: z.literal('inspect'), episode: z.string().min(1).refine(isAbsolute),
+    detail: z.enum(['summary', 'full']).optional(),
     sceneNo: z.number().int().positive().optional(), part: z.string().trim().min(1).optional(),
 }).strict().refine(input => !input.part || input.sceneNo !== undefined, 'part requires sceneNo');
 const code = (error, fallback) => /^([a-z][a-z_]+)(?:[: ]|$)/.exec(error.message)?.[1] ?? fallback;
@@ -48,7 +50,12 @@ function timing(card, scene, language, handle, shotBoard, blockers) {
     if (clock.timing.fps <= 0 || !Number.isFinite(minimum) || minimum < 0)
         throw new Error('shot_time_invalid');
     const edit = card.edit;
-    if (edit?.in || edit?.out !== undefined)
+    // Older boards explicitly write both boundaries of an untrimmed shot.
+    // Preserve them in the signed board. Never infer a full run from an edit alone.
+    const whole = shotBoard && !unknown && !empty && edit?.continuousTake === undefined &&
+        (edit?.in === undefined || edit.in === 0) && edit?.out !== undefined && Number.isFinite(edit.out) &&
+        edit.out > 0 && edit.out === card.duration && edit.out === clock.timing.seconds;
+    if (!whole && ((edit?.in !== undefined && edit.in !== 0) || edit?.out !== undefined))
         blockers.add('pilot_edit_unsupported');
     const requested = empty ? pilot.min / pilot.fps :
         Math.max(minimum, unknown ? 0 : video.callSeconds(card, language, scene));
@@ -115,16 +122,44 @@ function bindTurnCues(prompt, turns) {
     }
     return prompt;
 }
+// Match only compiler sentences, independent of the previous subject and mode.
+// Retain surrounding action, dialogue, and quoted inscriptions verbatim.
+// A period inside an honorific, an initial or a decimal belongs to the target.
+// Stop at a sentence boundary so a partial instruction cannot eat the next action.
+const depthField = String.raw `(?:[^\r\n.!?]|(?<=\b(?:Mr|Mrs|Ms|Dr|Prof|Sr|Jr|[A-Z]))\.|(?<=\d)\.(?=\d))+?`;
+const depthForms = [
+    'Shallow depth of field: only ' + depthField + ' is sharp, everything nearer and farther falls softly out of focus',
+    'Shallow depth of field: keep ' + depthField + ' crisp with natural texture and gentle separation from the surroundings',
+    'Moderate depth of field: keep ' + depthField + ' crisp throughout the action, with gentle separation from the distant background',
+    'Deep depth of field: sharp focus from ' + depthField + ' in the foreground (?:through ' + depthField +
+        ' in the middle ground )?to ' + depthField + ' in the background, all at once',
+];
+const depthSentence = new RegExp(String.raw `(^|(?<=[.!?\n])\s*)(?:Opening focus\.\s+)?(?:` +
+    depthForms.join('|') + ')(?:; depth intent: ' + depthField + String.raw `)?\.(?: Opening focus detail: ` +
+    depthField + String.raw `\.)?(?=\s|$)`, 'gi');
+function depthSlot(prompt, script, blockers) {
+    return promptSpans(prompt, script).map(span => {
+        if (span.quoted)
+            return span.text;
+        const prose = span.text.replace(depthSentence, '$1');
+        if (/(?:^|[.!?]\s+|\n\s*)(?:shallow|moderate|deep)\s+depth of field\s*:/i.test(prose))
+            blockers.add('shot_depth_conflict');
+        return prose;
+    }).join('').trimEnd();
+}
 // Keep authored words and quoted inscriptions separate from editor mentions.
 // These are review nodes only. A text label never proves a remote selection.
-function previewPrompt(card, scene, template, plan, inputs, turns, blockers, localBlocking = false, legacy = false, replayTiming = false, previousPrompt = false, replay = false) {
+function previewPrompt(card, scene, template, plan, inputs, turns, blockers, localBlocking = false, legacy = false, replayTiming = false, previousPrompt = false, replay = false, previousDepth = false, previousFraming = false) {
     const residual = previousPrompt || replay ? undefined : actionResidual(scene, card.id);
+    // Only gateway H3 can compare declared words with the planner's own request.
+    const reader = undeclared(card);
     let embedded;
     if (!template.trim()) {
         blockers.add('prompt_required');
         return null;
     }
     let prompt = template;
+    let compilerFrame;
     const script = turns.map(t => t.words);
     try {
         if (!plan)
@@ -133,7 +168,7 @@ function previewPrompt(card, scene, template, plan, inputs, turns, blockers, loc
         // go through the same camera and spoken-turn checks as the authored text.
         if (!previousPrompt) {
             if (residual) {
-                if (!card.videoPromptBasis || template !== bindScenePrompt(scene, [card], plan, residual))
+                if (!card.videoPromptBasis || template !== bindScenePrompt(scene, [reader], plan, residual))
                     throw Error('action_projection_drift: refresh the structured draft');
                 const lines = load('../../skills/storyboard/references/scene-direction.js').orderedSpeech(card);
                 const spoken = lines.filter(line => line.tts?.trim());
@@ -149,25 +184,29 @@ function previewPrompt(card, scene, template, plan, inputs, turns, blockers, loc
             if (views.framingConflicts(card.shot?.size, card.visual?.camera?.view, views.openingFraming(prose), views.withoutPeople(card)).length)
                 blockers.add('shot_framing_conflict');
             prompt = bindTurnCues(withOpeningSoundCues(prompt, [card]), turns);
-            const coverage = resolvedDirection(scene, [card]);
-            const notes = sceneShotNotes(card, false, true, true);
-            const rows = { ...coverage.common, ...coverage.shots[0] };
             // The camera binder below owns travel and arrival, even on a held shot.
-            const parts = shotVisualParts(card, rows, {}, residual ? '' : notes.end, card.timeline?.framing, false, true)
-                .filter(p => p.kind !== 'camera' || !plan.shots[0]?.movement).map(p => p.text);
-            const performance = residual ? [] : [notes.blocking, ...(!card.moments?.length ? [notes.action] : []), ...notes.beats, notes.sound, card.sound?.diegetic];
-            const extra = [...parts, ...performance, rows.soundPerspective && attributeWords('soundPerspective', rows.soundPerspective)];
-            for (const words of new Set(extra))
-                if (typeof words === 'string' && words && !prompt.includes(words))
-                    prompt += '\n' + words;
+            const words = boardWords(card, scene, !!plan.shots[0]?.movement, { residual: !!residual, previousDepth, previousFraming });
+            compilerFrame = words.compilerFrame;
+            if (!previousDepth && (card.shot?.depth || words.parts.some(p => p.kind === 'depth')))
+                prompt = depthSlot(prompt, script, blockers);
+            for (const part of words.parts) {
+                if (!previousDepth && part.kind === 'depth' && blockers.has('shot_depth_conflict'))
+                    continue;
+                if ((!previousDepth && part.kind === 'depth') || !prompt.includes(part.text)) {
+                    prompt += '\n' + part.text;
+                }
+            }
+            for (const cue of words.performance)
+                if (!prompt.includes(cue))
+                    prompt += '\n' + cue;
         }
         if (previousPrompt && !legacy && (card.shot?.depth || card.shot?.techniques?.some(technique => technique.id === 'camera.rack-focus'))) {
-            const { depthWords, focusWords } = shotVisualDirection(card);
+            const { depthWords, focusWords } = shotVisualDirection(card, false, true);
             const optics = [depthWords, focusWords].filter(words => words && !template.includes(words)).join(' ');
             if (optics)
                 prompt += '\n' + optics;
         }
-        prompt = bindScenePrompt(scene, [card], plan, prompt, legacy, !previousPrompt);
+        prompt = bindScenePrompt(scene, [reader], plan, prompt, legacy, !previousPrompt, compilerFrame);
     }
     catch (e) {
         blockers.add(code(e, 'prompt_camera_unverified'));
@@ -185,7 +224,7 @@ function previewPrompt(card, scene, template, plan, inputs, turns, blockers, loc
                 prompt += '\n' + states;
             }
             checkOrderedStates(card, prompt, replayTiming);
-            checkContinuousPrompt(prompt, script);
+            checkContinuousPrompt(prompt, script, compilerFrame);
         }
         catch (e) {
             blockers.add(code(e, 'prompt_moments_unverified'));
@@ -236,7 +275,7 @@ function previewPrompt(card, scene, template, plan, inputs, turns, blockers, loc
     const rendered = nodes.map(n => n.kind === 'mention' ? n.label : n.text).join('');
     if (card.moments?.length) {
         try {
-            checkContinuousPrompt(rendered, script);
+            checkContinuousPrompt(rendered, script, compilerFrame);
             checkOrderedStates(card, rendered, replayTiming);
         }
         catch (e) {
@@ -252,7 +291,7 @@ function previewPrompt(card, scene, template, plan, inputs, turns, blockers, loc
 }
 export function prepareFlow(args, localBlocking = false, legacy = false, replayTiming = false, previousCast = false, previousPrompt = legacy || replayTiming || previousCast, replay = false, preloaded, skipCameraReview = replay) {
     const query = inspect.parse(args);
-    const files = localSources(query.episode);
+    const files = preloaded?.files ?? localSources(query.episode);
     const file = join(files.directory, 'scenes.js');
     const { win: board, sha256: boardSha256 } = preloaded ?? readBoard(file, files.read(file));
     if (!previousPrompt && !replay) {
@@ -273,7 +312,9 @@ export function prepareFlow(args, localBlocking = false, legacy = false, replayT
     const video = load('../../skills/storyboard/references/shot-video.js');
     const { suppliedFootage } = load('../../skills/storyboard/references/render-routing.js');
     const shotBoard = video.isShotVideo(board);
-    const inputsFor = flowInputs(files, board, localBlocking, previousCast, legacy, replay, preloaded?.previousAssets);
+    const historical = legacy || replay || replayTiming || previousPrompt || !!preloaded?.previousFraming;
+    const previousDepth = previousPrompt || replay || !!preloaded?.previousDepth;
+    const inputsFor = flowInputs(files, board, localBlocking, previousCast, legacy, replay, preloaded?.previousAssets, previousDepth, preloaded?.binding);
     const snapshot = files.optional(join(files.base, '.work/model-settings.json'));
     const savedSpeechEngine = snapshot?.config?.models?.speech?.engine ?? null;
     let plans = [];
@@ -286,6 +327,20 @@ export function prepareFlow(args, localBlocking = false, legacy = false, replayT
         edit = load('../../skills/produce/references/edit-plan.js').preview(board);
     }
     catch { /* Leave handles unknown. */ }
+    // For an individual take, the outgoing handle depends on the next join.
+    // Only use a local window with both neighbours present and the next join in this scene.
+    if (!edit.length && shotBoard && query.part && query.sceneNo) {
+        const i = cards.findIndex(c => c.id === query.part && c.scene === query.sceneNo);
+        const window = cards.slice(i - 1, i + 2);
+        if (i > 0 && window.length === 3 && window[2].scene === query.sceneNo && window.every(c => !['broll', 'outro'].includes(c.type))) {
+            try {
+                const rows = load('../../skills/produce/references/edit-plan.js').preview({ ...board, SCENES: window });
+                if (rows[1]?.card === 1)
+                    edit = [{ card: i, handle: rows[1].handle }];
+            }
+            catch { /* Keep the take blocked if either join is unresolved. */ }
+        }
+    }
     const units = [];
     for (const scene of scenes) {
         if (query.sceneNo !== undefined && query.sceneNo !== scene.no)
@@ -302,6 +357,8 @@ export function prepareFlow(args, localBlocking = false, legacy = false, replayT
             const originals = members.filter(c => shotIds.includes(c.id));
             if (!previousPrompt && originals.some(c => video.isGeneratedShot(scene, c) && !readyIntent(c, scene)))
                 blockers.add('viewer_intent_required');
+            if (!historical && !preloaded?.recovering && actingFindings(originals).length)
+                blockers.add(actingRequired);
             const base = { sceneNo: scene.no, part, takeKey: parts.takeKey(scene.no, part), shotIds,
                 sourceIds: originals.flatMap(c => shotComposition().sourceIds(c)), beatKeys: originals.flatMap(c => shotComposition().keys(c)) };
             if (grouping?.groups.some(g => g.key === part))
@@ -319,13 +376,15 @@ export function prepareFlow(args, localBlocking = false, legacy = false, replayT
                 const shots = originals.map(c => {
                     const issues = new Set();
                     checkMedia(c, scene, issues);
+                    if (!historical && requiredFrameIssue(board, scene, c))
+                        issues.add('moment_coverage_conflict');
                     const turns = turnsFor(c, scene, issues, previousPrompt);
                     const sources = inputsFor(c, scene, shotBoard, turns.map(t => t.speaker ?? ''), issues);
                     checkVoiceInputs(sources.inputs, issues);
                     const camera = plans.find(p => p.sceneNo === scene.no && p.part === c.id);
                     if (!legacy && shotBoard && staleShotPrompt(board, scene.no, c.id))
                         issues.add('shot_prompt_stale');
-                    const prompt = shotBoard ? previewPrompt(c, scene, c.videoDirection?.prompt ?? '', camera, sources.inputs, turns, issues, localBlocking, legacy, replayTiming, previousPrompt, replay) : null;
+                    const prompt = shotBoard ? previewPrompt(c, scene, c.videoDirection?.prompt ?? '', camera, sources.inputs, turns, issues, localBlocking, legacy, replayTiming, previousPrompt, replay, previousDepth, historical) : null;
                     let length = null;
                     try {
                         length = timing(c, scene, story?.language, edit.find(e => cards[e.card] === c)?.handle, true, issues);
@@ -372,7 +431,7 @@ export function prepareFlow(args, localBlocking = false, legacy = false, replayT
                 try {
                     const validation = length?.source === 'empty' && length.pilot?.seconds ?
                         { ...board, SCENES: cards.map(c => c === card ? { ...c, duration: length.pilot.seconds } : c) } : board;
-                    checkShotRun(validation, scene.no, card.id);
+                    checkShotRun(validation, scene.no, card.id, undefined, historical);
                 }
                 catch (e) {
                     const issue = code(e, 'shot_run_invalid');
@@ -390,7 +449,7 @@ export function prepareFlow(args, localBlocking = false, legacy = false, replayT
                         !inputs.some(i => i.role === 'guide' && i.source && !i.problem && Array.isArray(i.detail?.momentIds) && i.detail.momentIds.includes(m.id)))
                         blockers.add('action_delivery_missing');
             }
-            const prompt = previewPrompt(card, owner, direction?.prompt ?? '', plan, inputs, turns, blockers, localBlocking, legacy, replayTiming, previousPrompt, replay);
+            const prompt = previewPrompt(card, owner, direction?.prompt ?? '', plan, inputs, turns, blockers, localBlocking, legacy, replayTiming, previousPrompt, replay, previousDepth, historical);
             if (prompt && heights.length > 1) {
                 const text = 'Scale reference: ' + heights.map(h => h.id + ' ' + h.cm + ' cm').join(', ') +
                     '. Let perspective shift naturally with lunges, closing distance and posture.';
@@ -439,14 +498,17 @@ export function prepareFlow(args, localBlocking = false, legacy = false, replayT
                     reviewScenes.add(unit.sceneNo);
             }
         }
+        const camera = cameraReadinessSnapshot(files.base, board, files.channel, boardSha256);
         for (const sceneNo of reviewScenes) {
-            const { evidenceFiles: _evidence, ...summary } = evaluateSceneCameraReadiness(files.base, board, sceneNo, files.channel);
-            cameraReviews.push(summary);
+            const ids = units.filter(unit => unit.sceneNo === sceneNo).flatMap(unit => unit.shotIds);
+            const shotId = shotBoard && query.part && ids.length === 1 ? ids[0] : undefined;
+            cameraReviews.push(cameraStatusSummary(camera, files.base, sceneNo, shotBoard ? ids : [], shotId));
         }
     }
     const assetIssues = skipCameraReview || preloaded ? [] :
         assetCoverage(board, files.directory, units.flatMap(unit => unit.shotIds)).reports.filter(row => row.issues.length);
-    const cameraReviewRequired = cameraReviews.some(r => r.status !== 'ready');
+    const cameraReviewRequired = cameraReviews.some(r => r.recheckShotIds ? r.recheckShotIds.length > 0 :
+        r.status !== 'ready' || r.shotOverrides?.some(o => o.status !== 'ready'));
     return { engine: 'google-flow', action: 'inspect', channel: basename(files.channel), boardSha256,
         executable: false, videoSubmitted: false, quote: null, profile: null,
         savedSpeechEngine, images: [...aliases.values()], requiredCharacters, inspectionSha256: digest([boardSha256, savedSpeechEngine, units]),
@@ -464,4 +526,25 @@ export function prepareFlow(args, localBlocking = false, legacy = false, replayT
             'transfer_consent', 'verified_price', 'generation_approval'],
         pictureInputs: { frames: pictureInputs('google_flow_frames'), ingredients: pictureInputs('google_flow_ingredients') },
         fixtureOnly: { operation: 'frames', fps: pilot.fps, seconds: 4, outputFps: 30 }, units };
+}
+/** Keep the in-process inspection intact. Only shorten the reply sent to the host. */
+export function inspectFlow(args) {
+    const query = parseInput(inspect, args);
+    const report = prepareFlow(query);
+    if (query.detail !== 'summary')
+        return report;
+    const { images, units, requiredCharacters, cameraReviews, assetIssues, ...rest } = report;
+    return { ...rest, detail: 'summary', imageCount: images.length,
+        assetIssues: assetIssues?.map(({ id, issues }) => ({ id, issues })),
+        requiredCharacters: requiredCharacters.map(({ owner, problem }) => ({ owner, problem })),
+        cameraReviews: cameraReviews?.map(({ sceneNo, status, shotId, recheckShotIds, shotOverrides }) => ({ sceneNo, status, shotId, recheckShotIds,
+            shotOverrides: shotOverrides?.map(({ shotId, status }) => ({ shotId, status })) })),
+        units: units.map(unit => {
+            const rows = 'shots' in unit ? unit.shots : [unit];
+            return { sceneNo: unit.sceneNo, part: unit.part, shotIds: unit.shotIds,
+                seconds: 'length' in unit ? unit.length?.requestedSeconds : undefined,
+                requiresIngredients: 'requiresIngredients' in unit ? unit.requiresIngredients : undefined,
+                blockers: [...new Set([...unit.blockers, ...rows.flatMap(r => r.blockers)])],
+                problems: rows.flatMap(r => r.inputs.filter(i => i.problem).map(({ role, owner, problem }) => ({ role, owner, problem }))) };
+        }) };
 }

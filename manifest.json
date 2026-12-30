@@ -2,7 +2,7 @@
   "manifest_version": "0.3",
   "name": "social-flow",
   "display_name": "Social Flow",
-  "version": "0.136.12",
+  "version": "0.136.13",
   "description": "Social Flow tools for Claude Desktop chat. Manage channels, plan storyboards, inspect media and publish approved posts. Install the Cowork plugin for the guided workflows.",
   "author": {
     "name": "Zeans",
@@ -36,6 +36,8 @@
       ],
       "env": {
         "OPENAI_API_KEY": "${user_config.openai_api_key}",
+        "OPENAI_PROJECT_ID": "${user_config.openai_project_id}",
+        "OPENAI_ORG_ID": "${user_config.openai_org_id}",
         "GEMINI_API_KEY": "${user_config.gemini_api_key}",
         "ARK_API_KEY": "${user_config.ark_api_key}",
         "SERPAPI_API_KEY": "${user_config.serpapi_api_key}",
@@ -50,6 +52,18 @@
     }
   },
   "user_config": {
+    "openai_project_id": {
+      "type": "string",
+      "title": "OpenAI project ID",
+      "description": "Project for authorized image file, batch and conversation operations.",
+      "required": false
+    },
+    "openai_org_id": {
+      "type": "string",
+      "title": "OpenAI organization ID",
+      "description": "Organization for image edit continuations.",
+      "required": false
+    },
     "openai_api_key": {
       "type": "string",
       "title": "OpenAI API key",
@@ -89,7 +103,7 @@
     "sns_token_dir": {
       "type": "directory",
       "title": "Credentials directory",
-      "description": "SNS token files, plus a .env file with every other variable (README § Environment variables). The server fills any key left empty here from that file.",
+      "description": "SNS token files, plus a .env file with every other variable (docs/configuration.md). The server fills any key left empty here from that file.",
       "default": "${HOME}/.config/social-flow"
     },
     "google_cloud_project": {

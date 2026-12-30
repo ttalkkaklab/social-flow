@@ -15,7 +15,7 @@ Each generated shot needs a composition image before video planning. The scene o
 
 - Use an opening image for a picture with no visible dialogue. Include off-screen speech, narration and inner thoughts in the native soundtrack with the exact words, delivery and voice reference. Gateway H3 and staged LTX action scenes can give a named silent lead a free character picture slot. Compose any remaining people into the shot images. The plan reports omitted references. On other engines declare visual references for silent cast members whose appearance must carry through.
 - Use audio-to-video when a finished scene-length recording must drive the performance, regardless of how many people speak on it. Generate a fresh speaking take for a changed line. Post-render lip-sync of synthesized speech to existing footage is forbidden, including after a failed native take or a voice change.
-- For authored dialogue in pinned character voices, bind each speaker's sample to their identity. A production GenAI scene reserves its two character pictures for speakers first. H3 and staged LTX action scenes can use free slots for declared silent leads. A natively voiced line needs its speaker's picture because the pinned voice rides on it. Send a separate face for each selected person first. Use any spare slot for a sheet or rear view according to the shot. Props share the four subject slots, and the background and shot openings have their own inputs. For a continuous run, check voice capacity before submission and report any unsupported turn without changing the cut plan. Report the affected scene and speakers before submission if the model cannot carry them together. Preserve its shot order and scene number.
+- For authored dialogue in pinned character voices, bind each speaker's sample to their identity. A production GenAI scene reserves its two character pictures for speakers first. H3 and staged LTX action scenes can use free slots for declared silent leads. A natively voiced line needs its speaker's picture because the pinned voice rides on it. Send one sheet for each selected person according to the shot. Props share the four subject slots, and the background and shot openings have their own inputs. For a continuous run, check voice capacity before submission and report any unsupported turn without changing the cut plan. Report the affected scene and speakers before submission if the model cannot carry them together. Preserve its shot order and scene number.
 - Seedance 2.0 reference accepts up to nine images and three audio clips in one request; 2.5 takes 30 and 10, 2.5 Flash 10 and 5 ([call reference](../../docs/video-models.md#seedance-byteplus-modelark)). Its opening image guides composition. Veo can generate dialogue when the board explicitly selects `videoDirection.dialogueVoice: "model_generated"`. Its Standard/Fast asset mode accepts up to three images of one subject. The planner reports any required input the selected operation cannot send before approval.
 
 Seedance 2.0 reference mode binds composition images by shot ID and numbered image within one scene request. Its image limit includes other reference images. A pinned first or last frame uses a different operation. Distilled LTX combined I2V takes its start and end frames separately from up to four scene-wide subject references and one background. A single character leaves three subject slots for other subjects or objects. These slots carry no shot index. The single-shot route may use its background slot for a composition guide when a subject is present. Inspect `sceneRequest.shotReferenceImages` for the disposition of each guide.
@@ -108,16 +108,23 @@ The production [OpenAPI](https://genai.astravision.co.kr/openapi.json) exposes `
 GenAI I2V on `ltx-2.5-22b-distilled` can combine a first image, optional last
 image and four subject references plus one background. `video_plan` keeps the
 temporal frames distinct from `references` and hashes every submitted local
-image. Execution checks the gateway's `image_conditioning` MSR capability
-before upload/submission; an unsupported combination never drops references or
-switches the saved model. Dev takes temporal pins. Direct Desktop I2V takes
+image. The gateway refuses an unsupported combination at submission; no reference is dropped and
+the saved model stays. Dev takes temporal pins. Direct Desktop I2V takes
 the two endpoints. See [GenAI image conditioning](astra-genai.md).
 
 For reference-mode shots, the planner binds each named principal’s sheet panels and selected voice. Set a camera subject and view or specify the body view per character in `visual.characterInputs`. Veo can carry visual references on eligible models. Native spoken performances need a voice-capable adapter.
 
-Seedance reads visible principals, camera subjects and on-screen speakers on each card, including older boards. Give an ambiguous performer a body view or specify `visibility: "body_only"` or `"hands_only"` for that crop. A rear view adds the original back panel after the face when space permits. Set `visibility: "face_visible"` and a body view for a performer who turns to show their face. Keep a speaker heard over an insert in `off_screen` delivery. Register the original face and any selected composite separately before using them. The managed plan pins the active account-scoped asset, the digest and the numbered provider slot. Read `characterBindings` beside the quote. A missing input appears in the storyboard and in the planning tool’s structured error, with no executable plan.
+Seedance reads visible principals, camera subjects and on-screen speakers on each card, including older boards. Give an ambiguous performer a body view or specify `visibility: "body_only"` or `"hands_only"` for that crop. A rear view uses the same sheet and keeps the face out of the crop. Set `visibility: "face_visible"` and a body view for a performer who turns to show their face. Keep a speaker heard over an insert in `off_screen` delivery. Register the sheet before using it. The managed plan pins the active account-scoped asset, the digest and the numbered provider slot. Read `characterBindings` beside the quote. A missing input appears in the storyboard and in the planning tool’s structured error, with no executable plan.
 
-For a reviewed Seedance original, select `faceTaskId` and a storyboard-relative `faceReviewPath` on the same character input. The review JSON records `character`, `providerJob` and `status: "passed"` after checking that performer in the actual take. The planner pins the review digest and verifies the provider task. A failed or missing review requires a new appearance decision. See the [cast binding contract and retry rules](../../docs/research/2026-11-22-seedance-api/character-identity-design.md).
+For a reviewed Seedance original, select `faceTaskId` and a storyboard-relative `faceReviewPath` on the same character input. The review JSON records `character`, `providerJob` and `status: "passed"` after checking that performer in the actual take. The planner pins the review digest and verifies the provider task. A failed or missing review requires a new appearance decision. What to do when a cast input fails:
+
+| Finding | What to do |
+| --- | --- |
+| Missing face, unknown view, wrong owner or missing voice | Correct the named shot or sheet and plan again. The blocked record carries no price, reservation or attempt. |
+| No active registration, or entitlement denied | Register the selected panel or resolve the account entitlement. Planning never substitutes another face. |
+| Asset upload processing, failed or uncertain | Poll or reconcile it by its existing ID or receipt. Inspect a rejection before submitting a revision. |
+| Approved asset or panel changed | Plan again and check the new slots. A confirmed failure before submission releases the reservation and the attempt. |
+| Video submission uncertain | Recover with the existing request and provider task ID. Without a task ID, keep the reservation until it is reconciled. |
 
 Character speech also uses the [voice continuity contract](../produce/references/voice-continuity.md).
 The planner adds stable acoustic descriptions and, on audible Seedance reference
@@ -166,7 +173,7 @@ not measured billing. Provider price changes can exceed a pinned estimate.
 
 A stable `requestId` identifies one logical attempt. Completed requests return the
 cached result. Pending or ambiguous requests never submit again. Each episode allows
-five managed generation attempts per scene, including the first. The server counts
+ten managed generation attempts per scene, generation part or shot-video shot, including the first. The server counts
 jobs by the scene number in the original plan, including failed jobs. Edits keep the
 scene's count, and a shot moved to another scene carries no attempts with it.
 Historical jobs with a scene number count toward that scene; shot-only jobs still
@@ -209,18 +216,20 @@ Migration: preserve snapshots and existing choices, obtain the installed catalog
 plan a complete scene, then move callers to plan/execute or add `videoContext`. Confirm
 historical spend before the first managed call. Add a new provider by implementing
 its adapter/schema and registering its deployment; update pricing and behavioral
-tests, regenerate the catalog/bundle, then expose it in settings. Research alone
+tests, regenerate the catalog/bundle, then expose it in settings. An engine that
+submits, recovers and verifies its own delivery also registers a `VideoLifecycle` in
+`server/src/video-lifecycle.ts`. One priced by a live quote fills in `quoted`, and its
+provider must spend a quote at most once. The lifecycle reports what it saw. Approval,
+budget, attempts and the stored job stay in `video-routing.ts`. Research alone
 never enables an unimplemented API.
 
 ## Dialogue coverage and native renders
 
 On a version 2 board, keep consecutive attributed turns on one continuous camera run up to 14 seconds. Legacy shot boundaries keep their original speaker rules. Silent listeners may remain visible. Each native render binds the selected adapter's number of pinned voices, and `video_plan` reports a render over it (`scene_render_voice_limit`). A distilled LTX render can bind two pinned voices to the first two subject slots. A scene with cuts can use different subjects on successive child renders. The hosted reference adapters receive their own ordered pictures and voice samples. On their reference-only routes the opening picture guides composition. A hosted LTX audio-to-video request takes the composed track as `args.audioPath`.
 
-Use the composed opening image, `generateAudio:false` and closed-mouth action for
-thoughts. `speech_manage` plans external TTS voiceover and binds assembly to
-`sound.audioSource:"speech"`. Generate/attach the character's pinned TTS, compose real
-measured intervals with action and lead-in/tail-out, and plan the full video coverage.
-Missing speech setup must be reported; it does not authorize a new voice or native MSR.
+For a thought, use closed-mouth action and put the exact words, speaker and private
+delivery in the native-soundtrack request. Stop and report the limitation if the
+selected operation cannot carry that delivery.
 
 GenAI and LTX API image-to-video plans without dialogue default to a scene soundtrack.
 Describe the room tone and the sounds made by visible actions. Set `generateAudio:false`
@@ -297,7 +306,7 @@ Keep the separate speech engine at `none`. A speaking scene needs
 `videoDirection.dialogueVoice:"model_generated"` and permission to use an unpinned voice.
 The provider stores background requests and returns a file URI. After an interrupted download,
 use `video_status` with `action:"refresh"` and the same request ID.
-See [requests, prices and storage](../../docs/research/2026-12-13-gemini-media/README.md#video-request-and-recovery).
+See [requests, prices and storage](gemini-media.md#video-request-and-recovery).
 
 ## LTX and Google Cloud Veo
 
@@ -336,43 +345,83 @@ Implement wire requests and status decoding in a provider module. Register each 
 
 ## Higgsfield storyboard scenes
 
-Select `engine:"higgsfield"` on the project or on the episode's requested model override. The default recommendation is `seedance_2_5` at `720p`. Use `video_catalog {engine:"higgsfield",operation:"reference"}` to inspect Standard, Flash and MAGI 2. Picture, voice and motion references come from the storyboard. Frame intervals and ordered speaker turns become one model request per scene. The production forecast shows which scenes need a live workspace credit quote. The `video_plan` receipt supplies that price.
+When a channel names the Higgsfield MCP, select `engine:"higgsfield"` on the project or on the episode's requested model override. The GenAI gateway calls that MCP with the storyboard's prompt, character sheets, shot pictures, voices and motion clips. For `wan3_0`, follow the [direct call](../storyboard/references/action-direction.md#action-references-by-model). The default recommendation is `seedance_2_5` at `720p`. Use `video_catalog {engine:"higgsfield",operation:"reference"}` to inspect Seedance Standard, Flash, MAGI 2 and [Muse Video 2](#higgsfield-muse-video-2). Picture, voice and motion references come from the storyboard. Frame intervals and ordered speaker turns become one model request per scene. The production forecast shows which scenes need a live workspace credit quote. The `video_plan` receipt supplies that price.
 
 1. Call `video_plan` with the episode, scene number, a stable request ID and the authorized USD reservation. An optional `args.maxCredits` limits the separate Higgsfield quote. Example: `{"episode":"/path/to/episode","sceneNo":2,"requestId":"scene-2-take-1","maxCostUsd":1,"args":{"maxCredits":42}}`. Use the user's actual limits. A reservation is a bookkeeping amount in USD. The provider quotes its own credits.
-2. Inspect `args.prompt`, the media roles and their confirmed IDs in `higgsfieldQuote.medias`, the provider workspace, credits and gateway origin. Seedance uses numbered image, audio and video references. First and last frames occupy separate endpoint roles. MAGI 2 accepts 1080p and requires frame and reference modes to stay separate. Each model accepts a whole 4–30 second scene. Timed interior keyframes and synchronized input dialogue require another operation.
+2. Inspect `args.prompt`, the media roles and their confirmed IDs in `higgsfieldQuote.medias`, the provider workspace, credits and gateway origin. Seedance uses numbered image, audio and video references. Seedance first and last frames occupy separate endpoint roles. MAGI 2 accepts 1080p and requires frame and reference modes to stay separate. Each model accepts a whole 4–30 second scene. Timed interior keyframes and synchronized input dialogue require another operation.
 3. Show the resulting plan and quote. After approval, record `video_approve {episode,planIds:[planId],request}` and call `video_execute {episode,planId}`. Only this quote can spend the approved credits. Planning, approving and refreshing submit no job.
 4. After a dropped connection, use `video_status {episode,requestId,action:"refresh"}` with the original request. If the gateway still has a valid unclaimed quote, refresh returns `reserved` and the same approved plan can execute again. An expired unclaimed quote closes with zero spend. Create a new request ID and show its price for approval. For a claimed quote, refresh follows the existing job. An uncertain downstream submission with no provider ID requires account reconciliation.
 5. Select the delivered take for the scene and review its framing, faces and spoken lines before assembly. The candidate and player check the downloaded bytes against the job receipt. A changed file can be restored from that same job. The planner honors the board's generated-audio choice across every shot. The delivery checks its soundtrack, duration, aspect ratio and native resolution tier.
 
 The gateway operator binds the caller's gateway token to a dedicated Higgsfield MCP workspace. The plugin sends its normal gateway credential to `https://genai.astravision.co.kr`. The gateway holds the delegated Higgsfield credential and retains the original MCP session for quote replay. [Higgsfield integrations](https://higgsfield.ai/enterprise-help-center/platform/integrations)
 
+### Higgsfield Muse Video 2
+
+Select `{"engine":"higgsfield","model":"muse_video_2_0","resolution":"720p"}`.
+Keep the episode speech engine at `none`. Muse generates sound with every clip, including
+off-screen words, narration and private thoughts. Describe silence in the prompt.
+Use the returned [Muse prompt](../generate-cut-videos/references/prompt-muse.md) and
+compact tags such as `@Image1`, `@Audio1` and `@Video1`. A storyboard image guides
+composition. Muse cannot pin a frame. Use up to 20 images, five audio references and
+five videos. Each input video needs at least four seconds and together they can run
+up to 30 seconds. The output takes 4–30 whole seconds at 720p. Keep shorter board limits.
+
+The storyboard operation stays `reference`. The planner chooses the provider mode.
+A motion guide alone uses `generate`. Set `videoDirection.sourceVideoPath` to edit
+one local clip (`video_edit`) or `videoDirection.continuation.sourceVideoPath` to
+continue one (`video_extend`). The source is the first video. Further motion
+guides follow it only on extensions. The output of an extension is the new part.
+
+Use the managed quote and receipt flow above for the gateway. For an explicitly
+selected host Higgsfield MCP workspace, pass `higgsfieldHandoff:true` to
+`video_plan` with the same board, request ID and reservation. This exports local
+inputs only. It returns no executable plan and spends no credits.
+
+1. Verify the selected workspace and the live `muse_video_2_0` card. Check every
+   file against its SHA-256 in `mediaInputs`. Upload and confirm those files on the
+   selected workspace. Add `medias` to the returned `params`, mapping each entry
+   in order to `{role, value: confirmedMediaId}`. Leave fixed resolution and audio
+   controls out of the provider request.
+2. Call `estimate_video_cost` once for that request. Inspect the exact credits,
+   prompt and inputs. Stop on adjustments, missing roles, or any exceeded limit.
+   Obtain approval for this quote and workspace. Recheck the board digest and
+   inputs before submitting the approved quote reference once.
+3. Keep the workspace, quote, request ID, digest, confirmed media IDs, cost and
+   provider job ID with the take. After interruption, recover that job. Verify
+   the original full frame, duration, spoken lines and sound before selection.
+   Report this as an external MCP take. It has no managed gateway receipt.
+
+If the gateway or host MCP is unavailable, report the limitation. Never switch
+routes after an error without approval or use an export to repeat an uncertain job.
+
 ## Shot character references
 
 Storyboard cards keep face thumbnails. Still generation keeps its own inputs. A video request
-reserves a separate face image for each selected principal first. The opening picture supplies
-composition. A spare slot can carry a 2048 × 1024 sheet built from the same person's registered
-face, front and back, left to right. Follow the shot framing, expression and wardrobe.
+sends each selected principal as one sheet on every model. The planner builds it from the registered
+panels, left to right: face, front, side, back (2848 × 1152). Without a side panel it holds face,
+front and back (2048 × 1024). The opening picture supplies composition. Follow the shot framing,
+expression and wardrobe.
 
 | Shot | Video character pictures |
 | --- | --- |
-| One lead in a medium or wider shot | Face plus sheet |
-| Tight face or reaction | Face alone |
-| Fixed rear | Face plus back. Keep the face out of view. |
-| Turn or orbit | Face plus sheet |
-| Two leads | Both faces first, then additional views if the operation has room |
+| One lead, at any size or in a turn | Sheet |
+| Fixed rear | Sheet. Keep the face out of view. |
+| Two leads | One sheet each |
+| A front or back panel is missing | Face alone |
+| A portrait the user picked for the scene | That portrait, plus the requested body panel if the operation has room |
 | Larger cast | Reserve speakers, then explicitly selected principals, then other leads. Check omissions against the opening composition. |
-| Hands or detail with a named owner | Face for identity only. Keep the crop and any off-screen delivery. |
+| Hands or detail with a named owner | Sheet for identity only. Keep the crop and any off-screen delivery. |
 | Object without a character | No portrait |
 
 First-frame operations use the prepared shot picture. Veo asset mode takes one subject.
 MiniMax and HeyGen hosted requests allow two distinct principals under `msr_character_limit`.
 The GenAI H3 and LTX scene routes allow two character images total. Reserve shot compositions
-before adding optional body views. Other adapters use the selected model's available slots.
+before adding a body panel to a picked portrait. Other adapters use the selected model's available slots.
 GenAI H3 can bind a native off-screen speaker on an insert. LTX stops if the selected route
 would require external speech. Hosted MiniMax and HeyGen reference calls reject a voiceover.
 Keep the exact line on the native soundtrack and resolve unsupported delivery before submitting.
 Keep a selected facial original. Legacy video boards without a complete registered set keep
 their available inputs. For standalone MSR, an explicit `referenceLayout` selects the older
 panels or registered combined reference.
-Seedance requires the original face and the exact `sheet-<digest>.png` when a sheet is selected.
-Register each under its own filename. A changed original requires a new sheet approval.
+Seedance requires approval of the exact `sheet-<digest>.png`. An approved face does not cover it.
+A changed or added panel makes a new sheet, which needs its own approval.

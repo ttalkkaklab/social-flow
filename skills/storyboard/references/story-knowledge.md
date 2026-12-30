@@ -1,6 +1,6 @@
 # What each character can know
 
-Before pitching even a single cycle in chat, read the last approved exchange and the relevant world rules. Answer **how does this person know that, at this instant?** Trace the person who acts and each person who responds separately. The writer, viewer and other characters may have different information.
+Before pitching even a single sequence in chat, read the last approved exchange and the relevant world rules. Answer **how does this person know that, at this instant?** Trace the person who acts and each person who responds separately. The writer, viewer and other characters may have different information.
 
 ## Write the turn
 
@@ -44,4 +44,4 @@ After the blind response, reconcile it with `scenario_check` or `story_read.know
 {"at":"ask","actor":"passenger","quote":"Does 12:54 leave time to change trains?","stance":"probe","evidence":[{"source":"tell","via":"heard","quote":"My display says 12:54."}],"unknown":"Whether the transfer is possible.","reason":"He repeats the reported time and asks about the remaining uncertainty.","verdict":"supported"}
 ```
 
-For `ordinary` omit evidence and unknown. Explain the spontaneous response. Use `unclear` or `unsupported` for objections, including any extra missed decision. Repair the performance and obtain a new read. The checker verifies the declared route, order, quotes and agreement. The independent reader must verify meaning, actual visibility and credibility. A provisional check, a timing pass and an archived approval cannot certify a new performance.
+For `ordinary` omit evidence and unknown. Explain the spontaneous response. Use `unclear` or `unsupported` for objections, including any extra missed decision. Repair the performance and obtain a new read. A `knowledge_read` finding names each field that differs. Take each one back to the reader, including a quote that is `not quoted whole`. The checker verifies the declared route, order, quotes and agreement. The independent reader must verify meaning, actual visibility and credibility. A provisional check, a timing pass and an archived approval cannot certify a new performance.

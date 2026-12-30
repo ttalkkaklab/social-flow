@@ -94,7 +94,8 @@ function verifyManifest(work,board,scenes,format,{sourceBoard,videoWarningsAppro
         const notes=require('../../storyboard/references/observed-reads.js');
         const note=notes.receipt(board,s.scene).shots[s.id];
         const windows=notes.intervals(s,note,media[source]);
-        const cut=windows && notes.lost(s,windows)[0];
+        // A joined shot can play in several stretches: a moment is lost when none of them holds it.
+        const cut=windows && windows.find(w=>(selected?.played ?? [s]).every(part=>notes.lost(part,[w]).length));
         if (cut) throw new Error('observed_read_trim: keep '+s.id+'/'+cut.momentId+' from '+cut.start+'s to '+cut.end+'s before assembly.');
       }
     }
@@ -105,7 +106,7 @@ function verifyManifest(work,board,scenes,format,{sourceBoard,videoWarningsAppro
 function verify(work, board) {
   const file = path.join(board, 'scenes.js');
   if (!fs.existsSync(file)) throw new Error('source storyboard/scenes.js is required; pass the storyboard directory as build-reel.sh argument 2');
-  const win = evaluateWindowScript(fs.readFileSync(file, 'utf8'), {filename:file});
+  const win = require('./edit-plan.js').joined(evaluateWindowScript(fs.readFileSync(file, 'utf8'), {filename:file}));
   const voiceErrors = require('../../_shared/character-voice.js').boardVoiceErrors(win, board);
   const sourceAudioOnly = Array.isArray(win.SCENES) && win.SCENES.length > 0 &&
     win.SCENES.every(s => s.sound?.audioSource === 'video' || !(s.narration || []).some(n => (n.tts || '').trim()));
@@ -124,6 +125,8 @@ function verify(work, board) {
   const editResult=require('./edit-plan.js').write(work,win,{videoWarningsApproved:videoGate.continueWithWarnings,snapshotVideo});
   const pins=require('./scene-takes.js').selectedSceneTakes(board,win.SCENES);
   const videoSha256=verifyManifest(work,board,win.SCENES,win.FORMAT,{sourceBoard:win,videoWarningsApproved:videoGate.continueWithWarnings,pins});
+  // A cutaway or a borrowed sound is a source of the film too: it is hashed here and must meet the upload level.
+  if (process.env.JOINED_ROWS) for (const f of JSON.parse(fs.readFileSync(process.env.JOINED_ROWS,'utf8')).files) videoSha256[f] ??= createHash('sha256').update(fs.readFileSync(f)).digest('hex');
   const h3Deliveries={};
   for(const take of pins) {
     const sources=take.delivery?.h3Sources;
@@ -134,7 +137,7 @@ function verify(work, board) {
   for(const take of pins.filter(t=>typeof t.h3BackgroundMusic==='boolean')) {
     for(const id of take.shotIds) {
       const index=win.SCENES.findIndex(shot=>shot.id===id);
-      h3MusicCards[index]={nativeScore:take.h3BackgroundMusic, source:take.source, overlay:take.h3BackgroundMusic && win.SCENES[index].sound?.audioSource!=='video'};
+      h3MusicCards[index]={nativeScore:take.h3BackgroundMusic, source:take.source, overlay:take.h3BackgroundMusic && !process.env.JOINED_ROWS && win.SCENES[index].sound?.audioSource!=='video'};
     }
   }
   const unknownScoreCards = pins.filter(t => t.h3BackgroundMusic === null).flatMap(t => t.shotIds);

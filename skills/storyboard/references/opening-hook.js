@@ -17,13 +17,13 @@ function selectionFinding(value, where = 'STORY.primaryHookType') {
 }
 
 function checkSynopses(options, format) {
-  const findings = [], directions = new Set(), handoffs = {}, reviewPackets = {}, promiseCoverage = {};
+  const findings = [], directions = new Set(), handoffs = {}, reviewPackets = {}, returnCoverage = {}, promiseCoverage = {};
   if (!Array.isArray(options) || !options.length)
     findings.push(bad('hook_type_required', 'synopses', 'provide at least one synopsis'));
   else options.forEach((option, index) => {
     const where = 'synopses[' + index + ']';
     const firstFinding = findings.length;
-    const allowed = ['direction', 'text', 'primaryHookType', 'hookFactors', 'beats', 'beatModel', 'reading', 'storyStages', 'displayLanguage', 'promises'];
+    const allowed = ['direction', 'text', 'primaryHookType', 'hookFactors', 'beats', 'beatModel', 'reading', 'storyStages', 'displayLanguage', 'promises', 'returnPlan'];
     for (const key of Object.keys(option || {})) {
       if (!allowed.includes(key)) findings.push(bad('synopsis_field', where + '.' + key, 'unknown synopsis field'));
     }
@@ -40,13 +40,15 @@ function checkSynopses(options, format) {
     if (findings.length !== firstFinding) return;
     const checked = require('../../_shared/episode-authoring/synopsis-plan.js').assessSynopsis(option);
     findings.push(...checked.findings.map(f => ({...f, where:where + '.' + f.where})));
+    if ((checked.packet || checked.presentation) && option.returnPlan)
+      returnCoverage[direction] = require('../../_shared/episode-authoring/return-viewing.js').project(option.returnPlan,'synopsis',checked.packet?.revision ?? option.reading.revision);
     if (checked.promiseCoverage) promiseCoverage[direction] = checked.promiseCoverage;
     if (checked.packet) reviewPackets[direction] = checked.packet;
     if (checked.presentation) handoffs[direction] = {revision:checked.revision, presentation:checked.presentation, document:checked.document};
   });
   const warnings = Object.entries(promiseCoverage).flatMap(([direction,report]) =>
     report.findings.map(f => ({...f,where:direction + '.' + f.where})));
-  const result = { files: [], findings:[...findings,...warnings], violations: findings.length, warnings: warnings.length, reviewPackets, promiseCoverage };
+  const result = { files: [], findings:[...findings,...warnings], violations: findings.length, warnings: warnings.length, reviewPackets, promiseCoverage, ...(Object.keys(returnCoverage).length ? {returnCoverage} : {}) };
   if (findings.length) return result;
   result.handoffs = handoffs;
   result.synopses = options;

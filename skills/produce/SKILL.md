@@ -3,8 +3,8 @@ name: produce
 description: >
   Builds the video and the per-platform text from an already-approved storyboard. Use when the user asks to "영상 만들어", "콘텐츠 제작", "produce the video", "플랫폼별 콘텐츠 만들어", or right after a storyboard is approved. Turns the approved scenes.js under data/[channel]/episodes/[topic]/storyboard/ into the subtitle-free video in the project's saved format and video ratio — generated or imported clips, stills under camera moves, HTML motion slides, TTS or character speech, BGM with ducking, brand outro — plus the Threads, Instagram, Facebook and YouTube text under the episode's output/, checked on a phone viewport before publishing. Where recording/alignment.json exists it cuts the user's own screen recording instead of generating scenes. Boundary — storyboard plans and stops for approval, produce starts after it, autoproduce runs both unattended.
 argument-hint: "<channel> <topic> [platformCSV|auto]"
-allowed-tools: ["mcp__social-flow__episode_packaging", "mcp__plugin_social-flow_social-flow__episode_packaging", "mcp__social-flow__character_memory_read", "mcp__plugin_social-flow_social-flow__character_memory_read", "mcp__social-flow__character_memory_preview", "mcp__plugin_social-flow_social-flow__character_memory_preview", "mcp__social-flow__character_memory_stage", "mcp__plugin_social-flow_social-flow__character_memory_stage", "mcp__social-flow__character_memory_accept", "mcp__plugin_social-flow_social-flow__character_memory_accept", "mcp__social-flow__prompt_read", "mcp__plugin_social-flow_social-flow__prompt_read", "mcp__social-flow__prompt_write", "mcp__plugin_social-flow_social-flow__prompt_write", "WebSearch", "WebFetch", "mcp__social-flow__naver_search", "mcp__plugin_social-flow_social-flow__naver_search", "mcp__social-flow__serp_image_search", "mcp__plugin_social-flow_social-flow__serp_image_search", "mcp__social-flow__serp_web_search", "mcp__plugin_social-flow_social-flow__serp_web_search",
-  "mcp__social-flow__episode_cover", "mcp__plugin_social-flow_social-flow__episode_cover", "mcp__social-flow__storyboard_read", "mcp__plugin_social-flow_social-flow__storyboard_read", "mcp__social-flow__storyboard_apply", "mcp__plugin_social-flow_social-flow__storyboard_apply", "mcp__social-flow__sfx_elevenlabs_generate", "mcp__plugin_social-flow_social-flow__sfx_elevenlabs_generate", "mcp__social-flow__production_workflow", "mcp__plugin_social-flow_social-flow__production_workflow", "mcp__social-flow__shot_icons", "mcp__plugin_social-flow_social-flow__shot_icons", "mcp__social-flow__shot_image", "mcp__plugin_social-flow_social-flow__shot_image", "mcp__social-flow__storyboard_scene", "mcp__plugin_social-flow_social-flow__storyboard_scene", "mcp__social-flow__shot_prompt", "mcp__plugin_social-flow_social-flow__shot_prompt", "mcp__social-flow__video_approve", "mcp__plugin_social-flow_social-flow__video_approve", "mcp__social-flow__story_music", "mcp__plugin_social-flow_social-flow__story_music", "mcp__social-flow__music_catalog", "mcp__plugin_social-flow_social-flow__music_catalog", "mcp__social-flow__music_plan", "mcp__plugin_social-flow_social-flow__music_plan", "mcp__social-flow__music_execute", "mcp__plugin_social-flow_social-flow__music_execute", "mcp__social-flow__music_status", "mcp__plugin_social-flow_social-flow__music_status", "mcp__social-flow__music_generate_song", "mcp__plugin_social-flow_social-flow__music_generate_song", "mcp__social-flow__music_elevenlabs_generate", "mcp__plugin_social-flow_social-flow__music_elevenlabs_generate", "mcp__social-flow__image_catalog", "mcp__plugin_social-flow_social-flow__image_catalog", "mcp__social-flow__image_plan", "mcp__plugin_social-flow_social-flow__image_plan", "mcp__social-flow__image_execute", "mcp__plugin_social-flow_social-flow__image_execute", "mcp__social-flow__image_status", "mcp__plugin_social-flow_social-flow__image_status", "mcp__social-flow__video_catalog", "mcp__plugin_social-flow_social-flow__video_catalog", "mcp__social-flow__video_plan", "mcp__plugin_social-flow_social-flow__video_plan", "mcp__social-flow__video_execute", "mcp__plugin_social-flow_social-flow__video_execute", "mcp__social-flow__video_status", "mcp__plugin_social-flow_social-flow__video_status", "mcp__social-flow__host_review", "mcp__plugin_social-flow_social-flow__host_review", "mcp__social-flow__project_manage", "mcp__plugin_social-flow_social-flow__project_manage", "mcp__social-flow__location_manage", "mcp__plugin_social-flow_social-flow__location_manage", "mcp__social-flow__speech_manage", "mcp__plugin_social-flow_social-flow__speech_manage", "mcp__social-flow__acting_review", "mcp__plugin_social-flow_social-flow__acting_review", "mcp__social-flow__tts_review_acting", "mcp__plugin_social-flow_social-flow__tts_review_acting", "mcp__social-flow__capability_status", "mcp__plugin_social-flow_social-flow__capability_status", "Bash", "Read", "Write", "Edit", "Glob", "AskUserQuestion", "Agent", "mcp__social-flow__tts_generate", "mcp__plugin_social-flow_social-flow__tts_generate", "mcp__social-flow__tts_gemini_38", "mcp__plugin_social-flow_social-flow__tts_gemini_38", "mcp__social-flow__tts_elevenlabs_dictionary", "mcp__plugin_social-flow_social-flow__tts_elevenlabs_dictionary", "mcp__social-flow__tts_elevenlabs_voices", "mcp__plugin_social-flow_social-flow__tts_elevenlabs_voices", "mcp__social-flow__tts_elevenlabs_generate", "mcp__plugin_social-flow_social-flow__tts_elevenlabs_generate", "mcp__social-flow__tts_elevenlabs_dialogue", "mcp__plugin_social-flow_social-flow__tts_elevenlabs_dialogue", "mcp__social-flow__tts_list_voices", "mcp__plugin_social-flow_social-flow__tts_list_voices", "mcp__social-flow__music_generate", "mcp__plugin_social-flow_social-flow__music_generate", "mcp__social-flow__music_generate_clip", "mcp__plugin_social-flow_social-flow__music_generate_clip", "mcp__social-flow__music_generate_advanced", "mcp__plugin_social-flow_social-flow__music_generate_advanced", "mcp__social-flow__stock_search", "mcp__plugin_social-flow_social-flow__stock_search", "mcp__social-flow__suno_generate", "mcp__plugin_social-flow_social-flow__suno_generate", "mcp__social-flow__suno_generate_sound", "mcp__plugin_social-flow_social-flow__suno_generate_sound", "mcp__social-flow__suno_generate_lyrics", "mcp__plugin_social-flow_social-flow__suno_generate_lyrics", "mcp__social-flow__suno_credits", "mcp__plugin_social-flow_social-flow__suno_credits", "mcp__social-flow__image_local_generate", "mcp__plugin_social-flow_social-flow__image_local_generate", "mcp__social-flow__gpt_image_text2img", "mcp__plugin_social-flow_social-flow__gpt_image_text2img", "mcp__social-flow__gpt_image_img2img", "mcp__plugin_social-flow_social-flow__gpt_image_img2img", "mcp__social-flow__seedance_img2video", "mcp__plugin_social-flow_social-flow__seedance_img2video", "mcp__social-flow__seedance_reference", "mcp__plugin_social-flow_social-flow__seedance_reference", "mcp__social-flow__astra_img2video", "mcp__plugin_social-flow_social-flow__astra_img2video", "mcp__social-flow__astra_keyframe_video", "mcp__plugin_social-flow_social-flow__astra_keyframe_video", "mcp__social-flow__astra_audio2video", "mcp__plugin_social-flow_social-flow__astra_audio2video", "mcp__social-flow__astra_ic_lora", "mcp__plugin_social-flow_social-flow__astra_ic_lora", "mcp__social-flow__astra_video_retake", "mcp__plugin_social-flow_social-flow__astra_video_retake", "mcp__social-flow__astra_video_capabilities", "mcp__plugin_social-flow_social-flow__astra_video_capabilities", "mcp__social-flow__astra_video_list_uploads", "mcp__plugin_social-flow_social-flow__astra_video_list_uploads", "mcp__social-flow__astra_video_delete_upload", "mcp__plugin_social-flow_social-flow__astra_video_delete_upload", "mcp__social-flow__mlx_image_generate", "mcp__plugin_social-flow_social-flow__mlx_image_generate", "mcp__social-flow__mlx_image_edit", "mcp__plugin_social-flow_social-flow__mlx_image_edit", "mcp__social-flow__mlx_music_generate", "mcp__plugin_social-flow_social-flow__mlx_music_generate", "mcp__social-flow__mlx_video_generate", "mcp__plugin_social-flow_social-flow__mlx_video_generate", "mcp__social-flow__mlx_3d_generate", "mcp__plugin_social-flow_social-flow__mlx_3d_generate", "mcp__social-flow__astra_genai_text2video", "mcp__plugin_social-flow_social-flow__astra_genai_text2video", "mcp__social-flow__astra_genai_img2video", "mcp__plugin_social-flow_social-flow__astra_genai_img2video", "mcp__social-flow__astra_genai_text2img", "mcp__plugin_social-flow_social-flow__astra_genai_text2img", "mcp__social-flow__astra_genai_edit", "mcp__plugin_social-flow_social-flow__astra_genai_edit", "mcp__social-flow__astra_genai_msr", "mcp__plugin_social-flow_social-flow__astra_genai_msr", "mcp__social-flow__astra_genai_video_status", "mcp__plugin_social-flow_social-flow__astra_genai_video_status", "mcp__social-flow__astra_genai_catalog", "mcp__plugin_social-flow_social-flow__astra_genai_catalog", "mcp__social-flow__astra_genai_jobs", "mcp__plugin_social-flow_social-flow__astra_genai_jobs", "mcp__social-flow__astra_genai_image_generate", "mcp__plugin_social-flow_social-flow__astra_genai_image_generate", "mcp__social-flow__astra_genai_image_edit", "mcp__plugin_social-flow_social-flow__astra_genai_image_edit", "mcp__social-flow__astra_genai_desktop_text2video", "mcp__plugin_social-flow_social-flow__astra_genai_desktop_text2video", "mcp__social-flow__astra_genai_desktop_img2video", "mcp__plugin_social-flow_social-flow__astra_genai_desktop_img2video", "mcp__social-flow__astra_genai_desktop_audio2video", "mcp__plugin_social-flow_social-flow__astra_genai_desktop_audio2video", "mcp__social-flow__astra_genai_desktop_extend", "mcp__plugin_social-flow_social-flow__astra_genai_desktop_extend", "mcp__social-flow__astra_genai_desktop_retake", "mcp__plugin_social-flow_social-flow__astra_genai_desktop_retake", "mcp__social-flow__astra_genai_desktop_keyframes", "mcp__plugin_social-flow_social-flow__astra_genai_desktop_keyframes", "mcp__social-flow__astra_genai_desktop_status", "mcp__plugin_social-flow_social-flow__astra_genai_desktop_status", "mcp__social-flow__tts_route", "mcp__social-flow__tts_catalog", "mcp__social-flow__tts_plan", "mcp__social-flow__tts_execute", "mcp__social-flow__tts_status", "mcp__plugin_social-flow_social-flow__tts_route", "mcp__plugin_social-flow_social-flow__tts_catalog", "mcp__plugin_social-flow_social-flow__tts_plan", "mcp__plugin_social-flow_social-flow__tts_execute", "mcp__plugin_social-flow_social-flow__tts_status", "mcp__social-flow__tts_astra_genai", "mcp__plugin_social-flow_social-flow__tts_astra_genai"]
+allowed-tools: ["mcp__social-flow__commerce_parity", "mcp__plugin_social-flow_social-flow__commerce_parity", "mcp__social-flow__episode_packaging", "mcp__plugin_social-flow_social-flow__episode_packaging", "mcp__social-flow__character_memory_read", "mcp__plugin_social-flow_social-flow__character_memory_read", "mcp__social-flow__character_memory_preview", "mcp__plugin_social-flow_social-flow__character_memory_preview", "mcp__social-flow__character_memory_stage", "mcp__plugin_social-flow_social-flow__character_memory_stage", "mcp__social-flow__character_memory_accept", "mcp__plugin_social-flow_social-flow__character_memory_accept", "mcp__social-flow__prompt_read", "mcp__plugin_social-flow_social-flow__prompt_read", "mcp__social-flow__prompt_write", "mcp__plugin_social-flow_social-flow__prompt_write", "WebSearch", "WebFetch", "mcp__social-flow__naver_search", "mcp__plugin_social-flow_social-flow__naver_search", "mcp__social-flow__serp_image_search", "mcp__plugin_social-flow_social-flow__serp_image_search", "mcp__social-flow__serp_web_search", "mcp__plugin_social-flow_social-flow__serp_web_search",
+  "mcp__social-flow__episode_cover", "mcp__plugin_social-flow_social-flow__episode_cover", "mcp__social-flow__storyboard_read", "mcp__plugin_social-flow_social-flow__storyboard_read", "mcp__social-flow__storyboard_apply", "mcp__plugin_social-flow_social-flow__storyboard_apply", "mcp__social-flow__sfx_elevenlabs_generate", "mcp__plugin_social-flow_social-flow__sfx_elevenlabs_generate", "mcp__social-flow__production_workflow", "mcp__plugin_social-flow_social-flow__production_workflow", "mcp__social-flow__shot_icons", "mcp__plugin_social-flow_social-flow__shot_icons", "mcp__social-flow__shot_image", "mcp__plugin_social-flow_social-flow__shot_image", "mcp__social-flow__storyboard_scene", "mcp__plugin_social-flow_social-flow__storyboard_scene", "mcp__social-flow__shot_prompt", "mcp__plugin_social-flow_social-flow__shot_prompt", "mcp__social-flow__video_approve", "mcp__plugin_social-flow_social-flow__video_approve", "mcp__social-flow__story_music", "mcp__plugin_social-flow_social-flow__story_music", "mcp__social-flow__music_catalog", "mcp__plugin_social-flow_social-flow__music_catalog", "mcp__social-flow__music_plan", "mcp__plugin_social-flow_social-flow__music_plan", "mcp__social-flow__music_execute", "mcp__plugin_social-flow_social-flow__music_execute", "mcp__social-flow__music_status", "mcp__plugin_social-flow_social-flow__music_status", "mcp__social-flow__image_catalog", "mcp__plugin_social-flow_social-flow__image_catalog", "mcp__social-flow__image_plan", "mcp__plugin_social-flow_social-flow__image_plan", "mcp__social-flow__image_execute", "mcp__plugin_social-flow_social-flow__image_execute", "mcp__social-flow__image_status", "mcp__plugin_social-flow_social-flow__image_status", "mcp__social-flow__video_catalog", "mcp__plugin_social-flow_social-flow__video_catalog", "mcp__social-flow__video_plan", "mcp__plugin_social-flow_social-flow__video_plan", "mcp__social-flow__video_execute", "mcp__plugin_social-flow_social-flow__video_execute", "mcp__social-flow__video_status", "mcp__plugin_social-flow_social-flow__video_status", "mcp__social-flow__host_review", "mcp__plugin_social-flow_social-flow__host_review", "mcp__social-flow__project_manage", "mcp__plugin_social-flow_social-flow__project_manage", "mcp__social-flow__location_manage", "mcp__plugin_social-flow_social-flow__location_manage", "mcp__social-flow__speech_manage", "mcp__plugin_social-flow_social-flow__speech_manage", "mcp__social-flow__acting_review", "mcp__plugin_social-flow_social-flow__acting_review", "mcp__social-flow__tts_review_acting", "mcp__plugin_social-flow_social-flow__tts_review_acting", "mcp__social-flow__capability_status", "mcp__plugin_social-flow_social-flow__capability_status", "Bash", "Read", "Write", "Edit", "Glob", "AskUserQuestion", "Agent", "mcp__social-flow__tts_generate", "mcp__plugin_social-flow_social-flow__tts_generate", "mcp__social-flow__tts_gemini_38", "mcp__plugin_social-flow_social-flow__tts_gemini_38", "mcp__social-flow__tts_elevenlabs_dictionary", "mcp__plugin_social-flow_social-flow__tts_elevenlabs_dictionary", "mcp__social-flow__tts_elevenlabs_voices", "mcp__plugin_social-flow_social-flow__tts_elevenlabs_voices", "mcp__social-flow__tts_elevenlabs_generate", "mcp__plugin_social-flow_social-flow__tts_elevenlabs_generate", "mcp__social-flow__tts_elevenlabs_dialogue", "mcp__plugin_social-flow_social-flow__tts_elevenlabs_dialogue", "mcp__social-flow__tts_list_voices", "mcp__plugin_social-flow_social-flow__tts_list_voices", "mcp__social-flow__stock_search", "mcp__plugin_social-flow_social-flow__stock_search", "mcp__social-flow__suno_generate_lyrics", "mcp__plugin_social-flow_social-flow__suno_generate_lyrics", "mcp__social-flow__suno_credits", "mcp__plugin_social-flow_social-flow__suno_credits", "mcp__social-flow__image_local_generate", "mcp__plugin_social-flow_social-flow__image_local_generate", "mcp__social-flow__gpt_image_text2img", "mcp__plugin_social-flow_social-flow__gpt_image_text2img", "mcp__social-flow__gpt_image_img2img", "mcp__plugin_social-flow_social-flow__gpt_image_img2img", "mcp__social-flow__seedance_img2video", "mcp__plugin_social-flow_social-flow__seedance_img2video", "mcp__social-flow__seedance_reference", "mcp__plugin_social-flow_social-flow__seedance_reference", "mcp__social-flow__astra_img2video", "mcp__plugin_social-flow_social-flow__astra_img2video", "mcp__social-flow__astra_keyframe_video", "mcp__plugin_social-flow_social-flow__astra_keyframe_video", "mcp__social-flow__astra_audio2video", "mcp__plugin_social-flow_social-flow__astra_audio2video", "mcp__social-flow__astra_ic_lora", "mcp__plugin_social-flow_social-flow__astra_ic_lora", "mcp__social-flow__astra_video_retake", "mcp__plugin_social-flow_social-flow__astra_video_retake", "mcp__social-flow__astra_video_capabilities", "mcp__plugin_social-flow_social-flow__astra_video_capabilities", "mcp__social-flow__astra_video_list_uploads", "mcp__plugin_social-flow_social-flow__astra_video_list_uploads", "mcp__social-flow__astra_video_delete_upload", "mcp__plugin_social-flow_social-flow__astra_video_delete_upload", "mcp__social-flow__mlx_image_generate", "mcp__plugin_social-flow_social-flow__mlx_image_generate", "mcp__social-flow__mlx_image_edit", "mcp__plugin_social-flow_social-flow__mlx_image_edit", "mcp__social-flow__mlx_video_generate", "mcp__plugin_social-flow_social-flow__mlx_video_generate", "mcp__social-flow__mlx_3d_generate", "mcp__plugin_social-flow_social-flow__mlx_3d_generate", "mcp__social-flow__astra_genai_text2video", "mcp__plugin_social-flow_social-flow__astra_genai_text2video", "mcp__social-flow__astra_genai_img2video", "mcp__plugin_social-flow_social-flow__astra_genai_img2video", "mcp__social-flow__astra_genai_text2img", "mcp__plugin_social-flow_social-flow__astra_genai_text2img", "mcp__social-flow__astra_genai_edit", "mcp__plugin_social-flow_social-flow__astra_genai_edit", "mcp__social-flow__astra_genai_msr", "mcp__plugin_social-flow_social-flow__astra_genai_msr", "mcp__social-flow__astra_genai_video_status", "mcp__plugin_social-flow_social-flow__astra_genai_video_status", "mcp__social-flow__astra_genai_catalog", "mcp__plugin_social-flow_social-flow__astra_genai_catalog", "mcp__social-flow__astra_genai_jobs", "mcp__plugin_social-flow_social-flow__astra_genai_jobs", "mcp__social-flow__astra_genai_image_generate", "mcp__plugin_social-flow_social-flow__astra_genai_image_generate", "mcp__social-flow__astra_genai_image_edit", "mcp__plugin_social-flow_social-flow__astra_genai_image_edit", "mcp__social-flow__astra_genai_desktop_text2video", "mcp__plugin_social-flow_social-flow__astra_genai_desktop_text2video", "mcp__social-flow__astra_genai_desktop_img2video", "mcp__plugin_social-flow_social-flow__astra_genai_desktop_img2video", "mcp__social-flow__astra_genai_desktop_audio2video", "mcp__plugin_social-flow_social-flow__astra_genai_desktop_audio2video", "mcp__social-flow__astra_genai_desktop_extend", "mcp__plugin_social-flow_social-flow__astra_genai_desktop_extend", "mcp__social-flow__astra_genai_desktop_retake", "mcp__plugin_social-flow_social-flow__astra_genai_desktop_retake", "mcp__social-flow__astra_genai_desktop_keyframes", "mcp__plugin_social-flow_social-flow__astra_genai_desktop_keyframes", "mcp__social-flow__astra_genai_desktop_status", "mcp__plugin_social-flow_social-flow__astra_genai_desktop_status", "mcp__social-flow__tts_route", "mcp__social-flow__tts_catalog", "mcp__social-flow__tts_plan", "mcp__social-flow__tts_execute", "mcp__social-flow__tts_status", "mcp__plugin_social-flow_social-flow__tts_route", "mcp__plugin_social-flow_social-flow__tts_catalog", "mcp__plugin_social-flow_social-flow__tts_plan", "mcp__plugin_social-flow_social-flow__tts_execute", "mcp__plugin_social-flow_social-flow__tts_status", "mcp__social-flow__tts_astra_genai", "mcp__plugin_social-flow_social-flow__tts_astra_genai"]
 ---
 Begin in the project directory the user selected. If it is unclear, ask for it and wait.
 Complete [project setup](../project-init/SKILL.md) until `project_manage status` returns
@@ -39,7 +39,7 @@ For serialized fiction, [load character memory](../_shared/character-memory.md) 
 Read the approved episode's status and [episode authoring handoffs](../_shared/production-workflow.md#episode-authoring-handoffs). Dispatch a fresh implementer for each new prompt assignment, including a revision to one scene or part, or to one shot of a shot-video board. Supply the completed board and selected references. Reuse approved plans for assembly or execution within their original scope. Route any requested change to the underlying story or direction to its owning role first.
 
 A scene marked `generated_video` supplies one production prompt per take. Keep its number and ordered shots within each authorized scene or part request; on a shot-video board (`STORY.shotVideoVersion`) each shot is its own request. A `motion_html` scene goes to the slide builder with its graphic beats. Report any model limit that prevents the full scene from rendering. For any explicitly authorized Google Flow image or video work, register every non-`voiceOnly` episode character in the bound Flow project first before generating shot images, syncing shots, drafting or rendering. See [scene generation](../generate-cut-videos/SKILL.md).
-**Production order (user directive, 2026-10-31):** Follow [production order](../_shared/production-workflow.md): `shot_image` makes the image for each picture shot and any scene endpoints needed, `storyboard_scene.videoDirection` records the opening positions, emotion and any essential action (on a shot-video board `shot_prompt` records each shot's three states and opening positions, and the scene keeps its emotional arc). Follow [scene generation](../generate-cut-videos/SKILL.md) to produce each approved generated scene or part with its authored cuts. For assembly, use the take once and assign observed source intervals if the edit keeps several cards. Resume at the Blender animatic when the directed shots lack a current preview. Full-episode reviews run on request.
+**Production order (user directive, 2026-10-31):** Follow [production order](../_shared/production-workflow.md): `shot_image` makes the image for each picture shot and any scene endpoints needed, `storyboard_scene.videoDirection` records the opening positions, emotion and any essential action (on a shot-video board `shot_prompt` records each shot's three states and opening positions, and the scene keeps its emotional arc). Follow [scene generation](../generate-cut-videos/SKILL.md) to produce each approved generated scene or part with its authored cuts. For assembly, use the take once and assign observed source intervals if the edit keeps several cards. Resume at the subtitled Blender film when the owner has not accepted it yet or the directed shots lack a current preview. Full-episode reviews run on request.
 **Owner directive (2026-10-17): every delivered video is subtitle-free, including speech.**
 This supersedes older burned-subtitle exceptions and rendering recipes below. Use the clean
 master on every platform. No subtitle/caption typography may be generated into clips or
@@ -59,7 +59,7 @@ data/<channel>/episodes/<topic>/
 ├── .work/               # intermediates (gitignore — cards/ broll/ pcm/ manifest)
 └── output/
     ├── video/           # video.mp4 (subtitle-free) · cover.jpg · build-report.txt · delivery-proof.json · cost-report.txt
-    ├── threads/post.md  # 반말 (casual) body + video link on the last line (no attached image)
+    ├── threads/post.md  # 반말 (casual) body, no link; the video goes on the post itself
     ├── instagram/caption.md
     ├── facebook/post.md
     └── youtube/meta.md  # title · description · tags · thumbnail
@@ -69,8 +69,8 @@ For staged H3 footage, assemble the selected draft takes for review. Keep their 
 
 ## Absolute rules
 Read [production-mode.md](../storyboard/references/production-mode.md) at entry. The six video-ratio ids (`full_video` · `video_80` · `video_50` · `video_30` · `video_lt10` · `no_video`) are the project's saved video ratio in `.social-flow/models.json`, written into `PRODUCTION.mode` with `renderRatioVersion:1` when the episode is created; the six-choice menu belongs to project-init or an explicit change request, not to every episode. The per-episode step is the cost quote and its spending approval: present the first-pass and retry-inclusive costs and the budget cap, bind the approval to that quote, and reuse an existing approval on resume. The ratio is a planning target and the cost ceiling — the band's upper bound and the budget are enforced; fewer generated cuts than the target is reported, never padded. Run `check-production.js storyboard/ --selection` before assets.
-For shot effects, follow [model-aware effects](references/video-sound.md): prepare the selected adapter request, persist effect ownership, preserve scene sounds from the chosen video soundtrack, and time separate psychological cues to the visible reaction. Read [production-mode.md](../storyboard/references/production-mode.md) at entry: present the six render-ratio choices **with first-pass and retry-inclusive costs and the budget cap**, then persist the user's selection. Reuse an existing approval on resume. Run `check-production.js storyboard/ --selection` before assets.
-For imported generated clips, follow [the reuse input contract](../storyboard/references/scenes-schema.md#existing-generated-clip-input-visualreuse). Skip source-image and video generation for `visual.reuse`; never send that shot to an API. Existing 720p clips are eligible; the 1080p output canvas is not a source minimum. Repair missing metadata with [inspect-reuse.js](references/inspect-reuse.js) and review the existing playback. Missing old records do not authorize paid regeneration. Run `check-production.js storyboard/ --before-call N` before every new video call in either mode. Before assembly, run `check-production.js storyboard/ --ready --manifest`; hybrid imports require current playback reviews too, and every generated still needs its style read in `.work/still-review.json` ([still-generation.md](references/still-generation.md) §3). `--ready` also measures every accepted clip with [measure-motion.js](references/measure-motion.js) (full-video.md §Measured motion): a clip that reads as a still, or one whose action starts after the first second with `edit.in` at 0, never enters the timeline, and `verify-assembled.js` measures every card of the assembled reel the same way.
+For shot effects, follow [model-aware effects](references/video-sound.md): prepare the selected adapter request, persist effect ownership, preserve scene sounds from the chosen video soundtrack, and time separate psychological cues to the visible reaction.
+For imported generated clips, follow [the reuse input contract](../storyboard/references/scenes-schema.md#existing-generated-clip-input-visualreuse). Skip source-image and video generation for `visual.reuse`; never send that shot to an API. Existing 720p clips are eligible; the 1080p output canvas is not a source minimum. Repair missing metadata with [inspect-reuse.js](references/inspect-reuse.js) and review the existing playback. Missing old records do not authorize paid regeneration. Run `check-production.js storyboard/ --before-call N` before every new video call in either mode. Before assembly, run `check-production.js storyboard/ --ready --manifest`. Missing playback or still reviews (`.work/still-review.json`, [still-generation.md](references/still-generation.md) §3) are warnings. `--ready` also measures every accepted clip with [measure-motion.js](references/measure-motion.js) (full-video.md §Measured motion): a clip that reads as a still, or one whose action starts after the first second with `edit.in` at 0, is a warning to inspect, and `verify-assembled.js` measures every card of the assembled reel the same way.
 Before every new video request, follow [video-duration.md](references/video-duration.md): calculate measured source coverage and request the shortest supported duration. Preserve the selected model/resolution and refresh the quote when timing changes.
 For `PRODUCTION.mode:"full_video"`, use [full-video.md](references/full-video.md) instead of the hybrid visual steps below. Its source images, spatial prompts, native soundtrack, video QA and plain-video manifest override the hybrid slot cap, person requirement and HTML-only explanation rules; the no-marks-over-video rule still applies. On a video request, compile the selected shot, scene or part with `video_plan`. Inspect its model-specific timing, camera, action, audio and references before approval. For partial ratios the selected share of new cuts is the target and the cost ceiling: plan generated video up to the band's upper bound and the budget, use the normal visual steps for the rest, and report when fewer cuts than the target are generated (the lower bound is not enforced). The episode choice overrides the old generated-slot cap; `hook_only`, `stills_only` and `hybrid` are legacy ids kept only for resumed boards.
 Before assets, apply [render-routing.md](../storyboard/references/render-routing.md). read the director’s saved `STRUCTURE.scenes[].render`; run `check-scenes.js` to verify the handoff. Do not collapse still-camera, character, object and data-graph cuts into one HTML choice. Camera HTML uses `kind:"camera"` and the shared camera template; it is not true subject motion. Read [visual-direction.md](../storyboard/references/visual-direction.md) for episode repetition limits and the playback review. Data graphs, including donut/pie compositions and geographic maps, use [chart-design.md](../storyboard/references/chart-design.md), the shared SVG template and source-linked focus beats. Never substitute a numeric card for a chart.
@@ -112,8 +112,8 @@ Use [story-quality.md](../storyboard/references/story-quality.md) to improve the
    screen of nothing but the hook title and the hero number, so broken glyphs write off the
    whole episode. **The opening follows its scene’s render mode**; video is optional unless the channel explicitly
    enables `hook_video`. A selected motion background is made from the cover still (§3, on the saved
-   video model with its audio off; the builder keeps only the video track so narration and the
-   code-rendered title stay), or **a real recorded clip** (2026-08-15 — scrolling the
+   video model with its audio off; the builder keeps only the video track, the narration stays and
+   nothing is typed over the clip, rule 16), or **a real recorded clip** (2026-08-15 — scrolling the
    finished site, running the tool, as the cover **background**; the movement in the first
    frame is aimed at the 84.8–93.8% skip rates measured in practice). The clip has to be a
    user-supplied recording or an ingest artifact; don't use someone else's copyrighted
@@ -168,7 +168,7 @@ Use [story-quality.md](../storyboard/references/story-quality.md) to improve the
    source), cover uses the bottom block, and nothing else is typed over the picture. Don't build
    boxes, UI slabs or full-screen dims across the middle of a photo-backed points frame — the
    background photo showing through is what makes it a video; cover it and it's a slide
-   (user's note 2026-08-12, "too PPT-ish"; the lit slabs of the studio-stage slide in CLAUDE.md
+   (user's note 2026-08-12, "too PPT-ish"; the lit slabs of the studio-stage slide
    are a different object and this sentence does not concern them). Gradient scrims are off altogether
    (owner 2026-08-25 — no top/bottom bars; the template's `scrim=` parameter draws nothing).
    Since the photo has become the screen itself, make points backgrounds **photoreal shots
@@ -266,9 +266,9 @@ Follow [delivery preflight and continuation](references/delivery-continuation.md
   call. That's why the playback factor goes in here too: `build-reel.sh` sizes its speech-rate
   band and its chapter minimum from it, and §7.5's pass takes its factor from the same line, so
   the build and the ship can't disagree about the speed.
-- **Don't delete `.work/cost-tally.tsv` or `.work/cost-forecast.tsv`.** Since 2026-09-04 the
-  storyboard bills nothing (its §5 plans and stops), so the tally starts empty here and
-  **every line in it is written by this skill** — stills, slide arts, clips, TTS, music. The
+- **Don't delete `.work/cost-tally.tsv` or `.work/cost-forecast.tsv`.** Shot images
+  drawn before this skill are in `.work/events.jsonl`, not in the tally; compare the two with
+  `events-to-tally.js` (§10) before checking a budget. The
   forecast file is the storyboard's projection; §10 sets the two side by side, which is the
   only way an estimate ever gets corrected. A missing forecast isn't a blocker — say so in
   the report instead of comparing against nothing.
@@ -307,7 +307,7 @@ them, so its `storyboard/images/` fills here. **Skip the whole section on the sh
 recording); a **mixed** episode still generates the stills its generated scenes name. Slide
 scenes have no still here either — their screen is HTML, authored at §3.6.
 
-**Persistent locations.** Bind the shared set to each shot’s own camera and blocking. Render the required [Blender storyboard animatic](../compose-blender/SKILL.md) before requesting shot images. Cast sheets supply appearance. Use `location_manage previz` only for local playback on explicit request.
+**Persistent locations.** Reuse one [complete Blender site](../storyboard/references/whole-location-sets.md) across episodes. Check its survey review and revision. Bind each shot’s zone, camera and blocking within that world. Render the required [Blender storyboard animatic](../compose-blender/SKILL.md) before requesting shot images. Cast sheets supply appearance. If the owner has not accepted the board's [subtitled film](../_shared/production-workflow.md#the-seven-steps-of-an-episode-user-directive-2026-12-24) yet, show it and edit from it first, then show the real looks of outfits, props and backgrounds.
 
 **The plan clears rule 13 first.** Go through each `bgPrompt` and the footage stills against
 absolute rule 13's list with profile.md §3 open for the target person — no still life as a
@@ -380,11 +380,10 @@ means generating something nobody approved.
   "the subject" instead of a body) rather than editing the string by hand.
 - Follow [character-identity.md](../channel/references/character-identity.md) for cast directions: recompile current identities, compare source hashes, and apply image/video/dialogue/voice guidance to their respective generation lanes.
 - **`visual.character` — who is on screen.** The references are the sheet panels the character's
-  `panels.json` registers (`character-panels.js` `canonicalReferences`): `shot_image` selects panels for the still. The video call uses [faces first, then additional views](../_shared/video-routing.md#shot-character-references). The next referenced identity starts a new scene at an authored cut. A missing panel is reported for `character_panel` to make — never replaced by a
+  `panels.json` registers (`character-panels.js` `canonicalReferences`): `shot_image` selects panels for the still. The video call uses [one sheet per character](../_shared/video-routing.md#shot-character-references). The next referenced identity starts a new scene at an authored cut. A missing panel is reported for `character_panel` to make — never replaced by a
   body-only picture or an older full-body file. A live-action character keeps its single image
   (`real.png`). The reference lane is the saved video model's
-  (`astra_genai_msr`, `seedance_reference` or `fasth3_omni_reference` as the plan selects;
-  model input limits are validated in code) — a saved model that cannot take the required references is reported for an explicit
+  (the plan selects it; model input limits are validated in code) — a saved model that cannot take the required references is reported for an explicit
   exception, not swapped. The full rule is
   [video-model-selection.md](references/video-model-selection.md) §The character panels.
 
@@ -420,7 +419,7 @@ means generating something nobody approved.
   whose own audio ships, speech = a quote clip): one frame a second through OCR for burned
   text, the audio track against the plan, the local ASR for a line the prompt never wrote.
   Exit 2 lists findings. Accidental type on the picture breaks the subtitle-free delivery rule, so
-  fix it within the existing authorization — crop the clip, or replace it off the same PNG with the
+  fix it within the existing authorization — use a take without it, or replace it off the same PNG with the
   artifact locks ("keep it subtitle-free" in a Seedance lock; `no speech, no dialogue` in the `Audio:` sentence) — and record
   the finding with the frame time and words in the build record. No approval is asked; only a
   replacement that needs new spend goes through the budget check (`--before-call`)
@@ -451,15 +450,15 @@ All `still_camera` cuts use the unchanged shared camera HTML template and runtim
   **`seen from behind, face turned away`** so the person is clearly visible.
   The cover capture (`bg=./scene-1.png`) and the video model's input use the same file, so when the cover
   ends that photo starts moving.
-- **BGM**: the storyboard already decided this. Read `window.MUSIC` and each shot's `sound`
-  (scenes-schema §music cues) and turn them into files the builder can find.
+- **BGM**: for a music-only request ("배경음악 넣어줘" / replacing an episode's score), follow [score-music](../score-music/SKILL.md). Otherwise the storyboard already decided this: read `window.MUSIC` and each shot's `sound`
+  (scenes-schema §music cues) and turn them into files the builder can find. Never fabricate `auditions[].heard` from loudness curves — let a human hear generated takes before recording auditions.
 
   For gateway H3, read `h3BackgroundMusic` on the selected take. If included, listen to the clip and carry its soundtrack into the edit. Use `sound.audioSource:"video"` on cards that play the clip audio. Include narration and inner thoughts in that take’s native soundtrack. A changed line needs a fresh take. An unspotted legacy board skips the implicit music bed on cards whose selected H3 take records an include or exclude choice.
 
   **`MUSIC.$timeline` takes precedence:** follow [timeline scoring](../storyboard/references/scenes-schema.md#music-cues-windowmusic-sound). Prepare only referenced files (`base` → `.work/bgm.wav`, others → `.work/bgm-<name>.wav`, or catalog assets).
   An empty timeline plays no separate music bed. Omit `sound.cue` / `sound.musicGain`. Plan entry/exit by dramatic event, then set shot-ID/offset anchors from accepted footage.
   Assembly resolves actual frames, preserves music across cuts and writes `work/music-timeline-resolved.json` (`not_reviewed`). Prepare enough source audio for each span. This covers build-reel cards, not separately spliced clips/outros or build-screencast.
-  Generate new episode score with the connected ACE Music service. If it is unavailable,
+  Generate new episode score with the latest Google Lyria model. If it is unavailable,
   leave the cue pending. Attach its downloaded file and song ID through `story_music.cues[].recording`
   before assembly. The provider examples below describe historical jobs and channel assets.
   Audition each selected excerpt over the actual picture and dialogue against the dry mix with
@@ -467,9 +466,9 @@ All `still_camera` cuts use the unchanged shared camera HTML template and runtim
   release at the spoken word or action. Choose dry when that works better. See
   [spotting and auditioning a scene](references/bgm-scoring.md#spotting-and-auditioning-a-scene).
   **Every scene has a music decision before assembly (user directive, 2026-11-14).** Run `story_music {path}` first and decide the scenes it lists as undecided, with the saved `direction` in view (storyboard §3 Music spotting). `$timeline: []` with no decisions means nobody chose, not that the episode has no score.
-  Read `story_music` before generating. Trace the full passage through `intentTrace` and translate the director's feel and discovery order into English musical actions. For a score call `music_plan` with scope storyboard, the cue name as assetId and shot-relative turns. Example: `turns:[{spanId:"return",shotId:"s0002",atSeconds:1,action:"Stop the low pulse and let the open fifth settle",use:"statement"}]`. Include every return in order. Never append a free-text override. Compare the preview against the spoken lines, timing and intended surprise. Repeat the identical request with `confirm` equal to the returned `review` immediately before an authorized call. Only a fresh ready response supplies a new score prompt. Send only the musical prompt and supported options. Reuse keeps the selected bars. Blocked requires correcting the reported problem. Never retry an uncertain submission without reconciling its ID. Standalone songs outside an episode use scope standalone.
+  Read `story_music` before generating. Trace the full passage through `intentTrace` and translate the director's feel and discovery order into English musical actions. For a score call `music_plan` with scope storyboard, the cue name as assetId and shot-relative turns. Include the verified `reserveUsd` in both calls. Run `music_execute` with the returned `planId` only within the approved budget. Store the Google interaction ID in `songId`. Example: `turns:[{spanId:"return",shotId:"s0002",atSeconds:1,action:"Stop the low pulse and let the open fifth settle",use:"statement"}]`. Include every return in order. Never append a free-text override. Compare the preview against the spoken lines, timing and intended surprise. Repeat the identical request with `confirm` equal to the returned `review` immediately before an authorized call. Only a fresh ready response supplies a new score prompt. Send only the musical prompt and supported options. Reuse keeps the selected bars. Blocked requires correcting the reported problem. Never retry an uncertain submission without reconciling its ID. Standalone songs outside an episode use scope standalone.
 
-  Attach name and recording with `story_music.replacePassages.expectedBoardSha256` from the current report. In the same call upsert any changed offsets and supply top-level `auditions` for each occurrence. Include spanId, songId, sha256, observedOffset (even zero), use (statement, replay or variation), heard (the observed musical result) and clock (ordered shotId and full edited durationSeconds for each covered shot). Preserve previous recordings. A changed brief needs a separate cue name. Compare both previews over the complete passage. Inspect `work/music-passage-mix.json` after music comparison for post-duck windows, especially the hook and short releases. A composite native track only estimates separation. Check the words and key sounds by ear.
+  Attach name and recording with `story_music.replacePassages.expectedBoardSha256` from the current report. In the same call upsert any changed offsets and supply top-level `auditions` for each occurrence. Include spanId, songId, sha256, observedOffset (even zero), use (statement, replay or variation), heard (the observed musical result) and clock (ordered shotId and full edited durationSeconds for each covered shot). After a join, name the watched film's receipt as `film` instead of typing each `clock`, and pass the same `film` to `music_plan`: card lengths are a plan, and the takes differ. Preserve previous recordings. A changed brief needs a separate cue name. Compare both previews over the complete passage. Inspect `work/music-passage-mix.json` after music comparison for post-duck windows, especially the hook and short releases. A composite native track only estimates separation. Check the words and key sounds by ear.
   A cue comes back as long as the model makes it: read the measured duration, then set `sourceStartSeconds` or the span to fit. A span resting more than `maximumSeparationLu` (20) under the speech, or one that loops, is a `⚠ music` line in the build report.
 
   **Check the score across cuts.** For custom masters as well as standard builds, listen
@@ -478,23 +477,23 @@ All `still_camera` cuts use the unchanged shared camera HTML template and runtim
   recording repeats, check which character or event the audience should recognize.
   Never fill unrelated scenes with the same excerpt, a spare track or a previous
   episode's score. If a cue still feels wrong after adjusting its timing and level,
-  request a new ACE Music take or leave the scene dry. Report unavailable ACE Music
+  request a new Google Lyria take or leave the scene dry. Report unavailable Google Lyria
   and keep the cue pending. When reproducing an unchanged historical cut, preserve its
   recorded files, including channel beds, along with the original placements, gain and
   cue instructions.
   Use `sound.musicGain` for shot-relative gain curves and `$mix.ducking` for threshold,
   wet mix and detector lookahead as well as ratio/attack/release. Existing boards keep their defaults. The hook is handled there
   too: card 0 sits a further `BGM_HOOK_LU` (6) down and ramps back from card 1, so the opening
-  needs no drone cue. So the prompt only has to make the bed *fit* — the established wording is
-  "leaves space for a spoken voiceover, no melody in the vocal frequency range". The build
+  needs no drone cue. The brief asks for a clear vocal range by itself where a span of the cue covers a spoken
+  line, so `direction` holds only what is particular to the cue. The build
   report prints the separation under speech with the ducking depth it measured and the
   whole-timeline figure next to it. Two craft knobs exist for an A/B and are off or at their old
   values by default: `BGM_EQ` (a dB scoop at 250 Hz and 2.5 kHz) and `DUCK_RATIO` /
   `DUCK_ATTACK` / `DUCK_RELEASE`. Where those numbers come from, and which parts of this are
   evidence and which are our own practice: [bgm-scoring.md](references/bgm-scoring.md).
 
-  Follow [music routing](../_shared/music-routing.md) for the ACE handoff and recording identity. Compare the same accepted picture and native sound with music on and off. Record the audible difference in the [score review](references/bgm-scoring.md#final-mix-evidence).
-- **Audience-only sound.** Read `storyboard_read.audienceSpotting`. An original musical stinger, riser or drone uses ACE. Bind its downloaded recording in `sfxEntries` and place the event with `storyboard_apply.audienceEffects`. A selected catalog sound can be reused. Leave location sound in the video. [Placement](references/video-sound.md#audience-effects)
+  Follow [music routing](../_shared/music-routing.md) for the Lyria plan and recording identity. Compare the same accepted picture and native sound with music on and off. Record the audible difference in the [score review](references/bgm-scoring.md#final-mix-evidence).
+- **Audience-only sound.** Read `storyboard_read.audienceSpotting`. An original musical stinger, riser or drone uses Google Lyria. Bind its downloaded recording in `sfxEntries` and place the event with `storyboard_apply.audienceEffects`. A selected catalog sound can be reused. Leave location sound in the video. [Placement](references/video-sound.md#audience-effects)
   Generate a missing asset only for a used audience cue. Describe physical actions and room
   sound in the video prompt and keep the accepted video soundtrack.
   Listen to a new effect once before it goes into the manifest — a whoosh with a tail under
@@ -514,7 +513,7 @@ was using. The convention's source of truth is
 printf 'image.gpt-image-2.high\t1\tproduce: cover background regenerated\n'          >> .work/cost-tally.tsv
 printf 'seedance.2-0.1080p\t4\tproduce: b-roll a1 — requested 4s, used 4s\n'         >> .work/cost-tally.tsv
 printf 'seedance.2-0.1080p\t5\tproduce: motion background i3 — 5s cut\n' >> .work/cost-tally.tsv
-# Record actual ACE usage and its billing basis from the generation receipt.
+# Record actual Lyria usage and its billing basis from the generation receipt.
 ```
 
 One place where the unit is easy to get wrong.
@@ -524,7 +523,7 @@ One place where the unit is easy to get wrong.
   value is converted from the official example price, so comparing the two later checks the
   conversion.
 
-Record the ACE receipt and its billing units. Report an unknown price separately when the price table lacks an entry.
+Record the Lyria receipt and its billing units. Report an unknown price separately when the price table lacks an entry.
 
 **Carry on the decision log too** (`.work/decisions.tsv`, started by storyboard —
 [decision-log.md](../autoproduce/references/decision-log.md)). Produce is where most of the
@@ -533,7 +532,7 @@ because a key was missing. A fallback that reaches the deliverable without a lin
 an unexplained difference between the storyboard's plan and the video.
 
 ```bash
-printf 'produce\tmusic_source\tepisode BGM\tACE Music\tACE Music; selected instrumental excerpt\n' >> .work/decisions.tsv
+printf 'produce\tmusic_source\tepisode BGM\tGoogle Lyria\tGoogle Lyria; selected instrumental excerpt\n' >> .work/decisions.tsv
 printf 'produce\tfallback\tmotion background i3\thold\tARK_API_KEY absent for the saved Seedance model — waiting for the key, no silent engine switch; recorded in build-report.txt\n' >> .work/decisions.tsv
 ```
 
@@ -553,7 +552,7 @@ order.
 
 1. **Generate `slide.arts` first** when the array is set — `slides/assets/s<shot>-<slug>.png`,
    tactile 3D illustration or photoreal 3D object, soft studio light, consistent material
-   and camera, transparent background, no readable text (the host image tool under Codex/Grok, else `image_local_generate`; gpt or mlx where the plan says so). Log each call in
+   and camera, transparent background, no readable text (the saved image model). Log each call in
    `.work/cost-tally.tsv`. Sit a principle actor with `h.fig`.
 2. **Author the HTML** from the matching template. Data graphs copy
    [chart-slide-template.html](../storyboard/references/chart-slide-template.html) and its two
@@ -609,21 +608,17 @@ many to shoot is how states go missing):
 ```bash
 REF=${CLAUDE_PLUGIN_ROOT}/skills/produce/references
 FORMAT_ENV="$PWD/.work/format.env" \
-  $REF/capture-reveals.sh <idx> "file://$PWD/.work/frame.html?i=<idx>&alpha=1&scrim=1&dim=1" .work/cards/a<idx>r 1
+  $REF/capture-reveals.sh <idx> "file://$PWD/.work/frame.html?i=<idx>&bg=./scene-<n>.png&scrim=1&dim=1" .work/cards/a<idx>r 0
 ```
 
 | Scene | URL parameters (reveal= excluded) | Alpha |
 |---|---|---|
 | **cover (code-rendered — absolute rule 10)** | `?i=n&bg=./scene-n.png&scrim=1&dim=0` | 0 |
-| points (over b-roll/motion) | `?i=n&alpha=1&scrim=1&dim=1` | 1 |
 | points (still background) | `?i=n&bg=./scene-n.png&scrim=1&dim=1` | 0 |
-| quote (over a speaking clip) | `?i=n&alpha=1` | 1 |
 | quote (static quote card) | `?i=n&bg=…&scrim=1&dim=2` | 0 |
 
-**A motion-background scene (`visual.video`) is the table's "points (over b-roll/motion)"
-row** — the alpha capture carries only the text and §6's assembly lays the video underneath.
-On an illustration-mode episode, keep `&light=1` on this scene too (ink text over a
-white-keyed video — the light wash comes along in the alpha capture).
+**A motion-background scene (`visual.video`) or a speaking clip needs no text capture** —
+nothing is typed over a moving picture (rule 16), so §6 lays the plain clip.
 
 **The scrim layer is off** (owner 2026-08-25 — no top/bottom gradient bars): the template
 keeps the `scrim=`/`dim=` URL parameters so existing capture commands still run, but draws
@@ -754,7 +749,7 @@ printf 'tts.elevenlabs\t1.120\tproduce: narration, 5 scenes, character cost 1120
 
 A Gemini or ElevenLabs key, permission, quota, or output-format error stops generation
 and reports the actual cause; never silently fall back to another engine or older model.
-ElevenLabs speech uses `eleven_v4` only. Local TTS engines are removed.
+ElevenLabs speech uses `eleven_v4` only.
 
 ### 6. Write the manifest + build
 
@@ -814,6 +809,14 @@ assembling an episode. It defines source in-points, moving handles, narration ma
 boundary review. Assembly reads each scene's outgoing `exitTransition` from scenes.js. A generated take contains its internal cuts. Use the next part’s `entryTransition`, which defaults to a straight cut, and apply the scene exit once after the final part. For separately assembled cards, read the incoming card’s `transition` and `edit`. The builder automatically
 compiles them into `cards.resolved.tsv`; a contradictory explicit card option blocks assembly.
 Do not hand-copy joins or use a separate concatenation exporter for delivery.
+To watch takes joined before delivery, use [join-cut-videos](../join-cut-videos/SKILL.md) instead of a one-off script.
+To publish that film, pass its receipt to the builder: `JOINED=<receipt> $REF/build-reel.sh .work storyboard/`. The list in it
+decides takes, cuts and levels, and the builder writes `cards.tsv` and `segs.tsv` from it. Every check, the music, the outro and
+`speedup.sh` stay as they are. Under `JOINED` the music ducks from `joined/key.wav`, the sound of the shots that have a spoken line, so a
+loud shot nobody speaks in keeps its music (`DUCK_KEY=whole` keys from all of the film's sound). A `feature` or sung span over shots
+without lines plays `BGM_FRONT_SEP` (3) LU under the reference instead of `BGM_SEP` (10); set it by ear. Every later build of that film needs `JOINED` too. Change trims, takes, upscaled files and joins in the
+list, not on the board, render it under a new name and pass the new receipt. A warning about `edit.in`, `edit.out`, `edit.pre` or
+`edit.post` means a row of the list.
 
 Use `edit.in` to select the source-video start, `edit.pre`/`post` for breathing room and
 `edit.transitionSeconds` for a moving join's duration. Defaults are zero pre-roll and 0.12s
@@ -829,7 +832,7 @@ record observations in `edit-review.md` with the final master hash. The machine 
 counts and applied joins; the review checks whether the edit actually feels continuous.
 
 **Legacy sidecar styling — `SUB_MODE=word|phrase` and the `SUB_*` variables.** They shape only the ASS layout of a
-requested `SUB=1` sidecar (the word/phrase grammar measured in docs/research 2026-08-29 and 2026-09-02); nothing is burned, and the SRT keeps whole sentences.
+requested `SUB=1` sidecar; nothing is burned, and the SRT keeps whole sentences.
 
 **The still move comes from the storyboard, not from taste.** A still's
 `visual.camera.movement` (when the storyboard wrote one — directing-grammar §5's Still
@@ -885,10 +888,10 @@ moving picture, so a filmed scene's text fields stay empty) and exists for the m
 right; when a narration-covering scene has several segments, drop the `@` and repeat the same
 path (the builder joins the playback with `-ss`).
 
-The visual column: a state PNG / `video.mp4::overlay.png` (cover, speaking, motion
+The visual column: a state PNG / a plain video clip (cover, speaking, motion
 background) / `A|B` (sub-reveals — even a sentence that reads several bullets together brings
 them on screen one at a time). **A motion-background scene**'s segment visual is
-`.work/motion/motion-i<idx>.mp4::statePNG` (the alpha capture) — with several segments,
+`.work/motion/motion-i<idx>.mp4` with no overlay — with several segments,
 repeat the same video path (the builder joins the playback with `-ss`, pulled forward by the
 xfade offset).
 
@@ -1089,6 +1092,8 @@ relationship, then the surprising opening incident without its payoff. Adapt to 
 channel language and platform. Include any approved Facebook source/related link in
 that same comment. Respect opt-outs; production prepares this copy without posting it.
 
+If `storyboard/commerce.json` exists with `status: "confirmed"` (from [story commerce](../story-commerce/SKILL.md)), run `commerce_parity {action:"prepare", target:"master"}` with three times for each declared read, then `action:"review"` against the confirmed real product reference (the live listing when `listingUrl` is set, or the real brand asset for listing-free brand PPL). A pass records `revisions.verifiedMasterSha256`. A failure clears it and adds a product-specific hold. Respect `serial.linkThisEpisode: false` on T4 plant/echo episodes (preserve continuity and any required disclosure without drafting a shopping-link pointer). Otherwise, draft required commercial/category disclosures and any product pointer inside the existing platform copy and single `output/<platform>/first-comment.md` (never duplicating first comments or adding unauthorized pin instructions), keeping the delivered video clean and subtitle-free.
+
 For numbered stories, use `STORY.titlePlan.headline` as the platform title or the
 first line of the TikTok caption. Use the same unnumbered headline when drafting
 supporting copy. The plan's `thumbnailCue` guides the episode cover.
@@ -1096,7 +1101,7 @@ supporting copy. The plan's `thumbnailCue` guides the episode cover.
 Before drafting, jot down 3–4 entry points: an event, number, question or scene. Evidence for varying openings is limited (`korean-style.md` §Evidence grades).
 
 Read `../platform-guide/references/platform-playbook.md` and rewrite per platform — a short Threads
-body in casual (반말) spoken register carrying one judgment of ours (§3) + the video link on the last line / an IG caption with a hook in
+body in casual (반말) spoken register carrying one judgment of ours (§3), no link / an IG caption with a hook in
 the first 125 characters and a save CTA / an FB structured body plus the first-comment link copy /
 YouTube in the playbook §6 contract — one spoken sentence for the title with the topic noun in its
 first half, a description whose first line is a second hook in different words, and `meta.md` in
@@ -1124,11 +1129,10 @@ python3 $PG/check-batch.py ../*/output/threads/post.md   # ranking only across t
 Exit codes read as in §5; `check-meta.js` exit 2 is fixed and rerun like an S1. Its 0 means
 "layout and verbatim leak clean" — a paraphrased result is what the blind read above and the
 §10 reviewer catch (the reviewer reads meta.md before it opens scenes.js for that reason).
-**Threads doesn't get
-a cover image attached** — the link preview card takes that spot, so `post.md` holds the body
-and the link URL only. The link slot is the IG reels permalink, whose value isn't known until
-publish time — leave a placeholder like `<IG_REELS_URL>` in `post.md` and let publish fill in
-the real URL. Save each under `output/<platform>/`, and finalize the video and cover with
+**Threads carries the
+video on the post itself**, so `post.md` has no link and no cover image. Only an episode that
+can't carry a video adds a self-reply line with the `<IG_REELS_URL>` placeholder, which publish
+fills in. Save each under `output/<platform>/`, and finalize the video and cover with
 `cp .work/reel-fast.mp4 output/video/video.mp4` ·
 `cp .work/cover.jpg output/video/cover.jpg` (not when `output/cover/render.json` exists — [generate-cover](../generate-cover/SKILL.md) owns it) ·
 `cp .work/build-report.txt output/video/` ·
@@ -1198,7 +1202,7 @@ Read `cost_exit` as it is (the verdict's source of truth is
 
 - **0** — the total is that episode's cost.
 - **1** — copy the `!!` lines into the report verbatim. On `unknown key`, fix the key name and
-  rerun; on `price unconfirmed` (currently just BGM), append **"1 item excluded from the
+  rerun; on `price unconfirmed`, append **"1 item excluded from the
   total"** after the total. **Never read 1 as a pass.**
 - **3** — there's no ledger. Confirm that this episode really made no generation calls, and if
   it did, count the files, backfill the ledger, and say in the report that you backfilled it.

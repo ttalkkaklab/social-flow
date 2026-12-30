@@ -4,12 +4,17 @@ import { execFileSync } from 'node:child_process';
 import { z } from 'zod';
 import { GoogleGenAI } from '@google/genai';
 import { requireGeminiKey, requireElevenLabsKey, elevenLabsBaseUrl } from './config.js';
-import { GEMINI_INLINE_LIMIT, uploadGeminiFile } from './gemini-media.js';
+import { uploadGeminiFile } from './gemini-media.js';
 import { bareFilenameSchema, saveAudioFile } from './media-utils.js';
 export const LYRIA_SONG_MODELS = ['lyria-3-clip-preview', 'lyria-3.5', 'lyria-4'];
 export const DEFAULT_LYRIA_SONG_MODEL = 'lyria-4';
 export const LYRIA_REF_MIN_SECONDS = 3;
 export const LYRIA_REF_MAX_SECONDS = 307;
+/**
+ * Google's inline ceiling per request (file-input-methods, read 2026-12-24). A Files API reference expires after
+ * 48 hours and ends previousInteractionId edits; an inline one lasts as long as the stored interaction (up to 55 days).
+ */
+const LYRIA_INLINE_LIMIT = 100_000_000;
 export const LYRIA_ZERO_CHARGE_BLOCK_CODES = new Set([
     'prohibited_content', 'recitation', 'safety', 'blocklist', 'content_blocked',
 ]);
@@ -197,7 +202,7 @@ export async function generateLyriaSong(raw) {
             { type: 'audio', mime_type: info.mimeType, data: data.toString('base64') },
         ];
         const inlinePayloadSize = Buffer.byteLength(JSON.stringify({ ...requestBody, input: inlineInput }));
-        if (inlinePayloadSize <= GEMINI_INLINE_LIMIT) {
+        if (inlinePayloadSize <= LYRIA_INLINE_LIMIT) {
             requestBody.input = inlineInput;
             refTransport = 'inline';
         }

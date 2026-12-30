@@ -186,9 +186,9 @@ five read — so it now sits here, in `check-meta.js` (verbatim copies of
 ## §4 Instagram
 
 - **Reels**: one public HTTPS videoUrl. Complete the hook in the caption's
-  first 125 chars; a save/share prompt is optional. The profile grid center-crops to a
-  square — titles and figures must sit in the vertical center band (y≈420–1500)
-  to stay readable in the grid.
+  first 125 chars; a save/share prompt is optional. The profile grid crops to the
+  centre 3:4 and the feed share to the centre square — titles and figures in the
+  vertical center band (y≈420–1500) stay readable in both.
 - **Carousel**: 1–10 images (API hard limit 10), all cards unified as JPEG
   (the IG API takes JPEG and force-crops to the first card's aspect ratio).
 - Images and video can't be swapped after publishing (only the caption is
@@ -199,7 +199,8 @@ five read — so it now sits here, in `check-meta.js` (verbatim copies of
 
 ## §5 Facebook
 
-- Page posts. Video goes up via `/videos` as a regular video (not a reel).
+- Page posts. A 9:16 short of 3–90 seconds goes up as a Page Reel (`reel: true`);
+  a longer video goes up as a regular Page video.
 - Subheadings and bullet structure are allowed in the body — the highest
   information density of the four platforms.
 - **Links are banned in the body → post them as the first comment via
@@ -250,7 +251,7 @@ five read — so it now sits here, in `check-meta.js` (verbatim copies of
 - **Always upload private first** (user directive 2026-08-19) — attach the
   thumbnail, subtitles, playlist and the portrait first frame, then flip to
   public. Publishing straight to public shows a mid-sentence frame while the
-  cover is still being attached (publish §3-1).
+  cover is still being attached (publish rule 9).
 - Custom thumbnails apply to **landscape surfaces only** — the portrait surfaces
   (Shorts feed · Shorts tab) take a separate frame, set in a browser at
   `studio.youtube.com/video/<id>/edit` → `⋮` over the portrait image →
@@ -371,9 +372,9 @@ five read — so it now sits here, in `check-meta.js` (verbatim copies of
   figure; no subtitle line, no source. **The first frame of every surface must
   be the cover** — if an automatic frame (mid-speech, etc.) is still there,
   publishing isn't done.
-- **The first second is measured, not assumed** — after the build, the first
-  subtitle cue's start time is read off the shipped SRT and reported, with the
-  t=0 frame captured beside it. Past 1.0s it warns; it never fails the build,
+- **The first second is measured when a subtitle sidecar was requested** — after
+  the build, its first cue's start time is reported, with the t=0 frame captured
+  beside it. Past 1.0s it warns; it never fails the build,
   because by then the episode is encoded and the fix belongs to the board (the
   hook sentence starts later than the cut does), not to the encoder.
 - Never burn subtitles into a video. Optional SRT tracks may be uploaded separately to YouTube when requested.
@@ -422,8 +423,8 @@ five read — so it now sits here, in `check-meta.js` (verbatim copies of
 - [ ] Hashtag limits exceeded (Threads >1; YT missing the preset's `#Shorts` or past
       60, where YouTube ignores every one)
 - [ ] The brand logo shows in the cover's first 3 seconds (a skip signal)
-- [ ] The first subtitle cue starts later than 1.0s — the build measures it off
-      the shipped SRT and warns, and a muted viewer spends that second with
+- [ ] A requested subtitle sidecar's first cue starts later than 1.0s — the build
+      measures it and warns, and a muted viewer spends that second with
       nothing to read (§7)
 - [ ] The cut ends on an outro the channel doesn't publish, or drops the one it
       does — `shortform_outro` in the profile front matter (`on` when the key is

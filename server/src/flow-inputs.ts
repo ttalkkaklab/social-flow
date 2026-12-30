@@ -14,6 +14,8 @@ type Row = Record<string, unknown>;
 const object = (value:unknown):Row => value && typeof value === 'object' && !Array.isArray(value) ? value as Row : {};
 const list = (value:unknown):unknown[] => Array.isArray(value) ? value : [];
 const word = (value:unknown) => typeof value === 'string' ? value.trim() : '';
+/** The panels a Flow turnaround must match. A sheet with a side panel needs a turnaround that shows it. */
+const turnaroundViews = (panels:Row) => ['face','front',...(word(object(panels.side).file) ? ['side'] : []),'back'];
 const ids = (value:unknown) => (typeof value === 'string' ? [value] : list(value)).map(word).filter(Boolean);
 const castIds = (value:unknown) => (typeof value === 'string' ? [value] : list(value))
   .map(entry => typeof entry === 'string' ? word(entry) : word(object(entry).id)).filter(Boolean);
@@ -79,20 +81,21 @@ interface Input {
 }
 
 type GuideFrame = NonNullable<NonNullable<Shot['visual']>['guideFrames']>[number];
-function staleGuideBasis(card:Shot, guide:Row, board:Board) {
+function staleGuideBasis(card:Shot, guide:Row, board:Board, previousDepth:boolean) {
   if (typeof guide.basis !== 'string' || !guide.basis) return false;
-  try { return guide.basis !== guideImageBasis(card, guide as unknown as GuideFrame, board); }
+  try { return guide.basis !== guideImageBasis(card, guide as unknown as GuideFrame, board,previousDepth); }
   catch { return true; }
 }
 
-export function flowInputs(files:Sources, board:Board, localBlocking=false, previousCast=false, legacy=false, replay=false, previousAssets=replay) {
-  const review = load('../../skills/_shared/video-selection.js').reviewMovies(board,files.directory);
+export function flowInputs(files:Sources, board:Board, localBlocking=false, previousCast=false, legacy=false, replay=false, previousAssets=replay, previousDepth=replay, projectBinding?:{project:string;account:string}) {
+  let review:((file:string,sha256?:string)=>boolean)|undefined;
   const footage = (file:string) => {
     if (replay) return true;
-    if (review(file)) return false;
+    const isPreview = review ??= load('../../skills/_shared/video-selection.js').reviewMovies(board,files.directory) as (file:string,sha256?:string)=>boolean;
+    if (isPreview(file)) return false;
     try {
       const source=files.inspect(file);
-      return !review(resolve(files.channel,source.path),source.sha256);
+      return !isPreview(resolve(files.channel,source.path),source.sha256);
     } catch { return true; } // add() reports unreadable supplied footage.
   };
   const doc = object(board.SB_DOC);
@@ -128,7 +131,7 @@ export function flowInputs(files:Sources, board:Board, localBlocking=false, prev
     const start = shotBoard ? card.referenceImage : scene.frames?.start || frames.start || card.referenceImage;
     const first = add('start',card.id,card.id+'.image',start,opening?.sha256,{momentIds:opening?.momentIds});
     if (!legacy && word(start) && openingImageStale(board,card,word(start))) blockers.add('shot_image_stale');
-    if (!legacy && opening && staleGuideBasis(card,opening,board)) blockers.add('moment_image_stale');
+    if (!legacy && opening && staleGuideBasis(card,opening,board,previousDepth)) blockers.add('moment_image_stale');
     if (opening?.path && opening.path !== start) blockers.add('opening_conflict');
     if (shotBoard && (frames.end || scene.frames?.end)) blockers.add('shot_end_unsupported');
     if (!shotBoard && (scene.frames?.end || frames.end))
@@ -144,7 +147,7 @@ export function flowInputs(files:Sources, board:Board, localBlocking=false, prev
       }
       add('guide',card.id,card.id+'-guide-'+(index+1)+'.image',g.path,g.sha256,
         {guideId:g.id,momentIds:g.momentIds,required:g.required});
-      if (!legacy && staleGuideBasis(card,g,board)) blockers.add('moment_image_stale');
+      if (!legacy && staleGuideBasis(card,g,board,previousDepth)) blockers.add('moment_image_stale');
     }
     for (const m of card.moments ?? []) if (m.pictureNeed === 'required' && !textOnly.has(m.id) &&
       !inputs.some(input=>input.role==='guide' && ids(input.detail?.momentIds).includes(m.id))) blockers.add('moment_image_unbound');
@@ -222,7 +225,7 @@ export function flowInputs(files:Sources, board:Board, localBlocking=false, prev
       let reference = object(person.voiceReference), settings = person.tts;
       let flowAudioId:string|undefined;
       try {
-        const pin=load('../../skills/_shared/flow-voice.js').episodeVoice(files.directory,id);
+        const pin=load('../../skills/_shared/flow-voice.js').episodeVoice(files.directory,id,projectBinding);
         if(pin) {
           flowAudioId=pin.flowVoice.flowAudioId;
           reference=pin.voiceReference;
@@ -256,7 +259,9 @@ export function flowInputs(files:Sources, board:Board, localBlocking=false, prev
           'voice_language_mismatch':'voice_pin_unverified'); }
       }
     }
-    const location = word(v.locationId) || (previousAssets ? '' : word(card.locationId) || word(scene.locationId));
+    const binding = object(card.shot?.location);
+    const zone = previousAssets ? '' : word(binding.zoneId);
+    const location = word(v.locationId) || (previousAssets ? '' : word(card.locationId) || word(scene.locationId) || (zone && word(binding.id)));
     if (location) {
       const places = locations.filter(p=>p.id===location);
       let sharedFolder='';
@@ -267,7 +272,7 @@ export function flowInputs(files:Sources, board:Board, localBlocking=false, prev
       }
       const place = places[0] ?? {};
       const panels = object(place.panels);
-      const view = word(v.locationView);
+      const view = zone ? zone+'-'+(word(object(v.camera).backgroundView) || 'front') : word(v.locationView);
       const linked = refs.filter(r=>['background','location'].includes(word(r.role)));
       const panel = view ? panels[view] : place.imageUrl || place.referenceImage;
       const path = linked.length===1 ? linked[0].path : sharedFolder && word(panel) ? resolve(sharedFolder,word(panel)) : panel;
@@ -303,6 +308,20 @@ export function flowInputs(files:Sources, board:Board, localBlocking=false, prev
     if (motion.length>1) blockers.add('motion_reference_count');
     if (motion.length===1) add('motion',card.id,card.id+'.motion',motion[0]);
     return {inputs,linkedProps,heights};
+  };
+}
+
+/** The pictures a take's shots call for today, resolved the way a Flow request resolves them. */
+export function takePictures(episode:string, board:Board) {
+  const inputsFor = flowInputs(localSources(episode),board);
+  const shotBoard:boolean = load('../../skills/storyboard/references/shot-video.js').isShotVideo(board);
+  return (sceneNo:number, part:string|undefined, shotIds:string[]) => {
+    const view:Board = part && !shotBoard ? load('../../skills/storyboard/references/scene-parts.js').partView(board,sceneNo,part) : board;
+    const scene = view.STRUCTURE!.scenes.find(row=>row.no===sceneNo)!;
+    return shotIds.flatMap(id=>inputsFor(view.SCENES!.find(card=>card.id===id)!,scene,shotBoard,[],new Set()).inputs)
+      // A guide nobody has drawn yet asks for nothing. Any other picture that cannot be read matches no take.
+      .filter(input=>input.role!=='voice' && !(input.role==='guide' && input.problem==='source_missing'))
+      .map(({role,source,problem})=>({role,sha256:problem ? undefined : source?.sha256}));
   };
 }
 
@@ -343,15 +362,16 @@ export function sheetInventory(files:Sources,board:Board) {
     catch {issues.push({owner:id,slot:id,problem:'identity_unverified'});continue;}
     try {
       const panels=object(files.optional(join(folder,'panels.json'))?.panels);
-      for(const view of ['face','front','back']) {
+      for(const view of ['face','front','side','back']) {
         const panel=object(panels[view]);
         picture(id,view==='face'?'face':'outfit',id+'.'+view,panel.file,folder,panel.sha256);
       }
       const pair=files.optional(join(folder,'flow-turnaround.json'));
       if(pair) {
-        const panels=['face','front','back'].map(view=>pictures.find(p=>p.owner===id && p.slot===id+'.'+view)?.source?.sha256);
+        const views=turnaroundViews(panels);
+        const hashes=views.map(view=>pictures.find(p=>p.owner===id && p.slot===id+'.'+view)?.source?.sha256);
         if(pair.file==='flow-turnaround.png' && typeof pair.sha256==='string' && pair.sha256 &&
-          panels.every((hash,i)=>hash && hash===pair[['face','front','back'][i]] && hash!==pair.sha256))
+          hashes.every((hash,i)=>hash && hash===pair[views[i]] && hash!==pair.sha256))
           picture(id,'outfit',id+'.turnaround',pair.file,folder,pair.sha256);
         else issues.push({owner:id,slot:id+'.turnaround',problem:'turnaround_stale'});
       }
@@ -504,9 +524,10 @@ export function episodeCast(files:Sources, board:Board, extraOwners:string[]=[])
               (word(rec.sha256) && rec.sha256 !== inspected.sha256)) return undefined;
           return inspected.sha256;
         };
-        const hashes = [face.sha256, viewHash('front'), viewHash('back')];
+        const views = turnaroundViews(panels);
+        const hashes = views.map(view => view === 'face' ? face.sha256 : viewHash(view));
         if (pair.file === 'flow-turnaround.png' && typeof pair.sha256 === 'string' && pair.sha256 &&
-            hashes.every((h, i) => h && h === pair[['face','front','back'][i]] && h !== pair.sha256)) {
+            hashes.every((h, i) => h && h === pair[views[i]] && h !== pair.sha256)) {
           const sheet = files.inspect(files.locate(pair.file, folder));
           if (sheet.path.startsWith('assets/characters/' + owner + '/') &&
               ['png','jpg','webp'].includes(sheet.kind) && sheet.sha256 === pair.sha256) {

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": "2026-12-19",
+  "revision": "2026-12-22",
   "geminiRouting": {
     "first": "google-flow",
     "browser": "Ego Lite",
@@ -271,12 +271,26 @@
       "engine": "gpt-image",
       "operation": "text",
       "fields": [
-        "prompt",
-        "model",
-        "size",
         "quality",
+        "complexity",
+        "moderation",
+        "n",
+        "api",
+        "responses",
+        "mode",
+        "stream",
+        "partialImages",
+        "model",
+        "prompt",
+        "encoding",
+        "size",
         "background",
         "outputFormat",
+        "outputCompression",
+        "frameCount",
+        "frameDurationMs",
+        "svg",
+        "continuation",
         "savePath"
       ]
     },
@@ -285,17 +299,34 @@
       "engine": "gpt-image",
       "operation": "edit",
       "fields": [
+        "quality",
+        "complexity",
+        "moderation",
+        "n",
+        "api",
+        "responses",
+        "mode",
+        "stream",
+        "partialImages",
+        "model",
         "prompt",
+        "encoding",
+        "size",
+        "background",
+        "outputFormat",
+        "outputCompression",
+        "frameCount",
+        "frameDurationMs",
+        "svg",
+        "continuation",
+        "savePath",
+        "sources",
         "sourceImagesBase64",
         "sourceMimeType",
         "maskBase64",
-        "model",
-        "size",
-        "quality",
-        "background",
-        "outputFormat",
-        "inputFidelity",
-        "savePath"
+        "mask",
+        "markup",
+        "inputFidelity"
       ]
     },
     {
@@ -412,16 +443,155 @@
     "availability": "Check astra_genai_catalog kind common for the image scene in the gateway catalog."
   },
   "gptModels": [
+    "gpt-image-2.6-sunburst",
+    "gpt-image-2.6-flare",
+    "gpt-image-2.5-sunburst",
+    "gpt-image-2.5-flare",
+    "gpt-image-2.5-sunburst-2026-09-08",
+    "gpt-image-2.5-flare-2026-09-08",
     "gpt-image-2",
+    "gpt-image-2-2026-04-21",
     "gpt-image-1.5",
     "gpt-image-1",
     "gpt-image-1-mini",
-    "gpt-image-2-2026-04-21",
     "gpt-image-1.5-2025-12-16"
   ],
+  "gptFamilies": {
+    "gpt-image-2.6-sunburst": "gpt-image-2.6-sunburst",
+    "gpt-image-2.6-flare": "gpt-image-2.6-flare",
+    "gpt-image-2.5-sunburst": "gpt-image-2.5-sunburst",
+    "gpt-image-2.5-flare": "gpt-image-2.5-flare",
+    "gpt-image-2.5-sunburst-2026-09-08": "gpt-image-2.5-sunburst",
+    "gpt-image-2.5-flare-2026-09-08": "gpt-image-2.5-flare",
+    "gpt-image-2": "gpt-image-2",
+    "gpt-image-2-2026-04-21": "gpt-image-2",
+    "gpt-image-1.5": "gpt-image-1.5",
+    "gpt-image-1": "gpt-image-1",
+    "gpt-image-1-mini": "gpt-image-1-mini",
+    "gpt-image-1.5-2025-12-16": "gpt-image-1.5"
+  },
   "gptContracts": {
+    "gpt-image-2.6-sunburst": {
+      "flexibleSize": true,
+      "transparency": "supported",
+      "fidelity": [],
+      "rates": {
+        "text": 5,
+        "image": 8,
+        "output": 30
+      },
+      "qualities": [
+        "low",
+        "medium",
+        "high",
+        "auto",
+        "xhigh",
+        "max"
+      ],
+      "formats": [
+        "png",
+        "jpeg",
+        "webp",
+        "svg",
+        "gif"
+      ],
+      "markup": true,
+      "complexity": true,
+      "batch": false,
+      "stored": true,
+      "encrypted": true,
+      "shutdown": null
+    },
+    "gpt-image-2.6-flare": {
+      "flexibleSize": true,
+      "transparency": "supported",
+      "fidelity": [],
+      "rates": {
+        "text": 5,
+        "image": 8,
+        "output": 30
+      },
+      "qualities": [
+        "low",
+        "medium",
+        "high",
+        "auto",
+        "xhigh",
+        "max"
+      ],
+      "formats": [
+        "png",
+        "jpeg",
+        "webp",
+        "svg",
+        "gif"
+      ],
+      "markup": true,
+      "complexity": true,
+      "batch": false,
+      "stored": false,
+      "encrypted": true,
+      "shutdown": null
+    },
+    "gpt-image-2.5-sunburst": {
+      "flexibleSize": true,
+      "transparency": "supported",
+      "fidelity": [],
+      "rates": {
+        "text": 5,
+        "image": 8,
+        "output": 30
+      },
+      "qualities": [
+        "low",
+        "medium",
+        "high",
+        "auto",
+        "xhigh",
+        "max"
+      ],
+      "formats": [
+        "png",
+        "jpeg",
+        "webp"
+      ],
+      "markup": true,
+      "complexity": false,
+      "batch": true,
+      "stored": false,
+      "encrypted": false,
+      "shutdown": null
+    },
+    "gpt-image-2.5-flare": {
+      "flexibleSize": true,
+      "transparency": "supported",
+      "fidelity": [],
+      "rates": {
+        "text": 5,
+        "image": 8,
+        "output": 30
+      },
+      "qualities": [
+        "low",
+        "medium",
+        "high",
+        "auto",
+        "xhigh",
+        "max"
+      ],
+      "formats": [
+        "png",
+        "jpeg",
+        "webp"
+      ],
+      "markup": true,
+      "complexity": false,
+      "batch": true,
+      "stored": false,
+      "encrypted": false,
+      "shutdown": null
+    },
     "gpt-image-2": {
-      "shutdown": null,
       "flexibleSize": true,
       "transparency": "preview",
       "fidelity": [],
@@ -429,7 +599,24 @@
         "text": 5,
         "image": 8,
         "output": 30
-      }
+      },
+      "qualities": [
+        "low",
+        "medium",
+        "high",
+        "auto"
+      ],
+      "formats": [
+        "png",
+        "jpeg",
+        "webp"
+      ],
+      "markup": false,
+      "complexity": false,
+      "batch": false,
+      "stored": false,
+      "encrypted": false,
+      "shutdown": "2027-02-10"
     },
     "gpt-image-1.5": {
       "shutdown": "2026-12-01",
@@ -516,8 +703,6 @@
     "note": "External tools/allowance are not enforced by MCP. No API fallback."
   },
   "unimplemented": [
-    "gpt-image-2.5-sunburst",
-    "gpt-image-2.5-flare",
     "bfl-api",
     "krea-api",
     "qwen-model-studio",

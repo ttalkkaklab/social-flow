@@ -8,6 +8,7 @@ import { createRequire } from 'node:module';
 import { VIDEO_ADAPTERS, VENDOR_REFERENCE_TOOLS, nativeAllDeliveries, requiredCharacters, referenceLabel } from './video-registry.js';
 import { lookupRegisteredKlingVoice } from './kling-video.js';
 import { nonEnglishOutsideQuotes } from './prompt-language.js';
+import { checkInlineDelivery } from './scene-prompt.js';
 import { sceneVoiceDirection } from './video-prompt.js';
 import { z } from 'zod';
 
@@ -30,7 +31,7 @@ const fileHash = (file: string) => createHash('sha256').update(readFileSync(file
 interface VoiceContext {
   legacyVoiceMix?: boolean;
   bindSceneTurns?: (prompt:string, turns:string[]) => string;
-  /** A scene fitted to its model's prompt cap leaves each line's delivery cue out. */
+  /** Keep the required direction when optional vocal embellishments no longer fit. */
   briefDelivery?: boolean;
   timed?: boolean;
   modelVoice?: boolean;
@@ -232,7 +233,7 @@ export function prepareVideoVoice(tool: string, input: Record<string, unknown>, 
   // lane. An adapter without one renders only cuts whose lines are external TTS over a non-speaking picture.
   if (!context.modelVoice && lane === 'none' && (nativeAudioRequested || onScreen))
     throw new Error(`voice_lane_required: ${tool} cannot keep a character's voice. Render this spoken cut with a reference adapter ` +
-      `(astra_genai_msr, seedance_reference, fasth3_omni_reference, minimax_reference, heygen_reference, muse_reference, muse_extend, wan_reference, kling_reference) or an audio2video adapter${onScreen ? '' : ', or set generateAudio:false and keep the lines as TTS voiceover'}.`);
+      `(astra_genai_msr, seedance_reference, fasth3_omni_reference, minimax_reference, heygen_reference, muse_reference, muse_extend, wan_reference, kling_reference) or an audio2video adapter${onScreen ? '' : ', or choose a route with a native soundtrack for every line. Use generateAudio:false only when the voiceover already has its own track'}.`);
   const reference = native && lane === 'reference';
   const strategy = context.modelVoice ? 'model_generated' : supplied ? 'supplied_audio' : reference ? 'reference_voice' : 'external_tts';
   const warnings: string[] = [];
@@ -419,20 +420,27 @@ export function prepareVideoVoice(tool: string, input: Record<string, unknown>, 
   const turnScript = () => {
     const img = (n: number) => referenceLabel(tool, 'image', n, args.model), aud = (n: number) => referenceLabel(tool, 'audio', n, args.model);
     // Narration is the only script authority. A substring cannot establish speaker ownership or turn order.
-    const quoted = [...String(args.prompt).matchAll(/"([^"]*)"|“([^”]*)”|「([^」]*)」/g)].map(match => match[1] ?? match[2] ?? match[3]);
+    const body = String(args.prompt);
+    const quotes = [...body.matchAll(/"([^"]*)"|“([^”]*)”|「([^」]*)」/g)];
+    const quoted = quotes.map(match => match[1] ?? match[2] ?? match[3]);
     // Older Seedance boards sometimes store the whole script in the provider prompt.
     // Keep it when every authored turn is already quoted once and in order.
     if (tool === 'seedance_reference') {
       const authored = nativeLines.map(line => text(line.tts));
-      const embedded = quoted.filter(words => authored.includes(words));
-      if (embedded.length === authored.length && embedded.every((words, i) => words === authored[i])) return;
+      const embedded = quotes.filter((_, i) => authored.includes(quoted[i]));
+      if (embedded.length === authored.length && embedded.every((match, i) => match[0].slice(1,-1) === authored[i])) {
+        let start = 0;
+        for (const [i, match] of embedded.entries()) {
+          const cue = text(object(nativeLines[i].acting).direction);
+          if (cue) checkInlineDelivery(body.slice(start,match.index),cue,i+1);
+          start = match.index + match[0].length;
+        }
+        return;
+      }
     }
     if (nativeLines.some(line => quoted.some(words => words.includes(text(line.tts)))))
       throw new Error('video_dialogue_embedded: keep authored dialogue in shot_dialogue, not args.prompt/action/sound; video_plan compiles every turn with its speaker binding in order');
     const bySpeaker = new Map(speakers.map(speaker => [speaker.speaker, speaker]));
-    const owners = object(context.board.STRUCTURE).scenes;
-    const owner = Array.isArray(owners) && owners.find(scene => scene.no === context.shot.scene);
-    const legacyScene = !context.timed && !owner?.directionDefaults;
     const h3 = tool === 'fasth3_omni_reference';
     const storyLanguage = text(object(context.board.STORY).language);
     const languages = h3 ? new Intl.DisplayNames(['en'], { type: 'language' }) : undefined;
@@ -450,35 +458,28 @@ export function prepareVideoVoice(tool: string, input: Record<string, unknown>, 
         const binding = [image && img(image), audio && aud(audio), line.delivery === 'off_screen' && 'off screen', direction].filter(Boolean).join(', ');
         return `<Subject ${subject}> (${label}${binding ? ', ' + binding : ''}) (S${subject}) says <d>${languageName ? '[' + languageName + '] ' : ''}${words}</d>`;
       }
-      if (museVoice) {
+      const cue = direction ? direction + ' ' : '';
+      if (museVoice || wanVoice) {
         if (line.delivery !== 'on_screen') {
           const delivery = line.delivery === 'off_screen' ? 'off screen' : 'in voiceover';
-          return `${label} speaks ${delivery}${audio ? ` with the voice of ${aud(audio)}` : ''} and says, "${text(line.tts)}". Keep visible mouths closed during this line.`;
+          return `${cue}${label} speaks ${delivery}${audio ? ` with the voice of ${aud(audio)}` : ''} and says, "${text(line.tts)}". Keep visible mouths closed during this line.`;
         }
         // Use exact submitted manifest image index only (never subject-only openingPositions index).
         const subject = image ? `${label} from ${img(image)}` : label;
-        return `${subject} speaks${audio ? ` with the voice of ${aud(audio)}` : ''} and says, "${text(line.tts)}"`;
-      }
-      if (wanVoice) {
-        if (line.delivery !== 'on_screen') {
-          const delivery = line.delivery === 'off_screen' ? 'off screen' : 'in voiceover';
-          return `${label} speaks ${delivery}${audio ? ` with the voice of ${aud(audio)}` : ''} and says, "${text(line.tts)}". Keep visible mouths closed during this line.`;
-        }
-        const subject = image ? `${label} from ${img(image)}` : label;
-        return `${subject} speaks${audio ? ` with the voice of ${aud(audio)}` : ''} and says, "${text(line.tts)}"`;
+        return `${cue}${subject} speaks${audio ? ` with the voice of ${aud(audio)}` : ''} and says, "${text(line.tts)}"`;
       }
       if (klingVoice) {
         const tag = speaker?.elementIndex ? `@Element${speaker.elementIndex}` : speaker?.voiceIndex ? `@Voice${speaker.voiceIndex}` : label;
         if (line.delivery !== 'on_screen') {
           const delivery = line.delivery === 'off_screen' ? 'off screen' : 'in voiceover';
-          return `${label} speaks ${delivery} with ${tag} and says, "${text(line.tts)}". Keep visible mouths closed during this line.`;
+          return `${cue}${label} speaks ${delivery} with ${tag} and says, "${text(line.tts)}". Keep visible mouths closed during this line.`;
         }
-        return `${label} (${tag}) speaks and says, "${text(line.tts)}"`;
+        return `${cue}${label} (${tag}) speaks and says, "${text(line.tts)}"`;
       }
       if (context.sceneDirection) {
         const owner = context.sceneDirection.openingPositions.find(p => p.character === id);
         const imageSlot = image ?? owner?.images[0];
-        const deliveryCue = context.briefDelivery ? '' : sceneVoiceDirection(object(line.acting), text(line.tts), legacyScene);
+        const deliveryCue = context.briefDelivery ? direction : sceneVoiceDirection(object(line.acting), text(line.tts));
         const binding = [imageSlot && img(imageSlot), audio && aud(audio), line.delivery === 'off_screen' && 'off screen'].filter(Boolean).join(', ');
         return `${deliveryCue ? deliveryCue + ' ' : ''}${id}${binding ? ' (' + binding + ')' : ''}: "${text(line.tts)}"`;
       }

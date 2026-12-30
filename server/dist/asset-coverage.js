@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { checkedAssetResearch, sheetRows } from './asset-research.js';
 import { routingHash } from './routing-files.js';
-import { verifyImageFile } from './image-media.js';
+import { readImageMetadata, verifyImageFile } from './image-media.js';
 const continuity = () => createRequire(import.meta.url)('../../skills/storyboard/references/prop-continuity.js');
 export function currentPropPicture(board, card, row) {
     const entry = row;
@@ -32,7 +32,7 @@ function cues(text) {
 }
 const strings = (items) => items.filter((s) => typeof s === 'string' && !!s.trim());
 const separate = (values) => [...new Set(values)];
-export function assetCoverage(board, dir, shotIds) {
+export function assetCoverage(board, dir, shotIds, decoded) {
     const { STORY, SCENES: cards = [], SB_DOC: doc = {}, STRUCTURE } = board;
     const props = sheetRows(doc.props), locations = sheetRows(doc.locations), people = new Set(sheetRows(doc.characters).map(c => c.id));
     const worn = new Map();
@@ -81,7 +81,8 @@ export function assetCoverage(board, dir, shotIds) {
         const attachments = (v.references ?? []).filter(r => r.use === 'video' || r.use === 'both');
         const attachedProps = attachments.filter(r => r.role === 'prop');
         const attachedPlaces = attachments.filter(r => r.role === 'background' || r.role === 'location');
-        const basis = routingHash({ attachments, id: card.id, words, cast, staged, active, location, linked, usage: v.propUsage, subjects: marks.map(m => m.visibleSubjects) });
+        const pin = card.shot?.location;
+        const basis = routingHash({ attachments, zone: pin?.zoneId, route: pin?.route, siteRevision: pin?.zoneId ? pin.manifestSha256 : undefined, id: card.id, words, cast, staged, active, location, linked, usage: v.propUsage, subjects: marks.map(m => m.visibleSubjects) });
         const current = v.assetReview?.basis === basis;
         const issues = [];
         if ((strict || v.assetReview) && !current)
@@ -142,7 +143,12 @@ export function assetCoverage(board, dir, shotIds) {
                 if (!picture)
                     throw Error();
                 const file = path.resolve(dir, picture);
-                evidence[file] ??= verifyImageFile(file).sha256;
+                if (!evidence[file]) {
+                    // Reuse a successful decode only for identical bytes in this inspection.
+                    const prior = decoded?.get(file);
+                    evidence[file] = prior && readImageMetadata(file).sha256 === prior ? prior : verifyImageFile(file).sha256;
+                    decoded?.set(file, evidence[file]);
+                }
                 registeredPictures.add(file);
             }
             catch {
@@ -170,7 +176,8 @@ export function assetCoverage(board, dir, shotIds) {
             if (entry) {
                 if (entry.id && entry.id !== location)
                     issues.push('background ID mismatch for ' + location);
-                const panels = strings([entry.imageUrl, entry.referenceImage, ...Object.values(entry.panels ?? {})]);
+                const panels = pin?.zoneId ? strings((pin.route ?? [pin.zoneId]).flatMap(zone => ['front', 'back'].map(side => entry.panels?.[zone + '-' + side])))
+                    : strings([entry.imageUrl, entry.referenceImage, ...Object.values(entry.panels ?? {})]);
                 for (const ref of attachedPlaces) {
                     if (!ref.path || !panels.some(file => path.resolve(root, file) === path.resolve(dir, ref.path)))
                         issues.push('bind the video background reference to a registered panel of ' + location);
@@ -187,6 +194,8 @@ export function assetCoverage(board, dir, shotIds) {
     return { reports, evidence };
 }
 export function requireAssets(board, dir, ids) {
+    const locations = createRequire(import.meta.url)('../../skills/storyboard/references/location-assets.js');
+    locations.requireSites(board, dir, ids);
     const { reports, evidence } = assetCoverage(board, dir, ids);
     const gaps = reports.filter(r => r.issues.length);
     if (gaps.length)

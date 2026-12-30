@@ -68,8 +68,8 @@
 #                         visual = reveal-state PNG (reel-template ?reveal=k capture) or .mp4 (fullscreen b-roll)
 #                         Listing several with '|' splits the sentence's speech window evenly and they
 #                         appear stepwise — a card with more bullets than sentences must be split this way
-#                         Or "video.mp4::overlay.png" — composites an alpha PNG (reel.html?alpha=1 capture)
-#                         over the video (persona speech video + badge/quote/signature overlays). Segs that
+#                         Or "video.mp4::overlay.png" — a live-voice scene and its alpha capture, which
+#                         carries no lettering (nothing is typed over a moving picture). Segs that
 #                         continue the same video start earlier by the xfade offset via -ss so playback
 #                         carries across the transition (no video jump at the cut).
 #                         Prefixing a path with "@" starts each reveal group at its source in-point.
@@ -123,6 +123,17 @@ fi
 [ -f "$STORYBOARD/scenes.js" ] || { echo "source storyboard/scenes.js is required; pass the storyboard directory as build-reel.sh argument 2" >&2; exit 1; }
 node "$HERE/../../_shared/project-settings.js" require-ready "$STORYBOARD" "$(cd "$WORKDIR" && pwd -P)" >/dev/null
 [ "${SILENT:-0}" != "1" ] || node "$HERE/silent-plan.js" "$STORYBOARD/scenes.js"
+# JOINED=<receipt of a joined film>: join-cut-videos makes the picture and the sound of every card from the list in it, and the
+# card loop only places them. Every check still runs. JOINED_ROWS and AC are this script's own, whatever the shell holds.
+unset JOINED_ROWS AC
+if [ -z "${JOINED:-}" ] && [ -d "$WORKDIR/joined" ]; then
+  echo "$WORKDIR last built a joined film, and its card tables are that film's. Pass the receipt again (JOINED=...), or, to build from the board, remove $WORKDIR/joined and put cards.tsv.board and segs.tsv.board back" >&2; exit 1
+fi
+if [ -n "${JOINED:-}" ]; then
+  if [ -f "$WORKDIR/format.env" ]; then . "$WORKDIR/format.env"; fi
+  FPS=$(node "$HERE/../../join-cut-videos/references/join-takes.mjs" deliver "$JOINED" "$WORKDIR" "${W:-1080}x${H:-1920}" "$STORYBOARD")
+  export FPS JOINED_ROWS="$WORKDIR/joined/rows.json"; AC=2
+fi
 node "$HERE/compose-speech.js" "$WORKDIR" "$STORYBOARD" >/dev/null
 node "$HERE/prepare-source-audio.js" "$WORKDIR" "$STORYBOARD" >/dev/null
 node "$HERE/verify-build-plan.js" "$WORKDIR" "$STORYBOARD"
@@ -175,6 +186,7 @@ awk -v f="$SPEED" 'BEGIN{exit !(f >= 0.5 && f <= 3.0)}' \
 RATE_LO=${RATE_LO:-$(awk -v f="$SPEED" 'BEGIN{printf "%.2f", 3.2 / f}')}
 RATE_HI=${RATE_HI:-$(awk -v f="$SPEED" 'BEGIN{printf "%.2f", 6.2 / f}')}
 BGM_SEP=${BGM_SEP:-10}             # LU the bed sits under the measured speech loudness (see bgm-scoring.md)
+BGM_FRONT_SEP=${BGM_FRONT_SEP:-3}  # LU under the same reference for music in front: a sung or featured cue over shots without lines. Set by ear, not measured
 BGM_SEP_MIN=${BGM_SEP_MIN:-4}      # review warning below this separation; never an execution gate
 BGM_SEP_MAX=${BGM_SEP_MAX:-20}     # review warning when a timeline span rests further under the speech than this (our practice)
 BGM_LOOP_XF=${BGM_LOOP_XF:-2.0}    # crossfade when a cue is shorter than its span
@@ -298,6 +310,8 @@ say "── make-reels build v3 ($(basename "$WORKDIR"))"
 # The sound compiler's warnings — a scene with no music decision, a cue file with no generation
 # receipt in this episode — belong in the report, not only on the console.
 while IFS= read -r L; do say "⚠ $L"; WARN=1; done < <(node -e 'const fs=require("fs");const line=fs.readFileSync("sound-plan.out","utf8").trim().split("\n").pop();for(const w of JSON.parse(line||"{}").warnings||[])console.log(w)')
+# Its notes state a decision, such as a film scored dry on purpose. They are not warnings.
+while IFS= read -r L; do say "── $L"; done < <(node -e 'const fs=require("fs");const line=fs.readFileSync("sound-plan.out","utf8").trim().split("\n").pop();for(const w of JSON.parse(line||"{}").notes||[])console.log(w)')
 
 # Total reveal-state count per card — capture-reveals.sh records it while capturing. When present,
 # the build also checks "was the last state actually used" (a defect filenames alone can't show).
@@ -598,7 +612,9 @@ while IFS=$'\t' read -r -u 3 IDX SRC TARGET ZDIR OPTS; do
   if head -c 4 "$SRC" | LC_ALL=C grep -q RIFF; then INARGS=(-i "$SRC")
   else INARGS=(-f s16le -ar 24000 -ac 1 -i "$SRC"); fi
   ACTED_INTERVALS=$(node -e 'const rows=require("./tts-warnings.json").actedIntervals?.[process.argv[1]];if(rows)process.stdout.write(JSON.stringify(rows))' "$IDX")
-  if [ "$SYNC" -eq 1 ]; then
+  if [ -n "${JOINED:-}" ]; then
+    cp "joined/n$IDX.wav" "work/t$IDX.wav"; SYNCNOTE="level from the join list"; MUTE=1
+  elif [ "$SYNC" -eq 1 ]; then
     MEANV=$(ffmpeg -hide_banner "${INARGS[@]}" -af volumedetect -f null - 2>&1 | sed -n 's/.*mean_volume: \([-0-9.]*\) dB/\1/p')
     if [ -n "$MEANV" ] && awk -v v="$MEANV" 'BEGIN{exit !(v > -50)}'; then
       ffmpeg -y -v error "${INARGS[@]}" -af "loudnorm=I=-16:TP=-1.5:LRA=11,aresample=48000" -ac 1 -ar 48000 "work/t$IDX.wav"
@@ -729,7 +745,7 @@ while IFS=$'\t' read -r -u 3 IDX SRC TARGET ZDIR OPTS; do
   PRE_MS=$(awk -v p="$CPRE" 'BEGIN{printf "%d", p*1000}')
   ffmpeg -y -v error -i "work/s$IDX.wav" \
     -af "adelay=${PRE_MS}:all=1,apad=whole_len=$SAMPLES,atrim=end_sample=$SAMPLES" \
-    -ac 1 -ar 48000 "work/n$IDX.wav"
+    -ac "${AC:-1}" -ar 48000 "work/n$IDX.wav"
 
   # ── 6) Flatten reveals + compute transition times
   #   Don't tie the state count to the sentence count — listing segs.tsv visuals with '|' makes sub-reveals.
@@ -792,6 +808,7 @@ while IFS=$'\t' read -r -u 3 IDX SRC TARGET ZDIR OPTS; do
   # @ starts a reveal clip at its own in-point; a shared video advances with the timeline.
   # Every source must cover its visible interval, including the final outgoing handle.
   INS=(); FILT=""; NIN=0
+  if [ -n "${JOINED:-}" ]; then cp "joined/v$IDX.mp4" "work/v$IDX.mp4"; ZD=joined; else
   # Several dialogue lines can share one continuous filmed source. Reopening that
   # source at sentence boundaries adds needless fades and fractional seek drift.
   if [ "${SYNC:-0}" = 1 ] && [ "${GROUPED:-0}" = 0 ] && [ "$MV" -gt 1 ]; then
@@ -1037,6 +1054,7 @@ while IFS=$'\t' read -r -u 3 IDX SRC TARGET ZDIR OPTS; do
     ffmpeg -y -v error "${INS[@]}" -filter_complex "$FILT" -map '[vout]' \
       -frames:v "$FRAMES" -r "$FPS" -fps_mode cfr -c:v libx264 -preset medium -crf 18 -pix_fmt yuv420p "work/v$IDX.mp4"
   fi
+  fi
   ACTUAL_FRAMES=$(ffprobe -v error -count_frames -select_streams v:0 -show_entries stream=nb_read_frames -of csv=p=0 "work/v$IDX.mp4")
   [ "$ACTUAL_FRAMES" = "$FRAMES" ] || { say "card $IDX: rendered $ACTUAL_FRAMES frames, expected $FRAMES"; exit 1; }
   if [ "$HANDLE_FRAMES" -gt 0 ]; then
@@ -1265,7 +1283,7 @@ INPUTS=(); FC=""
 K=0
 while read -r i; do INPUTS+=(-i "work/n$i.wav"); FC+="[$K:a]"; K=$((K+1)); done < work/order.txt
 ffmpeg -y -v error "${INPUTS[@]}" -filter_complex "${FC}concat=n=$K:v=0:a=1[vo]" \
-  -map "[vo]" -ar 48000 -ac 1 work/narration.wav
+  -map "[vo]" -ar 48000 -ac "${AC:-1}" work/narration.wav
 
 VT=$(ffprobe -v error -show_entries format=duration -of csv=p=0 work/video.mp4)
 NT=$(ffprobe -v error -show_entries format=duration -of csv=p=0 work/narration.wav)
@@ -1307,11 +1325,12 @@ else
   case "$SPEECH_I" in ''|*[!0-9.+-]*) say "✗ cannot measure primary audio"; exit 1;; esac
 fi
 BED_I=$(awk -v s="$MIX_REFERENCE_I" -v d="$BGM_SEP" 'BEGIN{printf "%.2f", s-d}')
+FRONT_I=$(awk -v s="$MIX_REFERENCE_I" -v d="$BGM_FRONT_SEP" 'BEGIN{printf "%.2f", s-d}')
 
 if [ "$MUSIC_TIMELINE" = "1" ]; then
   # Picture editing is complete: anchors use actual frame counts, never draft lengths.
   #   Each span is measured against the speech before ducking; one past BGM_SEP_MAX is reported, never refused.
-  node "$HERE/music-timeline.js" music-timeline.json work/edit-timeline.tsv "$FPS" "$NT" "$BED_I" work/bed.wav "$MIX_REFERENCE_I" "$BGM_SEP_MAX" > work/music-timeline.log \
+  node "$HERE/music-timeline.js" music-timeline.json work/edit-timeline.tsv "$FPS" "$NT" "$BED_I" work/bed.wav "$MIX_REFERENCE_I" "$BGM_SEP_MAX" "$FRONT_I" > work/music-timeline.log \
     || { cat work/music-timeline.log; say "✗ the music timeline failed to render"; exit 1; }
   while IFS= read -r L; do say "$L"; case "$L" in "⚠"*) WARN=1;; esac; done < work/music-timeline.log
 elif [ "$IMPLICIT_BED" = silent ]; then
@@ -1535,6 +1554,8 @@ fi
 #      separation check below — measuring it after the amix would be measuring the voice too.
 MASTER="loudnorm=I=$FINAL_LUFS:TP=$FINAL_TP:LRA=$FINAL_LRA,aresample=48000"
 MIX_PATH=work/mix.wav; MIX_CODEC=pcm_s16le
+# A joined film keeps the balance somebody listened to: one gain and a peak limiter below, not loudnorm, which lifts quiet shots.
+if [ -n "${JOINED:-}" ]; then MASTER=anull; MIX_PATH=work/premaster.wav; MIX_CODEC=pcm_f32le; fi
 if [ "$AUDIENCE_PLAN" = 1 ] || [ "$AUDIENCE_COMPARE" = 1 ] || [ "$MUSIC_COMPARE" = 1 ]; then
   MASTER=anull; MIX_PATH=work/audience-base.wav; MIX_CODEC=pcm_f32le
 fi
@@ -1545,7 +1566,20 @@ if [ -f work/scored-primary.wav ]; then
   SCORE_INDEX=2; [ -z "$AMBIN" ] || SCORE_INDEX=3
   VOICELEGS="[0:a]aformat=channel_layouts=stereo[vo_detect];[${SCORE_INDEX}:a]anull[vo_raw]"
 fi
-ffmpeg -y -v error -i work/narration.wav -i work/bed.wav $AMBIN $SCOREIN -filter_complex "
+# A joined film's sound is everything in the takes: steps, doors and room tone, not only lines. Keyed from all of it, the
+# music ducks under a loud shot nobody speaks in. So the key is the sound of the shots that have a spoken line, which
+# join-cut-videos writes beside the film. It still holds what else sounds in those shots. DUCK_KEY=whole keys from everything.
+KEYIN=""; KEYFILE=""; KEYPAD=""
+if [ -n "${JOINED:-}" ] && [ "${DUCK_KEY:-lines}" != whole ] && [ -f joined/key.wav ]; then
+  # The meter's gate stays open while its key has been digital silence since the first sample, which this key is until
+  # somebody speaks. The shift keeps the gate's detector above zero, 94 dB under its threshold.
+  KEYFILE=joined/key.wav; KEYIN="-i $KEYFILE"; KEYPAD=",apad,dcshift=0.000001"
+  KEY_INDEX=2; [ -z "$AMBIN" ] || KEY_INDEX=3; RAW_INDEX=0
+  if [ -n "$SCOREIN" ]; then RAW_INDEX=$SCORE_INDEX; KEY_INDEX=$((KEY_INDEX + 1)); fi
+  VOICELEGS="[${KEY_INDEX}:a]aformat=channel_layouts=stereo,apad[vo_detect];[${RAW_INDEX}:a]aformat=channel_layouts=stereo[vo_raw]"
+  say "── ducking key: the sound of the shots with a spoken line (DUCK_KEY=whole keys from all of the film's sound)"
+fi
+ffmpeg -y -v error -i work/narration.wav -i work/bed.wav $AMBIN $SCOREIN $KEYIN -filter_complex "
   $VOICELEGS;
   [vo_detect]${DUCKKEY}anull[vo_key];
   $AMBLEG
@@ -1573,7 +1607,8 @@ if [ "$MIX_PATH" = work/audience-base.wav ]; then
     ffmpeg -v error -y -i work/audience-on.wav -i work/bed-ducked.wav -filter_complex \
       "[1:a]volume=-1/$DIVISOR[inv];[0:a][inv]amix=inputs=2:duration=first:normalize=0" -c:a pcm_f32le work/music-off.wav
   fi
-  ffmpeg -v error -y -i work/audience-on.wav -af "loudnorm=I=$FINAL_LUFS:TP=$FINAL_TP:LRA=$FINAL_LRA,aresample=48000" work/mix.wav
+  if [ -n "${JOINED:-}" ]; then MIX_PATH=work/audience-on.wav
+  else ffmpeg -v error -y -i work/audience-on.wav -af "loudnorm=I=$FINAL_LUFS:TP=$FINAL_TP:LRA=$FINAL_LRA,aresample=48000" work/mix.wav; fi
 fi
 
 # 10c) Voice-to-bed separation — the one number that says whether the music is sitting under the
@@ -1588,7 +1623,7 @@ fi
 measure_i() {   # measure_i <file> [filter_complex-with-loudnorm] — integrated LUFS, or "" when unreadable
   local V
   if [ $# -gt 1 ]; then
-    V=$(ffmpeg -hide_banner -nostats -i "$1" -i work/narration.wav -filter_complex "$2" -f null - 2>&1 \
+    V=$(ffmpeg -hide_banner -nostats -i "$1" -i "${KEYFILE:-work/narration.wav}" -filter_complex "$2" -f null - 2>&1 \
       | tr -d ' \t"' | awk -F: '$1=="input_i"{gsub(/,/,"",$2); print $2}')
   else
     V=$(ffmpeg -hide_banner -nostats -i "$1" -af loudnorm=print_format=json -f null - 2>&1 \
@@ -1596,11 +1631,25 @@ measure_i() {   # measure_i <file> [filter_complex-with-loudnorm] — integrated
   fi
   case "$V" in -inf) echo "-inf";; ''|*[!0-9.+-]*) echo "";; *) echo "$V";; esac
 }
+if [ -n "${JOINED:-}" ]; then
+  ffmpeg -v error -y -i "$MIX_PATH" -af "volume=$(awk -v l="$FINAL_LUFS" -v i="$(measure_i "$MIX_PATH")" 'BEGIN{print (i ~ /^-?[0-9]/) ? l-i : 0}')dB,alimiter=limit=$(awk -v t="$FINAL_TP" 'BEGIN{print 10^((t-1)/20)}'):level=false,aresample=48000" work/mix.wav
+fi
 BED_D=$(measure_i work/bed-ducked.wav)
 BED_S=$(measure_i work/bed-ducked.wav \
-  "[1:a]aformat=channel_layouts=stereo[k];[0:a][k]sidechaingate=threshold=$DUCK_THRESHOLD:ratio=9000:range=0:attack=1:release=50,loudnorm=print_format=json")
+  "[1:a]aformat=channel_layouts=stereo${KEYPAD}[k];[0:a][k]sidechaingate=threshold=$DUCK_THRESHOLD:ratio=9000:range=0:attack=1:release=50,loudnorm=print_format=json")
 if [ "$BED_D" = "-inf" ] || [ "$SPEECH_I" = "-inf" ]; then
   say "── voice-to-bed separation not applicable: primary audio or ducked bed is silent"
+elif [ -n "$KEYFILE" ] && [ "$BED_S" = "-inf" ]; then
+  # No music while the key is over the ducking threshold. Either none plays in a spoken shot, or it plays under lines too
+  # quiet to open the ducker: the same gate at 80 dB under full scale tells the two apart.
+  BED_Q=$(measure_i work/bed-ducked.wav \
+    "[1:a]aformat=channel_layouts=stereo${KEYPAD}[k];[0:a][k]sidechaingate=threshold=0.0001:ratio=9000:range=0:attack=1:release=50,loudnorm=print_format=json")
+  if [ "$BED_Q" = "-inf" ]; then
+    say "── voice-to-bed separation not applicable: no music plays in a shot with a spoken line (ducked bed ${BED_D} LUFS across the whole timeline)"
+  else
+    say "⚠ music plays in shots with a spoken line (${BED_Q:-unread} LUFS there) whose sound never reaches the ducking threshold ($DUCK_THRESHOLD): the ducker does not fire — listen for masked lines, lower DUCK_THRESHOLD or the span's gain"
+    WARN=1
+  fi
 else
 [ -n "$BED_D" ] || { say "✗ cannot measure the ducked bed"; exit 1; }
 SEP=$(awk -v s="$SPEECH_I" -v b="$BED_D" 'BEGIN{printf "%.1f", s-b}')
@@ -1725,10 +1774,10 @@ if outro_on; then
   AUDSRC="work/asplice.wav"
 fi
 
-# Render the outro with the final scene's chosen entrance.
+# Render the outro with the final scene's chosen entrance, at the size of the body: the two are stream-copied together.
 if outro_on; then
   ffmpeg -y -v error -i "$OUTRO_ASSET" \
-    -vf "${OUTRO_FILTER}setsar=1,format=yuv420p" -an "${VENC[@]}" work/outro-fade.mp4
+    -vf "${OUTRO_FILTER}scale=$W:$H:force_original_aspect_ratio=decrease:flags=lanczos,pad=$W:$H:-1:-1,setsar=1,format=yuv420p" -an "${VENC[@]}" work/outro-fade.mp4
 fi
 
 render() {                          # $1=clean output file; subtitles stay separate

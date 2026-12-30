@@ -1,24 +1,31 @@
+import { parseInput, parseStrictArgs as parseArgs } from './tool-define.js';
+import {basename,dirname} from 'node:path';
+import {readFileSync,realpathSync} from 'node:fs';
+import {readImageState} from './image-state.js';
+import {loadPlan,cachedJob,selectOutput} from './openai-job.js';
+import {loadFrame,imageContext} from './image-routing.js';
+import {imageBatch} from './openai-batch.js';
+import {imageAccess,imageFiles} from './openai-resources.js';
 import { episodeAuthoringTools, storyboardAliases } from './episode-authoring-tools.js';
 import { NOVEL_ROUTES } from './novel.js';
 import { RESEARCH_ROUTES } from './tools-research.js';
 import { inspectSceneInputContract, SceneInputError } from './scene-video.js';
 import * as tiktok from './tiktok-client.js';
 import { upscaleCatalog, startUpscale, controlUpscale } from './video-upscale.js';
-import { existsSync } from 'node:fs';
 import { generateLocalVideo } from './local-video-models.js';
 import { manageWorkflow } from './production-workflow.js';
 import { generateStableAudio } from './stable-audio-mlx.js';
 import { MUSIC_ADAPTERS, musicCatalog, musicAdapterContracts } from './music-registry.js';
-import { planAceMusic, aceMusicRoute, executeMusic, musicStatus, resumeMusic } from './music-routing.js';
+import { planMusicCue, executeMusic, musicStatus, resumeMusic } from './music-routing.js';
 import { generateLyriaSong, generateElevenMusic, LyriaSongError } from './music-song-client.js';
 import { generateGeminiImage, geminiImageSchema, geminiEditSchema } from './gemini-image.js';
 import { IMAGE_ADAPTERS, imageCatalog, imageAdapterContracts } from './image-registry.js';
 import { planImage, imagePlanSummary, executeImage, routeLegacyImage, imageStatus } from './image-routing.js';
 import { videoStatus } from './video-routing.js';
-import { prepareFlow } from './flow-prepare.js';
+import { inspectFlow } from './flow-prepare.js';
 import { flowSession } from './flow-session.js';
 import { previewVideoGroups, applyVideoGroups } from './camera-groups.js';
-import { planManagedVideo, executeVideo, routeLegacyVideo, approveVideo, videoPlanSchema } from './video-routing.js';
+import { planManagedVideo, higgsfieldMuseHandoff, executeVideo, routeLegacyVideo, approveVideo, videoPlanSchema } from './video-routing.js';
 import { VIDEO_ADAPTERS, videoCatalog, videoAdapterContracts } from './video-registry.js';
 import { routeSpeech, speechRouteSchema, speechCatalog, planSpeech, executeSpeechPlan, speechStatus } from './tts-routing.js';
 import { hostReview } from './host-review.js';
@@ -37,7 +44,6 @@ import { reviewActing, actingReviewSchema } from './acting-review.js';
 import { createThreadsDraft, submitThreadsReview, checkThreadsGate, checkThreadsEpisode, gateCall } from './threads-gate.js';
 import { z } from 'zod';
 import * as elevenlabs from './elevenlabs-client.js';
-import * as image from './image-client.js';
 import * as music from './music-client.js';
 import * as qwen3asr from './qwen3-asr-client.js';
 import * as suno from './suno-client.js';
@@ -52,6 +58,7 @@ import * as sns from './sns-client.js';
 import * as zimage from './zimage-client.js';
 import * as ideogram from './ideogram-local.js';
 import * as blender from './blender-bridge.js';
+import { manageCommerceParity } from './commerce-parity.js';
 import * as storyboard from './storyboard.js';
 import * as mlx from './mlx-serve-client.js';
 import * as tts from './tts-client.js';
@@ -63,16 +70,14 @@ import { generateNativeImage } from './astra-genai-native-image.js';
 import { generateDesktopVideo, desktopVideoStatus } from './astra-genai-desktop.js';
 import { localVoxSchema } from './local-voxcpm2.js';
 import { genaiSpeechSchema } from './astra-genai-speech.js';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { genaiCatalog, genaiCatalogKind, genaiJobs } from './astra-genai-client.js';
 import { generateGenaiImage } from './astra-genai-image.js';
 import { contentFeedback } from './content-feedback.js';
 import { youtubeTopicScout } from './youtube-topic-scout.js';
 import * as snsScout from './sns-issue-scout.js';
-import { formatError, formatFileSize, saveBase64Image } from './media-utils.js';
 import type { ApiResult } from './http.js';
 import { renderCapabilityStatus } from './capability-status.js';
-import { CHANNEL_SLUG_RE } from './config.js';
 import { DURATION_TOOLS, resolveVideoDuration } from './video-duration.js';
 import { manageCharacter } from './character-manage.js';
 import { manageCharacterProportion } from './character-proportion.js';
@@ -100,22 +105,44 @@ function text(message: string, isError = false): ToolResult {
   return { content: [{ type: 'text', text: message }], isError };
 }
 
+/** What the server read differently from what was sent, in a block of its own so the JSON beside it stays whole. */
+function noted(result: ToolResult, normalized: string[]): ToolResult {
+  return normalized.length ? { ...result, content: [...result.content, { type: 'text', text: 'Input normalized: ' + normalized.join('. ') }] } : result;
+}
+
+/** shot_icons leaves frames and depth alone when they are absent. A null on a row that sets something else says the same. */
+function omitNullPlans(given: unknown): { args: unknown; normalized: string[] } {
+  const rows = (given as { shots?: unknown } | undefined)?.shots, normalized: string[] = [];
+  if (!Array.isArray(rows)) return { args: given, normalized };
+  const shots = rows.map((row, i) => {
+    if (!row || typeof row !== 'object' || Array.isArray(row) || !Object.keys(row).some(key => !['id', 'frames', 'depth'].includes(key))) return row;
+    const empty = ['frames', 'depth'].filter(key => row[key] === null);
+    normalized.push(...empty.map(key => `shots.${i}.${key} null read as omitted`));
+    return empty.length ? Object.fromEntries(Object.entries(row).filter(([key]) => !empty.includes(key))) : row;
+  });
+  return { args: { ...given as object, shots }, normalized };
+}
+
+function batchReply(batch:{results:{ok:boolean}[]}) {
+  return text(JSON.stringify(batch),batch.results.some(row=>!row.ok));
+}
+
+function boardReply(r:storyboard.ApplyResult, suffix=''): ToolResult {
+  const {written,boardSha256,sha256,boardRevision,storyRevision,insertedShotIds} = r;
+  const isError = r.findings.some(f => f.level === 'bad');
+  return {...text((r.changed ? JSON.stringify(r,null,2) : storyboard.renderApply(r)) + suffix,isError),
+    ...(!isError && boardSha256 !== undefined ? {structuredContent:{written,boardSha256,sha256,boardRevision,storyRevision,insertedShotIds}} : {})};
+}
+
+/** A compact call asked for fewer bytes, so its JSON drops the indentation too. */
+const indent = (args: unknown) => (args as {compact?: unknown} | undefined)?.compact ? 0 : 2;
+
 /** The worker has exited when this reports, so a failure leaves nothing running. */
 function ideogramResult(result: Awaited<ReturnType<typeof ideogram.generateIdeogramImage>>): ToolResult {
   if (!result.success) return { ...text(`Ideogram 4.6 Dev (local) failed: ${result.error}`, true), terminal: true };
   return text(`Image generated locally with Ideogram 4.6 Dev (MLX).\n\nFile: ${result.imagePath}\nSize: ${result.width}x${result.height}\n` +
     `Steps: ${result.steps}\nSeed: ${result.seed}\nPictures sent: ${result.pictures}${result.pictures ? ` (snapback ${result.snapback ? 'on' : 'off'})` : ''}\n` +
     `Generation time: ${result.elapsedSeconds}s`);
-}
-
-/** Generated-image response — base64 image block + summary text block. */
-function imageResult(message: string, base64Data: string, mimeType: string): ToolResult {
-  return {
-    content: [
-      { type: 'image', data: base64Data, mimeType },
-      { type: 'text', text: message },
-    ],
-  };
 }
 
 /**
@@ -236,54 +263,6 @@ function tryParseObject(body: string): Record<string, unknown> | undefined {
   } catch {
     return undefined;
   }
-}
-
-/**
- * Turns a Zod parse failure into a message the model can correct from.
- *
- * Top-level arguments not in the schema are **rejected**. Zod's default object
- * silently strips unknown keys, and that silence is exactly the failure mode this
- * server is built to remove — e.g. a model that read Naver's official docs sends
- * `filter` (our tool calls it `imageSize`) as-is, gets unfiltered results, and
- * believes the filter was applied. Instead of adding `.strict()` to every schema,
- * catch it here in one place so a new schema can't miss the rule.
- */
-function parseArgs<T extends z.ZodTypeAny>(schema: T, args: unknown): z.infer<T> {
-  const parsed = schema.safeParse(args);
-  if (!parsed.success) {
-    const issues = parsed.error.issues.map((i) => `${i.path.join('.') || '(root)'}: ${i.message}`).join('; ');
-    throw new Error(`Invalid arguments — ${issues}`);
-  }
-  const known = knownKeys(schema);
-  if (known && args && typeof args === 'object' && !Array.isArray(args)) {
-    const unknown = Object.keys(args as Record<string, unknown>).filter((k) => !known.has(k));
-    if (unknown.length > 0) {
-      throw new Error(
-        `Invalid arguments — unknown argument(s): ${unknown.join(', ')}. ` +
-          `This tool accepts: ${[...known].join(', ')}. ` +
-          'Proceeding while ignoring an argument would make you believe a filter was applied when it was not, so the call is rejected.',
-      );
-    }
-  }
-  return parsed.data;
-}
-
-/** Set of the schema's top-level keys — undefined when not an object (check skipped) */
-function knownKeys(schema: z.ZodTypeAny): Set<string> | undefined {
-  // ZodEffects (superRefine / refine / transform) wrap the object; looking only
-  // at the outer typeName would skip the unknown-key check for mlx_music,
-  // mlx_video, and the seedance family.
-  let current: unknown = schema;
-  for (let i = 0; i < 4; i++) {
-    const def = (current as { _def?: { typeName?: string; shape?: unknown; schema?: unknown; innerType?: unknown } })._def;
-    if (!def) return undefined;
-    if (def.typeName === 'ZodObject' && typeof def.shape === 'function') {
-      return new Set(Object.keys((def.shape as () => Record<string, unknown>)()));
-    }
-    current = def.schema ?? def.innerType;
-    if (!current) return undefined;
-  }
-  return undefined;
 }
 
 /**
@@ -683,49 +662,8 @@ export const ROUTES: Record<string, (args: unknown) => Promise<ToolResult>> = {
   // ── image generation (OpenAI GPT Image) — returns base64 image block + summary text ──
   gemini_image_text2img: args => generateGeminiImage(geminiImageSchema.parse(args)),
   gemini_image_img2img: args => generateGeminiImage(geminiEditSchema.parse(args)),
-  gpt_image_text2img: async (args) => {
-    const request = parseArgs(image.text2ImageSchema, args);
-    // Refuse before the paid call: the save never replaces an earlier file.
-    if (request.savePath && existsSync(request.savePath)) return { ...text(`Output already exists; choose a new savePath: ${request.savePath}`, true), terminal: true };
-    const result = await image.generateFromText(request);
-    if (!result.success || !result.base64) {
-      return { ...text(`Image generation failed: ${result.error}`, true), terminal: result.terminal === true };
-    }
-    let summary = `Image generated successfully\n\nModel: ${result.model}\nSize: ${result.size ?? 'auto'}\nQuality: ${result.quality ?? 'auto'}\nMIME Type: ${result.mimeType}\nPrompt: ${result.prompt}`;
-    if (result.revisedPrompt) summary += `\nRevised Prompt: ${result.revisedPrompt}`;
-    if (request.savePath) {
-      try {
-        const saved = await saveBase64Image(result.base64, request.savePath);
-        summary += `\nSaved to: ${saved.filePath} (${formatFileSize(saved.size)})`;
-      } catch (saveError) {
-        summary += `\nFile save failed: ${formatError(saveError)}`;
-      }
-    }
-    return { ...imageResult(summary, result.base64, result.mimeType), imageReceipt: { usage: result.usage, requestId: result.requestId } };
-  },
-  gpt_image_img2img: async (args) => {
-    const request = parseArgs(image.img2ImgSchema, args);
-    // Refuse before the paid call: the save never replaces an earlier file.
-    if (request.savePath && existsSync(request.savePath)) return { ...text(`Output already exists; choose a new savePath: ${request.savePath}`, true), terminal: true };
-    const result = await image.generateFromImage(request);
-    if (!result.success || !result.base64) {
-      return { ...text(`Image editing failed: ${result.error}`, true), terminal: result.terminal === true };
-    }
-    let summary = `Image edited successfully\n\nModel: ${result.model}\nSize: ${result.size ?? 'auto'}\nQuality: ${result.quality ?? 'auto'}\nReference Images: ${request.sourceImagesBase64.length}\nMask: ${request.maskBase64 ? 'yes' : 'no'}\nInput Fidelity: ${request.inputFidelity ?? 'default'}\nMIME Type: ${result.mimeType}\nPrompt: ${result.prompt}`;
-    if (result.revisedPrompt) summary += `\nRevised Prompt: ${result.revisedPrompt}`;
-    if (request.savePath) {
-      try {
-        const saved = await saveBase64Image(result.base64, request.savePath);
-        summary += `\nSaved to: ${saved.filePath} (${formatFileSize(saved.size)})`;
-      } catch (saveError) {
-        summary += `\nFile save failed: ${formatError(saveError)}`;
-      }
-    }
-    return { ...imageResult(summary, result.base64, result.mimeType), imageReceipt: { usage: result.usage, requestId: result.requestId } };
-  },
-  // Local generation (Z-Image Turbo) — runs on-device as a subprocess. No key, network, or billing.
-  // Unlike gpt_image it carries no base64 block — this tool always writes a local
-  // file, so the caller reads it by path; echoing a 9:16 PNG as base64 just burns context.
+  gpt_image_text2img: async()=>{throw new Error('image_context_required');},
+  gpt_image_img2img: async()=>{throw new Error('image_context_required');},
   image_local_generate: async (args) => {
     const request = parseArgs(zimage.zimageGenerateSchema, args);
     const result = await zimage.generateLocalImage(request);
@@ -1276,8 +1214,8 @@ export const ROUTES: Record<string, (args: unknown) => Promise<ToolResult>> = {
         `- Specify instruments for desired sound palette\n` +
         `- Use BPM to control tempo (60=slow, 120=moderate, 180=fast)\n` +
         `- Write the dramatic trigger and leave space for spoken words.\n` +
-        `- Use music_plan for the brief, then generate with the connected ACE Music service. Keep the cue pending if unavailable.\n` +
-        `- Attach the selected download, song ID and SHA-256 to the named cue.`,
+        `- Use music_plan for the brief, then use music_execute for the latest Google Lyria model. Keep the cue pending if unavailable.\n` +
+        `- Attach the selected download, interaction ID and SHA-256 to the named cue.`,
     );
   },
 
@@ -1488,7 +1426,10 @@ export const ROUTES: Record<string, (args: unknown) => Promise<ToolResult>> = {
     const input = parseArgs(threadsSearchSchema, args);
     return fromApi(await sns.threadsKeywordSearch(input));
   },
-  production_workflow: async args => text(JSON.stringify(manageWorkflow(args), null, 2)),
+  production_workflow: async args => {
+    const read = (args as { action?: unknown })?.action === 'status' ? storyboard.readAddress(args, 'episode') : { args, normalized: [] };
+    return noted(text(JSON.stringify(manageWorkflow(read.args), null, indent(read.args))), read.normalized);
+  },
   // ── Storyboard ──
   episode_packaging: async (args) => {
     try { return text(JSON.stringify(episodePackaging(parseArgs(packagingSchema, args)), null, 2)); }
@@ -1504,7 +1445,25 @@ export const ROUTES: Record<string, (args: unknown) => Promise<ToolResult>> = {
     return text(JSON.stringify(readCover(path), null, 2));
   },
   location_manage: async (args) => {
-    try { return text(JSON.stringify(await manageLocation(args), null, 2)); }
+    try {
+      const result = await manageLocation(args) as Record<string, unknown> & {shots?: {contact?: object}[]};
+      if (result?.written === false) return text(JSON.stringify(result),true);
+      // Inlined, the per-frame samples are most of the reply and push the film path out of a client's preview.
+      if ((args as {action?: string}).action === 'animatic') {
+        const shots = result.shots?.map(shot => ({...shot, contact: {...shot.contact, samples: 'animatic.json beside the sheets'}}));
+        const {shots: _omit, ...top} = result;
+        const ordered: Record<string, unknown> = {};
+        for (const key of ['boardSha256','boardRevision','storyRevision','written','captioned', 'captionWarning', 'reviewPage', 'reviewWarning', 'clip', 'sha256', 'sheets', 'clips', 'fps', 'frames', 'seconds']) {
+          if (key in top) ordered[key] = top[key];
+        }
+        for (const [key, value] of Object.entries(top)) {
+          if (!(key in ordered)) ordered[key] = value;
+        }
+        if (shots !== undefined) ordered.shots = shots;
+        return text(JSON.stringify(ordered, null, 2));
+      }
+      return text(JSON.stringify(result, null, 2));
+    }
     catch (error) { return text(error instanceof Error ? error.message : String(error), true); }
   },
   character_manage: async (args) => {
@@ -1512,11 +1471,18 @@ export const ROUTES: Record<string, (args: unknown) => Promise<ToolResult>> = {
     catch (error) { return text(error instanceof Error ? error.message : String(error), true); }
   },
   character_proportion: async (args) => {
-    try { return text(JSON.stringify(manageCharacterProportion(args), null, 2)); }
+    try {
+      const result = manageCharacterProportion(args);
+      return 'results' in result ? batchReply(result) : text(JSON.stringify(result,null,2));
+    }
     catch (error) { return text(error instanceof Error ? error.message : String(error), true); }
   },
-  character_voice_audition: async (args) => text(JSON.stringify(await manageVoiceAudition(voiceAuditionSchema.parse(args)), null, 2)),
-  tts_review_acting: async (args) => text(JSON.stringify(await reviewTtsActing(ttsActingReviewSchema.parse(args)), null, 2)),
+  commerce_parity: async (args) => {
+    try { return text(JSON.stringify(manageCommerceParity(args), null, 2)); }
+    catch (error) { return text(error instanceof Error ? error.message : String(error), true); }
+  },
+  character_voice_audition: async (args) => text(JSON.stringify(await manageVoiceAudition(parseInput(voiceAuditionSchema, args)), null, 2)),
+  tts_review_acting: async (args) => text(JSON.stringify(await reviewTtsActing(parseInput(ttsActingReviewSchema, args)), null, 2)),
   speech_manage: async (args) => {
     const input = parseArgs(speechManageSchema, args);
     if (input.action !== 'list') requireReadyProject(input.path);
@@ -1526,13 +1492,15 @@ export const ROUTES: Record<string, (args: unknown) => Promise<ToolResult>> = {
   acting_review: async (args) => text(JSON.stringify(await reviewActing(parseArgs(actingReviewSchema, args)), null, 2)),
   storyboard_read: async (args) => {
     storyboard.contract();  // a missing structure-contract.js reports itself here, before the argument schema does
-    const a = parseArgs(storyboard.storyboardReadSchema, args);
-    return text(JSON.stringify(storyboard.readStoryboard(a), null, 2));
+    const read = storyboard.readAddress(args, 'path');
+    const a = parseArgs(storyboard.storyboardReadSchema, read.args);
+    // A summary is sized for one glance, so it travels without indentation.
+    return noted(text(JSON.stringify(storyboard.readStoryboard(a), null, a.level === 'summary' ? 0 : 2)), read.normalized);
   },
   storyboard_apply: async (args) => {
     storyboard.contract();
     const r = storyboard.applyStoryboard(parseArgs(storyboard.storyboardApplySchema, args), {requireSceneExits:true});
-    return text(r.changed ? JSON.stringify(r, null, 2) : storyboard.renderApply(r), r.findings.some((f) => f.level === 'bad'));
+    return boardReply(r);
   },
   story_intensity_plan: async (args) => text(JSON.stringify(
     planStoryIntensity(parseArgs(storyIntensitySchema, args)), null, 2,
@@ -1546,53 +1514,55 @@ export const ROUTES: Record<string, (args: unknown) => Promise<ToolResult>> = {
   story_sequence: async (args) => {
     storyboard.contract();
     const r = storyboard.writeStorySequences(parseArgs(storyboard.storySequenceSchema, args));
-    return text(storyboard.renderApply(r), r.findings.some((f) => f.level === 'bad'));
+    return boardReply(r);
   },
   story_scene: async (args) => {
     storyboard.contract();
     const r = storyboard.writeStoryScenes(parseArgs(storyboard.storySceneSchema, args), true);
-    return text(storyboard.renderApply(r), r.findings.some((f) => f.level === 'bad'));
+    return boardReply(r);
   },
   story_shot: async (args) => {
     storyboard.contract();
     const r = storyboard.writeStoryShots(parseArgs(storyboard.storyShotSchema, args));
-    return text(storyboard.renderApply(r), r.findings.some((f) => f.level === 'bad'));
+    return boardReply(r);
   },
   story_music: async (args) => {
     storyboard.contract();
     const r = storyboard.writeStoryMusic(parseArgs(storyboard.storyMusicSchema, args));
-    return text(storyboard.renderApply(r) + '\n\nMusic spotting:\n' + JSON.stringify(r.spotting, null, 2), r.findings.some((f) => f.level === 'bad'));
+    return boardReply(r, '\n\nMusic spotting:\n' + JSON.stringify(r.spotting, null, 2));
   },
   story_cliche: async (args) => {
     storyboard.contract();
     const r = storyboard.writeStoryCliches(parseArgs(storyboard.storyClicheSchema, args));
-    return text(storyboard.renderApply(r) + '\n\nClichés:\n' + JSON.stringify(r.cliches, null, 2), r.findings.some((f) => f.level === 'bad'));
+    return boardReply(r, '\n\nClichés:\n' + JSON.stringify(r.cliches, null, 2));
   },
   shot_characters: async (args) => {
     storyboard.contract();
     const r = storyboard.writeShotCharacters(parseArgs(storyboard.shotCharactersSchema, args));
-    return text(storyboard.renderApply(r), r.findings.some((f) => f.level === 'bad'));
+    return boardReply(r);
   },
   shot_dialogue: async (args) => {
     storyboard.contract();
     const r = storyboard.writeShotDialogue(parseArgs(storyboard.shotDialogueSchema, args));
-    return text(storyboard.renderApply(r), r.findings.some((f) => f.level === 'bad'));
+    return boardReply(r);
   },
   shot_icons: async (args) => {
     storyboard.contract();
-    const r = storyboard.writeShotIcons(parseArgs(storyboard.shotIconsSchema, args));
-    return text(storyboard.renderApply(r), r.findings.some((f) => f.level === 'bad'));
+    const { args: given, normalized } = omitNullPlans(args);
+    const r = storyboard.writeShotIcons(parseArgs(storyboard.shotIconsSchema, given));
+    return noted(boardReply(r), normalized);
   },
   shot_prompt: async (args) => {
     storyboard.contract();
     const r = storyboard.writeShotPrompt(parseArgs(storyboard.shotPromptSchema, args));
-    return text(storyboard.renderApply(r), r.findings.some((f) => f.level === 'bad'));
+    return boardReply(r);
   },
   composition_check: async args => text(JSON.stringify(storyboard.checkComposition(parseArgs(storyboard.compositionCheckSchema, args)))),
   storyboard_check: async (args) => {
     storyboard.contract();
-    const r = storyboard.checkStoryboard(parseArgs(storyboard.storyboardCheckSchema, args));
-    return text(storyboard.renderCheck(r));
+    const read = storyboard.readAddress(args, 'path');
+    const r = storyboard.checkStoryboard(parseArgs(storyboard.storyboardCheckSchema, read.args));
+    return noted(text(storyboard.renderCheck(r)), read.normalized);
   },
   story_opening_review: async args => text(JSON.stringify(await runOpeningReview(args))),
   scenario_check: async (args) => {
@@ -1601,7 +1571,13 @@ export const ROUTES: Record<string, (args: unknown) => Promise<ToolResult>> = {
   },
 };
 
-for (const {tool, call} of episodeAuthoringTools) ROUTES[tool.name] = async args => text(JSON.stringify(call(args), null, 2));
+for (const {tool, call} of episodeAuthoringTools) ROUTES[tool.name] = async args => {
+  const reads = ['story_read', 'prompt_read'].includes(tool.name) || tool.name === 'scene_camera_review' && (args as { action?: unknown })?.action === 'status';
+  const read = reads ? storyboard.readAddress(args, 'episode') : { args, normalized: [] };
+  const value = call(read.args) as {results?:{ok?:boolean}[]} | undefined;
+  // A batch reports each row, so the call failed as soon as one row did.
+  return noted(text(JSON.stringify(value, null, indent(read.args)), Array.isArray(value?.results) && value.results.some(row => row.ok === false)), read.normalized);
+};
 for (const {name, source} of storyboardAliases) ROUTES[name] = ROUTES[source];
 
 for (const [name, route] of Object.entries(HOSTED_VIDEO_ROUTES)) {
@@ -1639,13 +1615,13 @@ ROUTES.video_catalog = async args => {
   const catalog = !engine ? videoCatalog() : engine === LOCAL_DESKTOP_ENGINE && !operation ? await localDesktopCatalog() : videoAdapterContracts(engine, operation);
   return text(JSON.stringify(catalog, null, 2));
 };
-ROUTES.flow_prepare = async args => text(JSON.stringify(prepareFlow(args)));
+ROUTES.flow_prepare = async args => text(JSON.stringify(inspectFlow(args)));
 ROUTES.flow_session = async args => text(JSON.stringify(await flowSession(args)));
 ROUTES.video_group_preview = async args => text(JSON.stringify(previewVideoGroups(args), null, 2));
 ROUTES.video_group_apply = async args => text(JSON.stringify(applyVideoGroups(args), null, 2));
 ROUTES.video_plan = async args => {
-  const input = videoPlanSchema.parse(args);
-  try { return text(JSON.stringify(await planManagedVideo(input), null, 2)); }
+  const {higgsfieldHandoff, ...input} = videoPlanSchema.extend({higgsfieldHandoff:z.boolean().optional()}).parse(args);
+  try { return text(JSON.stringify(higgsfieldHandoff ? higgsfieldMuseHandoff(input) : await planManagedVideo(input), null, 2)); }
   catch (error) {
     const report = (error as {report?: Record<string, unknown>})?.report;
     if (report?.videoSubmitted === false) return seedancePreflightError({...report, executable:false, requestId:input.requestId});
@@ -1662,33 +1638,72 @@ ROUTES.video_status = async args => text(JSON.stringify(await videoStatus(args),
 
 // Existing tools are compatibility entrypoints into the same image service.
 const imageDispatch = Object.fromEntries(Object.keys(IMAGE_ADAPTERS).map(name => [name, ROUTES[name]]));
-const dispatchImage = (name: string, args: Record<string, unknown>) => imageDispatch[name](args);
+const dispatchImage = (name:string,args:Record<string,unknown>,perform?:()=>Promise<ToolResult>) => perform?perform():imageDispatch[name](args);
 for (const name of Object.keys(IMAGE_ADAPTERS)) ROUTES[name] = args => routeLegacyImage(name, args, dispatchImage);
+ROUTES.image_access=async args=>text(JSON.stringify(await imageAccess(args)));
+ROUTES.image_files=async args=>text(JSON.stringify(await imageFiles(args)));
+ROUTES.image_batch=async args=>text(JSON.stringify(await imageBatch(args)));
 ROUTES.image_catalog = async args => {
-  const { engine, operation } = catalogQuery('operation').parse(args ?? {});
-  return text(JSON.stringify(engine ? imageAdapterContracts(engine, operation) : imageCatalog(), null, 2));
+  const {model,api,...filters}=z.object({model:z.string().min(1).optional(),api:z.enum(['images','responses']).optional()}).passthrough().parse(args??{});
+  const {engine,operation}=catalogQuery('operation').parse(filters);
+  if((model||api)&&engine!=='gpt-image')throw new Error('catalog_engine_required: specify gpt-image');
+  return text(JSON.stringify(engine ? imageAdapterContracts(engine,operation,model,api) : imageCatalog(), null, 2));
 };
 ROUTES.image_plan = async args => text(JSON.stringify(imagePlanSummary(planImage(args)), null, 2));
 ROUTES.image_execute = args => executeImage(args, dispatchImage, undefined, storyboard.verifyShotImageInputs);
 ROUTES.image_status = async args => text(JSON.stringify(await imageStatus(args), null, 2));
 function imageHandoff(plan:ReturnType<typeof planImage>) {
-  if (plan.flow) return 'Google Flow via Ego Lite. '+JSON.stringify({directory:plan.directory,planId:plan.id,...plan.flow});
+  if (plan.flow) return 'Google Flow via Ego Lite. Group independent native plans with flow_session action image_batch (four editors by default). '+JSON.stringify({directory:plan.directory,planId:plan.id,...plan.flow});
   const tier = plan.args.imageSize;
   return 'Use the selected host. For Google Flow use Ego Lite and verify Nano Banana at '+(tier ?? '2K')+
     (tier === '4K' || tier === '8K' ? ' via a native 2K image and the requested upscale' : '')+
     '. Check the downloaded original and all reference images.';
 }
+function selectOpenAIFrame(kind:'panel'|'shot',dir:string,input:Record<string,unknown>){
+  const directory=realpathSync(dir),plan=loadPlan(directory,String(input.planId));
+  const frame=loadFrame(plan),index=input.index;
+  if(!plan.openai||!frame||frame.kind!==kind||typeof index!=='number'||
+    imageContext(directory,plan.assetId).revision!==plan.contextRevision)throw new Error('image_frame_mismatch');
+  const keys=kind==='shot'?['path','id','frame','momentId','guideFrame']:['identityPath','view'];
+  if(keys.some(key=>frame.input[key]!==input[key])||Object.keys(input).some(k=>!keys.includes(k)&&!['action','index','planId'].includes(k)))
+    throw new Error('image_frame_selection_scope');
+  const job=readImageState(directory)?.jobs[plan.requestId],output=job?.openai?.outputs?.[index];
+  if(job?.planId!==plan.id||job.status!=='completed'||!output)throw new Error('image_frame_pending_or_missing');
+  cachedJob(plan,job);
+  const file=output.path;
+  let result= text('Selected '+file);
+  if(kind==='shot'){
+    const request=frame.request as unknown as storyboard.ShotImageRequest;
+    const applied=storyboard.recordShotImage(storyboard.shotImageSchema.parse(frame.input),{...request,file});
+    result=boardReply(applied);
+  }else{
+    const request=frame.request as unknown as ReturnType<typeof characterPanelRequest>;
+    recordCharacterPanel({...request,file,panel:{...request.panel,file:basename(file)}});
+  }
+  if(!result.isError)selectOutput(plan,index);
+  return result;
+}
+function bindFrame(input:{openai?:object;action?:string;planId?:string;index?:number},request:{tool?:string;args:Record<string,unknown>}){
+  if(input.planId!==undefined||input.index!==undefined)throw new Error('image_frame_selection_scope');
+  if((input.openai||input.action==='plan')&&!request.tool?.startsWith('gpt_image_')&&!request.args.savePath)
+    throw new Error('image_frame_openai_selection_required');
+  Object.assign(request.args,input.openai);
+}
 // character_panel plans and runs one sheet panel from the identity, then records it in panels.json.
 ROUTES.character_panel = async args => {
   const input = parseArgs(characterPanelSchema, args);
-  requireReadyProject(input.identityPath);
+  const project=requireReadyProject(input.identityPath);
+  if(input.action==='select')return selectOpenAIFrame('panel',project.workspace,input);
   const request = characterPanelRequest(input);
+  bindFrame(input,request);
   const plan = planImage({ directory: request.workspace, assetId: `${request.id}-${request.view}`, requestId: request.requestId, operation: request.operation,
-    ...(request.tool ? { tool: request.tool } : {}), ...(input.reserveUsd !== undefined ? { reserveUsd: input.reserveUsd } : {}), args: request.args });
+    ...(request.tool ? { tool: request.tool } : {}), ...(input.reserveUsd !== undefined ? { reserveUsd: input.reserveUsd } : {}), args: request.args },undefined,{kind:'panel',input,request});
+  if(input.action==='plan'||plan.openai?.mode==='batch')return text(JSON.stringify(imagePlanSummary(plan)));
   const dimensions: string[] = [];
   if (plan.execution === 'server') {
     const result = await executeImage({ directory: plan.directory, planId: plan.id }, dispatchImage);
-    if (result.isError) return result;
+    if (result.isError||plan.openai&&(result.structuredContent?.status!=='completed'||plan.openai.n>1||plan.openai.mode!=='sync')) return result;
+    if(plan.openai)loadFrame(plan);
     const output = result.structuredContent?.output as {width:number; height:number} | undefined;
     if (output) dimensions.push(`Saved panel: ${output.width}x${output.height} pixels.`);
     recordCharacterPanel(request);
@@ -1699,20 +1714,70 @@ ROUTES.character_panel = async args => {
   return {...text(lines.join('\n')),...(plan.flow ? {structuredContent:imagePlanSummary(plan)} : {})};
 };
 
+function prepareShotFrame(input:z.infer<typeof storyboard.shotImageSchema>) {
+  if((input.openai?.mask||input.openai?.markup)&&!input.editExisting)throw new Error('image_frame_edit_target_required');
+  storyboard.requireSheetDecision(input);
+  const request = storyboard.shotImageRequest(input);
+  bindFrame(input,request);
+  const plan = planImage({ directory: request.episode, assetId: request.assetId, requestId: request.requestId, operation: request.operation,
+    ...(request.tool ? { tool: request.tool } : {}), ...(input.reserveUsd !== undefined ? { reserveUsd: input.reserveUsd } : {}), args: request.args }, request,{kind:'shot',input,request:{...request}});
+  return {plan,request};
+}
+
+// Planning and collecting receipts are separate waves. This path never calls executeImage.
+function shotImageBatch(batch:z.infer<typeof storyboard.shotImageBatchSchema>) {
+  const {deferred,head} = storyboard.shotImageWave(batch);
+  const {path,action} = batch;
+  let drift = false;
+  const results = batch.items.map((row,index) => {
+    const target = row.id;
+    const wait = drift ? 'board changed, inspect the remaining requests' : deferred.get(target);
+    if (wait) return {index,target,ok:false,error:'unattempted: ' + wait};
+    try {
+      const input = storyboard.shotImageSchema.parse({...row,path,action:action === 'handoff' ? 'generate' : action});
+      if (action === 'complete') {
+        const r = storyboard.completeShotImage(input,head.boardSha256!);
+        if (!r.written) return {index,target,ok:false,error:storyboard.renderApply(r)};
+        const {boardSha256,sha256,boardRevision,storyRevision,findings,reviewWarning} = r;
+        Object.assign(head,{boardSha256,sha256,boardRevision,storyRevision});
+        return {index,target,ok:true,value:{...head,written:true,requestId:input.requestId,findings,reviewWarning}};
+      }
+      const {plan,request} = prepareShotFrame(input);
+      if (createHash('sha256').update(readFileSync(storyboard.scenesPath(path))).digest('hex') !== head.boardSha256)
+        throw Error('head_moved: inspect the board before using the plan');
+      const summary = imagePlanSummary(plan);
+      if (action === 'plan') return {index,target,ok:true,value:{...summary,status:'planned'}};
+      if (plan.execution !== 'host_handoff') throw Error('host_handoff_required: selected route needs separate execution');
+      storyboard.deferShotImage(input,request);
+      return {index,target,ok:true,value:{status:'pending',requestId:request.requestId,planId:plan.id,
+        directory:plan.directory,requestedSize:summary.requestedSize,outputFile:request.file,warnings:request.warnings,
+        handoff:{prompt:request.prompt,referenceImages:request.inputs,...summary.handoff}}};
+    } catch (e) {
+      const error=(e as Error).message;
+      if (error.includes('head_moved')) drift=true;
+      return {index,target,ok:false,error};
+    }
+  });
+  return batchReply({...head,results});
+}
+
 // shot_image plans and runs one frame through the image service, then records it on the board.
 ROUTES.shot_image = async args => {
   storyboard.contract();
+  if (args && Object.hasOwn(args,'items')) return shotImageBatch(parseArgs(storyboard.shotImageBatchSchema,args));
   const input = parseArgs(storyboard.shotImageSchema, args);
+  if(input.action==='select')return selectOpenAIFrame('shot',dirname(dirname(storyboard.scenesPath(input.path))),input);
+  if(input.action==='complete'&&(input.openai||input.planId||input.index!==undefined))throw new Error('image_frame_selection_scope');
   if (input.action === 'complete') {
     const result = storyboard.completeShotImage(input);
-    return text(storyboard.renderApply(result), result.findings.some(f => f.level === 'bad'));
+    return boardReply(result);
   }
-  const request = storyboard.shotImageRequest(input);
-  const plan = planImage({ directory: request.episode, assetId: request.assetId, requestId: request.requestId, operation: request.operation,
-    ...(request.tool ? { tool: request.tool } : {}), ...(input.reserveUsd !== undefined ? { reserveUsd: input.reserveUsd } : {}), args: request.args }, request);
+  const {plan,request} = prepareShotFrame(input);
+  if(input.action==='plan'||plan.openai?.mode==='batch')return text(JSON.stringify(imagePlanSummary(plan)));
   if (plan.execution === 'server') {
-    const result = await executeImage({ directory: plan.directory, planId: plan.id }, dispatchImage, request);
-    if (result.isError) return result;
+    const result = await executeImage({ directory: plan.directory, planId: plan.id }, dispatchImage, request,storyboard.verifyShotImageInputs);
+    if (result.isError||plan.openai&&(result.structuredContent?.status!=='completed'||plan.openai.n>1||plan.openai.mode!=='sync')) return result;
+    if(plan.openai)loadFrame(plan);
   }
   if (plan.execution === 'host_handoff') storyboard.deferShotImage(input, request);
   const r = plan.execution === 'server' ? storyboard.recordShotImage(input, request) : null;
@@ -1728,12 +1793,12 @@ ROUTES.shot_image = async args => {
 // Music adapters cannot bypass saved selection or reservations in a configured workspace.
 const musicDispatch = Object.fromEntries(Object.keys(MUSIC_ADAPTERS).map(name => [name, ROUTES[name]]));
 const dispatchMusic = (name: string, args: Record<string, unknown>) => musicDispatch[name](args);
-for (const name of Object.keys(MUSIC_ADAPTERS)) ROUTES[name] = async () => { throw new Error('ace_music_required: use the connected ACE Music service for new music'); };
+for (const name of Object.keys(MUSIC_ADAPTERS)) ROUTES[name] = async () => { throw new Error('lyria_music_required: use music_plan and music_execute for Google Lyria'); };
 ROUTES.music_catalog = async args => {
   const { engine, model } = catalogQuery('model').parse(args ?? {});
-  return text(JSON.stringify(engine === 'ace' ? aceMusicRoute : engine ? musicAdapterContracts(engine, model) : musicCatalog(), null, 2));
+  return text(JSON.stringify(engine === 'ace' ? {engine, execution: 'historical'} : engine ? musicAdapterContracts(engine, model) : musicCatalog(), null, 2));
 };
-ROUTES.music_plan = async args => text(JSON.stringify(planAceMusic(args), null, 2));
+ROUTES.music_plan = async args => text(JSON.stringify(planMusicCue(args), null, 2));
 ROUTES.music_execute = args => executeMusic(args, dispatchMusic, true);
 ROUTES.music_status = async args => (args as { action?: unknown })?.action === 'resume' ? resumeMusic(args) : text(JSON.stringify(musicStatus(args), null, 2));
 

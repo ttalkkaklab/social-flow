@@ -90,10 +90,13 @@ export function readFixture(revision) {
     beatQuotes:option.beats.map(beat=>beat.quote),cost:'walks home',unresolved:[]};
 }
 
-export function fictionRead(revision,passage) {
+export function fictionRead(revision,stage='story') {
   const read = readFixture(revision);
   const [cue,choice] = read.beatQuotes;
-  return {...read,knowledge:[{at:'gift',actor:'courier',quote:passage ?? choice,stance:'fact',
+  const [from,to] = stage==='story' ? ['fare','gift'] : ['s0001','s0002'];
+  const transitions = [{from,to,fromQuote:cue,toQuote:choice,verdict:'linked',
+    reason:'The child needs the only fare so she must walk if she pays for him.'}];
+  return {...read,transitions,knowledge:[{at:'gift',actor:'courier',quote:choice,stance:'fact',
     reason:'She sees the other rider.',unknown:'Will anyone help?',verdict:'supported',
     evidence:[{source:'fare',via:'seen',quote:cue}]}]};
 }

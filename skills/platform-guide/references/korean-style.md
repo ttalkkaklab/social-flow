@@ -11,7 +11,7 @@ docs (SKILL.md, agent definitions, README, code comments) are not run through it
 instructions are more precise with contrast and emphasis structures, so holding them to
 every rule would make the rules fight their own purpose. The D8 ban alone follows the
 writer into docs, comments, commit messages and responses: the writer scans for it
-with the snippet in CLAUDE.md §Style ban, by hand, not through this checker's exit code.
+with the snippet in `docs/directives/production-and-editing.md` §Style ban, by hand, not through this checker's exit code.
 
 `check-style.py` delivers the findings. This document holds the why behind each fix.
 Findings are suggestions the writer fixes or justifies; the exit code reports severity
@@ -147,15 +147,15 @@ status report. People say "적어 둔다"·"메모해 둔다". Only the present 
   same recital register while avoiding the ending.
 - Not caught — adnominals ("갈리는 이유" — headline phrasing) · conditionals
   ("나뉜다면") · colloquial past and imperatives ("후기 남겼어"·"메모 남겨 둬"·
-  "3일 남았어요") · **spoken past** ("추천이 갈렸어요"·"둘로 나뉘었어요" — CLAUDE.md
+  "3일 남았어요") · **spoken past** ("추천이 갈렸어요"·"둘로 나뉘었어요" — production-and-editing.md
   §Style ban lists spoken past tense as an exception; the checker followed it on
   2026-10-18) · **'헷갈리다'** ("헷갈렸어요" — an everyday word. The '갈-' stems are
   caught only word-initially or as '엇갈-'; a false positive found while porting to
   fect-persona).
 
 This rule applies **not just to content copy but to our own responses, skill docs,
-and commit messages** (user directive) — there the writer holds it with the CLAUDE.md
-scan, since the checker runs on outgoing text only (see the top of this document). The
+and commit messages** (user directive) — there the writer holds it with the
+§Style ban scan, since the checker runs on outgoing text only (see the top of this document). The
 full plugin-doc cleanup happened on 2026-08-12.
 
 ### D9 — written-register declarative endings (spoken surfaces only)
@@ -363,7 +363,7 @@ Threads casual spoken register is the register the playbook demands, not an AI t
 | Surface | Emoji | Sentence length | Rules off | Notes |
 |---|---|---|---|---|
 | `narration` | 0 | 8~25 chars (schema) | C7·D9·D9b | Heard aloud — all rules at full priority. Schema binds length, so C7 is off |
-| `subtitle` | 0 | ≤30 chars | C3·C5·C6·C7·D9·D9b·D10~D10d | Burned-in subtitles. `sub` differs from `tts` in spelling, so checked separately |
+| `subtitle` | 0 | ≤30 chars | C3·C5·C6·C7·D9·D9b·D10~D10d | Requested SRT sidecar text. `sub` differs from `tts` in spelling, so checked separately |
 | `screen` | 0 | unlimited | C1·C3·C5·C6·C7·T9·D9·D9b·D10~D10d | Card text (title/label fragments) — lexical tells only |
 | `threads` | ≤1 | unlimited | C5 | Casual spoken endings are normal. Question endings encouraged. **D9 bites hardest here** |
 | `ig` | ≤3 | unlimited | none | A D/A pattern in the first 125 chars kills the hook |

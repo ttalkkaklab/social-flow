@@ -2,13 +2,76 @@ import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {createActors,updateActors} from './location-actors.mjs';
+import {gallery, sheetToolbar, word, localize} from './location-sheet.mjs';
 const entries=window.LOCATION_REVIEW||[];
-const ko=(document.documentElement.lang||navigator.language).startsWith('ko');
-const word=(a,b)=>ko?a:b;
 function node(tag,text,parent,cls){const n=document.createElement(tag);if(text)n.textContent=text;if(cls)n.className=cls;if(parent)parent.append(n);return n;}
 function button(text,parent,fn){const b=node('button',text,parent);b.type='button';b.onclick=fn;return b;}
 function url(p){const u=new URL(p,document.baseURI);if(!['file:','http:','https:'].includes(u.protocol))throw Error('Unsupported asset URL');return u.href;}
+function stills(e) {
+  const labels = {start:word('촬영 · 시작','Shot · start'),end:word('촬영 · 끝','Shot · end'),
+    'start-top':word('평면 · 시작','Top · start'),'end-top':word('평면 · 끝','Top · end'),
+    'start-side':word('측면 · 시작','Side · start'),'end-side':word('측면 · 끝','Side · end')};
+  const items = Object.entries(e.frames || {}).map(([key, frame]) => ({src:url(frame.path), label:labels[key] || key}));
+  if(e.resultImage) items.push({src:url(e.resultImage),label:e.resultReview
+    ? word('생성 검수 · ','Result review · ')+e.resultReview.verdict+' · '+e.resultReview.notes
+    : word('생성 결과 · 별도 검수','Generated result · review separately')});
+  return items;
+}
+function mountSheet(sheet) {
+  const showFrames = gallery(sheet, (camera, state) => {
+    if (!entries[select.selectedIndex].sheet) {
+      select.selectedIndex = entries.findIndex(e => e.sheet);
+      choose();
+    }
+    const picker = section.querySelector('.location-camera');
+    if (picker) {
+      picker.value = camera;
+      picker.onchange();
+      const states = section.querySelector('.location-state');
+      if (state && states.value !== state) {
+        states.value = state;
+        states.onchange();
+      }
+    }
+    section.scrollIntoView({block:'start'});
+    (picker || select).focus({preventScroll:true});
+  });
+  document.querySelector('[data-language]')?.addEventListener('change', () => localize(sheet));
+  const resources = sheet.querySelectorAll('.location-resources details');
+  let opened;
+  window.addEventListener('beforeprint', () => {
+    opened = [...resources].filter(el => !el.open);
+    resources.forEach(el => { el.open = true; });
+  });
+  window.addEventListener('afterprint', () => opened?.forEach(el => { el.open = false; }));
+  if (!entries.length) return showFrames();
+  const section = node('section', null, sheet.querySelector('#location-viewer-host'), 'location-review');
+  section.id = 'locations';
+  const select = node('select', null, section);
+  select.className = 'location-shot';
+  select.setAttribute('aria-label', word('장소 샷 선택','Location shot'));
+  entries.forEach((e,i) => {
+    const text = e.sheet ? word('세트 전체','Whole set') : [e.shotId, e.title === e.shotId ? '' : e.title].filter(Boolean).join(' · ');
+    node('option', text, select).value = i;
+  });
+  const bar = sheetToolbar(section,select);
+  const host = node('div', null, section);
+  let dispose = () => {};
+  function choose() {
+    const e = entries[select.selectedIndex];
+    dispose();
+    host.replaceChildren();
+    bar.clear(e.revision);
+    showFrames(e.sheet ? [] : stills(e));
+    dispose = view(e,host,bar);
+  }
+  select.onchange = choose;
+  choose();
+  if (location.hash === '#locations') section.scrollIntoView();
+}
 function mount(){
+  const sheet = document.querySelector('.location-sheet');
+  if (sheet) return mountSheet(sheet);
   // A storyboard gets its shot frames, and the viewer only where it reserves a host.
   if(document.getElementById('shots')){mountShotFrames();if(!document.getElementById('location-viewer-host'))return;}
   if(!entries.length)return;
@@ -93,64 +156,188 @@ function mountShotFrames(){
     if(!seen.size)node('p',word('등장 캐릭터가 없습니다.','No characters in this shot.'),people,'shot-references__note');
   });
 }
-function view(e,host){
+function view(e,host,bar){
   if(e.error){node('p',e.error,host,'location-error');return ()=>{};}
   // A sheet entry is the whole Blender set with no shot: shot-only controls stay out of the way.
   const shotOnly=[];
-  const status=node('p',`${e.name} · v${e.revision} · ${e.state.label}`+(e.sheet?'':' · '+(e.approved?word('참조 승인','References approved'):e.fresh?word('참조 검토 대기','Reference review pending'):word('참조 재생성 필요','References stale'))),host);
-  node('p',e.invariants.join(' · '),host);
+  const description = bar ? document.createDocumentFragment() : host;
+  node('p',`${e.name} · v${e.revision} · ${e.state.label}`+(e.sheet?'':' · '+(e.approved?word('참조 승인','References approved'):e.fresh?word('참조 검토 대기','Reference review pending'):word('참조 재생성 필요','References stale'))),description);
+  node('p',e.invariants.join(' · '),description);
   const layout=node('div',null,host,'location-layout');const stage=node('div',null,layout,'location-stage');
   const controls=node('div',null,layout,'location-controls');
+  if (bar) controls.hidden = true;
+  function unavailable(message) {
+    stage.dataset.error='true';
+    stage.replaceChildren();
+    const frame = e.frames?.start || e.frames?.[e.cameraId] || Object.values(e.frames || {})[0];
+    if (frame) {
+      const img = node('img', null, stage);
+      img.src = url(frame.path);
+      img.alt = e.name;
+    }
+    node('p', message, stage, 'location-error');
+  }
   let renderer;
-  try{renderer=new THREE.WebGLRenderer({antialias:true,alpha:false});}catch(err){node('p','WebGL: '+err.message,stage);return ()=>{};}
+  try{renderer=new THREE.WebGLRenderer({antialias:true,alpha:false});}catch(err){
+    if (bar) unavailable(word('WebGL을 쓸 수 없어 저장한 구도를 표시합니다.', 'WebGL unavailable. Showing the saved view.'));
+    else node('p','WebGL: '+err.message,stage);
+    return ()=>{};
+  }
   renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setClearColor('#e6e4df');renderer.outputColorSpace=THREE.SRGBColorSpace;
   stage.append(renderer.domElement);renderer.domElement.setAttribute('aria-label',word('3D 장소: 드래그로 회전, 휠로 확대','3D location: drag to orbit, wheel to zoom'));renderer.domElement.tabIndex=0;
   const scene=new THREE.Scene();scene.add(new THREE.HemisphereLight(0xffffff,0x77716a,2*e.state.light));
   const light=new THREE.DirectionalLight(0xffffff,3*e.state.light);light.position.set(1,-3,6);scene.add(light);
+  if (bar) {
+    // The packed preview uses a uniform clay material. Light it in Blender's Z-up space.
+    renderer.shadowMap.enabled=true;
+    renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+    renderer.shadowMap.autoUpdate=false;
+    renderer.toneMapping=THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure=.68;
+    const sky=scene.children.find(obj=>obj.isHemisphereLight);
+    sky.position.set(0,0,1);
+    sky.color.set('#e2ebff');
+    sky.groundColor.set('#978e86');
+    light.color.set('#fff0d8');
+    light.target.position.fromArray(e.camera.target);
+    light.position.copy(light.target.position).add(new THREE.Vector3(4,-5,9));
+    scene.add(light.target);
+    light.castShadow=true;
+    light.shadow.mapSize.set(1536,1536);
+    light.shadow.normalBias=.025;
+    light.shadow.bias=-.001;
+    Object.assign(light.shadow.camera,{left:-8,right:8,top:8,bottom:-8,near:.1,far:30});
+    light.shadow.camera.updateProjectionMatrix();
+  }
   const cam=new THREE.PerspectiveCamera(50,1,0.01,1000);cam.up.set(0,0,1);
   const orbit=new OrbitControls(cam,renderer.domElement);orbit.enableDamping=false;
   const actorModel=createActors(e.blocking?.actors||[]);scene.add(actorModel.group);let actorTime=0,showGaze=true,scrubbing=false;
+  function stateObject(o,stateId){
+    const spec={...o,...e.states[stateId].objects?.[o.id]};
+    if(o.pivot && spec.rotation){
+      const arm=new THREE.Vector3(...o.pivot);
+      const angles=new THREE.Euler(...spec.rotation.map(THREE.MathUtils.degToRad),'ZYX');
+      spec.position=new THREE.Vector3(...spec.position).add(arm).sub(arm.applyEuler(angles)).toArray();
+    }
+    return spec;
+  }
   function actorObjects(){return (e.baseObjects||e.objects).map(o=>{
-    const a={...o,...e.states[scrubbing?e.stateId:selectedState].objects?.[o.id]};
+    const a=stateObject(o,scrubbing?e.stateId:selectedState);
     if(!scrubbing)return a;
-    const b={...o,...e.states[e.endStateId||e.stateId].objects?.[o.id]};
+    const b=stateObject(o,e.endStateId||e.stateId);
     return {...(actorTime===1?b:a),position:a.position.map((v,i)=>v+(b.position[i]-v)*actorTime),rotation:(a.rotation||[0,0,0]).map((v,i)=>v+((b.rotation||[0,0,0])[i]-v)*actorTime)};
   });}
   function refreshActors(){updateActors(actorModel,e.startActors||[],e.endActors||[],actorTime,actorObjects(),showGaze);}
-  let original=structuredClone(e.camera);let shotView=true,disposed=false,model=null,raf=0,hidden=false;let selectedState=e.stateId;
+  let original=structuredClone(e.camera);let shotView=!(bar && e.sheet),disposed=false,model=null,raf=0,hidden=false;let selectedState=e.stateId;
   let walking=false;const eye=new THREE.Vector3(),keys=new Set(),clock=new THREE.Clock();
   refreshActors();
   const info=node('p','',controls);info.setAttribute('role','status');
   function setCamera(c){cam.position.fromArray(c.position);orbit.target.fromArray(c.target);cam.fov=THREE.MathUtils.radToDeg(2*Math.atan(36/(2*c.lensMm)))/(1);cam.aspect=c.width/c.height; // vertical FOV from horizontal sensor
     cam.fov=THREE.MathUtils.radToDeg(2*Math.atan(36/(2*c.lensMm)/cam.aspect));cam.updateProjectionMatrix();orbit.update();}
-  function size(){const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h);cam.aspect=shotView?original.width/original.height:w/h;cam.fov=THREE.MathUtils.radToDeg(2*Math.atan(36/(2*Number(lens.value))/cam.aspect));cam.updateProjectionMatrix();}
-  function label(){info.textContent=walking?word('걷기 · 눈높이 1.6 m · 촬영 구도 유지','Walking · eye height 1.6 m · shot unchanged'):shotView?word('촬영 카메라 · 저장된 구도','Shot camera · saved composition'):word('자유 관찰 · 촬영 구도 유지','Explore · shot unchanged');}
-  function showCamera(){stopWalk();shotView=true;lens.value=original.lensMm;setCamera(original);size();label();}
+  function size(){bar?.mode(shotView);const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h);cam.aspect=shotView?original.width/original.height:w/h;cam.fov=THREE.MathUtils.radToDeg(2*Math.atan(36/(2*Number(lens.value))/cam.aspect));cam.updateProjectionMatrix();}
+  function label(){info.textContent=walking?word('자유 이동','Free movement')+' · XYZ '+eye.toArray().map(n=>n.toFixed(2)).join(' / ')+' m':shotView?word('촬영 카메라 · 저장된 구도','Shot camera · saved composition'):word('자유 관찰 · 촬영 구도 유지','Explore · shot unchanged');}
+  function showCamera(){stopWalk();if(bar && hidden){hidden=false;applyState(selectedState);}shotView=true;lens.value=original.lensMm;setCamera(original);size();label();}
+  let camera;
   if(e.sheet){const camLabel=node('label',word('등록 카메라','Registered camera'),controls),camSelect=node('select',null,camLabel);
+    if (bar) { camera=camSelect; camLabel.remove(); }
     Object.keys(e.cameras||{}).forEach(id=>{node('option',id,camSelect).value=id;});
-    camSelect.onchange=()=>{original=structuredClone({...e.cameras[camSelect.value],end:undefined});showCamera();};}
-  else button(word('촬영 카메라','Shot camera'),controls,showCamera);
-  // Walk mode: the reviewer stands in the set at eye height; drag looks around, keys move on the floor plane.
-  const walkButton=button(word('걸어서 둘러보기','Walk through'),controls,()=>walking?stopWalk():startWalk());
-  const walkHint=node('p','',controls);
-  function startWalk(){walking=true;shotView=false;const c=original;eye.set(c.position[0],c.position[1],1.6);cam.position.copy(eye);
-    const dir=new THREE.Vector3(c.target[0]-c.position[0],c.target[1]-c.position[1],0);if(dir.lengthSq()<1e-6)dir.set(0,1,0);dir.normalize();
-    orbit.target.copy(eye).addScaledVector(dir,.5);orbit.enableZoom=false;orbit.enablePan=false;orbit.rotateSpeed=-.35;orbit.update();lens.value=24;size();
-    walkButton.textContent=word('둘러보기 끝내기','Stop walking');walkHint.textContent=word('W·A·S·D 또는 화살표로 이동, 드래그로 둘러보기, Shift 로 빠르게, Esc 로 종료','WASD or arrows move, drag looks, Shift runs, Esc stops');label();renderer.domElement.focus();}
-  function stopWalk(){if(!walking)return;walking=false;keys.clear();orbit.enableZoom=true;orbit.enablePan=true;orbit.rotateSpeed=1;walkButton.textContent=word('걸어서 둘러보기','Walk through');walkHint.textContent='';label();}
-  function step(forward,right){const f=new THREE.Vector3().subVectors(orbit.target,cam.position);f.z=0;if(f.lengthSq()<1e-9)f.set(0,1,0);f.normalize();const d=new THREE.Vector3(f.y,-f.x,0).multiplyScalar(right).addScaledVector(f,forward);eye.add(d);cam.position.copy(eye);orbit.target.add(d);}
-  // ponytail: no collision with walls or furniture; add a floor-plane raycast if walking through a bench matters.
-  function walk(dt){if(!walking)return;const dir=new THREE.Vector3().subVectors(orbit.target,cam.position).normalize();cam.position.copy(eye);orbit.target.copy(eye).addScaledVector(dir,.5);
-    const has=(...k)=>k.some(v=>keys.has(v)),speed=(keys.has('Shift')?3:1.5)*dt;
-    const forward=(has('w','W','ArrowUp')?1:0)-(has('s','S','ArrowDown')?1:0),right=(has('d','D','ArrowRight')?1:0)-(has('a','A','ArrowLeft')?1:0);
-    if(forward||right)step(forward*speed,right*speed);}
-  renderer.domElement.addEventListener('keydown',ev=>{if(!walking)return;if(ev.key==='Escape'){stopWalk();return;}keys.add(ev.key);if(/^Arrow/.test(ev.key)||ev.key===' ')ev.preventDefault();});
-  renderer.domElement.addEventListener('keyup',ev=>keys.delete(ev.key));
-  renderer.domElement.addEventListener('blur',()=>keys.clear());
-  button(word('평면도','Top view'),controls,()=>{stopWalk();shotView=false;cam.position.set(0,0,12);orbit.target.set(0,0,0);orbit.update();size();label();});
-  button(word('벽 숨기기 / 복원','Hide / show walls'),controls,()=>{hidden=!hidden;if(model)model.traverse(o=>{const id=o.userData.locationId||o.name;const spec=actorObjects().find(v=>v.id===id);if(spec?.role==='wall')o.visible=!hidden&&spec.visible!==false;});});
-  button(word('측면도','Side view'),controls,()=>{stopWalk();shotView=false;cam.position.set(12,0,2);orbit.target.set(0,0,1);orbit.update();size();label();});
-  button(word('시선 표시 / 숨기기','Show / hide gaze'),controls,()=>{showGaze=!showGaze;refreshActors();});
+    if(e.cameraId&&Object.hasOwn(e.cameras||{},e.cameraId))camSelect.value=e.cameraId;
+    camSelect.onchange=()=>{original=structuredClone({...e.cameras[camSelect.value],end:undefined});showCamera();};
+    if(e.site && e.frames?.plan){
+      const map = bar ? node('details', null, controls, 'location-map') : controls;
+      if (bar) node('summary',word('구역별 카메라','Zone cameras'), map);
+      const plan=node('div',null,map);
+      const zones=e.site.zones;
+      const volumes=zones.flatMap(z=>[z.bounds,...(z.extensions||[])]);
+      const axes=[0,1].map(i=>[Math.min(...volumes.map(b=>b[0][i])),Math.max(...volumes.map(b=>b[1][i]))]);
+      const span=Math.max(...axes.map(([a,b])=>b-a))*1.05;
+      const position=(z,i)=>50+100*(z.anchor[i]-(axes[i][0]+axes[i][1])/2)/span*(i===0?1:-1);
+      Object.assign(plan.style,{position:'relative',aspectRatio:'1',width:'100%',backgroundSize:'contain',backgroundImage:'url("'+url(e.frames.plan.path)+'")'});
+      zones.forEach((z,i)=>{
+        const jump=side=>{hidden=false;applyState(selectedState);camSelect.value=z.id+'-'+side;camSelect.onchange();};
+        const mark=button(String(i+1),plan,()=>jump('front'));
+        mark.title=z.name;
+        Object.assign(mark.style,{position:'absolute',left:position(z,0)+'%',top:position(z,1)+'%',transform:'translate(-50%,-50%)',padding:'2px 5px',minWidth:'0'});
+        const row=node('div',null,map);
+        button((i+1)+' · '+z.name,row,()=>jump('front'));
+        const reverse=button(word('역방향','Reverse'),row,()=>jump('back'));
+        reverse.setAttribute('aria-label',z.name+' · '+reverse.textContent);
+      });
+    }
+  }
+  else if(!bar)button(word('촬영 카메라','Shot camera'),controls,showCamera);
+  // Keep the current view, including its floor and pitch. Allow passage through closed sets.
+  if(e.sheet&&!bar)button(word('등록 구도로 복귀','Reset view'),controls,showCamera);
+  const walkButton=button(word('키보드로 이동','Move with keyboard'),controls,()=>walking?stopWalk():startWalk());
+  const idleHint=()=>word('화면을 클릭하고 WASD로 이동 · Q/E 하강·상승','Click the view, then WASD to move · Q/E down/up');
+  const walkHint=node('p',idleHint(),controls);
+  function startWalk(){
+    walking=true;shotView=false;eye.copy(cam.position);
+    orbit.target.copy(eye).addScaledVector(cam.getWorldDirection(new THREE.Vector3()),.5);
+    orbit.enableZoom=false;orbit.enablePan=false;orbit.rotateSpeed=-.35;orbit.update();size();
+    walkButton.textContent=word('이동 끝내기','Stop moving');
+    walkHint.textContent=word('WASD 이동 · Q/E 하강·상승 · 드래그나 방향키로 시선 회전 · Shift 가속 · R 초기화 · Esc 종료','WASD move · Q/E down/up · drag or arrows to look · Shift faster · R reset · Esc stop');
+    label();renderer.domElement.focus({preventScroll:true});
+  }
+  function stopWalk(){
+    if(!walking)return;
+    walking=false;keys.clear();orbit.enableZoom=true;orbit.enablePan=true;orbit.rotateSpeed=1;
+    walkButton.textContent=word('키보드로 이동','Move with keyboard');walkHint.textContent=idleHint();label();
+  }
+  const direction=new THREE.Vector3(),delta=new THREE.Vector3();
+  const axis=(a,b)=>Number(keys.has(a))-Number(keys.has(b));
+  function walk(dt){
+    if(!walking)return;
+    direction.subVectors(orbit.target,cam.position).normalize();
+    const yaw=Math.atan2(direction.y,direction.x)+axis('ArrowLeft','ArrowRight')*dt*1.6;
+    const pitch=THREE.MathUtils.clamp(Math.asin(direction.z)+axis('ArrowUp','ArrowDown')*dt*1.6,-1.569,1.569);
+    const x=Math.cos(yaw),y=Math.sin(yaw),f=axis('KeyW','KeyS'),r=axis('KeyD','KeyA');
+    delta.set(x*f+y*r,y*f-x*r,axis('KeyE','KeyQ'));
+    if(delta.lengthSq()){
+      eye.addScaledVector(delta.normalize(),dt*(keys.has('ShiftLeft')||keys.has('ShiftRight')?6:1.5));
+      label();
+    }
+    direction.set(x*Math.cos(pitch),y*Math.cos(pitch),Math.sin(pitch));
+    cam.position.copy(eye);orbit.target.copy(eye).addScaledVector(direction,.5);cam.lookAt(orbit.target);
+  }
+  const canvas=renderer.domElement;
+  canvas.addEventListener('pointerdown',()=>canvas.focus({preventScroll:true}));
+  canvas.addEventListener('keydown',ev=>{
+    if(ev.metaKey||ev.altKey||ev.ctrlKey)return;
+    const move=/^Key[WASDQE]$/.test(ev.code);
+    if(!walking&&!move&&ev.code!=='KeyR')return;
+    if(!move&&!/^(Arrow(Up|Down|Left|Right)|Shift(Left|Right)|Escape|KeyR)$/.test(ev.code))return;
+    ev.preventDefault();ev.stopPropagation();
+    if(ev.code==='Escape'){stopWalk();return;}
+    if(ev.code==='KeyR'){showCamera();return;}
+    if(!walking)startWalk();
+    keys.add(ev.code);
+  });
+  canvas.addEventListener('keyup',ev=>keys.delete(ev.code));
+  const clearKeys=()=>keys.clear();
+  canvas.addEventListener('blur',clearKeys);
+  window.addEventListener('blur',clearKeys);
+  function overview(top){
+    stopWalk();
+    shotView=false;
+    const center=new THREE.Vector3(),radius=new THREE.Vector3();
+    if(e.site){
+      const box=new THREE.Box3();
+      for(const z of e.site.zones)for(const bounds of [z.bounds,...(z.extensions||[])])
+        for(const point of bounds)box.expandByPoint(new THREE.Vector3(...point));
+      box.getCenter(center);
+      box.getSize(radius);
+    }
+    const distance=Math.max(12,radius.length()*1.5);
+    orbit.target.copy(center);
+    cam.position.copy(center).add(top?new THREE.Vector3(0,-.001,distance):new THREE.Vector3(distance,0,2));
+    if(e.site && top){hidden=true;applyState(selectedState);}
+    orbit.update();size();label();
+  }
+  button(word('평면도','Top view'),controls,()=>overview(true));
+  button(word('벽 숨기기 / 복원','Hide / show walls'),controls,()=>{hidden=!hidden;applyState(selectedState);});
+  button(word('측면도','Side view'),controls,()=>overview(false));
+  if(!bar || !e.sheet)button(word('시선 표시 / 숨기기','Show / hide gaze'),controls,()=>{showGaze=!showGaze;refreshActors();});
   const phaseLabel=node('label',word('인물 배치','Actor blocking'),controls),phase=node('select',null,phaseLabel);shotOnly.push(phaseLabel);phase.setAttribute('aria-label',word('인물 배치','Actor blocking'));
   node('option',word('시작','Start'),phase).value='start';node('option',word('끝','End'),phase).value='end';
   const between=node('option',word('이동 중','In motion'),phase);between.value='between';between.disabled=true;
@@ -178,16 +365,28 @@ function view(e,host){
     info.textContent=word('각도 파일을 내려받았습니다. 대화창에 이 파일을 주면 같은 각도의 Blender 이미지를 각도 시트에 더합니다.','Angle downloaded. Hand the file over in the conversation to add a Blender render of it to the angle sheet.');
   });
   if(e.sheet)for(const el of shotOnly)el.hidden=true;
+  if (bar) {
+    controls.append(description);
+    stateSelect.className='location-state';
+    phaseLabel.dataset.ui='';
+    bar.bind(stage,controls,camera,showCamera,()=>{shotView=false;size();label();});
+    // Let the document keep the wheel until the viewer has focus.
+    canvas.addEventListener('wheel', ev => {
+      if (document.activeElement !== canvas && !document.fullscreenElement) ev.stopImmediatePropagation();
+    }, {capture:true, passive:true});
+  }
   orbit.addEventListener('start',()=>{if(walking)return;shotView=false;size();label();});
   setCamera(original);label();size();const observer=new ResizeObserver(size);observer.observe(stage);
   function applyState(stateId){
-    model?.traverse(o=>{const id=o.userData.locationId||o.name,spec=actorObjects().find(v=>v.id===id);if(!spec)return;
+    if(bar)renderer.shadowMap.needsUpdate=true;
+    const objects=new Map(actorObjects().map(obj=>[obj.id,obj]));
+    model?.traverse(o=>{const id=o.userData.locationId||o.name,spec=objects.get(id);if(!spec)return;
       // Exported root transforms are glTF Y-up. Apply state coordinates at that boundary.
       o.position.set(spec.position[0],spec.position[2],-spec.position[1]);
       const q=new THREE.Quaternion().setFromEuler(new THREE.Euler(...(spec.rotation||[0,0,0]).map(THREE.MathUtils.degToRad),'ZYX'));
       const basis=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),-Math.PI/2);
       o.quaternion.copy(basis.clone().multiply(q).multiply(basis.clone().invert()));
-      o.visible=spec.visible!==false&&!(hidden&&spec.role==='wall');
+      o.visible=spec.visible!==false&&!(hidden&&(spec.role==='wall'||spec.role==='roof'));
     });
     for(const lamp of scene.children.filter(o=>o.isLight))lamp.intensity=(lamp.isHemisphereLight?2:3)*e.states[stateId].light;
   }
@@ -196,18 +395,61 @@ function view(e,host){
   const inline=(window.LOCATION_GLB||{})[e.glb],loader=new GLTFLoader(),loaded=g=>{
     if(disposed){g.scene.traverse(o=>o.geometry?.dispose());return;}
     model=g.scene; // glTF is Y-up; return to the contract's Blender Z-up basis.
+    if(bar) model.traverse(obj=>{
+      if(!obj.isMesh)return;
+      obj.receiveShadow=true;
+      obj.castShadow=!['roof','wall'].includes(obj.userData.role);
+    });
     model.rotation.x=Math.PI/2;scene.add(model);
     applyState(selectedState);refreshActors();loading.textContent=word('3D 세트 준비됨','3D set ready');stage.dataset.ready='true';
-  },failed=err=>{loading.textContent=word('3D 파일을 열지 못했습니다. 로컬 HTTP 서버로 열어 주세요. ','Cannot load 3D file. Open via a local HTTP server. ')+err.message;stage.dataset.error='true';};
-  if(inline)loader.parse(Uint8Array.from(atob(inline),c=>c.charCodeAt(0)).buffer,'',loaded,failed);else loader.load(url(e.glb),loaded,undefined,failed);
+  },failed=err=>{
+    if (bar) {
+      if (disposed) return;
+      dispose();
+      bar.clear();
+      controls.hidden = true;
+      unavailable(word('3D 세트를 열지 못했습니다.', 'Could not load the 3D set.'));
+      return;
+    }
+    loading.textContent=word('3D 파일을 열지 못했습니다. 로컬 HTTP 서버로 열어 주세요. ','Cannot load 3D file. Open via a local HTTP server. ')+err.message;stage.dataset.error='true';};
+  try {
+    if(inline)loader.parse(Uint8Array.from(atob(inline),c=>c.charCodeAt(0)).buffer,'',loaded,failed);
+    else loader.load(url(e.glb),loaded,undefined,failed);
+  } catch(err) { failed(err); }
   const ray=new THREE.Raycaster();renderer.domElement.addEventListener('dblclick',ev=>{const r=renderer.domElement.getBoundingClientRect();const rw=shotView?Math.min(r.width,r.height*original.width/original.height):r.width,rh=shotView?rw*original.height/original.width:r.height;ray.setFromCamera(new THREE.Vector2((ev.clientX-r.left-(r.width-rw)/2)/rw*2-1,-(ev.clientY-r.top-(r.height-rh)/2)/rh*2+1),cam);const hit=ray.intersectObjects(model?[model]:[],true).find(h=>h.object.visible);if(hit){objectSelect.value=hit.object.userData.locationId||hit.object.name;objectSelect.onchange();}});
   function draw(){if(disposed)return;walk(Math.min(clock.getDelta(),.1));const w=stage.clientWidth,h=stage.clientHeight;renderer.setScissorTest(false);renderer.clear();if(shotView){const ratio=original.width/original.height;const rw=Math.min(w,h*ratio),rh=rw/ratio;renderer.setViewport((w-rw)/2,(h-rh)/2,rw,rh);}else renderer.setViewport(0,0,w,h);renderer.render(scene,cam);raf=requestAnimationFrame(draw);}draw();
   const spatial=node('details',null,host);spatial.hidden=!!e.sheet;node('summary',word('LLM 공간 정보 · 저장된 촬영 구도','LLM spatial evidence · saved shot'),spatial);
   node('p',word('자유 관찰과 상태 변경안은 아래 근거를 갱신하지 않습니다. 변경안을 적용한 뒤 다시 렌더하세요.','Exploration and proposals do not update this evidence. Apply changes and render again.'),spatial);
   if(e.spatial){node('pre',JSON.stringify(e.spatial,null,2),spatial,'location-spatial');const a=node('a',word('공간 정보 JSON 내려받기','Download spatial JSON'),spatial);a.href=url(e.spatialAsset.path);a.download='spatial.json';}
   else node('p',word('공간 정보가 없습니다. 장소를 다시 렌더하면 생성됩니다.','No spatial evidence. Render this location to generate it.'),spatial);
-  const compare=node('div',null,host,'location-compare');for(const [kind,frame] of Object.entries(e.frames||{})){const fig=node('figure',null,compare);const image=node('img',null,fig);image.src=url(frame.path);image.alt=e.name+' '+kind;node('figcaption',({start:word('촬영 · 시작','Shot · start'),end:word('촬영 · 끝','Shot · end'),'start-top':word('평면 · 시작','Top · start'),'end-top':word('평면 · 끝','Top · end'),'start-side':word('측면 · 시작','Side · start'),'end-side':word('측면 · 끝','Side · end')})[kind]||kind,fig);}
-  if(e.resultImage){const fig=node('figure',null,compare);const image=node('img',null,fig);image.src=url(e.resultImage);image.alt=word('생성 결과','Generated result');node('figcaption',e.resultReview ? word('생성 검수: ','Result review: ')+e.resultReview.verdict+' · '+e.resultReview.notes : word('생성 결과 · 별도 검수','Generated result · review separately'),fig);}
-  return ()=>{disposed=true;cancelAnimationFrame(raf);observer.disconnect();orbit.dispose();scene.traverse(o=>{o.geometry?.dispose();for(const mat of (Array.isArray(o.material)?o.material:[o.material])){if(mat){for(const v of Object.values(mat))if(v?.isTexture)v.dispose();mat.dispose();}}});renderer.dispose();};
+  if (!bar) {
+    const compare=node('div',null,host,'location-compare');
+    for(const item of stills(e)){
+      const fig=node('figure',null,compare);
+      const image=node('img',null,fig);
+      image.src=item.src;
+      image.alt=e.name+' '+item.label;
+      node('figcaption',item.label,fig);
+    }
+  }
+  function dispose(){
+    if(disposed)return;
+    disposed=true;
+    window.removeEventListener('blur',clearKeys);
+    cancelAnimationFrame(raf);
+    observer.disconnect();
+    orbit.dispose();
+    light.shadow.dispose();
+    scene.traverse(o=>{
+      o.geometry?.dispose();
+      for(const mat of (Array.isArray(o.material)?o.material:[o.material])){
+        if(!mat)continue;
+        for(const v of Object.values(mat))if(v?.isTexture)v.dispose();
+        mat.dispose();
+      }
+    });
+    renderer.dispose();
+  }
+  return dispose;
 }
 mount();

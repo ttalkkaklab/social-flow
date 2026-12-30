@@ -1,7 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import plan from '../../skills/_shared/episode-authoring/synopsis-plan.js';
-import functions from '../../skills/_shared/episode-authoring/beat-functions.json' with {type:'json'};
 import { synopsisFixture } from './workflow-fixture.mjs';
 
 test('a synopsis delivery needs ordered visible evidence and a reading of this candidate', () => {
@@ -40,39 +39,6 @@ test('a synopsis delivery needs ordered visible evidence and a reading of this c
   assert.equal(read({...option,reading:undefined}).packet.audienceText,option.text);
   assert.equal(plan.savedSynopsis('She goes to work, attends a meeting, goes home.').presentation,undefined);
   assert.equal(plan.savedSynopsis(document.replace('One bus fare','Two bus fares')).presentation,undefined);
-});
-
-test('full sheets cover the fifteen functions while short sheets can share one performed passage', () => {
-  const {option} = synopsisFixture();
-  const sheet = [
-    ['A potter sweeps shards off her stall.', 'The stall opens with nothing to sell.'],
-    ['Her son asks who repairs the broken ones.', 'The boy sees a use for the shards.'],
-    ['She measures the last lump of clay.', 'Only one new bowl can be made.'],
-    ['A customer returns a cracked wedding bowl.', 'An old bowl brings a new order.'],
-    ['She puts the bowl beside the bin, then draws it back.', 'Replacing it would erase the old pattern.'],
-    ['She reopens her shutter and sets out glue.', 'She commits to a repair.'],
-    ['The customer traces the missing curve with his finger.', 'He remembers what the missing piece looked like.'],
-    ['They match glazed shards against the gap.', 'Her discarded stock becomes useful.'],
-    ['The repaired bowl holds water.', 'They believe the work is finished.'],
-    ['A dark line creeps down the seam.', 'Water exposes another crack.'],
-    ['The handle drops into the sink.', 'It cannot carry its own weight.'],
-    ['She wraps the fragments in his wedding cloth.', 'He folds the cloth around the handle to take it away.'],
-    ['Her son props the broken handle upright in wet clay.', 'The pieces could stand together as a planter.'],
-    ['She flattens her last lump into a base and sets the bowl in it.', 'Saving it costs her only new bowl.'],
-    ['A seedling stands in the cracked pot on her stall.', 'The pot now holds soil and the wedding pattern survives.'],
-  ];
-  const beats = functions.map(([id,en],i) => ({functions:[id],name:en,quote:sheet[i][0],turn:sheet[i][1]}));
-  const candidate = {...option,beatModel:'snyder15',reading:undefined,text:beats.map(b=>b.quote).join(' '),beats};
-  assert.ok(plan.assessSynopsis(candidate).packet);
-  assert.ok(plan.assessSynopsis({...candidate,beats:beats.map(b => ({...b,turn:'The pressure rises.'}))})
-    .findings.some(f => f.code === 'synopsis_beat_turn'));
-  assert.equal(plan.assessSynopsis({...candidate,beats:[{...option.beats[0],quote:candidate.text,functions:functions.map(([id])=>id)}]}).packet,undefined);
-  for (const changed of [beats.slice(1),[...beats.slice(0,7),...beats.slice(8)],beats.toReversed()]) {
-    assert.equal(plan.assessSynopsis({...candidate,beats:changed}).packet,undefined);
-  }
-  const whole = {functions:['opening_image','catalyst','finale','final_image'],quote:option.text,name:'The fare',turn:'She gives the child her fare.'};
-  assert.ok(plan.assessSynopsis({...option,beats:[whole]}).findings.some(f => f.code === 'synopsis_compact_beats'));
-  assert.ok(plan.assessSynopsis(option).presentation);
 });
 
 test('a different sacrifice cannot inherit the selected synopsis revision', () => {

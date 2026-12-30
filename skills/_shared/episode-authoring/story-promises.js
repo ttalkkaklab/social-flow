@@ -34,7 +34,7 @@ function completed(dir) {
 
 // Resolve only a named sibling in this channel. A checked revision is evidence
 // of selection for this comparison. The author establishes series order and canon.
-function history(dir, source, known) {
+function selectedSibling(dir, source) {
   const slug = source?.episode;
   if (!dir || typeof slug !== 'string' || !/^[\p{L}\p{N}][\p{L}\p{N}._-]*$/u.test(slug)) return;
   try {
@@ -45,11 +45,19 @@ function history(dir, source, known) {
     if (prior === parent || !fs.lstatSync(prior).isDirectory() || !fs.lstatSync(board).isDirectory() ||
         fs.realpathSync(prior) === parent) return;
     const synopsis = file(board,'synopsis.md'), scenario = file(board,'scenario.md'), saved = completed(board);
-    if (!synopsis || !scenario || digest([synopsis,scenario]) !== source.storyRevision ||
-        saved.story !== source.storyRevision) return;
+    if (!synopsis || !scenario || digest([synopsis,scenario]) !== saved.story) return;
     const plans = require('./synopsis-plan.js'), selected = plans.savedSynopsis(synopsis);
     if (!selected.presentation || !plans.sameStoryStages(selected.option.storyStages,JSON.parse(file(board,'story-stages.json')))) return;
     plans.scenarioBeatKeys(selected,scenario);
+    return {selected,board,scenario,saved};
+  } catch { return; }
+}
+
+function history(dir, source, known) {
+  try {
+    const sibling = selectedSibling(dir, source);
+    if (!sibling || sibling.saved.story !== source.storyRevision) return;
+    const {selected,board,scenario,saved} = sibling;
     const plan = selected.option.promises;
     if (plan?.version !== 1 || plan.continuity !== 'serial') return;
     const draft = readContract(scenario);
@@ -358,4 +366,4 @@ function presentation(report, ko) {
   if (!report.subjects.some(s => s.kind === 'cliffhanger')) rows.push(ko ? '클리프행어 없음' : 'No cliffhanger planned');
   return rows;
 }
-module.exports = {coverage,episodeCoverage,presentation};
+module.exports = {selectedSibling,coverage,episodeCoverage,presentation};

@@ -34,20 +34,29 @@ function storyboardInputs(members, scene) {
 }
 
 // Review movies never enter a generation request. Include old board records
-// and the digests of renamed copies, without reading an optional movie.
+// and the digests of renamed copies, without reading an optional movie. A new
+// render replaces its board record, so each reel folder keeps its own digests.
+function renderedReels(directory) {
+  let folders = [];
+  try { folders = fs.readdirSync(directory).filter(name => name.startsWith('animatic-')); } catch { /* no storyboard folder */ }
+  return folders.flatMap(name => {
+    try { const reel = JSON.parse(fs.readFileSync(path.join(directory,name,'animatic.json'),'utf8')); return [reel.sha256, ...(reel.captioned ?? []), ...(reel.parts ?? []).map(part => part.sha256), ...(reel.shots ?? []).map(shot => shot.clipSha256)]; }
+    catch { return []; }
+  }).filter(Boolean);
+}
 function reviewMovies(board = {}, directory = '.') {
   const records = [...(board.SCENES ?? []).flatMap(s => [s.visual?.video?.previz, s.visual?.stagingPreview]),
-    ...Object.values(board.SB_DOC?.stagingAnimatics ?? {}).flatMap(reel=>[reel,...(Array.isArray(reel?.parts)?reel.parts:[])])].filter(p => typeof p?.clip === 'string');
+    ...Object.values(board.SB_DOC?.stagingAnimatics ?? {}).flatMap(reel=>[reel,reel?.captioned,...(Array.isArray(reel?.parts)?reel.parts:[])])].filter(p => typeof p?.clip === 'string');
   const files = new Set(records.map(p => path.resolve(directory,p.clip)));
-  const hashes = new Set(records.map(p => p.sha256).filter(Boolean));
+  const hashes = new Set([...records.map(p => p.sha256).filter(Boolean), ...renderedReels(directory)]);
   return (file, sha256) => {
     if (sha256 && hashes.has(sha256)) return true;
     if (typeof file !== 'string') return false;
     const normalized = path.resolve(directory,file.split(/[?#]/)[0]).replaceAll('\\','/');
     const relative = path.relative(directory,normalized);
     return files.has(normalized) || /^previz\/.*\.(?:mov|mp4)$/i.test(relative) ||
-      /\/(?:locations\/s\d+-(?:stage-|[^/]+-previz-)[^/]+\/[^/]+|animatic-[^/]+\/(?:animatic|part-[^/]+)|previz\/previz)\.(?:mov|mp4)$/i.test(normalized) ||
-      /^(?:previz|animatic)\.(?:mp4|mov)$/i.test(path.basename(normalized));
+      /\/(?:locations\/s\d+-(?:stage-|[^/]+-previz-)[^/]+\/[^/]+|animatic-[^/]+\/(?:animatic(?:\.[^/]+)?|part-[^/]+)|previz\/previz)\.(?:mov|mp4)$/i.test(normalized) ||
+      /^(?:previz|animatic(?:\.[a-z]{2,3}(?:-[a-z0-9]{2,8})*|\.source)?)\.(?:mp4|mov)$/i.test(path.basename(normalized));
   };
 }
 
@@ -263,6 +272,7 @@ function readVideoContext(episode, shotId, sceneNo, selectionOnly = false, part 
     savedSelection);
   const effectiveOp = speechRoute?.operation ?? savedSelection.operation;
   const nativeAllEngine = Boolean(scene && (
+    (savedSelection.engine === 'higgsfield' && savedSelection.model === 'muse_video_2_0') ||
     (savedSelection.engine === 'muse' && ['reference', 'extend'].includes(effectiveOp)) ||
     (savedSelection.engine === 'wan' && effectiveOp === 'reference') ||
     (savedSelection.engine === 'kling' && (savedSelection.model ?? 'kling-4.0') === 'kling-4.0' && effectiveOp === 'reference')
@@ -450,9 +460,15 @@ function readVideoContext(episode, shotId, sceneNo, selectionOnly = false, part 
   return { episode: root, shotId, selection, source, ...h3Music, authoredTurns, ...(omittedSheets?.length ? {omittedSheets} : {}), nativeEpisodeSpeech, ...(cast?.unavailableActionFaces.length ? {unavailableActionFaces:cast.unavailableActionFaces} : {}),
     ...(speechRoute ? {speechRoute:{...speechRoute,opening}} : {}), snapshotRevision: snapshot?.revision || null,
     ...(scene ? {sceneNo, ...(scene.part ? {part:scene.part} : {}), sceneOwnsFrames:scene.frames !== undefined, timed, shotIds: members.map(s => s.id), sceneDirection: scene.videoDirection, sceneMembers: members} : {}),
-    revision: hash({ ...(epoch ? {epoch} : {}), ...(Object.keys(media).length ? {seedanceMedia:media} : {}), ...(scene ? {sceneNo, ...(scene.part ? {part:scene.part} : {}), speakers:scene.speakers, direction: scene.videoDirection, directionDefaults:scene.directionDefaults, members} : {}), selection, source, snapshotRevision: snapshot?.revision, overrides, imagePlan: { characterInputs:shot.visual?.characterInputs, frames: shot.visual?.frames, references: shot.visual?.references, bg: shot.visual?.bg }, shotPrompt: shot.visual?.video?.prompt, shotLines: videoLines(shot), authorization: production.videoAuthorization,
+    revision: hash({ ...(epoch ? {epoch} : {}), ...(Object.keys(media).length ? {seedanceMedia:media} : {}), ...(scene ? {sceneNo, ...(scene.part ? {part:scene.part} : {}), speakers:scene.speakers, direction: scene.videoDirection, directionDefaults:scene.directionDefaults, members:members.map(asPerformed)} : {}), selection, source, snapshotRevision: snapshot?.revision, overrides, imagePlan: { characterInputs:shot.visual?.characterInputs, frames: shot.visual?.frames, references: shot.visual?.references, bg: shot.visual?.bg }, shotPrompt: shot.visual?.video?.prompt, shotLines: videoLines(shot), authorization: production.videoAuthorization,
       ...h3Music, budget: production.videoBudgetUsd, approval: production.approval, maxAttempts: production.maxAttempts }),
     // `board` is the view one call sees. A picture's record is checked against the board as it is stored.
     lines: videoLines(shot), production, board, storedBoard: stored, shot };
 }
-module.exports = { proxyPrompt, reviewMovies, reviewStills, assertGenerationMedia, omniSpeechLine, readVideoContext, readVideoSnapshot, speechRenderSelection, MissingSceneDirection, selectOperation, seedanceMedia };
+/** visibleText says how a draft is read. Declaring it must not retire a finished take. */
+function asPerformed(card) {
+  if (!card.shot?.visibleText) return card;
+  const { visibleText, ...shot } = card.shot;
+  return {...card, shot};
+}
+module.exports = { proxyPrompt, reviewMovies, reviewStills, assertGenerationMedia, omniSpeechLine, readVideoContext, readVideoSnapshot, nativeSpeechSelected, speechRenderSelection, MissingSceneDirection, selectOperation, seedanceMedia };

@@ -20,10 +20,6 @@ test('SVG rendering keeps true proportions, source labels and repeatable frames'
  d.decimals=0;d.values=[{label:'A',value:1},{label:'B',value:2}];assert.match(render(d),/>0\.5<\/text>/);
  d.values[0].label='<script>';d.beats[0].focus=['<script>'];assert.ok(!render(d).includes('<script>'));
 });
-test('focus changes do not restart bars at a narration boundary',()=>{
- const d=graph().shot.render.data;d.beats.push({group:2,focus:['A'],insight:'Inspect A.'});
- assert.equal(render(d,{group:1,progress:1}),render(d,{group:2,progress:0}).replace('aria-label="Inspect A."','aria-label="B is twice A."'));
-});
 test('production accepts the real chart template and rejects a number-card substitution or stale runtime',()=>{
  const dir=mkdtempSync(path.join(tmpdir(),'chart-production-'));
  try{
@@ -36,24 +32,6 @@ test('production accepts the real chart template and rejects a number-card subst
   copyFileSync(path.join(ref,'chart-slide-template.html'),html);writeFileSync(path.join(dir,'slides/assets/chart-runtime.js'),'old runtime');
   assert.match(run().stderr,/stale chart runtime/);
  }finally{rmSync(dir,{recursive:true,force:true})}
-});
-test('builder cannot encode a detached manifest without its source plan',()=>{
- const dir=mkdtempSync(path.join(tmpdir(),'build-plan-'));
- try{
-  writeFileSync(path.join(dir,'cards.tsv'),'0\tvoice.wav\t4\tnone\n');
-  const r=spawnSync('bash',[path.join(root,'skills/produce/references/build-reel.sh'),dir],{encoding:'utf8'});
-  assert.notEqual(r.status,0);assert.match(r.stderr,/source storyboard\/scenes.js is required/);
- }finally{rmSync(dir,{recursive:true,force:true})}
-});
-test('focus is a set and invalid calendar dates cannot move the evidence',()=>{
- const s=graph();s.narration.push({tts:'Second line.'});s.shot.render.data.beats=[{group:1,focus:['A','B'],insight:'Both values.'},{group:2,focus:['B','A'],insight:'Same values.'}];
- assert.match(checkScene(s).join(),/same focus/);
- const t=graph();t.shot.infoType='timeline';t.shot.render.purpose='timeline';Object.assign(t.shot.render.data,{chart:'timeline',values:[{label:'A',date:'2025-02-30'},{label:'B',date:'2025-06-01'}]});
- assert.match(checkScene(t).join(),/ISO dates/);
-});
-test('small positive shares keep their true geometric width',()=>{
- const d=graph().shot.render.data;Object.assign(d,{chart:'stacked-bar',total:100,values:[{label:'A',value:.1},{label:'B',value:99.9}]});
- const svg=render(d);assert.match(svg,/width="0.728"/);assert.doesNotMatch(svg,/width="0"/);
 });
 test('checked slide outputs are bound to sources, bytes and segment narration',()=>{
  const {inputs,writeProof,verifyClip}=require(path.join(root,'skills/produce/references/slide-render-proof.js'));

@@ -121,7 +121,7 @@ function record(work,speed){
     const gate=require('./check-final-tts.js'),n=gate.narration(board);
     if(n.generated){
       const media=path.join(work,'reel-fast.mp4');
-      finalSpeech=gate.evidence(media,n.text,work);
+      finalSpeech=gate.evidence(media,n.text);
     }
   }
   const outputs=Object.fromEntries(pairs.map(([src,dst])=>[dst,dst!=='video-sub.mp4'&&fs.existsSync(path.join(work,src))?hash(path.join(work,src)):null]));

@@ -4,9 +4,19 @@
 
 ## Contents
 
+- [TikTok Shop affiliate videos (user directive, 2026-12-30)](#tiktok-shop-affiliate-videos-user-directive-2026-12-30)
 - [Episode numbers on uploads (owner directive, 2026-11-29)](#episode-numbers-on-uploads-owner-directive-2026-11-29)
 - [Character live start (owner directive, 2026-11-22)](#character-live-start-owner-directive-2026-11-22)
 - [TikTok private upload and cover (user directive, 2026-11-18)](#tiktok-private-upload-and-cover-user-directive-2026-11-18)
+
+## TikTok Shop affiliate videos (user directive, 2026-12-30)
+
+For an approved affiliate placement, verify the exact creator offer during planning.
+Check commercial music rights and eligibility for the intended linking method separately.
+Use the [TikTok Shop workflow](../../skills/publish/references/tiktok-shop-affiliate.md)
+for a new upload or a link on an existing post. Apply the rules of the account's
+market and the channel's upload route. Preserve private staging, disclosures and
+existing public posts. Paid promotion requires its own spending authority.
 
 ## Episode numbers on uploads (owner directive, 2026-11-29)
 
@@ -26,8 +36,9 @@ gets the reserved unlisted room and its actual status. Generate 3–5 second lis
 
 ## TikTok private upload and cover (user directive, 2026-11-18)
 
-Every new TikTok publication starts private (Only you / SELF_ONLY). Edit and save
-its cover in ego lite while private, reopen it to inspect the saved image and
+Every new TikTok publication starts private (Only you / SELF_ONLY). Follow an
+explicit channel instruction for native app delivery and private drafts. Otherwise
+use ego lite for the cover. Save the cover while private, reopen it to inspect the saved image and
 profile crop, then switch that same post to Everyone and verify the public cover.
 A successful upload is not public completion. If cover editing or verification is
 blocked, keep the post private and report the blocker; never publish first, remove

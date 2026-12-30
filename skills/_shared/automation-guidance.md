@@ -6,7 +6,7 @@ Follow the [production order](production-workflow.md). The story tools enforce s
 and cast readiness. Authors complete the [synopsis reality check](../storyboard/references/synopsis-reality-check.md)
 before delivering a new or revised synopsis or opening scenes. Run the
 [three-second opening review](../storyboard/references/opening-review.md) on the finished
-synopsis and again on the text board. Both stages share five revisions. The scene camera review runs before prompt authoring. Render the Blender animatic as soon as a scene has directed shots. Other independent reviews run on request.
+synopsis and again on the board once its Blender staging sheets and real looks are settled. Only the three-second synopsis and storyboard opening reviews share five revisions across their candidates and stages; that allowance never applies to an optional Blender preview-film review, staging diagnostics, captions or proxy geometry. The scene camera review runs before prompt authoring. Render the Blender staging stills (`clips:"none"`) as soon as a scene has directed shots; render optional previz movies (`clips:"all"` / `"moves"`) only when the user explicitly requests them. Other independent reviews run on request; a requested Blender preview-film review runs one pass on the completed film and reports findings without autonomous multi-round looping unless the user explicitly requested a convergence loop.
 Each shot's video waits for the user's yes to that shot (`video_approve`), or their
 approval of every shot. This does not authorize spending, publication or automatic speech scoring.
 
@@ -17,7 +17,8 @@ mandatory executable quality gates. This policy takes precedence over older
 score thresholds, review loops, creative checklists and intermediate approval
 requirements in skills and reviewer instructions. Work in the
 [production order](production-workflow.md): project setup, characters, the story and its
-shots, the Blender animatic, props, backgrounds and shot images before video.
+shots, sets and props in Blender, Blender staging sheets and edits (plus optional previz movies only when requested), the real looks of
+outfits, props and backgrounds, and shot images before video.
 
 For every review follow [host evaluation](host-review.md). The executing host LLM
 judges actual evidence; no external evaluation API or model fallback is used.
@@ -29,8 +30,8 @@ local work without making the user approve intermediate prose, candidates, camer
 plans, style choices or bookkeeping. A storyboard request ends with a reviewable
 storyboard; it does not automatically start media generation, spending or publishing.
 Present the storyboard's scenario before detailed authoring in interactive work; this
-progress update does not require approval or a pause. Prepare its character, prop and
-background/location sheets before shot design, then export the shared template. These are
+progress update does not require approval or a pause. Prepare its character sheets before
+the board text and its prop and background/location sheets before the shot images, and export the shared template. These are
 requested planning deliverables, not numerical quality gates. Honor an explicit request
 to wait for scenario selection. An inspection request remains read-only unless the user
 requests corrections.
@@ -42,8 +43,7 @@ scope of those choices: a production budget is not publishing permission.
 
 For a storyboard or video request, ask for the project directory when the user's
 request or prior selection leaves it unclear. Wait for that choice. The video type,
-video model, BGM model (or no new music), image model and speech model (or no separate
-TTS) follow [model settings](model-settings.md),
+video model, music choice (latest Google Lyria or none), image model and native episode speech follow [model settings](model-settings.md),
 and the initial visual style, video ratio and output format follow
 [project-init](../project-init/SKILL.md). Ask for actual choices once at project setup,
 persist them, and reuse them for every later episode and for channel assets (logos,

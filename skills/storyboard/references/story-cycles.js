@@ -4,7 +4,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const {createHash} = require('node:crypto');
-const {storyEntries,cycleClocks,cyclePolicy} = require('./story-pacing.js');
+const {storyEntries,cycleClocks,cyclePolicy,sequenceLimits} = require('./story-pacing.js');
 const storyShots = board => storyEntries(board,true).map(entry => entry.s);
 const {fields,unified,resolveSequences,sequenceFindings} = require('./story-sequences.js');
 const text = value => typeof value === 'string' && !!value.trim();
@@ -83,17 +83,17 @@ function audienceLinks(directory, board, cycles) {
 
 function validateCycles(plan, board) {
   if (plan?.version !== 1 || !Array.isArray(plan.cycles) || !plan.cycles.length)
-    throw Error('cycle_plan: supply version 1 and the ordered cycles');
+    throw Error('cycle_plan: supply version 1 and the ordered legacy records');
   const shots = storyShots(board);
   if (require('./shot-direction.js').playbackEntries(board.SCENES || []).some(row=>row.unscheduled))
-    throw Error('cycle_placement: schedule every insert before checking cycle order');
+    throw Error('cycle_placement: schedule every insert before checking playback order');
   const byId = new Map(shots.map(s => [s.id,s]));
   const owners = new Set(), ids = new Set();
   let index = 0;
   for (const cycle of plan.cycles) {
     if (!text(cycle?.id) || (!unified(board) && !/^[a-zA-Z0-9_-]+$/.test(cycle.id)) || ids.has(cycle.id) ||
         !text(cycle.title) || !text(cycle.actor) || !Array.isArray(cycle.shotIds) || !cycle.shotIds.length)
-      throw Error('cycle_identity: supply a unique ID, title, actor and shots for each cycle');
+      throw Error('cycle_identity: supply a unique ID, title, actor and shots for each sequence');
     if (cycle.phase !== undefined && !['plan','edit'].includes(cycle.phase))
       throw Error('cycle_phase: use plan or edit');
     ids.add(cycle.id);
@@ -107,7 +107,7 @@ function validateCycles(plan, board) {
       const entry = cycle[key];
       if (!text(entry?.text) || !Array.isArray(entry.shots) || !entry.shots.length ||
           new Set(entry.shots).size !== entry.shots.length || !entry.shots.every(id => cycle.shotIds.includes(id)))
-        throw Error('cycle_evidence: ' + cycle.id + '.' + key + ' needs text and distinct shots in this cycle');
+        throw Error('cycle_evidence: ' + cycle.id + '.' + key + ' needs text and distinct shots in this sequence');
       if (!unified(board)) checkEvents(entry,byId,cycle.id + '.' + key);
     }
   }
@@ -144,12 +144,13 @@ function draftCycles(board, pacing) {
 
 // A step offset locates its first evidence shot. Only the independent event
 // reading can establish when the viewer actually understood it.
-function cycleTiming(directory,board,cycles,flowTakes) {
-  const policy = cyclePolicy(directory), findings = [];
+function cycleTiming(directory,board,cycles,flowTakes,targets) {
+  const sequence = unified(board);
+  const policy = cyclePolicy(directory) ?? (sequence ? sequenceLimits : undefined), findings = [];
   const issue = (code,where,what,level='bad') => findings.push({
-    code:'cycle_'+(code==='duration' ? 'take_duration' : code),where:String(where),what,level:policy ? level : 'warn',
+    code:(sequence ? 'sequence_' : 'cycle_')+(code==='duration' ? 'take_duration' : code),where:String(where),what,level:policy ? level : 'warn',
   });
-  const clocks = cycleClocks(board,directory,issue,flowTakes);
+  const clocks = cycleClocks(board,directory,issue,flowTakes,cycles);
   const byId = new Map(clocks.map(c=>[c.s.id,c]));
   const round = n=>n===null ? null : Math.round(n*1000)/1000;
   const timing = cycles.map(cycle=>{
@@ -170,7 +171,7 @@ function cycleTiming(directory,board,cycles,flowTakes) {
     const raw = shared || rows.some(c=>c.gridKnown===false) ? null : sum('rendered');
     const id = cycle.id;
     if (raw===null)
-      issue('render_estimate',id,shared ? 'A take crosses the cycle boundary. Check its tail at the cut.' :
+      issue('render_estimate',id,shared ? 'A take crosses the sequence boundary. Check its tail at the cut.' :
         'Render length unverified. Compare the model request and the selected edit.','warn');
     if (policy && edited!==null) {
       if (edited>policy.maximum+1e-6)
@@ -184,11 +185,20 @@ function cycleTiming(directory,board,cycles,flowTakes) {
     }
     return {id,plannedSeconds:round(planned),rawSeconds:round(raw),editedSeconds:round(edited),steps};
   });
-  return {timing,findings,...(policy && {policy})};
+  // A missing time names a shot. It leaves a scoped request only when one other
+  // sequence owns that shot and no requested sequence shares its generated take.
+  const elsewhere = f => {
+    if (!targets || f.code!=='sequence_unknown_time') return false;
+    const holders = cycles.filter(q=>q.shotIds.includes(f.where));
+    if (holders.length!==1 || targets.has(holders[0].id)) return false;
+    const take = byId.get(f.where)?.take ?? [];
+    return !cycles.some(q=>targets.has(q.id) && take.some(c=>q.shotIds.includes(c.s.id)));
+  };
+  return {timing,findings:findings.filter(f=>!elsewhere(f)),...(policy && {policy})};
 }
 
-function readCycles(directory, board, pacing, flowTakes) {
-  const report=readPlan(directory,board,pacing,flowTakes);
+function readCycles(directory, board, pacing, flowTakes, shotIds) {
+  const report=readPlan(directory,board,pacing,flowTakes,shotIds);
   const {narrativeBoard,cutPacket}=require('./cut-review.js');
   if (!narrativeBoard(directory,board,true)) return report;
   const {units,findings}=cutPacket(board,report.draft ? undefined : report.cycles);
@@ -209,7 +219,9 @@ function readCycles(directory, board, pacing, flowTakes) {
   return report;
 }
 
-function readPlan(directory, board, pacing, flowTakes) {
+// Local work may proceed past editorial notes on other sequences. Keep structural
+// errors, ambiguous ownership and all episode-wide checks on the full board.
+function readPlan(directory, board, pacing, flowTakes, shotIds) {
   const file = path.join(directory, 'story-cycles.json');
   const absent = (issue)=>({findings:cyclePolicy(directory) ? [{level:'bad',code:'cycle_plan',where:'story-cycles.json',
     what:issue || 'Save a complete story-cycles.json before handing off the board.'}] : []});
@@ -218,20 +230,29 @@ function readPlan(directory, board, pacing, flowTakes) {
     const stat = fs.lstatSync(file, {throwIfNoEntry:false});
     if (unified(board)) {
       if (stat || board.STORY?.cycles) throw Error('sequence_conflict: two active sources for the same board');
-      const issues=[];
-      const cycles = resolveSequences(board,issues);
+      const planIssues=[];
+      const cycles = resolveSequences(board,planIssues);
+      const owners = new Map(cycles.flatMap(q=>q.shotIds.map(id=>[id,q.id])));
+      const scoped = shotIds?.length && shotIds.every(id=>owners.has(id));
+      const targets = scoped ? new Set(shotIds.map(id=>owners.get(id))) : null;
+      const unrelated = id=>targets && !targets.has(id) && cycles.some(q=>q.id===id);
+      const issues = planIssues.filter(f=>!f.stepOrder || !unrelated(f.where));
       let missing=missingIntent(board);
       if (!issues.length) {
         try { missing=validateCycles({version:1,cycles},board); }
         catch (error) { issues.push({where:'sequences',what:error.message}); }
       }
-      const report = {sha256,unified:true,cycles,missingIntent:missing,...cycleTiming(directory,board,cycles,flowTakes)};
+      const report = {sha256,unified:true,cycles,missingIntent:missing,...cycleTiming(directory,board,cycles,flowTakes,issues.length ? undefined : targets)};
       if (issues.length) {
         report.draft=true;
         report.issue=issues[0].what;
         report.findings.push(...issues.map(issue=>({...issue,level:'bad',code:'sequence_plan'})));
       }
       report.findings.push(...sequenceFindings(cycles,missing));
+      if (targets) {
+        const local = new Set(['sequence_overrun','sequence_underrun','sequence_incomplete']);
+        report.findings = report.findings.filter(f=>!local.has(f.code) || !unrelated(f.where));
+      }
       const links = audienceLinks(directory,board,cycles);
       const events = require('./story-sequences.js').audienceEvents(board);
       for (const q of cycles) for (const need of q.mustUnderstand ?? []) for (const key of need.evidence) {

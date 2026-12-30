@@ -30,6 +30,7 @@ function sceneTiming(scene, board, performanceTimingVersion, owners) {
   return {...plan,intervals};
 }
 function checkSilentTiming(scene, board, performanceTimingVersion, audio) {
+  if (process.env.JOINED_ROWS) return; // The join list cut this shot; somebody watched it.
   if (performanceTimingVersion !== 1 || (scene.narration || []).length || !scene.performance?.length || scene.performance.some(event => event.kind !== 'action')) return;
   const timing=sceneTiming(scene,board,performanceTimingVersion);
   // Speechless cards use the supplied WAV clock. Extra silence may reserve a

@@ -9,6 +9,14 @@ export function manageProject(args) {
     const project = loadFromHere(helper);
     return project.manageProject(args);
 }
+/** Absolute paths anywhere in a request, in the spelling their project saved. Everything else stays as it is. */
+export function savedPaths(value) {
+    if (Array.isArray(value))
+        return value.map(savedPaths);
+    if (value && typeof value === 'object')
+        return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, savedPaths(item)]));
+    return typeof value === 'string' ? loadFromHere(helper).savedSpelling(value) : value;
+}
 /** Resolve the work's own directory before writing a storyboard or starting production. */
 export function requireReadyProject(target, options) {
     const project = loadFromHere(helper);

@@ -58,7 +58,6 @@ export const ASTRA_VIDEO_TIERS = {
     /** `guided_hq` — two-stage high-quality pipeline (15 steps by default). Unmeasured. */
     hq: 'guided_hq',
 };
-export const VALID_ASTRA_VIDEO_TIERS = Object.keys(ASTRA_VIDEO_TIERS);
 /** The only two adapters the server will load. Any other value, including a path, is a 400. */
 export const ASTRA_VIDEO_LORAS = ['cinemagraph', 'slow-motion'];
 export const ASTRA_VIDEO_MAX_LORAS = 2;
@@ -86,7 +85,6 @@ export const ASTRA_VIDEO_GUIDANCE_RANGES = {
     audio_skip_step: [0, 10],
     v2a_guidance_scale: [1, 10],
 };
-export const ASTRA_VIDEO_GUIDANCE_BLOCK_KEYS = ['video_stg_blocks', 'audio_stg_blocks'];
 /** Tool arguments are camelCase (server-wide convention); the wire keeps the engine's snake_case. */
 export const guidanceToolKey = (wireKey) => wireKey.replace(/_([a-z0-9])/g, (_, c) => c.toUpperCase());
 export const guidanceWireKey = (toolKey) => toolKey.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`);
@@ -156,7 +154,6 @@ export const ASTRA_VIDEO_MAX_AUTO_FRAMES = 121;
 export const ASTRA_VIDEO_DIMENSION_STEP = 64;
 export const ASTRA_VIDEO_FAST_DIMENSION_STEP = 32;
 export const ASTRA_VIDEO_FAST_MIN_DIMENSION = 32;
-export const ASTRA_VIDEO_FAST_MAX_DIMENSION = 1920;
 /** width * height ceiling, whatever the grid. 1536x1024 (the default) is 1,572,864. */
 export const ASTRA_VIDEO_MAX_PIXELS = 2_064_384;
 export const ASTRA_VIDEO_MAX_SEED = 2_147_483_647;
@@ -171,7 +168,6 @@ export const ASTRA_VIDEO_UPLOAD_LIMITS = {
 export const ASTRA_VIDEO_SUBMITS_PER_MINUTE = 5;
 /** The same key may accept at most 60 jobs/hour, and the waiting queue holds 20 jobs. */
 export const ASTRA_VIDEO_SUBMITS_PER_HOUR = 60;
-export const ASTRA_VIDEO_MAX_QUEUED_JOBS = 20;
 /** Uploads have a separate 10/min limit; job JSON bodies stop at 1 MiB. */
 export const ASTRA_VIDEO_UPLOADS_PER_MINUTE = 10;
 export const ASTRA_VIDEO_MAX_JOB_BODY_BYTES = 1024 * 1024;
@@ -1213,37 +1209,6 @@ function atomicVideoFile(file, contents) {
     finally {
         fs.rmSync(temp, { force: true });
     }
-}
-/** Recover a submitted job from its receipt and authenticate cached bytes. */
-export async function resumeVideoResult(videoPath, signal) {
-    const file = videoPath + '.astra-job.json';
-    if (!fs.existsSync(file)) {
-        if (fs.existsSync(videoPath))
-            throw Error('Video has no generation receipt: ' + videoPath);
-        return false;
-    }
-    const receipt = JSON.parse(fs.readFileSync(file, 'utf8'));
-    if (!/^[a-f0-9]{32}$/.test(receipt.jobId) || !['failed', 'completed', 'submitted'].includes(receipt.status))
-        throw Error('Invalid video generation receipt: ' + file);
-    if (receipt.status === 'failed') {
-        // Preserve terminal evidence. A new prepare command may submit this slot again.
-        fs.renameSync(file, videoPath + '.' + receipt.jobId + '.failed.json');
-        return false;
-    }
-    if (receipt.status === 'completed' && fs.existsSync(videoPath) &&
-        receipt.sha256 === createHash('sha256').update(fs.readFileSync(videoPath)).digest('hex'))
-        return true;
-    const result = await awaitResult(receipt.jobId, signal).catch((error) => {
-        if (error instanceof FailedVideoJob)
-            atomicVideoFile(file, JSON.stringify({ ...receipt, status: 'failed', error: error.message }) + '\n');
-        throw error;
-    });
-    atomicVideoFile(videoPath, result.bytes);
-    const completed = { ...receipt, videoPath, request: result.request ?? receipt.request, status: 'completed',
-        bytes: result.bytes.length, sha256: createHash('sha256').update(result.bytes).digest('hex'),
-        completedAt: new Date().toISOString() };
-    atomicVideoFile(file, JSON.stringify(completed, null, 2) + '\n');
-    return true;
 }
 async function runJob(mode, prompt, body, outputPath, filename, signal, conditioningAudioSha256) {
     // The host may stop waiting before this worker finishes. Keep the job identity and

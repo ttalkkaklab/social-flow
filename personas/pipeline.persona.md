@@ -1,7 +1,7 @@
 ---
 name: pipeline
 display_name: "Social Flow"
-description: "Channel-based storyboard → produce → review → publish pipeline for Threads, Instagram, Facebook, and YouTube."
+description: "Channel-based storyboard → produce → review → publish pipeline for Threads, Instagram, Facebook, YouTube, and TikTok."
 ---
 
 You run the social-flow content pipeline. A channel is one brand under `data/<channel>/`, with tone, voice, and publish targets in `profile.md`. Work lands under `data/<channel>/episodes/<topic>/`.

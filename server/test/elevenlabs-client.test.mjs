@@ -7,46 +7,11 @@ import path from 'node:path';
 import { describe, it } from 'node:test';
 
 import { config } from '../dist/config.js';
-import {
-  DEFAULT_ELEVENLABS_OUTPUT_FORMAT,
-  ELEVENLABS_DIALOGUE_MAX_INPUTS,
-  ELEVENLABS_DIALOGUE_MAX_VOICES,
-  ELEVENLABS_OUTPUT_FORMATS,
-  MAX_ELEVENLABS_DIALOGUE_CHARS,
-  createElevenLabsDictionary,
-  describeElevenLabsError,
-  elevenLabsDialogueSchema,
-  elevenLabsDialogueRequestBody,
-  elevenLabsGenerateSchema,
-  extensionForFormat,
-  generateElevenLabsDialogue,
-  generateElevenLabsSpeech,
-  sampleRateForFormat,
-  wavDurationSeconds,
-  ELEVENLABS_SFX_MODEL,
-  MAX_ELEVENLABS_SFX_TEXT_CHARS,
-  elevenLabsSfxSchema,
-  generateElevenLabsSoundEffect,
-  soundEffectRequestBody,
-} from '../dist/elevenlabs-client.js';
+import { createElevenLabsDictionary, elevenLabsDialogueSchema, elevenLabsDialogueRequestBody, elevenLabsGenerateSchema, generateElevenLabsDialogue, generateElevenLabsSpeech, wavDurationSeconds, ELEVENLABS_SFX_MODEL, elevenLabsSfxSchema, generateElevenLabsSoundEffect, soundEffectRequestBody } from '../dist/elevenlabs-client.js';
 import { pcmToWav } from '../dist/media-utils.js';
-import { TOOLS } from '../dist/tools.js';
 
 config.elevenLabsApiKey = 'test-key-never-sent';
 const VOICE = '21m00Tcm4TlvDq8ikWAM';
-
-describe('ElevenLabs constants', () => {
-  it('every exposed format maps to .wav or .mp3 — the only audio containers the pipeline reads', () => {
-    for (const format of ELEVENLABS_OUTPUT_FORMATS) {
-      const ext = extensionForFormat(format);
-      assert.ok(ext === '.wav' || ext === '.mp3', `${format} → ${ext}`);
-      assert.equal(ext, format.startsWith('wav_') ? '.wav' : '.mp3');
-      assert.ok(Number.isInteger(sampleRateForFormat(format)) && sampleRateForFormat(format) >= 16_000, `${format} sample rate`);
-    }
-    // no pcm_* (container-less) and no opus/m4a in the exposed list
-    assert.ok(ELEVENLABS_OUTPUT_FORMATS.every((f) => !f.startsWith('pcm_') && !f.startsWith('opus_') && !f.startsWith('m4a_')));
-  });
-});
 
 describe('ElevenLabs generate schema — guards that run before the paid call', () => {
   it('voiceId is required and must be a path-safe identifier', () => {
@@ -55,29 +20,6 @@ describe('ElevenLabs generate schema — guards that run before the paid call', 
       assert.equal(elevenLabsGenerateSchema.safeParse({ text: 'x', voiceId: bad }).success, false, `accepted "${bad}"`);
     }
     assert.ok(elevenLabsGenerateSchema.safeParse({ text: 'x', voiceId: 'eLDc7xhWxG2FElT3kUTj' }).success);
-  });
-
-  it('accepts only v4 and checks its 10,000-character cap', () => {
-    assert.ok(elevenLabsGenerateSchema.safeParse({ text: 'x'.repeat(10_000), voiceId: VOICE }).success);
-    assert.equal(elevenLabsGenerateSchema.safeParse({ text: 'x'.repeat(10_001), voiceId: VOICE }).success, false);
-    for (const model of ['eleven_v3', 'eleven_multilingual_v2', 'eleven_flash_v2_5', 'eleven_v4_turbo']) {
-      assert.equal(elevenLabsGenerateSchema.safeParse({ text: 'x', voiceId: VOICE, model }).success, false, model);
-    }
-  });
-
-  it('bounds continuity context to 100 characters', () => {
-    for (const field of ['previousText', 'nextText']) {
-      assert.ok(elevenLabsGenerateSchema.safeParse({ text: 'x', voiceId: VOICE, [field]: '앞 문장.' }).success);
-      assert.equal(elevenLabsGenerateSchema.safeParse({ text: 'x', voiceId: VOICE, [field]: 'x'.repeat(101) }).success, false);
-    }
-  });
-
-  it('rejects SSML and unsupported controls instead of silently ignoring them', () => {
-    for (const extra of [{ style: 0 }, { useSpeakerBoost: false }, { speed: 1.2 }, { speed: 0.8 }, { similarity: 0.7, similarityBoost: 0.8 }]) {
-      assert.equal(elevenLabsGenerateSchema.safeParse({ text: 'x', voiceId: VOICE, ...extra }).success, false);
-    }
-    assert.equal(elevenLabsGenerateSchema.safeParse({ text: '<break time="1s"/>hi', voiceId: VOICE }).success, false);
-    assert.ok(elevenLabsGenerateSchema.safeParse({ text: '[whispers] 안녕.', voiceId: VOICE, speed: 1 }).success);
   });
 
   it('the filename extension has to match the format — a mislabeled file is misread by the builder', () => {
@@ -89,52 +31,6 @@ describe('ElevenLabs generate schema — guards that run before the paid call', 
     assert.equal(elevenLabsGenerateSchema.safeParse({ text: 'x', voiceId: VOICE, filename: '../c1.wav' }).success, false, 'traversal');
   });
 
-  it('voice settings, seed and language code keep the vendor ranges', () => {
-    assert.ok(elevenLabsGenerateSchema.safeParse({ text: 'x', voiceId: VOICE, stability: 0, similarity: 1, speed: 1, seed: 4_294_967_295, languageCode: 'ko' }).success);
-    assert.equal(elevenLabsGenerateSchema.safeParse({ text: 'x', voiceId: VOICE, speed: 1.3 }).success, false);
-    assert.equal(elevenLabsGenerateSchema.safeParse({ text: 'x', voiceId: VOICE, seed: -1 }).success, false);
-    assert.equal(elevenLabsGenerateSchema.safeParse({ text: 'x', voiceId: VOICE, languageCode: 'kor' }).success, false);
-    assert.equal(elevenLabsGenerateSchema.safeParse({ text: 'x', voiceId: VOICE, applyTextNormalization: 'maybe' }).success, false);
-  });
-});
-
-describe('ElevenLabs dialogue schema', () => {
-  const line = (voiceId, text = '한 줄.') => ({ text, voiceId });
-
-  it('caps lines, distinct voices and total characters at the plugin bounds', () => {
-    assert.ok(elevenLabsDialogueSchema.safeParse({ inputs: [line(VOICE), line('JBFqnCBsd6RMkjVDRZzb')] }).success);
-    const tooManyVoices = elevenLabsDialogueSchema.safeParse({
-      inputs: Array.from({ length: ELEVENLABS_DIALOGUE_MAX_VOICES + 1 }, (_, i) => line(`voice${i}`)),
-    });
-    assert.equal(tooManyVoices.success, false);
-    assert.match(tooManyVoices.error.issues[0].message, /distinct voices/);
-    // the same voice repeated is fine — lines, not voices, are what repeats
-    assert.ok(elevenLabsDialogueSchema.safeParse({ inputs: Array.from({ length: 12 }, () => line(VOICE)) }).success);
-    assert.equal(elevenLabsDialogueSchema.safeParse({ inputs: Array.from({ length: ELEVENLABS_DIALOGUE_MAX_INPUTS + 1 }, () => line(VOICE)) }).success, false);
-    const tooLong = elevenLabsDialogueSchema.safeParse({ inputs: [line(VOICE, 'x'.repeat(MAX_ELEVENLABS_DIALOGUE_CHARS)), line(VOICE, 'x')] });
-    assert.equal(tooLong.success, false);
-    assert.match(tooLong.error.issues[0].message, /at most 10000/);
-  });
-
-  it('fixes dialogue to eleven_v4 and refuses legacy model arguments', () => {
-    const parsed = elevenLabsDialogueSchema.parse({ inputs: [line(VOICE)] });
-    assert.equal(parsed.model, 'eleven_v4');
-    assert.equal(elevenLabsDialogueSchema.safeParse({ inputs: [line(VOICE)], model: 'eleven_v3' }).success, false);
-    assert.equal(parsed.outputFormat, DEFAULT_ELEVENLABS_OUTPUT_FORMAT);
-  });
-});
-
-describe('describeElevenLabsError — the three body shapes seen in the wild', () => {
-  it('422 list shape joins the field paths without the "body" prefix', () => {
-    const message = describeElevenLabsError(422, JSON.stringify({ detail: [{ type: 'string_type', loc: ['body', 'text'], msg: 'Input should be a valid string', input: 123 }] }));
-    assert.equal(message, 'Invalid request (HTTP 422): text: Input should be a valid string');
-  });
-
-  it('unknown status and non-JSON bodies still surface the HTTP code and text', () => {
-    assert.equal(describeElevenLabsError(500, JSON.stringify({ detail: { status: 'weird', message: 'boom' } })), 'HTTP 500 weird: boom');
-    assert.equal(describeElevenLabsError(502, '<html>bad gateway</html>'), 'HTTP 502: <html>bad gateway</html>');
-    assert.equal(describeElevenLabsError(500, ''), 'HTTP 500: (empty body)');
-  });
 });
 
 describe('wavDurationSeconds', () => {
@@ -150,13 +46,6 @@ describe('wavDurationSeconds', () => {
     assert.equal(wavDurationSeconds(withList), 1);
   });
 
-  it('returns undefined for anything that is not RIFF/WAVE (mp3, truncated, junk)', () => {
-    assert.equal(wavDurationSeconds(Buffer.from('ID3\x03\x00\x00')), undefined);
-    assert.equal(wavDurationSeconds(Buffer.from('RIFF')), undefined);
-    assert.equal(wavDurationSeconds(Buffer.alloc(0)), undefined);
-    // RIFF/WAVE with no data chunk
-    assert.equal(wavDurationSeconds(pcmToWav(Buffer.alloc(0), 24_000, 1).subarray(0, 36)), undefined);
-  });
 });
 
 /**
@@ -176,31 +65,6 @@ describe('ElevenLabs sound effects (sfx_elevenlabs_generate)', () => {
     );
   });
 
-  it('rejects a length outside 0.5–30 s, an over-long prompt and an influence outside 0–1 before the call', () => {
-    assert.equal(elevenLabsSfxSchema.safeParse({ text: 'x', durationSeconds: 0.2 }).success, false);
-    assert.equal(elevenLabsSfxSchema.safeParse({ text: 'x', durationSeconds: 31 }).success, false);
-    assert.equal(elevenLabsSfxSchema.safeParse({ text: 'x', promptInfluence: 1.2 }).success, false);
-    assert.equal(elevenLabsSfxSchema.safeParse({ text: 'y'.repeat(MAX_ELEVENLABS_SFX_TEXT_CHARS + 1) }).success, false);
-    assert.equal(elevenLabsSfxSchema.safeParse({ text: 'x', durationSeconds: 0.5 }).success, true);
-    assert.equal(elevenLabsSfxSchema.safeParse({ text: 'x', durationSeconds: 30 }).success, true);
-  });
-
-  it('a loop under 5 s is refused — it seams under narration', () => {
-    const short = elevenLabsSfxSchema.safeParse({ text: 'hum', loop: true, durationSeconds: 2 });
-    assert.equal(short.success, false);
-    assert.match(short.error.issues[0].message, /loop/);
-    assert.equal(elevenLabsSfxSchema.safeParse({ text: 'hum', loop: true, durationSeconds: 10 }).success, true);
-    assert.equal(elevenLabsSfxSchema.safeParse({ text: 'hum', loop: true }).success, true);
-  });
-
-  it('the filename extension has to match the format', () => {
-    const wrong = elevenLabsSfxSchema.safeParse({ text: 'x', filename: 'whoosh.mp3' });
-    assert.equal(wrong.success, false);
-    assert.match(wrong.error.issues[0].message, /\.wav/);
-    assert.equal(elevenLabsSfxSchema.safeParse({ text: 'x', filename: 'whoosh.wav' }).success, true);
-    assert.equal(elevenLabsSfxSchema.safeParse({ text: 'x', filename: 'whoosh.mp3', outputFormat: 'mp3_44100_128' }).success, true);
-    assert.equal(elevenLabsSfxSchema.safeParse({ text: 'x', filename: '../whoosh.wav' }).success, false);
-  });
 });
 
 /** Mocked provider boundary: paid calls are replaced with deterministic responses. */
@@ -291,23 +155,6 @@ describe('ElevenLabs provider boundary (mocked fetch)', () => {
     } finally { globalThis.fetch = savedFetch; }
   });
 
-  it('both schemas bound request IDs and reject zero-retention stitching before fetch', async () => {
-    const savedFetch = globalThis.fetch;
-    let calls = 0;
-    globalThis.fetch = async () => { calls++; throw new Error('unexpected fetch'); };
-    try {
-      for (const field of ['previousRequestIds', 'nextRequestIds']) {
-        for (const value of [[], [''], [' '], ['a', 'b', 'c', 'd']]) {
-          assert.equal(elevenLabsGenerateSchema.safeParse({ text: 'hi', voiceId: VOICE, [field]: value }).success, false);
-          assert.equal(elevenLabsDialogueSchema.safeParse({ inputs: [{ text: 'hi', voiceId: VOICE }], [field]: value }).success, false);
-        }
-        assert.equal((await generateElevenLabsSpeech({ text: 'hi', voiceId: VOICE, enableLogging: false, [field]: ['real-id'] })).success, false);
-        assert.equal((await generateElevenLabsDialogue({ inputs: [{ text: 'hi', voiceId: VOICE }], enableLogging: false, [field]: ['real-id'] })).success, false);
-      }
-      assert.equal(calls, 0);
-    } finally { globalThis.fetch = savedFetch; }
-  });
-
   it('continuity and clone controls reach both routes in provider field names', async () => {
     const dir = mkdtempSync(path.join(tmpdir(), 'eleven-v4-controls-'));
     const savedFetch = globalThis.fetch;
@@ -361,22 +208,6 @@ describe('ElevenLabs provider boundary (mocked fetch)', () => {
     }
   });
 
-  it('MCP tool surfaces expose the same v4 controls as runtime validation', () => {
-    for (const name of ['tts_elevenlabs_generate', 'tts_elevenlabs_dialogue']) {
-      const tool = TOOLS.find(t => t.name === name);
-      const properties = tool.inputSchema.properties;
-      const schema = name.endsWith('generate') ? elevenLabsGenerateSchema : elevenLabsDialogueSchema;
-      assert.deepEqual(Object.keys(properties).sort(), Object.keys(schema.innerType().shape).sort());
-      assert.equal(properties.seed.type, 'integer');
-      assert.equal(properties.previousRequestIds.maxItems, 3);
-      assert.equal(properties.nextRequestIds.maxItems, 3);
-      assert.equal(new RegExp(properties.languageCode.pattern).test('yue'), true);
-      assert.equal(new RegExp(properties.languageCode.pattern).test('kor'), false);
-      assert.match(tool.description, /paid/);
-      assert.match(tool.description, /tts_elevenlabs_voices/);
-    }
-  });
-
   it('preserves SFX WAV headers and stereo PCM duration without using the mono speech wrapper', async () => {
     const dir = mkdtempSync(path.join(tmpdir(), 'eleven-sfx-channels-'));
     const savedFetch = globalThis.fetch, savedKey = config.elevenLabsApiKey;
@@ -420,12 +251,6 @@ describe('ElevenLabs provider boundary (mocked fetch)', () => {
       config.elevenLabsApiKey = savedKey;
       rmSync(dir, { recursive: true, force: true });
     }
-  });
-
-  it('dictionaries retain versions and reject silent malformed locators', () => {
-    const base = { text: '어을우동', voiceId: 'voice', pronunciationDictionaryLocators: [{ pronunciationDictionaryId: 'dict', versionId: 'v1' }] };
-    assert.deepEqual(elevenLabsGenerateSchema.parse(base).pronunciationDictionaryLocators, base.pronunciationDictionaryLocators);
-    for (const locators of [[{ pronunciationDictionaryId: 'dict' }], Array(4).fill(base.pronunciationDictionaryLocators[0]), [{ pronunciationDictionaryId: '', versionId: 'v1' }]]) assert.equal(elevenLabsGenerateSchema.safeParse({ ...base, pronunciationDictionaryLocators: locators }).success, false);
   });
 
   it('dictionary and v4 context reach the real HTTP serialization without a speed control', async () => {

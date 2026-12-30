@@ -42,77 +42,40 @@ test('a micro move draws no anchors and a hold names a real beat', () => {
   assert.match(direction.cameraPlanProblems(scene({cameraMoves:[full]}), cards()).join('\n'), /scene_camera_anchors: s0004 needs one start/);
 });
 
-test('camera advice reports and never refuses', () => {
-  const codes = board => direction.cameraAdvice(board).map(row => row.code);
-  const board = (owner, shots = cards()) => ({STRUCTURE:{scenes:[owner]}, SCENES:shots});
-  assert.deepEqual(codes(board(scene({cameraMoves:[]}))), ['camera_hold_unreasoned']);
-  assert.deepEqual(direction.cameraAdvice(board(scene({cameraMoves:[]})))[0].shots, ['s0001','s0002','s0003','s0004']);
-  // A board below version 2 refuses the fields the advice names, so the advice says how to reach them.
-  const raise = story => /sceneCameraVersion 2/.test(direction.cameraAdvice({...board(scene({cameraMoves:[]})), STORY:story})[0].what);
-  assert.deepEqual([raise({sceneCameraVersion:1}), raise(undefined), raise({sceneCameraVersion:2})], [true, true, false]);
-  assert.deepEqual(codes(board(scene({cameraMoves:[], cameraRest:'unset'}))), ['camera_move_unset']);
-  assert.deepEqual(codes(board(scene({cameraMoves:[], cameraHolds:beats.map(beat => ({pictureBeat:beat.key, reason:'Held on purpose.'}))}))), []);
-  // Travel words in the policy while beats hold; a verb the listed move accounts for and a cut are left alone.
-  const policy = cameraPolicy => codes(board(scene({cameraMoves:[micro], cameraHolds:['arrive','speak','leave'].map(key => ({pictureBeat:key, reason:'Held.'})), cameraPolicy})));
-  assert.deepEqual(policy('The camera descends the stairs and opens wide.'), ['camera_policy_motion_words']);
-  assert.deepEqual(policy('The camera pushes toward Mina once, then cut to the door.'), []);
-  // A dolly that turns more than 15 degrees, and a target outside the frame at the landing.
-  const turned = cards();
-  turned[3].shot = {location:{staging:{camera:[{position:[0,-3,1.5], target:[0,0,1.5], lensMm:50}, {position:[2,-3,1.5], target:[0.5,0,1.5], lensMm:50}]}}};
-  turned[3].visual = {stagingPreview:{contact:{samples:[{subjects:{mina:{inFrame:true}}}, {subjects:{mina:{inFrame:false}}}]}}};
-  const shape = direction.cameraAdvice(board(scene({cameraMoves:[full], cameraHolds:['arrive','speak','decide'].map(key => ({pictureBeat:key, reason:'Held.'}))}), turned));
-  assert.deepEqual(shape.map(row => row.code), ['camera_route_shape']);
-  assert.match(shape[0].what, /turns 26\.6° on a camera\.dolly-out .*its target \(mina\) is outside the frame/);
-  // The same technique closing two scenes, and a silent thought locked with no reason.
-  const closing = no => ({...scene({cameraMoves:[{...full, pictureBeat:'leave'}], cameraHolds:['arrive','speak','decide'].map(key => ({pictureBeat:key, reason:'Held.'}))}), no});
-  const two = {STRUCTURE:{scenes:[closing(1), closing(2)]}, SCENES:[...cards(), ...cards().map(shot => ({...shot, id:shot.id.replace('s0','s1'), scene:2}))]};
-  assert.deepEqual(codes(two), ['camera_move_repeat']);
-  const thought = cards();
-  thought[2].narration = [{delivery:'voiceover', tts:'Why would he give it away?'}];
-  thought[1].narration = [{delivery:'on_screen', tts:'Take it.'}];
-  const turn = direction.cameraAdvice(board({...scene({cameraMoves:[]}), turn:'She understands the gift.'}, thought)).find(row => row.code === 'camera_turn_held');
-  assert.deepEqual(turn.shots, ['s0003']);
-  // Three consecutive single-shot scenes locked at eye level in fs/mfs/ms across distinct feel/info report cycle_camera_flatline; stepping closer clears it.
-  const crossFlat = {
-    STORY:{shotVideoVersion:2},
-    STRUCTURE:{scenes:[{no:1},{no:2},{no:3}]},
-    SCENES:[
-      {id:'s0001',scene:1,shot:{size:'fs',angle:'eye',feel:'기대',info:'도착한다',cameraWork:{technique:'camera.static',reason:'Hold.'}}},
-      {id:'s0002',scene:2,shot:{size:'mfs',angle:'eye',feel:'탐색',info:'다가간다',cameraWork:{technique:'camera.static',reason:'Hold.'}}},
-      {id:'s0003',scene:3,shot:{size:'ms',angle:'eye',feel:'서운함',info:'멈춰 선다',cameraWork:{technique:'camera.static',reason:'Hold.'}}},
-    ],
-  };
-  assert.deepEqual(codes(crossFlat), ['cycle_camera_flatline']);
-  const extended = structuredClone(crossFlat);
-  extended.STRUCTURE.scenes.unshift({no:4});
-  extended.SCENES.unshift({id:'s0004',scene:4,shot:{...extended.SCENES[0].shot,size:'ws'}});
-  assert.deepEqual(codes(extended), ['cycle_camera_flatline']);
-  crossFlat.SCENES[2].shot.size = 'cu';
-  assert.deepEqual(codes(crossFlat), []);
-});
-
-test('staged camera keys give the size change, travel and turn the review shows', () => {
-  const keys = [{position:[0,-2.4,1.5], target:[0,0,1.5], lensMm:50}, {position:[0,-2.4/1.06,1.5], target:[0,0,1.5], lensMm:50}];
-  assert.deepEqual(direction.measureCameraKeys(keys), {sizePercent:106, travelM:0.14, rotationDeg:0});
-  assert.equal(direction.measureCameraKeys([{fromShot:true}]), undefined);
-  const staged = card('s0003', 'decide', {shot:{location:{staging:{camera:keys}}}});
-  const note = direction.cameraStateNote(scene({cameraMoves:[micro]}), staged);
-  assert.deepEqual(note, {state:'micro', label:'Micro move', detail:['scale 1.06', '106% · 0.14 m · 0°'], measured:{sizePercent:106, travelM:0.14, rotationDeg:0}});
-  assert.equal(direction.cameraStateNote(scene({cameraMoves:[], cameraHolds:[{pictureBeat:'speak', reason:'Her line.'}]}), cards()[1]).detail[0], 'Her line.');
-  assert.equal(direction.cameraStateNote(scene({cameraMoves:[]}), cards()[0], 'ko').state, 'locked');
-});
-
 test('one generated framing can name its role and viewpoint without introducing a cut', () => {
   for (const words of [
+    'No captions, music or cuts.',
+    'No dialogue, music, subtitles or cuts.',
+    'No music, subtitles, cuts or extra dialogue.',
+    'No other people, voices, music, text, cuts or camera movements.',
     'Close-up of the subject, from ground level, the lens just above the floor, insert shot.',
     'Close-up, the face and the top of the shoulders, crown lightly cropped, at eye level, reaction shot.',
+    'Full shot, head to toe, both feet in frame with a small margin below, at eye level, two-shot.',
+    'Full shot, head to toe, at eye level, two-shot.\nOpening attention: The bug entering. Opening crop: Full-body vertical 9:16 two-shot showing the oak floorboards.',
+    'A two-shot at the table. The medium two-shot holds.',
+    'Wide establishing shot, full body with room above and below, the surroundings readable, at eye level, three-shot.\nOpening crop: Wide shot of the alley.',
+    'Close-up of the subject, at eye level, single subject.\nOpening attention: Mara looking across. Opening crop: Close-up of Mara raising her chin beside the table.',
+    'Opening crop: Extreme close-up from low angle of Bo bowing his head without glancing at his wristwatch.',
+    'Continuity change: Keep eye-level framing with full headroom, consistent with scene 4.',
     'Opening crop: Full shot from head to toe with room on both sides. Opening viewpoint: frontal view of the subject; gaze follows the action, not automatically the lens.',
   ]) {
     assert.equal(direction.cutsWithinMove(words,true),false,words);
     for (const edit of ['Cut to her partner.', 'Then a wide shot of the stage.', 'Insert shot of the key.'])
       assert.equal(direction.cutsWithinMove(words+' '+edit,true),true,edit);
   }
-  for (const words of ['Close-up, then insert shot.', 'Close-up of her hands. Reaction shot of the audience.',
+  for (const words of ['Close-up, then insert shot.', 'Close-up, then two-shot.', 'Close-up of her hands. Reaction shot of the audience.',
+    'Full shot of the room. Then a two-shot of Mimi and Toby.', 'Full shot of the room. Then a full-body two-shot.', 'Close-up of Mimi. Two-shot of both.',
+    'Mimi leaps in the next cut.',
+    'Continuity change: Switch to reverse angle.',
     'Opening crop: Full shot from head to toe. Cut to a frontal view of the subject.'])
     assert.equal(direction.cutsWithinMove(words,true),true,words);
+});
+
+test('a shot light replaces the scene lighting for that shot only', () => {
+  const shots = cards();
+  shots[1].shot = {light:'One candle.', space:{light:'Old key.'}};
+  shots[2].shot = {space:{light:'Old key.'}};
+  const rows = direction.resolve(scene({lighting:'Noon sun.'}), shots).shots;
+  assert.deepEqual(rows.map(row => [row.lighting.value, row.shotLight?.value]),
+    [['Noon sun.', undefined], ['One candle.', undefined], ['Noon sun.', 'Old key.'], ['Noon sun.', undefined]]);
 });

@@ -118,7 +118,7 @@ A share trigger is optional on the board, so don't score it in this mode.
    the source only when the shot needs that person; a demographic default pasted into
    an unrelated topic is a finding, not a fix)
 2. **Person-contract violation** — directs a real person or specific celebrity,
-   or nudges resemblance to one / not photorealistic style / a person who doesn't
+   or nudges resemblance to one / a person who doesn't
    match the target profile §3 names (there is no default person)
 3. **Context mismatch** — the cover-background plan fails to put the episode's
    topic on screen (the cover frame becomes cover.jpg, the thumbnail — no
@@ -160,29 +160,30 @@ A share trigger is optional on the board, so don't score it in this mode.
 9. **Slot-contract violation** — 3 or more b-roll scenes, or two slots with the
    same `after` (cap: 2 per episode — scenes-schema §broll) / two slots using
    the same source PNG so the same shot appears twice / the scene a body b-roll
-   attaches to has a locally-generated background (video input is a gpt_image high or host-tool still, never local Z-Image — produce rule 12)
+   attaches to has a background made on an engine other than the saved image model or its
+   recorded override (produce rule 12)
 10. **Minor in frame** — the source/reference plan includes a person who looks
    like a child or teenager. Photo or illustration alike, redraw the shot rather
    than hunt for a workaround
 11. **Engine misassignment** — a plan that sends a source containing a
-   photoreal face to Dreamina Seedance 2.x (2.x rejects face inputs) / a spoken
+   photoreal face to Dreamina Seedance 2.x without a linked sheet portrait and
+   `realFaceInput: true` / a spoken
    cut on an adapter with no voice lane (`video_plan` refuses it with
    `voice_lane_required`) / a plan that
    uses a reference image instead of first/last frames for a shot whose framing
    must be reproduced exactly (references carry appearance and style, not
    framing). The decision table's source of truth is produce
    `references/video-model-selection.md`
-12. **Reference-asset composition violation** — the reference plan includes a
-   three-view or multi-angle character sheet, meaning **several angles drawn
-   inside one image**. ByteDance's docs prohibit that — the model reads
-   per-angle drawings as different people, ID drift worsens, and the same
-   person shows up twice on screen. The approved shape is the channel's
-   character panels as **separate files** (`characters/<id>/face.png` +
-   `body.png`, plus `back.png` only for a back-facing shot), passed face
-   first because array order is weight. A live-action character keeps its
-   single image. Panels handed over as separate files are not a finding;
-   panels pasted together into one sheet are. The rule's source of truth is
-   produce `references/video-model-selection.md` §The character panels
+12. **Reference-asset composition violation** — a still's reference plan pastes
+   a character's panels into one image, or a video plan sends a hand-made
+   multi-angle picture. A still takes the panels as **separate files**
+   (`characters/<id>/face.png` + `body.png`, plus `back.png` only for a
+   back-facing shot), face first because array order is weight. A video call
+   sends the planner's own `sheet-<digest>.png` for each character, with the
+   prompt line that names it as one person; that sheet is not a finding. A
+   take that shows the panel layout or the same person twice is. A live-action
+   character keeps its single image. The rule's source of truth is produce
+   `references/video-model-selection.md` §The character panels
 
 13. **Spatial language the model cannot follow** — the cover `bgPrompt` or a still's
     `shot.space` uses camera-inference (`left view of`, `right view of`, `front view of`),
@@ -284,9 +285,9 @@ you still can't find it, report every surface as "unverified" (never as all-S1
 4. **Platform taboo** — a link in the FB body, IG hook beyond 125 characters,
    YT title with angle brackets, a preset-required hashtag missing (`formats.js`
    `hashtags.required` — `check-meta.js` reports it), hashtag limit exceeded.
-   **On Threads a video link in the body is normal** (changed 2026-08-14) — the
-   P0 here is not the link's presence but a link with no casual-register post
-   before it, more than one link, or a cover image attached alongside
+   On Threads the P0 is a link in the body: the video goes on the post itself
+   (user directive 2026-08-19), and a self-reply link is the fallback for an
+   episode that can't carry one
 5. **Copy-pasted sentences** — the same sentence on two platforms (compare mechanically with grep)
 6. **Unexplained jargon / over-compression** — a necessary term unfamiliar to the audience
    has no useful explanation on first use. Judge familiarity by the actual channel audience

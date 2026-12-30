@@ -12,7 +12,7 @@ The episode detail opens on Story, with the five story properties first, followe
 
 Use Sequence, Scene and Shot as the hierarchy labels in both languages. Inset each level beneath its parent and reduce the inset on narrow screens. Each sequence opens on Scenes. The second tab contains direction notes and viewer feelings. Following a shot link restores its Scenes panel before scrolling.
 
-Show each sequence in playback order. Group consecutive shots by shooting scene and show its number, setting, event and local shot range. Use the same scene number and mark a continuation when a sequence starts inside it. Keep shared takes and production notes at their original links. A scene can contain several generation parts. Keep those parts under one scene. Preserve earlier cycle notes and links separately when the board has a sequence plan.
+Show each sequence in playback order. Group consecutive shots by shooting scene and show its number, setting, event and local shot range. Use the same scene number and mark a continuation when a sequence starts inside it. Keep shared takes and production notes at their original links. A scene can contain several generation parts. Keep those parts under one scene. Preserve earlier sequence notes and links separately when the board has a sequence plan.
 
 For fiction and adaptations, [rehearse the shortest credible cut](cut-review.md) before dividing the action. Try ending on the last consequence already earned. Test the first new consequence without any intervening business. Keep a pause when losing it would hide a change of mind. Name one question the audience can follow. Map the six functions onto that performance afterwards.
 
@@ -39,7 +39,7 @@ After any change inspect `sequenceReview.findings` and `viewerLinks`. Drafts can
 
 V1 readers still accept `story-cycles.json`. Preview a conversion with `node skills/storyboard/references/migrate-sequences.js PATH/TO/storyboard`. Inspect its findings, especially combined sequences. Repeat with `--apply TOKEN` using the exact preview token only for an intentional conversion. It archives both originals in the returned directory, leaves one active structure and invalidates earlier reviews. To revert before further edits, restore both original files together with writers stopped. Keep any later edits separately. Never add a sidecar to a unified board. Resolve crossing boundaries before converting. Review missing keys and differing actors or phases explicitly. Old IDs are bookmarks, never separate approvals.
 
-`judgment` belongs to the character. Record what the audience should feel in each `shot.feel` and what they learn in `shot.info`. Carry both into shot size, movement, depth and the speed of the move. The viewer may fear a trap while the character feels relief.
+`judgment` belongs to the character. Record what the audience should feel in each `shot.feel` and what they learn in `shot.info`. Carry both into shot size, movement, its speed and any deliberate focus change. The viewer may fear a trap while the character feels relief.
 
 The review links each step to the live shot, with its own viewer intent and a return link. Older boards get provisional groups from supported pacing turns where possible. Missing evidence stays visibly unwritten. A stale file leaves the shots accessible in a draft group until the director repairs membership. Production notes, shared takes and old scene bookmarks remain in a disclosure. Keep existing sequence, scene and part IDs for media and prompt compatibility.
 
@@ -51,7 +51,9 @@ Create or refresh the review with the bundled script:
 node "$CLAUDE_PLUGIN_ROOT/skills/storyboard/references/storyboard-html.js" "<episodeDir>/storyboard"
 ```
 
-The writer reads the synopsis and detail with `story_read` and saves them with `story_write`. The implementer uses `prompt_read.videoPromptScope` and copies each requested row’s `sceneNo` and `part` to `prompt_write`. For `shot` the ID in `part` identifies the shot, including the first. For `scene_or_part` the opening has no part letter. Storyboard and prompt saves refresh the existing episode template, helpers, video review data and library link. A `reviewWarning` reports a display issue after a successful save. Run the export above with `--episode-only` and repeat it with `--check`.
+The writer reads the synopsis and detail with `story_read` and saves them with `story_write`. The implementer uses `prompt_read.videoPromptScope` and copies each requested row’s `sceneNo` and `part` to `prompt_write`. For `shot` the ID in `part` identifies the shot, including the first. For `scene_or_part` the opening has no part letter.
+
+The first storyboard save creates the episode review. Storyboard and prompt saves refresh the episode template, helpers, video review data, library link, storyboard list and channel home. A `reviewWarning` reports a display issue after a successful save. Run the export above with `--episode-only` and repeat it with `--check`. This checks the episode and both indexes without rebuilding other episodes or asset sheets. Run a full channel export when the sheets change.
 
 When revising an existing board, apply the scene changes with `storyboard_apply` and read the
 saved SHA with `storyboard_read`. For companion document edits, use the installed plugin's [document revision command](revise-story-documents.js)
@@ -91,7 +93,7 @@ inspect, and check again. Do not waive it because the episode
 uses local files.
 
 The shared generator is the only review renderer, including content-plan HTML.
-Prepare [asset sheets](asset-sheets.md) before shot authoring. The review displays canonical
+Prepare [asset sheets](asset-sheets.md) before the shot images. The review displays canonical
 `SB_DOC.props` with custody/history and `SB_DOC.locations` with layout, lighting, invariants,
 reference images and shot links. `visual.locationId` links a shot to its planning sheet;
 Blender's `visual.location` remains a separate production binding. An absent sheet displays
@@ -99,18 +101,18 @@ as missing; `SB_DOC.assetSheetNotes` supplies explicit not-applicable reasons. C
 
 The review uses a light Liquid Glass navigation layer, bundled Inter/Pretendard/
 regional Noto Sans, a 240px desktop navigation column and
-cycle and shot reading order. Below 1024px navigation moves above the document. Frames
+sequence and shot reading order. Below 1024px navigation moves above the document. Frames
 and dialogue precede camera details; checks and costs stay reachable from the audit
 shortcut. Print expands the review disclosures. Preserve all metadata, previews,
-checks and event handlers when changing layout. The sticky navigator follows the current cycle and shows its shots. A link to a shot opens the cycle that owns it.
+checks and event handlers when changing layout. The sticky navigator follows the current sequence and shows its shots. A link to a shot opens the sequence that owns it.
 
 Set `SB_DOC.reviewNumbering` to `"playback"` in the editable metadata when the review should follow viewing order. Scene badges, links, part letters and the Prompts tab then follow the cards from scene 1. Each heading shows its episode shot numbers. A shared channel outro has its own link after the last scene. Production tools still use the original scene number in `data-production-scene` and the stable shot ID in `data-shot-id`. Keep these keys for takes, notes and media. Without this setting the page retains its production numbering.
 
 To feature an edit of individually selected shot videos, save `SB_DOC.scenePlayback[sceneNo]` in scenes.js with the local `path`, its `sha256`, the ordered `shots` and their corresponding `sourceSha256` values. The scene can also show a `label` and `durationSeconds`. Export checks the file and each selection. After a shot changes, the scene falls back to its shot videos until the edit matches again.
 
-Keep generation parts in the production disclosure and link back to the cycle’s shots. Keep the scene number and append the part letter, such as `3A` and `3B`. A shot-video board (`STORY.shotVideoVersion`) uses a separate call for each generated shot by default. Put the heading, video previews and tabs for settings, camera direction and audio inside one border. Show the selected final at its usual size on the left. Use its highest verified delivery. Until a final is available, show the latest playable take. The thumbnail strip on the right includes every recorded take for that part, newest first. Clicking either preview opens the same video dialog. Mark the final selection on its thumbnail. Show the actual playback width and height on the main preview, each thumbnail and the dialog. Include locally available H3 upscales in the strip when their receipts link them to a listed source. A historical whole-scene edit appears once in the first part's strip. For footage made outside the router, `SB_DOC.sceneTakeHistory` maps a scene or part key such as `"3-B"` to relative clip paths or records with `clip`, optional `label`, `createdAt`, `native` and original `shots`. Retain the shot IDs to keep archived takes on the correct card when a part boundary moves. A recorded completion or creation time takes precedence over the file modification time.
+Keep generation parts in the production disclosure and link back to the sequence’s shots. Keep the scene number and append the part letter, such as `3A` and `3B`. A shot-video board (`STORY.shotVideoVersion`) uses a separate call for each generated shot by default. Put the heading, video previews and tabs for settings, camera direction and audio inside one border. Show the selected final at its usual size on the left. Use its highest verified delivery. Until a final is available, show the latest playable take. The thumbnail strip on the right includes every recorded take for that part, newest first. Clicking either preview opens the same video dialog. Mark the final selection on its thumbnail. Show the actual playback width and height on the main preview, each thumbnail and the dialog. Include locally available H3 upscales in the strip when their receipts link them to a listed source. A historical whole-scene edit appears once in the first part's strip. For footage made outside the router, `SB_DOC.sceneTakeHistory` maps a scene or part key such as `"3-B"` to relative clip paths or records with `clip`, optional `label`, `createdAt`, `native` and original `shots`. Retain the shot IDs to keep archived takes on the correct card when a part boundary moves. A recorded completion or creation time takes precedence over the file modification time.
 
-Keep the shot cards in their cycles, with links from the production notes. For legacy calls use the boundaries in
+Keep the shot cards in their sequences, with links from the production notes. For legacy calls use the boundaries in
 `STRUCTURE.scenes[].parts` to match shots, takes and final video IDs to the shared text in Prompt.
 `video_status select_take` pins an individual take. For a confirmed edit made
 from multiple H3 or managed HappyWan originals, store its provenance on the matching

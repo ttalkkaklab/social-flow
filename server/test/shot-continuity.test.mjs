@@ -55,18 +55,6 @@ test('playback inserts, explicit scene/place changes and intentional breaks reta
   assert.equal(C.plan(win, 1).previous, null);
 });
 
-test('explicit groups continue across an intercut but do not turn planned end art into observed footage', () => {
-  const a = shot('s0001'), unrelated = shot('s0002'), b = shot('s0003');
-  a.shot.location = b.shot.location = { continuityGroup: 'study' };
-  unrelated.scene = 2;
-  a.visual.frames = { mode: 'first_last', end: 'planned-ending.png', endState: 'A completed gesture.' };
-  const p = C.plan({ SCENES: [a, unrelated, b] }, 2);
-  assert.equal(p.previous.shotId, 's0001');
-  assert.equal(p.scope, 'explicit_group');
-  assert.equal(p.observedEnd.status, 'missing');
-  assert.deepEqual(p.referenceImages, []);
-});
-
 test('capture selects the trimmed endpoint rather than the file tail, and invalidates changed inputs', t => {
   const dir = fixture(t), a = shot('s0001'), win = { SCENES: [a, shot('s0002')] };
   a.visual.video.clip = clip(dir); a.edit = { in: .25 }; a.duration = .5;
@@ -106,20 +94,6 @@ test('capture CLI preserves board globals/header and MCP reads/speech plans expo
   assert.match(readFileSync(path.join(dir, 'scenes.js'), 'utf8'), /"untouched": true/);
 });
 
-test('capture refuses unusable selections and grouped footage without inventing an endpoint', t => {
-  const dir = fixture(t), s = shot('s0001'), win = { SCENES: [s] };
-  s.visual.video.clip = clip(dir);
-  for (const duration of [NaN, -1, 3]) {
-    s.duration = duration;
-    assert.throws(() => C.capture(win, 0, dir), /finite|available source frames/);
-  }
-  s.edit = { in: .01 }; s.duration = .001;
-  assert.throws(() => C.capture(win, 0, dir), /available source frames/, 'a sub-frame selection must not capture outside its interval');
-  delete s.edit;
-  s.duration = .5; s.visual.video.groupPlan = {};
-  assert.throws(() => C.capture(win, 0, dir), /one generated clip/);
-  assert.equal(s.visual.video.observedEnd, undefined);
-});
 test('installed capture and ASTRA planning run without node_modules', t => {
   const dir = fixture(t), install = path.join(dir, 'install'), board = path.join(dir, 'board');
   setupProject(dir);

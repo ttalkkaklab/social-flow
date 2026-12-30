@@ -42,12 +42,17 @@ plan and the corresponding Blender compositions, then tests audience comprehensi
 visible evidence, opening state, each face against the scene's situation, prop hands/ownership,
 actor placement, identity, readable text and style. Seeing an expressive face is not evidence of the narrated event. Future
 motion cannot excuse an incorrect first frame. Cover every cut ID in the review JSON.
+After a picture whose shot has its own `shot.light`, open it and the next picture beside the one before: the light changes at its own moment and stays changed until the story returns it.
 
 The author repairs the earliest affected layer: story with the story tools, camera with
 `shot_icons`, image pixels with `shot_image` (a new versioned file), and character
 head-to-body or head-to-shoulder proportion mismatches with `character_proportion`
 (`review` → `plan_correction` / `shot_image {editExisting:true, fixProportion:true}` →
-re-review, or `resolve_manual` for uncertain poses). Preserve old media and
+re-review, or `resolve_manual` for uncertain poses). When a person has an approved outfit frame,
+open it beside the picture and compare neckline, straps or sleeves, layers, fit and visible
+silhouette through `outfitObservations`. A seated pose does not excuse a different neckline or an
+added garment. Hidden parts are `not_visible`, never a match. Repair drift with `shot_image
+{editExisting:true, fixOutfit:true}`. Preserve old media and
 failed reports, and reuse unaffected files. Never spend beyond existing authorization to
 chase a pass. Stop after the review.
 

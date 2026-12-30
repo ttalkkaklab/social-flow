@@ -1,5 +1,7 @@
 import { createRequire } from 'node:module';
 import { checkVoiceoverDirection, nonEnglishOutsideQuotes } from './prompt-language.js';
+import { withoutShotClocks } from './scene-prompt.js';
+import { actingSchema } from './speech-acting.js';
 const load = createRequire(import.meta.url);
 export function referenceDescription(ref) {
     return [ref.purpose, load('../../skills/storyboard/references/render-routing.js').referenceConstraints(ref)].filter(Boolean).join(' ');
@@ -176,14 +178,25 @@ const cameraMoves = [
 ];
 const moveFamily = (words) => cameraMoves.find(([, evidence]) => evidence.test(words))?.[0];
 const cameraNegated = /^(?:camera[: ]+)?(?:never|do(?:es)? not|doesn't|don't|must not)\b/i;
-const holdsCamera = (s) => !/\bzoom/i.test(s) && /^(?:static|locked(?:[- ]off)?|fixed) (?:camera|frame|shot)\b|^(?:lock off|hold (?:the |a )?(?:static |fixed |locked )frame)\b|\bcamera[: ]+(?:(?:is|stays?|remains?) |holds? (?:a |the )?)?(?:steady|still|static|fixed|locked|put)\b|\bcamera (?:does not|doesn't|never) moves?\b/i.test(s);
+// "no pan, tilt, or zoom" denies its whole list. An item that goes on to a direction starts a new instruction.
+const moveName = '(?:(?:camera|lens|further|extra|any) )?(?:pan(?:s|ning)?|tilt(?:s|ing)?|zoom(?:s|ing)?|doll(?:y|ies|ying)|push(?:es|ing)?(?:[- ]ins?)?|pull(?:s|ing)?(?:[- ](?:back|out)s?)?|' +
+    'track(?:s|ing)?|truck(?:s|ing)?|cran(?:es?|ing)|orbit(?:s|ing)?|arc(?:s|ing)?|roll(?:s|ing)?|drift(?:s|ing)?|shake|sway|reframing|mov(?:es?|ing|ements?)|motion)(?: (?:camera|shot|movements?|moves?|motion))?';
+const moveSides = '(?: (?:left|right|up|down|in|out)(?: (?:or|and|nor) (?:left|right|up|down|in|out))?)?';
+const deniedMoves = new RegExp('\\b(?:no|zero|without)\\s+' + moveName + '\\b' + moveSides +
+    '(?:(?:\\s*,\\s*(?:(?:and|or|nor)\\s+)?|\\s+(?:and|or|nor)\\s+|\\s*/\\s*)(?:(?:no|zero|without)\\s+)?' + moveName + '(?=\\s*(?:[,/]|$)|\\s+(?:and|or|nor|while|as|at|during|throughout|then)\\b))*', 'gi');
+// The rest of a held or denied instruction can still start a move.
+const nextMove = /^(?:(?:it|slowly|steadily|quickly|gently|smoothly|suddenly) )*(?:(?:whip[- ])?pan(?:s|ning)?|tilt(?:s|ing)?|zoom(?:s|ing)?|doll(?:y|ies|ying)|push(?:es|ing)?|pull(?:s|ing)?|track(?:s|ing)?|truck(?:s|ing)?|cran(?:es?|ing)|orbit(?:s|ing)?|arc(?:s|ing)?|follow(?:s|ing)?|glid(?:es?|ing)|mov(?:es?|ing)|ris(?:es?|ing)|descend(?:s|ing)?|retreat(?:s|ing)?|slid(?:es?|ing))\b/i;
+const laterMoves = (s, after) => s.split(after).slice(1).map(part => part.trim()).filter(part => nextMove.test(part) && moveFamily(part));
+const cameraMoving = (said) => said.flatMap(s => cameraNegated.test(s) ? laterMoves(s, /\bthen\b/i)
+    : holdsCamera(s) ? laterMoves(s, /\b(?:then|before)\b/i) : [s]);
+const holdsCamera = (s) => !/\bzoom/i.test(s.split(/\b(?:then|before)\b/i)[0]) && /^(?:static|locked(?:[- ]off)?|fixed) (?:camera|frame|shot)\b|^(?:lock off|hold (?:the |a )?(?:static |fixed |locked )frame)\b|\bcamera[: ]+(?:(?:is|stays?|remains?) |holds? (?:a |the )?)?(?:\w+ly )?(?:steady|still|static|fixed|locked|put)\b|\bcamera (?:does not|doesn't|never) moves?\b/i.test(s);
 // Only an instruction to the camera can establish its travel. Remove actor clauses and
 // dialogue before looking for the movement, preserving simultaneous dolly and lens directions.
 function cameraPredicates(prose) {
     const imperative = /^(?:(?:then|do not|never|slowly|steadily|quickly|gently) )*(?:static frame|locked[- ]off (?:frame|shot)|lock off|hold (?:the |a )?(?:static |fixed |locked )frame|pan|dolly|push in|push past|pull back|crane|tilt|zoom|truck|orbit|arc|circle|track|follow|whip[- ]pan|crash[- ]zoom|glide|move (?:closer|back|forward|alongside|laterally|sideways)|retreat|rise|descend|dive|fly|ride|slide)\b/i;
     const predicates = [];
     for (const sentence of prose.replace(/"[^"]*"|“[^”]*”|「[^」]*」/g, ' ').split(/[.!?;\n]+/)) {
-        const start = sentence.trim().replace(/^\[Shot \d+\]\s*/i, '')
+        const start = sentence.replace(deniedMoves, ' ').trim().replace(/^(?:,\s*)+/, '').replace(/^\[Shot \d+\]\s*/i, '')
             .replace(/^move the camera (?:straight )?back(?:wards?)?\b(?: along (?:its|the) track)?/i, 'Dolly out')
             .replace(/^move the camera (?:straight )?forwards?\b(?: along (?:its|the) track)?/i, 'Dolly in');
         if (/^follow (?:the |these )?(?:subsequent |ordered |visible |following )*(?:states|guides|references|instructions|pictures)\b|^follow the changes? in order\b/i.test(start))
@@ -191,9 +204,10 @@ function cameraPredicates(prose) {
         // A continuation cue for a line split across two shots can also begin with "Follow".
         if (/^follow (?:directly )?from the (?:previous|preceding) (?:clause|line|sentence)\b/i.test(start) && !/\bcamera\b/i.test(start))
             continue;
-        const subject = /\b(?:(?:static|locked(?:[- ]off)?|fixed|handheld|body-mounted) )?camera\b|\bshot (?=tracking|panning|tilting|following|moving|zooming)/i.exec(start);
-        const camera = subject && !/\b(?:at|towards?|past|near|behind|to|from|of|for|with) (?:the |a )?$/i.test(start.slice(0, subject.index))
-            ? start.slice(subject.index) : '';
+        // Someone who faces the camera acts. The camera itself can still move later in the sentence.
+        const subject = [...start.matchAll(/\b(?:(?:static|locked(?:[- ]off)?|fixed|handheld|body-mounted|(?<=^(?:(?:use|with) )?(?:an? |the )?)(?:tracking|panning|orbiting)) )?camera\b|\bshot (?=tracking|panning|tilting|following|moving|zooming)/gi)]
+            .find(found => !/\b(?:at|towards?|past|near|behind|to|from|of|for|with|into|fac(?:es?|ing)) (?:the |a )?$/i.test(start.slice(0, found.index)));
+        const camera = subject ? start.slice(subject.index) : '';
         // A clause that names its subjects' movement toward each other ("circle each other") is theirs, never the camera's.
         // A gaze can have a second verb after a comma without changing the camera.
         const bodyMotion = /^(?:(?:her|his|their|the|[\w’'-]+['’]s) )?(?:eyes|gaze|head|shoulders|hands|fingers)\b/i.test(start);
@@ -203,15 +217,45 @@ function cameraPredicates(prose) {
         if (predicate && /^camera (?:watches|observes|shows|frames|sees|records|captures)\b/i.test(predicate))
             continue;
         if (predicate)
-            predicates.push(predicate.split(/\s+(?:while|as|so that|and)\s+(?=(?:he|she|they|it|his|her|their|the (?!lens\b|camera\b)|a |an )\b)/i)[0]);
+            predicates.push(predicate.split(/\s+(?:while|as|so that|and)\s+(?=(?:he|she|they|it|his|her|their|the (?!lens\b|camera\b)|a |an )\b)/i)[0]
+                .split(/\s+(?:while|as|so that)\s+(?=\p{Lu})|\s+and\s+(?=\p{Lu}[\p{L}’'-]*\s+(?:tracks|follows|circles|rises|slides|moves|glides|tilts|retreats|approaches|pushes|pulls)\b)/u)[0]);
     }
     return predicates;
 }
-export function sceneVoiceDirection(acting, spoken, legacy = false, requireEnglish = false, localized = false) {
-    const cues = legacy ? [acting?.vocal || acting?.direction] : [acting?.direction, acting?.vocal];
+// Check the board line itself. Tags, a character's timbre and a visible reaction
+// can all survive compilation even when the director never chose a delivery.
+export const actingRequired = 'shot_acting_required';
+export function actingDirectionIssue(line) {
+    if (!line.tts?.trim())
+        return;
+    const parsed = actingSchema.shape.direction.unwrap().safeParse(object(line.acting).direction);
+    if (!parsed.success || !/[a-z]/i.test(withoutShotClocks(parsed.data)) || nonEnglishOutsideQuotes(parsed.data) ||
+        /["“”„«»「」『』{}]/u.test(parsed.data) || /^(?:tbd|todo|none|null|n\/?a|placeholder|unknown)[.!]?$/i.test(parsed.data) ||
+        parsed.data === line.tts.trim())
+        return actingRequired + ': set acting.direction with shot_dialogue. Describe how to say this line in plain English. Keep the words in tts.';
+}
+export function actingFindings(cards) {
+    return cards.flatMap(card => (card.narration ?? []).flatMap((line, index) => {
+        const issue = actingDirectionIssue(line);
+        if (!issue)
+            return [];
+        const where = [card.id, line.id ?? 'turn ' + (index + 1), line.speaker].filter(Boolean).join(' / ');
+        return [{ level: 'bad', code: actingRequired, where, what: issue }];
+    }));
+}
+export function requireActingDirections(cards) {
+    const issues = actingFindings(cards);
+    if (issues.length)
+        throw new Error(issues[0].what + ' ' + issues.map(f => f.where).join(', '));
+}
+export function sceneVoiceDirection(acting, spoken, requireEnglish = false, localized = false) {
+    // A short line such as "I" can also start an instruction like "Inhale".
+    // Keep the validated direction verbatim. Redact script echoes in extra notes.
+    const extras = [acting?.vocal, ...(acting?.tags || [])]
+        .map(cue => spoken && typeof cue === 'string' ? cue.split(spoken).join('the authored line') : cue);
     const seen = new Set();
-    return [...cues, ...(acting?.tags || [])].filter((v) => !!v)
-        .map(cue => (spoken ? cue.split(spoken).join('the authored line') : cue).trim())
+    return [acting?.direction, ...extras].filter((v) => typeof v === 'string' && !!v)
+        .map(cue => cue.trim())
         .filter(cue => {
         const key = cue.toLowerCase().replace(/[.!?\s]+$/, '');
         if (!key || seen.has(key))
@@ -228,8 +272,8 @@ export function sceneVoiceDirection(acting, spoken, legacy = false, requireEngli
 // A speaker can return later in the same take. Put their gesture and pauses
 // beside this occurrence of the line, including on a localized board.
 export function sceneTurnDirection(acting, spoken, localized = false) {
-    const voice = sceneVoiceDirection(acting, spoken, false, true, localized);
-    const visual = sceneVoiceDirection({ direction: acting?.visual }, spoken, false, true, localized);
+    const voice = sceneVoiceDirection(acting, spoken, true, localized);
+    const visual = sceneVoiceDirection({ vocal: acting?.visual }, spoken, true, localized);
     return [acting?.leadInSeconds && 'Pause before speaking.', visual && visual !== voice && visual, voice,
         acting?.tailOutSeconds && 'Let the reaction play after the line.'].filter(Boolean).join(' ');
 }
@@ -341,7 +385,8 @@ export function bindDraftCamera(prompt, shots) {
         if (conflict)
             throw new Error('scene_camera_conflict: ' + shot.shotId + ' contradicts the planned ' + conflict + '.');
         if (cameraDrift(body, movement) === 'contradicted' || cameraDrift(preamble, movement) === 'contradicted')
-            throw new Error('scene_camera_conflict: shot ' + (index + 1) + ' (' + shot.shotId + ') calls for ' + movement + '.');
+            throw new Error('scene_camera_conflict: shot ' + (index + 1) + ' (' + shot.shotId + ') calls for ' + movement + '. Conflicting words: "' +
+                (driftClause(body, movement) ?? driftClause(preamble, movement)) + '".');
         const direction = [cameraMoveWords({ ...shot, movement }), cameraLanding(shot) && sentence('Final composition: ' + cameraLanding(shot))]
             .filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
         return '[Storyboard camera] ' + direction + ' [/Storyboard camera]' + (body ? '\n' + body : '');
@@ -349,6 +394,12 @@ export function bindDraftCamera(prompt, shots) {
     if (!headings.length)
         return bodies[0];
     return preamble + headings.map((heading, index) => heading[0].trimEnd() + '\n' + bodies[index].trimEnd()).join('\n');
+}
+/** The first camera instruction that breaks the planned move, or the sentence it sits in. */
+export function driftClause(prompt, movement) {
+    const prose = prompt.replace(/"[^"]*"|“[^”]*”|「[^」]*」/g, ' '), said = cameraPredicates(prose);
+    return [...cameraMoving(said), ...said, ...prose.split(/[.!?;\n]+/)].map(s => s.trim())
+        .find(s => s && cameraDrift(/\bcamera\b/i.test(s) ? s : 'The camera ' + s, movement) === 'contradicted');
 }
 /** Report clear omissions, holds and reversals in uncompiled prompt text. */
 export function cameraDrift(prompt, movement) {
@@ -358,7 +409,7 @@ export function cameraDrift(prompt, movement) {
     const clauses = prose.split(/[.!?;\n]+/);
     const said = cameraPredicates(prose);
     const dollyZoom = /^dolly[- ]zoom (in|out)$/i.exec(movement.trim());
-    const moving = said.filter(s => !holdsCamera(s) && !cameraNegated.test(s));
+    const moving = cameraMoving(said);
     const families = moving.map(moveFamily).filter((family) => !!family);
     if (heldMove.test(movement.trim()))
         return families.length || moving.some(s => /\bcamera (?:moves?|travels?|drifts?)\b/i.test(s)) ? 'contradicted' : null;
@@ -524,7 +575,20 @@ export function checkBearing(value, prose) {
         if (typeof view.azimuth === 'number' && Number(match[1]) !== view.azimuth)
             return 'shot_azimuth_conflict';
 }
-export function shotVisualDirection(shot, concise = false) {
+// Resolve the same cued receiving instant for review, video and playback.
+// The camera may keep moving after the focus has settled.
+export function rackTiming(card) {
+    const rack = card.shot?.techniques?.find(t => t.id === 'camera.rack-focus');
+    const states = card.moments ?? [];
+    const mentions = (state, phrase) => !!phrase?.trim() && state?.toLowerCase().includes(phrase.trim().toLowerCase());
+    const cue = states.findIndex(m => mentions(m.visible, rack?.on));
+    const index = states.findIndex((m, i) => i > cue && i > 0 && m.readWindow && m.readWindow.start > 0 && mentions(m.visible, rack?.to));
+    const landing = states[index];
+    const guide = landing && card.visual?.guideFrames?.find(g => g.momentIds?.includes(landing.id) &&
+        !g.triggers?.includes('opening') && g.cameraAnchor !== 'start');
+    return { cue, index, landing, guide };
+}
+export function shotVisualDirection(shot, concise = false, previousDepth = false) {
     const plan = object(shot.shot), camera = object(object(shot.visual).camera);
     const words = load('../../skills/storyboard/references/assemble-bg-prompt.js');
     const views = load('../../skills/storyboard/references/shot-view.js');
@@ -552,13 +616,32 @@ export function shotVisualDirection(shot, concise = false) {
     }));
     const movement = text(camera.movement), settle = cameraLanding(camera), moveWords = cameraMoveWords(camera);
     const rack = picked.find(t => t.entry?.fields.focus);
+    if (!previousDepth) {
+        const errors = contract.shotDepthErrors(shot);
+        if (errors.length)
+            throw new Error('shot_depth_invalid: ' + shot.id + ' ' + errors.join('. '));
+    }
+    const guides = shot.visual?.guideFrames ?? [];
+    const opening = guides.find(g => g.cameraAnchor === 'start' || g.triggers?.includes('opening'))?.imageDirection?.focus;
+    const receiving = rack && !previousDepth ? rackTiming(shot) : undefined;
+    const landing = (receiving?.guide ?? guides.find(g => g.cameraAnchor === 'end'))?.imageDirection?.focus;
+    const arrival = !previousDepth && rack && landing ? ' After the pull, keep ' +
+        (Array.isArray(landing) ? landing.join(' and ') + ' sharp together' : landing + ' sharp') + '.' : '';
     const focusWords = !rack ? '' : sentence((rack.from && rack.to ? `Rack focus from ${rack.from} to ${rack.to}` : rack.entry.label.en) +
-        (rack.on ? ', cued by ' + rack.on : ''));
+        (rack.on ? ', cued by ' + rack.on : '')) + arrival;
     const size = words.frameSizeWords(frame.size, framingCamera, noPerson, frame.cutRole) || (!viewWords && frame.crop) || '', angle = words.ANGLE_WORDS[frame.angle];
     const sizeWords = sentence(size || ''), angleWords = sentence(angle || '');
     const framing = sentence([concise ? size?.split(',')[0] : size, angle, ...directions().framingTerms(shot)].filter(Boolean).join(', '));
-    const depth = plan.depth ? contract.depthText(plan.depth) : '';
-    const depthWords = sentence(depth && rack ? 'Opening focus. ' + depth : depth);
+    // A still may pick out a detail within a wider band of sustained action.
+    const firstTarget = opening ?? rack?.from;
+    const initial = !previousDepth && firstTarget && (rack || !plan.depth)
+        ? contract.guideDepth(object(plan.depth).mode, firstTarget, rack) : plan.depth;
+    const depth = contract.depthText(initial, previousDepth);
+    const planned = object(plan.depth);
+    const openingNote = !previousDepth && !rack && depth && plan.depth && opening &&
+        JSON.stringify(opening) !== JSON.stringify(planned.planes ?? planned.focus)
+        ? ' ' + sentence('Opening focus detail: ' + (Array.isArray(opening) ? opening.join(' and ') : opening)) : '';
+    const depthWords = sentence(depth && rack ? 'Opening focus. ' + depth : depth) + openingNote;
     // Viewpoint and framing techniques were previously displayed as icons but omitted from shot_prompt.
     const other = picked.filter(t => t.entry && ['camera', 'framing'].includes(t.entry.category) &&
         !t.entry.fields.movement && !t.entry.fields.focus && !t.entry.fields.size && !t.entry.fields.angle && !(viewWords && t.entry.fields.viewpoint));
@@ -671,16 +754,20 @@ export function sceneShotNotes(card, concise = false, productionOnly = false, un
     return { action: actions.join(' ') || notes.fallback.map(english).find(Boolean) || '', sound: english(notes.sound), blocking,
         end, beats: [...notes.beats, ...notes.motion].map(english).filter(Boolean) };
 }
-export function shotVisualParts(shot, rows, common, end, framing, concise = false, localized = false) {
-    const dir = shotVisualDirection(shot, concise), visual = object(shot.visual), camera = object(visual.camera);
+export function shotVisualParts(shot, rows, common, end, framing, concise = false, localized = false, previousDepth = false) {
+    const dir = shotVisualDirection(shot, concise, previousDepth), visual = object(shot.visual), camera = object(visual.camera);
+    if (!localized && [dir.depthWords, dir.focusWords].some(words => words && nonEnglishOutsideQuotes(words)))
+        throw new Error('video_prompt_language: ' + shot.id + ' write optical targets in English for this video route.');
     const expression = expressionWords(shot);
     // Keep an authored opening once if the timeline and structured view describe the identical crop.
     const crop = text(object(camera.view).crop).replace(/[.\s]+$/, '');
     const repeatsCrop = (value) => !!crop && text(value).replace(/[.\s]+$/, '') === crop;
     // Lighting and attention are design notes; the screen axis and continuity keep the space.
-    const rowKind = (key) => key === 'camera' ? 'camera' : ['lighting', 'shotLight', 'attention'].includes(key) ? 'design' : 'space';
+    const rowKind = (key) => key === 'camera' ? 'camera' : ['shotLight', 'attention'].includes(key) ? 'design' : 'space';
     const parts = [{ kind: 'framing', text: repeatsCrop(framing) ? '' : framing }, { kind: 'framing', text: dir.framing },
-        ...dir.openingView.map(text => ({ kind: 'view', text })), { kind: 'focus', text: dir.focusWords }, { kind: 'depth', text: dir.depthWords },
+        ...dir.openingView.map(text => ({ kind: 'view', text })),
+        ...(previousDepth ? [{ kind: 'focus', text: dir.focusWords }, { kind: 'depth', text: dir.depthWords }] :
+            [{ kind: 'depth', text: dir.depthWords }, { kind: 'focus', text: dir.focusWords }]),
         ...dir.accentWords.map(text => ({ kind: 'accent', text })),
         ...Object.entries(rows).filter(([key, row]) => key !== 'soundPerspective' && !common[key] &&
             !(key === 'continuityChange' && heldMove.test(text(camera.movement)) && repeatsCrop(row.value))).map(([key, row]) => ({ kind: rowKind(key), text: attributeWords(key, row, camera) })),
@@ -714,7 +801,7 @@ export function compileVideoPrompt(shot, source, names = {}, options = {}) {
     const plain = (value) => text(value).replace(/[.\s]+$/, '').toLowerCase();
     const actionInBeat = performance.performance.some(event => event.kind === 'action' && plain(event.videoDirection || event.text) === plain(source.action));
     // Each sentence carries the step at which a prompt over the adapter's limit lets it go: 1 the design notes and
-    // visible states, 2 the beats' acting fields (brief beats), 3 the expressions. 0 never goes — the camera move
+    // visible states, 2 optional acting fields (brief beats), 3 the expressions. 0 never goes — the camera move
     // and its closing frame stay, since a prompt rewritten by hand to fit lost exactly those (mochi_bo, 2026-11-20).
     const attributes = options.sceneAttributes ?? resolvedDirection({}, [shot]).shots[0];
     const shared = Object.entries(attributes).filter(([key]) => !['camera', 'soundPerspective', 'continuityChange'].includes(key)).map(([key, row]) => attributeWords(key, row));
@@ -739,7 +826,7 @@ export function compileVideoPrompt(shot, source, names = {}, options = {}) {
         sentence(`Audio: ${source.sound ? source.sound + (/\b(music|soundtrack|score|bgm|melody|orchestral|song)\b/i.test(source.sound) ? '' : ', no music') : 'no music'}`),
         acting.VIDEO_TEXT_POLICY,
     ].filter(Boolean);
-    const limit = options.maxCharacters, dropped = ['design notes and visible states', 'acting fields of the beats', 'expressions'];
+    const limit = options.maxCharacters, dropped = ['design notes and visible states', 'optional acting fields of the beats', 'expressions'];
     let step = 0, prompt = parts(0).join(' ');
     while (limit && prompt.length > limit && step < dropped.length)
         prompt = parts(++step).join(' ');

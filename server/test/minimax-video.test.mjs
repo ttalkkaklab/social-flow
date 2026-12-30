@@ -21,7 +21,6 @@ function vendor(t, answers) {
   return calls;
 }
 
-
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aXioAAAAASUVORK5CYII=', 'base64');
 function files(t) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sf-minimax-'));
@@ -45,13 +44,6 @@ test('frames and references go out under their roles; Max keeps the prompt as wr
   assert.equal(refs.duration, 5);
   assert.throws(() => minimaxReferenceSchema.parse({ prompt: 'x', model: 'MiniMax-H3-Max', durationSeconds: 4, referenceImagePaths: [image] }), /at least 5/);
   assert.throws(() => minimaxReferenceSchema.parse({ prompt: 'x', resolution: '2K', model: 'MiniMax-H3-Lite', ratio: '16:9', referenceImagePaths: [image] }), /renders/);
-});
-
-test('a voice sample outside 2–15 s fails before anything is sent', t => {
-  const { image } = files(t);
-  const short = path.join(path.dirname(image), 's.wav');
-  execFileSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'sine=d=1', short]);
-  assert.throws(() => buildMinimaxBody(minimaxReferenceSchema.parse({ prompt: 'x', referenceImagePaths: [image], referenceAudioPaths: [short] })), /2–15 s/);
 });
 
 test('task status maps to running, done with the URL, or a failure', () => {

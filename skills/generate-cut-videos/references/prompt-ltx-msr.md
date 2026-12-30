@@ -16,7 +16,7 @@ Where the other facts live:
 - Which panels fill the subject slots and where the start image goes:
   [scene frames and adapter inputs](../../_shared/video-routing.md#scene-frames-and-adapter-inputs).
 - Sources for every upstream figure below, with the passages quoted:
-  [reference limits study](../../../docs/research/2026-11-25-reference-limits/index.html#msr).
+  [reference limits study](https://github.com/ttalkkaklab/social-flow/blob/7b274f7a8ab181293ea4ac8e270985a04a6fed5b/docs/research/2026-11-25-reference-limits/index.html).
 
 ## Limits the planner already enforces
 
@@ -33,7 +33,7 @@ limits here, so `promptGuidance.advice` stays empty.
 
 - A Lightricks maintainer, answering a repository issue on 4 November 2026, calls two
   subjects the practical number and suggests keeping two speaking subjects per shot and
-  covering a third with cuts or reverse shots. This describes upstream model capacity. Social Flow starts a new shot at every change of speaker.
+  covering a third with cuts or reverse shots. This describes upstream model capacity.
 - The MSR paper names two failures: subjects with similar looks or clothes can blend, and a
   character's appearance can drift when they turn away or return to the frame.
 - Almost every training example carried two to five reference pictures: 20.35 percent had

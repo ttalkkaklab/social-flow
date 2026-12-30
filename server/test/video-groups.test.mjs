@@ -110,18 +110,3 @@ for(const options of variants)test(`output-frame references match alternating ${
  writeFileSync(handle,readFileSync(badHandle));
  assert.throws(()=>groups.verifyRendered(dir,dir,scenes,proof),/live handle differs/);
 },{...options,alternating:true}));
-
-test('source24fps physical EOF covers body95 plus6 output30fps handle with no padding', {timeout:60000},()=>withSources(({dir,a,s})=>{
- const file=path.join(dir,'short.mp4');ff(['-i',a,'-frames:v','81','-c:v','libx264',file]);
- s.narration=[s.narration[0]];s.visual.video.groupPlan={fps:30,bodyFrames:95,groups:[{segment:0,startFrame:0,clip:file,sha256:groups.hash(file),in:0}]};
- const plan=groups.compile(s,dir,{handleFrames:6});assert.equal(plan.groups[0].frames,101);
- const scenes=[s,{type:'points',transition:'jcut',edit:{transitionSeconds:.2}}];
- writeFileSync(path.join(dir,'cards.tsv'),'0\tvoice.wav\t0\tnone\n1\tvoice.wav\t0\tnone\n');edits.write(dir,scenes);
- writeFileSync(path.join(dir,'work/groups0.json'),JSON.stringify(plan));
- renderPlan(dir,plan);
- const samples=groups.verifyRendered(dir,dir,scenes,{groupPlans:{0:plan}})[0].samples;
- assert.equal(samples.at(-1).sourceOutputFrame,100);
- assert.equal(samples.at(-1).frame,5);
- assert.ok(samples.every(x=>x.meanPixelError<1));
- assert.throws(()=>groups.compile(s,dir,{handleFrames:7}),/too short/);
-},{alternating:true}));

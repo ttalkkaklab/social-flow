@@ -26,11 +26,11 @@ repair. Keep the same rubric between revisions: 95 means no required correction;
 defects and cannot be converted into a passing score. A composition score is not a
 whole-video score. Avoid exaggerated acting demands for deliberately restrained scenes.
 
-For a completed synopsis or text board, run the [opening review](../storyboard/references/opening-review.md)
+For a completed synopsis, and for a board whose Blender staging sheets and real looks are settled, run the [opening review](../storyboard/references/opening-review.md)
 with three fresh host readers per candidate. Give each only the prepared audience packet.
-For a requested stage review (review-context, review-camera, review-cut-images, review-cut-videos)
+For a requested stage review (review-context, review-camera, review-cut-images, review-cut-videos, or an explicitly requested independent Blender preview-film review)
 and explicitly requested improvement loops, use an independent host reviewer when the host
-supports subagents; inherit the active model, not a pinned external model. When independent
+supports subagents; inherit the active model, not a pinned external model. A user-requested separate local Codex session qualifies for an independent Blender preview-film review only when it runs locally on the current host with the active model and inspects local review artifacts (`host_review` with `mode:"video"` on the subtitled film's SHA256, plus the contact sheets, `animatic.json` and shot `staging.json` reports); keep media local and never upload the review movie or call an external evaluation API. Unless the user explicitly asked for a multi-round convergence loop, run one pass and return categorized findings to the user. When independent
 review is unavailable, record the limitation. An opening assessment that lacks the three
 independent reads is incomplete.
 For other optional reviews, review in the current session and disclose that it is not independent.

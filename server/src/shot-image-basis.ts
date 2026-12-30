@@ -1,8 +1,8 @@
 import { createHash } from 'node:crypto';
 import {imageMarkBasis, isOpening, openingMark} from './shot-image-direction.js';
-import {routingHash} from './routing-files.js';
+import {canonicalPath,routingHash,withinDirectory} from './routing-files.js';
 import { shotComposition } from './shot-composition.js';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { createRequire } from 'node:module';
 import type { Board, Scene, Shot } from './storyboard.js';
@@ -60,22 +60,22 @@ export function pictureOpening(shot:Shot, scene?:Scene) {
 type GuideFrame = NonNullable<NonNullable<Shot['visual']>['guideFrames']>[number];
 
 /** A camera mark need not stand for an acting moment. It still belongs to one setup. */
-export function guideImageBasis(card:Shot,guide:GuideFrame,board?:Board) {
+export function guideImageBasis(card:Shot,guide:GuideFrame,board?:Board,previousDepth=false) {
   const id = guide.momentIds?.[0];
-  if (id) return momentImageBasis(card,id,board);
-  return pictureBasis(card,guide,{id:guide.id,visible:guide.picture},board);
+  if (id) return momentImageBasis(card,id,board,previousDepth);
+  return pictureBasis(card,guide,{id:guide.id,visible:guide.picture},board,previousDepth);
 }
 
 /** A reference is valid for this camera and this instant, independent of the guide's array index. */
-export function momentImageBasis(card:Shot, momentId:string, board?:Board) {
+export function momentImageBasis(card:Shot, momentId:string, board?:Board,previousDepth=false) {
   const moment = card.moments?.find(m => m.id === momentId);
   if (!moment) throw new Error('moment_missing: no moment ' + momentId + ' on ' + card.id);
   const guide = card.visual?.guideFrames?.find(row => row.momentIds?.includes(momentId));
   const {id,beatKey,visible,atFrame,referenceUse} = moment;
-  return pictureBasis(card,guide,{id,beatKey,visible,atFrame,referenceUse},board);
+  return pictureBasis(card,guide,{id,beatKey,visible,atFrame,referenceUse},board,previousDepth);
 }
 
-function pictureBasis(card:Shot,guide:GuideFrame|undefined,state:Record<string,unknown>,board?:Board) {
+function pictureBasis(card:Shot,guide:GuideFrame|undefined,state:Record<string,unknown>,board?:Board,previousDepth=false) {
   const {shot,visual} = card;
   if (guide && card.moments?.length) {
     const scene = board?.STRUCTURE?.scenes.find(row => row.no === card.scene);
@@ -87,11 +87,14 @@ function pictureBasis(card:Shot,guide:GuideFrame|undefined,state:Record<string,u
     // The opening and landing already bind to the two endpoints.
     if (sample != null && sample > 0 && sample < 1) state.sample = sample;
   }
+  const rack=shot?.techniques?.find(t=>t.id==='camera.rack-focus');
   return createHash('sha256').update(JSON.stringify({...state,
+    ...(!previousDepth && guide?.cameraAnchor==='end' && !guide.imageDirection && rack?.to ? {landingFocus:rack.to} : {}),
     ...(guide?.imageDirection ? {mark:imageMarkBasis(card,guide),extras:visual?.extras,
+    ...(!previousDepth && !rack && !isOpening(guide) && guide.imageDirection.focus && shot?.depth?.mode==='moderate' ? {depthMode:'moderate'} : {}),
     ...(isOpening(guide) ? {expression:visual?.expression,depth:shot?.depth,optics:visual?.camera,techniques:shot?.techniques} :
       guide?.cameraAnchor==='end' ? {landing:shot?.landing,techniques:shot?.techniques} : {})} : {}),
-    camera:shot?.cameraWork, location:shot?.location, angle:shot?.angle, size:shot?.size, azimuth:shot?.coverage?.azimuth, viewDescription:shot?.coverage?.viewDescription,
+    ...(shot?.light ? {light:shot.light} : {}), camera:shot?.cameraWork, location:shot?.location, angle:shot?.angle, size:shot?.size, azimuth:shot?.coverage?.azimuth, viewDescription:shot?.coverage?.viewDescription,
     cast:load('../../skills/storyboard/references/structure-contract.js').castOf(card),
     bystanders:bystandersOf(card), background:visual?.locationId, props:visual?.props,
     anchor:guide?.cameraAnchor, subjects:guide?.visibleSubjects, hands:guide?.visibleHands,
@@ -108,25 +111,106 @@ export function stagedPreview(card:Shot) {
   return card.visual?.stagingPreview as Preview | undefined;
 }
 
+// The renderer keeps one directory per shot and revision. Its measurement survives
+// a script that removes both the board's contact sheet and the shot's preview.
+export function needsScenePreviz(win:Board, card:Shot, dir:string, includeUnbound=true):boolean {
+  const location = card.shot?.location as {manifest?:string;id?:string} | undefined;
+  if (location?.manifest || card.visual?.requiresStaging || (card.visual?.locationFrame as {manifest?:string})?.manifest) return true;
+  if (!load('../../skills/storyboard/references/sheet-previz.js').needsStaging(card)) return false;
+  const sites=load('../../skills/storyboard/references/location-assets.js');
+  if ((includeUnbound && sites.physical(win,card)) || sites.hasStudyCandidate(win,card,dir)) return true;
+  const doc=win.SB_DOC as {locations?:{id:string;manifest?:string}[]} | undefined;
+  const id=location?.id ?? card.visual?.locationId ?? card.locationId ?? win.STRUCTURE?.scenes.find(s=>s.no===card.scene)?.locationId;
+  if (id && doc?.locations?.some(row=>row.id===id && row.manifest)) return true;
+  const folder=resolve(dir,'locations');
+  return !!card.id && existsSync(folder) && readdirSync(folder).some(name=>
+    name.startsWith(card.id+'-stage-') && existsSync(resolve(folder,name,'staging.json')));
+}
+
+export function requiresStagedPicture(win:Board,card:Shot,dir:string,includeUnbound=true):boolean {
+  return !!((card.shot?.location as {staging?:unknown})?.staging || stagedPreview(card) ||
+    card.visual?.stagedPictures || needsScenePreviz(win,card,dir,includeUnbound));
+}
+
 export function stagedPictureKey(card:Shot, frame:string, guideFrame?:number) {
   if (!guideFrame) return frame;
   const mark=card.visual?.guideFrames?.[guideFrame-1];
+  if (!mark) throw Error('shot_image_guide_missing: select an authored mark on '+card.id);
   return isOpening(mark) ? 'start' : mark?.cameraAnchor==='end' ? 'end' : 'guide-'+guideFrame;
 }
 
-export function stagedGuide(preview:Preview, key:string) {
-  return key==='start' ? preview.start : key==='end' ? preview.end : preview.waypoints?.[Number(key.slice(6))] ?? preview.start;
+/** A path can move from an opening to a landing without changing its filename. */
+export function pictureSlots(win:Board, card:Shot, includeScene=true) {
+  const slots:{key:string;file:string;sceneFrame:boolean}[]=[];
+  const add=(key:string,file:unknown,sceneFrame=false)=>{
+    if(typeof file==='string' && file) slots.push({key,file,sceneFrame});
+  };
+  const frames=card.visual?.frames as {start?:string;end?:string}|undefined;
+  add('start',card.referenceImage);
+  add('start',card.visual?.bg);
+  add('start',frames?.start);
+  add('end',frames?.end);
+  card.visual?.guideFrames?.forEach((g,i)=>add(stagedPictureKey(card,'start',i+1),g.path));
+  const scene=win.STRUCTURE?.scenes.find(s=>s.no===card.scene);
+  if (includeScene && scene) {
+    const members=win.SCENES?.filter(s=>s.scene===card.scene && !['broll','outro'].includes(s.type)) ?? [];
+    const index=members.indexOf(card);
+    if(index>=0) {
+      const part=scene.parts?.find(p=>p.from===card.id);
+      if(!index) add('start',scene.frames?.start,true);
+      add('start',part?.frames?.start,true);
+      if(index===members.length-1 || scene.parts?.some(p=>p.from===members[index+1]?.id)) {
+        const last=members.slice(0,index+1).reverse().find(s=>scene.parts?.some(p=>p.from===s.id));
+        add('end',last ? scene.parts?.find(p=>p.from===last.id)?.frames?.end : scene.frames?.end,true);
+      }
+    }
+  }
+  return slots;
 }
+
+export function stagedGuide(preview:Preview, key:string) {
+  return key==='start' ? preview.start : key==='end' ? preview.end : preview.waypoints?.[Number(key.slice(6))];
+}
+
+/** Why a finished picture no longer answers for its slot, or nothing when it does. */
+export function stagedPictureGap(win:Board,card:Shot,key:string,imageSha256:string,
+                                 guideDigest:(path:string)=>string,previousDepth=false):string|undefined {
+  const pins=card.visual?.stagedPictures as Record<string,{shotId:string;guide:string;fingerprint:string;image:string;basis:string}>|undefined;
+  const preview=stagedPreview(card), pin=pins?.[key], guide=preview && stagedGuide(preview,key);
+  if (!preview || !guide) return 'the slot has no current Blender guide';
+  if (!pin || pin.shotId!==card.id) return 'shot_image never adopted it into this slot';
+  if (pin.fingerprint!==preview.fingerprint) return 'the staging changed after adoption';
+  if (pin.guide!==guide.sha256) return 'its Blender guide changed after adoption';
+  if (pin.image!==imageSha256) return 'the file is not the picture that was adopted';
+  if (guideDigest(guide.path)!==pin.guide) return 'its Blender guide file changed after adoption';
+  if (pin.basis!==stagedPictureBasis(card,win,key,previousDepth)) return 'the direction, cast or place it was drawn for changed';
+  if ([preview.start,preview.middle,preview.end,...Object.values(preview.waypoints??{})].some(g=>g?.sha256===imageSha256))
+    return 'it is a Blender guide, not a finished picture';
+}
+export const matchesStagedPicture = (...args:Parameters<typeof stagedPictureGap>) => !stagedPictureGap(...args);
+
+/** Check the bytes now on disk for one picture slot. The board names the file, so read only a regular file inside its folder. */
+export function savedPictureGap(win:Board,card:Shot,key:string,file:string,dir:string):string|undefined {
+  const digest=(name:string)=>{
+    const path=resolve(dir,name);
+    if (!existsSync(path) || !withinDirectory(canonicalPath(dir),canonicalPath(path)) || !statSync(path).isFile()) return '';
+    return createHash('sha256').update(readFileSync(path)).digest('hex');
+  };
+  const image=digest(file);
+  return image ? stagedPictureGap(win,card,key,image,digest) : 'the file is missing or outside the storyboard folder';
+}
+export const pinnedPicture = (win:Board,card:Shot,key:string,dir:string) =>
+  pictureSlots(win,card).some(slot=>slot.key===key && !savedPictureGap(win,card,key,slot.file,dir));
 
 // Keep guide bytes separate from generated pixels. The reviewer attests to
 // visual quality later, against the digest of the actual video input.
-export function stagedPictureBasis(card:Shot, win:Board, key:string) {
+export function stagedPictureBasis(card:Shot, win:Board, key:string,previousDepth=false) {
   const row = key==='end' ? card.visual?.guideFrames?.find(g=>g.cameraAnchor==='end') :
     key.startsWith('guide-') ? card.visual?.guideFrames?.[Number(key.slice(6))-1] : undefined;
   const scene=win.STRUCTURE?.scenes.find(s=>s.no===card.scene);
   // A scene-level move (including micro.scale) can change the opening lens
   // even when every authored shot key and the saved guide remain unchanged.
-  const basis=row ? guideImageBasis(card,row,win) : startImageBasis(card,win.FORMAT,sceneImageDirection(win,card));
+  const basis=row ? guideImageBasis(card,row,win,previousDepth) : startImageBasis(card,win.FORMAT,sceneImageDirection(win,card));
   return routingHash({basis,format:win.FORMAT,scene:card.scene,beat:card.pictureBeat,
     direction:scene?.directionDefaults,location:scene?.locationId,
     framing:card.timeline?.framing,characters:card.visual?.characterInputs,
@@ -148,7 +232,7 @@ export function startImageBasis(shot: Shot, format: unknown, imageContextWords: 
   const owned=!!start?.imageDirection && !!shot.moments?.length;
   return createHash('sha256').update(JSON.stringify({ format,
     ...(start?.imageDirection ? {mark:imageMarkBasis(shot),cameraWork:plan.cameraWork,feel:plan.feel,info:plan.info} : {}), ...(imageContextWords ? {sceneStaging:imageContextWords} : {}), size: plan.size, arrangement: plan.arrangement, cutRole: plan.cutRole, angle: plan.angle, azimuth:plan.coverage?.azimuth, viewDescription:plan.coverage?.viewDescription,
-    space: plan.space, composition: plan.composition, eyeline: plan.eyeline, depth: plan.depth,
+    ...(plan.light ? {light:plan.light} : {}), space: plan.space, composition: plan.composition, eyeline: plan.eyeline, depth: plan.depth,
     techniques: plan.techniques, render: plan.render, camera: visual.camera,
     cast: load('../../skills/storyboard/references/structure-contract.js').castOf(shot), location: visual.locationId, locationBinding: plan.location, props: visual.props,
     // Joined only when set, so a basis recorded before they existed still matches.

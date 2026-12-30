@@ -17,16 +17,17 @@
   function validate(m){
     const e=[];
     if(!m||typeof m!=='object') return ['location must be an object'];
-    if(m.schemaVersion!==1||!id(m.id)||!Number.isInteger(m.revision)||m.revision<1) e.push('schemaVersion=1, safe id and positive revision required');
+    if(![1,2].includes(m.schemaVersion)||!id(m.id)||!Number.isInteger(m.revision)||m.revision<1) e.push('schemaVersion=1 or 2, safe id and positive revision required');
     if(typeof m.name!=='string'||!m.name.trim()||typeof m.description!=='string'||!m.description.trim()) e.push('name and description required');
     if(m.units!=='metres'||m.up!=='Z') e.push('location uses metres and Z up');
     if(!m.provenance||!['authored','measured','reconstructed'].includes(m.provenance.kind)||!m.provenance.notes) e.push('provenance kind and notes required');
+    if((m.schemaVersion===2)!==!!m.site) e.push('Only version 2 sets carry a site');
     const objects=m.objects;
-    if(!Array.isArray(objects)||!objects.length||objects.length>1000) return [...e,'objects must contain 1..1000 meshes'];
+    if(!Array.isArray(objects)||!objects.length||objects.length>(m.site?50000:1000)) return [...e,'invalid set mesh count'];
     const ids=new Set();
     objects.forEach(o=>{
       if(!o||!id(o.id)||ids.has(o.id)){e.push('invalid or duplicate object id');return;} ids.add(o.id);
-      if(!['box','cylinder','sphere'].includes(o.kind)||!vec(o.position)||!vec(o.size)||o.size.some(x=>x<=0)||!vec(o.rotation||[0,0,0])) e.push(o.id+': invalid geometry');
+      if(!(m.site?['mesh']:['box','cylinder','sphere']).includes(o.kind)||!vec(o.position)||!vec(o.size)||o.size.some(x=>x<=0)||!vec(o.rotation||[0,0,0])) e.push(o.id+': invalid geometry');
       if(!/^#[a-f0-9]{6}$/i.test(o.color||'')) e.push(o.id+': hex color required');
       if(o.fixed!==undefined&&typeof o.fixed!=='boolean')e.push(o.id+': fixed must be boolean');
       if(o.visible!==undefined&&typeof o.visible!=='boolean')e.push(o.id+': visible must be boolean');
@@ -58,6 +59,21 @@
     if(b.continuityGroup!==undefined&&(typeof b.continuityGroup!=='string'||!b.continuityGroup.trim()))e.push('continuityGroup must be nonempty');
     if(b.continuityBreak!==undefined&&(typeof b.continuityBreak!=='string'||!b.continuityBreak.trim()))e.push('continuityBreak needs an observed story reason');
     e.push(...blockingErrors(b.blocking,m,b.staging?.props));
+    if(b.staging?.props?.length && Object.hasOwn(m.states,b.stateId)){
+      const end=resolvedObjects(m,b.endStateId||b.stateId);
+      const solids=resolvedObjects(m,b.stateId).filter((o,i)=>o.kind==='box' && o.visible!==false &&
+        end[i].visible!==false && o.position.every((x,j)=>x===end[i].position[j]) &&
+        !o.rotation?.some(Boolean) && !end[i].rotation?.some(Boolean));
+      for(const prop of b.staging.props){
+        const keys=prop.keys||[];
+        for(let i=1;i<keys.length;i++){
+          const a=keys[i-1],z=keys[i];
+          if(a.space!=='world'||z.space!=='world'||!vec(a.position)||!vec(z.position))continue;
+          const hit=solids.find(o=>crossesSolid(a.position,z.position,o));
+          if(hit)e.push('prop_path_blocked: '+prop.id+' enters '+hit.id+' between '+a.at+' and '+z.at+'. Move clear before lowering or add a waypoint.');
+        }
+      }
+    }
     const targets=new Set([...(b.blocking?.actors||[]),...m.objects,...(b.staging?.props||[])].map(item=>item?.id));
     for(const actor of b.staging?.actors||[])for(const mark of actor.via||[]){
       if(mark.gazeTarget!==undefined&&(!targets.has(mark.gazeTarget)||mark.gazeTarget===actor.id))
@@ -65,7 +81,38 @@
     }
     return e;
   }
-  function resolvedObjects(m,stateId){return m.objects.map(o=>({...o,...(m.states[stateId]?.objects?.[o.id]||{})}));}
+  function resolvedObjects(m,stateId){
+    return m.objects.map(o=>{
+      const obj={...o,...(m.states[stateId]?.objects?.[o.id]||{})};
+      if(o.pivot && obj.rotation){
+        const arm=[...o.pivot];
+        for(let axis=0;axis<3;axis++){
+          const i=(axis+1)%3,j=(i+1)%3,angle=obj.rotation[axis]*Math.PI/180,c=Math.cos(angle),s=Math.sin(angle);
+          [arm[i],arm[j]]=[arm[i]*c-arm[j]*s,arm[i]*s+arm[j]*c];
+        }
+        obj.position=obj.position.map((v,i)=>v+o.pivot[i]-arm[i]);
+      }
+      return obj;
+    });
+  }
+  // Blender interpolates world anchors linearly. Intersect the whole segment
+  // with fixed boxes and leave 2 mm of tolerance for surface contact.
+  function crossesSolid(a,b,box){
+    let enter=0,exit=1;
+    for(let i=0;i<3;i++){
+      const half=box.size[i]/2-.002,offset=a[i]-box.position[i],delta=b[i]-a[i];
+      if(half<=0)return false;
+      if(delta===0){
+        if(Math.abs(offset)>=half)return false;
+        continue;
+      }
+      const u=(-half-offset)/delta,v=(half-offset)/delta;
+      enter=Math.max(enter,Math.min(u,v));
+      exit=Math.min(exit,Math.max(u,v));
+      if(enter>=exit)return false;
+    }
+    return true;
+  }
   function blockingErrors(blocking,m,props=[]){
     if(blocking===undefined)return [];
     if(!blocking||!Array.isArray(blocking.actors)||blocking.actors.length>32)return ['blocking.actors must contain 0..32 actors'];
@@ -121,21 +168,46 @@
       }
     }
     if(a.staging || b.staging){
+      const boneEnd=(actor,name,field)=>{
+        const tr=actor?.boneKeys?.find(t=>t.bone===name);
+        const vals=(tr?.keys||[]).filter(k=>k[field]!==undefined);
+        return vals.length?vals.at(-1)[field]:[0,0,0];
+      };
+      const boneStart=(actor,name,field)=>{
+        const tr=actor?.boneKeys?.find(t=>t.bone===name);
+        const k0=tr?.keys?.find(k=>k.at===0&&k[field]!==undefined);
+        return k0?k0[field]:[0,0,0];
+      };
       for(const actor of a.staging?.actors||[]){
         const next=b.staging?.actors.find(v=>v.id===actor.id);
-        if(!next || next.version!==actor.version)issues.push(actor.id+': staged character or sheet version changes at cut');
+        const outVer=actor.poses?.length?actor.poses.at(-1).version:actor.version;
+        if(!next || next.version!==outVer)issues.push(actor.id+': staged character or sheet version changes at cut');
         for(const hand of actor.hands||[]){
           const incoming=next?.hands?.find(h=>h.side===hand.side);
           if(incoming && !samePosition(hand.keys.at(-1).position,incoming.keys[0].position))
             issues.push(actor.id+': '+hand.side+' wrist target jumps at cut');
         }
+        if(next){
+          const bones=new Set([...(actor.boneKeys||[]).map(t=>t.bone),...(next.boneKeys||[]).map(t=>t.bone)]);
+          for(const name of bones){
+            const rotOut=boneEnd(actor,name,'rotationDeg'),rotIn=boneStart(next,name,'rotationDeg');
+            const locOut=boneEnd(actor,name,'location'),locIn=boneStart(next,name,'location');
+            if(!rotOut.every((v,i)=>sameAngle(v,rotIn[i]))||!samePosition(locOut,locIn)){
+              issues.push(actor.id+': bone pose '+name+' jumps at cut');
+            }
+          }
+        }
       }
       const first=b.staging?.props||[], last=a.staging?.props||[];
+      const defaultGrip=(ctx,id,ver)=>ctx.sheetModels?.find(m=>m.kind==='prop'&&m.id===id&&m.version===ver)?.recipe?.grip||[0,0,0];
       for(const id of new Set([...first,...last].map(p=>p.id))){
         const prev=last.find(p=>p.id===id), next=first.find(p=>p.id===id);
         if(!prev || !next || prev.version!==next.version){issues.push(id+': staged prop or sheet version changes at cut');continue;}
         const x=prev.keys.at(-1),y=next.keys[0];
+        const gx=x.space==='hand'?(x.grip||defaultGrip(previous,id,prev.version)):null;
+        const gy=y.space==='hand'?(y.grip||defaultGrip(current,id,next.version)):null;
         if(x.space!==y.space || x.actor!==y.actor || x.side!==y.side || (x.position && !samePosition(x.position,y.position||[]))
+           || (gx && gy && !samePosition(gx,gy))
            || !(x.rotationDeg||[0,0,0]).every((v,i)=>sameAngle(v,(y.rotationDeg||[0,0,0])[i])))
           issues.push(id+': prop placement or gripping hand changes at cut');
       }

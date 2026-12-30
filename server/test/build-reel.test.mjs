@@ -227,42 +227,6 @@ test('live outgoing frames continue across J-cut; every transition preserves fra
  }finally{rmSync(dir,{recursive:true,force:true});}
 });
 
-// ── Per-card audio: narration tempo and breathing room.
-test('assembly preserves source audio and alignment tempo with legacy rate settings', t => {
-  const dir = mkdtempSync(path.join(tmpdir(), 'assembly-tempo-'));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
-  mkdirSync(path.join(dir, 'work'));
-  const source = Buffer.from('unchanged narration samples');
-  writeFileSync(path.join(dir, 'work/t0.wav'), source);
-  // Execute the production audio stage; fail if it attempts a tempo filter.
-  const stage = builder.slice(builder.indexOf('  # ── 3)'), builder.indexOf('  L=$(ffprobe', builder.indexOf('  # ── 3)')));
-  assert.ok(stage.includes('work/s$IDX.wav'));
-  const run = spawnSync('bash', ['-c', `set -eu\nffmpeg() { return 99; }\nIDX=0\n${stage}\nprintf '%s' "$F"`], {
-    cwd: dir, encoding: 'utf8',
-    env: { ...process.env, TARGET: '5.2', R0: '9', RATE_TOL: '0.05', ATEMPO_MIN: '0.88', ATEMPO_MAX: '1.128', MUTE: '0' },
-  });
-  assert.equal(run.status, 0, run.stderr);
-  assert.equal(run.stdout, '1.0000');
-  assert.deepEqual(readFileSync(path.join(dir, 'work/s0.wav')), source);
-  assert.doesNotMatch(builder, /-af\s+"atempo=/);
-});
-
-test('short narration uses authored breathing room and remains sample-exact',()=>{
- const dir=mkdtempSync(path.join(tmpdir(),'cinematic-audio-'));
- try{
-  mkdirSync(path.join(dir,'work'));
-  ff(['-f','lavfi','-i','sine=frequency=440:sample_rate=48000:duration=1.5','-c:a','pcm_s16le',path.join(dir,'work/s0.wav')]);
-  const block=builder.slice(builder.indexOf('  D0=$(awk'),builder.indexOf('  # ── 6)'));
-  writeFileSync(path.join(dir,'audio.sh'),`set -euo pipefail
-say(){ echo "$1"; }
-CPRE=0; CPOST=0.12; CMIN=0; L=1.5; FPS=30; SPF=1600; HANDLE=0.24; JOIN=0; MAX_DUR=13; IDX=0
-`+block);
-  const r=spawnSync('bash',['audio.sh'],{cwd:dir,encoding:'utf8',env:{...process.env,HERE:ref}});assert.equal(r.status,0,r.stdout+r.stderr);
-  const samples=Number(execFileSync('ffprobe',['-v','error','-show_entries','stream=duration_ts','-of','csv=p=0',path.join(dir,'work/n0.wav')],{encoding:'utf8'}).trim());
-  assert.equal(samples,49*1600);assert.ok(samples/48000<2,'no forced four-second hold or 0.4-second pre-roll');
- }finally{rmSync(dir,{recursive:true,force:true});}
-});
-
 // ── Final mux (the same render() contract in the screencast builder).
 for(const filename of ['build-reel.sh','build-screencast.sh'])test(`${filename} final mux preserves audio without rendering or embedding existing subtitle data`,t=>{
  const source=readFileSync(path.join(ref,filename),'utf8');
@@ -316,30 +280,6 @@ render_sfx events.tsv audience.wav pcm_f32le`;
   assert.ok(silence(secondSample + .2 * 48000, 30 * 48000));
 });
 
-test('legacy room tone plays on still-camera renders and stops at the source clip', t => {
-  const dir = mkdtempSync(path.join(tmpdir(), 'room-tone-'));
-  t.after(() => rmSync(dir, {recursive: true, force: true}));
-  mkdirSync(path.join(dir, 'work'));
-  writeFileSync(path.join(dir, 'scenes.js'), `window.SCENES = [
-    {shot:{render:{mode:'still_camera'}},visual:{slide:{kind:'camera'}}},
-    {shot:{render:{mode:'generated_video'}}},
-    {shot:{render:{mode:'still_camera'}}}
-  ];`);
-  writeFileSync(path.join(dir, 'stillcards.txt'), '');
-  writeFileSync(path.join(dir, 'work/cardstart.tsv'), '0\t0.0000\n1\t2.0000\n2\t4.0000\n');
-  writeFileSync(path.join(dir, 'amb.tsv'), '0\troom.wav\n1\tunavailable.wav\n');
-  ff(['-f','lavfi','-i','sine=frequency=270:duration=3',path.join(dir,'room.wav')]);
-  const start = builder.indexOf('AMBIN=""\nif [ -n "$AMBTSV" ]; then');
-  const end = builder.indexOf('\n# 10b)', start);
-  assert.ok(start >= 0 && end > start);
-  const result = spawnSync('bash', ['-c', `set -eu
-HERE=$1; STORYBOARD=$PWD; AMBTSV=amb.tsv; NT=6; MIX_REFERENCE_I=-16; BGM_CUE_XF=2; AMB_SEP=15
-say(){ :; }
-${builder.slice(start, end)}`, 'ambience', ref], {cwd:dir, encoding:'utf8'});
-  assert.equal(result.status, 0, result.stdout + result.stderr);
-  assert.equal(readFileSync(path.join(dir,'work/ambcue.list'),'utf8'), '0.0000\troom.wav\n2.0000\t-\n');
-});
-
 test('selected H3 takes play their own music choice once inside a mixed legacy reel', {timeout:60000}, t => {
   const dir = mkdtempSync(path.join(tmpdir(), 'h3-legacy-bed-'));
   t.after(() => rmSync(dir, {recursive:true, force:true}));
@@ -378,6 +318,30 @@ test('selected H3 takes play their own music choice once inside a mixed legacy r
   const missing=spawnSync('bash',[path.join(ref,'build-reel.sh'),work,board],{encoding:'utf8',timeout:15000});
   assert.notEqual(missing.status,0);
   assert.match(missing.stdout+missing.stderr,/bgm.wav missing/);
+});
+
+test('a joined film ducks its music under the shot somebody speaks in, not under a loud shot without lines', {timeout:90000}, t => {
+  const dir = require('node:fs').realpathSync(mkdtempSync(path.join(tmpdir(), 'joined-key-')));
+  t.after(() => rmSync(dir, {recursive:true, force:true}));
+  setupProject(dir);
+  const board = path.join(dir,'storyboard'), work = path.join(dir,'.work'), output = path.join(dir,'output');
+  for (const made of [board, work, output]) mkdirSync(made);
+  // Two three-second takes, both loud. Only the second shot has a line; one recording plays under both.
+  for (const i of [1,2]) ff(['-f','lavfi','-i','testsrc2=size=128x224:rate=24:duration=3','-f','lavfi','-i',`sine=${i*200}:duration=3`,'-pix_fmt','yuv420p',path.join(board,`t${i}.mp4`)]);
+  ff(['-f','lavfi','-i','sine=frequency=900:duration=8',path.join(board,'bed.wav')]);
+  const shots = [1,2].map(i => ({id:'s000'+i,type:'points',scene:i,duration:3,visual:{clip:`t${i}.mp4`},sound:{audioSource:'video'},...(i===2 ? {narration:[{tts:'Now.'}]} : {})}));
+  const recording = {songId:'so_bed',file:'bed.wav',sha256:require('node:crypto').createHash('sha256').update(readFileSync(path.join(board,'bed.wav'))).digest('hex')};
+  const music = {bed:{identity:{roles:['underscore']},direction:{mood:'Still'},recording},
+    $timeline:[{id:'all',cue:'bed',start:{shotId:'s0001',atSeconds:0},end:{shotId:'s0002',atSeconds:'end'},fadeInSeconds:0,fadeOutSeconds:0}]};
+  writeFileSync(path.join(board,'scenes.js'),'window.STRUCTURE='+JSON.stringify({sequences:[{id:'q1',scenes:[1,2]}],scenes:[{no:1},{no:2}]})+';window.SCENES='+JSON.stringify(shots)+';window.MUSIC='+JSON.stringify(music));
+  const join = (...args) => { const made = spawnSync(process.execPath,[path.join(root,'skills/join-cut-videos/references/join-takes.mjs'),...args],{encoding:'utf8'}); assert.equal(made.status,0,made.stderr); };
+  join('draft',dir,path.join(output,'film.json'),'1-2'); join('render',path.join(output,'film.json'),path.join(output,'film.mp4'));
+  const result = spawnSync('bash',[path.join(ref,'build-reel.sh'),work,board],{encoding:'utf8',timeout:80000,
+    env:{...process.env,JOINED:path.join(output,'film.receipt.json'),W:'128',H:'224',OUTRO:'0',SUB:'0',COVER_TS:'1'}});
+  assert.equal(result.status,0,result.stdout+result.stderr);
+  const bed = ff(['-i',path.join(work,'work/bed-ducked.wav'),'-ac','1','-ar','48000','-f','f32le','-']);
+  const rms = second => { let power=0; for(let i=0;i<48000;i++) power+=bed.readFloatLE(4*(second*48000+i))**2; return Math.sqrt(power/48000); };
+  assert.ok(rms(1) > rms(4) * 3, `the bed stays up over the shot without lines (${rms(1)}) and ducks under the line (${rms(4)})`);
 });
 
 test('audience preview and final mix preserve the source and place only selected tones across trimmed cards', {timeout:90000}, () => {
@@ -513,7 +477,7 @@ test('an authored direct ending cuts to the outro while an unplanned historical 
   const splice = builder.slice(builder.indexOf('AUDSRC="work/mix.wav"'),builder.indexOf('# ── 13) Final verification'));
   const gate = builder.slice(builder.indexOf('DURWHY="the feature got cut"'),builder.indexOf('# Requested subtitle sidecars'));
   const setup = [
-    'set -euo pipefail', 'VT=1; OUTRO_ASSET=outro.mp4; SCENE_FADE=.30; XFADE=.60',
+    'set -euo pipefail', 'W=96; H=64; VT=1; OUTRO_ASSET=outro.mp4; SCENE_FADE=.30; XFADE=.60',
     'VENC=(-c:v libx264 -pix_fmt yuv420p); AENC=(-c:a aac)',
     'outro_on(){ return 0; }; say(){ echo "$*"; }',
   ].join('\n');

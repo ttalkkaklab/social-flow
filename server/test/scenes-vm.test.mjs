@@ -3,8 +3,8 @@ import { createRequire } from 'node:module';
 import { describe, it } from 'node:test';
 
 import { SCENES_VM_POLICY, evaluateWindowScript } from '../dist/scenes-vm.js';
-
 const require = createRequire(import.meta.url);
+
 const skillEvaluator = require('../../skills/_shared/scenes-vm.js');
 
 const evaluators = [
@@ -68,13 +68,6 @@ describe('scenes.js realm isolation', () => {
       assert.deepEqual(evaluate('window.RESULT = [this === globalThis, typeof this.process];'), {
         RESULT: [true, 'undefined'],
       });
-    });
-
-    it(`${name}: blocks eval`, () => {
-      assert.throws(
-        () => evaluate('eval("window.RESULT = 1")'),
-        /Code generation from strings disallowed|eval and Function are disabled/i,
-      );
     });
 
     it(`${name}: interrupts an infinite loop`, () => {

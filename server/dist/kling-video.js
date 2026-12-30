@@ -117,7 +117,6 @@ export const KLING_CONSTRAINTS = Object.freeze({
         draftUpgradePriceKey: 'kling.v45.draft_upgrade.1080p',
     }),
 });
-export const KLING_MODELS = Object.keys(KLING_CONSTRAINTS);
 export function klingModelSpec(model = KLING_DEFAULT_MODEL, catalog = KLING_CONSTRAINTS) {
     if (!Object.hasOwn(catalog, model)) {
         throw new Error(`video_engine_unsupported: unsupported Kling model "${model}" (available: ${Object.keys(catalog).join(', ')})`);

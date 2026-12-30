@@ -1,10 +1,14 @@
 # What would the audience lose?
 
-Use this pass on fiction and adaptations, including an inline idea, a request to show
-six stages, a rewrite, an existing cycle and a retake. Keep the response within the
-requested scope. Rehearse before showing a draft. Verify the recorded board review
-before spending on shot images or video. Keep notes out of audience exports and
-generation prompts. Chat-only pitches need no files or workflow calls.
+Use this pass on fiction and adaptations, including an inline idea, a chat-only shot
+breakdown, a request to show six stages, a rewrite, an existing sequence and a retake.
+Keep the response within the requested scope. Rehearse before showing a draft. Verify
+the recorded board review before spending on shot images or video. Keep notes out of
+audience exports and generation prompts. Chat-only pitches write no episode files or
+workflow records, but any chat-only shot proposal still measures actual dialogue timing
+and checks route limits with `node "$CLAUDE_PLUGIN_ROOT/skills/storyboard/references/plan-shot-runs.js"`
+instead of splitting one shot per prop/reaction/speaker/bystander or guessing shot counts
+from average clip lengths.
 
 ## Contents
 
@@ -21,7 +25,7 @@ For a file-free check pipe JSON to `node skills/storyboard/references/compare-en
 
 1. Read the previous ending. What does the audience already know? Who still lacks
    that information? What does someone stand to lose **now**?
-2. Name the choice and the first event it causes. If removing this entire cycle
+2. Name the choice and the first event it causes. If removing this entire sequence
    leaves the next choice, relationship and audience expectation intact, combine
    it with its neighbour or drop it. Keep a necessary change of place legible.
 3. Rehearse the shortest version that still makes that choice believable. Enter
@@ -41,7 +45,7 @@ For a file-free check pipe JSON to `node skills/storyboard/references/compare-en
    be the point. Keep it when that is the promised emotional payoff.
 
 Respect the user's latest cuts across revisions. Write them back to the source
-used for the next cycle. Reconcile the changed performance with the board and
+used for the next sequence. Reconcile the changed performance with the board and
 selected edit. Do not restore a removed exchange from an older outline. Protect
 locked lines and takes. Report any conflict before changing locked material.
 
@@ -61,12 +65,69 @@ locked lines and takes. Report any conflict before changing locked material.
 ## Independent read
 
 Give a fresh reader only the performed actions, sounds and words in viewing
-order, including the join with the previous cycle. Before revealing the plan,
+order, including the join with the previous sequence. Before revealing the plan,
 record where their expectation changed, the first moment they knew the answer,
 any stretch they would cut or merge, and any deliberate hold they would protect.
 Then map the account to the source IDs. Challenge even unflagged passages.
+
+For a directed board, commission this read after the [mechanical checks and the camera review](../../_shared/production-workflow.md#commission-a-review-once-the-board-can-pass-it),
+on the cut you mean to keep. A story read has no camera stage to wait for. The blind packet holds audience text alone. Keep the
+synopsis, scenario, raw board, workflow status and camera verdict out of it.
 The writer or director repairs the source, then a fresh reader checks the revision.
 Never submit the author's intended emotion as the reader's observation.
+Never carry a saved read over to a changed board by editing its revision,
+reader ID or quotes.
+
+## Read the transitions
+
+During a fresh fiction or adaptation read, stop the audience prefix before each consequential change. Hide the outline, intended meaning and later outcome. Ask what each person expects and what they might do next. Preserve that first answer before showing the response. A reader can predict the request and still have no reason to expect acceptance. Ask again when the first person gives way to a group, a completed goal gives way to a different errand, or a scarce resource becomes available again.
+
+Compare the last observable state with the next opening. Which action did the viewer have to invent? Check changes inside a single action as well as across cuts. Rehearse the shorter version and ask what it conceals about elapsed time, physical opportunity or who could hear. Let an intentional mystery stand when the reader can follow the immediate action. An unexpected choice can be convincing. Do not demand an extra line or shot to confirm a natural inference.
+
+On a tracked episode, the host follows these steps for each new full story and storyboard reading.
+
+1. **Map the frozen read.** After the audience pass call `production_workflow` with `action: "status"`, the episode and `authoringStage: "story"` or `"storyboard"`. Keep this full response out of the blind packet. The returned `transitionPacket` gives the current revision, units and adjacent pairs. The story pairs consecutive actions across dialogue. The board pairs consecutive retained narrative shots in playback order. Use `contextOnly` opening and ending notes to locate a concern, then verify what survives. Only `quotes` are eligible evidence.
+2. **Preserve objections first.** For a missing cause or unclear result, including concerns outside the writer's decision list, call `production_workflow` with `action: "record_concerns"`, episode, authoringStage, expectedRevision and a concernRead like the example below. Use any current unit ID, including a dialogue event or the shot containing a disputed gesture. The host supplies the actual reader ID. The tool records the supplied identity and cannot authenticate independent judgment. Keep the independent objection verbatim. Never discard it to match the length of knowledge or understanding.
+3. **Review each pair.** For `complete`, fill `decisionRead.transitions` in packet order. Copy one complete current quote for each endpoint. For an intervening spoken cue use `bridgeQuote` from a unit in `between`. Use `prediction` for the frozen expectation at a risky change. Explain the observation supporting the next action or why an ellipsis is legible. Use `linked` or `ellipsis` for resolved transitions. The tool checks order and exact evidence. The independent reader judges the inference.
+4. **Handle a hold.** A transition marked `missing` or `unclear` needs the two IDs and the original reason even when no supporting quote exists. A completion carrying these findings records them automatically. Both reporting paths return `transitionStatus: "needs_revision"` and reopen the affected handoff. Inspect `openConcerns` and `transitionIssues` in status. Do not advance on a recorded objection.
+5. **Close each open concern for this stage.** Have a fresh reader check the current evidence and supply `decisionRead.resolutions` on completion. Give the issue ID, a current unit ID, one complete quote, a reason and a verdict. Use `repaired` after a revision, `intentional` for a defensible omission or `rebutted` for an objection contradicted by the evidence. A replacement or adjacent unit can provide evidence after a merge. The workflow keeps the original finding and the resolving reader and revision across rewinds. Reuse a prior validated handoff without resubmitting its read. Existing legacy reviews, evidence stories and scoped shot renewals keep their own procedures.
+
+Example concernRead and corresponding transition after repair, shown separately from the full handoff:
+
+```json
+{"readerId":"reader-4","findings":[{"at":"counter","verdict":"unclear","reason":"When did she agree to take everyone's orders?"}]}
+```
+
+```json
+{"from":"bell","to":"counter","fromQuote":"The cook rings the bell.","toQuote":"She nods and takes the next ticket.","prediction":"She might finish her break first.","verdict":"linked","reason":"Her nod answers the cook and she takes responsibility for the queue."}
+```
+
+## Review one revised shot
+
+For a single shot in a previously approved sequence on a tracked structure-v2
+board, read the changed performance and both joins independently. Use
+`production_workflow` with `action: "review_shot"`, the current `boardRevision`
+as `expectedRevision` and `shotRead` containing `readerId`, `id`, `quote`, `change`,
+`loss` and `verdict`. Only a supported `keep` passes. Check the source events,
+speaker, delivery, timing and viewer intent before recording it. A changed board
+requires another read. The result covers that shot alone. First approvals,
+a shot added while the approved story is being edited, episode pacing reviews, batches and full handoffs still use the procedure below.
+
+For a cycle board, patch the approved shot with `storyboard_apply` so the workflow can save the original. If an older approval lacks this snapshot, set `shotRead.previousBoard` to the episode-relative path of a JavaScript backup containing the approved shot. Restoring that shot alone must reproduce the approved board revision. Check both joins, the cycle duration and the current shot staging. If other shots or the story changed, use the full handoff.
+
+If a cycle retake changes a quoted cue, read the current storyboard transition
+packet. Send the affected incoming or outgoing rows in `shotRead.transitions`.
+Use each adjacent pair once. A `missing` or `unclear` verdict reopens the
+handoff. On the same retake, address every open ID in `shotRead.resolutions`
+with the same evidence required for the full read. A repaired link needs a
+new revision. Changes outside that shot still require the full handoff.
+
+For an independently rendered shot, pass the same `shotId` to
+`location_manage` action `animatic` and `scene_camera_review` actions
+`prepare` and `record`. Inspect the neighboring setups and the new staging
+sheet. The full scene can still show a pending review. The camera approval
+does not renew the cut. The shot still needs `review_shot` with both joins
+read and every open concern answered.
 
 ## Record the decision
 
@@ -139,4 +200,4 @@ Read `production_workflow` status. When `authoringStatus.cutReview` is
 Reuse a `recorded` review for that revision. Changing the plan or losing a
 cue invalidates the read. Existing timing and knowledge checks still apply.
 Follow the channel's duration rules and any narrower cut the user requested.
-When a cycle is too short, try joining the next causal turn before adding time.
+When a sequence is too short, try joining the next causal turn before adding time.

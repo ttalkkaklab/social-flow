@@ -985,7 +985,7 @@ so produce doesn't have to guess.
   local engine breaks Korean jamo (measured: "딸깍연구소" → "달닥연구소").
 - **A scene with `visual.character` → a reference call** (`gpt_image_img2img`), that
   character's needed views as separate input images: face + body for a front shot, face alone
-  for a close-up, back for a rear shot (face only if visible). All new sets store all three views. Never merge the panels into one sheet (`../produce/references/video-model-selection.md` §The character panels).
+  for a close-up, back for a rear shot (face only if visible). New sets store face, front, side and back. Pass panels to a still as separate files; video calls build their own sheet (`../produce/references/video-model-selection.md` §The character panels).
 
 **The cover background is this episode's meta image** — the cover frame becomes `cover.jpg`
 (the YouTube thumbnail and the first frame of the IG and FB videos) as-is. Not a metaphorical
@@ -1189,8 +1189,7 @@ The document shows six things.
   measures **frame overflow** and **hero stat width** the same way produce does (1080px canvas
   · 3-step shrink · 640px guard), and it also catches the b-roll contract (no narration, 8s or
   under, same src as the cover background, `after` pointing at a real scene), missing scene
-  length, missing `tts`, unrecorded outro length (a board with no outro scene and `SB_DOC.outro: null` is complete, not unfinished — that is an outro-off channel), the **share trigger**
-  (a short whose `beat:"cta"` shot has no `shot.share`, or one under 8 compacted characters — `check-scenes.js` also rejects a `shot.shareType` outside the five), unfilled `{{…}}` in SB_DOC, **playback order**
+  length, missing `tts`, unrecorded outro length (a board with no outro scene and `SB_DOC.outro: null` is complete, not unfinished — that is an outro-off channel), unfilled `{{…}}` in SB_DOC, **playback order**
   (short: hook → drip → cta, a violation when drip or a spoken CTA is missing or a long-form
   beat appears; long-form: the cover's arc — answer-first cover → hooking → result → body,
   story cover → hooking → body → turn → result; a warning when there's no hooking shot or the

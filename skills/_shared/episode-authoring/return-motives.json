@@ -1,0 +1,162 @@
+[
+  {
+    "id": "format",
+    "ko": "반복과 변주",
+    "en": "Format",
+    "why": "A recognizable game or ritual",
+    "screen": "Keep the rule and change a constraint",
+    "fail": "Same solution works every time",
+    "useWhen": "The rule survives changing participants",
+    "avoidWhen": "The same solution always works",
+    "test": "A repeatable rule and the constraint shaping this solution. Only callback scope claims demonstrated recurrence",
+    "question": {
+      "en": "What will they try under this rule next?",
+      "ko": "이번 규칙으로 다음엔 뭘 해 볼까?"
+    }
+  },
+  {
+    "id": "character",
+    "ko": "캐릭터 애착",
+    "en": "Character",
+    "why": "A person whose choices matter",
+    "screen": "Make a familiar principle costly",
+    "fail": "Surprise requires abandoning the character without cause",
+    "useWhen": "A principle drives the choice",
+    "avoidWhen": "The attraction depends on another person's response",
+    "test": "The principle and a visible price of honoring it",
+    "question": {
+      "en": "What would this person risk?",
+      "ko": "이 사람은 뭘 걸 수 있을까?"
+    }
+  },
+  {
+    "id": "relationship",
+    "ko": "관계 변화",
+    "en": "Relationship",
+    "why": "A change between two people",
+    "screen": "Let one act and the other reciprocate or refuse",
+    "fail": "The bond resets without explanation",
+    "useWhen": "One person's response changes the bond",
+    "avoidWhen": "The cast is incidental",
+    "test": "Who treats whom differently, with a before and after",
+    "question": {
+      "en": "How will they treat each other now?",
+      "ko": "이제 서로를 어떻게 대할까?"
+    }
+  },
+  {
+    "id": "progress",
+    "ko": "목표와 성장",
+    "en": "Progress",
+    "why": "A visible step toward a goal",
+    "screen": "Test the old limit and use the gain",
+    "fail": "Only the episode number moves",
+    "useWhen": "Improvement can be demonstrated against a baseline",
+    "avoidWhen": "The hook is a side effect of success",
+    "test": "A demonstrated gain against the prior limit and its use",
+    "question": {
+      "en": "Can they beat their last result?",
+      "ko": "지난 기록을 넘을 수 있을까?"
+    }
+  },
+  {
+    "id": "consequence",
+    "ko": "선택의 대가",
+    "en": "Consequence",
+    "why": "What a choice set in motion",
+    "screen": "Resolve today's problem and show a resulting cost",
+    "fail": "An unrelated threat could replace the consequence",
+    "useWhen": "A decision creates a new cost",
+    "avoidWhen": "The new task is just another milestone",
+    "test": "The choice and a cost that would disappear without it",
+    "question": {
+      "en": "What did that choice cost?",
+      "ko": "그 선택으로 무엇을 잃었을까?"
+    }
+  },
+  {
+    "id": "mystery",
+    "ko": "단서와 추리",
+    "en": "Mystery",
+    "why": "A testable prediction",
+    "screen": "Offer competing readings and eliminate one",
+    "fail": "The answer depends on withheld evidence",
+    "useWhen": "Viewers can rule out a hypothesis",
+    "avoidWhen": "Only another witness can supply the missing fact",
+    "test": "A clue and one explanation it rules out",
+    "question": {
+      "en": "Which explanation survives?",
+      "ko": "어떤 추측이 맞았을까?"
+    }
+  },
+  {
+    "id": "perspective",
+    "ko": "다른 시점",
+    "en": "Perspective",
+    "why": "Another side of a shared world",
+    "screen": "Replay a moment with a different agent's decision",
+    "fail": "A recap adds no causal information",
+    "useWhen": "A second account changes causality",
+    "avoidWhen": "A replay adds no decision",
+    "test": "A second decision that changes the meaning of the first account",
+    "question": {
+      "en": "What did the other person see?",
+      "ko": "상대는 무엇을 봤을까?"
+    }
+  },
+  {
+    "id": "emotion",
+    "ko": "정서적 만족",
+    "en": "Emotion",
+    "why": "A familiar emotional experience",
+    "screen": "Show a repeatable emotional trigger with one changed condition, such as a care ritual or unexpected comic timing",
+    "fail": "Escalating distress replaces care",
+    "useWhen": "Viewers seek a recurring feeling",
+    "avoidWhen": "The emotional payoff relies on an unearned shock",
+    "test": "A specific feeling, its repeatable trigger and the condition that varies",
+    "question": {
+      "en": "Can I feel that way again?",
+      "ko": "그 기분을 다시 느낄 수 있을까?"
+    }
+  },
+  {
+    "id": "participation",
+    "ko": "시청자 참여",
+    "en": "Participation",
+    "why": "The outcome of audience input",
+    "screen": "Show the selected suggestion changing the attempt",
+    "fail": "A poll cannot affect the outcome",
+    "useWhen": "Audience input changes a feasible choice",
+    "avoidWhen": "The result is fixed",
+    "test": "Which suggestion changes the attempt, or which distinct alternatives the audience can select in a proposed test",
+    "questions": {
+      "observed": {
+        "ko": "실제 제안은 통했을까?",
+        "en": "Did our suggestion work?"
+      },
+      "proposed": {
+        "ko": "어떤 방법을 해 볼까?",
+        "en": "Which should we try?"
+      },
+      "fictional": {
+        "ko": "제안한 방법이 통할까?",
+        "en": "Will the suggestion work?"
+      }
+    }
+  },
+  {
+    "id": "cliffhanger",
+    "ko": "결정적 순간에 끊기",
+    "en": "Cliffhanger",
+    "why": "The immediate result of a decision",
+    "screen": "Pay the local question, then show a new urgent cue",
+    "fail": "The withheld result was the episode's original promise",
+    "useWhen": "A serial already delivered its local answer",
+    "avoidWhen": "The deferred scene owes today's answer",
+    "test": "Both today's answered question and the separate urgent uncertainty",
+    "question": {
+      "en": "What happened immediately after that decision?",
+      "ko": "결심한 직후 무슨 일이 벌어졌을까?"
+    }
+  }
+]

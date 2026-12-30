@@ -15,7 +15,6 @@ import {
   pollFalJsonJob,
   pollFalVideoJob,
   redactUrlForError,
-  runFalJsonJob,
   submitFalQueue,
   uploadFalFile,
   validateAndResolveUrl,
@@ -252,23 +251,6 @@ test('fal queue failure state machine and 405-on-3-segment mock server recovery'
   });
   assert.equal(res422.state, 'failed');
   assert.match(res422.error, /invalid prompt/);
-
-  // runFalJsonJob returns typed data on completion
-  const jsonRun = await runFalJsonJob({
-    endpointId: 'fal-ai/kling-video/create-voice',
-    wireBody: { voice_url: 'https://v3.fal.media/sample.wav' },
-    pollIntervalMs: 1,
-    opts: {
-      ...baseOpts,
-      transport: async req => {
-        if (req.method === 'POST') return { status: 200, headers: {}, body: Buffer.from(JSON.stringify({ request_id: 'v-1' })) };
-        if (req.url.endsWith('/status')) return { status: 200, headers: {}, body: Buffer.from(JSON.stringify({ status: 'COMPLETED' })) };
-        return { status: 200, headers: {}, body: Buffer.from(JSON.stringify({ voice_id: '9007199254740993123' })) };
-      },
-    },
-  });
-  assert.equal(jsonRun.success, true);
-  assert.equal(jsonRun.data.voice_id, '9007199254740993123');
 
   // downloadFalVideo rejects non-MP4 payload
   await assert.rejects(

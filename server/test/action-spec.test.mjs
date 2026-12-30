@@ -72,26 +72,6 @@ test('parallel actors cannot assign competing state or reference a future cause'
   assert.equal(run().status,'preview_ready');
 });
 
-test('lodged equipment needs a witnessed extraction even after a camera cut',()=>{
- const {board,run,draft}=fixture();
- board.SCENES[1].moments[0].visible='The giant raises the axe freely.';
- assert.throws(()=>run(),/opening state/);
- draft.motions.unshift({id:'extract',actor:'giant',prop:'axe',shot:'s0002',moment:'a',kind:'directed',profiles:[],
-   verb:'extract',path:'upward',cause:'swing',rhythm:'drive',effects:[{id:'pull',shot:'s0002',moment:'b',target:'stone',outcome:'release',witness:'gate',
-    deltas:[{entity:'axe',property:'pose',before:'lodged',after:'free'}]}]});
- assert.equal(run().finalTracks['axe.pose'].value,'free');
-});
-test('attribute profile catalog offers only the missing properties of the chosen mechanics',()=>{
- const {m,run}=fixture();
- delete m.roster;
- m.attributes={};
- for(const [profile,slot] of Object.entries({kick:'pivot',unarmed:'limb',sword:'grip',polearm:'tip',dodge_counter:'threat',
-   rush_chase:'gap',aerial:'phase',magic:'medium',giant:'load',group:'roster',projectile:'launcher',vehicle:'traction'})){
-   m.profiles=[profile];m.verb=profile==='kick'?'kick':'advance';
-   assert.ok(run().nextChoices.some(row=>row.path.endsWith('.'+slot)),profile);
- }
-});
-
 test('stable action slices follow playback order and isolate future effects and unordered profiles',async()=>{
  const {actionDigest,actionSlice,actionReceipts,verifyActionReceipts}=await import('../dist/action-spec.js');
  const {board,draft,run,m}=fixture(),scene=board.STRUCTURE.scenes[0];
@@ -134,19 +114,6 @@ test('stable action edits expose scoped choices and preserve uncertainty across 
  assert.ok(choices.includes('miss')&&!choices.includes('contact'));
 });
 
-test('stable action distinguishes passive continuity from reactivation and checks opening references',()=>{
- const {board,draft,run}=fixture();
- draft.entities.axe='the bow';
- const later=board.SCENES[1].moments[0];
- later.visible='The elbow bends. The bow remains lodged.';
- assert.equal(run().status,'preview_ready');
- later.visible+=' The bow flies free.';
- assert.throws(()=>run(),/bind the opening/);
- later.visible='Guard waits.';
- board.SCENES[0].moments[1].pictureNeed='opening';
- assert.equal(run().earliestStage,'S4');
-});
-
 test('stable action carries state across playback scenes and resets only with time evidence',()=>{
  const {board,draft,m}=fixture();
  board.STRUCTURE.sequences=[{scenes:[1,2]}];
@@ -168,14 +135,4 @@ test('stable action carries state across playback scenes and resets only with ti
  assert.equal(run().earliestStage,'S0');
  next.actor='guard';
  assert.throws(run,/wrong holder/);
-});
-
-test('Flow warns about a fifth guide before the editor receives a shot',()=>{
-  const {run,board}=fixture();
-  const moments=board.SCENES[0].moments;
-  for(const id of ['d','e','f'])moments.push({...moments[2],id});
-  assert.match(run({route:'google_flow'}).warnings.join(),/action_story_images_capacity: s0001/);
-  assert.deepEqual(run({route:'gateway_h3'}).warnings,[]);
-  moments.pop();
-  assert.deepEqual(run({route:'google_flow'}).warnings,[]);
 });

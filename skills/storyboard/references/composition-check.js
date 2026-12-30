@@ -7,6 +7,7 @@ const spatial = require('./spatial-continuity.js');
 const structure = require('./structure-contract.js');
 const { framePlan } = require('./render-routing.js');
 const { decodePNG } = require('./object-sheet.js');
+const { inspectBodies } = require('./body-check.js');
 
 function reciprocal(a, b) {
   return a?.mode === 'ots' && b?.mode === 'ots' && !!a.viewerId && !!a.subjectId &&
@@ -401,6 +402,14 @@ function compareGrips(grips,shot,checks,findings,focus) {
   return sources;
 }
 
+/** The references a saved request sent for this picture, when its handoff is still beside it. */
+function sentReferences(dir, image) {
+  const file = image?.path && path.resolve(dir, image.path), saved = file?.replace(/\.png$/i, '.pending.json');
+  if (!file || saved === file || !fs.existsSync(saved)) return;
+  const { completed, request } = JSON.parse(fs.readFileSync(saved, 'utf8'));
+  return completed && request?.file === file && Array.isArray(request.refs) ? request.refs : undefined;
+}
+
 function prepare(win, dir, options = {}) {
   const { playback, unscheduledShots } = structure.outline(win, 'shots');
   const scenes = new Map((win.STRUCTURE?.scenes || []).map(s => [s.no, s]));
@@ -559,7 +568,14 @@ function prepare(win, dir, options = {}) {
     // in this place. Never promote a cut with a missing or blocked source.
     if (place && !room.gap && selection!=='reviewed' && !shot.card) room.gap=shot.id;
     if (!selected(shot)) continue;
-    shots.push({...shot, incoming, reverseFromOpening, findings, basis,pictureChecks,...decision,continuityDecision,stillContinuity,joinChecks,historyChecks,gripSources,
+    const source = win.SCENES[shot.no-1], listed = win.SB_DOC?.characters || [];
+    const sheet = id => Array.isArray(listed) ? listed.find(c=>c.id===id) : listed[id];
+    const bodyChecks = inspectBodies({card:source, asset, sent:image=>sentReferences(dir,image),
+      slots:pictureChecks.map(c=>({slot:c.slot, sha256:c.sha256,
+        image:c.slot==='start' ? shot.image : c.slot==='end' ? shot.end : shot.guides[Number(c.slot.slice(6))-1]?.image})),
+      people:[...new Set([...structure.castOf(source) || [], ...source.visual?.bystanders || []])],
+      panels:id=>asset(sheet(id)?.panels?.front), reads:options.bodyReads?.filter(r=>r.shotId===shot.id)});
+    shots.push({...shot, ...(bodyChecks.length ? {bodyChecks} : {}), incoming, reverseFromOpening, findings, basis,pictureChecks,...decision,continuityDecision,stillContinuity,joinChecks,historyChecks,gripSources,
       selection,detailCoverage,motionChecks,motionContinuity,
       review: unavailable ? 'unverified' : !prior ? 'not_reviewed' :
         prior.basis === basis ? 'evidence_current' : 'stale'});

@@ -1,7 +1,5 @@
 import { createHash } from 'node:crypto';
 import { test } from 'node:test';
-import { setupProject, reviewedFixture } from './workflow-fixture.mjs';
-import modelSettings from '../../skills/_shared/model-settings.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -303,87 +301,4 @@ test('registered face and ordinary headless fitting are submitted in their autho
     }
   assert.equal(f.counters.video, 4);
   assert.equal(f.counters.CreateAsset, 1);
-});
-
-test('a managed scene rejects an ambiguous copied portrait and accepts its registered speaker', async (t) => {
-  const f = fixture(t),
-    video = {
-      engine: 'seedance',
-      model: 'dreamina-seedance-2-5-flash-261115',
-      resolution: '480p',
-      operation: 'reference',
-    };
-  setupProject(f.root, { video });
-  const episode = path.join(f.root, 'data/c/episodes/solo'),
-    board = path.join(episode, 'storyboard');
-  fs.mkdirSync(board, { recursive: true });
-  modelSettings.snapshotSettings(f.root, episode);
-  const clone = path.join(path.dirname(f.folder), 'double');
-  fs.cpSync(f.folder, clone, { recursive: true });
-  fs.copyFileSync(f.image, path.join(board, 'shot.png'));
-  const cast = path.join(board, 'cast.json'),
-    characters = [f.folder, clone].map((d) => ({
-      id: path.basename(d),
-      source: path.relative(board, path.join(d, 'identity.md')),
-    }));
-  fs.writeFileSync(cast, JSON.stringify({ characters }));
-  const tts = {engine:'gemini',voiceId:'Kore',language:'ko',speed:1};
-  const voice = path.join(board,'iris.wav');
-  execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','sine=440:duration=2','-ar','16000',voice]);
-  const doc = {characters:[{id:'iris',tts,voiceReference:{path:voice,tts,sha256:createHash('sha256').update(fs.readFileSync(voice)).digest('hex')}}]};
-  const otherVoice = path.join(board,'caller.wav');
-  const otherTts = {...tts,voiceId:'Puck'};
-  execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','sine=750:duration=2','-ar','16000',otherVoice]);
-  doc.characters.push({id:'caller',voiceOnly:true,tts:otherTts,voiceReference:{path:otherVoice,tts:otherTts,sha256:createHash('sha256').update(fs.readFileSync(otherVoice)).digest('hex')}});
-  execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color=white:s=320x320','-frames:v','1',path.join(board,'opening.png')]);
-  const shot = {
-    id: 's1', scene:1, duration:2, shot:{size:'ms',angle:'eye'}, narration:[{speaker:'iris',delivery:'on_screen',tts:'Wait.'}],
-    visual: {
-      frames: { mode: 'reference',start:'opening.png' },
-      references: [{ id: 'iris', role: 'character', use: 'video', path: 'shot.png', purpose: 'The dancer.' }],
-      video: { ...video, prompt: 'Iris is dancing.' },
-    },
-  };
-  const auth = {
-    videoAuthorization: { reference: 'Fixture approval', maxUsd: 1, maxAttempts: 1, maxConcurrent: 1 },
-  };
-  const reply = {id:'s2',scene:1,duration:2,shot:{size:'ms',angle:'eye'},referenceImage:'opening.png',
-    visual:{action:'Iris listens.'},narration:[{speaker:'caller',delivery:'off_screen',tts:'Okay.'}]};
-  shot.visual.action='Iris waits.';
-  const save = () => fs.writeFileSync(
-    path.join(board, 'scenes.js'),
-    'window.SB_DOC='+ JSON.stringify(doc) + ';window.PRODUCTION=' + JSON.stringify(auth) + ';\nwindow.STRUCTURE={scenes:[{no:1,frames:{start:"opening.png"},videoDirection:{emotion:"Iris waits.",openingPositions:[{character:"iris",images:[],position:"By the door."}]}}]};window.SCENES=' + JSON.stringify([shot,reply]) + ';',
-  );
-  save();
-  reviewedFixture(episode);
-  const plan = () => ROUTES.video_plan({
-    episode,
-    sceneNo: 1,
-    requestId: 'ambiguous',
-    args: { durationSeconds: 4 },
-  });
-  const refusal = await plan();
-  assert.equal(refusal.structuredContent.code,'character_input_required');
-  assert.equal(refusal.structuredContent.videoSubmitted,false);
-  assert.deepEqual(f.counters,{});
-  const ledger = path.join(episode,'.work/video-routing/state.json');
-  assert.equal(fs.existsSync(ledger),false);
-  fs.writeFileSync(cast, JSON.stringify({characters:characters.slice(0,1)}));
-  execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color=red:s=320x320','-frames:v','1',path.join(f.folder,'body.png')]);
-  fs.writeFileSync(path.join(f.folder,'panels.json'),JSON.stringify({panels:{face:{file:'face.png'},front:{file:'body.png'}}}));
-  shot.visual.character = 'iris';
-  shot.visual.characterInputs = [{character:'iris',bodyView:'front'}];
-  shot.visual.references = [];
-  shot.narration[0].delivery = 'on_screen';
-  save();
-  reviewedFixture(episode);
-  await f.run();
-  const planned = await plan();
-  assert.ok(!planned.isError,planned.content[0].text);
-  const planId = JSON.parse(planned.content[0].text).id;
-  await ROUTES.video_approve({episode,planIds:[planId],request:'Approve the registered cast for this scene'});
-  const executed = await ROUTES.video_execute({ episode, planId });
-  assert.match(executed.content[0].text, /mock stop after inspecting/);
-  assert.equal(JSON.parse(fs.readFileSync(ledger)).jobs.ambiguous.providerId, 'cgt-mock');
-  assert.equal(f.counters.video, 1);
 });

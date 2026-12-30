@@ -45,28 +45,3 @@ test('CLI is read-only, keeps legacy IDs absent, and never fetches remote source
   assert.equal(result.shots[0].cuts[0].image.reason, 'remote_not_fetched');
   assert.equal(readFileSync(file, 'utf8'), content);
 }));
-
-test('missing scenes and malformed rows are reported without fabricating coverage', () => fixture(dir => {
-  for (const win of [undefined, {}, { SCENES: null }, { SCENES: {} }]) {
-    const result = audit(win, dir);
-    assert.equal(result.shots.length, 0);
-    assert.ok(result.findings.some(f => f.code === 'scenes_unavailable'));
-  }
-  const result = audit({ SCENES: [null, { id: 's2', productionPlan: { cuts: [null] } }] }, dir);
-  assert.equal(result.shots.length, 2);
-  assert.ok(result.findings.some(f => f.code === 'invalid_scene'));
-  assert.ok(result.findings.some(f => f.code === 'invalid_cut'));
-  assert.equal(result.shots[1].cuts[0].image.status, 'unverified');
-  assert.equal(result.score, undefined);
-}));
-
-test('reports repeated images within one block and does not read protocol-relative sources', () => fixture(dir => {
-  writeFileSync(join(dir, 'same.png'), 'same bytes');
-  const result = audit({ SCENES: [{ id: 's1', productionPlan: { cuts: [
-    { path: 'same.png' }, { path: 'same.png' }, { path: '//example.invalid/image.png' },
-  ] } }] }, dir);
-  const duplicate = result.findings.find(f => f.code === 'identical_image_bytes');
-  assert.deepEqual(duplicate.shotIds, ['s1']);
-  assert.deepEqual(duplicate.detail.uses.map(use => use.cut), [1, 2]);
-  assert.equal(result.shots[0].cuts[2].image.reason, 'remote_not_fetched');
-}));

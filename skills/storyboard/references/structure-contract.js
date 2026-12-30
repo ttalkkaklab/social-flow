@@ -310,18 +310,20 @@
   // Focus describes distances. Several readable subjects can occupy the same focal plane.
   const DEPTH_SCHEMA = {
     type: 'object', additionalProperties: false, required: ['mode'],
-    description: 'Optical depth in this shot. Name the sharp plane or the subjects that remain clear across distances. Several people can share a plane.',
+    description: 'Optional optical depth. Omit unless the shot depends on focus. Name the sharp plane or the subjects that remain clear across distances. Several people can share a plane.',
     properties: {
-      mode: { type: 'string', enum: ['shallow', 'deep', 'none'], description: 'shallow = one plane sharp, the rest soft; deep = every named plane sharp at once; none = not applicable' },
+      mode: { type: 'string', enum: ['shallow', 'moderate', 'deep', 'none'], description: 'shallow isolates a plane, moderate keeps the action clear, deep connects near and far planes, none skips optical depth' },
       reads: { type: 'integer', minimum: 1, description: 'How many separate things the viewer must read in this frame at the same time (a face, a document, a person in the doorway)' },
-      focus: { type: 'string', minLength: 1, description: 'shallow: the sharp subject or subjects on the same focal plane' },
+      focus: { type: 'string', minLength: 1, description: 'Visible detail on one plane for shallow focus or within the action for moderate focus. Do not use a framing label' },
       focusId: { type: 'string', minLength: 1, description: 'Measured focus subject ID in the shared set. Use focus for the photographic intent.' },
-      planes: { type: 'array', minItems: 2, maxItems: 3, items: { type: 'string', minLength: 1 }, description: 'deep: what reads on each plane, listed front to back' },
+      planes: { type: 'array', minItems: 2, maxItems: 3, items: { type: 'string', minLength: 1 }, description: 'deep or moderate: what reads on each plane, listed front to back' },
+      planeIds: { type: 'array', minItems: 2, maxItems: 3, items: { type: 'string', minLength: 1 }, description: 'Optional spatial IDs in the same order as planes' },
       sound: { type: 'string', enum: ['near', 'full'], description: 'Historical input. Record new listening choices in sound.perspective independently of optical depth' },
       reason: { type: 'string', minLength: 1, description: 'Optional visual intent. Required for none to explain why optical depth does not apply' }
     },
     allOf: [
       { if: { properties: { mode: { const: 'shallow' } } }, then: { required: ['focus'] } },
+      { if: { properties: { mode: { const: 'moderate' } } }, then: { oneOf: [{required:['focus']}, {required:['planes']}] } },
       { if: { properties: { mode: { const: 'deep' } } }, then: { required: ['planes'] } },
       { if: { properties: { mode: { const: 'none' } } }, then: { required: ['reason'] } }
     ]
@@ -329,7 +331,26 @@
   const PHOTO_MODES = ['still_camera', 'generated_video', 'stock_video'];
   const FOCUS_EFFECTS = ['focus-in', 'rack-focus'];
   const photoRoute = mode => !mode || PHOTO_MODES.includes(mode);
-  function validateDepth(d) {
+  // Match a framing label at the end, including a subject followed by its shot size.
+  // Distance phrases like "the hand at medium distance" name an actual target.
+  const FRAME_CODE = /(?:^|[\s:·,(/-])(?:e?cu|mcu|m?fs|els|ls|ws|ms|ots|pov)$/i;
+  const FRAME_EN = /(?:^|[\s:·,(/-])(?:(?:extreme[ -]?)?(?:medium[ -]?)?close[ -]?up(?:[ -]?shot)?|(?:extreme[ -]?)?(?:wide|long|medium|full|two|three|group|bust|establishing|over[ -]the[ -]shoulder)[ -]?shot|(?:low|high|eye[ -]?level)[ -]?angle)$|^(?:medium|wide|full|long)$/i;
+  const FRAME_KO = /(?:^|[\s:·,(/-])(?:(?:익스트림\s*)?(?:미디[엄움]\s*)?(?:클로즈[ -]?업|클로즈|미디[엄움]|와이드|웨이스트|오버\s*숄더)(?:\s*[숏샷])?|(?:바스트|풀|롱|투|쓰리|그룹)\s*[숏샷]|(?:낮은|높은|고정|로우|하이|눈높이)\s*(?:시점|구도|앵글)|시점|구도)$|^바스트$/;
+  function depthTargetErrors(d) {
+    const errors = [];
+    for (const raw of [d?.focus, ...(Array.isArray(d?.planes) ? d.planes : [])]) {
+      const label = typeof raw==='string' && raw.trim().replace(/[).!。]+$/, '');
+      if (label && (FRAME_CODE.test(label) || FRAME_EN.test(label) || FRAME_KO.test(label)))
+        errors.push('"' + raw.trim() + '" describes framing. Name the visible detail to keep sharp.');
+    }
+    for (const key of ['planes','planeIds']) {
+      const values = d?.[key];
+      if (Array.isArray(values) && new Set(values.map(v=>String(v).trim().toLowerCase())).size !== values.length)
+        errors.push(key + ' must name distinct targets in near-to-far order');
+    }
+    return errors;
+  }
+  function validateDepth(d, historical = false) {
     if (!d || typeof d !== 'object' || Array.isArray(d)) return ['depth must be an object'];
     const errors = [], required = new Set(DEPTH_SCHEMA.required);
     Object.keys(d).forEach(k => {
@@ -340,44 +361,73 @@
       if (r.type === 'integer' && !posInt(v)) errors.push(k + ' must be a positive integer');
       if (r.type === 'array' && (!Array.isArray(v) || v.length < r.minItems || v.length > r.maxItems || v.some(x => !text(x)))) errors.push(k + ' lists two or three planes, front to back, each nonempty text');
     });
-    DEPTH_SCHEMA.allOf.forEach(b => { if (b.if.properties.mode.const === d.mode) b.then.required.forEach(k => required.add(k)); });
+    DEPTH_SCHEMA.allOf.forEach(b => { if (b.if.properties.mode.const === d.mode) b.then.required?.forEach(k => required.add(k)); });
     required.forEach(k => { if (d[k] === undefined) errors.push(k + ' is required for ' + (d.mode || 'depth')); });
     if (d.mode === 'none' && Object.keys(d).some(k => !['mode', 'reason'].includes(k))) errors.push('none carries only mode and reason');
     if (d.mode === 'shallow' && d.planes !== undefined) errors.push('shallow names one focus, not planes');
     if (d.mode === 'deep' && d.focus !== undefined) errors.push('deep names planes, not one focus');
+    if (d.mode === 'moderate' && (d.focus === undefined) === (d.planes === undefined))
+      errors.push('moderate requires either focus or planes');
+    if (d.planeIds !== undefined && (!Array.isArray(d.planes) || d.planes.length !== d.planeIds?.length || d.focusId !== undefined))
+      errors.push('planeIds must match planes one-to-one and replace focusId');
+    if (historical && (d.mode === 'moderate' || d.planeIds !== undefined)) errors.push('unknown historical depth');
+    return historical ? errors : errors.concat(depthTargetErrors(d));
+  }
+  function guideDepth(mode, focus, rack = false) {
+    const planes = Array.isArray(focus);
+    return {mode:!rack && mode === 'moderate' ? mode : planes ? 'deep' : 'shallow', ...(planes ? {planes:focus} : {focus})};
+  }
+  function shotDepthErrors(card) {
+    const depth = card.shot?.depth;
+    const errors = depth ? validateDepth(depth) : [];
+    for (const guide of card.visual?.guideFrames || []) {
+      const focus = guide.imageDirection?.focus;
+      if (focus !== undefined) errors.push(...validateDepth(guideDepth(depth?.mode, focus)));
+    }
+    const rack = card.shot?.techniques?.find(t=>t.id==='camera.rack-focus');
+    if (rack) for (const focus of [rack.from,rack.to]) errors.push(...depthTargetErrors({focus}));
     return errors;
   }
   function depthNeeded(s) {
     const sh = s && s.shot || {}, r = sh.render || {};
     if (!PLACED(s) || !photoRoute(r.mode)) return false;
     const effect = r.mode === 'still_camera' && r.camera && r.camera.effect;
-    const frame = framingOf(s);
-    return FOCUS_EFFECTS.includes(effect) || ['mcu','cu','choker','ecu'].includes(frame.size) || frame.cutRole === 'insert' ||
-      frame.viewpoint === 'ots' || ['two','three','group'].includes(frame.arrangement);
+    return FOCUS_EFFECTS.includes(effect);
   }
   function checkDepths(shots, draft) {
     const out = [];
+    const pictures = shots.filter(s => s && PLACED(s) && photoRoute(s.shot?.render?.mode) && !depthNeeded(s));
+    const directed = pictures.filter(s => ['shallow','moderate','deep'].includes(s.shot?.depth?.mode));
+    if (pictures.length >= 4 && directed.length * 4 >= pictures.length * 3)
+      out.push({level:'warn', where:'storyboard', what:'camera_depth_overuse: ' + directed.length + '/' + pictures.length +
+        ' shots specify depth. Remove routine focus instructions unless each changes how the audience feels or discovers a cue.'});
     shots.forEach((s, i) => {
       if (!s) return;
       const sh = s.shot || {}, d = sh.depth, r = sh.render || {};
       if (!photoRoute(r.mode)) return;
       const add = (msg, level) => out.push({ level: level || (draft ? 'later' : 'bad'), where: 'shot ' + (i + 1), what: 'shot.depth: ' + msg });
       if (d === undefined) {
-        if (depthNeeded(s)) add('name the sharp subject or planes and record shallow or deep, or none with a reason', s.scene && shots.some(x => x && x.scene === s.scene && x.shot && x.shot.depth) ? undefined : 'warn');
+        if (depthNeeded(s)) add('a still-camera focus effect needs shallow depth and a sharp subject');
         return;
       }
       const errors = validateDepth(d);
-      errors.forEach(msg => add(msg, 'bad'));
-      if (errors.length || d.mode === 'none') return;
+      const targets = depthTargetErrors(d);
+      errors.forEach(msg => add(msg, targets.includes(msg) ? 'warn' : 'bad'));
+      if (!d) return;
       const effect = r.mode === 'still_camera' && r.camera && r.camera.effect;
-      if (d.mode === 'deep' && FOCUS_EFFECTS.includes(effect)) add(effect + ' blurs every plane but one; deep focus keeps them all sharp — choose pull, pan, push or a hold, or declare shallow');
+      if (d.mode !== 'shallow' && FOCUS_EFFECTS.includes(effect)) add(effect + ' blurs every plane but one. Choose pull, pan, push or a hold, or declare shallow');
 
     });
     return out;
   }
-  function depthText(d) {
-    if (!d || validateDepth(d).length || d.mode === 'none') return '';
-    const intent = d.reason ? '; depth intent: ' + d.reason : '';
+  // Only signed Flow recovery requests the previous wording, including the old reason.
+  function depthText(d, historical = false) {
+    if (!d || validateDepth(d, historical).length || d.mode === 'none') return '';
+    if (d.mode === 'moderate') return 'Moderate depth of field: keep ' + (d.focus || d.planes.join(' and ')) +
+      ' crisp throughout the action, with gentle separation from the distant background';
+    if (d.mode === 'shallow' && !historical) return 'Shallow depth of field: keep ' + d.focus +
+      ' crisp with natural texture and gentle separation from the surroundings';
+    const intent = historical && d.reason ? '; depth intent: ' + d.reason : '';
     if (d.mode === 'shallow') return 'Shallow depth of field: only ' + d.focus + ' is sharp, everything nearer and farther falls softly out of focus' + intent;
     // "deep focus" is in neither the LTX nor the Vertex prompt guide; both read the planes spelled out front to back.
     const p = d.planes, middle = p.length > 2 ? ' through ' + p.slice(1, -1).join(' and ') + ' in the middle ground' : '';
@@ -442,10 +492,12 @@
       }
       const geography = sceneGeography(win, no);
       const locationConflict = geography.findings.some(f => f.code === 'scene_location_conflict');
-      const durations = shots.map(card => shotCoverageSeconds(card, scene?.videoDirection?.fps ?? 24));
+      const v2Composed = shotVideo()?.moments?.composed(win);
+      const durations = shots.map(card => shotCoverageSeconds(card, scene?.videoDirection?.fps ?? 24) ??
+        (v2Composed ? (shotVideo().moments.reviewTiming(card, scene, win.STORY?.language).seconds ?? undefined) : undefined));
       const seconds = durations.length && durations.every(Number.isFinite) ? durations.reduce((a, b) => a + b, 0) : null;
       return { no, exitTransition:scene?.exitTransition, firstShot:source.indexOf(shots[0]), lastShot:source.indexOf(shots.at(-1)), ...(scene?.referenceSplitFrom ? {referenceSplitFrom:scene.referenceSplitFrom} : {}), place: scene?.place, time: scene?.time, timeCue: scene?.timeCue, event: scene?.event, turn: scene?.turn,
-        locationId: geography.locationId ?? null, locationConflict,
+        locationId: geography.locationId ?? null, zone:shots[0]?.shot?.location?.zoneId, endZone:shots.at(-1)?.shot?.location?.route?.at(-1)??shots.at(-1)?.shot?.location?.zoneId, locationConflict,
         firstAction: [firstAction, scene?.summary, scene?.event].find(text) ?? null,
         lastAction: [lastAction, scene?.out, scene?.summary, scene?.event].find(text) ?? null, seconds,
         shotIds: shots.map(shot => shot.id ?? null), speakers: [...speakers], speakersKnown: identified };
@@ -459,7 +511,7 @@
       const speakers = [...new Set([...left.speakers, ...right.speakers])];
       const referenceSplit = right.referenceSplitFrom && right.referenceSplitFrom === (left.referenceSplitFrom ?? left.no);
       const samePlace = left.locationConflict || right.locationConflict ? null :
-        left.locationId && right.locationId ? left.locationId === right.locationId : same(left.place, right.place);
+        left.locationId && right.locationId ? left.locationId === right.locationId && left.endZone===right.zone : same(left.place, right.place);
       const sameTime = same(left.time, right.time);
       const timeContinues = continuesTime(normalize(right.time));
       const leftTiming = timings.get(left.no), rightTiming = timings.get(right.no);
@@ -691,11 +743,11 @@
   }
   /** timeMoves() and unseenTimeWords() as the lines a writing tool prints. Counts of the plan as written, never targets. */
   function timeDigest(win) {
-    if (win.STORY?.authoring !== 'story-first') return [];
+    if (win.STORY?.authoring !== 'story-first' && !shotVideo().isShotVideo(win)) return [];
     const moves = timeMoves(win), words = unseenTimeWords(win), lines = [];
     const bare = moves.filter(move => !move.cue);
     if (moves.length) lines.push(`time moves at ${moves.length} of ${sceneBoundaries(win).length} scene joins (into scene ${moves.map(move => `${move.to} by ${move.transition}`).join(', ')})` +
-      (bare.length ? ` — no timeCue for scene ${bare.map(move => move.to).join(', ')}: the time field never reaches the screen, so story_scene timeCue names what the viewer sees or hears (a changed prop, light, clothes as scene state, a line)`
+      (bare.length ? ` — no timeCue for scene ${bare.map(move => move.to).join(', ')}: the time field never reaches the screen, so story_scene timeCue names what the viewer sees or hears (a changed prop, light, clothes with a prop picture of their own, a line)`
         : ' — each names its cue'));
     if (words.length) lines.push(`shot sentences name time the picture cannot show: ${words.join(' · ')} — the model draws one moment; show the change (light, clothes, a prop) or drop the words`);
     const crowded = actionLoad(win).filter(shot => shot.seconds - shot.duration > 0.5);
@@ -1388,7 +1440,7 @@
       // A story-first scene says its own cue; the layout heuristics below read boards that carry space.layout.
       const moved = storyFirst && timeMoved.get(no);
       if (moved && !moved.cue)
-        warn(where, `time "${String(moved.time).trim()}" moves on from scene ${moved.from} but no timeCue says what the viewer sees or hears of it — a changed prop, light, clothes written as scene state or a line; the time field, a transition effect and drawn text reach nobody (rule 3)`);
+        warn(where, `time "${String(moved.time).trim()}" moves on from scene ${moved.from} but no timeCue says what the viewer sees or hears of it — a changed prop, light, clothes with a prop picture of their own or a line; the time field, a transition effect and drawn text reach nobody (rule 3)`);
       if (!text(sc && sc.timeCue) && sc && prevSc && text(sc.time) && text(prevSc.time) && compact(sc.place) === compact(prevSc.place) && compact(sc.time) !== compact(prevSc.time) && pictured.length) {
         const lay = String(pictured[0].s.shot.space.layout) + ' ' + String(pictured[0].s.shot.space.frame || '');
         const t = sc.time.trim();
@@ -1659,12 +1711,13 @@
     });
   }
 
-  function shotBoundaryFinding(win, shot, index, drafting = false) {
+  function shotBoundaryFinding(win, shot, index, drafting = false, historicalFlow = false) {
     const continuous = shotVideo()?.moments?.composed(win);
     if ((!continuous && win.STORY?.shotBoundaryVersion !== 1) || shot.shot?.render?.mode && shot.shot.render.mode !== 'generated_video') return;
     const where = shot.id || 'shot ' + (index + 1);
     const issue = (code, detail) => ({level:'bad', code, where, what:code + ': ' + where + ' ' + detail});
     const guides = shot.visual?.guideFrames || [];
+    const director = typeof module === 'object' && module.exports ? require('./scene-direction.js') : root.SCENE_DIRECTION;
     const directions = [shot.shot?.videoDesign?.action, shot.visual?.video?.promptSource?.action,
       shot.visual?.action, shot.timeline?.action, shot.timeline?.framing,
       ...(continuous ? [shot.shot?.videoDesign?.before,shot.shot?.videoDesign?.after,
@@ -1672,8 +1725,7 @@
         ...(shot.moments || []).map(m => m?.visible),
         ...(shot.performance || []).filter(e => e.kind === 'action').flatMap(e => [e.text,e.videoDirection]),
         shot.shot?.cameraWork?.path,shot.shot?.cameraWork?.cue,shot.shot?.cameraWork?.target,
-        shot.shot?.cameraWork?.end,shot.videoDirection?.prompt] : [])].filter(text);
-    const director = typeof module === 'object' && module.exports ? require('./scene-direction.js') : root.SCENE_DIRECTION;
+        shot.shot?.cameraWork?.end,historicalFlow ? shot.videoDirection?.prompt : director.savedFraming(shot)] : [])].filter(text);
     // A cut, or a later sentence that names another shot size without camera travel, is a second setup.
     // A continuous move that lands on another size stays on its card.
     const script = continuous ? director.orderedSpeech(shot).map(line => line?.tts) : [];
@@ -1685,9 +1737,10 @@
       const travel = /\b(?:camera|pull(?:s|ing)? (?:back|out)|push(?:es|ing)? in|doll(?:y|ies|ying)|zoom(?:s|ing)?|track(?:s|ing)?|pan(?:s|ning)?|tilt(?:s|ing)?|crane(?:s|d)?|orbit(?:s|ing)?|glid(?:e|es|ing)|drift(?:s|ing)?|eas(?:e|es|ing))\b/i;
       return [...prose.matchAll(size)].some(found => !travel.test(prose.slice(found.index).replace(/^[.;]\s*/,'').split(/[.;]/)[0]));
     };
-    if (guides.slice(1).some(frame => frame.triggers?.includes('angle') && !(continuous && frame.cameraAnchor)) ||
-        directions.some(changesSetup))
-      return issue('shot_setup_change', 'needs a separate card and opening when the camera composition or shot size changes. Keep a continuous camera move on this card.');
+    const cutWords = directions.find(changesSetup);
+    if (cutWords || guides.slice(1).some(frame => frame.triggers?.includes('angle') && !(continuous && frame.cameraAnchor)))
+      return issue('shot_setup_change', 'needs a separate card and opening when the camera composition or shot size changes. Keep a continuous camera move on this card.' +
+        (cutWords ? ' This direction reads as a cut: "' + (cutWords.split(/(?<=[.!?;])\s+|\n+/).find((part, i) => changesSetup((i ? '. ' : '') + part)) ?? cutWords) + '"' : ''));
     const lines = (continuous ? director.orderedSpeech(shot) : shot.narration || []).filter(line => text(line?.tts));
     if (!lines.length && (!continuous || drafting)) return;
     const scene = win.STRUCTURE?.scenes?.find(row => row.no === shot.scene);
@@ -1818,7 +1871,7 @@
       bad(sceneLabel, 'the slugline lists multiple places');
     if (scene.locationId && sheet && scene.locationId !== sheet.id)
       bad(sceneLabel, 'the slugline identifies ' + sheet.id + ' but the scene selects ' + scene.locationId);
-    let locationId = anchor, setId;
+    let locationId = anchor, setId, lastZone;
     for (const card of Array.isArray(win.SCENES) ? win.SCENES : []) {
       if (!card || card.scene !== no) continue;
       const where = card.id || sceneLabel;
@@ -1834,6 +1887,10 @@
         }
       }
       const binding = card.shot?.location;
+      if(binding?.zoneId){
+        if(lastZone && lastZone!==binding.zoneId)bad(where,'use a connected route or a new scene to leave '+lastZone);
+        lastZone=binding.route?.at(-1)||binding.zoneId;
+      }
       const sheetForSet = binding?.manifest && sheets.find(entry => entry.manifest === binding.manifest);
       const ids = [card.locationId, card.visual?.locationId, sheetForSet?.id || (versioned || scene.locationId ? binding?.id : undefined), proposed && proposed.id === card.id && proposed.location].filter(text);
       if (versioned && (PLACED(card) || card.shot?.render?.mode === 'generated_video' || card.shot?.render?.mode === 'still_camera') && !declared && !ids.some(id => id === anchor || normalize(id) === place))
@@ -1881,12 +1938,12 @@
         else if (ids.has(s.id)) bad(where, `id: duplicate ${s.id} (already used by shot ${ids.get(s.id)})`);
         else ids.set(s.id, i + 1);
       }
-      if (TYPES.indexOf(s.type) < 0) bad(where, 'unsupported shot type');
-      if (s.shot?.render?.mode !== undefined && !RENDER_MODES.includes(s.shot.render.mode)) bad(where, 'unsupported render mode');
+      if (TYPES.indexOf(s.type) < 0) bad(where, 'unsupported shot type ' + JSON.stringify(s.type));
+      if (s.shot?.render?.mode !== undefined && !RENDER_MODES.includes(s.shot.render.mode)) bad(where, 'unsupported render mode ' + JSON.stringify(s.shot.render.mode));
       // No renderer draws marks over a clip (owner decision 2026-10-18): the retired footage route cannot execute.
       if (s.visual?.slide?.treatment === 'footage') bad(where, 'treatment:"footage" is retired — nothing is drawn over video; use an editorial motion diagram or a clean clip');
       const matchShot = s.shot?.eyeline?.matchShot;
-      if (matchShot !== undefined && (!posInt(matchShot) || !shots[matchShot - 1] || matchShot === i + 1)) bad(where, 'eyeline.matchShot must reference another existing shot');
+      if (matchShot !== undefined && (!posInt(matchShot) || !shots[matchShot - 1] || matchShot === i + 1)) bad(where, 'eyeline.matchShot must reference another existing shot, not ' + matchShot);
       if (s.duration !== undefined && (!Number.isFinite(s.duration) || s.duration <= 0)) bad(where, 'duration must be finite and positive');
       if (s.narration !== undefined && !Array.isArray(s.narration)) bad(where, 'narration must be an array');
       if (Array.isArray(s.narration)) s.narration.forEach((n, j) => {
@@ -1901,11 +1958,11 @@
           const transcript = win.STORY?.transcripts?.find(item => item.shot === i + 1 && item.source === (s.visual?.reuse?.clip || s.visual?.clip));
           const groups = (s.narration || []).length ? s.narration : transcript?.groups;
           if (!Number.isInteger(e.group) || e.group < 1 || !Array.isArray(groups) || !groups[e.group - 1])
-            bad(where, 'performance speech references a missing narration group');
+            bad(where, 'performance speech references a missing narration group (event ' + (j + 1) + ', group ' + e.group + ')');
         }
       });
       if (s.type === 'broll' && (!Number.isInteger(s.after) || s.after < 0 || !shots[s.after] || ['broll','outro'].includes(shots[s.after].type)))
-        bad(where, 'broll.after must reference a main shot by zero-based index');
+        bad(where, 'broll.after must reference a main shot by zero-based index, not ' + s.after);
     });
     const st = win.STRUCTURE;
     if (st === undefined) return out;
@@ -1918,11 +1975,11 @@
       if (!sc || !posInt(sc.no)) bad('structure', 'scene.no must be a positive integer');
       else if (sceneNos.has(sc.no)) bad('structure', 'duplicate scene.no ' + sc.no);
       else sceneNos.add(sc.no);
-      if (sc?.render !== undefined && !RENDER_MODES.includes(sc.render?.mode)) bad('scene ' + sc.no, 'unsupported render mode');
+      if (sc?.render !== undefined && !RENDER_MODES.includes(sc.render?.mode)) bad('scene ' + sc.no, 'unsupported render mode ' + JSON.stringify(sc.render?.mode));
       if (sc?.exitTransition !== undefined) {
         const effect = sc.exitTransition?.transition;
         if (effect === 'end' && sc.no !== lastScene) bad('scene ' + sc.no, 'end is only valid after the final scene. Choose the edit into the next scene.');
-        else if (effect !== 'end' && !TRANSITION_RE.test(effect)) bad('scene ' + sc.no, 'Unknown exitTransition');
+        else if (effect !== 'end' && !TRANSITION_RE.test(effect)) bad('scene ' + sc.no, 'Unknown exitTransition ' + JSON.stringify(effect));
       }
     });
     for (const sc of st.scenes.filter(s => s && (s.directionDefaults?.cameraMoves || win.STORY?.sceneCameraVersion >= 1 ||
@@ -1944,7 +2001,7 @@
       sequences.add(q.id);
       q.scenes.forEach(no => { if (!sceneNos.has(no)) bad('structure', 'sequence references unknown scene ' + no); });
     });
-    shots.forEach((s,i) => { if (s && s.scene !== undefined && !sceneNos.has(s.scene)) bad('shot ' + (i+1), 'scene reference does not exist'); });
+    shots.forEach((s,i) => { if (s && s.scene !== undefined && !sceneNos.has(s.scene)) bad('shot ' + (i+1), 'scene reference does not exist: ' + s.scene); });
     // A board started with story_sequence is written sequence → scene → shot story, then each
     // shot's characters, then its lines and icon attributes (user directive 2026-10-31). Older
     // boards keep their contract; production_workflow checks the story when text_storyboard completes.
@@ -2102,7 +2159,7 @@
     return blockers.concat(check(win, opts).map(f => ({...f, level: f.level === 'later' ? 'later' : 'warn'})));
   }
   const PRODUCTION_MODES = ['full_video','video_80','video_50','video_30','video_lt10','no_video'];
-  const api = { VERSION, MOVING_JOIN_SECONDS, photoRoute, episodeTitle, COMPOSITION_SCHEMA, validateComposition, compositionNeeded, checkCompositions, compositionText, DEPTH_SCHEMA, validateDepth, depthNeeded, checkDepths, depthText, EYELINE_SCHEMA, validateEyeline, checkEyelines, eyelineNeeded, eyelineText, VOCAB: { SCALES: SIZES.slice(0, SIZES.indexOf('insert')), SIZES, ANGLES, TYPES, BEATS, INFO_TYPES, SHARE_TYPES, HOOK_TYPES, HOOK_FORMS, ARCS,
+  const api = { VERSION, MOVING_JOIN_SECONDS, photoRoute, episodeTitle, COMPOSITION_SCHEMA, validateComposition, compositionNeeded, checkCompositions, compositionText, DEPTH_SCHEMA, guideDepth, shotDepthErrors, depthTargetErrors, validateDepth, depthNeeded, checkDepths, depthText, EYELINE_SCHEMA, validateEyeline, checkEyelines, eyelineNeeded, eyelineText, VOCAB: { SCALES: SIZES.slice(0, SIZES.indexOf('insert')), SIZES, ANGLES, TYPES, BEATS, INFO_TYPES, SHARE_TYPES, HOOK_TYPES, HOOK_FORMS, ARCS,
                                   RENDER_MODES, PRODUCTION_MODES, CHARGES_OPEN, CHARGES_CLOSE, TRANSITION_RE },
                 check, sequenceRanges, replayReferences, sceneGeography, sceneBoundaries, joinOwner, modelJoin, sceneExitPlan, boundPictureBeat, sceneEditReview, sceneEditFindings, sceneBoundaryFindings, continuityReviews, timeMoves, timeDigest, actionLoad, shotCoverageSeconds, shotSpeakerFinding, shotBoundaryFinding, shotSentenceFinding, executionCheck, guidedCheck, castOf, outlineGaps, castGaps, iconGaps, imageGaps, shotImage, promptBasis, promptDrift, videoLines, sync, outline, slugOf, ownerOf };
   if (typeof module === 'object' && module.exports) module.exports = api;

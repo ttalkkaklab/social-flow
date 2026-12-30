@@ -31,14 +31,14 @@ by `models.json` (`models.video`, `production.previzRenderer`); a growth plan's
 | Stills — cover, scene stills, slide art plates | the saved image model's `image.*` row | host tool at $0 on the allowance; gpt-image by its saved quality tier; Z-Image and MLX at $0. `cost-preview.js` reads the saved model for every still |
 | Generated video | the saved video model's row (`seedance.*`, `video.host`, `video.astra`, `video.mlx`) | Seedance bills the requested seconds; a reference-video lane bills input plus output seconds |
 | Narration | `tts.gemini-*` or `tts.elevenlabs*` by the saved speech model | quantity is characters ÷ 1000; ElevenLabs logs the metered header, not the text length (cost-tally.md) |
-| BGM | ACE Music usage from its receipt | Scope the estimate to the spotted cue and report an unconfirmed price as unknown. |
+| BGM | Google Lyria usage from its receipt | Scope the estimate to the spotted cue and report an unconfirmed price as unknown. |
 | Ken Burns stills, HTML motion slides, ffmpeg assembly | free | the builder's work; no vendor call |
 
 Measured points worth keeping as history: a still-only short with one gpt high cover ran
 about $0.27–0.29; a 6 s previz-guided hook on Seedance 2.0 mini 720p about $0.54 and
-$2.74 on 2.0 1080p. The `veo.*`, `omni.*` and Seedance 1.x rows stay in `prices.tsv` only
-so ledgers written before 2026-10-31 still price; those models left the plugin that day
-because none takes a voice reference.
+$2.74 on 2.0 1080p. The Gemini API `veo.*` rows, the per-call `omni.*` rows and the
+Seedance 1.x rows stay in `prices.tsv` only so ledgers written before 2026-10-31 still price.
+`veo.vertex.*` and `omni.1.2-flash.*` price current models.
 
 ## Choosing cuts before pricing them
 
@@ -106,6 +106,4 @@ unconfirmed values as `?` — a `?` fails the report and summons a human. Fill
 in an invented number and the cap is silently disarmed.
 
 The Seedance prices are **derived** — official example prices divided by
-seconds. The Lyria clip price was promoted to **official** on 2026-08-15. The one item still unconfirmed is **`music.lyria-realtime`** — the
-official price table has no row for it at all. One billed call and an actual
-invoice would upgrade its grade.
+seconds. The Lyria clip price was promoted to **official** on 2026-08-15.

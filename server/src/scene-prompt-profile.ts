@@ -1,3 +1,5 @@
+import { HIGGSFIELD_MUSE } from './higgsfield-contract.js';
+
 // These choices describe prompt syntax. Wire capabilities and model pricing belong to the adapters.
 export interface ScenePromptProfile {
   writer?: SceneWriter;
@@ -49,7 +51,7 @@ const PAGES = 'skills/generate-cut-videos/references/';
 const pages: Partial<Record<SceneWriter, string>> = {
   omni: 'prompt-gemini-omni.md', hostedH3: 'prompt-h3.md', fastH3: 'prompt-h3.md', gatewayH3: 'prompt-h3.md', msr: 'prompt-ltx-msr.md', seedance: 'prompt-seedance.md', muse: 'prompt-muse.md', wan: 'prompt-wan.md', kling: 'prompt-kling.md',
 };
-// Figures and their sources: docs/research/2026-11-25-reference-limits.
+// Figures and their sources: 7b274f7a:docs/research/2026-11-25-reference-limits.
 const seedance20: RecommendedRanges = {people: 4, assets: 5, source: 'Dreamina Seedance 2.0 series prompt guide'};
 const seedance25: RecommendedRanges = {people: 8, voices: 5, voiceSeconds: [5, 10], source: 'Seedance 2.5 prompt guide'};
 const fastH3: RecommendedRanges = {frames: 345, source: 'MiniMax-H3 reference pipeline, 5 to 15 seconds at 24 fps'};
@@ -77,8 +79,11 @@ export function promptGuidance(tool?: string, model?: unknown): PromptGuidance {
   const series = profile.writer === 'seedance' ? seedanceSeries(model) : undefined;
   const note = series === '2.0' ? ' This series follows shot numbers and does not follow timestamps, so leave each shot\'s length to the model.'
     : series === '2.5' ? ' Use numbered shots with the version-specific reference labels.' : '';
-  const recommended = series === '2.0' ? seedance20 : series === '2.5' ? seedance25 : tool === 'fasth3_omni_reference' ? fastH3 : (tool === 'muse_reference' || tool === 'muse_extend') ? muse20 : undefined;
-  return {guide: sceneWritingGuide(profile) + note, ...(page ? {reference: PAGES + page} : {}), ...(recommended ? {recommended} : {})};
+  const recommended = series === '2.0' ? seedance20 : series === '2.5' ? seedance25 : tool === 'fasth3_omni_reference' ? fastH3 : (tool === 'muse_reference' || tool === 'muse_extend' || tool === 'higgsfield_scene' && profile.writer === 'muse') ? muse20 : undefined;
+  const guide = tool === 'higgsfield_scene' && profile.writer === 'muse'
+    ? 'Use @Image1 for appearance, @Audio1 for the corresponding speaker and @Video1 for motion. In edit and extension modes @Video1 is the source clip. Preserve the named voice bindings in the template.'
+    : sceneWritingGuide(profile) + note;
+  return {guide, ...(page ? {reference: PAGES + page} : {}), ...(recommended ? {recommended} : {})};
 }
 
 /** One finding for each count outside the recommended range. An empty list says nothing about quality. */
@@ -164,6 +169,7 @@ const operations: Readonly<Partial<Record<string, ScenePromptProfile>>> = {
 
 export function scenePromptProfile(tool?: string, model?: unknown): Readonly<ScenePromptProfile> {
   if (tool === 'astra_genai_scene' && model === 'minimax-h3') return {...pictureTags, writer:'gatewayH3'};
+  if (tool === 'higgsfield_scene' && model === HIGGSFIELD_MUSE) return {...muse, allowsGeneratedVoice: true};
   const profile = operations[tool ?? ''] ?? ordered;
   // Seedance 2.5 added the @ prefix for multimodal reference inputs.
   if (profile.writer === 'seedance' && seedanceSeries(model) === '2.5')

@@ -143,5 +143,5 @@ chmod 600 "$DEST"
   scopes, reissue via §3–§4 and swap only the `refresh_token` in the JSON
   (keep `client_id`/`client_secret`).
 - **Custom thumbnails · Related video**: they need at least phone verification
-  (intermediate features), and the Shorts portrait-surface thumbnail can't be
-  changed via API (web Studio "Select from video" or the YouTube app only).
+  (intermediate features), and the Shorts portrait frame is set in
+  web Studio ("Select from video") or the YouTube app (publish rule 9).

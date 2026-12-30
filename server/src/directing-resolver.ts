@@ -1,4 +1,6 @@
+import { checkRead, detailsIn, faceCue, footCue, foreground, hasHand, sharedGesture, visibleNow, type FrameView } from './frame-evidence.js';
 import {
+  compareOpeningSizes,
   depthIntentFindings,
   directingFromIntent,
   physicalOpening,
@@ -19,6 +21,7 @@ import {
 } from './directing-context.js';
 import {
   sameCameraSetup,
+  isReciprocalOts,
   sameIntentMeaning,
   scaleBand,
   scaleRank,
@@ -44,6 +47,7 @@ export interface MomentRequirement {
   needs: readonly VisualNeed[];
   status: 'supported' | 'conflict' | 'unknown';
   note?: string;
+  review?: string;
 }
 
 export interface DirectingFinding {
@@ -58,13 +62,15 @@ export interface DirectingFinding {
     | 'emotion_shift_cut_review'
     | 'insert_cut_review'
     | 'moment_coverage_conflict'
+    | 'moment_coverage_review'
     | 'cross_scene_setup_repeat'
     | 'cycle_camera_flatline'
+    | 'staged_ensemble_repeat'
     | 'action_chaos_cinema_run'
     | 'action_missing_geography_setup'
     | 'action_vertical_pan_risk'
     | 'action_rhythm_flatline';
-  level: 'warn';
+  level: 'warn' | 'bad';
   scope: 'shot' | 'moment' | 'sequence';
   shotId?: string;
   momentId?: string;
@@ -76,7 +82,7 @@ export interface DirectingFinding {
 }
 
 export interface ShotDirectingGuide {
-  basis?: {priority:'physical'|'viewer'|'detail';videoType?:string;feel?:string;info?:string;openingCue?:string;actionKind?:string;phase?:string};
+  basis?: {priority:'physical'|'viewer'|'detail';videoType?:string;feel?:string;info?:string;openingCue?:string;actionKind?:string;phase?:string;alternatives?:ReturnType<typeof compareOpeningSizes>};
   /** Preserves DirectingHint.size contract for scene_camera_review consumers. */
   opening?: DirectingHint;
   moments: readonly MomentRequirement[];
@@ -96,7 +102,7 @@ const FACIAL_READABLE_SCALES = new Set<Scale>(['mcu', 'cu', 'choker', 'ecu']);
 const HORIZONTAL_PAN_TECHNIQUES = new Set(['camera.pan-left', 'camera.pan-right', 'camera.whip-pan']);
 
 const BODY_CONSEQUENCE_RE = /무릎|쓰러|넘어|밀려|날아|구르|바닥|벽에|균형|휘청|미끄러|주저앉|\b(kneels?|drops?\s+to|falls?|staggers?|skids?|flies?\s+back|slams?\s+into|loses?\s+balance|hits?\s+the\s+(?:floor|ground|wall)|crashes?)\b/i;
-const FACIAL_RESPONSE_RE = /표정|눈빛|눈동자|눈물|얼굴|공포|경악|충격|질려|올려다보|미소|활짝 웃|입술|굳는다|떨린다|\b(face|expression|eyes?|gaze|tears?|lips?|smil(?:es?|ed|ing)|grin(?:s|ned|ning)?|terrified|horror|shock\w*|looks?\s+up|wide[- ]eyed|flinches?|grimaces?)\b/i;
+const FACIAL_RESPONSE_RE = /표정|눈빛|눈동자|눈물|얼굴|공포|경악|충격|질려|올려다보|미소|활짝 웃|입술|\b(face|expression|eyes?|gaze|tears?|lips?|smil(?:es?|ed|ing)|grin(?:s|ned|ning)?|terrified|horror|shock\w*|looks?\s+up|wide[- ]eyed|flinches?|grimaces?)\b/i;
 const DETAIL_CUE_RE = /팔찌|손목|반지|목걸이|쪽지|메모|편지|열쇠|초침|방아쇠|칼날|휴대폰\s*화면|\b(bracelets?|wrists?|rings?|necklaces?|notes?|letters?|keys?|triggers?|blades?|second\s*hand|phone\s*screen)\b/i;
 const FOOTWORK_RE = /발차기|디딤발|발뒤꿈치|발끝|발을\s*(?:딛|구르)|\b(?:kicks?|kicking|footwork|boots?|heels?|feet|toes?|planted foot|supporting foot)\b/i;
 const WITHHELD_GEOGRAPHY_RE = /어둠|암흑|숨어|잠입|은신|화면\s*밖|손전등|안개|\b(darkness|hidden|stealth|infiltrat\w*|off[- ]screen|flashlight|unseen|ambush)\b/i;
@@ -105,10 +111,11 @@ const STATIC_CAMERA_RE = /^(?:camera\.static|static|fixed|locked(?:[- ]off)?|hol
 const isStatic = (technique?: string) => !technique || STATIC_CAMERA_RE.test(technique.trim());
 
 function classifyMomentNeeds(shot: ShotDirectingContext, m: MomentEvidence): VisualNeed[] {
-  const text = [m.visible, m.response, m.consequence].filter(Boolean).join(' ');
+  const text = visibleNow(m.visible,true);
+  const response = visibleNow(m.response ?? '',true);
   const needs = new Set<VisualNeed>();
 
-  if (shot.cutRole === 'insert') return ['detail'];
+  if (shot.cutRole === 'insert') needs.add('detail');
   const physical = shot.actionKind !== 'stillness' && !shot.cutRole;
   const interval = !m.phase && physicalInterval(shot.actionKind,m.visible);
   const exchange = m.phase === 'start' || m.phase === 'change' || interval;
@@ -121,20 +128,15 @@ function classifyMomentNeeds(shot: ShotDirectingContext, m: MomentEvidence): Vis
       else if (shot.actionKind === 'sustained') needs.add('sustained_action');
       else if (!['solo','ensemble'].includes(shot.actionKind ?? '')) needs.add('contact');
     }
-  } else if (m.phase === 'reaction') {
-    const hasBody = BODY_CONSEQUENCE_RE.test(text);
-    const hasFace = FACIAL_RESPONSE_RE.test(text);
-    if (hasBody) needs.add('body_consequence');
-    if (hasFace) needs.add('facial_response');
-    if (!hasBody && !hasFace) {
-      needs.add(shot.cutRole === 'reaction' ? 'facial_response' : 'body_consequence');
-    }
   } else {
-    if (shot.cutRole === 'reaction' || FACIAL_RESPONSE_RE.test(text)) needs.add('facial_response');
-    if (BODY_CONSEQUENCE_RE.test(text) && shot.actionEvidence !== 'unknown') needs.add('body_consequence');
+    // A reaction can be an empty seat. Its editorial role says nothing
+    // about which part of a body has to be in frame.
+    if (FACIAL_RESPONSE_RE.test(text) || faceCue.test(text) || faceCue.test(response)) needs.add('facial_response');
+    if (shot.cutRole !== 'insert' && shot.actionEvidence !== 'unknown' &&
+        BODY_CONSEQUENCE_RE.test(text.replace(/\b(?:tears?|drops?) (?:falls?|drops?)\b/gi,''))) needs.add('body_consequence');
   }
 
-  if (DETAIL_CUE_RE.test(text)) needs.add('detail');
+  if (DETAIL_CUE_RE.test(text) || detailsIn(text).length || hasHand(text) || footCue.test(text)) needs.add('detail');
   if (scaleContrast.test(text)) needs.add('scale_reference');
 
   return [...needs];
@@ -160,7 +162,18 @@ function evaluateMoment(
   if (!needs.length) needs.push('visible_cue');
 
   const scale = effectiveScaleAtMoment(shot, m, idx, total);
+  const cue = visibleNow(m.visible,true);
+  const soleMove = total === 1 && !isStatic(shot.camera.cameraTechnique) && !!shot.closingSize;
+  const review = (message:string):MomentRequirement =>
+    ({momentId:m.momentId,needs,status:'unknown',review:message});
   if (!scale) {
+    // Direction drafts can still be edited before an opening exists.
+    // The camera review separately requires an authored opening size.
+    if (!shot.openingSize && isStatic(shot.camera.cameraTechnique) && !m.phase)
+      return {momentId:m.momentId,needs,status:'unknown'};
+    if (m.requiresRead && needs.every(n=>n==='facial_response') &&
+        shot.openingSize && shot.closingSize && [shot.openingSize,shot.closingSize].every(s=>FACIAL_READABLE_SCALES.has(s)))
+      return review('Confirm the face stays in view through this interval or give the moment its own cameraSize.');
     const decisive = m.requiresRead || m.phase === 'change' || needs.includes('footwork') ||
       (!m.phase && physicalInterval(shot.actionKind,m.visible));
     return { momentId: m.momentId, needs, status: 'unknown',
@@ -168,23 +181,52 @@ function evaluateMoment(
   }
 
   const notes: string[] = [];
+  const reviews: string[] = [];
   const wantsPhysical = needs.includes('spatial_relation') || needs.includes('body_consequence') || needs.includes('support');
   const wantsFace = needs.includes('facial_response');
   const wantsScale = needs.includes('scale_reference');
+
+  const opening = idx===0 ? shot.card.visual?.camera?.view as FrameView | undefined : undefined;
+  if (m.requiresRead) {
+    const landing = idx > 0 && idx === total-1 ? shot.card.shot?.landing : undefined;
+    const guide = m.compositionFraming;
+    const view = opening ?? landing ??
+      (guide?.evidence ? {subject:guide.subjectId,crop:guide.evidence} : undefined);
+    const check = checkRead(cue,view,WIDE_SCALES.has(scale),TIGHT_SCALES.has(scale));
+    if (check.conflict) {
+      if (soleMove) reviews.push(check.conflict+' Identify when the moving frame reaches the detail.');
+      else notes.push(check.conflict);
+    }
+    if (check.review) reviews.push(check.review);
+    const window = m.readWindow;
+    if (window && TIGHT_SCALES.has(scale)) {
+      const overlap = shot.moments.find((other,j)=>{
+        if (j>=idx || !other.requiresRead || !other.readWindow ||
+            other.readWindow.end<=window.start || other.readWindow.start>=window.end) return false;
+        const earlier = effectiveScaleAtMoment(shot,other,j,total);
+        return earlier && TIGHT_SCALES.has(earlier) &&
+          faceCue.test(visibleNow(other.visible,true)) !== faceCue.test(cue) &&
+          (needs.includes('detail') || detailsIn(visibleNow(other.visible,true)).length);
+      });
+      if (overlap) reviews.push('Show how this cue shares the frame with '+overlap.momentId+' during their overlapping read windows.');
+    }
+  }
 
   if (needs.includes('footwork') && !['els','ls','ws','fs'].includes(scale)) {
     notes.push(`${m.momentId} requires footwork but ${scale} crops the feet. Frame the support and travel or isolate the detail in an insert.`);
   } else if (wantsPhysical && (TIGHT_SCALES.has(scale) || scale === 'mcu')) {
     notes.push(`${m.momentId} needs ${needs.join('/')} but is framed tightly (${scale}).`);
   }
-  if (needs.includes('detail') && WIDE_SCALES.has(scale) && shot.cutRole === 'insert') {
+  if (needs.includes('detail') && WIDE_SCALES.has(scale) && shot.cutRole === 'insert' && !foreground.test(cue+' '+(opening?.crop ?? ''))) {
     notes.push(`${m.momentId} is a detail insert in ${scale}. Verify the detail fills enough of the frame.`);
   }
 
   // Facial response at the end of a shot or on a static wide shot needs a tight framing or landing.
   if (wantsFace && WIDE_SCALES.has(scale)) {
     const laterTightLanding = idx < total - 1 && Boolean(shot.closingSize && FACIAL_READABLE_SCALES.has(shot.closingSize));
-    if (m.requiresRead || (!laterTightLanding && (isStatic(shot.camera.cameraTechnique) || idx === total - 1))) {
+    if (m.requiresRead && ((scale==='mfs' && sharedGesture(cue)) || (soleMove && FACIAL_READABLE_SCALES.has(shot.closingSize!)))) {
+      reviews.push('Verify the expression at delivery size during its read window. Name the other visible cue or the arrival of the close view.');
+    } else if (m.requiresRead || (!laterTightLanding && (isStatic(shot.camera.cameraTechnique) || idx === total - 1))) {
       notes.push(`${m.momentId} needs facial_response but is wide (${scale}) when the expression must read.`);
     }
   }
@@ -196,6 +238,7 @@ function evaluateMoment(
   if (notes.length) {
     return { momentId: m.momentId, needs, status: 'conflict', note: notes.join(' ') };
   }
+  if (reviews.length) return review(reviews.join(' '));
   return { momentId: m.momentId, needs, status: 'supported' };
 }
 
@@ -226,7 +269,7 @@ function alignmentFindings(shot: ShotDirectingContext, physical: boolean): Direc
   const flag = (code:DirectingFinding['code'],message:string) =>
     findings.push({code,level:'warn',scope:'shot',shotId:shot.shotId,consequential:true,message});
   const camera = shot.camera;
-  const cue = [shot.info,shot.moments[0]?.visible].filter(Boolean).join(' ');
+  const cue = [shot.moments[0]?.visible,shot.info].map(s=>visibleNow(s ?? '')).join(' ');
   const focus = camera.focusTarget ?? '';
   const face = !physical && shot.cutRole !== 'insert' && FACE_CUE.test(cue) && !HIDDEN.test(cue);
   if (face && (['overhead','ground'].includes(camera.angle) || camera.viewMode === 'rear')) {
@@ -258,13 +301,14 @@ function evaluateShot(ctx: SequenceDirectingContext, shot: ShotDirectingContext)
     why:'Make the decisive detail legible without revealing the next state.',
     angleHint:'Choose a clear line to the contact point. Use overhead for surface geometry.',
     moveHint:'Hold through contact unless a shift uncovers the evidence.',
-    depthHint:'Keep both edges of the interaction legible. Separate overlapping hands.',
+    ...(shot.card.shot?.depth && shot.card.shot.depth.mode !== 'none' ? {depthHint:'Keep both edges of the interaction legible. Separate overlapping hands.'} : {}),
   } : undefined;
   const opening = insert ?? physical ?? directingFromIntent(shot.card.shot,first?.visible);
   const basis: ShotDirectingGuide['basis'] = {
     priority: insert ? 'detail' : physical ? 'physical' : 'viewer',
     videoType: ctx.videoType, feel:shot.feel, info:shot.info, openingCue:first?.visible,
     actionKind:shot.actionKind, phase:first?.phase,
+    ...(!opening ? {alternatives:compareOpeningSizes(shot.feel,first?.visible || shot.info)} : {}),
   };
   const landing = shot.closingSize || shot.closingSubject
     ? { ...(shot.closingSubject ? { subject: shot.closingSubject } : {}), ...(shot.closingSize ? { size: shot.closingSize } : {}) }
@@ -338,11 +382,15 @@ function evaluateShot(ctx: SequenceDirectingContext, shot: ShotDirectingContext)
         message:`${m.momentId} cameraSize ${m.cameraSize} disagrees with its opening, landing or composition guide. Reconcile the planned crop.`});
     }
   }
-  for (const req of moments) {
+  for (const [index,req] of moments.entries()) {
+    if (req.review) {
+      findings.push({code:'moment_coverage_review',level:'warn',scope:'moment',shotId:shot.shotId,
+        momentId:req.momentId,consequential:true,message:req.review});
+    }
     if (req.note) {
       findings.push({
         code: 'moment_coverage_conflict',
-        level: 'warn',
+        level: shot.moments[index].requiresRead ? 'bad' : 'warn',
         scope: 'moment',
         shotId: shot.shotId,
         momentId: req.momentId,
@@ -384,6 +432,41 @@ function hasDistinctIntents(run: readonly ShotDirectingContext[]): boolean {
     if (!sameIntentMeaning(valid[0], valid[i])) return true;
   }
   return false;
+}
+
+// A change of pitch can leave the same two people at the same apparent scale.
+// Compare the optical axes in the shared set, including across scene boundaries.
+function repeatedEnsemble(run: readonly ShotDirectingContext[]): boolean {
+  const first = run[0];
+  if (!first.camera.size || !hasDistinctIntents(run)) return false;
+  const axes: number[][] = [];
+  let shared: string[] | undefined;
+  let set: string | undefined;
+  for (const [i, shot] of run.entries()) {
+    const camera = shot.camera;
+    if (shot.intentionalHoldMotif || !isStatic(camera.cameraTechnique) || camera.rackFocus ||
+        camera.size !== first.camera.size || camera.depthMode !== first.camera.depthMode ||
+        (i && isReciprocalOts(run[i-1].camera, camera))) return false;
+    const location = shot.card.shot?.location as {id?:string; staging?:{
+      actors?: {id:string}[]; camera?: {position:number[]; target:number[]}[]
+    }} | undefined;
+    if (!location?.id || (set && location.id !== set)) return false;
+    set = location.id;
+    const staging = location.staging;
+    if (!Array.isArray(staging?.actors)) return false;
+    const actors = new Set(staging.actors.map(a => a?.id).filter(Boolean));
+    shared = shared ? shared.filter(id => actors.has(id)) : [...actors];
+    if (shared.length < 2) return false;
+    const key = staging.camera?.[0];
+    if (!key || ![key.position,key.target].every(v => Array.isArray(v) && v.length === 3 && v.every(Number.isFinite))) return false;
+    const axis = key.target.map((x,j) => x - key.position[j]);
+    const length = Math.hypot(...axis);
+    if (!length) return false;
+    const unit = axis.map(x => x/length);
+    if (axes.some(other => other.reduce((dot,x,j) => dot + x*unit[j],0) <= Math.cos(Math.PI/6))) return false;
+    axes.push(unit);
+  }
+  return true;
 }
 
 function evaluateNarrativeCameraProgression(
@@ -475,6 +558,19 @@ function evaluateNarrativeCameraProgression(
     run.push(shot);
   }
   flushNarrativeRun();
+
+  for (let i = 2; i < narrative.length; i++) {
+    const shotId = narrative[i].shotId;
+    const trio = narrative.slice(i-2,i+1);
+    if (!repeatedEnsemble(trio)) continue;
+    flatlineCoveredShots.add(shotId);
+    const relatedShotIds = trio.map(s => s.shotId);
+    findings.push({
+      code:'staged_ensemble_repeat', level:'warn', scope:'sequence', consequential:true,
+      shotId, relatedShotIds, ...(group?.cycleId ? {cycleId:group.cycleId} : {}),
+      message:`${relatedShotIds.join(', ')} hold the same scale on shared actors with Blender viewing directions less than 30 degrees apart. Compare a different setup at the emotional turn or explain what the repeated view reveals.`,
+    });
+  }
 
   // Cross-scene adjacent repeated setup (even for 2-shot transitions across scene boundaries).
   for (let i = 1; i < narrative.length; i++) {

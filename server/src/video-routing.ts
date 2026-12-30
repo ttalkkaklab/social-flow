@@ -4,15 +4,17 @@ import { managedDispatch } from './episode-dispatch.js';
 import {requireDirection} from './viewer-intent.js';
 import type { Board, Finding, Shot } from './storyboard.js';
 import { assertBoardProportionGate, type ResolvedVideoPicture } from './character-proportion.js';
+import { assertCommerceGate } from './commerce-parity.js';
+import type { OutfitBoard } from './outfit-frames.js';
 import { backgroundAdvice } from './background-action.js';
 import { checkContinuousPrompt, checkOrderedStates, checkShotRun, completeShotDirection, guideHeading, guideLayouts, orderedStates, shotAssignment, shotComposition, staleShotPrompt } from './shot-composition.js';
-import { actionPhase, guideImageBasis, openingImageStale } from './shot-image-basis.js';
+import { actionPhase, guideImageBasis, openingImageStale, matchesStagedPicture, needsScenePreviz, pictureSlots, requiresStagedPicture, stagedPreview } from './shot-image-basis.js';
 import { assertUnscoredPrompt, composeH3Scene } from './h3-scene.js';
-import { cuboidDirection, bindRegisteredPanels, prepareSceneRequest, SCENE_FIT_STEPS, SceneInputError, bindSceneAdapter, checkSceneDeployment, compileSceneTimeline, sceneCoverage, mapSceneInputs, sceneImageBindings, sceneTimelineWords, type SceneRequest } from './scene-video.js';
+import { cuboidDirection, prepareSceneRequest, SCENE_FIT_STEPS, SceneInputError, bindSceneAdapter, checkSceneDeployment, compileSceneTimeline, sceneCoverage, mapSceneInputs, sceneImageBindings, sceneTimelineWords, type SceneRequest } from './scene-video.js';
 import { checkSceneValidation, checkSceneVoices, GENAI_SCENE_FRAMES, GENAI_SCENE_MODELS, genaiSceneFrames, genaiSceneSchema, h3InferenceSteps, h3ReferenceImageShortEdge, resolveScenePrompt as resolveScenePlaceholders, sceneArgsFromComposed, sceneLabels } from './genai-scene.js';
 import { desktopGatewayKey } from './astra-genai-client.js';
 import { h3PacingSchema, openingPositionsSchema, openingPrompt, sceneCastProse, sceneVideoDirectionSchema, type SceneVideoDirection, type OpeningPosition } from './msr-opening.js';
-import { buildFasth3Body, checkFasth3VoiceReplay, fasth3RenderFrames, fasth3OmniSchema, fasth3VideoAudioCount } from './fasth3-omni.js';
+import { buildFasth3Body, fasth3RenderFrames, fasth3OmniSchema, fasth3VideoAudioCount } from './fasth3-omni.js';
 import { localVideoStrategy } from './local-video-models.js';
 import { desktopAudioWindow, desktopVideoStatus } from './astra-genai-desktop.js';
 import * as fs from 'node:fs';
@@ -49,35 +51,35 @@ import { checkHeygenInputs, heygenImg2VideoSchema, heygenReferenceSchema } from 
 import { checkSeedanceReferenceTasks, seedanceReferenceSchema, pollSeedanceTask, probeVideo, verifySeedanceVideo, SEEDANCE_MODEL_SPECS, DEFAULT_SEEDANCE_MODEL, type SeedanceModel } from './seedance-client.js';
 import { verifyOmniVideo } from './gemini-omni.js';
 import { saveVendorOutput } from './vendor-video.js';
-import { resolveOutputFile } from './media-utils.js';
+import { mediaHash, resolveOutputFile } from './media-utils.js';
 import { priceRateUsd, quoteVideo, type VideoQuote } from './video-pricing.js';
-import { atomicJson, videoTransaction, type VideoState } from './video-state.js';
+import { atomicJson, videoTransaction, type VideoJob, type VideoState } from './video-state.js';
 import { checkRegisteredBindings, seedanceBindings, type SeedanceBinding } from './seedance-bindings.js';
-import { priceOf, recordUsage, recordUsageIdempotent } from './usage-ledger.js';
-import { recordVideoSubmission, videoEvents } from './video-events.js';
+import { priceOf, recordUsageIdempotent } from './usage-ledger.js';
+import { videoEvents } from './video-events.js';
 import { msrOutputContract, genaiScenePromptLimit, checkGenaiVideoOptions, getGenaiVideoStatus, genaiMsrSchema, buildGenaiMsrBody, buildGenaiAudioBody, genaiAudioToVideoSchema, genaiSceneVoices, refreshGenaiVideoCatalog, genaiV2Resolution, localGenaiSceneBody, prepareGenaiSources, GENERATIONS_ROUTE } from './astra-genai-video.js';
-import { astraGenaiBaseUrl, GenaiRequestError, requestGenai } from './astra-genai-client.js';
+import { GenaiRequestError, requestGenai } from './astra-genai-client.js';
 import { characterPanels, hasSubjectInput, hasVideoSubjectReferences, prepareVideoImages, registeredVideoSubjects, type ImageBinding } from './video-image-inputs.js';
 import { imageMetadata, readImageMetadata, type ImageMetadata } from './image-media.js';
 import { formatReferenceLabel, microCameraWording, promptGuidance, referenceAdvice, scenePromptProfile, usesGeneratedVoice, type PromptGuidance, type ScenePromptProfile } from './scene-prompt-profile.js';
 import { prepareVideoVoice, sampleSeconds, type VoiceContinuity } from './video-voice.js';
 import type { ToolResult } from './handlers.js';
 import { checkNativeTurns, checkVoiceoverDirection, nonEnglishOutsideQuotes } from './prompt-language.js';
-import { cameraPromptSections, checkStoredCamera, withMicroWording, withOpeningSoundCues, referenceDescription, attributeWords, commonCameraWords, resolvedDirection, sceneShotNotes, shotVisualWords, withSceneCamera, cameraDrift, cameraMoveWords, cameraMoveUnknownWarnings, compileVideoPrompt, sceneCameraDirection, scenePromptText, sceneTurnDirection, sceneVoiceDirection, videoTextPolicy, type DirectionBinding, type VideoPromptSource } from './video-prompt.js';
+import { requireActingDirections, cameraPromptSections, checkStoredCamera, withMicroWording, withOpeningSoundCues, referenceDescription, attributeWords, commonCameraWords, resolvedDirection, sceneShotNotes, shotVisualWords, withSceneCamera, cameraDrift, cameraMoveWords, cameraMoveUnknownWarnings, compileVideoPrompt, sceneCameraDirection, scenePromptText, sceneTurnDirection, sceneVoiceDirection, videoTextPolicy, type DirectionBinding, type VideoPromptSource } from './video-prompt.js';
 import { withMicroGuides } from './camera-guide.js';
 import { assertSelection } from './adapter-parameters.js';
 import { assertSceneDialogue, hasVisualText, resolveScenePrompt, withoutShotClocks, scenePromptSlots, scenePromptTemplate, sceneTransitionWarnings, type PromptImage, type PromptIssue } from './scene-prompt.js';
 import { checkVoiceReplay, compareSuppliedTrack, type ReplayReference } from './voice-replay.js';
-import { higgsfieldDelivery, readVideoProduction, refreshVideoReview } from './video-review.js';
+import { readVideoProduction, refreshVideoReview } from './video-review.js';
 import { requireReadyProject } from './project.js';
 import { requireAssets } from './asset-coverage.js';
-import { requireSceneCameraReviews } from './scene-camera-review.js';
+import { draftSpeechRefusal, requireSceneCameraReviews, unplacedLettering } from './scene-camera-review.js';
 import { requireCycleHandoff, requirePromptHandoff, selectedFlowDurations } from './production-workflow.js';
 import { checkDesktopOffering, LOCAL_DESKTOP_ENGINE } from './ltx-desktop-local.js';
 
-import { composeHiggsfieldScene } from './higgsfield-scene.js';
-import { executeHiggsfield, higgsfieldReceipt, quoteHiggsfield, saveHiggsfieldOutput, verifyHiggsfieldOutput } from './higgsfield-video.js';
-import { higgsfieldOptions, model as higgsfieldModel, type HiggsfieldQuote, type HiggsfieldScene } from './higgsfield-contract.js';
+import { HIGGSFIELD_MUSE, type HiggsfieldQuote, type HiggsfieldScene } from './higgsfield-contract.js';
+import { fasth3Files } from './fasth3-lifecycle.js';
+import { lifecycleFor, lifecycleOf, type PlanEvidence, type QuotedScene, type VideoLifecycle } from './video-lifecycle.js';
 import { imagePixelHash, verifyImageFile } from './image-media.js';
 import { localSources } from './flow-inputs.js';
 import { actionDirection, describesPose } from './action-rehearsal.js';
@@ -133,7 +135,7 @@ export function routingContext(episode: string, shotId?: string, sceneNo?: numbe
   };
   try {
     const context = reader.readVideoContext(episode, shotId, sceneNo, selectionOnly, part,
-      reviewBeforePrompt ? (board, no) => { requireSceneCameraReviews(episode, board, [no]); requireWholeExchanges(board, no); } : undefined, !!proposal, proposal);
+      reviewBeforePrompt ? (board, no) => { requireSceneCameraReviews(episode, board, [no],undefined,false,shotId ?? part); requireWholeExchanges(board, no); } : undefined, !!proposal, proposal);
     // Planning, approval and execution read the same derived guides for a micro dolly. Only a one-shot take on an
     // adapter with a last-frame input sends the pair as its first and last frame; every other route reads the guides.
     if (selectionOnly) return context;
@@ -184,12 +186,14 @@ interface SceneTiming {
 /** Inspect a proposed board in memory, before it has been saved or any media exists. */
 export function sceneVideoTiming(board: Board, episode: string, only?: number) {
   const reader = load(shared);
-  let snapshot: Selection | undefined;
+  let snapshot: Selection | undefined, nativeSpeech = false;
   let selectionError: string | undefined;
   try {
-    snapshot = reader.readVideoSnapshot(episode)?.config.models.video;
+    const frozen = reader.readVideoSnapshot(episode);
+    snapshot = frozen?.config.models.video;
+    nativeSpeech = reader.nativeSpeechSelected(episode, frozen);
     // A newly authored standalone board can live under project settings without an episode snapshot.
-    if (!snapshot && (board.STORY as {scenePlaceVersion?:number})?.scenePlaceVersion === 1) {
+    if (!snapshot && ((board.STORY as {scenePlaceVersion?:number})?.scenePlaceVersion === 1 || shotVideo().isShotVideo(board))) {
       try { snapshot = requireReadyProject(episode).config?.models?.video; } catch { /* An unconfigured draft remains provisional. */ }
     }
   } catch (error) { selectionError = (error as Error).message; }
@@ -267,6 +271,28 @@ export function sceneVideoTiming(board: Board, episode: string, only?: number) {
               : 'Generate it in parts: give story_scene parts the shot where part B starts, at a completed action, reaction or thought' +
                 (starts.length ? '. Part A fits one call when B starts at ' + starts.join(', ') + '.' : '.'))};
       }
+      if (part && tool === 'astra_genai_scene' && shotVideo().isShotVideo(board)) {
+        // A native episode voices every delivery. Any other leaves narration out and may play its speech over the picture.
+        const native = h3 && (nativeSpeech || (board.STORY as {shotBoundaryVersion?:number} | undefined)?.shotBoundaryVersion === 1);
+        const voices = !native && route.external ? [] : [...new Set(cards.flatMap(card => card.narration ?? [])
+          .filter(line => line.tts?.trim() && line.speaker && (native || line.delivery !== 'voiceover')).map(line => line.speaker))];
+        const {maxReferencedCharacters} = load('../../skills/_shared/genai-scene-limits.json') as {maxReferencedCharacters:number};
+        if (voices.length > maxReferencedCharacters) {
+          const what = 'scene_cast_exceeded: ' + where + ' gives lines to ' + voices.join(', ') + '; ' + selection.model + ' voices at most ' +
+            maxReferencedCharacters + ' speakers in one call, so video_plan refuses it. Split the shot where the speaker changes.';
+          // A shot that is also too long is split once, so both reasons go in the finding that blocks.
+          finding = finding ? {...finding, what:finding.what + ' ' + what} : {level:'warn', code:'scene_cast_exceeded', where, what};
+        }
+        const quoted = h3 && !finding ? cards.map(card => ({id:card.id, ...unplacedLettering(card as Shot)})).find(row => row.camera.length || cards.length === 1 && row.action.length) : undefined;
+        if (quoted) {
+          const words = (list:string[]) => list.map(text => '"' + text + '"').join(', ');
+          const notes = [
+            quoted.camera.length && 'camera_quotes_text: ' + quoted.id + ' quotes ' + words(quoted.camera) + ' in its camera direction or landing, and video_plan can read a quotation there as speech. Describe the line or the object without quotation marks. Quote visible words in the action.',
+            cards.length === 1 && quoted.action.length && 'visible_text_undeclared: ' + quoted.id + ' quotes ' + words(quoted.action) + ' in its action or moments, and prompt_write reads that as speech. List words the viewer reads in shot_prompt.visibleText.',
+          ].filter(note => typeof note === 'string');
+          finding = {level:'warn', code:quoted.camera.length ? 'camera_quotes_text' : 'visible_text_undeclared', where, what:notes.join(' ')};
+        }
+      }
       let status: string = fit.status;
       if (fit.status === 'fits') {
         if (!pacing && !owner.videoDirection?.durationSeconds && durations.some(n => n === undefined)) status = 'timing_unknown';
@@ -284,8 +310,9 @@ export function sceneVideoTiming(board: Board, episode: string, only?: number) {
   });
 }
 
+/** What stops a picture or a stage handoff. A warning on the same rows stays with the board check. */
 export function sceneDurationFindings(board: Board, episode: string, only?: number): Finding[] {
-  return sceneVideoTiming(board, episode, only).flatMap(row => row.finding ? [row.finding] : []);
+  return sceneVideoTiming(board, episode, only).flatMap(row => row.finding?.level === 'bad' ? [row.finding] : []);
 }
 
 /** The same source coverage and duration grid inform authoring and the executable plan. */
@@ -594,7 +621,9 @@ function recordScenePrompt(plan: VideoPlan) {
   const cameraBound = plan.requiredPictures?.some(row=>row.role.startsWith('camera-'));
   const framingVersion = h3Scene ? (cameraBound ? '.h3-framing-v3' : '.h3-framing-v2') : '';
   const guideVersion = h3Scene && plan.requiredPictures?.some(row => row.role.startsWith('guide-')) ? '.change-stills-v1' : '';
-  const revision = plan.contextRevision + guideVersion + promptVersion + (h3Scene ? (plan.h3BackgroundMusic ? '.h3-music-on-v5' : '.h3-music-off-v5') : '') + '.camera-path-v1.reference-roles-v1.cast-v1' + actionCutVersion + framingVersion;
+  // A shot's own H3 call stopped sending the scene's axis and continuity on 2026-12-25.
+  const shotRules = h3Scene && plan.authoredPrompt === undefined && plan.part && plan.shotIds?.length === 1 ? '.shot-rules-v1' : '';
+  const revision = plan.contextRevision + guideVersion + promptVersion + (h3Scene ? (plan.h3BackgroundMusic ? '.h3-music-on-v5' : '.h3-music-off-v5') : '') + '.camera-path-v1.reference-roles-v1.cast-v1' + actionCutVersion + framingVersion + shotRules;
   const file = path.join(plan.episode, '.work/video-routing/scene-prompts', takeKey(plan.sceneNo, plan.part), revision);
   const digest = hash(plan.args.prompt);
   fs.mkdirSync(path.dirname(file), {recursive:true});
@@ -614,13 +643,13 @@ function planManifest(plan: VideoPlan) {
     promptHeader: _header, sceneValidation: _validation, ...manifest} = plan;
   return manifest;
 }
-function withHiggsfieldQuote(plan:VideoPlan, higgsfieldQuote:HiggsfieldQuote): VideoPlan {
+/** Sign the provider's answer. Only the named key enters the manifest, whatever else an adapter returns. */
+function withEvidence(plan:VideoPlan, {higgsfieldQuote}:PlanEvidence): VideoPlan {
   const {id:_id,...body} = planManifest(plan);
   return {...plan,higgsfieldQuote,id:hash({...body,higgsfieldQuote})};
 }
 function saveVideoPlan(plan: VideoPlan) {
-  if (plan.tool === 'higgsfield_scene' && !plan.higgsfieldQuote)
-    throw new Error('higgsfield_quote_required: use video_plan for a live credit quote');
+  lifecycleOf(plan)?.quoted?.evidence(plan);
   recordScenePrompt(plan);
   const file = path.join(plan.episode, '.work/video-routing/plans', plan.id + '.json');
   if (!fs.existsSync(file)) {
@@ -635,13 +664,6 @@ function planOutputContract(plan:VideoPlan) {
   const operation = plan.tool === 'astra_genai_scene' ? 'scene' : plan.tool === 'astra_genai_msr' ? 'msr' : plan.tool === 'astra_genai_img2video' ? 'image-to-video' : '';
   return msrOutputContract(operation, plan.args);
 }
-function fasth3Files(plan: VideoPlan) {
-  const target = resolveOutputFile(String(plan.args.outputPath), String(plan.args.filename), 'video');
-  const folder = path.join(plan.episode, '.work/fasth3', plan.id);
-  return {target, folder, raw:path.join(folder, 'native.mp4'), receipt:path.join(folder, 'delivery.json')};
-}
-
-const mediaHash = (file: string) => createHash('sha256').update(fs.readFileSync(file)).digest('hex');
 
 /** Advisory audio evidence is local. Never reopen a completed job to retry a measurement. */
 function recordVoiceCheck(plan:VideoPlan) {
@@ -707,77 +729,12 @@ function recordVoiceCheck(plan:VideoPlan) {
   } catch { return {status:'unmeasured'}; }
 }
 
-function verifyFasth3Delivery(plan: VideoPlan) {
-  const {target, raw, receipt} = fasth3Files(plan);
-  const saved = JSON.parse(fs.readFileSync(receipt, 'utf8'));
-  if (saved.planId !== plan.id || saved.requestId !== plan.requestId ||
-      saved.sha256 !== mediaHash(target) || saved.nativeSha256 !== mediaHash(raw))
-    throw new Error('FastH3 output differs from the approved receipt');
-  return saved;
-}
-
-async function deliverFasth3(plan: VideoPlan, dispatch: VideoDispatch): Promise<ToolResult> {
-  const {target, folder, raw} = fasth3Files(plan);
-  if (fs.existsSync(raw) || fs.existsSync(target)) throw new Error('FastH3 output already exists; inspect the existing request');
-  const result = await dispatch(plan.tool, {...plan.args, outputPath:folder, filename:'native.mp4'});
-  if (result.isError) return result;
-  const delivered = finalizeFasth3(plan);
-  return {content:[{type:'text', text:JSON.stringify(delivered)}]};
-}
-
-function finalizeFasth3(plan: VideoPlan) {
-  const {target, raw, receipt} = fasth3Files(plan);
-  if (fs.existsSync(receipt)) return verifyFasth3Delivery(plan);
-  const scene = plan.sceneRequest!;
-  const duration = scene.frameCount / scene.fps;
-  const inspect = (file: string, frames: number) => {
-    const report = JSON.parse(execFileSync('ffprobe', ['-v','error','-show_entries',
-      'stream=codec_type,width,height,nb_frames,avg_frame_rate,duration','-of','json',file], {encoding:'utf8'}));
-    const video = report.streams.find((stream: {codec_type:string}) => stream.codec_type === 'video');
-    const audio = report.streams.find((stream: {codec_type:string}) => stream.codec_type === 'audio');
-    if (Number(video?.nb_frames) !== frames || video?.avg_frame_rate !== '24/1' ||
-        video.width !== plan.args.width || video.height !== plan.args.height ||
-        !audio || !Number.isFinite(Number(audio.duration)) || Number(audio.duration) < frames / scene.fps - 0.05)
-      throw new Error('FastH3 output differs from the approved picture or audio timing');
-  };
-  inspect(raw, Number(plan.args.numFrames));
-  const scratch = fs.mkdtempSync(path.join(path.dirname(target), '.fasth3-delivery-'));
-  const temporary = path.join(scratch, 'delivery.mp4');
-  try {
-    if (scene.frameCount !== plan.args.numFrames) {
-      execFileSync('ffmpeg', ['-nostdin','-v','error','-n','-i',raw,'-map','0:v:0','-map','0:a:0',
-        '-t',String(duration),'-c:v','libx264','-crf','16','-preset','fast','-c:a','aac','-b:a','192k',
-        '-movflags','+faststart',temporary], {timeout:120_000});
-      inspect(temporary, scene.frameCount);
-    } else fs.copyFileSync(raw, temporary, fs.constants.COPYFILE_EXCL);
-    try { fs.linkSync(temporary, target); }
-    catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'EEXIST' || mediaHash(target) !== mediaHash(temporary)) throw error;
-    }
-  } finally { fs.rmSync(scratch, {recursive:true,force:true}); }
-  const delivered = {success:true, path:target, nativePath:raw, model:plan.args.model,
-    planId:plan.id, requestId:plan.requestId, frames:scene.frameCount, nativeFrames:plan.args.numFrames,
-    fps:scene.fps, width:plan.args.width, height:plan.args.height, hasAudio:true, durationSeconds:duration,
-    voiceReferenceCheck:checkFasth3VoiceReplay(target, (plan.voiceContinuity?.speakers ?? []).flatMap(
-      s => s.reference && s.audioIndex ? [{...s.reference, audioIndex:s.audioIndex, speaker:s.speaker}] : [])),
-    deployment:plan.mlxDeployment, inputs:plan.inputs, sha256:mediaHash(target), nativeSha256:mediaHash(raw)};
-  atomicJson(receipt, delivered);
-  return delivered;
-}
-
 async function checkCompletedMedia(plan:VideoPlan, jobId?:string) {
-  if (plan.higgsfieldQuote) {
-    const args = plan.args as unknown as HiggsfieldScene;
-    const target = resolveOutputFile(args.outputPath,args.filename,'video');
-    const status = await videoStatus({episode:plan.episode,requestId:plan.requestId});
-    const digest = higgsfieldDelivery(plan,status)?.sha256;
-    if (!digest || mediaHash(target) !== digest) throw new Error('Higgsfield delivery changed; refresh the original request');
-    await verifyHiggsfieldOutput(target,args);
-    return;
-  }
-  if (plan.mlxDeployment) {
-    verifyFasth3Delivery(plan);
-    return;
+  const lifecycle = lifecycleOf(plan);
+  if (lifecycle) {
+    // The stored job, as read back, is a VideoJob.
+    const job = await videoStatus({episode:plan.episode,requestId:plan.requestId}) as unknown as VideoJob;
+    return lifecycle.verify(plan,job);
   }
   if (plan.selection.engine === 'gemini-omni' && jobId) {
     const target = resolveOutputFile(String(plan.args.outputPath), String(plan.args.filename), 'video');
@@ -920,17 +877,19 @@ function resolvePlanContext(input: PlanInput, proposal?:unknown) {
   if (['shots','shotIds','prompts'].some(key => Object.hasOwn(input.args,key)))
     throw new Error('scene_split_required: video_plan takes one complete authored scene with every shot in its original order.');
   requireReadyProject(input.episode, { allowVideoSnapshot: true });
-  if (!proposal) requirePromptHandoff(input.episode);
   // A micro dolly's second composition is cropped from its shot picture here, so every adapter below binds it like a drawn anchor.
   const context = routingContext(input.episode, undefined, input.sceneNo, false, input.part, !proposal, proposal);
   const saved=context.storedBoard as Board;
+  if (!proposal) requirePromptHandoff(input.episode,saved,context.shotIds);
   applyActionReferences(context, saved, input.sceneNo);
   const guided = saved.SCENES?.some(card => context.shotIds?.includes(card.id!) && card.videoDirection?.actionGuides);
   if ((guided || context.sceneDirection?.actionGuides) && (!shotComposition().composed(saved) ||
       context.shotIds?.length !== 1 || context.selection.engine !== 'astra-genai' ||
       context.selection.model !== 'minimax-h3' || !context.sceneDirection?.actionGuides))
     throw new Error('action_guides_scope: select one continuous gateway H3 shot or clear actionGuides before changing routes.');
-  requireDirection(saved,(saved.SCENES ?? []).filter(c=>c.scene===input.sceneNo && (!context.shotIds?.length || context.shotIds.includes(c.id!))));
+  const selected = (saved.SCENES ?? []).filter(c=>c.scene===input.sceneNo && (!context.shotIds?.length || context.shotIds.includes(c.id!)));
+  requireDirection(saved,selected);
+  requireActingDirections(selected);
   if (shotComposition().composed(context.board)) {
     const board = context.storedBoard as Board;
     const timings = sceneVideoTiming(board,input.episode);
@@ -1020,15 +979,35 @@ export async function planManagedVideo(raw: unknown) {
   }
 }
 
+/** Explicit local export for a host's Higgsfield MCP. It has no gateway quote or executable plan ID. */
+export function higgsfieldMuseHandoff(raw: unknown) {
+  const input = videoPlanSchema.parse(raw);
+  input.purpose ??= 'final';
+  const resolved = resolvePlanContext(input);
+  if (resolved.tool !== 'higgsfield_scene' || resolved.context.selection.model !== HIGGSFIELD_MUSE)
+    throw new Error('model_selection_mismatch: the MCP export requires Higgsfield Muse Video 2');
+  const plan = withBoardAdvice(storyboardPlan(input, resolved), resolved.context, input.sceneNo);
+  const scene = plan.args as unknown as HiggsfieldScene;
+  return {
+    execution: 'higgsfield_mcp_handoff', executable: false, videoSubmitted: false,
+    requestId: plan.requestId, sceneNo: plan.sceneNo, shotIds: plan.shotIds, storyboardDigest: plan.id,
+    params: {model:scene.model, mode:scene.mode, prompt:scene.prompt, duration:scene.durationSeconds,
+      aspect_ratio:scene.aspectRatio, count:1},
+    mediaInputs: scene.medias.map(m => ({...m, sha256:plan.inputs[m.sourcePath]})),
+    requiredPictures:plan.requiredPictures, authoredTurns:plan.authoredTurns, promptGuidance:plan.promptGuidance,
+    maxCredits:scene.maxCredits, reserveUsd:scene.reserveUsd, liveQuoteRequired:true,
+  };
+}
+
 async function prepareManagedPlan(input: PlanInput) {
   const resolved = resolvePlanContext(input);
   const { context } = resolved;
   if (context.selection.engine === 'astra-genai') await refreshGenaiVideoCatalog();
   let plan = withBoardAdvice(storyboardPlan(input, resolved), context, input.sceneNo);
-  if (plan.tool === 'higgsfield_scene') {
+  const quoted = lifecycleOf(plan)?.quoted;
+  if (quoted) {
     checkVideoEnvironment(plan.tool);
-    const quote = await quoteHiggsfield(plan.id,plan.args as unknown as HiggsfieldScene,plan.inputs);
-    return saveVideoPlan(withHiggsfieldQuote(plan,quote));
+    return saveVideoPlan(withEvidence(plan,await quoted.quote(plan)));
   }
   if (plan.tool === 'astra_genai_scene') return saveVideoPlan({...plan, sceneValidation:await validateGenaiScenePlan(plan)});
   if (plan.characterBindings) await checkRegisteredBindings(plan.characterBindings);
@@ -1095,6 +1074,28 @@ function withBoardAdvice(plan: VideoPlan, context: Context, sceneNo?: number): V
     advice.push({code:'shot_take_handle', detail:(held ? `${shot.id} holds ${held} s of lines and stated action` : `${shot.id} states no line and no length`) +
       ` and its take renders ${Math.round(plan.sceneDurationSeconds * 100) / 100} s, the length the model renders for it. ` +
       'Direct what fills the take in the shot\'s action and closing state. The take is kept whole: choose the cut with the card\'s edit.in and edit.out after watching it.'});
+  if (plan.tool === 'astra_genai_scene' && plan.selection.model === 'minimax-h3' && plan.authoredPrompt === undefined && shot && cards.length === 1) {
+    const {common} = resolvedDirection(contextScene(context),cards);
+    const rules = ['axis','continuity'].flatMap(key => common[key] ? [attributeWords(key,common[key]) || key + ': ' + common[key].value] : []);
+    // A saved prompt is sent as its author left it, so read these lines there.
+    const saved = context.sceneDirection?.prompt?.match(/^(?:Screen axis|Continuity): .+$/gm);
+    if (saved) advice.push({code:'scene_rules_in_saved_prompt', detail:`The saved prompt of ${shot.id} goes out as written, and one call draws everyone it names. ` +
+      'Keep only the people, clothes and places this shot shows in: ' + saved.join(' ')});
+    else if (rules.length && context.sceneDirection?.prompt === undefined) advice.push({code:'scene_rules_withheld', detail:'Kept on the board and not sent, because one call draws everyone they name: ' + rules.join(' ') +
+      ` State what ${shot.id} itself needs, such as a worn item or a side of the frame, in shot_prompt start, action or end.`});
+  }
+  // A drawn start, via or end picture can miss the request without a refusal. A derived micro crop is optional by design.
+  const unsent = cards.flatMap(card => (card.visual?.guideFrames ?? []).flatMap((frame,i) =>
+    frame.cameraAnchor && !('derived' in frame && frame.derived) &&
+      plan.guideFrameInputs?.some(row => row.shotId === card.id && row.order === i+1 && row.status === 'board_only')
+      ? [`${card.id} guide-${i+1} (${frame.cameraAnchor}, ${frame.path})`] : []));
+  if (unsent.length) advice.push({code:'camera_anchor_unsent', detail:'These drawn camera pictures stay on the board and are not in this request: ' + unsent.join(', ') +
+    '. The model reads that part of the move as words only, so compare the take with the picture. ' +
+    'Where the operation takes a motion reference, attaching the shot\'s cuboid clip in motionReferencePaths sends the camera pictures too.'});
+  const actors = cards.flatMap(card => [(card as {visual?:{character?:unknown}}).visual?.character ?? []].flat() as string[]);
+  const incomplete = characterPanels().incompleteSheets(path.join(plan.episode,'storyboard'), actors).filter(row => !row.accepted);
+  if (incomplete.length) advice.push({code:'character_sheet_incomplete', detail:incomplete.map(row => row.character + ' has no ' + row.missing.join(', ') + ' panel').join('; ') +
+    '. Ask the user before approval whether to complete the sheet with character_panel or continue with the current views.'});
   const owner=(context.storedBoard as Board|undefined)?.STRUCTURE?.scenes.find(s=>s.no===sceneNo)??contextScene(context);
   const direction=actionDirection(plan.tool,typeof plan.args.model==='string'?plan.args.model:plan.selection.model,owner,cards);
   return (advice.length || direction) && plan.promptGuidance ? {...plan, promptGuidance:{...plan.promptGuidance,
@@ -1219,12 +1220,75 @@ function checkActionDelivery(context:Context){
       throw Error('action_projection_drift: refresh the protected camera and sound draft');
   }
 }
+// Check the inputs the adapter actually kept. A character panel or a continuity
+// reference cannot stand in for the shot's own finished opening.
+function checkStagedMedia(plan:VideoPlan,context:Context) {
+  const board=(context.storedBoard??context.board) as Board;
+  const dir=path.join(plan.episode,'storyboard');
+  const files=planPictureFiles(plan);
+  const hashes=new Map<string,string>();
+  const digest=(file:string)=>{
+    const full=path.resolve(dir,file);
+    if (!hashes.has(full)) hashes.set(full,mediaHash(full));
+    return hashes.get(full)!;
+  };
+  for (const [index,member] of (context.sceneMembers??[context.shot]).entries()) {
+    const card=board.SCENES?.find(c=>c.id===member.id);
+    if (!card || !requiresStagedPicture(board,card,dir)) continue;
+    if (needsScenePreviz(board,card,dir)) {
+      load('../../skills/storyboard/references/location-assets.js').requireStoryboardPreviz(board,dir,card.scene,card.id);
+    }
+    const preview=stagedPreview(card);
+    if (!preview?.start || !(card.shot?.location as {staging?:unknown})?.staging)
+      throw Error('blender_previz_required: render the current staging sheet for '+card.id);
+    const raw=new Set([preview.start,preview.middle,preview.end,...Object.values(preview.waypoints??{})].map(g=>g?.sha256));
+    for (const file of files) if (raw.has(digest(file)))
+      throw Error('staged_proxy_input: replace the Blender guide with a finished image for '+card.id);
+    const verified=new Map<string,string>();
+    for (const {key,file} of pictureSlots(board,card)) {
+      const local=path.resolve(dir,file);
+      if (!fs.existsSync(local)) continue;
+      const source=fs.realpathSync(local);
+      if (!files.has(source)) continue;
+      const image=digest(source);
+      if (plan.inputs[source] && plan.inputs[source]!==image || !matchesStagedPicture(board,card,key,image,digest))
+        throw Error('staged_picture_required: remake '+card.id+' '+key+' with its current Blender guide');
+      verified.set(source,key);
+    }
+    // A scene call can run continuously across later cards. Check each
+    // submitted composition without inventing extra openings for those cards.
+    if (!index && ![...verified.values()].includes('start'))
+      throw Error('staged_picture_required: send the finished opening for '+card.id);
+    for (const pin of plan.requiredPictures??[]) {
+      if (pin.shotId===card.id && (!verified.has(pin.path) || digest(pin.path)!==pin.sha256))
+        throw Error('staged_picture_required: check '+card.id+' '+pin.role+' against the approved mark');
+    }
+    for (const pin of plan.sceneRequest?.images??[]) {
+      if (pin.shotId!==card.id || !files.has(pin.path)) continue;
+      if (pin.role==='start' && verified.get(pin.path)!=='start' ||
+          pin.role==='end' && verified.get(pin.path)!=='end' && card.visual?.guideFrames?.some(g=>g.cameraAnchor==='end'))
+        throw Error('staged_picture_required: restore the authored '+pin.role+' for '+card.id);
+    }
+  }
+}
+
 function checkGenerationMedia(plan:VideoPlan,context:Context) {
   checkActionDelivery(context);
   const board = (context.storedBoard ?? context.board) as Record<string, unknown>;
   load(shared).assertGenerationMedia(board, path.join(plan.episode,'storyboard'), plan.args, plan.inputs);
+  checkStagedMedia(plan,context);
   const ids = (plan.shotIds?.length ? plan.shotIds : plan.shotId ? [plan.shotId] : undefined);
   assertBoardProportionGate(plan.episode, board, ids, resolvedProportionInputs(plan, board));
+}
+
+function checkCommerceParity(plan: VideoPlan, context: Context) {
+  const board = (context.storedBoard ?? context.board) as unknown as OutfitBoard;
+  const ids = plan.shotIds?.length ? plan.shotIds : plan.shotId ? [plan.shotId] : [];
+  const submitted = new Set<string>([
+    ...Object.values(plan.inputs ?? {}),
+    ...(plan.requiredPictures ?? []).map(p => p.sha256).filter((s): s is string => typeof s === 'string' && !!s),
+  ]);
+  assertCommerceGate(plan.episode, board, ids, submitted);
 }
 
 /** Only the complete request derived from this storyboard revision can enter production. */
@@ -1235,12 +1299,17 @@ function storyboardPlan(input: PlanInput, resolved: ReturnType<typeof resolvePla
     const owner = (context.board as Board).STRUCTURE?.scenes.find(scene => scene.no === context.sceneNo);
     checkStoredCamera(saved,owner,context.sceneMembers,context.selection.model === 'minimax-h3',
       microCameraWording(undefined,context.selection.model,context.selection.engine));
+    // Only gateway H3 compares such a draft with the planner's own request.
+    const refusal = owner && (context.selection.model !== 'minimax-h3' || sceneVideoTool(context.selection,context.speechRoute?.operation) !== 'astra_genai_scene') &&
+      draftSpeechRefusal(owner,context.sceneMembers as Shot[],saved);
+    if (refusal) throw refusal;
   }
   const { prompt, ...fromBoard } = input;
   const plan = buildFittedPlan(fromBoard, resolved, false, historical);
   if (prompt !== undefined && prompt !== plan.promptTemplate && prompt !== plan.args.prompt && prompt !== plan.authoredPrompt)
     throw new Error('scene_prompt_mismatch: save the complete revised prompt on story_scene.videoDirection.prompt. Keep the direction for every shot in that scene prompt.');
   assertSceneMembers(resolved.context, plan);
+  if (!historical) checkCommerceParity(plan, resolved.context);
   return plan;
 }
 
@@ -1263,7 +1332,7 @@ function assertSceneMembers(context: Context, plan: Pick<VideoPlan, 'sceneNo' | 
     const boardFile = path.join(parent,'storyboard/scenes.js');
     const { evaluateWindowScript } = load('../../skills/_shared/scenes-vm.js');
     const original:Board = evaluateWindowScript(fs.readFileSync(boardFile,'utf8'),{filename:boardFile});
-    requireCycleHandoff(parent,original);
+    requireCycleHandoff(parent,original,undefined,plan.shotIds);
     if (shotComposition().composed(original) || shotComposition().composed(context.board)) {
       for (const id of plan.shotIds ?? []) {
         checkShotRun(original,plan.sceneNo!,id,sceneVideoTiming(original,parent));
@@ -1369,10 +1438,10 @@ function buildFittedPlan(input: PlanInput, resolved: ReturnType<typeof resolvePl
   for (let step = 0; ; step++) {
     try {
       let plan = buildVideoPlan(input, resolved, persist, step);
-      if (!historical) checkGenerationMedia(plan,resolved.context);
       plan = bindShotCharacters(plan, resolved.context);
       plan = requiredPictureInputs(plan,resolved.context);
       plan = withGuideFrameInputs(plan,resolved.context);
+      if (!historical) checkGenerationMedia(plan,resolved.context);
       const cueCards = resolved.context.sceneMembers ?? [resolved.context.shot];
       if (!historical && plan.args.generateAudio !== false && VIDEO_ADAPTERS[plan.tool]?.voice !== 'supplied') {
         const words = cueCards.flatMap(card => Array.isArray(card.narration)
@@ -1519,6 +1588,7 @@ function guideCard(board:Board,member:Shot) {
 }
 
 function requiredPictureInputs(plan: VideoPlan, context: Context): VideoPlan {
+  const quoted = lifecycleOf(plan)?.quoted;
   const owner = (context.board as Board).STRUCTURE?.scenes?.find(scene => scene.no === context.sceneNo);
   const structured = owner?.directionDefaults?.cameraMoves !== undefined || (context.sceneMembers ?? []).some(card => (card.shot as {cameraWork?:unknown} | undefined)?.cameraWork);
   const continuous = shotComposition().composed(context.board);
@@ -1536,7 +1606,7 @@ function requiredPictureInputs(plan: VideoPlan, context: Context): VideoPlan {
   const spoken = cards.flatMap(card => orderedSpeech(card)).filter(line => line.tts?.trim());
   const script = spoken.map(line => line.tts!);
   const authored = plan.args.model === 'minimax-h3' && plan.promptTemplate ? plan.promptTemplate : String(plan.args.prompt ?? '');
-  if (continuous) for (const line of spoken) sceneVoiceDirection(line.acting,line.tts,false,true);
+  if (continuous) for (const line of spoken) sceneVoiceDirection(line.acting,line.tts,true);
   if (continuous) for (const prompt of new Set([authored,plan.sceneRequest?.prompt])) {
     if (prompt === undefined) continue;
     if (plan.args.model === 'minimax-h3' && script.length) {
@@ -1649,15 +1719,8 @@ function requiredPictureInputs(plan: VideoPlan, context: Context): VideoPlan {
             }
           }));
         }
-      } else if (plan.tool === 'higgsfield_scene') {
-        const request = plan.sceneRequest;
-        const pins = request && 'images' in request ? request.images.filter(pin => pin.shotId === shotId && pin.path === file) : [];
-        const media = (plan.args as unknown as HiggsfieldScene).medias.findIndex(row => row.sourcePath === file && pins.some(pin => {
-          if (pin.role === 'end') return picture.role !== 'opening' && row.role === 'end_image';
-          if (pin.role === 'start') return row.role === 'start_image' || row.role === 'image_references';
-          return pin.role === 'composition' && row.role === 'image_references';
-        }));
-        if (media >= 0) field = 'medias[' + media + '].sourcePath';
+      } else if (quoted) {
+        field = quoted.pictureField(plan,shotId,file,picture.role);
       } else {
         const startingPicture = picture.role === 'opening' || picture.role.startsWith('camera-start-');
         field = adapterPictureField(plan,shotId,index,file,digest,startingPicture);
@@ -1689,15 +1752,14 @@ function requiredPictureInputs(plan: VideoPlan, context: Context): VideoPlan {
 }
 
 function planPictureFiles(plan: VideoPlan): Set<string> {
-  const files = new Set<string>();
+  const files = new Set<string>(), quoted = lifecycleOf(plan)?.quoted;
   if (plan.tool === 'astra_genai_scene') {
     const args = genaiSceneSchema.parse(plan.args);
     for (const member of args.cast) for (const image of member.images) files.add(image.imagePath);
     for (const ref of args.references) files.add(ref.imagePath);
     for (const shot of args.shots) if (shot.imagePath) files.add(shot.imagePath);
-  } else if (plan.tool === 'higgsfield_scene') {
-    for (const media of (plan.args as unknown as HiggsfieldScene).medias)
-      if (['start_image','end_image','image_references'].includes(media.role)) files.add(media.sourcePath);
+  } else if (quoted) {
+    for (const file of quoted.pictureFiles(plan)) files.add(file);
   } else for (const ref of plan.imageBindings ?? []) if (ref.submitted) files.add(ref.path);
   return files;
 }
@@ -1724,7 +1786,7 @@ function bindShotCharacters(plan: VideoPlan, context: Context): VideoPlan {
   let cursor = 0;
   const prompt = String(plan.args.prompt ?? '');
   if ([...files].some(file => /^sheet-[a-f0-9]{64}\.png$/.test(path.basename(file))) && !prompt.includes('Never draw the panel layout'))
-    notes.add('Each three-view sheet shows one person, left to right: face, front, back. Follow the shot crop and wardrobe. Never draw the panel layout or duplicates.');
+    notes.add('Each multi-view sheet shows one person: the face on the left, then the same body from each side. Follow the shot crop and wardrobe. Never draw the panel layout or duplicates.');
   for (const [index, member] of (context.sceneMembers ?? [context.shot]).entries()) {
     const card = originals?.find(row => row.id === member.id) ?? member;
     const visual = card.visual as {character?:unknown;characters?:unknown;bystanders?:unknown;frames?:{start?:string};locationFrame?:{headed?:string[]};
@@ -1736,7 +1798,7 @@ function bindShotCharacters(plan: VideoPlan, context: Context): VideoPlan {
     const panels = load('../../skills/channel/references/character-panels.js');
     const detail = panels.detailOnly(card) && !speech.some(line => line.delivery === 'on_screen');
     const faces = (member.visual as {references?: {id?:string;use?:string;character?:string}[]})?.references
-      ?.filter(ref => ref.use === 'video' && ref.id?.endsWith('-face')) ?? [];
+      ?.filter(ref => ref.use === 'video' && /-(face|sheet)$/.test(ref.id ?? '')) ?? [];
     const cropped = new Set([...hands, ...bodies]);
     if (detail && faces.length) {
       const reveal = guideLayouts(card as Shot).slice(1).some(words => words.startsWith('Screen positions'));
@@ -1878,7 +1940,7 @@ function bindShotCharacters(plan: VideoPlan, context: Context): VideoPlan {
   const finalPrompt = muse?.finalPrompt ?? wan?.finalPrompt ?? bound;
   const rendered = labels ? resolveScenePlaceholders(finalPrompt,labels) : finalPrompt;
   const limit = gateway ? genaiScenePromptLimit(String(plan.args.model))
-    : plan.tool === 'higgsfield_scene' ? 20000 : videoPromptLimit(plan.tool);
+    : lifecycleOf(plan)?.quoted?.promptLimit ?? videoPromptLimit(plan.tool);
   if (limit && [...rendered].length > limit)
     throw new Error('scene_prompt_too_long: shorten the scene directions to leave room for the shot speaker and picture bindings');
   const updated = {...plan,args:{...plan.args,prompt:finalPrompt},
@@ -2315,15 +2377,22 @@ function buildH3Plan(input: PlanInput, context: Context, persist: boolean): Vide
     throw new Error('group_capacity: use the agreed duration and native H3 soundtrack');
   const pacing = takePacing ?? direction.h3Pacing;
   // Keep historical native-score receipts readable. New scene soundtracks carry
-  // dialogue and diegetic sound; the selected ACE recording is mixed in post.
+  // dialogue and diegetic sound; the selected recording is mixed in post.
   const h3BackgroundMusic = false;
   if (options.generateAudio !== false && (takeMusic === true || context.sceneMusicDecision === 'native'))
-    throw new Error('scene_music_conflict: native score is for existing takes; use an ACE recording or no score for a new take');
+    throw new Error('scene_music_conflict: native score is for existing takes; use a Lyria recording or no score for a new take');
   const outputPath = episodeOutputPath(context.episode, options.outputPath ?? 'storyboard/video');
-  const h3 = composeH3Scene(context.episode,context.board,context.sceneMembers,direction,h3BackgroundMusic,{
+  const members = context.sceneMembers;
+  const compose = (draft?:string) => composeH3Scene(context.episode,context.board,members,direction,h3BackgroundMusic,{
     ...options,resolution:selection.resolution ?? options.resolution, reserveUsd:options.reserveUsd ?? input.maxCostUsd,
     outputPath,filename:options.filename ?? input.requestId + '.mp4'
-  },input.prompt ?? direction.prompt,context.speechRoute?.opening,pacing,context.nativeEpisodeSpeech);
+  },draft,context.speechRoute?.opening,pacing,context.nativeEpisodeSpeech);
+  const draft = input.prompt ?? direction.prompt;
+  const h3 = compose(draft);
+  // A draft that needs shot.visibleText to be read may send the planner's own request and nothing else.
+  const owner = (context.board as Board).STRUCTURE?.scenes.find(scene => scene.no === context.sceneNo);
+  const refusal = h3.draftRefusal ?? (draft && owner && draftSpeechRefusal(owner,members as Shot[],draft));
+  if (refusal && h3.modelPrompt !== compose().modelPrompt) throw refusal;
   const {args,timeline,modelPrompt,labels} = h3;
   checkSceneVoices(args);
   verifyDistinctSamples(args.cast.flatMap(member => member.voicePath ? [{speaker:member.id,path:member.voicePath}] : []));
@@ -2374,44 +2443,36 @@ function buildH3Plan(input: PlanInput, context: Context, persist: boolean): Vide
     promptTemplate:h3.template,promptSlots:Object.entries(labels).map(([key,label])=>({key,label}))};
   return persist ? saveVideoPlan(plan) : plan;
 }
-function buildHiggsfieldPlan(input:PlanInput, context:Context):VideoPlan {
-  if (!context.sceneMembers?.length || !context.sceneDirection) throw new Error('scene_direction_required: author the Higgsfield scene before planning');
-  const selection = context.selection, model = higgsfieldModel.parse(selection.model);
-  const options = higgsfieldOptions.parse(input.args);
-  if (options.model && options.model !== model || options.resolution && selection.resolution && options.resolution !== selection.resolution)
-    throw new Error('model_selection_mismatch: Higgsfield model or resolution');
-  const reserveUsd = options.reserveUsd ?? input.maxCostUsd;
-  const quote = quoteVideo('higgsfield_scene',{reserveUsd});
-  if (input.maxCostUsd !== undefined && quote.reserveUsd > input.maxCostUsd) throw new Error('video_quote_exceeded');
-  const outputPath = episodeOutputPath(context.episode,options.outputPath ?? 'storyboard/video');
-  const filename = options.filename ?? input.requestId + '.mp4';
-  resolveOutputFile(outputPath,filename,'video');
+/** The service keeps the plan's identity and lineage; the engine compiles its own request. */
+function buildQuotedPlan(input:PlanInput, context:Context, tool:string, quoted:QuotedScene):VideoPlan {
+  if (!context.sceneMembers?.length || !context.sceneDirection) throw new Error('scene_direction_required: author the ' + VIDEO_ADAPTERS[tool].engine + ' scene before planning');
+  const {selection} = context;
   const direction = sceneVideoDirectionSchema.parse({...context.sceneDirection, ...(input.prompt === undefined ? {} : {prompt:input.prompt})});
-  const composed = composeHiggsfieldScene(context.episode,context.board,context.sceneMembers,direction,{
-    model, resolution:selection.resolution ?? options.resolution ?? (model === 'magi_2' ? '1080p' : '720p'),
-    aspectRatio:options.aspectRatio ?? (context.board.FORMAT === 'shorts-9x16' ? '9:16' : '16:9'),generateAudio:options.generateAudio,
-    outputPath,filename,reserveUsd:quote.reserveUsd,...(options.maxCredits === undefined ? {} : {maxCredits:options.maxCredits})});
-  const args = {...composed.args}, {timeline} = composed;
+  const composed = quoted.compile({episode:context.episode,board:context.board,members:context.sceneMembers,direction,selection,args:input.args,
+    requestId:input.requestId,maxCostUsd:input.maxCostUsd,output:folder => episodeOutputPath(context.episode,folder)});
+  const {args,timeline,quote} = composed;
   const body = {...shotLineage(context),version:1 as const,episode:context.episode,sceneNo:input.sceneNo,...(input.part ? {part:input.part} : {}),shotId:context.shotId,shotIds:timeline.shotIds,
-    requestId:input.requestId,wholeScene:true as const,tool:'higgsfield_scene',selection,source:context.source,contextRevision:context.revision,
+    requestId:input.requestId,wholeScene:true as const,tool,selection,source:context.source,contextRevision:context.revision,
     args,sourceArgs:input.args,inputs:inputFiles(args,context.episode),quote,execution:'server' as const,speechRoute:context.speechRoute,
+    ...(context.authoredTurns?.length ? {authoredTurns:context.authoredTurns} : {}),
     ...(direction.prompt === undefined ? {} : {authoredPrompt:direction.prompt}),
     sceneDurationSeconds:args.durationSeconds,...(composed.voiceContinuity ? {voiceContinuity:composed.voiceContinuity} : {}),sceneRequest:{...timeline,sceneNo:input.sceneNo,prompt:args.prompt,modelPacedCuts:true},
     ...(input.maxCostUsd === undefined ? {} : {maxCostUsd:input.maxCostUsd}),...(input.purpose ? {purpose:input.purpose} : {}),
     ...(input.basedOnRequestId ? {basedOnRequestId:input.basedOnRequestId} : {}),...(input.changeNote ? {changeNote:input.changeNote} : {})};
-  return {...body,id:hash(body),promptTemplate:composed.template,promptSlots:composed.slots};
+  return {...body,id:hash(body),promptGuidance:{...promptGuidance(tool,selection.model),advice:[]},promptTemplate:composed.template,promptSlots:composed.slots};
 }
 function buildVideoPlan(input: PlanInput, {context, tool, sceneTool}: ReturnType<typeof resolvePlanContext>, persist: boolean, fitStep = 0): VideoPlan {
   const shotSourceVideo = (context.shot.visual as { video?: { sourceVideoPath?: string } } | undefined)?.video?.sourceVideoPath;
   const boardSourceVideo = context.sceneDirection?.sourceVideoPath ?? shotSourceVideo;
-  if (boardSourceVideo && tool !== 'wan_edit' && !(sceneTool && context.selection.model === 'minimax-h3'))
+  if (boardSourceVideo && tool !== 'wan_edit' && !(tool === 'higgsfield_scene' && context.selection.model === HIGGSFIELD_MUSE) && !(sceneTool && context.selection.model === 'minimax-h3'))
     throw new Error('scene_inputs_unsupported: the selected scene adapter cannot edit a source video. Use compatible motion references or compose the action in the shot pictures.');
   if (tool === 'wan_edit' && boardSourceVideo) {
     if (input.args.sourceVideoPath !== undefined) throw new Error('scene_image_scope: declare sourceVideoPath once on the storyboard');
     const resolved = fs.realpathSync(path.resolve(context.episode, 'storyboard', boardSourceVideo));
     input = { ...input, args: { ...input.args, sourceVideoPath: resolved } };
   }
-  if (tool === 'higgsfield_scene') return buildHiggsfieldPlan(input,context);
+  const quoted = tool ? lifecycleFor(tool)?.quoted : undefined;
+  if (tool && quoted) return buildQuotedPlan(input,context,tool,quoted);
   if (sceneTool && context.selection.model === 'minimax-h3') return buildH3Plan(input, context, persist);
   const sourceArgs = input.args;
   const speakers = context.speechRoute!.speakers;
@@ -2480,7 +2541,7 @@ function buildVideoPlan(input: PlanInput, {context, tool, sceneTool}: ReturnType
   if (selection.engine === 'seedance') {
     const { seedanceMedia } = load(shared);
     const media: Record<string, unknown> = seedanceMedia(context.shot,context.sceneMembers,context.storedBoard ?? context.board,path.join(context.episode,'storyboard'));
-    if (input.args.realFaceInput === false && (media.realFaceInput === true || cast.some(person => person.face) && media.realFaceInput !== false))
+    if (input.args.realFaceInput === false && (media.realFaceInput === true || cast.some(person => person.face || person.bodyView === 'sheet') && media.realFaceInput !== false))
       throw new Error('character_inputs_mismatch: the request cannot disable the storyboard portrait declaration');
     for (const key of ['referenceVideoPaths', 'referenceAudioPaths']) {
       const paths = media[key];
@@ -2493,7 +2554,7 @@ function buildVideoPlan(input: PlanInput, {context, tool, sceneTool}: ReturnType
       throw new Error('scene_image_scope: declare motion reference videos once on the scene');
     input = {...input, args:{...input.args, referenceVideoPaths:motionReferences.map(ref => ref.path)}};
   }
-  const lines = (context.shot.narration as Array<{ speaker?: string; delivery?: string; tts?: string }> | undefined ?? [])
+  const lines = (context.shot.narration as Array<{ speaker?: string; delivery?: string; tts?: string; acting?: {direction?:string} }> | undefined ?? [])
     .filter(line => line.tts?.trim());
   const promptProfile = scenePromptProfile(tool, selection.model);
   if (selection.engine === 'gemini-omni' && scene?.fps !== undefined && scene.fps !== 24)
@@ -2514,11 +2575,11 @@ function buildVideoPlan(input: PlanInput, {context, tool, sceneTool}: ReturnType
     if (input.prompt.length > 32_000) throw new Error('prompt_too_long: a prompt takes at most 32000 characters');
   }
   if (tool === 'astra_genai_msr' && (!lines.length || lines.some(line => line.delivery === 'voiceover')))
-    throw new Error('msr_speech_route: silent and voiceover/inner-thought shots use image2video with external timed TTS for voiceover; split mixed deliveries first');
+    throw new Error('msr_speech_route: MSR performs dialogue only. Use image2video for a silent shot, and a route with a native soundtrack for narration or an inner thought');
   const allDeliveriesNative = Boolean(tool && nativeAllDeliveries(tool, selection.model));
   // One render carries either a native performance or an external voiceover track, so a cut that mixes them is split first.
   if (!allDeliveriesNative && (scene || sceneTool) && lines.some(l => l.delivery === 'voiceover') && lines.some(l => l.delivery !== 'voiceover'))
-    throw new Error('scene_video_mixed_delivery: keep voiceover on its external track and separate it from native dialogue');
+    throw new Error('scene_video_mixed_delivery: this route cannot perform narration or an inner thought next to spoken dialogue. Choose a route with a native soundtrack for every line, or split the shot');
   // A silent hosted reference call uses its subject pictures without any voice sample.
   if (tool && VENDOR_REFERENCE_TOOLS.includes(tool) && lines.some(line => line.delivery === 'voiceover'))
     throw new Error(`reference_speech_route: ${tool} cannot bind a voiceover to a visible speaker`);
@@ -2873,7 +2934,8 @@ function buildVideoPlan(input: PlanInput, {context, tool, sceneTool}: ReturnType
     for (const id of [...(scene?.openingPositions ?? []).map(row => row.character), ...cast.map(person => person.character)])
       if (!sceneCast.has(id)) sceneCast.set(id,names[id] || id);
     assertSceneDialogue(scenePromptTemplate(validationText(resolved.body), promptSlots, '', script).promptTemplate,
-      allDeliveriesNative ? lines : lines.filter(line => line.delivery !== 'voiceover'),
+      (allDeliveriesNative ? lines : lines.filter(line => line.delivery !== 'voiceover'))
+        .map(line=>({...line,inlineCue:line.acting?.direction?.trim()})),
       Array.from(sceneCast,([speaker,name]) => ({speaker,name})), scenePromptTemplate(validationText(composed),promptSlots,'',script).promptTemplate,
       ['reference_voice','model_generated'].includes(voice.voiceContinuity?.strategy ?? ''), false, shotComposition().composed(context.board));
     promptIssues = resolved.issues;
@@ -3238,8 +3300,9 @@ export function approveVideo(raw: unknown): Approvals {
       throw new Error('local_pose_review: disclose the local-only guides and repeat the sorted shotId/momentId list with this approval');
     // A yes covers the plan the user saw; a plan whose shot changed since cannot run (video_execute), so it takes none.
     const context = approvedContext(plan);
-    requireCycleHandoff(episode,context.storedBoard);
+    requireCycleHandoff(episode,context.storedBoard,undefined,context.shotIds);
     checkGenerationMedia(plan, context);
+    checkCommerceParity(plan, context);
     if (!plan.speechRoute || hash(plan.speechRoute) !== hash(context.speechRoute) || plan.tool !== sceneVideoTool(context.selection, context.speechRoute!.operation))
       throw new Error('video_plan_stale: the stored operation conflicts with the scene speakers');
     const changedSceneInput = plan.sceneNo !== undefined && Object.entries(plan.inputs).some(([file, digest]) =>
@@ -3318,17 +3381,14 @@ function rebuildPlan(plan: VideoPlan) {
     }
   }
   const refreshed = storyboardPlan(input, resolved, true);
-  if (plan.tool === 'higgsfield_scene') {
-    if (!plan.higgsfieldQuote) throw new Error('higgsfield_quote_required');
-    return withHiggsfieldQuote(refreshed,plan.higgsfieldQuote);
-  }
-  return refreshed;
+  const quoted = lifecycleOf(plan)?.quoted;
+  return quoted ? withEvidence(refreshed,quoted.evidence(plan)) : refreshed;
 }
 
 function requirePlanApproval(plan: VideoPlan) {
   const approvals = readApprovals(plan.episode);
   if (localPoseIds(plan).length && !approvals.plans[plan.id])throw new Error('video_approval_required: disclose localPoseIds for this plan');
-  if (plan.tool === 'higgsfield_scene' && !approvals.plans[plan.id]) throw new Error('video_approval_required: approve this workspace credit quote by planId');
+  if (lifecycleOf(plan)?.quoted && !approvals.plans[plan.id]) throw new Error('video_approval_required: approve this workspace credit quote by planId');
   if (!approvals.auto && !approvals.plans[plan.id]) throw new Error(`video_approval_required: show the user shot ${plan.shotId}'s prompt, images and cost, ` +
     `then record their yes with video_approve {planIds:["${plan.id}"]}, or auto:true once they approve every shot`);
   return approvals.plans[plan.id];
@@ -3648,7 +3708,7 @@ export async function executeVideo(raw: unknown, dispatch: VideoDispatch): Promi
   const { SCENE_VIDEO_ATTEMPT_LIMIT } = load('../../skills/storyboard/references/production-mode.js') as {
     SCENE_VIDEO_ATTEMPT_LIMIT: number;
   };
-  const transact = takeTransactions(plan,context,auth);
+  const transact = takeTransactions(plan,context,auth), lifecycle = lifecycleOf(plan);
   const cached = transact((state,owner,root) => {
     // The gateway checks above may have yielded while the producer changed the grouping.
     if (shotComposition().composed(context.board)) {
@@ -3657,13 +3717,16 @@ export async function executeVideo(raw: unknown, dispatch: VideoDispatch): Promi
     }
     const approval = requirePlanApproval(plan);
     const existing = state.jobs[plan.requestId];
-    if (!existing) checkGenerationMedia(plan, context);
-    if (!existing || (plan.higgsfieldQuote && existing.status==='reserved' && !existing.providerId))
-      requireCycleHandoff(episode);
+    if (!existing) {
+      checkGenerationMedia(plan, context);
+      checkCommerceParity(plan, context);
+    }
+    if (!existing || (lifecycle?.quoted && existing.status==='reserved' && !existing.providerId))
+      requireCycleHandoff(episode,undefined,undefined,plan.shotIds);
     if (existing) {
       if (existing.planId !== id) throw new Error('request_id_conflict: same request ID has a different plan');
       if (existing.status === 'completed') return {result:existing.result as ToolResult, providerId:existing.providerId};
-      if (plan.higgsfieldQuote && existing.status === 'reserved' && !existing.providerId) {
+      if (lifecycle?.quoted && existing.status === 'reserved' && !existing.providerId) {
         existing.status = 'submitting';
         existing.updatedAt = new Date().toISOString();
         delete existing.evidence;
@@ -3736,8 +3799,7 @@ export async function executeVideo(raw: unknown, dispatch: VideoDispatch): Promi
         if (!Number.isFinite(tokens) || tokens < 0) throw new Error('Invalid provider usage');
         update({ tokens, ...(plan.quote.tokenRate !== undefined ? {settledUsd: tokens * plan.quote.tokenRate / 1e6} : {}) });
       },
-    }, () => plan.higgsfieldQuote ? executeHiggsfield(plan.higgsfieldQuote,plan.args as unknown as HiggsfieldScene) :
-      plan.mlxDeployment ? deliverFasth3(plan, dispatch) : managedDispatch('video',()=>dispatch(plan.tool, plan.args)));
+    }, () => lifecycle ? lifecycle.submit(plan,dispatch) : managedDispatch('video',()=>dispatch(plan.tool, plan.args)));
     if (rawResult.isError) {
       if (plan.selection.engine==='seedance' && ['modelark_portrait','seedance_original_lookup','seedance_inputs'].includes(String(rawResult.structuredContent?.stage)) && rawResult.structuredContent?.videoSubmitted===false) {
         transact(state=>{
@@ -4327,6 +4389,37 @@ export const actionReviewSchema=z.object({
   initiator:observation,counterpart:observation,weight:observation,scale:observation,camera:observation,sound:observation,
 }).strict();
 
+/** Verify or recover one existing job. The engine observes; only this transaction changes the stored job. */
+async function refreshLifecycle(lifecycle:VideoLifecycle, plan:VideoPlan, job:VideoJob): Promise<Record<string, unknown>> {
+  let changed: unknown;
+  if (job.status === 'completed') {
+    try {
+      await lifecycle.verify(plan,job);
+      const voiceReferenceCheck = recordVoiceCheck(plan);
+      refreshVideoReview(plan.episode);
+      return {...job,voiceReferenceCheck};
+    } catch (error) { changed = error; }
+  }
+  const seen = await lifecycle.observe(plan,job);
+  if (seen.state === 'unchanged') {
+    if (changed) throw changed;
+    return {...job};
+  }
+  if (seen.state === 'unclaimed' && !lifecycle.quoted) throw new Error('video_refresh_invalid: only a quoted engine can report an unclaimed request');
+  if (seen.state === 'completed') recordVoiceCheck(plan);
+  return videoTransaction(plan.episode, current => {
+    const item = current.jobs[plan.requestId], now = new Date().toISOString();
+    if (item.status === 'failed' || item.status === 'completed' && job.status !== 'completed') return {...item};
+    item.updatedAt = now;
+    if ('providerId' in seen && seen.providerId) { item.providerId = seen.providerId; item.providerIds = [seen.providerId]; }
+    if (seen.state === 'completed') Object.assign(item,{status:'completed',finishedAt:now,result:seen.result});
+    else if (seen.state === 'failed') Object.assign(item,{status:'failed',finishedAt:now,evidence:seen.evidence,...(!seen.providerId ? {settledUsd:0} : {})});
+    else if (seen.state === 'submitted') item.status = 'submitted';
+    else { item.status = seen.state === 'unclaimed' && !item.providerId ? 'reserved' : 'submission_unknown'; item.evidence = seen.evidence; }
+    return {...item,...seen.view};
+  });
+}
+
 /** Read persisted receipts; refresh polls an existing provider job; reconcile settles an unknown request from billing evidence. */
 export async function videoStatus(raw: unknown): Promise<Record<string, unknown>> {
   const input = z.object({ episode: z.string().min(1), requestId: idSchema.optional(), action: z.enum(['read', 'refresh', 'reconcile', 'check_voice', 'compare_dialogue', 'select_take', 'clear_take']).default('read'),
@@ -4398,11 +4491,14 @@ export async function videoStatus(raw: unknown): Promise<Record<string, unknown>
         ? state.jobs[requestId].dialogueChecks ?? [] : candidate.dialogueChecks ?? [];
       if (checks.some(check => check.mediaSha256 === selected.sha256 && (check.insertions || check.deletions || check.substitutions)))
         throw new Error('scene_dialogue_mismatch: replay the take and correct the observed transcript or select a different take.');
+      // A pin saved before a split still sits under the old scene number.
+      for (const [key,pin] of Object.entries(state.selectedTakes ?? {}))
+        if (JSON.stringify(pin.shotIds)===JSON.stringify(selected.shotIds)) delete state.selectedTakes![key];
       (state.selectedTakes ??= {})[takeKey(selected.sceneNo, candidate.part)]=selected;
       // Check the proposed set under the same transaction before writing the pin.
       // Two retakes that fit separately can exceed the cycle budget together.
       if (state.jobs[requestId]?.tool==='google_flow_video')
-        requireCycleHandoff(episode,board,()=>selectedFlowDurations(state));
+        requireCycleHandoff(episode,board,()=>selectedFlowDurations(state),selected.shotIds);
     });
     return {selected};
   }
@@ -4580,50 +4676,17 @@ export async function videoStatus(raw: unknown): Promise<Record<string, unknown>
     const wan = job.tool.startsWith('wan_');
     const kling = job.tool.startsWith('kling_');
     const falHosted = wan || kling;
-    const localH3 = job.tool === 'fasth3_omni_reference';
-    if (job.status === 'completed' && !seedance && !omni && !muse && !falHosted && !localH3 && job.tool !== 'higgsfield_scene' && !['astra_genai_msr','astra_genai_img2video','astra_genai_audio2video','astra_genai_scene'].includes(job.tool)) return job;
+    const lifecycleTool = lifecycleFor(job.tool);
+    if (job.status === 'completed' && !seedance && !omni && !muse && !falHosted && !lifecycleTool && !['astra_genai_msr','astra_genai_img2video','astra_genai_audio2video','astra_genai_scene'].includes(job.tool)) return job;
     const hosted = HOSTED_VIDEO_ROUTES[job.tool];
-    if (!hosted && !seedance && !localH3 && !job.tool.startsWith('astra_genai_desktop_') && !['astra_genai_text2video', 'astra_genai_img2video', 'astra_genai_audio2video', 'astra_genai_msr', 'astra_genai_scene'].includes(job.tool)) throw new Error('video_refresh_unsupported: use provider-specific recovery');
+    if (!hosted && !seedance && !lifecycleTool && !job.tool.startsWith('astra_genai_desktop_') && !['astra_genai_text2video', 'astra_genai_img2video', 'astra_genai_audio2video', 'astra_genai_msr', 'astra_genai_scene'].includes(job.tool)) throw new Error('video_refresh_unsupported: use provider-specific recovery');
     const plan: VideoPlan = JSON.parse(fs.readFileSync(path.join(episode, '.work/video-routing/plans', job.planId + '.json'), 'utf8'));
     const { id, ...body } = plan;
     if (id !== job.planId || hash(body) !== id || plan.episode !== episode || plan.tool !== job.tool) throw new Error('Invalid recovery plan');
-    if (plan.higgsfieldQuote) {
-      const args = plan.args as unknown as HiggsfieldScene;
-      const delivery = higgsfieldDelivery(plan,job);
-      if (job.status === 'completed') {
-        if (!delivery) throw new Error('Higgsfield delivery receipt is missing or does not match the approved quote');
-        try { await checkCompletedMedia(plan,job.providerId); return {...job,voiceReferenceCheck:recordVoiceCheck(plan)}; }
-        catch { /* Recover the existing provider output. */ }
-      }
-      const receipt = await higgsfieldReceipt(plan.higgsfieldQuote);
-      if (job.providerId && receipt.job_id !== job.providerId) throw new Error('Higgsfield recovery job ID mismatch');
-      const output = receipt.status === 'completed' ? await saveHiggsfieldOutput(receipt,args,delivery?.sha256) : undefined;
-      if (output?.success) recordVoiceCheck(plan);
-      return videoTransaction(episode, current => {
-        const item = current.jobs[requestId], now = new Date().toISOString();
-        if (item.status === 'failed' || item.status === 'completed' && job.status !== 'completed') return {...item};
-        item.updatedAt = now;
-        if (receipt.job_id) { item.providerId = receipt.job_id; item.providerIds = [receipt.job_id]; }
-        if (output?.success) Object.assign(item,{status:'completed',finishedAt:now,result:{content:[{type:'text',text:JSON.stringify(output)}]}});
-        else if (receipt.status === 'failed') Object.assign(item,{status:'failed',finishedAt:now,evidence:receipt.detail,...(!receipt.job_id ? {settledUsd:0} : {})});
-        else if (receipt.status === 'submitted') item.status = 'submitted';
-        else if (receipt.status === 'quoted' && !item.providerId) {
-          item.status = 'reserved';
-          item.evidence = 'The gateway has not claimed the quote. Execute this approved plan to submit it.';
-        }
-        else { item.status = 'submission_unknown'; item.evidence = output && !output.success ? output.error : 'Gateway quote status: ' + receipt.status; }
-        return {...item,gatewayOrigin:receipt.gateway_origin,quoteId:receipt.id,credits:receipt.credits};
-      });
-    }
-    if (localH3 && job.status !== 'completed') {
-      const files = fasth3Files(plan);
-      if (!plan.mlxDeployment || !fs.existsSync(files.raw)) return job;
-      const delivered = finalizeFasth3(plan);
-      const result = {content:[{type:'text',text:JSON.stringify(delivered)}]};
-      return videoTransaction(episode, state => ({...Object.assign(state.jobs[plan.requestId], {
-        status:'completed', result, updatedAt:new Date().toISOString(), finishedAt:new Date().toISOString(),
-      })}));
-    }
+    const lifecycle = lifecycleOf(plan);
+    if (lifecycle) return refreshLifecycle(lifecycle,plan,job);
+    // A plan saved before its engine kept a delivery record has nothing to recover.
+    if (lifecycleTool && job.status !== 'completed') return job;
     if (job.status === 'completed') {
       if (!seedance && !omni && !muse && !falHosted) { await checkCompletedMedia(plan,job.providerId); const check=recordVoiceCheck(plan); refreshVideoReview(episode); return {...job,voiceReferenceCheck:check}; }
       try { await checkCompletedMedia(plan,job.providerId); const voiceReferenceCheck=recordVoiceCheck(plan); refreshVideoReview(episode); return {...job,voiceReferenceCheck}; }

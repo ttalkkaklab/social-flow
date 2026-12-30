@@ -59,7 +59,6 @@ export const MUSE_CONSTRAINTS = Object.freeze({
         },
     },
 });
-export const MUSE_MODELS = Object.keys(MUSE_CONSTRAINTS);
 const IMAGE_EXT = ['.png', '.jpg', '.jpeg', '.webp'];
 const AUDIO_EXT = ['.wav', '.mp3', '.ogg', '.flac', '.m4a'];
 const VIDEO_EXT = ['.mp4', '.mov'];

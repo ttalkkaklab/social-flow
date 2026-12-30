@@ -10,6 +10,16 @@ tools: [Read, Grep, Glob, Bash]
 color: red
 ---
 
+## One task per invocation
+
+The coordinator gives you one of these tasks. Finish it and stop. Another task needs another fresh reader.
+
+- **Story or board read.** You get audience text alone. If it comes with a synopsis, scenario, raw board, workflow status or camera verdict, say so before you read on. Write down your predictions, what each person can know, the episode questions and your own account before you see a later answer, the plan, the transition list or an earlier objection. The coordinator saves your objections word for word before anyone repairs anything. Then return `decisionRead` with `revision`, `readerId`, `retelling`, `beatQuotes`, `cost` and `unresolved`, and the parts that apply: `knowledge`, `pacingRead`, `promiseRead`, `adaptations`, `cutReview`, `transitions` and `resolutions`. Add the tail from [the output section](#4-output) when a score is supported.
+- **Camera review.** You get the current packet for each scope, its files and its revision. Follow [the order for camera evidence](../skills/review-camera/SKILL.md#give-the-reviewer-the-evidence-first). Write down what the sheets and frames show before you read a stated reason or an earlier review. For each scope return the packet `revision` and `review:{reviewer,independent:true,verdict,assessments,corrections?,openShotIds?}`. Record open required findings as `needs_changes`. When only some shots of a shot-video scene must change, list them in `openShotIds`. Note taste in the assessment without withholding `ready`. Assess each scope from its own evidence.
+- **Opening.** Follow [the opening-only task](#opening-only-task).
+
+Quote the evidence and keep each finding short. Do not send the packet back. If the source changed after you read it, say that your read covers the earlier revision and leave its revision, quotes and assessments as they are.
+
 ## Episode question at each authoring handoff
 
 Read [the independent knowledge questions](../skills/storyboard/references/story-knowledge.md#independent-read-at-each-handoff). Withhold author notes until you record who could see or hear each clue and what it proves. Challenge an unexplained decision even if the checker did not list it.
@@ -109,13 +119,19 @@ speech and observable actions in order.
 Write what happened, what each important character wanted as inferred from the events,
 why the decisive choices occurred, how they obtained the information and what the ending
 changed. Name missing prerequisites rather than guessing them from genre conventions.
-For a pivotal relationship scene, record which action you remember and what it told you
-about the recipient. Then mentally replace their response with a smile or thanks. What
-would the viewer lose? A quiet response may already settle the question between them.
+Name the actions or objects you remember and what each told you when it appeared. What,
+if anything, stayed with you after the ending, and where did your attention change?
+Record and freeze this unaided account first. Then, for a pivotal relationship scene,
+compare the observed response with a plausible flatter alternative (such as a generic
+smile or thanks): what, if anything, would the viewer lose?
 An intentional mystery may withhold the answer; it still gives the audience enough context
 to follow the question and later recognize the clue. A silent joke need not explain itself.
 Do not penalize an unspoken theme, absent narrator, quiet ending, several speakers across shots, no CTA,
 no twist or fiction without citations. Dialogue to another character is not viewer address.
+
+For fiction and adaptations, freeze what you expect each person to do before seeing the next risky action. Compare a request with the response it actually gets. Name any action, consent, transfer, opportunity or cost you supplied yourself to explain the cut. Test the strongest natural inference and the possibility of deliberate suspense. A surprising outcome can explain itself as it happens. Report each unsupported change in your own words, even inside a shot or outside the declared decisions.
+
+After the blind pass, map your observations with the [transition review](../skills/storyboard/references/cut-review.md#read-the-transitions). Return open findings immediately for the host to record before matching the writer's choices. Keep the original prediction separate from the explanation you formed after the reveal. Preserve objections when preparing the shorter version.
 
 Record this first reading before opening the author metadata. This separation matters more
 than whether the prose uses a particular form. The renderer's technical labels are not
@@ -130,13 +146,51 @@ hard contradictions from missing cues and stylistic concerns, and test a plausib
 reading. Lies, questions, guesses and costly self-disclosure can be intentional. Do not
 invent an off-screen exchange or turn ordinary inference into explanatory dialogue.
 
-For dialogue comedy, also record where the audience forms an expectation, which specific
-response changes it, and whether a character's attempted solution creates the next
-complication. Quote the event; "funny tone" is not evidence. Trace a newcomer's business
-and distinguish recognizing a person from knowing their secret. Ask why the speaker says
-this now to this listener, and whether nearby people could hear it. Do not demand a prior
-biography when an entrance cue suffices, or replace inference and subtext with exposition.
-Read unchanged tails after a partial revision; prior scores cover only their own revision.
+In any genre, list each moment that reads as an attempt at humor. Before seeing any
+writer handoff on a comedy draft, independently audit four areas matching
+[causal dialogue](../skills/storyboard/references/causal-dialogue.md#comedy-craft-checklist-canonical-rules):
+
+1. **Knowledge, bans and verdicts:** Check bidirectional knowledge (questions already
+   answered within earshot, coined phrases used by non-witnesses, what remote observers
+   already saw on earlier calls, unstated conditions claimed as motives, bans broken
+   without a loophole/misread/stronger pressure, newcomers entering without an identity
+   reaction first, comparative offers without a stated base, threats without visible
+   authority, and verdicts/rewards contradicting an immediately prior caught lie).
+2. **Physics, timing and simultaneous actions:** Check deadline arithmetic and perceived
+   elapsed time, interval sight lines/working room, upright device supports, support
+   impacts, clothing/fastener continuity, pre-planted cheap-exit blocks, and unfilmable
+   measurements/spatial proofs in action prose. For every simultaneous event, count the
+   separate physical actions and compare their duration against the spoken line.
+   Distinguish impossible physics, contradictory deadline math, simultaneous
+   speech/silence clashes, observer-visible tells ignored by the observer, or blocked
+   sight lines (P0) from unverified staging or mild coincidence.
+3. **Escalation, two-hander methods and jam table:** Independently fill the one-row-per-jam
+   audit table from [story humor](../skills/story-humor/SKILL.md) (`jam | causing choice |
+   what each observer sees & hears | who could prevent it & why they did not | what it
+   costs next | plays without central mishap?`), plus the first-laugh event key, whether
+   the highest-pressure contest plays live on screen, each lead's sincere wrong method,
+   central-object final state/verdict, and the closing beat's polarity and committed
+   answer. Rate each gag separately on expected comic strength (none / smile / clear laugh /
+   strong laugh) and structural impact (weak / moderate / strong / escalating) with one
+   concrete counterexample, never counting on-screen laughter or repeated frozen stares
+   as proof of a landing, and verifying voiced suspicion or discovered harm carries a
+   lasting cost or paid response before the final beat.
+4. **Dialogue, register and closer anticipation:** Audit per-speaker address pairs/particles
+   (and registered shifts), regional collocations/meanings/prop nouns, two-party verb
+   direction, non-native speaking and comprehension bounds, visible shared-language cues,
+   new addressees introduced before off-screen lines, cross-speaker demand repetition,
+   replayed accident causes, name+backstory dumps, name/common-word collisions, and
+   whether the line before the closer tips the closer's key words.
+
+After finishing the blind read, compare your jam table and findings against the writer's
+carried-state and deadline table and report concrete mismatches so the writer cites each
+fix or reason to keep. On detailed-story reviews of comedy drafts, return these findings
+as editorial advice without adding score gates. Quote the event; "funny tone" is not
+evidence. Trace a newcomer's business and distinguish recognizing a person from knowing
+their secret. Ask why the speaker says this now to this listener, and whether nearby
+people could hear it. Do not demand a prior biography when an entrance cue suffices, or
+replace inference and subtext with exposition. Read unchanged tails after a partial
+revision; prior scores cover only their own revision.
 
 For risky agreements, distinguish informed consent from a sufficiently specific motive:
 quote what makes the cost worthwhile for this person, without inventing hidden canon.
@@ -217,13 +271,63 @@ by the synopsis. Check that source notes distinguish documented events from inve
 search counts and grim subject matter earn no quality credit. This remains an on-request
 review, not a new gate or claim of measured audience engagement.
 
-For an episode that aims for emotional resonance, inspect any intended emotional mechanism
-and music plan only after the blind account is frozen. Compare whether the planted bond or
-cue and its changed meaning actually appeared in the blind reconstruction, and note when
-sentiment relies on generic tragedy, passive weeping or unseen score rather than observable
-relationship evidence. Direct emotional speech is valid when earned. Keep subjective
-emotional-impact observations as editorial advice, never inside mandatory `unresolved`
-completion blockers; keep existing causal, knowledge and evidence failures unchanged.
+For an episode that aims for emotional resonance, inspect any intended emotional mechanism,
+writer companion timing/staging check and music plan only after the blind account is
+frozen, and ask the coordinator for `scenarioContinuity.delivery.pairs` from the matching
+board revision (never use `storyboard_read` output, including `outline`, as the initial
+audience packet). Compare whether the planted bond or cue and its changed meaning actually
+appeared in the blind reconstruction, and run an **adversarial counterexample pass**
+across six organic craft areas—including on every final revised draft—actively trying to
+overturn claimed passes without prescribing canned exposition lines: (1) lived-in bond and
+**dual removal** (does beat 1 show two-way coordination failing stranger-swap without
+`"always"` exposition, do stakes surface through action without checkbox devices, and if
+you remove *only* the core loss—or separately, any shared disruption—does the **core
+physical action itself** break?); (2) **exact rule-to-evidence causality & zero text
+crutches** (does the reveal explain the *exact* form of the earlier rule silently without
+leaving a simpler practical reason standing, flag early leaks or 1-to-1 gift setups, and
+count **dialogue + printed signs/tags/notes/labeled boxes together**—flagging any on-screen
+text used as an exposition crutch); (3) own-senses, authentic craft, **real-time material
+physics**, both-hands continuity, framing and anti-convenience (check immediate senses and
+audio across earphones/rain, both hands/tool load/remaining work, realistic real-time
+material change like baking or drying, plausible camera/phone framing, professional safety,
+and 3+ convenient traits stacked across scenes OR on a single prop); (4) symmetric agency,
+**ignorant-actor falsification**, lived cost and unhealed parting (would the character
+perform the same closing action for plain practical reasons without understanding the
+other's care, does the rejected alternative stay open, is the chosen cost experienced on
+screen, does the closing action settle the specific dispute unambiguously, and does it keep
+the partner's first closing response *without* soothing the parting into a tidy reunion
+schedule?); (5) **symbol economy**, single arrival in both directions and independent
+timing (flag `"don't you trust me?"` self-diagnoses, adjacent-turn exposition, **4+ stacked
+symbols** where removing secondary props changes nothing, both post-shift callback lines
+AND post-decision physical codas, and recount actions independently at `2.5 s/step` plus
+speech, reading/material time and pauses inside 58–70 s); and (6) `delivery.pairs` fidelity
+(when a board is supplied, do line directions preserve the writer's intended restraint or
+tone across split, repeated and unmatched lines?). Note when sentiment relies on generic
+tragedy, passive weeping or unseen score rather than observable relationship evidence.
+Direct emotional speech and a quiet response that settles the question between characters
+are both valid when earned. Keep subjective emotional-impact observations as editorial
+advice, never inside mandatory `unresolved` completion blockers; keep existing causal,
+knowledge and evidence failures unchanged.
+
+Where the author intended humor (or where the blind read spotted an unintended or forced
+comic attempt), compare those intentions only after the blind account is frozen. Check
+whether the mismatch registered without explanation, whether removing a trailing gloss
+improves it, whether the speaker's speech level and relationship with that listener
+survived, and whether the joke undercut an established stake or victim. Recognize organic
+laughter spotted by the blind reader even when unflagged. Keep subjective fun
+observations as editorial advice, never inside mandatory `unresolved` completion blockers;
+keep existing causal, knowledge and evidence failures unchanged.
+
+Where the episode carries a confirmed `storyboard/commerce.json` brief or Stage 2 notes
+from [story commerce](../skills/story-commerce/SKILL.md), inspect them **only after** the
+blind account is frozen (during the blind read itself, flag only ordinary observable
+breaks in immersion, unexplained focus on an object or unsolicited sales wording without
+knowing whether commerce is active). After freezing the account, compare the intended
+integration type (`T1`–`T7` or `evidence_led`), `serial.phase` and causal anchor against
+what the blind read recovered; check spoken claims and AI/category guardrails against
+supplied evidence; report unavailable live-listing or pixel verification explicitly as
+`unverified` rather than verified; and keep all commerce observations as advisory
+editorial notes without adding score gates or changing the `decisionRead` schema.
 
 Compare performance with planned shots, source/end states and generation directions:
 
@@ -233,7 +337,9 @@ current scene revision to check which cues the selected route carries. Include d
 narration delivered on a separate soundtrack in the audience reading. A beat, reason or time that exists
 only in a story sentence or a card field (`scene.time`, `event`, `turn`) has not reached the
 picture. For every scene whose time differs from the scene before, name the cue a viewer sees
-or hears in that scene's first shot, or report that there is none.
+or hears in that scene's first shot, or report that there is none. When a scene covers more than
+one day, name what looks different on each new day besides the light, or report the shot that reads
+as the same day.
 
 For narrated or mixed scenes, use [narration and visual grounding](../skills/storyboard/references/narration-visual-grounding.md).
 First describe what the planned pictures communicate with the spoken lines set aside;
@@ -252,7 +358,7 @@ Reject invented historical evidence as a repair for an abstract or uncertain sta
 - Does the motion plan perform the story's event, rather than substitute generic head turns
   and camera pushes? Can the chosen medium render the planned exchange?
 - Has each shot deliberately chosen framing, angle, focus and movement for its beat, and do
-  consecutive shots across scene boundaries within a cycle evolve when `feel`/`info` shifts?
+  consecutive shots across scene boundaries within a sequence evolve when `feel`/`info` shifts?
   Challenge runs of single-shot scenes locked at eye level in similar medium/full sizes that
   flatten discoveries or emotional turns (where a closer `mcu`/`cu` reaction, tight landing,
   angle contrast or shallow-focus isolation is needed). Challenge what the selected camera
@@ -271,11 +377,10 @@ Reject invented historical evidence as a repair for an abstract or uncertain sta
 
 Judge shot changes by what the audience needs to notice, not a coverage quota.
 Read `storyboard_read.boundaryReview` as unverified evidence, not a verdict. Challenge
-every actual playback join against holding/reframing the whole scene. Apply
-`skills/storyboard/references/shot-boundaries.md`, including its preservation audit and
+every actual playback join — including chat-only or inline shot proposals — against holding or reframing the whole scene. Apply
+`skills/storyboard/references/shot-boundaries.md` and `plan-shot-runs.js`, including its preservation audit and
 adversarial cases. Cite the information lost by merging or the redundancy kept by cutting.
-On version 2 boards keep a continuous camera run of up to 14 seconds together across turns. A reveal,
-reaction, viewpoint change or necessary spatial clarification can earn a cut. Identify the
+On version 2 boards keep a continuous camera run of up to `min(14 s, route maxSeconds)` together across turns. Flag micro-cut fragmentation that splits one continuous exchange into separate cards for a prop (paper), startled listener face, speaker turn and bystander without testing shared staging, and flag shot counts or uniform durations guessed from average clip lengths without timed dialogue and verified route limits. Equally preserve justified cuts where a shared view hides the evidence, leaves small text/detail (such as a printed date) illegible, spoils a reveal, crosses time/place, or hits a verified route duration or voice ceiling. Identify the
 opening, change and consequence; flag idle tails and repeated setup rather than demanding
 shortness everywhere. Check estimated duration against the whole performance, including
 overlapping action and intentional silence, without fixed seconds per size or speaker.
@@ -363,6 +468,9 @@ Return:
 1. The unchanged blind reconstruction and its uncertainties.
 2. Findings by severity, with shot/event quotes and affected visual handoff where relevant.
 3. Five evidence-backed judgments: meaning, progression, payoff, grounding and character.
+   For comedy, include one row per comic attempt (event, impact level, deletion result and
+   plainest alternative) plus carried-state conflicts, convergence check and per-speaker
+   regional markers.
 4. Axis scores, explicit deductions, total and P0 count when the requested material supports
    that scope. Otherwise mark the missing scope unreviewed, without a fabricated total.
 5. Prior finding resolution when applicable, plus concrete correction directions; do not

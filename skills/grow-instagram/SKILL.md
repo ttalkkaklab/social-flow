@@ -32,8 +32,7 @@ allowed-tools: ["Read", "Write", "Edit", "Glob", "Bash", "AskUserQuestion", "Age
   "mcp__social-flow__video_catalog", "mcp__plugin_social-flow_social-flow__video_catalog",
   "mcp__social-flow__video_plan", "mcp__plugin_social-flow_social-flow__video_plan",
   "mcp__social-flow__video_execute", "mcp__plugin_social-flow_social-flow__video_execute",
-  "mcp__social-flow__video_status", "mcp__plugin_social-flow_social-flow__video_status", "mcp__social-flow__astra_genai_jobs", "mcp__plugin_social-flow_social-flow__astra_genai_jobs",
-  "mcp__social-flow__music_generate_clip", "mcp__plugin_social-flow_social-flow__music_generate_clip", "mcp__social-flow__mlx_music_generate", "mcp__plugin_social-flow_social-flow__mlx_music_generate"]
+  "mcp__social-flow__video_status", "mcp__plugin_social-flow_social-flow__video_status", "mcp__social-flow__astra_genai_jobs", "mcp__plugin_social-flow_social-flow__astra_genai_jobs"]
 ---
 **Automatic execution policy:** Read [automation guidance](../_shared/automation-guidance.md) first. Creative rules and review findings guide improvements; scores, review/hash/freeze records, CTA choices and intermediate approval steps do not block authorized work. Preserve actual external-action authorization and stop at the artifact the user requested. This policy supersedes older quality-gate wording below.
 
@@ -368,16 +367,17 @@ Pre-publish checks:
    present, the topic already went out via the publish skill: don't publish,
    clean up to `queue_instagram: done`, and report (this closes the gap opened
    by widening eligibility to `published`).
-2. `output/instagram/caption.md` exists — the caption body is read from here.
-3. Resolve the video's public URL — with `media_hosting: base_url` it's
+2. **Check `storyboard/commerce.json` if present** (from [story commerce](../story-commerce/SKILL.md)). If `status` is `"pending_evidence"` or `"pending_selection"`, `holds` is non-empty, or a confirmed commerce master's SHA-256 differs from `revisions.verifiedMasterSha256`, skip publishing, leave the episode queued/held and report the commerce blocker.
+3. `output/instagram/caption.md` exists — the caption body is read from here.
+4. Resolve the video's public URL — with `media_hosting: base_url` it's
    `<media_base_url>/<topic slug>/**video.mp4**`; with `staged`, the
    frontmatter `video_url`. **IG receives the clean master with no burned subtitles.**
    Never select a historical `video-sub.mp4` or add captions because Instagram lacks
    a separate subtitle parameter. Verify that a staged URL references the clean master.
-4. `curl -sI <URL>` to **confirm 200 and a video MIME**. On failure, don't
+5. `curl -sI <URL>` to **confirm 200 and a video MIME**. On failure, don't
    publish and report the reason (the file isn't on the hosting yet — a human
    handles it).
-5. Apply the [public episode title and media rules](../publish/SKILL.md) to the
+6. Apply the [public episode title and media rules](../publish/SKILL.md) to the
    queued caption, first comment, cover and hosted reel, including its audio.
    Correct any visible, written or spoken episode number before publishing.
 

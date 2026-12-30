@@ -24,7 +24,7 @@ No automatic model substitution, generation retry or subjective review gate exis
 The build commits `image-catalog.json` for CommonJS settings; it is generated from
 server contracts. Add an adapter by registering its schema and handler, explicit
 capabilities and billing behavior, then rebuild the catalog and bundled server.
-Do not claim research-only GPT 2.5, BFL, Krea, Model Studio or xAI APIs are installed.
+Do not claim research-only BFL, Krea, Model Studio or xAI APIs are installed.
 Their implementation is separate from the existing local and host lanes.
 
 ## Images containing text: GPT Image 2 required
@@ -35,9 +35,11 @@ posters, product labels, packaging, lettered clothing and wordmarks. It override
 workspace/snapshot image defaults and host-first recommendations for these assets.
 Before planning and quoting, record this standing directive as the actual request
 in an explicit scoped override: `image: {engine:'gpt-image', model:'gpt-image-2'}`.
-Use a shot override whose `shotId` matches `assetId` in the episode or workspace
-board; the selector also uses stable IDs for branding assets. Keep the scope narrow;
-do not change the workspace default for unrelated images. A host tool can serve the
+For a shot, match `shotId` to the existing storyboard ID and use `shot_image` for
+each framing and retake. An override only selects the model. The selector
+also accepts registered asset IDs for sheets and stable IDs for branding.
+Keep shot destinations reserved for compiled shot requests. Preserve the
+workspace default for unrelated images. A host tool can serve the
 asset only if its actual model is verifiably GPT Image 2; `host-managed` alone is
 not evidence. Use the plugin adapter otherwise. Never substitute another model
 when GPT Image 2 is unavailable; report the missing capability or credential.
@@ -123,8 +125,56 @@ provider usage varies. Raise the reservation when the planned input warrants it.
 
 Nano Banana 3 supports `background:"transparent"` and an optional single-image upscale.
 For upscale use `upscale:true` with `imageSize` set to `2K`, `4K` or `8K`. Omit prompt,
-reference pictures, aspect ratio and background. See [model IDs, limits and costs](../../docs/research/2026-12-13-gemini-media/README.md).
+reference pictures, aspect ratio and background. See [model IDs, limits and costs](gemini-media.md).
 The readable-text rule above still applies.
+
+## Parallel Google Flow images
+
+Use `flow_session` with `action: "image_batch"` for independent native Flow images
+and edits on a bound episode. Finish the cast registration first. Review the
+location anchor before its follow-ups and each source before edits that depend
+on it. Keep dependent work in later batches. A batch accepts up to 40 approved
+plans. Each editor makes one image per prompt and takes the next available plan.
+
+```js
+{
+  action: "image_batch", episode, spaceId,
+  rights: true, confirmDirect: true, maxCredits: 0,
+  imageEntries: [
+    {planId: first.id, directory: first.directory, characters: ["mina"]},
+    {planId: second.id, directory: second.directory, characters: []}
+  ]
+}
+```
+
+Use the plan IDs and directories from the handoffs. For a board, call
+`shot_image` to create the pending requests. Include the registered owners of
+visible characters in prompt order. The driver attaches the ordered plan
+references, checks the character IDs, model, aspect, tier, one output and
+zero credits, then downloads the matching original. Keep other tiers and
+unsupported editor features on their existing handoff path. Never substitute
+a model or size.
+
+Start with one dedicated Ego Lite space. The default is four editors. A lower
+`parallelism` (1–4) limits concurrent work and `parallelSpaceIds` restricts
+the batch to the primary and listed editors. Save `editorSpaceIds` and reuse
+the primary ID and exact list on resume. Use separate primary spaces for
+simultaneous image and video batches. Finish only settled spaces.
+
+Read `images` in request order. Check `checkpoint.pendingImages` after interruption.
+A `candidate` retries only its download. Inspect `dispatching` in its original
+editor and never send it again. Correct errors before continuing untouched entries.
+Inspect each completed image at native size. Adopt reviewed shots one at a time
+in board order with `shot_image` action `complete`, the original request ID,
+frame or guide and `usedReferenceImages`. A download alone does not approve a shot.
+
+## Explicit OpenAI requests
+
+An authorized `gpt-image` selection can use GPT Image 2.6 or 2.5 Sunburst and Flare, dated 2.5 snapshots and GPT Image 2 until shutdown. Keep the routing rules above. Do not enable this route merely because credentials exist.
+
+Use `image_catalog` for offline checks. Pass `imageContext` on both GPT adapters. Use `image_plan` and `image_execute` for direct edits, multi-output requests or Responses. In a storyboard call `shot_image`. For a sheet call `character_panel`. Keep the edit target first. After a multi-output render record only an explicitly selected verified candidate by `planId` and zero-based `index`.
+
+See [OpenAI image settings and recovery](openai-images.md) for the exact authorization fields, Batch, stored edits, files and format limits. Never restart an uncertain paid call.
 
 ## Selection and planning
 
@@ -191,12 +241,11 @@ always needs explicit consent after the quote. Other routes can reuse an existin
 authorization within its scope. Legacy video approval is not silently
 reinterpreted as an image budget. If old image events/tallies exist, reconcile their
 cost into `openingSpendUsd` before the first managed call; do not set it to zero merely
-to pass the gate. Standalone calls outside configured production, except Gemini images, remain compatible
-but have no workspace budget protection.
+to pass the gate. OpenAI and Gemini image requests require managed context even outside a configured workspace.
 
 Transactions reserve cost and concurrency before dispatch, including ambiguous calls.
-OpenAI SDK retries are disabled. Returned usage and provider request IDs are preserved;
-reported token counts use dated Standard prices with no assumed cache discount.
+The OpenAI transport sends no implicit retries. It preserves typed usage counters and provider request IDs.
+Direct token counts use Standard or eligible Batch prices without an assumed cache discount.
 Unmetered success keeps its reservation as an estimate. If reported cost exceeds the
 reservation it is recorded in full and reduces the next available budget. Original
 usage is evidence, while the conversion to USD is still a price-based calculation.

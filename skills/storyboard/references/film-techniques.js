@@ -188,6 +188,7 @@
     },
     "depth": {
       "shallow": {"label": {"ko": "얕은 심도", "en": "Shallow focus"}, "use": "한 면만 선명하게 두어 인물이나 사물을 배경에서 떼어 낸다.", "avoid": "기본값으로 깔기(흐린 배경은 기본값이 아니다). 같은 거리에 있는 두 얼굴은 함께 선명하게 담을 수 있다.", "specify": "선명한 대상(누구의 어느 눈, 어떤 물체)과 흐려질 것, 장초점 렌즈."},
+      "moderate": {"label": {"ko": "중간 심도", "en": "Moderate depth"}, "use": "표정과 내민 손이 함께 보이도록 초점 범위를 넓힌다.", "avoid": "멀리 있는 단서까지 선명하게 보여 줘야 할 때.", "specify": "동작 중에도 선명해야 할 부분을 가까운 순서로 적는다."},
       "deep": {"label": {"ko": "딥포커스", "en": "Deep focus"}, "use": "앞과 뒤의 행동을 컷 없이 한 화면에 담아 관객이 장면을 읽게 한다.", "avoid": "볼 순서를 연출하지 않은 딥포커스. 대사·움직임·빛으로 시선 순서를 짠다.", "specify": "앞·중간·뒤 면을 풀어 쓴다(sharp focus from A in the foreground through B to C in the background), 먼저 볼 대상과 그 계기."},
       "none": {"label": {"ko": "심도 선택 없음", "en": "No depth choice"}, "use": "평면 도표·글자 판처럼 초점면이 없는 그림.", "avoid": "3D 오브젝트를 렌더하는 슬라이드(심도를 고를 수 있다).", "specify": "심도 낱말을 넣지 않는다."}
     },

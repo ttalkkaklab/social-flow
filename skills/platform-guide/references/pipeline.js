@@ -1,13 +1,11 @@
 /**
- * pipeline.js — the episode pipeline's step catalog: stages, checks, lanes and reviewers
- * (Single Source of Truth)
+ * pipeline.js — the episode pipeline's stages, lanes and reviewers (Single Source of Truth)
  *
  * This file is to the pipeline axis what formats.js is to the format axis. It gathers the
- * stage ladder and the check catalog that were scattered across five SKILL.md sections and one
- * hard-coded switch statement into one place, and pipeline-lint.js machine-checks the prose
- * mirrors against it. Since the owner directive of 2026-10-16 only operational contracts stop
- * work (readable inputs, actual spending limits, real authorization); reviews and style checks
- * file findings, and the rows below say so.
+ * stage ladder, the build lanes and the reviewers in one place, and pipeline-lint.js
+ * machine-checks the prose mirrors against it. Since the owner directive of 2026-10-16 only
+ * operational contracts stop work (readable inputs, actual spending limits, real
+ * authorization); reviews and style checks file findings.
  *
  * ┌ Consumers ──────────────────────────────────────────────────────────┐
  * │ episode-state.js   STAGES → an episode's stage, next step, ladder   │
@@ -60,8 +58,7 @@ const STAGES = [
     label: 'scenes.js exists, not yet approved',
     skill: 'storyboard',
     done: { any: ['has:scenes'] },
-    next: 'finish the storyboard and take it to the §7 approval gate',
-    gate: 'storyboard-approval',
+    next: 'finish the storyboard and get the spending approval',
   },
   {
     id: 'approved',
@@ -80,7 +77,6 @@ const STAGES = [
     skill: 'produce',
     done: { any: ['status:produced', 'has:video'] },
     next: '/social-flow:publish {channel} {topic}',
-    gate: 'publish-approval',
   },
   {
     id: 'published',
@@ -100,169 +96,6 @@ const BROKEN_STAGE = {
   label: 'scenes.js does not evaluate',
   next: 'scenes.js does not evaluate — fix it before anything reads it',
 };
-
-/**
- * Every check in the pipeline — the step catalog.
- *
- *   kind      hitl = a person decides (authorization) · machine = a checker or a reviewer runs;
- *             `checks` says what it looks at and `onFail` what happens with the finding
- *   skill     the skill whose document runs it · section = the heading it lives under
- *   num       autoproduce's own step number, for the unattended ones (SKILL.md replacement table)
- *   replaces  which attended step this unattended one stands in for
- *
- * The attended steps were transcribed from storyboard/SKILL.md:1228, produce/SKILL.md:1221 and
- * :1380, publish/SKILL.md:158; the unattended ones from autoproduce/SKILL.md's replacement
- * table and its `(gate N)` section headings. Owner directive 2026-10-16: the score bars,
- * review-round caps, topic drops and queue holds those rows used to carry are retired —
- * a review files findings with the episode, and only operational contracts (facts that
- * cannot be supported, an unbuildable report, a spending cap, authorization) change what
- * happens next. `onFail` below reads accordingly.
- */
-const GATES = [
-  // ── Attended path ────────────────────────────────────────────────────
-  {
-    id: 'narration-approval',
-    kind: 'hitl',
-    skill: 'storyboard',
-    section: '§4.6',
-    heading: 'Narration approval',
-    stage: 'drafted',
-    checks: 'the human reads the whole narration joined into prose, with both review scores',
-    onFail: 'the changed sentences go back through §4.4 or §4.5 inside the same caps, then present again',
-  },
-  {
-    id: 'storyboard-approval',
-    kind: 'hitl',
-    skill: 'storyboard',
-    section: '§7',
-    heading: 'HITL approval gate',
-    stage: 'drafted',
-    checks: 'the human approves the storyboard, the two narration review results, and the money',
-    onFail: 'apply the change request and present again — produce does not start',
-  },
-  {
-    id: 'build-report',
-    kind: 'machine',
-    skill: 'produce',
-    section: '§7',
-    heading: 'The build report gate',
-    stage: 'produced',
-    checks: 'drift 0.0000s · no missing reveal state · no unused last reveal state',
-    onFail: 'do not proceed — rebuild',
-  },
-  {
-    id: 'content-review',
-    kind: 'machine',
-    skill: 'produce',
-    section: '§10',
-    heading: 'Quality gate',
-    stage: 'produced',
-    reviewer: 'content-reviewer',
-    checks: 'content-reviewer read on request or for a concrete uncertainty; the CONTENT_REVIEW tail is filed with the episode as evidence (no score bar)',
-    onFail: 'report the unresolved findings to the user and let them decide',
-  },
-  {
-    id: 'publish-approval',
-    kind: 'hitl',
-    skill: 'publish',
-    section: '§1',
-    heading: 'HITL approval gate',
-    stage: 'produced',
-    checks: 'the human approves the platforms and the copy before anything gets a public URL',
-    onFail: 'nothing is hosted and nothing is posted',
-  },
-
-  // ── Unattended path — the machine gates that stand in for the two HITL gates ─
-  {
-    id: 'facts',
-    num: '1',
-    kind: 'machine',
-    skill: 'autoproduce',
-    section: '§2',
-    replaces: 'storyboard-approval',
-    checks: 'time-sensitive values cross-checked against 2 independent sources · verified facts recorded in research.md',
-    onFail: 'narrow unsupported claims or choose a supported candidate; a topic is dropped only when no claim in it can be supported',
-  },
-  {
-    id: 'style',
-    num: '2',
-    kind: 'machine',
-    skill: 'autoproduce',
-    section: '§4',
-    replaces: 'storyboard-approval',
-    checker: 'check-style.py',
-    checks: 'check-style.py run per surface; its findings are recorded with the episode',
-    onFail: 'fix the concrete findings; S1 and S2 are suggestions and never abort authoring',
-  },
-  {
-    id: 'build',
-    num: '3',
-    kind: 'machine',
-    skill: 'autoproduce',
-    section: '§8',
-    replaces: 'build-report',
-    checks: 'build-report.txt drift 0 · 0 missing reveals · voice-to-bed separation ≥ 4 LU',
-    onFail: 'abort',
-  },
-  {
-    id: 'quality',
-    num: '4',
-    kind: 'machine',
-    skill: 'autoproduce',
-    section: '§10',
-    replaces: 'publish-approval',
-    reviewer: 'content-reviewer',
-    checks: 'content-reviewer read on request or for a concrete uncertainty; findings filed with the episode (no score bar)',
-    onFail: 'report the findings; queue_*: hold is for a delivery failure (build or media missing), a cost cap or missing authorization, never for a score',
-  },
-  {
-    id: 'spend',
-    num: '5',
-    kind: 'machine',
-    skill: 'autoproduce',
-    section: '§5',
-    replaces: 'storyboard-approval',
-    checker: 'cost-report.sh --cap',
-    checks: 'cost-report.sh --cap exit 0',
-    onFail: 'escalation cancelled, back to the economy baseline',
-  },
-  {
-    id: 'review-scenario',
-    num: '6a',
-    kind: 'machine',
-    skill: 'autoproduce',
-    section: '§2.2',
-    replaces: 'storyboard-approval',
-    reviewer: 'storyboard-reviewer',
-    mode: 'scenario',
-    checks: 'the candidates judged in one batched read on curiosity · fear · intrigue · comedy; findings and scores filed, no bar',
-    onFail: 'continue with the best justified candidate and report the findings; a topic is dropped only for an unsupportable premise',
-  },
-  {
-    id: 'review-narration',
-    num: '6f',
-    kind: 'machine',
-    skill: 'autoproduce',
-    section: '§3.5',
-    replaces: 'storyboard-approval',
-    reviewer: 'storyboard-reviewer',
-    mode: 'narration',
-    checks: 'the narration alone, handed inline and read in order without the picture; findings filed, no bar and no fixed read count',
-    onFail: 'repair material weaknesses within the task and report the rest; authoring continues',
-  },
-  {
-    id: 'review-vocabulary',
-    num: '6c',
-    kind: 'machine',
-    skill: 'autoproduce',
-    section: '§3.6',
-    replaces: 'storyboard-approval',
-    reviewer: 'storyboard-reviewer',
-    mode: 'vocabulary',
-    checks: "the narration's words alone, handed inline; findings filed, no bar and no fixed read count",
-    onFail: 'repair material weaknesses within the task and report the rest; authoring continues',
-  },
-];
 
 /**
  * The reviewer agents and their verdict tails. Transcribed from platform-guide/SKILL.md's
@@ -393,10 +226,7 @@ function nextFor(stageId, vars, filmed) {
   return tpl.replace(/\{channel\}/g, vars.channel).replace(/\{topic\}/g, vars.topic);
 }
 
-const gateById = (id) => GATES.find((g) => g.id === id) || null;
-const unattendedGates = () => GATES.filter((g) => g.num);
-
 module.exports = {
-  STAGES, STAGE_IDS, BROKEN_STAGE, GATES, REVIEWERS, LANES,
-  resolveStage, stageDone, testPredicate, nextFor, gateById, unattendedGates,
+  STAGES, STAGE_IDS, BROKEN_STAGE, REVIEWERS, LANES,
+  resolveStage, stageDone, testPredicate, nextFor,
 };

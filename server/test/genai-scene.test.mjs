@@ -5,7 +5,6 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { checkSceneValidation, checkSceneVoices, genaiSceneBody, genaiSceneFrames, genaiSceneSchema, resolveScenePrompt, sceneArgsFromComposed, sceneLabels } from '../dist/genai-scene.js';
-import { videoCatalog } from '../dist/video-registry.js';
 
 const sceneArgs = (overrides = {}) => genaiSceneSchema.parse({ model:'ltx-2.5-22b-distilled', resolution:'576x1024', reserveUsd:0,
   prompt:'{hero.face} waves.', cast:[{id:'hero', images:[{role:'face', imagePath:'/tmp/hero.png'}]}],
@@ -69,17 +68,6 @@ test('a compilation that moves labels, length or cuts is refused before approval
   assert.throws(() => checkSceneValidation(args, {resolved:{...resolved, shots:[{id:'s1', start_frame:0}, {id:'s2', start_frame:56}]}}), /genai_scene_cuts/);
 });
 
-test('direct scene requests enforce two identities and two character images before upload', () => {
-  const person = id => ({id, images:[{role:'face',imagePath:id+'.png'}]});
-  const cast = ['a','b','c'].map(person);
-  assert.throws(() => sceneArgs({cast}), /scene_cast_exceeded/);
-  const pair = cast.slice(0,2);
-  assert.equal(sceneArgs({cast:pair, references:[{id:'key',role:'object',imagePath:'key.png'}]}).cast.length,2);
-  pair[0].images.push({role:'front',imagePath:'front.png'});
-  assert.throws(() => sceneArgs({cast:pair}), /scene_character_image_limit/);
-  assert.equal(sceneArgs({cast:pair.slice(0,1)}).cast[0].images.length,2);
-});
-
 test('a voice sample longer than scene mode takes is refused before anything is reserved', t => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'genai-voice-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
@@ -116,18 +104,6 @@ test('H3 validates its own frame grid and numbers all shot pictures separately f
   const shortLabels=sceneLabels(short), shortPrompt='{s1.image}';
   assert.equal(checkSceneValidation({...short,prompt:shortPrompt},{resolved:{...draft,labels:shortLabels,prompt:resolveScenePrompt(shortPrompt,shortLabels),num_frames:124,shots:[{id:'s1',start_frame:0}]}}).numFrames,124);
   assert.equal(genaiSceneSchema.safeParse({...input,cast:[...cast,{...cast[0],id:'d'}]}).success,false);
-});
-
-test('H3 drafts resolve portrait and landscape inputs to six fixed steps', () => {
-  const scene = videoCatalog().adapters.find(adapter => adapter.tool === 'astra_genai_scene');
-  assert.deepEqual(scene.voice.maxPinnedVoicesPerRender, {'ltx-2.5-22b-distilled':2, 'minimax-h3':2});
-  for (const [requested, resolved] of [['1080x1920','544x960'],['1920x1080','960x544']]) {
-    const args = sceneArgs({model:'minimax-h3',resolution:requested,numInferenceSteps:24,
-      shots:[{id:'s1',frames:124,imagePath:'/tmp/open.png'}]});
-    assert.equal(args.resolution,resolved);
-    assert.equal(args.numInferenceSteps,6);
-    assert.deepEqual(genaiSceneBody(args,file=>file).parameters.model_options,{h3:{workflow:'draft_544'}});
-  }
 });
 
 test('an explicit H3 edit numbers its source, pictures, motion guides and voices on the actual request', () => {

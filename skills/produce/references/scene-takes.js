@@ -31,9 +31,64 @@ function editedMusic(sources, candidates) {
   return settings.includes(true) ? true : settings.length && settings.every(value => value === false) ? false : null;
 }
 
+// Who says which words, in lines or in recorded turns, without voice tags, spaces and punctuation. A mark between digits stays: 1.5 is not 15.
+function spokenWords(said) {
+  const turns=[];
+  for(const line of said) {
+    const words=(line.tts ?? line.text ?? '').replace(/\[[^\]]*\]|\s|(?<!\d)\p{P}|\p{P}(?!\d)/gu,'');
+    if(!words) continue;
+    if(turns.length && turns.at(-1)[0]===line.speaker) turns.at(-1)[1]+=words; else turns.push([line.speaker,words]);
+  }
+  return JSON.stringify(turns);
+}
+const quote=said=>said.map(line=>(line.speaker ? line.speaker+': ' : '')+(line.tts ?? line.text)).join(' / ');
+
+/** Whether a file is an upscaled copy of a take: finished by the gateway, or on this machine with a receipt. */
+function isUpscaled(board, source, file) {
+  return isFinishedTake(source,file) || require('../../storyboard/references/scene-delivery.js').localFinishes(board,source,fileDigest(source))
+    .some(finish=>fs.realpathSync(path.resolve(board,finish.clip))===file);
+}
+/** The record of the take a file is, or was upscaled from. */
+function takeRecord(board, candidates, file) {
+  const target=fs.realpathSync(file), made=candidates.map(c=>[c,c.clip && path.resolve(board,c.clip)]).filter(([,clip])=>clip && fs.existsSync(clip))
+    .map(([c,clip])=>[c,fs.realpathSync(clip)]);
+  return (made.find(([,clip])=>clip===target) ?? made.find(([,clip])=>isUpscaled(board,clip,target)))?.[0];
+}
+
+// JOINED: the join list is this film's choice of takes. A board saved after a take was made is a note;
+// a different chosen take for the same shot stops the build until the list or the choice changes.
+function joinedTakes(board) {
+  const report=require('../../storyboard/references/video-production.js').read(board), at=file=>fs.realpathSync(path.resolve(board,file));
+  const {rows,fps}=JSON.parse(fs.readFileSync(process.env.JOINED_ROWS,'utf8'));
+  return rows.map(({shot,used})=>{
+    const pin=Object.values(report.pinnedTakes).find(p=>p.shotIds.includes(shot)), files=[...new Set(used.map(u=>at(u.file)))], source=files[0];
+    const approved=Object.values(report.selectedPartVideos).find(r=>r.selection==='edit' && r.shotIds.includes(shot));
+    const isEdit=file=>[approved?.clip,approved?.delivery?.clip].some(clip=>clip && at(clip)===file), edit=isEdit(source) && approved;
+    const other=pin && files.find(file=>!isEdit(file) && fileDigest(file)!==pin.sha256 && !isUpscaled(board,at(pin.clip),file));
+    if(other)
+      throw new Error('scene_take_mismatch: '+shot+' plays '+path.basename(other)+' in the join list, but the chosen take is '+path.basename(pin.clip)+'. Change the list, or clear that choice with video_status clear_take.');
+    // One take holds two shots: each plays its own side of the cut somebody observed.
+    const cut=pin?.cutFrame/24*fps, second=pin?.shotIds.indexOf(shot)>0;
+    if(cut && !edit && used.some(u=>second ? u.in<cut : u.out>cut))
+      throw new Error('group_spans: '+shot+' plays across the cut at frame '+cut+' of '+path.basename(source)+' in the join list. '+(second?'Start it there.':'End it there.'));
+    const records=files.map(file=>takeRecord(board,report.candidates.filter(c=>c.shotIds?.includes(shot)),file)), made=records[0];
+    const music=[...records.slice(1).map(r=>r?.h3BackgroundMusic),edit?editedMusic(edit.sources,report.candidates):made?.h3BackgroundMusic];
+    // A Flow take loses its native lines when the board is saved again. What it was asked to say has not changed.
+    const said=records.map(r=>(r?.nativeSceneDialogue ?? (r?.selection?.engine==='google-flow' ? r.dialogue : [])).filter(turn=>turn.shotId===shot));
+    return {shotIds:[shot],source,sha256:fileDigest(source),requestId:made?.requestId,flow:true,nativeSpeechShotIds:made?.nativeSpeechShotIds,
+      older:made?.boardMatches===false,said,played:used.filter(u=>at(u.file)===source).map(u=>({edit:{in:u.in/fps,out:u.out/fps}})),
+      ...(edit?.delivery && at(edit.delivery.clip)===source?{delivery:edit.delivery}:{}),h3BackgroundMusic:music.includes(true)?true:music.at(-1)};
+  });
+}
+
 // Whole-scene assemblers consume this array once, in board order. Card-based
 // assembly can use observed non-overlapping intervals from the same bound file.
 function selectedSceneTakes(board, shots, {strict=true}={}) {
+  if(process.env.JOINED_ROWS) {
+    const takes=joinedTakes(board), older=takes.filter(take=>take.older).map(take=>take.shotIds[0]);
+    if(older.length) console.error('note: the board was saved after these takes were made: '+older.join(', '));
+    return takes;
+  }
   const episode=fs.realpathSync(path.dirname(path.resolve(board)));
   const file=path.join(episode,'.work/video-routing/state.json');
   const {selectedTakes={},shotGroups,jobs={}}=fs.existsSync(file)?JSON.parse(fs.readFileSync(file,'utf8')):{};
@@ -50,7 +105,8 @@ function selectedSceneTakes(board, shots, {strict=true}={}) {
     const all=shots.filter(s=>s.scene===no);
     try { return sceneUnits(win,win?.STRUCTURE?.scenes?.find(scene=>scene.no===no),all,shotGroups?.[no]); } catch { return null; }
   };
-  for (const [key,pin] of Object.entries(selectedTakes)) {
+  const pins=report?.pinnedTakes ?? selectedTakes;
+  for (const [key,pin] of Object.entries(pins)) {
     const units=unitsOf(pin.sceneNo);
     const ids=units?.length ? units.find(unit=>unit.key===pin.part)?.shotIds ?? [] : pin.part || !units ? [] : shots.filter(s=>s.scene===pin.sceneNo).map(s=>s.id);
     if(takeKey(pin.sceneNo,pin.part)!==key || !ids.length || JSON.stringify(ids)!==JSON.stringify(pin.shotIds)) {
@@ -77,7 +133,7 @@ function selectedSceneTakes(board, shots, {strict=true}={}) {
   // Clearing a selection can leave the same clip on both cards. Never assemble it twice.
   if(strict) for(const [no,record] of Object.entries(shotGroups ?? {})) {
     for(const pair of record.groups) {
-      const key=takeKey(Number(no),pair.key), pin=selectedTakes[key], row=report?.selectedPartVideos[key];
+      const key=takeKey(Number(no),pair.key), pin=pins[key], row=report?.selectedPartVideos[key];
       if(!pin || row?.status!=='selected' || row.planId!==pin.planId)
         throw new Error('group_spans: select a verified take and its observed cut in '+key);
     }
@@ -143,15 +199,35 @@ function isFinishedTake(original, candidate) {
   return Boolean(finishedTakeReceipt(original, candidate));
 }
 
+/** Whether a take was asked to say exactly the card's current lines, in order, with the same acting. */
+function sameLines(turns, lines) {
+  const {speechRevision}=require('../../_shared/speech-contract.js');
+  return turns.length===lines.length && turns.every((turn,index)=>{
+    const line=lines[index];
+    return !(turn.lineId && turn.lineId!==line.id || turn.speaker!==line.speaker || turn.text!==line.tts ||
+      turn.delivery && turn.delivery!==line.delivery || turn.voiceoverKind!==line.voiceoverKind ||
+      turn.speechRevision && turn.speechRevision!==speechRevision(line));
+  });
+}
+
 // H3, Gemini Omni and Google Flow takes carry their own speech. Match the actual board clip and
 // ordered lines before allowing its soundtrack to replace an external recording.
 function selectedNativeSpeech(board, win) {
   const verified=new Map(), shots=win.SCENES ?? [];
+  if(process.env.JOINED_ROWS) {
+    // The take in the list speaks for its shot. A direction edited later is no other line; other words are.
+    const {orderedSpeech}=require('../../storyboard/references/scene-direction.js');
+    for(const {shotIds:[id],source,sha256,said} of joinedTakes(board)) {
+      const lines=orderedSpeech(shots.find(shot=>shot.id===id)), other=said.find(turns=>turns.length && spokenWords(turns)!==spokenWords(lines));
+      if(other) throw new Error('scene_take_soundtrack: the take of '+id+' in the join list says "'+quote(other)+'", the board "'+quote(lines)+'". Choose another take, or write the words that are heard on the board.');
+      if(said[0].length) verified.set(id,{source,sha256});
+    }
+    return verified;
+  }
   if(!shots.some(shot=>shot.sound?.audioSource==='video') ||
      !fs.existsSync(path.join(board,'../.work/video-routing')))return verified;
   const report=require('../../storyboard/references/video-production.js').read(board,win,{verifyInputs:false});
   const {orderedSpeech}=require('../../storyboard/references/scene-direction.js');
-  const {speechRevision}=require('../../_shared/speech-contract.js');
   for(const row of Object.values(report.selectedPartVideos)) {
     if(row.status!=='selected' || !row.planId)continue;
     const candidate=report.candidates.find(item=>item.planId===row.planId);
@@ -166,12 +242,7 @@ function selectedNativeSpeech(board, win) {
       // An older mixed take only spoke its physical lines. It still needs the
       // existing external speech path for any narration on the same card.
       if(!turns.some(turn=>turn.speechRevision) && lines.some(line=>line.delivery==='voiceover') && turns.every(turn=>turn.delivery!=='voiceover'))continue;
-      if(turns.length!==lines.length || turns.some((turn,index)=>{
-        const line=lines[index];
-        return turn.lineId && turn.lineId!==line.id || turn.speaker!==line.speaker || turn.text!==line.tts ||
-          turn.delivery && turn.delivery!==line.delivery || turn.voiceoverKind!==line.voiceoverKind ||
-          turn.speechRevision && turn.speechRevision!==speechRevision(line);
-      }))throw new Error('scene_take_soundtrack: selected dialogue differs from the current script on '+id);
+      if(!sameLines(turns,lines))throw new Error('scene_take_soundtrack: selected dialogue differs from the current script on '+id);
       // A Flow selection lives in the take ledger. Verify the file chosen
       // there without rewriting the board that the request signed.
       if(candidate.selection?.engine==='google-flow') {
@@ -211,10 +282,13 @@ async function deliverySources(board, shots, level) {
     if(!source || !fs.existsSync(source+'.astra-genai.json')) continue;
     if(!files.has(source)) files.set(source,await h3UploadPath(source,level));
   }
+  // A joined film also plays cutaways, which are no shot's own take.
+  if(process.env.JOINED_ROWS) for(const file of JSON.parse(fs.readFileSync(process.env.JOINED_ROWS,'utf8')).files.map(f=>fs.realpathSync(f)))
+    if(!files.has(file) && fs.existsSync(file+'.astra-genai.json')) files.set(file,await h3UploadPath(file,level));
   return [...files].map(([selected,delivery])=>({selected,delivery,clip:path.relative(board,delivery)}));
 }
 
-module.exports={editedMusic,fileDigest,selectedSceneTakes,selectedNativeSpeech,finishedTakeReceipt,isFinishedTake,deliverySources};
+module.exports={sameLines,editedMusic,fileDigest,spokenWords,quote,takeRecord,selectedSceneTakes,selectedNativeSpeech,finishedTakeReceipt,isFinishedTake,deliverySources};
 if(require.main===module) {
   (async()=>{
     const board=path.resolve(process.argv[2]);
@@ -226,6 +300,8 @@ if(require.main===module) {
     }
     const level=Number(process.argv[4] || 2);
     if(![1,2].includes(level)) throw new Error('Expected H3 delivery level 1 or 2.');
+    const rows=path.join(board,'../.work/joined/rows.json'); // The film to upload was built from a join list: its takes go up.
+    if(process.argv[3]==='--for-upload' && fs.existsSync(rows)) process.env.JOINED_ROWS=rows;
     const result=process.argv[3]==='--for-upload' ? await deliverySources(board,win.SCENES,level) : selectedSceneTakes(board,win.SCENES,{strict:false});
     console.log(JSON.stringify(result,null,2));
   })().catch(error=>{console.error(error.message);process.exitCode=1;});

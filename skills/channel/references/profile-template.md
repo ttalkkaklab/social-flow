@@ -72,6 +72,8 @@ shortform_outro: on       # on | off (absent = on)
   E1~E3 are contextual suggestions, never automatic replacements or P0 defects.
   An explicitly child-focused channel follows its actual audience.
 
+- **Humor** (optional): Preferred comic situations, targets to avoid, and short kept or rejected dialogue samples from this channel's established voice.
+
 - **Banned**: <expressions and subjects this channel doesn't touch>
 
 ## 3. Visual theme

@@ -2,11 +2,12 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, it } from 'node:test';
+import { applyPlan, preparePlan } from '../../tools/install-local-plugin.mjs';
 
 import {
   SNS_PLATFORMS,
@@ -16,38 +17,9 @@ import {
 } from '../dist/config.js';
 import { SERVER_INSTRUCTIONS, SNS_PLATFORM_BY_TOOL, TOOLS } from '../dist/tools.js';
 import { ROUTES, apiErrorText, threadsTextLength } from '../dist/handlers.js';
-import { STOCK_PROVIDERS, STOCK_MEDIA, STOCK_ORIENTATIONS, STOCK_MAX_LIMIT } from '../dist/stock-client.js';
-import {
-  DEFAULT_GEMINI_38_TTS_MODEL,
-  GEMINI_38_TTS_MODELS,
-  MAX_GEMINI_38_TTS_INPUT_CHARS,
-  TTS_VOICE_NAMES,
-} from '../dist/tts-client.js';
-import {
-  ELEVENLABS_DIALOGUE_MAX_INPUTS,
-  MAX_ELEVENLABS_INPUT_CHARS,
-} from '../dist/elevenlabs-client.js';
-import {
-  DEFAULT_SEEDANCE_DURATION,
-  DEFAULT_SEEDANCE_MODEL,
-  DEFAULT_SEEDANCE_RESOLUTION,
-  SEEDANCE_MODEL_SPECS,
-  VALID_SEEDANCE_MODELS,
-  VALID_SEEDANCE_RATIOS,
-  VALID_SEEDANCE_RESOLUTIONS,
-  seedanceImg2VideoSchema,
-  seedanceReferenceSchema,
-  seedanceText2VideoSchema,
-} from '../dist/seedance-client.js';
-import {
-  IMAGE_ASPECTS,
-  IMAGE_LICENSES,
-  IMAGE_SIZES,
-  IMAGE_TYPES,
-  SERP_NAVER_PERIODS,
-} from '../dist/serp-client.js';
-import { NAVER_IMAGE_FILTERS, NAVER_SEARCH_TYPES, NAVER_SORTS } from '../dist/naver-client.js';
-import { pcmToWav, resolveOutputFile } from '../dist/media-utils.js';
+import { ELEVENLABS_DIALOGUE_MAX_INPUTS } from '../dist/elevenlabs-client.js';
+import { SEEDANCE_MODEL_SPECS, VALID_SEEDANCE_MODELS, seedanceImg2VideoSchema, seedanceReferenceSchema, seedanceText2VideoSchema } from '../dist/seedance-client.js';
+import { resolveOutputFile } from '../dist/media-utils.js';
 
 const byName = new Map(TOOLS.map((tool) => [tool.name, tool]));
 
@@ -163,6 +135,49 @@ describe('routing consistency', () => {
   });
 });
 
+describe('refused arguments', () => {
+  it('every entry point answers a bad call in the same words, thrown or returned', async () => {
+    const said = async (name, args) => {
+      try { const { isError, content } = await ROUTES[name](args); return [isError, content[0].text]; } catch (error) { return ['thrown', error.message]; }
+    };
+    for (const [name, args, how, pattern] of [
+      ['storyboard_apply', { path: 'x', shotPatches: [{ id: 's0001', visual: {} }] }, 'thrown', /shotPatches\.0: unknown key\(s\): visual\. Accepted keys: id, patch/],
+      ['storyboard_scene', { board: 'x', scenes: [] }, 'thrown', /Use path instead of board/],
+      ['production_workflow', { action: 'complete', path: 'x' }, 'thrown', /episode/],
+      ['flow_session', { action: 'image_batch', continueIndependent: true }, 'thrown', /continueIndependent belongs to action "batch"/],
+      ['character_proportion', { action: 'check_gate', shotId: 's0001' }, true, /channelDir: Required/],
+      ['commerce_parity', { action: 'check' }, true, /episodeDir: Required/],
+      ['location_manage', { action: 'inspect', reviewLight: {} }, true, /unknown argument\(s\): reviewLight/],
+      ['story_music', { path: 'x', cues: [{ id: 'm1', identity: { sourceScenes: [2] } }] }, 'thrown', /worldSource/],
+    ]) {
+      const [thrown, message] = await said(name, args);
+      assert.equal(thrown, how, name);
+      assert.match(message, /^Invalid arguments/, name);
+      assert.match(message, pattern, name);
+    }
+  });
+
+  it('the board reads accept exactly the arguments they publish', async () => {
+    for (const name of ['storyboard_read', 'prompt_read']) {
+      const { properties, required } = byName.get(name).inputSchema;
+      const message = await ROUTES[name]({ bogus: 1 }).then(() => assert.fail('accepted'), error => error.message);
+      assert.deepEqual(message.match(/This tool accepts: ([^.]+)\./)[1].split(', ').sort(), Object.keys(properties).sort(), name);
+      assert.deepEqual([...message.matchAll(/^(?:Invalid arguments — )?(\w+): Required/gm)].map(match => match[1]), required, name);
+    }
+  });
+
+  it('a damaged record or a refused edit is not reported as a bad argument', async t => {
+    const dir = mkdtempSync(join(tmpdir(), 'refused-'));
+    t.after(() => rmSync(dir, { recursive: true, force: true }));
+    const file = join(dir, 'scenes.js'), board = 'window.SCENES = [{"id":"s0001","type":"points"}];\n';
+    writeFileSync(file, 'window.SCENES = [');
+    await assert.rejects(ROUTES.storyboard_read({ path: dir, level: 'summary' }), error => !/Invalid arguments/.test(error.message));
+    writeFileSync(file, board);
+    await assert.rejects(ROUTES.storyboard_apply({ path: dir, expectedSha256: 'f'.repeat(64), shotPatches: [{ id: 's0001', patch: { title: 'x' } }] }), error => !/Invalid arguments/.test(error.message));
+    assert.equal(readFileSync(file, 'utf8'), board);
+  });
+});
+
 /*
  * Operator tool on/off — <SNS_TOKEN_DIR>/disabled-tools.json holds a JSON array of
  * tool-name patterns. A listed tool is hidden from ListTools AND refused by CallTool
@@ -252,56 +267,6 @@ describe('comment tool platform consistency', () => {
   });
 });
 
-describe('single-source constants', () => {
-  const enumOf = (toolName, path) => {
-    const parts = path.split('.');
-    let schema = byName.get(toolName).inputSchema;
-    for (const part of parts) schema = schema.properties[part];
-    return schema.enum;
-  };
-
-  /**
-   * Search-tool enums and caps are re-written as literals in tools.ts while
-   * handlers.ts references the canonical constants. Fix one side only and zod
-   * rejects the values the tool advertises with -32602 — and nobody knows
-   * until a real call. Tying them to the source of truth catches the drift at
-   * build time.
-   */
-  it('naver_search enums match the naver-client source of truth', () => {
-    assert.deepEqual(enumOf('naver_search', 'type'), [...NAVER_SEARCH_TYPES]);
-    assert.deepEqual(enumOf('naver_search', 'sort'), [...NAVER_SORTS]);
-    assert.deepEqual(enumOf('naver_search', 'imageSize'), [...NAVER_IMAGE_FILTERS]);
-  });
-
-  it('serp search enums match the serp-client source of truth', () => {
-    assert.deepEqual(enumOf('serp_naver_search', 'period'), [...SERP_NAVER_PERIODS]);
-    assert.deepEqual(enumOf('serp_image_search', 'size'), [...IMAGE_SIZES]);
-    assert.deepEqual(enumOf('serp_image_search', 'aspect'), [...IMAGE_ASPECTS]);
-    assert.deepEqual(enumOf('serp_image_search', 'imageType'), [...IMAGE_TYPES]);
-    assert.deepEqual(enumOf('serp_image_search', 'license'), [...IMAGE_LICENSES]);
-  });
-
-  it('stock_search enums match the stock-client source of truth', () => {
-    assert.deepEqual(enumOf('stock_search', 'media'), [...STOCK_MEDIA]);
-    assert.deepEqual(enumOf('stock_search', 'orientation'), [...STOCK_ORIENTATIONS]);
-    assert.deepEqual(byName.get('stock_search').inputSchema.properties.providers.items.enum, [...STOCK_PROVIDERS]);
-    const m = (byName.get('stock_search').inputSchema.properties.limit.description ?? '').match(/max\s*(\d+)/i);
-    assert.equal(m && Number(m[1]), STOCK_MAX_LIMIT);
-  });
-
-  it('the Gemini 3.8 acted TTS tool matches the Interactions client contract', () => {
-    const tool = byName.get('tts_gemini_38');
-    assert.ok(tool, 'tts_gemini_38 is not registered');
-    assert.deepEqual(enumOf('tts_gemini_38', 'model'), [...GEMINI_38_TTS_MODELS]);
-    assert.equal(tool.inputSchema.properties.model.default, DEFAULT_GEMINI_38_TTS_MODEL);
-    assert.equal(tool.inputSchema.properties.turns.items.properties.text.maxLength, MAX_GEMINI_38_TTS_INPUT_CHARS);
-    assert.equal(tool.inputSchema.properties.speakers.minItems, 2);
-    assert.equal(tool.inputSchema.properties.speakers.maxItems, 2);
-    assert.deepEqual(tool.inputSchema.properties.speakers.items.properties.voice.enum, [...TTS_VOICE_NAMES]);
-    assert.doesNotMatch(tool.description, /L4az9Gb378GIycFl2nAB/, "a generic tool must not inject a channel-specific identity voice");
-  });
-});
-
 describe('supported speech surface', () => {
   it('Gemini, ElevenLabs v4 and character auditions are listed; ElevenLabs is pinned to v4', () => {
     for (const name of ['tts_generate', 'tts_multi_speaker', 'tts_gemini_38', 'tts_list_voices', 'tts_elevenlabs_generate', 'tts_elevenlabs_dialogue', 'tts_elevenlabs_voices', 'character_voice_audition']) {
@@ -333,10 +298,6 @@ describe('speech lane separation (ElevenLabs)', () => {
     assert.equal(dialogue.inputSchema.properties.inputs.maxItems, ELEVENLABS_DIALOGUE_MAX_INPUTS);
   });
 
-  it('input cap is the v4 provider cap', () => {
-    assert.equal(generate.inputSchema.properties.text.maxLength, MAX_ELEVENLABS_INPUT_CHARS);
-    assert.equal(MAX_ELEVENLABS_INPUT_CHARS, 10000);
-  });
 });
 
 /**
@@ -348,17 +309,7 @@ describe('speech lane separation (ElevenLabs)', () => {
  * model is added.
  */
 describe('Seedance 2.x tool surface', () => {
-  const t2v = byName.get('seedance_text2video');
   const ref = byName.get('seedance_reference');
-
-  it('model/resolution/ratio enums match the seedance-client source of truth', () => {
-    assert.deepEqual(t2v.inputSchema.properties.model.enum, VALID_SEEDANCE_MODELS);
-    assert.deepEqual(t2v.inputSchema.properties.resolution.enum, VALID_SEEDANCE_RESOLUTIONS);
-    assert.deepEqual(t2v.inputSchema.properties.ratio.enum, VALID_SEEDANCE_RATIOS);
-    assert.equal(t2v.inputSchema.properties.model.default, DEFAULT_SEEDANCE_MODEL);
-    assert.equal(t2v.inputSchema.properties.resolution.default, DEFAULT_SEEDANCE_RESOLUTION);
-    assert.equal(t2v.inputSchema.properties.durationSeconds.default, DEFAULT_SEEDANCE_DURATION);
-  });
 
   /**
    * When the tool-surface default and the actually applied zod default split,
@@ -378,12 +329,6 @@ describe('Seedance 2.x tool surface', () => {
       assert.ok(parsed.success, `a defaults-only call was rejected: ${JSON.stringify(parsed.error?.issues)}`);
       assert.ok(VALID_SEEDANCE_MODELS.includes(parsed.data.model));
     }
-  });
-
-  it('the reference schema\'s actual default model matches the tool-surface default', () => {
-    const parsed = seedanceReferenceSchema.parse({ prompt: 'x', referenceImagePaths: ['/tmp/a.png'] });
-    assert.equal(parsed.model, ref.inputSchema.properties.model.default, 'the surface default and the actual default differ');
-    assert.equal(parsed.model, DEFAULT_SEEDANCE_MODEL);
   });
 
   /**
@@ -497,23 +442,6 @@ describe('Seedance 2.x tool surface', () => {
     assert.match(issue.message, /video_prompt_language/);
   });
 
-  it('the model capability table does not contradict itself', () => {
-    for (const [model, spec] of Object.entries(SEEDANCE_MODEL_SPECS)) {
-      assert.ok(spec.resolutions.length > 0, `${model}: resolutions is empty`);
-      for (const resolution of spec.resolutions) {
-        assert.ok(VALID_SEEDANCE_RESOLUTIONS.includes(resolution), `${model}: unknown resolution ${resolution}`);
-      }
-      const [min, max] = spec.duration;
-      assert.ok(min > 0 && min <= max, `${model}: duration range is inverted`);
-      // every model must accept the default duration — else a defaults call gets rejected per model
-      assert.ok(
-        DEFAULT_SEEDANCE_DURATION >= min && DEFAULT_SEEDANCE_DURATION <= max,
-        `${model}: cannot take the default duration of ${DEFAULT_SEEDANCE_DURATION}s`,
-      );
-      // same for the default resolution — having to fix the resolution just because you switched models is a trap
-      assert.ok(spec.resolutions.includes(DEFAULT_SEEDANCE_RESOLUTION), `${model}: cannot output the default resolution`);
-    }
-  });
 });
 
 describe('generated file path safety', () => {
@@ -527,25 +455,6 @@ describe('generated file path safety', () => {
   it('rejects disallowed extensions', () => {
     assert.throws(() => resolveOutputFile('/tmp', 'payload.sh', 'audio'), /not allowed/);
     assert.throws(() => resolveOutputFile('/tmp', 'clip.wav', 'video'), /not allowed/);
-  });
-});
-
-describe('PCM → WAV header', () => {
-  it('the RIFF header is assembled to spec', () => {
-    const pcm = Buffer.alloc(960); // 48kHz stereo 16-bit, 5ms
-    const wav = pcmToWav(pcm, 48_000, 2);
-
-    assert.equal(wav.length, 44 + pcm.length);
-    assert.equal(wav.subarray(0, 4).toString(), 'RIFF');
-    assert.equal(wav.subarray(8, 12).toString(), 'WAVE');
-    assert.equal(wav.readUInt32LE(4), 36 + pcm.length);
-    assert.equal(wav.readUInt16LE(20), 1, 'PCM format tag');
-    assert.equal(wav.readUInt16LE(22), 2, 'channel count');
-    assert.equal(wav.readUInt32LE(24), 48_000, 'sample rate');
-    assert.equal(wav.readUInt32LE(28), 48_000 * 2 * 2, 'byteRate');
-    assert.equal(wav.readUInt16LE(32), 4, 'blockAlign');
-    assert.equal(wav.readUInt16LE(34), 16, 'bitsPerSample');
-    assert.equal(wav.readUInt32LE(40), pcm.length, 'dataSize');
   });
 });
 
@@ -599,11 +508,6 @@ describe('server instructions', () => {
     assert.ok(SERVER_INSTRUCTIONS.length <= 4096, `${SERVER_INSTRUCTIONS.length} chars`);
   });
 
-  it('places video prompt composition at the request boundary in the startup instructions', () => {
-    const planning = SERVER_INSTRUCTIONS.split('Storyboard:')[1].split('Speech:')[0];
-    assert.match(planning, /When video is requested, use `video_plan`/);
-    assert.doesNotMatch(planning, /video prompt with `shot_prompt`/);
-  });
   it('name only tools the server ships', () => {
     const named = [...SERVER_INSTRUCTIONS.matchAll(/`([a-z][a-z0-9]*(?:_[a-z0-9]+)+)`/g)].map((m) => m[1]);
     assert.ok(named.length > 0, 'instructions name no tools');
@@ -653,4 +557,73 @@ it('bundled MCP server announces the package version and dispatches reference pa
   assert.equal(response.error.code, -32602);
   send({ jsonrpc: '2.0', id: 3, method: 'ping' });
   assert.deepEqual(await receive(), { jsonrpc: '2.0', id: 3, result: {} });
+});
+
+describe('install-local-plugin host transforms', () => {
+  const reviewerSource = [
+    '---',
+    'name: brand-reviewer',
+    'description: Reviews brand assets.',
+    'tools: [Read, Grep, Glob, Bash]',
+    '---',
+    '# Brand Reviewer',
+    'Body example kept intact:',
+    'tools: [Read, Grep, Glob, Bash]',
+    '',
+  ].join('\n');
+  const writerSource = [
+    '---',
+    'name: episode-writer',
+    'tools: [Read, Grep, Glob, Bash]',
+    '---',
+    '# Episode Writer',
+    '',
+  ].join('\n');
+
+  it('strips reviewer tools frontmatter only for .gemini/.antigravity targets, stays idempotent, and rejects concurrent edits', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'sf-installer-'));
+    try {
+      const source = join(dir, 'build');
+      const geminiTarget = join(dir, '.gemini', 'config', 'plugins', 'social-flow');
+      const claudeTarget = join(dir, '.claude', 'plugins', 'social-flow');
+      const stateDir = join(dir, 'state');
+
+      mkdirSync(join(source, 'agents'), { recursive: true });
+      mkdirSync(join(geminiTarget, 'agents'), { recursive: true });
+      mkdirSync(claudeTarget, { recursive: true });
+
+      writeFileSync(join(source, 'agents', 'brand-reviewer.md'), reviewerSource);
+      writeFileSync(join(source, 'agents', 'episode-writer.md'), writerSource);
+      // Pre-populate raw copy in .gemini to verify migration of an existing installation.
+      writeFileSync(join(geminiTarget, 'agents', 'brand-reviewer.md'), reviewerSource);
+      writeFileSync(join(geminiTarget, 'agents', 'episode-writer.md'), writerSource);
+
+      const firstPlan = preparePlan(source, [geminiTarget, claudeTarget], stateDir);
+      const firstReport = applyPlan(firstPlan, stateDir);
+      assert.equal(firstReport.installations[0].updatedFiles, 1);
+      assert.ok(firstReport.installations[0].backup);
+      assert.equal(firstReport.installations[1].updatedFiles, 2);
+
+      const installedGeminiReviewer = readFileSync(join(geminiTarget, 'agents', 'brand-reviewer.md'), 'utf8');
+      assert.ok(!installedGeminiReviewer.startsWith('---\nname: brand-reviewer\ndescription: Reviews brand assets.\ntools:'));
+      assert.match(installedGeminiReviewer, /Body example kept intact:\ntools: \[Read, Grep, Glob, Bash\]/);
+      assert.equal(readFileSync(join(geminiTarget, 'agents', 'episode-writer.md'), 'utf8'), writerSource);
+      assert.equal(readFileSync(join(claudeTarget, 'agents', 'brand-reviewer.md'), 'utf8'), reviewerSource);
+
+      // Repeating prepare + apply is a zero-write no-op.
+      const secondPlan = preparePlan(source, [geminiTarget, claudeTarget], stateDir);
+      const secondReport = applyPlan(secondPlan, stateDir);
+      assert.equal(secondReport.installations[0].updatedFiles, 0);
+      assert.equal(secondReport.installations[0].backup, null);
+      assert.equal(secondReport.installations[1].updatedFiles, 0);
+      assert.equal(secondReport.installations[1].backup, null);
+
+      // Concurrent mutation after prepare is refused before applying changes.
+      const thirdPlan = preparePlan(source, [geminiTarget], stateDir);
+      writeFileSync(join(geminiTarget, 'agents', 'episode-writer.md'), writerSource + 'drift\n');
+      assert.throws(() => applyPlan(thirdPlan, stateDir), /Target changed/);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
 });

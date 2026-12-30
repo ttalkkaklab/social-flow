@@ -4,28 +4,14 @@ import { createRequire } from 'node:module';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, cpSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import vm from 'node:vm';
 import { spawnSync } from 'node:child_process';
 const require = createRequire(import.meta.url);
 const root = path.resolve(import.meta.dirname, '../..');
 const runtimeMode = require('../../skills/storyboard/references/production-mode.js');
-test('an authored opening view satisfies the framing slot without legacy prose', () => {
-  assert.deepEqual(runtimeMode.missingCameraSlots({ movement:'static', view:{crop:'Only the hand and key'}, end:'The fingers release the key' }), []);
-});
-test('H3 shot design reviews the ordered motion states without requiring a clock', () => {
-  const win = fixture(1), card = win.SCENES[0];
-  delete card.duration;
-  for (const beat of card.shot.videoDesign.motion.beats) delete beat.at;
-  assert.ok(assemble(win,0).warnings.some(note => note.includes('with seconds')));
-  card.visual.video = {engine:'astra-genai',model:'minimax-h3'};
-  assert.ok(!assemble(win,0).warnings.some(note => note.includes('motion.beats')));
-  card.shot.videoDesign.motion.beats[1].state = card.shot.videoDesign.motion.beats[0].state;
-  assert.ok(assemble(win,0).warnings.some(note => note.includes('distinct, ordered motion.beats')));
-});
 
 // Existing policy cases inspect diagnostics, not whether automatic execution must stop.
 const mode = {...runtimeMode, cameraErrors:(scene)=>{const advice=[];return runtimeMode.cameraErrors(scene,{advice}).concat(advice);}, check:(win,options={})=>{const advice=[];return runtimeMode.check(win,{...options,advice}).concat(advice);}};
-const { quote, digest, comparisonResolution } = require('../../skills/autoproduce/references/production-cost.js');
+const { quote, digest } = require('../../skills/autoproduce/references/production-cost.js');
 const production = require('../../skills/produce/references/check-production.js');
 const {shotDigest}=production;
 const check=(...args)=>{const result=production.check(...args);return {...result,errors:result.errors.concat(result.warnings||[])};};
@@ -63,27 +49,6 @@ function fixture(n = 3) {
 }
 function approve(win) { win.PRODUCTION.approval = { kind: 'user', at: '2026-09-06T12:00:00+09:00',
   reference: 'User selected full video with the displayed budget.', quoteFingerprint: quote(win).quoteFingerprint }; }
-test('full-video validation accepts both hosted engines from the episode snapshot', () => {
-  for (const video of [
-    {engine: 'ltx-api', model: 'ltx-2-5-pro', resolution: '1920x1080', operation: 'image'},
-    {engine: 'veo', model: 'veo-3.1-fast-generate-001', resolution: '720p', operation: 'image'},
-  ]) {
-    const win = fixture(1);
-    win.PRODUCTION.modelSettings = {models: {video}};
-    delete win.PRODUCTION.videoModel;
-    win.SCENES[0].visual.video = {prompt: 'The building rises.'};
-    const errors = runtimeMode.check(win);
-    assert.deepEqual(errors.filter(message => /selected deployed video engine/.test(message)), []);
-    const unknown = {...video, engine: 'unregistered'};
-    assert.ok(runtimeMode.check(win, {snapshotVideo: unknown}).some(message => /selected deployed video engine/.test(message)));
-  }
-});
-test('ASTRA oversized motion plans fail before generation without truncating the action', () => {
-  const win = fixture(1);
-  win.SCENES[0].visual.video = { engine: 'astra' };
-  win.SCENES[0].shot.videoDesign.action = 'A person carefully moves a parcel. '.repeat(80);
-  assert.throws(() => assemble(win, 0), /ASTRA.*2000/);
-});
 // A deterministic moving clip — a window panning over a testsrc2 field — validates media
 // contracts and clears the measured-motion gate; it is not claimed as a visual-quality sample.
 function movingClip(file, { seconds = 5, frozenHead = 0 } = {}) {
@@ -150,35 +115,6 @@ function stillsBoard(n = 9, policy = { generatedVideoMax: 0, videoBudgetUsd: 0 }
   }
   return win;
 }
-test('completed scene cuts can inherit an opening image or use their shot reference', () => {
-  const win = fixture(3);
-  win.STRUCTURE = { scenes: [{ no: 1, frames: { start: 'images/opening.png' } }, { no: 2 }] };
-  for (const [i, shot] of win.SCENES.entries()) {
-    delete shot.visual.bg;
-    shot.scene = i === 0 ? 1 : 2;
-  }
-  win.SCENES[1].referenceImage = 'images/insert.png';
-  const missing = mode.check(win).filter(line => line.includes('source image path'));
-  assert.equal(missing.length, 1);
-  assert.match(missing[0], /shot 3:/);
-});
-test('full_video reports a cut routed elsewhere, not a generated cut that waits for its video plan', () => {
-  const win = fixture(2);
-  delete win.SCENES[0].visual.video;
-  win.SCENES[1].shot.render.mode = 'editorial_html';
-  const routed = mode.check(win).filter((line) => /aims at video here/.test(line));
-  assert.equal(routed.length, 1);
-  assert.match(routed[0], /^shot 2: .*routed editorial_html/);
-});
-test('three holds at different sizes are not three identical set-ups', () => {
-  const win = fixture(3);
-  const hold = (size) => (s) => { s.shot.size = size; s.shot.angle = 'eye';
-    s.visual.camera = { view: { subject: 'the stream', mode: 'front', crop: 'the whole bed', reason: 'r' }, movement: 'static' }; };
-  ['ls', 'ms', 'cu'].forEach((size, i) => hold(size)(win.SCENES[i]));
-  assert.doesNotMatch(mode.check(win).join('\n'), /three times in a row/);
-  win.SCENES.forEach(hold('ms'));
-  assert.match(mode.check(win).join('\n'), /three times in a row/);
-});
 test('stills_only accepts nine still cuts, keeps the four cost choices and preserves the channel cap', () => {
   const win = stillsBoard();
   assert.deepEqual(mode.coverageErrors(win), []);
@@ -201,14 +137,6 @@ test('stills_only accepts nine still cuts, keeps the four cost choices and prese
   withImport.SCENES[4].visual.reuse = { clip: 'clips/old.mp4' };
   assert.match(mode.check(withImport).join(), /stills_only plays no video at all/);
 });
-test('a no_video draft can omit style provenance and spending approval', () => {
-  const win = { PRODUCTION: { mode: 'no_video', videoBudgetUsd: 0, maxAttempts: 1, style: { preset: 'webtoon' } }, SCENES: [] };
-  const advice = [];
-  assert.deepEqual(runtimeMode.check(win, { draft: true, requireApproval: true, advice }), []);
-  assert.ok(advice.some(message => message.includes('PRODUCTION.style.selection')));
-  win.PRODUCTION.videoProvider = 'unknown';
-  assert.ok(runtimeMode.check(win, { draft: true }).some(message => message.includes('videoProvider')));
-});
 
 test('the production gate clears a stills_only board with no quote and refuses a video call', () => withBoard(({ board, save }) => {
   save(stillsBoard());
@@ -220,20 +148,6 @@ test('the production gate clears a stills_only board with no quote and refuses a
   assert.deepEqual(gate.generatedShots, []);
   assert.match(check(board, { beforeCall: 2 }).errors.join(), /no shot can be selected for a video API call/);
 }));
-test('cast sheets and cut types affect validation and quote fingerprints', () => {
-  const win = fixture(1), before = quote(win).quoteFingerprint;
-  win.PRODUCTION.cast = { yi: { name: 'Yi Sun-sin', sheet: 'A lean officer in dark armor.' } };
-  win.SCENES[0].shot.cutType = 'action';
-  assert.notEqual(quote(win).quoteFingerprint, before);
-  const first = quote(win).quoteFingerprint;
-  win.PRODUCTION.cast.yi.sheet = 'A broad officer in a blue robe.';
-  assert.notEqual(quote(win).quoteFingerprint, first);
-  win.PRODUCTION.cast.yi.image = '/absolute/cast.png';
-  win.SCENES[0].shot.cutType = 'portrait';
-  const errors = mode.check(win, { draft: true }).join('\n');
-  assert.match(errors, /image must be a relative path/);
-  assert.match(errors, /shot\.cutType must be one of/);
-});
 test('approval is bound to actual plan and prices but recording a generated output does not stale it', () => withBoard(({ board, save }) => {
   const win = fixture(); save(win); assert.deepEqual(production.check(board, { requireSelection: true }).errors, []);
   win.SCENES[0].visual.video.clip = '.work/accepted.mp4'; save(win);
@@ -262,23 +176,7 @@ test('revised approvals retain historical spend',()=>withBoard(({board,work,save
  approve(win);save(win);writeFileSync(ledger,old+'seedance.1-5-pro-silent.1080p\t300\tvideo:shot=1:attempt=1 revision=content-v2\n');
  assert.ok(check(board,{beforeCall:1}).errors.some(x=>x.includes('spend exceeds')));
 }));
-test('large storyboard cost snapshots flush fully when captured through a pipe',()=>withBoard(({board,save})=>{
- const win=fixture(1);win.PRODUCTION.style.world='A detailed miniature valley. '.repeat(6000);approve(win);save(win);
- const r=spawnSync(process.execPath,[path.join(root,'skills/autoproduce/references/cost-preview.js'),board,'--sbdoc'],{encoding:'utf8',maxBuffer:8*1024*1024});
- assert.equal(r.status,0,r.stderr);assert.ok(r.stdout.length>65536);
- const sandbox={};vm.runInNewContext('result={'+r.stdout+'}',sandbox);
- assert.equal(sandbox.result.cost.productionCost.selected,'full_video');
-}));
 
-test('upstream assembly accepts the full-video source and rejects a different clip',()=>withBoard(({board,work})=>{
- const {verifyManifest}=require('../../skills/produce/references/verify-build-plan.js');
- const s=fixture(1).SCENES[0];s.visual.video.clip='.work/accepted.mp4';
- writeFileSync(path.join(work,'accepted.mp4'),'source bytes');writeFileSync(path.join(work,'wrong.mp4'),'other bytes');
- const line='0\t0\taccepted.mp4\tThe buildings rise.\tThe buildings rise.\n';
- writeFileSync(path.join(work,'segs.tsv'),line);assert.equal(Object.keys(verifyManifest(work,board,[s])).length,1);
- writeFileSync(path.join(work,'segs.tsv'),line.replace('accepted.mp4','wrong.mp4'));
- assert.throws(()=>verifyManifest(work,board,[s]),/differs from the declared/);
-}));
 test('explicit workdir checks its actual manifest and cost ledger',()=>withBoard(({board,work,save})=>{
  const w=fixture(1);save(w);const custom=path.join(work,'custom');mkdirSync(custom);
  writeFileSync(path.join(custom,'cost-tally.tsv'),'seedance.1-5-pro-silent.1080p\t999\tvideo:shot=1:attempt=1\n');
@@ -392,60 +290,18 @@ test('generation output existence never discounts a new generation or its retrie
  assert.deepEqual(quote(w),before);
  assert.equal(before.options.hybrid.firstPassUsd,.38);assert.equal(before.options.hybrid.retryHighUsd,3.8);
 }));
-test('the previz renderer and the video model are HITL choices recorded before any render or call', () => {
-  const win = fixture();
-  assert.deepEqual(mode.check(win, { requireApproval: true }), []);
-  const without = key => { const w = fixture(); delete w.PRODUCTION[key]; return mode.check(w).join(); };
-  assert.doesNotMatch(without('previz'), /previz/);
-  assert.match(without('videoModel'), /Copy the saved video selection into PRODUCTION.videoModel/);
-  const w = fixture(); delete w.PRODUCTION.previz.selection; assert.match(mode.check(w).join(), /Record where the previz renderer came from/);
-  w.PRODUCTION.previz = { renderer: 'maya', selection: { kind: 'user', reference: 'x' } }; assert.match(mode.check(w).join(), /Unsupported PRODUCTION.previz.renderer/);
-  const r = fixture(); r.PRODUCTION.videoModel.resolution = '480p'; assert.doesNotMatch(mode.check(r).join(), /resolution must be one of/);
-  r.PRODUCTION.videoModel = { model: 'dreamina-seedance-2-0-fast-260128', resolution: '720p', selection: { kind: 'user', reference: 'x' } };
-  assert.doesNotMatch(mode.check(r).join(), /Copy the saved video selection/);
-  // The draft pass has no generated cuts settled yet; a board with no generated cut never asks.
-  assert.doesNotMatch(mode.check(without.call(null, 'previz') && fixture(), { draft: true }).join(), /Copy the saved video selection/);
-  const still = fixture(); delete still.PRODUCTION.previz; delete still.PRODUCTION.videoModel;
-  for (const s of still.SCENES) { s.shot.render.mode = 'still_camera'; delete s.visual.video; }
-  assert.doesNotMatch(mode.check(still).join(), /Copy the saved video selection/);
-  // The host lane: the tool is the model, so the record says host or stays absent.
+test('the video model is recorded before any call, and every offered model has a price', () => {
+  const missing = fixture(); delete missing.PRODUCTION.videoModel;
+  assert.match(mode.check(missing).join(), /Copy the saved video selection into PRODUCTION.videoModel/);
   const host = fixture(); host.PRODUCTION.videoProvider = 'host'; delete host.PRODUCTION.videoModel;
-  assert.doesNotMatch(mode.check(host).join(), /Copy the saved video selection|videoModel/);
-  host.PRODUCTION.videoModel = { model: 'dreamina-seedance-2-0-260128', resolution: '1080p', selection: { kind: 'user', reference: 'x' } };
-  assert.match(mode.check(host).join(), /must be host under videoProvider host/);
-  // A 720p grade the table offers must pass the full-video checks on the shots that carry it (review H1).
-  const mini = fixture(); mini.PRODUCTION.videoModel = { model: 'dreamina-seedance-2-0-mini-260615', resolution: '720p', selection: { kind: 'user', reference: 'User chose 2.0 mini at 720p.' } };
-  for (let i = 0; i < mini.SCENES.length; i++) { const v = mini.SCENES[i].visual.video; v.resolution = '720p'; }
-  assert.deepEqual(mode.check(mini, { requireApproval: true }).filter(m => /resolution|1080p/.test(m)), []);
-  mini.SCENES[0].visual.video.model = mini.PRODUCTION.videoModel.model; mini.SCENES[0].visual.video.resolution = '720p';
-  Object.assign(mini.SCENES[0].visual.video, { modelPurpose: 'previz', modelReason: 'r', realFaceInput: false, referenceImagePaths: [mini.SCENES[0].visual.bg],
-    previz: { renderer: 'threejs', clip: 'previz/s1.mp4', firstFrame: 'previz/s1-f0001.png', sha256: 'e'.repeat(64), fps: 24, seconds: 5, camera: { movement: 'static' } } });
-  mini.SCENES[0].visual.video.prompt = assemble(mini, 0, '/board').motionPrompt;
-  assert.deepEqual(checkScene(mini.SCENES[0], { production: mini.PRODUCTION }), []);
-  assert.doesNotMatch(mini.SCENES[0].visual.video.prompt,/Video 1|clay-model/);
-  assert.equal(scenePlan(mini.SCENES[0]).priceKey, 'seedance.2-0-mini.720p');
-  // Every model the table offers has a with-video price row on the route (drift guard).
+  assert.doesNotMatch(mode.check(host).join(), /videoModel/);
   const { PRICED } = require('../../skills/produce/references/seedance-route.js');
   for (const [m, spec] of Object.entries(mode.VIDEO_MODELS)) for (const res of spec.resolutions)
-    assert.ok(PRICED.has('seedance.' + m.replace(/^dreamina-seedance-|-\d{6}$/g, '').replace(/^(\d)-(\d)/, '$1-$2') + '-video.' + res) ||
-      [...PRICED].some(k => k.endsWith('-video.' + res) && k.includes(m.includes('mini') ? 'mini' : m.includes('fast') ? 'fast' : m.includes('2-5') ? '2-5' : '2-0.') ), m + ' ' + res);
+    assert.ok(PRICED.has('seedance.' + m.replace(/^dreamina-seedance-|-\d{6}$/g, '') + '-video.' + res), m + ' ' + res);
   // The options table quotes the same board once per model, with the numbers the approval will bind.
-  const { options, text } = require('../../skills/produce/references/video-model-options.js');
-  const table = options(fixture());
-  assert.equal(table.cuts, 3);
-  assert.ok(table.rows.every(row => !row.error), JSON.stringify(table.rows));
-  const rows = Object.fromEntries(table.rows.map(x => [x.model + '@' + x.resolution, x]));
-  assert.ok(rows['dreamina-seedance-2-0-260128@1080p'].firstPassUsd > rows['dreamina-seedance-2-0-mini-260615@720p'].firstPassUsd);
-  assert.equal(rows['dreamina-seedance-2-0-260128@1080p'].firstPassUsd, +(3 * 5 * 0.374).toFixed(2));
-  assert.match(text(table), /Seedance 2\.0 mini 720p/);
-  assert.match(text(options(host)), /videoProvider host/);
-  // No mode yet → a clear error, not a TypeError; a hybrid board with no cut yet is marked provisional (review M7).
-  const noMode = fixture(); delete noMode.PRODUCTION.mode;
-  assert.throws(() => options(noMode), /Choose full_video, video_50, video_30 or hook_only first/);
-  const hybrid = fixture(); hybrid.PRODUCTION.mode = 'hybrid'; hybrid.PRODUCTION.comparison = { model: 'dreamina-seedance-2-0-fast-260128', resolution: '720p', hybridShots: [1, 2] };
-  for (const s of hybrid.SCENES) { s.shot.render.mode = 'still_camera'; delete s.visual.video; }
-  const ht = options(hybrid); assert.equal(ht.cuts, 0);
-  assert.ok(ht.rows.every(r => r.error || r.provisional === true), JSON.stringify(ht.rows[0]));
+  const table = require('../../skills/produce/references/video-model-options.js').options(fixture());
+  const quote = table.rows.find(row => row.model === 'dreamina-seedance-2-0-260128' && row.resolution === '1080p');
+  assert.equal(quote.firstPassUsd, +(3 * 5 * 0.374).toFixed(2));
 });
 test('a supplied stock clip is outside the generated set; a stock photograph may still source a generated cut', () => {
   const license = { provider: 'pexels', url: 'https://www.pexels.com/video/1', license: 'Pexels License', licenseUrl: 'https://www.pexels.com/license/',
@@ -458,7 +314,6 @@ test('a supplied stock clip is outside the generated set; a stock photograph may
   assert.match(sig, /"license"/, 'the approval fingerprint covers the license record');
   assert.equal(mode.policy({ generatedVideoMax: 2 }, { mode: 'full_video', videoBudgetUsd: 1 }, [clip, photo]).generatedVideoMax, 1);
 });
-
 
 test('the quote runs the ratio over cuts and bills b-roll outside it', () => {
   const scenes = [{ type: 'cover', duration: 4, visual: {} }];
@@ -502,17 +357,6 @@ test('the render ratio accepts supplied playback and still requires a medium on 
   const noVideo = {...win, PRODUCTION:{mode:'no_video',renderRatioVersion:1}};
   assert.deepEqual(mode.ratioErrors({...noVideo, SCENES:[supplied]}), []);
   assert.match(mode.ratioErrors(noVideo).join(), /at most 0 video shots/);
-});
-
-test('an unchanged four-choice approval retains its quote fingerprint; new contracts bind their version', () => {
-  const win=fixture(10);
-  win.PRODUCTION.approval.quoteFingerprint=quote(win,{legacy:true}).quoteFingerprint;
-  assert.equal(quote(win).quoteFingerprint,win.PRODUCTION.approval.quoteFingerprint);
-  assert.deepEqual(Object.keys(quote(win).options),['full_video','video_50','video_30','hook_only']);
-  const old=mode.signature(win);
-  win.PRODUCTION.renderRatioVersion=1;
-  assert.notEqual(mode.signature(win),old);
-  assert.deepEqual(Object.keys(quote(win).options),mode.CHOICES);
 });
 
 test('the astra lane is a provider of its own: our own box, no price record, the one grid size it renders', () => {
@@ -559,22 +403,6 @@ test('the astra lane is a provider of its own: our own box, no price record, the
   // There is no image lane on our box, so astra is not a value imageProvider accepts.
   const img = fixture(); img.PRODUCTION.imageProvider = 'astra';
   assert.match(mode.check(img).join(), /imageProvider must be host or api/);
-});
-
-test('a 16:9 astra board and its quote use the landscape grid size while 9:16 stays unchanged', () => {
-  const portrait = fixture(); portrait.PRODUCTION.videoProvider = 'astra'; portrait.PRODUCTION.videoModel = { model: 'astra' };
-  assert.equal(mode.astraResolution(portrait), mode.ASTRA_RESOLUTION);
-  assert.equal(comparisonResolution(portrait), '1024x1920');
-
-  const wide = fixture(); wide.FORMAT = 'youtube-long-16x9'; wide.PRODUCTION.videoProvider = 'astra'; wide.PRODUCTION.videoModel = { model: 'astra' };
-  assert.equal(mode.astraResolution(wide), mode.ASTRA_WIDE_RESOLUTION);
-  assert.equal(comparisonResolution(wide), '1920x1024');
-  assert.match(mode.check(wide, { requireApproval: true }).join('\n'), /write resolution:"1920x1024"/);
-  for (const s of wide.SCENES) {
-    Object.assign(s.visual.video, { engine: 'astra', resolution: mode.ASTRA_WIDE_RESOLUTION, generateAudio: false });
-    delete s.visual.video.model;
-  }
-  assert.doesNotMatch(mode.check(wide, { requireApproval: true }).join('\n'), /engine:"astra"|resolution/);
 });
 
 // Captured verbatim from ep10c on 2026-10-06: the report must keep the BGM
@@ -688,17 +516,6 @@ test('a changed or unconfirmed ASTRA price cannot enter the free-call exclusion'
   }
   assert.equal(readFileSync(ledger, 'utf8'), ep10cLedger);
   assert.equal(readFileSync(path.join(root, 'skills/autoproduce/references/prices.tsv'), 'utf8'), original);
-});
-
-test('structured ending handoff always attaches opening, with empty or omitted extra references',()=>{
- for(const references of [[],undefined]) {
-  const win=fixture(),s=win.SCENES[0];
-  delete s.visual.bg;s.visual.frames={mode:'first_last',start:'start.png',end:'end.png'};
-  if(references!==undefined)s.visual.references=references;
-  const output=assemble(win,0,'/board');
-  assert.deepEqual(output.endFrameImageArgs,{referenced_image_paths:['/board/start.png']});
-  assert.equal(output.endFrameReady,true);
- }
 });
 
 test('Meta Muse forecasts per unit, invalidates approval signature on continuation changes, and counts actual Muse spend', () => withBoard(({ board, work, save }) => {

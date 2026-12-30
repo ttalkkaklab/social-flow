@@ -11,8 +11,8 @@ A rough proof of concept beats a polished report that arrives a week later. Expe
 first reply within a few days; this is maintained by a small team, not a security
 desk with a rota.
 
-Please don't test against accounts you don't own. Every publish tool in this plugin
-posts immediately and publicly — there is no sandbox mode — so a "harmless" proof of
+Please don't test against accounts you don't own. The Threads, Instagram, Facebook and
+comment tools post immediately and publicly — there is no sandbox mode — so a "harmless" proof of
 concept can put real content on someone's timeline.
 
 ## What this plugin handles
@@ -21,7 +21,7 @@ Understanding the blast radius helps when judging whether something is a
 vulnerability:
 
 **Platform tokens.** Long-lived credentials for Threads, Instagram, Facebook Pages,
-and YouTube, stored as files under `SNS_TOKEN_DIR` (default `~/.config/social-flow`),
+YouTube and TikTok, stored as files under `SNS_TOKEN_DIR` (default `~/.config/social-flow`),
 mode 600. They are never printed, never passed on a command line, and never written
 into logs or generated documents. `sns_account_check` deliberately reports account
 identity without the token value. A path that leaks a token into model-visible text,
@@ -32,11 +32,9 @@ through the environment via `.mcp.json` passthrough and are masked in error outp
 (the SerpApi client masks keys in echoed request URLs). A key surviving into an error
 message, a saved response, or a research note is a bug.
 
-**Publishing.** Publish tools have no review gate of their own: a call is an
-immediate public post. The safety design lives one level up, in the skills — a
+**Publishing.** Publish tools have no review gate of their own. The safety design lives one level up, in the skills — a
 mandatory HITL approval gate in `publish`, and for the autonomous growth loops, a
-`growth-plan.md` standing authorization the user approves once, plus an adversarial
-copy review before anything goes out. A way to reach a publish tool that bypasses
+`growth-plan.md` standing authorization the user approves once. A way to reach a publish tool that bypasses
 those gates is a vulnerability even though every individual API call is authorized.
 
 **Generated files.** Media generation writes to paths derived from tool arguments.
@@ -50,8 +48,7 @@ vulnerability.
 - Being able to publish to your own account without a second confirmation, when
   you're operating inside a growth plan you approved at `init`. That's the documented
   standing authorization.
-- Content quality problems — a gate scoring something 94 and blocking it, or missing
-  an AI tell. Those are issues, not advisories.
+- Content quality problems — a review missing an AI tell. Those are issues, not advisories.
 - Anything requiring an attacker who already has your shell environment, your token
   directory, or your Claude Code session. At that point the tokens are the least of
   it.

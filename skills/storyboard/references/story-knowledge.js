@@ -76,6 +76,34 @@ function performed(board,events,needed,details,fail) {
   return map;
 }
 
+// Say which field stands apart, so one trip back to the reader settles the whole row.
+function rowDifferences(row,declared,refs,count) {
+  const out=[], cited=list(row.evidence);
+  if (row.verdict!=='supported') out.push('verdict '+row.verdict);
+  if (row.actor!==declared.actor) out.push('actor '+row.actor+', declared '+declared.actor);
+  if (row.stance!==declared.stance) out.push('stance '+row.stance+', declared '+declared.stance);
+  // An event the board does not perform has its own finding. Do not call the reader's quote clipped.
+  const whole=(quote,cite)=>!text(quote) ? 'not performed in full' : same(quote,cite) ||
+    (text(cite) && quote.includes(cite.trim()) ? 'not quoted whole' : 'quoted differently');
+  const own=whole(declared.quote,row.quote);
+  if (own!==true) out.push('event '+own);
+  if (!explanation(row.reason)) out.push('reason missing');
+  if (declared.stance!=='ordinary' && !explanation(row.unknown)) out.push('unknown missing');
+  for (const item of declared.evidence) {
+    const found=cited.filter(r=>r?.source===item.source), alike=found.filter(r=>r.via===item.via);
+    if (!found.length) { out.push('source '+item.source+' missing'); continue; }
+    if (!alike.length) out.push('source '+item.source+' is '+JSON.stringify(item.via)+' in the declaration');
+    const compared=alike.length ? alike : found;
+    if (!compared.some(r=>same(r.quote,item.quote))) out.push('source '+item.source+' '+whole(item.quote,compared[0].quote));
+  }
+  // A source the writer declared wrongly has its own finding, so it still counts as declared here.
+  const names=new Set([...declared.evidence,...refs].map(item=>item?.source));
+  const extra=cited.map(r=>r?.source).filter(source=>!names.has(source));
+  if (extra.length && (out.length || cited.length!==count)) out.push('source '+extra.join(', ')+' is not declared');
+  else if (cited.length>count || !out.length && cited.length!==count) out.push(cited.length+' sources, declared '+count);
+  return out;
+}
+
 function assessKnowledge(data,{directory,board,reading,required=false,authoring=false}={}) {
   if (!Array.isArray(data?.beats)) return;
   // Optional calls to action can disappear. Keep the beat numbers but do
@@ -226,13 +254,9 @@ function assessKnowledge(data,{directory,board,reading,required=false,authoring=
     }
     const observed=reviews.get(key);
     if (reading!==undefined) {
-      const citations=list(observed?.evidence);
-      const supported=observed?.verdict==='supported' && observed.actor===actor && observed.stance===note.stance &&
-        same(check.quote,observed.quote) && explanation(observed.reason) && (ordinary || explanation(observed.unknown)) &&
-        citations.length===refs.length+prior.length && check.evidence.every(item=>citations.some(r=>
-          r?.source===item.source && r.via===item.via && same(r.quote,item.quote)));
-      check.supported=supported;
-      if (!supported) fail('read',key,'The independent account must identify the actor, certainty, full performed line or action and each accessible source. Repair disputed or missing evidence.');
+      const differs=observed ? rowDifferences(observed,check,refs,refs.length+prior.length) : ['no row from the reader'];
+      check.supported=!differs.length;
+      if (differs.length) fail('read',key,'The reader and the declaration differ: '+differs.join('; ')+'.');
     }
   }
   for (const m of motives) if (!text(m?.at) || !raw.has(m.at)) fail('motive',m?.at,'Locate the motive in the performance.');

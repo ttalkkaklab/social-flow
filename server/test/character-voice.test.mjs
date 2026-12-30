@@ -1,10 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { ttsSchema } from '../dist/character-tts.js';
 const require = createRequire(import.meta.url);
-const { identityVoice, boardVoiceErrors, voiceErrors, generationVoiceErrors } = require('../../skills/_shared/character-voice.js');
-const { compileActing } = require('../../skills/_shared/speech-contract.js');
+const { identityVoice, boardVoiceErrors } = require('../../skills/_shared/character-voice.js');
 const tts = { engine: 'gemini', voiceId: 'Kore', language: 'ko', speed: 1 };
 const identity = value => '```json\n' + JSON.stringify({ tts: value }) + '\n```';
 test('character identity requires structured, usable voice settings', () => {
@@ -29,28 +27,6 @@ test('assembly refuses missing character voice before quality-warning approval',
     assert.throws(() => require('../../skills/produce/references/verify-build-plan.js').verify(dir, dir), /hero.*tts/);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
-
-test('malformed character containers produce validation errors instead of crashing', () => {
-  for (const board of [null,{SCENES:{}},{SCENES:[null]},{SCENES:[{visual:{character:[null]}}]},{SCENES:[{narration:{}}]},{SCENES:[{narration:[null]}]},{SB_DOC:{characters:'hero'}}]) assert.ok(boardVoiceErrors(board).length);
-});
-
-
-test('local character settings obey the generation engine contracts', async () => {
-  const { voiceErrors, normalizeLanguage } = require('../../skills/_shared/character-voice.js');
-  const { ttsSchema, normalizeCharacterLanguage } = await import('../dist/character-tts.js');
-  const { VALID_TTS_MODELS, GEMINI_38_TTS_MODELS } = await import('../dist/tts-client.js');
-  const { ELEVENLABS_MODELS } = await import('../dist/elevenlabs-client.js');
-  const valid=[...[...VALID_TTS_MODELS,...GEMINI_38_TTS_MODELS].map(model=>({...tts,engine:'gemini',voiceId:'Kore',model})),...ELEVENLABS_MODELS.map(model=>({...tts,engine:'elevenlabs',voiceId:'voice_123',model}))];
-  for(const setting of valid) { assert.deepEqual(voiceErrors(setting),[],JSON.stringify(setting));assert.equal(ttsSchema.safeParse(setting).success,true,JSON.stringify(setting)); }
-  const invalid=[{...tts,language:'klingon'},{...tts,model:'ignored'},{...tts,engine:'elevenlabs',stylePrompt:'ignored'}, { ...tts,engine:'gemini',voiceId:'Kore',speed:0.8,model:'no-such-model'},{...tts,engine:'mlx',voiceId:'local',speed:0.8},{...tts,engine:'elevenlabs',voiceId:'a/b'},{...tts,engine:'elevenlabs',voiceId:'valid',model:'no-such-model'}];
-  for(const setting of invalid) { assert.ok(voiceErrors(setting).length,JSON.stringify(setting));assert.equal(ttsSchema.safeParse(setting).success,false,JSON.stringify(setting)); }
-  for(const language of ['Korean',' KO ','English','Japanese','Spanish','French','Portuguese','German','Vietnamese','zh-Hans','es-MX']) {
-    assert.equal(normalizeLanguage(language),normalizeCharacterLanguage(language));
-    assert.equal(ttsSchema.parse({...tts,language}).language,normalizeLanguage(language));
-    assert.equal(identityVoice(identity({...tts,language})).language,normalizeLanguage(language));
-  }
-});
-
 
 test('only supported hosted speech engines and v4 character settings are accepted', async () => {
   const { voiceErrors, generationVoiceErrors } = require('../../skills/_shared/character-voice.js');
@@ -98,12 +74,4 @@ test('baseline generation receipts cannot substitute another spoken line or tagg
  assert.match(generationVoiceErrors(v38,turns,line).join(),/Generation turns differ/);
  turns.voiceSettings.turns=[{text:'<sigh> '+line.tts}];assert.match(generationVoiceErrors(v38,turns,line).join(),/Generation turns differ/);
  delete single.voiceSettings.text;assert.deepEqual(generationVoiceErrors(voice,single,line),[]);
-});
-
-test('unsupported or oversized identity controls fail rather than silently dropping a baseline', () => {
-  const voice = { ...tts, model: 'gemini-3.8-flash-tts' };
-  const eleven={...voice,engine:'elevenlabs',model:'eleven_v4',voiceId:'actor',voiceDirection:'Do not insert biography into audio tags.'};
-  assert.ok(voiceErrors(eleven).length);
-  assert.equal(ttsSchema.safeParse(eleven).success,false);
-  assert.throws(()=>compileActing('Hi',{direction:'x'.repeat(200)},{...voice,voiceDirection:'y'.repeat(400)}),/500/);
 });

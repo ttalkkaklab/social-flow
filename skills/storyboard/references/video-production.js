@@ -272,7 +272,7 @@ function sceneTakeCatalog(dir, board, units, report, local) {
  return catalog;
 }
 function read(directory, board, {verifyInputs=true} = {}) {
- const fs=require('node:fs'),path=require('node:path'),{fileDigest}=require('../../produce/references/scene-takes.js');
+ const fs=require('node:fs'),path=require('node:path'),{fileDigest,sameLines}=require('../../produce/references/scene-takes.js'),{orderedSpeech}=require('./scene-direction.js');
  const dir=path.resolve(directory),episode=path.dirname(dir),store=path.join(episode,'.work/video-routing');
  const warnings=[];
  const json=file=>{try{return JSON.parse(fs.readFileSync(file,'utf8'));}catch(error){if(error.code!=='ENOENT')warnings.push('Unreadable production record: '+path.basename(file));return null;}};
@@ -298,7 +298,7 @@ function read(directory, board, {verifyInputs=true} = {}) {
   grouped.get(shot.scene).push(shot.id);
  }
  // One take per generation unit: a part of a scene generated in parts, or a shot of a shot-video board. Its ordered shot IDs name the unit.
- const {sceneUnits,takeKey}=require('./scene-parts.js');
+ const {sceneUnits,takeKey,movedPins}=require('./scene-parts.js');
  const takeUnits=[...grouped].flatMap(([no,ids])=>{
   let units=[];
   try{units=sceneUnits(win,win.STRUCTURE?.scenes?.find(scene=>scene.no===no),ids.map(id=>({id})),state.shotGroups?.[no]);}catch(error){
@@ -309,27 +309,31 @@ function read(directory, board, {verifyInputs=true} = {}) {
  const sceneNumbers=new Map(takeUnits.map(({no,ids})=>[JSON.stringify(ids),no]));
  const sceneParts_=new Map(takeUnits.filter(unit=>unit.part).map(({part,ids})=>[JSON.stringify(ids),part]));
  const approvedPlans=obj(json(path.join(store,'approvals.json'))?.plans),sceneApprovals={};
+ const realPath=p=>(fs.realpathSync.native||fs.realpathSync)(p);
  const local=(file,root=episode)=>{
   if(typeof file!=='string'||!file||/^[a-z][a-z0-9+.-]*:/i.test(file))return null;
-  const absolute=path.resolve(dir,file), relative=path.relative(dir,absolute).split(path.sep).join('/');
+  const absolute=path.resolve(dir,file);
+  if(!fs.existsSync(absolute))return null;
+  const realRoot=realPath(root), realDir=realPath(dir), realFile=realPath(absolute);
+  const within=path.relative(realRoot,realFile), relative=path.relative(realDir,realFile).split(path.sep).join('/');
   // Only episode output files are published as playable candidates. Reference paths are display text.
-  const within=path.relative(root,absolute);
-  if(within==='..'||within.startsWith('..'+path.sep)||path.isAbsolute(within)||!safePath(relative)||!fs.existsSync(absolute))return null;
-  const real=path.relative(fs.realpathSync(root),fs.realpathSync(absolute));
-  return real==='..'||real.startsWith('..'+path.sep)||path.isAbsolute(real)?null:relative;
+  return within==='..'||within.startsWith('..'+path.sep)||path.isAbsolute(within)||!safePath(relative)?null:relative;
  };
  const adapters=require('../../_shared/video-catalog.json').adapters;
+ const faceOf=id=>{
+  try{return require('../../channel/references/character-panels.js').sheetPanels(dir,[id],new Map([[id,['face']]])).get(id).face;}catch{return undefined;}
+ };
  const current=(shotId,sceneNo,part)=>{
   const id=JSON.stringify([shotId,sceneNo,part]);
   if(!contexts.has(id)) {
    try {
     const context=require('../../_shared/video-selection.js').readVideoContext(episode,shotId,sceneNo,false,part,undefined,true);
     contexts.set(id,{revision:context.revision,mode:settingsMode(context.selection,context.shot,context.sceneDirection,context.sceneMembers),
-     // Keep the face thumbnail on the card. Additional views belong to the video call.
+     // The card shows the face. The sheet belongs to the video call and may not be rendered yet.
      selection:context.selection,references:(context.sceneMembers||[]).flatMap(member=>member.visual?.references||[]).filter(ref=>ref.use!=='image' &&
        !(ref.scope==='scene' && ref.character && /-(sheet|back)$/.test(ref.id) &&
          context.sceneMembers.some(card=>card.visual?.references?.some(face=>face.character===ref.character && face.id?.endsWith('-face') && face.use!=='image'))))
-      .map(({id,path,role,character})=>({id,path,role,...(character?{character}:{})}))});
+      .map(({id,path,role,character})=>({id,path:/-sheet$/.test(id) && character ? faceOf(character) ?? path : path,role,...(character?{character}:{})}))});
    }catch(refusal){
     // The primary input can be known before the scene is ready for generation.
     const shot=shots.find(card=>card.id===shotId);
@@ -358,7 +362,26 @@ function read(directory, board, {verifyInputs=true} = {}) {
  };
  const blockedDir=path.join(store,'blocked');
  const blocked=fs.existsSync(blockedDir)?fs.readdirSync(blockedDir).filter(f=>f.endsWith('.json')).map(f=>json(path.join(blockedDir,f))).filter(Boolean):[];
- const pinnedTakes=obj(state.selectedTakes);
+ let picturesOf;
+ /** A revised picture is a new file, so the submitted one still matches its own hash. Compare it with what the shots call for now. */
+ const otherPictures=(plan,no,part)=>{
+  try {
+   // Inside the ESM server bundle, require is anchored at server/dist.
+   const resolver=typeof __dirname==='string'?'../../../server/dist/flow-inputs.bundle.cjs':'./flow-inputs.bundle.cjs';
+   picturesOf??=require(resolver).takePictures(episode,win);
+   const all=picturesOf(no,part,plan.shotIds||[plan.shotId]), now=new Set(all.map(p=>p.sha256));
+   // People and embedded sheets are sent outside imageBindings, so compare every file the request was made from except its voices.
+   const voices=new Set((plan.voiceContinuity?.speakers||[]).map(s=>s.reference?.sha256));
+   const made=new Set(Object.values(obj(plan.inputs)).filter(sha256=>!voices.has(sha256)));
+   if(all.some(p=>!made.has(p.sha256)) || [...made].some(sha256=>!now.has(sha256)))return true;
+   // The same files can trade places. A guide sent as the end frame is the one role a request changes.
+   const sent=(plan.imageBindings||[]).map(b=>({role:b.role==='end'&&plan.flow?.endFrame===plan.inputs?.[b.path]&&!all.some(p=>p.role==='end')?'guide':b.role,sha256:plan.inputs?.[b.path]}));
+   const has=(list,p)=>list.some(q=>q.role===p.role&&q.sha256===p.sha256), bound=new Set(sent.map(p=>p.sha256));
+   const order=list=>[...new Set(list.filter(p=>bound.has(p.sha256)&&['start','guide','end'].includes(p.role)).map(p=>p.sha256))].join();
+   return sent.some(p=>!has(all,p)) || all.some(p=>['start','end'].includes(p.role)&&!has(sent,p)) || order(all)!==order(sent);
+  } catch(error) { warnings.push('Flow pictures unresolved for '+plan.requestId+': '+error.message); return true; }
+ };
+ const pinnedTakes=movedPins(obj(state.selectedTakes),takeUnits);
  const candidates=[],archivedJobs=new Map(),planStores=new Map(),plansById=new Map();
  const livePlanIds=new Set(Object.values(jobs).map(job=>job.planId));
  const records=sources.flatMap(source=>{
@@ -368,7 +391,7 @@ function read(directory, board, {verifyInputs=true} = {}) {
  for(const {source,file,record} of records) {
   const plan=json(record);
   if(!plan)continue;
-  if(plan.id!==file.slice(0,-5) || path.resolve(plan.episode || '.')!==source.root) {warnings.push('Invalid production plan: '+file);continue;}
+  if(plan.id!==file.slice(0,-5) || path.resolve(plan.episode || '.').normalize()!==source.root.normalize()) {warnings.push('Invalid production plan: '+file);continue;}
   const job=source.jobs[plan.requestId]?.planId===plan.id?source.jobs[plan.requestId]:null;
   if(source.root!==episode) {
    const sameScene=Array.isArray(plan.shotIds)&&sceneNumbers.get(JSON.stringify(plan.shotIds))===plan.sceneNo&&Number.isInteger(plan.sceneNo);
@@ -424,7 +447,13 @@ function read(directory, board, {verifyInputs=true} = {}) {
    })));
   const pin=pinnedTakes[key];
   const mediaSha256=clip && hash(output);
-  const receiptMismatch=Boolean(badFlow || flow && stale!==false || receipt?.sha256 && mediaSha256 && receipt.sha256!==mediaSha256 ||
+  // Another shot's edit does not touch this take. A changed input or a changed line of its own shot does.
+  const otherLines=flow && !historicalScene && (plan.shotIds||[plan.shotId]).some(id=>{
+   const card=shots.find(s=>s.id===id), turns=(plan.authoredTurns||[]).filter(t=>t.shotId===id);
+   return !card || !sameLines(turns,orderedSpeech(card).filter(line=>line.tts?.trim()));
+  });
+  const otherPicture=flow && !historicalScene && otherPictures(plan,sceneNo ?? shots.find(s=>s.id===plan.shotId)?.scene,part);
+  const receiptMismatch=Boolean(badFlow || flow && (historicalScene || otherLines || otherPicture || inputs.some(i=>i.changed!==false)) || receipt?.sha256 && mediaSha256 && receipt.sha256!==mediaSha256 ||
     receipt?.jobId && job?.providerId && receipt.jobId!==job.providerId);
   const pinned=Boolean(!receiptMismatch && pin && !historicalScene && pin.sceneNo===sceneNo && (pin.part||undefined)===part && pin.planId===plan.id && pin.requestId===plan.requestId &&
     pin.clip===clip && mediaSha256 && pin.sha256===mediaSha256 && JSON.stringify(pin.shotIds)===JSON.stringify(plan.shotIds));
@@ -445,6 +474,7 @@ function read(directory, board, {verifyInputs=true} = {}) {
   }
   let hostedNativeSpeech=false;
   const nativeHostedAllowed =
+    (higgsfield && delivery?.model==='muse_video_2_0' && args.model===delivery.model && args.generateAudio) ||
     (plan.selection?.engine==='muse' && ['muse_reference','muse_extend'].includes(plan.tool)) ||
     (plan.selection?.engine==='wan' && plan.tool==='wan_reference') ||
     (plan.selection?.engine==='kling' && plan.tool==='kling_reference' && (plan.selection?.model ?? 'kling-4.0')==='kling-4.0');
@@ -489,7 +519,7 @@ function read(directory, board, {verifyInputs=true} = {}) {
   const suppliedTrack=plan.voiceContinuity?.strategy==='supplied_audio' && typeof track==='string' &&
     plan.inputs?.[track] && hash(track)===plan.inputs[track] ? path.relative(dir,track).split(path.sep).join('/') : null;
   candidates.push({...(plan.sceneNo ? {sceneNo:sceneNo ?? plan.sceneNo,...(part?{part}:{}),shotIds:plan.shotIds,
-    ...(sceneNo!==plan.sceneNo?{submittedSceneNo:plan.sceneNo}:{}),...(historicalScene?{historicalScene:true,submittedPart:plan.part}:{})} : {}),boardMatches,planId:plan.id,requestId:plan.requestId,shotId:plan.shotId,purpose:plan.purpose||'unspecified',basedOnRequestId:plan.basedOnRequestId||null,changeNote:plan.changeNote||'',
+    ...(sceneNo!==plan.sceneNo?{submittedSceneNo:plan.sceneNo}:{}),...(historicalScene?{historicalScene:true,submittedPart:plan.part}:{})} : {}),boardMatches,...(otherLines?{otherLines}:{}),...(otherPicture?{otherPicture}:{}),planId:plan.id,requestId:plan.requestId,shotId:plan.shotId,purpose:plan.purpose||'unspecified',basedOnRequestId:plan.basedOnRequestId||null,changeNote:plan.changeNote||'',
    ...(plan.sceneRequest?.frameCount ? {frameCount:plan.sceneRequest.frameCount} : {}),
    createdAt:fs.statSync(record).mtime.toISOString(),startedAt:job?.startedAt||null,updatedAt:job?.updatedAt||null,finishedAt:job?.finishedAt||null,
    status:job?.status||'planned',providerStatus:job?.providerStatus||null,observedAt:job?.observedAt||null,providerId:job?.providerId||receipt?.jobId||null,endpoint,

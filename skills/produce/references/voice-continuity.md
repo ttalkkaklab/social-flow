@@ -96,10 +96,8 @@ means imitation, `suppliedSpeech` means animation from supplied audio, and
 `exactAudioPreservation` is false for the installed video adapters. ASTRA audio2video
 re-encodes the track; other ASTRA operations do not inherit its audio input contract.
 
-Every adapter declares a voice lane, shown as `voice.lane` with `voice.dialogue`: `reference` (`astra_genai_msr`, `seedance_reference`,
-`fasth3_omni_reference` — a pinned per-character sample sets the speaker's timbre),
-`supplied` (`astra_audio2video`, `astra_genai_audio2video`,
-`astra_genai_desktop_audio2video` — the pinned TTS track drives the clip) or `conditional_reference` (distilled GenAI I2V with subject images). Other adapters use `none`
+Every adapter declares a voice lane, shown as `voice.lane` with `voice.dialogue`: `reference` (a pinned per-character sample sets the speaker's timbre),
+`supplied` (a finished speech track drives the clip) or `conditional_reference` (GenAI scenes, and distilled GenAI I2V with subject images). Other adapters use `none`
 (silent picture lanes). `video_plan` refuses a lane-`none` adapter with
 `voice_lane_required` when the shot has an `on_screen` line, or when the model would
 voice lines natively: audio on in a native slot (`visual.clip` or `type:'broll'`).
@@ -114,10 +112,10 @@ their existing clips stay reusable through `visual.reuse`.
 | --- | --- | --- |
 | Seedance 2.5 / Flash reference | Pass `generateAudio:true`; map each speaker to its sample and explicitly owned images using `@Audio N` / `@Image N`. | No promise of waveform preservation or exact line timing. |
 | Seedance 2.0 / Fast / Mini reference | Same ownership mapping with `Audio N` / `Image N`; obey model input limits. | A reference audio clip needs at least one reference image or video. |
-| ASTRA GenAI MSR | Write the dialogue in the prompt; a pinned sample rides on the speaker's subject image when the speaker is subject 1 or 2 and the gateway accepts samples ([GenAI MSR](../../_shared/astra-genai.md#msr-and-v2-video)). | Without a usable sample the prompt voices the speaker and the plan warns. A sample sent to a gateway without sample support fails (`msr_voice_unsupported`). One MSR render binds up to two pinned voices, explicit off_screen speakers included; `video_plan` reports a render over that as `scene_render_voice_limit`. For an inner thought, specify private delivery and closed mouths in a native-soundtrack request. If the selected operation cannot supply that voice, report the limitation. |
+| ASTRA GenAI MSR | Write the dialogue in the prompt; a pinned sample rides on the speaker's subject image when the speaker is subject 1 or 2 and the gateway accepts samples ([GenAI MSR](../../_shared/astra-genai.md#msr-and-v2-video)). | Without a usable sample the prompt voices the speaker and the plan warns. The gateway refuses a direct request whose sample its backend cannot take. One MSR render binds up to two pinned voices, explicit off_screen speakers included; `video_plan` reports a render over that as `scene_render_voice_limit`. For an inner thought, specify private delivery and closed mouths in a native-soundtrack request. If the selected operation cannot supply that voice, report the limitation. |
 | FastH3 Omni reference (local) | Same ownership mapping; the plan writes each pinned sample's actual reference index. | No promise of waveform preservation or exact line timing. |
 | Supplied lane: ASTRA, ASTRA GenAI and desktop audio2video | Generate final pinned-voice lines, compose the shot WAV, then animate from that WAV. | The track is re-encoded; mouth and speaker correctness stay unreviewed. |
-| Lane `none`: image/text-to-video, keyframes, retake, `ltx_video_generate` | Non-speaking pictures only; narration stays a separate pinned TTS track. | An on-screen line or native voicing is refused (`voice_lane_required`). Do not enable sound just to fill a quota. |
+| Lane `none`: image/text-to-video, keyframes, retake, `ltx_video_generate` | Non-speaking pictures only; give a new narration line to an operation that can voice it. | An on-screen line or native voicing is refused (`voice_lane_required`). Do not enable sound just to fill a quota. |
 | Host | Preserve external TTS and inspect the actual host's capabilities. | Do not invent an audio input or silently change model. Host calls remain outside managed enforcement. |
 
 Seedance 2.5 and Flash can receive a character's selected WAV as the only reference. That request uses the video inference API key and does not call the portrait library. Reuse the same voice sample for each cut and put the new line in the shot dialogue. For exact spoken audio, assemble each line from the character's fixed TTS voice. The separately rendered picture still needs a lip-sync check. [ModelArk input contract](https://ai.byteplus.com/ark/region%3Aap-southeast-1/docs/create-video-generation-task-api) · [Voice prompting](https://ai.byteplus.com/ark/region%3Aap-southeast-1/docs/seedance-2-5-prompt-guide)
@@ -129,11 +127,10 @@ instructions intact. Map each speaker even when one is off screen. Start with
 short, unambiguous turns; do not automatically split an approved dramatic exchange
 or remove reactions just to simplify the model's job.
 
-The installed Seedance 2.0 schema accepts English/Chinese direction text.
-If pinned acoustic metadata is Korean, the compiler keeps it in the plan and
-warns instead of injecting invalid direction text. Author a faithful English or
-Chinese rendering in the shot prompt; do not invent a different voice or hide the
-direction inside dialogue quotes. Seedance 2.5 receives the original description.
+Every video prompt is English outside dialogue quotes. If pinned acoustic metadata
+is in another language, the compiler keeps it in the plan and warns. Author a faithful
+English rendering in the shot prompt; do not invent a different voice or hide the
+direction inside dialogue quotes.
 
 ## Exact speech and assembly
 
@@ -146,7 +143,7 @@ Use the original video soundtrack for visible speech. A silent audio-to-video re
 can use the original conditioning WAV at its original timing when the completed
 generation receipt binds that WAV to the rendered video bytes. For a changed line or
 voice, generate a new speaking take. Applying TTS lip sync to previously generated
-footage is prohibited. Off-screen speech and narration can use external audio.
+footage is prohibited.
 
 No automatic listening/scoring/STT or paid regeneration is introduced. If the user
 requests review, compare voice identity, correct words, speaker assignment and
