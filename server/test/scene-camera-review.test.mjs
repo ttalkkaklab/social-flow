@@ -1237,6 +1237,21 @@ test('one scene reading approves each shot, and a later edit reopens that shot a
   assert.equal(status().recheckShotIds,undefined);
 });
 
+test('every shot answers for a join whose end the board does not name',t=>{
+  const {board,shots,ids,row,read,closed,save}=sceneReading(t);
+  board.STORY.shotVideoVersion=1;
+  delete shots[4].id;
+  save();
+  read('ready',{assessments:[...ids.slice(0,4),'shot-5'].map(row)});
+  shots[0].summary='She looks up.';
+  save();
+  const present=()=>closed().filter(id=>id!=='s0005');
+  assert.deepEqual(present(),['s0001']);
+  shots[5].summary='The guard opens the gate.';
+  save();
+  assert.deepEqual(present(),ids.slice(0,4));
+});
+
 test('an objection that names its shots leaves the rest approved and cannot be cleared by another edit',t=>{
   const {episode,board,shots,ids,read,closed,save}=sceneReading(t);
   for (const [verdict,extra] of [['ready',{openShotIds:['s0003']}],['needs_changes',{openShotIds:['s0009']}],['needs_changes',{openShotIds:['s0003'],shotId:'s0003'}]])

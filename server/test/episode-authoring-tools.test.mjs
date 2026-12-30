@@ -277,7 +277,10 @@ test('a camera batch keeps each scope independent, stops once the board moves an
   rows[1].expectedRevision=third.revision;
   const retried=await invoke({action:'record',items:[rows[1]]});
   assert.equal(retried.isError,false);
-  assert.deepEqual(retried.results[0].value,JSON.parse(readFileSync(receipt('2-s0003'),'utf8')));
+  // The file keeps the narrower hash that every installed build compares against a rejected scope.
+  const stored=JSON.parse(readFileSync(receipt('2-s0003'),'utf8'));
+  assert.notEqual(stored.revision,third.revision);
+  assert.deepEqual(retried.results[0].value,{...stored,revision:third.revision});
 
   // The short packet carries the same evidence and points to the earlier review instead of repeating it.
   const full=await call('scene_camera_review',{episode,action:'prepare',sceneNo:1});

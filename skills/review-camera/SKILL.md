@@ -40,7 +40,9 @@ retake use `sceneNo` and `shotId` together to check the effective receipt.
 Reuse a current `ready` decision for that scope. On a shot-video board one
 scene reading also approves every shot that has an assessment row of its own.
 When a scene lists `recheckShotIds`, prepare only those shots. An empty list
-leaves nothing to read. Without the list prepare the whole scene. Resolve open findings first. A scene
+leaves no shot to read. A camera pair, a shared take and `storyboard_apply`
+prompt edits use the scene receipt, so read the whole scene again for those.
+Without the list prepare the whole scene. Resolve open findings first. A scene
 status describes its scene receipt. Read `shotOverrides` for individual
 shots whose effective decision differs from the scene. Recheck after any relevant board or picture change.
 

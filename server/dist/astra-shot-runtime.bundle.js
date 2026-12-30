@@ -51914,7 +51914,6 @@ var receiptSchema2 = cameraAssessment.extend({
     shots: external_exports.record(external_exports.string()),
     // Evidence for each shot this reading approved, or rejected by name in openShotIds.
     scoped: external_exports.record(external_exports.object({ revision: external_exports.string(), pictures: pictureEvidence })).optional(),
-    base: external_exports.string().optional(),
     openShotIds: external_exports.array(external_exports.string()).optional()
   }).passthrough().optional(),
   version: external_exports.literal(1),

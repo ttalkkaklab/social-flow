@@ -108631,7 +108631,8 @@ function reviewPacket(episode, board, sceneNo, confineRoot, shotId, context3, cr
       ...shotId ? [crossSceneContext, Object.entries(currentDirections).filter(([id8]) => id8 !== shotId)] : []
     ])
   };
-  const joined = !edit2?.outgoing || edit2.outgoing.shotId === shotId || edit2.partJoins.some((join44) => join44.outgoing?.shotId === shotId || join44.incoming?.shotId === shotId);
+  const ends = edit2 ? [edit2.outgoing, ...edit2.partJoins.flatMap((join44) => [join44.outgoing, join44.incoming])].map((end) => end?.shotId) : [];
+  const joined = !edit2 || ends.includes(shotId) || ends.some((id8) => !id8 || !members.some((card) => card.id === id8));
   const scoped = shotId === void 0 ? void 0 : (() => {
     const { keys: keys5 } = moments;
     const at3 = members.indexOf(cards[0]), own = keys5(cards[0]);
@@ -108956,10 +108957,10 @@ function recordSceneCameraReview(episode, board, sceneNo, expectedRevision, inpu
   const receipt = (scoped, approvedBaseline2) => receiptSchema4.parse({
     version: 1,
     sceneNo,
-    revision: packet.revision,
+    revision: packet.base,
     directionRevision: packet.directionRevision,
     pictures: packet.pictures,
-    diagnostics: { ...packet.diagnostics, ...ownShots ? { base: packet.base, scoped } : {}, ...openShotIds ? { openShotIds } : {} },
+    diagnostics: { ...packet.diagnostics, ...ownShots ? { scoped } : {}, ...openShotIds ? { openShotIds } : {} },
     shotDirections,
     ...rejectedShots ? { rejectedShots } : {},
     ...approvedBaseline2 ? { approvedBaseline: approvedBaseline2 } : {},
@@ -108990,7 +108991,7 @@ function recordSceneCameraReview(episode, board, sceneNo, expectedRevision, inpu
   } finally {
     rmSync20(temporary, { force: true });
   }
-  return record4;
+  return { ...record4, revision: packet.revision };
 }
 function selectedReview(episode, board, sceneNo, root, id8) {
   const full = receiptAt(episode, sceneNo, root);
@@ -109214,7 +109215,6 @@ var init_scene_camera_review = __esm({
         shots: external_exports.record(external_exports.string()),
         // Evidence for each shot this reading approved, or rejected by name in openShotIds.
         scoped: external_exports.record(external_exports.object({ revision: external_exports.string(), pictures: pictureEvidence })).optional(),
-        base: external_exports.string().optional(),
         openShotIds: external_exports.array(external_exports.string()).optional()
       }).passthrough().optional(),
       version: external_exports.literal(1),
@@ -109234,7 +109234,7 @@ var init_scene_camera_review = __esm({
     DIAGNOSTICS = 1;
     samePictures = (now, then) => !Object.keys(now).some((slot2) => slot2.includes("-composition-") && !then[slot2]) && Object.entries(then).every(([slot2, seen]) => now[slot2]?.path === seen.path && now[slot2]?.sha256 === seen.sha256);
     sameEvidence = (now, then) => !!now && !!then && now.revision === then.revision && samePictures(now.pictures, then.pictures);
-    unrevised = ({ lastReview, base: base5, shotId, scoped }) => !!lastReview && ((lastReview.diagnostics?.base ?? lastReview.revision) === base5 || !!shotId && sameEvidence(scoped, lastReview.diagnostics?.scoped?.[shotId]));
+    unrevised = ({ lastReview, base: base5, shotId, scoped }) => !!lastReview && (lastReview.revision === base5 || !!shotId && sameEvidence(scoped, lastReview.diagnostics?.scoped?.[shotId]));
     observation = external_exports.object({
       shotId: text3,
       observedReads: observedReadsSchema.nullable().describe("Use null to clear the marks for this shot.")
@@ -142101,7 +142101,7 @@ var episodeAuthoringTools = [
   authoringTool("shot_composition_preview", "Preview continuous shots", "Preview one scene per board head. Recompute after a write. Before splitting shots, time the actual spoken lines (via pictureBeats[].sourceSpeech, narration or plan-shot-runs.js) and check routeTiming against the verified video route ceiling \u2014 never guess shot counts from average clip lengths. Save viewer feel and evidence info first with storyboard_shot, then preview the ordered draft with those saved IDs. Test co-staging speakers, listener reactions, props and bystanders in one continuous shot up to min(14s, route maxSeconds) before cutting; preserve justified cuts with a specific visual/legibility keepCutReason. Choose size, why, angle and cameraWork from feel and info. Omit depth unless the beat depends on focus, and inspect directingGuides and cross-scene/cycle findings before saving. Send a ready proposalId and the same draft to storyboard_shot.", compositionPreviewSchema, previewShotComposition),
   authoringTool("story_read", "Read episode story", "Check cutReview for the ordered fiction events and possible repetitions. Read the five storyStages, episode synopsis, detailed story and their revision hashes. Inspect knowledge for the evidence behind each character\u2019s decisions. Read promiseCoverage for the question, performed evidence and open series questions. Show synopsisPresentation for a reviewed synopsis. Use synopsisFindings to repair a draft. Before writing lines read cast: each character\u2019s sheet speech notes (sheet.missing lists what the sheet leaves open) and precedent, the first and last line they spoke to each listener in the previous episode with its delivery note. previous.state is same, changed or unpinned against the revision the synopsis pinned; changed and unpinned lines are reference, not confirmed canon. Pass previous when no saved synopsis names the earlier episode.", storyRead, readStory),
   authoringTool("story_write", "Write episode story", "Before writing prose, save storyStages alone with expectedStoryStagesSha256 (null for a new plan). Use the returned storyStagesSha256, synopsisSha256, detailSha256 and boardSha256 for the next applicable guards. To revise synopsis or detail send {expectedSha256,edits:[{find,replace}]} with unique literal matches in original document order. Retry only corrected edits. For fiction mark character access and uncertainty on performed events. Inspect story_read.knowledge. For fast fiction include scenario-json.pacing. Resolve story_read.pacing findings with the writer before handoff. Use detail.lineEdit with 1-based beat and event positions, the current hashes and the replacement text.", storyWrite, writeStory),
-  authoringTool("scene_camera_review", "Review scene camera direction", "Use status once for all scenes or sceneNos. Check an individual override with sceneNo and shotId. Inspect shotOverrides and reuse ready receipts in their own scope. blockedBy lists board defects no reader can approve. Fix them before asking for a review. An empty list approves nothing. On a shot-video board one scene reading also approves each shot that has its own assessment row. After a later edit recheckShotIds lists the shots left to read. Prepare those as shot scopes. An empty list leaves nothing to read. Without that list read the whole scope: changedShotIds and sharedChanged say where to look first, and changeScope unknown means they cannot tell. When only some shots fail, record needs_changes with openShotIds so the others stay approved. Prepare and independently review each remaining scope, then record against its revision. Send several scopes as items, each with its own reader findings, and retry only the failed rows. Inspect crossSceneContext and unresolvedConflicts across scene boundaries and cycles. Give separate observations and alternatives for different viewer intentions. V2 photographic shots need viewer intent, size, angle and camera work. Validate depth when specified or required by a focus effect. Fix missing evidence and requiresRead conflicts before ready. For a deliberate exception give a separate visual justification per shot, code and momentId in conflictResolutions. Cover all parts before authoring prompts. Use observe to save measured playback intervals without rewriting the board.", cameraReview, reviewCamera),
+  authoringTool("scene_camera_review", "Review scene camera direction", "Use status once for all scenes or sceneNos. Check an individual override with sceneNo and shotId. Inspect shotOverrides and reuse ready receipts in their own scope. blockedBy lists board defects no reader can approve. Fix them before asking for a review. An empty list approves nothing. On a shot-video board one scene reading also approves each shot that has its own assessment row. After a later edit recheckShotIds lists the shots left to read. Prepare those as shot scopes. An empty list leaves no shot to read. A camera pair, a shared take and storyboard_apply prompt edits still need the scene receipt. Without that list read the whole scope: changedShotIds and sharedChanged say where to look first, and changeScope unknown means they cannot tell. When only some shots fail, record needs_changes with openShotIds so the others stay approved. Prepare and independently review each remaining scope, then record against its revision. Send several scopes as items, each with its own reader findings, and retry only the failed rows. Inspect crossSceneContext and unresolvedConflicts across scene boundaries and cycles. Give separate observations and alternatives for different viewer intentions. V2 photographic shots need viewer intent, size, angle and camera work. Validate depth when specified or required by a focus effect. Fix missing evidence and requiresRead conflicts before ready. For a deliberate exception give a separate visual justification per shot, code and momentId in conflictResolutions. Cover all parts before authoring prompts. Use observe to save measured playback intervals without rewriting the board.", cameraReview, reviewCamera),
   authoringTool("prompt_read", "Read episode prompts", "Read image drafts, video prompts and revisions. sceneNos narrows every list to those scenes. For videoPromptScope=shot (STORY.shotVideoVersion 1 or 2), videoPrompts lists one row per generated shot with its shot ID in part. Each call lists spoken turns in performance order. Resolve shot_acting_required on the board before writing. Where the prompt names speakers with {id.voice} lines, write the cue of a turn unchanged above its speaker line. A localCue is in the story language: Flow adds it itself and such a line cannot carry it. Return a cueIssue to the director. Only scene_or_part boards share a prompt across a scene or part. Match sceneNo and part to videoCameraPlans for holds, cues, paths and landings. sceneCameraRanges gives inclusive storyboard shot numbers. cameraPromptIssue identifies missing or conflicting directions.", promptRead, readPrompts),
   authoringTool("prompt_write", "Write episode prompts", "Save image and video drafts against the reviewed board and refresh its existing review page. Copy sceneNo and part from prompt_read.videoPrompts. Each spoken turn needs an English acting.direction on the board (shot_acting_required). For videoPromptScope=shot every video prompt requires a shot ID in part (scene_shot_required). Save its opening image under shot_reference and later images by guideFrame. The Prompt tab shows generation text and history. A reviewWarning means the save succeeded and the display needs a refresh.", promptWrite, writePrompts),
   authoringTool(

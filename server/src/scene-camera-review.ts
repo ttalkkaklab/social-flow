@@ -69,7 +69,6 @@ const receiptSchema = cameraAssessment.extend({
   diagnostics:z.object({version:z.number().int(),shared:z.string(),shots:z.record(z.string()),
     // Evidence for each shot this reading approved, or rejected by name in openShotIds.
     scoped:z.record(z.object({revision:z.string(),pictures:pictureEvidence})).optional(),
-    base:z.string().optional(),
     openShotIds:z.array(z.string()).optional()}).passthrough().optional(),
   version:z.literal(1), sceneNo:z.number().int().positive(), revision:z.string().regex(/^[a-f0-9]{64}$/), reviewedAt:z.string(),
   correctedRevision:z.string().regex(/^[a-f0-9]{64}$/).optional(),
@@ -513,9 +512,9 @@ type ShotEvidence = {revision:string;pictures:Pictures};
 const sameEvidence = (now?:ShotEvidence, then?:ShotEvidence) =>
   !!now && !!then && now.revision===then.revision && samePictures(now.pictures,then.pictures);
 
-/** The rejected scope still holds exactly what its reader saw. Receipts from before `base` kept that hash in `revision`. */
+/** The rejected scope still holds exactly what its reader saw. A receipt keeps `base` as its revision, which every installed build compares. */
 const unrevised = ({lastReview,base,shotId,scoped}:ReturnType<typeof reviewPacket>) => !!lastReview &&
-  ((lastReview.diagnostics?.base ?? lastReview.revision) === base || !!shotId && sameEvidence(scoped,lastReview.diagnostics?.scoped?.[shotId]));
+  (lastReview.revision === base || !!shotId && sameEvidence(scoped,lastReview.diagnostics?.scoped?.[shotId]));
 
 /** A scene reader judged this shot in a row of its own. Read alone, that row is a shot approval while the shot's own evidence holds. */
 function sceneCredit(record:z.infer<typeof receiptSchema>|null, shotId?:string) {
@@ -837,8 +836,11 @@ function reviewPacket(episode:string, board:Board, sceneNo:number, confineRoot?:
       ...(shotId ? [crossSceneContext,Object.entries(currentDirections).filter(([id]) => id!==shotId)] : [])])};
   // What this one shot is approved on: its own evidence and conflicts, the setups beside it, and a join only where it is an end of that join.
   // An edit elsewhere in the scene keeps the approval.
-  const joined = !edit?.outgoing || edit.outgoing.shotId===shotId ||
-    edit.partJoins.some((join:{outgoing?:{shotId?:string};incoming?:{shotId?:string}}) => join.outgoing?.shotId===shotId || join.incoming?.shotId===shotId);
+  // When a join does not name its shot in this scene, every shot answers for it.
+  type End = {shotId?:string}|undefined;
+  const ends:(string|undefined)[] = edit ? [edit.outgoing,...edit.partJoins.flatMap((join:{outgoing:End;incoming:End}) => [join.outgoing,join.incoming])]
+    .map((end:End) => end?.shotId) : [];
+  const joined = !edit || ends.includes(shotId) || ends.some(id => !id || !members.some(card => card.id===id));
   const scoped = shotId===undefined ? undefined : (() => {
     const {keys} = moments;
     const at = members.indexOf(cards[0]), own:string[] = keys(cards[0]);
@@ -1125,8 +1127,8 @@ export function recordSceneCameraReview(episode:string, board:Board, sceneNo:num
     ? shotDirections
     : previous.record?.approvedBaseline ?? (previous.record?.verdict === 'ready' ? previous.record.shotDirections : undefined);
   const receipt = (scoped:Record<string,typeof packet.scoped>,approvedBaseline?:typeof shotDirections) => receiptSchema.parse({
-    version:1,sceneNo,revision:packet.revision,directionRevision:packet.directionRevision,pictures:packet.pictures,
-    diagnostics:{...packet.diagnostics,...(ownShots ? {base:packet.base,scoped} : {}),...(openShotIds ? {openShotIds} : {})}, shotDirections, ...(rejectedShots ? {rejectedShots} : {}), ...(approvedBaseline ? {approvedBaseline} : {}),
+    version:1,sceneNo,revision:packet.base,directionRevision:packet.directionRevision,pictures:packet.pictures,
+    diagnostics:{...packet.diagnostics,...(ownShots ? {scoped} : {}),...(openShotIds ? {openShotIds} : {})}, shotDirections, ...(rejectedShots ? {rejectedShots} : {}), ...(approvedBaseline ? {approvedBaseline} : {}),
     reviewedAt:new Date(Math.max(Date.now(),(Date.parse(peers.latest)||0)+1)).toISOString(),...review,
     ...(rejected && review.verdict === 'ready' ? {correctedRevision:rejected.revision} : {}),
   });
@@ -1149,7 +1151,8 @@ export function recordSceneCameraReview(episode:string, board:Board, sceneNo:num
       [join(directory,'story-cycles.json')]:packet.cycleHash,[previous.file]:previous.hash,[notes.file]:notes.hash,
       [file]:expectedFileHash ?? createHash('sha256').update(readFileSync(file)).digest('hex')});
   } finally { rmSync(temporary,{force:true}); }
-  return record;
+  // The caller gets back the revision it reviewed.
+  return {...record,revision:packet.revision};
 }
 
 export interface SceneCameraReadiness extends StaleHint {
@@ -1211,7 +1214,7 @@ export function cameraStatusSummary(check:ReturnType<typeof cameraReadinessSnaps
   return {...summary,...(shotId ? {shotId}:{}),...(recheckShotIds ? {recheckShotIds}:{}),...(shotOverrides.length ? {shotOverrides}:{})};
 }
 
-/** The shots still to be read when others in the scene hold their own approval. Empty: nothing is left to read. Undefined: read the scene. */
+/** The shots still to be read when others in the scene hold their own approval. Empty: no shot is left to read. Undefined: read the scene. */
 export function recheckShots(check:ReturnType<typeof cameraReadinessSnapshot>,sceneNo:number,shotIds:(string|undefined)[],status:string) {
   if (status==='ready' || shotIds.some(id=>!id || !/^s[0-9]{4,}$/.test(id))) return undefined;
   const open=(shotIds as string[]).filter(id=>check(sceneNo,id).status!=='ready');
