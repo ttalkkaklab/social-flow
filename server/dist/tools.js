@@ -1367,6 +1367,116 @@ Use approve_outfit_frame to take a clothing reference from the clip selected for
         },
     },
     {
+        name: 'commerce_parity', title: 'Check a commercial product against its listing photos',
+        annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+        description: 'Compare a commercial product in shot stills, takes and the finished master with the real listing photos. Use check to see what a confirmed storyboard/commerce.json still needs. Use prepare to crop the product and place it beside the listing photos, open every returned picture, then use review to record each invariant as match, mismatch or not_visible. A failed or missing review of a declared product read stops new video requests. A passing master review records verifiedMasterSha256. Episodes without a confirmed record are unaffected.',
+        inputSchema: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['action', 'episodeDir'],
+            properties: {
+                action: {
+                    type: 'string',
+                    enum: ['check', 'prepare', 'review'],
+                    description: 'check inspects current parity status; prepare extracts full-frame, crop and side-by-side comparison pictures; review records a SHA-256-bound invariant receipt.',
+                },
+                episodeDir: {
+                    type: 'string',
+                    minLength: 1,
+                    description: 'Absolute <channel>/episodes/<episode> directory containing storyboard/scenes.js and storyboard/commerce.json.',
+                },
+                propId: {
+                    type: 'string',
+                    pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$',
+                    description: 'Registered prop ID whose parity contract lives in assets/props/<propId>/product.json (prepare).',
+                },
+                target: {
+                    type: 'string',
+                    enum: ['still', 'take', 'master'],
+                    description: 'Media stage under inspection: still (board picture), take (shot/scene clip) or master (assembled episode video) (prepare).',
+                },
+                mediaPath: {
+                    type: 'string',
+                    minLength: 1,
+                    description: 'Path to the still, take or master video inside the channel or episode directory (prepare).',
+                },
+                views: {
+                    type: 'array',
+                    minItems: 1,
+                    maxItems: 24,
+                    description: 'Regions to extract (1 view without atSeconds for still; timed views for take; 3 distinct timestamps per declared read for master) (prepare).',
+                    items: {
+                        type: 'object',
+                        additionalProperties: false,
+                        required: ['box'],
+                        properties: {
+                            box: {
+                                type: 'array',
+                                minItems: 4,
+                                maxItems: 4,
+                                items: { type: 'number', minimum: 0, maximum: 1 },
+                                description: 'Normalized [x, y, width, height] rectangle inside [0, 1] enclosing the product.',
+                            },
+                            atSeconds: {
+                                type: 'number',
+                                minimum: 0,
+                                description: 'Timestamp in seconds for take or master extraction; omit for still.',
+                            },
+                            read: {
+                                type: 'object',
+                                additionalProperties: false,
+                                required: ['shotId', 'momentId'],
+                                description: 'Declared product read {shotId, momentId} covered by this master view.',
+                                properties: {
+                                    shotId: { type: 'string', minLength: 1, maxLength: 80, description: 'Shot ID from products[].reads.' },
+                                    momentId: { type: 'string', minLength: 1, maxLength: 120, description: 'Moment ID from products[].reads.' },
+                                },
+                            },
+                        },
+                    },
+                },
+                evidenceId: {
+                    type: 'string',
+                    pattern: '^[a-f0-9]{64}$',
+                    description: '64-character SHA-256 evidence packet ID returned by prepare (review).',
+                },
+                reviewer: {
+                    type: 'string',
+                    minLength: 1,
+                    maxLength: 200,
+                    description: 'Identifier of the reviewer recording the visual inspection (review).',
+                },
+                notShown: {
+                    type: 'boolean',
+                    enum: [true],
+                    description: 'Set true on a still review only when this secondary guide frame does not depict the product at all (review).',
+                },
+                observations: {
+                    type: 'array',
+                    maxItems: 24,
+                    description: 'One observation per invariant in parity.invariants; omit when notShown is true (review).',
+                    items: {
+                        type: 'object',
+                        additionalProperties: false,
+                        required: ['id', 'state', 'seen'],
+                        properties: {
+                            id: { type: 'string', pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$', description: 'Invariant ID from parity.invariants.' },
+                            state: { type: 'string', enum: ['match', 'mismatch', 'not_visible'], description: 'Visual match verdict (overridden deterministically when exactText is configured on the invariant).' },
+                            seen: { type: 'string', minLength: 3, maxLength: 500, description: 'Concrete visual description of what appears in crop-NN.png and frame-NN.png.' },
+                            read: { type: 'string', maxLength: 200, description: 'Verbatim lettering transcribed from crop-NN.png before opening compare-NN.png, for invariants with exactText.' },
+                        },
+                    },
+                },
+                supersede: {
+                    type: 'string',
+                    minLength: 10,
+                    maxLength: 500,
+                    description: 'Required explanation when replacing a prior fail receipt on the exact same media bytes and contract (review).',
+                },
+            },
+        },
+    },
+    {
         name: 'character_voice_audition', title: 'Cast a character sheet voice or compare three voices',
         annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
         description: 'Create a character\'s voice sample, a voice audition, or plan acoustic targets.\n\nUse for a character\'s sample voice, casting or character voice matching. Bound channels require flow_session voice for every sample. Elsewhere use tts_elevenlabs_voices and ElevenLabs eleven_v4 for the first sample. Cast one voice from the plan\'s target and create with that single candidate: it generates the sample and sets it at once (identity tts, voiceSelection, the sheet\'s voice.wav and sample.txt). Pass three candidates only when the user asks to compare voices; then they choose and select pins it. plan reads confirmed age, timbre, body (species, height, weight, build), speech, personality and the impression (role, personality traits) without synthesis; compare real provider metadata and expose unknowns. A voice-design voice (gateway voiceId default) hears only its direction: write an English voiceDirection from target.designDirection, naming timbre explicitly. create pins a single paid sample immediately, or preserves the current identity while generating three previews for comparison. select requires the actual user choice and verifies hashes before saving its voice settings. bind_registered locally maps an operator-returned gateway ID to the chosen sample hash, retaining original audition settings; requires current expectedIdentitySha256, registeredVoiceId and actual confirmation in userSelection. It does not upload, remotely register or generate; refresh requested episode pins explicitly afterward. Returns target, candidate comparisons, auditionPath, previewPath and selection state. Do NOT use for ordinary dialogue — use speech_manage plan_audio and its raw TTS tool. Never auto-select or score without a requested audio review; inspect partial failures before retrying, then continue a failed audition with create plus its auditionPath so only the missing candidates are generated.',

@@ -36,6 +36,7 @@ Keep commerce decisions outside `storyStages` and `episode_packaging` (neither s
       "category": "bag",
       "variantDetails": "black pebble leatherette, gold turn-lock clasp",
       "propId": null,
+      "reads": [],
       "disclosuresRequired": ["affiliate", "ai_generated"],
       "sampleVerified": "not_required"
     }
@@ -113,6 +114,8 @@ Apply during shot planning without adding burned-in subtitles, arrows, price tag
 2. **Stage legible product evidence only where the story calls for it.**
    - When the viewer must visually recognize the product (typically the climax turn on T1/T3/T4-payoff/T5/T6/T7, or a natural detail beat on T2), mark that beat in `storyboard_shot.moments[]` with `requiresRead: true` and `readWindow: {start, end}` in **untrimmed shot seconds** (never an array, never episode-relative timestamps, and never inside `shot_icons`). Keep camera attributes in `shot_icons`, verify the window survives any trim, and split a dedicated insert cut only when the shared view hides essential product identity (`boundaryBefore.keepCutReason`).
    - On a subtle T4 `plant` or `echo` episode (`serial.linkThisEpisode: false`), preserve exact prop continuity without forcing an unnatural hero spotlight that spoils a later reveal.
+   - For each confirmed product, list its decisive views in `products[].reads` as `{shotId, momentId}`. Each named moment needs `requiresRead: true`, and its shot needs the product in `visual.props`. List that product first in `visual.props` so it stays near the front of the attached pictures. A confirmed, linked product without a valid read stops new video requests for its shots.
+   - Write the product's visual contract once in `assets/props/<propId>/product.json` under `parity`: the exact variant, original listing photos with their SHA-256, and short checkable invariants. Mark the features that identify the listing `required`. Include the item count, closures and trim. Add `exactText` for a printed name. List sides the listing never shows in `unverifiedViews` and keep the camera off them. Use another `propId` for another variant.
 3. **Assign fidelity verification to the stage with evidence (never certify unseen media):**
    - **Story:** confirm product identity, variant, supported claims and serial phase.
    - **Direction:** bind stable prop/costume IDs (`visual.props`, `visual.worn`, `wearerId`) and intended visible evidence; leave visual parity pending until assets exist.

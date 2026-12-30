@@ -18,6 +18,7 @@ import { prepareFlow, sizeFlowFixture } from './flow-prepare.js';
 import { productionMetrics } from './production-metrics.js';
 import { cameraReadinessSnapshot, evaluateSceneCameraReadiness } from './scene-camera-review.js';
 import { evaluateBoardProportionGate } from './character-proportion.js';
+import { commerceGate } from './commerce-parity.js';
 import { episodeCast, localSources, sheetInventory } from './flow-inputs.js';
 import { executeImage } from './image-routing.js';
 import { checkImageResolution } from './flow-image.js';
@@ -790,6 +791,8 @@ function manifest(input, binding, state, replay, skipEligibility = !!replay, pre
     // historical paid-job recovery stays exact while every new shot sync/draft/generate/batch enforces ready reviews.
     const cameraReviews = [];
     const proportionIssues = [];
+    const commerceIssues = [];
+    let commerceState;
     if (!skipEligibility) {
         evidenceGuard[path.join(files.directory, 'scenes.js')] = loaded.sha256;
         if (voiceLinks.length) {
@@ -847,6 +850,13 @@ function manifest(input, binding, state, replay, skipEligibility = !!replay, pre
                 failures.add(issue.code + ': ' + (issue.shotId ?? issue.role));
             }
         }
+        commerceState = commerceGate(files.base, win, report.units.flatMap(unit => unit.shotIds), items.map(i => i.sha256));
+        if (commerceState.status === 'blocked') {
+            for (const issue of commerceState.issues) {
+                commerceIssues.push(issue);
+                failures.add(issue.code + (issue.shotId ? ': ' + issue.shotId : ''));
+            }
+        }
         const scopes = new Map();
         const include = (no, id) => {
             if (!scopes.has(no))
@@ -883,6 +893,7 @@ function manifest(input, binding, state, replay, skipEligibility = !!replay, pre
         ...(single?.actionDraftIssue ? { actionDraftIssue: single.actionDraftIssue } : {}),
         ...(cameraReviews.length ? { cameraReviews } : {}),
         ...(proportionIssues.length ? { proportionIssues } : {}),
+        ...(commerceIssues.length ? { commerceIssues } : {}),
         ...(Object.keys(evidenceGuard).length ? { evidenceGuard } : {}),
         shotIds: first.shotIds, sceneNo: first.sceneNo, part: first.part, blockers: [...failures], turns: spoken,
         directions, destination: { project: binding.project, name: binding.name }, consent: voiceLinks.length ?
@@ -890,7 +901,24 @@ function manifest(input, binding, state, replay, skipEligibility = !!replay, pre
             'Send the approved images, voice descriptions and exact script. Samples stay local. Native speech may differ from the pinned voice.' : 'Only selected images and the displayed prompt. Voice samples stay local.' };
     const advice = input.action === 'diff' && !replay && !skipEligibility ?
         actionDirection('google_flow_' + mode, settings.model, win.STRUCTURE?.scenes.find(s => s.no === first.sceneNo), (win.SCENES ?? []).filter(c => c.id && first.shotIds.includes(c.id))) : undefined;
-    return { ...plan, ...(advice && { promptGuidance: { actionDirection: advice } }), localMotion: clip && !motion ? clip.sha256 : undefined };
+    const commerceAdvice = [];
+    if (input.action === 'diff' && !replay && !skipEligibility && commerceState?.reads.length) {
+        if (mode === 'ingredients') {
+            for (const r of commerceState.reads) {
+                commerceAdvice.push({ code: 'commerce_read_recomposed', propId: r.propId, shotId: r.shotId, what: 'Flow recomposes the opening. Review the take before joining it.' });
+            }
+        }
+        const embeddedProps = new Set(embedded.flatMap(a => a.uses.filter(u => u.role === 'prop').map(u => u.owner)));
+        for (const propId of new Set(commerceState.reads.map(r => r.propId))) {
+            if (embeddedProps.has(propId)) {
+                commerceAdvice.push({ code: 'commerce_sheet_not_sent', propId, what: 'storyImages sends no product picture. Every submitted still has to show the product correctly.' });
+            }
+        }
+    }
+    const promptGuidance = advice || commerceAdvice.length
+        ? { ...(advice ? { actionDirection: advice } : {}), ...(commerceAdvice.length ? { commerce: commerceAdvice } : {}) }
+        : undefined;
+    return { ...plan, ...(promptGuidance && { promptGuidance }), localMotion: clip && !motion ? clip.sha256 : undefined };
 }
 // Flow history identifies a result by its prompt and ordered references, not by episode or editor.
 const resultKey = (plan) => routingHash({ prompt: plan.prompt, items: plan.items.map(i => i.id), characters: plan.characters.map(c => c.id), ...(plan.voiceLinks.length ? { voices: plan.voiceLinks } : {}) });
@@ -960,7 +988,7 @@ function checkEvidenceGuard(guard) {
     }
 }
 function planBlockers(plan, recover) {
-    return recover ? plan.blockers.filter(b => b !== 'character_ingredients_required' && !b.startsWith('registration_required:') && !b.startsWith('character_required:') && !b.startsWith('proportion_')) : plan.blockers;
+    return recover ? plan.blockers.filter(b => b !== 'character_ingredients_required' && !b.startsWith('registration_required:') && !b.startsWith('character_required:') && !b.startsWith('proportion_') && !b.startsWith('commerce_')) : plan.blockers;
 }
 function verifyPlan(plan, source, recover = false) {
     check(plan.manifest === source.manifest, 'manifest_changed');
@@ -1842,7 +1870,7 @@ export async function flowSession(raw, drive = runEgo) {
                 check(plan.manifest === input.manifest, 'manifest_changed');
                 if (!input.sheets) {
                     const missing = plan.blockers.filter(b => b === actingRequired || b === 'camera_review_required' || b === 'no_video' ||
-                        b.startsWith('cycle_review:') || b.startsWith('asset_coverage_required:') || b.startsWith('character_') || b.startsWith('staged_') || b.startsWith('proportion_'));
+                        b.startsWith('cycle_review:') || b.startsWith('asset_coverage_required:') || b.startsWith('character_') || b.startsWith('staged_') || b.startsWith('proportion_') || b.startsWith('commerce_'));
                     check(!missing.length, 'blocked: ' + missing.join(', '));
                     checkEvidenceGuard(plan.evidenceGuard);
                 }

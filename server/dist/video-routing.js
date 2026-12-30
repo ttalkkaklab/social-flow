@@ -3,6 +3,7 @@ import { protectedCameraDraft } from './video-prompt.js';
 import { managedDispatch } from './episode-dispatch.js';
 import { requireDirection } from './viewer-intent.js';
 import { assertBoardProportionGate } from './character-proportion.js';
+import { assertCommerceGate } from './commerce-parity.js';
 import { backgroundAdvice } from './background-action.js';
 import { checkContinuousPrompt, checkOrderedStates, checkShotRun, completeShotDirection, guideHeading, guideLayouts, orderedStates, shotAssignment, shotComposition, staleShotPrompt } from './shot-composition.js';
 import { actionPhase, guideImageBasis, openingImageStale, matchesStagedPicture, needsScenePreviz, pictureSlots, requiresStagedPicture, stagedPreview } from './shot-image-basis.js';
@@ -1269,6 +1270,15 @@ function checkGenerationMedia(plan, context) {
     const ids = (plan.shotIds?.length ? plan.shotIds : plan.shotId ? [plan.shotId] : undefined);
     assertBoardProportionGate(plan.episode, board, ids, resolvedProportionInputs(plan, board));
 }
+function checkCommerceParity(plan, context) {
+    const board = (context.storedBoard ?? context.board);
+    const ids = plan.shotIds?.length ? plan.shotIds : plan.shotId ? [plan.shotId] : [];
+    const submitted = new Set([
+        ...Object.values(plan.inputs ?? {}),
+        ...(plan.requiredPictures ?? []).map(p => p.sha256).filter((s) => typeof s === 'string' && !!s),
+    ]);
+    assertCommerceGate(plan.episode, board, ids, submitted);
+}
 /** Only the complete request derived from this storyboard revision can enter production. */
 function storyboardPlan(input, resolved, historical = false) {
     const { context } = resolved;
@@ -1287,6 +1297,8 @@ function storyboardPlan(input, resolved, historical = false) {
     if (prompt !== undefined && prompt !== plan.promptTemplate && prompt !== plan.args.prompt && prompt !== plan.authoredPrompt)
         throw new Error('scene_prompt_mismatch: save the complete revised prompt on story_scene.videoDirection.prompt. Keep the direction for every shot in that scene prompt.');
     assertSceneMembers(resolved.context, plan);
+    if (!historical)
+        checkCommerceParity(plan, resolved.context);
     return plan;
 }
 function productionParents(episode) {
@@ -3421,6 +3433,7 @@ export function approveVideo(raw) {
         const context = approvedContext(plan);
         requireCycleHandoff(episode, context.storedBoard, undefined, context.shotIds);
         checkGenerationMedia(plan, context);
+        checkCommerceParity(plan, context);
         if (!plan.speechRoute || hash(plan.speechRoute) !== hash(context.speechRoute) || plan.tool !== sceneVideoTool(context.selection, context.speechRoute.operation))
             throw new Error('video_plan_stale: the stored operation conflicts with the scene speakers');
         const changedSceneInput = plan.sceneNo !== undefined && Object.entries(plan.inputs).some(([file, digest]) => !fs.existsSync(file) || createHash('sha256').update(fs.readFileSync(file)).digest('hex') !== digest);
@@ -3838,8 +3851,10 @@ export async function executeVideo(raw, dispatch) {
         }
         const approval = requirePlanApproval(plan);
         const existing = state.jobs[plan.requestId];
-        if (!existing)
+        if (!existing) {
             checkGenerationMedia(plan, context);
+            checkCommerceParity(plan, context);
+        }
         if (!existing || (lifecycle?.quoted && existing.status === 'reserved' && !existing.providerId))
             requireCycleHandoff(episode, undefined, undefined, plan.shotIds);
         if (existing) {

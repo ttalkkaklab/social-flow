@@ -146,6 +146,7 @@ describe('refused arguments', () => {
       ['production_workflow', { action: 'complete', path: 'x' }, 'thrown', /episode/],
       ['flow_session', { action: 'image_batch', continueIndependent: true }, 'thrown', /continueIndependent belongs to action "batch"/],
       ['character_proportion', { action: 'check_gate', shotId: 's0001' }, true, /channelDir: Required/],
+      ['commerce_parity', { action: 'check' }, true, /episodeDir: Required/],
       ['location_manage', { action: 'inspect', reviewLight: {} }, true, /unknown argument\(s\): reviewLight/],
       ['story_music', { path: 'x', cues: [{ id: 'm1', identity: { sourceScenes: [2] } }] }, 'thrown', /worldSource/],
     ]) {
