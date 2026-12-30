@@ -1886,3 +1886,73 @@ test('an impossible required frame parks only its own entry in an independent ba
   assert.match(result.failed[0].reason,/moment_coverage_conflict/);
   assert.deepEqual(result.pending.map(job=>job.requestId),['flow-s0002']);
 });
+
+test('confirmed commerce parity gates new Flow sync, draft and generate without changing manifests or blocking submitted job recovery',async t=>{
+  const {episode,dir,call,board,shot,write,resultId}=await fixture(t);
+  const {manageCommerceParity}=await import('../dist/commerce-parity.js');
+  const channel=join(episode,'../..');
+  const propDir=join(channel,'assets','props','gift-bag');
+  fs.mkdirSync(propDir,{recursive:true});
+  execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color=red:s=16x16','-frames:v','1',join(dir,'bag.png')]);
+  const bagBytes=fs.readFileSync(join(dir,'bag.png'));
+  const bagSha=createHash('sha256').update(bagBytes).digest('hex');
+  fs.writeFileSync(join(propDir,'listing.png'),bagBytes);
+  fs.writeFileSync(join(propDir,'product.json'),JSON.stringify({
+    id:'gift-bag',
+    parity:{
+      variant:'Black pebble leatherette with gold turn-lock',
+      photos:[{file:'listing.png',sha256:bagSha,view:'front'}],
+      invariants:[{id:'clasp',expect:'Gold turn-lock clasp at centre flap',required:true}],
+    },
+  }));
+  Object.assign(shot.moments[0],{requiresRead:true,readWindow:{start:0.2,end:1.5}});
+  shot.visual.props=['gift-bag'];
+  board.SB_DOC={props:[{id:'gift-bag',imageUrl:'bag.png',research:research(dir,'Black mini bag with gold turn-lock.')}]};
+  write();
+
+  const settings={...scope,openingContains:[bagSha]};
+  const sheets=await call('sheets');
+  await call('sync',{spaceId,manifest:sheets.manifest,sheets:true,images:[bagSha],rights:true});
+
+  const beforeDiff=await call('diff',settings);
+  assert.deepEqual(beforeDiff.blockers,[]);
+  await call('sync',{spaceId,...settings,rights:true,manifest:beforeDiff.manifest,images:beforeDiff.items.map(i=>i.sha256)});
+
+  // 1. Draft before commerce.json is confirmed; confirming commerce.json blocks generate before credits are spent
+  const preDraft=await call('draft',{...settings,spaceId,requestId:'flow-predraft',rights:true,manifest:beforeDiff.manifest});
+  const commerceFile=join(dir,'commerce.json');
+  const confirmedPayload=JSON.stringify({
+    version:1,status:'confirmed',
+    products:[{propId:'gift-bag',reads:[{shotId:'s0001',momentId:'m0'}]}],
+  });
+  fs.writeFileSync(commerceFile,confirmedPayload);
+
+  const gatedDiff=await call('diff',settings);
+  assert.equal(gatedDiff.manifest,beforeDiff.manifest);
+  assert.ok(gatedDiff.blockers.includes('commerce_parity_required: s0001'),gatedDiff.blockers.join(', '));
+  assert.ok(gatedDiff.promptGuidance?.commerce?.some(c=>c.code==='commerce_sheet_not_sent'));
+  await assert.rejects(call('generate',{spaceId,requestId:'flow-predraft',planId:preDraft.planId,confirmCharge:true,confirmDirect:true,maxCredits:12,maxTotalCredits:24}),/commerce_parity_required/);
+
+  // 2. If a job was already dispatched before confirmation, observe and download stay unblocked after confirmation
+  fs.unlinkSync(commerceFile);
+  await call('generate',{spaceId,requestId:'flow-predraft',planId:preDraft.planId,confirmCharge:true,confirmDirect:true,maxCredits:12,maxTotalCredits:24});
+  fs.writeFileSync(commerceFile,confirmedPayload);
+  const observed=await call('observe',{spaceId,requestId:'flow-predraft'});
+  assert.equal(observed.phase,'candidate');
+  const downloaded=await call('download',{spaceId,requestId:'flow-predraft',resultId});
+  assert.equal(downloaded.phase,'completed');
+
+  // 3. New sync and draft remain blocked until the submitted still passes commerce_parity review
+  await assert.rejects(call('sync',{spaceId,...settings,rights:true,manifest:gatedDiff.manifest,images:gatedDiff.items.map(i=>i.sha256)}),/commerce_parity_required/);
+  await assert.rejects(call('draft',{...settings,spaceId,requestId:'flow-after',rights:true,manifest:gatedDiff.manifest}),/commerce_parity_required/);
+
+  const prep=manageCommerceParity({action:'prepare',episodeDir:episode,propId:'gift-bag',target:'still',mediaPath:join(dir,'boat.png'),views:[{box:[0,0,1,1]}]});
+  manageCommerceParity({action:'review',episodeDir:episode,evidenceId:prep.evidenceId,reviewer:'qa',observations:[{id:'clasp',state:'match',seen:'Gold turn-lock clasp matches listing'}]});
+
+  const passedDiff=await call('diff',settings);
+  assert.equal(passedDiff.manifest,beforeDiff.manifest);
+  assert.deepEqual(passedDiff.blockers,[]);
+  const afterDraft=await call('draft',{...settings,spaceId,requestId:'flow-after',rights:true,manifest:passedDiff.manifest});
+  const sent=await call('generate',{spaceId,requestId:'flow-after',planId:afterDraft.planId,confirmCharge:true,confirmDirect:true,maxCredits:12,maxTotalCredits:24});
+  assert.equal(sent.phase,'processing');
+});

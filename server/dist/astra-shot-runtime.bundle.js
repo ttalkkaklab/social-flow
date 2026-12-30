@@ -52266,6 +52266,87 @@ var proportionBatchSchema = external_exports.discriminatedUnion("action", [
   resolveManualReviewSchema.pick(batchScope).extend({ items: external_exports.array(resolveManualReviewSchema.omit(batchScope)).min(1).max(100) })
 ]);
 
+// src/commerce-parity.ts
+var sha = external_exports.string().regex(/^[a-f0-9]{64}$/, "Expected a 64-character lowercase hex SHA-256 digest");
+var slug = external_exports.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Expected a lowercase kebab-case identifier");
+var shotIdSchema = external_exports.string().trim().min(1).max(80);
+var momentIdSchema = external_exports.string().trim().min(1).max(120);
+var unit = external_exports.number().finite().min(0).max(1);
+var parityPhotoSchema = external_exports.object({
+  file: external_exports.string().trim().min(1).max(300),
+  sha256: sha,
+  view: external_exports.string().trim().min(1).max(40)
+}).strict();
+var parityInvariantSchema = external_exports.object({
+  id: slug,
+  expect: external_exports.string().trim().min(3).max(300),
+  required: external_exports.literal(true).optional(),
+  exactText: external_exports.string().trim().min(1).max(200).optional()
+}).strict();
+var parityContractSchema = external_exports.object({
+  variant: external_exports.string().trim().min(1).max(300),
+  photos: external_exports.array(parityPhotoSchema).min(1).max(8),
+  invariants: external_exports.array(parityInvariantSchema).min(1).max(24),
+  unverifiedViews: external_exports.array(external_exports.string().trim().min(1).max(40)).max(8).default([])
+}).strict().superRefine((val, ctx) => {
+  const seen = /* @__PURE__ */ new Set();
+  for (const [index, inv] of val.invariants.entries()) {
+    if (seen.has(inv.id)) {
+      ctx.addIssue({
+        code: external_exports.ZodIssueCode.custom,
+        path: ["invariants", index, "id"],
+        message: `duplicate invariant id "${inv.id}"`
+      });
+    }
+    seen.add(inv.id);
+  }
+  if (!val.invariants.some((inv) => inv.required === true)) {
+    ctx.addIssue({
+      code: external_exports.ZodIssueCode.custom,
+      path: ["invariants"],
+      message: "mark at least one invariant required:true"
+    });
+  }
+});
+var commerceReadRefSchema = external_exports.object({
+  shotId: shotIdSchema,
+  momentId: momentIdSchema
+}).strict();
+var commerceParityViewSchema = external_exports.object({
+  box: external_exports.tuple([unit, unit, unit, unit]),
+  atSeconds: external_exports.number().finite().nonnegative().optional(),
+  read: commerceReadRefSchema.optional()
+}).strict();
+var commerceObservationSchema = external_exports.object({
+  id: slug,
+  state: external_exports.enum(["match", "mismatch", "not_visible"]),
+  seen: external_exports.string().trim().min(3).max(500),
+  read: external_exports.string().max(200).optional()
+}).strict();
+var commerceParitySchema = external_exports.discriminatedUnion("action", [
+  external_exports.object({
+    action: external_exports.literal("check"),
+    episodeDir: external_exports.string().trim().min(1)
+  }).strict(),
+  external_exports.object({
+    action: external_exports.literal("prepare"),
+    episodeDir: external_exports.string().trim().min(1),
+    propId: slug,
+    target: external_exports.enum(["still", "take", "master"]),
+    mediaPath: external_exports.string().trim().min(1),
+    views: external_exports.array(commerceParityViewSchema).min(1).max(24)
+  }).strict(),
+  external_exports.object({
+    action: external_exports.literal("review"),
+    episodeDir: external_exports.string().trim().min(1),
+    evidenceId: sha,
+    reviewer: external_exports.string().trim().min(1).max(200),
+    notShown: external_exports.literal(true).optional(),
+    observations: external_exports.array(commerceObservationSchema).max(24).default([]),
+    supersede: external_exports.string().trim().min(10).max(500).optional()
+  }).strict()
+]);
+
 // src/h3-scene.ts
 import { createRequire as createRequire21 } from "node:module";
 
@@ -61042,14 +61123,14 @@ var visualSchema = external_exports.object({
     faceTaskId: external_exports.string().regex(/^cgt-[A-Za-z0-9_-]{1,120}$/).optional().describe("Eligible same-account Seedance original selected for this actor\u2019s face")
   }).strict()).nonempty().optional()
 }).passthrough();
-var shotIdSchema = external_exports.string().regex(/^s\d{4,}$/);
+var shotIdSchema2 = external_exports.string().regex(/^s\d{4,}$/);
 var openingSoundSchema = external_exports.object({
   description: nonEmpty2.refine((value) => !nonEnglishOutsideQuotes(value), "Describe the audible cue in English for the video model"),
   atSeconds: external_exports.number().finite().nonnegative().describe("Seconds from this shot opening to the first audible cue")
 }).strict().nullable().describe("Native opening sound for a J-cut, such as a bicycle bell at 0.08 seconds. Null clears the cue.");
 var visibleTextSchema = external_exports.array(external_exports.string().trim().min(1).max(120)).min(1).max(20).describe("Words the viewer reads on objects in this shot, exactly as its action or moments quote them. Never a line someone says.");
 var shotSchema = external_exports.object({
-  id: shotIdSchema.optional(),
+  id: shotIdSchema2.optional(),
   openingSound: openingSoundSchema.optional(),
   pictureBeat: nonEmpty2.optional(),
   moments: momentsSchema.optional(),
@@ -61148,8 +61229,8 @@ var audienceId = external_exports.string().trim().min(1);
 var recordingFile = external_exports.object({ songId: nonEmpty2, file: nonEmpty2, sha256: external_exports.string().regex(/^[a-f0-9]{64}$/) }).strict();
 var musicRecordingSchema = external_exports.union([recordingFile, recordingFile.extend({ provider: external_exports.literal("lyria"), model: nonEmpty2 })]);
 var cueId = audienceId.regex(/^[a-z0-9][a-z0-9-]*$/);
-var audienceEndForSchema = external_exports.object({ shotId: shotIdSchema, id: audienceId, endShotId: shotIdSchema.nullable() }).strict();
-var audienceKey = { shotId: shotIdSchema, id: audienceId };
+var audienceEndForSchema = external_exports.object({ shotId: shotIdSchema2, id: audienceId, endShotId: shotIdSchema2.nullable() }).strict();
+var audienceKey = { shotId: shotIdSchema2, id: audienceId };
 var seconds = external_exports.number().finite().nonnegative();
 var audienceEffectsSchema = external_exports.array(external_exports.discriminatedUnion("op", [
   external_exports.object({
@@ -61171,7 +61252,7 @@ var audienceEffectsSchema = external_exports.array(external_exports.discriminate
     atSeconds: seconds,
     timingBasis: external_exports.string().regex(/^[a-f0-9]{64}$/),
     sourceStartSeconds: seconds.nullish().describe("Start within the full source audio, in seconds. Omit to keep the current in-point or use null to play from zero."),
-    end: external_exports.object({ shotId: shotIdSchema, atSeconds: external_exports.union([seconds, external_exports.literal("end")]) }).strict().nullish(),
+    end: external_exports.object({ shotId: shotIdSchema2, atSeconds: external_exports.union([seconds, external_exports.literal("end")]) }).strict().nullish(),
     fadeInSeconds: seconds.nullish().describe("Fade up over this many seconds of the playable excerpt. Omit to keep it or use null to clear it."),
     fadeOutSeconds: seconds.nullish()
   }).strict(),
@@ -61417,20 +61498,20 @@ var storyboardApplySchema = external_exports.object({
   scenes: external_exports.array(scenePatchSchema).optional().describe("Upsert scenes by no. Beyond render or audienceSound alone, send the whole scene with the current value of every field it keeps. Use {no, render:null} to clear a superseded medium on a supplied scene."),
   sceneExits: external_exports.array(external_exports.object({ no: external_exports.number().int().positive(), exitTransition: sceneExitSchema }).strict()).min(1).optional().describe("Replace only the outgoing edits on the named scenes."),
   shots: external_exports.array(external_exports.object({ no: external_exports.number().int().positive(), shot: shotSchema })).optional().describe("Upsert shots by 1-based position; no = length + 1 appends"),
-  shotsById: external_exports.array(external_exports.object({ id: shotIdSchema, shot: shotSchema })).optional().describe("Replace shots by their stable id (R6); the shot keeps that id. An unknown id is an error, nothing is written"),
-  shotPatches: external_exports.array(external_exports.object({ id: shotIdSchema, patch: fieldsPatch }).strict()).min(1).describe('Change only the given fields of saved shots, inside patch: {id:"s0010", patch:{shot:{size:"cu"}}}. Objects merge, arrays replace, null removes a field. Needs expectedSha256').optional(),
+  shotsById: external_exports.array(external_exports.object({ id: shotIdSchema2, shot: shotSchema })).optional().describe("Replace shots by their stable id (R6); the shot keeps that id. An unknown id is an error, nothing is written"),
+  shotPatches: external_exports.array(external_exports.object({ id: shotIdSchema2, patch: fieldsPatch }).strict()).min(1).describe('Change only the given fields of saved shots, inside patch: {id:"s0010", patch:{shot:{size:"cu"}}}. Objects merge, arrays replace, null removes a field. Needs expectedSha256').optional(),
   imagePromptDrafts: external_exports.array(external_exports.union([
-    external_exports.object({ id: shotIdSchema, role: imagePromptRole, prompt: nonEmpty2 }).strict(),
-    external_exports.object({ id: shotIdSchema, guideFrame: external_exports.number().int().positive(), prompt: nonEmpty2 }).strict()
+    external_exports.object({ id: shotIdSchema2, role: imagePromptRole, prompt: nonEmpty2 }).strict(),
+    external_exports.object({ id: shotIdSchema2, guideFrame: external_exports.number().int().positive(), prompt: nonEmpty2 }).strict()
   ])).min(1).optional().describe("Supply the current expectedSha256. For each draft, select the shot ID and either a frame role or a one-based guideFrame."),
   insertShots: external_exports.array(external_exports.object({
     after: external_exports.number().int().min(0).optional(),
-    afterId: shotIdSchema.optional(),
+    afterId: shotIdSchema2.optional(),
     shots: external_exports.array(shotSchema).min(1)
   }).refine((e2) => e2.after === void 0 !== (e2.afterId === void 0), { message: "give exactly one of after (position) or afterId (shot id)" })).optional().describe('Insert shots after a 1-based position (0 = at the start) or after the shot with afterId: {afterId:"s0010", shots:[\u2026]} with at least one whole shot. Later positions shift'),
   transitions: external_exports.array(transitionPatchSchema).min(1).optional().describe("Patch joins between separately edited cards. Use sceneExits for scene edits and story_shot.transitionCue inside a generated take."),
   removeShots: external_exports.array(external_exports.number().int().positive()).optional().describe("1-based positions to drop, resolved before the insert"),
-  removeShotIds: external_exports.array(shotIdSchema).min(1).optional().describe("Shot ids to drop, resolved before the insert"),
+  removeShotIds: external_exports.array(shotIdSchema2).min(1).optional().describe("Shot ids to drop, resolved before the insert"),
   removeScenes: external_exports.array(external_exports.number().int().positive()).optional(),
   removeSequences: external_exports.array(external_exports.string()).optional(),
   globals: globalsSchema.optional().describe("Set other window.* blocks \u2014 FORMAT, THEME, COMPREHENSION, STORY, PRODUCTION, MUSIC, SFX, VOICE, MOTION_POLICY. CLICHES belongs to story_cliche"),
@@ -61554,7 +61635,7 @@ var storySceneSchema = external_exports.object({
   sceneCameraVersion: external_exports.literal(2).optional().describe("Raise a sceneCameraVersion 1 board to 2 with this write, so its scenes can take cameraHolds, cameraRest and micro moves. Beats listed nowhere keep locking until a scene sets cameraRest. A board never goes back."),
   shotVideoVersion: external_exports.union([external_exports.literal(1), external_exports.literal(2)]).optional().describe("Choose 2 before adding shots to bind moments to continuous camera runs of up to 14 seconds. Version 1 keeps the old shot openings. Write scenes []. Each scene keeps what its shots share; lengths, camera rows, openings and sounds move to the shots their calls covered, and parts go. A shot no camera row named then asks for its camera work. A board never goes back."),
   split: external_exports.object({
-    beforeShot: shotIdSchema.describe("First existing shot of the second scene. The first scene must retain at least one shot."),
+    beforeShot: shotIdSchema2.describe("First existing shot of the second scene. The first scene must retain at least one shot."),
     newSceneNo: external_exports.number().int().positive().optional().describe("Number of the second part in playback order. By default the two parts and all following scenes are numbered consecutively.")
   }).strict().optional().describe("Move the suffix of a scene into its own storyboard scene in the same write as both complete prompts."),
   scenes: external_exports.array(external_exports.object({
@@ -61599,7 +61680,7 @@ var storyCardSchema = external_exports.object({
   motionReferencePaths: sceneVideoDirectionSchema.shape.motionReferencePaths.nullable().describe("Shot motion files relative to storyboard. For premium action use motion/<shot>-cuboid.mp4. Pass null to clear."),
   actionGuides: actionGuidesSchema.nullable().optional().describe("Ordered production stills for one continuous gateway H3 shot (matching guideFrames[].id, momentIds[0], guide-N or path, starting with the opening). Pass null to restore the default picture selection."),
   openingSound: openingSoundSchema.optional(),
-  id: shotIdSchema.optional().describe("Revise this shot; without it a new shot is added at the end of its scene"),
+  id: shotIdSchema2.optional().describe("Revise this shot; without it a new shot is added at the end of its scene"),
   scene: external_exports.number().int().positive().describe("The scene number \u2014 written first with story_scene"),
   place: nonEmpty2.optional(),
   locationId: nonEmpty2.optional(),
@@ -61636,7 +61717,7 @@ var dramaticCue = external_exports.object({
   worldSource: nonEmpty2.optional().describe("The prop or performer that plays this music in the scene, heard by the characters too"),
   sourceScenes: external_exports.array(external_exports.number().int().positive()).nonempty().optional()
 }).strict().refine((v) => v.roles || v.worldSource, "Name a musical role in roles or a source in the scene in worldSource").refine((v) => !v.sourceScenes || v.worldSource, { path: ["worldSource"], message: 'Name the source that will play in these scenes. sourceScenes needs worldSource beside it, for example {worldSource:"the kitchen radio", sourceScenes:[2]}' }).refine((v) => !v.roles?.includes("leitmotif") || !!v.motifSubject, "Name the person, threat or event represented by the motif");
-var musicAnchorSchema = external_exports.object({ shotId: shotIdSchema, atSeconds: external_exports.union([musicSeconds, external_exports.literal("end")]) }).strict();
+var musicAnchorSchema = external_exports.object({ shotId: shotIdSchema2, atSeconds: external_exports.union([musicSeconds, external_exports.literal("end")]) }).strict();
 var musicSpotSchema = external_exports.object({
   scenes: external_exports.array(external_exports.number().int().positive()).min(1).describe("One scene, or scenes that follow each other and share one unbroken span"),
   decision: external_exports.enum(["score", "native", "none"]),
@@ -61646,7 +61727,7 @@ var musicSpotSchema = external_exports.object({
   reason: nonEmpty2.describe("Why music plays here, or why this scene stays without it"),
   cue: nonEmpty2.optional(),
   id: external_exports.string().regex(/^[a-zA-Z0-9_-]+$/).optional().describe("Stable beat name within a single scene"),
-  sync: external_exports.object({ shotId: shotIdSchema, atSeconds: musicSeconds, leadSeconds: musicSeconds, releaseSeconds: musicSeconds }).strict().optional().describe("Observed word or action in the edited shot, music lead before it, and fade duration from it"),
+  sync: external_exports.object({ shotId: shotIdSchema2, atSeconds: musicSeconds, leadSeconds: musicSeconds, releaseSeconds: musicSeconds }).strict().optional().describe("Observed word or action in the edited shot, music lead before it, and fade duration from it"),
   trigger: nonEmpty2.optional().describe("Visible action or exact spoken words used to measure the entrance and release"),
   gain: external_exports.array(external_exports.object({ atSeconds: musicSeconds, gainDb: external_exports.number().finite().min(-60).max(12) }).strict()).optional(),
   start: musicAnchorSchema.optional(),
@@ -61693,7 +61774,7 @@ var storyMusicSchema = external_exports.object({
     sha256: external_exports.string().regex(/^[a-f0-9]{64}$/),
     observedOffset: musicSeconds,
     use: external_exports.enum(["statement", "replay", "variation"]),
-    clock: external_exports.array(external_exports.object({ shotId: shotIdSchema, durationSeconds: external_exports.number().positive().finite() }).strict()).nonempty().optional(),
+    clock: external_exports.array(external_exports.object({ shotId: shotIdSchema2, durationSeconds: external_exports.number().positive().finite() }).strict()).nonempty().optional(),
     heard: nonEmpty2.describe("What you heard at the turn, including protected dialogue or effects")
   }).strict()).optional().describe("Audition every selected excerpt, including zero. Give full edited shot lengths in playback order as clock, or name the joined film and omit it."),
   film: nonEmpty2.optional().describe("Receipt of the joined film (join-cut-videos), relative to the episode, e.g. output/ep02-v2.receipt.json. The report then gives each passage its seconds and clock in that cut, and an audition is checked against it and remembers it"),
@@ -61719,7 +61800,7 @@ var storyClicheSchema = external_exports.object({
 var shotCharactersSchema = external_exports.object({
   path: outlinePath,
   shots: external_exports.array(external_exports.object({
-    id: shotIdSchema,
+    id: shotIdSchema2,
     characters: external_exports.array(nonEmpty2).refine((ids) => new Set(ids).size === ids.length, "a character is listed once").describe("Principal characters on screen, subject first; [] when nobody from the cast is on screen"),
     expression: external_exports.record(nonEmpty2, nonEmpty2).optional().describe("Each listed character's visible state as the shot opens, in English physical cues read from the scene's situation: brows, eyes, mouth, posture. Silent listeners and bystanders too. An earlier call's entry stays when omitted."),
     bystanders: external_exports.array(nonEmpty2).refine((ids) => new Set(ids).size === ids.length, "a character is listed once").optional().describe("Additional cast members in the frame without on-screen dialogue. The start image draws them from their sheet panels. A separately designated video reference can identify a silent participant. Omit to keep the current list, or use [] to clear it."),
@@ -61729,7 +61810,7 @@ var shotCharactersSchema = external_exports.object({
 var shotDialogueSchema = external_exports.object({
   path: outlinePath,
   shots: external_exports.array(external_exports.object({
-    id: shotIdSchema,
+    id: shotIdSchema2,
     lines: external_exports.array(external_exports.object({
       id: nonEmpty2.optional().describe("Stable line id to revise; omitted ids are assigned"),
       scenarioLine: nonEmpty2.nullable().optional().describe("Scenario event key for this line in the picture beat. Omit to keep it when id, speaker and words match. Null removes it."),
@@ -61763,7 +61844,7 @@ var shotViewSchema = external_exports.custom().superRefine((view, ctx) => {
 var shotIconsSchema = external_exports.object({
   path: outlinePath,
   shots: external_exports.array(external_exports.object({
-    id: shotIdSchema,
+    id: shotIdSchema2,
     render: sceneRenderSchema.optional().describe("Compatibility input for the owning scene"),
     motionGraphic: shotSchema.shape.shot.unwrap().shape.motionGraphic.unwrap().nullable().optional(),
     ...viewerIntent,
@@ -61800,7 +61881,7 @@ var shotIconsSchema = external_exports.object({
 }).strict();
 var shotImageSchema = external_exports.object({
   path: outlinePath,
-  id: shotIdSchema,
+  id: shotIdSchema2,
   openai: openaiFrameOptions.optional(),
   planId: external_exports.string().regex(/^[a-f0-9]{64}$/).optional(),
   index: external_exports.number().int().min(0).max(9).optional(),
@@ -61850,7 +61931,7 @@ var shotImageBatchSchema = external_exports.discriminatedUnion("action", [
 var shotPromptSchema = external_exports.object({
   expectedBoardRevision: reviewedBoardSchema,
   path: outlinePath,
-  id: shotIdSchema,
+  id: shotIdSchema2,
   start: nonEmpty2.optional().describe("The opening picture before the action, in English: where each person is, which way they face, their hands and what they hold"),
   backgroundAction: backgroundAction.nullable().optional(),
   visibleText: visibleTextSchema.nullable().optional(),

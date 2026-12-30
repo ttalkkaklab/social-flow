@@ -4,6 +4,7 @@
 
 ## Contents
 
+- [Commercial product parity (user directive, 2026-12-30)](#commercial-product-parity-user-directive-2026-12-30)
 - [Clothing follows the selected video (user directive, 2026-12-23)](#clothing-follows-the-selected-video-user-directive-2026-12-23)
 - [Side view on the character sheet (user directive, 2026-12-23)](#side-view-on-the-character-sheet-user-directive-2026-12-23)
 - [Character registration and voice matching (user directive, 2026-12-23)](#character-registration-and-voice-matching-user-directive-2026-12-23)
@@ -14,6 +15,12 @@
 - [Props from the real thing (user directive, 2026-11-21)](#props-from-the-real-thing-user-directive-2026-11-21)
 - [Character build across outfits (user directive, 2026-11-29)](#character-build-across-outfits-user-directive-2026-11-29)
 - [Head against body (user directive, 2026-11-21)](#head-against-body-user-directive-2026-11-21)
+
+## Commercial product parity (user directive, 2026-12-30)
+
+This is a narrow exception to guided automation (2026-10-16) and the checks removed for speed (2026-10-31). It applies only when `storyboard/commerce.json` is `confirmed` and the episode carries the link.
+
+Real listing photos define the product. Generated sheets, stills and clip frames never do. Each declared product read needs a current `commerce_parity` pass on a submitted still, with no failed still, before `flow_session` or `video_plan` starts a new request. Observation, download and recovery of submitted jobs never wait for it. Modes, takes and other shots receive advice only. The finished master needs its own pass before publishing with a link.
 
 ## Character proportion baselines and review gate (user directive, 2026-12-20)
 

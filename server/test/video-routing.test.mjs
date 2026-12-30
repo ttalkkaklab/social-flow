@@ -5155,3 +5155,74 @@ test('structured H3 action survives planning and rejects a competing prefix even
  card.videoDirection.prompt='The ball strikes the player. '+card.videoDirection.prompt;
  assert.throws(plan,/action_projection_drift|scene_camera_stale/);
 });
+
+test('confirmed commerce parity gates new video plans while preserving plan IDs and already-completed job replay',async t=>{
+ const f = fixture(t);
+ const { manageCommerceParity } = await import('../dist/commerce-parity.js');
+ const boardDir = path.join(f.episode, 'storyboard');
+ const channelDir = path.dirname(path.dirname(f.episode));
+ const propDir = path.join(channelDir, 'assets', 'props', 'hero-bag');
+ fs.mkdirSync(propDir, { recursive: true });
+ const openingBytes = fs.readFileSync(path.join(boardDir, 'opening.png'));
+ const openingSha = digest(openingBytes);
+ fs.writeFileSync(path.join(propDir, 'listing.png'), openingBytes);
+ fs.writeFileSync(path.join(propDir, 'product.json'), JSON.stringify({
+   id: 'hero-bag',
+   parity: {
+     variant: 'Navy leatherette crossbody',
+     photos: [{ file: 'listing.png', sha256: openingSha, view: 'front' }],
+     invariants: [{ id: 'buckle', expect: 'Silver rectangular buckle', required: true }],
+   },
+ }));
+ f.board.SB_DOC = { props: [{ id: 'hero-bag', imageUrl: 'opening.png', research: research(boardDir, 'Navy bag with silver buckle.') }] };
+ f.board.SCENES[0].moments = [{ id: 'm1', visible: 'Bag rests on table.', requiresRead: true, readWindow: { start: 0.2, end: 1.4 } }];
+ f.board.SCENES[0].visual.props = ['hero-bag'];
+ f.save();
+
+ // Plan and complete request 'done-1' before commerce.json is confirmed
+ const prePlan = f.plan('done-1');
+ const baselineNext = f.plan('next-1');
+ const outVideo = path.resolve(String(prePlan.args.outputPath), String(prePlan.args.filename));
+ const fakeResult = { content: [{ type: 'text', text: JSON.stringify({ ok: true, videoPath: outVideo }) }] };
+ await f.execute(prePlan, async () => {
+   fs.mkdirSync(path.dirname(outVideo), { recursive: true });
+   fs.writeFileSync(outVideo, 'synthetic-mp4');
+   return fakeResult;
+ });
+
+ // Confirm commerce.json without reviewing opening.png yet
+ fs.writeFileSync(path.join(boardDir, 'commerce.json'), JSON.stringify({
+   version: 1,
+   status: 'confirmed',
+   products: [{ propId: 'hero-bag', reads: [{ shotId: 's1', momentId: 'm1' }] }],
+ }));
+
+ // New plan and unexecuted plan execution are blocked, while completed 'done-1' replays cleanly
+ assert.throws(() => f.plan('fresh-blocked'), /commerce_parity_required/);
+ await assert.rejects(f.execute(baselineNext, async () => assert.fail('must not dispatch')), /commerce_parity_required/);
+ const replayed = await f.execute(prePlan, async () => assert.fail('must return cached completion'));
+ assert.deepEqual(replayed, fakeResult);
+
+ // Non-product shot s2 remains unblocked
+ assert.ok(f.plan('s2-ok', {}, 's2').id);
+
+ // Review and pass opening.png -> new plan succeeds with identical plan ID
+ const prep = manageCommerceParity({
+   action: 'prepare',
+   episodeDir: f.episode,
+   propId: 'hero-bag',
+   target: 'still',
+   mediaPath: path.join(boardDir, 'opening.png'),
+   views: [{ box: [0, 0, 1, 1] }],
+ });
+ manageCommerceParity({
+   action: 'review',
+   episodeDir: f.episode,
+   evidenceId: prep.evidenceId,
+   reviewer: 'qa',
+   observations: [{ id: 'buckle', state: 'match', seen: 'Silver rectangular buckle matches listing' }],
+ });
+
+ const postPlan = f.plan('next-1');
+ assert.equal(postPlan.id, baselineNext.id);
+});

@@ -58,6 +58,7 @@ import * as sns from './sns-client.js';
 import * as zimage from './zimage-client.js';
 import * as ideogram from './ideogram-local.js';
 import * as blender from './blender-bridge.js';
+import { manageCommerceParity } from './commerce-parity.js';
 import * as storyboard from './storyboard.js';
 import * as mlx from './mlx-serve-client.js';
 import * as tts from './tts-client.js';
@@ -1474,6 +1475,10 @@ export const ROUTES: Record<string, (args: unknown) => Promise<ToolResult>> = {
       const result = manageCharacterProportion(args);
       return 'results' in result ? batchReply(result) : text(JSON.stringify(result,null,2));
     }
+    catch (error) { return text(error instanceof Error ? error.message : String(error), true); }
+  },
+  commerce_parity: async (args) => {
+    try { return text(JSON.stringify(manageCommerceParity(args), null, 2)); }
     catch (error) { return text(error instanceof Error ? error.message : String(error), true); }
   },
   character_voice_audition: async (args) => text(JSON.stringify(await manageVoiceAudition(parseInput(voiceAuditionSchema, args)), null, 2)),
