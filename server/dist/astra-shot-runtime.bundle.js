@@ -51874,7 +51874,8 @@ var cameraAssessment = external_exports.object({
   independent: external_exports.literal(true),
   verdict: external_exports.enum(["ready", "needs_changes"]),
   assessments: external_exports.array(assessment).min(1),
-  corrections: text2.optional().describe("How the current scene resolves the previous open review.")
+  corrections: text2.optional().describe("How the current scene resolves the previous open review."),
+  openShotIds: external_exports.array(text2).min(1).optional().describe("For needs_changes on a whole scene of a shot-video board, every shot that has to change. The other shots keep their own approval when their single-shot rows pass the ready checks. Omit it when the finding is about the scene as a whole.")
 }).strict();
 var pictureEvidence = external_exports.record(external_exports.object({ path: text2, sha256: external_exports.string().nullable() }));
 var shotDirectionSnapshotSchema = external_exports.object({
@@ -51906,7 +51907,15 @@ var receiptSchema2 = cameraAssessment.extend({
   rejectedShots: external_exports.record(external_exports.string().regex(/^[a-f0-9]{64}$/)).optional(),
   approvedBaseline: external_exports.record(shotDirectionSnapshotSchema).optional(),
   // Says where a later board differs. An unknown version is ignored, never an approval or a refusal.
-  diagnostics: external_exports.object({ version: external_exports.number().int(), shared: external_exports.string(), shots: external_exports.record(external_exports.string()) }).passthrough().optional(),
+  // Newer fields live here too: an installed build that does not know them still reads the receipt.
+  diagnostics: external_exports.object({
+    version: external_exports.number().int(),
+    shared: external_exports.string(),
+    shots: external_exports.record(external_exports.string()),
+    // Evidence for each shot this reading approved, or rejected by name in openShotIds.
+    scoped: external_exports.record(external_exports.object({ revision: external_exports.string(), pictures: pictureEvidence })).optional(),
+    openShotIds: external_exports.array(external_exports.string()).optional()
+  }).passthrough().optional(),
   version: external_exports.literal(1),
   sceneNo: external_exports.number().int().positive(),
   revision: external_exports.string().regex(/^[a-f0-9]{64}$/),

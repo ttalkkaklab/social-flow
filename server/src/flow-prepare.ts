@@ -445,7 +445,8 @@ export function prepareFlow(args:unknown, localBlocking=false, legacy=false, rep
   }
   const assetIssues = skipCameraReview || preloaded ? [] :
     assetCoverage(board,files.directory,units.flatMap(unit=>unit.shotIds)).reports.filter(row=>row.issues.length);
-  const cameraReviewRequired = cameraReviews.some(r => r.status !== 'ready' || r.shotOverrides?.some(o=>o.status!=='ready'));
+  const cameraReviewRequired = cameraReviews.some(r => r.recheckShotIds ? r.recheckShotIds.length>0 :
+    r.status !== 'ready' || r.shotOverrides?.some(o=>o.status!=='ready'));
   return {engine:'google-flow',action:'inspect',channel:basename(files.channel),boardSha256,
     executable:false,videoSubmitted:false,quote:null,profile:null,
     savedSpeechEngine,images:[...aliases.values()],requiredCharacters,inspectionSha256:digest([boardSha256,savedSpeechEngine,units]),
@@ -474,7 +475,7 @@ export function inspectFlow(args:unknown) {
   return {...rest,detail:'summary',imageCount:images.length,
     assetIssues:assetIssues?.map(({id,issues})=>({id,issues})),
     requiredCharacters:requiredCharacters.map(({owner,problem})=>({owner,problem})),
-    cameraReviews:cameraReviews?.map(({sceneNo,status,shotId,shotOverrides})=>({sceneNo,status,shotId,
+    cameraReviews:cameraReviews?.map(({sceneNo,status,shotId,recheckShotIds,shotOverrides})=>({sceneNo,status,shotId,recheckShotIds,
       shotOverrides:shotOverrides?.map(({shotId,status})=>({shotId,status}))})),
     units:units.map(unit=>{
       const rows='shots' in unit ? unit.shots : [unit];
