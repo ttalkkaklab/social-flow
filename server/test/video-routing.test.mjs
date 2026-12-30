@@ -1926,6 +1926,46 @@ test('premium action uses the cuboid movie for timing and production stills for 
  });
 });
 
+test('a plan names a drawn camera picture the model does not receive', async t=>{
+ const push={technique:'camera.dolly-in',cue:'The ball bounces.',target:'the ball',path:'Travel straight toward the white line.',end:'Close on the resting ball.'};
+ const micro={technique:'camera.dolly-in',cue:'The ball bounces.',target:'the ball',amplitude:'micro',scale:1.06};
+ const cases=[
+   ['higgsfield','seedance_2_5',push,['pose-2.png']],
+   ['seedance','dreamina-seedance-2-0-fast-260128',push,['pose-2.png']],
+   ['higgsfield','seedance_2_5',push,[],'motion/s0001-cuboid.mp4'],
+   ['astra-genai','minimax-h3',push,[]],
+   // This route leaves the cropped landing of a micro move on the board by design. Its sentence carries the move.
+   ['higgsfield','seedance_2_5',micro,[]],
+ ];
+ for (const [engine,model,cameraWork,unsent,clip] of cases) await t.test([engine,cameraWork.amplitude ?? 'full',clip ? 'clip' : 'no clip'].join(' '),async t=>{
+   const {card,f,scene,plan,dir,refresh,pics,moments}=await ballShot(t,{engine,model,resolution:model==='minimax-h3'?'544x960':'720p'});
+   for (const [i,row] of pics.entries()) {
+     const file=path.join(dir,row.path);
+     execFileSync('ffmpeg',['-y','-v','error','-f','lavfi','-i','color='+['red','blue','green'][i]+':s=360x640','-frames:v','1',file]);
+     row.sha256=digest(fs.readFileSync(file));
+   }
+   for (const beat of scene.pictureBeats) delete beat.action;
+   Object.assign(scene.videoDirection,{stagedAction:undefined,emotion:'Calm.'});
+   f.board.STORY.actionPolicyVersion=1;
+   card.duration=5;
+   Object.assign(card.shot,{cameraWork,depth:{mode:'deep',planes:['ball','line']}});
+   for (const i of [1,2]) { moments[i].pictureNeed='optional'; pics[i].required=false; }
+   if (cameraWork===push) { pics[0].cameraAnchor='start'; pics[2].cameraAnchor='end'; }
+   if (clip) {
+     fs.mkdirSync(path.join(dir,'motion'));
+     execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color=blue:s=720x1280:r=24:d=5',path.join(dir,clip)]);
+     card.videoDirection={motionReferencePaths:[clip]};
+   }
+   refresh();
+   const p=plan();
+   const named=p.promptGuidance.advice.filter(row=>row.code==='camera_anchor_unsent');
+   assert.equal(named.length,unsent.length ? 1 : 0);
+   for (const file of unsent) assert.ok(named[0].detail.includes(file) && named[0].detail.includes(card.id));
+   // An acting pose that stays on the board is not a camera picture.
+   assert.ok(!named.some(row=>row.detail.includes('pose-1.png')));
+ });
+});
+
 function registerSetProps(f,card,dir,refresh) {
  const refs=card.visual.references;
  f.board.SB_DOC={props:refs.map(r=>({id:r.id,imageUrl:r.path,research:research(dir)}))};
