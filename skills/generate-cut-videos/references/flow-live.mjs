@@ -1422,12 +1422,8 @@ async function inspectTile(page,job,current,index) {
       // The accessible name can span two lines. Select the exact original
       // size from the visible menu and never a neighbouring upscale or GIF.
       await page.waitForSelector('[role=menuitem]',{timeout:5000});
-      const label=job.resolution+' 원본 크기';
-      const targets=(await page.snapshot()).split('\n')
-        .filter(line=>line.includes('loc=role:menuitem[name="'+label+'"]'))
-        .map(line=>line.match(/ref=(\d+)/)?.[1]);
-      check(targets.length===1 && targets[0],'original_missing');
-      const target='@'+targets[0];
+      const target=originalDownloadTarget(await page.snapshot(),job.resolution);
+      check(target,'original_missing');
       check(!existsSync(job.stop) && await detail(page,job,refs,portraits,false)===id,'result_changed');
       const pending=page.waitForEvent('download',{timeout:90000}).catch(()=>null);
       await click(page,target,'Download original Flow video');
@@ -1452,6 +1448,14 @@ async function inspectTile(page,job,current,index) {
       await verify(page,job);
     }
   }
+}
+
+export function originalDownloadTarget(snapshot,resolution) {
+  const needle='role:menuitem[name="'+resolution+' 원본 크기"]';
+  const targets=String(snapshot ?? '').split('\n')
+    .filter(line=>line.includes(needle))
+    .map(line=>line.match(/(?:^|\s)@(\d+)\b|\bref=(\d+)\b/)?.slice(1).find(Boolean));
+  return targets.length===1 && targets[0] ? '@'+targets[0] : null;
 }
 
 async function detail(page,job,refs,portraits,inspectAudio=true) {
