@@ -345,15 +345,54 @@ Implement wire requests and status decoding in a provider module. Register each 
 
 ## Higgsfield storyboard scenes
 
-When a channel names the Higgsfield MCP, select `engine:"higgsfield"` on the project or on the episode's requested model override. The GenAI gateway calls that MCP with the storyboard's prompt, character sheets, shot pictures, voices and motion clips. For `wan3_0`, follow the [direct call](../storyboard/references/action-direction.md#action-references-by-model). The default recommendation is `seedance_2_5` at `720p`. Use `video_catalog {engine:"higgsfield",operation:"reference"}` to inspect Standard, Flash and MAGI 2. Picture, voice and motion references come from the storyboard. Frame intervals and ordered speaker turns become one model request per scene. The production forecast shows which scenes need a live workspace credit quote. The `video_plan` receipt supplies that price.
+When a channel names the Higgsfield MCP, select `engine:"higgsfield"` on the project or on the episode's requested model override. The GenAI gateway calls that MCP with the storyboard's prompt, character sheets, shot pictures, voices and motion clips. For `wan3_0`, follow the [direct call](../storyboard/references/action-direction.md#action-references-by-model). The default recommendation is `seedance_2_5` at `720p`. Use `video_catalog {engine:"higgsfield",operation:"reference"}` to inspect Seedance Standard, Flash, MAGI 2 and [Muse Video 2](#higgsfield-muse-video-2). Picture, voice and motion references come from the storyboard. Frame intervals and ordered speaker turns become one model request per scene. The production forecast shows which scenes need a live workspace credit quote. The `video_plan` receipt supplies that price.
 
 1. Call `video_plan` with the episode, scene number, a stable request ID and the authorized USD reservation. An optional `args.maxCredits` limits the separate Higgsfield quote. Example: `{"episode":"/path/to/episode","sceneNo":2,"requestId":"scene-2-take-1","maxCostUsd":1,"args":{"maxCredits":42}}`. Use the user's actual limits. A reservation is a bookkeeping amount in USD. The provider quotes its own credits.
-2. Inspect `args.prompt`, the media roles and their confirmed IDs in `higgsfieldQuote.medias`, the provider workspace, credits and gateway origin. Seedance uses numbered image, audio and video references. First and last frames occupy separate endpoint roles. MAGI 2 accepts 1080p and requires frame and reference modes to stay separate. Each model accepts a whole 4–30 second scene. Timed interior keyframes and synchronized input dialogue require another operation.
+2. Inspect `args.prompt`, the media roles and their confirmed IDs in `higgsfieldQuote.medias`, the provider workspace, credits and gateway origin. Seedance uses numbered image, audio and video references. Seedance first and last frames occupy separate endpoint roles. MAGI 2 accepts 1080p and requires frame and reference modes to stay separate. Each model accepts a whole 4–30 second scene. Timed interior keyframes and synchronized input dialogue require another operation.
 3. Show the resulting plan and quote. After approval, record `video_approve {episode,planIds:[planId],request}` and call `video_execute {episode,planId}`. Only this quote can spend the approved credits. Planning, approving and refreshing submit no job.
 4. After a dropped connection, use `video_status {episode,requestId,action:"refresh"}` with the original request. If the gateway still has a valid unclaimed quote, refresh returns `reserved` and the same approved plan can execute again. An expired unclaimed quote closes with zero spend. Create a new request ID and show its price for approval. For a claimed quote, refresh follows the existing job. An uncertain downstream submission with no provider ID requires account reconciliation.
 5. Select the delivered take for the scene and review its framing, faces and spoken lines before assembly. The candidate and player check the downloaded bytes against the job receipt. A changed file can be restored from that same job. The planner honors the board's generated-audio choice across every shot. The delivery checks its soundtrack, duration, aspect ratio and native resolution tier.
 
 The gateway operator binds the caller's gateway token to a dedicated Higgsfield MCP workspace. The plugin sends its normal gateway credential to `https://genai.astravision.co.kr`. The gateway holds the delegated Higgsfield credential and retains the original MCP session for quote replay. [Higgsfield integrations](https://higgsfield.ai/enterprise-help-center/platform/integrations)
+
+### Higgsfield Muse Video 2
+
+Select `{"engine":"higgsfield","model":"muse_video_2_0","resolution":"720p"}`.
+Keep the episode speech engine at `none`. Muse generates sound with every clip, including
+off-screen words, narration and private thoughts. Describe silence in the prompt.
+Use the returned [Muse prompt](../generate-cut-videos/references/prompt-muse.md) and
+compact tags such as `@Image1`, `@Audio1` and `@Video1`. A storyboard image guides
+composition. Muse cannot pin a frame. Use up to 20 images, five audio references and
+five videos. Each input video needs at least four seconds and together they can run
+up to 30 seconds. The output takes 4–30 whole seconds at 720p. Keep shorter board limits.
+
+The storyboard operation stays `reference`. The planner chooses the provider mode.
+A motion guide alone uses `generate`. Set `videoDirection.sourceVideoPath` to edit
+one local clip (`video_edit`) or `videoDirection.continuation.sourceVideoPath` to
+continue one (`video_extend`). The source is the first video. Further motion
+guides follow it only on extensions. The output of an extension is the new part.
+
+Use the managed quote and receipt flow above for the gateway. For an explicitly
+selected host Higgsfield MCP workspace, pass `higgsfieldHandoff:true` to
+`video_plan` with the same board, request ID and reservation. This exports local
+inputs only. It returns no executable plan and spends no credits.
+
+1. Verify the selected workspace and the live `muse_video_2_0` card. Check every
+   file against its SHA-256 in `mediaInputs`. Upload and confirm those files on the
+   selected workspace. Add `medias` to the returned `params`, mapping each entry
+   in order to `{role, value: confirmedMediaId}`. Leave fixed resolution and audio
+   controls out of the provider request.
+2. Call `estimate_video_cost` once for that request. Inspect the exact credits,
+   prompt and inputs. Stop on adjustments, missing roles, or any exceeded limit.
+   Obtain approval for this quote and workspace. Recheck the board digest and
+   inputs before submitting the approved quote reference once.
+3. Keep the workspace, quote, request ID, digest, confirmed media IDs, cost and
+   provider job ID with the take. After interruption, recover that job. Verify
+   the original full frame, duration, spoken lines and sound before selection.
+   Report this as an external MCP take. It has no managed gateway receipt.
+
+If the gateway or host MCP is unavailable, report the limitation. Never switch
+routes after an error without approval or use an export to repeat an uncertain job.
 
 ## Shot character references
 

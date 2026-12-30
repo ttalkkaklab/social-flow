@@ -272,6 +272,7 @@ function readVideoContext(episode, shotId, sceneNo, selectionOnly = false, part 
     savedSelection);
   const effectiveOp = speechRoute?.operation ?? savedSelection.operation;
   const nativeAllEngine = Boolean(scene && (
+    (savedSelection.engine === 'higgsfield' && savedSelection.model === 'muse_video_2_0') ||
     (savedSelection.engine === 'muse' && ['reference', 'extend'].includes(effectiveOp)) ||
     (savedSelection.engine === 'wan' && effectiveOp === 'reference') ||
     (savedSelection.engine === 'kling' && (savedSelection.model ?? 'kling-4.0') === 'kling-4.0' && effectiveOp === 'reference')

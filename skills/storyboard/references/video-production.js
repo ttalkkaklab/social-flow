@@ -474,6 +474,7 @@ function read(directory, board, {verifyInputs=true} = {}) {
   }
   let hostedNativeSpeech=false;
   const nativeHostedAllowed =
+    (higgsfield && delivery?.model==='muse_video_2_0' && args.model===delivery.model && args.generateAudio) ||
     (plan.selection?.engine==='muse' && ['muse_reference','muse_extend'].includes(plan.tool)) ||
     (plan.selection?.engine==='wan' && plan.tool==='wan_reference') ||
     (plan.selection?.engine==='kling' && plan.tool==='kling_reference' && (plan.selection?.model ?? 'kling-4.0')==='kling-4.0');

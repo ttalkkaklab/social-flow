@@ -1,3 +1,4 @@
+import { HIGGSFIELD_MUSE } from './higgsfield-contract.js';
 const authoring = {
     ltx: 'Write one present-tense scene. Establish blocking, then describe each change of view and the visible state at the cut.',
     msr: 'Place each cast member at their opening landmark. Pair their face and voice with the same cast ID. Keep every turn with its action and show what the listener does.',
@@ -45,8 +46,11 @@ export function promptGuidance(tool, model) {
     const series = profile.writer === 'seedance' ? seedanceSeries(model) : undefined;
     const note = series === '2.0' ? ' This series follows shot numbers and does not follow timestamps, so leave each shot\'s length to the model.'
         : series === '2.5' ? ' Use numbered shots with the version-specific reference labels.' : '';
-    const recommended = series === '2.0' ? seedance20 : series === '2.5' ? seedance25 : tool === 'fasth3_omni_reference' ? fastH3 : (tool === 'muse_reference' || tool === 'muse_extend') ? muse20 : undefined;
-    return { guide: sceneWritingGuide(profile) + note, ...(page ? { reference: PAGES + page } : {}), ...(recommended ? { recommended } : {}) };
+    const recommended = series === '2.0' ? seedance20 : series === '2.5' ? seedance25 : tool === 'fasth3_omni_reference' ? fastH3 : (tool === 'muse_reference' || tool === 'muse_extend' || tool === 'higgsfield_scene' && profile.writer === 'muse') ? muse20 : undefined;
+    const guide = tool === 'higgsfield_scene' && profile.writer === 'muse'
+        ? 'Use @Image1 for appearance, @Audio1 for the corresponding speaker and @Video1 for motion. In edit and extension modes @Video1 is the source clip. Preserve the named voice bindings in the template.'
+        : sceneWritingGuide(profile) + note;
+    return { guide, ...(page ? { reference: PAGES + page } : {}), ...(recommended ? { recommended } : {}) };
 }
 /** One finding for each count outside the recommended range. An empty list says nothing about quality. */
 export function referenceAdvice(recommended, counts) {
@@ -132,6 +136,8 @@ const operations = {
 export function scenePromptProfile(tool, model) {
     if (tool === 'astra_genai_scene' && model === 'minimax-h3')
         return { ...pictureTags, writer: 'gatewayH3' };
+    if (tool === 'higgsfield_scene' && model === HIGGSFIELD_MUSE)
+        return { ...muse, allowsGeneratedVoice: true };
     const profile = operations[tool ?? ''] ?? ordered;
     // Seedance 2.5 added the @ prefix for multimodal reference inputs.
     if (profile.writer === 'seedance' && seedanceSeries(model) === '2.5')

@@ -25,7 +25,7 @@ import { videoStatus } from './video-routing.js';
 import { inspectFlow } from './flow-prepare.js';
 import { flowSession } from './flow-session.js';
 import { previewVideoGroups, applyVideoGroups } from './camera-groups.js';
-import { planManagedVideo, executeVideo, routeLegacyVideo, approveVideo, videoPlanSchema } from './video-routing.js';
+import { planManagedVideo, higgsfieldMuseHandoff, executeVideo, routeLegacyVideo, approveVideo, videoPlanSchema } from './video-routing.js';
 import { VIDEO_ADAPTERS, videoCatalog, videoAdapterContracts } from './video-registry.js';
 import { routeSpeech, speechRouteSchema, speechCatalog, planSpeech, executeSpeechPlan, speechStatus } from './tts-routing.js';
 import { hostReview } from './host-review.js';
@@ -1506,9 +1506,9 @@ ROUTES.flow_session = async (args) => text(JSON.stringify(await flowSession(args
 ROUTES.video_group_preview = async (args) => text(JSON.stringify(previewVideoGroups(args), null, 2));
 ROUTES.video_group_apply = async (args) => text(JSON.stringify(applyVideoGroups(args), null, 2));
 ROUTES.video_plan = async (args) => {
-    const input = videoPlanSchema.parse(args);
+    const { higgsfieldHandoff, ...input } = videoPlanSchema.extend({ higgsfieldHandoff: z.boolean().optional() }).parse(args);
     try {
-        return text(JSON.stringify(await planManagedVideo(input), null, 2));
+        return text(JSON.stringify(higgsfieldHandoff ? higgsfieldMuseHandoff(input) : await planManagedVideo(input), null, 2));
     }
     catch (error) {
         const report = error?.report;

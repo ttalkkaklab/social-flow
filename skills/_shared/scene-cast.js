@@ -93,6 +93,13 @@ function sceneSpeechRoute(scene, cards, selection, planning = true) {
     const operation = selection.operation ?? (references ? 'reference' : opening ? 'image' : 'text');
     return {speakers:[...new Set(lines.map(line => line.speaker))], operation, mode:lines.length ? 'generated' : 'picture', external:false};
   }
+  if (selection.engine === 'higgsfield' && selection.model === 'muse_video_2_0') {
+    if (direction.audio || cards.some(card => card.sound?.audioSource === 'speech'))
+      throw new Error('scene_speech_audio: Higgsfield Muse renders its own episode soundtrack');
+    const lines = cards.flatMap(orderedSpeech).filter(line => line.tts?.trim());
+    return {speakers:[...new Set(lines.map(line => line.speaker))], operation:'reference',
+      mode:lines.length ? (generated ? 'generated' : 'reference') : 'picture', external:false};
+  }
   if (selection.engine === 'muse') {
     const lines = cards.flatMap(orderedSpeech).filter(line => line.tts?.trim());
     if (selection.operation === 'audio' || direction.audio || cards.some(card => card.sound?.audioSource === 'speech'))
@@ -220,7 +227,7 @@ function assertRenderVoiceCapacity({tool, model, scene, cards, route, generateAu
   if (!limit || ['astra_genai_img2video','astra_genai_msr','astra_genai_scene'].includes(tool) && model !== 'ltx-2.5-22b-distilled' && !(tool === 'astra_genai_scene' && model === 'minimax-h3'))
     throw new Error('scene_speech_references: the selected model cannot bind the required character voice samples');
   // One render binds the whole scene's voices. A clip the retired per-shot route made rendered each card apart (perCard).
-  const allDeliveries = entry?.voice?.nativeAllDeliveries === true;
+  const allDeliveries = entry?.voice?.nativeAllDeliveries === true || entry?.modelConstraints?.[model]?.nativeAllDeliveries === true;
   for (const group of perCard ? cards.map(card => [card]) : [cards]) {
     const voices = new Set(group.flatMap(orderedSpeech).filter(line => line.tts?.trim() && (allDeliveries || line.delivery !== 'voiceover')).map(line => line.speaker));
     if (voices.size <= limit) continue;

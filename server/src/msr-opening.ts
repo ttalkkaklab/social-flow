@@ -163,7 +163,7 @@ export const sceneVideoDirectionSchema = z.object({
   referenceContinuity:referenceContinuitySchema.optional().describe('For scene-based gateway H3 requests, plan the endpoint compositions, visible bridge and story beats before shot images. Shot video keeps these on each shot.'),
   durationSeconds: z.number().finite().positive().optional().describe("Total generation time for this scene or part, across its ordered shots."),
   h3Pacing:h3PacingSchema.optional().describe('Set seconds once for the H3 scene or part. Attach shot pictures and describe actions in order. H3 chooses when to change views.'),
-  sourceVideoPath:z.string().trim().min(1).optional().describe('Explicit source MP4 to edit on gateway H3. A motion guide alone keeps the selected scene operation.'),
+  sourceVideoPath:z.string().trim().min(1).optional().describe('Explicit source MP4 to edit on gateway H3, HappyWan or Higgsfield Muse Video 2. A motion guide alone keeps the selected scene operation.'),
   continuation: sceneContinuationSchema.optional(),
   motionReferencePaths: z.array(z.string().trim().min(1)).min(1).max(10).optional().describe('Local clips for camera movement and timing on a compatible reference route (up to 3 on FastH3/Seedance, 5 on Muse/Kling, 9 on Wan edit/extend, 10 on Wan reference). Paths are relative to the storyboard. An embedded soundtrack can consume a FastH3 audio slot.'),
   prompt: z.string().min(1).max(32000).refine(text => !!text.trim(), 'Enter the complete scene prompt')

@@ -5,7 +5,8 @@ import path from 'node:path';
 import { cuboidDirection, compileSceneTimeline, sceneCoverage, sceneTimelineWords } from './scene-video.js';
 import { assertSceneDialogue, resolveScenePrompt, scenePromptTemplate } from './scene-prompt.js';
 import { nonEnglishOutsideQuotes } from './prompt-language.js';
-import { microCameraWording } from './scene-prompt-profile.js';
+import { microCameraWording, referenceLabel } from './scene-prompt-profile.js';
+import { parseMuseAudioCopyDirectives } from './muse-video.js';
 import { withOpeningSoundCues, referenceDescription, referenceUsesByShot, attributeWords, videoTextPolicy } from './video-prompt.js';
 import { requiredCharacters } from './video-registry.js';
 import {
@@ -18,6 +19,7 @@ import {
 } from './video-voice.js';
 import {
   HIGGSFIELD_MODELS,
+  HIGGSFIELD_MUSE,
   type HiggsfieldAsset,
   type HiggsfieldRole,
   type HiggsfieldScene,
@@ -37,8 +39,9 @@ export function composeHiggsfieldScene(
   board: Record<string, unknown>,
   cards: Record<string, unknown>[],
   direction: SceneVideoDirection,
-  options: Omit<HiggsfieldScene, 'medias' | 'prompt' | 'durationSeconds' | 'generateAudio'> & {generateAudio?: boolean},
+  options: Omit<HiggsfieldScene, 'medias' | 'prompt' | 'durationSeconds' | 'generateAudio' | 'mode'> & {generateAudio?: boolean},
 ) {
+  const muse = options.model === HIGGSFIELD_MUSE;
   const pinnedOpenings = new Set<unknown>();
   for (const card of cards) {
     const pins = (card.timeline as {images?: BoardImagePin[]} | undefined)?.images ?? [];
@@ -56,7 +59,7 @@ export function composeHiggsfieldScene(
     board,
     coverage,
     {guideMode:'composition',bindSingleShotDialogue:true,orderedGuides:{adapter:'higgsfield',limit:spec.imageLimit},referenceOnlyGuides:options.model==='magi_2',
-      ...(direction.stagedAction ? {guideLimit:spec.imageLimit} : {})},
+      nativeAllDeliveries:muse, ...(direction.stagedAction ? {guideLimit:spec.imageLimit} : {})},
   );
   const durationSeconds = timeline.frameCount / timeline.fps;
   if (!Number.isInteger(durationSeconds) || durationSeconds < 4 || durationSeconds > 30)
@@ -80,10 +83,9 @@ export function composeHiggsfieldScene(
       ? 'the opening frame'
       : role === 'end_image'
         ? 'the closing frame'
-        : '@' +
-          ({ image_references: 'Image', audio_references: 'Audio', video_references: 'Video' } as const)[role] +
-          ' ' +
-          (index + 1);
+        : referenceLabel('higgsfield_scene', ({
+            image_references: 'image', audio_references: 'audio', video_references: 'video',
+          } as const)[role], index + 1, options.model);
   };
   const name = (key: string, label: string) => {
     if (labels.has(key) && labels.get(key) !== label) ambiguous.add(key);
@@ -100,7 +102,9 @@ export function composeHiggsfieldScene(
     const last = !image.reference && image.role === 'end' && image.frame === timeline.frameCount - 1;
     if ((explicitStart && !first) || (image.role === 'end' && !last))
       throw unsupportedPin(image.shotId, image.role, image.frame);
-    const role = first ? 'start_image' : last ? 'end_image' : 'image_references';
+    if (muse && (explicitStart || image.role === 'end' && (card.timeline as {images?:BoardImagePin[]} | undefined)?.images?.some(pin => pin.role === 'end')))
+      throw new Error('scene_image_scope: Muse accepts composition guides only. Remove explicit frame pins before planning.');
+    const role = muse ? 'image_references' : first ? 'start_image' : last ? 'end_image' : 'image_references';
     const label = labelFor(role, image.path);
     const owner = image.character ?? image.reference?.character;
     const id = image.reference?.id;
@@ -136,8 +140,10 @@ export function composeHiggsfieldScene(
     if (media.generateAudio !== undefined) audioChoices.add(media.generateAudio);
     if ((cards[index].sound as {audioSource?: string} | undefined)?.audioSource === 'speech') audioChoices.add(false);
   }
-  if (/^(?:Audio:\s*)?silent\b/i.test(direction.sound?.trim() ?? '')) audioChoices.add(false);
+  if (!muse && /^(?:Audio:\s*)?silent\b/i.test(direction.sound?.trim() ?? '')) audioChoices.add(false);
   if (options.generateAudio !== undefined) audioChoices.add(options.generateAudio);
+  if (muse && audioChoices.has(false))
+    throw new Error('Higgsfield Muse always renders a native audio track. Describe silence in the prompt.');
   if (audioChoices.size > 1)
     throw new Error('scene_audio_conflict: all shots and the requested Higgsfield take must agree on generated audio');
   const generateAudio = [...audioChoices][0] ?? true;
@@ -158,6 +164,24 @@ export function composeHiggsfieldScene(
       ...cardMedia.flatMap((m) => m.referenceVideoPaths ?? []),
     ]),
   ];
+  let mode: HiggsfieldScene['mode'];
+  if (muse) {
+    const videos = cards.map(card => (card.visual as {video?:Pick<SceneVideoDirection, 'sourceVideoPath'|'continuation'>})?.video);
+    const edits = new Set([direction.sourceVideoPath, ...videos.map(v => v?.sourceVideoPath)].filter(Boolean));
+    const continuations = [direction.continuation, ...videos.map(v => v?.continuation)];
+    if (continuations.some(c => c && 'previousVideoId' in c))
+      throw new Error('Higgsfield Muse needs a local continuation clip. A Meta video ID cannot identify a Higgsfield input.');
+    const previous = new Set(continuations.flatMap(c => c && 'sourceVideoPath' in c ? [c.sourceVideoPath] : []));
+    if (edits.size + previous.size > 1 || edits.size && motions.length)
+      throw new Error('Higgsfield Muse edits need exactly one source video. Choose one edit or continuation input.');
+    mode = edits.size ? 'video_edit' : previous.size ? 'video_extend' : 'generate';
+    const source = [...edits, ...previous][0];
+    if (source) {
+      const label = labelFor('video_references', realpathSync(path.resolve(episode, 'storyboard', source)));
+      name('source.video', label);
+      descriptions.add(mode === 'video_edit' ? 'Edit ' + label + '.' : 'Continue from the last frame of ' + label + '.');
+    }
+  }
   for (const [i, file] of motions.entries()) {
     const label = labelFor('video_references', realpathSync(path.resolve(episode, 'storyboard', file)));
     name('motion' + (i + 1) + '.motion', label);
@@ -209,7 +233,7 @@ export function composeHiggsfieldScene(
     Object.assign(speaker, {
       reference: turn.voice,
       submittedReference: { path: file, sha256 },
-      audioIndex: Number(label.split(' ')[1]),
+      audioIndex: Number(label.match(/\d+$/)?.[0]),
       voiceRevision: sha256,
     });
     name(turn.speaker + '.voice', label);
@@ -248,22 +272,38 @@ export function composeHiggsfieldScene(
           (options.model === 'magi_2' ? ' and at least 2 seconds per clip.' : '.'));
     }
   }
+  if (muse) {
+    const limits = HIGGSFIELD_MODELS[HIGGSFIELD_MUSE];
+    const seconds = medias.filter(m => m.role === 'video_references').map(m => sampleSeconds(m.sourcePath) ?? 0);
+    if (seconds.some(s => s < limits.minVideoSeconds) || seconds.reduce((sum, s) => sum + s, 0) > limits.maxVideoSecondsTotal)
+      throw new Error('Higgsfield Muse needs videos of at least 4 seconds each and at most 30 seconds combined.');
+  }
+  const boundTurns = turns.map(turn => {
+    if (muse) {
+      const face = turn.speaker + '.face';
+      const shot = cards[timeline.shotIds.indexOf(turn.shotId)];
+      const lines = shot.narration as {id?:string; voiceoverKind?:string}[] | undefined;
+      const inner = lines?.find(line => line.id === turn.lineId)?.voiceoverKind === 'inner_thought';
+      const delivery = turn.delivery === 'voiceover'
+        ? (inner ? 'private inner voice, lips still' : 'narration over the picture, lips still')
+        : turn.delivery === 'off_screen' ? 'voice from outside the frame' : 'speaks';
+      return [
+        turn.direction, turn.speaker,
+        turn.delivery === 'on_screen' && labels.has(face) && !ambiguous.has(face) && 'from ' + labels.get(face),
+        delivery + (turn.voice ? ' in the voice of ' + labels.get(turn.speaker + '.voice') : '') + ':',
+        '"' + turn.text + '"',
+      ].filter(Boolean).join(' ');
+    }
+    return [turn.direction, turn.speaker, turn.delivery === 'off_screen' ? 'speaks off screen:' : 'says:',
+      '"' + turn.text + '"'].filter(Boolean).join(' ');
+  });
   const shots = sceneTimelineWords({ ...timeline, audio: undefined }, direction, {
     modelFacing: true,
     modelPacedCuts: true,
     cutTiming: 'action_beats',
     writer: 'seedance',
     describeDelivery: true,
-    boundTurns: turns.map((turn) =>
-      [
-        turn.direction,
-        turn.speaker,
-        turn.delivery === 'off_screen' ? 'speaks off screen:' : 'says:',
-        '"' + turn.text + '"',
-      ]
-        .filter(Boolean)
-        .join(' '),
-    ),
+    boundTurns,
   });
   const continuity = direction.referenceContinuity;
   const guidance = continuity
@@ -313,6 +353,7 @@ export function composeHiggsfieldScene(
       symbolic(prompt),
       timeline.shots.flatMap((shot, i) => (shot.dialogue ?? []).map(t => ({
         speaker: t.speaker, tts: t.text, delivery: t.delivery, inlineCue: t.direction, shotNumber: cards.length > 1 ? i + 1 : undefined,
+        ...(muse && t.voice ? {voiceLabel:'{' + t.speaker + '.voice}'} : {}),
       }))),
       promptCast,
       composedTemplate,
@@ -327,6 +368,8 @@ export function composeHiggsfieldScene(
   }
   if (nonEnglishOutsideQuotes(prompt, lines))
     throw new Error('video_prompt_language: use English for direction and quote the original dialogue.');
+  if (muse && parseMuseAudioCopyDirectives(prompt).length)
+    throw new Error('muse_audio_copy_forbidden: episode voices are timbre references only');
   if ([...prompt].length > 20000) throw new Error('scene_prompt_too_long: shorten the complete Higgsfield scene');
   const castVoices = [...speakers.values()];
   warnings.push(
@@ -344,7 +387,7 @@ export function composeHiggsfieldScene(
       )
     : undefined;
   return {
-    args: { ...options, generateAudio, durationSeconds, prompt, medias },
+    args: { ...options, ...(mode ? {mode} : {}), generateAudio, durationSeconds, prompt, medias },
     timeline,
     voiceContinuity,
     slots: binding.slots,

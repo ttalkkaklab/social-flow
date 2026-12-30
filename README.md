@@ -189,7 +189,7 @@ The plugin ships 46 skills. The links open the instructions and accepted argumen
 <summary>Camera, sound and cover references</summary>
 
 - [Camera techniques](skills/storyboard/references/film-techniques.md), [shot boundaries](skills/storyboard/references/shot-boundaries.md) and [prop continuity](skills/storyboard/references/prop-continuity.md) for deciding where a cut goes and who carries an item.
-- [Muse prompt examples](skills/generate-cut-videos/references/prompt-muse.md) for binding speakers to reference slots.
+- [Muse Video 2](skills/generate-cut-videos/references/prompt-muse.md) supports the Meta API and Higgsfield. For [Higgsfield storyboard plans](skills/_shared/video-routing.md#higgsfield-storyboard-scenes), select `{"engine":"higgsfield","model":"muse_video_2_0","resolution":"720p"}`. Inspect the credit quote before approving a take.
 - [Motion graphics](skills/storyboard/references/motion-graphics.md) for diagrams and labels, which stay off moving video. Covers use their own [HTML template](skills/generate-cover/references/cover-template.html) and [font data](skills/generate-cover/references/cover-font-data.js).
 
 </details>

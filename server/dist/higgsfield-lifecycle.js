@@ -1,6 +1,6 @@
 /** A Higgsfield scene from the storyboard to its verified file: one gateway quote, spent at most once. */
 import { composeHiggsfieldScene } from './higgsfield-scene.js';
-import { higgsfieldOptions, model as higgsfieldModel } from './higgsfield-contract.js';
+import { HIGGSFIELD_MUSE, higgsfieldOptions, model as higgsfieldModel } from './higgsfield-contract.js';
 import { executeHiggsfield, higgsfieldReceipt, quoteHiggsfield, saveHiggsfieldOutput, verifyHiggsfieldOutput } from './higgsfield-video.js';
 import { mediaHash, resolveOutputFile } from './media-utils.js';
 import { quoteVideo } from './video-pricing.js';
@@ -73,7 +73,8 @@ export const higgsfieldLifecycle = {
             const pins = request && 'images' in request ? request.images.filter(pin => pin.shotId === shotId && pin.path === file) : [];
             const media = sceneArgs(plan).medias.findIndex(row => row.sourcePath === file && pins.some(pin => {
                 if (pin.role === 'end')
-                    return role !== 'opening' && row.role === 'end_image';
+                    return role !== 'opening' && (row.role === 'end_image' ||
+                        sceneArgs(plan).model === HIGGSFIELD_MUSE && row.role === 'image_references');
                 if (pin.role === 'start')
                     return row.role === 'start_image' || row.role === 'image_references';
                 return pin.role === 'composition' && row.role === 'image_references';

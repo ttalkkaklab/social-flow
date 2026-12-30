@@ -94485,7 +94485,7 @@ var init_msr_opening = __esm({
       referenceContinuity: referenceContinuitySchema.optional().describe("For scene-based gateway H3 requests, plan the endpoint compositions, visible bridge and story beats before shot images. Shot video keeps these on each shot."),
       durationSeconds: external_exports.number().finite().positive().optional().describe("Total generation time for this scene or part, across its ordered shots."),
       h3Pacing: h3PacingSchema.optional().describe("Set seconds once for the H3 scene or part. Attach shot pictures and describe actions in order. H3 chooses when to change views."),
-      sourceVideoPath: external_exports.string().trim().min(1).optional().describe("Explicit source MP4 to edit on gateway H3. A motion guide alone keeps the selected scene operation."),
+      sourceVideoPath: external_exports.string().trim().min(1).optional().describe("Explicit source MP4 to edit on gateway H3, HappyWan or Higgsfield Muse Video 2. A motion guide alone keeps the selected scene operation."),
       continuation: sceneContinuationSchema.optional(),
       motionReferencePaths: external_exports.array(external_exports.string().trim().min(1)).min(1).max(10).optional().describe("Local clips for camera movement and timing on a compatible reference route (up to 3 on FastH3/Seedance, 5 on Muse/Kling, 9 on Wan edit/extend, 10 on Wan reference). Paths are relative to the storyboard. An embedded soundtrack can consume a FastH3 audio slot."),
       prompt: external_exports.string().min(1).max(32e3).refine((text8) => !!text8.trim(), "Enter the complete scene prompt").optional().describe("One production prompt covering every shot in this scene, in storyboard order."),
@@ -96139,6 +96139,79 @@ var init_scene_edit_grammar = __esm({
   }
 });
 
+// src/higgsfield-contract.ts
+var HIGGSFIELD_ORIGIN, HIGGSFIELD_MUSE, HIGGSFIELD_MODELS, model2, ratios2, higgsfieldOptions, roleSchema, confirmedMedia, quoteSchema, receiptSchema2;
+var init_higgsfield_contract = __esm({
+  "src/higgsfield-contract.ts"() {
+    "use strict";
+    init_zod();
+    HIGGSFIELD_ORIGIN = "https://genai.astravision.co.kr";
+    HIGGSFIELD_MUSE = "muse_video_2_0";
+    HIGGSFIELD_MODELS = {
+      seedance_2_5: { resolutions: ["480p", "720p", "1080p", "4k"], imageLimit: 30, audioLimit: 10, videoLimit: 10 },
+      seedance_2_5_flash: { resolutions: ["480p", "720p"], imageLimit: 10, audioLimit: 5, videoLimit: 5 },
+      magi_2: { resolutions: ["1080p"], imageLimit: 10, audioLimit: 5, videoLimit: 5 },
+      [HIGGSFIELD_MUSE]: {
+        resolutions: ["720p"],
+        imageLimit: 20,
+        audioLimit: 5,
+        videoLimit: 5,
+        modes: ["generate", "video_edit", "video_extend"],
+        durationRange: [4, 30],
+        minVideoSeconds: 4,
+        maxVideoSecondsTotal: 30,
+        nativeAllDeliveries: true,
+        audioToggle: false,
+        nativeAudio: true,
+        openingImage: false,
+        endingImage: false,
+        referenceLabels: "at_compact",
+        promptReference: "skills/generate-cut-videos/references/prompt-muse.md"
+      }
+    };
+    model2 = external_exports.enum(Object.keys(HIGGSFIELD_MODELS));
+    ratios2 = external_exports.enum(["21:9", "16:9", "4:3", "1:1", "3:4", "9:16"]);
+    higgsfieldOptions = external_exports.object({
+      model: model2.optional(),
+      resolution: external_exports.string().optional(),
+      aspectRatio: ratios2.optional(),
+      generateAudio: external_exports.boolean().optional(),
+      maxCredits: external_exports.number().finite().nonnegative().optional(),
+      reserveUsd: external_exports.number().finite().nonnegative().optional(),
+      outputPath: external_exports.string().optional(),
+      filename: external_exports.string().optional()
+    }).strict();
+    roleSchema = external_exports.enum([
+      "start_image",
+      "end_image",
+      "image_references",
+      "audio_references",
+      "video_references"
+    ]);
+    confirmedMedia = external_exports.object({
+      role: roleSchema,
+      value: external_exports.string().min(1),
+      sha256: external_exports.string().regex(/^[a-f0-9]{64}$/)
+    });
+    quoteSchema = external_exports.object({
+      id: external_exports.string().uuid(),
+      workspace_id: external_exports.string().min(1),
+      request_key: external_exports.string().regex(/^[a-f0-9]{64}$/),
+      quote_ref: external_exports.string().min(1),
+      credits: external_exports.number().finite().nonnegative(),
+      gateway_origin: external_exports.literal(HIGGSFIELD_ORIGIN),
+      medias: external_exports.array(confirmedMedia)
+    });
+    receiptSchema2 = quoteSchema.extend({
+      status: external_exports.enum(["quoted", "submitting", "submitted", "completed", "failed"]),
+      adjustments: external_exports.record(external_exports.unknown()).default({}),
+      job_id: external_exports.string().min(1).nullable(),
+      result_url: external_exports.string().nullable(),
+      detail: external_exports.string().nullable()
+    });
+  }
+});
+
 // src/scene-prompt-profile.ts
 function sceneWritingGuide(profile) {
   return profile.writer ? authoring[profile.writer] : "Establish the opening and describe the ordered action, dialogue, transitions and final state in one scene.";
@@ -96158,8 +96231,9 @@ function promptGuidance(tool2, model3) {
   const page = tool2 === "astra_genai_img2video" || tool2 === "astra_genai_scene" && model3 !== "minimax-h3" ? pages.msr : profile.writer && pages[profile.writer];
   const series = profile.writer === "seedance" ? seedanceSeries(model3) : void 0;
   const note = series === "2.0" ? " This series follows shot numbers and does not follow timestamps, so leave each shot's length to the model." : series === "2.5" ? " Use numbered shots with the version-specific reference labels." : "";
-  const recommended = series === "2.0" ? seedance20 : series === "2.5" ? seedance25 : tool2 === "fasth3_omni_reference" ? fastH3 : tool2 === "muse_reference" || tool2 === "muse_extend" ? muse20 : void 0;
-  return { guide: sceneWritingGuide(profile) + note, ...page ? { reference: PAGES + page } : {}, ...recommended ? { recommended } : {} };
+  const recommended = series === "2.0" ? seedance20 : series === "2.5" ? seedance25 : tool2 === "fasth3_omni_reference" ? fastH3 : tool2 === "muse_reference" || tool2 === "muse_extend" || tool2 === "higgsfield_scene" && profile.writer === "muse" ? muse20 : void 0;
+  const guide = tool2 === "higgsfield_scene" && profile.writer === "muse" ? "Use @Image1 for appearance, @Audio1 for the corresponding speaker and @Video1 for motion. In edit and extension modes @Video1 is the source clip. Preserve the named voice bindings in the template." : sceneWritingGuide(profile) + note;
+  return { guide, ...page ? { reference: PAGES + page } : {}, ...recommended ? { recommended } : {} };
 }
 function referenceAdvice(recommended, counts) {
   if (!recommended) return [];
@@ -96181,6 +96255,7 @@ function referenceAdvice(recommended, counts) {
 }
 function scenePromptProfile(tool2, model3) {
   if (tool2 === "astra_genai_scene" && model3 === "minimax-h3") return { ...pictureTags, writer: "gatewayH3" };
+  if (tool2 === "higgsfield_scene" && model3 === HIGGSFIELD_MUSE) return { ...muse, allowsGeneratedVoice: true };
   const profile = operations[tool2 ?? ""] ?? ordered;
   if (profile.writer === "seedance" && seedanceSeries(model3) === "2.5")
     return { ...profile, ...tool2 === "seedance_reference" ? { referenceLabels: "at_indexed" } : {} };
@@ -96208,6 +96283,7 @@ var authoring, PAGES, pages, seedance20, seedance25, fastH3, muse20, ordered, ve
 var init_scene_prompt_profile = __esm({
   "src/scene-prompt-profile.ts"() {
     "use strict";
+    init_higgsfield_contract();
     authoring = {
       ltx: "Write one present-tense scene. Establish blocking, then describe each change of view and the visible state at the cut.",
       msr: "Place each cast member at their opening landmark. Pair their face and voice with the same cast ID. Keep every turn with its action and show what the listener does.",
@@ -97269,7 +97345,7 @@ function deliverScene(native2, expected, cut) {
   ], { timeout: 12e4 });
 }
 async function getGenaiVideoStatus(input2, planned, binding2) {
-  let receipt = receiptSchema2.parse(JSON.parse(fs17.readFileSync(input2.receiptPath, "utf8")));
+  let receipt = receiptSchema3.parse(JSON.parse(fs17.readFileSync(input2.receiptPath, "utf8")));
   if (binding2 && (path20.resolve(receipt.videoPath) !== path20.resolve(binding2.target) || binding2.jobId && receipt.jobId && receipt.jobId !== binding2.jobId))
     throw new Error("GenAI receipt does not belong to the approved output or job");
   if (receipt.expected && planned && JSON.stringify(receipt.expected) !== JSON.stringify(planned))
@@ -97278,7 +97354,7 @@ async function getGenaiVideoStatus(input2, planned, binding2) {
   if (!receipt.jobId) {
     if (!["scene", "video2video", "h3-upscale"].includes(receipt.operation)) throw new Error("GenAI submission identity is unknown; inspect server usage before retrying.");
     receipt = await withSceneSubmission(input2.receiptPath, async () => {
-      const current2 = receiptSchema2.parse(JSON.parse(fs17.readFileSync(input2.receiptPath, "utf8")));
+      const current2 = receiptSchema3.parse(JSON.parse(fs17.readFileSync(input2.receiptPath, "utf8")));
       if (current2.requestId !== receipt.requestId || current2.requestPath !== receipt.requestPath || current2.baseUrl !== receipt.baseUrl || current2.videoPath !== receipt.videoPath || current2.fingerprint !== receipt.fingerprint)
         throw new Error("GenAI receipt changed before recovery. Check the current submission.");
       return current2.jobId ? current2 : replayScene(current2, input2.receiptPath, input2.signal);
@@ -97466,7 +97542,7 @@ async function generateGenaiVideo(operation, input2, signal, polling = {}) {
     const deadline = Date.now() + 12e4;
     for (; ; ) {
       signal?.throwIfAborted();
-      const previous = receiptSchema2.parse(JSON.parse(fs17.readFileSync(receiptPath2, "utf8")));
+      const previous = receiptSchema3.parse(JSON.parse(fs17.readFileSync(receiptPath2, "utf8")));
       if (previous.baseUrl !== astraGenaiBaseUrl() || previous.operation !== operation || previous.fingerprint !== fingerprint || previous.videoPath !== videoPath)
         throw new Error("GenAI output receipt conflicts with this request; use a distinct output path.");
       if (previous.jobId) {
@@ -97553,7 +97629,7 @@ async function generateGenaiScene(args, signal, polling = {}) {
     return { ...result2, receiptPath: receiptPath2 };
   };
   if (fs17.existsSync(receiptPath2)) {
-    const previous = receiptSchema2.parse(JSON.parse(fs17.readFileSync(receiptPath2, "utf8")));
+    const previous = receiptSchema3.parse(JSON.parse(fs17.readFileSync(receiptPath2, "utf8")));
     if (previous.baseUrl !== astraGenaiBaseUrl() || previous.operation !== local4.mode || previous.fingerprint !== fingerprint || previous.videoPath !== videoPath)
       throw new Error("GenAI output receipt conflicts with this request; use a distinct output path.");
     return finish();
@@ -97617,7 +97693,7 @@ async function upscaleH3Video(input2) {
   const { receiptPath: receiptPath2, level } = h3UpscaleSchema.parse(input2);
   requireH3Origin();
   let current2 = path20.resolve(receiptPath2);
-  let parent = receiptSchema2.parse(JSON.parse(fs17.readFileSync(current2, "utf8")));
+  let parent = receiptSchema3.parse(JSON.parse(fs17.readFileSync(current2, "utf8")));
   if (parent.baseUrl !== astraGenaiBaseUrl() || parent.model !== "minimax-h3" || !["scene", "h3-upscale"].includes(parent.operation) || !parent.native || !parent.expected || parent.h3Stage === void 0)
     throw new Error("Use the receipt of a staged H3 scene from this gateway.");
   const firstLevel = parent.h3Stage;
@@ -97628,7 +97704,7 @@ async function upscaleH3Video(input2) {
     void 0,
     H3_STATUS_RETRIES
   );
-  parent = receiptSchema2.parse(JSON.parse(fs17.readFileSync(current2, "utf8")));
+  parent = receiptSchema3.parse(JSON.parse(fs17.readFileSync(current2, "utf8")));
   for (let next = firstLevel + 1; next <= level; next++) {
     if (parent.status !== "completed") throw new Error("Complete and download the source stage first.");
     const body = {
@@ -97663,7 +97739,7 @@ async function upscaleH3Video(input2) {
         native: twice(parent.native)
       });
     }
-    const saved = receiptSchema2.parse(JSON.parse(fs17.readFileSync(current2, "utf8")));
+    const saved = receiptSchema3.parse(JSON.parse(fs17.readFileSync(current2, "utf8")));
     if (saved.fingerprint !== fingerprint || saved.sourceJobId !== parent.jobId || saved.baseUrl !== parent.baseUrl || saved.videoPath !== videoPath || saved.h3Stage !== next || saved.operation !== "h3-upscale")
       throw new Error("H3 upscale receipt belongs to a different source.");
     result2 = await pollGenaiJob(
@@ -97672,7 +97748,7 @@ async function upscaleH3Video(input2) {
       void 0,
       H3_STATUS_RETRIES
     );
-    parent = receiptSchema2.parse(JSON.parse(fs17.readFileSync(current2, "utf8")));
+    parent = receiptSchema3.parse(JSON.parse(fs17.readFileSync(current2, "utf8")));
   }
   return {
     status: parent.status,
@@ -97701,13 +97777,13 @@ async function h3UploadPath(videoFilePath, level = 2) {
     }
     return videoFilePath;
   }
-  const receipt = receiptSchema2.parse(JSON.parse(fs17.readFileSync(receiptPath2, "utf8")));
+  const receipt = receiptSchema3.parse(JSON.parse(fs17.readFileSync(receiptPath2, "utf8")));
   if (receipt.h3Stage === void 0) return videoFilePath;
   if (fs17.realpathSync(receipt.videoPath) !== fs17.realpathSync(videoFilePath))
     throw new Error("H3 receipt does not belong to the selected upload file.");
   return (await upscaleH3Video({ receiptPath: receiptPath2, level: Math.max(level, receipt.h3Stage) })).videoPath;
 }
-var import_proper_lockfile3, GENERATION_MODES, sides, asset, GENAI_VIDEO_MODELS, localResolution, msrGuidanceFields, exactFrames, temporalImages, genaiSampling, loraName, genaiVisualSampling, textVideoFields, genaiTextToVideoSchema, msrReferences, genaiImageToVideoSchema, oneOf, genaiAudioToVideoSchema, GENAI_MSR_FRAMES, genaiMsrSchema, deployedModel, catalogCache, cachedModel, operationSchema, mediaContract, receiptSchema2, STATUS, genaiVideoStatusSchema, SUBMIT_TIMEOUT_MS2, accepted, genaiModes, H3_STATUS_RETRIES, h3UpscaleSchema;
+var import_proper_lockfile3, GENERATION_MODES, sides, asset, GENAI_VIDEO_MODELS, localResolution, msrGuidanceFields, exactFrames, temporalImages, genaiSampling, loraName, genaiVisualSampling, textVideoFields, genaiTextToVideoSchema, msrReferences, genaiImageToVideoSchema, oneOf, genaiAudioToVideoSchema, GENAI_MSR_FRAMES, genaiMsrSchema, deployedModel, catalogCache, cachedModel, operationSchema, mediaContract, receiptSchema3, STATUS, genaiVideoStatusSchema, SUBMIT_TIMEOUT_MS2, accepted, genaiModes, H3_STATUS_RETRIES, h3UpscaleSchema;
 var init_astra_genai_video = __esm({
   "src/astra-genai-video.ts"() {
     "use strict";
@@ -97914,7 +97990,7 @@ var init_astra_genai_video = __esm({
       frames: external_exports.number().int().positive().optional(),
       audio: external_exports.boolean()
     });
-    receiptSchema2 = external_exports.object({
+    receiptSchema3 = external_exports.object({
       version: external_exports.literal(1),
       baseUrl: external_exports.string(),
       operation: external_exports.string(),
@@ -98015,61 +98091,6 @@ var require_video_duration = __commonJS({
       };
     }
     module.exports = { minimumDuration: minimumDuration2, shotTiming };
-  }
-});
-
-// src/higgsfield-contract.ts
-var HIGGSFIELD_ORIGIN, HIGGSFIELD_MODELS, model2, ratios2, higgsfieldOptions, roleSchema, confirmedMedia, quoteSchema, receiptSchema3;
-var init_higgsfield_contract = __esm({
-  "src/higgsfield-contract.ts"() {
-    "use strict";
-    init_zod();
-    HIGGSFIELD_ORIGIN = "https://genai.astravision.co.kr";
-    HIGGSFIELD_MODELS = {
-      seedance_2_5: { resolutions: ["480p", "720p", "1080p", "4k"], imageLimit: 30, audioLimit: 10, videoLimit: 10 },
-      seedance_2_5_flash: { resolutions: ["480p", "720p"], imageLimit: 10, audioLimit: 5, videoLimit: 5 },
-      magi_2: { resolutions: ["1080p"], imageLimit: 10, audioLimit: 5, videoLimit: 5 }
-    };
-    model2 = external_exports.enum(Object.keys(HIGGSFIELD_MODELS));
-    ratios2 = external_exports.enum(["21:9", "16:9", "4:3", "1:1", "3:4", "9:16"]);
-    higgsfieldOptions = external_exports.object({
-      model: model2.optional(),
-      resolution: external_exports.string().optional(),
-      aspectRatio: ratios2.optional(),
-      generateAudio: external_exports.boolean().optional(),
-      maxCredits: external_exports.number().finite().nonnegative().optional(),
-      reserveUsd: external_exports.number().finite().nonnegative().optional(),
-      outputPath: external_exports.string().optional(),
-      filename: external_exports.string().optional()
-    }).strict();
-    roleSchema = external_exports.enum([
-      "start_image",
-      "end_image",
-      "image_references",
-      "audio_references",
-      "video_references"
-    ]);
-    confirmedMedia = external_exports.object({
-      role: roleSchema,
-      value: external_exports.string().min(1),
-      sha256: external_exports.string().regex(/^[a-f0-9]{64}$/)
-    });
-    quoteSchema = external_exports.object({
-      id: external_exports.string().uuid(),
-      workspace_id: external_exports.string().min(1),
-      request_key: external_exports.string().regex(/^[a-f0-9]{64}$/),
-      quote_ref: external_exports.string().min(1),
-      credits: external_exports.number().finite().nonnegative(),
-      gateway_origin: external_exports.literal(HIGGSFIELD_ORIGIN),
-      medias: external_exports.array(confirmedMedia)
-    });
-    receiptSchema3 = quoteSchema.extend({
-      status: external_exports.enum(["quoted", "submitting", "submitted", "completed", "failed"]),
-      adjustments: external_exports.record(external_exports.unknown()).default({}),
-      job_id: external_exports.string().min(1).nullable(),
-      result_url: external_exports.string().nullable(),
-      detail: external_exports.string().nullable()
-    });
   }
 });
 
@@ -112043,6 +112064,7 @@ function videoAdapterContracts(engine2, operation) {
   );
 }
 function nativeAllDeliveries(tool2, model3) {
+  if (tool2 === "higgsfield_scene") return model3 === HIGGSFIELD_MUSE;
   if (tool2 === "muse_reference" || tool2 === "muse_extend") {
     const m2 = model3 ?? "muse-video-2.0";
     return Boolean(MUSE_CONSTRAINTS[m2]?.nativeAllDeliveries);
@@ -112065,7 +112087,7 @@ function videoVoiceCapabilities(tool2) {
     nativeAllDeliveries: nativeAllDeliveries(tool2),
     postLipSync: false,
     lane: adapter2.voiceOnSubjects ? "conditional_reference" : adapter2.voice,
-    dialogue: scenePromptProfile(tool2).allowsGeneratedVoice ? "requires_model_generated_scene_voice" : adapter2.voiceOnSubjects ? "requires_subject_references" : adapter2.voice === "none" ? "refused" : "allowed",
+    dialogue: tool2 === "higgsfield_scene" ? "allowed" : scenePromptProfile(tool2).allowsGeneratedVoice ? "requires_model_generated_scene_voice" : adapter2.voiceOnSubjects ? "requires_subject_references" : adapter2.voice === "none" ? "refused" : "allowed",
     voiceReference: adapter2.voiceOnSubjects ? "backend_dependent_with_subject_references" : adapter2.voice !== "reference" ? "unsupported" : adapter2.voiceByBackend ? "backend_dependent" : "supported",
     suppliedSpeech: adapter2.voice === "supplied" ? "audio_conditioned_reencoded" : "unsupported",
     exactAudioPreservation: false,
@@ -112073,6 +112095,17 @@ function videoVoiceCapabilities(tool2) {
   };
 }
 function speechVideoCapabilities(provider, model3, operation, subjectReferences = false, generatedVoice = false) {
+  if (provider === "higgsfield" && nativeAllDeliveries("higgsfield_scene", model3) && (!operation || operation === "reference"))
+    return {
+      provider,
+      model: model3,
+      audioConditioning: false,
+      lipSync: false,
+      postLipSync: false,
+      nativeSpeech: true,
+      nativeVoiceover: true,
+      evidence: "Higgsfield Muse Video 2 speaks every authored line in its own soundtrack with optional speaker references."
+    };
   if (provider === "wan") {
     const spec = Object.hasOwn(WAN_CONSTRAINTS, model3) ? WAN_CONSTRAINTS[model3] : void 0;
     if (!spec || operation && !spec.operations.includes(operation))
@@ -112213,6 +112246,7 @@ var init_video_registry = __esm({
   "src/video-registry.ts"() {
     "use strict";
     init_local_video_models();
+    init_higgsfield_contract();
     init_astra_genai_desktop();
     init_zod();
     init_seedance_client();
@@ -115747,6 +115781,7 @@ function unsupportedPin(shot2, role3, frame2) {
   return new Error("scene_image_scope: Higgsfield cannot pin " + shot2 + " " + role3 + " at frame " + frame2 + ". Use a composition reference for this shot or pin a scene endpoint.");
 }
 function composeHiggsfieldScene(episode, board, cards, direction2, options) {
+  const muse3 = options.model === HIGGSFIELD_MUSE;
   const pinnedOpenings = /* @__PURE__ */ new Set();
   for (const card of cards) {
     const pins = card.timeline?.images ?? [];
@@ -115768,6 +115803,7 @@ function composeHiggsfieldScene(episode, board, cards, direction2, options) {
       bindSingleShotDialogue: true,
       orderedGuides: { adapter: "higgsfield", limit: spec.imageLimit },
       referenceOnlyGuides: options.model === "magi_2",
+      nativeAllDeliveries: muse3,
       ...direction2.stagedAction ? { guideLimit: spec.imageLimit } : {}
     }
   );
@@ -115788,7 +115824,11 @@ function composeHiggsfieldScene(episode, board, cards, direction2, options) {
       index2 = medias.filter((m2) => m2.role === role3).length;
       medias.push({ role: role3, sourcePath: file3 });
     }
-    return role3 === "start_image" ? "the opening frame" : role3 === "end_image" ? "the closing frame" : "@" + { image_references: "Image", audio_references: "Audio", video_references: "Video" }[role3] + " " + (index2 + 1);
+    return role3 === "start_image" ? "the opening frame" : role3 === "end_image" ? "the closing frame" : referenceLabel("higgsfield_scene", {
+      image_references: "image",
+      audio_references: "audio",
+      video_references: "video"
+    }[role3], index2 + 1, options.model);
   };
   const name2 = (key, label3) => {
     if (labels.has(key) && labels.get(key) !== label3) ambiguous.add(key);
@@ -115805,7 +115845,9 @@ function composeHiggsfieldScene(episode, board, cards, direction2, options) {
     const last = !image2.reference && image2.role === "end" && image2.frame === timeline.frameCount - 1;
     if (explicitStart && !first || image2.role === "end" && !last)
       throw unsupportedPin(image2.shotId, image2.role, image2.frame);
-    const role3 = first ? "start_image" : last ? "end_image" : "image_references";
+    if (muse3 && (explicitStart || image2.role === "end" && card.timeline?.images?.some((pin) => pin.role === "end")))
+      throw new Error("scene_image_scope: Muse accepts composition guides only. Remove explicit frame pins before planning.");
+    const role3 = muse3 ? "image_references" : first ? "start_image" : last ? "end_image" : "image_references";
     const label3 = labelFor(role3, image2.path);
     const owner = image2.character ?? image2.reference?.character;
     const id8 = image2.reference?.id;
@@ -115832,8 +115874,10 @@ function composeHiggsfieldScene(episode, board, cards, direction2, options) {
     if (media2.generateAudio !== void 0) audioChoices.add(media2.generateAudio);
     if (cards[index2].sound?.audioSource === "speech") audioChoices.add(false);
   }
-  if (/^(?:Audio:\s*)?silent\b/i.test(direction2.sound?.trim() ?? "")) audioChoices.add(false);
+  if (!muse3 && /^(?:Audio:\s*)?silent\b/i.test(direction2.sound?.trim() ?? "")) audioChoices.add(false);
   if (options.generateAudio !== void 0) audioChoices.add(options.generateAudio);
+  if (muse3 && audioChoices.has(false))
+    throw new Error("Higgsfield Muse always renders a native audio track. Describe silence in the prompt.");
   if (audioChoices.size > 1)
     throw new Error("scene_audio_conflict: all shots and the requested Higgsfield take must agree on generated audio");
   const generateAudio = [...audioChoices][0] ?? true;
@@ -115849,6 +115893,24 @@ function composeHiggsfieldScene(episode, board, cards, direction2, options) {
       ...cardMedia.flatMap((m2) => m2.referenceVideoPaths ?? [])
     ])
   ];
+  let mode;
+  if (muse3) {
+    const videos = cards.map((card) => card.visual?.video);
+    const edits = new Set([direction2.sourceVideoPath, ...videos.map((v) => v?.sourceVideoPath)].filter(Boolean));
+    const continuations = [direction2.continuation, ...videos.map((v) => v?.continuation)];
+    if (continuations.some((c) => c && "previousVideoId" in c))
+      throw new Error("Higgsfield Muse needs a local continuation clip. A Meta video ID cannot identify a Higgsfield input.");
+    const previous = new Set(continuations.flatMap((c) => c && "sourceVideoPath" in c ? [c.sourceVideoPath] : []));
+    if (edits.size + previous.size > 1 || edits.size && motions.length)
+      throw new Error("Higgsfield Muse edits need exactly one source video. Choose one edit or continuation input.");
+    mode = edits.size ? "video_edit" : previous.size ? "video_extend" : "generate";
+    const source4 = [...edits, ...previous][0];
+    if (source4) {
+      const label3 = labelFor("video_references", realpathSync20(path37.resolve(episode, "storyboard", source4)));
+      name2("source.video", label3);
+      descriptions2.add(mode === "video_edit" ? "Edit " + label3 + "." : "Continue from the last frame of " + label3 + ".");
+    }
+  }
   for (const [i2, file3] of motions.entries()) {
     const label3 = labelFor("video_references", realpathSync20(path37.resolve(episode, "storyboard", file3)));
     name2("motion" + (i2 + 1) + ".motion", label3);
@@ -115891,7 +115953,7 @@ function composeHiggsfieldScene(episode, board, cards, direction2, options) {
     Object.assign(speaker, {
       reference: turn2.voice,
       submittedReference: { path: file3, sha256: sha2564 },
-      audioIndex: Number(label3.split(" ")[1]),
+      audioIndex: Number(label3.match(/\d+$/)?.[0]),
       voiceRevision: sha2564
     });
     name2(turn2.speaker + ".voice", label3);
@@ -115922,20 +115984,41 @@ function composeHiggsfieldScene(episode, board, cards, direction2, options) {
         throw new Error(options.model + " needs readable " + role3 + " with at most 30 seconds total" + (options.model === "magi_2" ? " and at least 2 seconds per clip." : "."));
     }
   }
+  if (muse3) {
+    const limits = HIGGSFIELD_MODELS[HIGGSFIELD_MUSE];
+    const seconds2 = medias.filter((m2) => m2.role === "video_references").map((m2) => sampleSeconds(m2.sourcePath) ?? 0);
+    if (seconds2.some((s2) => s2 < limits.minVideoSeconds) || seconds2.reduce((sum, s2) => sum + s2, 0) > limits.maxVideoSecondsTotal)
+      throw new Error("Higgsfield Muse needs videos of at least 4 seconds each and at most 30 seconds combined.");
+  }
+  const boundTurns = turns.map((turn2) => {
+    if (muse3) {
+      const face2 = turn2.speaker + ".face";
+      const shot2 = cards[timeline.shotIds.indexOf(turn2.shotId)];
+      const lines2 = shot2.narration;
+      const inner = lines2?.find((line2) => line2.id === turn2.lineId)?.voiceoverKind === "inner_thought";
+      const delivery2 = turn2.delivery === "voiceover" ? inner ? "private inner voice, lips still" : "narration over the picture, lips still" : turn2.delivery === "off_screen" ? "voice from outside the frame" : "speaks";
+      return [
+        turn2.direction,
+        turn2.speaker,
+        turn2.delivery === "on_screen" && labels.has(face2) && !ambiguous.has(face2) && "from " + labels.get(face2),
+        delivery2 + (turn2.voice ? " in the voice of " + labels.get(turn2.speaker + ".voice") : "") + ":",
+        '"' + turn2.text + '"'
+      ].filter(Boolean).join(" ");
+    }
+    return [
+      turn2.direction,
+      turn2.speaker,
+      turn2.delivery === "off_screen" ? "speaks off screen:" : "says:",
+      '"' + turn2.text + '"'
+    ].filter(Boolean).join(" ");
+  });
   const shots = sceneTimelineWords({ ...timeline, audio: void 0 }, direction2, {
     modelFacing: true,
     modelPacedCuts: true,
     cutTiming: "action_beats",
     writer: "seedance",
     describeDelivery: true,
-    boundTurns: turns.map(
-      (turn2) => [
-        turn2.direction,
-        turn2.speaker,
-        turn2.delivery === "off_screen" ? "speaks off screen:" : "says:",
-        '"' + turn2.text + '"'
-      ].filter(Boolean).join(" ")
-    )
+    boundTurns
   });
   const continuity2 = direction2.referenceContinuity;
   const guidance = continuity2 ? [continuity2.opening, continuity2.bridge, continuity2.closing, ...continuity2.groups.map((g) => g.action)] : [];
@@ -115988,7 +116071,8 @@ function composeHiggsfieldScene(episode, board, cards, direction2, options) {
         tts: t2.text,
         delivery: t2.delivery,
         inlineCue: t2.direction,
-        shotNumber: cards.length > 1 ? i2 + 1 : void 0
+        shotNumber: cards.length > 1 ? i2 + 1 : void 0,
+        ...muse3 && t2.voice ? { voiceLabel: "{" + t2.speaker + ".voice}" } : {}
       }))),
       promptCast,
       composedTemplate,
@@ -116002,6 +116086,8 @@ function composeHiggsfieldScene(episode, board, cards, direction2, options) {
   }
   if (nonEnglishOutsideQuotes(prompt, lines))
     throw new Error("video_prompt_language: use English for direction and quote the original dialogue.");
+  if (muse3 && parseMuseAudioCopyDirectives(prompt).length)
+    throw new Error("muse_audio_copy_forbidden: episode voices are timbre references only");
   if ([...prompt].length > 2e4) throw new Error("scene_prompt_too_long: shorten the complete Higgsfield scene");
   const castVoices = [...speakers.values()];
   warnings.push(
@@ -116017,7 +116103,7 @@ function composeHiggsfieldScene(episode, board, cards, direction2, options) {
     { turns }
   ) : void 0;
   return {
-    args: { ...options, generateAudio, durationSeconds, prompt, medias },
+    args: { ...options, ...mode ? { mode } : {}, generateAudio, durationSeconds, prompt, medias },
     timeline,
     voiceContinuity,
     slots: binding2.slots,
@@ -116032,6 +116118,7 @@ var init_higgsfield_scene = __esm({
     init_scene_prompt();
     init_prompt_language();
     init_scene_prompt_profile();
+    init_muse_video();
     init_video_prompt();
     init_video_registry();
     init_video_voice();
@@ -116071,6 +116158,7 @@ async function quoteHiggsfield(key, args, inputs2) {
     {
       key,
       model: args.model,
+      ...args.mode ? { mode: args.mode } : {},
       prompt: args.prompt,
       duration: args.durationSeconds,
       generate_audio: args.generateAudio,
@@ -116080,7 +116168,7 @@ async function quoteHiggsfield(key, args, inputs2) {
     },
     6e5
   );
-  const snapshot2 = receiptSchema3.parse(raw);
+  const snapshot2 = receiptSchema2.parse(raw);
   if (snapshot2.status !== "quoted")
     throw new Error(snapshot2.detail ?? "Higgsfield quote is already " + snapshot2.status + ". Refresh its request or create a fresh request ID.");
   const quote = quoteSchema.parse(snapshot2);
@@ -116093,7 +116181,7 @@ async function quoteHiggsfield(key, args, inputs2) {
 async function higgsfieldReceipt(quote, submit2 = false) {
   gateway();
   const url = route + "/" + quoteSchema.parse(quote).id + (submit2 ? "/submit" : "");
-  const receipt = receiptSchema3.parse(await requestGenai(submit2 ? "POST" : "GET", url, void 0, 12e4));
+  const receipt = receiptSchema2.parse(await requestGenai(submit2 ? "POST" : "GET", url, void 0, 12e4));
   if (receipt.id !== quote.id || receipt.request_key !== quote.request_key || receipt.workspace_id !== quote.workspace_id || receipt.quote_ref !== quote.quote_ref || receipt.credits !== quote.credits || JSON.stringify(receipt.medias) !== JSON.stringify(quote.medias))
     throw new Error("Higgsfield receipt does not match the approved scene quote");
   return receipt;
@@ -116166,6 +116254,8 @@ async function saveHiggsfieldOutput(receipt, args, expectedSha256) {
   );
   if (saved.success)
     Object.assign(saved.meta, {
+      model: args.model,
+      promptSha256: createHash39("sha256").update(args.prompt).digest("hex"),
       quotedResolution: args.resolution,
       native: native2,
       sha256: sha2564
@@ -116301,7 +116391,7 @@ var init_higgsfield_lifecycle = __esm({
           const request2 = plan.sceneRequest;
           const pins = request2 && "images" in request2 ? request2.images.filter((pin) => pin.shotId === shotId && pin.path === file3) : [];
           const media2 = sceneArgs(plan).medias.findIndex((row3) => row3.sourcePath === file3 && pins.some((pin) => {
-            if (pin.role === "end") return role3 !== "opening" && row3.role === "end_image";
+            if (pin.role === "end") return role3 !== "opening" && (row3.role === "end_image" || sceneArgs(plan).model === HIGGSFIELD_MUSE && row3.role === "image_references");
             if (pin.role === "start") return row3.role === "start_image" || row3.role === "image_references";
             return pin.role === "composition" && row3.role === "image_references";
           }));
@@ -117959,6 +118049,39 @@ async function planManagedVideo(raw) {
     throw error2;
   }
 }
+function higgsfieldMuseHandoff(raw) {
+  const input2 = videoPlanSchema.parse(raw);
+  input2.purpose ??= "final";
+  const resolved = resolvePlanContext(input2);
+  if (resolved.tool !== "higgsfield_scene" || resolved.context.selection.model !== HIGGSFIELD_MUSE)
+    throw new Error("model_selection_mismatch: the MCP export requires Higgsfield Muse Video 2");
+  const plan = withBoardAdvice(storyboardPlan(input2, resolved), resolved.context, input2.sceneNo);
+  const scene = plan.args;
+  return {
+    execution: "higgsfield_mcp_handoff",
+    executable: false,
+    videoSubmitted: false,
+    requestId: plan.requestId,
+    sceneNo: plan.sceneNo,
+    shotIds: plan.shotIds,
+    storyboardDigest: plan.id,
+    params: {
+      model: scene.model,
+      mode: scene.mode,
+      prompt: scene.prompt,
+      duration: scene.durationSeconds,
+      aspect_ratio: scene.aspectRatio,
+      count: 1
+    },
+    mediaInputs: scene.medias.map((m2) => ({ ...m2, sha256: plan.inputs[m2.sourcePath] })),
+    requiredPictures: plan.requiredPictures,
+    authoredTurns: plan.authoredTurns,
+    promptGuidance: plan.promptGuidance,
+    maxCredits: scene.maxCredits,
+    reserveUsd: scene.reserveUsd,
+    liveQuoteRequired: true
+  };
+}
 async function prepareManagedPlan(input2) {
   const resolved = resolvePlanContext(input2);
   const { context: context3 } = resolved;
@@ -119379,6 +119502,7 @@ function buildQuotedPlan(input2, context3, tool2, quoted) {
     quote,
     execution: "server",
     speechRoute: context3.speechRoute,
+    ...context3.authoredTurns?.length ? { authoredTurns: context3.authoredTurns } : {},
     ...direction2.prompt === void 0 ? {} : { authoredPrompt: direction2.prompt },
     sceneDurationSeconds: args.durationSeconds,
     ...composed.voiceContinuity ? { voiceContinuity: composed.voiceContinuity } : {},
@@ -119393,7 +119517,7 @@ function buildQuotedPlan(input2, context3, tool2, quoted) {
 function buildVideoPlan(input2, { context: context3, tool: tool2, sceneTool }, persist, fitStep = 0) {
   const shotSourceVideo = context3.shot.visual?.video?.sourceVideoPath;
   const boardSourceVideo = context3.sceneDirection?.sourceVideoPath ?? shotSourceVideo;
-  if (boardSourceVideo && tool2 !== "wan_edit" && !(sceneTool && context3.selection.model === "minimax-h3"))
+  if (boardSourceVideo && tool2 !== "wan_edit" && !(tool2 === "higgsfield_scene" && context3.selection.model === HIGGSFIELD_MUSE) && !(sceneTool && context3.selection.model === "minimax-h3"))
     throw new Error("scene_inputs_unsupported: the selected scene adapter cannot edit a source video. Use compatible motion references or compose the action in the shot pictures.");
   if (tool2 === "wan_edit" && boardSourceVideo) {
     if (input2.args.sourceVideoPath !== void 0) throw new Error("scene_image_scope: declare sourceVideoPath once on the storyboard");
@@ -121813,6 +121937,7 @@ var init_video_routing = __esm({
     init_scene_camera_review();
     init_production_workflow();
     init_ltx_desktop_local();
+    init_higgsfield_contract();
     init_fasth3_lifecycle();
     init_video_lifecycle();
     init_image_media();
@@ -160749,6 +160874,7 @@ TOOLS.push(
     description: "For an applied H3 camera pair use its group key as part once for both shots. Otherwise plan one generated scene with episode, sceneNo and requestId, or on a shot-video board (STORY.shotVideoVersion 1 or 2) one shot with part set to its shot id: that call carries the shot's own camera work, three states, start image and the cast it shows, and is refused until the shot states them (scene_shot_required, shot_camera_required, shot_action_required). Its length is planned from what the shot holds: its lines at the board language's rate, or a longer staged action the card states as duration, on the model's clip grid. Every generated shot needs a storyboard opening (shot_image_required). On version 2 keep the continuous run within 14 seconds. Inspect requiredPictures for ordered moment IDs, shot IDs, file hashes and adapter fields. Unsupported combinations report each unmapped shot, frame and input before a plan can be approved. The result contains member shotIds, image and voice bindings, a quote, the named promptTemplate of what the call renders and a plan ID for video_approve and video_execute. For a revision, compare changed prompt lines and reference slots in revisionComparison before generation. Name the previous request or exact plan, or use purpose revision to compare the selected take in this production store. For an unpaired shot the plan carries that one shot: revise its direction on the card (shot_icons, shot_prompt) and save an authored prompt with prompt_write and part set to the shot id; a scene there has no prompt, referenceContinuity or parts, and each shot has its own ten attempts. On other boards a plan carries the whole scene. It compiles all member shots in playback order, including framing, actions, timed image roles, cut boundaries and one continuous audio track, and the first shot can use the scene opening. On shot_image_unbound, use splitBefore and shotGroups to author parts of the same scene and replan them. Edit shot directions and referenceContinuity, or save the exact wording in story_scene.videoDirection.prompt; every route sends it, gateway H3 included. Keep all original shots in one request, including in a production copy. A scene generated in parts (story_scene parts) is planned once per part with part (A for the first); each part is one request over its own shots, with its own ten attempts, and keeps the scene number. On the GenAI engine the call is one scene-mode request (POST /v1/generations, mode scene): the prompt keeps its {name} placeholders, the gateway numbers them, and /v1/generations/validate confirms the numbering, frames and cuts before the plan is saved (sceneValidation). promptGuidance carries the writing sentence for the selected model, its reference page and an advice entry for each count outside the range the vendor guide recommends; advice never refuses a plan. The planner uses the authored speech delivery, scene soundtrack, pinned voices and model-generated voice choice to select a supported operation. Voice and image capacity apply to the selected render. No generation.",
     inputSchema: { ...videoContextSchema, properties: {
       ...videoContextSchema.properties,
+      higgsfieldHandoff: { type: "boolean", description: "Explicit Higgsfield Muse Video 2 MCP export only. Returns local ordered references, hashes and generation parameters without upload, credit quote, approval or executable plan. Use the host MCP for a fresh quote and obtain consent before submission." },
       wholeScene: { type: "boolean", enum: [true], description: "Storyboard authoring mode. Requires one native request for the complete scene. Refuses a route that would split it." },
       prompt: { type: "string", minLength: 1, maxLength: 32e3, description: "Optional assertion of the complete storyboard prompt. Save revisions with story_scene.videoDirection.prompt and combine the original scene\u2019s shot directions in its one prompt. For an unpaired shot the prompt is one shot\u2019s: save it with prompt_write and part set to the shot id." },
       sceneNo: { type: "integer", minimum: 1, description: "Storyboard scene number. Plans one clip for all its ordered shots, with part for the shots of that part, or on a shot-video board for the saved pair or unpaired shot named by part." },
@@ -162645,6 +162771,7 @@ init_project();
 // src/speech.ts
 init_shot_composition();
 init_scene_prompt_profile();
+init_higgsfield_contract();
 init_video_image_inputs();
 init_video_routing();
 init_video_voice();
@@ -162717,6 +162844,7 @@ var speechManageSchema = external_exports.object({
   capabilities: external_exports.object({ provider: external_exports.string().min(1), model: external_exports.string().min(1), audioConditioning: external_exports.boolean(), lipSync: external_exports.boolean(), postLipSync: external_exports.boolean(), nativeSpeech: external_exports.boolean().optional(), nativeVoiceover: external_exports.boolean().optional(), evidence: external_exports.string().min(1) }).strict().optional()
 }).strict();
 var hash10 = (s2) => createHash64("sha256").update(s2).digest("hex");
+var nativeAllBinding = (binding2) => ["gemini-omni", "muse", "wan", "kling"].includes(String(binding2.provider)) || binding2.provider === "higgsfield" && binding2.model === HIGGSFIELD_MUSE;
 var object7 = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : {};
 var speechContract = () => nodeModule13.createRequire(import.meta.url)("../../skills/_shared/speech-contract.js");
 var videoSeconds2 = (file3) => Number(execFileSync39(
@@ -162966,7 +163094,7 @@ function manageSpeech(args, options = {}) {
       if (speechRevision(line2, character(line2.speaker)) !== prior) {
         const video2 = object7(object7(scene.visual).video);
         const binding2 = object7(video2.speechBinding);
-        const nativeAllTake = binding2.mode === "native" && ["gemini-omni", "muse", "wan", "kling"].includes(String(binding2.provider));
+        const nativeAllTake = binding2.mode === "native" && nativeAllBinding(binding2);
         const changedRoute = !nativeAllTake && speechContract().invalidateVoiceoverChange(scene, priorLines);
         invalidated = { audio: oldAudio || null, video: nativeAllTake || changedRoute || Object.keys(video2).length && (line2.delivery === "on_screen" || oldDelivery === "on_screen" || Object.hasOwn(args.patch, "acting")) || ["audio_conditioned", "post_lipsync"].includes(String(binding2.mode)) ? video2 : null, edit: true };
         delete line2.audio;
@@ -163334,7 +163462,7 @@ function manageSpeech(args, options = {}) {
       ttsPlan: { generator: result2.generator, generation: result2.generation, speechContext }
     };
   }) : void 0;
-  return { revision: hash10(readFileSync72(file3)), changed, invalidated, plan, timing: timing3, ...soundtrack ? { soundtrack } : {}, ...clearedTrim ? { clearedTrim } : {}, ...voiceWarnings.length ? { voiceWarnings } : {}, ...audioPlans ? { audioPlans } : {}, lines: selected.map(({ scene, index: index2, line: line2 }) => ({ shot: index2 + 1, shotId: scene.id, ...line2, characterName: character(line2.speaker)?.name, voice: character(line2.speaker)?.tts, generationPlan: inspectionAudioPlan(line2, character(line2.speaker), { boardDir: dirname22(file3), board: win }), audioProvenanceStatus: (line2.delivery !== "voiceover" || ["gemini-omni", "muse", "wan", "kling"].includes(String(object7(object7(object7(scene.visual).video).speechBinding).provider))) && object7(object7(scene.visual).video).speechStatus !== "stale" && object7(object7(object7(scene.visual).video).speechBinding).mode === "native" ? "native_speech" : audioProvenanceStatus(line2, character(line2.speaker)), speechRevision: speechRevision(line2, character(line2.speaker)), audioCurrent: currentAudio(line2, character(line2.speaker)) })) };
+  return { revision: hash10(readFileSync72(file3)), changed, invalidated, plan, timing: timing3, ...soundtrack ? { soundtrack } : {}, ...clearedTrim ? { clearedTrim } : {}, ...voiceWarnings.length ? { voiceWarnings } : {}, ...audioPlans ? { audioPlans } : {}, lines: selected.map(({ scene, index: index2, line: line2 }) => ({ shot: index2 + 1, shotId: scene.id, ...line2, characterName: character(line2.speaker)?.name, voice: character(line2.speaker)?.tts, generationPlan: inspectionAudioPlan(line2, character(line2.speaker), { boardDir: dirname22(file3), board: win }), audioProvenanceStatus: (line2.delivery !== "voiceover" || nativeAllBinding(object7(object7(object7(scene.visual).video).speechBinding))) && object7(object7(scene.visual).video).speechStatus !== "stale" && object7(object7(object7(scene.visual).video).speechBinding).mode === "native" ? "native_speech" : audioProvenanceStatus(line2, character(line2.speaker)), speechRevision: speechRevision(line2, character(line2.speaker)), audioCurrent: currentAudio(line2, character(line2.speaker)) })) };
 }
 
 // src/acting-review.ts
@@ -167412,6 +167540,12 @@ function capabilityStatus() {
           note: "heygen_img2video (silent cuts, first frame pinned) \xB7 heygen_reference (panels, start image, voice sample; first frame not pinned)"
         },
         {
+          provider: "higgsfield (gateway credentials)",
+          configured: has(config.astraGenaiApiKey),
+          needs: "ASTRA_GENAI_API_KEY",
+          note: "higgsfield_scene includes Muse Video 2 (muse_video_2_0). A live quote checks gateway deployment and workspace access. video_plan higgsfieldHandoff exports Muse inputs locally for an explicit host MCP request."
+        },
+        {
           provider: "muse (Meta Muse Video 2)",
           configured: has(config.metaModelApiKey),
           needs: "META_MODEL_API_KEY",
@@ -169266,9 +169400,9 @@ ROUTES.flow_session = async (args) => text7(JSON.stringify(await flowSession(arg
 ROUTES.video_group_preview = async (args) => text7(JSON.stringify(previewVideoGroups(args), null, 2));
 ROUTES.video_group_apply = async (args) => text7(JSON.stringify(applyVideoGroups(args), null, 2));
 ROUTES.video_plan = async (args) => {
-  const input2 = videoPlanSchema.parse(args);
+  const { higgsfieldHandoff, ...input2 } = videoPlanSchema.extend({ higgsfieldHandoff: external_exports.boolean().optional() }).parse(args);
   try {
-    return text7(JSON.stringify(await planManagedVideo(input2), null, 2));
+    return text7(JSON.stringify(higgsfieldHandoff ? higgsfieldMuseHandoff(input2) : await planManagedVideo(input2), null, 2));
   } catch (error2) {
     const report2 = error2?.report;
     if (report2?.videoSubmitted === false) return seedancePreflightError({ ...report2, executable: false, requestId: input2.requestId });

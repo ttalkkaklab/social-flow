@@ -61,6 +61,7 @@ export async function quoteHiggsfield(
     {
       key,
       model: args.model,
+      ...(args.mode ? { mode: args.mode } : {}),
       prompt: args.prompt,
       duration: args.durationSeconds,
       generate_audio: args.generateAudio,
@@ -174,6 +175,8 @@ export async function saveHiggsfieldOutput(receipt: HiggsfieldReceipt, args: Hig
   );
   if (saved.success)
     Object.assign(saved.meta, {
+      model: args.model,
+      promptSha256: createHash('sha256').update(args.prompt).digest('hex'),
       quotedResolution: args.resolution,
       native,
       sha256,
