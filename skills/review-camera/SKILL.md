@@ -37,14 +37,18 @@ The full episode review runs on request. Every scene receives the following scop
 Check `scene_camera_review` with `action:"status"` once per board. Omit
 `sceneNos` for all scenes or pass the scenes in scope. For an individual
 retake use `sceneNo` and `shotId` together to check the effective receipt.
-Reuse a current `ready` decision for that scope. Prepare and record only
-the missing, stale or revised scopes. Resolve open findings first. A scene
+Reuse a current `ready` decision for that scope. On a shot-video board one
+scene reading also approves every shot that has an assessment row of its own.
+When a scene lists `recheckShotIds`, prepare only those shots. An empty list
+leaves no shot to read. A camera pair, a shared take and `storyboard_apply`
+prompt edits use the scene receipt, so read the whole scene again for those.
+Without the list prepare the whole scene. Resolve open findings first. A scene
 status describes its scene receipt. Read `shotOverrides` for individual
 shots whose effective decision differs from the scene. Recheck after any relevant board or picture change.
 
 Clear `blockedBy` before asking for an approval. Each line is a board defect that makes `ready` impossible, such as a missing camera decision, a stale intent or a required moment outside the crop. Send all of them to the director together and check the repaired board again. An empty list approves nothing. A review meant to diagnose the problem may still read the packet and record `needs_changes`.
 
-On a stale scope, `changedShotIds` and `sharedChanged` say where to look first. With `changeScope:"unknown"` the receipt cannot say what moved. Either way every shot in that scope needs a fresh assessment, including the ones that did not change. When a replaced opening made the review stale, have the new opening checked before issuing the guides that depend on it.
+On a stale scope, `changedShotIds` and `sharedChanged` say where to look first. With `changeScope:"unknown"` the receipt cannot say what moved. Assess every shot of the scope you prepare. A scene scope covers the unchanged shots again, so use the shot scopes in `recheckShotIds` when the status lists them. When a replaced opening made the review stale, have the new opening checked before issuing the guides that depend on it.
 
 ### Give the reviewer the evidence first
 
@@ -56,11 +60,16 @@ Give one fresh reviewer the packets, their files and each `revision`. Leave earl
 2. Compare that account with `feel` and `info`. Answer each conflict that allows an exception by its `code` and `momentId`.
 3. Open the receipts in `priorReviews` last. Say in `corrections` how the current evidence answers an open objection, or keep the objection open.
 
-For each scope the reviewer returns the packet `revision` and `review:{reviewer,independent:true,verdict,assessments,corrections?}`. Every shot ID appears once with its own observation, alternative and reason. Save them as returned with `action:"record"` and `items`. Each row succeeds or fails alone, so send only the failed rows again. `not_attempted` means the board moved during the call: prepare those scopes again and have them read again. Never copy one verdict to another scope or move a saved review to a new revision.
+For each scope the reviewer returns the packet `revision` and `review:{reviewer,independent:true,verdict,assessments,corrections?,openShotIds?}`. Every shot ID appears once with its own observation, alternative and reason. A row that covers several shots approves the scene and none of those shots alone. Save them as returned with `action:"record"` and `items`. Each row succeeds or fails alone, so send only the failed rows again. `not_attempted` means the board moved during the call: prepare those scopes again and have them read again. Never copy one verdict to another scope or move a saved review to a new revision.
+
+When only some shots of a shot-video scene fail, record `needs_changes` and list every shot that has to change in `openShotIds`. The other shots stay approved. At a join list the side that must change. If that side opens the next scene, list the outgoing shot and read this whole scene again after the repair. Leave the list out when the finding is about the scene as a whole. That closes every shot in it.
+
+Keep required defects apart from taste. Write an optional improvement as a note in the assessment and record `ready`. A finding that needs a new picture names the picture file and the place in it where the problem shows. Lower an earlier required finding only on new evidence.
 
 For one independently rendered shot on a shot-video board, include its
 `shotId` and `sceneNo` in both prepare and record. Check both joins and the
-shot's own camera plan. This approval covers only that shot. Shared takes
+shot's own camera plan. Follow props, hands, knowledge and reveals through the
+whole scene in `sceneActions`. This approval covers only that shot. Shared takes
 and scene approvals require the full scene packet.
 
 Compare `imageMarks` with the shot’s viewer response and discovery order. For each mark identify what the viewer sees first, whose reaction is readable and which consequence must wait. Inspect the matching Blender frame. Check the optical depth and screen positions of visible heads, prop grips and set centres. Challenge an omitted listener or a sudden emotional reset. Resolve a visible cast conflict before approval. A missing measurement gives no proof of absence.
@@ -81,7 +90,7 @@ At a change in expectation, compare two rendered camera positions before choosin
 
 For each shot, describe an observable cue, a different camera choice, and what that choice would cost the viewer. Record `needs_changes` when the evidence is missing. For a deliberate exception, give that shot its own assessment and a specific `conflictResolutions` entry for every active `code` and `momentId` pair. Copy `momentId` from the conflict when present. Explain each moment separately. A conflict on a `requiresRead` moment needs a correction to the board. A previous approval can become stale when it fails these checks. Keep the old record for comparison.
 
-Read `sceneEdit` in the packet. In the assessment for the outgoing shot, compare the last visible action with the next angle, subject arrangement, eyeline and sound perspective. Challenge the effect against a straight cut and check each explicit part entry. For a J-cut compare the first audible onset with the picture lead. A silent action or pause before the line can consume that lead. For a dip compare its fades and zero inserted hold with the written timing. Record a discrepancy as `needs_changes`.
+Read `sceneEdit` in the packet. A shot packet carries it when that shot is an end of the join. In the assessment for the outgoing shot, compare the last visible action with the next angle, subject arrangement, eyeline and sound perspective. Challenge the effect against a straight cut and check each explicit part entry. For a J-cut compare the first audible onset with the picture lead. A silent action or pause before the line can consume that lead. For a dip compare its fades and zero inserted hold with the written timing. Record a discrepancy as `needs_changes`.
 
 Check `openReviews` alongside `lastReview` (`priorReviews` in a compact packet) when switching between a shot and the whole scene. Correct the rejected shot before approving it separately. Editing another shot leaves the objection open.
 

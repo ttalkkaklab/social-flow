@@ -145,6 +145,25 @@ test('a shot-video board reads and saves one video prompt per shot, bound to tha
   assert.match(savedWithWarning.reviewWarning,/hand-authored/);
   assert.equal(readFileSync(alias,'utf8'),'<p>Hand-authored review</p>');
   assert.match(readBoard(dir).win.SCENES[0].videoDirection.prompt,/^\[Storyboard camera\] [^\n]*\nHold the camera fixed for this setup\. The key drops\.\nPlay the described actions in order\.$/);
+
+  // A batch asks each shot for its approval. The scene reading of an edited board still covers the shots nobody touched.
+  const camera = args => call('scene_camera_review',{episode,sceneNo:1,...args});
+  const read = async (ids,shotId) => camera({action:'record',shotId,expectedRevision:(await camera({action:'prepare',shotId})).revision,
+    review:{reviewer:'Independent reader',independent:true,verdict:'ready',assessments:ids.map(id=>({shotIds:[id],observation:'The key is lit in '+id+'.',alternative:'One wide hold for '+id+'.',reason:'The courier must be seen in '+id+'.'}))}});
+  await read(['s0001','s0002']);
+  const file = join(dir,'scenes.js');
+  writeFileSync(file,readFileSync(file,'utf8').replace('The courier catches it.','The courier catches it late.'));
+  const batch = async words => {
+    const {sha256,boardRevision} = await call('prompt_read',{episode});
+    return call('prompt_write',{episode,expectedSha256:sha256,expectedBoardRevision:boardRevision,videoPrompts:[
+      {sceneNo:1,part:'s0001',prompt:'Hold the camera fixed for this setup. The key drops '+words+'.'},{sceneNo:1,part:'s0002',prompt:'The courier catches the key '+words+'.'}]});
+  };
+  const [status] = (await camera({action:'status'})).scenes;
+  assert.deepEqual([status.status,status.recheckShotIds],['stale',['s0002']]);
+  assert.deepEqual((await call('prompt_read',{episode})).cameraReviews[0].recheckShotIds,['s0002']);
+  await assert.rejects(batch('late'),/camera_review_required/);
+  await read(['s0002'],'s0002');
+  assert.equal((await batch('late')).written,true);
 });
 
 test('prompt_read narrows every section to the named scenes and keeps their numbers', async t => {
@@ -251,14 +270,17 @@ test('a camera batch keeps each scope independent, stops once the board moves an
   const mixed=await invoke({action:'record',compact:true,items:rows});
   assert.equal(mixed.isError,true);
   const {reviewedAt,...saved}=mixed.results[0].value;
-  assert.deepEqual(saved,{sceneNo:1,reviewer:'Reader',verdict:'ready',revision:first.revision,receipt:receipt('1')});
+  assert.deepEqual(saved,{sceneNo:1,reviewer:'Reader',verdict:'ready',revision:first.revision,receipt:receipt('1'),approvedShotIds:['s0001']});
   assert.deepEqual(JSON.parse(readFileSync(receipt('1'),'utf8')).assessments,rows[0].review.assessments);
   assert.equal(mixed.results[1].error.code,'camera_review_stale');
   assert.ok(!existsSync(receipt('2-s0003')));
   rows[1].expectedRevision=third.revision;
   const retried=await invoke({action:'record',items:[rows[1]]});
   assert.equal(retried.isError,false);
-  assert.deepEqual(retried.results[0].value,JSON.parse(readFileSync(receipt('2-s0003'),'utf8')));
+  // The file keeps the narrower hash that every installed build compares against a rejected scope.
+  const stored=JSON.parse(readFileSync(receipt('2-s0003'),'utf8'));
+  assert.notEqual(stored.revision,third.revision);
+  assert.deepEqual(retried.results[0].value,{...stored,revision:third.revision});
 
   // The short packet carries the same evidence and points to the earlier review instead of repeating it.
   const full=await call('scene_camera_review',{episode,action:'prepare',sceneNo:1});
