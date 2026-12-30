@@ -2,6 +2,8 @@
 
 Use the latest Google Lyria for new songs, instrumentals, scores and musical audience effects. Check [Google's music guide](https://ai.google.dev/gemini-api/docs/music-generation), account access and `music_catalog` before generation. On 2026-12-27 the model is `lyria-4`. Save `models.music` with engine `lyria` and the verified model. Apply an episode override for a stale snapshot. Keep existing recordings and intentional silence. Leave a cue pending if the latest model is unavailable and report why.
 
+For a planned TikTok Shop affiliate link, [check the linking method and music rights](../publish/references/tiktok-shop-affiliate.md#before-production) before spending credits. Keep the cut with dialogue and scene sound alongside the scored master. Record license evidence for reused music as well as new cues.
+
 Use the current per-request quote as `reserveUsd` from the first preview. The estimate alone grants no spending authority. The episode's `production.musicAuthorization` or `.social-flow/music-authorization.json` must cover the request. Record the approval reference and limits in USD, attempts and concurrency. Keep a single stable request ID through preview, confirmation and receipt recovery.
 
 1. Read `story_music` and follow `intentTrace` across the cut. Use `shot.feel` and `shot.info` to choose one musical action per change in the viewer's expectations. Group sustained music into one span. Do not restart on each shot. Always set `direction.style` to a concrete genre, era or idiom for non-stinger cues (`music_plan` blocks cues missing `style`).

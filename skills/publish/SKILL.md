@@ -1,13 +1,13 @@
 ---
 name: publish
 description: >
-  Publishes finished episodes and their first comments to SNS. Use when the
+  Publishes episodes and first comments or adds TikTok Shop affiliate links. Use when the
   user asks to "게시해", "올려줘", "SNS 게시", "첫 댓글 달아줘", "publish to social", "스레드/인스타/페북/유튜브/틱톡에 올려", or once
   production is done. Takes the per-platform content under
   data/[channel]/episodes/[topic]/output/ through account checks and public media hosting,
   stops for the user's publishing authorization, publishes through the social-flow platform
   tools (Threads, Instagram and Facebook post at once; YouTube uploads private and flips
-  public with youtube_update; TikTok uploads private, verifies its cover in ego lite,
+  public with youtube_update; TikTok uploads private, verifies its cover,
   then makes the same post public), posts authorized character-and-hook first comments,
   and records post and comment outcomes in publish-log.md.
 argument-hint: "<channel> <topic> [platformCSV|auto]"
@@ -24,11 +24,19 @@ Before youtube_publish use episode_packaging read. Pass the verified handoff tit
 
 Read `data/<channel>/profile.md` before preparing a post from
 `data/<channel>/episodes/<topic>/`. Apply that channel's instructions for product
-links, commission disclosures and covers to each platform's draft. If
-`storyboard/commerce.json` exists (from [story commerce](../story-commerce/SKILL.md)),
-check `status` and `holds` before uploading or flipping a private post public: when
-`status` is `"pending_evidence"` or `"pending_selection"`, or `holds` is non-empty,
-keep the post in draft/private and record the blocker in `output/publish-log.md`.
+links, commission disclosures and covers to each platform's draft.
+
+For a TikTok Shop affiliate link, follow the [market and music checks](references/tiktok-shop-affiliate.md)
+even when the episode predates `storyboard/commerce.json`. For a link on an existing post,
+verify its ID and use [Link Products](references/tiktok-shop-affiliate.md#existing-post).
+Skip hosting, uploading, changing visibility and first comments for a link-only request.
+For a new video, attach the product during [the initial upload](references/tiktok-shop-affiliate.md#new-upload).
+
+If `storyboard/commerce.json` exists (from [story commerce](../story-commerce/SKILL.md)),
+check `status` and `holds` before uploading, linking or releasing a post.
+If `status` is `"pending_evidence"` or `"pending_selection"`, or `holds` is non-empty,
+leave existing posts unchanged, keep new ones private and record the blocker in
+`output/publish-log.md`.
 When `status` is `"confirmed"`, treat Stage 3 handoff notes as advisory proposals
 only: verify visual parity against the **exact** master file SHA-256 being uploaded
 (`revisions.verifiedMasterSha256` — if `publish` rebuilds or replaces the master
@@ -62,7 +70,7 @@ outcomes in §5. Skip media hosting and video upload; do not republish an existi
 
 Publishes the finished artifacts in `output/` with the per-platform publish tools.
 **Threads, Instagram and Facebook post the moment the tool is called; YouTube uploads
-private (rule 9). TikTok starts private and becomes public only after the browser cover
+private (rule 9). TikTok starts private and becomes public only after the cover
 step below.** The user's approval (§1) and the native permission prompt that fires on
 every publish call (never pre-approved) are the two lines of defense. Don't nudge the user
 into promoting that prompt to "always allow".
@@ -476,7 +484,7 @@ permalink, say).
 After each platform's public post is confirmed, publish its authorized
 `output/<platform>/first-comment.md` following
 [episode first comments](../_shared/first-comment.md). This includes browser-published
-posts and TikTok only after the browser cover and public-visibility checks finish;
+posts and TikTok only after the cover and public-visibility checks finish;
 inbox drafts and completed private Direct Posts wait for their actual public post. Record `output/first-comments.json` before sending and verify
 the author and text afterward. Reuse the Facebook comment above and any approved Threads
 self-reply rather than creating duplicate opening comments.
@@ -630,12 +638,11 @@ all existing episode snapshots. Pending connection state does not authorize uplo
 
 ## TikTok video delivery
 
-**Owner directive (2026-11-18): upload private → edit and verify the cover in
-browser → make the same post public.** This order applies to every channel and
-both browser and API-assisted uploads. A private upload is not a completed public
-publication. Read [TikTok private upload and cover](references/tiktok-private-cover.md)
-for the browser steps, saved evidence and recovery. Do not upload publicly first
-and plan to fix the cover afterwards.
+**Stage privately, verify the cover, then release the same item.** If the channel
+requires a native app, follow its instructions for staging, cover and release.
+Use the browser and API routes below only where the channel permits them.
+Read [TikTok private upload and cover](references/tiktok-private-cover.md)
+for browser steps, evidence and recovery. Never upload publicly to fix a cover later.
 
 Use the channel's clean final video and approved caption; for Mochi & Bơ use the
 Vietnamese caption. Match the live account to the channel before uploading. Reuse
