@@ -33,6 +33,14 @@ test('a start image over a staged frame names each stand-in by its place and bin
   assert.deepEqual([unnamed, missing], [['guard'], ['herald']]);
 });
 
+test('the outfit sentence points only at people whose body picture was sent', () => {
+  const words = people => stagedFramePrompt({ figures: [figure('king', 70, 10, 2), figure('guest', 30, 10, 4)], people }).prompt;
+  const face = { face: 'Image 2' }, body = { face: 'Image 3', body: 'Image 4' };
+  assert.match(words({ king: body, guest: body }), /each person wears the outfit of their own body picture/);
+  assert.match(words({ king: body, guest: face }), /each person with a body picture wears/);
+  assert.doesNotMatch(words({ king: face, guest: face }), /body picture/);
+});
+
 test('a start picture draws the people its opening frame shows, not one who enters later', () => {
   const figures = [{ id: 'king', across: 0.3 }, { id: 'elia', outside: true }, { id: 'knight', outside: true, partly: true }, { id: 'orc', behind: true }];
   // Elia walks in during the shot and the orc stands behind the camera: neither is in the first instant. A shoulder

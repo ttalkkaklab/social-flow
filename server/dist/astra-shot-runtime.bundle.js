@@ -61212,7 +61212,20 @@ var storyboardReadSchema = external_exports.object({
   if (summary && args.audienceEndFor) refuse("audienceEndFor", 'level summary does not take audienceEndFor. Use level "shots"');
   if (summary && args.offset && !args.expectedSha256) refuse("expectedSha256", "Required on every page after the first. Copy sha256 from the first page");
 });
+var bodySpan = external_exports.object({ crown: external_exports.number().min(0).max(1), feet: external_exports.number().min(0).max(1) }).strict().refine((row2) => row2.feet > row2.crown, "feet must lie below the crown: measure both from the top edge");
 var compositionCheckSchema = external_exports.object({
+  bodyReads: external_exports.array(external_exports.object({
+    shotId: nonEmpty2,
+    slot: nonEmpty2,
+    sha256: external_exports.string().regex(/^[a-f0-9]{64}$/),
+    guideSha256: external_exports.string().regex(/^[a-f0-9]{64}$/),
+    people: external_exports.array(external_exports.object({
+      id: nonEmpty2,
+      guide: bodySpan.optional(),
+      picture: bodySpan.optional(),
+      build: external_exports.enum(["match", "changed", "hidden"]).optional()
+    }).strict()).min(1)
+  }).strict()).optional(),
   measurements: external_exports.array(external_exports.object({
     shotId: nonEmpty2,
     basis: external_exports.string().regex(/^[a-f0-9]{64}$/),
