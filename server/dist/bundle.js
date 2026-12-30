@@ -118031,6 +118031,8 @@ function withBoardAdvice(plan, context3, sceneNo) {
     if (saved) advice.push({ code: "scene_rules_in_saved_prompt", detail: `The saved prompt of ${shot2.id} goes out as written, and one call draws everyone it names. Keep only the people, clothes and places this shot shows in: ` + saved.join(" ") });
     else if (rules2.length && context3.sceneDirection?.prompt === void 0) advice.push({ code: "scene_rules_withheld", detail: "Kept on the board and not sent, because one call draws everyone they name: " + rules2.join(" ") + ` State what ${shot2.id} itself needs, such as a worn item or a side of the frame, in shot_prompt start, action or end.` });
   }
+  const unsent = cards.flatMap((card) => (card.visual?.guideFrames ?? []).flatMap((frame2, i2) => frame2.cameraAnchor && !("derived" in frame2 && frame2.derived) && plan.guideFrameInputs?.some((row3) => row3.shotId === card.id && row3.order === i2 + 1 && row3.status === "board_only") ? [`${card.id} guide-${i2 + 1} (${frame2.cameraAnchor}, ${frame2.path})`] : []));
+  if (unsent.length) advice.push({ code: "camera_anchor_unsent", detail: "These drawn camera pictures stay on the board and are not in this request: " + unsent.join(", ") + ". The model reads that part of the move as words only, so compare the take with the picture. Where the operation takes a motion reference, attaching the shot's cuboid clip in motionReferencePaths sends the camera pictures too." });
   const actors = cards.flatMap((card) => [card.visual?.character ?? []].flat());
   const incomplete = characterPanels().incompleteSheets(path39.join(plan.episode, "storyboard"), actors).filter((row3) => !row3.accepted);
   if (incomplete.length) advice.push({ code: "character_sheet_incomplete", detail: incomplete.map((row3) => row3.character + " has no " + row3.missing.join(", ") + " panel").join("; ") + ". Ask the user before approval whether to complete the sheet with character_panel or continue with the current views." });
@@ -119386,7 +119388,7 @@ function buildQuotedPlan(input2, context3, tool2, quoted) {
     ...input2.basedOnRequestId ? { basedOnRequestId: input2.basedOnRequestId } : {},
     ...input2.changeNote ? { changeNote: input2.changeNote } : {}
   };
-  return { ...body, id: hash5(body), promptTemplate: composed.template, promptSlots: composed.slots };
+  return { ...body, id: hash5(body), promptGuidance: { ...promptGuidance(tool2, selection2.model), advice: [] }, promptTemplate: composed.template, promptSlots: composed.slots };
 }
 function buildVideoPlan(input2, { context: context3, tool: tool2, sceneTool }, persist, fitStep = 0) {
   const shotSourceVideo = context3.shot.visual?.video?.sourceVideoPath;

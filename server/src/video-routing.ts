@@ -1062,6 +1062,14 @@ function withBoardAdvice(plan: VideoPlan, context: Context, sceneNo?: number): V
     else if (rules.length && context.sceneDirection?.prompt === undefined) advice.push({code:'scene_rules_withheld', detail:'Kept on the board and not sent, because one call draws everyone they name: ' + rules.join(' ') +
       ` State what ${shot.id} itself needs, such as a worn item or a side of the frame, in shot_prompt start, action or end.`});
   }
+  // A drawn start, via or end picture can miss the request without a refusal. A derived micro crop is optional by design.
+  const unsent = cards.flatMap(card => (card.visual?.guideFrames ?? []).flatMap((frame,i) =>
+    frame.cameraAnchor && !('derived' in frame && frame.derived) &&
+      plan.guideFrameInputs?.some(row => row.shotId === card.id && row.order === i+1 && row.status === 'board_only')
+      ? [`${card.id} guide-${i+1} (${frame.cameraAnchor}, ${frame.path})`] : []));
+  if (unsent.length) advice.push({code:'camera_anchor_unsent', detail:'These drawn camera pictures stay on the board and are not in this request: ' + unsent.join(', ') +
+    '. The model reads that part of the move as words only, so compare the take with the picture. ' +
+    'Where the operation takes a motion reference, attaching the shot\'s cuboid clip in motionReferencePaths sends the camera pictures too.'});
   const actors = cards.flatMap(card => [(card as {visual?:{character?:unknown}}).visual?.character ?? []].flat() as string[]);
   const incomplete = characterPanels().incompleteSheets(path.join(plan.episode,'storyboard'), actors).filter(row => !row.accepted);
   if (incomplete.length) advice.push({code:'character_sheet_incomplete', detail:incomplete.map(row => row.character + ' has no ' + row.missing.join(', ') + ' panel').join('; ') +
@@ -2417,7 +2425,7 @@ function buildQuotedPlan(input:PlanInput, context:Context, tool:string, quoted:Q
     sceneDurationSeconds:args.durationSeconds,...(composed.voiceContinuity ? {voiceContinuity:composed.voiceContinuity} : {}),sceneRequest:{...timeline,sceneNo:input.sceneNo,prompt:args.prompt,modelPacedCuts:true},
     ...(input.maxCostUsd === undefined ? {} : {maxCostUsd:input.maxCostUsd}),...(input.purpose ? {purpose:input.purpose} : {}),
     ...(input.basedOnRequestId ? {basedOnRequestId:input.basedOnRequestId} : {}),...(input.changeNote ? {changeNote:input.changeNote} : {})};
-  return {...body,id:hash(body),promptTemplate:composed.template,promptSlots:composed.slots};
+  return {...body,id:hash(body),promptGuidance:{...promptGuidance(tool,selection.model),advice:[]},promptTemplate:composed.template,promptSlots:composed.slots};
 }
 function buildVideoPlan(input: PlanInput, {context, tool, sceneTool}: ReturnType<typeof resolvePlanContext>, persist: boolean, fitStep = 0): VideoPlan {
   const shotSourceVideo = (context.shot.visual as { video?: { sourceVideoPath?: string } } | undefined)?.video?.sourceVideoPath;
