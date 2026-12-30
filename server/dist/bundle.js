@@ -128302,8 +128302,11 @@ function headRatioSentence(win, ids2) {
     text: said.length ? `${said.map((ratio) => ratio.text).join(" ")} A face panel is an enlarged close-up and sets no head size: draw ${said.length > 1 ? "each head" : "the head"} at this size on its body; the crop still decides how much of the figure shows.` : ""
   };
 }
+function sheetHeights(win, ids2) {
+  return ids2.map((id8) => [id8, castEntry(win, id8)?.character?.physical?.heightCm]).filter(([, field2]) => field2?.status === "confirmed" && typeof field2.value === "number" && Number.isFinite(field2.value) && field2.value > 0).map(([id8, field2]) => ({ id: id8, cm: field2.value }));
+}
 function heightSentence(win, ids2) {
-  const heights = ids2.map((id8) => [id8, castEntry(win, id8)?.character?.physical?.heightCm]).filter(([, field2]) => field2?.status === "confirmed" && typeof field2.value === "number" && Number.isFinite(field2.value) && field2.value > 0).map(([id8, field2]) => ({ id: id8, cm: field2.value }));
+  const heights = sheetHeights(win, ids2);
   if (heights.length < 2) return "";
   const ordered3 = [...heights].sort((a, b) => b.cm - a.cm), tall = ordered3[0], short = ordered3.at(-1);
   return `Keep their real heights: ${heights.map((h2) => `${h2.id} is ${h2.cm} cm tall`).join(" and ")}. ${tall.id} is ${Number((tall.cm - short.cm).toFixed(2))} cm taller than ${short.id} (height ratio ${(tall.cm / short.cm).toFixed(3)}). For upright figures at equal camera distance on the same ground plane, preserve that relative scale. Follow the authored depth and pose; do not equalize head levels or compare seated and standing head heights. Independently framed sheet panels do not establish relative scale.`;
@@ -128350,11 +128353,15 @@ function characterProportionAttachments(boardDir, shot2, shotId, ids2, warnings)
   const refs = [];
   const guidance = [];
   const baselines = [];
+  const missing = [];
   for (const id8 of ids2) {
     const folder = characterFolderFromBoard(boardDir, id8);
     if (!folder) continue;
     const selected = selectProportionReference(folder, { framing, viewpoint });
-    if (selected.status === "missing") continue;
+    if (selected.status === "missing") {
+      missing.push(id8);
+      continue;
+    }
     for (const w of selected.warnings) warnings.push({ level: "warn", code: "proportion_reference_stale", where: shotId, what: w });
     if (selected.status !== "ready" || !selected.reference || !selected.absolutePath || !selected.version) continue;
     const rel = relative2(boardDir, selected.absolutePath).split("\\").join("/");
@@ -128368,10 +128375,16 @@ function characterProportionAttachments(boardDir, shot2, shotId, ids2, warnings)
     guidance.push(selected.promptGuidance);
     baselines.push({ id: id8, version: selected.version, referenceSha256: selected.reference.sha256, file: selected.absolutePath });
   }
+  if (missing.length) warnings.push({
+    level: "warn",
+    code: "proportion_baseline_missing",
+    where: shotId,
+    what: `proportion_baseline_missing: ${missing.join(", ")} ${missing.length > 1 ? "have" : "has"} no approved picture of head and body together, so the request shows the head size in words at most \u2014 show the user a full-body picture of each and register the approved one with character_proportion action:"register_baseline"`
+  });
   return { refs, guidance, baselines };
 }
 function characterRefs(boardDir, win, shotId, ids2, use, warnings, concise = false) {
-  return characterPanels().canonicalReferences(boardDir, shotId, ids2, use).map((ref2) => {
+  return characterPanels().canonicalReferences(boardDir, shotId, ids2, use, { groupBodies: true }).map((ref2) => {
     const view = ref2.id.split("-").at(-1);
     const id8 = ids2.find((id9) => ref2.id === `${shotId}-${id9}-${view}`);
     if (concise) return ref2;
@@ -129048,6 +129061,14 @@ function buildShotImageRequest(args, win) {
   const drawn = forPicture(cast), drawnSeen = forPicture(seen);
   const proportionPlan = characterProportionAttachments(boardDir, shot2, args.id, [...drawn, ...drawnSeen], warnings);
   const people = [...drawn, ...drawnSeen];
+  const standIns = new Map(set?.standIns?.map((row3) => [row3.id, row3.height * 100]));
+  const wrongHeight = sheetHeights(win, people).filter(({ id: id8, cm }) => standIns.has(id8) && Math.abs(standIns.get(id8) / cm - 1) > 0.01);
+  if (wrongHeight.length) warnings.push({
+    level: "warn",
+    code: "stand_in_height_mismatch",
+    where: args.id,
+    what: `stand_in_height_mismatch: the guide stages ${wrongHeight.map(({ id: id8, cm }) => `${id8} at ${Number(standIns.get(id8).toFixed(1))} cm against ${cm} cm on the sheet`).join(" and ")}, and the picture keeps the guide's sizes \u2014 register a stand-in at the sheet height with location_manage action:"sheet_asset" and stage the shot again`
+  });
   const approved = outfitsForShot(episode, win, args.id, people, inferShotFramingAndViewpoint(shot2, mark));
   const stopped = approved.find((row3) => !row3.frames.length);
   if (stopped) throw new Error(staleOutfitMessage(stopped));
@@ -129116,6 +129137,19 @@ function buildShotImageRequest(args, win) {
   const matched = matches.map((item2) => item2.ref);
   if (matched.length) refs.push(...matched);
   let ordered3 = [...head, ...composition.length && panelNeeded ? look : [], ...outfitRefs, ...matched, ...supplementalAnchor, ...others];
+  const groupBodies = drawn.length > 2 ? ordered3.filter((ref2) => drawn.some((id8) => ref2.id === `${args.id}-${id8}-front`)) : [];
+  const bodyless = [];
+  while (ordered3.length > limit && groupBodies.length) {
+    const dropped = groupBodies.pop();
+    ordered3 = ordered3.filter((ref2) => ref2 !== dropped);
+    bodyless.unshift(dropped.id.slice(args.id.length + 1, -"-front".length));
+  }
+  if (bodyless.length) warnings.push({
+    level: "warn",
+    code: "body_panel_omitted",
+    where: args.id,
+    what: `body_panel_omitted: the saved image model has no room for the body panel of ${bodyless.join(", ")}, so nothing shows their build \u2014 use a model that takes more references, or fewer prop pictures`
+  });
   if (supplementalAnchor.length && ordered3.length > limit) {
     ordered3 = ordered3.filter((ref2) => ref2 !== anchor);
     warnings.push({ level: "warn", where: args.id, what: "scene_composition_reference_omitted: the saved model has no spare slot after the requested camera view, characters and props; follow the authored scene layout" });
@@ -129896,7 +129930,7 @@ function renderCheck(r5) {
   ];
   return lines.join("\n");
 }
-var PLUGIN_ROOT, REFERENCES_DIR, CONTRACT_FILE, CHECK_SCENES_FILE, CHECK_SCENARIO_FILE, runtimeFile, runtimeModuleSha256, runtimeLoadedAt, loadFromHere2, contractCache, techniqueSelectionSchema, tuple, MISSING, primaryHookTypeIds, primaryHookTypeSchema, V, shotFraming, nonEmpty2, arrangementSchema, cutRoleSchema, perspectiveSchema, STRUCTURE_VERSION, audienceDecisionSchema, sceneFramesSchema, sceneSpeakerReferencesSchema, sceneSpeakersSchema, shotTransition, transitionFields, reasonOnChosenJoins, STILL_JOINS, secondsOnMovingJoins, sceneExitSchema, partEntrySchema, scenePartsSchema, pictureBeatRow, beatKeysOnce, pictureBeatsSchema, authoredPictureBeatsSchema, renderPurposeIds, sceneRenderSchema, renderRouting, sceneSchema, eventRefs, noteSchema, stepSchema, sequenceSteps, sequenceSchema, clearStep, sequencePatch, structureSchema, coverageSchema, lineCrossingSchema, compositionSchema, eyelineSchema, depthSchema, cameraSchema, imagePromptRole, sceneCameraVersion, shotVideo2, usesCameraStates, gripView, guideFramesSchema, visualSchema, shotIdSchema, openingSoundSchema, visibleTextSchema, shotSchema, readLevelSchema, audienceId, recordingFile, musicRecordingSchema, cueId, audienceEndForSchema, audienceKey, seconds, audienceEffectsSchema, sfxEntriesSchema, once, storyboardReadSchema, spatialContinuity, compositionCheckSchema, storyboardCheckSchema, scenarioCheckSchema, productionSchema, xyz, focusMarkSchema, cameraMarkSchema, verticalMark, personMarkSchema, spatialContinuitySchema, globalsSchema, transitionPatchSchema, nextTransitionSchema, SHOT_VIDEO_INNER_JOIN, reviewedBoardSchema, scenePatchSchema, fieldsPatch, storyboardApplySchema, GLOBAL_ORDER, sameShape, isStoryReference, sceneFrameRefusal, editsSavedShots, draftEnvelope, fileChanges, findingKey, round1, OPENING_WINDOWS, outlinePath, titlePlanSchema, storySequenceSchema, storySceneSchema, viewerIntent, storyCardSchema, storyShotSchema, compositionPreviewSchema, emptyStructure, actionExchanges2, musicTimeline, musicSeconds, cueRoles, dramaticCue, musicAnchorSchema, musicSpotSchema, passageSchema, storyMusicSchema, cliches, INVISIBLE, clicheText, storyClicheSchema, shotCharactersSchema, shotDialogueSchema, SHEET_VIEWS, isFocus, DRIFT_WORDS, choice, VIDEO_SPEEDS, STILL_SPEEDS, shotViewContract, shotViewSchema, shotIconsSchema, shotImageSchema, frameItem, completionFields, plannedFields, shotImageBatchSchema, CODEX_IMAGE_REFERENCE_LIMIT, REFERENCE_TILE_SIZE, locationContract, locationGuide, latin, identityCatalog, HEAD_ONLY_SIZES, propContinuity, shotPromptSchema, scenarioCheckResultSchema;
+var PLUGIN_ROOT, REFERENCES_DIR, CONTRACT_FILE, CHECK_SCENES_FILE, CHECK_SCENARIO_FILE, runtimeFile, runtimeModuleSha256, runtimeLoadedAt, loadFromHere2, contractCache, techniqueSelectionSchema, tuple, MISSING, primaryHookTypeIds, primaryHookTypeSchema, V, shotFraming, nonEmpty2, arrangementSchema, cutRoleSchema, perspectiveSchema, STRUCTURE_VERSION, audienceDecisionSchema, sceneFramesSchema, sceneSpeakerReferencesSchema, sceneSpeakersSchema, shotTransition, transitionFields, reasonOnChosenJoins, STILL_JOINS, secondsOnMovingJoins, sceneExitSchema, partEntrySchema, scenePartsSchema, pictureBeatRow, beatKeysOnce, pictureBeatsSchema, authoredPictureBeatsSchema, renderPurposeIds, sceneRenderSchema, renderRouting, sceneSchema, eventRefs, noteSchema, stepSchema, sequenceSteps, sequenceSchema, clearStep, sequencePatch, structureSchema, coverageSchema, lineCrossingSchema, compositionSchema, eyelineSchema, depthSchema, cameraSchema, imagePromptRole, sceneCameraVersion, shotVideo2, usesCameraStates, gripView, guideFramesSchema, visualSchema, shotIdSchema, openingSoundSchema, visibleTextSchema, shotSchema, readLevelSchema, audienceId, recordingFile, musicRecordingSchema, cueId, audienceEndForSchema, audienceKey, seconds, audienceEffectsSchema, sfxEntriesSchema, once, storyboardReadSchema, spatialContinuity, bodySpan, compositionCheckSchema, storyboardCheckSchema, scenarioCheckSchema, productionSchema, xyz, focusMarkSchema, cameraMarkSchema, verticalMark, personMarkSchema, spatialContinuitySchema, globalsSchema, transitionPatchSchema, nextTransitionSchema, SHOT_VIDEO_INNER_JOIN, reviewedBoardSchema, scenePatchSchema, fieldsPatch, storyboardApplySchema, GLOBAL_ORDER, sameShape, isStoryReference, sceneFrameRefusal, editsSavedShots, draftEnvelope, fileChanges, findingKey, round1, OPENING_WINDOWS, outlinePath, titlePlanSchema, storySequenceSchema, storySceneSchema, viewerIntent, storyCardSchema, storyShotSchema, compositionPreviewSchema, emptyStructure, actionExchanges2, musicTimeline, musicSeconds, cueRoles, dramaticCue, musicAnchorSchema, musicSpotSchema, passageSchema, storyMusicSchema, cliches, INVISIBLE, clicheText, storyClicheSchema, shotCharactersSchema, shotDialogueSchema, SHEET_VIEWS, isFocus, DRIFT_WORDS, choice, VIDEO_SPEEDS, STILL_SPEEDS, shotViewContract, shotViewSchema, shotIconsSchema, shotImageSchema, frameItem, completionFields, plannedFields, shotImageBatchSchema, CODEX_IMAGE_REFERENCE_LIMIT, REFERENCE_TILE_SIZE, locationContract, locationGuide, latin, identityCatalog, HEAD_ONLY_SIZES, propContinuity, shotPromptSchema, scenarioCheckResultSchema;
 var init_storyboard = __esm({
   "src/storyboard.ts"() {
     "use strict";
@@ -130416,7 +130450,20 @@ var init_storyboard = __esm({
       if (summary2 && args.offset && !args.expectedSha256) refuse2("expectedSha256", "Required on every page after the first. Copy sha256 from the first page");
     });
     spatialContinuity = () => loadFromHere2(join22(REFERENCES_DIR, "spatial-continuity.js"));
+    bodySpan = external_exports.object({ crown: external_exports.number().min(0).max(1), feet: external_exports.number().min(0).max(1) }).strict().refine((row3) => row3.feet > row3.crown, "feet must lie below the crown: measure both from the top edge");
     compositionCheckSchema = external_exports.object({
+      bodyReads: external_exports.array(external_exports.object({
+        shotId: nonEmpty2,
+        slot: nonEmpty2,
+        sha256: external_exports.string().regex(/^[a-f0-9]{64}$/),
+        guideSha256: external_exports.string().regex(/^[a-f0-9]{64}$/),
+        people: external_exports.array(external_exports.object({
+          id: nonEmpty2,
+          guide: bodySpan.optional(),
+          picture: bodySpan.optional(),
+          build: external_exports.enum(["match", "changed", "hidden"]).optional()
+        }).strict()).min(1)
+      }).strict()).optional(),
       measurements: external_exports.array(external_exports.object({
         shotId: nonEmpty2,
         basis: external_exports.string().regex(/^[a-f0-9]{64}$/),
@@ -160603,6 +160650,10 @@ Returns: the file written or not, counts, and findings (! violation \xB7 warning
           } } }
         }
       } },
+      bodyReads: {
+        ...zodToJsonSchema(compositionCheckSchema.shape.bodyReads.unwrap(), { $refStrategy: "none" }),
+        description: "Body sizes for a bodyChecks slot. Read the crown and the lowest visible foot of the same person in the Blender guide and in the finished picture, each 0 to 1 from the top edge. Omit both when either end is cropped or covered in one of them. Compare build with the panel file: shoulder width, girth, limb length and head size against the body. The result is advice and changes no verdict."
+      },
       reviewed: { type: "array", description: "Previously inspected incoming cuts.", items: { type: "object", additionalProperties: false, required: ["shotId", "basis"], properties: { shotId: { type: "string", minLength: 1 }, basis: { type: "string", pattern: "^[a-f0-9]{64}$" } } } }
     } }
   },

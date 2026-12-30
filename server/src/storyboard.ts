@@ -1189,7 +1189,14 @@ const spatialContinuity = () => loadFromHere(join(REFERENCES_DIR,'spatial-contin
   promptFor(plan:unknown,phase:string,cast:string[],text:string,guideFrame?:number):string;
 };
 
+const bodySpan = z.object({crown:z.number().min(0).max(1),feet:z.number().min(0).max(1)}).strict()
+  .refine(row => row.feet > row.crown, 'feet must lie below the crown: measure both from the top edge');
 export const compositionCheckSchema = z.object({
+  bodyReads:z.array(z.object({
+    shotId:nonEmpty,slot:nonEmpty,sha256:z.string().regex(/^[a-f0-9]{64}$/),guideSha256:z.string().regex(/^[a-f0-9]{64}$/),
+    people:z.array(z.object({id:nonEmpty,guide:bodySpan.optional(),picture:bodySpan.optional(),
+      build:z.enum(['match','changed','hidden']).optional()}).strict()).min(1),
+  }).strict()).optional(),
   measurements:z.array(z.object({
     shotId:nonEmpty,basis:z.string().regex(/^[a-f0-9]{64}$/),sha256:z.string().regex(/^[a-f0-9]{64}$/),
     phase:z.enum(['start','middle','end']),guideFrame:z.number().int().positive().optional(),
@@ -5129,6 +5136,8 @@ type ShotFrame = { id: string; name: string; zoneId?: string; survey?: string[];
   screenLayout?: string; setLandmarks?: string; selected?: string[];
   /** Every stand-in of a staged opening frame as its camera sees it (location-assets.js screenPeople). */
   figures?: ({ id: string } & Record<string, unknown>)[];
+  /** Registered height in metres of each default stand-in. */
+  standIns?: { id: string; height: number }[];
   /** Stand-ins whose head stands inside the staged closing frame: with the opening's, the people the take shows. */
   entering?: string[] };
 type PanelMatch = { views: Record<string, { status: 'aligned' | 'misaligned' | 'panel_missing' | 'survey'; score?: number; guide: string; overlay?: string }> };
@@ -5164,10 +5173,13 @@ function headRatioSentence(win: Board, ids: string[]): { text: string; missing: 
     text: said.length ? `${said.map((ratio) => ratio.text).join(' ')} A face panel is an enlarged close-up and sets no head size: draw ${said.length > 1 ? 'each head' : 'the head'} at this size on its body; the crop still decides how much of the figure shows.` : '' };
 }
 // Two people in one frame: their sheet heights, so the picture keeps the difference the panels cannot show.
-function heightSentence(win: Board, ids: string[]): string {
-  const heights = ids.map((id) => [id, ((castEntry(win, id)?.character as { physical?: { heightCm?: { status?: string; value?: unknown } } } | undefined)?.physical?.heightCm)] as const)
+function sheetHeights(win: Board, ids: string[]): { id: string; cm: number }[] {
+  return ids.map((id) => [id, ((castEntry(win, id)?.character as { physical?: { heightCm?: { status?: string; value?: unknown } } } | undefined)?.physical?.heightCm)] as const)
     .filter(([, field]) => field?.status === 'confirmed' && typeof field.value === 'number' && Number.isFinite(field.value) && field.value > 0)
     .map(([id, field]) => ({ id, cm: field!.value as number }));
+}
+function heightSentence(win: Board, ids: string[]): string {
+  const heights = sheetHeights(win, ids);
   if (heights.length < 2) return '';
   const ordered = [...heights].sort((a, b) => b.cm - a.cm), tall = ordered[0], short = ordered.at(-1)!;
   return `Keep their real heights: ${heights.map(h => `${h.id} is ${h.cm} cm tall`).join(' and ')}. `
@@ -5225,11 +5237,12 @@ function characterProportionAttachments(
   const refs: ImageRef[] = [];
   const guidance: string[] = [];
   const baselines: Array<{ id: string; version: string; referenceSha256: string; file: string }> = [];
+  const missing: string[] = [];
   for (const id of ids) {
     const folder = characterFolderFromBoard(boardDir, id);
     if (!folder) continue;
     const selected = selectProportionReference(folder, { framing, viewpoint });
-    if (selected.status === 'missing') continue;
+    if (selected.status === 'missing') { missing.push(id); continue; }
     for (const w of selected.warnings) warnings.push({ level: 'warn', code: 'proportion_reference_stale', where: shotId, what: w });
     if (selected.status !== 'ready' || !selected.reference || !selected.absolutePath || !selected.version) continue;
     const rel = relative(boardDir, selected.absolutePath).split('\\').join('/');
@@ -5243,12 +5256,14 @@ function characterProportionAttachments(
     guidance.push(selected.promptGuidance);
     baselines.push({ id, version: selected.version, referenceSha256: selected.reference.sha256, file: selected.absolutePath });
   }
+  if (missing.length) warnings.push({ level: 'warn', code: 'proportion_baseline_missing', where: shotId,
+    what: `proportion_baseline_missing: ${missing.join(', ')} ${missing.length > 1 ? 'have' : 'has'} no approved picture of head and body together, so the request shows the head size in words at most — show the user a full-body picture of each and register the approved one with character_proportion action:"register_baseline"` });
   return { refs, guidance, baselines };
 }
 
 /** The sheet panels assets/characters/<id>/panels.json names — face, headless front and back — in MSR order. */
 function characterRefs(boardDir: string, win: Board, shotId: string, ids: string[], use: string, warnings: Finding[], concise = false): ImageRef[] {
-  return characterPanels().canonicalReferences(boardDir, shotId, ids, use).map(ref => {
+  return characterPanels().canonicalReferences(boardDir, shotId, ids, use, {groupBodies:true}).map(ref => {
     const view = ref.id.split('-').at(-1)!;
     const id = ids.find(id => ref.id === `${shotId}-${id}-${view}`)!;
     if (concise) return ref;
@@ -5916,6 +5931,10 @@ function buildShotImageRequest(args: z.infer<typeof shotImageSchema> & { prompt:
   const proportionPlan = characterProportionAttachments(boardDir, shot, args.id, [...drawn, ...drawnSeen], warnings);
   // Approved clothing comes from the selected clip of an earlier or current shot. Sheets then give the face and build only.
   const people = [...drawn, ...drawnSeen];
+  const standIns = new Map(set?.standIns?.map(row => [row.id, row.height * 100]));
+  const wrongHeight = sheetHeights(win, people).filter(({ id, cm }) => standIns.has(id) && Math.abs(standIns.get(id)! / cm - 1) > 0.01);
+  if (wrongHeight.length) warnings.push({ level: 'warn', code: 'stand_in_height_mismatch', where: args.id,
+    what: `stand_in_height_mismatch: the guide stages ${wrongHeight.map(({ id, cm }) => `${id} at ${Number(standIns.get(id)!.toFixed(1))} cm against ${cm} cm on the sheet`).join(' and ')}, and the picture keeps the guide's sizes — register a stand-in at the sheet height with location_manage action:"sheet_asset" and stage the shot again` });
   const approved = outfitsForShot(episode, win as OutfitBoard, args.id, people, inferShotFramingAndViewpoint(shot as Parameters<typeof inferShotFramingAndViewpoint>[0], mark as Parameters<typeof inferShotFramingAndViewpoint>[1]));
   const stopped = approved.find(row => !row.frames.length);
   if (stopped) throw new Error(staleOutfitMessage(stopped));
@@ -5979,6 +5998,16 @@ function buildShotImageRequest(args: z.infer<typeof shotImageSchema> & { prompt:
   if (matched.length) refs.push(...matched);
   // Beside a set the real place picture comes right after the guide, so a model that packs late references into one sheet keeps it whole.
   let ordered = [...head, ...(composition.length && panelNeeded ? look : []), ...outfitRefs, ...matched, ...supplementalAnchor, ...others];
+  // A group's body panels give way first, so a request that fitted with faces alone still fits.
+  const groupBodies = drawn.length > 2 ? ordered.filter(ref => drawn.some(id => (ref as ImageRef).id === `${args.id}-${id}-front`)) as ImageRef[] : [];
+  const bodyless: string[] = [];
+  while (ordered.length > limit && groupBodies.length) {
+    const dropped = groupBodies.pop()!;
+    ordered = ordered.filter(ref => ref !== dropped);
+    bodyless.unshift(dropped.id.slice(args.id.length + 1, -'-front'.length));
+  }
+  if (bodyless.length) warnings.push({ level: 'warn', code: 'body_panel_omitted', where: args.id,
+    what: `body_panel_omitted: the saved image model has no room for the body panel of ${bodyless.join(', ')}, so nothing shows their build — use a model that takes more references, or fewer prop pictures` });
   if (supplementalAnchor.length && ordered.length > limit) {
     ordered = ordered.filter(ref => ref !== anchor);
     warnings.push({ level: 'warn', where: args.id, what: 'scene_composition_reference_omitted: the saved model has no spare slot after the requested camera view, characters and props; follow the authored scene layout' });

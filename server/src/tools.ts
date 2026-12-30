@@ -5421,6 +5421,8 @@ Returns: the file written or not, counts, and findings (! violation · warning).
             }}},
           }}},
         }}},
+      bodyReads:{...zodToJsonSchema(compositionCheckSchema.shape.bodyReads.unwrap(),{$refStrategy:'none'}),
+        description:'Body sizes for a bodyChecks slot. Read the crown and the lowest visible foot of the same person in the Blender guide and in the finished picture, each 0 to 1 from the top edge. Omit both when either end is cropped or covered in one of them. Compare build with the panel file: shoulder width, girth, limb length and head size against the body. The result is advice and changes no verdict.'},
       reviewed:{type:'array',description:'Previously inspected incoming cuts.',items:{type:'object',additionalProperties:false,required:['shotId','basis'],properties:{shotId:{type:'string',minLength:1},basis:{type:'string',pattern:'^[a-f0-9]{64}$'}}}},
     }},
   },

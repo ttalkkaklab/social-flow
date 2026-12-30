@@ -168,8 +168,14 @@ Flexible-size models default to 864×1536 for 9:16 and 1536×864 for 16:9. A fix
 GPT model or a differently proportioned explicit `size` reports `image_aspect_mismatch`;
 inspect the actual delivery crop before using that image as a video input.
 
-One character's inputs are its face, headless front and headless back panels; two
-characters take each face, then each front. When a character has registered an approved
+One character's inputs are its face, headless front and headless back panels; two or more
+characters take each face, then each front. When the saved model has no room, a group gives
+up front panels from the last person and reports `body_panel_omitted`: nothing then shows that
+person's build, so choose a model that takes more references or send fewer props.
+`stand_in_height_mismatch` means the guide itself stages someone at another height than the
+sheet. Register the stand-in at the sheet height and stage the shot again before drawing.
+`proportion_baseline_missing` names people without an approved picture of head and body
+together; ask the user to approve one, never register it yourself. When a character has registered an approved
 face-and-body proportion baseline (`proportion-references.json`), `shot_image` also
 attaches the framing-matched approved baseline reference and includes its measured ratios.
 Otherwise the tool adds each character's head count from the sheet (`physical.proportions`, e.g. "7.5
@@ -197,6 +203,9 @@ one `outfitObservations` row for each part the frame shows, and one for `layers`
 other person for an added garment too, and record it as a `layers` mismatch even when that person
 has no frame. Describe what is visible and never estimate body sizes.
 Group distinct images in `character_proportion {action:"review",channelDir,episodeDir,items:[{imagePath,characters}]}`. Include all visible characters and measurements together for each image. For explicit manual decisions use `action:"resolve_manual"` with `{imagePath,imageSha256,decision,reviewer,rationale}` per image. Recheck a changed image before resolving it. Keep successful reviews and use `check_gate.shotIds` for the set.
+
+Then compare height and build with the guide: read `bodyChecks` from `composition_check` and
+follow [body size and build](../review-composition/SKILL.md#body-size-and-build).
 
 Correct drift with `shot_image {editExisting:true, fixOutfit:true}`. It changes the parts the
 review found different and keeps the other people, the pose and the framing.

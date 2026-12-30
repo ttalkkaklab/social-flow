@@ -55,6 +55,8 @@ function stagedFramePrompt({ figures = [], people = {}, viewer, extras = '', ope
   // The person whose own view this is stands at the camera: not in the frame, and not missing from it.
   const missing = Object.keys(people).filter(id => id !== viewer && !figures.some(figure => figure.id === id && shown(figure)));
   const count = named.length + partly.length;
+  // A full request can leave a body panel out, and then the words do not point that person at one.
+  const dressed = [...named, ...partly].filter(figure => people[figure.id].body || people[figure.id].back);
   const detail = !whole.length && partly.length > 0;
   const lines = [
     'Repaint Image 1, an untextured 3D blockout of this shot, into one finished picture. Keep Image 1\'s camera, lens, framing and horizon, ' +
@@ -74,8 +76,9 @@ function stagedFramePrompt({ figures = [], people = {}, viewer, extras = '', ope
     unnamed.length ? `The other ${unnamed.length === 1 ? 'figure' : NUMBERS[unnamed.length]?.toLowerCase() + ' figures'} of Image 1 (${unnamed.map(figure => figure.where).join('; ')}) ` +
       (extras ? `${unnamed.length === 1 ? 'is' : 'are'}: ${sentence(extras)}.` : unnamed.length === 1 ? 'is an unnamed person of this place.' : 'are unnamed people of this place.')
       : extras ? `Also in the frame: ${sentence(extras)}.` : '',
-    inFrame.length ? 'A figure\'s flat colour, its marker and any crown or prop shape on it are placeholders and are not drawn: each person wears the outfit of their own ' +
-      'body picture, unless a wardrobe picture or the wardrobe rule below gives them another.' : '',
+    inFrame.length ? 'A figure\'s flat colour, its marker and any crown or prop shape on it are placeholders and are not drawn' +
+      (dressed.length ? `: each person ${dressed.length < count ? 'with a body picture ' : ''}wears the outfit of their own ` +
+      'body picture, unless a wardrobe picture or the wardrobe rule below gives them another.' : '.') : '',
     opening ? `The first instant: ${sentence(opening)}.` : '',
     ...objects.map(words => sentence(words) && sentence(words) + '.'), rules, build,
     place ? `Take materials${ownLight ? ' and colours' : ', colours and light'} from ${place}, the real place, but not its viewpoint or framing.` : '',

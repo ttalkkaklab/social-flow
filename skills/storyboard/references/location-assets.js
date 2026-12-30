@@ -1496,6 +1496,8 @@ function shotFrame(win,index,dir,{manifest,guideFrame,cast=[],size,angle,width,h
     const visibleBinding=blocking && !guideFrame && selected ? {...bound,blocking:openingActors.length ? {...blocking,actors:openingActors} : null} : bound;
     return {id:m.id,name:foreign(m.name)?m.id:m.name,revision:m.revision,manifest,manifestSha256:bound.manifestSha256,stateId,endStateId,zoneId,...(survey.length?{survey}:{}),
       camera:ctx.camera,endCamera:{...ctx.camera,...ctx.camera.end},blocked:!!blocking,fingerprint,renderer:'blender',masks:{},
+      // An imported .blend records its bounds, which a seated or bent pose makes shorter than the person.
+      standIns:ctx.sheetModels.filter(m=>m.kind==='character'&&!m.recipe.source).map(m=>({id:m.id,height:m.recipe.height})),
       people:(blocking?.actors||[]).map(a=>({id:a.id,color:a.color})),placement:screenPlacement(ctx.camera,C.actorsAt(blocking,'start'),cast.filter(id=>!selected||selected.includes(id))),
       // Every stand-in of the opening frame as the camera sees it, with where it looks: the words a picture painted over the frame needs.
       figures:screenPeople(ctx.camera,C.actorsAt(blocking,'start'),openingActors.map(a=>a.id),

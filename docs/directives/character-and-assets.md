@@ -138,6 +138,8 @@ Follow [prop and background research](../../skills/storyboard/references/prop-re
 
 For outfit previews and shot images that show a character's body, use that character's current face and full-body panel as visual references. Read the confirmed build and height in `identity.md` and include them in the image request. For a group, pair each person's references and proportions with their name and position. Product photos guide the garment's cut and fabric. Fit it to the character's shoulders, bust, waist and hips, allowing for the ease and thickness of the clothes. Before showing the result, compare the visible proportions with the full-body panel and correct any mismatch.
 
+Keep each character's build and height in the picture as well as in the guide (user directive, 2026-12-30). A shot image sends the face and full-body panel of every person in it, groups included, and says whose panel a model had no room for. A stand-in is staged at the sheet height. `composition_check` compares each body with the Blender guide and the panel, as advice.
+
 ## Head against body (user directive, 2026-11-21)
 
 Nothing on a character sheet sized the head against the body: the face panel is an enlarged

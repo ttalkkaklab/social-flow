@@ -9,10 +9,10 @@ import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join, relative } from 'node:path';
+import { basename, dirname, join, relative } from 'node:path';
 import { after, beforeEach, describe, it } from 'node:test';
 
-import { STRUCTURE_VERSION, applyPatch, applyStoryboard, savedFindings, checkScenario, checkComposition, checkStoryboard, contract, readBoard, readStoryboard, scenarioCheckSchema, serializeBoard, shotSchema, storyboardApplySchema, storyboardReadSchema, writeShotCharacters, writeShotDialogue, writeShotIcons, shotIconsSchema, writeShotPrompt, shotImageRequest, recordShotImage, storySceneSchema, storyShotSchema, writeStoryScenes, writeStorySequences, storySequenceSchema, writeStoryShots, storyMusicSchema, writeStoryMusic, writeStoryCliches } from '../dist/storyboard.js';
+import { STRUCTURE_VERSION, applyPatch, applyStoryboard, savedFindings, checkScenario, checkComposition, compositionCheckSchema, checkStoryboard, contract, readBoard, readStoryboard, scenarioCheckSchema, serializeBoard, shotSchema, storyboardApplySchema, storyboardReadSchema, writeShotCharacters, writeShotDialogue, writeShotIcons, shotIconsSchema, writeShotPrompt, shotImageRequest, recordShotImage, storySceneSchema, storyShotSchema, writeStoryScenes, writeStorySequences, storySequenceSchema, writeStoryShots, storyMusicSchema, writeStoryMusic, writeStoryCliches } from '../dist/storyboard.js';
 import * as storyboardImages from '../dist/storyboard.js';
 import { withMomentGuides } from '../dist/shot-composition.js';
 import { TOOLS } from '../dist/tools.js';
@@ -2646,6 +2646,26 @@ describe('images and the video prompt follow the icon attributes', () => {
     writeFileSync(start.file, Buffer.concat([original, Buffer.from('changed')]));
     assert.throws(() => storyboardImages.completeShotImage({ path: dir, id: args.id, frame: args.frame, action: 'complete', usedReferenceImages: request.inputs, requestId: request.requestId }), /input_changed/);
   });
+  it('a group picture takes every body panel, and a small model gives those up before any face or the place', () => {
+    const { root, dir } = pictureBoard(), cast = ['mina', 'friend', 'jun'];
+    castFile(dir, cast, { root: join(root, 'data/c') });
+    icons(dir);
+    writeShotCharacters({ path: dir, shots: [{ id: 's0002', characters: cast }] });
+    reviewCamera(dir);
+    const plan = model => {
+      chooseEpisodeImage(dir, { engine: 'mlx', model }, 'Fixture: ' + model);
+      const { inputs, warnings } = shotImageRequest({ path: dir, id: 's0002', frame: 'start', prompt: 'p', location: 'room' });
+      return { views: inputs.map(file => basename(file, '.png')).sort(), codes: warnings.map(w => w.code) };
+    };
+    const roomy = plan('Qwen-Image-2.1');
+    assert.deepEqual(roomy.views, ['face', 'face', 'face', 'front', 'front', 'front', 'room']);
+    assert.ok(!roomy.codes.includes('body_panel_omitted'));
+    // One report names everyone without an approved head-and-body picture.
+    assert.equal(roomy.codes.filter(code => code === 'proportion_baseline_missing').length, 1);
+    const tight = plan('FLUX.2-klein-4B');
+    assert.deepEqual(tight.views, ['face', 'face', 'face', 'room']);
+    assert.ok(tight.codes.includes('body_panel_omitted'));
+  });
   it('a sheet panel missing from panels.json or disk stops the frame instead of being dropped', () => {
     const { root, dir } = pictureBoard();
     icons(dir);
@@ -2872,6 +2892,26 @@ describe('images and the video prompt follow the icon attributes', () => {
     writeFileSync(join(dir,'other.png'),'start');
     writeFileSync(file,serializeBoard(win));
     assert.ok(!check().findings.some(f=>f.startsWith('guide_binding_conflict ')));
+  });
+  it('returns body sizes against the Blender guide without touching the basis or the selection',()=>{
+    const {dir}=pictureBoard();
+    icons(dir);
+    const {file,win}=readBoard(dir), a=win.SCENES[0];
+    for (const name of ['shot','guide']) writeFileSync(join(dir,name+'.png'),name);
+    a.referenceImage='shot.png';
+    a.visual.guideFrames=undefined;
+    a.visual.stagingPreview={start:{path:'guide.png'}};
+    writeFileSync(file,serializeBoard(win));
+    const check=bodyReads=>checkComposition(compositionCheckSchema.parse({path:dir,shotId:a.id,...(bodyReads && {bodyReads})})).shots[0];
+    const before=check(), [slot]=before.bodyChecks;
+    assert.deepEqual([slot.slot,slot.status,slot.people.map(p=>p.id)],['start','unread',['mina']]);
+    const read=size=>[{shotId:a.id,slot:'start',sha256:slot.sha256,guideSha256:slot.guide.sha256,
+      people:[{id:'mina',guide:{crown:.2,feet:.8},picture:size,build:'match'}]}];
+    const after=check(read({crown:.1,feet:.9}));
+    assert.deepEqual([after.bodyChecks[0].findings,after.bodyChecks[0].redo],[['body_scale mina 1.333'],'picture']);
+    const verdicts=({bodyChecks,...row})=>row;
+    assert.deepEqual(verdicts(after),verdicts(before));
+    assert.throws(()=>check(read({crown:.9,feet:.1})),/feet/);
   });
   it('checks a held prop at a waypoint and compares its face across a cut independently of the viewing side',()=>{
     const {dir}=pictureBoard();

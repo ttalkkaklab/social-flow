@@ -412,7 +412,9 @@ function canonicalReferences(boardDir, shotId, ids, use, options = {}) {
     return { id: `${shotId}-${id}-msr`, path: path.relative(boardDir, file).split(path.sep).join('/'),
       role: 'character', use, purpose: fitting ? `${id}: ONE person, exact face, hair and physique. Match the scene wardrobe` : `${id}: ONE person, exact face, hair, physique and outfit` };
   });
-  let views = ids.length > 2 ? ['face'] : ids.length === 1 ? ['face', 'front', 'back'] : ['face', 'front'];
+  // Video calls keep one face each for a group. A still asks for groupBodies: without the front panel nothing shows a
+  // person's build, and a child in a group came out too small.
+  let views = ids.length > 2 && !options.groupBodies ? ['face'] : ids.length === 1 ? ['face', 'front', 'back'] : ['face', 'front'];
   if (options.maxPictures && ids.length) {
     views = views.slice(0, Math.floor(options.maxPictures / ids.length));
     if (ids.length === 1 && options.bodyView === 'back') views[1] = 'back';

@@ -1221,6 +1221,12 @@ bpy.ops.wm.save_as_mainfile(filepath=bpy.data.filepath)
       otherRevision.SB_DOC.locations[0].manifest='other-revision/location.json';
       L.saveBoard(board,otherRevision);
       assert.equal(ask().locationFrame.manifest,saved.SCENES[0].shot.location.manifest);
+      // Both stand-ins are registered at 1.7 m, and only the receiver's sheet says otherwise.
+      const sheets=structuredClone(saved);
+      sheets.SB_DOC.characters=[['giver',170],['receiver',180]].map(([id,value])=>({id,character:{physical:{heightCm:{status:'confirmed',value}}}}));
+      L.saveBoard(board,sheets);
+      const height=ask().warnings.filter(w=>w.code==='stand_in_height_mismatch');
+      assert.deepEqual(height.map(w=>[/receiver/.test(w.what),/giver/.test(w.what)]),[[true,false]]);
       L.saveBoard(board,saved);
       const guides=[rec.start,rec.waypoints[2],rec.waypoints[3],rec.end];
       for(const [i,expected] of guides.entries()){

@@ -89,6 +89,29 @@ review, state the rubric and deductions. Attribute the review to the observer. P
 For an explicit repair request, fix the earliest affected layer, retain original media and
 review the changed shot and both affected joins. On a diagnostic request stop at the findings.
 
+## Body size and build
+
+A shot staged in Blender returns `bodyChecks`: for each finished picture its guide, the
+people in it and each person's body panel. Open the guide, the picture and the panels.
+For each person read the crown and the lowest visible foot in the guide and again in the
+picture, from 0 at the top edge to 1. Use the same two points in both, so a seated or
+bent person compares as well as a standing one. Leave out anyone whose crown or feet are
+cropped or covered in either file. Compare shoulder width, girth, limb length and head
+size with the panel and record `build` as `match`, `changed` or `hidden`. Never estimate
+centimetres. Pass the rows back as `bodyReads` with both hashes.
+
+| Finding | Meaning | Correction |
+|---|---|---|
+| `redo:"picture"` | everyone grew or shrank together, so the framing moved | draw it again from the current guide; an edit inherits the wrong framing |
+| `body_height_ratio a b` | `a` lost their height beside `b` | `editExisting` on `a` alone: name the size change, keep the contacts and the other people |
+| `body_scale` on one person | that person no longer fills their stand-in | the same edit |
+| `body_build` | the build differs from the panel | with `bodySent:false`, draw it again so the panel goes in; otherwise edit that person with their `faceCharacter` |
+
+With an approved head-and-body baseline, use `fixProportion` for head size. When
+`drawnFromThisGuide` is false, the guide changed after the picture was made, so settle
+that first. The limits are trial values. These rows are advice: they change no verdict,
+selection or gate, and a small figure or a one percent reading error can cause a finding.
+
 ## Seats, shoulders and returns
 
 Follow [the shared set and observation example](../storyboard/references/spatial-continuity.md).
