@@ -4194,6 +4194,17 @@ test('Higgsfield quotes the ordered scene, approves exact credits and recovers a
   assert.equal(submissionCount,1);
 });
 
+test('Higgsfield Muse rejects a disabled audio track before quoting even without dialogue', t => {
+  const f=fixture(t,{engine:'higgsfield',model:'muse_video_2_0',resolution:'720p'});
+  f.board.SCENES=[{id:'s1',scene:1,duration:5,shot:{size:'ms'},referenceImage:'opening.png',
+    visual:{frames:{mode:'reference',start:'opening.png'},action:'The bird lands.'}}];
+  f.board.STRUCTURE={scenes:[{no:1,videoDirection:{openingPositions:[],emotion:'Anticipation.'}}]};
+  f.save();
+  const input={episode:f.episode,sceneNo:1,requestId:'muse-quiet',maxCostUsd:1};
+  assert.equal(planVideo(input,false).args.generateAudio,true);
+  assert.throws(()=>planVideo({...input,args:{generateAudio:false}},false),/native audio/);
+});
+
 test('Higgsfield Muse exports the same native scene and ordered inputs that the gateway quotes', async t => {
   const video={engine:'higgsfield',model:'muse_video_2_0',resolution:'720p'};
   const f=await pinnedSpeakerScene(t,'reference',['hero','guest'],video,[72,72],2,{engine:'none'});

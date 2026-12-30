@@ -141,9 +141,9 @@ export function composeHiggsfieldScene(
     if ((cards[index].sound as {audioSource?: string} | undefined)?.audioSource === 'speech') audioChoices.add(false);
   }
   if (!muse && /^(?:Audio:\s*)?silent\b/i.test(direction.sound?.trim() ?? '')) audioChoices.add(false);
+  if (options.generateAudio !== undefined) audioChoices.add(options.generateAudio);
   if (muse && audioChoices.has(false))
     throw new Error('Higgsfield Muse always renders a native audio track. Describe silence in the prompt.');
-  if (options.generateAudio !== undefined) audioChoices.add(options.generateAudio);
   if (audioChoices.size > 1)
     throw new Error('scene_audio_conflict: all shots and the requested Higgsfield take must agree on generated audio');
   const generateAudio = [...audioChoices][0] ?? true;

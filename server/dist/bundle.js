@@ -115875,9 +115875,9 @@ function composeHiggsfieldScene(episode, board, cards, direction2, options) {
     if (cards[index2].sound?.audioSource === "speech") audioChoices.add(false);
   }
   if (!muse3 && /^(?:Audio:\s*)?silent\b/i.test(direction2.sound?.trim() ?? "")) audioChoices.add(false);
+  if (options.generateAudio !== void 0) audioChoices.add(options.generateAudio);
   if (muse3 && audioChoices.has(false))
     throw new Error("Higgsfield Muse always renders a native audio track. Describe silence in the prompt.");
-  if (options.generateAudio !== void 0) audioChoices.add(options.generateAudio);
   if (audioChoices.size > 1)
     throw new Error("scene_audio_conflict: all shots and the requested Higgsfield take must agree on generated audio");
   const generateAudio = [...audioChoices][0] ?? true;
