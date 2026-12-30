@@ -1,7 +1,9 @@
+import { parseInput } from './tool-define.js';
 import { checkTransitions, concernReadSchema, issueSchema, recordConcerns, resolutionSchema, resolveConcerns,
   transitionPacket, transitionSchema } from './transition-review.js';
 import type {Board} from './storyboard.js';
-import {requireDirection} from './viewer-intent.js';
+import { intentMessage, missingDirections, requireDirection } from './viewer-intent.js';
+import { caught, inspection, ordered, row, shotReadiness, clockRows, type Found, type ReadinessRow, type Stage } from './shot-readiness.js';
 import {requireActingDirections} from './video-prompt.js';
 import * as fs from 'node:fs';
 import path from 'node:path';
@@ -118,11 +120,13 @@ const stateSchema = z.object({ version: z.literal(2), completed: z.array(recordS
 }).passthrough();
 export const workflowSchema = z.object({
   episode: z.string().min(1), action: z.enum(['status', 'begin', 'complete', 'rewind', 'review_cuts', 'review_shot', 'record_concerns']),
+  compact: z.boolean().optional(),
   concernRead: concernReadSchema.optional(),
   shotRead:shotReadSchema.optional(),
   legacyCutRead:legacyCutReadSchema.optional(),
   expectedRevision: z.string().regex(/^[a-f0-9]{64}$/).optional(),
   decisionRead: decisionReadSchema.optional(),
+  shotIds: z.array(z.string().min(1)).min(1).max(100).refine(ids=>new Set(ids).size===ids.length,'List each shot once').optional(),
   authoringStage: z.enum(['story', 'storyboard']).optional(), stage: stageSchema.optional(), entries: z.array(entrySchema).optional(), notApplicable: z.string().optional(),
 }).strict();
 type State = z.infer<typeof stateSchema>;
@@ -455,8 +459,22 @@ function progress(episode: string, state: State, completedStage?: AuthoringStage
   return { ...state, ...returns, promiseCoverage, authoringStatus: status, ...(previewReel && {previewReel}), ...(inspect && {transitionPacket:packet ?? null}),
     ...(open?.length && {openConcerns:open.map(({id,stage,at})=>({id,stage,at}))}), next: state.active?.stage ?? STAGES.find(name => !done.has(name)) ?? 'done', episode };
 }
+/** Saved reads by reader and revision. Their full text stays in the state file. */
+function compactProgress({authoring, legacyCutRead, shotReads, ...rest}: ReturnType<typeof progress>) {
+  const brief = <T extends {readerId:string;revision:string}>({readerId,revision}: T) => ({readerId,revision});
+  return {...rest, stateFile:stateFile(rest.episode),
+    ...(authoring && {authoring:{...authoring, ...(authoring.storyRead && {storyRead:brief(authoring.storyRead)}),
+      ...(authoring.storyboardRead && {storyboardRead:brief(authoring.storyboardRead)})}}),
+    ...(legacyCutRead && {legacyCutRead:brief(legacyCutRead)}),
+    ...(shotReads && {shotReads:Object.fromEntries(Object.entries(shotReads as NonNullable<State['shotReads']>).map(([id,read]) => [id,brief(read)]))})};
+}
 export function manageWorkflow(raw: unknown) {
-  const input = workflowSchema.parse(raw);
+  const {compact, ...input} = parseInput(workflowSchema, raw);
+  if (compact && !['status','complete','rewind'].includes(input.action)) throw Error('workflow_compact: use compact with status, complete or rewind.');
+  const result = runWorkflow(input);
+  return compact ? compactProgress(result as ReturnType<typeof progress>) : result;
+}
+function runWorkflow(input: Omit<z.infer<typeof workflowSchema>,'compact'>) {
   if (input.action !== 'status') requireReadyProject(input.episode);
   const episode = fs.realpathSync(input.episode);
   if (input.decisionRead && (!input.authoringStage || input.action !== 'complete')) throw Error('Use decisionRead with authoringStage completion.');
@@ -473,7 +491,12 @@ export function manageWorkflow(raw: unknown) {
   if (legacy !== !!input.legacyCutRead || legacy && (input.stage || input.authoringStage || !input.expectedRevision))
     throw Error('cut_review_input: use review_cuts with expectedRevision and legacyCutRead only for untracked legacy boards.');
   if (!legacy && !retake && !recording && input.expectedRevision && (input.action !== 'complete' || !input.authoringStage)) throw new Error('Use expectedRevision with authoringStage completion.');
-  if (input.action === 'status') return progress(episode, readState(episode).state, undefined, input.authoringStage);
+  if (input.shotIds && (input.action!=='status' || input.stage || input.authoringStage==='story'))
+    throw Error('readiness_scope: use shotIds with action status, alone or with authoringStage storyboard.');
+  if (input.action === 'status') {
+    const {state} = readState(episode), result = progress(episode, state, undefined, input.authoringStage);
+    return input.shotIds || input.authoringStage==='storyboard' ? {...result, readiness:readiness(episode,state,input)} : result;
+  }
   if (input.authoringStage && !recording && (input.stage || !['complete','rewind'].includes(input.action))) throw new Error('Use authoringStage alone with complete or rewind.');
   if (!legacy && !retake && !input.stage && !input.authoringStage) throw new Error('workflow_stage_required');
   const folder = path.join(episode, '.work');
@@ -632,52 +655,13 @@ export function manageWorkflow(raw: unknown) {
           if (saved.story !== revision) delete saved.storyboardRead;
         }
         if (name === 'storyboard') {
-          requireStoryOutline(episode, board);
-          const scenes = new Set(board.STRUCTURE?.scenes?.map((scene:{no:number}) => scene.no));
-          const shots = (board.SCENES ?? []).filter((shot:{type?:string}) => !['outro','broll'].includes(shot?.type ?? ''));
-          const gaps = shared('../../skills/storyboard/references/structure-contract.js').outlineGaps(board);
-          const routing = shared('../../skills/storyboard/references/render-routing.js');
-          const renderFindings = routing.directorRenderFindings(board) as Array<{where:string; what:string}>;
-          for (const item of renderFindings) gaps.push(item.where + ' ' + item.what);
-          for (const shot of shots) {
-            if (!scenes.has(shot.scene)) gaps.push('shot ' + shot.id + ' needs a storyboard scene');
-            if (!routing.isDirectedCard(shot)) continue;
-            const directed = shot.shot?.size || shot.timeline?.framing || shot.visual?.camera?.view ||
-              shot.shot?.composition && Object.keys(shot.shot.composition).length ||
-              ['motion_html','data_graph','character_html','object_html','editorial_html','stock_video'].includes(shot.shot?.render?.mode) && shot.summary?.trim();
-            if (!directed) gaps.push('shot ' + shot.id + ' needs its framing or graphic direction');
-          }
-          const timings = sceneVideoTiming(board,episode);
-          for (const scene of board.STRUCTURE?.scenes ?? []) {
-            const cards = shots.filter((shot:{scene?:number}) => shot.scene === scene.no);
-            checkShotRun(board,scene.no,undefined,timings);
-            gaps.push(...shared('../../skills/storyboard/references/scene-direction.js').cameraPlanProblems(scene,cards,true,(board.STORY?.sceneCameraVersion ?? 0) >= 1));
-          }
-          // A shot-video board is directed once every generated shot states its camera work.
-          const undirected = shared('../../skills/storyboard/references/shot-video.js').missingCameraWork(board) as string[];
-          if (undirected.length) throw new Error('shot_camera_required: state the camera work of ' + undirected.join(', ') +
-            ' with shot_icons move before completing the storyboard. A held frame is camera.static with its reason.');
-          if (!shots.length || gaps.length) throw new Error('story_outline_required: ' + (gaps.join('; ') || 'direct at least one shot'));
-          requireDirection(board,shots);
-          requireActingDirections(shots);
-          const continuity = shared('../../skills/storyboard/references/scenario-continuity.js').readScenarioContinuity(dir, board);
-          const {dialogue} = continuity;
-          if (continuity.status === 'unreadable') throw new Error('scenario_speech_unreadable: ' + continuity.findings.map((f:{what:string}) => f.what).join(' / '));
-          if (dialogue?.status === 'different') {
-            const findings = shared('../../skills/storyboard/references/scenario-speech.js').speechFindings(dialogue);
-            throw new Error('scenario_speech_changed: ' + findings.slice(0, 4).map((f:{where:string;what:string}) => f.where + ' ' + f.what).join(' / ') +
-              '. Read storyboard_read.scenarioContinuity.dialogue for the full comparison before completing this revision.');
-          }
+          const continuity = scenarioLinks(dir,board);
+          refuse(directionChecks(episode,dir,board,continuity));
           if (saved.storyboard !== revision || input.decisionRead) {
             saved.storyboardRead = input.decisionRead;
             gather(()=>checkPerformance(readSource('scenario.md')));
             gather(()=>{
-              if (!synopsis.presentation) throw Error('synopsis_plan_required: recheck the historical synopsis and story before handing off a newly directed board.');
-              const beats = plans.scenarioBeatKeys(synopsis,readSource('scenario.md'));
-              const coverage = continuity.beatCoverage;
-              if (beats.some((b:{key:string}, i:number) => coverage?.[i]?.key !== b.key || !coverage[i].passages.length) ||
-                  continuity.links.some((link:{status:string}) => link.status !== 'linked'))
-                throw Error('synopsis_beat_shot_required: bind the reviewed turns and their causes to performed actions or lines in shot order.');
+              const {beats,coverage} = boundBeats(synopsis,readSource('scenario.md'),continuity());
               const priceEvidence = coverage.flatMap((b:{passages:string[]},i:number) => beats[i].priceEvidence ? b.passages : []);
               gather(()=>plans.requireDecisionRead(input.decisionRead,revision,coverage.map((b:{passages:string[]}) => b.passages),priceEvidence));
               gather(()=>plans.requireAdaptationRead(coverage,input.decisionRead?.adaptations));
@@ -759,22 +743,174 @@ export function manageWorkflow(raw: unknown) {
 function requireStoryOutline(episode: string, existing?: ReturnType<typeof boardSource>['board']): ReturnType<typeof readOpeningReviewSummary> | undefined {
   const file = path.join(episode, 'storyboard/scenes.js');
   if (!fs.existsSync(file)) return;
-  const load = nodeModule.createRequire(import.meta.url);
   const board = existing ?? boardSource(episode).board;
-  const hooks = load(fileURLToPath(new URL('../../skills/storyboard/references/opening-hook.js', import.meta.url)));
-  const violations: { what: string }[] = hooks.checkBoardHook(board, path.dirname(file));
-  if (violations.length) throw new Error(violations.map(issue => issue.what).join('; '));
-  const contract = shared('../../skills/storyboard/references/structure-contract.js');
-  const edits = contract.sceneEditFindings(contract.sceneEditReview(board,undefined,placedJoinAudio(board,path.dirname(file)))).filter((issue:{level:string}) => issue.level === 'bad');
-  if (edits.length) throw new Error(edits.map((issue:{code:string;where:string;what:string}) =>
-    issue.code + ' (' + issue.where + '): ' + issue.what).join(' / '));
-  if (board.STORY?.version === 'story-v2') {
-    const conflicts = (board.STRUCTURE?.scenes ?? [])
-      .flatMap((scene: {no:number}) => contract.sceneGeography(board, scene.no).findings)
-      .concat(sceneDurationFindings(board, episode));
-    if (conflicts.length) throw new Error(conflicts.map((issue: {what:string}) => issue.what).join('; '));
-    const gaps: string[] = [...contract.outlineGaps(board), ...contract.castGaps(board)];
-    if (gaps.length) throw new Error('story_outline_required: ' + gaps.join('; '));
-  }
+  refuse(outlineChecks(episode,board));
   if (board.STORY?.hookContractVersion === 1) return readOpeningReviewSummary(file);
+}
+
+/** A handoff check that needs no reader. `message` rebuilds the refusal complete gives for the whole list. */
+type Check = {stage:Stage; find:()=>Found[]; message?:(found:Found[])=>string};
+
+/** Completion stops at the first check that finds something. Status reports every one of them. */
+function refuse(checks:Check[]) {
+  for (const {find,message} of checks) {
+    const found = find();
+    if (found.length) throw Error(message?.(found) ?? found[0].what);
+  }
+}
+
+const storyReference = (name:string) => shared('../../skills/storyboard/references/'+name+'.js');
+/** The shot or scene that a contract sentence names. */
+function named(board:Board, words:string):Partial<Found> {
+  const tokens = new Set(words.match(/[\w-]+/g)), card = board.SCENES?.find(c=>c.id && tokens.has(c.id));
+  const no = card ? card.scene : Number(/\bscene (\d+)\b/.exec(words)?.[1] ?? NaN);
+  return {...(card && {shotId:card.id}),...(Number.isInteger(no) && {sceneNo:no})};
+}
+
+function outlineChecks(episode:string, board:Board):Check[] {
+  const dir = path.join(episode,'storyboard'), contract = storyReference('structure-contract');
+  const located = (rows:{what:string}[]) => rows.map(({what})=>({...named(board,what),what}));
+  const joined = (found:Found[]) => found.map(f=>f.what).join('; ');
+  return [
+    {stage:'outline',message:joined,find:()=>located(storyReference('opening-hook').checkBoardHook(board,dir))},
+    {stage:'outline',message:found=>found.map(f=>f.what).join(' / '),
+      find:()=>contract.sceneEditFindings(contract.sceneEditReview(board,undefined,placedJoinAudio(board,dir)))
+        .filter((issue:{level:string})=>issue.level==='bad').map((issue:{code:string;where:string;what:string})=>
+          ({...named(board,issue.where+' '+issue.what),code:issue.code,what:issue.code+' ('+issue.where+'): '+issue.what}))},
+    ...((board.STORY as {version?:string}|undefined)?.version === 'story-v2' ? [
+      {stage:'outline' as const,message:joined,find:()=>located([...(board.STRUCTURE?.scenes ?? [])
+        .flatMap(scene=>contract.sceneGeography(board,scene.no).findings),...sceneDurationFindings(board,episode)])},
+      {stage:'outline' as const,message:(found:Found[])=>'story_outline_required: '+joined(found),
+        find:()=>outlineRows(board,[...contract.outlineGaps(board),...contract.castGaps(board)])},
+    ] : []),
+  ];
+}
+const outlineRows = (board:Board, gaps:string[]):Found[] => gaps.map(what=>({...named(board,what),code:'story_outline_required',what}));
+
+/** Every deterministic direction check, in the order complete refuses them. */
+function directionChecks(episode:string, dir:string, board:Board, continuity:ReturnType<typeof scenarioLinks>):Check[] {
+  const shots = (board.SCENES ?? []).filter(shot=>!['outro','broll'].includes(shot?.type ?? ''));
+  const list = board.STRUCTURE?.scenes ?? [], scenes = new Set<number|undefined>(list.map(scene=>scene.no));
+  const card = (shot:{id?:string;scene?:number}) => ({shotId:shot.id,sceneNo:shot.scene});
+  const byId = (id:string) => card(shots.find(shot=>shot.id===id) ?? {id});
+  let timings:ReturnType<typeof sceneVideoTiming>|undefined;
+  return [
+    ...outlineChecks(episode,board),
+    {stage:'timing',find:()=>list.flatMap(scene=>caught(()=>checkShotRun(board,scene.no,undefined,timings ??= sceneVideoTiming(board,episode)),{sceneNo:scene.no}))},
+    // A shot-video board is directed once every generated shot states its camera work.
+    {stage:'direction',find:()=>(storyReference('shot-video').missingCameraWork(board) as string[]).map(id=>({...byId(id),code:'shot_camera_required',field:'shot.cameraWork',
+      what:'shot_camera_required: state the camera work of '+id+' with shot_icons move. A held frame is camera.static with its reason.'})),
+      message:found=>'shot_camera_required: state the camera work of '+found.map(f=>f.shotId).join(', ')+
+        ' with shot_icons move before completing the storyboard. A held frame is camera.static with its reason.'},
+    {stage:'outline',message:found=>'story_outline_required: '+found.map(f=>f.what).join('; '),find:()=>{
+      const routing = storyReference('render-routing'), gaps:string[] = [...storyReference('structure-contract').outlineGaps(board)];
+      for (const item of routing.directorRenderFindings(board) as Array<{where:string; what:string}>) gaps.push(item.where + ' ' + item.what);
+      for (const shot of shots) {
+        if (!scenes.has(shot.scene)) gaps.push('shot ' + shot.id + ' needs a storyboard scene');
+        if (!routing.isDirectedCard(shot)) continue;
+        const directed = shot.shot?.size || (shot.timeline as {framing?:unknown}|undefined)?.framing || shot.visual?.camera?.view ||
+          shot.shot?.composition && Object.keys(shot.shot.composition).length ||
+          ['motion_html','data_graph','character_html','object_html','editorial_html','stock_video'].includes(shot.shot?.render?.mode ?? '') && String(shot.summary ?? '').trim();
+        if (!directed) gaps.push('shot ' + shot.id + ' needs its framing or graphic direction');
+      }
+      const found = outlineRows(board,gaps);
+      for (const scene of list) for (const what of storyReference('scene-direction').cameraPlanProblems(scene,shots.filter(shot=>shot.scene===scene.no),true,
+        ((board.STORY as {sceneCameraVersion?:number}|undefined)?.sceneCameraVersion ?? 0) >= 1) as string[])
+        found.push({sceneNo:scene.no,...named(board,what),code:'story_outline_required',what});
+      return shots.length || found.length ? found : [{code:'story_outline_required',what:'direct at least one shot'}];
+    }},
+    {stage:'direction',find:()=>missingDirections(board,shots).map(shot=>({...card(shot),what:intentMessage})),
+      message:found=>intentMessage+' '+found.map(f=>f.shotId).join(', ')},
+    {stage:'direction',find:()=>shots.flatMap(shot=>caught(()=>requireActingDirections([shot]),card(shot))),
+      message:()=>caught(()=>requireActingDirections(shots))[0].what},
+    {stage:'performance',find:()=>continuity().status==='unreadable' ? [{code:'scenario_speech_unreadable',
+      what:'scenario_speech_unreadable: '+continuity().findings.map(f=>f.what).join(' / ')}] : []},
+    {stage:'performance',find:()=>continuity().dialogue?.status!=='different' ? [] :
+      storyReference('scenario-speech').speechFindings(continuity().dialogue).map((f:{where:string;what:string})=>
+        ({...named(board,f.where),code:'scenario_speech_changed',what:f.where+' '+f.what})),
+      message:found=>'scenario_speech_changed: '+found.slice(0,4).map(f=>f.what).join(' / ')+
+        '. Read storyboard_read.scenarioContinuity.dialogue for the full comparison before completing this revision.'},
+  ];
+}
+
+type ScenarioLinks = {status:string;dialogue?:{status:string};findings:{what:string}[];
+  beatCoverage?:{key:string;passages:string[]}[];links:{status:string}[]};
+/** Read the scenario once, when a check first needs it. */
+function scenarioLinks(dir:string, board:object) {
+  let links:ScenarioLinks|undefined;
+  return ():ScenarioLinks => links ??= storyReference('scenario-continuity').readScenarioContinuity(dir,board);
+}
+
+/** Bind each reviewed turn of the synopsis, and its cause, to the shots that perform it. */
+function boundBeats(synopsis:{presentation?:unknown}, scenario:string, continuity:ScenarioLinks) {
+  if (!synopsis.presentation) throw Error('synopsis_plan_required: recheck the historical synopsis and story before handing off a newly directed board.');
+  const beats = shared('../../skills/_shared/episode-authoring/synopsis-plan.js').scenarioBeatKeys(synopsis,scenario) as {key:string;priceEvidence:boolean}[];
+  const coverage = continuity.beatCoverage;
+  if (!coverage || beats.some((b,i)=>coverage[i]?.key !== b.key || !coverage[i].passages.length) ||
+      continuity.links.some(link=>link.status !== 'linked'))
+    throw Error('synopsis_beat_shot_required: bind the reviewed turns and their causes to performed actions or lines in shot order.');
+  return {beats,coverage};
+}
+
+/** One read-only report. It neither records nor predicts an approval. */
+function readiness(episode:string, state:State, {shotIds,authoringStage}:z.infer<typeof workflowSchema>) {
+  const {board,hash} = boardSource(episode), status = authoringStatus(episode,state,board);
+  const unknown = shotIds?.filter(id=>(board as Board).SCENES?.filter(c=>c.id===id).length!==1);
+  if (unknown?.length) throw Error('readiness_scope: choose shots on the current board. Unknown: '+unknown.join(', '));
+  const full = authoringStage==='storyboard', rows:ReadinessRow[] = [];
+  if (status.tracked && status.stage==='story') rows.push(row('story',{code:'authoring_out_of_order',
+    what:'authoring_out_of_order: the current story has no approval'+(status.revising ? '. It changed after the last read' : '')+'.'}));
+  for (const issue of state.transitionIssues ?? []) if (!issue.resolution) rows.push(row(issue.stage==='story' ? 'story' : 'handoff',{
+    ...named(board,issue.at),kind:'review',code:'transition_unresolved',what:'transition_unresolved: '+issue.id+' at '+issue.at+': '+issue.reason,
+    next:'Repair or answer it, then have the reader settle it in decisionRead.resolutions.'}));
+  if (full) rows.push(...storyboardRows(episode,board,status));
+  if (shotIds) {
+    const handoff = (ids:string[])=>requirePromptHandoff(episode,board,ids), context = inspection(episode,board,handoff);
+    const local = shotIds.flatMap(id=>shotReadiness(episode,board,id,context));
+    // An exception covers one shot. Work that combines several needs the full handoff.
+    if (shotIds.length>1 && !local.some(r=>r.stage==='handoff')) rows.push(...caught(()=>handoff(shotIds)).map(f=>row('handoff',{...f,kind:'review'})));
+    rows.push(...local,row('request',{kind:'unknown',code:'request_unchecked',
+      what:'request_unchecked: new prompt words, the reference order and an edit source are checked when that call is made.'}));
+  }
+  return {scope:shotIds ? full ? 'both' : 'shots' : 'storyboard', boardSha256:hash, boardRevision:status.boardRevision ?? null, rows:ordered(board,rows)};
+}
+
+function storyboardRows(episode:string, board:Board, status:ReturnType<typeof authoringStatus>) {
+  const dir = path.join(episode,'storyboard'), rows:ReadinessRow[] = [];
+  const add = (stage:Stage, found:Found[]) => rows.push(...found.map(f=>row(stage,f)));
+  const continuity = scenarioLinks(dir,board);
+  for (const {stage,find} of directionChecks(episode,dir,board,continuity)) {
+    let found:Found[] = [];
+    add(stage,[...caught(()=>{ found = find(); }),...found]);
+  }
+  const plans = shared('../../skills/_shared/episode-authoring/synopsis-plan.js');
+  const source = (name:string) => fs.readFileSync(path.join(dir,name),'utf8');
+  // Completion compares the performance again only for a revision that nobody approved yet.
+  // The rows that ask for a read belong to the reader, not to the repair list.
+  let performance:{pacing?:{findings:CycleFinding[]};knowledge?:{findings:CycleFinding[]}}|undefined;
+  if (status.tracked && status.documentHashes['scenario.md'] && status.validatedRevisions.storyboard!==status.boardRevision) {
+    if (status.documentHashes['synopsis.md'])
+      add('performance',caught(()=>boundBeats(plans.savedSynopsis(source('synopsis.md'),{archived:true}),source('scenario.md'),continuity())));
+    performance = checkPerformanceRead(dir,source('scenario.md'),board);
+  } else if (storyReference('story-pacing').cyclePolicy(dir)) performance = {pacing:episodePerformance(dir,board).pacing};
+  for (const report of [performance?.pacing,performance?.knowledge])
+    rows.push(...clockRows('performance',board,report?.findings.filter(f=>!f.code.endsWith('_read'))));
+  if (status.cutReview || storyReference('story-sequences').unified(board) || storyReference('story-pacing').cyclePolicy(dir)) {
+    const cycles = storyReference('story-cycles').readCycles(dir,board);
+    rows.push(...clockRows('timing',board,cycles.findings));
+    if (status.cutReview && !cycles.unified && (cycles.draft || cycles.issue || !cycles.cycles))
+      add('timing',[{code:'cut_review_plan',what:'cut_review_plan: '+(cycles.issue || 'Bind all six functions to the performance first.')}]);
+  }
+  const locations = storyReference('location-assets');
+  add('staging',caught(()=>locations.requireSites(board,dir)).map(f=>({...named(board,f.what),...f})));
+  if (!board.SCENES?.length) add('staging',caught(()=>locations.requireStoryboardPreviz(board,dir)));
+  else add('staging',(locations.staleScenes(board,dir) as (number|undefined)[]).map(no=>({sceneNo:no,code:'blender_previz_required',
+    what:'blender_previz_required: '+(no===undefined ? 'unassigned shots need' : 'scene '+no+' needs')+' a current Blender staging sheet.'})));
+  if (status.boardRevision && (status.tracked ? status.validatedRevisions.storyboard!==status.boardRevision : status.cutReview==='required'))
+    add('handoff',[{kind:'review',code:status.cutReview==='required' ? 'cut_review_required' : 'story_read_required',
+      what:(status.cutReview==='required' ? 'cut_review_required' : 'story_read_required')+': no independent read covers boardRevision '+status.boardRevision+'.',
+      next:status.tracked ? 'Give a fresh reader transitionPacket and the board, then complete authoringStage:"storyboard" with their decisionRead: transitions, adaptations'+
+        (performance?.knowledge ? ', knowledge' : '')+(performance?.pacing ? ', pacingRead' : '')+(status.cutReview ? ', cutReview' : '')+'.' :
+        'Record the independent read with production_workflow review_cuts.'}]);
+  return rows;
 }

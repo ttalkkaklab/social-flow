@@ -1,3 +1,4 @@
+import { parseInput } from './tool-define.js';
 import { execFileSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
@@ -1095,7 +1096,7 @@ function perform(args, ledger, selected) {
 }
 /** Inline calls use the one host's latest receipt; the on-disk ledger serializes board calls across processes. */
 export async function runOpeningReview(input) {
-    const args = openingReviewSchema.parse(input);
+    const args = parseInput(openingReviewSchema, input);
     if ((args.stage === 'storyboard') !== Boolean(args.path) || (args.path && args.synopses))
         fail('source', 'Use path for a storyboard and inline synopses or a receipt for a synopsis.');
     if (args.path && !args.expectedSha256)

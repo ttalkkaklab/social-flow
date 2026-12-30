@@ -43,6 +43,8 @@ Use the [camera and furniture checks](../storyboard/references/screen-layout.md)
 
 Read each [mark’s visible evidence and acting](../storyboard/references/screen-layout.md#direct-what-the-viewer-notices-at-each-mark) against the intended viewer response. Inspect the matching Blender PNG and the prompt together. Resolve `guide_subject_mismatch` by changing the subject list or staging. Correct `shot_expression_quoted` at the source when revising the board. Verify even a silent listener. Never borrow a later expression to fill an opening.
 
+Finish and inspect the scene opener before dependent shots. Collect independent host requests in one `shot_image {path,action:"handoff",items:[{id:"s0002"},{id:"s0003"}]}`. Use one frame per ID. Plan only with `action:"plan"`. Neither action generates pictures or authorizes spending. Keep dependent guides for a later batch. After inspecting each output, send `action:"complete"` with `items:[{id,requestId,usedReferenceImages}]` and the same frame selector. Report the actual attached paths in order. Check every result even on an error. Keep successful adoptions and stale outputs. Recheck changed inputs and retry only unresolved items.
+
 For independent Google Flow shots, collect the pending `shot_image` plans and run [parallel image batches](../_shared/image-routing.md#parallel-google-flow-images) by default. Use four editors unless the owner chooses fewer. Finish and review any required location anchor, edit source or earlier guide first. Inspect and adopt each result with its own request ID in board order.
 
 In the Google Flow editor, keep the composition image first and select registered Characters for identity. Preserve the compiled direction when adapting attachment labels to the actual editor inputs. Verify the active character IDs, image order, prompt, model, aspect and resolution before submission. After download compare the original against the guide for crop, camera side, spacing, focus and hands. A visible grip point alone cannot verify a grasp.
@@ -194,6 +196,8 @@ a frame from the clip selected now. After generation, open the picture beside th
 one `outfitObservations` row for each part the frame shows, and one for `layers`. Look at every
 other person for an added garment too, and record it as a `layers` mismatch even when that person
 has no frame. Describe what is visible and never estimate body sizes.
+Group distinct images in `character_proportion {action:"review",channelDir,episodeDir,items:[{imagePath,characters}]}`. Include all visible characters and measurements together for each image. For explicit manual decisions use `action:"resolve_manual"` with `{imagePath,imageSha256,decision,reviewer,rationale}` per image. Recheck a changed image before resolving it. Keep successful reviews and use `check_gate.shotIds` for the set.
+
 Correct drift with `shot_image {editExisting:true, fixOutfit:true}`. It changes the parts the
 review found different and keeps the other people, the pose and the framing.
 

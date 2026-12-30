@@ -1,5 +1,6 @@
+import { parseInput, parseStrictArgs as parseArgs } from './tool-define.js';
 import {basename,dirname} from 'node:path';
-import {realpathSync} from 'node:fs';
+import {readFileSync,realpathSync} from 'node:fs';
 import {readImageState} from './image-state.js';
 import {loadPlan,cachedJob,selectOutput} from './openai-job.js';
 import {loadFrame,imageContext} from './image-routing.js';
@@ -68,7 +69,7 @@ import { generateNativeImage } from './astra-genai-native-image.js';
 import { generateDesktopVideo, desktopVideoStatus } from './astra-genai-desktop.js';
 import { localVoxSchema } from './local-voxcpm2.js';
 import { genaiSpeechSchema } from './astra-genai-speech.js';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { genaiCatalog, genaiCatalogKind, genaiJobs } from './astra-genai-client.js';
 import { generateGenaiImage } from './astra-genai-image.js';
 import { contentFeedback } from './content-feedback.js';
@@ -102,6 +103,38 @@ function seedancePreflightError(report: Record<string, unknown>): ToolResult {
 function text(message: string, isError = false): ToolResult {
   return { content: [{ type: 'text', text: message }], isError };
 }
+
+/** What the server read differently from what was sent, in a block of its own so the JSON beside it stays whole. */
+function noted(result: ToolResult, normalized: string[]): ToolResult {
+  return normalized.length ? { ...result, content: [...result.content, { type: 'text', text: 'Input normalized: ' + normalized.join('. ') }] } : result;
+}
+
+/** shot_icons leaves frames and depth alone when they are absent. A null on a row that sets something else says the same. */
+function omitNullPlans(given: unknown): { args: unknown; normalized: string[] } {
+  const rows = (given as { shots?: unknown } | undefined)?.shots, normalized: string[] = [];
+  if (!Array.isArray(rows)) return { args: given, normalized };
+  const shots = rows.map((row, i) => {
+    if (!row || typeof row !== 'object' || Array.isArray(row) || !Object.keys(row).some(key => !['id', 'frames', 'depth'].includes(key))) return row;
+    const empty = ['frames', 'depth'].filter(key => row[key] === null);
+    normalized.push(...empty.map(key => `shots.${i}.${key} null read as omitted`));
+    return empty.length ? Object.fromEntries(Object.entries(row).filter(([key]) => !empty.includes(key))) : row;
+  });
+  return { args: { ...given as object, shots }, normalized };
+}
+
+function batchReply(batch:{results:{ok:boolean}[]}) {
+  return text(JSON.stringify(batch),batch.results.some(row=>!row.ok));
+}
+
+function boardReply(r:storyboard.ApplyResult, suffix=''): ToolResult {
+  const {written,boardSha256,sha256,boardRevision,storyRevision,insertedShotIds} = r;
+  const isError = r.findings.some(f => f.level === 'bad');
+  return {...text((r.changed ? JSON.stringify(r,null,2) : storyboard.renderApply(r)) + suffix,isError),
+    ...(!isError && boardSha256 !== undefined ? {structuredContent:{written,boardSha256,sha256,boardRevision,storyRevision,insertedShotIds}} : {})};
+}
+
+/** A compact call asked for fewer bytes, so its JSON drops the indentation too. */
+const indent = (args: unknown) => (args as {compact?: unknown} | undefined)?.compact ? 0 : 2;
 
 /** The worker has exited when this reports, so a failure leaves nothing running. */
 function ideogramResult(result: Awaited<ReturnType<typeof ideogram.generateIdeogramImage>>): ToolResult {
@@ -229,54 +262,6 @@ function tryParseObject(body: string): Record<string, unknown> | undefined {
   } catch {
     return undefined;
   }
-}
-
-/**
- * Turns a Zod parse failure into a message the model can correct from.
- *
- * Top-level arguments not in the schema are **rejected**. Zod's default object
- * silently strips unknown keys, and that silence is exactly the failure mode this
- * server is built to remove — e.g. a model that read Naver's official docs sends
- * `filter` (our tool calls it `imageSize`) as-is, gets unfiltered results, and
- * believes the filter was applied. Instead of adding `.strict()` to every schema,
- * catch it here in one place so a new schema can't miss the rule.
- */
-function parseArgs<T extends z.ZodTypeAny>(schema: T, args: unknown): z.infer<T> {
-  const parsed = schema.safeParse(args);
-  if (!parsed.success) {
-    const issues = parsed.error.issues.map((i) => `${i.path.join('.') || '(root)'}: ${i.message}`).join('; ');
-    throw new Error(`Invalid arguments — ${issues}`);
-  }
-  const known = knownKeys(schema);
-  if (known && args && typeof args === 'object' && !Array.isArray(args)) {
-    const unknown = Object.keys(args as Record<string, unknown>).filter((k) => !known.has(k));
-    if (unknown.length > 0) {
-      throw new Error(
-        `Invalid arguments — unknown argument(s): ${unknown.join(', ')}. ` +
-          `This tool accepts: ${[...known].join(', ')}. ` +
-          'Proceeding while ignoring an argument would make you believe a filter was applied when it was not, so the call is rejected.',
-      );
-    }
-  }
-  return parsed.data;
-}
-
-/** Set of the schema's top-level keys — undefined when not an object (check skipped) */
-function knownKeys(schema: z.ZodTypeAny): Set<string> | undefined {
-  // ZodEffects (superRefine / refine / transform) wrap the object; looking only
-  // at the outer typeName would skip the unknown-key check for mlx_music,
-  // mlx_video, and the seedance family.
-  let current: unknown = schema;
-  for (let i = 0; i < 4; i++) {
-    const def = (current as { _def?: { typeName?: string; shape?: unknown; schema?: unknown; innerType?: unknown } })._def;
-    if (!def) return undefined;
-    if (def.typeName === 'ZodObject' && typeof def.shape === 'function') {
-      return new Set(Object.keys((def.shape as () => Record<string, unknown>)()));
-    }
-    current = def.schema ?? def.innerType;
-    if (!current) return undefined;
-  }
-  return undefined;
 }
 
 /**
@@ -1440,7 +1425,10 @@ export const ROUTES: Record<string, (args: unknown) => Promise<ToolResult>> = {
     const input = parseArgs(threadsSearchSchema, args);
     return fromApi(await sns.threadsKeywordSearch(input));
   },
-  production_workflow: async args => text(JSON.stringify(manageWorkflow(args), null, 2)),
+  production_workflow: async args => {
+    const read = (args as { action?: unknown })?.action === 'status' ? storyboard.readAddress(args, 'episode') : { args, normalized: [] };
+    return noted(text(JSON.stringify(manageWorkflow(read.args), null, indent(read.args))), read.normalized);
+  },
   // ── Storyboard ──
   episode_packaging: async (args) => {
     try { return text(JSON.stringify(episodePackaging(parseArgs(packagingSchema, args)), null, 2)); }
@@ -1458,12 +1446,13 @@ export const ROUTES: Record<string, (args: unknown) => Promise<ToolResult>> = {
   location_manage: async (args) => {
     try {
       const result = await manageLocation(args) as Record<string, unknown> & {shots?: {contact?: object}[]};
+      if (result?.written === false) return text(JSON.stringify(result),true);
       // Inlined, the per-frame samples are most of the reply and push the film path out of a client's preview.
       if ((args as {action?: string}).action === 'animatic') {
         const shots = result.shots?.map(shot => ({...shot, contact: {...shot.contact, samples: 'animatic.json beside the sheets'}}));
         const {shots: _omit, ...top} = result;
         const ordered: Record<string, unknown> = {};
-        for (const key of ['captioned', 'captionWarning', 'reviewPage', 'reviewWarning', 'clip', 'sha256', 'sheets', 'clips', 'fps', 'frames', 'seconds']) {
+        for (const key of ['boardSha256','boardRevision','storyRevision','written','captioned', 'captionWarning', 'reviewPage', 'reviewWarning', 'clip', 'sha256', 'sheets', 'clips', 'fps', 'frames', 'seconds']) {
           if (key in top) ordered[key] = top[key];
         }
         for (const [key, value] of Object.entries(top)) {
@@ -1481,11 +1470,14 @@ export const ROUTES: Record<string, (args: unknown) => Promise<ToolResult>> = {
     catch (error) { return text(error instanceof Error ? error.message : String(error), true); }
   },
   character_proportion: async (args) => {
-    try { return text(JSON.stringify(manageCharacterProportion(args), null, 2)); }
+    try {
+      const result = manageCharacterProportion(args);
+      return 'results' in result ? batchReply(result) : text(JSON.stringify(result,null,2));
+    }
     catch (error) { return text(error instanceof Error ? error.message : String(error), true); }
   },
-  character_voice_audition: async (args) => text(JSON.stringify(await manageVoiceAudition(voiceAuditionSchema.parse(args)), null, 2)),
-  tts_review_acting: async (args) => text(JSON.stringify(await reviewTtsActing(ttsActingReviewSchema.parse(args)), null, 2)),
+  character_voice_audition: async (args) => text(JSON.stringify(await manageVoiceAudition(parseInput(voiceAuditionSchema, args)), null, 2)),
+  tts_review_acting: async (args) => text(JSON.stringify(await reviewTtsActing(parseInput(ttsActingReviewSchema, args)), null, 2)),
   speech_manage: async (args) => {
     const input = parseArgs(speechManageSchema, args);
     if (input.action !== 'list') requireReadyProject(input.path);
@@ -1495,13 +1487,15 @@ export const ROUTES: Record<string, (args: unknown) => Promise<ToolResult>> = {
   acting_review: async (args) => text(JSON.stringify(await reviewActing(parseArgs(actingReviewSchema, args)), null, 2)),
   storyboard_read: async (args) => {
     storyboard.contract();  // a missing structure-contract.js reports itself here, before the argument schema does
-    const a = parseArgs(storyboard.storyboardReadSchema, args);
-    return text(JSON.stringify(storyboard.readStoryboard(a), null, 2));
+    const read = storyboard.readAddress(args, 'path');
+    const a = parseArgs(storyboard.storyboardReadSchema, read.args);
+    // A summary is sized for one glance, so it travels without indentation.
+    return noted(text(JSON.stringify(storyboard.readStoryboard(a), null, a.level === 'summary' ? 0 : 2)), read.normalized);
   },
   storyboard_apply: async (args) => {
     storyboard.contract();
     const r = storyboard.applyStoryboard(parseArgs(storyboard.storyboardApplySchema, args), {requireSceneExits:true});
-    return text(r.changed ? JSON.stringify(r, null, 2) : storyboard.renderApply(r), r.findings.some((f) => f.level === 'bad'));
+    return boardReply(r);
   },
   story_intensity_plan: async (args) => text(JSON.stringify(
     planStoryIntensity(parseArgs(storyIntensitySchema, args)), null, 2,
@@ -1515,53 +1509,55 @@ export const ROUTES: Record<string, (args: unknown) => Promise<ToolResult>> = {
   story_sequence: async (args) => {
     storyboard.contract();
     const r = storyboard.writeStorySequences(parseArgs(storyboard.storySequenceSchema, args));
-    return text(storyboard.renderApply(r), r.findings.some((f) => f.level === 'bad'));
+    return boardReply(r);
   },
   story_scene: async (args) => {
     storyboard.contract();
     const r = storyboard.writeStoryScenes(parseArgs(storyboard.storySceneSchema, args), true);
-    return text(storyboard.renderApply(r), r.findings.some((f) => f.level === 'bad'));
+    return boardReply(r);
   },
   story_shot: async (args) => {
     storyboard.contract();
     const r = storyboard.writeStoryShots(parseArgs(storyboard.storyShotSchema, args));
-    return text(storyboard.renderApply(r), r.findings.some((f) => f.level === 'bad'));
+    return boardReply(r);
   },
   story_music: async (args) => {
     storyboard.contract();
     const r = storyboard.writeStoryMusic(parseArgs(storyboard.storyMusicSchema, args));
-    return text(storyboard.renderApply(r) + '\n\nMusic spotting:\n' + JSON.stringify(r.spotting, null, 2), r.findings.some((f) => f.level === 'bad'));
+    return boardReply(r, '\n\nMusic spotting:\n' + JSON.stringify(r.spotting, null, 2));
   },
   story_cliche: async (args) => {
     storyboard.contract();
     const r = storyboard.writeStoryCliches(parseArgs(storyboard.storyClicheSchema, args));
-    return text(storyboard.renderApply(r) + '\n\nClichés:\n' + JSON.stringify(r.cliches, null, 2), r.findings.some((f) => f.level === 'bad'));
+    return boardReply(r, '\n\nClichés:\n' + JSON.stringify(r.cliches, null, 2));
   },
   shot_characters: async (args) => {
     storyboard.contract();
     const r = storyboard.writeShotCharacters(parseArgs(storyboard.shotCharactersSchema, args));
-    return text(storyboard.renderApply(r), r.findings.some((f) => f.level === 'bad'));
+    return boardReply(r);
   },
   shot_dialogue: async (args) => {
     storyboard.contract();
     const r = storyboard.writeShotDialogue(parseArgs(storyboard.shotDialogueSchema, args));
-    return text(storyboard.renderApply(r), r.findings.some((f) => f.level === 'bad'));
+    return boardReply(r);
   },
   shot_icons: async (args) => {
     storyboard.contract();
-    const r = storyboard.writeShotIcons(parseArgs(storyboard.shotIconsSchema, args));
-    return text(storyboard.renderApply(r), r.findings.some((f) => f.level === 'bad'));
+    const { args: given, normalized } = omitNullPlans(args);
+    const r = storyboard.writeShotIcons(parseArgs(storyboard.shotIconsSchema, given));
+    return noted(boardReply(r), normalized);
   },
   shot_prompt: async (args) => {
     storyboard.contract();
     const r = storyboard.writeShotPrompt(parseArgs(storyboard.shotPromptSchema, args));
-    return text(storyboard.renderApply(r), r.findings.some((f) => f.level === 'bad'));
+    return boardReply(r);
   },
   composition_check: async args => text(JSON.stringify(storyboard.checkComposition(parseArgs(storyboard.compositionCheckSchema, args)))),
   storyboard_check: async (args) => {
     storyboard.contract();
-    const r = storyboard.checkStoryboard(parseArgs(storyboard.storyboardCheckSchema, args));
-    return text(storyboard.renderCheck(r));
+    const read = storyboard.readAddress(args, 'path');
+    const r = storyboard.checkStoryboard(parseArgs(storyboard.storyboardCheckSchema, read.args));
+    return noted(text(storyboard.renderCheck(r)), read.normalized);
   },
   story_opening_review: async args => text(JSON.stringify(await runOpeningReview(args))),
   scenario_check: async (args) => {
@@ -1570,7 +1566,13 @@ export const ROUTES: Record<string, (args: unknown) => Promise<ToolResult>> = {
   },
 };
 
-for (const {tool, call} of episodeAuthoringTools) ROUTES[tool.name] = async args => text(JSON.stringify(call(args), null, 2));
+for (const {tool, call} of episodeAuthoringTools) ROUTES[tool.name] = async args => {
+  const reads = ['story_read', 'prompt_read'].includes(tool.name) || tool.name === 'scene_camera_review' && (args as { action?: unknown })?.action === 'status';
+  const read = reads ? storyboard.readAddress(args, 'episode') : { args, normalized: [] };
+  const value = call(read.args) as {results?:{ok?:boolean}[]} | undefined;
+  // A batch reports each row, so the call failed as soon as one row did.
+  return noted(text(JSON.stringify(value, null, indent(read.args)), Array.isArray(value?.results) && value.results.some(row => row.ok === false)), read.normalized);
+};
 for (const {name, source} of storyboardAliases) ROUTES[name] = ROUTES[source];
 
 for (const [name, route] of Object.entries(HOSTED_VIDEO_ROUTES)) {
@@ -1668,7 +1670,7 @@ function selectOpenAIFrame(kind:'panel'|'shot',dir:string,input:Record<string,un
   if(kind==='shot'){
     const request=frame.request as unknown as storyboard.ShotImageRequest;
     const applied=storyboard.recordShotImage(storyboard.shotImageSchema.parse(frame.input),{...request,file});
-    result=text(storyboard.renderApply(applied),applied.findings.some(f=>f.level==='bad'));
+    result=boardReply(applied);
   }else{
     const request=frame.request as unknown as ReturnType<typeof characterPanelRequest>;
     recordCharacterPanel({...request,file,panel:{...request.panel,file:basename(file)}});
@@ -1707,22 +1709,65 @@ ROUTES.character_panel = async args => {
   return {...text(lines.join('\n')),...(plan.flow ? {structuredContent:imagePlanSummary(plan)} : {})};
 };
 
-// shot_image plans and runs one frame through the image service, then records it on the board.
-ROUTES.shot_image = async args => {
-  storyboard.contract();
-  const input = parseArgs(storyboard.shotImageSchema, args);
-  if(input.action==='select')return selectOpenAIFrame('shot',dirname(dirname(storyboard.scenesPath(input.path))),input);
+function prepareShotFrame(input:z.infer<typeof storyboard.shotImageSchema>) {
   if((input.openai?.mask||input.openai?.markup)&&!input.editExisting)throw new Error('image_frame_edit_target_required');
-  if(input.action==='complete'&&(input.openai||input.planId||input.index!==undefined))throw new Error('image_frame_selection_scope');
-  if (input.action === 'complete') {
-    const result = storyboard.completeShotImage(input);
-    return text(storyboard.renderApply(result), result.findings.some(f => f.level === 'bad'));
-  }
   storyboard.requireSheetDecision(input);
   const request = storyboard.shotImageRequest(input);
   bindFrame(input,request);
   const plan = planImage({ directory: request.episode, assetId: request.assetId, requestId: request.requestId, operation: request.operation,
     ...(request.tool ? { tool: request.tool } : {}), ...(input.reserveUsd !== undefined ? { reserveUsd: input.reserveUsd } : {}), args: request.args }, request,{kind:'shot',input,request:{...request}});
+  return {plan,request};
+}
+
+// Planning and collecting receipts are separate waves. This path never calls executeImage.
+function shotImageBatch(batch:z.infer<typeof storyboard.shotImageBatchSchema>) {
+  const {deferred,head} = storyboard.shotImageWave(batch);
+  const {path,action} = batch;
+  let drift = false;
+  const results = batch.items.map((row,index) => {
+    const target = row.id;
+    const wait = drift ? 'board changed, inspect the remaining requests' : deferred.get(target);
+    if (wait) return {index,target,ok:false,error:'unattempted: ' + wait};
+    try {
+      const input = storyboard.shotImageSchema.parse({...row,path,action:action === 'handoff' ? 'generate' : action});
+      if (action === 'complete') {
+        const r = storyboard.completeShotImage(input,head.boardSha256!);
+        if (!r.written) return {index,target,ok:false,error:storyboard.renderApply(r)};
+        const {boardSha256,sha256,boardRevision,storyRevision,findings,reviewWarning} = r;
+        Object.assign(head,{boardSha256,sha256,boardRevision,storyRevision});
+        return {index,target,ok:true,value:{...head,written:true,requestId:input.requestId,findings,reviewWarning}};
+      }
+      const {plan,request} = prepareShotFrame(input);
+      if (createHash('sha256').update(readFileSync(storyboard.scenesPath(path))).digest('hex') !== head.boardSha256)
+        throw Error('head_moved: inspect the board before using the plan');
+      const summary = imagePlanSummary(plan);
+      if (action === 'plan') return {index,target,ok:true,value:{...summary,status:'planned'}};
+      if (plan.execution !== 'host_handoff') throw Error('host_handoff_required: selected route needs separate execution');
+      storyboard.deferShotImage(input,request);
+      return {index,target,ok:true,value:{status:'pending',requestId:request.requestId,planId:plan.id,
+        directory:plan.directory,requestedSize:summary.requestedSize,outputFile:request.file,warnings:request.warnings,
+        handoff:{prompt:request.prompt,referenceImages:request.inputs,...summary.handoff}}};
+    } catch (e) {
+      const error=(e as Error).message;
+      if (error.includes('head_moved')) drift=true;
+      return {index,target,ok:false,error};
+    }
+  });
+  return batchReply({...head,results});
+}
+
+// shot_image plans and runs one frame through the image service, then records it on the board.
+ROUTES.shot_image = async args => {
+  storyboard.contract();
+  if (args && Object.hasOwn(args,'items')) return shotImageBatch(parseArgs(storyboard.shotImageBatchSchema,args));
+  const input = parseArgs(storyboard.shotImageSchema, args);
+  if(input.action==='select')return selectOpenAIFrame('shot',dirname(dirname(storyboard.scenesPath(input.path))),input);
+  if(input.action==='complete'&&(input.openai||input.planId||input.index!==undefined))throw new Error('image_frame_selection_scope');
+  if (input.action === 'complete') {
+    const result = storyboard.completeShotImage(input);
+    return boardReply(result);
+  }
+  const {plan,request} = prepareShotFrame(input);
   if(input.action==='plan'||plan.openai?.mode==='batch')return text(JSON.stringify(imagePlanSummary(plan)));
   if (plan.execution === 'server') {
     const result = await executeImage({ directory: plan.directory, planId: plan.id }, dispatchImage, request,storyboard.verifyShotImageInputs);

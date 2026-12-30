@@ -2,6 +2,7 @@
  * character_manage — writes a shared character's identity.md: the sheet's basics are required
  * arguments, every other catalog field is optional. The tts block, voice records and prose stay.
  */
+import { parseInput } from './tool-define.js';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
@@ -42,7 +43,7 @@ const JSON_BLOCK = /```json\s*\n([\s\S]*?)```/g;
 
 /** Create or update identity.md, then refresh the channel's character sheets. */
 export function manageCharacter(raw: unknown) {
-  const args = characterManageSchema.parse(raw);
+  const args = parseInput(characterManageSchema, raw);
   const file = path.resolve(args.identityPath);
   const folder = path.dirname(file), id = path.basename(folder);
   if (path.basename(file) !== 'identity.md' || path.basename(path.dirname(folder)) !== 'characters' || path.basename(path.dirname(path.dirname(folder))) !== 'assets')

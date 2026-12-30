@@ -147,8 +147,64 @@ def grip_pose(key, rigs, grip):
     return Matrix.LocRotScale(wrist.translation, wrist.to_quaternion(), None) @ rotation @ Matrix.Translation(-grip)
 
 
+class CameraCheck:
+    """Collect violations and intersect feasible lens multipliers at one fixed camera path."""
+
+    def __init__(self):
+        self.issues = {}
+        self.total = 0
+        self.low, self.high = 0., math.inf
+        self.lower, self.upper = '', ''
+        self.invalid_geometry = False
+
+    def fail(self, code, message, severity=1., group=None):
+        self.total += 1
+        key = (code, group or message)
+        previous = self.issues.get(key)
+        if not previous or severity > previous['severity']:
+            self.issues[key] = dict(code=code, message=message, severity=severity)
+
+    def bound(self, label, low=0., high=math.inf):
+        if low > self.low:
+            self.low, self.lower = low, label
+        if high < self.high:
+            self.high, self.upper = high, label
+
+    def position(self, label, x, left, right):
+        # x(s) = .5 + s * (x(1) - .5). A centred point cannot change sides.
+        if x == .5:
+            if not left <= x <= right:
+                self.bound(label, high=0.)
+        else:
+            self.bound(label, *sorted(((left-.5)/(x-.5), (right-.5)/(x-.5))))
+
+    def refuse(self, job, proposal):
+        diagnostic = job.get('diagnostic')
+        if not diagnostic:
+            raise ValueError('blender_camera_direction: ' + next(iter(self.issues.values()))['message'])
+        # Preserve the worst sample for each cause before filling the remaining space.
+        worst = {}
+        for row in self.issues.values():
+            if row['code'] not in worst or row['severity'] > worst[row['code']]['severity']:
+                worst[row['code']] = row
+        rows = list(worst.values())
+        rows.extend(row for row in self.issues.values() if row is not worst[row['code']])
+        # Bound the encoded report below the reader's 128 KiB limit, including
+        # the targets for at most 64 camera keys.
+        issues = []
+        for row in rows[:80]:
+            text = row['message'].encode('utf-8')[:1024].decode('utf-8', 'ignore')
+            issues.append(dict(code=row['code'], message=text))
+        report = dict(token=diagnostic['token'], shotId=diagnostic['shotId'], total=self.total,
+                      issues=issues, proposal=proposal)
+        with open(os.path.join(job['output'], 'camera-direction.json'), 'x', encoding='utf-8') as stream:
+            json.dump(report, stream, ensure_ascii=False, allow_nan=False)
+        raise ValueError('blender_camera_direction: ' + report['shotId'] + ' ' + report['token'])
+
+
 class SheetStage:
     def __init__(self, job, actors):
+        self.check = CameraCheck()
         self.plan = job.get('staging') or {}
         self.rigs = {}
         self.variants = {}
@@ -407,7 +463,7 @@ class SheetStage:
                 head.keyframe_insert(data_path='rotation_quaternion', frame=frame)
         bpy.context.view_layer.update()
 
-    def sightline(self, name, point):
+    def sightline(self, name, point, precise=False):
         scene = bpy.context.scene
         screen = world_to_camera_view(scene, scene.camera, point)
         delta = point-scene.camera.location
@@ -432,8 +488,8 @@ class SheetStage:
                 if owner != name:
                     blocker = owner
                     surface_gap = (surface-point).length
-        return {'blockedBy':blocker, 'surfaceGap':surface_gap, 'xy':[round(screen.x,3), round(screen.y,3)],
-                'depth':round(screen.z, 3),
+        return {'blockedBy':blocker, 'surfaceGap':surface_gap, 'xy':[screen.x, screen.y] if precise else [round(screen.x,3), round(screen.y,3)],
+                'depth':screen.z if precise else round(screen.z, 3),
                 'inFrame':screen.z > 0 and 0 <= screen.x <= 1 and 0 <= screen.y <= 1}
 
     def _actor_pose_metrics(self, name, actors, height):
@@ -519,6 +575,10 @@ class SheetStage:
 
     def check_subject(self, focus, actors, job, moment):
         name = focus['id']
+        check = self.check
+        label = name + (' '+focus['hand']+' hand' if focus.get('hand') else '') + (' '+focus['region'] if focus.get('region') else '')
+        guide = ' guide='+str(focus['guideFrame']) if focus.get('guideFrame') else ''
+        subject = moment+' subject '+label
         scene = bpy.context.scene
         camera = scene.camera.matrix_world.to_quaternion()
         right, up = camera @ Vector((1,0,0)), camera @ Vector((0,1,0))
@@ -567,8 +627,10 @@ class SheetStage:
                 for fraction in (.025,.98):
                     point = Vector((foot.x, foot.y, self._posed_z(actor_metrics, height, fraction, full_body=True)))
                     screen = world_to_camera_view(scene, scene.camera, point)
+                    extent = max(abs(screen.x-.5), abs(screen.y-.5))
+                    check.bound(subject+' full body', high=.51/max(1e-12, extent) if screen.z > 0 else 0.)
                     if screen.z <= 0 or not (-.01 <= screen.x <= 1.01 and -.01 <= screen.y <= 1.01):
-                        raise ValueError(f"blender_camera_direction: full shot crops {name} at the {moment} (fraction={fraction}, screen=[{screen.x:.3f},{screen.y:.3f}], lensMm={scene.camera.data.lens:.1f}).")
+                        check.fail('full_body', f'full shot crops {name} at the {moment} (fraction={fraction}, screen=[{screen.x:.8g},{screen.y:.8g}], depth={screen.z:.8g}, expected=-.01..1.01, lensMm={scene.camera.data.lens:.6g}).'+guide, extent)
             marks = [Vector((foot.x, foot.y, self._posed_z(actor_metrics, height, low+t*(high-low), full_body=bool(focus.get('fullBody'))))) + x*height*right
                      for t in (.18,.5,.82) for x in (-.04,0,.04)]
             if 'bodySpan' not in focus and name in self.rigs:
@@ -617,41 +679,40 @@ class SheetStage:
                     'mfs':(.35,1.65),'ms':(.35,2),'mcu':(.42,2.5),'cu':(.50,4),'choker':(.65,6),'ecu':(.75,100)}[crop['size']]
                 fits = minimum <= apparent <= maximum
                 center = sum(marks,Vector())/len(marks) if marks else scene.camera.location
+            if apparent > 0:
+                check.bound(subject+' crop', minimum/apparent, maximum/apparent)
+            else:
+                check.bound(subject+' crop', high=0.)
             if not fits:
-                cur_lens = scene.camera.data.lens
-                mid_goal = min(maximum, max(minimum, (minimum + min(maximum, 1.4)) * .5))
-                hint = ''
-                if apparent > 1e-4 and p_scale >= .999:
-                    sug = max(10.0, min(300.0, cur_lens * (mid_goal / apparent)))
-                    hint = f', suggestedLensMm≈{sug:.1f}'
-                elif p_scale < .999:
-                    hint = f', portraitScale={p_scale:.3f}'
-                raise ValueError(
-                    f"blender_camera_direction: {moment} subject {name} does not match the {crop['size']} crop "
-                    f"(apparent={apparent:.3f}, expected={minimum:.2f}..{maximum:.2f}, lensMm={cur_lens:.1f}{hint})."
-                )
+                check.fail('crop', f"{subject} does not match the {crop['size']} crop "
+                           f"(apparent={apparent:.8g}, expected={minimum:.8g}..{maximum:.8g}, "
+                           f"lensMm={scene.camera.data.lens:.8g}, portraitScale={p_scale:.8g})."+guide,
+                           max(minimum-apparent, apparent-maximum))
             if crop.get('position'):
                 left, right_bound = {'left':(0,.44),'center':(.30,.70),'right':(.56,1)}[crop['position']]
                 cx = project(center).x
+                check.position(subject+' '+crop['position'], cx, left, right_bound)
                 if not left <= cx <= right_bound:
-                    raise ValueError(
-                        f"blender_camera_direction: {moment} subject {name} misses the {crop['position']} of the frame "
-                        f"(x={cx:.3f}, expected={left:.2f}..{right_bound:.2f})."
-                    )
-        rays = [self.sightline(name, point) for point in marks]
-        # Two wrists and the held prop can cover each other at the shared grip.
+                    check.fail('position', f"{subject} misses the {crop['position']} of the frame "
+                               f"(x={cx:.8g}, expected={left:.2f}..{right_bound:.2f})."+guide,
+                               max(left-cx, cx-right_bound))
+        rays = [self.sightline(name, point, precise=True) for point in marks]
+        # At least one clear sample must survive for each required part. A hand
+        # and its prop may meet at a shared grip, but nowhere else.
         contacts = focus.get('contact', [])
-        if focus.get('center'):
-            rays = [ray for ray in rays if all(.3 <= v <= .7 for v in ray['xy'])]
-        if not any(ray['inFrame'] and (ray['blockedBy'] is None or
-                   (ray['blockedBy'] in contacts and ray['surfaceGap'] <= .09)) for ray in rays):
+        clear = [r for r in rays if r['blockedBy'] is None or
+                 (r['blockedBy'] in contacts and r['surfaceGap'] <= .09)]
+        half = .2 if focus.get('center') else .5
+        usable = [r for r in clear if r['depth'] > 0]
+        ceiling = max((half/max(1e-12, *(abs(v-.5) for v in r['xy'])) for r in usable), default=0.)
+        check.bound(subject+' visibility', high=ceiling)
+        if not any(r['inFrame'] and (not focus.get('center') or all(.3 <= v <= .7 for v in r['xy'])) for r in clear):
             blockers = sorted({r['blockedBy'] for r in rays if r['inFrame'] and r['blockedBy']})
-            in_cnt = sum(1 for r in rays if r['inFrame'])
-            sample_xy = rays[0]['xy'] if rays else None
-            label = name + (' '+focus['hand']+' hand' if focus.get('hand') else '') + (' '+focus['region'] if focus.get('region') else '')
-            diag = f" (inFrame={in_cnt}/{len(rays)}" + (f", sampleXY={sample_xy}" if sample_xy is not None else "") + f", lensMm={scene.camera.data.lens:.1f})"
-            raise ValueError('blender_camera_direction: '+moment+' subject '+label+' is not visible. Check the crop and blocking'
-                             + (' in front of '+', '.join(blockers) if blockers else '')+'.' + diag)
+            count = sum(1 for r in rays if r['inFrame'])
+            xy = [round(v, 5) for v in rays[0]['xy']] if rays else None
+            check.fail('visibility', subject+' is not visible. Check the crop and blocking'
+                       + (' in front of '+', '.join(blockers) if blockers else '')
+                       + f'. (inFrame={count}/{len(rays)}, sampleXY={xy}, center={bool(focus.get("center"))}, lensMm={scene.camera.data.lens:.6g})'+guide)
 
     def observe(self, actors, frame, guides):
         scene = bpy.context.scene
@@ -693,7 +754,7 @@ class SheetStage:
         self.samples.append({'frame':frame,'camera':camera,'subjects':subjects,'wristErrorMetres':reach,
                              'landmarks':landmarks, 'guides':guides})
 
-    def fit_portrait(self, actors, policy):
+    def fit_portrait(self, actors, policy, trial=None):
         """Measure the animated meshes before rendering any still or clip."""
         scene = bpy.context.scene
         render = scene.render
@@ -701,9 +762,11 @@ class SheetStage:
         meshes = {a['id']: [o for o in actors[a['id']][0].children_recursive if o.type == 'MESH']
                   for a in policy['actors']}
         limit = 1 - 2 * policy['margin']
-        scale, lenses, worst = 1., [], None
+        scale, lenses, worst = math.inf, [], None
         for frame in range(1, scene.frame_end + 1):
             scene.frame_set(frame)
+            if trial and not trial(frame):
+                return 0.
             graph = bpy.context.evaluated_depsgraph_get()
             c = cam.evaluated_get(graph)
             lenses.append(c.data.lens)
@@ -712,7 +775,7 @@ class SheetStage:
             projection = matrix @ c.matrix_world.inverted()
             for actor in policy['actors']:
                 aid = actor['id']
-                peak = 0.
+                peak, clipped = 0., False
                 for obj in meshes[aid]:
                     if obj.hide_render:
                         continue
@@ -726,22 +789,36 @@ class SheetStage:
                     points = xyz.reshape(-1, 3) @ transform[:, :3].T + transform[:, 3]
                     depth = points[:, 3:]
                     if not np.isfinite(points).all() or depth.min() <= c.data.clip_start or depth.max() >= c.data.clip_end:
-                        raise ValueError(f'blender_camera_direction: {aid} crosses a clipping plane at frame {frame}. Move the camera or restage the actor.')
+                        self.check.invalid_geometry = clipped = True
+                        self.check.fail('clip', f'{aid} crosses a clipping plane at frame {frame}. '
+                                        f'Depth={depth.min():.6g}..{depth.max():.6g}, expected inside {c.data.clip_start:.6g}..{c.data.clip_end:.6g}.',
+                                        max(0., float(c.data.clip_start-depth.min()), float(depth.max()-c.data.clip_end)), aid)
+                        continue
                     # Keep vertical crops for waist and chest shots. A wider
                     # lens can reveal more of the body, so include its full width.
                     extent = np.abs(points[:, :2 if actor['fullBody'] else 1] / depth)
                     peak = max(peak, float(extent.max()))
+                if clipped:
+                    continue
                 if not peak:
-                    raise ValueError(f'blender_camera_direction: missing projected mesh for {aid} at frame {frame}.')
+                    self.check.invalid_geometry = True
+                    self.check.fail('mesh', f'missing projected mesh for {aid} at frame {frame}.', group=aid)
+                    continue
                 if scale * peak > limit:
                     scale = limit / peak
                     worst = {'actor': aid, 'frame': frame, 'extent': peak}
+        if self.check.invalid_geometry:
+            return 0.
+        if trial:
+            return scale
+        self.portrait_limit = scale
+        if scale >= 1:
+            scale, worst = 1., None
         if scale < .67 or min(lenses)*scale < 10:
-            raise ValueError(
-                f"blender_camera_direction: {worst['actor']} needs too much widening at frame {worst['frame']}. "
-                f"Recenter the camera, move back or mark a deliberate sideCropReason. "
-                f"(requiredScale={scale:.3f}, minScale=0.67, minLensMm={min(lenses)*scale:.1f}, extent={worst['extent']:.3f}, limit={limit:.2f})"
-            )
+            self.check.fail('portrait', f"{worst['actor']} needs too much widening at frame {worst['frame']}. "
+                            f"Recenter the camera or move back. (requiredScale={scale:.8g}, minScale=0.67, "
+                            f"minLensMm={min(lenses)*scale:.8g}, floor=10, extent={worst['extent']:.8g}, limit={limit:.2f})")
+            return
         # Every frame has a lens key. Changing just the active lens would be
         # undone by the next frame_set. One factor preserves the zoom ratio.
         if scale < 1:

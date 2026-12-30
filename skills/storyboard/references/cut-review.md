@@ -69,8 +69,14 @@ order, including the join with the previous sequence. Before revealing the plan,
 record where their expectation changed, the first moment they knew the answer,
 any stretch they would cut or merge, and any deliberate hold they would protect.
 Then map the account to the source IDs. Challenge even unflagged passages.
+
+For a directed board, commission this read after the [mechanical checks and the camera review](../../_shared/production-workflow.md#commission-a-review-once-the-board-can-pass-it),
+on the cut you mean to keep. A story read has no camera stage to wait for. The blind packet holds audience text alone. Keep the
+synopsis, scenario, raw board, workflow status and camera verdict out of it.
 The writer or director repairs the source, then a fresh reader checks the revision.
 Never submit the author's intended emotion as the reader's observation.
+Never carry a saved read over to a changed board by editing its revision,
+reader ID or quotes.
 
 ## Read the transitions
 
@@ -119,7 +125,9 @@ new revision. Changes outside that shot still require the full handoff.
 For an independently rendered shot, pass the same `shotId` to
 `location_manage` action `animatic` and `scene_camera_review` actions
 `prepare` and `record`. Inspect the neighboring setups and the new staging
-sheet. The full scene can still show a pending review.
+sheet. The full scene can still show a pending review. The camera approval
+does not renew the cut. The shot still needs `review_shot` with both joins
+read and every open concern answered.
 
 ## Record the decision
 

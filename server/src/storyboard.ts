@@ -4,9 +4,10 @@ import { actionResidual, scriptedDraft, actionReceipts, verifyActionReceipts, ac
 import {saveIntents,requireDirection,missingDirections,intentMessage,directionRegressionWarnings} from './viewer-intent.js';
 import { readMusicMetadata } from './music-media.js';
 import { applyIntentSize } from './shot-size.js';
-import { landingSchema, checkContinuousPrompt, bindShotDraft, boundaryBeforeSchema, checkSourceCoverage, sourceSpeechSchema, checkShotRun, shotComposition, compositionPreview, momentIdsSchema, momentsSchema, withMomentGuides } from './shot-composition.js';
+import { landingSchema, checkContinuousPrompt, bindShotDraft, boundaryBeforeSchema, checkSourceCoverage, sourceSpeechSchema, authoredSourceSpeechSchema, checkShotRun, shotComposition, compositionPreview, momentIdsSchema, momentsSchema, withMomentGuides } from './shot-composition.js';
 import { backgroundAction } from './background-action.js';
-import { stagedPreview, stagedGuide, stagedPictureBasis, stagedPictureKey, pictureSlots, matchesStagedPicture, requiresStagedPicture, guideImageBasis, bystandersOf, imageDirections, sceneImageDirection, sceneRuleWords, pictureOpening, openingImageStale, startImageBasis, imageFramingStatus } from './shot-image-basis.js';
+import { explained } from './shot-readiness.js';
+import { stagedPreview, stagedGuide, stagedPictureBasis, stagedPictureKey, pictureSlots, matchesStagedPicture, pinnedPicture, stagedPictureGap, requiresStagedPicture, guideImageBasis, bystandersOf, imageDirections, sceneImageDirection, sceneRuleWords, pictureOpening, openingImageStale, startImageBasis, imageFramingStatus } from './shot-image-basis.js';
 import { canonicalPath, replaceBoardFile, withinDirectory } from './routing-files.js';
 import { sceneText, actionGuidesSchema, openingPositionsSchema, sceneDefaultsSchema, sceneVideoDirectionSchema, shotCameraWorkInputSchema, shotCameraWorkSchema, shotVideoDirectionSchema, shotTimelineSchema, transitionCueSchema, type SceneDefaults } from './msr-opening.js';
 import { readShotVideoTiming, sceneDurationFindings, sceneVideoTiming } from './video-routing.js';
@@ -67,7 +68,9 @@ import { isDeepStrictEqual } from 'node:util';
 import { createHash, randomUUID } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { evaluateWindowScript } from './scenes-vm.js';
-import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
+import { inputShape } from './tool-define.js';
+import { boardSummary, fieldIssue, selectShots, SHEET_FIELDS } from './storyboard-summary.js';
+import { closeSync, constants, existsSync, fstatSync, lstatSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import * as nodeModule from 'node:module';
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -182,7 +185,7 @@ export function techniqueContract(): TechniqueContract {
 }
 interface CopiedReason { field: string; text: string; shots: string[] }
 /** The direction plan as counts and the sentences that repeat as a reason (shot-direction.js). */
-function shotDirection(): { facts(board: unknown): Record<string, unknown>; digest(board: unknown): string[]; playbackEntries(scenes: unknown[]): Array<{ s: Shot; i:number; unscheduled?:boolean }>; copiedReasons(scenes: unknown, least?: number): CopiedReason[]; held(scenes: unknown): { sizes: Record<string, number>; wideWithoutReason: string[] } } {
+function shotDirection(): { facts(board: unknown): Record<string, unknown>; cameraOf(card: Shot, lang: string): { key: string; raw: string }; digest(board: unknown): string[]; playbackEntries(scenes: unknown[]): Array<{ s: Shot; i:number; unscheduled?:boolean }>; copiedReasons(scenes: unknown, least?: number): CopiedReason[]; held(scenes: unknown): { sizes: Record<string, number>; wideWithoutReason: string[] } } {
   return loadFromHere(join(REFERENCES_DIR, 'shot-direction.js')) as ReturnType<typeof shotDirection>;
 }
 export const techniqueSelectionSchema = z.array(z.object({
@@ -316,7 +319,7 @@ export const scenePartsSchema = z.array(z.object({
 }).strict()).min(1).describe("Parts B, C… of a scene longer than one model call can take (scene-parts.js). The scene's own fields direct part A. Part boundaries never change the scene's number, place, time or event.");
 
 // The scene names the visible moments first, before a provider or a shot count is chosen.
-export const pictureBeatsSchema = z.array(z.object({
+const pictureBeatRow = z.object({
   key: nonEmpty.describe('Stable key inside this scene'),
   summary: nonEmpty.describe('What the viewer sees here, in the story language'),
   opening: nonEmpty.refine(value => !nonEnglishOutsideQuotes(value), 'Write the visible opening in English')
@@ -330,8 +333,12 @@ export const pictureBeatsSchema = z.array(z.object({
   sourceSpeech: sourceSpeechSchema.optional(),
   scenarioEvidence: z.record(nonEmpty,nonEmpty).optional().describe('For a translated or adapted action, map its scenario event key to the exact visible action phrase on its owning shot.'),
   scenarioEvents: z.array(nonEmpty).optional().describe('Keys of actions or lines from the selected scenario first delivered in this shot, in performance order. Several events can share one shot.'),
-}).strict()).refine(beats => new Set(beats.map(beat => beat.key)).size === beats.length, 'Use each picture beat key once')
-  .superRefine(checkSourceCoverage);
+}).strict();
+const beatKeysOnce = (beats: {key:string}[]) => new Set(beats.map(beat => beat.key)).size === beats.length;
+export const pictureBeatsSchema = z.array(pictureBeatRow).refine(beatKeysOnce, 'Use each picture beat key once').superRefine(checkSourceCoverage);
+/** The same rows as an author sends them. */
+export const authoredPictureBeatsSchema = z.array(pictureBeatRow.extend({sourceSpeech: authoredSourceSpeechSchema.optional()}))
+  .refine(beatKeysOnce, 'Use each picture beat key once').superRefine(checkSourceCoverage);
 
 const renderPurposeIds = (() => { try { return renderPurposes(); } catch { return MISSING; } })();
 const sceneRenderSchema = z.object({
@@ -640,7 +647,7 @@ export const shotSchema = z
   .passthrough();
 export type Shot = z.infer<typeof shotSchema>;
 
-export const readLevelSchema = z.enum(['outline', 'scenes', 'shots', 'full', 'direction', 'assets']);
+export const readLevelSchema = z.enum(['summary', 'outline', 'scenes', 'shots', 'full', 'direction', 'assets']);
 
 const audienceId = z.string().trim().min(1);
 // Historical ACE selections have no provider field. Keep their exact shape for audition hashes.
@@ -669,13 +676,33 @@ export const sfxEntriesSchema = z.record(cueId, z.object({ asset: cueId.optional
   .refine(v => !v.loop || v.seconds === undefined || v.seconds >= 5, 'a loop needs at least five seconds'));
 function audienceSound() { return loadFromHere(join(REFERENCES_DIR, 'audience-effects.js')); }
 
+const once = <T>(rows: T[]) => new Set(rows).size === rows.length;
 export const storyboardReadSchema = z.object({
-  path: z.string().min(1).describe('The storyboard directory, or its scenes.js'),
+  path: z.string().min(1).describe('The storyboard directory (data/<channel>/episodes/<topic>/storyboard/) or its scenes.js'),
+  level: readLevelSchema.default('shots').describe('summary = start here to inspect: file hash, revisions, stage, scene ownership and one short row per shot (size, move, cast, binding, picture, asset basis), or just the named fields. assets = per-shot inventory, basis, search status and missing evidence. outline = sequences with scene numbers · scenes = scene cards with shot numbers · shots (default) = every shot summarised under its scene · full = raw shot objects too · direction = camera choices and counts, with actions and dialogue for reviewing timing and impact'),
+  shotId: z.string().min(1).optional().describe('Stable shot ID. summary and assets return that shot. The other levels keep the whole flow and add raw selectedShot with scene and neighboring IDs. Unknown or duplicate IDs fail.'),
+  shotIds: z.array(z.string().min(1)).min(1).max(100).refine(once, 'Name each shot once').optional().describe('With level summary or assets: the shots to return, in place of shotId. assets then leaves out the bulk sheets.'),
+  sceneNos: z.array(z.number().int().positive()).min(1).max(100).refine(once, 'Name each scene once').optional().describe('With level summary or assets: the scenes whose shots to return. With shotIds, every shot and scene must belong to each other.'),
+  fields: z.array(z.string().superRefine((field, ctx) => {
+    const issue = fieldIssue(field);
+    if (issue) ctx.addIssue({ code: 'custom', message: issue });
+  })).min(1).max(32).refine(once, 'Name each field once').optional().describe(`With level summary: return only these dotted fields, for example ["shots.shot.location.staging.actors.version","shots.visual.guideFrames.path","scenes.exitTransition","assetCoverage.reports.issues"]. Each starts with shots. (the raw card), scenes., sequences., SB_DOC. (${SHEET_FIELDS.join(', ')}) or assetCoverage.reports. and names up to eight keys. A key below an array applies to every row. projection.unmatched lists fields no row has, with the keys that exist there.`),
+  limit: z.number().int().min(1).max(100).optional().describe('With level summary: shots per page, 50 by default.'),
+  offset: z.number().int().nonnegative().optional().describe('With level summary: zero-based position among the selected shots. Copy page.nextOffset.'),
+  expectedSha256: z.string().regex(/^[a-f0-9]{64}$/).optional().describe('With level summary: the sha256 of the first page. Every later page needs it.'),
   audienceEndFor: audienceEndForSchema.optional(),
-  level: readLevelSchema.default('shots').describe('outline = sequences with scene numbers · scenes = scene cards with shot numbers · shots = every shot summarised under its scene · full = the raw shot objects too · direction = camera choices and counts, with actions and dialogue for reviewing timing and impact'),
-  shotId: z.string().min(1).optional().describe('Stable shot ID to inspect, with its raw plan and neighboring shot IDs'),
-  includeTechniques: z.boolean().default(true).describe('Return canonical technique ids, purposes, icons and provider instructions'),
-  includeContext: z.boolean().default(true).describe('Include STORY, PRODUCTION and SB_DOC as unverified review context'),
+  includeTechniques: z.boolean().default(true).describe('Default true: return canonical techniqueCatalog with ids, purposes, unique icons, provider instructions, decision notes (avoid, pair, specify, vertical), guides for the shot_icons values without an entry, current selections and conflicting-plan advice. summary, direction and assets never carry it.'),
+  includeContext: z.boolean().default(true).describe('Default true: return STORY, PRODUCTION and SB_DOC for character, background, prop and scenario inspection. Recorded evidence is not verified by this read. summary, direction and assets never carry it.'),
+}).superRefine((args, ctx) => {
+  const refuse = (key: string, message: string) => ctx.addIssue({ code: 'custom', path: [key], message });
+  const summary = args.level === 'summary';
+  if (args.shotId && args.shotIds) refuse('shotIds', 'Give shotId or shotIds, not both');
+  for (const key of ['shotIds', 'sceneNos'] as const) if (args[key] && !summary && args.level !== 'assets')
+    refuse(key, `level ${args.level} always reads the whole board. Use ${key} with level "summary" or "assets"`);
+  for (const key of ['fields', 'limit', 'offset', 'expectedSha256'] as const) if (args[key] !== undefined && !summary)
+    refuse(key, `level ${args.level} does not take ${key}. Use it with level "summary"`);
+  if (summary && args.audienceEndFor) refuse('audienceEndFor', 'level summary does not take audienceEndFor. Use level "shots"');
+  if (summary && args.offset && !args.expectedSha256) refuse('expectedSha256', 'Required on every page after the first. Copy sha256 from the first page');
 });
 
 /** Read-only diagnostics: generated bytes do not certify production or visual quality. */
@@ -950,8 +977,32 @@ export function bindScenePrompt(scene:Scene, cards:Shot[], plan:CameraPart, prom
 /** Read plans and recorded evidence without claiming to have inspected media or validated reviews. */
 export function readStoryboard(args: z.infer<typeof storyboardReadSchema>): Record<string, unknown> {
   const { win, file, sha256 } = readBoard(args.path);
-  if (args.level==='assets') return {file,sha256,assetSearch:assetSearchStatus(dirname(file)),
-    ...assetCoverage(win,dirname(file),args.shotId?[args.shotId]:undefined),sheets:win.SB_DOC};
+  if (args.level==='assets') {
+    const scoped = !!(args.shotIds || args.sceneNos);
+    const ids = scoped ? selectShots(win,args).flatMap(i => win.SCENES![i].id ?? []) : args.shotId ? [args.shotId] : undefined;
+    return {file,sha256,assetSearch:assetSearchStatus(dirname(file)),...assetCoverage(win,dirname(file),ids),...(scoped ? {} : {sheets:win.SB_DOC})};
+  }
+  if (args.level==='summary') {
+    const {boardRevision,storyRevision,validatedRevisions,stage,nextTask,nextRole} = readAuthoringStatus(timingEpisode(file),win);
+    const director = loadFromHere(join(REFERENCES_DIR,'scene-direction.js')) as {orderedSpeech(card:Shot):Array<{speaker?:string}>;
+      withCameraDefaults(cards:Shot[],scenes?:Scene[]):Shot[]; framing(card:Shot):{size?:string;crop?:string;angle?:string}};
+    const directed = director.withCameraDefaults(win.SCENES ?? [],win.STRUCTURE?.scenes);
+    return boardSummary(win,file,sha256,args,{
+      head:{boardRevision,storyRevision,validatedRevisions,stage,nextTask,nextRole},
+      direction:i => {
+        const {size,crop,angle} = director.framing(directed[i]), camera = shotDirection().cameraOf(directed[i],'en');
+        return {size:size || crop || null, angle:angle || null, move:!camera.raw ? null : camera.key === 'other' ? camera.raw : camera.key.replace(/^camera\./,'')};
+      },
+      cast:card => contract().castOf(card) ?? [],
+      speakers:card => [...new Set(director.orderedSpeech(card).flatMap(line => line.speaker ?? []))],
+      picture:card => {
+        const image = contract().shotImage(win,card) || card.referenceImage;
+        if (!image) return null;
+        const owner = win.STRUCTURE?.scenes?.find(scene => scene.no === card.scene);
+        return {path:image, state:!existsSync(resolve(dirname(file),image)) ? 'missing' : beatImageStatus(card,owner,image === card.referenceImage ? 'shot_reference' : 'scene_start',image)};
+      },
+    });
+  }
   const {sceneCameraRanges, videoPromptScope} = boardCameraDirections(win);
   const {pacing,knowledge} = episodePerformance(dirname(file),win);
   const storyCycles = loadFromHere(join(REFERENCES_DIR,'story-cycles.js')).readCycles(dirname(file),win,pacing);
@@ -1300,8 +1351,25 @@ const reviewedBoardSchema = z.string().regex(/^[a-f0-9]{64}$/).optional()
   .describe('The validated storyboard revision the implementer read before writing this prompt');
 export const scenePatchSchema = sceneSchema.extend({
   render: sceneRenderSchema.nullish().describe('Set the scene medium, or pass null to clear it when playing supplied footage.'),
+  pictureBeats: authoredPictureBeatsSchema.optional(),
 });
+function checkPatchKeys(value:unknown) {
+  if (!value || typeof value !== 'object') return;
+  if (!Array.isArray(value) && ![Object.prototype,null].includes(Object.getPrototypeOf(value))) throw Error('unsafe_patch_object');
+  for (const [key,child] of Object.entries(value)) {
+    if (['__proto__','constructor','prototype'].includes(key)) throw Error('unsafe_patch_key: ' + key);
+    checkPatchKeys(child);
+  }
+}
+const fieldsPatch = z.preprocess(value => {
+  checkPatchKeys(value);
+  return value;
+},z.record(z.unknown()).refine(row => Object.keys(row).length > 0,'Supply a nonempty patch'));
 export const storyboardApplySchema = z.object({
+  patchFile:z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_.-]*\.draft\.json$/).optional(),
+  patchFileSha256:z.string().regex(/^[a-f0-9]{64}$/).optional(),
+  scenePatches:z.array(z.object({no:z.number().int().positive(),patch:fieldsPatch}).strict()).min(1).max(100).optional(),
+  sheetPatches:z.array(z.object({collection:z.enum(['characters','locations','props']),id:nonEmpty,patch:fieldsPatch}).strict()).min(1).max(100).optional(),
   expectedBoardRevision: reviewedBoardSchema,
   splitReferenceScenes: z.boolean().optional().describe('Apply user-requested GenAI reference splits to an existing storyboard'),
   path: z.string().min(1).describe('The storyboard directory (scenes.js is created there when missing), or its scenes.js'),
@@ -1310,15 +1378,15 @@ export const storyboardApplySchema = z.object({
     .describe('Replace the whole board — the structure and every shot. The way a new board is written'),
   structure: structureSchema.optional().describe('Replace window.STRUCTURE only'),
   sequences: z.array(sequencePatch).optional().describe('Patch sequences by ID. Keep omitted roles and scenes.'),
-  scenes: z.array(scenePatchSchema).optional().describe('Upsert scenes by no. Use {no, render:null} to clear a superseded medium on a supplied scene.'),
+  scenes: z.array(scenePatchSchema).optional().describe('Upsert scenes by no. Beyond render or audienceSound alone, send the whole scene with the current value of every field it keeps. Use {no, render:null} to clear a superseded medium on a supplied scene.'),
   sceneExits: z.array(z.object({no:z.number().int().positive(), exitTransition:sceneExitSchema}).strict()).min(1).optional()
     .describe('Replace only the outgoing edits on the named scenes.'),
   shots: z.array(z.object({ no: z.number().int().positive(), shot: shotSchema })).optional()
     .describe('Upsert shots by 1-based position; no = length + 1 appends'),
   shotsById: z.array(z.object({ id: shotIdSchema, shot: shotSchema })).optional()
     .describe('Replace shots by their stable id (R6); the shot keeps that id. An unknown id is an error, nothing is written'),
-  shotPatches: z.array(z.object({ id: shotIdSchema, patch: z.record(z.unknown()) }).strict()).min(1)
-    .describe('Change only the given fields of saved shots. Objects merge, arrays replace, null removes a field. Needs expectedSha256').optional(),
+  shotPatches: z.array(z.object({ id: shotIdSchema, patch: fieldsPatch }).strict()).min(1)
+    .describe('Change only the given fields of saved shots, inside patch: {id:"s0010", patch:{shot:{size:"cu"}}}. Objects merge, arrays replace, null removes a field. Needs expectedSha256').optional(),
   imagePromptDrafts: z.array(z.union([
     z.object({id:shotIdSchema, role:imagePromptRole, prompt:nonEmpty}).strict(),
     z.object({id:shotIdSchema, guideFrame:z.number().int().positive(), prompt:nonEmpty}).strict(),
@@ -1329,14 +1397,14 @@ export const storyboardApplySchema = z.object({
     afterId: shotIdSchema.optional(),
     shots: z.array(shotSchema).min(1),
   }).refine((e) => (e.after === undefined) !== (e.afterId === undefined), { message: 'give exactly one of after (position) or afterId (shot id)' })).optional()
-    .describe('Insert shots after a 1-based position (0 = at the start) or after the shot with afterId. Later positions shift'),
+    .describe('Insert shots after a 1-based position (0 = at the start) or after the shot with afterId: {afterId:"s0010", shots:[…]} with at least one whole shot. Later positions shift'),
   transitions: z.array(transitionPatchSchema).min(1).optional().describe('Patch joins between separately edited cards. Use sceneExits for scene edits and story_shot.transitionCue inside a generated take.'),
   removeShots: z.array(z.number().int().positive()).optional().describe('1-based positions to drop, resolved before the insert'),
   removeShotIds: z.array(shotIdSchema).min(1).optional().describe('Shot ids to drop, resolved before the insert'),
   removeScenes: z.array(z.number().int().positive()).optional(),
   removeSequences: z.array(z.string()).optional(),
   globals: globalsSchema.optional().describe('Set other window.* blocks — FORMAT, THEME, COMPREHENSION, STORY, PRODUCTION, MUSIC, SFX, VOICE, MOTION_POLICY. CLICHES belongs to story_cliche'),
-  expectedSha256: z.string().regex(/^[a-f0-9]{64}$/).optional().describe('Required for propSheet file edits; use the hash from storyboard_read'),
+  expectedSha256: z.string().regex(/^[a-f0-9]{64}$/).optional().describe('Current scenes.js hash for field patches, prop sheets and file-backed drafts'),
   audienceEffects: audienceEffectsSchema.optional(),
   sfxEntries: sfxEntriesSchema.optional(),
   assetSearch: z.discriminatedUnion('action',[
@@ -1349,7 +1417,7 @@ export const storyboardApplySchema = z.object({
     continuity: z.record(z.unknown()).optional(),
   }).strict().optional().describe('Replace the prop registry and optional version:1 continuity ledger together. SB_DOC.characters must register every owner and holder. See prop-continuity.md'),
   dryRun: z.boolean().default(false).describe('Validate and report, write nothing'),
-});
+}).strict();
 export type StoryboardApplyArgs = z.infer<typeof storyboardApplySchema>;
 
 // ── File adapter ────────────────────────────────────────────────
@@ -1366,6 +1434,29 @@ export function scenesPath(target: string): string {
   const abs = resolve(target);
   if (basename(abs) === 'scenes.js') return abs;
   return join(abs, 'scenes.js');
+}
+
+/**
+ * A read may name its episode by another read's key, or by the folder just above or below the one it takes.
+ * The address changes only when one key names one existing target. Writers refuse instead and name the right key.
+ */
+export function readAddress(given: unknown, key: 'path' | 'episode'): { args: unknown; normalized: string[] } {
+  const same = { args: given, normalized: [] as string[] };
+  if (!given || typeof given !== 'object') return same;
+  const args = given as Record<string, unknown>, named = ['path', 'episode', 'board'].filter(name => args[name] !== undefined);
+  const value = args[named[0]];
+  if (named.length !== 1 || typeof value !== 'string' || !value) return same;
+  const is = (file: string, kind: 'isFile' | 'isDirectory') => {
+    try { return lstatSync(file)[kind](); } catch { return false; }
+  };
+  const folder = basename(value) === 'scenes.js' && is(value, 'isFile') ? dirname(value) : value;
+  const here = key === 'path' ? is(join(folder, 'scenes.js'), 'isFile') : basename(folder) === 'storyboard' && is(folder, 'isDirectory');
+  const below = key === 'path' ? is(join(folder, 'storyboard', 'scenes.js'), 'isFile') : is(join(folder, 'storyboard'), 'isDirectory');
+  if (here === below) return same;
+  const target = key === 'path' ? here ? folder : join(folder, 'storyboard') : here ? dirname(folder) : folder;
+  if (named[0] === key && (target === value || key === 'path' && here)) return same;
+  const { [named[0]]: _given, ...rest } = args;
+  return { args: { ...rest, [key]: target }, normalized: [`${named[0]} read as ${key}: ${target}`] };
 }
 
 export interface BoardFile {
@@ -1421,6 +1512,11 @@ export function serializeBoard(win: Board, header: string[] = []): string {
 // ── Patch ───────────────────────────────────────────────────────
 
 export interface ApplyResult {
+  boardSha256?: string | null;
+  sha256?: string | null;
+  boardRevision?: string | null;
+  storyRevision?: string | null;
+  insertedShotIds?: string[];
   reviewWarning?: string;
   /** shot_dialogue: the scenario's delivery notes whose written line has no acting. */
   deliveryNotes?: Array<{shot:string; line?:string; key?:string; speaker?:string; note:string}>;
@@ -1781,6 +1877,102 @@ function mergePatch(base: unknown, patch: unknown): unknown {
   return out;
 }
 
+const draftEnvelope = {path:true,expectedSha256:true,expectedBoardRevision:true,draft:true,dryRun:true,
+  patchFile:true,patchFileSha256:true} as const;
+const fileChanges = storyboardApplySchema.omit({...draftEnvelope,assetSearch:true}).strict();
+
+function expandDraft(args:StoryboardApplyArgs, file:string):StoryboardApplyArgs {
+  const {patchFile,patchFileSha256,...outer} = args;
+  if (!patchFile || !patchFileSha256 || !args.expectedSha256 ||
+      Object.keys(args).some(key => !Object.hasOwn(draftEnvelope,key)))
+    throw Error('patch_file_scope: supply patchFile, patchFileSha256 and expectedSha256 without inline edits');
+  const target = join(dirname(file),storyboardApplySchema.shape.patchFile.unwrap().parse(patchFile));
+  const limit = 2 * 1024 * 1024;
+  const before = lstatSync(target);
+  if (!before.isFile() || before.nlink !== 1 || before.size > limit) throw Error('patch_file_invalid');
+  const fd = openSync(target,constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+  let bytes:Buffer;
+  try {
+    const info = fstatSync(fd);
+    if (!info.isFile() || info.nlink !== 1 || info.dev !== before.dev || info.ino !== before.ino || info.size > limit)
+      throw Error('patch_file_invalid');
+    const buffer = Buffer.alloc(info.size+1);
+    let offset = 0;
+    while (offset < buffer.length) {
+      const count = readSync(fd,buffer,offset,buffer.length-offset,null);
+      if (!count) break;
+      offset += count;
+    }
+    bytes = buffer.subarray(0,offset);
+    if (offset !== info.size || createHash('sha256').update(bytes).digest('hex') !== patchFileSha256)
+      throw Error('patch_file_changed: inspect the draft and supply its current digest');
+  } finally { closeSync(fd); }
+  const data = JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes));
+  checkPatchKeys(data);
+  const changes = fileChanges.parse(data);
+  // Some legacy inline schemas strip unknown fields. Never silently lose a draft edit.
+  function checkFields(input:unknown, parsed:unknown) {
+    if (!input || typeof input !== 'object') return;
+    for (const [field,value] of Object.entries(input)) {
+      if (!parsed || typeof parsed !== 'object' || !Object.hasOwn(parsed,field))
+        throw Error('patch_file_unknown_field: ' + field);
+      checkFields(value,(parsed as Record<string,unknown>)[field]);
+    }
+  }
+  checkFields(data,changes);
+  if (!Object.keys(changes).length) throw Error('patch_file_empty');
+  return {...outer,...changes};
+}
+
+function expandScenes(win:Board,patch:StoryboardApplyArgs) {
+  const scenes = win.STRUCTURE?.scenes;
+  if (!Array.isArray(scenes)) throw Error('scenePatches: expected saved scenes');
+  const replacements = new Map<number,Scene>();
+  if (patch.scenePatches) {
+    if (patch.set || patch.structure) throw Error('scenePatches: omit set and structure');
+    const used = new Set([...patch.scenes ?? [],...patch.sceneExits ?? []].map(scene => scene.no));
+    for (const {no,patch:delta} of patch.scenePatches) {
+      fieldsPatch.parse(delta);
+      if (used.has(no) || patch.removeScenes?.includes(no) || scenes.filter(s => s.no === no).length !== 1)
+        throw Error('scenePatches: expected one surviving scene and one edit for ' + no);
+      used.add(no);
+      const old = scenes.find(s => s.no === no)!;
+      const allowed = ['place','time','timeCue','summary','event','charge','turn','out','locationId','directionDefaults',
+        'pictureBeats','exitTransition','videoDirection','render'];
+      if (Object.keys(delta).some(key => !allowed.includes(key)) || delta.exitTransition === null || delta.render === null)
+        throw Error('scenePatches: edit authored fields only. Use scenes with render:null to clear a route');
+      const merged = mergePatch(old,delta) as Scene;
+      sceneSchema.parse(merged);
+      for (const field of ['sourceVideoPath','motionReferencePaths','promptDrafts','keyframes','audio','continuation'] as const)
+        if (!isDeepStrictEqual(old.videoDirection?.[field],merged.videoDirection?.[field]))
+          throw Error('scenePatches: preserve videoDirection.' + field);
+      replacements.set(no,merged);
+    }
+  }
+  return replacements;
+}
+
+function expandSheets(win:Board,args:StoryboardApplyArgs) {
+  if (args.globals && Object.hasOwn(args.globals,'SB_DOC') || args.propSheet)
+    throw Error('sheetPatches: omit SB_DOC and propSheet replacements');
+  const doc = {...win.SB_DOC as Record<string,unknown>};
+  const seen = new Set<string>();
+  for (const {collection,id,patch} of args.sheetPatches!) {
+    fieldsPatch.parse(patch);
+    const key = collection + '/' + id;
+    if (seen.has(key)) throw Error('sheetPatches: duplicate ' + key);
+    seen.add(key);
+    // Keep identity, generated panels, review evidence, site pins and ledger records with their owners.
+    const allowed = ['name','description','summary','layout','lighting','invariants','appearance','notes','tracking'];
+    if (Object.keys(patch).some(k => !allowed.includes(k))) throw Error('sheetPatches: edit authored fields only on ' + key);
+    const rows = doc[collection];
+    if (!Array.isArray(rows) || rows.filter(row => row?.id === id).length !== 1)
+      throw Error('sheetPatches: expected one existing array entry for ' + key);
+    doc[collection] = rows.map(row => row?.id === id ? mergePatch(row,patch) : row);
+  }
+  return globalsSchema.parse({...args.globals,SB_DOC:doc});
+}
+
 /** A finding named by shot ID and scene number, so an insert does not turn an old finding into a new one. */
 const findingKey = (board: Board, f: Finding) => {
   const shot = board.SCENES?.[Number(/^shot (\d+)$/.exec(f.where)?.[1]) - 1] ?? board.SCENES?.find(card => card.id === f.where);
@@ -1795,7 +1987,7 @@ const findingKey = (board: Board, f: Finding) => {
   return JSON.stringify([f.code ?? '', f.momentId ?? '', shot?.id ?? f.where, words, sameShape(value) ?? '', spoken]);
 };
 
-export function applyPatch(win: Board, patch: StoryboardApplyArgs, opts: { prior?: Map<string, number[]>; keptHosts?: Set<string>; imageEdit?: ImageEdit; adoptingShot?: string; outline?: boolean; requireSceneExits?: boolean; cliches?: boolean; creating?: boolean; referenceDirectory?: string; carriedTimelines?: Set<string> } = {}): { win: Board; findings: Finding[]; synced: number } {
+export function applyPatch(win: Board, patch: StoryboardApplyArgs, opts: { sceneEdits?:Map<number,Scene>; prior?: Map<string, number[]>; keptHosts?: Set<string>; imageEdit?: ImageEdit; adoptingShot?: string; outline?: boolean; requireSceneExits?: boolean; cliches?: boolean; creating?: boolean; referenceDirectory?: string; carriedTimelines?: Set<string> } = {}): { win: Board; findings: Finding[]; synced: number } {
 /** Apply a patch in memory — the pure half of storyboard_apply, so a test or an API handler can run it without a file. */
   const next: Board = { ...win };
   if (patch.globals) for (const [k, v] of Object.entries(patch.globals)) {
@@ -1862,6 +2054,11 @@ export function applyPatch(win: Board, patch: StoryboardApplyArgs, opts: { prior
     return { win: next, findings: [{ level: 'bad', where: 'structure', what: 'STRUCTURE.sequences and STRUCTURE.scenes are arrays of objects — this board was hand-edited into a shape the tools cannot patch; rewrite it with `set`' }], synced: 0 };
   let sequences = st.sequences.slice();
   let scenes = st.scenes.slice();
+  if (patch.scenePatches) {
+    const replacements = opts.sceneEdits ?? expandScenes(win,patch);
+    // Merge patches already carry every surviving field. Ordinary upsert would restore deleted fields.
+    scenes = scenes.map(scene=>replacements.get(scene.no) ?? scene);
+  }
   if (patch.sequences) sequences = mergeSequences(sequences,patch.sequences);
   // story_music owns a scene's music decision: a scene replaced here without one keeps the decision
   // it had, so editing a scene's text does not silently send it back to undecided.
@@ -2441,28 +2638,50 @@ function requireReviewedBoard(expected: string | undefined, current: string) {
   if (expected !== current) throw new Error('head_moved: reread the reviewed storyboard before implementing its prompts');
 }
 
-export function applyStoryboard(args: StoryboardApplyArgs, opts: { actionScene?:number; musicEdit?:boolean; musicEvidence?: {files:Record<string,string|null>;pending:Array<{file:string;data:unknown}>}; completingShotImage?: string; imageEdit?: ImageEdit; outline?: boolean; requireSceneExits?: boolean; cliches?: boolean; hookChange?: HookChange; carriedTimelines?: Set<string> } = {}): ApplyResult {
+function headFields(sha256: string | null, {boardRevision,storyRevision}: ReturnType<typeof readAuthoringStatus>) {
+  return {boardSha256:sha256, sha256, boardRevision, storyRevision};
+}
+
+/** Project the exact bytes prepared for rename. Guard every document used to compute the receipt. */
+export function boardWriteReceipt(file:string, source:string, guards:Record<string,string|null>) {
+  const win = evaluateWindowScript(source,{filename:file}) as Board;
+  const {status,files} = authoringGuard(timingEpisode(file),win);
+  for (const [name,hash] of Object.entries(status.documentHashes))
+    files[join(timingEpisode(file),'storyboard',name)] = hash;
+  for (const [path,hash] of Object.entries(files)) {
+    if (Object.hasOwn(guards,path) && guards[path] !== hash) throw Error('head_moved: reread ' + basename(path));
+    guards[path] = hash;
+  }
+  return headFields(createHash('sha256').update(source).digest('hex'),status);
+}
+
+export function applyStoryboard(args: StoryboardApplyArgs, opts: { actionScene?:number; imageGuards?:Record<string,string|null>; musicEdit?:boolean; musicEvidence?: {files:Record<string,string|null>;pending:Array<{file:string;data:unknown}>}; completingShotImage?: string; imageEdit?: ImageEdit; outline?: boolean; requireSceneExits?: boolean; cliches?: boolean; hookChange?: HookChange; carriedTimelines?: Set<string> } = {}): ApplyResult {
   const file = scenesPath(args.path);
   const project = args.dryRun ? undefined : requireReadyProject(dirname(file));
-  const exists = existsSync(file);
+  const exists = statSync(file,{throwIfNoEntry:false}) !== undefined;
   let header: string[] = [];
   let win: Board = {};
-  const original = exists ? readFileSync(file, 'utf8') : '';
+  const original = exists ? new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(readFileSync(file)) : '';
   if (exists) ({ header, win } = readBoard(file, original));
   else if (!args.set && !opts.outline) throw new Error(`no scenes.js at ${file} — a new board is written with \`set\` (structure + shots)`);
   else if (!opts.outline && workflowEpisode(dirname(file))) throw new Error('story_order: a new episode board starts with story_sequence → story_scene → story_shot');
   else if (!existsSync(dirname(file))) throw new Error(`directory does not exist: ${dirname(file)}`);
 
-  const audienceEdit = !!(args.audienceEffects || args.sfxEntries);
   const originalHash = createHash('sha256').update(original).digest('hex');
   if (args.expectedSha256 !== undefined && args.expectedSha256 !== originalHash)
-    throw new Error('head_moved: reread storyboard');
+    throw new Error('head_moved: compare and rebase before retrying. boardSha256=' + (exists ? originalHash : null));
+  if (args.patchFile !== undefined || args.patchFileSha256 !== undefined) args = expandDraft(args,file);
+  const audienceEdit = !!(args.audienceEffects || args.sfxEntries);
+  if ((args.sheetPatches || args.scenePatches || args.shotPatches) && (!exists || args.expectedSha256 !== originalHash))
+    throw Error('head_moved: patches need expectedSha256. boardSha256=' + (exists ? originalHash : null));
+  const sceneEdits = args.scenePatches && expandScenes(win,args);
+  if (args.sheetPatches) args = {...args,globals:expandSheets(win,args)};
   if (args.assetSearch) {
     if (!exists || args.expectedSha256!==originalHash) throw Error('head_moved: reread assets before recording a search decision');
     if (Object.keys(args).some(key=>!['assetSearch','path','expectedSha256','draft','dryRun'].includes(key)))
       throw Error('asset_search_scope: record the user decision separately from sheet edits');
     if (!args.dryRun) saveSearchDecision(dirname(file),args.assetSearch);
-    return {file,written:!args.dryRun,created:false,approvalDropped:false,shots:win.SCENES?.length??0,
+    return {file,...headFields(originalHash,readAuthoringStatus(timingEpisode(file),win)),written:!args.dryRun,created:false,approvalDropped:false,shots:win.SCENES?.length??0,
       scenes:win.STRUCTURE?.scenes.length??0,sequences:win.STRUCTURE?.sequences.length??0,synced:0,findings:[],
       board:[assetSearchStatus(dirname(file)).next]};
   }
@@ -2496,12 +2715,13 @@ export function applyStoryboard(args: StoryboardApplyArgs, opts: { actionScene?:
   // A partial edit that does not name `after` has not chosen a new main shot for its insert.
   const keptHosts = new Set(args.shotPatches?.filter(({patch}) => !('after' in patch)).map(({id}) => id));
   if (args.shotPatches) {
-    if (!exists || args.expectedSha256 !== originalHash) throw new Error('head_moved: shot patches require the current expectedSha256');
     if (args.set) throw new Error('shotPatches: send set and shotPatches in separate calls');
     const targets = [...args.shotsById ?? [], ...args.shotPatches].map(row => row.id);
     if (new Set(targets).size !== targets.length || args.removeShotIds?.some(id => targets.includes(id)))
       throw new Error('shotPatches: address each shot once in one call');
     args = {...args, shotPatches: undefined, shotsById: [...args.shotsById ?? [], ...args.shotPatches.map(({id, patch}) => {
+      fieldsPatch.parse(patch);
+      if (Object.hasOwn(patch,'id')) throw Error('shotPatches: keep the saved id');
       const cards = win.SCENES?.filter(card => card.id === id) ?? [], card = cards[0];
       if (cards.length !== 1) throw new Error('shotPatches.id: ' + cards.length + ' shots with id ' + id);
       const shot = mergePatch(card, patch) as Shot;
@@ -2512,7 +2732,7 @@ export function applyStoryboard(args: StoryboardApplyArgs, opts: { actionScene?:
     })]};
   }
   const prior = exists && win.SCENES?.length ? savedFindings(win, args, {outline:opts.outline, referenceDirectory:dirname(file)}) : undefined;
-  const { win: next, findings, synced } = applyPatch(win, args, { ...opts, prior, keptHosts, adoptingShot: localAdoption ? opts.completingShotImage : undefined, creating: !exists, referenceDirectory:dirname(file) });
+  const { win: next, findings, synced } = applyPatch(win, args, { ...opts, sceneEdits, prior, keptHosts, adoptingShot: localAdoption ? opts.completingShotImage : undefined, creating: !exists, referenceDirectory:dirname(file) });
   if (win.STRUCTURE?.version==='structure-v2' && next.STRUCTURE?.version!=='structure-v2')
     throw Error('sequence_version: cannot downgrade a unified board');
   if (next.STRUCTURE?.version==='structure-v2') {
@@ -2533,6 +2753,8 @@ export function applyStoryboard(args: StoryboardApplyArgs, opts: { actionScene?:
   if (story?.shotVideoVersion===2 && (win.STORY as typeof story)?.shotVideoVersion!==2)
     story.assetInventoryVersion=1;
   if (!opts.completingShotImage && !args.dryRun) checkPictureAdoption(win,next,dirname(file));
+  // After the adoption check: only this proof may move a pin to the shot's own signature.
+  const carried = exists ? locationContract().carryStaging(win,next,dirname(file),(board,card,key) => pinnedPicture(board,card,key,dirname(file))) : [];
   const hook = hookContract().resolveBoardHook(win, next, args, { directory: dirname(file), outline: opts.outline, ...opts.hookChange });
   if (hook.issue) findings.push(hook.issue);
   if (hook.story) next.STORY = hook.story;
@@ -2552,6 +2774,18 @@ export function applyStoryboard(args: StoryboardApplyArgs, opts: { actionScene?:
     if (card.scene !== undefined) relitScenes.add(card.scene);
     if (previous && pictureWords(card).some(words => pictureWords(previous).includes(words))) findings.push({level:'warn', code:'draft_light_check', where:String(card.id),
       what:'draft_light_check: this shot\'s saved picture words were written for another light; they are kept, so reread them'});
+  }
+  // Only the director can supply these. Name them with the assigned ID while the insert is still at hand.
+  if ((win.SCENES ?? []).some(card => card.duration !== undefined)) for (const card of next.SCENES ?? []) {
+    if (previousShots.has(card.id) || ['broll','outro'].includes(card.type ?? '')) continue;
+    const story = next.STORY as {assetInventoryVersion?:number} | undefined, moments = shotComposition().composed(next);
+    const staged = win.SCENES!.some(old => (old.shot?.location as {staging?:unknown} | undefined)?.staging);
+    const missing = Object.entries({duration:card.duration, 'shot.feel':card.shot?.feel, 'shot.info':card.shot?.info,
+      ...(shotVideo().isShotVideo(next) && {'shot.cameraWork':card.shot?.cameraWork}), ...(moments && {moments:card.moments}),
+      ...(staged && {'shot.location.staging':(card.shot?.location as {staging?:unknown} | undefined)?.staging}),
+      ...(story?.assetInventoryVersion && {'visual.assetReview.basis':card.visual?.assetReview})}).flatMap(([field,value]) => value === undefined ? [field] : []);
+    if (missing.length) findings.push({level:'warn', code:'insert_companions', where:String(card.id),
+      what:`insert_companions: ${card.id} still needs ${missing.join(', ')}. Direct them on this ID, then read production_workflow status with shotIds:["${card.id}"].`});
   }
   const lighting = [...relitScenes].map(no => `scene ${no}: ` + (next.SCENES ?? []).filter(card => card.scene === no)
     .map(card => `${card.id} ${card.shot?.light ? 'shot' : 'scene'}`).join(' · '));
@@ -2732,9 +2966,10 @@ export function applyStoryboard(args: StoryboardApplyArgs, opts: { actionScene?:
   const digest = () => shotDirection().digest(next), firstLine = () => firstLineReading(next);
   const opening = () => openingReading(next, episodePlatforms(dirname(file)));
   const result: ApplyResult = {
+    ...headFields(exists ? originalHash : null,editing.status),
     file, written: false, created: !exists, approvalDropped: header.some((h) => /^\/\/\s*approved:/.test(h)),
     shots: (next.SCENES ?? []).length, scenes: st?.scenes?.length ?? 0, sequences: st?.sequences?.length ?? 0,
-    ...audienceResult, synced, findings, ...(lighting.length ? {lighting} : {}), board: [digest, () => {
+    ...audienceResult, synced, findings, ...(lighting.length ? {lighting} : {}), board: [digest, () => carried.length ? ['staging_kept: the place edit leaves the current staging of ' + carried.join(', ') + ' in use'] : [], () => {
       const report = scenarioContinuity(file,next);
       return [...report.findings.map(f => f.what),...report.promiseCoverage.findings
         .filter(f => f.code !== 'promise_shot_missing' || next.SCENES?.length)
@@ -2763,7 +2998,8 @@ export function applyStoryboard(args: StoryboardApplyArgs, opts: { actionScene?:
       if (!existsSync(backup)) writeFileSync(backup, original, { flag: 'wx' });
     }
     recordCameraGuides(next, dirname(file));
-    writeFileSync(tmp, serializeBoard(next, header), 'utf8');
+    const source = serializeBoard(next, header);
+    writeFileSync(tmp, source, 'utf8');
     // Serialize the final compare + rename across CLI processes. flock on the persistent
     // directory is released by the OS even when a writer is interrupted.
     const sources = {...opts.musicEvidence?.files, ...editing.files, [file]:exists ? originalHash : null};
@@ -2774,7 +3010,14 @@ export function applyStoryboard(args: StoryboardApplyArgs, opts: { actionScene?:
         throw new Error('head_moved: reread selected scenario');
       sources[scenarioFile] = hook.selectedHash;
     }
+    for (const [name,hash] of Object.entries(opts.imageGuards ?? {})) {
+      if (Object.hasOwn(sources,name) && sources[name] !== hash) throw Error('head_moved: reread ' + basename(name));
+      sources[name] = hash;
+    }
+    const receipt = boardWriteReceipt(file,source,sources);
     replaceBoardFile(dirname(file), tmp, file, sources, opts.musicEvidence?.pending);
+    const priorIds = new Set(win.SCENES?.map(card => card.id));
+    Object.assign(result,receipt,{insertedShotIds:next.SCENES?.flatMap(card => card.id && !priorIds.has(card.id) ? [card.id] : [])});
   } catch (err) {
     try { unlinkSync(tmp); } catch { /* nothing to clean */ }
     throw err;
@@ -2840,7 +3083,7 @@ export const storySceneSchema = z.object({
     speakers: sceneSpeakersSchema.optional(),
     speakerReferences: sceneSpeakerReferencesSchema.optional(),
     frames: sceneFramesSchema.optional(),
-    pictureBeats: pictureBeatsSchema.optional(),
+    pictureBeats: authoredPictureBeatsSchema.optional(),
     directionDefaults: sceneDefaultsSchema.optional(),
     videoDirection: sceneVideoDirectionSchema.optional(),
     parts: scenePartsSchema.nullable().optional().describe("Generate this scene in parts when it is longer than one model call or needs more voices than one call binds. List where parts B, C… start, each at a completed action, reaction or thought. The scene keeps its number, place, time, event and music. null generates it in one call again."),
@@ -3042,7 +3285,7 @@ function readOutline(path: string): { win: Board; st: Structure; sha256: string 
   const { win, sha256 } = existsSync(file) ? readBoard(file) : { win: {} as Board, sha256: createHash('sha256').digest('hex') };
   return { win, st: win.STRUCTURE ?? emptyStructure(), sha256 };
 }
-function writeOutline(path: string, sha256: string, win: Board, structure: Structure, shots?: Shot[], language?: string, opening?: OpeningPlan, hookChange?: HookChange, titlePlan?: TitlePlan, sceneGlobals?: Record<string, unknown>, expectedBoardRevision?: string, completingShotImage: string | false = false, actionScene?:number, imageEdit?: ImageEdit): ApplyResult {
+function writeOutline(path: string, sha256: string, win: Board, structure: Structure, shots?: Shot[], language?: string, opening?: OpeningPlan, hookChange?: HookChange, titlePlan?: TitlePlan, sceneGlobals?: Record<string, unknown>, expectedBoardRevision?: string, adoption: {id:string;guards:Record<string,string|null>;imageEdit?: ImageEdit} | false = false, actionScene?:number): ApplyResult {
   // A board the story tools start is story-first: every writer keeps its layer order (structure-contract.js).
   // Inside an episode it also starts on the episode's saved canvas and production choice, the handoff
   // project_manage gives a new board; without it the board reads as the 9:16 default.
@@ -3083,7 +3326,7 @@ function writeOutline(path: string, sha256: string, win: Board, structure: Struc
     path, expectedSha256: sha256, expectedBoardRevision, draft: true, dryRun: false, structure,
     ...(shots?.length ? { set: { structure, shots } } : {}),
     ...(globals || sceneGlobals ? { globals: { ...globals, ...sceneGlobals } } : {}),
-  }, { outline: true, cliches: true, completingShotImage:completingShotImage || undefined, imageEdit, actionScene, hookChange: { ...hookChange, defaultFactors: handoff?.hookFactors }, carriedTimelines });
+  }, { outline: true, cliches: true, ...(adoption && {completingShotImage:adoption.id,imageGuards:adoption.guards,imageEdit:adoption.imageEdit}), actionScene, hookChange: { ...hookChange, defaultFactors: handoff?.hookFactors }, carriedTimelines });
   const kept = !language || !story ? undefined
     : story.language !== undefined ? (story.language !== language ? `this board is written in "${String(story.language)}"` : undefined)
     : written ? 'this board has shots and no recorded language, so its language is the one they are written in' : undefined;
@@ -3493,8 +3736,8 @@ const dramaticCue = z.object({
   motifSubject: nonEmpty.optional().describe('The person, faction or event a leitmotif stands for, in English: aceBrief names it'),
   worldSource: nonEmpty.optional().describe('The prop or performer that plays this music in the scene, heard by the characters too'),
   sourceScenes: z.array(z.number().int().positive()).nonempty().optional(),
-}).strict().refine(v => v.roles || v.worldSource, 'Name a musical role or a source in the scene')
-  .refine(v => !v.sourceScenes || v.worldSource, 'Name the source that will play in these scenes')
+}).strict().refine(v => v.roles || v.worldSource, 'Name a musical role in roles or a source in the scene in worldSource')
+  .refine(v => !v.sourceScenes || v.worldSource, {path:['worldSource'], message:'Name the source that will play in these scenes. sourceScenes needs worldSource beside it, for example {worldSource:"the kitchen radio", sourceScenes:[2]}'})
   .refine(v => !v.roles?.includes('leitmotif') || !!v.motifSubject, 'Name the person, threat or event represented by the motif');
 const musicAnchorSchema = z.object({ shotId: shotIdSchema, atSeconds: z.union([musicSeconds, z.literal('end')]) }).strict();
 const musicSpotSchema = z.object({
@@ -3679,7 +3922,7 @@ export function writeStoryMusic(args: z.infer<typeof storyMusicSchema>): ApplyRe
       ? { ...scene, music: { decision: spot.decision, reason: spot.reason, ...(span ? { span, ...(named ? { spans: [...new Set([...owned(scene), span])] } : {}) } : {}) } } : scene);
   }
   const writing = Boolean(args.cues?.length || args.spots?.length || batch);
-  let result: ApplyResult = { file, written: false, created: false, approvalDropped: false, shots: shots.length,
+  let result: ApplyResult = { file, ...headFields(sha256,readAuthoringStatus(timingEpisode(file),win)), written: false, created: false, approvalDropped: false, shots: shots.length,
     scenes: scenes.length, sequences: patchable ? st.sequences.length : 0, synced: 0, findings: [] };
   if (writing) {
     music.$timeline = timeline;
@@ -3915,14 +4158,14 @@ export const storyClicheSchema = z.object({
 export function writeStoryCliches(input: z.input<typeof storyClicheSchema>): ApplyResult & { cliches: Record<string, unknown> } {
   // Parsed here as well, so a direct caller gets the trimming and refusals the tool gives.
   const args = storyClicheSchema.parse(input);
-  const { file, win } = readBoard(args.path);
+  const { file, win, sha256 } = readBoard(args.path);
   const lib = cliches(), dir = dirname(file);
   const st = win.STRUCTURE, shots = win.SCENES ?? [];
   const now = lib.mode(win.PRODUCTION), before = lib.record(win);
   const writing = Boolean(args.uses?.length || args.remove?.length || args.none !== undefined);
   // A hand-edited board can hold anything here; only what reads as a scene counts.
   const sceneList = (Array.isArray(st?.scenes) ? st!.scenes : []).filter((scene) => scene && typeof scene === 'object');
-  let result: ApplyResult = { file, written: false, created: false, approvalDropped: false, shots: shots.length,
+  let result: ApplyResult = { file, ...headFields(sha256,readAuthoringStatus(timingEpisode(file),win)), written: false, created: false, approvalDropped: false, shots: shots.length,
     scenes: sceneList.length, sequences: Array.isArray(st?.sequences) ? st!.sequences.length : 0, synced: 0, findings: [] };
   const notes: Finding[] = [];
   const warn = (code: string, where: string, what: string) => notes.push({ level: 'warn', code, where, what: `${code}: ${what}` });
@@ -4321,7 +4564,8 @@ export function writeShotDialogue(args: z.infer<typeof shotDialogueSchema>): App
   // Resolve stable IDs first, then reject the entire batch before any guarded write.
   const issues = actingFindings(shots.filter(shot => shot.id && written.has(shot.id)));
   const result:ApplyResult = issues.length ? {
-    file:scenesPath(args.path), written:false, created:false, approvalDropped:false,
+    file:scenesPath(args.path), ...headFields(sha256,readAuthoringStatus(timingEpisode(scenesPath(args.path)),win)),
+    written:false, created:false, approvalDropped:false,
     shots:shots.length, scenes:st.scenes.length, sequences:st.sequences.length, synced:0, findings:issues,
   } : writeOutline(args.path, sha256, win, st, shots);
   const delivery = scenarioDelivery(result.file, {...win, SCENES:shots});
@@ -4365,7 +4609,8 @@ export const shotViewContract = () => loadFromHere(join(REFERENCES_DIR, 'shot-vi
 };
 const shotViewSchema = z.custom<ShotView>().superRefine((view, ctx) => {
   const issues = shotViewContract().validate(view);
-  for (const message of issues) ctx.addIssue({ code: z.ZodIssueCode.custom, message });
+  for (const [i, message] of issues.entries()) ctx.addIssue({ code: z.ZodIssueCode.custom,
+    message: i < issues.length - 1 ? message : message + '. Expected form: ' + inputShape(shotViewContract().SCHEMA) });
   if (issues.length) return;
   for (const field of ['subject', 'crop', 'viewerId'] as const) {
     if (view[field] && nonEnglishOutsideQuotes(view[field]))
@@ -4732,6 +4977,47 @@ export const shotImageSchema = z.object({
   size: z.string().regex(/^[1-9]\d{2,4}x[1-9]\d{2,4}$/).optional().describe('Output WIDTHxHEIGHT; default 1536x864 for 16:9, 864x1536 for 9:16. Fixed-size GPT models keep their supported preset with a framing warning.'),
   reserveUsd: z.number().finite().nonnegative().optional(),
 }).strict();
+const frameItem = shotImageSchema.omit({path:true,action:true,planId:true,index:true,acceptIncompleteSheets:true})
+  .extend({frame:shotImageSchema.shape.frame.removeDefault().optional()});
+const completionFields = frameItem.pick({id:true,frame:true,role:true,guideFrame:true,momentId:true,usedReferenceImages:true})
+  .extend({requestId:nonEmpty});
+const plannedFields = frameItem.omit({requestId:true,usedReferenceImages:true});
+export const shotImageBatchSchema = z.discriminatedUnion('action',[
+  z.object({path:outlinePath,action:z.literal('plan'),items:z.array(plannedFields).min(1).max(100)}).strict(),
+  z.object({path:outlinePath,action:z.literal('handoff'),items:z.array(plannedFields.omit({openai:true,reserveUsd:true})).min(1).max(100)}).strict(),
+  z.object({path:outlinePath,action:z.literal('complete'),items:z.array(completionFields).min(1).max(100)}).strict(),
+]).superRefine(({items},ctx) => {
+  const seen = new Set<string>();
+  for (const [index,item] of items.entries()) {
+    const path = ['items',index];
+    if (seen.has(item.id)) ctx.addIssue({code:'custom',path,message:'Use one frame per distinct shot'});
+    seen.add(item.id);
+    if ([item.frame,item.role,item.guideFrame,item.momentId].filter(v => v!==undefined).length > 1)
+      ctx.addIssue({code:'custom',path,message:'Choose only one frame, role, guideFrame or momentId'});
+  }
+});
+
+/** An opening replacement changes the basis of later shots even if their own cards are untouched. */
+export function shotImageWave({path,items}:z.infer<typeof shotImageBatchSchema>) {
+  const {win,sha256,file} = readBoard(path);
+  const cards = win.SCENES ?? [];
+  const selected = new Set(items.map(row => row.id));
+  const deferred = new Map<string,string>();
+  for (const row of items) {
+    const card = cards.find(card=>card.id===row.id);
+    if (!card) continue; // The single-frame validator reports missing targets per row.
+    const scene = win.STRUCTURE?.scenes.find(s => s.no === card.scene);
+    const opener = scene && sceneImageOpening(win,scene);
+    const first = opener?.shot?.id;
+    const guide = row.guideFrame ?? (row.momentId ? (card.visual?.guideFrames?.findIndex(g=>g.momentIds?.includes(row.momentId!)) ?? -1)+1 : 0);
+    if (first && first !== card.id && (shotVideo().isShotVideo(win) || scene?.frames || row.role) &&
+        (selected.has(first) || !opener.image)) deferred.set(row.id,'finish the scene opener ' + first);
+    else if ('matchShot' in row && row.matchShot && selected.has(row.matchShot)) deferred.set(row.id,'finish matchShot ' + row.matchShot);
+    else if (guide > 1 && !contract().shotImage(win,card) && !card.referenceImage && !card.visual?.guideFrames?.[0]?.path)
+      deferred.set(row.id,'finish the opening picture before its guides');
+  }
+  return {deferred,head:headFields(sha256,readAuthoringStatus(timingEpisode(file),win))};
+}
 type ImageRef = { id: string; path: string; role: string; use: string; purpose: string; wardrobe?: 'fitting'; defaultOutfit?: string };
 function checkPictureAdoption(before:Board, next:Board, dir:string) {
   const prior=new Map(before.SCENES?.map(c=>[c.id,c]));
@@ -4848,6 +5134,7 @@ type ShotFrame = { id: string; name: string; zoneId?: string; survey?: string[];
 type PanelMatch = { views: Record<string, { status: 'aligned' | 'misaligned' | 'panel_missing' | 'survey'; score?: number; guide: string; overlay?: string }> };
 const locationContract = () => loadFromHere(join(REFERENCES_DIR, 'location-assets.js')) as {
   requireStoryboardPreviz(win: Board, dir: string, sceneNo?: number, shotId?: string): void;
+  carryStaging(before: Board, next: Board, dir: string, pinned: (board: Board, card: Shot, key: string) => boolean): string[];
   shotFrame(win: Board, index: number, dir: string, o: { manifest: string; guideFrame?: number; cast: string[]; size: unknown; angle: unknown; width: number; height: number }): ShotFrame;
   panelMatch(win: Board, dir: string, locationId: string, views?: string[], zoneId?: string): PanelMatch;
   placePanel(win: Board, dir: string, set: ShotFrame, o: { file?: string; zone?: string; limit: number }): { status: 'missing' | 'survey' | 'look' | 'photo'; refuse: boolean };
@@ -5173,6 +5460,11 @@ export function requireSheetDecision(args: z.infer<typeof shotImageSchema>) {
 }
 
 export function shotImageRequest(args: z.infer<typeof shotImageSchema>): ShotImageRequest {
+  const file = scenesPath(args.path);
+  return explained(dirname(file),()=>readOutline(args.path).win,args.id,()=>planShotImage(args),ids=>requirePromptHandoff(timingEpisode(file),undefined,ids));
+}
+
+function planShotImage(args: z.infer<typeof shotImageSchema>): ShotImageRequest {
   args = resolveMomentImage(args);
   if (args.action === 'complete') throw new Error('shot_image_action: use completeShotImage for a host completion');
   if (args.usedReferenceImages !== undefined) throw new Error('shot_image_completion_scope: usedReferenceImages belongs to host completion');
@@ -5867,7 +6159,7 @@ export function deferShotImage(args: z.infer<typeof shotImageSchema>, request: S
   writeFileSync(file, JSON.stringify({ path: scenesPath(args.path), id: args.id, frame: args.frame, requireInputReport: request.inputs.length > 0, request }, null, 2) + '\n', { flag: 'wx' });
 }
 
-export function completeShotImage(args: z.infer<typeof shotImageSchema>): ApplyResult {
+export function completeShotImage(args: z.infer<typeof shotImageSchema>, expectedSha256?:string): ApplyResult {
   args = resolveMomentImage(args);
   const target = args.guideFrame ? 'guide-' + args.guideFrame : `(?:${args.frame}|shot_reference|scene_start|scene_end)`;
   if (!args.requestId || !new RegExp(`^${args.id}-${target}-v[1-9][0-9]*$`).test(args.requestId))
@@ -5876,7 +6168,9 @@ export function completeShotImage(args: z.infer<typeof shotImageSchema>): ApplyR
     throw new Error('shot_image_completion_scope: complete uses the saved request; omit generation options');
   const file = join(dirname(scenesPath(args.path)), 'images', `${args.requestId}.pending.json`);
   if (!existsSync(file)) throw new Error('shot_image_request_missing: no saved host handoff');
-  const pending = JSON.parse(readFileSync(file, 'utf8')) as { path: string; id: string; frame: string; request: ShotImageRequest; requireInputReport?: boolean; completed?: boolean };
+  const bytes = readFileSync(file);
+  const guards:Record<string,string|null> = {[file]:createHash('sha256').update(bytes).digest('hex')};
+  const pending = JSON.parse(bytes.toString('utf8')) as { path: string; id: string; frame: string; request: ShotImageRequest; requireInputReport?: boolean; completed?: boolean };
   if (pending.completed) throw new Error('shot_image_already_completed: this handoff was already adopted');
   if (pending.request.guideFrame !== args.guideFrame || args.role && pending.request.sceneImageRole !== args.role || pending.path !== scenesPath(args.path) || pending.id !== args.id || pending.frame !== args.frame || pending.request.requestId !== args.requestId || pending.request.file !== join(dirname(file), `${args.requestId}.png`))
     throw new Error('shot_image_request_mismatch: the handoff belongs to another frame');
@@ -5885,10 +6179,10 @@ export function completeShotImage(args: z.infer<typeof shotImageSchema>): ApplyR
     if (!used || used.length !== pending.request.inputs.length || used.some((file, index) => file !== pending.request.inputs[index] && (!isAbsolute(file) || canonicalPath(file) !== canonicalPath(pending.request.inputs[index]))))
       throw new Error('shot_image_reference_mismatch: report the exact ordered paths attached to the host image call in usedReferenceImages');
   }
-  const paid = readImageState(pending.request.episode)?.jobs[args.requestId];
+  const paid = readImageState(pending.request.episode,guards)?.jobs[args.requestId];
   if (paid?.apiApproval && (paid.status !== 'completed' || paid.output?.sha256 !== readImageMetadata(pending.request.file).sha256))
     throw new Error('shot_image_api_unverified: inspect the paid receipt before adoption');
-  const result = recordShotImage(args, pending.request);
+  const result = recordShotImage(args,pending.request,expectedSha256,guards);
   if (!result.written) return result;
   writeFileSync(file, JSON.stringify({ ...pending, usedReferenceImages: args.usedReferenceImages, completed: true }, null, 2) + '\n');
   return result;
@@ -5932,15 +6226,21 @@ function verifyStagedInputs(win:Board,card:Shot,dir:string,request:ShotImageRequ
     throw Error('shot_image_guide_required: restore the current Blender guide for '+card.id+' '+key);
   if (request.editSource) {
     const hash=(file:string)=>request.inputHashes?.[resolve(dir,file)] ?? '';
-    if (slot && (sources?.[0]?.value!==request.inputs[0] || !hash(request.inputs[0])) ||
-        !matchesStagedPicture(win,card,key,hash(request.editSource),hash))
-      throw Error('staged_picture_required: edit the current finished picture for '+card.id+' '+key);
+    const gap = slot && (sources?.[0]?.value!==request.inputs[0] || !hash(request.inputs[0])) ? 'it is not the first input of this request' :
+      stagedPictureGap(win,card,key,hash(request.editSource),hash);
+    if (gap) throw Error('staged_picture_required: edit the current finished picture for '+card.id+' '+key+'. '+
+      relative(dir,resolve(dir,request.editSource))+' cannot be the edit target because '+gap+'. Restore the adopted file, or draw this slot again from the current guide.');
   }
   return {guide,key};
 }
 
 /** Use the same asset selection check before charging and before adopting a shot. */
-export function verifyShotImageInputs(path:string, id:string, request:ShotImageRequest, win = readOutline(path).win, collecting = false) {
+export function verifyShotImageInputs(path:string, id:string, request:ShotImageRequest, win = readOutline(path).win, collecting = false, guards?:Record<string,string|null>) {
+  const file = scenesPath(path);
+  return explained(dirname(file),()=>win,id,()=>checkShotImageInputs(path,id,request,win,collecting,guards),ids=>requirePromptHandoff(timingEpisode(file),win,ids));
+}
+
+function checkShotImageInputs(path:string, id:string, request:ShotImageRequest, win:Board, collecting:boolean, guards?:Record<string,string|null>) {
   if (request.sourceBasis && request.sourceBasis !== shotImageSourceBasis(path, id, request, win))
     throw new Error('shot_image_request_stale: the shot or asset plan changed after generation was requested; keep the output and plan a new request');
   for (const [file, hash] of Object.entries(request.inputHashes ?? {})) {
@@ -5956,19 +6256,21 @@ export function verifyShotImageInputs(path:string, id:string, request:ShotImageR
     const episode = workflowEpisode(dirname(scenesPath(path)));
     if (episode) {
       if (card.scene === undefined) throw new Error('camera_review_scene_missing: place shot ' + id + ' in a scene');
-      requireSceneCameraReviews(episode, win, [card.scene], undefined, collecting && !!request.sourceBasis,card.id);
+      requireSceneCameraReviews(episode, win, [card.scene], guards, collecting && !!request.sourceBasis,card.id);
     }
     return staged;
   }
 }
 
 /** Record only a decoded output whose planned inputs still match the board. */
-export function recordShotImage(args: z.infer<typeof shotImageSchema>, request: ShotImageRequest): ApplyResult {
+export function recordShotImage(args: z.infer<typeof shotImageSchema>, request: ShotImageRequest, expectedSha256?:string, guards:Record<string,string|null> = {}): ApplyResult {
   if (!existsSync(request.file)) throw new Error('shot_image_output_missing: generate and save the requested output before completing');
   const output = verifyImageFile(request.file);
   checkImageResolution(request.args,output);
   const { win, st, sha256 } = readOutline(args.path);
-  const staged=verifyShotImageInputs(args.path,args.id,request,win,true);
+  if (expectedSha256 && expectedSha256 !== sha256) throw Error('head_moved: inspect the board before adopting pending pictures');
+  const staged=verifyShotImageInputs(args.path,args.id,request,win,true,guards);
+  Object.assign(guards,request.inputHashes,{[request.file]:output.sha256});
   const shots = (win.SCENES ?? []).slice();
   const index = shotIndex(shots, args.id, 'shot_image');
   const visual = { ...(shots[index].visual ?? {}) } as Record<string, unknown>;
@@ -6027,7 +6329,7 @@ export function recordShotImage(args: z.infer<typeof shotImageSchema>, request: 
     visual.guideFrames = guideFrames;
     shots[index] = {...shots[index], visual:{...shots[index].visual, guideFrames}};
     if (!request.sceneImageRole) {
-      const result = applyShotPromptEdits(args.path,sha256,win,st,shots,request.boardRevision,args.id,edited);
+      const result = applyShotPromptEdits(args.path,sha256,win,st,shots,request.boardRevision,args.id,guards,edited);
       return {...result, findings:[...result.findings,...notes]};
     }
   }
@@ -6085,7 +6387,7 @@ export function recordShotImage(args: z.infer<typeof shotImageSchema>, request: 
       if (sharedGuide && take === owner) pictureSources.scene_start = pin;
       shots[index] = {...card, pictureSources};
     }
-    const result = applyShotPromptEdits(args.path,sha256,win,st,shots,request.boardRevision,args.id,edited);
+    const result = applyShotPromptEdits(args.path,sha256,win,st,shots,request.boardRevision,args.id,guards,edited);
     return { ...result, findings: [...result.findings, ...notes] };
   }
   if (args.frame === 'start') {
@@ -6115,15 +6417,15 @@ export function recordShotImage(args: z.infer<typeof shotImageSchema>, request: 
   }
   visual.frames = frames;
   shots[index] = { ...shots[index], visual } as Shot;
-  const result = applyShotPromptEdits(args.path,sha256,win,st,shots,request.boardRevision,args.id,edited);
+  const result = applyShotPromptEdits(args.path,sha256,win,st,shots,request.boardRevision,args.id,guards,edited);
   return { ...result, findings: [...result.findings, ...notes] };
 }
 
 // Explicit edits to shot action and inspected opening positions.
-function applyShotPromptEdits(path: string, sha256: string, win: Board, structure: Structure, shots: Shot[], revision: string|undefined, id:string, imageEdit?: ImageEdit) {
+function applyShotPromptEdits(path: string, sha256: string, win: Board, structure: Structure, shots: Shot[], revision: string|undefined, id:string, guards:Record<string,string|null>, imageEdit?: ImageEdit) {
   const handoff = requirePromptHandoff(timingEpisode(scenesPath(path)), win, [id]);
   if (handoff.tracked) requireReviewedBoard(revision, handoff.boardRevision);
-  return writeOutline(path, sha256, win, structure, shots, undefined, undefined, undefined, undefined, undefined, revision, id, undefined, imageEdit);
+  return writeOutline(path, sha256, win, structure, shots, undefined, undefined, undefined, undefined, undefined, revision, {id,guards,imageEdit});
 }
 
 export const shotPromptSchema = z.object({
@@ -6447,6 +6749,10 @@ export function renderApply(r: ApplyResult): string {
   // A refusal leads with its reasons. Counts and advice about a board that was not written come after them.
   const refused = !r.written && bad.length > 0;
   const lines = [head, ...(refused ? [renderFindings(bad)] : []), `  ${r.sequences} sequence(s) · ${r.scenes} scene(s) · ${r.shots} shot(s) · ${r.synced} shot label(s) synced from the structure`];
+  if (r.boardSha256 !== undefined) {
+    const {written,boardSha256,sha256,boardRevision,storyRevision,insertedShotIds} = r;
+    lines[0] += ' ' + JSON.stringify({written,boardSha256,sha256,boardRevision,storyRevision,insertedShotIds});
+  }
   if (r.approvalDropped && r.written) lines.push('  the stale `// approved:` line was dropped; existing task authorization is unchanged');
   if (r.shotVideoRaise) lines.push(...renderShotVideoRaise(r.shotVideoRaise));
   if (r.lighting?.length) lines.push('Lighting source by shot:', ...r.lighting.map(line => '  ' + line));

@@ -1,8 +1,8 @@
 import { createHash } from 'node:crypto';
 import { imageMarkBasis, isOpening, openingMark } from './shot-image-direction.js';
-import { routingHash } from './routing-files.js';
+import { canonicalPath, routingHash, withinDirectory } from './routing-files.js';
 import { shotComposition } from './shot-composition.js';
-import { existsSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { createRequire } from 'node:module';
 import { attributeWords, resolvedDirection } from './video-prompt.js';
@@ -157,14 +157,40 @@ export function pictureSlots(win, card, includeScene = true) {
 export function stagedGuide(preview, key) {
     return key === 'start' ? preview.start : key === 'end' ? preview.end : preview.waypoints?.[Number(key.slice(6))];
 }
-export function matchesStagedPicture(win, card, key, imageSha256, guideDigest, previousDepth = false) {
+/** Why a finished picture no longer answers for its slot, or nothing when it does. */
+export function stagedPictureGap(win, card, key, imageSha256, guideDigest, previousDepth = false) {
     const pins = card.visual?.stagedPictures;
     const preview = stagedPreview(card), pin = pins?.[key], guide = preview && stagedGuide(preview, key);
-    return !!(preview && guide && pin && pin.shotId === card.id && pin.fingerprint === preview.fingerprint &&
-        pin.guide === guide.sha256 && pin.image === imageSha256 && guideDigest(guide.path) === pin.guide &&
-        pin.basis === stagedPictureBasis(card, win, key, previousDepth) &&
-        ![preview.start, preview.middle, preview.end, ...Object.values(preview.waypoints ?? {})].some(g => g?.sha256 === imageSha256));
+    if (!preview || !guide)
+        return 'the slot has no current Blender guide';
+    if (!pin || pin.shotId !== card.id)
+        return 'shot_image never adopted it into this slot';
+    if (pin.fingerprint !== preview.fingerprint)
+        return 'the staging changed after adoption';
+    if (pin.guide !== guide.sha256)
+        return 'its Blender guide changed after adoption';
+    if (pin.image !== imageSha256)
+        return 'the file is not the picture that was adopted';
+    if (guideDigest(guide.path) !== pin.guide)
+        return 'its Blender guide file changed after adoption';
+    if (pin.basis !== stagedPictureBasis(card, win, key, previousDepth))
+        return 'the direction, cast or place it was drawn for changed';
+    if ([preview.start, preview.middle, preview.end, ...Object.values(preview.waypoints ?? {})].some(g => g?.sha256 === imageSha256))
+        return 'it is a Blender guide, not a finished picture';
 }
+export const matchesStagedPicture = (...args) => !stagedPictureGap(...args);
+/** Check the bytes now on disk for one picture slot. The board names the file, so read only a regular file inside its folder. */
+export function savedPictureGap(win, card, key, file, dir) {
+    const digest = (name) => {
+        const path = resolve(dir, name);
+        if (!existsSync(path) || !withinDirectory(canonicalPath(dir), canonicalPath(path)) || !statSync(path).isFile())
+            return '';
+        return createHash('sha256').update(readFileSync(path)).digest('hex');
+    };
+    const image = digest(file);
+    return image ? stagedPictureGap(win, card, key, image, digest) : 'the file is missing or outside the storyboard folder';
+}
+export const pinnedPicture = (win, card, key, dir) => pictureSlots(win, card).some(slot => slot.key === key && !savedPictureGap(win, card, key, slot.file, dir));
 // Keep guide bytes separate from generated pixels. The reviewer attests to
 // visual quality later, against the digest of the actual video input.
 export function stagedPictureBasis(card, win, key, previousDepth = false) {

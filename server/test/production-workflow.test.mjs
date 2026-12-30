@@ -361,6 +361,9 @@ test('a legacy cut review follows the cycle and retained clue without enrolling 
   assert.equal(status().cutReview,'required');
   assert.throws(()=>requirePromptHandoff(episode),/cut_review_required/);
   const expectedRevision=status().boardRevision;
+  const reads=args=>manageWorkflow({episode,action:'status',...args}).readiness.rows.filter(r=>r.stage==='handoff').map(r=>[r.kind,r.code]);
+  const both=[{shotIds:[shot.id]},{authoringStage:'storyboard'}];
+  for (const args of both) assert.deepEqual(reads(args),[['review','cut_review_required']]);
   const record=()=>manageWorkflow({episode,action:'review_cuts',expectedRevision,
     legacyCutRead:{readerId:'reader',cutReview:ticketCutReview()}});
   const result=record();
@@ -371,6 +374,7 @@ test('a legacy cut review follows the cycle and retained clue without enrolling 
   save();
   assert.equal(status().boardRevision,expectedRevision);
   requirePromptHandoff(episode);
+  for (const args of both) assert.deepEqual(reads(args),[]);
   shot.edit.out=2;
   save();
   assert.notEqual(status().boardRevision,expectedRevision);
@@ -423,10 +427,16 @@ test('a reader can flag an unlisted event and the concern survives resubmission,
   assert.equal(status().authoringStatus.validatedRevisions.story,null);
   // Without a record the open concern is unresolved. The draft itself is in scope.
   assert.throws(()=>call('complete',{expectedRevision:rev}),e=>/transition_unresolved/.test(e.message) && !/transition_scope/.test(e.message));
-  const blocked = complete({knowledge:[],transitions:[{from:'fare',to:'gift',verdict:'missing',reason:'No sign of consent.'}]});
+  const objection = {knowledge:[],transitions:[{from:'fare',to:'gift',verdict:'missing',reason:'No sign of consent.'}]};
+  const blocked = complete(objection);
   assert.equal(blocked.transitionStatus,'needs_revision');
   assert.match(blocked.readFindings,/knowledge_read/);
   assert.equal(blocked.transitionIssues.length,2);
+  // A short answer to the same objection keeps the hold, every finding and the concerns whole.
+  const held = call('complete',{compact:true,expectedRevision:rev,decisionRead:{...fictionRead(rev),...objection}});
+  for (const key of ['transitionStatus','readFindings','transitionIssues','openConcerns','authoringStatus','next'])
+    assert.deepEqual(held[key],blocked[key],key);
+  assert.throws(()=>call('record_concerns',{...report,compact:true}),/workflow_compact/);
   call('rewind');
   assert.throws(()=>complete(),/transition_unresolved/);
   const resolutions = status().transitionIssues.map((item,i)=>({id:item.id,at:'gift',quote:plan.events[1].text,
@@ -444,6 +454,10 @@ test('a reader can flag an unlisted event and the concern survives resubmission,
   assert.equal(saved.transitionIssues[1].resolution.revision,next);
   assert.equal(saved.transitionIssues[1].transition.from,'fare');
   assert.deepEqual(status().transitionIssues,saved.transitionIssues);
+  const {authoring:full,...rest} = status(), {authoring:brief,stateFile,...short} = call('status',{compact:true});
+  assert.deepEqual(short,rest);
+  assert.deepEqual(brief,{...full,storyRead:{readerId:'new-reader',revision:next}});
+  assert.deepEqual(JSON.parse(readFileSync(stateFile,'utf8')).authoring,full);
   // A story the diagnosis cannot read still takes the reader's objection.
   const broken = structuredClone(draft);
   broken.beats[0].events[1].knowledge.evidence[0].via = {toString:'seen'};
@@ -512,6 +526,9 @@ test('a cycle retake proves the approved board by restoring exactly one shot and
   delete target.edit;
   save();
   assert.throws(()=>handoff(),/cycle_review_required/);
+  const local=(shotIds=[target.id])=>manageWorkflow({episode,action:'status',shotIds}).readiness.rows
+    .filter(r=>r.stage==='handoff').map(r=>[r.scope,r.kind,r.code]);
+  assert.deepEqual(local(),[['shot','review','cycle_review_required']]);
   assert.throws(()=>review({quote:'No such cue.'}),/cut_review_quote/);
   assert.throws(()=>review({loss:group.shots[1].loss}),/cut_review_loss/);
   assert.throws(()=>review({previousBoard:'../outside.js'}),/cut_review_scope/);
@@ -520,6 +537,9 @@ test('a cycle retake proves the approved board by restoring exactly one shot and
   assert.equal(review().shotRead.baseRevision,approved);
   handoff();
   assert.deepEqual(staging.mock.calls.at(-1).arguments.slice(2),[target.scene,target.id]);
+  // The exception covers this shot alone. Its neighbour and the pair still wait for the full read.
+  assert.deepEqual(local(),[]);
+  assert.deepEqual(local([other.id]),[['shot','review','cycle_review_required']]);
   staging.mock.mockImplementationOnce(()=>{throw Error('blender_previz_required');});
   assert.throws(()=>handoff(),/blender_previz_required/);
   assert.throws(()=>requireCycleHandoff(episode,board,()=>new Map([[target.id,1]]),[target.id]),/sequence_underrun/);
@@ -546,6 +566,7 @@ test('a cycle retake proves the approved board by restoring exactly one shot and
   const held=object();
   assert.equal(held.transitionStatus,'needs_revision');
   const [{id,at}]=held.openConcerns;
+  assert.ok(local().some(([,kind,code])=>kind==='review' && code==='transition_unresolved'));
   assert.deepEqual(object().openConcerns,held.openConcerns);
   assert.throws(()=>handoff(),/cycle_review_required/);
   assert.throws(()=>review({transitions:[replacement]}),/transition_unresolved/);

@@ -10,7 +10,8 @@ import {execFileSync} from 'node:child_process';
 import {locationSchema,manageLocation} from '../dist/location.js';
 import {TOOLS} from '../dist/tools.js';
 import {ROUTES} from '../dist/handlers.js';
-import {shotImageRequest,recordShotImage,STRUCTURE_VERSION} from '../dist/storyboard.js';
+import {applyStoryboard,shotImageRequest,recordShotImage,STRUCTURE_VERSION} from '../dist/storyboard.js';
+import {matchesStagedPicture,stagedPictureBasis} from '../dist/shot-image-basis.js';
 import {setupProject,png} from './workflow-fixture.mjs';
 const require=createRequire(import.meta.url);
 const L=require('../../skills/storyboard/references/location-assets.js');
@@ -85,6 +86,58 @@ test('MCP location schema accepts shared blocking/previz and refuses malformed e
   })(TOOLS.find(tool=>tool.name==='location_manage').inputSchema,'');
   assert.deepEqual(lists,[]);
   assert.equal(locationSchema.safeParse({action:'sheet_asset',asset:{kind:'prop',id:'cup',version:1,size:[.1,.1],color:'#aaaaaa',grip:[0,0,0]}}).success,false);
+});
+test('batch bind checks final scene geography and replaces a guarded ten-shot board once',async t=>{
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'sf-binds-'));
+  t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+  const {board}=example(dir), win=readScenes(board);
+  const manifest=id=>{
+    const m={...structuredClone(spec),id,assets:{}};
+    for(const kind of ['blend','glb']){
+      const name='set.'+kind,file=path.join(dir,name);
+      fs.writeFileSync(file,kind);
+      m.assets[kind]={path:name,sha256:L.fileHash(file)};
+    }
+    const file=path.join(dir,id+'.json');
+    fs.writeFileSync(file,JSON.stringify(m));
+    return file;
+  };
+  const a=manifest('studio'),b=manifest('workshop');
+  win.STRUCTURE={version:STRUCTURE_VERSION,scenes:[{no:1,place:'Shop'}],sequences:[]};
+  win.SCENES=Array.from({length:10},(_,i)=>({...structuredClone(win.SCENES[0]),scene:1,id:'s'+String(i+1).padStart(4,'0')}));
+  L.saveBoard(board,win);
+  const bindings=win.SCENES.map(({id})=>({shotId:id}));
+  const base={action:'bind',board,manifest:a,stateId:'day',cameraId:'wide',bindings,expectedSha256:L.fileHash(board)};
+  for(const bad of [{bindings:[]},{shotId:'s0001'},{expectedSha256:undefined},{bindings:[bindings[0],bindings[0]]},
+    {bindings:[{...bindings[0],board}]},{bindings:[{...bindings[0],action:'bind'}]}])
+    assert.equal(locationSchema.safeParse({...base,...bad}).success,false);
+  const first=await manageLocation(base);
+  assert.equal(first.written,true,JSON.stringify(first.findings));
+  const original=fs.readFileSync(board),swap={...base,manifest:b,expectedSha256:first.boardSha256};
+  const mixed=await manageLocation({...swap,bindings:bindings.slice(0,1)});
+  assert.equal(mixed.written,false);
+  assert.match(mixed.findings[0].what,/scene_location_conflict/);
+  const bad=await manageLocation({...swap,bindings:bindings.map((row,i)=>i===1?{...row,cameraId:'missing'}:row)});
+  assert.equal(bad.written,false);
+  assert.equal(bad.boardSha256,first.boardSha256);
+  assert.ok(bad.findings.some(f=>f.shotId==='s0002'&&/camera/.test(f.what)));
+  assert.deepEqual(fs.readFileSync(board),original);
+  const write=fs.writeFileSync;
+  let stages=0;
+  const spy=t.mock.method(fs,'writeFileSync',function(file,...args){
+    if(String(file).startsWith(board+'.')&&file.endsWith('.tmp')) stages++;
+    return write(file,...args);
+  });
+  const moved=await manageLocation(swap);
+  spy.mock.restore();
+  assert.equal(stages,1);
+  assert.equal(moved.bindings.length,10);
+  assert.equal(L.fileHash(board),moved.boardSha256);
+  assert.ok(readScenes(board).SCENES.every(s=>s.shot.location.id==='workshop'));
+  await assert.rejects(manageLocation(swap),/head_moved/);
+  fs.writeFileSync(board,original);
+  const reversed=await manageLocation({...swap,bindings:[...bindings].reverse()});
+  assert.equal(reversed.boardSha256,moved.boardSha256);
 });
 test('blocking validates actor identity, floor poses, gaze targets and held object IDs',()=>{
   assert.deepEqual(C.blockingErrors(blocking(),spec),[]);
@@ -521,6 +574,86 @@ test('unchanged implicit openings keep their recorded layout and render evidence
   assert.equal(L.signature(ctx),fresh);
 });
 
+test('a staging signature holds the shot and the state it inherits, never what other shots do with the room',()=>fixture(f=>{
+  const {win,boardDir}=f;
+  const staging={cue:'The door opens.',landing:'Hold on the doorway.',actors:[],props:[],camera:[{at:0,fromShot:true}]};
+  win.STRUCTURE={scenes:[{no:1}]};
+  win.SCENES=['s0001','s0002','s0003'].map(id=>({id,type:'points',scene:1,shot:{size:'ws',angle:'high'},visual:{character:[]}}));
+  win.SCENES.forEach((_,i)=>L.bind(win,i,boardDir,{manifest:f.manifest,stateId:'day',cameraId:'wide',mustShow:['door'],staging}));
+  const room={actors:{A:{position:[0,0,0],height:1.7,target:'door'}},landmarks:{door:[1,0,1]},changes:{},cameras:{},focusMarks:{}};
+  win.SB_DOC={spatialContinuity:{version:1,places:{[spec.id]:room}}};
+  const sign=()=>L.signature(L.context(win,1,boardDir));
+  const resigned=edit=>{const before=sign();edit();return sign()!==before;};
+  const focus={start:{distanceM:2,ids:['A']}};
+  const move=(position,more)=>({actor:'A',kind:'move',phase:'end',position,reason:'She crosses.',...more});
+  for (const [expected,name,edit] of [
+    [false,'a focus mark on another shot',()=>{room.focusMarks.s0001=focus;}],
+    [false,'a camera on another shot',()=>{room.cameras.s0003={position:[0,-3,1]};}],
+    [false,'a move in a later shot',()=>{room.changes.s0003=[move([2,0,0])];}],
+    [true,'a move in an earlier shot',()=>{room.changes.s0001=[move([1,1,0])];}],
+    [false,'the same arrival by another route',()=>{room.changes.s0001=[move([2,2,0],{phase:'start'}),move([1,1,0])];}],
+    [true,'a glance held from an earlier shot',()=>{room.changes.s0001.push({actor:'A',kind:'look',phase:'end',target:'desk',reason:'A noise.'});}],
+    [true,'an earlier exit',()=>{room.changes.s0001.push({actor:'A',kind:'exit',phase:'end',reason:'She leaves.'});}],
+    [true,'the height she returns with after that exit',()=>{room.changes.s0001.at(-2).height=1.9;room.changes.s0001[1].height=1.9;}],
+    [true,'its own focus mark',()=>{room.focusMarks.s0002=focus;}],
+    [true,'its own camera',()=>{room.cameras.s0002={position:[0,-3,1]};}],
+    [true,'its own change',()=>{room.changes.s0002=[{actor:'A',kind:'enter',phase:'start',position:[0,0,0],reason:'She returns.'}];}],
+    [true,'a shared landmark',()=>{room.landmarks.door=[1.2,0,1];}],
+    [true,'a shared field this version does not know',()=>{room.floor='wet';}],
+  ]) assert.equal(resigned(edit),expected,name);
+  // An insert can move the first marks. A shot keeps its signature when an earlier one still sets the same state.
+  room.changes={s0001:[move([1,1,0],{phase:'start',height:1.7,target:'door'})]};
+  const card=win.SCENES[1];
+  assert.equal(resigned(()=>{room.actors.A.position=[3,3,0];}),false);
+  win.SCENES.unshift({id:'s0010',type:'points',scene:1,shot:{size:'ws',angle:'high'},visual:{character:[]}});
+  L.bind(win,0,boardDir,{manifest:f.manifest,stateId:'day',cameraId:'wide',mustShow:['door'],staging});
+  const signed=()=>L.signature(L.context(win,win.SCENES.indexOf(card),boardDir));
+  const kept=signed();
+  room.changes.s0010=[move([2,2,0],{phase:'start'})];
+  assert.equal(signed(),kept);
+  delete room.changes.s0001;
+  assert.notEqual(signed(),kept,'the inserted move now reaches this shot');
+  win.SCENES.shift();
+  // An earlier change that cannot be placed proves nothing about this shot, so the whole room counts again.
+  room.changes={s0001:[move([1,1,0],{phase:'middle',guideFrame:4})]};
+  assert.equal(resigned(()=>{room.focusMarks.s0003=focus;}),true);
+  room.changes={s0001:[move([1,1,0])]};
+  const inherited=sign();
+  win.SCENES.push(win.SCENES.shift());
+  assert.notEqual(L.signature(L.context(win,0,boardDir)),inherited,'the earlier shot now plays last');
+}));
+
+test('a preview signed with the whole room stays current until its evidence or its room changes',()=>{
+  const {layoutKey}=require('../../skills/storyboard/references/screen-layout.js');
+  const guide={cameraAnchor:'start',triggers:['opening'],picture:'The door opens.',visibleSubjects:['door']};
+  const shot={id:'s0001',scene:1,visual:{guideFrames:[guide]}};
+  const room={version:1,actors:{A:{position:[0,0,0],height:1.7}},landmarks:{door:[1,0,1]},
+    changes:{s0002:[{actor:'A',kind:'look',phase:'start',target:'door',reason:'It opens.'}]},focusMarks:{s0002:{start:{distanceM:2,ids:['A']}}}};
+  const ctx={s:shot,b:{staging:{camera:[{}],actors:[],props:[]}},camera:{width:640,height:360},m:{objects:[{id:'door'}]},waypoints:[],room,
+    incoming:{settled:true,roster:[['A',{position:[0,0,0],height:1.7}]]}};
+  // Captured from these inputs before a signature left out other shots' marks.
+  const fingerprint='7dd8bc537830d9f302f299aac78ee94303f276460ce41e600a528ccf328fabd5';
+  const fresh=L.signature(ctx);
+  assert.notEqual(fresh,fingerprint);
+  const preview=shot.visual.stagingPreview={fingerprint,renderKey:'r',frames:24,contact:{samples:[]}};
+  preview.layoutKey=layoutKey(shot,preview);
+  assert.equal(L.signature(ctx),fresh,'no measured evidence yet');
+  preview.evidenceKey=L.renderEvidence(preview);
+  assert.equal(L.signature(ctx),fingerprint);
+  preview.middle={path:'replaced.png'};
+  assert.equal(L.signature(ctx),fresh);
+  delete preview.middle;
+  room.focusMarks.s0002.start.distanceM=3;
+  assert.equal(L.signature(ctx),fresh);
+  // An older opening guide may name a subject the current measurement refuses.
+  Object.assign(guide,{cameraAnchor:undefined,visibleSubjects:['unstaged']});
+  preview.fingerprint='a44f';
+  assert.throws(()=>L.signature(ctx),/unstaged guide subject/);
+  preview.fingerprint='b28b827df647eb31bf24615e364e4b369552cea7b2412aeb51a6d5311e824b59';
+  preview.layoutKey=layoutKey(shot,preview);
+  assert.equal(L.signature(ctx),preview.fingerprint);
+});
+
 test('a v2 shot can reuse its verified board row while a different scene needs restaging',()=>fixture(f=>{
   const {win,boardDir}=f,[card,other]=win.SCENES;
   win.SCENES=[card,other];
@@ -563,6 +696,127 @@ test('a v2 shot can reuse its verified board row while a different scene needs r
   assert.throws(check,/blender_previz_required/);
 }));
 
+// Sign synthetic staging files for each shot. No Blender run stands behind them.
+function stagedShots(f,cards){
+  const {win,boardDir}=f;
+  const staging={cue:'The door opens.',landing:'Hold on the doorway.',actors:[],props:[],camera:[{at:0,fromShot:true}]};
+  win.STORY={...win.STORY,shotVideoVersion:2};
+  win.STRUCTURE={version:STRUCTURE_VERSION,sequences:[],scenes:[...new Set(cards.map(([,scene])=>scene))].map(no=>({no}))};
+  win.SCENES=cards.map(([id,scene])=>({id,type:'points',scene,duration:4,shot:{size:'ws',angle:'high'},visual:{character:[]}}));
+  const save=name=>{fs.writeFileSync(path.join(boardDir,name),name);return {path:name,sha256:L.digest(name)};};
+  const stage=(index,sign=L.signature)=>{
+    const card=win.SCENES[index];
+    L.bind(win,index,boardDir,{manifest:f.manifest,stateId:'day',cameraId:'wide',mustShow:['door'],staging});
+    const fingerprint=sign(L.context(win,index,boardDir));
+    fs.mkdirSync(path.join(boardDir,card.id),{recursive:true});
+    const preview=card.visual.stagingPreview={fingerprint,fps:24,frames:96,renderKey:'r',contact:{samples:[]},
+      start:save(card.id+'/start.png'),middle:save(card.id+'/middle.png'),end:save(card.id+'/end.png')};
+    fs.writeFileSync(path.join(boardDir,card.id,'staging.json'),JSON.stringify(preview.contact));
+    preview.layoutKey=require('../../skills/storyboard/references/screen-layout.js').layoutKey(card,preview);
+    preview.evidenceKey=L.renderEvidence(preview);
+    return {shotId:card.id,frames:96,fingerprint};
+  };
+  return {save,stage};
+}
+
+test('a place edit carries old whole-room staging to shots it does not reach, and only on proof',()=>fixture(f=>{
+  const {win,boardDir}=f, file=path.join(boardDir,'scenes.js');
+  setupProject(f.dir);
+  const {save,stage}=stagedShots(f,[['s0001',1],['s0002',1]]);
+  const room={actors:{A:{position:[0,0,0],height:1.7}},landmarks:{door:[1,0,1]},changes:{}};
+  win.SB_DOC={spatialContinuity:{version:1,places:{[spec.id]:room}}};
+  // Before the scoped signature a preview signed the raw room. Rebuild that payload from today's.
+  const wholeRoom=ctx=>{
+    const crypto=require('node:crypto'), hash=crypto.createHash;
+    let signed;
+    crypto.createHash=(...args)=>{const h=hash(...args),update=h.update.bind(h);h.update=v=>{if(typeof v==='string'&&v.startsWith('{"staging"'))signed=v;return update(v);};return h;};
+    try{L.signature(ctx);}finally{crypto.createHash=hash;}
+    return L.digest(JSON.stringify({...JSON.parse(signed),room:ctx.room}));
+  };
+  const rows=win.SCENES.map((_,i)=>stage(i,wholeRoom)), [first,second]=win.SCENES, old=rows[0].fingerprint;
+  win.SB_DOC.stagingAnimatics={board:{fps:24,clips:'none',shots:rows,sheets:[{ids:['s0001','s0002'],...save('one.png')}]}};
+  first.referenceImage='shot.png';
+  first.visual.locationFrame={fingerprint:old};
+  first.visual.stagedPictures={start:{shotId:'s0001',guide:first.visual.stagingPreview.start.sha256,fingerprint:old,image:save('shot.png').sha256,
+    basis:stagedPictureBasis(first,win,'start')}};
+  const places=edit=>{const doc=structuredClone(win.SB_DOC);edit(doc.spatialContinuity.places[spec.id]);return doc;};
+  const leave=place=>{place.changes.s0002=[{actor:'A',kind:'exit',phase:'end',reason:'She leaves.'}];};
+  const apply=edit=>{
+    L.saveBoard(file,win);
+    const result=applyStoryboard({path:file,draft:true,expectedSha256:L.fileHash(file),globals:{SB_DOC:places(edit)}});
+    assert.ok(result.written,JSON.stringify(result.findings));
+    return readScenes(file);
+  };
+  const next=apply(leave), [card,other]=next.SCENES, fresh=card.visual.stagingPreview.fingerprint;
+  assert.notEqual(fresh,old);
+  assert.equal(L.signature(L.context(next,0,boardDir)),fresh);
+  assert.equal(card.visual.stagingPreview.carriedFrom,old);
+  assert.deepEqual([card.visual.stagedPictures.start.fingerprint,card.visual.locationFrame.fingerprint,next.SB_DOC.stagingAnimatics.board.shots[0].fingerprint],[fresh,fresh,fresh]);
+  assert.ok(matchesStagedPicture(next,card,'start',card.visual.stagedPictures.start.image,p=>L.fileHash(path.join(boardDir,p))));
+  // The shot whose own entry changed keeps its old signature and needs staging again.
+  assert.equal(other.visual.stagingPreview.fingerprint,rows[1].fingerprint);
+  assert.throws(()=>L.requireStoryboardPreviz(next,boardDir),/blender_previz_required/);
+
+  const kept=(name,board,pin=old)=>assert.deepEqual([board.SCENES[0].visual.stagingPreview.fingerprint,board.SCENES[0].visual.stagedPictures.start.fingerprint],[old,pin],name);
+  kept('its own change',apply(place=>{leave(place);place.changes.s0001=[{actor:'A',kind:'look',phase:'start',target:'door',reason:'A noise.'}];}));
+  kept('a shared landmark',apply(place=>{leave(place);place.landmarks.door=[2,0,1];}));
+  const edited={...structuredClone(win),SB_DOC:places(leave)};
+  edited.SCENES[0].visual.camera={framing:'A lower view'};
+  assert.deepEqual(L.carryStaging(win,edited,boardDir,()=>true),[]);
+  const report=path.join(boardDir,'s0001/staging.json'), bytes=fs.readFileSync(report);
+  fs.writeFileSync(report,'{"samples":[1]}');
+  kept('a changed report',apply(leave));
+  fs.writeFileSync(report,bytes);
+  // The staging still proves itself when the finished picture does not. Its pin stays behind.
+  fs.writeFileSync(path.join(boardDir,'shot.png'),'repainted');
+  const repainted=apply(leave).SCENES[0].visual;
+  assert.deepEqual([repainted.stagingPreview.fingerprint,repainted.stagedPictures.start.fingerprint],[fresh,old]);
+}));
+
+test('a complete scene sheet in a board reel still counts after another scene changes',()=>fixture(f=>{
+  const {win,boardDir}=f;
+  const {save,stage}=stagedShots(f,[['s0001',1],['s0002',1],['s0003',2]]);
+  const rows=win.SCENES.map((_,i)=>stage(i));
+  const reel={fps:24,clips:'none',shots:rows,sheets:[{ids:['s0001','s0002'],...save('one.png')},{ids:['s0003'],...save('two.png')}]};
+  win.SB_DOC={stagingAnimatics:{board:reel}};
+  const passes=(board=win,scene)=>{try{L.requireStoryboardPreviz(board,boardDir,scene);return true;}catch(e){assert.match(e.message,/blender_previz_required/);return e.message;}};
+  assert.equal(passes(),true);
+  win.SCENES[2].shot.size='cu';
+  assert.equal(passes(win,1),true);
+  assert.match(passes(),/: scene 2 needs/);
+  assert.match(passes(win,2),/: scene 2 needs/);
+  assert.deepEqual([L.staleScenes(win,boardDir),L.staleScenes(win,boardDir,1)],[[2],[]]);
+  const listed=L.reviewAnimatics(win,boardDir);
+  assert.deepEqual(listed.map(item=>[item.sceneNo,item.opening,item.sheets.map(sheet=>sheet.path),item.ranges.map(row=>row.id)]),
+    [[1,'s0001',['one.png'],['s0001','s0002']]]);
+  const [{parts}]=require('../../skills/storyboard/references/sheet-previz.js').reviewPartClips(win,boardDir,listed,true);
+  assert.deepEqual(parts.map(part=>[part.ids,part.sheet]),[[['s0001','s0002'],'one.png']]);
+  // Only the changed scene is staged again.
+  const renewed=structuredClone(win);
+  renewed.SB_DOC.stagingAnimatics['2']={fps:24,clips:'none',sceneNo:2,shots:[],sheets:[{ids:['s0003'],...save('two-b.png')}]};
+  win.SCENES[2].visual={character:[]};
+  renewed.SB_DOC.stagingAnimatics['2'].shots=[stage(2)];
+  renewed.SCENES=win.SCENES;
+  assert.equal(passes(renewed),true);
+  for (const [name,edit] of [
+    ['swapped rows',w=>w.SB_DOC.stagingAnimatics.board.shots.splice(0,2,rows[1],rows[0])],
+    ['a duplicate row',w=>w.SB_DOC.stagingAnimatics.board.shots.splice(1,0,rows[0])],
+    ['a missing row',w=>w.SB_DOC.stagingAnimatics.board.shots.splice(1,1)],
+    ['another duration',w=>{w.SB_DOC.stagingAnimatics.board.shots[0]={...rows[0],frames:95};}],
+    ['a changed cut order',w=>{w.SCENES=[w.SCENES[1],w.SCENES[0],w.SCENES[2]];}],
+    ['a shot leaving the scene',w=>{w.SCENES[1].scene=2;}],
+    ['a stale shot',w=>{w.SCENES[1].shot.angle='low';}],
+    ['a split sheet',w=>{w.SB_DOC.stagingAnimatics.board.sheets.splice(0,1,{ids:['s0001'],...save('a.png')},{ids:['s0002'],...save('b.png')});}],
+    ['another picture',w=>{w.SB_DOC.stagingAnimatics.board.sheets[0].sha256='0'.repeat(64);}],
+    ['separate shot sheets',w=>{w.SB_DOC.stagingAnimatics={...Object.fromEntries(rows.slice(0,2).map(row=>[row.shotId,
+      {fps:24,clips:'none',sceneNo:1,shotId:row.shotId,shots:[row],sheets:[{ids:[row.shotId],...save(row.shotId+'.png')}]}]))};}],
+  ]) {
+    const changed=structuredClone(win);
+    edit(changed);
+    assert.match(String(passes(changed,1)),/scene 1 needs/,name);
+  }
+}));
+
 test('a staged opening follows the shot size and angle, and its keys must perform its scene move',()=>fixture(f=>{
   const shot=f.win.SCENES[0], scene={no:1,directionDefaults:{cameraMoves:[]}};
   f.win.STRUCTURE={scenes:[scene]};
@@ -589,6 +843,106 @@ test('a staged opening follows the shot size and angle, and its keys must perfor
   scene.directionDefaults.cameraMoves=[];
   assert.throws(current,/held camera/);
 }));
+
+test('bind reports independent opening, move and guide failures and never divides by a missing depth',()=>fixture(f=>{
+  const s=f.win.SCENES[0];
+  s.scene=1;
+  s.shot={size:'ms',angle:'eye',render:{mode:'generated_video'}};
+  s.visual={character:['hero'],camera:{view:{mode:'front',subject:'Hero',subjectId:'hero',reason:'See the turn.',crop:'Waist up.'}}};
+  const actor={id:'hero',height:1.7,color:'#112233',start:{position:[0,0,0],rotationZDeg:0}};
+  const bind=camera=>L.bind(f.win,0,f.boardDir,{manifest:f.manifest,stateId:'day',cameraId:'wide',blocking:{actors:[actor]},
+    staging:{camera,cue:'Turn.',landing:'Hold.',actors:[],props:[]}});
+  bind([{at:0,fromShot:true}]);
+  const {position,target,lensMm}=L.context(f.win,0,f.boardDir).camera;
+  const opening={at:0,position,target,lensMm:lensMm*.49999};
+  const before=structuredClone(s.shot.location);
+  const failure=keys=>{
+    let message;
+    assert.throws(()=>bind(keys),e=>{message=e.message;return message.startsWith('blender_camera_direction: '+s.id);});
+    assert.deepEqual(s.shot.location,before);
+    return message;
+  };
+  const error=failure([opening]);
+  assert.ok(Number(error.match(/magnification=([\d.]+)/)[1])<.5);
+  const close=failure([{...opening,lensMm:lensMm*2.00001}]);
+  assert.ok(Number(close.match(/magnification=([\d.]+)/)[1])>2);
+  const angle=45.001*Math.PI/180,[x,y]=position.map((p,i)=>p-target[i]);
+  const offAxis=[target[0]+x*Math.cos(angle)-y*Math.sin(angle),target[1]+x*Math.sin(angle)+y*Math.cos(angle),position[2]];
+  const bearing=failure([{...opening,position:offAxis,lensMm}]);
+  assert.ok(Number(bearing.match(/bearingErrorDeg=([\d.]+)/)[1])>45);
+  const keys=JSON.parse(error.split('bindCamera=')[1]);
+  assert.deepEqual(keys[0].position,position);
+  assert.equal(failure([opening]),error);
+  s.visual.camera.movement='dolly in';
+  s.visual.guideFrames=[{cameraAnchor:'via',visibleSubjects:['missing'],visibleHands:[{actor:'hero',side:'left'}]},
+    {cameraAnchor:'end',visibleRegions:[{actor:'hero',part:'eyes'}],framing:{subjectId:'prop',size:'cu'}}];
+  const mixed=failure([{...opening,position:[0,2,1],target:[0,4,1]}]);
+  for(const field of ['[focus]','[magnification]','[bearing]','dolly in','via guide','missing','hand','eyes','prop'])
+    assert.ok(mixed.includes(field),mixed);
+  assert.doesNotMatch(mixed,/NaN|Infinity|bindCamera=/);
+  delete s.visual.camera.movement;
+  delete s.visual.guideFrames;
+  assert.doesNotThrow(()=>bind(keys));
+}));
+
+test('staging reports both guide frames, verifies a joint repair and refuses a blocked or contradictory composition',
+  {skip:!fs.existsSync(blenderBin),timeout:90000},async t=>{
+    const dir=fs.mkdtempSync(path.join(os.tmpdir(),'sf-camera-fit-'));
+    t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+    const m=structuredClone(spec);
+    m.objects=m.objects.filter(o=>o.id==='floor');
+    m.objects.push({id:'hidden',label:'Hidden box',kind:'box',position:[0,1,.7],size:[.1,.1,.1],color:'#aaaaaa'},
+      {id:'panel',label:'Panel',kind:'box',position:[0,.55,.7],size:[1,.1,1],color:'#aaaaaa'});
+    m.states={day:{label:'Day',light:1,objects:{}}};
+    m.cameras={wide:{position:[0,-2,.86],target:[0,0,.86],lensMm:30,width:360,height:640}};
+    const {manifest}=L.build({spec:m,root:path.join(dir,'sets')});
+    const board=path.join(dir,'scenes.js'),shotId='s0001';
+    const guides=['start','end'].map(cameraAnchor=>({cameraAnchor,visibleSubjects:['hero'],
+      framing:{subjectId:'hero',size:'fs',position:'center'},picture:'Hero holds still.'}));
+    const win={FORMAT:'shorts-9x16',STRUCTURE:{scenes:[{no:1,locationId:m.id}]},SCENES:[{id:shotId,scene:1,
+      shot:{size:'fs',angle:'eye',render:{mode:'generated_video'}},visual:{character:['hero'],camera:{movement:'static'},guideFrames:guides}}]};
+    L.saveBoard(board,win);
+    const bind=camera=>manageLocation({action:'bind',board,shotId,manifest,stateId:'day',cameraId:'wide',
+      blocking:{actors:[{id:'hero',height:1.7,color:'#112233',start:{position:[0,0,0],rotationZDeg:0}}]},
+      staging:{camera,cue:'Turn.',landing:'Hold.',actors:[],props:[]}});
+    const animate={action:'animatic',board,seconds:.25,clips:'none',skipHtml:true};
+    const reject=async()=>{
+      const before=fs.readFileSync(board);
+      const result=await ROUTES.location_manage(animate);
+      assert.equal(result.isError,true);
+      assert.deepEqual(fs.readFileSync(board),before);
+      assert.ok(!fs.readdirSync(dir).some(f=>f.startsWith('animatic-')));
+      assert.deepEqual(fs.readdirSync(path.join(dir,'locations')),[]);
+      return result.content[0].text;
+    };
+    const original=[{at:0,position:[0,-2,.86],target:[.55,0,.86],lensMm:30}];
+    await bind(original);
+    const error=await reject();
+    for(const part of [shotId,'[crop]','[position]','guide frame 1 ','guide frame 6 ','guide=2','suggestedCamera='])
+      assert.ok(error.includes(part),error);
+    assert.equal(await reject(),error);
+    const keys=JSON.parse(error.split('suggestedCamera=')[1]);
+    assert.deepEqual(keys[0].position,original[0].position);
+    assert.notDeepEqual(keys[0].target,original[0].target);
+    const conflict=readScenes(board);
+    conflict.SCENES[0].visual.guideFrames[1].framing.size='ecu';
+    L.saveBoard(board,conflict);
+    const incompatible=await reject();
+    assert.match(incompatible,/scale_conflict/);
+    assert.doesNotMatch(incompatible,/suggestedCamera=|suggestedLensMm/);
+    conflict.SCENES[0].visual.guideFrames[1].framing.size='fs';
+    conflict.SCENES[0].visual.guideFrames[0].visibleSubjects.push('hidden');
+    L.saveBoard(board,conflict);
+    const blocked=await reject();
+    assert.match(blocked,/hidden is not visible.*panel/);
+    assert.doesNotMatch(blocked,/suggestedCamera=|suggestedLensMm/);
+    L.saveBoard(board,win);
+    await bind(keys);
+    const result=await manageLocation(animate);
+    assert.equal(result.shots[0].contact.portraitFit.scale,1);
+    assert.equal(result.shots[0].contact.portraitFit.frames,6);
+    assert.ok(fs.existsSync(result.sheets[0].path));
+  });
 
 test('a micro move is staged from its opening: a dolly by its scale, eased at both ends, with the measurements the review shows',()=>fixture(f=>{
   const shot=f.win.SCENES[0], micro={pictureBeat:'door',technique:'camera.dolly-in',cue:'The door opens.',target:'the door',amplitude:'micro',scale:1.08};
