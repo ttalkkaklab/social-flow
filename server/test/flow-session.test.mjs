@@ -16,6 +16,7 @@ import {pcmToWav} from '../dist/media-utils.js';
 import {setupProject} from './workflow-fixture.mjs';
 import {planImage} from '../dist/image-routing.js';
 import {flowSession} from '../dist/flow-session.js';
+import {manageVideoPreview,skipVideoPreview} from '../dist/video-preview.js';
 import {drive as liveDriver} from '../../skills/generate-cut-videos/references/flow-live.mjs';
 import {cameraReviewPacket,recordSceneCameraReview} from '../dist/scene-camera-review.js';
 import {routingHash} from '../dist/routing-files.js';
@@ -71,6 +72,7 @@ async function fixture(t,scoped=false) {
   };
   const write=()=>{writeOnly();try{review('ready');}catch{}};
   write();
+  skipVideoPreview({episode,request:'Fixture: skip pre-video preview'});
   const resultId=randomUUID(),binding={project:randomUUID(),name:'Private QA',account:hex};
   const calls=[],images=new Map();
   const options={submitted:{state:'processing'},match:true,broken:false};
@@ -1954,5 +1956,50 @@ test('confirmed commerce parity gates new Flow sync, draft and generate without 
   assert.deepEqual(passedDiff.blockers,[]);
   const afterDraft=await call('draft',{...settings,spaceId,requestId:'flow-after',rights:true,manifest:passedDiff.manifest});
   const sent=await call('generate',{spaceId,requestId:'flow-after',planId:afterDraft.planId,confirmCharge:true,confirmDirect:true,maxCredits:12,maxTotalCredits:24});
+  assert.equal(sent.phase,'processing');
+});
+
+test('flow_session generate, batch (strict & continueIndependent), and preflight enforce pre-video shot-image preview HITL',async t=>{
+  const {episode,call}=await fixture(t);
+  const gateFile=join(episode,'.work/video-routing/preview-gate.json');
+  fs.rmSync(gateFile,{force:true});
+  const settings={...scope};
+  const pre=await call('preflight',{checks:[settings]});
+  assert.equal(pre.checks[0].preVideoPreview.status,'decision_required');
+  assert.equal(pre.checks[0].preVideoPreview.readyForVideo,false);
+
+  const diff=await call('diff',settings);
+  assert.deepEqual(diff.blockers,[]);
+  await call('sync',{spaceId,...settings,rights:true,manifest:diff.manifest,images:diff.items.map(i=>i.sha256)});
+  const draft=await call('draft',{...settings,spaceId,requestId:'flow-preview-gate',rights:true,manifest:diff.manifest});
+
+  // 1. Undecided preview gate blocks strict generate and batch, and isolates blocked entries in continueIndependent batch
+  await assert.rejects(
+    call('generate',{spaceId,requestId:'flow-preview-gate',planId:draft.planId,confirmCharge:true,confirmDirect:true,maxCredits:12,maxTotalCredits:24}),
+    /video_preview_decision_required/,
+  );
+  await assert.rejects(
+    call('batch',{spaceId,rights:true,confirmDirect:true,confirmCharge:true,maxTotalCredits:24,
+      entries:[{...settings,requestId:'flow-preview-batch',manifest:diff.manifest,maxCredits:12}]}),
+    /video_preview_decision_required/,
+  );
+  const independentBlocked=await call('batch',{spaceId,rights:true,confirmDirect:true,confirmCharge:true,maxTotalCredits:24,continueIndependent:true,
+    entries:[{...settings,requestId:'flow-preview-batch',manifest:diff.manifest,maxCredits:12}]});
+  assert.equal(independentBlocked.failed[0].reason,'video_preview_decision_required');
+
+  // 2. Rendered temporary preview blocks generate until user approves
+  const stub=async({destPath,width,height})=>{fs.mkdirSync(join(episode,'.work/shot-preview'),{recursive:true});fs.writeFileSync(destPath,'preview');return {width,height:height+200,language:'en',lines:0,untranslated:[],tight:[]};};
+  const rendered=await manageVideoPreview({episode,action:'render'},{renderSubtitled:stub});
+  await assert.rejects(
+    call('generate',{spaceId,requestId:'flow-preview-gate',planId:draft.planId,confirmCharge:true,confirmDirect:true,maxCredits:12,maxTotalCredits:24}),
+    /video_preview_approval_required/,
+  );
+
+  // 3. Approving the temporary preview unblocks generate and preflight reports approved
+  await manageVideoPreview({episode,action:'approve',reviewId:rendered.reviewId,previewSha256:rendered.preview.sha256,request:'Preview approved, generate video'});
+  const preAfter=await call('preflight',{checks:[settings]});
+  assert.equal(preAfter.checks[0].preVideoPreview.status,'approved');
+  assert.equal(preAfter.checks[0].preVideoPreview.readyForVideo,true);
+  const sent=await call('generate',{spaceId,requestId:'flow-preview-gate',planId:draft.planId,confirmCharge:true,confirmDirect:true,maxCredits:12,maxTotalCredits:24});
   assert.equal(sent.phase,'processing');
 });

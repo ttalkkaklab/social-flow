@@ -12,6 +12,7 @@ import { check as isHeld, lock } from 'proper-lockfile';
 import { z } from 'zod';
 import { createRequire } from 'node:module';
 import { previousAttempts } from './video-routing.js';
+import { previewReadinessSummary, requirePreVideoPreviewDecision } from './video-preview.js';
 import { requireCycleHandoff, selectedFlowDurations } from './production-workflow.js';
 import { actingRequired } from './video-prompt.js';
 import { prepareFlow, sizeFlowFixture } from './flow-prepare.js';
@@ -1507,6 +1508,20 @@ async function runBatch(input, drive, root, file) {
             }
             check(!blockers.length && plan.prompt.trim(), 'batch_manifest');
             check(entry.mode === 'frames' || entry.compositionGuide, 'batch_consent');
+            if (!recover) {
+                try {
+                    requirePreVideoPreviewDecision(episode, plan.shotIds, plan.sceneNo);
+                }
+                catch (error) {
+                    if (!input.continueIndependent)
+                        throw error;
+                    const code = error instanceof Error ? error.message.split(':')[0] : 'video_preview_decision_required';
+                    failed.set(entry.requestId, code);
+                    if (prior?.phase === 'draft')
+                        parked.add(prior.source.spaceId);
+                    return once(entry, plan.shotIds, plan.sceneNo, plan.part);
+                }
+            }
             once(entry, plan.shotIds, plan.sceneNo, plan.part);
             if (input.continueIndependent && !recover && snapshot?.overlaps(plan)) {
                 failed.set(entry.requestId, 'flow_pending_request');
@@ -1608,8 +1623,9 @@ async function runBatch(input, drive, root, file) {
                         }
                     }
                     catch (error) {
-                        if (input.continueIndependent && error instanceof Error && ['flow_attempt_limit', 'flow_approval_expired'].includes(error.message)) {
-                            failed.set(entry.requestId, error.message);
+                        const previewErr = error instanceof Error && /^video_preview_(?:decision_required|approval_required|rendering|failed):/.test(error.message);
+                        if (input.continueIndependent && error instanceof Error && (['flow_attempt_limit', 'flow_approval_expired'].includes(error.message) || previewErr)) {
+                            failed.set(entry.requestId, previewErr ? error.message.split(':')[0] : error.message);
                             parked.add(space);
                         }
                         else {
@@ -1693,7 +1709,8 @@ function preflight(input, files) {
                 for (const id of plan.shotIds)
                     requests.set(id, plan.settings.seconds);
             const { evidenceGuard, boardSha256, blockers: details, manifest, shotIds, ...review } = plan;
-            return { ...scope, shotIds, manifest, model: plan.settings.model, blockers: [...blockers].map(issue),
+            const preVideoPreview = previewReadinessSummary(files.base, shotIds, plan.sceneNo);
+            return { ...scope, shotIds, manifest, model: plan.settings.model, blockers: [...blockers].map(issue), preVideoPreview,
                 ...(entry.mode === 'ingredients' && { requiresCompositionGuide: true }),
                 ...(input.includeReview && { review }) };
         }
@@ -1984,6 +2001,7 @@ export async function flowSession(raw, drive = runEgo) {
             check(job.source.spaceId === input.spaceId, 'original_space_required');
             check(job.phase === 'draft' && job.planId === input.planId && !occupied && !overlaps(plan), 'already_dispatched');
             verifyPlan(plan, job.source);
+            requirePreVideoPreviewDecision(episode, plan.shotIds, plan.sceneNo);
             check(!job.resultKey || job.resultKey === resultKey(plan), 'manifest_changed');
             check(Date.now() < job.proof.expiresAt, 'approval_expired');
             check(job.proof.credits <= input.maxCredits, 'budget_exceeded');
@@ -1992,6 +2010,7 @@ export async function flowSession(raw, drive = runEgo) {
                 const claim = claims(now, episode, input.spaceId), jobs = claim.jobs, job = now.jobs[input.requestId];
                 bound(now);
                 check(job.phase === 'draft' && job.planId === input.planId && !claim.occupied && !claim.overlaps(plan), 'already_dispatched');
+                requirePreVideoPreviewDecision(episode, plan.shotIds, plan.sceneNo);
                 // A zero-only approval cannot add to earlier paid channel commitments.
                 // Keep the channel cap for every request that permits a positive quote.
                 const freeOnly = plan.settings.model === FLOW_VEO_LITE_LP_MODEL && job.proof.credits === 0 &&

@@ -25,7 +25,7 @@ function readBundle(dir) {
 }
 
 /** When each line of a shot is heard, in seconds from the shot's opening. Estimates, scaled to fit the shot. */
-function lineTimes(shot, length, language) {
+function lineTimes(shot, length, language, timelineFps) {
   const lines = (shot.narration || []).filter(line => line?.tts?.trim());
   if (!lines.length) return { rows: [], tight: false };
   const spoken = line => Math.max(line.spokenSeconds || 0,
@@ -34,7 +34,8 @@ function lineTimes(shot, length, language) {
   try {
     // An action without a stated length leaves every later cue unknown, so only timed and overlapping actions count.
     const performance = (shot.performance || []).filter(e => e.kind !== 'action' || e.withGroup != null || e.durationSeconds != null);
-    rows = acting.planScenePerformance({ ...shot, narration: lines, performance }, spoken).performance
+    const sceneClock = Number.isFinite(timelineFps) && timelineFps > 0 ? { timelineFps } : {};
+    rows = acting.planScenePerformance({ ...shot, ...sceneClock, narration: lines, performance }, spoken).performance
       .filter(beat => beat.kind !== 'action')
       .map(beat => ({ line: lines[beat.group - 1], start: beat.speechStartSeconds, end: beat.speechEndSeconds }));
   } catch { rows = undefined; }
@@ -47,13 +48,14 @@ function lineTimes(shot, length, language) {
 }
 
 /** One row per stretch of the reel. Silent shots keep their number so an edit note can name them. */
-function captionPlan(win, dir, reel, language) {
-  const bundle = readBundle(dir), story = win.STORY?.language, source = bundle?.sourceLanguage || story;
+function captionPlan(win, dir, reel, language, bundleOverride) {
+  const bundle = bundleOverride !== undefined ? bundleOverride : readBundle(dir), story = win.STORY?.language, source = bundle?.sourceLanguage || story;
   const target = language || source;
   const translate = value => bundle?.entries.find(entry => entry.source === value)?.translations[target];
   const native = !target || !source || sameLanguage(target, source);
   const sheets = win.SB_DOC?.characters || {};
   const names = new Map((Array.isArray(sheets) ? sheets : Object.entries(sheets).map(([id, c]) => ({ id, ...c }))).map(c => [c.id, c.name || c.id]));
+  const scenes = new Map((win.STRUCTURE?.scenes || []).map(sc => [sc.no, sc]));
   const cues = [], spoken = [], untranslated = [], tight = [];
   // The source text stands in for a missing translation, and each one is listed once.
   const read = (shotId, text, ...sources) => {
@@ -64,7 +66,8 @@ function captionPlan(win, dir, reel, language) {
   let base = 0, lines = 0;
   for (const { shotId, frames } of reel.shots) {
     const shot = win.SCENES.find(s => s.id === shotId);
-    const timed = lineTimes(shot, frames / reel.fps, story);
+    const sceneFps = scenes.get(shot.scene)?.videoDirection?.fps;
+    const timed = lineTimes(shot, frames / reel.fps, story, sceneFps);
     if (timed.tight) tight.push(shotId);
     const head = { shotId, scene: shot.scene ?? null };
     const rows = timed.rows.map(row => {
@@ -114,11 +117,11 @@ function page(cues, width) {
 }
 
 const ffmpeg = args => new Promise((resolve, reject) => execFile('ffmpeg', ['-nostdin', '-v', 'error', '-y', ...args],
-  error => error ? reject(error) : resolve()));
+  { timeout: 120_000 }, error => error ? reject(error) : resolve()));
 
 /** Write animatic.<language>.mp4 beside the reel. A dialogue or translation change needs this step alone. */
-async function write(win, dir, reel, language) {
-  const plan = captionPlan(win, dir, reel, language), key = captionKey(reel.sha256, plan);
+async function write(win, dir, reel, language, planOverride) {
+  const plan = planOverride || captionPlan(win, dir, reel, language), key = captionKey(reel.sha256, plan);
   // The language names the file, and it can come from a board on disk.
   if (plan.language && !/^[a-z]{2,3}(-[a-z0-9]{2,8})*$/i.test(plan.language)) throw new Error('subtitle language must be a tag such as ko or zh-Hans');
   const summary = { language: plan.language, lines: plan.lines, untranslated: plan.untranslated, tight: plan.tight };
@@ -160,4 +163,4 @@ async function write(win, dir, reel, language) {
   return { record: { clip: path.relative(dir, dest), sha256: sha(dest), language: plan.language, key }, report: { path: dest, ...summary } };
 }
 
-module.exports = { sameLanguage, lineTimes, captionPlan, captionKey, current, write };
+module.exports = { sameLanguage, readBundle, lineTimes, captionPlan, captionKey, current, write };

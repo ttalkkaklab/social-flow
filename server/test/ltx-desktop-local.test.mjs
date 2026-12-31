@@ -212,6 +212,7 @@ test('managed recovery completes the original Desktop request after interrupted 
     /unavailable/
   );
   await ROUTES.video_approve({ episode, planIds: [plan.id], request: 'Approve local test' });
+  await ROUTES.video_preview({ episode, action: 'skip', request: 'Fixture: skip pre-video preview' });
   const execute = () => ROUTES.video_execute({ episode, planId: plan.id });
   assert.equal((await execute()).isError, true);
   await assert.rejects(execute(), /pending/);
