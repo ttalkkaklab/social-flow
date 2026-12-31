@@ -116600,13 +116600,20 @@ function loadBoard(episode) {
 }
 function loadLocalizationSnapshot(episode, storyboardDir) {
   const file3 = path35.join(storyboardDir, "review-localization.json");
-  if (!fs21.existsSync(file3)) return void 0;
+  assertContainedPath(episode, file3, "review-localization.json");
+  if (!fs21.existsSync(file3)) return { kind: "absent", file: file3 };
   const canon = assertContainedRegularFile(episode, file3, "review-localization.json");
   try {
-    const localization = load17("../../skills/storyboard/references/review-localization.js");
-    return localization.validate(JSON.parse(fs21.readFileSync(canon, "utf8")));
+    const raw = fs21.readFileSync(canon, "utf8");
+    const bundle = localizationModule().validate(JSON.parse(raw));
+    const sha2564 = createHash38("sha256").update(raw, "utf8").digest("hex");
+    return { kind: "valid", file: canon, bundle, sha256: sha2564 };
   } catch (error2) {
-    throw new Error("review_localization_invalid: " + (error2 instanceof Error ? error2.message : String(error2)));
+    return {
+      kind: "invalid",
+      file: canon,
+      message: error2 instanceof Error ? error2.message : String(error2)
+    };
   }
 }
 function safeBoardImageFile(episode, storyboardDir, relativePath) {
@@ -116860,11 +116867,28 @@ function savedReviewLanguages(storyboardDir) {
     return [];
   }
 }
-function resolveSubtitleLanguage(win, storyboardDir, requested) {
-  if (requested) return requested;
-  const captions = load17("../../skills/storyboard/references/previz-captions.js");
-  const saved = savedReviewLanguages(storyboardDir);
-  return saved.find((lang) => !captions.sameLanguage(lang, win.STORY?.language)) ?? saved[0] ?? win.STORY?.language;
+function hasCaptionBlockers(plan) {
+  return (plan.untranslated?.length ?? 0) > 0 || (plan.unresolved?.length ?? 0) > 0 || (plan.dropped?.length ?? 0) > 0;
+}
+function formatTranslationError(params) {
+  const { reviewId, targetLanguage, storyLanguage, localizationFile, plan } = params;
+  const payload = {
+    ...reviewId ? { reviewId } : {},
+    targetLanguage,
+    storyLanguage,
+    localizationFile,
+    untranslated: plan.untranslated,
+    ...plan.unresolved?.length ? { unresolved: plan.unresolved } : {},
+    ...plan.dropped?.length ? { dropped: plan.dropped } : {}
+  };
+  return `video_preview_translations_required: complete ${targetLanguage} subtitle translations in ${localizationFile} before rendering (write via revise-story-documents.js without changing scenes.js dialogue or timing, then retry video_preview action:"render"). ` + JSON.stringify(payload);
+}
+function compactTranslationFailure(targetLanguage, plan) {
+  const parts = [];
+  if (plan.untranslated.length) parts.push(`${plan.untranslated.length} untranslated`);
+  if (plan.unresolved?.length) parts.push(`${plan.unresolved.length} unresolved`);
+  if (plan.dropped?.length) parts.push(`${plan.dropped.length} dropped-cue shot(s)`);
+  return `video_preview_translations_required: ${targetLanguage} (${parts.join(", ")})`;
 }
 function resolveCanvasSize(win, firstImagePath) {
   if (win.FORMAT === "youtube-long-16x9") return { width: 1280, height: 720 };
@@ -116880,14 +116904,15 @@ function resolveCanvasSize(win, firstImagePath) {
   }
   return { width: 720, height: 1280 };
 }
-function buildCaptionPlan(win, storyboardDir, shots, fps2, language2, bundleSnapshot) {
+function buildCaptionPlan(win, storyboardDir, shots, fps2, language2, snapshot2) {
   const captions = load17("../../skills/storyboard/references/previz-captions.js");
+  const bundleOverride = snapshot2.kind === "valid" ? snapshot2.bundle : null;
   return captions.captionPlan(
     win,
     storyboardDir,
     { fps: fps2, shots: shots.map((s2) => ({ shotId: s2.shotId, frames: s2.frames })) },
     language2,
-    bundleSnapshot
+    bundleOverride
   );
 }
 function computeShotDigests(win, shots, plan, opts) {
@@ -116906,6 +116931,12 @@ function computeShotDigests(win, shots, plan, opts) {
     }));
     const boardShot = (win.SCENES ?? []).find((s2) => s2.id === shot2.shotId);
     const spoken = (boardShot?.narration ?? []).filter((l) => l?.tts?.trim()).map((l) => l.tts);
+    const written = (boardShot?.narration ?? []).map((l) => ({
+      id: l?.id ?? null,
+      speaker: l?.speaker ?? null,
+      tts: l?.tts ?? null,
+      sub: l?.sub ?? null
+    }));
     const momentTiming = (boardShot?.moments ?? []).map((m2) => ({
       id: m2?.id ?? null,
       atFrame: m2?.atFrame ?? null,
@@ -116914,7 +116945,8 @@ function computeShotDigests(win, shots, plan, opts) {
       pictureNeed: m2?.pictureNeed ?? null
     }));
     shotDigests[shot2.shotId] = shaJson({
-      version: 4,
+      version: 5,
+      captionVersion: plan.version ?? null,
       shotId: shot2.shotId,
       sceneNo: shot2.sceneNo,
       fps: opts.fps,
@@ -116923,23 +116955,28 @@ function computeShotDigests(win, shots, plan, opts) {
       format: win.FORMAT ?? null,
       includeGuideFrames: opts.includeGuideFrames,
       language: plan.language ?? null,
+      bundleLanguage: plan.bundleLanguage ?? null,
       frames: shot2.frames,
       images: shot2.images.map((i2) => ({ sha256: i2.sha256, at: i2.at ?? null })),
       requiredGuides: opts.requiredGuideDigests?.get(shot2.shotId) ?? [],
       endFrameSha256: opts.endFrameDigests?.get(shot2.shotId) ?? null,
       momentTiming,
       cues: localCues,
-      spoken
+      spoken,
+      written,
+      evidence: plan.evidenceByShot?.[shot2.shotId] ?? []
     });
   }
   const inputDigest = shaJson({
-    version: 4,
+    version: 5,
+    captionVersion: plan.version ?? null,
     fps: opts.fps,
     width: opts.width,
     height: opts.height,
     format: win.FORMAT ?? null,
     includeGuideFrames: opts.includeGuideFrames,
     language: plan.language ?? null,
+    bundleLanguage: plan.bundleLanguage ?? null,
     orderedShots: shots.map((s2) => ({ shotId: s2.shotId, digest: shotDigests[s2.shotId] }))
   });
   return { shotDigests, inputDigest };
@@ -117027,7 +117064,8 @@ async function defaultRenderSubtitled(params) {
         shots: shots.map((s2) => ({ shotId: s2.shotId, frames: s2.frames }))
       },
       language2,
-      captionPlan
+      captionPlan,
+      { strict: true }
     );
     fs21.mkdirSync(path35.dirname(destPath), { recursive: true });
     stagedPath = path35.join(path35.dirname(destPath), `.stage-${randomUUID16()}.mp4`);
@@ -117049,9 +117087,12 @@ async function defaultRenderSubtitled(params) {
       width: stream.width,
       height: stream.height,
       language: report2.language ?? null,
+      bundleLanguage: report2.bundleLanguage ?? null,
       lines: report2.lines,
       untranslated: report2.untranslated,
-      tight: report2.tight
+      unresolved: report2.unresolved ?? [],
+      tight: report2.tight,
+      dropped: report2.dropped ?? []
     };
   } finally {
     if (stagedPath && fs21.existsSync(stagedPath)) fs21.rmSync(stagedPath, { force: true });
@@ -117061,8 +117102,9 @@ async function defaultRenderSubtitled(params) {
 function scopeLabel(scope3) {
   if (scope3.sceneNo !== void 0) return `scene-${scope3.sceneNo}`;
   if (scope3.shotIds?.length) {
-    const safe = scope3.shotIds.slice(0, 3).join("-").replace(/[^a-zA-Z0-9_-]/g, "");
-    return scope3.shotIds.length > 3 ? `shots-${safe}-plus${scope3.shotIds.length - 3}` : `shots-${safe}`;
+    const safe = scope3.shotIds.slice(0, 3).join("-").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 36);
+    const base5 = safe || "custom";
+    return scope3.shotIds.length > 3 ? `shots-${base5}-plus${scope3.shotIds.length - 3}` : `shots-${base5}`;
   }
   return "episode";
 }
@@ -117078,11 +117120,12 @@ function activeParentHold(episode, shotIds) {
     if (!parentState) continue;
     try {
       const { storyboardDir, win } = loadBoard(parent);
-      const bundleSnapshot = loadLocalizationSnapshot(parent, storyboardDir);
       const parentShotIds = new Set((win.SCENES ?? []).map((s2) => s2.id));
       const relevant = shotIds.filter((id8) => parentShotIds.has(id8));
       if (!relevant.length) continue;
-      const parentEval = evaluateScopeUnlocked(parent, storyboardDir, win, parentState, relevant, bundleSnapshot, false);
+      let cachedLoc;
+      const getLoc = () => cachedLoc ??= loadLocalizationSnapshot(parent, storyboardDir);
+      const parentEval = evaluateScopeUnlocked(parent, storyboardDir, win, parentState, relevant, getLoc, false);
       if (["rendering", "awaiting_approval", "failed"].includes(parentEval.status)) {
         return { parent, status: parentEval.status, review: parentEval.blockingReview };
       }
@@ -117093,9 +117136,16 @@ function activeParentHold(episode, shotIds) {
   }
   return void 0;
 }
-function liveShotDigestForReview(episode, storyboardDir, win, bundleSnapshot, review2, shotId) {
+function liveShotDigestForReview(episode, storyboardDir, win, snapshot2, review2, shotId) {
+  if (snapshot2.kind === "invalid") return { digest: null, reason: "review_localization_invalid" };
+  if (!review2.language || !canonicalSubtitleLanguage(review2.language)) {
+    return { digest: null, reason: "subtitle_language_missing" };
+  }
+  if ((review2.preview?.subtitles?.untranslated?.length ?? 0) > 0 || (review2.preview?.subtitles?.unresolved?.length ?? 0) > 0) {
+    return { digest: null, reason: "translations_incomplete" };
+  }
   const shot2 = (win.SCENES ?? []).find((s2) => s2.id === shotId);
-  if (!shot2) return null;
+  if (!shot2) return { digest: null, reason: "approved_inputs_changed" };
   const seconds2 = estimateShotSeconds(win, shot2);
   const frames2 = Math.max(2, Math.round(seconds2 * review2.fps));
   const { resolved, requiredGuideDigests, endFrameDigests, missingOpening, missingGuides } = resolveShotImages(
@@ -117105,13 +117155,22 @@ function liveShotDigestForReview(episode, storyboardDir, win, bundleSnapshot, re
     [shot2],
     review2.includeGuideFrames
   );
-  if (missingOpening.length || missingGuides.length) return null;
+  if (missingOpening.length || missingGuides.length) return { digest: null, reason: "approved_inputs_changed" };
   const images = resolved.get(shotId);
-  if (!images?.length) return null;
+  if (!images?.length) return { digest: null, reason: "approved_inputs_changed" };
   const entry3 = { shotId, sceneNo: shot2.scene ?? null, frames: frames2, seconds: Number((frames2 / review2.fps).toFixed(3)), images };
-  const canvas = resolveCanvasSize(win, images[0].path);
-  const plan = buildCaptionPlan(win, storyboardDir, [entry3], review2.fps, review2.language ?? void 0, bundleSnapshot);
-  return computeShotDigests(win, [entry3], plan, {
+  let canvasFirstImage = images[0].path;
+  if (!win.FORMAT && review2.shotIds.length && review2.shotIds[0] !== shotId) {
+    const firstShot = (win.SCENES ?? []).find((s2) => s2.id === review2.shotIds[0]);
+    if (firstShot) {
+      const firstResolved = resolveShotImages(episode, storyboardDir, win, [firstShot], false).resolved.get(firstShot.id);
+      if (firstResolved?.[0]?.path) canvasFirstImage = firstResolved[0].path;
+    }
+  }
+  const canvas = resolveCanvasSize(win, canvasFirstImage);
+  const plan = buildCaptionPlan(win, storyboardDir, [entry3], review2.fps, review2.language, snapshot2);
+  if (hasCaptionBlockers(plan)) return { digest: null, reason: "translations_incomplete" };
+  const digest12 = computeShotDigests(win, [entry3], plan, {
     fps: review2.fps,
     width: canvas.width,
     height: canvas.height,
@@ -117119,8 +117178,19 @@ function liveShotDigestForReview(episode, storyboardDir, win, bundleSnapshot, re
     requiredGuideDigests,
     endFrameDigests
   }).shotDigests[shotId] ?? null;
+  return { digest: digest12, ...digest12 ? {} : { reason: "approved_inputs_changed" } };
 }
-function evaluateScopeUnlocked(episode, storyboardDir, win, state3, targetShotIds, bundleSnapshot, checkParents = true) {
+function evaluateScopeUnlocked(episode, storyboardDir, win, state3, targetShotIds, getLocalization, checkParents = true) {
+  if (!targetShotIds.length) {
+    return {
+      status: "not_applicable",
+      readyForVideo: true,
+      promptHitl: false,
+      shots: [],
+      effectiveBlockingReviews: [],
+      effectiveApprovedReviews: []
+    };
+  }
   const parentHold = checkParents ? activeParentHold(episode, targetShotIds) : void 0;
   if (parentHold) {
     return {
@@ -117136,13 +117206,21 @@ function evaluateScopeUnlocked(episode, storyboardDir, win, state3, targetShotId
         previewPath: parentHold.review?.preview?.path
       })),
       blockingReview: parentHold.review,
+      effectiveBlockingReviews: parentHold.review ? [parentHold.review] : [],
+      effectiveApprovedReviews: [],
       parentHold
     };
   }
   const reviews = state3 ? Object.values(state3.reviews).filter((r5) => r5.status !== "superseded") : [];
   const skips = state3 ? [...state3.skips].sort((a, b) => b.seq - a.seq) : [];
   const shotResults = [];
-  let blockingReview;
+  const blockingByStatus = {
+    rendering: void 0,
+    awaiting_approval: void 0,
+    failed: void 0
+  };
+  const effectiveBlockingMap = /* @__PURE__ */ new Map();
+  const effectiveApprovedMap = /* @__PURE__ */ new Map();
   for (const shotId of targetShotIds) {
     const shotReviews = reviews.filter((r5) => reviewAppliesToShot(r5, shotId)).sort((a, b) => b.seq - a.seq);
     const latestReview = shotReviews[0];
@@ -117157,7 +117235,9 @@ function evaluateScopeUnlocked(episode, storyboardDir, win, state3, targetShotId
     }
     const effectiveReviewStatus = isRenderingAbandoned(latestReview) ? "failed" : latestReview.status;
     if (effectiveReviewStatus === "rendering" || effectiveReviewStatus === "awaiting_approval" || effectiveReviewStatus === "failed") {
-      if (!blockingReview || latestReview.seq > blockingReview.seq) blockingReview = latestReview;
+      const prior = blockingByStatus[effectiveReviewStatus];
+      if (!prior || latestReview.seq > prior.seq) blockingByStatus[effectiveReviewStatus] = latestReview;
+      effectiveBlockingMap.set(latestReview.id, latestReview);
       shotResults.push({
         shotId,
         status: effectiveReviewStatus,
@@ -117168,8 +117248,9 @@ function evaluateScopeUnlocked(episode, storyboardDir, win, state3, targetShotId
       });
       continue;
     }
-    const liveDigest = liveShotDigestForReview(episode, storyboardDir, win, bundleSnapshot, latestReview, shotId);
-    if (liveDigest && liveDigest === latestReview.shotDigests[shotId]) {
+    const checked = liveShotDigestForReview(episode, storyboardDir, win, getLocalization(), latestReview, shotId);
+    if (checked.digest && checked.digest === latestReview.shotDigests[shotId]) {
+      effectiveApprovedMap.set(latestReview.id, latestReview);
       shotResults.push({
         shotId,
         status: "approved",
@@ -117182,26 +117263,39 @@ function evaluateScopeUnlocked(episode, storyboardDir, win, state3, targetShotId
         shotId,
         status: "decision_required",
         ready: false,
-        reason: "approved_inputs_changed",
+        reason: checked.reason ?? "approved_inputs_changed",
         reviewId: latestReview.id
       });
     }
   }
   const statuses = new Set(shotResults.map((s2) => s2.status));
   let aggregate;
-  if (statuses.has("rendering")) aggregate = "rendering";
-  else if (statuses.has("awaiting_approval")) aggregate = "awaiting_approval";
-  else if (statuses.has("failed")) aggregate = "failed";
-  else if (statuses.has("decision_required") || !shotResults.length) aggregate = "decision_required";
-  else if (statuses.has("approved")) aggregate = "approved";
-  else aggregate = "skipped";
-  const readyForVideo = shotResults.length > 0 && shotResults.every((s2) => s2.ready);
+  let blockingReview;
+  if (statuses.has("rendering")) {
+    aggregate = "rendering";
+    blockingReview = blockingByStatus.rendering;
+  } else if (statuses.has("awaiting_approval")) {
+    aggregate = "awaiting_approval";
+    blockingReview = blockingByStatus.awaiting_approval;
+  } else if (statuses.has("failed")) {
+    aggregate = "failed";
+    blockingReview = blockingByStatus.failed;
+  } else if (statuses.has("decision_required")) {
+    aggregate = "decision_required";
+  } else if (statuses.has("approved")) {
+    aggregate = "approved";
+  } else {
+    aggregate = "skipped";
+  }
+  const readyForVideo = shotResults.every((s2) => s2.ready);
   return {
     status: aggregate,
     readyForVideo,
     promptHitl: !readyForVideo,
     shots: shotResults,
-    ...blockingReview ? { blockingReview } : {}
+    ...blockingReview ? { blockingReview } : {},
+    effectiveBlockingReviews: [...effectiveBlockingMap.values()].sort((a, b) => b.seq - a.seq),
+    effectiveApprovedReviews: [...effectiveApprovedMap.values()].sort((a, b) => b.seq - a.seq)
   };
 }
 function stripYamlComment(line2) {
@@ -117265,11 +117359,12 @@ function previewReadinessSummary(episode, shotIds, sceneNo) {
   const realEpisode = resolveEpisodeDir(episode);
   return withPreviewLock(realEpisode, () => {
     const { storyboardDir, win } = loadBoard(realEpisode);
-    const bundleSnapshot = loadLocalizationSnapshot(realEpisode, storyboardDir);
+    let cachedLoc;
+    const getLoc = () => cachedLoc ??= loadLocalizationSnapshot(realEpisode, storyboardDir);
     const state3 = readGateRaw(realEpisode);
     const scope3 = shotIds?.length ? { shotIds } : sceneNo !== void 0 ? { sceneNo } : {};
     const { eligible } = classifyScopeShots(win, scope3);
-    const evaluated = evaluateScopeUnlocked(realEpisode, storyboardDir, win, state3, eligible.map((s2) => s2.id), bundleSnapshot);
+    const evaluated = evaluateScopeUnlocked(realEpisode, storyboardDir, win, state3, eligible.map((s2) => s2.id), getLoc);
     return {
       status: evaluated.status,
       readyForVideo: evaluated.readyForVideo,
@@ -117281,12 +117376,13 @@ function requirePreVideoPreviewDecision(episode, shotIds, sceneNo) {
   const realEpisode = resolveEpisodeDir(episode);
   withPreviewLock(realEpisode, () => {
     const { storyboardDir, win } = loadBoard(realEpisode);
-    const bundleSnapshot = loadLocalizationSnapshot(realEpisode, storyboardDir);
+    let cachedLoc;
+    const getLoc = () => cachedLoc ??= loadLocalizationSnapshot(realEpisode, storyboardDir);
     const state3 = readGateRaw(realEpisode);
     const scope3 = shotIds?.length ? { shotIds } : sceneNo !== void 0 ? { sceneNo } : {};
     const { eligible } = classifyScopeShots(win, scope3);
     if (!eligible.length) return;
-    const evaluated = evaluateScopeUnlocked(realEpisode, storyboardDir, win, state3, eligible.map((s2) => s2.id), bundleSnapshot);
+    const evaluated = evaluateScopeUnlocked(realEpisode, storyboardDir, win, state3, eligible.map((s2) => s2.id), getLoc);
     if (evaluated.readyForVideo) return;
     const parentNote = evaluated.parentHold ? ` (held by parent episode ${evaluated.parentHold.parent})` : "";
     if (evaluated.status === "rendering") {
@@ -117304,14 +117400,14 @@ function requirePreVideoPreviewDecision(episode, shotIds, sceneNo) {
         `video_preview_failed: the latest shot-image + subtitle preview render failed (${evaluated.blockingReview?.error ?? "render error"})${parentNote}. Re-render with video_preview action:"render" and obtain approval, or ask the user to explicitly skip with video_preview action:"skip".`
       );
     }
-    const changed = evaluated.shots.filter((s2) => s2.reason === "approved_inputs_changed").map((s2) => s2.shotId);
+    const changed = evaluated.shots.filter((s2) => ["approved_inputs_changed", "translations_incomplete", "review_localization_invalid", "subtitle_language_missing"].includes(s2.reason ?? "")).map((s2) => s2.shotId);
     if (changed.length) {
       throw new Error(
-        `video_preview_decision_required: shot images or subtitles changed after preview approval for [${changed.join(", ")}]. Ask the user via HITL whether to render an updated shot-image + subtitle preview (video_preview action:"render") or skip (video_preview action:"skip").`
+        `video_preview_decision_required: shot images or subtitles changed after preview approval for [${changed.join(", ")}]. Ask the user via HITL whether to render an updated shot-image + subtitle preview (video_preview action:"render", subtitleLanguage:"<user-language>") or skip (video_preview action:"skip").`
       );
     }
     throw new Error(
-      'video_preview_decision_required: before generating video, ask the user via HITL whether to generate a temporary shot-image + subtitle preview first (video_preview action:"render") or proceed directly to video generation (video_preview action:"skip").'
+      'video_preview_decision_required: before generating video, ask the user via HITL whether to generate a temporary shot-image + subtitle preview first (video_preview action:"render", subtitleLanguage:"<user-language>") or proceed directly to video generation (video_preview action:"skip").'
     );
   });
 }
@@ -117323,7 +117419,9 @@ function skipVideoPreview(raw) {
     ...input2.shotIds?.length ? { shotIds: input2.shotIds } : {}
   };
   return withPreviewLock(episode, () => {
-    const { win } = loadBoard(episode);
+    const { storyboardDir, win } = loadBoard(episode);
+    let cachedLoc;
+    const getLoc = () => cachedLoc ??= loadLocalizationSnapshot(episode, storyboardDir);
     const { eligible } = classifyScopeShots(win, scope3);
     if (scope3.sceneNo !== void 0 || scope3.shotIds?.length) {
       if (!eligible.length) throw new Error("shot_preview_scope_empty: no eligible generated-video shots in the requested scope");
@@ -117335,23 +117433,26 @@ function skipVideoPreview(raw) {
       }
     }
     const state3 = readGateRaw(episode) ?? emptyGateState();
+    const all = scope3.sceneNo === void 0 && !scope3.shotIds?.length;
+    if (input2.unattended) {
+      const preEval = evaluateScopeUnlocked(episode, storyboardDir, win, state3, targetIds, getLoc, false);
+      if (preEval.effectiveBlockingReviews.length) {
+        throw new Error(
+          `video_preview_approval_required: unattended skip cannot override an interactive preview hold (reviewId=${preEval.effectiveBlockingReviews[0].id})`
+        );
+      }
+      const parentHold = activeParentHold(episode, targetIds);
+      if (parentHold) {
+        throw new Error(
+          `video_preview_approval_required: unattended skip cannot override parent episode preview hold (${parentHold.parent})`
+        );
+      }
+    }
     const overlappingBlocking = Object.values(state3.reviews).filter(
-      (r5) => ["rendering", "awaiting_approval", "failed"].includes(r5.status) && (scope3.sceneNo === void 0 && !scope3.shotIds?.length ? true : targetIds.some((id8) => reviewAppliesToShot(r5, id8)))
+      (r5) => ["rendering", "awaiting_approval", "failed"].includes(r5.status) && (all ? true : targetIds.some((id8) => reviewAppliesToShot(r5, id8)))
     );
-    if (input2.unattended && overlappingBlocking.length) {
-      throw new Error(
-        `video_preview_approval_required: unattended skip cannot override an interactive preview hold (reviewId=${overlappingBlocking[0].id})`
-      );
-    }
-    const parentHold = activeParentHold(episode, targetIds);
-    if (input2.unattended && parentHold) {
-      throw new Error(
-        `video_preview_approval_required: unattended skip cannot override parent episode preview hold (${parentHold.parent})`
-      );
-    }
     const now = (/* @__PURE__ */ new Date()).toISOString();
     const seq = state3.nextSeq++;
-    const all = scope3.sceneNo === void 0 && !scope3.shotIds?.length;
     const skipRecord = {
       id: randomUUID16(),
       seq,
@@ -117372,9 +117473,7 @@ function skipVideoPreview(raw) {
     }
     state3.updatedAt = now;
     saveGateState(episode, state3);
-    const { storyboardDir } = loadBoard(episode);
-    const bundleSnapshot = loadLocalizationSnapshot(episode, storyboardDir);
-    const evaluated = evaluateScopeUnlocked(episode, storyboardDir, win, state3, targetIds, bundleSnapshot);
+    const evaluated = evaluateScopeUnlocked(episode, storyboardDir, win, state3, targetIds, getLoc);
     return {
       episode,
       status: evaluated.status,
@@ -117382,6 +117481,95 @@ function skipVideoPreview(raw) {
       skip: skipRecord
     };
   });
+}
+function buildStatusSubtitles(win, storyboardDir, eligible, snapshot2, requestedLanguage, evaluated) {
+  const storyLanguage = localizationModule().canonicalLanguageTag(win.STORY?.language);
+  const availableLanguages = snapshot2.kind === "valid" ? snapshot2.bundle.languages : [];
+  const suggestedLanguages = savedReviewLanguages(storyboardDir);
+  if (!eligible.length) {
+    return {
+      applicable: false,
+      storyLanguage,
+      targetLanguage: requestedLanguage ?? null,
+      bundleLanguage: null,
+      localizationFile: snapshot2.file,
+      localizationExists: snapshot2.kind !== "absent",
+      availableLanguages,
+      ready: false,
+      reason: "empty_scope",
+      untranslated: [],
+      unresolved: []
+    };
+  }
+  let targetLanguage = requestedLanguage ?? null;
+  if (!targetLanguage) {
+    const priorLangs = /* @__PURE__ */ new Set();
+    for (const review2 of [...evaluated.effectiveBlockingReviews, ...evaluated.effectiveApprovedReviews]) {
+      if (review2.language) {
+        const canon = canonicalSubtitleLanguage(review2.language);
+        if (canon) priorLangs.add(canon);
+      }
+    }
+    if (priorLangs.size === 1) targetLanguage = [...priorLangs][0];
+  }
+  const awaitingLang = evaluated.blockingReview?.status === "awaiting_approval" ? evaluated.blockingReview.preview?.subtitles?.language ?? evaluated.blockingReview.language ?? null : null;
+  const languageMismatch = Boolean(
+    requestedLanguage && awaitingLang && !localizationModule().sameLanguage(requestedLanguage, awaitingLang)
+  );
+  if (snapshot2.kind === "invalid") {
+    return {
+      applicable: true,
+      storyLanguage,
+      targetLanguage,
+      bundleLanguage: null,
+      localizationFile: snapshot2.file,
+      localizationExists: true,
+      availableLanguages: [],
+      ready: false,
+      reason: "localization_invalid",
+      error: snapshot2.message,
+      untranslated: [],
+      unresolved: [],
+      ...languageMismatch ? { languageMismatch: true, awaitingPreviewLanguage: awaitingLang } : {}
+    };
+  }
+  if (!targetLanguage) {
+    return {
+      applicable: true,
+      storyLanguage,
+      targetLanguage: null,
+      bundleLanguage: null,
+      localizationFile: snapshot2.file,
+      localizationExists: snapshot2.kind === "valid",
+      availableLanguages,
+      ...suggestedLanguages.length ? { suggestedLanguages } : {},
+      ready: false,
+      reason: "target_required",
+      untranslated: [],
+      unresolved: []
+    };
+  }
+  const statusShots = eligible.map((shot2) => {
+    const lineCount = (shot2.narration ?? []).length;
+    const frames2 = Math.max(24, lineCount + 2, Math.round(estimateShotSeconds(win, shot2) * DEFAULT_FPS));
+    return { shotId: shot2.id, frames: frames2 };
+  });
+  const plan = buildCaptionPlan(win, storyboardDir, statusShots, DEFAULT_FPS, targetLanguage, snapshot2);
+  const ready = !hasCaptionBlockers(plan);
+  return {
+    applicable: true,
+    storyLanguage,
+    targetLanguage: plan.language ?? targetLanguage,
+    bundleLanguage: plan.bundleLanguage ?? null,
+    localizationFile: snapshot2.file,
+    localizationExists: snapshot2.kind === "valid",
+    availableLanguages,
+    ready,
+    reason: ready ? "ready" : "translations_required",
+    untranslated: plan.untranslated,
+    unresolved: plan.unresolved ?? [],
+    ...languageMismatch ? { languageMismatch: true, awaitingPreviewLanguage: awaitingLang } : {}
+  };
 }
 async function manageVideoPreview(raw, deps = {}) {
   const input2 = videoPreviewSchema.parse(raw);
@@ -117394,11 +117582,21 @@ async function manageVideoPreview(raw, deps = {}) {
     return withPreviewLock(episode, () => {
       const state3 = readGateRaw(episode);
       const { storyboardDir, win } = loadBoard(episode);
-      const bundleSnapshot = loadLocalizationSnapshot(episode, storyboardDir);
+      const snapshot2 = loadLocalizationSnapshot(episode, storyboardDir);
+      const getLoc = () => snapshot2;
       const { eligible, excluded } = classifyScopeShots(win, scope3);
       const images = resolveShotImages(episode, storyboardDir, win, eligible, input2.includeGuideFrames !== false);
-      const evaluated = evaluateScopeUnlocked(episode, storyboardDir, win, state3, eligible.map((s2) => s2.id), bundleSnapshot);
-      const pendingReviews = Object.values(state3?.reviews ?? {}).filter((r5) => ["rendering", "awaiting_approval", "failed"].includes(r5.status)).map((r5) => ({ id: r5.id, status: r5.status, scope: r5.scope, shotIds: r5.shotIds, previewPath: r5.preview?.path, previewSha256: r5.preview?.sha256 }));
+      const evaluated = evaluateScopeUnlocked(episode, storyboardDir, win, state3, eligible.map((s2) => s2.id), getLoc);
+      const pendingReviews = evaluated.effectiveBlockingReviews.map((r5) => ({
+        id: r5.id,
+        status: isRenderingAbandoned(r5) ? "failed" : r5.status,
+        scope: r5.scope,
+        shotIds: r5.shotIds,
+        language: r5.language,
+        previewPath: r5.preview?.path,
+        previewSha256: r5.preview?.sha256
+      }));
+      const subtitles = buildStatusSubtitles(win, storyboardDir, eligible, snapshot2, input2.subtitleLanguage, evaluated);
       return {
         episode,
         status: evaluated.status,
@@ -117410,6 +117608,7 @@ async function manageVideoPreview(raw, deps = {}) {
         ...images.missingGuides.length ? { missingGuideFrames: images.missingGuides } : {},
         ...excluded.length ? { excludedShots: excluded } : {},
         shots: evaluated.shots,
+        subtitles,
         ...evaluated.blockingReview?.preview ? { preview: evaluated.blockingReview.preview } : {},
         ...pendingReviews.length ? { pendingReviews } : {}
       };
@@ -117439,8 +117638,12 @@ async function manageVideoPreview(raw, deps = {}) {
           throw new Error(`video_preview_stale: review ${input2.reviewId} is in status "${target.status}", not awaiting_approval`);
         }
       } else if (input2.previewSha256) {
-        target = candidates.find((r5) => r5.preview?.sha256 === input2.previewSha256);
-        if (!target) throw new Error("video_preview_stale: no awaiting_approval preview matches previewSha256");
+        const matched = candidates.filter((r5) => r5.preview?.sha256 === input2.previewSha256);
+        if (!matched.length) throw new Error("video_preview_stale: no awaiting_approval preview matches previewSha256");
+        if (matched.length > 1) {
+          throw new Error("video_preview_ambiguous: multiple awaiting_approval previews share previewSha256; specify reviewId");
+        }
+        target = matched[0];
       } else if (candidates.length === 1) {
         target = candidates[0];
       } else if (candidates.length > 1) {
@@ -117455,6 +117658,15 @@ async function manageVideoPreview(raw, deps = {}) {
         throw new Error("video_preview_stale: previewSha256 does not match review " + target.id);
       }
       const { storyboardDir, win } = loadBoard(episode);
+      const activeReviews = Object.values(state3.reviews).filter((r5) => r5.status !== "superseded");
+      const hasEffectiveShot = target.shotIds.some((shotId) => {
+        const latestRev = activeReviews.filter((r5) => reviewAppliesToShot(r5, shotId)).sort((a, b) => b.seq - a.seq)[0];
+        const latestSkip = [...state3.skips].filter((s2) => skipAppliesToShot(s2, shotId)).sort((a, b) => b.seq - a.seq)[0];
+        return latestRev?.id === target.id && (!latestSkip || latestRev.seq > latestSkip.seq);
+      });
+      if (!hasEffectiveShot) {
+        throw new Error('video_preview_stale: this preview was superseded by a newer review or skip \u2014 check video_preview action:"status".');
+      }
       if (scope3.sceneNo !== void 0 || scope3.shotIds?.length) {
         const { eligible } = classifyScopeShots(win, scope3);
         const requestedIds = eligible.map((s2) => s2.id);
@@ -117471,7 +117683,15 @@ async function manageVideoPreview(raw, deps = {}) {
       if (shaFile(canonPreview) !== target.preview.sha256) {
         throw new Error('video_preview_stale: temporary preview file changed on disk \u2014 run video_preview action:"render" again.');
       }
-      const bundleSnapshot = loadLocalizationSnapshot(episode, storyboardDir);
+      if (!target.language || !canonicalSubtitleLanguage(target.language) || (target.preview.subtitles.untranslated?.length ?? 0) > 0 || (target.preview.subtitles.unresolved?.length ?? 0) > 0 || (target.preview.subtitles.dropped?.length ?? 0) > 0) {
+        throw new Error(
+          'video_preview_translations_required: this preview has incomplete or missing subtitle translations \u2014 complete storyboard/review-localization.json and re-render with video_preview action:"render".'
+        );
+      }
+      const snapshot2 = loadLocalizationSnapshot(episode, storyboardDir);
+      if (snapshot2.kind === "invalid") {
+        throw new Error("review_localization_invalid: " + snapshot2.message);
+      }
       const { eligible: liveShots } = classifyScopeShots(win, target.scope);
       const liveIds = liveShots.map((s2) => s2.id);
       if (JSON.stringify(liveIds) !== JSON.stringify(target.shotIds)) {
@@ -117493,7 +117713,18 @@ async function manageVideoPreview(raw, deps = {}) {
         return { shotId: shot2.id, sceneNo: shot2.scene ?? null, frames: frames2, seconds: Number((frames2 / target.fps).toFixed(3)), images: resolved.get(shot2.id) };
       });
       const liveCanvas = resolveCanvasSize(win, liveEntries[0].images[0].path);
-      const livePlan = buildCaptionPlan(win, storyboardDir, liveEntries, target.fps, target.language ?? void 0, bundleSnapshot);
+      const livePlan = buildCaptionPlan(win, storyboardDir, liveEntries, target.fps, target.language, snapshot2);
+      if (hasCaptionBlockers(livePlan)) {
+        throw new Error(
+          formatTranslationError({
+            reviewId: target.id,
+            targetLanguage: target.language,
+            storyLanguage: localizationModule().canonicalLanguageTag(win.STORY?.language),
+            localizationFile: snapshot2.file,
+            plan: livePlan
+          })
+        );
+      }
       const { inputDigest: liveDigest } = computeShotDigests(win, liveEntries, livePlan, {
         fps: target.fps,
         width: liveCanvas.width,
@@ -117516,7 +117747,8 @@ async function manageVideoPreview(raw, deps = {}) {
       };
       state3.updatedAt = now2;
       saveGateState(episode, state3);
-      const evaluated = evaluateScopeUnlocked(episode, storyboardDir, win, state3, target.shotIds, bundleSnapshot);
+      const getLoc = () => snapshot2;
+      const evaluated = evaluateScopeUnlocked(episode, storyboardDir, win, state3, target.shotIds, getLoc);
       return {
         episode,
         reviewId: target.id,
@@ -117529,21 +117761,13 @@ async function manageVideoPreview(raw, deps = {}) {
   }
   const includeGuideFrames = input2.includeGuideFrames !== false;
   const fps2 = input2.fps ?? DEFAULT_FPS;
+  const targetLanguage = input2.subtitleLanguage;
   const reserved2 = withPreviewLock(episode, () => {
     const { storyboardDir, win } = loadBoard(episode);
-    const bundleSnapshot = loadLocalizationSnapshot(episode, storyboardDir);
     const { eligible, excluded } = classifyScopeShots(win, scope3);
     if (!eligible.length) {
       throw new Error("shot_preview_scope_empty: no eligible generated-video shots found for the requested scope");
     }
-    const framesByShot = new Map(eligible.map((shot2) => [shot2.id, Math.max(2, Math.round(estimateShotSeconds(win, shot2) * fps2))]));
-    const { resolved, requiredGuideDigests, endFrameDigests, missingOpening, missingGuides } = resolveShotImages(
-      episode,
-      storyboardDir,
-      win,
-      eligible,
-      includeGuideFrames
-    );
     const recordPreflightFailure = (message) => {
       const state4 = readGateRaw(episode) ?? emptyGateState();
       const now3 = (/* @__PURE__ */ new Date()).toISOString();
@@ -117561,14 +117785,29 @@ async function manageVideoPreview(raw, deps = {}) {
         width: 0,
         height: 0,
         includeGuideFrames,
-        language: input2.subtitleLanguage ?? null,
+        language: targetLanguage,
         createdAt: now3,
         updatedAt: now3,
         error: message
       };
       state4.updatedAt = now3;
       saveGateState(episode, state4);
+      return failId;
     };
+    const snapshot2 = loadLocalizationSnapshot(episode, storyboardDir);
+    if (snapshot2.kind === "invalid") {
+      const msg = "review_localization_invalid: " + snapshot2.message;
+      recordPreflightFailure(msg);
+      throw new Error(msg);
+    }
+    const framesByShot = new Map(eligible.map((shot2) => [shot2.id, Math.max(2, Math.round(estimateShotSeconds(win, shot2) * fps2))]));
+    const { resolved, requiredGuideDigests, endFrameDigests, missingOpening, missingGuides } = resolveShotImages(
+      episode,
+      storyboardDir,
+      win,
+      eligible,
+      includeGuideFrames
+    );
     if (missingOpening.length) {
       const msg = "shot_image_missing: generate shot images first before rendering the preview (missing: " + missingOpening.join(", ") + ")";
       recordPreflightFailure(msg);
@@ -117589,12 +117828,20 @@ async function manageVideoPreview(raw, deps = {}) {
         images: resolved.get(shot2.id)
       };
     });
-    const language2 = resolveSubtitleLanguage(win, storyboardDir, input2.subtitleLanguage);
-    if (language2 && !LANGUAGE_RE.test(language2)) {
-      throw new Error("subtitle_language_invalid: subtitle language must be a BCP-47 tag such as ko or en");
-    }
     const { width, height } = resolveCanvasSize(win, entries2[0].images[0].path);
-    const captionPlan = buildCaptionPlan(win, storyboardDir, entries2, fps2, language2, bundleSnapshot);
+    const captionPlan = buildCaptionPlan(win, storyboardDir, entries2, fps2, targetLanguage, snapshot2);
+    if (hasCaptionBlockers(captionPlan)) {
+      const failId = recordPreflightFailure(compactTranslationFailure(targetLanguage, captionPlan));
+      throw new Error(
+        formatTranslationError({
+          reviewId: failId,
+          targetLanguage,
+          storyLanguage: localizationModule().canonicalLanguageTag(win.STORY?.language),
+          localizationFile: snapshot2.file,
+          plan: captionPlan
+        })
+      );
+    }
     const { shotDigests, inputDigest } = computeShotDigests(win, entries2, captionPlan, {
       fps: fps2,
       width,
@@ -117604,7 +117851,8 @@ async function manageVideoPreview(raw, deps = {}) {
       endFrameDigests
     });
     const reviewId = randomUUID16();
-    const outName = `shot-preview-${scopeLabel(scope3)}-${reviewId.slice(0, 8)}.${captionPlan.language || language2 || "source"}.mp4`;
+    const safeLang = (captionPlan.language || targetLanguage).replace(/[^a-zA-Z0-9-]/g, "").slice(0, 24) || "source";
+    const outName = `shot-preview-${scopeLabel(scope3)}-${reviewId}.${safeLang}.mp4`;
     const destPath = assertContainedPath(episode, path35.join(previewDir(episode), outName), "preview output");
     const state3 = readGateRaw(episode) ?? emptyGateState();
     const now2 = (/* @__PURE__ */ new Date()).toISOString();
@@ -117628,7 +117876,7 @@ async function manageVideoPreview(raw, deps = {}) {
       width,
       height,
       includeGuideFrames,
-      language: captionPlan.language ?? language2 ?? null,
+      language: captionPlan.language ?? targetLanguage,
       ownerPid: process.pid,
       ownerHost: os3.hostname(),
       createdAt: now2,
@@ -117672,7 +117920,7 @@ async function manageVideoPreview(raw, deps = {}) {
       snapshottedEntries,
       snapshotDir,
       excluded,
-      language: language2,
+      language: captionPlan.language ?? targetLanguage,
       width,
       height,
       captionPlan,
@@ -117681,6 +117929,19 @@ async function manageVideoPreview(raw, deps = {}) {
       destPath
     };
   });
+  const markRenderFailed = (error2) => {
+    withPreviewLock(episode, () => {
+      const state3 = readGateRaw(episode);
+      const record4 = state3?.reviews[reserved2.reviewId];
+      if (state3 && record4 && record4.status === "rendering") {
+        record4.status = "failed";
+        record4.error = error2 instanceof Error ? error2.message : String(error2);
+        record4.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
+        state3.updatedAt = record4.updatedAt;
+        saveGateState(episode, state3);
+      }
+    });
+  };
   const renderer = deps.renderSubtitled ?? defaultRenderSubtitled;
   let rendered;
   try {
@@ -117696,23 +117957,26 @@ async function manageVideoPreview(raw, deps = {}) {
       destPath: reserved2.destPath
     });
   } catch (error2) {
-    withPreviewLock(episode, () => {
-      const state3 = readGateRaw(episode);
-      const record4 = state3?.reviews[reserved2.reviewId];
-      if (state3 && record4 && record4.status === "rendering") {
-        record4.status = "failed";
-        record4.error = error2 instanceof Error ? error2.message : String(error2);
-        record4.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
-        state3.updatedAt = record4.updatedAt;
-        saveGateState(episode, state3);
-      }
-    });
+    markRenderFailed(error2);
     throw error2;
   } finally {
     fs21.rmSync(reserved2.snapshotDir, { recursive: true, force: true });
   }
-  const canonDest = assertContainedRegularFile(episode, reserved2.destPath, "rendered preview");
-  const fileSha = shaFile(canonDest);
+  let canonDest;
+  let fileSha;
+  try {
+    canonDest = assertContainedRegularFile(episode, reserved2.destPath, "rendered preview");
+    fileSha = shaFile(canonDest);
+    if ((rendered.untranslated?.length ?? 0) > 0 || (rendered.unresolved?.length ?? 0) > 0 || (rendered.dropped?.length ?? 0) > 0) {
+      throw new Error("video_preview_translations_required: renderer reported incomplete subtitles");
+    }
+    if (rendered.language && !localizationModule().sameLanguage(rendered.language, reserved2.language)) {
+      throw new Error(`video_preview_language_mismatch: rendered subtitle language "${rendered.language}" differs from requested "${reserved2.language}"`);
+    }
+  } catch (error2) {
+    markRenderFailed(error2);
+    throw error2;
+  }
   const totalFrames = reserved2.entries.reduce((sum, s2) => sum + s2.frames, 0);
   const now = (/* @__PURE__ */ new Date()).toISOString();
   const preview4 = {
@@ -117729,10 +117993,13 @@ async function manageVideoPreview(raw, deps = {}) {
     scope: scope3,
     shots: reserved2.entries,
     subtitles: {
-      language: rendered.language,
+      language: reserved2.language,
+      bundleLanguage: rendered.bundleLanguage ?? reserved2.captionPlan.bundleLanguage ?? null,
       lines: rendered.lines,
       untranslated: rendered.untranslated,
-      tight: rendered.tight
+      ...rendered.unresolved?.length ? { unresolved: rendered.unresolved } : {},
+      tight: rendered.tight,
+      ...rendered.dropped?.length ? { dropped: rendered.dropped } : {}
     },
     inputDigest: reserved2.inputDigest,
     createdAt: now
@@ -117744,7 +118011,11 @@ async function manageVideoPreview(raw, deps = {}) {
     const newerReviews = Object.values(state3.reviews).filter(
       (other) => other.id !== reserved2.reviewId && other.seq > reserved2.seq && other.status !== "superseded"
     );
-    const fullySuperseded = reserved2.entries.every((e2) => newerReviews.some((other) => other.shotIds.includes(e2.shotId)));
+    const newerSkips = state3.skips.filter((s2) => s2.seq > reserved2.seq);
+    const alreadySuperseded = record4?.status === "superseded";
+    const fullySuperseded = alreadySuperseded || reserved2.entries.every(
+      (e2) => newerReviews.some((other) => other.shotIds.includes(e2.shotId)) || newerSkips.some((skip) => skipAppliesToShot(skip, e2.shotId))
+    );
     if (record4) {
       record4.preview = preview4;
       record4.status = fullySuperseded ? "superseded" : "awaiting_approval";
@@ -117763,7 +118034,7 @@ async function manageVideoPreview(raw, deps = {}) {
     };
   });
 }
-var require2, sharedPath, load17, SHORT_SIDE, DEFAULT_FPS, DEFAULT_SILENT_SECONDS, MIN_SHOT_SECONDS, MAX_SHOT_SECONDS, BATCH_CONCURRENCY, SUBPROCESS_TIMEOUT_MS, LOCK_RETRY_ATTEMPTS, LOCK_RETRY_DELAY_MS, STALE_RENDER_MS, LANGUAGE_RE, SHA256_RE2, UUID_OR_ID_RE, videoPreviewSchema, previewGateFile, previewGateLock, previewDir, shaFile, shaJson, runFfmpeg;
+var require2, sharedPath, load17, SHORT_SIDE, DEFAULT_FPS, DEFAULT_SILENT_SECONDS, MIN_SHOT_SECONDS, MAX_SHOT_SECONDS, BATCH_CONCURRENCY, SUBPROCESS_TIMEOUT_MS, LOCK_RETRY_ATTEMPTS, LOCK_RETRY_DELAY_MS, STALE_RENDER_MS, SHA256_RE2, UUID_OR_ID_RE, localizationModule, canonicalSubtitleLanguage, videoPreviewSchema, previewGateFile, previewGateLock, previewDir, shaFile, shaJson, runFfmpeg;
 var init_video_preview = __esm({
   "src/video-preview.ts"() {
     "use strict";
@@ -117783,22 +118054,23 @@ var init_video_preview = __esm({
     LOCK_RETRY_ATTEMPTS = 20;
     LOCK_RETRY_DELAY_MS = 25;
     STALE_RENDER_MS = 10 * 6e4;
-    LANGUAGE_RE = /^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/;
     SHA256_RE2 = /^[a-f0-9]{64}$/;
     UUID_OR_ID_RE = /^[a-zA-Z0-9][a-zA-Z0-9_-]{3,79}$/;
+    localizationModule = () => load17("../../skills/storyboard/references/review-localization.js");
+    canonicalSubtitleLanguage = (raw) => localizationModule().canonicalLanguageTag(raw);
     videoPreviewSchema = external_exports.object({
       episode: external_exports.string().min(1).refine((p) => path35.isAbsolute(p), "episode must be an absolute directory path.").describe("Absolute episode directory containing storyboard/scenes.js."),
-      action: external_exports.enum(["status", "render", "approve", "skip"]).default("status").describe("status inspects the pre-video preview HITL state; render builds the temporary shot-image + subtitle preview MP4; approve records the user\u2019s approval of the rendered preview; skip records the user\u2019s decision to proceed directly to video generation without a preview."),
+      action: external_exports.enum(["status", "render", "approve", "skip"]).default("status").describe("status inspects the pre-video preview HITL state and subtitle readiness; render builds the temporary shot-image + subtitle preview MP4 in the user\u2019s language; approve records the user\u2019s approval of the rendered preview; skip records the user\u2019s decision to proceed directly to video generation without a preview."),
       sceneNo: external_exports.number().int().positive().optional().describe("Optional scene number to scope the preview, status, approve verification, or skip decision. Omit for the whole episode."),
       shotIds: external_exports.array(external_exports.string().min(1)).min(1).optional().describe("Optional ordered shot IDs to scope the preview, status, approve verification, or skip decision. Mutually exclusive with sceneNo."),
-      subtitleLanguage: external_exports.string().regex(LANGUAGE_RE).optional().describe("BCP-47 language tag for the subtitle band (e.g. ko, en, vi). Defaults to the saved review language or story language."),
+      subtitleLanguage: external_exports.string().refine((v) => Boolean(canonicalSubtitleLanguage(v)), "subtitleLanguage must be a valid BCP-47 language tag (e.g. ko, en, vi, ja, zh-Hans).").transform((v) => canonicalSubtitleLanguage(v)).optional().describe('BCP-47 language tag of the language the user is writing in (e.g. ko, en, vi, ja, zh-Hans). Required for action:"render"; optional for action:"status".'),
       fps: external_exports.number().int().min(12).max(30).optional().describe('Frame rate for the temporary preview video (12\u201330, default 24). Valid with action:"render".'),
       includeGuideFrames: external_exports.boolean().optional().describe('When true (default), steps through each shot\u2019s opening image and generated guide frame images in order. Valid with action:"render" or "status".'),
       reviewId: external_exports.string().regex(UUID_OR_ID_RE).optional().describe('Review ID returned by action:"render". Use with action:"approve" to bind approval to a specific rendered preview.'),
       previewSha256: external_exports.string().regex(SHA256_RE2).optional().describe('SHA-256 of the temporary preview MP4 shown to the user, verified during action:"approve".'),
       request: external_exports.string().trim().min(1).max(1e3).optional().describe("Required for approve and skip: the user\u2019s own words approving the preview or choosing to proceed directly to video generation."),
       unattended: external_exports.boolean().optional().describe("Set true only for an unattended standing-plan run (e.g. growth loop with growth-plan.md or standing approval) skipping interactive HITL preview.")
-    }).strict().refine((input2) => !(input2.sceneNo !== void 0 && input2.shotIds !== void 0), "Specify either sceneNo or shotIds, not both.").refine((input2) => !input2.shotIds || new Set(input2.shotIds).size === input2.shotIds.length, "shotIds must not contain duplicates.").refine((input2) => input2.action !== "approve" || Boolean(input2.request), "approve requires request with the user\u2019s approval wording.").refine((input2) => input2.action !== "approve" || Boolean(input2.reviewId || input2.previewSha256), "approve requires reviewId or previewSha256 to bind approval to the exact preview shown to the user.").refine((input2) => input2.action !== "skip" || Boolean(input2.request), "skip requires request with the user\u2019s instruction to proceed without preview.").refine((input2) => input2.unattended === void 0 || input2.action === "skip", 'unattended is only valid with action:"skip".').refine((input2) => input2.reviewId === void 0 && input2.previewSha256 === void 0 || input2.action === "approve", 'reviewId and previewSha256 are only valid with action:"approve".').refine((input2) => input2.fps === void 0 || input2.action === "render", 'fps is only valid with action:"render".').refine((input2) => input2.subtitleLanguage === void 0 || input2.action === "render" || input2.action === "status", 'subtitleLanguage is only valid with action:"render" or "status".').refine((input2) => input2.includeGuideFrames === void 0 || input2.action === "render" || input2.action === "status", 'includeGuideFrames is only valid with action:"render" or "status".').refine((input2) => input2.request === void 0 || input2.action === "approve" || input2.action === "skip", 'request is only valid with action:"approve" or "skip".');
+    }).strict().refine((input2) => !(input2.sceneNo !== void 0 && input2.shotIds !== void 0), "Specify either sceneNo or shotIds, not both.").refine((input2) => !input2.shotIds || new Set(input2.shotIds).size === input2.shotIds.length, "shotIds must not contain duplicates.").refine((input2) => input2.action !== "render" || Boolean(input2.subtitleLanguage), "render requires subtitleLanguage (BCP-47 tag of the language the user is writing in, e.g. ko, en, vi, ja, zh-Hans).").refine((input2) => input2.action !== "approve" || Boolean(input2.request), "approve requires request with the user\u2019s approval wording.").refine((input2) => input2.action !== "approve" || Boolean(input2.reviewId || input2.previewSha256), "approve requires reviewId or previewSha256 to bind approval to the exact preview shown to the user.").refine((input2) => input2.action !== "skip" || Boolean(input2.request), "skip requires request with the user\u2019s instruction to proceed without preview.").refine((input2) => input2.unattended === void 0 || input2.action === "skip", 'unattended is only valid with action:"skip".').refine((input2) => input2.reviewId === void 0 && input2.previewSha256 === void 0 || input2.action === "approve", 'reviewId and previewSha256 are only valid with action:"approve".').refine((input2) => input2.fps === void 0 || input2.action === "render", 'fps is only valid with action:"render".').refine((input2) => input2.subtitleLanguage === void 0 || input2.action === "render" || input2.action === "status", 'subtitleLanguage is only valid with action:"render" or "status".').refine((input2) => input2.includeGuideFrames === void 0 || input2.action === "render" || input2.action === "status", 'includeGuideFrames is only valid with action:"render" or "status".').refine((input2) => input2.request === void 0 || input2.action === "approve" || input2.action === "skip", 'request is only valid with action:"approve" or "skip".');
     previewGateFile = (episode) => path35.join(episode, ".work/video-routing/preview-gate.json");
     previewGateLock = (episode) => path35.join(episode, ".work/video-routing/preview-gate.lock");
     previewDir = (episode) => path35.join(episode, ".work/shot-preview");
@@ -154848,6 +155120,8 @@ main()
 init_zod();
 init_storyboard();
 var loader = nodeModule11.createRequire(import.meta.url);
+var localizationMod = loader(join35(REFERENCES_DIR, "review-localization.js"));
+var canonicalSubtitleLanguage2 = (raw) => localizationMod.canonicalLanguageTag(raw);
 var actorPoseSchema = external_exports.object({
   position: external_exports.array(external_exports.number().finite()).length(3),
   rotationZDeg: external_exports.number().finite(),
@@ -154881,7 +155155,7 @@ var locationFields = external_exports.object({
   sceneNo: external_exports.number().int().positive().optional(),
   clips: external_exports.enum(["none", "moves", "all"]).optional(),
   skipHtml: external_exports.boolean().optional(),
-  subtitleLanguage: external_exports.string().regex(/^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/).optional(),
+  subtitleLanguage: external_exports.string().refine((v) => Boolean(canonicalSubtitleLanguage2(v)), "subtitleLanguage must be a valid BCP-47 language tag (e.g. ko, en, vi, ja, zh-Hans)").transform((v) => canonicalSubtitleLanguage2(v)).optional(),
   renderer: external_exports.enum(["blender", "threejs"]).optional(),
   locationId: external_exports.string().min(1).optional(),
   view: external_exports.enum(["front", "back"]).optional(),
@@ -154947,6 +155221,9 @@ var locationSchema = locationFields.extend({
   }
   if (val.skipHtml !== void 0 && val.action !== "animatic") {
     ctx.addIssue({ code: external_exports.ZodIssueCode.custom, path: ["skipHtml"], message: "skipHtml is only supported for action animatic" });
+  }
+  if (val.subtitleLanguage !== void 0 && (val.action !== "animatic" || val.clips === "none")) {
+    ctx.addIssue({ code: external_exports.ZodIssueCode.custom, path: ["subtitleLanguage"], message: 'subtitleLanguage is only supported for action animatic with movie clips (clips:"all" or "moves")' });
   }
 });
 async function buildSheetProxy(file3, spec) {
@@ -159269,9 +159546,9 @@ Do NOT use for independent body posing or to read an arbitrary .blend \u2014 use
       autoVersion: { type: "boolean", description: "sheet_asset: reuse an existing version with the same recipe or allocate the next free version atomically." },
       staging: zodToJsonSchema(stagingSchema, { $refStrategy: "none" }),
       sceneNo: { type: "integer", minimum: 1, description: "animatic: select a whole scene, e.g. 2. Omit to assemble the whole board. seconds may supply a preview total for one untimed scene." },
-      clips: { type: "string", enum: ["none", "moves", "all"], description: 'Default none renders staging stills and contact sheets only (required before shot images). Optional previz movies run only on user request: all renders every shot, joins the reel and writes a subtitled copy; moves renders moving shots only. On shot-video v2 boards, per-shot shotId + clips:"all" runs merge safely across concurrent sessions.' },
+      clips: { type: "string", enum: ["none", "moves", "all"], description: 'Default none renders staging stills and contact sheets only (required before shot images). Optional previz movies run only on user request: all renders every shot and joins the clean reel; moves renders moving shots only. Pass subtitleLanguage to also write a subtitled review copy in the user\u2019s language. On shot-video v2 boards, per-shot shotId + clips:"all" + skipHtml:true workers run cleanly without subtitles, then one final call with subtitleLanguage captions the joined reel.' },
       skipHtml: { type: "boolean", description: "animatic: skip storyboard.html export (for concurrent per-shot previz workers before a single final HTML refresh or reel assembly)." },
-      subtitleLanguage: { type: "string", description: "animatic: language of the subtitled copy, e.g. ko. Pass the language the owner writes in. Omit to use languages.review or the last one used on this board. Lines come from review-localization.json; captioned.untranslated lists what is missing." },
+      subtitleLanguage: { type: "string", description: 'animatic (clips:"all" or "moves"): BCP-47 language tag of the language the user is writing in (e.g. ko, en, vi, ja, zh-Hans). Pass explicitly to generate a subtitled review copy; omit for a clean reel or concurrent per-shot workers. Requires complete translations in storyboard/review-localization.json when different from STORY.language; incomplete translations preserve the clean reel and return captionWarning + captionUntranslated.' },
       renderer: { type: "string", enum: ["blender", "threejs"], description: "New sites require Blender. The threejs renderer is for legacy planning assets only." },
       locationId: { type: "string", description: "match: the SB_DOC.locations id whose sheet names the set manifest, e.g. staff-room" },
       view: { type: "string", enum: ["front", "back"], description: "match: one sheet view; omitted matches both" },
@@ -163572,18 +163849,18 @@ TOOLS.push(
   {
     name: "video_preview",
     title: "Preview shot images and subtitles before video",
-    description: `Pre-video HITL gate and temporary preview builder. Right before generating video (video_execute, flow_session generate/batch, or an external host/Higgsfield handoff), ask the user via HITL whether to preview the shot images with subtitles first or proceed directly to video generation.
-- action:"status" inspects the episode's per-shot preview gate state (decision_required, rendering, awaiting_approval, failed, approved, skipped) and lists available, missing, or excluded non-generated shots.
-- action:"render" builds an immutable local temporary MP4 slideshow under .work/shot-preview/ from the shot images with a subtitle band under the picture (shot ID, scene, speaker and dialogue, or summary when silent; never sent to a video model) and holds those shots in rendering \u2192 awaiting_approval until the user approves.
-- action:"approve" records the user's explicit approval after watching the temporary preview (binding reviewId/previewSha256 and verifying shot images, dialogue, translations and membership have not changed since render) and unblocks video generation for those unchanged shots.
+    description: `Pre-video HITL gate and temporary preview builder. Right before generating video (video_execute, flow_session generate/batch, or an external host/Higgsfield handoff), ask the user via HITL whether to preview the shot images with subtitles in the user's language first or proceed directly to video generation.
+- action:"status" inspects the episode's per-shot preview gate state (decision_required, rendering, awaiting_approval, failed, approved, skipped, not_applicable), lists available/missing/excluded shots, and reports subtitle translation readiness for subtitleLanguage.
+- action:"render" REQUIRES subtitleLanguage (the BCP-47 tag of the language the user is currently writing in, e.g. ko, en, vi, ja, zh-Hans). When subtitleLanguage differs from STORY.language, every spoken line, cast speaker name, and silent shot summary in scope must be translated in storyboard/review-localization.json first (otherwise render records a scoped failed hold and refuses with video_preview_translations_required listing the missing strings). Builds an immutable local temporary MP4 slideshow under .work/shot-preview/ from the shot images with a subtitle band under the picture (never sent to a video model) and holds those shots in rendering \u2192 awaiting_approval until the user approves.
+- action:"approve" records the user's explicit approval after watching the temporary preview (binding reviewId/previewSha256 and verifying shot images, dialogue, complete translations, language and membership have not changed since render) and unblocks video generation for those unchanged shots.
 - action:"skip" records the user's explicit choice to skip the preview and proceed straight to video generation for the requested scope (or an authorized standing-plan growth run with unattended:true, which cannot override an interactive hold).
 Do NOT call approve or skip without the user's answer (except an authorized standing-plan unattended run). Preview approval is separate from spending authorization (video_approve). Local files only; zero provider cost.`,
     inputSchema: { type: "object", additionalProperties: false, properties: {
       episode: { type: "string", description: "Absolute episode directory containing storyboard/scenes.js." },
-      action: { type: "string", enum: ["status", "render", "approve", "skip"], default: "status", description: "status checks the gate; render builds the temporary shot-image + subtitle preview MP4; approve records user approval after viewing; skip records user instruction to proceed directly." },
+      action: { type: "string", enum: ["status", "render", "approve", "skip"], default: "status", description: "status checks the gate and subtitle readiness; render builds the temporary shot-image + subtitle preview MP4 in the user\u2019s language; approve records user approval after viewing; skip records user instruction to proceed directly." },
       sceneNo: { type: "integer", minimum: 1, description: "Optional scene number to scope the preview, status, approve verification, or skip decision. Omit for the whole episode." },
       shotIds: { type: "array", minItems: 1, items: { type: "string", minLength: 1 }, description: "Optional ordered unique shot IDs to scope the preview, status, approve verification, or skip decision. Mutually exclusive with sceneNo." },
-      subtitleLanguage: { type: "string", pattern: "^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$", description: "Optional BCP-47 language tag for the subtitle band (e.g. ko, en, vi). Valid with render or status." },
+      subtitleLanguage: { type: "string", pattern: "^[a-zA-Z]{2,3}(?:-[A-Za-z0-9]{2,8})*$", description: 'BCP-47 language tag of the language the user is currently writing in (e.g. ko, en, vi, ja, zh-Hans). REQUIRED for action:"render"; optional for action:"status" to inspect translation readiness and language mismatches.' },
       fps: { type: "integer", minimum: 12, maximum: 30, description: 'Optional preview frame rate (default 24). Valid with action:"render".' },
       includeGuideFrames: { type: "boolean", description: "When true (default), steps through each shot\u2019s opening image and generated guide frame images in order. Valid with render or status." },
       reviewId: { type: "string", pattern: "^[a-zA-Z0-9][a-zA-Z0-9_-]{3,79}$", description: 'Review ID returned by action:"render". Required (or supply previewSha256) with action:"approve" to bind approval to the exact preview shown.' },

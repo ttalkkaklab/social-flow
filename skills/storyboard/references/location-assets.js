@@ -1880,23 +1880,41 @@ async function commitBoard(p,dir,win,header,hash,graft,preCommit,dependencies){
   }
   throw new Error('head_moved: storyboard changed during rendering; reread before retrying');
 }
-// The language asked for now, then the saved review language, then the one this board was last captioned in.
-async function captionReel(win,dir,args,result,lastLanguage){
+// Write a subtitled review copy ONLY when subtitleLanguage is explicitly requested.
+// Preserves the clean reel when translations are missing or captioning fails.
+async function captionReel(win,dir,args,result,dependencies){
   const reels=win.SB_DOC.stagingAnimatics,scope=args.shotId??(args.sceneNo===undefined?'board':String(args.sceneNo));
+  const localization=require('./review-localization.js');
+  const language=localization.canonicalLanguageTag(args.subtitleLanguage);
+  if(!language){
+    result.captionWarning='The clean reel is ready; subtitleLanguage must be a valid BCP-47 tag such as ko or zh-Hans.';
+    return null;
+  }
+  const locFile=path.join(dir,'review-localization.json');
   try{
-    const saved=savedReviewLanguages(dir);
-    const language=args.subtitleLanguage??saved.find(l=>!captions.sameLanguage(l,win.STORY?.language))??lastLanguage??saved[0];
-    const {record,report}=await captions.write(win,dir,reels[scope],language);
-    reels[scope].captioned=record;
-    // The reel folder keeps the digest after a later render replaces the board record.
+    const locExists=fs.existsSync(locFile);
+    const locSha=locExists?fileHash(locFile):null;
+    const bundle=locExists?localization.validate(JSON.parse(fs.readFileSync(locFile,'utf8'))):null;
+    const plan=captions.captionPlan(win,dir,reels[scope],language,bundle);
+    if(plan.untranslated.length||plan.unresolved.length||plan.dropped.length){
+      result.captionWarning=`The clean reel is ready; complete ${language} translations in ${locFile} and rerun with subtitleLanguage:"${language}" to write the subtitled copy.`;
+      result.captionUntranslated=plan.untranslated;
+      if(plan.unresolved.length)result.captionUnresolved=plan.unresolved;
+      if(plan.dropped.length)result.captionDropped=plan.dropped;
+      return null;
+    }
+    const {record,report}=await captions.write(win,dir,reels[scope],language,plan,{strict:true});
+    // Record the caption hash in animatic.json BEFORE attaching it to the board so reviewMovies never misses a published file.
     const log=path.join(path.dirname(result.clip),'animatic.json'),kept=read(log);
     write(log,{...kept,captioned:[...new Set([...(kept.captioned||[]),record.sha256])]});
+    reels[scope].captioned=record;
+    dependencies[locFile]=locSha;
     result.captioned=report;
-  }catch(e){result.captionWarning='The clean reel is ready; its subtitled copy failed and can be retried with the same call: '+e.message;}
-}
-// The review list may open with the story's own language; the owner reads the first one that differs.
-function savedReviewLanguages(dir){
-  try{return require('../../_shared/project-settings.js').requireReadyProject(path.resolve(dir)).config.languages?.review??[];}catch{return [];}
+    return {scope,locFile,locSha};
+  }catch(e){
+    result.captionWarning='The clean reel is ready; its subtitled copy failed and can be retried with the same call: '+e.message;
+    return null;
+  }
 }
 async function run(args,buildProxy){
   const {action}=args;
@@ -1916,9 +1934,6 @@ async function run(args,buildProxy){
   if(args.expectedSha256!==undefined && args.expectedSha256!==initialHash)
     throw Error('head_moved: compare and rebase. boardSha256='+initialHash);
   if(!args.bindings&&['sites','select_study','bind','render','previz','approve','references','receipt','review'].includes(action)&&index<0)throw new Error('unknown shot id');
-  // Rendering replaces the reel record, so read its language first.
-  const {board:whole,...parts}=win.SB_DOC?.stagingAnimatics||{};
-  const lastLanguage=[whole,...Object.values(parts)].find(reel=>reel?.captioned?.language)?.captioned.language;
   const origShot=index>=0?win.SCENES[index]:null;
   const beforePreviewDigest=origShot?digest(origShot.visual?.stagingPreview??null):null;
   const beforeStartPath=origShot?.visual?.stagingPreview?.start?.path??null;
@@ -1948,7 +1963,9 @@ async function run(args,buildProxy){
     else if(action==='match')return panelMatch(win,dir,args.locationId,args.view?[args.view]:undefined,args.zoneId);
     else if(action==='camera')result=applyCamera(win,typeof args.patch==='string'?read(args.patch):args.patch,dir);
     else throw new Error('unknown location action');
-    if(action==='animatic'&&result.clip)await captionReel(win,dir,args,result,lastLanguage);
+    const captionGuard=action==='animatic'&&result.clip&&args.subtitleLanguage
+      ? await captionReel(win,dir,args,result,dependencies)
+      : null;
     const shotScope=action==='animatic'&&args.shotId!==undefined&&result.clips!=='none'&&require('./shot-video.js').moments.composed(win)?args.shotId:null;
     const preCommit=action==='animatic'?latest=>requireSites(latest,dir,args.shotId?[args.shotId]:args.sceneNo==null?undefined:latest.SCENES.filter(s=>s.scene===args.sceneNo).map(s=>s.id)):null;
     const graft=shotScope?latest=>{
@@ -1971,7 +1988,22 @@ async function run(args,buildProxy){
         throw new Error('head_moved: shot dialogue or translations changed during rendering; reread before retrying');
       return latest;
     }:null;
-    const receipt=await commitBoard(p,dir,win,header,initialHash,graft,preCommit,dependencies);
+    let receipt;
+    try{
+      receipt=await commitBoard(p,dir,win,header,initialHash,graft,preCommit,dependencies);
+    }catch(commitErr){
+      // If only review-localization.json moved during captioning, preserve the clean reel without publishing stale captions.
+      const currentLocSha=captionGuard?(fs.existsSync(captionGuard.locFile)?fileHash(captionGuard.locFile):null):undefined;
+      if(captionGuard&&/^head_moved:/.test(String(commitErr?.stderr||commitErr?.message||''))&&currentLocSha!==captionGuard.locSha){
+        delete win.SB_DOC.stagingAnimatics[captionGuard.scope].captioned;
+        delete dependencies[captionGuard.locFile];
+        delete result.captioned;
+        result.captionWarning='The clean reel is ready; review-localization.json changed while rendering subtitles — rerun with subtitleLanguage to refresh the subtitled copy.';
+        receipt=await commitBoard(p,dir,win,header,initialHash,graft,preCommit,dependencies);
+      }else{
+        throw commitErr;
+      }
+    }
     result={...receipt,written:true,...result};
   }catch(e){
     for(const folder of createdDirs)fs.rmSync(folder,{recursive:true,force:true});

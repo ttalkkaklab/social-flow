@@ -55,7 +55,8 @@ async function capture({ chrome, url, output, width, height, alpha = false }) {
         await document.fonts.ready;
         if (window.STORYBOARD_READY) await window.STORYBOARD_READY;
         await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-        return {width: innerWidth, height: innerHeight, dpr: devicePixelRatio};
+        const captionOverflow = document.documentElement.dataset.captionOverflow;
+        return {width: innerWidth, height: innerHeight, dpr: devicePixelRatio, ...(captionOverflow ? {captionOverflow} : {})};
       })()` });
     const viewport = ready.result?.value;
     if (!viewport || viewport.width !== width || viewport.height !== height || viewport.dpr !== 1)
