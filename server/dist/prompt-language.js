@@ -109,13 +109,19 @@ export function actionQuotation(before) {
     return /\b(?:on|upon|after|before|during|at|while|as|when|on hearing|at the words?|on the words?|at the line|on the line)\s*$/iu.test(before);
 }
 /** Match approved words first so embedded quotation marks stay part of their enclosing turn. */
-export function quotedSegments(prompt, lines = []) {
+export function* quotedSegments(prompt, lines = []) {
     const literals = [...new Set(lines.filter(Boolean))].sort((a, b) => b.length - a.length)
         .flatMap(line => delimiters.map(([open, close]) => (open + line + close).replace(/[$.*+?^{}()|[\]\\]/g, '\\$&')));
     const pattern = literals.length ? new RegExp(literals.join('|') + '|' + QUOTED_SEGMENT.source, 'gu') : QUOTED_SEGMENT;
-    return prompt.matchAll(pattern);
+    for (const quote of prompt.matchAll(pattern)) {
+        // The elision in rock 'n' roll must not count as an extra spoken turn.
+        if (/^['‘]n['’]$/i.test(quote[0]) && /\brock[ \t]+$/i.test(prompt.slice(0, quote.index)) &&
+            /^[ \t]+roll\b/i.test(prompt.slice(quote.index + quote[0].length)))
+            continue;
+        yield quote;
+    }
 }
-const NON_LATIN_RUN = /[^\P{L}\p{Script=Latin}]+(?:[ \t]+[^\P{L}\p{Script=Latin}]+)*/u;
+export const NON_LATIN_RUN = /[^\P{L}\p{Script=Latin}]+(?:[ \t]+[^\P{L}\p{Script=Latin}]+)*/u;
 /** The first run of non-Latin letters outside quotation marks, or null for an English prompt. */
 export function nonEnglishOutsideQuotes(prompt, lines = []) {
     let start = 0;

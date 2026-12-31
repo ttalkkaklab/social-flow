@@ -8,6 +8,7 @@
 
 - [Common data](#common-data)
 - [Delivery follows the story](#delivery-follows-the-story)
+- [Native delivery](#native-delivery)
 - [Direct each line and reaction](#direct-each-line-and-reaction)
 - [Speech purpose boundaries](#speech-purpose-boundaries)
 - [Common voice layer](#common-voice-layer)
@@ -24,18 +25,17 @@ voices again.
 
 ## Common data
 
-When the episode snapshot has `models.speech.engine:"none"`, skip separate TTS
-and voice auditions. Use supplied recordings, native video audio or silence as
-planned; do not infer a TTS engine from a profile's pinned voice. If new synthesized
-speech is requested, follow the model-settings credential step for an explicit
-speech selection/episode override before calling a speech tool.
+For new or revised episode lines set `models.speech.engine:"none"`. Give the video
+model the exact words and delivery, including off-screen speech, narration and thoughts.
+Use the pinned voice sample for timbre. A changed line needs a fresh native take.
+The separate speech and WAV instructions below cover older projects.
 
 Set `SB_DOC.speechPlanVersion:1` and, on newly authored boards,
 `SB_DOC.performanceTimingVersion:1`. For story-v2, select a narrator only when the story needs one;
 explicit character speakers and silent stories need no narrator. When selected, include the
 narrator in `SB_DOC.characters` with its own pinned `tts` and set narratorCharacterId. Legacy
 boards still need the narrator for their default speech routing. Each narration entry is one ordered spoken line:
-`{id, speaker, delivery, tts, sub, acting?}`. delivery is voiceover (narration or inner monologue),
+`{id, speaker, delivery, tts, sub, acting}`. delivery is voiceover (narration or inner monologue),
 on_screen (the character visibly speaks), or off_screen (a character speaks outside frame).
 The field keeps its historical name `narration`, but carries all dialogue. Every line has an
 explicit speaker, including narrator lines. Do not use a character's mere visual presence to
@@ -56,10 +56,34 @@ camera still uses `on_screen` when their mouth is supposed to speak. No speaking
 applies, and silent shots need no invented lines. The storyboard displays these distinctions
 beside each speaker's portrait and dialogue bubble.
 
-Stable shot ids and line ids survive reorder and model changes. `speech_manage` prepares,
-finds and updates them and attaches audio hashes. Per-line audio records are not scene WAVs:
-the shared composer places the shot’s single speaker’s lines in performance order. Start the reply on the next card.
-The composer's file/timing checks are not listening QA.
+Keep stable shot and line IDs across edits. A reply can share a continuous v2 shot.
+
+## Native delivery
+
+Read the line aloud while rehearsing the action. A winded runner might manage
+`Go… I'll… catch up.` Let a dying, sobbing or panicked speaker's breath shape
+the phrasing. Keep approved words intact in `tts`. Return an unplayable line
+to the writer.
+
+Give each turn one short English `acting.direction`. Name the volume and how the
+speaker makes the sound. When the delivery changes, trace it by position.
+For example, `Start in a thin, barely audible whisper. Catch a shallow breath after
+the opening words, then let the final word fade on the exhale.` Keep every acting
+field free of quoted words, even a fragment. The model may speak it as another line.
+
+Check that the opening still shows the strain already present. For a collapse,
+carry the pallor and heavy eyelids in `expression` while the hand still grips
+a sleeve. In `videoDesign.action` the fingers release and the arm goes limp.
+In `sound.diegetic` shallow breaths give way to the dull thud of the hand on
+the floor. If a tight close-up already shows the decisive tremor, prefer
+`camera.static` and name the tremor as the reason to stay. Move when the new
+framing reveals something the hold would miss.
+
+Rehearse all turns and overlapping actions together. On v2 use `spokenSeconds` for
+the reading with internal pauses, `acting.tailOutSeconds` for a reaction after
+the line and `duration` only for longer staged action. Extra time can invite a
+repeated ending. Check `speechFit` or `shot_take_handle` when present. Remove
+unneeded padding and show what changes during a deliberate silence or model minimum.
 
 ## Common voice layer
 
@@ -69,11 +93,12 @@ bindings from the pinned cast. Keep its voice-identity, dialogue, speaker-assign
 and lip-sync findings separate. Native reference-voice imitation does not establish
 exact synchronization with a finished WAV, so the adapter table below still applies.
 
+### Legacy speech recordings
+
 Use [TTS routing](../../_shared/tts-routing.md) for model capabilities, saved plans and restart-safe execution. Read the receipt with `tts_status` after interruption.
 
-For new episodes, apply [directory model settings](../../_shared/model-settings.md)
-before selecting speaker voices. Use its speech engine/model for new `tts` records
-and retain only explicit character exceptions. Existing episode snapshots and
+Check [directory model settings](../../_shared/model-settings.md) against the
+recording's original voice. Existing episode snapshots and
 pinned voices survive default-model updates; resolve incompatible voices with the
 user rather than silently changing engine, voice ID or model. Pass a selectable
 model explicitly to the raw tool so its own default cannot drift between episodes.
@@ -104,8 +129,8 @@ voice-routing, duration and edit synchronization still matter. No pass score is 
 ## Direct each line and reaction
 
 Keep the character's engine, model, voice ID/name and pinned synthesis settings stable.
-The character's baseline delivery is a fallback; it cannot dictate the emotion of every
-scene. Author optional `acting` on the line when the situation changes:
+Give each spoken line its own [native delivery](#native-delivery). Add optional
+details where they change the performance.
 
 ```js
 acting: {
@@ -113,7 +138,7 @@ acting: {
   context: "The applicant has just mistaken a sales result for a job offer.",
   intent: "Find out what he thinks he passed.",
   emotion: "Brief confusion after the earlier celebration.",
-  vocal: "Pause, then ask quietly with stress on passed; no sales smile or cheering.",
+  vocal: "Pause, then ask quietly with stress on the last word.",
   visual: "Hands lower, smile fades, gaze turns to the applicant; no applause.",
   leadInSeconds: 0.25,
   tailOutSeconds: 0.4
@@ -129,9 +154,9 @@ provider text; see [acting prompts](acting-prompts.md). `leadInSeconds` and `tai
 are optional finite seconds from 0 to 5, defaulting to zero. These are timing instructions,
 not TTS API parameters. `context` records the immediate trigger, `intent` the speaker's
 purpose, `emotion` the current change, `vocal` audible delivery and `visual` visible action.
-Keep physical direction out of spoken text. Missing `acting` preserves legacy baseline
-delivery; it does not prove the baseline fits the scene. `update patch.acting` replaces the
-whole acting object; `null` clears it. Preserve unrelated fields when revising one detail.
+Keep physical direction out of spoken text. Legacy recordings can retain their baseline
+delivery. `update patch.acting` replaces the whole acting object and `null` clears it.
+Preserve unrelated fields when revising one detail.
 
 Scene vocal direction replaces the baseline style instead of combining contradictory
 instructions such as cheerful selling and confused questioning. Reuse the resolved line
@@ -154,7 +179,7 @@ hands and props. Reuse identity references, but do not force confusion or restra
 start from an unrelated smiling sales pose. Preserve the previous shot's physical state
 where the story continues. Create a new image only within the authorized asset scope.
 
-Generate each change of speech purpose or vocal delivery separately, including changes
+Direct each change of speech purpose or vocal delivery separately, including changes
 without a new emotion. Never concatenate nonconsecutive shots or
 different reactions into one generation merely because they share an image, then slice
 at audio-length boundaries. A deliberately continuous take needs ordered beat timings
@@ -261,7 +286,7 @@ narration: [
     acting: {
       context: "Answering an incoming telephone call.",
       intent: "State his own affiliation, name and rank to the caller.",
-      vocal: "Dry, grounded adult male voice. Matter-of-fact self-identification; finish low and firmly downward on 경부요."
+      direction: "State the name evenly and finish low and firm on the final syllable."
     }
   },
   {
@@ -270,7 +295,7 @@ narration: [
     acting: {
       context: "The caller has just offered to help catch an independence activist.",
       intent: "Verify the caller's offer.",
-      vocal: "Same dry, grounded voice. A restrained skeptical confirmation question."
+      direction: "Hold back, then lift the pitch slightly on the final word."
     }
   }
 ],
@@ -286,7 +311,8 @@ before the self-introduction when the opening image still has the receiver on it
 Preserve this event order in video direction; do not describe the whole shot only as listening
 and questioning. A speech boundary alone does not introduce another camera cut.
 
-Plan and attach each line independently with the same pinned voice. Inspect the compiled
+For legacy audio-conditioned video, plan and attach each line independently
+with the same pinned voice. Inspect the compiled
 `generation` arguments, not just the prose in the board: the identification style must apply
 only to its own text, and the question style only to the question. Keep Gemini 3.8's resolved
 turn style within its 500-character adapter limit. For ElevenLabs, author a compact audible
@@ -321,11 +347,11 @@ history, and local generation receipts. An audible A2V output keeps its embedded
 soundtrack. When its generation receipt identifies the driving WAV, its current
 line recordings and timing must still produce that WAV.
 
-| Speech | Route | When speech changes |
+| Speech | Route | Handling |
 |---|---|---|
-| Authored physical dialogue within the native render’s current voice limit | native | Regenerate the speaking take from the edited lines |
-| Narration or a scene with off-screen-only speech | voiceover | Replace the external recording and update subtitle timing |
-| on_screen + audioConditioning | audio_conditioned | Regenerate from the final voice WAV and review the visible mouth timing |
+| Episode speech within the native render’s voice limit, including voiceover | native | Regenerate the speaking take from the edited lines |
+| Older recorded narration or off-screen speech | voiceover | Keep the recording for unchanged words |
+| Older on_screen + audioConditioning | audio_conditioned | Preserve the original recording and its timing |
 | on_screen without native speech or audio conditioning | unsupported | Report the missing capability and preserve the authored dialogue |
 
 For fresh audio-conditioned video, use the rendered soundtrack when audible. A silent

@@ -1,10 +1,33 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { sceneTurnDirection, bearingWords, checkBearing, checkStoredCamera, bindDraftCamera, cameraDrift, cameraPathUnconfirmed, cameraPromptSections, cameraMoveWords, compileVideoPrompt } from '../dist/video-prompt.js';
+import { actingFindings, sceneTurnDirection, bearingWords, checkBearing, checkStoredCamera, bindDraftCamera, cameraDrift, cameraPathUnconfirmed, cameraPromptSections, cameraMoveWords, compileVideoPrompt } from '../dist/video-prompt.js';
+import { quotedSegments } from '../dist/prompt-language.js';
 
 test('delivery keeps the first letters and words of short native lines', () => {
   for (const [tts,direction] of [['I','Inhale sharply.'],['No','No hesitation, clip the final vowel.']])
     assert.equal(sceneTurnDirection({direction},tts),direction);
+});
+
+test('native acting cues cannot supply a second script, including through optional notes', () => {
+  const word = '\uc77c\uc5b4\ub098';
+  const shot = acting => ({id:'s1', narration:[{id:'l1', speaker:'mina', delivery:'on_screen', tts:word + '!', acting}]});
+  for (const acting of [
+    {direction:`Shift on '${word}, please.'`}, {direction:`Shift on ${word}`},
+    {direction:"Whisper 'don't go'."}, {direction:'Stress ‘wait!’'}, {direction:'Stress ’wait’.'},
+    {direction:"Soften on'Wake up'."}, {direction:'Stress "wait".'},
+    ...['vocal','visual','context','intent','emotion'].map(key => ({direction:'Whisper.',[key]:`On ‘${word}’`})),
+    {direction:'Whisper.',tags:["breathy 'wait'"]},
+  ]) {
+    assert.deepEqual(actingFindings([shot(acting)]).map(f => f.code), ['shot_acting_required'], JSON.stringify(acting));
+    assert.throws(() => compileVideoPrompt(shot(acting),{action:'She turns.'}), /^Error: shot_acting_required:/);
+  }
+  const direction = "Don't rush the speaker's first word. It’s quiet and doesn’t have the singers' rock 'n' roll rhythm.";
+  assert.deepEqual(actingFindings([shot({direction:"’Tis time for the singers' harmony."})]), []);
+  const acting = {direction, vocal:'\ub0ae\uac8c'};
+  assert.deepEqual(actingFindings([shot(acting)]), []);
+  assert.equal(sceneTurnDirection(acting,word + '!',true), direction + ' ' + acting.vocal);
+  const {prompt} = compileVideoPrompt(shot({direction}),{action:'She turns.'});
+  assert.deepEqual([...quotedSegments(prompt)].map(q => q[0]), ['"' + word + '!"']);
 });
 
 test('temporal action, measured speech and reactions use one timeline; MSR dialogue stays slot-bound', () => {

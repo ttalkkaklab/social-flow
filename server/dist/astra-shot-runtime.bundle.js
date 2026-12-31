@@ -50595,10 +50595,16 @@ import * as nodeModule2 from "node:module";
 import { createRequire as createRequire5 } from "node:module";
 var QUOTED_SEGMENT = /"[^"\n]*"|“[^”\n]*”|「[^」\n]*」|『[^』\n]*』|«[^»\n]*»|‘[^\n]*?’(?![\p{L}\p{N}])|(?<![\p{L}\p{N}])'[^\n]*?'(?![\p{L}\p{N}])/gu;
 var delimiters = [['"', '"'], ["\u201C", "\u201D"], ["\u300C", "\u300D"], ["\u300E", "\u300F"], ["\xAB", "\xBB"], ["\u2018", "\u2019"], ["'", "'"]];
-function quotedSegments(prompt, lines = []) {
+function actionQuotation(before) {
+  return /\b(?:on|upon|after|before|during|at|while|as|when|on hearing|at the words?|on the words?|at the line|on the line)\s*$/iu.test(before);
+}
+function* quotedSegments(prompt, lines = []) {
   const literals = [...new Set(lines.filter(Boolean))].sort((a, b) => b.length - a.length).flatMap((line) => delimiters.map(([open, close]) => (open + line + close).replace(/[$.*+?^{}()|[\]\\]/g, "\\$&")));
   const pattern = literals.length ? new RegExp(literals.join("|") + "|" + QUOTED_SEGMENT.source, "gu") : QUOTED_SEGMENT;
-  return prompt.matchAll(pattern);
+  for (const quote of prompt.matchAll(pattern)) {
+    if (/^['‘]n['’]$/i.test(quote[0]) && /\brock[ \t]+$/i.test(prompt.slice(0, quote.index)) && /^[ \t]+roll\b/i.test(prompt.slice(quote.index + quote[0].length))) continue;
+    yield quote;
+  }
 }
 var NON_LATIN_RUN = /[^\P{L}\p{Script=Latin}]+(?:[ \t]+[^\P{L}\p{Script=Latin}]+)*/u;
 function nonEnglishOutsideQuotes(prompt, lines = []) {
@@ -50943,6 +50949,21 @@ function cameraPredicates(prose2) {
   }
   return predicates;
 }
+var actingRequired = "shot_acting_required";
+function quotesWords(value) {
+  if (typeof value !== "string") return false;
+  const cue = value.replace(/\s+/g, " ").replace(/＇/g, "'").replace(/['’](?=[\p{L}\p{N}])/gu, (mark, at, words2) => actionQuotation(words2.slice(0, at)) ? " " + mark : mark).replace(/(?<![\p{L}\p{N}])’(?=[\p{L}\p{N}])/gu, "\u2018");
+  return /(?!['‘’])\p{Quotation_Mark}/u.test(cue) || !quotedSegments(cue).next().done;
+}
+function actingTextIssue(acting) {
+  for (const key of ["direction", "vocal", "visual", "context", "intent", "emotion", "tags"]) {
+    const value = acting[key];
+    if ((Array.isArray(value) ? value : [value]).some(quotesWords))
+      return actingRequired + ": remove quoted words from acting." + key + " with shot_dialogue. Refer to the opening or final words by position. Keep speech in tts.";
+  }
+  if (typeof acting.direction === "string" && NON_LATIN_RUN.test(acting.direction))
+    return actingRequired + ": write acting.direction in plain English with shot_dialogue. Keep speech in tts.";
+}
 function cameraDrift(prompt, movement) {
   if (!movement.trim()) return null;
   const prose2 = prompt.replace(/"[^"]*"|“[^”]*”|「[^」]*」/g, " ");
@@ -51110,6 +51131,11 @@ function compileVideoPrompt(shot2, source2, names = {}, options = {}) {
   const { viewWords, picked, movement, settle, moveWords, rack, focusWords, sizeWords, angleWords, framing, depthWords, accentWords, openingView } = shotVisualDirection(shot2);
   const lines = (Array.isArray(shot2.narration) ? shot2.narration : []).map(object2);
   const mode = options.mode ?? (lines.some((line) => line.delivery === "on_screen" || line.delivery === "off_screen") ? "native" : "voiceover");
+  if (mode === "native") for (const line of lines) {
+    if (!text(line.tts)) continue;
+    const issue = actingTextIssue(object2(line.acting));
+    if (issue) throw new Error(issue);
+  }
   const design = object2(plan.videoDesign);
   const motion2 = object2(design.motion);
   const states = [...new Set((Array.isArray(motion2.beats) ? motion2.beats : []).map((beat2) => text(object2(beat2).state)).filter(Boolean))];

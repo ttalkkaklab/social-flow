@@ -8,6 +8,8 @@
 - [Requested review and improvement](#requested-review-and-improvement)
 
 
+For episode lines follow [native delivery](shot-speech.md#native-delivery).
+The TTS controls below apply to voice auditions and legacy recordings.
 Use an engine listed by `tts_catalog`. The `supertonic` and `mlx` engines and older
 ElevenLabs speech models are removed. Preserve an existing recording; a removed model is not
 permission to regenerate it with another voice.

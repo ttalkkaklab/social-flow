@@ -561,11 +561,11 @@ each shot's lines in spoken order, each attributed to a character from `cast.jso
 speaker is one of the shot's characters; a narrator is a character who speaks in `voiceover`
 without being seen.
 
-Write one short English `acting.direction` for **every** spoken turn, including off-screen
+Write one short English [`acting.direction`](../produce/references/shot-speech.md#native-delivery) for **every** spoken turn, including off-screen
 speech, narration and inner thoughts. Translate the writer's note when present. Otherwise use
 what the speaker wants from the listener now to choose the pace, stress or breath. For a ruler
 trying to hide doubt, for example, “Start low, catch a breath, then clip the order short.”
-Keep spoken words in `tts` and visible reactions in `acting.visual`. A registered voice,
+Keep spoken words in `tts`. Cue them by position, without quotes, and put visible reactions in `acting.visual`. A registered voice,
 tags or a general emotion cannot supply the delivery.
 
 One missing cue blocks the entire `shot_dialogue` call with `shot_acting_required`. Use the
