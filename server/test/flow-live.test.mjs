@@ -897,3 +897,38 @@ test('originalDownloadTarget matches both v2.3+ @ref and legacy ref=/loc= snapsh
   assert.equal(originalDownloadTarget(legacy,'720p'),'@54');
   assert.equal(originalDownloadTarget(v23+'\n    @199 role:menuitem[name="720p 원본 크기"]','720p'),null);
 });
+
+test('character registration restores all-media view even when the face tile is scrolled offscreen',async()=>{
+  const project=randomUUID(),account='owner@example.invalid',origin='https://flow.google.com',name='QA';
+  const identity={origin,project,account,name};
+  const binding={project,name,account:createHash('sha256').update(account).digest('hex')};
+  const item={name:'sf-0123456789abcdef01234567.png',id:randomUUID(),type:'image'};
+  const charId=randomUUID(),key=randomUUID();
+  const job={action:'character',binding,stop:'/does-not-exist/STOP',item,name:'Me Bo',expected:{id:charId,key}};
+  const proof={origin,path:'/project/'+project+'/character/'+charId,account,title:'Me Bo',alias:'Me Bo',key,count:1,single:true};
+  const replies=[identity,[item],[{name:'Me Bo',id:charId,type:'character'}],identity,proof,proof,identity];
+  let restoreChecked=false;
+  const result=await drive({
+    url:async()=>origin+'/project/'+project,
+    evaluate:async()=>replies.shift(),
+    waitForSelector:async()=>{},
+    click:async()=>{},
+    waitForFunction:async(fn,arg)=>{
+      if(arg && typeof arg==='object' && 'itemName' in arg) {
+        const prevDoc=globalThis.document;
+        Object.defineProperty(globalThis,'document',{configurable:true,value:{
+          querySelector:s=>s==='button[aria-label="전체 미디어"]'?{getAttribute:()=>'true'}:null,
+          querySelectorAll:s=>s==='flow-grid-tile-container'?[{ariaLabel:'newer-upload.png',querySelector:()=>null}]:[],
+        }});
+        try {
+          assert.equal(fn(arg),true);
+          restoreChecked=true;
+        } finally {
+          Object.defineProperty(globalThis,'document',{configurable:true,value:prevDoc});
+        }
+      }
+    },
+  },job);
+  assert.equal(restoreChecked,true);
+  assert.deepEqual(result,{id:charId,key});
+});
