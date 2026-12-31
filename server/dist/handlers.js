@@ -26,6 +26,7 @@ import { inspectFlow } from './flow-prepare.js';
 import { flowSession } from './flow-session.js';
 import { previewVideoGroups, applyVideoGroups } from './camera-groups.js';
 import { planManagedVideo, higgsfieldMuseHandoff, executeVideo, routeLegacyVideo, approveVideo, videoPlanSchema } from './video-routing.js';
+import { manageVideoPreview, previewReadinessSummary } from './video-preview.js';
 import { VIDEO_ADAPTERS, videoCatalog, videoAdapterContracts } from './video-registry.js';
 import { routeSpeech, speechRouteSchema, speechCatalog, planSpeech, executeSpeechPlan, speechStatus } from './tts-routing.js';
 import { hostReview } from './host-review.js';
@@ -1517,7 +1518,17 @@ ROUTES.video_group_apply = async (args) => text(JSON.stringify(applyVideoGroups(
 ROUTES.video_plan = async (args) => {
     const { higgsfieldHandoff, ...input } = videoPlanSchema.extend({ higgsfieldHandoff: z.boolean().optional() }).parse(args);
     try {
-        return text(JSON.stringify(higgsfieldHandoff ? higgsfieldMuseHandoff(input) : await planManagedVideo(input), null, 2));
+        const planned = higgsfieldHandoff ? higgsfieldMuseHandoff(input) : await planManagedVideo(input);
+        const response = !higgsfieldHandoff && planned.execution === 'host_handoff'
+            ? {
+                ...planned,
+                preVideoPreview: {
+                    ...previewReadinessSummary(planned.episode, planned.shotIds ?? [planned.shotId], planned.sceneNo),
+                    externalSubmissionUnenforced: true,
+                },
+            }
+            : planned;
+        return text(JSON.stringify(response, null, 2));
     }
     catch (error) {
         const report = error?.report;
@@ -1530,6 +1541,7 @@ ROUTES.video_plan = async (args) => {
                 missing: error.missing, sceneRequest: error.sceneRequest }, null, 2)), isError: true };
     }
 };
+ROUTES.video_preview = async (args) => text(JSON.stringify(await manageVideoPreview(args), null, 2));
 ROUTES.video_execute = args => executeVideo(args, dispatchVideo);
 ROUTES.video_approve = async (args) => text(JSON.stringify(approveVideo(args), null, 2));
 ROUTES.video_status = async (args) => text(JSON.stringify(await videoStatus(args), null, 2));

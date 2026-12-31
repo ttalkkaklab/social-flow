@@ -36,13 +36,47 @@ function storyboardInputs(members, scene) {
 // Review movies never enter a generation request. Include old board records
 // and the digests of renamed copies, without reading an optional movie. A new
 // render replaces its board record, so each reel folder keeps its own digests.
+function previewGateHashes(episodeDir) {
+  const hashes = [];
+  const collect = ep => {
+    try {
+      const gate = JSON.parse(fs.readFileSync(path.join(ep, '.work/video-routing/preview-gate.json'), 'utf8'));
+      if (gate?.preview?.sha256) hashes.push(gate.preview.sha256);
+      if (Array.isArray(gate?.renderedSha256s)) hashes.push(...gate.renderedSha256s);
+      if (gate?.reviews && typeof gate.reviews === 'object') {
+        for (const rev of Object.values(gate.reviews)) {
+          if (rev?.preview?.sha256) hashes.push(rev.preview.sha256);
+        }
+      }
+    } catch { /* no shot preview gate */ }
+  };
+  let real;
+  try { real = fs.realpathSync(episodeDir); } catch { real = path.resolve(episodeDir); }
+  collect(real);
+  // Production copies under <parent>/.work/<copy> inherit parent preview hashes so renamed copies cannot slip into generation.
+  for (let dir = real; dir !== path.dirname(dir); dir = path.dirname(dir)) {
+    const root = path.dirname(dir);
+    if (path.basename(dir) === '.work' && fs.existsSync(path.join(root, 'storyboard/scenes.js'))) collect(root);
+  }
+  try {
+    const parentName = fs.readFileSync(path.join(real, '.work/review-parent'), 'utf8').trim();
+    if (parentName && !/[\\/]/.test(parentName) && parentName !== '.' && parentName !== '..') {
+      const sibling = path.resolve(real, '..', parentName);
+      if (fs.existsSync(path.join(sibling, 'storyboard/scenes.js'))) collect(sibling);
+    }
+  } catch { /* no review-parent marker */ }
+  return hashes;
+}
+
 function renderedReels(directory) {
   let folders = [];
   try { folders = fs.readdirSync(directory).filter(name => name.startsWith('animatic-')); } catch { /* no storyboard folder */ }
-  return folders.flatMap(name => {
+  const hashes = folders.flatMap(name => {
     try { const reel = JSON.parse(fs.readFileSync(path.join(directory,name,'animatic.json'),'utf8')); return [reel.sha256, ...(reel.captioned ?? []), ...(reel.parts ?? []).map(part => part.sha256), ...(reel.shots ?? []).map(shot => shot.clipSha256)]; }
     catch { return []; }
-  }).filter(Boolean);
+  });
+  hashes.push(...previewGateHashes(path.resolve(directory, '..')));
+  return hashes.filter(Boolean);
 }
 function reviewMovies(board = {}, directory = '.') {
   const records = [...(board.SCENES ?? []).flatMap(s => [s.visual?.video?.previz, s.visual?.stagingPreview]),
@@ -55,8 +89,9 @@ function reviewMovies(board = {}, directory = '.') {
     const normalized = path.resolve(directory,file.split(/[?#]/)[0]).replaceAll('\\','/');
     const relative = path.relative(directory,normalized);
     return files.has(normalized) || /^previz\/.*\.(?:mov|mp4)$/i.test(relative) ||
+      /\/\.work\/shot-preview\/.*\.(?:mov|mp4)$/i.test(normalized) ||
       /\/(?:locations\/s\d+-(?:stage-|[^/]+-previz-)[^/]+\/[^/]+|animatic-[^/]+\/(?:animatic(?:\.[^/]+)?|part-[^/]+)|previz\/previz)\.(?:mov|mp4)$/i.test(normalized) ||
-      /^(?:previz|animatic(?:\.[a-z]{2,3}(?:-[a-z0-9]{2,8})*|\.source)?)\.(?:mp4|mov)$/i.test(path.basename(normalized));
+      /^(?:previz|shot-preview(?:-[^/]+)?|animatic(?:\.[a-z]{2,3}(?:-[a-z0-9]{2,8})*|\.source)?)\.(?:mp4|mov)$/i.test(path.basename(normalized));
   };
 }
 

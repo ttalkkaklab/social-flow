@@ -32,7 +32,9 @@ allowed-tools: ["mcp__social-flow__episode_packaging", "mcp__plugin_social-flow_
   "mcp__social-flow__tts_generate", "mcp__plugin_social-flow_social-flow__tts_generate", "mcp__social-flow__tts_elevenlabs_generate", "mcp__plugin_social-flow_social-flow__tts_elevenlabs_generate", "mcp__social-flow__tts_elevenlabs_dialogue", "mcp__plugin_social-flow_social-flow__tts_elevenlabs_dialogue",
   "mcp__social-flow__tts_list_voices", "mcp__plugin_social-flow_social-flow__tts_list_voices",
   "mcp__social-flow__video_catalog", "mcp__plugin_social-flow_social-flow__video_catalog",
+  "mcp__social-flow__video_preview", "mcp__plugin_social-flow_social-flow__video_preview",
   "mcp__social-flow__video_plan", "mcp__plugin_social-flow_social-flow__video_plan",
+  "mcp__social-flow__video_approve", "mcp__plugin_social-flow_social-flow__video_approve",
   "mcp__social-flow__video_execute", "mcp__plugin_social-flow_social-flow__video_execute",
   "mcp__social-flow__video_status", "mcp__plugin_social-flow_social-flow__video_status", "mcp__social-flow__astra_genai_jobs", "mcp__plugin_social-flow_social-flow__astra_genai_jobs"]
 ---

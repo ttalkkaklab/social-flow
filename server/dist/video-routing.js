@@ -43,6 +43,7 @@ import { saveVendorOutput } from './vendor-video.js';
 import { mediaHash, resolveOutputFile } from './media-utils.js';
 import { priceRateUsd, quoteVideo } from './video-pricing.js';
 import { atomicJson, videoTransaction } from './video-state.js';
+import { previewReadinessSummary, requirePreVideoPreviewDecision } from './video-preview.js';
 import { checkRegisteredBindings, seedanceBindings } from './seedance-bindings.js';
 import { priceOf, recordUsageIdempotent } from './usage-ledger.js';
 import { videoEvents } from './video-events.js';
@@ -956,6 +957,7 @@ export function higgsfieldMuseHandoff(raw) {
         mediaInputs: scene.medias.map(m => ({ ...m, sha256: plan.inputs[m.sourcePath] })),
         requiredPictures: plan.requiredPictures, authoredTurns: plan.authoredTurns, promptGuidance: plan.promptGuidance,
         maxCredits: scene.maxCredits, reserveUsd: scene.reserveUsd, liveQuoteRequired: true,
+        preVideoPreview: { ...previewReadinessSummary(plan.episode, plan.shotIds, plan.sceneNo), externalSubmissionUnenforced: true },
     };
 }
 async function prepareManagedPlan(input) {
@@ -3837,11 +3839,20 @@ export async function executeVideo(raw, dispatch) {
     const refreshed = rebuildPlan(plan);
     if (refreshed.id !== id)
         throw new Error('video_plan_stale: inputs, price or adapter contract changed');
+    const lifecycle = lifecycleOf(plan);
+    const existingStateFile = path.join(episode, '.work/video-routing/state.json');
+    const existingJob = fs.existsSync(existingStateFile)
+        ? JSON.parse(fs.readFileSync(existingStateFile, 'utf8')).jobs?.[plan.requestId]
+        : undefined;
+    const mayDispatchNew = !existingJob || (lifecycle?.quoted && existingJob.status === 'reserved' && !existingJob.providerId);
+    if (mayDispatchNew) {
+        requirePreVideoPreviewDecision(episode, plan.shotIds ?? [plan.shotId], plan.sceneNo);
+    }
     await checkPlanDeployment(plan);
     checkVideoEnvironment(plan.tool);
     const auth = authorization(context);
     const { SCENE_VIDEO_ATTEMPT_LIMIT } = load('../../skills/storyboard/references/production-mode.js');
-    const transact = takeTransactions(plan, context, auth), lifecycle = lifecycleOf(plan);
+    const transact = takeTransactions(plan, context, auth);
     const cached = transact((state, owner, root) => {
         // The gateway checks above may have yielded while the producer changed the grouping.
         if (shotComposition().composed(context.board)) {
@@ -3855,8 +3866,10 @@ export async function executeVideo(raw, dispatch) {
             checkGenerationMedia(plan, context);
             checkCommerceParity(plan, context);
         }
-        if (!existing || (lifecycle?.quoted && existing.status === 'reserved' && !existing.providerId))
+        if (!existing || (lifecycle?.quoted && existing.status === 'reserved' && !existing.providerId)) {
+            requirePreVideoPreviewDecision(episode, plan.shotIds ?? [plan.shotId], plan.sceneNo);
             requireCycleHandoff(episode, undefined, undefined, plan.shotIds);
+        }
         if (existing) {
             if (existing.planId !== id)
                 throw new Error('request_id_conflict: same request ID has a different plan');

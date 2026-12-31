@@ -11,6 +11,7 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import { spawn, spawnSync, execFileSync } from 'node:child_process';
 import { previousAttempts, planManagedVideo, planVideo, executeVideo, routeLegacyVideo, routingContext, approveVideo, sceneDurationFindings, sceneVideoTiming, readShotVideoTiming, videoStatus } from '../dist/video-routing.js';
+import { manageVideoPreview, skipVideoPreview } from '../dist/video-preview.js';
 import { buildLtxApiBody } from '../dist/ltx-api-video.js';
 import { generateWithReferences, seedanceReferenceSchema } from '../dist/seedance-client.js';
 import { buildVeoBody } from '../dist/veo-video.js';
@@ -95,6 +96,7 @@ function fixture(t, video = selection, auth = {}, speech = {engine:'gemini',mode
    reviewedFixture(episode, board);
  };
  save();
+ skipVideoPreview({episode,request:'Fixture: skip pre-video preview'});
  const old=config.arkApiKey; config.arkApiKey='fixture'; t.after(()=>{config.arkApiKey=old;});
  const plan = (requestId='a',args={},shotId='s1')=>planVideo({episode,sceneNo:board.SCENES.find(card=>card.id===shotId).scene,requestId,operation:'image',args:{durationSeconds:8,...args}});
  const execute = (p,dispatch)=>executeVideo({episode,planId:p.id},dispatch);
@@ -1516,6 +1518,7 @@ function retake(f,name='retake') {
  fs.cpSync(path.join(f.episode,'storyboard'),path.join(episode,'storyboard'),{recursive:true});
  fs.copyFileSync(path.join(f.episode,'.work/model-settings.json'),path.join(episode,'.work/model-settings.json'));
  reviewedFixture(episode);
+ skipVideoPreview({episode,request:'Fixture: skip pre-video preview'});
  const plan=requestId=>planManagedVideo({episode,sceneNo:1,part:'s0001',requestId,maxCostUsd:0});
  const approve=p=>approveVideo({episode,planIds:[p.id],request:'Approve this rehearsal.'});
  return {episode,plan,approve,execute:(p,dispatch)=>executeVideo({episode,planId:p.id},dispatch)};
@@ -5225,4 +5228,58 @@ test('confirmed commerce parity gates new video plans while preserving plan IDs 
 
  const postPlan = f.plan('next-1');
  assert.equal(postPlan.id, baselineNext.id);
+});
+
+test('executeVideo enforces pre-video preview HITL decision, post-approval edits, and unclaimed reservations without blocking cached replay', async t => {
+ const f = fixture(t);
+ const gateFile = path.join(f.episode, '.work/video-routing/preview-gate.json');
+ fs.rmSync(gateFile, { force: true });
+ const p1 = f.plan('preview-gate-1');
+ const p2 = f.plan('preview-gate-2', {}, 's2');
+ let dispatched = 0;
+ const fakeResult = { content: [{ type: 'text', text: '{"ok":true}' }] };
+ const dispatch = async () => { dispatched++; return fakeResult; };
+
+ // 1. Without a preview decision, executeVideo refuses before dispatching.
+ await assert.rejects(f.execute(p1, dispatch), /video_preview_decision_required/);
+ assert.equal(dispatched, 0);
+
+ // 2. Rendering a temporary preview holds execution in awaiting_approval until user approves.
+ const stub = async ({ destPath, width, height }) => {
+   fs.mkdirSync(path.dirname(destPath), { recursive: true });
+   fs.writeFileSync(destPath, 'preview-bytes');
+   return { width, height: height + 200, language: 'en', lines: 0, untranslated: [], tight: [] };
+ };
+ const rendered = await manageVideoPreview({ episode: f.episode, action: 'render', sceneNo: 1 }, { renderSubtitled: stub });
+ await assert.rejects(f.execute(p1, dispatch), /video_preview_approval_required/);
+ assert.equal(dispatched, 0);
+
+ // 3. Approving the scene 1 preview unblocks p1 while scene 2 still asks for a decision.
+ await manageVideoPreview({ episode: f.episode, action: 'approve', reviewId: rendered.reviewId, previewSha256: rendered.preview.sha256, request: 'Approved scene 1 preview' });
+ const out1 = await f.execute(p1, dispatch);
+ assert.deepEqual(out1, fakeResult);
+ assert.equal(dispatched, 1);
+ await assert.rejects(f.execute(p2, dispatch), /video_preview_decision_required/);
+
+ // 4. Skipping preview unblocks p2 immediately, and removing the gate later never blocks cached replay of p1.
+ skipVideoPreview({ episode: f.episode, sceneNo: 2, request: 'Proceed directly with scene 2' });
+ const out2 = await f.execute(p2, dispatch);
+ assert.deepEqual(out2, fakeResult);
+ assert.equal(dispatched, 2);
+
+ // 5. Editing opening.png after scene 1 preview approval invalidates scene 1 preview for new plans.
+ const origPng = fs.readFileSync(path.join(f.episode, 'storyboard/opening.png'));
+ const altPng = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a8L8AAAAASUVORK5CYII=', 'base64');
+ fs.writeFileSync(path.join(f.episode, 'storyboard/opening.png'), altPng);
+ reviewedFixture(f.episode, f.board);
+ const p1Revised = f.plan('preview-gate-1-rev');
+ await assert.rejects(f.execute(p1Revised, dispatch), /video_preview_decision_required/);
+ assert.equal(dispatched, 2);
+
+ // Restore original opening.png and remove gate -> cached replay of p1 still succeeds without a preview decision.
+ fs.writeFileSync(path.join(f.episode, 'storyboard/opening.png'), origPng);
+ reviewedFixture(f.episode, f.board);
+ fs.rmSync(gateFile, { force: true });
+ const replayed = await f.execute(p1, async () => assert.fail('must return cached completion'));
+ assert.deepEqual(replayed, fakeResult);
 });
