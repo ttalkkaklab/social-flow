@@ -1719,6 +1719,11 @@ describe('icon attributes come after every shot\'s characters', () => {
     const saved = start();
     assert.equal(saved.written, true);
     assert.equal(saved.reviewWarning, undefined);
+    // Existing three-panel cast stays writable and emits a non-blocking side advisory (voiceOnly excluded).
+    assert.deepEqual(saved.findings.filter(f => f.code === 'character_side_missing').map(f => f.where), ['mina']);
+    writeFileSync(join(dir, 'sheet-decisions.json'), JSON.stringify({ continueWith: { mina: ['side'] } }));
+    const accepted = writeStorySequences({ path: dir, primaryHookType: 'in_medias_res', expectedSha256: saved.sha256, sequences: [{ id: 'q1', title: '발단', purpose: '만남' }] });
+    assert.deepEqual(accepted.findings.filter(f => f.code === 'character_side_missing'), []);
     const channel = join(root, 'data/c');
     assert.ok(existsSync(join(dir, 'review-files.js')));
     const alias = readFileSync(join(channel, 'storyboards/e/index.html'), 'utf8');

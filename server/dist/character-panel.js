@@ -1,6 +1,6 @@
 import { openaiFrameOptions } from './image-client.js';
 /**
- * character_panel — makes one sheet panel (face close-up, headless front or back) of a shared
+ * character_panel — makes one sheet panel (face close-up, headless front, side or back) of a shared
  * character from its identity.md: the sheet's body words (height, weight, scale, build,
  * proportions, outfit) or face words, the project style and the panel framing, so no panel
  * prompt is written by hand. Runs through the saved image model and records panels.json.
@@ -97,6 +97,32 @@ export function characterPanelRequest(raw) {
         ...(words.expression.length ? [`the sheet's appearance names an expression (${words.expression.join(' ')}) — it stays out of this neutral face panel; set expressions per shot with shot_characters`] : [])];
     const panel = { file: path.basename(call.file), purpose: 'character_reference', view: args.view, ...(words.wardrobe ? { wardrobe: words.wardrobe } : {}), framing: { status: 'not_reviewed' } };
     return { workspace, folder, id, view: args.view, panel, panelsFile, prompt, negativePrompt: call.negativeSent ? negativePrompt : undefined, warnings, ...call };
+}
+/** Inspect four-view sheet progress without ffprobe or file hashing. Never claims complete while registration is pending. */
+export function characterPanelProgress(folder, requestedView, registration) {
+    const { missing } = shared('channel/references/character-panels.js').sheetPanelStatus(folder);
+    const remainingAfterRegistration = registration === 'pending'
+        ? missing.filter((view) => view !== requestedView)
+        : missing;
+    return {
+        missing,
+        requestedView,
+        registration,
+        remainingAfterRegistration,
+        complete: missing.length === 0,
+    };
+}
+/** Human-readable progress line for character_panel text responses. */
+export function formatPanelProgress(progress) {
+    if (progress.registration === 'registered') {
+        return progress.missing.length
+            ? `Remaining sheet panels: ${progress.missing.join(', ')}`
+            : 'Sheet panels complete: face, front, side, back.';
+    }
+    const missingLabel = progress.missing.length ? progress.missing.join(', ') : 'none (retake)';
+    return progress.remainingAfterRegistration.length
+        ? `Sheet progress (registration pending for ${progress.requestedView}): missing [${missingLabel}]; remaining after registering ${progress.requestedView}: ${progress.remainingAfterRegistration.join(', ')}.`
+        : `Sheet progress (registration pending for ${progress.requestedView}): register ${progress.requestedView} in panels.json to finish face, front, side, back.`;
 }
 /** Record a generated panel in panels.json; the other slots stay. */
 export function recordCharacterPanel(request) {

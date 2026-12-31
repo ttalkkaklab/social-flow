@@ -448,7 +448,7 @@ assets. The 2.5 docs drop this warning and provide caption negative control inst
 advice is **2.0-specific**.
 
 **6. Check the take for duplicate people.**
-A model can treat the three views on a sheet as separate people. The video planner sends one
+A model can treat the panels on a sheet as separate people. The video planner sends one
 sheet per character and labels its views as that same person. Review the result for a
 second figure, a copied sheet layout, or a face that appears outside the requested crop.
 Seedance checks the approval for each portrait file separately.
@@ -489,8 +489,9 @@ sends all three; two characters send each face, then each front (`character-pane
 `canonicalReferences`, the still-image layout). The face supplies the complete
 head. The headless panels supply the build. A missing panel is reported (`character_panel_missing`), never replaced by a body-only
 picture.
-Keep body, back and face reference images locally. All three must be stored before
-a new character reference set is complete. The video planner derives its sheet from the
+Keep face, front, side and back reference images locally. All four must be stored before
+a new character reference set is complete (an existing three-view sheet without `side` asks before
+drawing). The video planner derives its sheet from the
 registered originals, including the side. Keep the original files in the manifest for still images and future changes.
 
 **The body panel's `wardrobe` entry decides whether it carries the costume.** A `fitting`

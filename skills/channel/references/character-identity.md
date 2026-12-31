@@ -31,9 +31,11 @@ Then compile the selected identities into the episode cast. New identities use
 `identity.md` as the single source; `cast.json` locates it rather than creating a
 parallel `identity.json`. Resolve only missing facts needed by the next operation.
 A draft sheet with pending fields is valid planning progress, but the episode story waits
-for media: `story_sequence` refuses to start until every `cast.json` entry has its identity
-and, unless it is a `voiceOnly` narrator who is never seen, its face, front and back panels
-(`character_panel`). A template match is not a complete character, and media generation
+for media: make all four panels (`face`, `front`, `side`, `back`) for every new non-`voiceOnly`
+character with `character_panel`. `story_sequence` refuses to start until every non-`voiceOnly`
+`cast.json` entry has its identity and at least its face, front and back panels, warns when an
+existing sheet lacks `side`, and `shot_image` asks the user before drawing from a sheet without
+`side`. A template match is not a complete character, and media generation
 still needs authorization.
 
 ## Author and validate
@@ -111,10 +113,10 @@ for provider mappings and the distinction between sample imitation and exact spe
 
 ## Generate and use
 
-1. Author the identity before images, then make each panel with `character_panel`
-   (`view` face, front, back). It builds the prompt from the sheet — the face takes
-   `appearance`. The headless front and back take height, weight, build and
-   proportions. Prefer a fitted T-shirt and short mid-thigh shorts in both body views.
+1. Author the identity before images, then make all four panels with `character_panel`
+   (`view` face, front, side, back). It builds the prompt from the sheet — the face takes
+   `appearance`. The headless front, side and back take height, weight, build and
+   proportions. Prefer a fitted T-shirt and short mid-thigh shorts across all three body views.
    Keep the usual scene wardrobe in `physical.outfit`. Use `wardrobe:"character"`
    when the user requests the costume on the sheet or it is part of the character's body.
    Describe structure in `appearance` — bone shape, eyes, skin, hair — and leave expressions
@@ -133,7 +135,10 @@ for provider mappings and the distinction between sample imitation and exact spe
 2. Follow the saved image model and [image routing](../../_shared/image-routing.md).
    Generate and inspect the face close-up first, then use the identity and approved
    design references to create the headless front and the matching side and back.
-   Keep each panel in a separate file.
+   Keep each panel in a separate file. After a host handoff or generic API completion,
+   register the slot in `panels.json` and refresh the sheet; on Flow-bound channels also
+   rebuild `flow-turnaround.png` and resync the character after adding or changing `side`.
+   Before drawing outfit previews or other character-derived pictures, check all four panels.
    Image calls take the panels as they are. The video planner builds its own sheet from them.
 3. On bound channels use [Flow voice sync](../../_shared/flow-voice.md) for every voice.
    Otherwise cast one voice and generate its sample with

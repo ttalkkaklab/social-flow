@@ -128,9 +128,9 @@ the selected ID into the board. The [opening review](../storyboard/references/op
 runs after each completed synopsis and on the board once the staging sheets and the real looks are settled. Each scene receives the [independent camera check](../review-camera/SKILL.md#before-authoring-prompts) before prompt authoring. Full-episode reviews run on request. Spending limits, generation authorization and adapter
 input validation stay. Work in this order:
 
-1. Characters — identity text (`character_manage`) and sheet images (`character_panel`, which draws
-   each panel from the identity's body and face fields; `assets/characters/<id>/`, `panels.json`),
-   then the episode cast in `storyboard/cast.json`:
+1. Characters — identity text (`character_manage`) and all four sheet images (`character_panel`:
+   `face`, `front`, `side`, `back`, drawn from the identity's body and face fields;
+   `assets/characters/<id>/`, `panels.json`), then the episode cast in `storyboard/cast.json`:
    `{"characters":[{"id":"mina","source":"../../../assets/characters/mina/identity.md"}]}`.
    A narrator who is never seen takes `"voiceOnly": true` and needs no panels.
 2. Write the selected scenario's actions and spoken words first. At each pivotal
@@ -202,10 +202,13 @@ The story tools refuse a layer whose parent is missing (`story_order`): `shot_ch
 waits for a story with no gaps, `shot_icons` for every shot's characters, `shot_image` for
 every shot's icon attributes. Action, closing state and diegetic sound can be set before images. Inspected cast positions use the owning shot's opening image. An explicit prompt request can stop with the saved text before generation.
 
-The cast gate (user directive, 2026-11-01): `storyboard_sequence` refuses to start a board inside an
+The cast gate (user directive, 2026-11-01; side view, 2026-12-23): make all four panels (`face`,
+`front`, `side`, `back`) for new characters. `storyboard_sequence` refuses to start a board inside an
 episode, and `storyboard_scene`/`storyboard_shot` refuse to continue a story-first one, until `cast.json` names at least one character (`cast_required`), each entry's `source`
 is an existing `assets/characters/<id>/identity.md` (`cast_source_missing`) and every entry
-without `voiceOnly` has its face, front and back panels (`character_panel_missing`). On a
+without `voiceOnly` has at least its face, front and back panels (`character_panel_missing`); an existing
+sheet missing only `side` emits a non-blocking `character_side_missing` warning and asks once at `shot_image`
+(`character_sheet_incomplete`). On a
 story-first board `shot_characters` and `shot_dialogue` repeat that check, take the cast from
 `cast.json` alone and refuse a `voiceOnly` character on screen (`cast_voice_only`). A synopsis-only
 request ends with its checked prose, opening review receipt and findings.

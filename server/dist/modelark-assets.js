@@ -401,7 +401,7 @@ function usesPortraitLibrary(identity, file, faceDeclared) {
     const panels = existsSync(manifest) ? JSON.parse(readFileSync(manifest, 'utf8')).panels : {};
     const facePanel = /^sheet-[a-f0-9]{64}\.png$/.test(file) || [panels?.face?.file, panels?.msr?.file].includes(file);
     // The shot-level declaration also accompanies ordinary fitting panels in a mixed request.
-    if (!facePanel && [panels?.front?.file, panels?.back?.file].includes(file))
+    if (!facePanel && [panels?.front?.file, panels?.side?.file, panels?.back?.file].includes(file))
         return false;
     if (faceDeclared === true)
         return true;

@@ -153,7 +153,7 @@ function enclosingBoard(file) {
 }
 function panelOutput(file, assetId) {
     const folder = path.dirname(file), id = path.basename(folder);
-    return ['face', 'front', 'back'].some(view => assetId === id + '-' + view) &&
+    return ['face', 'front', 'side', 'back'].some(view => assetId === id + '-' + view) &&
         path.basename(path.dirname(folder)) === 'characters' && path.basename(path.dirname(path.dirname(folder))) === 'assets' &&
         fs.existsSync(path.join(folder, 'identity.md'));
 }

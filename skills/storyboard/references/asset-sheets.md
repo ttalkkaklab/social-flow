@@ -12,7 +12,7 @@ silently bypassed. Required real-object evidence must be ready before drawing th
   Read/create `assets/characters/<id>/identity.md`, export the shared character sheet, and
   bind the selected identities through `cast.json` and `SB_DOC.characters`. Include identity,
   appearance, wardrobe, behavior and speech/voice choices, marking unresolved fields honestly.
-  New visual sheets use headless front/back mannequin panels and one face close-up;
+  New visual sheets use headless front, side and back mannequin panels and one face close-up;
   follow the linked character-panel contract for generation and legacy reuse.
 - **Props and changes of clothes** follow [prop research](prop-research.md). Search and
   inspect three or more real pictures per sheet before registration. When all search tools

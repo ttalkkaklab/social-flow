@@ -397,10 +397,12 @@ Keep canvas selection separate from length: `window.FORMAT` remains the renderer
 Follow [character preparation](../channel/references/character-identity.md#prepare-the-shared-sheet-before-episode-authoring).
 Read actual identities, export shared sheets and snapshot the characters this episode may use in
 `cast.json` (`id` and `source`, the path to their `identity.md`; `"voiceOnly": true` for a narrator
-who is never seen). Complete their face, front and back panels before text authoring, text-only
-requests included: `storyboard_sequence` refuses to start the episode board until every entry has its
-identity and, unless `voiceOnly`, its panels (`cast_required`, `cast_source_missing`,
-`character_panel_missing`). Cast only needed people, with specific wants and distinct speech;
+who is never seen). Complete all four panels (`face`, `front`, `side`, `back`) for every new
+non-`voiceOnly` character before text authoring, text-only requests included: `storyboard_sequence`
+refuses to start the episode board until every non-`voiceOnly` entry has its identity and at least
+its face, front and back panels (`cast_required`, `cast_source_missing`, `character_panel_missing`),
+warns (`character_side_missing`) when an existing sheet lacks `side`, and `shot_image` asks the user
+whether to complete `side` or continue (`character_sheet_incomplete`). Cast only needed people, with specific wants and distinct speech;
 select a narrator only when the expression needs one. Do not invent existing IDs or voices.
 When the episode applies clichés, a character type is chosen here with the cast, not after the
 story is settled ([cliché use](references/cliche-use.md#3-three-places-in-the-writing-order)).

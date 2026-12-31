@@ -130,8 +130,10 @@ Project settings readiness does not mean character readiness. Before continuing 
 an episode, follow [shared character preparation](../channel/references/character-identity.md#prepare-the-shared-sheet-before-episode-authoring).
 Create/reuse the needed identity drafts with `character_manage` (it exports the bundled sheets) before
 candidate writing. Do not generate media during project setup or substitute an
-ad hoc page for the shared sheet. Report absent images as pending: the episode story waits for
-each cast member's face, front and back panels (`story_sequence` refuses until they exist).
+ad hoc page for the shared sheet. Report absent images as pending: new characters make all four
+panels (`face`, `front`, `side`, `back`) with `character_panel`, and the episode story waits for
+at least each non-`voiceOnly` cast member's face, front and back panels (`story_sequence` refuses
+until they exist and warns when `side` is missing).
 
 ## Starting subsequent episodes
 

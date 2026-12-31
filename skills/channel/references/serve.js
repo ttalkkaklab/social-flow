@@ -336,7 +336,7 @@ function characterEntry(root, slug, id, notes) {
   const dir = path.join(channelDir(root, slug), 'assets', 'characters', id);
   if (!isDir(dir) || !insideReal(channelDir(root, slug), dir)) return null;
   const identity = readInside(channelDir(root, slug), path.join(dir, 'identity.md'));
-  // Real panel sets are not uniform — face/body/back per the contract, front.png before it,
+  // Real panel sets are not uniform — face/body/side/back per the contract, front.png before it,
   // real.png for the live-action one, head-closeup-*.png for a series — so every image
   // file in the directory is listed, and subdirectories (voice-audition/) are left alone.
   const images = listFiles(dir).filter((f) => IMAGE_RE.test(f)).sort(byPanel);
@@ -1103,7 +1103,7 @@ function selftest() {
       const hero = cs.body[0];
       ok('name from identity.md H1 without the "(id)" tail', hero.name === '히어로');
       ok('images list files only (voice-audition/ ignored)', hero.images.length === 4);
-      ok('panels sort face → front → back, shorter name first within a rank',
+      ok('panels sort face → front → side → back, shorter name first within a rank',
         hero.images.map((im) => im.file).join(' ') === 'face.png head-closeup-old.png body.png back.png');
       ok('the card thumbnail is the face panel', hero.images[0].file === 'face.png');
       ok('voice.wav and the catalog note', hero.voice === '/files/alpha/assets/characters/hero/voice.wav' && hero.note === '주인공 — 파란 로봇');

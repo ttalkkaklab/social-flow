@@ -87,11 +87,11 @@ export function manageCharacter(raw) {
     source = /^#\s+.+$/m.test(source) ? source.replace(/^#\s+.+$/m, () => `# ${args.name}`) : `# ${args.name}\n\n${source}`;
     mkdirSync(folder, { recursive: true });
     writeFileSync(file, source);
-    // What the sheet still needs before production: the pending basics, the three panels and the voice.
+    // What the sheet still needs before production: the pending basics, the four panels and the voice.
     const basics = [...REQUIRED.identity.map(k => ['identity', k]), ['physical', 'heightCm']]
         .filter(([g, k]) => (character[g][k]).status === 'pending').map(([g, k]) => `${g}.${k}`);
-    const { inspectPanels } = load('../../skills/channel/references/character-panels.js');
-    const images = ['face', 'front', 'back'].filter(view => !inspectPanels(folder).slots[view]);
+    const { sheetPanelStatus } = load('../../skills/channel/references/character-panels.js');
+    const images = sheetPanelStatus(folder).missing;
     let voice = 'missing';
     try {
         voice = load('../../skills/_shared/character-voice.js').identityVoice(source, { optional: true }) ? 'selected' : 'missing';
