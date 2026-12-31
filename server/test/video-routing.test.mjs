@@ -5250,7 +5250,7 @@ test('executeVideo enforces pre-video preview HITL decision, post-approval edits
    fs.writeFileSync(destPath, 'preview-bytes');
    return { width, height: height + 200, language: 'en', lines: 0, untranslated: [], tight: [] };
  };
- const rendered = await manageVideoPreview({ episode: f.episode, action: 'render', sceneNo: 1 }, { renderSubtitled: stub });
+ const rendered = await manageVideoPreview({ episode: f.episode, action: 'render', sceneNo: 1, subtitleLanguage: 'en' }, { renderSubtitled: stub });
  await assert.rejects(f.execute(p1, dispatch), /video_preview_approval_required/);
  assert.equal(dispatched, 0);
 

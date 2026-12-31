@@ -1168,11 +1168,29 @@ bpy.ops.wm.save_as_mainfile(filepath=bpy.data.filepath)
       assert.equal(readScenes(board).SCENES[0].visual.stagingPreview.contact.summary,undefined);
       assert.deepEqual(reply.shots[0].contact,{...stills.shots[0].contact,samples:reply.shots[0].contact.samples});
       assert.equal(typeof reply.shots[0].contact.samples,'string');
-      // A round that names no language keeps the one of the last subtitled copy.
+      // Omitting subtitleLanguage on animatic clips:'all' produces a clean reel without running subtitles.
+      const cleanOnly=await manageLocation({action:'animatic',board,sceneNo:1,clips:'all'});
+      assert.equal(cleanOnly.captioned,undefined);
+      assert.equal(cleanOnly.captionWarning,undefined);
+
+      // Explicit subtitleLanguage requires complete translations when it differs from STORY.language; missing translations keep the clean reel.
       const earlier=readScenes(board);
-      earlier.SB_DOC.stagingAnimatics[1].captioned={language:'ko'};
+      earlier.STORY={...(earlier.STORY||{}),language:'en'};
       L.saveBoard(board,earlier);
-      const result=await manageLocation({action:'animatic',board,sceneNo:1,clips:'all'});
+      const missingLoc=await manageLocation({action:'animatic',board,sceneNo:1,clips:'all',subtitleLanguage:'ko'});
+      assert.equal(missingLoc.captioned,undefined);
+      assert.match(missingLoc.captionWarning||'',/complete ko translations/i);
+      assert.ok(Array.isArray(missingLoc.captionUntranslated)&&missingLoc.captionUntranslated.length>0);
+
+      // Supply complete Korean translations for the scene summaries and rerun with explicit subtitleLanguage:'ko'.
+      const locEntries=[...new Set(missingLoc.captionUntranslated.map(row=>row.text))].map((source,idx)=>({
+        source,
+        translations:{ko:`장면 요약 ${idx+1}`},
+      }));
+      fs.writeFileSync(path.join(path.dirname(board),'review-localization.json'),JSON.stringify({
+        version:1,sourceLanguage:'en',languages:['en','ko'],entries:locEntries,
+      }));
+      const result=await manageLocation({action:'animatic',board,sceneNo:1,clips:'all',subtitleLanguage:'ko'});
       assert.equal(result.shots[0].reused,true);
       assert.equal(result.shots[1].firstFrame,stills.shots[1].firstFrame);
       assert.equal(path.join(path.dirname(board),result.shots[0].clip),movingClip);

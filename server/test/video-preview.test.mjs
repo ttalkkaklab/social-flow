@@ -68,11 +68,32 @@ const stubRenderer = async ({ destPath, width, height, language, captionPlan }) 
     width,
     height: height + 200,
     language: captionPlan.language ?? language ?? 'vi',
+    bundleLanguage: captionPlan.bundleLanguage ?? null,
     lines: captionPlan.lines,
     untranslated: captionPlan.untranslated,
+    unresolved: captionPlan.unresolved ?? [],
     tight: captionPlan.tight,
+    dropped: captionPlan.dropped ?? [],
   };
 };
+
+function writeKoLocalization(sbDir, overrides = {}) {
+  const entries = {
+    'Bơ bước vào.': '버가 들어온다.',
+    'Bơ': '버',
+    'Chị cười hả?': '누나 웃었어요?',
+    ...overrides,
+  };
+  fs.writeFileSync(
+    path.join(sbDir, 'review-localization.json'),
+    JSON.stringify({
+      version: 1,
+      sourceLanguage: 'vi',
+      languages: ['vi', 'ko'],
+      entries: Object.entries(entries).map(([source, ko]) => ({ source, translations: { ko } })),
+    }),
+  );
+}
 
 test('status starts in decision_required and skip unblocks video generation immediately', async t => {
   const { episode } = makeEpisode(t);
@@ -92,7 +113,8 @@ test('status starts in decision_required and skip unblocks video generation imme
 });
 
 test('post-approval edits and newly added shots invalidate approval for affected shots while keeping unchanged shots approved (P0-1)', async t => {
-  const { episode, imgDir, board, writeBoard } = makeEpisode(t);
+  const { episode, sbDir, imgDir, board, writeBoard } = makeEpisode(t);
+  writeKoLocalization(sbDir);
   const rendered = await manageVideoPreview({ episode, action: 'render', subtitleLanguage: 'ko' }, { renderSubtitled: stubRenderer });
   assert.equal(rendered.status, 'awaiting_approval');
   await manageVideoPreview({
@@ -109,7 +131,7 @@ test('post-approval edits and newly added shots invalidate approval for affected
   fs.writeFileSync(path.join(imgDir, 's0001.png'), PNG_B);
   assert.throws(() => requirePreVideoPreviewDecision(episode, ['s0001'], 1), /video_preview_decision_required/);
   assert.doesNotThrow(() => requirePreVideoPreviewDecision(episode, ['s0002'], 2));
-  const st1 = await manageVideoPreview({ episode, action: 'status', sceneNo: 1 });
+  const st1 = await manageVideoPreview({ episode, action: 'status', sceneNo: 1, subtitleLanguage: 'ko' });
   assert.equal(st1.status, 'decision_required');
   assert.equal(st1.shots[0].reason, 'approved_inputs_changed');
 
@@ -119,7 +141,7 @@ test('post-approval edits and newly added shots invalidate approval for affected
   assert.throws(() => requirePreVideoPreviewDecision(episode, ['s0002'], 2), /video_preview_decision_required/);
 
   // Re-render and approve scene 1, then add a new shot s0003 to scene 1 -> s0003 requires its own decision.
-  const s1Render = await manageVideoPreview({ episode, action: 'render', sceneNo: 1 }, { renderSubtitled: stubRenderer });
+  const s1Render = await manageVideoPreview({ episode, action: 'render', sceneNo: 1, subtitleLanguage: 'ko' }, { renderSubtitled: stubRenderer });
   await manageVideoPreview({ episode, action: 'approve', reviewId: s1Render.reviewId, sceneNo: 1, request: 'Scene 1 approved' });
   assert.doesNotThrow(() => requirePreVideoPreviewDecision(episode, ['s0001'], 1));
 
@@ -134,11 +156,11 @@ test('post-approval edits and newly added shots invalidate approval for affected
 test('scoped reviews and unrelated skips stay isolated and mismatched approval scope is refused (P0-2)', async t => {
   const { episode } = makeEpisode(t);
   // Approve A -> render A again -> skip B -> A must remain awaiting_approval while B is skipped.
-  const firstA = await manageVideoPreview({ episode, action: 'render', sceneNo: 1 }, { renderSubtitled: stubRenderer });
+  const firstA = await manageVideoPreview({ episode, action: 'render', sceneNo: 1, subtitleLanguage: 'vi' }, { renderSubtitled: stubRenderer });
   await manageVideoPreview({ episode, action: 'approve', reviewId: firstA.reviewId, request: 'Approve A' });
   assert.doesNotThrow(() => requirePreVideoPreviewDecision(episode, ['s0001'], 1));
 
-  const secondA = await manageVideoPreview({ episode, action: 'render', sceneNo: 1 }, { renderSubtitled: stubRenderer });
+  const secondA = await manageVideoPreview({ episode, action: 'render', sceneNo: 1, subtitleLanguage: 'vi' }, { renderSubtitled: stubRenderer });
   skipVideoPreview({ episode, sceneNo: 2, request: 'Skip B only' });
 
   // A must STILL be blocked awaiting approval; B is allowed.
@@ -155,7 +177,7 @@ test('scoped reviews and unrelated skips stay isolated and mismatched approval s
 
   // Approve A cleanly, then render B -> status for approved A remains approved even while B awaits approval.
   await manageVideoPreview({ episode, action: 'approve', reviewId: secondA.reviewId, sceneNo: 1, request: 'Approve A again' });
-  await manageVideoPreview({ episode, action: 'render', sceneNo: 2 }, { renderSubtitled: stubRenderer });
+  await manageVideoPreview({ episode, action: 'render', sceneNo: 2, subtitleLanguage: 'vi' }, { renderSubtitled: stubRenderer });
   const statusA = await manageVideoPreview({ episode, action: 'status', sceneNo: 1 });
   const statusB = await manageVideoPreview({ episode, action: 'status', sceneNo: 2 });
   assert.equal(statusA.status, 'approved');
@@ -167,7 +189,7 @@ test('scoped reviews and unrelated skips stay isolated and mismatched approval s
 test('concurrent renders use immutable files, hold execution during rendering, and preserve holds on failure (P0-3)', async t => {
   const { episode, imgDir } = makeEpisode(t);
   // First approve scene 1.
-  const init = await manageVideoPreview({ episode, action: 'render', sceneNo: 1 }, { renderSubtitled: stubRenderer });
+  const init = await manageVideoPreview({ episode, action: 'render', sceneNo: 1, subtitleLanguage: 'vi' }, { renderSubtitled: stubRenderer });
   await manageVideoPreview({ episode, action: 'approve', reviewId: init.reviewId, request: 'Approve initial' });
   assert.doesNotThrow(() => requirePreVideoPreviewDecision(episode, ['s0001'], 1));
 
@@ -178,7 +200,7 @@ test('concurrent renders use immutable files, hold execution during rendering, a
   const firstGate = new Promise(resolve => { finishFirst = resolve; });
 
   const render1Promise = manageVideoPreview(
-    { episode, action: 'render', sceneNo: 1 },
+    { episode, action: 'render', sceneNo: 1, subtitleLanguage: 'vi' },
     {
       renderSubtitled: async params => {
         releaseFirst();
@@ -194,7 +216,7 @@ test('concurrent renders use immutable files, hold execution during rendering, a
 
   // Mutate image and run render2 to completion while render1 is still in flight.
   fs.writeFileSync(path.join(imgDir, 's0001.png'), PNG_B);
-  const render2 = await manageVideoPreview({ episode, action: 'render', sceneNo: 1 }, { renderSubtitled: stubRenderer });
+  const render2 = await manageVideoPreview({ episode, action: 'render', sceneNo: 1, subtitleLanguage: 'vi' }, { renderSubtitled: stubRenderer });
   assert.equal(render2.status, 'awaiting_approval');
 
   // Now let stale render1 finish -> it MUST be marked superseded and cannot overwrite render2.
@@ -211,7 +233,7 @@ test('concurrent renders use immutable files, hold execution during rendering, a
   await manageVideoPreview({ episode, action: 'approve', reviewId: render2.reviewId, request: 'Approve render2' });
   await assert.rejects(
     manageVideoPreview(
-      { episode, action: 'render', sceneNo: 1 },
+      { episode, action: 'render', sceneNo: 1, subtitleLanguage: 'vi' },
       { renderSubtitled: async () => { throw new Error('ffmpeg exploded'); } },
     ),
     /ffmpeg exploded/,
@@ -240,7 +262,7 @@ test('mixed-media episodes exclude non-generated cards and shot-video enforces s
   board.SCENES[0].visual = { bg: 'images/s0001.png' };
   writeBoard();
   await assert.rejects(
-    manageVideoPreview({ episode, action: 'render', sceneNo: 1 }, { renderSubtitled: stubRenderer }),
+    manageVideoPreview({ episode, action: 'render', sceneNo: 1, subtitleLanguage: 'vi' }, { renderSubtitled: stubRenderer }),
     /shot_image_missing/,
   );
 
@@ -249,7 +271,7 @@ test('mixed-media episodes exclude non-generated cards and shot-video enforces s
   board.SCENES[0].visual = { guideFrames: [{ path: 'images/missing-guide.png', required: true }] };
   writeBoard();
   await assert.rejects(
-    manageVideoPreview({ episode, action: 'render', sceneNo: 1 }, { renderSubtitled: stubRenderer }),
+    manageVideoPreview({ episode, action: 'render', sceneNo: 1, subtitleLanguage: 'vi' }, { renderSubtitled: stubRenderer }),
     /shot_guide_image_missing/,
   );
 
@@ -260,7 +282,7 @@ test('mixed-media episodes exclude non-generated cards and shot-video enforces s
   board.SCENES[0].visual = {};
   writeBoard();
   await assert.rejects(
-    manageVideoPreview({ episode, action: 'render', sceneNo: 1 }, { renderSubtitled: stubRenderer }),
+    manageVideoPreview({ episode, action: 'render', sceneNo: 1, subtitleLanguage: 'vi' }, { renderSubtitled: stubRenderer }),
     /shot_image_missing/,
   );
 });
@@ -309,7 +331,7 @@ test('production copy respects parent holds and reviewMovies blocks renamed pare
   fs.mkdirSync(path.join(copyEp, 'storyboard'), { recursive: true });
   fs.cpSync(sbDir, path.join(copyEp, 'storyboard'), { recursive: true });
 
-  const parentRender = await manageVideoPreview({ episode, action: 'render', sceneNo: 1 }, { renderSubtitled: stubRenderer });
+  const parentRender = await manageVideoPreview({ episode, action: 'render', sceneNo: 1, subtitleLanguage: 'vi' }, { renderSubtitled: stubRenderer });
   // Skip inside the copy cannot bypass an active awaiting_approval hold on the parent episode.
   skipVideoPreview({ episode: copyEp, request: 'Skip inside copy' });
   assert.throws(() => requirePreVideoPreviewDecision(copyEp, ['s0001'], 1), /video_preview_approval_required/);
@@ -357,7 +379,7 @@ test('unattended skip validates standing authorization and never overrides an in
   fs.writeFileSync(path.join(growthDir, 'growth-plan.md'), '---\nstatus: approved # live\nautoproduce: # enabled with comment\n  enabled: true # active\n---\n');
 
   // Interactive preview hold still cannot be cleared by an unattended skip.
-  const pending = await manageVideoPreview({ episode, action: 'render', sceneNo: 1 }, { renderSubtitled: stubRenderer });
+  const pending = await manageVideoPreview({ episode, action: 'render', sceneNo: 1, subtitleLanguage: 'vi' }, { renderSubtitled: stubRenderer });
   assert.throws(
     () => skipVideoPreview({ episode, unattended: true, request: 'Growth tick skip' }),
     /video_preview_approval_required/,
@@ -416,7 +438,7 @@ test('round-2 regressions: partial overlap never drops hold, approve requires id
   let finishPair;
   const pairGate = new Promise(resolve => { finishPair = resolve; });
   const pairPromise = manageVideoPreview(
-    { episode, action: 'render' },
+    { episode, action: 'render', subtitleLanguage: 'vi' },
     {
       renderSubtitled: async params => {
         releasePair();
@@ -426,7 +448,7 @@ test('round-2 regressions: partial overlap never drops hold, approve requires id
     },
   );
   await pairStarted;
-  const singleA = await manageVideoPreview({ episode, action: 'render', sceneNo: 1 }, { renderSubtitled: stubRenderer });
+  const singleA = await manageVideoPreview({ episode, action: 'render', sceneNo: 1, subtitleLanguage: 'vi' }, { renderSubtitled: stubRenderer });
   finishPair();
   const pairResult = await pairPromise;
   assert.equal(pairResult.status, 'awaiting_approval');
@@ -463,13 +485,13 @@ test('round-2 regressions: partial overlap never drops hold, approve requires id
     ],
   };
   writeBoard();
-  const rNoGuide = await manageVideoPreview({ episode, action: 'render', sceneNo: 1, includeGuideFrames: false }, { renderSubtitled: stubRenderer });
+  const rNoGuide = await manageVideoPreview({ episode, action: 'render', sceneNo: 1, includeGuideFrames: false, subtitleLanguage: 'vi' }, { renderSubtitled: stubRenderer });
   await manageVideoPreview({ episode, action: 'approve', reviewId: rNoGuide.reviewId, request: 'Approve opening only' });
   assert.doesNotThrow(() => requirePreVideoPreviewDecision(episode, ['s0001'], 1));
   fs.writeFileSync(path.join(imgDir, 'guide1.png'), PNG_B);
   assert.throws(() => requirePreVideoPreviewDecision(episode, ['s0001'], 1), /video_preview_decision_required/);
 
-  const rWithGuide = await manageVideoPreview({ episode, action: 'render', sceneNo: 1 }, { renderSubtitled: stubRenderer });
+  const rWithGuide = await manageVideoPreview({ episode, action: 'render', sceneNo: 1, subtitleLanguage: 'vi' }, { renderSubtitled: stubRenderer });
   await manageVideoPreview({ episode, action: 'approve', reviewId: rWithGuide.reviewId, request: 'Approve with guide' });
   board.SCENES[0].moments[1].atFrame = 24;
   writeBoard();
@@ -490,7 +512,7 @@ test('round-2 regressions: partial overlap never drops hold, approve requires id
   skipVideoPreview({ episode: ep2.episode, request: 'Skip before missing shot' });
   ep2.board.SCENES.push({ id: 's0003', scene: 2, duration: 1.5, referenceImage: 'images/missing.png', narration: [] });
   ep2.writeBoard();
-  await assert.rejects(manageVideoPreview({ episode: ep2.episode, action: 'render' }, { renderSubtitled: stubRenderer }), /shot_image_missing/);
+  await assert.rejects(manageVideoPreview({ episode: ep2.episode, action: 'render', subtitleLanguage: 'vi' }, { renderSubtitled: stubRenderer }), /shot_image_missing/);
   fs.writeFileSync(path.join(ep2.imgDir, 'missing.png'), PNG_A);
   assert.throws(() => requirePreVideoPreviewDecision(ep2.episode, ['s0001'], 1), /video_preview_failed/);
 
@@ -508,28 +530,126 @@ test('round-2 regressions: partial overlap never drops hold, approve requires id
     ],
   };
   ep3.writeBoard();
-  const r12 = await manageVideoPreview({ episode: ep3.episode, action: 'render', sceneNo: 1, fps: 12, includeGuideFrames: false }, { renderSubtitled: stubRenderer });
+  const r12 = await manageVideoPreview({ episode: ep3.episode, action: 'render', sceneNo: 1, fps: 12, includeGuideFrames: false, subtitleLanguage: 'vi' }, { renderSubtitled: stubRenderer });
   await manageVideoPreview({ episode: ep3.episode, action: 'approve', reviewId: r12.reviewId, request: 'Approve 12fps' });
   assert.doesNotThrow(() => requirePreVideoPreviewDecision(ep3.episode, ['s0001'], 1));
   ep3.board.SCENES[0].moments[1].atFrame = 36;
   ep3.writeBoard();
   assert.throws(() => requirePreVideoPreviewDecision(ep3.episode, ['s0001'], 1), /video_preview_decision_required/);
 
-  const rGuide = await manageVideoPreview({ episode: ep3.episode, action: 'render', sceneNo: 1, includeGuideFrames: false }, { renderSubtitled: stubRenderer });
+  const rGuide = await manageVideoPreview({ episode: ep3.episode, action: 'render', sceneNo: 1, includeGuideFrames: false, subtitleLanguage: 'vi' }, { renderSubtitled: stubRenderer });
   await manageVideoPreview({ episode: ep3.episode, action: 'approve', reviewId: rGuide.reviewId, request: 'Approve actionGuides' });
   fs.writeFileSync(path.join(ep3.imgDir, 'mid.png'), PNG_B);
   assert.throws(() => requirePreVideoPreviewDecision(ep3.episode, ['s0001'], 1), /video_preview_decision_required/);
 
-  const rEnd = await manageVideoPreview({ episode: ep3.episode, action: 'render', sceneNo: 1 }, { renderSubtitled: stubRenderer });
+  const rEnd = await manageVideoPreview({ episode: ep3.episode, action: 'render', sceneNo: 1, subtitleLanguage: 'vi' }, { renderSubtitled: stubRenderer });
   await manageVideoPreview({ episode: ep3.episode, action: 'approve', reviewId: rEnd.reviewId, request: 'Approve first_last end' });
   fs.writeFileSync(path.join(ep3.imgDir, 'end.png'), PNG_B);
   assert.throws(() => requirePreVideoPreviewDecision(ep3.episode, ['s0001'], 1), /video_preview_decision_required/);
 
   // Approve of [s0001, s0002] while a newer [s0001] review is pending accurately reports readyForVideo:false.
   const ep4 = makeEpisode(t);
-  const fullR = await manageVideoPreview({ episode: ep4.episode, action: 'render' }, { renderSubtitled: stubRenderer });
-  await manageVideoPreview({ episode: ep4.episode, action: 'render', sceneNo: 1 }, { renderSubtitled: stubRenderer });
+  const fullR = await manageVideoPreview({ episode: ep4.episode, action: 'render', subtitleLanguage: 'vi' }, { renderSubtitled: stubRenderer });
+  await manageVideoPreview({ episode: ep4.episode, action: 'render', sceneNo: 1, subtitleLanguage: 'vi' }, { renderSubtitled: stubRenderer });
   const appFull = await manageVideoPreview({ episode: ep4.episode, action: 'approve', reviewId: fullR.reviewId, request: 'Approve older full' });
   assert.equal(appFull.readyForVideo, false);
   assert.equal(appFull.status, 'awaiting_approval');
+});
+
+test('user-language subtitle enforcement, preflight holds, approval completeness, malformed localization, and concurrency invariants', async t => {
+  // 1. render without subtitleLanguage is rejected by schema; non-linguistic tags (und) are rejected.
+  const ep1 = makeEpisode(t);
+  await assert.rejects(manageVideoPreview({ episode: ep1.episode, action: 'render' }, { renderSubtitled: stubRenderer }), /render requires subtitleLanguage/);
+  await assert.rejects(manageVideoPreview({ episode: ep1.episode, action: 'render', subtitleLanguage: 'und' }, { renderSubtitled: stubRenderer }), /valid BCP-47/);
+
+  // 2. Prior skip is invalidated when a replacement render fails with video_preview_translations_required (P0-1).
+  skipVideoPreview({ episode: ep1.episode, request: 'Initial skip' });
+  assert.doesNotThrow(() => requirePreVideoPreviewDecision(ep1.episode, ['s0001'], 1));
+  await assert.rejects(
+    manageVideoPreview({ episode: ep1.episode, action: 'render', subtitleLanguage: 'ko' }, { renderSubtitled: stubRenderer }),
+    /video_preview_translations_required/,
+  );
+  assert.throws(() => requirePreVideoPreviewDecision(ep1.episode, ['s0001'], 1), /video_preview_failed/);
+
+  // 3. status reports subtitle readiness without mutating gate state, including languageMismatch on awaiting previews.
+  const stMissing = await manageVideoPreview({ episode: ep1.episode, action: 'status', subtitleLanguage: 'ko' });
+  assert.equal(stMissing.subtitles.ready, false);
+  assert.equal(stMissing.subtitles.reason, 'translations_required');
+  assert.ok(stMissing.subtitles.untranslated.some(row => row.text === 'Chị cười hả?'));
+
+  // Render in vi -> status requesting ko reports languageMismatch:true.
+  await manageVideoPreview({ episode: ep1.episode, action: 'render', subtitleLanguage: 'vi' }, { renderSubtitled: stubRenderer });
+  const stMismatch = await manageVideoPreview({ episode: ep1.episode, action: 'status', subtitleLanguage: 'ko' });
+  assert.equal(stMismatch.status, 'awaiting_approval');
+  assert.equal(stMismatch.subtitles.languageMismatch, true);
+  assert.equal(stMismatch.subtitles.awaitingPreviewLanguage, 'vi');
+
+  // 4. Locale variant ko-KR matches ko bundle column, renders cleanly, and passes approval + live revalidation.
+  writeKoLocalization(ep1.sbDir);
+  const krRender = await manageVideoPreview({ episode: ep1.episode, action: 'render', subtitleLanguage: 'ko-kr' }, { renderSubtitled: stubRenderer });
+  assert.equal(krRender.preview.subtitles.language, 'ko-KR');
+  assert.equal(krRender.preview.subtitles.bundleLanguage, 'ko');
+  const krApproved = await manageVideoPreview({ episode: ep1.episode, action: 'approve', reviewId: krRender.reviewId, request: 'Approved Korean preview' });
+  assert.equal(krApproved.readyForVideo, true);
+
+  // 5. Removing an explicit-identity translation ("OPEN" -> "OPEN") invalidates approval (P0-2).
+  const ep2 = makeEpisode(t);
+  ep2.board.SCENES[0].summary = 'OPEN';
+  ep2.board.SCENES[1].narration[0] = { id: 'l1', speaker: 'bo', delivery: 'on_screen', tts: 'ten', sub: '10', spokenSeconds: 1 };
+  ep2.writeBoard();
+  writeKoLocalization(ep2.sbDir, { 'OPEN': 'OPEN', '10': '10', 'ten': '십' });
+  const idRender = await manageVideoPreview({ episode: ep2.episode, action: 'render', subtitleLanguage: 'ko' }, { renderSubtitled: stubRenderer });
+  await manageVideoPreview({ episode: ep2.episode, action: 'approve', reviewId: idRender.reviewId, request: 'Approve identity' });
+  assert.doesNotThrow(() => requirePreVideoPreviewDecision(ep2.episode, ['s0001'], 1));
+  // Remove 'OPEN' entry -> s0001 approval MUST be invalidated even though output text stays 'OPEN'.
+  fs.writeFileSync(path.join(ep2.sbDir, 'review-localization.json'), JSON.stringify({
+    version: 1, sourceLanguage: 'vi', languages: ['vi', 'ko'],
+    entries: [{ source: 'Bơ', translations: { ko: '버' } }, { source: '10', translations: { ko: '10' } }],
+  }));
+  assert.throws(() => requirePreVideoPreviewDecision(ep2.episode, ['s0001'], 1), /video_preview_decision_required/);
+  // Edit written sub '10' -> '100' while keeping tts:'ten' -> s0002 approval MUST also be invalidated.
+  ep2.board.SCENES[1].narration[0].sub = '100';
+  ep2.writeBoard();
+  assert.throws(() => requirePreVideoPreviewDecision(ep2.episode, ['s0002'], 2), /video_preview_decision_required/);
+
+  // 6. Malformed review-localization.json breaks neither skip nor status, while blocking render (P0-4B).
+  const ep3 = makeEpisode(t);
+  fs.writeFileSync(path.join(ep3.sbDir, 'review-localization.json'), '{bad json');
+  const badStatus = await manageVideoPreview({ episode: ep3.episode, action: 'status', subtitleLanguage: 'ko' });
+  assert.equal(badStatus.subtitles.reason, 'localization_invalid');
+  await assert.rejects(
+    manageVideoPreview({ episode: ep3.episode, action: 'render', subtitleLanguage: 'ko' }, { renderSubtitled: stubRenderer }),
+    /review_localization_invalid/,
+  );
+  const skippedBad = skipVideoPreview({ episode: ep3.episode, request: 'Skip despite bad localization' });
+  assert.equal(skippedBad.readyForVideo, true);
+  assert.doesNotThrow(() => requirePreVideoPreviewDecision(ep3.episode, ['s0001'], 1));
+
+  // 7. Interactive skip during an in-flight render keeps the late render superseded (P1-5).
+  const ep4 = makeEpisode(t);
+  let startInFlight;
+  const started = new Promise(resolve => { startInFlight = resolve; });
+  let releaseInFlight;
+  const gate = new Promise(resolve => { releaseInFlight = resolve; });
+  const inFlight = manageVideoPreview(
+    { episode: ep4.episode, action: 'render', sceneNo: 1, subtitleLanguage: 'vi' },
+    { renderSubtitled: async params => { startInFlight(); await gate; return stubRenderer(params); } },
+  );
+  await started;
+  skipVideoPreview({ episode: ep4.episode, sceneNo: 1, request: 'Skip while rendering' });
+  releaseInFlight();
+  const late = await inFlight;
+  assert.equal(late.status, 'superseded');
+  assert.equal((await manageVideoPreview({ episode: ep4.episode, action: 'status', sceneNo: 1 })).status, 'skipped');
+
+  // 8. Empty eligible scope reports not_applicable without prompting HITL (P1-4).
+  const ep5 = makeEpisode(t);
+  ep5.board.STRUCTURE.scenes = [{ no: 1, render: { mode: 'motion_html' } }, { no: 2, render: { mode: 'motion_html' } }];
+  ep5.writeBoard();
+  const emptyStatus = await manageVideoPreview({ episode: ep5.episode, action: 'status', subtitleLanguage: 'ko' });
+  assert.equal(emptyStatus.status, 'not_applicable');
+  assert.equal(emptyStatus.readyForVideo, true);
+  assert.equal(emptyStatus.promptHitl, false);
+  assert.equal(emptyStatus.subtitles.applicable, false);
+  assert.equal(emptyStatus.subtitles.reason, 'empty_scope');
 });

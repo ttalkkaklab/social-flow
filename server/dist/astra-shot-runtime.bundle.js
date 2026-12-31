@@ -1123,7 +1123,7 @@ var require_signal_exit = __commonJS({
         }
         assert.equal(typeof cb, "function", "a callback must be provided for exit handler");
         if (loaded === false) {
-          load25();
+          load26();
         }
         var ev = "exit";
         if (opts && opts.alwaysLast) {
@@ -1183,7 +1183,7 @@ var require_signal_exit = __commonJS({
         return signals;
       };
       loaded = false;
-      load25 = function load26() {
+      load26 = function load27() {
         if (loaded || !processOk(global.process)) {
           return;
         }
@@ -1200,7 +1200,7 @@ var require_signal_exit = __commonJS({
         process2.emit = processEmit;
         process2.reallyExit = processReallyExit;
       };
-      module.exports.load = load25;
+      module.exports.load = load26;
       originalProcessReallyExit = process2.reallyExit;
       processReallyExit = function processReallyExit2(code) {
         if (!processOk(global.process)) {
@@ -1236,7 +1236,7 @@ var require_signal_exit = __commonJS({
     var emit;
     var sigListeners;
     var loaded;
-    var load25;
+    var load26;
     var originalProcessReallyExit;
     var processReallyExit;
     var originalProcessEmit;
@@ -2492,7 +2492,7 @@ var require_browser = __commonJS({
   "node_modules/debug/src/browser.js"(exports, module) {
     exports.formatArgs = formatArgs;
     exports.save = save;
-    exports.load = load25;
+    exports.load = load26;
     exports.useColors = useColors;
     exports.storage = localstorage();
     exports.destroy = /* @__PURE__ */ (() => {
@@ -2628,7 +2628,7 @@ var require_browser = __commonJS({
       } catch (error) {
       }
     }
-    function load25() {
+    function load26() {
       let r2;
       try {
         r2 = exports.storage.getItem("debug") || exports.storage.getItem("DEBUG");
@@ -2666,7 +2666,7 @@ var require_node = __commonJS({
     exports.log = log;
     exports.formatArgs = formatArgs;
     exports.save = save;
-    exports.load = load25;
+    exports.load = load26;
     exports.useColors = useColors;
     exports.destroy = util2.deprecate(
       () => {
@@ -2808,7 +2808,7 @@ var require_node = __commonJS({
         delete process.env.DEBUG;
       }
     }
-    function load25() {
+    function load26() {
       return process.env.DEBUG;
     }
     function init(debug) {
@@ -59672,7 +59672,7 @@ var load15 = createRequire21(import.meta.url);
 
 // src/video-routing.ts
 import { createRequire as createRequire29 } from "node:module";
-import { fileURLToPath as fileURLToPath6 } from "node:url";
+import { fileURLToPath as fileURLToPath7 } from "node:url";
 
 // src/video-pricing.ts
 import { fileURLToPath as fileURLToPath4 } from "node:url";
@@ -59959,32 +59959,36 @@ var PRICE_FILE = fileURLToPath4(new URL("../../skills/autoproduce/references/pri
 // src/video-preview.ts
 import path13 from "node:path";
 import { createRequire as createRequire22 } from "node:module";
+import { fileURLToPath as fileURLToPath5 } from "node:url";
 var require2 = createRequire22(import.meta.url);
+var sharedPath = (rel) => fileURLToPath5(new URL(rel, import.meta.url));
+var load16 = (rel) => require2(sharedPath(rel));
 var STALE_RENDER_MS = 10 * 6e4;
-var LANGUAGE_RE = /^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/;
 var SHA256_RE2 = /^[a-f0-9]{64}$/;
 var UUID_OR_ID_RE = /^[a-zA-Z0-9][a-zA-Z0-9_-]{3,79}$/;
+var localizationModule = () => load16("../../skills/storyboard/references/review-localization.js");
+var canonicalSubtitleLanguage = (raw) => localizationModule().canonicalLanguageTag(raw);
 var videoPreviewSchema = external_exports.object({
   episode: external_exports.string().min(1).refine((p) => path13.isAbsolute(p), "episode must be an absolute directory path.").describe("Absolute episode directory containing storyboard/scenes.js."),
-  action: external_exports.enum(["status", "render", "approve", "skip"]).default("status").describe("status inspects the pre-video preview HITL state; render builds the temporary shot-image + subtitle preview MP4; approve records the user\u2019s approval of the rendered preview; skip records the user\u2019s decision to proceed directly to video generation without a preview."),
+  action: external_exports.enum(["status", "render", "approve", "skip"]).default("status").describe("status inspects the pre-video preview HITL state and subtitle readiness; render builds the temporary shot-image + subtitle preview MP4 in the user\u2019s language; approve records the user\u2019s approval of the rendered preview; skip records the user\u2019s decision to proceed directly to video generation without a preview."),
   sceneNo: external_exports.number().int().positive().optional().describe("Optional scene number to scope the preview, status, approve verification, or skip decision. Omit for the whole episode."),
   shotIds: external_exports.array(external_exports.string().min(1)).min(1).optional().describe("Optional ordered shot IDs to scope the preview, status, approve verification, or skip decision. Mutually exclusive with sceneNo."),
-  subtitleLanguage: external_exports.string().regex(LANGUAGE_RE).optional().describe("BCP-47 language tag for the subtitle band (e.g. ko, en, vi). Defaults to the saved review language or story language."),
+  subtitleLanguage: external_exports.string().refine((v) => Boolean(canonicalSubtitleLanguage(v)), "subtitleLanguage must be a valid BCP-47 language tag (e.g. ko, en, vi, ja, zh-Hans).").transform((v) => canonicalSubtitleLanguage(v)).optional().describe('BCP-47 language tag of the language the user is writing in (e.g. ko, en, vi, ja, zh-Hans). Required for action:"render"; optional for action:"status".'),
   fps: external_exports.number().int().min(12).max(30).optional().describe('Frame rate for the temporary preview video (12\u201330, default 24). Valid with action:"render".'),
   includeGuideFrames: external_exports.boolean().optional().describe('When true (default), steps through each shot\u2019s opening image and generated guide frame images in order. Valid with action:"render" or "status".'),
   reviewId: external_exports.string().regex(UUID_OR_ID_RE).optional().describe('Review ID returned by action:"render". Use with action:"approve" to bind approval to a specific rendered preview.'),
   previewSha256: external_exports.string().regex(SHA256_RE2).optional().describe('SHA-256 of the temporary preview MP4 shown to the user, verified during action:"approve".'),
   request: external_exports.string().trim().min(1).max(1e3).optional().describe("Required for approve and skip: the user\u2019s own words approving the preview or choosing to proceed directly to video generation."),
   unattended: external_exports.boolean().optional().describe("Set true only for an unattended standing-plan run (e.g. growth loop with growth-plan.md or standing approval) skipping interactive HITL preview.")
-}).strict().refine((input) => !(input.sceneNo !== void 0 && input.shotIds !== void 0), "Specify either sceneNo or shotIds, not both.").refine((input) => !input.shotIds || new Set(input.shotIds).size === input.shotIds.length, "shotIds must not contain duplicates.").refine((input) => input.action !== "approve" || Boolean(input.request), "approve requires request with the user\u2019s approval wording.").refine((input) => input.action !== "approve" || Boolean(input.reviewId || input.previewSha256), "approve requires reviewId or previewSha256 to bind approval to the exact preview shown to the user.").refine((input) => input.action !== "skip" || Boolean(input.request), "skip requires request with the user\u2019s instruction to proceed without preview.").refine((input) => input.unattended === void 0 || input.action === "skip", 'unattended is only valid with action:"skip".').refine((input) => input.reviewId === void 0 && input.previewSha256 === void 0 || input.action === "approve", 'reviewId and previewSha256 are only valid with action:"approve".').refine((input) => input.fps === void 0 || input.action === "render", 'fps is only valid with action:"render".').refine((input) => input.subtitleLanguage === void 0 || input.action === "render" || input.action === "status", 'subtitleLanguage is only valid with action:"render" or "status".').refine((input) => input.includeGuideFrames === void 0 || input.action === "render" || input.action === "status", 'includeGuideFrames is only valid with action:"render" or "status".').refine((input) => input.request === void 0 || input.action === "approve" || input.action === "skip", 'request is only valid with action:"approve" or "skip".');
+}).strict().refine((input) => !(input.sceneNo !== void 0 && input.shotIds !== void 0), "Specify either sceneNo or shotIds, not both.").refine((input) => !input.shotIds || new Set(input.shotIds).size === input.shotIds.length, "shotIds must not contain duplicates.").refine((input) => input.action !== "render" || Boolean(input.subtitleLanguage), "render requires subtitleLanguage (BCP-47 tag of the language the user is writing in, e.g. ko, en, vi, ja, zh-Hans).").refine((input) => input.action !== "approve" || Boolean(input.request), "approve requires request with the user\u2019s approval wording.").refine((input) => input.action !== "approve" || Boolean(input.reviewId || input.previewSha256), "approve requires reviewId or previewSha256 to bind approval to the exact preview shown to the user.").refine((input) => input.action !== "skip" || Boolean(input.request), "skip requires request with the user\u2019s instruction to proceed without preview.").refine((input) => input.unattended === void 0 || input.action === "skip", 'unattended is only valid with action:"skip".').refine((input) => input.reviewId === void 0 && input.previewSha256 === void 0 || input.action === "approve", 'reviewId and previewSha256 are only valid with action:"approve".').refine((input) => input.fps === void 0 || input.action === "render", 'fps is only valid with action:"render".').refine((input) => input.subtitleLanguage === void 0 || input.action === "render" || input.action === "status", 'subtitleLanguage is only valid with action:"render" or "status".').refine((input) => input.includeGuideFrames === void 0 || input.action === "render" || input.action === "status", 'includeGuideFrames is only valid with action:"render" or "status".').refine((input) => input.request === void 0 || input.action === "approve" || input.action === "skip", 'request is only valid with action:"approve" or "skip".');
 
 // src/camera-guide.ts
 import { createRequire as createRequire23 } from "node:module";
-var load16 = createRequire23(import.meta.url);
+var load17 = createRequire23(import.meta.url);
 
 // src/transition-review.ts
 import * as nodeModule5 from "node:module";
-var load17 = nodeModule5.createRequire(import.meta.url);
+var load18 = nodeModule5.createRequire(import.meta.url);
 var text3 = external_exports.string().trim().min(1);
 var unitId = external_exports.string().regex(/\S/);
 var finding = external_exports.object({
@@ -60026,7 +60030,7 @@ var issueSchema = finding.extend({
 import * as fs8 from "node:fs";
 import path14 from "node:path";
 import * as nodeModule6 from "node:module";
-import { fileURLToPath as fileURLToPath5 } from "node:url";
+import { fileURLToPath as fileURLToPath6 } from "node:url";
 import { createHash as createHash10, randomUUID as randomUUID6 } from "node:crypto";
 var STAGES = [
   "characters",
@@ -60245,8 +60249,8 @@ function readState(episode) {
     hash: source2 === null ? null : createHash10("sha256").update(source2).digest("hex")
   };
 }
-var load18 = nodeModule6.createRequire(import.meta.url);
-var shared = (relative3) => load18(fileURLToPath5(new URL(relative3, import.meta.url)));
+var load19 = nodeModule6.createRequire(import.meta.url);
+var shared = (relative3) => load19(fileURLToPath6(new URL(relative3, import.meta.url)));
 function authoringStatus(episode, state2, board) {
   const { tab, stage: stage2, nextTask, nextRole, validatedRevisions, storyRevision, boardRevision, documentHashes } = shared("../../skills/_shared/episode-authoring/index.js").episodeAuthoring(path14.join(episode, "storyboard"), board, state2.authoring);
   const cutRead = state2.authoring ? state2.authoring.storyboardRead : state2.legacyCutRead;
@@ -60279,16 +60283,16 @@ function authoringGuard(episode, board) {
 
 // src/higgsfield-scene.ts
 import { createRequire as createRequire26 } from "node:module";
-var load19 = createRequire26(import.meta.url);
+var load20 = createRequire26(import.meta.url);
 
 // src/flow-inputs.ts
 import { createRequire as createRequire27 } from "node:module";
-var load20 = createRequire27(import.meta.url);
+var load21 = createRequire27(import.meta.url);
 var MAX_BYTES = 64 * 1024 * 1024;
 
 // src/action-rehearsal.ts
 import { createRequire as createRequire28 } from "node:module";
-var load21 = createRequire28(import.meta.url);
+var load22 = createRequire28(import.meta.url);
 var word = external_exports.string().trim().min(1).max(100);
 var prose = external_exports.string().trim().min(1).max(480);
 var kind = sceneVideoDirectionSchema.shape.actionKind.unwrap();
@@ -60333,11 +60337,11 @@ var rehearsalSchema = external_exports.object({
 }).strict().refine((v) => !!v.width === !!v.height, "Supply width and height together");
 
 // src/video-routing.ts
-var load22 = createRequire29(import.meta.url);
-var shared2 = fileURLToPath6(new URL("../../skills/_shared/video-selection.js", import.meta.url));
-var modelSettings = fileURLToPath6(new URL("../../skills/_shared/model-settings.js", import.meta.url));
-var structurePath = fileURLToPath6(new URL("../../skills/storyboard/references/structure-contract.js", import.meta.url));
-var partsPath = fileURLToPath6(new URL("../../skills/storyboard/references/scene-parts.js", import.meta.url));
+var load23 = createRequire29(import.meta.url);
+var shared2 = fileURLToPath7(new URL("../../skills/_shared/video-selection.js", import.meta.url));
+var modelSettings = fileURLToPath7(new URL("../../skills/_shared/model-settings.js", import.meta.url));
+var structurePath = fileURLToPath7(new URL("../../skills/storyboard/references/structure-contract.js", import.meta.url));
+var partsPath = fileURLToPath7(new URL("../../skills/storyboard/references/scene-parts.js", import.meta.url));
 function selectedVideoTool(selection, operation = selection.operation) {
   if (operation === "image" && selection.engine === "mlx" && selection.model && localVideoStrategy("ltx_video_generate")?.acceptsModel(selection.model))
     return "ltx_video_generate";
@@ -60364,7 +60368,7 @@ var videoPlanSchema = external_exports.object({
 }).strict();
 var videoExecuteSchema = external_exports.object({ episode: external_exports.string().min(1), planId: external_exports.string().regex(/^[a-f0-9]{64}$/) }).strict();
 function assertSpeechRenderCapacity(tool, model3, scene, cards, route, generateAudio) {
-  load22("../../skills/_shared/scene-cast.js").assertRenderVoiceCapacity({
+  load23("../../skills/_shared/scene-cast.js").assertRenderVoiceCapacity({
     tool,
     model: model3,
     scene,
@@ -60401,7 +60405,7 @@ var actionReviewSchema = external_exports.object({
 }).strict();
 
 // src/shot-readiness.ts
-var load23 = createRequire30(import.meta.url);
+var load24 = createRequire30(import.meta.url);
 var REPAIRS = {
   story: 'Finish the story and complete it with production_workflow authoringStage:"story" and an independent decisionRead.',
   outline: "Correct the named field with story_sequence, story_scene, story_shot or shot_characters.",
@@ -60743,9 +60747,9 @@ var policySchema2 = external_exports.object({
 
 // src/image-routing.ts
 import { createRequire as createRequire31 } from "node:module";
-import { fileURLToPath as fileURLToPath7 } from "node:url";
-var load24 = createRequire31(import.meta.url);
-var selectionHelper = fileURLToPath7(new URL("../../skills/_shared/image-selection.js", import.meta.url));
+import { fileURLToPath as fileURLToPath8 } from "node:url";
+var load25 = createRequire31(import.meta.url);
+var selectionHelper = fileURLToPath8(new URL("../../skills/_shared/image-selection.js", import.meta.url));
 var idSchema2 = external_exports.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,119}$/);
 var imagePlanSchema = external_exports.object({
   directory: external_exports.string().min(1),
@@ -60792,13 +60796,13 @@ function fieldIssue(field) {
 import { closeSync as closeSync4, constants as constants2, existsSync as existsSync8, fstatSync, lstatSync as lstatSync2, mkdirSync as mkdirSync4, openSync as openSync4, readFileSync as readFileSync16, readSync as readSync2, readdirSync as readdirSync3, renameSync as renameSync3, statSync as statSync11, unlinkSync as unlinkSync3, writeFileSync as writeFileSync7 } from "node:fs";
 import * as nodeModule7 from "node:module";
 import { basename as basename11, dirname as dirname5, isAbsolute as isAbsolute2, join as join7, relative, resolve as resolve5 } from "node:path";
-import { fileURLToPath as fileURLToPath8 } from "node:url";
-var PLUGIN_ROOT = resolve5(dirname5(fileURLToPath8(import.meta.url)), "..", "..");
+import { fileURLToPath as fileURLToPath9 } from "node:url";
+var PLUGIN_ROOT = resolve5(dirname5(fileURLToPath9(import.meta.url)), "..", "..");
 var REFERENCES_DIR = join7(PLUGIN_ROOT, "skills", "storyboard", "references");
 var CONTRACT_FILE = join7(REFERENCES_DIR, "structure-contract.js");
 var CHECK_SCENES_FILE = join7(REFERENCES_DIR, "check-scenes.js");
 var CHECK_SCENARIO_FILE = join7(REFERENCES_DIR, "check-scenario.js");
-var runtimeFile = fileURLToPath8(import.meta.url);
+var runtimeFile = fileURLToPath9(import.meta.url);
 var runtimeModuleSha256 = createHash11("sha256").update(readFileSync16(runtimeFile)).digest("hex");
 var runtimeLoadedAt = (/* @__PURE__ */ new Date()).toISOString();
 var loadFromHere2 = nodeModule7.createRequire(import.meta.url);

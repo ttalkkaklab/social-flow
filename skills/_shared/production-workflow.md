@@ -190,7 +190,7 @@ input validation stay. Work in this order:
    Keep the ordered reference descriptions free of timing instructions. On
    scene-based boards keep positions and direction with the scene or generation
    part. H3 reads one `h3Pacing.seconds` per such call.
-8. Right before new video generation, run the pre-video shot-image + subtitle preview HITL check (`video_preview`): ask the user via `AskUserQuestion` whether to generate a temporary preview video from the shot images and subtitles first (`action:"render"` → show → wait for approval → `action:"approve"`) or skip and proceed directly (`action:"skip"`). Then use `video_plan` with the episode, scene number and a fresh request ID. On
+8. Right before new video generation, run the pre-video shot-image + subtitle preview HITL check (`video_preview`): ask the user via `AskUserQuestion` whether to generate a temporary preview video from the shot images and subtitles in the user's language first (`action:"render"` with required `subtitleLanguage` and complete `storyboard/review-localization.json` translations when different from `STORY.language` → show → wait for approval → `action:"approve"`) or skip and proceed directly (`action:"skip"`). Then use `video_plan` with the episode, scene number and a fresh request ID. On
    shot-video boards set `part` to the shot ID. Otherwise use the selected scene
    or generation part. Check the pictures and soundtrack before `video_approve`
    and `video_execute`. Replan the affected call after any correction.

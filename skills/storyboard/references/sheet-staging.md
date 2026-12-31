@@ -166,15 +166,15 @@ sheet versions, staged subjects and preview frames are unchanged keeps its frame
 
 Only when the owner explicitly requests previz video, render movies. On a shot-video v2 board,
 dispatch separate sessions concurrently per shot (default 2, max 4 Blender workers) with
-`shotId`, `clips:"all"` and `skipHtml:true`. Each shot preserves its verified staging stills
+`shotId`, `clips:"all"` and `skipHtml:true` (omit `subtitleLanguage` on per-shot workers so they stay clean and independent of localization). Each shot preserves its verified staging stills
 (so approved shot images stay valid) and merges safely via `replaceBoardFile`. When two or more
 shots are requested as one joined/subtitled film, write the
-[review translations](review-localization.md#subtitles-on-the-blender-film) first and run one
-final `animatic` with `clips:"all"` (omitting `shotId`, reusing cached shot MP4s with zero
+[review translations](review-localization.md#subtitles-on-preview-videos) first and run one
+final `animatic` with `clips:"all"` and explicit `subtitleLanguage` in the owner's language (omitting `shotId`, reusing cached shot MP4s with zero
 Blender re-renders). The result holds the silent reel and `captioned`, a copy with the shot
-number, speaker and line in a band under the picture. Read `captioned.untranslated` and
-`captioned.tight` before showing it. If the copy cannot be made, the silent reel is kept and
-`captionWarning` says why. Keep every MP4 local.
+number, speaker and line in a band under the picture. Missing translations keep the clean reel
+without publishing an incomplete subtitled copy and report `captionWarning` + `captionUntranslated`.
+Read `captioned.tight` before showing it. Keep every MP4 local.
 Follow [the edit rounds](../../_shared/production-workflow.md#edit-from-the-staged-board).
 
 Open the returned `reviewPage`. Each scene or part shows its contact sheet beside

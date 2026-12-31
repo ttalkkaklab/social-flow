@@ -1989,7 +1989,7 @@ test('flow_session generate, batch (strict & continueIndependent), and preflight
 
   // 2. Rendered temporary preview blocks generate until user approves
   const stub=async({destPath,width,height})=>{fs.mkdirSync(join(episode,'.work/shot-preview'),{recursive:true});fs.writeFileSync(destPath,'preview');return {width,height:height+200,language:'en',lines:0,untranslated:[],tight:[]};};
-  const rendered=await manageVideoPreview({episode,action:'render'},{renderSubtitled:stub});
+  const rendered=await manageVideoPreview({episode,action:'render',subtitleLanguage:'en'},{renderSubtitled:stub});
   await assert.rejects(
     call('generate',{spaceId,requestId:'flow-preview-gate',planId:draft.planId,confirmCharge:true,confirmDirect:true,maxCredits:12,maxTotalCredits:24}),
     /video_preview_approval_required/,

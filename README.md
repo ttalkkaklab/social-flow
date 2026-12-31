@@ -22,7 +22,8 @@ Paid generation waits for you to approve the plan and its cost. Publishing needs
 | Storyboard | A sequence-by-sequence view of the episode, with scenes and shots in playback order. Each shot records its acting, dialogue, camera work and what viewers should feel and learn. You review it on a local HTML page. |
 | Staging & preview | Blender staging contact sheets (`clips:"none"`) pin every shot's camera and blocking before paid images. Optional per-shot or full-board Blender previz movies (with subtitles) run concurrently on request. |
 | Real look | Pictures of the outfits, props and places as they will appear in the episode. |
-| Shots | Shot images, then video takes from the video model saved in the project, such as Veo, Meta Muse Video 2, Kling, HappyWan or Seedance, with native audio where the model supports it. Google Flow runs as a separate browser workflow. A continuous camera run stays in one shot of up to 14 seconds. |
+| Shot images & pre-video preview | Finished shot images (opening and key pose frames), followed by a zero-cost temporary preview video (`video_preview`) assembled from those shot images alone with subtitles in your language. Watching the image-only preview before paying for video generation catches framing, pacing and dialogue issues early and avoids wasted video takes. |
+| Shots (video) | Video takes generated after you approve (or explicitly skip) the pre-video preview, using the video model saved in the project — such as Veo, Meta Muse Video 2, Kling, HappyWan or Seedance — with native audio where the model supports it. Google Flow runs as a separate browser workflow. A continuous camera run stays in one shot of up to 14 seconds. |
 | Edit | The selected takes, assembled into a subtitle-free master with a Google Lyria score. Explanations go on separate HTML slides, never over moving video. |
 | Delivery | Covers and copy for YouTube, TikTok, Instagram, Facebook Pages and Threads, then performance reports and comment replies. |
 
@@ -135,10 +136,10 @@ Repeat step 8 until the story works. Changes are cheapest here.
 
 9. **See how it will really look.**
    > The preview works. Now show me the real outfits, props and places. Tell me the cost first.
-10. **Try one shot.**
-    > I like the look. Make only the first shot. Show me its image and the price before you make the video.
-11. **Make the rest within a limit.**
-    > Good. Make the remaining shots. Stop and ask me if the total would go over $20.
+10. **Generate shot images and watch the pre-video preview first.** Before paying for any video model calls, Social Flow generates the shot images and asks whether to assemble a temporary preview video from those shot images alone with subtitles in your language (`video_preview`). Because this step renders locally at zero video-generation cost, you can verify cut rhythm, framing, outfits and dialogue — and revise any image or line cheaply — before spending credits on video generation.
+    > I like the look. Generate the shot images for sequence 1 and show me the temporary image-and-subtitle preview before making any video.
+11. **Approve and generate video within a limit.** Once the temporary image preview looks right, approve it (or skip directly to video when you prefer) and set your spending cap.
+    > The temporary preview works. Approve it and generate the video takes. Stop and ask me if the total would go over $20.
 
     For a longer episode, [make one sequence at a time](docs/making-an-episode.md#review-one-sequence-at-a-time) and check each before the next.
 12. **Put it together.**

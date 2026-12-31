@@ -81,14 +81,28 @@ continues to use its independent `?lang=en|ko` setting. Translations are escaped
 render time. Selecting a language never edits SCENES, source dialogue, audio,
 performance timing or production prompts. Refresh after every source/translation edit.
 
-## Subtitles on the Blender film
+## Subtitles on preview videos
 
-Only when the owner explicitly requests a subtitled Blender preview film, `location_manage animatic` with `clips:"all"` reads this file for the band under the picture.
-It uses `subtitleLanguage`, then the first `languages.review` entry that differs from the
-story language, then the language last used on the board. Before rendering, translate every
-spoken line, the speaker names as they are written on the cast sheets, and the summary of
-each shot without a line. A missing translation shows the source text and is listed in
-`captioned.untranslated`. The film is a local review copy. Delivered video stays without subtitles.
+Both local preview video paths read `storyboard/review-localization.json` to render the subtitle
+band under the picture in the user's conversation language. Unlike offline HTML viewing (which
+falls back to source text on a missing key), preview video captioning requires complete target-language
+coverage so users never receive a foreign-language preview by accident:
+
+- **Pre-video shot-image + subtitle preview (`video_preview action:"render"`):** always requires
+  explicit `subtitleLanguage` matching the language the user is writing in (e.g. `ko`, `en`, `vi`,
+  `ja`, `zh-Hans`). When `subtitleLanguage` differs from `STORY.language` (or a shot's
+  `SB_DOC.shotLanguages` override), translate every spoken line (keyed by the written `sub` form when
+  `sub` differs from `tts`), every cast speaker display name, and every silent shot summary in scope
+  first using `revise-story-documents.js`. Missing or invalid translations refuse rendering with
+  `video_preview_translations_required` and hold the scope until repaired.
+- **Optional Blender preview film (`location_manage animatic` with `clips:"all"` or `"moves"`):**
+  runs only on explicit user request. Omit `subtitleLanguage` for clean reels and concurrent per-shot
+  workers (`shotId`, `clips:"all"`, `skipHtml:true`); pass explicit `subtitleLanguage` on the final
+  joined call to generate the subtitled copy. Missing translations preserve the clean reel without
+  publishing an incomplete subtitled copy and report `captionWarning` plus `captionUntranslated`.
+
+Both preview videos are local review copies and are never sent to a video model. Delivered video
+stays without subtitles.
 
 ## Subtitle files
 

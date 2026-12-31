@@ -7,6 +7,8 @@ import { blenderSceneBuildSchema, buildScene } from './blender-bridge.js';
 import { z } from 'zod';
 import { REFERENCES_DIR } from './storyboard.js';
 const loader = nodeModule.createRequire(import.meta.url);
+const localizationMod = loader(join(REFERENCES_DIR, 'review-localization.js'));
+const canonicalSubtitleLanguage = (raw) => localizationMod.canonicalLanguageTag(raw);
 const actorPoseSchema = z.object({
     position: z.array(z.number().finite()).length(3),
     rotationZDeg: z.number().finite(),
@@ -30,7 +32,10 @@ const locationFields = z.object({
     assetRoot: z.string().min(1).optional(), asset: sheetAssetSchema.optional(), autoVersion: z.boolean().optional(), staging: stagingSchema.optional(),
     sceneNo: z.number().int().positive().optional(), clips: z.enum(['none', 'moves', 'all']).optional(),
     skipHtml: z.boolean().optional(),
-    subtitleLanguage: z.string().regex(/^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/).optional(),
+    subtitleLanguage: z.string()
+        .refine(v => Boolean(canonicalSubtitleLanguage(v)), 'subtitleLanguage must be a valid BCP-47 language tag (e.g. ko, en, vi, ja, zh-Hans)')
+        .transform(v => canonicalSubtitleLanguage(v))
+        .optional(),
     renderer: z.enum(['blender', 'threejs']).optional(), locationId: z.string().min(1).optional(), view: z.enum(['front', 'back']).optional(),
     verdict: z.enum(['pass', 'warning', 'fail']).optional(),
     provider: z.enum(['host', 'api', 'blender']).optional(), callId: z.string().optional(), referencePaths: z.array(z.string()).optional(),
@@ -68,6 +73,9 @@ export const locationSchema = locationFields.extend({
     }
     if (val.skipHtml !== undefined && val.action !== 'animatic') {
         ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['skipHtml'], message: 'skipHtml is only supported for action animatic' });
+    }
+    if (val.subtitleLanguage !== undefined && (val.action !== 'animatic' || val.clips === 'none')) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['subtitleLanguage'], message: 'subtitleLanguage is only supported for action animatic with movie clips (clips:"all" or "moves")' });
     }
 });
 async function buildSheetProxy(file, spec) {
