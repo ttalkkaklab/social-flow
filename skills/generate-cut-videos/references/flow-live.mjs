@@ -1677,7 +1677,12 @@ async function character(page,job) {
   await click(page,'loc=role:button[name="완료"]','Return to the project');
   await page.waitForSelector(tile,{timeout:15000});
   await click(page,button('전체 미디어'),'Restore project media');
-  await page.waitForFunction(name=>[...document.querySelectorAll('flow-grid-tile-container')].some(t=>t.ariaLabel===name),item.name,{timeout:10000});
+  await page.waitForFunction(({itemName,charName})=>{
+    const allBtn=document.querySelector('button[aria-label="전체 미디어"]');
+    const tiles=[...document.querySelectorAll('flow-grid-tile-container')];
+    return (!allBtn || allBtn.getAttribute('aria-pressed')==='true') &&
+      tiles.some(t=>t.ariaLabel===itemName || t.ariaLabel===charName || !t.querySelector('flow-character-tile'));
+  },{itemName:item.name,charName:name},{timeout:10000});
   await verify(page,job);
   check(valid,'character_changed');
   return {id:final.id,key:final.key,...(bodyKey?{bodyKey}:{})};
