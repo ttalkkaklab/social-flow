@@ -110,13 +110,18 @@ export function actionQuotation(before:string) {
 }
 
 /** Match approved words first so embedded quotation marks stay part of their enclosing turn. */
-export function quotedSegments(prompt: string, lines: readonly string[] = []) {
+export function* quotedSegments(prompt: string, lines: readonly string[] = []) {
   const literals = [...new Set(lines.filter(Boolean))].sort((a,b) => b.length - a.length)
     .flatMap(line => delimiters.map(([open,close]) => (open + line + close).replace(/[$.*+?^{}()|[\]\\]/g,'\\$&')));
   const pattern = literals.length ? new RegExp(literals.join('|') + '|' + QUOTED_SEGMENT.source, 'gu') : QUOTED_SEGMENT;
-  return prompt.matchAll(pattern);
+  for (const quote of prompt.matchAll(pattern)) {
+    // The elision in rock 'n' roll must not count as an extra spoken turn.
+    if (/^['‘]n['’]$/i.test(quote[0]) && /\brock[ \t]+$/i.test(prompt.slice(0,quote.index)) &&
+        /^[ \t]+roll\b/i.test(prompt.slice(quote.index! + quote[0].length))) continue;
+    yield quote;
+  }
 }
-const NON_LATIN_RUN = /[^\P{L}\p{Script=Latin}]+(?:[ \t]+[^\P{L}\p{Script=Latin}]+)*/u;
+export const NON_LATIN_RUN = /[^\P{L}\p{Script=Latin}]+(?:[ \t]+[^\P{L}\p{Script=Latin}]+)*/u;
 
 /** The first run of non-Latin letters outside quotation marks, or null for an English prompt. */
 export function nonEnglishOutsideQuotes(prompt: string, lines: readonly string[] = []): string | null {

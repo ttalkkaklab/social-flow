@@ -353,6 +353,9 @@ Reject invented historical evidence as a repair for an abstract or uncertain sta
 - Can the audience locate the people and see/hear the trigger from their positions?
 - Are dialogue targets and eyelines consistent? Is the listener's response actually framed
   or otherwise delivered, instead of existing only in performance metadata?
+- Can the speaker sustain that phrase and volume on the breath the action allows?
+  Flag a relaxed, healthy opening pose that contradicts an ongoing collapse. Check
+  the [delivery](../skills/produce/references/shot-speech.md#native-delivery) against the visible effort and sound.
 - Do props change custody or state through visible action, and does the next shot inherit it?
 - Does the source image precede an important action rather than already show its result?
 - Does the motion plan perform the story's event, rather than substitute generic head turns

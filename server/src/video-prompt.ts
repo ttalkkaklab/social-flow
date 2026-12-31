@@ -2,7 +2,7 @@ import type { Shot } from './storyboard.js';
 import type { ScenePromptProfile } from './scene-prompt-profile.js';
 import type { SceneVideoDirection } from './msr-opening.js';
 import { createRequire } from 'node:module';
-import { checkVoiceoverDirection, nonEnglishOutsideQuotes } from './prompt-language.js';
+import { actionQuotation, checkVoiceoverDirection, NON_LATIN_RUN, nonEnglishOutsideQuotes, quotedSegments } from './prompt-language.js';
 import { withoutShotClocks } from './scene-prompt.js';
 import { actingSchema } from './speech-acting.js';
 
@@ -248,13 +248,37 @@ function cameraPredicates(prose: string): string[] {
 // Check the board line itself. Tags, a character's timbre and a visible reaction
 // can all survive compilation even when the director never chose a delivery.
 export const actingRequired = 'shot_acting_required';
+function quotesWords(value:unknown) {
+  if (typeof value !== 'string') return false;
+  // Match the prompt's quote pairs even across lines or after a cue like
+  // on'wait'. Keep apostrophes in contractions and possessives distinct.
+  const cue = value.replace(/\s+/g,' ').replace(/＇/g,"'")
+    .replace(/['’](?=[\p{L}\p{N}])/gu, (mark, at, words) => actionQuotation(words.slice(0,at)) ? ' ' + mark : mark)
+    .replace(/(?<![\p{L}\p{N}])’(?=[\p{L}\p{N}])/gu,'‘');
+  return /(?!['‘’])\p{Quotation_Mark}/u.test(cue) || !quotedSegments(cue).next().done;
+}
+
+// Native turns carry vocal and visual cues. Other acting notes can enter
+// the action paragraph or a legacy beat through actingFields.
+function actingTextIssue(acting:Record<string,unknown>) {
+  for (const key of ['direction','vocal','visual','context','intent','emotion','tags']) {
+    const value = acting[key];
+    if ((Array.isArray(value) ? value : [value]).some(quotesWords))
+      return actingRequired + ': remove quoted words from acting.' + key + ' with shot_dialogue. Refer to the opening or final words by position. Keep speech in tts.';
+  }
+  if (typeof acting.direction === 'string' && NON_LATIN_RUN.test(acting.direction))
+    return actingRequired + ': write acting.direction in plain English with shot_dialogue. Keep speech in tts.';
+}
+
 export function actingDirectionIssue(line:{tts?:string; acting?:unknown}) {
   if (!line.tts?.trim()) return;
-  const parsed = actingSchema.shape.direction.unwrap().safeParse(object(line.acting).direction);
-  if (!parsed.success || !/[a-z]/i.test(withoutShotClocks(parsed.data)) || nonEnglishOutsideQuotes(parsed.data) ||
-      /["“”„«»「」『』{}]/u.test(parsed.data) || /^(?:tbd|todo|none|null|n\/?a|placeholder|unknown)[.!]?$/i.test(parsed.data) ||
+  const acting = object(line.acting);
+  const parsed = actingSchema.shape.direction.unwrap().safeParse(acting.direction);
+  if (!parsed.success || !/[a-z]/i.test(withoutShotClocks(parsed.data)) ||
+      /[{}]/u.test(parsed.data) || /^(?:tbd|todo|none|null|n\/?a|placeholder|unknown)[.!]?$/i.test(parsed.data) ||
       parsed.data === line.tts.trim())
     return actingRequired + ': set acting.direction with shot_dialogue. Describe how to say this line in plain English. Keep the words in tts.';
+  return actingTextIssue(acting);
 }
 
 export function actingFindings(cards:Shot[]) {
@@ -802,6 +826,12 @@ export function compileVideoPrompt(shot: Record<string, unknown>, source: VideoP
   const { viewWords, picked, movement, settle, moveWords, rack, focusWords, sizeWords, angleWords, framing, depthWords, accentWords, openingView } = shotVisualDirection(shot);
   const lines = (Array.isArray(shot.narration) ? shot.narration : []).map(object);
   const mode = options.mode ?? (lines.some(line => line.delivery === 'on_screen' || line.delivery === 'off_screen') ? 'native' : 'voiceover');
+  // Legacy previews can omit a delivery. Check the cues they do supply.
+  if (mode === 'native') for (const line of lines) {
+    if (!text(line.tts)) continue;
+    const issue = actingTextIssue(object(line.acting));
+    if (issue) throw new Error(issue);
+  }
   const design = object(plan.videoDesign);
   const motion = object(design.motion);
   const states = [...new Set((Array.isArray(motion.beats) ? motion.beats : []).map(beat => text(object(beat).state)).filter(Boolean))];

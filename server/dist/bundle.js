@@ -92769,10 +92769,13 @@ function checkNativeTurns(prompt, lines, labels) {
 function actionQuotation(before) {
   return /\b(?:on|upon|after|before|during|at|while|as|when|on hearing|at the words?|on the words?|at the line|on the line)\s*$/iu.test(before);
 }
-function quotedSegments(prompt, lines = []) {
+function* quotedSegments(prompt, lines = []) {
   const literals = [...new Set(lines.filter(Boolean))].sort((a, b) => b.length - a.length).flatMap((line2) => delimiters.map(([open3, close]) => (open3 + line2 + close).replace(/[$.*+?^{}()|[\]\\]/g, "\\$&")));
   const pattern = literals.length ? new RegExp(literals.join("|") + "|" + QUOTED_SEGMENT.source, "gu") : QUOTED_SEGMENT;
-  return prompt.matchAll(pattern);
+  for (const quote of prompt.matchAll(pattern)) {
+    if (/^['‘]n['’]$/i.test(quote[0]) && /\brock[ \t]+$/i.test(prompt.slice(0, quote.index)) && /^[ \t]+roll\b/i.test(prompt.slice(quote.index + quote[0].length))) continue;
+    yield quote;
+  }
 }
 function nonEnglishOutsideQuotes(prompt, lines = []) {
   let start = 0;
@@ -106163,11 +106166,27 @@ function cameraPredicates(prose2) {
   }
   return predicates;
 }
+function quotesWords(value2) {
+  if (typeof value2 !== "string") return false;
+  const cue = value2.replace(/\s+/g, " ").replace(/＇/g, "'").replace(/['’](?=[\p{L}\p{N}])/gu, (mark, at3, words2) => actionQuotation(words2.slice(0, at3)) ? " " + mark : mark).replace(/(?<![\p{L}\p{N}])’(?=[\p{L}\p{N}])/gu, "\u2018");
+  return /(?!['‘’])\p{Quotation_Mark}/u.test(cue) || !quotedSegments(cue).next().done;
+}
+function actingTextIssue(acting) {
+  for (const key of ["direction", "vocal", "visual", "context", "intent", "emotion", "tags"]) {
+    const value2 = acting[key];
+    if ((Array.isArray(value2) ? value2 : [value2]).some(quotesWords))
+      return actingRequired + ": remove quoted words from acting." + key + " with shot_dialogue. Refer to the opening or final words by position. Keep speech in tts.";
+  }
+  if (typeof acting.direction === "string" && NON_LATIN_RUN.test(acting.direction))
+    return actingRequired + ": write acting.direction in plain English with shot_dialogue. Keep speech in tts.";
+}
 function actingDirectionIssue(line2) {
   if (!line2.tts?.trim()) return;
-  const parsed = actingSchema.shape.direction.unwrap().safeParse(object4(line2.acting).direction);
-  if (!parsed.success || !/[a-z]/i.test(withoutShotClocks(parsed.data)) || nonEnglishOutsideQuotes(parsed.data) || /["“”„«»「」『』{}]/u.test(parsed.data) || /^(?:tbd|todo|none|null|n\/?a|placeholder|unknown)[.!]?$/i.test(parsed.data) || parsed.data === line2.tts.trim())
+  const acting = object4(line2.acting);
+  const parsed = actingSchema.shape.direction.unwrap().safeParse(acting.direction);
+  if (!parsed.success || !/[a-z]/i.test(withoutShotClocks(parsed.data)) || /[{}]/u.test(parsed.data) || /^(?:tbd|todo|none|null|n\/?a|placeholder|unknown)[.!]?$/i.test(parsed.data) || parsed.data === line2.tts.trim())
     return actingRequired + ": set acting.direction with shot_dialogue. Describe how to say this line in plain English. Keep the words in tts.";
+  return actingTextIssue(acting);
 }
 function actingFindings(cards) {
   return cards.flatMap((card) => (card.narration ?? []).flatMap((line2, index2) => {
@@ -106622,6 +106641,11 @@ function compileVideoPrompt(shot2, source4, names = {}, options = {}) {
   const { viewWords, picked, movement, settle: settle3, moveWords, rack, focusWords, sizeWords, angleWords, framing, depthWords, accentWords, openingView } = shotVisualDirection(shot2);
   const lines = (Array.isArray(shot2.narration) ? shot2.narration : []).map(object4);
   const mode = options.mode ?? (lines.some((line2) => line2.delivery === "on_screen" || line2.delivery === "off_screen") ? "native" : "voiceover");
+  if (mode === "native") for (const line2 of lines) {
+    if (!text2(line2.tts)) continue;
+    const issue2 = actingTextIssue(object4(line2.acting));
+    if (issue2) throw new Error(issue2);
+  }
   const design2 = object4(plan.videoDesign);
   const motion2 = object4(design2.motion);
   const states = [...new Set((Array.isArray(motion2.beats) ? motion2.beats : []).map((beat3) => text2(object4(beat3).state)).filter(Boolean))];
