@@ -92575,7 +92575,7 @@ function usesPortraitLibrary(identity2, file3, faceDeclared) {
   const manifest2 = path13.join(path13.dirname(identity2), "panels.json");
   const panels = existsSync19(manifest2) ? JSON.parse(readFileSync24(manifest2, "utf8")).panels : {};
   const facePanel = /^sheet-[a-f0-9]{64}\.png$/.test(file3) || [panels?.face?.file, panels?.msr?.file].includes(file3);
-  if (!facePanel && [panels?.front?.file, panels?.back?.file].includes(file3)) return false;
+  if (!facePanel && [panels?.front?.file, panels?.side?.file, panels?.back?.file].includes(file3)) return false;
   if (faceDeclared === true) return true;
   return facePanel;
 }
@@ -113939,7 +113939,7 @@ function prepareVideoImages(tool2, input2, shot2, episode, members, briefPanels 
       for (const [index2, ref2] of subjects.entries()) {
         if (ref2.role !== "character") continue;
         const owner = positions.find((row3) => row3.images.includes(index2 + 1));
-        if (!owner || !["face", "front", "back", "msr", "sheet"].some((panel) => ref2.id === `${shot2.id ?? "shot"}-${owner.character}-${panel}`))
+        if (!owner || !["face", "front", "side", "back", "msr", "sheet"].some((panel) => ref2.id === `${shot2.id ?? "shot"}-${owner.character}-${panel}`))
           throw new Error("openingPositions: match Image " + (index2 + 1) + " to the cast member who owns this panel");
       }
     }
@@ -113965,7 +113965,7 @@ var init_video_image_inputs = __esm({
     load13 = createRequire24(import.meta.url);
     imageRouting = () => load13(fileURLToPath5(new URL("../../skills/storyboard/references/render-routing.js", import.meta.url)));
     characterPanels = () => load13(fileURLToPath5(new URL("../../skills/channel/references/character-panels.js", import.meta.url)));
-    PANEL_VIEWS = { face: "face", front: "headless front body", back: "headless back body" };
+    PANEL_VIEWS = { face: "face", front: "headless front body", side: "headless side body", back: "headless back body" };
   }
 });
 
@@ -126150,7 +126150,7 @@ function enclosingBoard(file3) {
 }
 function panelOutput(file3, assetId) {
   const folder = path43.dirname(file3), id8 = path43.basename(folder);
-  return ["face", "front", "back"].some((view) => assetId === id8 + "-" + view) && path43.basename(path43.dirname(folder)) === "characters" && path43.basename(path43.dirname(path43.dirname(folder))) === "assets" && fs27.existsSync(path43.join(folder, "identity.md"));
+  return ["face", "front", "side", "back"].some((view) => assetId === id8 + "-" + view) && path43.basename(path43.dirname(folder)) === "characters" && path43.basename(path43.dirname(path43.dirname(folder))) === "assets" && fs27.existsSync(path43.join(folder, "identity.md"));
 }
 function checkImageScope(input2, context3, shot2, frame2, slot2) {
   const { assetId, requestId: requestId3, args } = input2;
@@ -129486,6 +129486,19 @@ function writeStorySequences(args) {
     throw Error("head_moved: pass the current expectedSha256 for a sequence edit");
   const ranges = sequences.some((q) => q.fromShot) ? contract2().sequenceRanges({ ...win, STRUCTURE: { ...st, sequences } }).ranges : [];
   const notes = sequences.filter((q) => q.payoff !== void 0 && q.scenes.length && !(ranges.find((r5) => r5.id === q.id)?.sceneNumbers ?? q.scenes).includes(q.payoff)).map((q) => ({ level: "warn", where: `sequence ${q.id}`, what: `payoff names scene ${q.payoff}, which is outside this sequence \u2014 fix it with story_sequence or story_scene` }));
+  const boardDir = dirname13(scenesPath(args.path));
+  if (workflowEpisode(boardDir) && readCast(boardDir).length) {
+    for (const row3 of characterPanels().incompleteSheets(boardDir)) {
+      if (!row3.accepted && !row3.required.length && row3.missing.includes("side")) {
+        notes.push({
+          level: "warn",
+          code: "character_side_missing",
+          where: row3.character,
+          what: `${row3.character} has no side sheet panel. Make all four panels (face, front, side, back) for a new character with character_panel; for an existing sheet, confirm whether to complete it or continue before drawing.`
+        });
+      }
+    }
+  }
   if (args.expectedSha256 !== void 0 && args.expectedSha256 !== sha2564) throw new Error("head_moved: reread storyboard");
   const hookChange = {
     requested: args.primaryHookType,
@@ -155786,8 +155799,8 @@ ${source4}`;
   mkdirSync27(folder, { recursive: true });
   writeFileSync31(file3, source4);
   const basics = [...REQUIRED.identity.map((k) => ["identity", k]), ["physical", "heightCm"]].filter(([g, k]) => character[g][k].status === "pending").map(([g, k]) => `${g}.${k}`);
-  const { inspectPanels } = load33("../../skills/channel/references/character-panels.js");
-  const images = ["face", "front", "back"].filter((view) => !inspectPanels(folder).slots[view]);
+  const { sheetPanelStatus } = load33("../../skills/channel/references/character-panels.js");
+  const images = sheetPanelStatus(folder).missing;
   let voice = "missing";
   try {
     voice = load33("../../skills/_shared/character-voice.js").identityVoice(source4, { optional: true }) ? "selected" : "missing";
@@ -159166,9 +159179,9 @@ var TOOLS = [
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     description: `Write a shared character's identity.md and refresh the channel's character sheets.
 
-Use for a new character or a requested character edit. The sheet's basics are required on every call: name, gender, species, age, role, summary and heightCm; pass {status:"pending",reason} for a basic the user has not decided, never an invented value. Read the existing identity.md first and pass its current basics when only optional fields change. Every other catalog field (personality, speech, acting, story, continuity, other body fields) is optional: omit it to keep it, pass a value to confirm it, {status,reason} for pending or not_applicable, or null to remove it. The tts block, voice selection, voice profile and prose stay untouched; voices come from character_voice_audition, images from image_plan/image_execute.
+Use for a new character or a requested character edit. The sheet's basics are required on every call: name, gender, species, age, role, summary and heightCm; pass {status:"pending",reason} for a basic the user has not decided, never an invented value. Read the existing identity.md first and pass its current basics when only optional fields change. Every other catalog field (personality, speech, acting, story, continuity, other body fields) is optional: omit it to keep it, pass a value to confirm it, {status,reason} for pending or not_applicable, or null to remove it. The tts block, voice selection, voice profile and prose stay untouched; voices come from character_voice_audition, sheet panels from character_panel.
 Write physical.proportions with one head count for the standing height ("7.5 heads tall", "3\uB4F1\uC2E0"): the face panel is a close-up and the body panels are headless, so shot_image sizes the head against the body from that count alone.
-Returns {identityPath,id,version,created,missing:{basics,images,voice,headCount},sheet}: missing lists pending basics, absent face/front/back panels and an unselected voice, the production requirements still open; headCount is true while proportions holds no head count. No paid calls.
+Returns {identityPath,id,version,created,missing:{basics,images,voice,headCount},sheet}: missing lists pending basics, absent face/front/side/back panels and an unselected voice, the production requirements still open; headCount is true while proportions holds no head count. No paid calls.
 Do NOT use for voices, images or episode cast handoffs (character-sheet.js compiles those). Refuses a legacy identity.md without a structured JSON block.`,
     inputSchema: { type: "object", additionalProperties: false, required: ["identityPath", "name", "gender", "species", "age", "role", "summary", "heightCm"], properties: {
       identityPath: { type: "string", description: "Absolute <channel>/assets/characters/<kebab-id>/identity.md; created when missing." },
@@ -159193,8 +159206,8 @@ Do NOT use for voices, images or episode cast handoffs (character-sheet.js compi
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
     description: `Make one panel of a shared character's sheet \u2014 the face close-up or the headless front, side or back \u2014 from its identity.md, with no hand-written prompt.
 
-Use for a new character's panels or a requested redo. The face uses physical.appearance. The body views use the sheet's height, weight, build and proportions. Use a fitted T-shirt and short shorts for those views when practical. Pass wardrobe:"character" for a design with integral clothing or a user-requested costume. physical.outfit supplies the usual scene wardrobe. The project style and studio framing are added (1:1 face, 2:3 body at 85 % height). The front uses the face panel as its reference. The side turns the front panel 90 degrees, the back turns it 180 degrees, and both match its clothing. Video calls send face, front, side and back as one sheet per character. Pass references to edit from other pictures. Nano Banana returns a Google Flow handoff with a plan ID. Check the selected model and download tier in Ego Lite. Only use a paid API after quoting and obtaining explicit approval. Other server selections run image_plan \u2192 image_execute with the saved image model and spending authorization, saves <id>-<view>-vN.png next to identity.md, records the slot in panels.json and refreshes the sheets. The GenAI gateway reports a prompt above its 800-character cap before submission.
-Returns the file, ordered inputs, prompt and warnings, including head_count_missing when physical.proportions holds no head count such as "7.5 heads tall". A host selection returns the generation and registration instructions.
+Use for a new character's four panels (face, front, side and back) or a requested redo. The face uses physical.appearance. The body views use the sheet's height, weight, build and proportions. Use a fitted T-shirt and short shorts for those views when practical. Pass wardrobe:"character" for a design with integral clothing or a user-requested costume. physical.outfit supplies the usual scene wardrobe. The project style and studio framing are added (1:1 face, 2:3 body at 85 % height). The front uses the face panel as its reference. The side turns the front panel 90 degrees, the back turns it 180 degrees, and both match its clothing. Video calls send face, front, side and back as one sheet per character. Pass references to edit from other pictures. Nano Banana returns a Google Flow handoff with a plan ID. Check the selected model and download tier in Ego Lite. Only use a paid API after quoting and obtaining explicit approval. Other server selections run image_plan \u2192 image_execute with the saved image model and spending authorization, saves <id>-<view>-vN.png next to identity.md, records the slot in panels.json and refreshes the sheets. A host handoff or generic API completion is not registered until panels.json is updated and the sheet is refreshed; on Flow-bound channels also rebuild and resync flow-turnaround.png after adding or changing side. The GenAI gateway reports a prompt above its 800-character cap before submission.
+Returns the file, ordered inputs, prompt, warnings (including head_count_missing when physical.proportions holds no head count such as "7.5 heads tall"), and remaining sheet panel progress across face/front/side/back (pending until registered). A host selection returns the generation and registration instructions.
 Do NOT use it for scene images (shot_image) or text-bearing art. Refused (character_panel_missing) when a default reference panel does not exist yet, and (image_references_unsupported) when the saved model cannot take that many pictures \u2014 ask the user before changing models. A story-first board picks the new files up on its next story or shot write, which syncs SB_DOC.characters panels from the character's panels.json; an older board updates its SB_DOC.characters panels by hand.`,
     inputSchema: { type: "object", additionalProperties: false, required: ["identityPath", "view"], properties: {
       action: { type: "string", enum: ["generate", "plan", "select"] },
@@ -159207,7 +159220,7 @@ Do NOT use it for scene images (shot_image) or text-bearing art. Refused (charac
       size: imagePixels,
       wardrobe: { type: "string", enum: ["fitting", "character"], description: "Body views. fitting uses a fitted T-shirt and short shorts where practical. character uses the established design. A side or rear edit of the registered front inherits its choice." },
       references: { type: "array", maxItems: 4, items: { type: "string" }, description: "Pictures to edit from, in order (absolute or relative to the character folder); [] draws from text. Default: none for face, the face panel for front, the front panel for side and back" },
-      negativePrompt: { type: "string", minLength: 1, maxLength: 1e3, description: "Extra things to keep out, added to the default (front/back: head, face, hair, ears, tusks, helmet; every view: text, watermark, collage), e.g. beard. Sent only to models that take one (astra-genai-native)." },
+      negativePrompt: { type: "string", minLength: 1, maxLength: 1e3, description: "Extra things to keep out, added to the default (front/side/back: head, face, hair, ears, tusks, helmet; every view: text, watermark, collage), e.g. beard. Sent only to models that take one (astra-genai-native)." },
       reserveUsd: { type: "number", minimum: 0, description: "API reservation estimate, as in image_plan" }
     } }
   },
@@ -162764,7 +162777,7 @@ Returns JSON with matching archetypes in catalog order (all 10 if unfiltered), e
     name: "story_sequence",
     title: "Write storyboard sequences (story step 1 of 3)",
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-    description: `The first storyboard step after the scenario is settled writes only the story, in three layers: story_sequence \u2192 story_scene \u2192 story_shot. Each new board inherits the chosen scenario's primaryHookType or requires one of the catalog IDs on this call. Later sequence updates keep the saved type. Use it first: it upserts sequences by id (title \xB7 purpose \xB7 question \xB7 payoff \u2014 a payoff outside the sequence's scenes warns), records the episode's opening plan as STORY.opening (skills/storyboard/references/opening-by-format.md) and creates scenes.js as a story-v2 board when it is missing, inside an episode on the FORMAT and PRODUCTION its saved snapshot hands off. A sequence's scene list is filled by story_scene. After the opening image exists, save videoDirection for one scene generation: openingPositions and emotion, plus any essential action, sound or camera. Dialogue stays on its ordered shot cards. Inside an episode the board starts only after the cast is ready, and story_scene and story_shot repeat this check on a story-first board: refused (cast_required) until storyboard/cast.json names at least one character, (cast_source_missing) for an entry whose source is not an existing assets/characters/<id>/identity.md, and (character_panel_missing) for an entry without "voiceOnly": true that lacks its face, front or back sheet panel \u2014 make those with character_manage and character_panel first.
+    description: `The first storyboard step after the scenario is settled writes only the story, in three layers: story_sequence \u2192 story_scene \u2192 story_shot. Each new board inherits the chosen scenario's primaryHookType or requires one of the catalog IDs on this call. Later sequence updates keep the saved type. Use it first: it upserts sequences by id (title \xB7 purpose \xB7 question \xB7 payoff \u2014 a payoff outside the sequence's scenes warns), records the episode's opening plan as STORY.opening (skills/storyboard/references/opening-by-format.md) and creates scenes.js as a story-v2 board when it is missing, inside an episode on the FORMAT and PRODUCTION its saved snapshot hands off. A sequence's scene list is filled by story_scene. After the opening image exists, save videoDirection for one scene generation: openingPositions and emotion, plus any essential action, sound or camera. Dialogue stays on its ordered shot cards. Inside an episode the board starts only after the cast is ready, and story_scene and story_shot repeat this check on a story-first board: refused (cast_required) until storyboard/cast.json names at least one character, (cast_source_missing) for an entry whose source is not an existing assets/characters/<id>/identity.md, and (character_panel_missing) for an entry without "voiceOnly": true that lacks its face, front or back sheet panel \u2014 make all four panels (face, front, side, back) for new characters with character_manage and character_panel first; an existing sheet missing only side warns (character_side_missing) and waits for the user's decision at shot_image.
 
 Do NOT write scenes, shots, dialogue or pictures here. Characters and lines come after the shot stories (shot_characters \u2192 shot_dialogue); camera and image plans after that, through storyboard_apply.
 
@@ -170872,6 +170885,24 @@ function characterPanelRequest(raw) {
   const panel = { file: path57.basename(call3.file), purpose: "character_reference", view: args.view, ...words2.wardrobe ? { wardrobe: words2.wardrobe } : {}, framing: { status: "not_reviewed" } };
   return { workspace, folder, id: id8, view: args.view, panel, panelsFile, prompt, negativePrompt: call3.negativeSent ? negativePrompt : void 0, warnings, ...call3 };
 }
+function characterPanelProgress(folder, requestedView, registration) {
+  const { missing } = shared5("channel/references/character-panels.js").sheetPanelStatus(folder);
+  const remainingAfterRegistration = registration === "pending" ? missing.filter((view) => view !== requestedView) : missing;
+  return {
+    missing,
+    requestedView,
+    registration,
+    remainingAfterRegistration,
+    complete: missing.length === 0
+  };
+}
+function formatPanelProgress(progress2) {
+  if (progress2.registration === "registered") {
+    return progress2.missing.length ? `Remaining sheet panels: ${progress2.missing.join(", ")}` : "Sheet panels complete: face, front, side, back.";
+  }
+  const missingLabel = progress2.missing.length ? progress2.missing.join(", ") : "none (retake)";
+  return progress2.remainingAfterRegistration.length ? `Sheet progress (registration pending for ${progress2.requestedView}): missing [${missingLabel}]; remaining after registering ${progress2.requestedView}: ${progress2.remainingAfterRegistration.join(", ")}.` : `Sheet progress (registration pending for ${progress2.requestedView}): register ${progress2.requestedView} in panels.json to finish face, front, side, back.`;
+}
 function recordCharacterPanel(request2) {
   const doc = existsSync66(request2.panelsFile) ? JSON.parse(readFileSync76(request2.panelsFile, "utf8")) : { schemaVersion: 1, panels: {} };
   doc.panels = { ...doc.panels, [request2.view]: request2.panel };
@@ -172462,6 +172493,8 @@ function selectOpenAIFrame(kind2, dir, input2) {
   } else {
     const request2 = frame2.request;
     recordCharacterPanel({ ...request2, file: file3, panel: { ...request2.panel, file: basename30(file3) } });
+    const sheetProgress = characterPanelProgress(request2.folder, request2.view, "registered");
+    result2 = { ...text7(["Selected " + file3, formatPanelProgress(sheetProgress)].join("\n")), structuredContent: { file: file3, sheetProgress } };
   }
   if (!result2.isError) selectOutput(plan, index2);
   return result2;
@@ -172487,19 +172520,28 @@ ROUTES.character_panel = async (args) => {
     ...input2.reserveUsd !== void 0 ? { reserveUsd: input2.reserveUsd } : {},
     args: request2.args
   }, void 0, { kind: "panel", input: input2, request: request2 });
-  if (input2.action === "plan" || plan.openai?.mode === "batch") return text7(JSON.stringify(imagePlanSummary(plan)));
+  if (input2.action === "plan" || plan.openai?.mode === "batch") {
+    const sheetProgress2 = characterPanelProgress(request2.folder, request2.view, "pending");
+    return text7(JSON.stringify({ ...imagePlanSummary(plan), sheetProgress: sheetProgress2 }));
+  }
   const dimensions2 = [];
   if (plan.execution === "server") {
     const result2 = await executeImage({ directory: plan.directory, planId: plan.id }, dispatchImage);
-    if (result2.isError || plan.openai && (result2.structuredContent?.status !== "completed" || plan.openai.n > 1 || plan.openai.mode !== "sync")) return result2;
+    if (result2.isError) return result2;
+    if (plan.openai && (result2.structuredContent?.status !== "completed" || plan.openai.n > 1 || plan.openai.mode !== "sync")) {
+      const sheetProgress2 = characterPanelProgress(request2.folder, request2.view, "pending");
+      return result2.structuredContent ? { ...result2, structuredContent: { ...result2.structuredContent, sheetProgress: sheetProgress2 } } : result2;
+    }
     if (plan.openai) loadFrame(plan);
     const output3 = result2.structuredContent?.output;
     if (output3) dimensions2.push(`Saved panel: ${output3.width}x${output3.height} pixels.`);
     recordCharacterPanel(request2);
   } else dimensions2.push("Requested size: " + (plan.flow?.imageSize ?? request2.args.size) + ". Check the file before registration.", imageHandoff(plan));
+  const sheetProgress = characterPanelProgress(request2.folder, request2.view, plan.execution === "server" ? "registered" : "pending");
   const lines = [
     `${request2.view} panel: ${request2.file}`,
     ...dimensions2,
+    formatPanelProgress(sheetProgress),
     "Inputs, in order:",
     ...request2.inputs.map((file3, i2) => `  Image ${i2 + 1}: ${file3}`),
     "",
@@ -172509,7 +172551,7 @@ ROUTES.character_panel = async (args) => {
     ...request2.warnings.length ? ["", "Warnings:", ...request2.warnings.map((w) => "  " + w)] : []
   ];
   if (plan.execution === "host_handoff") lines.push("", `host_handoff: use the route above with the ordered inputs, save the picture to the panel path, then set panels.${request2.view} in panels.json to ${JSON.stringify(request2.panel)}.`);
-  return { ...text7(lines.join("\n")), ...plan.flow ? { structuredContent: imagePlanSummary(plan) } : {} };
+  return { ...text7(lines.join("\n")), ...plan.flow ? { structuredContent: { ...imagePlanSummary(plan), sheetProgress } } : {} };
 };
 function prepareShotFrame(input2) {
   if ((input2.openai?.mask || input2.openai?.markup) && !input2.editExisting) throw new Error("image_frame_edit_target_required");

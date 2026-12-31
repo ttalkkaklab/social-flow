@@ -20,7 +20,7 @@ function nearestRatio(width, height) {
     return ratios.reduce((best, ratio) => value(ratio) < value(best) ? ratio : best);
 }
 // No framing words here: "face close-up" in this sentence opened every 2026-10-31 test render on a close-up.
-const PANEL_VIEWS = { face: 'face', front: 'headless front body', back: 'headless back body' };
+const PANEL_VIEWS = { face: 'face', front: 'headless front body', side: 'headless side body', back: 'headless back body' };
 /**
  * An MSR slot is an input source, not a declared subject, so name the character-sheet panels
  * (panels.json) that show one character: the face close-up carries the head, the headless panels
@@ -469,7 +469,7 @@ export function prepareVideoImages(tool, input, shot, episode, members, briefPan
                 if (ref.role !== 'character')
                     continue;
                 const owner = positions.find(row => row.images.includes(index + 1));
-                if (!owner || !['face', 'front', 'back', 'msr', 'sheet'].some(panel => ref.id === `${shot.id ?? 'shot'}-${owner.character}-${panel}`))
+                if (!owner || !['face', 'front', 'side', 'back', 'msr', 'sheet'].some(panel => ref.id === `${shot.id ?? 'shot'}-${owner.character}-${panel}`))
                     throw new Error('openingPositions: match Image ' + (index + 1) + ' to the cast member who owns this panel');
             }
         }

@@ -471,7 +471,7 @@ function exportChannel(channelDirectory, { check = false, onlyBoard, onlyCharact
       if (keys.length > 1) body += `<div class="character-strip" role="group" aria-label="${esc('패널 고르기 / Pick a panel')}">${keys.map((key, k) => `<a class="character-thumb" data-kind="${key}" href="${rel(file, path.join(folder, slots[key]))}" data-alt="${esc(character.name + ' ' + label[key][0])}" data-label-ko="${esc(label[key][0])}" data-label-en="${esc(label[key][1])}"${k ? '' : ' aria-current="true"'}><span class="character-thumb-art"><img src="${rel(file, path.join(folder, slots[key]))}" alt="" loading="lazy"></span>${t(...short[key])}</a>`).join('')}</div>`;
     } else body += `<div class="character-stage character-stage-empty">${empty('이미지 미등록', 'No image yet')}</div>`;
     body += `<div class="character-info"><header class="character-header" id="basics"><span class="ds-kicker">${t(groupKo, groupEn)}</span><h1 id="character-name">${esc(character.name)} <code>${esc(character.id)}</code></h1></header><dl class="character-fields character-basics">${basics}</dl>${voiceHtml}</div></section>`;
-    // Extras skip the three sheet panels and any copy of them (the v2/v3 files are often hard links).
+    // Extras skip the registered sheet panels and any copy of them (the v2/v3 files are often hard links).
     const seen = new Set(keys.map(key => digest(path.join(folder, slots[key]))));
     const extras = character.images.filter(im => {
       const target = path.join(folder, im.file);

@@ -143,3 +143,39 @@ test('a video call gets one sheet per person with every registered view, and it 
   f.save();
   assert.throws(()=>refs(),/character_panel_missing/);
 });
+
+test('inspectPanels warns on missing side, clears once registered, and checks front/side framing; sheetPanelStatus stays lightweight', () => {
+  const f = fixture();
+  const { sheetPanelStatus } = require('../../skills/channel/references/character-panels.js');
+  try {
+    const withoutSide = inspectPanels(f.folder);
+    assert.ok(withoutSide.findings.some(x => x.domain === 'image-slot' && /^side: missing shared side reference/.test(x.message)));
+    assert.deepEqual(sheetPanelStatus(f.folder).missing, ['side']);
+
+    const sideBytes = ppm(80, 120, 60);
+    writeFileSync(join(f.folder, 'side.ppm'), sideBytes);
+    f.manifest.panels.side = {
+      file: 'side.ppm',
+      purpose: 'character_reference',
+      view: 'side',
+      framing: { status: 'measured', sha256: createHash('sha256').update(sideBytes).digest('hex'), subjectBox: [.1, .08, .8, .85] },
+    };
+    f.save();
+    const withSide = inspectPanels(f.folder);
+    assert.equal(withSide.findings.some(x => x.domain === 'image-slot'), false);
+    assert.equal(withSide.findings.some(x => /Front\/side/.test(x.message)), false);
+    assert.deepEqual(sheetPanelStatus(f.folder).missing, []);
+
+    const tallSide = ppm(100, 120, 60);
+    writeFileSync(join(f.folder, 'side.ppm'), tallSide);
+    f.manifest.panels.side.framing = { status: 'measured', sha256: createHash('sha256').update(tallSide).digest('hex'), subjectBox: [.1, .05, .8, .90] };
+    f.save();
+    const mismatch = inspectPanels(f.folder);
+    assert.ok(mismatch.findings.some(x => x.domain === 'image-ratio' && /Front\/side aspect ratios differ/.test(x.message)));
+    assert.ok(mismatch.findings.some(x => x.domain === 'image-framing' && /Front\/side subject heights differ/.test(x.message)));
+
+    f.manifest.panels.side.purpose = 'episode_scene';
+    f.save();
+    assert.deepEqual(sheetPanelStatus(f.folder).missing, ['side']);
+  } finally { f.clean(); }
+});

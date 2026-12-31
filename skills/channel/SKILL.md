@@ -201,11 +201,11 @@ from file://). The character list shows every panel image in
 `assets/characters/<id>/` and the catalog note; the detail page renders `identity.md`,
 swaps the main panel from thumbnails, and plays `voice.wav`.
 
-**Legacy panels come back face → front → back** — the order the reference set goes into a
+**Legacy panels come back face → front → side → back** — the order the reference set goes into a
 generation call (`../produce/references/video-model-selection.md` §The character panels), so the card
 thumbnail and the detail page's opening panel are both the face. Naming isn't uniform
 across channels, so the rank is read off the filename: `face`/`head` is the face,
-`back`/`rear` is the rear, everything else (`body`, `front`, `real`, `three-quarter`)
+`side` is the side, `back`/`rear` is the rear, everything else (`body`, `front`, `real`, `three-quarter`)
 is a front view. Within one rank the shorter name wins — a variant earns its length from
 a suffix, so `head-closeup.png` leads `head-closeup-pre-led.png` and a card shows the
 canonical panel rather than an old take.
@@ -228,15 +228,15 @@ node "$CLAUDE_PLUGIN_ROOT/skills/channel/references/serve.js" data --port 8400
 
 ## Local review HTML (required after character edits)
 
-For every new or updated character, follow [character-identity.md](references/character-identity.md). Required: the basics, the three sheet panels and the selected voice below; every other identity field is optional.
+For every new or updated character, follow [character-identity.md](references/character-identity.md). Required: the basics, the four sheet panels (face, front, side and back) and the selected voice below; every other identity field is optional.
 For dramatic characters, apply [character depth](../storyboard/references/character-depth.md)
 when filling existing personality, relationship and acting fields. Name tendencies in traits, then
 connect them to choices and costs in flaw, fear and relationships. Preserve existing canon and keep
 episode-specific pressure separate from the shared identity; no extra JSON keys are required.
 
-Export the bundled sheet before any episode candidates or scene images, including drafts with pending media. Make each panel with `character_panel`; it follows the [panel specifications](references/character-panels.md) for purpose, canvas ratio and subject size and builds the prompt from the identity. Never hand-author the review HTML.
+Export the bundled sheet before any episode candidates or scene images, including drafts with pending media. Make each panel (`face`, `front`, `side`, `back`) with `character_panel`; it follows the [panel specifications](references/character-panels.md) for purpose, canvas ratio and subject size, builds the prompt from the identity and reports which views remain missing. When adding or revising `side` on a Flow-bound channel, rebuild and review `flow-turnaround.png` and resync the character in Flow. Before drawing outfit previews or other character-derived pictures, check all four panels and ask the user if one is missing. Never hand-author the review HTML.
 
-Use a fitted T-shirt and short mid-thigh shorts for the front and matching back
+Use a fitted T-shirt and short mid-thigh shorts for the front and matching side and back
 when the character can wear them. Keep the usual scene clothes in `physical.outfit`.
 Pass `wardrobe:"character"` for an integral costume or a specific outfit requested for the sheet.
 
@@ -283,8 +283,8 @@ node "$CLAUDE_PLUGIN_ROOT/skills/channel/references/review-library.js" "data/<ch
 
 Deliver `data/<channel>/assets/characters/index.html` for the complete cast and
 `assets/characters/<id>/index.html` for each sheet. They open directly with file://;
-no HTTP server is needed. Each sheet shows the required basics, three
-required image slots (front/body, back, face), optional extras, voice.wav and the
+no HTTP server is needed. Each sheet shows the required basics, four
+image slots (face, front/body, side, back), optional extras, voice.wav and the
 specification cards for the optional fields that are present. Keep `identity.md` and media as the source; do not edit
 exported HTML. Named voice/appearance/role fields are read from identity.md.
 
@@ -293,7 +293,7 @@ Keep changing scores, thresholds and pending/passed state in this record, not in
 `identity.md`. The identity document defines the character; duplicate status prose
 can contradict a later review or user threshold change and invalidate its input hash.
 `score` (0–100), `iteration` (positive integer), `critical` (nonnegative integer),
-and `inputHashes` mapping identity.md/body.png/back.png/face.png to their reviewed
+and `inputHashes` mapping `identity.md` and the registered panel files (face, front, side when present, and back) to their reviewed
 SHA-256 values. Include `voice.wav`, `sample.txt` and `voice-accuracy.json` whenever
 present; adding, removing or changing one invalidates the review. Record what the
 review actually assessed and any listening limitations. Optional `threshold` (integer 1–100, legacy default 95) records the

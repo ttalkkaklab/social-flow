@@ -49,7 +49,7 @@ and [ghost-mannequin workflow](https://higgsfield.ai/blog/seedance4k-breakdown).
 Our front/back headless pair combines these practices; not every vendor example
 removes the rear head.
 
-Center the subject and keep front/back subject heights
+Center the subject and keep front, side and back subject heights
 within 3 percentage points. These are generation/comparison targets, not measured
 physical height. The panels are framed independently, so they do not show how large the
 head is on the body either: that comes from the head count in the identity's
@@ -112,5 +112,7 @@ is missing, ask one question that covers every listed cast member and their miss
   keeps the answer, so later shots do not ask again.
 
 Only the side can be skipped. A missing face, front or back has to be made first. Direct calls to an image
-tool follow the same question. Never pass `acceptIncompleteSheets` without the user's answer, except in an
-unattended run with nobody to ask; name the gap in that run's report.
+tool, outfit previews (`character_proportion`), and image edits that read the character sheet follow the same question.
+Never pass `acceptIncompleteSheets` without the user's answer, except in an
+unattended run with nobody to ask; name the gap in that run's report. On Flow-bound channels, adding or
+updating a side panel invalidates `flow-turnaround.png` until it is rebuilt, reviewed and resynced.

@@ -108,9 +108,12 @@ sets and props in Blender, Blender staging sheets and edits (plus optional previ
 and backgrounds, shot images, video prompts, then each shot's approved video. In an interactive run
 stop for the owner's yes after the staged sheets and after the looks. An unattended run checks both itself and
 reports them as not yet seen by the owner. Missing authorization blocks generation.
-`storyboard_sequence` waits for the episode cast in `storyboard/cast.json`, each character with its
-identity and, unless `voiceOnly`, its face, front and back panels; without authorization to make
-a missing panel, report it and stop before the story.
+`storyboard_sequence` waits for the episode cast in `storyboard/cast.json`, each non-`voiceOnly`
+character with its identity and at least its face, front and back panels; new characters make all
+four panels (`face`, `front`, `side`, `back`) with `character_panel`. Without authorization to make
+a missing mandatory panel (`face`, `front`, `back`), report it and stop before the story. When an
+existing sheet lacks only `side`, an unattended run with nobody to ask continues with the current
+views (passing `acceptIncompleteSheets` on `shot_image`) and names the gap in its report.
 
 For growth-loop calls, read the calling platform's `growth-plan.md` and follow
 [unattended lifecycle](references/unattended-lifecycle.md) for channel locking, topic

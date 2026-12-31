@@ -40,6 +40,7 @@ test('exports offline characters, indexes and the SAME storyboard shell with rel
     assert.equal(result.episodes, 1);
     assert.deepEqual(result.structuralWarnings, []);
     assert.ok(result.contentWarnings.some(w => w.domain === 'image-framing'));
+    assert.ok(result.contentWarnings.some(w => w.domain === 'image-slot' && /side: missing shared side reference/.test(w.message)));
     const detail = readFileSync(join(f.dir, 'assets/characters/hero/index.html'), 'utf8');
     assert.ok(detail.includes('href="previs/v1/source.blend"'));
     assert.ok(!detail.includes('href="previs/v2/source.blend"'));

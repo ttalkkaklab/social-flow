@@ -3438,6 +3438,19 @@ export function writeStorySequences(args) {
     const ranges = sequences.some(q => q.fromShot) ? contract().sequenceRanges({ ...win, STRUCTURE: { ...st, sequences } }).ranges : [];
     const notes = sequences.filter((q) => q.payoff !== undefined && q.scenes.length && !(ranges.find(r => r.id === q.id)?.sceneNumbers ?? q.scenes).includes(q.payoff))
         .map((q) => ({ level: 'warn', where: `sequence ${q.id}`, what: `payoff names scene ${q.payoff}, which is outside this sequence — fix it with story_sequence or story_scene` }));
+    const boardDir = dirname(scenesPath(args.path));
+    if (workflowEpisode(boardDir) && readCast(boardDir).length) {
+        for (const row of characterPanels().incompleteSheets(boardDir)) {
+            if (!row.accepted && !row.required.length && row.missing.includes('side')) {
+                notes.push({
+                    level: 'warn',
+                    code: 'character_side_missing',
+                    where: row.character,
+                    what: `${row.character} has no side sheet panel. Make all four panels (face, front, side, back) for a new character with character_panel; for an existing sheet, confirm whether to complete it or continue before drawing.`,
+                });
+            }
+        }
+    }
     if (args.expectedSha256 !== undefined && args.expectedSha256 !== sha256)
         throw new Error('head_moved: reread storyboard');
     const hookChange = { requested: args.primaryHookType, hookFactors: args.hookFactors, expectedSha256: args.expectedSha256,

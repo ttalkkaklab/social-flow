@@ -9,6 +9,7 @@ const { identityCharacter } = require('../../_shared/character-identity.js');
 const sha = file => createHash('sha256').update(fs.readFileSync(file)).digest('hex');
 const SLOT_LABELS = { front: '정면', side: '측면', back: '후면', face: '얼굴' };
 const SPECS = { front: { ratio: 2 / 3, min: .80, max: .90 }, side: { ratio: 2 / 3, min: .80, max: .90 }, back: { ratio: 2 / 3, min: .80, max: .90 }, face: { ratio: 1, min: .60, max: .75 } };
+const sheetViews = ['face', 'front', 'side', 'back'];
 function localFile(folder, name) {
   if (typeof name !== 'string' || !name || path.isAbsolute(name)) return null;
   const file = path.resolve(folder, name);
@@ -57,7 +58,10 @@ function inspectPanels(folder, fallback = {}) {
   for (const [slot, spec] of Object.entries(SPECS)) {
     const entry = manifest?.panels?.[slot];
     const name = manifest ? entry?.file : fallback[slot];
-    if (slot === 'side' && !entry && !name) continue; // Sheets made before the side view stay complete.
+    if (slot === 'side' && !entry && !name) {
+      warn('image-slot', 'side: missing shared side reference (make all four panels for a new character; existing sheets ask before drawing)', '측면: 공용 측면 참조 이미지가 없습니다 (신규 캐릭터는 4개 패널을 모두 만들고, 기존 시트는 생성 전에 계속 여부를 확인합니다).');
+      continue;
+    }
     const file = localFile(folder, name);
     if (!file) { warn('image-slot', slot + ': missing or unsafe shared reference', SLOT_LABELS[slot] + ': 공용 참조 이미지가 없거나 경로가 잘못되었습니다.'); continue; }
     if (manifest && (entry.purpose !== 'character_reference' || entry.view !== slot)) {
@@ -78,10 +82,38 @@ function inspectPanels(folder, fallback = {}) {
       if (box[3] < spec.min || box[3] > spec.max) warn('image-framing', `${slot}: subject height ${Math.round(box[3] * 100)}%; expected ${spec.min * 100}–${spec.max * 100}%`, `${SLOT_LABELS[slot]}: 인물 높이 ${Math.round(box[3] * 100)}%, 권장 ${spec.min * 100}~${spec.max * 100}%`);
     }
   }
-  const front = measurements.front, back = measurements.back;
-  if (front && back && Math.abs(front.width / front.height - back.width / back.height) > .01) warn('image-ratio', 'Front/back aspect ratios differ', '정면과 후면의 원본 비율이 다릅니다.');
-  if (front?.subjectHeight !== undefined && back?.subjectHeight !== undefined && Math.abs(front.subjectHeight - back.subjectHeight) > .03) warn('image-framing', 'Front/back subject heights differ by more than 3 percentage points', '정면과 후면의 인물 높이가 3%p 넘게 차이 납니다.');
+  const front = measurements.front;
+  for (const [slot, nameEn, nameKo] of [['side', 'side', '측면'], ['back', 'back', '후면']]) {
+    const other = measurements[slot];
+    if (front && other && Math.abs(front.width / front.height - other.width / other.height) > .01) warn('image-ratio', `Front/${nameEn} aspect ratios differ`, `정면과 ${nameKo}의 원본 비율이 다릅니다.`);
+    if (front?.subjectHeight !== undefined && other?.subjectHeight !== undefined && Math.abs(front.subjectHeight - other.subjectHeight) > .03) warn('image-framing', `Front/${nameEn} subject heights differ by more than 3 percentage points`, `정면과 ${nameKo}의 인물 높이가 3%p 넘게 차이 납니다.`);
+  }
   return { slots, findings, measurements };
+}
+// Lightweight four-view registration status without ffprobe or file hashing.
+// Accepts v1 manifests and legacy manifests that omitted schema/purpose/view tags,
+// matching readPanelSheets while rejecting wrong-purpose, wrong-view, traversal and symlink paths.
+function sheetPanelStatus(folder) {
+  const registered = {};
+  const manifestFile = localFile(folder, 'panels.json');
+  let manifest;
+  if (manifestFile) {
+    try {
+      const parsed = JSON.parse(fs.readFileSync(manifestFile, 'utf8'));
+      if ((parsed?.schemaVersion === undefined || parsed.schemaVersion === 1) && parsed?.panels && typeof parsed.panels === 'object' && !Array.isArray(parsed.panels)) {
+        manifest = parsed;
+      }
+    } catch { /* Unreadable manifest leaves all slots missing. */ }
+  }
+  for (const view of sheetViews) {
+    const panel = manifest?.panels?.[view];
+    const file = localFile(folder, panel?.file);
+    if (!file) continue;
+    if (panel?.purpose !== undefined && panel.purpose !== 'character_reference') continue;
+    if (panel?.view !== undefined && panel.view !== view) continue;
+    registered[view] = path.relative(folder, file).split(path.sep).join('/');
+  }
+  return { views: [...sheetViews], registered, missing: sheetViews.filter(view => !registered[view]) };
 }
 function boardPanelFindings(win, boardDir, channelDir) {
   const entries = win?.SB_DOC?.characters || [];
@@ -210,7 +242,6 @@ function videoPanels(boardDir, ids) {
 // Keep the originals intact. The filename also identifies the exact input
 // for cached plans and for providers which approve each portrait separately.
 const stillViews = ['face', 'front', 'back'];
-const sheetViews = ['face', 'front', 'side', 'back'];
 // Seedance, MiniMax and Kling refuse a reference wider than 2.5:1. Four views need a taller strip than three.
 // The three-view layout keeps its key and pixels so approved sheets stay valid.
 const SHEET_LAYOUTS = {
@@ -588,4 +619,4 @@ function resolveShotCharacterInputs(shot, boardDir, seedance = false, characters
   }
   return { ...shot, visual:normalized };
 }
-module.exports = { detailOnly, videoView, portraitHidden, panelRegistration, generatedPanel, readPanelSheets, incompleteSheets, acceptIncompleteSheets, videoPanels, resolveShotCharacterInputs, SPECS, dimensions, inspectPanels, boardPanelFindings, sheetPanels, canonicalReferences, panelPurpose };
+module.exports = { detailOnly, videoView, portraitHidden, panelRegistration, generatedPanel, readPanelSheets, incompleteSheets, acceptIncompleteSheets, videoPanels, resolveShotCharacterInputs, SPECS, dimensions, inspectPanels, sheetPanelStatus, boardPanelFindings, sheetPanels, canonicalReferences, panelPurpose };

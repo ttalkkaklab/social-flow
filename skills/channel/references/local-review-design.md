@@ -88,7 +88,7 @@ Section icons are decorative SVGs paired with visible translated text.
 
 - Use a 1120px reading canvas with 16px body text and a 72ch maximum for values.
   The sheet opens with the storyboard cast card's layout (2026-10-31): a lit 2:3 stage
-  shows one panel (face first, filling the frame; front and back uncropped), a thumbnail
+  shows one panel (face first, filling the frame; front, side and back uncropped), a thumbnail
   strip picks another. The right column is the identity group ("기본 설정": name, ID,
   species, age, role, summary) with the voice sample, transcript and voice settings right
   below it; the remaining groups follow as cards. Version, review status, panel

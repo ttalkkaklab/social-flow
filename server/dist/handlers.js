@@ -79,7 +79,7 @@ import { renderCapabilityStatus } from './capability-status.js';
 import { DURATION_TOOLS, resolveVideoDuration } from './video-duration.js';
 import { manageCharacter } from './character-manage.js';
 import { manageCharacterProportion } from './character-proportion.js';
-import { characterPanelRequest, characterPanelSchema, recordCharacterPanel } from './character-panel.js';
+import { characterPanelProgress, characterPanelRequest, characterPanelSchema, formatPanelProgress, recordCharacterPanel } from './character-panel.js';
 import { localDesktopCatalog, LOCAL_DESKTOP_ENGINE } from './ltx-desktop-local.js';
 function seedancePreflightError(report) {
     return { isError: true, terminal: true, structuredContent: report, content: [{ type: 'text', text: JSON.stringify(report) }] };
@@ -1594,6 +1594,8 @@ function selectOpenAIFrame(kind, dir, input) {
     else {
         const request = frame.request;
         recordCharacterPanel({ ...request, file, panel: { ...request.panel, file: basename(file) } });
+        const sheetProgress = characterPanelProgress(request.folder, request.view, 'registered');
+        result = { ...text(['Selected ' + file, formatPanelProgress(sheetProgress)].join('\n')), structuredContent: { file, sheetProgress } };
     }
     if (!result.isError)
         selectOutput(plan, index);
@@ -1616,13 +1618,19 @@ ROUTES.character_panel = async (args) => {
     bindFrame(input, request);
     const plan = planImage({ directory: request.workspace, assetId: `${request.id}-${request.view}`, requestId: request.requestId, operation: request.operation,
         ...(request.tool ? { tool: request.tool } : {}), ...(input.reserveUsd !== undefined ? { reserveUsd: input.reserveUsd } : {}), args: request.args }, undefined, { kind: 'panel', input, request });
-    if (input.action === 'plan' || plan.openai?.mode === 'batch')
-        return text(JSON.stringify(imagePlanSummary(plan)));
+    if (input.action === 'plan' || plan.openai?.mode === 'batch') {
+        const sheetProgress = characterPanelProgress(request.folder, request.view, 'pending');
+        return text(JSON.stringify({ ...imagePlanSummary(plan), sheetProgress }));
+    }
     const dimensions = [];
     if (plan.execution === 'server') {
         const result = await executeImage({ directory: plan.directory, planId: plan.id }, dispatchImage);
-        if (result.isError || plan.openai && (result.structuredContent?.status !== 'completed' || plan.openai.n > 1 || plan.openai.mode !== 'sync'))
+        if (result.isError)
             return result;
+        if (plan.openai && (result.structuredContent?.status !== 'completed' || plan.openai.n > 1 || plan.openai.mode !== 'sync')) {
+            const sheetProgress = characterPanelProgress(request.folder, request.view, 'pending');
+            return result.structuredContent ? { ...result, structuredContent: { ...result.structuredContent, sheetProgress } } : result;
+        }
         if (plan.openai)
             loadFrame(plan);
         const output = result.structuredContent?.output;
@@ -1632,11 +1640,12 @@ ROUTES.character_panel = async (args) => {
     }
     else
         dimensions.push('Requested size: ' + (plan.flow?.imageSize ?? request.args.size) + '. Check the file before registration.', imageHandoff(plan));
-    const lines = [`${request.view} panel: ${request.file}`, ...dimensions, 'Inputs, in order:', ...request.inputs.map((file, i) => `  Image ${i + 1}: ${file}`),
+    const sheetProgress = characterPanelProgress(request.folder, request.view, plan.execution === 'server' ? 'registered' : 'pending');
+    const lines = [`${request.view} panel: ${request.file}`, ...dimensions, formatPanelProgress(sheetProgress), 'Inputs, in order:', ...request.inputs.map((file, i) => `  Image ${i + 1}: ${file}`),
         '', 'Prompt:', request.prompt, ...(request.negativePrompt ? ['', 'Negative prompt:', request.negativePrompt] : []), ...(request.warnings.length ? ['', 'Warnings:', ...request.warnings.map((w) => '  ' + w)] : [])];
     if (plan.execution === 'host_handoff')
         lines.push('', `host_handoff: use the route above with the ordered inputs, save the picture to the panel path, then set panels.${request.view} in panels.json to ${JSON.stringify(request.panel)}.`);
-    return { ...text(lines.join('\n')), ...(plan.flow ? { structuredContent: imagePlanSummary(plan) } : {}) };
+    return { ...text(lines.join('\n')), ...(plan.flow ? { structuredContent: { ...imagePlanSummary(plan), sheetProgress } } : {}) };
 };
 function prepareShotFrame(input) {
     if ((input.openai?.mask || input.openai?.markup) && !input.editExisting)

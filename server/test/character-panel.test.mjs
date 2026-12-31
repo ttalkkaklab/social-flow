@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
-import { characterPanelRequest, recordCharacterPanel } from '../dist/character-panel.js';
+import { characterPanelProgress, characterPanelRequest, recordCharacterPanel } from '../dist/character-panel.js';
 import { manageCharacter } from '../dist/character-manage.js';
 import { setupProject, png } from './workflow-fixture.mjs';
 const settings = createRequire(import.meta.url)('../../skills/_shared/model-settings.js');
@@ -28,6 +28,7 @@ test('a panel size request keeps the framing and uses the selected image route',
   const { ROUTES } = await import('../dist/handlers.js');
   const result = await ROUTES.character_panel({...face,imageSize:'2K'});
   assert.match(result.content[0].text,/2048x2048/);
+  assert.match(result.content[0].text,/registration pending for face.*remaining after registering face: front, side, back/);
   assert.equal(characterPanelRequest({...face,view:'front',references:[],imageSize:'2K'}).args.size,'2048x3072');
   assert.equal(characterPanelRequest(face).args.size,'1024x1024');
   const current = settings.readSettings(root);
@@ -63,6 +64,7 @@ test('a panel size request keeps the framing and uses the selected image route',
   const plan = front.structuredContent;
   assert.equal(plan.requestedSize,'2K');
   assert.equal(plan.handoff.apiFallback.apiPixels,'1664x2496');
+  assert.deepEqual(plan.sheetProgress,{missing:['front','side','back'],requestedView:'front',registration:'pending',remainingAfterRegistration:['side','back'],complete:false});
   const next = {directory:root,planId:plan.id};
   const {structuredContent:quote} = await ROUTES.image_execute({...next,flowLimit:{reason:'generation_limit',evidence:'Daily limit',reserveUsd:0.12}});
   const resultApi = await ROUTES.image_execute({...next,apiApproval:{confirmCharge:true,quoteId:quote.quoteId,reference:'Fixture approval'}});
@@ -143,13 +145,52 @@ test('OpenAI panel candidates stay inactive until explicit verified selection',a
   const b64_json=execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color=s=1024x1024','-frames:v','1','-f','image2pipe','-vcodec','png','-']).toString('base64');
   const post=t.mock.method(globalThis,'fetch',async()=>Response.json({data:[{b64_json},{b64_json}]}));
   const face={identityPath,view:'face'};
+  const planned=await ROUTES.character_panel({...face,action:'plan',openai:{n:2},reserveUsd:1});
+  const planJson=JSON.parse(planned.content[0].text);
+  assert.deepEqual(planJson.sheetProgress,{missing:['face','front','side','back'],requestedView:'face',registration:'pending',remainingAfterRegistration:['front','side','back'],complete:false});
   const result=await ROUTES.character_panel({...face,openai:{n:2},reserveUsd:1});
   assert.equal(result.structuredContent?.status,'completed',JSON.stringify(result.content).slice(0,200));
+  assert.equal(result.structuredContent?.sheetProgress?.registration,'pending');
   const {planId}=result.structuredContent;
   const file=join(root,'data/c/assets/characters/kardum/panels.json');
   const panels=()=>{try{return JSON.parse(readFileSync(file,'utf8')).panels;}catch{return {};}};
   assert.equal(panels().face?.file,undefined);
-  await ROUTES.character_panel({...face,action:'select',planId,index:1});
+  const selected=await ROUTES.character_panel({...face,action:'select',planId,index:1});
   assert.match(panels().face.file,/-02.png$/);
+  assert.deepEqual(selected.structuredContent?.sheetProgress,{missing:['front','side','back'],requestedView:'face',registration:'registered',remainingAfterRegistration:['front','side','back'],complete:false});
+  assert.match(selected.content[0].text,/Remaining sheet panels: front, side, back/);
   assert.equal(post.mock.callCount(),1);
+});
+
+test('panel progress never claims complete while pending and reports completion and retakes accurately', (t) => {
+  const { identityPath } = orc(t), folder = join(identityPath, '..');
+  for (const view of ['face', 'front', 'back']) {
+    const req = characterPanelRequest({ identityPath, view, references: [] });
+    writeFileSync(req.file, png);
+    recordCharacterPanel(req);
+  }
+  assert.deepEqual(characterPanelProgress(folder, 'side', 'pending'), {
+    missing: ['side'],
+    requestedView: 'side',
+    registration: 'pending',
+    remainingAfterRegistration: [],
+    complete: false,
+  });
+  const side = characterPanelRequest({ identityPath, view: 'side' });
+  writeFileSync(side.file, png);
+  recordCharacterPanel(side);
+  assert.deepEqual(characterPanelProgress(folder, 'side', 'registered'), {
+    missing: [],
+    requestedView: 'side',
+    registration: 'registered',
+    remainingAfterRegistration: [],
+    complete: true,
+  });
+  assert.deepEqual(characterPanelProgress(folder, 'front', 'pending'), {
+    missing: [],
+    requestedView: 'front',
+    registration: 'pending',
+    remainingAfterRegistration: [],
+    complete: true,
+  });
 });
