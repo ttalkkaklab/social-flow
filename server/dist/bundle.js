@@ -94578,7 +94578,7 @@ var init_package = __esm({
   "package.json"() {
     package_default = {
       name: "@zeans/social-flow-mcp-server",
-      version: "0.136.13",
+      version: "0.136.14",
       license: "Apache-2.0",
       description: "Bundled MCP server for Social Flow. Manage channels, write stories, direct shots, review generated media and publish to YouTube, TikTok, Instagram, Facebook Pages and Threads.",
       type: "module",
@@ -172480,7 +172480,7 @@ var powerGuard = createPowerGuard({
   onError: (err4) => console.error("[social-flow] caffeinate guard unavailable:", err4 instanceof Error ? err4.message : String(err4))
 });
 var server = new Server(
-  { name: "social-flow", version: "0.136.13" },
+  { name: "social-flow", version: "0.136.14" },
   { capabilities: { tools: {} }, instructions: SERVER_INSTRUCTIONS }
 );
 server.setRequestHandler(ListToolsRequestSchema, async () => {
