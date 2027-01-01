@@ -20,6 +20,20 @@ export const GENAI_SCENE_MODELS = ['ltx-2.5-22b-distilled', 'minimax-h3'] as con
 /** LTX renders 8k+1 frames in 25..361. A scene renders the next count up and the extra frames belong to its last shot. */
 export const GENAI_SCENE_FRAMES = { min: 25, max: 361, step: 8 } as const;
 export const H3_FRAMES = sceneLimits.h3Frames;
+/** MiniMax H3 long-take extension (`extend_544`): 22-frame overlap trimmed at 544p, 102..323 net-new frames on 17k grid. */
+export const H3_EXTEND_OVERLAP_FRAMES = 22;
+export const H3_EXTEND_FRAMES = {
+  min: H3_FRAMES.min - H3_EXTEND_OVERLAP_FRAMES,
+  max: H3_FRAMES.max - H3_EXTEND_OVERLAP_FRAMES,
+  step: H3_FRAMES.step,
+  offset: 0,
+  fps: H3_FRAMES.fps,
+} as const;
+export const H3_GENERATION_ID_RE = /^[0-9a-f]{32}$/;
+export function genaiExtendFrames(frames: number, holdToMinDuration = false) {
+  const rounded = H3_EXTEND_FRAMES.step * Math.ceil(Math.max(1, frames) / H3_EXTEND_FRAMES.step);
+  return holdToMinDuration ? Math.max(H3_EXTEND_FRAMES.min, rounded) : rounded;
+}
 export function genaiSceneFrames(frames: number, model?: string, holdToMinDuration = false) {
   if (model === 'minimax-h3') {
     const rounded = H3_FRAMES.step * Math.ceil(Math.max(0, frames - H3_FRAMES.offset) / H3_FRAMES.step) + H3_FRAMES.offset;
@@ -49,6 +63,8 @@ export const genaiSceneSchema = z.object({
   }).strict()).max(sceneLimits.maxReferencedCharacters, 'scene_cast_exceeded: the model supports at most two speaking people in the scene').default([]),
   references: z.array(z.object({ id, role: z.enum(['background', 'object']), imagePath: file }).strict()).max(9).default([]),
   sourceVideoPath: file.optional(),
+  extendReceiptPath: file.optional().describe('Local .astra-genai.json receipt of a completed MiniMax H3 544p draft or extend take to continue without a cut (mode:"extend", extend_544).'),
+  extendGenerationId: z.string().regex(H3_GENERATION_ID_RE, 'Use a 32-character lowercase hex H3 generation ID').optional().describe('Standalone MiniMax H3 544p parent generation ID for mode:"extend" when no local receipt exists; episodes require extendReceiptPath.'),
   motionReferencePaths: z.array(file).min(1).max(2).optional(),
   shots: z.array(z.object({
     id, frames: z.number().int().positive(),
@@ -75,11 +91,29 @@ export const genaiSceneSchema = z.object({
   if (characterImages > sceneLimits.maxCharacterImages) issue('scene_character_image_limit: select at most two character pictures across the scene; use one per person for a pair');
   const subjects = characterImages + args.references.filter(r => r.role === 'object').length;
   const [width, height] = args.resolution.split('x').map(Number);
+  const extending = Boolean(args.extendReceiptPath || args.extendGenerationId);
+  if (args.extendReceiptPath && args.extendGenerationId) issue('Supply at most one extendReceiptPath or extendGenerationId.');
+  if (extending && args.model !== 'minimax-h3') issue('H3 video extension requires minimax-h3.');
+  if (extending && (args.sourceVideoPath || args.motionReferencePaths)) issue('H3 video extension cannot be combined with sourceVideoPath or motionReferencePaths.');
+  if (extending && (args.numInferenceSteps !== undefined || args.referenceImageShortEdge !== undefined))
+    issue('H3 extend_544 uses fixed 6 steps and inherits its reference sizing; omit numInferenceSteps and referenceImageShortEdge.');
   if (args.motionReferencePaths && !args.sourceVideoPath) issue('Motion clips on gateway H3 require an explicit source video edit.');
   if (args.sourceVideoPath && args.model !== 'minimax-h3') issue('The selected GenAI scene model does not support source video edits.');
   if (args.model === 'minimax-h3') {
     const pictures = characterImages + args.references.length + args.shots.filter(shot => shot.imagePath).length;
     if (pictures < 1 || pictures > H3_SCENE_PICTURES) issue(`H3 scene mode takes 1..${H3_SCENE_PICTURES} pictures including the opening picture of each shot. Keep the scene intact and reduce optional references.`);
+    if (extending) {
+      if (args.shots.length !== 1) issue('H3 extend mode takes exactly one continuous shot.');
+      if (args.shots.some(shot => shot.imagePath !== undefined || shot.strength !== undefined))
+        issue('H3 extend mode Phase 1 takes no shot image or strength; pass cast and reference pictures instead.');
+      if (!args.prompt.trim()) issue('H3 extend prompt must contain non-whitespace text.');
+      if (args.cast.filter(member => member.voicePath).length > 2) issue('H3 extend mode takes at most two voices.');
+      if (args.fps !== 24 || width === height) issue('H3 extend uses 24 fps and a landscape or portrait canvas.');
+      const delivered = genaiExtendFrames(sceneFrames(args), args.holdToMinDuration);
+      if (delivered < H3_EXTEND_FRAMES.min || delivered > H3_EXTEND_FRAMES.max)
+        issue(`H3 extend renders ${H3_EXTEND_FRAMES.min}..${H3_EXTEND_FRAMES.max} delivered frames on its 17k grid (4.25..13.46 s). Shorten the shot or split at a completed action.`);
+      return;
+    }
     if (args.sourceVideoPath) {
       const clips = [args.sourceVideoPath, ...args.motionReferencePaths ?? []];
       if (new Set(clips).size !== clips.length) issue('Use distinct source and motion clips.');
@@ -103,7 +137,9 @@ export const genaiSceneSchema = z.object({
   if (args.references.filter(r => r.role === 'background').length > LIMITS.backgrounds) issue('LTX scene mode takes one background');
   if (args.cast.filter(m => m.voicePath).length > LIMITS.voices) issue(`LTX scene mode takes ${LIMITS.voices} voices`);
   if (genaiSceneFrames(sceneFrames(args), args.model, args.holdToMinDuration) > GENAI_SCENE_FRAMES.max) issue(`The scene runs past ${GENAI_SCENE_FRAMES.max} frames`);
-}).transform(args => args.model === 'minimax-h3' && !args.sourceVideoPath
+}).transform(args => args.model === 'minimax-h3' && (args.extendReceiptPath || args.extendGenerationId)
+  ? {...args, resolution: h3DraftResolution(args.resolution), numInferenceSteps: undefined, referenceImageShortEdge: undefined}
+  : args.model === 'minimax-h3' && !args.sourceVideoPath
   ? {...args, resolution: h3DraftResolution(args.resolution), numInferenceSteps: 6, referenceImageShortEdge: undefined}
   : args);
 export function h3DraftResolution(resolution: string): string {
@@ -174,8 +210,32 @@ export function resolveScenePrompt(prompt: string, labels: Record<string, string
 }
 
 /** The common body. `uri` turns a local file into the URI the request carries. */
-export function genaiSceneBody(args: GenaiSceneArgs, uri: (file: string, kind: 'image' | 'audio' | 'video') => string) {
+export function genaiSceneBody(args: GenaiSceneArgs, uri: (file: string, kind: 'image' | 'audio' | 'video') => string, extendGenerationId?: string) {
   const [width, height] = args.resolution.split('x').map(Number);
+  if (args.extendReceiptPath || args.extendGenerationId) {
+    const generationId = extendGenerationId ?? args.extendGenerationId;
+    if (!generationId || !H3_GENERATION_ID_RE.test(generationId))
+      throw new Error('genai_extend_source: a 32-character hex H3 parent generation_id is required.');
+    const tail = args.holdToMinDuration ? Math.max(0, H3_EXTEND_FRAMES.min - sceneFrames(args)) : 0;
+    const shot = args.shots[0];
+    return {
+      kind: 'video',
+      model: 'minimax-h3',
+      mode: 'extend',
+      input: {
+        generation_id: generationId,
+        prompt: args.prompt,
+        cast: args.cast.map(member => ({
+          id: member.id,
+          images: member.images.map(image => ({ role: image.role, uri: uri(image.imagePath, 'image') })),
+          ...(member.voicePath ? { voice: { uri: uri(member.voicePath, 'audio') } } : {}),
+        })),
+        references: args.references.map(ref => ({ id: ref.id, role: ref.role, uri: uri(ref.imagePath, 'image') })),
+        shots: [{ id: shot.id, seconds: (shot.frames + tail) / args.fps }],
+      },
+      parameters: { fps: args.fps, ...(args.seed === undefined ? {} : { seed: args.seed }) },
+    };
+  }
   if (args.sourceVideoPath) {
     const asset = (file:string, type:'image'|'audio'|'video') => ({type, url:uri(file,type)});
     const references = [
@@ -215,7 +275,54 @@ export const sceneValidationSchema = z.object({
   warnings: z.array(z.object({ code: z.string() }).passthrough()).default([]),
 });
 /** Refuse a compilation that differs from the plan: other labels, another clip length or other cut frames. */
-export function checkSceneValidation(args: GenaiSceneArgs, result: unknown) {
+export function checkSceneValidation(args: GenaiSceneArgs, result: unknown, extendParent?: { generationId: string; width?: number; height?: number }) {
+  if (args.extendReceiptPath || args.extendGenerationId) {
+    const { resolved, warnings } = z.object({
+      resolved: z.object({
+        workflow: z.literal('extend_544'),
+        source_generation_id: z.string().regex(H3_GENERATION_ID_RE),
+        num_frames: z.number().int().positive(),
+        overlap_frames: z.number().int().nonnegative(),
+        delivered_frames: z.number().int().positive(),
+        prompt: z.string(),
+        labels: z.record(z.string()),
+        width: z.number().int().positive(),
+        height: z.number().int().positive(),
+        shots: z.array(z.object({ id: z.string(), start_frame: z.number().int() }).passthrough()),
+      }).passthrough(),
+      warnings: sceneValidationSchema.shape.warnings,
+    }).parse(result);
+    const expectedParentId = extendParent?.generationId ?? args.extendGenerationId;
+    if (expectedParentId && resolved.source_generation_id !== expectedParentId)
+      throw new Error('genai_extend_source: gateway resolved a different parent generation_id than the plan');
+    if (resolved.overlap_frames !== H3_EXTEND_OVERLAP_FRAMES)
+      throw new Error(`genai_extend_overlap: gateway resolved ${resolved.overlap_frames} overlap frames; expected ${H3_EXTEND_OVERLAP_FRAMES}`);
+    const expectedDelivered = genaiExtendFrames(sceneFrames(args), args.holdToMinDuration);
+    if (resolved.delivered_frames !== expectedDelivered || resolved.num_frames !== expectedDelivered + H3_EXTEND_OVERLAP_FRAMES)
+      throw new Error(`genai_extend_frames: gateway renders ${resolved.delivered_frames} delivered (${resolved.num_frames} total) frames; expected ${expectedDelivered} delivered (${expectedDelivered + H3_EXTEND_OVERLAP_FRAMES} total)`);
+    const expectedPrompt = resolveScenePrompt(args.prompt, sceneLabels(args));
+    if (resolved.prompt !== expectedPrompt)
+      throw new Error('genai_scene_labels: the gateway numbers this extend segment differently from the plan');
+    if (resolved.shots.length !== 1 || resolved.shots[0].id !== args.shots[0].id || resolved.shots[0].start_frame !== 0)
+      throw new Error('genai_scene_cuts: the gateway did not confirm the single extend shot at frame 0');
+    const resolvedSize = resolved.width + 'x' + resolved.height;
+    if (!['960x544', '544x960'].includes(resolvedSize) || resolvedSize !== args.resolution)
+      throw new Error(`genai_extend_resolution: gateway inherited ${resolvedSize}; plan expects ${args.resolution}`);
+    if (extendParent?.width && extendParent?.height && (resolved.width !== extendParent.width || resolved.height !== extendParent.height))
+      throw new Error(`genai_extend_resolution: gateway inherited ${resolvedSize}; parent receipt recorded ${extendParent.width}x${extendParent.height}`);
+    return {
+      mode: 'extend' as const,
+      prompt: resolved.prompt,
+      numFrames: resolved.num_frames,
+      deliveredFrames: resolved.delivered_frames,
+      overlapFrames: resolved.overlap_frames,
+      sourceGenerationId: resolved.source_generation_id,
+      width: resolved.width,
+      height: resolved.height,
+      labels: resolved.labels,
+      warnings,
+    };
+  }
   if (args.sourceVideoPath) {
     const {resolved,warnings} = z.object({
       resolved:z.object({model:z.literal('minimax-h3'),mode:z.literal('video2video'),fps:z.literal(24),

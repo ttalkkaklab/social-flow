@@ -6101,8 +6101,9 @@ var referenceContinuitySchema = external_exports.object({
 );
 var sceneContinuationSchema = external_exports.union([
   external_exports.object({ sourceVideoPath: external_exports.string().trim().min(1) }).strict(),
-  external_exports.object({ previousVideoId: external_exports.string().trim().min(1) }).strict()
-]).describe("Explicit continuation from a prior clip (local path or verified provider video ID). Strict XOR.");
+  external_exports.object({ previousVideoId: external_exports.string().trim().min(1) }).strict(),
+  external_exports.object({ previousShotId: external_exports.string().trim().min(1) }).strict()
+]).describe("Explicit continuation from a prior clip (local path, verified provider video ID, or immediately preceding shot ID on gateway MiniMax H3). Strict XOR.");
 var actionGuidesSchema = external_exports.array(external_exports.string().trim().min(1)).min(1).max(9).describe("Ordered production stills for one continuous gateway H3 shot (matching guideFrames[].id, momentIds[0], guide-N or storyboard-relative path, starting with the opening).");
 var sceneVideoDirectionSchema = external_exports.object({
   actionPace: external_exports.enum(["continuous", "authored"]).optional(),

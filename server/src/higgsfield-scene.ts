@@ -169,6 +169,8 @@ export function composeHiggsfieldScene(
     const videos = cards.map(card => (card.visual as {video?:Pick<SceneVideoDirection, 'sourceVideoPath'|'continuation'>})?.video);
     const edits = new Set([direction.sourceVideoPath, ...videos.map(v => v?.sourceVideoPath)].filter(Boolean));
     const continuations = [direction.continuation, ...videos.map(v => v?.continuation)];
+    if (continuations.some(c => c && 'previousShotId' in c))
+      throw new Error('scene_inputs_unsupported: continuation.previousShotId is supported only on gateway MiniMax H3; use sourceVideoPath on Higgsfield Muse.');
     if (continuations.some(c => c && 'previousVideoId' in c))
       throw new Error('Higgsfield Muse needs a local continuation clip. A Meta video ID cannot identify a Higgsfield input.');
     const previous = new Set(continuations.flatMap(c => c && 'sourceVideoPath' in c ? [c.sourceVideoPath] : []));

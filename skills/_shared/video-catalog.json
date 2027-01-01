@@ -1358,6 +1358,8 @@
         "cast",
         "references",
         "sourceVideoPath",
+        "extendReceiptPath",
+        "extendGenerationId",
         "motionReferencePaths",
         "shots",
         "resolution",

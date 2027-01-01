@@ -10,6 +10,7 @@ import { HOSTED_VIDEO_ROUTES } from './hosted-video-routes.js';
 import { MINIMAX_MODELS, MINIMAX_MAX_SECONDS } from './minimax-video.js';
 import { HEYGEN_SECONDS } from './heygen-video.js';
 import { ASTRA_VIDEO_FRAME_LIMITS, ASTRA_VIDEO_FRAME_STEP, ASTRA_VIDEO_MIN_FRAMES } from './astra-video-client.js';
+import { H3_EXTEND_FRAMES } from './genai-scene.js';
 const H3_FRAMES = sceneLimits.h3Frames;
 export const DURATION_TOOLS = [
     'seedance_text2video', 'seedance_img2video', 'seedance_reference',
@@ -56,8 +57,11 @@ export function videoDurationLimits(tool, input = {}) {
     else if (tool === 'astra_genai_scene') {
         if (input.model === 'minimax-h3' && input.fps !== undefined && input.fps !== H3_FRAMES.fps)
             throw new Error('scene_video_fps: GenAI MiniMax H3 renders at ' + H3_FRAMES.fps + ' fps');
+        const h3Extend = input.model === 'minimax-h3' && Boolean(input.extendReceiptPath || input.extendGenerationId || input.h3Extend);
         limits = input.model === 'minimax-h3'
-            ? { min: H3_FRAMES.min, max: H3_FRAMES.max, step: H3_FRAMES.step, frameOffset: H3_FRAMES.offset, frameRate: H3_FRAMES.fps }
+            ? (h3Extend
+                ? { min: H3_EXTEND_FRAMES.min, max: H3_EXTEND_FRAMES.max, step: H3_EXTEND_FRAMES.step, frameOffset: H3_EXTEND_FRAMES.offset, frameRate: H3_EXTEND_FRAMES.fps }
+                : { min: H3_FRAMES.min, max: H3_FRAMES.max, step: H3_FRAMES.step, frameOffset: H3_FRAMES.offset, frameRate: H3_FRAMES.fps })
             : { ...GENAI_MSR_FRAMES, frameRate: input.fps ?? GENAI_MSR_FRAMES.frameRate };
     }
     else if (DURATION_TOOLS.includes(tool) && tool.startsWith('astra_')) {

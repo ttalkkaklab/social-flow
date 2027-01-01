@@ -502,6 +502,7 @@ function read(directory, board, {verifyInputs=true} = {}) {
     receipt.baseUrl==='https://genai.astravision.co.kr' && receipt.status==='completed' &&
     receipt.videoPath && local(receipt.videoPath,source.root)===clip && submittedPrompt &&
     (receipt.operation==='scene' && submittedPrompt===args.prompt ||
+      receipt.operation==='extend' && submittedPrompt===args.prompt ||
       receipt.operation==='video2video' && submittedPrompt===plan.sceneRequest?.prompt ||
       receipt.operation==='reference2video' && submittedPrompt===args.prompt);
   const legacyVoices=args.model==='minimax-h3' && plan.tool==='astra_genai_scene' ? (args.cast||[]).filter(c=>c.voicePath).map((c,i)=>({speaker:c.id,audioIndex:i+1,
@@ -632,7 +633,7 @@ function read(directory, board, {verifyInputs=true} = {}) {
   if(receiptPath) {
    const receipt=json(path.resolve(dir,receiptPath));
    if(!receipt || receipt.baseUrl!=='https://genai.astravision.co.kr' || receipt.model!=='minimax-h3' ||
-      !['scene','reference2video'].includes(receipt.operation) || receipt.h3Stage!==0 || receipt.status!=='completed' || !receipt.expected || !receipt.native ||
+      !['scene','reference2video','extend'].includes(receipt.operation) || receipt.h3Stage!==0 || receipt.status!=='completed' || !receipt.expected || !receipt.native ||
       receipt.jobId!==source.generationId || receipt.sha256!==source.sha256 ||
       typeof receipt.videoPath!=='string' || !fs.existsSync(receipt.videoPath) ||
       fs.realpathSync.native(receipt.videoPath)!==realClip)return null;
@@ -716,6 +717,17 @@ function read(directory, board, {verifyInputs=true} = {}) {
    sceneEdits[no]={path:edit.path,sha256:edit.sha256,shots:[...ids],sourceSha256:[...edit.sourceSha256]};
  }
  const sceneTakes=sceneTakeCatalog(dir,win,takeUnits,{candidates,pinnedTakes,selectedPartVideos:selectedVideos},local);
+ for(const candidate of candidates) {
+  const plan=plansById.get(candidate.planId);
+  const cont=plan?.continuation;
+  if(!cont?.previousShotId || !cont.parentJobId)continue;
+  const parentRow=Object.values(selectedVideos).find(row=>row?.status==='selected' && row.shotIds?.includes(cont.previousShotId));
+  const currentParentId=parentRow?.sources?.[0]?.generationId;
+  if(parentRow && currentParentId && currentParentId!==cont.parentJobId) {
+   candidate.continuationParentChanged=true;
+   warnings.push(`continuation_parent_changed: ${candidate.shotId} extended ${cont.previousShotId} job ${cont.parentJobId}, but ${cont.previousShotId} now selects ${currentParentId}`);
+  }
+ }
  const cameraGroups=takeUnits.filter(u=>u.part && u.ids.length>1).flatMap(u=>{
   const pair=state.shotGroups?.[u.no]?.groups.find(g=>g.key===u.part);
   if(!pair)return [];

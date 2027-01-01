@@ -178,7 +178,7 @@ function finishedTakeReceipt(original, candidate) {
           !['jobId','sourceJobId','baseUrl','fingerprint','operation','h3Stage','model','videoPath'].every(k => recovered[k] === receipt[k]) ||
           worker?.workerStatus !== 'succeeded' || worker.workflow !== 'upscale_4k' ||
           !worker.upstreamId || !worker.parentUpstreamId || worker.parentSha256 !== parent.sha256 ||
-          !receipt.expected?.frames || worker.frames !== receipt.expected.frames || worker.sha256 !== recovered.sha256) return;
+          !receipt.expected?.frames || (worker.frames !== receipt.expected.frames && worker.frames !== receipt.native?.frames) || worker.sha256 !== recovered.sha256) return;
       receipt = {...receipt, status:'completed', sha256:recovered.sha256};
     }
     if (fileDigest(file) === receipt.sha256) return receipt;

@@ -11,7 +11,7 @@ import { checkContinuousPrompt, checkOrderedStates, checkShotRun, completeShotDi
 import { actionPhase, guideImageBasis, openingImageStale, matchesStagedPicture, needsScenePreviz, pictureSlots, requiresStagedPicture, stagedPreview } from './shot-image-basis.js';
 import { assertUnscoredPrompt, composeH3Scene } from './h3-scene.js';
 import { cuboidDirection, prepareSceneRequest, SCENE_FIT_STEPS, SceneInputError, bindSceneAdapter, checkSceneDeployment, compileSceneTimeline, sceneCoverage, mapSceneInputs, sceneImageBindings, sceneTimelineWords, type SceneRequest } from './scene-video.js';
-import { checkSceneValidation, checkSceneVoices, GENAI_SCENE_FRAMES, GENAI_SCENE_MODELS, genaiSceneFrames, genaiSceneSchema, h3InferenceSteps, h3ReferenceImageShortEdge, resolveScenePrompt as resolveScenePlaceholders, sceneArgsFromComposed, sceneLabels } from './genai-scene.js';
+import { checkSceneValidation, checkSceneVoices, GENAI_SCENE_FRAMES, GENAI_SCENE_MODELS, genaiExtendFrames, genaiSceneFrames, genaiSceneSchema, H3_EXTEND_FRAMES, h3InferenceSteps, h3ReferenceImageShortEdge, resolveScenePrompt as resolveScenePlaceholders, sceneArgsFromComposed, sceneLabels } from './genai-scene.js';
 import { desktopGatewayKey } from './astra-genai-client.js';
 import { h3PacingSchema, openingPositionsSchema, openingPrompt, sceneCastProse, sceneVideoDirectionSchema, type SceneVideoDirection, type OpeningPosition } from './msr-opening.js';
 import { buildFasth3Body, fasth3RenderFrames, fasth3OmniSchema, fasth3VideoAudioCount } from './fasth3-omni.js';
@@ -58,7 +58,7 @@ import { previewReadinessSummary, requirePreVideoPreviewDecision } from './video
 import { checkRegisteredBindings, seedanceBindings, type SeedanceBinding } from './seedance-bindings.js';
 import { priceOf, recordUsageIdempotent } from './usage-ledger.js';
 import { videoEvents } from './video-events.js';
-import { msrOutputContract, genaiScenePromptLimit, checkGenaiVideoOptions, getGenaiVideoStatus, genaiMsrSchema, buildGenaiMsrBody, buildGenaiAudioBody, genaiAudioToVideoSchema, genaiSceneVoices, refreshGenaiVideoCatalog, genaiV2Resolution, localGenaiSceneBody, prepareGenaiSources, GENERATIONS_ROUTE, genaiTextToVideoSchema, genaiImageToVideoSchema, genaiReferenceSchema, buildGenaiReferenceBody, h3CommonFrames, prepareAndValidateGenaiH3, type H3CommonValidation } from './astra-genai-video.js';
+import { assertH3ExtendAvailable, msrOutputContract, genaiScenePromptLimit, checkGenaiVideoOptions, getGenaiVideoStatus, genaiMsrSchema, buildGenaiMsrBody, buildGenaiAudioBody, genaiAudioToVideoSchema, genaiSceneVoices, refreshGenaiVideoCatalog, genaiV2Resolution, localGenaiSceneBody, prepareGenaiSources, resolveH3ExtendParent, GENERATIONS_ROUTE, genaiTextToVideoSchema, genaiImageToVideoSchema, genaiReferenceSchema, buildGenaiReferenceBody, h3CommonFrames, prepareAndValidateGenaiH3, type H3CommonValidation } from './astra-genai-video.js';
 import { GenaiRequestError, requestGenai } from './astra-genai-client.js';
 import { characterPanels, hasSubjectInput, hasVideoSubjectReferences, prepareVideoImages, registeredVideoSubjects, type ImageBinding } from './video-image-inputs.js';
 import { imageMetadata, readImageMetadata, type ImageMetadata } from './image-media.js';
@@ -268,12 +268,17 @@ export function sceneVideoTiming(board: Board, episode: string, only?: number) {
       const pacing = tool === 'astra_genai_scene' && selection.model === 'minimax-h3' ? owner.videoDirection?.h3Pacing : undefined;
       // Pacing chooses the take's length. It never shortens what the board asks one request to hold.
       const h3 = tool === 'astra_genai_scene' && selection.model === 'minimax-h3';
+      const h3Extend = h3 && Boolean(owner.videoDirection?.continuation || cards.some(card => (card.visual as { video?: { continuation?: unknown } } | undefined)?.video?.continuation));
       const handle = h3 ? load('../../skills/produce/references/edit-plan.js').exitHandleSeconds(owner.exitTransition) : 0;
       const body = Math.max(pacing?.seconds ?? owner.videoDirection?.durationSeconds ?? 0, sum);
-      const requested = h3 && (pacing || handle) ? genaiSceneFrames(Math.ceil(body * fps - 1e-6) + Math.ceil(handle * fps), selection.model, true) / fps : body;
+      const requested = h3 && (pacing || handle)
+        ? (h3Extend
+          ? genaiExtendFrames(Math.ceil(body * fps - 1e-6) + Math.ceil(handle * fps), true)
+          : genaiSceneFrames(Math.ceil(body * fps - 1e-6) + Math.ceil(handle * fps), selection.model, true)) / fps
+        : body;
       const exact = Math.round(requested * fps) / fps;
       const need = Math.abs(requested - exact) <= Number.EPSILON * Math.max(1, requested) * cards.length ? exact : requested;
-      const fit = assessVideoDuration(tool ?? '', args, need > 0 ? need : undefined);
+      const fit = assessVideoDuration(tool ?? '', h3Extend ? { ...args, h3Extend: true } : args, need > 0 ? need : undefined);
       if (fit.status === 'split_required') {
         // The story keeps its scene. Name where part B could start with part A inside one call; the author picks a completed action there.
         let run = 0;
@@ -457,7 +462,7 @@ export interface VideoPlan {
   klingPrepared?: PreparedKlingRequest;
   renderedFrames?: number;
   deliveredFrames?: number;
-  continuation?: { sourceVideoPath?: string; previousVideoId?: string };
+  continuation?: { sourceVideoPath?: string; previousVideoId?: string; previousShotId?: string; parentJobId?: string; parentSha256?: string };
   wholeScene?: true;
   promptProfile?: Readonly<ScenePromptProfile>;
   /** The selected model's writing sentence and reference page, with a finding for each count outside the range its vendor recommends. */
@@ -652,7 +657,8 @@ function recordScenePrompt(plan: VideoPlan) {
   const guideVersion = h3Scene && plan.requiredPictures?.some(row => row.role.startsWith('guide-')) ? '.change-stills-v1' : '';
   // A shot's own H3 call stopped sending the scene's axis and continuity on 2026-12-25.
   const shotRules = h3Scene && plan.authoredPrompt === undefined && plan.part && plan.shotIds?.length === 1 ? '.shot-rules-v1' : '';
-  const revision = plan.contextRevision + guideVersion + promptVersion + (h3Scene ? (plan.h3BackgroundMusic ? '.h3-music-on-v5' : '.h3-music-off-v5') : '') + '.camera-path-v1.reference-roles-v1.cast-v1' + actionCutVersion + framingVersion + shotRules;
+  const extendVersion = h3Scene && (plan.args.extendReceiptPath || plan.args.extendGenerationId) ? '.extend-v1' : '';
+  const revision = plan.contextRevision + guideVersion + promptVersion + (h3Scene ? (plan.h3BackgroundMusic ? '.h3-music-on-v5' : '.h3-music-off-v5') : '') + '.camera-path-v1.reference-roles-v1.cast-v1' + actionCutVersion + framingVersion + shotRules + extendVersion;
   const file = path.join(plan.episode, '.work/video-routing/scene-prompts', takeKey(plan.sceneNo, plan.part), revision);
   const digest = hash(plan.args.prompt);
   fs.mkdirSync(path.dirname(file), {recursive:true});
@@ -832,12 +838,19 @@ async function checkCompletedMedia(plan:VideoPlan, jobId?:string) {
   const result = await getGenaiVideoStatus({receiptPath:target + '.astra-genai.json',download:true}, expected, {target, jobId});
   if (!result.downloaded) throw new Error('Completed video has no verified local output');
 }
-/** Compile a planned GenAI scene with `POST /v1/generations/validate`. Its files are uploaded for the check; nothing renders
+/** Compile a planned GenAI scene (or H3 extend) with `POST /v1/generations/validate`. Its files are uploaded for the check; nothing renders
  * and nothing is metered. A scene the gateway numbers, times or cuts differently from the plan is refused here. */
 async function validateGenaiScenePlan(plan: VideoPlan) {
   const args = genaiSceneSchema.parse(plan.args);
+  const isExtend = Boolean(args.extendReceiptPath || args.extendGenerationId);
+  if (isExtend) await assertH3ExtendAvailable();
+  const extendParent = args.extendReceiptPath ? resolveH3ExtendParent(args.extendReceiptPath) : undefined;
   const body = await prepareGenaiSources(localGenaiSceneBody(args));
-  return checkSceneValidation(args, await requestGenai('POST', GENERATIONS_ROUTE + '/validate', body, 120_000));
+  return checkSceneValidation(
+    args,
+    await requestGenai('POST', GENERATIONS_ROUTE + '/validate', body, 120_000),
+    isExtend ? { generationId: extendParent?.generationId ?? args.extendGenerationId!, width: extendParent?.width, height: extendParent?.height } : undefined,
+  );
 }
 
 async function validateGenaiH3Plan(plan: VideoPlan) {
@@ -883,9 +896,10 @@ export function assertSpeechRenderCapacity(tool: string, model: string | undefin
 /** Select existing production pictures for this call without changing the authored board. */
 function applyActionReferences(context: Context, saved: Board, sceneNo: number) {
   const direction = context.sceneDirection;
-  if (!direction || direction.sourceVideoPath || direction.continuation || direction.actionGuides ||
-      !shotComposition().composed(saved) || context.shotIds?.length !== 1) return;
   const card = saved.SCENES?.find(c => c.id === context.shotIds?.[0]);
+  const shotCont = (card?.visual as { video?: { continuation?: unknown } } | undefined)?.video?.continuation;
+  if (!direction || direction.sourceVideoPath || direction.continuation || shotCont || direction.actionGuides ||
+      !shotComposition().composed(saved) || context.shotIds?.length !== 1) return;
   const owner = saved.STRUCTURE?.scenes.find(s => s.no === sceneNo);
   if (!card || !owner || card.videoDirection?.actionGuides) return;
   const changes = new Set(shotComposition().phases(owner, card).filter(p => p.phase === 'change').map(p => p.momentId));
@@ -2420,6 +2434,107 @@ export function previousAttempts(plan:AttemptScope, prior:AttemptScope[]) {
   return Math.max(...used);
 }
 
+function resolveH3ContinuationParent(context: Context, continuation: NonNullable<SceneVideoDirection['continuation']>) {
+  const episodeRoot = fs.realpathSync(context.episode);
+  const boardDir = path.join(context.episode, 'storyboard');
+  const withinEpisode = (target: string) => target === episodeRoot || target.startsWith(episodeRoot + path.sep);
+  if ('previousVideoId' in continuation && continuation.previousVideoId) {
+    throw new Error('extend_receipt_required: episode H3 extend requires a local 544p parent receipt via continuation.previousShotId or continuation.sourceVideoPath');
+  }
+  if ('sourceVideoPath' in continuation && continuation.sourceVideoPath) {
+    const clipPath = fs.realpathSync(path.resolve(boardDir, continuation.sourceVideoPath));
+    if (!withinEpisode(clipPath)) throw new Error('extend_parent_invalid: continuation.sourceVideoPath must stay inside the episode');
+    const parent = resolveH3ExtendParent(clipPath + '.astra-genai.json');
+    return { parent, previousShotId: undefined as string | undefined, parentCard: undefined as Record<string, unknown> | undefined };
+  }
+  const previousShotId = 'previousShotId' in continuation ? continuation.previousShotId : undefined;
+  if (!previousShotId) throw new Error('extend_parent_invalid: specify previousShotId or sourceVideoPath in continuation');
+  const storedBoard = (context.storedBoard ?? context.board) as Board;
+  const shots = storedBoard.SCENES ?? [];
+  const currId = context.shotIds?.[0] ?? context.shotId;
+  const playback = (load(structurePath).outline(storedBoard, 'outline') as { playback: Array<{ no: number }> }).playback.map(row => row.no - 1);
+  const currPos = playback.findIndex(idx => shots[idx]?.id === currId);
+  if (currPos <= 0) throw new Error(`extend_parent_invalid: ${currId} has no immediately preceding shot to extend`);
+  const prevCard = shots[playback[currPos - 1]] as Record<string, unknown> & { id?: string; scene?: number; type?: string; edit?: { in?: number; out?: number }; visual?: { video?: { clip?: string }; reuse?: unknown }; shot?: { render?: { mode?: string }; location?: { id?: string; continuityBreak?: string } } };
+  const currCard = shots[playback[currPos]] as Record<string, unknown> & { id?: string; scene?: number; shot?: { location?: { id?: string; continuityBreak?: string } } };
+  if (prevCard?.id !== previousShotId) {
+    throw new Error(`extend_parent_invalid: continuation.previousShotId "${previousShotId}" must name the immediately preceding shot (${prevCard?.id ?? 'none'}) in playback order`);
+  }
+  if (prevCard.scene !== currCard.scene) {
+    throw new Error(`extend_parent_invalid: ${previousShotId} belongs to scene ${prevCard.scene}; H3 extend continues a shot within the same scene (${currCard.scene})`);
+  }
+  if (currCard.shot?.location?.continuityBreak) {
+    throw new Error(`extend_parent_invalid: ${currId} declares a continuityBreak and cannot extend ${previousShotId} without a cut`);
+  }
+  if (prevCard.shot?.location?.id && currCard.shot?.location?.id && prevCard.shot.location.id !== currCard.shot.location.id) {
+    throw new Error(`extend_parent_invalid: ${currId} moves to location ${currCard.shot.location.id} from ${prevCard.shot.location.id}`);
+  }
+  if (['broll', 'outro'].includes(String(prevCard.type ?? '')) || prevCard.visual?.reuse) {
+    throw new Error(`extend_parent_invalid: ${previousShotId} is not a generated video shot`);
+  }
+  const report = readVideoProduction(context.episode) as {
+    selectedPartVideos?: Record<string, { status?: string; selection?: string; shotIds?: string[]; clip?: string; cutFrame?: number }>;
+  };
+  const selectedRow = Object.values(report.selectedPartVideos ?? {}).find(row => row?.status === 'selected' && row.shotIds?.includes(previousShotId));
+  let relClip: string | undefined;
+  if (selectedRow) {
+    if (selectedRow.selection === 'edit') {
+      throw new Error(`extend_parent_invalid: ${previousShotId}'s selected take is a local edited composite; extend_544 requires an untrimmed raw 544p H3 gateway take`);
+    }
+    if (Array.isArray(selectedRow.shotIds) && selectedRow.shotIds.length > 1 && selectedRow.shotIds.at(-1) !== previousShotId) {
+      throw new Error(`extend_parent_invalid: ${previousShotId} is not the last shot of its paired take (${selectedRow.shotIds.join('+')}); extend from the last shot only`);
+    }
+    relClip = selectedRow.clip;
+  } else if (typeof prevCard.visual?.video?.clip === 'string' && prevCard.visual.video.clip.trim()) {
+    relClip = prevCard.visual.video.clip.trim();
+  }
+  if (!relClip) {
+    throw new Error(`extend_parent_required: render and select a completed 544p H3 take for ${previousShotId} before planning its continuation ${currId}`);
+  }
+  const clipPath = fs.realpathSync(path.resolve(boardDir, relClip));
+  if (!withinEpisode(clipPath)) throw new Error(`extend_parent_invalid: ${previousShotId}'s take path escapes the episode directory`);
+  const parent = resolveH3ExtendParent(clipPath + '.astra-genai.json');
+  const fps = parent.receipt.native!.fps;
+  if (typeof prevCard.edit?.out === 'number' && prevCard.edit.out * fps < parent.receipt.native!.frames! - 0.5) {
+    throw new Error(`extend_parent_edit_trimmed: ${previousShotId} trims its tail at edit.out=${prevCard.edit.out}s (${Math.round(prevCard.edit.out * fps)}f < ${parent.receipt.native!.frames}f); extend_544 continues from the untrimmed checkpoint tail and would jump`);
+  }
+  return { parent, previousShotId, parentCard: prevCard };
+}
+
+function suggestH3ExtendAdvice(context: Context): { code: string; detail: string } | undefined {
+  const storedBoard = (context.storedBoard ?? context.board) as Board;
+  const shots = storedBoard.SCENES ?? [];
+  const currId = context.shotIds?.[0] ?? context.shotId;
+  if (!currId) return;
+  let playback: number[];
+  try {
+    playback = (load(structurePath).outline(storedBoard, 'outline') as { playback: Array<{ no: number }> }).playback.map(row => row.no - 1);
+  } catch { return; }
+  const currPos = playback.findIndex(idx => shots[idx]?.id === currId);
+  if (currPos <= 0) return;
+  const prevCard = shots[playback[currPos - 1]] as Record<string, unknown> & { id?: string; scene?: number; type?: string; visual?: { reuse?: unknown } };
+  const currCard = shots[playback[currPos]] as Record<string, unknown> & { id?: string; scene?: number; shot?: { location?: { continuityBreak?: string } } };
+  if (!prevCard?.id || prevCard.scene !== currCard?.scene) return;
+  if (currCard.shot?.location?.continuityBreak || ['broll', 'outro'].includes(String(prevCard.type ?? '')) || prevCard.visual?.reuse) return;
+  const owner = storedBoard.STRUCTURE?.scenes?.find(s => s.no === currCard.scene);
+  const shotMoments = load('../../skills/storyboard/references/shot-moments.js') as { sameCamera?: (a: unknown, b: unknown, scene: unknown) => boolean };
+  if (!shotMoments.sameCamera?.(prevCard, currCard, owner)) return;
+  let readyParent = false;
+  try {
+    const report = readVideoProduction(context.episode) as { selectedPartVideos?: Record<string, { status?: string; selection?: string; shotIds?: string[]; clip?: string }> };
+    const row = Object.values(report.selectedPartVideos ?? {}).find(r => r?.status === 'selected' && r.selection !== 'edit' && r.shotIds?.at(-1) === prevCard.id && r.clip);
+    if (row?.clip) {
+      resolveH3ExtendParent(path.resolve(context.episode, 'storyboard', row.clip) + '.astra-genai.json');
+      readyParent = true;
+    }
+  } catch { /* advisory only */ }
+  return {
+    code: 'h3_extend_available',
+    detail: `Shot ${currId} continues the same camera setup from ${prevCard.id}. To chain seamlessly via H3 extend_544 (22-frame latent continuation, 102..323 frames), set videoDirection.continuation: { previousShotId: "${prevCard.id}" }` +
+      (readyParent ? ' (a completed 544p parent take is ready).' : ` after rendering and selecting a 544p H3 take for ${prevCard.id}.`),
+  };
+}
+
 function buildH3Plan(input: PlanInput, context: Context, persist: boolean): VideoPlan {
   if (!context.sceneMembers?.length || !context.sceneDirection) throw new Error('scene_direction_required: author the storyboard scene before planning H3');
   if (context.speechRoute?.mode === 'generated')
@@ -2432,6 +2547,17 @@ function buildH3Plan(input: PlanInput, context: Context, persist: boolean): Vide
   const {sound} = context.sceneDirection;
   const direction = sceneVideoDirectionSchema.parse({...context.sceneDirection,
     sound:typeof sound === 'string' && !sound.trim() ? undefined : sound});
+  const shotContinuation = (context.shot.visual as { video?: { continuation?: SceneVideoDirection['continuation'] } } | undefined)?.video?.continuation;
+  const continuation = direction.continuation ?? shotContinuation;
+  if (continuation) {
+    if (context.sceneMembers.length !== 1) throw new Error('scene_inputs_unsupported: H3 extend requires one continuous shot');
+    if (direction.sourceVideoPath || direction.motionReferencePaths?.length || direction.actionGuides?.length)
+      throw new Error('scene_inputs_unsupported: H3 extend cannot be combined with sourceVideoPath, motionReferencePaths, or actionGuides');
+  }
+  const extendResolved = continuation ? resolveH3ContinuationParent(context, continuation) : undefined;
+  const extendOpts = extendResolved
+    ? { receiptPath: extendResolved.parent.receiptPath, parentJobId: extendResolved.parent.generationId, previousShotId: extendResolved.previousShotId, parentCard: extendResolved.parentCard }
+    : undefined;
   if (shotComposition().composed(context.board) && context.sceneMembers.length > 1 &&
       (takePacing && takePacing.seconds !== direction.durationSeconds || !context.nativeEpisodeSpeech || options.generateAudio === false))
     throw new Error('group_capacity: use the agreed duration and native H3 soundtrack');
@@ -2446,7 +2572,7 @@ function buildH3Plan(input: PlanInput, context: Context, persist: boolean): Vide
   const compose = (draft?:string) => composeH3Scene(context.episode,context.board,members,direction,h3BackgroundMusic,{
     ...options,resolution:selection.resolution ?? options.resolution, reserveUsd:options.reserveUsd ?? input.maxCostUsd,
     outputPath,filename:options.filename ?? input.requestId + '.mp4'
-  },draft,context.speechRoute?.opening,pacing,context.nativeEpisodeSpeech);
+  },draft,context.speechRoute?.opening,pacing,context.nativeEpisodeSpeech,extendOpts);
   const draft = input.prompt ?? direction.prompt;
   const h3 = compose(draft);
   // A draft that needs shot.visibleText to be read may send the planner's own request and nothing else.
@@ -2459,7 +2585,11 @@ function buildH3Plan(input: PlanInput, context: Context, persist: boolean): Vide
   const limit = genaiScenePromptLimit('minimax-h3');
   if (Array.from(modelPrompt).length > limit) throw new Error('scene_prompt_too_long: H3 accepts ' + limit + ' characters. Keep all original shots in one prompt.');
   const pictures = new Map<string, ImageMetadata>();
-  const inputs = {...h3.inputs, ...inputFiles(args,context.episode,pictures)}, quote = quoteVideo('astra_genai_scene',args);
+  const parentInputs = extendResolved ? {
+    [extendResolved.parent.videoPath]: extendResolved.parent.sha256,
+    [extendResolved.parent.receiptPath]: createHash('sha256').update(fs.readFileSync(extendResolved.parent.receiptPath)).digest('hex'),
+  } : {};
+  const inputs = {...h3.inputs, ...parentInputs, ...inputFiles(args,context.episode,pictures)}, quote = quoteVideo('astra_genai_scene',args);
   const sent = new Set<string>();
   const describePicture = (key:string, role:string, file:string) => {
     sent.add(file);
@@ -2476,9 +2606,15 @@ function buildH3Plan(input: PlanInput, context: Context, persist: boolean): Vide
     'scene_cut_timing_model_paced: H3 receives the ordered camera directions and one scene duration. It paces the action within each beat.',
     ...omittedCharacterPictures(context, context.sceneMembers, sent, new Set(args.cast.map(member => member.id)))];
   if (input.maxCostUsd !== undefined && quote.reserveUsd > input.maxCostUsd) throw new Error('video_quote_exceeded');
+  const planContinuation = extendResolved ? {
+    ...(extendResolved.previousShotId ? { previousShotId: extendResolved.previousShotId } : {}),
+    sourceVideoPath: path.relative(path.join(context.episode, 'storyboard'), extendResolved.parent.videoPath).split(path.sep).join('/'),
+    parentJobId: extendResolved.parent.generationId,
+    parentSha256: extendResolved.parent.sha256,
+  } : undefined;
   const body = {...shotLineage(context),version:1 as const,episode:context.episode,sceneNo:input.sceneNo,...(input.part ? {part:input.part} : {}),shotId:context.shotId,shotIds:timeline.shotIds,
     requestId:input.requestId,wholeScene:true as const,tool:'astra_genai_scene',selection,source:context.source,contextRevision:context.revision,
-    args,h3BackgroundMusic,viewingIntent:h3.viewingIntent,sourceArgs:input.args,inputs,quote,execution:'server' as const,speechRoute:context.speechRoute,...(h3.voiceContinuity ? {voiceContinuity:h3.voiceContinuity} : {}),sceneDurationSeconds:args.shots[0].frames/timeline.fps,
+    args,h3BackgroundMusic,viewingIntent:h3.viewingIntent,sourceArgs:input.args,inputs,quote,execution:'server' as const,speechRoute:context.speechRoute,...(planContinuation ? {continuation:planContinuation} : {}),...(h3.voiceContinuity ? {voiceContinuity:h3.voiceContinuity} : {}),sceneDurationSeconds:args.shots[0].frames/timeline.fps,
     sceneRequest:{...timeline,sceneNo:input.sceneNo,prompt:modelPrompt,sceneMode:true as const,modelPacedCuts:true as const,
       ...(direction.sound ? {sceneDirection:{emotion:direction.emotion,sound:direction.sound}} : {})},
     ...(warnings.length ? {directionWarnings:warnings} : {}),
@@ -2486,7 +2622,13 @@ function buildH3Plan(input: PlanInput, context: Context, persist: boolean): Vide
     ...(input.basedOnRequestId ? {basedOnRequestId:input.basedOnRequestId} : {}),...(input.changeNote ? {changeNote:input.changeNote} : {})};
   // Advice sits beside the plan, outside the body an approval signs.
   const unsent: {code:string; detail:string}[] = [];
-  if (!args.sourceVideoPath && (options.referenceImageShortEdge !== undefined || options.numInferenceSteps !== undefined && options.numInferenceSteps !== 6))
+  if (extendResolved) {
+    unsent.push({code:'h3_extend_overlap_clock', detail:'H3 extend_544 pins the parent clip\'s trailing 22 frames (~0.92 s). Place the first spoken line after a brief beat (~1.8 s on the untrimmed segment clock) so the pinned opening does not clip the opening syllable.'});
+  } else if (members.length === 1 && !direction.sourceVideoPath && !direction.actionGuides) {
+    const extendHint = suggestH3ExtendAdvice(context);
+    if (extendHint) unsent.push(extendHint);
+  }
+  if (!args.sourceVideoPath && !extendResolved && (options.referenceImageShortEdge !== undefined || options.numInferenceSteps !== undefined && options.numInferenceSteps !== 6))
     unsent.push({code:'h3_draft_controls', detail:'The H3 draft workflow chooses reference sizing and uses six steps. Only source video edits send custom values.'});
   if (args.sourceVideoPath) unsent.push({code:'edit_reference_order_local',
     detail:'The edit gateway validates the source slot, frame count, dimensions and sampling. Picture, voice and motion labels in this preview follow the submitted file order. The gateway does not echo those labels or the prompt.'});
@@ -2561,9 +2703,11 @@ function buildVideoPlan(input: PlanInput, {context, tool, sceneTool, explicitH3O
     const override = media.find(key => Object.hasOwn(input.args, key));
     if (override) throw new Error('scene_image_scope: author ' + override + ' on the storyboard before planning this scene');
   }
-  const shotContinuation = (context.shot.visual as { video?: { continuation?: { sourceVideoPath?: string; previousVideoId?: string } } } | undefined)?.video?.continuation;
+  const shotContinuation = (context.shot.visual as { video?: { continuation?: { sourceVideoPath?: string; previousVideoId?: string; previousShotId?: string } } } | undefined)?.video?.continuation;
   const continuation = scene?.continuation ?? shotContinuation;
   if (continuation) {
+    if ('previousShotId' in continuation && continuation.previousShotId)
+      throw new Error('scene_inputs_unsupported: continuation.previousShotId is supported only on gateway MiniMax H3; use sourceVideoPath or previousVideoId here');
     if (tool !== 'muse_extend' && tool !== 'wan_extend')
       throw new Error('scene_inputs_unsupported: continuation requires muse_extend or wan_extend');
     if (tool === 'wan_extend' && 'previousVideoId' in continuation && continuation.previousVideoId)
@@ -3402,7 +3546,7 @@ export function approveVideo(raw: unknown): Approvals {
       .filter(([, value]) => typeof value === 'string')) as Shown;
     if (plan.sceneNo !== undefined) shown.prompt = String(plan.args.prompt);
     if (!fromShot || plan.sceneNo !== undefined) shown.callPrompt = true;
-    if (poses.length || context.selection.engine === 'seedance' || plan.explicitOperation !== undefined || plan.authoredPrompt !== undefined || context.sceneDirection?.prompt !== undefined) {
+    if (poses.length || context.selection.engine === 'seedance' || plan.explicitOperation !== undefined || plan.authoredPrompt !== undefined || context.sceneDirection?.prompt !== undefined || plan.continuation !== undefined) {
       const current = rebuildPlan(plan);
       if (current.id !== id) throw new Error('video_plan_stale: the approved inputs or cast bindings changed');
       if (plan.characterBindings) shown.characterBindings = plan.characterBindings;

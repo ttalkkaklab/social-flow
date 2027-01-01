@@ -5360,3 +5360,85 @@ test('MiniMax H3 keeps astra_genai_scene by default and routes explicit text/ima
   { tool: 'astra_genai_reference', model: 'minimax-h3' },
  ]);
 });
+
+test('storyboard H3 continuation resolves previousShotId receipt, enforces 102..323 grid, rejects trimmed edit.out, and emits h3_extend_available advice', t => {
+ const f = fixture(t, { engine: 'astra-genai', model: 'minimax-h3', resolution: '544x960', operation: 'reference' });
+ const boardDir = path.join(f.episode, 'storyboard');
+ const pngBytes = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aXioAAAAASUVORK5CYII=', 'base64');
+ fs.writeFileSync(path.join(boardDir, 's1.png'), pngBytes);
+ fs.writeFileSync(path.join(boardDir, 's2.png'), pngBytes);
+ const videoDir = path.join(boardDir, 'video');
+ fs.mkdirSync(videoDir, { recursive: true });
+ const s1Clip = path.join(videoDir, 's1-take.mp4');
+ fs.writeFileSync(s1Clip, Buffer.from('fake-mp4-s1-bytes'));
+ const s1Sha = createHash('sha256').update(fs.readFileSync(s1Clip)).digest('hex');
+ const s1JobId = '11111111111111111111111111111111';
+ const s1Receipt = s1Clip + '.astra-genai.json';
+ fs.writeFileSync(s1Receipt, JSON.stringify({
+  version: 1, baseUrl: 'https://genai.astravision.co.kr', operation: 'scene', model: 'minimax-h3', h3Stage: 0,
+  fingerprint: 'a'.repeat(64), videoPath: s1Clip, jobId: s1JobId, status: 'completed', sha256: s1Sha,
+  expected: { width: 544, height: 960, fps: 24, frames: 124, audio: true },
+  native: { width: 544, height: 960, fps: 24, frames: 124, audio: true },
+ }));
+
+ const makeShot = (id, no, img, extra = {}) => ({
+  id, no, scene: 1, type: 'scene', duration: 4.25, narration: [],
+  shot: { render: { mode: 'generated_video' }, size: 'ms', angle: 'eye', location: { id: 'room', stateId: 'st1', cameraId: 'cam-1' },
+    cameraWork: { technique: 'camera.static', reason: 'Hold on the room.' },
+    videoDesign: { before: 'Quiet room holds.', action: 'The doorway stays still.', after: 'Quiet room still holds.' } },
+  performance: [{ kind: 'action', character: 'hero', text: 'Pauses in the doorway.', durationSeconds: 2 }],
+  referenceImage: img,
+  visual: { frames: { mode: 'first', start: img },
+    video: { promptSource: { action: 'The doorway stays still.' }, ...(id === 's0001' ? { clip: 'video/s1-take.mp4' } : {}) } },
+  ...extra,
+ });
+
+ f.board.STORY = { ...(f.board.STORY || {}), shotVideoVersion: 1, shotBoundaryVersion: 1 };
+ f.board.SCENES = [
+  makeShot('s0001', 1, 's1.png'),
+  makeShot('s0002', 2, 's2.png'),
+ ];
+ f.board.STRUCTURE = { scenes: [{ no: 1, place: 'room', time: 'day', event: 'Pause', frames: { start: 's1.png' }, videoDirection: { emotion: 'Quiet tension.', openingPositions: [], fps: 24 } }] };
+ f.save();
+
+ // Without continuation on sameCamera adjacent shot: plans ordinary scene and emits h3_extend_available advice.
+ const plainPlan = planVideo({ episode: f.episode, sceneNo: 1, part: 's0002', requestId: 'h3-plain-s2', args: { reserveUsd: 0 } }, true);
+ assert.equal(plainPlan.tool, 'astra_genai_scene');
+ assert.equal(plainPlan.args.extendReceiptPath, undefined);
+ assert.equal(plainPlan.args.shots[0].frames, 124);
+ assert.ok(plainPlan.promptGuidance.advice.some(a => a.code === 'h3_extend_available' && a.detail.includes('s0001')));
+ // Ordinary H3 plan approves and rebuilds with identical ID.
+ approveVideo({ episode: f.episode, planIds: [plainPlan.id], request: 'Approve plain H3 scene' });
+
+ // With explicit continuation: { previousShotId: 's0001' }: plans H3 extend_544 on 102..323 grid and approves cleanly.
+ f.board.SCENES[1].videoDirection = { continuation: { previousShotId: 's0001' } };
+ f.save();
+ const extPlan = planVideo({ episode: f.episode, sceneNo: 1, part: 's0002', requestId: 'h3-ext-s2', args: { reserveUsd: 0 } }, true);
+ assert.equal(extPlan.tool, 'astra_genai_scene');
+ assert.equal(extPlan.args.extendReceiptPath, fs.realpathSync(s1Receipt));
+ assert.equal(extPlan.args.shots[0].frames, 102);
+ assert.match(extPlan.args.prompt, /Continue seamlessly without a cut/);
+ assert.equal(extPlan.continuation.previousShotId, 's0001');
+ assert.equal(extPlan.continuation.parentJobId, s1JobId);
+ approveVideo({ episode: f.episode, planIds: [extPlan.id], request: 'Approve H3 extend continuation' });
+
+ // Tail-trimmed parent edit.out is refused with extend_parent_edit_trimmed.
+ f.board.SCENES[0].edit = { in: 0, out: 3.5 };
+ f.save();
+ assert.throws(() => planVideo({ episode: f.episode, sceneNo: 1, part: 's0002', requestId: 'h3-ext-trimmed', args: { reserveUsd: 0 } }, false), /extend_parent_edit_trimmed/);
+
+ // Duration over 323 frames (13.5s) is refused by H3 extend ceiling.
+ delete f.board.SCENES[0].edit;
+ f.board.SCENES[1].duration = 13.6;
+ f.save();
+ assert.throws(() => planVideo({ episode: f.episode, sceneNo: 1, part: 's0002', requestId: 'h3-ext-over', args: { reserveUsd: 0 } }, false), /scene_duration_exceeded/);
+
+ // Non-H3 engines explicitly refuse continuation.previousShotId instead of silently ignoring it.
+ const museFx = fixture(t, { engine: 'muse', model: 'muse-video-2.0', resolution: '720p', operation: 'reference' });
+ fs.writeFileSync(path.join(museFx.episode, 'storyboard', 's1.png'), pngBytes);
+ museFx.board.SCENES[0].duration = 5;
+ museFx.board.SCENES[0].visual.frames = { mode: 'first', start: 's1.png' };
+ museFx.board.STRUCTURE = { scenes: [{ no: 1, frames: { start: 's1.png' }, videoDirection: { emotion: 'Calm.', openingPositions: [], fps: 24, continuation: { previousShotId: 's0000' } } }] };
+ museFx.save();
+ assert.throws(() => planVideo({ episode: museFx.episode, sceneNo: 1, requestId: 'muse-prev-shot', args: {} }, false), /previousShotId/);
+});
