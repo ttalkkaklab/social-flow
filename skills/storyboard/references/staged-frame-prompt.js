@@ -16,16 +16,17 @@ const sentence = words => String(words ?? '').trim().replace(/[.\s]+$/, '');
 const showsFace = figure => figure.turn < 115;
 
 /** One named person the frame shows whole: the stand-in, where it stands, and the pictures that give the look. */
-function personSentence(figure, person, depth) {
+function personSentence(figure, person, depth, occluded = false) {
   const height = figure.span > 0.97 ? 'filling the frame height' : 'about ' + Math.round(figure.span * 100) + '% of the frame height';
   const look = [
-    person.face && (showsFace(figure) ? `face and hair from ${person.face}` : `hair and head shape from ${person.face}, no face shown`),
+    person.face && (occluded ? `only the parts visible around the obstruction from ${person.face}, no hidden face uncovered`
+      : showsFace(figure) ? `face and hair from ${person.face}` : `hair and head shape from ${person.face}, no face shown`),
     person.outfit ? [person.body && `build from ${person.body}`, `clothing from ${person.outfit}`].filter(Boolean).join(', ')
       : person.back && !showsFace(figure) ? `body and outfit seen from behind from ${person.back}` : person.body && `body and outfit from ${person.body}`,
   ].filter(Boolean).join(', ');
   return `${figure.id} is the figure ${figure.where}${depth}, ${figure.body}, ${height}` +
     (figure.gaze ? `, looking at ${figure.gaze}` : '') + (look ? `: ${look}` : '') +
-    (person.expression ? `; ${sentence(person.expression)}` : '') + '.';
+    (!occluded && person.expression ? `; ${sentence(person.expression)}` : '') + '.';
 }
 
 /**
@@ -72,7 +73,8 @@ function viewpointAnchor(view, { observerInFrame = true, deepFocus = false } = {
 
 function stagedFramePrompt({ figures = [], people = {}, viewer, view, deepFocus = false, extras = '', opening = '', objects = [], rules = '', build = '', place, ownLight = false, placeClause = '', sheetDecoupleFace = '', sheetDecoupleBody = '', style = [], quoted = false, horizonMode = 'level', rollPhrase = '', transparentForeground = false, facialDetailOnly = false }) {
   const obscured = transparentForeground ? [] : figures.filter(figure => shown(figure) && figure.obscured);
-  const inFrame = transparentForeground ? figures.filter(figure => shown(figure)) : figures.filter(figure => shown(figure) && !figure.obscured);
+  const obscuredIds = new Set(obscured.map(figure => figure.id));
+  const inFrame = figures.filter(shown);
   const whole = inFrame.filter(figure => !figure.outside).sort((a, b) => a.across - b.across);
   const nearest = [...whole].sort((a, b) => a.depth - b.depth);
   const {depthLabel} = require('./screen-layout.js');
@@ -111,8 +113,8 @@ function stagedFramePrompt({ figures = [], people = {}, viewer, view, deepFocus 
       ', retain only the parts visible around the obstruction. Do not uncover a hidden face.' : '',
     count || unnamed.length ? `${NUMBERS[count] ?? count} named ${count === 1 ? 'person is' : 'people are'} in this frame` +
       (unnamed.length ? ` with ${NUMBERS[unnamed.length]?.toLowerCase() ?? unnamed.length} more described after them` : '') + ', and nobody else.'
-      : obscured.length ? '' : viewer ? 'Nobody else is in this frame.' : 'Nobody is in this frame.',
-    named.length ? 'From screen left to screen right: ' + named.map(figure => personSentence(figure, people[figure.id], depth(figure))).join(' ') : '',
+      : viewer ? 'Nobody else is in this frame.' : 'Nobody is in this frame.',
+    named.length ? 'From screen left to screen right: ' + named.map(figure => personSentence(figure, people[figure.id], depth(figure), obscuredIds.has(figure.id))).join(' ') : '',
     ...partly.map(figure => `Part of ${figure.id} reaches into the frame ${figure.where}, where Image 1 shows part of a figure` +
       (people[figure.id].outfit ? `: clothing from ${people[figure.id].outfit}` : people[figure.id].body ? `: clothing and skin from ${people[figure.id].body}` : '') + '.'),
     unnamed.length ? `The other ${unnamed.length === 1 ? 'figure' : NUMBERS[unnamed.length]?.toLowerCase() + ' figures'} of Image 1 (${unnamed.map(figure => figure.where).join('; ')}) ` +

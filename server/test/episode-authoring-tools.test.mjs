@@ -168,7 +168,7 @@ test('a shot-video board reads and saves one video prompt per shot, bound to tha
 
 test('prompt_read narrows every section to the named scenes and keeps their numbers', async t => {
   const {episode, dir} = fixture(t);
-  const cards = [1,2,2].map((scene,i) => ({id:'s000'+(i+1),scene,summary:'The key moves.',shot:{cameraWork:{technique:'camera.static',reason:'The desk waits.'}},
+  const cards = [1,2,2].map((scene,i) => ({id:'s000'+(i+1),scene,summary:'The key moves.',shot:{size:i===2?'cu':'ms',angle:'eye',feel:'Quiet tension.',info:'The key sits on the desk.',...(i===2 && {light:'Neon backlight rim from camera-right, face in shadow with one small eye catchlight.'}),cameraWork:{technique:'camera.static',reason:'The desk waits.'}},
     visual:{imagePromptDrafts:{start:'A key on desk '+i}},...(i===2 && {narration:[{id:'l1',speaker:'mina',delivery:'voiceover',tts:'Got it.'}]})}));
   const scenes = [1,2].map(no => ({no,place:'Office',summary:'A letter arrives.',videoDirection:{sound:'Rain.',openingPositions:[]}}));
   writeFileSync(join(dir,'scenes.js'),Object.entries({STORY:{shotVideoVersion:1},SCENES:cards,STRUCTURE:{sequences:[{id:'q1',scenes:[1,2]}],scenes}})
@@ -177,6 +177,9 @@ test('prompt_read narrows every section to the named scenes and keeps their numb
   assert.equal(whole.sceneNos,undefined);
   for (const key of ['cameraReviews','sceneCameraRanges','videoCameraPlans','videoPrompts'])
     assert.deepEqual(one[key],whole[key].filter(row => row.sceneNo === 2),key);
+  assert.deepEqual(one.shotDirections,whole.shotDirections.filter(row => row.scene === 2));
+  assert.deepEqual(one.shotDirections.map(row => [row.id,row.size,row.resolvedLighting]),
+    [['s0002','ms',undefined],['s0003','cu','Neon backlight rim from camera-right, face in shadow with one small eye catchlight.']]);
   assert.ok(whole.videoPrompts.length > one.videoPrompts.length && one.videoPrompts[1].turns[0].cueIssue);
   assert.deepEqual(one.imagePromptDrafts.map(row => row.id),['s0002','s0003']);
   await assert.rejects(call('prompt_read',{episode,sceneNos:[7]}),/Unknown scene 7/);

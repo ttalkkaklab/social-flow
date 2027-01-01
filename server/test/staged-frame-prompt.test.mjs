@@ -107,7 +107,10 @@ test('stagedFramePrompt preserves count lock on obscured figures, supports trans
     place: 'Image 2',
   }).prompt;
   assert.match(occluded, /Keep the occlusions in Image 1/);
-  assert.match(occluded, /One named person is in this frame, and nobody else\./);
+  assert.match(occluded, /Two named people are in this frame, and nobody else\./);
+  assert.match(occluded, /seoyeon is the figure left of centre.*only the parts visible around the obstruction from Image 3, no hidden face uncovered, body and outfit from Image 4\./);
+  assert.doesNotMatch(occluded, /Eyes wet\./);
+  assert.match(occluded, /friend is the figure right of centre.*face and hair from Image 5, body and outfit from Image 6\./);
 
   const glassFramed = stagedFramePrompt({
     figures: [figure('seoyeon', 30, 10, 2, { obscured: true })],

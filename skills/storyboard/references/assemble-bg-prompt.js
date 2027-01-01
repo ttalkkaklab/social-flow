@@ -314,8 +314,9 @@ function frameSizeWords(size, camera, noPerson, cutRole, framing) {
   }
   const ladder = kind === 'person' ? SIZE_WORDS : SIZE_WORDS_OBJECT;
   let words = ladder[size] || SIZE_WORDS[size] || size || '';
-  const headroom = framing?.headroom;
-  if (size === 'mcu' && headroom && !['natural', 'na'].includes(headroom)) {
+  const headroom = framing?.mode !== 'none' ? framing?.headroom : undefined;
+  const customEyeHeight = framing?.mode !== 'none' && typeof framing?.eyeHeight === 'number' && Math.abs(framing.eyeHeight - 1 / 3) > 0.1;
+  if (size === 'mcu' && ((headroom && !['natural', 'na'].includes(headroom)) || customEyeHeight)) {
     words = words.replace(/,\s*eyes near the upper third/i, '');
   }
   return words;
@@ -341,7 +342,8 @@ function frameOptions(scene, frame = 'start') {
     framing: sh.framing, lighting: sh.lighting,
     ownLight: Boolean(sh.light || (sh.lighting && sh.lighting.mode !== 'inherit_scene')),
     ...(end ? { endState: scope.closingState(scene) } : { layout: sp.layout, facing: sp.facing, line: sp.line, light: sh.light || sh.lighting ? undefined : sp.light,
-      composition: sh.composition, eyeline: sh.eyeline }),
+      // A staged frame already places everyone. Words for a second placement would contradict Image 1.
+      composition: visual.stagingPreview ? undefined : sh.composition, eyeline: sh.eyeline }),
     // A view replaces camera crop/orientation, never actor placement, framing balance or negative space.
     ...(view ? {
       facing: end ? undefined : String(sp.facing || '').split(/(?<=[.!?;])\s+/)
