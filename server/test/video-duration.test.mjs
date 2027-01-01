@@ -88,4 +88,21 @@ test('MSR coverage rounds upward on the actual fps grid and rejects over-limit s
   const large = assessVideoDuration('fasth3_omni_reference', { width: 1024, height: 768 }, 5);
   assert.ok(large.maxSeconds < small.maxSeconds);
   assert.equal(large.status, 'split_required');
+
+  // MiniMax H3 common modes use the 24 fps 17n+5 grid (124..345 frames); LTX/omitted model remains limits_unknown.
+  for (const [tool, input] of [
+    ['astra_genai_reference', {}],
+    ['astra_genai_text2video', { model: 'minimax-h3' }],
+    ['astra_genai_img2video', { model: 'minimax-h3' }],
+  ]) {
+    const minFit = assessVideoDuration(tool, input, 5);
+    assert.equal(minFit.status, 'fits');
+    assert.equal(minFit.request.numFrames, 124);
+    const maxFit = assessVideoDuration(tool, input, 345 / 24);
+    assert.equal(maxFit.status, 'fits');
+    assert.equal(maxFit.request.numFrames, 345);
+    assert.equal(assessVideoDuration(tool, input, 14.4).status, 'split_required');
+  }
+  assert.equal(resolveVideoDuration('astra_genai_reference', { requiredSeconds: 6 }).args.numFrames, 158);
+  assert.equal(assessVideoDuration('astra_genai_text2video', { model: 'ltx-2.5-22b-distilled' }, 21).status, 'limits_unknown');
 });

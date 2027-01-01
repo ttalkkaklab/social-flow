@@ -667,7 +667,7 @@ export function shotVisualDirection(shot, concise = false, previousDepth = false
         (Array.isArray(landing) ? landing.join(' and ') + ' sharp together' : landing + ' sharp') + '.' : '';
     const focusWords = !rack ? '' : sentence((rack.from && rack.to ? `Rack focus from ${rack.from} to ${rack.to}` : rack.entry.label.en) +
         (rack.on ? ', cued by ' + rack.on : '')) + arrival;
-    const size = words.frameSizeWords(frame.size, framingCamera, noPerson, frame.cutRole, plan.composition) || (!viewWords && frame.crop) || '', angle = directions().anglePhrase(frame.angle, camera.rollDeg);
+    const size = words.frameSizeWords(frame.size, framingCamera, noPerson, frame.cutRole, plan.framing || plan.composition) || (!viewWords && frame.crop) || '', angle = directions().anglePhrase(frame.angle, camera.rollDeg);
     const sizeWords = sentence(size || ''), angleWords = sentence(angle || '');
     const framing = sentence([concise ? size?.split(',')[0] : size, angle, ...directions().framingTerms(shot)].filter(Boolean).join(', '));
     const orientation = directions().resolveCameraOrientation(shot);
@@ -687,14 +687,18 @@ export function shotVisualDirection(shot, concise = false, previousDepth = false
     const other = picked.filter(t => t.entry && ['camera', 'framing'].includes(t.entry.category) &&
         !t.entry.fields.movement && !t.entry.fields.focus && !t.entry.fields.size && !t.entry.fields.angle && !(viewWords && t.entry.fields.viewpoint));
     const accentWords = other.map(t => sentence(t.entry.fields.accent && t.entry.prompt ? t.entry.prompt.replace('{cue}', t.on || t.entry.fields.cue) : t.entry.instruction));
+    const framingLock = contract.antiRecenteringLock ? contract.antiRecenteringLock(plan.framing) : '';
+    const lightingLock = contract.lightingLockText ? contract.lightingLockText(plan.lighting) : '';
     const openingView = [...new Set([bearingWords(plan.coverage), viewWords || (text(camera.framing) ? sentence(concise ? text(camera.framing) : `Opening composition: ${text(camera.framing)}`) : ''),
             lockWords && !viewWords.includes(lockWords) ? lockWords : '',
+            framingLock,
             directions().opticsWords(camera), text(object(plan.space).layout), text(object(plan.space).facing),
-            contract.compositionText(plan.composition), contract.eyelineText(plan.eyeline),
+            contract.framingText ? contract.framingText(plan.framing, { subject: text(object(camera.view).subjectId) }) : '',
+            !plan.framing ? contract.compositionText(plan.composition) : '', contract.eyelineText(plan.eyeline),
             !viewWords && camera.rear && !other.some(t => t.entry.fields.viewpoint === 'rear') ? 'View the subject from behind.' : '',
             !viewWords && camera.pov && !other.some(t => t.entry.fields.viewpoint === 'pov') ? sentence(`Point of view: ${text(camera.pov) || 'the named character'}`) : '',
         ].filter(Boolean))];
-    return { viewWords, lockWords, picked, movement, settle, moveWords, rack, focusWords, sizeWords, angleWords, framing, depthWords, other, accentWords, openingView, orientationMaintain, angleMaintain, rollMaintain };
+    return { viewWords, lockWords, lightingLock, picked, movement, settle, moveWords, rack, focusWords, sizeWords, angleWords, framing, depthWords, other, accentWords, openingView, orientationMaintain, angleMaintain, rollMaintain };
 }
 const directions = () => load('../../skills/storyboard/references/scene-direction.js');
 /** Bind timed native cues to the numbered shots in the actual adapter prompt. */
@@ -796,7 +800,7 @@ export function sceneShotNotes(card, concise = false, productionOnly = false, un
     return { action: actions.join(' ') || notes.fallback.map(english).find(Boolean) || '', sound: english(notes.sound), blocking,
         end, beats: [...notes.beats, ...notes.motion].map(english).filter(Boolean) };
 }
-export function shotVisualParts(shot, rows, common, end, framing, concise = false, localized = false, previousDepth = false) {
+export function shotVisualParts(shot, rows, common, end, framing, concise = false, localized = false, previousDepth = false, lightingLock) {
     const dir = shotVisualDirection(shot, concise, previousDepth), visual = object(shot.visual), camera = object(visual.camera);
     if (!localized && [dir.depthWords, dir.focusWords].some(words => words && nonEnglishOutsideQuotes(words)))
         throw new Error('video_prompt_language: ' + shot.id + ' write optical targets in English for this video route.');
@@ -804,23 +808,27 @@ export function shotVisualParts(shot, rows, common, end, framing, concise = fals
     // Keep an authored opening once if the timeline and structured view describe the identical crop.
     const crop = text(object(camera.view).crop).replace(/[.\s]+$/, '');
     const repeatsCrop = (value) => !!crop && text(value).replace(/[.\s]+$/, '') === crop;
-    // Lighting and attention are design notes; the screen axis and continuity keep the space.
-    const rowKind = (key) => key === 'camera' ? 'camera' : ['shotLight', 'attention'].includes(key) ? 'design' : 'space';
+    // Attention is an optional design note; shot lighting and lighting_lock stay protected past Step 2.
+    const rowKind = (key) => key === 'camera' ? 'camera' : key === 'attention' ? 'design' : key === 'shotLight' ? 'lighting_lock' : 'space';
+    const hasLock = Boolean(lightingLock && lightingLock.trim());
     const parts = [{ kind: 'framing', text: repeatsCrop(framing) ? '' : framing }, { kind: 'framing', text: dir.framing },
         ...dir.openingView.map(text => ({ kind: 'view', text })),
+        ...(dir.lightingLock ? [{ kind: 'lighting_lock', text: dir.lightingLock }] : []),
         ...(previousDepth ? [{ kind: 'focus', text: dir.focusWords }, { kind: 'depth', text: dir.depthWords }] :
             [{ kind: 'depth', text: dir.depthWords }, { kind: 'focus', text: dir.focusWords }]),
         ...dir.accentWords.map(text => ({ kind: 'accent', text })),
         ...Object.entries(rows).filter(([key, row]) => key !== 'soundPerspective' && !common[key] &&
+            !(hasLock && (key === 'lighting' || key === 'shotLight')) &&
             !(key === 'continuityChange' && heldMove.test(text(camera.movement)) && repeatsCrop(row.value))).map(([key, row]) => ({ kind: rowKind(key), text: attributeWords(key, row, camera) })),
+        ...(hasLock ? [{ kind: 'lighting_lock', text: lightingLock.trim() }] : []),
         { kind: 'settle', text: dir.settle && sentence('Closing frame: ' + dir.settle) }, { kind: 'expression', text: expression && sentence('Expressions: ' + expression) },
         { kind: 'end', text: end && sentence('End on ' + end) }];
     const seen = new Set();
     return parts.filter((part) => typeof part.text === 'string' && Boolean(part.text) &&
         (localized || !nonEnglishOutsideQuotes(part.text)) && !seen.has(part.text) && Boolean(seen.add(part.text)));
 }
-export function shotVisualWords(shot, rows, common, end, framing, concise = false) {
-    return shotVisualParts(shot, rows, common, end, framing, concise).map(part => part.text).join(' ');
+export function shotVisualWords(shot, rows, common, end, framing, concise = false, lightingLock) {
+    return shotVisualParts(shot, rows, common, end, framing, concise, false, false, lightingLock).map(part => part.text).join(' ');
 }
 /** Compile a legacy single-card request from current values. Never writes the board. */
 export function compileVideoPrompt(shot, source, names = {}, options = {}) {

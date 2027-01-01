@@ -13,7 +13,16 @@ const FACIAL_RESPONSE_RE = /표정|눈빛|눈동자|눈물|얼굴|공포|경악|
 const DETAIL_CUE_RE = /팔찌|손목|반지|목걸이|쪽지|메모|편지|열쇠|초침|방아쇠|칼날|휴대폰\s*화면|\b(bracelets?|wrists?|rings?|necklaces?|notes?|letters?|keys?|triggers?|blades?|second\s*hand|phone\s*screen)\b/i;
 const FOOTWORK_RE = /발차기|디딤발|발뒤꿈치|발끝|발을\s*(?:딛|구르)|\b(?:kicks?|kicking|footwork|boots?|heels?|feet|toes?|planted foot|supporting foot)\b/i;
 const WITHHELD_GEOGRAPHY_RE = /어둠|암흑|숨어|잠입|은신|화면\s*밖|손전등|안개|\b(darkness|hidden|stealth|infiltrat\w*|off[- ]screen|flashlight|unseen|ambush)\b/i;
+const ISOLATION_ANXIETY_RE = /외로|고립|고독|막막|쓸쓸|불안|답답|막힘|압박|긴장|두려|공포|초조|슬픔|슬프|밀리|\b(lonel\w*|isolat\w*|despair|uneas\w*|anxiet\w*|anxious|trapped|pressure|claustrophob\w*|dread|fear\w*|tense|tension|grief|sad\w*)\b/i;
+const RESTRAINED_CU_FEEL_RE = /참는|참아|눈물|울컥|긴장|불안|압박|충격|경악|고백|결심|결정|한계|슬픔|슬프|두려|공포|분노|말이 나오지|\b(hold\w*\s+back|tears?|tense|tension|uneas\w*|anxiet\w*|shock\w*|confess\w*|resolve|decision|limit|grief|sad\w*|dread|fear\w*|anger|speechless|restrain\w*)\b/i;
+const SYMMETRY_REASON_RE = /대칭|공식|증명|대결|심문|감시|정면\s*호소|데드팬|\b(symmetr\w*|formal|confront\w*|deadpan|surveillance|passport|direct\s+address|interrogat\w*)\b/i;
+const ABSTRACT_LIGHT_RE = /\b(dramatic|cinematic|moody|emotional|atmospheric|nice|good)\s+light(?:ing)?\b/i;
+const CONCRETE_LIGHT_RE = /\b(left|right|back|rear|rim|side|top|overhead|under|window|neon|lamp|screen|sun|moon|candle|shadow|dark|silhouette|catchlight|falloff|practical|key|fill|spot|glow|spill)\b/i;
 const STATIC_CAMERA_RE = /^(?:camera\.static|static|fixed|locked(?:[- ]off)?|hold)$/i;
+const LIGHT_TENSION_FEEL_RE = /공포|두려|불안|긴장|불길|무서|초조|고립|고독|외로|슬픔|절망|충격|경악|분노|위압|위협|의심|배신|결심|서늘|\b(fear(?:ful)?|dread|terror|anxiety|anxious|suspense|tension|isolat\w*|lonel\w*|grief|despair|shock\w*|anger|angry|threat\w*|intimidat\w*|suspicion|betray\w*|confront\w*|menac\w*|ominous)\b/i;
+const BRIGHT_COMEDY_FEEL_RE = /코미디|유쾌|웃음|발랄|환희|기쁨|명랑|맑|햇살|밝은\s*낮|따뜻한\s*아침|해방|\b(comedy|comedic|cheerful|bright\s+day\w*|sunny|daytime|joyful|playful|lighthearted|comic|slapstick|warm\s+morning|breezy)\b/i;
+const loadResolverMod = createRequire(import.meta.url);
+const lightingContractMod = () => loadResolverMod('../../skills/storyboard/references/lighting-contract.js');
 const isStatic = (technique) => !technique || STATIC_CAMERA_RE.test(technique.trim());
 function classifyMomentNeeds(shot, m) {
     const text = visibleNow(m.visible, true);
@@ -188,9 +197,10 @@ function fullHeightFocus(target) {
         return false;
     return /\b(?:head[- ]to[- ]toe|full[- ](?:body|length)|(?:head|eyes?|face|hair)\s+(?:down\s+)?to\s+(?:(?:his|her|their|the)\s+)?(?:shoes|toes?|feet|boots|heels))\b|(?:머리|눈|얼굴)부터\s*(?:발끝|구두|신발|부츠)까지/i.test(opening);
 }
-function alignmentFindings(shot, physical) {
+function alignmentFindings(shot, physical, sceneShots = []) {
     const findings = [];
     const flag = (code, message) => findings.push({ code, level: 'warn', scope: 'shot', shotId: shot.shotId, consequential: true, message });
+    const advise = (code, message) => findings.push({ code, level: 'warn', scope: 'shot', shotId: shot.shotId, consequential: false, message });
     const camera = shot.camera;
     const cue = [shot.moments[0]?.visible, shot.info].map(s => visibleNow(s ?? '')).join(' ');
     const focus = camera.focusTarget ?? '';
@@ -211,6 +221,22 @@ function alignmentFindings(shot, physical) {
     }
     if (isStatic(camera.cameraTechnique) && shot.holdReason && commandsTravel(shot.holdReason)) {
         flag('shot_static_travel', 'The hold reason directs camera travel. State the actual move or explain the fixed frame without commanding travel.');
+    }
+    // Advisory lighting source grounding check (always consequential: false — editorial prompts, never score gates).
+    const lc = lightingContractMod();
+    const sceneCards = sceneShots.length ? sceneShots.map(s => s.card) : [shot.card];
+    const resolvedLight = lc.resolveShotLighting(shot.scene, sceneCards, shot.shotId);
+    if (resolvedLight.structured) {
+        const spec = resolvedLight.spec;
+        const sources = resolvedLight.sceneSpec?.motivatedSources ?? [];
+        if (spec?.backlight?.sourceId && sources.length > 0 && !sources.some(src => src.id === spec.backlight.sourceId)) {
+            advise('lighting_source_ungrounded', `${shot.shotId} backlight references sourceId "${spec.backlight.sourceId}" which is not listed in scene directionDefaults.lightingSpec.motivatedSources.`);
+        }
+        const rawProps = shot.card.visual?.props;
+        const shotProps = Array.isArray(rawProps) ? rawProps.filter((p) => typeof p === 'string') : [];
+        if (spec?.motivatedLightProp?.propId && shotProps.length > 0 && !shotProps.includes(spec.motivatedLightProp.propId)) {
+            advise('lighting_source_ungrounded', `${shot.shotId} motivatedLightProp "${spec.motivatedLightProp.propId}" is not in visual.props for this shot.`);
+        }
     }
     return findings;
 }
@@ -240,7 +266,8 @@ function evaluateShot(ctx, shot) {
         return { ...(shot.photographic ? { basis } : {}), ...(opening ? { opening } : {}), moments: [], ...(landing ? { landing } : {}), findings };
     }
     const moments = shot.moments.map((m, i) => evaluateMoment(shot, m, i, shot.moments.length));
-    findings.push(...alignmentFindings(shot, !!physical));
+    const sameScene = ctx.shots.filter(other => other.sceneNo === shot.sceneNo);
+    findings.push(...alignmentFindings(shot, !!physical, sameScene));
     if (shot.feel && shot.info) {
         if (shot.cutRole === 'insert' && shot.openingSize && TIGHT_SCALES.has(shot.openingSize)) {
             if (!shot.why) {
@@ -332,6 +359,102 @@ function evaluateShot(ctx, shot) {
             scope: 'shot',
             shotId: shot.shotId,
             message: `${shot.shotId} uses ${shot.camera.cameraTechnique} in shorts-9x16 action; fast horizontal pans narrow readability in vertical frames. Prefer Z-axis depth staging (dolly-in/out), vertical tilt, or an explicit micro-move.`,
+        });
+    }
+    // Emotional framing & lighting advisories (non-gating unless a direct declaration-geometry contradiction exists).
+    const plan = shot.card.shot;
+    const fr = plan?.framing;
+    const eyelineH = plan?.eyeline?.horizontal;
+    const feelInfo = `${shot.feel ?? ''} ${shot.info ?? ''}`;
+    if (fr?.leadRoom && fr.subjectPlacement?.horizontal && (eyelineH === 'left' || eyelineH === 'right')) {
+        const onLeft = fr.subjectPlacement.horizontal === 'far-left' || fr.subjectPlacement.horizontal === 'left-third';
+        const onRight = fr.subjectPlacement.horizontal === 'far-right' || fr.subjectPlacement.horizontal === 'right-third';
+        const actuallyShortSided = (eyelineH === 'left' && onLeft) || (eyelineH === 'right' && onRight);
+        const actuallyOpen = (eyelineH === 'left' && onRight) || (eyelineH === 'right' && onLeft);
+        if (['short-sided', 'choked'].includes(fr.leadRoom.state) && actuallyOpen) {
+            findings.push({
+                code: 'framing_leadroom_contradiction',
+                level: 'warn',
+                scope: 'shot',
+                shotId: shot.shotId,
+                consequential: true,
+                message: `${shot.shotId} declares leadRoom "${fr.leadRoom.state}" while eyeline is "${eyelineH}" and subjectPlacement is "${fr.subjectPlacement.horizontal}" (which actually leaves open look room). Pin the subject to the "${eyelineH}" edge or set leadRoom.state to "open".`,
+            });
+        }
+        else if (fr.leadRoom.state === 'open' && actuallyShortSided) {
+            findings.push({
+                code: 'framing_leadroom_contradiction',
+                level: 'warn',
+                scope: 'shot',
+                shotId: shot.shotId,
+                consequential: true,
+                message: `${shot.shotId} declares leadRoom "open" while eyeline is "${eyelineH}" and subjectPlacement is "${fr.subjectPlacement.horizontal}" (pinning gaze against the near edge). Place the subject on the opposite third or declare "short-sided".`,
+            });
+        }
+    }
+    if (shot.photographic &&
+        shot.openingSize &&
+        ['els', 'ls', 'ws', 'ms', 'mcu'].includes(shot.openingSize) &&
+        ISOLATION_ANXIETY_RE.test(feelInfo) &&
+        !shot.intentionalHoldMotif) {
+        const explicitCentered = fr?.balance === 'centered_formal' || fr?.subjectPlacement?.horizontal === 'center';
+        const hasSymmetryReason = SYMMETRY_REASON_RE.test(`${fr?.reason ?? ''} ${shot.why ?? ''}`);
+        if (explicitCentered && !hasSymmetryReason) {
+            findings.push({
+                code: 'framing_center_bias_flat',
+                level: 'warn',
+                scope: 'shot',
+                shotId: shot.shotId,
+                message: `${shot.shotId} (${shot.openingSize}) centers the subject on an isolation/anxiety beat without a symmetry rationale, risking a flat CCTV or passport-photo look. Consider edge_isolated, prop_counterweight, or short_sided framing with deliberate negative space.`,
+            });
+        }
+    }
+    if (ctx.format === 'shorts-9x16' && fr?.subjectPlacement) {
+        const h = fr.subjectPlacement.horizontal;
+        const v = fr.subjectPlacement.vertical;
+        const rightUiHit = h === 'far-right' && v !== 'upper' && Boolean(shot.openingSize && ['ms', 'mcu', 'cu', 'mfs'].includes(shot.openingSize));
+        const bottomUiHit = v === 'lower' && Boolean(shot.openingSize && ['els', 'ls', 'ws'].includes(shot.openingSize));
+        if (rightUiHit || bottomUiHit) {
+            findings.push({
+                code: 'framing_9x16_ui_occlusion',
+                level: 'warn',
+                scope: 'shot',
+                shotId: shot.shotId,
+                message: rightUiHit
+                    ? `${shot.shotId} places the subject at far-right in shorts-9x16, overlapping the right-edge social UI buttons. Mirror short-siding to far-left so the face stays clear of overlays.`
+                    : `${shot.shotId} places a distant subject in the lower band of shorts-9x16, overlapping bottom captions/UI. Raise the subject to the mid-lower safe boundary (around y=0.56-0.63) and use the upper vertical expanse as negative space.`,
+            });
+        }
+    }
+    const lt = plan?.lighting;
+    if (shot.photographic &&
+        shot.openingSize &&
+        TIGHT_SCALES.has(shot.openingSize) &&
+        (RESTRAINED_CU_FEEL_RE.test(feelInfo) || LIGHT_TENSION_FEEL_RE.test(feelInfo)) &&
+        !BRIGHT_COMEDY_FEEL_RE.test(feelInfo)) {
+        const flatDeclared = lt && (lt.mode === 'inherit_scene' || lt.contrastLevel === 'flat_neutral' || lt.faceExposure === 'even');
+        const noOwnLight = !lt && !plan?.light;
+        const justifiedEven = Boolean(lt?.reason && SYMMETRY_REASON_RE.test(lt.reason));
+        if ((flatDeclared || noOwnLight) && !justifiedEven) {
+            findings.push({
+                code: 'lighting_flat_cu_risk',
+                level: 'warn',
+                scope: 'shot',
+                shotId: shot.shotId,
+                consequential: false,
+                message: `${shot.shotId} (${shot.openingSize}) carries a tense or restrained emotional beat without directional light sculpture, risking a flat front-lit portrait. Author shot_icons.lighting (e.g. angle_and_exposure, rear-rim backlight, shadowed front face, pinpoint eye catchlight, dark background falloff) or explain why even lighting serves the beat.`,
+            });
+        }
+    }
+    const lightProse = [plan?.light, shot.sceneLightingText].filter((s) => typeof s === 'string' && Boolean(s.trim()));
+    if (lightProse.some(t => ABSTRACT_LIGHT_RE.test(t) && !CONCRETE_LIGHT_RE.test(t))) {
+        findings.push({
+            code: 'lighting_abstract_prose',
+            level: 'warn',
+            scope: 'shot',
+            shotId: shot.shotId,
+            consequential: false,
+            message: `${shot.shotId} uses abstract lighting adjectives ("dramatic/cinematic/moody lighting") without naming a concrete light source, camera-relative direction, shadow ratio or background falloff.`,
         });
     }
     return {
@@ -594,6 +717,34 @@ function evaluateSequenceGroup(ctx, shots, group) {
     const findings = [];
     const active = shots.filter(s => s.photographic && s.stage !== 'intent_only');
     findings.push(...evaluateNarrativeCameraProgression(ctx, active, group));
+    // Per-scene ECU restraint & lighting escalation arc checks (includes inserts for ECU count).
+    const byScene = new Map();
+    for (const shot of active) {
+        if (shot.sceneNo === undefined)
+            continue;
+        const list = byScene.get(shot.sceneNo) ?? [];
+        list.push(shot);
+        byScene.set(shot.sceneNo, list);
+    }
+    for (const [sceneNo, members] of byScene) {
+        const steadyArc = members.some(s => s.sceneLightingArc === 'steady');
+        const ranks = members.map(s => scaleRank(s.openingSize)).filter((r) => r !== undefined);
+        const escalatesTight = ranks.length >= 3 && Math.max(...ranks) - Math.min(...ranks) >= 2 && members.some(s => s.openingSize && TIGHT_SCALES.has(s.openingSize));
+        const hasEmotionalBeat = members.some(s => RESTRAINED_CU_FEEL_RE.test(`${s.feel ?? ''} ${s.info ?? ''}`));
+        const hasLightingModulation = members.some(s => Boolean(s.card.shot?.light || (s.card.shot?.lighting && s.card.shot.lighting.mode !== 'inherit_scene')));
+        if (!steadyArc && escalatesTight && hasEmotionalBeat && !hasLightingModulation) {
+            const tightShot = members.find(s => s.openingSize && TIGHT_SCALES.has(s.openingSize)) ?? members[members.length - 1];
+            findings.push({
+                code: 'lighting_arc_flatline',
+                level: 'warn',
+                scope: 'sequence',
+                shotId: tightShot.shotId,
+                relatedShotIds: members.map(s => s.shotId),
+                scenes: [sceneNo],
+                message: `Scene ${sceneNo} steps closer into ${tightShot.openingSize} across an emotional turn while every shot stays on uniform scene lighting. Deepen contrast, rim backlight, eye catchlight or background falloff on climactic close shots (or set lightingSpec.arc: "steady").`,
+            });
+        }
+    }
     const actionShots = active.filter(s => s.actionEvidence !== 'unknown' && s.cutRole !== 'insert');
     if (!actionShots.length)
         return findings;
@@ -679,6 +830,25 @@ function evaluateSequenceGroup(ctx, shots, group) {
     flushFlatRun();
     return findings;
 }
+function evaluateSceneEcuRestraint(allShots) {
+    const byScene = new Map();
+    for (const shot of allShots) {
+        if (!shot.photographic || shot.stage === 'intent_only' || shot.openingSize !== 'ecu' || shot.intentionalHoldMotif || shot.sceneNo === undefined)
+            continue;
+        byScene.set(shot.sceneNo, [...(byScene.get(shot.sceneNo) ?? []), shot]);
+    }
+    return [...byScene]
+        .filter(([, ecuShots]) => ecuShots.length >= 2)
+        .map(([sceneNo, ecuShots]) => ({
+        code: 'ecu_overuse_in_scene',
+        level: 'warn',
+        scope: 'sequence',
+        shotId: ecuShots[ecuShots.length - 1].shotId,
+        relatedShotIds: ecuShots.map(s => s.shotId),
+        scenes: [sceneNo],
+        message: `Scene ${sceneNo} uses ${ecuShots.length} extreme close-ups (${ecuShots.map(s => s.shotId).join(', ')}). Reserve ECU for one decisive moment per scene so its sensory shock does not fatigue the viewer; widen secondary beats to CU/MCU or justify each isolated detail.`,
+    }));
+}
 export function resolveSequenceDirecting(ctx) {
     const shots = {};
     for (const shot of ctx.shots) {
@@ -697,5 +867,51 @@ export function resolveSequenceDirecting(ctx) {
         first = end;
     }
     sequenceFindings.push(...evaluateIsolatedPovRuns(ctx.shots));
+    sequenceFindings.push(...evaluateSceneEcuRestraint(ctx.shots));
+    // Advisory scene lighting arc flatline check for structured lightingSpec scenes that weren't already flagged above.
+    const lc = lightingContractMod();
+    const flaggedArcScenes = new Set(sequenceFindings.filter(f => f.code === 'lighting_arc_flatline').flatMap(f => f.scenes ?? []));
+    const byScene = new Map();
+    for (const shot of ctx.shots) {
+        if (!shot.photographic || shot.stage === 'intent_only' || shot.sceneNo === undefined)
+            continue;
+        const list = byScene.get(shot.sceneNo) ?? [];
+        list.push(shot);
+        byScene.set(shot.sceneNo, list);
+    }
+    for (const [sceneNo, list] of byScene) {
+        if (list.length < 4 || flaggedArcScenes.has(sceneNo))
+            continue;
+        const scene = list[0].scene;
+        const sceneSpec = scene?.directionDefaults?.lightingSpec;
+        if (!sceneSpec || !sceneSpec.arc || sceneSpec.arc === 'steady')
+            continue;
+        const cards = list.map(s => s.card);
+        const sigs = new Set();
+        let hasShift = false;
+        for (const s of list) {
+            const r = lc.resolveShotLighting(scene, cards, s.shotId);
+            if (!r.structured) {
+                sigs.clear();
+                break;
+            }
+            if (r.spec?.inShotChange)
+                hasShift = true;
+            sigs.add([r.spec?.contrastLevel ?? '', r.spec?.faceExposure ?? '', r.spec?.backgroundFalloff ?? '', r.spec?.backlight ? 'rim' : ''].join('|'));
+        }
+        const distinctFeels = new Set(list.map(s => (s.feel ?? '').trim().toLowerCase()).filter(Boolean));
+        if (sigs.size === 1 && !hasShift && distinctFeels.size >= 2) {
+            sequenceFindings.push({
+                code: 'lighting_arc_flatline',
+                level: 'warn',
+                scope: 'sequence',
+                shotId: list[0].shotId,
+                consequential: false,
+                scenes: [sceneNo],
+                relatedShotIds: list.map(s => s.shotId),
+                message: `Scene ${sceneNo} declares lighting arc "${sceneSpec.arc}" across ${list.length} shots, but every shot resolves to identical contrast, face exposure and background falloff. Vary exposure or contrast as the beat turns.`,
+            });
+        }
+    }
     return { shots, sequenceFindings };
 }

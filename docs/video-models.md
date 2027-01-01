@@ -11,7 +11,7 @@ operation and the plugin does not expose it; "—" means the vendor does not off
 
 | Engine | Text-to-video | Image-to-video | Audio-to-video | Reference (characters) | Other operations |
 | --- | --- | --- | --- | --- | --- |
-| [`astra-genai`](#astra-genai-gateway-ltx-25-and-licon-msr) LTX-2.5, MSR and MiniMax H3 | `astra_genai_text2video` | `astra_genai_img2video` | `astra_genai_audio2video` (dev) | `astra_genai_msr`; `astra_genai_img2video` with `references` | scene (`astra_genai_scene`, one `/v1/generations` request per planned unit); `astra_genai_h3_upscale` for selected H3 takes |
+| [`astra-genai`](#astra-genai-gateway-ltx-25-and-licon-msr) LTX-2.5, MSR and MiniMax H3 | `astra_genai_text2video` (LTX, `minimax-h3`) | `astra_genai_img2video` (LTX, `minimax-h3`) | `astra_genai_audio2video` (LTX dev) | `astra_genai_msr` (LTX); `astra_genai_reference` (`minimax-h3`); `astra_genai_img2video` with `references` (LTX) | scene (`astra_genai_scene`, one `/v1/generations` request per planned unit); `astra_genai_h3_upscale` for selected H3 scene or `draft_544` R2V takes |
 | [`astra-genai-desktop`](#ltx-desktop) | `astra_genai_desktop_text2video` | `astra_genai_desktop_img2video` | `astra_genai_desktop_audio2video` | vendor only (Ingredients IC-LoRA) | `astra_genai_desktop_keyframes`, `_extend`, `_retake` |
 | [`ltx-desktop-local`](#ltx-desktop) | `ltx_desktop_text2video` | `ltx_desktop_img2video` | `ltx_desktop_audio2video` | vendor only (Ingredients IC-LoRA) | — |
 | [`ltx-api`](#hosted-ltx-api) | vendor only | `ltx_api_img2video` | `ltx_api_audio2video` | — | retake, extend, HDR, reframe, upscale vendor only |
@@ -64,6 +64,7 @@ field that ties a picture or a voice to a person; the prompt text does it.
 | Lane | Images | Videos | Audio | Total | Identity binding | Voice binding | Speakers per render (plugin) | Voice sample length | First frame with references | Prompt labels the plugin writes |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `astra_genai_scene` with `minimax-h3` | 9 including shot guides, at most 2 character pictures | Source edit only | 2 | Check the plan | Cast IDs | Cast voice pins | 2 | See plan | Opening guide | `<Picture N>`, `<Audio N>` |
+| `astra_genai_reference` (`minimax-h3`) | 9 (1:4–4:1 aspect ratio) | 3 MP4s (`<=100 MiB`, `genai-file://`) | 3 (`<=15 s`, resampled to 32 kHz stereo) | 12 (`image+video>=1`) | request order | prompt (`<Audio N>`) | 3 | `<=15 s` per clip | unpinned; `workflow:"draft_544"` disables video refs | `<Picture N>`, `<Video N>`, `<Audio N>` (sound-bearing videos consume `<Audio N>` in request order) |
 | `higgsfield_scene` | 30 for Standard, 10 for Flash or MAGI 2 | 10 or 5 | 10 or 5 | Check the quote | Confirmed media roles | Ordered references | See selected model | See plan | Depends on mode | See the quoted prompt |
 | `astra_genai_msr` | 4 subjects + 1 background | 0 | 2 | 7 | slot order; background always last | `references[i].audio_uri` on subject 1 or 2 | 2 | model uses the first 5 s; gateway takes ≤ 10 s | no frame pins on MSR; allowed on `astra_genai_img2video` (distilled) | `Image N`, `Audio N (Image N): "…"` |
 | `seedance_reference` 2.5 | 30 | 10 | 10 | 50 | prompt; portraits by `asset://` | prompt | 10 (plugin reading of clip count) | 2–30 s per clip, 30 s total | no | `@Image N`, `@Video N`, `@Audio N` |
@@ -128,7 +129,7 @@ operation:"reference", resolution:"1024x576"}` (`576x1024` for 9:16; `1280x736` 
 | `ltx-2.5-22b-distilled` | yes | T2V, I2V, I2V with MSR references, scene mode. Render records seen on 2026-11-25 [13]. The 8-step distilled schedule runs with CFG 1 [6]. |
 | `ltx-2.5-22b-dev` | yes | T2V, I2V and A2V, run guided. Listed only [13]. |
 | `ltx-msr` | yes, no model field (`astra_genai_msr`) | Server-selected MSR deployment. Listed only [13]. |
-| `minimax-h3` | yes | Scene mode via `astra_genai_scene`. Request an upscale of a selected take with its gateway receipt. |
+| `minimax-h3` | yes | Default storyboard scenes via `astra_genai_scene`; explicit `text2video` (`astra_genai_text2video`), `image2video` (`astra_genai_img2video`), and `reference2video` (`astra_genai_reference`, optional `workflow:"draft_544"`). Request an upscale of a selected staged take with `astra_genai_h3_upscale`. |
 | `ltx-2-3-fast/pro`, `ltx-2-5-fast/pro` | no (here) | Hosted-only models; this gateway answers 422 [12]. The hosted LTX API is its own family. |
 
 The render records are one token's job history, about 24 hours long. A finished job says
@@ -169,7 +170,7 @@ references.
 | Audio-to-video (supplied track) | yes, dev only on this backend | `astra_genai_audio2video` |
 | Reference (MSR) | yes | `astra_genai_msr`; `astra_genai_img2video` with `references` |
 | Scene (`/v1/generations` `mode:"scene"`) | yes | `video_plan` on a storyboard scene (`astra_genai_scene`) |
-| MiniMax H3 | yes | `astra_genai_scene` and `astra_genai_h3_upscale` |
+| MiniMax H3 | yes | `astra_genai_scene`, `astra_genai_text2video`, `astra_genai_img2video`, `astra_genai_reference` and `astra_genai_h3_upscale` |
 | Retake, extend, HDR, reframe | yes | See the separate Desktop operations for retake and extend. |
 
 #### Text-to-video
@@ -323,7 +324,9 @@ references.
 
 Choose `astra-genai` with model `minimax-h3`. For an individual shot, use its shot ID as `part`. For a requested pair of adjacent setups, inspect `video_group_preview` and apply the proposed pair with `video_group_apply`, `expectedRevision` set to the returned `revision` and the selected `proposalId`. Plan the saved part once and check the cut between the two setups. [Camera groups](../skills/generate-cut-videos/SKILL.md#paired-camera-setups)
 
-The [scene adapter](../server/src/genai-scene.ts) counts cast, reference and shot pictures together. It accepts up to nine pictures and two voice pins. Inspect the six-step 544p draft before selecting a take. For an explicit upscale or upload request, `astra_genai_h3_upscale` uses the approved take's gateway receipt. Level 1 produces 1088p and level 2 continues to 4K. [Tool definitions](../server/src/astra-genai-tools.ts)
+The [scene adapter](../server/src/genai-scene.ts) counts cast, reference and shot pictures together. It accepts up to nine pictures and two voice pins. Inspect the six-step 544p draft before selecting a take. For an explicit upscale or upload request, `astra_genai_h3_upscale` uses the approved take's gateway receipt (from `astra_genai_scene` or `astra_genai_reference` with `workflow:"draft_544"`). Level 1 produces 1088p and level 2 continues to 4K.
+
+For explicit non-scene calls (standalone, channel assets, or explicit `operation: "text" | "image" | "reference"` on `minimax-h3`), `astra_genai_text2video`, `astra_genai_img2video` (first and/or last frame, `1:4–4:1` aspect ratio), and `astra_genai_reference` (1–12 ordered image/video/audio references, request-order `<Picture N>`/`<Video N>`/`<Audio N>` with sound-bearing videos consuming `<Audio N>` slots) validate via `POST /v1/generations/validate`, submit with deterministic `X-Request-Id` for 23-hour replay recovery, and locally mute stereo output via `ffmpeg -an` when `generateAudio: false`. [Tool definitions](../server/src/astra-genai-tools.ts)
 
 #### LTX scene
 

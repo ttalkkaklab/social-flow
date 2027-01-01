@@ -2068,16 +2068,20 @@ composition: {
 | `leadRoom` | required except none; `left`, `right`, `balanced`, `none` |
 | `reason` | required for intentional and none; none carries only mode and reason |
 
-**New authoring:** `visual.camera.view` owns opening subject, crop and viewpoint; `shot.composition`
-owns screen placement, eye height, headroom, look room and lead room. Both coexist on unstaged
-image prompts and on 16:9 single-subject `fromShot: true` Blender cameras. Set or clear `composition`
-through `shot_icons`, `storyboard_apply` or whole-board writes. Add `composition` whenever negative
-space, edge isolation (`far-left`/`far-right`), headroom, look room or short-siding carries the beat's
-feeling — for intentional short-siding, set `mode:"intentional"`, `position:"far-left"|"far-right"`,
-`lookRoom:"none"`, and `reason` naming the dramatic pressure. On a board without views, record composition
-for visible faces, oriented subjects and directional action. Mark unrelated cuts `none` with a reason or omit the property. Body and object cuts
-do not require eye height. A POV normally has no visible face. An ECU of eyes can use
-`headroom:"cropped"`; an object insert uses `subjectKind:"object"`.
+**New authoring:** on a Blender-staged shot, `staging.camera` sets screen placement and
+negative space (on 16:9 single-subject openings, `fromShot: true` also honors `shot.composition`),
+and image requests omit `shot.composition` prose so it cannot contradict Image 1; if you also
+record `shot.composition` on a staged shot, match the actual Blender frame because video prompts
+still read it. On an unstaged shot with `visual.camera.view`, add `shot.composition` (or
+`shot.framing`) whenever negative space, edge isolation (`far-left`/`far-right`), headroom
+(`tight`/`cropped`), look room or short-sided lead room must be fixed — `assemble-bg-prompt.js`
+emits it alongside `view`. Set or clear `composition` through `shot_icons`, `storyboard_apply`
+or whole-board writes; for intentional short-siding, set `mode:"intentional"`,
+`position:"far-left"|"far-right"`, `lookRoom:"none"`, and `reason` naming the dramatic pressure.
+On a board without views, record composition for visible faces, oriented subjects and
+directional action. Mark unrelated cuts `none` with a reason or omit the property. Body and
+object cuts do not require eye height. A POV normally has no visible face. An ECU of eyes
+can use `headroom:"cropped"`; an object insert uses `subjectKind:"object"`.
 
 **Compatibility:** a scene with no composition records gets warnings on recognizable face,
 facing or gaze cuts. Once a scene uses composition, a missing relevant record is reported in the
@@ -4060,7 +4064,9 @@ directionDefaults: {
 
 `shot.light` replaces the scene lighting for that shot only: the next shot returns to the scene. `null` removes it. It is English and needs `STORY.shotVideoVersion`; older boards refuse it (`shot_light_scope`). The start picture then takes materials and colours from the place picture, not its light, and drops `style.lighting`. Later pictures of the shot get no lighting sentence, so their moments state it.
 
-A new shot light makes the shot's pictures, saved video prompt and scene camera review stale. The Blender frames stay valid; a changed scene lighting makes those stale too. Saved picture words are kept and reported (`draft_light_check`), because they also hold seats, clothes and framing. A saved video prompt goes out as written, so name the new light when you rewrite it.
+For physical contrast, rim separation, face shadow, eye catchlights, background falloff or in-shot lighting turns, author structured `directionDefaults.lightingSpec` on the scene and `shot.lighting` (`inherit_scene`, `angle_and_exposure`, or `motivated_change`) via `shot_icons` (with optional `guideFrames[].lightingPhase` for `before`/`after` guide frames). Structured lighting compiles into Blender lighting studies (`lightPreview: true`), sheet-decoupled shot image prompts (and `shot_image {editExisting: true, relight: true}`), and positive video lighting locks across H3, Google Flow and hosted video routes while leaving legacy unstructured boards byte-identical.
+
+A new shot light makes the shot's pictures, saved video prompt and scene camera review stale. The Blender grey guides stay valid when only structured lighting changes (re-run `lightPreview: true` to refresh optional lighting studies). Saved picture words are kept and reported (`draft_light_check`), because they also hold seats, clothes and framing. A saved video prompt goes out as written, so name the new light when you rewrite it.
 
 Choose the light with [lighting direction](lighting-direction.md).
 

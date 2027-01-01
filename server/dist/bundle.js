@@ -94332,7 +94332,7 @@ function validateOpening(prompt, positions, references, issue2, maxChars = 2e3) 
   if ([...openingPrompt(prompt, positions)].length > maxChars)
     issue2("The prompt including openingPositions exceeds " + maxChars + " characters; shorten the action or placement descriptions");
 }
-var QUOTED_WORDS, openingPositionsSchema, sceneText, load3, movingTechniqueOr, movingTechnique, MICRO_TECHNIQUES, cameraMoveShape, cameraMoveSchema, whyOnBoard, shotMoveSchema, shotHoldSchema, shotCameraWorkInputSchema, shotCameraWorkSchema, sceneDefaultsSchema, frame, transitionCueSchema, shotTimelineSchema, scenePromptDrafts, h3PacingSchema, referenceContinuitySchema, sceneContinuationSchema, actionGuidesSchema, sceneVideoDirectionSchema, shotVideoDirectionSchema;
+var QUOTED_WORDS, openingPositionsSchema, sceneText, load3, lightingText, finiteCoord, motivatedSourceSchema, lightingSpecSchema, lightingKeyDirectionEnum, lightingContrastEnum, lightingFaceEnum, lightingFalloffEnum, lightingBacklightSchema, lightingEyeSchema, lightingPropSchema, lightingDarknessEnum, lightingAfterStateSchema, lightingChangeSchema, editorialNote, inheritSceneLightingSchema, sculptedShotLightingSchema, shotLightingSchema, movingTechniqueOr, movingTechnique, MICRO_TECHNIQUES, cameraMoveShape, cameraMoveSchema, whyOnBoard, shotMoveSchema, shotHoldSchema, shotCameraWorkInputSchema, shotCameraWorkSchema, sceneDefaultsSchema, frame, transitionCueSchema, shotTimelineSchema, scenePromptDrafts, h3PacingSchema, referenceContinuitySchema, sceneContinuationSchema, actionGuidesSchema, sceneVideoDirectionSchema, shotVideoDirectionSchema;
 var init_msr_opening = __esm({
   "src/msr-opening.ts"() {
     "use strict";
@@ -94346,6 +94346,120 @@ var init_msr_opening = __esm({
     }).strict(), { required_error: "openingPositions required: inspect the opening image and describe each character and its reference images" }).describe("Required with MSR references. Identify every character in the opening scene, including silent listeners. Use [] only for a character-free scene.");
     sceneText = external_exports.string().trim().min(1).refine((value2) => !nonEnglishOutsideQuotes(value2), "Write scene direction in English" + QUOTED_WORDS);
     load3 = createRequire8(import.meta.url);
+    lightingText = external_exports.string().trim().min(1).superRefine((value2, ctx) => {
+      if (nonEnglishOutsideQuotes(value2))
+        ctx.addIssue({ code: external_exports.ZodIssueCode.custom, message: "Write lighting direction in English" + QUOTED_WORDS });
+      if (/[{}]/.test(value2))
+        ctx.addIssue({ code: external_exports.ZodIssueCode.custom, message: "Do not place template placeholders ({...}) inside lighting fields" });
+      const bg = load3("../../skills/storyboard/references/assemble-bg-prompt.js");
+      const banned = bg.bannedHits(value2);
+      if (banned.length)
+        ctx.addIssue({ code: external_exports.ZodIssueCode.custom, message: `Banned camera-relative lighting wording "${banned[0].match}": ${banned[0].why}` });
+      const negs = bg.negDirectiveHits(value2);
+      if (negs.length)
+        ctx.addIssue({ code: external_exports.ZodIssueCode.custom, message: `Avoid negative directive "${negs[0]}" in lighting; describe the visible light and shadow positively` });
+    });
+    finiteCoord = external_exports.number().finite();
+    motivatedSourceSchema = external_exports.object({
+      id: external_exports.string().trim().min(1),
+      kind: external_exports.enum(["practical", "window", "neon", "screen", "sky", "vehicle", "fire", "spill"]),
+      positionInSet: lightingText,
+      worldPosition: external_exports.tuple([finiteCoord, finiteCoord, finiteCoord]).optional().describe("Optional 3D set coordinate [x, y, z] in metres for Blender lighting geometry checks."),
+      colorTemp: lightingText,
+      movable: external_exports.boolean().optional()
+    }).strict();
+    lightingSpecSchema = external_exports.object({
+      ambientBase: lightingText.describe("Baseline scene light and darkness distribution in English."),
+      baseExposure: external_exports.enum(["high_key", "balanced", "low_key"]).optional().default("balanced"),
+      motivatedSources: external_exports.array(motivatedSourceSchema).min(1).refine(
+        (rows2) => new Set(rows2.map((r5) => r5.id)).size === rows2.length,
+        "Each motivatedSources entry must have a unique id"
+      ),
+      arc: external_exports.enum(["steady", "deepening_contrast", "closing_in", "release_open", "motivated_shift"]),
+      arcNote: external_exports.string().trim().min(1).optional().describe("Editorial rationale for how lighting tracks the scene emotion curve. Never sent to models.")
+    }).strict();
+    lightingKeyDirectionEnum = external_exports.enum([
+      "camera-left",
+      "camera-right",
+      "top-practical",
+      "rear-left-rim",
+      "rear-right-rim",
+      "rear-backlight",
+      "under-screen",
+      "window-side",
+      "ambient-diffused"
+    ]);
+    lightingContrastEnum = external_exports.enum(["flat_neutral", "natural_soft", "sculpted_3to1", "high_contrast_low_key", "silhouette_rim"]);
+    lightingFaceEnum = external_exports.enum(["even", "side_shadow_half", "front_in_shadow_rim_only", "motivated_underlit", "not_applicable"]);
+    lightingFalloffEnum = external_exports.enum(["match_subject", "soft_dim", "dark_suppressed", "void_isolation"]);
+    lightingBacklightSchema = external_exports.object({
+      sourceId: external_exports.string().trim().min(1),
+      target: external_exports.enum(["hair_and_shoulders", "silhouette_edge", "rain_and_mist"]),
+      colorTint: lightingText.optional()
+    }).strict();
+    lightingEyeSchema = external_exports.object({
+      mode: external_exports.enum(["natural", "pinpoint_catchlight", "screen_reflection", "window_reflection", "suppressed_threat", "not_applicable"]),
+      detail: lightingText.optional()
+    }).strict();
+    lightingPropSchema = external_exports.object({
+      propId: external_exports.string().trim().min(1),
+      castOn: external_exports.array(external_exports.enum(["eyes", "face", "hands", "table"])).min(1).refine(
+        (rows2) => new Set(rows2).size === rows2.length,
+        "List each motivatedLightProp castOn target once"
+      ),
+      glow: lightingText
+    }).strict();
+    lightingDarknessEnum = external_exports.enum(["none", "look_direction", "behind_subject", "enclosing_edges"]);
+    lightingAfterStateSchema = external_exports.object({
+      keyDirection: lightingKeyDirectionEnum.optional(),
+      contrastLevel: lightingContrastEnum.optional(),
+      faceExposure: lightingFaceEnum.optional(),
+      backlight: lightingBacklightSchema.optional(),
+      eyeLight: lightingEyeSchema.optional(),
+      backgroundFalloff: lightingFalloffEnum.optional(),
+      motivatedLightProp: lightingPropSchema.optional(),
+      negativeSpaceDarkness: lightingDarknessEnum.optional()
+    }).strict();
+    lightingChangeSchema = external_exports.object({
+      before: lightingText,
+      cue: lightingText.describe("Visible action or sound trigger; state what comes first."),
+      after: lightingText,
+      onMomentId: external_exports.string().trim().min(1).optional().describe("Stable moment ID in card.moments where the light shift begins, so guide frames resolve before/after accurately."),
+      afterState: lightingAfterStateSchema.optional().describe("Optional structured physical overrides active after the cue for guide frames, Blender rigs, and carryToNext.")
+    }).strict();
+    editorialNote = external_exports.string().trim().min(1).optional().describe("Why this lighting serves shot.feel and shot.info. Editorial only; never sent to models.");
+    inheritSceneLightingSchema = external_exports.object({
+      mode: external_exports.literal("inherit_scene"),
+      keyDirection: lightingKeyDirectionEnum.optional(),
+      contrastLevel: lightingContrastEnum.optional(),
+      faceExposure: lightingFaceEnum.optional(),
+      backlight: lightingBacklightSchema.optional(),
+      eyeLight: lightingEyeSchema.optional(),
+      backgroundFalloff: lightingFalloffEnum.optional(),
+      motivatedLightProp: lightingPropSchema.optional(),
+      negativeSpaceDarkness: lightingDarknessEnum.optional(),
+      inShotChange: lightingChangeSchema.optional(),
+      carryToNext: external_exports.boolean().optional(),
+      reason: editorialNote
+    }).strict();
+    sculptedShotLightingSchema = external_exports.object({
+      mode: external_exports.enum(["angle_and_exposure", "motivated_change"]),
+      keyDirection: lightingKeyDirectionEnum,
+      contrastLevel: lightingContrastEnum,
+      faceExposure: lightingFaceEnum,
+      backlight: lightingBacklightSchema.optional(),
+      eyeLight: lightingEyeSchema.optional(),
+      backgroundFalloff: lightingFalloffEnum,
+      motivatedLightProp: lightingPropSchema.optional(),
+      negativeSpaceDarkness: lightingDarknessEnum.optional(),
+      inShotChange: lightingChangeSchema.optional(),
+      carryToNext: external_exports.boolean().optional().describe("When true, carries the terminal physical lighting state to the immediately following shot in the same scene unless that shot overrides or resets it."),
+      reason: editorialNote
+    }).strict();
+    shotLightingSchema = external_exports.discriminatedUnion("mode", [
+      inheritSceneLightingSchema,
+      sculptedShotLightingSchema
+    ]);
     movingTechniqueOr = (whereAHoldGoes) => sceneText.refine((id8) => {
       const move = load3("../../skills/storyboard/references/scene-direction.js").movement(id8);
       return !!move && move !== "static";
@@ -94400,7 +94514,8 @@ var init_msr_opening = __esm({
       soundPerspective: external_exports.enum(["near", "full"]).optional(),
       axis: sceneText.optional(),
       continuity: sceneText.optional().describe("Shared geography, wardrobe and props of the scene. A gateway H3 call for one unpaired shot is not sent it or axis: state what that shot needs in shot_prompt."),
-      lighting: sceneText.optional().describe("The one usual light of this scene. A shot that opens in another light takes shot_icons.light; a change inside a shot goes in that moment."),
+      lighting: sceneText.optional().describe("The one usual light of this scene. A shot that opens in another light takes shot_icons.light or structured shot_icons.lighting; a change inside a shot goes in that moment or inShotChange."),
+      lightingSpec: lightingSpecSchema.optional().describe("Structured scene lighting baseline, motivated light sources and emotional contrast arc. Optional; coexists with legacy lighting text."),
       attention: sceneText.optional()
     }).strict().describe("Scene rules for camera, lenses, depth, lighting, geography and narrative disclosure. Write cameraMoves, cameraHolds and cameraRest for generated setups, axis for the initial screen side and soundPerspective for the default listening perspective. Older boards can have an inherited camera ID. Local focus, framing and state changes coexist with scene rules.");
     frame = external_exports.number().int().nonnegative();
@@ -95952,7 +96067,8 @@ function forgetGenaiUploads() {
   uploaded.clear();
 }
 function genaiUploadable(bytes2, contentType) {
-  return UPLOAD_TYPES.has(contentType) && bytes2.length <= UPLOAD_MAX_BYTES;
+  const cap = contentType === "video/mp4" ? UPLOAD_VIDEO_MAX_BYTES : UPLOAD_MAX_BYTES;
+  return UPLOAD_TYPES.has(contentType) && bytes2.length <= cap;
 }
 async function uploadGenaiFile(bytes2, contentType) {
   if (!genaiUploadable(bytes2, contentType)) return void 0;
@@ -96003,7 +96119,7 @@ async function uploadOnce(bytes2, contentType, sha2564, cacheKey) {
   if (Number.isFinite(expiresAt)) uploaded.set(cacheKey, { uri: file3.uri, expiresAt });
   return file3.uri;
 }
-var GENAI_FILE_SCHEME, GENAI_MSR_INLINE_MAX_BYTES, genaiUploadSettings, UPLOAD_TYPES, UPLOAD_MAX_BYTES, GENAI_FILE_GONE, sessionSchema, fileSchema, statusSchema, uploaded, FALL_BACK, Restart;
+var GENAI_FILE_SCHEME, GENAI_MSR_INLINE_MAX_BYTES, genaiUploadSettings, UPLOAD_TYPES, UPLOAD_MAX_BYTES, UPLOAD_VIDEO_MAX_BYTES, GENAI_FILE_GONE, sessionSchema, fileSchema, statusSchema, uploaded, FALL_BACK, Restart;
 var init_astra_genai_upload = __esm({
   "src/astra-genai-upload.ts"() {
     "use strict";
@@ -96014,6 +96130,7 @@ var init_astra_genai_upload = __esm({
     genaiUploadSettings = { attempts: 4, retryDelayMs: 2e3, chunkTimeoutMs: 12e4 };
     UPLOAD_TYPES = /* @__PURE__ */ new Set(["image/png", "image/jpeg", "audio/wav", "audio/mpeg", "audio/mp4", "audio/ogg", "video/mp4"]);
     UPLOAD_MAX_BYTES = 32 * 1024 * 1024;
+    UPLOAD_VIDEO_MAX_BYTES = 100 * 1024 * 1024;
     GENAI_FILE_GONE = /genai-file not found or expired/;
     sessionSchema = external_exports.object({
       upload_id: external_exports.string().min(1),
@@ -96225,13 +96342,13 @@ function seedanceSeries(model3) {
 }
 function microCameraWording(tool2, model3, engine2) {
   const writer = tool2 ? scenePromptProfile(tool2, model3).writer : void 0;
-  if (writer === "hostedH3" || writer === "fastH3" || writer === "gatewayH3" || !tool2 && (model3 === "minimax-h3" || engine2 === "minimax")) return "h3";
+  if (writer === "hostedH3" || writer === "fastH3" || writer === "gatewayH3" || writer === "gatewayH3Ref" || !tool2 && (model3 === "minimax-h3" || engine2 === "minimax")) return "h3";
   const seedance252 = seedanceSeries(model3) === "2.5" || typeof model3 === "string" && model3.startsWith("seedance_2_5");
   return (writer === "seedance" || !tool2) && seedance252 ? "seedance25" : void 0;
 }
 function promptGuidance(tool2, model3) {
   const profile = scenePromptProfile(tool2, model3);
-  const page = tool2 === "astra_genai_img2video" || tool2 === "astra_genai_scene" && model3 !== "minimax-h3" ? pages.msr : profile.writer && pages[profile.writer];
+  const page = (tool2 === "astra_genai_img2video" || tool2 === "astra_genai_scene") && model3 !== "minimax-h3" ? pages.msr : profile.writer && pages[profile.writer];
   const series = profile.writer === "seedance" ? seedanceSeries(model3) : void 0;
   const note = series === "2.0" ? " This series follows shot numbers and does not follow timestamps, so leave each shot's length to the model." : series === "2.5" ? " Use numbered shots with the version-specific reference labels." : "";
   const recommended = series === "2.0" ? seedance20 : series === "2.5" ? seedance25 : tool2 === "fasth3_omni_reference" ? fastH3 : tool2 === "muse_reference" || tool2 === "muse_extend" || tool2 === "higgsfield_scene" && profile.writer === "muse" ? muse20 : void 0;
@@ -96258,6 +96375,8 @@ function referenceAdvice(recommended, counts) {
 }
 function scenePromptProfile(tool2, model3) {
   if (tool2 === "astra_genai_scene" && model3 === "minimax-h3") return { ...pictureTags, writer: "gatewayH3" };
+  if ((tool2 === "astra_genai_text2video" || tool2 === "astra_genai_img2video") && model3 === "minimax-h3") return { ...pictureTags, writer: "gatewayH3" };
+  if (tool2 === "astra_genai_reference") return { ...pictureTags, writer: "gatewayH3Ref" };
   if (tool2 === "higgsfield_scene" && model3 === HIGGSFIELD_MUSE) return { ...muse, allowsGeneratedVoice: true };
   const profile = operations[tool2 ?? ""] ?? ordered;
   if (profile.writer === "seedance" && seedanceSeries(model3) === "2.5")
@@ -96294,6 +96413,7 @@ var init_scene_prompt_profile = __esm({
       hostedH3: "Identify the purpose of each supplied reference. Describe visual changes and attributed dialogue in chronological order. Place continuous ambience after the action.",
       fastH3: "Assign picture, motion and voice references by role. Use the submitted slot map, including any audio carried by a video. Describe a new view at each cut.",
       gatewayH3: "Use the opening and closing pictures as composition guides. Pair each specified camera path, pace and landing with its visible action and speaker. Leave the timing within each beat to H3.",
+      gatewayH3Ref: "Assign <Picture N>, <Video N> and <Audio N> in exact request order (any reference video carrying an audio track also consumes an <Audio N> slot, confirmed by /validate). Describe visible action, camera moves and attributed dialogue in chronological order.",
       omni: "Describe the role of each image in plain language. Ask for one continuous shot when needed. Attribute the exact dialogue and describe native scene sound without music. Voice samples are unsupported.",
       veo: "Open with the framing and subject. Use action cues for changes of view, a speaker attribution for every line and a separate sound direction. Reuse the approved voice description when generated speech is allowed.",
       seedance: "Give each numbered asset a role. Advance the scene in action beats and describe what changes at each transition. Use the reference labels of the selected model version.",
@@ -96308,6 +96428,7 @@ var init_scene_prompt_profile = __esm({
       hostedH3: "prompt-h3.md",
       fastH3: "prompt-h3.md",
       gatewayH3: "prompt-h3.md",
+      gatewayH3Ref: "prompt-h3.md",
       msr: "prompt-ltx-msr.md",
       seedance: "prompt-seedance.md",
       muse: "prompt-muse.md",
@@ -96373,6 +96494,7 @@ var init_scene_prompt_profile = __esm({
       heygen_img2video: { ...ordered, writer: "heygen" },
       ltx_video_generate: { ...ordered, writer: "ltx" },
       astra_genai_msr: { ...ordered, writer: "msr" },
+      astra_genai_reference: { ...pictureTags, writer: "gatewayH3Ref" },
       minimax_reference: { ...ordered, writer: "hostedH3", cutTiming: "action_beats", referenceLabels: "reference_indexed" },
       fasth3_omni_reference: { ...pictureTags, writer: "fastH3" },
       heygen_reference: { ...pictureTags, writer: "heygen" }
@@ -97087,6 +97209,118 @@ import * as fs17 from "node:fs";
 import * as path20 from "node:path";
 import { execFileSync as execFileSync15 } from "node:child_process";
 import { setTimeout as sleep8 } from "node:timers/promises";
+function h3CommonFrames(args) {
+  const wanted2 = args.numFrames !== void 0 ? args.numFrames : args.duration != null ? Math.floor(args.duration * H3_FRAMES.fps + 0.5) : H3_FRAMES.min;
+  return H3_FRAMES.offset + H3_FRAMES.step * Math.ceil(Math.max(0, wanted2 - H3_FRAMES.offset) / H3_FRAMES.step);
+}
+function isValidLtxResolution(value2) {
+  if (!/^[1-9]\d*x[1-9]\d*$/.test(value2)) return false;
+  const [w, h2] = value2.split("x").map(Number), width = Math.ceil(w / 64) * 64, height = Math.ceil(h2 / 64) * 64;
+  return Number.isSafeInteger(w) && Number.isSafeInteger(h2) && Math.min(w, h2) >= 64 && w % 2 === 0 && h2 % 2 === 0 && Math.max(width, height) <= 1920 && width * height <= 2064384;
+}
+function isValidH3Resolution(value2) {
+  if (!/^[1-9]\d*x[1-9]\d*$/.test(value2)) return false;
+  const [w, h2] = value2.split("x").map(Number);
+  return Number.isSafeInteger(w) && Number.isSafeInteger(h2) && w >= 256 && w <= 2048 && h2 >= 256 && h2 <= 2048 && w % 32 === 0 && h2 % 32 === 0 && w * h2 <= H3_MAX_PIXELS;
+}
+function checkH3ImageAspectBytes(bytes2, label3) {
+  const meta = imageMetadata(bytes2);
+  if (!["image/png", "image/jpeg"].includes(meta.mimeType) || meta.bytes > UPLOAD_MAX_BYTES || meta.width > 4096 || meta.height > 4096) {
+    throw new Error(`${label3}: GenAI image must be PNG/JPEG, at most 32 MiB and 4096 pixels per side`);
+  }
+  const ratio = meta.width / meta.height;
+  if (!(ratio >= H3_MIN_ASPECT && ratio <= H3_MAX_ASPECT)) {
+    throw new Error(`image_aspect: ${label3} is ${meta.width}x${meta.height} (ratio ${ratio.toFixed(2)}); minimax-h3 requires aspect ratio between 1:4 and 4:1`);
+  }
+}
+function h3ImageSourceUri(uri, file3, label3 = "image") {
+  if (uri !== void 0 && uri.startsWith(GENAI_FILE_SCHEME)) {
+    return genaiFileUriSchema.parse(uri);
+  }
+  const resolved = genaiSourceUri(uri, file3);
+  if (resolved.startsWith("data:")) {
+    const comma = resolved.indexOf(",");
+    checkH3ImageAspectBytes(Buffer.from(resolved.slice(comma + 1), "base64"), label3);
+  }
+  return resolved;
+}
+function probeLocalAudio(file3, label3) {
+  const local4 = path20.resolve(file3);
+  let streams = [];
+  let duration5 = NaN;
+  try {
+    const probe5 = JSON.parse(execFileSync15("ffprobe", [
+      "-v",
+      "error",
+      "-show_entries",
+      "stream=codec_type,channels:format=duration",
+      "-of",
+      "json",
+      "file:" + local4
+    ], { encoding: "utf8", timeout: 15e3 }));
+    streams = probe5.streams ?? [];
+    duration5 = Number(probe5.format?.duration);
+  } catch {
+    return;
+  }
+  const audio = streams.find((s2) => s2.codec_type === "audio");
+  if (!audio) throw new Error(`genai_h3_audio_invalid: ${label3} has no audio stream`);
+  if (audio.channels !== void 0 && (audio.channels < 1 || audio.channels > 2)) {
+    throw new Error(`genai_h3_audio_channels: ${label3} has ${audio.channels} channels; minimax-h3 accepts mono or stereo audio`);
+  }
+  if (Number.isFinite(duration5) && duration5 > H3_VOICE_MAX_SECONDS) {
+    throw new Error(`genai_h3_audio_too_long: ${label3} runs ${duration5.toFixed(1)} s; minimax-h3 accepts at most ${H3_VOICE_MAX_SECONDS} s`);
+  }
+}
+function probeLocalVideoHasAudio(file3, label3) {
+  const local4 = path20.resolve(file3);
+  let probe5;
+  try {
+    probe5 = JSON.parse(execFileSync15("ffprobe", [
+      "-v",
+      "error",
+      "-show_entries",
+      "stream=codec_type",
+      "-of",
+      "json",
+      "file:" + local4
+    ], { encoding: "utf8", timeout: 3e4 }));
+  } catch {
+    throw new Error(`genai_h3_video_invalid: ${label3} (${path20.basename(file3)}) is not a readable MP4 video`);
+  }
+  const streams = probe5.streams ?? [];
+  if (!streams.some((s2) => s2.codec_type === "video")) {
+    throw new Error(`genai_h3_video_invalid: ${label3} (${path20.basename(file3)}) has no video stream`);
+  }
+  return streams.some((s2) => s2.codec_type === "audio");
+}
+function checkLocalMp4File(file3, label3) {
+  const stat5 = fs17.statSync(file3);
+  if (!stat5.isFile()) throw new Error(`genai_h3_video_invalid: ${label3} is not a regular file`);
+  if (stat5.size > UPLOAD_VIDEO_MAX_BYTES) {
+    throw new Error(`genai_h3_video_too_large: ${label3} exceeds the 100 MiB MiniMax H3 MP4 upload limit`);
+  }
+  const bytes2 = fs17.readFileSync(file3);
+  if (bytes2.length < 12 || bytes2.toString("ascii", 4, 8) !== "ftyp") {
+    throw new Error(`genai_h3_video_invalid: ${label3} (${path20.basename(file3)}) must be an MP4 file`);
+  }
+  return { bytes: bytes2, sha256: createHash19("sha256").update(bytes2).digest("hex") };
+}
+function h3AudioSourceUri(uri, file3, label3 = "audio") {
+  if (uri !== void 0 && uri.startsWith(GENAI_FILE_SCHEME)) {
+    return genaiFileUriSchema.parse(uri);
+  }
+  if (file3 !== void 0) {
+    const ext = path20.extname(file3).toLowerCase();
+    if (!GENAI_AUDIO_TYPES[ext]) throw new Error("GenAI audioPath must be .wav, .mp3, .m4a, .ogg or .opus");
+    const stat5 = fs17.statSync(file3);
+    if (!stat5.isFile()) throw new Error(`${label3} is not a regular audio file`);
+    if (stat5.size > UPLOAD_MAX_BYTES) throw new Error(`${label3} exceeds the 32 MiB audio upload limit`);
+    probeLocalAudio(file3, label3);
+    return `data:${GENAI_AUDIO_TYPES[ext]};base64,${fs17.readFileSync(file3).toString("base64")}`;
+  }
+  return genaiAudioUri(uri, void 0);
+}
 function genaiV2Resolution(saved) {
   return saved;
 }
@@ -97139,8 +97373,29 @@ function samplingBody(args) {
     ...args.lora === void 0 ? {} : { lora: args.lora }
   };
 }
+function validateH3CommonTiming(args, ctx) {
+  if (!args.prompt.trim()) ctx.addIssue({ code: "custom", path: ["prompt"], message: "Prompt must contain non-whitespace text" });
+  if (args.resolution !== void 0 && !isValidH3Resolution(args.resolution))
+    ctx.addIssue({ code: "custom", path: ["resolution"], message: "MiniMax H3 requires WIDTHxHEIGHT in 256..2048, multiples of 32, and at most 1,032,192 pixels" });
+  if (args.fps !== H3_FRAMES.fps) ctx.addIssue({ code: "custom", path: ["fps"], message: "MiniMax H3 requires fps 24" });
+  if (args.duration != null && args.numFrames !== void 0)
+    ctx.addIssue({ code: "custom", path: ["numFrames"], message: "Omit duration when using numFrames" });
+  if (args.numFrames !== void 0 && args.numFrames > H3_FRAMES.max)
+    ctx.addIssue({ code: "custom", path: ["numFrames"], message: `MiniMax H3 renders at most ${H3_FRAMES.max} frames` });
+  const frames2 = h3CommonFrames(args);
+  if (frames2 < H3_FRAMES.min || frames2 > H3_FRAMES.max)
+    ctx.addIssue({
+      code: "custom",
+      path: [args.numFrames !== void 0 ? "numFrames" : "duration"],
+      message: `MiniMax H3 snaps to ${frames2} frames; supported range is ${H3_FRAMES.min}..${H3_FRAMES.max} frames on the 17n+5 grid`
+    });
+  if (args.numInferenceSteps !== void 0 && (args.numInferenceSteps < 8 || args.numInferenceSteps > 50))
+    ctx.addIssue({ code: "custom", path: ["numInferenceSteps"], message: "MiniMax H3 takes 8..50 inference steps" });
+}
 function localVideoTiming(args, ctx) {
   const refs = "references" in args && !!args.references;
+  if (!args.resolution || !isValidLtxResolution(args.resolution))
+    ctx.addIssue({ code: "custom", path: ["resolution"], message: "Use even WIDTHxHEIGHT sides of at least 64; rounded-up /64 sides must fit 1920 and 2,064,384 pixels" });
   const promptLimit = refs ? 5e3 : 2e3;
   if ([...openingPrompt(args.prompt, args.openingPositions)].length > promptLimit)
     ctx.addIssue({ code: "custom", path: ["prompt"], message: "Prompt exceeds " + promptLimit + " characters" });
@@ -97152,7 +97407,11 @@ function localVideoTiming(args, ctx) {
     ctx.addIssue({ code: "custom", message: "MSR does not accept numGeneratedKeyframes" });
   if (args.duration != null && args.numFrames !== void 0)
     ctx.addIssue({ code: "custom", path: ["numFrames"], message: "Omit duration when using numFrames" });
-  if (args.duration != null && 8 * Math.ceil((args.duration * args.fps - 1) / 8) + 1 > 361)
+  if (args.duration != null && (!Number.isInteger(args.duration) || args.duration < 1))
+    ctx.addIssue({ code: "custom", path: ["duration"], message: "LTX duration must be a whole integer of at least 1 second" });
+  if (args.numFrames !== void 0 && (args.numFrames < 25 || args.numFrames > 361 || (args.numFrames - 1) % 8 !== 0))
+    ctx.addIssue({ code: "custom", path: ["numFrames"], message: "Use 8k+1 frames in 25..361" });
+  if (args.duration != null && Number.isInteger(args.duration) && 8 * Math.ceil((args.duration * args.fps - 1) / 8) + 1 > 361)
     ctx.addIssue({ code: "custom", path: ["duration"], message: "Duration and fps exceed the local 361-frame limit" });
 }
 function validateVoiceSlots(references, issue2) {
@@ -97163,6 +97422,35 @@ function validateVoiceSlots(references, issue2) {
     if (ref2.background) issue2("MSR voice samples belong to subjects, not the background");
     else if (subject2 > 2) issue2("MSR voice samples fit the first two subjects only");
   }
+}
+function normalizeH3References(args) {
+  if (args.references?.length) return args.references;
+  return [
+    ...(args.referenceImagePaths ?? []).map((p) => ({ type: "image", path: p })),
+    ...(args.referenceVideoPaths ?? []).map((p) => ({ type: "video", path: p })),
+    ...(args.referenceAudioPaths ?? []).map((p) => ({ type: "audio", path: p }))
+  ];
+}
+function buildH3ReferenceManifest(refs) {
+  const counts = { image: 0, video: 0, audio: 0 };
+  return refs.map((ref2, index2) => {
+    if (ref2.type === "image") {
+      counts.image += 1;
+      return { index: index2, type: "image", label: `<Picture ${counts.image}>`, audioKnown: true, ...ref2.path ? { path: ref2.path } : { uri: ref2.uri } };
+    }
+    if (ref2.type === "video") {
+      counts.video += 1;
+      const label3 = `<Video ${counts.video}>`;
+      if (ref2.path) {
+        const hasAudio = probeLocalVideoHasAudio(ref2.path, `references[${index2}]`);
+        const soundtrackLabel = hasAudio ? `<Audio ${++counts.audio}>` : void 0;
+        return { index: index2, type: "video", label: label3, ...soundtrackLabel ? { soundtrackLabel } : {}, audioKnown: true, path: ref2.path };
+      }
+      return { index: index2, type: "video", label: label3, audioKnown: false, uri: ref2.uri };
+    }
+    counts.audio += 1;
+    return { index: index2, type: "audio", label: `<Audio ${counts.audio}>`, audioKnown: true, ...ref2.path ? { path: ref2.path } : { uri: ref2.uri } };
+  });
 }
 function buildGenaiAudioBody(args) {
   const image2 = oneOf(args.imagePath, args.imageUri) ? genaiSourceUri(args.imageUri, args.imagePath) : void 0;
@@ -97230,6 +97518,29 @@ function genaiScenePromptLimit(model3) {
   return cachedModel(model3)?.scene?.prompt.max_chars ?? (model3 === "minimax-h3" ? 8e3 : 2e3);
 }
 function buildGenaiVideoBody(args, operation = "image-to-video") {
+  if (args.model === H3_VIDEO_MODEL) {
+    const start2 = args.imageUri === void 0 && args.imagePath === void 0 ? void 0 : h3ImageSourceUri(args.imageUri, args.imagePath, "start image");
+    const last2 = args.lastFramePath !== void 0 ? h3ImageSourceUri(void 0, args.lastFramePath, "last frame") : args.lastFrameUri == null ? void 0 : h3ImageSourceUri(args.lastFrameUri, void 0, "last frame");
+    return {
+      kind: "video",
+      model: H3_VIDEO_MODEL,
+      mode: GENERATION_MODES[operation],
+      input: {
+        text: args.prompt,
+        ...start2 === void 0 ? {} : { images: [asset(start2)] },
+        ...last2 === void 0 ? {} : { last_frame: asset(last2) }
+      },
+      parameters: {
+        ...args.resolution ? sides(args.resolution) : {},
+        fps: H3_FRAMES.fps,
+        // Gateway refuses generate_audio:false on H3; local post-download mute strips audio when generateAudio is false.
+        generate_audio: true,
+        ...args.numFrames !== void 0 ? { num_frames: args.numFrames } : args.duration != null ? { duration_seconds: args.duration } : {},
+        ...args.numInferenceSteps === void 0 ? {} : { num_inference_steps: args.numInferenceSteps },
+        ...args.seed === void 0 ? {} : { seed: args.seed }
+      }
+    };
+  }
   const start = args.imageUri === void 0 && args.imagePath === void 0 ? void 0 : genaiSourceUri(args.imageUri, args.imagePath);
   const last = args.lastFramePath !== void 0 ? genaiSourceUri(void 0, args.lastFramePath) : args.lastFrameUri == null ? void 0 : genaiSourceUri(args.lastFrameUri);
   return {
@@ -97257,10 +97568,130 @@ function buildGenaiVideoBody(args, operation = "image-to-video") {
     }
   };
 }
+function buildGenaiReferenceBody(args, resolveRef) {
+  const refs = normalizeH3References(args);
+  const draft = args.workflow === "draft_544";
+  const wireRefs = refs.map((ref2, index2) => {
+    if (resolveRef) return { type: ref2.type, url: resolveRef(ref2, index2) };
+    if (ref2.type === "image") return { type: "image", url: h3ImageSourceUri(ref2.uri, ref2.path, `references[${index2}]`) };
+    if (ref2.type === "audio") return { type: "audio", url: h3AudioSourceUri(ref2.uri, ref2.path, `references[${index2}]`) };
+    if (ref2.uri !== void 0) return { type: "video", url: genaiFileUriSchema.parse(ref2.uri) };
+    const { bytes: bytes2 } = checkLocalMp4File(ref2.path, `references[${index2}]`);
+    return { type: "video", url: "data:video/mp4;base64," + bytes2.toString("base64") };
+  });
+  const h3Options = {
+    ...draft ? { workflow: "draft_544" } : {},
+    ...!draft && args.referenceImageShortEdge !== void 0 ? { reference_image_short_edge: args.referenceImageShortEdge } : {}
+  };
+  return {
+    kind: "video",
+    model: H3_VIDEO_MODEL,
+    mode: GENERATION_MODES.reference,
+    input: { text: args.prompt, references: wireRefs },
+    parameters: {
+      ...args.resolution ? sides(args.resolution) : {},
+      fps: H3_FRAMES.fps,
+      ...args.numFrames !== void 0 ? { num_frames: args.numFrames } : args.duration !== void 0 ? { duration_seconds: args.duration } : {},
+      ...!draft && args.numInferenceSteps !== void 0 ? { num_inference_steps: args.numInferenceSteps } : {},
+      ...args.seed === void 0 ? {} : { seed: args.seed },
+      ...Object.keys(h3Options).length ? { model_options: { h3: h3Options } } : {}
+    }
+  };
+}
+function checkH3CommonValidation(mode, args, result2, manifest2) {
+  const parsed = h3CommonValidationSchema.parse(result2);
+  const { resolved } = parsed;
+  if (resolved.mode !== mode) throw new Error(`genai_h3_validation: expected mode ${mode}, gateway resolved ${resolved.mode}`);
+  const expectedFrames = h3CommonFrames(args);
+  if (resolved.num_frames !== expectedFrames) {
+    throw new Error(`genai_h3_frames: gateway renders ${resolved.num_frames} frames; request expects ${expectedFrames}`);
+  }
+  if (args.resolution) {
+    const { width, height } = sides(args.resolution);
+    if (resolved.width !== width || resolved.height !== height) {
+      throw new Error(`genai_h3_resolution: gateway resolved ${resolved.width}x${resolved.height}; request expects ${args.resolution}`);
+    }
+  }
+  if (mode === "reference2video") {
+    const expectedWorkflow = args.workflow ?? "direct";
+    if (resolved.workflow && resolved.workflow !== expectedWorkflow) {
+      throw new Error(`genai_h3_workflow: gateway resolved ${resolved.workflow}; request expects ${expectedWorkflow}`);
+    }
+    if (expectedWorkflow === "draft_544" && resolved.num_inference_steps !== 6) {
+      throw new Error(`genai_h3_draft: gateway resolved ${resolved.num_inference_steps} steps for draft_544; expected 6`);
+    }
+    const refs = normalizeH3References(args);
+    const rows2 = resolved.references ?? [];
+    if (rows2.length !== refs.length) {
+      throw new Error(`genai_h3_reference_labels: gateway resolved ${rows2.length} references; request sent ${refs.length}`);
+    }
+    const counts = { image: 0, video: 0, audio: 0 };
+    const validLabels = /* @__PURE__ */ new Set();
+    for (let i2 = 0; i2 < refs.length; i2++) {
+      const row3 = rows2[i2];
+      const expected = manifest2?.[i2];
+      if (row3.index !== i2 || row3.type !== refs[i2].type) {
+        throw new Error(`genai_h3_reference_labels: reference ${i2} mismatch (${row3.index}/${row3.type} vs ${i2}/${refs[i2].type})`);
+      }
+      if (row3.type === "image") {
+        counts.image += 1;
+        const want = `<Picture ${counts.image}>`;
+        if (row3.label !== want || row3.soundtrack_label) {
+          throw new Error(`genai_h3_reference_labels: reference ${i2} resolved ${row3.label}; expected ${want}`);
+        }
+        validLabels.add(want);
+      } else if (row3.type === "video") {
+        counts.video += 1;
+        const want = `<Video ${counts.video}>`;
+        if (row3.label !== want) {
+          throw new Error(`genai_h3_reference_labels: reference ${i2} resolved ${row3.label}; expected ${want}`);
+        }
+        validLabels.add(want);
+        if (expected?.audioKnown && Boolean(row3.soundtrack_label) !== Boolean(expected.soundtrackLabel)) {
+          throw new Error(`genai_h3_reference_labels: video reference ${i2} audio track disagreed with local probe`);
+        }
+        if (row3.soundtrack_label) {
+          counts.audio += 1;
+          const wantSound = `<Audio ${counts.audio}>`;
+          if (row3.soundtrack_label !== wantSound) {
+            throw new Error(`genai_h3_reference_labels: video reference ${i2} soundtrack resolved ${row3.soundtrack_label}; expected ${wantSound}`);
+          }
+          validLabels.add(wantSound);
+        }
+      } else {
+        counts.audio += 1;
+        const want = `<Audio ${counts.audio}>`;
+        if (row3.label !== want || row3.soundtrack_label) {
+          throw new Error(`genai_h3_reference_labels: reference ${i2} resolved ${row3.label}; expected ${want}`);
+        }
+        validLabels.add(want);
+      }
+    }
+    const referencedTags = [...args.prompt.matchAll(/<(Picture|Video|Audio)\s+(\d+)>/g)].map((m2) => `<${m2[1]} ${m2[2]}>`);
+    const unknown2 = referencedTags.filter((tag) => !validLabels.has(tag));
+    if (unknown2.length) {
+      throw new Error(`genai_h3_reference_labels: prompt mentions ${[...new Set(unknown2)].join(", ")}, outside resolved labels [${[...validLabels].join(", ")}]`);
+    }
+  }
+  return parsed;
+}
 function msrOutputContract(operation, args) {
   if (operation === "scene") {
     const scene = args;
     return mediaContract.parse({ ...sides(scene.resolution), fps: Number(scene.fps ?? 24), frames: sceneFrames(scene), audio: scene.generateAudio !== false });
+  }
+  if (operation === "reference" || ["text-to-video", "image-to-video"].includes(operation) && args.model === H3_VIDEO_MODEL) {
+    const frames3 = h3CommonFrames({
+      numFrames: typeof args.numFrames === "number" ? args.numFrames : void 0,
+      duration: typeof args.duration === "number" ? args.duration : null
+    });
+    return mediaContract.parse({
+      ...typeof args.resolution === "string" && args.resolution ? sides(args.resolution) : {},
+      fps: H3_FRAMES.fps,
+      frames: frames3,
+      audio: args.generateAudio !== false,
+      ...args.generateAudio !== false ? { channels: 2 } : {}
+    });
   }
   const direct = operation === "msr";
   if (!direct && !(operation === "image-to-video" && Array.isArray(args.references) && args.references.length)) return;
@@ -97282,7 +97713,7 @@ function checkOutput(file3, expected, counted = false) {
       "error",
       ...expected || counted ? ["-count_frames"] : [],
       "-show_entries",
-      "stream=codec_type,width,height,avg_frame_rate,nb_read_frames,duration:format=duration",
+      "stream=codec_type,width,height,avg_frame_rate,nb_read_frames,duration,channels:format=duration",
       "-of",
       "json",
       file3
@@ -97290,13 +97721,16 @@ function checkOutput(file3, expected, counted = false) {
     { encoding: "utf8", timeout: 12e4 }
   ));
   const video2 = probe5.streams?.find((s2) => s2.codec_type === "video");
-  if (!video2?.width || !(Number(probe5.format?.duration) > 0)) throw new Error("GenAI result has no usable video stream");
+  const formatDuration = Number(probe5.format?.duration);
+  if (!video2?.width || !video2?.height || !(formatDuration > 0)) throw new Error("GenAI result has no usable video stream");
   if (!expected && !counted) return;
   const audio = probe5.streams.filter((s2) => s2.codec_type === "audio");
   const frames2 = Number(video2.nb_read_frames);
   const [n, d] = String(video2.avg_frame_rate).split("/").map(Number);
   const fps2 = n / d;
-  if (!(frames2 > 1 && fps2 > 0) || audio.length !== Number(expected?.audio ?? true) || expected && (video2.width !== expected.width || video2.height !== expected.height || Math.abs(fps2 - expected.fps) > 1e-3 || expected.frames !== void 0 && frames2 !== expected.frames) || !(Math.abs(Number(video2.duration) - frames2 / fps2) <= 0.5 / fps2) || audio.length && !(Math.abs(Number(audio[0].duration) - frames2 / fps2) <= Math.max(0.1, 1 / fps2)))
+  const videoDuration = video2.duration !== void 0 ? Number(video2.duration) : formatDuration;
+  const audioDuration = audio.length ? audio[0].duration !== void 0 ? Number(audio[0].duration) : formatDuration : 0;
+  if (!(frames2 > 1 && fps2 > 0) || audio.length !== Number(expected?.audio ?? true) || expected && (expected.width !== void 0 && video2.width !== expected.width || expected.height !== void 0 && video2.height !== expected.height || Math.abs(fps2 - expected.fps) > 1e-3 || expected.frames !== void 0 && frames2 !== expected.frames || expected.channels !== void 0 && audio.length > 0 && Number(audio[0].channels) !== expected.channels) || !(Math.abs(videoDuration - frames2 / fps2) <= 0.5 / fps2) || audio.length && !(Math.abs(audioDuration - frames2 / fps2) <= Math.max(0.1, 1 / fps2)))
     throw new Error("GenAI result does not match the requested video frames, rate, geometry or audio");
 }
 async function withSceneSubmission(file3, submit2) {
@@ -97312,7 +97746,10 @@ async function replayScene(receipt, receiptPath3, signal) {
     throw new Error("GenAI submission identity is unknown; inspect server usage before retrying.");
   if (!receipt.submittedAt || !(Date.now() - Date.parse(receipt.submittedAt) < GENAI_SCENE_REPLAY_WINDOW_MS))
     throw new Error("genai_replay_window_passed: the gateway may no longer tie request " + receipt.requestId + " to its job; check GET /v1/jobs before planning again");
-  const body = JSON.parse(fs17.readFileSync(receipt.requestPath, "utf8"));
+  const raw = fs17.readFileSync(receipt.requestPath, "utf8");
+  if (receipt.submittedSha256 && createHash19("sha256").update(raw).digest("hex") !== receipt.submittedSha256)
+    throw new Error("GenAI saved submission body changed before recovery; inspect before retrying.");
+  const body = JSON.parse(raw);
   const jobId = accepted(await requestGenai("POST", GENERATIONS_ROUTE, body, SUBMIT_TIMEOUT_MS2, void 0, signal, receipt.requestId));
   const linked = { ...receipt, jobId, status: "submitted" };
   atomicJson(receiptPath3, linked);
@@ -97347,6 +97784,24 @@ function deliverScene(native2, expected, cut) {
     cut
   ], { timeout: 12e4 });
 }
+function muteVideo(native2, cut) {
+  execFileSync15("ffmpeg", [
+    "-nostdin",
+    "-v",
+    "error",
+    "-n",
+    "-i",
+    native2,
+    "-map",
+    "0:v:0",
+    "-c:v",
+    "copy",
+    "-an",
+    "-movflags",
+    "+faststart",
+    cut
+  ], { timeout: 12e4 });
+}
 async function getGenaiVideoStatus(input2, planned, binding2) {
   let receipt = receiptSchema3.parse(JSON.parse(fs17.readFileSync(input2.receiptPath, "utf8")));
   if (binding2 && (path20.resolve(receipt.videoPath) !== path20.resolve(binding2.target) || binding2.jobId && receipt.jobId && receipt.jobId !== binding2.jobId))
@@ -97355,10 +97810,11 @@ async function getGenaiVideoStatus(input2, planned, binding2) {
     throw new Error("GenAI receipt conflicts with the approved media contract");
   if (receipt.baseUrl !== astraGenaiBaseUrl()) throw new Error("GenAI receipt belongs to a different server; restore ASTRA_GENAI_URL before recovery.");
   if (!receipt.jobId) {
-    if (!["scene", "video2video", "h3-upscale"].includes(receipt.operation)) throw new Error("GenAI submission identity is unknown; inspect server usage before retrying.");
+    if (binding2?.jobId) throw new Error("GenAI receipt lacks job ID while managed state already recorded a provider job; inspect before replaying.");
+    if (!REPLAYABLE_OPERATIONS.has(receipt.operation)) throw new Error("GenAI submission identity is unknown; inspect server usage before retrying.");
     receipt = await withSceneSubmission(input2.receiptPath, async () => {
       const current2 = receiptSchema3.parse(JSON.parse(fs17.readFileSync(input2.receiptPath, "utf8")));
-      if (current2.requestId !== receipt.requestId || current2.requestPath !== receipt.requestPath || current2.baseUrl !== receipt.baseUrl || current2.videoPath !== receipt.videoPath || current2.fingerprint !== receipt.fingerprint)
+      if (current2.requestId !== receipt.requestId || current2.requestPath !== receipt.requestPath || current2.baseUrl !== receipt.baseUrl || current2.videoPath !== receipt.videoPath || current2.fingerprint !== receipt.fingerprint || current2.submittedSha256 !== receipt.submittedSha256)
         throw new Error("GenAI receipt changed before recovery. Check the current submission.");
       return current2.jobId ? current2 : replayScene(current2, input2.receiptPath, input2.signal);
     });
@@ -97389,6 +97845,12 @@ async function getGenaiVideoStatus(input2, planned, binding2) {
   }
   const job = generationSchema.parse(await requestGenai("GET", GENERATIONS_ROUTE + "/" + encodeURIComponent(jobId)));
   if (job.id !== jobId) throw new Error("GenAI status job ID mismatch");
+  if (H3_COMMON_MODES.has(receipt.operation)) {
+    if (typeof job.model === "string" && receipt.model && job.model !== receipt.model)
+      throw new Error("GenAI status model mismatch");
+    if (typeof job.mode === "string" && job.mode !== receipt.operation)
+      throw new Error("GenAI status mode mismatch");
+  }
   const status = STATUS[job.status];
   if (status === "failed" || status === "cancelled") throw new GenaiRequestError(`GenAI video ${jobId} ${status}: ${JSON.stringify(job.error ?? "No details").slice(0, 1e3)}`, true, 200);
   if (status === "completed") input2.onJobCompleted?.();
@@ -97402,7 +97864,7 @@ async function getGenaiVideoStatus(input2, planned, binding2) {
       throw new Error("Invalid private GenAI video URL; retain receipt");
     bytes2 = await requestGenaiMedia(url.pathname, void 0, GENERATIONS_ROUTE);
   } else {
-    if ((receipt.h3Stage !== void 0 || receipt.operation === "video2video") && new URL(output3.url, receipt.baseUrl).origin !== receipt.baseUrl)
+    if ((receipt.h3Stage !== void 0 || receipt.operation === "video2video" || H3_COMMON_MODES.has(receipt.operation)) && new URL(output3.url, receipt.baseUrl).origin !== receipt.baseUrl)
       throw new Error("H3 result belongs to another gateway origin.");
     bytes2 = await downloadGenaiResult(output3.url);
   }
@@ -97415,8 +97877,16 @@ async function getGenaiVideoStatus(input2, planned, binding2) {
     if (receipt.native) {
       checkOutput(temp, receipt.native, true);
       if (!expected) throw new Error("GenAI scene receipt has no delivery contract; retain the receipt");
-      if (expected.frames !== receipt.native.frames || expected.audio !== receipt.native.audio) {
+      if (expected.frames !== receipt.native.frames) {
         deliverScene(temp, expected, cut);
+        checkOutput(cut, expected, true);
+        delivered = cut;
+      } else if (expected.audio !== receipt.native.audio) {
+        if (!expected.audio) {
+          muteVideo(temp, cut);
+        } else {
+          deliverScene(temp, expected, cut);
+        }
         checkOutput(cut, expected, true);
         delivered = cut;
       }
@@ -97424,7 +97894,15 @@ async function getGenaiVideoStatus(input2, planned, binding2) {
     const final = fs17.readFileSync(delivered), sha2564 = createHash19("sha256").update(final).digest("hex");
     const nativePath = delivered !== temp ? receipt.videoPath + ".native.mp4" : void 0;
     const nativeSha256 = receipt.native ? createHash19("sha256").update(bytes2).digest("hex") : void 0;
-    for (const [source4, target, digest12] of [[delivered, receipt.videoPath, sha2564], ...nativePath ? [[temp, nativePath, nativeSha256]] : []]) {
+    const publishPairs = [
+      ...nativePath ? [[temp, nativePath, nativeSha256]] : [],
+      [delivered, receipt.videoPath, sha2564]
+    ];
+    for (const [, target, digest12] of publishPairs) {
+      if (fs17.existsSync(target) && createHash19("sha256").update(fs17.readFileSync(target)).digest("hex") !== digest12)
+        throw new Error("GenAI video output conflicts with download");
+    }
+    for (const [source4, target, digest12] of publishPairs) {
       try {
         fs17.linkSync(source4, target);
       } catch (error2) {
@@ -97443,7 +97921,9 @@ async function getGenaiVideoStatus(input2, planned, binding2) {
 }
 async function prepareGenaiSources(body) {
   let supported = true;
-  const edit2 = body.mode === "video2video";
+  const mode = body.mode;
+  const edit2 = mode === "video2video";
+  const ref2v = mode === "reference2video";
   const send = async (uri) => {
     const match2 = /^data:([^;,]+);base64,(.*)$/s.exec(uri);
     if (!match2) return uri;
@@ -97452,6 +97932,8 @@ async function prepareGenaiSources(body) {
     const id8 = uploadable ? await uploadGenaiFile(bytes3, match2[1]) : void 0;
     if (edit2 && !id8 && /^(audio|video)\//.test(match2[1]))
       throw new Error("genai_edit_upload_required: the gateway must accept the video and audio files before the edit can render.");
+    if (ref2v && !id8 && match2[1] === "video/mp4")
+      throw new Error("genai_reference_upload_required: the gateway must accept MP4 uploads before MiniMax H3 reference2video can render.");
     if (uploadable && id8 === void 0) supported = false;
     return id8 ?? `data:${match2[1]};base64,${bytes3.toString("base64")}`;
   };
@@ -97476,6 +97958,7 @@ async function prepareGenaiSources(body) {
 async function checkGenaiVideoOptions(tool2, args) {
   const mode = genaiModes[tool2];
   if (!mode) return;
+  if (tool2 === "astra_genai_reference" || args.model === H3_VIDEO_MODEL) return;
   const wireFields = {
     seed: "seed",
     numInferenceSteps: "num_inference_steps",
@@ -97523,10 +98006,268 @@ function claimReceipt(receiptPath3, receipt) {
     fs17.rmSync(claim, { force: true });
   }
 }
+async function prepareAndValidateGenaiH3(operation, args) {
+  const mode = GENERATION_MODES[operation];
+  const refArgs = operation === "reference" ? args : void 0;
+  const videoArgs = operation !== "reference" ? args : void 0;
+  const manifest2 = refArgs ? buildH3ReferenceManifest(normalizeH3References(refArgs)) : void 0;
+  const hashFile = (file3) => createHash19("sha256").update(fs17.readFileSync(file3)).digest("hex");
+  const hashMediaEntry = (kind2, uri, file3, label3 = kind2) => {
+    if (file3 !== void 0) {
+      if (kind2 === "image") {
+        const bytes2 = fs17.readFileSync(file3);
+        checkH3ImageAspectBytes(bytes2, label3);
+        return { kind: kind2, sha256: createHash19("sha256").update(bytes2).digest("hex"), size: bytes2.length };
+      }
+      if (kind2 === "video") {
+        const { bytes: bytes2, sha256: sha2564 } = checkLocalMp4File(file3, label3);
+        return { kind: kind2, sha256: sha2564, size: bytes2.length };
+      }
+      const ext = path20.extname(file3).toLowerCase();
+      if (!GENAI_AUDIO_TYPES[ext]) throw new Error("GenAI audioPath must be .wav, .mp3, .m4a, .ogg or .opus");
+      const stat5 = fs17.statSync(file3);
+      if (!stat5.isFile() || stat5.size > UPLOAD_MAX_BYTES) throw new Error(`${label3} must be a regular audio file within 32 MiB`);
+      probeLocalAudio(file3, label3);
+      return { kind: kind2, sha256: hashFile(file3), size: stat5.size };
+    }
+    if (kind2 === "image") return { kind: kind2, uri: h3ImageSourceUri(uri, void 0, label3) };
+    if (kind2 === "audio") return { kind: kind2, uri: h3AudioSourceUri(uri, void 0, label3) };
+    return { kind: kind2, uri: genaiFileUriSchema.parse(uri) };
+  };
+  const intentDescriptor = refArgs ? {
+    mode,
+    model: H3_VIDEO_MODEL,
+    prompt: refArgs.prompt,
+    resolution: refArgs.resolution ?? null,
+    fps: H3_FRAMES.fps,
+    duration: refArgs.duration ?? null,
+    numFrames: refArgs.numFrames ?? null,
+    numInferenceSteps: refArgs.numInferenceSteps ?? null,
+    seed: refArgs.seed ?? null,
+    referenceImageShortEdge: refArgs.referenceImageShortEdge ?? null,
+    workflow: refArgs.workflow,
+    generateAudio: refArgs.generateAudio,
+    references: normalizeH3References(refArgs).map((ref2, idx) => hashMediaEntry(ref2.type, ref2.uri, ref2.path, `references[${idx}]`))
+  } : {
+    mode,
+    model: H3_VIDEO_MODEL,
+    prompt: videoArgs.prompt,
+    resolution: videoArgs.resolution ?? null,
+    fps: H3_FRAMES.fps,
+    duration: videoArgs.duration ?? null,
+    numFrames: videoArgs.numFrames ?? null,
+    numInferenceSteps: videoArgs.numInferenceSteps ?? null,
+    seed: videoArgs.seed ?? null,
+    generateAudio: videoArgs.generateAudio,
+    ...videoArgs.imageUri !== void 0 || videoArgs.imagePath !== void 0 ? { start: hashMediaEntry("image", videoArgs.imageUri, videoArgs.imagePath, "start image") } : {},
+    ...videoArgs.lastFrameUri != null || videoArgs.lastFramePath !== void 0 ? { last: hashMediaEntry("image", videoArgs.lastFrameUri ?? void 0, videoArgs.lastFramePath, "last frame") } : {}
+  };
+  const fingerprint = createHash19("sha256").update(JSON.stringify(intentDescriptor)).digest("hex");
+  const buildUploadedBody = async () => {
+    let uploadSupported = true;
+    let uploadedLocal = false;
+    const uploadBytes = async (bytes2, contentType, required2, errorPrefix) => {
+      const canUpload = uploadSupported && genaiUploadable(bytes2, contentType);
+      const id8 = canUpload ? await uploadGenaiFile(bytes2, contentType) : void 0;
+      if (id8) {
+        uploadedLocal = true;
+        return id8;
+      }
+      if (required2) throw new Error(`${errorPrefix}: the gateway must accept ${contentType} uploads before submission.`);
+      if (canUpload && id8 === void 0) uploadSupported = false;
+      return `data:${contentType};base64,${bytes2.toString("base64")}`;
+    };
+    const resolveImage = async (uri, file3, label3 = "image") => {
+      if (file3 !== void 0) {
+        const bytes2 = fs17.readFileSync(file3);
+        checkH3ImageAspectBytes(bytes2, label3);
+        const meta = imageMetadata(bytes2);
+        return uploadBytes(bytes2, meta.mimeType, false, "genai_h3_upload_required");
+      }
+      const checked = h3ImageSourceUri(uri, void 0, label3);
+      const match2 = /^data:([^;,]+);base64,(.*)$/s.exec(checked);
+      if (!match2) return checked;
+      return uploadBytes(Buffer.from(match2[2], "base64"), match2[1], false, "genai_h3_upload_required");
+    };
+    const resolveAudio = async (uri, file3, label3 = "audio") => {
+      if (file3 !== void 0) {
+        const ext = path20.extname(file3).toLowerCase();
+        const mime = GENAI_AUDIO_TYPES[ext];
+        if (!mime) throw new Error("GenAI audioPath must be .wav, .mp3, .m4a, .ogg or .opus");
+        probeLocalAudio(file3, label3);
+        return uploadBytes(fs17.readFileSync(file3), mime, false, "genai_h3_upload_required");
+      }
+      const checked = h3AudioSourceUri(uri, void 0, label3);
+      const match2 = /^data:([^;,]+);base64,(.*)$/s.exec(checked);
+      if (!match2) return checked;
+      return uploadBytes(Buffer.from(match2[2], "base64"), match2[1], false, "genai_h3_upload_required");
+    };
+    const resolveVideo = async (uri, file3, label3 = "video") => {
+      if (file3 !== void 0) {
+        const { bytes: bytes2 } = checkLocalMp4File(file3, label3);
+        return uploadBytes(bytes2, "video/mp4", true, "genai_reference_upload_required");
+      }
+      return genaiFileUriSchema.parse(uri);
+    };
+    let body;
+    if (refArgs) {
+      const refs = normalizeH3References(refArgs);
+      const resolvedUrls = [];
+      for (const [index2, ref2] of refs.entries()) {
+        const label3 = `references[${index2}]`;
+        if (ref2.type === "image") resolvedUrls.push(await resolveImage(ref2.uri, ref2.path, label3));
+        else if (ref2.type === "audio") resolvedUrls.push(await resolveAudio(ref2.uri, ref2.path, label3));
+        else resolvedUrls.push(await resolveVideo(ref2.uri, ref2.path, label3));
+      }
+      body = buildGenaiReferenceBody(refArgs, (_ref, index2) => resolvedUrls[index2]);
+    } else {
+      const start = videoArgs.imageUri !== void 0 || videoArgs.imagePath !== void 0 ? await resolveImage(videoArgs.imageUri, videoArgs.imagePath, "start image") : void 0;
+      const last = videoArgs.lastFramePath !== void 0 || videoArgs.lastFrameUri != null ? await resolveImage(videoArgs.lastFrameUri ?? void 0, videoArgs.lastFramePath, "last frame") : void 0;
+      body = {
+        kind: "video",
+        model: H3_VIDEO_MODEL,
+        mode,
+        input: {
+          text: videoArgs.prompt,
+          ...start === void 0 ? {} : { images: [asset(start)] },
+          ...last === void 0 ? {} : { last_frame: asset(last) }
+        },
+        parameters: {
+          ...videoArgs.resolution ? sides(videoArgs.resolution) : {},
+          fps: H3_FRAMES.fps,
+          generate_audio: true,
+          ...videoArgs.numFrames !== void 0 ? { num_frames: videoArgs.numFrames } : videoArgs.duration != null ? { duration_seconds: videoArgs.duration } : {},
+          ...videoArgs.numInferenceSteps === void 0 ? {} : { num_inference_steps: videoArgs.numInferenceSteps },
+          ...videoArgs.seed === void 0 ? {} : { seed: videoArgs.seed }
+        }
+      };
+    }
+    const serializedBytes = Buffer.byteLength(JSON.stringify(body));
+    if (serializedBytes > GENAI_MSR_INLINE_MAX_BYTES) {
+      throw new Error(`msr_body_too_large: the gateway did not take the chunked upload and the inline request is ${(serializedBytes / 1e6).toFixed(1)} MB (limit 8 MB); nothing was submitted.`);
+    }
+    return { body, uploadedLocal };
+  };
+  let built = await buildUploadedBody();
+  let validated;
+  try {
+    validated = await requestGenai("POST", GENERATIONS_ROUTE + "/validate", built.body, 12e4);
+  } catch (error2) {
+    if (built.uploadedLocal && error2 instanceof GenaiRequestError && [400, 422].includes(error2.httpStatus) && GENAI_FILE_GONE.test(error2.message)) {
+      forgetGenaiUploads();
+      built = await buildUploadedBody();
+      validated = await requestGenai("POST", GENERATIONS_ROUTE + "/validate", built.body, 12e4);
+    } else {
+      throw error2;
+    }
+  }
+  const validation = checkH3CommonValidation(
+    mode,
+    refArgs ?? {
+      prompt: videoArgs.prompt,
+      resolution: videoArgs.resolution,
+      numFrames: videoArgs.numFrames,
+      duration: videoArgs.duration,
+      numInferenceSteps: videoArgs.numInferenceSteps
+    },
+    validated,
+    manifest2
+  );
+  return { submitted: built.body, fingerprint, validation, manifest: manifest2 };
+}
+async function generateGenaiH3Common(operation, args, signal, polling = {}) {
+  requireAstraGenaiKey();
+  requireH3Origin();
+  const mode = GENERATION_MODES[operation];
+  const draft = operation === "reference" && args.workflow === "draft_544";
+  const expected = msrOutputContract(operation, args);
+  const native2 = mediaContract.parse({
+    ...args.resolution ? sides(args.resolution) : {},
+    fps: H3_FRAMES.fps,
+    frames: h3CommonFrames(args),
+    audio: true,
+    channels: 2
+  });
+  const videoPath = resolveOutputFile(args.outputPath || process.cwd(), args.filename || `genai-${Date.now()}.mp4`, "video");
+  const receiptPath3 = videoPath + ".astra-genai.json";
+  const finish = async (warnings) => {
+    const result2 = await pollGenaiJob(
+      () => getGenaiVideoStatus({ receiptPath: receiptPath3, download: true, signal, onJobCompleted: polling.onJobCompleted }, expected),
+      `GenAI H3 video is still pending; recover using receiptPath ${receiptPath3}, never resubmit.`,
+      signal,
+      polling.statusRetries ?? H3_STATUS_RETRIES
+    );
+    return { ...result2, receiptPath: receiptPath3, ...warnings?.length ? { warnings } : {} };
+  };
+  let prepared;
+  try {
+    prepared = await prepareAndValidateGenaiH3(operation, args);
+  } catch (error2) {
+    throw new GenaiRequestError(
+      (error2 instanceof Error ? error2.message : String(error2)) + "; no generation was requested",
+      true,
+      error2 instanceof GenaiRequestError ? error2.httpStatus : 422
+    );
+  }
+  const { submitted, fingerprint, validation } = prepared;
+  if (fs17.existsSync(receiptPath3)) {
+    const previous = receiptSchema3.parse(JSON.parse(fs17.readFileSync(receiptPath3, "utf8")));
+    if (previous.baseUrl !== astraGenaiBaseUrl() || previous.operation !== mode || previous.fingerprint !== fingerprint || previous.videoPath !== videoPath)
+      throw new Error("GenAI output receipt conflicts with this request; use a distinct output path.");
+    return finish(validation.warnings);
+  }
+  if (fs17.existsSync(videoPath)) throw new Error("GenAI output already exists");
+  requireEpisodeDispatch("video", videoPath, args);
+  await withSceneSubmission(receiptPath3, async () => {
+    signal?.throwIfAborted();
+    const rawSubmitted = JSON.stringify(submitted);
+    const submittedSha256 = createHash19("sha256").update(rawSubmitted).digest("hex");
+    const requestPath = `${videoPath}.${randomUUID10()}.generation.json`;
+    fs17.writeFileSync(requestPath, rawSubmitted, { flag: "wx", mode: 384 });
+    const requestId3 = `h3-${mode}-` + createHash19("sha256").update(fingerprint + "\n" + videoPath).digest("hex");
+    const receipt = {
+      version: 1,
+      baseUrl: astraGenaiBaseUrl(),
+      operation: mode,
+      model: H3_VIDEO_MODEL,
+      ...draft ? { h3Stage: 0 } : {},
+      fingerprint,
+      submittedSha256,
+      videoPath,
+      expected,
+      native: native2,
+      requestId: requestId3,
+      requestPath,
+      submittedAt: (/* @__PURE__ */ new Date()).toISOString(),
+      status: "submitting"
+    };
+    if (!claimReceipt(receiptPath3, receipt)) {
+      fs17.rmSync(requestPath, { force: true });
+      throw new Error("GenAI receipt appeared during validation. Resume the existing submission.");
+    }
+    let jobId;
+    try {
+      jobId = accepted(await requestGenai("POST", GENERATIONS_ROUTE, submitted, SUBMIT_TIMEOUT_MS2, void 0, signal, requestId3));
+    } catch (error2) {
+      if (error2 instanceof GenaiSubmissionCancelled || error2 instanceof GenaiRequestError && error2.terminal) {
+        fs17.rmSync(receiptPath3, { force: true });
+        fs17.rmSync(requestPath, { force: true });
+      }
+      throw error2;
+    }
+    atomicJson(receiptPath3, { ...receipt, jobId, status: "submitted" });
+    recordVideoSubmission(jobId);
+  });
+  return finish(validation.warnings);
+}
 async function generateGenaiVideo(operation, input2, signal, polling = {}) {
   signal?.throwIfAborted();
   if (operation === "scene") return generateGenaiScene(genaiSceneSchema.parse(input2), signal, polling);
+  if (operation === "reference") return generateGenaiH3Common("reference", genaiReferenceSchema.parse(input2), signal, polling);
   const args = (operation === "msr" ? genaiMsrSchema : operation === "audio-to-video" ? genaiAudioToVideoSchema : operation === "text-to-video" ? genaiTextToVideoSchema : genaiImageToVideoSchema).parse(input2);
+  if ((operation === "text-to-video" || operation === "image-to-video") && "model" in args && args.model === H3_VIDEO_MODEL) {
+    return generateGenaiH3Common(operation, args, signal, polling);
+  }
   requireAstraGenaiKey();
   const body = operation === "msr" ? buildGenaiMsrBody(args) : operation === "audio-to-video" ? buildGenaiAudioBody(args) : buildGenaiVideoBody(args, operation);
   const fingerprint = createHash19("sha256").update(JSON.stringify(body)).digest("hex");
@@ -97697,8 +98438,8 @@ async function upscaleH3Video(input2) {
   requireH3Origin();
   let current2 = path20.resolve(receiptPath3);
   let parent = receiptSchema3.parse(JSON.parse(fs17.readFileSync(current2, "utf8")));
-  if (parent.baseUrl !== astraGenaiBaseUrl() || parent.model !== "minimax-h3" || !["scene", "h3-upscale"].includes(parent.operation) || !parent.native || !parent.expected || parent.h3Stage === void 0)
-    throw new Error("Use the receipt of a staged H3 scene from this gateway.");
+  if (parent.baseUrl !== astraGenaiBaseUrl() || parent.model !== "minimax-h3" || !["scene", "reference2video", "h3-upscale"].includes(parent.operation) || !parent.native?.width || !parent.native?.height || !parent.expected?.width || !parent.expected?.height || parent.h3Stage === void 0)
+    throw new Error("Use the receipt of a staged H3 scene or draft_544 reference2video from this gateway.");
   const firstLevel = parent.h3Stage;
   if (firstLevel > level) throw new Error("The receipt is already above the requested level.");
   let result2 = await pollGenaiJob(
@@ -97721,6 +98462,8 @@ async function upscaleH3Video(input2) {
     const videoPath = parent.videoPath.replace(/\.mp4$/i, "") + ".level" + next + ".mp4";
     current2 = videoPath + ".astra-genai.json";
     const twice = (media2) => ({ ...media2, width: media2.width * 2, height: media2.height * 2 });
+    const expectedNext = twice(parent.expected);
+    const nativeNext = twice(parent.native);
     const requestPath = current2 + "." + fingerprint + ".request.json";
     if (!fs17.existsSync(current2)) {
       if (fs17.existsSync(videoPath)) throw new Error("H3 upscale output already exists without its receipt.");
@@ -97735,15 +98478,16 @@ async function upscaleH3Video(input2) {
         videoPath,
         fingerprint,
         requestPath,
+        submittedSha256: createHash19("sha256").update(fs17.readFileSync(requestPath, "utf8")).digest("hex"),
         submittedAt: (/* @__PURE__ */ new Date()).toISOString(),
         requestId: "h3-upscale-" + fingerprint,
         status: "submitting",
-        expected: twice(parent.expected),
-        native: twice(parent.native)
+        expected: expectedNext,
+        native: nativeNext
       });
     }
     const saved = receiptSchema3.parse(JSON.parse(fs17.readFileSync(current2, "utf8")));
-    if (saved.fingerprint !== fingerprint || saved.sourceJobId !== parent.jobId || saved.baseUrl !== parent.baseUrl || saved.videoPath !== videoPath || saved.h3Stage !== next || saved.operation !== "h3-upscale")
+    if (saved.fingerprint !== fingerprint || saved.sourceJobId !== parent.jobId || saved.baseUrl !== parent.baseUrl || saved.videoPath !== videoPath || saved.h3Stage !== next || saved.operation !== "h3-upscale" || JSON.stringify(saved.expected) !== JSON.stringify(expectedNext) || JSON.stringify(saved.native) !== JSON.stringify(nativeNext))
       throw new Error("H3 upscale receipt belongs to a different source.");
     result2 = await pollGenaiJob(
       () => getGenaiVideoStatus({ receiptPath: current2, download: true }),
@@ -97786,7 +98530,7 @@ async function h3UploadPath(videoFilePath, level = 2) {
     throw new Error("H3 receipt does not belong to the selected upload file.");
   return (await upscaleH3Video({ receiptPath: receiptPath3, level: Math.max(level, receipt.h3Stage) })).videoPath;
 }
-var import_proper_lockfile3, GENERATION_MODES, sides, asset, GENAI_VIDEO_MODELS, localResolution, msrGuidanceFields, exactFrames, temporalImages, genaiSampling, loraName, genaiVisualSampling, textVideoFields, genaiTextToVideoSchema, msrReferences, genaiImageToVideoSchema, oneOf, genaiAudioToVideoSchema, GENAI_MSR_FRAMES, genaiMsrSchema, deployedModel, catalogCache, cachedModel, operationSchema, mediaContract, receiptSchema3, STATUS, genaiVideoStatusSchema, SUBMIT_TIMEOUT_MS2, accepted, genaiModes, H3_STATUS_RETRIES, h3UpscaleSchema;
+var import_proper_lockfile3, GENERATION_MODES, sides, asset, GENAI_LTX_VIDEO_MODELS, GENAI_VIDEO_MODELS, H3_VIDEO_MODEL, H3_PROMPT_MAX, H3_MAX_PIXELS, H3_MIN_ASPECT, H3_MAX_ASPECT, H3_VOICE_MAX_SECONDS, H3_DRAFT_SIZES, H3_COMMON_MODES, genaiFileUriSchema, h3ImageUriSchema, h3MediaUriSchema, localResolution, msrGuidanceFields, exactFrames, temporalImages, genaiSampling, loraName, genaiVisualSampling, textVideoFields, genaiTextToVideoSchema, msrReferences, genaiImageToVideoSchema, genaiReferenceEntrySchema, genaiReferenceSchema, oneOf, genaiAudioToVideoSchema, GENAI_MSR_FRAMES, genaiMsrSchema, deployedModel, catalogCache, cachedModel, h3ReferenceValidationRow, h3CommonValidationSchema, operationSchema, mediaContract, receiptSchema3, STATUS, genaiVideoStatusSchema, SUBMIT_TIMEOUT_MS2, accepted, REPLAYABLE_OPERATIONS, genaiModes, H3_STATUS_RETRIES, h3UpscaleSchema;
 var init_astra_genai_video = __esm({
   "src/astra-genai-video.ts"() {
     "use strict";
@@ -97796,6 +98540,7 @@ var init_astra_genai_video = __esm({
     init_astra_video_client();
     init_video_review();
     init_media_utils();
+    init_image_media();
     init_astra_genai_client();
     init_routing_files();
     import_proper_lockfile3 = __toESM(require_proper_lockfile(), 1);
@@ -97804,17 +98549,32 @@ var init_astra_genai_video = __esm({
     init_genai_scene();
     init_astra_genai_client();
     init_astra_genai_upload();
-    GENERATION_MODES = { "text-to-video": "text2video", "image-to-video": "image2video", "audio-to-video": "audio2video", msr: "msr", scene: "scene" };
+    GENERATION_MODES = { "text-to-video": "text2video", "image-to-video": "image2video", "audio-to-video": "audio2video", msr: "msr", scene: "scene", reference: "reference2video" };
     sides = (resolution3) => {
       const [width, height] = resolution3.split("x").map(Number);
       return { width, height };
     };
     asset = (url) => ({ url });
-    GENAI_VIDEO_MODELS = ["ltx-2.5-22b-distilled", "ltx-2.5-22b-dev"];
-    localResolution = external_exports.string().regex(/^[1-9]\d*x[1-9]\d*$/).refine((value2) => {
-      const [w, h2] = value2.split("x").map(Number), width = Math.ceil(w / 64) * 64, height = Math.ceil(h2 / 64) * 64;
-      return Number.isSafeInteger(w) && Number.isSafeInteger(h2) && Math.min(w, h2) >= 64 && w % 2 === 0 && h2 % 2 === 0 && Math.max(width, height) <= 1920 && width * height <= 2064384;
-    }, "Use even WIDTHxHEIGHT sides of at least 64; rounded-up /64 sides must fit 1920 and 2,064,384 pixels");
+    GENAI_LTX_VIDEO_MODELS = ["ltx-2.5-22b-distilled", "ltx-2.5-22b-dev"];
+    GENAI_VIDEO_MODELS = ["ltx-2.5-22b-distilled", "ltx-2.5-22b-dev", "minimax-h3"];
+    H3_VIDEO_MODEL = "minimax-h3";
+    H3_PROMPT_MAX = 8e3;
+    H3_MAX_PIXELS = 1032192;
+    H3_MIN_ASPECT = 0.25;
+    H3_MAX_ASPECT = 4;
+    H3_VOICE_MAX_SECONDS = 15;
+    H3_DRAFT_SIZES = ["960x544", "544x960"];
+    H3_COMMON_MODES = /* @__PURE__ */ new Set(["text2video", "image2video", "reference2video"]);
+    genaiFileUriSchema = external_exports.string().regex(/^genai-file:\/\/[A-Za-z0-9._-]{1,128}$/, "Use a valid genai-file:// URI");
+    h3ImageUriSchema = external_exports.union([genaiImageUriSchema, genaiFileUriSchema]);
+    h3MediaUriSchema = external_exports.string().min(1).refine(
+      (value2) => /^(?:https:\/\/|data:|genai-file:\/\/)/i.test(value2),
+      "Use an https://, data:, or genai-file:// URI"
+    );
+    localResolution = external_exports.string().regex(/^[1-9]\d*x[1-9]\d*$/).refine(
+      isValidLtxResolution,
+      "Use even WIDTHxHEIGHT sides of at least 64; rounded-up /64 sides must fit 1920 and 2,064,384 pixels"
+    );
     msrGuidanceFields = {
       guidanceScale: external_exports.number().finite().min(1).max(10).optional(),
       nagScale: external_exports.number().finite().min(0).max(100).optional(),
@@ -97842,12 +98602,12 @@ var init_astra_genai_video = __esm({
     textVideoFields = external_exports.object({
       ...genaiSampling,
       ...genaiVisualSampling,
-      prompt: external_exports.string().min(1).max(2e3),
+      prompt: external_exports.string().min(1).max(H3_PROMPT_MAX),
       negativePrompt: external_exports.string().trim().min(1).max(5e3).optional(),
       model: external_exports.enum(GENAI_VIDEO_MODELS),
-      duration: external_exports.number().int().min(1).nullable().optional(),
-      numFrames: exactFrames.optional(),
-      resolution: localResolution,
+      duration: external_exports.number().finite().gt(0).max(60).nullable().optional(),
+      numFrames: external_exports.number().int().min(1).max(361).optional(),
+      resolution: external_exports.string().optional(),
       fps: external_exports.union([external_exports.literal(24), external_exports.literal(25), external_exports.literal(48), external_exports.literal(50)]).default(24),
       generateAudio: external_exports.boolean().default(true),
       reserveUsd: external_exports.number().finite().nonnegative(),
@@ -97855,6 +98615,12 @@ var init_astra_genai_video = __esm({
       filename: bareFilenameSchema("video").refine((name2) => name2.endsWith(".mp4"), "Use an .mp4 filename").optional()
     }).strict();
     genaiTextToVideoSchema = textVideoFields.superRefine((args, ctx) => {
+      if (args.model === H3_VIDEO_MODEL) {
+        validateH3CommonTiming(args, ctx);
+        if (args.negativePrompt !== void 0 || args.guidance !== void 0 || args.lora !== void 0 || args.numGeneratedKeyframes !== void 0)
+          ctx.addIssue({ code: "custom", message: "MiniMax H3 text2video does not accept negativePrompt, guidance, lora or numGeneratedKeyframes" });
+        return;
+      }
       localVideoTiming(args, ctx);
       devNegativeRule(args, ctx);
     });
@@ -97871,10 +98637,10 @@ var init_astra_genai_video = __esm({
       "Supply exactly one imageUri or imagePath"
     ).refine((ref2) => oneOf(ref2.audioUri, ref2.audioPath) <= 1, "Supply at most one audioUri or audioPath")).min(1).max(5);
     genaiImageToVideoSchema = textVideoFields.extend({
-      prompt: external_exports.string().min(1).max(5e3),
-      imageUri: genaiImageUriSchema.optional(),
+      prompt: external_exports.string().min(1).max(H3_PROMPT_MAX),
+      imageUri: h3ImageUriSchema.optional(),
       imagePath: external_exports.string().min(1).optional(),
-      lastFrameUri: genaiImageUriSchema.nullable().optional(),
+      lastFrameUri: h3ImageUriSchema.nullable().optional(),
       lastFramePath: external_exports.string().min(1).optional(),
       keyframes: temporalImages.optional(),
       referenceStrength: external_exports.number().finite().min(0).max(1).optional(),
@@ -97885,6 +98651,21 @@ var init_astra_genai_video = __esm({
       ...msrGuidanceFields
     }).strict().superRefine((args, ctx) => {
       const issue2 = (message) => ctx.addIssue({ code: external_exports.ZodIssueCode.custom, message });
+      if (args.model === H3_VIDEO_MODEL) {
+        validateH3CommonTiming(args, ctx);
+        if (args.imageUri !== void 0 && args.imagePath !== void 0) issue2("Supply at most one imageUri or imagePath");
+        if (args.lastFrameUri != null && args.lastFramePath !== void 0) issue2("Supply at most one lastFrameUri or lastFramePath");
+        const hasFirst = args.imageUri !== void 0 || args.imagePath !== void 0;
+        const hasLast = args.lastFrameUri != null || args.lastFramePath !== void 0;
+        if (!hasFirst && !hasLast) issue2("MiniMax H3 image2video requires at least one start image or lastFrame");
+        if (args.keyframes !== void 0 || args.references !== void 0 || args.openingPositions !== void 0 || args.referenceStrength !== void 0 || args.referenceFrames !== void 0 || args.skipStage2 !== void 0 || args.negativePrompt !== void 0 || args.guidance !== void 0 || args.lora !== void 0 || args.numGeneratedKeyframes !== void 0 || Object.keys(msrGuidanceFields).some((key) => args[key] !== void 0))
+          issue2("MiniMax H3 image2video does not accept LTX keyframes, MSR references, negativePrompt, guidance or LoRA options; use astra_genai_reference for H3 references");
+        return;
+      }
+      if (args.imageUri !== void 0 && !genaiImageUriSchema.safeParse(args.imageUri).success)
+        issue2("LTX imageUri must be a public HTTPS PNG/JPEG URL or PNG/JPEG data URI");
+      if (args.lastFrameUri != null && !genaiImageUriSchema.safeParse(args.lastFrameUri).success)
+        issue2("LTX lastFrameUri must be a public HTTPS PNG/JPEG URL or PNG/JPEG data URI");
       localVideoTiming(args, ctx);
       const length2 = args.numFrames ?? (args.duration == null ? void 0 : args.duration * args.fps);
       const end = args.lastFrameUri != null || args.lastFramePath !== void 0;
@@ -97892,7 +98673,7 @@ var init_astra_genai_video = __esm({
       validatePins(args.keyframes, true, end, length2, ctx);
       if (Number(args.imageUri !== void 0) + Number(args.imagePath !== void 0) !== 1) issue2("Supply exactly one imageUri or imagePath");
       if (args.lastFrameUri != null && args.lastFramePath !== void 0) issue2("Supply at most one lastFrameUri or lastFramePath");
-      if (args.skipStage2 && args.resolution.split("x").some((side3) => Number(side3) % 4))
+      if (args.skipStage2 && args.resolution && args.resolution.split("x").some((side3) => Number(side3) % 4))
         issue2("skipStage2 requires sides divisible by four for an even half-size output");
       if (!args.references) {
         if (args.referenceStrength !== void 0 || args.referenceFrames !== void 0 || args.skipStage2 !== void 0)
@@ -97910,6 +98691,66 @@ var init_astra_genai_video = __esm({
         const backgrounds = args.references.filter((ref2) => ref2.background).length;
         if (backgrounds > 1 || args.references.length - backgrounds > 4 || backgrounds === args.references.length)
           issue2("References require 1..4 subjects and at most one background");
+      }
+    });
+    genaiReferenceEntrySchema = external_exports.object({
+      type: external_exports.enum(["image", "video", "audio"]),
+      path: external_exports.string().min(1).optional(),
+      uri: h3MediaUriSchema.optional()
+    }).strict().refine(
+      (ref2) => Number(ref2.path !== void 0) + Number(ref2.uri !== void 0) === 1,
+      "Supply exactly one path or uri per reference"
+    );
+    genaiReferenceSchema = external_exports.object({
+      model: external_exports.literal(H3_VIDEO_MODEL).default(H3_VIDEO_MODEL),
+      prompt: external_exports.string().min(1).max(H3_PROMPT_MAX),
+      references: external_exports.array(genaiReferenceEntrySchema).min(1).max(12).optional(),
+      referenceImagePaths: external_exports.array(external_exports.string().min(1)).max(9).optional(),
+      referenceVideoPaths: external_exports.array(external_exports.string().min(1)).max(3).optional(),
+      referenceAudioPaths: external_exports.array(external_exports.string().min(1)).max(3).optional(),
+      resolution: external_exports.string().optional(),
+      fps: external_exports.literal(24).default(24),
+      duration: external_exports.number().finite().gt(0).max(60).optional(),
+      numFrames: external_exports.number().int().min(1).max(H3_FRAMES.max).optional(),
+      numInferenceSteps: external_exports.number().int().min(8).max(50).optional(),
+      seed: external_exports.number().int().min(0).max(2147483647).optional(),
+      referenceImageShortEdge: external_exports.number().int().min(256).max(2048).optional(),
+      workflow: external_exports.enum(["direct", "draft_544"]).default("direct"),
+      generateAudio: external_exports.boolean().default(true),
+      reserveUsd: external_exports.number().finite().nonnegative(),
+      outputPath: external_exports.string().optional(),
+      filename: bareFilenameSchema("video").refine((name2) => name2.endsWith(".mp4"), "Use an .mp4 filename").optional()
+    }).strict().superRefine((args, ctx) => {
+      const issue2 = (message, field2) => ctx.addIssue({ code: external_exports.ZodIssueCode.custom, ...field2 ? { path: field2 } : {}, message });
+      validateH3CommonTiming(args, ctx);
+      const hasSplit = Boolean(args.referenceImagePaths?.length || args.referenceVideoPaths?.length || args.referenceAudioPaths?.length);
+      if (args.references !== void 0 && hasSplit) {
+        issue2("Supply either ordered references or referenceImagePaths/referenceVideoPaths/referenceAudioPaths, not both");
+        return;
+      }
+      const refs = normalizeH3References(args);
+      if (refs.length < 1 || refs.length > 12) issue2("MiniMax H3 reference2video requires 1..12 total references");
+      const counts = { image: 0, video: 0, audio: 0 };
+      for (const [index2, ref2] of refs.entries()) {
+        counts[ref2.type] += 1;
+        if (ref2.type === "video" && ref2.uri !== void 0 && !genaiFileUriSchema.safeParse(ref2.uri).success)
+          issue2(`references.${index2}: video reference URI must be a genai-file:// upload`);
+      }
+      if (counts.image > 9) issue2("MiniMax H3 reference2video accepts at most 9 image references");
+      if (counts.video > 3) issue2("MiniMax H3 reference2video accepts at most 3 video references");
+      if (counts.audio > 3) issue2("MiniMax H3 reference2video accepts at most 3 audio references");
+      if (counts.image + counts.video < 1) issue2("MiniMax H3 reference2video requires at least one image or video reference (audio alone is not accepted)");
+      if (args.referenceImageShortEdge !== void 0 && counts.image < 1)
+        issue2("referenceImageShortEdge requires at least one image reference", ["referenceImageShortEdge"]);
+      if (args.workflow === "draft_544") {
+        if (!args.resolution || !H3_DRAFT_SIZES.includes(args.resolution))
+          issue2("draft_544 requires exact 960x544 or 544x960 resolution", ["resolution"]);
+        if (counts.video > 0)
+          issue2("draft_544 supports image and audio references only (no video references)");
+        if (args.numInferenceSteps !== void 0)
+          issue2("draft_544 uses fixed 6 inference steps; omit numInferenceSteps", ["numInferenceSteps"]);
+        if (args.referenceImageShortEdge !== void 0)
+          issue2("draft_544 controls reference sizing; omit referenceImageShortEdge", ["referenceImageShortEdge"]);
       }
     });
     oneOf = (a, b) => Number(a !== void 0) + Number(b !== void 0);
@@ -97985,14 +98826,35 @@ var init_astra_genai_video = __esm({
       }).passthrough().optional()
     }).passthrough();
     cachedModel = (id8) => catalogCache?.origin === astraGenaiBaseUrl() ? catalogCache.models.find((model3) => model3.id === id8) : void 0;
-    operationSchema = external_exports.enum(["text-to-video", "image-to-video", "audio-to-video", "msr", "scene"]);
+    h3ReferenceValidationRow = external_exports.object({
+      index: external_exports.number().int().nonnegative(),
+      type: external_exports.enum(["image", "video", "audio"]),
+      label: external_exports.string().min(1),
+      soundtrack_label: external_exports.string().min(1).optional()
+    }).passthrough();
+    h3CommonValidationSchema = external_exports.object({
+      resolved: external_exports.object({
+        model: external_exports.literal(H3_VIDEO_MODEL),
+        mode: external_exports.enum(["text2video", "image2video", "reference2video"]),
+        fps: external_exports.literal(24),
+        num_frames: external_exports.number().int().positive(),
+        width: external_exports.number().int().positive().nullable().optional(),
+        height: external_exports.number().int().positive().nullable().optional(),
+        workflow: external_exports.enum(["direct", "draft_544"]).optional(),
+        num_inference_steps: external_exports.number().int().positive().optional(),
+        references: external_exports.array(h3ReferenceValidationRow).optional()
+      }).passthrough(),
+      warnings: external_exports.array(external_exports.object({ code: external_exports.string() }).passthrough()).default([])
+    });
+    operationSchema = external_exports.enum(["text-to-video", "image-to-video", "audio-to-video", "msr", "scene", "reference"]);
     mediaContract = external_exports.object({
-      width: external_exports.number().positive(),
-      height: external_exports.number().positive(),
+      width: external_exports.number().positive().optional(),
+      height: external_exports.number().positive().optional(),
       fps: external_exports.number().positive(),
       frames: external_exports.number().int().positive().optional(),
-      audio: external_exports.boolean()
-    });
+      audio: external_exports.boolean(),
+      channels: external_exports.number().int().positive().optional()
+    }).refine((m2) => m2.width === void 0 === (m2.height === void 0), "width and height must be paired");
     receiptSchema3 = external_exports.object({
       version: external_exports.literal(1),
       baseUrl: external_exports.string(),
@@ -98004,6 +98866,7 @@ var init_astra_genai_video = __esm({
       sourceJobId: external_exports.string().optional(),
       requestId: external_exports.string().optional(),
       requestPath: external_exports.string().optional(),
+      submittedSha256: external_exports.string().regex(/^[a-f0-9]{64}$/).optional(),
       submittedAt: external_exports.string().optional(),
       videoPath: external_exports.string(),
       jobId: external_exports.string().min(1).optional(),
@@ -98020,11 +98883,13 @@ var init_astra_genai_video = __esm({
     genaiVideoStatusSchema = external_exports.object({ receiptPath: external_exports.string().min(1), download: external_exports.boolean().default(false) }).strict();
     SUBMIT_TIMEOUT_MS2 = 15 * 6e4;
     accepted = (response3) => external_exports.object({ id: external_exports.string().min(1) }).passthrough().parse(response3).id;
+    REPLAYABLE_OPERATIONS = /* @__PURE__ */ new Set(["scene", "video2video", "h3-upscale", "text2video", "image2video", "reference2video"]);
     genaiModes = {
       astra_genai_text2video: "text2video",
       astra_genai_img2video: "image2video",
       astra_genai_audio2video: "audio2video",
-      astra_genai_msr: "msr"
+      astra_genai_msr: "msr",
+      astra_genai_reference: "reference2video"
     };
     H3_STATUS_RETRIES = 12;
     h3UpscaleSchema = external_exports.object({
@@ -99770,7 +100635,7 @@ var init_fal_queue = __esm({
 import { createHash as createHash23 } from "node:crypto";
 import { execFileSync as execFileSync19 } from "node:child_process";
 import { readFileSync as readFileSync32, realpathSync as realpathSync8 } from "node:fs";
-import { basename as basename12, extname as extname9 } from "node:path";
+import { basename as basename12, extname as extname10 } from "node:path";
 function wanModelSpec(model3 = WAN_DEFAULT_MODEL, catalog2 = WAN_CONSTRAINTS) {
   if (!Object.hasOwn(catalog2, model3)) {
     throw new Error(`video_engine_unsupported: unsupported Wan model "${model3}" (available: ${Object.keys(catalog2).join(", ")})`);
@@ -100015,7 +100880,7 @@ function prepareWanRequest(tool2, rawArgs, ctx = {}) {
   const rawAudios = Array.isArray(parsed.referenceAudioPaths) ? parsed.referenceAudioPaths : [];
   for (let i2 = 0; i2 < rawAudios.length; i2 += 1) {
     const real = realpathSync8(rawAudios[i2]);
-    const ext = extname9(real).toLowerCase();
+    const ext = extname10(real).toLowerCase();
     if (!spec.allowedAudioExtensions.includes(ext)) {
       throw new Error(`HappyWan reference audio must be WAV or MP3 (${basename12(real)})`);
     }
@@ -102130,6 +102995,10 @@ function videoDurationLimits(tool2, input2 = {}) {
     limits = { ...HEYGEN_SECONDS };
   } else if (tool2 === "astra_genai_msr") {
     limits = { ...GENAI_MSR_FRAMES, frameRate: input2.frameRate ?? GENAI_MSR_FRAMES.frameRate };
+  } else if (tool2 === "astra_genai_reference" || (tool2 === "astra_genai_text2video" || tool2 === "astra_genai_img2video") && input2.model === "minimax-h3") {
+    if (input2.fps !== void 0 && input2.fps !== H3_FRAMES2.fps)
+      throw new Error("scene_video_fps: GenAI MiniMax H3 renders at " + H3_FRAMES2.fps + " fps");
+    limits = { min: H3_FRAMES2.min, max: H3_FRAMES2.max, step: H3_FRAMES2.step, frameOffset: H3_FRAMES2.offset, frameRate: H3_FRAMES2.fps };
   } else if (tool2 === "astra_genai_scene") {
     if (input2.model === "minimax-h3" && input2.fps !== void 0 && input2.fps !== H3_FRAMES2.fps)
       throw new Error("scene_video_fps: GenAI MiniMax H3 renders at " + H3_FRAMES2.fps + " fps");
@@ -102204,6 +103073,7 @@ var init_video_duration = __esm({
       "astra_keyframe_video",
       "astra_audio2video",
       "astra_genai_msr",
+      "astra_genai_reference",
       "mlx_video_generate",
       "ltx_video_generate",
       "fasth3_omni_reference",
@@ -102306,7 +103176,13 @@ function priceOf(tool2, args = {}) {
   if (["astra_genai_catalog", "astra_genai_jobs", "astra_genai_desktop_status"].includes(tool2)) return { key: null, quantity: null };
   if (tool2.startsWith("astra_genai_")) {
     const image2 = ["astra_genai_text2img", "astra_genai_edit", "astra_genai_image_generate", "astra_genai_image_edit"].includes(tool2);
-    const seconds2 = image2 ? null : typeof args.duration === "number" ? args.duration : tool2 === "astra_genai_msr" ? num2(args.numFrames, 121) / num2(args.frameRate, 24) : null;
+    const isH3 = tool2 === "astra_genai_reference" || args.model === "minimax-h3";
+    const h3Seconds = !image2 && isH3 && !Array.isArray(args.shots) ? (() => {
+      const wanted2 = typeof args.numFrames === "number" ? args.numFrames : typeof args.duration === "number" ? Math.floor(args.duration * 24 + 0.5) : 124;
+      const snapped = Math.min(345, Math.max(124, 5 + 17 * Math.ceil(Math.max(0, wanted2 - 5) / 17)));
+      return Number((snapped / 24).toFixed(3));
+    })() : null;
+    const seconds2 = image2 ? null : h3Seconds !== null ? h3Seconds : typeof args.duration === "number" ? args.duration : tool2 === "astra_genai_msr" ? num2(args.numFrames, 121) / num2(args.frameRate, 24) : null;
     return { key: image2 ? "image.astra-genai" : "video.astra-genai", quantity: seconds2, note: "Gateway pricing unverified; managed reservation is authoritative, not a measured bill" };
   }
   if (tool2.startsWith("gemini_omni_")) return { key: "omni.1.2-flash." + str2(args.resolution, "720p"), quantity: num2(args.durationSeconds, tool2 === "gemini_omni_extend" ? 8 : 10), note: "Gemini video output only" };
@@ -103281,8 +104157,10 @@ function selectiveDepth(plan, opening) {
 }
 function directingFromIntent(plan, opening = "") {
   if (!plan?.feel || !plan.info) return;
-  const hint = openingHint(plan, opening);
-  if (!hint) return;
+  const rawHint = openingHint(plan, opening);
+  if (!rawHint) return;
+  const lightingHint = rawHint.lightingHint ?? DEFAULT_LIGHTING_BY_SIZE[rawHint.size];
+  const hint = lightingHint ? { ...rawHint, lightingHint } : rawHint;
   if (plan.techniques?.some((t2) => t2.id === "camera.rack-focus"))
     return { ...hint, recommendedDepth: "rack", depthHint: "Keep the opening plane sharp until the cue, then settle on the receiving detail." };
   if (!plan.depth || plan.depth.mode === "none") {
@@ -103642,7 +104520,7 @@ function sizeIntentFindings(card) {
   }
   return findings;
 }
-var SCALE_RANK, WIDE_SCALES, TIGHT_SCALES, fear, loss, face, rules, excludedCue, hurt, shy, discovery, pursuit, spatialCue, pureSpatialCue, advisoryRules, DEFAULT_VIEW_BY_SIZE, laterCue, gesture, expression, sharedPlane, simultaneous, separateDistances, farCue, comparisons, cueComparisons, openingScale, scaleContrast, EMOTION_POLES, NEGATED_SHIFT, PIVOT_REVERSAL;
+var SCALE_RANK, WIDE_SCALES, TIGHT_SCALES, fear, loss, face, rules, excludedCue, hurt, shy, discovery, pursuit, spatialCue, pureSpatialCue, advisoryRules, DEFAULT_LIGHTING_BY_SIZE, DEFAULT_VIEW_BY_SIZE, laterCue, gesture, expression, sharedPlane, simultaneous, separateDistances, farCue, comparisons, cueComparisons, openingScale, scaleContrast, EMOTION_POLES, NEGATED_SHIFT, PIVOT_REVERSAL;
 var init_shot_size = __esm({
   "src/shot-size.ts"() {
     "use strict";
@@ -103749,9 +104627,12 @@ var init_shot_size = __esm({
         moveHint: "hold or slow drift so the expanse registers",
         depthHint: "deep focus across figure and environment",
         viewHint: "rear or three-quarter view lets the viewer share the subject\u2019s sightline into the expanse",
+        framingHint: "offset the small figure toward one side (left-lower safe band on 9:16) with vast negative space around them",
+        lightingHint: "separate enclosing dark mass from distant motivated light; keep the figure small at the shadow edge",
         recommendedDepth: "deep",
         recommendedAngles: ["eye", "low", "high"],
         recommendedViewModes: ["rear", "three-quarter-left", "three-quarter-right"],
+        recommendedBalance: ["edge_isolated"],
         why: "Keep a human reference against the full expanse so scale carries the emotion."
       },
       {
@@ -103762,9 +104643,12 @@ var init_shot_size = __esm({
         moveHint: "static hold or slow pull-out to widen the void",
         depthHint: "deep focus so the empty space reads clearly",
         viewHint: "offset the subject against the empty space; rear view withholds the face to emphasize isolation",
+        framingHint: "place the subject off-center so the dominant empty space carries loneliness instead of a centered CCTV frame",
+        lightingHint: "place light and shadow areas deliberately so dark negative space surrounds the lone figure",
         recommendedDepth: "deep",
         recommendedAngles: ["eye", "high"],
         recommendedViewModes: ["front", "three-quarter-left", "three-quarter-right", "rear"],
+        recommendedBalance: ["edge_isolated"],
         why: "Show the empty space around the person; a tight crop hides the absence."
       },
       {
@@ -103863,9 +104747,12 @@ var init_shot_size = __esm({
         moveHint: "hold on a sudden event; push in when the face itself is the news; pull back after the change reads when the news is the place around them",
         depthHint: "shallow focus locking attention onto eyes and brow",
         viewHint: "three-quarter reads expression and gaze direction together; use front (or direct perspective) for deliberate confrontation",
+        framingHint: "compress headroom and suppress background clutter so the face carries the whole frame",
+        lightingHint: "avoid flat frontal light; sculpt the face with directional side or rear-rim backlight, shadow contrast, a pinpoint eye catchlight and dark background falloff",
         recommendedDepth: "shallow",
         recommendedAngles: ["eye", "low", "high", "dutch"],
         recommendedViewModes: ["three-quarter-left", "three-quarter-right", "front"],
+        recommendedBalance: ["filled_eliminate", "short_sided"],
         why: "Sharp emotional turns need a tight frame so the facial shift registers immediately."
       },
       {
@@ -103875,9 +104762,12 @@ var init_shot_size = __esm({
         moveHint: "static tension hold or slow creeping dolly-in",
         depthHint: "shallow focus (or rack focus when revealing a threat plane)",
         viewHint: "three-quarter keeps the off-screen sightline tense; use front or a voyeuristic foreground layer to trap the reaction",
+        framingHint: "consider short-siding the gaze against the near frame border (left edge on 9:16) with tight/oppressive headroom",
+        lightingHint: "sculpt with directional shadow and rear rim light, keep the front face in shadow with one tiny eye catchlight, and darken the background",
         recommendedDepth: "shallow",
         recommendedAngles: ["eye", "high", "dutch"],
         recommendedViewModes: ["three-quarter-left", "three-quarter-right", "front"],
+        recommendedBalance: ["short_sided", "filled_eliminate"],
         why: "Keep facial tension readable unless a background threat explicitly requires wider staging."
       },
       {
@@ -103887,12 +104777,27 @@ var init_shot_size = __esm({
         moveHint: "held frame or slow pull-back",
         depthHint: "shallow focus keeping expression legible",
         viewHint: "three-quarter holds quiet expression; profile or rear view withholds the face when restraint carries the grief",
+        framingHint: "break center symmetry with deliberate negative space or short-sided gaze pressure rather than a formal portrait layout",
+        lightingHint: "place shadow toward the gaze direction and model one side of the face rather than flat frontal fill",
         recommendedDepth: "shallow",
         recommendedAngles: ["eye", "high"],
         recommendedViewModes: ["three-quarter-left", "three-quarter-right", "profile-left", "profile-right", "rear"],
+        recommendedBalance: ["short_sided", "edge_isolated"],
         why: "Keep facial grief legible unless surrounding emptiness is the primary visual cue."
       }
     ];
+    DEFAULT_LIGHTING_BY_SIZE = {
+      els: "establish scene-wide ambient exposure, motivated key direction and atmospheric depth separation",
+      ls: "keep key direction and large shadow masses legible across the environment",
+      ws: "separate figure from space with motivated key/rim contrast and clear negative-space shadow mass",
+      fs: "maintain directional key and grounded floor shadow so stance and travel read cleanly",
+      mfs: "shape torso and posture with directional key and controlled background falloff",
+      ms: "balance key/fill ratio across both subjects or split light vs shadow sides to mark tension",
+      mcu: "sculpt face and shoulders with directional key, subtle shadow side and readable eye catchlight",
+      cu: "avoid flat even fill on dramatic beats; shape face shadow side, rim separation and eye catchlight/reflection",
+      choker: "let facial shadow relief, specular highlight and eye catchlight carry the emotional turn",
+      ecu: "focus motivated specular or practical glow cleanly onto the exact micro-detail or eye"
+    };
     DEFAULT_VIEW_BY_SIZE = {
       els: {
         viewHint: "rear or three-quarter view lets the viewer share the subject\u2019s sightline into the expanse",
@@ -104037,7 +104942,6 @@ function direction(card) {
     v?.guideFrames?.filter((g) => g.cameraAnchor || g.framing || g.momentIds) ?? [],
     v?.action,
     v?.expression,
-    v?.lighting,
     v?.characterInputs,
     v?.composition,
     v?.blocking,
@@ -104046,6 +104950,11 @@ function direction(card) {
     card?.openingSound,
     card?.transitionCue
   ]);
+}
+function lightingPhysicalProjection(card) {
+  const p = card?.shot;
+  const structured = p?.lighting ? lightingContract().physicalShotLighting(p.lighting) : void 0;
+  return p?.light || structured ? [p?.light, structured] : void 0;
 }
 function visualDirection(card) {
   const p = card?.shot, v = card?.visual;
@@ -104061,6 +104970,8 @@ function visualDirection(card) {
     p?.landing,
     p?.eyeline,
     p?.composition,
+    p?.framing,
+    lightingPhysicalProjection(card),
     p?.space,
     p?.videoDesign,
     card?.moments,
@@ -104068,7 +104979,6 @@ function visualDirection(card) {
     v?.guideFrames?.map((g) => [g.momentIds, g.cameraAnchor, g.framing, g.picture, g.imageDirection]),
     v?.action,
     v?.expression,
-    v?.lighting,
     v?.blocking,
     v?.composition
   ];
@@ -104123,6 +105033,13 @@ function saveIntents(before, after, adoptingShot) {
 function scaleRank(size2) {
   return size2 && Object.hasOwn(SCALE_ORDER, size2) ? SCALE_ORDER[size2] : void 0;
 }
+function effectiveShotLightingSnapshot(scene, sceneCards, shotId) {
+  const resolved = lightingContract().resolveShotLighting(scene, sceneCards, shotId);
+  return lightingContract().lightingSnapshot(resolved);
+}
+function compareShotLighting(before, after) {
+  return lightingContract().compareLightingSnapshots(before, after);
+}
 function scaleBand(size2) {
   const rank2 = scaleRank(size2);
   if (rank2 === void 0) return void 0;
@@ -104164,6 +105081,8 @@ function effectiveShotDirection(scene, card) {
   const endGuide = (card.visual?.guideFrames ?? []).find((g) => g.cameraAnchor === "end" && isComposition(card, g));
   const closingSize = trimText(endGuide?.framing?.size) ?? cropScale(plan?.landing?.crop);
   const closingSubject = trimText(plan?.landing?.subject) ?? trimText(endGuide?.imageDirection?.evidence) ?? trimText(endGuide?.picture);
+  const fr = plan?.framing;
+  const lt = plan?.lighting;
   const snapshot2 = {
     ...trimText(plan?.feel) ? { feel: trimText(plan?.feel) } : {},
     ...trimText(plan?.info) ? { info: trimText(plan?.info) } : {},
@@ -104188,7 +105107,19 @@ function effectiveShotDirection(scene, card) {
     ...landing ? { landing } : {},
     ...closingSize ? { closingSize } : {},
     ...closingSubject ? { closingSubject } : {},
-    ...trimText(frame2.cutRole || plan?.cutRole) ? { cutRole: trimText(frame2.cutRole || plan?.cutRole) } : {}
+    ...trimText(frame2.cutRole || plan?.cutRole) ? { cutRole: trimText(frame2.cutRole || plan?.cutRole) } : {},
+    ...trimText(fr?.balance) ? { framingBalance: trimText(fr?.balance) } : {},
+    ...trimText(fr?.subjectPlacement?.horizontal) ? { framingHorizontal: trimText(fr?.subjectPlacement?.horizontal) } : {},
+    ...trimText(fr?.leadRoom?.state) ? { framingLeadRoom: trimText(fr?.leadRoom?.state) } : {},
+    ...trimText(fr?.headroom) ? { framingHeadroom: trimText(fr?.headroom) } : {},
+    ...trimText(fr?.foreground?.kind) && fr?.foreground?.kind !== "none" ? { framingForeground: trimText(fr?.foreground?.kind) } : {},
+    ...trimText(plan?.light) ? { light: trimText(plan?.light) } : {},
+    ...trimText(lt?.mode) ? { lightingMode: trimText(lt?.mode) } : {},
+    ...trimText(lt?.keyDirection) ? { lightingKey: trimText(lt?.keyDirection) } : {},
+    ...trimText(lt?.contrastLevel) ? { lightingContrast: trimText(lt?.contrastLevel) } : {},
+    ...trimText(lt?.faceExposure) ? { lightingFaceExposure: trimText(lt?.faceExposure) } : {},
+    ...trimText(lt?.eyeLight?.mode) ? { lightingEyeLight: trimText(lt?.eyeLight?.mode) } : {},
+    ...trimText(lt?.backgroundFalloff) ? { lightingBackgroundFalloff: trimText(lt?.backgroundFalloff) } : {}
   };
   return snapshot2;
 }
@@ -104342,6 +105273,51 @@ function compareShotDirection(before, after) {
   if (before.cutRole !== after.cutRole) {
     changes.push(`cutRole: ${before.cutRole ?? "none"} -> ${after.cutRole ?? "none"}`);
   }
+  const expressiveBalance = /* @__PURE__ */ new Set(["short_sided", "edge_isolated", "prop_counterweight"]);
+  if (before.framingBalance !== after.framingBalance && (before.framingBalance || after.framingBalance)) {
+    changes.push(`framing balance: ${before.framingBalance ?? "unset"} -> ${after.framingBalance ?? "unset"}`);
+    if (before.framingBalance && expressiveBalance.has(before.framingBalance) && (!after.framingBalance || !expressiveBalance.has(after.framingBalance))) {
+      regressions.push(`framing flattened (${before.framingBalance} -> ${after.framingBalance ?? "unset"})`);
+    }
+  }
+  if (before.framingLeadRoom !== after.framingLeadRoom && (before.framingLeadRoom || after.framingLeadRoom)) {
+    changes.push(`leadRoom: ${before.framingLeadRoom ?? "unset"} -> ${after.framingLeadRoom ?? "unset"}`);
+    if (["short-sided", "choked"].includes(before.framingLeadRoom ?? "") && !["short-sided", "choked"].includes(after.framingLeadRoom ?? "")) {
+      regressions.push(`leadRoom flattened (${before.framingLeadRoom} -> ${after.framingLeadRoom ?? "unset"})`);
+    }
+  }
+  if (before.framingHeadroom !== after.framingHeadroom && (before.framingHeadroom || after.framingHeadroom)) {
+    changes.push(`headroom: ${before.framingHeadroom ?? "unset"} -> ${after.framingHeadroom ?? "unset"}`);
+    if (["tight", "oppressive", "cropped"].includes(before.framingHeadroom ?? "") && ["natural", "generous", "vast", ""].includes(after.framingHeadroom ?? "")) {
+      regressions.push(`headroom loosened (${before.framingHeadroom} -> ${after.framingHeadroom ?? "unset"})`);
+    }
+  }
+  if (before.framingForeground !== after.framingForeground && (before.framingForeground || after.framingForeground)) {
+    changes.push(`foreground: ${before.framingForeground ?? "none"} -> ${after.framingForeground ?? "none"}`);
+    if (before.framingForeground && !after.framingForeground) {
+      regressions.push(`foreground framing removed (${before.framingForeground})`);
+    }
+  }
+  const sculptedContrast = /* @__PURE__ */ new Set(["sculpted_3to1", "high_contrast_low_key", "silhouette_rim"]);
+  const sculptedFace = /* @__PURE__ */ new Set(["side_shadow_half", "front_in_shadow_rim_only", "motivated_underlit"]);
+  if (before.lightingContrast !== after.lightingContrast && (before.lightingContrast || after.lightingContrast)) {
+    changes.push(`lighting contrast: ${before.lightingContrast ?? "unset"} -> ${after.lightingContrast ?? "unset"}`);
+    if (before.lightingContrast && sculptedContrast.has(before.lightingContrast) && (!after.lightingContrast || !sculptedContrast.has(after.lightingContrast))) {
+      regressions.push(`lighting flattened (${before.lightingContrast} -> ${after.lightingContrast ?? "unset"})`);
+    }
+  }
+  if (before.lightingFaceExposure !== after.lightingFaceExposure && (before.lightingFaceExposure || after.lightingFaceExposure)) {
+    changes.push(`face exposure: ${before.lightingFaceExposure ?? "unset"} -> ${after.lightingFaceExposure ?? "unset"}`);
+    if (before.lightingFaceExposure && sculptedFace.has(before.lightingFaceExposure) && (!after.lightingFaceExposure || after.lightingFaceExposure === "even")) {
+      regressions.push(`face lighting flattened (${before.lightingFaceExposure} -> ${after.lightingFaceExposure ?? "unset"})`);
+    }
+  }
+  if (before.lightingBackgroundFalloff !== after.lightingBackgroundFalloff && (before.lightingBackgroundFalloff || after.lightingBackgroundFalloff)) {
+    changes.push(`background falloff: ${before.lightingBackgroundFalloff ?? "unset"} -> ${after.lightingBackgroundFalloff ?? "unset"}`);
+    if (["dark_suppressed", "void_isolation"].includes(before.lightingBackgroundFalloff ?? "") && !["dark_suppressed", "void_isolation"].includes(after.lightingBackgroundFalloff ?? "")) {
+      regressions.push(`background lighting flattened (${before.lightingBackgroundFalloff} -> ${after.lightingBackgroundFalloff ?? "unset"})`);
+    }
+  }
   return { changes, regressions };
 }
 function directionRegressionWarnings(before, after) {
@@ -104413,13 +105389,14 @@ function directionRegressionWarnings(before, after) {
   }
   return warnings;
 }
-var loadIntentContract, generated, clean, trimText, usable, intentMessage, sceneFields, SCALE_ORDER, EXPRESSIVE_ANGLES, EXPRESSIVE_VIEW_MODES, NARRATIVE_VIEW_MODES, normViewMode, normPerspective, INTENTIONAL_HOLD_MOTIF_RE, isStaticCamera;
+var loadIntentContract, lightingContract, generated, clean, trimText, usable, intentMessage, sceneFields, SCALE_ORDER, EXPRESSIVE_ANGLES, EXPRESSIVE_VIEW_MODES, NARRATIVE_VIEW_MODES, normViewMode, normPerspective, INTENTIONAL_HOLD_MOTIF_RE, isStaticCamera;
 var init_viewer_intent = __esm({
   "src/viewer-intent.ts"() {
     "use strict";
     init_shot_size();
     init_routing_files();
     loadIntentContract = createRequire12(import.meta.url);
+    lightingContract = () => loadIntentContract("../../skills/storyboard/references/lighting-contract.js");
     generated = (scene, card) => loadIntentContract("../../skills/storyboard/references/shot-video.js").isGeneratedShot(scene, card) && !loadIntentContract("../../skills/storyboard/references/render-routing.js").suppliedFootage(card);
     clean = (value2) => typeof value2 === "string" ? value2.normalize("NFC").toLowerCase().replace(/[\s\p{P}]+/gu, "") : "";
     trimText = (value2) => typeof value2 === "string" && value2.trim() ? value2.trim() : void 0;
@@ -104818,9 +105795,13 @@ function buildShotDirectingContext(board, scene, card, index2, resolvedEntry, cy
     ...trimText2(card.shot?.info) ? { info: trimText2(card.shot?.info) } : {},
     ...trimText2(card.shot?.why) ? { why: trimText2(card.shot?.why) } : {},
     ...trimText2(card.shot?.cutRole) ? { cutRole: trimText2(card.shot?.cutRole) } : {},
+    ...scene?.directionDefaults?.lightingSpec?.arc ? { sceneLightingArc: scene.directionDefaults.lightingSpec.arc } : {},
+    ...trimText2(scene?.directionDefaults?.lighting) ? { sceneLightingText: trimText2(scene?.directionDefaults?.lighting) } : {},
+    ...scene?.emotionalGoal?.archetype ? { sceneEmotionalArchetype: scene.emotionalGoal.archetype } : {},
     moments,
     seconds: typeof timing3?.seconds === "number" && Number.isFinite(timing3.seconds) ? timing3.seconds : null,
-    card
+    card,
+    ...scene ? { scene } : {}
   };
 }
 function indexCycleMaps(cycleGroups) {
@@ -105076,9 +106057,10 @@ function fullHeightFocus(target) {
   if (HIDDEN.test(opening) || /배경|뒤쪽|소리|\b(?:background|behind|distant|sound|footsteps|audible)\b/i.test(opening)) return false;
   return /\b(?:head[- ]to[- ]toe|full[- ](?:body|length)|(?:head|eyes?|face|hair)\s+(?:down\s+)?to\s+(?:(?:his|her|their|the)\s+)?(?:shoes|toes?|feet|boots|heels))\b|(?:머리|눈|얼굴)부터\s*(?:발끝|구두|신발|부츠)까지/i.test(opening);
 }
-function alignmentFindings(shot2, physical) {
+function alignmentFindings(shot2, physical, sceneShots = []) {
   const findings = [];
   const flag2 = (code2, message) => findings.push({ code: code2, level: "warn", scope: "shot", shotId: shot2.shotId, consequential: true, message });
+  const advise = (code2, message) => findings.push({ code: code2, level: "warn", scope: "shot", shotId: shot2.shotId, consequential: false, message });
   const camera = shot2.camera;
   const cue = [shot2.moments[0]?.visible, shot2.info].map((s2) => visibleNow(s2 ?? "")).join(" ");
   const focus = camera.focusTarget ?? "";
@@ -105094,6 +106076,27 @@ function alignmentFindings(shot2, physical) {
   }
   if (isStatic(camera.cameraTechnique) && shot2.holdReason && commandsTravel(shot2.holdReason)) {
     flag2("shot_static_travel", "The hold reason directs camera travel. State the actual move or explain the fixed frame without commanding travel.");
+  }
+  const lc = lightingContractMod();
+  const sceneCards = sceneShots.length ? sceneShots.map((s2) => s2.card) : [shot2.card];
+  const resolvedLight = lc.resolveShotLighting(shot2.scene, sceneCards, shot2.shotId);
+  if (resolvedLight.structured) {
+    const spec = resolvedLight.spec;
+    const sources2 = resolvedLight.sceneSpec?.motivatedSources ?? [];
+    if (spec?.backlight?.sourceId && sources2.length > 0 && !sources2.some((src) => src.id === spec.backlight.sourceId)) {
+      advise(
+        "lighting_source_ungrounded",
+        `${shot2.shotId} backlight references sourceId "${spec.backlight.sourceId}" which is not listed in scene directionDefaults.lightingSpec.motivatedSources.`
+      );
+    }
+    const rawProps = shot2.card.visual?.props;
+    const shotProps = Array.isArray(rawProps) ? rawProps.filter((p) => typeof p === "string") : [];
+    if (spec?.motivatedLightProp?.propId && shotProps.length > 0 && !shotProps.includes(spec.motivatedLightProp.propId)) {
+      advise(
+        "lighting_source_ungrounded",
+        `${shot2.shotId} motivatedLightProp "${spec.motivatedLightProp.propId}" is not in visual.props for this shot.`
+      );
+    }
   }
   return findings;
 }
@@ -105124,7 +106127,8 @@ function evaluateShot(ctx, shot2) {
     return { ...shot2.photographic ? { basis } : {}, ...opening ? { opening } : {}, moments: [], ...landing ? { landing } : {}, findings };
   }
   const moments = shot2.moments.map((m2, i2) => evaluateMoment(shot2, m2, i2, shot2.moments.length));
-  findings.push(...alignmentFindings(shot2, !!physical));
+  const sameScene = ctx.shots.filter((other) => other.sceneNo === shot2.sceneNo);
+  findings.push(...alignmentFindings(shot2, !!physical, sameScene));
   if (shot2.feel && shot2.info) {
     if (shot2.cutRole === "insert" && shot2.openingSize && TIGHT_SCALES2.has(shot2.openingSize)) {
       if (!shot2.why) {
@@ -105224,6 +106228,90 @@ function evaluateShot(ctx, shot2) {
       scope: "shot",
       shotId: shot2.shotId,
       message: `${shot2.shotId} uses ${shot2.camera.cameraTechnique} in shorts-9x16 action; fast horizontal pans narrow readability in vertical frames. Prefer Z-axis depth staging (dolly-in/out), vertical tilt, or an explicit micro-move.`
+    });
+  }
+  const plan = shot2.card.shot;
+  const fr = plan?.framing;
+  const eyelineH = plan?.eyeline?.horizontal;
+  const feelInfo = `${shot2.feel ?? ""} ${shot2.info ?? ""}`;
+  if (fr?.leadRoom && fr.subjectPlacement?.horizontal && (eyelineH === "left" || eyelineH === "right")) {
+    const onLeft = fr.subjectPlacement.horizontal === "far-left" || fr.subjectPlacement.horizontal === "left-third";
+    const onRight = fr.subjectPlacement.horizontal === "far-right" || fr.subjectPlacement.horizontal === "right-third";
+    const actuallyShortSided = eyelineH === "left" && onLeft || eyelineH === "right" && onRight;
+    const actuallyOpen = eyelineH === "left" && onRight || eyelineH === "right" && onLeft;
+    if (["short-sided", "choked"].includes(fr.leadRoom.state) && actuallyOpen) {
+      findings.push({
+        code: "framing_leadroom_contradiction",
+        level: "warn",
+        scope: "shot",
+        shotId: shot2.shotId,
+        consequential: true,
+        message: `${shot2.shotId} declares leadRoom "${fr.leadRoom.state}" while eyeline is "${eyelineH}" and subjectPlacement is "${fr.subjectPlacement.horizontal}" (which actually leaves open look room). Pin the subject to the "${eyelineH}" edge or set leadRoom.state to "open".`
+      });
+    } else if (fr.leadRoom.state === "open" && actuallyShortSided) {
+      findings.push({
+        code: "framing_leadroom_contradiction",
+        level: "warn",
+        scope: "shot",
+        shotId: shot2.shotId,
+        consequential: true,
+        message: `${shot2.shotId} declares leadRoom "open" while eyeline is "${eyelineH}" and subjectPlacement is "${fr.subjectPlacement.horizontal}" (pinning gaze against the near edge). Place the subject on the opposite third or declare "short-sided".`
+      });
+    }
+  }
+  if (shot2.photographic && shot2.openingSize && ["els", "ls", "ws", "ms", "mcu"].includes(shot2.openingSize) && ISOLATION_ANXIETY_RE.test(feelInfo) && !shot2.intentionalHoldMotif) {
+    const explicitCentered = fr?.balance === "centered_formal" || fr?.subjectPlacement?.horizontal === "center";
+    const hasSymmetryReason = SYMMETRY_REASON_RE.test(`${fr?.reason ?? ""} ${shot2.why ?? ""}`);
+    if (explicitCentered && !hasSymmetryReason) {
+      findings.push({
+        code: "framing_center_bias_flat",
+        level: "warn",
+        scope: "shot",
+        shotId: shot2.shotId,
+        message: `${shot2.shotId} (${shot2.openingSize}) centers the subject on an isolation/anxiety beat without a symmetry rationale, risking a flat CCTV or passport-photo look. Consider edge_isolated, prop_counterweight, or short_sided framing with deliberate negative space.`
+      });
+    }
+  }
+  if (ctx.format === "shorts-9x16" && fr?.subjectPlacement) {
+    const h2 = fr.subjectPlacement.horizontal;
+    const v = fr.subjectPlacement.vertical;
+    const rightUiHit = h2 === "far-right" && v !== "upper" && Boolean(shot2.openingSize && ["ms", "mcu", "cu", "mfs"].includes(shot2.openingSize));
+    const bottomUiHit = v === "lower" && Boolean(shot2.openingSize && ["els", "ls", "ws"].includes(shot2.openingSize));
+    if (rightUiHit || bottomUiHit) {
+      findings.push({
+        code: "framing_9x16_ui_occlusion",
+        level: "warn",
+        scope: "shot",
+        shotId: shot2.shotId,
+        message: rightUiHit ? `${shot2.shotId} places the subject at far-right in shorts-9x16, overlapping the right-edge social UI buttons. Mirror short-siding to far-left so the face stays clear of overlays.` : `${shot2.shotId} places a distant subject in the lower band of shorts-9x16, overlapping bottom captions/UI. Raise the subject to the mid-lower safe boundary (around y=0.56-0.63) and use the upper vertical expanse as negative space.`
+      });
+    }
+  }
+  const lt = plan?.lighting;
+  if (shot2.photographic && shot2.openingSize && TIGHT_SCALES2.has(shot2.openingSize) && (RESTRAINED_CU_FEEL_RE.test(feelInfo) || LIGHT_TENSION_FEEL_RE.test(feelInfo)) && !BRIGHT_COMEDY_FEEL_RE.test(feelInfo)) {
+    const flatDeclared = lt && (lt.mode === "inherit_scene" || lt.contrastLevel === "flat_neutral" || lt.faceExposure === "even");
+    const noOwnLight = !lt && !plan?.light;
+    const justifiedEven = Boolean(lt?.reason && SYMMETRY_REASON_RE.test(lt.reason));
+    if ((flatDeclared || noOwnLight) && !justifiedEven) {
+      findings.push({
+        code: "lighting_flat_cu_risk",
+        level: "warn",
+        scope: "shot",
+        shotId: shot2.shotId,
+        consequential: false,
+        message: `${shot2.shotId} (${shot2.openingSize}) carries a tense or restrained emotional beat without directional light sculpture, risking a flat front-lit portrait. Author shot_icons.lighting (e.g. angle_and_exposure, rear-rim backlight, shadowed front face, pinpoint eye catchlight, dark background falloff) or explain why even lighting serves the beat.`
+      });
+    }
+  }
+  const lightProse = [plan?.light, shot2.sceneLightingText].filter((s2) => typeof s2 === "string" && Boolean(s2.trim()));
+  if (lightProse.some((t2) => ABSTRACT_LIGHT_RE.test(t2) && !CONCRETE_LIGHT_RE.test(t2))) {
+    findings.push({
+      code: "lighting_abstract_prose",
+      level: "warn",
+      scope: "shot",
+      shotId: shot2.shotId,
+      consequential: false,
+      message: `${shot2.shotId} uses abstract lighting adjectives ("dramatic/cinematic/moody lighting") without naming a concrete light source, camera-relative direction, shadow ratio or background falloff.`
     });
   }
   return {
@@ -105437,6 +106525,32 @@ function evaluateSequenceGroup(ctx, shots, group) {
   const findings = [];
   const active2 = shots.filter((s2) => s2.photographic && s2.stage !== "intent_only");
   findings.push(...evaluateNarrativeCameraProgression(ctx, active2, group));
+  const byScene = /* @__PURE__ */ new Map();
+  for (const shot2 of active2) {
+    if (shot2.sceneNo === void 0) continue;
+    const list2 = byScene.get(shot2.sceneNo) ?? [];
+    list2.push(shot2);
+    byScene.set(shot2.sceneNo, list2);
+  }
+  for (const [sceneNo, members] of byScene) {
+    const steadyArc = members.some((s2) => s2.sceneLightingArc === "steady");
+    const ranks = members.map((s2) => scaleRank(s2.openingSize)).filter((r5) => r5 !== void 0);
+    const escalatesTight = ranks.length >= 3 && Math.max(...ranks) - Math.min(...ranks) >= 2 && members.some((s2) => s2.openingSize && TIGHT_SCALES2.has(s2.openingSize));
+    const hasEmotionalBeat = members.some((s2) => RESTRAINED_CU_FEEL_RE.test(`${s2.feel ?? ""} ${s2.info ?? ""}`));
+    const hasLightingModulation = members.some((s2) => Boolean(s2.card.shot?.light || s2.card.shot?.lighting && s2.card.shot.lighting.mode !== "inherit_scene"));
+    if (!steadyArc && escalatesTight && hasEmotionalBeat && !hasLightingModulation) {
+      const tightShot = members.find((s2) => s2.openingSize && TIGHT_SCALES2.has(s2.openingSize)) ?? members[members.length - 1];
+      findings.push({
+        code: "lighting_arc_flatline",
+        level: "warn",
+        scope: "sequence",
+        shotId: tightShot.shotId,
+        relatedShotIds: members.map((s2) => s2.shotId),
+        scenes: [sceneNo],
+        message: `Scene ${sceneNo} steps closer into ${tightShot.openingSize} across an emotional turn while every shot stays on uniform scene lighting. Deepen contrast, rim backlight, eye catchlight or background falloff on climactic close shots (or set lightingSpec.arc: "steady").`
+      });
+    }
+  }
   const actionShots = active2.filter((s2) => s2.actionEvidence !== "unknown" && s2.cutRole !== "insert");
   if (!actionShots.length) return findings;
   const firstAction = actionShots[0];
@@ -105514,6 +106628,22 @@ function evaluateSequenceGroup(ctx, shots, group) {
   flushFlatRun();
   return findings;
 }
+function evaluateSceneEcuRestraint(allShots) {
+  const byScene = /* @__PURE__ */ new Map();
+  for (const shot2 of allShots) {
+    if (!shot2.photographic || shot2.stage === "intent_only" || shot2.openingSize !== "ecu" || shot2.intentionalHoldMotif || shot2.sceneNo === void 0) continue;
+    byScene.set(shot2.sceneNo, [...byScene.get(shot2.sceneNo) ?? [], shot2]);
+  }
+  return [...byScene].filter(([, ecuShots]) => ecuShots.length >= 2).map(([sceneNo, ecuShots]) => ({
+    code: "ecu_overuse_in_scene",
+    level: "warn",
+    scope: "sequence",
+    shotId: ecuShots[ecuShots.length - 1].shotId,
+    relatedShotIds: ecuShots.map((s2) => s2.shotId),
+    scenes: [sceneNo],
+    message: `Scene ${sceneNo} uses ${ecuShots.length} extreme close-ups (${ecuShots.map((s2) => s2.shotId).join(", ")}). Reserve ECU for one decisive moment per scene so its sensory shock does not fatigue the viewer; widen secondary beats to CU/MCU or justify each isolated detail.`
+  }));
+}
 function resolveSequenceDirecting(ctx) {
   const shots = {};
   for (const shot2 of ctx.shots) {
@@ -105529,9 +106659,50 @@ function resolveSequenceDirecting(ctx) {
     first = end;
   }
   sequenceFindings.push(...evaluateIsolatedPovRuns(ctx.shots));
+  sequenceFindings.push(...evaluateSceneEcuRestraint(ctx.shots));
+  const lc = lightingContractMod();
+  const flaggedArcScenes = new Set(sequenceFindings.filter((f3) => f3.code === "lighting_arc_flatline").flatMap((f3) => f3.scenes ?? []));
+  const byScene = /* @__PURE__ */ new Map();
+  for (const shot2 of ctx.shots) {
+    if (!shot2.photographic || shot2.stage === "intent_only" || shot2.sceneNo === void 0) continue;
+    const list2 = byScene.get(shot2.sceneNo) ?? [];
+    list2.push(shot2);
+    byScene.set(shot2.sceneNo, list2);
+  }
+  for (const [sceneNo, list2] of byScene) {
+    if (list2.length < 4 || flaggedArcScenes.has(sceneNo)) continue;
+    const scene = list2[0].scene;
+    const sceneSpec = scene?.directionDefaults?.lightingSpec;
+    if (!sceneSpec || !sceneSpec.arc || sceneSpec.arc === "steady") continue;
+    const cards = list2.map((s2) => s2.card);
+    const sigs = /* @__PURE__ */ new Set();
+    let hasShift = false;
+    for (const s2 of list2) {
+      const r5 = lc.resolveShotLighting(scene, cards, s2.shotId);
+      if (!r5.structured) {
+        sigs.clear();
+        break;
+      }
+      if (r5.spec?.inShotChange) hasShift = true;
+      sigs.add([r5.spec?.contrastLevel ?? "", r5.spec?.faceExposure ?? "", r5.spec?.backgroundFalloff ?? "", r5.spec?.backlight ? "rim" : ""].join("|"));
+    }
+    const distinctFeels = new Set(list2.map((s2) => (s2.feel ?? "").trim().toLowerCase()).filter(Boolean));
+    if (sigs.size === 1 && !hasShift && distinctFeels.size >= 2) {
+      sequenceFindings.push({
+        code: "lighting_arc_flatline",
+        level: "warn",
+        scope: "sequence",
+        shotId: list2[0].shotId,
+        consequential: false,
+        scenes: [sceneNo],
+        relatedShotIds: list2.map((s2) => s2.shotId),
+        message: `Scene ${sceneNo} declares lighting arc "${sceneSpec.arc}" across ${list2.length} shots, but every shot resolves to identical contrast, face exposure and background falloff. Vary exposure or contrast as the beat turns.`
+      });
+    }
+  }
   return { shots, sequenceFindings };
 }
-var WIDE_SCALES2, MEDIUM_OR_WIDER, TIGHT_SCALES2, FACIAL_READABLE_SCALES, HORIZONTAL_PAN_TECHNIQUES, BODY_CONSEQUENCE_RE, FACIAL_RESPONSE_RE, DETAIL_CUE_RE, FOOTWORK_RE, WITHHELD_GEOGRAPHY_RE, STATIC_CAMERA_RE, isStatic, FACE_CUE, SCENERY, HIDDEN, loadContract, contractCastOf;
+var WIDE_SCALES2, MEDIUM_OR_WIDER, TIGHT_SCALES2, FACIAL_READABLE_SCALES, HORIZONTAL_PAN_TECHNIQUES, BODY_CONSEQUENCE_RE, FACIAL_RESPONSE_RE, DETAIL_CUE_RE, FOOTWORK_RE, WITHHELD_GEOGRAPHY_RE, ISOLATION_ANXIETY_RE, RESTRAINED_CU_FEEL_RE, SYMMETRY_REASON_RE, ABSTRACT_LIGHT_RE, CONCRETE_LIGHT_RE, STATIC_CAMERA_RE, LIGHT_TENSION_FEEL_RE, BRIGHT_COMEDY_FEEL_RE, loadResolverMod, lightingContractMod, isStatic, FACE_CUE, SCENERY, HIDDEN, loadContract, contractCastOf;
 var init_directing_resolver = __esm({
   "src/directing-resolver.ts"() {
     "use strict";
@@ -105549,7 +106720,16 @@ var init_directing_resolver = __esm({
     DETAIL_CUE_RE = /팔찌|손목|반지|목걸이|쪽지|메모|편지|열쇠|초침|방아쇠|칼날|휴대폰\s*화면|\b(bracelets?|wrists?|rings?|necklaces?|notes?|letters?|keys?|triggers?|blades?|second\s*hand|phone\s*screen)\b/i;
     FOOTWORK_RE = /발차기|디딤발|발뒤꿈치|발끝|발을\s*(?:딛|구르)|\b(?:kicks?|kicking|footwork|boots?|heels?|feet|toes?|planted foot|supporting foot)\b/i;
     WITHHELD_GEOGRAPHY_RE = /어둠|암흑|숨어|잠입|은신|화면\s*밖|손전등|안개|\b(darkness|hidden|stealth|infiltrat\w*|off[- ]screen|flashlight|unseen|ambush)\b/i;
+    ISOLATION_ANXIETY_RE = /외로|고립|고독|막막|쓸쓸|불안|답답|막힘|압박|긴장|두려|공포|초조|슬픔|슬프|밀리|\b(lonel\w*|isolat\w*|despair|uneas\w*|anxiet\w*|anxious|trapped|pressure|claustrophob\w*|dread|fear\w*|tense|tension|grief|sad\w*)\b/i;
+    RESTRAINED_CU_FEEL_RE = /참는|참아|눈물|울컥|긴장|불안|압박|충격|경악|고백|결심|결정|한계|슬픔|슬프|두려|공포|분노|말이 나오지|\b(hold\w*\s+back|tears?|tense|tension|uneas\w*|anxiet\w*|shock\w*|confess\w*|resolve|decision|limit|grief|sad\w*|dread|fear\w*|anger|speechless|restrain\w*)\b/i;
+    SYMMETRY_REASON_RE = /대칭|공식|증명|대결|심문|감시|정면\s*호소|데드팬|\b(symmetr\w*|formal|confront\w*|deadpan|surveillance|passport|direct\s+address|interrogat\w*)\b/i;
+    ABSTRACT_LIGHT_RE = /\b(dramatic|cinematic|moody|emotional|atmospheric|nice|good)\s+light(?:ing)?\b/i;
+    CONCRETE_LIGHT_RE = /\b(left|right|back|rear|rim|side|top|overhead|under|window|neon|lamp|screen|sun|moon|candle|shadow|dark|silhouette|catchlight|falloff|practical|key|fill|spot|glow|spill)\b/i;
     STATIC_CAMERA_RE = /^(?:camera\.static|static|fixed|locked(?:[- ]off)?|hold)$/i;
+    LIGHT_TENSION_FEEL_RE = /공포|두려|불안|긴장|불길|무서|초조|고립|고독|외로|슬픔|절망|충격|경악|분노|위압|위협|의심|배신|결심|서늘|\b(fear(?:ful)?|dread|terror|anxiety|anxious|suspense|tension|isolat\w*|lonel\w*|grief|despair|shock\w*|anger|angry|threat\w*|intimidat\w*|suspicion|betray\w*|confront\w*|menac\w*|ominous)\b/i;
+    BRIGHT_COMEDY_FEEL_RE = /코미디|유쾌|웃음|발랄|환희|기쁨|명랑|맑|햇살|밝은\s*낮|따뜻한\s*아침|해방|\b(comedy|comedic|cheerful|bright\s+day\w*|sunny|daytime|joyful|playful|lighthearted|comic|slapstick|warm\s+morning|breezy)\b/i;
+    loadResolverMod = createRequire15(import.meta.url);
+    lightingContractMod = () => loadResolverMod("../../skills/storyboard/references/lighting-contract.js");
     isStatic = (technique2) => !technique2 || STATIC_CAMERA_RE.test(technique2.trim());
     FACE_CUE = /표정|눈빛|눈동자|눈물|얼굴|입술|미소|살짝 웃|눈가|볼이|시선|\b(?:faces?|expressions?|eyes?|gaze|tears?|lips?|smil\w*|blush\w*|cheeks?)\b/i;
     SCENERY = /벽면|벽돌|뒷벽|배경|커튼|바닥|천장|풍경|(?:^|\s)벽(?:이|에|을|$)|\b(?:walls?|bricks?|curtains?|ceiling|floor|scenery|background|backdrop)\b/i;
@@ -105604,10 +106784,13 @@ function imageActing(card, mark, cast, drawn, hidden2, warnings) {
   }
   const view = card.visual?.camera?.view;
   const detail = first && load6("../../skills/storyboard/references/shot-view.js").detailOnly(card);
+  const facialDetailCue = /\b(?:eyes?|pupils?|eyelashes?|tears?|gaze|lips?|mouth|brows?)\b/i.test(`${view?.subject ?? ""} ${view?.crop ?? ""}`);
   const visibleFaces = drawn.filter((id8) => {
     const regions = row3?.visibleRegions?.filter((r5) => r5.actor === id8) ?? [];
-    if (hidden2.includes(id8) || detail || first && (view?.viewerId === id8 || view?.mode === "rear" && id8 === (view.subjectId ?? drawn[0]))) return false;
-    if (regions.some((r5) => ["face", "eyes", "mouth"].includes(r5.part))) return true;
+    const hasFacialRegion = regions.some((r5) => ["face", "eyes", "mouth"].includes(r5.part));
+    const eyeOrMouthDetail = detail && (hasFacialRegion || facialDetailCue && (!view?.subjectId || view.subjectId === id8));
+    if (hidden2.includes(id8) || detail && !eyeOrMouthDetail || first && (view?.viewerId === id8 || view?.mode === "rear" && id8 === (view.subjectId ?? drawn[0]))) return false;
+    if (hasFacialRegion || eyeOrMouthDetail) return true;
     const input2 = card.visual?.characterInputs?.find((p) => p.character === id8);
     if (input2?.visibility && input2.visibility !== "face_visible") return false;
     return !((row3?.visibleHands?.some((h2) => h2.actor === id8) || regions.length) && !regions.some((r5) => r5.part === "head") && !row3?.visibleSubjects?.includes(id8) && row3?.framing?.subjectId !== id8);
@@ -106732,7 +107915,7 @@ function shotVisualDirection(shot2, concise = false, previousDepth = false) {
   const landing = (receiving?.guide ?? guides.find((g) => g.cameraAnchor === "end"))?.imageDirection?.focus;
   const arrival = !previousDepth && rack && landing ? " After the pull, keep " + (Array.isArray(landing) ? landing.join(" and ") + " sharp together" : landing + " sharp") + "." : "";
   const focusWords = !rack ? "" : sentence((rack.from && rack.to ? `Rack focus from ${rack.from} to ${rack.to}` : rack.entry.label.en) + (rack.on ? ", cued by " + rack.on : "")) + arrival;
-  const size2 = words2.frameSizeWords(frame2.size, framingCamera, noPerson, frame2.cutRole, plan.composition) || !viewWords && frame2.crop || "", angle = directions().anglePhrase(frame2.angle, camera.rollDeg);
+  const size2 = words2.frameSizeWords(frame2.size, framingCamera, noPerson, frame2.cutRole, plan.framing || plan.composition) || !viewWords && frame2.crop || "", angle = directions().anglePhrase(frame2.angle, camera.rollDeg);
   const sizeWords = sentence(size2 || ""), angleWords = sentence(angle || "");
   const framing = sentence([concise ? size2?.split(",")[0] : size2, angle, ...directions().framingTerms(shot2)].filter(Boolean).join(", "));
   const orientation = directions().resolveCameraOrientation(shot2);
@@ -106746,19 +107929,23 @@ function shotVisualDirection(shot2, concise = false, previousDepth = false) {
   const depthWords = sentence(depth && rack ? "Opening focus. " + depth : depth) + openingNote;
   const other = picked.filter((t2) => t2.entry && ["camera", "framing"].includes(t2.entry.category) && !t2.entry.fields.movement && !t2.entry.fields.focus && !t2.entry.fields.size && !t2.entry.fields.angle && !(viewWords && t2.entry.fields.viewpoint));
   const accentWords = other.map((t2) => sentence(t2.entry.fields.accent && t2.entry.prompt ? t2.entry.prompt.replace("{cue}", t2.on || t2.entry.fields.cue) : t2.entry.instruction));
+  const framingLock = contract3.antiRecenteringLock ? contract3.antiRecenteringLock(plan.framing) : "";
+  const lightingLock = contract3.lightingLockText ? contract3.lightingLockText(plan.lighting) : "";
   const openingView = [...new Set([
     bearingWords(plan.coverage),
     viewWords || (text2(camera.framing) ? sentence(concise ? text2(camera.framing) : `Opening composition: ${text2(camera.framing)}`) : ""),
     lockWords && !viewWords.includes(lockWords) ? lockWords : "",
+    framingLock,
     directions().opticsWords(camera),
     text2(object4(plan.space).layout),
     text2(object4(plan.space).facing),
-    contract3.compositionText(plan.composition),
+    contract3.framingText ? contract3.framingText(plan.framing, { subject: text2(object4(camera.view).subjectId) }) : "",
+    !plan.framing ? contract3.compositionText(plan.composition) : "",
     contract3.eyelineText(plan.eyeline),
     !viewWords && camera.rear && !other.some((t2) => t2.entry.fields.viewpoint === "rear") ? "View the subject from behind." : "",
     !viewWords && camera.pov && !other.some((t2) => t2.entry.fields.viewpoint === "pov") ? sentence(`Point of view: ${text2(camera.pov) || "the named character"}`) : ""
   ].filter(Boolean))];
-  return { viewWords, lockWords, picked, movement, settle: settle3, moveWords, rack, focusWords, sizeWords, angleWords, framing, depthWords, other, accentWords, openingView, orientationMaintain, angleMaintain, rollMaintain };
+  return { viewWords, lockWords, lightingLock, picked, movement, settle: settle3, moveWords, rack, focusWords, sizeWords, angleWords, framing, depthWords, other, accentWords, openingView, orientationMaintain, angleMaintain, rollMaintain };
 }
 function withOpeningSoundCues(prompt, cards) {
   const base5 = prompt.split("\n").filter((line2) => !/^Opening sound for shot \d+\. (?:As this shot opens|[\d.]+ seconds after this shot opens): /.test(line2)).join("\n");
@@ -106843,21 +108030,24 @@ function sceneShotNotes(card, concise = false, productionOnly = false, untimed =
     beats: [...notes.beats, ...notes.motion].map(english2).filter(Boolean)
   };
 }
-function shotVisualParts(shot2, rows2, common10, end, framing, concise = false, localized = false, previousDepth = false) {
+function shotVisualParts(shot2, rows2, common10, end, framing, concise = false, localized = false, previousDepth = false, lightingLock) {
   const dir = shotVisualDirection(shot2, concise, previousDepth), visual = object4(shot2.visual), camera = object4(visual.camera);
   if (!localized && [dir.depthWords, dir.focusWords].some((words2) => words2 && nonEnglishOutsideQuotes(words2)))
     throw new Error("video_prompt_language: " + shot2.id + " write optical targets in English for this video route.");
   const expression2 = expressionWords(shot2);
   const crop = text2(object4(camera.view).crop).replace(/[.\s]+$/, "");
   const repeatsCrop = (value2) => !!crop && text2(value2).replace(/[.\s]+$/, "") === crop;
-  const rowKind = (key) => key === "camera" ? "camera" : ["shotLight", "attention"].includes(key) ? "design" : "space";
+  const rowKind = (key) => key === "camera" ? "camera" : key === "attention" ? "design" : key === "shotLight" ? "lighting_lock" : "space";
+  const hasLock = Boolean(lightingLock && lightingLock.trim());
   const parts = [
     { kind: "framing", text: repeatsCrop(framing) ? "" : framing },
     { kind: "framing", text: dir.framing },
     ...dir.openingView.map((text8) => ({ kind: "view", text: text8 })),
+    ...dir.lightingLock ? [{ kind: "lighting_lock", text: dir.lightingLock }] : [],
     ...previousDepth ? [{ kind: "focus", text: dir.focusWords }, { kind: "depth", text: dir.depthWords }] : [{ kind: "depth", text: dir.depthWords }, { kind: "focus", text: dir.focusWords }],
     ...dir.accentWords.map((text8) => ({ kind: "accent", text: text8 })),
-    ...Object.entries(rows2).filter(([key, row3]) => key !== "soundPerspective" && !common10[key] && !(key === "continuityChange" && heldMove.test(text2(camera.movement)) && repeatsCrop(row3.value))).map(([key, row3]) => ({ kind: rowKind(key), text: attributeWords(key, row3, camera) })),
+    ...Object.entries(rows2).filter(([key, row3]) => key !== "soundPerspective" && !common10[key] && !(hasLock && (key === "lighting" || key === "shotLight")) && !(key === "continuityChange" && heldMove.test(text2(camera.movement)) && repeatsCrop(row3.value))).map(([key, row3]) => ({ kind: rowKind(key), text: attributeWords(key, row3, camera) })),
+    ...hasLock ? [{ kind: "lighting_lock", text: lightingLock.trim() }] : [],
     { kind: "settle", text: dir.settle && sentence("Closing frame: " + dir.settle) },
     { kind: "expression", text: expression2 && sentence("Expressions: " + expression2) },
     { kind: "end", text: end && sentence("End on " + end) }
@@ -106865,8 +108055,8 @@ function shotVisualParts(shot2, rows2, common10, end, framing, concise = false, 
   const seen = /* @__PURE__ */ new Set();
   return parts.filter((part) => typeof part.text === "string" && Boolean(part.text) && (localized || !nonEnglishOutsideQuotes(part.text)) && !seen.has(part.text) && Boolean(seen.add(part.text)));
 }
-function shotVisualWords(shot2, rows2, common10, end, framing, concise = false) {
-  return shotVisualParts(shot2, rows2, common10, end, framing, concise).map((part) => part.text).join(" ");
+function shotVisualWords(shot2, rows2, common10, end, framing, concise = false, lightingLock) {
+  return shotVisualParts(shot2, rows2, common10, end, framing, concise, false, false, lightingLock).map((part) => part.text).join(" ");
 }
 function compileVideoPrompt(shot2, source4, names = {}, options = {}) {
   const plan = object4(shot2.shot), visual = object4(shot2.visual), frames2 = object4(visual.frames), camera = object4(visual.camera);
@@ -107293,12 +108483,12 @@ function checkContinuousPrompt(prompt, script, compilerFrame) {
   }
   checkSpeechInstructions(prose2, script);
 }
-function boardWords(card, scene, plannedMove, { residual = false, previousDepth = false, previousFraming = false } = {}) {
+function boardWords(card, scene, plannedMove, { residual = false, previousDepth = false, previousFraming = false, lightingLock = "" } = {}) {
   const coverage = resolvedDirection(scene, [card]), notes = sceneShotNotes(card, false, true, true);
   const rows2 = { ...coverage.common, ...coverage.shots[0] };
   const own = card.shot?.cameraWork?.technique;
   if (own && own !== "camera.static" && !previousFraming) delete rows2.cameraPolicy;
-  const parts = shotVisualParts(card, rows2, {}, residual ? "" : notes.end, card.timeline?.framing, false, true, previousDepth).filter((part) => part.kind !== "camera" || !plannedMove);
+  const parts = shotVisualParts(card, rows2, {}, residual ? "" : notes.end, card.timeline?.framing, false, true, previousDepth, lightingLock).filter((part) => part.kind !== "camera" || !plannedMove);
   const compilerFrame = previousFraming ? void 0 : parts.filter((part) => part.kind === "framing" && part.text !== card.timeline?.framing && /^(?:Tight )?close-up of (?:one part of )?the subject[,.]/i.test(part.text)).at(-1)?.text;
   const performance3 = residual ? [] : [notes.blocking, ...!card.moments?.length ? [notes.action] : [], ...notes.beats, notes.sound, card.sound?.diegetic];
   const extra = [...performance3, rows2.soundPerspective && attributeWords("soundPerspective", rows2.soundPerspective)];
@@ -107891,7 +109081,15 @@ function momentImageBasis(card, momentId, board, previousDepth = false) {
   const { id: id8, beatKey, visible: visible2, atFrame, referenceUse } = moment;
   return pictureBasis(card, guide, { id: id8, beatKey, visible: visible2, atFrame, referenceUse }, board, previousDepth);
 }
-function pictureBasis(card, guide, state3, board, previousDepth = false) {
+function resolvedStructuredLightingForBasis(card, guide, board) {
+  const scene = board?.STRUCTURE?.scenes.find((row3) => row3.no === card.scene);
+  const cards = (board?.SCENES ?? []).filter((row3) => row3.scene === card.scene);
+  const resolved = lightingContract2().resolveShotLighting(scene, cards.length ? cards : [card], card.id);
+  if (!resolved.structured) return void 0;
+  const phase = lightingContract2().guideLightingPhase(card, guide);
+  return { source: resolved.source, phase, spec: resolved.spec, sceneSpec: resolved.sceneSpec };
+}
+function pictureBasis(card, guide, state3, board, previousDepth = false, omitLighting = false) {
   const { shot: shot2, visual } = card;
   if (guide && card.moments?.length) {
     const scene = board?.STRUCTURE?.scenes.find((row3) => row3.no === card.scene);
@@ -107903,6 +109101,7 @@ function pictureBasis(card, guide, state3, board, previousDepth = false) {
     if (sample2 != null && sample2 > 0 && sample2 < 1) state3.sample = sample2;
   }
   const rack = shot2?.techniques?.find((t2) => t2.id === "camera.rack-focus");
+  const structuredLight = omitLighting ? void 0 : resolvedStructuredLightingForBasis(card, guide, board);
   return createHash29("sha256").update(JSON.stringify({
     ...state3,
     ...!previousDepth && guide?.cameraAnchor === "end" && !guide.imageDirection && rack?.to ? { landingFocus: rack.to } : {},
@@ -107912,7 +109111,9 @@ function pictureBasis(card, guide, state3, board, previousDepth = false) {
       ...!previousDepth && !rack && !isOpening(guide) && guide.imageDirection.focus && shot2?.depth?.mode === "moderate" ? { depthMode: "moderate" } : {},
       ...isOpening(guide) ? { expression: visual?.expression, depth: shot2?.depth, optics: visual?.camera, techniques: shot2?.techniques } : guide?.cameraAnchor === "end" ? { landing: shot2?.landing, techniques: shot2?.techniques } : {}
     } : {},
-    ...shot2?.light ? { light: shot2.light } : {},
+    ...!omitLighting && shot2?.light ? { light: shot2.light } : {},
+    ...structuredLight ? { structuredLighting: structuredLight } : {},
+    ...shot2?.framing ? { shotFraming: shot2.framing } : {},
     camera: shot2?.cameraWork,
     location: shot2?.location,
     angle: shot2?.angle,
@@ -107985,7 +109186,18 @@ function pictureSlots(win, card, includeScene = true) {
 function stagedGuide(preview4, key) {
   return key === "start" ? preview4.start : key === "end" ? preview4.end : preview4.waypoints?.[Number(key.slice(6))];
 }
-function stagedPictureGap(win, card, key, imageSha256, guideDigest, previousDepth = false) {
+function previewProxyDigests(preview4) {
+  if (!preview4) return [];
+  return [
+    preview4.start,
+    preview4.middle,
+    preview4.end,
+    ...Object.values(preview4.waypoints ?? {}),
+    preview4.lightStudy?.start,
+    preview4.lightStudy?.end
+  ].map((g) => g?.sha256).filter((s2) => typeof s2 === "string" && !!s2);
+}
+function stagedPictureGap(win, card, key, imageSha256, guideDigest, previousDepth = false, relight = false) {
   const pins = card.visual?.stagedPictures;
   const preview4 = stagedPreview(card), pin = pins?.[key], guide = preview4 && stagedGuide(preview4, key);
   if (!preview4 || !guide) return "the slot has no current Blender guide";
@@ -107994,8 +109206,11 @@ function stagedPictureGap(win, card, key, imageSha256, guideDigest, previousDept
   if (pin.guide !== guide.sha256) return "its Blender guide changed after adoption";
   if (pin.image !== imageSha256) return "the file is not the picture that was adopted";
   if (guideDigest(guide.path) !== pin.guide) return "its Blender guide file changed after adoption";
-  if (pin.basis !== stagedPictureBasis(card, win, key, previousDepth)) return "the direction, cast or place it was drawn for changed";
-  if ([preview4.start, preview4.middle, preview4.end, ...Object.values(preview4.waypoints ?? {})].some((g) => g?.sha256 === imageSha256))
+  if (pin.basis !== stagedPictureBasis(card, win, key, previousDepth)) {
+    const canRelight = relight && Boolean(pin.nonLightingBasis) && pin.nonLightingBasis === stagedPictureBasisWithoutLighting(card, win, key, previousDepth);
+    if (!canRelight) return "the direction, cast or place it was drawn for changed";
+  }
+  if (previewProxyDigests(preview4).includes(imageSha256))
     return "it is a Blender guide, not a finished picture";
 }
 function savedPictureGap(win, card, key, file3, dir) {
@@ -108007,16 +109222,43 @@ function savedPictureGap(win, card, key, file3, dir) {
   const image2 = digest12(file3);
   return image2 ? stagedPictureGap(win, card, key, image2, digest12) : "the file is missing or outside the storyboard folder";
 }
-function stagedPictureBasis(card, win, key, previousDepth = false) {
+function stripLightingDirection(defaults) {
+  if (!defaults || typeof defaults !== "object") return defaults;
+  const { lighting: _l, lightingSpec: _ls, ...rest } = defaults;
+  return rest;
+}
+function stagedPictureBasisWithoutLighting(card, win, key, previousDepth = false) {
   const row3 = key === "end" ? card.visual?.guideFrames?.find((g) => g.cameraAnchor === "end") : key.startsWith("guide-") ? card.visual?.guideFrames?.[Number(key.slice(6)) - 1] : void 0;
   const scene = win.STRUCTURE?.scenes.find((s2) => s2.no === card.scene);
-  const basis = row3 ? guideImageBasis(card, row3, win, previousDepth) : startImageBasis(card, win.FORMAT, sceneImageDirection(win, card));
+  const nonLightSceneWords = sceneRuleWords(win, card, ["axis", "continuity", "continuityChange", "attention", "depthPolicy", "lensPolicy"]).join(" ");
+  const basis = row3 ? pictureBasis(card, row3, row3.momentIds?.[0] ? (() => {
+    const m2 = card.moments?.find((x2) => x2.id === row3.momentIds[0]);
+    return m2 ? { id: m2.id, beatKey: m2.beatKey, visible: m2.visible, atFrame: m2.atFrame, referenceUse: m2.referenceUse } : { id: row3.id, visible: row3.picture };
+  })() : { id: row3.id, visible: row3.picture }, win, previousDepth, true) : startImageBasis(card, win.FORMAT, nonLightSceneWords, void 0, true);
   return routingHash({
     basis,
     format: win.FORMAT,
     scene: card.scene,
     beat: card.pictureBeat,
-    direction: scene?.directionDefaults,
+    direction: stripLightingDirection(scene?.directionDefaults),
+    location: scene?.locationId,
+    framing: card.timeline?.framing,
+    characters: card.visual?.characterInputs,
+    selection: card.visual?.guideFrames?.map((g) => g.visibleSubjects)
+  });
+}
+function stagedPictureBasis(card, win, key, previousDepth = false) {
+  const row3 = key === "end" ? card.visual?.guideFrames?.find((g) => g.cameraAnchor === "end") : key.startsWith("guide-") ? card.visual?.guideFrames?.[Number(key.slice(6)) - 1] : void 0;
+  const scene = win.STRUCTURE?.scenes.find((s2) => s2.no === card.scene);
+  const basis = row3 ? guideImageBasis(card, row3, win, previousDepth) : startImageBasis(card, win.FORMAT, sceneImageDirection(win, card), win);
+  const dir = scene?.directionDefaults;
+  const cleanedDefaults = dir?.lightingSpec ? { ...dir, lightingSpec: lightingContract2().physicalSceneLightingSpec(dir.lightingSpec) } : dir;
+  return routingHash({
+    basis,
+    format: win.FORMAT,
+    scene: card.scene,
+    beat: card.pictureBeat,
+    direction: cleanedDefaults,
     location: scene?.locationId,
     framing: card.timeline?.framing,
     characters: card.visual?.characterInputs,
@@ -108026,13 +109268,14 @@ function stagedPictureBasis(card, win, key, previousDepth = false) {
 function openingImageStale(win, card, image2) {
   const scene = win.STRUCTURE?.scenes.find((row3) => row3.no === card.scene);
   const source4 = Object.values(card.pictureSources ?? {}).find((pin) => pin.image === image2);
-  if (source4 && (source4.opening !== pictureOpening(card, scene) || source4.basis && source4.basis !== startImageBasis(card, win.FORMAT, sceneImageDirection(win, card)))) return true;
+  if (source4 && (source4.opening !== pictureOpening(card, scene) || source4.basis && source4.basis !== startImageBasis(card, win.FORMAT, sceneImageDirection(win, card), win))) return true;
   return card.visual?.frames?.start === image2 && imageFramingStatus(card, win).status === "stale";
 }
-function startImageBasis(shot2, format, imageContextWords) {
+function startImageBasis(shot2, format, imageContextWords, board, omitLighting = false) {
   const plan = shot2.shot ?? {}, visual = shot2.visual ?? {};
   const start = openingMark(shot2);
   const owned = !!start?.imageDirection && !!shot2.moments?.length;
+  const structuredLight = omitLighting ? void 0 : board ? resolvedStructuredLightingForBasis(shot2, start, board) : plan.lighting ? { source: "shot", phase: lightingContract2().guideLightingPhase(shot2, start), spec: lightingContract2().physicalShotLighting(plan.lighting) } : void 0;
   return createHash29("sha256").update(JSON.stringify({
     format,
     ...start?.imageDirection ? { mark: imageMarkBasis(shot2), cameraWork: plan.cameraWork, feel: plan.feel, info: plan.info } : {},
@@ -108043,8 +109286,10 @@ function startImageBasis(shot2, format, imageContextWords) {
     angle: plan.angle,
     azimuth: plan.coverage?.azimuth,
     viewDescription: plan.coverage?.viewDescription,
-    ...plan.light ? { light: plan.light } : {},
-    space: plan.space,
+    ...!omitLighting && plan.light ? { light: plan.light } : {},
+    ...structuredLight ? { structuredLighting: structuredLight } : {},
+    ...plan.framing ? { shotFraming: plan.framing } : {},
+    space: omitLighting && plan.space && typeof plan.space === "object" ? (({ light: _l, ...s2 }) => s2)(plan.space) : plan.space,
     composition: plan.composition,
     eyeline: plan.eyeline,
     depth: plan.depth,
@@ -108071,7 +109316,7 @@ function imageFramingStatus(shot2, win, boardDir) {
   const frames2 = visual?.frames;
   const availability = !boardDir ? void 0 : frames2?.start && existsSync30(resolve9(boardDir, frames2.start)) ? "present" : "missing";
   const promptHash = typeof visual?.bgPrompt === "string" ? createHash29("sha256").update(visual.bgPrompt).digest("hex") : null;
-  const changed = !!frames2?.startBasis && frames2.startBasis !== startImageBasis(shot2, win.FORMAT, sceneImageDirection(win, shot2)) || !!frames2?.startPromptSha256 && frames2.startPromptSha256 !== promptHash;
+  const changed = !!frames2?.startBasis && frames2.startBasis !== startImageBasis(shot2, win.FORMAT, sceneImageDirection(win, shot2), win) || !!frames2?.startPromptSha256 && frames2.startPromptSha256 !== promptHash;
   return {
     id: shot2.id,
     image: frames2?.start,
@@ -108081,7 +109326,7 @@ function imageFramingStatus(shot2, win, boardDir) {
     note: "Current means saved staging and prompt inputs match, not that the image obeys them. Inspect the pixels before reuse."
   };
 }
-var load9, productionEvents, matchesStagedPicture, pinnedPicture;
+var load9, lightingContract2, productionEvents, matchesStagedPicture, pinnedPicture;
 var init_shot_image_basis = __esm({
   "src/shot-image-basis.ts"() {
     "use strict";
@@ -108090,6 +109335,7 @@ var init_shot_image_basis = __esm({
     init_shot_composition();
     init_video_prompt();
     load9 = createRequire21(import.meta.url);
+    lightingContract2 = () => load9("../../skills/storyboard/references/lighting-contract.js");
     productionEvents = (events2) => load9("../../skills/_shared/scene-acting.js").productionPerformance(events2);
     matchesStagedPicture = (...args) => !stagedPictureGap(...args);
     pinnedPicture = (win, card, key, dir) => pictureSlots(win, card).some((slot2) => slot2.key === key && !savedPictureGap(win, card, key, slot2.file, dir));
@@ -108641,9 +109887,24 @@ function reviewPacket(episode, board, sceneNo, confineRoot, shotId, context3, cr
   const whole = shotId && !credit ? receiptAt(episode, sceneNo, confineRoot).record : null;
   const approvedWhole = whole && (!record4 || whole.reviewedAt > record4.reviewedAt) ? whole.approvedBaseline ?? (whole.verdict === "ready" ? whole.shotDirections : void 0) : void 0;
   const baseline = approvedWhole ?? record4?.approvedBaseline ?? record4?.shotDirections;
+  const lightingMod = load10("../../skills/storyboard/references/lighting-contract.js");
+  const currentLightingSnapshots = Object.fromEntries(members.flatMap((card, idx) => {
+    const id8 = card.id ?? "shot-" + (idx + 1);
+    const snap = effectiveShotLightingSnapshot(scene, members, card.id);
+    return snap ? [[id8, snap]] : [];
+  }));
+  const wholeLightDiag = whole?.diagnostics?.lighting;
+  const recLightDiag = record4?.diagnostics?.lighting;
+  const baselineLighting = (whole && (!record4 || whole.reviewedAt > record4.reviewedAt) ? wholeLightDiag?.approvedBaseline ?? (whole.verdict === "ready" ? wholeLightDiag?.snapshots : void 0) : void 0) ?? recLightDiag?.approvedBaseline ?? recLightDiag?.snapshots;
   const directionChanges = {};
   for (const [idx, card] of cards.entries()) {
     const id8 = card.id ?? "shot-" + (idx + 1);
+    if (baselineLighting?.[id8] && currentLightingSnapshots[id8]) {
+      const cmp = compareShotLighting(baselineLighting[id8], currentLightingSnapshots[id8]);
+      for (const reg of cmp.regressions) {
+        advice.push(`lighting_emotion_regression: ${id8} ${reg}`);
+      }
+    }
     const depth = card.shot?.depth;
     const photographic = byCard.get(card)?.photographic === true;
     if (photographic) for (const issue2 of related[idx].conflicts) {
@@ -108978,7 +110239,16 @@ function reviewPacket(episode, board, sceneNo, confineRoot, shotId, context3, cr
       angle: s2.shot?.angle,
       ...s2.visual?.camera?.rollDeg !== void 0 ? { rollDeg: (s2.visual?.camera).rollDeg } : {},
       light: s2.shot?.light,
+      ...s2.shot?.lighting ? { lighting: s2.shot.lighting } : {},
+      ...s2.shot?.framing ? { framingPlan: s2.shot.framing } : {},
+      ...s2.shot?.composition ? { composition: s2.shot.composition } : {},
+      ...s2.shot?.space ? { space: s2.shot.space } : {},
       observedReads: notes.shots[s2.id ?? ""],
+      ...(() => {
+        const resolved = lightingMod.resolveShotLighting(scene, members, s2.id);
+        const summary2 = lightingMod.summarizeLighting(resolved);
+        return summary2 ? { lightingSummary: summary2 } : {};
+      })(),
       ...shotCtx?.cycleId ? { cycleId: shotCtx.cycleId } : {},
       ...shotCtx?.cycleSteps?.length ? { cycleSteps: shotCtx.cycleSteps } : {},
       ...guide?.basis ? { directingBasis: guide.basis } : {},
@@ -109000,8 +110270,6 @@ function reviewPacket(episode, board, sceneNo, confineRoot, shotId, context3, cr
         ...imageProjection(s2, row3)
       })),
       ...s2.shot?.depth ? { depth: s2.shot.depth } : {},
-      ...s2.shot?.composition ? { composition: s2.shot.composition } : {},
-      ...s2.shot?.space ? { space: s2.shot.space } : {},
       // A reader sees what the take will read: on a shot-video board a shot's call takes its action from its states.
       ...s2.moments ? { moments: s2.moments, boundaryBefore: s2.boundaryBefore, duration: s2.duration, edit: s2.edit } : {},
       techniques: s2.shot?.techniques,
@@ -109058,6 +110326,7 @@ function reviewPacket(episode, board, sceneNo, confineRoot, shotId, context3, cr
       event: scene?.event,
       turn: scene?.turn,
       emotion: scene?.videoDirection?.emotion,
+      ...scene?.directionDefaults?.lightingSpec?.arc ? { sceneLightingArc: scene.directionDefaults.lightingSpec.arc } : {},
       direction: scene?.directionDefaults,
       exit: scene?.exitTransition,
       pictures: scene?.pictureBeats,
@@ -109228,7 +110497,8 @@ function validateReview(packet, review2, isV2, recorded = false) {
 function recordSceneCameraReview(episode, board, sceneNo, expectedRevision, input2, expectedFileHash, shotId) {
   const { openShotIds, ...reading } = cameraAssessment.parse(input2);
   const attention = Object.fromEntries(reading.assessments.flatMap((row3) => row3.attention ? row3.shotIds.map((id8) => [id8, row3.attention]) : []));
-  const review2 = { ...reading, assessments: reading.assessments.map(({ attention: _attention, ...row3 }) => row3) };
+  const lightingObservations = Object.fromEntries(reading.assessments.flatMap((row3) => row3.lightingObservation ? row3.shotIds.map((id8) => [id8, row3.lightingObservation]) : []));
+  const review2 = { ...reading, assessments: reading.assessments.map(({ attention: _attention, lightingObservation: _lo, ...row3 }) => row3) };
   const previous = receiptAt(episode, sceneNo, void 0, shotId);
   const notes = playbackNotes().receipt(join19(episode, "storyboard"), sceneNo);
   const context3 = cameraContext(episode, board);
@@ -109261,13 +110531,25 @@ function recordSceneCameraReview(episode, board, sceneNo, expectedRevision, inpu
     throw new Error("camera_review_resolution_required: describe the correction verified against the previous findings");
   const rejectedShots = review2.verdict === "needs_changes" && ownShots ? Object.fromEntries(packet.shots.filter(({ id: id8 }) => openShotIds?.includes(id8) ?? true).map(({ id: id8 }) => [id8, shotEvidence(board, id8, packet.pictures)])) : void 0;
   const approvedBaseline = review2.verdict === "ready" ? shotDirections : previous.record?.approvedBaseline ?? (previous.record?.verdict === "ready" ? previous.record.shotDirections : void 0);
+  const lightingSnapshots = Object.fromEntries(sceneCards.flatMap((card, idx) => {
+    const id8 = card.id ?? "shot-" + (idx + 1);
+    const snap = effectiveShotLightingSnapshot(sceneObj, sceneCards, card.id);
+    return snap ? [[id8, snap]] : [];
+  }));
+  const prevLighting = previous.record?.diagnostics?.lighting;
+  const approvedLightingBaseline = review2.verdict === "ready" ? Object.keys(lightingSnapshots).length ? lightingSnapshots : void 0 : prevLighting?.approvedBaseline ?? (previous.record?.verdict === "ready" ? prevLighting?.snapshots : void 0);
+  const lightingDiag = Object.keys(lightingSnapshots).length || Object.keys(lightingObservations).length || approvedLightingBaseline ? {
+    ...Object.keys(lightingSnapshots).length ? { snapshots: lightingSnapshots } : {},
+    ...approvedLightingBaseline ? { approvedBaseline: approvedLightingBaseline } : {},
+    ...Object.keys(lightingObservations).length ? { observations: lightingObservations } : {}
+  } : void 0;
   const receipt = (scoped, approvedBaseline2) => receiptSchema4.parse({
     version: 1,
     sceneNo,
     revision: packet.base,
     directionRevision: packet.directionRevision,
     pictures: packet.pictures,
-    diagnostics: { ...packet.diagnostics, ...ownShots ? { scoped } : {}, ...openShotIds ? { openShotIds } : {}, ...Object.keys(attention).length ? { attention } : {} },
+    diagnostics: { ...packet.diagnostics, ...ownShots ? { scoped } : {}, ...openShotIds ? { openShotIds } : {}, ...Object.keys(attention).length ? { attention } : {}, ...lightingDiag ? { lighting: lightingDiag } : {} },
     shotDirections,
     ...rejectedShots ? { rejectedShots } : {},
     ...approvedBaseline2 ? { approvedBaseline: approvedBaseline2 } : {},
@@ -109474,12 +110756,15 @@ var init_scene_camera_review = __esm({
       observation: text3,
       alternative: text3,
       reason: text3,
+      lightingObservation: text3.optional().describe("Optional observed lighting direction, face shadow side, rim separation, eye catchlight and background falloff."),
       modelDiscretion: external_exports.literal(true).optional().describe("For one legacy shot without a camera decision, explicitly leave its camera to the model and explain why."),
       conflictResolutions: external_exports.array(conflictResolution).min(1).optional().describe("Required per unresolved conflict on this shot before recording ready without revising the board."),
       attention: external_exports.object({
         first: text3.describe("What drew your eye first in the frame, or in the planned crop before pictures exist. Write it before reading feel, info or why."),
         change: text3.describe("What looks different just before and just after the trigger, and on whom or what."),
-        rival: text3.describe("The strongest competing face, object or action, with its size when measured, and why it loses. Record needs_changes when it wins.")
+        rival: text3.describe("The strongest competing face, object or action, with its size when measured, and why it loses. Record needs_changes when it wins."),
+        spaceRead: text3.optional().describe("Optional emotional space check: how negative space, lead room, headroom or foreground framing shapes feeling vs a flat centered CCTV/passport frame."),
+        lightingObservation: text3.optional().describe("Optional lighting check: directional key/backlight, facial shadow modeling, eye catchlight and background falloff vs flat front lighting.")
       }).strict().optional().describe("Required on a shot-video v2 board for each photographic shot this review approves, in a row of its own.")
     }).strict();
     cameraAssessment = external_exports.object({
@@ -109515,7 +110800,19 @@ var init_scene_camera_review = __esm({
       landing: external_exports.string().optional(),
       closingSize: external_exports.string().optional(),
       closingSubject: external_exports.string().optional(),
-      cutRole: external_exports.string().optional()
+      cutRole: external_exports.string().optional(),
+      framingBalance: external_exports.string().optional(),
+      framingHorizontal: external_exports.string().optional(),
+      framingLeadRoom: external_exports.string().optional(),
+      framingHeadroom: external_exports.string().optional(),
+      framingForeground: external_exports.string().optional(),
+      light: external_exports.string().optional(),
+      lightingMode: external_exports.string().optional(),
+      lightingKey: external_exports.string().optional(),
+      lightingContrast: external_exports.string().optional(),
+      lightingFaceExposure: external_exports.string().optional(),
+      lightingEyeLight: external_exports.string().optional(),
+      lightingBackgroundFalloff: external_exports.string().optional()
     }).strict();
     receiptSchema4 = cameraAssessment.extend({
       directionRevision: external_exports.string().optional(),
@@ -111494,10 +112791,12 @@ function isBodiedFraming(card, guide) {
   const shot2 = card.shot ?? {};
   const visual = card.visual ?? {};
   if (guideFraming.size) {
-    return !HEAD_ONLY_SHOT_SIZES.has(String(guideFraming.size).toLowerCase());
+    const s2 = String(guideFraming.size).toLowerCase();
+    return !HEAD_ONLY_SHOT_SIZES.has(s2) && !TINY_DISTANT_SHOT_SIZES.has(s2);
   }
   if (["object", "detail"].includes(String(visual.camera?.view?.subjectType ?? "").toLowerCase())) return false;
-  if (HEAD_ONLY_SHOT_SIZES.has(String(shot2.size ?? "").toLowerCase())) return false;
+  const shotSize = String(shot2.size ?? "").toLowerCase();
+  if (HEAD_ONLY_SHOT_SIZES.has(shotSize) || TINY_DISTANT_SHOT_SIZES.has(shotSize)) return false;
   return true;
 }
 function knownBoardCharacters(board) {
@@ -112094,7 +113393,7 @@ function manageCharacterProportion(raw) {
       return retireOutfitFrame(realpathSync15.native(path28.resolve(input2.episodeDir)), input2.frameId, input2.rationale);
   }
 }
-var load11, FFMPEG, PROPORTION_MANIFEST_FILE, PROPORTION_REVIEWS_DIR, FRAMINGS, BASELINE_FRAMINGS, VIEWPOINTS, POSTURES, OCCLUSIONS, PERSPECTIVES, DEFAULT_TOLERANCES, SHA256_RE, VERSION_RE, SLUG_RE, FLOAT_EPS, boxTuple, landmarksSchema, directMetricsSchema, tolerancesSchema, r4, r3, r2, r1, baselineReferenceInputSchema, registerBaselineSchema, inspectBaselineSchema, planOutfitPreviewSchema, characterObservationSchema, ATTACHMENT_ROLES, attachmentSchema, reviewProportionSchema, storedReceiptSchema, resolveManualReviewSchema, planCorrectionSchema, outfitOnly, HEAD_ONLY_SHOT_SIZES, checkGateSchema, frameId, approveOutfitSchema, outfitFramesSchema, retireOutfitSchema, characterProportionSchema, batchScope, proportionBatchSchema;
+var load11, FFMPEG, PROPORTION_MANIFEST_FILE, PROPORTION_REVIEWS_DIR, FRAMINGS, BASELINE_FRAMINGS, VIEWPOINTS, POSTURES, OCCLUSIONS, PERSPECTIVES, DEFAULT_TOLERANCES, SHA256_RE, VERSION_RE, SLUG_RE, FLOAT_EPS, boxTuple, landmarksSchema, directMetricsSchema, tolerancesSchema, r4, r3, r2, r1, baselineReferenceInputSchema, registerBaselineSchema, inspectBaselineSchema, planOutfitPreviewSchema, characterObservationSchema, ATTACHMENT_ROLES, attachmentSchema, reviewProportionSchema, storedReceiptSchema, resolveManualReviewSchema, planCorrectionSchema, outfitOnly, HEAD_ONLY_SHOT_SIZES, TINY_DISTANT_SHOT_SIZES, checkGateSchema, frameId, approveOutfitSchema, outfitFramesSchema, retireOutfitSchema, characterProportionSchema, batchScope, proportionBatchSchema;
 var init_character_proportion = __esm({
   "src/character-proportion.ts"() {
     "use strict";
@@ -112354,6 +113653,7 @@ var init_character_proportion = __esm({
     }).strict();
     outfitOnly = (receipt, id8) => !!receipt?.characters.some((c) => c.characterId === id8 && c.outfitComparison?.mismatches.length && !c.recommendedCorrection);
     HEAD_ONLY_SHOT_SIZES = /* @__PURE__ */ new Set(["cu", "choker", "ecu", "reaction", "insert", "close-up", "extreme-close-up"]);
+    TINY_DISTANT_SHOT_SIZES = /* @__PURE__ */ new Set(["els", "ews"]);
     checkGateSchema = external_exports.object({
       action: external_exports.literal("check_gate"),
       channelDir: external_exports.string().min(1),
@@ -113444,13 +114744,14 @@ function parseVideoArgs(tool2, input2) {
   for (const key of Object.keys(args)) if (!allowed.includes(key)) throw new Error("Unsupported " + tool2 + " argument: " + key);
   return adapter2.schema.parse(args);
 }
-function sceneInputCapabilities(tool2) {
+function sceneInputCapabilities(tool2, model3) {
   const fields3 = FRAME_FIELDS[tool2], adapter2 = VIDEO_ADAPTERS[tool2];
   const schemaFields = adapter2 ? keys3(adapter2.schema) : [];
+  const timedImages2 = tool2 === "astra_genai_img2video" && model3 === "minimax-h3" ? false : Boolean(adapter2?.timedImages);
   return {
     fpsField: schemaFields.includes("frameRate") ? "frameRate" : schemaFields.includes("fps") ? "fps" : null,
     frameAccurateCuts: false,
-    timedImages: Boolean(adapter2?.timedImages),
+    timedImages: timedImages2,
     shotScopedReferences: false,
     frameAddressedNativeDialogue: false,
     openingImage: Boolean(fields3) || tool2 === "higgsfield_scene",
@@ -113638,8 +114939,18 @@ function speechVideoCapabilities(provider, model3, operation, subjectReferences 
   };
   const localReference = provider === "mlx" && LOCAL_VIDEO_MODELS.fasth3_omni_reference.acceptsModel(model3);
   if (operation === "reference" && (localReference || ["minimax", "heygen", "higgsfield"].includes(provider))) return { provider, model: model3, audioConditioning: false, lipSync: false, postLipSync: false, nativeSpeech: true, evidence: "Native speech from the prompt dialogue with an optional voice sample; voice identity is imitation, not preserved audio" };
+  if (provider === "astra-genai" && operation === "reference" && model3 === "minimax-h3")
+    return {
+      provider,
+      model: model3,
+      audioConditioning: false,
+      lipSync: false,
+      postLipSync: false,
+      nativeSpeech: true,
+      evidence: "MiniMax H3 reference-to-video speaks authored dialogue natively with up to three pinned <Audio N> voice samples; voice identity is imitation, not preserved audio"
+    };
   if (provider === "astra-genai" && (operation === "reference" || operation === "image" && model3 === "ltx-2.5-22b-distilled" && subjectReferences)) return { provider, model: model3, audioConditioning: false, lipSync: false, postLipSync: false, nativeSpeech: true, evidence: "MSR speaks the prompt dialogue with lip movement into its own soundtrack; it takes no line audio" };
-  if (operation === "audio" && (provider === "astra" || provider === "astra-genai-desktop" || provider === "ltx-api" || provider === "ltx-desktop-local" || provider === "astra-genai" && GENAI_VIDEO_MODELS.some((id8) => id8 === model3)))
+  if (operation === "audio" && (provider === "astra" || provider === "astra-genai-desktop" || provider === "ltx-api" || provider === "ltx-desktop-local" || provider === "astra-genai" && GENAI_LTX_VIDEO_MODELS.some((id8) => id8 === model3)))
     return { provider, model: model3, audioConditioning: true, lipSync: false, postLipSync: false, evidence: "The supplied track conditions video generation. Mouth movement and phoneme alignment require output review." };
   if (provider === "seedance" && operation === "reference")
     return { provider, model: model3, audioConditioning: false, lipSync: false, postLipSync: false, nativeSpeech: true, evidence: "Seedance speaks the authored dialogue with an optional voice reference. The sample guides timbre and does not fix phoneme timing." };
@@ -113699,8 +115010,13 @@ var init_video_registry = __esm({
         "ltx-2.5-22b-distilled": { start: "first_frame", slots: LIMITS.subjects + LIMITS.backgrounds, people: genai_scene_limits_default.maxCharacterImages }
       },
       astra_genai_msr: { "*": guided(5, 4) },
-      // Subject and background references ride the distilled model's MSR conditioning; the other models open on the start image alone.
-      astra_genai_img2video: { ...OPENING_ONLY, "ltx-2.5-22b-distilled": { start: "first_frame", slots: 5 } },
+      astra_genai_reference: { "*": guided(9), "minimax-h3": guided(9) },
+      // Subject and background references ride distilled LTX MSR conditioning; dev and minimax-h3 take first/last frames without extra references.
+      astra_genai_img2video: {
+        ...OPENING_ONLY,
+        "ltx-2.5-22b-distilled": { start: "first_frame", slots: 5 },
+        "minimax-h3": { start: "first_frame", end: "last_frame", slots: 0 }
+      },
       fasth3_omni_reference: { "*": guided(9) },
       minimax_reference: { "*": guided(9) },
       heygen_reference: { "*": guided(9) },
@@ -113728,7 +115044,10 @@ var init_video_registry = __esm({
       }
     };
     CLIP_FRAMES = {
-      astra_genai_scene: { "minimax-h3": H3_FRAMES }
+      astra_genai_scene: { "minimax-h3": H3_FRAMES },
+      astra_genai_text2video: { "minimax-h3": H3_FRAMES },
+      astra_genai_img2video: { "minimax-h3": H3_FRAMES },
+      astra_genai_reference: { "minimax-h3": H3_FRAMES }
     };
     entry = (engine2, deployment, operation, schema2, facts = {}) => ({ engine: engine2, deployment, operation, schema: schema2, voice: operation === "audio" ? "supplied" : "none", ...facts });
     reference2 = (engine2, deployment, schema2, facts = {}) => ({ ...entry(engine2, deployment, "reference", schema2, facts), voice: "reference" });
@@ -113782,22 +115101,22 @@ var init_video_registry = __esm({
       ])),
       astra_genai_text2video: entry("astra-genai", "genai-generations", "text", genaiTextToVideoSchema, { modelConstraints: {
         models: GENAI_VIDEO_MODELS,
-        note: "Use duration, exact numFrames or automatic duration. The gateway receives the prompt as written; describe every cut in it. Plain distilled generation accepts registered LoRAs on supporting backends."
+        note: "Use duration, exact numFrames or automatic duration. LTX takes 2000-char prompts, 8k+1 frames (25..361), required /64-padded resolution and distilled LoRAs. minimax-h3 takes 8000-char prompts, optional 32-aligned resolution (256..2048, <=1,032,192 px), 24 fps 17n+5 frames (124..345), 8..50 steps, /validate + X-Request-Id replay, and local post-download mute when generateAudio:false."
       } }),
       astra_genai_img2video: entry("astra-genai", "genai-generations", "image", genaiImageToVideoSchema, {
         timedImages: true,
-        pinnedVoices: 2,
+        pinnedVoices: { "ltx-2.5-22b-distilled": 2, "ltx-2.5-22b-dev": 0, "minimax-h3": 0 },
         voiceOnSubjects: true,
         modelConstraints: {
           models: GENAI_VIDEO_MODELS,
           references: { subjects: 4, background: 1, model: "ltx-2.5-22b-distilled", voiceSubjects: [1, 2], capability: "the gateway refuses at submission references its backend does not take" },
-          note: "Start image and optional end frame; additional references use the distilled MSR IC-LoRA with duration or numFrames. Dev takes temporal images. generateAudio:false removes the soundtrack. Timed keyframes require gateway support."
+          note: "LTX: start image, optional end frame, dev timed keyframes, and distilled MSR references with duration or numFrames. minimax-h3: start frame and/or lastFrame (at least one, lastFrame alone allowed), 1:4..4:1 aspect ratio, 24 fps 17n+5 frames (124..345), optional 32-aligned resolution, no keyframes or MSR references (use astra_genai_reference for H3 references); generateAudio:false mutes locally after download."
         }
       }),
       astra_genai_audio2video: entry("astra-genai", "genai-generations", "audio", genaiAudioToVideoSchema, {
         timedImages: true,
         modelConstraints: {
-          models: ["ltx-2.5-22b-dev", "ltx-2.5-22b-distilled"],
+          models: GENAI_LTX_VIDEO_MODELS,
           note: "Up to eight temporal images including endpoints on gateways with keyframes support. Length equals the audio, at most 361 frames per fps. Mono/stereo wav, mp3, m4a or ogg; 3+ channels 422. Sample rate kept: AAC standard 7350-96000 Hz only, others 422. Data URI at most 15,000,000 base64 characters."
         }
       }),
@@ -113805,6 +115124,12 @@ var init_video_registry = __esm({
       astra_genai_scene: reference2("astra-genai", "genai-generations", genaiSceneSchema, { sceneRoute: true, pinnedVoices: { "ltx-2.5-22b-distilled": 2, "minimax-h3": 2 }, voiceOnSubjects: true, modelConstraints: {
         models: GENAI_SCENE_MODELS,
         note: 'One POST /v1/generations mode:"scene" request per shot on shot-video boards or per legacy scene or part. The prompt names its inputs with placeholders and the gateway numbers them; /v1/generations/validate confirms the numbering, frames and cuts before approval and before submission. Two character pictures total. Reserve faces for speakers first, then silent leads. A spare slot can carry a sheet or rear view. The opening pictures carry any remaining people. LTX: 1..4 subject images including objects, one background, two voices on the first two subjects, at most 8 shots and 361 frames. Cuts are paced by the model; the opening picture is reproduced and a later shot picture only guides. The clip is rendered on the 8k+1 grid and cut back to the storyboard frames. H3 uses up to nine pictures including shot compositions, two voices, runs at 24 fps on the 17k+5 grid, and renders 124..345 frames.'
+      } }),
+      astra_genai_reference: reference2("astra-genai", "genai-generations", genaiReferenceSchema, { pinnedVoices: 3, modelConstraints: {
+        models: ["minimax-h3"],
+        references: { images: 9, videos: 3, audio: 3, total: 12, minVisual: 1, audioMaxSeconds: 15, labelOrder: "request", videoSoundtrackConsumesAudioLabel: true },
+        workflows: ["direct", "draft_544"],
+        note: 'MiniMax H3 reference-to-video (POST /v1/generations mode:"reference2video", backend ref2va). 1..12 ordered references (<=9 PNG/JPEG images with 1:4..4:1 aspect ratio, <=3 MP4 videos up to 100 MiB uploaded via /v1/uploads, <=3 audio clips up to 15 s; >=1 visual). Labels (<Picture N>, <Video N>, <Audio N>) follow request order and sound-bearing videos consume <Audio N> slots (soundtrack_label). Validated via /v1/generations/validate and submitted with X-Request-Id for 23-hour replay recovery. Optional workflow:"draft_544" (960x544 or 544x960, no video refs, fixed 6 steps) produces h3Stage=0 compatible with astra_genai_h3_upscale.'
       } }),
       astra_genai_msr: reference2("astra-genai", "genai-generations", genaiMsrSchema, { pinnedVoices: 2, voiceByBackend: true, modelConstraints: {
         note: "Server-selected MSR deployment; no model parameter. 1..5 PNG/JPEG references: up to four subjects plus one background. Width/height multiples of 64; 8k+1 frames in 25..361. Speech and effects are rendered natively; an optional character voice sample on subject 1 or 2 sets the timbre of that speaker, and the dialogue goes in the prompt."
@@ -114004,8 +115329,9 @@ function prepareVideoImages(tool2, input2, shot2, episode, members, briefPanels 
   const openingField = fields3 && [fields3[0], ...gatewayFrames ? ["imagePath", "imageUri"] : []].find((key) => input2[key] !== void 0);
   const callerOpening = openingField && input2[openingField];
   const legacyFrames = !structured && (["ltx-api", "ltx-desktop-local", "veo", "gemini-omni", "astra-genai"].includes(engine2) || tool2 === "seedance_img2video") && (frames2.end || frames2.mode !== "reference" && frames2.start && !openingField);
+  const isH3Image = tool2 === "astra_genai_img2video" && input2.model === "minimax-h3";
   if (!structured && !legacyFrames) {
-    const msr = tool2 === "astra_genai_msr" || tool2 === "astra_genai_img2video" && Array.isArray(input2.references);
+    const msr = tool2 === "astra_genai_msr" || tool2 === "astra_genai_img2video" && !isH3Image && Array.isArray(input2.references);
     return { args: msr ? { ...input2, openingPositions: bindOpeningPositions(input2, visual, episode) } : input2, imageBindings: void 0 };
   }
   if (legacyFrames && (!fields3 || frames2.end && !fields3[1]))
@@ -114047,7 +115373,7 @@ function prepareVideoImages(tool2, input2, shot2, episode, members, briefPanels 
     videoRefs = [...prefix, ...panels.values()];
   }
   const frameMode = frames2.mode !== "reference";
-  const genaiPins = tool2 === "astra_genai_img2video" || tool2 === "astra_genai_audio2video";
+  const genaiPins = tool2 === "astra_genai_img2video" && !isH3Image || tool2 === "astra_genai_audio2video";
   const klingMiddleFrames = (tool2 === "kling_img2video" || tool2 === "kling_reference") && String(input2.model ?? "kling-4.0") === "kling-4.0";
   const fps2 = Number(input2.fps ?? input2.frameRate ?? 24);
   const keyframes2 = members && members.length > 1 ? sceneTimedImages(members, fps2, genaiPins || klingMiddleFrames) : timedImages(visual.frames ?? {}, shot2.duration, fps2, genaiPins || klingMiddleFrames);
@@ -114055,7 +115381,7 @@ function prepareVideoImages(tool2, input2, shot2, episode, members, briefPanels 
   if (keyframes2 !== void 0 && (!Array.isArray(keyframes2) || !keyframes2.length || keyframes2.length > maxMiddle || frames2.mode !== "first_last" && !((genaiPins || klingMiddleFrames) && (frames2.mode === "first" || klingMiddleFrames && frames2.mode === "reference"))))
     throw new Error(`image_plan_invalid: intermediate frames require 1..${maxMiddle} entries`);
   const host2 = tool2 === "host_external";
-  if (!host2 && videoRefs.length && frameMode && tool2 !== "astra_genai_img2video" && tool2 !== "kling_reference") throw new Error("image_plan_unsupported: this adapter cannot combine pinned start/end frames with additional video references; retain references with use:image or explicitly replan mode:reference");
+  if (!host2 && videoRefs.length && frameMode && !(tool2 === "astra_genai_img2video" && !isH3Image) && tool2 !== "kling_reference") throw new Error("image_plan_unsupported: this adapter cannot combine pinned start/end frames with additional video references; retain references with use:image or explicitly replan mode:reference");
   if (!host2 && keyframes2 && tool2 !== "astra_keyframe_video" && !genaiPins && !klingMiddleFrames) throw new Error("image_plan_unsupported: this adapter cannot accept intermediate frames");
   const args = { ...host2 ? input2 : resolveVideoDuration(tool2, input2).args };
   const assigned = /* @__PURE__ */ new Set();
@@ -114238,7 +115564,7 @@ function prepareVideoImages(tool2, input2, shot2, episode, members, briefPanels 
       const paths3 = videoRefs.map((ref2) => bind2(ref2.id, ref2.path, ref2.role, ref2.use, ref2.purpose, true));
       put2("referenceImagePaths", paths3);
     }
-    if (tool2 === "astra_genai_img2video" && videoRefs.length) {
+    if (tool2 === "astra_genai_img2video" && !isH3Image && videoRefs.length) {
       const ordered3 = [...videoRefs].sort((a, b) => Number(a.role === "background") - Number(b.role === "background"));
       const paths3 = ordered3.map((ref2) => bind2(ref2.id, ref2.path, ref2.role, ref2.use, ref2.purpose, true));
       if (ordered3.filter((ref2) => ref2.role !== "background").length > 4)
@@ -114252,7 +115578,7 @@ function prepareVideoImages(tool2, input2, shot2, episode, members, briefPanels 
       ].filter(Boolean).join("\n");
     }
   }
-  if (tool2 === "astra_genai_msr" || tool2 === "astra_genai_img2video" && videoRefs.length) {
+  if (tool2 === "astra_genai_msr" || tool2 === "astra_genai_img2video" && !isH3Image && videoRefs.length) {
     const propsOnly = ![visual.character ?? []].flat().length && !visual.bystanders?.length && videoRefs.every((ref2) => ["background", "prop", "style"].includes(ref2.role));
     const positions = bindOpeningPositions(propsOnly && !visual.video?.openingPositions && input2.openingPositions === void 0 ? { ...input2, openingPositions: [] } : input2, visual, episode);
     if (canonicalMsr) {
@@ -114407,7 +115733,7 @@ function prepareVideoVoice(tool2, input2, context3) {
   const nativeAudioRequested = !supplied && audible && (msr || vendor || allDeliveriesNative || nativeSlot || onScreen || Boolean(sceneDialogue));
   const native2 = nativeAudioRequested && (allDeliveriesNative || lines.some((line2) => line2.delivery !== "voiceover"));
   if (!context3.modelVoice && lane === "none" && (nativeAudioRequested || onScreen))
-    throw new Error(`voice_lane_required: ${tool2} cannot keep a character's voice. Render this spoken cut with a reference adapter (astra_genai_msr, seedance_reference, fasth3_omni_reference, minimax_reference, heygen_reference, muse_reference, muse_extend, wan_reference, kling_reference) or an audio2video adapter${onScreen ? "" : ", or choose a route with a native soundtrack for every line. Use generateAudio:false only when the voiceover already has its own track"}.`);
+    throw new Error(`voice_lane_required: ${tool2} cannot keep a character's voice. Render this spoken cut with a reference adapter (astra_genai_msr, astra_genai_reference, seedance_reference, fasth3_omni_reference, minimax_reference, heygen_reference, muse_reference, muse_extend, wan_reference, kling_reference) or an audio2video adapter${onScreen ? "" : ", or choose a route with a native soundtrack for every line. Use generateAudio:false only when the voiceover already has its own track"}.`);
   const reference4 = native2 && lane === "reference";
   const strategy = context3.modelVoice ? "model_generated" : supplied ? "supplied_audio" : reference4 ? "reference_voice" : "external_tts";
   const warnings = [];
@@ -114416,7 +115742,7 @@ function prepareVideoVoice(tool2, input2, context3) {
   const nativeLines = allDeliveriesNative ? lines : msr || vendor || nativeSlot || sceneDialogue ? physicalLines : physicalLines.filter((line2) => line2.delivery === "on_screen");
   const ids2 = [...new Set((native2 ? nativeLines : lines).map((line2) => text4(line2.speaker) || text4(doc.narratorCharacterId)))];
   const prompt = [];
-  const audioOffset = tool2 === "fasth3_omni_reference" && Array.isArray(args.referenceVideoPaths) ? fasth3VideoAudioCount(args.referenceVideoPaths.map((file3) => path31.resolve(context3.episode, String(file3)))) : 0;
+  const audioOffset = (tool2 === "fasth3_omni_reference" || tool2 === "astra_genai_reference") && Array.isArray(args.referenceVideoPaths) ? fasth3VideoAudioCount(args.referenceVideoPaths.map((file3) => path31.resolve(context3.episode, String(file3)))) : 0;
   const audioPaths = Array.isArray(args.referenceAudioPaths) ? args.referenceAudioPaths.map((value2) => realpathSync18(path31.resolve(context3.episode, String(value2)))) : [];
   const imagePaths = Array.isArray(args.referenceImagePaths) ? args.referenceImagePaths.map((value2) => realpathSync18(path31.resolve(context3.episode, String(value2)))) : [];
   const klingElements = klingVoice && Array.isArray(args.elements) ? args.elements.map((el) => ({ ...el })) : [];
@@ -114676,7 +116002,7 @@ function prepareVideoVoice(tool2, input2, context3) {
     warnings.push("Kling 4.0 reference voice is imitation from registered voice_id; review playback for speaker identity and lip sync.");
   } else if (reference4) {
     args.referenceAudioPaths = audioPaths;
-    if (vendor || museVoice || wanVoice || tool2 === "seedance_reference" || tool2 === "fasth3_omni_reference" || context3.bindSceneTurns) turnScript();
+    if (vendor || museVoice || wanVoice || tool2 === "seedance_reference" || tool2 === "fasth3_omni_reference" || tool2 === "astra_genai_reference" || context3.bindSceneTurns) turnScript();
     const mapped = new Set(speakers.map((speaker) => speaker.audioIndex));
     if (audioPaths.some((_, i2) => !mapped.has(i2 + 1 + audioOffset))) warnings.push("Some supplied audio references have no character mapping; retain their existing role (for example music) explicitly in the prompt.");
     if (speakers.some((speaker) => speaker.reference)) {
@@ -114781,6 +116107,16 @@ import { createRequire as createRequire27 } from "node:module";
 function cuboidDirection(label3) {
   return "Use " + label3 + " only for trajectories, contact timing, weight transfer and camera movement. Use the production images for appearance and setting from the first frame through the last. Never show blocks, mannequins or a change of visual style. Keep the scripted dialogue.";
 }
+function shotLightingLockForVideo(board, members, index2, hasCharacterSheets) {
+  const card = members[index2];
+  const owner = board?.STRUCTURE?.scenes?.find((s2) => s2.no === card?.scene);
+  const fullSceneCards = (board?.SCENES ?? []).filter((c) => c.scene === card?.scene);
+  const resolved = lightingContract3().resolveShotLighting(owner, fullSceneCards.length ? fullSceneCards : members, card?.id);
+  if (!resolved.structured) return "";
+  const view = card?.visual?.camera?.view;
+  const visibleFace = !["object", "detail"].includes(view?.subjectType ?? "") && view?.mode !== "rear" && !["els", "ls"].includes(String(card?.shot?.size ?? ""));
+  return lightingContract3().compileVideoLightingLock(resolved, { hasCharacterSheets, visibleFace });
+}
 function projectedReferences(images, firstShotId) {
   return images.filter((image2) => !temporal(image2) && (image2.reference?.scope !== "scene" || image2.shotId === firstShotId));
 }
@@ -114826,7 +116162,9 @@ function compileSceneTimeline(raw, scene, episode, board, coverage = sceneCovera
     if (!untimedH3 && (endFrame <= cursor || timeline && (timeline.startFrame !== startFrame || timeline.endFrame !== endFrame)) || transition === "open" !== (index2 === 0)) throw new Error("scene_video_timing: inconsistent frame range or transition on " + shotId);
     cursor = endFrame;
     const notes = sceneShotNotes(raw[index2], concise, false, untimedH3);
-    const shotFraming2 = shotVisualWords(raw[index2], coverage.shots[index2], coverage.common, concise ? "" : notes.end, timeline?.framing, concise);
+    const hasCharSheets = requiredCharacters(raw[index2]).length > 0;
+    const lightingLock = untimedH3 ? "" : shotLightingLockForVideo(board, raw, index2, hasCharSheets);
+    const shotFraming2 = shotVisualWords(raw[index2], coverage.shots[index2], coverage.common, concise ? "" : notes.end, timeline?.framing, concise, lightingLock);
     const framing = shotFraming2 || (coverage.common.camera ? attributeWords("camera", coverage.common.camera) : members.length === 1 ? "Use the opening composition." : "");
     const action2 = [notes.action || (members.length === 1 ? scene.action || scene.emotion : ""), ...notes.beats].filter(Boolean).join(" ");
     const pins = [...timeline?.images ?? []];
@@ -114984,7 +116322,9 @@ function prepareSceneRequest(sceneNo, members, scene, episode, dialogue, options
   const concise = modelPacedCuts && (options.bindDialogue || directedCuts);
   const timeline = compileSceneTimeline(members, scene, episode, board, coverage, { ...options, concise });
   const fitStep = options.fitStep ?? 0;
-  const fitted = fitStep ? fitSceneTimeline(timeline, members, scene, coverage, concise, fitStep) : timeline;
+  const fittedResult = fitStep ? fitSceneTimeline(timeline, members, scene, coverage, concise, fitStep, board) : { timeline, lightingLockDropped: false };
+  const fitted = fittedResult.timeline;
+  const lightingLockDropped = fittedResult.lightingLockDropped;
   const common10 = coverage.common;
   const camera = sceneCameraDirection([], commonCameraWords(common10));
   const sharedSound = [scene.sound, common10.soundPerspective && attributeWords("soundPerspective", common10.soundPerspective)].filter(Boolean).join(" ");
@@ -115040,25 +116380,34 @@ function prepareSceneRequest(sceneNo, members, scene, episode, dialogue, options
       throw new Error("scene_dialogue_binding: the dialogue no longer matches the planned shot sequence");
     return prompt2.replace(providerTimeline, () => sceneTimelineWords(fitted, scene, { ...providerTiming, boundTurns: turns, describeDelivery: describeDelivery && fitStep < 3 }));
   };
-  return { request: request2, providerPrompt, camera, mapped: mapInputs(request2), bindSceneTurns };
+  return { request: request2, providerPrompt, camera, mapped: mapInputs(request2), bindSceneTurns, lightingLockDropped };
 }
-function fitSceneTimeline(timeline, members, scene, coverage, concise, step) {
+function fitSceneTimeline(timeline, members, scene, coverage, concise, step, board) {
   const body = (text8) => text8.trim().replace(/[.\s]+$/, "");
   const drop = /* @__PURE__ */ new Set([
     ...step >= 2 ? ["design"] : [],
-    ...step >= 4 ? ["expression"] : []
+    ...step >= 4 ? ["expression"] : [],
+    ...step >= 5 ? ["lighting_lock"] : []
   ]);
-  return { ...timeline, shots: timeline.shots.map((shot2, index2) => {
+  let lightingLockDropped = false;
+  const nextTimeline = { ...timeline, shots: timeline.shots.map((shot2, index2) => {
     const card = members[index2], notes = sceneShotNotes(card, concise), said = /* @__PURE__ */ new Set();
     const keep2 = (text8) => text8 && !said.has(body(text8)) ? (said.add(body(text8)), text8) : "";
-    const framing = shotVisualParts(
+    const lock4 = shotLightingLockForVideo(board, members, index2, requiredCharacters(card).length > 0);
+    const allParts = shotVisualParts(
       card,
       coverage.shots[index2],
       coverage.common,
       concise ? "" : notes.end,
       card.timeline?.framing,
-      concise
-    ).filter((part) => !drop.has(part.kind)).map((part) => keep2(part.text)).filter(Boolean).join(" ");
+      concise,
+      false,
+      false,
+      lock4
+    );
+    if (drop.has("lighting_lock") && allParts.some((part) => part.kind === "lighting_lock")) lightingLockDropped = true;
+    const framing = allParts.filter((part) => !drop.has(part.kind)).map((part) => keep2(part.text)).filter(Boolean).join(" ");
+    const fallbackFraming = coverage.common.camera ? attributeWords("camera", coverage.common.camera) : members.length === 1 ? "Use the opening composition." : "";
     const blocking = keep2(notes.blocking);
     const action2 = [
       keep2(notes.action || (members.length === 1 ? scene.action || scene.emotion : "")),
@@ -115067,13 +116416,14 @@ function fitSceneTimeline(timeline, members, scene, coverage, concise, step) {
     const { blocking: _blocking, sound, closingState, ...rest } = shot2;
     return {
       ...rest,
-      framing: framing || shot2.framing,
+      framing: framing || (drop.has("lighting_lock") ? fallbackFraming : shot2.framing),
       action: action2,
       ...blocking ? { blocking } : {},
       ...step < 5 && sound ? { sound } : {},
       ...closingState ? { closingState } : {}
     };
   }) };
+  return { timeline: nextTimeline, lightingLockDropped };
 }
 async function inspectSceneInputContract(error2) {
   if (error2.tool !== "astra_genai_scene") return void 0;
@@ -115087,7 +116437,7 @@ async function inspectSceneInputContract(error2) {
   }
 }
 function mapSceneInputs(request2, tool2, model3, missing = [], resolution3) {
-  const caps = sceneInputCapabilities(tool2);
+  const caps = sceneInputCapabilities(tool2, model3);
   if (request2.audio?.mode === "mix") missing.push({ input: "audio", frame: 0, reason: "Mixing with native sound requires per-shot scene rendering" });
   if (!caps.frameAccurateCuts && !request2.modelPacedCuts) missing.push(...request2.cuts.map((c) => ({ input: "transition", shotId: c.to, frame: c.frame, role: c.transition, reason: "No frame-addressed " + c.transition + " boundary" })));
   for (const shot2 of request2.shots) {
@@ -115245,8 +116595,9 @@ function bindSceneAdapter(request2, tool2, model3, shot2, input2, episode, resol
   const klingSpec = tool2.startsWith("kling_") && tool2 !== "kling_draft_upgrade" ? klingModelSpec(model3) : void 0;
   const integerDurationSpec = museSpec ?? wanSpec ?? klingSpec;
   const integerRenderSeconds = integerDurationSpec ? Math.max(integerDurationSpec.durationRange[0], Math.ceil(sceneSeconds - 1e-9)) : void 0;
-  const renderFrames = tool2 === "fasth3_omni_reference" ? fasth3RenderFrames(request2.frameCount) : integerRenderSeconds !== void 0 ? integerRenderSeconds * request2.fps : request2.frameCount;
-  if (tool2 === "astra_genai_msr" || tool2 === "fasth3_omni_reference") args.numFrames = renderFrames;
+  const isH3Common = tool2 === "astra_genai_reference" || (tool2 === "astra_genai_text2video" || tool2 === "astra_genai_img2video") && model3 === "minimax-h3";
+  const renderFrames = tool2 === "fasth3_omni_reference" ? fasth3RenderFrames(request2.frameCount) : isH3Common ? genaiSceneFrames(request2.frameCount, "minimax-h3", true) : integerRenderSeconds !== void 0 ? integerRenderSeconds * request2.fps : request2.frameCount;
+  if (tool2 === "astra_genai_msr" || tool2 === "fasth3_omni_reference" || isH3Common) args.numFrames = renderFrames;
   if (integerRenderSeconds !== void 0 && input2.durationSeconds === void 0 && input2.requiredSeconds === void 0) {
     args.durationSeconds = integerRenderSeconds;
   }
@@ -115421,12 +116772,13 @@ async function checkSceneDeployment(request2, tool2, args, requiredSeconds) {
   if (!covers || args.aspectRatio !== "auto" && !entry3.aspect_ratios.includes(String(args.aspectRatio)))
     fail7("Selected Desktop model does not offer a duration covering the whole scene at this resolution, frame rate and aspect ratio");
 }
-var load15, temporal, english, SCENE_FIT_STEPS, SceneInputError;
+var load15, lightingContract3, temporal, english, SCENE_FIT_STEPS, SceneInputError;
 var init_scene_video = __esm({
   "src/scene-video.ts"() {
     "use strict";
     init_scene_camera_review();
     init_fasth3_omni();
+    init_genai_scene();
     init_zod();
     init_msr_opening();
     init_video_prompt();
@@ -115443,6 +116795,7 @@ var init_scene_video = __esm({
     init_kling_video();
     init_video_voice();
     load15 = createRequire27(import.meta.url);
+    lightingContract3 = () => load15("../../skills/storyboard/references/lighting-contract.js");
     temporal = (image2) => ["start", "keyframe", "end"].includes(image2.role) && !image2.reference;
     english = (value2) => value2 && !nonEnglishOutsideQuotes(value2) ? value2 : "";
     SCENE_FIT_STEPS = [
@@ -116091,73 +117444,95 @@ function composeH3Scene(episode, board, cards, direction2, backgroundMusic, opti
   const placed = /* @__PURE__ */ new Set();
   const outcomeUses = outcome ? referenceUses.get(outcome + ".image") ?? [] : [];
   if (outcome && outcomeUses.every((use) => use.shotId === last.id)) placed.add(outcome);
-  let start = 0;
-  const beats = continuity2.groups.map((group) => {
-    const groupStart = start;
-    const groupWords = additionalDirection(group.action, shotCues.slice(start, group.throughCard).flat());
-    const shared6 = group.throughCard > groupStart + 1;
-    if (shared6 && groupWords) sharedBeats.push(`Across shots ${groupStart + 1}\u2013${group.throughCard}: ${groupWords}`);
-    const rows2 = [];
-    for (; start < group.throughCard; start++) {
-      const shot2 = timeline.shots[start];
-      shotActions.push({
-        shotId: shot2.shotId,
-        sourceAction: boardAction(cards[start], shot2.action),
-        modelAction: actions4[start],
-        groupAction: group.action,
-        usesGroupAction: !actions4[start]
-      });
-      const paragraph = [];
-      if (timeline.shots.length > 1) paragraph.push("[Shot " + (start + 1) + "]");
-      if (start === 0) paragraph.push(
-        "Opening composition " + openingGuide + ".",
-        // A shot whose start image shows nobody's head (shot-video.js shotCallView) is a detail: the model is told to stay inside it.
-        facelessUnit ? "Keep the framing of " + openingGuide + " for the whole shot: a close frame with no face in it, and nobody else enters it." : "",
-        shotUnit ? "" : cards.length === 1 ? continuity2.opening : additionalDirection(continuity2.opening, [actions4[start], groupWords])
-      );
-      else if (start === cards.length - 1) paragraph.push("Use " + closingGuide + " as the composition guide for this shot.");
-      if (start !== 0 && start !== cards.length - 1) for (const id9 of shotGuides.get(shot2.shotId) ?? []) {
-        const label3 = "{" + id9 + ".image}";
-        if (direction2.stagedAction || requireOpenings ? actions4[start].includes(label3) : authored.includes(label3) || placed.has(id9)) continue;
-        const uses = referenceUses.get(id9 + ".image") ?? [];
-        if (uses.every((use) => use.shotId === shot2.shotId)) placed.add(id9);
-        paragraph.push(
-          "Use " + label3 + " as the composition guide for this shot.",
-          referenceUsesByShot(uses.filter((use) => use.shotId === shot2.shotId), timeline.shotIds)
-        );
-      }
-      if (!shared6 && start === groupStart) paragraph.push(groupWords);
-      if (shot2.transitionCue || !["open", "hard_cut"].includes(shot2.transition))
-        paragraph.push(grouped ? "Cue for this view: " + shot2.transitionCue : sceneTransitionWords(shot2));
-      const framing = continuous ? shot2.framing.replace(", insert shot.", ".") : shot2.framing;
-      paragraph.push(shotDirectionWords({ ...shot2, framing, action: actions4[start] }));
-      const current2 = actionShots[start], next = actionShots[start + 1];
-      const contact = !["noncontact", "solo", "sustained", "ensemble", "stillness"].includes(owner?.videoDirection?.actionKind ?? "");
-      if (contact && current2.phase === "start" && next?.phase === "change" && next.exchange === current2.exchange)
-        paragraph.push("Show the motion up to the last instant before contact, then cut.");
-      if (contact && current2.phase === "change")
-        paragraph.push("Carry the motion forward from contact into the immediate response.");
-      const shotSound = mixDirection(shot2.sound, musicCues, `Shot ${start + 1} score: `);
-      if (shotSound) paragraph.push("Sound: " + shotSound);
-      paragraph.push(...turns[start].map((line2) => linePrompt(line2, cards[start])));
-      if (shot2.closingState) paragraph.push("End on " + shot2.closingState);
-      if (start === cards.length - 1) {
-        const covered = start === 0 ? [shot2.closingState ?? ""] : [...shotCues[start], groupWords];
-        if (continuous) covered.push(cards[start].moments?.at(-1)?.visible ?? "");
-        const end = additionalDirection(continuity2.closing, covered);
-        if (end) paragraph.push("Closing state: " + end);
-        if (outcome) {
-          paragraph.push("As the action resolves, match the resulting pose and positions in {" + outcome + ".image}.");
-          if (placed.has(outcome)) paragraph.push(referenceUsesByShot(outcomeUses, timeline.shotIds));
-        }
-      }
-      if (grouped) {
-        paragraph.push(guideNotes[start]);
-        rows2.push(completeShotDirection(cards[start], paragraph.filter(Boolean).join("\n")));
-      } else rows2.push(paragraph.filter(Boolean).join("\n"));
-    }
-    return rows2.filter(Boolean).join("\n\n");
+  const fullSceneCardsForLight = Array.isArray(board.SCENES) ? board.SCENES.filter((c) => c.scene === cards[0]?.scene) : cards;
+  const h3LightingLocks = cards.map((card) => {
+    const resolved = lightingContract4().resolveShotLighting(owner, fullSceneCardsForLight.length ? fullSceneCardsForLight : cards, String(card.id ?? ""));
+    if (!resolved.structured) return "";
+    const view = card.visual?.camera?.view;
+    const size2 = String(card.shot?.size ?? "");
+    const visibleFace = !["object", "detail"].includes(view?.subjectType ?? "") && view?.mode !== "rear" && !["els", "ls"].includes(size2);
+    return lightingContract4().compileVideoLightingLock(resolved, { hasCharacterSheets: cast.size > 0, visibleFace });
   });
+  const hasStructuredH3Locks = h3LightingLocks.some(Boolean);
+  let start = 0;
+  const buildBeats = (includeLightingLocks) => {
+    let cur = 0;
+    const localSharedBeats = [];
+    const localShotActions = [];
+    const out = continuity2.groups.map((group) => {
+      const groupStart = cur;
+      const groupWords = additionalDirection(group.action, shotCues.slice(cur, group.throughCard).flat());
+      const shared6 = group.throughCard > groupStart + 1;
+      if (shared6 && groupWords) localSharedBeats.push(`Across shots ${groupStart + 1}\u2013${group.throughCard}: ${groupWords}`);
+      const rows2 = [];
+      for (; cur < group.throughCard; cur++) {
+        const shot2 = timeline.shots[cur];
+        localShotActions.push({
+          shotId: shot2.shotId,
+          sourceAction: boardAction(cards[cur], shot2.action),
+          modelAction: actions4[cur],
+          groupAction: group.action,
+          usesGroupAction: !actions4[cur]
+        });
+        const paragraph = [];
+        if (timeline.shots.length > 1) paragraph.push("[Shot " + (cur + 1) + "]");
+        if (cur === 0) paragraph.push(
+          "Opening composition " + openingGuide + ".",
+          // A shot whose start image shows nobody's head (shot-video.js shotCallView) is a detail: the model is told to stay inside it.
+          facelessUnit ? "Keep the framing of " + openingGuide + " for the whole shot: a close frame with no face in it, and nobody else enters it." : "",
+          shotUnit ? "" : cards.length === 1 ? continuity2.opening : additionalDirection(continuity2.opening, [actions4[cur], groupWords])
+        );
+        else if (cur === cards.length - 1) paragraph.push("Use " + closingGuide + " as the composition guide for this shot.");
+        if (cur !== 0 && cur !== cards.length - 1) for (const id9 of shotGuides.get(shot2.shotId) ?? []) {
+          const label3 = "{" + id9 + ".image}";
+          if (direction2.stagedAction || requireOpenings ? actions4[cur].includes(label3) : authored.includes(label3) || placed.has(id9)) continue;
+          const uses = referenceUses.get(id9 + ".image") ?? [];
+          if (uses.every((use) => use.shotId === shot2.shotId)) placed.add(id9);
+          paragraph.push(
+            "Use " + label3 + " as the composition guide for this shot.",
+            referenceUsesByShot(uses.filter((use) => use.shotId === shot2.shotId), timeline.shotIds)
+          );
+        }
+        if (!shared6 && cur === groupStart) paragraph.push(groupWords);
+        if (shot2.transitionCue || !["open", "hard_cut"].includes(shot2.transition))
+          paragraph.push(grouped ? "Cue for this view: " + shot2.transitionCue : sceneTransitionWords(shot2));
+        const framing = continuous ? shot2.framing.replace(", insert shot.", ".") : shot2.framing;
+        paragraph.push(shotDirectionWords({ ...shot2, framing, action: actions4[cur] }));
+        if (includeLightingLocks && h3LightingLocks[cur]) paragraph.push(h3LightingLocks[cur]);
+        const current2 = actionShots[cur], next = actionShots[cur + 1];
+        const contact = !["noncontact", "solo", "sustained", "ensemble", "stillness"].includes(owner?.videoDirection?.actionKind ?? "");
+        if (contact && current2.phase === "start" && next?.phase === "change" && next.exchange === current2.exchange)
+          paragraph.push("Show the motion up to the last instant before contact, then cut.");
+        if (contact && current2.phase === "change")
+          paragraph.push("Carry the motion forward from contact into the immediate response.");
+        const shotSound = mixDirection(shot2.sound, musicCues, `Shot ${cur + 1} score: `);
+        if (shotSound) paragraph.push("Sound: " + shotSound);
+        paragraph.push(...turns[cur].map((line2) => linePrompt(line2, cards[cur])));
+        if (shot2.closingState) paragraph.push("End on " + shot2.closingState);
+        if (cur === cards.length - 1) {
+          const covered = cur === 0 ? [shot2.closingState ?? ""] : [...shotCues[cur], groupWords];
+          if (continuous) covered.push(cards[cur].moments?.at(-1)?.visible ?? "");
+          const end = additionalDirection(continuity2.closing, covered);
+          if (end) paragraph.push("Closing state: " + end);
+          if (outcome) {
+            paragraph.push("As the action resolves, match the resulting pose and positions in {" + outcome + ".image}.");
+            if (placed.has(outcome)) paragraph.push(referenceUsesByShot(outcomeUses, timeline.shotIds));
+          }
+        }
+        if (grouped) {
+          paragraph.push(guideNotes[cur]);
+          rows2.push(completeShotDirection(cards[cur], paragraph.filter(Boolean).join("\n")));
+        } else rows2.push(paragraph.filter(Boolean).join("\n"));
+      }
+      return rows2.filter(Boolean).join("\n\n");
+    });
+    return { beats: out, sharedBeats: localSharedBeats, shotActions: localShotActions };
+  };
+  const builtWithLocks = buildBeats(true);
+  start = cards.length;
+  sharedBeats.push(...builtWithLocks.sharedBeats);
+  shotActions.push(...builtWithLocks.shotActions);
+  let beats = builtWithLocks.beats;
   const shotReferenceImages = [];
   for (const [index2, card] of cards.entries()) {
     const shotId = timeline.shotIds[index2];
@@ -116338,7 +117713,20 @@ function composeH3Scene(episode, board, cards, direction2, backgroundMusic, opti
   const nativePrompt = withOpeningSoundCues(stored === void 0 ? scoped : [scoped, ...added, ...grouped ? [] : guideNotes.filter((note) => !stored.includes(note))].join("\n"), cards);
   const directed = continuous && !grouped ? completeShotDirection(cards[0], nativePrompt) : nativePrompt;
   const pace = load16("../../skills/storyboard/references/action-exchanges.js").actionLead({ ...owner, videoDirection: direction2 }, cards);
-  const prompt = [directed, pace && !directed.includes(pace) ? pace : "", sourceSound].filter(Boolean).join("\n");
+  let prompt = [directed, pace && !directed.includes(pace) ? pace : "", sourceSound].filter(Boolean).join("\n");
+  if (stored === void 0 && hasStructuredH3Locks) {
+    const h3Cap = genaiScenePromptLimit("minimax-h3");
+    if (prompt.length > h3Cap) {
+      let trimmed = prompt;
+      for (const lock4 of h3LightingLocks) {
+        if (lock4) trimmed = trimmed.replace("\n" + lock4, "").replace(lock4 + "\n", "").replace(lock4, "");
+      }
+      if (trimmed.length < prompt.length) {
+        prompt = trimmed;
+        warnings.push("scene_lighting_dropped: H3 prompt cap (" + h3Cap + " chars) exceeded; structured lighting lock omitted \u2014 shorten shot prose to restore it.");
+      }
+    }
+  }
   if (!backgroundMusic) assertUnscoredPrompt(prompt, [...spoken]);
   if (explicitGuides) {
     const { proxyPrompt } = load16("../../skills/_shared/video-selection.js");
@@ -116471,13 +117859,14 @@ function composeH3Scene(episode, board, cards, direction2, backgroundMusic, opti
   };
   return { draftRefusal, args, template: prompt, timeline: scene, modelPrompt, labels, inputs: inputs2, warnings, viewingIntent, voiceContinuity: castVoices.length ? continuityRecord("reference_voice", castVoices, [...new Set(warnings)], { turns }) : void 0 };
 }
-var load16, cameraHold;
+var load16, lightingContract4, cameraHold;
 var init_h3_scene = __esm({
   "src/h3-scene.ts"() {
     "use strict";
     init_action_spec();
     init_shot_composition();
     init_genai_scene();
+    init_astra_genai_video();
     init_prompt_language();
     init_scene_camera_review();
     init_scene_video();
@@ -116489,6 +117878,7 @@ var init_h3_scene = __esm({
     init_video_voice();
     init_video_prompt();
     load16 = createRequire28(import.meta.url);
+    lightingContract4 = () => load16("../../skills/storyboard/references/lighting-contract.js");
     cameraHold = "Hold the camera fixed for this setup.";
   }
 });
@@ -118566,12 +119956,16 @@ function deriveCameraGuide(storyboard, card, move, picture2) {
   const source4 = path37.resolve(storyboard, picture2), meta = readImageMetadata(source4);
   const factor = move.scale > 1 ? move.scale : 1 / move.scale;
   const [cx, cy] = guideCenter(card, move);
+  const shot2 = card.shot ?? {};
+  const preserveOffset = Boolean(
+    shot2.framing && shot2.framing.balance && shot2.framing.balance !== "centered_formal" || shot2.composition && shot2.composition.mode !== "none" && ["far-left", "left", "right", "far-right"].includes(String(shot2.composition.position ?? ""))
+  );
   const even2 = (value2, limit) => Math.min(limit, 2 * Math.max(1, Math.round(value2 / 2)));
   const width = even2(meta.width / factor, meta.width), height = even2(meta.height / factor, meta.height);
-  const comp = card.shot?.composition;
-  const preserveOffset = !!comp && comp.mode !== "none" && typeof comp.position === "string" && ["far-left", "left", "right", "far-right"].includes(comp.position);
-  const x2 = Math.round(Math.min(Math.max(preserveOffset ? cx * (meta.width - width) : cx * meta.width - width / 2, 0), meta.width - width));
-  const y = Math.round(Math.min(Math.max(preserveOffset ? cy * (meta.height - height) : cy * meta.height - height / 2, 0), meta.height - height));
+  const rawX = preserveOffset ? cx * (meta.width - width) : cx * meta.width - width / 2;
+  const rawY = preserveOffset ? cy * (meta.height - height) : cy * meta.height - height / 2;
+  const x2 = Math.round(Math.min(Math.max(rawX, 0), meta.width - width));
+  const y = Math.round(Math.min(Math.max(rawY, 0), meta.height - height));
   const key = createHash40("sha256").update(JSON.stringify([meta.sha256, width, height, x2, y])).digest("hex").slice(0, 16);
   const relative6 = "images/camera-guides/" + String(card.id) + "-" + key + ".png", file3 = path37.resolve(storyboard, relative6);
   if (!fs23.existsSync(file3)) {
@@ -120364,12 +121758,26 @@ function routingContext(episode, shotId, sceneNo, selectionOnly, part, reviewBef
     throw error2;
   }
 }
-function sceneVideoTool(selection2, operation = selection2.operation) {
+function sceneVideoTool(selection2, operation = selection2.operation, explicit = false) {
+  if (selection2.engine === "astra-genai" && selection2.model === "minimax-h3") {
+    if (explicit && operation && H3_DIRECT_OPERATIONS.has(operation)) return selectedVideoTool(selection2, operation);
+    return sceneRouteTool(selection2.engine);
+  }
   return sceneRouteTool(selection2.engine) ?? selectedVideoTool(selection2, operation);
 }
 function selectedVideoTool(selection2, operation = selection2.operation) {
   if (operation === "image" && selection2.engine === "mlx" && selection2.model && localVideoStrategy("ltx_video_generate")?.acceptsModel(selection2.model))
     return "ltx_video_generate";
+  if (selection2.engine === "astra-genai") {
+    if (operation === "scene") return "astra_genai_scene";
+    if (operation === "text") return "astra_genai_text2video";
+    if (operation === "image") return "astra_genai_img2video";
+    if (operation === "audio") return selection2.model === "minimax-h3" ? void 0 : "astra_genai_audio2video";
+    if (operation === "reference") {
+      return selection2.model === "minimax-h3" ? "astra_genai_reference" : "astra_genai_msr";
+    }
+    return void 0;
+  }
   return Object.entries(VIDEO_ADAPTERS).find(([name2, a]) => a.engine === selection2.engine && a.operation === operation && (a.engine !== "mlx" || !selection2.model || localVideoStrategy(name2)?.acceptsModel(selection2.model)))?.[0];
 }
 function sceneVideoTiming(board, episode, only) {
@@ -120601,14 +122009,20 @@ function episodeOutputPath(episode, outputPath) {
 }
 function inputFiles(args, episode, pictures) {
   const files3 = {};
-  const visit = (value2, key) => {
+  const visit = (value2, key, refType) => {
     if (Array.isArray(value2)) return value2.map((v) => visit(v, key.endsWith("Paths") ? key.slice(0, -1) : key));
-    if (value2 && typeof value2 === "object") return Object.fromEntries(Object.entries(value2).map(([k, v]) => [k, visit(v, k)]));
-    if (typeof value2 === "string" && key.endsWith("Path") && key !== "outputPath") {
+    if (value2 && typeof value2 === "object") {
+      const obj2 = value2;
+      const typeTag = typeof obj2.type === "string" && ["image", "video", "audio"].includes(obj2.type) ? obj2.type : void 0;
+      return Object.fromEntries(Object.entries(obj2).map(([k, v]) => [k, visit(v, k, typeTag)]));
+    }
+    const isFileKey = key.endsWith("Path") && key !== "outputPath" || key === "path" && refType !== void 0;
+    if (typeof value2 === "string" && isFileKey) {
       const absolute = fs25.realpathSync(path41.resolve(episode, value2));
       if (!fs25.statSync(absolute).isFile()) throw new Error("Input is not a regular file: " + key);
       const bytes2 = fs25.readFileSync(absolute);
-      if (pictures && key === "imagePath") {
+      const isImg = key === "imagePath" || key === "path" && refType === "image";
+      if (pictures && isImg) {
         try {
           pictures.set(absolute, imageMetadata(bytes2));
         } catch (error2) {
@@ -120616,7 +122030,7 @@ function inputFiles(args, episode, pictures) {
           pictures.delete(absolute);
         }
       }
-      const image2 = key === "imagePath" ? pictures?.get(absolute) : void 0;
+      const image2 = isImg ? pictures?.get(absolute) : void 0;
       files3[absolute] = image2?.sha256 ?? createHash43("sha256").update(bytes2).digest("hex");
       return absolute;
     }
@@ -120742,6 +122156,7 @@ function planManifest(plan) {
     promptTemplate: _template,
     promptHeader: _header,
     sceneValidation: _validation,
+    h3Validation: _h3Validation,
     ...manifest2
   } = plan;
   return manifest2;
@@ -120762,11 +122177,11 @@ function saveVideoPlan(plan) {
   return plan;
 }
 function planOutputContract(plan) {
-  const operation = plan.tool === "astra_genai_scene" ? "scene" : plan.tool === "astra_genai_msr" ? "msr" : plan.tool === "astra_genai_img2video" ? "image-to-video" : "";
+  const operation = plan.tool === "astra_genai_scene" ? "scene" : plan.tool === "astra_genai_reference" ? "reference" : plan.tool === "astra_genai_msr" ? "msr" : plan.tool === "astra_genai_text2video" ? "text-to-video" : plan.tool === "astra_genai_img2video" ? "image-to-video" : "";
   return msrOutputContract(operation, plan.args);
 }
 function recordVoiceCheck(plan) {
-  const remoteH3 = plan.tool === "astra_genai_scene" && plan.selection.model === "minimax-h3";
+  const remoteH3 = ["astra_genai_scene", "astra_genai_reference"].includes(plan.tool) && plan.selection.model === "minimax-h3";
   const strategy = plan.voiceContinuity?.strategy ?? (VIDEO_ADAPTERS[plan.tool]?.voice === "supplied" ? "supplied_audio" : void 0);
   if (!remoteH3 && (!strategy || strategy === "external_tts")) return { status: "not_applicable" };
   try {
@@ -120920,6 +122335,11 @@ async function validateGenaiScenePlan(plan) {
   const body = await prepareGenaiSources(localGenaiSceneBody(args));
   return checkSceneValidation(args, await requestGenai("POST", GENERATIONS_ROUTE + "/validate", body, 12e4));
 }
+async function validateGenaiH3Plan(plan) {
+  const operation = plan.tool === "astra_genai_reference" ? "reference" : plan.tool === "astra_genai_text2video" ? "text-to-video" : "image-to-video";
+  const parsed = operation === "reference" ? genaiReferenceSchema.parse(plan.args) : operation === "text-to-video" ? genaiTextToVideoSchema.parse(plan.args) : genaiImageToVideoSchema.parse(plan.args);
+  return (await prepareAndValidateGenaiH3(operation, parsed)).validation;
+}
 function requireSpeechSignal(file3, code2) {
   const signal = load22("../../skills/_shared/audio-signal.js").inspect(file3);
   if (signal.status !== "signal") throw new Error(code2 + ": audible speech is required in " + path41.basename(file3));
@@ -121014,9 +122434,11 @@ function resolvePlanContext(input2, proposal) {
     }
   });
   if (gaps.length) throw new Error("shot_image_required: attach every shot image before video_plan \u2014 " + gaps.join("; "));
+  const isH3 = context3.selection.engine === "astra-genai" && context3.selection.model === "minimax-h3";
+  const explicitH3Operation = isH3 && input2.tool !== "astra_genai_scene" && input2.operation !== "scene" ? input2.operation && H3_DIRECT_OPERATIONS.has(input2.operation) ? input2.operation : input2.tool && H3_DIRECT_TOOLS.has(input2.tool) ? VIDEO_ADAPTERS[input2.tool].operation : void 0 : void 0;
   if (input2.tool && VIDEO_ADAPTERS[input2.tool]?.engine !== context3.selection.engine)
     throw new Error("model_selection_mismatch: tool does not match selected engine");
-  if (input2.tool && input2.operation && input2.tool !== sceneVideoTool(context3.selection, input2.operation))
+  if (input2.tool && input2.operation && input2.tool !== sceneVideoTool(context3.selection, input2.operation, Boolean(explicitH3Operation)))
     throw new Error("Tool and operation disagree");
   if (input2.tool === "muse_audio2video" || context3.selection.engine === "muse" && (input2.operation === "audio" || context3.speechRoute?.operation === "audio"))
     throw new Error("muse_audio2video_episode_forbidden: episode speech must use native muse_reference or muse_extend, never supplied audio copying");
@@ -121027,7 +122449,13 @@ function resolvePlanContext(input2, proposal) {
   if ((input2.tool === "wan_img2video" || input2.tool === "wan_text2video" || context3.selection.engine === "wan" && (input2.operation === "image" || input2.operation === "text")) && (context3.speechRoute?.speakers?.length ?? 0) > 0)
     throw new Error(`voice_lane_required: HappyWan ${input2.tool === "wan_text2video" || input2.operation === "text" ? "text" : "image"}-to-video has no character voice input; select wan_reference (or omit operation) for spoken cuts`);
   const route2 = context3.speechRoute;
-  const sceneTool = sceneRouteTool(context3.selection.engine);
+  if (explicitH3Operation) {
+    if (route2.mode === "conditioned" || context3.sceneDirection?.audio)
+      throw new Error("scene_mode_audio_unsupported: MiniMax H3 renders its own soundtrack and takes no supplied track; keep the recording for assembly or choose another engine");
+    if (route2.speakers.length > 0 && explicitH3Operation !== "reference")
+      throw new Error(`voice_lane_required: MiniMax H3 ${explicitH3Operation}-to-video has no character voice input; select astra_genai_reference or astra_genai_scene for spoken cuts`);
+  }
+  const sceneTool = explicitH3Operation ? void 0 : sceneRouteTool(context3.selection.engine);
   if (sceneTool) {
     if (input2.tool && input2.tool !== sceneTool) throw new Error("scene_render_selection: GenAI scenes are planned for " + sceneTool);
     if (input2.operation && !["image", "reference"].includes(input2.operation))
@@ -121037,8 +122465,8 @@ function resolvePlanContext(input2, proposal) {
     if (route2.mode === "conditioned" || context3.sceneDirection?.audio)
       throw new Error("scene_mode_audio_unsupported: GenAI scene mode renders its own soundtrack and takes no supplied track; keep the recording for assembly or choose another engine");
   }
-  const tool2 = sceneTool ? context3.selection.model === "minimax-h3" ? sceneTool : "astra_genai_img2video" : selectedVideoTool(context3.selection, route2.operation);
-  if (!tool2 || !sceneTool && (input2.tool && input2.tool !== tool2 || input2.operation && input2.operation !== route2.operation))
+  const tool2 = explicitH3Operation ? selectedVideoTool(context3.selection, explicitH3Operation) : sceneTool ? context3.selection.model === "minimax-h3" ? sceneTool : "astra_genai_img2video" : selectedVideoTool(context3.selection, route2.operation);
+  if (!tool2 || !sceneTool && !explicitH3Operation && (input2.tool && input2.tool !== tool2 || input2.operation && input2.operation !== route2.operation))
     throw new Error("scene_speech_route: scene " + input2.sceneNo + " requires " + route2.operation + " for " + route2.speakers.length + " speaking characters on " + context3.selection.engine);
   const adapter2 = VIDEO_ADAPTERS[tool2];
   if (tool2 === "astra_genai_msr" && context3.selection.model !== "ltx-2.5-22b-distilled")
@@ -121061,7 +122489,7 @@ function resolvePlanContext(input2, proposal) {
     route2,
     input2.args.generateAudio
   );
-  return { context: context3, tool: tool2, sceneTool };
+  return { context: context3, tool: tool2, sceneTool, explicitH3Operation };
 }
 function blockedPlanFile(episode, requestId3) {
   return path41.join(episode, ".work/video-routing/blocked", requestId3 + ".json");
@@ -121132,6 +122560,9 @@ async function prepareManagedPlan(input2) {
     return saveVideoPlan(withEvidence(plan, await quoted.quote(plan)));
   }
   if (plan.tool === "astra_genai_scene") return saveVideoPlan({ ...plan, sceneValidation: await validateGenaiScenePlan(plan) });
+  if (plan.tool === "astra_genai_reference" || (plan.tool === "astra_genai_text2video" || plan.tool === "astra_genai_img2video") && plan.selection.model === "minimax-h3") {
+    return saveVideoPlan({ ...plan, h3Validation: await validateGenaiH3Plan(plan) });
+  }
   if (plan.characterBindings) await checkRegisteredBindings(plan.characterBindings);
   if (plan.tool === "seedance_reference" && plan.args.referenceVideoTaskIds)
     await checkSeedanceReferenceTasks(seedanceReferenceSchema.parse(plan.args));
@@ -121664,11 +123095,11 @@ function requiredPictureInputs(plan, context3) {
   const { orderedSpeech } = load22("../../skills/storyboard/references/scene-direction.js");
   const spoken = cards.flatMap((card) => orderedSpeech(card)).filter((line2) => line2.tts?.trim());
   const script = spoken.map((line2) => line2.tts);
-  const authored = plan.args.model === "minimax-h3" && plan.promptTemplate ? plan.promptTemplate : String(plan.args.prompt ?? "");
+  const authored = plan.tool === "astra_genai_scene" && plan.args.model === "minimax-h3" && plan.promptTemplate ? plan.promptTemplate : String(plan.args.prompt ?? "");
   if (continuous) for (const line2 of spoken) sceneVoiceDirection(line2.acting, line2.tts, true);
   if (continuous) for (const prompt of /* @__PURE__ */ new Set([authored, plan.sceneRequest?.prompt])) {
     if (prompt === void 0) continue;
-    if (plan.args.model === "minimax-h3" && script.length) {
+    if (plan.tool === "astra_genai_scene" && plan.args.model === "minimax-h3" && script.length) {
       const labels = prompt === plan.sceneRequest?.prompt ? sceneLabels(genaiSceneSchema.parse(plan.args)) : void 0;
       checkNativeTurns(prompt, spoken.map((line2) => ({
         ...line2,
@@ -122563,7 +123994,7 @@ function buildQuotedPlan(input2, context3, tool2, quoted) {
   };
   return { ...body, id: hash5(body), promptGuidance: { ...promptGuidance(tool2, selection2.model), advice: [] }, promptTemplate: composed.template, promptSlots: composed.slots };
 }
-function buildVideoPlan(input2, { context: context3, tool: tool2, sceneTool }, persist, fitStep = 0) {
+function buildVideoPlan(input2, { context: context3, tool: tool2, sceneTool, explicitH3Operation }, persist, fitStep = 0) {
   const shotSourceVideo = context3.shot.visual?.video?.sourceVideoPath;
   const boardSourceVideo = context3.sceneDirection?.sourceVideoPath ?? shotSourceVideo;
   if (boardSourceVideo && tool2 !== "wan_edit" && !(tool2 === "higgsfield_scene" && context3.selection.model === HIGGSFIELD_MUSE) && !(sceneTool && context3.selection.model === "minimax-h3"))
@@ -122616,13 +124047,13 @@ function buildVideoPlan(input2, { context: context3, tool: tool2, sceneTool }, p
       input2 = { ...input2, args: { ...input2.args, previousVideoId: continuation.previousVideoId } };
     }
   }
-  const take = { ...shotLineage(context3), speechRoute: context3.speechRoute, ...continuation ? { continuation } : {}, ...input2.maxCostUsd !== void 0 ? { maxCostUsd: input2.maxCostUsd } : {}, sceneNo: input2.sceneNo, ...input2.part ? { part: input2.part } : {}, shotIds: context3.shotIds, ...scene ? { sceneDurationSeconds: Number(context3.shot.duration) } : {}, ...input2.purpose ? { purpose: input2.purpose } : {}, ...input2.basedOnRequestId ? { basedOnRequestId: input2.basedOnRequestId } : {}, ...input2.changeNote ? { changeNote: input2.changeNote } : {} };
+  const take = { ...shotLineage(context3), speechRoute: context3.speechRoute, ...explicitH3Operation ? { explicitOperation: explicitH3Operation } : {}, ...continuation ? { continuation } : {}, ...input2.maxCostUsd !== void 0 ? { maxCostUsd: input2.maxCostUsd } : {}, sceneNo: input2.sceneNo, ...input2.part ? { part: input2.part } : {}, shotIds: context3.shotIds, ...scene ? { sceneDurationSeconds: Number(context3.shot.duration) } : {}, ...input2.purpose ? { purpose: input2.purpose } : {}, ...input2.basedOnRequestId ? { basedOnRequestId: input2.basedOnRequestId } : {}, ...input2.changeNote ? { changeNote: input2.changeNote } : {} };
   const { selection: selection2 } = context3;
   const maxMotionRefs = tool2 === "wan_reference" ? wanModelSpec(selection2.model).maxReferenceVideos : tool2 === "wan_edit" || tool2 === "wan_extend" ? wanModelSpec(selection2.model).maxEditExtendExtraVideos : tool2.startsWith("muse_") ? museModelSpec(selection2.model).maxReferenceVideos : tool2 === "kling_reference" ? klingModelSpec(selection2.model).maxReferenceVideos : 3;
   if (scene?.motionReferencePaths && scene.motionReferencePaths.length > maxMotionRefs)
     throw new Error(`scene_inputs_unsupported: ${tool2} accepts at most ${maxMotionRefs} motion reference videos`);
   const motionReferences = scene?.motionReferencePaths?.map((file3) => {
-    if (!["fasth3_omni_reference", "seedance_reference", "muse_reference", "muse_extend", "wan_reference", "wan_edit", "wan_extend", "kling_reference"].includes(tool2))
+    if (!["fasth3_omni_reference", "astra_genai_reference", "seedance_reference", "muse_reference", "muse_extend", "wan_reference", "wan_edit", "wan_extend", "kling_reference"].includes(tool2))
       throw new Error("scene_inputs_unsupported: this operation cannot submit a motion reference video");
     const resolved = fs25.realpathSync(path41.resolve(context3.episode, "storyboard", file3));
     return { path: resolved, sha256: createHash43("sha256").update(fs25.readFileSync(resolved)).digest("hex") };
@@ -122677,7 +124108,7 @@ function buildVideoPlan(input2, { context: context3, tool: tool2, sceneTool }, p
     throw new Error(`reference_speech_route: ${tool2} cannot bind a voiceover to a visible speaker`);
   const visual = context3.shot.visual;
   const silentPicture = allDeliveriesNative ? lines.length === 0 : !lines.some((line2) => line2.delivery === "on_screen" || line2.delivery === "off_screen");
-  const supportsAudioToggle = tool2 === "astra_genai_img2video" || tool2 === "minimax_img2video" || tool2 === "seedance_img2video" && SEEDANCE_MODEL_SPECS[selection2.model ?? DEFAULT_SEEDANCE_MODEL]?.audio || Boolean(tool2 && HOSTED_VIDEO_ROUTES[tool2]?.soundtrack);
+  const supportsAudioToggle = tool2 === "astra_genai_img2video" || tool2 === "astra_genai_reference" || tool2 === "astra_genai_text2video" && selection2.model === "minimax-h3" || tool2 === "minimax_img2video" || tool2 === "seedance_img2video" && SEEDANCE_MODEL_SPECS[selection2.model ?? DEFAULT_SEEDANCE_MODEL]?.audio || Boolean(tool2 && HOSTED_VIDEO_ROUTES[tool2]?.soundtrack);
   const sound = context3.shot.sound;
   const shotNotes = sceneShotNotes(context3.shot);
   const owners = context3.board.STRUCTURE?.scenes;
@@ -122718,10 +124149,10 @@ function buildVideoPlan(input2, { context: context3, tool: tool2, sceneTool }, p
   };
   const timedSubject = scene && context3.sceneMembers?.some((member) => member.timeline?.images?.some((p) => ["face", "outfit"].includes(p.role)));
   const subjectReferences = Boolean(timedSubject || hasVideoSubjectReferences(shot2));
-  const imageWithReferences = tool2 === "astra_genai_img2video" && (subjectReferences || hasSubjectInput(input2.args.references));
-  const bindDialogueSeparately = (imageWithReferences || tool2 === "seedance_reference" || tool2 === "fasth3_omni_reference" || tool2 === "muse_reference" || tool2 === "muse_extend" || tool2 === "wan_reference" || tool2 === "kling_reference") && !silentPicture && input2.args.generateAudio !== false;
+  const imageWithReferences = tool2 === "astra_genai_img2video" && selection2.model !== "minimax-h3" && (subjectReferences || hasSubjectInput(input2.args.references));
+  const bindDialogueSeparately = (imageWithReferences || tool2 === "astra_genai_reference" || tool2 === "seedance_reference" || tool2 === "fasth3_omni_reference" || tool2 === "muse_reference" || tool2 === "muse_extend" || tool2 === "wan_reference" || tool2 === "kling_reference") && !silentPicture && input2.args.generateAudio !== false;
   const silentSuffix = silentPicture ? `No speech or vocalization. All visible mouths stay closed; ${includeEffects ? "include natural ambience for the location and sound effects from the visible actions." : "perform the planned silent action."}` : "";
-  const promptLimit = sceneTool ? genaiScenePromptLimit(String(selection2.model)) : tool2 === "astra_genai_msr" || tool2 === "astra_genai_img2video" ? 2e3 : tool2 ? videoPromptLimit(tool2) : void 0;
+  const promptLimit = sceneTool ? genaiScenePromptLimit(String(selection2.model)) : tool2 === "astra_genai_reference" || (tool2 === "astra_genai_img2video" || tool2 === "astra_genai_text2video") && selection2.model === "minimax-h3" ? 8e3 : tool2 === "astra_genai_msr" || tool2 === "astra_genai_img2video" ? 2e3 : tool2 ? videoPromptLimit(tool2) : void 0;
   const source4 = { action: shotNotes.action, end: shotNotes.end, sound: shotNotes.sound };
   const compileFor = (budget) => compileVideoPrompt(withSceneCamera(shot2, owners, cameraWording), source4, names, {
     cameraUnset,
@@ -122744,8 +124175,8 @@ function buildVideoPlan(input2, { context: context3, tool: tool2, sceneTool }, p
   if (input2.args.prompt !== void 0 && (scene || input2.args.prompt !== video2?.prompt))
     throw new Error("scene_video_prompt: edit story_scene.videoDirection and the authored dialogue to revise the scene");
   const members = context3.sceneMembers ?? [];
-  const bindTurns = Boolean(bindDialogueSeparately || tool2 === "astra_genai_msr" || tool2 === "muse_reference" || tool2 === "muse_extend" || tool2 === "wan_reference" || tool2 === "kling_reference" || tool2 && VENDOR_REFERENCE_TOOLS.includes(tool2));
-  const bindOpening = tool2 === "astra_genai_msr" || tool2 === "astra_genai_img2video" && subjectReferences;
+  const bindTurns = Boolean(bindDialogueSeparately || tool2 === "astra_genai_msr" || tool2 === "astra_genai_reference" || tool2 === "muse_reference" || tool2 === "muse_extend" || tool2 === "wan_reference" || tool2 === "kling_reference" || tool2 && VENDOR_REFERENCE_TOOLS.includes(tool2));
+  const bindOpening = tool2 === "astra_genai_msr" || tool2 === "astra_genai_img2video" && selection2.model !== "minimax-h3" && subjectReferences;
   const guideMode = tool2 && (takesOpeningGuide(tool2) || acceptsGuidedReferences(tool2)) && tool2 !== "astra_genai_msr" ? "composition" : tool2 === "astra_genai_img2video" && selection2.model === "ltx-2.5-22b-distilled" && members.length === 1 ? "background" : void 0;
   const adapterPicSlots = tool2 ? pictureInputs(tool2, selection2.model)?.slots : void 0;
   const guideLimit = tool2 === "seedance_reference" ? SEEDANCE_MODEL_SPECS[selection2.model ?? DEFAULT_SEEDANCE_MODEL]?.referenceImages[1] : tool2 === "gemini_omni_reference" ? OMNI_IMAGES : tool2?.startsWith("muse_") || tool2?.startsWith("wan_") || tool2?.startsWith("kling_") ? adapterPicSlots : guideMode === "composition" ? 9 : void 0;
@@ -122828,6 +124259,7 @@ function buildVideoPlan(input2, { context: context3, tool: tool2, sceneTool }, p
   for (const pin of sceneTool ? sceneRequest?.images.filter((image2) => !image2.reference && ["end", "keyframe"].includes(image2.role)) ?? [] : [])
     cutWarnings.push(`scene_picture_omitted: ${pin.shotId} ${pin.role} picture at frame ${pin.frame} is not sent; scene mode opens each shot on one picture and the model plays the rest of the shot`);
   if (sceneTool && fitStep) cutWarnings.push(`scene_prompt_fitted: to fit ${selection2.model}'s ${genaiScenePromptLimit(String(selection2.model))}-character prompt cap the scene leaves out ${SCENE_FIT_STEPS.slice(0, fitStep).join("; ")}`);
+  if (prepared?.lightingLockDropped) cutWarnings.push("scene_lighting_dropped: prompt budget dropped structured lighting locks at the final fit step; shorten shot wording to restore lighting continuity");
   if (sceneTool && sceneRequest) cutWarnings.push(...omittedCharacterPictures(
     context3,
     members,
@@ -122885,14 +124317,28 @@ function buildVideoPlan(input2, { context: context3, tool: tool2, sceneTool }, p
         throw new Error("requiredSeconds is mutually exclusive with exact duration arguments; supply the shot need or an exact request, not both");
       delete bound.requiredSeconds;
     }
-    if (typeof bound.duration === "number" && bound.duration < durationPlan.requiredSeconds)
-      throw new Error(`video_duration_short: ${context3.shotId} needs ${durationPlan.requiredSeconds}s but the request covers ${bound.duration}s`);
-    if (sceneRequest && bound.duration == null && bound.numFrames === void 0 && !Number.isInteger(sceneRequest.frameCount / sceneRequest.fps))
-      bound.numFrames = sceneRequest.frameCount;
-    if (typeof bound.numFrames === "number") {
-      if (bound.numFrames / Number(bound.fps ?? 24) + 1e-9 < durationPlan.requiredSeconds)
-        throw new Error("video_duration_short: numFrames does not cover the shot at the selected fps");
-    } else bound.duration ??= Math.ceil(durationPlan.requiredSeconds);
+    if (selection2.model === "minimax-h3") {
+      if (typeof bound.numFrames === "number") {
+        const snapped = h3CommonFrames({ numFrames: bound.numFrames });
+        if (snapped / 24 + 1e-9 < durationPlan.requiredSeconds)
+          throw new Error("video_duration_short: numFrames does not cover the shot at 24 fps");
+      } else if (typeof bound.duration === "number") {
+        const snapped = h3CommonFrames({ duration: bound.duration });
+        if (snapped / 24 + 1e-9 < durationPlan.requiredSeconds)
+          throw new Error(`video_duration_short: ${context3.shotId} needs ${durationPlan.requiredSeconds}s but the request covers ${(snapped / 24).toFixed(3)}s`);
+      } else if (durationPlan.status === "fits" && durationPlan.request?.numFrames !== void 0) {
+        bound.numFrames = durationPlan.request.numFrames;
+      }
+    } else {
+      if (typeof bound.duration === "number" && bound.duration < durationPlan.requiredSeconds)
+        throw new Error(`video_duration_short: ${context3.shotId} needs ${durationPlan.requiredSeconds}s but the request covers ${bound.duration}s`);
+      if (sceneRequest && bound.duration == null && bound.numFrames === void 0 && !Number.isInteger(sceneRequest.frameCount / sceneRequest.fps))
+        bound.numFrames = sceneRequest.frameCount;
+      if (typeof bound.numFrames === "number") {
+        if (bound.numFrames / Number(bound.fps ?? 24) + 1e-9 < durationPlan.requiredSeconds)
+          throw new Error("video_duration_short: numFrames does not cover the shot at the selected fps");
+      } else bound.duration ??= Math.ceil(durationPlan.requiredSeconds);
+    }
   }
   const sceneFrameCount = !sceneTool ? void 0 : sceneRequest?.frameCount ?? (typeof bound.numFrames === "number" ? bound.numFrames : Math.round(Number(typeof bound.duration === "number" ? bound.duration : context3.shot.duration) * Number(bound.fps ?? 24)));
   if (sceneFrameCount !== void 0) {
@@ -123078,7 +124524,8 @@ function buildVideoPlan(input2, { context: context3, tool: tool2, sceneTool }, p
     const wanSpec = tool2.startsWith("wan_") && tool2 !== "wan_edit" ? wanModelSpec(selection2.model) : void 0;
     const klingSpec = tool2.startsWith("kling_") && tool2 !== "kling_draft_upgrade" ? klingModelSpec(selection2.model) : void 0;
     const integerSpec = museSpec ?? wanSpec ?? klingSpec;
-    const renderFrames = tool2 === "fasth3_omni_reference" ? fasth3RenderFrames(sceneRequest.frameCount) : sceneTool ? genaiSceneFrames(sceneRequest.frameCount) : integerSpec ? Math.max(integerSpec.durationRange[0], Math.ceil(sceneRequest.frameCount / sceneRequest.fps - 1e-9)) * sceneRequest.fps : sceneRequest.frameCount;
+    const isH3CommonRender = tool2 === "astra_genai_reference" || (tool2 === "astra_genai_text2video" || tool2 === "astra_genai_img2video") && selection2.model === "minimax-h3";
+    const renderFrames = tool2 === "fasth3_omni_reference" ? fasth3RenderFrames(sceneRequest.frameCount) : isH3CommonRender ? genaiSceneFrames(sceneRequest.frameCount, "minimax-h3", true) : sceneTool ? genaiSceneFrames(sceneRequest.frameCount) : integerSpec ? Math.max(integerSpec.durationRange[0], Math.ceil(sceneRequest.frameCount / sceneRequest.fps - 1e-9)) * sceneRequest.fps : sceneRequest.frameCount;
     if (frames2 !== void 0 && frames2 !== renderFrames)
       throw new Error("scene_video_timing: adapter ends at frame " + (frames2 - 1) + ", storyboard ends at " + (sceneRequest.frameCount - 1));
   }
@@ -123106,14 +124553,15 @@ function buildVideoPlan(input2, { context: context3, tool: tool2, sceneTool }, p
     if (playable + 1e-3 < durationPlan.requiredSeconds)
       throw new Error(`video_duration_short: ${context3.shotId} needs ${durationPlan.requiredSeconds}s but its supplied audio covers ${playable.toFixed(3)}s of video`);
   }
+  const isH3Common = tool2 === "astra_genai_reference" || (tool2 === "astra_genai_text2video" || tool2 === "astra_genai_img2video") && selection2.model === "minimax-h3";
   if (!adaptiveDuration && durationPlan.status === "fits") {
     const fps3 = durationPlan.limits?.frameRate ?? 1;
-    const frames2 = typeof args.numFrames === "number" ? args.numFrames : typeof args.duration === "number" && durationPlan.limits?.frameRate ? framesForSeconds(args.duration, fps3) : void 0;
+    const frames2 = isH3Common ? h3CommonFrames({ numFrames: typeof args.numFrames === "number" ? args.numFrames : void 0, duration: typeof args.duration === "number" ? args.duration : null }) : typeof args.numFrames === "number" ? args.numFrames : typeof args.duration === "number" && durationPlan.limits?.frameRate ? framesForSeconds(args.duration, fps3) : void 0;
     const requested = frames2 !== void 0 ? frames2 / fps3 : args.durationSeconds;
     if (typeof requested === "number" && requested + 1e-9 < durationPlan.requiredSeconds)
       throw new Error(`video_duration_short: ${context3.shotId} needs ${durationPlan.requiredSeconds}s but the request covers ${requested}s. Use requiredSeconds or revise the shot timing.`);
   }
-  const playFps = durationPlan.limits?.frameRate, playFrames = typeof args.numFrames === "number" ? args.numFrames : typeof args.duration === "number" && playFps ? framesForSeconds(args.duration, playFps) : tool2 === "astra_genai_msr" ? 121 : void 0;
+  const playFps = durationPlan.limits?.frameRate, playFrames = isH3Common ? h3CommonFrames({ numFrames: typeof args.numFrames === "number" ? args.numFrames : void 0, duration: typeof args.duration === "number" ? args.duration : null }) : typeof args.numFrames === "number" ? args.numFrames : typeof args.duration === "number" && playFps ? framesForSeconds(args.duration, playFps) : tool2 === "astra_genai_msr" ? 121 : void 0;
   const playSeconds = playFrames !== void 0 && playFps ? playFrames / playFps : typeof args.durationSeconds === "number" ? args.durationSeconds : void 0;
   const speechFit = durationPlan.speech && playSeconds !== void 0 && playSeconds > 0 && durationPlan.limits && lines.some((line2) => line2.delivery !== "voiceover") ? nativeSpeechFit(shot2, playSeconds, durationPlan.limits, context3.board.STORY?.language) : void 0;
   const foreign = typeof args.prompt === "string" ? nonEnglishOutsideQuotes(tool2 === "fasth3_omni_reference" ? args.prompt.replace(/<d>[^<>]*<\/d>/g, "") : args.prompt, script) : null;
@@ -123194,6 +124642,7 @@ function buildVideoPlan(input2, { context: context3, tool: tool2, sceneTool }, p
   }
   if (tool2 === "fasth3_omni_reference") buildFasth3Body(fasth3OmniSchema.parse(args));
   if (tool2 === "astra_genai_msr") buildGenaiMsrBody(genaiMsrSchema.parse(args));
+  if (tool2 === "astra_genai_reference") buildGenaiReferenceBody(genaiReferenceSchema.parse(args));
   if (tool2 === "astra_genai_audio2video") buildGenaiAudioBody(genaiAudioToVideoSchema.parse(args));
   if (!["muse", "wan", "kling"].includes(selection2.engine)) HOSTED_VIDEO_ROUTES[tool2]?.preflight(args);
   if (tool2 === "minimax_img2video") buildMinimaxBody(minimaxImg2VideoSchema.parse(args));
@@ -123406,7 +124855,8 @@ function approveVideo(raw) {
     requireCycleHandoff(episode, context3.storedBoard, void 0, context3.shotIds);
     checkGenerationMedia(plan, context3);
     checkCommerceParity(plan, context3);
-    if (!plan.speechRoute || hash5(plan.speechRoute) !== hash5(context3.speechRoute) || plan.tool !== sceneVideoTool(context3.selection, context3.speechRoute.operation))
+    const expectedTool = sceneVideoTool(context3.selection, plan.explicitOperation ?? context3.speechRoute.operation, Boolean(plan.explicitOperation));
+    if (!plan.speechRoute || hash5(plan.speechRoute) !== hash5(context3.speechRoute) || plan.tool !== expectedTool || plan.explicitOperation && context3.speechRoute.speakers.length > 0 && plan.tool !== "astra_genai_reference")
       throw new Error("video_plan_stale: the stored operation conflicts with the scene speakers");
     const changedSceneInput = plan.sceneNo !== void 0 && Object.entries(plan.inputs).some(([file3, digest12]) => !fs25.existsSync(file3) || createHash43("sha256").update(fs25.readFileSync(file3)).digest("hex") !== digest12);
     if (context3.revision !== plan.contextRevision || changedSceneInput)
@@ -123416,7 +124866,7 @@ function approveVideo(raw) {
     const shown = Object.fromEntries(Object.entries({ prompt: fromShot ? visual.video?.prompt : void 0, start: visual.frames?.start, end: visual.frames?.end }).filter(([, value2]) => typeof value2 === "string"));
     if (plan.sceneNo !== void 0) shown.prompt = String(plan.args.prompt);
     if (!fromShot || plan.sceneNo !== void 0) shown.callPrompt = true;
-    if (poses.length || context3.selection.engine === "seedance" || plan.authoredPrompt !== void 0 || context3.sceneDirection?.prompt !== void 0) {
+    if (poses.length || context3.selection.engine === "seedance" || plan.explicitOperation !== void 0 || plan.authoredPrompt !== void 0 || context3.sceneDirection?.prompt !== void 0) {
       const current2 = rebuildPlan(plan);
       if (current2.id !== id8) throw new Error("video_plan_stale: the approved inputs or cast bindings changed");
       if (plan.characterBindings) shown.characterBindings = plan.characterBindings;
@@ -123468,6 +124918,7 @@ function rebuildPlan(plan) {
     requestId: plan.requestId,
     wholeScene: plan.wholeScene,
     maxCostUsd: plan.maxCostUsd,
+    ...plan.explicitOperation ? { operation: plan.explicitOperation } : {},
     tool: plan.tool,
     args: plan.sourceArgs ?? plan.args,
     purpose: plan.purpose,
@@ -124801,9 +126252,9 @@ async function videoStatus(raw) {
     const kling3 = job.tool.startsWith("kling_");
     const falHosted = wan3 || kling3;
     const lifecycleTool = lifecycleFor(job.tool);
-    if (job.status === "completed" && !seedance2 && !omni3 && !muse3 && !falHosted && !lifecycleTool && !["astra_genai_msr", "astra_genai_img2video", "astra_genai_audio2video", "astra_genai_scene"].includes(job.tool)) return job;
+    if (job.status === "completed" && !seedance2 && !omni3 && !muse3 && !falHosted && !lifecycleTool && !["astra_genai_msr", "astra_genai_reference", "astra_genai_text2video", "astra_genai_img2video", "astra_genai_audio2video", "astra_genai_scene"].includes(job.tool)) return job;
     const hosted = HOSTED_VIDEO_ROUTES[job.tool];
-    if (!hosted && !seedance2 && !lifecycleTool && !job.tool.startsWith("astra_genai_desktop_") && !["astra_genai_text2video", "astra_genai_img2video", "astra_genai_audio2video", "astra_genai_msr", "astra_genai_scene"].includes(job.tool)) throw new Error("video_refresh_unsupported: use provider-specific recovery");
+    if (!hosted && !seedance2 && !lifecycleTool && !job.tool.startsWith("astra_genai_desktop_") && !["astra_genai_text2video", "astra_genai_img2video", "astra_genai_audio2video", "astra_genai_msr", "astra_genai_reference", "astra_genai_scene"].includes(job.tool)) throw new Error("video_refresh_unsupported: use provider-specific recovery");
     const plan = JSON.parse(fs25.readFileSync(path41.join(episode, ".work/video-routing/plans", job.planId + ".json"), "utf8"));
     const { id: id8, ...body } = plan;
     if (id8 !== job.planId || hash5(body) !== id8 || plan.episode !== episode || plan.tool !== job.tool) throw new Error("Invalid recovery plan");
@@ -124936,7 +126387,7 @@ async function videoStatus(raw) {
   }
   return job ? { ...job, recovery: job.status === "completed" ? "Reuse result; no new generation." : job.status === "failed" ? "Closed as failed; its concurrency slot is free. Plan a new requestId to try again." : "Inspect providerId at the selected provider. Keep the reservation until billing and terminal status are reconciled with action:reconcile. Do not change requestId or delete state to retry." } : unsubmitted();
 }
-var load22, shared2, modelSettings, structurePath, partsPath, sceneParts, takeKey, shotVideo, CHANNEL_ASSET_RE, SPEECH_SLACK_SECONDS, hash5, idSchema, videoPlanSchema, videoExecuteSchema, actionExchanges, contextScene, videoApproveSchema, approvalsFile, assetContextSchema, observation2, actionReviewSchema;
+var load22, shared2, modelSettings, structurePath, partsPath, sceneParts, takeKey, shotVideo, CHANNEL_ASSET_RE, H3_DIRECT_OPERATIONS, H3_DIRECT_TOOLS, SPEECH_SLACK_SECONDS, hash5, idSchema, videoPlanSchema, videoExecuteSchema, actionExchanges, contextScene, videoApproveSchema, approvalsFile, assetContextSchema, observation2, actionReviewSchema;
 var init_video_routing = __esm({
   "src/video-routing.ts"() {
     "use strict";
@@ -125016,6 +126467,8 @@ var init_video_routing = __esm({
     takeKey = (sceneNo, part) => sceneParts().takeKey(sceneNo, part);
     shotVideo = () => load22("../../skills/storyboard/references/shot-video.js");
     CHANNEL_ASSET_RE = /^data\/[a-z0-9][a-z0-9-]*\/assets(\/|$)/;
+    H3_DIRECT_OPERATIONS = /* @__PURE__ */ new Set(["text", "image", "reference"]);
+    H3_DIRECT_TOOLS = /* @__PURE__ */ new Set(["astra_genai_text2video", "astra_genai_img2video", "astra_genai_reference"]);
     SPEECH_SLACK_SECONDS = 0.5;
     hash5 = (value2) => createHash43("sha256").update(JSON.stringify(stable3(value2))).digest("hex");
     idSchema = external_exports.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,119}$/);
@@ -127453,12 +128906,14 @@ __export(storyboard_exports, {
   sfxEntriesSchema: () => sfxEntriesSchema,
   shotCharactersSchema: () => shotCharactersSchema,
   shotDialogueSchema: () => shotDialogueSchema,
+  shotFramingSchema: () => shotFramingSchema,
   shotIconsSchema: () => shotIconsSchema,
   shotIdSchema: () => shotIdSchema2,
   shotImageBatchSchema: () => shotImageBatchSchema,
   shotImageRequest: () => shotImageRequest,
   shotImageSchema: () => shotImageSchema,
   shotImageWave: () => shotImageWave,
+  shotLightingSchema: () => shotLightingSchema,
   shotPromptSchema: () => shotPromptSchema,
   shotSchema: () => shotSchema,
   shotViewContract: () => shotViewContract,
@@ -129356,8 +130811,10 @@ function applyStoryboard(args, opts = {}) {
   for (const card of next.SCENES ?? []) {
     const previous = previousShots.get(card.id);
     if (previous) speech.invalidateVoiceoverChange(card, previous.narration ?? []);
-    if (card.shot?.light === previous?.shot?.light) continue;
-    if (card.shot?.light && !shotVideo2().isShotVideo(next))
+    const lightChanged = card.shot?.light !== previous?.shot?.light;
+    const lightingChanged = sameShape(card.shot?.lighting) !== sameShape(previous?.shot?.lighting);
+    if (!lightChanged && !lightingChanged) continue;
+    if (lightChanged && card.shot?.light && !shotVideo2().isShotVideo(next))
       throw new Error(`shot_light_scope: ${card.id} is not on a shot-video board; write directionDefaults.lighting on its scene`);
     if (card.scene !== void 0) relitScenes.add(card.scene);
     if (previous && pictureWords2(card).some((words2) => pictureWords2(previous).includes(words2))) findings.push({
@@ -129387,7 +130844,11 @@ function applyStoryboard(args, opts = {}) {
       what: `insert_companions: ${card.id} still needs ${missing.join(", ")}. Direct them on this ID, then read production_workflow status with shotIds:["${card.id}"].`
     });
   }
-  const lighting = [...relitScenes].map((no) => `scene ${no}: ` + (next.SCENES ?? []).filter((card) => card.scene === no).map((card) => `${card.id} ${card.shot?.light ? "shot" : "scene"}`).join(" \xB7 "));
+  const lighting = [...relitScenes].map((no) => `scene ${no}: ` + (next.SCENES ?? []).filter((card) => card.scene === no).map((card) => {
+    const mode = card.shot?.lighting?.mode;
+    const tag = mode ? mode === "inherit_scene" ? "scene" : mode : card.shot?.light ? "shot" : "scene";
+    return `${card.id} ${tag}`;
+  }).join(" \xB7 "));
   const sceneCasting = loadFromHere2("../../skills/_shared/scene-cast.js");
   for (const scene of next.STRUCTURE?.scenes ?? []) {
     if (scene.speakers !== void 0) scene.frames ??= {};
@@ -131018,7 +132479,7 @@ function writeShotIcons(args) {
   const shots = sceneRenderShots({ ...win, STRUCTURE: structure }).slice();
   const notes = [], unreasoned = [];
   const vertical = !/16x9/.test(String(win.FORMAT ?? ""));
-  for (const { id: id8, render, motionGraphic, size: size2, arrangement, cutRole: cutRole2, feel, info, why, landing, angle, rollDeg: rollDeg2, light, composition, space, lineNeutral, lineCrossing, view, backgroundView, backgroundPlate, optics, move: requestedMove, focus, accents, depth, soundPerspective, frames: frames2, next } of args.shots) {
+  for (const { id: id8, render, motionGraphic, size: size2, arrangement, cutRole: cutRole2, feel, info, why, landing, angle, rollDeg: rollDeg2, light, composition, framing: shotFramingInput, lighting: shotLightingInput, space, lineNeutral, lineCrossing, view, backgroundView, backgroundPlate, optics, move: requestedMove, focus, accents, depth, soundPerspective, frames: frames2, next } of args.shots) {
     const index2 = shotIndex(shots, id8, "shot_icons");
     if (render && (shots[index2].scene === void 0 || !renderRouting().isDirectedCard(shots[index2])))
       shots[index2] = renderRouting().withSceneRender(shots[index2], render);
@@ -131033,6 +132494,9 @@ function writeShotIcons(args) {
       plan.depth,
       plan.space,
       plan.composition,
+      plan.framing,
+      plan.lighting,
+      plan.light,
       plan.eyeline,
       visual.camera,
       plan.render?.camera,
@@ -131105,17 +132569,28 @@ function writeShotIcons(args) {
     else if (light) plan.light = light;
     if (composition === null) delete plan.composition;
     else if (composition) plan.composition = composition;
-    if (lineNeutral && (space?.line || lineCrossing) || lineCrossing && space && space.line !== lineCrossing.to)
+    if (shotFramingInput === null) delete plan.framing;
+    else if (shotFramingInput) plan.framing = shotFramingInput;
+    if (shotLightingInput === null) delete plan.lighting;
+    else if (shotLightingInput) {
+      plan.lighting = shotLightingInput;
+      if (shotLightingInput.mode === "inherit_scene" && light === void 0) delete plan.light;
+    }
+    if (lineNeutral && (space?.line || lineCrossing) || lineCrossing && space?.line && space.line !== lineCrossing.to)
       throw new Error("shot_axis_conflict: a neutral view has no side, and a crossing lands on its named destination");
     if (lineNeutral || lineCrossing || space) {
       const updated = { ...plan.space };
-      const line2 = lineCrossing?.to ?? space?.line;
+      const line2 = lineNeutral ? void 0 : lineCrossing?.to ?? (space?.line !== void 0 ? space.line : updated.line);
       if (line2) updated.line = line2;
       else delete updated.line;
+      if (space?.layout === null) delete updated.layout;
+      else if (space?.layout) updated.layout = space.layout;
+      if (space?.facing === null) delete updated.facing;
+      else if (space?.facing) updated.facing = space.facing;
       if (Object.keys(updated).length) plan.space = updated;
       else delete plan.space;
       if (line2) delete plan.lineNeutral;
-      if (lineNeutral || space && !lineCrossing && plan.lineCrossing?.to !== line2) delete plan.lineCrossing;
+      if (lineNeutral || space?.line !== void 0 && !lineCrossing && plan.lineCrossing?.to !== line2) delete plan.lineCrossing;
     }
     if (lineNeutral === null) delete plan.lineNeutral;
     else if (lineNeutral) plan.lineNeutral = true;
@@ -131641,6 +133116,7 @@ function shotImageSourceBasis(path58, id8, request2, win = readOutline(path58).w
     ...extras.flatMap((actor3) => refsFor([actor3]).filter((ref2) => ref2.wardrobe === "fitting" && ref2.id.endsWith("-front")))
   ].map((ref2) => ({ id: ref2.id, path: resolve12(boardDir, ref2.path), wardrobe: ref2.wardrobe, defaultOutfit: ref2.defaultOutfit })) : void 0;
   const scene = win.STRUCTURE?.scenes.find((row3) => row3.no === shot2.scene);
+  const resolvedLight = lightingContract5().resolveShotLighting(scene, (win.SCENES ?? []).filter((c) => c.scene === shot2.scene), shot2.id);
   const sceneBasis = request2.sceneImageRole ? {
     scene: scene?.frames,
     members: (win.SCENES ?? []).filter((card) => card.scene === shot2.scene).map((card) => card.id),
@@ -131652,6 +133128,7 @@ function shotImageSourceBasis(path58, id8, request2, win = readOutline(path58).w
   const staging = request2.stagingVersion ? {
     ...request2.stagingVersion === 4 ? { mark: imageMarkBasis(shot2, request2.guideFrame ? shot2.visual?.guideFrames?.[request2.guideFrame - 1] : void 0) } : {},
     direction: sceneImageDirection(win, shot2),
+    ...resolvedLight.structured ? { structuredLighting: { source: resolvedLight.source, spec: resolvedLight.spec, sceneSpec: resolvedLight.sceneSpec } } : {},
     continuity: request2.continuity?.map(({ shotId, index: index2 }) => {
       const card = win.SCENES?.find((c) => c.id === shotId);
       const row3 = card?.visual?.guideFrames?.[index2];
@@ -131771,7 +133248,7 @@ function planShotImage(args) {
   const fromCard = !args.editExisting && role3 === "shot_reference" && shotVideo2().isShotVideo(win) && latin(shotVideo2().statedStates(card).before) ? "" : void 0;
   const state3 = guide && card.moments?.find((m2) => guide.momentIds?.includes(m2.id))?.visible;
   const saved = sharedStart ? openingMark(card)?.prompt ?? draft ?? state3 ?? latin(shotVideo2().statedStates(card).before) : guide && (guide.prompt ?? state3 ?? guide.picture);
-  const defaultFixPrompt = args.fixProportion ? "Adjust only the flagged character head-to-body proportion to match the approved baseline while preserving facial identity, outfit and shot composition." : args.fixOutfit ? "Correct only the clothing and visible build listed below." : void 0;
+  const defaultFixPrompt = args.fixProportion ? "Adjust only the flagged character head-to-body proportion to match the approved baseline while preserving facial identity, outfit and shot composition." : args.fixOutfit ? "Correct only the clothing and visible build listed below." : args.relight ? "Relight this frame strictly to match the current shot and scene lighting direction while preserving exact pose, camera framing, identities, wardrobe and environment." : void 0;
   const words2 = args.prompt ?? ((guide || sharedStart ? saved : !args.editExisting && draft) || fromCard || defaultFixPrompt);
   if (guide && (!words2 || !latin(words2))) throw new Error("image_prompt_language: supply the selected guide composition in English");
   const prompt = state3 && latin(state3) && words2 && !words2.includes(state3) ? state3 + " " + words2 : words2;
@@ -131799,7 +133276,7 @@ function planShotImage(args) {
   const continuity2 = scenarioContinuity(scenesPath(args.path), win);
   request2.warnings.push(...continuity2.findings.filter((f3) => !f3.scenes.length || owner && f3.scenes.includes(owner.no)));
   const phase = actionExchanges2().phaseOf(owner, card);
-  if (card.shot?.light && args.prompt === void 0 && (guide?.prompt || draft)) request2.warnings.push({
+  if ((card.shot?.light || card.shot?.lighting && card.shot.lighting.mode !== "inherit_scene") && args.prompt === void 0 && (guide?.prompt || draft)) request2.warnings.push({
     level: "warn",
     code: "draft_light_check",
     where: args.id,
@@ -131914,8 +133391,13 @@ function buildShotImageRequest(args, win) {
   if (args.outfitCharacters && !args.fixOutfit || args.fixOutfit && (!args.editExisting || args.reframe))
     throw new Error("image_outfit_scope: fixOutfit requires editExisting without reframing, and outfitCharacters requires fixOutfit");
   if (args.preserve && !args.editExisting) throw new Error("image_edit_required: preserve requires editExisting");
+  if (args.relight && (!args.editExisting || args.reframe || args.sourceCrop || args.faceCharacter || args.fixProportion || args.fixOutfit))
+    throw new Error("image_relight_scope: relight requires editExisting and cannot be combined with reframe, sourceCrop, faceCharacter, fixProportion or fixOutfit");
   if (args.reframe && (!args.editExisting || args.frame !== "start")) throw new Error("image_edit_scope: reframe requires editExisting and frame:start");
   if (args.sourceCrop && !args.reframe) throw new Error("image_edit_scope: sourceCrop requires reframe");
+  const sceneCardsForLight = owner ? shots.filter((member) => member.scene === owner.no) : [shot2];
+  const resolvedLight = lightingContract5().resolveShotLighting(owner, sceneCardsForLight, shot2.id);
+  const guideLightPhase = lightingContract5().guideLightingPhase(shot2, mark);
   const imageContextWords = sceneImageDirection(win, shot2, args.frame);
   const continuityPlan = spatialContinuity().sceneState(win).get(args.id);
   const guideAnchor = args.guideFrame ? shot2.visual?.guideFrames?.[args.guideFrame - 1] : void 0;
@@ -132043,15 +133525,26 @@ function buildShotImageRequest(args, win) {
       }
       proportionEditLines.push(keepOthers(visible2.filter((id8) => !corrected.includes(id8))));
     }
+    const editStyle = args.relight ? loadFromHere2(join22(REFERENCES_DIR, "production-mode.js")).shotStyle(win, shots.indexOf(shot2)) : void 0;
+    const editView = visual.camera?.view;
+    const editHasFace = visible2.length > 0 && !["object", "detail"].includes(editView?.subjectType ?? "") && editView?.mode !== "rear" && !["els", "ls"].includes(String(plan.size ?? ""));
+    const editEyeFocus = editHasFace && (["mcu", "cu", "choker", "ecu"].includes(String(plan.size ?? "")) || Boolean(mark?.visibleRegions?.some((r5) => r5.part === "eyes" || r5.part === "face")));
+    const relightClause = args.relight ? lightingContract5().compileImageLighting(resolvedLight, {
+      stylePreset: editStyle?.preset,
+      visibleFace: editHasFace,
+      visibleEyes: editEyeFocus,
+      hasPeople: visible2.length > 0,
+      phase: guideLightPhase
+    }) : "";
     const prompt2 = [
       spatialWords([...cast, ...seen]),
       guide2 ? (targetFirst ? "Image 2" : "Image 1") + " sets the camera, frame edges and staged positions. Keep these boundaries in the edited picture." : "",
-      args.sourceCrop ? sourceLabel + " is already cropped to the required opening composition. Keep its exact frame boundaries and subject scale. Refine image detail and apply the opening action below without widening the view." : args.reframe ? "Reframe " + sourceLabel + " to the following opening composition. Zoom and crop the subject to these boundaries; the input image supplies identity, clothing, place and light, not the crop or expression." : args.fixOutfit ? "Edit " + sourceLabel + ". " + args.prompt : args.fixProportion ? "Edit " + sourceLabel + " to correct character head-to-body proportions ONLY. " + args.prompt : "Edit " + sourceLabel + ". Change only: " + args.prompt,
+      args.sourceCrop ? sourceLabel + " is already cropped to the required opening composition. Keep its exact frame boundaries and subject scale. Refine image detail and apply the opening action below without widening the view." : args.relight ? "Relight " + sourceLabel + " ONLY. Discard flat front illumination and apply the shot directional light, shadow ratios, rim light, eye catchlight and background falloff below: " + [contract2().lightingText?.(shot2.shot?.lighting), shot2.shot?.light, args.prompt].filter(Boolean).join(" ") : args.reframe ? "Reframe " + sourceLabel + " to the following opening composition. Zoom and crop the subject to these boundaries; the input image supplies identity, clothing, place and light, not the crop or expression." : args.relight ? "Relight " + sourceLabel + ". Change ONLY the lighting direction, shadow placement, tonal contrast, specular highlights, eye catchlights and ambient falloff. " + [relightClause, args.prompt].filter(Boolean).join(" ") : args.fixOutfit ? "Edit " + sourceLabel + ". " + args.prompt : args.fixProportion ? "Edit " + sourceLabel + " to correct character head-to-body proportions ONLY. " + args.prompt : "Edit " + sourceLabel + ". Change only: " + args.prompt,
       face2 ? `Image ${guide2 ? 3 : 2} is the registered face of ${args.faceCharacter}. Match that person's facial identity and hair. ${sourceLabel} sets the pose, expression, wardrobe, lighting, background and all other people.` : "",
       ...proportionEditLines,
       staleBeat && opening2 && !args.reframe ? "Current story evidence for this opening: " + opening2 : "",
       framing ? framing.assemble({ ...framing.frameOptions(shot2, "start"), scene: [imageContextWords, args.prompt].filter(Boolean).join(" "), noPerson: !cast.length }).prompt : "",
-      args.reframe ? "Preserve the visible subject identity, clothing, environment and rendering style. Apply the authored opening state instead of copying a conflicting state from the input." : args.fixOutfit ? "Preserve every detail that is not listed for correction." : args.fixProportion ? "Preserve exact facial identity, hair, outfit/garment cut and layers, body pose, expression, camera framing, lighting, background and all unaffected people." : "Preserve all other visible details, identities, composition, lighting and rendering style unless the requested change requires otherwise.",
+      args.relight ? "Preserve exact facial identity, hair, pose, expression, gaze, wardrobe, framing, camera geometry, rendering style and every unaffected object; replace previous lighting and change ONLY lighting direction, contrast, shadows, rim highlights, eye catchlight and background exposure falloff." : args.reframe ? "Preserve the visible subject identity, clothing, environment and rendering style. Apply the authored opening state instead of copying a conflicting state from the input." : args.fixOutfit ? "Preserve every detail that is not listed for correction." : args.fixProportion ? "Preserve exact facial identity, hair, outfit/garment cut and layers, body pose, expression, camera framing, lighting, background and all unaffected people." : "Preserve all other visible details, identities, composition, lighting and rendering style unless the requested change requires otherwise.",
       ...assets.map((ref2, i2) => "Image " + (2 + Number(!!guide2) + Number(!!face2) + proportionEditInputs.length + i2) + " shows " + ref2.purpose + "."),
       args.preserve ? "Preserve explicitly: " + args.preserve : "",
       research
@@ -132072,10 +133565,12 @@ function buildShotImageRequest(args, win) {
     if (staleBeat || imageFramingStatus(shot2, win).status === "stale") warnings2.push({ level: "warn", where: args.id, what: "image_framing_stale: this edit inherits an image made from older shot inputs; normal generation rebuilds all current references and framing" });
     if (Math.abs(editWidth / editHeight - (wide2 ? 16 / 9 : 9 / 16)) > 1e-3)
       warnings2.push({ level: "warn", where: args.id, what: `image_aspect_mismatch: ${editWidth}x${editHeight} differs from the delivery aspect; inspect its final crop` });
+    const relightStartBasis = args.relight && args.frame === "start" ? startImageBasis({ ...shot2, visual: { ...visual, ...location2 ? { locationId: location2 } : {}, props } }, win.FORMAT, imageContextWords, win) : frames2.startBasis;
     return {
       episode,
       assetId: args.id,
       ...call4,
+      ...args.relight ? { relight: true } : {},
       ...corrections.length ? { corrections } : {},
       ...preview4 ? { editSource: resolve12(boardDir, source4) } : {},
       ...face2 ? { faceCharacter: args.faceCharacter } : {},
@@ -132087,7 +133582,7 @@ function buildShotImageRequest(args, win) {
       ...visual.locationFrame ? { locationFrame: visual.locationFrame } : {},
       props,
       prompt: prompt2,
-      startBasis: frames2.startBasis,
+      startBasis: relightStartBasis,
       warnings: warnings2
     };
   }
@@ -132159,7 +133654,7 @@ function buildShotImageRequest(args, win) {
     }
   }
   const invariantList = Array.isArray(entry3?.invariants) ? entry3.invariants : [entry3?.invariants];
-  const ownLight = !!shot2.shot?.light;
+  const ownLight = Boolean(shot2.shot?.light || resolvedLight.structured);
   const layout = zone ? "Camera in " + zone : latin(entry3?.layout);
   const invariants = zone ? "" : invariantList.map(latin).filter(Boolean).join(" ");
   const authoredGeography = [entry3?.layout, ...invariantList, ...["axis", "continuity"].map((key) => imageDirections(win, shot2)?.[key]?.value)];
@@ -132342,7 +133837,9 @@ function buildShotImageRequest(args, win) {
   };
   const imagePrompts = loadFromHere2(join22(REFERENCES_DIR, "assemble-bg-prompt.js"));
   const style = loadFromHere2(join22(REFERENCES_DIR, "production-mode.js")).shotStyle(win, shots.indexOf(shot2));
-  if (shot2.shot?.light) delete style.lighting;
+  const sceneOwner = win.STRUCTURE?.scenes.find((s2) => s2.no === shot2.scene);
+  if (ownLight || sceneOwner?.directionDefaults?.lighting || sceneOwner?.directionDefaults?.lightingSpec) delete style.lighting;
+  if (resolvedLight.structured) style.useUnlitTreatment = true;
   const authoredOpening = shotVideo2().statedStates(shot2).before;
   const opening = first ? latin(authoredOpening) : "";
   if (first && authoredOpening && !opening)
@@ -132357,26 +133854,48 @@ function buildShotImageRequest(args, win) {
   const instant = loadFromHere2(join22(REFERENCES_DIR, "assemble-bg-prompt.js")).imageOptions(shot2, mark, direction2.focus, measured.lensMm ?? (first ? set?.camera.lensMm : void 0));
   const shotStart = shotOwned && first;
   const evidence2 = direction2.evidence ? "Make this visible now: " + direction2.evidence : "";
+  const figures = [...drawn, ...drawnSeen];
+  const hasVisibleFace = figures.length > 0 && !["object", "detail"].includes(view?.subjectType ?? "") && view?.mode !== "rear" && !["els", "ls"].includes(String(plan.size ?? "")) && !(mark?.visibleRegions?.length && !mark.visibleRegions.some((r5) => ["head", "face", "eyes", "mouth"].includes(r5.part)));
+  const hasEyeFocus = hasVisibleFace && (["mcu", "cu", "choker", "ecu"].includes(String(plan.size ?? "")) || Boolean(mark?.visibleRegions?.some((r5) => r5.part === "eyes" || r5.part === "face")));
+  const structuredLightClause = resolvedLight.structured ? lightingContract5().compileImageLighting(resolvedLight, {
+    stylePreset: style.preset,
+    visibleFace: hasVisibleFace,
+    visibleEyes: hasEyeFocus,
+    hasPeople: figures.length > 0,
+    phase: guideLightPhase
+  }) : "";
   const momentWords = [opening && !args.prompt.includes(opening) ? opening : "", args.prompt, evidence2].filter(Boolean).join(" ");
-  const sceneWords = shotStart ? sceneRuleWords(win, shot2, ["lighting", "shotLight"]).join(" ") : imageContextWords;
+  const nonLightContextWords = resolvedLight.structured ? [
+    ...sceneRuleWords(win, shot2, ["axis", "continuity", "continuityChange", "attention", "depthPolicy", "lensPolicy"]),
+    ...args.frame === "start" && pictureOpening(shot2, owner) ? ["Visible in this opening picture: " + pictureOpening(shot2, owner)] : [],
+    ...args.frame === "start" && actionExchanges2().phaseOf(owner, shot2) ? [actionExchanges2().phaseWords(owner, actionExchanges2().phaseOf(owner, shot2).phase, "image")] : [],
+    structuredLightClause
+  ].filter(Boolean).join(" ") : imageContextWords;
+  const sceneWords = resolvedLight.structured ? shotStart ? structuredLightClause : nonLightContextWords : shotStart ? sceneRuleWords(win, shot2, ["lighting", "shotLight"]).join(" ") : imageContextWords;
   const body = imagePrompts.assemble({
     ...args.frame === "start" && (shotOwned || args.guideFrame) ? instant : imagePrompts.frameOptions(shot2, args.frame),
     ...args.frame === "end" && set?.endCamera && JSON.stringify(set.camera) !== JSON.stringify(set.endCamera) ? { omitFraming: true } : {},
+    ownLight,
     style: style.preset ? style : null,
-    scene: args.guideFrame && !first ? momentWords : [sceneWords, opening && !args.prompt.includes(opening) && "Authored opening state: " + opening, args.prompt, evidence2].filter(Boolean).join(" "),
+    scene: args.guideFrame && !first ? [structuredLightClause, momentWords].filter(Boolean).join(" ") : [sceneWords, opening && !args.prompt.includes(opening) && "Authored opening state: " + opening, args.prompt, evidence2].filter(Boolean).join(" "),
     noPerson: !drawn.length && !drawnSeen.length && !extras,
     ...set && !shotOwned && !subjectsAtMark && !args.guideFrame ? { location: { prompt: args.frame === "end" ? set.endPrompt : set.prompt, paths: [] } } : {}
   }).prompt;
+  const sheetDecoupleFace = resolvedLight.structured && ordered3.some((ref2) => ref2.id?.endsWith("-face")) ? lightingContract5().sheetDecouplingClause(resolvedLight, "face") : "";
+  const sheetDecoupleBody = resolvedLight.structured && ordered3.some((ref2) => /-(front|back)$/.test(ref2.id ?? "")) ? lightingContract5().sheetDecouplingClause(resolvedLight, "body") : "";
   const roles = ordered3.map((ref2, i2) => {
     const character = refs.find((r5) => r5.path === ref2.path && (r5.role === "character" || r5.role === "bystander"));
-    const role3 = !character || character.wardrobe === "fitting" ? "" : character.id.endsWith("-face") ? " Use only the head and hair above the collar; ignore clothing in this panel." : /-(front|back)$/.test(character.id) ? " Match the build and costume details, including collar, tie and sleeve state, unless the scene changes the outfit." : "";
+    const relightClause = ownLight ? " Discard its flat even studio lighting and grey backdrop, and relight under this shot's directional lighting." : "";
+    const role3 = !character || character.wardrobe === "fitting" ? "" : character.id.endsWith("-face") ? " Use only the head and hair above the collar; ignore clothing in this panel." + (sheetDecoupleFace ? " " + sheetDecoupleFace : relightClause) : /-(front|back)$/.test(character.id) ? " Match the build and costume details, including collar, tie and sleeve state, unless the scene changes the outfit." + (sheetDecoupleBody ? " " + sheetDecoupleBody : relightClause) : "";
     const constraints = loadFromHere2(join22(REFERENCES_DIR, "render-routing.js")).referenceConstraints(ref2);
     const purpose = args.guideFrame && composition.includes(ref2) ? set?.guideImage ? "the Blender camera, crop and staged positions at this guide frame" : "the set layout and its fixed landmarks; use the viewpoint and action described for this guide" : ambiguousReverse && look.includes(ref2) ? "the materials and light of the location; the current camera determines visible landmarks" : ref2.purpose;
     return `${label3(i2)} shows ${purpose}.${role3} ${constraints}`;
   }).join(" ");
   const at3 = (ref2) => label3(ordered3.indexOf(ref2));
+  const placeRefLabel = look.some((ref2) => ordered3.includes(ref2)) ? at3(look[0]) : void 0;
+  const placeClause = resolvedLight.structured && placeRefLabel ? lightingContract5().placeExposureClause(resolvedLight, placeRefLabel) : "";
   const worn = expressionWords({ visual: { expression: expressions } });
-  const figures = [...drawn, ...drawnSeen], bodied = figures.length > 0 && !["object", "detail"].includes(view?.subjectType ?? "") && !HEAD_ONLY_SIZES.includes(String(plan.size ?? ""));
+  const bodied = figures.length > 0 && !["object", "detail"].includes(view?.subjectType ?? "") && !HEAD_ONLY_SIZES.includes(String(plan.size ?? ""));
   const heads = bodied ? headRatioSentence(win, figures) : { text: "", missing: [] };
   const fittingPanels = new Map(refs.filter((ref2) => ref2.wardrobe === "fitting").map((ref2) => [ref2.id, ref2]));
   const outfits = figures.flatMap((id8) => {
@@ -132395,7 +133914,7 @@ function buildShotImageRequest(args, win) {
     where: args.id,
     what: `head_count_missing: ${heads.missing.join(", ")} ${heads.missing.length > 1 ? "have" : "has"} no head count on the sheet, so nothing sizes the face panel's head against the headless body \u2014 write it in physical.proportions with character_manage, e.g. "7.5 heads tall"`
   });
-  const lock4 = ambiguousReverse ? "Reverse the camera to look past the new observer toward the named subject. The opening image and location sheet supply room materials and continuity only. Compose the background from the current camera and the landmarks in the shot direction." : mainAnchor ? `Keep ${at3(mainAnchor)}'s physical arrangement and the seating or standing positions that continue into this shot. Reframe them with the authored camera, crop and eyelines. Keep off-screen people out and use this shot\u2019s own opening action and prop state.` : independentEnd ? composition.length ? "Follow the closing camera, framing and final positions in the set render." : "Compose the closing view from the final action, camera direction and scene lighting." : !set ? selected && args.frame === "start" ? `Preserve the selected background's ${plate ? "camera-matched" : backgroundView} directional geography and the spatial relationships of visible landmarks. The authored crop, camera height and subject viewpoint control the output; do not copy the background sheet's wide framing. Landmarks outside that crop stay outside the frame. The character sheets supply appearance and identity only; their panel poses do not constrain this shot.` : view ? `The location and character sheets supply appearance and identity only. Recompose them to the authored ${args.frame === "end" ? "closing" : "opening"} crop and viewpoint; the sheet pose and camera do not constrain this shot.` : "" : args.frame === "end" ? composition.length ? `Use ${at3(composition[0])}'s closing camera, lens, framing and final object and figure positions. ${openingLabel} supplies the look and every identity. Its opening camera leaves this closing view free.` : `Image 1 supplies the opening appearance and identities. Follow the closing camera direction below while preserving the set's world layout.` : `Keep Image 1's camera position, ${lens}${horizonPhrase} and world layout, and keep every object${set.blocked ? " and figure" : ""} at its world position in Image 1.${set.blocked ? " Its coloured figures mark position, facing and height only; their head size, build and clothing are placeholders." : ""} ${zone ? "Use the Blender guide only for framing, proportions, depth and occlusion. Source appearance from the location references and shot direction. Ignore all proxy colours, materials and lighting." : guide ? `Image 1 is already framed to the authored crop: keep its framing, headroom and each person's place on screen.${set.placement ? ` ${set.placement}` : ""} ` : "The authored composition below controls the final crop, headroom and subject screen placement. "}${zone ? "" : guide ? `Image 1 is a layout guide, not a look: paint its grey blocks as the real place and each figure as the person it marks, and continue the place into the dark area past the set's edge.` : `Paint its plain unpainted surfaces as the real place, and continue the place into any flat dark area past the set's edge.`}` + (horizonMode === "tilted" ? " Preserve the camera roll shown in Image 1." : horizonMode === "tilt_prompt" ? ` Image 1 is level; tilt the whole picture ${rollPhrase || "to a dutch-angle canted horizon"}.` : "") + (look.some((ref2) => ordered3.includes(ref2)) ? guide ? ` Take the place's materials, colours${ownLight ? "" : ", light"} and fixed details from ${at3(look[0])}; its own camera and framing do not apply.` : ` Take only materials${ownLight ? " and colours" : ", colours and light"} from ${at3(look[0])}.` : "");
+  const lock4 = ambiguousReverse ? "Reverse the camera to look past the new observer toward the named subject. The opening image and location sheet supply room materials and continuity only. Compose the background from the current camera and the landmarks in the shot direction." : mainAnchor ? `Keep ${at3(mainAnchor)}'s physical arrangement and the seating or standing positions that continue into this shot. Reframe them with the authored camera, crop and eyelines. Keep off-screen people out and use this shot\u2019s own opening action and prop state.` : independentEnd ? composition.length ? "Follow the closing camera, framing and final positions in the set render." : "Compose the closing view from the final action, camera direction and scene lighting." : !set ? selected && args.frame === "start" ? `Preserve the selected background's ${plate ? "camera-matched" : backgroundView} directional geography and the spatial relationships of visible landmarks. The authored crop, camera height and subject viewpoint control the output; do not copy the background sheet's wide framing. Landmarks outside that crop stay outside the frame. The character sheets supply appearance and identity only; their panel poses do not constrain this shot.` : view ? `The location and character sheets supply appearance and identity only. Recompose them to the authored ${args.frame === "end" ? "closing" : "opening"} crop and viewpoint; the sheet pose and camera do not constrain this shot.` : "" : args.frame === "end" ? composition.length ? `Use ${at3(composition[0])}'s closing camera, lens, framing and final object and figure positions. ${openingLabel} supplies the look and every identity. Its opening camera leaves this closing view free.` : `Image 1 supplies the opening appearance and identities. Follow the closing camera direction below while preserving the set's world layout.` : `Keep Image 1's camera position, ${lens}${horizonPhrase} and world layout, and keep every object${set.blocked ? " and figure" : ""} at its world position in Image 1.${set.blocked ? " Its coloured figures mark position, facing and height only; their head size, build and clothing are placeholders." : ""} ${zone ? "Use the Blender guide only for framing, proportions, depth and occlusion. Source appearance from the location references and shot direction. Ignore all proxy colours, materials and lighting." : guide ? `Image 1 is already framed to the authored crop: keep its framing, headroom and each person's place on screen.${set.placement ? ` ${set.placement}` : ""} ` : "The authored composition below controls the final crop, headroom and subject screen placement. "}${zone ? "" : guide ? `Image 1 is a layout guide, not a look: paint its grey blocks as the real place and each figure as the person it marks, and continue the place into the dark area past the set's edge.` : `Paint its plain unpainted surfaces as the real place, and continue the place into any flat dark area past the set's edge.`}` + (horizonMode === "tilted" ? " Preserve the camera roll shown in Image 1." : horizonMode === "tilt_prompt" ? ` Image 1 is level; tilt the whole picture ${rollPhrase || "to a dutch-angle canted horizon"}.` : "") + (look.some((ref2) => ordered3.includes(ref2)) ? placeClause ? " " + placeClause : guide ? ` Take the place's materials, colours${ownLight ? "" : ", light"} and fixed details from ${at3(look[0])}; its own camera and framing do not apply.` : ` Take only materials${ownLight ? " and colours" : ", colours and light"} from ${at3(look[0])}.` : "");
   const overStagedFrame = stagedOpening;
   const painted = !overStagedFrame ? void 0 : loadFromHere2(join22(REFERENCES_DIR, "staged-frame-prompt.js")).stagedFramePrompt({
     figures: set.figures.map((f3) => f3.gaze && !figures.includes(String(f3.gaze)) ? { ...f3, gaze: void 0 } : f3),
@@ -132414,9 +133933,14 @@ function buildShotImageRequest(args, win) {
     objects: [...outfitRefs, ...matched, ...propPictures.refs.filter((ref2) => ordered3.includes(ref2))].map((ref2) => `${at3(ref2)} shows ${ref2.purpose}.`).concat(research),
     rules: sceneWords,
     build: [heightSentence(win, figures), heads.text, ...proportionPlan.guidance, ...outfits].filter(Boolean).join(" "),
-    place: look.some((ref2) => ordered3.includes(ref2)) ? at3(look[0]) : void 0,
+    place: placeRefLabel,
     ownLight,
-    style: [imagePrompts.assemble({ omitFraming: true, style: style.preset ? style : null, scene: "", tail: "" }).prompt],
+    ...placeClause ? { placeClause } : {},
+    ...sheetDecoupleFace ? { sheetDecoupleFace } : {},
+    ...sheetDecoupleBody ? { sheetDecoupleBody } : {},
+    transparentForeground: Boolean(shot2.shot?.framing?.foreground?.transparent || shot2.shot?.framing?.foreground?.kind === "frame-in-frame"),
+    facialDetailOnly: Boolean(view && /\b(?:eyes?|pupils?|eyelashes?|tears?|gaze|lips?|mouth|brows?)\b/i.test(`${view.subject ?? ""} ${view.crop ?? ""}`)),
+    style: [imagePrompts.assemble({ omitFraming: true, ownLight, style: style.preset ? style : null, scene: "", tail: "" }).prompt],
     quoted: /"[^"]+"|“[^”]+”|‘[^’]+’/.test([opening, args.prompt].join(" ")),
     horizonMode,
     rollPhrase
@@ -132435,7 +133959,8 @@ function buildShotImageRequest(args, win) {
     what: `staged_cast_outside: the card of ${args.id} names ${absent.join(", ")}, whom its staged frame shows neither as it opens nor as it closes \u2014 rebind the shot or take them off the card`
   });
   const sheet = packTail ? `Image ${CODEX_IMAGE_REFERENCE_LIMIT} is a reference sheet. Read the individual panels by row and column. The final output is one unified shot image.` : "";
-  const protectedActors = stagedPreview(shot2)?.contact?.portraitFit?.actors.map((a) => a.id).filter((id8) => figures.includes(id8));
+  const edgePinned = shot2.shot?.framing?.balance === "short_sided" || ["far-left", "far-right"].includes(String(shot2.shot?.framing?.subjectPlacement?.horizontal ?? ""));
+  const protectedActors = edgePinned ? void 0 : stagedPreview(shot2)?.contact?.portraitFit?.actors.map((a) => a.id).filter((id8) => figures.includes(id8));
   const placement = [
     first ? bearingWords(shot2.shot?.coverage) : "",
     sheet,
@@ -132487,7 +134012,7 @@ function buildShotImageRequest(args, win) {
     // show. The picture itself is the opening frame, so it draws only those the opening holds.
     ...set.figures ? { headed: [.../* @__PURE__ */ new Set([...set.figures.filter((figure2) => !figure2.behind && !figure2.outside).map((figure2) => figure2.id), ...set.entering ?? []])] } : {}
   } : void 0;
-  const startBasis = startImageBasis({ ...shot2, visual: { ...visual, ...location2 ? { locationId: location2 } : {}, ...args.bystanders ? { bystanders: seen } : {}, props } }, win.FORMAT, imageContextWords);
+  const startBasis = startImageBasis({ ...shot2, visual: { ...visual, ...location2 ? { locationId: location2 } : {}, ...args.bystanders ? { bystanders: seen } : {}, props } }, win.FORMAT, imageContextWords, win);
   return {
     episode,
     assetId: args.id,
@@ -132516,7 +134041,7 @@ function completeShotImage(args, expectedSha256) {
   const target = args.guideFrame ? "guide-" + args.guideFrame : `(?:${args.frame}|shot_reference|scene_start|scene_end)`;
   if (!args.requestId || !new RegExp(`^${args.id}-${target}-v[1-9][0-9]*$`).test(args.requestId))
     throw new Error("shot_image_request_required: complete needs the matching handoff requestId and frame");
-  if (args.matchShot !== void 0 || args.faceCharacter !== void 0 || args.fixProportion !== void 0 || args.proportionCharacters !== void 0 || args.fixOutfit !== void 0 || args.outfitCharacters !== void 0 || args.prompt !== void 0 || args.editExisting !== void 0 || args.reframe !== void 0 || args.sourceCrop !== void 0 || args.preserve !== void 0 || args.location !== void 0 || args.props !== void 0 || args.bystanders !== void 0 || args.size !== void 0 || args.imageSize !== void 0 || args.reserveUsd !== void 0)
+  if (args.matchShot !== void 0 || args.faceCharacter !== void 0 || args.fixProportion !== void 0 || args.proportionCharacters !== void 0 || args.fixOutfit !== void 0 || args.outfitCharacters !== void 0 || args.prompt !== void 0 || args.editExisting !== void 0 || args.relight !== void 0 || args.reframe !== void 0 || args.sourceCrop !== void 0 || args.preserve !== void 0 || args.location !== void 0 || args.props !== void 0 || args.bystanders !== void 0 || args.size !== void 0 || args.imageSize !== void 0 || args.reserveUsd !== void 0)
     throw new Error("shot_image_completion_scope: complete uses the saved request; omit generation options");
   const file3 = join22(dirname13(scenesPath(args.path)), "images", `${args.requestId}.pending.json`);
   if (!existsSync45(file3)) throw new Error("shot_image_request_missing: no saved host handoff");
@@ -132583,7 +134108,7 @@ function verifyStagedInputs(win, card, dir, request2) {
     throw Error("shot_image_guide_required: restore the current Blender guide for " + card.id + " " + key);
   if (request2.editSource) {
     const hash11 = (file4) => request2.inputHashes?.[resolve12(dir, file4)] ?? "";
-    const gap = slot2 && (sources2?.[0]?.value !== request2.inputs[0] || !hash11(request2.inputs[0])) ? "it is not the first input of this request" : stagedPictureGap(win, card, key, hash11(request2.editSource), hash11);
+    const gap = slot2 && (sources2?.[0]?.value !== request2.inputs[0] || !hash11(request2.inputs[0])) ? "it is not the first input of this request" : stagedPictureGap(win, card, key, hash11(request2.editSource), hash11, false, Boolean(request2.relight));
     if (gap) throw Error("staged_picture_required: edit the current finished picture for " + card.id + " " + key + ". " + relative2(dir, resolve12(dir, request2.editSource)) + " cannot be the edit target because " + gap + ". Restore the adopted file, or draw this slot again from the current guide.");
   }
   return { guide, key };
@@ -132671,12 +134196,15 @@ function recordShotImage(args, request2, expectedSha256, guards = {}) {
       ...request2.bystanders ? { bystanders: request2.bystanders } : {},
       ...!request2.sceneImageRole && !request2.guideFrame && args.frame === "start" ? { props: request2.props } : {}
     } };
+    if (previewProxyDigests(preview4).includes(output3.sha256))
+      throw Error("staged_picture_required: output matches a Blender guide or lighting study proxy, not a finished picture");
     visual.stagedPictures = { ...visual.stagedPictures, [key]: {
       shotId: args.id,
       guide: guide.sha256,
       fingerprint: preview4.fingerprint,
       image: output3.sha256,
-      basis: stagedPictureBasis(card, win, key)
+      basis: stagedPictureBasis(card, win, key),
+      nonLightingBasis: stagedPictureBasisWithoutLighting(card, win, key)
     } };
     shots[index2] = { ...shots[index2], visual };
   }
@@ -132751,8 +134279,8 @@ function recordShotImage(args, request2, expectedSha256, guards = {}) {
       const card2 = shots[index2];
       const phase = actionExchanges2().phaseOf(owner, card2), prior = card2.pictureSources?.[request2.sceneImageRole];
       const edited2 = request2.sceneImageRole === "scene_start" ? sceneOpeningBefore : cardBefore.referenceImage;
-      const current2 = () => startImageBasis(card2, win.FORMAT, sceneImageDirection(win, card2));
-      const basis = args.editExisting && !args.reframe ? phase && prior?.image !== edited2 ? current2() : prior?.basis : win.STORY?.shotBoundaryVersion === 1 || phase ? current2() : void 0;
+      const current2 = () => startImageBasis(card2, win.FORMAT, sceneImageDirection(win, card2), win);
+      const basis = args.editExisting && !args.reframe && !request2.relight ? phase && prior?.image !== edited2 ? current2() : prior?.basis : win.STORY?.shotBoundaryVersion === 1 || phase || request2.relight ? current2() : void 0;
       const pin = { image: rel, opening: request2.pictureOpening, ...basis ? { basis } : {} };
       const pictureSources = { ...card2.pictureSources, [request2.sceneImageRole]: pin };
       if (request2.sceneImageRole === "scene_start" && card2.referenceImage === rel) pictureSources.shot_reference = pin;
@@ -133090,7 +134618,7 @@ function renderCheck(r5) {
   ];
   return lines.join("\n");
 }
-var PLUGIN_ROOT, REFERENCES_DIR, CONTRACT_FILE, CHECK_SCENES_FILE, CHECK_SCENARIO_FILE, runtimeFile, runtimeModuleSha256, runtimeLoadedAt, loadFromHere2, contractCache, techniqueSelectionSchema, tuple, MISSING, primaryHookTypeIds, primaryHookTypeSchema, V, shotFraming, nonEmpty2, arrangementSchema, cutRoleSchema, perspectiveSchema, STRUCTURE_VERSION, audienceDecisionSchema, sceneFramesSchema, sceneSpeakerReferencesSchema, sceneSpeakersSchema, shotTransition, transitionFields, reasonOnChosenJoins, STILL_JOINS, secondsOnMovingJoins, sceneExitSchema, partEntrySchema, scenePartsSchema, pictureBeatRow, beatKeysOnce, pictureBeatsSchema, authoredPictureBeatsSchema, renderPurposeIds, sceneRenderSchema, renderRouting, sceneSchema, eventRefs, noteSchema, stepSchema, sequenceSteps, sequenceSchema, clearStep, sequencePatch, structureSchema, coverageSchema, lineCrossingSchema, compositionSchema, eyelineSchema, depthSchema, cameraSchema, imagePromptRole, sceneCameraVersion, shotVideo2, usesCameraStates, gripView, guideFramesSchema, visualSchema, shotIdSchema2, openingSoundSchema, visibleTextSchema, shotSchema, readLevelSchema, audienceId, recordingFile, musicRecordingSchema, cueId, audienceEndForSchema, audienceKey, seconds, audienceEffectsSchema, sfxEntriesSchema, once, storyboardReadSchema, spatialContinuity, bodySpan, compositionCheckSchema, storyboardCheckSchema, scenarioCheckSchema, productionSchema, xyz, focusMarkSchema, cameraMarkSchema, verticalMark, personMarkSchema, spatialContinuitySchema, globalsSchema, transitionPatchSchema, nextTransitionSchema, SHOT_VIDEO_INNER_JOIN, reviewedBoardSchema, scenePatchSchema, fieldsPatch, storyboardApplySchema, GLOBAL_ORDER, sameShape, isStoryReference, sceneFrameRefusal, editsSavedShots, draftEnvelope, fileChanges, findingKey, round1, OPENING_WINDOWS, outlinePath, titlePlanSchema, storySequenceSchema, storySceneSchema, viewerIntent, storyCardSchema, storyShotSchema, compositionPreviewSchema, emptyStructure, actionExchanges2, musicTimeline, musicSeconds, cueRoles, dramaticCue, musicAnchorSchema, musicSpotSchema, passageSchema, storyMusicSchema, cliches, INVISIBLE, clicheText, storyClicheSchema, shotCharactersSchema, shotDialogueSchema, SHEET_VIEWS, isFocus, DRIFT_WORDS, choice, VIDEO_SPEEDS, STILL_SPEEDS, shotViewContract, shotViewSchema, shotIconsSchema, shotImageSchema, frameItem, completionFields, plannedFields, shotImageBatchSchema, CODEX_IMAGE_REFERENCE_LIMIT, REFERENCE_TILE_SIZE, locationContract, locationGuide, latin, identityCatalog, HEAD_ONLY_SIZES, propContinuity, shotPromptSchema, scenarioCheckResultSchema;
+var PLUGIN_ROOT, REFERENCES_DIR, CONTRACT_FILE, CHECK_SCENES_FILE, CHECK_SCENARIO_FILE, runtimeFile, runtimeModuleSha256, runtimeLoadedAt, loadFromHere2, contractCache, techniqueSelectionSchema, tuple, MISSING, primaryHookTypeIds, primaryHookTypeSchema, V, shotFraming, nonEmpty2, arrangementSchema, cutRoleSchema, perspectiveSchema, STRUCTURE_VERSION, audienceDecisionSchema, sceneFramesSchema, sceneSpeakerReferencesSchema, sceneSpeakersSchema, shotTransition, transitionFields, reasonOnChosenJoins, STILL_JOINS, secondsOnMovingJoins, sceneExitSchema, partEntrySchema, scenePartsSchema, pictureBeatRow, beatKeysOnce, pictureBeatsSchema, authoredPictureBeatsSchema, renderPurposeIds, sceneRenderSchema, renderRouting, sceneSchema, eventRefs, noteSchema, stepSchema, sequenceSteps, sequenceSchema, clearStep, sequencePatch, structureSchema, coverageSchema, lineCrossingSchema, compositionSchema, eyelineSchema, depthSchema, shotFramingSchema, cameraSchema, imagePromptRole, sceneCameraVersion, shotVideo2, usesCameraStates, gripView, guideFramesSchema, visualSchema, shotIdSchema2, openingSoundSchema, visibleTextSchema, shotSchema, readLevelSchema, audienceId, recordingFile, musicRecordingSchema, cueId, audienceEndForSchema, audienceKey, seconds, audienceEffectsSchema, sfxEntriesSchema, once, storyboardReadSchema, spatialContinuity, bodySpan, compositionCheckSchema, storyboardCheckSchema, scenarioCheckSchema, productionSchema, xyz, focusMarkSchema, cameraMarkSchema, verticalMark, personMarkSchema, spatialContinuitySchema, globalsSchema, transitionPatchSchema, nextTransitionSchema, SHOT_VIDEO_INNER_JOIN, reviewedBoardSchema, scenePatchSchema, fieldsPatch, storyboardApplySchema, GLOBAL_ORDER, sameShape, isStoryReference, sceneFrameRefusal, editsSavedShots, draftEnvelope, fileChanges, findingKey, round1, OPENING_WINDOWS, outlinePath, titlePlanSchema, storySequenceSchema, storySceneSchema, viewerIntent, storyCardSchema, storyShotSchema, compositionPreviewSchema, emptyStructure, actionExchanges2, musicTimeline, musicSeconds, cueRoles, dramaticCue, musicAnchorSchema, musicSpotSchema, passageSchema, storyMusicSchema, cliches, INVISIBLE, clicheText, storyClicheSchema, shotCharactersSchema, shotDialogueSchema, SHEET_VIEWS, isFocus, DRIFT_WORDS, choice, VIDEO_SPEEDS, STILL_SPEEDS, shotViewContract, shotViewSchema, shotIconsSchema, shotImageSchema, frameItem, completionFields, plannedFields, shotImageBatchSchema, CODEX_IMAGE_REFERENCE_LIMIT, REFERENCE_TILE_SIZE, lightingContract5, locationContract, locationGuide, latin, identityCatalog, HEAD_ONLY_SIZES, propContinuity, shotPromptSchema, scenarioCheckResultSchema;
 var init_storyboard = __esm({
   "src/storyboard.ts"() {
     "use strict";
@@ -133289,6 +134817,13 @@ var init_storyboard = __esm({
       frames: sceneFramesSchema.optional(),
       actionSpec: actionSpecSchema.optional(),
       pictureBeats: pictureBeatsSchema.optional(),
+      emotionalGoal: external_exports.object({
+        archetype: external_exports.enum(["accumulation", "restrained_grief", "void_isolation", "suspense_pressure", "catharsis_reversal", "quiet_afterglow"]).optional(),
+        openingDistance: external_exports.enum(["els", "ws", "fs", "ms", "mcu"]).optional(),
+        peakDistance: external_exports.enum(["ms", "mcu", "cu", "choker", "ecu"]).optional(),
+        peakBeatKey: nonEmpty2.optional(),
+        restraintNote: nonEmpty2.optional()
+      }).strict().optional().describe("Optional scene-level emotional distance arc and ECU restraint plan."),
       directionDefaults: sceneDefaultsSchema.optional(),
       videoDirection: sceneVideoDirectionSchema.optional(),
       parts: scenePartsSchema.optional(),
@@ -133384,6 +134919,41 @@ var init_storyboard = __esm({
     compositionSchema = external_exports.record(external_exports.unknown());
     eyelineSchema = external_exports.object({ matchShot: external_exports.number().int().positive().optional() }).passthrough();
     depthSchema = external_exports.record(external_exports.unknown());
+    shotFramingSchema = external_exports.object({
+      balance: external_exports.enum(["centered_formal", "rule_of_thirds", "short_sided", "edge_isolated", "prop_counterweight", "filled_eliminate"]).optional(),
+      subjectPlacement: external_exports.object({
+        subjectId: nonEmpty2.optional(),
+        horizontal: external_exports.enum(["far-left", "left-third", "center", "right-third", "far-right"]),
+        vertical: external_exports.enum(["upper", "mid", "lower"]).optional(),
+        anchorX: external_exports.number().min(0.05).max(0.95).optional(),
+        anchorY: external_exports.number().min(0.05).max(0.95).optional()
+      }).strict().optional(),
+      leadRoom: external_exports.object({
+        state: external_exports.enum(["open", "balanced", "short-sided", "choked", "na"]),
+        frontSpacePct: external_exports.number().min(0).max(95).optional(),
+        backSpacePct: external_exports.number().min(0).max(95).optional()
+      }).strict().optional(),
+      headroom: external_exports.enum(["vast", "generous", "natural", "tight", "oppressive", "cropped", "na"]).optional(),
+      negativeSpace: external_exports.object({
+        side: external_exports.enum(["left", "right", "top", "bottom", "surround", "none"]),
+        weight: external_exports.enum(["none", "minimal", "moderate", "dominant"]),
+        filledWith: sceneText.optional(),
+        role: external_exports.enum(["loneliness", "overwhelm", "trapped_void", "prop_clue", "threat_watch", "breathing", "none"])
+      }).strict().optional(),
+      foreground: external_exports.object({
+        kind: external_exports.enum(["none", "frame-in-frame", "partial-edge", "prop-foreground", "ots-shoulder"]),
+        element: sceneText.optional(),
+        edges: external_exports.array(external_exports.enum(["left", "right", "top", "bottom"])).optional(),
+        blur: external_exports.enum(["soft", "sharp"]).optional(),
+        transparent: external_exports.boolean().optional(),
+        gazeProp: sceneText.optional()
+      }).strict().optional(),
+      backgroundSeparation: external_exports.object({
+        treatment: external_exports.enum(["deep-context", "natural", "soft-recede", "dark-kill", "eliminated"]),
+        note: sceneText.optional()
+      }).strict().optional(),
+      reason: nonEmpty2.optional()
+    }).strict();
     cameraSchema = external_exports.record(external_exports.unknown()).superRefine((value2, ctx) => {
       if (typeof value2.path === "string" && nonEnglishOutsideQuotes(value2.path))
         ctx.addIssue({ code: external_exports.ZodIssueCode.custom, message: "video_prompt_language: write visual.camera.path in English" });
@@ -133422,6 +134992,7 @@ var init_storyboard = __esm({
         size: external_exports.enum(["els", "ls", "ws", "fs", "mfs", "ms", "mcu", "cu", "choker", "ecu"]),
         position: external_exports.enum(["left", "center", "right"]).optional()
       }).strict().optional().describe("The subject, shot size and optional position required at this camera mark."),
+      lightingPhase: external_exports.enum(["start", "before", "after"]).optional().describe("Lighting phase when the shot defines lighting.inShotChange: before or after the shift."),
       required: external_exports.boolean().optional().describe("Require this composition in the video request, including a camera waypoint or landing"),
       path: nonEmpty2.optional().describe("Inspected local composition image relative to the storyboard")
     }).strict());
@@ -133487,6 +135058,8 @@ var init_storyboard = __esm({
         autoSize: external_exports.literal(true).optional(),
         angle: external_exports.string().optional(),
         light: sceneText.optional(),
+        framing: shotFramingSchema.optional(),
+        lighting: shotLightingSchema.optional(),
         arrangement: arrangementSchema.optional(),
         cutRole: cutRoleSchema.optional(),
         why: external_exports.string().optional(),
@@ -134141,11 +135714,13 @@ var init_storyboard = __esm({
         ...viewerIntent,
         arrangement: arrangementSchema.nullable().optional(),
         cutRole: cutRoleSchema.nullable().optional(),
-        space: external_exports.object({ line: nonEmpty2.nullable() }).strict().optional(),
+        space: external_exports.object({ line: nonEmpty2.nullable().optional(), layout: sceneText.nullable().optional(), facing: sceneText.nullable().optional() }).strict().optional(),
         light: sceneText.nullable().optional(),
         composition: compositionSchema.superRefine((value2, ctx) => {
           for (const message of contract2().validateComposition(value2)) ctx.addIssue({ code: external_exports.ZodIssueCode.custom, message });
         }).nullable().optional(),
+        framing: shotFramingSchema.nullable().optional().describe("Emotional space and framing plan (asymmetric placement, leadRoom, headroom, negativeSpace, foreground, backgroundSeparation). Pass null to clear."),
+        lighting: shotLightingSchema.nullable().optional().describe("Structured directional lighting sculpture (inherit_scene, angle_and_exposure, or motivated_change). Pass null to clear."),
         lineNeutral: external_exports.literal(true).nullable().optional(),
         lineCrossing: lineCrossingSchema.nullable().optional(),
         angle: tuple(V.ANGLES.filter((angle) => angle !== "over")).optional().describe("Camera height or pitch preset (eye, shoulder, hip, knee, ground, low, worm, high, bird, overhead, or legacy dutch). An over-the-shoulder viewpoint belongs in view.mode."),
@@ -134197,6 +135772,7 @@ var init_storyboard = __esm({
       fixProportion: external_exports.boolean().optional().describe("With editExisting, adjust out-of-spec character head-to-body or head-to-shoulder proportions against each target character's approved proportion baseline and face panel while preserving facial identity, outfit and shot composition"),
       proportionCharacters: external_exports.array(nonEmpty2).min(1).optional().describe("With fixProportion, visible cast IDs to rescale; defaults to all out-of-spec/rejected characters from the saved proportion review, or the visible cast"),
       editExisting: external_exports.boolean().optional().describe("Edit the saved frame in place conceptually, saving a new version; prompt describes only the change"),
+      relight: external_exports.boolean().optional().describe("With editExisting, re-render lighting and tonal contrast of the saved frame from the current shot/scene lighting spec while preserving pose, camera, identities and wardrobe. Cannot be combined with reframe, sourceCrop, faceCharacter, fixProportion or fixOutfit."),
       reframe: external_exports.boolean().optional().describe("With editExisting, reapply the saved start-frame size, crop and viewpoint to correct a generated composition; prompt describes the opening action and correction"),
       sourceCrop: external_exports.object({ x: external_exports.number().int().nonnegative(), y: external_exports.number().int().nonnegative(), width: external_exports.number().int().positive(), height: external_exports.number().int().positive() }).strict().optional().describe("With reframe, an inspected rectangle in source-image pixels, e.g. {x:72,y:64,width:720,height:1280}; must fit the source and match output aspect. It becomes the GenAI composition reference, not the final output."),
       preserve: nonEmpty2.optional().describe("Details to preserve when editExisting is true"),
@@ -134228,6 +135804,7 @@ var init_storyboard = __esm({
     });
     CODEX_IMAGE_REFERENCE_LIMIT = 5;
     REFERENCE_TILE_SIZE = 512;
+    lightingContract5 = () => loadFromHere2(join22(REFERENCES_DIR, "lighting-contract.js"));
     locationContract = () => loadFromHere2(join22(REFERENCES_DIR, "location-assets.js"));
     locationGuide = () => loadFromHere2(join22(REFERENCES_DIR, "location-guide.js"));
     latin = (value2) => typeof value2 === "string" && value2.trim() && !nonEnglishOutsideQuotes(value2) ? value2.trim() : "";
@@ -144958,6 +146535,7 @@ function readPrompts({ episode, sceneNos }) {
     return (record4?.groups ?? []).map((group) => ({ sceneNo: scene.no, part: group.key, shotIds: group.shotIds, frames: group.frames }));
   });
   const grouped = new Set(cameraGroups.flatMap((group) => group.shotIds));
+  const sceneByNo = new Map((win.STRUCTURE?.scenes ?? []).map((scene) => [scene.no, scene]));
   return {
     sha256: sha2564,
     boardRevision,
@@ -144968,6 +146546,28 @@ function readPrompts({ episode, sceneNos }) {
     videoPromptScope,
     ...cameraGroups.length ? { cameraGroups } : {},
     sceneCameraRanges: sceneCameraRanges.filter((scene) => eligible.has(scene.sceneNo)),
+    shotDirections: (win.SCENES ?? []).filter((shot2) => chosen(shot2.scene)).map((shot2) => {
+      const plan = shot2.shot;
+      const view = shot2.visual?.camera?.view;
+      const resolvedLighting = plan?.light ?? sceneByNo.get(shot2.scene ?? -1)?.directionDefaults?.lighting ?? plan?.space?.light;
+      return {
+        id: shot2.id,
+        scene: shot2.scene,
+        ...plan?.size ? { size: plan.size } : {},
+        ...plan?.angle ? { angle: plan.angle } : {},
+        ...view ? { view } : {},
+        ...plan?.feel ? { feel: plan.feel } : {},
+        ...plan?.info ? { info: plan.info } : {},
+        ...plan?.why ? { why: plan.why } : {},
+        ...plan?.framing ? { framing: plan.framing } : {},
+        ...plan?.composition ? { composition: plan.composition } : {},
+        ...plan?.eyeline ? { eyeline: plan.eyeline } : {},
+        ...plan?.lighting ? { lighting: plan.lighting } : {},
+        ...plan?.light ? { light: plan.light } : {},
+        ...resolvedLighting ? { resolvedLighting } : {},
+        ...plan?.depth ? { depth: plan.depth } : {}
+      };
+    }),
     videoCameraPlans,
     imagePromptDrafts: (win.SCENES ?? []).filter((shot2) => chosen(shot2.scene)).flatMap((shot2) => [
       ...Object.entries(shot2.visual?.imagePromptDrafts ?? {}).map(([role3, prompt]) => ({ id: shot2.id, role: role3, prompt })),
@@ -147009,7 +148609,7 @@ import { createHash as createHash51, randomBytes as randomBytes2, randomUUID as 
 import { createReadStream as createReadStream3, existsSync as existsSync50 } from "node:fs";
 import { chmod, mkdir as mkdir2, open as open2, readFile, rename, rm, stat as stat3, writeFile as writeFile3 } from "node:fs/promises";
 import { createServer as createServer2 } from "node:http";
-import { dirname as dirname17, extname as extname10, isAbsolute as isAbsolute6, join as join27 } from "node:path";
+import { dirname as dirname17, extname as extname11, isAbsolute as isAbsolute6, join as join27 } from "node:path";
 import { promisify as promisify5 } from "node:util";
 var BASE = "https://open.tiktokapis.com/v2/";
 var channelSchema = external_exports.string().regex(CHANNEL_SLUG_RE).describe("Channel slug, e.g. mochi-bo. Never falls back to another channel.");
@@ -147349,7 +148949,7 @@ async function tiktokPublish(raw, mode) {
     input2.videoFilePath = await h3UploadPath(input2.videoFilePath, input2.h3DeliveryLevel);
     const media2 = await stat3(input2.videoFilePath);
     if (!media2.isFile()) throw new Error("TikTok input is not a regular video file.");
-    const mime = { ".mp4": "video/mp4", ".mov": "video/quicktime", ".webm": "video/webm" }[extname10(input2.videoFilePath).toLowerCase()];
+    const mime = { ".mp4": "video/mp4", ".mov": "video/quicktime", ".webm": "video/webm" }[extname11(input2.videoFilePath).toLowerCase()];
     if (!mime) throw new Error("TikTok supports MP4, MOV or WebM files.");
     const { chunkSize, totalChunkCount } = tiktokChunkPlan(media2.size);
     const hash11 = createHash51("sha256");
@@ -151071,7 +152671,7 @@ function depthSlot(prompt, script, blockers) {
   }).join("").trimEnd();
 }
 var worded = (plan, wording) => ({ ...plan, shots: plan.shots.map((shot2) => microSetup(shot2, wording)) });
-function previewPrompt(card, scene, template, plan, inputs2, turns, blockers, localBlocking = false, legacy = false, replayTiming = false, previousPrompt = false, replay = false, previousDepth = false, previousFraming = false) {
+function previewPrompt(card, scene, template, plan, inputs2, turns, blockers, localBlocking = false, legacy = false, replayTiming = false, previousPrompt = false, replay = false, previousDepth = false, previousFraming = false, fullSceneCards) {
   const residual = previousPrompt || replay ? void 0 : actionResidual(scene, card.id);
   const reader = undeclared(card);
   let embedded;
@@ -151101,7 +152701,18 @@ function previewPrompt(card, scene, template, plan, inputs2, turns, blockers, lo
       if (views.framingConflicts(card.shot?.size, card.visual?.camera?.view, views.openingFraming(prose2), views.withoutPeople(card)).length)
         blockers.add("shot_framing_conflict");
       prompt = bindTurnCues(withOpeningSoundCues(prompt, [card]), turns);
-      const words2 = boardWords(card, scene, !!plan.shots[0]?.movement, { residual: !!residual, previousDepth, previousFraming });
+      let lightingLock = "";
+      if (!previousPrompt && !legacy) {
+        const lc = load32("../../skills/storyboard/references/lighting-contract.js");
+        const resolvedLight = lc.resolveShotLighting(scene, fullSceneCards?.length ? fullSceneCards : [card], card.id);
+        if (resolvedLight.structured) {
+          const hasCharacterSheets = inputs2.some((row3) => row3.role === "face" || typeof row3.slot === "string" && /(?:^|\.)(?:face|front|back|sheet)$/.test(row3.slot));
+          const view = card.visual?.camera?.view;
+          const visibleFace = !["object", "detail"].includes(view?.subjectType ?? "") && view?.mode !== "rear" && !["els", "ls"].includes(String(card.shot?.size ?? ""));
+          lightingLock = lc.compileVideoLightingLock(resolvedLight, { hasCharacterSheets, visibleFace });
+        }
+      }
+      const words2 = boardWords(card, scene, !!plan.shots[0]?.movement, { residual: !!residual, previousDepth, previousFraming, lightingLock });
       compilerFrame = words2.compilerFrame;
       if (!previousDepth && (card.shot?.depth || words2.parts.some((p) => p.kind === "depth")))
         prompt = depthSlot(prompt, script, blockers);
@@ -151274,7 +152885,8 @@ function prepareFlow(args, localBlocking = false, legacy = false, replayTiming =
           checkVoiceInputs(sources2.inputs, issues);
           const camera = plans.find((p) => p.sceneNo === scene.no && p.part === c.id);
           if (!legacy && shotBoard && staleShotPrompt(board, scene.no, c.id)) issues.add("shot_prompt_stale");
-          const prompt2 = shotBoard ? previewPrompt(c, scene, c.videoDirection?.prompt ?? "", camera, sources2.inputs, turns2, issues, localBlocking, legacy, replayTiming, previousPrompt, replay, previousDepth, historical) : null;
+          const sceneCardsForLight2 = cards.filter((row3) => row3.scene === scene.no);
+          const prompt2 = shotBoard ? previewPrompt(c, scene, c.videoDirection?.prompt ?? "", camera, sources2.inputs, turns2, issues, localBlocking, legacy, replayTiming, previousPrompt, replay, previousDepth, historical, sceneCardsForLight2) : null;
           let length3 = null;
           try {
             length3 = timing2(c, scene, story?.language, edit2.find((e2) => cards[e2.card] === c)?.handle, true, issues);
@@ -151327,7 +152939,8 @@ function prepareFlow(args, localBlocking = false, legacy = false, replayTiming =
         for (const m2 of card.moments ?? []) if (m2.pictureNeed === "required" && !inputs2.some((i2) => i2.role === "guide" && i2.source && !i2.problem && Array.isArray(i2.detail?.momentIds) && i2.detail.momentIds.includes(m2.id)))
           blockers.add("action_delivery_missing");
       }
-      const prompt = previewPrompt(card, owner, direction2?.prompt ?? "", plan, inputs2, turns, blockers, localBlocking, legacy, replayTiming, previousPrompt, replay, previousDepth, historical);
+      const sceneCardsForLight = cards.filter((row3) => row3.scene === scene.no);
+      const prompt = previewPrompt(card, owner, direction2?.prompt ?? "", plan, inputs2, turns, blockers, localBlocking, legacy, replayTiming, previousPrompt, replay, previousDepth, historical, sceneCardsForLight);
       if (prompt && heights.length > 1) {
         const text8 = "Scale reference: " + heights.map((h2) => h2.id + " " + h2.cm + " cm").join(", ") + ". Let perspective shift naturally with lunges, closing distance and posture.";
         prompt.nodes.push({ kind: "text", text: "\n" + text8 });
@@ -153771,10 +155384,10 @@ import { execFile as execFile11 } from "node:child_process";
 import { existsSync as existsSync54, mkdtempSync as mkdtempSync12, readFileSync as readFileSync66, rmSync as rmSync37, writeFileSync as writeFileSync30 } from "node:fs";
 import { fileURLToPath as fileURLToPath14 } from "node:url";
 import { tmpdir as tmpdir11 } from "node:os";
-import { dirname as dirname20, extname as extname12, join as join34, resolve as resolve16 } from "node:path";
+import { dirname as dirname20, extname as extname13, join as join34, resolve as resolve16 } from "node:path";
 var BLENDER_PROXY_KINDS = ["person", "dog", "car", "box", "cylinder", "sphere"];
 var BLENDER_INTERPOLATIONS = ["LINEAR", "BEZIER", "CONSTANT"];
-var BLENDER_PREVIZ_ENGINES = ["workbench", "eevee"];
+var BLENDER_PREVIZ_ENGINES = ["workbench", "eevee", "cycles"];
 var DEFAULT_PREVIZ_ENGINE = "workbench";
 var DEFAULT_PREVIZ_WIDTH = 1080;
 var DEFAULT_PREVIZ_HEIGHT = 1920;
@@ -153813,7 +155426,7 @@ var frameNumber = external_exports.number().int().min(0).max(1e6);
 var blenderName = external_exports.string().min(1).refine((n) => Buffer.byteLength(n, "utf8") <= MAX_BLENDER_NAME, { message: `a Blender object name is at most ${MAX_BLENDER_NAME} bytes of UTF-8` }).refine((n) => !n.includes("/") && !n.includes("\\"), { message: "a Blender object name cannot contain path separators" });
 var evenPixels = (min) => external_exports.number().int().min(min).max(4096).multipleOf(2, "must be an even number of pixels (H.264)");
 var hexColor = external_exports.string().regex(/^#?([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/, "color must be a hex triplet such as #4a90d9");
-var blendPath = external_exports.string().min(1, "blendPath is required").refine((p) => !p.includes(".."), { message: 'blendPath must not contain ".."' }).refine((p) => extname12(p).toLowerCase() === ".blend", { message: "blendPath must end in .blend" }).transform((p) => resolve16(p));
+var blendPath = external_exports.string().min(1, "blendPath is required").refine((p) => !p.includes(".."), { message: 'blendPath must not contain ".."' }).refine((p) => extname13(p).toLowerCase() === ".blend", { message: "blendPath must end in .blend" }).transform((p) => resolve16(p));
 var blenderSceneReadSchema = external_exports.object({ blendPath });
 var proxySchema = external_exports.object({
   name: blenderName,
@@ -153826,12 +155439,30 @@ var proxySchema = external_exports.object({
   color: hexColor.optional()
 });
 var importSchema = external_exports.object({
-  glbPath: external_exports.string().min(1).refine((p) => !p.includes(".."), { message: 'glbPath must not contain ".."' }).refine((p) => [".glb", ".gltf"].includes(extname12(p).toLowerCase()), { message: "glbPath must end in .glb or .gltf" }).transform((p) => resolve16(p)),
+  glbPath: external_exports.string().min(1).refine((p) => !p.includes(".."), { message: 'glbPath must not contain ".."' }).refine((p) => [".glb", ".gltf"].includes(extname13(p).toLowerCase()), { message: "glbPath must end in .glb or .gltf" }).transform((p) => resolve16(p)),
   name: blenderName,
   location: vec3.optional().default([0, 0, 0]),
   rotationDeg: vec3.optional().default([0, 0, 0]),
   scale: external_exports.number().positive().optional().default(1)
 });
+var blenderLightSchema = external_exports.object({
+  name: blenderName,
+  type: external_exports.enum(["AREA", "SPOT", "POINT", "SUN"]),
+  location: vec3,
+  target: vec3.optional(),
+  rotationDeg: vec3.optional(),
+  energy: external_exports.number().nonnegative().max(1e6),
+  color: hexColor.optional().default("#ffffff"),
+  size: external_exports.number().positive().max(100).optional(),
+  spotSizeDeg: external_exports.number().min(1).max(179).optional(),
+  spotBlend: external_exports.number().min(0).max(1).optional()
+}).strict();
+var blenderLightingSchema = external_exports.object({
+  ambientColor: hexColor.optional().default("#1a1f28"),
+  ambientStrength: external_exports.number().min(0).max(10).optional().default(0.15),
+  exposure: external_exports.number().min(-10).max(10).optional().default(0),
+  lights: external_exports.array(blenderLightSchema).min(1).max(16)
+}).strict();
 var blenderSceneBuildSchema = external_exports.object({
   blendPath,
   reset: external_exports.boolean().optional().default(true),
@@ -153844,7 +155475,8 @@ var blenderSceneBuildSchema = external_exports.object({
   floor: external_exports.boolean().optional().default(true),
   floorSize: external_exports.number().positive().max(1e4).optional().default(40),
   proxies: external_exports.array(proxySchema).max(100).optional().default([]),
-  imports: external_exports.array(importSchema).max(50).optional().default([])
+  imports: external_exports.array(importSchema).max(50).optional().default([]),
+  lighting: blenderLightingSchema.optional()
 }).superRefine((data, ctx) => {
   if (data.frameStart !== void 0 && data.frameEnd !== void 0 && data.frameEnd < data.frameStart) {
     ctx.addIssue({ code: external_exports.ZodIssueCode.custom, path: ["frameEnd"], message: "frameEnd must not be before frameStart" });
@@ -153955,7 +155587,7 @@ var blenderPoseKeySchema = external_exports.object({
     frames2.add(k.frame);
   }
 });
-var motionPath = external_exports.string().min(1, "motionPath is required").refine((p) => !p.includes(".."), { message: 'motionPath must not contain ".."' }).refine((p) => BLENDER_MOTION_FORMATS.includes(extname12(p).toLowerCase()), { message: `motionPath must end in ${BLENDER_MOTION_FORMATS.join(" or ")}` }).transform((p) => resolve16(p));
+var motionPath = external_exports.string().min(1, "motionPath is required").refine((p) => !p.includes(".."), { message: 'motionPath must not contain ".."' }).refine((p) => BLENDER_MOTION_FORMATS.includes(extname13(p).toLowerCase()), { message: `motionPath must end in ${BLENDER_MOTION_FORMATS.join(" or ")}` }).transform((p) => resolve16(p));
 var blenderMotionImportSchema = external_exports.object({
   blendPath,
   object: blenderName,
@@ -153995,7 +155627,7 @@ var blenderRenderPrevizSchema = external_exports.object({
       ctx.addIssue({ code: external_exports.ZodIssueCode.custom, path: ["frameEnd"], message: `a previz is at most ${MAX_PREVIZ_FRAMES} frames` });
     }
   }
-  if (extname12(data.filename).toLowerCase() !== ".mp4") {
+  if (extname13(data.filename).toLowerCase() !== ".mp4") {
     ctx.addIssue({ code: external_exports.ZodIssueCode.custom, path: ["filename"], message: "the previz clip is written as .mp4 (H.264)" });
   }
 });
@@ -155242,7 +156874,46 @@ def op_build(job):
     if job["floor"] and bpy.data.objects.get("Floor") is None:
         bpy.ops.mesh.primitive_plane_add(size=float(job["floorSize"]), location=(0, 0, 0))
         finish(bpy.context.object, "Floor", material("floor", FLOOR_GRAY), None)
-    if not any(o.type == "LIGHT" for o in bpy.data.objects):
+    if job.get("lighting"):
+        lit = job["lighting"]
+        sc["authored_lighting"] = 1
+        for old_light in [o for o in list(bpy.data.objects) if o.type == "LIGHT"]:
+            bpy.data.objects.remove(old_light, do_unlink=True)
+        if sc.world is None:
+            sc.world = bpy.data.worlds.new("World")
+        sc.world.use_nodes = True
+        bg = sc.world.node_tree.nodes.get("Background")
+        amb_rgb = hex_rgba(lit.get("ambientColor") or "#1a1f28", (0.04, 0.05, 0.08, 1.0))
+        sc.world.color = amb_rgb[:3]
+        if bg is not None:
+            bg.inputs[0].default_value = amb_rgb
+            bg.inputs[1].default_value = float(lit.get("ambientStrength", 0.15))
+        sc.view_settings.exposure = float(lit.get("exposure", 0.0))
+        for lspec in lit.get("lights") or []:
+            ldata = bpy.data.lights.new(lspec["name"], lspec["type"])
+            ldata.energy = float(lspec["energy"])
+            lrgb = hex_rgba(lspec.get("color") or "#ffffff", (1.0, 1.0, 1.0, 1.0))
+            ldata.color = lrgb[:3]
+            if lspec["type"] == "AREA" and lspec.get("size") is not None:
+                ldata.size = float(lspec["size"])
+            elif lspec["type"] == "POINT" and lspec.get("size") is not None:
+                ldata.shadow_soft_size = float(lspec["size"])
+            elif lspec["type"] == "SPOT":
+                if lspec.get("size") is not None:
+                    ldata.shadow_soft_size = float(lspec["size"])
+                if lspec.get("spotSizeDeg") is not None:
+                    ldata.spot_size = math.radians(float(lspec["spotSizeDeg"]))
+                if lspec.get("spotBlend") is not None:
+                    ldata.spot_blend = float(lspec["spotBlend"])
+            lobj = bpy.data.objects.new(lspec["name"], ldata)
+            lobj.location = Vector([float(x) for x in lspec["location"]])
+            if lspec.get("target") is not None:
+                lobj.rotation_mode = "QUATERNION"
+                lobj.rotation_quaternion = look_at_quat(lobj.location, [float(x) for x in lspec["target"]])
+            elif lspec.get("rotationDeg") is not None:
+                lobj.rotation_euler = Euler(rad3(lspec["rotationDeg"]), "XYZ")
+            sc.collection.objects.link(lobj)
+    elif not any(o.type == "LIGHT" for o in bpy.data.objects):
         sun = bpy.data.objects.new("Sun", bpy.data.lights.new("Sun", "SUN"))
         sun.data.energy = 3.0
         sun.data.angle = math.radians(5)
@@ -155400,9 +157071,15 @@ def op_render(job):
         raise RuntimeError("%d frames asked for; a previz is at most %d — split the cut or pass frameStart/frameEnd" % (n, int(job["maxFrames"])))
     sc.frame_start = start
     sc.frame_end = end
-    ensure_world(sc)
+    if engine == "workbench" or not sc.get("authored_lighting"):
+        ensure_world(sc)
     sc.render.film_transparent = False
-    if engine == "eevee":
+    if engine == "cycles":
+        sc.render.engine = "CYCLES"
+        sc.cycles.samples = int(job["samples"])
+        sc.cycles.use_denoising = True
+        sc.view_settings.view_transform = "AgX"
+    elif engine == "eevee":
         sc.render.engine = EEVEE
         sc.eevee.taa_render_samples = int(job["samples"])
     else:
@@ -155452,7 +157129,14 @@ def op_render(job):
     prefix = os.path.join(out_dir, private + "%d-" % os.getpid())
     sc.render.filepath = prefix
     t0 = time.time()
-    bpy.ops.render.render(animation=True)
+    try:
+        bpy.ops.render.render(animation=True)
+    except Exception:
+        if engine == "cycles":
+            sc.cycles.device = "CPU"
+            bpy.ops.render.render(animation=True)
+        else:
+            raise
     written = sorted(f for f in os.listdir(out_dir) if f.startswith(os.path.basename(prefix)))
     if not written:
         raise RuntimeError("Blender rendered but wrote no video under %s" % out_dir)
@@ -155586,6 +157270,7 @@ var locationFields = external_exports.object({
   staging: stagingSchema.optional(),
   sceneNo: external_exports.number().int().positive().optional(),
   clips: external_exports.enum(["none", "moves", "all"]).optional(),
+  lightPreview: external_exports.boolean().optional(),
   skipHtml: external_exports.boolean().optional(),
   subtitleLanguage: external_exports.string().refine((v) => Boolean(canonicalSubtitleLanguage2(v)), "subtitleLanguage must be a valid BCP-47 language tag (e.g. ko, en, vi, ja, zh-Hans)").transform((v) => canonicalSubtitleLanguage2(v)).optional(),
   renderer: external_exports.enum(["blender", "threejs"]).optional(),
@@ -155653,6 +157338,9 @@ var locationSchema = locationFields.extend({
   }
   if (val.skipHtml !== void 0 && val.action !== "animatic") {
     ctx.addIssue({ code: external_exports.ZodIssueCode.custom, path: ["skipHtml"], message: "skipHtml is only supported for action animatic" });
+  }
+  if (val.lightPreview !== void 0 && val.action !== "animatic" && val.action !== "render") {
+    ctx.addIssue({ code: external_exports.ZodIssueCode.custom, path: ["lightPreview"], message: "lightPreview is only supported for action animatic or render" });
   }
   if (val.subtitleLanguage !== void 0 && (val.action !== "animatic" || val.clips === "none")) {
     ctx.addIssue({ code: external_exports.ZodIssueCode.custom, path: ["subtitleLanguage"], message: 'subtitleLanguage is only supported for action animatic with movie clips (clips:"all" or "moves")' });
@@ -155954,14 +157642,14 @@ var video = {
   ...sampleOptions,
   numGeneratedKeyframes: { type: "integer", minimum: 0, maximum: 16, description: "Internally generated keyframes on ordinary text/image pipelines." },
   lora: { ...zodToJsonSchema(genaiVisualSampling.lora.unwrap(), { target: "openApi3" }), description: "Registered LoRA names or name/strength pairs on plain distilled generation." },
-  prompt: { type: "string", minLength: 1, maxLength: 2e3, description: "The whole prompt, at most 2000 characters, e.g. A leaf sways as the camera moves closer. Describe camera motion and every cut here. The gateway receives it as written; openingPositions, when given, are written ahead of it by this tool." },
-  negativePrompt: { type: "string", minLength: 1, maxLength: 5e3, description: devNegative + " Requires ltx-2.5-22b-dev: distilled sampling has no negative pass, except image-to-video references with guidanceScale > 1 or nagScale > 0." },
-  model: { type: "string", enum: [...GENAI_VIDEO_MODELS], description: "Local gateway model. Cloud ltx-2-5-fast/pro models are not supported." },
-  duration: { type: ["integer", "null"], minimum: 1, description: "Whole seconds, e.g. 5, or null for automatic duration without an end frame. Rounded-up 8k+1 frames must fit 361 at the selected fps." },
-  numFrames: { type: "integer", minimum: 25, maximum: 361, description: "Exact 8k+1 frames instead of duration. Accepted for end frames and distilled subject references." },
-  resolution: { type: "string", description: "WIDTHxHEIGHT with even sides of at least 64. Round each side up to 64 for backend limits: at most 1920 per side and 2,064,384 pixels. 1280x720 is supported; 1920x1080 exceeds the padded pixel cap." },
-  fps: { type: "integer", enum: [24, 25, 48, 50], default: 24, description: "Requested output frame rate." },
-  generateAudio: { type: "boolean", default: true, description: "Request generated audio. External speech conditioning is not supported by this gateway." },
+  prompt: { type: "string", minLength: 1, maxLength: 8e3, description: "The whole prompt (up to 2000 chars on LTX, 8000 non-blank chars on minimax-h3). Describe camera motion and every cut here. The gateway receives it as written; openingPositions, when given for LTX MSR, are written ahead of it by this tool." },
+  negativePrompt: { type: "string", minLength: 1, maxLength: 5e3, description: devNegative + " Requires ltx-2.5-22b-dev: distilled sampling has no negative pass, except image-to-video references with guidanceScale > 1 or nagScale > 0. Not accepted on minimax-h3." },
+  model: { type: "string", enum: [...GENAI_VIDEO_MODELS], description: "Gateway model: ltx-2.5-22b-distilled, ltx-2.5-22b-dev or minimax-h3. Cloud ltx-2-5-fast/pro models are not supported." },
+  duration: { type: ["number", "null"], exclusiveMinimum: 0, maximum: 60, description: "Clip duration in seconds. LTX takes whole integers >= 1 (or null for automatic length) fitting 361 8k+1 frames. minimax-h3 takes >0..60s snapped up to 17n+5 in 124..345 frames at 24 fps (default 124 when omitted)." },
+  numFrames: { type: "integer", minimum: 1, maximum: 361, description: "Exact frame count instead of duration: LTX uses 8k+1 in 25..361; minimax-h3 snaps up to 17n+5 in 124..345." },
+  resolution: { type: "string", description: "WIDTHxHEIGHT. Required for LTX (even sides >= 64; rounded /64 sides <= 1920 and <= 2,064,384 px). Optional for minimax-h3 (256..2048, multiples of 32, <= 1,032,192 px; omitted lets the backend pick)." },
+  fps: { type: "integer", enum: [24, 25, 48, 50], default: 24, description: "Requested output frame rate (minimax-h3 requires 24)." },
+  generateAudio: { type: "boolean", default: true, description: "Request generated audio. On minimax-h3, false strips the stereo soundtrack locally after download and retains .native.mp4. External speech conditioning is not supported by this gateway." },
   reserveUsd: { type: "number", minimum: 0, description: "Explicit total budget reservation; gateway prices are unverified. Use zero only when the deployment has no per-call bill, e.g. 0. This is not a provider invoice cap." },
   ...output2
 };
@@ -155970,28 +157658,28 @@ var GENAI_TOOLS = [
   ...NATIVE_GENAI_TOOLS,
   {
     name: "astra_genai_text2video",
-    title: "Generate GenAI LTX video from text",
-    description: "Generate and save an MP4 through the ASTRA GenAI common API (POST /v1/generations, mode text2video). Use video_plan/video_execute for configured episodes. Requires ASTRA_GENAI_API_KEY, a separate gk_ token from ASTRA_VIDEO. Persists job identity before polling; recover the same receipt after timeout. Supports text only; for a supplied audio track use astra_genai_audio2video. Plain distilled generation takes registered LoRAs where advertised. Legacy astra_text2video remains a separate server adapter.",
-    inputSchema: { type: "object", properties: video, required: ["prompt", "model", "resolution", "reserveUsd"], additionalProperties: false },
+    title: "Generate GenAI LTX or MiniMax H3 video from text",
+    description: "Generate and save an MP4 through the ASTRA GenAI common API (POST /v1/generations, mode text2video) on LTX-2.5 or minimax-h3. Use video_plan/video_execute for configured episodes. Requires ASTRA_GENAI_API_KEY, a separate gk_ token from ASTRA_VIDEO. minimax-h3 runs POST /v1/generations/validate before submitting with X-Request-Id for 23-hour replay recovery, always generates 24 fps stereo audio (generateAudio:false mutes locally after download), and accepts optional 32-aligned dimensions (256..2048, <=1,032,192 px), 124..345 frames on 17n+5 and 8..50 inference steps. Plain distilled LTX takes registered LoRAs where advertised. Legacy astra_text2video remains a separate server adapter.",
+    inputSchema: { type: "object", properties: video, required: ["prompt", "model", "reserveUsd"], additionalProperties: false },
     annotations: generation
   },
   {
     name: "astra_genai_img2video",
-    title: "Generate GenAI LTX video from an image URI",
-    description: "Generate an MP4 from a start image, optional end and subject references.\nUse for image-to-video, first/last-frame animation and character or object reference guidance. Use video_plan/video_execute for configured episodes. Requires ASTRA_GENAI_API_KEY. Give exactly one imageUri or imagePath. Optional references are separate from the start/end frames: 1..4 subject images and at most one background, supported on ltx-2.5-22b-distilled with explicit duration or numFrames and a backend advertising combined MSR image conditioning. Subjects 1 and 2 can each carry a voice sample (audioPath or audioUri) for native dialogue while imagePath pins the first frame. The selected distilled weights run with the MSR IC-LoRA; generateAudio:false removes the generated soundtrack. Dev supports temporal image pins. Intermediate keyframes require an updated gateway. Do NOT use for supplied speech or recovery \u2014 use astra_genai_audio2video or astra_genai_video_status. Returns: jobId, status, videoPath, downloaded, review and receiptPath; resume that receipt without resubmitting.",
+    title: "Generate GenAI LTX or MiniMax H3 video from keyframe images",
+    description: "Generate an MP4 from a start frame and/or end frame (plus optional LTX MSR subject references) on LTX-2.5 or minimax-h3.\nUse video_plan/video_execute for configured episodes. Requires ASTRA_GENAI_API_KEY. LTX requires exactly one imageUri or imagePath, optional lastFrame, optional distilled MSR references (1..4 subjects + 1 background, voice samples on subjects 1..2) or dev keyframes. minimax-h3 accepts start frame and/or lastFrame (at least one, so lastFrame alone is allowed), PNG/JPEG aspect ratio 1:4..4:1, validates via /v1/generations/validate, submits with X-Request-Id for 23-hour replay recovery, and mutes locally when generateAudio:false (for H3 multimodal references use astra_genai_reference). Do NOT use for supplied speech or recovery \u2014 use astra_genai_audio2video or astra_genai_video_status. Returns: jobId, status, videoPath, downloaded, review and receiptPath; resume that receipt without resubmitting.",
     inputSchema: { type: "object", properties: {
       ...video,
       keyframes,
-      prompt: { ...video.prompt, maxLength: 5e3, description: "Up to 2000 characters for plain I2V. With subject references the compiled prompt must fit the deployed MSR prompt limit." },
+      prompt: { ...video.prompt, maxLength: 8e3, description: "Up to 2000 characters for plain LTX I2V, 5000 with LTX MSR references, or 8000 non-blank characters for minimax-h3." },
       referenceStrength: { type: "number", minimum: 0, maximum: 1, description: "Reference adherence on distilled MSR I2V. The backend sets the supported range." },
       referenceFrames: { type: "integer", enum: [25, 33], description: "MSR reference frame count." },
       skipStage2: { type: "boolean", description: "Half-size preview for reference-conditioned I2V where supported." },
-      imageUri: { type: "string", description: "Public HTTPS PNG/JPEG URL or PNG/JPEG data URI. Mutually exclusive with imagePath." },
-      imagePath: { type: "string", description: "Local PNG/JPEG start image (at most 32 MiB, 4096 px per side), sent as a data URI." },
-      lastFrameUri: { type: ["string", "null"], description: "Optional final-frame HTTPS URL or data URI, e.g. https://example.com/end.png; requires duration or numFrames." },
-      lastFramePath: { type: "string", description: "Optional local PNG/JPEG final frame, e.g. /tmp/end.png; sent as a data URI and requires duration or numFrames." },
+      imageUri: { type: "string", description: "Public HTTPS PNG/JPEG URL, PNG/JPEG data URI, or (minimax-h3) genai-file:// URI. Mutually exclusive with imagePath." },
+      imagePath: { type: "string", description: "Local PNG/JPEG start image (at most 32 MiB, 4096 px per side; minimax-h3 aspect 1:4..4:1)." },
+      lastFrameUri: { type: ["string", "null"], description: "Optional final-frame HTTPS URL, data URI, or (minimax-h3) genai-file:// URI; LTX requires duration or numFrames." },
+      lastFramePath: { type: "string", description: "Optional local PNG/JPEG final frame; minimax-h3 allows lastFrame alone without a start frame." },
       openingPositions: openingPositionsProperty,
-      references: { type: "array", minItems: 1, maxItems: 5, description: "Additional references. Supply openingPositions with these references. Up to four subject images followed by one optional background. Requires distilled and duration or numFrames.", items: {
+      references: { type: "array", minItems: 1, maxItems: 5, description: "Additional references (LTX distilled MSR only). Supply openingPositions with these references. Up to four subject images followed by one optional background.", items: {
         type: "object",
         properties: {
           imageUri: { type: "string", description: "HTTPS/data PNG/JPEG reference, e.g. https://example.com/hero.png; exclusive with imagePath." },
@@ -156004,7 +157692,7 @@ var GENAI_TOOLS = [
       } },
       // Only with references: they run on the MSR backend, which needs one of these to evaluate negativePrompt.
       ...msrGuidance
-    }, dependencies: { references: ["openingPositions"] }, required: ["prompt", "model", "resolution", "reserveUsd"], additionalProperties: false },
+    }, dependencies: { references: ["openingPositions"] }, required: ["prompt", "model", "reserveUsd"], additionalProperties: false },
     annotations: generation
   },
   {
@@ -156100,6 +157788,13 @@ var GENAI_TOOLS = [
     annotations: generation
   },
   {
+    name: "astra_genai_reference",
+    title: "Generate a MiniMax H3 video from ordered references",
+    description: 'Generate a 24 fps MP4 with stereo audio through the ASTRA GenAI common API (POST /v1/generations, model minimax-h3, mode reference2video). Accepts 1..12 ordered references (at most 9 PNG/JPEG images with 1:4..4:1 aspect ratio, 3 MP4 videos up to 100 MiB uploaded via /v1/uploads, 3 audio clips up to 15 s; at least one image or video). Supply either exact request-order references[] ({type, path|uri}) or split referenceImagePaths/referenceVideoPaths/referenceAudioPaths. Labels (<Picture N>, <Video N>, <Audio N>) are numbered in request order, and every reference video carrying an audio track also consumes an <Audio N> slot (soundtrack_label). Validates via POST /v1/generations/validate and checks resolved.references labels before submitting with X-Request-Id for 23-hour replay recovery. Set workflow:"draft_544" with exact 960x544 or 544x960 resolution (no video references, no numInferenceSteps or referenceImageShortEdge) to produce an h3_stage=0 draft compatible with astra_genai_h3_upscale. generateAudio:false strips the soundtrack locally after download and retains .native.mp4. Requires ASTRA_GENAI_API_KEY.',
+    inputSchema: { ...zodToJsonSchema(genaiReferenceSchema, { $refStrategy: "none" }), type: "object" },
+    annotations: generation
+  },
+  {
     name: "astra_genai_scene",
     title: "Generate one GenAI scene from its cast, shots and one prompt",
     description: "Render a scene of 1..8 shots as one video through the GenAI gateway's scene mode (POST /v1/generations, mode scene). Configured episodes reach it through video_plan/video_execute, which compose the scene from the storyboard. Write one prompt for the whole scene and name each input with a placeholder ({cast.role}, {cast.image}, {cast.voice}, {reference.image}); the gateway numbers them and adds no sentence. Each shot has its frame count and may open on a picture: the first is the opening frame, a later one guides the model, and the model paces the cuts. Production scenes take pictures of at most two speaking people and two character pictures total; H3 can bind a declared silent face in a free character picture slot. H3 renders a six-step 960\xD7544 or 544\xD7960 draft and takes two voices. Use astra_genai_h3_upscale when the user requests an upscale or delivery. LTX takes 1..4 subject images including objects, one background and two voices (a voice rides on its cast member's first picture), 361 frames at most. The scene is checked with POST /v1/generations/validate before it is submitted, rendered on the model\u2019s native frame grid and cut back to the shots' frames. Requires ASTRA_GENAI_API_KEY. Returns jobId, status, videoPath and receiptPath; recover with astra_genai_video_status.",
@@ -156108,15 +157803,15 @@ var GENAI_TOOLS = [
   },
   {
     name: "astra_genai_h3_upscale",
-    title: "Refine an existing H3 scene",
-    description: "Upscale an approved H3 take from its local gateway receipt. Level 1 returns 1088p; level 2 continues through level 1 to 4K. Call only for an explicit upscale or upload request. Returns the verified video and receipt, and refreshes affected storyboard finals.",
+    title: "Refine an H3 scene or draft_544 reference take",
+    description: 'Upscale an approved H3 staged draft (scene or reference2video workflow:"draft_544", h3Stage=0) from its local gateway receipt. Level 1 returns 1088p; level 2 continues through level 1 to 4K. Call only for an explicit upscale or upload request. Returns the verified video and receipt, and refreshes affected storyboard finals.',
     inputSchema: { ...zodToJsonSchema(h3UpscaleSchema, { $refStrategy: "none" }), type: "object" },
     annotations: generation
   },
   {
     name: "astra_genai_video_status",
     title: "Recover an existing GenAI video job",
-    description: "Read a local GenAI receipt and query GET /v1/generations/{id}. A scene receipt whose response was lost replays its saved request under the same X-Request-Id, which returns the job it made rather than a new one; H3 upscale receipts replay an interrupted submission the same way. Optionally download a completed MP4. Requires the same configured gateway and token. For managed requests prefer video_status action:refresh, which also updates the managed reservation receipt. Does not recover legacy ASTRA jobs.",
+    description: "Read a local GenAI receipt and query GET /v1/generations/{id}. Scene, H3 upscale, and MiniMax H3 text2video/image2video/reference2video receipts whose response was lost replay their saved request under the same X-Request-Id within 23 hours, returning the original job rather than a new one. Optionally download a completed MP4. Requires the same configured gateway and token. For managed requests prefer video_status action:refresh, which also updates the managed reservation receipt. Does not recover legacy ASTRA jobs.",
     inputSchema: { type: "object", properties: {
       receiptPath: { type: "string", description: "Local .astra-genai.json receipt written beside the video output." },
       download: { type: "boolean", default: false, description: "Download and verify completed output; never starts generation." }
@@ -158003,7 +159698,7 @@ init_media_utils();
 import { execFile as execFile12 } from "node:child_process";
 import { existsSync as existsSync57, mkdirSync as mkdirSync28, mkdtempSync as mkdtempSync13, readFileSync as readFileSync69, renameSync as renameSync16, rmSync as rmSync39 } from "node:fs";
 import { homedir as homedir6 } from "node:os";
-import { basename as basename26, extname as extname14, join as join37 } from "node:path";
+import { basename as basename26, extname as extname15, join as join37 } from "node:path";
 var QWEN3_ASR_MODELS = ["Qwen/Qwen3-ASR-1.7B", "Qwen/Qwen3-ASR-0.6B"];
 var DEFAULT_QWEN3_ASR_MODEL = "Qwen/Qwen3-ASR-1.7B";
 var QWEN3_ASR_LANGUAGES = [
@@ -158119,7 +159814,7 @@ If installed elsewhere, point QWEN3_ASR_BIN at the executable (e.g. QWEN3_ASR_BI
 The first call downloads ~3.4GB of Qwen3-ASR-1.7B weights (plus the ForcedAligner) to ~/.cache/huggingface. Until it is installed, ingest uses the whisper.cpp fallback.`;
 }
 var qwen3AsrTranscribeSchema = external_exports.object({
-  audioPath: external_exports.string().min(1, "audioPath is required").refine((p) => !p.includes(".."), { message: 'audioPath must not contain ".."' }).refine((p) => AUDIO_INPUT_EXTENSIONS.includes(extname14(p).toLowerCase()), {
+  audioPath: external_exports.string().min(1, "audioPath is required").refine((p) => !p.includes(".."), { message: 'audioPath must not contain ".."' }).refine((p) => AUDIO_INPUT_EXTENSIONS.includes(extname15(p).toLowerCase()), {
     message: `audioPath extension must be one of: ${AUDIO_INPUT_EXTENSIONS.join(", ")}`
   }),
   language: external_exports.string().optional().default(DEFAULT_QWEN3_ASR_LANGUAGE).transform((value2) => canonicalizeLanguage(value2)),
@@ -158228,7 +159923,7 @@ ${tail}` : ""}`));
     console.error(`[Qwen3-ASR] Error: ${message.split("\n")[0]}`);
     return { success: false, error: message };
   }
-  const cliJsonPath = join37(scratchDir, `${basename26(request2.audioPath, extname14(request2.audioPath))}.json`);
+  const cliJsonPath = join37(scratchDir, `${basename26(request2.audioPath, extname15(request2.audioPath))}.json`);
   if (!existsSync57(cliJsonPath)) {
     rmSync39(scratchDir, { recursive: true, force: true });
     return { success: false, error: `mlx-qwen3-asr exited without producing JSON (looked for ${cliJsonPath})` };
@@ -159198,6 +160893,7 @@ var storyboardShotInput = {
         arrangement: enumInput(["single", "two", "three", "group"], "Participant arrangement in the frame"),
         cutRole: enumInput(["insert", "reaction", "cutaway"], "Editorial function of the shot"),
         angle: { type: "string", description: "Camera angle. Recommended vocabulary is in the directing skill." },
+        lighting: zodToJsonSchema(shotLightingSchema, { $refStrategy: "none" }),
         infoType: { type: "string", description: "Information carried by the shot; must agree with its purpose. Recommended vocabulary is in the directing skill." },
         landing: zodToJsonSchema(landingSchema, { $refStrategy: "none" }),
         lineNeutral: { const: true, description: "A measured view on the axis." },
@@ -159984,6 +161680,7 @@ Do NOT use for independent body posing or to read an arbitrary .blend \u2014 use
       staging: zodToJsonSchema(stagingSchema, { $refStrategy: "none" }),
       sceneNo: { type: "integer", minimum: 1, description: "animatic: select a whole scene, e.g. 2. Omit to assemble the whole board. seconds may supply a preview total for one untimed scene." },
       clips: { type: "string", enum: ["none", "moves", "all"], description: 'Default none renders staging stills and contact sheets only (required before shot images). Optional previz movies run only on user request: all renders every shot and joins the clean reel; moves renders moving shots only. Pass subtitleLanguage to also write a subtitled review copy in the user\u2019s language. On shot-video v2 boards, per-shot shotId + clips:"all" + skipHtml:true workers run cleanly without subtitles, then one final call with subtitleLanguage captions the joined reel.' },
+      lightPreview: { type: "boolean", description: "animatic or render: also render fast directional Cycles lighting studies (light-study-start.png / light-study-end.png) and lighting-report.json from the shot/scene lighting spec without altering grey composition guides. Never adopt a light study as a finished shot image." },
       skipHtml: { type: "boolean", description: "animatic: skip storyboard.html export (for concurrent per-shot previz workers before a single final HTML refresh or reel assembly)." },
       subtitleLanguage: { type: "string", description: 'animatic (clips:"all" or "moves"): BCP-47 language tag of the language the user is writing in (e.g. ko, en, vi, ja, zh-Hans). Pass explicitly to generate a subtitled review copy; omit for a clean reel or concurrent per-shot workers. Requires complete translations in storyboard/review-localization.json when different from STORY.language; incomplete translations preserve the clean reel and return captionWarning + captionUntranslated.' },
       renderer: { type: "string", enum: ["blender", "threejs"], description: "New sites require Blender. The threejs renderer is for legacy planning assets only." },
@@ -161051,6 +162748,39 @@ Returns: the same summary as blender_scene_read plus the list of what was built.
         },
         floor: { type: "boolean", default: true, description: "Add a grey ground plane at z = 0 (default true)." },
         floorSize: { type: "number", default: 40, description: "Side of the floor plane in metres (default 40)." },
+        lighting: {
+          type: "object",
+          additionalProperties: false,
+          required: ["lights"],
+          description: "Optional authored lighting rig (replaces default Sun and flat world when rendering with eevee or cycles).",
+          properties: {
+            ambientColor: { type: "string", description: "Hex world ambient color (default #1a1f28)." },
+            ambientStrength: { type: "number", minimum: 0, maximum: 10, description: "World ambient strength (default 0.15)." },
+            exposure: { type: "number", minimum: -10, maximum: 10, description: "View transform exposure EV (default 0)." },
+            lights: {
+              type: "array",
+              minItems: 1,
+              maxItems: 16,
+              items: {
+                type: "object",
+                additionalProperties: false,
+                required: ["name", "type", "location", "energy"],
+                properties: {
+                  name: { type: "string", description: "Unique Blender light name." },
+                  type: { type: "string", enum: ["AREA", "SPOT", "POINT", "SUN"] },
+                  location: { type: "array", items: { type: "number" }, minItems: 3, maxItems: 3 },
+                  target: { type: "array", items: { type: "number" }, minItems: 3, maxItems: 3 },
+                  rotationDeg: { type: "array", items: { type: "number" }, minItems: 3, maxItems: 3 },
+                  energy: { type: "number", minimum: 0, maximum: 1e6 },
+                  color: { type: "string", description: "Hex RGB color (default #ffffff)." },
+                  size: { type: "number", exclusiveMinimum: 0, maximum: 100 },
+                  spotSizeDeg: { type: "number", minimum: 1, maximum: 179 },
+                  spotBlend: { type: "number", minimum: 0, maximum: 1 }
+                }
+              }
+            }
+          }
+        },
         proxies: {
           type: "array",
           maxItems: 100,
@@ -161448,7 +163178,7 @@ Returns: a text block with the mp4 path, still paths (and any requested still ou
           type: "string",
           enum: [...BLENDER_PREVIZ_ENGINES],
           default: DEFAULT_PREVIZ_ENGINE,
-          description: "workbench (default): flat studio light, cavity, outlines, fastest. eevee: scene light and materials, a few seconds a frame."
+          description: "workbench (default): flat studio light, cavity, outlines, fastest. eevee: scene light and materials. cycles: path-traced lighting study with denoising (preserves authored lighting)."
         },
         width: { type: "number", description: "Override render width in px, even (default: the scene's)." },
         height: { type: "number", description: "Override render height in px, even (default: the scene's)." },
@@ -163602,11 +165332,13 @@ Refused: missing story/characters (story_order), invalid attributes, incompatibl
           space: {
             type: "object",
             additionalProperties: false,
-            properties: { line: { type: ["string", "null"], minLength: 1 } },
-            description: "Update only the axis label. A neutral view clears the previous label. A crossing sets its destination."
+            properties: { line: { type: ["string", "null"], minLength: 1 }, layout: { type: ["string", "null"], minLength: 1 }, facing: { type: ["string", "null"], minLength: 1 } },
+            description: "Update axis line and optional screen layout/facing notes. A neutral view clears the previous line."
           },
           light: { type: ["string", "null"], minLength: 1, description: "Light as this shot opens, in English, when it differs from the scene lighting. Replaces it for this shot only. Null returns to the scene." },
           composition: { anyOf: [compositionInput, { type: "null" }] },
+          framing: zodToJsonSchema(shotIconsSchema.shape.shots.element.shape.framing.unwrap(), { $refStrategy: "none" }),
+          lighting: { anyOf: [zodToJsonSchema(shotLightingSchema, { $refStrategy: "none" }), { type: "null" }], description: "Structured physical lighting contract for this shot (inherit_scene, angle_and_exposure, or motivated_change). Pass null to clear." },
           lineNeutral: { enum: [true, null], description: "A measured view on the axis. Clear with null." },
           lineCrossing: {
             anyOf: [storyboardShotInput.properties.shot.properties.lineCrossing, { type: "null" }],
@@ -163705,6 +165437,7 @@ Inspect storyboard_read. still_camera and generated_video require current Blende
         fixProportion: { type: "boolean", description: "With editExisting (without reframe), attach each flagged visible character\u2019s approved proportion baseline and face panel to rescale only head-to-body/shoulder proportions while preserving facial identity, outfit and shot composition." },
         proportionCharacters: { type: "array", minItems: 1, items: { type: "string" }, description: "With fixProportion, visible cast IDs to adjust; defaults to failed/rejected characters from the saved proportion review, or the visible cast." },
         editExisting: { type: "boolean", description: "Edit the saved frame using prompt as the change instruction; save a new version. Omit location and props." },
+        relight: { type: "boolean", description: "With editExisting, re-render ONLY the lighting, shadow placement, contrast, eye catchlights and ambient falloff of the saved frame to match the current shot/scene lighting spec while preserving pose, camera framing, identities and wardrobe. Cannot be combined with reframe, sourceCrop, faceCharacter, fixProportion or fixOutfit." },
         reframe: { type: "boolean", description: "With editExisting and frame:start, recompile saved shot size, crop and viewpoint to correct the generated image; prompt gives opening action and correction." },
         sourceCrop: { type: "object", additionalProperties: false, description: "Inspected rectangle in saved source-image pixels, e.g. {x:72,y:64,width:720,height:1280}; requires reframe, in bounds and matching output aspect. Prepared as a reference before GenAI generation.", properties: {
           x: { type: "integer", minimum: 0, description: "Left pixel, e.g. 72" },
@@ -166618,7 +168351,7 @@ function manageSpeech(args, options = {}) {
     const requested = adapter2 && {
       engine: adapter2.engine,
       operation: adapter2.operation,
-      model: args.capabilities?.model ?? (args.tool === "astra_genai_msr" ? "ltx-2.5-22b-distilled" : void 0)
+      model: args.capabilities?.model ?? (args.tool === "astra_genai_msr" ? "ltx-2.5-22b-distilled" : args.tool === "astra_genai_reference" ? "minimax-h3" : void 0)
     };
     const context3 = nodeModule13.createRequire(import.meta.url)("../../skills/_shared/video-selection.js").speechRenderSelection(win, scene, episodeBoard ? episode : void 0, requested);
     let verified;
@@ -166626,8 +168359,9 @@ function manageSpeech(args, options = {}) {
     if (context3 && (context3.selection.operation || context3.route || physical || !args.capabilities || args.action === "attach_video")) {
       const { selection: selection2, route: route2 } = context3;
       if (args.tool && adapter2?.engine !== selection2.engine) throw new Error("model_selection_mismatch: tool does not match selected engine");
-      const sameRender = adapter2 && adapter2.engine === selection2.engine && adapter2.operation === selection2.operation;
-      const tool2 = sameRender ? args.tool : selectedVideoTool(selection2);
+      const genaiModelEligible = (name2, model3) => name2 === "astra_genai_reference" ? model3 === "minimax-h3" : name2 === "astra_genai_msr" ? model3 !== "minimax-h3" : name2 === "astra_genai_scene" ? !model3 || ["ltx-2.5-22b-distilled", "minimax-h3"].includes(model3) : true;
+      const sameRender = adapter2 && adapter2.engine === selection2.engine && adapter2.operation === selection2.operation && (selection2.engine !== "astra-genai" || genaiModelEligible(args.tool, selection2.model));
+      const tool2 = sameRender ? args.tool : selection2.engine === "astra-genai" && selection2.model === "minimax-h3" && selection2.operation === "reference" ? "astra_genai_scene" : selectedVideoTool(selection2);
       if ((route2 || args.tool) && (!tool2 || args.tool && args.tool !== tool2))
         throw new Error("scene_speech_route: the complete scene requires " + selection2.operation);
       const generatedVoice = usesGeneratedVoice(tool2, owner?.videoDirection?.dialogueVoice);
@@ -167087,7 +168821,7 @@ import {
   writeFileSync as nodeWriteFileSync
 } from "node:fs";
 import { open as nodeOpen, readFile as readFile2, stat as stat4 } from "node:fs/promises";
-import { basename as basename29, dirname as dirname24, extname as extname15, join as join42 } from "node:path";
+import { basename as basename29, dirname as dirname24, extname as extname16, join as join42 } from "node:path";
 function enabledPlatforms() {
   const channelDirs = listChannelDirs();
   return SNS_PLATFORMS.filter(
@@ -167650,7 +169384,7 @@ async function publishFacebook(input2, opts) {
   let thumb;
   if (input2.thumbnailFilePath) {
     if (!input2.videoUrl) return fail4(400, "thumbnailFilePath requires videoUrl (a thumbnail belongs to a video)");
-    const mimeType = YT_THUMB_MIME_BY_EXT[extname15(input2.thumbnailFilePath).toLowerCase()];
+    const mimeType = YT_THUMB_MIME_BY_EXT[extname16(input2.thumbnailFilePath).toLowerCase()];
     if (!mimeType) return fail4(400, `Unsupported thumbnail extension: ${input2.thumbnailFilePath} (.jpg/.jpeg/.png)`);
     let bytes2;
     try {
@@ -167835,7 +169569,7 @@ var YT_THUMB_MAX_BYTES = 50 * 1024 * 1024;
 var CAPTION_MAX_BYTES_YT = 100 * 1024 * 1024;
 var CAPTION_MAX_BYTES_FB = 200 * 1024;
 async function readCaptionFile(path58, maxBytes) {
-  if (extname15(path58).toLowerCase() !== ".srt") {
+  if (extname16(path58).toLowerCase() !== ".srt") {
     return { error: fail4(400, `Caption file must be .srt (SubRip): ${path58}`) };
   }
   let bytes2;
@@ -168141,7 +169875,7 @@ async function publishYoutube(input2, opts) {
   if (input2.privacyStatus === "public") {
     throw new Error('YouTube uploads start private (owner directive 2026-08-19/2026-10-18): upload with privacyStatus "private" or "unlisted", then flip to public with youtube_update after checking the watch page');
   }
-  const mimeType = YT_VIDEO_MIME_BY_EXT[extname15(input2.videoFilePath).toLowerCase()];
+  const mimeType = YT_VIDEO_MIME_BY_EXT[extname16(input2.videoFilePath).toLowerCase()];
   if (!mimeType) return fail4(400, `Unsupported video extension: ${input2.videoFilePath} (.mp4/.mov)`);
   let videoSize;
   let videoMtimeMs;
@@ -168157,7 +169891,7 @@ async function publishYoutube(input2, opts) {
   if (input2.thumbnailSha256 && !input2.thumbnailFilePath) return fail4(400, "thumbnailFilePath required for a selected thumbnail");
   let thumb;
   if (input2.thumbnailFilePath) {
-    const thumbMime = YT_THUMB_MIME_BY_EXT[extname15(input2.thumbnailFilePath).toLowerCase()];
+    const thumbMime = YT_THUMB_MIME_BY_EXT[extname16(input2.thumbnailFilePath).toLowerCase()];
     if (!thumbMime) {
       return fail4(400, `Unsupported thumbnail extension: ${input2.thumbnailFilePath} (.jpg/.jpeg/.png)`);
     }
@@ -170994,7 +172728,7 @@ function capabilityStatus() {
           provider: "astra-genai (common generation API)",
           configured: has(config.astraGenaiApiKey),
           needs: "ASTRA_GENAI_API_KEY",
-          note: "astra_genai_text2video \xB7 astra_genai_img2video \xB7 astra_genai_audio2video (audio-length clip, mono/stereo, 7350-96000 Hz, data URI \u226415,000,000 base64 chars) \xB7 astra_genai_msr (four subjects + background) \xB7 astra_genai_video_status; separate gateway token, no LoRA; configuration is not a live check"
+          note: "astra_genai_text2video \xB7 astra_genai_img2video (LTX-2.5 and minimax-h3) \xB7 astra_genai_reference (minimax-h3 ordered image/video/audio refs, optional draft_544 \u2192 astra_genai_h3_upscale) \xB7 astra_genai_scene \xB7 astra_genai_audio2video (LTX audio-length clip, mono/stereo, 7350-96000 Hz, data URI \u226415,000,000 base64 chars) \xB7 astra_genai_msr (four subjects + background) \xB7 astra_genai_video_status; separate gateway token, no LoRA on H3; configuration is not a live check"
         },
         {
           provider: "astra video (self-hosted LTX-2.5)",
@@ -171887,6 +173621,7 @@ GLB. Inspect the mesh and materials, then use it in an HTML mesh slide (mesh-obj
   astra_genai_img2video: async (args) => text7(JSON.stringify(await generateGenaiVideo("image-to-video", args))),
   astra_genai_audio2video: async (args) => text7(JSON.stringify(await generateGenaiVideo("audio-to-video", args))),
   astra_genai_msr: async (args) => text7(JSON.stringify(await generateGenaiVideo("msr", args))),
+  astra_genai_reference: async (args) => text7(JSON.stringify(await generateGenaiVideo("reference", args))),
   astra_genai_h3_upscale: async (args) => text7(JSON.stringify(await upscaleH3Video(args))),
   astra_genai_scene: async (args) => text7(JSON.stringify(await generateGenaiVideo("scene", args))),
   astra_genai_edit: async (args) => {

@@ -298,9 +298,31 @@ function readPrompts({episode, sceneNos}: z.infer<typeof promptRead>) {
       ({sceneNo:scene.no,part:group.key,shotIds:group.shotIds,frames:group.frames}));
   });
   const grouped = new Set(cameraGroups.flatMap(group => group.shotIds));
+  const sceneByNo = new Map((win.STRUCTURE?.scenes ?? []).map(scene => [scene.no, scene]));
   return {sha256, boardRevision, validatedRevisions, tracked, ...(sceneNos && {sceneNos}), cameraReviews, videoPromptScope,
     ...(cameraGroups.length ? {cameraGroups} : {}),
     sceneCameraRanges:sceneCameraRanges.filter(scene => eligible.has(scene.sceneNo)),
+    shotDirections:(win.SCENES ?? []).filter(shot => chosen(shot.scene)).map(shot => {
+      const plan = shot.shot;
+      const view = shot.visual?.camera?.view;
+      const resolvedLighting = plan?.light ?? sceneByNo.get(shot.scene ?? -1)?.directionDefaults?.lighting ?? plan?.space?.light;
+      return {
+        id:shot.id, scene:shot.scene,
+        ...(plan?.size ? {size:plan.size} : {}),
+        ...(plan?.angle ? {angle:plan.angle} : {}),
+        ...(view ? {view} : {}),
+        ...(plan?.feel ? {feel:plan.feel} : {}),
+        ...(plan?.info ? {info:plan.info} : {}),
+        ...(plan?.why ? {why:plan.why} : {}),
+        ...(plan?.framing ? {framing:plan.framing} : {}),
+        ...(plan?.composition ? {composition:plan.composition} : {}),
+        ...(plan?.eyeline ? {eyeline:plan.eyeline} : {}),
+        ...(plan?.lighting ? {lighting:plan.lighting} : {}),
+        ...(plan?.light ? {light:plan.light} : {}),
+        ...(resolvedLighting ? {resolvedLighting} : {}),
+        ...(plan?.depth ? {depth:plan.depth} : {}),
+      };
+    }),
     videoCameraPlans,
     imagePromptDrafts:(win.SCENES ?? []).filter(shot => chosen(shot.scene)).flatMap(shot => [
       ...Object.entries(shot.visual?.imagePromptDrafts ?? {}).map(([role,prompt]) => ({id:shot.id,role,prompt})),

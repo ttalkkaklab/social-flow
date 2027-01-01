@@ -180,6 +180,11 @@ function shotCallView(board, sceneNo, shotId) {
   if (index < 0) throw new Error(`scene_shot_required: scene ${sceneNo} is generated one shot at a time; plan each with part set to its shot id (${cards.map(card => card.id).join(', ')})`);
   const original = cards[index];
   const card = structuredClone(callCard(original));
+  const lightingMod = commonJS ? require('./lighting-contract.js') : root.LIGHTING_CONTRACT;
+  const resolvedLight = lightingMod ? lightingMod.resolveShotLighting(scene, cards, shotId) : null;
+  if (resolvedLight && resolvedLight.structured && resolvedLight.source === 'carry' && resolvedLight.spec) {
+    card.shot = { ...card.shot, lighting: structuredClone(resolvedLight.spec) };
+  }
   delete card.transitionCue;
   if (moments.composed(board)) {
     card.moments = moments.performanceMoments(card);

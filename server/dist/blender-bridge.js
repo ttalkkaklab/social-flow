@@ -42,7 +42,7 @@ import { bareFilenameSchema, resolveOutputFile } from './media-utils.js';
 // ── Constants ───────────────────────────────────────────────────
 export const BLENDER_PROXY_KINDS = ['person', 'dog', 'car', 'box', 'cylinder', 'sphere'];
 export const BLENDER_INTERPOLATIONS = ['LINEAR', 'BEZIER', 'CONSTANT'];
-export const BLENDER_PREVIZ_ENGINES = ['workbench', 'eevee'];
+export const BLENDER_PREVIZ_ENGINES = ['workbench', 'eevee', 'cycles'];
 export const DEFAULT_PREVIZ_ENGINE = 'workbench';
 export const DEFAULT_PREVIZ_WIDTH = 1080;
 export const DEFAULT_PREVIZ_HEIGHT = 1920;
@@ -105,6 +105,24 @@ const importSchema = z.object({
     rotationDeg: vec3.optional().default([0, 0, 0]),
     scale: z.number().positive().optional().default(1),
 });
+const blenderLightSchema = z.object({
+    name: blenderName,
+    type: z.enum(['AREA', 'SPOT', 'POINT', 'SUN']),
+    location: vec3,
+    target: vec3.optional(),
+    rotationDeg: vec3.optional(),
+    energy: z.number().nonnegative().max(1_000_000),
+    color: hexColor.optional().default('#ffffff'),
+    size: z.number().positive().max(100).optional(),
+    spotSizeDeg: z.number().min(1).max(179).optional(),
+    spotBlend: z.number().min(0).max(1).optional(),
+}).strict();
+export const blenderLightingSchema = z.object({
+    ambientColor: hexColor.optional().default('#1a1f28'),
+    ambientStrength: z.number().min(0).max(10).optional().default(0.15),
+    exposure: z.number().min(-10).max(10).optional().default(0),
+    lights: z.array(blenderLightSchema).min(1).max(16),
+}).strict();
 // fps · frame range · resolution carry no zod default on purpose: a fresh scene (reset:true)
 // gets the constants inside Blender, and reset:false keeps whatever the file already has
 // unless the caller names a new value.
@@ -122,6 +140,7 @@ export const blenderSceneBuildSchema = z
     floorSize: z.number().positive().max(10_000).optional().default(40),
     proxies: z.array(proxySchema).max(100).optional().default([]),
     imports: z.array(importSchema).max(50).optional().default([]),
+    lighting: blenderLightingSchema.optional(),
 })
     .superRefine((data, ctx) => {
     if (data.frameStart !== undefined && data.frameEnd !== undefined && data.frameEnd < data.frameStart) {
@@ -1566,7 +1585,46 @@ def op_build(job):
     if job["floor"] and bpy.data.objects.get("Floor") is None:
         bpy.ops.mesh.primitive_plane_add(size=float(job["floorSize"]), location=(0, 0, 0))
         finish(bpy.context.object, "Floor", material("floor", FLOOR_GRAY), None)
-    if not any(o.type == "LIGHT" for o in bpy.data.objects):
+    if job.get("lighting"):
+        lit = job["lighting"]
+        sc["authored_lighting"] = 1
+        for old_light in [o for o in list(bpy.data.objects) if o.type == "LIGHT"]:
+            bpy.data.objects.remove(old_light, do_unlink=True)
+        if sc.world is None:
+            sc.world = bpy.data.worlds.new("World")
+        sc.world.use_nodes = True
+        bg = sc.world.node_tree.nodes.get("Background")
+        amb_rgb = hex_rgba(lit.get("ambientColor") or "#1a1f28", (0.04, 0.05, 0.08, 1.0))
+        sc.world.color = amb_rgb[:3]
+        if bg is not None:
+            bg.inputs[0].default_value = amb_rgb
+            bg.inputs[1].default_value = float(lit.get("ambientStrength", 0.15))
+        sc.view_settings.exposure = float(lit.get("exposure", 0.0))
+        for lspec in lit.get("lights") or []:
+            ldata = bpy.data.lights.new(lspec["name"], lspec["type"])
+            ldata.energy = float(lspec["energy"])
+            lrgb = hex_rgba(lspec.get("color") or "#ffffff", (1.0, 1.0, 1.0, 1.0))
+            ldata.color = lrgb[:3]
+            if lspec["type"] == "AREA" and lspec.get("size") is not None:
+                ldata.size = float(lspec["size"])
+            elif lspec["type"] == "POINT" and lspec.get("size") is not None:
+                ldata.shadow_soft_size = float(lspec["size"])
+            elif lspec["type"] == "SPOT":
+                if lspec.get("size") is not None:
+                    ldata.shadow_soft_size = float(lspec["size"])
+                if lspec.get("spotSizeDeg") is not None:
+                    ldata.spot_size = math.radians(float(lspec["spotSizeDeg"]))
+                if lspec.get("spotBlend") is not None:
+                    ldata.spot_blend = float(lspec["spotBlend"])
+            lobj = bpy.data.objects.new(lspec["name"], ldata)
+            lobj.location = Vector([float(x) for x in lspec["location"]])
+            if lspec.get("target") is not None:
+                lobj.rotation_mode = "QUATERNION"
+                lobj.rotation_quaternion = look_at_quat(lobj.location, [float(x) for x in lspec["target"]])
+            elif lspec.get("rotationDeg") is not None:
+                lobj.rotation_euler = Euler(rad3(lspec["rotationDeg"]), "XYZ")
+            sc.collection.objects.link(lobj)
+    elif not any(o.type == "LIGHT" for o in bpy.data.objects):
         sun = bpy.data.objects.new("Sun", bpy.data.lights.new("Sun", "SUN"))
         sun.data.energy = 3.0
         sun.data.angle = math.radians(5)
@@ -1724,9 +1782,15 @@ def op_render(job):
         raise RuntimeError("%d frames asked for; a previz is at most %d — split the cut or pass frameStart/frameEnd" % (n, int(job["maxFrames"])))
     sc.frame_start = start
     sc.frame_end = end
-    ensure_world(sc)
+    if engine == "workbench" or not sc.get("authored_lighting"):
+        ensure_world(sc)
     sc.render.film_transparent = False
-    if engine == "eevee":
+    if engine == "cycles":
+        sc.render.engine = "CYCLES"
+        sc.cycles.samples = int(job["samples"])
+        sc.cycles.use_denoising = True
+        sc.view_settings.view_transform = "AgX"
+    elif engine == "eevee":
         sc.render.engine = EEVEE
         sc.eevee.taa_render_samples = int(job["samples"])
     else:
@@ -1776,7 +1840,14 @@ def op_render(job):
     prefix = os.path.join(out_dir, private + "%d-" % os.getpid())
     sc.render.filepath = prefix
     t0 = time.time()
-    bpy.ops.render.render(animation=True)
+    try:
+        bpy.ops.render.render(animation=True)
+    except Exception:
+        if engine == "cycles":
+            sc.cycles.device = "CPU"
+            bpy.ops.render.render(animation=True)
+        else:
+            raise
     written = sorted(f for f in os.listdir(out_dir) if f.startswith(os.path.basename(prefix)))
     if not written:
         raise RuntimeError("Blender rendered but wrote no video under %s" % out_dir)

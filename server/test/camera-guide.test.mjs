@@ -81,6 +81,18 @@ test('the planner reads both ends as camera anchors and a pull-back opens on its
   // A board with no micro dolly is returned untouched.
   const plain = context({pictureBeat:'decide', technique:'camera.dolly-in', cue:'c.', target:'Mina', path:'p.', end:'e.'});
   assert.equal(withMicroGuides(plain, dir), plain);
+
+  // Asymmetric short-sided framing preserves off-center offset instead of re-centering on crop.
+  const dir2 = episode(), sb2 = join(dir2, 'storyboard');
+  const baseCard = {
+    id: 's0009', scene: 1,
+    visual: { stagingPreview: { contact: { samples: [{ subjects: { mina: { xy: [0.22, 0.5], inFrame: true } } }] } } },
+  };
+  const centeredCrop = deriveCameraGuide(sb2, baseCard, move('camera.dolly-in', 1.1), 'images/s0001.png');
+  const shortSidedCard = { ...baseCard, shot: { framing: { balance: 'short_sided', subjectPlacement: { horizontal: 'far-left' } } } };
+  const offsetCrop = deriveCameraGuide(sb2, shortSidedCard, move('camera.dolly-in', 1.1), 'images/s0001.png');
+  assert.notEqual(offsetCrop.path, centeredCrop.path);
+  assert.deepEqual(offsetCrop.center, [0.22, 0.5]);
 });
 
 test('an off-center shot.composition preserves its normalized anchor during a micro dolly crop', () => {

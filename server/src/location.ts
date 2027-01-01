@@ -33,6 +33,7 @@ const locationFields = z.object({
   observations: z.record(z.string().min(1)).optional(), manifestSha256: z.string().regex(/^[a-f0-9]{64}$/).optional(),
   assetRoot: z.string().min(1).optional(), asset: sheetAssetSchema.optional(), autoVersion: z.boolean().optional(), staging: stagingSchema.optional(),
   sceneNo: z.number().int().positive().optional(), clips: z.enum(['none', 'moves', 'all']).optional(),
+  lightPreview: z.boolean().optional(),
   skipHtml: z.boolean().optional(),
   subtitleLanguage: z.string()
     .refine(v => Boolean(canonicalSubtitleLanguage(v)), 'subtitleLanguage must be a valid BCP-47 language tag (e.g. ko, en, vi, ja, zh-Hans)')
@@ -75,6 +76,9 @@ export const locationSchema = locationFields.extend({
   }
   if (val.skipHtml !== undefined && val.action !== 'animatic') {
     ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['skipHtml'], message: 'skipHtml is only supported for action animatic' });
+  }
+  if (val.lightPreview !== undefined && val.action !== 'animatic' && val.action !== 'render') {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['lightPreview'], message: 'lightPreview is only supported for action animatic or render' });
   }
   if (val.subtitleLanguage !== undefined && (val.action !== 'animatic' || val.clips === 'none')) {
     ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['subtitleLanguage'], message: 'subtitleLanguage is only supported for action animatic with movie clips (clips:"all" or "moves")' });

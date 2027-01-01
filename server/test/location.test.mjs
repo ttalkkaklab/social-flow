@@ -2117,6 +2117,17 @@ test('OTS targets set objects and detail points, and POV honors view.target and 
   assert.equal(stagePov(24),24);
   assert.equal(stagePov(8),12);
   assert.equal(stagePov(200),135);
+
+  // shotCamera offsets target horizontally for asymmetric framing and tightens headroom for oppressive/tight MCU.
+  const actor=mina({position:[0,0,0],rotationZDeg:0});
+  const centered=L.shotCamera(m,{stateId:'day',actors:[actor],cast:['mina'],size:'mcu',angle:'eye',width:960,height:540}).camera;
+  const shortRight=L.shotCamera(m,{stateId:'day',actors:[actor],cast:['mina'],size:'mcu',angle:'eye',width:960,height:540,
+    framing:{balance:'short_sided',subjectPlacement:{horizontal:'far-right'},leadRoom:{state:'short-sided'},headroom:'oppressive'}}).camera;
+  const measCenter=L.screenPeople({...centered,width:960,height:540},[actor],['mina'])[0];
+  const measRight=L.screenPeople({...shortRight,width:960,height:540},[actor],['mina'])[0];
+  assert.ok(Math.abs(measCenter.across-50)<=5,`default centered camera places actor near 50% across (got ${measCenter.across})`);
+  assert.ok(measRight.across>=70,`far-right framing places actor right of 70% across (got ${measRight.across})`);
+  assert.ok(measRight.down<measCenter.down,`oppressive headroom places head closer to top edge (${measRight.down} < ${measCenter.down})`);
 }));
 
 test('aimLandmarkToScreen solves exact rolled projection and 16:9 fromShot honors shot.composition while 9:16 stays untouched',()=>fixture(f=>{

@@ -130,3 +130,17 @@ test('visual.camera.view coexists with shot.composition and yields MCU eye-line 
   })).prompt;
   assert.match(defaultMcu, /eyes near the upper third/);
 });
+
+test('shot.composition survives alongside view on unstaged shots, omits stock upper-third on tight MCU, and yields to stagingPreview', () => {
+  const view = { subject: 'Seoyeon at the rainy window', reason: 'Cornered unease', crop: 'Chest up facing left edge', mode: 'three-quarter-left', subjectId: 'seoyeon' };
+  const composition = { mode: 'intentional', subject: 'seoyeon', subjectKind: 'face', position: 'left', eyeHeight: 0.2, headroom: 'tight', lookRoom: 'none', movement: 'stationary', leadRoom: 'none', reason: 'Short-sided against the left edge for unease' };
+  const unstaged = P.assemble(P.frameOptions({ shot: { size: 'mcu', angle: 'eye', composition }, visual: { characters: ['seoyeon'], camera: { view } } })).prompt;
+  assert.match(unstaged, /headroom tight/i);
+  assert.match(unstaged, /screen-left/i);
+  assert.match(unstaged, /chest up, frame bottom at mid-chest/i);
+  assert.doesNotMatch(unstaged, /eyes near the upper third/i);
+
+  const staged = P.assemble(P.frameOptions({ shot: { size: 'mcu', angle: 'eye', composition }, visual: { characters: ['seoyeon'], camera: { view }, stagingPreview: { start: { path: 'preview.png', sha256: 'abc' } } } })).prompt;
+  assert.doesNotMatch(staged, /headroom tight/i);
+  assert.match(staged, /eyes near the upper third/i);
+});

@@ -63,10 +63,14 @@ export interface ShotDirectingContext {
   info?: string;
   why?: string;
   cutRole?: string;
+  sceneLightingArc?: string;
+  sceneLightingText?: string;
+  sceneEmotionalArchetype?: string;
   moments: readonly MomentEvidence[];
   seconds: number | null;
-  /** Raw card reference kept out of serialized snapshots; exposed only to pure in-process evaluators. */
+  /** Raw card and scene references kept out of serialized snapshots; exposed only to pure in-process evaluators. */
   card: Shot;
+  scene?: Scene;
 }
 
 export interface SequenceDirectingContext {
@@ -304,9 +308,13 @@ function buildShotDirectingContext(
     ...(trimText(card.shot?.info) ? { info: trimText(card.shot?.info) } : {}),
     ...(trimText(card.shot?.why) ? { why: trimText(card.shot?.why) } : {}),
     ...(trimText(card.shot?.cutRole) ? { cutRole: trimText(card.shot?.cutRole) } : {}),
+    ...(scene?.directionDefaults?.lightingSpec?.arc ? { sceneLightingArc: scene.directionDefaults.lightingSpec.arc } : {}),
+    ...(trimText(scene?.directionDefaults?.lighting) ? { sceneLightingText: trimText(scene?.directionDefaults?.lighting) } : {}),
+    ...(scene?.emotionalGoal?.archetype ? { sceneEmotionalArchetype: scene.emotionalGoal.archetype } : {}),
     moments,
     seconds: typeof timing?.seconds === 'number' && Number.isFinite(timing.seconds) ? timing.seconds : null,
     card,
+    ...(scene ? { scene } : {}),
   };
 }
 

@@ -2542,16 +2542,19 @@ export interface ProportionGateResult {
 }
 
 const HEAD_ONLY_SHOT_SIZES = new Set(['cu', 'choker', 'ecu', 'reaction', 'insert', 'close-up', 'extreme-close-up']);
+const TINY_DISTANT_SHOT_SIZES = new Set(['els', 'ews']);
 
 function isBodiedFraming(card: Record<string, unknown>, guide?: Record<string, unknown>): boolean {
   const guideFraming = (guide?.framing ?? {}) as { size?: string };
   const shot = (card.shot ?? {}) as { size?: string };
   const visual = (card.visual ?? {}) as { camera?: { view?: { subjectType?: string } } };
   if (guideFraming.size) {
-    return !HEAD_ONLY_SHOT_SIZES.has(String(guideFraming.size).toLowerCase());
+    const s = String(guideFraming.size).toLowerCase();
+    return !HEAD_ONLY_SHOT_SIZES.has(s) && !TINY_DISTANT_SHOT_SIZES.has(s);
   }
   if (['object', 'detail'].includes(String(visual.camera?.view?.subjectType ?? '').toLowerCase())) return false;
-  if (HEAD_ONLY_SHOT_SIZES.has(String(shot.size ?? '').toLowerCase())) return false;
+  const shotSize = String(shot.size ?? '').toLowerCase();
+  if (HEAD_ONLY_SHOT_SIZES.has(shotSize) || TINY_DISTANT_SHOT_SIZES.has(shotSize)) return false;
   return true;
 }
 

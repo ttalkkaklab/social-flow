@@ -8,7 +8,7 @@ import { concernReadSchema } from './transition-review.js';
 import { shotReadSchema, legacyCutReadSchema, decisionReadSchema, pacingReadSchema, promisesSchema, promiseReadSchema } from './production-workflow.js';
 import { returnPlanSchema, episodeAuthoringTools, storyboardAliases } from './episode-authoring-tools.js';
 import { RESEARCH_TOOLS } from './tools-research.js';
-import { sceneDefaultsSchema, sceneVideoDirectionSchema, shotCameraWorkInputSchema, shotTimelineSchema, transitionCueSchema } from './msr-opening.js';
+import { sceneDefaultsSchema, sceneVideoDirectionSchema, shotCameraWorkInputSchema, shotLightingSchema, shotTimelineSchema, transitionCueSchema } from './msr-opening.js';
 import { TIKTOK_TOOLS } from './tiktok-tools.js';
 import { NOVEL_TOOLS } from './novel.js';
 import { UPSCALE_TOOLS } from './video-upscale.js';
@@ -37,7 +37,7 @@ import { sheetAssetSchema, stagingSchema } from './sheet-previz.js';
 import { characterFieldsProperty } from './character-manage.js';
 import { landingSchema, momentsSchema, boundaryBeforeSchema } from './shot-composition.js';
 import { actionGuidesSchema } from './msr-opening.js';
-import { compositionCheckSchema, lineCrossingSchema, coverageSchema, storyboardApplySchema, shotImageBatchSchema, spatialContinuitySchema, sequencePatch, storySequenceSchema, storyMusicSchema, guideFramesSchema, openingSoundSchema, authoredPictureBeatsSchema, titlePlanSchema, primaryHookTypeIds, audienceDecisionSchema, audienceEndForSchema, storyboardReadSchema, sceneFramesSchema, sceneSpeakerReferencesSchema, sceneSpeakersSchema, sceneSchema, scenePatchSchema, sceneExitSchema, partEntrySchema, audienceEffectsSchema, sfxEntriesSchema, techniqueContract, cameraContract, motionThemeContract, motionGraphicTypes, stillCameraEffectList, shotViewContract, contract as storyboardContract } from './storyboard.js';
+import { compositionCheckSchema, lineCrossingSchema, coverageSchema, storyboardApplySchema, shotIconsSchema, shotImageBatchSchema, spatialContinuitySchema, sequencePatch, storySequenceSchema, storyMusicSchema, guideFramesSchema, openingSoundSchema, authoredPictureBeatsSchema, titlePlanSchema, primaryHookTypeIds, audienceDecisionSchema, audienceEndForSchema, storyboardReadSchema, sceneFramesSchema, sceneSpeakerReferencesSchema, sceneSpeakersSchema, sceneSchema, scenePatchSchema, sceneExitSchema, partEntrySchema, audienceEffectsSchema, sfxEntriesSchema, techniqueContract, cameraContract, motionThemeContract, motionGraphicTypes, stillCameraEffectList, shotViewContract, contract as storyboardContract } from './storyboard.js';
 import type { Tool } from '@modelcontextprotocol/sdk/types.js';
 import { MUSIC_GENERATION_MODES, MUSIC_SCALES } from './music-client.js';
 import { storyCatharsisSchema, storyEmotionSchema, storyIntensitySchema } from './story-devices.js';
@@ -988,6 +988,7 @@ const storyboardShotInput = {
         arrangement: enumInput(['single','two','three','group'], 'Participant arrangement in the frame'),
         cutRole: enumInput(['insert','reaction','cutaway'], 'Editorial function of the shot'),
         angle: { type: 'string', description: 'Camera angle. Recommended vocabulary is in the directing skill.' },
+        lighting: zodToJsonSchema(shotLightingSchema, { $refStrategy: 'none' }),
         infoType: { type: 'string', description: 'Information carried by the shot; must agree with its purpose. Recommended vocabulary is in the directing skill.' },
         landing:zodToJsonSchema(landingSchema,{$refStrategy:'none'}),
         lineNeutral:{const:true,description:'A measured view on the axis.'},
@@ -1701,6 +1702,7 @@ Do NOT use for independent body posing or to read an arbitrary .blend — use bl
       staging:zodToJsonSchema(stagingSchema, { $refStrategy:'none' }),
       sceneNo:{type:'integer',minimum:1,description:'animatic: select a whole scene, e.g. 2. Omit to assemble the whole board. seconds may supply a preview total for one untimed scene.'},
       clips:{type:'string',enum:['none','moves','all'],description:'Default none renders staging stills and contact sheets only (required before shot images). Optional previz movies run only on user request: all renders every shot and joins the clean reel; moves renders moving shots only. Pass subtitleLanguage to also write a subtitled review copy in the user’s language. On shot-video v2 boards, per-shot shotId + clips:"all" + skipHtml:true workers run cleanly without subtitles, then one final call with subtitleLanguage captions the joined reel.'},
+      lightPreview:{type:'boolean',description:'animatic or render: also render fast directional Cycles lighting studies (light-study-start.png / light-study-end.png) and lighting-report.json from the shot/scene lighting spec without altering grey composition guides. Never adopt a light study as a finished shot image.'},
       skipHtml:{type:'boolean',description:'animatic: skip storyboard.html export (for concurrent per-shot previz workers before a single final HTML refresh or reel assembly).'},
       subtitleLanguage:{type:'string',description:'animatic (clips:"all" or "moves"): BCP-47 language tag of the language the user is writing in (e.g. ko, en, vi, ja, zh-Hans). Pass explicitly to generate a subtitled review copy; omit for a clean reel or concurrent per-shot workers. Requires complete translations in storyboard/review-localization.json when different from STORY.language; incomplete translations preserve the clean reel and return captionWarning + captionUntranslated.'},
       renderer:{type:'string',enum:['blender','threejs'],description:'New sites require Blender. The threejs renderer is for legacy planning assets only.'},
@@ -2730,6 +2732,35 @@ Returns: the same summary as blender_scene_read plus the list of what was built.
         },
         floor: { type: 'boolean', default: true, description: 'Add a grey ground plane at z = 0 (default true).' },
         floorSize: { type: 'number', default: 40, description: 'Side of the floor plane in metres (default 40).' },
+        lighting: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['lights'],
+          description: 'Optional authored lighting rig (replaces default Sun and flat world when rendering with eevee or cycles).',
+          properties: {
+            ambientColor: { type: 'string', description: 'Hex world ambient color (default #1a1f28).' },
+            ambientStrength: { type: 'number', minimum: 0, maximum: 10, description: 'World ambient strength (default 0.15).' },
+            exposure: { type: 'number', minimum: -10, maximum: 10, description: 'View transform exposure EV (default 0).' },
+            lights: {
+              type: 'array', minItems: 1, maxItems: 16,
+              items: {
+                type: 'object', additionalProperties: false, required: ['name', 'type', 'location', 'energy'],
+                properties: {
+                  name: { type: 'string', description: 'Unique Blender light name.' },
+                  type: { type: 'string', enum: ['AREA', 'SPOT', 'POINT', 'SUN'] },
+                  location: { type: 'array', items: { type: 'number' }, minItems: 3, maxItems: 3 },
+                  target: { type: 'array', items: { type: 'number' }, minItems: 3, maxItems: 3 },
+                  rotationDeg: { type: 'array', items: { type: 'number' }, minItems: 3, maxItems: 3 },
+                  energy: { type: 'number', minimum: 0, maximum: 1000000 },
+                  color: { type: 'string', description: 'Hex RGB color (default #ffffff).' },
+                  size: { type: 'number', exclusiveMinimum: 0, maximum: 100 },
+                  spotSizeDeg: { type: 'number', minimum: 1, maximum: 179 },
+                  spotBlend: { type: 'number', minimum: 0, maximum: 1 },
+                },
+              },
+            },
+          },
+        },
         proxies: {
           type: 'array',
           maxItems: 100,
@@ -3132,7 +3163,7 @@ Returns: a text block with the mp4 path, still paths (and any requested still ou
           type: 'string',
           enum: [...BLENDER_PREVIZ_ENGINES],
           default: DEFAULT_PREVIZ_ENGINE,
-          description: 'workbench (default): flat studio light, cavity, outlines, fastest. eevee: scene light and materials, a few seconds a frame.',
+          description: 'workbench (default): flat studio light, cavity, outlines, fastest. eevee: scene light and materials. cycles: path-traced lighting study with denoising (preserves authored lighting).',
         },
         width: { type: 'number', description: "Override render width in px, even (default: the scene's)." },
         height: { type: 'number', description: "Override render height in px, even (default: the scene's)." },
@@ -5232,10 +5263,12 @@ Refused: missing story/characters (story_order), invalid attributes, incompatibl
           info: {...storyboardShotInput.properties.shot.properties.info,type:['string','null']},
           why: {type:['string','null'],description:'Why this crop shows the cue better than another size.'},
           landing:zodToJsonSchema(landingSchema.nullable(),{$refStrategy:'none'}),
-          space:{type:'object',additionalProperties:false,properties:{line:{type:['string','null'],minLength:1}},
-            description:'Update only the axis label. A neutral view clears the previous label. A crossing sets its destination.'},
+          space:{type:'object',additionalProperties:false,properties:{line:{type:['string','null'],minLength:1}, layout:{type:['string','null'],minLength:1}, facing:{type:['string','null'],minLength:1}},
+            description:'Update axis line and optional screen layout/facing notes. A neutral view clears the previous line.'},
           light:{type:['string','null'],minLength:1,description:'Light as this shot opens, in English, when it differs from the scene lighting. Replaces it for this shot only. Null returns to the scene.'},
           composition:{anyOf:[compositionInput,{type:'null'}]},
+          framing: zodToJsonSchema(shotIconsSchema.shape.shots.element.shape.framing.unwrap(), { $refStrategy: 'none' }),
+          lighting: { anyOf: [zodToJsonSchema(shotLightingSchema, { $refStrategy: 'none' }), { type: 'null' }], description: 'Structured physical lighting contract for this shot (inherit_scene, angle_and_exposure, or motivated_change). Pass null to clear.' },
           lineNeutral:{enum:[true,null],description:'A measured view on the axis. Clear with null.'},
           lineCrossing:{anyOf:[storyboardShotInput.properties.shot.properties.lineCrossing,{type:'null'}],
             description:'Name both sides and explain the change. For neutral use the bridge ID or board number.'},
@@ -5328,6 +5361,7 @@ Inspect storyboard_read. still_camera and generated_video require current Blende
         fixProportion: { type: 'boolean', description: 'With editExisting (without reframe), attach each flagged visible character’s approved proportion baseline and face panel to rescale only head-to-body/shoulder proportions while preserving facial identity, outfit and shot composition.' },
         proportionCharacters: { type: 'array', minItems: 1, items: { type: 'string' }, description: 'With fixProportion, visible cast IDs to adjust; defaults to failed/rejected characters from the saved proportion review, or the visible cast.' },
         editExisting: { type: 'boolean', description: 'Edit the saved frame using prompt as the change instruction; save a new version. Omit location and props.' },
+        relight: { type: 'boolean', description: 'With editExisting, re-render ONLY the lighting, shadow placement, contrast, eye catchlights and ambient falloff of the saved frame to match the current shot/scene lighting spec while preserving pose, camera framing, identities and wardrobe. Cannot be combined with reframe, sourceCrop, faceCharacter, fixProportion or fixOutfit.' },
         reframe: { type: 'boolean', description: 'With editExisting and frame:start, recompile saved shot size, crop and viewpoint to correct the generated image; prompt gives opening action and correction.' },
         sourceCrop: { type: 'object', additionalProperties: false, description: 'Inspected rectangle in saved source-image pixels, e.g. {x:72,y:64,width:720,height:1280}; requires reframe, in bounds and matching output aspect. Prepared as a reference before GenAI generation.', properties: {
           x: { type: 'integer', minimum: 0, description: 'Left pixel, e.g. 72' }, y: { type: 'integer', minimum: 0, description: 'Top pixel, e.g. 64' },

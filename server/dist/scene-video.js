@@ -1,5 +1,6 @@
 import { takeCameraProblems } from './scene-camera-review.js';
 import { fasth3RenderFrames } from './fasth3-omni.js';
+import { genaiSceneFrames } from './genai-scene.js';
 // Frame numbers throughout this module are relative to the scene. Shot ends are exclusive.
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
@@ -26,6 +27,18 @@ export function cuboidDirection(label) {
         'Never show blocks, mannequins or a change of visual style. Keep the scripted dialogue.';
 }
 const load = createRequire(import.meta.url);
+const lightingContract = () => load('../../skills/storyboard/references/lighting-contract.js');
+function shotLightingLockForVideo(board, members, index, hasCharacterSheets) {
+    const card = members[index];
+    const owner = board?.STRUCTURE?.scenes?.find(s => s.no === card?.scene);
+    const fullSceneCards = (board?.SCENES ?? []).filter(c => c.scene === card?.scene);
+    const resolved = lightingContract().resolveShotLighting(owner, fullSceneCards.length ? fullSceneCards : members, card?.id);
+    if (!resolved.structured)
+        return '';
+    const view = card?.visual?.camera?.view;
+    const visibleFace = !['object', 'detail'].includes(view?.subjectType ?? '') && view?.mode !== 'rear' && !['els', 'ls'].includes(String(card?.shot?.size ?? ''));
+    return lightingContract().compileVideoLightingLock(resolved, { hasCharacterSheets, visibleFace });
+}
 const temporal = (image) => ['start', 'keyframe', 'end'].includes(image.role) && !image.reference;
 function projectedReferences(images, firstShotId) {
     return images.filter(image => !temporal(image) && (image.reference?.scope !== 'scene' || image.shotId === firstShotId));
@@ -85,7 +98,9 @@ export function compileSceneTimeline(raw, scene, episode, board, coverage = scen
             throw new Error('scene_video_timing: inconsistent frame range or transition on ' + shotId);
         cursor = endFrame;
         const notes = sceneShotNotes(raw[index], concise, false, untimedH3);
-        const shotFraming = shotVisualWords(raw[index], coverage.shots[index], coverage.common, concise ? '' : notes.end, timeline?.framing, concise);
+        const hasCharSheets = requiredCharacters(raw[index]).length > 0;
+        const lightingLock = untimedH3 ? '' : shotLightingLockForVideo(board, raw, index, hasCharSheets);
+        const shotFraming = shotVisualWords(raw[index], coverage.shots[index], coverage.common, concise ? '' : notes.end, timeline?.framing, concise, lightingLock);
         const framing = shotFraming || (coverage.common.camera ? attributeWords('camera', coverage.common.camera)
             : members.length === 1 ? 'Use the opening composition.' : '');
         const action = [notes.action || (members.length === 1 ? scene.action || scene.emotion : ''), ...notes.beats].filter(Boolean).join(' ');
@@ -289,7 +304,9 @@ export function prepareSceneRequest(sceneNo, members, scene, episode, dialogue, 
     const concise = modelPacedCuts && (options.bindDialogue || directedCuts);
     const timeline = compileSceneTimeline(members, scene, episode, board, coverage, { ...options, concise });
     const fitStep = options.fitStep ?? 0;
-    const fitted = fitStep ? fitSceneTimeline(timeline, members, scene, coverage, concise, fitStep) : timeline;
+    const fittedResult = fitStep ? fitSceneTimeline(timeline, members, scene, coverage, concise, fitStep, board) : { timeline, lightingLockDropped: false };
+    const fitted = fittedResult.timeline;
+    const lightingLockDropped = fittedResult.lightingLockDropped;
     const common = coverage.common;
     const camera = sceneCameraDirection([], commonCameraWords(common));
     const sharedSound = [scene.sound, common.soundPerspective && attributeWords('soundPerspective', common.soundPerspective)].filter(Boolean).join(' ');
@@ -337,33 +354,45 @@ export function prepareSceneRequest(sceneNo, members, scene, episode, dialogue, 
             throw new Error('scene_dialogue_binding: the dialogue no longer matches the planned shot sequence');
         return prompt.replace(providerTimeline, () => sceneTimelineWords(fitted, scene, { ...providerTiming, boundTurns: turns, describeDelivery: describeDelivery && fitStep < 3 }));
     };
-    return { request, providerPrompt, camera, mapped: mapInputs(request), bindSceneTurns };
+    return { request, providerPrompt, camera, mapped: mapInputs(request), bindSceneTurns, lightingLockDropped };
 }
 /**
  * A GenAI scene over its model's prompt cap is composed again with fewer optional words (user's choice 2026-11-25). Step 1
- * says each direction once and shortens the panel sentence; 2 leaves out lighting and attention notes; 3 extra vocal details
- * and delivery labels; 4 shot expressions; 5 per-shot sound. Opening evidence, composition, movement, blocking, action
- * beats and closing states stay. If they cannot fit, the plan reports the prompt limit.
+ * says each direction once and shortens the panel sentence; 2 leaves out legacy lighting and attention notes (preserving
+ * structured lighting locks); 3 extra vocal details and delivery labels; 4 shot expressions; 5 per-shot sound and structured
+ * lighting locks. Opening evidence, composition, movement, blocking, action beats and closing states stay. If they cannot
+ * fit, the plan reports the prompt limit.
  */
 export const SCENE_FIT_STEPS = ['repeated sentences and the long panel sentence', 'lighting and attention notes', 'extra vocal details and delivery labels',
     'shot expressions', 'per-shot sound'];
-function fitSceneTimeline(timeline, members, scene, coverage, concise, step) {
+function fitSceneTimeline(timeline, members, scene, coverage, concise, step, board) {
     // Match an entire direction. A phrase quoted or negated in another direction is a separate instruction.
     const body = (text) => text.trim().replace(/[.\s]+$/, '');
-    const drop = new Set([...(step >= 2 ? ['design'] : []),
-        ...(step >= 4 ? ['expression'] : [])]);
-    return { ...timeline, shots: timeline.shots.map((shot, index) => {
+    const drop = new Set([
+        ...(step >= 2 ? ['design'] : []),
+        ...(step >= 4 ? ['expression'] : []),
+        ...(step >= 5 ? ['lighting_lock'] : []),
+    ]);
+    let lightingLockDropped = false;
+    const nextTimeline = { ...timeline, shots: timeline.shots.map((shot, index) => {
             const card = members[index], notes = sceneShotNotes(card, concise), said = new Set();
             const keep = (text) => text && !said.has(body(text)) ? (said.add(body(text)), text) : '';
-            const framing = shotVisualParts(card, coverage.shots[index], coverage.common, concise ? '' : notes.end, card.timeline?.framing, concise).filter(part => !drop.has(part.kind))
+            const lock = shotLightingLockForVideo(board, members, index, requiredCharacters(card).length > 0);
+            const allParts = shotVisualParts(card, coverage.shots[index], coverage.common, concise ? '' : notes.end, card.timeline?.framing, concise, false, false, lock);
+            if (drop.has('lighting_lock') && allParts.some(part => part.kind === 'lighting_lock'))
+                lightingLockDropped = true;
+            const framing = allParts.filter(part => !drop.has(part.kind))
                 .map(part => keep(part.text)).filter(Boolean).join(' ');
+            const fallbackFraming = coverage.common.camera ? attributeWords('camera', coverage.common.camera)
+                : members.length === 1 ? 'Use the opening composition.' : '';
             const blocking = keep(notes.blocking);
             const action = [keep(notes.action || (members.length === 1 ? scene.action || scene.emotion : '')),
                 ...notes.beats.map(keep)].filter(Boolean).join(' ');
             const { blocking: _blocking, sound, closingState, ...rest } = shot;
-            return { ...rest, framing: framing || shot.framing, action, ...(blocking ? { blocking } : {}),
+            return { ...rest, framing: framing || (drop.has('lighting_lock') ? fallbackFraming : shot.framing), action, ...(blocking ? { blocking } : {}),
                 ...(step < 5 && sound ? { sound } : {}), ...(closingState ? { closingState } : {}) };
         }) };
+    return { timeline: nextTimeline, lightingLockDropped };
 }
 export class SceneInputError extends Error {
     tool;
@@ -397,7 +426,7 @@ export async function inspectSceneInputContract(error) {
 }
 /** Decide using ALL scene inputs before building any provider fields or saving an executable plan. */
 export function mapSceneInputs(request, tool, model, missing = [], resolution) {
-    const caps = sceneInputCapabilities(tool);
+    const caps = sceneInputCapabilities(tool, model);
     if (request.audio?.mode === 'mix')
         missing.push({ input: 'audio', frame: 0, reason: 'Mixing with native sound requires per-shot scene rendering' });
     if (!caps.frameAccurateCuts && !request.modelPacedCuts)
@@ -547,10 +576,12 @@ export function bindSceneAdapter(request, tool, model, shot, input, episode, res
     const klingSpec = tool.startsWith('kling_') && tool !== 'kling_draft_upgrade' ? klingModelSpec(model) : undefined;
     const integerDurationSpec = museSpec ?? wanSpec ?? klingSpec;
     const integerRenderSeconds = integerDurationSpec ? Math.max(integerDurationSpec.durationRange[0], Math.ceil(sceneSeconds - 1e-9)) : undefined;
+    const isH3Common = tool === 'astra_genai_reference' || ((tool === 'astra_genai_text2video' || tool === 'astra_genai_img2video') && model === 'minimax-h3');
     const renderFrames = tool === 'fasth3_omni_reference'
         ? fasth3RenderFrames(request.frameCount)
-        : integerRenderSeconds !== undefined ? integerRenderSeconds * request.fps : request.frameCount;
-    if (tool === 'astra_genai_msr' || tool === 'fasth3_omni_reference')
+        : isH3Common ? genaiSceneFrames(request.frameCount, 'minimax-h3', true)
+            : integerRenderSeconds !== undefined ? integerRenderSeconds * request.fps : request.frameCount;
+    if (tool === 'astra_genai_msr' || tool === 'fasth3_omni_reference' || isH3Common)
         args.numFrames = renderFrames;
     if (integerRenderSeconds !== undefined && input.durationSeconds === undefined && input.requiredSeconds === undefined) {
         args.durationSeconds = integerRenderSeconds;

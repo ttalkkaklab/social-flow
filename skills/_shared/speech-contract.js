@@ -85,7 +85,7 @@ function verifyReceiptOperation(receipt,suffix,plan,hashBound) {
   const perShot = require('./scene-speech-receipt.js').perShotSceneOperation(operation);
   const conditioned = perShot || ['audio-to-video','audio2video'].includes(operation);
   // 'scene' is a scene-mode job. A per-shot receipt is a clip of the retired route and stays readable.
-  const native = provider === 'astra-genai' && (perShot || ['image-to-video','scene','msr'].includes(operation));
+  const native = provider === 'astra-genai' && (perShot || ['image-to-video','scene','msr','reference2video'].includes(operation));
   if (provider !== plan.provider || (plan.mode === 'native' ? !native : !conditioned) ||
       typeof receipt.model === 'string' && receipt.model !== plan.model)
     throw new Error('speech_video_source_mismatch: the recorded generation operation or model disagrees with the speech attachment');

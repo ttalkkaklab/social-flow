@@ -159,17 +159,24 @@ detail (`insert`/`ecu`), supply `target:{point:[x,y,z],span:...}`: the actual wo
 centre of the opening detail and its visible vertical extent in metres. Derive it from the
 staged pose and inspect the local render; never invent a hand coordinate from standing
 face height. For example a staged hand centred at `[0.3,-0.1,0.9]` with a 0.25 m crop uses
-that point and `span:0.25`. That example is not a reusable anatomical default. A set object
-can instead be targeted by `subjectId` and its actual bounds. Without a set, subject/crop
-text carries the detail and no world-space coordinate is needed.
+that point and `span:0.25`. That example is not a reusable anatomical default. When an `ecu`
+frames a character's eyes or mouth and needs an `expression` cue, pair `target` with
+`subjectType:"person"` (or declare `visibleRegions` with `eyes`/`mouth`) so the frame keeps
+facial acting instead of emitting a no-face detail instruction. A set object can instead be
+targeted by `subjectId` and its actual bounds.
+Without a set, subject/crop text carries the detail and no world-space coordinate is needed.
 
-The structured view owns the opening crop and viewpoint. It supersedes legacy opening
-`camera.framing`, rear/pov flags, viewpoint/framing techniques and legacy `space` prose;
-keep those fields for older boards only. Keep `shot.composition` alongside `view` whenever
-screen placement (`far-left`/`far-right`/off-center), eye height, headroom, look room or
-lead room carries the beat's feeling. Use `camera.end` and numeric location endpoints
-for a different closing view. A move describes travel from the chosen opening, not a second
-opening viewpoint. Choose a move compatible with that view.
+The structured view owns the opening crop and viewpoint. On a Blender-staged shot,
+`staging.camera` owns horizontal placement and negative space (on 16:9 single-subject openings,
+`fromShot: true` also honors `shot.composition`, and image requests omit `shot.composition` prose
+so it never contradicts Image 1). On an unstaged shot, pair `shot.composition`
+(`mode:"intentional"`, `position:"far-left"|"far-right"`, `reason`, `headroom:"tight"`,
+`lookRoom`/`leadRoom`) or `shot.framing` with `view` whenever headroom, short-siding or
+off-centre placement must be fixed. Legacy opening `camera.framing`, rear/pov flags,
+viewpoint/framing techniques and redundant facing prose stay for older boards only. Use
+`camera.end` and numeric location endpoints for a different closing view. A move describes
+travel from the chosen opening, not a second opening viewpoint. Choose a move compatible
+with that view.
 
 ## Make and inspect the same picture
 

@@ -787,6 +787,19 @@ Two feelings the table doesn't hold on purpose: "cinematic" and "dynamic" are no
 they are the author asking for a move without saying why. Send those back to the shot and ask
 what the audience is supposed to get.
 
+### Emotional Space, Framing & Lighting Companion (Shot Size × Space × Light)
+
+Ordinary shots record the subject; directed shots design feeling across three orthogonal axes (`shot.size`, `shot.framing`, `shot.lighting`):
+
+- **7-stage emotional distance curve (`els`/`ews` → `ws` → `fs` → `ms` → `mcu` → `cu` → `ecu`)**: widen first when isolation or geography sets the pressure, then step closer as feeling builds. Reserve `ecu` for one decisive sensory moment per scene — repeating `ecu` two or more times in one scene fatigues the viewer and dissipates its shock.
+- **Negative space, lead room & headroom (`shot.framing`)**:
+  - Avoid defaulting isolation, anxiety or grief beats to centered formal symmetry (`centered_formal` needs a concrete reason such as deadpan, surveillance or formal confrontation).
+  - **EWS/WS**: offset the small figure (`edge_isolated`) so vast surrounding space carries loneliness or scale. On `shorts-9x16`, place distant figures near the mid-lower safe boundary (`y ≈ 0.56–0.63`, clear of lower captions) and let the upper vertical expanse dominate.
+  - **MS**: anchor the subject on one third and balance a telling story prop on the opposite side (`prop_counterweight`); optionally layer a soft foreground doorframe or rain-streaked glass (`foreground.kind: "frame-in-frame"`) without needing `perspective: "voyeuristic"`.
+  - **MCU**: on uneasy or trapped beats, break standard lead room with `balance: "short_sided"` (`leadRoom.state: "short-sided"`) so gaze presses against the near frame border while empty space stretches behind, and tighten headroom (`tight` / `oppressive`). On `shorts-9x16`, prefer left-edge short-siding (`far-left`) to keep faces clear of right-edge social buttons (`x > 0.82`).
+  - **CU/ECU**: suppress distracting background clutter (`backgroundSeparation: "dark-kill"` or `"eliminated"`).
+- **Light sculpture (`shot.lighting`)**: never leave tense or restrained close-ups in flat frontal light. Keep physical light sources consistent (`directionDefaults.lightingSpec.motivatedSources`), deepen contrast via `mode: "angle_and_exposure"` (rear rim backlight on hair/shoulders, shadowed front face, pinpoint eye catchlight/screen reflection, dark background falloff), and carry multi-shot shifts forward with `carryToNext: true`. See [lighting direction](lighting-direction.md).
+
 ---
 
 ## 6. Sequencing and rationing — the rules across shots
@@ -823,8 +836,8 @@ what the audience is supposed to get.
     frame of the episode at the turn; wide or full at the payoff so the whole thing is seen;
     the cover's frame again at the cta. Derived, not `[course]` — the user-relayed beat table
     (2026-08-23) fixes only the close on the moment and the full shot at the payoff; the
-    tightening between them is rules 2 and 3 laid over a rising curve, and the close-up ration
-    (rule 3) still holds across the arc.
+    tightening between them lays a rising curve over rules 2 and 3, while restrained or
+    afterglow beats may hold distance instead of peaking on a tight crop.
 13. **Give the beat after a jump time before the line.** After a hard cut into a new place, a flashback,
     or a `turn` the viewer has to catch up on, the next line lands rushed no matter how good
     the shot is — the character speaks before the audience has taken in what they just saw.

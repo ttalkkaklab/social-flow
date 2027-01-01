@@ -3803,6 +3803,32 @@ it('shot_icons composes orthogonal angle and rollDeg, rejects invalid roll value
   assert.match(stagedFramePrompt({ horizonMode: 'tilted' }).prompt, /framing and tilted horizon,/);
   assert.match(stagedFramePrompt({ horizonMode: 'tilt_prompt', rollPhrase: 'with the horizon tilted 15 degrees clockwise, right side lower' }).prompt, /tilting the whole frame with the horizon tilted 15 degrees clockwise, right side lower,/);
   assert.doesNotMatch(stagedFramePrompt({ horizonMode: 'tilt_prompt' }).prompt, /framing and horizon,/);
+
+  // shot_icons writes first-class framing & lighting, clears them with null, and shot_image supports relight + guideFrame lighting.
+  writeShotIcons(shotIconsSchema.parse({
+    path: dir,
+    shots: [{
+      id: 's0001',
+      framing: {
+        balance: 'short_sided',
+        subjectPlacement: { subjectId: 'mina', horizontal: 'far-left' },
+        leadRoom: { state: 'short-sided', frontSpacePct: 12, backSpacePct: 58 },
+        headroom: 'oppressive',
+      },
+      lighting: {
+        mode: 'angle_and_exposure', keyDirection: 'rear-right-rim', contrastLevel: 'high_contrast_low_key',
+        faceExposure: 'front_in_shadow_rim_only', eyeLight: { mode: 'pinpoint_catchlight' },
+        backgroundFalloff: 'dark_suppressed',
+      },
+    }],
+  }));
+  card = readBoard(dir).win.SCENES[0];
+  assert.equal(card.shot.framing.balance, 'short_sided');
+  assert.equal(card.shot.lighting.faceExposure, 'front_in_shadow_rim_only');
+  writeShotIcons(shotIconsSchema.parse({ path: dir, shots: [{ id: 's0001', framing: null, lighting: null }] }));
+  card = readBoard(dir).win.SCENES[0];
+  assert.equal(card.shot.framing, undefined);
+  assert.equal(card.shot.lighting, undefined);
 });
 
 it('shot_icons validates, writes and clears shot.composition, and composition_check emits non-blocking framing_recentered_drift', () => {

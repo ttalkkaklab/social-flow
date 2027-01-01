@@ -38,6 +38,69 @@ function assetReader(dir, dimensions) {
   };
 }
 
+function srgbToLinear(byte) {
+  const c = Math.max(0, Math.min(1, byte / 255));
+  return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+}
+
+/** Advisory linearized sRGB luminance telemetry; never affects continuityDecision or selection. */
+function measureLuminanceStats(png, faceBox, lightingSpec) {
+  if (!png || !Number.isFinite(png.width) || !Number.isFinite(png.height) || png.width < 4 || png.height < 4) {
+    return { status: 'insufficient_signal' };
+  }
+  const ch = png.channels || 3;
+  const step = Math.max(1, Math.floor(Math.sqrt((png.width * png.height) / 16384)));
+  const vals = [];
+  let sum = 0;
+  for (let y = 0; y < png.height; y += step) {
+    for (let x = 0; x < png.width; x += step) {
+      const i = (y * png.width + x) * ch;
+      if (ch >= 4 && png.pixels[i + 3] < 128) continue;
+      const lum = 0.2126 * srgbToLinear(png.pixels[i]) + 0.7152 * srgbToLinear(png.pixels[i + 1]) + 0.0722 * srgbToLinear(png.pixels[i + 2]);
+      vals.push(lum);
+      sum += lum;
+    }
+  }
+  if (vals.length < 16) return { status: 'insufficient_signal' };
+  vals.sort((a, b) => a - b);
+  const frameMeanY = Number((sum / vals.length).toFixed(4));
+  const frameP10Y = Number(vals[Math.floor(vals.length * 0.1)].toFixed(4));
+  const frameP90Y = Number(vals[Math.min(vals.length - 1, Math.floor(vals.length * 0.9))].toFixed(4));
+  const dynamicRangeRatio = Number(((frameP90Y + 0.01) / (frameP10Y + 0.01)).toFixed(2));
+  const out = { status: 'ok', frameMeanY, frameP10Y, frameP90Y, dynamicRangeRatio };
+  if (faceBox && ['x', 'y', 'w', 'h'].every(k => Number.isFinite(faceBox[k]) && faceBox[k] >= 0)) {
+    const x0 = Math.max(0, Math.min(png.width - 1, Math.floor(faceBox.x * png.width)));
+    const y0 = Math.max(0, Math.min(png.height - 1, Math.floor(faceBox.y * png.height)));
+    const x1 = Math.max(x0, Math.min(png.width, Math.ceil((faceBox.x + faceBox.w) * png.width)));
+    const y1 = Math.max(y0, Math.min(png.height, Math.ceil((faceBox.y + faceBox.h) * png.height)));
+    const midX = Math.floor((x0 + x1) / 2);
+    let lSum = 0, lN = 0, rSum = 0, rN = 0;
+    for (let y = y0; y < y1; y++) {
+      for (let x = x0; x < x1; x++) {
+        const i = (y * png.width + x) * ch;
+        if (ch >= 4 && png.pixels[i + 3] < 128) continue;
+        const lum = 0.2126 * srgbToLinear(png.pixels[i]) + 0.7152 * srgbToLinear(png.pixels[i + 1]) + 0.0722 * srgbToLinear(png.pixels[i + 2]);
+        if (x < midX) { lSum += lum; lN++; } else { rSum += lum; rN++; }
+      }
+    }
+    if (lN >= 16 && rN >= 16) {
+      const lMean = lSum / lN, rMean = rSum / rN;
+      const hi = Math.max(lMean, rMean), lo = Math.min(lMean, rMean);
+      out.faceMeanY = Number(((lSum + rSum) / (lN + rN)).toFixed(4));
+      out.faceLeftMeanY = Number(lMean.toFixed(4));
+      out.faceRightMeanY = Number(rMean.toFixed(4));
+      out.faceAsymmetryRatio = Number(((hi + 0.01) / (lo + 0.01)).toFixed(2));
+      if (lightingSpec?.faceExposure === 'side_shadow_half' && out.faceAsymmetryRatio < 1.25) {
+        out.advisoryNote = 'Low left/right facial luminance contrast despite faceExposure "side_shadow_half"; verify shadow side visually.';
+      }
+    }
+  }
+  if (!out.advisoryNote && lightingSpec?.backgroundFalloff === 'dark_suppressed' && frameP10Y > 0.25) {
+    out.advisoryNote = 'High dark-tail luminance despite backgroundFalloff "dark_suppressed"; verify background darkness visually.';
+  }
+  return out;
+}
+
 // Repeat the reader's luminance measurement on the bound original. A
 // contrast reading is not evidence of what a character can actually see.
 function contrast(png,left,top) {
@@ -128,7 +191,12 @@ function checkPixels(shot,basis,checks,dimensions,measurements,dir,observations)
         const guide=shot.guides[Number(c.slot.split('-')[1])-1];
         return c.slot==='end' || guide?.landing;
       });
-    if (check) check.measuredPatches=patches;
+    if (check) {
+      check.measuredPatches=patches;
+      const headPt = frame?.points?.find(p => p.kind === 'actor' && Number.isFinite(p.x) && Number.isFinite(p.y));
+      const faceBox = headPt ? { x: Math.max(0, headPt.x - 0.08), y: Math.max(0, headPt.y - 0.08), w: 0.16, h: 0.16 } : undefined;
+      check.luminanceStats = measureLuminanceStats(png, faceBox, shot.direction?.lightingSpec);
+    }
   }
   return findings;
 }
@@ -611,4 +679,4 @@ function prepare(win, dir, options = {}) {
     note: 'Signals compare the plan and file bindings. Inspect actual pixels to judge geography, gaze, gesture and occlusion. A matching basis certifies only the evidence version.'};
 }
 
-module.exports = { prepare, reciprocal };
+module.exports = { prepare, reciprocal, measureLuminanceStats };

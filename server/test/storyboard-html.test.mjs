@@ -138,7 +138,8 @@ test('HTML creation and refresh keep one design while preserving episode metadat
   const dir = mkdtempSync(join(tmpdir(), 'sf-board-html-'));
   try {
     // No scenes, credentials, or network are required to create the review shell.
-    assert.equal(storyboardHtml(dir).length, 35 + FONT_ASSETS.length);
+    assert.equal(storyboardHtml(dir).length, 36 + FONT_ASSETS.length);
+    assert.ok(existsSync(join(dir, 'lighting-contract.js')));
     assert.ok(existsSync(join(dir, 'shot-moments.js')));
     assert.ok(existsSync(join(dir, 'episode-review-tabs.js')));
     assert.ok(existsSync(join(dir, 'scene-takes-data.js')));
@@ -176,7 +177,7 @@ test('check is read-only and malformed existing metadata is preserved for repair
   const root = mkdtempSync(join(tmpdir(), 'sf-board-html-check-'));
   try {
     const dir = join(root, 'storyboard');
-    assert.equal(storyboardHtml(dir, true).length, 35 + FONT_ASSETS.length);
+    assert.equal(storyboardHtml(dir, true).length, 36 + FONT_ASSETS.length);
     assert.equal(existsSync(dir), false);
     storyboardHtml(dir);
     const file = join(dir, 'storyboard.html');

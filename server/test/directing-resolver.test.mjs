@@ -280,3 +280,109 @@ test('isolated_pov_review advises on unanchored POV shots, clears with adjacent 
   const variedFindings = resolveSequenceDirecting(buildSequenceDirectingContext(flatBoard, undefined, variedShots)).sequenceFindings;
   assert.equal(variedFindings.some(f => f.code === 'cycle_camera_flatline'), false);
 });
+
+test('emotional framing, lighting, ECU restraint and regression diagnostics catch ordinary flat shots without false positives', () => {
+  const scene = { no: 1, render: { mode: 'generated_video' }, directionDefaults: { lighting: 'Dramatic lighting.' } };
+  const board = { FORMAT: 'shorts-9x16', STORY: { shotVideoVersion: 2 }, STRUCTURE: { scenes: [scene] } };
+
+  const ordinaryShots = [
+    {
+      id: 's0001', scene: 1, type: 'points',
+      shot: {
+        feel: '혼자 남겨진 외로움', info: '비 오는 골목에 선 서연', size: 'ws', angle: 'eye',
+        framing: { balance: 'centered_formal', subjectPlacement: { horizontal: 'center', vertical: 'lower' } },
+        cameraWork: { technique: 'camera.static', reason: 'Hold.' },
+      },
+      visual: {},
+    },
+    {
+      id: 's0002', scene: 1, type: 'points',
+      shot: {
+        feel: '출구 없는 불안과 압박', info: '창밖을 보는 서연', size: 'mcu', angle: 'eye',
+        eyeline: { mode: 'offscreen', subject: 'seoyeon', horizontal: 'right', vertical: 'level', targetDistance: 'mid' },
+        framing: { balance: 'short_sided', subjectPlacement: { horizontal: 'left-third' }, leadRoom: { state: 'short-sided' }, headroom: 'oppressive' },
+        cameraWork: { technique: 'camera.static', reason: 'Hold.' },
+      },
+      visual: {},
+    },
+    {
+      id: 's0003', scene: 1, type: 'points',
+      shot: {
+        feel: '참는 감정과 눈물', info: '입술을 깨무는 서연', size: 'cu', angle: 'eye',
+        framing: { balance: 'short_sided', subjectPlacement: { horizontal: 'far-right' } },
+        cameraWork: { technique: 'camera.static', reason: 'Hold.' },
+      },
+      visual: {},
+    },
+    {
+      id: 's0004', scene: 1, type: 'points',
+      shot: { feel: '결정의 순간', info: '눈동자 흔들림', size: 'ecu', angle: 'eye', cameraWork: { technique: 'camera.static', reason: 'Hold.' } },
+      visual: {},
+    },
+    {
+      id: 's0005', scene: 1, type: 'points',
+      shot: { feel: '멈춘 손끝', info: '휴대폰 위 손가락', size: 'ecu', cutRole: 'insert', angle: 'eye', cameraWork: { technique: 'camera.static', reason: 'Hold.' } },
+      visual: {},
+    },
+  ];
+  const report = resolveSequenceDirecting(buildSequenceDirectingContext(board, scene, ordinaryShots));
+  assert.ok(report.shots.s0001.findings.some(f => f.code === 'framing_center_bias_flat'));
+  assert.ok(report.shots.s0001.findings.some(f => f.code === 'framing_9x16_ui_occlusion'));
+  assert.ok(report.shots.s0001.findings.some(f => f.code === 'lighting_abstract_prose'));
+  assert.ok(report.shots.s0002.findings.some(f => f.code === 'framing_leadroom_contradiction' && f.consequential === true));
+  assert.ok(report.shots.s0003.findings.some(f => f.code === 'framing_9x16_ui_occlusion'));
+  assert.ok(report.shots.s0003.findings.some(f => f.code === 'lighting_flat_cu_risk'));
+  assert.ok(report.sequenceFindings.some(f => f.code === 'ecu_overuse_in_scene'));
+  assert.ok(report.sequenceFindings.some(f => f.code === 'lighting_arc_flatline'));
+
+  // Directed framing + sculpted lighting passes without flat-shot warnings.
+  const directedCu = {
+    id: 's0010', scene: 1, type: 'points',
+    shot: {
+      feel: '참는 감정과 눈물', info: '눈동자에 반사된 불빛', size: 'cu', angle: 'eye',
+      eyeline: { mode: 'offscreen', subject: 'seoyeon', horizontal: 'left', vertical: 'level', targetDistance: 'mid' },
+      framing: { balance: 'short_sided', subjectPlacement: { horizontal: 'far-left' }, leadRoom: { state: 'short-sided' }, headroom: 'tight' },
+      lighting: {
+        mode: 'angle_and_exposure', keyDirection: 'rear-right-rim', contrastLevel: 'high_contrast_low_key',
+        faceExposure: 'front_in_shadow_rim_only', eyeLight: { mode: 'pinpoint_catchlight' }, backgroundFalloff: 'dark_suppressed',
+      },
+      cameraWork: { technique: 'camera.static', reason: 'Hold.' },
+    },
+    visual: {},
+  };
+  const cleanScene = { no: 1, render: { mode: 'generated_video' } };
+  const directedReport = resolveSequenceDirecting(buildSequenceDirectingContext(board, cleanScene, [directedCu]));
+  for (const code of ['framing_leadroom_contradiction', 'framing_center_bias_flat', 'framing_9x16_ui_occlusion', 'lighting_flat_cu_risk']) {
+    assert.equal(directedReport.shots.s0010.findings.some(f => f.code === code), false, code);
+  }
+
+  // Flattening expressive framing or sculpted lighting while keeping feel/info unchanged is caught as regression.
+  const beforeSnap = effectiveShotDirection(cleanScene, directedCu);
+  const flattenedCu = {
+    ...directedCu,
+    shot: {
+      ...directedCu.shot,
+      framing: { balance: 'rule_of_thirds', subjectPlacement: { horizontal: 'left-third' }, leadRoom: { state: 'open' }, headroom: 'natural' },
+      lighting: { mode: 'inherit_scene', keyDirection: 'ambient-diffused', contrastLevel: 'flat_neutral', faceExposure: 'even', backgroundFalloff: 'match_subject' },
+    },
+  };
+  const { regressions } = compareShotDirection(beforeSnap, effectiveShotDirection(cleanScene, flattenedCu));
+  assert.ok(regressions.some(r => r.startsWith('framing flattened')));
+  assert.ok(regressions.some(r => r.startsWith('leadRoom flattened')));
+  assert.ok(regressions.some(r => r.startsWith('headroom loosened')));
+  assert.ok(regressions.some(r => r.startsWith('lighting flattened')));
+  assert.ok(regressions.some(r => r.startsWith('face lighting flattened')));
+
+  // Per-scene ECU restraint spans cycles within the same scene while exempting intentional callback/parallel hold motifs.
+  const crossCycleEcus = [
+    { id: 's0020', scene: 1, type: 'points', shot: { feel: 'Shock', info: 'Eyes', size: 'ecu', angle: 'eye', cameraWork: { technique: 'camera.static', reason: 'Hold.' } }, visual: {} },
+    { id: 's0021', scene: 1, type: 'points', shot: { feel: 'Decision', info: 'Fingertips', size: 'ecu', cutRole: 'insert', angle: 'eye', cameraWork: { technique: 'camera.static', reason: 'Hold.' } }, visual: {} },
+  ];
+  const callbackEcus = [
+    crossCycleEcus[0],
+    { ...crossCycleEcus[1], shot: { ...crossCycleEcus[1].shot, why: 'Intentional parallel callback to the first detail.' } },
+  ];
+  const splitCycles = [{ cycleId: 'c1', shotIds: ['s0020'] }, { cycleId: 'c2', shotIds: ['s0021'] }];
+  assert.equal(resolveSequenceDirecting(buildSequenceDirectingContext(board, cleanScene, crossCycleEcus, splitCycles)).sequenceFindings.filter(f => f.code === 'ecu_overuse_in_scene').length, 1);
+  assert.equal(resolveSequenceDirecting(buildSequenceDirectingContext(board, cleanScene, callbackEcus)).sequenceFindings.filter(f => f.code === 'ecu_overuse_in_scene').length, 0);
+});

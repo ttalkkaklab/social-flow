@@ -1,7 +1,7 @@
 import { zodToJsonSchema } from 'zod-to-json-schema';
 import { openingPositionsSchema } from './msr-opening.js';
 import { NATIVE_GENAI_TOOLS } from './astra-genai-native-tools.js';
-import { h3UpscaleSchema, GENAI_VIDEO_MODELS, genaiSampling, genaiVisualSampling } from './astra-genai-video.js';
+import { h3UpscaleSchema, GENAI_VIDEO_MODELS, genaiReferenceSchema, genaiSampling, genaiVisualSampling } from './astra-genai-video.js';
 import { genaiSceneSchema } from './genai-scene.js';
 // The default target writes exclusiveMinimum as a number. The openApi3 target writes a boolean, which the host API rejects and drops the whole tool.
 export const openingPositionsProperty = zodToJsonSchema(openingPositionsSchema, { $refStrategy: 'none' });
@@ -39,36 +39,36 @@ const video = {
     ...sampleOptions,
     numGeneratedKeyframes: { type: 'integer', minimum: 0, maximum: 16, description: 'Internally generated keyframes on ordinary text/image pipelines.' },
     lora: { ...zodToJsonSchema(genaiVisualSampling.lora.unwrap(), { target: 'openApi3' }), description: 'Registered LoRA names or name/strength pairs on plain distilled generation.' },
-    prompt: { type: 'string', minLength: 1, maxLength: 2000, description: 'The whole prompt, at most 2000 characters, e.g. A leaf sways as the camera moves closer. Describe camera motion and every cut here. The gateway receives it as written; openingPositions, when given, are written ahead of it by this tool.' },
-    negativePrompt: { type: 'string', minLength: 1, maxLength: 5000, description: devNegative + ' Requires ltx-2.5-22b-dev: distilled sampling has no negative pass, except image-to-video references with guidanceScale > 1 or nagScale > 0.' },
-    model: { type: 'string', enum: [...GENAI_VIDEO_MODELS], description: 'Local gateway model. Cloud ltx-2-5-fast/pro models are not supported.' },
-    duration: { type: ['integer', 'null'], minimum: 1, description: 'Whole seconds, e.g. 5, or null for automatic duration without an end frame. Rounded-up 8k+1 frames must fit 361 at the selected fps.' },
-    numFrames: { type: 'integer', minimum: 25, maximum: 361, description: 'Exact 8k+1 frames instead of duration. Accepted for end frames and distilled subject references.' },
-    resolution: { type: 'string', description: 'WIDTHxHEIGHT with even sides of at least 64. Round each side up to 64 for backend limits: at most 1920 per side and 2,064,384 pixels. 1280x720 is supported; 1920x1080 exceeds the padded pixel cap.' },
-    fps: { type: 'integer', enum: [24, 25, 48, 50], default: 24, description: 'Requested output frame rate.' },
-    generateAudio: { type: 'boolean', default: true, description: 'Request generated audio. External speech conditioning is not supported by this gateway.' },
+    prompt: { type: 'string', minLength: 1, maxLength: 8000, description: 'The whole prompt (up to 2000 chars on LTX, 8000 non-blank chars on minimax-h3). Describe camera motion and every cut here. The gateway receives it as written; openingPositions, when given for LTX MSR, are written ahead of it by this tool.' },
+    negativePrompt: { type: 'string', minLength: 1, maxLength: 5000, description: devNegative + ' Requires ltx-2.5-22b-dev: distilled sampling has no negative pass, except image-to-video references with guidanceScale > 1 or nagScale > 0. Not accepted on minimax-h3.' },
+    model: { type: 'string', enum: [...GENAI_VIDEO_MODELS], description: 'Gateway model: ltx-2.5-22b-distilled, ltx-2.5-22b-dev or minimax-h3. Cloud ltx-2-5-fast/pro models are not supported.' },
+    duration: { type: ['number', 'null'], exclusiveMinimum: 0, maximum: 60, description: 'Clip duration in seconds. LTX takes whole integers >= 1 (or null for automatic length) fitting 361 8k+1 frames. minimax-h3 takes >0..60s snapped up to 17n+5 in 124..345 frames at 24 fps (default 124 when omitted).' },
+    numFrames: { type: 'integer', minimum: 1, maximum: 361, description: 'Exact frame count instead of duration: LTX uses 8k+1 in 25..361; minimax-h3 snaps up to 17n+5 in 124..345.' },
+    resolution: { type: 'string', description: 'WIDTHxHEIGHT. Required for LTX (even sides >= 64; rounded /64 sides <= 1920 and <= 2,064,384 px). Optional for minimax-h3 (256..2048, multiples of 32, <= 1,032,192 px; omitted lets the backend pick).' },
+    fps: { type: 'integer', enum: [24, 25, 48, 50], default: 24, description: 'Requested output frame rate (minimax-h3 requires 24).' },
+    generateAudio: { type: 'boolean', default: true, description: 'Request generated audio. On minimax-h3, false strips the stereo soundtrack locally after download and retains .native.mp4. External speech conditioning is not supported by this gateway.' },
     reserveUsd: { type: 'number', minimum: 0, description: 'Explicit total budget reservation; gateway prices are unverified. Use zero only when the deployment has no per-call bill, e.g. 0. This is not a provider invoice cap.' },
     ...output,
 };
 const generation = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true };
 export const GENAI_TOOLS = [
     ...NATIVE_GENAI_TOOLS,
-    { name: 'astra_genai_text2video', title: 'Generate GenAI LTX video from text',
-        description: 'Generate and save an MP4 through the ASTRA GenAI common API (POST /v1/generations, mode text2video). Use video_plan/video_execute for configured episodes. Requires ASTRA_GENAI_API_KEY, a separate gk_ token from ASTRA_VIDEO. Persists job identity before polling; recover the same receipt after timeout. Supports text only; for a supplied audio track use astra_genai_audio2video. Plain distilled generation takes registered LoRAs where advertised. Legacy astra_text2video remains a separate server adapter.',
-        inputSchema: { type: 'object', properties: video, required: ['prompt', 'model', 'resolution', 'reserveUsd'], additionalProperties: false }, annotations: generation },
-    { name: 'astra_genai_img2video', title: 'Generate GenAI LTX video from an image URI',
-        description: 'Generate an MP4 from a start image, optional end and subject references.\nUse for image-to-video, first/last-frame animation and character or object reference guidance. Use video_plan/video_execute for configured episodes. Requires ASTRA_GENAI_API_KEY. Give exactly one imageUri or imagePath. Optional references are separate from the start/end frames: 1..4 subject images and at most one background, supported on ltx-2.5-22b-distilled with explicit duration or numFrames and a backend advertising combined MSR image conditioning. Subjects 1 and 2 can each carry a voice sample (audioPath or audioUri) for native dialogue while imagePath pins the first frame. The selected distilled weights run with the MSR IC-LoRA; generateAudio:false removes the generated soundtrack. Dev supports temporal image pins. Intermediate keyframes require an updated gateway. Do NOT use for supplied speech or recovery — use astra_genai_audio2video or astra_genai_video_status. Returns: jobId, status, videoPath, downloaded, review and receiptPath; resume that receipt without resubmitting.',
+    { name: 'astra_genai_text2video', title: 'Generate GenAI LTX or MiniMax H3 video from text',
+        description: 'Generate and save an MP4 through the ASTRA GenAI common API (POST /v1/generations, mode text2video) on LTX-2.5 or minimax-h3. Use video_plan/video_execute for configured episodes. Requires ASTRA_GENAI_API_KEY, a separate gk_ token from ASTRA_VIDEO. minimax-h3 runs POST /v1/generations/validate before submitting with X-Request-Id for 23-hour replay recovery, always generates 24 fps stereo audio (generateAudio:false mutes locally after download), and accepts optional 32-aligned dimensions (256..2048, <=1,032,192 px), 124..345 frames on 17n+5 and 8..50 inference steps. Plain distilled LTX takes registered LoRAs where advertised. Legacy astra_text2video remains a separate server adapter.',
+        inputSchema: { type: 'object', properties: video, required: ['prompt', 'model', 'reserveUsd'], additionalProperties: false }, annotations: generation },
+    { name: 'astra_genai_img2video', title: 'Generate GenAI LTX or MiniMax H3 video from keyframe images',
+        description: 'Generate an MP4 from a start frame and/or end frame (plus optional LTX MSR subject references) on LTX-2.5 or minimax-h3.\nUse video_plan/video_execute for configured episodes. Requires ASTRA_GENAI_API_KEY. LTX requires exactly one imageUri or imagePath, optional lastFrame, optional distilled MSR references (1..4 subjects + 1 background, voice samples on subjects 1..2) or dev keyframes. minimax-h3 accepts start frame and/or lastFrame (at least one, so lastFrame alone is allowed), PNG/JPEG aspect ratio 1:4..4:1, validates via /v1/generations/validate, submits with X-Request-Id for 23-hour replay recovery, and mutes locally when generateAudio:false (for H3 multimodal references use astra_genai_reference). Do NOT use for supplied speech or recovery — use astra_genai_audio2video or astra_genai_video_status. Returns: jobId, status, videoPath, downloaded, review and receiptPath; resume that receipt without resubmitting.',
         inputSchema: { type: 'object', properties: { ...video, keyframes,
-                prompt: { ...video.prompt, maxLength: 5000, description: 'Up to 2000 characters for plain I2V. With subject references the compiled prompt must fit the deployed MSR prompt limit.' },
+                prompt: { ...video.prompt, maxLength: 8000, description: 'Up to 2000 characters for plain LTX I2V, 5000 with LTX MSR references, or 8000 non-blank characters for minimax-h3.' },
                 referenceStrength: { type: 'number', minimum: 0, maximum: 1, description: 'Reference adherence on distilled MSR I2V. The backend sets the supported range.' },
                 referenceFrames: { type: 'integer', enum: [25, 33], description: 'MSR reference frame count.' },
                 skipStage2: { type: 'boolean', description: 'Half-size preview for reference-conditioned I2V where supported.' },
-                imageUri: { type: 'string', description: 'Public HTTPS PNG/JPEG URL or PNG/JPEG data URI. Mutually exclusive with imagePath.' },
-                imagePath: { type: 'string', description: 'Local PNG/JPEG start image (at most 32 MiB, 4096 px per side), sent as a data URI.' },
-                lastFrameUri: { type: ['string', 'null'], description: 'Optional final-frame HTTPS URL or data URI, e.g. https://example.com/end.png; requires duration or numFrames.' },
-                lastFramePath: { type: 'string', description: 'Optional local PNG/JPEG final frame, e.g. /tmp/end.png; sent as a data URI and requires duration or numFrames.' },
+                imageUri: { type: 'string', description: 'Public HTTPS PNG/JPEG URL, PNG/JPEG data URI, or (minimax-h3) genai-file:// URI. Mutually exclusive with imagePath.' },
+                imagePath: { type: 'string', description: 'Local PNG/JPEG start image (at most 32 MiB, 4096 px per side; minimax-h3 aspect 1:4..4:1).' },
+                lastFrameUri: { type: ['string', 'null'], description: 'Optional final-frame HTTPS URL, data URI, or (minimax-h3) genai-file:// URI; LTX requires duration or numFrames.' },
+                lastFramePath: { type: 'string', description: 'Optional local PNG/JPEG final frame; minimax-h3 allows lastFrame alone without a start frame.' },
                 openingPositions: openingPositionsProperty,
-                references: { type: 'array', minItems: 1, maxItems: 5, description: 'Additional references. Supply openingPositions with these references. Up to four subject images followed by one optional background. Requires distilled and duration or numFrames.', items: {
+                references: { type: 'array', minItems: 1, maxItems: 5, description: 'Additional references (LTX distilled MSR only). Supply openingPositions with these references. Up to four subject images followed by one optional background.', items: {
                         type: 'object', properties: {
                             imageUri: { type: 'string', description: 'HTTPS/data PNG/JPEG reference, e.g. https://example.com/hero.png; exclusive with imagePath.' },
                             imagePath: { type: 'string', description: 'Local PNG/JPEG reference, e.g. /tmp/hero.png; exclusive with imageUri.' },
@@ -78,7 +78,7 @@ export const GENAI_TOOLS = [
                     } },
                 // Only with references: they run on the MSR backend, which needs one of these to evaluate negativePrompt.
                 ...msrGuidance,
-            }, dependencies: { references: ['openingPositions'] }, required: ['prompt', 'model', 'resolution', 'reserveUsd'], additionalProperties: false }, annotations: generation },
+            }, dependencies: { references: ['openingPositions'] }, required: ['prompt', 'model', 'reserveUsd'], additionalProperties: false }, annotations: generation },
     { name: 'astra_genai_audio2video', title: 'Generate GenAI LTX video driven by an audio track',
         description: 'Render a clip whose length and motion follow a supplied speech or sound track through ASTRA GenAI audio-to-video (POST /v1/generations, mode audio2video), then save an MP4. Use video_plan/video_execute for configured episodes. Requires ASTRA_GENAI_API_KEY. The output length equals the audio length (local maximum 361 frames: 15.04 s at 24 fps, 14.44 s at 25, 7.52 s at 48, 7.22 s at 50; longer audio returns 422). Mono or stereo only; three or more channels return 422 instead of a downmix. The sample rate is kept, so only AAC standard rates 7350-96000 Hz (e.g. 48000, 44100) are accepted; others such as 192000 return 422. The gateway copies the backend soundtrack without a second encode, but the backend encodes it once, so the result is not bit-identical to the input. The native pipeline uses dev. A ComfyUI gateway can advertise distilled A2V. The audio sets the length. Timed image pins require gateway keyframes support. Lip-sync quality is unmeasured; inspect mouths before acceptance. Persists job identity before polling; recover with astra_genai_video_status.',
         inputSchema: { type: 'object', properties: {
@@ -149,6 +149,15 @@ export const GENAI_TOOLS = [
                 reserveUsd: video.reserveUsd,
                 ...output,
             }, required: ['prompt', 'references', 'openingPositions', 'reserveUsd'], additionalProperties: false }, annotations: generation },
+    { name: 'astra_genai_reference', title: 'Generate a MiniMax H3 video from ordered references',
+        description: 'Generate a 24 fps MP4 with stereo audio through the ASTRA GenAI common API (POST /v1/generations, model minimax-h3, mode reference2video). ' +
+            'Accepts 1..12 ordered references (at most 9 PNG/JPEG images with 1:4..4:1 aspect ratio, 3 MP4 videos up to 100 MiB uploaded via /v1/uploads, 3 audio clips up to 15 s; at least one image or video). ' +
+            'Supply either exact request-order references[] ({type, path|uri}) or split referenceImagePaths/referenceVideoPaths/referenceAudioPaths. ' +
+            'Labels (<Picture N>, <Video N>, <Audio N>) are numbered in request order, and every reference video carrying an audio track also consumes an <Audio N> slot (soundtrack_label). ' +
+            'Validates via POST /v1/generations/validate and checks resolved.references labels before submitting with X-Request-Id for 23-hour replay recovery. ' +
+            'Set workflow:"draft_544" with exact 960x544 or 544x960 resolution (no video references, no numInferenceSteps or referenceImageShortEdge) to produce an h3_stage=0 draft compatible with astra_genai_h3_upscale. ' +
+            'generateAudio:false strips the soundtrack locally after download and retains .native.mp4. Requires ASTRA_GENAI_API_KEY.',
+        inputSchema: { ...zodToJsonSchema(genaiReferenceSchema, { $refStrategy: 'none' }), type: 'object' }, annotations: generation },
     { name: 'astra_genai_scene', title: 'Generate one GenAI scene from its cast, shots and one prompt',
         description: 'Render a scene of 1..8 shots as one video through the GenAI gateway\'s scene mode (POST /v1/generations, mode scene). Configured episodes reach it through video_plan/video_execute, which compose the scene from the storyboard. ' +
             'Write one prompt for the whole scene and name each input with a placeholder ({cast.role}, {cast.image}, {cast.voice}, {reference.image}); the gateway numbers them and adds no sentence. ' +
@@ -156,11 +165,11 @@ export const GENAI_TOOLS = [
             'Production scenes take pictures of at most two speaking people and two character pictures total; H3 can bind a declared silent face in a free character picture slot. H3 renders a six-step 960×544 or 544×960 draft and takes two voices. Use astra_genai_h3_upscale when the user requests an upscale or delivery. LTX takes 1..4 subject images including objects, one background and two voices (a voice rides on its cast member\'s first picture), 361 frames at most. ' +
             'The scene is checked with POST /v1/generations/validate before it is submitted, rendered on the model’s native frame grid and cut back to the shots\' frames. Requires ASTRA_GENAI_API_KEY. Returns jobId, status, videoPath and receiptPath; recover with astra_genai_video_status.',
         inputSchema: { ...zodToJsonSchema(genaiSceneSchema, { $refStrategy: 'none' }), type: 'object' }, annotations: generation },
-    { name: 'astra_genai_h3_upscale', title: 'Refine an existing H3 scene',
-        description: 'Upscale an approved H3 take from its local gateway receipt. Level 1 returns 1088p; level 2 continues through level 1 to 4K. Call only for an explicit upscale or upload request. Returns the verified video and receipt, and refreshes affected storyboard finals.',
+    { name: 'astra_genai_h3_upscale', title: 'Refine an H3 scene or draft_544 reference take',
+        description: 'Upscale an approved H3 staged draft (scene or reference2video workflow:"draft_544", h3Stage=0) from its local gateway receipt. Level 1 returns 1088p; level 2 continues through level 1 to 4K. Call only for an explicit upscale or upload request. Returns the verified video and receipt, and refreshes affected storyboard finals.',
         inputSchema: { ...zodToJsonSchema(h3UpscaleSchema, { $refStrategy: 'none' }), type: 'object' }, annotations: generation },
     { name: 'astra_genai_video_status', title: 'Recover an existing GenAI video job',
-        description: 'Read a local GenAI receipt and query GET /v1/generations/{id}. A scene receipt whose response was lost replays its saved request under the same X-Request-Id, which returns the job it made rather than a new one; H3 upscale receipts replay an interrupted submission the same way. Optionally download a completed MP4. Requires the same configured gateway and token. For managed requests prefer video_status action:refresh, which also updates the managed reservation receipt. Does not recover legacy ASTRA jobs.',
+        description: 'Read a local GenAI receipt and query GET /v1/generations/{id}. Scene, H3 upscale, and MiniMax H3 text2video/image2video/reference2video receipts whose response was lost replay their saved request under the same X-Request-Id within 23 hours, returning the original job rather than a new one. Optionally download a completed MP4. Requires the same configured gateway and token. For managed requests prefer video_status action:refresh, which also updates the managed reservation receipt. Does not recover legacy ASTRA jobs.',
         inputSchema: { type: 'object', properties: {
                 receiptPath: { type: 'string', description: 'Local .astra-genai.json receipt written beside the video output.' },
                 download: { type: 'boolean', default: false, description: 'Download and verify completed output; never starts generation.' },

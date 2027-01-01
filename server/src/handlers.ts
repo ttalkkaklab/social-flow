@@ -782,6 +782,7 @@ export const ROUTES: Record<string, (args: unknown) => Promise<ToolResult>> = {
   astra_genai_img2video: async args => text(JSON.stringify(await generateGenaiVideo('image-to-video', args))),
   astra_genai_audio2video: async args => text(JSON.stringify(await generateGenaiVideo('audio-to-video', args))),
   astra_genai_msr: async args => text(JSON.stringify(await generateGenaiVideo('msr', args))),
+  astra_genai_reference: async args => text(JSON.stringify(await generateGenaiVideo('reference', args))),
   astra_genai_h3_upscale: async args => text(JSON.stringify(await upscaleH3Video(args))),
   astra_genai_scene: async args => text(JSON.stringify(await generateGenaiVideo('scene', args))),
   astra_genai_edit: async args => {

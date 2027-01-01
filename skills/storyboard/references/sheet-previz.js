@@ -646,7 +646,8 @@ function assemble(win, dir, args, render, createdDirs) {
       const reused=beforeStart===preview.start.path && (clips==='none' || !preview.clip || beforeClip===preview.clip);
       ranges.push({shotId:s.id,startFrame,frames,firstFrame:preview.start.path,middleFrame:preview.middle.path,lastFrame:preview.end.path,
         cue:s.shot.location.staging.cue,landing:s.shot.location.staging.landing,
-        fingerprint:preview.fingerprint,...(clips!=='none' && preview.clip?{clip:preview.clip,clipSha256:preview.sha256}:{}),reused,contact});
+        fingerprint:preview.fingerprint,...(clips!=='none' && preview.clip?{clip:preview.clip,clipSha256:preview.sha256}:{}),
+        ...(preview.lightStudy?{lightStudy:preview.lightStudy}:{}),reused,contact});
       startFrame+=frames;
     }
     const row=id=>{const r=ranges.find(range=>range.shotId===id);return [r.firstFrame,r.middleFrame,r.lastFrame];};
