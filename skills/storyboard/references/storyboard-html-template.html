@@ -3574,7 +3574,7 @@ window.STORYBOARD_READY = (async function () {
       add('framing', tl.framing); add('action', notes.actions.join(' / '));
       add('sound', notes.sound); add('blocking', notes.blocking); add('beats', notes.beats.concat(notes.motion).join(' / '));
       var view = cam.view;
-      add('view', view ? [T.size?.[view.mode === 'rear' ? 'back' : view.mode] || view.mode, view.viewerId && castName(view.viewerId), view.subject, view.crop].filter(Boolean).join(' · ') : cam.framing);
+      add('view', view ? [T.size?.[view.mode === 'rear' ? 'back' : view.mode] || view.mode, view.perspective && view.perspective !== 'objective' && view.perspective, view.perspectiveDetail, view.viewerId && castName(view.viewerId), view.subject, view.crop].filter(Boolean).join(' · ') : cam.framing);
       if (vis.expression) add('expression', Object.keys(vis.expression).map(function (id) { return id + ' · ' + vis.expression[id]; }).join(' / '));
       add('optics', window.SCENE_DIRECTION.opticsWords(cam));
       add('landing', cam.end); add('end', notes.end);

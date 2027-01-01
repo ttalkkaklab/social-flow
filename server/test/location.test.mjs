@@ -1982,3 +1982,100 @@ if(mode==='disjoint'){
   assert.deepEqual([...dirsAfter].sort(),[...dirsBefore].sort());
   assert.equal(readScenes(board).SCENES[0].summary,'First mutated mid-render.');
 });
+
+test('explicit view bearings tighten tolerance to 22.5° and OTS cameras must keep the foreground observer behind the lens',()=>fixture(f=>{
+  const s=f.win.SCENES[0];
+  s.scene=1;
+  s.shot={size:'ms',angle:'eye',render:{mode:'generated_video'}};
+  const hero={id:'hero',height:1.7,color:'#112233',start:{position:[0,0,0],rotationZDeg:0}};
+  const bind=(actors,camera)=>L.bind(f.win,0,f.boardDir,{manifest:f.manifest,stateId:'day',cameraId:'wide',blocking:{actors},
+    staging:{camera,cue:'Turn.',landing:'Hold.',actors:[],props:[]}});
+
+  // Explicit view.mode bearing: 15° passes, 30° fails with max=22.5.
+  s.visual={character:['hero'],camera:{view:{mode:'front',subject:'Hero',subjectId:'hero',reason:'Read the reaction.',crop:'Waist up.'}}};
+  bind([hero],[{at:0,fromShot:true}]);
+  const ref=L.context(f.win,0,f.boardDir).camera;
+  const rotate=deg=>{
+    const rad=deg*Math.PI/180,[x,y]=ref.position.map((p,i)=>p-ref.target[i]);
+    return [ref.target[0]+x*Math.cos(rad)-y*Math.sin(rad),ref.target[1]+x*Math.sin(rad)+y*Math.cos(rad),ref.position[2]];
+  };
+  assert.doesNotThrow(()=>bind([hero],[{at:0,position:rotate(15),target:ref.target,lensMm:ref.lensMm}]));
+  assert.throws(()=>bind([hero],[{at:0,position:rotate(30),target:ref.target,lensMm:ref.lensMm}]),/\[bearing\].*max=22\.5/);
+
+  // Legacy backgroundView without explicit view.mode keeps the 45° tolerance.
+  s.visual={character:['hero'],camera:{backgroundView:'front'}};
+  assert.doesNotThrow(()=>bind([hero],[{at:0,position:rotate(30),target:ref.target,lensMm:ref.lensMm}]));
+
+  // OTS foreground check: behind-shoulder passes, past-observer triggers [ots_foreground].
+  const observer={id:'mina',height:1.7,color:'#d0342c',start:{position:[-1,0,0],rotationZDeg:90,gazeTarget:'jun'}};
+  const subject={id:'jun',height:1.7,color:'#2c7bd0',start:{position:[1,0,0],rotationZDeg:-90,gazeTarget:'mina'}};
+  s.visual={character:['jun'],camera:{view:{mode:'ots',viewerId:'mina',subjectId:'jun',subject:'Jun',reason:'See the reply.',crop:'Waist up.'}}};
+  bind([observer,subject],[{at:0,fromShot:true}]);
+  const otsRef=L.context(f.win,0,f.boardDir).camera;
+  assert.doesNotThrow(()=>bind([observer,subject],[{at:0,position:otsRef.position,target:otsRef.target,lensMm:otsRef.lensMm}]));
+  assert.throws(
+    ()=>bind([observer,subject],[{at:0,position:[-.8,otsRef.position[1],otsRef.position[2]],target:otsRef.target,lensMm:otsRef.lensMm}]),
+    /\[ots_foreground\] places the camera past mina's shoulder/,
+  );
+}));
+
+test('OTS targets set objects and detail points, and POV honors view.target and explicit visual.camera.lensMm',()=>fixture(f=>{
+  const m=structuredClone(spec);
+  m.objects=m.objects.filter(o=>o.role!=='wall');
+  const observer=mina({position:[-1,0,0],rotationZDeg:90});
+  const toolbox=m.objects.find(o=>o.id==='toolbox');
+
+  // OTS targeting a set object subjectId places camera behind observer's shoulder aimed at the object.
+  const objOts=L.shotCamera(m,{stateId:'day',actors:[observer],cast:[],size:'ms',angle:'eye',width:960,height:540,
+    view:{mode:'ots',viewerId:'mina',subjectId:'toolbox',subjectType:'object',subject:'Toolbox',reason:'Inspect',crop:'Blue tool chest over Mina’s shoulder'}}).camera;
+  assert.deepEqual(objOts.target,toolbox.position);
+  assert.ok(objOts.position[0]<observer.position[0]&&objOts.position[1]<observer.position[1],'behind Mina along the toolbox sightline');
+  assert.ok(Math.abs(objOts.position[2]-observer.height*.95)<.01);
+
+  // POV targeting view.target aims at the explicit point and fits its span; explicit lensMm overrides the fit/default.
+  const detailPoint=[.5,.4,1.15];
+  const povTargetView={mode:'pov',viewerId:'mina',subject:'The latch',reason:'Check the seal',crop:'Latch in view',target:{point:detailPoint,span:.25}};
+  const otsTargetView={mode:'ots',viewerId:'mina',subjectId:'toolbox',subject:'The latch',reason:'Check over shoulder',crop:'Latch over shoulder',target:{point:detailPoint,span:.25}};
+  const povTarget=L.shotCamera(m,{stateId:'day',actors:[observer],cast:[],size:'ms',angle:'eye',width:960,height:540,view:povTargetView}).camera;
+  assert.deepEqual(povTarget.target,detailPoint);
+  assert.ok(Math.hypot(povTarget.position[0]-observer.position[0],povTarget.position[1]-observer.position[1])<.35);
+  assert.notEqual(povTarget.lensMm,35);
+  const otsTarget=L.shotCamera(m,{stateId:'day',actors:[observer],cast:[],size:'ms',angle:'eye',width:960,height:540,view:otsTargetView}).camera;
+  assert.deepEqual(otsTarget.target,detailPoint);
+  assert.ok(otsTarget.position[0]<observer.position[0]);
+
+  // POV within 30cm of target stays between eye and target without flipping backward.
+  const closePoint=[observer.position[0]+.18,observer.position[1],observer.height*.93];
+  const closePov=L.shotCamera(m,{stateId:'day',actors:[observer],cast:[],size:'ecu',angle:'eye',width:960,height:540,
+    view:{mode:'pov',viewerId:'mina',subject:'Close note',reason:'Read',crop:'Note fills frame',target:{point:closePoint,span:.15}}}).camera;
+  assert.ok(closePov.position[0]>observer.position[0]&&closePov.position[0]<closePoint[0],'camera stays between observer eye and close target');
+
+  // Object OTS respects shot.size scale (ws wider than cu) and non-geometric perspective emits a warning.
+  const closeObs=mina({position:[.2,.5,0],rotationZDeg:90});
+  const wsObj=L.shotCamera(m,{stateId:'day',actors:[closeObs],cast:[],size:'ws',angle:'eye',width:960,height:540,
+    view:{mode:'ots',viewerId:'mina',subjectId:'toolbox',subjectType:'object',subject:'Toolbox',reason:'Context',crop:'Wide over shoulder'}}).camera;
+  const cuObj=L.shotCamera(m,{stateId:'day',actors:[closeObs],cast:[],size:'cu',angle:'eye',width:960,height:540,
+    view:{mode:'ots',viewerId:'mina',subjectId:'toolbox',subjectType:'object',subject:'Toolbox',reason:'Detail',crop:'Close over shoulder'}}).camera;
+  assert.ok(cuObj.lensMm>wsObj.lensMm,`cu lens (${cuObj.lensMm}) should be tighter than ws (${wsObj.lensMm})`);
+  const refl=L.shotCamera(m,{stateId:'day',actors:[observer],cast:['mina'],size:'ms',angle:'eye',width:960,height:540,
+    view:{mode:'front',perspective:'reflection',perspectiveDetail:'bathroom mirror',subjectId:'mina',subject:'Mina',reason:'Self check',crop:'Waist up in mirror'}});
+  assert.ok(refl.warnings.some(w=>/perspective reflection/.test(w)));
+
+  // POV honors explicit visual.camera.lensMm (clamped to 12..135) and defaults to 35 when omitted.
+  const s=f.win.SCENES[0];
+  s.scene=1;
+  s.shot={size:'ms',angle:'eye',render:{mode:'generated_video'}};
+  const povView={mode:'pov',viewerId:'mina',subjectId:'jun',subject:'Jun',reason:'See Jun enter',crop:'Jun waist-up'};
+  const actors=[{id:'mina',height:1.7,color:'#d0342c',start:{position:[-1,0,0],rotationZDeg:90,gazeTarget:'jun'}},
+    {id:'jun',height:1.7,color:'#2c7bd0',start:{position:[1,0,0],rotationZDeg:-90,gazeTarget:'mina'}}];
+  const stagePov=lensMm=>{
+    s.visual={character:['jun'],camera:{view:povView,...(lensMm===undefined?{}:{lensMm})}};
+    L.bind(f.win,0,f.boardDir,{manifest:f.manifest,stateId:'day',cameraId:'wide',blocking:{actors},
+      staging:{camera:[{at:0,fromShot:true}],cue:'Look.',landing:'Hold.',actors:[],props:[]}});
+    return L.context(f.win,0,f.boardDir).camera.lensMm;
+  };
+  assert.equal(stagePov(undefined),35);
+  assert.equal(stagePov(24),24);
+  assert.equal(stagePov(8),12);
+  assert.equal(stagePov(200),135);
+}));

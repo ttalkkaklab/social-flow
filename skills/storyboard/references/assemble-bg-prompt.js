@@ -218,6 +218,8 @@ function clipAssemble(opts) {
   if (span) parts.push(dot(span));
   const cameraInvariant = require('../../_shared/scene-acting.js').cameraLock(cam);
   if (cameraInvariant) parts.push(dot(cameraInvariant));
+  const viewLock = view ? require('./shot-view.js').viewpointLock(view, { moving: !isStatic && cam.amplitude !== 'micro' }) : "";
+  if (viewLock) parts.push(dot(viewLock));
   if (motion) parts.push(dot(motion));
   if (locks) parts.push(dot(locks));
   if (audio) parts.push(dot(/^audio\s*:/i.test(audio) ? audio : "Audio: " + audio));
@@ -360,7 +362,7 @@ function imageOptions(card, mark, focus, lensMm) {
 function cameraSourceInstructions(opts) {
   const cam = opts.camera || {}, end = opts.frame === 'end', parts = [];
   const view = require('./shot-view.js').checked(cam.view);
-  if (view && !opts.omitFraming) parts.push(require('./shot-view.js').instructions(view));
+  if (view && !opts.omitFraming) parts.push(require('./shot-view.js').instructions(view, opts.omitViewAnchor ? { omitOts: true, omitPerspective: true } : {}));
   if (end && cam.end) parts.push('Closing composition: ' + cam.end + '. This closing view takes priority over the opening crop and viewpoint.');
   else if (!end && !view && cam.framing) parts.push('Opening composition: ' + cam.framing + '.');
   if (end && opts.endState) parts.push('Closing story state: ' + String(opts.endState).replace(/[.!?]+$/, '') + '.');

@@ -614,13 +614,25 @@ export function rackTiming(card) {
         !g.triggers?.includes('opening') && g.cameraAnchor !== 'start');
     return { cue, index, landing, guide };
 }
+/** Positive take-long viewpoint lock for static/micro OTS, POV, rear views, and compatible non-objective perspectives. */
+export function viewpointLockWords(view, views, options) {
+    if (!view || typeof view !== 'object' || Array.isArray(view))
+        return '';
+    const helper = views ?? load('../../skills/storyboard/references/shot-view.js');
+    return sentence(text(helper.viewpointLock(view, options)));
+}
 export function shotVisualDirection(shot, concise = false, previousDepth = false) {
     const plan = object(shot.shot), camera = object(object(shot.visual).camera);
     const words = load('../../skills/storyboard/references/assemble-bg-prompt.js');
     const views = load('../../skills/storyboard/references/shot-view.js');
     const viewWords = camera.view === undefined ? '' : views.instructions(camera.view);
+    const movement = text(camera.movement);
+    const moving = Boolean(movement && !/^(static|fixed|locked)/i.test(movement) && text(camera.amplitude) !== 'micro');
+    const lockWords = camera.view === undefined ? '' : viewpointLockWords(camera.view, views, { moving });
     if (viewWords && nonEnglishOutsideQuotes(viewWords))
         throw new Error(`video_prompt_language: ${shot.id || 'shot'} view.subject, view.crop and viewerId must be English`);
+    if (lockWords && nonEnglishOutsideQuotes(lockWords))
+        throw new Error(`video_prompt_language: ${shot.id || 'shot'} view.perspectiveDetail and viewerId must be English`);
     const catalogue = load('../../skills/storyboard/references/film-techniques.js');
     const contract = load('../../skills/storyboard/references/structure-contract.js');
     const frame = directions().framing(shot);
@@ -640,7 +652,7 @@ export function shotVisualDirection(shot, concise = false, previousDepth = false
     const picked = (Array.isArray(plan.techniques) ? plan.techniques : []).map(object).map(t => ({
         id: text(t.id), from: text(t.from), to: text(t.to), on: text(t.on), entry: catalogue.byId[text(t.id)],
     }));
-    const movement = text(camera.movement), settle = cameraLanding(camera), moveWords = cameraMoveWords(camera);
+    const settle = cameraLanding(camera), moveWords = cameraMoveWords(camera);
     const rack = picked.find(t => t.entry?.fields.focus);
     if (!previousDepth) {
         const errors = contract.shotDepthErrors(shot);
@@ -672,13 +684,14 @@ export function shotVisualDirection(shot, concise = false, previousDepth = false
     const other = picked.filter(t => t.entry && ['camera', 'framing'].includes(t.entry.category) &&
         !t.entry.fields.movement && !t.entry.fields.focus && !t.entry.fields.size && !t.entry.fields.angle && !(viewWords && t.entry.fields.viewpoint));
     const accentWords = other.map(t => sentence(t.entry.fields.accent && t.entry.prompt ? t.entry.prompt.replace('{cue}', t.on || t.entry.fields.cue) : t.entry.instruction));
-    const openingView = [bearingWords(plan.coverage), viewWords || (text(camera.framing) ? sentence(concise ? text(camera.framing) : `Opening composition: ${text(camera.framing)}`) : ''),
-        directions().opticsWords(camera), text(object(plan.space).layout), text(object(plan.space).facing),
-        contract.compositionText(plan.composition), contract.eyelineText(plan.eyeline),
-        !viewWords && camera.rear && !other.some(t => t.entry.fields.viewpoint === 'rear') ? 'View the subject from behind.' : '',
-        !viewWords && camera.pov && !other.some(t => t.entry.fields.viewpoint === 'pov') ? sentence(`Point of view: ${text(camera.pov) || 'the named character'}`) : '',
-    ].filter(Boolean);
-    return { viewWords, picked, movement, settle, moveWords, rack, focusWords, sizeWords, angleWords, framing, depthWords, other, accentWords, openingView };
+    const openingView = [...new Set([bearingWords(plan.coverage), viewWords || (text(camera.framing) ? sentence(concise ? text(camera.framing) : `Opening composition: ${text(camera.framing)}`) : ''),
+            lockWords && !viewWords.includes(lockWords) ? lockWords : '',
+            directions().opticsWords(camera), text(object(plan.space).layout), text(object(plan.space).facing),
+            contract.compositionText(plan.composition), contract.eyelineText(plan.eyeline),
+            !viewWords && camera.rear && !other.some(t => t.entry.fields.viewpoint === 'rear') ? 'View the subject from behind.' : '',
+            !viewWords && camera.pov && !other.some(t => t.entry.fields.viewpoint === 'pov') ? sentence(`Point of view: ${text(camera.pov) || 'the named character'}`) : '',
+        ].filter(Boolean))];
+    return { viewWords, lockWords, picked, movement, settle, moveWords, rack, focusWords, sizeWords, angleWords, framing, depthWords, other, accentWords, openingView };
 }
 const directions = () => load('../../skills/storyboard/references/scene-direction.js');
 /** Bind timed native cues to the numbered shots in the actual adapter prompt. */
@@ -810,7 +823,7 @@ export function shotVisualWords(shot, rows, common, end, framing, concise = fals
 export function compileVideoPrompt(shot, source, names = {}, options = {}) {
     const plan = object(shot.shot), visual = object(shot.visual), frames = object(visual.frames), camera = object(visual.camera);
     const msr = frames.mode === 'reference';
-    const { viewWords, picked, movement, settle, moveWords, rack, focusWords, sizeWords, angleWords, framing, depthWords, accentWords, openingView } = shotVisualDirection(shot);
+    const { viewWords, lockWords, picked, movement, settle, moveWords, rack, focusWords, sizeWords, angleWords, framing, depthWords, accentWords, openingView } = shotVisualDirection(shot);
     const lines = (Array.isArray(shot.narration) ? shot.narration : []).map(object);
     const mode = options.mode ?? (lines.some(line => line.delivery === 'on_screen' || line.delivery === 'off_screen') ? 'native' : 'voiceover');
     // Legacy previews can omit a delivery. Check the cues they do supply.
@@ -886,7 +899,7 @@ export function compileVideoPrompt(shot, source, names = {}, options = {}) {
         { attribute: 'cutRole', value: plan.cutRole, via: msr ? 'prompt' : 'image' },
         { attribute: 'optics', value: directions().opticsWords(camera) || undefined, via: 'prompt' },
         { attribute: 'soundPerspective', value: attributes.soundPerspective?.value, via: 'prompt', instruction: listening },
-        { attribute: 'view', value: camera.view, via: 'prompt', instruction: viewWords },
+        { attribute: 'view', value: camera.view, via: 'prompt', instruction: [viewWords, lockWords && !viewWords.includes(lockWords) ? lockWords : ''].filter(Boolean).join(' ') },
         { attribute: 'move', value: camera, via: movement ? 'prompt' : 'unmapped', instruction: moveWords },
         { attribute: 'focus', value: rack ? { id: rack.id, from: rack.from, to: rack.to, ...(rack.on ? { on: rack.on } : {}) } : undefined, via: 'prompt', instruction: focusWords },
         { attribute: 'depth', value: plan.depth, via: msr ? 'prompt' : 'image', instruction: depthWords },

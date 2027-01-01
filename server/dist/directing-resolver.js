@@ -1,3 +1,4 @@
+import { createRequire } from 'node:module';
 import { checkRead, detailsIn, faceCue, footCue, foreground, hasHand, sharedGesture, visibleNow } from './frame-evidence.js';
 import { compareOpeningSizes, depthIntentFindings, directingFromIntent, physicalOpening, physicalInterval, scaleContrast, emotionShiftAdvice, insertDetailAdvice, sizeIntentFindings, } from './shot-size.js';
 import { CYCLE_TURN_STEPS, } from './directing-context.js';
@@ -522,6 +523,71 @@ function evaluateNarrativeCameraProgression(ctx, active, group) {
     }
     return findings;
 }
+const loadContract = createRequire(import.meta.url);
+const contractCastOf = (card) => loadContract('../../skills/storyboard/references/structure-contract.js').castOf(card) ?? [];
+function showsObserverOrReaction(neighbor, viewerId) {
+    if (!neighbor || !neighbor.photographic || neighbor.stage === 'intent_only')
+        return false;
+    const neighborMode = neighbor.camera.viewMode?.trim().toLowerCase();
+    if (neighborMode === 'pov' && (!viewerId || !neighbor.camera.viewViewerId || neighbor.camera.viewViewerId === viewerId)) {
+        return false;
+    }
+    if (neighbor.cutRole === 'reaction' || neighbor.camera.cutRole === 'reaction')
+        return true;
+    if (viewerId) {
+        if (neighbor.camera.viewSubjectId === viewerId)
+            return true;
+        if (neighborMode === 'ots' && neighbor.camera.viewViewerId === viewerId)
+            return true;
+        if (contractCastOf(neighbor.card).includes(viewerId))
+            return true;
+        if (neighbor.moments.some(m => m.compositionFraming?.subjectId === viewerId))
+            return true;
+        return false;
+    }
+    // Legacy POV without viewerId: accept an adjacent photographic shot showing a person or subject.
+    return Boolean(neighbor.camera.viewSubjectId || contractCastOf(neighbor.card).length > 0);
+}
+function evaluateIsolatedPovRuns(allShots) {
+    const findings = [];
+    for (let i = 0; i < allShots.length;) {
+        const shot = allShots[i];
+        if (!shot.photographic || shot.stage === 'intent_only' || shot.camera.viewMode?.trim().toLowerCase() !== 'pov') {
+            i++;
+            continue;
+        }
+        const viewerId = shot.camera.viewViewerId;
+        let end = i + 1;
+        while (end < allShots.length &&
+            allShots[end].photographic &&
+            allShots[end].stage !== 'intent_only' &&
+            allShots[end].sceneNo === shot.sceneNo &&
+            allShots[end].camera.viewMode?.trim().toLowerCase() === 'pov' &&
+            (allShots[end].camera.viewViewerId ?? '') === (viewerId ?? '')) {
+            end++;
+        }
+        const prev = i > 0 && allShots[i - 1].sceneNo === shot.sceneNo ? allShots[i - 1] : undefined;
+        const next = end < allShots.length && allShots[end].sceneNo === shot.sceneNo ? allShots[end] : undefined;
+        if (!showsObserverOrReaction(prev, viewerId) && !showsObserverOrReaction(next, viewerId)) {
+            const observerNote = viewerId ? ` (${viewerId})` : '';
+            for (let k = i; k < end; k++) {
+                const member = allShots[k];
+                findings.push({
+                    code: 'isolated_pov_review',
+                    level: 'warn',
+                    scope: 'sequence',
+                    shotId: member.shotId,
+                    consequential: false,
+                    ...(member.sceneNo !== undefined ? { scenes: [member.sceneNo] } : {}),
+                    ...(member.cycleId ? { cycleId: member.cycleId } : {}),
+                    message: `${member.shotId} uses a POV viewpoint${observerNote} without an immediately preceding or following observer or reaction shot in the same scene. Anchor subjective POV with an observer look-source or reaction cut unless disorientation is intentional.`,
+                });
+            }
+        }
+        i = end;
+    }
+    return findings;
+}
 function evaluateSequenceGroup(ctx, shots, group) {
     const findings = [];
     const active = shots.filter(s => s.photographic && s.stage !== 'intent_only');
@@ -628,5 +694,6 @@ export function resolveSequenceDirecting(ctx) {
         sequenceFindings.push(...evaluateSequenceGroup(ctx, ctx.shots.slice(first, end), id ? groups.get(id) : undefined));
         first = end;
     }
+    sequenceFindings.push(...evaluateIsolatedPovRuns(ctx.shots));
     return { shots, sequenceFindings };
 }

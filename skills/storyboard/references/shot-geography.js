@@ -32,14 +32,17 @@ function turns(cards,spatial) {
         ...(changed ? {previous:{shotId:from.shotId,to:from.to,key:from.key}} : {})};
       lines.push(line);
       const view = card.visual?.camera?.view;
-      const paired = view?.mode === 'ots' && [view.viewerId,view.subjectId].includes(to) &&
+      const addressable = (castOf(card) ?? people(card)).filter(id=>!card.visual?.bystanders?.includes(id));
+      const otsPersonPair = view?.mode === 'ots' && Boolean(view.subjectId) &&
+        view.subjectType !== 'object' && view.subjectType !== 'detail' && !view.target &&
+        (castOf(card) ?? people(card)).includes(view.subjectId);
+      const paired = otsPersonPair && [view.viewerId,view.subjectId].includes(to) &&
         [view.viewerId,view.subjectId].includes(turn.character);
       const matched = eye && ((eye.subject === to && eye.target === turn.character) ||
         (eye.subject === turn.character && eye.target === to));
-      const addressable = (castOf(card) ?? people(card)).filter(id=>!card.visual?.bystanders?.includes(id));
       // A listener reaction can carry off-screen dialogue. Still verify the
       // addressed pair. Excluding a speaker from frame never changes the line.
-      const explicitPair = !!to && (eye?.mode==='look' || view?.mode==='ots');
+      const explicitPair = !!to && (eye?.mode==='look' || otsPersonPair);
       const conflicting = explicitPair && !matched && !paired &&
         (addressable.length===2 || offscreen || changed || addressable.includes(turn.character));
       const unanchored = !offscreen && (changed || addressable.length>=3) && (!to || (!matched && !paired));

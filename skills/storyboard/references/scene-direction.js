@@ -926,14 +926,19 @@
         flushCrossSceneRun();
         continue;
       }
-      const entry = {card, size, rank, band:scaleBand(size), angle, tech, depth:text(card.shot?.depth?.mode), intent:feel + '|' + info, viewMode:text(view.mode).toLowerCase(), subjectId:text(view.subjectId), viewerId:text(view.viewerId)};
+      const rawPerspective = text(view.perspective).toLowerCase();
+      const viewPerspective = rawPerspective && rawPerspective !== 'objective' ? rawPerspective : '';
+      const entry = {card, size, rank, band:scaleBand(size), angle, tech, depth:text(card.shot?.depth?.mode), intent:feel + '|' + info, viewMode:text(view.mode).toLowerCase(), viewPerspective, subjectId:text(view.subjectId), viewerId:text(view.viewerId)};
       if (!flatRun.length) {
         flatRun.push(entry);
       } else {
         const prev = flatRun.at(-1);
+        const expressiveViews = new Set(['ots', 'pov', 'rear']);
         const reciprocalOts = prev.viewMode === 'ots' && entry.viewMode === 'ots' && prev.subjectId && entry.subjectId && prev.subjectId !== entry.subjectId;
+        const distinctView = prev.viewPerspective !== entry.viewPerspective ||
+          ((expressiveViews.has(prev.viewMode) || expressiveViews.has(entry.viewMode)) && prev.viewMode !== entry.viewMode);
         const canExtend = run => {
-          if (reciprocalOts || entry.angle !== run[0].angle || entry.tech !== run[0].tech) return false;
+          if (reciprocalOts || distinctView || entry.angle !== run[0].angle || entry.tech !== run[0].tech) return false;
           const candidate = [...run, entry];
           const ranks = candidate.map(r => r.rank);
           const spread = Math.max(...ranks) - Math.min(...ranks);

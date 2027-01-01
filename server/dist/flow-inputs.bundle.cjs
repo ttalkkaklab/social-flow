@@ -5317,7 +5317,7 @@ var proportionBatchSchema = external_exports.discriminatedUnion("action", [
 // src/flow-inputs.ts
 var import_node_crypto5 = require("node:crypto");
 var import_node_fs6 = require("node:fs");
-var import_node_module12 = require("node:module");
+var import_node_module13 = require("node:module");
 var import_node_path7 = require("node:path");
 var import_node_util = require("node:util");
 
@@ -5567,11 +5567,15 @@ var loadIntentContract = (0, import_node_module7.createRequire)(__flowInputsUrl)
 var import_node_module8 = require("node:module");
 var load5 = (0, import_node_module8.createRequire)(__flowInputsUrl);
 
+// src/directing-resolver.ts
+var import_node_module9 = require("node:module");
+var loadContract = (0, import_node_module9.createRequire)(__flowInputsUrl);
+
 // src/shot-composition.ts
 var nodeModule2 = __toESM(require("node:module"), 1);
 
 // src/video-prompt.ts
-var import_node_module9 = require("node:module");
+var import_node_module10 = require("node:module");
 
 // src/scene-edit-grammar.ts
 var material = "(?:brass|metal|glass|wooden|paper|stone|silver|gold|red|blue|green|black|white|brown|small|large|open|closed|left|right|front|back|wet|empty)";
@@ -5755,7 +5759,7 @@ var actingSchema = external_exports.object({
 }).strict();
 
 // src/video-prompt.ts
-var load6 = (0, import_node_module9.createRequire)(__flowInputsUrl);
+var load6 = (0, import_node_module10.createRequire)(__flowInputsUrl);
 var text = (value) => typeof value === "string" ? value.trim() : "";
 var sentence = (value) => {
   const s = value.trim(), capped = s.charAt(0).toUpperCase() + s.slice(1);
@@ -5823,7 +5827,7 @@ function attributeWords(key, row, camera = {}) {
 }
 
 // src/msr-opening.ts
-var import_node_module10 = require("node:module");
+var import_node_module11 = require("node:module");
 var QUOTED_WORDS = '. Words the picture shows or a character says keep their own language inside quotation marks, e.g. a note reading "\u2026"';
 var openingPositionsSchema = external_exports.array(external_exports.object({
   character: external_exports.string().trim().min(1).describe("Cast ID, or an English character name for a standalone render."),
@@ -5831,7 +5835,7 @@ var openingPositionsSchema = external_exports.array(external_exports.object({
   position: external_exports.string().trim().min(1).refine((value) => !nonEnglishOutsideQuotes(value), "Describe the opening position in English" + QUOTED_WORDS).describe("Where the viewer sees this person at the start: side, depth, posture or orientation, and a visible landmark. Describe an off-screen start explicitly.")
 }).strict(), { required_error: "openingPositions required: inspect the opening image and describe each character and its reference images" }).describe("Required with MSR references. Identify every character in the opening scene, including silent listeners. Use [] only for a character-free scene.");
 var sceneText = external_exports.string().trim().min(1).refine((value) => !nonEnglishOutsideQuotes(value), "Write scene direction in English" + QUOTED_WORDS);
-var load7 = (0, import_node_module10.createRequire)(__flowInputsUrl);
+var load7 = (0, import_node_module11.createRequire)(__flowInputsUrl);
 var movingTechniqueOr = (whereAHoldGoes) => sceneText.refine((id3) => {
   const move = load7("../../skills/storyboard/references/scene-direction.js").movement(id3);
   return !!move && move !== "static";
@@ -6112,8 +6116,8 @@ var storedSources = external_exports.array(external_exports.object({ sourceSpeec
 // src/shot-image-basis.ts
 var import_node_fs5 = require("node:fs");
 var import_node_path6 = require("node:path");
-var import_node_module11 = require("node:module");
-var load8 = (0, import_node_module11.createRequire)(__flowInputsUrl);
+var import_node_module12 = require("node:module");
+var load8 = (0, import_node_module12.createRequire)(__flowInputsUrl);
 var productionEvents = (events) => load8("../../skills/_shared/scene-acting.js").productionPerformance(events);
 function bystandersOf(shot) {
   const listed = shot.visual?.bystanders;
@@ -6258,7 +6262,7 @@ function imageFramingStatus(shot, win, boardDir) {
 }
 
 // src/flow-inputs.ts
-var load9 = (0, import_node_module12.createRequire)(__flowInputsUrl);
+var load9 = (0, import_node_module13.createRequire)(__flowInputsUrl);
 var object2 = (value) => value && typeof value === "object" && !Array.isArray(value) ? value : {};
 var list = (value) => Array.isArray(value) ? value : [];
 var word = (value) => typeof value === "string" ? value.trim() : "";

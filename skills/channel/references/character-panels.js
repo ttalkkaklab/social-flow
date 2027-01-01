@@ -357,11 +357,12 @@ function videoView(shot, id) {
   const camera = shot.visual?.camera, plan = shot.shot ?? {};
   const work = plan.cameraWork ?? shot.cameraWork;
   const input = shot.visual?.characterInputs?.find(person => person.character === id);
-  if (detailOnly(shot) || input?.visibility === 'hands_only') return 'face';
   const view = camera?.view;
+  const otsObserver = view?.mode === 'ots' && view.viewerId === id;
+  if (!otsObserver && (detailOnly(shot) || input?.visibility === 'hands_only')) return 'face';
   const targeted = !view?.subjectId || view.subjectId === id;
   const rear = input?.bodyView === 'back' || input?.bodyView !== 'front' &&
-    (view?.mode === 'ots' && view.viewerId === id || targeted && rearOpening(shot));
+    (otsObserver || targeted && rearOpening(shot));
   const design = plan.videoDesign ?? shot.videoDesign ?? {};
   const action = design.action || shot.visual?.action || '';
   const [motion,after] = performerMotion(shot.visual,id,action,design.after);

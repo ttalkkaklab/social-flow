@@ -1400,3 +1400,61 @@ test('a shot reader gets the camera reports about its own shot, as advice and ne
   assert.ok(!told(packet(3)));
   assert.ok(!(packet(1).unresolvedConflicts ?? []).some(row=>row.code==='camera_hold_run'));
 });
+
+test('scene camera review tracks viewPerspective, exposes neighbor viewpoints, and flags flattened viewMode or viewPerspective as camera_emotion_regression', t => {
+  const { episode, board, scene, card, assess, record, save } = cameraCase(t);
+  card.visual = {
+    camera: {
+      view: {
+        mode: 'ots',
+        perspective: 'reflection',
+        subject: 'Her reflection in the glass',
+        subjectId: 'mina',
+        viewerId: 'jun',
+      },
+    },
+  };
+  card.shot.directedFor = card.shot.intentKey = intentKey(card, scene);
+
+  const scene2 = { no: 2, videoDirection: { stagedAction: false }, pictureBeats: [{ key: 'b', opening: 'The hall opens.' }] };
+  const card2 = {
+    id: 's0002', scene: 2, type: 'points', duration: 4,
+    shot: {
+      feel: 'Relief', info: 'The door opens onto the courtyard.',
+      size: 'ws', angle: 'eye', depth: { mode: 'deep', planes: ['door', 'courtyard'] },
+      cameraWork: { technique: 'camera.static', reason: 'Hold to let the light register.' },
+    },
+    visual: { camera: { view: { mode: 'front', perspective: 'objective', subject: 'The courtyard door' } } },
+    moments: [{ id: 'open2', beatKey: 'b', visible: 'The door opens.', pictureNeed: 'opening' }],
+  };
+  card2.shot.directedFor = card2.shot.intentKey = intentKey(card2, scene2);
+  board.STRUCTURE.sequences = [{ scenes: [1, 2] }];
+  board.STRUCTURE.scenes.push(scene2);
+  board.SCENES.push(card2);
+  save();
+
+  // Neighbor summaries expose viewMode and non-objective viewPerspective while omitting objective.
+  const packet1 = cameraReviewPacket(episode, board, 1);
+  assert.equal(packet1.crossSceneContext?.nextShot?.viewMode, 'front');
+  assert.equal(packet1.crossSceneContext?.nextShot?.viewPerspective, undefined);
+  const packet2 = cameraReviewPacket(episode, board, 2);
+  assert.equal(packet2.crossSceneContext?.previousShot?.viewMode, 'ots');
+  assert.equal(packet2.crossSceneContext?.previousShot?.viewPerspective, 'reflection');
+
+  // Receipt schema accepts and persists viewPerspective on approved baseline.
+  const approved = record(assess);
+  assert.equal(approved.shotDirections?.s0001?.viewMode, 'ots');
+  assert.equal(approved.shotDirections?.s0001?.viewPerspective, 'reflection');
+  assert.equal(cameraReviewPacket(episode, board, 1).status, 'ready');
+
+  // Flattening viewMode (ots -> front) and viewPerspective (reflection -> objective) with unchanged feel/info flags camera_emotion_regression.
+  card.visual.camera.view.mode = 'front';
+  card.visual.camera.view.perspective = 'objective';
+  save();
+  const flattened = cameraReviewPacket(episode, board, 1);
+  assert.equal(flattened.status, 'stale');
+  assert.ok(flattened.directionChanges?.s0001?.regressions.includes('view flattened (ots -> front)'));
+  assert.ok(flattened.directionChanges?.s0001?.regressions.includes('perspective flattened (reflection -> objective)'));
+  assert.ok(flattened.advice?.some(line => line.startsWith('camera_emotion_regression: s0001')));
+  assert.ok(flattened.unresolvedConflicts?.some(c => c.code === 'camera_emotion_regression' && c.shotId === 's0001'));
+});

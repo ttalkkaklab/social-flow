@@ -47,3 +47,55 @@ test('a start picture draws the people its opening frame shows, not one who ente
   // at the edge counts, and so does the person whose own view the frame is.
   assert.deepEqual(inOpening(figures, ['king', 'elia', 'knight', 'orc', 'jinsu'], 'jinsu'), ['king', 'knight', 'jinsu']);
 });
+
+test('optional view emits high-priority OTS and perspective anchors without changing omitted-view prompts', () => {
+  const base = {
+    figures: [figure('mina', 25, 160, 1.5), figure('jae', 65, 10, 4)],
+    people: { mina: { face: 'Image 2', back: 'Image 3' }, jae: { face: 'Image 4', body: 'Image 5' } },
+    opening: 'Jae hesitates at the doorway',
+  };
+  const plain = stagedFramePrompt(base).prompt;
+  const objective = stagedFramePrompt({ ...base, view: { mode: 'front', perspective: 'objective' } }).prompt;
+  assert.equal(objective, plain);
+
+  const ots = stagedFramePrompt({ ...base, view: { mode: 'ots', viewerId: 'mina', subjectId: 'jae' } }).prompt;
+  const otsAnchor = "Over-the-shoulder view: keep mina's near shoulder and back of head soft in the foreground while jae stays sharp and readable beyond them.";
+  assert.ok(ots.includes(otsAnchor));
+  assert.ok(ots.indexOf(otsAnchor) < ots.indexOf('Two named people are in this frame'));
+
+  const otsDeep = stagedFramePrompt({ ...base, deepFocus: true, view: { mode: 'ots', viewerId: 'mina', subjectId: 'jae' } }).prompt;
+  assert.ok(otsDeep.includes("near shoulder and back of head in the foreground while jae"));
+  assert.ok(!otsDeep.includes('soft in the foreground'));
+
+  const otsObserverAbsent = stagedFramePrompt({
+    figures: [figure('jae', 55, 10, 4)],
+    people: { jae: { face: 'Image 2', body: 'Image 3' } },
+    opening: 'Jae hesitates',
+    view: { mode: 'ots', viewerId: 'mina', subjectId: 'jae' },
+  }).prompt;
+  assert.ok(!otsObserverAbsent.includes("mina's near shoulder"));
+
+  const reflected = stagedFramePrompt({
+    ...base,
+    view: { mode: 'front', perspective: 'reflection', perspectiveDetail: 'bathroom mirror' },
+  }).prompt;
+  assert.ok(reflected.includes('Show the subject via the reflective surface (bathroom mirror).'));
+  assert.ok(!reflected.includes('keep every figure and object exactly where it stands in Image 1'));
+
+  const prepVoyeur = stagedFramePrompt({
+    ...base,
+    view: { mode: 'front', perspective: 'voyeuristic', perspectiveDetail: 'through half-open blinds' },
+  }).prompt;
+  assert.ok(prepVoyeur.includes('Frame through half-open blinds.'));
+  assert.ok(!prepVoyeur.includes('obstruction (through'));
+
+  for (const [perspective, detail, expected] of [
+    ['direct', undefined, 'The subject looks directly into the camera lens.'],
+    ['voyeuristic', 'half-open doorway', 'Frame through the foreground obstruction (half-open doorway).'],
+    ['diegetic', 'CCTV monitor', 'Render from the in-world camera/screen viewpoint (CCTV monitor).'],
+    ['inside-object', 'car trunk', 'Frame looking out from inside the object (car trunk).'],
+  ]) {
+    const out = stagedFramePrompt({ ...base, view: { mode: 'front', perspective, perspectiveDetail: detail } }).prompt;
+    assert.ok(out.includes(expected), perspective);
+  }
+});
