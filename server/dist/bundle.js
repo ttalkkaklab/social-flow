@@ -106379,18 +106379,6 @@ function evaluateSequenceGroup(ctx, shots, group) {
     byScene.set(shot2.sceneNo, list2);
   }
   for (const [sceneNo, members] of byScene) {
-    const ecuShots = members.filter((s2) => s2.openingSize === "ecu");
-    if (ecuShots.length >= 2) {
-      findings.push({
-        code: "ecu_overuse_in_scene",
-        level: "warn",
-        scope: "sequence",
-        shotId: ecuShots[ecuShots.length - 1].shotId,
-        relatedShotIds: ecuShots.map((s2) => s2.shotId),
-        scenes: [sceneNo],
-        message: `Scene ${sceneNo} uses ${ecuShots.length} extreme close-ups (${ecuShots.map((s2) => s2.shotId).join(", ")}). Reserve ECU for one decisive moment per scene so its sensory shock does not fatigue the viewer; widen secondary beats to CU/MCU or justify each isolated detail.`
-      });
-    }
     const steadyArc = members.some((s2) => s2.sceneLightingArc === "steady");
     const ranks = members.map((s2) => scaleRank(s2.openingSize)).filter((r5) => r5 !== void 0);
     const escalatesTight = ranks.length >= 3 && Math.max(...ranks) - Math.min(...ranks) >= 2 && members.some((s2) => s2.openingSize && TIGHT_SCALES2.has(s2.openingSize));
@@ -106486,6 +106474,22 @@ function evaluateSequenceGroup(ctx, shots, group) {
   flushFlatRun();
   return findings;
 }
+function evaluateSceneEcuRestraint(allShots) {
+  const byScene = /* @__PURE__ */ new Map();
+  for (const shot2 of allShots) {
+    if (!shot2.photographic || shot2.stage === "intent_only" || shot2.openingSize !== "ecu" || shot2.intentionalHoldMotif || shot2.sceneNo === void 0) continue;
+    byScene.set(shot2.sceneNo, [...byScene.get(shot2.sceneNo) ?? [], shot2]);
+  }
+  return [...byScene].filter(([, ecuShots]) => ecuShots.length >= 2).map(([sceneNo, ecuShots]) => ({
+    code: "ecu_overuse_in_scene",
+    level: "warn",
+    scope: "sequence",
+    shotId: ecuShots[ecuShots.length - 1].shotId,
+    relatedShotIds: ecuShots.map((s2) => s2.shotId),
+    scenes: [sceneNo],
+    message: `Scene ${sceneNo} uses ${ecuShots.length} extreme close-ups (${ecuShots.map((s2) => s2.shotId).join(", ")}). Reserve ECU for one decisive moment per scene so its sensory shock does not fatigue the viewer; widen secondary beats to CU/MCU or justify each isolated detail.`
+  }));
+}
 function resolveSequenceDirecting(ctx) {
   const shots = {};
   for (const shot2 of ctx.shots) {
@@ -106501,6 +106505,7 @@ function resolveSequenceDirecting(ctx) {
     first = end;
   }
   sequenceFindings.push(...evaluateIsolatedPovRuns(ctx.shots));
+  sequenceFindings.push(...evaluateSceneEcuRestraint(ctx.shots));
   return { shots, sequenceFindings };
 }
 var WIDE_SCALES2, MEDIUM_OR_WIDER, TIGHT_SCALES2, FACIAL_READABLE_SCALES, HORIZONTAL_PAN_TECHNIQUES, BODY_CONSEQUENCE_RE, FACIAL_RESPONSE_RE, DETAIL_CUE_RE, FOOTWORK_RE, WITHHELD_GEOGRAPHY_RE, ISOLATION_ANXIETY_RE, RESTRAINED_CU_FEEL_RE, SYMMETRY_REASON_RE, ABSTRACT_LIGHT_RE, CONCRETE_LIGHT_RE, STATIC_CAMERA_RE, isStatic, FACE_CUE, SCENERY, HIDDEN, loadContract, contractCastOf;
@@ -146138,6 +146143,7 @@ function readPrompts({ episode, sceneNos }) {
     return (record4?.groups ?? []).map((group) => ({ sceneNo: scene.no, part: group.key, shotIds: group.shotIds, frames: group.frames }));
   });
   const grouped = new Set(cameraGroups.flatMap((group) => group.shotIds));
+  const sceneByNo = new Map((win.STRUCTURE?.scenes ?? []).map((scene) => [scene.no, scene]));
   return {
     sha256: sha2564,
     boardRevision,
@@ -146148,18 +146154,28 @@ function readPrompts({ episode, sceneNos }) {
     videoPromptScope,
     ...cameraGroups.length ? { cameraGroups } : {},
     sceneCameraRanges: sceneCameraRanges.filter((scene) => eligible.has(scene.sceneNo)),
-    shotDirections: (win.SCENES ?? []).filter((shot2) => chosen(shot2.scene)).map((shot2) => ({
-      id: shot2.id,
-      scene: shot2.scene,
-      ...shot2.shot?.size ? { size: shot2.shot.size } : {},
-      ...shot2.shot?.angle ? { angle: shot2.shot.angle } : {},
-      ...shot2.shot?.feel ? { feel: shot2.shot.feel } : {},
-      ...shot2.shot?.info ? { info: shot2.shot.info } : {},
-      ...shot2.shot?.framing ? { framing: shot2.shot.framing } : {},
-      ...shot2.shot?.lighting ? { lighting: shot2.shot.lighting } : {},
-      ...shot2.shot?.light ? { light: shot2.shot.light } : {},
-      ...shot2.shot?.depth ? { depth: shot2.shot.depth } : {}
-    })),
+    shotDirections: (win.SCENES ?? []).filter((shot2) => chosen(shot2.scene)).map((shot2) => {
+      const plan = shot2.shot;
+      const view = shot2.visual?.camera?.view;
+      const resolvedLighting = plan?.light ?? sceneByNo.get(shot2.scene ?? -1)?.directionDefaults?.lighting ?? plan?.space?.light;
+      return {
+        id: shot2.id,
+        scene: shot2.scene,
+        ...plan?.size ? { size: plan.size } : {},
+        ...plan?.angle ? { angle: plan.angle } : {},
+        ...view ? { view } : {},
+        ...plan?.feel ? { feel: plan.feel } : {},
+        ...plan?.info ? { info: plan.info } : {},
+        ...plan?.why ? { why: plan.why } : {},
+        ...plan?.framing ? { framing: plan.framing } : {},
+        ...plan?.composition ? { composition: plan.composition } : {},
+        ...plan?.eyeline ? { eyeline: plan.eyeline } : {},
+        ...plan?.lighting ? { lighting: plan.lighting } : {},
+        ...plan?.light ? { light: plan.light } : {},
+        ...resolvedLighting ? { resolvedLighting } : {},
+        ...plan?.depth ? { depth: plan.depth } : {}
+      };
+    }),
     videoCameraPlans,
     imagePromptDrafts: (win.SCENES ?? []).filter((shot2) => chosen(shot2.scene)).flatMap((shot2) => [
       ...Object.entries(shot2.visual?.imagePromptDrafts ?? {}).map(([role3, prompt]) => ({ id: shot2.id, role: role3, prompt })),

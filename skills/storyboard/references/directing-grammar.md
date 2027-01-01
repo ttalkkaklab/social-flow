@@ -836,8 +836,8 @@ Ordinary shots record the subject; directed shots design feeling across three or
     frame of the episode at the turn; wide or full at the payoff so the whole thing is seen;
     the cover's frame again at the cta. Derived, not `[course]` — the user-relayed beat table
     (2026-08-23) fixes only the close on the moment and the full shot at the payoff; the
-    tightening between them is rules 2 and 3 laid over a rising curve, and the close-up ration
-    (rule 3) still holds across the arc.
+    tightening between them lays a rising curve over rules 2 and 3, while restrained or
+    afterglow beats may hold distance instead of peaking on a tight crop.
 13. **Give the beat after a jump time before the line.** After a hard cut into a new place, a flashback,
     or a `turn` the viewer has to catch up on, the next line lands rushed no matter how good
     the shot is — the character speaks before the audience has taken in what they just saw.

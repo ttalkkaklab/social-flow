@@ -372,4 +372,17 @@ test('emotional framing, lighting, ECU restraint and regression diagnostics catc
   assert.ok(regressions.some(r => r.startsWith('headroom loosened')));
   assert.ok(regressions.some(r => r.startsWith('lighting flattened')));
   assert.ok(regressions.some(r => r.startsWith('face lighting flattened')));
+
+  // Per-scene ECU restraint spans cycles within the same scene while exempting intentional callback/parallel hold motifs.
+  const crossCycleEcus = [
+    { id: 's0020', scene: 1, type: 'points', shot: { feel: 'Shock', info: 'Eyes', size: 'ecu', angle: 'eye', cameraWork: { technique: 'camera.static', reason: 'Hold.' } }, visual: {} },
+    { id: 's0021', scene: 1, type: 'points', shot: { feel: 'Decision', info: 'Fingertips', size: 'ecu', cutRole: 'insert', angle: 'eye', cameraWork: { technique: 'camera.static', reason: 'Hold.' } }, visual: {} },
+  ];
+  const callbackEcus = [
+    crossCycleEcus[0],
+    { ...crossCycleEcus[1], shot: { ...crossCycleEcus[1].shot, why: 'Intentional parallel callback to the first detail.' } },
+  ];
+  const splitCycles = [{ cycleId: 'c1', shotIds: ['s0020'] }, { cycleId: 'c2', shotIds: ['s0021'] }];
+  assert.equal(resolveSequenceDirecting(buildSequenceDirectingContext(board, cleanScene, crossCycleEcus, splitCycles)).sequenceFindings.filter(f => f.code === 'ecu_overuse_in_scene').length, 1);
+  assert.equal(resolveSequenceDirecting(buildSequenceDirectingContext(board, cleanScene, callbackEcus)).sequenceFindings.filter(f => f.code === 'ecu_overuse_in_scene').length, 0);
 });

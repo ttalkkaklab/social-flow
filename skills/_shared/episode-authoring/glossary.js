@@ -22,6 +22,12 @@ function readGlossary() {
       {term:'Diegetic', use:'A sound with a source in the story world. A specific new radio song can use Lyria in post.'},
       {term:'Non-diegetic', use:'A sound outside the story world. Score uses Google Lyria. Episode narration stays in the native video soundtrack.'},
     ],
+    composition: [
+      {term:'Negative Space', ko:'여백', koUse:'인물 바깥의 빈 공간이나 어둠으로 고립·압도·시선 방향을 설계한다.', use:'Empty or dark frame area around an off-centre subject that conveys isolation, scale or visual weight.'},
+      {term:'Short-Siding', ko:'리드룸 역이용', koUse:'시선이 향하는 쪽 여백을 의도적으로 지우고 인물을 가장자리로 밀어 막힘과 불안을 만든다.', use:'Placing the subject near the edge they look toward, removing look room to create pressure, unease or entrapment.'},
+      {term:'Headroom', ko:'헤드룸', koUse:'머리 위와 프레임 상단 사이 여백. 줄이거나 살짝 자르면 가까이 다가선 압박감을 높인다.', use:'Space between the top of the head and the upper frame edge; tightening or cropping it intensifies intimacy or pressure.'},
+      {term:'Catchlight', ko:'캐치라이트', koUse:'어두운 얼굴에서도 눈동자에 맺히는 작은 반사광. 역광 클로즈업에서 표정의 생기를 남긴다.', use:'A small light reflection in the eye that keeps a shadowed or backlit close-up readable and emotionally alive.'},
+    ],
   };
 }
 

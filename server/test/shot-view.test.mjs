@@ -107,3 +107,17 @@ test('viewpointLock returns take-lock clauses for ots, pov, rear, and non-object
   assert.equal(V.viewpointLock({ mode: 'front', perspective: 'direct' }, { moving: true }), '');
   assert.match(V.viewpointLock({ mode: 'rear', perspective: 'diegetic', perspectiveDetail: 'CCTV' }, { moving: true }), /diegetic screen or device view/);
 });
+
+test('shot.composition survives alongside view on unstaged shots, omits stock upper-third on tight MCU, and yields to stagingPreview', () => {
+  const view = { subject: 'Seoyeon at the rainy window', reason: 'Cornered unease', crop: 'Chest up facing left edge', mode: 'three-quarter-left', subjectId: 'seoyeon' };
+  const composition = { mode: 'intentional', subject: 'seoyeon', subjectKind: 'face', position: 'left', eyeHeight: 0.2, headroom: 'tight', lookRoom: 'none', movement: 'stationary', leadRoom: 'none', reason: 'Short-sided against the left edge for unease' };
+  const unstaged = P.assemble(P.frameOptions({ shot: { size: 'mcu', angle: 'eye', composition }, visual: { characters: ['seoyeon'], camera: { view } } })).prompt;
+  assert.match(unstaged, /headroom tight/i);
+  assert.match(unstaged, /screen-left/i);
+  assert.match(unstaged, /chest up, frame bottom at mid-chest/i);
+  assert.doesNotMatch(unstaged, /eyes near the upper third/i);
+
+  const staged = P.assemble(P.frameOptions({ shot: { size: 'mcu', angle: 'eye', composition }, visual: { characters: ['seoyeon'], camera: { view }, stagingPreview: { start: { path: 'preview.png', sha256: 'abc' } } } })).prompt;
+  assert.doesNotMatch(staged, /headroom tight/i);
+  assert.match(staged, /eyes near the upper third/i);
+});

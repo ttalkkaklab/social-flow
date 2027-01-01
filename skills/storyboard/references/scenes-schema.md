@@ -2068,12 +2068,16 @@ composition: {
 | `leadRoom` | required except none; `left`, `right`, `balanced`, `none` |
 | `reason` | required for intentional and none; none carries only mode and reason |
 
-**New authoring:** a shot with a structured opening view (`visual.camera.view`) has its
-framing intent written and needs no composition record; add one when headroom, look room or
-lead room must be fixed. On a board without views, record composition for visible faces,
-oriented subjects and directional action. Mark unrelated cuts `none` with a reason or omit the property. Body and object cuts
-do not require eye height. A POV normally has no visible face. An ECU of eyes can use
-`headroom:"cropped"`; an object insert uses `subjectKind:"object"`.
+**New authoring:** on a Blender-staged shot, `staging.camera` sets screen placement and
+negative space, and image requests omit `shot.composition` prose so it cannot contradict
+Image 1; if you also record `shot.composition` on a staged shot, match the actual Blender
+frame because video prompts still read it. On an unstaged shot with `visual.camera.view`,
+add `shot.composition` (or `shot.framing`) whenever headroom (`tight`/`cropped`), look room
+or short-sided lead room must be fixed — `assemble-bg-prompt.js` emits it alongside `view`.
+On a board without views, record composition for visible faces, oriented subjects and
+directional action. Mark unrelated cuts `none` with a reason or omit the property. Body and
+object cuts do not require eye height. A POV normally has no visible face. An ECU of eyes
+can use `headroom:"cropped"`; an object insert uses `subjectKind:"object"`.
 
 **Compatibility:** a scene with no composition records gets warnings on recognizable face,
 facing or gaze cuts. Once a scene uses composition, a missing relevant record is reported in the
