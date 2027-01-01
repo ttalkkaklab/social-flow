@@ -646,14 +646,38 @@ export async function restoreMotionTile(page,job,name) {
   await verify(page,job);
 }
 
-// A duplicate filename is safe only when one picker thumbnail has the exact
-// URL of the freshly observed registered media ID in this project.
+// A duplicate filename is safe only when one picker thumbnail matches the
+// freshly observed registered media ID URL (modulo Google resize suffixes
+// such as =s512-rw vs =s1600-rw) in this project.
 export function pickerAssetTarget({name,token,verifiedSrc,requireVerified=true}) {
   const options=[...document.querySelectorAll('[role=option]')].filter(e=>e.innerText.split('\n').includes(name));
   let candidates=options;
   if(requireVerified || options.length>1) {
     if(!verifiedSrc)return null;
-    candidates=options.filter(e=>e.querySelector('img')?.src===verifiedSrc);
+    const mediaKey=urlStr=>{
+      if(!urlStr)return null;
+      try {
+        const url=new URL(urlStr);
+        const resize=/=(?:[whs]\d+|d|no|nu|c|p|k|r[jwp]|l\d+|fv|fh|cc|ci|rp|e\d+|v\d+)(?:-(?:[whs]\d+|d|no|nu|c|p|k|r[jwp]|l\d+|fv|fh|cc|ci|rp|e\d+|v\d+))*$/i;
+        const slash=url.pathname.lastIndexOf('/'), dir=url.pathname.slice(0,slash+1), seg=url.pathname.slice(slash+1);
+        const semi=seg.lastIndexOf(';');
+        const nextSeg=semi>=0
+          ? (()=>{ const head=seg.slice(0,semi+1), param=seg.slice(semi+1), eq=param.indexOf('=');
+              return head+(eq>=0?param.slice(0,eq+1)+param.slice(eq+1).replace(resize,''):param.replace(resize,'')); })()
+          : seg.replace(resize,'');
+        if(nextSeg && !/^(?:\.|%2e){1,2}$/i.test(nextSeg)) {
+          const orig=url.pathname;
+          url.pathname=dir+nextSeg;
+          if(url.pathname!==dir+nextSeg)url.pathname=orig;
+        }
+        return url.href;
+      } catch { return urlStr; }
+    };
+    const wantKey=mediaKey(verifiedSrc);
+    candidates=options.filter(e=>{
+      const src=e.querySelector('img')?.src;
+      return src===verifiedSrc || (wantKey && mediaKey(src)===wantKey);
+    });
   }
   if(candidates.length!==1)return null;
   const target=candidates[0];
