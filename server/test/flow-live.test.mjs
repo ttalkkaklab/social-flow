@@ -61,6 +61,13 @@ test('duplicate picker names require a unique freshly verified thumbnail',async 
   options.unshift(one);
   options.push(option(b));
   assert.equal(pickerAssetTarget({name,token:'ambiguous',verifiedSrc:b}),null);
+  // Google Flow serves =s1600-rw on wide grid tiles while picker thumbnails use =s512-rw.
+  const wideOpt=option('https://flow.google.com/asb/wide=s512-rw');
+  options.splice(0,options.length,option('https://flow.google.com/asb/other=s512-rw'),wideOpt);
+  assert.deepEqual(pickerAssetTarget({name,token:'resized',verifiedSrc:'https://flow.google.com/asb/wide=s1600-rw'}),{selected:false});
+  assert.equal(wideOpt.attrs['data-flow-picker-token'],'resized');
+  options.push(option('https://flow.google.com/asb/wide=w256-rw'));
+  assert.equal(pickerAssetTarget({name,token:'resized-ambiguous',verifiedSrc:'https://flow.google.com/asb/wide=s1600-rw'}),null);
 });
 
 test('the editor consumes one prepared manifest and refuses direct, changed and replayed requests before opening Flow',async t=>{
