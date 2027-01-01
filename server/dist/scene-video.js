@@ -351,7 +351,8 @@ function fitSceneTimeline(timeline, members, scene, coverage, concise, step) {
     // Match an entire direction. A phrase quoted or negated in another direction is a separate instruction.
     const body = (text) => text.trim().replace(/[.\s]+$/, '');
     const drop = new Set([...(step >= 2 ? ['design'] : []),
-        ...(step >= 4 ? ['expression'] : [])]);
+        ...(step >= 4 ? ['expression'] : []),
+        ...(step >= 5 ? ['lighting_lock'] : [])]);
     return { ...timeline, shots: timeline.shots.map((shot, index) => {
             const card = members[index], notes = sceneShotNotes(card, concise), said = new Set();
             const keep = (text) => text && !said.has(body(text)) ? (said.add(body(text)), text) : '';

@@ -812,7 +812,12 @@ class SheetStage:
         cam = scene.camera
         meshes = {a['id']: [o for o in actors[a['id']][0].children_recursive if o.type == 'MESH']
                   for a in policy['actors']}
-        limit = 1 - 2 * policy['margin']
+        margin = policy['margin']
+        left_limit = 1 - 2 * policy.get('leftMargin', margin)
+        right_limit = 1 - 2 * policy.get('rightMargin', margin)
+        top_limit = 1 - 2 * policy.get('topMargin', margin)
+        bottom_limit = 1 - 2 * policy.get('bottomMargin', margin)
+        limit = 1 - 2 * margin
         scale, lenses, worst = math.inf, [], None
         for frame in range(1, scene.frame_end + 1):
             scene.frame_set(frame)
@@ -845,17 +850,28 @@ class SheetStage:
                                         f'Depth={depth.min():.6g}..{depth.max():.6g}, expected inside {c.data.clip_start:.6g}..{c.data.clip_end:.6g}.',
                                         max(0., float(c.data.clip_start-depth.min()), float(depth.max()-c.data.clip_end)), aid)
                         continue
-                    # Keep vertical crops for waist and chest shots. A wider
-                    # lens can reveal more of the body, so include its full width.
-                    extent = np.abs(points[:, :2 if actor['fullBody'] else 1] / depth)
-                    peak = max(peak, float(extent.max()))
+                    # Keep vertical crops for waist and chest shots, and respect asymmetric edge-pinned margins.
+                    ndc = points[:, :2] / depth
+                    x_min, x_max = float(ndc[:, 0].min()), float(ndc[:, 0].max())
+                    ratios = []
+                    if left_limit < 1.0 and x_min < 0:
+                        ratios.append(abs(x_min) / left_limit)
+                    if right_limit < 1.0 and x_max > 0:
+                        ratios.append(abs(x_max) / right_limit)
+                    if actor['fullBody']:
+                        y_min, y_max = float(ndc[:, 1].min()), float(ndc[:, 1].max())
+                        if bottom_limit < 1.0 and y_min < 0:
+                            ratios.append(abs(y_min) / bottom_limit)
+                        if top_limit < 1.0 and y_max > 0:
+                            ratios.append(abs(y_max) / top_limit)
+                    peak = max(peak, max(ratios) * limit if ratios else 0.)
                 if clipped:
                     continue
-                if not peak:
+                if not peak and left_limit < 1.0 and right_limit < 1.0:
                     self.check.invalid_geometry = True
                     self.check.fail('mesh', f'missing projected mesh for {aid} at frame {frame}.', group=aid)
                     continue
-                if scale * peak > limit:
+                if peak > 0 and scale * peak > limit:
                     scale = limit / peak
                     worst = {'actor': aid, 'frame': frame, 'extent': peak}
         if self.check.invalid_geometry:

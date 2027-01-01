@@ -286,18 +286,26 @@ function spaceSentence(opts) {
   if (layout) bits.push(layout.replace(/^from the camera[,:]\s*/i, ""));
   if (facing) bits.push(facing);
   if (eye && opts.eyeline.mode !== "none") bits.push(eye);
-  const composition = contract.compositionText(opts.composition);
-  if (composition) bits.push(composition);
+  const framing = contract.framingText(opts.framing, { eyeline: opts.eyeline, subject: opts.camera?.view?.subjectId });
+  if (framing) bits.push(framing);
+  else {
+    const composition = contract.compositionText(opts.composition);
+    if (composition) bits.push(composition);
+  }
   const errors = opts.depth ? contract.validateDepth(opts.depth) : [];
   if (errors.length) throw new Error('shot_depth_invalid: '+errors.join('. '));
   const depth = contract.depthText(opts.depth);
   if (depth) bits.push(depth);
   if (line) bits.push("keep " + line + " true in this frame");
   if (light) bits.push(light);
+  else if (opts.lighting) {
+    const compiledLight = contract.lightingText(opts.lighting, { phase: opts.frame === 'end' ? 'after' : 'before' });
+    if (compiledLight) bits.push(compiledLight);
+  }
   return bits.length ? "From the camera: " + bits.join(". ") + "." : "";
 }
 
-function frameSizeWords(size, camera, noPerson, cutRole) {
+function frameSizeWords(size, camera, noPerson, cutRole, framing) {
   const view = camera?.view;
   const kind = require('./shot-view.js').subjectKind(view, size, noPerson, cutRole);
   if (kind === 'person' && (view ? view.mode === 'rear' : camera?.rear)) {
@@ -305,7 +313,12 @@ function frameSizeWords(size, camera, noPerson, cutRole) {
     if (size === 'choker') return 'big close-up, the back of the head fills the frame';
   }
   const ladder = kind === 'person' ? SIZE_WORDS : SIZE_WORDS_OBJECT;
-  return ladder[size] || SIZE_WORDS[size] || size || '';
+  let words = ladder[size] || SIZE_WORDS[size] || size || '';
+  const headroom = framing?.headroom;
+  if (size === 'mcu' && headroom && !['natural', 'na'].includes(headroom)) {
+    words = words.replace(/,\s*eyes near the upper third/i, '');
+  }
+  return words;
 }
 
 // Keep the MCP frame path and the CLI on the same camera/composition inputs.
@@ -325,10 +338,12 @@ function frameOptions(scene, frame = 'start') {
   const framing = scope.framing(scene);
   return { frame, noPerson:require('./shot-view.js').withoutPeople(scene), cutRole:framing.cutRole, framingTerms:endpoint ? [] : scope.framingTerms(scene), omitFraming: endpoint, size: endpoint ? undefined : framing.size, angle: endpoint ? undefined : framing.angle,
     techniques: focus && rack ? sh.techniques.filter(t=>t.id!==rack.id) : sh.techniques, depth, camera, stillCamera: sh.render?.mode === 'still_camera' ? sh.render.camera : null,
-    ...(end ? { endState: scope.closingState(scene) } : { layout: sp.layout, facing: sp.facing, line: sp.line, light: sh.light ? undefined : sp.light,
+    framing: sh.framing, lighting: sh.lighting,
+    ownLight: Boolean(sh.light || (sh.lighting && sh.lighting.mode !== 'inherit_scene')),
+    ...(end ? { endState: scope.closingState(scene) } : { layout: sp.layout, facing: sp.facing, line: sp.line, light: sh.light || sh.lighting ? undefined : sp.light,
       composition: sh.composition, eyeline: sh.eyeline }),
-    // A view replaces camera crop/orientation, not actor placement or interaction.
-    ...(view ? { composition: undefined,
+    // A view replaces camera crop/orientation, never actor placement, framing balance or negative space.
+    ...(view ? {
       facing: end ? undefined : String(sp.facing || '').split(/(?<=[.!?;])\s+/)
         .filter(clause => !/^(?:faces?|facing|view(?:ed)? from|seen from) (?:the )?(?:camera|front|back|behind)[.!;]?$/i.test(clause.trim())).join(' ') } : {}) };
 }
@@ -428,7 +443,7 @@ function assemble(opts) {
   const tail = (opts.tail === undefined ? "the picture fills the frame from the top edge to the bottom edge" : opts.tail).trim();
 
   const view = require('./shot-view.js').checked(opts.camera?.view);
-  const sizeWords = frameSizeWords(size, opts.camera, opts.noPerson, opts.cutRole);
+  const sizeWords = frameSizeWords(size, opts.camera, opts.noPerson, opts.cutRole, opts.framing || opts.composition);
   const rollDeg = opts.camera?.rollDeg;
   const angleWords = anglePhrase(angle, rollDeg) || ANGLE_WORDS[angle] || angle || ANGLE_WORDS.eye;
   const unknown = [];
@@ -461,7 +476,7 @@ function assemble(opts) {
   const cameraWords = cameraSourceInstructions(opts);
   if (cameraWords) parts.push(cameraWords);
   if (opts.propPrompt) parts.push(opts.propPrompt);
-  parts.push(...styleSentences(opts.style));
+  parts.push(...styleSentences(opts.style, { omitDefaultLighting: Boolean(opts.ownLight || opts.light || opts.lighting) }));
   if (scene) parts.push(scene.replace(/[.!?\s]*$/, "") + ".");
   if (mood) parts.push(mood.replace(/[.!?\s]*$/, "") + ".");
   if (exclude) parts.push(exclude.replace(/[.!?\s]*$/, "") + ".");
@@ -514,13 +529,15 @@ function loadShot(file, index) {
 // The style sentences a generated still carries (visual-style.md): the preset's treatment, then
 // the episode materials, palette and lighting when the board wrote them. check-scenes.js refuses a
 // generated still whose bgPrompt lacks the treatment sentence ([style-missing]).
-function styleSentences(style) {
-  const { STYLES } = require("./production-mode.js");
+function styleSentences(style, { omitDefaultLighting = false } = {}) {
+  const { STYLES, stylePrompt } = require("./production-mode.js");
   if (!style || !STYLES[style.preset]) return [];
-  const out = [STYLES[style.preset].prompt];
-  for (const k of ["materials", "palette", "lighting"])
+  const out = [stylePrompt ? stylePrompt(style.preset, { omitDefaultLighting }) : STYLES[style.preset].prompt];
+  for (const k of ["materials", "palette", "lighting"]) {
+    if (k === "lighting" && omitDefaultLighting) continue;
     if (typeof style[k] === "string" && style[k].trim())
       out.push(k[0].toUpperCase() + k.slice(1) + ": " + style[k].trim().replace(/[.!?\s]*$/, "") + ".");
+  }
   return out;
 }
 

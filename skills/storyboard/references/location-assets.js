@@ -365,7 +365,7 @@ function context(win,index,dir,stage){
     const actors=openingActors(b,sheetModels);
     let openingReference;
     const opening=()=>openingReference??=shotCamera(m,{zoneId:b.zoneId,stateId:b.stateId,actors,cast,size:s.shot?.size,angle:s.shot?.angle,
-      rollDeg:s.visual?.camera?.rollDeg,
+      rollDeg:s.visual?.camera?.rollDeg, framing:s.shot?.framing,
       width:side.width,height:side.height,side,mustShow:b.mustShow,viewpoint:shotViewpoint(s),
       view,backgroundView:s.visual?.camera?.backgroundView,propSubject:openingProp(view,b.staging,sheetModels),
       lensMm:s.visual?.camera?.lensMm});
@@ -491,7 +491,15 @@ function portraitFit(ctx){
     && !s.visual?.characterInputs?.some(a=>a.character===id && (a.visibility==='hands_only' || view?.target && a.visibility==='body_only'))
     && !b.staging.actors.find(a=>a.id===id)?.sideCropReason?.trim())
     .map(({id,fullBody})=>({id,fullBody:fullBody || (full && id===view?.subjectId)}));
-  if(actors.length)return {margin:.05,actors};
+  if(actors.length){
+    const fr=s.shot?.framing;
+    const h=fr?.subjectPlacement?.horizontal;
+    const edgePinned=fr?.balance==='short_sided' || h==='far-left' || h==='far-right';
+    const leftMargin=edgePinned && (h==='far-left' || h==='left-third') ? 0 : .05;
+    const rightMargin=edgePinned && (h==='far-right' || h==='right-third') ? 0 : .05;
+    const topMargin=['tight','oppressive','cropped'].includes(fr?.headroom) ? 0 : .05;
+    return {margin:.05, ...(leftMargin!==.05?{leftMargin}:{}), ...(rightMargin!==.05?{rightMargin}:{}), ...(topMargin!==.05?{topMargin}:{}), actors};
+  }
 }
 // A shot may change scale mid-move. Its opening size cannot describe every marked composition.
 function guideFraming(guide,ids,regions,focus,fail){
@@ -1314,7 +1322,7 @@ function hitsBody(p,q,x){
  * The camera a shot's size and angle ask for in this set: aimed at the shot's blocked cast (or the set when
  * nobody is blocked), from the side the reference camera stands on, distance fitted to the lens's field of view.
  */
-function shotCamera(m,{zoneId,stateId,actors=[],cast=[],size,angle,rollDeg,width,height,side,mustShow=[],viewpoint,view,backgroundView,propSubject,lensMm:authoredLens}){
+function shotCamera(m,{zoneId,stateId,actors=[],cast=[],size,angle,rollDeg,framing,width,height,side,mustShow=[],viewpoint,view,backgroundView,propSubject,lensMm:authoredLens}){
   const V=require('./shot-view.js');V.checked(view);
   const framingConflicts=V.framingConflicts(size,view,'',!cast.length);
   if(framingConflicts.length)throw new Error('shot_framing_conflict: '+framingConflicts.join('; '));
@@ -1440,7 +1448,12 @@ function shotCamera(m,{zoneId,stateId,actors=[],cast=[],size,angle,rollDeg,width
       // The detail itself is centred. Identity references do not force the face into this crop.
       u=people.length?facing(people[0]):[0,-1];
     } else if(people.length&&size!=='insert'&&size!=='cutaway'){
-      const [lo,hi]=PERSON_SPAN[frame],bottom=Math.min(...people.map(x=>actorVerticalAt(x,lo))),top=Math.max(...people.map(x=>actorVerticalAt(x,hi)));
+      const [rawLo,rawHi]=PERSON_SPAN[frame];
+      const baseSpan=Math.max(.05,rawHi-rawLo);
+      const hr=framing?.headroom;
+      const lo=rawLo;
+      const hi=hr==='vast'?rawHi+baseSpan*.35:hr==='generous'?rawHi+baseSpan*.12:hr==='tight'?Math.min(rawHi,1.015):hr==='oppressive'?Math.min(rawHi,1.002):hr==='cropped'?Math.min(rawHi,.965):rawHi;
+      const bottom=Math.min(...people.map(x=>actorVerticalAt(x,lo))),top=Math.max(...people.map(x=>actorVerticalAt(x,hi)));
       // A leaning body runs through the crop at a slant: centre on the part shown, not on the head alone.
       const ends=people.map(shown),mid=i=>ends.reduce((s,[p,q])=>s+(p[i]+q[i])/2,0)/people.length;
       const centre=[mid(0),mid(1)];
@@ -1583,6 +1596,22 @@ function shotCamera(m,{zoneId,stateId,actors=[],cast=[],size,angle,rollDeg,width
           if(lensMm-wide>=.5)warnings.push(`a shown person stands near the lens${effectiveRoll?' under camera roll':''}, so it widens from ${lensMm.toFixed(0)} to ${wide.toFixed(0)} mm to keep every shown head in frame`);lensMm=wide;}
       }
     }
+    // Apply authored horizontal framing offset (edge_isolated / short_sided / rule_of_thirds / prop_counterweight).
+    if(framing?.subjectPlacement && !view?.target && !pov){
+      const sp=framing.subjectPlacement, wideFrame=width>=height;
+      const defaults={'far-left':wideFrame?.22:.28,'left-third':.33,center:.5,'right-third':.67,'far-right':wideFrame?.78:.72};
+      const anchorX=typeof sp.anchorX==='number'&&Number.isFinite(sp.anchorX)?sp.anchorX:defaults[sp.horizontal];
+      if(anchorX!==undefined && Math.abs(anchorX-.5)>=.02){
+        const basis=require('./world-projection.js').basisFromTarget(position,target,effectiveRoll);
+        if(basis){
+          const dist=Math.hypot(...position.map((v,i)=>v-target[i]));
+          const visW=2*dist*(18/lensMm);
+          // Shifting the aim point right moves the subject left in screen space.
+          const shift=(.5-anchorX)*visW;
+          target=[target[0]+basis.right[0]*shift, target[1]+basis.right[1]*shift, target[2]+basis.right[2]*shift];
+        }
+      }
+    }
   }
   if(a==='worm'){
     const pitchUp=Math.atan2(target[2]-position[2],Math.hypot(position[0]-target[0],position[1]-target[1]))/deg;
@@ -1682,7 +1711,7 @@ function shotFrame(win,index,dir,{manifest,guideFrame,cast=[],size,angle,width,h
       guideImage,start:guide.start,end:guide.end,prompt:locationPrompt(m,{...visibleBinding,zoneId},'start',true),endPrompt:locationPrompt(m,bound,'end',true),warnings};
   }
   const viewpoint=shotViewpoint(s);
-  const shot=shotCamera(m,{zoneId:bound?.zoneId,stateId,actors:C.actorsAt(blocking,'start'),cast,size,angle,rollDeg:cam.rollDeg,width:w,height:h,side:ref,mustShow:bound?.mustShow||[],viewpoint,view:cam.view,backgroundView:cam.backgroundView??'front',lensMm:cam.lensMm});
+  const shot=shotCamera(m,{zoneId:bound?.zoneId,stateId,actors:C.actorsAt(blocking,'start'),cast,size,angle,rollDeg:cam.rollDeg,framing:s.shot?.framing,width:w,height:h,side:ref,mustShow:bound?.mustShow||[],viewpoint,view:cam.view,backgroundView:cam.backgroundView??'front',lensMm:cam.lensMm});
   // Text cannot specify a Blender transform. Without an authored endpoint a moving shot uses text for its landing,
   // rather than locking its end image to a second render of the opening camera.
   const fixed=/^(static|fixed|locked)/i.test(String(cam.movement||'').trim());

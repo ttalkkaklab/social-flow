@@ -291,3 +291,34 @@ test('viewpoint locks cover OTS, POV, rear and non-objective perspectives with p
   const delegated = viewpointLockWords({ mode: 'ots', viewerId: 'mina' }, { viewpointLock: () => 'Custom lock from shot-view' });
   assert.equal(delegated, 'Custom lock from shot-view.');
 });
+
+test('short-sided framing and low-key lighting emit positive anti-recentering and lighting_lock parts', () => {
+  const shot = {
+    id: 's0042',
+    shot: {
+      size: 'cu', angle: 'eye',
+      framing: {
+        balance: 'short_sided',
+        subjectPlacement: { subjectId: 'seoyeon', horizontal: 'far-left' },
+        leadRoom: { state: 'short-sided' },
+        headroom: 'tight',
+      },
+      lighting: {
+        mode: 'angle_and_exposure', keyDirection: 'rear-right-rim', contrastLevel: 'high_contrast_low_key',
+        faceExposure: 'front_in_shadow_rim_only', eyeLight: { mode: 'pinpoint_catchlight' },
+        backgroundFalloff: 'dark_suppressed',
+      },
+    },
+    visual: { camera: { movement: 'static' } },
+  };
+  const parts = shotVisualParts(shot, {}, {}, '');
+  const lockPart = parts.find(p => p.kind === 'lighting_lock');
+  assert.ok(lockPart);
+  assert.match(lockPart.text, /Lighting continuity: preserve the opening's deep front-face shadow and rear rim light, tiny eye catchlight, and dark background falloff/i);
+  assert.equal(NEG_RE.test(lockPart.text), false, lockPart.text);
+  NEG_RE.lastIndex = 0;
+  const framingLock = parts.find(p => p.kind === 'view' && /Maintain the asymmetric off-center framing/i.test(p.text));
+  assert.ok(framingLock);
+  assert.equal(NEG_RE.test(framingLock.text), false, framingLock.text);
+  NEG_RE.lastIndex = 0;
+});
