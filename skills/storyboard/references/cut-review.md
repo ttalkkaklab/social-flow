@@ -117,13 +117,15 @@ verdict `unclear`, in the reader's words, at the event where the passage starts:
 Send the cuts to the writer beside them as notes, since a taste for a shorter
 version is no reason to stop a story. Save one concern per passage even when several
 lists name it. Add none for a passage that already has an open one. The writer
-repairs them in one pass or gives a reason to keep a passage. The fresh reader of
-that version freezes the same lists, then sees the open concerns with the writer's
-reasons and closes each one as in step 5 below. Quote the passage, what replaced it
-or, after a deletion, the line before the gap. What is still open after that goes to
-the owner. When the owner keeps it, the same reader closes it as `intentional` with
-the owner's reason. The items name lines and actions, so moving a sequence boundary
-clears none of them.
+repairs them all in one pass or gives a reason to keep a passage. The fresh reader
+of that version freezes the same lists, then sees the open concerns with the
+writer's reasons and closes each one as in step 5 below. Quote the passage, what
+replaced it or, after a deletion, the line before the gap. The [two repair
+rounds](../../_shared/production-workflow.md#commission-a-review-once-the-board-can-pass-it) for
+the story read cover this too. What is still open then goes to the owner. When the
+owner keeps it, the last reader closes it as `intentional` with the owner's reason,
+without another read. The items name lines and actions, so moving a sequence
+boundary clears none of them.
 
 An episode whose story was approved before this read existed keeps that approval. On its
 board give the owner what these questions turn up as a note with the seconds it takes.

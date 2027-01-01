@@ -499,7 +499,7 @@ before moving to complete scenes. Carry the verified details and constraints int
 
 ## 3. Plan each sequence, then its scenes and shots
 
-For every channel, [check the six stages and playback budget](references/story-pacing.md#time-each-sequence) before assigning shots. Read `sequences[].timing` again after assigning them. Keep each edited sequence between 30 and 80 seconds inclusive, aiming for 30–50, with one governing question. Rework a long setup before generating takes.
+For every channel, [check the six stages and playback budget](references/story-pacing.md#time-each-sequence) before assigning shots. Read `sequences[].timing` again after assigning them. Keep each edited sequence between 30 and 80 seconds inclusive with one governing question, aiming for 30–50 outside `isekai-minimap`. Rework a long setup before generating takes.
 
 **Plan every board by sequence.** Each sequence owns one ordered set of six steps in `STRUCTURE.sequences[].steps`. Never nest another story unit inside it. Start from the detailed story. Give each sequence a goal, conflict and attempt, clue or unexpected result, change of feeling and judgment, new choice and the event that choice causes. Check who can perceive the clue. A sequence may cross production boundaries, and several sequences can share one location. For each shot plan the viewer's `feel` and `info` before choosing camera work.
 

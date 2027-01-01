@@ -24,7 +24,7 @@ For any fiction pitch, sequence or rewrite, trace [what each character can know]
 
 For new fast serial fiction or a requested sequence limit, apply [story pacing](../storyboard/references/story-pacing.md) before locking dialogue. Compare a direct answer with a wish, a deflection and a silent choice. Carry the selected genre profile, performed turns and intended reinterpretations in `scenario-json.pacing`. Review the longest waits and supply the independent observations with the existing handoff.
 
-For every channel, [time each sequence](../storyboard/references/story-pacing.md#time-each-sequence) before drafting the shots. For `isekai-minimap`, also use version 2 with the fantasy profile. Give each sequence one governing question and 30–80 seconds, aiming for 30–50. End it on the answer and the reaction that lets it land. When it ends too soon, develop a consequence it already has.
+For every channel, [time each sequence](../storyboard/references/story-pacing.md#time-each-sequence) before drafting the shots. For `isekai-minimap`, also use version 2 with the fantasy profile. Give each sequence one governing question and 30–80 seconds, aiming for 30–50 outside `isekai-minimap`. End it on the answer and the reaction that lets it land. When it ends too soon, develop a consequence it already has.
 
 For pivotal choices, test the version without the setup first. Record what the person knows, how they learned it, what they just tried and what remains a guess in the [choice review](../storyboard/references/story-pacing.md#test-the-choice-before-writing-the-setup).
 
