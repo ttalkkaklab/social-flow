@@ -66,8 +66,7 @@
   const comparable = (a, b) => hangul(a) === hangul(b);
   const slugOf = sc => sc.place.trim() + ' / ' + sc.time.trim();
   /* A wide sets the place, a close pays the moment — coverage is one of each (directing-grammar §6.1–2).
-     Coverage takes fs as a scene's wide (a whole body in its room still frames the place); the
-     close-opening debt in check-scenes.js and the approval page is stricter and fs does not pay it. */
+     Coverage takes fs as a scene's wide (a whole body in its room still frames the place). */
   const WIDE = ['els', 'ls', 'ws', 'fs', 'mfs'];
   const CLOSE = ['mcu', 'cu', 'choker', 'ecu'];
   const SIZE_RANK = { els: 0, ls: 1, ws: 1, fs: 2, mfs: 3, ms: 4, mcu: 5, cu: 6, choker: 7, ecu: 8, insert: 8 };

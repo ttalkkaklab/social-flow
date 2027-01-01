@@ -94,10 +94,10 @@ take. Existing source recordings can play their original audio.
 
 ## Worked cases
 
-- **A asks, B answers, A reacts aloud (with a prop and a bystander in the room).** Keep A–B–A, the prop handoff, B's startled expression and a nearby bystander (`bystanders` / `backgroundAction`) in one readable camera run when the timed lines fit `min(14 s, route maxSeconds)` and the route's voice slots. Do not split standalone micro-shots for the prop, startled face, speaker turn and bystander, and do not estimate shot counts from average clip durations. Choose a reverse or dedicated insert (such as a small printed date on paper with `requiresRead: true` and a specific `keepCutReason`) when a decisive cue is physically hidden or illegible in the shared view. Preserve the words, speakers and delivery across any justified cut.
+- **A asks, B answers, A reacts aloud (with a prop and a bystander in the room).** Keep A–B–A, the prop handoff and a nearby bystander (`bystanders` / `backgroundAction`) in one readable camera run when the timed lines fit `min(14 s, route maxSeconds)` and the route's voice slots. Do not cut for a prop, speaker turn or bystander alone, and do not estimate shot counts from average clip durations. When B's startled expression changes what the exchange means, give it the view where it [wins the frame](directing-grammar.md#the-deciding-change-wins-the-frame): B alone, an OTS that B dominates or a move that lands in time. Choose a dedicated insert (such as a small printed date on paper with `requiresRead: true` and a specific `keepCutReason`) when a decisive cue is hidden or illegible in the shared view. Preserve the words, speakers and delivery across any justified cut.
 - **A continues for three lines:** one sustained view can carry all three; the view may
   show A, the listener or a meaningful action. Do not add cutaways just to vary the sizes.
-- **Both faces readable:** keep both in frame and only the current speaker mouths the line.
+- **Both faces readable, and the one that changes wins the frame:** keep both in frame and only the current speaker mouths the line.
 - **A thinks, then speaks:** hold on A’s closed mouth for the thought. Give the video model its exact words as private voiceover. In the next shot A says the audible reply with visible lip movement.
 - **Silent action/reaction:** image2video with no invented dialogue or TTS take.
 

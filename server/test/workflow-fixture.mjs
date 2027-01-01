@@ -5,6 +5,10 @@ import { readFileSync } from 'node:fs';
 import { evaluateWindowScript } from '../../skills/_shared/scenes-vm.js';
 import { cameraReviewPacket, recordSceneCameraReview } from '../dist/scene-camera-review.js';
 
+// A v2 approval answers for each frame. Tests about something else take these answers.
+export const attended = review => ({...review,assessments:review.assessments.map(row => ({attention:{
+  first:'The lit subject of '+row.shotIds.join(' and ')+'.',change:'It moves on the cue in '+row.shotIds.join(' and ')+'.',rival:'The dim wall behind it stays soft.'},...row}))});
+
 // Media and routing fixtures start after editorial review. Use the production receipt format
 // so those tests still exercise its revision and shot coverage checks.
 export function reviewedFixture(episode, board, sceneNo) {
@@ -31,10 +35,10 @@ export function reviewedFixture(episode, board, sceneNo) {
         } : {}),
       };
     });
-    recordSceneCameraReview(episode, board, no, packet.revision, {
+    recordSceneCameraReview(episode, board, no, packet.revision, attended({
       reviewer:'Independent fixture reviewer', independent:true, verdict:'ready', assessments,
       ...(packet.lastReview?.verdict === 'needs_changes' ? {corrections:'Verified updated fixture staging.'} : {}),
-    });
+    }));
   }
 }
 export const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=', 'base64');

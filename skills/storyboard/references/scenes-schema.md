@@ -285,7 +285,7 @@ One short is a book, a sequence is a paragraph, a scene is a sentence, a shot is
 
 A short is usually one sequence. A scene breaks when place or time changes, or a completed
 value turn gives way to a new event. Within it, keep a continuous exchange or action in one
-shot when its framing can show all relevant cues. Split when a new view changes what the
+shot while its framing lets the deciding change win. Split when a new view changes what the
 viewer notices. On version 2 a new sentence or reply can stay on the same shot.
 
 `type` (cover/points/quote/broll/outro) is the kind of screen. The **playback role** is `beat`.

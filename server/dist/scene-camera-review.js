@@ -27,6 +27,11 @@ const conflictResolution = z.object({
 const assessment = z.object({ shotIds: z.array(text).min(1), observation: text, alternative: text, reason: text,
     modelDiscretion: z.literal(true).optional().describe('For one legacy shot without a camera decision, explicitly leave its camera to the model and explain why.'),
     conflictResolutions: z.array(conflictResolution).min(1).optional().describe('Required per unresolved conflict on this shot before recording ready without revising the board.'),
+    attention: z.object({
+        first: text.describe('What drew your eye first in the frame, or in the planned crop before pictures exist. Write it before reading feel, info or why.'),
+        change: text.describe('What looks different just before and just after the trigger, and on whom or what.'),
+        rival: text.describe('The strongest competing face, object or action, with its size when measured, and why it loses. Record needs_changes when it wins.'),
+    }).strict().optional().describe('Required on a shot-video v2 board for each photographic shot this review approves, in a row of its own.'),
 }).strict();
 export const cameraAssessment = z.object({
     reviewer: text, independent: z.literal(true), verdict: z.enum(['ready', 'needs_changes']), assessments: z.array(assessment).min(1),
@@ -1021,6 +1026,24 @@ function assertConsequentialConflictsReviewed(packet, review, recorded) {
         }
     }
 }
+const plainWords = (s) => s.normalize('NFC').toLowerCase().replace(/[\p{P}\s]+/gu, ' ').trim();
+const superficial = (fields) => new Set(fields).size !== fields.length ||
+    fields.some(s => !s || SUPERFICIAL_RESOLUTION_RE.test(s) || /^(?:n a|none|tbd|todo|확인|좋음|통과|적절|이상 없음|문제 없음|오케이|승인)$/u.test(s));
+/** A face can be readable and still lose the frame. Every shot a new approval covers answers for its own frame; saved receipts are never asked. */
+function assertAttention(review, approved) {
+    const seen = new Set();
+    const missing = approved.filter(id => {
+        const row = review.assessments.find(r => r.shotIds.includes(id));
+        if (!row?.attention || row.shotIds.length !== 1)
+            return true;
+        const fields = [row.attention.first, row.attention.change, row.attention.rival].map(plainWords), key = JSON.stringify(fields);
+        return superficial(fields) || seen.has(key) || !seen.add(key);
+    });
+    if (missing.length)
+        throw new Error('camera_review_attention: ' + missing.join(', ') + ' each need a row of their own with attention: ' +
+            'first (what drew your eye before you read the intent), change (what looks different before and after the trigger, and on whom) ' +
+            'and rival (the strongest competing face or action and why it loses). Record needs_changes when the rival wins the frame.');
+}
 function validateReview(packet, review, isV2, recorded = false) {
     const ids = new Set(packet.shots.map(s => s.id));
     const assessed = new Set(review.assessments.flatMap(row => row.shotIds));
@@ -1052,13 +1075,11 @@ function validateReview(packet, review, isV2, recorded = false) {
     if (missing.length)
         throw new Error(cameraDecisionRequired(coverage, missing));
     assertConsequentialConflictsReviewed(packet, review, recorded);
-    const normalize = (s) => s.normalize('NFC').toLowerCase().replace(/[\p{P}\s]+/gu, ' ').trim();
     const seenRows = new Set();
     const seenShots = new Set();
     for (const row of review.assessments) {
-        const fields = [row.observation, row.alternative, row.reason].map(normalize);
-        if (fields.some(s => !s || SUPERFICIAL_RESOLUTION_RE.test(s) || /^(?:n a|none|tbd|todo|확인|좋음|통과|적절|이상 없음|문제 없음|오케이|승인)$/u.test(s)) ||
-            new Set(fields).size !== fields.length || (isV2 && seenRows.has(JSON.stringify(fields)))) {
+        const fields = [row.observation, row.alternative, row.reason].map(plainWords);
+        if (superficial(fields) || (isV2 && seenRows.has(JSON.stringify(fields)))) {
             throw new Error('camera_review_superficial: ' + row.shotIds.join(', ') + ' needs a visible cue, a different framing or move, and a reason tied to the cue.');
         }
         seenRows.add(JSON.stringify(fields));
@@ -1070,7 +1091,10 @@ function validateReview(packet, review, isV2, recorded = false) {
     }
 }
 export function recordSceneCameraReview(episode, board, sceneNo, expectedRevision, input, expectedFileHash, shotId) {
-    const { openShotIds, ...review } = cameraAssessment.parse(input);
+    const { openShotIds, ...reading } = cameraAssessment.parse(input);
+    // Installed builds read assessment rows strictly, so the answers are kept under diagnostics.
+    const attention = Object.fromEntries(reading.assessments.flatMap(row => row.attention ? row.shotIds.map(id => [id, row.attention]) : []));
+    const review = { ...reading, assessments: reading.assessments.map(({ attention: _attention, ...row }) => row) };
     const previous = receiptAt(episode, sceneNo, undefined, shotId);
     const notes = playbackNotes().receipt(join(episode, 'storyboard'), sceneNo);
     const context = cameraContext(episode, board);
@@ -1081,11 +1105,15 @@ export function recordSceneCameraReview(episode, board, sceneNo, expectedRevisio
     const ownShots = load('../../skills/storyboard/references/shot-video.js').isShotVideo(board);
     if (openShotIds && (review.verdict !== 'needs_changes' || shotId || !ownShots || openShotIds.some(id => !packet.shots.some(s => s.id === id))))
         throw new Error('camera_review_open_shots: list shots of the reviewed scene that have to change, with verdict needs_changes on a shot-video board.');
-    validateReview(packet, review, load('../../skills/storyboard/references/shot-moments.js').composed(board));
+    const isV2 = load('../../skills/storyboard/references/shot-moments.js').composed(board);
+    validateReview(packet, review, isV2);
     const sceneObj = board.STRUCTURE?.scenes?.find(s => s.no === sceneNo);
     const sceneCards = (board.SCENES ?? []).filter(s => s.scene === sceneNo);
     // A partial objection approves every shot it does not name, under the same terms as ready.
     const approves = (id) => review.verdict === 'ready' || !!openShotIds && !openShotIds.includes(id);
+    if (isV2)
+        assertAttention(reading, (shotId ? sceneCards.filter(s => s.id === shotId) : sceneCards)
+            .map((card, i) => ({ card, id: card.id ?? 'shot-' + (i + 1) })).filter(({ card, id }) => approves(id) && isPhotographicShot(sceneObj, card)).map(({ id }) => id));
     const rejected = previous.record?.verdict === 'needs_changes' ? previous.record : undefined;
     const named = rejected?.diagnostics?.openShotIds;
     const resolves = !!rejected && (named ?? packet.shots.map(s => s.id)).some(approves);
@@ -1112,7 +1140,7 @@ export function recordSceneCameraReview(episode, board, sceneNo, expectedRevisio
         : previous.record?.approvedBaseline ?? (previous.record?.verdict === 'ready' ? previous.record.shotDirections : undefined);
     const receipt = (scoped, approvedBaseline) => receiptSchema.parse({
         version: 1, sceneNo, revision: packet.base, directionRevision: packet.directionRevision, pictures: packet.pictures,
-        diagnostics: { ...packet.diagnostics, ...(ownShots ? { scoped } : {}), ...(openShotIds ? { openShotIds } : {}) }, shotDirections, ...(rejectedShots ? { rejectedShots } : {}), ...(approvedBaseline ? { approvedBaseline } : {}),
+        diagnostics: { ...packet.diagnostics, ...(ownShots ? { scoped } : {}), ...(openShotIds ? { openShotIds } : {}), ...(Object.keys(attention).length ? { attention } : {}) }, shotDirections, ...(rejectedShots ? { rejectedShots } : {}), ...(approvedBaseline ? { approvedBaseline } : {}),
         reviewedAt: new Date(Math.max(Date.now(), (Date.parse(peers.latest) || 0) + 1)).toISOString(), ...review,
         ...(rejected && review.verdict === 'ready' ? { correctedRevision: rejected.revision } : {}),
     });

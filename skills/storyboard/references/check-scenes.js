@@ -943,41 +943,6 @@ function check(win, fmt, opts) {
     catch (e) { bad('edit plan', e.message); }
   }
 
-  /* Establish, then close (directing-grammar §2 · §6 rule 2). A scene that opens close — the
-     mcu hook, a cu, an insert — owes the place, the head count and the distance to the next
-     picture shot; fs and ms show a body, not a place, and an HTML explanation screen pays
-     nothing. A warning: the reviewer weighs a written reason. */
-  {
-    const CLOSE_OPEN = ['mcu', 'cu', 'choker', 'ecu', 'insert'];
-    const PAYS = ['els', 'ls', 'ws', 'mfs'];
-    const EXPLAIN = ['motion_html', 'data_graph', 'editorial_html', 'object_html', 'character_html'];
-    const isScreen = (s) => s.shot && s.shot.render && EXPLAIN.indexOf(s.shot.render.mode) !== -1;
-    const byScene = new Map();
-    scenes.forEach((s, i) => {
-      if (s.type === 'outro' || isScreen(s)) return;
-      const key = s.scene == null ? 'shot ' + (i + 1) : String(s.scene);
-      if (!byScene.has(key)) byScene.set(key, []);
-      byScene.get(key).push({ s, i });
-    });
-    // A scene returning to a place an earlier scene already laid out with a wide carries no debt —
-    // the viewer still holds the room (directing-grammar §6 rule 2). The place is sceneSlug's first half,
-    // whitespace removed the way structure-contract.js keys places.
-    const placeOf = (s) => String(s.sceneSlug || '').split('/')[0].replace(/\s+/g, '');
-    const seenWide = new Set();
-    byScene.forEach((rows, key) => {
-      const coverageSize = card => {
-        const frame = require('./scene-direction.js').framing(card);
-        return frame.size || frame.cutRole;
-      };
-      const first = coverageSize(rows[0].s), second = rows[1] && coverageSize(rows[1].s);
-      const place = placeOf(rows[0].s);
-      const known = place && seenWide.has(place);
-      if (CLOSE_OPEN.indexOf(first) !== -1 && rows[1] && second && PAYS.indexOf(second) === -1 && !known)
-        warn('shot ' + (rows[1].i + 1), `scene ${key} opens on ${first} and the next picture shot is ${second} — the close opening owes a frame that shows the place and the relationship that says where this is; fs and ms show a body, not a place (directing-grammar §6 rule 2)`);
-      if (place && rows.some((r) => PAYS.indexOf(coverageSize(r.s)) !== -1)) seenWide.add(place);
-    });
-  }
-
   // Size and eye-level angle do not establish a jump cut: subjects, reverse views and
   // reactions may change. storyboard_read.boundaryReview exposes each join for review.
 
@@ -2180,22 +2145,6 @@ function selftest() {
            Object.assign({}, goodShot, { scene: 2, shot: { feel: 'a', size: 'ls', angle: 'eye', info: 'one', infoType: 'other' } }),
            Object.assign({}, goodShot, { scene: 2, shot: { feel: 'b', size: 'ls', angle: 'eye', info: 'two', infoType: 'statistic', render: { mode: 'data_graph', purpose: 'compare', reason: 'x' } } })])
        .some((f) => /jump cut/.test(f.what)));
-  ok('a scene opening on the mcu hook followed by an insert owes its wide',
-     run([Object.assign({}, cover, { scene: 1 }), Object.assign({}, goodShot, { scene: 1, shot: { feel: 'a', size: 'insert', angle: 'eye', info: 'one', infoType: 'other' } }),
-          Object.assign({}, goodShot, { scene: 2, shot: { feel: 'b', size: 'ls', angle: 'eye', info: 'two', infoType: 'other' } }), ctaShot])
-       .some((f) => f.level === 'warn' && /close opening owes/.test(f.what) && f.where === 'shot 2'));
-  ok('a scene returning to a place an earlier scene laid out with a wide owes nothing',
-     !run([Object.assign({}, cover, { scene: 1, sceneSlug: '마당 / 아침' }),
-           Object.assign({}, goodShot, { scene: 1, sceneSlug: '마당 / 아침', shot: { feel: 'a', size: 'ls', angle: 'eye', info: 'one', infoType: 'other' } }),
-           Object.assign({}, goodShot, { scene: 2, sceneSlug: '마당 / 낮', shot: { feel: 'b', size: 'insert', angle: 'eye', info: 'two', infoType: 'other' } }),
-           Object.assign({}, goodShot, { scene: 2, sceneSlug: '마당 / 낮', shot: { feel: 'c', size: 'mcu', angle: 'eye', info: 'three', infoType: 'other' } }), ctaShot])
-       .some((f) => /close opening owes/.test(f.what)));
-  ok('an ls after the mcu hook pays the debt, and an explanation screen between them is skipped',
-     !run([Object.assign({}, cover, { scene: 1 }),
-           Object.assign({}, goodShot, { scene: 1, shot: { feel: 'a', size: 'insert', angle: 'eye', info: 'one', infoType: 'other', render: { mode: 'data_graph', purpose: 'compare', reason: 'x' } } }),
-           Object.assign({}, goodShot, { scene: 1, shot: { feel: 'b', size: 'ls', angle: 'eye', info: 'two', infoType: 'other' } }),
-           Object.assign({}, goodShot, { scene: 1, shot: { feel: 'c', size: 'insert', angle: 'eye', info: 'three', infoType: 'other' } }), ctaShot])
-       .some((f) => /close opening owes/.test(f.what)));
   const axis = (line, azimuth, extra) => Object.assign({}, goodShot, { scene: 2,
     shot: Object.assign({}, goodShot.shot, { size: 'ms', info: 'axis ' + azimuth, space: { frame: 'camera', layout: 'A와 B', facing: '서로 마주 본다', line }, coverage: { azimuth } }, extra || {}) });
   const axisStructure = { version: 'structure-v1', scenes: [
