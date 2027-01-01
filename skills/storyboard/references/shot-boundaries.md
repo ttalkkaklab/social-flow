@@ -167,7 +167,7 @@ Write the path as physical travel. A cut to the boat from across the water start
 
 If the arch never obscures the destination and the path is clear, omit the via picture. On a fixed setup write changes in light, expression and object state as video action. Draw the opening of the next setup at its cut. Finish each anchor with `shot_image` and its one-based `guideFrame`. Read `storyboard_read.sceneCameraPlans` for missing or misplaced anchors. In `video_plan.requiredPictures`, match each anchor to the input actually bound on that shot. When the operation runs out of inputs, split at a different setup or choose a supported operation; the move retains its two ends and every required waypoint.
 
-The other beats of the scene take a state too. A wordless decision can breathe, a spoken line holds for its reason and the rest lock or go to the model:
+The other beats of the scene take a state too. A wordless decision can breathe, a spoken line holds for its reason or moves on a cue of its own, and the rest lock or go to the model:
 
 ```json
 {

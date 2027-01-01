@@ -79,3 +79,14 @@ test('a shot light replaces the scene lighting for that shot only', () => {
   assert.deepEqual(rows.map(row => [row.lighting.value, row.shotLight?.value]),
     [['Noon sun.', undefined], ['One candle.', undefined], ['Noon sun.', 'Old key.'], ['Noon sun.', undefined]]);
 });
+
+test('a dolly that turns too far reports its sideways and vertical parts apart', () => {
+  const report = target => {
+    const shot = {...card('s0004','leave'), shot:{location:{staging:{camera:[
+      {at:0,position:[0,-2,2],target:[0,0,1],lensMm:35}, {at:1,position:[0,-4,1.5],target,lensMm:35}]}}}};
+    return direction.cameraAdvice({STRUCTURE:{scenes:[scene({cameraMoves:[full]})]}, SCENES:[...cards().slice(0,3), shot]})
+      .find(row => row.code === 'camera_route_shape')?.what;
+  };
+  assert.match(report([0,0,1.5]), /0° sideways, tilt -27° to 0°/);
+  assert.match(report([4,0,1.5]), /45° sideways/);
+});

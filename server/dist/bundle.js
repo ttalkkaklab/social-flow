@@ -103697,7 +103697,7 @@ var init_shot_size = __esm({
         cue: /배경|뒤편|뒤에서|뒷문|복도|\b(background|behind|doorway|corridor|hallway)\b/i,
         size: "ws",
         angleHint: "eye or elevated view with a clear sightline past the subject to the threat",
-        moveHint: "hold the two planes or reveal the threat with a restrained lateral move",
+        moveHint: "hold the two planes when the viewer knows first; cut, pan or rack to the threat when both learn it together",
         depthHint: "keep the person and the danger behind them sharp together",
         recommendedDepth: "deep",
         recommendedAngles: ["eye", "high"],
@@ -103730,7 +103730,7 @@ var init_shot_size = __esm({
         cue: pureSpatialCue,
         size: "ws",
         angleHint: "eye or elevated angle that clarifies spatial orientation",
-        moveHint: "static hold or pan/track that connects subject and spatial cue",
+        moveHint: "hold, pan or track when the viewer may see the space first; when the person learns it with the viewer, start on the face and pull back to this size",
         depthHint: "deep focus across both the observer and the spatial evidence",
         recommendedDepth: "deep",
         recommendedAngles: ["eye", "high"],
@@ -103742,7 +103742,7 @@ var init_shot_size = __esm({
         excludeCue: face,
         size: "ws",
         angleHint: "eye or elevated angle that clarifies spatial orientation",
-        moveHint: "static hold or pan/track that connects subject and spatial cue",
+        moveHint: "hold, pan or track when the viewer may see the space first; when the person learns it with the viewer, start on the face and pull back to this size",
         depthHint: "deep focus across both the observer and the spatial evidence",
         recommendedDepth: "deep",
         recommendedAngles: ["eye", "high"],
@@ -103804,7 +103804,7 @@ var init_shot_size = __esm({
         intent: /충격|경악|당황|당혹|분노|결심|\b(shock\w*|startl\w*|disbelief|anger|angry|resolve|determination)\b/i,
         size: "cu",
         angleHint: "eye, subtle low (resolve/anger) or high/dutch (shock/disorientation)",
-        moveHint: "crisp static impact or motivated push-in onto the turning reaction",
+        moveHint: "hold on a sudden event; push in when the face itself is the news; pull back after the change reads when the news is the place around them",
         depthHint: "shallow focus locking attention onto eyes and brow",
         recommendedDepth: "shallow",
         recommendedAngles: ["eye", "low", "high", "dutch"],
@@ -103842,7 +103842,7 @@ var init_shot_size = __esm({
       [fear, "ws", "Can the viewer spot danger before the character?", "cu", "Does recognition on the face reveal the danger first?"],
       [loss, "ws", "Is the absence readable in the surrounding space?", "mcu", "Do the shoulders or expression carry the loss?"],
       [shy, "ms", "Do the two gestures have to be compared?", "mcu", "Does one person hesitate before responding?"],
-      [discovery, "cu", "Does a reaction change what we know?", "ws", "Is the discovery a change in the space?"],
+      [discovery, "cu", "Does the person learn it with the viewer, so the face comes before the place?", "ws", "Should the viewer see the change in the space first?"],
       [/친밀|신뢰|사랑|\b(?:trust|love|intimacy)\b/i, "ms", "Does the distance between two people change?", "cu", "Is one fleeting look decisive?"],
       [/호기심|궁금|의아|tò mò|\bcurio(?:us|sity)\b/i, "cu", "Which detail becomes legible?", "ms", "Would isolating it hide its owner or cause?"],
       [/기쁨|코미디|해방|환희|웃음|통쾌|\b(?:joy|comedy|freedom|triumph)\b/i, "fs", "Is the result of a movement the payoff?", "cu", "Is the delayed facial response the payoff?"],
@@ -104894,7 +104894,14 @@ function evaluateMoment(shot2, m2, idx, total) {
     if (m2.requiresRead && (scale === "mfs" && sharedGesture(cue) || soleMove && FACIAL_READABLE_SCALES.has(shot2.closingSize))) {
       reviews.push("Verify the expression at delivery size during its read window. Name the other visible cue or the arrival of the close view.");
     } else if (m2.requiresRead || !laterTightLanding && (isStatic(shot2.camera.cameraTechnique) || idx === total - 1)) {
-      notes.push(`${m2.momentId} needs facial_response but is wide (${scale}) when the expression must read.`);
+      const person = m2.compositionFraming?.subjectId;
+      const readClose = !isStatic(shot2.camera.cameraTechnique) && shot2.moments.slice(0, idx).some((other, j) => {
+        const earlier = effectiveScaleAtMoment(shot2, other, j, total), closeOn = other.compositionFraming?.subjectId;
+        return !(person && closeOn && person !== closeOn) && earlier && FACIAL_READABLE_SCALES.has(earlier) && classifyMomentNeeds(shot2, other).includes("facial_response");
+      });
+      if (readClose && !m2.requiresRead)
+        reviews.push(`${m2.momentId} opens to ${scale} after a close view of a face. Check that the same person's change finishes while the frame is still close and that no new expression first appears here.`);
+      else notes.push(`${m2.momentId} needs facial_response but is wide (${scale}) when the expression must read.` + (readClose ? " If this interval protects the place or the distance, describe that and leave the expression to the close moment." : ""));
     }
   }
   if (wantsScale && TIGHT_SCALES2.has(scale)) {
