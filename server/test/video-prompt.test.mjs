@@ -1,7 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { actingFindings, sceneTurnDirection, bearingWords, checkBearing, checkStoredCamera, bindDraftCamera, cameraDrift, cameraPathUnconfirmed, cameraPromptSections, cameraMoveWords, compileVideoPrompt } from '../dist/video-prompt.js';
+import { actingFindings, sceneTurnDirection, bearingWords, checkBearing, checkStoredCamera, bindDraftCamera, cameraDrift, cameraPathUnconfirmed, cameraPromptSections, cameraMoveWords, compileVideoPrompt, shotVisualDirection, shotVisualParts, viewpointLockWords } from '../dist/video-prompt.js';
+import { createRequire } from 'node:module';
 import { quotedSegments } from '../dist/prompt-language.js';
+
+const require = createRequire(import.meta.url);
+const { NEG_RE } = require('../../skills/storyboard/references/assemble-bg-prompt.js');
 
 test('delivery keeps the first letters and words of short native lines', () => {
   for (const [tts,direction] of [['I','Inhale sharply.'],['No','No hesitation, clip the final vowel.']])
@@ -226,4 +230,64 @@ test('horizontal bearing and reference roles distinguish a reverse from a repeat
   assert.equal(checkBearing({...view,referenceUse:'composition'},''),'shot_reference_angle_conflict');
   assert.equal(checkBearing(view,'From thirty four degrees nearer his front. From 34 degrees closer to profile.'),'shot_azimuth_conflict');
   assert.equal(checkBearing(view,'Horizontal camera bearing 35 degrees'),'shot_azimuth_conflict');
+});
+
+test('viewpoint locks cover OTS, POV, rear and non-objective perspectives with positive phrasing only', () => {
+  const card = (view, movement = 'static') => ({
+    id: 's1',
+    visual: { camera: { movement, view: { subject: 'Jae at the door', reason: 'Read his hesitation', crop: 'Jae chest-up in doorway', ...view } } },
+  });
+
+  // Plain front / three-quarter objective shots add no extra lock sentence.
+  for (const plain of [{ mode: 'front' }, { mode: 'three-quarter-left', perspective: 'objective' }]) {
+    const dir = shotVisualDirection(card(plain));
+    assert.equal(dir.lockWords, '');
+    assert.equal(dir.openingView.length, 1);
+  }
+
+  const cases = [
+    [{ mode: 'ots', viewerId: 'mina', subjectId: 'jae' }, /mina's soft foreground shoulder anchored at the frame edge throughout the take/],
+    [{ mode: 'pov', viewerId: 'mina' }, /Stay locked to mina's first-person eye line throughout the take/],
+    [{ mode: 'rear' }, /Keep the camera behind the subject throughout the take/],
+    [{ mode: 'front', perspective: 'direct' }, /direct eye contact with the camera lens throughout the take/],
+    [{ mode: 'front', perspective: 'voyeuristic', perspectiveDetail: 'half-open doorway' }, /foreground framing obstruction intact throughout the take \(half-open doorway\)/],
+    [{ mode: 'front', perspective: 'reflection', perspectiveDetail: 'bathroom mirror' }, /reflective surface throughout the take \(bathroom mirror\)/],
+    [{ mode: 'front', perspective: 'diegetic', perspectiveDetail: 'CCTV monitor' }, /diegetic screen or device view throughout the take \(CCTV monitor\)/],
+    [{ mode: 'front', perspective: 'inside-object', perspectiveDetail: 'car trunk' }, /enclosing object throughout the take \(car trunk\)/],
+  ];
+
+  for (const [view, pattern] of cases) {
+    const shot = card(view);
+    const dir = shotVisualDirection(shot);
+    assert.match(dir.lockWords, pattern);
+    assert.ok(dir.openingView.includes(dir.lockWords));
+    assert.equal(NEG_RE.test(dir.lockWords), false, dir.lockWords);
+    NEG_RE.lastIndex = 0;
+    assert.doesNotMatch(dir.lockWords, /\bwithout\b/i);
+    assert.equal(cameraDrift(dir.lockWords, 'static'), null, dir.lockWords);
+    assert.equal(cameraDrift('The camera pushes in toward Jae. ' + dir.lockWords, 'dolly in'), null, dir.lockWords);
+
+    // Both v2 shotVisualParts and legacy compileVideoPrompt include the lock.
+    assert.ok(shotVisualParts(shot, {}, {}, '').some(part => part.kind === 'view' && part.text === dir.lockWords));
+    const { prompt } = compileVideoPrompt(shot, { action: 'Jae steps forward.' });
+    assert.ok(prompt.includes(dir.lockWords));
+  }
+
+  // Full moving camera suppresses conflicting rear/ots/pov locks; micro moves keep them.
+  const movingRear = shotVisualDirection({
+    id: 's0099',
+    shot: { size: 'ms', angle: 'eye', cameraWork: { technique: 'camera.arc', reason: 'Reveal face.' } },
+    visual: { camera: { movement: 'arc shot', speed: 'steady', view: { subject: 'Mina', crop: 'Waist up.', reason: 'Start behind.', mode: 'rear' } } },
+  });
+  assert.equal(movingRear.lockWords, '');
+  const microRear = shotVisualDirection({
+    id: 's0099',
+    shot: { size: 'ms', angle: 'eye', cameraWork: { technique: 'camera.dolly-in', amplitude: 'micro', reason: 'Subtle tension.' } },
+    visual: { camera: { movement: 'dolly in', amplitude: 'micro', view: { subject: 'Mina', crop: 'Waist up.', reason: 'Stay behind.', mode: 'rear' } } },
+  });
+  assert.match(microRear.lockWords, /Keep the camera behind the subject throughout the take/);
+
+  // Delegates to shot-view.js viewpointLock when passed explicitly.
+  const delegated = viewpointLockWords({ mode: 'ots', viewerId: 'mina' }, { viewpointLock: () => 'Custom lock from shot-view' });
+  assert.equal(delegated, 'Custom lock from shot-view.');
 });

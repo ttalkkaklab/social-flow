@@ -63,8 +63,10 @@ const advisoryRules = [
         angleHint: 'eye or elevated view with a clear sightline past the subject to the threat',
         moveHint: 'hold the two planes when the viewer knows first; cut, pan or rack to the threat when both learn it together',
         depthHint: 'keep the person and the danger behind them sharp together',
+        viewHint: 'frame past the unaware subject toward the threat behind, or use a voyeuristic foreground layer',
         recommendedDepth: 'deep',
         recommendedAngles: ['eye', 'high'],
+        recommendedViewModes: ['front', 'three-quarter-left', 'three-quarter-right'],
         why: 'Let the viewer spot the danger before the character does.',
     },
     {
@@ -74,8 +76,10 @@ const advisoryRules = [
         angleHint: 'eye or slight low/high to accentuate the surrounding scale',
         moveHint: 'hold or slow drift so the expanse registers',
         depthHint: 'deep focus across figure and environment',
+        viewHint: 'rear or three-quarter view lets the viewer share the subject’s sightline into the expanse',
         recommendedDepth: 'deep',
         recommendedAngles: ['eye', 'low', 'high'],
+        recommendedViewModes: ['rear', 'three-quarter-left', 'three-quarter-right'],
         why: 'Keep a human reference against the full expanse so scale carries the emotion.',
     },
     {
@@ -85,8 +89,10 @@ const advisoryRules = [
         angleHint: 'eye or high angle to expose surrounding emptiness',
         moveHint: 'static hold or slow pull-out to widen the void',
         depthHint: 'deep focus so the empty space reads clearly',
+        viewHint: 'offset the subject against the empty space; rear view withholds the face to emphasize isolation',
         recommendedDepth: 'deep',
         recommendedAngles: ['eye', 'high'],
+        recommendedViewModes: ['front', 'three-quarter-left', 'three-quarter-right', 'rear'],
         why: 'Show the empty space around the person; a tight crop hides the absence.',
     },
     {
@@ -96,8 +102,10 @@ const advisoryRules = [
         angleHint: 'eye or elevated angle that clarifies spatial orientation',
         moveHint: 'hold, pan or track when the viewer may see the space first; when the person learns it with the viewer, start on the face and pull back to this size',
         depthHint: 'deep focus across both the observer and the spatial evidence',
+        viewHint: 'consider observer -> pov -> reaction when the character discovers something first',
         recommendedDepth: 'deep',
         recommendedAngles: ['eye', 'high'],
+        recommendedViewModes: ['pov', 'three-quarter-left', 'three-quarter-right'],
         why: 'Keep the spatial relationship and direction legible before tightening onto a reaction.',
     },
     {
@@ -108,8 +116,10 @@ const advisoryRules = [
         angleHint: 'eye or elevated angle that clarifies spatial orientation',
         moveHint: 'hold, pan or track when the viewer may see the space first; when the person learns it with the viewer, start on the face and pull back to this size',
         depthHint: 'deep focus across both the observer and the spatial evidence',
+        viewHint: 'consider observer -> pov -> reaction when the character discovers something first',
         recommendedDepth: 'deep',
         recommendedAngles: ['eye', 'high'],
+        recommendedViewModes: ['pov', 'three-quarter-left', 'three-quarter-right'],
         why: 'Keep the spatial relationship and direction legible before tightening onto a reaction.',
     },
     {
@@ -119,8 +129,10 @@ const advisoryRules = [
         angleHint: 'eye or slight low angle following travel direction',
         moveHint: 'tracking or handheld follow matching the pace',
         depthHint: 'medium-deep focus keeping the gap between target and pursuer readable',
+        viewHint: 'rear view withholds the face and brings the audience along; switch to pov for what lies ahead',
         recommendedDepth: 'deep',
         recommendedAngles: ['eye', 'low'],
+        recommendedViewModes: ['rear', 'pov'],
         why: 'Keep stride, posture and closing distance legible; a static wide shot flattens urgency.',
     },
     {
@@ -130,8 +142,10 @@ const advisoryRules = [
         angleHint: 'eye level for balanced relational footing',
         moveHint: 'static hold or subtle micro-move keeping both reactions readable',
         depthHint: 'keep both faces sharp across the action, or use a single plane if they share one',
+        viewHint: 'use ots to tie both speakers in space, or profile for confrontation',
         recommendedDepth: 'moderate',
         recommendedAngles: ['eye'],
+        recommendedViewModes: ['ots', 'profile-left', 'profile-right', 'three-quarter-left', 'three-quarter-right'],
         why: 'Hold both people and their shared space together so the audience can compare reactions.',
     },
     {
@@ -140,8 +154,10 @@ const advisoryRules = [
         angleHint: 'eye level (or subtle high angle for vulnerability)',
         moveHint: 'static hold or gentle micro dolly-in on the emotional release',
         depthHint: 'shallow focus isolating face and shoulders from background clutter',
+        viewHint: 'three-quarter reads expression and gaze direction together; shift to ots when another character anchors the turn',
         recommendedDepth: 'shallow',
         recommendedAngles: ['eye', 'high'],
+        recommendedViewModes: ['three-quarter-left', 'three-quarter-right', 'front'],
         why: 'Keep expression and upper-body posture together so hesitation or relief reads clearly.',
     },
     {
@@ -150,8 +166,10 @@ const advisoryRules = [
         angleHint: 'eye level at an intimate distance (avoid detached wide framing)',
         moveHint: 'static hold or slow micro push-in as the line lands',
         depthHint: 'keep the expression and the accompanying gesture readable together',
+        viewHint: 'three-quarter reads expression and gaze direction together; use front (or direct perspective) for deliberate confrontation or confession, or ots to keep the listener present',
         recommendedDepth: 'moderate',
         recommendedAngles: ['eye'],
+        recommendedViewModes: ['three-quarter-left', 'three-quarter-right', 'front', 'ots'],
         why: 'Shyness and confession depend on subtle eye, mouth and shoulder cues lost in medium-full or wide crops.',
     },
     {
@@ -160,8 +178,10 @@ const advisoryRules = [
         angleHint: 'eye or subtle high angle to convey vulnerability/isolation',
         moveHint: 'static hold or gentle dolly-in/dolly-out matching emotional withdrawal',
         depthHint: 'shallow focus isolating the expression while keeping context softly legible',
+        viewHint: 'three-quarter or profile lets averted gaze and withdrawal read without forcing direct lens contact',
         recommendedDepth: 'shallow',
         recommendedAngles: ['eye', 'high'],
+        recommendedViewModes: ['three-quarter-left', 'three-quarter-right', 'profile-left', 'profile-right'],
         why: 'Disappointment, hurt and doubt live in facial expression and posture; a wider crop dilutes them.',
     },
     {
@@ -170,8 +190,10 @@ const advisoryRules = [
         angleHint: 'eye, subtle low (resolve/anger) or high/dutch (shock/disorientation)',
         moveHint: 'hold on a sudden event; push in when the face itself is the news; pull back after the change reads when the news is the place around them',
         depthHint: 'shallow focus locking attention onto eyes and brow',
+        viewHint: 'three-quarter reads expression and gaze direction together; use front (or direct perspective) for deliberate confrontation',
         recommendedDepth: 'shallow',
         recommendedAngles: ['eye', 'low', 'high', 'dutch'],
+        recommendedViewModes: ['three-quarter-left', 'three-quarter-right', 'front'],
         why: 'Sharp emotional turns need a tight frame so the facial shift registers immediately.',
     },
     {
@@ -180,8 +202,10 @@ const advisoryRules = [
         angleHint: 'eye, high or subtle dutch angle supporting tension',
         moveHint: 'static tension hold or slow creeping dolly-in',
         depthHint: 'shallow focus (or rack focus when revealing a threat plane)',
+        viewHint: 'three-quarter keeps the off-screen sightline tense; use front or a voyeuristic foreground layer to trap the reaction',
         recommendedDepth: 'shallow',
         recommendedAngles: ['eye', 'high', 'dutch'],
+        recommendedViewModes: ['three-quarter-left', 'three-quarter-right', 'front'],
         why: 'Keep facial tension readable unless a background threat explicitly requires wider staging.',
     },
     {
@@ -190,11 +214,47 @@ const advisoryRules = [
         angleHint: 'eye or subtle high angle supporting empathy',
         moveHint: 'held frame or slow pull-back',
         depthHint: 'shallow focus keeping expression legible',
+        viewHint: 'three-quarter holds quiet expression; profile or rear view withholds the face when restraint carries the grief',
         recommendedDepth: 'shallow',
         recommendedAngles: ['eye', 'high'],
+        recommendedViewModes: ['three-quarter-left', 'three-quarter-right', 'profile-left', 'profile-right', 'rear'],
         why: 'Keep facial grief legible unless surrounding emptiness is the primary visual cue.',
     },
 ];
+const DEFAULT_VIEW_BY_SIZE = {
+    els: {
+        viewHint: 'rear or three-quarter view lets the viewer share the subject’s sightline into the expanse',
+        recommendedViewModes: ['rear', 'three-quarter-left', 'three-quarter-right'],
+    },
+    ws: {
+        viewHint: 'three-quarter or front keeps the subject and surrounding space legible together',
+        recommendedViewModes: ['front', 'three-quarter-left', 'three-quarter-right', 'rear'],
+    },
+    fs: {
+        viewHint: 'three-quarter or profile separates limbs and travel direction clearly',
+        recommendedViewModes: ['three-quarter-left', 'three-quarter-right', 'profile-left', 'profile-right'],
+    },
+    mfs: {
+        viewHint: 'three-quarter or profile keeps stance, distance and movement axis clear',
+        recommendedViewModes: ['three-quarter-left', 'three-quarter-right', 'profile-left', 'profile-right'],
+    },
+    ms: {
+        viewHint: 'use ots to tie both speakers in space, or three-quarter/profile for shared gesture',
+        recommendedViewModes: ['ots', 'three-quarter-left', 'three-quarter-right', 'profile-left', 'profile-right'],
+    },
+    mcu: {
+        viewHint: 'three-quarter reads expression and gaze direction together; use front for deliberate confrontation',
+        recommendedViewModes: ['three-quarter-left', 'three-quarter-right', 'front'],
+    },
+    cu: {
+        viewHint: 'three-quarter reads expression and gaze direction together; use front (or direct perspective) for deliberate confrontation',
+        recommendedViewModes: ['three-quarter-left', 'three-quarter-right', 'front'],
+    },
+    ecu: {
+        viewHint: 'front or pov isolates the minute cue cleanly at its working angle',
+        recommendedViewModes: ['front', 'pov', 'three-quarter-left', 'three-quarter-right'],
+    },
+};
 // Evaluate a simultaneous visual cue independently of size and emotion. Never
 // infer distances from the number of people or from depth.reads.
 const laterCue = /나중|이후|차례로|뒤늦게|옮긴|그다음|다음에|\b(then|later|after|until|before|eventually|rack focus|in turn)\b/i;
@@ -330,23 +390,27 @@ function openingHint(plan, opening = '') {
     const readsFace = faceCue.test(start);
     const hand = hasHand(start);
     const threat = /위협|위험|배경|뒤편|뒤에서|그림자|\b(?:threat|danger|behind|background|shadow|lurks?)\b/i.test(start);
-    const framing = (size, why) => ({
-        size, why, angleHint: 'Keep a clear sightline to the evidence at its actual height.',
+    const framing = (size, why, viewHint, recommendedViewModes) => ({
+        size,
+        why,
+        angleHint: 'Keep a clear sightline to the evidence at its actual height.',
         moveHint: 'Compare a hold on the cue with one move that reaches it as it changes.',
+        ...(viewHint ? { viewHint } : {}),
+        ...(recommendedViewModes ? { recommendedViewModes } : {}),
     });
     if (gesturePair || (readsFace && /총집|\bholster\b/i.test(start)))
-        return framing(atHip(start) ? 'mfs' : 'ms', 'Keep the expression and the hand visible together. Check their size at delivery resolution.');
+        return framing(atHip(start) ? 'mfs' : 'ms', 'Keep the expression and the hand visible together. Check their size at delivery resolution.', 'three-quarter or profile keeps the face and the hand on the same readable plane', ['three-quarter-left', 'three-quarter-right', 'profile-left', 'profile-right']);
     if (fear.test(feelText) && readsFace && !threat && !hand)
-        return framing('cu', 'Read the expression first. A location alone does not establish a visible threat.');
+        return framing('cu', 'Read the expression first. A location alone does not establish a visible threat.', 'three-quarter keeps the off-screen sightline tense; use front for deliberate confrontation', ['three-quarter-left', 'three-quarter-right', 'front']);
     if (fear.test(feelText) && !detailsIn(start).length && /너머|빈\s*(?:도로|거리|길)|멀리|지평선|\b(?:distant|empty road|horizon|across the street)\b/i.test(start) && !readsFace)
-        return framing('ws', 'Preserve the gap across which the subject or danger can first be seen.');
+        return framing('ws', 'Preserve the gap across which the subject or danger can first be seen.', 'pov or rear view places the viewer along the sightline across the open gap', ['pov', 'rear', 'three-quarter-left', 'three-quarter-right']);
     if (!readsFace && !foreground.test(start) &&
         /호기심|설렘|긴장|불안|놀라|충격|\b(?:curiosity|curious|suspense|tension|anticipation|surprise)\b/i.test(feelText) &&
         (hand || detailsIn(start).length) && !/초침|동공|손끝|\b(?:second hand|pupil|fingertip)\b/i.test(start))
-        return framing('cu', 'Isolate the decisive detail with its owner or point of contact. Keep its cause readable.');
+        return framing('cu', 'Isolate the decisive detail with its owner or point of contact. Keep its cause readable.', 'consider observer -> pov -> reaction when the character discovers the detail first', ['pov', 'three-quarter-left', 'three-quarter-right', 'front']);
     if (/친밀|설렘|사랑|신뢰|공포|긴장|\b(?:intimacy|trust|love|fear|tension)\b/i.test(feelText) &&
         /마주 앉|서로를|두 사람|\b(?:look at (?:each other|one another)|the pair|both people)\b/i.test(start) && !threat)
-        return framing('ms', 'Keep both reactions and the distance between the participants visible.');
+        return framing('ms', 'Keep both reactions and the distance between the participants visible.', 'use ots to tie both speakers in space, or profile for confrontation', ['ots', 'profile-left', 'profile-right', 'three-quarter-left', 'three-quarter-right']);
     const exact = sizeFromIntent({ ...plan, feel: feelText }, start);
     const base = advisoryRules.find(rule => rule.intent.test(feelText) &&
         (!rule.cue || rule.cue.test(start)) &&
@@ -356,27 +420,34 @@ function openingHint(plan, opening = '') {
     if (exact) {
         const matched = base?.size === exact.size ? base : undefined;
         const defaultDepth = TIGHT_SCALES.has(exact.size) ? 'shallow' : 'moderate';
+        const viewFallback = DEFAULT_VIEW_BY_SIZE[exact.size];
+        const viewHint = matched?.viewHint ?? viewFallback?.viewHint;
+        const recommendedViewModes = matched?.recommendedViewModes ?? viewFallback?.recommendedViewModes;
         return {
             size: exact.size,
             angleHint: matched?.angleHint ?? 'choose angle from power/vulnerability and visual evidence',
             moveHint: matched?.moveHint ?? 'hold when performance carries the beat, or motivate a single move on the cue',
             depthHint: matched?.depthHint ?? (defaultDepth === 'shallow'
                 ? 'shallow focus isolating the primary cue' : 'moderate focus keeping the action readable'),
+            ...(viewHint ? { viewHint } : {}),
             recommendedDepth: matched?.recommendedDepth ?? defaultDepth,
             ...(matched?.recommendedAngles ? { recommendedAngles: matched.recommendedAngles } : {}),
+            ...(recommendedViewModes ? { recommendedViewModes } : {}),
             why: exact.why,
         };
     }
     if (!base)
         return;
-    const { size, angleHint, moveHint, depthHint, recommendedDepth, recommendedAngles, why } = base;
+    const { size, angleHint, moveHint, depthHint, viewHint, recommendedDepth, recommendedAngles, recommendedViewModes, why } = base;
     return {
         size,
         angleHint,
         moveHint,
         depthHint,
+        ...(viewHint ? { viewHint } : {}),
         ...(recommendedDepth ? { recommendedDepth } : {}),
         ...(recommendedAngles ? { recommendedAngles } : {}),
+        ...(recommendedViewModes ? { recommendedViewModes } : {}),
         why,
     };
 }
@@ -441,6 +512,8 @@ export function physicalOpening(plan, opening, phase, kind) {
         size: kind === 'ensemble' || scaleContrast.test(opening) ? 'ws' : 'fs',
         angleHint: 'choose a clear side or three-quarter view that separates the silhouettes and shows ' + cue,
         moveHint: 'hold or track along the action axis without losing ' + cue,
+        viewHint: 'use profile or three-quarter view along the action axis to separate silhouettes and show ' + cue,
+        recommendedViewModes: ['profile-left', 'profile-right', 'three-quarter-left', 'three-quarter-right'],
         ...(plan?.depth && plan.depth.mode !== 'none' ? {
             depthHint: 'keep the active subjects and spatial landmarks legible across the required planes',
             recommendedDepth: 'deep',

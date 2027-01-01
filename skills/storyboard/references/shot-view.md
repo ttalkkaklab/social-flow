@@ -104,10 +104,20 @@ placement and gaze in `crop` when relevant. Modes are front, three-quarter-left/
 profile-left/right, rear, ots and pov. Left/right name the visible side of the subject:
 profile-left exposes the left side, with the nose pointing camera-left. Front is 0°, left
 three-quarter/profile +45°/+90°, right -45°/-90°, rear 180° relative to the subject's body.
-For an object, bearings use the set's -Y front axis. OTS requires `subjectId` and `viewerId`
-of different staged subjects, with a person as its subject. POV requires the observer's
-`viewerId`; give `subjectId` when what they see is a staged actor or set object, and leave it
-out when no id stands for what they see and `subject` describes it. POV uses eye height.
+For an object, bearings use the set's -Y front axis. OTS requires `viewerId` and either
+`subjectId` (a different staged actor or set object) or `target` (a world-space detail),
+and can frame a person, `object`, or `detail`. POV requires the observer's `viewerId` and
+accepts `subjectId`, `target`, an `object`/`detail` subject, or `subject` text alone when
+no id stands for what they see. POV uses eye height.
+
+Viewpoint uses two axes: `mode` sets bearing or observer geometry, and optional
+`perspective` sets the framing relationship (defaults to `objective` when omitted):
+`objective`, `direct` (direct-to-camera lens gaze; with `front`, overrides the default
+non-lens gaze), `voyeuristic`, `reflection`, `diegetic`, or `inside-object`. Pair a
+non-objective `perspective` with optional English `perspectiveDetail` to name the concrete
+surface or obstruction (for example `through half-open blinds`, `rearview mirror`, or
+`security monitor`). `viewpointLock` preserves `ots`, `pov`, `rear`, and non-objective
+`perspective` constraints across a take.
 
 Write `crop` as visible boundaries, not a copy of `subject` or the action. “Mina reaches
 for the key” describes an event but leaves the camera undecided. A usable insert crop is

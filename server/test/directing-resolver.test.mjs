@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildSequenceDirectingContext } from '../dist/directing-context.js';
 import { resolveSequenceDirecting } from '../dist/directing-resolver.js';
+import { compareShotDirection, effectiveShotDirection, sameCameraSetup, similarCameraSetup } from '../dist/viewer-intent.js';
 
 test('physical phases distinguish clearance, support and contact, including legacy picture beats', () => {
   const scene = {no:1,videoDirection:{stagedAction:false,actionKind:'noncontact'},
@@ -160,4 +161,122 @@ test('a pull-back that read the face close turns an unprotected wide landing int
   assert.equal(read(c=>{c.moments[0].visible='Rain hits the window.';})[0],'conflict');
   // So does a landing on someone else, whose face the move never read.
   assert.equal(read(c=>{c.visual={guideFrames:[['m1','mina','cu'],['m2','jun','ws']].map(([id,subjectId,size])=>({momentIds:[id],framing:{subjectId,size}}))};})[0],'conflict');
+});
+
+test('compareShotDirection detects flattened expressive viewpoints and perspectives, and setup comparison respects viewpoint switches', () => {
+  const base = { size: 'mcu', angle: 'eye', cameraTechnique: 'camera.static' };
+  for (const [beforeMode, afterMode] of [
+    ['ots', 'front'],
+    ['pov', undefined],
+    ['rear', 'front'],
+    ['profile-left', 'front'],
+  ]) {
+    const diff = compareShotDirection(
+      { ...base, viewMode: beforeMode },
+      { ...base, ...(afterMode ? { viewMode: afterMode } : {}) },
+    );
+    assert.ok(
+      diff.regressions.some(r => r.includes(`view flattened (${beforeMode} -> ${afterMode ?? 'unset'})`)),
+      `expected regression for ${beforeMode} -> ${afterMode}`,
+    );
+  }
+  const perspUnset = compareShotDirection({ ...base, viewPerspective: 'reflection' }, { ...base });
+  assert.ok(perspUnset.regressions.includes('perspective flattened (reflection -> objective)'));
+  const perspObj = compareShotDirection({ ...base, viewPerspective: 'reflection' }, { ...base, viewPerspective: 'objective' });
+  assert.ok(perspObj.regressions.includes('perspective flattened (reflection -> objective)'));
+
+  const upgraded = compareShotDirection({ ...base, viewMode: 'ots' }, { ...base, viewMode: 'pov', viewPerspective: 'reflection' });
+  assert.equal(upgraded.regressions.length, 0);
+  assert.ok(upgraded.changes.some(c => c.startsWith('view: ots -> pov')));
+  assert.ok(upgraded.changes.some(c => c.startsWith('perspective: objective -> reflection')));
+
+  assert.equal(sameCameraSetup({ ...base, viewPerspective: 'reflection' }, { ...base }), false);
+  assert.equal(similarCameraSetup({ ...base, viewPerspective: 'reflection' }, { ...base }), false);
+  assert.equal(similarCameraSetup({ ...base, viewMode: 'ots' }, { ...base, viewMode: 'front' }), false);
+  assert.equal(similarCameraSetup({ ...base, viewMode: 'pov' }, { ...base }), false);
+  assert.equal(similarCameraSetup({ ...base, viewMode: 'rear' }, { ...base, viewMode: 'front' }), false);
+});
+
+test('isolated_pov_review advises on unanchored POV shots, clears with adjacent observer or reaction, and flatline names shared viewMode', () => {
+  const scene1 = { no: 1, render: { mode: 'generated_video' } };
+  const scene2 = { no: 2, render: { mode: 'generated_video' } };
+  const povShot = {
+    id: 's0002', scene: 1, type: 'points',
+    shot: { feel: 'Dread', info: 'The lock clicks open.', size: 'mcu', angle: 'eye', cameraWork: { technique: 'camera.static', reason: 'Hold on the latch.' } },
+    visual: { camera: { view: { mode: 'pov', viewerId: 'mina', subject: 'The lock' } } },
+  };
+  const bystanderShot = {
+    id: 's0001', scene: 1, type: 'points',
+    shot: { feel: 'Tension', info: 'The hallway stays empty.', size: 'ms', angle: 'eye', cameraWork: { technique: 'camera.static', reason: 'Hold hall.' } },
+    visual: { character: ['guard'], camera: { view: { mode: 'front', subject: 'Guard' } } },
+  };
+  const observerShot = {
+    id: 's0001', scene: 1, type: 'points',
+    shot: { feel: 'Suspicion', info: 'Mina leans toward the door.', size: 'mcu', angle: 'eye', cameraWork: { technique: 'camera.static', reason: 'Hold Mina.' } },
+    visual: { character: ['mina'], camera: { view: { mode: 'front', subjectId: 'mina', subject: 'Mina' } } },
+  };
+  const reactionShot = {
+    id: 's0003', scene: 1, type: 'points',
+    shot: { feel: 'Shock', info: 'Mina steps back.', size: 'cu', angle: 'eye', cutRole: 'reaction', cameraWork: { technique: 'camera.static', reason: 'Hold reaction.' } },
+    visual: { camera: { view: { mode: 'front', subject: 'Mina' } } },
+  };
+
+  const board = { STORY: { shotVideoVersion: 2 }, STRUCTURE: { scenes: [scene1, scene2] } };
+  const seqFindings = (cards, scene = scene1) =>
+    resolveSequenceDirecting(buildSequenceDirectingContext(board, scene, cards)).sequenceFindings;
+
+  // Unanchored POV without observer or reaction emits advisory (non-consequential) isolated_pov_review.
+  const isolated = seqFindings([bystanderShot, povShot]);
+  const povFinding = isolated.find(f => f.code === 'isolated_pov_review');
+  assert.ok(povFinding);
+  assert.equal(povFinding.level, 'warn');
+  assert.equal(povFinding.consequential, false);
+  assert.equal(povFinding.shotId, 's0002');
+
+  // Preceded by observer shot in same scene clears the warning.
+  assert.equal(seqFindings([observerShot, povShot]).some(f => f.code === 'isolated_pov_review'), false);
+  // Followed by observer shot or reaction shot in same scene clears the warning.
+  assert.equal(seqFindings([povShot, { ...observerShot, id: 's0003' }]).some(f => f.code === 'isolated_pov_review'), false);
+  assert.equal(seqFindings([povShot, reactionShot]).some(f => f.code === 'isolated_pov_review'), false);
+  // Observer in a different scene does not anchor this scene's POV.
+  const crossScene = seqFindings([observerShot, { ...povShot, scene: 2 }], undefined);
+  assert.ok(crossScene.some(f => f.code === 'isolated_pov_review' && f.shotId === 's0002'));
+  // Consecutive POV run anchored at either end clears every POV in the run; a non-photographic slide breaks adjacency.
+  const povRun = [observerShot, povShot, { ...povShot, id: 's0003' }, { ...povShot, id: 's0004' }];
+  assert.equal(seqFindings(povRun).some(f => f.code === 'isolated_pov_review'), false);
+  const slideBreak = [
+    observerShot,
+    { id: 's0002b', scene: 1, type: 'points', shot: { feel: 'Pause', info: 'Title card', render: { mode: 'motion_html' } }, visual: {} },
+    povShot,
+  ];
+  assert.ok(seqFindings(slideBreak).some(f => f.code === 'isolated_pov_review' && f.shotId === 's0002'));
+  // Expressive-to-expressive viewpoint switches are not regressions, and narrative viewpoint switches break flatline similarity.
+  assert.deepEqual(
+    compareShotDirection(
+      effectiveShotDirection(scene1, { id: 'a', shot: { size: 'mcu', angle: 'eye' }, visual: { camera: { view: { mode: 'ots', viewerId: 'mina', subjectId: 'jae' } } } }),
+      effectiveShotDirection(scene1, { id: 'a', shot: { size: 'mcu', angle: 'eye' }, visual: { camera: { view: { mode: 'front', perspective: 'direct', subjectId: 'jae' } } } }),
+    ).regressions,
+    [],
+  );
+  assert.equal(
+    similarCameraSetup(
+      effectiveShotDirection(scene1, { id: 'a', shot: { size: 'ms', angle: 'eye' }, visual: { camera: { view: { mode: 'front' } } } }),
+      effectiveShotDirection(scene1, { id: 'b', shot: { size: 'ms', angle: 'eye' }, visual: { camera: { view: { mode: 'rear' } } } }),
+    ),
+    false,
+  );
+
+  // Narrative viewpoint or perspective changes break a flatline run in both TS and JS cameraAdvice.
+  const variedShots = [
+    { no: 1, mode: 'front' },
+    { no: 2, mode: 'rear' },
+    { no: 3, mode: 'front', perspective: 'reflection' },
+  ].map(({ no, mode, perspective }) => ({
+    id: `f000${no}`, scene: no, type: 'points',
+    shot: { feel: `Beat ${no} feeling`, info: `Distinct info ${no}`, size: 'ms', angle: 'eye', cameraWork: { technique: 'camera.static', reason: `Hold ${no}.` } },
+    visual: { camera: { view: { mode, ...(perspective ? { perspective } : {}), subject: `Subject ${no}` } } },
+  }));
+  const flatBoard = { STORY: { shotVideoVersion: 2 }, STRUCTURE: { scenes: [1, 2, 3].map(no => ({ no, render: { mode: 'generated_video' } })) } };
+  const variedFindings = resolveSequenceDirecting(buildSequenceDirectingContext(flatBoard, undefined, variedShots)).sequenceFindings;
+  assert.equal(variedFindings.some(f => f.code === 'cycle_camera_flatline'), false);
 });
