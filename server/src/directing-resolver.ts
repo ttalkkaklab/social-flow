@@ -811,18 +811,6 @@ function evaluateSequenceGroup(
     byScene.set(shot.sceneNo, list);
   }
   for (const [sceneNo, members] of byScene) {
-    const ecuShots = members.filter(s => s.openingSize === 'ecu');
-    if (ecuShots.length >= 2) {
-      findings.push({
-        code: 'ecu_overuse_in_scene',
-        level: 'warn',
-        scope: 'sequence',
-        shotId: ecuShots[ecuShots.length - 1].shotId,
-        relatedShotIds: ecuShots.map(s => s.shotId),
-        scenes: [sceneNo],
-        message: `Scene ${sceneNo} uses ${ecuShots.length} extreme close-ups (${ecuShots.map(s => s.shotId).join(', ')}). Reserve ECU for one decisive moment per scene so its sensory shock does not fatigue the viewer; widen secondary beats to CU/MCU or justify each isolated detail.`,
-      });
-    }
     const steadyArc = members.some(s => s.sceneLightingArc === 'steady');
     const ranks = members.map(s => scaleRank(s.openingSize)).filter((r): r is number => r !== undefined);
     const escalatesTight = ranks.length >= 3 && Math.max(...ranks) - Math.min(...ranks) >= 2 && members.some(s => s.openingSize && TIGHT_SCALES.has(s.openingSize));
@@ -931,6 +919,25 @@ function evaluateSequenceGroup(
   return findings;
 }
 
+function evaluateSceneEcuRestraint(allShots: readonly ShotDirectingContext[]): DirectingFinding[] {
+  const byScene = new Map<number, ShotDirectingContext[]>();
+  for (const shot of allShots) {
+    if (!shot.photographic || shot.stage === 'intent_only' || shot.openingSize !== 'ecu' || shot.intentionalHoldMotif || shot.sceneNo === undefined) continue;
+    byScene.set(shot.sceneNo, [...(byScene.get(shot.sceneNo) ?? []), shot]);
+  }
+  return [...byScene]
+    .filter(([, ecuShots]) => ecuShots.length >= 2)
+    .map(([sceneNo, ecuShots]) => ({
+      code: 'ecu_overuse_in_scene' as const,
+      level: 'warn' as const,
+      scope: 'sequence' as const,
+      shotId: ecuShots[ecuShots.length - 1].shotId,
+      relatedShotIds: ecuShots.map(s => s.shotId),
+      scenes: [sceneNo],
+      message: `Scene ${sceneNo} uses ${ecuShots.length} extreme close-ups (${ecuShots.map(s => s.shotId).join(', ')}). Reserve ECU for one decisive moment per scene so its sensory shock does not fatigue the viewer; widen secondary beats to CU/MCU or justify each isolated detail.`,
+    }));
+}
+
 export function resolveSequenceDirecting(ctx: SequenceDirectingContext): SequenceDirectingReport {
   const shots: Record<string, ShotDirectingGuide> = {};
   for (const shot of ctx.shots) {
@@ -949,6 +956,7 @@ export function resolveSequenceDirecting(ctx: SequenceDirectingContext): Sequenc
     first = end;
   }
   sequenceFindings.push(...evaluateIsolatedPovRuns(ctx.shots));
+  sequenceFindings.push(...evaluateSceneEcuRestraint(ctx.shots));
 
   return { shots, sequenceFindings };
 }

@@ -26,6 +26,9 @@ observer free to cross the edge.
 
 When a person must exit or a shoulder must cross an edge, put the reason in
 that actor's `staging.actors[].sideCropReason`. Inspect the other people as usual.
+To stage asymmetric negative space or short-sided edge pressure without crossing the edge,
+shift `staging.camera` `target` off the actor's centre (or author `shot.framing`); add
+`sideCropReason` only when the actor's outline intentionally crosses the five percent side margin.
 Read `contact.portraitFit` for the protected actors, limiting frame and shared
 lens scale. If the correction needs a lens below 10 mm or more than 33 percent
 widening by focal length, recenter, move back or restage and render again.
