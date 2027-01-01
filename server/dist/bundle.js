@@ -122855,7 +122855,7 @@ function inspectCameraGroup(episode, sceneNo, part, proposal) {
   };
 }
 function withBoardAdvice(plan, context3, sceneNo) {
-  const advice = load22("../../skills/storyboard/references/scene-direction.js").cameraAdvice(context3.board).filter((row3) => row3.sceneNo === void 0 || row3.sceneNo === sceneNo).map((row3) => ({ code: row3.code, detail: row3.what }));
+  const advice = load22("../../skills/storyboard/references/scene-direction.js").cameraAdvice(context3.storedBoard ?? context3.board).filter((row3) => row3.sceneNo === void 0 || row3.sceneNo === sceneNo).map((row3) => ({ code: row3.code, detail: row3.what }));
   const cards = context3.sceneMembers ?? [context3.shot];
   const paragraphs = typeof plan.args.prompt === "string" ? cameraPromptSections(plan.args.prompt, cards.length, false) : void 0;
   advice.push(...backgroundAdvice(

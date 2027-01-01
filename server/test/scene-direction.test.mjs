@@ -272,3 +272,47 @@ test('structured lighting carryToNext, view+framing coexistence, and preset defa
   assert.match(pm.stylePrompt('claymation', { omitDefaultLighting: true }), /Stop-motion claymation/);
   assert.doesNotMatch(pm.stylePrompt('claymation', { omitDefaultLighting: true }), /warm tactile studio light/i);
 });
+
+test('cameraAdvice handles shotCallView-projected static v2 shots whose action text was stripped', () => {
+  const shotVideo = createRequire(import.meta.url)('../../skills/storyboard/references/shot-video.js');
+  const makeStaticShot = (id, scene, beatKey, actionText) => ({
+    id, scene, duration: 11, referenceImage: `images/${id}.png`,
+    moments: [{ id: `m-${beatKey}`, beatKey, visible: `${id} opens beside the counter.`, pictureNeed: 'opening', cameraSize: 'ms' }],
+    narration: [],
+    performance: [{ kind: 'action', key: beatKey, character: 'hero', text: actionText, videoDirection: actionText, durationSeconds: 5 }],
+    shot: {
+      feel: 'Quiet tension', info: 'Coins change hands', size: 'ms', angle: 'eye',
+      cameraWork: { technique: 'camera.static', reason: 'Hold the exchange in one frame.' },
+      videoDesign: { before: `${id} opens.`, action: actionText, after: `${id} settles.` },
+    },
+    visual: { character: ['hero'], camera: { angle: 'eye' } },
+  });
+  const board = {
+    STORY: { language: 'en', shotVideoVersion: 2 },
+    STRUCTURE: {
+      sequences: [{ id: 'q1', scenes: [1, 2, 3] }],
+      scenes: [
+        { no: 1, turn: 'Payment completes', pictureBeats: [{ key: 'a1' }] },
+        { no: 2, turn: 'Silence settles', pictureBeats: [{ key: 'a2' }] },
+        { no: 3, turn: 'Door opens', pictureBeats: [{ key: 'a3' }] },
+      ],
+    },
+    SCENES: [
+      makeStaticShot('s0001', 1, 'a1', 'Hero lays two coins on the oak counter.'),
+      makeStaticShot('s0002', 2, 'a2', 'Hero turns toward the door.'),
+      makeStaticShot('s0003', 3, 'a3', 'Hero waits by the counter.'),
+    ],
+  };
+
+  // Projected shotCallView removes action text via callCard; cameraAdvice must not crash on held shots.
+  const projected = shotVideo.shotCallView(board, 1, 's0001');
+  assert.equal(projected.SCENES[0].performance[0].text, undefined);
+  assert.doesNotThrow(() => direction.cameraAdvice(projected));
+
+  // Intact stored board still reports cross-scene camera_hold_run with planned seconds.
+  const fullAdvice = direction.cameraAdvice(board);
+  const holdRun = fullAdvice.find(row => row.code === 'camera_hold_run');
+  assert.ok(holdRun, 'expected camera_hold_run on three consecutive 11 s static scenes');
+  assert.equal(holdRun.sceneNo, 3);
+  assert.match(holdRun.what, /33 planned seconds/);
+});

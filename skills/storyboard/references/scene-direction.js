@@ -1013,8 +1013,12 @@
     // Held shots in a row, across scenes: one scene's own cards cannot show how long the picture has been still.
     const shotVideo = typeof module === 'object' && module.exports ? require('./shot-video.js') : root.SHOT_VIDEO;
     let holdRun = [];
+    const heldCardSeconds = card => {
+      try { return shotVideo?.heldSeconds(card, win?.STORY?.language, sceneMap.get(card.scene)) || Number(card.duration) || 0; }
+      catch { return Number(card.duration) || 0; }
+    };
     const flushHoldRun = () => {
-      const planned = Math.round(holdRun.reduce((sum, card) => sum + (shotVideo?.heldSeconds(card, win?.STORY?.language, sceneMap.get(card.scene)) || Number(card.duration) || 0), 0));
+      const planned = Math.round(holdRun.reduce((sum, card) => sum + heldCardSeconds(card), 0));
       if (holdRun.length >= HOLD_RUN.shots || holdRun.length > 1 && planned >= HOLD_RUN.seconds) {
         const nos = [...new Set(holdRun.map(card => card.scene))];
         const turns = nos.map(no => [no, text(sceneMap.get(no)?.turn).replace(/[.。]$/, '')]).filter(([,turn]) => turn).map(([no,turn]) => 'scene ' + no + ' "' + turn + '"');

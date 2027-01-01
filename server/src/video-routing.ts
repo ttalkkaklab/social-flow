@@ -1133,7 +1133,8 @@ export function planVideo(raw: unknown, persist = true): VideoPlan {
 }
 /** Reports that ride beside a plan. They are outside the body an approval signs, so they never move a plan id. */
 function withBoardAdvice(plan: VideoPlan, context: Context, sceneNo?: number): VideoPlan {
-  const advice = (load('../../skills/storyboard/references/scene-direction.js').cameraAdvice(context.board) as {code:string; sceneNo?:number; what:string}[])
+  // cameraAdvice inspects episode-wide runs and authored performance timing, so read the intact stored board when present.
+  const advice = (load('../../skills/storyboard/references/scene-direction.js').cameraAdvice(context.storedBoard ?? context.board) as {code:string; sceneNo?:number; what:string}[])
     .filter(row => row.sceneNo === undefined || row.sceneNo === sceneNo).map(row => ({code:row.code, detail:row.what}));
   const cards = (context.sceneMembers ?? [context.shot]) as Shot[];
   const paragraphs = typeof plan.args.prompt === 'string' ? cameraPromptSections(plan.args.prompt,cards.length,false) : undefined;
