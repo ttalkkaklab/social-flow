@@ -1672,6 +1672,11 @@ bpy.ops.wm.save_as_mainfile(filepath=bpy.data.filepath)
       const placed=L.shotFrame(readScenes(board),0,directory,{manifest:crouchShot.shot.location.manifest,cast:['giver'],size:'cu',angle:'eye',width:360,height:640}).placement;
       const [,across,down]=placed.match(/head (\d+)% across from the left, (\d+)% down/).map(Number);
       assert.ok(Math.hypot(across-100*leaning.xy[0],down-100*(1-leaning.xy[1]))<15,`${placed} measured=${leaning.xy}`);
+      // The full figure keeps both the feet and the displaced head, so its own camera passes the opening check.
+      crouchShot.shot.size='fs';
+      const {position,target,lensMm}=L.context(crouchBoard,0,directory).camera;
+      crouchShot.shot.location.staging.camera=[{at:0,position,target,lensMm}];
+      assert.doesNotThrow(()=>L.context(crouchBoard,0,directory));
       L.saveBoard(board,saved);
       if(process.env.SOCIAL_FLOW_LOCATION_TEST_OUTPUT)console.log('Sheet animatic:',result.clip);
     } finally {if(!process.env.SOCIAL_FLOW_LOCATION_TEST_OUTPUT)fs.rmSync(dir,{recursive:true,force:true});}

@@ -311,10 +311,11 @@ moves. Keep the opening, the last visible crop in `landing` and the next cut dis
 | Awe, isolation or helplessness | A person dwarfed by their surroundings | `els` | Start closer when the size difference is the reveal. |
 | Disgust, anticipation or resolve | One consequential detail | `ecu` | Establish its owner or cause first if the detail would be ambiguous. |
 
-**Then plan two pictures and their order.** One shows the news itself, clearly enough that
+**When the turn rests on news, plan two pictures and their order.** One shows the news itself, clearly enough that
 a viewer could name it. The other shows the person change because of it. A changed face
 with no cause leaves the viewer guessing, and a cause followed by a face that has already
-changed shows only the aftermath. Who learns it first sets the order:
+changed shows only the aftermath. One frame can hold both when both read in it. Who learns it
+first sets the order:
 
 | Who learns it first | The news itself | The person changes |
 |---|---|---|
@@ -322,8 +323,11 @@ changed shows only the aftermath. Who learns it first sets the order:
 | The viewer and the person together, and the news is where they are | After the face: pull back or cut wide to the place | At `mcu` or closer with the place still out of view, until the change has finished |
 | Both together, and the news is a thing or another person | As they look: large and long enough to read, with the detail that says why it matters to this person | Back on the face in time to see it change |
 | Both together, and the news happens to them, such as a blow or a crash | In one frame with the body it hits | In that frame, then closer if the face carries the rest |
-| The person, before the viewer | Withheld, with a sign that something is being kept back. Name in `info` the scene that answers it | On the face, from before the change |
-| One person, while another does not know | First: show what the one who knows has learned | On the one who knows, readable beside or behind the other, while the other speaks or acts |
+| The person, before the viewer | Withheld, with a sign that something is being kept back. Keep the answer out of `info` and record it in the sequence's `withholdUntil` | On the face, from before the change |
+| One person, while another does not know | First, unless the viewer already has it: show what the one who knows has learned | On the one who knows, leading the frame, while the other speaks or acts |
+
+An everyday action with no news needs neither picture. Show it in the plainest view that
+reads, without an extra cut, close-up or move.
 
 After a blackout, a time jump or a move to a new place, compare two openings before
 choosing: the place first, or a close view that matches the shape or size the last shot

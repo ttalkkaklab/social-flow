@@ -228,10 +228,12 @@ function evaluateMoment(
       reviews.push('Verify the expression at delivery size during its read window. Name the other visible cue or the arrival of the close view.');
     } else if (m.requiresRead || (!laterTightLanding && (isStatic(shot.camera.cameraTechnique) || idx === total - 1))) {
       // A move can read the face close and then open onto the place. The words do not say whose face each moment
-      // means, so an unprotected landing becomes a question and a protected one stays a conflict.
+      // means, so unless the guides name two people an unprotected landing becomes a question. A protected one
+      // stays a conflict.
+      const person = m.compositionFraming?.subjectId;
       const readClose = !isStatic(shot.camera.cameraTechnique) && shot.moments.slice(0,idx).some((other,j)=>{
-        const earlier = effectiveScaleAtMoment(shot,other,j,total);
-        return earlier && FACIAL_READABLE_SCALES.has(earlier) && classifyMomentNeeds(shot,other).includes('facial_response');
+        const earlier = effectiveScaleAtMoment(shot,other,j,total), closeOn = other.compositionFraming?.subjectId;
+        return !(person && closeOn && person !== closeOn) && earlier && FACIAL_READABLE_SCALES.has(earlier) && classifyMomentNeeds(shot,other).includes('facial_response');
       });
       if (readClose && !m.requiresRead)
         reviews.push(`${m.momentId} opens to ${scale} after a close view of a face. Check that the same person's change finishes while the frame is still close and that no new expression first appears here.`);

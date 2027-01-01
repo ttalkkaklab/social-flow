@@ -1079,8 +1079,8 @@ function openingActors(b,sheetModels=[]){
       const k0=tr.keys?.find(k=>k.at===0);
       if(pivot!==undefined&&k0)trunk.push({pivot,rotationDeg:k0.rotationDeg||[0,0,0],location:k0.location||[0,0,0]});
     }
-    // A turned trunk carries the head away from the floor mark. Joints nearest the head turn first.
-    if(trunk.some(j=>j.rotationDeg.some(v=>Math.abs(v)>1e-4))){
+    // A turned or shifted trunk carries the head away from the floor mark. Joints nearest the head turn first.
+    if(trunk.some(j=>[...j.rotationDeg,j.location[0],j.location[1]].some(v=>Math.abs(v)>1e-4))){
       const posed={...actor,lean:{rest,joints:trunk.sort((a,b)=>b.pivot-a.pivot)}};
       return {...posed,crownHeight:Math.max(.25*actor.height,actorPointAt(posed,1)[2]-actor.position[2])};
     }
@@ -1101,13 +1101,13 @@ function actorPointAt(actor,fraction){
   }
   let p=[0,0,standing(Math.min(fraction,HEAD_PIVOT))],above=[0,0,standing(fraction)-p[2]];
   for(const {pivot,rotationDeg,location} of joints){
+    if(pivot>fraction)continue;
     // The rig aims the head in world axes, so the trunk moves the skull without tipping it.
     if(pivot===HEAD_PIVOT)above=rotated(above,rotationDeg);
-    else if(pivot<=fraction){
+    else{
       const hinge=standing(pivot);
       p=rotated([p[0],p[1],p[2]-hinge],rotationDeg);p[2]+=hinge;
     }
-    else continue;
     p=p.map((v,i)=>v+location[i]);
   }
   const placed=rotated(p.map((v,i)=>v+above[i]),[0,0,actor.rotationZDeg]);
@@ -1228,7 +1228,7 @@ function screenPeople(camera,actors=[],ids=[],reach={}){
   const clip=v=>Math.max(-1,Math.min(1,v)),pct=v=>Math.round((clip(v)+1)/2*100);
   const inside=point=>!!point&&Math.abs(point[0])<=1&&Math.abs(point[1])<=1;
   return ids.map(id=>actors.find(a=>a.id===id)).filter(Boolean).map(a=>{
-    const [x,y,z]=a.position,point=k=>a.lean?actorPointAt(a,k):[x,y,z+a.height*k],head=at(point(.91)),top=at(point(1)),feet=at(point(0));
+    const point=k=>actorPointAt(a,k),head=at(point(.91)),top=at(point(1)),feet=at(point(0));
     if(!head)return {id:a.id,behind:true};
     const [hx,hy,hz]=point(.91),face=[Math.sin(a.rotationZDeg*deg),-Math.cos(a.rotationZDeg*deg)],toward=norm([camera.position[0]-hx,camera.position[1]-hy]);
     const ahead=at([hx+.05*face[0],hy+.05*face[1],hz]);
@@ -1317,7 +1317,9 @@ function shotCamera(m,{zoneId,stateId,actors=[],cast=[],size,angle,width,height,
   const background=direction?.map(v=>backgroundView==='back'?-v:v);
   // A crop centres on the head, as the Blender check does.
   const spot=x=>actorPointAt(x,.91);
-  let lensMm=SIZE_LENS[frame],target,span,spread=0,u,eye,position;
+  // The lowest and highest body points the size shows.
+  const shown=x=>PERSON_SPAN[frame].map(k=>actorPointAt(x,Math.max(0,Math.min(1,k))));
+  let lensMm=SIZE_LENS[frame],target,span,spread=0,deep=0,u,eye,position;
   const fit=(dist,height,width=0)=>Math.max(12,Math.min(135,(sensorV/2)*dist/(height/2),width?18*dist/(width/2):Infinity));
   const pov=view?view.mode==='pov':size==='pov'||viewpoint==='pov';
   const observer=view?.viewerId?actors.find(x=>x.id===view.viewerId):null;
@@ -1378,8 +1380,10 @@ function shotCamera(m,{zoneId,stateId,actors=[],cast=[],size,angle,width,height,
       u=people.length?facing(people[0]):[0,-1];
     } else if(people.length&&size!=='insert'&&size!=='cutaway'){
       const [lo,hi]=PERSON_SPAN[frame],bottom=Math.min(...people.map(x=>actorVerticalAt(x,lo))),top=Math.max(...people.map(x=>actorVerticalAt(x,hi)));
-      const centre=[0,1].map(i=>people.reduce((s,x)=>s+spot(x)[i],0)/people.length);
-      target=[centre[0],centre[1],(bottom+top)/2];span=Math.max(.05,top-bottom);eye=Math.max(...people.map(x=>actorVerticalAt(x,.93)));
+      // A leaning body runs through the crop at a slant: centre on the part shown, not on the head alone.
+      const ends=people.map(shown),mid=i=>ends.reduce((s,[p,q])=>s+(p[i]+q[i])/2,0)/people.length;
+      const centre=[mid(0),mid(1)];
+      target=[...centre,people.some(x=>x.lean)?mid(2):(bottom+top)/2];span=Math.max(.05,top-bottom);eye=Math.max(...people.map(x=>actorPointAt(x,.93)[2]));
       if(people.length===1)u=!view&&side&&!viewpoint?unit([ref.position[0]-target[0],ref.position[1]-target[1]])||facing(people[0]):facing(people[0]);
       else{
         // Two or more: square to their line, on the side their faces turn to, or — facing each other — the reference camera's side (180° rule).
@@ -1427,7 +1431,13 @@ function shotCamera(m,{zoneId,stateId,actors=[],cast=[],size,angle,width,height,
         spread=(Math.abs(u[1])*e[0]+Math.abs(u[0])*e[1])*(size==='insert'&&named.length?1.3:SET_SCALE[frame]);
       }
     }
-    const d=Math.max(span/2/((sensorV/2)/lensMm),spread/2/(18/lensMm),.35);
+    // It also reaches sideways and toward the lens.
+    if(!view?.target&&size!=='insert'&&size!=='cutaway')for(const x of people.filter(x=>x.lean)){
+      const [p,q]=shown(x),reach=[q[0]-p[0],q[1]-p[1]],along=Math.abs(dot(u,reach)),edge=PERSON_SPAN[frame][0]<0?.2*x.height:0;
+      spread=Math.max(spread,Math.abs(dot([-u[1],u[0]],reach))+edge);
+      if(a==='overhead')span=Math.max(span,along+edge);else deep=Math.max(deep,along/2);
+    }
+    const d=Math.max(span/2/((sensorV/2)/lensMm),spread/2/(18/lensMm),.35)+deep;
     if(a==='dutch')warnings.push('dutch: the renderer has no camera roll, so the set render stays level and the prompt tilts the horizon');
     else if(!['eye','over','pov','high','low','ground','overhead'].includes(a))warnings.push(`angle ${a} has no camera height, so the set render stays at eye level`);
     const walls=objects.filter(o=>o.role==='wall' && o.kind!=='mesh');

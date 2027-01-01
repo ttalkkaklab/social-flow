@@ -104894,9 +104894,10 @@ function evaluateMoment(shot2, m2, idx, total) {
     if (m2.requiresRead && (scale === "mfs" && sharedGesture(cue) || soleMove && FACIAL_READABLE_SCALES.has(shot2.closingSize))) {
       reviews.push("Verify the expression at delivery size during its read window. Name the other visible cue or the arrival of the close view.");
     } else if (m2.requiresRead || !laterTightLanding && (isStatic(shot2.camera.cameraTechnique) || idx === total - 1)) {
+      const person = m2.compositionFraming?.subjectId;
       const readClose = !isStatic(shot2.camera.cameraTechnique) && shot2.moments.slice(0, idx).some((other, j) => {
-        const earlier = effectiveScaleAtMoment(shot2, other, j, total);
-        return earlier && FACIAL_READABLE_SCALES.has(earlier) && classifyMomentNeeds(shot2, other).includes("facial_response");
+        const earlier = effectiveScaleAtMoment(shot2, other, j, total), closeOn = other.compositionFraming?.subjectId;
+        return !(person && closeOn && person !== closeOn) && earlier && FACIAL_READABLE_SCALES.has(earlier) && classifyMomentNeeds(shot2, other).includes("facial_response");
       });
       if (readClose && !m2.requiresRead)
         reviews.push(`${m2.momentId} opens to ${scale} after a close view of a face. Check that the same person's change finishes while the frame is still close and that no new expression first appears here.`);

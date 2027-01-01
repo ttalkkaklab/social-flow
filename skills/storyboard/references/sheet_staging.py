@@ -523,6 +523,8 @@ class SheetStage:
         head_world = eval_rig.matrix_world @ eval_head.matrix
         head_ref = eval_rig.matrix_world @ (eval_head.matrix @ cal['headRefLocal'])
         crown_pt = eval_rig.matrix_world @ (eval_head.matrix @ cal['crownLocal'])
+        # The trunk bone that hinges nearest half the standing height.
+        hips = min([eval_head, *eval_head.parent_recursive], key=lambda b: abs(b.bone.head_local.z - .5 * cal['recipeHeight']))
         head_quat = head_world.to_quaternion() @ cal['headRestQuat'].inverted()
         min_z, max_z = foot.z, crown_pt.z
         got_mesh = False
@@ -544,6 +546,7 @@ class SheetStage:
         metrics = {
             'foot': foot,
             'headRef': head_ref,
+            'hips': eval_rig.matrix_world @ hips.head,
             'headQuat': head_quat,
             'crownZ': crown_pt.z,
             'baseZ': min(foot.z, min_z),
@@ -573,15 +576,22 @@ class SheetStage:
         body_span = max(.25 * height, crown_z - base_z)
         return base_z + fraction * body_span
 
-    def _posed_xy(self, metrics, height, fraction):
-        """Floor-plan place of a body height: over the mark when upright, toward the head when the trunk leans."""
-        foot, head = metrics['foot'], metrics['headRef']
-        lean = Vector((head.x - foot.x, head.y - foot.y))
+    def _leans(self, metrics, height):
         # Standing rigs carry the head a little forward of the mark.
-        if lean.length < .1 * height:
-            return foot.x, foot.y
-        along = min(1., max(0., (fraction - .5) / .41))
-        return foot.x + lean.x * along, foot.y + lean.y * along
+        return (metrics['headRef'].xy - metrics['foot'].xy).length >= .1 * height
+
+    def _posed_point(self, metrics, height, fraction, full_body=False):
+        """World place of a body height: over the mark when upright, along the trunk when it leans."""
+        foot, head = metrics['foot'], metrics['headRef']
+        if not self._leans(metrics, height):
+            return Vector((foot.x, foot.y, self._posed_z(metrics, height, fraction, full_body)))
+        hips = metrics['hips']
+        if fraction >= .91:
+            return head + Vector((0, 0, (fraction - .91) * height))
+        if fraction >= .5:
+            return hips.lerp(head, (fraction - .5) / .41)
+        # ponytail: the legs run from the mark to the hips, so feet a hip turn lifts off the mark are not followed.
+        return foot.lerp(hips, max(0., fraction) / .5)
 
     def check_subject(self, focus, actors, job, moment):
         name = focus['id']
@@ -609,9 +619,9 @@ class SheetStage:
                     marks = []
             else:
                 level, width = (.63, .095) if region=='chest' else (.045, .105)
-                z_base = self._posed_z(actor_metrics, height, level, full_body=(region != 'chest'))
+                base = self._posed_point(actor_metrics, height, level, full_body=(region != 'chest'))
                 fwd = actor_metrics['headQuat'] @ Vector((0, -.05 * height, 0))
-                marks = [Vector((*self._posed_xy(actor_metrics, height, level), z_base + height * z)) + fwd + (x * height) * right
+                marks = [base + Vector((0, 0, height * z)) + fwd + (x * height) * right
                          for x in (-width, width) for z in (-.02,.02)]
         elif focus.get('hand'):
             rig, bones = self.rigs[name]
@@ -635,14 +645,18 @@ class SheetStage:
             foot = actor_metrics['foot']
             if focus.get('fullBody'):
                 for fraction in (.025,.98):
-                    point = Vector((*self._posed_xy(actor_metrics, height, fraction), self._posed_z(actor_metrics, height, fraction, full_body=True)))
+                    point = self._posed_point(actor_metrics, height, fraction, full_body=True)
                     screen = world_to_camera_view(scene, scene.camera, point)
                     extent = max(abs(screen.x-.5), abs(screen.y-.5))
                     check.bound(subject+' full body', high=.51/max(1e-12, extent) if screen.z > 0 else 0.)
                     if screen.z <= 0 or not (-.01 <= screen.x <= 1.01 and -.01 <= screen.y <= 1.01):
                         check.fail('full_body', f'full shot crops {name} at the {moment} (fraction={fraction}, screen=[{screen.x:.8g},{screen.y:.8g}], depth={screen.z:.8g}, expected=-.01..1.01, lensMm={scene.camera.data.lens:.6g}).'+guide, extent)
-            marks = [Vector((*self._posed_xy(actor_metrics, height, level), self._posed_z(actor_metrics, height, level, full_body=bool(focus.get('fullBody'))))) + x*height*right
+            marks = [self._posed_point(actor_metrics, height, level, full_body=bool(focus.get('fullBody'))) + x*height*right
                      for level in (low+t*(high-low) for t in (.18,.5,.82)) for x in (-.04,0,.04)]
+            if name in self.rigs and self._leans(actor_metrics, height):
+                # A leaning body can leave the size's band and still be in the picture, so any limb in view counts.
+                rig = self.rigs[name][0]
+                marks += [rig.matrix_world @ bone.head.lerp(bone.tail, .5) for bone in rig.pose.bones if bone.bone.use_deform]
             if 'bodySpan' not in focus and name in self.rigs:
                 rig, bones = self.rigs[name]
                 for side in ('left','right'):
@@ -673,6 +687,8 @@ class SheetStage:
                 z_hi = self._posed_z(actor_metrics, height, hi, full_body=is_full)
                 z_mid = self._posed_z(actor_metrics, height, min(.98, (lo+hi)/2), full_body=is_full)
                 center = Vector((actor_metrics['headRef'].x, actor_metrics['headRef'].y, z_mid))
+                if self._leans(actor_metrics, height):
+                    center = self._posed_point(actor_metrics, height, min(.98, (lo+hi)/2), full_body=is_full)
                 span_h = max(.05 * height, abs(z_hi - z_lo))
                 span = up * span_h
                 apparent = abs(project(center+span/2).y-project(center-span/2).y)

@@ -125,8 +125,9 @@ The `change` and `reaction` cards of an action exchange open on the contact and 
 result, since the movement before each belongs to the card before it.
 That rule is about movement. The face opens in the shot's emotion (`shot_characters`
 `expression`): a video model keeps an opening expression far more readily than it changes one.
-When the change of face is the point, open on the face before it and give the changed face
-its own guide picture at `mcu` or closer.
+When the change of face is the point, open on the face before it. Where the camera also
+moves, give the changed face its own guide picture at `mcu` or closer. In a fixed setup
+write the change as action.
 
 `shot.size` owns the scale and `view.crop` refines that same scale. A person MS keeps
 waist-up boundaries, MCU chest-up, CU face and shoulder tops, and FS head to toe even

@@ -158,4 +158,6 @@ test('a pull-back that read the face close turns an unprotected wide landing int
   assert.equal(read(c=>{c.moments[1].pictureNeed='required';c.moments[1].readWindow={start:2,end:4};})[0],'conflict');
   assert.equal(read(c=>{c.shot.cameraWork={technique:'camera.static',reason:'Hold.'};})[0],'conflict');
   assert.equal(read(c=>{c.moments[0].visible='Rain hits the window.';})[0],'conflict');
+  // So does a landing on someone else, whose face the move never read.
+  assert.equal(read(c=>{c.visual={guideFrames:[['m1','mina','cu'],['m2','jun','ws']].map(([id,subjectId,size])=>({momentIds:[id],framing:{subjectId,size}}))};})[0],'conflict');
 });
