@@ -981,6 +981,12 @@ test('a micro move is staged from its opening: a dolly by its scale, eased at bo
   scene.directionDefaults.cameraMoves=[];
   assert.equal(staged().cameraInterpolation,undefined);
   assert.equal(staged().camera.length,1);
+  // A shot-owned micro move is staged from its opening too. Two authored keys keep their saved preview.
+  shot.shot.cameraWork={technique:'camera.dolly-in',cue:'The door opens.',target:'the door',amplitude:'micro',scale:1.08,speed:'slow',reason:'The room closes in.'};
+  assert.ok(Math.abs(range(staged().camera[1])-opening/1.08)<1e-9);
+  shot.shot.location.staging.camera=[mark,{...mark,at:1,position:mark.target.map((v,i)=>v+(mark.position[i]-v)/3)}];
+  assert.ok(Math.abs(range(staged().camera[1])-opening/3)<1e-9);
+  assert.equal(staged().cameraInterpolation,undefined);
 }));
 
 test('camera trajectories reject contradictory landings and accept combined moves around a moving subject',()=>{

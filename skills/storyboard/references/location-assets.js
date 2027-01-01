@@ -375,9 +375,11 @@ function context(win,index,dir,stage){
       return {at:0,position,target,lensMm,rollDeg:key.rollDeg};
     });
     // A micro dolly travels the distance its scale implies, eased at both ends: the subject is `scale` times its opening size at the landing.
-    const micro=scene?.directionDefaults?.cameraMoves?.find(r=>r.pictureBeat===s.pictureBeat);
-    const microDolly=require('./scene-direction.js').microDolly(micro);
-    const eased=micro?.amplitude==='micro'&&(microDolly||keys.length===1);
+    // A shot that states its own move keeps two or more authored keys, so a saved preview stays valid.
+    const direction=require('./scene-direction.js'), own=!!direction.statedCameraWork(s);
+    const micro=own?direction.plannedCamera(scene,s)?.route:scene?.directionDefaults?.cameraMoves?.find(r=>r.pictureBeat===s.pictureBeat);
+    const microDolly=direction.microDolly(micro);
+    const eased=micro?.amplitude==='micro'&&(keys.length===1||microDolly&&!own);
     if(eased){
       derivedMove=true;
       const {position,target}=keys[0], offset=position.map((v,i)=>v-target[i]);

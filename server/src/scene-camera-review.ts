@@ -392,7 +392,8 @@ export function cameraContext(episode:string,board:Board,confineRoot?:string) {
     cycleGroups: readBoardCycleGroups(board, undefined, cycleBytes),
   });
   const directingReport = resolveSequenceDirecting(boardCtx);
-  return {spatial,turns,edits,cycleHash,boardCtx,directingReport};
+  const cameraRows = load('../../skills/storyboard/references/scene-direction.js').cameraAdvice(board) as {code:string;shots:string[];what:string}[];
+  return {spatial,turns,edits,cycleHash,boardCtx,directingReport,cameraRows};
 }
 
 // A shot's normal revision covers the adjoining setups too. Keep the shot's own
@@ -538,7 +539,7 @@ function reviewPacket(episode:string, board:Board, sceneNo:number, confineRoot?:
   if (!cards.length) throw new Error('camera_review_scene_missing: no shots in scene ' + sceneNo);
   const { boardDirection } = load('../../skills/_shared/episode-authoring/storyboard.js');
   const contract = load('../../skills/storyboard/references/structure-contract.js');
-  const {spatial,turns,edits,cycleHash,boardCtx,directingReport} = context ?? cameraContext(episode,board,confineRoot);
+  const {spatial,turns,edits,cycleHash,boardCtx,directingReport,cameraRows} = context ?? cameraContext(episode,board,confineRoot);
   const related = cards.map(card => turns[board.SCENES!.indexOf(card)]);
   const spatialEvidence = cards.map(c=>spatial.get(c.id)).filter(Boolean);
   const edit = edits.find((row:{scene:number}) => row.scene === sceneNo);
@@ -566,7 +567,9 @@ function reviewPacket(episode:string, board:Board, sceneNo:number, confineRoot?:
   const record = credit ?? receiptAt(episode,sceneNo,confineRoot,shotId).record;
   const coverage = cameraCoverage(board,scene,cards);
   const pictures = registeredPictures(episode,scene,cards,nextOpening,nextScene,confineRoot);
-  const advice:string[] = [];
+  // Questions for the reader. They stay out of every revision, so a new report cannot stale a receipt.
+  // The directing report below already names a flat run.
+  const advice:string[] = cameraRows.filter(row => row.code !== 'cycle_camera_flatline' && cards.some(card => row.shots.includes(card.id ?? ''))).map(row => row.code+': '+row.what);
   const unresolvedConflicts: CameraReviewConflict[] = [];
   const directionProblems:string[] = [];
   if (notes.invalid) advice.push('observed_read_stale: recover the unreadable scene playback notes before marking the clip.');

@@ -781,6 +781,8 @@
     }
     return [...found];
   }
+  // ponytail: fixed thresholds, set from fourteen live boards on 2027-01-01. Raise them if the reports turn into noise.
+  const HOLD_RUN = {shots:5, seconds:30}, MICRO_TRAVEL = 1;
   // A level-out and a sideways swing measure alike as one angle, so the report names each part.
   function turnParts(keys) {
     const aims = [keys?.[0], keys?.at(-1)].map(key => {
@@ -832,8 +834,11 @@
         const measured = cameraMeasure(card), limit = ROUTE_TURN_LIMITS.find(([technique]) => technique.test(move.technique))?.[1];
         const end = card.visual?.stagingPreview?.contact?.samples?.at(-1)?.subjects || {};
         const named = Object.keys(end).filter(id => (' ' + text(move.target).toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ') + ' ').includes(' ' + id.toLowerCase().replace(/[-_]/g,' ') + ' '));
+        const gone = named.length > 0 && named.every(id => end[id]?.inFrame === false);
         const shape = [limit !== undefined && measured?.rotationDeg > limit && 'the staged camera turns ' + measured.rotationDeg + '° on a ' + move.technique + ' (over ' + limit + '°)' + turnParts(card.shot?.location?.staging?.camera),
-          named.length && named.every(id => end[id]?.inFrame === false) && 'its target (' + named.join(', ') + ') is outside the frame at the landing'].filter(Boolean);
+          isMicro(move) && measured?.travelM > MICRO_TRAVEL && 'the staged camera travels ' + measured.travelM + ' m on a micro ' + move.technique,
+          microDolly(move) && !gone && Math.abs(measured?.sizePercent / 100 - move.scale) > 0.1 && 'the staged landing shows the subject at ' + measured.sizePercent + '% of its opening size where the move asks for ' + Math.round(move.scale * 100) + '%',
+          gone && 'its target (' + named.join(', ') + ') is outside the frame at the landing'].filter(Boolean);
         if (shape.length) add('camera_route_shape', scene.no, [card], card.id + ': ' + shape.join(' and ') + '. Compare the staged route with the technique, or choose the technique the route draws.');
       }
       if (scene.turn && !of('micro').length) {
@@ -859,18 +864,35 @@
       const r = size && Object.hasOwn(SCALE_RANK, size) ? SCALE_RANK[size] : undefined;
       return r === undefined ? undefined : r <= 1 ? 'wide' : r <= 4 ? 'medium' : 'close';
     };
-    const HOLD_MOTIF = /\b(callback|recurring|parallel|match[- ]?frame|deadpan|time[- ]?lapse|returning\s+composition|fixed\s+tableau|bookend|mirror(?:ed)?\s+frame)\b|반복\s*구도|동일\s*(?:프레임|구도)|수미상관|대칭\s*구도|고정\s*대비/iu;
+    const HOLD_MOTIF = /\b(callback|recurring|parallel|match(?:ed)?[- ]?(?:frame|cut)|repeat(?:s|ed|ing)?\s+(?:[\w-]+\s+){1,6}(?:framing|composition|frame|alignment)|deadpan|time[- ]?lapse|returning\s+composition|same\s+(?:[\w-]+\s+){0,4}(?:framing|composition|frame)\s+(?:as|from)|fixed\s+tableau|bookend|mirror(?:ed)?\s+frame)\b|반복\s*구도|동일\s*(?:프레임|구도)|수미상관|대칭\s*구도|고정\s*대비/iu;
     const normIntent = s => text(s).normalize('NFC').toLowerCase().replace(/[\s\p{P}]+/gu, '');
     const sceneMap = new Map(scenes.map(s => [s.no, s]));
     const orderedNos = [];
     const seenNos = new Set();
     for (const seq of win?.STRUCTURE?.sequences || []) for (const no of seq.scenes || []) if (!seenNos.has(no)) { seenNos.add(no); orderedNos.push(no); }
     for (const s of scenes) if (!seenNos.has(s.no)) { seenNos.add(s.no); orderedNos.push(s.no); }
-    const orderedShots = orderedNos.flatMap(no => cards.filter(c => c.scene === no)).filter(card => {
-      const sc = sceneMap.get(card.scene);
-      const mode = sc?.render?.mode ?? card.shot?.render?.mode ?? 'generated_video';
-      return (mode === 'generated_video' || mode === 'still_camera') && card.shot?.cutRole !== 'insert';
-    });
+    const photographic = card => ['generated_video', 'still_camera'].includes(sceneMap.get(card.scene)?.render?.mode ?? card.shot?.render?.mode ?? 'generated_video');
+    const playback = orderedNos.flatMap(no => cards.filter(c => c.scene === no));
+    const orderedShots = playback.filter(card => photographic(card) && card.shot?.cutRole !== 'insert');
+    // Held shots in a row, across scenes: one scene's own cards cannot show how long the picture has been still.
+    const shotVideo = typeof module === 'object' && module.exports ? require('./shot-video.js') : root.SHOT_VIDEO;
+    let holdRun = [];
+    const flushHoldRun = () => {
+      const planned = Math.round(holdRun.reduce((sum, card) => sum + (shotVideo?.heldSeconds(card, win?.STORY?.language, sceneMap.get(card.scene)) || Number(card.duration) || 0), 0));
+      if (holdRun.length >= HOLD_RUN.shots || holdRun.length > 1 && planned >= HOLD_RUN.seconds) {
+        const nos = [...new Set(holdRun.map(card => card.scene))];
+        const turns = nos.map(no => [no, text(sceneMap.get(no)?.turn).replace(/[.。]$/, '')]).filter(([,turn]) => turn).map(([no,turn]) => 'scene ' + no + ' "' + turn + '"');
+        add('camera_hold_run', nos.at(-1), holdRun, holdRun[0].id + ' to ' + holdRun.at(-1).id + ' hold the camera for ' + holdRun.length + ' shots in a row (' + planned + ' planned seconds)' +
+          (turns.length ? '. Turns inside: ' + turns.join('; ') : '') + '. Compare a move at the change this stillness has been waiting for. Keep the run where staying still is what the viewer should feel.');
+      }
+      holdRun = [];
+    };
+    for (const card of playback) {
+      const row = photographic(card) && plannedCamera(sceneMap.get(card.scene), card);
+      // A move, an undecided shot, a graphic card or a frame repeated on purpose ends the run.
+      if (row && !row.route && !row.unset && !HOLD_MOTIF.test(text(row.reason))) holdRun.push(card); else flushHoldRun();
+    }
+    flushHoldRun();
     let flatRun = [];
     const flushCrossSceneRun = () => {
       if (flatRun.length >= 3) {

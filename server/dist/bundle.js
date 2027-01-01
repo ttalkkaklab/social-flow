@@ -94391,7 +94391,7 @@ var init_msr_opening = __esm({
       }).strict()).refine(
         (rows2) => new Set(rows2.map((row3) => row3.pictureBeat)).size === rows2.length,
         "Give each held beat one reason"
-      ).optional().describe("Beats that hold for a stated reason: a spoken line, words to read on screen, a composition that repeats. Needs sceneCameraVersion 2."),
+      ).optional().describe("Beats that hold for a stated reason: what staying still does for the viewer, words to read on screen, a composition that repeats. Needs sceneCameraVersion 2."),
       cameraRest: external_exports.enum(["locked", "unset"]).optional().describe("What a beat in neither list gets. locked (default) sends the static-frame sentence; unset sends no camera sentence and leaves the camera to the video model. Needs sceneCameraVersion 2."),
       camera: sceneText.refine((id8) => !!load3("../../skills/storyboard/references/scene-direction.js").movement(id8), "Choose a movement ID from the camera catalogue").optional(),
       cameraPolicy: sceneText.optional(),
@@ -103324,7 +103324,7 @@ function openingHint(plan, opening = "") {
     size: size3,
     why: why2,
     angleHint: "Keep a clear sightline to the evidence at its actual height.",
-    moveHint: "Hold until the cue reads. Reframe only on a new discovery."
+    moveHint: "Compare a hold on the cue with one move that reaches it as it changes."
   });
   if (gesturePair || readsFace && /총집|\bholster\b/i.test(start))
     return framing(atHip(start) ? "mfs" : "ms", "Keep the expression and the hand visible together. Check their size at delivery resolution.");
@@ -106095,7 +106095,7 @@ function cameraMoveWords(camera) {
   if (micro) {
     const wording = text2(camera.wording);
     const size2 = wording === "h3" ? " with small amplitude at slow speed" : wording === "seedance25" ? " slightly" : "";
-    return sentence("The camera " + micro[0] + size2 + " " + micro[1] + " " + (target || "the subject") + micro[2]);
+    return sentence("The camera " + (wording === "slow" ? "slowly " : "") + micro[0] + size2 + " " + micro[1] + " " + (target || "the subject") + micro[2]);
   }
   const catalogue = load8("../../skills/storyboard/references/film-techniques.js");
   const name2 = movement.toLowerCase().replace(/-/g, " ");
@@ -106319,8 +106319,10 @@ function bindDraftCamera(prompt, shots) {
     if (conflict) throw new Error("scene_camera_conflict: " + shot2.shotId + " contradicts the planned " + conflict + ".");
     if (cameraDrift(body, movement) === "contradicted" || cameraDrift(preamble, movement) === "contradicted")
       throw new Error("scene_camera_conflict: shot " + (index2 + 1) + " (" + shot2.shotId + ") calls for " + movement + '. Conflicting words: "' + (driftClause(body, movement) ?? driftClause(preamble, movement)) + '".');
-    const direction2 = [cameraMoveWords({ ...shot2, movement }), cameraLanding(shot2) && sentence("Final composition: " + cameraLanding(shot2))].filter(Boolean).join(" ").replace(/\s+/g, " ").trim();
-    return "[Storyboard camera] " + direction2 + " [/Storyboard camera]" + (body ? "\n" + body : "");
+    const block = (wording) => "[Storyboard camera] " + [cameraMoveWords({ ...shot2, movement, wording }), cameraLanding(shot2) && sentence("Final composition: " + cameraLanding(shot2))].filter(Boolean).join(" ").replace(/\s+/g, " ").trim() + " [/Storyboard camera]";
+    const given = shot2.wording, earlier = block(given);
+    const direction2 = given || section.includes(earlier) ? earlier : block("slow");
+    return direction2 + (body ? "\n" + body : "");
   });
   if (!headings.length) return bodies[0];
   return preamble + headings.map((heading, index2) => heading[0].trimEnd() + "\n" + bodies[index2].trimEnd()).join("\n");
@@ -106589,8 +106591,8 @@ function framesSpeakingFace(card, speaker) {
 }
 function withSceneCamera(shot2, scenes, wording) {
   const card = directions().withCameraDefaults([shot2], scenes)[0], camera = object4(object4(card.visual).camera);
-  const worded = wording && camera.amplitude === "micro" ? { ...card, visual: { ...object4(card.visual), camera: { ...camera, wording } } } : card;
-  return load8("../../skills/_shared/scene-acting.js").withThoughtClock(worded, scenes);
+  const worded2 = wording && camera.amplitude === "micro" ? { ...card, visual: { ...object4(card.visual), camera: { ...camera, wording } } } : card;
+  return load8("../../skills/_shared/scene-acting.js").withThoughtClock(worded2, scenes);
 }
 function attributeWords(key, row3, camera = {}) {
   if (key === "soundPerspective") return row3.value === "near" ? "Sound perspective: close to the subject." : "Sound perspective: hear the whole room.";
@@ -107068,6 +107070,8 @@ function checkContinuousPrompt(prompt, script, compilerFrame) {
 function boardWords(card, scene, plannedMove, { residual = false, previousDepth = false, previousFraming = false } = {}) {
   const coverage = resolvedDirection(scene, [card]), notes = sceneShotNotes(card, false, true, true);
   const rows2 = { ...coverage.common, ...coverage.shots[0] };
+  const own = card.shot?.cameraWork?.technique;
+  if (own && own !== "camera.static" && !previousFraming) delete rows2.cameraPolicy;
   const parts = shotVisualParts(card, rows2, {}, residual ? "" : notes.end, card.timeline?.framing, false, true, previousDepth).filter((part) => part.kind !== "camera" || !plannedMove);
   const compilerFrame = previousFraming ? void 0 : parts.filter((part) => part.kind === "framing" && part.text !== card.timeline?.framing && /^(?:Tight )?close-up of (?:one part of )?the subject[,.]/i.test(part.text)).at(-1)?.text;
   const performance3 = residual ? [] : [notes.blocking, ...!card.moments?.length ? [notes.action] : [], ...notes.beats, notes.sound, card.sound?.diegetic];
@@ -108239,7 +108243,8 @@ function cameraContext(episode, board, confineRoot) {
     cycleGroups: readBoardCycleGroups(board, void 0, cycleBytes)
   });
   const directingReport = resolveSequenceDirecting(boardCtx);
-  return { spatial, turns, edits, cycleHash, boardCtx, directingReport };
+  const cameraRows = load10("../../skills/storyboard/references/scene-direction.js").cameraAdvice(board);
+  return { spatial, turns, edits, cycleHash, boardCtx, directingReport, cameraRows };
 }
 function shotEvidence(board, id8, pictures) {
   const card = board.SCENES?.find((c) => c.id === id8);
@@ -108363,7 +108368,7 @@ function reviewPacket(episode, board, sceneNo, confineRoot, shotId, context3, cr
   if (!cards.length) throw new Error("camera_review_scene_missing: no shots in scene " + sceneNo);
   const { boardDirection } = load10("../../skills/_shared/episode-authoring/storyboard.js");
   const contract3 = load10("../../skills/storyboard/references/structure-contract.js");
-  const { spatial, turns, edits, cycleHash, boardCtx, directingReport } = context3 ?? cameraContext(episode, board, confineRoot);
+  const { spatial, turns, edits, cycleHash, boardCtx, directingReport, cameraRows } = context3 ?? cameraContext(episode, board, confineRoot);
   const related = cards.map((card) => turns[board.SCENES.indexOf(card)]);
   const spatialEvidence = cards.map((c) => spatial.get(c.id)).filter(Boolean);
   const edit2 = edits.find((row3) => row3.scene === sceneNo);
@@ -108395,7 +108400,7 @@ function reviewPacket(episode, board, sceneNo, confineRoot, shotId, context3, cr
   const record4 = credit ?? receiptAt(episode, sceneNo, confineRoot, shotId).record;
   const coverage = cameraCoverage(board, scene, cards);
   const pictures = registeredPictures(episode, scene, cards, nextOpening, nextScene, confineRoot);
-  const advice = [];
+  const advice = cameraRows.filter((row3) => row3.code !== "cycle_camera_flatline" && cards.some((card) => row3.shots.includes(card.id ?? ""))).map((row3) => row3.code + ": " + row3.what);
   const unresolvedConflicts = [];
   const directionProblems = [];
   if (notes.invalid) advice.push("observed_read_stale: recover the unreadable scene playback notes before marking the clip.");
@@ -130136,7 +130141,7 @@ function writeStoryMusic(args) {
   }
   const spanReadout = spotting.spanPlays(board);
   const earlier = !writing || args.cues?.some((cue) => cue.direction) ? earlierCues(dirname13(dirname13(file3)), board.MUSIC) : [];
-  const worded = (text8) => typeof text8 === "string" ? text8.normalize("NFKC").toLowerCase().replace(/\s+/g, " ").replace(/[.!?]+$/, "").trim() : "";
+  const worded2 = (text8) => typeof text8 === "string" ? text8.normalize("NFKC").toLowerCase().replace(/\s+/g, " ").replace(/[.!?]+$/, "").trim() : "";
   for (const [name2, cue] of cues2) {
     const overLines = spanReadout.filter((play) => play.cue === name2 && play.underLines.length), direction2 = cue?.direction ?? {};
     const roles = cue?.identity?.roles ?? [];
@@ -130147,7 +130152,7 @@ function writeStoryMusic(args) {
       what: `sung, and ${overLines.map((play) => play.span).join(", ")} cover shots with spoken lines (${[...new Set(overLines.flatMap((play) => play.underLines.map((line2) => line2.split(" ")[0])))].join(", ")}): where they overlap the words compete \u2014 listen, move the entrance, or use bars without singing there`
     });
     if (!cue?.identity || cue.asset || cue.recording) continue;
-    if (cue.direction && !roles.includes("stinger") && !worded(direction2.style))
+    if (cue.direction && !roles.includes("stinger") && !worded2(direction2.style))
       notes.push({
         level: "warn",
         code: "music_style_missing",
@@ -130155,7 +130160,7 @@ function writeStoryMusic(args) {
         what: "direction.style is missing \u2014 name a concrete genre, era or musical idiom for this episode; music_plan blocks cues without style"
       });
     const repeats = ["style", "instruments"].flatMap((key) => {
-      const text8 = worded(direction2[key]), others = text8 ? earlier.filter((c) => worded(c[key]) === text8).map((c) => `${c.episode}/${c.cue}`) : [];
+      const text8 = worded2(direction2[key]), others = text8 ? earlier.filter((c) => worded2(c[key]) === text8).map((c) => `${c.episode}/${c.cue}`) : [];
       return others.length ? [`${key} (${others.join(", ")})`] : [];
     });
     if (repeats.length) notes.push({
@@ -150708,6 +150713,7 @@ function depthSlot(prompt, script, blockers) {
     return prose2;
   }).join("").trimEnd();
 }
+var worded = (plan, wording) => ({ ...plan, shots: plan.shots.map((shot2) => microSetup(shot2, wording)) });
 function previewPrompt(card, scene, template, plan, inputs2, turns, blockers, localBlocking = false, legacy = false, replayTiming = false, previousPrompt = false, replay = false, previousDepth = false, previousFraming = false) {
   const residual = previousPrompt || replay ? void 0 : actionResidual(scene, card.id);
   const reader = undeclared(card);
@@ -150723,7 +150729,7 @@ function previewPrompt(card, scene, template, plan, inputs2, turns, blockers, lo
     if (!plan) throw new Error("camera_plan_unverified");
     if (!previousPrompt) {
       if (residual) {
-        if (!card.videoPromptBasis || template !== bindScenePrompt(scene, [reader], plan, residual))
+        if (!card.videoPromptBasis || ![void 0, "plain", "h3", "seedance25"].some((words3) => template === bindScenePrompt(scene, [reader], worded(plan, words3), residual)))
           throw Error("action_projection_drift: refresh the structured draft");
         const lines = load32("../../skills/storyboard/references/scene-direction.js").orderedSpeech(card);
         const spoken = lines.filter((line2) => line2.tts?.trim());
@@ -150755,7 +150761,7 @@ function previewPrompt(card, scene, template, plan, inputs2, turns, blockers, lo
       const optics = [depthWords, focusWords].filter((words2) => words2 && !template.includes(words2)).join(" ");
       if (optics) prompt += "\n" + optics;
     }
-    prompt = bindScenePrompt(scene, [reader], plan, prompt, legacy, !previousPrompt, compilerFrame);
+    prompt = bindScenePrompt(scene, [reader], previousDepth || previousFraming ? worded(plan, "plain") : plan, prompt, legacy, !previousPrompt, compilerFrame);
   } catch (e2) {
     blockers.add(code(e2, "prompt_camera_unverified"));
   }

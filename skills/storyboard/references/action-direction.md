@@ -273,12 +273,12 @@ observable scenes and before source-image prompts. Explicit content-only work de
    changes, compare a dolly zoom on the character with holding on the performance.
    Name a stationary subject and a background plane. Set `move.dollyDirection` to
    `in` for a background that recedes or `out` for one that closes in.
-   Preserve a hold when the cut, acting or dialogue already delivers the turn.
+   Keep a hold when the cut, acting or dialogue delivers the turn more clearly than the move would.
    For these comparisons put the reason in the existing move reason and the cue and
    landing in the shot direction. A source picture showing the landing needs a new
    opening if the audience should see the change happen.
-3. Set framing, view, focus, depth and the render mode with `shot_icons`. Author a generated move on the scene in `directionDefaults.cameraMoves`. Set its picture beat, technique, cue, target, physical path and landing. Put start and end guide pictures on that setup and add a via when two endpoints leave the travel ambiguous. A micro move (`amplitude:"micro"`) takes a cue and a target; a micro dolly adds its `scale`, and its second composition is cropped from the shot picture. Give a held beat its reason in `cameraHolds`, and set `cameraRest` to `locked` or `unset` for the beats no row names. A held setup can change focus or blocking. Still-camera effects and archived shot-owned moves retain their original fields. See the [director’s tool example](shot-boundaries.md#direct-a-scene-camera-move).
-4. A hold on acting stands without a sentence. Where a hold is chosen against a move
+3. Set framing, view, focus, depth and the render mode with `shot_icons`. On a shot-video board write the move, or `camera.static` with its reason, on the shot with `shot_icons` `move`. On a board whose scenes own the camera, author a generated move on the scene in `directionDefaults.cameraMoves`. Set its picture beat, technique, cue, target, physical path and landing. Put start and end guide pictures on that setup and add a via when two endpoints leave the travel ambiguous. A micro move (`amplitude:"micro"`) takes a cue and a target; a micro dolly adds its `scale`, and its second composition is cropped from the shot picture. Give a held beat its reason in `cameraHolds`, and set `cameraRest` to `locked` or `unset` for the beats no row names. A held setup can change focus or blocking. Still-camera effects and archived shot-owned moves retain their original fields. See the [director’s tool example](shot-boundaries.md#direct-a-scene-camera-move).
+4. On a board whose scenes own the camera, a hold on acting stands without a sentence. Where a hold is chosen against a move
    (step 2), its reason is what the move would have cost in that beat; text copied across
    held shots, or action text copied into purpose, is not a decision.
    Do not supply static as a placeholder when the choice has not been made, and do not
