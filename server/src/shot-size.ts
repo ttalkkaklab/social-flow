@@ -407,6 +407,9 @@ const comparisons: Comparison[] = [
   [/안도|안심|홀가분|thở phào|nhẹ người|\b(?:relief|relieved)\b/i,'mcu','Does a breath or a release of the shoulders carry the relief?', 'ws','Do we need to see that the way out is clear?'],
   [/안쓰럽|안쓰러|애틋|마음이 쓰|눈시울|고맙|따뜻|thương|\b(?:tenderness|gratitude)\b/i,'ms','Is the caring gesture meaningful only with its recipient in view?', 'cu','Is the private response what matters?'],
   [hurt,'mcu','Is the hurt visible in a held breath or averted gaze?', 'ms','Does including the other person explain the reaction?'],
+  [/패닉|공황|과부하|해리|현기증|hoảng loạn|\b(?:overload\w*|dissociat\w*|vertigo)\b/i,'cu','Does sensory overload or disorientation register first in the face and breathing?', 'ws','Does the confining space or visible threat layout drive the panic?'],
+  [/굴욕|모욕|위계|지배|계급|권위|bẽ mặt|nhục nhã|\b(?:humiliat\w*|dominan\w*|hierarch\w*|authorit\w*|subordinat\w*)\b/i,'ws','Do onlookers or vertical space carry the hierarchy or humiliation?', 'mcu','Does a suppressed expression carry the turn?'],
+  [/균열|배제|어긋남|서먹|냉랭|거리감|xa cách|lạnh nhạt|\b(?:fractur\w*|exclud\w*|exclusion|estrang\w*|coldness|drift(?:ed|ing)?\s+apart)\b/i,'ms','Does the physical gap or barrier between both people carry the break?', 'cu','Does isolating one person’s reaction settle the break?'],
   [/bất ngờ|뜻밖|깜짝/i,'cu','Does surprise register first in the face?', 'ws','Should we see the unexpected event before the reaction?'],
 ];
 

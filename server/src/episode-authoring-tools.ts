@@ -538,8 +538,33 @@ export const episodeAuthoringTools = [
   authoringTool('scene_camera_review', 'Review scene camera direction', 'Use status once for all scenes or sceneNos. Check an individual override with sceneNo and shotId. Inspect shotOverrides and reuse ready receipts in their own scope. blockedBy lists board defects no reader can approve. Fix them before asking for a review. An empty list approves nothing. On a shot-video board one scene reading also approves each shot that has its own assessment row. After a later edit recheckShotIds lists the shots left to read. Prepare those as shot scopes. An empty list leaves no shot to read. A camera pair, a shared take and storyboard_apply prompt edits still need the scene receipt. Without that list read the whole scope: changedShotIds and sharedChanged say where to look first, and changeScope unknown means they cannot tell. When only some shots fail, record needs_changes with openShotIds so the others stay approved. Prepare and independently review each remaining scope, then record against its revision. Send several scopes as items, each with its own reader findings, and retry only the failed rows. Inspect crossSceneContext and unresolvedConflicts across scene boundaries and cycles. Give separate observations and alternatives for different viewer intentions. On a v2 board each photographic shot a review approves needs its own row with attention (first, change, rival). V2 photographic shots need viewer intent, size, angle and camera work. Validate depth when specified or required by a focus effect. Fix missing evidence and requiresRead conflicts before ready. For a deliberate exception give a separate visual justification per shot, code and momentId in conflictResolutions. Cover all parts before authoring prompts. Use observe to save measured playback intervals without rewriting the board.', cameraReview, reviewCamera),
   authoringTool('prompt_read', 'Read episode prompts', 'Read image drafts, video prompts and revisions. sceneNos narrows every list to those scenes. For videoPromptScope=shot (STORY.shotVideoVersion 1 or 2), videoPrompts lists one row per generated shot with its shot ID in part. Each call lists spoken turns in performance order. Resolve shot_acting_required on the board before writing. Where the prompt names speakers with {id.voice} lines, write the cue of a turn unchanged above its speaker line. A localCue is in the story language: Flow adds it itself and such a line cannot carry it. Return a cueIssue to the director. Only scene_or_part boards share a prompt across a scene or part. Match sceneNo and part to videoCameraPlans for holds, cues, paths and landings. sceneCameraRanges gives inclusive storyboard shot numbers. cameraPromptIssue identifies missing or conflicting directions.', promptRead, readPrompts),
   authoringTool('prompt_write', 'Write episode prompts', 'Save image and video drafts against the reviewed board and refresh its existing review page. Copy sceneNo and part from prompt_read.videoPrompts. Each spoken turn needs an English acting.direction on the board (shot_acting_required). For videoPromptScope=shot every video prompt requires a shot ID in part (scene_shot_required). Save its opening image under shot_reference and later images by guideFrame. The Prompt tab shows generation text and history. A reviewWarning means the save succeeded and the display needs a refresh.', promptWrite, writePrompts),
-  authoringTool('glossary_read', 'Read the filmmaking glossary', 'Look up setup, payoff, cliffhanger, visual styles, filming techniques and their usage guides.', z.object({}).strict(),
-    () => load(join(PLUGIN_ROOT,'skills/_shared/episode-authoring/glossary.js')).readGlossary()),
+  authoringTool('glossary_read', 'Read the filmmaking glossary', 'Look up setup, payoff, cliffhanger, visual styles, filming techniques and their usage guides. Pass {section:"patterns"} for the compact cinematography comparison topic index, or add topic and optional format ("16:9"|"9:16") for up to 3 conditional framing comparisons.',
+    z.object({
+      section: z.enum(['patterns']).optional().describe('Pass "patterns" for on-demand cinematography comparisons; omit for the full legacy glossary.'),
+      topic: z.enum([
+        'void_isolation',
+        'power_hierarchy',
+        'suspense_pressure',
+        'panic_breakdown',
+        'intimate_confession',
+        'relational_fracture',
+        'catharsis_reversal',
+        'action_kinetic',
+        'deadpan_comedy',
+        'pov_format_control',
+      ]).optional().describe('Comparison topic filter (requires section:"patterns").'),
+      format: z.enum(['16:9', '9:16']).optional().describe('Delivery aspect ratio for tailored adaptation notes (requires section:"patterns").'),
+      limit: z.number().int().min(1).max(5).optional().describe('Maximum comparison records to return (default 3, max 5; requires section:"patterns").'),
+    }).strict().superRefine((args, ctx) => {
+      if ((args.topic !== undefined || args.format !== undefined || args.limit !== undefined) && args.section !== 'patterns') {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['section'],
+          message: 'Set section: "patterns" when filtering by topic, format or limit.',
+        });
+      }
+    }),
+    (args) => load(join(PLUGIN_ROOT,'skills/_shared/episode-authoring/glossary.js')).readGlossary(args)),
 ];
 
 export const storyboardAliases = [

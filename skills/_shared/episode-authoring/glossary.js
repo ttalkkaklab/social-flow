@@ -4,7 +4,13 @@ const { STYLES } = require('../../storyboard/references/production-mode.js');
 const { entries, VALUES } = require('../../storyboard/references/film-techniques.js');
 
 // Use the same film catalogue and style presets the offline review page loads.
-function readGlossary() {
+// Passing { section: 'patterns', topic?, format?, limit? } returns bounded on-demand
+// cinematography comparisons while preserving the exact legacy {} response unchanged.
+function readGlossary(options) {
+  if (options && options.section === 'patterns') {
+    const { queryPatterns } = require('../../storyboard/references/cinematography-patterns.js');
+    return queryPatterns(options);
+  }
   return {
     styles: Object.entries(STYLES).map(([id, style]) => ({id, ...style})),
     techniques: entries.map(({glyph, ...term}) => term),

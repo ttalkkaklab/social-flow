@@ -105075,6 +105075,9 @@ var init_shot_size = __esm({
       [/안도|안심|홀가분|thở phào|nhẹ người|\b(?:relief|relieved)\b/i, "mcu", "Does a breath or a release of the shoulders carry the relief?", "ws", "Do we need to see that the way out is clear?"],
       [/안쓰럽|안쓰러|애틋|마음이 쓰|눈시울|고맙|따뜻|thương|\b(?:tenderness|gratitude)\b/i, "ms", "Is the caring gesture meaningful only with its recipient in view?", "cu", "Is the private response what matters?"],
       [hurt, "mcu", "Is the hurt visible in a held breath or averted gaze?", "ms", "Does including the other person explain the reaction?"],
+      [/패닉|공황|과부하|해리|현기증|hoảng loạn|\b(?:overload\w*|dissociat\w*|vertigo)\b/i, "cu", "Does sensory overload or disorientation register first in the face and breathing?", "ws", "Does the confining space or visible threat layout drive the panic?"],
+      [/굴욕|모욕|위계|지배|계급|권위|bẽ mặt|nhục nhã|\b(?:humiliat\w*|dominan\w*|hierarch\w*|authorit\w*|subordinat\w*)\b/i, "ws", "Do onlookers or vertical space carry the hierarchy or humiliation?", "mcu", "Does a suppressed expression carry the turn?"],
+      [/균열|배제|어긋남|서먹|냉랭|거리감|xa cách|lạnh nhạt|\b(?:fractur\w*|exclud\w*|exclusion|estrang\w*|coldness|drift(?:ed|ing)?\s+apart)\b/i, "ms", "Does the physical gap or barrier between both people carry the break?", "cu", "Does isolating one person\u2019s reaction settle the break?"],
       [/bất ngờ|뜻밖|깜짝/i, "cu", "Does surprise register first in the face?", "ws", "Should we see the unexpected event before the reaction?"]
     ];
     cueComparisons = [
@@ -147193,9 +147196,33 @@ var episodeAuthoringTools = [
   authoringTool(
     "glossary_read",
     "Read the filmmaking glossary",
-    "Look up setup, payoff, cliffhanger, visual styles, filming techniques and their usage guides.",
-    external_exports.object({}).strict(),
-    () => load29(join25(PLUGIN_ROOT, "skills/_shared/episode-authoring/glossary.js")).readGlossary()
+    'Look up setup, payoff, cliffhanger, visual styles, filming techniques and their usage guides. Pass {section:"patterns"} for the compact cinematography comparison topic index, or add topic and optional format ("16:9"|"9:16") for up to 3 conditional framing comparisons.',
+    external_exports.object({
+      section: external_exports.enum(["patterns"]).optional().describe('Pass "patterns" for on-demand cinematography comparisons; omit for the full legacy glossary.'),
+      topic: external_exports.enum([
+        "void_isolation",
+        "power_hierarchy",
+        "suspense_pressure",
+        "panic_breakdown",
+        "intimate_confession",
+        "relational_fracture",
+        "catharsis_reversal",
+        "action_kinetic",
+        "deadpan_comedy",
+        "pov_format_control"
+      ]).optional().describe('Comparison topic filter (requires section:"patterns").'),
+      format: external_exports.enum(["16:9", "9:16"]).optional().describe('Delivery aspect ratio for tailored adaptation notes (requires section:"patterns").'),
+      limit: external_exports.number().int().min(1).max(5).optional().describe('Maximum comparison records to return (default 3, max 5; requires section:"patterns").')
+    }).strict().superRefine((args, ctx) => {
+      if ((args.topic !== void 0 || args.format !== void 0 || args.limit !== void 0) && args.section !== "patterns") {
+        ctx.addIssue({
+          code: external_exports.ZodIssueCode.custom,
+          path: ["section"],
+          message: 'Set section: "patterns" when filtering by topic, format or limit.'
+        });
+      }
+    }),
+    (args) => load29(join25(PLUGIN_ROOT, "skills/_shared/episode-authoring/glossary.js")).readGlossary(args)
   )
 ];
 var storyboardAliases = [
