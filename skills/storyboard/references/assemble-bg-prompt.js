@@ -314,9 +314,7 @@ function frameSizeWords(size, camera, noPerson, cutRole, framing) {
   }
   const ladder = kind === 'person' ? SIZE_WORDS : SIZE_WORDS_OBJECT;
   let words = ladder[size] || SIZE_WORDS[size] || size || '';
-  const headroom = framing?.mode !== 'none' ? framing?.headroom : undefined;
-  const customEyeHeight = framing?.mode !== 'none' && typeof framing?.eyeHeight === 'number' && Math.abs(framing.eyeHeight - 1 / 3) > 0.1;
-  if (size === 'mcu' && ((headroom && !['natural', 'na'].includes(headroom)) || customEyeHeight)) {
+  if (size === 'mcu' && require('./structure-contract.js').ownsEyeLine(framing)) {
     words = words.replace(/,\s*eyes near the upper third/i, '');
   }
   return words;

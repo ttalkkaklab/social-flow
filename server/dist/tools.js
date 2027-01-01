@@ -716,7 +716,8 @@ const eyelineInput = (() => {
 })();
 const compositionInput = (() => {
     try {
-        return { type: 'object', additionalProperties: true, description: 'Optional composition notes. Follow the directing skill; no rationale worksheet is required to author a shot.' };
+        return { type: 'object', additionalProperties: true, description: 'Screen placement, eye height, headroom, look room and lead room. Use the cast ID for subject. For intentional short-siding, set mode:"intentional", position:"far-left"|"far-right", lookRoom:"none" and reason. Omit when view and crop already settle it.',
+            properties: storyboardContract().COMPOSITION_SCHEMA.properties };
     }
     catch {
         return { type: 'object', description: 'Composition contract unavailable: restore skills/storyboard/references/structure-contract.js' };
@@ -5058,6 +5059,7 @@ Refused: missing story/characters (story_order), invalid attributes, incompatibl
                             space: { type: 'object', additionalProperties: false, properties: { line: { type: ['string', 'null'], minLength: 1 }, layout: { type: ['string', 'null'], minLength: 1 }, facing: { type: ['string', 'null'], minLength: 1 } },
                                 description: 'Update axis line and optional screen layout/facing notes. A neutral view clears the previous line.' },
                             light: { type: ['string', 'null'], minLength: 1, description: 'Light as this shot opens, in English, when it differs from the scene lighting. Replaces it for this shot only. Null returns to the scene.' },
+                            composition: { anyOf: [compositionInput, { type: 'null' }] },
                             framing: zodToJsonSchema(shotIconsSchema.shape.shots.element.shape.framing.unwrap(), { $refStrategy: 'none' }),
                             lighting: { anyOf: [zodToJsonSchema(shotLightingSchema, { $refStrategy: 'none' }), { type: 'null' }], description: 'Structured physical lighting contract for this shot (inherit_scene, angle_and_exposure, or motivated_change). Pass null to clear.' },
                             lineNeutral: { enum: [true, null], description: 'A measured view on the axis. Clear with null.' },

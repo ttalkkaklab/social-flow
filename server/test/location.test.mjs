@@ -2129,3 +2129,59 @@ test('OTS targets set objects and detail points, and POV honors view.target and 
   assert.ok(measRight.across>=70,`far-right framing places actor right of 70% across (got ${measRight.across})`);
   assert.ok(measRight.down<measCenter.down,`oppressive headroom places head closer to top edge (${measRight.down} < ${measCenter.down})`);
 }));
+
+test('aimLandmarkToScreen solves exact rolled projection and 16:9 fromShot honors shot.composition while 9:16 stays untouched',()=>fixture(f=>{
+  const sub=(a,b)=>a.map((v,i)=>v-b[i]),dot=(a,b)=>a.reduce((s,v,i)=>s+v*b[i],0),cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+  const norm=v=>{const l=Math.hypot(...v);return v.map(x=>x/l);};
+  function projectRolled(cam,pt){
+    const f=norm(sub(cam.target,cam.position));
+    const r0=norm(cross(f,[0,0,1])),u0=cross(r0,f);
+    const phi=(cam.rollDeg||0)*Math.PI/180,c=Math.cos(phi),s=Math.sin(phi);
+    const r=r0.map((v,i)=>v*c+u0[i]*s),u=u0.map((v,i)=>v*c-r0[i]*s);
+    const v=sub(pt,cam.position),z=dot(v,f);
+    const tanH=18/cam.lensMm,tanV=tanH*cam.height/cam.width;
+    return [0.5+dot(v,r)/(2*z*tanH),0.5-dot(v,u)/(2*z*tanV)];
+  }
+  const baseCam={position:[0,-4,2.2],target:[0,0,1.5],lensMm:35,width:960,height:540,rollDeg:14};
+  const landmark=[0.3,0.2,1.5];
+  for(const [wx,wy] of [[0.18,0.45],[0.82,0.30]]){
+    const target=L.aimLandmarkToScreen(baseCam,landmark,wx,wy);
+    assert.ok(Array.isArray(target));
+    const [gx,gy]=projectRolled({...baseCam,target},landmark);
+    assert.ok(Math.abs(gx-wx)<1e-3,`x mismatch ${gx} vs ${wx}`);
+    assert.ok(Math.abs(gy-wy)<1e-3,`y mismatch ${gy} vs ${wy}`);
+  }
+
+  // 16:9 single-subject fromShot applies shot.composition and derived micro-dolly preserves the off-center screen ray.
+  f.m.cameras.portrait={...f.m.cameras.wide,width:540,height:960};
+  fs.writeFileSync(f.manifest,JSON.stringify(f.m));
+  const s=f.win.SCENES[0];
+  s.scene=1;
+  const comp={mode:'intentional',subject:'mina',subjectKind:'face',position:'far-left',eyeHeight:0.42,headroom:'tight',lookRoom:'none',movement:'stationary',leadRoom:'none',reason:'Isolate her against the left edge'};
+  const actor={id:'mina',height:1.7,color:'#d0342c',start:{position:[0,0,0],rotationZDeg:0}};
+  const eyePt=[0,0,1.7*0.93];
+  const stage=(format,composition,cameraWork)=>{
+    f.win.FORMAT=format;
+    s.shot={size:'mcu',angle:'eye',render:{mode:'generated_video'},...(composition?{composition}:{}),...(cameraWork?{cameraWork}:{})};
+    s.visual={character:['mina'],camera:{view:{mode:'front',subjectId:'mina',subject:'Mina',reason:'Tension',crop:'Chest up'}}};
+    L.bind(f.win,0,f.boardDir,{manifest:f.manifest,stateId:'day',cameraId:format.includes('9x16')?'portrait':'wide',blocking:{actors:[actor]},
+      staging:{camera:[{at:0,fromShot:true}],cue:'Hold.',landing:'Hold.',actors:[],props:[]}});
+    return L.context(f.win,0,f.boardDir).camera;
+  };
+  const cam16Plain=stage('youtube-long-16x9',null,null);
+  const cam16Comp=stage('youtube-long-16x9',comp,null);
+  assert.notDeepEqual(cam16Comp.target,cam16Plain.target);
+  const [x16]=projectRolled(cam16Comp,eyePt);
+  assert.ok(Math.abs(x16-0.22)<0.01,`expected far-left x~0.22, got ${x16}`);
+
+  // Derived micro-dolly shifts both position and target to keep Mina on the far-left ray.
+  const cam16Dolly=stage('youtube-long-16x9',comp,{technique:'camera.dolly-in',amplitude:'micro',scale:1.08,cue:'Breathe.',target:'mina'});
+  assert.ok(cam16Dolly.end);
+  const [x16End]=projectRolled({...cam16Dolly,position:cam16Dolly.end.position,target:cam16Dolly.end.target},eyePt);
+  assert.ok(Math.abs(x16End-x16)<0.02,`micro-dolly drifted from ${x16} to ${x16End}`);
+
+  // 9:16 portrait leaves fromShot camera target unchanged.
+  const cam9Plain=stage('youtube-shorts-9x16',null,null);
+  const cam9Comp=stage('youtube-shorts-9x16',comp,null);
+  assert.deepEqual(cam9Comp.target,cam9Plain.target);
+}));

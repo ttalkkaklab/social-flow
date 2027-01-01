@@ -131,3 +131,28 @@ test('a shot-video board without the story-first marker still hears of a time ju
   assert.match(structure.timeDigest(win)[0],/no timeCue for scene 2/);
   assert.deepEqual(structure.timeDigest({...win,STORY:{}}),[]);
 });
+
+test('composition supports far-edge positions, eye-line ownership, and intentional short-siding warnings', () => {
+  const base = {
+    mode: 'intentional', subject: 'c_mina', subjectKind: 'face',
+    position: 'far-left', eyeHeight: 0.48, headroom: 'tight',
+    lookRoom: 'none', movement: 'stationary', leadRoom: 'none',
+    reason: 'Pin her against the left edge.'
+  };
+  assert.deepEqual(structure.validateComposition(base), []);
+  assert.deepEqual(structure.validateComposition({ ...base, position: 'far-right' }), []);
+  assert.equal(structure.compositionSide('far-left'), 'left');
+  assert.equal(structure.compositionSide('far-right'), 'right');
+  assert.equal(structure.compositionSide('center'), 'center');
+  assert.equal(structure.ownsEyeLine(base), true);
+  assert.equal(structure.ownsEyeLine({ ...base, mode: 'standard', eyeHeight: 0.33, headroom: 'natural', reason: undefined }), false);
+  const text = structure.compositionText(base);
+  assert.match(text, /at the far left edge of the frame/);
+  assert.match(text, /framing intent: Pin her against the left edge\. Keep/);
+  assert.doesNotMatch(text, /\.\./);
+  assert.match(structure.compositionText({ ...base, position: 'far-right' }), /at the far right edge of the frame/);
+  const shortSided = [{ id: 's0001', type: 'points', scene: 1, shot: { size: 'mcu', composition: base } }];
+  assert.ok(!structure.checkCompositions(shortSided).some(f => f.what.includes('short-sided frame sets lookRoom none')));
+  const sameEdge = [{ id: 's0001', type: 'points', scene: 1, shot: { size: 'mcu', composition: { ...base, lookRoom: 'left' } } }];
+  assert.ok(structure.checkCompositions(sameEdge).some(f => f.level === 'warn' && f.what.includes('short-sided frame sets lookRoom none')));
+});

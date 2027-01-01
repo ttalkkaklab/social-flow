@@ -622,6 +622,21 @@ function reviewPacket(episode, board, sceneNo, confineRoot, shotId, context, cre
                 if (isV2)
                     unresolvedConflicts.push({ ...issue, shotId: id });
             }
+        // Advice stays out of the revision hash, so approved scenes keep their receipts.
+        const planned = card.shot?.composition;
+        const points = spatial.get(id)?.frames?.[0]?.points;
+        const placed = photographic && planned && planned.mode !== 'none' ? points?.find(point => point.id === planned.subject) : undefined;
+        if (planned && placed) {
+            const pos = planned.position;
+            const badX = pos === 'far-left' ? placed.x > .34 : pos === 'left' ? placed.x > .42
+                : pos === 'right' ? placed.x < .58 : pos === 'far-right' ? placed.x < .66
+                    : pos === 'center' ? placed.x < .34 || placed.x > .66 : false;
+            // y is the measured head centre, close to the eyes, so only a clear departure triggers advice.
+            const off = [badX ? `x=${placed.x} instead of ${pos}` : '',
+                planned.eyeHeight !== undefined && Math.abs(placed.y - planned.eyeHeight) > .15 ? `the head ${placed.y} from the top instead of eyeHeight ${planned.eyeHeight}` : ''].filter(Boolean);
+            if (off.length)
+                advice.push(`composition_position_unstaged: ${id} stages ${placed.id} at ${off.join(' and ')}. Move the camera target or correct the plan.`);
+        }
         if (photographic && isV2) {
             for (const issue of spatial.get(id)?.issues ?? []) {
                 // Existing footage can be reviewed without a recoverable set. A new

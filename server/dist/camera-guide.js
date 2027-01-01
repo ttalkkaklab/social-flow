@@ -33,7 +33,7 @@ export function deriveCameraGuide(storyboard, card, move, picture) {
     const [cx, cy] = guideCenter(card, move);
     const shot = (card.shot ?? {});
     const preserveOffset = Boolean((shot.framing && shot.framing.balance && shot.framing.balance !== 'centered_formal') ||
-        (shot.composition && ['left', 'right'].includes(String(shot.composition.position ?? ''))));
+        (shot.composition && shot.composition.mode !== 'none' && ['far-left', 'left', 'right', 'far-right'].includes(String(shot.composition.position ?? ''))));
     const even = (value, limit) => Math.min(limit, 2 * Math.max(1, Math.round(value / 2)));
     const width = even(meta.width / factor, meta.width), height = even(meta.height / factor, meta.height);
     const rawX = preserveOffset ? cx * (meta.width - width) : cx * meta.width - width / 2;

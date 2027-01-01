@@ -167,14 +167,16 @@ targeted by `subjectId` and its actual bounds.
 Without a set, subject/crop text carries the detail and no world-space coordinate is needed.
 
 The structured view owns the opening crop and viewpoint. On a Blender-staged shot,
-`staging.camera` owns horizontal placement and negative space (image requests omit
-`shot.composition` prose so it never contradicts Image 1). On an unstaged shot, pair
-`shot.composition` (`mode:"intentional"`, `reason`, `headroom:"tight"`, `lookRoom`/`leadRoom`)
-or `shot.framing` with `view` whenever headroom, short-siding or off-centre placement must
-be fixed. Legacy opening `camera.framing`, rear/pov flags, viewpoint/framing techniques and
-redundant facing prose stay for older boards only. Use `camera.end` and numeric location
-endpoints for a different closing view. A move describes travel from the chosen opening,
-not a second opening viewpoint. Choose a move compatible with that view.
+`staging.camera` owns horizontal placement and negative space (on 16:9 single-subject openings,
+`fromShot: true` also honors `shot.composition`, and image requests omit `shot.composition` prose
+so it never contradicts Image 1). On an unstaged shot, pair `shot.composition`
+(`mode:"intentional"`, `position:"far-left"|"far-right"`, `reason`, `headroom:"tight"`,
+`lookRoom`/`leadRoom`) or `shot.framing` with `view` whenever headroom, short-siding or
+off-centre placement must be fixed. Legacy opening `camera.framing`, rear/pov flags,
+viewpoint/framing techniques and redundant facing prose stay for older boards only. Use
+`camera.end` and numeric location endpoints for a different closing view. A move describes
+travel from the chosen opening, not a second opening viewpoint. Choose a move compatible
+with that view.
 
 ## Make and inspect the same picture
 

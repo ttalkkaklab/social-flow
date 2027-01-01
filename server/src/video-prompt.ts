@@ -648,7 +648,7 @@ export function viewpointLockWords(view: unknown, views?: Pick<ShotViewHelper, '
 
 export function shotVisualDirection(shot: Record<string, unknown>, concise = false, previousDepth = false) {
   const plan = object(shot.shot), camera = object(object(shot.visual).camera);
-  const words = load('../../skills/storyboard/references/assemble-bg-prompt.js') as { frameSizeWords(size:string, camera:unknown, noPerson:boolean, cutRole:string):string; ANGLE_WORDS: Record<string, string> };
+  const words = load('../../skills/storyboard/references/assemble-bg-prompt.js') as { frameSizeWords(size:string, camera:unknown, noPerson:boolean, cutRole:string, composition?:unknown):string; ANGLE_WORDS: Record<string, string> };
   const views = load('../../skills/storyboard/references/shot-view.js') as ShotViewHelper;
   const viewWords = camera.view === undefined ? '' : views.instructions(camera.view);
   const movement = text(camera.movement);
@@ -690,7 +690,7 @@ export function shotVisualDirection(shot: Record<string, unknown>, concise = fal
     (Array.isArray(landing) ? landing.join(' and ') + ' sharp together' : landing + ' sharp') + '.' : '';
   const focusWords = !rack ? '' : sentence((rack.from && rack.to ? `Rack focus from ${rack.from} to ${rack.to}` : rack.entry.label.en) +
     (rack.on ? ', cued by ' + rack.on : '')) + arrival;
-  const size = words.frameSizeWords(frame.size, framingCamera, noPerson, frame.cutRole) || (!viewWords && frame.crop) || '', angle = directions().anglePhrase(frame.angle, camera.rollDeg);
+  const size = words.frameSizeWords(frame.size, framingCamera, noPerson, frame.cutRole, plan.framing || plan.composition) || (!viewWords && frame.crop) || '', angle = directions().anglePhrase(frame.angle, camera.rollDeg);
   const sizeWords = sentence(size || ''), angleWords = sentence(angle || '');
   const framing = sentence([concise ? size?.split(',')[0] : size, angle, ...directions().framingTerms(shot)].filter(Boolean).join(', '));
   const orientation = directions().resolveCameraOrientation(shot);

@@ -51093,7 +51093,7 @@ function shotVisualDirection(shot2, concise = false, previousDepth = false) {
   const landing = (receiving?.guide ?? guides.find((g) => g.cameraAnchor === "end"))?.imageDirection?.focus;
   const arrival = !previousDepth && rack && landing ? " After the pull, keep " + (Array.isArray(landing) ? landing.join(" and ") + " sharp together" : landing + " sharp") + "." : "";
   const focusWords = !rack ? "" : sentence((rack.from && rack.to ? `Rack focus from ${rack.from} to ${rack.to}` : rack.entry.label.en) + (rack.on ? ", cued by " + rack.on : "")) + arrival;
-  const size = words2.frameSizeWords(frame2.size, framingCamera, noPerson, frame2.cutRole) || !viewWords && frame2.crop || "", angle = directions().anglePhrase(frame2.angle, camera.rollDeg);
+  const size = words2.frameSizeWords(frame2.size, framingCamera, noPerson, frame2.cutRole, plan.framing || plan.composition) || !viewWords && frame2.crop || "", angle = directions().anglePhrase(frame2.angle, camera.rollDeg);
   const sizeWords = sentence(size || ""), angleWords = sentence(angle || "");
   const framing = sentence([concise ? size?.split(",")[0] : size, angle, ...directions().framingTerms(shot2)].filter(Boolean).join(", "));
   const orientation = directions().resolveCameraOrientation(shot2);
@@ -62370,6 +62370,9 @@ var shotIconsSchema = external_exports.object({
     cutRole: cutRoleSchema.nullable().optional(),
     space: external_exports.object({ line: nonEmpty2.nullable().optional(), layout: sceneText.nullable().optional(), facing: sceneText.nullable().optional() }).strict().optional(),
     light: sceneText.nullable().optional(),
+    composition: compositionSchema.superRefine((value, ctx) => {
+      for (const message of contract().validateComposition(value)) ctx.addIssue({ code: external_exports.ZodIssueCode.custom, message });
+    }).nullable().optional(),
     framing: shotFramingSchema.nullable().optional().describe("Emotional space and framing plan (asymmetric placement, leadRoom, headroom, negativeSpace, foreground, backgroundSeparation). Pass null to clear."),
     lighting: shotLightingSchema.nullable().optional().describe("Structured directional lighting sculpture (inherit_scene, angle_and_exposure, or motivated_change). Pass null to clear."),
     lineNeutral: external_exports.literal(true).nullable().optional(),

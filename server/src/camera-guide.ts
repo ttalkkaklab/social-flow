@@ -12,6 +12,7 @@ import { readImageMetadata } from './image-media.js';
  */
 const load = createRequire(import.meta.url);
 type Card = Record<string, unknown> & {id?: unknown; scene?: number; referenceImage?: string;
+  shot?: {composition?: {mode?: string; position?: string}};
   visual?: Record<string, unknown> & {guideFrames?: GuideFrame[]; stagingPreview?: {contact?: {samples?: {subjects?: Record<string, {xy?: number[]; inFrame?: boolean; visible?: boolean}>}[]}}}};
 type GuideFrame = {momentIds?:string[]; visibleSubjects?:string[]; triggers: string[]; picture: string; cameraAnchor?: string; path?: string; derived?: boolean};
 type Take = {from?: string; frames?: {start?: string; end?: string}};
@@ -49,10 +50,10 @@ export function deriveCameraGuide(storyboard: string, card: Card, move: Move, pi
   const source = path.resolve(storyboard, picture), meta = readImageMetadata(source);
   const factor = move.scale > 1 ? move.scale : 1 / move.scale;
   const [cx, cy] = guideCenter(card, move);
-  const shot = (card.shot ?? {}) as { framing?: { balance?: string }; composition?: { position?: string } };
+  const shot = (card.shot ?? {}) as { framing?: { balance?: string }; composition?: { mode?: string; position?: string } };
   const preserveOffset = Boolean(
     (shot.framing && shot.framing.balance && shot.framing.balance !== 'centered_formal') ||
-    (shot.composition && ['left', 'right'].includes(String(shot.composition.position ?? ''))),
+    (shot.composition && shot.composition.mode !== 'none' && ['far-left', 'left', 'right', 'far-right'].includes(String(shot.composition.position ?? ''))),
   );
   const even = (value: number, limit: number) => Math.min(limit, 2 * Math.max(1, Math.round(value / 2)));
   const width = even(meta.width / factor, meta.width), height = even(meta.height / factor, meta.height);

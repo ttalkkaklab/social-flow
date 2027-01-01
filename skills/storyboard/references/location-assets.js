@@ -363,7 +363,7 @@ function context(win,index,dir,stage){
     const side=camera,cast=openingCast(s);
     const view=s.visual?.camera?.view;
     const actors=openingActors(b,sheetModels);
-    let openingReference;
+    let openingReference, openingAnchor = null;
     const opening=()=>openingReference??=shotCamera(m,{zoneId:b.zoneId,stateId:b.stateId,actors,cast,size:s.shot?.size,angle:s.shot?.angle,
       rollDeg:s.visual?.camera?.rollDeg, framing:s.shot?.framing,
       width:side.width,height:side.height,side,mustShow:b.mustShow,viewpoint:shotViewpoint(s),
@@ -375,6 +375,8 @@ function context(win,index,dir,stage){
         throw new Error('blender_camera_direction: '+s.id+' has text-only framing. Set its shot size and angle or supply a measured opening camera.');
       const {position,target,lensMm,rollDeg}=opening().camera;
       const resolvedRoll=key.rollDeg!==undefined?key.rollDeg:rollDeg;
+      const shifted=applyFromShotComposition({s,side,actors,cast,view,position,target,lensMm,rollDeg:resolvedRoll});
+      if(shifted){openingAnchor=shifted.anchor;return {at:0,position,target:shifted.target,lensMm,...(resolvedRoll!==undefined?{rollDeg:resolvedRoll}:{})};}
       return {at:0,position,target,lensMm,...(resolvedRoll!==undefined?{rollDeg:resolvedRoll}:{})};
     });
     // A micro dolly travels the distance its scale implies, eased at both ends: the subject is `scale` times its opening size at the landing.
@@ -386,7 +388,14 @@ function context(win,index,dir,stage){
     if(eased){
       derivedMove=true;
       const {position,target}=keys[0], offset=position.map((v,i)=>v-target[i]);
-      let end={position:target.map((v,i)=>v+offset[i]/micro.scale)};
+      let end;
+      if(microDolly && openingAnchor){
+        const nextPos=openingAnchor.map((v,i)=>Math.round((v+(position[i]-v)/micro.scale)*1000)/1000);
+        const shift=nextPos.map((v,i)=>v-position[i]);
+        end={position:nextPos,target:target.map((v,i)=>Math.round((v+shift[i])*1000)/1000)};
+      } else {
+        end={position:target.map((v,i)=>v+offset[i]/micro.scale)};
+      }
       if(!microDolly){
         // A micro truck with only its opening staged slides 4% of the subject distance sideways with its aim; a handheld frame drifts 1% around a fixed aim.
         const handheld=micro.technique==='camera.handheld', reach=Math.hypot(...offset)*(handheld?.01:.04), ground=Math.hypot(offset[0],offset[1]);
@@ -1126,6 +1135,96 @@ function openingProp(view,staging,models){
   }
   const center=rotated(bounds.min.map((v,i)=>v+size[i]/2),key.rotationDeg||[0,0,0]);
   return {id:prop.id,size,position:center.map((v,i)=>v+key.position[i])};
+}
+
+const COMPOSITION_X = {'far-left':.22, left:.33, center:.5, right:.67, 'far-right':.78};
+
+/**
+ * Exact spherical inverse of cameraProjection: aims a fixed-station rolled camera so `point` projects
+ * to normalized top-left screen coordinates `(wantX, wantY)` while preserving distance |target - position|.
+ */
+function aimLandmarkToScreen(cam, point, wantX, wantY) {
+  const dx = point[0] - cam.position[0], dy = point[1] - cam.position[1], dz = point[2] - cam.position[2];
+  const dist = Math.hypot(dx, dy, dz);
+  if (dist <= .05) return null;
+  const d = [dx / dist, dy / dist, dz / dist];
+  const aspect = cam.width / cam.height;
+  const a = 36 * (wantX - .5) / cam.lensMm;
+  const b = 36 * (.5 - wantY) / (aspect * cam.lensMm);
+  const rho = (cam.rollDeg || 0) * Math.PI / 180, cosR = Math.cos(rho), sinR = Math.sin(rho);
+  const p = a * cosR - b * sinR, q = a * sinR + b * cosR;
+  const N = Math.hypot(1, p, q), denom = Math.hypot(1, q);
+  const k = N * d[2] / denom;
+  if (Math.abs(k) > .9999) return null;
+  const alpha = Math.atan(q), asinK = Math.asin(k);
+  const oldF = cam.target.map((v, i) => v - cam.position[i]), oldLen = Math.hypot(...oldF);
+  if (oldLen <= 1e-6) return null;
+  const oldUnit = oldF.map(v => v / oldLen);
+  const wrapPitch = theta => {
+    let t = ((theta + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI;
+    if (t > Math.PI / 2) t = Math.PI - t;
+    if (t < -Math.PI / 2) t = -Math.PI - t;
+    return t;
+  };
+  const candidates = [wrapPitch(asinK - alpha), wrapPitch(Math.PI - asinK - alpha)]
+    .filter(theta => Math.abs(theta) < 1.48);
+  let best = null;
+  for (const theta of candidates) {
+    const cosT = Math.cos(theta), sinT = Math.sin(theta);
+    if (Math.hypot(cosT - q * sinT, p) < 1e-6) continue;
+    const phi = Math.atan2(d[1], d[0]) + Math.atan2(p, cosT - q * sinT);
+    const F = [cosT * Math.cos(phi), cosT * Math.sin(phi), sinT];
+    const target = cam.position.map((v, i) => Math.round((v + oldLen * F[i]) * 1000) / 1000);
+    const proj = cameraProjection({...cam, target})(point);
+    if (!proj) continue;
+    const px = (1 + proj[0]) / 2, py = (1 - proj[1]) / 2;
+    const err = Math.hypot(px - wantX, py - wantY);
+    const align = F[0] * oldUnit[0] + F[1] * oldUnit[1] + F[2] * oldUnit[2];
+    if (err < .01 && (!best || align > best.align)) best = {target, align, err};
+  }
+  return best ? best.target : null;
+}
+
+/**
+ * Shift a 16:9 single-subject `fromShot` opening target to match an authored `shot.composition`
+ * without altering `shotCamera`'s physical reference point or portrait/multi-actor framing.
+ */
+function applyFromShotComposition({s, side, actors, cast, view, position, target, lensMm, rollDeg}) {
+  const comp = s.shot?.composition;
+  if (!comp || side.width <= side.height) return null;
+  const contract = require('./structure-contract.js');
+  if (comp.mode === 'none' || contract.validateComposition(comp).length) return null;
+  const angle = s.shot?.angle || 'eye', size = s.shot?.size;
+  if (angle === 'overhead' || size === 'insert' || size === 'ots' || size === 'pov' ||
+      s.shot?.cutRole === 'insert' || view?.target || ['ots', 'pov'].includes(view?.mode)) return null;
+  const visible = cast.map(id => actors.find(a => a.id === id)).filter(Boolean);
+  if (visible.length !== 1) return null;
+  const actor = visible[0];
+  if (comp.subject && comp.subject !== actor.id) return null;
+  const wantX = COMPOSITION_X[comp.position];
+  if (wantX === undefined) return null;
+  const ownsY = contract.ownsEyeLine(comp) && typeof comp.eyeHeight === 'number';
+  if (wantX === .5 && !ownsY) return null;
+  const cam = {position, target, lensMm, rollDeg: rollDeg ?? 0, width: side.width, height: side.height};
+  const anchor = actorPointAt(actor, .91);
+  const initial = cameraProjection(cam)(anchor);
+  if (!initial) return null;
+  const initialY = (1 - initial[1]) / 2;
+  const wantY = ownsY ? Math.max(.15, Math.min(.85, comp.eyeHeight)) : initialY;
+  const pitchOk = cand => {
+    const d = cand.map((v, i) => v - position[i]);
+    const pitch = Math.atan2(d[2], Math.hypot(d[0], d[1])) * 180 / Math.PI;
+    if (angle === 'eye') return Math.abs(pitch) <= 45;
+    if (angle === 'high') return pitch <= -3;
+    if (angle === 'bird') return pitch <= -35;
+    if (angle === 'low') return pitch >= 3 || (pitch > .5 && position[2] < cand[2] - .15);
+    if (angle === 'worm') return pitch >= 25 || (pitch > 1 && position[2] < cand[2] - .15);
+    return true;
+  };
+  let solved = aimLandmarkToScreen(cam, anchor, wantX, wantY);
+  if (solved && !pitchOk(solved) && ownsY) solved = aimLandmarkToScreen(cam, anchor, wantX, initialY);
+  if (!solved || !pitchOk(solved)) return null;
+  return {target: solved, anchor};
 }
 
 function cameraProjection(camera){
@@ -2290,5 +2389,5 @@ async function run(args,buildProxy){
   return result;
 }
 function detailFilename(topic,id){return digest([topic,id]).slice(0,24)+'.html';}
-module.exports={physical,hasStudyCandidate,legacySites,studyOptions,requireSites,portraitFit,renderEvidence,stageAnimatic,requireStoryboardPreviz,staleScenes,reviewAnimatics,detailFilename,panelMatch,screenPeople,screenPlacement,angleCameras,look,shotCamera,shotViewpoint,shotFrame,locationPrompt,digest,fileHash,load,build,sheet,sheetCamera,placePanel,sheetView,context,signature,carryStaging,plan,bind,render,previz,renderJob,approve,references,receipt,reviewResult,applyCamera,check,preview,run,saveBoard};
+module.exports={physical,hasStudyCandidate,legacySites,studyOptions,requireSites,portraitFit,renderEvidence,stageAnimatic,requireStoryboardPreviz,staleScenes,reviewAnimatics,detailFilename,panelMatch,screenPeople,screenPlacement,angleCameras,look,shotCamera,aimLandmarkToScreen,shotViewpoint,shotFrame,locationPrompt,digest,fileHash,load,build,sheet,sheetCamera,placePanel,sheetView,context,signature,carryStaging,plan,bind,render,previz,renderJob,approve,references,receipt,reviewResult,applyCamera,check,preview,run,saveBoard};
 if(require.main===module)run(read(process.argv[2])).then(r=>console.log(JSON.stringify(r,null,2))).catch(e=>{console.error(e.message);process.exitCode=1;});

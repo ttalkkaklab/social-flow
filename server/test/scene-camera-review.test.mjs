@@ -1458,3 +1458,41 @@ test('scene camera review tracks viewPerspective, exposes neighbor viewpoints, a
   assert.ok(flattened.advice?.some(line => line.startsWith('camera_emotion_regression: s0001')));
   assert.ok(flattened.unresolvedConflicts?.some(c => c.code === 'camera_emotion_regression' && c.shotId === 's0001'));
 });
+
+test('scene camera review exposes composition and space, and emits non-blocking composition_position_unstaged advice', t => {
+  const { episode, board, scene, card, assess, record, save } = cameraCase(t);
+  card.shot.angle = 'eye';
+  card.shot.composition = {
+    mode: 'intentional', subject: 'mina', subjectKind: 'face',
+    position: 'far-left', eyeHeight: 0.55, headroom: 'tight',
+    lookRoom: 'none', movement: 'stationary', leadRoom: 'none',
+    reason: 'Pin her against the left edge'
+  };
+  card.shot.space = { line: 'Mina far left, empty doorway right' };
+  card.shot.directedFor = card.shot.intentKey = intentKey(card, scene);
+  card.visual = { locationId: 'room', character: ['mina'] };
+  // Seed a centered spatial projection point (x ~ 0.50, y ~ 0.48) vs planned far-left / eyeHeight 0.55.
+  board.SB_DOC = {
+    spatialContinuity: {
+      version: 1,
+      places: {
+        room: {
+          actors: { mina: { height: 1.65, position: [0, 0, 0] } },
+          cameras: { s0001: { position: [0, -3, 1.5], target: [0, 0, 1.5], lensMm: 50, width: 960, height: 540 } }
+        }
+      }
+    }
+  };
+  save();
+
+  const packet = cameraReviewPacket(episode, board, 1);
+  assert.deepEqual(packet.shots[0].composition, card.shot.composition);
+  assert.deepEqual(packet.shots[0].space, card.shot.space);
+  assert.ok(packet.advice?.some(line => line.startsWith('composition_position_unstaged: s0001')));
+  assert.ok(!(packet.unresolvedConflicts ?? []).some(c => c.code === 'composition_position_unstaged'));
+  assert.ok(!(packet.cameraCoverage.routeProblems ?? []).some(p => p.includes('composition_position_unstaged')));
+
+  // Advisory note never blocks ready approval.
+  const receipt = record(assess);
+  assert.equal(receipt.verdict, 'ready');
+});

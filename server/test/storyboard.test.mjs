@@ -3830,3 +3830,65 @@ it('shot_icons composes orthogonal angle and rollDeg, rejects invalid roll value
   assert.equal(card.shot.framing, undefined);
   assert.equal(card.shot.lighting, undefined);
 });
+
+it('shot_icons validates, writes and clears shot.composition, and composition_check emits non-blocking framing_recentered_drift', () => {
+  const dir = tmp();
+  castFile(dir, ['mina']);
+  writeStorySequences({ path: dir, primaryHookType: 'in_medias_res', sequences: [{ id: 'q1', title: 'Test', purpose: 'Check composition' }] });
+  writeStoryScenes({ path: dir, scenes: [{ sequence: 'q1', no: 1, place: 'Hall', time: 'Night', event: 'She waits.', summary: 'A pause.', exitTransition: { transition: 'cut' } }] });
+  writeStoryShots({ path: dir, shots: [{ scene: 1, place: 'Hall', summary: 'She stares at the wall.', feel: 'Isolation', info: 'She is trapped.' }] });
+  writeShotCharacters({ path: dir, shots: [{ id: 's0001', characters: ['mina'] }] });
+
+  const comp = {
+    mode: 'intentional', subject: 'mina', subjectKind: 'face',
+    position: 'far-left', eyeHeight: 0.45, headroom: 'tight',
+    lookRoom: 'none', movement: 'stationary', leadRoom: 'none',
+    reason: 'Short-side her against the left edge'
+  };
+  const written = writeShotIcons(shotIconsSchema.parse({ path: dir, shots: [{ id: 's0001', size: 'mcu', why: 'Show entrapment', angle: 'eye', composition: comp }] }));
+  assert.equal(written.written, true, JSON.stringify(written.findings));
+  assert.deepEqual(readBoard(dir).win.SCENES[0].shot.composition, comp);
+
+  // Invalid composition is refused by writeShotIcons.
+  assert.throws(() => writeShotIcons(shotIconsSchema.parse({
+    path: dir, shots: [{ id: 's0001', composition: { ...comp, reason: undefined } }]
+  })), /reason/i);
+
+  // Null clears shot.composition cleanly.
+  const cleared = writeShotIcons(shotIconsSchema.parse({ path: dir, shots: [{ id: 's0001', composition: null }] }));
+  assert.equal(cleared.written, true);
+  assert.equal(readBoard(dir).win.SCENES[0].shot.composition, undefined);
+
+  // Non-blocking framing_recentered_drift advisory on composition_check when an off-center Blender actor drifts toward center.
+  const { file, win } = readBoard(dir);
+  const a = win.SCENES[0];
+  a.visual.locationId = 'hall';
+  a.referenceImage = 's0001.png';
+  writeFileSync(join(dir, 's0001.png'), png);
+  // Camera aimed right of Mina so Mina projects near x ~ 0.20 (far-left).
+  win.SB_DOC.spatialContinuity = {
+    version: 1,
+    places: {
+      hall: {
+        actors: { mina: { height: 1.65, position: [-0.9, 0, 0] } },
+        cameras: { s0001: { position: [0, -3.5, 1.5], target: [0.3, 0, 1.5], lensMm: 35, width: 960, height: 540 } }
+      }
+    }
+  };
+  writeFileSync(file, serializeBoard(win));
+  const packet = checkComposition({ path: dir, shotId: a.id }).shots[0];
+  const guideMina = packet.spatial.frames[0].points.find(p => p.id === 'mina');
+  assert.ok(guideMina && guideMina.x < 0.35, `expected off-center guide x < 0.35, got ${guideMina?.x}`);
+  const obs = x => [{
+    shotId: a.id, basis: packet.basis,
+    frames: [{ phase: 'start', guideFrame: packet.spatial.frames[0].guideFrame, points: [{ id: 'mina', x, y: guideMina.y }] }]
+  }];
+  const faithful = checkComposition({ path: dir, shotId: a.id, observations: obs(guideMina.x) }).shots[0];
+  assert.equal(faithful.framingAdvice, undefined);
+  // 0.11 inward drift stays inside spatial_drift (0.12) while emitting non-blocking framing_recentered_drift.
+  const drifted = checkComposition({ path: dir, shotId: a.id, observations: obs(guideMina.x + 0.11) }).shots[0];
+  assert.ok(drifted.framingAdvice?.some(line => line.startsWith('framing_recentered_drift mina ')));
+  assert.equal(drifted.selection, faithful.selection);
+  const deadCenter = checkComposition({ path: dir, shotId: a.id, observations: obs(0.50) }).shots[0];
+  assert.ok(deadCenter.framingAdvice?.some(line => line.startsWith('framing_recentered_drift mina ')));
+});

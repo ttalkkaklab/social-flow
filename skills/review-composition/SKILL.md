@@ -56,6 +56,9 @@ native scale and keep the source dimensions. Never enlarge one image to match an
 For `actor_return_shift`, compare the actor's head and shoulder against a fixed
 detail in the previous setup. A shift beyond four percent of screen width asks for
 a check of the actor's mark, camera and performance. A visible lean can explain it.
+Check `framingAdvice` (`framing_recentered_drift`) when an off-center Blender guide
+actor drifts back toward frame center in the generated still, and decide whether to
+retake or keep the drift.
 For `prop_contact_unverified`, find the first contact in the intervening action.
 A joint grip establishes possession at that instant, not the earlier approach.
 

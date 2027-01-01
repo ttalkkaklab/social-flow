@@ -108,6 +108,29 @@ test('viewpointLock returns take-lock clauses for ots, pov, rear, and non-object
   assert.match(V.viewpointLock({ mode: 'rear', perspective: 'diegetic', perspectiveDetail: 'CCTV' }, { moving: true }), /diegetic screen or device view/);
 });
 
+test('visual.camera.view coexists with shot.composition and yields MCU eye-line wording when composition owns it', () => {
+  const view = { subject: 'Mina', reason: 'Read her tension', crop: 'Mina chest up in the hallway', mode: 'three-quarter-left' };
+  const tightComp = {
+    mode: 'intentional', subject: 'c_mina', subjectKind: 'face',
+    position: 'far-left', eyeHeight: 0.48, headroom: 'tight',
+    lookRoom: 'none', movement: 'stationary', leadRoom: 'none',
+    reason: 'Pin her against the left edge'
+  };
+  const promptWithComp = P.assemble(P.frameOptions({
+    shot: { size: 'mcu', angle: 'eye', composition: tightComp },
+    visual: { character: ['mina'], camera: { view } }
+  })).prompt;
+  assert.match(promptWithComp, /Mina chest up in the hallway/);
+  assert.match(promptWithComp, /at the far left edge of the frame/);
+  assert.doesNotMatch(promptWithComp, /eyes near the upper third/);
+
+  const defaultMcu = P.assemble(P.frameOptions({
+    shot: { size: 'mcu', angle: 'eye' },
+    visual: { character: ['mina'], camera: { view } }
+  })).prompt;
+  assert.match(defaultMcu, /eyes near the upper third/);
+});
+
 test('shot.composition survives alongside view on unstaged shots, omits stock upper-third on tight MCU, and yields to stagingPreview', () => {
   const view = { subject: 'Seoyeon at the rainy window', reason: 'Cornered unease', crop: 'Chest up facing left edge', mode: 'three-quarter-left', subjectId: 'seoyeon' };
   const composition = { mode: 'intentional', subject: 'seoyeon', subjectKind: 'face', position: 'left', eyeHeight: 0.2, headroom: 'tight', lookRoom: 'none', movement: 'stationary', leadRoom: 'none', reason: 'Short-sided against the left edge for unease' };
