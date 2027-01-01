@@ -192,8 +192,9 @@ export function prepareVideoImages(tool: string, input: Record<string, unknown>,
   // both endpoints, even when the caller repeats one of them.
   const legacyFrames = !structured && (['ltx-api', 'ltx-desktop-local', 'veo', 'gemini-omni', 'astra-genai'].includes(engine) || tool === 'seedance_img2video') &&
     (frames.end || frames.mode !== 'reference' && frames.start && !openingField);
+  const isH3Image = tool === 'astra_genai_img2video' && input.model === 'minimax-h3';
   if (!structured && !legacyFrames) {
-    const msr = tool === 'astra_genai_msr' || (tool === 'astra_genai_img2video' && Array.isArray(input.references));
+    const msr = tool === 'astra_genai_msr' || (tool === 'astra_genai_img2video' && !isH3Image && Array.isArray(input.references));
     return { args: msr ? { ...input, openingPositions: bindOpeningPositions(input, visual, episode) } : input, imageBindings: undefined };
   }
   if (legacyFrames && (!fields || frames.end && !fields[1]))
@@ -234,7 +235,7 @@ export function prepareVideoImages(tool: string, input: Record<string, unknown>,
     videoRefs = [...prefix, ...panels.values()];
   }
   const frameMode = frames.mode !== 'reference';
-  const genaiPins = tool === 'astra_genai_img2video' || tool === 'astra_genai_audio2video';
+  const genaiPins = (tool === 'astra_genai_img2video' && !isH3Image) || tool === 'astra_genai_audio2video';
   const klingMiddleFrames = (tool === 'kling_img2video' || tool === 'kling_reference') && String(input.model ?? 'kling-4.0') === 'kling-4.0';
   const fps = Number(input.fps ?? input.frameRate ?? 24);
   const keyframes = members && members.length > 1 ? sceneTimedImages(members, fps, genaiPins || klingMiddleFrames)
@@ -243,7 +244,7 @@ export function prepareVideoImages(tool: string, input: Record<string, unknown>,
   if (keyframes !== undefined && (!Array.isArray(keyframes) || !keyframes.length || keyframes.length > maxMiddle || (frames.mode !== 'first_last' && !((genaiPins || klingMiddleFrames) && (frames.mode === 'first' || (klingMiddleFrames && frames.mode === 'reference'))))))
     throw new Error(`image_plan_invalid: intermediate frames require 1..${maxMiddle} entries`);
   const host = tool === 'host_external';
-  if (!host && videoRefs.length && frameMode && tool !== 'astra_genai_img2video' && tool !== 'kling_reference') throw new Error('image_plan_unsupported: this adapter cannot combine pinned start/end frames with additional video references; retain references with use:image or explicitly replan mode:reference');
+  if (!host && videoRefs.length && frameMode && !(tool === 'astra_genai_img2video' && !isH3Image) && tool !== 'kling_reference') throw new Error('image_plan_unsupported: this adapter cannot combine pinned start/end frames with additional video references; retain references with use:image or explicitly replan mode:reference');
   if (!host && keyframes && tool !== 'astra_keyframe_video' && !genaiPins && !klingMiddleFrames) throw new Error('image_plan_unsupported: this adapter cannot accept intermediate frames');
   const args = { ...(host ? input : resolveVideoDuration(tool, input).args) };
   const assigned = new Set<string>();
@@ -419,7 +420,7 @@ export function prepareVideoImages(tool: string, input: Record<string, unknown>,
       const paths = videoRefs.map(ref => bind(ref.id, ref.path, ref.role, ref.use, ref.purpose, true));
       put('referenceImagePaths', paths);
     }
-    if (tool === 'astra_genai_img2video' && videoRefs.length) {
+    if (tool === 'astra_genai_img2video' && !isH3Image && videoRefs.length) {
       const ordered = [...videoRefs].sort((a, b) => Number(a.role === 'background') - Number(b.role === 'background'));
       const paths = ordered.map(ref => bind(ref.id, ref.path, ref.role, ref.use, ref.purpose, true));
       if (ordered.filter(ref => ref.role !== 'background').length > 4)
@@ -429,7 +430,7 @@ export function prepareVideoImages(tool: string, input: Record<string, unknown>,
         msrPanelBinding(paths, ordered, false, briefPanels), '', String(args.prompt ?? '')].filter(Boolean).join('\n');
     }
   }
-  if (tool === 'astra_genai_msr' || (tool === 'astra_genai_img2video' && videoRefs.length)) {
+  if (tool === 'astra_genai_msr' || (tool === 'astra_genai_img2video' && !isH3Image && videoRefs.length)) {
     // Prop-only boards have enough role information to declare an empty cast.
     const propsOnly = ![visual.character ?? []].flat().length && !visual.bystanders?.length &&
       videoRefs.every(ref => ['background', 'prop', 'style'].includes(ref.role));

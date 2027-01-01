@@ -1,6 +1,7 @@
 import { takeCameraProblems } from './scene-camera-review.js';
 import type { Scene, Shot } from './storyboard.js';
 import { fasth3RenderFrames } from './fasth3-omni.js';
+import { genaiSceneFrames } from './genai-scene.js';
 // Frame numbers throughout this module are relative to the scene. Shot ends are exclusive.
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
@@ -405,7 +406,7 @@ export async function inspectSceneInputContract(error: SceneInputError) {
 }
 /** Decide using ALL scene inputs before building any provider fields or saving an executable plan. */
 export function mapSceneInputs(request: SceneRequest, tool: string, model?: string, missing: Issue[] = [], resolution?: string) {
-  const caps = sceneInputCapabilities(tool);
+  const caps = sceneInputCapabilities(tool, model);
   if (request.audio?.mode === 'mix') missing.push({input:'audio',frame:0,reason:'Mixing with native sound requires per-shot scene rendering'});
   if (!caps.frameAccurateCuts && !request.modelPacedCuts) missing.push(...request.cuts.map(c => ({ input:'transition', shotId:c.to, frame:c.frame, role:c.transition, reason:'No frame-addressed ' + c.transition + ' boundary' })));
   for (const shot of request.shots) {
@@ -537,10 +538,12 @@ export function bindSceneAdapter(request: SceneRequest, tool: string, model: str
   const klingSpec = tool.startsWith('kling_') && tool !== 'kling_draft_upgrade' ? klingModelSpec(model) : undefined;
   const integerDurationSpec = museSpec ?? wanSpec ?? klingSpec;
   const integerRenderSeconds = integerDurationSpec ? Math.max(integerDurationSpec.durationRange[0], Math.ceil(sceneSeconds - 1e-9)) : undefined;
+  const isH3Common = tool === 'astra_genai_reference' || ((tool === 'astra_genai_text2video' || tool === 'astra_genai_img2video') && model === 'minimax-h3');
   const renderFrames = tool === 'fasth3_omni_reference'
     ? fasth3RenderFrames(request.frameCount)
+    : isH3Common ? genaiSceneFrames(request.frameCount, 'minimax-h3', true)
     : integerRenderSeconds !== undefined ? integerRenderSeconds * request.fps : request.frameCount;
-  if (tool === 'astra_genai_msr' || tool === 'fasth3_omni_reference') args.numFrames = renderFrames;
+  if (tool === 'astra_genai_msr' || tool === 'fasth3_omni_reference' || isH3Common) args.numFrames = renderFrames;
   if (integerRenderSeconds !== undefined && input.durationSeconds === undefined && input.requiredSeconds === undefined) {
     args.durationSeconds = integerRenderSeconds;
   }

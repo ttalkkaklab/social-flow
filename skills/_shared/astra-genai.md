@@ -7,9 +7,10 @@ their own argument schemas and `astra-genai-video.ts` writes the common body:
 
 | Tool | Request |
 |---|---|
-| `astra_genai_text2video` | `POST /v1/generations` `{kind:"video", mode:"text2video", input:{text}, parameters:{width, height, fps, duration_seconds or num_frames, generate_audio, …}}` |
-| `astra_genai_img2video` | `mode:"image2video"`: `input.images:[{url}]` opens the clip, `input.last_frame`, `input.keyframes:[{url, frame_idx}]` and `input.references:[{url, background, audio:{url}}]` |
-| `astra_genai_audio2video` | `mode:"audio2video"`: `input.audio:{url}` sets the length; no duration and no `generate_audio` |
+| `astra_genai_text2video` | `POST /v1/generations` `{kind:"video", mode:"text2video", input:{text}, parameters:{width?, height?, fps, duration_seconds or num_frames, generate_audio, …}}` (LTX-2.5 and `minimax-h3`) |
+| `astra_genai_img2video` | `mode:"image2video"`: LTX `input.images:[{url}]`, `input.last_frame`, `input.keyframes:[{url, frame_idx}]`, `input.references:[{url, background, audio:{url}}]`; `minimax-h3` start frame and/or `last_frame` (at least one, 1:4–4:1 aspect ratio) |
+| `astra_genai_reference` | `model:"minimax-h3"`, `mode:"reference2video"`: `input.text` + 1–12 ordered `input.references:[{type:"image"|"video"|"audio", url}]` (`<Picture N>`, `<Video N>`, `<Audio N>` in request order; sound-bearing videos consume `<Audio N>`), optional `workflow:"draft_544"` → `astra_genai_h3_upscale` |
+| `astra_genai_audio2video` | `mode:"audio2video"` (LTX only): `input.audio:{url}` sets the length; no duration and no `generate_audio` |
 | `astra_genai_msr` | `model:"ltx-msr"`, `mode:"msr"`: the references are `input.images` |
 | `astra_genai_scene` | `mode:"scene"`: one storyboard scene, `input.prompt` with `{cast.role}`, `{cast.voice}` and `{reference.image}` names, `input.cast`, `input.references`, `input.shots:[{id, seconds, image}]` |
 
@@ -34,10 +35,19 @@ of packaging, signs and lettered clothing; apply the scoped image-model override
 | New illustration or source frame | image `text` / `astra_genai_text2img` | Describe subject, setting, composition and lighting. |
 | Change an existing image's style or overall appearance | image `edit` / `astra_genai_edit`, `mode:"img2img"` | Reuse one inspected source. Start near strength 0.6 and specify what to preserve. |
 | Correct one region while keeping the surrounding image | image `edit` / `astra_genai_edit`, `mode:"inpaint"` | Source plus same-size mask: white (grayscale ≥128) changes, black stays. |
-| Preserve a character, outfit, prop and setting in a moving shot | video `reference` / `astra_genai_msr` | Reuse inspected character, clothing, prop and location sheets; up to four subject images plus one background. |
-| Animate a particular first frame or reach a final frame | video `image` / `astra_genai_img2video` | Start image and optional last frame; distilled can also carry separate subject/background references with combined MSR conditioning. |
-| Motion without identity references | video `text` / `astra_genai_text2video` | Explicit action, timing and camera intent. |
-| A clip that follows a recorded speech or sound track | video `audio` / `astra_genai_audio2video` | One mono/stereo audio file; optional first/last image. The clip length equals the audio. |
+| Preserve a character, outfit, prop and setting in a moving shot | video `reference` / `astra_genai_msr` (LTX) or `astra_genai_reference` (`minimax-h3`) | Reuse inspected character, clothing, prop and location sheets; LTX takes up to four subjects plus one background, `minimax-h3` takes 1–12 ordered image/video/audio references (`<=9` images, `<=3` videos, `<=3` audio). |
+| Animate a particular first frame or reach a final frame | video `image` / `astra_genai_img2video` | Start image and optional last frame (`minimax-h3` also accepts `lastFrame` alone); distilled LTX can also carry separate subject/background references with combined MSR conditioning. |
+| Motion without identity references | video `text` / `astra_genai_text2video` | Explicit action, timing and camera intent (LTX-2.5 or `minimax-h3`). |
+| A clip that follows a recorded speech or sound track | video `audio` / `astra_genai_audio2video` | One mono/stereo audio file (LTX only); optional first/last image. The clip length equals the audio. |
+
+### MiniMax H3 common API (`text2video`, `image2video`, `reference2video`)
+
+- Default storyboard scenes on `engine:"astra-genai"` keep using `astra_genai_scene` (`mode:"scene"`). Explicit `operation:"text"|"image"|"reference"` (or `tool:"astra_genai_text2video"|"astra_genai_img2video"|"astra_genai_reference"`, standalone, or channel assets) routes to the common `minimax-h3` modes.
+- Common `minimax-h3` limits: non-blank `prompt` (1–8,000 chars), optional paired `resolution` (`256..2048`, multiple of 32, `<=1,032,192` pixels), `fps: 24`, `duration` or `numFrames` snapped up to `17n+5` in `124..345` frames (default `124`), `numInferenceSteps` `8..50` (default `16`), and `seed` `0..2147483647`.
+- Every `minimax-h3` T2V, I2V and R2V submission runs `POST /v1/generations/validate` first, persists the exact submitted body and `submittedSha256`, and sends a deterministic `X-Request-Id` so `astra_genai_video_status` and `video_status action:refresh` safely recover lost acknowledgements within 23 hours.
+- `minimax-h3` always generates stereo audio natively. Passing `generateAudio: false` sends `generate_audio: true` on T2V/I2V (omits it on R2V), then strips audio losslessly with `ffmpeg -c:v copy -an` after download while preserving the stereo original at `.native.mp4`.
+- `astra_genai_reference` accepts either exact request-order `references[]` (`{type:"image"|"video"|"audio", path|uri}`) or split `referenceImagePaths` / `referenceVideoPaths` / `referenceAudioPaths`. Labels `<Picture N>`, `<Video N>` and `<Audio N>` follow request order, and every video reference carrying an audio track also consumes an `<Audio N>` slot (`soundtrack_label` from `/validate`). Local MP4 video references (up to 100 MiB) upload via `/v1/uploads` as `genai-file://`.
+- Setting `workflow: "draft_544"` on `astra_genai_reference` requires exact `960x544` or `544x960` resolution, zero video references, and no custom `numInferenceSteps` or `referenceImageShortEdge`; its completed stage-0 receipt (`h3Stage: 0`) chains directly into `astra_genai_h3_upscale` (Level 1 1088p → Level 2 4K).
 
 Actively consider these operations during asset and shot planning. Prefer a targeted
 edit when the existing asset already fits most of the shot. Prefer MSR when continuity

@@ -163,3 +163,12 @@ test('audience cues stay out of native and conditioned audio alongside scene sou
   assert.equal(input.arguments.audioPath,'/x.wav');
   assert.equal(input.arguments.prompt,args.prompt);
 });
+
+test('MiniMax H3 reference2video renders effects natively, keeps its own spoken soundtrack, and reports reference audio capability', () => {
+  const refArgs = { prompt: '<Picture 1> sets down the cup.', referenceImagePaths: ['/tmp/face.png'], reserveUsd: 0 };
+  const res = prepareVideoSound('astra_genai_reference', refArgs, intent);
+  assert.equal(res.sound.effects[0].delivery, 'native');
+  assert.equal(res.capabilities.nativeAudio, true);
+  assert.equal(res.capabilities.inputAudio, 'reference');
+  assert.throws(() => prepareVideoSound('astra_genai_reference', refArgs, { ...intent, audioSource: 'speech' }), /not allowed/);
+});
