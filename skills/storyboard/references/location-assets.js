@@ -1021,6 +1021,15 @@ function assetCameras({min,max}){
   const from=(x,y,z)=>{const n=Math.hypot(x,y,z);return {position:[target[0]+x/n*d,target[1]+y/n*d,target[2]+z/n*d],target,lensMm:70,width:1024,height:1024};};
   return {front:from(0,-1,.12),side:from(1,0,.12),back:from(0,1,.12),'three-quarter':from(-.8,-1,.55)};
 }
+// Blender's XYZ Euler order, as sheet_staging.py applies it in the rig's own axes.
+function rotated(p,rotationDeg){
+  const v=[...p];
+  for(const [axis,deg] of rotationDeg.entries()){
+    const i=(axis+1)%3,j=(axis+2)%3,angle=deg*Math.PI/180,x=v[i],y=v[j];
+    v[i]=x*Math.cos(angle)-y*Math.sin(angle);v[j]=x*Math.sin(angle)+y*Math.cos(angle);
+  }
+  return v;
+}
 function openingProp(view,staging,models){
   const prop=staging.props.find(p=>p.id===view?.subjectId);
   if(!prop)return;
@@ -1033,12 +1042,7 @@ function openingProp(view,staging,models){
     if(!position)throw new Error('shot_view_target_required: supply an opening wrist mark or a measured target for '+prop.id);
     return {id:prop.id,position,size};
   }
-  const center=bounds.min.map((v,i)=>v+size[i]/2);
-  const angles=(key.rotationDeg||[0,0,0]).map(v=>v*Math.PI/180);
-  for(const [axis,angle] of angles.entries()){
-    const i=(axis+1)%3,j=(axis+2)%3,x=center[i],y=center[j];
-    center[i]=x*Math.cos(angle)-y*Math.sin(angle);center[j]=x*Math.sin(angle)+y*Math.cos(angle);
-  }
+  const center=rotated(bounds.min.map((v,i)=>v+size[i]/2),key.rotationDeg||[0,0,0]);
   return {id:prop.id,size,position:center.map((v,i)=>v+key.position[i])};
 }
 
@@ -1057,6 +1061,11 @@ function cameraProjection(camera){
   };
 }
 
+// Where each trunk bone hinges, as a share of standing height.
+// ponytail: asset.json records no joints, so these are the proportions of the sheet rigs in use (within .08 of the height).
+// Record the joints at sheet_asset if a rig with an unusual build drifts.
+const TRUNK_PIVOTS=[[/^root\b/i,0],[/^(?:hips?|pelvis|torso)\b/i,.5],[/^spine\b/i,.55],[/^chest\b/i,.65],[/^neck\b/i,.84],[/^head\b/i,.87]];
+const HEAD_PIVOT=.87;
 function openingActors(b,sheetModels=[]){
   return C.actorsAt(b.blocking,'start').map(actor=>{
     const staged=b.staging?.actors?.find(a=>a.id===actor.id);
@@ -1064,17 +1073,48 @@ function openingActors(b,sheetModels=[]){
     const model=sheetModels.find(m=>m.kind==='character'&&m.id===actor.id&&m.version===staged.version);
     const restMax=model?.landmarks?.crownZ??model?.bounds?.max?.[2];
     let crown=typeof restMax==='number'&&restMax<.95*actor.height?restMax:actor.height;
-    let dz=0;
+    const rest=crown,trunk=[];
     for(const tr of staged.boneKeys||[]){
-      if(!/^(?:root|hips?|pelvis|torso|spine|chest|neck|head)\b/i.test(tr.bone))continue;
-      const k0=tr.keys?.find(k=>k.at===0&&Array.isArray(k.location));
-      if(k0)dz+=k0.location[2];
+      const pivot=TRUNK_PIVOTS.find(([bone])=>bone.test(tr.bone))?.[1];
+      const k0=tr.keys?.find(k=>k.at===0);
+      if(pivot!==undefined&&k0)trunk.push({pivot,rotationDeg:k0.rotationDeg||[0,0,0],location:k0.location||[0,0,0]});
     }
-    crown=Math.max(.25*actor.height,crown+dz);
+    // A turned trunk carries the head away from the floor mark. Joints nearest the head turn first.
+    if(trunk.some(j=>j.rotationDeg.some(v=>Math.abs(v)>1e-4))){
+      const posed={...actor,lean:{rest,joints:trunk.sort((a,b)=>b.pivot-a.pivot)}};
+      return {...posed,crownHeight:Math.max(.25*actor.height,actorPointAt(posed,1)[2]-actor.position[2])};
+    }
+    crown=Math.max(.25*actor.height,crown+trunk.reduce((sum,j)=>sum+j.location[2],0));
     return Math.abs(crown-actor.height)>1e-4?{...actor,crownHeight:crown}:actor;
   });
 }
 
+// World point of a body height (0 floor mark, 1 crown) in the opening pose.
+function actorPointAt(actor,fraction){
+  const [x,y,z]=actor.position;
+  if(!actor.lean)return [x,y,actorVerticalAt(actor,fraction)];
+  const {rest,joints}=actor.lean,standing=f=>f>=.4?Math.max(0,rest-(1-f)*actor.height):f*(f<0?actor.height:rest);
+  // The legs run from the floor mark to wherever the hips went.
+  if(fraction<.5){
+    const hips=actorPointAt(actor,.5),t=Math.max(0,fraction)/.5;
+    return [x+(hips[0]-x)*t,y+(hips[1]-y)*t,z+(hips[2]-z)*t+Math.min(0,fraction)*actor.height];
+  }
+  let p=[0,0,standing(Math.min(fraction,HEAD_PIVOT))],above=[0,0,standing(fraction)-p[2]];
+  for(const {pivot,rotationDeg,location} of joints){
+    // The rig aims the head in world axes, so the trunk moves the skull without tipping it.
+    if(pivot===HEAD_PIVOT)above=rotated(above,rotationDeg);
+    else if(pivot<=fraction){
+      const hinge=standing(pivot);
+      p=rotated([p[0],p[1],p[2]-hinge],rotationDeg);p[2]+=hinge;
+    }
+    else continue;
+    p=p.map((v,i)=>v+location[i]);
+  }
+  const placed=rotated(p.map((v,i)=>v+above[i]),[0,0,actor.rotationZDeg]);
+  return [x+placed[0],y+placed[1],z+placed[2]];
+}
+
+// Heights that size a crop. They follow the crown only, as _posed_z does in sheet_staging.py.
 function actorVerticalAt(actor,fraction){
   if(actor.crownHeight===undefined)return actor.position[2]+fraction*actor.height;
   const base=actor.position[2],crown=base+actor.crownHeight;
@@ -1118,7 +1158,7 @@ function checkMeasuredOpening(shot,actual,planned,actors,issues){
     if(!subject || item.detail)continue;
     const [lo,hi]=item.bodySpan;
     for(const h of item.fullBody?[.025,(lo+hi)/2,.98]:[(lo+hi)/2]){
-      const p=include([subject.position[0],subject.position[1],actorVerticalAt(subject,h)]);
+      const p=include(actorPointAt(subject,h));
       if(!inside(p))issues.add('[opening_crop] places '+subject.id+' outside the opening crop (fraction='+h+', projected='+fmt(p)+', limit=±1.02).');
     }
   }
@@ -1188,17 +1228,17 @@ function screenPeople(camera,actors=[],ids=[],reach={}){
   const clip=v=>Math.max(-1,Math.min(1,v)),pct=v=>Math.round((clip(v)+1)/2*100);
   const inside=point=>!!point&&Math.abs(point[0])<=1&&Math.abs(point[1])<=1;
   return ids.map(id=>actors.find(a=>a.id===id)).filter(Boolean).map(a=>{
-    const [x,y,z]=a.position,head=at([x,y,z+a.height*.91]),top=at([x,y,z+a.height]),feet=at([x,y,z]);
+    const [x,y,z]=a.position,point=k=>a.lean?actorPointAt(a,k):[x,y,z+a.height*k],head=at(point(.91)),top=at(point(1)),feet=at(point(0));
     if(!head)return {id:a.id,behind:true};
-    const face=[Math.sin(a.rotationZDeg*deg),-Math.cos(a.rotationZDeg*deg)],toward=norm([camera.position[0]-x,camera.position[1]-y]);
-    const ahead=at([x+.05*face[0],y+.05*face[1],z+a.height*.91]);
+    const [hx,hy,hz]=point(.91),face=[Math.sin(a.rotationZDeg*deg),-Math.cos(a.rotationZDeg*deg)],toward=norm([camera.position[0]-hx,camera.position[1]-hy]);
+    const ahead=at([hx+.05*face[0],hy+.05*face[1],hz]);
     const turn=Math.acos(Math.max(-1,Math.min(1,dot(face,toward))))/deg,side=ahead?.[0]>head[0]?'screen-right':'screen-left';
     const body=turn<30?'facing the camera':turn<65?`turned three-quarters toward the camera, facing ${side}`:turn<115?`in profile, facing ${side}`
       :turn<150?`turned three-quarters away from the camera, facing ${side}`:'with the back to the camera';
     const where=head[0]<-.6?'at the left edge':head[0]<-.2?'left of centre':head[0]<=.2?'in the centre':head[0]<=.6?'right of centre':'at the right edge';
     const span=(clip(top?.[1]??1)-clip(feet?.[1]??-1))/2,outside=Math.abs(head[0])>1.05||Math.abs(head[1])>1.05;
     // The body between the feet and the chest, and any keyed hand: what a detail frame shows of a person.
-    const partly=outside&&[0,.25,.5,.75].map(k=>at([x,y,z+a.height*k])).concat((reach[a.id]||[]).map(at)).some(inside);
+    const partly=outside&&[0,.25,.5,.75].map(k=>at(point(k))).concat((reach[a.id]||[]).map(at)).some(inside);
     return {id:a.id,depth:head[2],outside,partly,across:pct(head[0]),down:100-pct(head[1]),where,body,turn,span};
   });
 }
@@ -1275,6 +1315,8 @@ function shotCamera(m,{zoneId,stateId,actors=[],cast=[],size,angle,width,height,
   if(backgroundView!==undefined&&!['front','back'].includes(backgroundView))throw new Error('background_view_invalid: use front or back');
   if(backgroundView!==undefined&&!direction)throw new Error('background_camera_required: the set needs a non-overhead front camera');
   const background=direction?.map(v=>backgroundView==='back'?-v:v);
+  // A crop centres on the head, as the Blender check does.
+  const spot=x=>actorPointAt(x,.91);
   let lensMm=SIZE_LENS[frame],target,span,spread=0,u,eye,position;
   const fit=(dist,height,width=0)=>Math.max(12,Math.min(135,(sensorV/2)*dist/(height/2),width?18*dist/(width/2):Infinity));
   const pov=view?view.mode==='pov':size==='pov'||viewpoint==='pov';
@@ -1285,19 +1327,20 @@ function shotCamera(m,{zoneId,stateId,actors=[],cast=[],size,angle,width,height,
   if(viewer){
     // Point of view: the lens sits just in front of the viewer's eyes and looks where they look.
     const seen=subject||actors.find(x=>x.id===viewer.gazeTarget),object=objectSubject||objects.find(o=>o.id===viewer.gazeTarget);
-    const from=[viewer.position[0],viewer.position[1],actorVerticalAt(viewer,.93)];
-    target=seen?[seen.position[0],seen.position[1],actorVerticalAt(seen,.93)]:object?object.position:[from[0]+facing(viewer)[0]*3,from[1]+facing(viewer)[1]*3,from[2]];
+    const from=actorPointAt(viewer,.93);
+    target=seen?actorPointAt(seen,.93):object?object.position:[from[0]+facing(viewer)[0]*3,from[1]+facing(viewer)[1]*3,from[2]];
     const dir=unit(target.map((v,i)=>v-from[i]))||[0,-1,0];
     position=from.map((v,i)=>v+dir[i]*.3);lensMm=35;
     if(view && a==='ground' && (viewer.crownHeight??viewer.height)>.5)warnings.push('A ground-level POV needs a low observer pose. Check the opening blocking.');
   } else if((view?view.mode==='ots':size==='ots'||a==='over')&&(observer?people.length>=1:people.length>=2)){
     // Over the shoulder: past the second listed person's shoulder onto the first, on the reference camera's side of their line.
-    const [far,near]=observer?[people[0],observer]:people,dir=unit([far.position[0]-near.position[0],far.position[1]-near.position[1]])||[0,1];
+    const [far,near]=observer?[people[0],observer]:people,dir=unit([spot(far)[0]-spot(near)[0],spot(far)[1]-spot(near)[1]])||[0,1];
     let lateral=[-dir[1],dir[0]];
     if(dot(lateral,[ref.position[0]-near.position[0],ref.position[1]-near.position[1]])<0)lateral=lateral.map(v=>-v);
-    position=[near.position[0]-dir[0]*.55+lateral[0]*.32,near.position[1]-dir[1]*.55+lateral[1]*.32,actorVerticalAt(near,.95)];
+    const behind=actorPointAt(near,.95);
+    position=[behind[0]-dir[0]*.55+lateral[0]*.32,behind[1]-dir[1]*.55+lateral[1]*.32,behind[2]];
     const [lo,hi]=PERSON_SPAN[frame],farLo=actorVerticalAt(far,lo),farHi=actorVerticalAt(far,hi);
-    target=[far.position[0],far.position[1],(farLo+farHi)/2];
+    target=[...spot(far).slice(0,2),(farLo+farHi)/2];
     const fitSubject=p=>fit(Math.hypot(...p.map((v,i)=>v-target[i])),Math.max(.05*far.height,farHi-farLo)*1.25);
     if(a==='low'||a==='high'){
       // Keep the same side of the line and aim above or below the far subject's framing point.
@@ -1335,16 +1378,16 @@ function shotCamera(m,{zoneId,stateId,actors=[],cast=[],size,angle,width,height,
       u=people.length?facing(people[0]):[0,-1];
     } else if(people.length&&size!=='insert'&&size!=='cutaway'){
       const [lo,hi]=PERSON_SPAN[frame],bottom=Math.min(...people.map(x=>actorVerticalAt(x,lo))),top=Math.max(...people.map(x=>actorVerticalAt(x,hi)));
-      const centre=[0,1].map(i=>people.reduce((s,x)=>s+x.position[i],0)/people.length);
+      const centre=[0,1].map(i=>people.reduce((s,x)=>s+spot(x)[i],0)/people.length);
       target=[centre[0],centre[1],(bottom+top)/2];span=Math.max(.05,top-bottom);eye=Math.max(...people.map(x=>actorVerticalAt(x,.93)));
       if(people.length===1)u=!view&&side&&!viewpoint?unit([ref.position[0]-target[0],ref.position[1]-target[1]])||facing(people[0]):facing(people[0]);
       else{
         // Two or more: square to their line, on the side their faces turn to, or — facing each other — the reference camera's side (180° rule).
-        const axis=[people[1].position[0]-people[0].position[0],people[1].position[1]-people[0].position[1]];
+        const axis=[0,1].map(i=>spot(people[1])[i]-spot(people[0])[i]);
         const sum=people.reduce((s,x)=>{const f=facing(x);return [s[0]+f[0],s[1]+f[1]];},[0,0]);
         u=unit([-axis[1],axis[0]])||[0,-1];
         if(dot(u,Math.hypot(...sum)>.5?sum:[ref.position[0]-centre[0],ref.position[1]-centre[1]])<0)u=u.map(v=>-v);
-        const lateral=[-u[1],u[0]],across=people.map(x=>dot(lateral,x.position));
+        const lateral=[-u[1],u[0]],across=people.map(x=>dot(lateral,spot(x)));
         spread=Math.max(...across)-Math.min(...across)+1;   // half a metre beyond each centre holds the shoulders and arms
       }
       if(!view&&viewpoint==='side'&&people.length===1){
@@ -1365,7 +1408,7 @@ function shotCamera(m,{zoneId,stateId,actors=[],cast=[],size,angle,width,height,
     if(view&&V.BEARINGS[view.mode]!==undefined){
       const f=people.length?facing(people[0]):[0,-1],r=V.BEARINGS[view.mode]*deg;
       u=[f[0]*Math.cos(r)-f[1]*Math.sin(r),f[0]*Math.sin(r)+f[1]*Math.cos(r)];
-      if(people.length>1){const across=people.map(x=>dot([-u[1],u[0]],x.position));spread=Math.max(...across)-Math.min(...across)+1;}
+      if(people.length>1){const across=people.map(x=>dot([-u[1],u[0]],spot(x)));spread=Math.max(...across)-Math.min(...across)+1;}
       if(objectSubject&&!view.target){
         const scale=size==='insert'?1.3:SET_SCALE[frame],e=objectSubject.size;
         span=e[2]*scale;spread=(Math.abs(u[1])*e[0]+Math.abs(u[0])*e[1])*scale;eye=target[2];
@@ -1376,7 +1419,7 @@ function shotCamera(m,{zoneId,stateId,actors=[],cast=[],size,angle,width,height,
       u=authored&&dot(authored,background)>0?authored:background;
       // Refit the horizontal span after changing the world bearing.
       if(people.length&&size!=='insert'&&size!=='cutaway'){
-        const across=people.map(x=>dot([-u[1],u[0]],x.position));
+        const across=people.map(x=>dot([-u[1],u[0]],spot(x)));
         spread=people.length>1?Math.max(...across)-Math.min(...across)+1:0;
       } else {
         const named=objects.filter(o=>mustShow.includes(o.id)),standing=objects.filter(o=>o.size[2]>=.3&&o.role!=='wall');
@@ -1406,7 +1449,7 @@ function shotCamera(m,{zoneId,stateId,actors=[],cast=[],size,angle,width,height,
       // Each framed person is checked at their face and two lower heights the size keeps in frame, across their width.
       const [lo]=PERSON_SPAN[frame],base=Math.max(lo,0),others=actors.filter(x=>!people.includes(x)),solids=objects.filter(o=>o.size[2]>=.3&&o.role!=='wall');
       const marks=p=>people.flatMap(x=>{const side=unit([-(p[1]-x.position[1]),p[0]-x.position[0]])||[1,0];
-        return [.93,base+(.93-base)*.6,base+(.93-base)*.2].flatMap(k=>[-.25,0,.25].map(w=>[x.position[0]+side[0]*w,x.position[1]+side[1]*w,actorVerticalAt(x,k)]));});
+        return [.93,base+(.93-base)*.6,base+(.93-base)*.2].map(k=>actorPointAt(x,k)).flatMap(at=>[-.25,0,.25].map(w=>[at[0]+side[0]*w,at[1]+side[1]*w,at[2]]));});
       const sub=(a,b)=>a.map((v,i)=>v-b[i]),dot3=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
       // Someone off the shot who stands nearer than the subject and inside the frame fills its foreground.
       const fills=(p,lens)=>{
@@ -1432,7 +1475,7 @@ function shotCamera(m,{zoneId,stateId,actors=[],cast=[],size,angle,width,height,
     // projects wider than the lateral fit assumes, so the lens widens until each head (the proxy's) sits inside.
     if(people.length>1&&!view?.target){
       const f3=unit(target.map((v,i)=>v-position[i])),r=unit([f3[1],-f3[0]])||[1,0];
-      const reach=Math.max(...people.map(x=>{const v=[x.position[0]-position[0],x.position[1]-position[1],actorVerticalAt(x,.91)-position[2]];
+      const reach=Math.max(...people.map(x=>{const v=actorPointAt(x,.91).map((n,i)=>n-position[i]);
         const z=v[0]*f3[0]+v[1]*f3[1]+v[2]*f3[2];return z>.05?(Math.abs(v[0]*r[0]+v[1]*r[1])+.09*x.height)/z/(18/lensMm):0;}));
       if(reach>.92){const wide=Math.max(12,lensMm*.92/reach);
         if(lensMm-wide>=.5)warnings.push(`a shown person stands near the lens, so it widens from ${lensMm.toFixed(0)} to ${wide.toFixed(0)} mm to keep every shown head in frame`);lensMm=wide;}
@@ -1490,17 +1533,17 @@ function shotFrame(win,index,dir,{manifest,guideFrame,cast=[],size,angle,width,h
     if(conflicts?.length)warnings.push('guide_subject_mismatch: '+s.id+' '+(guideFrame?'guide '+guideFrame:'opening')+
       ' shows '+conflicts.join(', ')+' outside the selected subjects. Check the camera crop and visibleSubjects before generating.');
     const selected=screens[guideFrame ?? 0]?.selected;
-    const openingActors=(blocking?.actors||[]).filter(a=>guideFrame || !selected || selected.includes(a.id));
+    const chosen=(blocking?.actors||[]).filter(a=>guideFrame || !selected || selected.includes(a.id)),posed=openingActors(ctx.b,ctx.sheetModels);
     const instant=anchor==='end'?1:ctx.waypoints.find(mark=>mark.guideFrame===guideFrame)?.at??0;
     const zoneId=ctx.zones.findLast(mark=>mark.at<=instant)?.zoneId;
-    const visibleBinding=blocking && !guideFrame && selected ? {...bound,blocking:openingActors.length ? {...blocking,actors:openingActors} : null} : bound;
+    const visibleBinding=blocking && !guideFrame && selected ? {...bound,blocking:chosen.length ? {...blocking,actors:chosen} : null} : bound;
     return {id:m.id,name:foreign(m.name)?m.id:m.name,revision:m.revision,manifest,manifestSha256:bound.manifestSha256,stateId,endStateId,zoneId,...(survey.length?{survey}:{}),
       camera:ctx.camera,endCamera:{...ctx.camera,...ctx.camera.end},blocked:!!blocking,fingerprint,renderer:'blender',masks:{},
       // An imported .blend records its bounds, which a seated or bent pose makes shorter than the person.
       standIns:ctx.sheetModels.filter(m=>m.kind==='character'&&!m.recipe.source).map(m=>({id:m.id,height:m.recipe.height})),
-      people:(blocking?.actors||[]).map(a=>({id:a.id,color:a.color})),placement:screenPlacement(ctx.camera,C.actorsAt(blocking,'start'),cast.filter(id=>!selected||selected.includes(id))),
+      people:(blocking?.actors||[]).map(a=>({id:a.id,color:a.color})),placement:screenPlacement(ctx.camera,posed,cast.filter(id=>!selected||selected.includes(id))),
       // Every stand-in of the opening frame as the camera sees it, with where it looks: the words a picture painted over the frame needs.
-      figures:screenPeople(ctx.camera,C.actorsAt(blocking,'start'),openingActors.map(a=>a.id),
+      figures:screenPeople(ctx.camera,posed,chosen.map(a=>a.id),
         Object.fromEntries((bound.staging.actors||[]).map(a=>[a.id,(a.hands||[]).flatMap(hand=>(hand.keys||[]).filter(key=>key.at===0).map(key=>key.position))])))
         .map(figure=>({...layout.openingFigure(figure,screens[0]?.heads),gaze:(blocking?.actors||[]).find(a=>a.id===figure.id)?.start?.gazeTarget})),
       // Who is not in the opening frame and stands whole in the closing one: a person who enters, or whom the move reveals.

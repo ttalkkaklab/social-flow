@@ -1658,6 +1658,20 @@ bpy.ops.wm.save_as_mainfile(filepath=bpy.data.filepath)
       assert.equal(crouched.shots[0].contact.samples[0].subjects.giver.inFrame,true);
       assert.equal(crouched.shots[0].contact.contacts.length,1);
       assert.ok(crouched.shots[0].contact.contacts[0].rotationGapDeg>20,JSON.stringify(crouched.shots[0].contact.contacts[0]));
+
+      // A trunk that leans back carries the head off the floor mark. The derived close-up and the words for the picture follow it.
+      giverStaged.boneKeys=[{bone:'hips',keys:[0,1].map(at=>({at,location:[0,0,-.45],rotationDeg:[-50,0,0]}))}];
+      giverStaged.hands=[];
+      crouchShot.shot.location.staging.props=[];
+      crouchShot.visual.props=[];
+      crouchShot.shot.size='cu';
+      L.saveBoard(board,crouchBoard);
+      const reclined=await manageLocation({action:'animatic',board,sceneNo:1});
+      const leaning=reclined.shots[0].contact.samples[0].subjects.giver;
+      assert.equal(leaning.inFrame,true);
+      const placed=L.shotFrame(readScenes(board),0,directory,{manifest:crouchShot.shot.location.manifest,cast:['giver'],size:'cu',angle:'eye',width:360,height:640}).placement;
+      const [,across,down]=placed.match(/head (\d+)% across from the left, (\d+)% down/).map(Number);
+      assert.ok(Math.hypot(across-100*leaning.xy[0],down-100*(1-leaning.xy[1]))<15,`${placed} measured=${leaning.xy}`);
       L.saveBoard(board,saved);
       if(process.env.SOCIAL_FLOW_LOCATION_TEST_OUTPUT)console.log('Sheet animatic:',result.clip);
     } finally {if(!process.env.SOCIAL_FLOW_LOCATION_TEST_OUTPUT)fs.rmSync(dir,{recursive:true,force:true});}

@@ -195,7 +195,7 @@ permission for additional paid generation.
 - [3.5 Frame space — what is where, and which way it faces](#35-frame-space-what-is-where-and-which-way-it-faces)
 - [4. Move — what the camera does while the shot runs (generated video)](#4-move-what-the-camera-does-while-the-shot-runs-generated-video)
   - [The still lane — the camera the edit fakes `[blog]`](#the-still-lane-the-camera-the-edit-fakes-blog)
-- [5. Feel → technique — the lookup the storyboard reads first](#5-feel-→-technique-the-lookup-the-storyboard-reads-first)
+- [5. Feel → technique — conventions to compare](#5-feel-→-technique-conventions-to-compare)
 - [6. Sequencing and rationing — the rules across shots](#6-sequencing-and-rationing-the-rules-across-shots)
 - [7. Filmed shots — what the shooting script has to say](#7-filmed-shots-what-the-shooting-script-has-to-say)
 - [8. Where each value goes](#8-where-each-value-goes)
@@ -310,6 +310,35 @@ moves. Keep the opening, the last visible crop in `landing` and the next cut dis
 | Joy, freedom or physical comedy | A leap, stumble or escape | `fs` | Show the outcome before cutting to a face. Use `cu` for a deadpan reply. |
 | Awe, isolation or helplessness | A person dwarfed by their surroundings | `els` | Start closer when the size difference is the reveal. |
 | Disgust, anticipation or resolve | One consequential detail | `ecu` | Establish its owner or cause first if the detail would be ambiguous. |
+
+**Then plan two pictures and their order.** One shows the news itself, clearly enough that
+a viewer could name it. The other shows the person change because of it. A changed face
+with no cause leaves the viewer guessing, and a cause followed by a face that has already
+changed shows only the aftermath. Who learns it first sets the order:
+
+| Who learns it first | The news itself | The person changes |
+|---|---|---|
+| The viewer | First, in a wide or deep frame or a view of its own that the person has not noticed | Be close on the face before they notice, so the change starts and ends in that frame |
+| The viewer and the person together, and the news is where they are | After the face: pull back or cut wide to the place | At `mcu` or closer with the place still out of view, until the change has finished |
+| Both together, and the news is a thing or another person | As they look: large and long enough to read, with the detail that says why it matters to this person | Back on the face in time to see it change |
+| Both together, and the news happens to them, such as a blow or a crash | In one frame with the body it hits | In that frame, then closer if the face carries the rest |
+| The person, before the viewer | Withheld, with a sign that something is being kept back. Name in `info` the scene that answers it | On the face, from before the change |
+| One person, while another does not know | First: show what the one who knows has learned | On the one who knows, readable beside or behind the other, while the other speaks or acts |
+
+After a blackout, a time jump or a move to a new place, compare two openings before
+choosing: the place first, or a close view that matches the shape or size the last shot
+ended on and opens the place later. Neither is the default. Place first suits a viewer
+who should know more than the person does, or action that needs the floor plan.
+
+One continuous pull-back carries two reads, so give each its own guide and interval.
+The face keeps the `mcu` share from [the table above](#the-deciding-change-wins-the-frame)
+until its change has finished. The landing shows the place, the distance or the posture.
+An expression that first appears in the wide landing is missed: move it earlier or cut in.
+
+These orders are working conventions `[course]`. Experiments support parts of the
+reasoning, not the camera recipes: [close-ups helped viewers read a sad face but not a
+neutral one](https://doi.org/10.3389/fpsyg.2017.02349) `[study]`, and we found no study
+that compared a pull-back reveal with showing everything at once.
 
 **Compare the same feeling across different discoveries.** For suspense, a viewer
 can notice a distant figure in a wide view, recognize a change in the eyes in a
@@ -549,7 +578,8 @@ move while the other dials stayed at their defaults.
 
 | Bundle | Move (vendor word) | What it serves | Note |
 |---|---|---|---|
-| approach | `dolly in` | realisation · awakening · attention closing in on one thing | the camera passes through the space — fore and background flow at different speeds |
+| approach | `dolly in` | realisation · attention closing in on one thing | the camera passes through the space — fore and background flow at different speeds |
+| reveal | `dolly out` | the place, distance or company around a person whose change has already been read | two reads in one shot: the close one finishes before the frame opens ([§2.1](#choose-the-opening-size)) |
 | approach | `zoom in` (lens only, slow) | pressure · quiet tension — the field of view narrows while camera position stays fixed | not a dolly: the frame scales, perspective relationships stay unchanged at a fixed position |
 | approach | `dolly zoom in` / `dolly zoom out` | the moment the world turns over — the person's size holds, only the background moves. **in** (camera in, lens out): the background backs away and spreads — isolation, "I'm alone in this". **out** (camera out, lens in): the background closes in and stacks up — cornered, "nowhere to go" | two actions in one: the vendor table's exception. It happens to the *background*, so the shot needs depth cues (a corridor, columns, a row of cars — `shot.depth` deep with the planes) and a subject who stands still; in front of a plain wall nothing happens. 3–5 s is a starting example; repeat only when a new story beat earns it |
 | rotate | `pan left` / `pan right` | introducing a space (one pan leaves the room's map in the viewer's head — better than three cuts) · confirming a relation (A, then the pan finds B: the two are in one room and know it) | the camera turns in place. A pan is a sentence from A to B — `framing` is A, `end` is B, and a pan whose two ends are the same picture is a look-around the edit cuts. It buys spatial proof with speed: a cut is faster but cannot prove the two share a room |
@@ -584,8 +614,10 @@ move while the other dials stayed at their defaults.
 - **Ease both ends.** A move that starts and stops at full speed reads mechanical. A staged
   micro dolly eases in and out; for a full move set `cameraInterpolation:"smooth"` unless the
   beat needs a measured truck or a deliberate stop.
-- **Hold where the frame is being read.** A spoken line, words on screen and a composition the
-  story returns to keep a fixed camera. Record the reason in `cameraHolds`; a hold with no
+- **Hold where the frame is being read.** Words on screen and a composition the story returns
+  to keep a fixed camera. A spoken line may hold or move. A full move through it needs an action
+  cue, a visible discovery and an end mark, and the mouth stays legible through the last
+  syllable. Record the reason for a hold in `cameraHolds`; a hold with no
   reason is reported, and `cameraRest:"unset"` leaves a beat to the video model. On a shot-video
   board the reason is written on the shot (`shot_icons` `move` `{id:"camera.static", reason}`), a hold
   without one is refused and no beat is left to the model.
@@ -676,7 +708,7 @@ holds: use an accelerating move only when the event motivates its changing pace.
 
 ---
 
-## 5. Feel → technique — the lookup the storyboard reads first
+## 5. Feel → technique — conventions to compare
 
 Write `shot.feel` in the author's own words, then find the closest row. The row is a default,
 not a cage — when you leave it, write why on the shot. The Size column only suggests:
@@ -699,7 +731,7 @@ scene that needs a held view uses an authored hold rather than alternating effec
 | alone · powerless · the world is big | `els` | `eye` or slight `high` | `static` or slow `dolly out` | slow `out` | action-led | wind, room, distant machine — **no human voice** | Mad Max's cliff: the smallness says the sentence; don't narrate it on top |
 | intimate · I'm in it | `mcu` → `cu` | `eye` | `static` or very slow `dolly in` | slow `in`, `focus` on the person | action-led | voice and breath forward, space gone | choose close-ups for the expression or detail that carries the beat; no fixed quota |
 | quiet tension · pressure | `ms` → `mcu` | `eye` | slow `zoom in` or `static` | slow `in`, `focus` on the person | action-led | room tone, no music swell | try a slow dolly if foreground objects close around the subject. Hold if the shrinking escape route already fills the frame |
-| realisation · awakening | `mcu`/`cu` | `eye` | `dolly in` | `in` + `focus` at the subject | action-led | the bed drops (`sound.drop`), then the line | |
+| realisation · awakening | `mcu`/`cu` | `eye` | `dolly in` when the news is in the face; open close and `dolly out` when it is the place | `in` + `focus` at the subject | action-led | the bed drops (`sound.drop`), then the line | [the order of the two pictures](#choose-the-opening-size) picks the direction |
 | loss · letting go | `ms`/`ls` | `eye` | `dolly out` | `out` | action-led | space rising, no speech | |
 | unease · something is wrong | `ms`/`mcu` | `dutch` (with a scene-specific reason) or `eye` | `handheld` | `hold` + `drift` | action-led | room tone, an off sound | use the tilt only where imbalance serves the scene |
 | imposing · hero · dangerous | `fs`/`ms` | `low` (open sky/warm rim for hero; wide lens/shadow/ceiling for threat) | `static` or slow `dolly in` | slow `in` — the low angle is drawn in the still | action-led | low end forward | `[study]`: bigger and stronger, **not** better liked |
@@ -766,12 +798,13 @@ what the audience is supposed to get.
     (2026-08-23) fixes only the close on the moment and the full shot at the payoff; the
     tightening between them is rules 2 and 3 laid over a rising curve, and the close-up ration
     (rule 3) still holds across the arc.
-13. **Give the beat after a jump its own shot.** After a hard cut into a new place, a flashback,
+13. **Give the beat after a jump time before the line.** After a hard cut into a new place, a flashback,
     or a `turn` the viewer has to catch up on, the next line lands rushed no matter how good
     the shot is — the character speaks before the audience has taken in what they just saw.
-    Hold one or two seconds first, and hold them in a shot of their own: a reused frame, a
-    reaction, an insert. Packing the pause and the line into one cut removes the pause; the
-    generated clip plays them as one breath. On our timeline that shot is often free — a frame
+    Hold one or two seconds first. A shot of their own does it: a reused frame, a reaction, an
+    insert. So does the first moment of a continuous shot, when it is wordless, has its own
+    `readWindow` and the line waits for a cue after it. Without that separate moment the
+    generated clip plays pause and line as one breath. On our timeline a separate shot is often free — a frame
     already generated for another scene, re-cut. For dense dialogue, give each beat a moment and keep its pause. Start another shot only at an earned boundary.
     Review the timing and delivery across the complete take.
 14. **The payoff copies the plant's frame.** A plant-and-payoff pair (scenario-craft §3)
@@ -855,8 +888,7 @@ below are what the script's standing notes carry `[course]`.
 | `visual.audio` | generated shots | produce · reviewer sound mode (chosen listening perspective) |
 
 The check strip in `storyboard.html` warns on: a shot with no `shot.feel` or no `shot.size`, a
-`shot.size` or `shot.angle` outside the vocabulary, contradictory technique selections, a scene opening close
-(`mcu`/`cu`/`choker`/`ecu`/`insert`) whose next picture shot is not an `ls`/`els` (or `mfs`/`two`), a generated still
+`shot.size` or `shot.angle` outside the vocabulary, contradictory technique selections, a generated still
 with no `shot.space.layout` (an `insert`/`ecu` that fills the frame with one object is exempt),
 a space block written with no `frame` or with a `frame` that is not `camera`, a person on
 screen with no `shot.space.facing` (a `pov` is exempt — no view of the viewpoint character’s face), two people in a scene

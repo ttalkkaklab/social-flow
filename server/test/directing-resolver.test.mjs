@@ -139,3 +139,23 @@ test('resolve a timed picture on its own composition, including overlapping read
   card.moments.splice(1,0,{id:'mid',visible:'Her jaw clenches.',requiresRead:true,readWindow:{start:1,end:1.1}});
   assert.ok(read().findings.some(f=>f.code==='moment_coverage_review'&&f.momentId==='mid'));
 });
+
+test('a pull-back that read the face close turns an unprotected wide landing into a question, and only that', () => {
+  const scene = {no:1};
+  const board = {STORY:{shotVideoVersion:2},STRUCTURE:{scenes:[scene]}};
+  const read = (edit = () => {}) => {
+    const card = {id:'s',scene:1,shot:{feel:'Confusion',info:'Her eyes open, then the strange room appears.',size:'cu',
+      cameraWork:{technique:'camera.dolly-out'},landing:{subject:'Mina',crop:'wide shot'}},
+      moments:[{id:'m1',visible:'Her closed eyes open.',cameraSize:'cu'},
+        {id:'m2',visible:'Her worried eyes search the empty room.',cameraSize:'ws'}]};
+    edit(card);
+    const {moments,findings} = resolveSequenceDirecting(buildSequenceDirectingContext(board,scene,[card])).shots.s;
+    return [moments[1].status, findings.filter(f=>f.momentId==='m2' && f.code.startsWith('moment_coverage')).map(f=>[f.code,f.level].join(' '))];
+  };
+  assert.deepEqual(read(),['unknown',['moment_coverage_review warn']]);
+  // A protected read, a held camera and a face that was never close stay conflicts.
+  assert.deepEqual(read(c=>{c.moments[1].requiresRead=true;}),['conflict',['moment_coverage_conflict bad']]);
+  assert.equal(read(c=>{c.moments[1].pictureNeed='required';c.moments[1].readWindow={start:2,end:4};})[0],'conflict');
+  assert.equal(read(c=>{c.shot.cameraWork={technique:'camera.static',reason:'Hold.'};})[0],'conflict');
+  assert.equal(read(c=>{c.moments[0].visible='Rain hits the window.';})[0],'conflict');
+});
