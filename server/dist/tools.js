@@ -35,7 +35,7 @@ import { sheetAssetSchema, stagingSchema } from './sheet-previz.js';
 import { characterFieldsProperty } from './character-manage.js';
 import { landingSchema, momentsSchema, boundaryBeforeSchema } from './shot-composition.js';
 import { actionGuidesSchema } from './msr-opening.js';
-import { compositionCheckSchema, lineCrossingSchema, coverageSchema, storyboardApplySchema, shotImageBatchSchema, spatialContinuitySchema, sequencePatch, storySequenceSchema, storyMusicSchema, guideFramesSchema, openingSoundSchema, authoredPictureBeatsSchema, titlePlanSchema, primaryHookTypeIds, audienceDecisionSchema, storyboardReadSchema, sceneFramesSchema, sceneSpeakerReferencesSchema, sceneSpeakersSchema, sceneSchema, scenePatchSchema, sceneExitSchema, partEntrySchema, audienceEffectsSchema, sfxEntriesSchema, techniqueContract, cameraContract, motionThemeContract, motionGraphicTypes, stillCameraEffectList, shotViewContract, contract as storyboardContract } from './storyboard.js';
+import { compositionCheckSchema, lineCrossingSchema, coverageSchema, storyboardApplySchema, shotIconsSchema, shotImageBatchSchema, spatialContinuitySchema, sequencePatch, storySequenceSchema, storyMusicSchema, guideFramesSchema, openingSoundSchema, authoredPictureBeatsSchema, titlePlanSchema, primaryHookTypeIds, audienceDecisionSchema, storyboardReadSchema, sceneFramesSchema, sceneSpeakerReferencesSchema, sceneSpeakersSchema, sceneSchema, scenePatchSchema, sceneExitSchema, partEntrySchema, audienceEffectsSchema, sfxEntriesSchema, techniqueContract, cameraContract, motionThemeContract, motionGraphicTypes, stillCameraEffectList, shotViewContract, contract as storyboardContract } from './storyboard.js';
 import { MUSIC_GENERATION_MODES, MUSIC_SCALES } from './music-client.js';
 import { storyCatharsisSchema, storyEmotionSchema, storyIntensitySchema } from './story-devices.js';
 import { hookFactorIds, openingReviewSchema, openingWitnessSchema } from './opening-review.js';
@@ -5055,10 +5055,11 @@ Refused: missing story/characters (story_order), invalid attributes, incompatibl
                             info: { ...storyboardShotInput.properties.shot.properties.info, type: ['string', 'null'] },
                             why: { type: ['string', 'null'], description: 'Why this crop shows the cue better than another size.' },
                             landing: zodToJsonSchema(landingSchema.nullable(), { $refStrategy: 'none' }),
-                            space: { type: 'object', additionalProperties: false, properties: { line: { type: ['string', 'null'], minLength: 1 } },
-                                description: 'Update only the axis label. A neutral view clears the previous label. A crossing sets its destination.' },
+                            space: { type: 'object', additionalProperties: false, properties: { line: { type: ['string', 'null'], minLength: 1 }, layout: { type: ['string', 'null'], minLength: 1 }, facing: { type: ['string', 'null'], minLength: 1 } },
+                                description: 'Update axis line and optional screen layout/facing notes. A neutral view clears the previous line.' },
                             light: { type: ['string', 'null'], minLength: 1, description: 'Light as this shot opens, in English, when it differs from the scene lighting. Replaces it for this shot only. Null returns to the scene.' },
-                            lighting: { anyOf: [zodToJsonSchema(shotLightingSchema, { $refStrategy: 'none' }), { type: 'null' }], description: 'Structured physical lighting contract for this shot (inherit_scene, angle_and_exposure, or motivated_change). Null clears the shot lighting override.' },
+                            framing: zodToJsonSchema(shotIconsSchema.shape.shots.element.shape.framing.unwrap(), { $refStrategy: 'none' }),
+                            lighting: { anyOf: [zodToJsonSchema(shotLightingSchema, { $refStrategy: 'none' }), { type: 'null' }], description: 'Structured physical lighting contract for this shot (inherit_scene, angle_and_exposure, or motivated_change). Pass null to clear.' },
                             lineNeutral: { enum: [true, null], description: 'A measured view on the axis. Clear with null.' },
                             lineCrossing: { anyOf: [storyboardShotInput.properties.shot.properties.lineCrossing, { type: 'null' }],
                                 description: 'Name both sides and explain the change. For neutral use the bridge ID or board number.' },

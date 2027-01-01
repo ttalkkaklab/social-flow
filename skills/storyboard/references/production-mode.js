@@ -544,6 +544,18 @@
       prompt: 'Hand-painted 1990s arcade game art: characters as large painted sprites with bold dark outlines, exaggerated heroic proportions and saturated colours with hard cel highlights, staged side-on in front of layered parallax backgrounds (painted foreground props, a mid-ground set, a distant painted backdrop), slightly grainy CRT-era colour and a wide stage read; the whole frame is one painted game scene and the picture holds only the stage and its characters, every frame edge kept as painted scenery.',
       unlitPrompt: 'Hand-painted 1990s arcade game art: characters as large painted sprites with bold dark outlines, exaggerated heroic proportions and rich hand-painted shading, staged side-on in front of layered parallax backgrounds (painted foreground props, a mid-ground set, a distant painted backdrop), slightly grainy CRT-era colour and a wide stage read; the whole frame is one painted game scene and the picture holds only the stage and its characters, every frame edge kept as painted scenery.' }
   };
+  // Hardcoded lighting clauses inside preset prompts that conflict with custom directional shot lighting.
+  const STYLE_DEFAULT_LIGHTING = {
+    claymation: /,?\s*warm tactile studio light and soft contact shadows/i,
+    'toon-3d': /,?\s*warm rim light and/i,
+    'arcade-2d': /\s+with hard cel highlights/i,
+  };
+  function stylePrompt(preset, { omitDefaultLighting = false } = {}) {
+    const base = STYLES[preset]?.prompt || '';
+    if (!base || !omitDefaultLighting || !STYLE_DEFAULT_LIGHTING[preset]) return base;
+    if (preset === 'toon-3d') return base.replace(STYLE_DEFAULT_LIGHTING[preset], ',');
+    return base.replace(STYLE_DEFAULT_LIGHTING[preset], '');
+  }
   // Only the miniature presets carry a bundled reference pack; every other preset is prompt-only.
   const packPresets = ['cinematic-miniature', 'spatial-explainer'];
   const ALL_LOOKS = ['archive', ...new Set(Object.values(STYLES).flatMap(s => s.looks))];
@@ -871,7 +883,7 @@
       // hook_only: the hook plus every imported clip — reuse is outside the count but still a slot.
       generatedVideoMax: production.mode === 'hook_only' ? 1 + scenes.filter(reused).length : RATIOS[production.mode] ? scenes.filter(eligible).length : Math.min(base.generatedVideoMax ?? 2, 2) };
   }
-  const api = { SCENE_VIDEO_ATTEMPT_LIMIT, sceneProductionPrompt, videoSlot, resolveVideoChoice, usesH3ShotPictures, BANDS, ratioMode, ratioBounds, ratioErrors, videoRender, bandContract, CAMERA_INPUT_SCHEMA, cameraInputErrors, CAMERA_PRESETS, isDrone, droneErrors, droneSample, droneSlots, droneBinding, droneCameraKeys, droneSceneErrors, STYLES, MODES, CHOICES, CUT_TYPES, RATIOS, videoCap, newCut, generated, hookScene, coverageErrors, CAMERA_SLOTS, PREVIZ_RENDERERS, VIDEO_MODELS, ASTRA_RESOLUTION, ASTRA_WIDE_RESOLUTION, astraResolution, packPresets, ALL_LOOKS, shotStyle, shotStyleErrors, eligible, reused, reuseErrors, full, signature, check, policy, subjectBeatErrors, motionErrors, missingCameraSlots, cameraErrors, cameraWarnings, cameraDirectionWarnings, episodeMoveErrors, moveOf, travels, MOVES, staticCamera, finalState };
+  const api = { SCENE_VIDEO_ATTEMPT_LIMIT, sceneProductionPrompt, videoSlot, resolveVideoChoice, usesH3ShotPictures, BANDS, ratioMode, ratioBounds, ratioErrors, videoRender, bandContract, CAMERA_INPUT_SCHEMA, cameraInputErrors, CAMERA_PRESETS, isDrone, droneErrors, droneSample, droneSlots, droneBinding, droneCameraKeys, droneSceneErrors, STYLES, stylePrompt, MODES, CHOICES, CUT_TYPES, RATIOS, videoCap, newCut, generated, hookScene, coverageErrors, CAMERA_SLOTS, PREVIZ_RENDERERS, VIDEO_MODELS, ASTRA_RESOLUTION, ASTRA_WIDE_RESOLUTION, astraResolution, packPresets, ALL_LOOKS, shotStyle, shotStyleErrors, eligible, reused, reuseErrors, full, signature, check, policy, subjectBeatErrors, motionErrors, missingCameraSlots, cameraErrors, cameraWarnings, cameraDirectionWarnings, episodeMoveErrors, moveOf, travels, MOVES, staticCamera, finalState };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.PRODUCTION_MODE = api;
 })(typeof window === 'object' ? window : globalThis);

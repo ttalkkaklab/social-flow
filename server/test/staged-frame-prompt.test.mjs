@@ -99,3 +99,32 @@ test('optional view emits high-priority OTS and perspective anchors without chan
     assert.ok(out.includes(expected), perspective);
   }
 });
+
+test('stagedFramePrompt preserves count lock on obscured figures, supports transparent foreground, facial-detail ECU, and sheet relighting', () => {
+  const occluded = stagedFramePrompt({
+    figures: [figure('seoyeon', 30, 10, 2, { obscured: true }), figure('friend', 70, 10, 3)],
+    people: { seoyeon: { face: 'Image 3', body: 'Image 4', expression: 'Eyes wet.' }, friend: { face: 'Image 5', body: 'Image 6' } },
+    place: 'Image 2',
+  }).prompt;
+  assert.match(occluded, /Keep the occlusions in Image 1/);
+  assert.match(occluded, /One named person is in this frame, and nobody else\./);
+
+  const glassFramed = stagedFramePrompt({
+    figures: [figure('seoyeon', 30, 10, 2, { obscured: true })],
+    people: { seoyeon: { face: 'Image 3', body: 'Image 4', expression: 'Holding back tears.' } },
+    transparentForeground: true,
+    place: 'Image 2',
+    ownLight: true,
+  }).prompt;
+  assert.match(glassFramed, /One named person is in this frame, and nobody else\./);
+  assert.match(glassFramed, /Holding back tears\./);
+  assert.match(glassFramed, /discard their flat even studio lighting and grey backdrop/i);
+  assert.match(glassFramed, /overriding its baseline exposure and brightness/i);
+
+  const eyeEcu = stagedFramePrompt({
+    figures: [{ id: 'seoyeon', across: 50, turn: 0, depth: 1, span: 1.2, outside: true, partly: true, where: 'in the centre', body: 'facing the camera' }],
+    people: { seoyeon: { face: 'Image 2', expression: 'Tear-glazed trembling pupils.' } },
+    facialDetailOnly: true,
+  }).prompt;
+  assert.doesNotMatch(eyeEcu, /no face is in it/i);
+});

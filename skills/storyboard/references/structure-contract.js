@@ -278,9 +278,14 @@
       const sh = s.shot || {}, c = sh.composition, e = sh.eyeline;
       const add = (msg, level) => out.push({ level: level || (draft ? 'later' : 'bad'), where: 'shot ' + (i + 1), what: 'shot.composition: ' + msg });
       if (c === undefined) {
+        if (sh.framing !== undefined) {
+          validateFraming(sh.framing).forEach(msg => out.push({ level: 'bad', where: 'shot ' + (i + 1), what: 'shot.framing: ' + msg }));
+          return;
+        }
         if (compositionNeeded(s)) add('record framing intent or none with a reason', s.scene && shots.some(x => x && x.scene === s.scene && x.shot && x.shot.composition) ? undefined : 'warn');
         return;
       }
+      if (sh.framing !== undefined) validateFraming(sh.framing).forEach(msg => out.push({ level: 'bad', where: 'shot ' + (i + 1), what: 'shot.framing: ' + msg }));
       const errors = validateComposition(c);
       errors.forEach(msg => add(msg, 'bad'));
       if (errors.length || c.mode === 'none') return;
@@ -310,6 +315,362 @@
       (c.headroom ? ', headroom ' + c.headroom : '') + (c.lookRoom ? ', look room ' + c.lookRoom : '') +
       ', subject travel ' + c.movement + ', lead room ' + c.leadRoom +
       (c.reason ? '; framing intent: ' + c.reason : '') + '. Keep key facial features clear of the format subtitle and platform UI safe zones';
+  }
+
+  // First-class emotional space & framing contract (coexists orthogonally with visual.camera.view).
+  const FRAMING_BALANCES = ['centered_formal', 'rule_of_thirds', 'short_sided', 'edge_isolated', 'prop_counterweight', 'filled_eliminate'];
+  const FRAMING_HORIZONTALS = ['far-left', 'left-third', 'center', 'right-third', 'far-right'];
+  const FRAMING_VERTICALS = ['upper', 'mid', 'lower'];
+  const FRAMING_LEAD_STATES = ['open', 'balanced', 'short-sided', 'choked', 'na'];
+  const FRAMING_HEADROOMS = ['vast', 'generous', 'natural', 'tight', 'oppressive', 'cropped', 'na'];
+  const FRAMING_SPACE_SIDES = ['left', 'right', 'top', 'bottom', 'surround', 'none'];
+  const FRAMING_SPACE_WEIGHTS = ['none', 'minimal', 'moderate', 'dominant'];
+  const FRAMING_SPACE_ROLES = ['loneliness', 'overwhelm', 'trapped_void', 'prop_clue', 'threat_watch', 'breathing', 'none'];
+  const FRAMING_FG_KINDS = ['none', 'frame-in-frame', 'partial-edge', 'prop-foreground', 'ots-shoulder'];
+  const FRAMING_BG_TREATMENTS = ['deep-context', 'natural', 'soft-recede', 'dark-kill', 'eliminated'];
+  const FRAMING_SCHEMA = {
+    type: 'object', additionalProperties: false,
+    description: 'Emotional space and framing plan (asymmetric placement, lead room, headroom, negative space, foreground framing, background separation). Coexists with visual.camera.view.',
+    properties: {
+      balance: { type: 'string', enum: FRAMING_BALANCES },
+      subjectPlacement: {
+        type: 'object', additionalProperties: false, required: ['horizontal'],
+        properties: {
+          subjectId: { type: 'string', minLength: 1 },
+          horizontal: { type: 'string', enum: FRAMING_HORIZONTALS },
+          vertical: { type: 'string', enum: FRAMING_VERTICALS },
+          anchorX: { type: 'number', minimum: 0.05, maximum: 0.95 },
+          anchorY: { type: 'number', minimum: 0.05, maximum: 0.95 },
+        },
+      },
+      leadRoom: {
+        type: 'object', additionalProperties: false, required: ['state'],
+        properties: {
+          state: { type: 'string', enum: FRAMING_LEAD_STATES },
+          frontSpacePct: { type: 'number', minimum: 0, maximum: 95 },
+          backSpacePct: { type: 'number', minimum: 0, maximum: 95 },
+        },
+      },
+      headroom: { type: 'string', enum: FRAMING_HEADROOMS },
+      negativeSpace: {
+        type: 'object', additionalProperties: false, required: ['side', 'weight', 'role'],
+        properties: {
+          side: { type: 'string', enum: FRAMING_SPACE_SIDES },
+          weight: { type: 'string', enum: FRAMING_SPACE_WEIGHTS },
+          filledWith: { type: 'string', minLength: 1 },
+          role: { type: 'string', enum: FRAMING_SPACE_ROLES },
+        },
+      },
+      foreground: {
+        type: 'object', additionalProperties: false, required: ['kind'],
+        properties: {
+          kind: { type: 'string', enum: FRAMING_FG_KINDS },
+          element: { type: 'string', minLength: 1 },
+          edges: { type: 'array', items: { type: 'string', enum: ['left', 'right', 'top', 'bottom'] } },
+          blur: { type: 'string', enum: ['soft', 'sharp'] },
+          transparent: { type: 'boolean' },
+          gazeProp: { type: 'string', minLength: 1 },
+        },
+      },
+      backgroundSeparation: {
+        type: 'object', additionalProperties: false, required: ['treatment'],
+        properties: {
+          treatment: { type: 'string', enum: FRAMING_BG_TREATMENTS },
+          note: { type: 'string', minLength: 1 },
+        },
+      },
+      reason: { type: 'string', minLength: 1 },
+    },
+  };
+  function validateFraming(f) {
+    if (!f || typeof f !== 'object' || Array.isArray(f)) return ['framing must be an object'];
+    const errors = [];
+    for (const k of Object.keys(f)) if (!Object.hasOwn(FRAMING_SCHEMA.properties, k)) errors.push('unknown framing field: ' + k);
+    if (f.balance !== undefined && !FRAMING_BALANCES.includes(f.balance)) errors.push('invalid framing.balance');
+    if (f.headroom !== undefined && !FRAMING_HEADROOMS.includes(f.headroom)) errors.push('invalid framing.headroom');
+    if (f.subjectPlacement !== undefined) {
+      const p = f.subjectPlacement;
+      if (!p || typeof p !== 'object' || Array.isArray(p) || !FRAMING_HORIZONTALS.includes(p.horizontal)) errors.push('framing.subjectPlacement.horizontal is required');
+      else {
+        if (p.vertical !== undefined && !FRAMING_VERTICALS.includes(p.vertical)) errors.push('invalid framing.subjectPlacement.vertical');
+        if (p.anchorX !== undefined && (typeof p.anchorX !== 'number' || !Number.isFinite(p.anchorX) || p.anchorX < 0.05 || p.anchorX > 0.95)) errors.push('invalid framing.subjectPlacement.anchorX');
+        if (p.anchorY !== undefined && (typeof p.anchorY !== 'number' || !Number.isFinite(p.anchorY) || p.anchorY < 0.05 || p.anchorY > 0.95)) errors.push('invalid framing.subjectPlacement.anchorY');
+      }
+    }
+    if (f.leadRoom !== undefined) {
+      const lr = f.leadRoom;
+      if (!lr || typeof lr !== 'object' || Array.isArray(lr) || !FRAMING_LEAD_STATES.includes(lr.state)) errors.push('invalid framing.leadRoom.state');
+    }
+    if (f.negativeSpace !== undefined) {
+      const ns = f.negativeSpace;
+      if (!ns || typeof ns !== 'object' || Array.isArray(ns) || !FRAMING_SPACE_SIDES.includes(ns.side) || !FRAMING_SPACE_WEIGHTS.includes(ns.weight) || !FRAMING_SPACE_ROLES.includes(ns.role))
+        errors.push('framing.negativeSpace requires valid side, weight and role');
+    }
+    if (f.foreground !== undefined) {
+      const fg = f.foreground;
+      if (!fg || typeof fg !== 'object' || Array.isArray(fg) || !FRAMING_FG_KINDS.includes(fg.kind)) errors.push('invalid framing.foreground.kind');
+      else if (fg.kind !== 'none' && (!fg.element || typeof fg.element !== 'string' || !fg.element.trim())) errors.push('framing.foreground.element is required when kind is not none');
+    }
+    if (f.backgroundSeparation !== undefined) {
+      const bg = f.backgroundSeparation;
+      if (!bg || typeof bg !== 'object' || Array.isArray(bg) || !FRAMING_BG_TREATMENTS.includes(bg.treatment)) errors.push('invalid framing.backgroundSeparation.treatment');
+    }
+    if (f.reason !== undefined && (typeof f.reason !== 'string' || !f.reason.trim())) errors.push('framing.reason must be nonempty text');
+    return errors;
+  }
+  function normalizeFraming(shot) {
+    const sh = shot && shot.shot ? shot.shot : shot;
+    if (!sh || typeof sh !== 'object') return undefined;
+    if (sh.framing && typeof sh.framing === 'object') return sh.framing;
+    const c = sh.composition;
+    if (!c || typeof c !== 'object' || c.mode === 'none') return undefined;
+    const horizontal = c.position === 'left' ? 'left-third' : c.position === 'right' ? 'right-third' : 'center';
+    const gaze = sh.eyeline && ['left', 'right'].includes(sh.eyeline.horizontal) ? sh.eyeline.horizontal : undefined;
+    const shortSided = c.mode === 'intentional' && (c.lookRoom === 'none' || (gaze && c.position === gaze));
+    return {
+      balance: shortSided ? 'short_sided' : c.position === 'center' ? 'centered_formal' : 'rule_of_thirds',
+      subjectPlacement: { ...(c.subject ? { subjectId: c.subject } : {}), horizontal },
+      leadRoom: { state: shortSided ? 'short-sided' : c.lookRoom === 'balanced' ? 'balanced' : c.lookRoom === 'none' ? 'na' : 'open' },
+      headroom: c.headroom || 'natural',
+      ...(c.reason ? { reason: c.reason } : {}),
+    };
+  }
+  function framingText(f, opts = {}) {
+    if (!f || validateFraming(f).length) return '';
+    const bits = [];
+    const who = f.subjectPlacement?.subjectId || opts.subject || 'the principal subject';
+    const h = f.subjectPlacement?.horizontal;
+    const v = f.subjectPlacement?.vertical;
+    const defaultPct = { 'far-left': 20, 'left-third': 33, center: 50, 'right-third': 67, 'far-right': 80 };
+    const pct = f.subjectPlacement?.anchorX !== undefined ? Math.round(f.subjectPlacement.anchorX * 100) : (h ? defaultPct[h] : undefined);
+    const edgeSide = h === 'far-left' || h === 'left-third' ? 'left' : h === 'far-right' || h === 'right-third' ? 'right' : null;
+    const oppSide = edgeSide === 'left' ? 'right' : edgeSide === 'right' ? 'left' : null;
+    const vertNote = v === 'upper' ? ' in the upper band' : v === 'lower' ? ' in the lower band' : '';
+    if (f.balance === 'short_sided' && edgeSide) {
+      const frontPct = f.leadRoom?.frontSpacePct !== undefined ? Math.round(f.leadRoom.frontSpacePct) : 12;
+      const backPct = f.leadRoom?.backSpacePct !== undefined ? Math.round(f.leadRoom.backSpacePct) : 58;
+      bits.push(`Asymmetric short-sided framing: pin ${who} close to the ${edgeSide} frame edge (around ${pct}% from left${vertNote}) so the gaze presses against the near ${edgeSide} border with under ${frontPct}% space ahead, leaving roughly ${backPct}% open space behind on the ${oppSide}`);
+    } else if (f.balance === 'edge_isolated' && edgeSide) {
+      bits.push(`Asymmetric edge-isolated framing: place ${who} small near the ${h.replace('-', ' ')} edge (around ${pct}% from left${vertNote}), dwarfed by the surrounding space on the ${oppSide}`);
+    } else if (f.balance === 'prop_counterweight' && edgeSide) {
+      const prop = f.foreground?.gazeProp ? ` toward ${f.foreground.gazeProp} on the ${oppSide}` : ` balancing the story prop on the ${oppSide}`;
+      bits.push(`Asymmetric prop-counterweight framing: place ${who} on the ${h.replace('-', ' ')} (around ${pct}% from left${vertNote}), angling attention${prop}`);
+    } else if (f.balance === 'filled_eliminate') {
+      bits.push(`Tight filled framing: let ${who} dominate the frame with surrounding space stripped away`);
+    } else if (h) {
+      bits.push(`Place ${who} at ${h.replace('-', ' ')} (around ${pct}% from left${vertNote})`);
+    }
+    if (f.leadRoom?.state === 'open' && edgeSide && f.balance !== 'short_sided') {
+      const frontPct = f.leadRoom.frontSpacePct !== undefined ? ` (around ${Math.round(f.leadRoom.frontSpacePct)}% open space)` : '';
+      bits.push(`Reserve open look room ahead of the gaze toward the ${oppSide} side${frontPct}`);
+    } else if ((f.leadRoom?.state === 'short-sided' || f.leadRoom?.state === 'choked') && f.balance !== 'short_sided') {
+      bits.push('Compress look room tightly against the near frame border on the gaze side so the edge presses back');
+    }
+    const headroomMap = {
+      vast: 'Expansive vertical headroom above the figure so the environment dominates the upper frame',
+      generous: 'Generous headroom above the crown',
+      natural: 'Natural headroom above the crown',
+      tight: 'Tight headroom with minimal margin above the hair crown',
+      oppressive: 'Oppressive compressed headroom with the top of the head pressing close to the upper frame edge',
+      cropped: 'Top of the hair crown lightly cropped by the upper frame edge',
+    };
+    if (f.headroom && headroomMap[f.headroom]) bits.push(headroomMap[f.headroom]);
+    if (f.negativeSpace && f.negativeSpace.weight !== 'none' && f.negativeSpace.side !== 'none') {
+      const sideWords = f.negativeSpace.side === 'surround' ? 'surrounding' : `${f.negativeSpace.side}-side`;
+      const fill = f.negativeSpace.filledWith ? ` filled with ${String(f.negativeSpace.filledWith).trim().replace(/[.\s]+$/, '')}` : '';
+      bits.push(`${f.negativeSpace.weight === 'dominant' ? 'Dominant' : 'Deliberate'} ${sideWords} negative space${fill}`);
+    }
+    if (f.foreground && f.foreground.kind !== 'none' && f.foreground.element) {
+      const edges = Array.isArray(f.foreground.edges) && f.foreground.edges.length ? ` along the ${f.foreground.edges.join(' and ')} edge${f.foreground.edges.length > 1 ? 's' : ''}` : '';
+      const blur = f.foreground.blur === 'sharp' ? 'sharp' : 'soft out-of-focus';
+      const el = String(f.foreground.element).trim().replace(/[.\s]+$/, '');
+      if (f.foreground.kind === 'frame-in-frame') bits.push(`Foreground frame-in-frame: ${blur} ${el}${edges} partially enclosing the view`);
+      else if (f.foreground.kind === 'prop-foreground') bits.push(`Foreground prop layer: ${blur} ${el}${edges}`);
+      else if (f.foreground.kind === 'partial-edge') bits.push(`Foreground edge layer: ${blur} ${el}${edges}`);
+      else if (f.foreground.kind === 'ots-shoulder') bits.push(`Foreground shoulder layer: ${blur} ${el}${edges}`);
+    }
+    if (f.backgroundSeparation) {
+      const note = f.backgroundSeparation.note ? `: ${String(f.backgroundSeparation.note).trim().replace(/[.\s]+$/, '')}` : '';
+      const bgMap = {
+        'deep-context': `Background kept legible in deep context${note}`,
+        'soft-recede': `Background softly recessed in gentle blur so the subject and cue stand out${note}`,
+        'dark-kill': `Background suppressed into dark out-of-focus shadow so attention stays locked on the subject${note}`,
+        eliminated: `Background eliminated around the single detail${note}`,
+      };
+      if (bgMap[f.backgroundSeparation.treatment]) bits.push(bgMap[f.backgroundSeparation.treatment]);
+    }
+    return bits.join('. ');
+  }
+  function antiRecenteringLock(f) {
+    if (!f || typeof f !== 'object') return '';
+    if (['short_sided', 'edge_isolated', 'prop_counterweight'].includes(f.balance)) {
+      return 'Maintain the asymmetric off-center framing and edge margin from the opening frame throughout the take, keeping the subject pinned in its authored screen zone.';
+    }
+    if (f.headroom === 'oppressive' || f.headroom === 'tight') {
+      return 'Keep the tight upper headroom and compressed framing from the opening frame throughout the take.';
+    }
+    return '';
+  }
+
+  // First-class directional lighting sculpture contract (coexists with legacy shot.light string).
+  const LIGHTING_MODES = ['inherit_scene', 'angle_and_exposure', 'motivated_change'];
+  const LIGHTING_KEYS = ['camera-left', 'camera-right', 'top-practical', 'rear-left-rim', 'rear-right-rim', 'rear-backlight', 'under-screen', 'window-side', 'ambient-diffused'];
+  const LIGHTING_CONTRASTS = ['flat_neutral', 'natural_soft', 'sculpted_3to1', 'high_contrast_low_key', 'silhouette_rim'];
+  const LIGHTING_FACE_EXPOSURES = ['even', 'side_shadow_half', 'front_in_shadow_rim_only', 'motivated_underlit', 'not_applicable'];
+  const LIGHTING_EYELIGHTS = ['natural', 'pinpoint_catchlight', 'screen_reflection', 'window_reflection', 'suppressed_threat', 'not_applicable'];
+  const LIGHTING_BG_FALLOFFS = ['match_subject', 'soft_dim', 'dark_suppressed', 'void_isolation'];
+  const LIGHTING_DARKNESS = ['none', 'look_direction', 'behind_subject', 'enclosing_edges'];
+  const LIGHTING_SCHEMA = {
+    type: 'object', additionalProperties: false, required: ['mode', 'keyDirection', 'contrastLevel', 'faceExposure', 'backgroundFalloff'],
+    properties: {
+      mode: { type: 'string', enum: LIGHTING_MODES },
+      keyDirection: { type: 'string', enum: LIGHTING_KEYS },
+      contrastLevel: { type: 'string', enum: LIGHTING_CONTRASTS },
+      faceExposure: { type: 'string', enum: LIGHTING_FACE_EXPOSURES },
+      backlight: {
+        type: 'object', additionalProperties: false, required: ['sourceId', 'target'],
+        properties: {
+          sourceId: { type: 'string', minLength: 1 },
+          target: { type: 'string', enum: ['hair_and_shoulders', 'silhouette_edge', 'rain_and_mist'] },
+          colorTint: { type: 'string', minLength: 1 },
+        },
+      },
+      eyeLight: {
+        type: 'object', additionalProperties: false, required: ['mode'],
+        properties: {
+          mode: { type: 'string', enum: LIGHTING_EYELIGHTS },
+          detail: { type: 'string', minLength: 1 },
+        },
+      },
+      backgroundFalloff: { type: 'string', enum: LIGHTING_BG_FALLOFFS },
+      motivatedLightProp: {
+        type: 'object', additionalProperties: false, required: ['propId', 'castOn', 'glow'],
+        properties: {
+          propId: { type: 'string', minLength: 1 },
+          castOn: { type: 'array', minItems: 1, items: { type: 'string', enum: ['eyes', 'face', 'hands', 'table'] } },
+          glow: { type: 'string', minLength: 1 },
+        },
+      },
+      negativeSpaceDarkness: { type: 'string', enum: LIGHTING_DARKNESS },
+      inShotChange: {
+        type: 'object', additionalProperties: false, required: ['before', 'cue', 'after'],
+        properties: {
+          before: { type: 'string', minLength: 1 },
+          cue: { type: 'string', minLength: 1 },
+          after: { type: 'string', minLength: 1 },
+        },
+      },
+      carryToNext: { type: 'boolean' },
+      reason: { type: 'string', minLength: 1 },
+    },
+  };
+  function validateLighting(l) {
+    if (!l || typeof l !== 'object' || Array.isArray(l)) return ['lighting must be an object'];
+    const errors = [];
+    for (const k of Object.keys(l)) if (!Object.hasOwn(LIGHTING_SCHEMA.properties, k)) errors.push('unknown lighting field: ' + k);
+    if (!LIGHTING_MODES.includes(l.mode)) errors.push('lighting.mode is required');
+    if (!LIGHTING_KEYS.includes(l.keyDirection)) errors.push('lighting.keyDirection is required');
+    if (!LIGHTING_CONTRASTS.includes(l.contrastLevel)) errors.push('lighting.contrastLevel is required');
+    if (!LIGHTING_FACE_EXPOSURES.includes(l.faceExposure)) errors.push('lighting.faceExposure is required');
+    if (!LIGHTING_BG_FALLOFFS.includes(l.backgroundFalloff)) errors.push('lighting.backgroundFalloff is required');
+    if (l.negativeSpaceDarkness !== undefined && !LIGHTING_DARKNESS.includes(l.negativeSpaceDarkness)) errors.push('invalid lighting.negativeSpaceDarkness');
+    if (l.eyeLight !== undefined && (!l.eyeLight || !LIGHTING_EYELIGHTS.includes(l.eyeLight.mode))) errors.push('invalid lighting.eyeLight.mode');
+    return errors;
+  }
+  function lightingText(l, opts = {}) {
+    if (!l || validateLighting(l).length) return '';
+    if (opts.phase === 'after' && l.inShotChange?.after) {
+      return String(l.inShotChange.after).trim().replace(/[.\s]+$/, '');
+    }
+    const cleanStr = s => String(s ?? '').trim().replace(/[.\s]+$/, '');
+    const parts = [];
+    const keyMap = {
+      'camera-left': 'directional key light from camera-left',
+      'camera-right': 'directional key light from camera-right',
+      'top-practical': 'overhead practical key light',
+      'rear-left-rim': 'motivated backlight from rear camera-left',
+      'rear-right-rim': 'motivated backlight from rear camera-right',
+      'rear-backlight': 'motivated rear backlight behind the subject',
+      'under-screen': 'motivated under-lighting from a glowing screen below',
+      'window-side': 'directional window side light',
+      'ambient-diffused': 'soft diffused ambient light',
+    };
+    const contrastMap = {
+      flat_neutral: 'even low-contrast illumination',
+      natural_soft: 'natural gentle tonal modeling',
+      sculpted_3to1: 'sculpted directional key-to-shadow modeling',
+      high_contrast_low_key: 'high-contrast low-key light and deep shadow sculpture',
+      silhouette_rim: 'dramatic rim-lit silhouette contrast',
+    };
+    parts.push(`${keyMap[l.keyDirection] || l.keyDirection} with ${contrastMap[l.contrastLevel] || l.contrastLevel}`);
+    if (l.backlight) {
+      const tint = l.backlight.colorTint ? `${cleanStr(l.backlight.colorTint)} ` : '';
+      const targetMap = {
+        hair_and_shoulders: 'along the hair edges and shoulders',
+        silhouette_edge: 'tracing the outer silhouette edge',
+        rain_and_mist: 'catching rain streaks and mist behind the subject',
+      };
+      parts.push(`${tint}rim backlight spills ${targetMap[l.backlight.target] || 'along the contour'}`);
+    }
+    const faceMap = {
+      even: 'face evenly illuminated',
+      side_shadow_half: 'one side of the face sculpted in directional light while the far cheek falls into deep shadow',
+      front_in_shadow_rim_only: 'front of the face falls into deep shadow, separated by glowing edge rim light',
+      motivated_underlit: 'lower face and eyes lifted by pale upward practical glow against surrounding shadow',
+    };
+    if (faceMap[l.faceExposure]) parts.push(faceMap[l.faceExposure]);
+    if (l.eyeLight && l.eyeLight.mode !== 'not_applicable') {
+      const detail = l.eyeLight.detail ? cleanStr(l.eyeLight.detail) : '';
+      const eyeMap = {
+        natural: detail || '',
+        pinpoint_catchlight: detail || 'one tiny pinpoint catchlight glinting inside the shadowed eyes',
+        screen_reflection: detail || 'a crisp luminous screen reflection visible inside the pupils',
+        window_reflection: detail || 'tiny exterior light reflected inside the wet eyes',
+        suppressed_threat: detail || 'eyes kept deep in brow shadow with minimal specular reflection',
+      };
+      if (eyeMap[l.eyeLight.mode]) parts.push(eyeMap[l.eyeLight.mode]);
+    }
+    if (l.motivatedLightProp) {
+      parts.push(`${cleanStr(l.motivatedLightProp.glow)} cast onto the ${l.motivatedLightProp.castOn.join(' and ')}`);
+    }
+    const darkMap = {
+      look_direction: 'shadow and darkness massed toward the subject’s gaze direction',
+      behind_subject: 'deep shadow stretching behind the subject',
+      enclosing_edges: 'deep shadow enclosing the frame edges around the lit area',
+    };
+    if (l.negativeSpaceDarkness && darkMap[l.negativeSpaceDarkness]) parts.push(darkMap[l.negativeSpaceDarkness]);
+    const bgMap = {
+      soft_dim: 'background gently dimmed below the subject',
+      dark_suppressed: 'background falling off into dark out-of-focus shadow',
+      void_isolation: 'surrounding frame edges dropping into near-black shadow',
+    };
+    if (bgMap[l.backgroundFalloff]) parts.push(bgMap[l.backgroundFalloff]);
+    if (l.inShotChange?.before && opts.phase !== 'after') {
+      parts.push(`opening light: ${cleanStr(l.inShotChange.before)}`);
+    }
+    return parts.filter(Boolean).join('; ');
+  }
+  function lightingLockText(l) {
+    if (!l || typeof l !== 'object') return '';
+    const sculpted = ['high_contrast_low_key', 'silhouette_rim', 'sculpted_3to1'].includes(l.contrastLevel) ||
+      ['front_in_shadow_rim_only', 'side_shadow_half', 'motivated_underlit'].includes(l.faceExposure) ||
+      ['dark_suppressed', 'void_isolation'].includes(l.backgroundFalloff);
+    const bits = [];
+    if (sculpted) {
+      const faceKeep = l.faceExposure === 'front_in_shadow_rim_only' ? 'deep front-face shadow and rear rim light'
+        : l.faceExposure === 'side_shadow_half' ? 'directional half-shadow across the face'
+        : l.faceExposure === 'motivated_underlit' ? 'motivated upward screen glow against surrounding shadow'
+        : 'directional light and shadow ratios';
+      const eyeKeep = l.eyeLight?.mode === 'pinpoint_catchlight' ? ', tiny eye catchlight'
+        : l.eyeLight?.mode === 'screen_reflection' ? ', luminous screen reflection in the pupils'
+        : l.eyeLight?.mode === 'window_reflection' ? ', subtle exterior reflection in the eyes' : '';
+      const bgKeep = ['dark_suppressed', 'void_isolation'].includes(l.backgroundFalloff) ? ', and dark background falloff' : '';
+      bits.push(`Lighting continuity: preserve the opening's ${faceKeep}${eyeKeep}${bgKeep} throughout the take.`);
+    }
+    if (l.inShotChange?.cue && l.inShotChange?.after) {
+      bits.push(`On ${String(l.inShotChange.cue).trim().replace(/[.\s]+$/, '')}, light shifts to ${String(l.inShotChange.after).trim().replace(/[.\s]+$/, '')}.`);
+    }
+    return bits.join(' ');
   }
 
   // Focus describes distances. Several readable subjects can occupy the same focal plane.
@@ -2165,7 +2526,7 @@
     return blockers.concat(check(win, opts).map(f => ({...f, level: f.level === 'later' ? 'later' : 'warn'})));
   }
   const PRODUCTION_MODES = ['full_video','video_80','video_50','video_30','video_lt10','no_video'];
-  const api = { VERSION, MOVING_JOIN_SECONDS, photoRoute, episodeTitle, validateRollDeg, COMPOSITION_SCHEMA, validateComposition, compositionNeeded, checkCompositions, compositionText, DEPTH_SCHEMA, guideDepth, shotDepthErrors, depthTargetErrors, validateDepth, depthNeeded, checkDepths, depthText, EYELINE_SCHEMA, validateEyeline, checkEyelines, eyelineNeeded, eyelineText, VOCAB: { SCALES: SIZES.slice(0, SIZES.indexOf('insert')), SIZES, ANGLES, TYPES, BEATS, INFO_TYPES, SHARE_TYPES, HOOK_TYPES, HOOK_FORMS, ARCS,
+  const api = { VERSION, MOVING_JOIN_SECONDS, photoRoute, episodeTitle, validateRollDeg, COMPOSITION_SCHEMA, validateComposition, compositionNeeded, checkCompositions, compositionText, FRAMING_SCHEMA, validateFraming, normalizeFraming, framingText, antiRecenteringLock, LIGHTING_SCHEMA, validateLighting, lightingText, lightingLockText, DEPTH_SCHEMA, guideDepth, shotDepthErrors, depthTargetErrors, validateDepth, depthNeeded, checkDepths, depthText, EYELINE_SCHEMA, validateEyeline, checkEyelines, eyelineNeeded, eyelineText, VOCAB: { SCALES: SIZES.slice(0, SIZES.indexOf('insert')), SIZES, ANGLES, TYPES, BEATS, INFO_TYPES, SHARE_TYPES, HOOK_TYPES, HOOK_FORMS, ARCS,
                                   RENDER_MODES, PRODUCTION_MODES, CHARGES_OPEN, CHARGES_CLOSE, TRANSITION_RE },
                 check, sequenceRanges, replayReferences, sceneGeography, sceneBoundaries, joinOwner, modelJoin, sceneExitPlan, boundPictureBeat, sceneEditReview, sceneEditFindings, sceneBoundaryFindings, continuityReviews, timeMoves, timeDigest, actionLoad, shotCoverageSeconds, shotSpeakerFinding, shotBoundaryFinding, shotSentenceFinding, executionCheck, guidedCheck, castOf, outlineGaps, castGaps, iconGaps, imageGaps, shotImage, promptBasis, promptDrift, videoLines, sync, outline, slugOf, ownerOf };
   if (typeof module === 'object' && module.exports) module.exports = api;

@@ -729,7 +729,7 @@
     const defaults = scene.directionDefaults || {};
     const rows = {};
     for (const key of Object.keys(labels)) {
-      const value = defaults[key] || (key === 'camera' && scene.videoDirection?.camera);
+      const value = defaults[key] || (key === 'lighting' && defaults.lightingSpec?.ambientBase) || (key === 'camera' && scene.videoDirection?.camera);
       if (!value) continue;
       const fields = key === 'camera' && catalogue().byId[value]?.fields;
       rows[key] = {value, source:'scene', ...(fields?.movement ? {id:value} : {}), ...(fields?.speed ? {speed:fields.speed} : {})};
@@ -765,7 +765,8 @@
     const defaults = base(scene);
     const lc = lightingContract();
     const resolvedLighting = lc ? lc.resolveSceneLighting(scene, cards) : null;
-    let crossed, layout;
+    const contract = typeof module === 'object' && module.exports ? require('./structure-contract.js') : root.STRUCTURE_CONTRACT;
+    let crossed, layout, carriedLight;
     const shots = cards.map((card, index) => {
       const plan = card.shot || {}, camera = card.visual?.camera || {}, space = plan.space || {};
       const rows = {...defaults};
@@ -788,17 +789,22 @@
       if (text(space.continuity)) layout = text(space.continuity);
       if (layout) rows.continuity = {value:layout, source:text(space.continuity) ? 'shot' : 'carry'};
       const shotLightResolved = resolvedLighting?.ordered[index];
-      if (shotLightResolved?.structured) {
-        if (shotLightResolved.summary) {
-          rows.lighting = {
-            value: shotLightResolved.summary,
-            source: shotLightResolved.source === 'carry' ? 'carry' : shotLightResolved.source === 'shot' ? 'shot' : 'scene',
-          };
-        }
-      } else {
-        if (text(plan.light)) rows.lighting = {value:text(plan.light), source:'shot'};
-        else if (text(space.light)) rows.shotLight = {value:space.light, source:'shot'};
-      }
+      const structuredLight = plan.lighting && plan.lighting.mode !== 'inherit_scene' && contract?.lightingText ? contract.lightingText(plan.lighting) : '';
+      if (text(plan.light) || structuredLight) {
+        const resolved = [text(plan.light), structuredLight].filter(Boolean).join(' ');
+        rows.lighting = {value:resolved, source:'shot'};
+        carriedLight = plan.lighting?.carryToNext ? resolved : undefined;
+      } else if (plan.lighting?.mode === 'inherit_scene') {
+        carriedLight = undefined;
+        if (shotLightResolved?.structured && shotLightResolved.summary) rows.lighting = {value:shotLightResolved.summary, source:'scene'};
+      } else if (carriedLight) {
+        rows.lighting = {value:carriedLight, source:'carry'};
+      } else if (shotLightResolved?.structured && shotLightResolved.summary) {
+        rows.lighting = {
+          value: shotLightResolved.summary,
+          source: shotLightResolved.source === 'carry' ? 'carry' : shotLightResolved.source === 'shot' ? 'shot' : 'scene',
+        };
+      } else if (text(space.light)) rows.shotLight = {value:space.light, source:'shot'};
       if (text(plan.videoDesign?.continuity)) rows.continuityChange = {value:plan.videoDesign.continuity, source:'shot'};
       const perspective = card.sound?.perspective || plan.depth?.sound;
       if (perspective) rows.soundPerspective = {value:perspective, source:'shot'};

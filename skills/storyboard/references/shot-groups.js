@@ -77,6 +77,10 @@ function boundary(scene, pair, language, override) {
     const issue = video.unstatedCall(card);
     if (issue) throw new Error(issue);
   }
+  // Keep shots with incompatible lighting sculptures (e.g. flat wide vs backlit dark-front CU) in separate calls.
+  const lightSig = c => JSON.stringify([c.shot?.light || '', c.shot?.lighting?.mode || '', c.shot?.lighting?.contrastLevel || '', c.shot?.lighting?.faceExposure || '']);
+  if (lightSig(a) !== lightSig(b))
+    throw new Error('group_lighting: shots with different lighting designs stay in separate calls');
   const cue = (override ?? b.transitionCue ?? b.shot?.cameraWork?.cue ?? right.staging?.cue)?.trim();
   if (!cue || !/[a-z]/i.test(cue) || /[{}\[\]\r\n"\uAC00-\uD7AF]/.test(cue) || cue.length > 500)
     throw new Error('group_cue: supply one English cue for the incoming view');

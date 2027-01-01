@@ -224,7 +224,11 @@ function assertRenderVoiceCapacity({tool, model, scene, cards, route, generateAu
     const capacity = entry?.voice.maxPinnedVoicesPerRender;
     limit = typeof capacity === 'number' ? capacity : capacity?.[model];
   }
-  if (!limit || ['astra_genai_img2video','astra_genai_msr','astra_genai_scene'].includes(tool) && model !== 'ltx-2.5-22b-distilled' && !(tool === 'astra_genai_scene' && model === 'minimax-h3'))
+  const supportedGenaiVoice =
+    (tool === 'astra_genai_reference' && model === 'minimax-h3') ||
+    (tool === 'astra_genai_scene' && (model === 'minimax-h3' || model === 'ltx-2.5-22b-distilled')) ||
+    ((tool === 'astra_genai_img2video' || tool === 'astra_genai_msr') && model === 'ltx-2.5-22b-distilled');
+  if (!limit || ['astra_genai_img2video','astra_genai_msr','astra_genai_scene','astra_genai_reference'].includes(tool) && !supportedGenaiVoice)
     throw new Error('scene_speech_references: the selected model cannot bind the required character voice samples');
   // One render binds the whole scene's voices. A clip the retired per-shot route made rendered each card apart (perCard).
   const allDeliveries = entry?.voice?.nativeAllDeliveries === true || entry?.modelConstraints?.[model]?.nativeAllDeliveries === true;
@@ -551,10 +555,11 @@ function projectShotSheets(cards, scene, board, boardDir, selection, preview, na
   // Native H3 also consumes a cast slot for each unseen voice paired with the opening.
   const unseen = gateway && nativeSpeech ? new Set(speakers.filter(id => voiceOnly.has(id))).size : 0;
   const catalogAdapters = require('./video-catalog.json').adapters;
+  const genaiRefTool = gateway && scene ? 'astra_genai_scene' : model === 'minimax-h3' ? 'astra_genai_reference' : 'astra_genai_msr';
   const adapter = catalogAdapters.find(row => row.engine === engine && row.operation === operation &&
-    (engine !== 'astra-genai' || row.tool === (gateway && scene ? 'astra_genai_scene' : 'astra_genai_msr')))
+    (engine !== 'astra-genai' || row.tool === genaiRefTool))
     ?? catalogAdapters.find(row => row.engine === engine && row.operation === 'reference' &&
-      (engine !== 'astra-genai' || row.tool === (gateway && scene ? 'astra_genai_scene' : 'astra_genai_msr')));
+      (engine !== 'astra-genai' || row.tool === genaiRefTool));
   const limits = adapter?.pictureInputs?.[model] ?? adapter?.pictureInputs?.['*'];
   const subjects = cards.flatMap(card => (card.visual?.references ?? []).filter(ref => ref.use !== 'image' && !personRoles.has(ref.role)));
   const otherSlots = new Set(subjects.map(ref => canonical(ref.path))).size;

@@ -32,6 +32,8 @@ const assessment = z.object({ shotIds: z.array(text).min(1), observation: text, 
         first: text.describe('What drew your eye first in the frame, or in the planned crop before pictures exist. Write it before reading feel, info or why.'),
         change: text.describe('What looks different just before and just after the trigger, and on whom or what.'),
         rival: text.describe('The strongest competing face, object or action, with its size when measured, and why it loses. Record needs_changes when it wins.'),
+        spaceRead: text.optional().describe('Optional emotional space check: how negative space, lead room, headroom or foreground framing shapes feeling vs a flat centered CCTV/passport frame.'),
+        lightingObservation: text.optional().describe('Optional lighting check: directional key/backlight, facial shadow modeling, eye catchlight and background falloff vs flat front lighting.'),
     }).strict().optional().describe('Required on a shot-video v2 board for each photographic shot this review approves, in a row of its own.'),
 }).strict();
 export const cameraAssessment = z.object({
@@ -65,6 +67,18 @@ const shotDirectionSnapshotSchema = z.object({
     closingSize: z.string().optional(),
     closingSubject: z.string().optional(),
     cutRole: z.string().optional(),
+    framingBalance: z.string().optional(),
+    framingHorizontal: z.string().optional(),
+    framingLeadRoom: z.string().optional(),
+    framingHeadroom: z.string().optional(),
+    framingForeground: z.string().optional(),
+    light: z.string().optional(),
+    lightingMode: z.string().optional(),
+    lightingKey: z.string().optional(),
+    lightingContrast: z.string().optional(),
+    lightingFaceExposure: z.string().optional(),
+    lightingEyeLight: z.string().optional(),
+    lightingBackgroundFalloff: z.string().optional(),
 }).strict();
 const receiptSchema = cameraAssessment.extend({
     directionRevision: z.string().optional(), pictures: pictureEvidence.optional(),
@@ -924,7 +938,11 @@ function reviewPacket(episode, board, sceneNo, confineRoot, shotId, context, cre
             coverage: s.shot?.coverage, authoredPrompt: s.videoDirection?.prompt,
             feel: s.shot?.feel, info: s.shot?.info, why: s.shot?.why, angle: s.shot?.angle,
             ...(s.visual?.camera?.rollDeg !== undefined ? { rollDeg: (s.visual?.camera).rollDeg } : {}),
-            light: s.shot?.light, observedReads: notes.shots[s.id ?? ''],
+            light: s.shot?.light, ...(s.shot?.lighting ? { lighting: s.shot.lighting } : {}),
+            ...(s.shot?.framing ? { framingPlan: s.shot.framing } : {}),
+            ...(s.shot?.composition ? { composition: s.shot.composition } : {}),
+            ...(s.shot?.space ? { space: s.shot.space } : {}),
+            observedReads: notes.shots[s.id ?? ''],
             ...(() => {
                 const resolved = lightingMod.resolveShotLighting(scene, members, s.id);
                 const summary = lightingMod.summarizeLighting(resolved);

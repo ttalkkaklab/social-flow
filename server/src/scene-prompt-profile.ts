@@ -8,7 +8,7 @@ export interface ScenePromptProfile {
   allowsGeneratedVoice: boolean;
 }
 
-type SceneWriter = 'ltx' | 'msr' | 'recorded' | 'hostedH3' | 'fastH3' | 'gatewayH3' | 'veo' | 'omni' | 'seedance' | 'heygen' | 'muse' | 'wan' | 'kling';
+type SceneWriter = 'ltx' | 'msr' | 'recorded' | 'hostedH3' | 'fastH3' | 'gatewayH3' | 'gatewayH3Ref' | 'veo' | 'omni' | 'seedance' | 'heygen' | 'muse' | 'wan' | 'kling';
 
 const authoring: Record<SceneWriter, string> = {
   ltx: 'Write one present-tense scene. Establish blocking, then describe each change of view and the visible state at the cut.',
@@ -17,6 +17,7 @@ const authoring: Record<SceneWriter, string> = {
   hostedH3: 'Identify the purpose of each supplied reference. Describe visual changes and attributed dialogue in chronological order. Place continuous ambience after the action.',
   fastH3: 'Assign picture, motion and voice references by role. Use the submitted slot map, including any audio carried by a video. Describe a new view at each cut.',
   gatewayH3: 'Use the opening and closing pictures as composition guides. Pair each specified camera path, pace and landing with its visible action and speaker. Leave the timing within each beat to H3.',
+  gatewayH3Ref: 'Assign <Picture N>, <Video N> and <Audio N> in exact request order (any reference video carrying an audio track also consumes an <Audio N> slot, confirmed by /validate). Describe visible action, camera moves and attributed dialogue in chronological order.',
   omni: 'Describe the role of each image in plain language. Ask for one continuous shot when needed. Attribute the exact dialogue and describe native scene sound without music. Voice samples are unsupported.',
   veo: 'Open with the framing and subject. Use action cues for changes of view, a speaker attribution for every line and a separate sound direction. Reuse the approved voice description when generated speech is allowed.',
   seedance: 'Give each numbered asset a role. Advance the scene in action beats and describe what changes at each transition. Use the reference labels of the selected model version.',
@@ -49,7 +50,7 @@ export interface ReferenceCounts { people?: number; assets?: number; voices?: nu
 
 const PAGES = 'skills/generate-cut-videos/references/';
 const pages: Partial<Record<SceneWriter, string>> = {
-  omni: 'prompt-gemini-omni.md', hostedH3: 'prompt-h3.md', fastH3: 'prompt-h3.md', gatewayH3: 'prompt-h3.md', msr: 'prompt-ltx-msr.md', seedance: 'prompt-seedance.md', muse: 'prompt-muse.md', wan: 'prompt-wan.md', kling: 'prompt-kling.md',
+  omni: 'prompt-gemini-omni.md', hostedH3: 'prompt-h3.md', fastH3: 'prompt-h3.md', gatewayH3: 'prompt-h3.md', gatewayH3Ref: 'prompt-h3.md', msr: 'prompt-ltx-msr.md', seedance: 'prompt-seedance.md', muse: 'prompt-muse.md', wan: 'prompt-wan.md', kling: 'prompt-kling.md',
 };
 // Figures and their sources: 7b274f7a:docs/research/2026-11-25-reference-limits.
 const seedance20: RecommendedRanges = {people: 4, assets: 5, source: 'Dreamina Seedance 2.0 series prompt guide'};
@@ -66,7 +67,7 @@ function seedanceSeries(model: unknown): '2.0' | '2.5' | undefined {
 export type MicroCameraWording = 'h3' | 'seedance25';
 export function microCameraWording(tool?: string, model?: unknown, engine?: string): MicroCameraWording | undefined {
   const writer = tool ? scenePromptProfile(tool, model).writer : undefined;
-  if (writer === 'hostedH3' || writer === 'fastH3' || writer === 'gatewayH3' || !tool && (model === 'minimax-h3' || engine === 'minimax')) return 'h3';
+  if (writer === 'hostedH3' || writer === 'fastH3' || writer === 'gatewayH3' || writer === 'gatewayH3Ref' || !tool && (model === 'minimax-h3' || engine === 'minimax')) return 'h3';
   const seedance25 = seedanceSeries(model) === '2.5' || typeof model === 'string' && model.startsWith('seedance_2_5');
   return (writer === 'seedance' || !tool) && seedance25 ? 'seedance25' : undefined;
 }
@@ -75,7 +76,7 @@ export function microCameraWording(tool?: string, model?: unknown, engine?: stri
 export function promptGuidance(tool?: string, model?: unknown): PromptGuidance {
   const profile = scenePromptProfile(tool, model);
   // Distilled LTX takes MSR's subject references on its image route and in scene mode.
-  const page = tool === 'astra_genai_img2video' || tool === 'astra_genai_scene' && model !== 'minimax-h3' ? pages.msr : profile.writer && pages[profile.writer];
+  const page = (tool === 'astra_genai_img2video' || tool === 'astra_genai_scene') && model !== 'minimax-h3' ? pages.msr : profile.writer && pages[profile.writer];
   const series = profile.writer === 'seedance' ? seedanceSeries(model) : undefined;
   const note = series === '2.0' ? ' This series follows shot numbers and does not follow timestamps, so leave each shot\'s length to the model.'
     : series === '2.5' ? ' Use numbered shots with the version-specific reference labels.' : '';
@@ -162,6 +163,7 @@ const operations: Readonly<Partial<Record<string, ScenePromptProfile>>> = {
   heygen_img2video: {...ordered, writer: 'heygen'},
   ltx_video_generate: {...ordered, writer: 'ltx'},
   astra_genai_msr: {...ordered, writer: 'msr'},
+  astra_genai_reference: {...pictureTags, writer: 'gatewayH3Ref'},
   minimax_reference: {...ordered, writer: 'hostedH3', cutTiming: 'action_beats', referenceLabels: 'reference_indexed'},
   fasth3_omni_reference: {...pictureTags, writer: 'fastH3'},
   heygen_reference: {...pictureTags, writer: 'heygen'},
@@ -169,6 +171,8 @@ const operations: Readonly<Partial<Record<string, ScenePromptProfile>>> = {
 
 export function scenePromptProfile(tool?: string, model?: unknown): Readonly<ScenePromptProfile> {
   if (tool === 'astra_genai_scene' && model === 'minimax-h3') return {...pictureTags, writer:'gatewayH3'};
+  if ((tool === 'astra_genai_text2video' || tool === 'astra_genai_img2video') && model === 'minimax-h3') return {...pictureTags, writer:'gatewayH3'};
+  if (tool === 'astra_genai_reference') return {...pictureTags, writer:'gatewayH3Ref'};
   if (tool === 'higgsfield_scene' && model === HIGGSFIELD_MUSE) return {...muse, allowsGeneratedVoice: true};
   const profile = operations[tool ?? ''] ?? ordered;
   // Seedance 2.5 added the @ prefix for multimodal reference inputs.

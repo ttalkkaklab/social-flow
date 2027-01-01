@@ -70,9 +70,9 @@ function viewpointAnchor(view, { observerInFrame = true, deepFocus = false } = {
   return parts.join(' ');
 }
 
-function stagedFramePrompt({ figures = [], people = {}, viewer, view, deepFocus = false, extras = '', opening = '', objects = [], rules = '', build = '', place, ownLight = false, placeClause = '', sheetDecoupleFace = '', sheetDecoupleBody = '', style = [], quoted = false, horizonMode = 'level', rollPhrase = '' }) {
-  const obscured = figures.filter(figure => shown(figure) && figure.obscured);
-  const inFrame = figures.filter(figure => shown(figure) && !figure.obscured);
+function stagedFramePrompt({ figures = [], people = {}, viewer, view, deepFocus = false, extras = '', opening = '', objects = [], rules = '', build = '', place, ownLight = false, placeClause = '', sheetDecoupleFace = '', sheetDecoupleBody = '', style = [], quoted = false, horizonMode = 'level', rollPhrase = '', transparentForeground = false, facialDetailOnly = false }) {
+  const obscured = transparentForeground ? [] : figures.filter(figure => shown(figure) && figure.obscured);
+  const inFrame = transparentForeground ? figures.filter(figure => shown(figure)) : figures.filter(figure => shown(figure) && !figure.obscured);
   const whole = inFrame.filter(figure => !figure.outside).sort((a, b) => a.across - b.across);
   const nearest = [...whole].sort((a, b) => a.depth - b.depth);
   const {depthLabel} = require('./screen-layout.js');
@@ -86,7 +86,7 @@ function stagedFramePrompt({ figures = [], people = {}, viewer, view, deepFocus 
   const dressed = [...named, ...partly].filter(figure => people[figure.id].body || people[figure.id].back);
   const hasFacePanel = [...named, ...partly].some(figure => people[figure.id].face);
   const hasBodyPanel = dressed.length > 0;
-  const detail = !whole.length && partly.length > 0;
+  const detail = !whole.length && partly.length > 0 && !facialDetailOnly;
   const horizonClause = horizonMode === 'tilted'
     ? 'Keep Image 1\'s camera, lens, framing and tilted horizon, '
     : horizonMode === 'tilt_prompt'
@@ -94,6 +94,7 @@ function stagedFramePrompt({ figures = [], people = {}, viewer, view, deepFocus 
       : 'Keep Image 1\'s camera, lens, framing and horizon, ';
   const observerInFrame = !view?.viewerId || !figures.length || figures.some(figure => figure.id === view.viewerId && shown(figure));
   const nonGeometric = view?.perspective === 'reflection' || view?.perspective === 'inside-object';
+  const hasCharacterPanels = Object.values(people).some(p => p && (p.face || p.body || p.back || p.outfit));
   const lines = [
     nonGeometric
       ? 'Repaint Image 1, an untextured 3D blockout of this shot, into one finished picture using its framing, scale and proportions' +
@@ -107,10 +108,10 @@ function stagedFramePrompt({ figures = [], people = {}, viewer, view, deepFocus 
       `${people[viewer]?.outfit ?? people[viewer]?.body ?? 'the first instant below'}.` : '',
     viewpointAnchor(view, { observerInFrame, deepFocus }),
     obscured.length ? 'Keep the occlusions in Image 1. For ' + obscured.map(f => f.id).join(' and ') +
-      ', retain only the parts visible around the obstruction. Do not uncover a hidden face.' :
+      ', retain only the parts visible around the obstruction. Do not uncover a hidden face.' : '',
     count || unnamed.length ? `${NUMBERS[count] ?? count} named ${count === 1 ? 'person is' : 'people are'} in this frame` +
       (unnamed.length ? ` with ${NUMBERS[unnamed.length]?.toLowerCase() ?? unnamed.length} more described after them` : '') + ', and nobody else.'
-      : viewer ? 'Nobody else is in this frame.' : 'Nobody is in this frame.',
+      : obscured.length ? '' : viewer ? 'Nobody else is in this frame.' : 'Nobody is in this frame.',
     named.length ? 'From screen left to screen right: ' + named.map(figure => personSentence(figure, people[figure.id], depth(figure))).join(' ') : '',
     ...partly.map(figure => `Part of ${figure.id} reaches into the frame ${figure.where}, where Image 1 shows part of a figure` +
       (people[figure.id].outfit ? `: clothing from ${people[figure.id].outfit}` : people[figure.id].body ? `: clothing and skin from ${people[figure.id].body}` : '') + '.'),
@@ -120,11 +121,14 @@ function stagedFramePrompt({ figures = [], people = {}, viewer, view, deepFocus 
     inFrame.length ? 'A figure\'s flat colour, its marker and any crown or prop shape on it are placeholders and are not drawn' +
       (dressed.length ? `: each person ${dressed.length < count ? 'with a body picture ' : ''}wears the outfit of their own ` +
       'body picture, unless a wardrobe picture or the wardrobe rule below gives them another.' : '.') : '',
-    hasFacePanel && sheetDecoupleFace ? sentence(sheetDecoupleFace) + '.' : '',
-    hasBodyPanel && sheetDecoupleBody ? sentence(sheetDecoupleBody) + '.' : '',
+    (hasFacePanel && sheetDecoupleFace) || (hasBodyPanel && sheetDecoupleBody)
+      ? [hasFacePanel && sheetDecoupleFace ? sentence(sheetDecoupleFace) + '.' : '', hasBodyPanel && sheetDecoupleBody ? sentence(sheetDecoupleBody) + '.' : ''].filter(Boolean).join(' ')
+      : ownLight && hasCharacterPanels ? 'Use character reference panels strictly for facial identity, hair and build; discard their flat even studio lighting and grey backdrop, and relight the face and skin entirely under this shot\'s directional light and shadow ratios below.' : '',
     opening ? `The first instant: ${sentence(opening)}.` : '',
     ...objects.map(words => sentence(words) && sentence(words) + '.'), rules, build,
-    place ? (placeClause ? sentence(placeClause) + '.' : `Take materials${ownLight ? ' and colours' : ', colours and light'} from ${place}, the real place, but not its viewpoint or framing.`) : '',
+    place ? (placeClause ? sentence(placeClause) + '.' : ownLight
+      ? `Take architecture, materials and base surface colours from ${place}, the real place, overriding its baseline exposure and brightness with this shot's directional lighting and shadow falloff, not its viewpoint or framing.`
+      : `Take materials, colours and light from ${place}, the real place, but not its viewpoint or framing.`) : '',
     ...style,
     quoted ? 'The only lettering in the picture is the quoted words above, on the object that shows them: no caption, subtitle or watermark.'
       : 'No lettering anywhere in the picture: no caption, subtitle, sign text or watermark.',

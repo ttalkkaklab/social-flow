@@ -1098,6 +1098,15 @@
         "exactAudioPreservation": false,
         "review": "not_reviewed"
       },
+      "clipFrames": {
+        "minimax-h3": {
+          "min": 124,
+          "max": 345,
+          "step": 17,
+          "offset": 5,
+          "fps": 24
+        }
+      },
       "fields": [
         "seed",
         "numInferenceSteps",
@@ -1119,9 +1128,10 @@
       "modelConstraints": {
         "models": [
           "ltx-2.5-22b-distilled",
-          "ltx-2.5-22b-dev"
+          "ltx-2.5-22b-dev",
+          "minimax-h3"
         ],
-        "note": "Use duration, exact numFrames or automatic duration. The gateway receives the prompt as written; describe every cut in it. Plain distilled generation accepts registered LoRAs on supporting backends."
+        "note": "Use duration, exact numFrames or automatic duration. LTX takes 2000-char prompts, 8k+1 frames (25..361), required /64-padded resolution and distilled LoRAs. minimax-h3 takes 8000-char prompts, optional 32-aligned resolution (256..2048, <=1,032,192 px), 24 fps 17n+5 frames (124..345), 8..50 steps, /validate + X-Request-Id replay, and local post-download mute when generateAudio:false."
       }
     },
     {
@@ -1143,7 +1153,11 @@
       "sceneWritingGuide": "Write one present-tense scene. Establish blocking, then describe each change of view and the visible state at the cut.",
       "promptReference": "skills/generate-cut-videos/references/prompt-ltx-msr.md",
       "voice": {
-        "maxPinnedVoicesPerRender": 2,
+        "maxPinnedVoicesPerRender": {
+          "ltx-2.5-22b-distilled": 2,
+          "ltx-2.5-22b-dev": 0,
+          "minimax-h3": 0
+        },
         "nativeAllDeliveries": false,
         "postLipSync": false,
         "lane": "conditional_reference",
@@ -1161,6 +1175,20 @@
         "ltx-2.5-22b-distilled": {
           "start": "first_frame",
           "slots": 5
+        },
+        "minimax-h3": {
+          "start": "first_frame",
+          "end": "last_frame",
+          "slots": 0
+        }
+      },
+      "clipFrames": {
+        "minimax-h3": {
+          "min": 124,
+          "max": 345,
+          "step": 17,
+          "offset": 5,
+          "fps": 24
         }
       },
       "fields": [
@@ -1198,7 +1226,8 @@
       "modelConstraints": {
         "models": [
           "ltx-2.5-22b-distilled",
-          "ltx-2.5-22b-dev"
+          "ltx-2.5-22b-dev",
+          "minimax-h3"
         ],
         "references": {
           "subjects": 4,
@@ -1210,7 +1239,7 @@
           ],
           "capability": "the gateway refuses at submission references its backend does not take"
         },
-        "note": "Start image and optional end frame; additional references use the distilled MSR IC-LoRA with duration or numFrames. Dev takes temporal images. generateAudio:false removes the soundtrack. Timed keyframes require gateway support."
+        "note": "LTX: start image, optional end frame, dev timed keyframes, and distilled MSR references with duration or numFrames. minimax-h3: start frame and/or lastFrame (at least one, lastFrame alone allowed), 1:4..4:1 aspect ratio, 24 fps 17n+5 frames (124..345), optional 32-aligned resolution, no keyframes or MSR references (use astra_genai_reference for H3 references); generateAudio:false mutes locally after download."
       }
     },
     {
@@ -1263,8 +1292,8 @@
       ],
       "modelConstraints": {
         "models": [
-          "ltx-2.5-22b-dev",
-          "ltx-2.5-22b-distilled"
+          "ltx-2.5-22b-distilled",
+          "ltx-2.5-22b-dev"
         ],
         "note": "Up to eight temporal images including endpoints on gateways with keyframes support. Length equals the audio, at most 361 frames per fps. Mono/stereo wav, mp3, m4a or ogg; 3+ channels 422. Sample rate kept: AAC standard 7350-96000 Hz only, others 422. Data URI at most 15,000,000 base64 characters."
       }
@@ -1348,6 +1377,95 @@
           "minimax-h3"
         ],
         "note": "One POST /v1/generations mode:\"scene\" request per shot on shot-video boards or per legacy scene or part. The prompt names its inputs with placeholders and the gateway numbers them; /v1/generations/validate confirms the numbering, frames and cuts before approval and before submission. Two character pictures total. Reserve faces for speakers first, then silent leads. A spare slot can carry a sheet or rear view. The opening pictures carry any remaining people. LTX: 1..4 subject images including objects, one background, two voices on the first two subjects, at most 8 shots and 361 frames. Cuts are paced by the model; the opening picture is reproduced and a later shot picture only guides. The clip is rendered on the 8k+1 grid and cut back to the storyboard frames. H3 uses up to nine pictures including shot compositions, two voices, runs at 24 fps on the 17k+5 grid, and renders 124..345 frames."
+      }
+    },
+    {
+      "tool": "astra_genai_reference",
+      "engine": "astra-genai",
+      "deployment": "genai-generations",
+      "operation": "reference",
+      "sceneInputs": {
+        "fpsField": "fps",
+        "frameAccurateCuts": false,
+        "timedImages": false,
+        "shotScopedReferences": false,
+        "frameAddressedNativeDialogue": false,
+        "openingImage": false,
+        "endingImage": false,
+        "sceneAudio": false
+      },
+      "sceneCutTiming": "action_beats",
+      "sceneWritingGuide": "Assign <Picture N>, <Video N> and <Audio N> in exact request order (any reference video carrying an audio track also consumes an <Audio N> slot, confirmed by /validate). Describe visible action, camera moves and attributed dialogue in chronological order.",
+      "promptReference": "skills/generate-cut-videos/references/prompt-h3.md",
+      "voice": {
+        "maxPinnedVoicesPerRender": 3,
+        "nativeAllDeliveries": false,
+        "postLipSync": false,
+        "lane": "reference",
+        "dialogue": "allowed",
+        "voiceReference": "supported",
+        "suppliedSpeech": "unsupported",
+        "exactAudioPreservation": false,
+        "review": "not_reviewed"
+      },
+      "pictureInputs": {
+        "*": {
+          "start": "guide",
+          "slots": 9
+        },
+        "minimax-h3": {
+          "start": "guide",
+          "slots": 9
+        }
+      },
+      "clipFrames": {
+        "minimax-h3": {
+          "min": 124,
+          "max": 345,
+          "step": 17,
+          "offset": 5,
+          "fps": 24
+        }
+      },
+      "fields": [
+        "model",
+        "prompt",
+        "references",
+        "referenceImagePaths",
+        "referenceVideoPaths",
+        "referenceAudioPaths",
+        "resolution",
+        "fps",
+        "duration",
+        "numFrames",
+        "numInferenceSteps",
+        "seed",
+        "referenceImageShortEdge",
+        "workflow",
+        "generateAudio",
+        "reserveUsd",
+        "outputPath",
+        "filename"
+      ],
+      "modelConstraints": {
+        "models": [
+          "minimax-h3"
+        ],
+        "references": {
+          "images": 9,
+          "videos": 3,
+          "audio": 3,
+          "total": 12,
+          "minVisual": 1,
+          "audioMaxSeconds": 15,
+          "labelOrder": "request",
+          "videoSoundtrackConsumesAudioLabel": true
+        },
+        "workflows": [
+          "direct",
+          "draft_544"
+        ],
+        "note": "MiniMax H3 reference-to-video (POST /v1/generations mode:\"reference2video\", backend ref2va). 1..12 ordered references (<=9 PNG/JPEG images with 1:4..4:1 aspect ratio, <=3 MP4 videos up to 100 MiB uploaded via /v1/uploads, <=3 audio clips up to 15 s; >=1 visual). Labels (<Picture N>, <Video N>, <Audio N>) follow request order and sound-bearing videos consume <Audio N> slots (soundtrack_label). Validated via /v1/generations/validate and submitted with X-Request-Id for 23-hour replay recovery. Optional workflow:\"draft_544\" (960x544 or 544x960, no video refs, fixed 6 steps) produces h3Stage=0 compatible with astra_genai_h3_upscale."
       }
     },
     {

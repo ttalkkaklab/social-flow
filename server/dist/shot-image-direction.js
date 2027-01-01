@@ -60,11 +60,14 @@ export function imageActing(card, mark, cast, drawn, hidden, warnings) {
     }
     const view = card.visual?.camera?.view;
     const detail = first && load('../../skills/storyboard/references/shot-view.js').detailOnly(card);
+    const facialDetailCue = /\b(?:eyes?|pupils?|eyelashes?|tears?|gaze|lips?|mouth|brows?)\b/i.test(`${view?.subject ?? ''} ${view?.crop ?? ''}`);
     const visibleFaces = drawn.filter(id => {
         const regions = row?.visibleRegions?.filter(r => r.actor === id) ?? [];
-        if (hidden.includes(id) || detail || (first && (view?.viewerId === id || view?.mode === 'rear' && id === (view.subjectId ?? drawn[0]))))
+        const hasFacialRegion = regions.some(r => ['face', 'eyes', 'mouth'].includes(r.part));
+        const eyeOrMouthDetail = detail && (hasFacialRegion || (facialDetailCue && (!view?.subjectId || view.subjectId === id)));
+        if (hidden.includes(id) || (detail && !eyeOrMouthDetail) || (first && (view?.viewerId === id || view?.mode === 'rear' && id === (view.subjectId ?? drawn[0]))))
             return false;
-        if (regions.some(r => ['face', 'eyes', 'mouth'].includes(r.part)))
+        if (hasFacialRegion || eyeOrMouthDetail)
             return true;
         const input = card.visual?.characterInputs?.find(p => p.character === id);
         if (input?.visibility && input.visibility !== 'face_visible')

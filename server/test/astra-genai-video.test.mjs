@@ -7,8 +7,9 @@ import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { config } from '../dist/config.js';
 import { astraGenaiBaseUrl, genaiProductionWait } from '../dist/astra-genai-client.js';
-import { genaiTextToVideoSchema, genaiImageToVideoSchema, buildGenaiVideoBody, generateGenaiVideo, getGenaiVideoStatus, h3UploadPath } from '../dist/astra-genai-video.js';
+import { genaiTextToVideoSchema, genaiImageToVideoSchema, genaiReferenceSchema, buildGenaiVideoBody, buildGenaiReferenceBody, generateGenaiVideo, getGenaiVideoStatus, upscaleH3Video, h3UploadPath, h3CommonFrames, checkH3CommonValidation } from '../dist/astra-genai-video.js';
 import { parseVideoArgs, speechVideoCapabilities } from '../dist/video-registry.js';
+import { scenePromptProfile, promptGuidance } from '../dist/scene-prompt-profile.js';
 const base = { prompt: 'Clouds cross the sky.', model: 'ltx-2.5-22b-distilled', duration: 5, resolution: '1280x704', reserveUsd: 0 };
 function setup(t) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'genai-video-'));
@@ -559,4 +560,264 @@ test('a composite H3 upload requires a verified master at the requested level', 
   assert.equal(await h3UploadPath(file),file);
   fs.appendFileSync(file,'changed edit');
   await assert.rejects(h3UploadPath(file),/differs from its H3 assembly proof/);
+});
+
+test('MiniMax H3 text2video and image2video schemas, wire bodies, aspect ratio, lastFrame-only and LTX non-regression', t => {
+  const dir = setup(t);
+  const okPng = path.join(dir, 'ok.png'), widePng = path.join(dir, 'wide.png');
+  execFileSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'color=blue:s=64x64', '-frames:v', '1', okPng]);
+  execFileSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'color=red:s=256x32', '-frames:v', '1', widePng]);
+
+  // H3 T2V: optional resolution omitted, 8000-char prompt, 17n+5 frame snapping, generate_audio always true on wire.
+  const t2v = genaiTextToVideoSchema.parse({
+    prompt: 'A'.repeat(3000), model: 'minimax-h3', duration: 6, numInferenceSteps: 20, seed: 7, generateAudio: false, reserveUsd: 0,
+  });
+  const t2vBody = buildGenaiVideoBody(t2v, 'text-to-video');
+  assert.deepEqual(t2vBody, {
+    kind: 'video', model: 'minimax-h3', mode: 'text2video',
+    input: { text: 'A'.repeat(3000) },
+    parameters: { fps: 24, generate_audio: true, duration_seconds: 6, num_inference_steps: 20, seed: 7 },
+  });
+  assert.equal(h3CommonFrames({ duration: 5 }), 124);
+  assert.equal(h3CommonFrames({ duration: 5.17 }), 124);
+  assert.equal(h3CommonFrames({ duration: 6 }), 158);
+  assert.equal(h3CommonFrames({ duration: 14.38 }), 345);
+
+  // H3 T2V schema rejections: blank prompt, non-32 resolution, non-24 fps, steps < 8, out-of-range frames, LTX-only fields.
+  for (const bad of [
+    { prompt: '   ', model: 'minimax-h3', reserveUsd: 0 },
+    { prompt: 'Walk', model: 'minimax-h3', resolution: '500x500', reserveUsd: 0 },
+    { prompt: 'Walk', model: 'minimax-h3', resolution: '1024x1024', reserveUsd: 0 }, // 1,048,576 > 1,032,192
+    { prompt: 'Walk', model: 'minimax-h3', fps: 25, reserveUsd: 0 },
+    { prompt: 'Walk', model: 'minimax-h3', duration: 4, reserveUsd: 0 }, // snaps to 107 < 124
+    { prompt: 'Walk', model: 'minimax-h3', duration: 15, reserveUsd: 0 }, // snaps > 345
+    { prompt: 'Walk', model: 'minimax-h3', numInferenceSteps: 6, reserveUsd: 0 },
+    { prompt: 'Walk', model: 'minimax-h3', negativePrompt: 'subtitles', reserveUsd: 0 },
+    { prompt: 'Walk', model: 'minimax-h3', lora: ['cinemagraph'], reserveUsd: 0 },
+  ]) assert.equal(genaiTextToVideoSchema.safeParse(bad).success, false, JSON.stringify(bad));
+
+  // H3 I2V: lastFrame alone allowed, duration optional, 1:4..4:1 aspect ratio enforced, LTX keyframes/references refused.
+  const i2vLastOnly = genaiImageToVideoSchema.parse({
+    prompt: 'Camera settles on the door.', model: 'minimax-h3', lastFramePath: okPng, reserveUsd: 0,
+  });
+  const i2vBody = buildGenaiVideoBody(i2vLastOnly, 'image-to-video');
+  assert.equal(i2vBody.mode, 'image2video');
+  assert.equal(i2vBody.input.images, undefined);
+  assert.match(i2vBody.input.last_frame.url, /^data:image\/png;base64,/);
+  assert.equal(i2vBody.parameters.width, undefined);
+  assert.equal(i2vBody.parameters.generate_audio, true);
+
+  assert.throws(() => buildGenaiVideoBody(genaiImageToVideoSchema.parse({
+    prompt: 'Too wide.', model: 'minimax-h3', imagePath: widePng, reserveUsd: 0,
+  }), 'image-to-video'), /image_aspect/);
+  assert.equal(genaiImageToVideoSchema.safeParse({ prompt: 'No frames', model: 'minimax-h3', reserveUsd: 0 }).success, false);
+  assert.equal(genaiImageToVideoSchema.safeParse({
+    prompt: 'Bad refs', model: 'minimax-h3', imagePath: okPng,
+    references: [{ imagePath: okPng }], openingPositions: heroOpening, duration: 6, reserveUsd: 0,
+  }).success, false);
+
+  // LTX non-regression: resolution still required, prompt > 2000 rejected, non-integer duration rejected, audio2video stays LTX-only.
+  assert.equal(genaiTextToVideoSchema.safeParse({ prompt: 'Clouds.', model: 'ltx-2.5-22b-distilled', reserveUsd: 0 }).success, false);
+  assert.equal(genaiTextToVideoSchema.safeParse({ ...base, prompt: 'A'.repeat(2001) }).success, false);
+  assert.equal(genaiTextToVideoSchema.safeParse({ ...base, duration: 5.5 }).success, false);
+  assert.equal(speechVideoCapabilities('astra-genai', 'minimax-h3', 'audio').audioConditioning, false);
+  assert.equal(speechVideoCapabilities('astra-genai', 'minimax-h3', 'reference').nativeSpeech, true);
+  assert.equal(scenePromptProfile('astra_genai_reference', 'minimax-h3').referenceLabels, 'picture_audio_tags');
+  assert.match(promptGuidance('astra_genai_img2video', 'minimax-h3').reference, /prompt-h3\.md$/);
+  assert.match(promptGuidance('astra_genai_img2video', 'ltx-2.5-22b-distilled').reference, /prompt-ltx-msr\.md$/);
+});
+
+test('MiniMax H3 T2V validates, replays via X-Request-Id within 23h, and locally mutes stereo output on generateAudio:false', async t => {
+  const dir = setup(t);
+  const stereoSource = path.join(dir, 'stereo-124.mp4');
+  execFileSync('ffmpeg', [
+    '-v', 'error', '-f', 'lavfi', '-i', 'color=s=544x960:r=24', '-f', 'lavfi', '-i', 'sine=frequency=440:sample_rate=48000',
+    '-ac', '2', '-frames:v', '124', '-t', String(124 / 24), '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-shortest', stereoSource,
+  ]);
+  const stereoBytes = fs.readFileSync(stereoSource);
+  const target = path.join(dir, 'h3-muted.mp4'), receiptPath = target + '.astra-genai.json';
+  const posts = [], postBodies = [];
+  let validateCalls = 0;
+  globalThis.fetch = async (url, options) => {
+    const endpoint = route(url);
+    assert.equal(new URL(url).origin, 'https://genai.astravision.co.kr');
+    if (endpoint === '/v1/generations/validate') {
+      validateCalls++;
+      const req = JSON.parse(options.body);
+      assert.equal(req.mode, 'text2video');
+      assert.equal(req.parameters.generate_audio, true);
+      assert.equal(req.parameters.width, undefined);
+      return Response.json({ resolved: { model: 'minimax-h3', mode: 'text2video', fps: 24, num_frames: 124, width: null, height: null, num_inference_steps: 16 }, warnings: [] });
+    }
+    if (endpoint === '/v1/generations') {
+      posts.push(options.headers['X-Request-ID']);
+      postBodies.push(options.body);
+      return posts.length === 1 ? new Response('edge timeout', { status: 503 }) : Response.json({ id: 'h3-t2v-1' }, { status: 202 });
+    }
+    if (endpoint === '/v1/generations/h3-t2v-1') {
+      return Response.json({
+        id: 'h3-t2v-1', model: 'minimax-h3', mode: 'text2video', status: 'succeeded',
+        outputs: [{ url: 'https://genai.astravision.co.kr/results/h3-t2v-1.mp4', duration_seconds: 5.167 }],
+      });
+    }
+    if (endpoint === '/results/h3-t2v-1.mp4') return new Response(stereoBytes);
+    throw new Error('unexpected route ' + endpoint);
+  };
+
+  // First call loses acknowledgement after POST -> persists receipt with requestId/requestPath/submittedSha256.
+  await assert.rejects(generateGenaiVideo('text-to-video', {
+    prompt: 'Rain falls across a quiet alley.', model: 'minimax-h3', generateAudio: false, reserveUsd: 0, outputPath: dir, filename: 'h3-muted.mp4',
+  }), /503/);
+  assert.equal(validateCalls, 1);
+  assert.equal(posts.length, 1);
+  const pending = JSON.parse(fs.readFileSync(receiptPath, 'utf8'));
+  assert.equal(pending.operation, 'text2video');
+  assert.equal(pending.model, 'minimax-h3');
+  assert.equal(pending.requestId, posts[0]);
+  assert.ok(pending.requestPath && fs.existsSync(pending.requestPath));
+  assert.match(pending.submittedSha256, /^[a-f0-9]{64}$/);
+
+  // Recovery replays the exact same X-Request-ID and body, downloads stereo MP4, and strips audio losslessly while retaining .native.mp4.
+  const recovered = await getGenaiVideoStatus({ receiptPath, download: true });
+  assert.equal(posts.length, 2);
+  assert.equal(posts[0], posts[1]);
+  assert.equal(postBodies[0], postBodies[1]);
+  assert.equal(recovered.jobId, 'h3-t2v-1');
+  assert.equal(recovered.videoPath, target);
+  assert.equal(recovered.nativePath, target + '.native.mp4');
+
+  const deliveredStreams = JSON.parse(execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'stream=codec_type,channels', '-of', 'json', target], { encoding: 'utf8' })).streams;
+  assert.equal(deliveredStreams.filter(s => s.codec_type === 'audio').length, 0);
+  const nativeStreams = JSON.parse(execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'stream=codec_type,channels', '-of', 'json', recovered.nativePath], { encoding: 'utf8' })).streams;
+  assert.equal(nativeStreams.find(s => s.codec_type === 'audio').channels, 2);
+
+  // Repeated status call verifies cached muted + native outputs cleanly.
+  assert.equal((await getGenaiVideoStatus({ receiptPath, download: true })).jobId, 'h3-t2v-1');
+});
+
+test('MiniMax H3 reference2video preserves request-order labels (including video soundtrack_label), validates uploads, and chains draft_544 to upscale', async t => {
+  const dir = setup(t);
+  const img = path.join(dir, 'face.png');
+  const vidWithAudio = path.join(dir, 'motion.mp4');
+  const aud = path.join(dir, 'voice.wav');
+  execFileSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'color=green:s=64x64', '-frames:v', '1', img]);
+  execFileSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'color=yellow:s=64x64:r=24', '-f', 'lavfi', '-i', 'sine=frequency=330:sample_rate=48000', '-ac', '2', '-t', '0.5', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-shortest', vidWithAudio]);
+  execFileSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'sine=frequency=520:sample_rate=32000', '-ac', '2', '-t', '1', aud]);
+
+  // Schema checks: audio-only rejected, split+ordered mixed rejected, draft_544 constraints enforced.
+  assert.equal(genaiReferenceSchema.safeParse({ prompt: '<Audio 1>', references: [{ type: 'audio', path: aud }], reserveUsd: 0 }).success, false);
+  assert.equal(genaiReferenceSchema.safeParse({ prompt: '<Picture 1>', references: [{ type: 'image', path: img }], referenceImagePaths: [img], reserveUsd: 0 }).success, false);
+  assert.equal(genaiReferenceSchema.safeParse({ prompt: '<Picture 1>', references: [{ type: 'image', path: img }], workflow: 'draft_544', resolution: '576x1024', reserveUsd: 0 }).success, false);
+  assert.equal(genaiReferenceSchema.safeParse({ prompt: '<Picture 1> <Video 1>', references: [{ type: 'image', path: img }, { type: 'video', path: vidWithAudio }], workflow: 'draft_544', resolution: '544x960', reserveUsd: 0 }).success, false);
+  assert.equal(genaiReferenceSchema.safeParse({ prompt: '<Picture 1>', references: [{ type: 'image', path: img }], workflow: 'draft_544', resolution: '544x960', numInferenceSteps: 8, reserveUsd: 0 }).success, false);
+  assert.equal(genaiReferenceSchema.safeParse({ prompt: '<Video 1>', references: [{ type: 'video', path: vidWithAudio }], referenceImageShortEdge: 1024, reserveUsd: 0 }).success, false);
+
+  // Ordered references [image, video-with-audio, audio] -> <Picture 1>, <Video 1> (+ soundtrack_label <Audio 1>), <Audio 2>.
+  // Verify NO generate_audio field is sent on wire.
+  const directArgs = genaiReferenceSchema.parse({
+    prompt: '<Picture 1> copies <Video 1> and speaks with <Audio 2>: "Hello."',
+    references: [{ type: 'image', path: img }, { type: 'video', path: vidWithAudio }, { type: 'audio', path: aud }],
+    resolution: '576x1024', numFrames: 124, referenceImageShortEdge: 1024, reserveUsd: 0, outputPath: dir, filename: 'r2v-direct.mp4',
+  });
+  const directBody = buildGenaiReferenceBody(directArgs, (_r, i) => `genai-file://ref${i}`);
+  assert.equal('generate_audio' in directBody.parameters, false);
+  assert.deepEqual(directBody.input.references, [
+    { type: 'image', url: 'genai-file://ref0' },
+    { type: 'video', url: 'genai-file://ref1' },
+    { type: 'audio', url: 'genai-file://ref2' },
+  ]);
+  assert.deepEqual(directBody.parameters.model_options, { h3: { reference_image_short_edge: 1024 } });
+
+  // Validate label check catches prompt mentioning out-of-range <Audio 3> or gateway soundtrack mismatch.
+  assert.throws(() => checkH3CommonValidation('reference2video', {
+    ...directArgs, prompt: '<Picture 1> speaks with <Audio 3>.',
+  }, {
+    resolved: {
+      model: 'minimax-h3', mode: 'reference2video', fps: 24, num_frames: 124, width: 576, height: 1024, workflow: 'direct', num_inference_steps: 16,
+      references: [
+        { index: 0, type: 'image', label: '<Picture 1>' },
+        { index: 1, type: 'video', label: '<Video 1>', soundtrack_label: '<Audio 1>' },
+        { index: 2, type: 'audio', label: '<Audio 2>' },
+      ],
+    },
+    warnings: [],
+  }), /genai_h3_reference_labels/);
+
+  // Draft 544 R2V -> h3Stage: 0 -> chains directly into upscaleH3Video (Level 1 1088x1920 -> Level 2 2176x3840).
+  const makeClip = (w, h, name) => {
+    const file = path.join(dir, name);
+    execFileSync('ffmpeg', [
+      '-v', 'error', '-f', 'lavfi', '-i', `color=s=${w}x${h}:r=24`, '-f', 'lavfi', '-i', 'sine=frequency=440:sample_rate=48000',
+      '-ac', '2', '-frames:v', '124', '-t', String(124 / 24), '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-shortest', file,
+    ]);
+    return fs.readFileSync(file);
+  };
+  const clip544 = makeClip(544, 960, 'src544.mp4');
+  const clip1088 = makeClip(1088, 1920, 'src1088.mp4');
+  const submittedModes = [];
+  globalThis.fetch = async (url, options) => {
+    const endpoint = route(url);
+    if (endpoint === '/v1/uploads') {
+      const { sha256: digest, size } = JSON.parse(options.body);
+      return Response.json({ upload_id: digest, chunk_size: 65536, chunks: Math.ceil(size / 65536) });
+    }
+    if (endpoint.includes('/chunks/')) return Response.json({});
+    if (endpoint.endsWith('/complete')) {
+      const id = endpoint.split('/')[3];
+      return Response.json({ file_id: id, uri: 'genai-file://' + id });
+    }
+    if (endpoint === '/v1/generations/validate') {
+      const req = JSON.parse(options.body);
+      assert.equal(req.parameters.model_options.h3.workflow, 'draft_544');
+      assert.equal('num_inference_steps' in req.parameters, false);
+      assert.equal('generate_audio' in req.parameters, false);
+      return Response.json({
+        resolved: {
+          model: 'minimax-h3', mode: 'reference2video', fps: 24, num_frames: 124, width: 544, height: 960,
+          workflow: 'draft_544', num_inference_steps: 6,
+          references: [{ index: 0, type: 'image', label: '<Picture 1>' }, { index: 1, type: 'audio', label: '<Audio 1>' }],
+        },
+        warnings: [],
+      });
+    }
+    if (endpoint === '/v1/generations') {
+      const req = JSON.parse(options.body);
+      submittedModes.push(req.mode);
+      if (req.mode === 'reference2video') return Response.json({ id: 'draft-r2v-1' }, { status: 202 });
+      if (req.mode === 'upscale') {
+        assert.equal(req.input.generation_id, 'draft-r2v-1');
+        assert.equal(req.parameters.level, 1);
+        return Response.json({ id: 'upscale-l1-1' }, { status: 202 });
+      }
+    }
+    if (endpoint === '/v1/generations/draft-r2v-1') {
+      return Response.json({ id: 'draft-r2v-1', model: 'minimax-h3', mode: 'reference2video', status: 'succeeded', outputs: [{ url: 'https://genai.astravision.co.kr/results/d544.mp4' }] });
+    }
+    if (endpoint === '/v1/generations/upscale-l1-1') {
+      return Response.json({ id: 'upscale-l1-1', model: 'minimax-h3', mode: 'upscale', status: 'succeeded', outputs: [{ url: 'https://genai.astravision.co.kr/results/u1088.mp4' }] });
+    }
+    if (endpoint === '/results/d544.mp4') return new Response(clip544);
+    if (endpoint === '/results/u1088.mp4') return new Response(clip1088);
+    throw new Error('unexpected route ' + endpoint);
+  };
+
+  const draftRes = await generateGenaiVideo('reference', {
+    prompt: '<Picture 1> greets the camera with <Audio 1>: "Hi."',
+    referenceImagePaths: [img], referenceAudioPaths: [aud],
+    resolution: '544x960', workflow: 'draft_544', reserveUsd: 0, outputPath: dir, filename: 'r2v-draft.mp4',
+  });
+  const draftReceipt = JSON.parse(fs.readFileSync(draftRes.receiptPath, 'utf8'));
+  assert.equal(draftReceipt.operation, 'reference2video');
+  assert.equal(draftReceipt.h3Stage, 0);
+
+  const upscaled = await upscaleH3Video({ receiptPath: draftRes.receiptPath, level: 1 });
+  assert.equal(upscaled.level, 1);
+  assert.equal(upscaled.width, 1088);
+  assert.equal(upscaled.height, 1920);
+  assert.deepEqual(submittedModes, ['reference2video', 'upscale']);
+
+  // Direct R2V (without h3Stage) is refused by upscaleH3Video.
+  const directReceiptPath = path.join(dir, 'direct-only.mp4.astra-genai.json');
+  fs.writeFileSync(directReceiptPath, JSON.stringify({ ...draftReceipt, h3Stage: undefined }));
+  await assert.rejects(upscaleH3Video({ receiptPath: directReceiptPath, level: 1 }), /draft_544/);
 });

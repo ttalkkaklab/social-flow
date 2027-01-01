@@ -265,6 +265,13 @@ export const sceneSchema = z
     frames: sceneFramesSchema.optional(),
     actionSpec: actionSpecSchema.optional(),
     pictureBeats: pictureBeatsSchema.optional(),
+    emotionalGoal: z.object({
+        archetype: z.enum(['accumulation', 'restrained_grief', 'void_isolation', 'suspense_pressure', 'catharsis_reversal', 'quiet_afterglow']).optional(),
+        openingDistance: z.enum(['els', 'ws', 'fs', 'ms', 'mcu']).optional(),
+        peakDistance: z.enum(['ms', 'mcu', 'cu', 'choker', 'ecu']).optional(),
+        peakBeatKey: nonEmpty.optional(),
+        restraintNote: nonEmpty.optional(),
+    }).strict().optional().describe('Optional scene-level emotional distance arc and ECU restraint plan.'),
     directionDefaults: sceneDefaultsSchema.optional(),
     videoDirection: sceneVideoDirectionSchema.optional(),
     parts: scenePartsSchema.optional(),
@@ -367,6 +374,42 @@ export const lineCrossingSchema = z.object({
 export const compositionSchema = z.record(z.unknown());
 export const eyelineSchema = z.object({ matchShot: z.number().int().positive().optional() }).passthrough();
 export const depthSchema = z.record(z.unknown());
+export const shotFramingSchema = z.object({
+    balance: z.enum(['centered_formal', 'rule_of_thirds', 'short_sided', 'edge_isolated', 'prop_counterweight', 'filled_eliminate']).optional(),
+    subjectPlacement: z.object({
+        subjectId: nonEmpty.optional(),
+        horizontal: z.enum(['far-left', 'left-third', 'center', 'right-third', 'far-right']),
+        vertical: z.enum(['upper', 'mid', 'lower']).optional(),
+        anchorX: z.number().min(0.05).max(0.95).optional(),
+        anchorY: z.number().min(0.05).max(0.95).optional(),
+    }).strict().optional(),
+    leadRoom: z.object({
+        state: z.enum(['open', 'balanced', 'short-sided', 'choked', 'na']),
+        frontSpacePct: z.number().min(0).max(95).optional(),
+        backSpacePct: z.number().min(0).max(95).optional(),
+    }).strict().optional(),
+    headroom: z.enum(['vast', 'generous', 'natural', 'tight', 'oppressive', 'cropped', 'na']).optional(),
+    negativeSpace: z.object({
+        side: z.enum(['left', 'right', 'top', 'bottom', 'surround', 'none']),
+        weight: z.enum(['none', 'minimal', 'moderate', 'dominant']),
+        filledWith: sceneText.optional(),
+        role: z.enum(['loneliness', 'overwhelm', 'trapped_void', 'prop_clue', 'threat_watch', 'breathing', 'none']),
+    }).strict().optional(),
+    foreground: z.object({
+        kind: z.enum(['none', 'frame-in-frame', 'partial-edge', 'prop-foreground', 'ots-shoulder']),
+        element: sceneText.optional(),
+        edges: z.array(z.enum(['left', 'right', 'top', 'bottom'])).optional(),
+        blur: z.enum(['soft', 'sharp']).optional(),
+        transparent: z.boolean().optional(),
+        gazeProp: sceneText.optional(),
+    }).strict().optional(),
+    backgroundSeparation: z.object({
+        treatment: z.enum(['deep-context', 'natural', 'soft-recede', 'dark-kill', 'eliminated']),
+        note: sceneText.optional(),
+    }).strict().optional(),
+    reason: nonEmpty.optional(),
+}).strict();
+export { shotLightingSchema };
 export const cameraSchema = z.record(z.unknown()).superRefine((value, ctx) => {
     if (typeof value.path === 'string' && nonEnglishOutsideQuotes(value.path))
         ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'video_prompt_language: write visual.camera.path in English' });
@@ -473,6 +516,7 @@ export const shotSchema = z
         size: z.string().optional(),
         autoSize: z.literal(true).optional(),
         angle: z.string().optional(), light: sceneText.optional(),
+        framing: shotFramingSchema.optional(),
         lighting: shotLightingSchema.optional(),
         arrangement: arrangementSchema.optional(), cutRole: cutRoleSchema.optional(),
         why: z.string().optional(),
@@ -4839,8 +4883,10 @@ export const shotIconsSchema = z.object({
         motionGraphic: shotSchema.shape.shot.unwrap().shape.motionGraphic.unwrap().nullable().optional(),
         ...viewerIntent,
         arrangement: arrangementSchema.nullable().optional(), cutRole: cutRoleSchema.nullable().optional(),
-        space: z.object({ line: nonEmpty.nullable() }).strict().optional(), light: sceneText.nullable().optional(),
-        lighting: shotLightingSchema.nullable().optional().describe('Structured lighting contract for this shot (inherit_scene, angle_and_exposure, or motivated_change). Null clears the shot lighting override.'),
+        space: z.object({ line: nonEmpty.nullable().optional(), layout: sceneText.nullable().optional(), facing: sceneText.nullable().optional() }).strict().optional(),
+        light: sceneText.nullable().optional(),
+        framing: shotFramingSchema.nullable().optional().describe('Emotional space and framing plan (asymmetric placement, leadRoom, headroom, negativeSpace, foreground, backgroundSeparation). Pass null to clear.'),
+        lighting: shotLightingSchema.nullable().optional().describe('Structured directional lighting sculpture (inherit_scene, angle_and_exposure, or motivated_change). Pass null to clear.'),
         lineNeutral: z.literal(true).nullable().optional(), lineCrossing: lineCrossingSchema.nullable().optional(),
         angle: tuple(V.ANGLES.filter(angle => angle !== 'over')).optional().describe('Camera height or pitch preset (eye, shoulder, hip, knee, ground, low, worm, high, bird, overhead, or legacy dutch). An over-the-shoulder viewpoint belongs in view.mode.'),
         rollDeg: z.number().superRefine((v, ctx) => { const err = contract().validateRollDeg(v); if (err)
@@ -4906,14 +4952,14 @@ export function writeShotIcons(args) {
     const notes = [], unreasoned = [];
     // A 9:16 board gets each chosen value's vertical note back as a warning — advice for the choice, never a refusal.
     const vertical = !/16x9/.test(String(win.FORMAT ?? ''));
-    for (const { id, render, motionGraphic, size, arrangement, cutRole, feel, info, why, landing, angle, rollDeg, light, lighting, space, lineNeutral, lineCrossing, view, backgroundView, backgroundPlate, optics, move: requestedMove, focus, accents, depth, soundPerspective, frames, next } of args.shots) {
+    for (const { id, render, motionGraphic, size, arrangement, cutRole, feel, info, why, landing, angle, rollDeg, light, framing: shotFramingInput, lighting: shotLightingInput, space, lineNeutral, lineCrossing, view, backgroundView, backgroundPlate, optics, move: requestedMove, focus, accents, depth, soundPerspective, frames, next } of args.shots) {
         const index = shotIndex(shots, id, 'shot_icons');
         if (render && (shots[index].scene === undefined || !renderRouting().isDirectedCard(shots[index])))
             shots[index] = renderRouting().withSceneRender(shots[index], render);
         const plan = { ...(shots[index].shot ?? {}) };
         const visual = { ...(shots[index].visual ?? {}) };
         // The image prompt's composition, camera and focus inputs; changed rack endpoints matter even with the same technique id.
-        const framing = () => JSON.stringify([plan.size, plan.arrangement, plan.angle, plan.lineNeutral, plan.lineCrossing, plan.depth, plan.space, plan.composition, plan.eyeline, visual.camera,
+        const framing = () => JSON.stringify([plan.size, plan.arrangement, plan.angle, plan.lineNeutral, plan.lineCrossing, plan.depth, plan.space, plan.composition, plan.framing, plan.lighting, plan.light, plan.eyeline, visual.camera,
             plan.render?.camera, (Array.isArray(plan.techniques) ? plan.techniques : [])
                 .filter((t) => {
                 const entry = catalog[t.id];
@@ -5000,30 +5046,42 @@ export function writeShotIcons(args) {
             delete plan.light;
         else if (light)
             plan.light = light;
-        if (lighting === null)
+        if (shotFramingInput === null)
+            delete plan.framing;
+        else if (shotFramingInput)
+            plan.framing = shotFramingInput;
+        if (shotLightingInput === null)
             delete plan.lighting;
-        else if (lighting) {
-            plan.lighting = lighting;
-            if (lighting.mode === 'inherit_scene' && light === undefined)
+        else if (shotLightingInput) {
+            plan.lighting = shotLightingInput;
+            if (shotLightingInput.mode === 'inherit_scene' && light === undefined)
                 delete plan.light;
         }
         if (lineNeutral && (space?.line || lineCrossing) ||
-            lineCrossing && space && space.line !== lineCrossing.to)
+            lineCrossing && space?.line && space.line !== lineCrossing.to)
             throw new Error('shot_axis_conflict: a neutral view has no side, and a crossing lands on its named destination');
         if (lineNeutral || lineCrossing || space) {
             const updated = { ...plan.space };
-            const line = lineCrossing?.to ?? space?.line;
+            const line = lineNeutral ? undefined : (lineCrossing?.to ?? (space?.line !== undefined ? space.line : updated.line));
             if (line)
                 updated.line = line;
             else
                 delete updated.line;
+            if (space?.layout === null)
+                delete updated.layout;
+            else if (space?.layout)
+                updated.layout = space.layout;
+            if (space?.facing === null)
+                delete updated.facing;
+            else if (space?.facing)
+                updated.facing = space.facing;
             if (Object.keys(updated).length)
                 plan.space = updated;
             else
                 delete plan.space;
             if (line)
                 delete plan.lineNeutral;
-            if (lineNeutral || space && !lineCrossing && plan.lineCrossing?.to !== line)
+            if (lineNeutral || space?.line !== undefined && !lineCrossing && plan.lineCrossing?.to !== line)
                 delete plan.lineCrossing;
         }
         if (lineNeutral === null)
@@ -6172,16 +6230,17 @@ function buildShotImageRequest(args, win) {
             : '';
         const prompt = [spatialWords([...cast, ...seen]), guide ? (targetFirst ? 'Image 2' : 'Image 1') + ' sets the camera, frame edges and staged positions. Keep these boundaries in the edited picture.' : '',
             args.sourceCrop ? sourceLabel + ' is already cropped to the required opening composition. Keep its exact frame boundaries and subject scale. Refine image detail and apply the opening action below without widening the view.'
-                : args.reframe ? 'Reframe ' + sourceLabel + ' to the following opening composition. Zoom and crop the subject to these boundaries; the input image supplies identity, clothing, place and light, not the crop or expression.'
-                    : args.relight ? 'Relight ' + sourceLabel + '. Change ONLY the lighting direction, shadow placement, tonal contrast, specular highlights, eye catchlights and ambient falloff. ' + [relightClause, args.prompt].filter(Boolean).join(' ')
-                        : args.fixOutfit ? 'Edit ' + sourceLabel + '. ' + args.prompt
-                            : args.fixProportion ? 'Edit ' + sourceLabel + ' to correct character head-to-body proportions ONLY. ' + args.prompt : 'Edit ' + sourceLabel + '. Change only: ' + args.prompt,
+                : args.relight ? 'Relight ' + sourceLabel + ' ONLY. Discard flat front illumination and apply the shot directional light, shadow ratios, rim light, eye catchlight and background falloff below: ' + [contract().lightingText?.(shot.shot?.lighting), shot.shot?.light, args.prompt].filter(Boolean).join(' ')
+                    : args.reframe ? 'Reframe ' + sourceLabel + ' to the following opening composition. Zoom and crop the subject to these boundaries; the input image supplies identity, clothing, place and light, not the crop or expression.'
+                        : args.relight ? 'Relight ' + sourceLabel + '. Change ONLY the lighting direction, shadow placement, tonal contrast, specular highlights, eye catchlights and ambient falloff. ' + [relightClause, args.prompt].filter(Boolean).join(' ')
+                            : args.fixOutfit ? 'Edit ' + sourceLabel + '. ' + args.prompt
+                                : args.fixProportion ? 'Edit ' + sourceLabel + ' to correct character head-to-body proportions ONLY. ' + args.prompt : 'Edit ' + sourceLabel + '. Change only: ' + args.prompt,
             face ? `Image ${guide ? 3 : 2} is the registered face of ${args.faceCharacter}. Match that person's facial identity and hair. ${sourceLabel} sets the pose, expression, wardrobe, lighting, background and all other people.` : '',
             ...proportionEditLines,
             staleBeat && opening && !args.reframe ? 'Current story evidence for this opening: ' + opening : '',
             framing ? framing.assemble({ ...framing.frameOptions(shot, 'start'), scene: [imageContextWords, args.prompt].filter(Boolean).join(' '), noPerson: !cast.length }).prompt : '',
-            args.reframe ? 'Preserve the visible subject identity, clothing, environment and rendering style. Apply the authored opening state instead of copying a conflicting state from the input.'
-                : args.relight ? 'Preserve exact facial identities, hair, expressions, pose, garment cut and layers, props, background geometry, camera framing and rendering style. Replace the previous lighting, shadow placement and exposure with the requested lighting direction.'
+            args.relight ? 'Preserve exact facial identity, hair, pose, expression, gaze, wardrobe, framing, camera geometry, rendering style and every unaffected object; replace previous lighting and change ONLY lighting direction, contrast, shadows, rim highlights, eye catchlight and background exposure falloff.'
+                : args.reframe ? 'Preserve the visible subject identity, clothing, environment and rendering style. Apply the authored opening state instead of copying a conflicting state from the input.'
                     : args.fixOutfit ? 'Preserve every detail that is not listed for correction.'
                         : args.fixProportion ? 'Preserve exact facial identity, hair, outfit/garment cut and layers, body pose, expression, camera framing, lighting, background and all unaffected people.' : 'Preserve all other visible details, identities, composition, lighting and rendering style unless the requested change requires otherwise.',
             ...assets.map((ref, i) => 'Image ' + (2 + Number(!!guide) + Number(!!face) + proportionEditInputs.length + i) + ' shows ' + ref.purpose + '.'),
@@ -6461,7 +6520,8 @@ function buildShotImageRequest(args, win) {
     };
     const imagePrompts = loadFromHere(join(REFERENCES_DIR, 'assemble-bg-prompt.js'));
     const style = loadFromHere(join(REFERENCES_DIR, 'production-mode.js')).shotStyle(win, shots.indexOf(shot));
-    if (shot.shot?.light || resolvedLight.structured)
+    const sceneOwner = win.STRUCTURE?.scenes.find(s => s.no === shot.scene);
+    if (ownLight || sceneOwner?.directionDefaults?.lighting || sceneOwner?.directionDefaults?.lightingSpec)
         delete style.lighting;
     if (resolvedLight.structured)
         style.useUnlitTreatment = true;
@@ -6506,6 +6566,7 @@ function buildShotImageRequest(args, win) {
     const body = imagePrompts.assemble({
         ...(args.frame === 'start' && (shotOwned || args.guideFrame) ? instant : imagePrompts.frameOptions(shot, args.frame)),
         ...(args.frame === 'end' && set?.endCamera && JSON.stringify(set.camera) !== JSON.stringify(set.endCamera) ? { omitFraming: true } : {}),
+        ownLight,
         style: style.preset ? style : null,
         scene: args.guideFrame && !first
             ? [structuredLightClause, momentWords].filter(Boolean).join(' ')
@@ -6519,9 +6580,10 @@ function buildShotImageRequest(args, win) {
         ? lightingContract().sheetDecouplingClause(resolvedLight, 'body') : '';
     const roles = ordered.map((ref, i) => {
         const character = refs.find(r => r.path === ref.path && (r.role === 'character' || r.role === 'bystander'));
+        const relightClause = ownLight ? ' Discard its flat even studio lighting and grey backdrop, and relight under this shot\'s directional lighting.' : '';
         const role = !character || character.wardrobe === 'fitting' ? '' : character.id.endsWith('-face')
-            ? ' Use only the head and hair above the collar; ignore clothing in this panel.' + (sheetDecoupleFace ? ' ' + sheetDecoupleFace : '')
-            : /-(front|back)$/.test(character.id) ? ' Match the build and costume details, including collar, tie and sleeve state, unless the scene changes the outfit.' + (sheetDecoupleBody ? ' ' + sheetDecoupleBody : '') : '';
+            ? ' Use only the head and hair above the collar; ignore clothing in this panel.' + (sheetDecoupleFace ? ' ' + sheetDecoupleFace : relightClause)
+            : /-(front|back)$/.test(character.id) ? ' Match the build and costume details, including collar, tie and sleeve state, unless the scene changes the outfit.' + (sheetDecoupleBody ? ' ' + sheetDecoupleBody : relightClause) : '';
         const constraints = loadFromHere(join(REFERENCES_DIR, 'render-routing.js')).referenceConstraints(ref);
         const purpose = args.guideFrame && composition.includes(ref) ? set?.guideImage ? 'the Blender camera, crop and staged positions at this guide frame' : 'the set layout and its fixed landmarks; use the viewpoint and action described for this guide'
             : ambiguousReverse && look.includes(ref) ? 'the materials and light of the location; the current camera determines visible landmarks' : ref.purpose;
@@ -6586,7 +6648,9 @@ function buildShotImageRequest(args, win) {
         ...(placeClause ? { placeClause } : {}),
         ...(sheetDecoupleFace ? { sheetDecoupleFace } : {}),
         ...(sheetDecoupleBody ? { sheetDecoupleBody } : {}),
-        style: [imagePrompts.assemble({ omitFraming: true, style: style.preset ? style : null, scene: '', tail: '' }).prompt],
+        transparentForeground: Boolean(shot.shot?.framing?.foreground?.transparent || shot.shot?.framing?.foreground?.kind === 'frame-in-frame'),
+        facialDetailOnly: Boolean(view && /\b(?:eyes?|pupils?|eyelashes?|tears?|gaze|lips?|mouth|brows?)\b/i.test(`${view.subject ?? ''} ${view.crop ?? ''}`)),
+        style: [imagePrompts.assemble({ omitFraming: true, ownLight, style: style.preset ? style : null, scene: '', tail: '' }).prompt],
         quoted: /"[^"]+"|“[^”]+”|‘[^’]+’/.test([opening, args.prompt].join(' ')),
         horizonMode, rollPhrase,
     });
@@ -6599,7 +6663,8 @@ function buildShotImageRequest(args, win) {
         warnings.push({ level: 'warn', code: 'staged_cast_outside', where: args.id,
             what: `staged_cast_outside: the card of ${args.id} names ${absent.join(', ')}, whom its staged frame shows neither as it opens nor as it closes — rebind the shot or take them off the card` });
     const sheet = packTail ? `Image ${CODEX_IMAGE_REFERENCE_LIMIT} is a reference sheet. Read the individual panels by row and column. The final output is one unified shot image.` : '';
-    const protectedActors = stagedPreview(shot)?.contact?.portraitFit?.actors.map(a => a.id).filter(id => figures.includes(id));
+    const edgePinned = shot.shot?.framing?.balance === 'short_sided' || ['far-left', 'far-right'].includes(String(shot.shot?.framing?.subjectPlacement?.horizontal ?? ''));
+    const protectedActors = edgePinned ? undefined : stagedPreview(shot)?.contact?.portraitFit?.actors.map(a => a.id).filter(id => figures.includes(id));
     const placement = [first ? bearingWords(shot.shot?.coverage) : '', sheet,
         first && protectedActors?.length ? 'Keep the visible outlines of ' + protectedActors.join(' and ') + ' at least five percent of the picture width inside both side edges, as in Image 1.' : '',
         args.frame === 'start' && composition.length && (first || set?.guideImage) ? measured.imageText ?? set?.screenLayout : '',

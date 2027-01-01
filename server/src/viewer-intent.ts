@@ -51,7 +51,7 @@ function direction(card?:Shot) {
   const {feel,info,intentKey,directedFor,render,...plan}=card?.shot ?? {};
   const v=card?.visual;
   return routingHash([plan,card?.moments,card?.boundaryBefore,card?.timeline,card?.performance,
-    card?.narration?.map(l=>l.acting).filter(Boolean) ?? [],v?.camera,v?.guideFrames?.filter(g=>g.cameraAnchor || g.framing || g.momentIds) ?? [],v?.action,v?.expression,v?.lighting,
+    card?.narration?.map(l=>l.acting).filter(Boolean) ?? [],v?.camera,v?.guideFrames?.filter(g=>g.cameraAnchor || g.framing || g.momentIds) ?? [],v?.action,v?.expression,
     v?.characterInputs,v?.composition,v?.blocking,v?.frames,card?.sound,card?.openingSound,card?.transitionCue]);
 }
 function lightingPhysicalProjection(card?:Shot) {
@@ -63,9 +63,9 @@ function lightingPhysicalProjection(card?:Shot) {
 function visualDirection(card?:Shot) {
   const p=card?.shot, v=card?.visual;
   return [p?.size,p?.angle,p?.arrangement,p?.cutRole,p?.depth,p?.techniques,p?.cameraWork,p?.coverage,
-    p?.landing,p?.eyeline,p?.composition,p?.space,p?.videoDesign,lightingPhysicalProjection(card),card?.moments,v?.camera,
+    p?.landing,p?.eyeline,p?.composition,p?.framing,lightingPhysicalProjection(card),p?.space,p?.videoDesign,card?.moments,v?.camera,
     v?.guideFrames?.map(g=>[g.momentIds,g.cameraAnchor,g.framing,g.picture,g.imageDirection]),
-    v?.action,v?.expression,v?.lighting,v?.blocking,v?.composition];
+    v?.action,v?.expression,v?.blocking,v?.composition];
 }
 function renewedFraming(card:Shot, old?:Shot) {
   const p=card.shot;
@@ -150,6 +150,18 @@ export interface ShotDirectionSnapshot {
   closingSize?: string;
   closingSubject?: string;
   cutRole?: string;
+  framingBalance?: string;
+  framingHorizontal?: string;
+  framingLeadRoom?: string;
+  framingHeadroom?: string;
+  framingForeground?: string;
+  light?: string;
+  lightingMode?: string;
+  lightingKey?: string;
+  lightingContrast?: string;
+  lightingFaceExposure?: string;
+  lightingEyeLight?: string;
+  lightingBackgroundFalloff?: string;
 }
 
 export type ScaleBand = 'wide' | 'medium' | 'close';
@@ -237,6 +249,8 @@ export function effectiveShotDirection(scene: Scene | undefined, card: Shot): Sh
   const closingSubject = trimText(plan?.landing?.subject)
     ?? trimText((endGuide?.imageDirection as { evidence?: string } | undefined)?.evidence)
     ?? trimText(endGuide?.picture);
+  const fr = plan?.framing as { balance?: string; subjectPlacement?: { horizontal?: string }; leadRoom?: { state?: string }; headroom?: string; foreground?: { kind?: string } } | undefined;
+  const lt = plan?.lighting as { mode?: string; keyDirection?: string; contrastLevel?: string; faceExposure?: string; eyeLight?: { mode?: string }; backgroundFalloff?: string } | undefined;
   const snapshot: ShotDirectionSnapshot = {
     ...(trimText(plan?.feel) ? { feel: trimText(plan?.feel) } : {}),
     ...(trimText(plan?.info) ? { info: trimText(plan?.info) } : {}),
@@ -262,6 +276,18 @@ export function effectiveShotDirection(scene: Scene | undefined, card: Shot): Sh
     ...(closingSize ? { closingSize } : {}),
     ...(closingSubject ? { closingSubject } : {}),
     ...(trimText(frame.cutRole || plan?.cutRole) ? { cutRole: trimText(frame.cutRole || plan?.cutRole) } : {}),
+    ...(trimText(fr?.balance) ? { framingBalance: trimText(fr?.balance) } : {}),
+    ...(trimText(fr?.subjectPlacement?.horizontal) ? { framingHorizontal: trimText(fr?.subjectPlacement?.horizontal) } : {}),
+    ...(trimText(fr?.leadRoom?.state) ? { framingLeadRoom: trimText(fr?.leadRoom?.state) } : {}),
+    ...(trimText(fr?.headroom) ? { framingHeadroom: trimText(fr?.headroom) } : {}),
+    ...(trimText(fr?.foreground?.kind) && fr?.foreground?.kind !== 'none' ? { framingForeground: trimText(fr?.foreground?.kind) } : {}),
+    ...(trimText(plan?.light) ? { light: trimText(plan?.light) } : {}),
+    ...(trimText(lt?.mode) ? { lightingMode: trimText(lt?.mode) } : {}),
+    ...(trimText(lt?.keyDirection) ? { lightingKey: trimText(lt?.keyDirection) } : {}),
+    ...(trimText(lt?.contrastLevel) ? { lightingContrast: trimText(lt?.contrastLevel) } : {}),
+    ...(trimText(lt?.faceExposure) ? { lightingFaceExposure: trimText(lt?.faceExposure) } : {}),
+    ...(trimText(lt?.eyeLight?.mode) ? { lightingEyeLight: trimText(lt?.eyeLight?.mode) } : {}),
+    ...(trimText(lt?.backgroundFalloff) ? { lightingBackgroundFalloff: trimText(lt?.backgroundFalloff) } : {}),
   };
   return snapshot;
 }
@@ -425,6 +451,51 @@ export function compareShotDirection(before: ShotDirectionSnapshot, after: ShotD
   }
   if (before.cutRole !== after.cutRole) {
     changes.push(`cutRole: ${before.cutRole ?? 'none'} -> ${after.cutRole ?? 'none'}`);
+  }
+  const expressiveBalance = new Set(['short_sided', 'edge_isolated', 'prop_counterweight']);
+  if (before.framingBalance !== after.framingBalance && (before.framingBalance || after.framingBalance)) {
+    changes.push(`framing balance: ${before.framingBalance ?? 'unset'} -> ${after.framingBalance ?? 'unset'}`);
+    if (before.framingBalance && expressiveBalance.has(before.framingBalance) && (!after.framingBalance || !expressiveBalance.has(after.framingBalance))) {
+      regressions.push(`framing flattened (${before.framingBalance} -> ${after.framingBalance ?? 'unset'})`);
+    }
+  }
+  if (before.framingLeadRoom !== after.framingLeadRoom && (before.framingLeadRoom || after.framingLeadRoom)) {
+    changes.push(`leadRoom: ${before.framingLeadRoom ?? 'unset'} -> ${after.framingLeadRoom ?? 'unset'}`);
+    if (['short-sided', 'choked'].includes(before.framingLeadRoom ?? '') && !['short-sided', 'choked'].includes(after.framingLeadRoom ?? '')) {
+      regressions.push(`leadRoom flattened (${before.framingLeadRoom} -> ${after.framingLeadRoom ?? 'unset'})`);
+    }
+  }
+  if (before.framingHeadroom !== after.framingHeadroom && (before.framingHeadroom || after.framingHeadroom)) {
+    changes.push(`headroom: ${before.framingHeadroom ?? 'unset'} -> ${after.framingHeadroom ?? 'unset'}`);
+    if (['tight', 'oppressive', 'cropped'].includes(before.framingHeadroom ?? '') && ['natural', 'generous', 'vast', ''].includes(after.framingHeadroom ?? '')) {
+      regressions.push(`headroom loosened (${before.framingHeadroom} -> ${after.framingHeadroom ?? 'unset'})`);
+    }
+  }
+  if (before.framingForeground !== after.framingForeground && (before.framingForeground || after.framingForeground)) {
+    changes.push(`foreground: ${before.framingForeground ?? 'none'} -> ${after.framingForeground ?? 'none'}`);
+    if (before.framingForeground && !after.framingForeground) {
+      regressions.push(`foreground framing removed (${before.framingForeground})`);
+    }
+  }
+  const sculptedContrast = new Set(['sculpted_3to1', 'high_contrast_low_key', 'silhouette_rim']);
+  const sculptedFace = new Set(['side_shadow_half', 'front_in_shadow_rim_only', 'motivated_underlit']);
+  if (before.lightingContrast !== after.lightingContrast && (before.lightingContrast || after.lightingContrast)) {
+    changes.push(`lighting contrast: ${before.lightingContrast ?? 'unset'} -> ${after.lightingContrast ?? 'unset'}`);
+    if (before.lightingContrast && sculptedContrast.has(before.lightingContrast) && (!after.lightingContrast || !sculptedContrast.has(after.lightingContrast))) {
+      regressions.push(`lighting flattened (${before.lightingContrast} -> ${after.lightingContrast ?? 'unset'})`);
+    }
+  }
+  if (before.lightingFaceExposure !== after.lightingFaceExposure && (before.lightingFaceExposure || after.lightingFaceExposure)) {
+    changes.push(`face exposure: ${before.lightingFaceExposure ?? 'unset'} -> ${after.lightingFaceExposure ?? 'unset'}`);
+    if (before.lightingFaceExposure && sculptedFace.has(before.lightingFaceExposure) && (!after.lightingFaceExposure || after.lightingFaceExposure === 'even')) {
+      regressions.push(`face lighting flattened (${before.lightingFaceExposure} -> ${after.lightingFaceExposure ?? 'unset'})`);
+    }
+  }
+  if (before.lightingBackgroundFalloff !== after.lightingBackgroundFalloff && (before.lightingBackgroundFalloff || after.lightingBackgroundFalloff)) {
+    changes.push(`background falloff: ${before.lightingBackgroundFalloff ?? 'unset'} -> ${after.lightingBackgroundFalloff ?? 'unset'}`);
+    if (['dark_suppressed', 'void_isolation'].includes(before.lightingBackgroundFalloff ?? '') && !['dark_suppressed', 'void_isolation'].includes(after.lightingBackgroundFalloff ?? '')) {
+      regressions.push(`background lighting flattened (${before.lightingBackgroundFalloff} -> ${after.lightingBackgroundFalloff ?? 'unset'})`);
+    }
   }
   return { changes, regressions };
 }

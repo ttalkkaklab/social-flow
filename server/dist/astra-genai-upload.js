@@ -11,9 +11,10 @@ export const GENAI_FILE_SCHEME = 'genai-file://';
 export const GENAI_MSR_INLINE_MAX_BYTES = 8 * 1000 * 1000;
 /** Tests set retryDelayMs to 0; a chunk of 5 MiB at 0.4 MB/s takes about 13 s, well inside chunkTimeoutMs. */
 export const genaiUploadSettings = { attempts: 4, retryDelayMs: 2000, chunkTimeoutMs: 120_000 };
-/** Gateway upload contract (2026-11-05): these types only, at most 32 MiB a file. */
+/** Gateway upload contract: images/audio up to 32 MiB; MP4 videos up to 100 MiB for MiniMax H3 references. */
 const UPLOAD_TYPES = new Set(['image/png', 'image/jpeg', 'audio/wav', 'audio/mpeg', 'audio/mp4', 'audio/ogg', 'video/mp4']);
 export const UPLOAD_MAX_BYTES = 32 * 1024 * 1024;
+export const UPLOAD_VIDEO_MAX_BYTES = 100 * 1024 * 1024;
 /** The MSR 400 message for an unknown, expired or foreign `genai-file://` id; upload again and resubmit once. */
 export const GENAI_FILE_GONE = /genai-file not found or expired/;
 const sessionSchema = z.object({ upload_id: z.string().min(1), chunk_size: z.number().int().positive().max(5 * 1024 * 1024),
@@ -60,7 +61,10 @@ const uploaded = new Map();
 /** Forget every cached id, after the gateway answered that one of them is gone. */
 export function forgetGenaiUploads() { uploaded.clear(); }
 /** Whether the gateway takes this file at all; a file it does not take says nothing about the upload API. */
-export function genaiUploadable(bytes, contentType) { return UPLOAD_TYPES.has(contentType) && bytes.length <= UPLOAD_MAX_BYTES; }
+export function genaiUploadable(bytes, contentType) {
+    const cap = contentType === 'video/mp4' ? UPLOAD_VIDEO_MAX_BYTES : UPLOAD_MAX_BYTES;
+    return UPLOAD_TYPES.has(contentType) && bytes.length <= cap;
+}
 // Create answers these when the caller should keep its data URI: no upload API (404/405), over a limit (429), disk full (507).
 const FALL_BACK = [404, 405, 429, 507];
 /**

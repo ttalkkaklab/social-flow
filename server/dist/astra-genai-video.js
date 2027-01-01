@@ -13,26 +13,152 @@ import { execFileSync } from 'node:child_process';
 import { refreshUpscaledReview } from './video-review.js';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { bareFilenameSchema, resolveOutputFile } from './media-utils.js';
-import { GENAI_SCENE_REPLAY_WINDOW_MS, GENERATIONS_ROUTE, GenaiRequestError, GenaiSubmissionCancelled, astraGenaiBaseUrl, downloadGenaiResult, generationSchema, pollGenaiJob, requestGenai, requireAstraGenaiKey, requestGenaiMedia, genaiImageUriSchema, genaiSourceUri, genaiAudioUri } from './astra-genai-client.js';
+import { imageMetadata } from './image-media.js';
+import { GENAI_SCENE_REPLAY_WINDOW_MS, GENERATIONS_ROUTE, GenaiRequestError, GenaiSubmissionCancelled, astraGenaiBaseUrl, downloadGenaiResult, generationSchema, pollGenaiJob, requestGenai, requireAstraGenaiKey, requestGenaiMedia, genaiImageUriSchema, genaiSourceUri, genaiAudioUri, GENAI_AUDIO_TYPES } from './astra-genai-client.js';
 import { atomicJson, canonicalPath } from './routing-files.js';
 import { lock } from 'proper-lockfile';
-import { GENAI_MSR_INLINE_MAX_BYTES, GENAI_FILE_GONE, GENAI_FILE_SCHEME, UPLOAD_MAX_BYTES, forgetGenaiUploads, genaiUploadable, uploadGenaiFile } from './astra-genai-upload.js';
+import { GENAI_MSR_INLINE_MAX_BYTES, GENAI_FILE_GONE, GENAI_FILE_SCHEME, UPLOAD_MAX_BYTES, UPLOAD_VIDEO_MAX_BYTES, forgetGenaiUploads, genaiUploadable, uploadGenaiFile } from './astra-genai-upload.js';
 import { recordVideoSubmission } from './video-events.js';
-import { checkSceneValidation, checkSceneVoices, genaiSceneBody, genaiSceneFrames, genaiSceneSchema, sceneFrames } from './genai-scene.js';
+import { checkSceneValidation, checkSceneVoices, genaiSceneBody, genaiSceneFrames, genaiSceneSchema, H3_FRAMES, sceneFrames } from './genai-scene.js';
 export { GENERATIONS_ROUTE };
-const GENERATION_MODES = { 'text-to-video': 'text2video', 'image-to-video': 'image2video', 'audio-to-video': 'audio2video', msr: 'msr', scene: 'scene' };
+const GENERATION_MODES = { 'text-to-video': 'text2video', 'image-to-video': 'image2video', 'audio-to-video': 'audio2video', msr: 'msr', scene: 'scene', reference: 'reference2video' };
 const sides = (resolution) => { const [width, height] = resolution.split('x').map(Number); return { width, height }; };
 const asset = (url) => ({ url });
-export const GENAI_VIDEO_MODELS = ['ltx-2.5-22b-distilled', 'ltx-2.5-22b-dev'];
+export const GENAI_LTX_VIDEO_MODELS = ['ltx-2.5-22b-distilled', 'ltx-2.5-22b-dev'];
+export const GENAI_VIDEO_MODELS = ['ltx-2.5-22b-distilled', 'ltx-2.5-22b-dev', 'minimax-h3'];
+export const H3_VIDEO_MODEL = 'minimax-h3';
+export const H3_COMMON_FRAMES = H3_FRAMES;
+const H3_PROMPT_MAX = 8000;
+const H3_MAX_PIXELS = 1_032_192;
+const H3_MIN_ASPECT = 0.25;
+const H3_MAX_ASPECT = 4.0;
+const H3_VOICE_MAX_SECONDS = 15;
+const H3_DRAFT_SIZES = ['960x544', '544x960'];
+const H3_COMMON_MODES = new Set(['text2video', 'image2video', 'reference2video']);
+export const genaiFileUriSchema = z.string().regex(/^genai-file:\/\/[A-Za-z0-9._-]{1,128}$/, 'Use a valid genai-file:// URI');
+const h3ImageUriSchema = z.union([genaiImageUriSchema, genaiFileUriSchema]);
+const h3MediaUriSchema = z.string().min(1).refine(value => /^(?:https:\/\/|data:|genai-file:\/\/)/i.test(value), 'Use an https://, data:, or genai-file:// URI');
+export function h3CommonFrames(args) {
+    const wanted = args.numFrames !== undefined
+        ? args.numFrames
+        : args.duration != null
+            ? Math.floor(args.duration * H3_FRAMES.fps + 0.5)
+            : H3_FRAMES.min;
+    return H3_FRAMES.offset + H3_FRAMES.step * Math.ceil(Math.max(0, wanted - H3_FRAMES.offset) / H3_FRAMES.step);
+}
+function isValidLtxResolution(value) {
+    if (!/^[1-9]\d*x[1-9]\d*$/.test(value))
+        return false;
+    const [w, h] = value.split('x').map(Number), width = Math.ceil(w / 64) * 64, height = Math.ceil(h / 64) * 64;
+    return Number.isSafeInteger(w) && Number.isSafeInteger(h) && Math.min(w, h) >= 64 && w % 2 === 0 && h % 2 === 0 &&
+        Math.max(width, height) <= 1920 && width * height <= 2064384;
+}
+function isValidH3Resolution(value) {
+    if (!/^[1-9]\d*x[1-9]\d*$/.test(value))
+        return false;
+    const [w, h] = value.split('x').map(Number);
+    return Number.isSafeInteger(w) && Number.isSafeInteger(h) &&
+        w >= 256 && w <= 2048 && h >= 256 && h <= 2048 &&
+        w % 32 === 0 && h % 32 === 0 && w * h <= H3_MAX_PIXELS;
+}
+function checkH3ImageAspectBytes(bytes, label) {
+    const meta = imageMetadata(bytes);
+    if (!['image/png', 'image/jpeg'].includes(meta.mimeType) || meta.bytes > UPLOAD_MAX_BYTES || meta.width > 4096 || meta.height > 4096) {
+        throw new Error(`${label}: GenAI image must be PNG/JPEG, at most 32 MiB and 4096 pixels per side`);
+    }
+    const ratio = meta.width / meta.height;
+    if (!(ratio >= H3_MIN_ASPECT && ratio <= H3_MAX_ASPECT)) {
+        throw new Error(`image_aspect: ${label} is ${meta.width}x${meta.height} (ratio ${ratio.toFixed(2)}); minimax-h3 requires aspect ratio between 1:4 and 4:1`);
+    }
+}
+function h3ImageSourceUri(uri, file, label = 'image') {
+    if (uri !== undefined && uri.startsWith(GENAI_FILE_SCHEME)) {
+        return genaiFileUriSchema.parse(uri);
+    }
+    const resolved = genaiSourceUri(uri, file);
+    if (resolved.startsWith('data:')) {
+        const comma = resolved.indexOf(',');
+        checkH3ImageAspectBytes(Buffer.from(resolved.slice(comma + 1), 'base64'), label);
+    }
+    return resolved;
+}
+function probeLocalAudio(file, label) {
+    const local = path.resolve(file);
+    let streams = [];
+    let duration = NaN;
+    try {
+        const probe = JSON.parse(execFileSync('ffprobe', [
+            '-v', 'error', '-show_entries', 'stream=codec_type,channels:format=duration', '-of', 'json', 'file:' + local,
+        ], { encoding: 'utf8', timeout: 15_000 }));
+        streams = probe.streams ?? [];
+        duration = Number(probe.format?.duration);
+    }
+    catch {
+        return;
+    }
+    const audio = streams.find(s => s.codec_type === 'audio');
+    if (!audio)
+        throw new Error(`genai_h3_audio_invalid: ${label} has no audio stream`);
+    if (audio.channels !== undefined && (audio.channels < 1 || audio.channels > 2)) {
+        throw new Error(`genai_h3_audio_channels: ${label} has ${audio.channels} channels; minimax-h3 accepts mono or stereo audio`);
+    }
+    if (Number.isFinite(duration) && duration > H3_VOICE_MAX_SECONDS) {
+        throw new Error(`genai_h3_audio_too_long: ${label} runs ${duration.toFixed(1)} s; minimax-h3 accepts at most ${H3_VOICE_MAX_SECONDS} s`);
+    }
+}
+function probeLocalVideoHasAudio(file, label) {
+    const local = path.resolve(file);
+    let probe;
+    try {
+        probe = JSON.parse(execFileSync('ffprobe', [
+            '-v', 'error', '-show_entries', 'stream=codec_type', '-of', 'json', 'file:' + local,
+        ], { encoding: 'utf8', timeout: 30_000 }));
+    }
+    catch {
+        throw new Error(`genai_h3_video_invalid: ${label} (${path.basename(file)}) is not a readable MP4 video`);
+    }
+    const streams = probe.streams ?? [];
+    if (!streams.some(s => s.codec_type === 'video')) {
+        throw new Error(`genai_h3_video_invalid: ${label} (${path.basename(file)}) has no video stream`);
+    }
+    return streams.some(s => s.codec_type === 'audio');
+}
+function checkLocalMp4File(file, label) {
+    const stat = fs.statSync(file);
+    if (!stat.isFile())
+        throw new Error(`genai_h3_video_invalid: ${label} is not a regular file`);
+    if (stat.size > UPLOAD_VIDEO_MAX_BYTES) {
+        throw new Error(`genai_h3_video_too_large: ${label} exceeds the 100 MiB MiniMax H3 MP4 upload limit`);
+    }
+    const bytes = fs.readFileSync(file);
+    if (bytes.length < 12 || bytes.toString('ascii', 4, 8) !== 'ftyp') {
+        throw new Error(`genai_h3_video_invalid: ${label} (${path.basename(file)}) must be an MP4 file`);
+    }
+    return { bytes, sha256: createHash('sha256').update(bytes).digest('hex') };
+}
+function h3AudioSourceUri(uri, file, label = 'audio') {
+    if (uri !== undefined && uri.startsWith(GENAI_FILE_SCHEME)) {
+        return genaiFileUriSchema.parse(uri);
+    }
+    if (file !== undefined) {
+        const ext = path.extname(file).toLowerCase();
+        if (!GENAI_AUDIO_TYPES[ext])
+            throw new Error('GenAI audioPath must be .wav, .mp3, .m4a, .ogg or .opus');
+        const stat = fs.statSync(file);
+        if (!stat.isFile())
+            throw new Error(`${label} is not a regular audio file`);
+        if (stat.size > UPLOAD_MAX_BYTES)
+            throw new Error(`${label} exceeds the 32 MiB audio upload limit`);
+        probeLocalAudio(file, label);
+        return `data:${GENAI_AUDIO_TYPES[ext]};base64,${fs.readFileSync(file).toString('base64')}`;
+    }
+    return genaiAudioUri(uri, undefined);
+}
 /** Preserve selected geometry; the live gateway validates its current backend's supported sizes. */
 export function genaiV2Resolution(saved) {
     return saved;
 }
-const localResolution = z.string().regex(/^[1-9]\d*x[1-9]\d*$/).refine(value => {
-    const [w, h] = value.split('x').map(Number), width = Math.ceil(w / 64) * 64, height = Math.ceil(h / 64) * 64;
-    return Number.isSafeInteger(w) && Number.isSafeInteger(h) && Math.min(w, h) >= 64 && w % 2 === 0 && h % 2 === 0 &&
-        Math.max(width, height) <= 1920 && width * height <= 2064384;
-}, 'Use even WIDTHxHEIGHT sides of at least 64; rounded-up /64 sides must fit 1920 and 2,064,384 pixels');
+const localResolution = z.string().regex(/^[1-9]\d*x[1-9]\d*$/).refine(isValidLtxResolution, 'Use even WIDTHxHEIGHT sides of at least 64; rounded-up /64 sides must fit 1920 and 2,064,384 pixels');
 /** MSR's guidance knobs: the only way distilled sampling gets a negative pass. */
 const msrGuidanceFields = {
     guidanceScale: z.number().finite().min(1).max(10).optional(),
@@ -109,20 +235,40 @@ function samplingBody(args) {
 }
 const textVideoFields = z.object({
     ...genaiSampling, ...genaiVisualSampling,
-    prompt: z.string().min(1).max(2000),
+    prompt: z.string().min(1).max(H3_PROMPT_MAX),
     negativePrompt: z.string().trim().min(1).max(5000).optional(),
     model: z.enum(GENAI_VIDEO_MODELS),
-    duration: z.number().int().min(1).nullable().optional(),
-    numFrames: exactFrames.optional(),
-    resolution: localResolution,
+    duration: z.number().finite().gt(0).max(60).nullable().optional(),
+    numFrames: z.number().int().min(1).max(361).optional(),
+    resolution: z.string().optional(),
     fps: z.union([z.literal(24), z.literal(25), z.literal(48), z.literal(50)]).default(24),
     generateAudio: z.boolean().default(true),
     reserveUsd: z.number().finite().nonnegative(),
     outputPath: z.string().optional(),
     filename: bareFilenameSchema('video').refine(name => name.endsWith('.mp4'), 'Use an .mp4 filename').optional(),
 }).strict();
+function validateH3CommonTiming(args, ctx) {
+    if (!args.prompt.trim())
+        ctx.addIssue({ code: 'custom', path: ['prompt'], message: 'Prompt must contain non-whitespace text' });
+    if (args.resolution !== undefined && !isValidH3Resolution(args.resolution))
+        ctx.addIssue({ code: 'custom', path: ['resolution'], message: 'MiniMax H3 requires WIDTHxHEIGHT in 256..2048, multiples of 32, and at most 1,032,192 pixels' });
+    if (args.fps !== H3_FRAMES.fps)
+        ctx.addIssue({ code: 'custom', path: ['fps'], message: 'MiniMax H3 requires fps 24' });
+    if (args.duration != null && args.numFrames !== undefined)
+        ctx.addIssue({ code: 'custom', path: ['numFrames'], message: 'Omit duration when using numFrames' });
+    if (args.numFrames !== undefined && args.numFrames > H3_FRAMES.max)
+        ctx.addIssue({ code: 'custom', path: ['numFrames'], message: `MiniMax H3 renders at most ${H3_FRAMES.max} frames` });
+    const frames = h3CommonFrames(args);
+    if (frames < H3_FRAMES.min || frames > H3_FRAMES.max)
+        ctx.addIssue({ code: 'custom', path: [args.numFrames !== undefined ? 'numFrames' : 'duration'],
+            message: `MiniMax H3 snaps to ${frames} frames; supported range is ${H3_FRAMES.min}..${H3_FRAMES.max} frames on the 17n+5 grid` });
+    if (args.numInferenceSteps !== undefined && (args.numInferenceSteps < 8 || args.numInferenceSteps > 50))
+        ctx.addIssue({ code: 'custom', path: ['numInferenceSteps'], message: 'MiniMax H3 takes 8..50 inference steps' });
+}
 function localVideoTiming(args, ctx) {
     const refs = 'references' in args && !!args.references;
+    if (!args.resolution || !isValidLtxResolution(args.resolution))
+        ctx.addIssue({ code: 'custom', path: ['resolution'], message: 'Use even WIDTHxHEIGHT sides of at least 64; rounded-up /64 sides must fit 1920 and 2,064,384 pixels' });
     const promptLimit = refs ? 5000 : 2000;
     if ([...openingPrompt(args.prompt, args.openingPositions)].length > promptLimit)
         ctx.addIssue({ code: 'custom', path: ['prompt'], message: 'Prompt exceeds ' + promptLimit + ' characters' });
@@ -134,10 +280,23 @@ function localVideoTiming(args, ctx) {
         ctx.addIssue({ code: 'custom', message: 'MSR does not accept numGeneratedKeyframes' });
     if (args.duration != null && args.numFrames !== undefined)
         ctx.addIssue({ code: 'custom', path: ['numFrames'], message: 'Omit duration when using numFrames' });
-    if (args.duration != null && 8 * Math.ceil((args.duration * args.fps - 1) / 8) + 1 > 361)
+    if (args.duration != null && (!Number.isInteger(args.duration) || args.duration < 1))
+        ctx.addIssue({ code: 'custom', path: ['duration'], message: 'LTX duration must be a whole integer of at least 1 second' });
+    if (args.numFrames !== undefined && (args.numFrames < 25 || args.numFrames > 361 || (args.numFrames - 1) % 8 !== 0))
+        ctx.addIssue({ code: 'custom', path: ['numFrames'], message: 'Use 8k+1 frames in 25..361' });
+    if (args.duration != null && Number.isInteger(args.duration) && 8 * Math.ceil((args.duration * args.fps - 1) / 8) + 1 > 361)
         ctx.addIssue({ code: 'custom', path: ['duration'], message: 'Duration and fps exceed the local 361-frame limit' });
 }
-export const genaiTextToVideoSchema = textVideoFields.superRefine((args, ctx) => { localVideoTiming(args, ctx); devNegativeRule(args, ctx); });
+export const genaiTextToVideoSchema = textVideoFields.superRefine((args, ctx) => {
+    if (args.model === H3_VIDEO_MODEL) {
+        validateH3CommonTiming(args, ctx);
+        if (args.negativePrompt !== undefined || args.guidance !== undefined || args.lora !== undefined || args.numGeneratedKeyframes !== undefined)
+            ctx.addIssue({ code: 'custom', message: 'MiniMax H3 text2video does not accept negativePrompt, guidance, lora or numGeneratedKeyframes' });
+        return;
+    }
+    localVideoTiming(args, ctx);
+    devNegativeRule(args, ctx);
+});
 const msrReferences = z.array(z.object({
     imageUri: genaiImageUriSchema.optional(), imagePath: z.string().min(1).optional(),
     background: z.boolean().default(false), nonCharacter: z.boolean().optional(),
@@ -158,9 +317,9 @@ function validateVoiceSlots(references, issue) {
     }
 }
 export const genaiImageToVideoSchema = textVideoFields.extend({
-    prompt: z.string().min(1).max(5000),
-    imageUri: genaiImageUriSchema.optional(), imagePath: z.string().min(1).optional(),
-    lastFrameUri: genaiImageUriSchema.nullable().optional(), lastFramePath: z.string().min(1).optional(),
+    prompt: z.string().min(1).max(H3_PROMPT_MAX),
+    imageUri: h3ImageUriSchema.optional(), imagePath: z.string().min(1).optional(),
+    lastFrameUri: h3ImageUriSchema.nullable().optional(), lastFramePath: z.string().min(1).optional(),
     keyframes: temporalImages.optional(),
     referenceStrength: z.number().finite().min(0).max(1).optional(),
     referenceFrames: z.union([z.literal(25), z.literal(33)]).optional(),
@@ -169,6 +328,27 @@ export const genaiImageToVideoSchema = textVideoFields.extend({
     ...msrGuidanceFields,
 }).strict().superRefine((args, ctx) => {
     const issue = (message) => ctx.addIssue({ code: z.ZodIssueCode.custom, message });
+    if (args.model === H3_VIDEO_MODEL) {
+        validateH3CommonTiming(args, ctx);
+        if (args.imageUri !== undefined && args.imagePath !== undefined)
+            issue('Supply at most one imageUri or imagePath');
+        if (args.lastFrameUri != null && args.lastFramePath !== undefined)
+            issue('Supply at most one lastFrameUri or lastFramePath');
+        const hasFirst = args.imageUri !== undefined || args.imagePath !== undefined;
+        const hasLast = args.lastFrameUri != null || args.lastFramePath !== undefined;
+        if (!hasFirst && !hasLast)
+            issue('MiniMax H3 image2video requires at least one start image or lastFrame');
+        if (args.keyframes !== undefined || args.references !== undefined || args.openingPositions !== undefined ||
+            args.referenceStrength !== undefined || args.referenceFrames !== undefined || args.skipStage2 !== undefined ||
+            args.negativePrompt !== undefined || args.guidance !== undefined || args.lora !== undefined || args.numGeneratedKeyframes !== undefined ||
+            Object.keys(msrGuidanceFields).some(key => args[key] !== undefined))
+            issue('MiniMax H3 image2video does not accept LTX keyframes, MSR references, negativePrompt, guidance or LoRA options; use astra_genai_reference for H3 references');
+        return;
+    }
+    if (args.imageUri !== undefined && !genaiImageUriSchema.safeParse(args.imageUri).success)
+        issue('LTX imageUri must be a public HTTPS PNG/JPEG URL or PNG/JPEG data URI');
+    if (args.lastFrameUri != null && !genaiImageUriSchema.safeParse(args.lastFrameUri).success)
+        issue('LTX lastFrameUri must be a public HTTPS PNG/JPEG URL or PNG/JPEG data URI');
     localVideoTiming(args, ctx);
     const length = args.numFrames ?? (args.duration == null ? undefined : args.duration * args.fps);
     const end = args.lastFrameUri != null || args.lastFramePath !== undefined;
@@ -179,7 +359,7 @@ export const genaiImageToVideoSchema = textVideoFields.extend({
         issue('Supply exactly one imageUri or imagePath');
     if (args.lastFrameUri != null && args.lastFramePath !== undefined)
         issue('Supply at most one lastFrameUri or lastFramePath');
-    if (args.skipStage2 && args.resolution.split('x').some(side => Number(side) % 4))
+    if (args.skipStage2 && args.resolution && args.resolution.split('x').some(side => Number(side) % 4))
         issue('skipStage2 requires sides divisible by four for an even half-size output');
     if (!args.references) {
         if (args.referenceStrength !== undefined || args.referenceFrames !== undefined || args.skipStage2 !== undefined)
@@ -203,6 +383,99 @@ export const genaiImageToVideoSchema = textVideoFields.extend({
             issue('References require 1..4 subjects and at most one background');
     }
 });
+export const genaiReferenceEntrySchema = z.object({
+    type: z.enum(['image', 'video', 'audio']),
+    path: z.string().min(1).optional(),
+    uri: h3MediaUriSchema.optional(),
+}).strict().refine(ref => Number(ref.path !== undefined) + Number(ref.uri !== undefined) === 1, 'Supply exactly one path or uri per reference');
+export const genaiReferenceSchema = z.object({
+    model: z.literal(H3_VIDEO_MODEL).default(H3_VIDEO_MODEL),
+    prompt: z.string().min(1).max(H3_PROMPT_MAX),
+    references: z.array(genaiReferenceEntrySchema).min(1).max(12).optional(),
+    referenceImagePaths: z.array(z.string().min(1)).max(9).optional(),
+    referenceVideoPaths: z.array(z.string().min(1)).max(3).optional(),
+    referenceAudioPaths: z.array(z.string().min(1)).max(3).optional(),
+    resolution: z.string().optional(),
+    fps: z.literal(24).default(24),
+    duration: z.number().finite().gt(0).max(60).optional(),
+    numFrames: z.number().int().min(1).max(H3_FRAMES.max).optional(),
+    numInferenceSteps: z.number().int().min(8).max(50).optional(),
+    seed: z.number().int().min(0).max(2147483647).optional(),
+    referenceImageShortEdge: z.number().int().min(256).max(2048).optional(),
+    workflow: z.enum(['direct', 'draft_544']).default('direct'),
+    generateAudio: z.boolean().default(true),
+    reserveUsd: z.number().finite().nonnegative(),
+    outputPath: z.string().optional(),
+    filename: bareFilenameSchema('video').refine(name => name.endsWith('.mp4'), 'Use an .mp4 filename').optional(),
+}).strict().superRefine((args, ctx) => {
+    const issue = (message, field) => ctx.addIssue({ code: z.ZodIssueCode.custom, ...(field ? { path: field } : {}), message });
+    validateH3CommonTiming(args, ctx);
+    const hasSplit = Boolean(args.referenceImagePaths?.length || args.referenceVideoPaths?.length || args.referenceAudioPaths?.length);
+    if (args.references !== undefined && hasSplit) {
+        issue('Supply either ordered references or referenceImagePaths/referenceVideoPaths/referenceAudioPaths, not both');
+        return;
+    }
+    const refs = normalizeH3References(args);
+    if (refs.length < 1 || refs.length > 12)
+        issue('MiniMax H3 reference2video requires 1..12 total references');
+    const counts = { image: 0, video: 0, audio: 0 };
+    for (const [index, ref] of refs.entries()) {
+        counts[ref.type] += 1;
+        if (ref.type === 'video' && ref.uri !== undefined && !genaiFileUriSchema.safeParse(ref.uri).success)
+            issue(`references.${index}: video reference URI must be a genai-file:// upload`);
+    }
+    if (counts.image > 9)
+        issue('MiniMax H3 reference2video accepts at most 9 image references');
+    if (counts.video > 3)
+        issue('MiniMax H3 reference2video accepts at most 3 video references');
+    if (counts.audio > 3)
+        issue('MiniMax H3 reference2video accepts at most 3 audio references');
+    if (counts.image + counts.video < 1)
+        issue('MiniMax H3 reference2video requires at least one image or video reference (audio alone is not accepted)');
+    if (args.referenceImageShortEdge !== undefined && counts.image < 1)
+        issue('referenceImageShortEdge requires at least one image reference', ['referenceImageShortEdge']);
+    if (args.workflow === 'draft_544') {
+        if (!args.resolution || !H3_DRAFT_SIZES.includes(args.resolution))
+            issue('draft_544 requires exact 960x544 or 544x960 resolution', ['resolution']);
+        if (counts.video > 0)
+            issue('draft_544 supports image and audio references only (no video references)');
+        if (args.numInferenceSteps !== undefined)
+            issue('draft_544 uses fixed 6 inference steps; omit numInferenceSteps', ['numInferenceSteps']);
+        if (args.referenceImageShortEdge !== undefined)
+            issue('draft_544 controls reference sizing; omit referenceImageShortEdge', ['referenceImageShortEdge']);
+    }
+});
+export function normalizeH3References(args) {
+    if (args.references?.length)
+        return args.references;
+    return [
+        ...(args.referenceImagePaths ?? []).map(p => ({ type: 'image', path: p })),
+        ...(args.referenceVideoPaths ?? []).map(p => ({ type: 'video', path: p })),
+        ...(args.referenceAudioPaths ?? []).map(p => ({ type: 'audio', path: p })),
+    ];
+}
+/** Compute exact request-order labels for ordered H3 references (probing local MP4s for audio streams). */
+export function buildH3ReferenceManifest(refs) {
+    const counts = { image: 0, video: 0, audio: 0 };
+    return refs.map((ref, index) => {
+        if (ref.type === 'image') {
+            counts.image += 1;
+            return { index, type: 'image', label: `<Picture ${counts.image}>`, audioKnown: true, ...(ref.path ? { path: ref.path } : { uri: ref.uri }) };
+        }
+        if (ref.type === 'video') {
+            counts.video += 1;
+            const label = `<Video ${counts.video}>`;
+            if (ref.path) {
+                const hasAudio = probeLocalVideoHasAudio(ref.path, `references[${index}]`);
+                const soundtrackLabel = hasAudio ? `<Audio ${++counts.audio}>` : undefined;
+                return { index, type: 'video', label, ...(soundtrackLabel ? { soundtrackLabel } : {}), audioKnown: true, path: ref.path };
+            }
+            return { index, type: 'video', label, audioKnown: false, uri: ref.uri };
+        }
+        counts.audio += 1;
+        return { index, type: 'audio', label: `<Audio ${counts.audio}>`, audioKnown: true, ...(ref.path ? { path: ref.path } : { uri: ref.uri }) };
+    });
+}
 // Gateway contract (genai-gateway#13): four data URI MIME types, 15,000,000 base64 characters.
 export { GENAI_AUDIO_TYPES, GENAI_AUDIO_DATA_URI_MAX, genaiAudioUri } from './astra-genai-client.js';
 const oneOf = (a, b) => Number(a !== undefined) + Number(b !== undefined);
@@ -331,6 +604,28 @@ export function genaiSceneVoices(model) { return (cachedModel(model)?.scene?.voi
 export function genaiScenePromptLimit(model) { return cachedModel(model)?.scene?.prompt.max_chars ?? (model === 'minimax-h3' ? 8000 : 2000); }
 /** Common `text2video` or `image2video`. Only provider fields cross the wire; local output/budget controls never do. */
 export function buildGenaiVideoBody(args, operation = 'image-to-video') {
+    if (args.model === H3_VIDEO_MODEL) {
+        const start = args.imageUri === undefined && args.imagePath === undefined ? undefined : h3ImageSourceUri(args.imageUri, args.imagePath, 'start image');
+        const last = args.lastFramePath !== undefined ? h3ImageSourceUri(undefined, args.lastFramePath, 'last frame')
+            : args.lastFrameUri == null ? undefined : h3ImageSourceUri(args.lastFrameUri, undefined, 'last frame');
+        return {
+            kind: 'video', model: H3_VIDEO_MODEL, mode: GENERATION_MODES[operation],
+            input: {
+                text: args.prompt,
+                ...(start === undefined ? {} : { images: [asset(start)] }),
+                ...(last === undefined ? {} : { last_frame: asset(last) }),
+            },
+            parameters: {
+                ...(args.resolution ? sides(args.resolution) : {}),
+                fps: H3_FRAMES.fps,
+                // Gateway refuses generate_audio:false on H3; local post-download mute strips audio when generateAudio is false.
+                generate_audio: true,
+                ...(args.numFrames !== undefined ? { num_frames: args.numFrames } : args.duration != null ? { duration_seconds: args.duration } : {}),
+                ...(args.numInferenceSteps === undefined ? {} : { num_inference_steps: args.numInferenceSteps }),
+                ...(args.seed === undefined ? {} : { seed: args.seed }),
+            },
+        };
+    }
     // Local frames travel as checked data URIs until the upload step swaps them for genai-file URIs.
     const start = args.imageUri === undefined && args.imagePath === undefined ? undefined : genaiSourceUri(args.imageUri, args.imagePath);
     const last = args.lastFramePath !== undefined ? genaiSourceUri(undefined, args.lastFramePath)
@@ -350,16 +645,166 @@ export function buildGenaiVideoBody(args, operation = 'image-to-video') {
             ...negativeBody(args) },
     };
 }
-const operationSchema = z.enum(['text-to-video', 'image-to-video', 'audio-to-video', 'msr', 'scene']);
-const mediaContract = z.object({
-    width: z.number().positive(), height: z.number().positive(), fps: z.number().positive(),
-    frames: z.number().int().positive().optional(), audio: z.boolean(),
+/** Build common `reference2video` wire body for MiniMax H3 (never sends `generate_audio` or `draft_544` steps). */
+export function buildGenaiReferenceBody(args, resolveRef) {
+    const refs = normalizeH3References(args);
+    const draft = args.workflow === 'draft_544';
+    const wireRefs = refs.map((ref, index) => {
+        if (resolveRef)
+            return { type: ref.type, url: resolveRef(ref, index) };
+        if (ref.type === 'image')
+            return { type: 'image', url: h3ImageSourceUri(ref.uri, ref.path, `references[${index}]`) };
+        if (ref.type === 'audio')
+            return { type: 'audio', url: h3AudioSourceUri(ref.uri, ref.path, `references[${index}]`) };
+        if (ref.uri !== undefined)
+            return { type: 'video', url: genaiFileUriSchema.parse(ref.uri) };
+        const { bytes } = checkLocalMp4File(ref.path, `references[${index}]`);
+        return { type: 'video', url: 'data:video/mp4;base64,' + bytes.toString('base64') };
+    });
+    const h3Options = {
+        ...(draft ? { workflow: 'draft_544' } : {}),
+        ...(!draft && args.referenceImageShortEdge !== undefined ? { reference_image_short_edge: args.referenceImageShortEdge } : {}),
+    };
+    return {
+        kind: 'video',
+        model: H3_VIDEO_MODEL,
+        mode: GENERATION_MODES.reference,
+        input: { text: args.prompt, references: wireRefs },
+        parameters: {
+            ...(args.resolution ? sides(args.resolution) : {}),
+            fps: H3_FRAMES.fps,
+            ...(args.numFrames !== undefined ? { num_frames: args.numFrames } : args.duration !== undefined ? { duration_seconds: args.duration } : {}),
+            ...(!draft && args.numInferenceSteps !== undefined ? { num_inference_steps: args.numInferenceSteps } : {}),
+            ...(args.seed === undefined ? {} : { seed: args.seed }),
+            ...(Object.keys(h3Options).length ? { model_options: { h3: h3Options } } : {}),
+        },
+    };
+}
+const h3ReferenceValidationRow = z.object({
+    index: z.number().int().nonnegative(),
+    type: z.enum(['image', 'video', 'audio']),
+    label: z.string().min(1),
+    soundtrack_label: z.string().min(1).optional(),
+}).passthrough();
+const h3CommonValidationSchema = z.object({
+    resolved: z.object({
+        model: z.literal(H3_VIDEO_MODEL),
+        mode: z.enum(['text2video', 'image2video', 'reference2video']),
+        fps: z.literal(24),
+        num_frames: z.number().int().positive(),
+        width: z.number().int().positive().nullable().optional(),
+        height: z.number().int().positive().nullable().optional(),
+        workflow: z.enum(['direct', 'draft_544']).optional(),
+        num_inference_steps: z.number().int().positive().optional(),
+        references: z.array(h3ReferenceValidationRow).optional(),
+    }).passthrough(),
+    warnings: z.array(z.object({ code: z.string() }).passthrough()).default([]),
 });
+/** Confirm `/v1/generations/validate` agrees with the planned H3 frames, dimensions, workflow and request-order reference labels. */
+export function checkH3CommonValidation(mode, args, result, manifest) {
+    const parsed = h3CommonValidationSchema.parse(result);
+    const { resolved } = parsed;
+    if (resolved.mode !== mode)
+        throw new Error(`genai_h3_validation: expected mode ${mode}, gateway resolved ${resolved.mode}`);
+    const expectedFrames = h3CommonFrames(args);
+    if (resolved.num_frames !== expectedFrames) {
+        throw new Error(`genai_h3_frames: gateway renders ${resolved.num_frames} frames; request expects ${expectedFrames}`);
+    }
+    if (args.resolution) {
+        const { width, height } = sides(args.resolution);
+        if (resolved.width !== width || resolved.height !== height) {
+            throw new Error(`genai_h3_resolution: gateway resolved ${resolved.width}x${resolved.height}; request expects ${args.resolution}`);
+        }
+    }
+    if (mode === 'reference2video') {
+        const expectedWorkflow = args.workflow ?? 'direct';
+        if (resolved.workflow && resolved.workflow !== expectedWorkflow) {
+            throw new Error(`genai_h3_workflow: gateway resolved ${resolved.workflow}; request expects ${expectedWorkflow}`);
+        }
+        if (expectedWorkflow === 'draft_544' && resolved.num_inference_steps !== 6) {
+            throw new Error(`genai_h3_draft: gateway resolved ${resolved.num_inference_steps} steps for draft_544; expected 6`);
+        }
+        const refs = normalizeH3References(args);
+        const rows = resolved.references ?? [];
+        if (rows.length !== refs.length) {
+            throw new Error(`genai_h3_reference_labels: gateway resolved ${rows.length} references; request sent ${refs.length}`);
+        }
+        const counts = { image: 0, video: 0, audio: 0 };
+        const validLabels = new Set();
+        for (let i = 0; i < refs.length; i++) {
+            const row = rows[i];
+            const expected = manifest?.[i];
+            if (row.index !== i || row.type !== refs[i].type) {
+                throw new Error(`genai_h3_reference_labels: reference ${i} mismatch (${row.index}/${row.type} vs ${i}/${refs[i].type})`);
+            }
+            if (row.type === 'image') {
+                counts.image += 1;
+                const want = `<Picture ${counts.image}>`;
+                if (row.label !== want || row.soundtrack_label) {
+                    throw new Error(`genai_h3_reference_labels: reference ${i} resolved ${row.label}; expected ${want}`);
+                }
+                validLabels.add(want);
+            }
+            else if (row.type === 'video') {
+                counts.video += 1;
+                const want = `<Video ${counts.video}>`;
+                if (row.label !== want) {
+                    throw new Error(`genai_h3_reference_labels: reference ${i} resolved ${row.label}; expected ${want}`);
+                }
+                validLabels.add(want);
+                if (expected?.audioKnown && Boolean(row.soundtrack_label) !== Boolean(expected.soundtrackLabel)) {
+                    throw new Error(`genai_h3_reference_labels: video reference ${i} audio track disagreed with local probe`);
+                }
+                if (row.soundtrack_label) {
+                    counts.audio += 1;
+                    const wantSound = `<Audio ${counts.audio}>`;
+                    if (row.soundtrack_label !== wantSound) {
+                        throw new Error(`genai_h3_reference_labels: video reference ${i} soundtrack resolved ${row.soundtrack_label}; expected ${wantSound}`);
+                    }
+                    validLabels.add(wantSound);
+                }
+            }
+            else {
+                counts.audio += 1;
+                const want = `<Audio ${counts.audio}>`;
+                if (row.label !== want || row.soundtrack_label) {
+                    throw new Error(`genai_h3_reference_labels: reference ${i} resolved ${row.label}; expected ${want}`);
+                }
+                validLabels.add(want);
+            }
+        }
+        const referencedTags = [...args.prompt.matchAll(/<(Picture|Video|Audio)\s+(\d+)>/g)].map(m => `<${m[1]} ${m[2]}>`);
+        const unknown = referencedTags.filter(tag => !validLabels.has(tag));
+        if (unknown.length) {
+            throw new Error(`genai_h3_reference_labels: prompt mentions ${[...new Set(unknown)].join(', ')}, outside resolved labels [${[...validLabels].join(', ')}]`);
+        }
+    }
+    return parsed;
+}
+const operationSchema = z.enum(['text-to-video', 'image-to-video', 'audio-to-video', 'msr', 'scene', 'reference']);
+const mediaContract = z.object({
+    width: z.number().positive().optional(), height: z.number().positive().optional(), fps: z.number().positive(),
+    frames: z.number().int().positive().optional(), audio: z.boolean(),
+    channels: z.number().int().positive().optional(),
+}).refine(m => (m.width === undefined) === (m.height === undefined), 'width and height must be paired');
 /** The clip a request delivers. A scene's clip has the storyboard's frames, cut back from what the gateway renders. */
 export function msrOutputContract(operation, args) {
     if (operation === 'scene') {
         const scene = args;
         return mediaContract.parse({ ...sides(scene.resolution), fps: Number(scene.fps ?? 24), frames: sceneFrames(scene), audio: scene.generateAudio !== false });
+    }
+    if (operation === 'reference' || (['text-to-video', 'image-to-video'].includes(operation) && args.model === H3_VIDEO_MODEL)) {
+        const frames = h3CommonFrames({
+            numFrames: typeof args.numFrames === 'number' ? args.numFrames : undefined,
+            duration: typeof args.duration === 'number' ? args.duration : null,
+        });
+        return mediaContract.parse({
+            ...(typeof args.resolution === 'string' && args.resolution ? sides(args.resolution) : {}),
+            fps: H3_FRAMES.fps,
+            frames,
+            audio: args.generateAudio !== false,
+            ...(args.generateAudio !== false ? { channels: 2 } : {}),
+        });
     }
     const direct = operation === 'msr';
     if (!direct && !(operation === 'image-to-video' && Array.isArray(args.references) && args.references.length))
@@ -379,9 +824,10 @@ function sceneNativeContract(args) {
 }
 function checkOutput(file, expected, counted = false) {
     const probe = JSON.parse(execFileSync('ffprobe', ['-v', 'error', ...(expected || counted ? ['-count_frames'] : []),
-        '-show_entries', 'stream=codec_type,width,height,avg_frame_rate,nb_read_frames,duration:format=duration', '-of', 'json', file], { encoding: 'utf8', timeout: 120_000 }));
+        '-show_entries', 'stream=codec_type,width,height,avg_frame_rate,nb_read_frames,duration,channels:format=duration', '-of', 'json', file], { encoding: 'utf8', timeout: 120_000 }));
     const video = probe.streams?.find((s) => s.codec_type === 'video');
-    if (!video?.width || !(Number(probe.format?.duration) > 0))
+    const formatDuration = Number(probe.format?.duration);
+    if (!video?.width || !video?.height || !(formatDuration > 0))
         throw new Error('GenAI result has no usable video stream');
     if (!expected && !counted)
         return;
@@ -389,11 +835,16 @@ function checkOutput(file, expected, counted = false) {
     const frames = Number(video.nb_read_frames);
     const [n, d] = String(video.avg_frame_rate).split('/').map(Number);
     const fps = n / d;
+    const videoDuration = video.duration !== undefined ? Number(video.duration) : formatDuration;
+    const audioDuration = audio.length ? (audio[0].duration !== undefined ? Number(audio[0].duration) : formatDuration) : 0;
     if (!(frames > 1 && fps > 0) || audio.length !== Number(expected?.audio ?? true) ||
-        expected && (video.width !== expected.width || video.height !== expected.height || Math.abs(fps - expected.fps) > 0.001 ||
-            expected.frames !== undefined && frames !== expected.frames) ||
-        !(Math.abs(Number(video.duration) - frames / fps) <= 0.5 / fps) ||
-        audio.length && !(Math.abs(Number(audio[0].duration) - frames / fps) <= Math.max(0.1, 1 / fps)))
+        expected && ((expected.width !== undefined && video.width !== expected.width) ||
+            (expected.height !== undefined && video.height !== expected.height) ||
+            Math.abs(fps - expected.fps) > 0.001 ||
+            (expected.frames !== undefined && frames !== expected.frames) ||
+            (expected.channels !== undefined && audio.length > 0 && Number(audio[0].channels) !== expected.channels)) ||
+        !(Math.abs(videoDuration - frames / fps) <= 0.5 / fps) ||
+        audio.length && !(Math.abs(audioDuration - frames / fps) <= Math.max(0.1, 1 / fps)))
         throw new Error('GenAI result does not match the requested video frames, rate, geometry or audio');
 }
 // Receipts written before 2026-11-25 name provider routes and carry other fields; they stay readable.
@@ -402,7 +853,9 @@ const receiptSchema = z.object({
     expected: mediaContract.optional(), native: mediaContract.optional(),
     h3Stage: z.union([z.literal(0), z.literal(1), z.literal(2)]).optional(),
     sourceJobId: z.string().optional(),
-    requestId: z.string().optional(), requestPath: z.string().optional(), submittedAt: z.string().optional(),
+    requestId: z.string().optional(), requestPath: z.string().optional(),
+    submittedSha256: z.string().regex(/^[a-f0-9]{64}$/).optional(),
+    submittedAt: z.string().optional(),
     videoPath: z.string(), jobId: z.string().min(1).optional(),
     status: z.enum(['submitting', 'submitted', 'completed']), sha256: z.string().optional(), nativeSha256: z.string().optional(), nativePath: z.string().optional(),
     conditioningAudioSha256: z.string().regex(/^[a-f0-9]{64}$/).optional(),
@@ -425,14 +878,17 @@ async function withSceneSubmission(file, submit) {
         await release();
     }
 }
-/** Find the job of a scene whose response was lost: the same X-Request-Id with the same body returns the job the first
+/** Find the job of a scene or H3 common request whose response was lost: the same X-Request-Id with the same body returns the job the first
  * request made, or makes it if that request never arrived. Either way one render exists. */
 async function replayScene(receipt, receiptPath, signal) {
     if (!receipt.requestId || !receipt.requestPath || !fs.existsSync(receipt.requestPath))
         throw new Error('GenAI submission identity is unknown; inspect server usage before retrying.');
     if (!receipt.submittedAt || !(Date.now() - Date.parse(receipt.submittedAt) < GENAI_SCENE_REPLAY_WINDOW_MS))
         throw new Error('genai_replay_window_passed: the gateway may no longer tie request ' + receipt.requestId + ' to its job; check GET /v1/jobs before planning again');
-    const body = JSON.parse(fs.readFileSync(receipt.requestPath, 'utf8'));
+    const raw = fs.readFileSync(receipt.requestPath, 'utf8');
+    if (receipt.submittedSha256 && createHash('sha256').update(raw).digest('hex') !== receipt.submittedSha256)
+        throw new Error('GenAI saved submission body changed before recovery; inspect before retrying.');
+    const body = JSON.parse(raw);
     const jobId = accepted(await requestGenai('POST', GENERATIONS_ROUTE, body, SUBMIT_TIMEOUT_MS, undefined, signal, receipt.requestId));
     const linked = { ...receipt, jobId, status: 'submitted' };
     atomicJson(receiptPath, linked);
@@ -446,6 +902,12 @@ function deliverScene(native, expected, cut) {
         '-frames:v', String(expected.frames), '-t', String(seconds), '-c:v', 'libx264', '-crf', '16', '-preset', 'fast',
         ...(expected.audio ? ['-c:a', 'aac', '-b:a', '192k'] : ['-an']), '-movflags', '+faststart', cut], { timeout: 120_000 });
 }
+/** Strip the generated soundtrack losslessly when a caller requests a muted H3 clip of unchanged length. */
+function muteVideo(native, cut) {
+    execFileSync('ffmpeg', ['-nostdin', '-v', 'error', '-n', '-i', native, '-map', '0:v:0',
+        '-c:v', 'copy', '-an', '-movflags', '+faststart', cut], { timeout: 120_000 });
+}
+const REPLAYABLE_OPERATIONS = new Set(['scene', 'video2video', 'h3-upscale', 'text2video', 'image2video', 'reference2video']);
 export async function getGenaiVideoStatus(input, planned, binding) {
     let receipt = receiptSchema.parse(JSON.parse(fs.readFileSync(input.receiptPath, 'utf8')));
     if (binding && (path.resolve(receipt.videoPath) !== path.resolve(binding.target) ||
@@ -456,12 +918,15 @@ export async function getGenaiVideoStatus(input, planned, binding) {
     if (receipt.baseUrl !== astraGenaiBaseUrl())
         throw new Error('GenAI receipt belongs to a different server; restore ASTRA_GENAI_URL before recovery.');
     if (!receipt.jobId) {
-        if (!['scene', 'video2video', 'h3-upscale'].includes(receipt.operation))
+        if (binding?.jobId)
+            throw new Error('GenAI receipt lacks job ID while managed state already recorded a provider job; inspect before replaying.');
+        if (!REPLAYABLE_OPERATIONS.has(receipt.operation))
             throw new Error('GenAI submission identity is unknown; inspect server usage before retrying.');
         receipt = await withSceneSubmission(input.receiptPath, async () => {
             const current = receiptSchema.parse(JSON.parse(fs.readFileSync(input.receiptPath, 'utf8')));
             if (current.requestId !== receipt.requestId || current.requestPath !== receipt.requestPath ||
-                current.baseUrl !== receipt.baseUrl || current.videoPath !== receipt.videoPath || current.fingerprint !== receipt.fingerprint)
+                current.baseUrl !== receipt.baseUrl || current.videoPath !== receipt.videoPath || current.fingerprint !== receipt.fingerprint ||
+                current.submittedSha256 !== receipt.submittedSha256)
                 throw new Error('GenAI receipt changed before recovery. Check the current submission.');
             return current.jobId ? current : replayScene(current, input.receiptPath, input.signal);
         });
@@ -491,6 +956,12 @@ export async function getGenaiVideoStatus(input, planned, binding) {
     const job = generationSchema.parse(await requestGenai('GET', GENERATIONS_ROUTE + '/' + encodeURIComponent(jobId)));
     if (job.id !== jobId)
         throw new Error('GenAI status job ID mismatch');
+    if (H3_COMMON_MODES.has(receipt.operation)) {
+        if (typeof job.model === 'string' && receipt.model && job.model !== receipt.model)
+            throw new Error('GenAI status model mismatch');
+        if (typeof job.mode === 'string' && job.mode !== receipt.operation)
+            throw new Error('GenAI status mode mismatch');
+    }
     const status = STATUS[job.status];
     // The gateway's own failed status is terminal job evidence (managed routing frees the slot).
     if (status === 'failed' || status === 'cancelled')
@@ -512,7 +983,7 @@ export async function getGenaiVideoStatus(input, planned, binding) {
         bytes = await requestGenaiMedia(url.pathname, undefined, GENERATIONS_ROUTE);
     }
     else {
-        if ((receipt.h3Stage !== undefined || receipt.operation === 'video2video') && new URL(output.url, receipt.baseUrl).origin !== receipt.baseUrl)
+        if ((receipt.h3Stage !== undefined || receipt.operation === 'video2video' || H3_COMMON_MODES.has(receipt.operation)) && new URL(output.url, receipt.baseUrl).origin !== receipt.baseUrl)
             throw new Error('H3 result belongs to another gateway origin.');
         bytes = await downloadGenaiResult(output.url);
     }
@@ -528,8 +999,18 @@ export async function getGenaiVideoStatus(input, planned, binding) {
             checkOutput(temp, receipt.native, true);
             if (!expected)
                 throw new Error('GenAI scene receipt has no delivery contract; retain the receipt');
-            if (expected.frames !== receipt.native.frames || expected.audio !== receipt.native.audio) {
+            if (expected.frames !== receipt.native.frames) {
                 deliverScene(temp, expected, cut);
+                checkOutput(cut, expected, true);
+                delivered = cut;
+            }
+            else if (expected.audio !== receipt.native.audio) {
+                if (!expected.audio) {
+                    muteVideo(temp, cut);
+                }
+                else {
+                    deliverScene(temp, expected, cut);
+                }
                 checkOutput(cut, expected, true);
                 delivered = cut;
             }
@@ -539,7 +1020,15 @@ export async function getGenaiVideoStatus(input, planned, binding) {
         const final = fs.readFileSync(delivered), sha256 = createHash('sha256').update(final).digest('hex');
         const nativePath = delivered !== temp ? receipt.videoPath + '.native.mp4' : undefined;
         const nativeSha256 = receipt.native ? createHash('sha256').update(bytes).digest('hex') : undefined;
-        for (const [source, target, digest] of [[delivered, receipt.videoPath, sha256], ...(nativePath ? [[temp, nativePath, nativeSha256]] : [])]) {
+        const publishPairs = [
+            ...(nativePath ? [[temp, nativePath, nativeSha256]] : []),
+            [delivered, receipt.videoPath, sha256],
+        ];
+        for (const [, target, digest] of publishPairs) {
+            if (fs.existsSync(target) && createHash('sha256').update(fs.readFileSync(target)).digest('hex') !== digest)
+                throw new Error('GenAI video output conflicts with download');
+        }
+        for (const [source, target, digest] of publishPairs) {
             try {
                 fs.linkSync(source, target);
             }
@@ -565,7 +1054,9 @@ export { GENAI_MSR_INLINE_MAX_BYTES } from './astra-genai-upload.js';
  * A supplied A2V track stays inline as before. */
 export async function prepareGenaiSources(body) {
     let supported = true;
-    const edit = body.mode === 'video2video';
+    const mode = body.mode;
+    const edit = mode === 'video2video';
+    const ref2v = mode === 'reference2video';
     const send = async (uri) => {
         const match = /^data:([^;,]+);base64,(.*)$/s.exec(uri);
         if (!match)
@@ -576,6 +1067,8 @@ export async function prepareGenaiSources(body) {
         const id = uploadable ? await uploadGenaiFile(bytes, match[1]) : undefined;
         if (edit && !id && /^(audio|video)\//.test(match[1]))
             throw new Error('genai_edit_upload_required: the gateway must accept the video and audio files before the edit can render.');
+        if (ref2v && !id && match[1] === 'video/mp4')
+            throw new Error('genai_reference_upload_required: the gateway must accept MP4 uploads before MiniMax H3 reference2video can render.');
         if (uploadable && id === undefined)
             supported = false;
         return id ?? `data:${match[1]};base64,${bytes.toString('base64')}`;
@@ -605,12 +1098,15 @@ export async function prepareGenaiSources(body) {
 const genaiModes = {
     astra_genai_text2video: 'text2video', astra_genai_img2video: 'image2video',
     astra_genai_audio2video: 'audio2video', astra_genai_msr: 'msr',
+    astra_genai_reference: 'reference2video',
 };
-/** Both planning and submission check version-dependent inputs against what `GET /v1/models` lists for the mode. A scene is
+/** Both planning and submission check version-dependent inputs against what `GET /v1/models` lists for the mode. A scene or H3 common request is
  * checked whole by `/v1/generations/validate` instead. */
 export async function checkGenaiVideoOptions(tool, args) {
     const mode = genaiModes[tool];
     if (!mode)
+        return;
+    if (tool === 'astra_genai_reference' || args.model === H3_VIDEO_MODEL)
         return;
     const wireFields = {
         seed: 'seed', numInferenceSteps: 'num_inference_steps', guidance: 'guidance', lora: 'lora', numGeneratedKeyframes: 'num_generated_keyframes',
@@ -661,12 +1157,261 @@ function claimReceipt(receiptPath, receipt) {
 }
 // Allow a minute for the gateway to replace a pod while the remote GPU job keeps running.
 const H3_STATUS_RETRIES = 12;
+/** Prepare, upload and validate an H3 T2V, I2V or R2V request without concatenating large MP4s into a single base64 string. */
+export async function prepareAndValidateGenaiH3(operation, args) {
+    const mode = GENERATION_MODES[operation];
+    const refArgs = operation === 'reference' ? args : undefined;
+    const videoArgs = operation !== 'reference' ? args : undefined;
+    const manifest = refArgs ? buildH3ReferenceManifest(normalizeH3References(refArgs)) : undefined;
+    const hashFile = (file) => createHash('sha256').update(fs.readFileSync(file)).digest('hex');
+    const hashMediaEntry = (kind, uri, file, label = kind) => {
+        if (file !== undefined) {
+            if (kind === 'image') {
+                const bytes = fs.readFileSync(file);
+                checkH3ImageAspectBytes(bytes, label);
+                return { kind, sha256: createHash('sha256').update(bytes).digest('hex'), size: bytes.length };
+            }
+            if (kind === 'video') {
+                const { bytes, sha256 } = checkLocalMp4File(file, label);
+                return { kind, sha256, size: bytes.length };
+            }
+            const ext = path.extname(file).toLowerCase();
+            if (!GENAI_AUDIO_TYPES[ext])
+                throw new Error('GenAI audioPath must be .wav, .mp3, .m4a, .ogg or .opus');
+            const stat = fs.statSync(file);
+            if (!stat.isFile() || stat.size > UPLOAD_MAX_BYTES)
+                throw new Error(`${label} must be a regular audio file within 32 MiB`);
+            probeLocalAudio(file, label);
+            return { kind, sha256: hashFile(file), size: stat.size };
+        }
+        if (kind === 'image')
+            return { kind, uri: h3ImageSourceUri(uri, undefined, label) };
+        if (kind === 'audio')
+            return { kind, uri: h3AudioSourceUri(uri, undefined, label) };
+        return { kind, uri: genaiFileUriSchema.parse(uri) };
+    };
+    const intentDescriptor = refArgs
+        ? {
+            mode, model: H3_VIDEO_MODEL, prompt: refArgs.prompt,
+            resolution: refArgs.resolution ?? null, fps: H3_FRAMES.fps,
+            duration: refArgs.duration ?? null, numFrames: refArgs.numFrames ?? null,
+            numInferenceSteps: refArgs.numInferenceSteps ?? null, seed: refArgs.seed ?? null,
+            referenceImageShortEdge: refArgs.referenceImageShortEdge ?? null,
+            workflow: refArgs.workflow, generateAudio: refArgs.generateAudio,
+            references: normalizeH3References(refArgs).map((ref, idx) => hashMediaEntry(ref.type, ref.uri, ref.path, `references[${idx}]`)),
+        }
+        : {
+            mode, model: H3_VIDEO_MODEL, prompt: videoArgs.prompt,
+            resolution: videoArgs.resolution ?? null, fps: H3_FRAMES.fps,
+            duration: videoArgs.duration ?? null, numFrames: videoArgs.numFrames ?? null,
+            numInferenceSteps: videoArgs.numInferenceSteps ?? null, seed: videoArgs.seed ?? null,
+            generateAudio: videoArgs.generateAudio,
+            ...(videoArgs.imageUri !== undefined || videoArgs.imagePath !== undefined
+                ? { start: hashMediaEntry('image', videoArgs.imageUri, videoArgs.imagePath, 'start image') } : {}),
+            ...(videoArgs.lastFrameUri != null || videoArgs.lastFramePath !== undefined
+                ? { last: hashMediaEntry('image', videoArgs.lastFrameUri ?? undefined, videoArgs.lastFramePath, 'last frame') } : {}),
+        };
+    const fingerprint = createHash('sha256').update(JSON.stringify(intentDescriptor)).digest('hex');
+    const buildUploadedBody = async () => {
+        let uploadSupported = true;
+        let uploadedLocal = false;
+        const uploadBytes = async (bytes, contentType, required, errorPrefix) => {
+            const canUpload = uploadSupported && genaiUploadable(bytes, contentType);
+            const id = canUpload ? await uploadGenaiFile(bytes, contentType) : undefined;
+            if (id) {
+                uploadedLocal = true;
+                return id;
+            }
+            if (required)
+                throw new Error(`${errorPrefix}: the gateway must accept ${contentType} uploads before submission.`);
+            if (canUpload && id === undefined)
+                uploadSupported = false;
+            return `data:${contentType};base64,${bytes.toString('base64')}`;
+        };
+        const resolveImage = async (uri, file, label = 'image') => {
+            if (file !== undefined) {
+                const bytes = fs.readFileSync(file);
+                checkH3ImageAspectBytes(bytes, label);
+                const meta = imageMetadata(bytes);
+                return uploadBytes(bytes, meta.mimeType, false, 'genai_h3_upload_required');
+            }
+            const checked = h3ImageSourceUri(uri, undefined, label);
+            const match = /^data:([^;,]+);base64,(.*)$/s.exec(checked);
+            if (!match)
+                return checked;
+            return uploadBytes(Buffer.from(match[2], 'base64'), match[1], false, 'genai_h3_upload_required');
+        };
+        const resolveAudio = async (uri, file, label = 'audio') => {
+            if (file !== undefined) {
+                const ext = path.extname(file).toLowerCase();
+                const mime = GENAI_AUDIO_TYPES[ext];
+                if (!mime)
+                    throw new Error('GenAI audioPath must be .wav, .mp3, .m4a, .ogg or .opus');
+                probeLocalAudio(file, label);
+                return uploadBytes(fs.readFileSync(file), mime, false, 'genai_h3_upload_required');
+            }
+            const checked = h3AudioSourceUri(uri, undefined, label);
+            const match = /^data:([^;,]+);base64,(.*)$/s.exec(checked);
+            if (!match)
+                return checked;
+            return uploadBytes(Buffer.from(match[2], 'base64'), match[1], false, 'genai_h3_upload_required');
+        };
+        const resolveVideo = async (uri, file, label = 'video') => {
+            if (file !== undefined) {
+                const { bytes } = checkLocalMp4File(file, label);
+                return uploadBytes(bytes, 'video/mp4', true, 'genai_reference_upload_required');
+            }
+            return genaiFileUriSchema.parse(uri);
+        };
+        let body;
+        if (refArgs) {
+            const refs = normalizeH3References(refArgs);
+            const resolvedUrls = [];
+            for (const [index, ref] of refs.entries()) {
+                const label = `references[${index}]`;
+                if (ref.type === 'image')
+                    resolvedUrls.push(await resolveImage(ref.uri, ref.path, label));
+                else if (ref.type === 'audio')
+                    resolvedUrls.push(await resolveAudio(ref.uri, ref.path, label));
+                else
+                    resolvedUrls.push(await resolveVideo(ref.uri, ref.path, label));
+            }
+            body = buildGenaiReferenceBody(refArgs, (_ref, index) => resolvedUrls[index]);
+        }
+        else {
+            const start = videoArgs.imageUri !== undefined || videoArgs.imagePath !== undefined
+                ? await resolveImage(videoArgs.imageUri, videoArgs.imagePath, 'start image') : undefined;
+            const last = videoArgs.lastFramePath !== undefined || videoArgs.lastFrameUri != null
+                ? await resolveImage(videoArgs.lastFrameUri ?? undefined, videoArgs.lastFramePath, 'last frame') : undefined;
+            body = {
+                kind: 'video', model: H3_VIDEO_MODEL, mode,
+                input: {
+                    text: videoArgs.prompt,
+                    ...(start === undefined ? {} : { images: [asset(start)] }),
+                    ...(last === undefined ? {} : { last_frame: asset(last) }),
+                },
+                parameters: {
+                    ...(videoArgs.resolution ? sides(videoArgs.resolution) : {}),
+                    fps: H3_FRAMES.fps,
+                    generate_audio: true,
+                    ...(videoArgs.numFrames !== undefined ? { num_frames: videoArgs.numFrames } : videoArgs.duration != null ? { duration_seconds: videoArgs.duration } : {}),
+                    ...(videoArgs.numInferenceSteps === undefined ? {} : { num_inference_steps: videoArgs.numInferenceSteps }),
+                    ...(videoArgs.seed === undefined ? {} : { seed: videoArgs.seed }),
+                },
+            };
+        }
+        const serializedBytes = Buffer.byteLength(JSON.stringify(body));
+        if (serializedBytes > GENAI_MSR_INLINE_MAX_BYTES) {
+            throw new Error(`msr_body_too_large: the gateway did not take the chunked upload and the inline request is ${(serializedBytes / 1e6).toFixed(1)} MB (limit 8 MB); nothing was submitted.`);
+        }
+        return { body, uploadedLocal };
+    };
+    let built = await buildUploadedBody();
+    let validated;
+    try {
+        validated = await requestGenai('POST', GENERATIONS_ROUTE + '/validate', built.body, 120_000);
+    }
+    catch (error) {
+        // Only re-upload when we actually uploaded cached local bytes and the gateway reports a stale genai-file.
+        if (built.uploadedLocal && error instanceof GenaiRequestError && [400, 422].includes(error.httpStatus) && GENAI_FILE_GONE.test(error.message)) {
+            forgetGenaiUploads();
+            built = await buildUploadedBody();
+            validated = await requestGenai('POST', GENERATIONS_ROUTE + '/validate', built.body, 120_000);
+        }
+        else {
+            throw error;
+        }
+    }
+    const validation = checkH3CommonValidation(mode, refArgs ?? {
+        prompt: videoArgs.prompt,
+        resolution: videoArgs.resolution,
+        numFrames: videoArgs.numFrames,
+        duration: videoArgs.duration,
+        numInferenceSteps: videoArgs.numInferenceSteps,
+    }, validated, manifest);
+    return { submitted: built.body, fingerprint, validation, manifest };
+}
+/** MiniMax H3 T2V, I2V and R2V through `/v1/generations/validate` + idempotent `X-Request-Id` submission. */
+async function generateGenaiH3Common(operation, args, signal, polling = {}) {
+    requireAstraGenaiKey();
+    requireH3Origin();
+    const mode = GENERATION_MODES[operation];
+    const draft = operation === 'reference' && args.workflow === 'draft_544';
+    const expected = msrOutputContract(operation, args);
+    const native = mediaContract.parse({
+        ...(args.resolution ? sides(args.resolution) : {}),
+        fps: H3_FRAMES.fps,
+        frames: h3CommonFrames(args),
+        audio: true,
+        channels: 2,
+    });
+    const videoPath = resolveOutputFile(args.outputPath || process.cwd(), args.filename || `genai-${Date.now()}.mp4`, 'video');
+    const receiptPath = videoPath + '.astra-genai.json';
+    const finish = async (warnings) => {
+        const result = await pollGenaiJob(() => getGenaiVideoStatus({ receiptPath, download: true, signal, onJobCompleted: polling.onJobCompleted }, expected), `GenAI H3 video is still pending; recover using receiptPath ${receiptPath}, never resubmit.`, signal, polling.statusRetries ?? H3_STATUS_RETRIES);
+        return { ...result, receiptPath, ...(warnings?.length ? { warnings } : {}) };
+    };
+    let prepared;
+    try {
+        prepared = await prepareAndValidateGenaiH3(operation, args);
+    }
+    catch (error) {
+        throw new GenaiRequestError((error instanceof Error ? error.message : String(error)) + '; no generation was requested', true, error instanceof GenaiRequestError ? error.httpStatus : 422);
+    }
+    const { submitted, fingerprint, validation } = prepared;
+    if (fs.existsSync(receiptPath)) {
+        const previous = receiptSchema.parse(JSON.parse(fs.readFileSync(receiptPath, 'utf8')));
+        if (previous.baseUrl !== astraGenaiBaseUrl() || previous.operation !== mode || previous.fingerprint !== fingerprint || previous.videoPath !== videoPath)
+            throw new Error('GenAI output receipt conflicts with this request; use a distinct output path.');
+        return finish(validation.warnings);
+    }
+    if (fs.existsSync(videoPath))
+        throw new Error('GenAI output already exists');
+    requireEpisodeDispatch('video', videoPath, args);
+    await withSceneSubmission(receiptPath, async () => {
+        signal?.throwIfAborted();
+        const rawSubmitted = JSON.stringify(submitted);
+        const submittedSha256 = createHash('sha256').update(rawSubmitted).digest('hex');
+        const requestPath = `${videoPath}.${randomUUID()}.generation.json`;
+        fs.writeFileSync(requestPath, rawSubmitted, { flag: 'wx', mode: 0o600 });
+        const requestId = `h3-${mode}-` + createHash('sha256').update(fingerprint + '\n' + videoPath).digest('hex');
+        const receipt = {
+            version: 1, baseUrl: astraGenaiBaseUrl(), operation: mode, model: H3_VIDEO_MODEL,
+            ...(draft ? { h3Stage: 0 } : {}),
+            fingerprint, submittedSha256, videoPath, expected, native,
+            requestId, requestPath, submittedAt: new Date().toISOString(), status: 'submitting',
+        };
+        if (!claimReceipt(receiptPath, receipt)) {
+            fs.rmSync(requestPath, { force: true });
+            throw new Error('GenAI receipt appeared during validation. Resume the existing submission.');
+        }
+        let jobId;
+        try {
+            jobId = accepted(await requestGenai('POST', GENERATIONS_ROUTE, submitted, SUBMIT_TIMEOUT_MS, undefined, signal, requestId));
+        }
+        catch (error) {
+            if (error instanceof GenaiSubmissionCancelled || (error instanceof GenaiRequestError && error.terminal)) {
+                fs.rmSync(receiptPath, { force: true });
+                fs.rmSync(requestPath, { force: true });
+            }
+            throw error;
+        }
+        atomicJson(receiptPath, { ...receipt, jobId, status: 'submitted' });
+        recordVideoSubmission(jobId);
+    });
+    return finish(validation.warnings);
+}
 export async function generateGenaiVideo(operation, input, signal, polling = {}) {
     signal?.throwIfAborted();
     if (operation === 'scene')
         return generateGenaiScene(genaiSceneSchema.parse(input), signal, polling);
+    if (operation === 'reference')
+        return generateGenaiH3Common('reference', genaiReferenceSchema.parse(input), signal, polling);
     const args = (operation === 'msr' ? genaiMsrSchema : operation === 'audio-to-video' ? genaiAudioToVideoSchema
         : operation === 'text-to-video' ? genaiTextToVideoSchema : genaiImageToVideoSchema).parse(input);
+    if ((operation === 'text-to-video' || operation === 'image-to-video') && 'model' in args && args.model === H3_VIDEO_MODEL) {
+        return generateGenaiH3Common(operation, args, signal, polling);
+    }
     requireAstraGenaiKey();
     const body = operation === 'msr' ? buildGenaiMsrBody(args) : operation === 'audio-to-video'
         ? buildGenaiAudioBody(args) : buildGenaiVideoBody(args, operation);
@@ -839,9 +1584,9 @@ export async function upscaleH3Video(input) {
     let current = path.resolve(receiptPath);
     let parent = receiptSchema.parse(JSON.parse(fs.readFileSync(current, 'utf8')));
     if (parent.baseUrl !== astraGenaiBaseUrl() || parent.model !== 'minimax-h3' ||
-        !['scene', 'h3-upscale'].includes(parent.operation) ||
-        !parent.native || !parent.expected || parent.h3Stage === undefined)
-        throw new Error('Use the receipt of a staged H3 scene from this gateway.');
+        !['scene', 'reference2video', 'h3-upscale'].includes(parent.operation) ||
+        !parent.native?.width || !parent.native?.height || !parent.expected?.width || !parent.expected?.height || parent.h3Stage === undefined)
+        throw new Error('Use the receipt of a staged H3 scene or draft_544 reference2video from this gateway.');
     const firstLevel = parent.h3Stage;
     if (firstLevel > level)
         throw new Error('The receipt is already above the requested level.');
@@ -856,6 +1601,8 @@ export async function upscaleH3Video(input) {
         const videoPath = parent.videoPath.replace(/\.mp4$/i, '') + '.level' + next + '.mp4';
         current = videoPath + '.astra-genai.json';
         const twice = (media) => ({ ...media, width: media.width * 2, height: media.height * 2 });
+        const expectedNext = twice(parent.expected);
+        const nativeNext = twice(parent.native);
         const requestPath = current + '.' + fingerprint + '.request.json';
         if (!fs.existsSync(current)) {
             if (fs.existsSync(videoPath))
@@ -863,12 +1610,15 @@ export async function upscaleH3Video(input) {
             atomicJson(requestPath, body);
             claimReceipt(current, { version: 1, operation: 'h3-upscale', model: 'minimax-h3', h3Stage: next,
                 sourceJobId: parent.jobId, baseUrl: parent.baseUrl, videoPath, fingerprint, requestPath,
+                submittedSha256: createHash('sha256').update(fs.readFileSync(requestPath, 'utf8')).digest('hex'),
                 submittedAt: new Date().toISOString(), requestId: 'h3-upscale-' + fingerprint, status: 'submitting',
-                expected: twice(parent.expected), native: twice(parent.native) });
+                expected: expectedNext, native: nativeNext });
         }
         const saved = receiptSchema.parse(JSON.parse(fs.readFileSync(current, 'utf8')));
         if (saved.fingerprint !== fingerprint || saved.sourceJobId !== parent.jobId || saved.baseUrl !== parent.baseUrl ||
-            saved.videoPath !== videoPath || saved.h3Stage !== next || saved.operation !== 'h3-upscale')
+            saved.videoPath !== videoPath || saved.h3Stage !== next || saved.operation !== 'h3-upscale' ||
+            JSON.stringify(saved.expected) !== JSON.stringify(expectedNext) ||
+            JSON.stringify(saved.native) !== JSON.stringify(nativeNext))
             throw new Error('H3 upscale receipt belongs to a different source.');
         result = await pollGenaiJob(() => getGenaiVideoStatus({ receiptPath: current, download: true }), 'H3 upscale is pending. Resume with the same source receipt.', undefined, H3_STATUS_RETRIES);
         parent = receiptSchema.parse(JSON.parse(fs.readFileSync(current, 'utf8')));

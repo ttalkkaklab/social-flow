@@ -83,6 +83,16 @@ const lightingChangeSchema = z.object({
 const editorialNote = z.string().trim().min(1).optional().describe('Why this lighting serves shot.feel and shot.info. Editorial only; never sent to models.');
 const inheritSceneLightingSchema = z.object({
     mode: z.literal('inherit_scene'),
+    keyDirection: lightingKeyDirectionEnum.optional(),
+    contrastLevel: lightingContrastEnum.optional(),
+    faceExposure: lightingFaceEnum.optional(),
+    backlight: lightingBacklightSchema.optional(),
+    eyeLight: lightingEyeSchema.optional(),
+    backgroundFalloff: lightingFalloffEnum.optional(),
+    motivatedLightProp: lightingPropSchema.optional(),
+    negativeSpaceDarkness: lightingDarknessEnum.optional(),
+    inShotChange: lightingChangeSchema.optional(),
+    carryToNext: z.boolean().optional(),
     reason: editorialNote,
 }).strict();
 const sculptedShotLightingSchema = z.object({
@@ -178,7 +188,7 @@ export const sceneDefaultsSchema = z.object({
     camera: sceneText.refine(id => !!load('../../skills/storyboard/references/scene-direction.js').movement(id), 'Choose a movement ID from the camera catalogue').optional(),
     cameraPolicy: sceneText.optional(), depthPolicy: sceneText.optional(), lensPolicy: sceneText.optional(),
     soundPerspective: z.enum(['near', 'full']).optional(),
-    axis: sceneText.optional(), continuity: sceneText.optional().describe('Shared geography, wardrobe and props of the scene. A gateway H3 call for one unpaired shot is not sent it or axis: state what that shot needs in shot_prompt.'), lighting: sceneText.optional().describe('The one usual light of this scene. A shot that opens in another light takes shot_icons.light or structured shot_icons.lighting; a change inside a shot goes in that moment or inShotChange.'), lightingSpec: lightingSpecSchema.optional().describe('Structured scene lighting specification (motivated sources, base exposure, emotional lighting arc). Optional; coexists with legacy lighting text.'), attention: sceneText.optional(),
+    axis: sceneText.optional(), continuity: sceneText.optional().describe('Shared geography, wardrobe and props of the scene. A gateway H3 call for one unpaired shot is not sent it or axis: state what that shot needs in shot_prompt.'), lighting: sceneText.optional().describe('The one usual light of this scene. A shot that opens in another light takes shot_icons.light or structured shot_icons.lighting; a change inside a shot goes in that moment or inShotChange.'), lightingSpec: lightingSpecSchema.optional().describe('Structured scene lighting baseline, motivated light sources and emotional contrast arc. Optional; coexists with legacy lighting text.'), attention: sceneText.optional(),
 }).strict().describe('Scene rules for camera, lenses, depth, lighting, geography and narrative disclosure. Write cameraMoves, cameraHolds and cameraRest for generated setups, axis for the initial screen side and soundPerspective for the default listening perspective. Older boards can have an inherited camera ID. Local focus, framing and state changes coexist with scene rules.');
 const frame = z.number().int().nonnegative();
 export const transitionCueSchema = sceneText.describe('Visible action or sound cue for the video model to enter this shot within the same take. Omit on scene and part openings.');

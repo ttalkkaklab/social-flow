@@ -5711,6 +5711,7 @@ var operations = {
   heygen_img2video: { ...ordered, writer: "heygen" },
   ltx_video_generate: { ...ordered, writer: "ltx" },
   astra_genai_msr: { ...ordered, writer: "msr" },
+  astra_genai_reference: { ...pictureTags, writer: "gatewayH3Ref" },
   minimax_reference: { ...ordered, writer: "hostedH3", cutTiming: "action_beats", referenceLabels: "reference_indexed" },
   fasth3_omni_reference: { ...pictureTags, writer: "fastH3" },
   heygen_reference: { ...pictureTags, writer: "heygen" }
@@ -5921,6 +5922,16 @@ var lightingChangeSchema = external_exports.object({
 var editorialNote = external_exports.string().trim().min(1).optional().describe("Why this lighting serves shot.feel and shot.info. Editorial only; never sent to models.");
 var inheritSceneLightingSchema = external_exports.object({
   mode: external_exports.literal("inherit_scene"),
+  keyDirection: lightingKeyDirectionEnum.optional(),
+  contrastLevel: lightingContrastEnum.optional(),
+  faceExposure: lightingFaceEnum.optional(),
+  backlight: lightingBacklightSchema.optional(),
+  eyeLight: lightingEyeSchema.optional(),
+  backgroundFalloff: lightingFalloffEnum.optional(),
+  motivatedLightProp: lightingPropSchema.optional(),
+  negativeSpaceDarkness: lightingDarknessEnum.optional(),
+  inShotChange: lightingChangeSchema.optional(),
+  carryToNext: external_exports.boolean().optional(),
   reason: editorialNote
 }).strict();
 var sculptedShotLightingSchema = external_exports.object({
@@ -6013,7 +6024,7 @@ var sceneDefaultsSchema = external_exports.object({
   axis: sceneText.optional(),
   continuity: sceneText.optional().describe("Shared geography, wardrobe and props of the scene. A gateway H3 call for one unpaired shot is not sent it or axis: state what that shot needs in shot_prompt."),
   lighting: sceneText.optional().describe("The one usual light of this scene. A shot that opens in another light takes shot_icons.light or structured shot_icons.lighting; a change inside a shot goes in that moment or inShotChange."),
-  lightingSpec: lightingSpecSchema.optional().describe("Structured scene lighting specification (motivated sources, base exposure, emotional lighting arc). Optional; coexists with legacy lighting text."),
+  lightingSpec: lightingSpecSchema.optional().describe("Structured scene lighting baseline, motivated light sources and emotional contrast arc. Optional; coexists with legacy lighting text."),
   attention: sceneText.optional()
 }).strict().describe("Scene rules for camera, lenses, depth, lighting, geography and narrative disclosure. Write cameraMoves, cameraHolds and cameraRest for generated setups, axis for the initial screen side and soundPerspective for the default listening perspective. Older boards can have an inherited camera ID. Local focus, framing and state changes coexist with scene rules.");
 var frame = external_exports.number().int().nonnegative();
@@ -6302,6 +6313,7 @@ function pictureBasis(card, guide, state, board, previousDepth = false, omitLigh
     } : {},
     ...!omitLighting && shot?.light ? { light: shot.light } : {},
     ...structuredLight ? { structuredLighting: structuredLight } : {},
+    ...shot?.framing ? { shotFraming: shot.framing } : {},
     camera: shot?.cameraWork,
     location: shot?.location,
     angle: shot?.angle,
@@ -6343,6 +6355,7 @@ function startImageBasis(shot, format, imageContextWords, board, omitLighting = 
     viewDescription: plan.coverage?.viewDescription,
     ...!omitLighting && plan.light ? { light: plan.light } : {},
     ...structuredLight ? { structuredLighting: structuredLight } : {},
+    ...plan.framing ? { shotFraming: plan.framing } : {},
     space: omitLighting && plan.space && typeof plan.space === "object" ? (({ light: _l, ...s }) => s)(plan.space) : plan.space,
     composition: plan.composition,
     eyeline: plan.eyeline,
