@@ -28,7 +28,9 @@ function setGroup(manifest,stateId,look){
 }
 function lens(c){
   const cam=new THREE.PerspectiveCamera(2*Math.atan(36*c.height/c.width/2/c.lensMm)/deg,c.width/c.height,.01,1000);
-  cam.up.set(0,0,1);cam.position.fromArray(c.position);cam.lookAt(new THREE.Vector3(...c.target));cam.updateMatrixWorld(true);
+  cam.up.set(0,0,1);cam.position.fromArray(c.position);cam.lookAt(new THREE.Vector3(...c.target));
+  if(c.rollDeg)cam.rotateZ(c.rollDeg*deg);
+  cam.updateMatrixWorld(true);
   return cam;
 }
 function lights(scene,strength=1){

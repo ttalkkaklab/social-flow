@@ -102,8 +102,10 @@ function projected(card, row, sample) {
   const positions = anchors.sort((a,b)=>a.depth-b.depth);
   // Video continuity can mention the entire set. A still names only its selected landmarks.
   const imageText = row?.visibleSubjects ? describe(card, row, sample, selected, row.visibleSubjects).text : layout.text;
+  const orient = require('./scene-direction.js').measureCameraOrientation(sample?.camera);
   return {...layout, imageText, selected, conflicts, anchors:positions, lensMm:sample?.camera?.lensMm,
-    pitchDeg:elevation(sample?.camera?.rotationQuaternion),
+    pitchDeg:orient.pitchDeg ?? elevation(sample?.camera?.rotationQuaternion),
+    ...(orient.rollDeg !== undefined ? {rollDeg:orient.rollDeg} : {}),
     hidden:Object.entries(sample?.subjects ?? {}).filter(([,p])=>!visible(p) || p.turn>=115).map(([id])=>id)};
 }
 

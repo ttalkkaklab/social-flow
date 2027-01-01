@@ -116,7 +116,7 @@ When using a cue, give its shot, the visible trigger, what the viewer hears and 
 |---|---|
 | beat | short: cover / drip / CTA · long-form: cover / hooking / result / body / turn (story only) / CTA |
 | feel of this shot | <what the viewer should feel here — written before size and angle> |
-| size · angle | <els … ecu / composition> · <eye / high / low / overhead / dutch> — <why, if it leaves the directing-grammar §5 row> |
+| size · angle | <els … ecu / composition> · <eye / shoulder / hip / knee / ground / low / worm / high / bird / overhead / dutch> (+ optional rollDeg) — <why, if it leaves the directing-grammar §5 row> |
 | info of this shot | <one line the viewer newly learns> |
 | information route | other / timeline / statistic / principle — the last three require a moving editorial HTML frame |
 | share of this shot | <the one sentence, figure or verdict a viewer would forward as-is — optional> |

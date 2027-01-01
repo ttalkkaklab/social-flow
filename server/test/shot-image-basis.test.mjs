@@ -39,3 +39,21 @@ test('a shot light makes its pictures stale even when it repeats the scene light
   assert.notEqual(start(card('One lamp.')),start(card()));
   assert.notEqual(guideImageBasis(card('Moonlight.'),guide),guideImageBasis(card('One lamp.'),guide));
 });
+
+test('adding, changing, reversing and clearing rollDeg invalidates opening and guide bases while keeping legacy unrolled hashes intact', () => {
+  const guide = { cameraAnchor: 'end', picture: 'She turns.' };
+  const make = rollDeg => ({
+    id: 's1', scene: 1, shot: { size: 'mcu', angle: 'low' },
+    visual: { camera: rollDeg === undefined ? { movement: 'static' } : { movement: 'static', rollDeg }, guideFrames: [guide] },
+  });
+  const unrolledStart = startImageBasis(make(undefined), '9x16', '');
+  const cwStart = startImageBasis(make(15), '9x16', '');
+  const ccwStart = startImageBasis(make(-15), '9x16', '');
+  assert.notEqual(cwStart, unrolledStart);
+  assert.notEqual(ccwStart, cwStart);
+  const unrolledGuide = guideImageBasis(make(undefined), guide);
+  const cwGuide = guideImageBasis(make(15), guide);
+  const ccwGuide = guideImageBasis(make(-15), guide);
+  assert.notEqual(cwGuide, unrolledGuide);
+  assert.notEqual(ccwGuide, cwGuide);
+});

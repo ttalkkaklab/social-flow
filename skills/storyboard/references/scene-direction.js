@@ -26,9 +26,11 @@
   // Old boards used a single choice for several independent decisions. Keep the authored
   // crop when the card gives no scale; an over-the-shoulder view implies no specific distance.
   function framing(card) {
-    const plan = card.shot || {}, view = card.visual?.camera?.view || {}, size = plan.size;
+    const plan = card.shot || {}, camera = card.visual?.camera || {}, view = camera.view || {}, size = plan.size;
+    const rollDeg = typeof camera.rollDeg === 'number' && Number.isFinite(camera.rollDeg) ? camera.rollDeg : undefined;
     return {size:scales.includes(size) ? size : '', crop:text(view.crop) || (size && ![...scales, ...arrangements, ...cutRoles, ...Object.keys(legacyViews)].includes(size) ? text(size) : ''),
       angle:plan.angle === 'over' ? '' : plan.angle || '',
+      ...(rollDeg !== undefined ? {rollDeg} : {}),
       viewpoint:view.mode || legacyViews[size] || (plan.angle === 'over' ? 'ots' : ''),
       arrangement:plan.arrangement || (arrangements.includes(size) ? size : ''),
       cutRole:plan.cutRole || (cutRoles.includes(size) ? size : '')};
@@ -56,15 +58,126 @@
   };
 
   // Prepositional phrases, so "<size words>, <angle words>." reads as one sentence.
+  // Existing entries stay frozen for historical Flow/GenAI prompt recovery; new presets use
+  // positive, validator-safe phrasing that avoids competing setup tokens and negative directives.
   const ANGLE_WORDS = {
     eye: "at eye level",
+    shoulder: "at shoulder height",
+    hip: "at hip height",
+    knee: "at knee height",
     high: "seen from above",
+    bird: "looking steeply down at an oblique angle",
     low: "from a low angle, looking up",
+    worm: "near the floor looking steeply upward",
     overhead: "from straight overhead",
     dutch: "at a dutch angle, horizon tilted",
     ground: "from ground level, the lens just above the floor",
     over: "over the shoulder of the near person"
   };
+  function formatRollDeg(rollDeg) {
+    const mag = Number(Math.abs(rollDeg).toFixed(1));
+    const dir = rollDeg > 0 ? 'clockwise' : 'counterclockwise';
+    return `${mag} degree${mag === 1 ? '' : 's'} ${dir}`;
+  }
+  function rollWords(rollDeg, asDutch = false) {
+    if (typeof rollDeg !== 'number' || !Number.isFinite(rollDeg) || Math.abs(rollDeg) < 0.5) return '';
+    const slope = rollDeg > 0 ? 'right side lower' : 'right side higher';
+    return asDutch
+      ? `at a dutch angle, horizon tilted ${formatRollDeg(rollDeg)}, ${slope}`
+      : `with the horizon tilted ${formatRollDeg(rollDeg)}, ${slope}`;
+  }
+  function anglePhrase(angle, rollDeg) {
+    const hasRoll = typeof rollDeg === 'number' && Number.isFinite(rollDeg) && Math.abs(rollDeg) >= 0.5;
+    if (!hasRoll) return ANGLE_WORDS[angle] || '';
+    if (angle === 'dutch') return rollWords(rollDeg, true);
+    return [ANGLE_WORDS[angle], rollWords(rollDeg, false)].filter(Boolean).join(', ');
+  }
+  function measureCameraOrientation(cameraSample) {
+    if (!cameraSample || typeof cameraSample !== 'object') return {};
+    let basis = null;
+    if (typeof module === 'object' && module.exports) {
+      const proj = require('./world-projection.js');
+      if (cameraSample.rotationQuaternion !== undefined) basis = proj.basisFromQuaternion(cameraSample.rotationQuaternion);
+      else if (cameraSample.position && cameraSample.target) basis = proj.basisFromTarget(cameraSample.position, cameraSample.target, cameraSample.rollDeg);
+    } else if (Array.isArray(cameraSample.rotationQuaternion) && cameraSample.rotationQuaternion.length === 4) {
+      const q = cameraSample.rotationQuaternion;
+      const len = Math.hypot(q[0], q[1], q[2], q[3]);
+      if (len > 1e-12) {
+        const w = q[0] / len, x = q[1] / len, y = q[2] / len, z = q[3] / len;
+        basis = {
+          right: [1 - 2 * (y * y + z * z), 2 * (x * y + w * z), 2 * (x * z - w * y)],
+          up: [2 * (x * y - w * z), 1 - 2 * (x * x + z * z), 2 * (y * z + w * x)],
+          forward: [-2 * (x * z + w * y), -2 * (y * z - w * x), 2 * (x * x + y * y) - 1],
+        };
+      }
+    }
+    if (!basis) return {};
+    const forwardZ = basis.forward[2], rightZ = basis.right[2], upZ = basis.up[2];
+    const horiz = Math.hypot(rightZ, upZ);
+    const pitchDeg = Math.atan2(forwardZ, horiz) * 180 / Math.PI;
+    const downDeg = -pitchDeg;
+    const rollDeg = horiz > 1e-4 ? Math.atan2(rightZ, upZ) * 180 / Math.PI : undefined;
+    return { pitchDeg, downDeg, ...(rollDeg !== undefined ? { rollDeg } : {}) };
+  }
+  function resolveCameraOrientation(card, scene) {
+    const frame = framing(card);
+    const angle = frame.angle || '';
+    const explicitRollDeg = frame.rollDeg;
+    const stagedKeys = Array.isArray(card.shot?.location?.staging?.camera) ? card.shot.location.staging.camera : [];
+    const planned = plannedCamera(scene, card);
+    const moveName = String(planned?.value || card.visual?.camera?.movement || '').trim().toLowerCase().replace(/-/g, ' ');
+    let height = 'held', pitch = 'held', roll = 'held';
+    if (stagedKeys.length >= 2 && stagedKeys.every(k => Array.isArray(k?.position) && Array.isArray(k?.target))) {
+      const a = stagedKeys[0], b = stagedKeys[stagedKeys.length - 1];
+      const oa = measureCameraOrientation(a), ob = measureCameraOrientation(b);
+      if (Math.abs((b.position[2] || 0) - (a.position[2] || 0)) > 0.15) height = 'changes';
+      if (oa.pitchDeg !== undefined && ob.pitchDeg !== undefined && Math.abs(ob.pitchDeg - oa.pitchDeg) > 4) pitch = 'changes';
+      const ra = a.rollDeg || 0, rb = b.rollDeg || 0;
+      if (Math.abs(rb - ra) > 1) roll = 'changes';
+    } else if (moveName && !/^(?:static|fixed|locked)\b/.test(moveName)) {
+      if (/\b(?:tilt|aerial dive)\b/.test(moveName)) pitch = 'changes';
+      if (/\b(?:crane|pedestal|aerial backward and upward|aerial dive)\b/.test(moveName)) { height = 'changes'; pitch = 'unknown'; }
+      if (/\b(?:dolly|arc|handheld|tracking|follow|pass through|relay|blast)\b/.test(moveName) && !/\bdolly zoom\b/.test(moveName)) {
+        if (pitch === 'held') pitch = 'unknown';
+      }
+      if (/\b(?:handheld|snorricam|aerial dive|mounted on the projectile)\b/.test(moveName)) roll = 'unknown';
+    }
+    return { angle, explicitRollDeg, motion: { height, pitch, roll } };
+  }
+  function orientationParts(orientation) {
+    if (!orientation) return { angleText: '', rollText: '' };
+    const angle = orientation.angle;
+    const roll = orientation.explicitRollDeg;
+    const motion = orientation.motion || { height: 'held', pitch: 'held', roll: 'held' };
+    const isHeightAngle = ['shoulder', 'hip', 'knee', 'ground'].includes(angle);
+    const isPitchAngle = ['low', 'worm', 'high', 'bird', 'overhead'].includes(angle);
+    let angleText = '';
+    if (isHeightAngle && motion.height === 'held') {
+      const label = { shoulder: 'shoulder-height', hip: 'hip-height', knee: 'knee-height', ground: 'ground-level' }[angle];
+      angleText = `Keep the ${label} camera position throughout the shot.`;
+    } else if (isPitchAngle && motion.pitch === 'held') {
+      const label = { low: 'low-angle upward', worm: 'steep upward floor-level', high: 'high-angle downward', bird: 'steep oblique downward', overhead: 'straight-overhead' }[angle];
+      angleText = `Keep the ${label} perspective throughout the shot.`;
+    }
+    let rollText = '';
+    if (roll !== undefined && Math.abs(roll) >= 0.5 && motion.roll === 'held') {
+      const slope = roll > 0 ? 'right side lower' : 'right side higher';
+      rollText = `Keep the horizon tilted ${formatRollDeg(roll)}, ${slope}, throughout the shot.`;
+    } else if (angle === 'dutch' && roll === undefined && motion.roll === 'held') {
+      rollText = 'Keep the dutch-angle canted horizon throughout the shot.';
+    }
+    return { angleText, rollText };
+  }
+  function orientationWords(orientation, context = {}) {
+    if (!orientation) return '';
+    const mode = context.mode || 'framing';
+    if (mode === 'framing') return anglePhrase(orientation.angle, orientation.explicitRollDeg);
+    if (mode === 'maintain') {
+      const { angleText, rollText } = orientationParts(orientation);
+      return [angleText, rollText].filter(Boolean).join(' ');
+    }
+    return '';
+  }
   // Validate the compiler's exact object framing line without interpreting
   // "of the subject" as a new setup. Leave the scale and real cuts in place.
   function continuityText(prompt, line) {
@@ -81,7 +194,7 @@
     const frame = framing(card), view = card.visual?.camera?.view;
     if (!['cu','choker'].includes(frame.size) || view?.subjectType === 'person' ||
         !(frame.cutRole === 'insert' || ['object','detail'].includes(view?.subjectType))) return prompt;
-    const words = [SIZE_WORDS_OBJECT[frame.size],ANGLE_WORDS[frame.angle],...framingTerms(card)].filter(Boolean).join(', ');
+    const words = [SIZE_WORDS_OBJECT[frame.size],anglePhrase(frame.angle, card.visual?.camera?.rollDeg),...framingTerms(card)].filter(Boolean).join(', ');
     const line = words[0].toUpperCase() + words.slice(1) + '.';
     return line === card.timeline?.framing ? prompt : continuityText(prompt,line);
   }
@@ -928,7 +1041,7 @@
       }
       const rawPerspective = text(view.perspective).toLowerCase();
       const viewPerspective = rawPerspective && rawPerspective !== 'objective' ? rawPerspective : '';
-      const entry = {card, size, rank, band:scaleBand(size), angle, tech, depth:text(card.shot?.depth?.mode), intent:feel + '|' + info, viewMode:text(view.mode).toLowerCase(), viewPerspective, subjectId:text(view.subjectId), viewerId:text(view.viewerId)};
+      const entry = {card, size, rank, band:scaleBand(size), angle, rollDeg:f.rollDeg ?? 0, tech, depth:text(card.shot?.depth?.mode), intent:feel + '|' + info, viewMode:text(view.mode).toLowerCase(), viewPerspective, subjectId:text(view.subjectId), viewerId:text(view.viewerId)};
       if (!flatRun.length) {
         flatRun.push(entry);
       } else {
@@ -938,7 +1051,7 @@
         const distinctView = prev.viewPerspective !== entry.viewPerspective ||
           ((expressiveViews.has(prev.viewMode) || expressiveViews.has(entry.viewMode)) && prev.viewMode !== entry.viewMode);
         const canExtend = run => {
-          if (reciprocalOts || distinctView || entry.angle !== run[0].angle || entry.tech !== run[0].tech) return false;
+          if (reciprocalOts || distinctView || entry.angle !== run[0].angle || Math.abs(entry.rollDeg - run[0].rollDeg) >= 5 || entry.tech !== run[0].tech) return false;
           const candidate = [...run, entry];
           const ranks = candidate.map(r => r.rank);
           const spread = Math.max(...ranks) - Math.min(...ranks);
@@ -958,7 +1071,7 @@
     flushCrossSceneRun();
     return advice;
   }
-  const api = {SIZE_WORDS_OBJECT, ANGLE_WORDS, continuityText, savedFraming, labels, statedCameraWork, plannedCamera, cameraState, microDolly, cameraAdvice, cameraMeasure, cameraStateNote, measureCameraKeys, cameraPlanProblems, cutsWithinMove, movement, scales, arrangements, cutRoles, framing, framingTerms, opticsWords, openingSoundWords, closingState, notes, base, resolve, cameraSetup, sceneCameraPlan, withCameraDefaults, actingFields, actingPauses, orderedSpeech, repeatsShotDescription};
+  const api = {SIZE_WORDS_OBJECT, ANGLE_WORDS, formatRollDeg, rollWords, anglePhrase, measureCameraOrientation, resolveCameraOrientation, orientationParts, orientationWords, continuityText, savedFraming, labels, statedCameraWork, plannedCamera, cameraState, microDolly, cameraAdvice, cameraMeasure, cameraStateNote, measureCameraKeys, cameraPlanProblems, cutsWithinMove, movement, scales, arrangements, cutRoles, framing, framingTerms, opticsWords, openingSoundWords, closingState, notes, base, resolve, cameraSetup, sceneCameraPlan, withCameraDefaults, actingFields, actingPauses, orderedSpeech, repeatsShotDescription};
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.SCENE_DIRECTION = api;
 })(typeof window === 'object' ? window : globalThis);

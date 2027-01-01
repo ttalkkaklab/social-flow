@@ -2257,10 +2257,15 @@ window.STORYBOARD_READY = (async function () {
       depthRule: "Subjects at the same distance can share a sharp plane. Name the planes or the cue for a focus change.",
       avoidLabel: "Avoid",
       angleHint: { eye: "camera at the subject's eye height — neutral; the most trusted height for speaking to camera",
+                   shoulder: "camera at shoulder height — slightly below the eyes for balanced, confident dialogue",
+                   hip: "camera at hip/waist height — hands, props, holster/action framing and stride rhythm",
+                   knee: "camera at knee height — footwork, momentum, or a child's/pet's perspective",
                    high: "camera above, looking down — scale and the space around; smaller or more exposed, by context",
+                   bird: "steep elevated oblique downward view — spatial isolation and scale while preserving depth",
                    low: "camera below, looking up — height and scale; dominance for a figure who already holds power",
+                   worm: "extreme floor-hugging upward view — monumental scale, towering architecture or looming threat",
                    overhead: "straight down from above — a map of the layout; it hides the face",
-                   dutch: "the horizon tilted — something is off; strongest when rare",
+                   dutch: "the horizon tilted — something is off; strongest when rare (combine any angle with rollDeg for signed cant)",
                    ground: "camera at the floor — feet, texture, a small creature's view; a level lens leaves standing faces out of frame",
                    over: "over the near person's shoulder — reverse coverage; prefer size ots with a height angle" },
       render: { still_camera: "still + camera move", character_html: "3D character HTML", object_html: "3D object HTML",
@@ -2285,7 +2290,7 @@ window.STORYBOARD_READY = (async function () {
                   back: "from behind — the face withheld, the character's field of view shared",
                   cutaway: "away from the action and back — pace, a covered seam, another time or place; a listener's face counts",
                   reaction: "the face that responds to what was done or said — the cut before it sets its meaning" },
-      angle: { eye: "eye level", high: "looking down", low: "looking up",
+      angle: { eye: "eye level", shoulder: "shoulder level", hip: "hip level", knee: "knee level", high: "looking down", bird: "bird's-eye", low: "looking up", worm: "worm's-eye",
                overhead: "overhead", dutch: "tilted", ground: "ground level", over: "over the shoulder" },
       type: { cover: "cover", points: "body", quote: "quote", broll: "b-roll", outro: "outro" },
       beat: { hook: "cover", hooking: "hooking", drip: "curiosity stage", result: "result", body: "body",
@@ -2652,10 +2657,15 @@ window.STORYBOARD_READY = (async function () {
       depthRule: "같은 거리에 있는 두 얼굴은 얕은 심도에서도 함께 선명합니다. 초점을 옮긴다면 어느 순간 누구에게 옮기는지 적으세요.",
       avoidLabel: "피할 때",
       angleHint: { eye: "인물 눈높이의 카메라 — 중립적이며 카메라를 보고 말할 때 가장 신뢰를 줍니다",
+                   shoulder: "어깨 높이의 카메라 — 눈높이보다 살짝 낮아 대화에서 자연스럽고 당당한 느낌을 줍니다",
+                   hip: "허리 높이의 카메라 — 손동작, 소품, 걷는 리듬과 액션 구도에 쓰입니다",
+                   knee: "무릎 높이의 카메라 — 발걸음의 속도감이나 낮은 시선의 긴장감을 살립니다",
                    high: "위에서 내려다보는 카메라 — 주변 공간과 규모를 드러내며 맥락에 따라 작거나 드러나 보입니다",
+                   bird: "높은 사선에서 급하게 내려다봄 — 깊이를 남긴 채 고립감과 공간 규모를 보여 줍니다",
                    low: "아래에서 올려다보는 카메라 — 높이와 규모를 살리며 이미 힘을 쥔 인물에게 위압감을 더합니다",
+                   worm: "바닥에 밀착해 극단적으로 올려다봄 — 거대한 규모와 압도적 위협을 강조합니다",
                    overhead: "바로 위에서 수직으로 내려다봄 — 배치 지도처럼 보이며 얼굴을 감춥니다",
-                   dutch: "수평선을 기울임 — 어딘가 어긋난 느낌을 주며 드물게 쓸 때 가장 강합니다",
+                   dutch: "수평선을 기울임 — 어딘가 어긋난 느낌을 주며 드물게 쓸 때 가장 강합니다 (rollDeg로 다른 앵글과 조합 가능)",
                    ground: "바닥 높이의 카메라 — 발, 질감, 작은 존재의 시선이며 수평 렌즈는 서 있는 얼굴을 화면 밖으로 뺍니다",
                    over: "가까운 인물의 어깨 너머 — 맞받아치는 구도이며 가능하면 샷 크기 ots와 높이 앵글을 함께 씁니다" },
       render: { still_camera: "사진 카메라 무빙", character_html: "3D 캐릭터 HTML", object_html: "3D 사물 HTML",
@@ -2680,7 +2690,7 @@ window.STORYBOARD_READY = (async function () {
                   back: "등 뒤에서 잡음 — 얼굴을 감추고 인물의 시야를 함께 나눕니다",
                   cutaway: "동작 밖으로 나갔다 돌아옴 — 호흡 조절, 이음새 가리기, 다른 시간·공간이나 듣는 이의 얼굴을 담습니다",
                   reaction: "방금 한 말이나 행동에 반응하는 얼굴 — 앞선 컷이 그 뜻을 정합니다" },
-      angle: { eye: "눈높이", high: "내려다봄", low: "올려다봄", overhead: "머리 위", dutch: "기울임", ground: "지면 높이", over: "어깨 너머" },
+      angle: { eye: "눈높이", shoulder: "어깨 높이", hip: "허리 높이", knee: "무릎 높이", high: "내려다봄", bird: "버즈아이", low: "올려다봄", worm: "웜즈아이", overhead: "머리 위", dutch: "기울임", ground: "지면 높이", over: "어깨 너머" },
       type: { cover: "커버", points: "본문", quote: "인용", broll: "삽입 영상", outro: "아웃트로" },
       beat: { hook: "커버", hooking: "후킹", drip: "호기심 풀기", result: "결과", body: "본문", turn: "전환", cta: "다음 안내" },
       joinIs: function (v) { return "이음 · " + v; },
@@ -4327,8 +4337,13 @@ window.STORYBOARD_READY = (async function () {
     }
     var A = {
       eye: dot(6, 9.5) + arrow(9.5, 9.5, 16, 9.5) + person(23.5, 4, 36),
+      shoulder: dot(6, 13) + arrow(9.5, 13, 16, 13) + person(23.5, 4, 36),
+      hip: dot(6, 18.5) + arrow(9.5, 18.5, 16, 18.5) + person(23.5, 4, 36),
+      knee: dot(6, 23) + arrow(9.5, 23, 16, 23) + person(23.5, 4, 36),
       high: dot(6, 4.5) + arrow(9, 6.2, 17, 10.5) + person(23.5, 8, 30),
+      bird: dot(7, 3) + arrow(9.5, 5.5, 17.5, 15.5) + person(23.5, 11, 24),
       low: dot(6, 27.5) + arrow(8.5, 25.5, 17.5, 12.5) + person(23.5, 2, 36),
+      worm: '<path d="M3 29h26" class="ico-dim"/>' + dot(6, 27.5) + arrow(8, 25, 17, 8) + person(23.5, 2, 34),
       overhead: dot(16, 5) + arrow(16, 8.5, 16, 14.5) + '<ellipse cx="16" cy="24" rx="10" ry="5.5"/><circle cx="16" cy="24" r="3.4"/>',
       dutch: '<g transform="rotate(-14 16 16)"><rect x="4.5" y="8" width="23" height="16" rx="2.5"/>' + person(16, 10, 18, { legs: false }) + "</g>",
       ground: '<path d="M3 28.5h26" class="ico-dim"/>' + dot(5, 26.5) + arrow(8.5, 26.5, 15.5, 26.5) + person(23.5, 5, 22),
@@ -4354,7 +4369,12 @@ window.STORYBOARD_READY = (async function () {
     var g = window.FILM_TECHNIQUES.guide("size", size);
     return sizeName(size) + " — " + (LANG === "ko" && g ? guideTip(g) : g && g.instruction ? g.instruction : (T.sizeHint[size] || ""));
   }
-  function angleIcon(a) {
+  function angleIcon(a, rollDeg) {
+    if (a === 'dutch' && typeof rollDeg === 'number' && Math.abs(rollDeg) >= 0.5) {
+      var deg = rollDeg > 0 ? 14 : -14;
+      var tilted = '<g transform="rotate(' + deg + ' 16 16)"><rect x="4.5" y="8" width="23" height="16" rx="2.5"/>' + ICON_PERSON(16, 10, 18, { legs: false }) + "</g>";
+      return '<svg class="size-ico a-cam" viewBox="0 0 32 32" aria-hidden="true">' + tilted + "</svg>";
+    }
     var d = ANGLE_ICON[a];
     return d ? '<svg class="size-ico a-cam" viewBox="0 0 32 32" aria-hidden="true">' + d + "</svg>" : "";
   }
@@ -4644,7 +4664,7 @@ window.STORYBOARD_READY = (async function () {
         return '<span class="k" data-tip="' + esc(sizeTitle(k)) + '">' + sizeIcon(k) + '<span>' + esc(sizeName(k)) + "</span></span>";
       }).join("") + "</div>" +
       '<div class="size-key" data-topic="angle"><span class="kt">' + esc(T.angleKey) + "</span>" +
-      ["eye", "high", "low", "overhead", "dutch", "ground"].map(function (k) {
+      ["eye", "shoulder", "hip", "knee", "ground", "low", "worm", "high", "bird", "overhead", "dutch"].map(function (k) {
         return '<span class="k" data-tip="' + esc(angleTitle(k)) + '">' + angleIcon(k) + '<span>' + esc(T.angle[k] || k) + "</span></span>";
       }).join("") + "</div>" +
       '<div class="size-key cam-keys" data-topic="movement"><span class="kt">' + esc(T.camMoveKey) + "</span>" +
@@ -7111,11 +7131,27 @@ window.STORYBOARD_READY = (async function () {
       if (frame.size) chips += chip(sizeIcon(frame.size), sizeName(frame.size), sizeTitle(frame.size) + (g.why ? "\n\n" + g.why : ""), 'size');
       else if (frame.crop) chips += chip("", frame.crop, (LANG === 'ko' ? '크롭 · ' : 'Crop · ') + frame.crop, 'framing');
       var viewKey = frame.viewpoint === 'rear' ? 'back' : frame.viewpoint;
-      [frame.arrangement, viewKey, frame.cutRole].filter(Boolean).forEach(function (key) {
-        var label = T.size[key] || key;
-        chips += chip(sizeIcon(key), label, label, 'size');
-      });
-      if (frame.angle) chips += chip(angleIcon(frame.angle), T.angle[frame.angle] || frame.angle, angleTitle(frame.angle), 'angle');
+      if (frame.arrangement) {
+        var arrLabel = T.size[frame.arrangement] || frame.arrangement;
+        chips += chip(sizeIcon(frame.arrangement), arrLabel, arrLabel, 'size');
+      }
+      if (viewKey) {
+        var viewLabel = T.size[viewKey] || viewKey;
+        chips += chip(sizeIcon(viewKey), viewLabel, viewLabel, 'view');
+      }
+      if (frame.cutRole) {
+        var roleLabel = T.size[frame.cutRole] || frame.cutRole;
+        chips += chip(sizeIcon(frame.cutRole), roleLabel, roleLabel, 'size');
+      }
+      var hasSignedRoll = typeof frame.rollDeg === 'number' && Math.abs(frame.rollDeg) >= 0.5;
+      if (frame.angle && !(frame.angle === 'dutch' && hasSignedRoll)) chips += chip(angleIcon(frame.angle), T.angle[frame.angle] || frame.angle, angleTitle(frame.angle), 'angle');
+      if (hasSignedRoll) {
+        var rSign = frame.rollDeg > 0 ? '+' : '';
+        var rDir = LANG === 'ko' ? (frame.rollDeg > 0 ? '시계' : '반시계') : (frame.rollDeg > 0 ? 'CW' : 'CCW');
+        var rLabel = (T.angle.dutch || 'Dutch') + ' ' + rSign + Math.round(frame.rollDeg * 10) / 10 + '°';
+        var rTip = rLabel + ' (' + rDir + ') — ' + angleTitle('dutch');
+        chips += chip(angleIcon('dutch', frame.rollDeg), rLabel, rTip, 'roll');
+      }
     }
     var camDir = window.SHOT_DIRECTION.cameraOf(s, LANG), camVis = (s.visual && s.visual.camera) || {};
     var camSel = window.FILM_TECHNIQUES.selected(s).filter(function (t) { return t.entry && t.entry.category === "camera"; });

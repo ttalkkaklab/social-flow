@@ -117,6 +117,7 @@ export interface ShotDirectionSnapshot {
   info?: string;
   size?: string;
   angle: string;
+  rollDeg?: number;
   cameraTechnique?: string;
   cameraTarget?: string;
   cameraPath?: string;
@@ -143,7 +144,7 @@ export type ScaleBand = 'wide' | 'medium' | 'close';
 const SCALE_ORDER: Record<string, number> = {
   els: 0, ls: 1, ws: 1, fs: 2, mfs: 3, ms: 4, mcu: 5, cu: 6, choker: 7, ecu: 8,
 };
-const EXPRESSIVE_ANGLES = new Set(['high', 'low', 'dutch', 'overhead', 'ground']);
+const EXPRESSIVE_ANGLES = new Set(['high', 'bird', 'low', 'worm', 'dutch', 'overhead', 'ground']);
 const EXPRESSIVE_VIEW_MODES = new Set(['ots', 'pov', 'rear', 'profile-left', 'profile-right']);
 const NARRATIVE_VIEW_MODES = new Set(['ots', 'pov', 'rear']);
 const normViewMode = (value?: string) => (trimText(value) ?? '').toLowerCase();
@@ -182,7 +183,7 @@ export function hasIntentionalHoldMotif(card: Shot, scene?: Scene): boolean {
 
 export function effectiveShotDirection(scene: Scene | undefined, card: Shot): ShotDirectionSnapshot {
   const dir = loadIntentContract('../../skills/storyboard/references/scene-direction.js') as {
-    framing(c: Shot): { size: string; angle: string; viewpoint: string; cutRole: string };
+    framing(c: Shot): { size: string; angle: string; rollDeg?: number; viewpoint: string; cutRole: string };
     plannedCamera(s: Scene | undefined, c: Shot): { id?: string; value?: string; route?: { target?: string; path?: string; end?: string } } | undefined;
   };
   const plan = card.shot;
@@ -219,6 +220,7 @@ export function effectiveShotDirection(scene: Scene | undefined, card: Shot): Sh
     ...(trimText(plan?.info) ? { info: trimText(plan?.info) } : {}),
     ...(trimText(frame.size || plan?.size) ? { size: trimText(frame.size || plan?.size) } : {}),
     angle: trimText(frame.angle || plan?.angle) ?? 'unset',
+    ...(typeof frame.rollDeg === 'number' && Number.isFinite(frame.rollDeg) ? { rollDeg: frame.rollDeg } : {}),
     ...(trimText(rawMove) ? { cameraTechnique: trimText(rawMove) } : {}),
     ...(trimText(route?.target) ? { cameraTarget: trimText(route?.target) } : {}),
     ...(trimText(route?.path) ? { cameraPath: trimText(route?.path) } : {}),
@@ -263,6 +265,7 @@ export function isReciprocalOts(a: ShotDirectionSnapshot, b: ShotDirectionSnapsh
 export function sameCameraSetup(a: ShotDirectionSnapshot, b: ShotDirectionSnapshot): boolean {
   if (!a.size || !b.size || a.size !== b.size) return false;
   if (a.angle !== b.angle) return false;
+  if ((a.rollDeg ?? 0) !== (b.rollDeg ?? 0)) return false;
   if (clean(a.cameraTechnique) !== clean(b.cameraTechnique)) return false;
   if (clean(a.depthMode) !== clean(b.depthMode) || clean(a.focusTarget) !== clean(b.focusTarget) ||
       clean(a.rackFocus) !== clean(b.rackFocus)) return false;
@@ -285,6 +288,7 @@ export function similarCameraSetup(a: ShotDirectionSnapshot, b: ShotDirectionSna
   const bandB = scaleBand(b.size);
   if (Math.abs(rankA - rankB) > 1 && bandA !== bandB) return false;
   if (a.angle !== b.angle) return false;
+  if (Math.abs((a.rollDeg ?? 0) - (b.rollDeg ?? 0)) >= 5) return false;
   if (clean(a.cameraTechnique) !== clean(b.cameraTechnique)) return false;
   if (a.closingSize && scaleBand(a.closingSize) && scaleBand(a.closingSize) !== bandA) return false;
   if (b.closingSize && scaleBand(b.closingSize) && scaleBand(b.closingSize) !== bandB) return false;
@@ -312,10 +316,18 @@ export function compareShotDirection(before: ShotDirectionSnapshot, after: ShotD
       regressions.push(`size widened (${before.size} -> ${after.size})`);
     }
   }
+  const rollBefore = before.rollDeg ?? 0, rollAfter = after.rollDeg ?? 0;
   if (before.angle !== after.angle) {
     changes.push(`angle: ${before.angle} -> ${after.angle}`);
-    if (EXPRESSIVE_ANGLES.has(before.angle) && (after.angle === 'eye' || after.angle === 'unset')) {
+    const normalizedDutch = before.angle === 'dutch' && after.angle === 'eye' && Math.abs(rollAfter) >= 0.5;
+    if (!normalizedDutch && EXPRESSIVE_ANGLES.has(before.angle) && (after.angle === 'eye' || after.angle === 'unset')) {
       regressions.push(`angle flattened (${before.angle} -> ${after.angle})`);
+    }
+  }
+  if (rollBefore !== rollAfter) {
+    changes.push(`rollDeg: ${before.rollDeg ?? 'level'} -> ${after.rollDeg ?? 'level'}`);
+    if (Math.abs(rollBefore) >= 5 && Math.abs(rollAfter) < 0.5 && after.angle !== 'dutch') {
+      regressions.push(`roll flattened (${rollBefore}deg -> level)`);
     }
   }
   if (clean(before.cameraTechnique) !== clean(after.cameraTechnique)) {

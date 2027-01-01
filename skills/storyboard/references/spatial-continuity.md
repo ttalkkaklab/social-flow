@@ -266,8 +266,10 @@ object outside the cast. Record `observations[].frames[].points[].vertical` and 
 where readable. Accepted crop boundaries include `head`, `shoulders`, `chest`, `waist`,
 `thigh`, `knees`, `full` and `detail`. Never assign a hidden eye to a target by guesswork.
 A slight pitch down to the hands can still be at hand level. For portable cameras the
-review flags high or low angles with less than eight degrees of tilt and overhead views
-below eighty degrees. These are review tolerances. Compare the visible surfaces and
+review flags high or low angles with less than eight degrees of tilt, bird's-eye below
+thirty-five degrees, worm's-eye below twenty-five degrees (unless floor-level and angled
+upward), overhead views below eighty degrees, and non-overhead cameras whose measured
+roll contradicts `visual.camera.rollDeg` or `dutch`. These are review tolerances. Compare the visible surfaces and
 emotional effect too. At a macro distance even f/8 may give a very thin sharp plane.
 Check that each subject required in focus lies inside the estimated range.
 

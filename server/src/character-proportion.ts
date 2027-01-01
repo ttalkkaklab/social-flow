@@ -1297,12 +1297,13 @@ export function selectProportionReference(
 /** Map storyboard shot size + camera view (or guide framing) to proportion framing & viewpoint. */
 export function inferShotFramingAndViewpoint(
   shot: {
-    shot?: { size?: string };
+    shot?: { size?: string; angle?: string };
     visual?: { camera?: { view?: { mode?: string; subjectType?: string; crop?: string } } };
   },
   guide?: { framing?: { size?: string; crop?: string }; visibleRegions?: Array<{ part?: string }> },
 ): { framing: ProportionFraming; viewpoint: ProportionViewpoint } {
   const size = String(guide?.framing?.size ?? shot.shot?.size ?? '').toLowerCase();
+  const angle = String(shot.shot?.angle ?? '').toLowerCase();
   const view = shot.visual?.camera?.view;
   const subjectType = String(view?.subjectType ?? '').toLowerCase();
   const crop = String(guide?.framing?.crop ?? view?.crop ?? '').toLowerCase();
@@ -1326,7 +1327,9 @@ export function inferShotFramingAndViewpoint(
   }
 
   let viewpoint: ProportionViewpoint = 'front';
-  if (mode === 'front') viewpoint = 'front';
+  if (angle === 'overhead' || angle === 'bird') viewpoint = 'top_down';
+  else if (angle === 'worm') viewpoint = 'worms_eye';
+  else if (mode === 'front') viewpoint = 'front';
   else if (mode === 'three-quarter-left' || mode === 'three-quarter-right') viewpoint = 'three_quarter_front';
   else if (mode === 'profile-left') viewpoint = 'profile_left';
   else if (mode === 'profile-right') viewpoint = 'profile_right';

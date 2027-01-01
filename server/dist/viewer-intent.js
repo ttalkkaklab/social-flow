@@ -117,7 +117,7 @@ export function saveIntents(before, after, adoptingShot) {
 const SCALE_ORDER = {
     els: 0, ls: 1, ws: 1, fs: 2, mfs: 3, ms: 4, mcu: 5, cu: 6, choker: 7, ecu: 8,
 };
-const EXPRESSIVE_ANGLES = new Set(['high', 'low', 'dutch', 'overhead', 'ground']);
+const EXPRESSIVE_ANGLES = new Set(['high', 'bird', 'low', 'worm', 'dutch', 'overhead', 'ground']);
 const EXPRESSIVE_VIEW_MODES = new Set(['ots', 'pov', 'rear', 'profile-left', 'profile-right']);
 const NARRATIVE_VIEW_MODES = new Set(['ots', 'pov', 'rear']);
 const normViewMode = (value) => (trimText(value) ?? '').toLowerCase();
@@ -189,6 +189,7 @@ export function effectiveShotDirection(scene, card) {
         ...(trimText(plan?.info) ? { info: trimText(plan?.info) } : {}),
         ...(trimText(frame.size || plan?.size) ? { size: trimText(frame.size || plan?.size) } : {}),
         angle: trimText(frame.angle || plan?.angle) ?? 'unset',
+        ...(typeof frame.rollDeg === 'number' && Number.isFinite(frame.rollDeg) ? { rollDeg: frame.rollDeg } : {}),
         ...(trimText(rawMove) ? { cameraTechnique: trimText(rawMove) } : {}),
         ...(trimText(route?.target) ? { cameraTarget: trimText(route?.target) } : {}),
         ...(trimText(route?.path) ? { cameraPath: trimText(route?.path) } : {}),
@@ -234,6 +235,8 @@ export function sameCameraSetup(a, b) {
         return false;
     if (a.angle !== b.angle)
         return false;
+    if ((a.rollDeg ?? 0) !== (b.rollDeg ?? 0))
+        return false;
     if (clean(a.cameraTechnique) !== clean(b.cameraTechnique))
         return false;
     if (clean(a.depthMode) !== clean(b.depthMode) || clean(a.focusTarget) !== clean(b.focusTarget) ||
@@ -267,6 +270,8 @@ export function similarCameraSetup(a, b) {
         return false;
     if (a.angle !== b.angle)
         return false;
+    if (Math.abs((a.rollDeg ?? 0) - (b.rollDeg ?? 0)) >= 5)
+        return false;
     if (clean(a.cameraTechnique) !== clean(b.cameraTechnique))
         return false;
     if (a.closingSize && scaleBand(a.closingSize) && scaleBand(a.closingSize) !== bandA)
@@ -298,10 +303,18 @@ export function compareShotDirection(before, after) {
             regressions.push(`size widened (${before.size} -> ${after.size})`);
         }
     }
+    const rollBefore = before.rollDeg ?? 0, rollAfter = after.rollDeg ?? 0;
     if (before.angle !== after.angle) {
         changes.push(`angle: ${before.angle} -> ${after.angle}`);
-        if (EXPRESSIVE_ANGLES.has(before.angle) && (after.angle === 'eye' || after.angle === 'unset')) {
+        const normalizedDutch = before.angle === 'dutch' && after.angle === 'eye' && Math.abs(rollAfter) >= 0.5;
+        if (!normalizedDutch && EXPRESSIVE_ANGLES.has(before.angle) && (after.angle === 'eye' || after.angle === 'unset')) {
             regressions.push(`angle flattened (${before.angle} -> ${after.angle})`);
+        }
+    }
+    if (rollBefore !== rollAfter) {
+        changes.push(`rollDeg: ${before.rollDeg ?? 'level'} -> ${after.rollDeg ?? 'level'}`);
+        if (Math.abs(rollBefore) >= 5 && Math.abs(rollAfter) < 0.5 && after.angle !== 'dutch') {
+            regressions.push(`roll flattened (${rollBefore}deg -> level)`);
         }
     }
     if (clean(before.cameraTechnique) !== clean(after.cameraTechnique)) {

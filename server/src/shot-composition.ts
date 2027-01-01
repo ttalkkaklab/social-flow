@@ -531,6 +531,7 @@ export function staleShotPrompt(board:Board, sceneNo:number, id?:string) {
 const openingFraming = (card:Shot) => JSON.stringify([
   card.shot?.size, card.shot?.angle, card.shot?.arrangement, card.shot?.cutRole,
   card.shot?.depth, card.visual?.camera?.view, card.visual?.camera?.backgroundView,
+  ...(card.visual?.camera && (card.visual.camera as {rollDeg?:unknown}).rollDeg !== undefined ? [(card.visual.camera as {rollDeg?:unknown}).rollDeg] : []),
 ]);
 
 export function bindShotDraft(board:Board, card:Shot, prior?:Shot, before?:Board) {

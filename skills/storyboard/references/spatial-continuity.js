@@ -497,9 +497,21 @@ function sceneState(board) {
       }
       if (spec) {
         const angle=card.shot?.angle, pitch=metrics.downDeg;
-        if ((angle==='high' && pitch<8) || (angle==='low' && pitch>-8) ||
+        const measuredOrient=require('./scene-direction.js').measureCameraOrientation(camera);
+        const wormOk=pitch<=-25 || (pitch<-1 && Array.isArray(camera?.position) && Array.isArray(camera?.target) && camera.position[2]<camera.target[2]-.15);
+        if ((angle==='high' && pitch<8) || (angle==='bird' && pitch<35) ||
+          (angle==='low' && pitch>-8) || (angle==='worm' && !wormOk) ||
           (angle==='overhead' && pitch<80) || (angle==='eye' && Math.abs(pitch)>15))
           warn('spatial_angle_mismatch '+angle+' '+pitch);
+        const authoredRoll=visual.camera?.rollDeg;
+        if (measuredOrient.rollDeg!==undefined) {
+          if (typeof authoredRoll==='number' && Number.isFinite(authoredRoll) && Math.abs(authoredRoll)>=.5) {
+            if (Math.sign(measuredOrient.rollDeg)!==Math.sign(authoredRoll) || Math.abs(measuredOrient.rollDeg)<.5)
+              warn('spatial_roll_mismatch '+authoredRoll+' '+measuredOrient.rollDeg);
+          } else if (angle==='dutch' && Math.abs(measuredOrient.rollDeg)<.5) {
+            warn('spatial_roll_mismatch dutch '+measuredOrient.rollDeg);
+          }
+        }
         const range=metrics.focusRange;
         const main=guide?.framing?.subjectId || visual.camera?.view?.subjectId || eye?.subject;
         const size=guide?.framing?.size || (i===2 && card.shot?.landing?.size) || card.shot?.size;

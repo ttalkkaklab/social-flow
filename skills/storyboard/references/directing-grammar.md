@@ -406,11 +406,16 @@ height becomes a high angle.
 | `shot.angle` | On set | What it does | Grade |
 |---|---|---|---|
 | `eye` | eye level | the conversation seat; **the most trusted height for someone speaking to camera** | `[study]` eye level vs low p=.007 in 15 s talking-head clips; vs high only a trend (p=.082) |
+| `shoulder` | shoulder level | camera slightly below the eyes — subtle confident poise for dialogue and interviews without heavy upward tilt | `[course]` |
+| `hip` | hip · waist level | camera at waist/hip height — cowboy framing, hands, props and kinetic stride | `[course]` |
+| `knee` | knee level | camera at knee height — footwork, forward momentum, or a child/pet perspective | `[course]` |
 | `high` | high angle | the camera above the eyes looking down — the subject shrinks and the **surroundings come in** (the small room, the crowd, the alley with no exit). Powerless · isolated · watched, when the cuts around it say so | `[study]` high→eye→low: bigger, stronger, bolder on all five scales, p<.001 — likability does not move; only when the pictures ran in story order (Sevenants & d'Ydewalle 2006, no effect in random order), and a higher camera raised a TV speaker's competence (McCain et al. 1977) |
+| `bird` | bird's-eye (oblique) | steep elevated oblique downward view (~58°) — spatial isolation and scale while preserving 3D depth (distinct from flat 90° `overhead`) | `[course]` |
 | `low` | low angle | the camera below the eyes looking up — the **comparators disappear** (sky, ceiling), the subject grows. Imposing · hero · dangerous for a person the story already gives power. Pairs with a wide lens (phone 0.5×) | same study; a face talking to camera is trusted most at eye level (below it p=.007, above it p=.082 — Baranowski & Hecht 2018) |
+| `worm` | worm's-eye | extreme floor-hugging upward angle — monumental scale, towering structures or looming threat | `[course]` |
 | `ground` | ground level | the lens sits just above the local floor or ground plane — footsteps, fallen objects, approaching momentum, or looming walls and architecture from floor height | `[course]` |
-| `overhead` | top shot · bird's-eye | straight down, 90° — people become pieces on a map. Summary · fate · the whole situation in one frame | `[course]` |
-| `dutch` | dutch · canted | the horizon itself tilted (illustrative convention ~5–20° for subtle unease, steeper for severe disorientation; no fixed value). Something is wrong · drugged · lied to | `[course]` |
+| `overhead` | top shot · top-down | straight down, 90° — people become pieces on a map. Summary · fate · the whole situation in one frame | `[course]` |
+| `dutch` / `rollDeg` | dutch · canted | the horizon itself tilted (`rollDeg` in `[-35, 35]`, magnitude `>= 0.5`, `+` clockwise / `-` counterclockwise; composes orthogonally with any `shot.angle`, e.g., `low` + `rollDeg: 15`). Something is wrong · drugged · lied to | `[course]` |
 
 Rules `[course]` unless marked:
 
@@ -903,7 +908,7 @@ below are what the script's standing notes carry `[course]`.
 | `shot.feel` | every shot | storyboard.html (the feel line · missing-feel warning), script.md (the feel line), reviewer camera mode (on request only, 0.50.0 — does the technique serve it), image mode (does the picture show it) |
 | `shot.size` | every shot (`check-scenes.js` fails any shot but the outro without one after the story pass) | storyboard.html badge · script.md (the size & angle line — size with its distance — and the sound line that follows the size) · `bgPrompt` (the size words) · `visual.camera.framing` on generated shots · reviewer camera mode (does the size show what `info` needs — §2.1 — plus the reveal order) |
 | `shot.why` | when explaining the opening `size` tradeoff (what a wider or closer crop would lose) | storyboard.html (beside the badges) · reviewer camera mode (kept separate from viewpoint/height rationale) |
-| `shot.angle` | every picture shot (`eye`, `low`, `high`, `dutch`, `overhead`, `ground`; default `eye`) | storyboard.html badge · script.md (the same size & angle line — angle with the eye-height baseline) · `bgPrompt` ("eye level" / "seen from above" / "low angle" / "ground level") · `composition-check` evidence · reviewer camera mode (angle as a motivated viewpoint; explain non-eye height in `visual.camera.view.reason`) |
+| `shot.angle` | every picture shot (`eye`, `shoulder`, `hip`, `knee`, `ground`, `low`, `worm`, `high`, `bird`, `overhead`, legacy `dutch`; default `eye`; compose horizon roll orthogonally with `visual.camera.rollDeg`) | storyboard.html badge · script.md (the same size & angle line — angle with the eye-height baseline and signed roll) · `bgPrompt` · `composition-check` evidence · reviewer camera mode (angle as a motivated viewpoint; explain non-eye height in `visual.camera.view.reason`) |
 | `shot.space` | generated stills (filmed shots when two people, or a person and what they look at, share the scene) | `assemble-bg-prompt.js` (the spatial prefix of `bgPrompt`) · storyboard.html (the space line · missing-layout warning) · script.md (the space line) · reviewer camera mode (banned language, missing layout/facing) · image mode (does the PNG match layout and facing) |
 | `visual.camera` | generated shots | produce (assembles the prompt, adds nothing) · reviewer camera mode (slots, vendor words, one move, `end`) |
 | `duration` | generated clips · filmed shots | measured speech, action, reaction and edit handles; the cut-length table is a starting guide |

@@ -93,9 +93,10 @@
   }
   function changedAxes(previous, scene, lang) {
     if (!previous) return [];
+    const angleKey = s => [s.shot?.angle, typeof s.visual?.camera?.rollDeg === 'number' ? `roll${s.visual.camera.rollDeg}` : ''].filter(Boolean).join(':');
     const pairs = [
       [crop(previous), crop(scene), '크기', 'Size'],
-      [previous.shot?.angle, scene.shot?.angle, '앵글', 'Angle'],
+      [angleKey(previous), angleKey(scene), '앵글', 'Angle'],
       [cameraOf(previous, lang).raw, cameraOf(scene, lang).raw, '이동', 'Move']
     ];
     return pairs.filter(([a, b]) => a && b && normalized(a) !== normalized(b))

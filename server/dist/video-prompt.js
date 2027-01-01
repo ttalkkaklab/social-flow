@@ -667,9 +667,12 @@ export function shotVisualDirection(shot, concise = false, previousDepth = false
         (Array.isArray(landing) ? landing.join(' and ') + ' sharp together' : landing + ' sharp') + '.' : '';
     const focusWords = !rack ? '' : sentence((rack.from && rack.to ? `Rack focus from ${rack.from} to ${rack.to}` : rack.entry.label.en) +
         (rack.on ? ', cued by ' + rack.on : '')) + arrival;
-    const size = words.frameSizeWords(frame.size, framingCamera, noPerson, frame.cutRole) || (!viewWords && frame.crop) || '', angle = words.ANGLE_WORDS[frame.angle];
+    const size = words.frameSizeWords(frame.size, framingCamera, noPerson, frame.cutRole) || (!viewWords && frame.crop) || '', angle = directions().anglePhrase(frame.angle, camera.rollDeg);
     const sizeWords = sentence(size || ''), angleWords = sentence(angle || '');
     const framing = sentence([concise ? size?.split(',')[0] : size, angle, ...directions().framingTerms(shot)].filter(Boolean).join(', '));
+    const orientation = directions().resolveCameraOrientation(shot);
+    const { angleText: angleMaintain, rollText: rollMaintain } = directions().orientationParts(orientation);
+    const orientationMaintain = [angleMaintain, rollMaintain].filter(Boolean).join(' ');
     // A still may pick out a detail within a wider band of sustained action.
     const firstTarget = opening ?? rack?.from;
     const initial = !previousDepth && firstTarget && (rack || !plan.depth)
@@ -691,7 +694,7 @@ export function shotVisualDirection(shot, concise = false, previousDepth = false
             !viewWords && camera.rear && !other.some(t => t.entry.fields.viewpoint === 'rear') ? 'View the subject from behind.' : '',
             !viewWords && camera.pov && !other.some(t => t.entry.fields.viewpoint === 'pov') ? sentence(`Point of view: ${text(camera.pov) || 'the named character'}`) : '',
         ].filter(Boolean))];
-    return { viewWords, lockWords, picked, movement, settle, moveWords, rack, focusWords, sizeWords, angleWords, framing, depthWords, other, accentWords, openingView };
+    return { viewWords, lockWords, picked, movement, settle, moveWords, rack, focusWords, sizeWords, angleWords, framing, depthWords, other, accentWords, openingView, orientationMaintain, angleMaintain, rollMaintain };
 }
 const directions = () => load('../../skills/storyboard/references/scene-direction.js');
 /** Bind timed native cues to the numbered shots in the actual adapter prompt. */
@@ -823,7 +826,7 @@ export function shotVisualWords(shot, rows, common, end, framing, concise = fals
 export function compileVideoPrompt(shot, source, names = {}, options = {}) {
     const plan = object(shot.shot), visual = object(shot.visual), frames = object(visual.frames), camera = object(visual.camera);
     const msr = frames.mode === 'reference';
-    const { viewWords, lockWords, picked, movement, settle, moveWords, rack, focusWords, sizeWords, angleWords, framing, depthWords, accentWords, openingView } = shotVisualDirection(shot);
+    const { viewWords, lockWords, picked, movement, settle, moveWords, rack, focusWords, sizeWords, angleWords, framing, depthWords, accentWords, openingView, orientationMaintain, angleMaintain, rollMaintain } = shotVisualDirection(shot);
     const lines = (Array.isArray(shot.narration) ? shot.narration : []).map(object);
     const mode = options.mode ?? (lines.some(line => line.delivery === 'on_screen' || line.delivery === 'off_screen') ? 'native' : 'voiceover');
     // Legacy previews can omit a delivery. Check the cues they do supply.
@@ -857,6 +860,7 @@ export function compileVideoPrompt(shot, source, names = {}, options = {}) {
     const parts = (step) => [
         ...shared,
         msr ? framing : 'Start from the given first frame.',
+        !msr ? orientationMaintain : '',
         msr ? depthWords : '', moveWords, settle ? sentence(`Closing frame: ${settle}`) : '', focusWords,
         // A beat accent (speed ramp, impact shake) names the moment it fires on.
         ...accentWords, ...openingView,
@@ -894,7 +898,8 @@ export function compileVideoPrompt(shot, source, names = {}, options = {}) {
     const bindings = [
         { attribute: 'render', value: object(plan.render).mode, via: 'adapter' },
         { attribute: 'size', value: plan.size, via: !sizeWords ? 'unmapped' : msr ? 'prompt' : 'image', instruction: sizeWords },
-        { attribute: 'angle', value: plan.angle, via: !angleWords ? 'unmapped' : msr ? 'prompt' : 'image', instruction: angleWords },
+        { attribute: 'angle', value: plan.angle, via: !angleWords ? 'unmapped' : (msr || !!angleMaintain || (plan.angle === 'dutch' && !!rollMaintain)) ? 'prompt' : 'image', instruction: msr ? angleWords : (angleMaintain || (plan.angle === 'dutch' ? rollMaintain : '') || angleWords) },
+        { attribute: 'rollDeg', value: camera.rollDeg, via: (msr || !!rollMaintain) ? 'prompt' : 'image', instruction: msr ? (directions().rollWords(camera.rollDeg) || undefined) : (rollMaintain || directions().rollWords(camera.rollDeg) || undefined) },
         { attribute: 'arrangement', value: plan.arrangement, via: msr ? 'prompt' : 'image' },
         { attribute: 'cutRole', value: plan.cutRole, via: msr ? 'prompt' : 'image' },
         { attribute: 'optics', value: directions().opticsWords(camera) || undefined, via: 'prompt' },

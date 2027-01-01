@@ -195,7 +195,7 @@ function alignmentFindings(shot, physical) {
     const cue = [shot.moments[0]?.visible, shot.info].map(s => visibleNow(s ?? '')).join(' ');
     const focus = camera.focusTarget ?? '';
     const face = !physical && shot.cutRole !== 'insert' && FACE_CUE.test(cue) && !HIDDEN.test(cue);
-    if (face && (['overhead', 'ground'].includes(camera.angle) || camera.viewMode === 'rear')) {
+    if (face && (['overhead', 'ground', 'worm'].includes(camera.angle) || camera.viewMode === 'rear')) {
         flag('shot_angle_intent', 'Check the sightline to the expression from this angle or rear view. Explain which facial cue remains visible.');
     }
     if (camera.depthMode === 'shallow' && !camera.rackFocus && (face || physical) &&
@@ -403,6 +403,8 @@ function evaluateNarrativeCameraProgression(ctx, active, group) {
         if (!similarCameraSetup(prev.camera, curr.camera))
             return false;
         if (curr.camera.angle !== run[0].camera.angle)
+            return false;
+        if (Math.abs((curr.camera.rollDeg ?? 0) - (run[0].camera.rollDeg ?? 0)) >= 5)
             return false;
         const baseTech = (run[0].camera.cameraTechnique ?? 'static').toLowerCase();
         const currTech = (curr.camera.cameraTechnique ?? 'static').toLowerCase();

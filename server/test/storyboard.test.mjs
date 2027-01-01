@@ -3737,3 +3737,70 @@ it('a v2 intent revision needs visual direction or a renewed reason for a comple
     assert.equal(readyIntent(after.SCENES[0]),ready);
   }
 });
+
+it('shot_icons composes orthogonal angle and rollDeg, rejects invalid roll values and cleans conflicting legacy angle techniques', async () => {
+  const dir = tmp();
+  castFile(dir, ['mina']);
+  writeStorySequences({ path: dir, primaryHookType: 'in_medias_res', sequences: [{ id: 'q1', title: 'Test', purpose: 'Check angles' }] });
+  writeStoryScenes({ path: dir, scenes: [{ sequence: 'q1', no: 1, place: 'Hall', time: 'Night', event: 'She stops.', summary: 'A pause.', exitTransition: { transition: 'cut' } }] });
+  writeStoryShots({ path: dir, shots: [{ scene: 1, place: 'Hall', summary: 'She turns sharply.', feel: 'Tension', info: 'She spots the exit.' }] });
+  writeShotCharacters({ path: dir, shots: [{ id: 's0001', characters: ['mina'] }] });
+  // Seed a legacy angle technique (angle:'high' + camera.high) alongside a static move technique.
+  const seeded = readBoard(dir).win;
+  seeded.SCENES[0].shot = { ...(seeded.SCENES[0].shot ?? {}), size: 'mcu', angle: 'high', techniques: [{ id: 'camera.high', reason: 'Old high' }, { id: 'camera.static', reason: 'Hold' }] };
+  seeded.SCENES[0].visual = { ...(seeded.SCENES[0].visual ?? {}), camera: { movement: 'static' } };
+  const seededRes = applyStoryboard({ path: dir, draft: true, shotsById: [{ id: 's0001', shot: seeded.SCENES[0] }] });
+  assert.equal(seededRes.written, true, JSON.stringify(seededRes.findings));
+
+  // Compose angle:'low' + rollDeg:15 and verify legacy camera.high is stripped while camera.static remains.
+  const iconRes = writeShotIcons(shotIconsSchema.parse({ path: dir, shots: [{ id: 's0001', size: 'mcu', why: 'Read resolve', angle: 'low', rollDeg: 15 }] }));
+  assert.equal(iconRes.written, true, JSON.stringify(iconRes.findings));
+  let card = readBoard(dir).win.SCENES[0];
+  assert.equal(card.shot.angle, 'low');
+  assert.equal(card.visual.camera.rollDeg, 15);
+  assert.deepEqual(card.shot.techniques.map(t => t.id), ['camera.static']);
+
+  // angle:'dutch' + rollDeg:-20 preserves an existing non-dutch angle ('low') instead of flattening to 'eye' (P1-3).
+  writeShotIcons(shotIconsSchema.parse({ path: dir, shots: [{ id: 's0001', angle: 'dutch', rollDeg: -20 }] }));
+  card = readBoard(dir).win.SCENES[0];
+  assert.equal(card.shot.angle, 'low');
+  assert.equal(card.visual.camera.rollDeg, -20);
+
+  // Summary read exposes rollDeg (P1-8).
+  const sum = readStoryboard({ path: dir, level: 'summary' });
+  assert.equal(sum.shots[0].rollDeg, -20);
+
+  // Legacy dutch card with camera.dutch technique strips camera.dutch on rollDeg:null (P1-4).
+  writeShotIcons(shotIconsSchema.parse({ path: dir, shots: [{ id: 's0001', angle: 'dutch' }] }));
+  const dutchBoard = readBoard(dir).win;
+  dutchBoard.SCENES[0].shot.techniques = [{ id: 'camera.dutch', reason: 'Legacy tilt' }, { id: 'camera.static', reason: 'Hold' }];
+  assert.equal(applyStoryboard({ path: dir, draft: true, shotsById: [{ id: 's0001', shot: dutchBoard.SCENES[0] }] }).written, true);
+  writeShotIcons(shotIconsSchema.parse({ path: dir, shots: [{ id: 's0001', rollDeg: null }] }));
+  card = readBoard(dir).win.SCENES[0];
+  assert.equal(card.shot.angle, 'eye');
+  assert.equal(card.visual.camera?.rollDeg, undefined);
+  assert.deepEqual(card.shot.techniques.map(t => t.id), ['camera.static']);
+
+  // viewer-intent treats dutch -> eye + rollDeg as normalization, never regression (P1-3).
+  const { compareShotDirection } = await import('../dist/viewer-intent.js');
+  assert.deepEqual(compareShotDirection({ angle: 'dutch' }, { angle: 'eye', rollDeg: -20 }).regressions, []);
+
+  // rollDeg:null clears rollDeg; angle:'dutch' with rollDeg:null is refused; incompatible ots/pov angles are refused (P1-1).
+  writeShotIcons(shotIconsSchema.parse({ path: dir, shots: [{ id: 's0001', angle: 'worm', rollDeg: null }] }));
+  card = readBoard(dir).win.SCENES[0];
+  assert.equal(card.shot.angle, 'worm');
+  assert.equal(card.visual.camera?.rollDeg, undefined);
+  assert.throws(() => writeShotIcons(shotIconsSchema.parse({ path: dir, shots: [{ id: 's0001', angle: 'dutch', rollDeg: null }] })), /cannot clear rollDeg/);
+  assert.throws(() => writeShotIcons(shotIconsSchema.parse({ path: dir, shots: [{ id: 's0001', angle: 'hip', view: { subject: 'Mina listens', reason: 'Dialogue', crop: 'chest up', mode: 'ots', subjectId: 'mina', viewerId: 'jun' } }] })), /incompatible with view\.mode "ots"/);
+  assert.throws(() => writeShotIcons(shotIconsSchema.parse({ path: dir, shots: [{ id: 's0001', angle: 'bird', view: { subject: 'Hallway', reason: 'POV', crop: 'hall', mode: 'pov', viewerId: 'mina' } }] })), /incompatible with view\.mode "pov"/);
+  assert.throws(() => shotIconsSchema.parse({ path: dir, shots: [{ id: 's0001', rollDeg: 0 }] }));
+  assert.throws(() => shotIconsSchema.parse({ path: dir, shots: [{ id: 's0001', rollDeg: 0.2 }] }));
+  assert.throws(() => shotIconsSchema.parse({ path: dir, shots: [{ id: 's0001', rollDeg: 40 }] }));
+
+  // stagedFramePrompt embeds inline rollPhrase for tilt_prompt mode without contradicting horizon clauses (P1-6).
+  const { stagedFramePrompt } = createRequire(import.meta.url)('../../skills/storyboard/references/staged-frame-prompt.js');
+  assert.match(stagedFramePrompt({ horizonMode: 'level' }).prompt, /framing and horizon,/);
+  assert.match(stagedFramePrompt({ horizonMode: 'tilted' }).prompt, /framing and tilted horizon,/);
+  assert.match(stagedFramePrompt({ horizonMode: 'tilt_prompt', rollPhrase: 'with the horizon tilted 15 degrees clockwise, right side lower' }).prompt, /tilting the whole frame with the horizon tilted 15 degrees clockwise, right side lower,/);
+  assert.doesNotMatch(stagedFramePrompt({ horizonMode: 'tilt_prompt' }).prompt, /framing and horizon,/);
+});

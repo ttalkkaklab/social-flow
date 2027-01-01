@@ -73,7 +73,7 @@ function die(msg) {
    invented word, and produce or the assembler will reject it later at a worse moment. */
 const SIZES = ['els', 'ls', 'ws', 'fs', 'mfs', 'ms', 'mcu', 'cu', 'choker', 'ecu', 'insert',
                'two', 'three', 'ots', 'pov', 'back', 'cutaway', 'reaction'];
-const ANGLES = ['eye', 'low', 'high', 'dutch', 'overhead', 'ground', 'over'];
+const ANGLES = ['eye', 'shoulder', 'hip', 'knee', 'ground', 'low', 'worm', 'high', 'bird', 'overhead', 'dutch', 'over'];
 const BEATS = ['hook', 'hooking', 'drip', 'result', 'body', 'turn', 'cta'];
 const LONG_FORM_BEATS = ['hooking', 'result', 'body', 'turn'];
 const ARCS = ['answer-first', 'story'];
@@ -1128,6 +1128,10 @@ function check(win, fmt, opts) {
       machine(where, 'no shot.size — pick where the frame cuts the subject from what shot.info has to show (directing-grammar §2.1)');
     if (shot.angle && ANGLES.indexOf(shot.angle) === -1)
       bad(where, `shot.angle "${shot.angle}" is not an angle word (directing-grammar §angle)`);
+    if (v.camera && v.camera.rollDeg !== undefined) {
+      const rollErr = require('./structure-contract.js').validateRollDeg(v.camera.rollDeg);
+      if (rollErr) bad(where, `visual.camera.rollDeg: ${rollErr}`);
+    }
     if (s.type !== 'outro' && !shot.feel)
       warn(where, 'no shot.feel — the camera was chosen without saying what it should make anyone feel');
     if (s.type !== 'outro' && s.type !== 'broll' && !String(shot.info || '').trim())

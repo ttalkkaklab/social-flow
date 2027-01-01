@@ -174,6 +174,7 @@
       path: {type:'string', description:'Visible camera travel relative to the subject and background, in English. Specify any intentional hold here.'},
       cue: {type:'string', description:'Action, sound or line that starts the shot move.'},
       lensMm:{type:'number', exclusiveMinimum:0}, fStop:{type:'number', exclusiveMinimum:0}, focusDistanceM:{type:'number', exclusiveMinimum:0},
+      rollDeg:{type:'number', minimum:-35, maximum:35, description:'Optional horizon roll in degrees around the optical axis (+ clockwise, - counterclockwise), 0.5 to 35 in magnitude. Composes orthogonally with shot.angle.'},
       movement: { type: 'string', description: 'One camera move in vendor vocabulary, chosen from shot.feel (directing-grammar §4–§5): static · dolly in/out · zoom in/out (lens only) · dolly zoom in/out · pan left/right · tilt up/down · whip pan · truck left/right · pedestal up/down · crane up/down · arc shot · tracking · handheld · aerial. Not push in, orbit, boom or a Korean word (storyboard_check enforces the vocabulary and the conditions below). A pan, tilt, truck, pedestal or dolly is a sentence from framing to end, so end must differ from framing. A whip pan needs the hit in sound.sfx or visual.audio. A dolly zoom needs shot.depth deep (the background that stretches), a stationary subject, with a scene-specific purpose. For drone shots copy the trajectory-derived value from drone-previz.js.' },
       speed: { type: 'string', description: 'Movement pace as slow, steady or fast — never inside movement, never a word the viewer cannot see (very slow, subtle). Empty on static. Generated from the trajectory on drone shots.' },
       backgroundView: { type: 'string', enum: ['front', 'back'], description: 'Opening camera direction relative to the location sheet; front is the establishing view, back is the opposite view. Defaults to front.' },
@@ -228,6 +229,12 @@
     const errors = [];
     for (const key of ['lensMm','fStop','focusDistanceM']) {
       if (camera[key] !== undefined && !(Number.isFinite(camera[key]) && camera[key] > 0)) errors.push(key + ' must be a positive number');
+    }
+    if (camera.rollDeg !== undefined) {
+      const rollErr = typeof module === 'object' && module.exports
+        ? require('./structure-contract.js').validateRollDeg(camera.rollDeg)
+        : (typeof camera.rollDeg === 'number' && Number.isFinite(camera.rollDeg) && Math.abs(camera.rollDeg) >= 0.5 && Math.abs(camera.rollDeg) <= 35 ? null : 'rollDeg must be between -35 and 35 with magnitude at least 0.5');
+      if (rollErr) errors.push(rollErr);
     }
     for (const key of ['cue','path']) {
       if (camera[key] !== undefined && (typeof camera[key] !== 'string' || !camera[key].trim())) errors.push(key + ' must be nonempty text');

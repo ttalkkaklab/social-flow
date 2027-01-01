@@ -85,7 +85,9 @@ function pictureBasis(card, guide, state, board, previousDepth = false) {
             ...(!previousDepth && !rack && !isOpening(guide) && guide.imageDirection.focus && shot?.depth?.mode === 'moderate' ? { depthMode: 'moderate' } : {}),
             ...(isOpening(guide) ? { expression: visual?.expression, depth: shot?.depth, optics: visual?.camera, techniques: shot?.techniques } :
                 guide?.cameraAnchor === 'end' ? { landing: shot?.landing, techniques: shot?.techniques } : {}) } : {}),
-        ...(shot?.light ? { light: shot.light } : {}), camera: shot?.cameraWork, location: shot?.location, angle: shot?.angle, size: shot?.size, azimuth: shot?.coverage?.azimuth, viewDescription: shot?.coverage?.viewDescription,
+        ...(shot?.light ? { light: shot.light } : {}), camera: shot?.cameraWork, location: shot?.location, angle: shot?.angle,
+        ...(visual?.camera && visual.camera.rollDeg !== undefined ? { rollDeg: visual.camera.rollDeg } : {}),
+        size: shot?.size, azimuth: shot?.coverage?.azimuth, viewDescription: shot?.coverage?.viewDescription,
         cast: load('../../skills/storyboard/references/structure-contract.js').castOf(card),
         bystanders: bystandersOf(card), background: visual?.locationId, props: visual?.props,
         anchor: guide?.cameraAnchor, subjects: guide?.visibleSubjects, hands: guide?.visibleHands,

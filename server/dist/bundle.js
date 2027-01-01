@@ -104169,6 +104169,7 @@ function effectiveShotDirection(scene, card) {
     ...trimText(plan?.info) ? { info: trimText(plan?.info) } : {},
     ...trimText(frame2.size || plan?.size) ? { size: trimText(frame2.size || plan?.size) } : {},
     angle: trimText(frame2.angle || plan?.angle) ?? "unset",
+    ...typeof frame2.rollDeg === "number" && Number.isFinite(frame2.rollDeg) ? { rollDeg: frame2.rollDeg } : {},
     ...trimText(rawMove) ? { cameraTechnique: trimText(rawMove) } : {},
     ...trimText(route2?.target) ? { cameraTarget: trimText(route2?.target) } : {},
     ...trimText(route2?.path) ? { cameraPath: trimText(route2?.path) } : {},
@@ -104209,6 +104210,7 @@ function isReciprocalOts(a, b) {
 function sameCameraSetup(a, b) {
   if (!a.size || !b.size || a.size !== b.size) return false;
   if (a.angle !== b.angle) return false;
+  if ((a.rollDeg ?? 0) !== (b.rollDeg ?? 0)) return false;
   if (clean(a.cameraTechnique) !== clean(b.cameraTechnique)) return false;
   if (clean(a.depthMode) !== clean(b.depthMode) || clean(a.focusTarget) !== clean(b.focusTarget) || clean(a.rackFocus) !== clean(b.rackFocus)) return false;
   if (clean(a.viewMode) !== clean(b.viewMode)) return false;
@@ -104228,6 +104230,7 @@ function similarCameraSetup(a, b) {
   const bandB = scaleBand(b.size);
   if (Math.abs(rankA - rankB) > 1 && bandA !== bandB) return false;
   if (a.angle !== b.angle) return false;
+  if (Math.abs((a.rollDeg ?? 0) - (b.rollDeg ?? 0)) >= 5) return false;
   if (clean(a.cameraTechnique) !== clean(b.cameraTechnique)) return false;
   if (a.closingSize && scaleBand(a.closingSize) && scaleBand(a.closingSize) !== bandA) return false;
   if (b.closingSize && scaleBand(b.closingSize) && scaleBand(b.closingSize) !== bandB) return false;
@@ -104251,10 +104254,18 @@ function compareShotDirection(before, after) {
       regressions.push(`size widened (${before.size} -> ${after.size})`);
     }
   }
+  const rollBefore = before.rollDeg ?? 0, rollAfter = after.rollDeg ?? 0;
   if (before.angle !== after.angle) {
     changes.push(`angle: ${before.angle} -> ${after.angle}`);
-    if (EXPRESSIVE_ANGLES.has(before.angle) && (after.angle === "eye" || after.angle === "unset")) {
+    const normalizedDutch = before.angle === "dutch" && after.angle === "eye" && Math.abs(rollAfter) >= 0.5;
+    if (!normalizedDutch && EXPRESSIVE_ANGLES.has(before.angle) && (after.angle === "eye" || after.angle === "unset")) {
       regressions.push(`angle flattened (${before.angle} -> ${after.angle})`);
+    }
+  }
+  if (rollBefore !== rollAfter) {
+    changes.push(`rollDeg: ${before.rollDeg ?? "level"} -> ${after.rollDeg ?? "level"}`);
+    if (Math.abs(rollBefore) >= 5 && Math.abs(rollAfter) < 0.5 && after.angle !== "dutch") {
+      regressions.push(`roll flattened (${rollBefore}deg -> level)`);
     }
   }
   if (clean(before.cameraTechnique) !== clean(after.cameraTechnique)) {
@@ -104427,7 +104438,7 @@ var init_viewer_intent = __esm({
       choker: 7,
       ecu: 8
     };
-    EXPRESSIVE_ANGLES = /* @__PURE__ */ new Set(["high", "low", "dutch", "overhead", "ground"]);
+    EXPRESSIVE_ANGLES = /* @__PURE__ */ new Set(["high", "bird", "low", "worm", "dutch", "overhead", "ground"]);
     EXPRESSIVE_VIEW_MODES = /* @__PURE__ */ new Set(["ots", "pov", "rear", "profile-left", "profile-right"]);
     NARRATIVE_VIEW_MODES = /* @__PURE__ */ new Set(["ots", "pov", "rear"]);
     normViewMode = (value2) => (trimText(value2) ?? "").toLowerCase();
@@ -105072,7 +105083,7 @@ function alignmentFindings(shot2, physical) {
   const cue = [shot2.moments[0]?.visible, shot2.info].map((s2) => visibleNow(s2 ?? "")).join(" ");
   const focus = camera.focusTarget ?? "";
   const face2 = !physical && shot2.cutRole !== "insert" && FACE_CUE.test(cue) && !HIDDEN.test(cue);
-  if (face2 && (["overhead", "ground"].includes(camera.angle) || camera.viewMode === "rear")) {
+  if (face2 && (["overhead", "ground", "worm"].includes(camera.angle) || camera.viewMode === "rear")) {
     flag2("shot_angle_intent", "Check the sightline to the expression from this angle or rear view. Explain which facial cue remains visible.");
   }
   if (camera.depthMode === "shallow" && !camera.rackFocus && (face2 || physical) && SCENERY.test(focus) && !FACE_CUE.test(focus) && !HIDDEN.test(focus) && !/인물|사람|선수|손|몸|실루엣|\b(?:people|person|actor|figure|fighter|body|hand|silhouette|reflection)\b/i.test(focus)) {
@@ -105268,6 +105279,7 @@ function evaluateNarrativeCameraProgression(ctx, active2, group) {
     if (curr.intentionalHoldMotif || prev.intentionalHoldMotif) return false;
     if (!similarCameraSetup(prev.camera, curr.camera)) return false;
     if (curr.camera.angle !== run2[0].camera.angle) return false;
+    if (Math.abs((curr.camera.rollDeg ?? 0) - (run2[0].camera.rollDeg ?? 0)) >= 5) return false;
     const baseTech = (run2[0].camera.cameraTechnique ?? "static").toLowerCase();
     const currTech = (curr.camera.cameraTechnique ?? "static").toLowerCase();
     if (baseTech !== currTech) return false;
@@ -105621,6 +105633,7 @@ function imageProjection(card, mark) {
     selected: projection.selected,
     lensMm: projection.lensMm,
     pitchDeg: projection.pitchDeg,
+    ...projection.rollDeg !== void 0 ? { rollDeg: projection.rollDeg } : {},
     hidden: projection.hidden,
     anchors,
     conflicts
@@ -105630,8 +105643,11 @@ function placementWords(measured, drawn) {
   const points = measured.anchors?.filter((p) => p.kind !== "head" || drawn.includes(p.id));
   const pitch = measured.pitchDeg;
   const aim = pitch === void 0 ? "" : Math.abs(pitch) < 0.05 ? "The lens points horizontally." : "The lens points " + Math.abs(pitch).toFixed(1) + " degrees " + (pitch > 0 ? "above" : "below") + " the horizon.";
-  if (!points?.length) return aim;
-  return (aim ? aim + " " : "") + "Keep the guide positions (percent from left and top, optical depth in metres): " + points.map((p) => p.id + " " + p.kind + " " + Math.round(p.x * 100) + "% across, " + Math.round(p.y * 100) + "% down, " + p.depth.toFixed(2) + " m").join("; ") + ".";
+  const roll = measured.rollDeg;
+  const cant = roll === void 0 || Math.abs(roll) < 0.5 ? "" : "The horizon is tilted " + Math.abs(roll).toFixed(1) + " degrees " + (roll > 0 ? "clockwise, right side lower" : "counterclockwise, right side higher") + ".";
+  const orient = [aim, cant].filter(Boolean).join(" ");
+  if (!points?.length) return orient;
+  return (orient ? orient + " " : "") + "Keep the guide positions (percent from left and top, optical depth in metres): " + points.map((p) => p.id + " " + p.kind + " " + Math.round(p.x * 100) + "% across, " + Math.round(p.y * 100) + "% down, " + p.depth.toFixed(2) + " m").join("; ") + ".";
 }
 function imageMarkBasis(card, mark) {
   const { row: row3, held } = markDirection(card, mark);
@@ -106716,9 +106732,12 @@ function shotVisualDirection(shot2, concise = false, previousDepth = false) {
   const landing = (receiving?.guide ?? guides.find((g) => g.cameraAnchor === "end"))?.imageDirection?.focus;
   const arrival = !previousDepth && rack && landing ? " After the pull, keep " + (Array.isArray(landing) ? landing.join(" and ") + " sharp together" : landing + " sharp") + "." : "";
   const focusWords = !rack ? "" : sentence((rack.from && rack.to ? `Rack focus from ${rack.from} to ${rack.to}` : rack.entry.label.en) + (rack.on ? ", cued by " + rack.on : "")) + arrival;
-  const size2 = words2.frameSizeWords(frame2.size, framingCamera, noPerson, frame2.cutRole) || !viewWords && frame2.crop || "", angle = words2.ANGLE_WORDS[frame2.angle];
+  const size2 = words2.frameSizeWords(frame2.size, framingCamera, noPerson, frame2.cutRole) || !viewWords && frame2.crop || "", angle = directions().anglePhrase(frame2.angle, camera.rollDeg);
   const sizeWords = sentence(size2 || ""), angleWords = sentence(angle || "");
   const framing = sentence([concise ? size2?.split(",")[0] : size2, angle, ...directions().framingTerms(shot2)].filter(Boolean).join(", "));
+  const orientation = directions().resolveCameraOrientation(shot2);
+  const { angleText: angleMaintain, rollText: rollMaintain } = directions().orientationParts(orientation);
+  const orientationMaintain = [angleMaintain, rollMaintain].filter(Boolean).join(" ");
   const firstTarget = opening ?? rack?.from;
   const initial = !previousDepth && firstTarget && (rack || !plan.depth) ? contract3.guideDepth(object4(plan.depth).mode, firstTarget, rack) : plan.depth;
   const depth = contract3.depthText(initial, previousDepth);
@@ -106739,7 +106758,7 @@ function shotVisualDirection(shot2, concise = false, previousDepth = false) {
     !viewWords && camera.rear && !other.some((t2) => t2.entry.fields.viewpoint === "rear") ? "View the subject from behind." : "",
     !viewWords && camera.pov && !other.some((t2) => t2.entry.fields.viewpoint === "pov") ? sentence(`Point of view: ${text2(camera.pov) || "the named character"}`) : ""
   ].filter(Boolean))];
-  return { viewWords, lockWords, picked, movement, settle: settle3, moveWords, rack, focusWords, sizeWords, angleWords, framing, depthWords, other, accentWords, openingView };
+  return { viewWords, lockWords, picked, movement, settle: settle3, moveWords, rack, focusWords, sizeWords, angleWords, framing, depthWords, other, accentWords, openingView, orientationMaintain, angleMaintain, rollMaintain };
 }
 function withOpeningSoundCues(prompt, cards) {
   const base5 = prompt.split("\n").filter((line2) => !/^Opening sound for shot \d+\. (?:As this shot opens|[\d.]+ seconds after this shot opens): /.test(line2)).join("\n");
@@ -106852,7 +106871,7 @@ function shotVisualWords(shot2, rows2, common10, end, framing, concise = false) 
 function compileVideoPrompt(shot2, source4, names = {}, options = {}) {
   const plan = object4(shot2.shot), visual = object4(shot2.visual), frames2 = object4(visual.frames), camera = object4(visual.camera);
   const msr = frames2.mode === "reference";
-  const { viewWords, lockWords, picked, movement, settle: settle3, moveWords, rack, focusWords, sizeWords, angleWords, framing, depthWords, accentWords, openingView } = shotVisualDirection(shot2);
+  const { viewWords, lockWords, picked, movement, settle: settle3, moveWords, rack, focusWords, sizeWords, angleWords, framing, depthWords, accentWords, openingView, orientationMaintain, angleMaintain, rollMaintain } = shotVisualDirection(shot2);
   const lines = (Array.isArray(shot2.narration) ? shot2.narration : []).map(object4);
   const mode = options.mode ?? (lines.some((line2) => line2.delivery === "on_screen" || line2.delivery === "off_screen") ? "native" : "voiceover");
   if (mode === "native") for (const line2 of lines) {
@@ -106877,6 +106896,7 @@ function compileVideoPrompt(shot2, source4, names = {}, options = {}) {
   const parts = (step2) => [
     ...shared6,
     msr ? framing : "Start from the given first frame.",
+    !msr ? orientationMaintain : "",
     msr ? depthWords : "",
     moveWords,
     settle3 ? sentence(`Closing frame: ${settle3}`) : "",
@@ -106909,7 +106929,8 @@ function compileVideoPrompt(shot2, source4, names = {}, options = {}) {
   const bindings = [
     { attribute: "render", value: object4(plan.render).mode, via: "adapter" },
     { attribute: "size", value: plan.size, via: !sizeWords ? "unmapped" : msr ? "prompt" : "image", instruction: sizeWords },
-    { attribute: "angle", value: plan.angle, via: !angleWords ? "unmapped" : msr ? "prompt" : "image", instruction: angleWords },
+    { attribute: "angle", value: plan.angle, via: !angleWords ? "unmapped" : msr || !!angleMaintain || plan.angle === "dutch" && !!rollMaintain ? "prompt" : "image", instruction: msr ? angleWords : angleMaintain || (plan.angle === "dutch" ? rollMaintain : "") || angleWords },
+    { attribute: "rollDeg", value: camera.rollDeg, via: msr || !!rollMaintain ? "prompt" : "image", instruction: msr ? directions().rollWords(camera.rollDeg) || void 0 : rollMaintain || directions().rollWords(camera.rollDeg) || void 0 },
     { attribute: "arrangement", value: plan.arrangement, via: msr ? "prompt" : "image" },
     { attribute: "cutRole", value: plan.cutRole, via: msr ? "prompt" : "image" },
     { attribute: "optics", value: directions().opticsWords(camera) || void 0, via: "prompt" },
@@ -107815,7 +107836,8 @@ var init_shot_composition = __esm({
       card.shot?.cutRole,
       card.shot?.depth,
       card.visual?.camera?.view,
-      card.visual?.camera?.backgroundView
+      card.visual?.camera?.backgroundView,
+      ...card.visual?.camera && card.visual.camera.rollDeg !== void 0 ? [card.visual.camera.rollDeg] : []
     ]);
   }
 });
@@ -107894,6 +107916,7 @@ function pictureBasis(card, guide, state3, board, previousDepth = false) {
     camera: shot2?.cameraWork,
     location: shot2?.location,
     angle: shot2?.angle,
+    ...visual?.camera && visual.camera.rollDeg !== void 0 ? { rollDeg: visual.camera.rollDeg } : {},
     size: shot2?.size,
     azimuth: shot2?.coverage?.azimuth,
     viewDescription: shot2?.coverage?.viewDescription,
@@ -108678,7 +108701,7 @@ function reviewPacket(episode, board, sceneNo, confineRoot, shotId, context3, cr
         advice.push("camera_depth_invalid: " + id8 + " " + error2);
     }
     if (photographic && (card.shot?.feel || card.shot?.info) && !card.shot?.angle) {
-      advice.push("camera_angle_unset: " + id8 + " needs an authored camera angle (eye, low, high, dutch, overhead or ground) that serves its viewer response and discovery order.");
+      advice.push("camera_angle_unset: " + id8 + " needs an authored camera angle (eye, shoulder, hip, knee, ground, low, worm, high, bird, overhead or dutch) that serves its viewer response and discovery order.");
     }
     const key = byCard.get(card)?.shotId;
     if (photographic && key) {
@@ -108808,6 +108831,7 @@ function reviewPacket(episode, board, sceneNo, confineRoot, shotId, context3, cr
     ...s2.camera.size ? { size: s2.camera.size } : {},
     ...s2.closingSize ? { closingSize: s2.closingSize } : {},
     angle: s2.camera.angle,
+    ...s2.camera.rollDeg !== void 0 ? { rollDeg: s2.camera.rollDeg } : {},
     ...s2.camera.cameraTechnique ? { cameraTechnique: s2.camera.cameraTechnique } : {},
     ...s2.camera.viewMode ? { viewMode: s2.camera.viewMode } : {},
     ...s2.camera.viewPerspective ? { viewPerspective: s2.camera.viewPerspective } : {},
@@ -108940,6 +108964,7 @@ function reviewPacket(episode, board, sceneNo, confineRoot, shotId, context3, cr
       info: s2.shot?.info,
       why: s2.shot?.why,
       angle: s2.shot?.angle,
+      ...s2.visual?.camera?.rollDeg !== void 0 ? { rollDeg: (s2.visual?.camera).rollDeg } : {},
       light: s2.shot?.light,
       observedReads: notes.shots[s2.id ?? ""],
       ...shotCtx?.cycleId ? { cycleId: shotCtx.cycleId } : {},
@@ -109457,6 +109482,7 @@ var init_scene_camera_review = __esm({
       info: external_exports.string().optional(),
       size: external_exports.string().optional(),
       angle: external_exports.string(),
+      rollDeg: external_exports.number().optional(),
       cameraTechnique: external_exports.string().optional(),
       cameraTarget: external_exports.string().optional(),
       cameraPath: external_exports.string().optional(),
@@ -110582,6 +110608,7 @@ function selectProportionReference(characterFolder, options = {}) {
 }
 function inferShotFramingAndViewpoint(shot2, guide) {
   const size2 = String(guide?.framing?.size ?? shot2.shot?.size ?? "").toLowerCase();
+  const angle = String(shot2.shot?.angle ?? "").toLowerCase();
   const view = shot2.visual?.camera?.view;
   const subjectType = String(view?.subjectType ?? "").toLowerCase();
   const crop = String(guide?.framing?.crop ?? view?.crop ?? "").toLowerCase();
@@ -110603,7 +110630,9 @@ function inferShotFramingAndViewpoint(shot2, guide) {
     framing = "upper_body";
   }
   let viewpoint = "front";
-  if (mode === "front") viewpoint = "front";
+  if (angle === "overhead" || angle === "bird") viewpoint = "top_down";
+  else if (angle === "worm") viewpoint = "worms_eye";
+  else if (mode === "front") viewpoint = "front";
   else if (mode === "three-quarter-left" || mode === "three-quarter-right") viewpoint = "three_quarter_front";
   else if (mode === "profile-left") viewpoint = "profile_left";
   else if (mode === "profile-right") viewpoint = "profile_right";
@@ -127829,8 +127858,8 @@ function readStoryboard(args) {
     return boardSummary(win, file3, sha2564, args, {
       head: { boardRevision, storyRevision, validatedRevisions, stage: stage3, nextTask, nextRole },
       direction: (i2) => {
-        const { size: size2, crop, angle } = director.framing(directed[i2]), camera = shotDirection().cameraOf(directed[i2], "en");
-        return { size: size2 || crop || null, angle: angle || null, move: !camera.raw ? null : camera.key === "other" ? camera.raw : camera.key.replace(/^camera\./, "") };
+        const { size: size2, crop, angle, rollDeg: rollDeg2 } = director.framing(directed[i2]), camera = shotDirection().cameraOf(directed[i2], "en");
+        return { size: size2 || crop || null, angle: angle || null, ...rollDeg2 !== void 0 ? { rollDeg: rollDeg2 } : {}, move: !camera.raw ? null : camera.key === "other" ? camera.raw : camera.key.replace(/^camera\./, "") };
       },
       cast: (card) => contract2().castOf(card) ?? [],
       speakers: (card) => [...new Set(director.orderedSpeech(card).flatMap((line2) => line2.speaker ?? []))],
@@ -130973,7 +131002,7 @@ function writeShotIcons(args) {
   const shots = sceneRenderShots({ ...win, STRUCTURE: structure }).slice();
   const notes = [], unreasoned = [];
   const vertical = !/16x9/.test(String(win.FORMAT ?? ""));
-  for (const { id: id8, render, motionGraphic, size: size2, arrangement, cutRole: cutRole2, feel, info, why, landing, angle, light, space, lineNeutral, lineCrossing, view, backgroundView, backgroundPlate, optics, move: requestedMove, focus, accents, depth, soundPerspective, frames: frames2, next } of args.shots) {
+  for (const { id: id8, render, motionGraphic, size: size2, arrangement, cutRole: cutRole2, feel, info, why, landing, angle, rollDeg: rollDeg2, light, space, lineNeutral, lineCrossing, view, backgroundView, backgroundPlate, optics, move: requestedMove, focus, accents, depth, soundPerspective, frames: frames2, next } of args.shots) {
     const index2 = shotIndex(shots, id8, "shot_icons");
     if (render && (shots[index2].scene === void 0 || !renderRouting().isDirectedCard(shots[index2])))
       shots[index2] = renderRouting().withSceneRender(shots[index2], render);
@@ -131030,7 +131059,32 @@ function writeShotIcons(args) {
       }
       visual.camera = { ...camera, ...optics };
     }
-    if (angle) plan.angle = angle;
+    const prevAngle = plan.angle;
+    if (angle === "dutch" && rollDeg2 === null)
+      throw new Error(`shot_icons ${id8}: angle "dutch" cannot clear rollDeg; set a non-dutch angle such as "eye" with rollDeg: null`);
+    if (angle) {
+      if (angle === "dutch" && typeof rollDeg2 === "number") {
+        plan.angle = typeof prevAngle === "string" && prevAngle && prevAngle !== "dutch" && prevAngle !== "over" ? prevAngle : "eye";
+      } else {
+        plan.angle = angle;
+      }
+    }
+    if (rollDeg2 !== void 0) {
+      const camera = { ...visual.camera };
+      if (rollDeg2 === null) {
+        delete camera.rollDeg;
+        if (plan.angle === "dutch" && !angle) plan.angle = "eye";
+      } else {
+        camera.rollDeg = rollDeg2;
+      }
+      visual.camera = Object.keys(camera).length ? camera : void 0;
+    }
+    const effectiveMode = view?.mode ?? visual.camera?.view?.mode;
+    const effectiveAngle = typeof plan.angle === "string" ? plan.angle : "";
+    if (effectiveMode === "ots" && ["hip", "knee", "ground", "bird", "worm", "overhead"].includes(effectiveAngle))
+      throw new Error(`shot_icons ${id8}: angle "${effectiveAngle}" is incompatible with view.mode "ots"; use eye, shoulder, low or high (with optional rollDeg)`);
+    if (effectiveMode === "pov" && ["bird", "worm", "overhead"].includes(effectiveAngle))
+      throw new Error(`shot_icons ${id8}: angle "${effectiveAngle}" is incompatible with view.mode "pov"; keep POV tied to the observer's eye height`);
     if (light === null) delete plan.light;
     else if (light) plan.light = light;
     if (lineNeutral && (space?.line || lineCrossing) || lineCrossing && space && space.line !== lineCrossing.to)
@@ -131118,6 +131172,15 @@ function writeShotIcons(args) {
       if (foreign) throw new Error(`video_prompt_language: shot_icons ${id8} ${name2} has "${foreign}"; write it in English, the image and video prompts quote it`);
     }
     let techniques = Array.isArray(plan.techniques) ? plan.techniques : [];
+    let angleTechniquesCleaned = false;
+    if ((angle || plan.angle !== prevAngle) && techniques.length) {
+      const beforeLen = techniques.length;
+      techniques = techniques.filter((t2) => {
+        const entry3 = catalog2[t2.id];
+        return !(entry3?.category === "camera" && entry3.fields?.angle && entry3.fields.angle !== plan.angle);
+      });
+      angleTechniquesCleaned = techniques.length !== beforeLen;
+    }
     if (move && routed.mode !== "still_camera" && sceneMoves)
       throw new Error("scene_camera_owner: write generated camera movement in storyboard_scene.directionDefaults.cameraMoves. Use this shot for framing and guideFrames.");
     if (move?.end && routed.mode === "still_camera") throw new Error("shot_icons: move.end sets the landing of a generated video shot");
@@ -131197,7 +131260,9 @@ function writeShotIcons(args) {
       }
       techniques = [...techniques.filter((t2) => !field2(t2.id, "accent")), ...accents];
     }
-    if (move !== void 0 && routed.mode !== "still_camera" || focus !== void 0 || accents !== void 0) plan.techniques = techniques;
+    if (angleTechniquesCleaned || move !== void 0 && routed.mode !== "still_camera" || focus !== void 0 || accents !== void 0) {
+      if (techniques.length || plan.techniques !== void 0) plan.techniques = techniques;
+    }
     if (frames2?.mode === "first_last" && frames2.endState) {
       plan.videoDesign = { ...plan.videoDesign, after: frames2.endState };
     }
@@ -132103,16 +132168,23 @@ function buildShotImageRequest(args, win) {
     }
   }
   const openingLabel = staged && frames2.start ? "Image 2" : "Image 1";
-  const lens = set ? `${set.camera.lensMm} mm lens` : "", dutch = plan.angle === "dutch", guide = set?.renderer === "threejs";
+  const authoredRoll = visual.camera?.rollDeg;
+  const lens = set ? `${set.camera.lensMm} mm lens` : "", dutch = plan.angle === "dutch" || typeof authoredRoll === "number" && Math.abs(authoredRoll) >= 0.5, guide = set?.renderer === "threejs";
+  const activeSetCamera = args.guideFrame && set?.guideCamera ? set.guideCamera : args.frame === "end" && set?.endCamera ? set.endCamera : set?.camera;
+  const guideHasRoll = typeof activeSetCamera?.rollDeg === "number" && Math.abs(activeSetCamera.rollDeg) >= 0.5;
+  const rollPhrase = loadFromHere2(join22(REFERENCES_DIR, "scene-direction.js")).rollWords(typeof authoredRoll === "number" && Math.abs(authoredRoll) >= 0.5 ? authoredRoll : plan.angle === "dutch" ? 15 : void 0, false);
+  const horizonMode = !dutch ? "level" : guideHasRoll ? "tilted" : "tilt_prompt";
+  const horizonPhrase = horizonMode === "tilted" ? ", tilted horizon" : horizonMode === "tilt_prompt" ? "" : ", horizon";
   const composition = set && (args.frame === "start" || set.endCamera) ? [{
     id: `${args.id}-set`,
     path: (set.guideImage ?? set[args.frame]).path,
     role: "composition",
     use: "image",
-    purpose: zone ? "Composition only. Match the camera, scale, depth, occlusion and subject placements. Ignore proxy surfaces, colours and studio light." : args.frame === "end" ? `${guide ? "a composition guide of " : ""}the ${set.name} set from the closing camera (${set.endCamera.lensMm} mm lens), where every object${set.blocked ? " and figure" : ""} stands when it ends` : guide ? `a composition guide of the ${set.name} set seen from this shot's camera (${lens}): flat grey blocks stand for the architecture and furniture${set.blocked ? " and each coloured figure for one person" : ""}; it fixes the viewpoint, framing${dutch ? "" : ", horizon"} and where every object${set.blocked ? " and person" : ""} stands, and none of its colours or surfaces` : `the ${set.name} set seen from this shot's camera (${lens}): its viewpoint, framing${dutch ? "" : " and horizon"}, the architecture and where every object${set.blocked ? " and coloured figure" : ""} stands; its plain unpainted surfaces are placeholders`
+    purpose: zone ? "Composition only. Match the camera, scale, depth, occlusion and subject placements. Ignore proxy surfaces, colours and studio light." : args.frame === "end" ? `${guide ? "a composition guide of " : ""}the ${set.name} set from the closing camera (${set.endCamera.lensMm} mm lens), where every object${set.blocked ? " and figure" : ""} stands when it ends` : guide ? `a composition guide of the ${set.name} set seen from this shot's camera (${lens}): flat grey blocks stand for the architecture and furniture${set.blocked ? " and each coloured figure for one person" : ""}; it fixes the viewpoint, framing${horizonPhrase} and where every object${set.blocked ? " and person" : ""} stands, and none of its colours or surfaces` : `the ${set.name} set seen from this shot's camera (${lens}): its viewpoint, framing${horizonMode === "tilted" ? " and tilted horizon" : horizonMode === "tilt_prompt" ? "" : " and horizon"}, the architecture and where every object${set.blocked ? " and coloured figure" : ""} stands; its plain unpainted surfaces are placeholders`
   }] : [];
   const propPictures = propRefs(win, visibleProps, args.id, args.guideFrame && !first ? "guide" : args.frame, warnings);
-  const measured = args.frame === "start" ? imageProjection(shot2, mark) : {};
+  const endMeasured = args.frame === "end" && set?.endCamera ? loadFromHere2(join22(REFERENCES_DIR, "scene-direction.js")).measureCameraOrientation(set.endCamera) : void 0;
+  const measured = args.frame === "start" ? imageProjection(shot2, mark) : endMeasured ? { pitchDeg: endMeasured.pitchDeg, rollDeg: endMeasured.rollDeg } : {};
   const conflicts = measured.conflicts?.filter((id8) => cast.includes(id8) || seen.includes(id8));
   if (shotOwned && conflicts?.length)
     throw new Error("guide_subject_mismatch: " + args.id + " shows " + conflicts.join(", ") + " outside visibleSubjects. Correct the cast at this mark or restage the camera.");
@@ -132305,7 +132377,7 @@ function buildShotImageRequest(args, win) {
     where: args.id,
     what: `head_count_missing: ${heads.missing.join(", ")} ${heads.missing.length > 1 ? "have" : "has"} no head count on the sheet, so nothing sizes the face panel's head against the headless body \u2014 write it in physical.proportions with character_manage, e.g. "7.5 heads tall"`
   });
-  const lock4 = ambiguousReverse ? "Reverse the camera to look past the new observer toward the named subject. The opening image and location sheet supply room materials and continuity only. Compose the background from the current camera and the landmarks in the shot direction." : mainAnchor ? `Keep ${at3(mainAnchor)}'s physical arrangement and the seating or standing positions that continue into this shot. Reframe them with the authored camera, crop and eyelines. Keep off-screen people out and use this shot\u2019s own opening action and prop state.` : independentEnd ? composition.length ? "Follow the closing camera, framing and final positions in the set render." : "Compose the closing view from the final action, camera direction and scene lighting." : !set ? selected && args.frame === "start" ? `Preserve the selected background's ${plate ? "camera-matched" : backgroundView} directional geography and the spatial relationships of visible landmarks. The authored crop, camera height and subject viewpoint control the output; do not copy the background sheet's wide framing. Landmarks outside that crop stay outside the frame. The character sheets supply appearance and identity only; their panel poses do not constrain this shot.` : view ? `The location and character sheets supply appearance and identity only. Recompose them to the authored ${args.frame === "end" ? "closing" : "opening"} crop and viewpoint; the sheet pose and camera do not constrain this shot.` : "" : args.frame === "end" ? composition.length ? `Use ${at3(composition[0])}'s closing camera, lens, framing and final object and figure positions. ${openingLabel} supplies the look and every identity. Its opening camera leaves this closing view free.` : `Image 1 supplies the opening appearance and identities. Follow the closing camera direction below while preserving the set's world layout.` : `Keep Image 1's camera position, ${lens}${dutch ? "" : ", horizon"} and world layout, and keep every object${set.blocked ? " and figure" : ""} at its world position in Image 1.${set.blocked ? " Its coloured figures mark position, facing and height only; their head size, build and clothing are placeholders." : ""} ${zone ? "Use the Blender guide only for framing, proportions, depth and occlusion. Source appearance from the location references and shot direction. Ignore all proxy colours, materials and lighting." : guide ? `Image 1 is already framed to the authored crop: keep its framing, headroom and each person's place on screen.${set.placement ? ` ${set.placement}` : ""} ` : "The authored composition below controls the final crop, headroom and subject screen placement. "}${zone ? "" : guide ? `Image 1 is a layout guide, not a look: paint its grey blocks as the real place and each figure as the person it marks, and continue the place into the dark area past the set's edge.` : `Paint its plain unpainted surfaces as the real place, and continue the place into any flat dark area past the set's edge.`}` + (dutch && set.camera.rollDeg ? " Preserve the camera roll shown in Image 1." : dutch ? " Image 1 is level; tilt the whole picture to the dutch angle described below." : "") + (look.some((ref2) => ordered3.includes(ref2)) ? guide ? ` Take the place's materials, colours${ownLight ? "" : ", light"} and fixed details from ${at3(look[0])}; its own camera and framing do not apply.` : ` Take only materials${ownLight ? " and colours" : ", colours and light"} from ${at3(look[0])}.` : "");
+  const lock4 = ambiguousReverse ? "Reverse the camera to look past the new observer toward the named subject. The opening image and location sheet supply room materials and continuity only. Compose the background from the current camera and the landmarks in the shot direction." : mainAnchor ? `Keep ${at3(mainAnchor)}'s physical arrangement and the seating or standing positions that continue into this shot. Reframe them with the authored camera, crop and eyelines. Keep off-screen people out and use this shot\u2019s own opening action and prop state.` : independentEnd ? composition.length ? "Follow the closing camera, framing and final positions in the set render." : "Compose the closing view from the final action, camera direction and scene lighting." : !set ? selected && args.frame === "start" ? `Preserve the selected background's ${plate ? "camera-matched" : backgroundView} directional geography and the spatial relationships of visible landmarks. The authored crop, camera height and subject viewpoint control the output; do not copy the background sheet's wide framing. Landmarks outside that crop stay outside the frame. The character sheets supply appearance and identity only; their panel poses do not constrain this shot.` : view ? `The location and character sheets supply appearance and identity only. Recompose them to the authored ${args.frame === "end" ? "closing" : "opening"} crop and viewpoint; the sheet pose and camera do not constrain this shot.` : "" : args.frame === "end" ? composition.length ? `Use ${at3(composition[0])}'s closing camera, lens, framing and final object and figure positions. ${openingLabel} supplies the look and every identity. Its opening camera leaves this closing view free.` : `Image 1 supplies the opening appearance and identities. Follow the closing camera direction below while preserving the set's world layout.` : `Keep Image 1's camera position, ${lens}${horizonPhrase} and world layout, and keep every object${set.blocked ? " and figure" : ""} at its world position in Image 1.${set.blocked ? " Its coloured figures mark position, facing and height only; their head size, build and clothing are placeholders." : ""} ${zone ? "Use the Blender guide only for framing, proportions, depth and occlusion. Source appearance from the location references and shot direction. Ignore all proxy colours, materials and lighting." : guide ? `Image 1 is already framed to the authored crop: keep its framing, headroom and each person's place on screen.${set.placement ? ` ${set.placement}` : ""} ` : "The authored composition below controls the final crop, headroom and subject screen placement. "}${zone ? "" : guide ? `Image 1 is a layout guide, not a look: paint its grey blocks as the real place and each figure as the person it marks, and continue the place into the dark area past the set's edge.` : `Paint its plain unpainted surfaces as the real place, and continue the place into any flat dark area past the set's edge.`}` + (horizonMode === "tilted" ? " Preserve the camera roll shown in Image 1." : horizonMode === "tilt_prompt" ? ` Image 1 is level; tilt the whole picture ${rollPhrase || "to a dutch-angle canted horizon"}.` : "") + (look.some((ref2) => ordered3.includes(ref2)) ? guide ? ` Take the place's materials, colours${ownLight ? "" : ", light"} and fixed details from ${at3(look[0])}; its own camera and framing do not apply.` : ` Take only materials${ownLight ? " and colours" : ", colours and light"} from ${at3(look[0])}.` : "");
   const overStagedFrame = stagedOpening;
   const painted = !overStagedFrame ? void 0 : loadFromHere2(join22(REFERENCES_DIR, "staged-frame-prompt.js")).stagedFramePrompt({
     figures: set.figures.map((f3) => f3.gaze && !figures.includes(String(f3.gaze)) ? { ...f3, gaze: void 0 } : f3),
@@ -132327,7 +132399,9 @@ function buildShotImageRequest(args, win) {
     place: look.some((ref2) => ordered3.includes(ref2)) ? at3(look[0]) : void 0,
     ownLight,
     style: [imagePrompts.assemble({ omitFraming: true, style: style.preset ? style : null, scene: "", tail: "" }).prompt],
-    quoted: /"[^"]+"|“[^”]+”|‘[^’]+’/.test([opening, args.prompt].join(" "))
+    quoted: /"[^"]+"|“[^”]+”|‘[^’]+’/.test([opening, args.prompt].join(" ")),
+    horizonMode,
+    rollPhrase
   });
   if (painted?.unnamed.length && !extras) warnings.push({
     level: "warn",
@@ -134053,7 +134127,11 @@ var init_storyboard = __esm({
         light: sceneText.nullable().optional(),
         lineNeutral: external_exports.literal(true).nullable().optional(),
         lineCrossing: lineCrossingSchema.nullable().optional(),
-        angle: tuple(V.ANGLES.filter((angle) => angle !== "over")).optional().describe("Camera angle. An over-the-shoulder viewpoint belongs in view.mode."),
+        angle: tuple(V.ANGLES.filter((angle) => angle !== "over")).optional().describe("Camera height or pitch preset (eye, shoulder, hip, knee, ground, low, worm, high, bird, overhead, or legacy dutch). An over-the-shoulder viewpoint belongs in view.mode."),
+        rollDeg: external_exports.number().superRefine((v, ctx) => {
+          const err4 = contract2().validateRollDeg(v);
+          if (err4) ctx.addIssue({ code: external_exports.ZodIssueCode.custom, message: err4 });
+        }).nullable().optional().describe("Optional horizon roll in degrees (+ clockwise, - counterclockwise), 0.5 to 35 in magnitude. Composes orthogonally with angle. Pass null to clear."),
         optics: external_exports.object({ lensMm: external_exports.number().positive().optional(), fStop: external_exports.number().positive().optional(), focusDistanceM: external_exports.number().positive().optional() }).strict().nullable().optional().describe("Measured or intended shot optics, only when specified"),
         soundPerspective: perspectiveSchema.nullable().optional(),
         backgroundPlate: external_exports.string().min(1).nullable().optional().describe("An existing local photograph or clean plate from this camera position. Its geometry overrides the generic sheet for this shot. Pass null to return to the sheet."),
@@ -163511,7 +163589,8 @@ Refused: missing story/characters (story_order), invalid attributes, incompatibl
           cutRole: { type: ["string", "null"], enum: ["insert", "reaction", "cutaway", null] },
           soundPerspective: { type: ["string", "null"], enum: ["near", "full", null], description: "Shot listening perspective, independent of optical depth. Null restores the scene default." },
           optics: { type: ["object", "null"], additionalProperties: false, properties: { lensMm: { type: "number", exclusiveMinimum: 0 }, fStop: { type: "number", exclusiveMinimum: 0 }, focusDistanceM: { type: "number", exclusiveMinimum: 0 } } },
-          angle: enumInput(storyboardVocabulary?.ANGLES.filter((angle) => angle !== "over"), "Camera height or tilt. Set over the shoulder in view.mode."),
+          angle: enumInput(storyboardVocabulary?.ANGLES.filter((angle) => angle !== "over"), "Camera height or pitch preset (eye, shoulder, hip, knee, ground, low, worm, high, bird, overhead, or legacy dutch). Set over the shoulder in view.mode."),
+          rollDeg: { type: ["number", "null"], minimum: -35, maximum: 35, description: 'Optional horizon roll in degrees around the optical axis (+ clockwise, - counterclockwise), 0.5 to 35 in magnitude. Composes orthogonally with any angle (e.g. angle:"low" + rollDeg:15). Pass null to clear.' },
           view: shotViewInput,
           backgroundPlate: { type: ["string", "null"], description: "Local, camera-matched background image for this shot. Pass null to return to the location sheet." },
           backgroundView: { type: "string", enum: ["front", "back"], description: "Opening direction relative to the location sheet: front is the establishing view, back is the opposite side. Saves visual.camera.backgroundView; omitted keeps the choice, initially front. Independent of the subject view." },

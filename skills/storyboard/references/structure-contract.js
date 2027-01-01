@@ -40,7 +40,13 @@
   const CHARGES_CLOSE = ['+', '-', '++', '--'];
   const SIZES = ['els', 'ls', 'ws', 'fs', 'mfs', 'ms', 'mcu', 'cu', 'choker', 'ecu', 'insert',
                  'two', 'three', 'ots', 'pov', 'back', 'cutaway', 'reaction'];
-  const ANGLES = ['eye', 'low', 'high', 'dutch', 'overhead', 'ground', 'over'];
+  const ANGLES = ['eye', 'shoulder', 'hip', 'knee', 'ground', 'low', 'worm', 'high', 'bird', 'overhead', 'dutch', 'over'];
+  function validateRollDeg(value) {
+    if (value === undefined) return null;
+    if (typeof value !== 'number' || !Number.isFinite(value)) return 'rollDeg must be a finite number';
+    if (Math.abs(value) < 0.5 || Math.abs(value) > 35) return 'rollDeg must be between -35 and 35 with magnitude at least 0.5';
+    return null;
+  }
   const TYPES = ['cover', 'hooking', 'points', 'quote', 'broll', 'outro'];
   const BEATS = ['hook', 'hooking', 'drip', 'result', 'body', 'turn', 'cta'];
   const INFO_TYPES = ['other', 'timeline', 'statistic', 'principle'];
@@ -2137,6 +2143,7 @@
       camera: [cam.movement, cam.speed, cam.target].concat(cam.end ? [cam.end] : []).concat(cam.view ? [JSON.stringify(cam.view)] : []).map(x => x == null ? '' : String(x)).join(' | '),
       focus: (Array.isArray(p.techniques) ? p.techniques : []).filter(t => t && t.id && isFocus(t.id)).map(t => t.from && t.to ? t.id + ': ' + t.from + ' → ' + t.to : t.on ? t.id + ' @ ' + t.on : t.id),
       framing: msr ? [p.size || '', p.angle || '', p.depth ? JSON.stringify(p.depth) : ''] : [],
+      ...(cam.rollDeg !== undefined ? { rollDeg: cam.rollDeg } : {}),
       // Bystanders and extras (shot_characters) join only when set, so a basis recorded before they existed still matches.
       ...(Array.isArray(v.bystanders) && v.bystanders.length || text(v.extras) ? { people: [].concat(v.bystanders || [], text(v.extras) ? [v.extras.trim()] : []) } : {}),
     };
@@ -2158,7 +2165,7 @@
     return blockers.concat(check(win, opts).map(f => ({...f, level: f.level === 'later' ? 'later' : 'warn'})));
   }
   const PRODUCTION_MODES = ['full_video','video_80','video_50','video_30','video_lt10','no_video'];
-  const api = { VERSION, MOVING_JOIN_SECONDS, photoRoute, episodeTitle, COMPOSITION_SCHEMA, validateComposition, compositionNeeded, checkCompositions, compositionText, DEPTH_SCHEMA, guideDepth, shotDepthErrors, depthTargetErrors, validateDepth, depthNeeded, checkDepths, depthText, EYELINE_SCHEMA, validateEyeline, checkEyelines, eyelineNeeded, eyelineText, VOCAB: { SCALES: SIZES.slice(0, SIZES.indexOf('insert')), SIZES, ANGLES, TYPES, BEATS, INFO_TYPES, SHARE_TYPES, HOOK_TYPES, HOOK_FORMS, ARCS,
+  const api = { VERSION, MOVING_JOIN_SECONDS, photoRoute, episodeTitle, validateRollDeg, COMPOSITION_SCHEMA, validateComposition, compositionNeeded, checkCompositions, compositionText, DEPTH_SCHEMA, guideDepth, shotDepthErrors, depthTargetErrors, validateDepth, depthNeeded, checkDepths, depthText, EYELINE_SCHEMA, validateEyeline, checkEyelines, eyelineNeeded, eyelineText, VOCAB: { SCALES: SIZES.slice(0, SIZES.indexOf('insert')), SIZES, ANGLES, TYPES, BEATS, INFO_TYPES, SHARE_TYPES, HOOK_TYPES, HOOK_FORMS, ARCS,
                                   RENDER_MODES, PRODUCTION_MODES, CHARGES_OPEN, CHARGES_CLOSE, TRANSITION_RE },
                 check, sequenceRanges, replayReferences, sceneGeography, sceneBoundaries, joinOwner, modelJoin, sceneExitPlan, boundPictureBeat, sceneEditReview, sceneEditFindings, sceneBoundaryFindings, continuityReviews, timeMoves, timeDigest, actionLoad, shotCoverageSeconds, shotSpeakerFinding, shotBoundaryFinding, shotSentenceFinding, executionCheck, guidedCheck, castOf, outlineGaps, castGaps, iconGaps, imageGaps, shotImage, promptBasis, promptDrift, videoLines, sync, outline, slugOf, ownerOf };
   if (typeof module === 'object' && module.exports) module.exports = api;

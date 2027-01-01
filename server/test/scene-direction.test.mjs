@@ -115,3 +115,108 @@ test('a dolly that turns too far reports its sideways and vertical parts apart',
   assert.match(report([0,0,1.5]), /0° sideways, tilt -27° to 0°/);
   assert.match(report([4,0,1.5]), /45° sideways/);
 });
+
+test('new camera angles and signed roll compose cleanly across validators, orientation math and video maintenance', async () => {
+  const load = createRequire(import.meta.url);
+  const assemble = load('../../skills/storyboard/references/assemble-bg-prompt.js');
+  const shotView = load('../../skills/storyboard/references/shot-view.js');
+  const { cameraDrift, compileVideoPrompt } = await import('../dist/video-prompt.js');
+  const { inferShotFramingAndViewpoint } = await import('../dist/character-proportion.js');
+
+  // Existing ANGLE_WORDS stay frozen for historical recovery.
+  assert.equal(direction.ANGLE_WORDS.eye, 'at eye level');
+  assert.equal(direction.ANGLE_WORDS.high, 'seen from above');
+  assert.equal(direction.ANGLE_WORDS.overhead, 'from straight overhead');
+
+  // Every new preset + signed roll passes continuous-shot, Seedance negative, framing and camera-drift checks.
+  const newAngles = ['shoulder', 'hip', 'knee', 'bird', 'worm'];
+  for (const angle of newAngles) {
+    for (const rollDeg of [undefined, 15, -18]) {
+      const phrase = direction.anglePhrase(angle, rollDeg);
+      const line = `Medium shot, waist up, ${phrase}.`;
+      assert.equal(direction.cutsWithinMove(line, true), false, line);
+      assert.deepEqual(assemble.negDirectiveHits(line, 'seedance'), [], line);
+      assert.equal(cameraDrift(line, 'static'), null, line);
+      assert.deepEqual(shotView.framingConflicts('ms', { crop: 'waist up' }, line, false), [], line);
+      for (const mode of shotView.MODES) {
+        const view = { subject: 'Mina pauses', reason: 'Read posture', crop: 'waist up', mode,
+          ...(mode === 'ots' || mode === 'pov' ? { viewerId: 'jun' } : {}), ...(mode === 'ots' ? { subjectId: 'mina' } : {}) };
+        const combined = `${line} ${shotView.instructions(view)}`;
+        assert.equal(direction.cutsWithinMove(combined, true), false, `${angle}/${mode}/${rollDeg}`);
+      }
+    }
+  }
+
+  // Quaternion/target orientation measurement matches CW/CCW roll sign and guards overhead singularity.
+  const cw = direction.measureCameraOrientation({ position: [0, -3, 1.5], target: [0, 0, 1.5], rollDeg: 15 });
+  const ccw = direction.measureCameraOrientation({ position: [0, -3, 1.5], target: [0, 0, 1.5], rollDeg: -15 });
+  const top = direction.measureCameraOrientation({ position: [0, 0, 5], target: [0, 0, 0], rollDeg: 15 });
+  assert.ok(Math.abs(cw.rollDeg - 15) < 0.01 && Math.abs(cw.pitchDeg) < 0.01);
+  assert.ok(Math.abs(ccw.rollDeg + 15) < 0.01);
+  assert.equal(top.rollDeg, undefined);
+  assert.ok(top.pitchDeg < -89);
+
+  // Per-component maintenance preserves held roll during a vertical tilt without falsely locking pitch.
+  const tiltRolled = { id: 's1', shot: { size: 'mcu', angle: 'low', render: { mode: 'generated_video' } },
+    visual: { camera: { movement: 'tilt up', speed: 'slow', rollDeg: 15 }, frames: { mode: 'first' } } };
+  const orient = direction.resolveCameraOrientation(tiltRolled);
+  assert.equal(orient.motion.pitch, 'changes');
+  assert.equal(orient.motion.roll, 'held');
+  const maintain = direction.orientationWords(orient, { mode: 'maintain' });
+  assert.match(maintain, /horizon tilted 15 degrees clockwise, right side lower/);
+  assert.doesNotMatch(maintain, /low-angle upward/);
+  assert.equal(cameraDrift('The camera slowly tilts upward. ' + maintain, 'tilt up'), null);
+
+  // I2V compileVideoPrompt emits orientation maintenance and binds angle & rollDeg independently (P1-7).
+  const staticLowDutch = { id: 's2', shot: { size: 'mcu', angle: 'low', render: { mode: 'generated_video' } },
+    visual: { camera: { movement: 'static', rollDeg: -12 }, frames: { mode: 'first' } } };
+  const compiled = compileVideoPrompt(staticLowDutch, { action: 'Mina steps forward.', sound: 'footsteps' });
+  assert.match(compiled.prompt, /Keep the low-angle upward perspective throughout the shot\./);
+  assert.match(compiled.prompt, /Keep the horizon tilted 12 degrees counterclockwise, right side higher, throughout the shot\./);
+  assert.equal(compiled.directionBindings.find(b => b.attribute === 'angle')?.via, 'prompt');
+  assert.equal(compiled.directionBindings.find(b => b.attribute === 'rollDeg')?.via, 'prompt');
+  assert.equal(compiled.directionBindings.find(b => b.attribute === 'rollDeg')?.value, -12);
+
+  // Handheld does not guarantee roll, so rollDeg stays via:'image' while held hip height stays via:'prompt'.
+  const hipHandheld = { id: 's3', shot: { size: 'ms', angle: 'hip', render: { mode: 'generated_video' } },
+    visual: { camera: { movement: 'handheld', rollDeg: 12 }, frames: { mode: 'first' } } };
+  const compiledHip = compileVideoPrompt(hipHandheld, { action: 'Mina walks.', sound: 'steps' });
+  assert.equal(compiledHip.directionBindings.find(b => b.attribute === 'angle')?.via, 'prompt');
+  assert.equal(compiledHip.directionBindings.find(b => b.attribute === 'rollDeg')?.via, 'image');
+
+  // Eye + static + roll keeps angle via:'image' and puts rollDeg in via:'prompt'.
+  const eyeRolled = { id: 's4', shot: { size: 'ms', angle: 'eye', render: { mode: 'generated_video' } },
+    visual: { camera: { movement: 'static', rollDeg: 12 }, frames: { mode: 'first' } } };
+  const compiledEye = compileVideoPrompt(eyeRolled, { action: 'Mina freezes.', sound: 'hum' });
+  assert.equal(compiledEye.directionBindings.find(b => b.attribute === 'angle')?.via, 'image');
+  assert.equal(compiledEye.directionBindings.find(b => b.attribute === 'rollDeg')?.via, 'prompt');
+
+  // Seedance clipAssemble includes non-eye angle and signed roll without duplicating a matching angle technique.
+  const clip = assemble.clipAssemble({ angle: 'worm', camera: { movement: 'static', framing: 'Mina stands over the doorway', end: 'Mina holds', rollDeg: 10 },
+    motion: 'Wind lifts her coat', locks: 'Appearance stays consistent', audio: 'wind, no music', engine: 'seedance' });
+  assert.match(clip.prompt, /near the floor looking steeply upward, with the horizon tilted 10 degrees clockwise, right side lower/i);
+  assert.deepEqual(clip.negHits, []);
+  const clipDedup = assemble.clipAssemble({ angle: 'high', techniques: [{ id: 'camera.high', reason: 'High' }],
+    camera: { movement: 'static', framing: 'Room', end: 'Room', rollDeg: 10 }, motion: 'Hold', locks: 'Stays identical', audio: 'hum, no music', engine: 'seedance' });
+  assert.doesNotMatch(clipDedup.prompt, /seen from above/i);
+  assert.match(clipDedup.prompt, /horizon tilted 10 degrees clockwise/i);
+
+  // P1-8: varying rollDeg across consecutive shots prevents cycle_camera_flatline, and promptBasis hashes rollDeg conditionally.
+  const contract = load('../../skills/storyboard/references/structure-contract.js');
+  const flatShots = [0, 20, -20].map((r, i) => ({
+    id: `s000${i + 1}`, scene: i + 1, duration: 4,
+    shot: { feel: `Feel ${i}`, info: `Info ${i}`, size: 'ms', angle: 'eye', cameraWork: { technique: 'camera.static', reason: 'Hold' } },
+    visual: { camera: r ? { rollDeg: r } : {} },
+  }));
+  const advice = direction.cameraAdvice({ STORY: { shotVideoVersion: 2 }, STRUCTURE: { scenes: [1, 2, 3].map(no => ({ no })) }, SCENES: flatShots });
+  assert.equal(advice.some(a => a.code === 'cycle_camera_flatline'), false);
+  const basis0 = contract.promptBasis({ shot: { size: 'ms', angle: 'low' }, visual: { frames: { mode: 'reference' }, camera: { movement: 'static' } } }, () => false);
+  const basis15 = contract.promptBasis({ shot: { size: 'ms', angle: 'low' }, visual: { frames: { mode: 'reference' }, camera: { movement: 'static', rollDeg: 15 } } }, () => false);
+  assert.equal('rollDeg' in basis0, false);
+  assert.equal(basis15.rollDeg, 15);
+
+  // Proportion viewpoint preserves horizontal profile on ordinary high/low and switches only for extreme vertical angles.
+  assert.equal(inferShotFramingAndViewpoint({ shot: { size: 'ms', angle: 'high' }, visual: { camera: { view: { mode: 'profile-left' } } } }).viewpoint, 'profile_left');
+  assert.equal(inferShotFramingAndViewpoint({ shot: { size: 'ms', angle: 'bird' }, visual: { camera: { view: { mode: 'profile-left' } } } }).viewpoint, 'top_down');
+  assert.equal(inferShotFramingAndViewpoint({ shot: { size: 'ms', angle: 'worm' }, visual: { camera: { view: { mode: 'front' } } } }).viewpoint, 'worms_eye');
+});
