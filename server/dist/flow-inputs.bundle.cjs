@@ -6184,6 +6184,7 @@ function pictureBasis(card, guide, state, board, previousDepth = false) {
     camera: shot?.cameraWork,
     location: shot?.location,
     angle: shot?.angle,
+    ...visual?.camera && visual.camera.rollDeg !== void 0 ? { rollDeg: visual.camera.rollDeg } : {},
     size: shot?.size,
     azimuth: shot?.coverage?.azimuth,
     viewDescription: shot?.coverage?.viewDescription,

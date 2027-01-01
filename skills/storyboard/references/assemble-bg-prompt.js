@@ -97,7 +97,7 @@ const SIZE_WORDS = {
   reaction: "reaction close-up, the face of the one who reacts"
 };
 
-const {SIZE_WORDS_OBJECT, ANGLE_WORDS} = require('./scene-direction.js');
+const {SIZE_WORDS_OBJECT, ANGLE_WORDS, anglePhrase, rollWords} = require('./scene-direction.js');
 
 // Camera-inference ("left view of X"), allocentric ("from the car's right", "to her
 // left"), and metric distances (digits or number words + m/metres). "from the camera",
@@ -204,9 +204,18 @@ function clipAssemble(opts) {
 
   const parts = [];
   const catalogue = require('./film-techniques.js');
-  const selected = view ? (opts.techniques || []).filter(t => catalogue.byId[t.id]?.category !== 'framing' && !catalogue.byId[t.id]?.fields.viewpoint) : opts.techniques;
+  const selected = (opts.techniques || []).filter(t => {
+    const e = catalogue.byId[t.id];
+    if (view && (e?.category === 'framing' || e?.fields.viewpoint)) return false;
+    if (opts.angle && e?.fields.angle && e.fields.angle !== opts.angle) return false;
+    return true;
+  });
   const techniqueInstructions = catalogue.instructions({shot:{techniques:selected}});
   if (techniqueInstructions) parts.push(techniqueInstructions);
+  const hasAngleTech = selected.some(t => catalogue.byId[t.id]?.fields?.angle && catalogue.byId[t.id].fields.angle === opts.angle);
+  const orientWords = hasAngleTech ? rollWords(cam.rollDeg) : anglePhrase(opts.angle, cam.rollDeg);
+  if (orientWords && !(opts.angle === 'eye' && cam.rollDeg === undefined) && !techniqueInstructions.toLowerCase().includes(orientWords.toLowerCase()))
+    parts.push(dot(orientWords.charAt(0).toUpperCase() + orientWords.slice(1)));
   const space = opts.withSpace && !view ? spaceSentence(opts) : "";
   if (space) parts.push(space);
   if (opts.propPrompt) parts.push(opts.propPrompt);
@@ -418,7 +427,8 @@ function assemble(opts) {
 
   const view = require('./shot-view.js').checked(opts.camera?.view);
   const sizeWords = frameSizeWords(size, opts.camera, opts.noPerson, opts.cutRole);
-  const angleWords = ANGLE_WORDS[angle] || angle || ANGLE_WORDS.eye;
+  const rollDeg = opts.camera?.rollDeg;
+  const angleWords = anglePhrase(angle, rollDeg) || ANGLE_WORDS[angle] || angle || ANGLE_WORDS.eye;
   const unknown = [];
   if (!opts.omitFraming) {
     const conflicts = require('./shot-view.js').framingConflicts(size, view || { crop: opts.camera?.framing }, scene, opts.noPerson);
@@ -814,7 +824,7 @@ function main(argv) {
     const cam = { ...(opts.camera || {}) };
     ["movement", "speed", "framing", "end"].forEach(k => { if (args[k] !== undefined) cam[k] = args[k]; });
     const r = clipAssemble({
-      camera: cam, techniques: opts.techniques, engine: args.engine, propPrompt: opts.propPrompt,
+      angle: opts.angle, camera: cam, techniques: opts.techniques, engine: args.engine, propPrompt: opts.propPrompt,
       scene: opts.scene, motion: args.motion, locks: args.locks,
       audio: args.audio !== undefined ? args.audio : opts.audio,
       withSpace: !!args["with-space"],

@@ -172,11 +172,7 @@ The staged Blender endpoints supply the composition for shot images. Sheet panel
   (zero rotation faces -Y); square to two people's line on the
   side their faces turn to, or, when they face each other, the bound or first registered
   camera's side (180° rule); `back` stands behind.
-- Angle: eye at the subject's eye height; high 35° down; low 25° up (at least 0.3 m above the
-  floor); ground 0.15 m; overhead straight down. `over` stands past the second listed
-  person's shoulder onto the first; `pov` stands at the eyes of a blocked viewer whose gaze
-  names the seen person or object. `dutch` warns: the renderer has no roll, so the prompt
-  tilts the horizon.
+- Angle: eye at the subject's eye height; shoulder (0.82h), hip (0.55h) and knee (0.28h) height presets; high 35° down; bird 58° oblique down; low 25° up (at least 0.3 m above the floor); worm 55° up from 0.15 m; ground 0.15 m; overhead straight down. `over` stands past the second listed person's shoulder onto the first; `pov` stands at the eyes of a blocked viewer whose gaze names the seen person or object. `visual.camera.rollDeg` (`-35` to `35`, magnitude `>= 0.5`; legacy `dutch` defaults to `+15°`) rolls both the Blender and Three.js guide cameras directly around the optical axis and widens distance/lens to keep rolled figures in frame.
 - Clear view: when someone off the shot or a standing object hides a framed person's face or
   body, or an off-shot person nearer than the subject fills part of the frame, the camera
   swings round the subject in 20° steps up to 80°, the reference camera's side first, and says

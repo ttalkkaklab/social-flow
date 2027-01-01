@@ -51075,9 +51075,12 @@ function shotVisualDirection(shot2, concise = false, previousDepth = false) {
   const landing = (receiving?.guide ?? guides.find((g) => g.cameraAnchor === "end"))?.imageDirection?.focus;
   const arrival = !previousDepth && rack && landing ? " After the pull, keep " + (Array.isArray(landing) ? landing.join(" and ") + " sharp together" : landing + " sharp") + "." : "";
   const focusWords = !rack ? "" : sentence((rack.from && rack.to ? `Rack focus from ${rack.from} to ${rack.to}` : rack.entry.label.en) + (rack.on ? ", cued by " + rack.on : "")) + arrival;
-  const size = words2.frameSizeWords(frame2.size, framingCamera, noPerson, frame2.cutRole) || !viewWords && frame2.crop || "", angle = words2.ANGLE_WORDS[frame2.angle];
+  const size = words2.frameSizeWords(frame2.size, framingCamera, noPerson, frame2.cutRole) || !viewWords && frame2.crop || "", angle = directions().anglePhrase(frame2.angle, camera.rollDeg);
   const sizeWords = sentence(size || ""), angleWords = sentence(angle || "");
   const framing = sentence([concise ? size?.split(",")[0] : size, angle, ...directions().framingTerms(shot2)].filter(Boolean).join(", "));
+  const orientation = directions().resolveCameraOrientation(shot2);
+  const { angleText: angleMaintain, rollText: rollMaintain } = directions().orientationParts(orientation);
+  const orientationMaintain = [angleMaintain, rollMaintain].filter(Boolean).join(" ");
   const firstTarget = opening ?? rack?.from;
   const initial = !previousDepth && firstTarget && (rack || !plan.depth) ? contract2.guideDepth(object2(plan.depth).mode, firstTarget, rack) : plan.depth;
   const depth = contract2.depthText(initial, previousDepth);
@@ -51097,7 +51100,7 @@ function shotVisualDirection(shot2, concise = false, previousDepth = false) {
     !viewWords && camera.rear && !other.some((t2) => t2.entry.fields.viewpoint === "rear") ? "View the subject from behind." : "",
     !viewWords && camera.pov && !other.some((t2) => t2.entry.fields.viewpoint === "pov") ? sentence(`Point of view: ${text(camera.pov) || "the named character"}`) : ""
   ].filter(Boolean);
-  return { viewWords, picked, movement, settle, moveWords, rack, focusWords, sizeWords, angleWords, framing, depthWords, other, accentWords, openingView };
+  return { viewWords, picked, movement, settle, moveWords, rack, focusWords, sizeWords, angleWords, framing, depthWords, other, accentWords, openingView, orientationMaintain, angleMaintain, rollMaintain };
 }
 var directions = () => load4("../../skills/storyboard/references/scene-direction.js");
 function resolvedDirection(scene, cards) {
@@ -51128,7 +51131,7 @@ function sceneShotNotes(card, concise = false, productionOnly = false, untimed =
 function compileVideoPrompt(shot2, source2, names = {}, options = {}) {
   const plan = object2(shot2.shot), visual = object2(shot2.visual), frames = object2(visual.frames), camera = object2(visual.camera);
   const msr = frames.mode === "reference";
-  const { viewWords, picked, movement, settle, moveWords, rack, focusWords, sizeWords, angleWords, framing, depthWords, accentWords, openingView } = shotVisualDirection(shot2);
+  const { viewWords, picked, movement, settle, moveWords, rack, focusWords, sizeWords, angleWords, framing, depthWords, accentWords, openingView, orientationMaintain, angleMaintain, rollMaintain } = shotVisualDirection(shot2);
   const lines = (Array.isArray(shot2.narration) ? shot2.narration : []).map(object2);
   const mode = options.mode ?? (lines.some((line) => line.delivery === "on_screen" || line.delivery === "off_screen") ? "native" : "voiceover");
   if (mode === "native") for (const line of lines) {
@@ -51153,6 +51156,7 @@ function compileVideoPrompt(shot2, source2, names = {}, options = {}) {
   const parts = (step2) => [
     ...shared4,
     msr ? framing : "Start from the given first frame.",
+    !msr ? orientationMaintain : "",
     msr ? depthWords : "",
     moveWords,
     settle ? sentence(`Closing frame: ${settle}`) : "",
@@ -51185,7 +51189,8 @@ function compileVideoPrompt(shot2, source2, names = {}, options = {}) {
   const bindings = [
     { attribute: "render", value: object2(plan.render).mode, via: "adapter" },
     { attribute: "size", value: plan.size, via: !sizeWords ? "unmapped" : msr ? "prompt" : "image", instruction: sizeWords },
-    { attribute: "angle", value: plan.angle, via: !angleWords ? "unmapped" : msr ? "prompt" : "image", instruction: angleWords },
+    { attribute: "angle", value: plan.angle, via: !angleWords ? "unmapped" : msr || !!angleMaintain || plan.angle === "dutch" && !!rollMaintain ? "prompt" : "image", instruction: msr ? angleWords : angleMaintain || (plan.angle === "dutch" ? rollMaintain : "") || angleWords },
+    { attribute: "rollDeg", value: camera.rollDeg, via: msr || !!rollMaintain ? "prompt" : "image", instruction: msr ? directions().rollWords(camera.rollDeg) || void 0 : rollMaintain || directions().rollWords(camera.rollDeg) || void 0 },
     { attribute: "arrangement", value: plan.arrangement, via: msr ? "prompt" : "image" },
     { attribute: "cutRole", value: plan.cutRole, via: msr ? "prompt" : "image" },
     { attribute: "optics", value: directions().opticsWords(camera) || void 0, via: "prompt" },
@@ -51914,6 +51919,7 @@ var shotDirectionSnapshotSchema = external_exports.object({
   info: external_exports.string().optional(),
   size: external_exports.string().optional(),
   angle: external_exports.string(),
+  rollDeg: external_exports.number().optional(),
   cameraTechnique: external_exports.string().optional(),
   cameraTarget: external_exports.string().optional(),
   cameraPath: external_exports.string().optional(),
@@ -61911,7 +61917,11 @@ var shotIconsSchema = external_exports.object({
     light: sceneText.nullable().optional(),
     lineNeutral: external_exports.literal(true).nullable().optional(),
     lineCrossing: lineCrossingSchema.nullable().optional(),
-    angle: tuple(V.ANGLES.filter((angle) => angle !== "over")).optional().describe("Camera angle. An over-the-shoulder viewpoint belongs in view.mode."),
+    angle: tuple(V.ANGLES.filter((angle) => angle !== "over")).optional().describe("Camera height or pitch preset (eye, shoulder, hip, knee, ground, low, worm, high, bird, overhead, or legacy dutch). An over-the-shoulder viewpoint belongs in view.mode."),
+    rollDeg: external_exports.number().superRefine((v, ctx) => {
+      const err = contract().validateRollDeg(v);
+      if (err) ctx.addIssue({ code: external_exports.ZodIssueCode.custom, message: err });
+    }).nullable().optional().describe("Optional horizon roll in degrees (+ clockwise, - counterclockwise), 0.5 to 35 in magnitude. Composes orthogonally with angle. Pass null to clear."),
     optics: external_exports.object({ lensMm: external_exports.number().positive().optional(), fStop: external_exports.number().positive().optional(), focusDistanceM: external_exports.number().positive().optional() }).strict().nullable().optional().describe("Measured or intended shot optics, only when specified"),
     soundPerspective: perspectiveSchema.nullable().optional(),
     backgroundPlate: external_exports.string().min(1).nullable().optional().describe("An existing local photograph or clean plate from this camera position. Its geometry overrides the generic sheet for this shot. Pass null to return to the sheet."),

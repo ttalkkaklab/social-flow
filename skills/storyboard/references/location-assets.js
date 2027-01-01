@@ -365,14 +365,16 @@ function context(win,index,dir,stage){
     const actors=openingActors(b,sheetModels);
     let openingReference;
     const opening=()=>openingReference??=shotCamera(m,{zoneId:b.zoneId,stateId:b.stateId,actors,cast,size:s.shot?.size,angle:s.shot?.angle,
+      rollDeg:s.visual?.camera?.rollDeg,
       width:side.width,height:side.height,side,mustShow:b.mustShow,viewpoint:shotViewpoint(s),
       view,backgroundView:s.visual?.camera?.backgroundView,propSubject:openingProp(view,b.staging,sheetModels)});
     let keys=b.staging.camera.map(key=>{
       if(!key.fromShot)return key;
       if(s.timeline?.framing&&!s.shot?.size&&!s.visual?.camera?.view)
         throw new Error('blender_camera_direction: '+s.id+' has text-only framing. Set its shot size and angle or supply a measured opening camera.');
-      const {position,target,lensMm}=opening().camera;
-      return {at:0,position,target,lensMm,rollDeg:key.rollDeg};
+      const {position,target,lensMm,rollDeg}=opening().camera;
+      const resolvedRoll=key.rollDeg!==undefined?key.rollDeg:rollDeg;
+      return {at:0,position,target,lensMm,...(resolvedRoll!==undefined?{rollDeg:resolvedRoll}:{})};
     });
     // A micro dolly travels the distance its scale implies, eased at both ends: the subject is `scale` times its opening size at the landing.
     // A shot that states its own move keeps two or more authored keys, so a saved preview stays valid.
@@ -1173,8 +1175,8 @@ function checkMeasuredOpening(shot,actual,planned,actors,issues){
       issues.add('[bearing] faces the wrong side for its opening viewpoint (bearingErrorDeg='+deg+', max=45).');
     }
   }
-  if(shot.shot.angle==='ground' && Math.abs(actual.position[2]-planned.position[2])>.4)
-    issues.add('[ground] needs a camera near the floor for its ground angle (cameraZ='+actual.position[2]+', expected='+planned.position[2]+'±0.4).');
+  if(['ground','worm','knee','hip','shoulder'].includes(shot.shot.angle) && !['ots','pov'].includes(view?.mode) && Math.abs(actual.position[2]-planned.position[2])>.4)
+    issues.add('['+shot.shot.angle+'] needs a camera near its '+shot.shot.angle+' height (cameraZ='+actual.position[2]+', expected='+planned.position[2]+'±0.4).');
   if(view?.viewerId){
     const observer=actors.find(a=>a.id===view.viewerId);
     const distance=Math.hypot(...actual.position.map((v,i)=>v-planned.position[i]));
@@ -1258,7 +1260,8 @@ const SIZE_LENS={els:24,ls:24,ws:24,fs:28,mfs:35,ms:35,mcu:50,cu:65,choker:85,ec
 const SET_SCALE={els:1.5,ls:1.15,ws:1.15,fs:1,mfs:.8,ms:.65,mcu:.5,cu:.4,choker:.3,ecu:.2};
 // Composition sizes have no crop of their own (assemble-bg-prompt.js SIZE_WORDS); each borrows a distance.
 const COMPOSED={two:'mfs',three:'fs',ots:'mcu',pov:'ms',back:'ms',reaction:'cu',cutaway:'ls',insert:'ecu'};
-const PITCH={high:35,low:-25};
+const PITCH={high:35,bird:58,low:-25,worm:-55};
+const HEIGHT_FRACTION={shoulder:.82,hip:.55,knee:.28};
 function boundsOf(objects){
   const points=objects.flatMap(o=>[o.position.map((v,i)=>v-o.size[i]/2),o.position.map((v,i)=>v+o.size[i]/2)]);
   return [0,1,2].map(i=>[Math.min(...points.map(p=>p[i])),Math.max(...points.map(p=>p[i]))]);
@@ -1284,7 +1287,7 @@ function hitsBody(p,q,x){
  * The camera a shot's size and angle ask for in this set: aimed at the shot's blocked cast (or the set when
  * nobody is blocked), from the side the reference camera stands on, distance fitted to the lens's field of view.
  */
-function shotCamera(m,{zoneId,stateId,actors=[],cast=[],size,angle,width,height,side,mustShow=[],viewpoint,view,backgroundView,propSubject}){
+function shotCamera(m,{zoneId,stateId,actors=[],cast=[],size,angle,rollDeg,width,height,side,mustShow=[],viewpoint,view,backgroundView,propSubject}){
   const V=require('./shot-view.js');V.checked(view);
   const framingConflicts=V.framingConflicts(size,view,'',!cast.length);
   if(framingConflicts.length)throw new Error('shot_framing_conflict: '+framingConflicts.join('; '));
@@ -1311,6 +1314,7 @@ function shotCamera(m,{zoneId,stateId,actors=[],cast=[],size,angle,width,height,
   const floor=people.length?Math.min(...people.map(x=>x.position[2])):Math.min(...objects.map(o=>o.position[2]+o.size[2]/2));
   if(unblocked.length)warnings.push(`${unblocked.join(' and ')} ${unblocked.length>1?'are':'is'} not blocked in the ${m.id} set: the render is framed on the set and the prompt places them — bind the shot's blocking with location_manage for exact places`);
   const ref=side||Object.values(m.cameras)[0],a=angle||'eye';
+  const effectiveRoll=typeof rollDeg==='number'&&Number.isFinite(rollDeg)&&Math.abs(rollDeg)>=.5?rollDeg:a==='dutch'?15:0;
   // The sheet's establishing camera defines world front, independently of actor facing or a shot camera.
   const front=m.cameras[zoneId?sites.panel(zoneId,'front'):'front']||Object.values(m.cameras)[0];
   const direction=backgroundView===undefined?null:unit([front.position[0]-front.target[0],front.position[1]-front.target[1]]);
@@ -1336,6 +1340,7 @@ function shotCamera(m,{zoneId,stateId,actors=[],cast=[],size,angle,width,height,
     const dir=unit(target.map((v,i)=>v-from[i]))||[0,-1,0];
     position=from.map((v,i)=>v+dir[i]*.3);lensMm=35;
     if(view && a==='ground' && (viewer.crownHeight??viewer.height)>.5)warnings.push('A ground-level POV needs a low observer pose. Check the opening blocking.');
+    if(['shoulder','hip','knee','bird','worm','overhead'].includes(a))warnings.push(`pov keeps the lens at the observer's eye height, so angle ${a} cannot independently move the camera height`);
   } else if((view?view.mode==='ots':size==='ots'||a==='over')&&(observer?people.length>=1:people.length>=2)){
     // Over the shoulder: past the second listed person's shoulder onto the first, on the reference camera's side of their line.
     const [far,near]=observer?[people[0],observer]:people,dir=unit([spot(far)[0]-spot(near)[0],spot(far)[1]-spot(near)[1]])||[0,1];
@@ -1360,18 +1365,18 @@ function shotCamera(m,{zoneId,stateId,actors=[],cast=[],size,angle,width,height,
       const arm=[near.position[0]+shoulderAxis[0]*armSide*near.height*.2,
         near.position[1]+shoulderAxis[1]*armSide*near.height*.2,near.position[2]+near.height*.76];
       const keepsShoulder=p=>{
-        const delta=target.map((v,i)=>v-p[i]),forward=unit(delta),right=[...(unit([delta[1],-delta[0]])||lateral),0];
-        const up=[right[1]*forward[2],-right[0]*forward[2],right[0]*forward[1]-right[1]*forward[0]];
+        const basis=require('./world-projection.js').basisFromTarget(p,target,effectiveRoll);
+        if(!basis)return false;
         const offset=arm.map((v,i)=>v-p[i]),dot3=(v,w)=>v.reduce((sum,x,i)=>sum+x*w[i],0);
-        const depth=dot3(offset,forward),lens=fitSubject(p);
-        return depth>0&&Math.abs(dot3(offset,right))*lens<18*depth&&Math.abs(dot3(offset,up))*lens<sensorV/2*depth;
+        const depth=dot3(offset,basis.forward),lens=fitSubject(p);
+        return depth>0&&Math.abs(dot3(offset,basis.right))*lens<18*depth&&Math.abs(dot3(offset,basis.up))*lens<sensorV/2*depth;
       };
       const adjusted=[0,.6,1.2,1.8].map(distance=>[
         position[0]-dir[0]*distance,position[1]-dir[1]*distance,position[2],
       ]).find(p=>keepsShoulder(p)&&!objects.some(o=>o.role==='wall'&&o.kind!=='mesh'&&entersBox(p,target,o)!==null));
       if(adjusted)position=adjusted;
       else warnings.push('The requested angle and crop may push the foreground shoulder out of frame; check the set render.');
-    } else if(!['eye','over'].includes(a))warnings.push(`angle ${a} cannot be rendered while holding this over-the-shoulder setup; the set camera stays at shoulder height`);
+    } else if(!['eye','over','dutch','shoulder'].includes(a))warnings.push(`angle ${a} cannot be rendered while holding this over-the-shoulder setup; the set camera stays at shoulder height`);
     lensMm=fitSubject(position);
   } else {
     if(size==='ots'||a==='over')warnings.push('over the shoulder needs two blocked people; the render frames the first from the front');
@@ -1439,15 +1444,35 @@ function shotCamera(m,{zoneId,stateId,actors=[],cast=[],size,angle,width,height,
       spread=Math.max(spread,Math.abs(dot([-u[1],u[0]],reach))+edge);
       if(a==='overhead')span=Math.max(span,along+edge);else deep=Math.max(deep,along/2);
     }
-    const d=Math.max(span/2/((sensorV/2)/lensMm),spread/2/(18/lensMm),.35)+deep;
-    if(a==='dutch')warnings.push('dutch: the renderer has no camera roll, so the set render stays level and the prompt tilts the horizon');
-    else if(!['eye','over','pov','high','low','ground','overhead'].includes(a))warnings.push(`angle ${a} has no camera height, so the set render stays at eye level`);
+    const rollRad=Math.abs(effectiveRoll)*deg,cr=Math.cos(rollRad),sr=Math.sin(rollRad);
+    const widthEst=Math.max(spread,people.length?.5:0);
+    const effSpan=effectiveRoll?span*cr+widthEst*sr:span;
+    const effSpread=effectiveRoll?spread*cr+span*sr:spread;
+    const d=Math.max(effSpan/2/((sensorV/2)/lensMm),effSpread/2/(18/lensMm),.35)+deep;
+    if(!['eye','shoulder','hip','knee','ground','low','worm','high','bird','overhead','dutch','over','pov'].includes(a))warnings.push(`angle ${a} has no camera height, so the set render stays at eye level`);
     const walls=objects.filter(o=>o.role==='wall' && o.kind!=='mesh');
+    const levelHeight=HEIGHT_FRACTION[a]
+      ? (people.length?Math.max(...people.map(x=>actorPointAt(x,HEIGHT_FRACTION[a])[2])):floor+1.6*HEIGHT_FRACTION[a])
+      : undefined;
     // One camera on direction v: the angle's height and pitch. A wall between it and the subject brings it in,
     // at the same height, 0.25 m short of the wall, and the lens widens to keep the framing.
     const place=v=>{
       const at=(dist,z)=>[target[0]+v[0]*dist,target[1]+v[1]*dist,z];
-      let p=a==='overhead'?[target[0]+v[0]*.001,target[1]+v[1]*.001,target[2]+d]:PITCH[a]?at(d*Math.cos(PITCH[a]*deg),Math.max(floor+.3,target[2]+d*Math.sin(PITCH[a]*deg))):a==='ground'?at(d,floor+.15):at(d,eye),lens=lensMm;
+      const floorClear=a==='worm'?floor+.15:floor+.3;
+      let p=a==='overhead'?[target[0]+v[0]*.001,target[1]+v[1]*.001,target[2]+d]:PITCH[a]?at(d*Math.cos(PITCH[a]*deg),Math.max(floorClear,target[2]+d*Math.sin(PITCH[a]*deg))):a==='ground'?at(d,floor+.15):levelHeight!==undefined?at(d,Math.max(floor+.15,levelHeight)):at(d,eye),lens=lensMm;
+      if(a==='worm'){
+        const rise=target[2]-p[2],horiz=Math.hypot(p[0]-target[0],p[1]-target[1]);
+        if(rise>.1 && Math.atan2(rise,horiz)/deg<35){
+          const desiredHoriz=Math.max(.35,rise/Math.tan(45*deg));
+          if(desiredHoriz<horiz){
+            const closer=at(desiredHoriz,p[2]);
+            const closerLens=fit(Math.hypot(desiredHoriz,rise),span,spread);
+            if(closerLens>=14 && !walls.some(w=>!inBox(target,w)&&entersBox(target,closer,w)!==null)){
+              p=closer;lens=Math.min(lens,closerLens);
+            }
+          }
+        }
+      }
       const hits=walls.map(w=>inBox(target,w)?null:entersBox(target,p,w)).filter(t=>t!==null);
       if(hits.length){
         const len=Math.hypot(...p.map((x,i)=>x-target[i])),t=Math.max(.35/len,Math.min(...hits)-.25/len);
@@ -1483,19 +1508,39 @@ function shotCamera(m,{zoneId,stateId,actors=[],cast=[],size,angle,width,height,
     }
     if(best.lens<lensMm-.05)warnings.push(`the walls hold the camera ${Math.hypot(...best.p.map((x,i)=>x-target[i])).toFixed(1)} m from the subject, so the lens widens from ${lensMm} to ${best.lens.toFixed(0)} mm`);
     position=best.p;lensMm=best.lens;
-    // Everyone the shot shows keeps their whole head in frame: a person much nearer the lens than the framing point
-    // projects wider than the lateral fit assumes, so the lens widens until each head (the proxy's) sits inside.
-    if(people.length>1&&!view?.target){
-      const f3=unit(target.map((v,i)=>v-position[i])),r=unit([f3[1],-f3[0]])||[1,0];
-      const reach=Math.max(...people.map(x=>{const v=actorPointAt(x,.91).map((n,i)=>n-position[i]);
-        const z=v[0]*f3[0]+v[1]*f3[1]+v[2]*f3[2];return z>.05?(Math.abs(v[0]*r[0]+v[1]*r[1])+.09*x.height)/z/(18/lensMm):0;}));
-      if(reach>.92){const wide=Math.max(12,lensMm*.92/reach);
-        if(lensMm-wide>=.5)warnings.push(`a shown person stands near the lens, so it widens from ${lensMm.toFixed(0)} to ${wide.toFixed(0)} mm to keep every shown head in frame`);lensMm=wide;}
+    // Everyone the shot shows keeps their whole head (and rolled silhouette) in frame: a person much nearer the lens
+    // or rotated by a dutch roll projects wider than the unrolled fit assumes, so the lens widens to keep them inside.
+    if((people.length>1 || (effectiveRoll && people.length>0)) && !view?.target){
+      const basis=require('./world-projection.js').basisFromTarget(position,target,effectiveRoll);
+      if(basis){
+        const dot3=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+        const [lo]=PERSON_SPAN[frame];
+        const heights=effectiveRoll?[Math.max(0,lo),.95]:[.91];
+        const reach=Math.max(...people.flatMap(x=>heights.map(k=>{
+          const v=actorPointAt(x,k).map((n,i)=>n-position[i]);
+          const z=dot3(v,basis.forward);
+          if(z<=.05)return 0;
+          const pad=(k>.8?.09:.18)*x.height;
+          const rx=(Math.abs(dot3(v,basis.right))+pad)/z/(18/lensMm);
+          const ry=(Math.abs(dot3(v,basis.up))+pad)/z/((sensorV/2)/lensMm);
+          return effectiveRoll?Math.max(rx,ry):rx;
+        })));
+        if(reach>.92){const wide=Math.max(12,lensMm*.92/reach);
+          if(lensMm-wide>=.5)warnings.push(`a shown person stands near the lens${effectiveRoll?' under camera roll':''}, so it widens from ${lensMm.toFixed(0)} to ${wide.toFixed(0)} mm to keep every shown head in frame`);lensMm=wide;}
+      }
     }
+  }
+  if(a==='worm'){
+    const pitchUp=Math.atan2(target[2]-position[2],Math.hypot(position[0]-target[0],position[1]-target[1]))/deg;
+    if(pitchUp<25)warnings.push(`worm: floor clearance and crop limit upward pitch to ${pitchUp.toFixed(1)}°; move closer or widen the lens for a steeper worm's-eye angle`);
+  }
+  if(['hip','knee'].includes(a)){
+    const pitchUp=Math.atan2(target[2]-position[2],Math.hypot(position[0]-target[0],position[1]-target[1]))/deg;
+    if(pitchUp>20)warnings.push(`${a}: tight framing at ${a} height tilts ${pitchUp.toFixed(1)}° upward; use a wider size or low angle if an upward tilt is unintended`);
   }
   if(background&&dot([position[0]-target[0],position[1]-target[1]],background)<-1e-6)
     throw new Error('background_view_conflict: the opening subject view faces the opposite background direction; correct backgroundView, the subject view or actor blocking before generating');
-  return {camera:{position:r3(position),target:r3(target),lensMm:Math.round(lensMm*10)/10,width,height},warnings};
+  return {camera:{position:r3(position),target:r3(target),lensMm:Math.round(lensMm*10)/10,...(effectiveRoll?{rollDeg:Math.round(effectiveRoll*10)/10}:{}),width,height},warnings};
 }
 /**
  * The set seen from the shot's own camera (shotCamera), rendered once per input fingerprint into
@@ -1549,8 +1594,25 @@ function shotFrame(win,index,dir,{manifest,guideFrame,cast=[],size,angle,width,h
     const instant=anchor==='end'?1:ctx.waypoints.find(mark=>mark.guideFrame===guideFrame)?.at??0;
     const zoneId=ctx.zones.findLast(mark=>mark.at<=instant)?.zoneId;
     const visibleBinding=blocking && !guideFrame && selected ? {...bound,blocking:chosen.length ? {...blocking,actors:chosen} : null} : bound;
+    let guideCamera=ctx.camera;
+    if(anchor==='end') guideCamera={...ctx.camera,...ctx.camera.end};
+    else if(guideFrame && (anchor==='via'||pose)){
+      const keys=ctx.b?.staging?.camera||[];
+      if(keys.length){
+        const at=Math.max(0,Math.min(1,instant));
+        const hi=keys.findIndex(k=>k.at>=at);
+        const aKey=hi<=0?keys[0]:keys[hi-1], bKey=hi<0?keys[keys.length-1]:keys[hi];
+        const t=bKey.at>aKey.at?(at-aKey.at)/(bKey.at-aKey.at):0;
+        const lerp=(u,v)=>u+(v-u)*t;
+        guideCamera={...ctx.camera,
+          position:aKey.position.map((v,i)=>lerp(v,bKey.position[i])),
+          target:aKey.target.map((v,i)=>lerp(v,bKey.target[i])),
+          lensMm:lerp(aKey.lensMm,bKey.lensMm),
+          rollDeg:lerp(aKey.rollDeg??0,bKey.rollDeg??0)};
+      }
+    }
     return {id:m.id,name:foreign(m.name)?m.id:m.name,revision:m.revision,manifest,manifestSha256:bound.manifestSha256,stateId,endStateId,zoneId,...(survey.length?{survey}:{}),
-      camera:ctx.camera,endCamera:{...ctx.camera,...ctx.camera.end},blocked:!!blocking,fingerprint,renderer:'blender',masks:{},
+      camera:ctx.camera,endCamera:{...ctx.camera,...ctx.camera.end},guideCamera,blocked:!!blocking,fingerprint,renderer:'blender',masks:{},
       // An imported .blend records its bounds, which a seated or bent pose makes shorter than the person.
       standIns:ctx.sheetModels.filter(m=>m.kind==='character'&&!m.recipe.source).map(m=>({id:m.id,height:m.recipe.height})),
       people:(blocking?.actors||[]).map(a=>({id:a.id,color:a.color})),placement:screenPlacement(ctx.camera,posed,cast.filter(id=>!selected||selected.includes(id))),
@@ -1566,7 +1628,7 @@ function shotFrame(win,index,dir,{manifest,guideFrame,cast=[],size,angle,width,h
       guideImage,start:guide.start,end:guide.end,prompt:locationPrompt(m,{...visibleBinding,zoneId},'start',true),endPrompt:locationPrompt(m,bound,'end',true),warnings};
   }
   const viewpoint=shotViewpoint(s);
-  const shot=shotCamera(m,{zoneId:bound?.zoneId,stateId,actors:C.actorsAt(blocking,'start'),cast,size,angle,width:w,height:h,side:ref,mustShow:bound?.mustShow||[],viewpoint,view:cam.view,backgroundView:cam.backgroundView??'front'});
+  const shot=shotCamera(m,{zoneId:bound?.zoneId,stateId,actors:C.actorsAt(blocking,'start'),cast,size,angle,rollDeg:cam.rollDeg,width:w,height:h,side:ref,mustShow:bound?.mustShow||[],viewpoint,view:cam.view,backgroundView:cam.backgroundView??'front'});
   // Text cannot specify a Blender transform. Without an authored endpoint a moving shot uses text for its landing,
   // rather than locking its end image to a second render of the opening camera.
   const fixed=/^(static|fixed|locked)/i.test(String(cam.movement||'').trim());

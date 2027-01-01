@@ -11,7 +11,7 @@ export type SummaryRequest = { shotId?: string; shotIds?: string[]; sceneNos?: n
 export type SummaryView = {
   head: Record<string, unknown>;
   /** What the shot at this board position resolves to once its scene's camera defaults apply. */
-  direction(index: number): { size: string | null; angle: string | null; move: string | null };
+  direction(index: number): { size: string | null; angle: string | null; rollDeg?: number; move: string | null };
   cast(card: Shot): string[];
   speakers(card: Shot): string[];
   picture(card: Shot): { path: string; state: string } | null;

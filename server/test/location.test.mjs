@@ -339,15 +339,54 @@ test('shot sizes frame the blocked person by their crop lines',()=>{
   const tall=frameOf('fs','eye',[mina()],['mina'],540,960).camera;
   assert.ok(project(tall,[0,0,1.7])[1]<1&&project(tall,[0,0,0])[1]>-1);
 });
-test('angles set the camera height and pitch; dutch says the render stays level',()=>{
-  const eye=frameOf('ms').camera,high=frameOf('ms','high').camera,low=frameOf('ms','low').camera,ground=frameOf('ms','ground').camera,top=frameOf('ms','overhead').camera;
+test('angles set the camera height, pitch and roll; new presets keep subjects framed',()=>{
+  const eye=frameOf('ms').camera,shoulder=frameOf('ms','shoulder').camera,hip=frameOf('ms','hip').camera,knee=frameOf('ms','knee').camera;
+  const high=frameOf('ms','high').camera,bird=frameOf('ms','bird').camera,low=frameOf('ms','low').camera,worm=frameOf('ms','worm').camera;
+  const ground=frameOf('ms','ground').camera,top=frameOf('ms','overhead').camera,dutch=frameOf('ms','dutch');
   assert.ok(Math.abs(eye.position[2]-1.581)<.01);
+  assert.ok(eye.position[2]>shoulder.position[2]&&shoulder.position[2]>hip.position[2]&&hip.position[2]>knee.position[2]&&knee.position[2]>ground.position[2]);
   assert.ok(high.position[2]>eye.position[2]+.5&&high.target[2]<high.position[2]);
+  assert.ok(bird.position[2]>high.position[2]);
   assert.ok(low.position[2]<low.target[2]);
+  assert.ok(worm.position[2]<=low.position[2]&&worm.position[2]>=.15);
   assert.equal(ground.position[2],.15);
   assert.ok(Math.hypot(top.position[0]-top.target[0],top.position[1]-top.target[1])<.01&&top.position[2]>top.target[2]+.5);
-  for(const camera of [high,low,ground])assert.ok(Math.abs(project(camera,[0,0,1.6])[1])<1,'the face stays in frame');
-  assert.ok(frameOf('ms','dutch').warnings.some(w=>/no camera roll/.test(w)));
+  for(const camera of [shoulder,hip,knee,high,bird,low,worm,ground])assert.ok(Math.abs(project(camera,[0,0,1.6])[1])<1,'the face stays in frame');
+  assert.equal(dutch.camera.rollDeg,15);
+  assert.ok(!dutch.warnings.some(w=>/no camera roll/.test(w)));
+  const lowDutch=L.shotCamera(spec,{stateId:'day',actors:[mina()],cast:['mina'],size:'ms',angle:'low',rollDeg:-12,width:960,height:540}).camera;
+  assert.ok(lowDutch.position[2]<lowDutch.target[2]);
+  assert.equal(lowDutch.rollDeg,-12);
+
+  // P0-2 matrix: every shotCamera angle across sizes and aspects passes sheet-previz checkCamera.
+  const previz=require('../../skills/storyboard/references/sheet-previz.js');
+  const openSet={...spec,objects:spec.objects.filter(o=>o.role!=='wall')};
+  for(const [w,h] of [[960,540],[540,960]]){
+    for(const size of ['els','ls','fs','ms','mcu','cu']){
+      for(const angle of ['eye','shoulder','hip','knee','ground','low','worm','high','bird','overhead','dutch']){
+        const cam=L.shotCamera(openSet,{stateId:'day',actors:[mina()],cast:['mina'],size,angle,width:w,height:h}).camera;
+        const issues=new Set();
+        previz.checkCamera(undefined,{shot:{size,angle},visual:{camera:{movement:'static'}}},[{at:0,...cam}],issues);
+        assert.deepEqual([...issues],[],`${w}x${h} ${size} ${angle}`);
+      }
+    }
+  }
+
+  // P1-2: rolled framing widens distance/lens so actors stay in frame on both 9:16 single and 16:9 two-shot.
+  const wp=require('../../skills/storyboard/references/world-projection.js');
+  for(const rollDeg of [25,35]){
+    const c=L.shotCamera(openSet,{stateId:'day',actors:[mina()],cast:['mina'],size:'fs',angle:'eye',rollDeg,width:540,height:960}).camera;
+    for(const z of [0.05,1.65]){
+      const p=wp.project(c,[0,0,z],540/960);
+      assert.ok(p&&p.xy[0]>=-0.02&&p.xy[0]<=1.02&&p.xy[1]>=-0.02&&p.xy[1]<=1.02,`9:16 fs roll=${rollDeg} z=${z} xy=${p?.xy}`);
+    }
+  }
+  const pair=[mina({id:'a',position:[-0.6,0,0]}),mina({id:'b',position:[0.6,0,0]})];
+  const c2=L.shotCamera(openSet,{stateId:'day',actors:pair,cast:['a','b'],size:'fs',angle:'eye',rollDeg:15,width:960,height:540}).camera;
+  for(const x of [-0.6,0.6]){
+    const p=wp.project(c2,[x,0,1.65],960/540);
+    assert.ok(p&&p.xy[0]>=-0.02&&p.xy[0]<=1.02&&p.xy[1]>=-0.02&&p.xy[1]<=1.02,`16:9 2-shot roll=15 x=${x} xy=${p?.xy}`);
+  }
 });
 test('follow and side-tracking use the same opening viewpoint in the source prompt and set camera',()=>{
   const prompts=require('../../skills/storyboard/references/assemble-bg-prompt.js');

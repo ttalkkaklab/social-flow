@@ -669,9 +669,12 @@ export function shotVisualDirection(shot: Record<string, unknown>, concise = fal
     (Array.isArray(landing) ? landing.join(' and ') + ' sharp together' : landing + ' sharp') + '.' : '';
   const focusWords = !rack ? '' : sentence((rack.from && rack.to ? `Rack focus from ${rack.from} to ${rack.to}` : rack.entry.label.en) +
     (rack.on ? ', cued by ' + rack.on : '')) + arrival;
-  const size = words.frameSizeWords(frame.size, framingCamera, noPerson, frame.cutRole) || (!viewWords && frame.crop) || '', angle = words.ANGLE_WORDS[frame.angle];
+  const size = words.frameSizeWords(frame.size, framingCamera, noPerson, frame.cutRole) || (!viewWords && frame.crop) || '', angle = directions().anglePhrase(frame.angle, camera.rollDeg);
   const sizeWords = sentence(size || ''), angleWords = sentence(angle || '');
   const framing = sentence([concise ? size?.split(',')[0] : size, angle, ...directions().framingTerms(shot)].filter(Boolean).join(', '));
+  const orientation = directions().resolveCameraOrientation(shot);
+  const { angleText: angleMaintain, rollText: rollMaintain } = directions().orientationParts(orientation);
+  const orientationMaintain = [angleMaintain, rollMaintain].filter(Boolean).join(' ');
   // A still may pick out a detail within a wider band of sustained action.
   const firstTarget = opening ?? rack?.from;
   const initial = !previousDepth && firstTarget && (rack || !plan.depth)
@@ -692,7 +695,7 @@ export function shotVisualDirection(shot: Record<string, unknown>, concise = fal
     !viewWords && camera.rear && !other.some(t => t.entry.fields.viewpoint === 'rear') ? 'View the subject from behind.' : '',
     !viewWords && camera.pov && !other.some(t => t.entry.fields.viewpoint === 'pov') ? sentence(`Point of view: ${text(camera.pov) || 'the named character'}`) : '',
   ].filter(Boolean);
-  return { viewWords, picked, movement, settle, moveWords, rack, focusWords, sizeWords, angleWords, framing, depthWords, other, accentWords, openingView };
+  return { viewWords, picked, movement, settle, moveWords, rack, focusWords, sizeWords, angleWords, framing, depthWords, other, accentWords, openingView, orientationMaintain, angleMaintain, rollMaintain };
 }
 
 type ResolvedAttribute = { value: string; source: 'scene' | 'shot' | 'carry'; id?: string; speed?:string; planned?:boolean; reason?:string; wording?:string;
@@ -700,7 +703,12 @@ type ResolvedAttribute = { value: string; source: 'scene' | 'shot' | 'carry'; id
 type ResolvedRows = Record<string, ResolvedAttribute>;
 const directions = () => load('../../skills/storyboard/references/scene-direction.js') as {
   openingSoundWords(card:unknown):string;
-  framing(card:unknown): {size:string;angle:string;crop:string;cutRole:string;viewpoint:string}; framingTerms(card:unknown): string[]; opticsWords(camera:unknown): string;
+  anglePhrase(angle:unknown, rollDeg?:unknown):string;
+  rollWords(rollDeg:unknown, asDutch?:boolean):string;
+  resolveCameraOrientation(card:unknown, scene?:unknown):Record<string,unknown>;
+  orientationParts(orientation:unknown):{angleText:string; rollText:string};
+  orientationWords(orientation:unknown, context?:{mode?:string}):string;
+  framing(card:unknown): {size:string;angle:string;rollDeg?:number;crop:string;cutRole:string;viewpoint:string}; framingTerms(card:unknown): string[]; opticsWords(camera:unknown): string;
   cameraSetup(card:unknown, row:ResolvedAttribute|undefined):ShotCameraSetup;
   resolve(scene: unknown, cards: unknown[]): { defaults:ResolvedRows; common:ResolvedRows; shots:ResolvedRows[] };
   notes(card: unknown, accept:(cue:string)=>boolean, visualOnly:boolean, concise?:boolean, scenePrompt?:boolean, productionOnly?:boolean, untimed?:boolean): {actions:string[]; fallback:string[]; motion:string[]; blocking:string; sound:string; end:string; beats:string[]};
@@ -826,7 +834,7 @@ export function shotVisualWords(shot: Record<string,unknown>, rows:ResolvedRows,
 export function compileVideoPrompt(shot: Record<string, unknown>, source: VideoPromptSource, names: Record<string, string> = {}, options: PromptOptions = {}) {
   const plan = object(shot.shot), visual = object(shot.visual), frames = object(visual.frames), camera = object(visual.camera);
   const msr = frames.mode === 'reference';
-  const { viewWords, picked, movement, settle, moveWords, rack, focusWords, sizeWords, angleWords, framing, depthWords, accentWords, openingView } = shotVisualDirection(shot);
+  const { viewWords, picked, movement, settle, moveWords, rack, focusWords, sizeWords, angleWords, framing, depthWords, accentWords, openingView, orientationMaintain, angleMaintain, rollMaintain } = shotVisualDirection(shot);
   const lines = (Array.isArray(shot.narration) ? shot.narration : []).map(object);
   const mode = options.mode ?? (lines.some(line => line.delivery === 'on_screen' || line.delivery === 'off_screen') ? 'native' : 'voiceover');
   // Legacy previews can omit a delivery. Check the cues they do supply.
@@ -857,6 +865,7 @@ export function compileVideoPrompt(shot: Record<string, unknown>, source: VideoP
   const parts = (step: number): string[] => [
     ...shared,
     msr ? framing : 'Start from the given first frame.',
+    !msr ? orientationMaintain : '',
     msr ? depthWords : '', moveWords, settle ? sentence(`Closing frame: ${settle}`) : '', focusWords,
     // A beat accent (speed ramp, impact shake) names the moment it fires on.
     ...accentWords, ...openingView,
@@ -889,7 +898,8 @@ export function compileVideoPrompt(shot: Record<string, unknown>, source: VideoP
   const bindings: DirectionBinding[] = [
     { attribute: 'render', value: object(plan.render).mode, via: 'adapter' },
     { attribute: 'size', value: plan.size, via: !sizeWords ? 'unmapped' : msr ? 'prompt' : 'image', instruction: sizeWords },
-    { attribute: 'angle', value: plan.angle, via: !angleWords ? 'unmapped' : msr ? 'prompt' : 'image', instruction: angleWords },
+    { attribute: 'angle', value: plan.angle, via: !angleWords ? 'unmapped' : (msr || !!angleMaintain || (plan.angle === 'dutch' && !!rollMaintain)) ? 'prompt' : 'image', instruction: msr ? angleWords : (angleMaintain || (plan.angle === 'dutch' ? rollMaintain : '') || angleWords) },
+    { attribute: 'rollDeg', value: camera.rollDeg, via: (msr || !!rollMaintain) ? 'prompt' : 'image', instruction: msr ? (directions().rollWords(camera.rollDeg) || undefined) : (rollMaintain || directions().rollWords(camera.rollDeg) || undefined) },
     { attribute: 'arrangement', value: plan.arrangement, via: msr ? 'prompt' : 'image' },
     { attribute: 'cutRole', value: plan.cutRole, via: msr ? 'prompt' : 'image' },
     { attribute: 'optics', value: directions().opticsWords(camera) || undefined, via: 'prompt' },

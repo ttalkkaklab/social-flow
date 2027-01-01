@@ -47,6 +47,7 @@ const shotDirectionSnapshotSchema = z.object({
   info: z.string().optional(),
   size: z.string().optional(),
   angle: z.string(),
+  rollDeg: z.number().optional(),
   cameraTechnique: z.string().optional(),
   cameraTarget: z.string().optional(),
   cameraPath: z.string().optional(),
@@ -648,7 +649,7 @@ function reviewPacket(episode:string, board:Board, sceneNo:number, confineRoot?:
         advice.push('camera_depth_invalid: '+id+' '+error);
     }
     if (photographic && (card.shot?.feel || card.shot?.info) && !card.shot?.angle) {
-      advice.push('camera_angle_unset: '+id+' needs an authored camera angle (eye, low, high, dutch, overhead or ground) that serves its viewer response and discovery order.');
+      advice.push('camera_angle_unset: '+id+' needs an authored camera angle (eye, shoulder, hip, knee, ground, low, worm, high, bird, overhead or dutch) that serves its viewer response and discovery order.');
     }
     const key = byCard.get(card)?.shotId;
     if (photographic && key) {
@@ -778,6 +779,7 @@ function reviewPacket(episode:string, board:Board, sceneNo:number, confineRoot?:
     ...(s.camera.size ? { size: s.camera.size } : {}),
     ...(s.closingSize ? { closingSize: s.closingSize } : {}),
     angle: s.camera.angle,
+    ...(s.camera.rollDeg !== undefined ? { rollDeg: s.camera.rollDeg } : {}),
     ...(s.camera.cameraTechnique ? { cameraTechnique: s.camera.cameraTechnique } : {}),
     ...(s.camera.depthMode ? { depthMode: s.camera.depthMode } : {}),
     ...(s.camera.focusTarget ? { focusTarget: s.camera.focusTarget } : {}),
@@ -881,7 +883,9 @@ function reviewPacket(episode:string, board:Board, sceneNo:number, confineRoot?:
     eyeline:related[i].eyeline, dialogueTurns:related[i].lines, spatial:spatial.get(id),
     optics:load('../../skills/storyboard/references/scene-direction.js').opticsWords(s.visual?.camera) || undefined,
     coverage:s.shot?.coverage, authoredPrompt:s.videoDirection?.prompt,
-    feel:s.shot?.feel, info:s.shot?.info, why:s.shot?.why, angle:s.shot?.angle, light:s.shot?.light, observedReads:notes.shots[s.id ?? ''],
+    feel:s.shot?.feel, info:s.shot?.info, why:s.shot?.why, angle:s.shot?.angle,
+    ...((s.visual?.camera as { rollDeg?: number } | undefined)?.rollDeg !== undefined ? { rollDeg: (s.visual?.camera as { rollDeg?: number }).rollDeg } : {}),
+    light:s.shot?.light, observedReads:notes.shots[s.id ?? ''],
     ...(shotCtx?.cycleId ? {cycleId:shotCtx.cycleId} : {}),
     ...(shotCtx?.cycleSteps?.length ? {cycleSteps:shotCtx.cycleSteps} : {}),
     ...(guide?.basis ? {directingBasis:guide.basis} : {}),

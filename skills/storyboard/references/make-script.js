@@ -149,8 +149,15 @@ const KO = {
   size: { els: "익스트림 롱(완전 풀)", ls: "롱·와이드", ws: "와이드", fs: "풀숏", mfs: "니숏(미디엄 풀)", ms: "미디엄",
           mcu: "바스트(미디엄 클로즈업)", cu: "클로즈업", choker: "초커", ecu: "익스트림 클로즈업", insert: "인서트",
           two: "투샷", three: "쓰리샷", ots: "어깨 너머", pov: "1인칭 시점", back: "뒷모습", cutaway: "컷어웨이", reaction: "리액션" },
-  angle: { eye: "아이레벨 — 카메라를 상대 눈높이에", high: "하이 앵글(부감) — 상대 눈보다 위에서 내려다본다",
-           low: "로우 앵글(앙각) — 상대 눈보다 아래에서 올려다본다", overhead: "탑샷 — 바로 위에서 수직으로",
+  angle: { eye: "아이레벨 — 카메라를 상대 눈높이에",
+           shoulder: "어깨 높이 — 눈높이보다 살짝 낮게 수평으로",
+           hip: "허리 높이 — 손동작·소품·걷는 리듬을 담는 허리 높이",
+           knee: "무릎 높이 — 발걸음과 낮은 시선의 속도감",
+           high: "하이 앵글(부감) — 상대 눈보다 위에서 내려다본다",
+           bird: "버즈아이 뷰 — 높은 사선에서 급각도로 내려다본다",
+           low: "로우 앵글(앙각) — 상대 눈보다 아래에서 올려다본다",
+           worm: "웜즈아이 뷰 — 바닥에 밀착해 극단적으로 올려다본다",
+           overhead: "탑샷 — 바로 위에서 수직으로",
            ground: "그라운드 레벨 — 지면 바로 위에서 낮게",
            dutch: "더치 — 수평을 기울인다(장면의 불균형이 필요할 때, 이유를 샷에 적는다)" },
   feel: "느낌", feelMissing: "(적히지 않음 — 스토리보드에서 shot.feel 을 먼저 적는다)",
@@ -273,8 +280,15 @@ don't fix sentences here, fix the storyboard.
   size: { els: "extreme long shot", ls: "long / wide", ws: "wide", fs: "full shot", mfs: "medium full (knee)", ms: "medium",
           mcu: "medium close-up", cu: "close-up", choker: "choker", ecu: "extreme close-up", insert: "insert",
           two: "two-shot", three: "three-shot", ots: "over the shoulder", pov: "point of view", back: "from behind", cutaway: "cutaway", reaction: "reaction" },
-  angle: { eye: "eye level — camera at the subject's eye height", high: "high angle — looking down from above their eyes",
-           low: "low angle — looking up from below their eyes", overhead: "overhead — straight down from above",
+  angle: { eye: "eye level — camera at the subject's eye height",
+           shoulder: "shoulder level — slightly below eye height for balanced dialogue",
+           hip: "hip level — waist/hip height for hands, props and stride",
+           knee: "knee level — knee height for footwork, momentum or low perspective",
+           high: "high angle — looking down from above their eyes",
+           bird: "bird's-eye view — steep elevated oblique angle looking down",
+           low: "low angle — looking up from below their eyes",
+           worm: "worm's-eye view — floor-hugging extreme upward angle",
+           overhead: "overhead — straight down from above",
            ground: "ground level — low, just above the floor",
            dutch: "dutch — tilt the horizon (when the scene needs imbalance; write the reason on the shot)" },
   feel: "Feel", feelMissing: "(not written — write shot.feel on the storyboard first)",
@@ -373,7 +387,12 @@ const shotLine = s => {
   }
   const sz = [L.size[frame.size] || frame.size, frame.crop, L.size[frame.viewpoint] || frame.viewpoint,
     L.size[frame.arrangement] || frame.arrangement, L.size[frame.cutRole] || frame.cutRole].filter(Boolean).join(' · ');
-  const an = L.angle[frame.angle] || frame.angle;
+  const rollLabel = typeof frame.rollDeg === 'number' && Math.abs(frame.rollDeg) >= 0.5
+    ? (LANG === 'ko'
+      ? `더치 ${frame.rollDeg > 0 ? '+' : ''}${Math.round(frame.rollDeg * 10) / 10}°(${frame.rollDeg > 0 ? '시계' : '반시계'})`
+      : `dutch ${frame.rollDeg > 0 ? '+' : ''}${Math.round(frame.rollDeg * 10) / 10}° (${frame.rollDeg > 0 ? 'CW' : 'CCW'})`)
+    : '';
+  const an = [L.angle[frame.angle] || frame.angle, rollLabel].filter(Boolean).join(" · ");
   let out = "";
   out += `**${L.feel}**: ${sh.feel || L.feelMissing}\n`;
   if (sz || an) out += `**${L.sizeAngle}**: ${[sz, an].filter(Boolean).join(" · ")}\n`;

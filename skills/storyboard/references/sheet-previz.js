@@ -326,10 +326,19 @@ function checkCamera(scene, shot, keys, findings) {
   };
   const {pitch} = view(opening);
   const rad=Math.PI/180;
-  if (angle==='eye' && Math.abs(pitch)>45*rad || angle==='high' && pitch>-3*rad || angle==='low' && pitch<3*rad ||
+  const expectedRoll = shot.visual?.camera?.rollDeg;
+  const lowOk = pitch >= 3*rad || (pitch > 0.5*rad && opening.position[2] < opening.target[2] - 0.15);
+  const wormOk = pitch >= 25*rad || (pitch > 1*rad && opening.position[2] < opening.target[2] - 0.15);
+  if (angle==='eye' && Math.abs(pitch)>45*rad || angle==='high' && pitch>-3*rad || angle==='bird' && pitch>-35*rad ||
+      angle==='low' && !lowOk || angle==='worm' && !wormOk ||
       angle==='overhead' && pitch > -80*rad || angle==='dutch' && Math.abs(opening.rollDeg||0)<.5)
     fail('[angle] needs an opening camera matching its '+angle+' angle. (pitch='+(pitch/rad)+'deg, roll='+(opening.rollDeg||0)+
-      'deg, expected '+({eye:'pitch ±45',high:'pitch ≤-3',low:'pitch ≥3',overhead:'pitch ≤-80',dutch:'absolute roll ≥0.5'})[angle]+'deg)');
+      'deg, expected '+({eye:'pitch ±45',high:'pitch ≤-3',bird:'pitch ≤-35',low:'pitch ≥3',worm:'floor-level upward or pitch ≥25',overhead:'pitch ≤-80',dutch:'absolute roll ≥0.5'})[angle]+'deg)');
+  if (typeof expectedRoll==='number' && Number.isFinite(expectedRoll) && Math.abs(expectedRoll)>=.5) {
+    const actualRoll = opening.rollDeg || 0;
+    if (Math.sign(actualRoll)!==Math.sign(expectedRoll) || Math.abs(actualRoll-expectedRoll)>Math.max(5,Math.abs(expectedRoll)*.35))
+      fail('[roll] needs an opening camera matching its '+expectedRoll+'deg roll (actual roll='+actualRoll+'deg).');
+  }
   const difference = (a,b) => a.map((v,i)=>v-b[i]);
   const dot = (a,b) => a.reduce((sum,v,i)=>sum+v*b[i],0);
   const range=(p,q)=>Math.hypot(...difference(p,q));

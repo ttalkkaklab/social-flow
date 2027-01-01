@@ -43,7 +43,7 @@ function inOpening(figures = [], ids = [], viewer) {
   return ids.filter(id => id === viewer || figures.some(figure => figure.id === id && shown(figure)));
 }
 
-function stagedFramePrompt({ figures = [], people = {}, viewer, extras = '', opening = '', objects = [], rules = '', build = '', place, ownLight = false, style = [], quoted = false }) {
+function stagedFramePrompt({ figures = [], people = {}, viewer, extras = '', opening = '', objects = [], rules = '', build = '', place, ownLight = false, style = [], quoted = false, horizonMode = 'level', rollPhrase = '' }) {
   const obscured = figures.filter(figure => shown(figure) && figure.obscured);
   const inFrame = figures.filter(figure => shown(figure) && !figure.obscured);
   const whole = inFrame.filter(figure => !figure.outside).sort((a, b) => a.across - b.across);
@@ -58,8 +58,13 @@ function stagedFramePrompt({ figures = [], people = {}, viewer, extras = '', ope
   // A full request can leave a body panel out, and then the words do not point that person at one.
   const dressed = [...named, ...partly].filter(figure => people[figure.id].body || people[figure.id].back);
   const detail = !whole.length && partly.length > 0;
+  const horizonClause = horizonMode === 'tilted'
+    ? 'Keep Image 1\'s camera, lens, framing and tilted horizon, '
+    : horizonMode === 'tilt_prompt'
+      ? `Keep Image 1's camera, lens and framing, tilting the whole frame ${rollPhrase || 'to a dutch-angle canted horizon'}, `
+      : 'Keep Image 1\'s camera, lens, framing and horizon, ';
   const lines = [
-    'Repaint Image 1, an untextured 3D blockout of this shot, into one finished picture. Keep Image 1\'s camera, lens, framing and horizon, ' +
+    'Repaint Image 1, an untextured 3D blockout of this shot, into one finished picture. ' + horizonClause +
       'and keep every figure and object exactly where it stands in Image 1, at the same size and facing; replace each flat surface, block figure ' +
       'and stand-in detail with the real person, object or material it marks, so that none of the blockout remains.',
     detail ? 'This is a close detail frame: no face is in it, and only the parts of each person that Image 1 shows are drawn.' : '',

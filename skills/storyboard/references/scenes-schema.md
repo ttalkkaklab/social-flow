@@ -1028,7 +1028,7 @@ shot: {
   feel: "relief — it really is that short",  // what the audience should FEEL here — written first, the dials follow
   size: "mcu",                             // els · ls · fs · mfs · ms · mcu · cu · choker · ecu · insert — from what `info` shows (§2.1) and what `feel` needs (§5)
                                            // + compositions two · three · ots · pov · back · cutaway · reaction (ws = legacy ls)
-  angle: "eye",                            // eye (default) · high · low · overhead · dutch · ground · over — against the SUBJECT's eyes
+  angle: "eye",                            // eye (default) · shoulder · hip · knee · ground · low · worm · high · bird · overhead · dutch · over — against the SUBJECT's eyes (compose horizon roll orthogonally in visual.camera.rollDeg)
   why: "",                                 // optional — one line when size or angle leaves the §2.1/§5 row, or a composition tag needs its distance ("back at ms")
   info: "that the install is one command", // one line on what this shot newly TELLS the audience
   infoType: "other",                       // other · timeline · statistic · principle

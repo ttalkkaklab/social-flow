@@ -78,7 +78,7 @@ export function imageActing(card:Shot, mark:Mark|undefined, cast:string[], drawn
 }
 
 type Projection = {
-  imageText?:string; selected?:string[]; conflicts?:string[]; hidden?:string[]; lensMm?:number; pitchDeg?:number;
+  imageText?:string; selected?:string[]; conflicts?:string[]; hidden?:string[]; lensMm?:number; pitchDeg?:number; rollDeg?:number;
   anchors?:{id:string;kind:string;x:number;y:number;depth:number}[];
 };
 export function imageProjection(card:Shot, mark?:Mark):Projection {
@@ -95,6 +95,7 @@ export function imageProjection(card:Shot, mark?:Mark):Projection {
      !(row?.visibleHands?.some(h=>h.actor===p.id) && !row.visibleSubjects?.includes(p.id) &&
        !row.visibleRegions?.some(r=>r.actor===p.id && ['face','eyes','head','mouth'].includes(r.part)))));
   return {imageText:projection.imageText, selected:projection.selected, lensMm:projection.lensMm, pitchDeg:projection.pitchDeg,
+    ...(projection.rollDeg !== undefined ? {rollDeg:projection.rollDeg} : {}),
     hidden:projection.hidden, anchors, conflicts};
 }
 
@@ -103,8 +104,12 @@ export function placementWords(measured:Projection, drawn:string[]) {
   const pitch=measured.pitchDeg;
   const aim=pitch===undefined ? '' : Math.abs(pitch)<0.05 ? 'The lens points horizontally.' :
     'The lens points '+Math.abs(pitch).toFixed(1)+' degrees '+(pitch>0 ? 'above' : 'below')+' the horizon.';
-  if (!points?.length) return aim;
-  return (aim ? aim+' ' : '')+'Keep the guide positions (percent from left and top, optical depth in metres): '+
+  const roll=measured.rollDeg;
+  const cant=roll===undefined || Math.abs(roll)<0.5 ? '' :
+    'The horizon is tilted '+Math.abs(roll).toFixed(1)+' degrees '+(roll>0 ? 'clockwise, right side lower' : 'counterclockwise, right side higher')+'.';
+  const orient=[aim,cant].filter(Boolean).join(' ');
+  if (!points?.length) return orient;
+  return (orient ? orient+' ' : '')+'Keep the guide positions (percent from left and top, optical depth in metres): '+
     points.map(p=>p.id+' '+p.kind+' '+Math.round(p.x*100)+'% across, '+Math.round(p.y*100)+'% down, '+p.depth.toFixed(2)+' m').join('; ')+'.';
 }
 

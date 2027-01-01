@@ -112,4 +112,4 @@ function bank(camera,a,b) {
   const distance=(x*(camera.position[1]-a[1])-y*(camera.position[0]-a[0]))/length;
   return Math.abs(distance)<.04 ? 0 : Math.sign(distance);
 }
-module.exports={project,optics,tilt,bank};
+module.exports={project,optics,tilt,bank,basisFromQuaternion,basisFromTarget};
