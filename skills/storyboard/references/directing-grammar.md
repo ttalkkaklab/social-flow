@@ -605,15 +605,33 @@ move while the other dials stayed at their defaults.
 | distortion · focus | push past (dolly through a doorway, a window) | a scene change done by camera instead of by cut | the field takes `dolly in` and the compiled sentence says the camera pushes in — the doorway in `framing`, the far room in `end` |
 | — | `static` | the default body register; what every other move is measured against | "not moving" is a choice |
 
+- **Decide where the stillness breaks.** Read the cameras of the scene in playback order, with
+  the held shots on both sides. Find the change the stillness has been waiting for, usually the
+  scene's `turn`. Compare three versions of that shot: the camera moves, the frame stays and the
+  cut or the performance carries it, or a person moves inside the still frame. Keep the one in
+  which a first-time viewer notices the change in time. Growing pressure, a shift of allegiance
+  and something kept back from the viewer are reasons to move, as much as a new thing entering
+  the frame. Where the shot holds, its reason says what staying still does to the viewer at that
+  change. "Both faces stay readable" explains the size: a slow move keeps them readable too.
+  This decides the turn only. Choose the scene's other moves on their own cues: entering a place
+  with someone, following an action, uncovering a detail, or opening out after the change has
+  landed. A scene without a move is a valid answer. `camera_hold_run` lists the longest still
+  stretches; a run kept on purpose needs no repair.
 - **One move per cut.** Two moves in one clip make the model hesitate and the frame dither. The
   engine file carries the per-model nuance (the default model teaches combinations; 2.0 asks
   for one) — the storyboard writes one unless a reason sits beside the second.
-- **A micro move is a breath, not travel.** On a board whose scenes own the camera, a row with
-  `amplitude:"micro"` is a dolly in or out at `scale` 0.9–1.1, or a side-tracking or handheld
-  breath. Put it on a wordless realization or decision, at most one in a scene. The compiled
+- **A micro move is a breath, not travel.** A move with `amplitude:"micro"` (the shot's own on a
+  shot-video board, a `cameraMoves` row on older ones) is a dolly in or out at `scale` 0.9–1.1,
+  or a side-tracking or handheld breath. Put it where a person realizes, decides or presses a threat, on that person, or on the
+  one who takes in what was just said. When the line itself is the news, hold on the speaker: a
+  push before a confession tells the viewer it is coming. It may run under a line while the mouth
+  stays readable. Time its start and arrival to what the viewer should notice. One micro move in a
+  scene is usually enough, and it does not replace the full moves. Words to read on screen and a
+  composition the story repeats stay still. The compiled
   sentence uses the model's own words for a small move: "pushes in with small amplitude at slow
-  speed" on MiniMax H3, "pushes in slightly" on Seedance 2.5, and the plain verb with a landing
-  sentence on LTX, Veo and the rest. A micro dolly's second composition is a crop of the shot
+  speed" on MiniMax H3, "pushes in slightly" on Seedance 2.5, and "slowly pushes in" in a saved
+  draft for Google Flow and the rest. A landing sentence follows. A request composed without a
+  draft uses the plain verb there. A micro dolly's second composition is a crop of the shot
   picture, so no extra picture is drawn.
 - **Ease both ends.** A move that starts and stops at full speed reads mechanical. A staged
   micro dolly eases in and out; for a full move set `cameraInterpolation:"smooth"` unless the

@@ -361,7 +361,7 @@ function openingHint(plan: Plan | undefined, opening = ''): DirectingHint | unde
   const threat = /위협|위험|배경|뒤편|뒤에서|그림자|\b(?:threat|danger|behind|background|shadow|lurks?)\b/i.test(start);
   const framing = (size:Scale,why:string):DirectingHint => ({
     size,why,angleHint:'Keep a clear sightline to the evidence at its actual height.',
-    moveHint:'Hold until the cue reads. Reframe only on a new discovery.',
+    moveHint:'Compare a hold on the cue with one move that reaches it as it changes.',
   });
   if (gesturePair || (readsFace && /총집|\bholster\b/i.test(start)))
     return framing(atHip(start) ? 'mfs' : 'ms','Keep the expression and the hand visible together. Check their size at delivery resolution.');

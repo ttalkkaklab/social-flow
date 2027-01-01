@@ -1384,3 +1384,19 @@ test('a shot with an explained conflict keeps comparing every camera setup in th
   save();
   assert.deepEqual(closed(),['s0002','s0003','s0004','s0005']);
 });
+
+test('a shot reader gets the camera reports about its own shot, as advice and never as a conflict to resolve', t => {
+  const episode=mkdtempSync(join(tmpdir(),'sf-hold-run-')), directory=join(episode,'storyboard');
+  t.after(()=>rmSync(episode,{recursive:true,force:true}));
+  mkdirSync(directory);
+  const card=(n,scene)=>({id:'s000'+n,scene,type:'points',duration:4,shot:{cameraWork:{technique:'camera.static',reason:'Reason '+n}}});
+  const board={STORY:{shotVideoVersion:2},STRUCTURE:{scenes:[1,2,3].map(no=>({no,render:{mode:'generated_video'}}))},
+    SCENES:[card(1,1),card(2,1),card(3,1),card(4,2),card(5,2),card(6,3)]};
+  board.SCENES[5].shot.cameraWork={technique:'camera.dolly-in',cue:'He turns.',target:'the door',amplitude:'micro',scale:1.06};
+  writeFileSync(join(directory,'scenes.js'),'window.SCENES='+JSON.stringify(board.SCENES)+';');
+  const packet=(no,id)=>cameraReviewPacket(episode,board,no,undefined,id);
+  const told=p=>(p.advice ?? []).some(line=>line.startsWith('camera_hold_run: '));
+  assert.ok(told(packet(1)) && told(packet(2,'s0005')));
+  assert.ok(!told(packet(3)));
+  assert.ok(!(packet(1).unresolvedConflicts ?? []).some(row=>row.code==='camera_hold_run'));
+});

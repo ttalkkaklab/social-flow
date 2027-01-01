@@ -161,6 +161,7 @@
   const REASONS = [
     ['shot.why', s => [s.shot?.why]], ['view.reason', s => [s.visual?.camera?.view?.reason]],
     ['techniques.reason', s => (s.shot?.techniques || []).map(t => t?.reason)],
+    ['cameraWork.reason', s => [s.shot?.cameraWork?.reason]],
     ['depth.reason', s => [s.shot?.depth?.reason]], ['composition.reason', s => [s.shot?.composition?.reason]],
     ['eyeline.reason', s => [s.shot?.eyeline?.reason]], ['render.reason', s => [s.shot?.render?.reason]],
     ['frames.reason', s => [s.visual?.frames?.reason]], ['edit.reason', s => [s.edit?.reason]],
@@ -181,6 +182,9 @@
   // Cast ids of visual.character or visual.bystanders: an id string or an { id } entry.
   const idsOf = value => [].concat(value || []).map(x => typeof x === 'string' ? x : x && x.id).filter(text);
   const WIDE = ['els', 'ls', 'ws', 'fs'];
+  // Why a shot holds: on the shot's own camera work (shot-video boards) or on its camera.static technique.
+  const holdReasons = s => [s.shot?.cameraWork, ...(s.shot?.techniques || []).map(t => ({technique:t?.id, reason:t?.reason}))]
+    .filter(row => row?.technique === 'camera.static').map(row => row.reason);
   // Held shots counted by size, and the wide ones whose hold carries no reason: there the board
   // does not show whether a move was compared. Counts and ids only; nothing here is refused.
   function held(scenes) {
@@ -189,7 +193,7 @@
       if (['broll', 'outro'].includes(s.type) || !['static', 'still-hold'].includes(String(cameraOf(s, 'en').key).replace(/^camera\./, ''))) return;
       const size = crop(s);
       sizes[size] = (sizes[size] || 0) + 1;
-      const reasons = [...(s.shot?.techniques || []).filter(t => t?.id === 'camera.static').map(t => t.reason), s.shot?.render?.camera?.reason, s.visual?.camera?.purpose];
+      const reasons = [...holdReasons(s), s.shot?.render?.camera?.reason, s.visual?.camera?.purpose];
       const written = reasons.filter(text);
       const copied = written.length > 0 && written.every(reason => directions().repeatsShotDescription(s, reason));
       const id = s.id || String(i + 1);
@@ -248,7 +252,7 @@
       const movement = catalogue()?.selected(s).find(t => t.entry?.fields.movement);
       const isHeld = movement ? movement.id === 'camera.static' : ['static', 'camera.static'].includes(camera.key);
       if (!isHeld && !movement && (!camera.raw || /^(static|fixed|locked)\b/i.test(camera.raw))) continue;
-      if (isHeld && s.shot?.techniques?.some(t => t?.id === 'camera.static' && text(t.reason) && !directions().repeatsShotDescription(s, t.reason))) continue;
+      if (isHeld && holdReasons(s).some(reason => text(reason) && !directions().repeatsShotDescription(s, reason))) continue;
       const beat = { id, scene, size: crop(s), ...(title ? { title } : {}), action, dialogue,
         opening: s.shot?.videoDesign?.before || camera.camera.view?.crop,
         cameraAction: s.shot?.videoDesign?.action,

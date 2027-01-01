@@ -77,7 +77,8 @@ a sleeve. In `videoDesign.action` the fingers release and the arm goes limp.
 In `sound.diegetic` shallow breaths give way to the dull thud of the hand on
 the floor. If a tight close-up already shows the decisive tremor, prefer
 `camera.static` and name the tremor as the reason to stay. Move when the new
-framing reveals something the hold would miss.
+framing reveals something the hold would miss, or when the approach itself
+raises the pressure.
 
 Rehearse all turns and overlapping actions together. On v2 use `spokenSeconds` for
 the reading with internal pauses, `acting.tailOutSeconds` for a reaction after

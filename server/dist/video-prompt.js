@@ -69,7 +69,7 @@ export function cameraMoveWords(camera) {
         // Each vendor's guide has its own words for a small move; a model with none gets the plain verb and the landing.
         const wording = text(camera.wording);
         const size = wording === 'h3' ? ' with small amplitude at slow speed' : wording === 'seedance25' ? ' slightly' : '';
-        return sentence('The camera ' + micro[0] + size + ' ' + micro[1] + ' ' + (target || 'the subject') + micro[2]);
+        return sentence('The camera ' + (wording === 'slow' ? 'slowly ' : '') + micro[0] + size + ' ' + micro[1] + ' ' + (target || 'the subject') + micro[2]);
     }
     const catalogue = load('../../skills/storyboard/references/film-techniques.js');
     const name = movement.toLowerCase().replace(/-/g, ' ');
@@ -410,9 +410,12 @@ export function bindDraftCamera(prompt, shots) {
         if (cameraDrift(body, movement) === 'contradicted' || cameraDrift(preamble, movement) === 'contradicted')
             throw new Error('scene_camera_conflict: shot ' + (index + 1) + ' (' + shot.shotId + ') calls for ' + movement + '. Conflicting words: "' +
                 (driftClause(body, movement) ?? driftClause(preamble, movement)) + '".');
-        const direction = [cameraMoveWords({ ...shot, movement }), cameraLanding(shot) && sentence('Final composition: ' + cameraLanding(shot))]
-            .filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
-        return '[Storyboard camera] ' + direction + ' [/Storyboard camera]' + (body ? '\n' + body : '');
+        const block = (wording) => '[Storyboard camera] ' + [cameraMoveWords({ ...shot, movement, wording }), cameraLanding(shot) && sentence('Final composition: ' + cameraLanding(shot))]
+            .filter(Boolean).join(' ').replace(/\s+/g, ' ').trim() + ' [/Storyboard camera]';
+        const given = shot.wording, earlier = block(given);
+        // A micro move without vendor words used to lose its pace. A draft already bound that way keeps its exact text.
+        const direction = given || section.includes(earlier) ? earlier : block('slow');
+        return direction + (body ? '\n' + body : '');
     });
     if (!headings.length)
         return bodies[0];

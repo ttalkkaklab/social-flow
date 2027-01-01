@@ -5786,7 +5786,7 @@ function cameraMoveWords(camera) {
   if (micro) {
     const wording = text(camera.wording);
     const size = wording === "h3" ? " with small amplitude at slow speed" : wording === "seedance25" ? " slightly" : "";
-    return sentence("The camera " + micro[0] + size + " " + micro[1] + " " + (target || "the subject") + micro[2]);
+    return sentence("The camera " + (wording === "slow" ? "slowly " : "") + micro[0] + size + " " + micro[1] + " " + (target || "the subject") + micro[2]);
   }
   const catalogue = load6("../../skills/storyboard/references/film-techniques.js");
   const name = movement.toLowerCase().replace(/-/g, " ");
@@ -5894,7 +5894,7 @@ var sceneDefaultsSchema = external_exports.object({
   }).strict()).refine(
     (rows) => new Set(rows.map((row) => row.pictureBeat)).size === rows.length,
     "Give each held beat one reason"
-  ).optional().describe("Beats that hold for a stated reason: a spoken line, words to read on screen, a composition that repeats. Needs sceneCameraVersion 2."),
+  ).optional().describe("Beats that hold for a stated reason: what staying still does for the viewer, words to read on screen, a composition that repeats. Needs sceneCameraVersion 2."),
   cameraRest: external_exports.enum(["locked", "unset"]).optional().describe("What a beat in neither list gets. locked (default) sends the static-frame sentence; unset sends no camera sentence and leaves the camera to the video model. Needs sceneCameraVersion 2."),
   camera: sceneText.refine((id3) => !!load7("../../skills/storyboard/references/scene-direction.js").movement(id3), "Choose a movement ID from the camera catalogue").optional(),
   cameraPolicy: sceneText.optional(),
