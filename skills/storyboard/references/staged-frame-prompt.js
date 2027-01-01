@@ -71,7 +71,7 @@ function viewpointAnchor(view, { observerInFrame = true, deepFocus = false } = {
   return parts.join(' ');
 }
 
-function stagedFramePrompt({ figures = [], people = {}, viewer, view, deepFocus = false, extras = '', opening = '', objects = [], rules = '', build = '', place, ownLight = false, style = [], quoted = false, horizonMode = 'level', rollPhrase = '', transparentForeground = false, facialDetailOnly = false }) {
+function stagedFramePrompt({ figures = [], people = {}, viewer, view, deepFocus = false, extras = '', opening = '', objects = [], rules = '', build = '', place, ownLight = false, placeClause = '', sheetDecoupleFace = '', sheetDecoupleBody = '', style = [], quoted = false, horizonMode = 'level', rollPhrase = '', transparentForeground = false, facialDetailOnly = false }) {
   const obscured = transparentForeground ? [] : figures.filter(figure => shown(figure) && figure.obscured);
   const obscuredIds = new Set(obscured.map(figure => figure.id));
   const inFrame = figures.filter(shown);
@@ -86,6 +86,8 @@ function stagedFramePrompt({ figures = [], people = {}, viewer, view, deepFocus 
   const count = named.length + partly.length;
   // A full request can leave a body panel out, and then the words do not point that person at one.
   const dressed = [...named, ...partly].filter(figure => people[figure.id].body || people[figure.id].back);
+  const hasFacePanel = [...named, ...partly].some(figure => people[figure.id].face);
+  const hasBodyPanel = dressed.length > 0;
   const detail = !whole.length && partly.length > 0 && !facialDetailOnly;
   const horizonClause = horizonMode === 'tilted'
     ? 'Keep Image 1\'s camera, lens, framing and tilted horizon, '
@@ -121,10 +123,12 @@ function stagedFramePrompt({ figures = [], people = {}, viewer, view, deepFocus 
     inFrame.length ? 'A figure\'s flat colour, its marker and any crown or prop shape on it are placeholders and are not drawn' +
       (dressed.length ? `: each person ${dressed.length < count ? 'with a body picture ' : ''}wears the outfit of their own ` +
       'body picture, unless a wardrobe picture or the wardrobe rule below gives them another.' : '.') : '',
-    ownLight && hasCharacterPanels ? 'Use character reference panels strictly for facial identity, hair and build; discard their flat even studio lighting and grey backdrop, and relight the face and skin entirely under this shot\'s directional light and shadow ratios below.' : '',
+    (hasFacePanel && sheetDecoupleFace) || (hasBodyPanel && sheetDecoupleBody)
+      ? [hasFacePanel && sheetDecoupleFace ? sentence(sheetDecoupleFace) + '.' : '', hasBodyPanel && sheetDecoupleBody ? sentence(sheetDecoupleBody) + '.' : ''].filter(Boolean).join(' ')
+      : ownLight && hasCharacterPanels ? 'Use character reference panels strictly for facial identity, hair and build; discard their flat even studio lighting and grey backdrop, and relight the face and skin entirely under this shot\'s directional light and shadow ratios below.' : '',
     opening ? `The first instant: ${sentence(opening)}.` : '',
     ...objects.map(words => sentence(words) && sentence(words) + '.'), rules, build,
-    place ? (ownLight
+    place ? (placeClause ? sentence(placeClause) + '.' : ownLight
       ? `Take architecture, materials and base surface colours from ${place}, the real place, overriding its baseline exposure and brightness with this shot's directional lighting and shadow falloff, not its viewpoint or framing.`
       : `Take materials, colours and light from ${place}, the real place, but not its viewpoint or framing.`) : '',
     ...style,

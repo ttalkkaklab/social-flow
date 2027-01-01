@@ -94332,7 +94332,7 @@ function validateOpening(prompt, positions, references, issue2, maxChars = 2e3) 
   if ([...openingPrompt(prompt, positions)].length > maxChars)
     issue2("The prompt including openingPositions exceeds " + maxChars + " characters; shorten the action or placement descriptions");
 }
-var QUOTED_WORDS, openingPositionsSchema, sceneText, load3, movingTechniqueOr, movingTechnique, MICRO_TECHNIQUES, cameraMoveShape, cameraMoveSchema, whyOnBoard, shotMoveSchema, shotHoldSchema, shotCameraWorkInputSchema, shotCameraWorkSchema, sceneDefaultsSchema, frame, transitionCueSchema, shotTimelineSchema, scenePromptDrafts, h3PacingSchema, referenceContinuitySchema, sceneContinuationSchema, actionGuidesSchema, sceneVideoDirectionSchema, shotVideoDirectionSchema;
+var QUOTED_WORDS, openingPositionsSchema, sceneText, load3, lightingText, finiteCoord, motivatedSourceSchema, lightingSpecSchema, lightingKeyDirectionEnum, lightingContrastEnum, lightingFaceEnum, lightingFalloffEnum, lightingBacklightSchema, lightingEyeSchema, lightingPropSchema, lightingDarknessEnum, lightingAfterStateSchema, lightingChangeSchema, editorialNote, inheritSceneLightingSchema, sculptedShotLightingSchema, shotLightingSchema, movingTechniqueOr, movingTechnique, MICRO_TECHNIQUES, cameraMoveShape, cameraMoveSchema, whyOnBoard, shotMoveSchema, shotHoldSchema, shotCameraWorkInputSchema, shotCameraWorkSchema, sceneDefaultsSchema, frame, transitionCueSchema, shotTimelineSchema, scenePromptDrafts, h3PacingSchema, referenceContinuitySchema, sceneContinuationSchema, actionGuidesSchema, sceneVideoDirectionSchema, shotVideoDirectionSchema;
 var init_msr_opening = __esm({
   "src/msr-opening.ts"() {
     "use strict";
@@ -94346,6 +94346,120 @@ var init_msr_opening = __esm({
     }).strict(), { required_error: "openingPositions required: inspect the opening image and describe each character and its reference images" }).describe("Required with MSR references. Identify every character in the opening scene, including silent listeners. Use [] only for a character-free scene.");
     sceneText = external_exports.string().trim().min(1).refine((value2) => !nonEnglishOutsideQuotes(value2), "Write scene direction in English" + QUOTED_WORDS);
     load3 = createRequire8(import.meta.url);
+    lightingText = external_exports.string().trim().min(1).superRefine((value2, ctx) => {
+      if (nonEnglishOutsideQuotes(value2))
+        ctx.addIssue({ code: external_exports.ZodIssueCode.custom, message: "Write lighting direction in English" + QUOTED_WORDS });
+      if (/[{}]/.test(value2))
+        ctx.addIssue({ code: external_exports.ZodIssueCode.custom, message: "Do not place template placeholders ({...}) inside lighting fields" });
+      const bg = load3("../../skills/storyboard/references/assemble-bg-prompt.js");
+      const banned = bg.bannedHits(value2);
+      if (banned.length)
+        ctx.addIssue({ code: external_exports.ZodIssueCode.custom, message: `Banned camera-relative lighting wording "${banned[0].match}": ${banned[0].why}` });
+      const negs = bg.negDirectiveHits(value2);
+      if (negs.length)
+        ctx.addIssue({ code: external_exports.ZodIssueCode.custom, message: `Avoid negative directive "${negs[0]}" in lighting; describe the visible light and shadow positively` });
+    });
+    finiteCoord = external_exports.number().finite();
+    motivatedSourceSchema = external_exports.object({
+      id: external_exports.string().trim().min(1),
+      kind: external_exports.enum(["practical", "window", "neon", "screen", "sky", "vehicle", "fire", "spill"]),
+      positionInSet: lightingText,
+      worldPosition: external_exports.tuple([finiteCoord, finiteCoord, finiteCoord]).optional().describe("Optional 3D set coordinate [x, y, z] in metres for Blender lighting geometry checks."),
+      colorTemp: lightingText,
+      movable: external_exports.boolean().optional()
+    }).strict();
+    lightingSpecSchema = external_exports.object({
+      ambientBase: lightingText.describe("Baseline scene light and darkness distribution in English."),
+      baseExposure: external_exports.enum(["high_key", "balanced", "low_key"]).optional().default("balanced"),
+      motivatedSources: external_exports.array(motivatedSourceSchema).min(1).refine(
+        (rows2) => new Set(rows2.map((r5) => r5.id)).size === rows2.length,
+        "Each motivatedSources entry must have a unique id"
+      ),
+      arc: external_exports.enum(["steady", "deepening_contrast", "closing_in", "release_open", "motivated_shift"]),
+      arcNote: external_exports.string().trim().min(1).optional().describe("Editorial rationale for how lighting tracks the scene emotion curve. Never sent to models.")
+    }).strict();
+    lightingKeyDirectionEnum = external_exports.enum([
+      "camera-left",
+      "camera-right",
+      "top-practical",
+      "rear-left-rim",
+      "rear-right-rim",
+      "rear-backlight",
+      "under-screen",
+      "window-side",
+      "ambient-diffused"
+    ]);
+    lightingContrastEnum = external_exports.enum(["flat_neutral", "natural_soft", "sculpted_3to1", "high_contrast_low_key", "silhouette_rim"]);
+    lightingFaceEnum = external_exports.enum(["even", "side_shadow_half", "front_in_shadow_rim_only", "motivated_underlit", "not_applicable"]);
+    lightingFalloffEnum = external_exports.enum(["match_subject", "soft_dim", "dark_suppressed", "void_isolation"]);
+    lightingBacklightSchema = external_exports.object({
+      sourceId: external_exports.string().trim().min(1),
+      target: external_exports.enum(["hair_and_shoulders", "silhouette_edge", "rain_and_mist"]),
+      colorTint: lightingText.optional()
+    }).strict();
+    lightingEyeSchema = external_exports.object({
+      mode: external_exports.enum(["natural", "pinpoint_catchlight", "screen_reflection", "window_reflection", "suppressed_threat", "not_applicable"]),
+      detail: lightingText.optional()
+    }).strict();
+    lightingPropSchema = external_exports.object({
+      propId: external_exports.string().trim().min(1),
+      castOn: external_exports.array(external_exports.enum(["eyes", "face", "hands", "table"])).min(1).refine(
+        (rows2) => new Set(rows2).size === rows2.length,
+        "List each motivatedLightProp castOn target once"
+      ),
+      glow: lightingText
+    }).strict();
+    lightingDarknessEnum = external_exports.enum(["none", "look_direction", "behind_subject", "enclosing_edges"]);
+    lightingAfterStateSchema = external_exports.object({
+      keyDirection: lightingKeyDirectionEnum.optional(),
+      contrastLevel: lightingContrastEnum.optional(),
+      faceExposure: lightingFaceEnum.optional(),
+      backlight: lightingBacklightSchema.optional(),
+      eyeLight: lightingEyeSchema.optional(),
+      backgroundFalloff: lightingFalloffEnum.optional(),
+      motivatedLightProp: lightingPropSchema.optional(),
+      negativeSpaceDarkness: lightingDarknessEnum.optional()
+    }).strict();
+    lightingChangeSchema = external_exports.object({
+      before: lightingText,
+      cue: lightingText.describe("Visible action or sound trigger; state what comes first."),
+      after: lightingText,
+      onMomentId: external_exports.string().trim().min(1).optional().describe("Stable moment ID in card.moments where the light shift begins, so guide frames resolve before/after accurately."),
+      afterState: lightingAfterStateSchema.optional().describe("Optional structured physical overrides active after the cue for guide frames, Blender rigs, and carryToNext.")
+    }).strict();
+    editorialNote = external_exports.string().trim().min(1).optional().describe("Why this lighting serves shot.feel and shot.info. Editorial only; never sent to models.");
+    inheritSceneLightingSchema = external_exports.object({
+      mode: external_exports.literal("inherit_scene"),
+      keyDirection: lightingKeyDirectionEnum.optional(),
+      contrastLevel: lightingContrastEnum.optional(),
+      faceExposure: lightingFaceEnum.optional(),
+      backlight: lightingBacklightSchema.optional(),
+      eyeLight: lightingEyeSchema.optional(),
+      backgroundFalloff: lightingFalloffEnum.optional(),
+      motivatedLightProp: lightingPropSchema.optional(),
+      negativeSpaceDarkness: lightingDarknessEnum.optional(),
+      inShotChange: lightingChangeSchema.optional(),
+      carryToNext: external_exports.boolean().optional(),
+      reason: editorialNote
+    }).strict();
+    sculptedShotLightingSchema = external_exports.object({
+      mode: external_exports.enum(["angle_and_exposure", "motivated_change"]),
+      keyDirection: lightingKeyDirectionEnum,
+      contrastLevel: lightingContrastEnum,
+      faceExposure: lightingFaceEnum,
+      backlight: lightingBacklightSchema.optional(),
+      eyeLight: lightingEyeSchema.optional(),
+      backgroundFalloff: lightingFalloffEnum,
+      motivatedLightProp: lightingPropSchema.optional(),
+      negativeSpaceDarkness: lightingDarknessEnum.optional(),
+      inShotChange: lightingChangeSchema.optional(),
+      carryToNext: external_exports.boolean().optional().describe("When true, carries the terminal physical lighting state to the immediately following shot in the same scene unless that shot overrides or resets it."),
+      reason: editorialNote
+    }).strict();
+    shotLightingSchema = external_exports.discriminatedUnion("mode", [
+      inheritSceneLightingSchema,
+      sculptedShotLightingSchema
+    ]);
     movingTechniqueOr = (whereAHoldGoes) => sceneText.refine((id8) => {
       const move = load3("../../skills/storyboard/references/scene-direction.js").movement(id8);
       return !!move && move !== "static";
@@ -94400,20 +94514,8 @@ var init_msr_opening = __esm({
       soundPerspective: external_exports.enum(["near", "full"]).optional(),
       axis: sceneText.optional(),
       continuity: sceneText.optional().describe("Shared geography, wardrobe and props of the scene. A gateway H3 call for one unpaired shot is not sent it or axis: state what that shot needs in shot_prompt."),
-      lighting: sceneText.optional().describe("The one usual light of this scene. A shot that opens in another light takes shot_icons.light; a change inside a shot goes in that moment."),
-      lightingSpec: external_exports.object({
-        ambientBase: sceneText.describe("Scene baseline light and darkness distribution in English."),
-        baseExposure: external_exports.enum(["high_key", "balanced", "low_key"]).optional(),
-        motivatedSources: external_exports.array(external_exports.object({
-          id: external_exports.string().trim().min(1),
-          kind: external_exports.enum(["practical", "window", "neon", "screen", "sky", "vehicle", "fire", "spill"]),
-          positionInSet: sceneText,
-          colorTemp: sceneText,
-          movable: external_exports.boolean().optional()
-        }).strict()).min(1),
-        arc: external_exports.enum(["steady", "deepening_contrast", "closing_in", "release_open", "motivated_shift"]),
-        arcNote: sceneText.optional()
-      }).strict().optional().describe("Structured scene lighting baseline, motivated light sources and emotional contrast arc."),
+      lighting: sceneText.optional().describe("The one usual light of this scene. A shot that opens in another light takes shot_icons.light or structured shot_icons.lighting; a change inside a shot goes in that moment or inShotChange."),
+      lightingSpec: lightingSpecSchema.optional().describe("Structured scene lighting baseline, motivated light sources and emotional contrast arc. Optional; coexists with legacy lighting text."),
       attention: sceneText.optional()
     }).strict().describe("Scene rules for camera, lenses, depth, lighting, geography and narrative disclosure. Write cameraMoves, cameraHolds and cameraRest for generated setups, axis for the initial screen side and soundPerspective for the default listening perspective. Older boards can have an inherited camera ID. Local focus, framing and state changes coexist with scene rules.");
     frame = external_exports.number().int().nonnegative();
@@ -104055,8 +104157,10 @@ function selectiveDepth(plan, opening) {
 }
 function directingFromIntent(plan, opening = "") {
   if (!plan?.feel || !plan.info) return;
-  const hint = openingHint(plan, opening);
-  if (!hint) return;
+  const rawHint = openingHint(plan, opening);
+  if (!rawHint) return;
+  const lightingHint = rawHint.lightingHint ?? DEFAULT_LIGHTING_BY_SIZE[rawHint.size];
+  const hint = lightingHint ? { ...rawHint, lightingHint } : rawHint;
   if (plan.techniques?.some((t2) => t2.id === "camera.rack-focus"))
     return { ...hint, recommendedDepth: "rack", depthHint: "Keep the opening plane sharp until the cue, then settle on the receiving detail." };
   if (!plan.depth || plan.depth.mode === "none") {
@@ -104416,7 +104520,7 @@ function sizeIntentFindings(card) {
   }
   return findings;
 }
-var SCALE_RANK, WIDE_SCALES, TIGHT_SCALES, fear, loss, face, rules, excludedCue, hurt, shy, discovery, pursuit, spatialCue, pureSpatialCue, advisoryRules, DEFAULT_VIEW_BY_SIZE, laterCue, gesture, expression, sharedPlane, simultaneous, separateDistances, farCue, comparisons, cueComparisons, openingScale, scaleContrast, EMOTION_POLES, NEGATED_SHIFT, PIVOT_REVERSAL;
+var SCALE_RANK, WIDE_SCALES, TIGHT_SCALES, fear, loss, face, rules, excludedCue, hurt, shy, discovery, pursuit, spatialCue, pureSpatialCue, advisoryRules, DEFAULT_LIGHTING_BY_SIZE, DEFAULT_VIEW_BY_SIZE, laterCue, gesture, expression, sharedPlane, simultaneous, separateDistances, farCue, comparisons, cueComparisons, openingScale, scaleContrast, EMOTION_POLES, NEGATED_SHIFT, PIVOT_REVERSAL;
 var init_shot_size = __esm({
   "src/shot-size.ts"() {
     "use strict";
@@ -104682,6 +104786,18 @@ var init_shot_size = __esm({
         why: "Keep facial grief legible unless surrounding emptiness is the primary visual cue."
       }
     ];
+    DEFAULT_LIGHTING_BY_SIZE = {
+      els: "establish scene-wide ambient exposure, motivated key direction and atmospheric depth separation",
+      ls: "keep key direction and large shadow masses legible across the environment",
+      ws: "separate figure from space with motivated key/rim contrast and clear negative-space shadow mass",
+      fs: "maintain directional key and grounded floor shadow so stance and travel read cleanly",
+      mfs: "shape torso and posture with directional key and controlled background falloff",
+      ms: "balance key/fill ratio across both subjects or split light vs shadow sides to mark tension",
+      mcu: "sculpt face and shoulders with directional key, subtle shadow side and readable eye catchlight",
+      cu: "avoid flat even fill on dramatic beats; shape face shadow side, rim separation and eye catchlight/reflection",
+      choker: "let facial shadow relief, specular highlight and eye catchlight carry the emotional turn",
+      ecu: "focus motivated specular or practical glow cleanly onto the exact micro-detail or eye"
+    };
     DEFAULT_VIEW_BY_SIZE = {
       els: {
         viewHint: "rear or three-quarter view lets the viewer share the subject\u2019s sightline into the expanse",
@@ -104835,6 +104951,11 @@ function direction(card) {
     card?.transitionCue
   ]);
 }
+function lightingPhysicalProjection(card) {
+  const p = card?.shot;
+  const structured = p?.lighting ? lightingContract().physicalShotLighting(p.lighting) : void 0;
+  return p?.light || structured ? [p?.light, structured] : void 0;
+}
 function visualDirection(card) {
   const p = card?.shot, v = card?.visual;
   return [
@@ -104850,8 +104971,7 @@ function visualDirection(card) {
     p?.eyeline,
     p?.composition,
     p?.framing,
-    p?.light,
-    p?.lighting,
+    lightingPhysicalProjection(card),
     p?.space,
     p?.videoDesign,
     card?.moments,
@@ -104912,6 +105032,13 @@ function saveIntents(before, after, adoptingShot) {
 }
 function scaleRank(size2) {
   return size2 && Object.hasOwn(SCALE_ORDER, size2) ? SCALE_ORDER[size2] : void 0;
+}
+function effectiveShotLightingSnapshot(scene, sceneCards, shotId) {
+  const resolved = lightingContract().resolveShotLighting(scene, sceneCards, shotId);
+  return lightingContract().lightingSnapshot(resolved);
+}
+function compareShotLighting(before, after) {
+  return lightingContract().compareLightingSnapshots(before, after);
 }
 function scaleBand(size2) {
   const rank2 = scaleRank(size2);
@@ -105262,13 +105389,14 @@ function directionRegressionWarnings(before, after) {
   }
   return warnings;
 }
-var loadIntentContract, generated, clean, trimText, usable, intentMessage, sceneFields, SCALE_ORDER, EXPRESSIVE_ANGLES, EXPRESSIVE_VIEW_MODES, NARRATIVE_VIEW_MODES, normViewMode, normPerspective, INTENTIONAL_HOLD_MOTIF_RE, isStaticCamera;
+var loadIntentContract, lightingContract, generated, clean, trimText, usable, intentMessage, sceneFields, SCALE_ORDER, EXPRESSIVE_ANGLES, EXPRESSIVE_VIEW_MODES, NARRATIVE_VIEW_MODES, normViewMode, normPerspective, INTENTIONAL_HOLD_MOTIF_RE, isStaticCamera;
 var init_viewer_intent = __esm({
   "src/viewer-intent.ts"() {
     "use strict";
     init_shot_size();
     init_routing_files();
     loadIntentContract = createRequire12(import.meta.url);
+    lightingContract = () => loadIntentContract("../../skills/storyboard/references/lighting-contract.js");
     generated = (scene, card) => loadIntentContract("../../skills/storyboard/references/shot-video.js").isGeneratedShot(scene, card) && !loadIntentContract("../../skills/storyboard/references/render-routing.js").suppliedFootage(card);
     clean = (value2) => typeof value2 === "string" ? value2.normalize("NFC").toLowerCase().replace(/[\s\p{P}]+/gu, "") : "";
     trimText = (value2) => typeof value2 === "string" && value2.trim() ? value2.trim() : void 0;
@@ -105672,7 +105800,8 @@ function buildShotDirectingContext(board, scene, card, index2, resolvedEntry, cy
     ...scene?.emotionalGoal?.archetype ? { sceneEmotionalArchetype: scene.emotionalGoal.archetype } : {},
     moments,
     seconds: typeof timing3?.seconds === "number" && Number.isFinite(timing3.seconds) ? timing3.seconds : null,
-    card
+    card,
+    ...scene ? { scene } : {}
   };
 }
 function indexCycleMaps(cycleGroups) {
@@ -105928,9 +106057,10 @@ function fullHeightFocus(target) {
   if (HIDDEN.test(opening) || /배경|뒤쪽|소리|\b(?:background|behind|distant|sound|footsteps|audible)\b/i.test(opening)) return false;
   return /\b(?:head[- ]to[- ]toe|full[- ](?:body|length)|(?:head|eyes?|face|hair)\s+(?:down\s+)?to\s+(?:(?:his|her|their|the)\s+)?(?:shoes|toes?|feet|boots|heels))\b|(?:머리|눈|얼굴)부터\s*(?:발끝|구두|신발|부츠)까지/i.test(opening);
 }
-function alignmentFindings(shot2, physical) {
+function alignmentFindings(shot2, physical, sceneShots = []) {
   const findings = [];
   const flag2 = (code2, message) => findings.push({ code: code2, level: "warn", scope: "shot", shotId: shot2.shotId, consequential: true, message });
+  const advise = (code2, message) => findings.push({ code: code2, level: "warn", scope: "shot", shotId: shot2.shotId, consequential: false, message });
   const camera = shot2.camera;
   const cue = [shot2.moments[0]?.visible, shot2.info].map((s2) => visibleNow(s2 ?? "")).join(" ");
   const focus = camera.focusTarget ?? "";
@@ -105946,6 +106076,27 @@ function alignmentFindings(shot2, physical) {
   }
   if (isStatic(camera.cameraTechnique) && shot2.holdReason && commandsTravel(shot2.holdReason)) {
     flag2("shot_static_travel", "The hold reason directs camera travel. State the actual move or explain the fixed frame without commanding travel.");
+  }
+  const lc = lightingContractMod();
+  const sceneCards = sceneShots.length ? sceneShots.map((s2) => s2.card) : [shot2.card];
+  const resolvedLight = lc.resolveShotLighting(shot2.scene, sceneCards, shot2.shotId);
+  if (resolvedLight.structured) {
+    const spec = resolvedLight.spec;
+    const sources2 = resolvedLight.sceneSpec?.motivatedSources ?? [];
+    if (spec?.backlight?.sourceId && sources2.length > 0 && !sources2.some((src) => src.id === spec.backlight.sourceId)) {
+      advise(
+        "lighting_source_ungrounded",
+        `${shot2.shotId} backlight references sourceId "${spec.backlight.sourceId}" which is not listed in scene directionDefaults.lightingSpec.motivatedSources.`
+      );
+    }
+    const rawProps = shot2.card.visual?.props;
+    const shotProps = Array.isArray(rawProps) ? rawProps.filter((p) => typeof p === "string") : [];
+    if (spec?.motivatedLightProp?.propId && shotProps.length > 0 && !shotProps.includes(spec.motivatedLightProp.propId)) {
+      advise(
+        "lighting_source_ungrounded",
+        `${shot2.shotId} motivatedLightProp "${spec.motivatedLightProp.propId}" is not in visual.props for this shot.`
+      );
+    }
   }
   return findings;
 }
@@ -105976,7 +106127,8 @@ function evaluateShot(ctx, shot2) {
     return { ...shot2.photographic ? { basis } : {}, ...opening ? { opening } : {}, moments: [], ...landing ? { landing } : {}, findings };
   }
   const moments = shot2.moments.map((m2, i2) => evaluateMoment(shot2, m2, i2, shot2.moments.length));
-  findings.push(...alignmentFindings(shot2, !!physical));
+  const sameScene = ctx.shots.filter((other) => other.sceneNo === shot2.sceneNo);
+  findings.push(...alignmentFindings(shot2, !!physical, sameScene));
   if (shot2.feel && shot2.info) {
     if (shot2.cutRole === "insert" && shot2.openingSize && TIGHT_SCALES2.has(shot2.openingSize)) {
       if (!shot2.why) {
@@ -106136,7 +106288,7 @@ function evaluateShot(ctx, shot2) {
     }
   }
   const lt = plan?.lighting;
-  if (shot2.photographic && shot2.openingSize && TIGHT_SCALES2.has(shot2.openingSize) && RESTRAINED_CU_FEEL_RE.test(feelInfo)) {
+  if (shot2.photographic && shot2.openingSize && TIGHT_SCALES2.has(shot2.openingSize) && (RESTRAINED_CU_FEEL_RE.test(feelInfo) || LIGHT_TENSION_FEEL_RE.test(feelInfo)) && !BRIGHT_COMEDY_FEEL_RE.test(feelInfo)) {
     const flatDeclared = lt && (lt.mode === "inherit_scene" || lt.contrastLevel === "flat_neutral" || lt.faceExposure === "even");
     const noOwnLight = !lt && !plan?.light;
     const justifiedEven = Boolean(lt?.reason && SYMMETRY_REASON_RE.test(lt.reason));
@@ -106146,6 +106298,7 @@ function evaluateShot(ctx, shot2) {
         level: "warn",
         scope: "shot",
         shotId: shot2.shotId,
+        consequential: false,
         message: `${shot2.shotId} (${shot2.openingSize}) carries a tense or restrained emotional beat without directional light sculpture, risking a flat front-lit portrait. Author shot_icons.lighting (e.g. angle_and_exposure, rear-rim backlight, shadowed front face, pinpoint eye catchlight, dark background falloff) or explain why even lighting serves the beat.`
       });
     }
@@ -106157,6 +106310,7 @@ function evaluateShot(ctx, shot2) {
       level: "warn",
       scope: "shot",
       shotId: shot2.shotId,
+      consequential: false,
       message: `${shot2.shotId} uses abstract lighting adjectives ("dramatic/cinematic/moody lighting") without naming a concrete light source, camera-relative direction, shadow ratio or background falloff.`
     });
   }
@@ -106506,9 +106660,49 @@ function resolveSequenceDirecting(ctx) {
   }
   sequenceFindings.push(...evaluateIsolatedPovRuns(ctx.shots));
   sequenceFindings.push(...evaluateSceneEcuRestraint(ctx.shots));
+  const lc = lightingContractMod();
+  const flaggedArcScenes = new Set(sequenceFindings.filter((f3) => f3.code === "lighting_arc_flatline").flatMap((f3) => f3.scenes ?? []));
+  const byScene = /* @__PURE__ */ new Map();
+  for (const shot2 of ctx.shots) {
+    if (!shot2.photographic || shot2.stage === "intent_only" || shot2.sceneNo === void 0) continue;
+    const list2 = byScene.get(shot2.sceneNo) ?? [];
+    list2.push(shot2);
+    byScene.set(shot2.sceneNo, list2);
+  }
+  for (const [sceneNo, list2] of byScene) {
+    if (list2.length < 4 || flaggedArcScenes.has(sceneNo)) continue;
+    const scene = list2[0].scene;
+    const sceneSpec = scene?.directionDefaults?.lightingSpec;
+    if (!sceneSpec || !sceneSpec.arc || sceneSpec.arc === "steady") continue;
+    const cards = list2.map((s2) => s2.card);
+    const sigs = /* @__PURE__ */ new Set();
+    let hasShift = false;
+    for (const s2 of list2) {
+      const r5 = lc.resolveShotLighting(scene, cards, s2.shotId);
+      if (!r5.structured) {
+        sigs.clear();
+        break;
+      }
+      if (r5.spec?.inShotChange) hasShift = true;
+      sigs.add([r5.spec?.contrastLevel ?? "", r5.spec?.faceExposure ?? "", r5.spec?.backgroundFalloff ?? "", r5.spec?.backlight ? "rim" : ""].join("|"));
+    }
+    const distinctFeels = new Set(list2.map((s2) => (s2.feel ?? "").trim().toLowerCase()).filter(Boolean));
+    if (sigs.size === 1 && !hasShift && distinctFeels.size >= 2) {
+      sequenceFindings.push({
+        code: "lighting_arc_flatline",
+        level: "warn",
+        scope: "sequence",
+        shotId: list2[0].shotId,
+        consequential: false,
+        scenes: [sceneNo],
+        relatedShotIds: list2.map((s2) => s2.shotId),
+        message: `Scene ${sceneNo} declares lighting arc "${sceneSpec.arc}" across ${list2.length} shots, but every shot resolves to identical contrast, face exposure and background falloff. Vary exposure or contrast as the beat turns.`
+      });
+    }
+  }
   return { shots, sequenceFindings };
 }
-var WIDE_SCALES2, MEDIUM_OR_WIDER, TIGHT_SCALES2, FACIAL_READABLE_SCALES, HORIZONTAL_PAN_TECHNIQUES, BODY_CONSEQUENCE_RE, FACIAL_RESPONSE_RE, DETAIL_CUE_RE, FOOTWORK_RE, WITHHELD_GEOGRAPHY_RE, ISOLATION_ANXIETY_RE, RESTRAINED_CU_FEEL_RE, SYMMETRY_REASON_RE, ABSTRACT_LIGHT_RE, CONCRETE_LIGHT_RE, STATIC_CAMERA_RE, isStatic, FACE_CUE, SCENERY, HIDDEN, loadContract, contractCastOf;
+var WIDE_SCALES2, MEDIUM_OR_WIDER, TIGHT_SCALES2, FACIAL_READABLE_SCALES, HORIZONTAL_PAN_TECHNIQUES, BODY_CONSEQUENCE_RE, FACIAL_RESPONSE_RE, DETAIL_CUE_RE, FOOTWORK_RE, WITHHELD_GEOGRAPHY_RE, ISOLATION_ANXIETY_RE, RESTRAINED_CU_FEEL_RE, SYMMETRY_REASON_RE, ABSTRACT_LIGHT_RE, CONCRETE_LIGHT_RE, STATIC_CAMERA_RE, LIGHT_TENSION_FEEL_RE, BRIGHT_COMEDY_FEEL_RE, loadResolverMod, lightingContractMod, isStatic, FACE_CUE, SCENERY, HIDDEN, loadContract, contractCastOf;
 var init_directing_resolver = __esm({
   "src/directing-resolver.ts"() {
     "use strict";
@@ -106532,6 +106726,10 @@ var init_directing_resolver = __esm({
     ABSTRACT_LIGHT_RE = /\b(dramatic|cinematic|moody|emotional|atmospheric|nice|good)\s+light(?:ing)?\b/i;
     CONCRETE_LIGHT_RE = /\b(left|right|back|rear|rim|side|top|overhead|under|window|neon|lamp|screen|sun|moon|candle|shadow|dark|silhouette|catchlight|falloff|practical|key|fill|spot|glow|spill)\b/i;
     STATIC_CAMERA_RE = /^(?:camera\.static|static|fixed|locked(?:[- ]off)?|hold)$/i;
+    LIGHT_TENSION_FEEL_RE = /공포|두려|불안|긴장|불길|무서|초조|고립|고독|외로|슬픔|절망|충격|경악|분노|위압|위협|의심|배신|결심|서늘|\b(fear(?:ful)?|dread|terror|anxiety|anxious|suspense|tension|isolat\w*|lonel\w*|grief|despair|shock\w*|anger|angry|threat\w*|intimidat\w*|suspicion|betray\w*|confront\w*|menac\w*|ominous)\b/i;
+    BRIGHT_COMEDY_FEEL_RE = /코미디|유쾌|웃음|발랄|환희|기쁨|명랑|맑|햇살|밝은\s*낮|따뜻한\s*아침|해방|\b(comedy|comedic|cheerful|bright\s+day\w*|sunny|daytime|joyful|playful|lighthearted|comic|slapstick|warm\s+morning|breezy)\b/i;
+    loadResolverMod = createRequire15(import.meta.url);
+    lightingContractMod = () => loadResolverMod("../../skills/storyboard/references/lighting-contract.js");
     isStatic = (technique2) => !technique2 || STATIC_CAMERA_RE.test(technique2.trim());
     FACE_CUE = /표정|눈빛|눈동자|눈물|얼굴|입술|미소|살짝 웃|눈가|볼이|시선|\b(?:faces?|expressions?|eyes?|gaze|tears?|lips?|smil\w*|blush\w*|cheeks?)\b/i;
     SCENERY = /벽면|벽돌|뒷벽|배경|커튼|바닥|천장|풍경|(?:^|\s)벽(?:이|에|을|$)|\b(?:walls?|bricks?|curtains?|ceiling|floor|scenery|background|backdrop)\b/i;
@@ -107832,7 +108030,7 @@ function sceneShotNotes(card, concise = false, productionOnly = false, untimed =
     beats: [...notes.beats, ...notes.motion].map(english2).filter(Boolean)
   };
 }
-function shotVisualParts(shot2, rows2, common10, end, framing, concise = false, localized = false, previousDepth = false) {
+function shotVisualParts(shot2, rows2, common10, end, framing, concise = false, localized = false, previousDepth = false, lightingLock) {
   const dir = shotVisualDirection(shot2, concise, previousDepth), visual = object4(shot2.visual), camera = object4(visual.camera);
   if (!localized && [dir.depthWords, dir.focusWords].some((words2) => words2 && nonEnglishOutsideQuotes(words2)))
     throw new Error("video_prompt_language: " + shot2.id + " write optical targets in English for this video route.");
@@ -107840,6 +108038,7 @@ function shotVisualParts(shot2, rows2, common10, end, framing, concise = false, 
   const crop = text2(object4(camera.view).crop).replace(/[.\s]+$/, "");
   const repeatsCrop = (value2) => !!crop && text2(value2).replace(/[.\s]+$/, "") === crop;
   const rowKind = (key) => key === "camera" ? "camera" : key === "attention" ? "design" : key === "shotLight" ? "lighting_lock" : "space";
+  const hasLock = Boolean(lightingLock && lightingLock.trim());
   const parts = [
     { kind: "framing", text: repeatsCrop(framing) ? "" : framing },
     { kind: "framing", text: dir.framing },
@@ -107847,7 +108046,8 @@ function shotVisualParts(shot2, rows2, common10, end, framing, concise = false, 
     ...dir.lightingLock ? [{ kind: "lighting_lock", text: dir.lightingLock }] : [],
     ...previousDepth ? [{ kind: "focus", text: dir.focusWords }, { kind: "depth", text: dir.depthWords }] : [{ kind: "depth", text: dir.depthWords }, { kind: "focus", text: dir.focusWords }],
     ...dir.accentWords.map((text8) => ({ kind: "accent", text: text8 })),
-    ...Object.entries(rows2).filter(([key, row3]) => key !== "soundPerspective" && !common10[key] && !(key === "continuityChange" && heldMove.test(text2(camera.movement)) && repeatsCrop(row3.value))).map(([key, row3]) => ({ kind: rowKind(key), text: attributeWords(key, row3, camera) })),
+    ...Object.entries(rows2).filter(([key, row3]) => key !== "soundPerspective" && !common10[key] && !(hasLock && (key === "lighting" || key === "shotLight")) && !(key === "continuityChange" && heldMove.test(text2(camera.movement)) && repeatsCrop(row3.value))).map(([key, row3]) => ({ kind: rowKind(key), text: attributeWords(key, row3, camera) })),
+    ...hasLock ? [{ kind: "lighting_lock", text: lightingLock.trim() }] : [],
     { kind: "settle", text: dir.settle && sentence("Closing frame: " + dir.settle) },
     { kind: "expression", text: expression2 && sentence("Expressions: " + expression2) },
     { kind: "end", text: end && sentence("End on " + end) }
@@ -107855,8 +108055,8 @@ function shotVisualParts(shot2, rows2, common10, end, framing, concise = false, 
   const seen = /* @__PURE__ */ new Set();
   return parts.filter((part) => typeof part.text === "string" && Boolean(part.text) && (localized || !nonEnglishOutsideQuotes(part.text)) && !seen.has(part.text) && Boolean(seen.add(part.text)));
 }
-function shotVisualWords(shot2, rows2, common10, end, framing, concise = false) {
-  return shotVisualParts(shot2, rows2, common10, end, framing, concise).map((part) => part.text).join(" ");
+function shotVisualWords(shot2, rows2, common10, end, framing, concise = false, lightingLock) {
+  return shotVisualParts(shot2, rows2, common10, end, framing, concise, false, false, lightingLock).map((part) => part.text).join(" ");
 }
 function compileVideoPrompt(shot2, source4, names = {}, options = {}) {
   const plan = object4(shot2.shot), visual = object4(shot2.visual), frames2 = object4(visual.frames), camera = object4(visual.camera);
@@ -108283,12 +108483,12 @@ function checkContinuousPrompt(prompt, script, compilerFrame) {
   }
   checkSpeechInstructions(prose2, script);
 }
-function boardWords(card, scene, plannedMove, { residual = false, previousDepth = false, previousFraming = false } = {}) {
+function boardWords(card, scene, plannedMove, { residual = false, previousDepth = false, previousFraming = false, lightingLock = "" } = {}) {
   const coverage = resolvedDirection(scene, [card]), notes = sceneShotNotes(card, false, true, true);
   const rows2 = { ...coverage.common, ...coverage.shots[0] };
   const own = card.shot?.cameraWork?.technique;
   if (own && own !== "camera.static" && !previousFraming) delete rows2.cameraPolicy;
-  const parts = shotVisualParts(card, rows2, {}, residual ? "" : notes.end, card.timeline?.framing, false, true, previousDepth).filter((part) => part.kind !== "camera" || !plannedMove);
+  const parts = shotVisualParts(card, rows2, {}, residual ? "" : notes.end, card.timeline?.framing, false, true, previousDepth, lightingLock).filter((part) => part.kind !== "camera" || !plannedMove);
   const compilerFrame = previousFraming ? void 0 : parts.filter((part) => part.kind === "framing" && part.text !== card.timeline?.framing && /^(?:Tight )?close-up of (?:one part of )?the subject[,.]/i.test(part.text)).at(-1)?.text;
   const performance3 = residual ? [] : [notes.blocking, ...!card.moments?.length ? [notes.action] : [], ...notes.beats, notes.sound, card.sound?.diegetic];
   const extra = [...performance3, rows2.soundPerspective && attributeWords("soundPerspective", rows2.soundPerspective)];
@@ -108881,7 +109081,15 @@ function momentImageBasis(card, momentId, board, previousDepth = false) {
   const { id: id8, beatKey, visible: visible2, atFrame, referenceUse } = moment;
   return pictureBasis(card, guide, { id: id8, beatKey, visible: visible2, atFrame, referenceUse }, board, previousDepth);
 }
-function pictureBasis(card, guide, state3, board, previousDepth = false) {
+function resolvedStructuredLightingForBasis(card, guide, board) {
+  const scene = board?.STRUCTURE?.scenes.find((row3) => row3.no === card.scene);
+  const cards = (board?.SCENES ?? []).filter((row3) => row3.scene === card.scene);
+  const resolved = lightingContract2().resolveShotLighting(scene, cards.length ? cards : [card], card.id);
+  if (!resolved.structured) return void 0;
+  const phase = lightingContract2().guideLightingPhase(card, guide);
+  return { source: resolved.source, phase, spec: resolved.spec, sceneSpec: resolved.sceneSpec };
+}
+function pictureBasis(card, guide, state3, board, previousDepth = false, omitLighting = false) {
   const { shot: shot2, visual } = card;
   if (guide && card.moments?.length) {
     const scene = board?.STRUCTURE?.scenes.find((row3) => row3.no === card.scene);
@@ -108893,6 +109101,7 @@ function pictureBasis(card, guide, state3, board, previousDepth = false) {
     if (sample2 != null && sample2 > 0 && sample2 < 1) state3.sample = sample2;
   }
   const rack = shot2?.techniques?.find((t2) => t2.id === "camera.rack-focus");
+  const structuredLight = omitLighting ? void 0 : resolvedStructuredLightingForBasis(card, guide, board);
   return createHash29("sha256").update(JSON.stringify({
     ...state3,
     ...!previousDepth && guide?.cameraAnchor === "end" && !guide.imageDirection && rack?.to ? { landingFocus: rack.to } : {},
@@ -108902,8 +109111,8 @@ function pictureBasis(card, guide, state3, board, previousDepth = false) {
       ...!previousDepth && !rack && !isOpening(guide) && guide.imageDirection.focus && shot2?.depth?.mode === "moderate" ? { depthMode: "moderate" } : {},
       ...isOpening(guide) ? { expression: visual?.expression, depth: shot2?.depth, optics: visual?.camera, techniques: shot2?.techniques } : guide?.cameraAnchor === "end" ? { landing: shot2?.landing, techniques: shot2?.techniques } : {}
     } : {},
-    ...shot2?.light ? { light: shot2.light } : {},
-    ...shot2?.lighting ? { lighting: shot2.lighting } : {},
+    ...!omitLighting && shot2?.light ? { light: shot2.light } : {},
+    ...structuredLight ? { structuredLighting: structuredLight } : {},
     ...shot2?.framing ? { shotFraming: shot2.framing } : {},
     camera: shot2?.cameraWork,
     location: shot2?.location,
@@ -108977,7 +109186,18 @@ function pictureSlots(win, card, includeScene = true) {
 function stagedGuide(preview4, key) {
   return key === "start" ? preview4.start : key === "end" ? preview4.end : preview4.waypoints?.[Number(key.slice(6))];
 }
-function stagedPictureGap(win, card, key, imageSha256, guideDigest, previousDepth = false) {
+function previewProxyDigests(preview4) {
+  if (!preview4) return [];
+  return [
+    preview4.start,
+    preview4.middle,
+    preview4.end,
+    ...Object.values(preview4.waypoints ?? {}),
+    preview4.lightStudy?.start,
+    preview4.lightStudy?.end
+  ].map((g) => g?.sha256).filter((s2) => typeof s2 === "string" && !!s2);
+}
+function stagedPictureGap(win, card, key, imageSha256, guideDigest, previousDepth = false, relight = false) {
   const pins = card.visual?.stagedPictures;
   const preview4 = stagedPreview(card), pin = pins?.[key], guide = preview4 && stagedGuide(preview4, key);
   if (!preview4 || !guide) return "the slot has no current Blender guide";
@@ -108986,8 +109206,11 @@ function stagedPictureGap(win, card, key, imageSha256, guideDigest, previousDept
   if (pin.guide !== guide.sha256) return "its Blender guide changed after adoption";
   if (pin.image !== imageSha256) return "the file is not the picture that was adopted";
   if (guideDigest(guide.path) !== pin.guide) return "its Blender guide file changed after adoption";
-  if (pin.basis !== stagedPictureBasis(card, win, key, previousDepth)) return "the direction, cast or place it was drawn for changed";
-  if ([preview4.start, preview4.middle, preview4.end, ...Object.values(preview4.waypoints ?? {})].some((g) => g?.sha256 === imageSha256))
+  if (pin.basis !== stagedPictureBasis(card, win, key, previousDepth)) {
+    const canRelight = relight && Boolean(pin.nonLightingBasis) && pin.nonLightingBasis === stagedPictureBasisWithoutLighting(card, win, key, previousDepth);
+    if (!canRelight) return "the direction, cast or place it was drawn for changed";
+  }
+  if (previewProxyDigests(preview4).includes(imageSha256))
     return "it is a Blender guide, not a finished picture";
 }
 function savedPictureGap(win, card, key, file3, dir) {
@@ -108999,16 +109222,43 @@ function savedPictureGap(win, card, key, file3, dir) {
   const image2 = digest12(file3);
   return image2 ? stagedPictureGap(win, card, key, image2, digest12) : "the file is missing or outside the storyboard folder";
 }
-function stagedPictureBasis(card, win, key, previousDepth = false) {
+function stripLightingDirection(defaults) {
+  if (!defaults || typeof defaults !== "object") return defaults;
+  const { lighting: _l, lightingSpec: _ls, ...rest } = defaults;
+  return rest;
+}
+function stagedPictureBasisWithoutLighting(card, win, key, previousDepth = false) {
   const row3 = key === "end" ? card.visual?.guideFrames?.find((g) => g.cameraAnchor === "end") : key.startsWith("guide-") ? card.visual?.guideFrames?.[Number(key.slice(6)) - 1] : void 0;
   const scene = win.STRUCTURE?.scenes.find((s2) => s2.no === card.scene);
-  const basis = row3 ? guideImageBasis(card, row3, win, previousDepth) : startImageBasis(card, win.FORMAT, sceneImageDirection(win, card));
+  const nonLightSceneWords = sceneRuleWords(win, card, ["axis", "continuity", "continuityChange", "attention", "depthPolicy", "lensPolicy"]).join(" ");
+  const basis = row3 ? pictureBasis(card, row3, row3.momentIds?.[0] ? (() => {
+    const m2 = card.moments?.find((x2) => x2.id === row3.momentIds[0]);
+    return m2 ? { id: m2.id, beatKey: m2.beatKey, visible: m2.visible, atFrame: m2.atFrame, referenceUse: m2.referenceUse } : { id: row3.id, visible: row3.picture };
+  })() : { id: row3.id, visible: row3.picture }, win, previousDepth, true) : startImageBasis(card, win.FORMAT, nonLightSceneWords, void 0, true);
   return routingHash({
     basis,
     format: win.FORMAT,
     scene: card.scene,
     beat: card.pictureBeat,
-    direction: scene?.directionDefaults,
+    direction: stripLightingDirection(scene?.directionDefaults),
+    location: scene?.locationId,
+    framing: card.timeline?.framing,
+    characters: card.visual?.characterInputs,
+    selection: card.visual?.guideFrames?.map((g) => g.visibleSubjects)
+  });
+}
+function stagedPictureBasis(card, win, key, previousDepth = false) {
+  const row3 = key === "end" ? card.visual?.guideFrames?.find((g) => g.cameraAnchor === "end") : key.startsWith("guide-") ? card.visual?.guideFrames?.[Number(key.slice(6)) - 1] : void 0;
+  const scene = win.STRUCTURE?.scenes.find((s2) => s2.no === card.scene);
+  const basis = row3 ? guideImageBasis(card, row3, win, previousDepth) : startImageBasis(card, win.FORMAT, sceneImageDirection(win, card), win);
+  const dir = scene?.directionDefaults;
+  const cleanedDefaults = dir?.lightingSpec ? { ...dir, lightingSpec: lightingContract2().physicalSceneLightingSpec(dir.lightingSpec) } : dir;
+  return routingHash({
+    basis,
+    format: win.FORMAT,
+    scene: card.scene,
+    beat: card.pictureBeat,
+    direction: cleanedDefaults,
     location: scene?.locationId,
     framing: card.timeline?.framing,
     characters: card.visual?.characterInputs,
@@ -109018,13 +109268,14 @@ function stagedPictureBasis(card, win, key, previousDepth = false) {
 function openingImageStale(win, card, image2) {
   const scene = win.STRUCTURE?.scenes.find((row3) => row3.no === card.scene);
   const source4 = Object.values(card.pictureSources ?? {}).find((pin) => pin.image === image2);
-  if (source4 && (source4.opening !== pictureOpening(card, scene) || source4.basis && source4.basis !== startImageBasis(card, win.FORMAT, sceneImageDirection(win, card)))) return true;
+  if (source4 && (source4.opening !== pictureOpening(card, scene) || source4.basis && source4.basis !== startImageBasis(card, win.FORMAT, sceneImageDirection(win, card), win))) return true;
   return card.visual?.frames?.start === image2 && imageFramingStatus(card, win).status === "stale";
 }
-function startImageBasis(shot2, format, imageContextWords) {
+function startImageBasis(shot2, format, imageContextWords, board, omitLighting = false) {
   const plan = shot2.shot ?? {}, visual = shot2.visual ?? {};
   const start = openingMark(shot2);
   const owned = !!start?.imageDirection && !!shot2.moments?.length;
+  const structuredLight = omitLighting ? void 0 : board ? resolvedStructuredLightingForBasis(shot2, start, board) : plan.lighting ? { source: "shot", phase: lightingContract2().guideLightingPhase(shot2, start), spec: lightingContract2().physicalShotLighting(plan.lighting) } : void 0;
   return createHash29("sha256").update(JSON.stringify({
     format,
     ...start?.imageDirection ? { mark: imageMarkBasis(shot2), cameraWork: plan.cameraWork, feel: plan.feel, info: plan.info } : {},
@@ -109035,10 +109286,10 @@ function startImageBasis(shot2, format, imageContextWords) {
     angle: plan.angle,
     azimuth: plan.coverage?.azimuth,
     viewDescription: plan.coverage?.viewDescription,
-    ...plan.light ? { light: plan.light } : {},
-    ...plan.lighting ? { lighting: plan.lighting } : {},
+    ...!omitLighting && plan.light ? { light: plan.light } : {},
+    ...structuredLight ? { structuredLighting: structuredLight } : {},
     ...plan.framing ? { shotFraming: plan.framing } : {},
-    space: plan.space,
+    space: omitLighting && plan.space && typeof plan.space === "object" ? (({ light: _l, ...s2 }) => s2)(plan.space) : plan.space,
     composition: plan.composition,
     eyeline: plan.eyeline,
     depth: plan.depth,
@@ -109065,7 +109316,7 @@ function imageFramingStatus(shot2, win, boardDir) {
   const frames2 = visual?.frames;
   const availability = !boardDir ? void 0 : frames2?.start && existsSync30(resolve9(boardDir, frames2.start)) ? "present" : "missing";
   const promptHash = typeof visual?.bgPrompt === "string" ? createHash29("sha256").update(visual.bgPrompt).digest("hex") : null;
-  const changed = !!frames2?.startBasis && frames2.startBasis !== startImageBasis(shot2, win.FORMAT, sceneImageDirection(win, shot2)) || !!frames2?.startPromptSha256 && frames2.startPromptSha256 !== promptHash;
+  const changed = !!frames2?.startBasis && frames2.startBasis !== startImageBasis(shot2, win.FORMAT, sceneImageDirection(win, shot2), win) || !!frames2?.startPromptSha256 && frames2.startPromptSha256 !== promptHash;
   return {
     id: shot2.id,
     image: frames2?.start,
@@ -109075,7 +109326,7 @@ function imageFramingStatus(shot2, win, boardDir) {
     note: "Current means saved staging and prompt inputs match, not that the image obeys them. Inspect the pixels before reuse."
   };
 }
-var load9, productionEvents, matchesStagedPicture, pinnedPicture;
+var load9, lightingContract2, productionEvents, matchesStagedPicture, pinnedPicture;
 var init_shot_image_basis = __esm({
   "src/shot-image-basis.ts"() {
     "use strict";
@@ -109084,6 +109335,7 @@ var init_shot_image_basis = __esm({
     init_shot_composition();
     init_video_prompt();
     load9 = createRequire21(import.meta.url);
+    lightingContract2 = () => load9("../../skills/storyboard/references/lighting-contract.js");
     productionEvents = (events2) => load9("../../skills/_shared/scene-acting.js").productionPerformance(events2);
     matchesStagedPicture = (...args) => !stagedPictureGap(...args);
     pinnedPicture = (win, card, key, dir) => pictureSlots(win, card).some((slot2) => slot2.key === key && !savedPictureGap(win, card, key, slot2.file, dir));
@@ -109635,9 +109887,24 @@ function reviewPacket(episode, board, sceneNo, confineRoot, shotId, context3, cr
   const whole = shotId && !credit ? receiptAt(episode, sceneNo, confineRoot).record : null;
   const approvedWhole = whole && (!record4 || whole.reviewedAt > record4.reviewedAt) ? whole.approvedBaseline ?? (whole.verdict === "ready" ? whole.shotDirections : void 0) : void 0;
   const baseline = approvedWhole ?? record4?.approvedBaseline ?? record4?.shotDirections;
+  const lightingMod = load10("../../skills/storyboard/references/lighting-contract.js");
+  const currentLightingSnapshots = Object.fromEntries(members.flatMap((card, idx) => {
+    const id8 = card.id ?? "shot-" + (idx + 1);
+    const snap = effectiveShotLightingSnapshot(scene, members, card.id);
+    return snap ? [[id8, snap]] : [];
+  }));
+  const wholeLightDiag = whole?.diagnostics?.lighting;
+  const recLightDiag = record4?.diagnostics?.lighting;
+  const baselineLighting = (whole && (!record4 || whole.reviewedAt > record4.reviewedAt) ? wholeLightDiag?.approvedBaseline ?? (whole.verdict === "ready" ? wholeLightDiag?.snapshots : void 0) : void 0) ?? recLightDiag?.approvedBaseline ?? recLightDiag?.snapshots;
   const directionChanges = {};
   for (const [idx, card] of cards.entries()) {
     const id8 = card.id ?? "shot-" + (idx + 1);
+    if (baselineLighting?.[id8] && currentLightingSnapshots[id8]) {
+      const cmp = compareShotLighting(baselineLighting[id8], currentLightingSnapshots[id8]);
+      for (const reg of cmp.regressions) {
+        advice.push(`lighting_emotion_regression: ${id8} ${reg}`);
+      }
+    }
     const depth = card.shot?.depth;
     const photographic = byCard.get(card)?.photographic === true;
     if (photographic) for (const issue2 of related[idx].conflicts) {
@@ -109965,6 +110232,11 @@ function reviewPacket(episode, board, sceneNo, confineRoot, shotId, context3, cr
       ...s2.shot?.composition ? { composition: s2.shot.composition } : {},
       ...s2.shot?.space ? { space: s2.shot.space } : {},
       observedReads: notes.shots[s2.id ?? ""],
+      ...(() => {
+        const resolved = lightingMod.resolveShotLighting(scene, members, s2.id);
+        const summary2 = lightingMod.summarizeLighting(resolved);
+        return summary2 ? { lightingSummary: summary2 } : {};
+      })(),
       ...shotCtx?.cycleId ? { cycleId: shotCtx.cycleId } : {},
       ...shotCtx?.cycleSteps?.length ? { cycleSteps: shotCtx.cycleSteps } : {},
       ...guide?.basis ? { directingBasis: guide.basis } : {},
@@ -110042,6 +110314,7 @@ function reviewPacket(episode, board, sceneNo, confineRoot, shotId, context3, cr
       event: scene?.event,
       turn: scene?.turn,
       emotion: scene?.videoDirection?.emotion,
+      ...scene?.directionDefaults?.lightingSpec?.arc ? { sceneLightingArc: scene.directionDefaults.lightingSpec.arc } : {},
       direction: scene?.directionDefaults,
       exit: scene?.exitTransition,
       pictures: scene?.pictureBeats,
@@ -110212,7 +110485,8 @@ function validateReview(packet, review2, isV2, recorded = false) {
 function recordSceneCameraReview(episode, board, sceneNo, expectedRevision, input2, expectedFileHash, shotId) {
   const { openShotIds, ...reading } = cameraAssessment.parse(input2);
   const attention = Object.fromEntries(reading.assessments.flatMap((row3) => row3.attention ? row3.shotIds.map((id8) => [id8, row3.attention]) : []));
-  const review2 = { ...reading, assessments: reading.assessments.map(({ attention: _attention, ...row3 }) => row3) };
+  const lightingObservations = Object.fromEntries(reading.assessments.flatMap((row3) => row3.lightingObservation ? row3.shotIds.map((id8) => [id8, row3.lightingObservation]) : []));
+  const review2 = { ...reading, assessments: reading.assessments.map(({ attention: _attention, lightingObservation: _lo, ...row3 }) => row3) };
   const previous = receiptAt(episode, sceneNo, void 0, shotId);
   const notes = playbackNotes().receipt(join19(episode, "storyboard"), sceneNo);
   const context3 = cameraContext(episode, board);
@@ -110245,13 +110519,25 @@ function recordSceneCameraReview(episode, board, sceneNo, expectedRevision, inpu
     throw new Error("camera_review_resolution_required: describe the correction verified against the previous findings");
   const rejectedShots = review2.verdict === "needs_changes" && ownShots ? Object.fromEntries(packet.shots.filter(({ id: id8 }) => openShotIds?.includes(id8) ?? true).map(({ id: id8 }) => [id8, shotEvidence(board, id8, packet.pictures)])) : void 0;
   const approvedBaseline = review2.verdict === "ready" ? shotDirections : previous.record?.approvedBaseline ?? (previous.record?.verdict === "ready" ? previous.record.shotDirections : void 0);
+  const lightingSnapshots = Object.fromEntries(sceneCards.flatMap((card, idx) => {
+    const id8 = card.id ?? "shot-" + (idx + 1);
+    const snap = effectiveShotLightingSnapshot(sceneObj, sceneCards, card.id);
+    return snap ? [[id8, snap]] : [];
+  }));
+  const prevLighting = previous.record?.diagnostics?.lighting;
+  const approvedLightingBaseline = review2.verdict === "ready" ? Object.keys(lightingSnapshots).length ? lightingSnapshots : void 0 : prevLighting?.approvedBaseline ?? (previous.record?.verdict === "ready" ? prevLighting?.snapshots : void 0);
+  const lightingDiag = Object.keys(lightingSnapshots).length || Object.keys(lightingObservations).length || approvedLightingBaseline ? {
+    ...Object.keys(lightingSnapshots).length ? { snapshots: lightingSnapshots } : {},
+    ...approvedLightingBaseline ? { approvedBaseline: approvedLightingBaseline } : {},
+    ...Object.keys(lightingObservations).length ? { observations: lightingObservations } : {}
+  } : void 0;
   const receipt = (scoped, approvedBaseline2) => receiptSchema4.parse({
     version: 1,
     sceneNo,
     revision: packet.base,
     directionRevision: packet.directionRevision,
     pictures: packet.pictures,
-    diagnostics: { ...packet.diagnostics, ...ownShots ? { scoped } : {}, ...openShotIds ? { openShotIds } : {}, ...Object.keys(attention).length ? { attention } : {} },
+    diagnostics: { ...packet.diagnostics, ...ownShots ? { scoped } : {}, ...openShotIds ? { openShotIds } : {}, ...Object.keys(attention).length ? { attention } : {}, ...lightingDiag ? { lighting: lightingDiag } : {} },
     shotDirections,
     ...rejectedShots ? { rejectedShots } : {},
     ...approvedBaseline2 ? { approvedBaseline: approvedBaseline2 } : {},
@@ -110458,6 +110744,7 @@ var init_scene_camera_review = __esm({
       observation: text3,
       alternative: text3,
       reason: text3,
+      lightingObservation: text3.optional().describe("Optional observed lighting direction, face shadow side, rim separation, eye catchlight and background falloff."),
       modelDiscretion: external_exports.literal(true).optional().describe("For one legacy shot without a camera decision, explicitly leave its camera to the model and explain why."),
       conflictResolutions: external_exports.array(conflictResolution).min(1).optional().describe("Required per unresolved conflict on this shot before recording ready without revising the board."),
       attention: external_exports.object({
@@ -115808,6 +116095,16 @@ import { createRequire as createRequire27 } from "node:module";
 function cuboidDirection(label3) {
   return "Use " + label3 + " only for trajectories, contact timing, weight transfer and camera movement. Use the production images for appearance and setting from the first frame through the last. Never show blocks, mannequins or a change of visual style. Keep the scripted dialogue.";
 }
+function shotLightingLockForVideo(board, members, index2, hasCharacterSheets) {
+  const card = members[index2];
+  const owner = board?.STRUCTURE?.scenes?.find((s2) => s2.no === card?.scene);
+  const fullSceneCards = (board?.SCENES ?? []).filter((c) => c.scene === card?.scene);
+  const resolved = lightingContract3().resolveShotLighting(owner, fullSceneCards.length ? fullSceneCards : members, card?.id);
+  if (!resolved.structured) return "";
+  const view = card?.visual?.camera?.view;
+  const visibleFace = !["object", "detail"].includes(view?.subjectType ?? "") && view?.mode !== "rear" && !["els", "ls"].includes(String(card?.shot?.size ?? ""));
+  return lightingContract3().compileVideoLightingLock(resolved, { hasCharacterSheets, visibleFace });
+}
 function projectedReferences(images, firstShotId) {
   return images.filter((image2) => !temporal(image2) && (image2.reference?.scope !== "scene" || image2.shotId === firstShotId));
 }
@@ -115853,7 +116150,9 @@ function compileSceneTimeline(raw, scene, episode, board, coverage = sceneCovera
     if (!untimedH3 && (endFrame <= cursor || timeline && (timeline.startFrame !== startFrame || timeline.endFrame !== endFrame)) || transition === "open" !== (index2 === 0)) throw new Error("scene_video_timing: inconsistent frame range or transition on " + shotId);
     cursor = endFrame;
     const notes = sceneShotNotes(raw[index2], concise, false, untimedH3);
-    const shotFraming2 = shotVisualWords(raw[index2], coverage.shots[index2], coverage.common, concise ? "" : notes.end, timeline?.framing, concise);
+    const hasCharSheets = requiredCharacters(raw[index2]).length > 0;
+    const lightingLock = untimedH3 ? "" : shotLightingLockForVideo(board, raw, index2, hasCharSheets);
+    const shotFraming2 = shotVisualWords(raw[index2], coverage.shots[index2], coverage.common, concise ? "" : notes.end, timeline?.framing, concise, lightingLock);
     const framing = shotFraming2 || (coverage.common.camera ? attributeWords("camera", coverage.common.camera) : members.length === 1 ? "Use the opening composition." : "");
     const action2 = [notes.action || (members.length === 1 ? scene.action || scene.emotion : ""), ...notes.beats].filter(Boolean).join(" ");
     const pins = [...timeline?.images ?? []];
@@ -116011,7 +116310,9 @@ function prepareSceneRequest(sceneNo, members, scene, episode, dialogue, options
   const concise = modelPacedCuts && (options.bindDialogue || directedCuts);
   const timeline = compileSceneTimeline(members, scene, episode, board, coverage, { ...options, concise });
   const fitStep = options.fitStep ?? 0;
-  const fitted = fitStep ? fitSceneTimeline(timeline, members, scene, coverage, concise, fitStep) : timeline;
+  const fittedResult = fitStep ? fitSceneTimeline(timeline, members, scene, coverage, concise, fitStep, board) : { timeline, lightingLockDropped: false };
+  const fitted = fittedResult.timeline;
+  const lightingLockDropped = fittedResult.lightingLockDropped;
   const common10 = coverage.common;
   const camera = sceneCameraDirection([], commonCameraWords(common10));
   const sharedSound = [scene.sound, common10.soundPerspective && attributeWords("soundPerspective", common10.soundPerspective)].filter(Boolean).join(" ");
@@ -116067,26 +116368,34 @@ function prepareSceneRequest(sceneNo, members, scene, episode, dialogue, options
       throw new Error("scene_dialogue_binding: the dialogue no longer matches the planned shot sequence");
     return prompt2.replace(providerTimeline, () => sceneTimelineWords(fitted, scene, { ...providerTiming, boundTurns: turns, describeDelivery: describeDelivery && fitStep < 3 }));
   };
-  return { request: request2, providerPrompt, camera, mapped: mapInputs(request2), bindSceneTurns };
+  return { request: request2, providerPrompt, camera, mapped: mapInputs(request2), bindSceneTurns, lightingLockDropped };
 }
-function fitSceneTimeline(timeline, members, scene, coverage, concise, step) {
+function fitSceneTimeline(timeline, members, scene, coverage, concise, step, board) {
   const body = (text8) => text8.trim().replace(/[.\s]+$/, "");
   const drop = /* @__PURE__ */ new Set([
     ...step >= 2 ? ["design"] : [],
     ...step >= 4 ? ["expression"] : [],
     ...step >= 5 ? ["lighting_lock"] : []
   ]);
-  return { ...timeline, shots: timeline.shots.map((shot2, index2) => {
+  let lightingLockDropped = false;
+  const nextTimeline = { ...timeline, shots: timeline.shots.map((shot2, index2) => {
     const card = members[index2], notes = sceneShotNotes(card, concise), said = /* @__PURE__ */ new Set();
     const keep2 = (text8) => text8 && !said.has(body(text8)) ? (said.add(body(text8)), text8) : "";
-    const framing = shotVisualParts(
+    const lock4 = shotLightingLockForVideo(board, members, index2, requiredCharacters(card).length > 0);
+    const allParts = shotVisualParts(
       card,
       coverage.shots[index2],
       coverage.common,
       concise ? "" : notes.end,
       card.timeline?.framing,
-      concise
-    ).filter((part) => !drop.has(part.kind)).map((part) => keep2(part.text)).filter(Boolean).join(" ");
+      concise,
+      false,
+      false,
+      lock4
+    );
+    if (drop.has("lighting_lock") && allParts.some((part) => part.kind === "lighting_lock")) lightingLockDropped = true;
+    const framing = allParts.filter((part) => !drop.has(part.kind)).map((part) => keep2(part.text)).filter(Boolean).join(" ");
+    const fallbackFraming = coverage.common.camera ? attributeWords("camera", coverage.common.camera) : members.length === 1 ? "Use the opening composition." : "";
     const blocking = keep2(notes.blocking);
     const action2 = [
       keep2(notes.action || (members.length === 1 ? scene.action || scene.emotion : "")),
@@ -116095,13 +116404,14 @@ function fitSceneTimeline(timeline, members, scene, coverage, concise, step) {
     const { blocking: _blocking, sound, closingState, ...rest } = shot2;
     return {
       ...rest,
-      framing: framing || shot2.framing,
+      framing: framing || (drop.has("lighting_lock") ? fallbackFraming : shot2.framing),
       action: action2,
       ...blocking ? { blocking } : {},
       ...step < 5 && sound ? { sound } : {},
       ...closingState ? { closingState } : {}
     };
   }) };
+  return { timeline: nextTimeline, lightingLockDropped };
 }
 async function inspectSceneInputContract(error2) {
   if (error2.tool !== "astra_genai_scene") return void 0;
@@ -116450,7 +116760,7 @@ async function checkSceneDeployment(request2, tool2, args, requiredSeconds) {
   if (!covers || args.aspectRatio !== "auto" && !entry3.aspect_ratios.includes(String(args.aspectRatio)))
     fail7("Selected Desktop model does not offer a duration covering the whole scene at this resolution, frame rate and aspect ratio");
 }
-var load15, temporal, english, SCENE_FIT_STEPS, SceneInputError;
+var load15, lightingContract3, temporal, english, SCENE_FIT_STEPS, SceneInputError;
 var init_scene_video = __esm({
   "src/scene-video.ts"() {
     "use strict";
@@ -116473,6 +116783,7 @@ var init_scene_video = __esm({
     init_kling_video();
     init_video_voice();
     load15 = createRequire27(import.meta.url);
+    lightingContract3 = () => load15("../../skills/storyboard/references/lighting-contract.js");
     temporal = (image2) => ["start", "keyframe", "end"].includes(image2.role) && !image2.reference;
     english = (value2) => value2 && !nonEnglishOutsideQuotes(value2) ? value2 : "";
     SCENE_FIT_STEPS = [
@@ -117121,73 +117432,95 @@ function composeH3Scene(episode, board, cards, direction2, backgroundMusic, opti
   const placed = /* @__PURE__ */ new Set();
   const outcomeUses = outcome ? referenceUses.get(outcome + ".image") ?? [] : [];
   if (outcome && outcomeUses.every((use) => use.shotId === last.id)) placed.add(outcome);
-  let start = 0;
-  const beats = continuity2.groups.map((group) => {
-    const groupStart = start;
-    const groupWords = additionalDirection(group.action, shotCues.slice(start, group.throughCard).flat());
-    const shared6 = group.throughCard > groupStart + 1;
-    if (shared6 && groupWords) sharedBeats.push(`Across shots ${groupStart + 1}\u2013${group.throughCard}: ${groupWords}`);
-    const rows2 = [];
-    for (; start < group.throughCard; start++) {
-      const shot2 = timeline.shots[start];
-      shotActions.push({
-        shotId: shot2.shotId,
-        sourceAction: boardAction(cards[start], shot2.action),
-        modelAction: actions4[start],
-        groupAction: group.action,
-        usesGroupAction: !actions4[start]
-      });
-      const paragraph = [];
-      if (timeline.shots.length > 1) paragraph.push("[Shot " + (start + 1) + "]");
-      if (start === 0) paragraph.push(
-        "Opening composition " + openingGuide + ".",
-        // A shot whose start image shows nobody's head (shot-video.js shotCallView) is a detail: the model is told to stay inside it.
-        facelessUnit ? "Keep the framing of " + openingGuide + " for the whole shot: a close frame with no face in it, and nobody else enters it." : "",
-        shotUnit ? "" : cards.length === 1 ? continuity2.opening : additionalDirection(continuity2.opening, [actions4[start], groupWords])
-      );
-      else if (start === cards.length - 1) paragraph.push("Use " + closingGuide + " as the composition guide for this shot.");
-      if (start !== 0 && start !== cards.length - 1) for (const id9 of shotGuides.get(shot2.shotId) ?? []) {
-        const label3 = "{" + id9 + ".image}";
-        if (direction2.stagedAction || requireOpenings ? actions4[start].includes(label3) : authored.includes(label3) || placed.has(id9)) continue;
-        const uses = referenceUses.get(id9 + ".image") ?? [];
-        if (uses.every((use) => use.shotId === shot2.shotId)) placed.add(id9);
-        paragraph.push(
-          "Use " + label3 + " as the composition guide for this shot.",
-          referenceUsesByShot(uses.filter((use) => use.shotId === shot2.shotId), timeline.shotIds)
-        );
-      }
-      if (!shared6 && start === groupStart) paragraph.push(groupWords);
-      if (shot2.transitionCue || !["open", "hard_cut"].includes(shot2.transition))
-        paragraph.push(grouped ? "Cue for this view: " + shot2.transitionCue : sceneTransitionWords(shot2));
-      const framing = continuous ? shot2.framing.replace(", insert shot.", ".") : shot2.framing;
-      paragraph.push(shotDirectionWords({ ...shot2, framing, action: actions4[start] }));
-      const current2 = actionShots[start], next = actionShots[start + 1];
-      const contact = !["noncontact", "solo", "sustained", "ensemble", "stillness"].includes(owner?.videoDirection?.actionKind ?? "");
-      if (contact && current2.phase === "start" && next?.phase === "change" && next.exchange === current2.exchange)
-        paragraph.push("Show the motion up to the last instant before contact, then cut.");
-      if (contact && current2.phase === "change")
-        paragraph.push("Carry the motion forward from contact into the immediate response.");
-      const shotSound = mixDirection(shot2.sound, musicCues, `Shot ${start + 1} score: `);
-      if (shotSound) paragraph.push("Sound: " + shotSound);
-      paragraph.push(...turns[start].map((line2) => linePrompt(line2, cards[start])));
-      if (shot2.closingState) paragraph.push("End on " + shot2.closingState);
-      if (start === cards.length - 1) {
-        const covered = start === 0 ? [shot2.closingState ?? ""] : [...shotCues[start], groupWords];
-        if (continuous) covered.push(cards[start].moments?.at(-1)?.visible ?? "");
-        const end = additionalDirection(continuity2.closing, covered);
-        if (end) paragraph.push("Closing state: " + end);
-        if (outcome) {
-          paragraph.push("As the action resolves, match the resulting pose and positions in {" + outcome + ".image}.");
-          if (placed.has(outcome)) paragraph.push(referenceUsesByShot(outcomeUses, timeline.shotIds));
-        }
-      }
-      if (grouped) {
-        paragraph.push(guideNotes[start]);
-        rows2.push(completeShotDirection(cards[start], paragraph.filter(Boolean).join("\n")));
-      } else rows2.push(paragraph.filter(Boolean).join("\n"));
-    }
-    return rows2.filter(Boolean).join("\n\n");
+  const fullSceneCardsForLight = Array.isArray(board.SCENES) ? board.SCENES.filter((c) => c.scene === cards[0]?.scene) : cards;
+  const h3LightingLocks = cards.map((card) => {
+    const resolved = lightingContract4().resolveShotLighting(owner, fullSceneCardsForLight.length ? fullSceneCardsForLight : cards, String(card.id ?? ""));
+    if (!resolved.structured) return "";
+    const view = card.visual?.camera?.view;
+    const size2 = String(card.shot?.size ?? "");
+    const visibleFace = !["object", "detail"].includes(view?.subjectType ?? "") && view?.mode !== "rear" && !["els", "ls"].includes(size2);
+    return lightingContract4().compileVideoLightingLock(resolved, { hasCharacterSheets: cast.size > 0, visibleFace });
   });
+  const hasStructuredH3Locks = h3LightingLocks.some(Boolean);
+  let start = 0;
+  const buildBeats = (includeLightingLocks) => {
+    let cur = 0;
+    const localSharedBeats = [];
+    const localShotActions = [];
+    const out = continuity2.groups.map((group) => {
+      const groupStart = cur;
+      const groupWords = additionalDirection(group.action, shotCues.slice(cur, group.throughCard).flat());
+      const shared6 = group.throughCard > groupStart + 1;
+      if (shared6 && groupWords) localSharedBeats.push(`Across shots ${groupStart + 1}\u2013${group.throughCard}: ${groupWords}`);
+      const rows2 = [];
+      for (; cur < group.throughCard; cur++) {
+        const shot2 = timeline.shots[cur];
+        localShotActions.push({
+          shotId: shot2.shotId,
+          sourceAction: boardAction(cards[cur], shot2.action),
+          modelAction: actions4[cur],
+          groupAction: group.action,
+          usesGroupAction: !actions4[cur]
+        });
+        const paragraph = [];
+        if (timeline.shots.length > 1) paragraph.push("[Shot " + (cur + 1) + "]");
+        if (cur === 0) paragraph.push(
+          "Opening composition " + openingGuide + ".",
+          // A shot whose start image shows nobody's head (shot-video.js shotCallView) is a detail: the model is told to stay inside it.
+          facelessUnit ? "Keep the framing of " + openingGuide + " for the whole shot: a close frame with no face in it, and nobody else enters it." : "",
+          shotUnit ? "" : cards.length === 1 ? continuity2.opening : additionalDirection(continuity2.opening, [actions4[cur], groupWords])
+        );
+        else if (cur === cards.length - 1) paragraph.push("Use " + closingGuide + " as the composition guide for this shot.");
+        if (cur !== 0 && cur !== cards.length - 1) for (const id9 of shotGuides.get(shot2.shotId) ?? []) {
+          const label3 = "{" + id9 + ".image}";
+          if (direction2.stagedAction || requireOpenings ? actions4[cur].includes(label3) : authored.includes(label3) || placed.has(id9)) continue;
+          const uses = referenceUses.get(id9 + ".image") ?? [];
+          if (uses.every((use) => use.shotId === shot2.shotId)) placed.add(id9);
+          paragraph.push(
+            "Use " + label3 + " as the composition guide for this shot.",
+            referenceUsesByShot(uses.filter((use) => use.shotId === shot2.shotId), timeline.shotIds)
+          );
+        }
+        if (!shared6 && cur === groupStart) paragraph.push(groupWords);
+        if (shot2.transitionCue || !["open", "hard_cut"].includes(shot2.transition))
+          paragraph.push(grouped ? "Cue for this view: " + shot2.transitionCue : sceneTransitionWords(shot2));
+        const framing = continuous ? shot2.framing.replace(", insert shot.", ".") : shot2.framing;
+        paragraph.push(shotDirectionWords({ ...shot2, framing, action: actions4[cur] }));
+        if (includeLightingLocks && h3LightingLocks[cur]) paragraph.push(h3LightingLocks[cur]);
+        const current2 = actionShots[cur], next = actionShots[cur + 1];
+        const contact = !["noncontact", "solo", "sustained", "ensemble", "stillness"].includes(owner?.videoDirection?.actionKind ?? "");
+        if (contact && current2.phase === "start" && next?.phase === "change" && next.exchange === current2.exchange)
+          paragraph.push("Show the motion up to the last instant before contact, then cut.");
+        if (contact && current2.phase === "change")
+          paragraph.push("Carry the motion forward from contact into the immediate response.");
+        const shotSound = mixDirection(shot2.sound, musicCues, `Shot ${cur + 1} score: `);
+        if (shotSound) paragraph.push("Sound: " + shotSound);
+        paragraph.push(...turns[cur].map((line2) => linePrompt(line2, cards[cur])));
+        if (shot2.closingState) paragraph.push("End on " + shot2.closingState);
+        if (cur === cards.length - 1) {
+          const covered = cur === 0 ? [shot2.closingState ?? ""] : [...shotCues[cur], groupWords];
+          if (continuous) covered.push(cards[cur].moments?.at(-1)?.visible ?? "");
+          const end = additionalDirection(continuity2.closing, covered);
+          if (end) paragraph.push("Closing state: " + end);
+          if (outcome) {
+            paragraph.push("As the action resolves, match the resulting pose and positions in {" + outcome + ".image}.");
+            if (placed.has(outcome)) paragraph.push(referenceUsesByShot(outcomeUses, timeline.shotIds));
+          }
+        }
+        if (grouped) {
+          paragraph.push(guideNotes[cur]);
+          rows2.push(completeShotDirection(cards[cur], paragraph.filter(Boolean).join("\n")));
+        } else rows2.push(paragraph.filter(Boolean).join("\n"));
+      }
+      return rows2.filter(Boolean).join("\n\n");
+    });
+    return { beats: out, sharedBeats: localSharedBeats, shotActions: localShotActions };
+  };
+  const builtWithLocks = buildBeats(true);
+  start = cards.length;
+  sharedBeats.push(...builtWithLocks.sharedBeats);
+  shotActions.push(...builtWithLocks.shotActions);
+  let beats = builtWithLocks.beats;
   const shotReferenceImages = [];
   for (const [index2, card] of cards.entries()) {
     const shotId = timeline.shotIds[index2];
@@ -117368,7 +117701,20 @@ function composeH3Scene(episode, board, cards, direction2, backgroundMusic, opti
   const nativePrompt = withOpeningSoundCues(stored === void 0 ? scoped : [scoped, ...added, ...grouped ? [] : guideNotes.filter((note) => !stored.includes(note))].join("\n"), cards);
   const directed = continuous && !grouped ? completeShotDirection(cards[0], nativePrompt) : nativePrompt;
   const pace = load16("../../skills/storyboard/references/action-exchanges.js").actionLead({ ...owner, videoDirection: direction2 }, cards);
-  const prompt = [directed, pace && !directed.includes(pace) ? pace : "", sourceSound].filter(Boolean).join("\n");
+  let prompt = [directed, pace && !directed.includes(pace) ? pace : "", sourceSound].filter(Boolean).join("\n");
+  if (stored === void 0 && hasStructuredH3Locks) {
+    const h3Cap = genaiScenePromptLimit("minimax-h3");
+    if (prompt.length > h3Cap) {
+      let trimmed = prompt;
+      for (const lock4 of h3LightingLocks) {
+        if (lock4) trimmed = trimmed.replace("\n" + lock4, "").replace(lock4 + "\n", "").replace(lock4, "");
+      }
+      if (trimmed.length < prompt.length) {
+        prompt = trimmed;
+        warnings.push("scene_lighting_dropped: H3 prompt cap (" + h3Cap + " chars) exceeded; structured lighting lock omitted \u2014 shorten shot prose to restore it.");
+      }
+    }
+  }
   if (!backgroundMusic) assertUnscoredPrompt(prompt, [...spoken]);
   if (explicitGuides) {
     const { proxyPrompt } = load16("../../skills/_shared/video-selection.js");
@@ -117501,13 +117847,14 @@ function composeH3Scene(episode, board, cards, direction2, backgroundMusic, opti
   };
   return { draftRefusal, args, template: prompt, timeline: scene, modelPrompt, labels, inputs: inputs2, warnings, viewingIntent, voiceContinuity: castVoices.length ? continuityRecord("reference_voice", castVoices, [...new Set(warnings)], { turns }) : void 0 };
 }
-var load16, cameraHold;
+var load16, lightingContract4, cameraHold;
 var init_h3_scene = __esm({
   "src/h3-scene.ts"() {
     "use strict";
     init_action_spec();
     init_shot_composition();
     init_genai_scene();
+    init_astra_genai_video();
     init_prompt_language();
     init_scene_camera_review();
     init_scene_video();
@@ -117519,6 +117866,7 @@ var init_h3_scene = __esm({
     init_video_voice();
     init_video_prompt();
     load16 = createRequire28(import.meta.url);
+    lightingContract4 = () => load16("../../skills/storyboard/references/lighting-contract.js");
     cameraHold = "Hold the camera fixed for this setup.";
   }
 });
@@ -123899,6 +124247,7 @@ function buildVideoPlan(input2, { context: context3, tool: tool2, sceneTool, exp
   for (const pin of sceneTool ? sceneRequest?.images.filter((image2) => !image2.reference && ["end", "keyframe"].includes(image2.role)) ?? [] : [])
     cutWarnings.push(`scene_picture_omitted: ${pin.shotId} ${pin.role} picture at frame ${pin.frame} is not sent; scene mode opens each shot on one picture and the model plays the rest of the shot`);
   if (sceneTool && fitStep) cutWarnings.push(`scene_prompt_fitted: to fit ${selection2.model}'s ${genaiScenePromptLimit(String(selection2.model))}-character prompt cap the scene leaves out ${SCENE_FIT_STEPS.slice(0, fitStep).join("; ")}`);
+  if (prepared?.lightingLockDropped) cutWarnings.push("scene_lighting_dropped: prompt budget dropped structured lighting locks at the final fit step; shorten shot wording to restore lighting continuity");
   if (sceneTool && sceneRequest) cutWarnings.push(...omittedCharacterPictures(
     context3,
     members,
@@ -130450,8 +130799,10 @@ function applyStoryboard(args, opts = {}) {
   for (const card of next.SCENES ?? []) {
     const previous = previousShots.get(card.id);
     if (previous) speech.invalidateVoiceoverChange(card, previous.narration ?? []);
-    if (card.shot?.light === previous?.shot?.light) continue;
-    if (card.shot?.light && !shotVideo2().isShotVideo(next))
+    const lightChanged = card.shot?.light !== previous?.shot?.light;
+    const lightingChanged = sameShape(card.shot?.lighting) !== sameShape(previous?.shot?.lighting);
+    if (!lightChanged && !lightingChanged) continue;
+    if (lightChanged && card.shot?.light && !shotVideo2().isShotVideo(next))
       throw new Error(`shot_light_scope: ${card.id} is not on a shot-video board; write directionDefaults.lighting on its scene`);
     if (card.scene !== void 0) relitScenes.add(card.scene);
     if (previous && pictureWords2(card).some((words2) => pictureWords2(previous).includes(words2))) findings.push({
@@ -130481,7 +130832,11 @@ function applyStoryboard(args, opts = {}) {
       what: `insert_companions: ${card.id} still needs ${missing.join(", ")}. Direct them on this ID, then read production_workflow status with shotIds:["${card.id}"].`
     });
   }
-  const lighting = [...relitScenes].map((no) => `scene ${no}: ` + (next.SCENES ?? []).filter((card) => card.scene === no).map((card) => `${card.id} ${card.shot?.light ? "shot" : "scene"}`).join(" \xB7 "));
+  const lighting = [...relitScenes].map((no) => `scene ${no}: ` + (next.SCENES ?? []).filter((card) => card.scene === no).map((card) => {
+    const mode = card.shot?.lighting?.mode;
+    const tag = mode ? mode === "inherit_scene" ? "scene" : mode : card.shot?.light ? "shot" : "scene";
+    return `${card.id} ${tag}`;
+  }).join(" \xB7 "));
   const sceneCasting = loadFromHere2("../../skills/_shared/scene-cast.js");
   for (const scene of next.STRUCTURE?.scenes ?? []) {
     if (scene.speakers !== void 0) scene.frames ??= {};
@@ -132203,7 +132558,10 @@ function writeShotIcons(args) {
     if (shotFramingInput === null) delete plan.framing;
     else if (shotFramingInput) plan.framing = shotFramingInput;
     if (shotLightingInput === null) delete plan.lighting;
-    else if (shotLightingInput) plan.lighting = shotLightingInput;
+    else if (shotLightingInput) {
+      plan.lighting = shotLightingInput;
+      if (shotLightingInput.mode === "inherit_scene" && light === void 0) delete plan.light;
+    }
     if (lineNeutral && (space?.line || lineCrossing) || lineCrossing && space?.line && space.line !== lineCrossing.to)
       throw new Error("shot_axis_conflict: a neutral view has no side, and a crossing lands on its named destination");
     if (lineNeutral || lineCrossing || space) {
@@ -132744,6 +133102,7 @@ function shotImageSourceBasis(path58, id8, request2, win = readOutline(path58).w
     ...extras.flatMap((actor3) => refsFor([actor3]).filter((ref2) => ref2.wardrobe === "fitting" && ref2.id.endsWith("-front")))
   ].map((ref2) => ({ id: ref2.id, path: resolve12(boardDir, ref2.path), wardrobe: ref2.wardrobe, defaultOutfit: ref2.defaultOutfit })) : void 0;
   const scene = win.STRUCTURE?.scenes.find((row3) => row3.no === shot2.scene);
+  const resolvedLight = lightingContract5().resolveShotLighting(scene, (win.SCENES ?? []).filter((c) => c.scene === shot2.scene), shot2.id);
   const sceneBasis = request2.sceneImageRole ? {
     scene: scene?.frames,
     members: (win.SCENES ?? []).filter((card) => card.scene === shot2.scene).map((card) => card.id),
@@ -132755,6 +133114,7 @@ function shotImageSourceBasis(path58, id8, request2, win = readOutline(path58).w
   const staging = request2.stagingVersion ? {
     ...request2.stagingVersion === 4 ? { mark: imageMarkBasis(shot2, request2.guideFrame ? shot2.visual?.guideFrames?.[request2.guideFrame - 1] : void 0) } : {},
     direction: sceneImageDirection(win, shot2),
+    ...resolvedLight.structured ? { structuredLighting: { source: resolvedLight.source, spec: resolvedLight.spec, sceneSpec: resolvedLight.sceneSpec } } : {},
     continuity: request2.continuity?.map(({ shotId, index: index2 }) => {
       const card = win.SCENES?.find((c) => c.id === shotId);
       const row3 = card?.visual?.guideFrames?.[index2];
@@ -132874,7 +133234,7 @@ function planShotImage(args) {
   const fromCard = !args.editExisting && role3 === "shot_reference" && shotVideo2().isShotVideo(win) && latin(shotVideo2().statedStates(card).before) ? "" : void 0;
   const state3 = guide && card.moments?.find((m2) => guide.momentIds?.includes(m2.id))?.visible;
   const saved = sharedStart ? openingMark(card)?.prompt ?? draft ?? state3 ?? latin(shotVideo2().statedStates(card).before) : guide && (guide.prompt ?? state3 ?? guide.picture);
-  const defaultFixPrompt = args.fixProportion ? "Adjust only the flagged character head-to-body proportion to match the approved baseline while preserving facial identity, outfit and shot composition." : args.fixOutfit ? "Correct only the clothing and visible build listed below." : void 0;
+  const defaultFixPrompt = args.fixProportion ? "Adjust only the flagged character head-to-body proportion to match the approved baseline while preserving facial identity, outfit and shot composition." : args.fixOutfit ? "Correct only the clothing and visible build listed below." : args.relight ? "Relight this frame strictly to match the current shot and scene lighting direction while preserving exact pose, camera framing, identities, wardrobe and environment." : void 0;
   const words2 = args.prompt ?? ((guide || sharedStart ? saved : !args.editExisting && draft) || fromCard || defaultFixPrompt);
   if (guide && (!words2 || !latin(words2))) throw new Error("image_prompt_language: supply the selected guide composition in English");
   const prompt = state3 && latin(state3) && words2 && !words2.includes(state3) ? state3 + " " + words2 : words2;
@@ -132902,7 +133262,7 @@ function planShotImage(args) {
   const continuity2 = scenarioContinuity(scenesPath(args.path), win);
   request2.warnings.push(...continuity2.findings.filter((f3) => !f3.scenes.length || owner && f3.scenes.includes(owner.no)));
   const phase = actionExchanges2().phaseOf(owner, card);
-  if (card.shot?.light && args.prompt === void 0 && (guide?.prompt || draft)) request2.warnings.push({
+  if ((card.shot?.light || card.shot?.lighting && card.shot.lighting.mode !== "inherit_scene") && args.prompt === void 0 && (guide?.prompt || draft)) request2.warnings.push({
     level: "warn",
     code: "draft_light_check",
     where: args.id,
@@ -133017,10 +133377,13 @@ function buildShotImageRequest(args, win) {
   if (args.outfitCharacters && !args.fixOutfit || args.fixOutfit && (!args.editExisting || args.reframe))
     throw new Error("image_outfit_scope: fixOutfit requires editExisting without reframing, and outfitCharacters requires fixOutfit");
   if (args.preserve && !args.editExisting) throw new Error("image_edit_required: preserve requires editExisting");
-  if (args.relight && (!args.editExisting || args.reframe || args.fixOutfit || args.fixProportion))
-    throw new Error("image_relight_scope: relight requires editExisting without reframe, fixOutfit or fixProportion");
+  if (args.relight && (!args.editExisting || args.reframe || args.sourceCrop || args.faceCharacter || args.fixProportion || args.fixOutfit))
+    throw new Error("image_relight_scope: relight requires editExisting and cannot be combined with reframe, sourceCrop, faceCharacter, fixProportion or fixOutfit");
   if (args.reframe && (!args.editExisting || args.frame !== "start")) throw new Error("image_edit_scope: reframe requires editExisting and frame:start");
   if (args.sourceCrop && !args.reframe) throw new Error("image_edit_scope: sourceCrop requires reframe");
+  const sceneCardsForLight = owner ? shots.filter((member) => member.scene === owner.no) : [shot2];
+  const resolvedLight = lightingContract5().resolveShotLighting(owner, sceneCardsForLight, shot2.id);
+  const guideLightPhase = lightingContract5().guideLightingPhase(shot2, mark);
   const imageContextWords = sceneImageDirection(win, shot2, args.frame);
   const continuityPlan = spatialContinuity().sceneState(win).get(args.id);
   const guideAnchor = args.guideFrame ? shot2.visual?.guideFrames?.[args.guideFrame - 1] : void 0;
@@ -133148,15 +133511,26 @@ function buildShotImageRequest(args, win) {
       }
       proportionEditLines.push(keepOthers(visible2.filter((id8) => !corrected.includes(id8))));
     }
+    const editStyle = args.relight ? loadFromHere2(join22(REFERENCES_DIR, "production-mode.js")).shotStyle(win, shots.indexOf(shot2)) : void 0;
+    const editView = visual.camera?.view;
+    const editHasFace = visible2.length > 0 && !["object", "detail"].includes(editView?.subjectType ?? "") && editView?.mode !== "rear" && !["els", "ls"].includes(String(plan.size ?? ""));
+    const editEyeFocus = editHasFace && (["mcu", "cu", "choker", "ecu"].includes(String(plan.size ?? "")) || Boolean(mark?.visibleRegions?.some((r5) => r5.part === "eyes" || r5.part === "face")));
+    const relightClause = args.relight ? lightingContract5().compileImageLighting(resolvedLight, {
+      stylePreset: editStyle?.preset,
+      visibleFace: editHasFace,
+      visibleEyes: editEyeFocus,
+      hasPeople: visible2.length > 0,
+      phase: guideLightPhase
+    }) : "";
     const prompt2 = [
       spatialWords([...cast, ...seen]),
       guide2 ? (targetFirst ? "Image 2" : "Image 1") + " sets the camera, frame edges and staged positions. Keep these boundaries in the edited picture." : "",
-      args.sourceCrop ? sourceLabel + " is already cropped to the required opening composition. Keep its exact frame boundaries and subject scale. Refine image detail and apply the opening action below without widening the view." : args.relight ? "Relight " + sourceLabel + " ONLY. Discard flat front illumination and apply the shot directional light, shadow ratios, rim light, eye catchlight and background falloff below: " + [contract2().lightingText?.(shot2.shot?.lighting), shot2.shot?.light, args.prompt].filter(Boolean).join(" ") : args.reframe ? "Reframe " + sourceLabel + " to the following opening composition. Zoom and crop the subject to these boundaries; the input image supplies identity, clothing, place and light, not the crop or expression." : args.fixOutfit ? "Edit " + sourceLabel + ". " + args.prompt : args.fixProportion ? "Edit " + sourceLabel + " to correct character head-to-body proportions ONLY. " + args.prompt : "Edit " + sourceLabel + ". Change only: " + args.prompt,
+      args.sourceCrop ? sourceLabel + " is already cropped to the required opening composition. Keep its exact frame boundaries and subject scale. Refine image detail and apply the opening action below without widening the view." : args.relight ? "Relight " + sourceLabel + " ONLY. Discard flat front illumination and apply the shot directional light, shadow ratios, rim light, eye catchlight and background falloff below: " + [contract2().lightingText?.(shot2.shot?.lighting), shot2.shot?.light, args.prompt].filter(Boolean).join(" ") : args.reframe ? "Reframe " + sourceLabel + " to the following opening composition. Zoom and crop the subject to these boundaries; the input image supplies identity, clothing, place and light, not the crop or expression." : args.relight ? "Relight " + sourceLabel + ". Change ONLY the lighting direction, shadow placement, tonal contrast, specular highlights, eye catchlights and ambient falloff. " + [relightClause, args.prompt].filter(Boolean).join(" ") : args.fixOutfit ? "Edit " + sourceLabel + ". " + args.prompt : args.fixProportion ? "Edit " + sourceLabel + " to correct character head-to-body proportions ONLY. " + args.prompt : "Edit " + sourceLabel + ". Change only: " + args.prompt,
       face2 ? `Image ${guide2 ? 3 : 2} is the registered face of ${args.faceCharacter}. Match that person's facial identity and hair. ${sourceLabel} sets the pose, expression, wardrobe, lighting, background and all other people.` : "",
       ...proportionEditLines,
       staleBeat && opening2 && !args.reframe ? "Current story evidence for this opening: " + opening2 : "",
       framing ? framing.assemble({ ...framing.frameOptions(shot2, "start"), scene: [imageContextWords, args.prompt].filter(Boolean).join(" "), noPerson: !cast.length }).prompt : "",
-      args.relight ? "Preserve exact facial identity, hair, pose, expression, gaze, wardrobe, framing, camera geometry and every unaffected object; change ONLY lighting direction, contrast, shadows, rim highlights, eye catchlight and background exposure falloff." : args.reframe ? "Preserve the visible subject identity, clothing, environment and rendering style. Apply the authored opening state instead of copying a conflicting state from the input." : args.fixOutfit ? "Preserve every detail that is not listed for correction." : args.fixProportion ? "Preserve exact facial identity, hair, outfit/garment cut and layers, body pose, expression, camera framing, lighting, background and all unaffected people." : "Preserve all other visible details, identities, composition, lighting and rendering style unless the requested change requires otherwise.",
+      args.relight ? "Preserve exact facial identity, hair, pose, expression, gaze, wardrobe, framing, camera geometry, rendering style and every unaffected object; replace previous lighting and change ONLY lighting direction, contrast, shadows, rim highlights, eye catchlight and background exposure falloff." : args.reframe ? "Preserve the visible subject identity, clothing, environment and rendering style. Apply the authored opening state instead of copying a conflicting state from the input." : args.fixOutfit ? "Preserve every detail that is not listed for correction." : args.fixProportion ? "Preserve exact facial identity, hair, outfit/garment cut and layers, body pose, expression, camera framing, lighting, background and all unaffected people." : "Preserve all other visible details, identities, composition, lighting and rendering style unless the requested change requires otherwise.",
       ...assets.map((ref2, i2) => "Image " + (2 + Number(!!guide2) + Number(!!face2) + proportionEditInputs.length + i2) + " shows " + ref2.purpose + "."),
       args.preserve ? "Preserve explicitly: " + args.preserve : "",
       research
@@ -133177,10 +133551,12 @@ function buildShotImageRequest(args, win) {
     if (staleBeat || imageFramingStatus(shot2, win).status === "stale") warnings2.push({ level: "warn", where: args.id, what: "image_framing_stale: this edit inherits an image made from older shot inputs; normal generation rebuilds all current references and framing" });
     if (Math.abs(editWidth / editHeight - (wide2 ? 16 / 9 : 9 / 16)) > 1e-3)
       warnings2.push({ level: "warn", where: args.id, what: `image_aspect_mismatch: ${editWidth}x${editHeight} differs from the delivery aspect; inspect its final crop` });
+    const relightStartBasis = args.relight && args.frame === "start" ? startImageBasis({ ...shot2, visual: { ...visual, ...location2 ? { locationId: location2 } : {}, props } }, win.FORMAT, imageContextWords, win) : frames2.startBasis;
     return {
       episode,
       assetId: args.id,
       ...call4,
+      ...args.relight ? { relight: true } : {},
       ...corrections.length ? { corrections } : {},
       ...preview4 ? { editSource: resolve12(boardDir, source4) } : {},
       ...face2 ? { faceCharacter: args.faceCharacter } : {},
@@ -133192,7 +133568,7 @@ function buildShotImageRequest(args, win) {
       ...visual.locationFrame ? { locationFrame: visual.locationFrame } : {},
       props,
       prompt: prompt2,
-      startBasis: frames2.startBasis,
+      startBasis: relightStartBasis,
       warnings: warnings2
     };
   }
@@ -133264,7 +133640,7 @@ function buildShotImageRequest(args, win) {
     }
   }
   const invariantList = Array.isArray(entry3?.invariants) ? entry3.invariants : [entry3?.invariants];
-  const ownLight = Boolean(shot2.shot?.light || shot2.shot?.lighting && shot2.shot.lighting.mode !== "inherit_scene");
+  const ownLight = Boolean(shot2.shot?.light || resolvedLight.structured);
   const layout = zone ? "Camera in " + zone : latin(entry3?.layout);
   const invariants = zone ? "" : invariantList.map(latin).filter(Boolean).join(" ");
   const authoredGeography = [entry3?.layout, ...invariantList, ...["axis", "continuity"].map((key) => imageDirections(win, shot2)?.[key]?.value)];
@@ -133449,6 +133825,7 @@ function buildShotImageRequest(args, win) {
   const style = loadFromHere2(join22(REFERENCES_DIR, "production-mode.js")).shotStyle(win, shots.indexOf(shot2));
   const sceneOwner = win.STRUCTURE?.scenes.find((s2) => s2.no === shot2.scene);
   if (ownLight || sceneOwner?.directionDefaults?.lighting || sceneOwner?.directionDefaults?.lightingSpec) delete style.lighting;
+  if (resolvedLight.structured) style.useUnlitTreatment = true;
   const authoredOpening = shotVideo2().statedStates(shot2).before;
   const opening = first ? latin(authoredOpening) : "";
   if (first && authoredOpening && !opening)
@@ -133463,29 +133840,48 @@ function buildShotImageRequest(args, win) {
   const instant = loadFromHere2(join22(REFERENCES_DIR, "assemble-bg-prompt.js")).imageOptions(shot2, mark, direction2.focus, measured.lensMm ?? (first ? set?.camera.lensMm : void 0));
   const shotStart = shotOwned && first;
   const evidence2 = direction2.evidence ? "Make this visible now: " + direction2.evidence : "";
+  const figures = [...drawn, ...drawnSeen];
+  const hasVisibleFace = figures.length > 0 && !["object", "detail"].includes(view?.subjectType ?? "") && view?.mode !== "rear" && !["els", "ls"].includes(String(plan.size ?? "")) && !(mark?.visibleRegions?.length && !mark.visibleRegions.some((r5) => ["head", "face", "eyes", "mouth"].includes(r5.part)));
+  const hasEyeFocus = hasVisibleFace && (["mcu", "cu", "choker", "ecu"].includes(String(plan.size ?? "")) || Boolean(mark?.visibleRegions?.some((r5) => r5.part === "eyes" || r5.part === "face")));
+  const structuredLightClause = resolvedLight.structured ? lightingContract5().compileImageLighting(resolvedLight, {
+    stylePreset: style.preset,
+    visibleFace: hasVisibleFace,
+    visibleEyes: hasEyeFocus,
+    hasPeople: figures.length > 0,
+    phase: guideLightPhase
+  }) : "";
   const momentWords = [opening && !args.prompt.includes(opening) ? opening : "", args.prompt, evidence2].filter(Boolean).join(" ");
-  const guideLightWords = args.guideFrame && !first && shot2.shot?.lighting && shot2.shot.lighting.mode !== "inherit_scene" ? "Lighting: " + (contract2().lightingText?.(shot2.shot.lighting, { phase: "after" }) || "") : "";
-  const sceneWords = shotStart ? sceneRuleWords(win, shot2, ["lighting", "shotLight"]).join(" ") : imageContextWords;
+  const nonLightContextWords = resolvedLight.structured ? [
+    ...sceneRuleWords(win, shot2, ["axis", "continuity", "continuityChange", "attention", "depthPolicy", "lensPolicy"]),
+    ...args.frame === "start" && pictureOpening(shot2, owner) ? ["Visible in this opening picture: " + pictureOpening(shot2, owner)] : [],
+    ...args.frame === "start" && actionExchanges2().phaseOf(owner, shot2) ? [actionExchanges2().phaseWords(owner, actionExchanges2().phaseOf(owner, shot2).phase, "image")] : [],
+    structuredLightClause
+  ].filter(Boolean).join(" ") : imageContextWords;
+  const sceneWords = resolvedLight.structured ? shotStart ? structuredLightClause : nonLightContextWords : shotStart ? sceneRuleWords(win, shot2, ["lighting", "shotLight"]).join(" ") : imageContextWords;
   const body = imagePrompts.assemble({
     ...args.frame === "start" && (shotOwned || args.guideFrame) ? instant : imagePrompts.frameOptions(shot2, args.frame),
     ...args.frame === "end" && set?.endCamera && JSON.stringify(set.camera) !== JSON.stringify(set.endCamera) ? { omitFraming: true } : {},
     ownLight,
     style: style.preset ? style : null,
-    scene: args.guideFrame && !first ? [guideLightWords, momentWords].filter(Boolean).join(" ") : [sceneWords, opening && !args.prompt.includes(opening) && "Authored opening state: " + opening, args.prompt, evidence2].filter(Boolean).join(" "),
+    scene: args.guideFrame && !first ? [structuredLightClause, momentWords].filter(Boolean).join(" ") : [sceneWords, opening && !args.prompt.includes(opening) && "Authored opening state: " + opening, args.prompt, evidence2].filter(Boolean).join(" "),
     noPerson: !drawn.length && !drawnSeen.length && !extras,
     ...set && !shotOwned && !subjectsAtMark && !args.guideFrame ? { location: { prompt: args.frame === "end" ? set.endPrompt : set.prompt, paths: [] } } : {}
   }).prompt;
+  const sheetDecoupleFace = resolvedLight.structured && ordered3.some((ref2) => ref2.id?.endsWith("-face")) ? lightingContract5().sheetDecouplingClause(resolvedLight, "face") : "";
+  const sheetDecoupleBody = resolvedLight.structured && ordered3.some((ref2) => /-(front|back)$/.test(ref2.id ?? "")) ? lightingContract5().sheetDecouplingClause(resolvedLight, "body") : "";
   const roles = ordered3.map((ref2, i2) => {
     const character = refs.find((r5) => r5.path === ref2.path && (r5.role === "character" || r5.role === "bystander"));
     const relightClause = ownLight ? " Discard its flat even studio lighting and grey backdrop, and relight under this shot's directional lighting." : "";
-    const role3 = !character || character.wardrobe === "fitting" ? "" : character.id.endsWith("-face") ? " Use only the head and hair above the collar; ignore clothing in this panel." + relightClause : /-(front|back)$/.test(character.id) ? " Match the build and costume details, including collar, tie and sleeve state, unless the scene changes the outfit." + relightClause : "";
+    const role3 = !character || character.wardrobe === "fitting" ? "" : character.id.endsWith("-face") ? " Use only the head and hair above the collar; ignore clothing in this panel." + (sheetDecoupleFace ? " " + sheetDecoupleFace : relightClause) : /-(front|back)$/.test(character.id) ? " Match the build and costume details, including collar, tie and sleeve state, unless the scene changes the outfit." + (sheetDecoupleBody ? " " + sheetDecoupleBody : relightClause) : "";
     const constraints = loadFromHere2(join22(REFERENCES_DIR, "render-routing.js")).referenceConstraints(ref2);
     const purpose = args.guideFrame && composition.includes(ref2) ? set?.guideImage ? "the Blender camera, crop and staged positions at this guide frame" : "the set layout and its fixed landmarks; use the viewpoint and action described for this guide" : ambiguousReverse && look.includes(ref2) ? "the materials and light of the location; the current camera determines visible landmarks" : ref2.purpose;
     return `${label3(i2)} shows ${purpose}.${role3} ${constraints}`;
   }).join(" ");
   const at3 = (ref2) => label3(ordered3.indexOf(ref2));
+  const placeRefLabel = look.some((ref2) => ordered3.includes(ref2)) ? at3(look[0]) : void 0;
+  const placeClause = resolvedLight.structured && placeRefLabel ? lightingContract5().placeExposureClause(resolvedLight, placeRefLabel) : "";
   const worn = expressionWords({ visual: { expression: expressions } });
-  const figures = [...drawn, ...drawnSeen], bodied = figures.length > 0 && !["object", "detail"].includes(view?.subjectType ?? "") && !HEAD_ONLY_SIZES.includes(String(plan.size ?? ""));
+  const bodied = figures.length > 0 && !["object", "detail"].includes(view?.subjectType ?? "") && !HEAD_ONLY_SIZES.includes(String(plan.size ?? ""));
   const heads = bodied ? headRatioSentence(win, figures) : { text: "", missing: [] };
   const fittingPanels = new Map(refs.filter((ref2) => ref2.wardrobe === "fitting").map((ref2) => [ref2.id, ref2]));
   const outfits = figures.flatMap((id8) => {
@@ -133504,7 +133900,7 @@ function buildShotImageRequest(args, win) {
     where: args.id,
     what: `head_count_missing: ${heads.missing.join(", ")} ${heads.missing.length > 1 ? "have" : "has"} no head count on the sheet, so nothing sizes the face panel's head against the headless body \u2014 write it in physical.proportions with character_manage, e.g. "7.5 heads tall"`
   });
-  const lock4 = ambiguousReverse ? "Reverse the camera to look past the new observer toward the named subject. The opening image and location sheet supply room materials and continuity only. Compose the background from the current camera and the landmarks in the shot direction." : mainAnchor ? `Keep ${at3(mainAnchor)}'s physical arrangement and the seating or standing positions that continue into this shot. Reframe them with the authored camera, crop and eyelines. Keep off-screen people out and use this shot\u2019s own opening action and prop state.` : independentEnd ? composition.length ? "Follow the closing camera, framing and final positions in the set render." : "Compose the closing view from the final action, camera direction and scene lighting." : !set ? selected && args.frame === "start" ? `Preserve the selected background's ${plate ? "camera-matched" : backgroundView} directional geography and the spatial relationships of visible landmarks. The authored crop, camera height and subject viewpoint control the output; do not copy the background sheet's wide framing. Landmarks outside that crop stay outside the frame. The character sheets supply appearance and identity only; their panel poses do not constrain this shot.` : view ? `The location and character sheets supply appearance and identity only. Recompose them to the authored ${args.frame === "end" ? "closing" : "opening"} crop and viewpoint; the sheet pose and camera do not constrain this shot.` : "" : args.frame === "end" ? composition.length ? `Use ${at3(composition[0])}'s closing camera, lens, framing and final object and figure positions. ${openingLabel} supplies the look and every identity. Its opening camera leaves this closing view free.` : `Image 1 supplies the opening appearance and identities. Follow the closing camera direction below while preserving the set's world layout.` : `Keep Image 1's camera position, ${lens}${horizonPhrase} and world layout, and keep every object${set.blocked ? " and figure" : ""} at its world position in Image 1.${set.blocked ? " Its coloured figures mark position, facing and height only; their head size, build and clothing are placeholders." : ""} ${zone ? "Use the Blender guide only for framing, proportions, depth and occlusion. Source appearance from the location references and shot direction. Ignore all proxy colours, materials and lighting." : guide ? `Image 1 is already framed to the authored crop: keep its framing, headroom and each person's place on screen.${set.placement ? ` ${set.placement}` : ""} ` : "The authored composition below controls the final crop, headroom and subject screen placement. "}${zone ? "" : guide ? `Image 1 is a layout guide, not a look: paint its grey blocks as the real place and each figure as the person it marks, and continue the place into the dark area past the set's edge.` : `Paint its plain unpainted surfaces as the real place, and continue the place into any flat dark area past the set's edge.`}` + (horizonMode === "tilted" ? " Preserve the camera roll shown in Image 1." : horizonMode === "tilt_prompt" ? ` Image 1 is level; tilt the whole picture ${rollPhrase || "to a dutch-angle canted horizon"}.` : "") + (look.some((ref2) => ordered3.includes(ref2)) ? guide ? ` Take the place's materials, colours${ownLight ? "" : ", light"} and fixed details from ${at3(look[0])}; its own camera and framing do not apply.` : ` Take only materials${ownLight ? " and colours" : ", colours and light"} from ${at3(look[0])}.` : "");
+  const lock4 = ambiguousReverse ? "Reverse the camera to look past the new observer toward the named subject. The opening image and location sheet supply room materials and continuity only. Compose the background from the current camera and the landmarks in the shot direction." : mainAnchor ? `Keep ${at3(mainAnchor)}'s physical arrangement and the seating or standing positions that continue into this shot. Reframe them with the authored camera, crop and eyelines. Keep off-screen people out and use this shot\u2019s own opening action and prop state.` : independentEnd ? composition.length ? "Follow the closing camera, framing and final positions in the set render." : "Compose the closing view from the final action, camera direction and scene lighting." : !set ? selected && args.frame === "start" ? `Preserve the selected background's ${plate ? "camera-matched" : backgroundView} directional geography and the spatial relationships of visible landmarks. The authored crop, camera height and subject viewpoint control the output; do not copy the background sheet's wide framing. Landmarks outside that crop stay outside the frame. The character sheets supply appearance and identity only; their panel poses do not constrain this shot.` : view ? `The location and character sheets supply appearance and identity only. Recompose them to the authored ${args.frame === "end" ? "closing" : "opening"} crop and viewpoint; the sheet pose and camera do not constrain this shot.` : "" : args.frame === "end" ? composition.length ? `Use ${at3(composition[0])}'s closing camera, lens, framing and final object and figure positions. ${openingLabel} supplies the look and every identity. Its opening camera leaves this closing view free.` : `Image 1 supplies the opening appearance and identities. Follow the closing camera direction below while preserving the set's world layout.` : `Keep Image 1's camera position, ${lens}${horizonPhrase} and world layout, and keep every object${set.blocked ? " and figure" : ""} at its world position in Image 1.${set.blocked ? " Its coloured figures mark position, facing and height only; their head size, build and clothing are placeholders." : ""} ${zone ? "Use the Blender guide only for framing, proportions, depth and occlusion. Source appearance from the location references and shot direction. Ignore all proxy colours, materials and lighting." : guide ? `Image 1 is already framed to the authored crop: keep its framing, headroom and each person's place on screen.${set.placement ? ` ${set.placement}` : ""} ` : "The authored composition below controls the final crop, headroom and subject screen placement. "}${zone ? "" : guide ? `Image 1 is a layout guide, not a look: paint its grey blocks as the real place and each figure as the person it marks, and continue the place into the dark area past the set's edge.` : `Paint its plain unpainted surfaces as the real place, and continue the place into any flat dark area past the set's edge.`}` + (horizonMode === "tilted" ? " Preserve the camera roll shown in Image 1." : horizonMode === "tilt_prompt" ? ` Image 1 is level; tilt the whole picture ${rollPhrase || "to a dutch-angle canted horizon"}.` : "") + (look.some((ref2) => ordered3.includes(ref2)) ? placeClause ? " " + placeClause : guide ? ` Take the place's materials, colours${ownLight ? "" : ", light"} and fixed details from ${at3(look[0])}; its own camera and framing do not apply.` : ` Take only materials${ownLight ? " and colours" : ", colours and light"} from ${at3(look[0])}.` : "");
   const overStagedFrame = stagedOpening;
   const painted = !overStagedFrame ? void 0 : loadFromHere2(join22(REFERENCES_DIR, "staged-frame-prompt.js")).stagedFramePrompt({
     figures: set.figures.map((f3) => f3.gaze && !figures.includes(String(f3.gaze)) ? { ...f3, gaze: void 0 } : f3),
@@ -133523,8 +133919,11 @@ function buildShotImageRequest(args, win) {
     objects: [...outfitRefs, ...matched, ...propPictures.refs.filter((ref2) => ordered3.includes(ref2))].map((ref2) => `${at3(ref2)} shows ${ref2.purpose}.`).concat(research),
     rules: sceneWords,
     build: [heightSentence(win, figures), heads.text, ...proportionPlan.guidance, ...outfits].filter(Boolean).join(" "),
-    place: look.some((ref2) => ordered3.includes(ref2)) ? at3(look[0]) : void 0,
+    place: placeRefLabel,
     ownLight,
+    ...placeClause ? { placeClause } : {},
+    ...sheetDecoupleFace ? { sheetDecoupleFace } : {},
+    ...sheetDecoupleBody ? { sheetDecoupleBody } : {},
     transparentForeground: Boolean(shot2.shot?.framing?.foreground?.transparent || shot2.shot?.framing?.foreground?.kind === "frame-in-frame"),
     facialDetailOnly: Boolean(view && /\b(?:eyes?|pupils?|eyelashes?|tears?|gaze|lips?|mouth|brows?)\b/i.test(`${view.subject ?? ""} ${view.crop ?? ""}`)),
     style: [imagePrompts.assemble({ omitFraming: true, ownLight, style: style.preset ? style : null, scene: "", tail: "" }).prompt],
@@ -133599,7 +133998,7 @@ function buildShotImageRequest(args, win) {
     // show. The picture itself is the opening frame, so it draws only those the opening holds.
     ...set.figures ? { headed: [.../* @__PURE__ */ new Set([...set.figures.filter((figure2) => !figure2.behind && !figure2.outside).map((figure2) => figure2.id), ...set.entering ?? []])] } : {}
   } : void 0;
-  const startBasis = startImageBasis({ ...shot2, visual: { ...visual, ...location2 ? { locationId: location2 } : {}, ...args.bystanders ? { bystanders: seen } : {}, props } }, win.FORMAT, imageContextWords);
+  const startBasis = startImageBasis({ ...shot2, visual: { ...visual, ...location2 ? { locationId: location2 } : {}, ...args.bystanders ? { bystanders: seen } : {}, props } }, win.FORMAT, imageContextWords, win);
   return {
     episode,
     assetId: args.id,
@@ -133628,7 +134027,7 @@ function completeShotImage(args, expectedSha256) {
   const target = args.guideFrame ? "guide-" + args.guideFrame : `(?:${args.frame}|shot_reference|scene_start|scene_end)`;
   if (!args.requestId || !new RegExp(`^${args.id}-${target}-v[1-9][0-9]*$`).test(args.requestId))
     throw new Error("shot_image_request_required: complete needs the matching handoff requestId and frame");
-  if (args.matchShot !== void 0 || args.faceCharacter !== void 0 || args.fixProportion !== void 0 || args.proportionCharacters !== void 0 || args.fixOutfit !== void 0 || args.outfitCharacters !== void 0 || args.prompt !== void 0 || args.editExisting !== void 0 || args.reframe !== void 0 || args.sourceCrop !== void 0 || args.preserve !== void 0 || args.location !== void 0 || args.props !== void 0 || args.bystanders !== void 0 || args.size !== void 0 || args.imageSize !== void 0 || args.reserveUsd !== void 0)
+  if (args.matchShot !== void 0 || args.faceCharacter !== void 0 || args.fixProportion !== void 0 || args.proportionCharacters !== void 0 || args.fixOutfit !== void 0 || args.outfitCharacters !== void 0 || args.prompt !== void 0 || args.editExisting !== void 0 || args.relight !== void 0 || args.reframe !== void 0 || args.sourceCrop !== void 0 || args.preserve !== void 0 || args.location !== void 0 || args.props !== void 0 || args.bystanders !== void 0 || args.size !== void 0 || args.imageSize !== void 0 || args.reserveUsd !== void 0)
     throw new Error("shot_image_completion_scope: complete uses the saved request; omit generation options");
   const file3 = join22(dirname13(scenesPath(args.path)), "images", `${args.requestId}.pending.json`);
   if (!existsSync45(file3)) throw new Error("shot_image_request_missing: no saved host handoff");
@@ -133695,7 +134094,7 @@ function verifyStagedInputs(win, card, dir, request2) {
     throw Error("shot_image_guide_required: restore the current Blender guide for " + card.id + " " + key);
   if (request2.editSource) {
     const hash11 = (file4) => request2.inputHashes?.[resolve12(dir, file4)] ?? "";
-    const gap = slot2 && (sources2?.[0]?.value !== request2.inputs[0] || !hash11(request2.inputs[0])) ? "it is not the first input of this request" : stagedPictureGap(win, card, key, hash11(request2.editSource), hash11);
+    const gap = slot2 && (sources2?.[0]?.value !== request2.inputs[0] || !hash11(request2.inputs[0])) ? "it is not the first input of this request" : stagedPictureGap(win, card, key, hash11(request2.editSource), hash11, false, Boolean(request2.relight));
     if (gap) throw Error("staged_picture_required: edit the current finished picture for " + card.id + " " + key + ". " + relative2(dir, resolve12(dir, request2.editSource)) + " cannot be the edit target because " + gap + ". Restore the adopted file, or draw this slot again from the current guide.");
   }
   return { guide, key };
@@ -133783,12 +134182,15 @@ function recordShotImage(args, request2, expectedSha256, guards = {}) {
       ...request2.bystanders ? { bystanders: request2.bystanders } : {},
       ...!request2.sceneImageRole && !request2.guideFrame && args.frame === "start" ? { props: request2.props } : {}
     } };
+    if (previewProxyDigests(preview4).includes(output3.sha256))
+      throw Error("staged_picture_required: output matches a Blender guide or lighting study proxy, not a finished picture");
     visual.stagedPictures = { ...visual.stagedPictures, [key]: {
       shotId: args.id,
       guide: guide.sha256,
       fingerprint: preview4.fingerprint,
       image: output3.sha256,
-      basis: stagedPictureBasis(card, win, key)
+      basis: stagedPictureBasis(card, win, key),
+      nonLightingBasis: stagedPictureBasisWithoutLighting(card, win, key)
     } };
     shots[index2] = { ...shots[index2], visual };
   }
@@ -133863,8 +134265,8 @@ function recordShotImage(args, request2, expectedSha256, guards = {}) {
       const card2 = shots[index2];
       const phase = actionExchanges2().phaseOf(owner, card2), prior = card2.pictureSources?.[request2.sceneImageRole];
       const edited2 = request2.sceneImageRole === "scene_start" ? sceneOpeningBefore : cardBefore.referenceImage;
-      const current2 = () => startImageBasis(card2, win.FORMAT, sceneImageDirection(win, card2));
-      const basis = args.editExisting && !args.reframe ? phase && prior?.image !== edited2 ? current2() : prior?.basis : win.STORY?.shotBoundaryVersion === 1 || phase ? current2() : void 0;
+      const current2 = () => startImageBasis(card2, win.FORMAT, sceneImageDirection(win, card2), win);
+      const basis = args.editExisting && !args.reframe && !request2.relight ? phase && prior?.image !== edited2 ? current2() : prior?.basis : win.STORY?.shotBoundaryVersion === 1 || phase || request2.relight ? current2() : void 0;
       const pin = { image: rel, opening: request2.pictureOpening, ...basis ? { basis } : {} };
       const pictureSources = { ...card2.pictureSources, [request2.sceneImageRole]: pin };
       if (request2.sceneImageRole === "scene_start" && card2.referenceImage === rel) pictureSources.shot_reference = pin;
@@ -134202,7 +134604,7 @@ function renderCheck(r5) {
   ];
   return lines.join("\n");
 }
-var PLUGIN_ROOT, REFERENCES_DIR, CONTRACT_FILE, CHECK_SCENES_FILE, CHECK_SCENARIO_FILE, runtimeFile, runtimeModuleSha256, runtimeLoadedAt, loadFromHere2, contractCache, techniqueSelectionSchema, tuple, MISSING, primaryHookTypeIds, primaryHookTypeSchema, V, shotFraming, nonEmpty2, arrangementSchema, cutRoleSchema, perspectiveSchema, STRUCTURE_VERSION, audienceDecisionSchema, sceneFramesSchema, sceneSpeakerReferencesSchema, sceneSpeakersSchema, shotTransition, transitionFields, reasonOnChosenJoins, STILL_JOINS, secondsOnMovingJoins, sceneExitSchema, partEntrySchema, scenePartsSchema, pictureBeatRow, beatKeysOnce, pictureBeatsSchema, authoredPictureBeatsSchema, renderPurposeIds, sceneRenderSchema, renderRouting, sceneSchema, eventRefs, noteSchema, stepSchema, sequenceSteps, sequenceSchema, clearStep, sequencePatch, structureSchema, coverageSchema, lineCrossingSchema, compositionSchema, eyelineSchema, depthSchema, shotFramingSchema, shotLightingSchema, cameraSchema, imagePromptRole, sceneCameraVersion, shotVideo2, usesCameraStates, gripView, guideFramesSchema, visualSchema, shotIdSchema2, openingSoundSchema, visibleTextSchema, shotSchema, readLevelSchema, audienceId, recordingFile, musicRecordingSchema, cueId, audienceEndForSchema, audienceKey, seconds, audienceEffectsSchema, sfxEntriesSchema, once, storyboardReadSchema, spatialContinuity, bodySpan, compositionCheckSchema, storyboardCheckSchema, scenarioCheckSchema, productionSchema, xyz, focusMarkSchema, cameraMarkSchema, verticalMark, personMarkSchema, spatialContinuitySchema, globalsSchema, transitionPatchSchema, nextTransitionSchema, SHOT_VIDEO_INNER_JOIN, reviewedBoardSchema, scenePatchSchema, fieldsPatch, storyboardApplySchema, GLOBAL_ORDER, sameShape, isStoryReference, sceneFrameRefusal, editsSavedShots, draftEnvelope, fileChanges, findingKey, round1, OPENING_WINDOWS, outlinePath, titlePlanSchema, storySequenceSchema, storySceneSchema, viewerIntent, storyCardSchema, storyShotSchema, compositionPreviewSchema, emptyStructure, actionExchanges2, musicTimeline, musicSeconds, cueRoles, dramaticCue, musicAnchorSchema, musicSpotSchema, passageSchema, storyMusicSchema, cliches, INVISIBLE, clicheText, storyClicheSchema, shotCharactersSchema, shotDialogueSchema, SHEET_VIEWS, isFocus, DRIFT_WORDS, choice, VIDEO_SPEEDS, STILL_SPEEDS, shotViewContract, shotViewSchema, shotIconsSchema, shotImageSchema, frameItem, completionFields, plannedFields, shotImageBatchSchema, CODEX_IMAGE_REFERENCE_LIMIT, REFERENCE_TILE_SIZE, locationContract, locationGuide, latin, identityCatalog, HEAD_ONLY_SIZES, propContinuity, shotPromptSchema, scenarioCheckResultSchema;
+var PLUGIN_ROOT, REFERENCES_DIR, CONTRACT_FILE, CHECK_SCENES_FILE, CHECK_SCENARIO_FILE, runtimeFile, runtimeModuleSha256, runtimeLoadedAt, loadFromHere2, contractCache, techniqueSelectionSchema, tuple, MISSING, primaryHookTypeIds, primaryHookTypeSchema, V, shotFraming, nonEmpty2, arrangementSchema, cutRoleSchema, perspectiveSchema, STRUCTURE_VERSION, audienceDecisionSchema, sceneFramesSchema, sceneSpeakerReferencesSchema, sceneSpeakersSchema, shotTransition, transitionFields, reasonOnChosenJoins, STILL_JOINS, secondsOnMovingJoins, sceneExitSchema, partEntrySchema, scenePartsSchema, pictureBeatRow, beatKeysOnce, pictureBeatsSchema, authoredPictureBeatsSchema, renderPurposeIds, sceneRenderSchema, renderRouting, sceneSchema, eventRefs, noteSchema, stepSchema, sequenceSteps, sequenceSchema, clearStep, sequencePatch, structureSchema, coverageSchema, lineCrossingSchema, compositionSchema, eyelineSchema, depthSchema, shotFramingSchema, cameraSchema, imagePromptRole, sceneCameraVersion, shotVideo2, usesCameraStates, gripView, guideFramesSchema, visualSchema, shotIdSchema2, openingSoundSchema, visibleTextSchema, shotSchema, readLevelSchema, audienceId, recordingFile, musicRecordingSchema, cueId, audienceEndForSchema, audienceKey, seconds, audienceEffectsSchema, sfxEntriesSchema, once, storyboardReadSchema, spatialContinuity, bodySpan, compositionCheckSchema, storyboardCheckSchema, scenarioCheckSchema, productionSchema, xyz, focusMarkSchema, cameraMarkSchema, verticalMark, personMarkSchema, spatialContinuitySchema, globalsSchema, transitionPatchSchema, nextTransitionSchema, SHOT_VIDEO_INNER_JOIN, reviewedBoardSchema, scenePatchSchema, fieldsPatch, storyboardApplySchema, GLOBAL_ORDER, sameShape, isStoryReference, sceneFrameRefusal, editsSavedShots, draftEnvelope, fileChanges, findingKey, round1, OPENING_WINDOWS, outlinePath, titlePlanSchema, storySequenceSchema, storySceneSchema, viewerIntent, storyCardSchema, storyShotSchema, compositionPreviewSchema, emptyStructure, actionExchanges2, musicTimeline, musicSeconds, cueRoles, dramaticCue, musicAnchorSchema, musicSpotSchema, passageSchema, storyMusicSchema, cliches, INVISIBLE, clicheText, storyClicheSchema, shotCharactersSchema, shotDialogueSchema, SHEET_VIEWS, isFocus, DRIFT_WORDS, choice, VIDEO_SPEEDS, STILL_SPEEDS, shotViewContract, shotViewSchema, shotIconsSchema, shotImageSchema, frameItem, completionFields, plannedFields, shotImageBatchSchema, CODEX_IMAGE_REFERENCE_LIMIT, REFERENCE_TILE_SIZE, lightingContract5, locationContract, locationGuide, latin, identityCatalog, HEAD_ONLY_SIZES, propContinuity, shotPromptSchema, scenarioCheckResultSchema;
 var init_storyboard = __esm({
   "src/storyboard.ts"() {
     "use strict";
@@ -134538,35 +134940,6 @@ var init_storyboard = __esm({
       }).strict().optional(),
       reason: nonEmpty2.optional()
     }).strict();
-    shotLightingSchema = external_exports.object({
-      mode: external_exports.enum(["inherit_scene", "angle_and_exposure", "motivated_change"]),
-      keyDirection: external_exports.enum(["camera-left", "camera-right", "top-practical", "rear-left-rim", "rear-right-rim", "rear-backlight", "under-screen", "window-side", "ambient-diffused"]),
-      contrastLevel: external_exports.enum(["flat_neutral", "natural_soft", "sculpted_3to1", "high_contrast_low_key", "silhouette_rim"]),
-      faceExposure: external_exports.enum(["even", "side_shadow_half", "front_in_shadow_rim_only", "motivated_underlit", "not_applicable"]),
-      backlight: external_exports.object({
-        sourceId: nonEmpty2,
-        target: external_exports.enum(["hair_and_shoulders", "silhouette_edge", "rain_and_mist"]),
-        colorTint: sceneText.optional()
-      }).strict().optional(),
-      eyeLight: external_exports.object({
-        mode: external_exports.enum(["natural", "pinpoint_catchlight", "screen_reflection", "window_reflection", "suppressed_threat", "not_applicable"]),
-        detail: sceneText.optional()
-      }).strict().optional(),
-      backgroundFalloff: external_exports.enum(["match_subject", "soft_dim", "dark_suppressed", "void_isolation"]),
-      motivatedLightProp: external_exports.object({
-        propId: nonEmpty2,
-        castOn: external_exports.array(external_exports.enum(["eyes", "face", "hands", "table"])).min(1),
-        glow: sceneText
-      }).strict().optional(),
-      negativeSpaceDarkness: external_exports.enum(["none", "look_direction", "behind_subject", "enclosing_edges"]).optional(),
-      inShotChange: external_exports.object({
-        before: sceneText,
-        cue: sceneText,
-        after: sceneText
-      }).strict().optional(),
-      carryToNext: external_exports.boolean().optional(),
-      reason: nonEmpty2.optional()
-    }).strict();
     cameraSchema = external_exports.record(external_exports.unknown()).superRefine((value2, ctx) => {
       if (typeof value2.path === "string" && nonEnglishOutsideQuotes(value2.path))
         ctx.addIssue({ code: external_exports.ZodIssueCode.custom, message: "video_prompt_language: write visual.camera.path in English" });
@@ -134605,6 +134978,7 @@ var init_storyboard = __esm({
         size: external_exports.enum(["els", "ls", "ws", "fs", "mfs", "ms", "mcu", "cu", "choker", "ecu"]),
         position: external_exports.enum(["left", "center", "right"]).optional()
       }).strict().optional().describe("The subject, shot size and optional position required at this camera mark."),
+      lightingPhase: external_exports.enum(["start", "before", "after"]).optional().describe("Lighting phase when the shot defines lighting.inShotChange: before or after the shift."),
       required: external_exports.boolean().optional().describe("Require this composition in the video request, including a camera waypoint or landing"),
       path: nonEmpty2.optional().describe("Inspected local composition image relative to the storyboard")
     }).strict());
@@ -135329,7 +135703,7 @@ var init_storyboard = __esm({
         space: external_exports.object({ line: nonEmpty2.nullable().optional(), layout: sceneText.nullable().optional(), facing: sceneText.nullable().optional() }).strict().optional(),
         light: sceneText.nullable().optional(),
         framing: shotFramingSchema.nullable().optional().describe("Emotional space and framing plan (asymmetric placement, leadRoom, headroom, negativeSpace, foreground, backgroundSeparation). Pass null to clear."),
-        lighting: shotLightingSchema.nullable().optional().describe("Structured directional lighting sculpture (mode, keyDirection, contrastLevel, faceExposure, backlight, eyeLight, backgroundFalloff). Pass null to clear."),
+        lighting: shotLightingSchema.nullable().optional().describe("Structured directional lighting sculpture (inherit_scene, angle_and_exposure, or motivated_change). Pass null to clear."),
         lineNeutral: external_exports.literal(true).nullable().optional(),
         lineCrossing: lineCrossingSchema.nullable().optional(),
         angle: tuple(V.ANGLES.filter((angle) => angle !== "over")).optional().describe("Camera height or pitch preset (eye, shoulder, hip, knee, ground, low, worm, high, bird, overhead, or legacy dutch). An over-the-shoulder viewpoint belongs in view.mode."),
@@ -135381,7 +135755,7 @@ var init_storyboard = __esm({
       fixProportion: external_exports.boolean().optional().describe("With editExisting, adjust out-of-spec character head-to-body or head-to-shoulder proportions against each target character's approved proportion baseline and face panel while preserving facial identity, outfit and shot composition"),
       proportionCharacters: external_exports.array(nonEmpty2).min(1).optional().describe("With fixProportion, visible cast IDs to rescale; defaults to all out-of-spec/rejected characters from the saved proportion review, or the visible cast"),
       editExisting: external_exports.boolean().optional().describe("Edit the saved frame in place conceptually, saving a new version; prompt describes only the change"),
-      relight: external_exports.boolean().optional().describe("With editExisting, relight the saved frame under this shot's directional lighting while keeping exact identity, pose, expression, wardrobe and composition"),
+      relight: external_exports.boolean().optional().describe("With editExisting, re-render lighting and tonal contrast of the saved frame from the current shot/scene lighting spec while preserving pose, camera, identities and wardrobe. Cannot be combined with reframe, sourceCrop, faceCharacter, fixProportion or fixOutfit."),
       reframe: external_exports.boolean().optional().describe("With editExisting, reapply the saved start-frame size, crop and viewpoint to correct a generated composition; prompt describes the opening action and correction"),
       sourceCrop: external_exports.object({ x: external_exports.number().int().nonnegative(), y: external_exports.number().int().nonnegative(), width: external_exports.number().int().positive(), height: external_exports.number().int().positive() }).strict().optional().describe("With reframe, an inspected rectangle in source-image pixels, e.g. {x:72,y:64,width:720,height:1280}; must fit the source and match output aspect. It becomes the GenAI composition reference, not the final output."),
       preserve: nonEmpty2.optional().describe("Details to preserve when editExisting is true"),
@@ -135413,6 +135787,7 @@ var init_storyboard = __esm({
     });
     CODEX_IMAGE_REFERENCE_LIMIT = 5;
     REFERENCE_TILE_SIZE = 512;
+    lightingContract5 = () => loadFromHere2(join22(REFERENCES_DIR, "lighting-contract.js"));
     locationContract = () => loadFromHere2(join22(REFERENCES_DIR, "location-assets.js"));
     locationGuide = () => loadFromHere2(join22(REFERENCES_DIR, "location-guide.js"));
     latin = (value2) => typeof value2 === "string" && value2.trim() && !nonEnglishOutsideQuotes(value2) ? value2.trim() : "";
@@ -152279,7 +152654,7 @@ function depthSlot(prompt, script, blockers) {
   }).join("").trimEnd();
 }
 var worded = (plan, wording) => ({ ...plan, shots: plan.shots.map((shot2) => microSetup(shot2, wording)) });
-function previewPrompt(card, scene, template, plan, inputs2, turns, blockers, localBlocking = false, legacy = false, replayTiming = false, previousPrompt = false, replay = false, previousDepth = false, previousFraming = false) {
+function previewPrompt(card, scene, template, plan, inputs2, turns, blockers, localBlocking = false, legacy = false, replayTiming = false, previousPrompt = false, replay = false, previousDepth = false, previousFraming = false, fullSceneCards) {
   const residual = previousPrompt || replay ? void 0 : actionResidual(scene, card.id);
   const reader = undeclared(card);
   let embedded;
@@ -152309,7 +152684,18 @@ function previewPrompt(card, scene, template, plan, inputs2, turns, blockers, lo
       if (views.framingConflicts(card.shot?.size, card.visual?.camera?.view, views.openingFraming(prose2), views.withoutPeople(card)).length)
         blockers.add("shot_framing_conflict");
       prompt = bindTurnCues(withOpeningSoundCues(prompt, [card]), turns);
-      const words2 = boardWords(card, scene, !!plan.shots[0]?.movement, { residual: !!residual, previousDepth, previousFraming });
+      let lightingLock = "";
+      if (!previousPrompt && !legacy) {
+        const lc = load32("../../skills/storyboard/references/lighting-contract.js");
+        const resolvedLight = lc.resolveShotLighting(scene, fullSceneCards?.length ? fullSceneCards : [card], card.id);
+        if (resolvedLight.structured) {
+          const hasCharacterSheets = inputs2.some((row3) => row3.role === "face" || typeof row3.slot === "string" && /(?:^|\.)(?:face|front|back|sheet)$/.test(row3.slot));
+          const view = card.visual?.camera?.view;
+          const visibleFace = !["object", "detail"].includes(view?.subjectType ?? "") && view?.mode !== "rear" && !["els", "ls"].includes(String(card.shot?.size ?? ""));
+          lightingLock = lc.compileVideoLightingLock(resolvedLight, { hasCharacterSheets, visibleFace });
+        }
+      }
+      const words2 = boardWords(card, scene, !!plan.shots[0]?.movement, { residual: !!residual, previousDepth, previousFraming, lightingLock });
       compilerFrame = words2.compilerFrame;
       if (!previousDepth && (card.shot?.depth || words2.parts.some((p) => p.kind === "depth")))
         prompt = depthSlot(prompt, script, blockers);
@@ -152482,7 +152868,8 @@ function prepareFlow(args, localBlocking = false, legacy = false, replayTiming =
           checkVoiceInputs(sources2.inputs, issues);
           const camera = plans.find((p) => p.sceneNo === scene.no && p.part === c.id);
           if (!legacy && shotBoard && staleShotPrompt(board, scene.no, c.id)) issues.add("shot_prompt_stale");
-          const prompt2 = shotBoard ? previewPrompt(c, scene, c.videoDirection?.prompt ?? "", camera, sources2.inputs, turns2, issues, localBlocking, legacy, replayTiming, previousPrompt, replay, previousDepth, historical) : null;
+          const sceneCardsForLight2 = cards.filter((row3) => row3.scene === scene.no);
+          const prompt2 = shotBoard ? previewPrompt(c, scene, c.videoDirection?.prompt ?? "", camera, sources2.inputs, turns2, issues, localBlocking, legacy, replayTiming, previousPrompt, replay, previousDepth, historical, sceneCardsForLight2) : null;
           let length3 = null;
           try {
             length3 = timing2(c, scene, story?.language, edit2.find((e2) => cards[e2.card] === c)?.handle, true, issues);
@@ -152535,7 +152922,8 @@ function prepareFlow(args, localBlocking = false, legacy = false, replayTiming =
         for (const m2 of card.moments ?? []) if (m2.pictureNeed === "required" && !inputs2.some((i2) => i2.role === "guide" && i2.source && !i2.problem && Array.isArray(i2.detail?.momentIds) && i2.detail.momentIds.includes(m2.id)))
           blockers.add("action_delivery_missing");
       }
-      const prompt = previewPrompt(card, owner, direction2?.prompt ?? "", plan, inputs2, turns, blockers, localBlocking, legacy, replayTiming, previousPrompt, replay, previousDepth, historical);
+      const sceneCardsForLight = cards.filter((row3) => row3.scene === scene.no);
+      const prompt = previewPrompt(card, owner, direction2?.prompt ?? "", plan, inputs2, turns, blockers, localBlocking, legacy, replayTiming, previousPrompt, replay, previousDepth, historical, sceneCardsForLight);
       if (prompt && heights.length > 1) {
         const text8 = "Scale reference: " + heights.map((h2) => h2.id + " " + h2.cm + " cm").join(", ") + ". Let perspective shift naturally with lunges, closing distance and posture.";
         prompt.nodes.push({ kind: "text", text: "\n" + text8 });
@@ -154982,7 +155370,7 @@ import { tmpdir as tmpdir11 } from "node:os";
 import { dirname as dirname20, extname as extname13, join as join34, resolve as resolve16 } from "node:path";
 var BLENDER_PROXY_KINDS = ["person", "dog", "car", "box", "cylinder", "sphere"];
 var BLENDER_INTERPOLATIONS = ["LINEAR", "BEZIER", "CONSTANT"];
-var BLENDER_PREVIZ_ENGINES = ["workbench", "eevee"];
+var BLENDER_PREVIZ_ENGINES = ["workbench", "eevee", "cycles"];
 var DEFAULT_PREVIZ_ENGINE = "workbench";
 var DEFAULT_PREVIZ_WIDTH = 1080;
 var DEFAULT_PREVIZ_HEIGHT = 1920;
@@ -155040,6 +155428,24 @@ var importSchema = external_exports.object({
   rotationDeg: vec3.optional().default([0, 0, 0]),
   scale: external_exports.number().positive().optional().default(1)
 });
+var blenderLightSchema = external_exports.object({
+  name: blenderName,
+  type: external_exports.enum(["AREA", "SPOT", "POINT", "SUN"]),
+  location: vec3,
+  target: vec3.optional(),
+  rotationDeg: vec3.optional(),
+  energy: external_exports.number().nonnegative().max(1e6),
+  color: hexColor.optional().default("#ffffff"),
+  size: external_exports.number().positive().max(100).optional(),
+  spotSizeDeg: external_exports.number().min(1).max(179).optional(),
+  spotBlend: external_exports.number().min(0).max(1).optional()
+}).strict();
+var blenderLightingSchema = external_exports.object({
+  ambientColor: hexColor.optional().default("#1a1f28"),
+  ambientStrength: external_exports.number().min(0).max(10).optional().default(0.15),
+  exposure: external_exports.number().min(-10).max(10).optional().default(0),
+  lights: external_exports.array(blenderLightSchema).min(1).max(16)
+}).strict();
 var blenderSceneBuildSchema = external_exports.object({
   blendPath,
   reset: external_exports.boolean().optional().default(true),
@@ -155052,7 +155458,8 @@ var blenderSceneBuildSchema = external_exports.object({
   floor: external_exports.boolean().optional().default(true),
   floorSize: external_exports.number().positive().max(1e4).optional().default(40),
   proxies: external_exports.array(proxySchema).max(100).optional().default([]),
-  imports: external_exports.array(importSchema).max(50).optional().default([])
+  imports: external_exports.array(importSchema).max(50).optional().default([]),
+  lighting: blenderLightingSchema.optional()
 }).superRefine((data, ctx) => {
   if (data.frameStart !== void 0 && data.frameEnd !== void 0 && data.frameEnd < data.frameStart) {
     ctx.addIssue({ code: external_exports.ZodIssueCode.custom, path: ["frameEnd"], message: "frameEnd must not be before frameStart" });
@@ -156450,7 +156857,46 @@ def op_build(job):
     if job["floor"] and bpy.data.objects.get("Floor") is None:
         bpy.ops.mesh.primitive_plane_add(size=float(job["floorSize"]), location=(0, 0, 0))
         finish(bpy.context.object, "Floor", material("floor", FLOOR_GRAY), None)
-    if not any(o.type == "LIGHT" for o in bpy.data.objects):
+    if job.get("lighting"):
+        lit = job["lighting"]
+        sc["authored_lighting"] = 1
+        for old_light in [o for o in list(bpy.data.objects) if o.type == "LIGHT"]:
+            bpy.data.objects.remove(old_light, do_unlink=True)
+        if sc.world is None:
+            sc.world = bpy.data.worlds.new("World")
+        sc.world.use_nodes = True
+        bg = sc.world.node_tree.nodes.get("Background")
+        amb_rgb = hex_rgba(lit.get("ambientColor") or "#1a1f28", (0.04, 0.05, 0.08, 1.0))
+        sc.world.color = amb_rgb[:3]
+        if bg is not None:
+            bg.inputs[0].default_value = amb_rgb
+            bg.inputs[1].default_value = float(lit.get("ambientStrength", 0.15))
+        sc.view_settings.exposure = float(lit.get("exposure", 0.0))
+        for lspec in lit.get("lights") or []:
+            ldata = bpy.data.lights.new(lspec["name"], lspec["type"])
+            ldata.energy = float(lspec["energy"])
+            lrgb = hex_rgba(lspec.get("color") or "#ffffff", (1.0, 1.0, 1.0, 1.0))
+            ldata.color = lrgb[:3]
+            if lspec["type"] == "AREA" and lspec.get("size") is not None:
+                ldata.size = float(lspec["size"])
+            elif lspec["type"] == "POINT" and lspec.get("size") is not None:
+                ldata.shadow_soft_size = float(lspec["size"])
+            elif lspec["type"] == "SPOT":
+                if lspec.get("size") is not None:
+                    ldata.shadow_soft_size = float(lspec["size"])
+                if lspec.get("spotSizeDeg") is not None:
+                    ldata.spot_size = math.radians(float(lspec["spotSizeDeg"]))
+                if lspec.get("spotBlend") is not None:
+                    ldata.spot_blend = float(lspec["spotBlend"])
+            lobj = bpy.data.objects.new(lspec["name"], ldata)
+            lobj.location = Vector([float(x) for x in lspec["location"]])
+            if lspec.get("target") is not None:
+                lobj.rotation_mode = "QUATERNION"
+                lobj.rotation_quaternion = look_at_quat(lobj.location, [float(x) for x in lspec["target"]])
+            elif lspec.get("rotationDeg") is not None:
+                lobj.rotation_euler = Euler(rad3(lspec["rotationDeg"]), "XYZ")
+            sc.collection.objects.link(lobj)
+    elif not any(o.type == "LIGHT" for o in bpy.data.objects):
         sun = bpy.data.objects.new("Sun", bpy.data.lights.new("Sun", "SUN"))
         sun.data.energy = 3.0
         sun.data.angle = math.radians(5)
@@ -156608,9 +157054,15 @@ def op_render(job):
         raise RuntimeError("%d frames asked for; a previz is at most %d — split the cut or pass frameStart/frameEnd" % (n, int(job["maxFrames"])))
     sc.frame_start = start
     sc.frame_end = end
-    ensure_world(sc)
+    if engine == "workbench" or not sc.get("authored_lighting"):
+        ensure_world(sc)
     sc.render.film_transparent = False
-    if engine == "eevee":
+    if engine == "cycles":
+        sc.render.engine = "CYCLES"
+        sc.cycles.samples = int(job["samples"])
+        sc.cycles.use_denoising = True
+        sc.view_settings.view_transform = "AgX"
+    elif engine == "eevee":
         sc.render.engine = EEVEE
         sc.eevee.taa_render_samples = int(job["samples"])
     else:
@@ -156660,7 +157112,14 @@ def op_render(job):
     prefix = os.path.join(out_dir, private + "%d-" % os.getpid())
     sc.render.filepath = prefix
     t0 = time.time()
-    bpy.ops.render.render(animation=True)
+    try:
+        bpy.ops.render.render(animation=True)
+    except Exception:
+        if engine == "cycles":
+            sc.cycles.device = "CPU"
+            bpy.ops.render.render(animation=True)
+        else:
+            raise
     written = sorted(f for f in os.listdir(out_dir) if f.startswith(os.path.basename(prefix)))
     if not written:
         raise RuntimeError("Blender rendered but wrote no video under %s" % out_dir)
@@ -156794,6 +157253,7 @@ var locationFields = external_exports.object({
   staging: stagingSchema.optional(),
   sceneNo: external_exports.number().int().positive().optional(),
   clips: external_exports.enum(["none", "moves", "all"]).optional(),
+  lightPreview: external_exports.boolean().optional(),
   skipHtml: external_exports.boolean().optional(),
   subtitleLanguage: external_exports.string().refine((v) => Boolean(canonicalSubtitleLanguage2(v)), "subtitleLanguage must be a valid BCP-47 language tag (e.g. ko, en, vi, ja, zh-Hans)").transform((v) => canonicalSubtitleLanguage2(v)).optional(),
   renderer: external_exports.enum(["blender", "threejs"]).optional(),
@@ -156861,6 +157321,9 @@ var locationSchema = locationFields.extend({
   }
   if (val.skipHtml !== void 0 && val.action !== "animatic") {
     ctx.addIssue({ code: external_exports.ZodIssueCode.custom, path: ["skipHtml"], message: "skipHtml is only supported for action animatic" });
+  }
+  if (val.lightPreview !== void 0 && val.action !== "animatic" && val.action !== "render") {
+    ctx.addIssue({ code: external_exports.ZodIssueCode.custom, path: ["lightPreview"], message: "lightPreview is only supported for action animatic or render" });
   }
   if (val.subtitleLanguage !== void 0 && (val.action !== "animatic" || val.clips === "none")) {
     ctx.addIssue({ code: external_exports.ZodIssueCode.custom, path: ["subtitleLanguage"], message: 'subtitleLanguage is only supported for action animatic with movie clips (clips:"all" or "moves")' });
@@ -160408,6 +160871,7 @@ var storyboardShotInput = {
         arrangement: enumInput(["single", "two", "three", "group"], "Participant arrangement in the frame"),
         cutRole: enumInput(["insert", "reaction", "cutaway"], "Editorial function of the shot"),
         angle: { type: "string", description: "Camera angle. Recommended vocabulary is in the directing skill." },
+        lighting: zodToJsonSchema(shotLightingSchema, { $refStrategy: "none" }),
         infoType: { type: "string", description: "Information carried by the shot; must agree with its purpose. Recommended vocabulary is in the directing skill." },
         landing: zodToJsonSchema(landingSchema, { $refStrategy: "none" }),
         lineNeutral: { const: true, description: "A measured view on the axis." },
@@ -161194,6 +161658,7 @@ Do NOT use for independent body posing or to read an arbitrary .blend \u2014 use
       staging: zodToJsonSchema(stagingSchema, { $refStrategy: "none" }),
       sceneNo: { type: "integer", minimum: 1, description: "animatic: select a whole scene, e.g. 2. Omit to assemble the whole board. seconds may supply a preview total for one untimed scene." },
       clips: { type: "string", enum: ["none", "moves", "all"], description: 'Default none renders staging stills and contact sheets only (required before shot images). Optional previz movies run only on user request: all renders every shot and joins the clean reel; moves renders moving shots only. Pass subtitleLanguage to also write a subtitled review copy in the user\u2019s language. On shot-video v2 boards, per-shot shotId + clips:"all" + skipHtml:true workers run cleanly without subtitles, then one final call with subtitleLanguage captions the joined reel.' },
+      lightPreview: { type: "boolean", description: "animatic or render: also render fast directional Cycles lighting studies (light-study-start.png / light-study-end.png) and lighting-report.json from the shot/scene lighting spec without altering grey composition guides. Never adopt a light study as a finished shot image." },
       skipHtml: { type: "boolean", description: "animatic: skip storyboard.html export (for concurrent per-shot previz workers before a single final HTML refresh or reel assembly)." },
       subtitleLanguage: { type: "string", description: 'animatic (clips:"all" or "moves"): BCP-47 language tag of the language the user is writing in (e.g. ko, en, vi, ja, zh-Hans). Pass explicitly to generate a subtitled review copy; omit for a clean reel or concurrent per-shot workers. Requires complete translations in storyboard/review-localization.json when different from STORY.language; incomplete translations preserve the clean reel and return captionWarning + captionUntranslated.' },
       renderer: { type: "string", enum: ["blender", "threejs"], description: "New sites require Blender. The threejs renderer is for legacy planning assets only." },
@@ -162261,6 +162726,39 @@ Returns: the same summary as blender_scene_read plus the list of what was built.
         },
         floor: { type: "boolean", default: true, description: "Add a grey ground plane at z = 0 (default true)." },
         floorSize: { type: "number", default: 40, description: "Side of the floor plane in metres (default 40)." },
+        lighting: {
+          type: "object",
+          additionalProperties: false,
+          required: ["lights"],
+          description: "Optional authored lighting rig (replaces default Sun and flat world when rendering with eevee or cycles).",
+          properties: {
+            ambientColor: { type: "string", description: "Hex world ambient color (default #1a1f28)." },
+            ambientStrength: { type: "number", minimum: 0, maximum: 10, description: "World ambient strength (default 0.15)." },
+            exposure: { type: "number", minimum: -10, maximum: 10, description: "View transform exposure EV (default 0)." },
+            lights: {
+              type: "array",
+              minItems: 1,
+              maxItems: 16,
+              items: {
+                type: "object",
+                additionalProperties: false,
+                required: ["name", "type", "location", "energy"],
+                properties: {
+                  name: { type: "string", description: "Unique Blender light name." },
+                  type: { type: "string", enum: ["AREA", "SPOT", "POINT", "SUN"] },
+                  location: { type: "array", items: { type: "number" }, minItems: 3, maxItems: 3 },
+                  target: { type: "array", items: { type: "number" }, minItems: 3, maxItems: 3 },
+                  rotationDeg: { type: "array", items: { type: "number" }, minItems: 3, maxItems: 3 },
+                  energy: { type: "number", minimum: 0, maximum: 1e6 },
+                  color: { type: "string", description: "Hex RGB color (default #ffffff)." },
+                  size: { type: "number", exclusiveMinimum: 0, maximum: 100 },
+                  spotSizeDeg: { type: "number", minimum: 1, maximum: 179 },
+                  spotBlend: { type: "number", minimum: 0, maximum: 1 }
+                }
+              }
+            }
+          }
+        },
         proxies: {
           type: "array",
           maxItems: 100,
@@ -162658,7 +163156,7 @@ Returns: a text block with the mp4 path, still paths (and any requested still ou
           type: "string",
           enum: [...BLENDER_PREVIZ_ENGINES],
           default: DEFAULT_PREVIZ_ENGINE,
-          description: "workbench (default): flat studio light, cavity, outlines, fastest. eevee: scene light and materials, a few seconds a frame."
+          description: "workbench (default): flat studio light, cavity, outlines, fastest. eevee: scene light and materials. cycles: path-traced lighting study with denoising (preserves authored lighting)."
         },
         width: { type: "number", description: "Override render width in px, even (default: the scene's)." },
         height: { type: "number", description: "Override render height in px, even (default: the scene's)." },
@@ -164817,7 +165315,7 @@ Refused: missing story/characters (story_order), invalid attributes, incompatibl
           },
           light: { type: ["string", "null"], minLength: 1, description: "Light as this shot opens, in English, when it differs from the scene lighting. Replaces it for this shot only. Null returns to the scene." },
           framing: zodToJsonSchema(shotIconsSchema.shape.shots.element.shape.framing.unwrap(), { $refStrategy: "none" }),
-          lighting: zodToJsonSchema(shotIconsSchema.shape.shots.element.shape.lighting.unwrap(), { $refStrategy: "none" }),
+          lighting: { anyOf: [zodToJsonSchema(shotLightingSchema, { $refStrategy: "none" }), { type: "null" }], description: "Structured physical lighting contract for this shot (inherit_scene, angle_and_exposure, or motivated_change). Pass null to clear." },
           lineNeutral: { enum: [true, null], description: "A measured view on the axis. Clear with null." },
           lineCrossing: {
             anyOf: [storyboardShotInput.properties.shot.properties.lineCrossing, { type: "null" }],
@@ -164916,7 +165414,7 @@ Inspect storyboard_read. still_camera and generated_video require current Blende
         fixProportion: { type: "boolean", description: "With editExisting (without reframe), attach each flagged visible character\u2019s approved proportion baseline and face panel to rescale only head-to-body/shoulder proportions while preserving facial identity, outfit and shot composition." },
         proportionCharacters: { type: "array", minItems: 1, items: { type: "string" }, description: "With fixProportion, visible cast IDs to adjust; defaults to failed/rejected characters from the saved proportion review, or the visible cast." },
         editExisting: { type: "boolean", description: "Edit the saved frame using prompt as the change instruction; save a new version. Omit location and props." },
-        relight: { type: "boolean", description: "With editExisting (without reframe/fixOutfit/fixProportion), relight the saved frame under the shot's directional light and shadow design while keeping identity, expression, wardrobe and composition." },
+        relight: { type: "boolean", description: "With editExisting, re-render ONLY the lighting, shadow placement, contrast, eye catchlights and ambient falloff of the saved frame to match the current shot/scene lighting spec while preserving pose, camera framing, identities and wardrobe. Cannot be combined with reframe, sourceCrop, faceCharacter, fixProportion or fixOutfit." },
         reframe: { type: "boolean", description: "With editExisting and frame:start, recompile saved shot size, crop and viewpoint to correct the generated image; prompt gives opening action and correction." },
         sourceCrop: { type: "object", additionalProperties: false, description: "Inspected rectangle in saved source-image pixels, e.g. {x:72,y:64,width:720,height:1280}; requires reframe, in bounds and matching output aspect. Prepared as a reference before GenAI generation.", properties: {
           x: { type: "integer", minimum: 0, description: "Left pixel, e.g. 72" },

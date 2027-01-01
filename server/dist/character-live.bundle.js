@@ -36299,6 +36299,120 @@ var openingPositionsSchema = external_exports.array(external_exports.object({
 }).strict(), { required_error: "openingPositions required: inspect the opening image and describe each character and its reference images" }).describe("Required with MSR references. Identify every character in the opening scene, including silent listeners. Use [] only for a character-free scene.");
 var sceneText = external_exports.string().trim().min(1).refine((value) => !nonEnglishOutsideQuotes(value), "Write scene direction in English" + QUOTED_WORDS);
 var load2 = createRequire2(import.meta.url);
+var lightingText = external_exports.string().trim().min(1).superRefine((value, ctx) => {
+  if (nonEnglishOutsideQuotes(value))
+    ctx.addIssue({ code: external_exports.ZodIssueCode.custom, message: "Write lighting direction in English" + QUOTED_WORDS });
+  if (/[{}]/.test(value))
+    ctx.addIssue({ code: external_exports.ZodIssueCode.custom, message: "Do not place template placeholders ({...}) inside lighting fields" });
+  const bg = load2("../../skills/storyboard/references/assemble-bg-prompt.js");
+  const banned = bg.bannedHits(value);
+  if (banned.length)
+    ctx.addIssue({ code: external_exports.ZodIssueCode.custom, message: `Banned camera-relative lighting wording "${banned[0].match}": ${banned[0].why}` });
+  const negs = bg.negDirectiveHits(value);
+  if (negs.length)
+    ctx.addIssue({ code: external_exports.ZodIssueCode.custom, message: `Avoid negative directive "${negs[0]}" in lighting; describe the visible light and shadow positively` });
+});
+var finiteCoord = external_exports.number().finite();
+var motivatedSourceSchema = external_exports.object({
+  id: external_exports.string().trim().min(1),
+  kind: external_exports.enum(["practical", "window", "neon", "screen", "sky", "vehicle", "fire", "spill"]),
+  positionInSet: lightingText,
+  worldPosition: external_exports.tuple([finiteCoord, finiteCoord, finiteCoord]).optional().describe("Optional 3D set coordinate [x, y, z] in metres for Blender lighting geometry checks."),
+  colorTemp: lightingText,
+  movable: external_exports.boolean().optional()
+}).strict();
+var lightingSpecSchema = external_exports.object({
+  ambientBase: lightingText.describe("Baseline scene light and darkness distribution in English."),
+  baseExposure: external_exports.enum(["high_key", "balanced", "low_key"]).optional().default("balanced"),
+  motivatedSources: external_exports.array(motivatedSourceSchema).min(1).refine(
+    (rows) => new Set(rows.map((r) => r.id)).size === rows.length,
+    "Each motivatedSources entry must have a unique id"
+  ),
+  arc: external_exports.enum(["steady", "deepening_contrast", "closing_in", "release_open", "motivated_shift"]),
+  arcNote: external_exports.string().trim().min(1).optional().describe("Editorial rationale for how lighting tracks the scene emotion curve. Never sent to models.")
+}).strict();
+var lightingKeyDirectionEnum = external_exports.enum([
+  "camera-left",
+  "camera-right",
+  "top-practical",
+  "rear-left-rim",
+  "rear-right-rim",
+  "rear-backlight",
+  "under-screen",
+  "window-side",
+  "ambient-diffused"
+]);
+var lightingContrastEnum = external_exports.enum(["flat_neutral", "natural_soft", "sculpted_3to1", "high_contrast_low_key", "silhouette_rim"]);
+var lightingFaceEnum = external_exports.enum(["even", "side_shadow_half", "front_in_shadow_rim_only", "motivated_underlit", "not_applicable"]);
+var lightingFalloffEnum = external_exports.enum(["match_subject", "soft_dim", "dark_suppressed", "void_isolation"]);
+var lightingBacklightSchema = external_exports.object({
+  sourceId: external_exports.string().trim().min(1),
+  target: external_exports.enum(["hair_and_shoulders", "silhouette_edge", "rain_and_mist"]),
+  colorTint: lightingText.optional()
+}).strict();
+var lightingEyeSchema = external_exports.object({
+  mode: external_exports.enum(["natural", "pinpoint_catchlight", "screen_reflection", "window_reflection", "suppressed_threat", "not_applicable"]),
+  detail: lightingText.optional()
+}).strict();
+var lightingPropSchema = external_exports.object({
+  propId: external_exports.string().trim().min(1),
+  castOn: external_exports.array(external_exports.enum(["eyes", "face", "hands", "table"])).min(1).refine(
+    (rows) => new Set(rows).size === rows.length,
+    "List each motivatedLightProp castOn target once"
+  ),
+  glow: lightingText
+}).strict();
+var lightingDarknessEnum = external_exports.enum(["none", "look_direction", "behind_subject", "enclosing_edges"]);
+var lightingAfterStateSchema = external_exports.object({
+  keyDirection: lightingKeyDirectionEnum.optional(),
+  contrastLevel: lightingContrastEnum.optional(),
+  faceExposure: lightingFaceEnum.optional(),
+  backlight: lightingBacklightSchema.optional(),
+  eyeLight: lightingEyeSchema.optional(),
+  backgroundFalloff: lightingFalloffEnum.optional(),
+  motivatedLightProp: lightingPropSchema.optional(),
+  negativeSpaceDarkness: lightingDarknessEnum.optional()
+}).strict();
+var lightingChangeSchema = external_exports.object({
+  before: lightingText,
+  cue: lightingText.describe("Visible action or sound trigger; state what comes first."),
+  after: lightingText,
+  onMomentId: external_exports.string().trim().min(1).optional().describe("Stable moment ID in card.moments where the light shift begins, so guide frames resolve before/after accurately."),
+  afterState: lightingAfterStateSchema.optional().describe("Optional structured physical overrides active after the cue for guide frames, Blender rigs, and carryToNext.")
+}).strict();
+var editorialNote = external_exports.string().trim().min(1).optional().describe("Why this lighting serves shot.feel and shot.info. Editorial only; never sent to models.");
+var inheritSceneLightingSchema = external_exports.object({
+  mode: external_exports.literal("inherit_scene"),
+  keyDirection: lightingKeyDirectionEnum.optional(),
+  contrastLevel: lightingContrastEnum.optional(),
+  faceExposure: lightingFaceEnum.optional(),
+  backlight: lightingBacklightSchema.optional(),
+  eyeLight: lightingEyeSchema.optional(),
+  backgroundFalloff: lightingFalloffEnum.optional(),
+  motivatedLightProp: lightingPropSchema.optional(),
+  negativeSpaceDarkness: lightingDarknessEnum.optional(),
+  inShotChange: lightingChangeSchema.optional(),
+  carryToNext: external_exports.boolean().optional(),
+  reason: editorialNote
+}).strict();
+var sculptedShotLightingSchema = external_exports.object({
+  mode: external_exports.enum(["angle_and_exposure", "motivated_change"]),
+  keyDirection: lightingKeyDirectionEnum,
+  contrastLevel: lightingContrastEnum,
+  faceExposure: lightingFaceEnum,
+  backlight: lightingBacklightSchema.optional(),
+  eyeLight: lightingEyeSchema.optional(),
+  backgroundFalloff: lightingFalloffEnum,
+  motivatedLightProp: lightingPropSchema.optional(),
+  negativeSpaceDarkness: lightingDarknessEnum.optional(),
+  inShotChange: lightingChangeSchema.optional(),
+  carryToNext: external_exports.boolean().optional().describe("When true, carries the terminal physical lighting state to the immediately following shot in the same scene unless that shot overrides or resets it."),
+  reason: editorialNote
+}).strict();
+var shotLightingSchema = external_exports.discriminatedUnion("mode", [
+  inheritSceneLightingSchema,
+  sculptedShotLightingSchema
+]);
 var movingTechniqueOr = (whereAHoldGoes) => sceneText.refine((id2) => {
   const move = load2("../../skills/storyboard/references/scene-direction.js").movement(id2);
   return !!move && move !== "static";
@@ -36370,20 +36484,8 @@ var sceneDefaultsSchema = external_exports.object({
   soundPerspective: external_exports.enum(["near", "full"]).optional(),
   axis: sceneText.optional(),
   continuity: sceneText.optional().describe("Shared geography, wardrobe and props of the scene. A gateway H3 call for one unpaired shot is not sent it or axis: state what that shot needs in shot_prompt."),
-  lighting: sceneText.optional().describe("The one usual light of this scene. A shot that opens in another light takes shot_icons.light; a change inside a shot goes in that moment."),
-  lightingSpec: external_exports.object({
-    ambientBase: sceneText.describe("Scene baseline light and darkness distribution in English."),
-    baseExposure: external_exports.enum(["high_key", "balanced", "low_key"]).optional(),
-    motivatedSources: external_exports.array(external_exports.object({
-      id: external_exports.string().trim().min(1),
-      kind: external_exports.enum(["practical", "window", "neon", "screen", "sky", "vehicle", "fire", "spill"]),
-      positionInSet: sceneText,
-      colorTemp: sceneText,
-      movable: external_exports.boolean().optional()
-    }).strict()).min(1),
-    arc: external_exports.enum(["steady", "deepening_contrast", "closing_in", "release_open", "motivated_shift"]),
-    arcNote: sceneText.optional()
-  }).strict().optional().describe("Structured scene lighting baseline, motivated light sources and emotional contrast arc."),
+  lighting: sceneText.optional().describe("The one usual light of this scene. A shot that opens in another light takes shot_icons.light or structured shot_icons.lighting; a change inside a shot goes in that moment or inShotChange."),
+  lightingSpec: lightingSpecSchema.optional().describe("Structured scene lighting baseline, motivated light sources and emotional contrast arc. Optional; coexists with legacy lighting text."),
   attention: sceneText.optional()
 }).strict().describe("Scene rules for camera, lenses, depth, lighting, geography and narrative disclosure. Write cameraMoves, cameraHolds and cameraRest for generated setups, axis for the initial screen side and soundPerspective for the default listening perspective. Older boards can have an inherited camera ID. Local focus, framing and state changes coexist with scene rules.");
 var frame = external_exports.number().int().nonnegative();

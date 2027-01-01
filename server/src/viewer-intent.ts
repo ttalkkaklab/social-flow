@@ -6,6 +6,14 @@ import {routingHash} from './routing-files.js';
 import type {Board, Scene, Shot} from './storyboard.js';
 
 const loadIntentContract = createRequire(import.meta.url);
+const lightingContract = () => loadIntentContract('../../skills/storyboard/references/lighting-contract.js') as {
+  physicalShotLighting(lighting: unknown): unknown;
+  resolveShotLighting(scene: unknown, cards: unknown[], shotId?: string): {
+    structured: boolean; source: string; spec?: unknown; sceneSpec?: unknown;
+  };
+  lightingSnapshot(resolved: unknown): Record<string, unknown> | null;
+  compareLightingSnapshots(before: unknown, after: unknown): { changes: string[]; regressions: string[] };
+};
 const generated = (scene:Scene|undefined, card:Shot):boolean =>
   loadIntentContract('../../skills/storyboard/references/shot-video.js').isGeneratedShot(scene,card) &&
   !loadIntentContract('../../skills/storyboard/references/render-routing.js').suppliedFootage(card);
@@ -46,11 +54,16 @@ function direction(card?:Shot) {
     card?.narration?.map(l=>l.acting).filter(Boolean) ?? [],v?.camera,v?.guideFrames?.filter(g=>g.cameraAnchor || g.framing || g.momentIds) ?? [],v?.action,v?.expression,
     v?.characterInputs,v?.composition,v?.blocking,v?.frames,card?.sound,card?.openingSound,card?.transitionCue]);
 }
+function lightingPhysicalProjection(card?:Shot) {
+  const p = card?.shot;
+  const structured = p?.lighting ? lightingContract().physicalShotLighting(p.lighting) : undefined;
+  return p?.light || structured ? [p?.light, structured] : undefined;
+}
 // A renewed framing rationale can preserve the setup. A sound edit alone cannot.
 function visualDirection(card?:Shot) {
   const p=card?.shot, v=card?.visual;
   return [p?.size,p?.angle,p?.arrangement,p?.cutRole,p?.depth,p?.techniques,p?.cameraWork,p?.coverage,
-    p?.landing,p?.eyeline,p?.composition,p?.framing,p?.light,p?.lighting,p?.space,p?.videoDesign,card?.moments,v?.camera,
+    p?.landing,p?.eyeline,p?.composition,p?.framing,lightingPhysicalProjection(card),p?.space,p?.videoDesign,card?.moments,v?.camera,
     v?.guideFrames?.map(g=>[g.momentIds,g.cameraAnchor,g.framing,g.picture,g.imageDirection]),
     v?.action,v?.expression,v?.blocking,v?.composition];
 }
@@ -170,6 +183,15 @@ const isStaticCamera = (technique?: string) => !technique ||
 
 export function scaleRank(size?: string): number | undefined {
   return size && Object.hasOwn(SCALE_ORDER, size) ? SCALE_ORDER[size] : undefined;
+}
+
+export function effectiveShotLightingSnapshot(scene: Scene | undefined, sceneCards: readonly Shot[], shotId?: string) {
+  const resolved = lightingContract().resolveShotLighting(scene, sceneCards as Shot[], shotId);
+  return lightingContract().lightingSnapshot(resolved);
+}
+
+export function compareShotLighting(before: unknown, after: unknown) {
+  return lightingContract().compareLightingSnapshots(before, after);
 }
 
 export function scaleBand(size?: string): ScaleBand | undefined {

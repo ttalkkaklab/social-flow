@@ -36,6 +36,23 @@ Fields and what goes stale: [shot light](scenes-schema.md#shot-light).
 - For video, say which comes first, the action or the light.
 - **Recovery**: when pose, expression and framing are right and only the lighting came out flat, use `shot_image { editExisting: true, relight: true }` to relight the saved frame while preserving identity and composition. When the camera angle cannot physically receive the motivated backlight or a new shot light changes staging, fix the camera/blocking and regenerate.
 
+## Structured lighting contract
+
+When light shapes the beat's emotional reading (contrast, backlight/rim separation, front-face shadow, eye catchlights/reflections, negative-space darkness, glowing props, or an in-shot lighting shift), author the structured lighting fields instead of relying on abstract prose:
+
+1. **Scene baseline (`storyboard_scene.directionDefaults.lightingSpec`)**:
+   - `ambientBase`: English physical room/sky light anchor.
+   - `baseExposure`: `high_key`, `balanced`, or `low_key`.
+   - `motivatedSources[]`: named diegetic sources (`id`, `kind`, `positionInSet`, `colorTemp`, optional `movable`, optional `worldPosition` in metres).
+   - `arc`: `steady`, `deepening_contrast`, `closing_in`, `release_open`, or `motivated_shift`.
+2. **Shot lighting (`shot_icons.shots[].lighting`)**:
+   - `mode: "inherit_scene"` returns cleanly to the scene baseline (clearing legacy `shot.light` when `light` is omitted).
+   - `mode: "angle_and_exposure"` or `"motivated_change"` sets camera-relative `keyDirection`, `contrastLevel` (`flat_neutral` · `natural_soft` · `sculpted_3to1` · `high_contrast_low_key` · `silhouette_rim`), `faceExposure` (`even` · `side_shadow_half` · `front_in_shadow_rim_only` · `motivated_underlit` · `not_applicable`), optional `backlight`, `eyeLight`, `motivatedLightProp`, `negativeSpaceDarkness`, `backgroundFalloff`, `inShotChange` (`before`, `cue`, `after`, optional `onMomentId` & `afterState`), and `carryToNext`.
+3. **Cross-stage propagation**:
+   - **Blender**: `location_manage` (`animatic`/`render`) accepts `lightPreview: true` to compute 3D lighting geometry (`lighting-report.json`) and fast Cycles studies (`light-study-start.png`/`light-study-end.png`) without altering grey composition guides. Never adopt a light study as a finished shot image.
+   - **Shot images**: Structured lighting replaces flat style-preset studio lighting, decouples character sheet grey studio light and location panel baseline brightness, and scopes facial/eye clauses to visible faces across start and guide frames (`guideFrames[].lightingPhase`). To revise only lighting on a saved frame without rebuilding geometry, use `shot_image {editExisting: true, relight: true}`.
+   - **Video (H3, Google Flow, Seedance, Veo, Wan)**: Structured lighting emits a compact positive lighting continuity lock (and causal `inShotChange` cue) protected across prompt-fitting steps until the final cap fallback (`scene_lighting_dropped`).
+
 ## Style translation and mobile readability
 
 - Translate light-and-shadow sculpture into the channel's visual style rather than forcing photoreal noir onto every medium (e.g. crisp cel shadow areas + thin rim highlight in `webtoon`/`arcade-2d`, subsurface shadow contrast + specular eye reflection in `toon-3d`, ink density vs negative space in `ink-wash`, layered cast shadows in `paper-cutout`).

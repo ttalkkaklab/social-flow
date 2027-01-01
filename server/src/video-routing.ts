@@ -2799,6 +2799,7 @@ function buildVideoPlan(input: PlanInput, {context, tool, sceneTool, explicitH3O
   for (const pin of sceneTool ? sceneRequest?.images.filter(image => !image.reference && ['end', 'keyframe'].includes(image.role)) ?? [] : [])
     cutWarnings.push(`scene_picture_omitted: ${pin.shotId} ${pin.role} picture at frame ${pin.frame} is not sent; scene mode opens each shot on one picture and the model plays the rest of the shot`);
   if (sceneTool && fitStep) cutWarnings.push(`scene_prompt_fitted: to fit ${selection.model}'s ${genaiScenePromptLimit(String(selection.model))}-character prompt cap the scene leaves out ${SCENE_FIT_STEPS.slice(0, fitStep).join('; ')}`);
+  if (prepared?.lightingLockDropped) cutWarnings.push('scene_lighting_dropped: prompt budget dropped structured lighting locks at the final fit step; shorten shot wording to restore lighting continuity');
   // The scene sends pictures of its speakers only, by the sheet rule for that many, so a panel a shot named can drop out.
   if (sceneTool && sceneRequest) cutWarnings.push(...omittedCharacterPictures(context, members,
     new Set(sceneRequest.images.map(image => image.path)), new Set(sceneRequest.images.flatMap(image => image.character ? [image.character] : []))));

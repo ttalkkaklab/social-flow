@@ -534,9 +534,13 @@ function loadShot(file, index) {
 function styleSentences(style, { omitDefaultLighting = false } = {}) {
   const { STYLES, stylePrompt } = require("./production-mode.js");
   if (!style || !STYLES[style.preset]) return [];
-  const out = [stylePrompt ? stylePrompt(style.preset, { omitDefaultLighting }) : STYLES[style.preset].prompt];
+  const omit = Boolean(omitDefaultLighting || style.useUnlitTreatment);
+  const treatment = style.useUnlitTreatment && STYLES[style.preset].unlitPrompt
+    ? STYLES[style.preset].unlitPrompt
+    : (stylePrompt ? stylePrompt(style.preset, { omitDefaultLighting: omit }) : STYLES[style.preset].prompt);
+  const out = [treatment];
   for (const k of ["materials", "palette", "lighting"]) {
-    if (k === "lighting" && omitDefaultLighting) continue;
+    if (k === "lighting" && omit) continue;
     if (typeof style[k] === "string" && style[k].trim())
       out.push(k[0].toUpperCase() + k.slice(1) + ": " + style[k].trim().replace(/[.!?\s]*$/, "") + ".");
   }

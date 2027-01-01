@@ -68,8 +68,9 @@ export interface ShotDirectingContext {
   sceneEmotionalArchetype?: string;
   moments: readonly MomentEvidence[];
   seconds: number | null;
-  /** Raw card reference kept out of serialized snapshots; exposed only to pure in-process evaluators. */
+  /** Raw card and scene references kept out of serialized snapshots; exposed only to pure in-process evaluators. */
   card: Shot;
+  scene?: Scene;
 }
 
 export interface SequenceDirectingContext {
@@ -313,6 +314,7 @@ function buildShotDirectingContext(
     moments,
     seconds: typeof timing?.seconds === 'number' && Number.isFinite(timing.seconds) ? timing.seconds : null,
     card,
+    ...(scene ? { scene } : {}),
   };
 }
 

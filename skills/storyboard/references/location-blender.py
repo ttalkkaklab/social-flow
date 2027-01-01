@@ -478,6 +478,253 @@ def render_previz(actors, stage):
             scene.frame_set(frame)
             scene.render.filepath = os.path.join(out, name + '.png')
             bpy.ops.render.render(write_still=True)
+        if job.get('lightingRig'):
+            write_lighting_outputs(scene, out, actors, stage,
+                                   [(1, 'start', 0.0, job['lightingRig']),
+                                    (scene.frame_end, 'end', 1.0, job.get('endLightingRig') or job['lightingRig'])],
+                                   render_images=bool(job.get('lightPreview')))
+
+
+def camera_basis(cam):
+    m = cam.matrix_world.to_3x3().normalized()
+    right = (m @ Vector((1.0, 0.0, 0.0))).normalized()
+    up = (m @ Vector((0.0, 1.0, 0.0))).normalized()
+    forward = (m @ Vector((0.0, 0.0, -1.0))).normalized()
+    return cam.matrix_world.translation.copy(), right, up, forward
+
+
+def actor_face_frame(aid, actors, stage, t):
+    if stage is not None and aid in getattr(stage, 'rigs', {}):
+        rig, bones = stage.rigs[aid]
+        ver = stage.active_version(aid, t)
+        cal = stage.calibration.get((aid, ver))
+        if cal and bones.get('head') in rig.pose.bones:
+            head_pb = rig.pose.bones[bones['head']]
+            head_pos = rig.matrix_world @ (head_pb.matrix @ cal['headRefLocal'])
+            head_world_q = (rig.matrix_world @ head_pb.matrix).to_quaternion() @ cal['headRestQuat'].inverted()
+            face_fwd = (head_world_q @ Vector((0.0, -1.0, 0.0))).normalized()
+            return head_pos, face_fwd
+    root, head = actors[aid]
+    head_pos = head.matrix_world.translation.copy()
+    face_fwd = (head.matrix_world.to_3x3().normalized() @ Vector((0.0, -1.0, 0.0))).normalized()
+    return head_pos, face_fwd
+
+
+def rig_light_world_pos(spec, cam_pos, cam_right, cam_up, cam_fwd, subject_pos):
+    if spec.get('worldPosition') and len(spec['worldPosition']) == 3:
+        return Vector([float(v) for v in spec['worldPosition']])
+    az = math.radians(float(spec.get('azimuthDeg', 45.0)))
+    el = math.radians(float(spec.get('elevationDeg', 25.0)))
+    dist = max(0.3, float(spec.get('distanceM', 2.8)))
+    to_cam = (-cam_fwd).normalized()
+    cam_left = (-cam_right).normalized()
+    direction = (math.cos(el) * (math.cos(az) * to_cam + math.sin(az) * cam_left) + math.sin(el) * cam_up).normalized()
+    return subject_pos + direction * dist
+
+
+def bounded_ray_blocker(scene, origin, target, exclude_owners):
+    delta = target - origin
+    dist = delta.length
+    if dist < 0.06:
+        return None
+    direction = delta / dist
+    start = origin + direction * 0.02
+    end = target - direction * 0.02
+    remaining = (end - start).length
+    if remaining <= 0.01:
+        return None
+    graph = bpy.context.evaluated_depsgraph_get()
+    cur = start
+    for _ in range(16):
+        hit, hit_pt, _, _, obj, _ = scene.ray_cast(graph, cur, direction, distance=remaining)
+        if not hit:
+            return None
+        root = obj
+        while root.parent:
+            root = root.parent
+        owner = root.name.removeprefix('actor-').removeprefix('sheet-prop-')
+        if not obj.hide_render and owner not in exclude_owners and not root.name.startswith('_study_light_'):
+            return owner
+        cur = hit_pt + direction * 0.005
+        remaining = (end - cur).dot(direction)
+        if remaining <= 0.01:
+            return None
+    return None
+
+
+def compute_lighting_phase_check(scene, actors, stage, rig, phase, t):
+    bpy.context.view_layer.update()
+    cam = scene.camera
+    cam_pos, cam_right, cam_up, cam_fwd = camera_basis(cam)
+    actor_frames = {}
+    for aid in actors:
+        actor_frames[aid] = actor_face_frame(aid, actors, stage, t)
+    if actor_frames:
+        subject_pos = sum((pos for pos, _ in actor_frames.values()), Vector((0.0, 0.0, 0.0))) / len(actor_frames)
+    else:
+        subject_pos = cam_pos + cam_fwd * 3.0
+    key_spec = rig.get('key')
+    rim_spec = rig.get('rim')
+    key_pos = rig_light_world_pos(key_spec, cam_pos, cam_right, cam_up, cam_fwd, subject_pos) if key_spec else None
+    rim_pos = rig_light_world_pos(rim_spec, cam_pos, cam_right, cam_up, cam_fwd, subject_pos) if rim_spec else None
+    rows = []
+    warnings = []
+    for aid, (head_pos, face_fwd) in actor_frames.items():
+        to_cam = (cam_pos - head_pos).normalized() if (cam_pos - head_pos).length > 1e-6 else -cam_fwd
+        key_dot = None
+        key_blocked = None
+        if key_pos is not None:
+            to_key = (key_pos - head_pos)
+            if to_key.length > 1e-6:
+                key_dot = round(float(face_fwd.dot(to_key.normalized())), 4)
+            key_blocked = bounded_ray_blocker(scene, key_pos, head_pos, {aid})
+            if key_blocked:
+                warnings.append(f'{phase}:{aid}:key_occluded_by:{key_blocked}')
+            if rig.get('faceExposure') == 'front_in_shadow_rim_only' and key_dot is not None and key_dot > 0.35 and (key_spec.get('energy', 0) > 60):
+                warnings.append(f'{phase}:{aid}:key_hits_front_during_shadow_silhouette')
+        rim_dot = None
+        rim_blocked = None
+        if rim_pos is not None:
+            to_rim = (rim_pos - head_pos)
+            if to_rim.length > 1e-6:
+                rim_dot = round(float(to_rim.normalized().dot(to_cam)), 4)
+            rim_blocked = bounded_ray_blocker(scene, rim_pos, head_pos, {aid})
+            if rim_blocked:
+                warnings.append(f'{phase}:{aid}:rim_occluded_by:{rim_blocked}')
+            if rim_dot is not None and rim_dot > 0.2:
+                warnings.append(f'{phase}:{aid}:rim_not_behind_subject')
+        rows.append({
+            'id': aid,
+            'headPosition': [round(v, 4) for v in head_pos],
+            'faceForward': [round(v, 4) for v in face_fwd],
+            'keyToFaceDot': key_dot,
+            'keyBlockedBy': key_blocked,
+            'rimBehindDot': rim_dot,
+            'rimBlockedBy': rim_blocked,
+        })
+    return {
+        'phase': phase,
+        'contrastLevel': rig.get('contrastLevel'),
+        'faceExposure': rig.get('faceExposure'),
+        'backgroundFalloff': rig.get('backgroundFalloff'),
+        'subjectAnchor': [round(v, 4) for v in subject_pos],
+        'keyPosition': [round(v, 4) for v in key_pos] if key_pos else None,
+        'rimPosition': [round(v, 4) for v in rim_pos] if rim_pos else None,
+        'actors': rows,
+        'geometryWarnings': warnings,
+    }
+
+
+def render_light_study_still(scene, out_file, rig, subject_pos):
+    cam = scene.camera
+    cam_pos, cam_right, cam_up, cam_fwd = camera_basis(cam)
+    prev_engine = scene.render.engine
+    prev_world = scene.world
+    prev_view_transform = scene.view_settings.view_transform
+    prev_exposure = scene.view_settings.exposure
+    prev_samples = getattr(scene.cycles, 'samples', 16)
+    prev_denoising = getattr(scene.cycles, 'use_denoising', True)
+    prev_device = getattr(scene.cycles, 'device', 'CPU')
+    prev_filepath = scene.render.filepath
+    prev_file_format = scene.render.image_settings.file_format
+    prev_color_mode = scene.render.image_settings.color_mode
+    prev_media_type = getattr(scene.render.image_settings, 'media_type', None)
+    existing_lights = [(o, o.hide_render) for o in bpy.data.objects if o.type == 'LIGHT']
+    created_objs = []
+    created_lights = []
+    study_world = None
+    try:
+        for o, _ in existing_lights:
+            o.hide_render = True
+        study_world = bpy.data.worlds.new('_study_world_')
+        study_world.use_nodes = True
+        bg = study_world.node_tree.nodes.get('Background')
+        wc = rig.get('worldColorRgb') or [0.06, 0.08, 0.12]
+        if bg is not None:
+            bg.inputs[0].default_value = (float(wc[0]), float(wc[1]), float(wc[2]), 1.0)
+            bg.inputs[1].default_value = float(rig.get('worldStrength', 0.15))
+        scene.world = study_world
+        for slot in ('key', 'rim', 'fill', 'propGlow'):
+            spec = rig.get(slot)
+            if not spec:
+                continue
+            pos = rig_light_world_pos(spec, cam_pos, cam_right, cam_up, cam_fwd, subject_pos)
+            ldata = bpy.data.lights.new('_study_light_' + slot, 'POINT' if slot == 'propGlow' else 'AREA')
+            ldata.energy = float(spec.get('energy', 100.0))
+            col = spec.get('colorRgb') or [1.0, 1.0, 1.0]
+            ldata.color = (float(col[0]), float(col[1]), float(col[2]))
+            if ldata.type == 'AREA':
+                ldata.shape = 'DISK'
+                ldata.size = float(spec.get('sizeM', 1.0))
+            else:
+                ldata.shadow_soft_size = float(spec.get('sizeM', 0.15))
+            lobj = bpy.data.objects.new('_study_light_' + slot, ldata)
+            scene.collection.objects.link(lobj)
+            lobj.location = pos
+            aim(lobj, subject_pos)
+            created_objs.append(lobj)
+            created_lights.append(ldata)
+        scene.render.engine = 'CYCLES'
+        scene.cycles.samples = 16
+        scene.cycles.use_denoising = True
+        scene.view_settings.view_transform = 'AgX'
+        scene.view_settings.exposure = float(rig.get('exposure', 0.0))
+        if hasattr(scene.render.image_settings, 'media_type'):
+            scene.render.image_settings.media_type = 'IMAGE'
+        scene.render.image_settings.file_format = 'PNG'
+        scene.render.image_settings.color_mode = 'RGB'
+        scene.render.filepath = out_file
+        try:
+            bpy.ops.render.render(write_still=True)
+        except Exception:
+            scene.cycles.device = 'CPU'
+            bpy.ops.render.render(write_still=True)
+    finally:
+        for obj in created_objs:
+            bpy.data.objects.remove(obj, do_unlink=True)
+        for ld in created_lights:
+            bpy.data.lights.remove(ld, do_unlink=True)
+        scene.world = prev_world
+        if study_world is not None:
+            bpy.data.worlds.remove(study_world, do_unlink=True)
+        for o, was_hidden in existing_lights:
+            o.hide_render = was_hidden
+        scene.render.engine = prev_engine
+        scene.view_settings.view_transform = prev_view_transform
+        scene.view_settings.exposure = prev_exposure
+        scene.cycles.samples = prev_samples
+        scene.cycles.use_denoising = prev_denoising
+        scene.cycles.device = prev_device
+        if prev_media_type is not None and hasattr(scene.render.image_settings, 'media_type'):
+            scene.render.image_settings.media_type = prev_media_type
+        scene.render.image_settings.file_format = prev_file_format
+        scene.render.image_settings.color_mode = prev_color_mode
+        scene.render.filepath = prev_filepath
+
+
+def write_lighting_outputs(scene, out_dir, actors, stage, items, render_images=False):
+    phases = {}
+    all_warnings = []
+    for frame, phase_name, t, rig in items:
+        if frame is not None:
+            scene.frame_set(frame)
+            if stage is not None and job.get('staging'):
+                stage.select_pose(t)
+        check = compute_lighting_phase_check(scene, actors, stage, rig, phase_name, t)
+        phases[phase_name] = check
+        all_warnings.extend(check['geometryWarnings'])
+        if render_images:
+            render_light_study_still(scene, os.path.join(out_dir, f'light-study-{phase_name}.png'),
+                                     rig, Vector(check['subjectAnchor']))
+    report = {
+        'version': 1,
+        'fingerprint': job.get('fingerprint'),
+        'renderedStudy': bool(render_images),
+        'phases': phases,
+        'geometryWarnings': all_warnings,
+    }
+    with open(os.path.join(out_dir, 'lighting-report.json'), 'w', encoding='utf-8') as stream:
+        json.dump(report, stream, ensure_ascii=False, indent=2)
 
 
 def spatial_report(actors, phase, spec, state_id):
@@ -641,6 +888,43 @@ else:
     stage = SheetStage(job, actors)
     if job['action'] == 'previz':
         render_previz(actors, stage)
+    elif job['action'] == 'light_study':
+        # Fast standalone lighting study pass for grey-guide cache hits: does not re-render grey guides.
+        scene = bpy.context.scene
+        scene.render.fps = job['fps']
+        scene.frame_start = 1
+        scene.frame_end = job['frameEnd']
+        spec = job['camera']
+        staging = job.get('staging')
+        if staging:
+            camera_keys = staging['camera']
+            cam = camera({**spec, **camera_keys[0]})
+            for key in camera_keys:
+                frame = round(1 + key['at'] * (scene.frame_end - 1))
+                camera({**spec, **key})
+                cam.keyframe_insert(data_path='location', frame=frame)
+                cam.keyframe_insert(data_path='rotation_euler', frame=frame)
+                cam.data.keyframe_insert(data_path='lens', frame=frame)
+            for t_val, frame in [(0.0, 1), (1.0, scene.frame_end)]:
+                state_id = job.get('endStateId', job['stateId']) if t_val == 1.0 else job['stateId']
+                apply_state(state_id)
+                cur = poses('end' if t_val == 1.0 else 'start')
+                place_actors(actors, cur, state_id)
+                stage.apply(actors, t_val, cur, frame)
+                for root, head in actors.values():
+                    root.keyframe_insert(data_path='location', frame=frame)
+                    root.keyframe_insert(data_path='rotation_euler', frame=frame)
+                    head.keyframe_insert(data_path='rotation_quaternion', frame=frame)
+            linear_keys()
+        else:
+            camera(spec)
+            apply_state(job['stateId'])
+            place_actors(actors, poses('start'), job['stateId'])
+        if job.get('lightingRig'):
+            write_lighting_outputs(scene, out, actors, stage,
+                                   [(1, 'start', 0.0, job['lightingRig']),
+                                    (scene.frame_end, 'end', 1.0, job.get('endLightingRig') or job['lightingRig'])],
+                                   render_images=bool(job.get('lightPreview', True)))
     else:
         bpy.context.scene.render.use_stamp = False
         bpy.context.scene.render.image_settings.file_format = 'PNG'
@@ -674,4 +958,19 @@ else:
                              'Gaze tests target centres; no field-of-view or perception claim.']}
         with open(os.path.join(out, 'spatial.json'), 'w', encoding='utf-8') as stream:
             json.dump(report, stream, ensure_ascii=False, indent=2)
+        if job.get('lightingRig') and not job.get('look'):
+            lighting_items = []
+            for phase_name in ('start', 'end'):
+                if phase_name not in job['cameras']:
+                    continue
+                state_id = job.get('endStateId', job['stateId']) if phase_name == 'end' else job['stateId']
+                apply_state(state_id)
+                place_actors(actors, poses(phase_name), state_id)
+                if job.get('staging'):
+                    stage.apply(actors, 1 if phase_name == 'end' else 0, poses(phase_name))
+                camera(job['cameras'][phase_name])
+                rig = (job.get('endLightingRig') or job['lightingRig']) if phase_name == 'end' else job['lightingRig']
+                lighting_items.append((None, phase_name, 1.0 if phase_name == 'end' else 0.0, rig))
+            if lighting_items:
+                write_lighting_outputs(scene, out, actors, stage, lighting_items, render_images=bool(job.get('lightPreview')))
 print('LOCATION_RENDER_OK')

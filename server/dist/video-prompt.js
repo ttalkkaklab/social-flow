@@ -800,7 +800,7 @@ export function sceneShotNotes(card, concise = false, productionOnly = false, un
     return { action: actions.join(' ') || notes.fallback.map(english).find(Boolean) || '', sound: english(notes.sound), blocking,
         end, beats: [...notes.beats, ...notes.motion].map(english).filter(Boolean) };
 }
-export function shotVisualParts(shot, rows, common, end, framing, concise = false, localized = false, previousDepth = false) {
+export function shotVisualParts(shot, rows, common, end, framing, concise = false, localized = false, previousDepth = false, lightingLock) {
     const dir = shotVisualDirection(shot, concise, previousDepth), visual = object(shot.visual), camera = object(visual.camera);
     if (!localized && [dir.depthWords, dir.focusWords].some(words => words && nonEnglishOutsideQuotes(words)))
         throw new Error('video_prompt_language: ' + shot.id + ' write optical targets in English for this video route.');
@@ -810,6 +810,7 @@ export function shotVisualParts(shot, rows, common, end, framing, concise = fals
     const repeatsCrop = (value) => !!crop && text(value).replace(/[.\s]+$/, '') === crop;
     // Attention is an optional design note; shot lighting and lighting_lock stay protected past Step 2.
     const rowKind = (key) => key === 'camera' ? 'camera' : key === 'attention' ? 'design' : key === 'shotLight' ? 'lighting_lock' : 'space';
+    const hasLock = Boolean(lightingLock && lightingLock.trim());
     const parts = [{ kind: 'framing', text: repeatsCrop(framing) ? '' : framing }, { kind: 'framing', text: dir.framing },
         ...dir.openingView.map(text => ({ kind: 'view', text })),
         ...(dir.lightingLock ? [{ kind: 'lighting_lock', text: dir.lightingLock }] : []),
@@ -817,15 +818,17 @@ export function shotVisualParts(shot, rows, common, end, framing, concise = fals
             [{ kind: 'depth', text: dir.depthWords }, { kind: 'focus', text: dir.focusWords }]),
         ...dir.accentWords.map(text => ({ kind: 'accent', text })),
         ...Object.entries(rows).filter(([key, row]) => key !== 'soundPerspective' && !common[key] &&
+            !(hasLock && (key === 'lighting' || key === 'shotLight')) &&
             !(key === 'continuityChange' && heldMove.test(text(camera.movement)) && repeatsCrop(row.value))).map(([key, row]) => ({ kind: rowKind(key), text: attributeWords(key, row, camera) })),
+        ...(hasLock ? [{ kind: 'lighting_lock', text: lightingLock.trim() }] : []),
         { kind: 'settle', text: dir.settle && sentence('Closing frame: ' + dir.settle) }, { kind: 'expression', text: expression && sentence('Expressions: ' + expression) },
         { kind: 'end', text: end && sentence('End on ' + end) }];
     const seen = new Set();
     return parts.filter((part) => typeof part.text === 'string' && Boolean(part.text) &&
         (localized || !nonEnglishOutsideQuotes(part.text)) && !seen.has(part.text) && Boolean(seen.add(part.text)));
 }
-export function shotVisualWords(shot, rows, common, end, framing, concise = false) {
-    return shotVisualParts(shot, rows, common, end, framing, concise).map(part => part.text).join(' ');
+export function shotVisualWords(shot, rows, common, end, framing, concise = false, lightingLock) {
+    return shotVisualParts(shot, rows, common, end, framing, concise, false, false, lightingLock).map(part => part.text).join(' ');
 }
 /** Compile a legacy single-card request from current values. Never writes the board. */
 export function compileVideoPrompt(shot, source, names = {}, options = {}) {

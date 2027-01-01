@@ -78,7 +78,8 @@ export interface DirectingFinding {
     | 'framing_9x16_ui_occlusion'
     | 'lighting_flat_cu_risk'
     | 'lighting_arc_flatline'
-    | 'lighting_abstract_prose';
+    | 'lighting_abstract_prose'
+    | 'lighting_source_ungrounded';
   level: 'warn' | 'bad';
   scope: 'shot' | 'moment' | 'sequence';
   shotId?: string;
@@ -121,6 +122,23 @@ const SYMMETRY_REASON_RE = /대칭|공식|증명|대결|심문|감시|정면\s*�
 const ABSTRACT_LIGHT_RE = /\b(dramatic|cinematic|moody|emotional|atmospheric|nice|good)\s+light(?:ing)?\b/i;
 const CONCRETE_LIGHT_RE = /\b(left|right|back|rear|rim|side|top|overhead|under|window|neon|lamp|screen|sun|moon|candle|shadow|dark|silhouette|catchlight|falloff|practical|key|fill|spot|glow|spill)\b/i;
 const STATIC_CAMERA_RE = /^(?:camera\.static|static|fixed|locked(?:[- ]off)?|hold)$/i;
+const LIGHT_TENSION_FEEL_RE = /공포|두려|불안|긴장|불길|무서|초조|고립|고독|외로|슬픔|절망|충격|경악|분노|위압|위협|의심|배신|결심|서늘|\b(fear(?:ful)?|dread|terror|anxiety|anxious|suspense|tension|isolat\w*|lonel\w*|grief|despair|shock\w*|anger|angry|threat\w*|intimidat\w*|suspicion|betray\w*|confront\w*|menac\w*|ominous)\b/i;
+const BRIGHT_COMEDY_FEEL_RE = /코미디|유쾌|웃음|발랄|환희|기쁨|명랑|맑|햇살|밝은\s*낮|따뜻한\s*아침|해방|\b(comedy|comedic|cheerful|bright\s+day\w*|sunny|daytime|joyful|playful|lighthearted|comic|slapstick|warm\s+morning|breezy)\b/i;
+const loadResolverMod = createRequire(import.meta.url);
+const lightingContractMod = () => loadResolverMod('../../skills/storyboard/references/lighting-contract.js') as {
+  resolveShotLighting(scene: unknown, cards: unknown[], shotId?: string): {
+    structured: boolean; source: string;
+    spec?: {
+      mode?: string; contrastLevel?: string; faceExposure?: string; backgroundFalloff?: string;
+      backlight?: { sourceId?: string }; motivatedLightProp?: { propId?: string };
+      inShotChange?: unknown;
+    };
+    sceneSpec?: {
+      baseExposure?: string; arc?: string; motivatedSources?: Array<{ id?: string }>;
+    };
+  };
+  isAbstractLightingProse(text: unknown): boolean;
+};
 
 const isStatic = (technique?: string) => !technique || STATIC_CAMERA_RE.test(technique.trim());
 
@@ -289,10 +307,12 @@ function fullHeightFocus(target: string) {
   return /\b(?:head[- ]to[- ]toe|full[- ](?:body|length)|(?:head|eyes?|face|hair)\s+(?:down\s+)?to\s+(?:(?:his|her|their|the)\s+)?(?:shoes|toes?|feet|boots|heels))\b|(?:머리|눈|얼굴)부터\s*(?:발끝|구두|신발|부츠)까지/i.test(opening);
 }
 
-function alignmentFindings(shot: ShotDirectingContext, physical: boolean): DirectingFinding[] {
+function alignmentFindings(shot: ShotDirectingContext, physical: boolean, sceneShots: readonly ShotDirectingContext[] = []): DirectingFinding[] {
   const findings: DirectingFinding[] = [];
   const flag = (code:DirectingFinding['code'],message:string) =>
     findings.push({code,level:'warn',scope:'shot',shotId:shot.shotId,consequential:true,message});
+  const advise = (code:DirectingFinding['code'],message:string) =>
+    findings.push({code,level:'warn',scope:'shot',shotId:shot.shotId,consequential:false,message});
   const camera = shot.camera;
   const cue = [shot.moments[0]?.visible,shot.info].map(s=>visibleNow(s ?? '')).join(' ');
   const focus = camera.focusTarget ?? '';
@@ -313,6 +333,24 @@ function alignmentFindings(shot: ShotDirectingContext, physical: boolean): Direc
   }
   if (isStatic(camera.cameraTechnique) && shot.holdReason && commandsTravel(shot.holdReason)) {
     flag('shot_static_travel','The hold reason directs camera travel. State the actual move or explain the fixed frame without commanding travel.');
+  }
+  // Advisory lighting source grounding check (always consequential: false — editorial prompts, never score gates).
+  const lc = lightingContractMod();
+  const sceneCards = sceneShots.length ? sceneShots.map(s => s.card) : [shot.card];
+  const resolvedLight = lc.resolveShotLighting(shot.scene, sceneCards, shot.shotId);
+  if (resolvedLight.structured) {
+    const spec = resolvedLight.spec;
+    const sources = resolvedLight.sceneSpec?.motivatedSources ?? [];
+    if (spec?.backlight?.sourceId && sources.length > 0 && !sources.some(src => src.id === spec.backlight!.sourceId)) {
+      advise('lighting_source_ungrounded',
+        `${shot.shotId} backlight references sourceId "${spec.backlight.sourceId}" which is not listed in scene directionDefaults.lightingSpec.motivatedSources.`);
+    }
+    const rawProps = shot.card.visual?.props;
+    const shotProps = Array.isArray(rawProps) ? rawProps.filter((p): p is string => typeof p === 'string') : [];
+    if (spec?.motivatedLightProp?.propId && shotProps.length > 0 && !shotProps.includes(spec.motivatedLightProp.propId)) {
+      advise('lighting_source_ungrounded',
+        `${shot.shotId} motivatedLightProp "${spec.motivatedLightProp.propId}" is not in visual.props for this shot.`);
+    }
   }
   return findings;
 }
@@ -346,7 +384,8 @@ function evaluateShot(ctx: SequenceDirectingContext, shot: ShotDirectingContext)
 
   const moments = shot.moments.map((m, i) => evaluateMoment(shot, m, i, shot.moments.length));
 
-  findings.push(...alignmentFindings(shot,!!physical));
+  const sameScene = ctx.shots.filter(other => other.sceneNo === shot.sceneNo);
+  findings.push(...alignmentFindings(shot,!!physical,sameScene));
   if (shot.feel && shot.info) {
     if (shot.cutRole === 'insert' && shot.openingSize && TIGHT_SCALES.has(shot.openingSize)) {
       if (!shot.why) {
@@ -516,7 +555,8 @@ function evaluateShot(ctx: SequenceDirectingContext, shot: ShotDirectingContext)
     shot.photographic &&
     shot.openingSize &&
     TIGHT_SCALES.has(shot.openingSize) &&
-    RESTRAINED_CU_FEEL_RE.test(feelInfo)
+    (RESTRAINED_CU_FEEL_RE.test(feelInfo) || LIGHT_TENSION_FEEL_RE.test(feelInfo)) &&
+    !BRIGHT_COMEDY_FEEL_RE.test(feelInfo)
   ) {
     const flatDeclared = lt && (lt.mode === 'inherit_scene' || lt.contrastLevel === 'flat_neutral' || lt.faceExposure === 'even');
     const noOwnLight = !lt && !plan?.light;
@@ -527,6 +567,7 @@ function evaluateShot(ctx: SequenceDirectingContext, shot: ShotDirectingContext)
         level: 'warn',
         scope: 'shot',
         shotId: shot.shotId,
+        consequential: false,
         message: `${shot.shotId} (${shot.openingSize}) carries a tense or restrained emotional beat without directional light sculpture, risking a flat front-lit portrait. Author shot_icons.lighting (e.g. angle_and_exposure, rear-rim backlight, shadowed front face, pinpoint eye catchlight, dark background falloff) or explain why even lighting serves the beat.`,
       });
     }
@@ -539,6 +580,7 @@ function evaluateShot(ctx: SequenceDirectingContext, shot: ShotDirectingContext)
       level: 'warn',
       scope: 'shot',
       shotId: shot.shotId,
+      consequential: false,
       message: `${shot.shotId} uses abstract lighting adjectives ("dramatic/cinematic/moody lighting") without naming a concrete light source, camera-relative direction, shadow ratio or background falloff.`,
     });
   }
@@ -957,6 +999,45 @@ export function resolveSequenceDirecting(ctx: SequenceDirectingContext): Sequenc
   }
   sequenceFindings.push(...evaluateIsolatedPovRuns(ctx.shots));
   sequenceFindings.push(...evaluateSceneEcuRestraint(ctx.shots));
+
+  // Advisory scene lighting arc flatline check for structured lightingSpec scenes that weren't already flagged above.
+  const lc = lightingContractMod();
+  const flaggedArcScenes = new Set(sequenceFindings.filter(f => f.code === 'lighting_arc_flatline').flatMap(f => f.scenes ?? []));
+  const byScene = new Map<number, ShotDirectingContext[]>();
+  for (const shot of ctx.shots) {
+    if (!shot.photographic || shot.stage === 'intent_only' || shot.sceneNo === undefined) continue;
+    const list = byScene.get(shot.sceneNo) ?? [];
+    list.push(shot);
+    byScene.set(shot.sceneNo, list);
+  }
+  for (const [sceneNo, list] of byScene) {
+    if (list.length < 4 || flaggedArcScenes.has(sceneNo)) continue;
+    const scene = list[0].scene;
+    const sceneSpec = (scene?.directionDefaults as { lightingSpec?: { arc?: string } } | undefined)?.lightingSpec;
+    if (!sceneSpec || !sceneSpec.arc || sceneSpec.arc === 'steady') continue;
+    const cards = list.map(s => s.card);
+    const sigs = new Set<string>();
+    let hasShift = false;
+    for (const s of list) {
+      const r = lc.resolveShotLighting(scene, cards, s.shotId);
+      if (!r.structured) { sigs.clear(); break; }
+      if (r.spec?.inShotChange) hasShift = true;
+      sigs.add([r.spec?.contrastLevel ?? '', r.spec?.faceExposure ?? '', r.spec?.backgroundFalloff ?? '', r.spec?.backlight ? 'rim' : ''].join('|'));
+    }
+    const distinctFeels = new Set(list.map(s => (s.feel ?? '').trim().toLowerCase()).filter(Boolean));
+    if (sigs.size === 1 && !hasShift && distinctFeels.size >= 2) {
+      sequenceFindings.push({
+        code: 'lighting_arc_flatline',
+        level: 'warn',
+        scope: 'sequence',
+        shotId: list[0].shotId,
+        consequential: false,
+        scenes: [sceneNo],
+        relatedShotIds: list.map(s => s.shotId),
+        message: `Scene ${sceneNo} declares lighting arc "${sceneSpec.arc}" across ${list.length} shots, but every shot resolves to identical contrast, face exposure and background falloff. Vary exposure or contrast as the beat turns.`,
+      });
+    }
+  }
 
   return { shots, sequenceFindings };
 }

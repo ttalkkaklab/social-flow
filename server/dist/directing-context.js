@@ -220,6 +220,7 @@ function buildShotDirectingContext(board, scene, card, index, resolvedEntry, cyc
         moments,
         seconds: typeof timing?.seconds === 'number' && Number.isFinite(timing.seconds) ? timing.seconds : null,
         card,
+        ...(scene ? { scene } : {}),
     };
 }
 function indexCycleMaps(cycleGroups) {
