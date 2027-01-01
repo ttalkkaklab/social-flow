@@ -337,6 +337,19 @@ test('renumbering a later directed scene carries its exact prompts through a spl
   assert.deepEqual(prompts.changedPromptShots(before,after),['s0003']);
 });
 
+test('removing an obsolete image draft does not count as new prompt prose',()=>{
+  const before={STRUCTURE:{scenes:[{no:1}]},SCENES:[{id:'s0001',scene:1,
+    visual:{imagePromptDrafts:{start:'An open envelope.',end:'The letter falls.'}}}]};
+  const after=structuredClone(before);
+  delete after.SCENES[0].visual.imagePromptDrafts.start;
+  assert.deepEqual(prompts.changedPromptShots(before,after),[]);
+  after.SCENES[0].visual.imagePromptDrafts.end='The letter tears.';
+  assert.deepEqual(prompts.changedPromptShots(before,after),['s0001']);
+  after.SCENES[0].visual.imagePromptDrafts.end='The letter falls.';
+  after.SCENES[0].visual.imagePromptDrafts.start='A sealed envelope.';
+  assert.deepEqual(prompts.changedPromptShots(before,after),['s0001']);
+});
+
 test('a legacy cut review follows the cycle and retained clue without enrolling the episode in authoring',t=>{
   const workspace=mkdtempSync(join(tmpdir(),'sf-cuts-'));
   t.after(()=>rmSync(workspace,{recursive:true,force:true}));

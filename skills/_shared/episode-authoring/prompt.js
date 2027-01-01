@@ -16,7 +16,11 @@ function promptChanges(before, after, videoOnly = false) {
       const visual = shot.visual || {};
       // A shot of a shot-video board keeps its own authored call prompt in videoDirection.prompt.
       add(shot.scene, ['shot:' + shot.id], videoOnly ? [visual.video?.prompt, visual.video?.negativePrompt, shot.videoDirection?.prompt] : [visual.bgPrompt, visual.endPrompt, visual.video?.prompt, visual.video?.negativePrompt, shot.videoDirection?.prompt,
-        visual.prompt, visual.imagePromptDrafts, visual.negativePrompt, ...((visual.guideFrames || []).map(guide => guide.prompt))], shot.id);
+        visual.prompt, visual.negativePrompt, ...((visual.guideFrames || []).map(guide => guide.prompt))], shot.id);
+      // Removing an obsolete opening draft leaves other roles unchanged. Track
+      // each role separately so only new or revised prose requires a handoff.
+      if (!videoOnly) for (const [role,value] of Object.entries(visual.imagePromptDrafts || {}))
+        add(shot.scene, ['shot:' + shot.id + ':imageDraft:' + role], [value], shot.id);
     }
     for (const scene of board.STRUCTURE?.scenes || []) {
       const keys = ['scene:' + scene.no], shots = members.get(scene.no);

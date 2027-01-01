@@ -403,6 +403,68 @@ test('shot requests keep local sequence checks and the full review still reports
   assert.ok(errors(['s0001']).includes('sequence_plan'));
 });
 
+test('an edit retains only identical errors in a proven unrelated sequence',t=>{
+  const {dir,board,shots,q}=draft(t);
+  shots[0].duration=32;
+  shots[0].performance.unshift({kind:'action',key:'look',text:'An empty purse.'});
+  const first={...q,answerEvent:'fare',payoffLinks:[],withholdUntil:[],
+    mustUnderstand:[{before:'fare',fact:'No money.',evidence:['look']}],
+    steps:Object.fromEntries(sequences.fields.map(k=>[k,['fare']]))};
+  const second={...q,scenes:[],fromShot:'s0002',id:'next',mustUnderstand:[],payoffLinks:[],
+    steps:{...q.steps,goal:['empty'],attempt:['gift']}};
+  board.STRUCTURE.sequences=[first,second];
+  const edit=structuredClone(board);
+  edit.SCENES[0].shot.info='The fare is at risk.';
+  const findings=(before,after,ids=['s0001'])=>groups.editFindings(dir,before,after,ids,groups.readCycles(dir,after));
+  const bad=items=>items.filter(f=>f.level==='bad');
+  assert.ok(bad(groups.readCycles(dir,board).findings).length);
+  assert.deepEqual(bad(findings(board,edit)),[]);
+  assert.ok(bad(groups.readCycles(dir,edit).findings).length,'the production report keeps the errors');
+  for (const ids of [[],['missing'],['s0001','s0001'],['s0001','s0002']])
+    assert.ok(bad(findings(board,edit,ids)).length,'ambiguous scope must not be waived');
+  const boundary=structuredClone(edit);
+  boundary.STRUCTURE.sequences[1].fromShot='s0003';
+  assert.ok(bad(findings(board,boundary)).length);
+  const other=structuredClone(edit);
+  other.SCENES[1].duration=2;
+  assert.ok(bad(findings(board,other)).length);
+  const global=structuredClone(edit);
+  global.STORY.title='Changed episode';
+  assert.ok(bad(findings(board,global)).length);
+  const target=structuredClone(edit);
+  target.SCENES[0].duration=1;
+  assert.ok(bad(findings(board,target)).some(f=>f.where==='first'));
+  const worse=structuredClone(edit);
+  worse.SCENES[0].performance.push({kind:'action',key:'empty',text:'Another empty purse.'});
+  assert.ok(bad(findings(board,worse)).some(f=>f.code==='sequence_plan'));
+  const shared=structuredClone(board);
+  shared.STRUCTURE.sequences[1].payoffLinks=[{from:'fare',to:'gift'}];
+  const sharedEdit=structuredClone(shared);
+  sharedEdit.SCENES[0].performance.find(e=>e.key==='fare').text='The fare changes.';
+  assert.ok(bad(findings(shared,sharedEdit)).length,'an external reference to an edited event stays blocked');
+  const unchangedEvent=structuredClone(shared);
+  unchangedEvent.SCENES[0].shot.info='A different framing.';
+  assert.deepEqual(bad(findings(shared,unchangedEvent)),bad(groups.readCycles(dir,unchangedEvent).findings),
+    'an externally referenced event on an edited shot does not prove independence');
+  const missing=structuredClone(shared);
+  missing.STRUCTURE.sequences[1].payoffLinks[0].from='missing-event';
+  const missingEdit=structuredClone(missing);
+  missingEdit.SCENES[0].shot.info='A different framing.';
+  assert.deepEqual(bad(findings(missing,missingEdit)),bad(groups.readCycles(dir,missingEdit).findings),
+    'a missing external reference leaves the scope ambiguous');
+  const ambiguous=structuredClone(shared);
+  ambiguous.SCENES[0].performance.push({kind:'action',key:'fare',text:'A second fare.'});
+  const ambiguousEdit=structuredClone(ambiguous);
+  ambiguousEdit.SCENES[0].performance.find(e=>e.key==='fare').text='The first fare changes.';
+  assert.deepEqual(bad(findings(ambiguous,ambiguousEdit)),bad(groups.readCycles(dir,ambiguousEdit).findings),
+    'identical ambiguous events do not prove that an external reference is independent');
+  const metadata=structuredClone(board);
+  metadata.STRUCTURE.sharedReference={event:'fare'};
+  const metadataEdit=structuredClone(metadata);
+  metadataEdit.SCENES[0].performance.find(e=>e.key==='fare').text='The fare changes.';
+  assert.ok(bad(findings(metadata,metadataEdit)).length,'a board-wide event reference stays blocked');
+});
+
 test('an untimed shot holds back its own sequence and any take it shares, never a separate one',t=>{
   const {dir,board,shots,q}=draft(t);
   for (const shot of shots) shot.duration=15;

@@ -118514,7 +118514,7 @@ function microDollyMove(board, card) {
 function guideCenter(card, move) {
   const subjects = card.visual?.stagingPreview?.contact?.samples?.[0]?.subjects ?? {};
   const words2 = " " + move.target.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ") + " ";
-  const id8 = Object.keys(subjects).find((id9) => subjects[id9]?.inFrame && words2.includes(" " + id9.toLowerCase().replace(/[-_]/g, " ") + " "));
+  const id8 = Object.keys(subjects).find((id9) => subjects[id9]?.visible !== false && subjects[id9]?.inFrame && words2.includes(" " + id9.toLowerCase().replace(/[-_]/g, " ") + " "));
   const xy = id8 ? subjects[id8].xy : void 0;
   const unit3 = (value2) => Math.min(1, Math.max(0, value2));
   return Array.isArray(xy) && xy.every(Number.isFinite) ? [unit3(xy[0]), unit3(1 - xy[1])] : [0.5, 0.5];
@@ -125414,6 +125414,27 @@ function checkCycleRetake(dir, board, state3, read5, cycles, status, flowTakes) 
   shared3("../../skills/storyboard/references/location-assets.js").requireStoryboardPreviz(board, dir, card.scene, card.id);
 }
 function requireCycleHandoff(episode, board, requested, shotIds) {
+  return checkCycleHandoff(episode, board, requested, shotIds);
+}
+function requireCycleEditHandoff(episode, before, board, shotIds) {
+  return checkCycleHandoff(episode, board, void 0, shotIds, before);
+}
+function requireCycleEditValidation(episode, before, board, shotIds) {
+  const dir = path42.join(episode, "storyboard");
+  const reader = shared3("../../skills/storyboard/references/story-cycles.js");
+  if (!shared3("../../skills/storyboard/references/story-sequences.js").unified(board)) return;
+  const { state: state3 } = readState(episode);
+  const status = authoringStatus(episode, state3, board);
+  const cycles = reader.readCycles(dir, board);
+  if (cycles.sha256 !== (status.documentHashes["story-cycles.json"] ?? null)) throw Error("head_moved: reread the sequence plan");
+  requireTiming(reader.editFindings(dir, before, board, shotIds, cycles));
+  if (shared3("../../skills/storyboard/references/story-pacing.js").cyclePolicy(dir)) {
+    const { pacing } = episodePerformance(dir, board);
+    if (!pacing) throw Error("pacing_required: supply a complete fantasy pacing plan in scenario.md");
+    requireTiming(pacing.findings);
+  }
+}
+function checkCycleHandoff(episode, board, requested, shotIds, beforeEdit) {
   const dir = path42.join(episode, "storyboard");
   const timing3 = shared3("../../skills/storyboard/references/story-pacing.js");
   const policy2 = timing3.cyclePolicy(dir);
@@ -125428,9 +125449,11 @@ function requireCycleHandoff(episode, board, requested, shotIds) {
   const files3 = { [stateFile(episode)]: hash11 };
   for (const [name2, value2] of Object.entries(status.documentHashes)) files3[path42.join(dir, name2)] = value2;
   const flowTakes = policy2 || unified ? requested?.() : void 0;
-  const cycles = shared3("../../skills/storyboard/references/story-cycles.js").readCycles(dir, current2, void 0, flowTakes, policy2 ? void 0 : shotIds);
+  const cycleReader = shared3("../../skills/storyboard/references/story-cycles.js");
+  const cycles = cycleReader.readCycles(dir, current2, void 0, flowTakes, beforeEdit || policy2 ? void 0 : shotIds);
   if (cycles.sha256 !== (status.documentHashes["story-cycles.json"] ?? null)) throw Error("head_moved: reread the sequence plan");
-  if (unified) requireTiming(cycles.findings);
+  const findings = beforeEdit ? cycleReader.editFindings(dir, beforeEdit, current2, shotIds, cycles) : cycles.findings;
+  if (unified) requireTiming(findings);
   if (narrative && unified && status.tracked && status.storyRevision && status.boardRevision && shotIds?.length === 1 && shotIds[0] && status.cutReview !== "recorded") {
     const read5 = state3.shotReads?.[shotIds[0]];
     if (read5 && read5.id === shotIds[0] && read5.revision === status.boardRevision) {
@@ -125447,7 +125470,7 @@ function requireCycleHandoff(episode, board, requested, shotIds) {
   if (policy2) {
     const { pacing } = episodePerformance(dir, current2, flowTakes);
     if (!pacing) throw Error("pacing_required: supply a complete fantasy pacing plan in scenario.md");
-    requireTiming([...cycles.findings, ...pacing.findings]);
+    requireTiming([...findings, ...pacing.findings]);
     if (status.stage !== "prompts" || pacing.status !== "reviewed")
       throw Error("cycle_review_required: complete the current story and storyboard pacing reads before production");
   }
@@ -129412,8 +129435,15 @@ function applyStoryboard(args, opts = {}) {
   }
   const { changedPromptScenes, changedPromptShots } = loadFromHere2(join22(PLUGIN_ROOT, "skills/_shared/episode-authoring/prompt.js"));
   const promptScenes = changedPromptScenes(win, next);
+  const priorShots = new Map((win.SCENES ?? []).map((card) => [card.id, card]));
+  const clearedDrafts = (next.SCENES ?? []).filter((card) => {
+    const before = priorShots.get(card.id)?.visual?.imagePromptDrafts ?? {};
+    const after = card.visual?.imagePromptDrafts ?? {};
+    return Object.keys(before).some((role3) => !(role3 in after));
+  }).map((card) => card.id);
+  if (clearedDrafts.length && !promptScenes.length) requireCycleEditValidation(episode, win, next, clearedDrafts);
   if (promptScenes.length) {
-    requireCycleHandoff(episode, next, void 0, changedPromptShots(win, next));
+    requireCycleEditHandoff(episode, win, next, changedPromptShots(win, next));
     const videoChanges = changedPromptScenes(win, next, true);
     for (const scene of next.STRUCTURE?.scenes ?? []) {
       if (!videoChanges.includes(scene.no)) continue;
@@ -153626,7 +153656,12 @@ var stagingSchema = external_exports.object({
   cameraInterpolation: external_exports.enum(["linear", "smooth"]).optional().describe("Linear for a measured truck or deliberate stops; smooth for an eased arc through intermediate marks."),
   camera: keys4(cameraKey).describe("One key at 0 for a hold. Moves start at 0 and finish at 1; add intermediate keys for a pass, reveal or change of speed. World XYZ in metres."),
   actors: external_exports.array(actor2).max(32).describe("Sheet versions for blocked cast; optional intermediate floor marks and world-space wrist targets."),
-  props: external_exports.array(external_exports.object({ id: id7, version: version2, keys: keys4(propKey) }).strict()).max(64).describe("Place each sheet prop at 0. Change space at the pickup, handover or release beat.")
+  props: external_exports.array(external_exports.object({
+    id: id7,
+    version: version2,
+    keys: keys4(propKey),
+    visibility: keys4(external_exports.object({ at: at2, visible: external_exports.boolean() }).strict()).optional().describe("Optional stepwise render visibility, starting at 0. Omit to keep the prop visible throughout.")
+  }).strict()).max(64).describe("Place each sheet prop at 0. Change space at the pickup, handover or release beat.")
 }).strict();
 
 // src/blender-bridge.ts
