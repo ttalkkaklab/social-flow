@@ -105,4 +105,13 @@ test('MSR coverage rounds upward on the actual fps grid and rejects over-limit s
   }
   assert.equal(resolveVideoDuration('astra_genai_reference', { requiredSeconds: 6 }).args.numFrames, 158);
   assert.equal(assessVideoDuration('astra_genai_text2video', { model: 'ltx-2.5-22b-distilled' }, 21).status, 'limits_unknown');
+
+  // MiniMax H3 extend_544 uses the 24 fps 17k delivered grid (102..323 frames, max ~13.458s).
+  const extMin = assessVideoDuration('astra_genai_scene', { model: 'minimax-h3', h3Extend: true }, 4);
+  assert.equal(extMin.status, 'fits');
+  assert.equal(extMin.request.numFrames, 102);
+  const extMax = assessVideoDuration('astra_genai_scene', { model: 'minimax-h3', h3Extend: true }, 323 / 24);
+  assert.equal(extMax.status, 'fits');
+  assert.equal(extMax.request.numFrames, 323);
+  assert.equal(assessVideoDuration('astra_genai_scene', { model: 'minimax-h3', h3Extend: true }, 324 / 24).status, 'split_required');
 });

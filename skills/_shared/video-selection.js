@@ -160,8 +160,16 @@ const operationFor = {
   seedance: input => input.spoken || input.reference ? 'reference' : input.frames ? 'image' : input.guide ? 'reference' : 'text',
   'gemini-omni': input => input.reference ? 'reference' : input.frames || input.opening ? 'image' : 'text',
   veo: input => input.frames ? 'image' : input.reference ? 'reference' : 'text',
-  muse: input => input.continuation ? 'extend' : input.anySpeech || input.reference || input.motionRefs || input.guide ? 'reference' : input.frames || input.opening ? 'image' : 'text',
-  wan: input => input.continuation ? 'extend' : input.sourceVideo ? 'edit' : input.anySpeech || input.reference || input.motionRefs ? 'reference' : input.frames ? 'image' : input.guide ? 'reference' : input.opening ? 'image' : 'text',
+  muse: input => {
+    if (input.continuation && 'previousShotId' in input.continuation)
+      throw new Error('scene_inputs_unsupported: continuation.previousShotId is supported only on gateway MiniMax H3; use sourceVideoPath or previousVideoId on Muse.');
+    return input.continuation ? 'extend' : input.anySpeech || input.reference || input.motionRefs || input.guide ? 'reference' : input.frames || input.opening ? 'image' : 'text';
+  },
+  wan: input => {
+    if (input.continuation && 'previousShotId' in input.continuation)
+      throw new Error('scene_inputs_unsupported: continuation.previousShotId is supported only on gateway MiniMax H3; use sourceVideoPath on HappyWan.');
+    return input.continuation ? 'extend' : input.sourceVideo ? 'edit' : input.anySpeech || input.reference || input.motionRefs ? 'reference' : input.frames ? 'image' : input.guide ? 'reference' : input.opening ? 'image' : 'text';
+  },
   kling: (input, model) => model === 'kling-4.5-preview'
     ? (input.frames || input.opening ? 'image' : 'text')
     : (input.anySpeech || input.reference || input.motionRefs || input.guide ? 'reference' : input.frames || input.opening ? 'image' : 'text'),

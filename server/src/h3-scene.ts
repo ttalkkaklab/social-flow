@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, realpathSync, readFileSync, renameSync, rmSync }
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { completeShotDirection, guideHeading, guideLayouts, orderedStates, shotComposition } from './shot-composition.js';
-import { genaiSceneFrames, genaiSceneSchema, H3_FRAMES, H3_SCENE_PICTURES, sceneLabels, resolveScenePrompt, type GenaiSceneArgs } from './genai-scene.js';
+import { genaiExtendFrames, genaiSceneFrames, genaiSceneSchema, H3_EXTEND_FRAMES, H3_FRAMES, H3_SCENE_PICTURES, sceneLabels, resolveScenePrompt, type GenaiSceneArgs } from './genai-scene.js';
 import { genaiScenePromptLimit } from './astra-genai-video.js';
 import { nonEnglishOutsideQuotes, quotedSegments } from './prompt-language.js';
 import { assertCameraParagraphs, cameraDirectionProblem, undeclared } from './scene-camera-review.js';
@@ -208,9 +208,16 @@ function h3VoiceSample(root: string, source: {path: string; sha256: string}, edi
   return target;
 }
 
+export interface H3ExtendOptions {
+  receiptPath: string;
+  parentJobId: string;
+  previousShotId?: string;
+  parentCard?: Record<string, unknown>;
+}
+
 /** A complete storyboard scene, including the shot pictures H3 numbers alongside its cast. */
 export function composeH3Scene(episode: string, board: Record<string, unknown>, cards: Record<string, unknown>[],
-  direction: SceneVideoDirection, backgroundMusic: boolean, options: Record<string, unknown>, savedPrompt?: string, opening?: string, pacing?: SceneVideoDirection['h3Pacing'], nativeEpisodeSpeech = false) {
+  direction: SceneVideoDirection, backgroundMusic: boolean, options: Record<string, unknown>, savedPrompt?: string, opening?: string, pacing?: SceneVideoDirection['h3Pacing'], nativeEpisodeSpeech = false, extend?: H3ExtendOptions) {
   const continuity = direction.referenceContinuity;
   if (!continuity || continuity.groups.at(-1)?.throughCard !== cards.length)
     throw new Error('scene_reference_continuity: author videoDirection.referenceContinuity with opening, bridge, closing and ordered groups covering every scene card.');
@@ -245,16 +252,21 @@ export function composeH3Scene(episode: string, board: Record<string, unknown>, 
   if (timeline.images.some(pin => pin.role === 'end' || pin.role === 'keyframe'))
     throw new Error('scene_inputs_unsupported: H3 takes shot pictures as untimed composition references.');
   // h3Pacing sets the take's length; it never shortens the shots the board asks one request to hold.
-  if (timeline.frameCount > H3_FRAMES.max)
-    throw new Error(`scene_duration_exceeded: the board gives this scene ${timeline.frameCount / timeline.fps} s across ${cards.length} shots; H3 renders at most ${H3_FRAMES.max / timeline.fps} s in one request. Shorten the shots or lines, or generate the scene in parts (story_scene parts) at a completed action.`);
+  const maxFrames = extend ? H3_EXTEND_FRAMES.max : H3_FRAMES.max;
+  if (timeline.frameCount > maxFrames)
+    throw new Error(`scene_duration_exceeded: the board gives this scene ${timeline.frameCount / timeline.fps} s across ${cards.length} shots; H3 ${extend ? 'extend ' : ''}renders at most ${Number((maxFrames / timeline.fps).toFixed(3))} s in one request. Shorten the shots or lines, or generate the scene in parts (story_scene parts) at a completed action.`);
   const actionShots = cards.map(card => ({id:String(card.id), ...actionPhase(card as Shot, owner as Scene | undefined)}));
   const {exitHandleSeconds} = load('../../skills/produce/references/edit-plan.js') as {exitHandleSeconds(exit: unknown): number};
   const handleFrames = Math.ceil(exitHandleSeconds(owner?.exitTransition) * timeline.fps);
   const pacedFrames = pacing ? Math.ceil(pacing.seconds * timeline.fps) : timeline.frameCount;
   const bodyFrames = handleFrames ? Math.max(timeline.frameCount, pacedFrames) : pacedFrames;
-  const renderFrames = genaiSceneFrames(bodyFrames + handleFrames, 'minimax-h3', true);
-  if (handleFrames && renderFrames > H3_FRAMES.max)
-    throw new Error('scene_duration_exceeded: reserve ' + handleFrames + ' frames after the closing action for the scene exit. Shorten the take or split its final part before generating.');
+  const renderFrames = extend
+    ? genaiExtendFrames(bodyFrames + handleFrames, true)
+    : genaiSceneFrames(bodyFrames + handleFrames, 'minimax-h3', true);
+  if (renderFrames > maxFrames)
+    throw new Error(handleFrames
+      ? 'scene_duration_exceeded: reserve ' + handleFrames + ' frames after the closing action for the scene exit. Shorten the take or split its final part before generating.'
+      : `scene_duration_exceeded: rounded H3 ${extend ? 'extend ' : ''}render (${renderFrames} frames) exceeds the ${maxFrames}-frame ceiling. Shorten the shot before generating.`);
   const cast = new Map<string, GenaiSceneArgs['cast'][number]>();
   const references = new Map<string, GenaiSceneArgs['references'][number]>();
   const shotGuides = new Map<string, string[]>();
@@ -676,7 +688,10 @@ export function composeH3Scene(episode: string, board: Record<string, unknown>, 
         const paragraph = [];
         if (timeline.shots.length > 1) paragraph.push('[Shot ' + (cur + 1) + ']');
         // A shot call's opening is the opening state its own direction states below, so it is said once.
-        if (cur === 0) paragraph.push('Opening composition ' + openingGuide + '.',
+        if (cur === 0) paragraph.push(
+          extend
+            ? 'Continue seamlessly without a cut from the immediately preceding moment into ' + openingGuide + '.'
+            : 'Opening composition ' + openingGuide + '.',
           // A shot whose start image shows nobody's head (shot-video.js shotCallView) is a detail: the model is told to stay inside it.
           facelessUnit ? 'Keep the framing of ' + openingGuide + ' for the whole shot: a close frame with no face in it, and nobody else enters it.' : '',
           shotUnit ? '' : cards.length === 1 ? continuity.opening : additionalDirection(continuity.opening,[actions[cur],groupWords]));
@@ -854,7 +869,11 @@ export function composeH3Scene(episode: string, board: Record<string, unknown>, 
   const policy = videoTextPolicy(shownWords);
   const music = backgroundMusic ? 'Include audible instrumental background music suited to the scene.' : 'No background music. Preserve the sounds made within the scene.';
   const added = stored === undefined ? [] : [
-    ...(requireOpenings && cards.length === 1 && !stored.includes(openingGuide) ? ['Opening composition ' + openingGuide + '.'] : []),
+    ...(requireOpenings && cards.length === 1 && !stored.includes(openingGuide) ? [
+      extend
+        ? 'Continue seamlessly without a cut from the immediately preceding moment into ' + openingGuide + '.'
+        : 'Opening composition ' + openingGuide + '.',
+    ] : []),
     ...(stored.includes(policy) ? [] : [policy]),
     ...(stored.split('\n').some(line => line.trim() === music) ? [] : [music]),
   ];
@@ -1008,11 +1027,25 @@ export function composeH3Scene(episode: string, board: Record<string, unknown>, 
     let next = 0;
     for (const [i,ref] of orderedReferences.entries()) if (chosen.has('{' + ref.id + '.image}')) orderedReferences[i] = ordered[next++];
   }
+  if (extend) {
+    const soundObj = cards[0]?.sound as { openingSound?: { atSeconds?: number } } | undefined;
+    if (soundObj?.openingSound?.atSeconds !== undefined) {
+      warnings.push('extend_opening_sound_clock: openingSound.atSeconds runs on the untrimmed extend segment clock (starting ~0.92 s earlier over the 22-frame overlap); inspect timing in the render.');
+    }
+    if (extend.parentCard) {
+      const parentLight = lightingContract().resolveShotLighting(owner, fullSceneCardsForLight.length ? fullSceneCardsForLight : cards, String(extend.parentCard.id ?? ''));
+      const currLight = lightingContract().resolveShotLighting(owner, fullSceneCardsForLight.length ? fullSceneCardsForLight : cards, String(cards[0]?.id ?? ''));
+      if (currLight.structured && JSON.stringify(currLight.spec) !== JSON.stringify(parentLight.spec)) {
+        warnings.push('extend_lighting_override: this extended shot declares different lighting from its parent shot ' + String(extend.parentCard.id ?? '') + '; extend_544 inherits the parent clip\'s trailing light.');
+      }
+    }
+  }
   // The gateway interprets braces as reference labels, even inside speech.
   // Only the transport needs doubled braces. Keep the editable template literal.
   const transportPrompt = continuous ? promptSpans(prompt,[...spoken]).map(span =>
     span.quoted ? span.text.replace(/[{}]/g, brace => brace + brace) : span.text).join('') : prompt;
   const args = genaiSceneSchema.parse({...options,model:'minimax-h3',prompt:transportPrompt,cast:[...cast.values()],references:orderedReferences,shots:transport,fps:timeline.fps,
+    ...(extend ? {extendReceiptPath:extend.receiptPath} : {}),
     ...(direction.sourceVideoPath ? {sourceVideoPath:realpathSync(path.resolve(dir,direction.sourceVideoPath))} : {}),
     ...(direction.motionReferencePaths ? {motionReferencePaths:direction.motionReferencePaths.map(file => realpathSync(path.resolve(dir,file)))} : {})});
   const labels = sceneLabels(args), modelPrompt = resolveScenePrompt(args.prompt,labels);

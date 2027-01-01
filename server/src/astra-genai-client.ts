@@ -14,7 +14,11 @@ export const GENAI_SCENE_REPLAY_WINDOW_MS = 23 * 3600_000;
 export const generationSchema = z.object({
   id: z.string().min(1),
   status: z.enum(['queued', 'running', 'succeeded', 'failed', 'cancelled']),
-  outputs: z.array(z.object({ url: z.string().min(1), authentication: z.string().optional() }).passthrough()).default([]),
+  outputs: z.array(z.object({
+    url: z.string().min(1),
+    authentication: z.string().optional(),
+    overlap_frames: z.number().int().nonnegative().optional(),
+  }).passthrough()).default([]),
   error: z.object({ code: z.string().optional(), message: z.string().optional() }).passthrough().nullish(),
   result_expired: z.boolean().optional(),
 }).passthrough();

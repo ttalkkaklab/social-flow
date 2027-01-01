@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { checkSceneValidation, checkSceneVoices, genaiSceneBody, genaiSceneFrames, genaiSceneSchema, resolveScenePrompt, sceneArgsFromComposed, sceneLabels } from '../dist/genai-scene.js';
+import { checkSceneValidation, checkSceneVoices, genaiExtendFrames, genaiSceneBody, genaiSceneFrames, genaiSceneSchema, H3_EXTEND_FRAMES, H3_EXTEND_OVERLAP_FRAMES, resolveScenePrompt, sceneArgsFromComposed, sceneLabels } from '../dist/genai-scene.js';
 
 const sceneArgs = (overrides = {}) => genaiSceneSchema.parse({ model:'ltx-2.5-22b-distilled', resolution:'576x1024', reserveUsd:0,
   prompt:'{hero.face} waves.', cast:[{id:'hero', images:[{role:'face', imagePath:'/tmp/hero.png'}]}],
@@ -124,4 +124,54 @@ test('an explicit H3 edit numbers its source, pictures, motion guides and voices
   assert.throws(() => checkSceneValidation(args,{resolved:{...resolved,width:288}}),/genai_edit_validation/);
   assert.equal(genaiSceneSchema.safeParse({...args,motionReferencePaths:['source.mp4']}).success,false);
   assert.equal(genaiSceneSchema.safeParse({...args,model:'ltx-2.5-22b-distilled'}).success,false);
+});
+
+test('H3 extend mode enforces 102..323 17k delivered frames, 1 shot without image, and validates overlap=22', () => {
+  assert.equal(H3_EXTEND_OVERLAP_FRAMES, 22);
+  assert.deepEqual([101, 102, 103, 323, 324].map(n => genaiExtendFrames(n)), [102, 102, 119, 323, 340]);
+  assert.equal(genaiExtendFrames(48, true), H3_EXTEND_FRAMES.min);
+  const parentId = '0123456789abcdef0123456789abcdef';
+  const base = {
+    model: 'minimax-h3', resolution: '544x960', reserveUsd: 0,
+    extendGenerationId: parentId,
+    prompt: 'Continue seamlessly into {s2.image}. {hero.face} walks on with {hero.voice}.',
+    cast: [{ id: 'hero', images: [{ role: 'face', imagePath: 'hero.png' }], voicePath: 'hero.wav' }],
+    references: [{ id: 's2', role: 'object', imagePath: 's2.png' }],
+    shots: [{ id: 'duration', frames: 102 }],
+  };
+  const parsed = genaiSceneSchema.parse(base);
+  assert.equal(parsed.resolution, '544x960');
+  assert.equal(parsed.numInferenceSteps, undefined);
+  // Boundary & constraint rejections: >323 frames, <102 without hold, 2 shots, shot image, steps, mutual exclusion.
+  assert.equal(genaiSceneSchema.safeParse({ ...base, shots: [{ id: 'duration', frames: 324 }] }).success, false);
+  assert.equal(genaiSceneSchema.safeParse({ ...base, shots: [{ id: 'duration', frames: 80 }] }).success, false);
+  assert.equal(genaiSceneSchema.safeParse({ ...base, holdToMinDuration: true, shots: [{ id: 'duration', frames: 80 }] }).success, true);
+  assert.equal(genaiSceneSchema.safeParse({ ...base, shots: [{ id: 's1', frames: 102 }, { id: 's2', frames: 102 }] }).success, false);
+  assert.equal(genaiSceneSchema.safeParse({ ...base, shots: [{ id: 'duration', frames: 102, imagePath: 'shot.png' }] }).success, false);
+  assert.equal(genaiSceneSchema.safeParse({ ...base, numInferenceSteps: 6 }).success, false);
+  assert.equal(genaiSceneSchema.safeParse({ ...base, extendReceiptPath: '/tmp/p.json' }).success, false);
+  assert.equal(genaiSceneSchema.safeParse({ ...base, sourceVideoPath: 'src.mp4' }).success, false);
+
+  const wire = genaiSceneBody(parsed, (file, kind) => `${kind}:${file}`, parentId);
+  assert.equal(wire.mode, 'extend');
+  assert.equal(wire.input.generation_id, parentId);
+  assert.deepEqual(wire.input.shots, [{ id: 'duration', seconds: 102 / 24 }]);
+  assert.deepEqual(wire.parameters, { fps: 24 });
+
+  const labels = sceneLabels(parsed);
+  const resolvedPrompt = resolveScenePrompt(parsed.prompt, labels);
+  const validResolved = {
+    workflow: 'extend_544', source_generation_id: parentId,
+    num_frames: 124, overlap_frames: 22, delivered_frames: 102,
+    width: 544, height: 960, prompt: resolvedPrompt, labels,
+    shots: [{ id: 'duration', start_frame: 0 }],
+  };
+  const checked = checkSceneValidation(parsed, { resolved: validResolved, warnings: [] }, { generationId: parentId, width: 544, height: 960 });
+  assert.equal(checked.mode, 'extend');
+  assert.equal(checked.deliveredFrames, 102);
+  assert.equal(checked.numFrames, 124);
+  assert.equal(checked.overlapFrames, 22);
+  assert.throws(() => checkSceneValidation(parsed, { resolved: { ...validResolved, overlap_frames: 16 } }), /genai_extend_overlap/);
+  assert.throws(() => checkSceneValidation(parsed, { resolved: { ...validResolved, width: 960, height: 544 } }), /genai_extend_resolution/);
+  assert.throws(() => checkSceneValidation(parsed, { resolved: { ...validResolved, num_frames: 136 } }), /genai_extend_frames/);
 });

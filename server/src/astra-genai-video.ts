@@ -19,7 +19,7 @@ import { atomicJson, canonicalPath } from './routing-files.js';
 import { lock } from 'proper-lockfile';
 import { GENAI_MSR_INLINE_MAX_BYTES, GENAI_FILE_GONE, GENAI_FILE_SCHEME, UPLOAD_MAX_BYTES, UPLOAD_VIDEO_MAX_BYTES, forgetGenaiUploads, genaiUploadable, uploadGenaiFile } from './astra-genai-upload.js';
 import { recordVideoSubmission } from './video-events.js';
-import { checkSceneValidation, checkSceneVoices, genaiSceneBody, genaiSceneFrames, genaiSceneSchema, H3_FRAMES, sceneFrames, type GenaiSceneArgs } from './genai-scene.js';
+import { checkSceneValidation, checkSceneVoices, genaiExtendFrames, genaiSceneBody, genaiSceneFrames, genaiSceneSchema, H3_EXTEND_FRAMES, H3_EXTEND_OVERLAP_FRAMES, H3_FRAMES, H3_GENERATION_ID_RE, sceneFrames, type GenaiSceneArgs } from './genai-scene.js';
 
 export { GENERATIONS_ROUTE };
 const GENERATION_MODES = { 'text-to-video': 'text2video', 'image-to-video': 'image2video', 'audio-to-video': 'audio2video', msr: 'msr', scene: 'scene', reference: 'reference2video' } as const;
@@ -599,15 +599,34 @@ let catalogCache: { origin: string; models: DeployedModel[]; at: number; ttl: nu
 export async function refreshGenaiVideoCatalog(force = false): Promise<DeployedModel[]> {
   const origin = astraGenaiBaseUrl();
   if (!force && catalogCache?.origin === origin && Date.now() - catalogCache.at < catalogCache.ttl) return catalogCache.models;
-  let models: DeployedModel[] = [], ttl = 60_000;
   try {
     // Image and speech rows have other shapes; each video row is read on its own.
     const rows = z.object({ data: z.array(z.unknown()) }).parse(await requestGenai('GET', '/v1/models', undefined, 15_000)).data;
-    models = rows.flatMap(row => { const read = deployedModel.safeParse(row); return read.success && read.data.kind !== 'image' && read.data.kind !== 'speech' ? [read.data] : []; });
-    ttl = 600_000;
-  } catch { /* Nothing is known; the plan says so and the gateway's own validation still decides. */ }
-  catalogCache = { origin, models, at: Date.now(), ttl };
-  return models;
+    const models = rows.flatMap(row => { const read = deployedModel.safeParse(row); return read.success && read.data.kind !== 'image' && read.data.kind !== 'speech' ? [read.data] : []; });
+    catalogCache = { origin, models, at: Date.now(), ttl: 600_000 };
+    return models;
+  } catch {
+    // Preserve an existing non-empty cache on transient failure rather than clobbering it.
+    if (catalogCache?.origin === origin && catalogCache.models.length) return catalogCache.models;
+    catalogCache = { origin, models: [], at: Date.now(), ttl: 60_000 };
+    return [];
+  }
+}
+/** Distinguish unreachable gateway (503) from a live gateway that does not advertise H3 extend (422). */
+export async function assertH3ExtendAvailable(): Promise<void> {
+  const origin = astraGenaiBaseUrl();
+  let rows: unknown[];
+  try {
+    rows = z.object({ data: z.array(z.unknown()) }).parse(await requestGenai('GET', '/v1/models', undefined, 15_000)).data;
+  } catch {
+    throw new GenaiRequestError('genai_h3_capabilities_unavailable: cannot verify minimax-h3 extend support before submission', true, 503);
+  }
+  const models = rows.flatMap(row => { const read = deployedModel.safeParse(row); return read.success && read.data.kind !== 'image' && read.data.kind !== 'speech' ? [read.data] : []; });
+  catalogCache = { origin, models, at: Date.now(), ttl: 600_000 };
+  const h3 = models.find(entry => entry.id === H3_VIDEO_MODEL);
+  if (!h3?.modes.includes('extend')) {
+    throw new GenaiRequestError('genai_h3_extend_unavailable: this gateway does not advertise minimax-h3 extend mode (requires H3_EXTEND=true and backend ready_extend)', true, 422);
+  }
 }
 const cachedModel = (id: string) => catalogCache?.origin === astraGenaiBaseUrl() ? catalogCache.models.find(model => model.id === id) : undefined;
 /** Does scene mode take voice samples on this model? Unknown counts as no. */
@@ -847,8 +866,11 @@ export function msrOutputContract(operation: string, args: Record<string,unknown
     : duration ? Math.ceil(duration * fps - 1e-9) : undefined;
   return mediaContract.parse({width:size[0]/scale,height:size[1]/scale,fps,frames,audio:args.generateAudio !== false});
 }
-/** What scene mode renders: the next 8k+1 frames with a soundtrack, at the requested size. */
+/** What scene or extend mode renders at 544p: scene renders 17k+5 (or LTX 8k+1); extend returns trimmed 17k delivered frames. */
 function sceneNativeContract(args: GenaiSceneArgs) {
+  if (args.extendReceiptPath || args.extendGenerationId) {
+    return mediaContract.parse({ ...sides(args.resolution), fps: args.fps, frames: genaiExtendFrames(sceneFrames(args), args.holdToMinDuration), audio: true, channels: 2 });
+  }
   return mediaContract.parse({ ...sides(args.resolution), fps: args.fps, frames: genaiSceneFrames(sceneFrames(args), args.model, args.holdToMinDuration), audio: true });
 }
 
@@ -885,6 +907,10 @@ const receiptSchema = z.object({
   expected: mediaContract.optional(), native: mediaContract.optional(),
   h3Stage: z.union([z.literal(0), z.literal(1), z.literal(2)]).optional(),
   sourceJobId: z.string().optional(),
+  extendSourceJobId: z.string().optional(),
+  overlapFrames: z.number().int().nonnegative().optional(),
+  untrimmedFrames: z.number().int().positive().optional(),
+  trimStartFrames: z.number().int().nonnegative().optional(),
   requestId: z.string().optional(), requestPath: z.string().optional(),
   submittedSha256: z.string().regex(/^[a-f0-9]{64}$/).optional(),
   submittedAt: z.string().optional(),
@@ -929,12 +955,30 @@ async function replayScene(receipt: Receipt, receiptPath: string, signal?: Abort
   return linked;
 }
 
-/** Cut a scene's rendered clip back to the storyboard's frames, and drop its soundtrack when the plan asks. */
-function deliverScene(native: string, expected: MediaContract, cut: string) {
+/** Cut a scene's rendered clip back to the storyboard's frames, optionally trimming leading overlap frames, and drop its soundtrack when the plan asks. */
+function deliverScene(native: string, expected: MediaContract, cut: string, trimStartFrames = 0) {
   const seconds = expected.frames! / expected.fps;
+  if (trimStartFrames > 0) {
+    const startSec = (trimStartFrames / expected.fps).toFixed(9);
+    const durSec = seconds.toFixed(9);
+    const vFilter = `[0:v:0]trim=start_frame=${trimStartFrames}:end_frame=${trimStartFrames + expected.frames!},setpts=PTS-STARTPTS[v]`;
+    const filter = expected.audio
+      ? `${vFilter};[0:a:0]atrim=start=${startSec}:duration=${durSec},asetpts=PTS-STARTPTS[a]`
+      : vFilter;
+    execFileSync('ffmpeg', [
+      '-nostdin', '-v', 'error', '-n', '-i', native,
+      '-filter_complex', filter,
+      '-map', '[v]', ...(expected.audio ? ['-map', '[a]'] : []),
+      '-frames:v', String(expected.frames),
+      '-c:v', 'libx264', '-crf', '16', '-preset', 'fast',
+      ...(expected.audio ? ['-c:a', 'aac', '-b:a', '192k'] : ['-an']),
+      '-movflags', '+faststart', cut,
+    ], { timeout: 300_000 });
+    return;
+  }
   execFileSync('ffmpeg', ['-nostdin', '-v', 'error', '-n', '-i', native, '-map', '0:v:0', ...(expected.audio ? ['-map', '0:a:0'] : []),
     '-frames:v', String(expected.frames), '-t', String(seconds), '-c:v', 'libx264', '-crf', '16', '-preset', 'fast',
-    ...(expected.audio ? ['-c:a', 'aac', '-b:a', '192k'] : ['-an']), '-movflags', '+faststart', cut], { timeout: 120_000 });
+    ...(expected.audio ? ['-c:a', 'aac', '-b:a', '192k'] : ['-an']), '-movflags', '+faststart', cut], { timeout: 300_000 });
 }
 
 /** Strip the generated soundtrack losslessly when a caller requests a muted H3 clip of unchanged length. */
@@ -943,7 +987,7 @@ function muteVideo(native: string, cut: string) {
     '-c:v', 'copy', '-an', '-movflags', '+faststart', cut], { timeout: 120_000 });
 }
 
-const REPLAYABLE_OPERATIONS = new Set(['scene', 'video2video', 'h3-upscale', 'text2video', 'image2video', 'reference2video']);
+const REPLAYABLE_OPERATIONS = new Set(['scene', 'extend', 'video2video', 'h3-upscale', 'text2video', 'image2video', 'reference2video']);
 
 export async function getGenaiVideoStatus(input: z.infer<typeof genaiVideoStatusSchema> & {onJobCompleted?: () => void; signal?: AbortSignal}, planned?:MediaContract, binding?:{target:string; jobId?:string}): Promise<{
   jobId:string; status:string; videoPath?:string; nativePath?:string; downloaded:boolean; review:'not_reviewed'; storyboardUpdate?:Awaited<ReturnType<typeof refreshUpscaledReview>>;
@@ -988,7 +1032,7 @@ export async function getGenaiVideoStatus(input: z.infer<typeof genaiVideoStatus
   }
   const job = generationSchema.parse(await requestGenai('GET', GENERATIONS_ROUTE + '/' + encodeURIComponent(jobId)));
   if (job.id !== jobId) throw new Error('GenAI status job ID mismatch');
-  if (H3_COMMON_MODES.has(receipt.operation)) {
+  if (H3_COMMON_MODES.has(receipt.operation) || receipt.operation === 'extend') {
     if (typeof job.model === 'string' && receipt.model && job.model !== receipt.model)
       throw new Error('GenAI status model mismatch');
     if (typeof job.mode === 'string' && job.mode !== receipt.operation)
@@ -1002,6 +1046,9 @@ export async function getGenaiVideoStatus(input: z.infer<typeof genaiVideoStatus
   const output = job.outputs[0];
   if (!output) throw new Error(job.result_expired ? 'GenAI result expired after 24 hours; the gateway no longer holds the clip. Retain the receipt, do not resubmit.'
     : 'GenAI completed without an output URL; retain the receipt, do not resubmit.');
+  if (receipt.operation === 'h3-upscale' && receipt.overlapFrames !== undefined && output.overlap_frames !== receipt.overlapFrames) {
+    throw new Error(`GenAI H3 upscale overlap_frames mismatch: expected ${receipt.overlapFrames}, got ${String(output.overlap_frames)}`);
+  }
   let bytes: Buffer;
   if (output.authentication === 'gateway_token') {
     const url = new URL(output.url, astraGenaiBaseUrl() + '/');
@@ -1024,8 +1071,9 @@ export async function getGenaiVideoStatus(input: z.infer<typeof genaiVideoStatus
     if (receipt.native) {
       checkOutput(temp, receipt.native, true);
       if (!expected) throw new Error('GenAI scene receipt has no delivery contract; retain the receipt');
-      if (expected.frames !== receipt.native.frames) {
-        deliverScene(temp, expected, cut);
+      const trimStart = receipt.trimStartFrames ?? 0;
+      if (expected.frames !== receipt.native.frames || trimStart > 0) {
+        deliverScene(temp, expected, cut, trimStart);
         checkOutput(cut, expected, true);
         delivered = cut;
       } else if (expected.audio !== receipt.native.audio) {
@@ -1490,8 +1538,42 @@ export async function generateGenaiVideo(operation: Operation, input: unknown, s
   return finish();
 }
 
+/** Verify a local H3 544p draft/extend receipt before using it as an extend_544 parent. */
+export function resolveH3ExtendParent(receiptPath: string) {
+  const resolved = path.resolve(receiptPath);
+  if (!fs.existsSync(resolved)) throw new Error('extend_parent_missing: parent H3 receipt not found at ' + resolved);
+  const parent = receiptSchema.parse(JSON.parse(fs.readFileSync(resolved, 'utf8')));
+  if (parent.baseUrl !== astraGenaiBaseUrl() || parent.model !== H3_VIDEO_MODEL ||
+      parent.h3Stage !== 0 || !['scene', 'reference2video', 'extend'].includes(parent.operation) ||
+      parent.status !== 'completed' || !parent.jobId || !H3_GENERATION_ID_RE.test(parent.jobId) ||
+      !parent.native?.width || !parent.native?.height || !parent.expected?.frames || !parent.native?.frames) {
+    throw new Error('extend_parent_invalid: H3 extend requires a completed 544p H3 draft or extend receipt from this gateway.');
+  }
+  const size = parent.native.width + 'x' + parent.native.height;
+  if (!(H3_DRAFT_SIZES as readonly string[]).includes(size)) {
+    throw new Error('extend_parent_invalid: parent H3 draft canvas must be 960x544 or 544x960.');
+  }
+  if (!fs.existsSync(parent.videoPath) || !parent.sha256 ||
+      createHash('sha256').update(fs.readFileSync(parent.videoPath)).digest('hex') !== parent.sha256) {
+    throw new Error('extend_parent_changed: parent H3 clip is missing or its bytes differ from its receipt.');
+  }
+  if (parent.expected.frames !== parent.native.frames) {
+    throw new Error(`extend_parent_tail_trimmed: parent clip was trimmed to ${parent.expected.frames} of ${parent.native.frames} native frames; extend_544 continues from the untrimmed checkpoint tail and would jump.`);
+  }
+  return {
+    generationId: parent.jobId,
+    width: parent.native.width,
+    height: parent.native.height,
+    videoPath: fs.realpathSync(parent.videoPath),
+    sha256: parent.sha256,
+    receiptPath: fs.realpathSync(resolved),
+    receipt: parent,
+  };
+}
+
 export function localGenaiSceneBody(args:GenaiSceneArgs) {
-  if (args.sourceVideoPath) requireH3Origin();
+  if (args.sourceVideoPath || args.extendReceiptPath || args.extendGenerationId) requireH3Origin();
+  const extendParentId = args.extendReceiptPath ? resolveH3ExtendParent(args.extendReceiptPath).generationId : args.extendGenerationId;
   return genaiSceneBody(args,(file,kind) => {
     if (kind === 'image') return genaiSourceUri(undefined,file);
     if (kind === 'audio') return genaiAudioUri(undefined,file);
@@ -1500,14 +1582,20 @@ export function localGenaiSceneBody(args:GenaiSceneArgs) {
     if (bytes.length < 12 || bytes.toString('ascii',4,8) !== 'ftyp')
       throw new Error('genai_edit_source: provide a local MP4 video for ' + path.basename(file));
     return 'data:video/mp4;base64,' + bytes.toString('base64');
-  });
+  }, extendParentId);
 }
 
-/** One storyboard scene or explicit source edit per job. The exact body is kept beside the receipt and travels with an X-Request-Id
+/** One storyboard scene, H3 long-take extend, or explicit source edit per job. The exact body is kept beside the receipt and travels with an X-Request-Id
  * derived from it, so a lost response is recovered by replaying it (see `replayScene`). */
 async function generateGenaiScene(args: GenaiSceneArgs, signal?: AbortSignal, polling: Polling = {}) {
   requireAstraGenaiKey();
   if (args.model === 'minimax-h3') requireH3Origin();
+  const isExtend = Boolean(args.extendReceiptPath || args.extendGenerationId);
+  const extendParent = args.extendReceiptPath ? resolveH3ExtendParent(args.extendReceiptPath) : undefined;
+  const extendParentId = extendParent?.generationId ?? args.extendGenerationId;
+  if (extendParent && `${extendParent.width}x${extendParent.height}` !== args.resolution) {
+    throw new Error(`genai_extend_resolution: parent receipt canvas is ${extendParent.width}x${extendParent.height}; request expects ${args.resolution}`);
+  }
   checkSceneVoices(args);
   const local = localGenaiSceneBody(args);
   const fingerprint = createHash('sha256').update(JSON.stringify(local)).digest('hex');
@@ -1528,12 +1616,17 @@ async function generateGenaiScene(args: GenaiSceneArgs, signal?: AbortSignal, po
   }
   if (fs.existsSync(videoPath)) throw new Error('GenAI output already exists');
   requireEpisodeDispatch('video', videoPath, args);
+  if (isExtend) await assertH3ExtendAvailable();
   // The gateway compiles the scene once more; a scene whose labels, length or cuts moved since planning is not submitted.
   // Nothing exists yet, so any failure here closes the request without a job.
   let submitted: ReturnType<typeof genaiSceneBody>;
   try {
     submitted = await prepareGenaiSources(local);
-    checkSceneValidation(args, await requestGenai('POST', GENERATIONS_ROUTE + '/validate', submitted, 120_000));
+    checkSceneValidation(
+      args,
+      await requestGenai('POST', GENERATIONS_ROUTE + '/validate', submitted, 120_000),
+      isExtend && extendParentId ? { generationId: extendParentId, width: extendParent?.width, height: extendParent?.height } : undefined,
+    );
   } catch (error) {
     throw new GenaiRequestError((error instanceof Error ? error.message : String(error)) + '; no generation was requested', true,
       error instanceof GenaiRequestError ? error.httpStatus : 422);
@@ -1544,10 +1637,12 @@ async function generateGenaiScene(args: GenaiSceneArgs, signal?: AbortSignal, po
     fs.writeFileSync(requestPath, JSON.stringify(submitted), { flag: 'wx', mode: 0o600 });
     // The ID names this output as well as the body. The gateway ties an ID to its first job even after that job fails, so a
     // new plan of the same scene (a retry, under a new request and filename) must not share it.
-    const requestId = 'scene-' + createHash('sha256').update(fingerprint + '\n' + videoPath).digest('hex');
+    const requestId = (isExtend ? 'extend-' : 'scene-') + createHash('sha256').update(fingerprint + '\n' + videoPath).digest('hex');
+    const native = sceneNativeContract(args);
     const receipt = { version: 1 as const, baseUrl: astraGenaiBaseUrl(), operation:local.mode, fingerprint, videoPath, expected,
       ...(args.model === 'minimax-h3' ? {model:args.model, ...(args.sourceVideoPath ? {} : {h3Stage:0})} : {}),
-      native: sceneNativeContract(args), requestId, requestPath, submittedAt: new Date().toISOString(), status: 'submitting' as const };
+      ...(isExtend && extendParentId ? { sourceJobId: extendParentId, overlapFrames: H3_EXTEND_OVERLAP_FRAMES, untrimmedFrames: native.frames! + H3_EXTEND_OVERLAP_FRAMES } : {}),
+      native, requestId, requestPath, submittedAt: new Date().toISOString(), status: 'submitting' as const };
     if (!claimReceipt(receiptPath, receipt)) {
       fs.rmSync(requestPath, { force: true });
       throw new Error('GenAI receipt appeared during validation. Resume the existing submission.');
@@ -1557,6 +1652,9 @@ async function generateGenaiScene(args: GenaiSceneArgs, signal?: AbortSignal, po
     catch (error) {
       // An explicit refusal made no job. Anything else leaves the receipt, and video_status replays the same request.
       if (error instanceof GenaiSubmissionCancelled || (error instanceof GenaiRequestError && error.terminal)) { fs.rmSync(receiptPath, { force: true }); fs.rmSync(requestPath, { force: true }); }
+      if (isExtend && error instanceof GenaiRequestError && error.httpStatus === 422 && /checkpoint expired/i.test(error.message)) {
+        throw new GenaiRequestError('extend_parent_checkpoint_expired: the parent 544p H3 checkpoint expired on the gateway; regenerate and select a fresh 544p parent take before extending again.', true, 422);
+      }
       throw error;
     }
     atomicJson(receiptPath, { ...receipt, jobId, status: 'submitted' });
@@ -1583,9 +1681,9 @@ export async function upscaleH3Video(input: unknown) {
   let current = path.resolve(receiptPath);
   let parent = receiptSchema.parse(JSON.parse(fs.readFileSync(current, 'utf8')));
   if (parent.baseUrl !== astraGenaiBaseUrl() || parent.model !== 'minimax-h3' ||
-      !['scene', 'reference2video', 'h3-upscale'].includes(parent.operation) ||
+      !['scene', 'reference2video', 'extend', 'h3-upscale'].includes(parent.operation) ||
       !parent.native?.width || !parent.native?.height || !parent.expected?.width || !parent.expected?.height || parent.h3Stage === undefined)
-    throw new Error('Use the receipt of a staged H3 scene or draft_544 reference2video from this gateway.');
+    throw new Error('Use the receipt of a staged H3 scene, extend, or draft_544 reference2video from this gateway.');
   const firstLevel = parent.h3Stage;
   if (firstLevel > level) throw new Error('The receipt is already above the requested level.');
   let result=await pollGenaiJob(() => getGenaiVideoStatus({receiptPath:current, download:true}),
@@ -1599,8 +1697,11 @@ export async function upscaleH3Video(input: unknown) {
     const videoPath = parent.videoPath.replace(/\.mp4$/i, '') + '.level' + next + '.mp4';
     current = videoPath + '.astra-genai.json';
     const twice = (media: MediaContract) => ({...media, width:media.width!*2, height:media.height!*2});
+    const overlap = parent.overlapFrames ?? 0;
+    const untrimmedFrames = parent.untrimmedFrames ?? parent.native!.frames!;
+    const extendSourceJobId = parent.operation === 'extend' ? parent.sourceJobId : parent.extendSourceJobId;
     const expectedNext = twice(parent.expected!);
-    const nativeNext = twice(parent.native!);
+    const nativeNext = {...twice(parent.native!), frames: overlap > 0 ? untrimmedFrames : parent.native!.frames};
     const requestPath = current + '.' + fingerprint + '.request.json';
     if (!fs.existsSync(current)) {
       if (fs.existsSync(videoPath)) throw new Error('H3 upscale output already exists without its receipt.');
@@ -1609,11 +1710,14 @@ export async function upscaleH3Video(input: unknown) {
         sourceJobId:parent.jobId, baseUrl:parent.baseUrl, videoPath, fingerprint, requestPath,
         submittedSha256:createHash('sha256').update(fs.readFileSync(requestPath, 'utf8')).digest('hex'),
         submittedAt:new Date().toISOString(), requestId:'h3-upscale-'+fingerprint, status:'submitting',
+        ...(overlap > 0 ? {overlapFrames:overlap, untrimmedFrames, trimStartFrames:overlap} : {}),
+        ...(extendSourceJobId ? {extendSourceJobId} : {}),
         expected:expectedNext, native:nativeNext});
     }
     const saved = receiptSchema.parse(JSON.parse(fs.readFileSync(current,'utf8')));
     if (saved.fingerprint !== fingerprint || saved.sourceJobId !== parent.jobId || saved.baseUrl !== parent.baseUrl ||
         saved.videoPath !== videoPath || saved.h3Stage !== next || saved.operation !== 'h3-upscale' ||
+        (saved.overlapFrames ?? 0) !== overlap || (saved.trimStartFrames ?? 0) !== overlap ||
         JSON.stringify(saved.expected) !== JSON.stringify(expectedNext) ||
         JSON.stringify(saved.native) !== JSON.stringify(nativeNext))
       throw new Error('H3 upscale receipt belongs to a different source.');

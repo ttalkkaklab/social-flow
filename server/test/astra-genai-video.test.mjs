@@ -821,3 +821,159 @@ test('MiniMax H3 reference2video preserves request-order labels (including video
   fs.writeFileSync(directReceiptPath, JSON.stringify({ ...draftReceipt, h3Stage: undefined }));
   await assert.rejects(upscaleH3Video({ receiptPath: directReceiptPath, level: 1 }), /draft_544/);
 });
+
+test('H3 extend_544 validates parent receipt, trims leading 22 overlap frames on upscale, and maps expired checkpoint 422', async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'genai-h3-extend-'));
+  const previousFetch = globalThis.fetch;
+  const previousKey = config.astraGenaiApiKey;
+  const previousUrl = process.env.ASTRA_GENAI_URL;
+  t.after(() => {
+    globalThis.fetch = previousFetch;
+    config.astraGenaiApiKey = previousKey;
+    if (previousUrl === undefined) delete process.env.ASTRA_GENAI_URL; else process.env.ASTRA_GENAI_URL = previousUrl;
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+  config.astraGenaiApiKey = 'gk_test';
+  delete process.env.ASTRA_GENAI_URL;
+
+  const img = path.join(dir, 'hero.png');
+  fs.writeFileSync(img, Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aXioAAAAASUVORK5CYII=', 'base64'));
+  const makeClip = (w, h, frames, name) => {
+    const file = path.join(dir, name);
+    execFileSync('ffmpeg', [
+      '-v', 'error', '-f', 'lavfi', '-i', `color=s=${w}x${h}:r=24`,
+      '-f', 'lavfi', '-i', 'sine=frequency=440:sample_rate=48000',
+      '-ac', '2', '-frames:v', String(frames), '-t', String(frames / 24),
+      '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-shortest', file,
+    ]);
+    return file;
+  };
+  const parentId = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+  const extendId = 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
+  const upscaleId = 'cccccccccccccccccccccccccccccccc';
+  const parentMp4 = makeClip(544, 960, 124, 'parent.mp4');
+  const parentSha = createHash('sha256').update(fs.readFileSync(parentMp4)).digest('hex');
+  const parentReceiptPath = parentMp4 + '.astra-genai.json';
+  const parentReceipt = {
+    version: 1, baseUrl: 'https://genai.astravision.co.kr', operation: 'scene', model: 'minimax-h3', h3Stage: 0,
+    fingerprint: 'f'.repeat(64), videoPath: parentMp4, jobId: parentId, status: 'completed', sha256: parentSha,
+    expected: { width: 544, height: 960, fps: 24, frames: 124, audio: true },
+    native: { width: 544, height: 960, fps: 24, frames: 124, audio: true },
+  };
+  fs.writeFileSync(parentReceiptPath, JSON.stringify(parentReceipt));
+
+  // Tail-trimmed parent receipt is refused before any gateway call.
+  const trimmedReceiptPath = path.join(dir, 'trimmed.mp4.astra-genai.json');
+  fs.writeFileSync(trimmedReceiptPath, JSON.stringify({ ...parentReceipt, expected: { ...parentReceipt.expected, frames: 100 } }));
+  await assert.rejects(generateGenaiVideo('scene', {
+    model: 'minimax-h3', resolution: '544x960', extendReceiptPath: trimmedReceiptPath,
+    prompt: '{hero.face} continues walking.', cast: [{ id: 'hero', images: [{ role: 'face', imagePath: img }] }],
+    shots: [{ id: 'duration', frames: 102 }], reserveUsd: 0, outputPath: dir, filename: 'refused.mp4',
+  }), /extend_parent_tail_trimmed/);
+
+  // Gateway without 'extend' in minimax-h3.modes refuses cleanly with 422 before submitting.
+  globalThis.fetch = async url => {
+    if (route(url) === '/v1/models') return Response.json({ data: [{ id: 'minimax-h3', kind: 'video', modes: ['scene', 'upscale'] }] });
+    throw new Error('should not call ' + route(url));
+  };
+  await assert.rejects(generateGenaiVideo('scene', {
+    model: 'minimax-h3', resolution: '544x960', extendReceiptPath: parentReceiptPath,
+    prompt: '{hero.face} continues walking.', cast: [{ id: 'hero', images: [{ role: 'face', imagePath: img }] }],
+    shots: [{ id: 'duration', frames: 102 }], reserveUsd: 0, outputPath: dir, filename: 'no-extend.mp4',
+  }), /genai_h3_extend_unavailable/);
+
+  const ext544Bytes = fs.readFileSync(makeClip(544, 960, 102, 'gw-ext544.mp4'));
+  const up1088Bytes = fs.readFileSync(makeClip(1088, 1920, 124, 'gw-up1088.mp4')); // 102 delivered + 22 leading overlap
+  let expiredNext = false;
+  globalThis.fetch = async (url, options) => {
+    const endpoint = route(url);
+    if (endpoint === '/v1/models') {
+      return Response.json({ data: [{ id: 'minimax-h3', kind: 'video', modes: ['scene', 'extend', 'upscale'] }] });
+    }
+    if (endpoint === '/v1/uploads') {
+      const { sha256: digest, size } = JSON.parse(options.body);
+      return Response.json({ upload_id: digest, chunk_size: 65536, chunks: Math.ceil(size / 65536) });
+    }
+    if (endpoint.includes('/chunks/')) return Response.json({});
+    if (endpoint.endsWith('/complete')) {
+      const id = endpoint.split('/')[3];
+      return Response.json({ file_id: id, uri: 'genai-file://' + id });
+    }
+    if (endpoint === '/v1/generations/validate') {
+      const req = JSON.parse(options.body);
+      assert.equal(req.mode, 'extend');
+      assert.equal(req.input.generation_id, parentId);
+      assert.equal('width' in req.parameters, false);
+      return Response.json({
+        resolved: {
+          workflow: 'extend_544', source_generation_id: parentId,
+          num_frames: 124, overlap_frames: 22, delivered_frames: 102,
+          width: 544, height: 960, prompt: '<Picture 1> continues walking.',
+          labels: { 'hero.face': '<Picture 1>' }, shots: [{ id: 'duration', start_frame: 0 }],
+        },
+        warnings: [],
+      });
+    }
+    if (endpoint === '/v1/generations') {
+      const req = JSON.parse(options.body);
+      if (req.mode === 'extend') {
+        if (expiredNext) {
+          return Response.json({ error: { code: 'invalid_input', message: 'input.generation_id: source checkpoint expired' } }, { status: 422 });
+        }
+        return Response.json({ id: extendId }, { status: 202 });
+      }
+      if (req.mode === 'upscale') {
+        assert.equal(req.input.generation_id, extendId);
+        assert.equal(req.parameters.level, 1);
+        return Response.json({ id: upscaleId }, { status: 202 });
+      }
+    }
+    if (endpoint === '/v1/generations/' + extendId) {
+      return Response.json({ id: extendId, model: 'minimax-h3', mode: 'extend', status: 'succeeded', outputs: [{ url: 'https://genai.astravision.co.kr/results/ext544.mp4' }] });
+    }
+    if (endpoint === '/v1/generations/' + upscaleId) {
+      return Response.json({ id: upscaleId, model: 'minimax-h3', mode: 'upscale', status: 'succeeded', outputs: [{ url: 'https://genai.astravision.co.kr/results/up1088.mp4', overlap_frames: 22 }] });
+    }
+    if (endpoint === '/results/ext544.mp4') return new Response(ext544Bytes);
+    if (endpoint === '/results/up1088.mp4') return new Response(up1088Bytes);
+    throw new Error('unexpected route ' + endpoint);
+  };
+
+  const extRes = await generateGenaiVideo('scene', {
+    model: 'minimax-h3', resolution: '544x960', extendReceiptPath: parentReceiptPath,
+    prompt: '{hero.face} continues walking.', cast: [{ id: 'hero', images: [{ role: 'face', imagePath: img }] }],
+    shots: [{ id: 'duration', frames: 102 }], reserveUsd: 0, outputPath: dir, filename: 'seg2.mp4',
+  });
+  const extReceipt = JSON.parse(fs.readFileSync(extRes.receiptPath, 'utf8'));
+  assert.equal(extReceipt.operation, 'extend');
+  assert.equal(extReceipt.h3Stage, 0);
+  assert.equal(extReceipt.sourceJobId, parentId);
+  assert.equal(extReceipt.overlapFrames, 22);
+  assert.equal(extReceipt.untrimmedFrames, 124);
+  assert.equal(extReceipt.native.frames, 102);
+
+  // Upscaling the extended take verifies overlap_frames=22, trims leading 22 frames + audio from delivered file, and retains 124f untrimmed .native.mp4.
+  const upRes = await upscaleH3Video({ receiptPath: extRes.receiptPath, level: 1 });
+  assert.equal(upRes.level, 1);
+  assert.equal(upRes.width, 1088);
+  assert.equal(upRes.height, 1920);
+  const upReceipt = JSON.parse(fs.readFileSync(upRes.receiptPath, 'utf8'));
+  assert.equal(upReceipt.overlapFrames, 22);
+  assert.equal(upReceipt.trimStartFrames, 22);
+  assert.equal(upReceipt.native.frames, 124);
+  assert.equal(upReceipt.expected.frames, 102);
+  assert.ok(upReceipt.nativePath && fs.existsSync(upReceipt.nativePath));
+  const probeFrames = file => Number(JSON.parse(execFileSync('ffprobe', ['-v', 'error', '-count_frames', '-select_streams', 'v:0', '-show_entries', 'stream=nb_read_frames', '-of', 'json', file], { encoding: 'utf8' })).streams[0].nb_read_frames);
+  assert.equal(probeFrames(upRes.videoPath), 102);
+  assert.equal(probeFrames(upReceipt.nativePath), 124);
+
+  // Expired checkpoint 422 surfaces a clear terminal error and cleans up the receipt.
+  expiredNext = true;
+  const expiredOut = path.join(dir, 'expired.mp4');
+  await assert.rejects(generateGenaiVideo('scene', {
+    model: 'minimax-h3', resolution: '544x960', extendReceiptPath: parentReceiptPath,
+    prompt: '{hero.face} continues walking.', cast: [{ id: 'hero', images: [{ role: 'face', imagePath: img }] }],
+    shots: [{ id: 'duration', frames: 102 }], reserveUsd: 0, outputPath: dir, filename: 'expired.mp4',
+  }), /extend_parent_checkpoint_expired/);
+  assert.equal(fs.existsSync(expiredOut + '.astra-genai.json'), false);
+});

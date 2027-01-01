@@ -89625,7 +89625,11 @@ var init_astra_genai_client = __esm({
     generationSchema = external_exports.object({
       id: external_exports.string().min(1),
       status: external_exports.enum(["queued", "running", "succeeded", "failed", "cancelled"]),
-      outputs: external_exports.array(external_exports.object({ url: external_exports.string().min(1), authentication: external_exports.string().optional() }).passthrough()).default([]),
+      outputs: external_exports.array(external_exports.object({
+        url: external_exports.string().min(1),
+        authentication: external_exports.string().optional(),
+        overlap_frames: external_exports.number().int().nonnegative().optional()
+      }).passthrough()).default([]),
       error: external_exports.object({ code: external_exports.string().optional(), message: external_exports.string().optional() }).passthrough().nullish(),
       result_expired: external_exports.boolean().optional()
     }).passthrough();
@@ -94592,8 +94596,9 @@ var init_msr_opening = __esm({
     );
     sceneContinuationSchema = external_exports.union([
       external_exports.object({ sourceVideoPath: external_exports.string().trim().min(1) }).strict(),
-      external_exports.object({ previousVideoId: external_exports.string().trim().min(1) }).strict()
-    ]).describe("Explicit continuation from a prior clip (local path or verified provider video ID). Strict XOR.");
+      external_exports.object({ previousVideoId: external_exports.string().trim().min(1) }).strict(),
+      external_exports.object({ previousShotId: external_exports.string().trim().min(1) }).strict()
+    ]).describe("Explicit continuation from a prior clip (local path, verified provider video ID, or immediately preceding shot ID on gateway MiniMax H3). Strict XOR.");
     actionGuidesSchema = external_exports.array(external_exports.string().trim().min(1)).min(1).max(9).describe("Ordered production stills for one continuous gateway H3 shot (matching guideFrames[].id, momentIds[0], guide-N or storyboard-relative path, starting with the opening).");
     sceneVideoDirectionSchema = external_exports.object({
       actionPace: external_exports.enum(["continuous", "authored"]).optional(),
@@ -96899,6 +96904,10 @@ var init_scene_prompt = __esm({
 import { execFileSync as execFileSync14 } from "node:child_process";
 import { statSync as statSync18 } from "node:fs";
 import path19 from "node:path";
+function genaiExtendFrames(frames2, holdToMinDuration = false) {
+  const rounded2 = H3_EXTEND_FRAMES.step * Math.ceil(Math.max(1, frames2) / H3_EXTEND_FRAMES.step);
+  return holdToMinDuration ? Math.max(H3_EXTEND_FRAMES.min, rounded2) : rounded2;
+}
 function genaiSceneFrames(frames2, model3, holdToMinDuration = false) {
   if (model3 === "minimax-h3") {
     const rounded2 = H3_FRAMES.step * Math.ceil(Math.max(0, frames2 - H3_FRAMES.offset) / H3_FRAMES.step) + H3_FRAMES.offset;
@@ -96963,8 +96972,32 @@ function resolveScenePrompt2(prompt, labels) {
     throw new Error("placeholder_unresolved: " + token + " names no input of this scene");
   });
 }
-function genaiSceneBody(args, uri) {
+function genaiSceneBody(args, uri, extendGenerationId) {
   const [width, height] = args.resolution.split("x").map(Number);
+  if (args.extendReceiptPath || args.extendGenerationId) {
+    const generationId = extendGenerationId ?? args.extendGenerationId;
+    if (!generationId || !H3_GENERATION_ID_RE.test(generationId))
+      throw new Error("genai_extend_source: a 32-character hex H3 parent generation_id is required.");
+    const tail2 = args.holdToMinDuration ? Math.max(0, H3_EXTEND_FRAMES.min - sceneFrames(args)) : 0;
+    const shot2 = args.shots[0];
+    return {
+      kind: "video",
+      model: "minimax-h3",
+      mode: "extend",
+      input: {
+        generation_id: generationId,
+        prompt: args.prompt,
+        cast: args.cast.map((member) => ({
+          id: member.id,
+          images: member.images.map((image2) => ({ role: image2.role, uri: uri(image2.imagePath, "image") })),
+          ...member.voicePath ? { voice: { uri: uri(member.voicePath, "audio") } } : {}
+        })),
+        references: args.references.map((ref2) => ({ id: ref2.id, role: ref2.role, uri: uri(ref2.imagePath, "image") })),
+        shots: [{ id: shot2.id, seconds: (shot2.frames + tail2) / args.fps }]
+      },
+      parameters: { fps: args.fps, ...args.seed === void 0 ? {} : { seed: args.seed } }
+    };
+  }
   if (args.sourceVideoPath) {
     const asset2 = (file3, type) => ({ type, url: uri(file3, type) });
     const references = [
@@ -97018,7 +97051,54 @@ function genaiSceneBody(args, uri) {
     }
   };
 }
-function checkSceneValidation(args, result2) {
+function checkSceneValidation(args, result2, extendParent) {
+  if (args.extendReceiptPath || args.extendGenerationId) {
+    const { resolved: resolved2, warnings: warnings2 } = external_exports.object({
+      resolved: external_exports.object({
+        workflow: external_exports.literal("extend_544"),
+        source_generation_id: external_exports.string().regex(H3_GENERATION_ID_RE),
+        num_frames: external_exports.number().int().positive(),
+        overlap_frames: external_exports.number().int().nonnegative(),
+        delivered_frames: external_exports.number().int().positive(),
+        prompt: external_exports.string(),
+        labels: external_exports.record(external_exports.string()),
+        width: external_exports.number().int().positive(),
+        height: external_exports.number().int().positive(),
+        shots: external_exports.array(external_exports.object({ id: external_exports.string(), start_frame: external_exports.number().int() }).passthrough())
+      }).passthrough(),
+      warnings: sceneValidationSchema.shape.warnings
+    }).parse(result2);
+    const expectedParentId = extendParent?.generationId ?? args.extendGenerationId;
+    if (expectedParentId && resolved2.source_generation_id !== expectedParentId)
+      throw new Error("genai_extend_source: gateway resolved a different parent generation_id than the plan");
+    if (resolved2.overlap_frames !== H3_EXTEND_OVERLAP_FRAMES)
+      throw new Error(`genai_extend_overlap: gateway resolved ${resolved2.overlap_frames} overlap frames; expected ${H3_EXTEND_OVERLAP_FRAMES}`);
+    const expectedDelivered = genaiExtendFrames(sceneFrames(args), args.holdToMinDuration);
+    if (resolved2.delivered_frames !== expectedDelivered || resolved2.num_frames !== expectedDelivered + H3_EXTEND_OVERLAP_FRAMES)
+      throw new Error(`genai_extend_frames: gateway renders ${resolved2.delivered_frames} delivered (${resolved2.num_frames} total) frames; expected ${expectedDelivered} delivered (${expectedDelivered + H3_EXTEND_OVERLAP_FRAMES} total)`);
+    const expectedPrompt = resolveScenePrompt2(args.prompt, sceneLabels(args));
+    if (resolved2.prompt !== expectedPrompt)
+      throw new Error("genai_scene_labels: the gateway numbers this extend segment differently from the plan");
+    if (resolved2.shots.length !== 1 || resolved2.shots[0].id !== args.shots[0].id || resolved2.shots[0].start_frame !== 0)
+      throw new Error("genai_scene_cuts: the gateway did not confirm the single extend shot at frame 0");
+    const resolvedSize = resolved2.width + "x" + resolved2.height;
+    if (!["960x544", "544x960"].includes(resolvedSize) || resolvedSize !== args.resolution)
+      throw new Error(`genai_extend_resolution: gateway inherited ${resolvedSize}; plan expects ${args.resolution}`);
+    if (extendParent?.width && extendParent?.height && (resolved2.width !== extendParent.width || resolved2.height !== extendParent.height))
+      throw new Error(`genai_extend_resolution: gateway inherited ${resolvedSize}; parent receipt recorded ${extendParent.width}x${extendParent.height}`);
+    return {
+      mode: "extend",
+      prompt: resolved2.prompt,
+      numFrames: resolved2.num_frames,
+      deliveredFrames: resolved2.delivered_frames,
+      overlapFrames: resolved2.overlap_frames,
+      sourceGenerationId: resolved2.source_generation_id,
+      width: resolved2.width,
+      height: resolved2.height,
+      labels: resolved2.labels,
+      warnings: warnings2
+    };
+  }
   if (args.sourceVideoPath) {
     const { resolved: resolved2, warnings: warnings2 } = external_exports.object({
       resolved: external_exports.object({
@@ -97102,7 +97182,7 @@ function sceneArgsFromComposed(composed) {
   }
   return { prompt, cast: members, references, shots: composed.shots.map((shot2) => ({ ...shot2 })), keys: rename2 };
 }
-var GENAI_SCENE_MODELS, GENAI_SCENE_FRAMES, H3_FRAMES, LIMITS, H3_SCENE_PICTURES, id2, role, file2, h3InferenceSteps, h3ReferenceImageShortEdge, resolution2, genaiSceneSchema, GENAI_SCENE_VOICE_SECONDS, sceneFrames, sceneValidationSchema;
+var GENAI_SCENE_MODELS, GENAI_SCENE_FRAMES, H3_FRAMES, H3_EXTEND_OVERLAP_FRAMES, H3_EXTEND_FRAMES, H3_GENERATION_ID_RE, LIMITS, H3_SCENE_PICTURES, id2, role, file2, h3InferenceSteps, h3ReferenceImageShortEdge, resolution2, genaiSceneSchema, GENAI_SCENE_VOICE_SECONDS, sceneFrames, sceneValidationSchema;
 var init_genai_scene = __esm({
   "src/genai-scene.ts"() {
     "use strict";
@@ -97113,6 +97193,15 @@ var init_genai_scene = __esm({
     GENAI_SCENE_MODELS = ["ltx-2.5-22b-distilled", "minimax-h3"];
     GENAI_SCENE_FRAMES = { min: 25, max: 361, step: 8 };
     H3_FRAMES = genai_scene_limits_default.h3Frames;
+    H3_EXTEND_OVERLAP_FRAMES = 22;
+    H3_EXTEND_FRAMES = {
+      min: H3_FRAMES.min - H3_EXTEND_OVERLAP_FRAMES,
+      max: H3_FRAMES.max - H3_EXTEND_OVERLAP_FRAMES,
+      step: H3_FRAMES.step,
+      offset: 0,
+      fps: H3_FRAMES.fps
+    };
+    H3_GENERATION_ID_RE = /^[0-9a-f]{32}$/;
     LIMITS = { subjects: 4, backgrounds: 1, voices: 2 };
     H3_SCENE_PICTURES = 9;
     id2 = external_exports.string().regex(/^[A-Za-z0-9_-]{1,64}$/, "Use 1-64 characters of A-Z, a-z, 0-9, _ and -");
@@ -97131,6 +97220,8 @@ var init_genai_scene = __esm({
       }).strict()).max(genai_scene_limits_default.maxReferencedCharacters, "scene_cast_exceeded: the model supports at most two speaking people in the scene").default([]),
       references: external_exports.array(external_exports.object({ id: id2, role: external_exports.enum(["background", "object"]), imagePath: file2 }).strict()).max(9).default([]),
       sourceVideoPath: file2.optional(),
+      extendReceiptPath: file2.optional().describe('Local .astra-genai.json receipt of a completed MiniMax H3 544p draft or extend take to continue without a cut (mode:"extend", extend_544).'),
+      extendGenerationId: external_exports.string().regex(H3_GENERATION_ID_RE, "Use a 32-character lowercase hex H3 generation ID").optional().describe('Standalone MiniMax H3 544p parent generation ID for mode:"extend" when no local receipt exists; episodes require extendReceiptPath.'),
       motionReferencePaths: external_exports.array(file2).min(1).max(2).optional(),
       shots: external_exports.array(external_exports.object({
         id: id2,
@@ -97159,11 +97250,29 @@ var init_genai_scene = __esm({
       if (characterImages > genai_scene_limits_default.maxCharacterImages) issue2("scene_character_image_limit: select at most two character pictures across the scene; use one per person for a pair");
       const subjects = characterImages + args.references.filter((r5) => r5.role === "object").length;
       const [width, height] = args.resolution.split("x").map(Number);
+      const extending = Boolean(args.extendReceiptPath || args.extendGenerationId);
+      if (args.extendReceiptPath && args.extendGenerationId) issue2("Supply at most one extendReceiptPath or extendGenerationId.");
+      if (extending && args.model !== "minimax-h3") issue2("H3 video extension requires minimax-h3.");
+      if (extending && (args.sourceVideoPath || args.motionReferencePaths)) issue2("H3 video extension cannot be combined with sourceVideoPath or motionReferencePaths.");
+      if (extending && (args.numInferenceSteps !== void 0 || args.referenceImageShortEdge !== void 0))
+        issue2("H3 extend_544 uses fixed 6 steps and inherits its reference sizing; omit numInferenceSteps and referenceImageShortEdge.");
       if (args.motionReferencePaths && !args.sourceVideoPath) issue2("Motion clips on gateway H3 require an explicit source video edit.");
       if (args.sourceVideoPath && args.model !== "minimax-h3") issue2("The selected GenAI scene model does not support source video edits.");
       if (args.model === "minimax-h3") {
         const pictures = characterImages + args.references.length + args.shots.filter((shot2) => shot2.imagePath).length;
         if (pictures < 1 || pictures > H3_SCENE_PICTURES) issue2(`H3 scene mode takes 1..${H3_SCENE_PICTURES} pictures including the opening picture of each shot. Keep the scene intact and reduce optional references.`);
+        if (extending) {
+          if (args.shots.length !== 1) issue2("H3 extend mode takes exactly one continuous shot.");
+          if (args.shots.some((shot2) => shot2.imagePath !== void 0 || shot2.strength !== void 0))
+            issue2("H3 extend mode Phase 1 takes no shot image or strength; pass cast and reference pictures instead.");
+          if (!args.prompt.trim()) issue2("H3 extend prompt must contain non-whitespace text.");
+          if (args.cast.filter((member) => member.voicePath).length > 2) issue2("H3 extend mode takes at most two voices.");
+          if (args.fps !== 24 || width === height) issue2("H3 extend uses 24 fps and a landscape or portrait canvas.");
+          const delivered = genaiExtendFrames(sceneFrames(args), args.holdToMinDuration);
+          if (delivered < H3_EXTEND_FRAMES.min || delivered > H3_EXTEND_FRAMES.max)
+            issue2(`H3 extend renders ${H3_EXTEND_FRAMES.min}..${H3_EXTEND_FRAMES.max} delivered frames on its 17k grid (4.25..13.46 s). Shorten the shot or split at a completed action.`);
+          return;
+        }
         if (args.sourceVideoPath) {
           const clips = [args.sourceVideoPath, ...args.motionReferencePaths ?? []];
           if (new Set(clips).size !== clips.length) issue2("Use distinct source and motion clips.");
@@ -97187,7 +97296,7 @@ var init_genai_scene = __esm({
       if (args.references.filter((r5) => r5.role === "background").length > LIMITS.backgrounds) issue2("LTX scene mode takes one background");
       if (args.cast.filter((m2) => m2.voicePath).length > LIMITS.voices) issue2(`LTX scene mode takes ${LIMITS.voices} voices`);
       if (genaiSceneFrames(sceneFrames(args), args.model, args.holdToMinDuration) > GENAI_SCENE_FRAMES.max) issue2(`The scene runs past ${GENAI_SCENE_FRAMES.max} frames`);
-    }).transform((args) => args.model === "minimax-h3" && !args.sourceVideoPath ? { ...args, resolution: h3DraftResolution(args.resolution), numInferenceSteps: 6, referenceImageShortEdge: void 0 } : args);
+    }).transform((args) => args.model === "minimax-h3" && (args.extendReceiptPath || args.extendGenerationId) ? { ...args, resolution: h3DraftResolution(args.resolution), numInferenceSteps: void 0, referenceImageShortEdge: void 0 } : args.model === "minimax-h3" && !args.sourceVideoPath ? { ...args, resolution: h3DraftResolution(args.resolution), numInferenceSteps: 6, referenceImageShortEdge: void 0 } : args);
     GENAI_SCENE_VOICE_SECONDS = 10;
     sceneFrames = (args) => args.shots.reduce((sum, shot2) => sum + shot2.frames, 0);
     sceneValidationSchema = external_exports.object({
@@ -97498,18 +97607,37 @@ function buildGenaiMsrBody(args) {
 async function refreshGenaiVideoCatalog(force = false) {
   const origin = astraGenaiBaseUrl();
   if (!force && catalogCache?.origin === origin && Date.now() - catalogCache.at < catalogCache.ttl) return catalogCache.models;
-  let models = [], ttl = 6e4;
   try {
     const rows2 = external_exports.object({ data: external_exports.array(external_exports.unknown()) }).parse(await requestGenai("GET", "/v1/models", void 0, 15e3)).data;
-    models = rows2.flatMap((row3) => {
+    const models = rows2.flatMap((row3) => {
       const read5 = deployedModel.safeParse(row3);
       return read5.success && read5.data.kind !== "image" && read5.data.kind !== "speech" ? [read5.data] : [];
     });
-    ttl = 6e5;
+    catalogCache = { origin, models, at: Date.now(), ttl: 6e5 };
+    return models;
   } catch {
+    if (catalogCache?.origin === origin && catalogCache.models.length) return catalogCache.models;
+    catalogCache = { origin, models: [], at: Date.now(), ttl: 6e4 };
+    return [];
   }
-  catalogCache = { origin, models, at: Date.now(), ttl };
-  return models;
+}
+async function assertH3ExtendAvailable() {
+  const origin = astraGenaiBaseUrl();
+  let rows2;
+  try {
+    rows2 = external_exports.object({ data: external_exports.array(external_exports.unknown()) }).parse(await requestGenai("GET", "/v1/models", void 0, 15e3)).data;
+  } catch {
+    throw new GenaiRequestError("genai_h3_capabilities_unavailable: cannot verify minimax-h3 extend support before submission", true, 503);
+  }
+  const models = rows2.flatMap((row3) => {
+    const read5 = deployedModel.safeParse(row3);
+    return read5.success && read5.data.kind !== "image" && read5.data.kind !== "speech" ? [read5.data] : [];
+  });
+  catalogCache = { origin, models, at: Date.now(), ttl: 6e5 };
+  const h3 = models.find((entry3) => entry3.id === H3_VIDEO_MODEL);
+  if (!h3?.modes.includes("extend")) {
+    throw new GenaiRequestError("genai_h3_extend_unavailable: this gateway does not advertise minimax-h3 extend mode (requires H3_EXTEND=true and backend ready_extend)", true, 422);
+  }
 }
 function genaiSceneVoices(model3) {
   return (cachedModel(model3)?.scene?.voices.max ?? 0) > 0;
@@ -97703,6 +97831,9 @@ function msrOutputContract(operation, args) {
   return mediaContract.parse({ width: size2[0] / scale, height: size2[1] / scale, fps: fps2, frames: frames2, audio: args.generateAudio !== false });
 }
 function sceneNativeContract(args) {
+  if (args.extendReceiptPath || args.extendGenerationId) {
+    return mediaContract.parse({ ...sides(args.resolution), fps: args.fps, frames: genaiExtendFrames(sceneFrames(args), args.holdToMinDuration), audio: true, channels: 2 });
+  }
   return mediaContract.parse({ ...sides(args.resolution), fps: args.fps, frames: genaiSceneFrames(sceneFrames(args), args.model, args.holdToMinDuration), audio: true });
 }
 function checkOutput(file3, expected, counted = false) {
@@ -97756,8 +97887,40 @@ async function replayScene(receipt, receiptPath3, signal) {
   recordVideoSubmission(jobId);
   return linked;
 }
-function deliverScene(native2, expected, cut) {
+function deliverScene(native2, expected, cut, trimStartFrames = 0) {
   const seconds2 = expected.frames / expected.fps;
+  if (trimStartFrames > 0) {
+    const startSec = (trimStartFrames / expected.fps).toFixed(9);
+    const durSec = seconds2.toFixed(9);
+    const vFilter = `[0:v:0]trim=start_frame=${trimStartFrames}:end_frame=${trimStartFrames + expected.frames},setpts=PTS-STARTPTS[v]`;
+    const filter = expected.audio ? `${vFilter};[0:a:0]atrim=start=${startSec}:duration=${durSec},asetpts=PTS-STARTPTS[a]` : vFilter;
+    execFileSync15("ffmpeg", [
+      "-nostdin",
+      "-v",
+      "error",
+      "-n",
+      "-i",
+      native2,
+      "-filter_complex",
+      filter,
+      "-map",
+      "[v]",
+      ...expected.audio ? ["-map", "[a]"] : [],
+      "-frames:v",
+      String(expected.frames),
+      "-c:v",
+      "libx264",
+      "-crf",
+      "16",
+      "-preset",
+      "fast",
+      ...expected.audio ? ["-c:a", "aac", "-b:a", "192k"] : ["-an"],
+      "-movflags",
+      "+faststart",
+      cut
+    ], { timeout: 3e5 });
+    return;
+  }
   execFileSync15("ffmpeg", [
     "-nostdin",
     "-v",
@@ -97782,7 +97945,7 @@ function deliverScene(native2, expected, cut) {
     "-movflags",
     "+faststart",
     cut
-  ], { timeout: 12e4 });
+  ], { timeout: 3e5 });
 }
 function muteVideo(native2, cut) {
   execFileSync15("ffmpeg", [
@@ -97845,7 +98008,7 @@ async function getGenaiVideoStatus(input2, planned, binding2) {
   }
   const job = generationSchema.parse(await requestGenai("GET", GENERATIONS_ROUTE + "/" + encodeURIComponent(jobId)));
   if (job.id !== jobId) throw new Error("GenAI status job ID mismatch");
-  if (H3_COMMON_MODES.has(receipt.operation)) {
+  if (H3_COMMON_MODES.has(receipt.operation) || receipt.operation === "extend") {
     if (typeof job.model === "string" && receipt.model && job.model !== receipt.model)
       throw new Error("GenAI status model mismatch");
     if (typeof job.mode === "string" && job.mode !== receipt.operation)
@@ -97857,6 +98020,9 @@ async function getGenaiVideoStatus(input2, planned, binding2) {
   if (status !== "completed" || !input2.download) return { jobId, status, downloaded: false, review: "not_reviewed" };
   const output3 = job.outputs[0];
   if (!output3) throw new Error(job.result_expired ? "GenAI result expired after 24 hours; the gateway no longer holds the clip. Retain the receipt, do not resubmit." : "GenAI completed without an output URL; retain the receipt, do not resubmit.");
+  if (receipt.operation === "h3-upscale" && receipt.overlapFrames !== void 0 && output3.overlap_frames !== receipt.overlapFrames) {
+    throw new Error(`GenAI H3 upscale overlap_frames mismatch: expected ${receipt.overlapFrames}, got ${String(output3.overlap_frames)}`);
+  }
   let bytes2;
   if (output3.authentication === "gateway_token") {
     const url = new URL(output3.url, astraGenaiBaseUrl() + "/");
@@ -97877,8 +98043,9 @@ async function getGenaiVideoStatus(input2, planned, binding2) {
     if (receipt.native) {
       checkOutput(temp, receipt.native, true);
       if (!expected) throw new Error("GenAI scene receipt has no delivery contract; retain the receipt");
-      if (expected.frames !== receipt.native.frames) {
-        deliverScene(temp, expected, cut);
+      const trimStart = receipt.trimStartFrames ?? 0;
+      if (expected.frames !== receipt.native.frames || trimStart > 0) {
+        deliverScene(temp, expected, cut, trimStart);
         checkOutput(cut, expected, true);
         delivered = cut;
       } else if (expected.audio !== receipt.native.audio) {
@@ -98342,8 +98509,36 @@ async function generateGenaiVideo(operation, input2, signal, polling = {}) {
   recordVideoSubmission(jobId);
   return finish();
 }
+function resolveH3ExtendParent(receiptPath3) {
+  const resolved = path20.resolve(receiptPath3);
+  if (!fs17.existsSync(resolved)) throw new Error("extend_parent_missing: parent H3 receipt not found at " + resolved);
+  const parent = receiptSchema3.parse(JSON.parse(fs17.readFileSync(resolved, "utf8")));
+  if (parent.baseUrl !== astraGenaiBaseUrl() || parent.model !== H3_VIDEO_MODEL || parent.h3Stage !== 0 || !["scene", "reference2video", "extend"].includes(parent.operation) || parent.status !== "completed" || !parent.jobId || !H3_GENERATION_ID_RE.test(parent.jobId) || !parent.native?.width || !parent.native?.height || !parent.expected?.frames || !parent.native?.frames) {
+    throw new Error("extend_parent_invalid: H3 extend requires a completed 544p H3 draft or extend receipt from this gateway.");
+  }
+  const size2 = parent.native.width + "x" + parent.native.height;
+  if (!H3_DRAFT_SIZES.includes(size2)) {
+    throw new Error("extend_parent_invalid: parent H3 draft canvas must be 960x544 or 544x960.");
+  }
+  if (!fs17.existsSync(parent.videoPath) || !parent.sha256 || createHash19("sha256").update(fs17.readFileSync(parent.videoPath)).digest("hex") !== parent.sha256) {
+    throw new Error("extend_parent_changed: parent H3 clip is missing or its bytes differ from its receipt.");
+  }
+  if (parent.expected.frames !== parent.native.frames) {
+    throw new Error(`extend_parent_tail_trimmed: parent clip was trimmed to ${parent.expected.frames} of ${parent.native.frames} native frames; extend_544 continues from the untrimmed checkpoint tail and would jump.`);
+  }
+  return {
+    generationId: parent.jobId,
+    width: parent.native.width,
+    height: parent.native.height,
+    videoPath: fs17.realpathSync(parent.videoPath),
+    sha256: parent.sha256,
+    receiptPath: fs17.realpathSync(resolved),
+    receipt: parent
+  };
+}
 function localGenaiSceneBody(args) {
-  if (args.sourceVideoPath) requireH3Origin();
+  if (args.sourceVideoPath || args.extendReceiptPath || args.extendGenerationId) requireH3Origin();
+  const extendParentId = args.extendReceiptPath ? resolveH3ExtendParent(args.extendReceiptPath).generationId : args.extendGenerationId;
   return genaiSceneBody(args, (file3, kind2) => {
     if (kind2 === "image") return genaiSourceUri(void 0, file3);
     if (kind2 === "audio") return genaiAudioUri(void 0, file3);
@@ -98352,11 +98547,17 @@ function localGenaiSceneBody(args) {
     if (bytes2.length < 12 || bytes2.toString("ascii", 4, 8) !== "ftyp")
       throw new Error("genai_edit_source: provide a local MP4 video for " + path20.basename(file3));
     return "data:video/mp4;base64," + bytes2.toString("base64");
-  });
+  }, extendParentId);
 }
 async function generateGenaiScene(args, signal, polling = {}) {
   requireAstraGenaiKey();
   if (args.model === "minimax-h3") requireH3Origin();
+  const isExtend = Boolean(args.extendReceiptPath || args.extendGenerationId);
+  const extendParent = args.extendReceiptPath ? resolveH3ExtendParent(args.extendReceiptPath) : void 0;
+  const extendParentId = extendParent?.generationId ?? args.extendGenerationId;
+  if (extendParent && `${extendParent.width}x${extendParent.height}` !== args.resolution) {
+    throw new Error(`genai_extend_resolution: parent receipt canvas is ${extendParent.width}x${extendParent.height}; request expects ${args.resolution}`);
+  }
   checkSceneVoices(args);
   const local4 = localGenaiSceneBody(args);
   const fingerprint = createHash19("sha256").update(JSON.stringify(local4)).digest("hex");
@@ -98380,10 +98581,15 @@ async function generateGenaiScene(args, signal, polling = {}) {
   }
   if (fs17.existsSync(videoPath)) throw new Error("GenAI output already exists");
   requireEpisodeDispatch("video", videoPath, args);
+  if (isExtend) await assertH3ExtendAvailable();
   let submitted;
   try {
     submitted = await prepareGenaiSources(local4);
-    checkSceneValidation(args, await requestGenai("POST", GENERATIONS_ROUTE + "/validate", submitted, 12e4));
+    checkSceneValidation(
+      args,
+      await requestGenai("POST", GENERATIONS_ROUTE + "/validate", submitted, 12e4),
+      isExtend && extendParentId ? { generationId: extendParentId, width: extendParent?.width, height: extendParent?.height } : void 0
+    );
   } catch (error2) {
     throw new GenaiRequestError(
       (error2 instanceof Error ? error2.message : String(error2)) + "; no generation was requested",
@@ -98395,7 +98601,8 @@ async function generateGenaiScene(args, signal, polling = {}) {
     signal?.throwIfAborted();
     const requestPath = `${videoPath}.${randomUUID10()}.generation.json`;
     fs17.writeFileSync(requestPath, JSON.stringify(submitted), { flag: "wx", mode: 384 });
-    const requestId3 = "scene-" + createHash19("sha256").update(fingerprint + "\n" + videoPath).digest("hex");
+    const requestId3 = (isExtend ? "extend-" : "scene-") + createHash19("sha256").update(fingerprint + "\n" + videoPath).digest("hex");
+    const native2 = sceneNativeContract(args);
     const receipt = {
       version: 1,
       baseUrl: astraGenaiBaseUrl(),
@@ -98404,7 +98611,8 @@ async function generateGenaiScene(args, signal, polling = {}) {
       videoPath,
       expected,
       ...args.model === "minimax-h3" ? { model: args.model, ...args.sourceVideoPath ? {} : { h3Stage: 0 } } : {},
-      native: sceneNativeContract(args),
+      ...isExtend && extendParentId ? { sourceJobId: extendParentId, overlapFrames: H3_EXTEND_OVERLAP_FRAMES, untrimmedFrames: native2.frames + H3_EXTEND_OVERLAP_FRAMES } : {},
+      native: native2,
       requestId: requestId3,
       requestPath,
       submittedAt: (/* @__PURE__ */ new Date()).toISOString(),
@@ -98422,6 +98630,9 @@ async function generateGenaiScene(args, signal, polling = {}) {
         fs17.rmSync(receiptPath3, { force: true });
         fs17.rmSync(requestPath, { force: true });
       }
+      if (isExtend && error2 instanceof GenaiRequestError && error2.httpStatus === 422 && /checkpoint expired/i.test(error2.message)) {
+        throw new GenaiRequestError("extend_parent_checkpoint_expired: the parent 544p H3 checkpoint expired on the gateway; regenerate and select a fresh 544p parent take before extending again.", true, 422);
+      }
       throw error2;
     }
     atomicJson(receiptPath3, { ...receipt, jobId, status: "submitted" });
@@ -98438,8 +98649,8 @@ async function upscaleH3Video(input2) {
   requireH3Origin();
   let current2 = path20.resolve(receiptPath3);
   let parent = receiptSchema3.parse(JSON.parse(fs17.readFileSync(current2, "utf8")));
-  if (parent.baseUrl !== astraGenaiBaseUrl() || parent.model !== "minimax-h3" || !["scene", "reference2video", "h3-upscale"].includes(parent.operation) || !parent.native?.width || !parent.native?.height || !parent.expected?.width || !parent.expected?.height || parent.h3Stage === void 0)
-    throw new Error("Use the receipt of a staged H3 scene or draft_544 reference2video from this gateway.");
+  if (parent.baseUrl !== astraGenaiBaseUrl() || parent.model !== "minimax-h3" || !["scene", "reference2video", "extend", "h3-upscale"].includes(parent.operation) || !parent.native?.width || !parent.native?.height || !parent.expected?.width || !parent.expected?.height || parent.h3Stage === void 0)
+    throw new Error("Use the receipt of a staged H3 scene, extend, or draft_544 reference2video from this gateway.");
   const firstLevel = parent.h3Stage;
   if (firstLevel > level) throw new Error("The receipt is already above the requested level.");
   let result2 = await pollGenaiJob(
@@ -98462,8 +98673,11 @@ async function upscaleH3Video(input2) {
     const videoPath = parent.videoPath.replace(/\.mp4$/i, "") + ".level" + next + ".mp4";
     current2 = videoPath + ".astra-genai.json";
     const twice = (media2) => ({ ...media2, width: media2.width * 2, height: media2.height * 2 });
+    const overlap2 = parent.overlapFrames ?? 0;
+    const untrimmedFrames = parent.untrimmedFrames ?? parent.native.frames;
+    const extendSourceJobId = parent.operation === "extend" ? parent.sourceJobId : parent.extendSourceJobId;
     const expectedNext = twice(parent.expected);
-    const nativeNext = twice(parent.native);
+    const nativeNext = { ...twice(parent.native), frames: overlap2 > 0 ? untrimmedFrames : parent.native.frames };
     const requestPath = current2 + "." + fingerprint + ".request.json";
     if (!fs17.existsSync(current2)) {
       if (fs17.existsSync(videoPath)) throw new Error("H3 upscale output already exists without its receipt.");
@@ -98482,12 +98696,14 @@ async function upscaleH3Video(input2) {
         submittedAt: (/* @__PURE__ */ new Date()).toISOString(),
         requestId: "h3-upscale-" + fingerprint,
         status: "submitting",
+        ...overlap2 > 0 ? { overlapFrames: overlap2, untrimmedFrames, trimStartFrames: overlap2 } : {},
+        ...extendSourceJobId ? { extendSourceJobId } : {},
         expected: expectedNext,
         native: nativeNext
       });
     }
     const saved = receiptSchema3.parse(JSON.parse(fs17.readFileSync(current2, "utf8")));
-    if (saved.fingerprint !== fingerprint || saved.sourceJobId !== parent.jobId || saved.baseUrl !== parent.baseUrl || saved.videoPath !== videoPath || saved.h3Stage !== next || saved.operation !== "h3-upscale" || JSON.stringify(saved.expected) !== JSON.stringify(expectedNext) || JSON.stringify(saved.native) !== JSON.stringify(nativeNext))
+    if (saved.fingerprint !== fingerprint || saved.sourceJobId !== parent.jobId || saved.baseUrl !== parent.baseUrl || saved.videoPath !== videoPath || saved.h3Stage !== next || saved.operation !== "h3-upscale" || (saved.overlapFrames ?? 0) !== overlap2 || (saved.trimStartFrames ?? 0) !== overlap2 || JSON.stringify(saved.expected) !== JSON.stringify(expectedNext) || JSON.stringify(saved.native) !== JSON.stringify(nativeNext))
       throw new Error("H3 upscale receipt belongs to a different source.");
     result2 = await pollGenaiJob(
       () => getGenaiVideoStatus({ receiptPath: current2, download: true }),
@@ -98864,6 +99080,10 @@ var init_astra_genai_video = __esm({
       native: mediaContract.optional(),
       h3Stage: external_exports.union([external_exports.literal(0), external_exports.literal(1), external_exports.literal(2)]).optional(),
       sourceJobId: external_exports.string().optional(),
+      extendSourceJobId: external_exports.string().optional(),
+      overlapFrames: external_exports.number().int().nonnegative().optional(),
+      untrimmedFrames: external_exports.number().int().positive().optional(),
+      trimStartFrames: external_exports.number().int().nonnegative().optional(),
       requestId: external_exports.string().optional(),
       requestPath: external_exports.string().optional(),
       submittedSha256: external_exports.string().regex(/^[a-f0-9]{64}$/).optional(),
@@ -98883,7 +99103,7 @@ var init_astra_genai_video = __esm({
     genaiVideoStatusSchema = external_exports.object({ receiptPath: external_exports.string().min(1), download: external_exports.boolean().default(false) }).strict();
     SUBMIT_TIMEOUT_MS2 = 15 * 6e4;
     accepted = (response3) => external_exports.object({ id: external_exports.string().min(1) }).passthrough().parse(response3).id;
-    REPLAYABLE_OPERATIONS = /* @__PURE__ */ new Set(["scene", "video2video", "h3-upscale", "text2video", "image2video", "reference2video"]);
+    REPLAYABLE_OPERATIONS = /* @__PURE__ */ new Set(["scene", "extend", "video2video", "h3-upscale", "text2video", "image2video", "reference2video"]);
     genaiModes = {
       astra_genai_text2video: "text2video",
       astra_genai_img2video: "image2video",
@@ -103002,7 +103222,8 @@ function videoDurationLimits(tool2, input2 = {}) {
   } else if (tool2 === "astra_genai_scene") {
     if (input2.model === "minimax-h3" && input2.fps !== void 0 && input2.fps !== H3_FRAMES2.fps)
       throw new Error("scene_video_fps: GenAI MiniMax H3 renders at " + H3_FRAMES2.fps + " fps");
-    limits = input2.model === "minimax-h3" ? { min: H3_FRAMES2.min, max: H3_FRAMES2.max, step: H3_FRAMES2.step, frameOffset: H3_FRAMES2.offset, frameRate: H3_FRAMES2.fps } : { ...GENAI_MSR_FRAMES, frameRate: input2.fps ?? GENAI_MSR_FRAMES.frameRate };
+    const h3Extend = input2.model === "minimax-h3" && Boolean(input2.extendReceiptPath || input2.extendGenerationId || input2.h3Extend);
+    limits = input2.model === "minimax-h3" ? h3Extend ? { min: H3_EXTEND_FRAMES.min, max: H3_EXTEND_FRAMES.max, step: H3_EXTEND_FRAMES.step, frameOffset: H3_EXTEND_FRAMES.offset, frameRate: H3_EXTEND_FRAMES.fps } : { min: H3_FRAMES2.min, max: H3_FRAMES2.max, step: H3_FRAMES2.step, frameOffset: H3_FRAMES2.offset, frameRate: H3_FRAMES2.fps } : { ...GENAI_MSR_FRAMES, frameRate: input2.fps ?? GENAI_MSR_FRAMES.frameRate };
   } else if (DURATION_TOOLS.includes(tool2) && tool2.startsWith("astra_")) {
     const mode = tool2 === "astra_audio2video" ? "audio2video" : tool2 === "astra_keyframe_video" ? "keyframe" : input2.tier === "guided" ? "guided" : input2.tier === "fast" ? "guided_fast" : input2.tier === "hq" ? "guided_hq" : "generate";
     const frameRate = input2.frameRate ?? 24;
@@ -103063,6 +103284,7 @@ var init_video_duration = __esm({
     init_minimax_video();
     init_heygen_video();
     init_astra_video_client();
+    init_genai_scene();
     H3_FRAMES2 = genai_scene_limits_default.h3Frames;
     DURATION_TOOLS = [
       "seedance_text2video",
@@ -117036,7 +117258,7 @@ function h3VoiceSample(root, source4, edit2) {
   }
   return target;
 }
-function composeH3Scene(episode, board, cards, direction2, backgroundMusic, options, savedPrompt, opening, pacing, nativeEpisodeSpeech = false) {
+function composeH3Scene(episode, board, cards, direction2, backgroundMusic, options, savedPrompt, opening, pacing, nativeEpisodeSpeech = false, extend2) {
   const continuity2 = direction2.referenceContinuity;
   if (!continuity2 || continuity2.groups.at(-1)?.throughCard !== cards.length)
     throw new Error("scene_reference_continuity: author videoDirection.referenceContinuity with opening, bridge, closing and ordered groups covering every scene card.");
@@ -117064,16 +117286,17 @@ function composeH3Scene(episode, board, cards, direction2, backgroundMusic, opti
   const dir = path33.join(episode, "storyboard");
   if (timeline.images.some((pin) => pin.role === "end" || pin.role === "keyframe"))
     throw new Error("scene_inputs_unsupported: H3 takes shot pictures as untimed composition references.");
-  if (timeline.frameCount > H3_FRAMES.max)
-    throw new Error(`scene_duration_exceeded: the board gives this scene ${timeline.frameCount / timeline.fps} s across ${cards.length} shots; H3 renders at most ${H3_FRAMES.max / timeline.fps} s in one request. Shorten the shots or lines, or generate the scene in parts (story_scene parts) at a completed action.`);
+  const maxFrames = extend2 ? H3_EXTEND_FRAMES.max : H3_FRAMES.max;
+  if (timeline.frameCount > maxFrames)
+    throw new Error(`scene_duration_exceeded: the board gives this scene ${timeline.frameCount / timeline.fps} s across ${cards.length} shots; H3 ${extend2 ? "extend " : ""}renders at most ${Number((maxFrames / timeline.fps).toFixed(3))} s in one request. Shorten the shots or lines, or generate the scene in parts (story_scene parts) at a completed action.`);
   const actionShots = cards.map((card) => ({ id: String(card.id), ...actionPhase(card, owner) }));
   const { exitHandleSeconds } = load16("../../skills/produce/references/edit-plan.js");
   const handleFrames = Math.ceil(exitHandleSeconds(owner?.exitTransition) * timeline.fps);
   const pacedFrames = pacing ? Math.ceil(pacing.seconds * timeline.fps) : timeline.frameCount;
   const bodyFrames = handleFrames ? Math.max(timeline.frameCount, pacedFrames) : pacedFrames;
-  const renderFrames = genaiSceneFrames(bodyFrames + handleFrames, "minimax-h3", true);
-  if (handleFrames && renderFrames > H3_FRAMES.max)
-    throw new Error("scene_duration_exceeded: reserve " + handleFrames + " frames after the closing action for the scene exit. Shorten the take or split its final part before generating.");
+  const renderFrames = extend2 ? genaiExtendFrames(bodyFrames + handleFrames, true) : genaiSceneFrames(bodyFrames + handleFrames, "minimax-h3", true);
+  if (renderFrames > maxFrames)
+    throw new Error(handleFrames ? "scene_duration_exceeded: reserve " + handleFrames + " frames after the closing action for the scene exit. Shorten the take or split its final part before generating." : `scene_duration_exceeded: rounded H3 ${extend2 ? "extend " : ""}render (${renderFrames} frames) exceeds the ${maxFrames}-frame ceiling. Shorten the shot before generating.`);
   const cast = /* @__PURE__ */ new Map();
   const references = /* @__PURE__ */ new Map();
   const shotGuides = /* @__PURE__ */ new Map();
@@ -117477,7 +117700,7 @@ function composeH3Scene(episode, board, cards, direction2, backgroundMusic, opti
         const paragraph = [];
         if (timeline.shots.length > 1) paragraph.push("[Shot " + (cur + 1) + "]");
         if (cur === 0) paragraph.push(
-          "Opening composition " + openingGuide + ".",
+          extend2 ? "Continue seamlessly without a cut from the immediately preceding moment into " + openingGuide + "." : "Opening composition " + openingGuide + ".",
           // A shot whose start image shows nobody's head (shot-video.js shotCallView) is a detail: the model is told to stay inside it.
           facelessUnit ? "Keep the framing of " + openingGuide + " for the whole shot: a close frame with no face in it, and nobody else enters it." : "",
           shotUnit ? "" : cards.length === 1 ? continuity2.opening : additionalDirection(continuity2.opening, [actions4[cur], groupWords])
@@ -117651,7 +117874,9 @@ function composeH3Scene(episode, board, cards, direction2, backgroundMusic, opti
   const policy2 = videoTextPolicy(shownWords);
   const music = backgroundMusic ? "Include audible instrumental background music suited to the scene." : "No background music. Preserve the sounds made within the scene.";
   const added = stored === void 0 ? [] : [
-    ...requireOpenings && cards.length === 1 && !stored.includes(openingGuide) ? ["Opening composition " + openingGuide + "."] : [],
+    ...requireOpenings && cards.length === 1 && !stored.includes(openingGuide) ? [
+      extend2 ? "Continue seamlessly without a cut from the immediately preceding moment into " + openingGuide + "." : "Opening composition " + openingGuide + "."
+    ] : [],
     ...stored.includes(policy2) ? [] : [policy2],
     ...stored.split("\n").some((line2) => line2.trim() === music) ? [] : [music]
   ];
@@ -117809,6 +118034,19 @@ function composeH3Scene(episode, board, cards, direction2, backgroundMusic, opti
     let next = 0;
     for (const [i2, ref2] of orderedReferences.entries()) if (chosen.has("{" + ref2.id + ".image}")) orderedReferences[i2] = ordered3[next++];
   }
+  if (extend2) {
+    const soundObj = cards[0]?.sound;
+    if (soundObj?.openingSound?.atSeconds !== void 0) {
+      warnings.push("extend_opening_sound_clock: openingSound.atSeconds runs on the untrimmed extend segment clock (starting ~0.92 s earlier over the 22-frame overlap); inspect timing in the render.");
+    }
+    if (extend2.parentCard) {
+      const parentLight = lightingContract4().resolveShotLighting(owner, fullSceneCardsForLight.length ? fullSceneCardsForLight : cards, String(extend2.parentCard.id ?? ""));
+      const currLight = lightingContract4().resolveShotLighting(owner, fullSceneCardsForLight.length ? fullSceneCardsForLight : cards, String(cards[0]?.id ?? ""));
+      if (currLight.structured && JSON.stringify(currLight.spec) !== JSON.stringify(parentLight.spec)) {
+        warnings.push("extend_lighting_override: this extended shot declares different lighting from its parent shot " + String(extend2.parentCard.id ?? "") + "; extend_544 inherits the parent clip's trailing light.");
+      }
+    }
+  }
   const transportPrompt = continuous ? promptSpans(prompt, [...spoken]).map((span) => span.quoted ? span.text.replace(/[{}]/g, (brace) => brace + brace) : span.text).join("") : prompt;
   const args = genaiSceneSchema.parse({
     ...options,
@@ -117818,6 +118056,7 @@ function composeH3Scene(episode, board, cards, direction2, backgroundMusic, opti
     references: orderedReferences,
     shots: transport,
     fps: timeline.fps,
+    ...extend2 ? { extendReceiptPath: extend2.receiptPath } : {},
     ...direction2.sourceVideoPath ? { sourceVideoPath: realpathSync20(path33.resolve(dir, direction2.sourceVideoPath)) } : {},
     ...direction2.motionReferencePaths ? { motionReferencePaths: direction2.motionReferencePaths.map((file3) => realpathSync20(path33.resolve(dir, file3))) } : {}
   });
@@ -120330,6 +120569,8 @@ function composeHiggsfieldScene(episode, board, cards, direction2, options) {
     const videos = cards.map((card) => card.visual?.video);
     const edits = new Set([direction2.sourceVideoPath, ...videos.map((v) => v?.sourceVideoPath)].filter(Boolean));
     const continuations = [direction2.continuation, ...videos.map((v) => v?.continuation)];
+    if (continuations.some((c) => c && "previousShotId" in c))
+      throw new Error("scene_inputs_unsupported: continuation.previousShotId is supported only on gateway MiniMax H3; use sourceVideoPath on Higgsfield Muse.");
     if (continuations.some((c) => c && "previousVideoId" in c))
       throw new Error("Higgsfield Muse needs a local continuation clip. A Meta video ID cannot identify a Higgsfield input.");
     const previous = new Set(continuations.flatMap((c) => c && "sourceVideoPath" in c ? [c.sourceVideoPath] : []));
@@ -121848,12 +122089,13 @@ function sceneVideoTiming(board, episode, only) {
       }, selection2) : {};
       const pacing = tool2 === "astra_genai_scene" && selection2.model === "minimax-h3" ? owner.videoDirection?.h3Pacing : void 0;
       const h3 = tool2 === "astra_genai_scene" && selection2.model === "minimax-h3";
+      const h3Extend = h3 && Boolean(owner.videoDirection?.continuation || cards.some((card) => card.visual?.video?.continuation));
       const handle = h3 ? load22("../../skills/produce/references/edit-plan.js").exitHandleSeconds(owner.exitTransition) : 0;
       const body = Math.max(pacing?.seconds ?? owner.videoDirection?.durationSeconds ?? 0, sum);
-      const requested = h3 && (pacing || handle) ? genaiSceneFrames(Math.ceil(body * fps2 - 1e-6) + Math.ceil(handle * fps2), selection2.model, true) / fps2 : body;
+      const requested = h3 && (pacing || handle) ? (h3Extend ? genaiExtendFrames(Math.ceil(body * fps2 - 1e-6) + Math.ceil(handle * fps2), true) : genaiSceneFrames(Math.ceil(body * fps2 - 1e-6) + Math.ceil(handle * fps2), selection2.model, true)) / fps2 : body;
       const exact = Math.round(requested * fps2) / fps2;
       const need = Math.abs(requested - exact) <= Number.EPSILON * Math.max(1, requested) * cards.length ? exact : requested;
-      const fit = assessVideoDuration(tool2 ?? "", args, need > 0 ? need : void 0);
+      const fit = assessVideoDuration(tool2 ?? "", h3Extend ? { ...args, h3Extend: true } : args, need > 0 ? need : void 0);
       if (fit.status === "split_required") {
         let run2 = 0;
         const starts = durations.flatMap((seconds2, i2) => {
@@ -122128,7 +122370,8 @@ function recordScenePrompt(plan) {
   const framingVersion = h3Scene ? cameraBound ? ".h3-framing-v3" : ".h3-framing-v2" : "";
   const guideVersion = h3Scene && plan.requiredPictures?.some((row3) => row3.role.startsWith("guide-")) ? ".change-stills-v1" : "";
   const shotRules = h3Scene && plan.authoredPrompt === void 0 && plan.part && plan.shotIds?.length === 1 ? ".shot-rules-v1" : "";
-  const revision3 = plan.contextRevision + guideVersion + promptVersion + (h3Scene ? plan.h3BackgroundMusic ? ".h3-music-on-v5" : ".h3-music-off-v5" : "") + ".camera-path-v1.reference-roles-v1.cast-v1" + actionCutVersion + framingVersion + shotRules;
+  const extendVersion = h3Scene && (plan.args.extendReceiptPath || plan.args.extendGenerationId) ? ".extend-v1" : "";
+  const revision3 = plan.contextRevision + guideVersion + promptVersion + (h3Scene ? plan.h3BackgroundMusic ? ".h3-music-on-v5" : ".h3-music-off-v5" : "") + ".camera-path-v1.reference-roles-v1.cast-v1" + actionCutVersion + framingVersion + shotRules + extendVersion;
   const file3 = path41.join(plan.episode, ".work/video-routing/scene-prompts", takeKey(plan.sceneNo, plan.part), revision3);
   const digest12 = hash5(plan.args.prompt);
   fs25.mkdirSync(path41.dirname(file3), { recursive: true });
@@ -122332,8 +122575,15 @@ async function checkCompletedMedia(plan, jobId) {
 }
 async function validateGenaiScenePlan(plan) {
   const args = genaiSceneSchema.parse(plan.args);
+  const isExtend = Boolean(args.extendReceiptPath || args.extendGenerationId);
+  if (isExtend) await assertH3ExtendAvailable();
+  const extendParent = args.extendReceiptPath ? resolveH3ExtendParent(args.extendReceiptPath) : void 0;
   const body = await prepareGenaiSources(localGenaiSceneBody(args));
-  return checkSceneValidation(args, await requestGenai("POST", GENERATIONS_ROUTE + "/validate", body, 12e4));
+  return checkSceneValidation(
+    args,
+    await requestGenai("POST", GENERATIONS_ROUTE + "/validate", body, 12e4),
+    isExtend ? { generationId: extendParent?.generationId ?? args.extendGenerationId, width: extendParent?.width, height: extendParent?.height } : void 0
+  );
 }
 async function validateGenaiH3Plan(plan) {
   const operation = plan.tool === "astra_genai_reference" ? "reference" : plan.tool === "astra_genai_text2video" ? "text-to-video" : "image-to-video";
@@ -122374,8 +122624,9 @@ function assertSpeechRenderCapacity(tool2, model3, scene, cards, route2, generat
 }
 function applyActionReferences(context3, saved, sceneNo) {
   const direction2 = context3.sceneDirection;
-  if (!direction2 || direction2.sourceVideoPath || direction2.continuation || direction2.actionGuides || !shotComposition().composed(saved) || context3.shotIds?.length !== 1) return;
   const card = saved.SCENES?.find((c) => c.id === context3.shotIds?.[0]);
+  const shotCont = card?.visual?.video?.continuation;
+  if (!direction2 || direction2.sourceVideoPath || direction2.continuation || shotCont || direction2.actionGuides || !shotComposition().composed(saved) || context3.shotIds?.length !== 1) return;
   const owner = saved.STRUCTURE?.scenes.find((s2) => s2.no === sceneNo);
   if (!card || !owner || card.videoDirection?.actionGuides) return;
   const changes = new Set(shotComposition().phases(owner, card).filter((p) => p.phase === "change").map((p) => p.momentId));
@@ -123805,6 +124056,105 @@ function previousAttempts(plan, prior) {
   for (const key of plan.sourceBeatKeys ?? []) used.push(calls.filter((p) => p.sourceBeatKeys?.includes(key)).length);
   return Math.max(...used);
 }
+function resolveH3ContinuationParent(context3, continuation) {
+  const episodeRoot = fs25.realpathSync(context3.episode);
+  const boardDir = path41.join(context3.episode, "storyboard");
+  const withinEpisode = (target) => target === episodeRoot || target.startsWith(episodeRoot + path41.sep);
+  if ("previousVideoId" in continuation && continuation.previousVideoId) {
+    throw new Error("extend_receipt_required: episode H3 extend requires a local 544p parent receipt via continuation.previousShotId or continuation.sourceVideoPath");
+  }
+  if ("sourceVideoPath" in continuation && continuation.sourceVideoPath) {
+    const clipPath2 = fs25.realpathSync(path41.resolve(boardDir, continuation.sourceVideoPath));
+    if (!withinEpisode(clipPath2)) throw new Error("extend_parent_invalid: continuation.sourceVideoPath must stay inside the episode");
+    const parent2 = resolveH3ExtendParent(clipPath2 + ".astra-genai.json");
+    return { parent: parent2, previousShotId: void 0, parentCard: void 0 };
+  }
+  const previousShotId = "previousShotId" in continuation ? continuation.previousShotId : void 0;
+  if (!previousShotId) throw new Error("extend_parent_invalid: specify previousShotId or sourceVideoPath in continuation");
+  const storedBoard = context3.storedBoard ?? context3.board;
+  const shots = storedBoard.SCENES ?? [];
+  const currId = context3.shotIds?.[0] ?? context3.shotId;
+  const playback = load22(structurePath).outline(storedBoard, "outline").playback.map((row3) => row3.no - 1);
+  const currPos = playback.findIndex((idx) => shots[idx]?.id === currId);
+  if (currPos <= 0) throw new Error(`extend_parent_invalid: ${currId} has no immediately preceding shot to extend`);
+  const prevCard = shots[playback[currPos - 1]];
+  const currCard = shots[playback[currPos]];
+  if (prevCard?.id !== previousShotId) {
+    throw new Error(`extend_parent_invalid: continuation.previousShotId "${previousShotId}" must name the immediately preceding shot (${prevCard?.id ?? "none"}) in playback order`);
+  }
+  if (prevCard.scene !== currCard.scene) {
+    throw new Error(`extend_parent_invalid: ${previousShotId} belongs to scene ${prevCard.scene}; H3 extend continues a shot within the same scene (${currCard.scene})`);
+  }
+  if (currCard.shot?.location?.continuityBreak) {
+    throw new Error(`extend_parent_invalid: ${currId} declares a continuityBreak and cannot extend ${previousShotId} without a cut`);
+  }
+  if (prevCard.shot?.location?.id && currCard.shot?.location?.id && prevCard.shot.location.id !== currCard.shot.location.id) {
+    throw new Error(`extend_parent_invalid: ${currId} moves to location ${currCard.shot.location.id} from ${prevCard.shot.location.id}`);
+  }
+  if (["broll", "outro"].includes(String(prevCard.type ?? "")) || prevCard.visual?.reuse) {
+    throw new Error(`extend_parent_invalid: ${previousShotId} is not a generated video shot`);
+  }
+  const report2 = readVideoProduction(context3.episode);
+  const selectedRow = Object.values(report2.selectedPartVideos ?? {}).find((row3) => row3?.status === "selected" && row3.shotIds?.includes(previousShotId));
+  let relClip;
+  if (selectedRow) {
+    if (selectedRow.selection === "edit") {
+      throw new Error(`extend_parent_invalid: ${previousShotId}'s selected take is a local edited composite; extend_544 requires an untrimmed raw 544p H3 gateway take`);
+    }
+    if (Array.isArray(selectedRow.shotIds) && selectedRow.shotIds.length > 1 && selectedRow.shotIds.at(-1) !== previousShotId) {
+      throw new Error(`extend_parent_invalid: ${previousShotId} is not the last shot of its paired take (${selectedRow.shotIds.join("+")}); extend from the last shot only`);
+    }
+    relClip = selectedRow.clip;
+  } else if (typeof prevCard.visual?.video?.clip === "string" && prevCard.visual.video.clip.trim()) {
+    relClip = prevCard.visual.video.clip.trim();
+  }
+  if (!relClip) {
+    throw new Error(`extend_parent_required: render and select a completed 544p H3 take for ${previousShotId} before planning its continuation ${currId}`);
+  }
+  const clipPath = fs25.realpathSync(path41.resolve(boardDir, relClip));
+  if (!withinEpisode(clipPath)) throw new Error(`extend_parent_invalid: ${previousShotId}'s take path escapes the episode directory`);
+  const parent = resolveH3ExtendParent(clipPath + ".astra-genai.json");
+  const fps2 = parent.receipt.native.fps;
+  if (typeof prevCard.edit?.out === "number" && prevCard.edit.out * fps2 < parent.receipt.native.frames - 0.5) {
+    throw new Error(`extend_parent_edit_trimmed: ${previousShotId} trims its tail at edit.out=${prevCard.edit.out}s (${Math.round(prevCard.edit.out * fps2)}f < ${parent.receipt.native.frames}f); extend_544 continues from the untrimmed checkpoint tail and would jump`);
+  }
+  return { parent, previousShotId, parentCard: prevCard };
+}
+function suggestH3ExtendAdvice(context3) {
+  const storedBoard = context3.storedBoard ?? context3.board;
+  const shots = storedBoard.SCENES ?? [];
+  const currId = context3.shotIds?.[0] ?? context3.shotId;
+  if (!currId) return;
+  let playback;
+  try {
+    playback = load22(structurePath).outline(storedBoard, "outline").playback.map((row3) => row3.no - 1);
+  } catch {
+    return;
+  }
+  const currPos = playback.findIndex((idx) => shots[idx]?.id === currId);
+  if (currPos <= 0) return;
+  const prevCard = shots[playback[currPos - 1]];
+  const currCard = shots[playback[currPos]];
+  if (!prevCard?.id || prevCard.scene !== currCard?.scene) return;
+  if (currCard.shot?.location?.continuityBreak || ["broll", "outro"].includes(String(prevCard.type ?? "")) || prevCard.visual?.reuse) return;
+  const owner = storedBoard.STRUCTURE?.scenes?.find((s2) => s2.no === currCard.scene);
+  const shotMoments = load22("../../skills/storyboard/references/shot-moments.js");
+  if (!shotMoments.sameCamera?.(prevCard, currCard, owner)) return;
+  let readyParent = false;
+  try {
+    const report2 = readVideoProduction(context3.episode);
+    const row3 = Object.values(report2.selectedPartVideos ?? {}).find((r5) => r5?.status === "selected" && r5.selection !== "edit" && r5.shotIds?.at(-1) === prevCard.id && r5.clip);
+    if (row3?.clip) {
+      resolveH3ExtendParent(path41.resolve(context3.episode, "storyboard", row3.clip) + ".astra-genai.json");
+      readyParent = true;
+    }
+  } catch {
+  }
+  return {
+    code: "h3_extend_available",
+    detail: `Shot ${currId} continues the same camera setup from ${prevCard.id}. To chain seamlessly via H3 extend_544 (22-frame latent continuation, 102..323 frames), set videoDirection.continuation: { previousShotId: "${prevCard.id}" }` + (readyParent ? " (a completed 544p parent take is ready)." : ` after rendering and selecting a 544p H3 take for ${prevCard.id}.`)
+  };
+}
 function buildH3Plan(input2, context3, persist) {
   if (!context3.sceneMembers?.length || !context3.sceneDirection) throw new Error("scene_direction_required: author the storyboard scene before planning H3");
   if (context3.speechRoute?.mode === "generated")
@@ -123830,6 +124180,15 @@ function buildH3Plan(input2, context3, persist) {
     ...context3.sceneDirection,
     sound: typeof sound === "string" && !sound.trim() ? void 0 : sound
   });
+  const shotContinuation = context3.shot.visual?.video?.continuation;
+  const continuation = direction2.continuation ?? shotContinuation;
+  if (continuation) {
+    if (context3.sceneMembers.length !== 1) throw new Error("scene_inputs_unsupported: H3 extend requires one continuous shot");
+    if (direction2.sourceVideoPath || direction2.motionReferencePaths?.length || direction2.actionGuides?.length)
+      throw new Error("scene_inputs_unsupported: H3 extend cannot be combined with sourceVideoPath, motionReferencePaths, or actionGuides");
+  }
+  const extendResolved = continuation ? resolveH3ContinuationParent(context3, continuation) : void 0;
+  const extendOpts = extendResolved ? { receiptPath: extendResolved.parent.receiptPath, parentJobId: extendResolved.parent.generationId, previousShotId: extendResolved.previousShotId, parentCard: extendResolved.parentCard } : void 0;
   if (shotComposition().composed(context3.board) && context3.sceneMembers.length > 1 && (takePacing && takePacing.seconds !== direction2.durationSeconds || !context3.nativeEpisodeSpeech || options.generateAudio === false))
     throw new Error("group_capacity: use the agreed duration and native H3 soundtrack");
   const pacing = takePacing ?? direction2.h3Pacing;
@@ -123844,7 +124203,7 @@ function buildH3Plan(input2, context3, persist) {
     reserveUsd: options.reserveUsd ?? input2.maxCostUsd,
     outputPath,
     filename: options.filename ?? input2.requestId + ".mp4"
-  }, draft2, context3.speechRoute?.opening, pacing, context3.nativeEpisodeSpeech);
+  }, draft2, context3.speechRoute?.opening, pacing, context3.nativeEpisodeSpeech, extendOpts);
   const draft = input2.prompt ?? direction2.prompt;
   const h3 = compose(draft);
   const owner = context3.board.STRUCTURE?.scenes.find((scene) => scene.no === context3.sceneNo);
@@ -123856,7 +124215,11 @@ function buildH3Plan(input2, context3, persist) {
   const limit = genaiScenePromptLimit("minimax-h3");
   if (Array.from(modelPrompt).length > limit) throw new Error("scene_prompt_too_long: H3 accepts " + limit + " characters. Keep all original shots in one prompt.");
   const pictures = /* @__PURE__ */ new Map();
-  const inputs2 = { ...h3.inputs, ...inputFiles(args, context3.episode, pictures) }, quote = quoteVideo("astra_genai_scene", args);
+  const parentInputs = extendResolved ? {
+    [extendResolved.parent.videoPath]: extendResolved.parent.sha256,
+    [extendResolved.parent.receiptPath]: createHash43("sha256").update(fs25.readFileSync(extendResolved.parent.receiptPath)).digest("hex")
+  } : {};
+  const inputs2 = { ...h3.inputs, ...parentInputs, ...inputFiles(args, context3.episode, pictures) }, quote = quoteVideo("astra_genai_scene", args);
   const sent = /* @__PURE__ */ new Set();
   const describePicture = (key, role3, file3) => {
     sent.add(file3);
@@ -123883,6 +124246,12 @@ function buildH3Plan(input2, context3, persist) {
     ...omittedCharacterPictures(context3, context3.sceneMembers, sent, new Set(args.cast.map((member) => member.id)))
   ];
   if (input2.maxCostUsd !== void 0 && quote.reserveUsd > input2.maxCostUsd) throw new Error("video_quote_exceeded");
+  const planContinuation = extendResolved ? {
+    ...extendResolved.previousShotId ? { previousShotId: extendResolved.previousShotId } : {},
+    sourceVideoPath: path41.relative(path41.join(context3.episode, "storyboard"), extendResolved.parent.videoPath).split(path41.sep).join("/"),
+    parentJobId: extendResolved.parent.generationId,
+    parentSha256: extendResolved.parent.sha256
+  } : void 0;
   const body = {
     ...shotLineage(context3),
     version: 1,
@@ -123905,6 +124274,7 @@ function buildH3Plan(input2, context3, persist) {
     quote,
     execution: "server",
     speechRoute: context3.speechRoute,
+    ...planContinuation ? { continuation: planContinuation } : {},
     ...h3.voiceContinuity ? { voiceContinuity: h3.voiceContinuity } : {},
     sceneDurationSeconds: args.shots[0].frames / timeline.fps,
     sceneRequest: {
@@ -123922,7 +124292,13 @@ function buildH3Plan(input2, context3, persist) {
     ...input2.changeNote ? { changeNote: input2.changeNote } : {}
   };
   const unsent = [];
-  if (!args.sourceVideoPath && (options.referenceImageShortEdge !== void 0 || options.numInferenceSteps !== void 0 && options.numInferenceSteps !== 6))
+  if (extendResolved) {
+    unsent.push({ code: "h3_extend_overlap_clock", detail: "H3 extend_544 pins the parent clip's trailing 22 frames (~0.92 s). Place the first spoken line after a brief beat (~1.8 s on the untrimmed segment clock) so the pinned opening does not clip the opening syllable." });
+  } else if (members.length === 1 && !direction2.sourceVideoPath && !direction2.actionGuides) {
+    const extendHint = suggestH3ExtendAdvice(context3);
+    if (extendHint) unsent.push(extendHint);
+  }
+  if (!args.sourceVideoPath && !extendResolved && (options.referenceImageShortEdge !== void 0 || options.numInferenceSteps !== void 0 && options.numInferenceSteps !== 6))
     unsent.push({ code: "h3_draft_controls", detail: "The H3 draft workflow chooses reference sizing and uses six steps. Only source video edits send custom values." });
   if (args.sourceVideoPath) unsent.push({
     code: "edit_reference_order_local",
@@ -124034,6 +124410,8 @@ function buildVideoPlan(input2, { context: context3, tool: tool2, sceneTool, exp
   const shotContinuation = context3.shot.visual?.video?.continuation;
   const continuation = scene?.continuation ?? shotContinuation;
   if (continuation) {
+    if ("previousShotId" in continuation && continuation.previousShotId)
+      throw new Error("scene_inputs_unsupported: continuation.previousShotId is supported only on gateway MiniMax H3; use sourceVideoPath or previousVideoId here");
     if (tool2 !== "muse_extend" && tool2 !== "wan_extend")
       throw new Error("scene_inputs_unsupported: continuation requires muse_extend or wan_extend");
     if (tool2 === "wan_extend" && "previousVideoId" in continuation && continuation.previousVideoId)
@@ -124866,7 +125244,7 @@ function approveVideo(raw) {
     const shown = Object.fromEntries(Object.entries({ prompt: fromShot ? visual.video?.prompt : void 0, start: visual.frames?.start, end: visual.frames?.end }).filter(([, value2]) => typeof value2 === "string"));
     if (plan.sceneNo !== void 0) shown.prompt = String(plan.args.prompt);
     if (!fromShot || plan.sceneNo !== void 0) shown.callPrompt = true;
-    if (poses.length || context3.selection.engine === "seedance" || plan.explicitOperation !== void 0 || plan.authoredPrompt !== void 0 || context3.sceneDirection?.prompt !== void 0) {
+    if (poses.length || context3.selection.engine === "seedance" || plan.explicitOperation !== void 0 || plan.authoredPrompt !== void 0 || context3.sceneDirection?.prompt !== void 0 || plan.continuation !== void 0) {
       const current2 = rebuildPlan(plan);
       if (current2.id !== id8) throw new Error("video_plan_stale: the approved inputs or cast bindings changed");
       if (plan.characterBindings) shown.characterBindings = plan.characterBindings;
@@ -157796,22 +158174,22 @@ var GENAI_TOOLS = [
   },
   {
     name: "astra_genai_scene",
-    title: "Generate one GenAI scene from its cast, shots and one prompt",
-    description: "Render a scene of 1..8 shots as one video through the GenAI gateway's scene mode (POST /v1/generations, mode scene). Configured episodes reach it through video_plan/video_execute, which compose the scene from the storyboard. Write one prompt for the whole scene and name each input with a placeholder ({cast.role}, {cast.image}, {cast.voice}, {reference.image}); the gateway numbers them and adds no sentence. Each shot has its frame count and may open on a picture: the first is the opening frame, a later one guides the model, and the model paces the cuts. Production scenes take pictures of at most two speaking people and two character pictures total; H3 can bind a declared silent face in a free character picture slot. H3 renders a six-step 960\xD7544 or 544\xD7960 draft and takes two voices. Use astra_genai_h3_upscale when the user requests an upscale or delivery. LTX takes 1..4 subject images including objects, one background and two voices (a voice rides on its cast member's first picture), 361 frames at most. The scene is checked with POST /v1/generations/validate before it is submitted, rendered on the model\u2019s native frame grid and cut back to the shots' frames. Requires ASTRA_GENAI_API_KEY. Returns jobId, status, videoPath and receiptPath; recover with astra_genai_video_status.",
+    title: "Generate one GenAI scene or H3 extension",
+    description: "Render a scene of 1..8 shots as one video through the GenAI gateway's scene mode (POST /v1/generations, mode scene), or continue an existing MiniMax H3 544p draft/extend clip without a cut via mode extend (extend_544) when extendReceiptPath (or standalone extendGenerationId) is given. Configured episodes reach it through video_plan/video_execute, which compose the scene or continuation from the storyboard. Write one prompt for the whole scene and name each input with a placeholder ({cast.role}, {cast.image}, {cast.voice}, {reference.image}); the gateway numbers them and adds no sentence. Each shot has its frame count and may open on a picture: the first is the opening frame, a later one guides the model, and the model paces the cuts. Production scenes take pictures of at most two speaking people and two character pictures total; H3 can bind a declared silent face in a free character picture slot. H3 renders a six-step 960\xD7544 or 544\xD7960 draft and takes two voices. H3 extend_544 continues a completed 544p draft or extend take over a 22-frame latent overlap (102..323 net-new frames on a 17k grid at 24 fps, single shot without shot images, inherited canvas). Use astra_genai_h3_upscale when the user requests an upscale or delivery. LTX takes 1..4 subject images including objects, one background and two voices (a voice rides on its cast member's first picture), 361 frames at most. The scene or extension is checked with POST /v1/generations/validate before it is submitted, rendered on the model\u2019s native frame grid and cut back to the shots' frames. Requires ASTRA_GENAI_API_KEY. Returns jobId, status, videoPath and receiptPath; recover with astra_genai_video_status.",
     inputSchema: { ...zodToJsonSchema(genaiSceneSchema, { $refStrategy: "none" }), type: "object" },
     annotations: generation
   },
   {
     name: "astra_genai_h3_upscale",
-    title: "Refine an H3 scene or draft_544 reference take",
-    description: 'Upscale an approved H3 staged draft (scene or reference2video workflow:"draft_544", h3Stage=0) from its local gateway receipt. Level 1 returns 1088p; level 2 continues through level 1 to 4K. Call only for an explicit upscale or upload request. Returns the verified video and receipt, and refreshes affected storyboard finals.',
+    title: "Refine an H3 scene, extend, or draft_544 reference take",
+    description: 'Upscale an approved H3 staged draft (scene, extend, or reference2video workflow:"draft_544", h3Stage=0) from its local gateway receipt. Level 1 returns 1088p; level 2 continues through level 1 to 4K. For extended takes, verifies the 22-frame overlap and trims leading overlap frames/audio from the delivered clip while retaining the untrimmed master at .native.mp4. Call only for an explicit upscale or upload request. Returns the verified video and receipt, and refreshes affected storyboard finals.',
     inputSchema: { ...zodToJsonSchema(h3UpscaleSchema, { $refStrategy: "none" }), type: "object" },
     annotations: generation
   },
   {
     name: "astra_genai_video_status",
     title: "Recover an existing GenAI video job",
-    description: "Read a local GenAI receipt and query GET /v1/generations/{id}. Scene, H3 upscale, and MiniMax H3 text2video/image2video/reference2video receipts whose response was lost replay their saved request under the same X-Request-Id within 23 hours, returning the original job rather than a new one. Optionally download a completed MP4. Requires the same configured gateway and token. For managed requests prefer video_status action:refresh, which also updates the managed reservation receipt. Does not recover legacy ASTRA jobs.",
+    description: "Read a local GenAI receipt and query GET /v1/generations/{id}. Scene, H3 extend, H3 upscale, and MiniMax H3 text2video/image2video/reference2video receipts whose response was lost replay their saved request under the same X-Request-Id within 23 hours, returning the original job rather than a new one. Optionally download a completed MP4. Requires the same configured gateway and token. For managed requests prefer video_status action:refresh, which also updates the managed reservation receipt. Does not recover legacy ASTRA jobs.",
     inputSchema: { type: "object", properties: {
       receiptPath: { type: "string", description: "Local .astra-genai.json receipt written beside the video output." },
       download: { type: "boolean", default: false, description: "Download and verify completed output; never starts generation." }
@@ -172728,7 +173106,7 @@ function capabilityStatus() {
           provider: "astra-genai (common generation API)",
           configured: has(config.astraGenaiApiKey),
           needs: "ASTRA_GENAI_API_KEY",
-          note: "astra_genai_text2video \xB7 astra_genai_img2video (LTX-2.5 and minimax-h3) \xB7 astra_genai_reference (minimax-h3 ordered image/video/audio refs, optional draft_544 \u2192 astra_genai_h3_upscale) \xB7 astra_genai_scene \xB7 astra_genai_audio2video (LTX audio-length clip, mono/stereo, 7350-96000 Hz, data URI \u226415,000,000 base64 chars) \xB7 astra_genai_msr (four subjects + background) \xB7 astra_genai_video_status; separate gateway token, no LoRA on H3; configuration is not a live check"
+          note: "astra_genai_text2video \xB7 astra_genai_img2video (LTX-2.5 and minimax-h3) \xB7 astra_genai_reference (minimax-h3 ordered image/video/audio refs, optional draft_544 \u2192 astra_genai_h3_upscale) \xB7 astra_genai_scene (scene, H3 extend_544 continuation, and H3 video2video edit) \xB7 astra_genai_audio2video (LTX audio-length clip, mono/stereo, 7350-96000 Hz, data URI \u226415,000,000 base64 chars) \xB7 astra_genai_msr (four subjects + background) \xB7 astra_genai_video_status; separate gateway token, no LoRA on H3; configuration is not a live check"
         },
         {
           provider: "astra video (self-hosted LTX-2.5)",
