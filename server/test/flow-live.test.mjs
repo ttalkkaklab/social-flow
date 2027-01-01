@@ -17,7 +17,8 @@ test('registered image IDs survive duplicate filenames in a virtualized gallery'
   const image=id=>({tagName:'IMG',dataset:{mediaId:id},src:'https://flow.google.com/asb/'+id});
   const tile=id=>({ariaLabel:name,innerText:'',querySelector:q=>q==='[data-media-id]'?image(id):null});
   const scroller={scrollTop:0,scrollHeight:1800,clientHeight:600};
-  let pages=[[tile(other)],[tile(other)],[tile(expected)]];
+  const unrelated={...tile(randomUUID()),ariaLabel:'constructor'};
+  let pages=[[tile(other)],[unrelated,tile(other)],[tile(expected)]];
   const document={querySelector:q=>q==='.cdk-virtual-scrollable'?scroller:null,
     querySelectorAll:q=>q==='flow-grid-tile-container'?pages[Math.min(2,Math.floor(scroller.scrollTop/600))]:[]};
   for(const [key,value] of Object.entries({document,location:{pathname:'/project/film'}})) {

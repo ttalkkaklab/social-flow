@@ -168,7 +168,7 @@ export async function matches(page,item,job,status) {
         const harvest=name=>{
           const c=(globalThis.__sfOffscreen && typeof location==='object' && globalThis.__sfOffscreen.path===location.pathname)
             ? globalThis.__sfOffscreen
-            : (globalThis.__sfOffscreen={path:typeof location==='object'?location.pathname:'',byName:{},byId:{}});
+            : (globalThis.__sfOffscreen={path:typeof location==='object'?location.pathname:'',byId:{}});
           let hitPending=false;
           const matchesHere=[];
           for(const tile of document.querySelectorAll('flow-grid-tile-container')){
@@ -184,8 +184,6 @@ export async function matches(page,item,job,status) {
               tile.querySelector('flow-pending-tile')?'pending':
               media?.tagName==='IMG'?'image':'pending';
             if(type==='image' && id && media?.src){
-              const prior=c.byName[label]||[];
-              c.byName[label]=[...prior.filter(row=>row.id!==id),{name:label,id,type,progress:null}];
               c.byId[id]=Array.from(new Set([...(c.byId[id]||[]),media.src]));
               (c.liveById??={})[id]=media.src;
             }
@@ -1330,7 +1328,7 @@ async function inspectTile(page,job,current,index) {
           const entries=await page.evaluate(()=>{
             const c=(globalThis.__sfOffscreen && typeof location==='object' && globalThis.__sfOffscreen.path===location.pathname)
               ? globalThis.__sfOffscreen
-              : (globalThis.__sfOffscreen={path:typeof location==='object'?location.pathname:'',byName:{},byId:{}});
+              : (globalThis.__sfOffscreen={path:typeof location==='object'?location.pathname:'',byId:{}});
             const list=[];
             for(const img of document.querySelectorAll('img[data-media-id],flow-video-tile img.thumbnail')){
               const id=img.dataset?.mediaId;
