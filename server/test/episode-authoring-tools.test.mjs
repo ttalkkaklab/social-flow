@@ -635,3 +635,17 @@ test('root episode mirror requires both channel files to share identity',async t
   }
   assert.equal((await read()).boardSha256,null);
 });
+test('glossary_read preserves legacy {} output and supports opt-in pattern queries',async ()=>{
+  const legacy=await call('glossary_read',{});
+  assert.deepEqual(Object.keys(legacy),['styles','techniques','guides','story','sound','composition']);
+  const index=await call('glossary_read',{section:'patterns'});
+  assert.equal(index.topics.length,10);
+  const filtered=await call('glossary_read',{section:'patterns',topic:'deadpan_comedy',format:'9:16',limit:2});
+  assert.equal(filtered.topic,'deadpan_comedy');
+  assert.equal(filtered.format,'9:16');
+  assert.ok(filtered.patterns.length>=1 && filtered.patterns.length<=2);
+  assert.equal(typeof filtered.patterns[0].formatNote,'string');
+  assert.equal('formatNotes' in filtered.patterns[0],false);
+  await assert.rejects(()=>call('glossary_read',{topic:'deadpan_comedy'}),/section/);
+  await assert.rejects(()=>call('glossary_read',{section:'patterns',topic:'unknown_topic'}),/Invalid enum value|invalid/i);
+});

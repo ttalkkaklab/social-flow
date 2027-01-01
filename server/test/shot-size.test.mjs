@@ -180,3 +180,18 @@ test('directingFromIntent and physicalOpening supply valid viewpoint guidance fo
   assert.ok(phys?.recommendedViewModes?.includes('profile-left'));
   for (const mode of phys?.recommendedViewModes ?? []) assert.ok(validModes.has(mode));
 });
+
+test('new panic, hierarchy and relational fracture comparisons surface alternatives without creating sizeIntentFindings', () => {
+  for (const [feel, expectedSizes] of [
+    ['공황과 과부하', ['cu', 'ws']],
+    ['hoảng loạn', ['cu', 'ws']],
+    ['굴욕과 위계', ['ws', 'mcu']],
+    ['bẽ mặt', ['ws', 'mcu']],
+    ['관계의 균열과 배제', ['ms', 'cu']],
+    ['xa cách', ['ms', 'cu']],
+  ]) {
+    const alts = compareOpeningSizes(feel);
+    assert.deepEqual(alts?.map(a => a.size), expectedSizes, feel);
+    assert.deepEqual(sizeIntentFindings({ shot: { feel, info: '그녀가 멈춰 선다.', size: expectedSizes[1], why: 'Keep the turn readable.' } }), [], feel);
+  }
+});

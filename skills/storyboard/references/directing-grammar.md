@@ -768,6 +768,9 @@ scene that needs a held view uses an authored hold rather than alternating effec
 | shame · guilt · humiliation | shame `cu`/`mcu` · humiliation `ws` with onlookers | shame `eye` or `high` · guilt subtle `dutch` · humiliation `high` vs `low` reverse | `static` (shame/humiliation) or subtle `handheld` (guilt) | `hold` | action-led | room tone or onlookers | distinguish private hiding (shame), tilted conscience (guilt) and public exposure (humiliation) |
 | burnout · numbness · resignation | `ms`/`mcu` | flat `eye` (slightly `high` for defeat, slightly `low` for dignified closure) | `static` | `hold` | action-led | flat room tone | camera motion breaks stillness and reads as anxiety rather than acceptance |
 | relief · catharsis | tight → `ms`/`ws` | `dutch` → `eye` or `high` → `eye` | shaky/tight → smooth `static` or `dolly out` | `out` | action-led | tension drops, breath audible | catharsis comes from the angle and motion release after prior confinement |
+| relational fracture · exclusion | shared `ms`/`mfs` → clean `mcu`/`cu` | `eye` | `static` or `rack focus` | `hold` or `focus` shift | action-led | room tone, awkward pause | hold the shared frame while distance or barriers speak; split to clean singles when a private shift breaks the bond |
+| panic · sensory overload · breakdown | `cu`/`choker` (zero breathing room) | tight `eye` or subtle `dutch` | `handheld` or `snorricam` | `hold` + `drift` | action-led | breath, heartbeat, overlapping noise | ration to the breakdown peak; sustained chaos across routine beats numbs impact |
+| action clarity · cross-cut velocity | `fs`/`mfs` (focal point near center) | `eye` or `low` | `static` or `side-tracking` | `pan` or `hold` | action-led | clean contact impacts | anchor the deciding contact in the same screen zone across rapid cuts so speed stays legible |
 | deadpan comedy · awkwardness | `ws`/`fs` | flat `eye` (or `overhead` tableau) | `static` | `hold` | action-led | awkward silence | resist cutting away or adding handheld energy; let rigid framing hold the absurdity |
 | ground momentum · looming arrival | `fs`/`mfs` | `ground` | `static` or low `tracking` | `hold` or `pan` | action-led | footsteps, floor impact | keep floor landmarks clear; on split-level sets ground follows the local support surface |
 | fate · the whole picture in one frame | `ls`/`els` | `overhead` | `static` | slow `out`, or `hold` + `drift` | action-led | space | |
@@ -786,6 +789,10 @@ scene that needs a held view uses an authored hold rather than alternating effec
 Two feelings the table doesn't hold on purpose: "cinematic" and "dynamic" are not feelings —
 they are the author asking for a move without saying why. Send those back to the shot and ask
 what the audience is supposed to get.
+
+For on-demand conditional comparisons, context inversions and `16:9`/`9:16` adaptations across
+situational topics, query `glossary_read({ section: "patterns", topic, format })` backed by
+[cinematography-patterns.js](cinematography-patterns.js).
 
 ### Emotional Space, Framing & Lighting Companion (Shot Size × Space × Light)
 
