@@ -5,7 +5,7 @@ import { DESKTOP_SCHEMAS } from './astra-genai-desktop.js';
 import { z } from 'zod';
 import * as seedance from './seedance-client.js';
 import * as astra from './astra-video-client.js';
-import { GENAI_VIDEO_MODELS, genaiTextToVideoSchema, genaiImageToVideoSchema, genaiAudioToVideoSchema, genaiMsrSchema } from './astra-genai-video.js';
+import { GENAI_LTX_VIDEO_MODELS, GENAI_VIDEO_MODELS, genaiTextToVideoSchema, genaiImageToVideoSchema, genaiAudioToVideoSchema, genaiMsrSchema, genaiReferenceSchema } from './astra-genai-video.js';
 import { LOCAL_H3_MODELS } from './fasth3-omni.js';
 import * as mlx from './mlx-serve-client.js';
 import { resolveVideoDuration } from './video-duration.js';
@@ -98,8 +98,13 @@ const PICTURE_INPUTS: Readonly<Record<string, Record<string, PictureInputs>>> = 
     'ltx-2.5-22b-distilled': { start: 'first_frame', slots: LTX_SCENE_LIMITS.subjects + LTX_SCENE_LIMITS.backgrounds, people: sceneLimits.maxCharacterImages },
   },
   astra_genai_msr: { '*': guided(5, 4) },
-  // Subject and background references ride the distilled model's MSR conditioning; the other models open on the start image alone.
-  astra_genai_img2video: { ...OPENING_ONLY, 'ltx-2.5-22b-distilled': { start: 'first_frame', slots: 5 } },
+  astra_genai_reference: { '*': guided(9), 'minimax-h3': guided(9) },
+  // Subject and background references ride distilled LTX MSR conditioning; dev and minimax-h3 take first/last frames without extra references.
+  astra_genai_img2video: {
+    ...OPENING_ONLY,
+    'ltx-2.5-22b-distilled': { start: 'first_frame', slots: 5 },
+    'minimax-h3': { start: 'first_frame', end: 'last_frame', slots: 0 },
+  },
   fasth3_omni_reference: { '*': guided(9) },
   minimax_reference: { '*': guided(9) },
   heygen_reference: { '*': guided(9) },
@@ -134,6 +139,9 @@ const PICTURE_INPUTS: Readonly<Record<string, Record<string, PictureInputs>>> = 
 export interface ClipFrames { min: number; max: number; step: number; offset: number; fps: number }
 const CLIP_FRAMES: Readonly<Record<string, Record<string, ClipFrames>>> = {
   astra_genai_scene: { 'minimax-h3': H3_FRAMES },
+  astra_genai_text2video: { 'minimax-h3': H3_FRAMES },
+  astra_genai_img2video: { 'minimax-h3': H3_FRAMES },
+  astra_genai_reference: { 'minimax-h3': H3_FRAMES },
 };
 /** The clip grid of one adapter for a model, or undefined when its clip has the storyboard's length. */
 export function clipFrames(tool: string, model?: string): ClipFrames | undefined {
@@ -198,17 +206,22 @@ export const VIDEO_ADAPTERS: Readonly<Record<string, VideoAdapter>> = Object.fre
       feature === 'keyframes' ? { ...DESKTOP, timedImages: true } : DESKTOP),
   ])),
   astra_genai_text2video: entry('astra-genai', 'genai-generations', 'text', genaiTextToVideoSchema, { modelConstraints: { models: GENAI_VIDEO_MODELS,
-    note: 'Use duration, exact numFrames or automatic duration. The gateway receives the prompt as written; describe every cut in it. Plain distilled generation accepts registered LoRAs on supporting backends.' } }),
-  astra_genai_img2video: entry('astra-genai', 'genai-generations', 'image', genaiImageToVideoSchema, { timedImages: true, pinnedVoices: 2, voiceOnSubjects: true,
+    note: 'Use duration, exact numFrames or automatic duration. LTX takes 2000-char prompts, 8k+1 frames (25..361), required /64-padded resolution and distilled LoRAs. minimax-h3 takes 8000-char prompts, optional 32-aligned resolution (256..2048, <=1,032,192 px), 24 fps 17n+5 frames (124..345), 8..50 steps, /validate + X-Request-Id replay, and local post-download mute when generateAudio:false.' } }),
+  astra_genai_img2video: entry('astra-genai', 'genai-generations', 'image', genaiImageToVideoSchema, { timedImages: true, pinnedVoices: { 'ltx-2.5-22b-distilled': 2, 'ltx-2.5-22b-dev': 0, 'minimax-h3': 0 }, voiceOnSubjects: true,
     modelConstraints: { models: GENAI_VIDEO_MODELS, references: { subjects: 4, background: 1, model: 'ltx-2.5-22b-distilled', voiceSubjects: [1, 2], capability: 'the gateway refuses at submission references its backend does not take' },
-      note: 'Start image and optional end frame; additional references use the distilled MSR IC-LoRA with duration or numFrames. Dev takes temporal images. generateAudio:false removes the soundtrack. Timed keyframes require gateway support.' } }),
+      note: 'LTX: start image, optional end frame, dev timed keyframes, and distilled MSR references with duration or numFrames. minimax-h3: start frame and/or lastFrame (at least one, lastFrame alone allowed), 1:4..4:1 aspect ratio, 24 fps 17n+5 frames (124..345), optional 32-aligned resolution, no keyframes or MSR references (use astra_genai_reference for H3 references); generateAudio:false mutes locally after download.' } }),
   astra_genai_audio2video: entry('astra-genai', 'genai-generations', 'audio', genaiAudioToVideoSchema, { timedImages: true,
-    modelConstraints: { models: ['ltx-2.5-22b-dev', 'ltx-2.5-22b-distilled'],
+    modelConstraints: { models: GENAI_LTX_VIDEO_MODELS,
       note: 'Up to eight temporal images including endpoints on gateways with keyframes support. Length equals the audio, at most 361 frames per fps. Mono/stereo wav, mp3, m4a or ogg; 3+ channels 422. Sample rate kept: AAC standard 7350-96000 Hz only, others 422. Data URI at most 15,000,000 base64 characters.' } }),
   // A storyboard scene on the GenAI engine: one scene-mode request through the common API (user directive 2026-11-25).
   astra_genai_scene: reference('astra-genai', 'genai-generations', genaiSceneSchema, { sceneRoute: true, pinnedVoices: { 'ltx-2.5-22b-distilled': 2, 'minimax-h3': 2 }, voiceOnSubjects: true, modelConstraints: {
     models: GENAI_SCENE_MODELS,
     note: 'One POST /v1/generations mode:"scene" request per shot on shot-video boards or per legacy scene or part. The prompt names its inputs with placeholders and the gateway numbers them; /v1/generations/validate confirms the numbering, frames and cuts before approval and before submission. Two character pictures total. Reserve faces for speakers first, then silent leads. A spare slot can carry a sheet or rear view. The opening pictures carry any remaining people. LTX: 1..4 subject images including objects, one background, two voices on the first two subjects, at most 8 shots and 361 frames. Cuts are paced by the model; the opening picture is reproduced and a later shot picture only guides. The clip is rendered on the 8k+1 grid and cut back to the storyboard frames. H3 uses up to nine pictures including shot compositions, two voices, runs at 24 fps on the 17k+5 grid, and renders 124..345 frames.' } }),
+  astra_genai_reference: reference('astra-genai', 'genai-generations', genaiReferenceSchema, { pinnedVoices: 3, modelConstraints: {
+    models: ['minimax-h3'],
+    references: { images: 9, videos: 3, audio: 3, total: 12, minVisual: 1, audioMaxSeconds: 15, labelOrder: 'request', videoSoundtrackConsumesAudioLabel: true },
+    workflows: ['direct', 'draft_544'],
+    note: 'MiniMax H3 reference-to-video (POST /v1/generations mode:"reference2video", backend ref2va). 1..12 ordered references (<=9 PNG/JPEG images with 1:4..4:1 aspect ratio, <=3 MP4 videos up to 100 MiB uploaded via /v1/uploads, <=3 audio clips up to 15 s; >=1 visual). Labels (<Picture N>, <Video N>, <Audio N>) follow request order and sound-bearing videos consume <Audio N> slots (soundtrack_label). Validated via /v1/generations/validate and submitted with X-Request-Id for 23-hour replay recovery. Optional workflow:"draft_544" (960x544 or 544x960, no video refs, fixed 6 steps) produces h3Stage=0 compatible with astra_genai_h3_upscale.' } }),
   astra_genai_msr: reference('astra-genai', 'genai-generations', genaiMsrSchema, { pinnedVoices: 2, voiceByBackend: true, modelConstraints: {
     note: 'Server-selected MSR deployment; no model parameter. 1..5 PNG/JPEG references: up to four subjects plus one background. Width/height multiples of 64; 8k+1 frames in 25..361. Speech and effects are rendered natively; an optional character voice sample on subject 1 or 2 sets the timbre of that speaker, and the dialogue goes in the prompt.' } }),
   astra_text2video: entry('astra', 'self-hosted-ltx', 'text', astra.astraText2VideoSchema),
@@ -286,12 +299,13 @@ export const FRAME_FIELDS: Record<string, [string, string?]> = {
   minimax_img2video: ['sourceImagePath', 'lastImagePath'], heygen_img2video: ['sourceImagePath', 'lastImagePath'],
 };
 /** What a scene can hand this adapter. Every answer comes from the adapter's registry entry and its schema. */
-export function sceneInputCapabilities(tool: string) {
+export function sceneInputCapabilities(tool: string, model?: string) {
   const fields = FRAME_FIELDS[tool], adapter = VIDEO_ADAPTERS[tool];
   const schemaFields = adapter ? keys(adapter.schema) : [];
+  const timedImages = tool === 'astra_genai_img2video' && model === 'minimax-h3' ? false : Boolean(adapter?.timedImages);
   return {
     fpsField: schemaFields.includes('frameRate') ? 'frameRate' : schemaFields.includes('fps') ? 'fps' : null,
-    frameAccurateCuts: false, timedImages: Boolean(adapter?.timedImages),
+    frameAccurateCuts: false, timedImages,
     shotScopedReferences: false, frameAddressedNativeDialogue: false,
     openingImage: Boolean(fields) || tool === 'higgsfield_scene', endingImage: Boolean(fields?.[1]) || tool === 'higgsfield_scene',
     sceneAudio: adapter?.operation === 'audio',
@@ -399,9 +413,12 @@ export function speechVideoCapabilities(provider: string, model: string, operati
   // MSR voices the dialogue written in its prompt; no line audio goes in (2026-10-31).
   const localReference = provider === 'mlx' && LOCAL_VIDEO_MODELS.fasth3_omni_reference.acceptsModel(model);
   if (operation === 'reference' && (localReference || ['minimax', 'heygen','higgsfield'].includes(provider))) return { provider, model, audioConditioning: false, lipSync: false, postLipSync: false, nativeSpeech: true, evidence: 'Native speech from the prompt dialogue with an optional voice sample; voice identity is imitation, not preserved audio' };
+  if (provider === 'astra-genai' && operation === 'reference' && model === 'minimax-h3')
+    return { provider, model, audioConditioning: false, lipSync: false, postLipSync: false, nativeSpeech: true,
+      evidence: 'MiniMax H3 reference-to-video speaks authored dialogue natively with up to three pinned <Audio N> voice samples; voice identity is imitation, not preserved audio' };
   if (provider === 'astra-genai' && (operation === 'reference' || (operation === 'image' && model === 'ltx-2.5-22b-distilled' && subjectReferences))) return { provider, model, audioConditioning: false, lipSync: false, postLipSync: false, nativeSpeech: true, evidence: 'MSR speaks the prompt dialogue with lip movement into its own soundtrack; it takes no line audio' };
   if (operation === 'audio' && (provider === 'astra' || provider === 'astra-genai-desktop' || provider === 'ltx-api' || provider === 'ltx-desktop-local' ||
-    provider === 'astra-genai' && GENAI_VIDEO_MODELS.some(id => id === model)))
+    provider === 'astra-genai' && GENAI_LTX_VIDEO_MODELS.some(id => id === model)))
     return { provider, model, audioConditioning: true, lipSync: false, postLipSync: false, evidence: 'The supplied track conditions video generation. Mouth movement and phoneme alignment require output review.' };
   if (provider === 'seedance' && operation === 'reference')
     return { provider, model, audioConditioning: false, lipSync: false, postLipSync: false, nativeSpeech: true, evidence: 'Seedance speaks the authored dialogue with an optional voice reference. The sample guides timbre and does not fix phoneme timing.' };

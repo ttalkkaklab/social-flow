@@ -233,7 +233,7 @@ export function prepareVideoVoice(tool: string, input: Record<string, unknown>, 
   // lane. An adapter without one renders only cuts whose lines are external TTS over a non-speaking picture.
   if (!context.modelVoice && lane === 'none' && (nativeAudioRequested || onScreen))
     throw new Error(`voice_lane_required: ${tool} cannot keep a character's voice. Render this spoken cut with a reference adapter ` +
-      `(astra_genai_msr, seedance_reference, fasth3_omni_reference, minimax_reference, heygen_reference, muse_reference, muse_extend, wan_reference, kling_reference) or an audio2video adapter${onScreen ? '' : ', or choose a route with a native soundtrack for every line. Use generateAudio:false only when the voiceover already has its own track'}.`);
+      `(astra_genai_msr, astra_genai_reference, seedance_reference, fasth3_omni_reference, minimax_reference, heygen_reference, muse_reference, muse_extend, wan_reference, kling_reference) or an audio2video adapter${onScreen ? '' : ', or choose a route with a native soundtrack for every line. Use generateAudio:false only when the voiceover already has its own track'}.`);
   const reference = native && lane === 'reference';
   const strategy = context.modelVoice ? 'model_generated' : supplied ? 'supplied_audio' : reference ? 'reference_voice' : 'external_tts';
   const warnings: string[] = [];
@@ -242,7 +242,7 @@ export function prepareVideoVoice(tool: string, input: Record<string, unknown>, 
   const nativeLines = allDeliveriesNative ? lines : msr || vendor || nativeSlot || sceneDialogue ? physicalLines : physicalLines.filter(line => line.delivery === 'on_screen');
   const ids = [...new Set((native ? nativeLines : lines).map(line => text(line.speaker) || text(doc.narratorCharacterId)))];
   const prompt: string[] = [];
-  const audioOffset = tool === 'fasth3_omni_reference' && Array.isArray(args.referenceVideoPaths)
+  const audioOffset = (tool === 'fasth3_omni_reference' || tool === 'astra_genai_reference') && Array.isArray(args.referenceVideoPaths)
     ? fasth3VideoAudioCount(args.referenceVideoPaths.map(file => path.resolve(context.episode, String(file)))) : 0;
   const audioPaths = Array.isArray(args.referenceAudioPaths) ? args.referenceAudioPaths.map(value => realpathSync(path.resolve(context.episode, String(value)))) : [];
   const imagePaths = Array.isArray(args.referenceImagePaths) ? args.referenceImagePaths.map(value => realpathSync(path.resolve(context.episode, String(value)))) : [];
@@ -517,7 +517,7 @@ export function prepareVideoVoice(tool: string, input: Record<string, unknown>, 
     warnings.push('Kling 4.0 reference voice is imitation from registered voice_id; review playback for speaker identity and lip sync.');
   } else if (reference) {
     args.referenceAudioPaths = audioPaths;
-    if (vendor || museVoice || wanVoice || tool === 'seedance_reference' || tool === 'fasth3_omni_reference' || context.bindSceneTurns) turnScript();
+    if (vendor || museVoice || wanVoice || tool === 'seedance_reference' || tool === 'fasth3_omni_reference' || tool === 'astra_genai_reference' || context.bindSceneTurns) turnScript();
     const mapped = new Set(speakers.map(speaker => speaker.audioIndex));
     if (audioPaths.some((_, i) => !mapped.has(i + 1 + audioOffset))) warnings.push('Some supplied audio references have no character mapping; retain their existing role (for example music) explicitly in the prompt.');
     if (speakers.some(speaker => speaker.reference)) {

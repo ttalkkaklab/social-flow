@@ -14,7 +14,7 @@ const H3_FRAMES = sceneLimits.h3Frames;
 export const DURATION_TOOLS = [
     'seedance_text2video', 'seedance_img2video', 'seedance_reference',
     'astra_text2video', 'astra_img2video', 'astra_keyframe_video', 'astra_audio2video',
-    'astra_genai_msr', 'mlx_video_generate', 'ltx_video_generate', 'fasth3_omni_reference',
+    'astra_genai_msr', 'astra_genai_reference', 'mlx_video_generate', 'ltx_video_generate', 'fasth3_omni_reference',
     ...Object.keys(HOSTED_VIDEO_ROUTES).filter(tool => HOSTED_VIDEO_ROUTES[tool].seconds && !HOSTED_VIDEO_ROUTES[tool].excludeRequiredSeconds), 'minimax_img2video', 'minimax_reference', 'heygen_img2video', 'heygen_reference',
 ];
 /** Adapter-owned duration constraints; unknown deployments need discovery, never a guessed cap. */
@@ -47,6 +47,11 @@ export function videoDurationLimits(tool, input = {}) {
     }
     else if (tool === 'astra_genai_msr') {
         limits = { ...GENAI_MSR_FRAMES, frameRate: input.frameRate ?? GENAI_MSR_FRAMES.frameRate };
+    }
+    else if (tool === 'astra_genai_reference' || ((tool === 'astra_genai_text2video' || tool === 'astra_genai_img2video') && input.model === 'minimax-h3')) {
+        if (input.fps !== undefined && input.fps !== H3_FRAMES.fps)
+            throw new Error('scene_video_fps: GenAI MiniMax H3 renders at ' + H3_FRAMES.fps + ' fps');
+        limits = { min: H3_FRAMES.min, max: H3_FRAMES.max, step: H3_FRAMES.step, frameOffset: H3_FRAMES.offset, frameRate: H3_FRAMES.fps };
     }
     else if (tool === 'astra_genai_scene') {
         if (input.model === 'minimax-h3' && input.fps !== undefined && input.fps !== H3_FRAMES.fps)

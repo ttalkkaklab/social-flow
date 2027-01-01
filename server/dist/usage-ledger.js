@@ -201,8 +201,16 @@ export function priceOf(tool, args = {}) {
         return { key: null, quantity: null };
     if (tool.startsWith('astra_genai_')) {
         const image = ['astra_genai_text2img', 'astra_genai_edit', 'astra_genai_image_generate', 'astra_genai_image_edit'].includes(tool);
-        // Requested output seconds (MSR: frames at its rate); audio-to-video runs as long as its audio, unknown here.
-        const seconds = image ? null : typeof args.duration === 'number' ? args.duration : tool === 'astra_genai_msr' ? num(args.numFrames, 121) / num(args.frameRate, 24) : null;
+        const isH3 = tool === 'astra_genai_reference' || args.model === 'minimax-h3';
+        const h3Seconds = !image && isH3 && !Array.isArray(args.shots) ? (() => {
+            const wanted = typeof args.numFrames === 'number' ? args.numFrames
+                : typeof args.duration === 'number' ? Math.floor(args.duration * 24 + 0.5) : 124;
+            const snapped = Math.min(345, Math.max(124, 5 + 17 * Math.ceil(Math.max(0, wanted - 5) / 17)));
+            return Number((snapped / 24).toFixed(3));
+        })() : null;
+        // Requested output seconds (MSR/H3: frames at rate); audio-to-video runs as long as its audio, unknown here.
+        const seconds = image ? null : h3Seconds !== null ? h3Seconds
+            : typeof args.duration === 'number' ? args.duration : tool === 'astra_genai_msr' ? num(args.numFrames, 121) / num(args.frameRate, 24) : null;
         return { key: image ? 'image.astra-genai' : 'video.astra-genai', quantity: seconds, note: 'Gateway pricing unverified; managed reservation is authoritative, not a measured bill' };
     }
     // Hosted vendors (vendor-video.ts): one per-second row per model and resolution.

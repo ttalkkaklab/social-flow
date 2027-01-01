@@ -42,7 +42,8 @@ function compareTranscript(expected, observed, language='') {
 // The signed adapter template contains the exact words and the named voice.
 function plannedDialogue(plan, matchingCard) {
   if ((['gemini-omni','google-flow','muse','wan','kling'].includes(plan.selection?.engine) ||
-      plan.selection?.engine === 'higgsfield' && plan.selection.model === 'muse_video_2_0') && Array.isArray(plan.authoredTurns)) return plan.authoredTurns;
+      plan.selection?.engine === 'higgsfield' && plan.selection.model === 'muse_video_2_0' ||
+      plan.tool === 'astra_genai_reference') && Array.isArray(plan.authoredTurns)) return plan.authoredTurns;
   const shots=plan.sceneRequest?.shots || [];
   if(!shots.length && !plan.voiceContinuity?.nativeTurns && plan.tool==='astra_genai_msr') {
     // The older shot compiler repeated the audio and picture binding before the exact words.
@@ -60,7 +61,7 @@ function plannedDialogue(plan, matchingCard) {
     }
     return turns;
   }
-  const h3=plan.args?.model==='minimax-h3';
+  const h3=plan.args?.model==='minimax-h3' && plan.tool!=='astra_genai_reference';
   const cast=new Set((h3 ? plan.args.cast || [] : []).filter(c=>c.voicePath).map(c=>c.id));
   if(!h3 && shots.length<=1 && !shots[0]?.dialogue && plan.voiceContinuity?.nativeTurns) {
     return plan.voiceContinuity.nativeTurns.map(l=>({...l,shotId:shots[0]?.shotId || plan.shotId}));

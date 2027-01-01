@@ -357,7 +357,7 @@ function read(directory, board, {verifyInputs=true} = {}) {
   return json(path.resolve(dir,request));
  };
  const submittedText=body=>{
-  const prompt=body?.mode==='video2video' ? body.input?.text : body?.input?.prompt;
+  const prompt=['video2video','text2video','image2video','reference2video'].includes(body?.mode) ? body.input?.text : body?.input?.prompt;
   if(typeof prompt==='string')return prompt;
  };
  const blockedDir=path.join(store,'blocked');
@@ -496,13 +496,15 @@ function read(directory, board, {verifyInputs=true} = {}) {
   const dialogue=require('../../_shared/voice-transcript.js').plannedDialogue(plan,boardMatches ? shot : undefined);
   // The selected file, provider job and submitted request must all agree before
   // assembly can use these lines in place of per-line recordings.
-  const nativeSceneSpeech=omniSpeech || hostedNativeSpeech || flowSpeech || plan.tool==='astra_genai_scene' && args.model==='minimax-h3' &&
+  const nativeSceneSpeech=omniSpeech || hostedNativeSpeech || flowSpeech ||
+    ['astra_genai_scene','astra_genai_reference'].includes(plan.tool) && args.model==='minimax-h3' &&
     receipt?.model===args.model && submitted?.model===args.model && submitted.mode===receipt.operation &&
     receipt.baseUrl==='https://genai.astravision.co.kr' && receipt.status==='completed' &&
     receipt.videoPath && local(receipt.videoPath,source.root)===clip && submittedPrompt &&
     (receipt.operation==='scene' && submittedPrompt===args.prompt ||
-      receipt.operation==='video2video' && submittedPrompt===plan.sceneRequest?.prompt);
-  const legacyVoices=args.model==='minimax-h3' ? (args.cast||[]).filter(c=>c.voicePath).map((c,i)=>({speaker:c.id,audioIndex:i+1,
+      receipt.operation==='video2video' && submittedPrompt===plan.sceneRequest?.prompt ||
+      receipt.operation==='reference2video' && submittedPrompt===args.prompt);
+  const legacyVoices=args.model==='minimax-h3' && plan.tool==='astra_genai_scene' ? (args.cast||[]).filter(c=>c.voicePath).map((c,i)=>({speaker:c.id,audioIndex:i+1,
     reference:dialogue.find(l=>l.speaker===c.id)?.voice || {path:c.voicePath,sha256:plan.inputs?.[c.voicePath]}})) : [];
   const speakers=(plan.voiceContinuity?.speakers || legacyVoices).map(s=>{
     const ref=s.reference;
@@ -532,7 +534,7 @@ function read(directory, board, {verifyInputs=true} = {}) {
    dialogue:dialogue.map(({shotId,lineId,speaker,text})=>({shotId,lineId,speaker,text})),voiceCheck,suppliedTrack,mediaSha256:receiptMismatch?null:mediaSha256,pinned,
    ...(nativeSceneSpeech && dialogue.length ? {nativeSceneDialogue:dialogue.map(({shotId,lineId,speaker,delivery,voiceoverKind,text,speechRevision})=>
      ({shotId,lineId,speaker,delivery,voiceoverKind,text,speechRevision}))} : {}),
-   nativeSpeechShotIds:[...new Set(dialogue.filter(l=>args.model==='minimax-h3'
+   nativeSpeechShotIds:[...new Set(dialogue.filter(l=>args.model==='minimax-h3' && plan.tool==='astra_genai_scene'
      ? legacyVoices.some(v=>v.speaker===l.speaker) : omniSpeech || hostedNativeSpeech || flowSpeech || !flow && l.delivery!=='voiceover' && ['reference_voice','model_generated'].includes(plan.voiceContinuity?.strategy)).map(l=>l.shotId))],
    ...(plan.viewingIntent ? {viewingIntent:{...plan.viewingIntent,shots:plan.viewingIntent.shots.map(row=>{
      const shot=plan.sceneRequest?.shots?.find(shot=>shot.shotId===row.shotId);
@@ -630,7 +632,7 @@ function read(directory, board, {verifyInputs=true} = {}) {
   if(receiptPath) {
    const receipt=json(path.resolve(dir,receiptPath));
    if(!receipt || receipt.baseUrl!=='https://genai.astravision.co.kr' || receipt.model!=='minimax-h3' ||
-      receipt.operation!=='scene' || receipt.h3Stage!==0 || receipt.status!=='completed' || !receipt.expected || !receipt.native ||
+      !['scene','reference2video'].includes(receipt.operation) || receipt.h3Stage!==0 || receipt.status!=='completed' || !receipt.expected || !receipt.native ||
       receipt.jobId!==source.generationId || receipt.sha256!==source.sha256 ||
       typeof receipt.videoPath!=='string' || !fs.existsSync(receipt.videoPath) ||
       fs.realpathSync.native(receipt.videoPath)!==realClip)return null;

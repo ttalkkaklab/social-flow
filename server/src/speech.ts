@@ -391,7 +391,7 @@ export function manageSpeech(args: z.infer<typeof speechManageSchema>, options: 
     const episodeBoard = basename(dirname(file)) === 'storyboard' && basename(file) === 'scenes.js';
     const adapter = args.tool ? VIDEO_ADAPTERS[args.tool] : undefined;
     const requested = adapter && {engine:adapter.engine, operation:adapter.operation,
-      model:args.capabilities?.model ?? (args.tool === 'astra_genai_msr' ? 'ltx-2.5-22b-distilled' : undefined)};
+      model:args.capabilities?.model ?? (args.tool === 'astra_genai_msr' ? 'ltx-2.5-22b-distilled' : args.tool === 'astra_genai_reference' ? 'minimax-h3' : undefined)};
     const context = nodeModule.createRequire(import.meta.url)('../../skills/_shared/video-selection.js')
       .speechRenderSelection(win, scene, episodeBoard ? episode : undefined, requested) as {
         selection:Parameters<typeof selectedVideoTool>[0]; cards: typeof scenes; route?:Parameters<typeof assertSpeechRenderCapacity>[4];
@@ -401,9 +401,16 @@ export function manageSpeech(args: z.infer<typeof speechManageSchema>, options: 
     if (context && (context.selection.operation || context.route || physical || !args.capabilities || args.action === 'attach_video')) {
       const { selection, route } = context;
       if (args.tool && adapter?.engine !== selection.engine) throw new Error('model_selection_mismatch: tool does not match selected engine');
-      // Another adapter of the selected engine and operation names the same render, as a GenAI MSR clip does beside a scene-mode one.
-      const sameRender = adapter && adapter.engine === selection.engine && adapter.operation === selection.operation;
-      const tool = sameRender ? args.tool : selectedVideoTool(selection);
+      // Another adapter of the selected engine and operation names the same render when its model is eligible (e.g. astra_genai_msr beside astra_genai_scene, or astra_genai_reference on minimax-h3).
+      const genaiModelEligible = (name: string, model?: string) =>
+        name === 'astra_genai_reference' ? model === 'minimax-h3'
+        : name === 'astra_genai_msr' ? model !== 'minimax-h3'
+        : name === 'astra_genai_scene' ? (!model || ['ltx-2.5-22b-distilled', 'minimax-h3'].includes(model))
+        : true;
+      const sameRender = adapter && adapter.engine === selection.engine && adapter.operation === selection.operation &&
+        (selection.engine !== 'astra-genai' || genaiModelEligible(args.tool!, selection.model));
+      const tool = sameRender ? args.tool : selection.engine === 'astra-genai' && selection.model === 'minimax-h3' && selection.operation === 'reference'
+        ? 'astra_genai_scene' : selectedVideoTool(selection);
       if ((route || args.tool) && (!tool || args.tool && args.tool !== tool))
         throw new Error('scene_speech_route: the complete scene requires ' + selection.operation);
       const generatedVoice = usesGeneratedVoice(tool, owner?.videoDirection?.dialogueVoice);

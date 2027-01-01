@@ -10,7 +10,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { spawn, spawnSync, execFileSync } from 'node:child_process';
-import { previousAttempts, planManagedVideo, planVideo, executeVideo, routeLegacyVideo, routingContext, approveVideo, sceneDurationFindings, sceneVideoTiming, readShotVideoTiming, videoStatus } from '../dist/video-routing.js';
+import { previousAttempts, planManagedVideo, planVideo, executeVideo, routeLegacyVideo, routingContext, approveVideo, sceneDurationFindings, sceneVideoTiming, readShotVideoTiming, videoStatus, sceneVideoTool, selectedVideoTool } from '../dist/video-routing.js';
 import { manageVideoPreview, skipVideoPreview } from '../dist/video-preview.js';
 import { buildLtxApiBody } from '../dist/ltx-api-video.js';
 import { generateWithReferences, seedanceReferenceSchema } from '../dist/seedance-client.js';
@@ -5282,4 +5282,81 @@ test('executeVideo enforces pre-video preview HITL decision, post-approval edits
  fs.rmSync(gateFile, { force: true });
  const replayed = await f.execute(p1, async () => assert.fail('must return cached completion'));
  assert.deepEqual(replayed, fakeResult);
+});
+
+test('MiniMax H3 keeps astra_genai_scene by default and routes explicit text/image/reference operations cleanly', async t => {
+ const h3Sel = { engine: 'astra-genai', model: 'minimax-h3', resolution: '544x960', operation: 'reference' };
+ const ltxSel = { engine: 'astra-genai', model: 'ltx-2.5-22b-distilled', resolution: '576x1024', operation: 'reference' };
+
+ // Default scene routing stays on astra_genai_scene for both H3 and LTX.
+ assert.equal(sceneVideoTool(h3Sel), 'astra_genai_scene');
+ assert.equal(sceneVideoTool(h3Sel, 'reference', false), 'astra_genai_scene');
+ assert.equal(sceneVideoTool(h3Sel, 'image', false), 'astra_genai_scene');
+ assert.equal(sceneVideoTool(ltxSel, 'reference', true), 'astra_genai_scene');
+
+ // Explicit operation selection on minimax-h3 routes to T2V / I2V / R2V.
+ assert.equal(sceneVideoTool(h3Sel, 'text', true), 'astra_genai_text2video');
+ assert.equal(sceneVideoTool(h3Sel, 'image', true), 'astra_genai_img2video');
+ assert.equal(sceneVideoTool(h3Sel, 'reference', true), 'astra_genai_reference');
+ assert.equal(selectedVideoTool(h3Sel, 'text'), 'astra_genai_text2video');
+ assert.equal(selectedVideoTool(h3Sel, 'image'), 'astra_genai_img2video');
+ assert.equal(selectedVideoTool(h3Sel, 'reference'), 'astra_genai_reference');
+ assert.equal(selectedVideoTool(h3Sel, 'audio'), undefined);
+ assert.equal(selectedVideoTool(h3Sel, 'scene'), 'astra_genai_scene');
+ assert.equal(selectedVideoTool(ltxSel, 'reference'), 'astra_genai_msr');
+
+ // Storyboard with minimax-h3 default (and resolution-only shot override) keeps astra_genai_scene;
+ // explicit operation:'image' on a silent shot routes to astra_genai_img2video and approves cleanly.
+ const f = fixture(t, { engine: 'astra-genai', model: 'minimax-h3', resolution: '544x960', operation: 'reference' });
+ const img = path.join(f.episode, 'storyboard', 'opening.png');
+ fs.writeFileSync(img, Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aXioAAAAASUVORK5CYII=', 'base64'));
+ const shot = f.board.SCENES[0];
+ shot.duration = 6;
+ shot.narration = [];
+ shot.performance = [{ kind: 'action', character: 'hero', text: 'Pauses by the window.', durationSeconds: 2 }];
+ shot.visual.frames = { mode: 'first', start: 'opening.png' };
+ shot.visual.video = { resolution: '576x1024', promptSource: { action: 'The camera holds on the window.' } };
+ f.board.STRUCTURE = { scenes: [{ no: 1, frames: { start: 'opening.png' }, videoDirection: {
+   emotion: 'Stillness.', openingPositions: [], fps: 24,
+   referenceContinuity: { opening: 'The window sits centered.', bridge: 'Light shifts across the sill.', closing: 'The room stays still.', groups: [{ throughCard: 1, action: 'Window light holds.' }] },
+ } }] };
+ f.save();
+
+ // Resolution-only override on shot must NOT leave astra_genai_scene.
+ const defaultPlan = planVideo({ episode: f.episode, sceneNo: 1, requestId: 'h3-default-scene', args: { reserveUsd: 0 } }, false);
+ assert.equal(defaultPlan.tool, 'astra_genai_scene');
+
+ // Explicit operation:'image' on minimax-h3 routes to astra_genai_img2video with signed explicitOperation and approves cleanly.
+ const explicitImgPlan = planVideo({ episode: f.episode, sceneNo: 1, requestId: 'h3-explicit-i2v', operation: 'image', args: { reserveUsd: 0 } }, true);
+ assert.equal(explicitImgPlan.tool, 'astra_genai_img2video');
+ assert.equal(explicitImgPlan.explicitOperation, 'image');
+ assert.equal(explicitImgPlan.args.numFrames, 158);
+ approveVideo({ episode: f.episode, planIds: [explicitImgPlan.id], request: 'Approve explicit H3 I2V' });
+
+ // Spoken scene on minimax-h3 refuses explicit image/text with voice_lane_required and routes explicit reference to astra_genai_reference.
+ const spoken = await pinnedSpeakerScene(t, 'reference', ['hero'], { engine: 'astra-genai', model: 'minimax-h3', resolution: '544x960' }, [144]);
+ assert.throws(() => planVideo({ episode: spoken.episode, sceneNo: 1, requestId: 'h3-spoken-i2v', operation: 'image', args: { reserveUsd: 0 } }, false), /voice_lane_required/);
+ assert.throws(() => planVideo({ episode: spoken.episode, sceneNo: 1, requestId: 'h3-spoken-t2v', operation: 'text', args: { reserveUsd: 0 } }, false), /voice_lane_required/);
+ const refPlan = planVideo({ episode: spoken.episode, sceneNo: 1, requestId: 'h3-explicit-r2v', operation: 'reference', args: { reserveUsd: 0 } }, true);
+ assert.equal(refPlan.tool, 'astra_genai_reference');
+ assert.equal(refPlan.explicitOperation, 'reference');
+ assert.equal(refPlan.promptProfile.referenceLabels, 'picture_audio_tags');
+ approveVideo({ episode: spoken.episode, planIds: [refPlan.id], request: 'Approve explicit H3 R2V' });
+
+ // Channel asset dispatch routes minimax-h3 T2V/I2V/R2V directly without scene interception.
+ const intro = path.join(f.root, 'data/c/assets/intro');
+ fs.mkdirSync(intro, { recursive: true });
+ const dispatched = [];
+ await routeLegacyVideo('astra_genai_text2video', { prompt: 'Logo fades in.', outputPath: intro, filename: 't.mp4', reserveUsd: 0 }, async (tool, args) => {
+  dispatched.push({ tool, model: args.model });
+  return { content: [{ type: 'text', text: '{"ok":true}' }] };
+ });
+ await routeLegacyVideo('astra_genai_reference', { prompt: '<Picture 1> turns.', referenceImagePaths: [img], outputPath: intro, filename: 'r.mp4', reserveUsd: 0 }, async (tool, args) => {
+  dispatched.push({ tool, model: args.model });
+  return { content: [{ type: 'text', text: '{"ok":true}' }] };
+ });
+ assert.deepEqual(dispatched, [
+  { tool: 'astra_genai_text2video', model: 'minimax-h3' },
+  { tool: 'astra_genai_reference', model: 'minimax-h3' },
+ ]);
 });
