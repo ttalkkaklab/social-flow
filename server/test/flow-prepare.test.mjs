@@ -265,8 +265,8 @@ test('structured Flow places native lines at the selected beat and rejects ambig
   board.STORY.actionReceipts=actionReceipts(board);
   shot.moments=result.shots[0].moments;
   shot.shot.videoDesign.action=shot.moments[1].visible;
-  const bind=()=>{
-    shot.videoDirection.prompt=bindScenePrompt(scene,[shot],boardCameraDirections(board).cameraParts[0],actionResidual(scene,shot.id));
+  const bind=words=>{
+    shot.videoDirection.prompt=bindScenePrompt(scene,[shot],boardCameraDirections(board,words).cameraParts[0],actionResidual(scene,shot.id));
     shot.videoPromptBasis=shotAssignment(board,1,shot.id);
   };
   bind();
@@ -275,6 +275,14 @@ test('structured Flow places native lines at the selected beat and rejects ambig
   assert.equal(unit.prompt.nodes.filter(n=>n.kind==='line').length,2);
   assert.doesNotMatch(unit.prompt.rendered,/One soft click/);
   assert.ok(unit.blockers.includes('pinned_voice_unsupported'));
+  // A draft bound for the episode's saved model, or before the pace was written, is still the protected draft.
+  const held=shot.shot.cameraWork;
+  shot.shot.cameraWork={technique:'camera.dolly-in',cue:'The latch lifts.',target:'the latch',amplitude:'micro',scale:1.08};
+  for (const words of [undefined,'plain','h3','seedance25']) {
+    bind(words);
+    assert.ok(!run().blockers.includes('action_projection_drift'),String(words));
+  }
+  shot.shot.cameraWork=held;
   scene.pictureBeats[1].scenarioEvents=['response'];
   bind();
   assert.ok(run().blockers.includes('action_projection_drift'));
@@ -353,4 +361,26 @@ test('fresh object close-ups preserve authored cuts and enforce the required sub
   Object.assign(shot.visual.camera.view,{subject:'White mug',crop:'Only the white mug fills the screen.'});
   assert.ok(run().blockers.includes('moment_coverage_conflict'));
   assert.ok(!prior().blockers.includes('moment_coverage_conflict'));
+});
+
+test('a moving Flow shot states its pace without the scene hold rule, and words already sent stay exact',t=>{
+  const {shot,scene,save,args,file}=fixture(t);
+  scene.directionDefaults={cameraPolicy:'Hold unless a visible cue asks it to move.',axis:'The latch on the left.'};
+  shot.shot.cameraWork={technique:'camera.dolly-in',cue:'The latch lifts.',target:'the latch',amplitude:'micro',scale:1.08};
+  shot.shot.intentKey=shot.shot.directedFor=intentKey(shot,scene);
+  shot.videoDirection.prompt='One soft click.';
+  const words=()=>{save();return prepareFlow(args).units[0].prompt.rendered;};
+  const sent=()=>prepareFlow(args,false,false,false,false,false,false,{...readBoard(file),previousFraming:true},true).units[0].prompt.rendered;
+  assert.match(words(),/The camera slowly pushes in toward the latch\./);
+  assert.doesNotMatch(words(),/Hold unless/);
+  assert.match(words(),/The latch on the left/);
+  assert.match(sent(),/The camera pushes in toward the latch\./);
+  assert.match(sent(),/Hold unless/);
+  // A draft saved before the pace was written is not reworded behind the author's back.
+  const line=sent().split('\n').find(l=>l.startsWith('[Storyboard camera]'));
+  shot.videoDirection.prompt=line+'\nOne soft click.';
+  assert.ok(words().includes(line));
+  shot.shot.cameraWork={technique:'camera.static',reason:'Watch the latch.'};
+  shot.videoDirection.prompt='One soft click.';
+  assert.match(words(),/Hold unless/);
 });

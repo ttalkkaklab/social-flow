@@ -12,7 +12,7 @@ import { actionDraftIssue, boardWords, checkContinuousPrompt, checkOrderedStates
 import { nativeVoiceLabel, quotedSegments } from './prompt-language.js';
 import { promptSpans, withoutShotClocks } from './scene-prompt.js';
 import {readyIntent} from './viewer-intent.js';
-import { actingFindings, actingRequired, checkBearing, withOpeningSoundCues, shotVisualDirection, sceneTurnDirection } from './video-prompt.js';
+import { actingFindings, actingRequired, checkBearing, microSetup, withOpeningSoundCues, shotVisualDirection, sceneTurnDirection } from './video-prompt.js';
 import { pictureInputs } from './video-registry.js';
 import type { VideoState } from './video-state.js';
 
@@ -149,6 +149,8 @@ function depthSlot(prompt:string, script:string[], blockers:Set<string>) {
   }).join('').trimEnd();
 }
 
+const worded = (plan:CameraPlan, wording?:string):CameraPlan => ({...plan,shots:plan.shots.map(shot=>microSetup(shot,wording))});
+
 // Keep authored words and quoted inscriptions separate from editor mentions.
 // These are review nodes only. A text label never proves a remote selection.
 function previewPrompt(card:Shot, scene:Scene, template:string, plan:CameraPlan|undefined, inputs:Inputs,
@@ -167,7 +169,8 @@ function previewPrompt(card:Shot, scene:Scene, template:string, plan:CameraPlan|
     // go through the same camera and spoken-turn checks as the authored text.
     if (!previousPrompt) {
       if (residual) {
-        if (!card.videoPromptBasis || template!==bindScenePrompt(scene,[reader],plan,residual))
+        // The draft was bound for the episode's saved model, or before a micro move stated its pace.
+        if (!card.videoPromptBasis || ![undefined,'plain','h3','seedance25'].some(words=>template===bindScenePrompt(scene,[reader],worded(plan,words),residual)))
           throw Error('action_projection_drift: refresh the structured draft');
         const lines:Line[]=load('../../skills/storyboard/references/scene-direction.js').orderedSpeech(card);
         const spoken=lines.filter(line=>line.tts?.trim());
@@ -200,7 +203,7 @@ function previewPrompt(card:Shot, scene:Scene, template:string, plan:CameraPlan|
       const optics = [depthWords,focusWords].filter(words=>words && !template.includes(words)).join(' ');
       if (optics) prompt += '\n' + optics;
     }
-    prompt = bindScenePrompt(scene,[reader],plan,prompt,legacy,!previousPrompt,compilerFrame);
+    prompt = bindScenePrompt(scene,[reader],previousDepth||previousFraming?worded(plan,'plain'):plan,prompt,legacy,!previousPrompt,compilerFrame);
   } catch (e) { blockers.add(code(e,'prompt_camera_unverified')); }
   if (card.moments?.length) {
     try {

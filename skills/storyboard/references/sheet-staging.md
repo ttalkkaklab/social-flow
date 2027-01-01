@@ -82,7 +82,9 @@ new version and select it explicitly when rebinding a shot.
    Identify what the audience should see first, which action changes their
    attention, and what they must see at the cut. Put the first decision in the
    board's opening view and the other two in `staging.cue` and `staging.landing`.
-2. Use an opening key `{"at":0,"fromShot":true}` to frame the blocked subjects with the shot’s size, angle and viewpoint. A measured key can specify the exact position, target and lens. Its opening must keep the directed subject in the crop and respect the indicated viewing side. For a held sheet prop, use its staged wrist mark or an explicit world-space detail target. Supply `rollDeg` for a Dutch angle. Check the opening crop, background side and eyelines in playback. Hold the camera when both the action and its reaction read in frame. For a
+2. Use an opening key `{"at":0,"fromShot":true}` to frame the blocked subjects with the shot’s size, angle and viewpoint. A measured key can specify the exact position, target and lens. Its opening must keep the directed subject in the crop and respect the indicated viewing side. For a held sheet prop, use its staged wrist mark or an explicit world-space detail target. Supply `rollDeg` for a Dutch angle. Check the opening crop, background side and eyelines in playback. Stage the camera the board states: a hold keeps one key, a
+   micro move takes only its opening key (a dolly lands at its `scale`; a
+   side-tracking or handheld breath gets a small fixed drift), a full move takes its landing. For a
    pan, keep the camera position and change its target. For a dolly, move the
    camera; keep the lens fixed when a change of perspective is the point. For an
    arc, place the intermediate camera around the subject so the viewing side changes visibly before the landing. Use

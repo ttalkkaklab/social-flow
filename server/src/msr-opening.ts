@@ -75,7 +75,7 @@ export const sceneDefaultsSchema = z.object({
     pictureBeat: z.string().trim().min(1).describe('Key of the picture beat that holds'),
     reason: sceneText.describe('One English sentence: why the audience stays in this held frame. It is kept on the board and is not sent to the video model.'),
   }).strict()).refine(rows => new Set(rows.map(row => row.pictureBeat)).size === rows.length,
-    'Give each held beat one reason').optional().describe('Beats that hold for a stated reason: a spoken line, words to read on screen, a composition that repeats. Needs sceneCameraVersion 2.'),
+    'Give each held beat one reason').optional().describe('Beats that hold for a stated reason: what staying still does for the viewer, words to read on screen, a composition that repeats. Needs sceneCameraVersion 2.'),
   cameraRest: z.enum(['locked','unset']).optional().describe('What a beat in neither list gets. locked (default) sends the static-frame sentence; unset sends no camera sentence and leaves the camera to the video model. Needs sceneCameraVersion 2.'),
   camera: sceneText.refine(id => !!load('../../skills/storyboard/references/scene-direction.js').movement(id), 'Choose a movement ID from the camera catalogue').optional(),
   cameraPolicy: sceneText.optional(), depthPolicy: sceneText.optional(), lensPolicy: sceneText.optional(),

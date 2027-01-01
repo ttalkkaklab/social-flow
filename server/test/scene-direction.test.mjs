@@ -80,6 +80,31 @@ test('a shot light replaces the scene lighting for that shot only', () => {
     [['Noon sun.', undefined], ['One candle.', undefined], ['Noon sun.', 'Old key.'], ['Noon sun.', undefined]]);
 });
 
+test('a long hold run is reported across scenes until a move or a deliberate repeated frame ends it', () => {
+  const hold = reason => ({technique:'camera.static', reason}), shot = (n, scene, cameraWork) => ({id:'s' + n, scene, duration:4, shot:{cameraWork}});
+  const board = SCENES => ({STORY:{shotVideoVersion:2}, STRUCTURE:{scenes:[{no:1, turn:'Trust breaks.'}, {no:2}]}, SCENES});
+  const runs = cards => direction.cameraAdvice(board(cards)).filter(row => row.code === 'camera_hold_run').map(row => row.shots);
+  const five = [1,2,3,4,5].map(n => shot(n, n < 4 ? 1 : 2, hold('Reason ' + n)));
+  assert.deepEqual(runs(five), [['s1','s2','s3','s4','s5']]);
+  assert.deepEqual(runs(five.slice(0,4)), []);
+  assert.deepEqual(runs(five.slice(0,4).map(card => ({...card, duration:8}))), [['s1','s2','s3','s4']]);
+  assert.deepEqual(runs(five.with(2, shot(3, 1, {technique:'camera.dolly-in', cue:'He looks up.', target:'Mina', amplitude:'micro', scale:1.06}))), []);
+  assert.deepEqual(runs(five.with(2, shot(3, 1, hold('The returning composition answers the opening.')))), []);
+  assert.deepEqual(runs(five.with(2, {...five[2], shot:{...five[2].shot, render:{mode:'motion_html'}}})), [], 'a graphic card is not a held camera');
+});
+
+test('a micro move is compared with what its staged camera really does', () => {
+  const shape = (cameraWork, measured) => direction.cameraAdvice({STORY:{shotVideoVersion:2}, STRUCTURE:{scenes:[{no:1}]},
+    SCENES:[{id:'s1', scene:1, shot:{cameraWork}, visual:{stagingPreview:{camera:measured}}}]}).filter(row => row.code === 'camera_route_shape').length;
+  const push = {technique:'camera.dolly-in', cue:'She looks up.', target:'Mina', amplitude:'micro', scale:1.06};
+  assert.equal(shape(push, {travelM:0.2, rotationDeg:0, sizePercent:107}), 0);
+  assert.equal(shape(push, {travelM:0.3, rotationDeg:0, sizePercent:150}), 1);
+  assert.equal(shape(push, {travelM:5.8, rotationDeg:0, sizePercent:106}), 1, 'a walking target can hide how far the camera went');
+  const breath = {...push, technique:'camera.handheld', scale:undefined};
+  assert.equal(shape(breath, {travelM:0.05, rotationDeg:1, sizePercent:100}), 0);
+  assert.equal(shape(breath, {travelM:2.5, rotationDeg:1, sizePercent:100}), 1);
+});
+
 test('a dolly that turns too far reports its sideways and vertical parts apart', () => {
   const report = target => {
     const shot = {...card('s0004','leave'), shot:{location:{staging:{camera:[

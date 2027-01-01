@@ -328,6 +328,11 @@ export function checkContinuousPrompt(prompt, script, compilerFrame) {
 export function boardWords(card, scene, plannedMove, { residual = false, previousDepth = false, previousFraming = false } = {}) {
     const coverage = resolvedDirection(scene, [card]), notes = sceneShotNotes(card, false, true, true);
     const rows = { ...coverage.common, ...coverage.shots[0] };
+    // The scene's camera rule is its cut plan: it can ask this shot to hold or cut. A shot that states its own move is
+    // sent that move alone, as on gateway H3 (shot-video.js SCENE_ONLY_DEFAULTS). Axis, continuity and pictures stay.
+    const own = card.shot?.cameraWork?.technique;
+    if (own && own !== 'camera.static' && !previousFraming)
+        delete rows.cameraPolicy;
     const parts = shotVisualParts(card, rows, {}, residual ? '' : notes.end, card.timeline?.framing, false, true, previousDepth)
         .filter(part => part.kind !== 'camera' || !plannedMove);
     const compilerFrame = previousFraming ? undefined : parts.filter(part => part.kind === 'framing' && part.text !== card.timeline?.framing &&

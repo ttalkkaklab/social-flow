@@ -27,3 +27,10 @@ test('summary is read-only, escaped, visibly labeled and links to keyboard-acces
   assert.doesNotMatch(html, /<script>/);
   assert.equal(JSON.stringify(scene), before);
 });
+
+test("a hold explained on the shot's own camera work counts as explained", () => {
+  const unexplained = reason => direction.facts({STRUCTURE:{scenes:[{no:1}]}, SCENES:[{id:'s0001', scene:1, type:'points', duration:4, shot:{size:'fs', videoDesign:{action:'She waits.'},
+    cameraWork:{technique:'camera.static', reason}}}]}).heldBeats.length;
+  assert.equal(unexplained('She waits.'), 1, 'the action repeated is not a reason');
+  assert.equal(unexplained('The empty doorway beside her has to stay in view.'), 0);
+});
