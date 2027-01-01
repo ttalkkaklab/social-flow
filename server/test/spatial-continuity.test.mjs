@@ -393,6 +393,17 @@ test('staged rack focus checks a prop mark and the landing plane even with prose
   assert.match(f.plan().issues.join(),/spatial_focus_target_missing start stamp/);
 });
 
+test('a hidden staged prop is not reintroduced as a geometric focus target',()=>{
+  const s=card('portrait');
+  const f=fixture(s);
+  s.visual.camera={focusDistanceM:4,fStop:4};
+  f.hall.focusMarks={portrait:{start:{distanceM:4,props:{slip:[0,0,1]},ids:['slip']}}};
+  s.visual.stagingPreview={frames:24,contact:{samples:[{frame:1,subjects:{slip:{visible:false,inFrame:true}}}]}};
+  const plan=f.plan();
+  assert.ok(plan.issues.includes('spatial_focus_target_missing start slip'),JSON.stringify(plan.issues));
+  assert.ok(!plan.frames[0].points.some(p=>p.id==='slip' && p.visible));
+});
+
 test('uses one camera gate for both ends of the body and for the prop',()=>{
   const s=card('portrait',{...front,width:900,height:1600});
   const f=fixture(s);

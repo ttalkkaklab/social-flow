@@ -5,6 +5,26 @@ import {momentImageBasis} from '../dist/shot-image-basis.js';
 import {pictureBeatsSchema} from '../dist/storyboard.js';
 import video from '../../skills/storyboard/references/shot-video.js';
 import acting from '../../skills/_shared/scene-acting.js';
+import {saveIntents, readyIntent} from '../dist/viewer-intent.js';
+
+test('saving viewer intent preserves an existing opening guide ID without approving direction', () => {
+  const card = {id:'s0001',scene:1,type:'points',summary:'An arrow falls.',
+    shot:{feel:'Alarm',info:'The first arrow lands.',size:'ws',angle:'eye',
+      cameraWork:{technique:'camera.static',reason:'Hold the shield line.'}},
+    moments:[{id:'m-impact',beatKey:'impact',visible:'An arrow hits the ground.',pictureNeed:'opening'}],
+    visual:{guideFrames:[{id:'impact',triggers:['opening'],momentIds:['m-impact'],
+      picture:'An arrow hits the ground.',required:true}]}};
+  const board = {STORY:{shotVideoVersion:2},STRUCTURE:{scenes:[{no:1,render:{mode:'generated_video'}}]},SCENES:[card]};
+  const next = structuredClone(board);
+  next.SCENES[0] = withMomentGuides(next.SCENES[0]);
+  assert.deepEqual(next.SCENES[0].visual.guideFrames,card.visual.guideFrames);
+  assert.deepEqual(saveIntents(board,next),[]);
+  assert.ok(next.SCENES[0].shot.intentKey);
+  assert.equal(readyIntent(next.SCENES[0]),false);
+  const premature = structuredClone(board);
+  premature.SCENES[0].shot.size = 'cu';
+  assert.equal(saveIntents(board,premature)[0].code,'viewer_intent_required');
+});
 
 function handoff() {
   const scene = {no:1,render:{mode:'generated_video'},videoDirection:{fps:24},

@@ -17,7 +17,7 @@ import { checkImageResolution } from './flow-image.js';
 import { IMAGE_TIERS } from './gemini-image.js';
 import { imageComposition } from './image-composition.js';
 import { assertCameraPrompt, requireSceneCameraReviews } from './scene-camera-review.js';
-import { authoringGuard, episodePerformance, pacingReadSchema, readAuthoringStatus, rememberApprovedShots, requireCycleHandoff, requirePromptHandoff, workflowEpisode } from './production-workflow.js';
+import { authoringGuard, episodePerformance, pacingReadSchema, readAuthoringStatus, rememberApprovedShots, requireCycleEditHandoff, requireCycleEditValidation, requirePromptHandoff, workflowEpisode } from './production-workflow.js';
 import { assetCoverage, requireAssets } from './asset-coverage.js';
 import { assetSearchStatus, checkSheetChanges, saveSearchDecision, checkedAssetResearch, researchDirection } from './asset-research.js';
 import { readImageState } from './image-state.js';
@@ -2893,8 +2893,15 @@ export function applyStoryboard(args: StoryboardApplyArgs, opts: { actionScene?:
   }
   const {changedPromptScenes,changedPromptShots} = loadFromHere(join(PLUGIN_ROOT, 'skills/_shared/episode-authoring/prompt.js'));
   const promptScenes: (number|undefined)[] = changedPromptScenes(win, next);
+  const priorShots = new Map((win.SCENES ?? []).map(card=>[card.id,card]));
+  const clearedDrafts = (next.SCENES ?? []).filter(card=>{
+    const before=priorShots.get(card.id)?.visual?.imagePromptDrafts ?? {};
+    const after=card.visual?.imagePromptDrafts ?? {};
+    return Object.keys(before).some(role=>!(role in after));
+  }).map(card=>card.id);
+  if (clearedDrafts.length && !promptScenes.length) requireCycleEditValidation(episode,win,next,clearedDrafts);
   if (promptScenes.length) {
-    requireCycleHandoff(episode,next,undefined,changedPromptShots(win,next));
+    requireCycleEditHandoff(episode,win,next,changedPromptShots(win,next));
     const videoChanges: number[] = changedPromptScenes(win, next, true);
     for (const scene of next.STRUCTURE?.scenes ?? []) {
       if (!videoChanges.includes(scene.no)) continue;

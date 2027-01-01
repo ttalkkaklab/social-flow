@@ -314,6 +314,7 @@ function sceneState(board) {
         const p = project(camera,pos,aspect);
         if (!p) { warn('spatial_camera_missing '+phase); return; }
         const ray = lookup(person ? sample?.subjects : sample?.landmarks,id);
+        const hidden = sample?.subjects?.[id]?.visible === false || ray?.visible === false;
         let occluder = ray?.inFrame && ray.blockedBy;
         // A globe or sign can cross the frame edge with its origin outside.
         // Test the projected envelope before declaring it absent.
@@ -324,7 +325,7 @@ function sceneState(board) {
         const ry = rx*aspect;
         const distance = v=>Math.max(-v,0,v-1);
         const rim = rx>0 && !p.inFrame && Math.hypot(distance(p.xy[0])/rx,distance(p.xy[1])/ry)<1;
-        const visible = !occluder && (rim || (ray ? ray.inFrame : p.inFrame));
+        const visible = !hidden && !occluder && (rim || (ray ? ray.inFrame : p.inFrame));
         const xy = ray?.xy || p.xy;
         const point = {id,kind:person?'actor':'landmark',seat,x:round(xy[0]),y:round(1-xy[1]),
           depth:round(ray?.depth ?? p.depth),visible:!!visible,blockedBy:occluder || undefined};
@@ -524,6 +525,10 @@ function sceneState(board) {
           if (!range) warn('spatial_focus_optics_missing '+phase);
           metrics.focusTargets=[];
           for (const id of new Set([...targets,...marks])) {
+            if (sample?.subjects?.[id]?.visible === false) {
+              if (targets.has(id)) warn('spatial_focus_target_missing '+phase+' '+id);
+              continue;
+            }
             const point=points.find(p=>p.id===id);
             const mark=lookup(focus?.props,id);
             const face=mark && !vector(mark) && propFace(id,mark,camera,world,aspect,phase,warn);

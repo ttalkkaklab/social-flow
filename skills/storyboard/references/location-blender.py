@@ -175,7 +175,7 @@ def linear_keys():
                       for bag in strip.channelbags for curve in bag.fcurves]
         for curve in curves:
             for key in curve.keyframe_points:
-                key.interpolation = 'LINEAR'
+                key.interpolation = 'CONSTANT' if curve.data_path in ('hide_render', 'hide_viewport') else 'LINEAR'
 
 
 def repair_camera(stage, actors, keys, guide_frames, inspect, solids):
@@ -339,7 +339,7 @@ def render_previz(actors, stage):
     def at_frame(at):
         return math.ceil(at * (scene.frame_end - 1) - 1e-7)
 
-    for keys in ([staging.get('camera', [])] + [a.get(k, []) for a in staging.get('actors', []) for k in ('via', 'poses')] + [p['keys'] for p in staging.get('props', [])]
+    for keys in ([staging.get('camera', [])] + [a.get(k, []) for a in staging.get('actors', []) for k in ('via', 'poses')] + [p['keys'] for p in staging.get('props', [])] + [p.get('visibility', []) for p in staging.get('props', [])]
                  + [h['keys'] for a in staging.get('actors', []) for h in a.get('hands', [])]
                  + [b['keys'] for a in staging.get('actors', []) for b in a.get('boneKeys', [])]):
         frames = [1 + at_frame(k['at']) for k in keys]

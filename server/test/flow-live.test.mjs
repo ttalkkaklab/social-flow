@@ -4,13 +4,63 @@ import {createHash,randomUUID} from 'node:crypto';
 import {mkdtempSync,rmSync,writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import { verifyCast, drive, imageResult, editorBoundary, insertedTile, sharedCandidates } from '../../skills/generate-cut-videos/references/flow-live.mjs';
+import { verifyCast, drive, imageResult, editorBoundary, insertedTile, sharedCandidates, matches, pickerAssetTarget } from '../../skills/generate-cut-videos/references/flow-live.mjs';
 
 function handoff(dir,job) {
   const prepared={...job,stop:join(dir,'STOP'),manifest:'b'.repeat(64),handoff:randomUUID(),handoffExpires:Date.now()+60000};
   writeFileSync(join(dir,'dispatch-'+prepared.handoff+'.sha256'),createHash('sha256').update(JSON.stringify(prepared)).digest('hex'));
   return prepared;
 }
+
+test('registered image IDs survive duplicate filenames in a virtualized gallery',async t=>{
+  const expected=randomUUID(),other=randomUUID(),name='sf-0123456789abcdef01234567.png';
+  const image=id=>({tagName:'IMG',dataset:{mediaId:id},src:'https://flow.google.com/asb/'+id});
+  const tile=id=>({ariaLabel:name,innerText:'',querySelector:q=>q==='[data-media-id]'?image(id):null});
+  const scroller={scrollTop:0,scrollHeight:1800,clientHeight:600};
+  let pages=[[tile(other)],[tile(other)],[tile(expected)]];
+  const document={querySelector:q=>q==='.cdk-virtual-scrollable'?scroller:null,
+    querySelectorAll:q=>q==='flow-grid-tile-container'?pages[Math.min(2,Math.floor(scroller.scrollTop/600))]:[]};
+  for(const [key,value] of Object.entries({document,location:{pathname:'/project/film'}})) {
+    const old=Object.getOwnPropertyDescriptor(globalThis,key);
+    t.after(()=>old?Object.defineProperty(globalThis,key,old):delete globalThis[key]);
+    Object.defineProperty(globalThis,key,{configurable:true,value});
+  }
+  t.after(()=>delete globalThis.__sfOffscreen);
+  const page={evaluate:async(fn,arg)=>fn(arg)};
+  assert.equal(await matches(page,{name,id:expected},{},{}),expected);
+  assert.equal(scroller.scrollTop,0);
+  pages=[[tile(other),tile(expected)],[tile(other)],[tile(expected)]];
+  assert.equal(await matches(page,{name,id:expected},{},{}),expected);
+  delete globalThis.__sfOffscreen;
+  pages=[[tile(other)],[tile(other)],[tile(other)]];
+  await assert.rejects(matches(page,{name,id:expected},{},{}),/remote_media_changed/);
+  globalThis.__sfOffscreen={path:'/project/film',byName:{[name]:[{name,id:expected,type:'image',progress:null}]},
+    byId:{[expected]:['https://flow.google.com/asb/'+expected]}};
+  await assert.rejects(matches(page,{name,id:expected},{},{}),/remote_media_changed/);
+  pages=[[tile(other),tile(expected)],[tile(other)],[tile(other)]];
+  await assert.rejects(matches(page,{name},{},{}),/duplicate_tile/);
+});
+
+test('duplicate picker names require a unique freshly verified thumbnail',async t=>{
+  const name='sf-0123456789abcdef01234567.png',a='https://flow.google.com/asb/a',b='https://flow.google.com/asb/b';
+  const option=src=>({innerText:name+'\n이미지',src,selected:false,attrs:{},
+    querySelector:q=>q==='img'?{src}:null,setAttribute(k,v){this.attrs[k]=v;},
+    getAttribute(k){return k==='aria-selected'?String(this.selected):this.attrs[k];}});
+  const one=option(a),two=option(b),options=[one,two];
+  const old=Object.getOwnPropertyDescriptor(globalThis,'document');
+  t.after(()=>old?Object.defineProperty(globalThis,'document',old):delete globalThis.document);
+  Object.defineProperty(globalThis,'document',{configurable:true,value:{querySelectorAll:()=>options}});
+  assert.deepEqual(pickerAssetTarget({name,token:'right',verifiedSrc:b}),{selected:false});
+  assert.equal(two.attrs['data-flow-picker-token'],'right');
+  assert.equal(one.attrs['data-flow-picker-token'],undefined);
+  assert.equal(pickerAssetTarget({name,token:'missing',verifiedSrc:null}),null);
+  assert.equal(pickerAssetTarget({name,token:'wrong',verifiedSrc:'https://flow.google.com/asb/c'}),null);
+  options.splice(0,1);
+  assert.equal(pickerAssetTarget({name,token:'single-wrong',verifiedSrc:a}),null);
+  options.unshift(one);
+  options.push(option(b));
+  assert.equal(pickerAssetTarget({name,token:'ambiguous',verifiedSrc:b}),null);
+});
 
 test('the editor consumes one prepared manifest and refuses direct, changed and replayed requests before opening Flow',async t=>{
   const dir=mkdtempSync(join(tmpdir(),'flow-handoff-'));
@@ -173,7 +223,7 @@ test('the unsaved character form must belong to the bound account and project be
   const clicks=[];
   async function open(changes,mediaMenu=false) {
     clicks.length=0;
-    const replies=[identity,[item],[item],identity,mediaMenu,true,{...form,...changes},proof,
+    const replies=[identity,[item],'https://flow.google.com/asb/a',[item],identity,mediaMenu,true,{selected:false},{...form,...changes},proof,
       {...proof,title:job.name,alias:job.name},identity];
     return drive({url:async()=>origin+'/project/'+project,evaluate:async()=>replies.shift(),
       waitForFunction:async()=>{},waitForSelector:async()=>{},press:async()=>{},fill:async()=>{},
@@ -182,13 +232,13 @@ test('the unsaved character form must belong to the bound account and project be
   for(const changes of [{account:'other@example.invalid'},{path:form.path+'/existing'},
     {path:'/project/'+randomUUID()+'/character'},{origin:'https://flow.google.com.invalid'}]) {
     await assert.rejects(open(changes),/flow_character_form_changed/);
-    assert.equal(clicks.some(c=>c.includes(item.name)),false);
+    assert.equal(clicks.some(c=>c.includes('data-flow-picker-token')),false);
   }
   for(const mediaMenu of [false,true]) {
     assert.deepEqual(await open({},mediaMenu),{id:proof.path.split('/').at(-1),key:proof.key});
     assert.ok(clicks.some(c=>c.includes(mediaMenu?'캐릭터 만들기':'신규 캐릭터')));
   }
-  assert.equal(clicks.filter(c=>c.includes(item.name)).length,1);
+  assert.equal(clicks.filter(c=>c.includes('data-flow-picker-token')).length,1);
 });
 
 test('an opaque motion thumbnail requires the original media ID on the bound edit page',async t=>{
@@ -545,7 +595,8 @@ test('prepareEditor selects Veo 3.1 Lite [Lower Priority] with duration radio an
     {chosen:[['16:9'],['6초'],['x1']],model:'Veo 3.1 - Lite [Lower Priority]',credits:0,seconds:6,summary}, // edit options state
     identity, // verify before attach
     [{name:'sf-0123456789abcdef01234567.png',id:mediaId,type:'image',progress:null}], // matches grid
-    ['false'], // picker option
+    'https://flow.google.com/asb/a', // freshly verified source
+    {selected:false}, // picker option
     true, // pickerMatches
     identity, // verify before picker click
     false, // listbox closed
@@ -906,7 +957,7 @@ test('character registration restores all-media view even when the face tile is 
   const charId=randomUUID(),key=randomUUID();
   const job={action:'character',binding,stop:'/does-not-exist/STOP',item,name:'Me Bo',expected:{id:charId,key}};
   const proof={origin,path:'/project/'+project+'/character/'+charId,account,title:'Me Bo',alias:'Me Bo',key,count:1,single:true};
-  const replies=[identity,[item],[{name:'Me Bo',id:charId,type:'character'}],identity,proof,proof,identity];
+  const replies=[identity,[item],'https://flow.google.com/asb/a',[{name:'Me Bo',id:charId,type:'character'}],identity,proof,proof,identity];
   let restoreChecked=false;
   const result=await drive({
     url:async()=>origin+'/project/'+project,

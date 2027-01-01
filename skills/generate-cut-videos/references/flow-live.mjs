@@ -153,23 +153,16 @@ async function motionIdentity(page,job,name) {
   }
 }
 
-async function matches(page,item,job,status) {
+export async function matches(page,item,job,status) {
   const motion=item.name.endsWith('.mp4');
   let rows=(await grid(page)).filter(row=>row.name===item.name || motion && row.name===item.name.slice(0,-4));
-  if (status) status.onScreen=rows.length>0;
-  if (!rows.length && !motion && item.id) {
-    const cached=await page.evaluate(name=>{
-      const c=globalThis.__sfOffscreen;
-      if(!c || typeof location!=='object' || c.path!==location.pathname)return null;
-      const list=c.byName?.[name];
-      return Array.isArray(list) && list.length?list:null;
-    },item.name);
-    if(cached) rows=cached;
-    else {
-      const scrollInfo=await page.evaluate(()=>{
+  if (status) status.onScreen=item.id && !motion ? rows.some(row=>row.id===item.id) : rows.length>0;
+  if (!motion && item.id && !rows.some(row=>row.id===item.id)) {
+      const scrollInfo=await page.evaluate(id=>{
+        if(globalThis.__sfOffscreen?.liveById) delete globalThis.__sfOffscreen.liveById[id];
         const s=typeof document.querySelector==='function'?document.querySelector('.cdk-virtual-scrollable'):null;
         return s && s.scrollHeight>s.clientHeight?{saved:s.scrollTop,height:s.scrollHeight,step:Math.max(600,Math.floor(s.clientHeight*0.8))}:null;
-      });
+      },item.id);
       if(scrollInfo){
         const seen=new Map();
         const harvest=name=>{
@@ -191,8 +184,10 @@ async function matches(page,item,job,status) {
               tile.querySelector('flow-pending-tile')?'pending':
               media?.tagName==='IMG'?'image':'pending';
             if(type==='image' && id && media?.src){
-              c.byName[label]=[{name:label,id,type,progress:null}];
+              const prior=c.byName[label]||[];
+              c.byName[label]=[...prior.filter(row=>row.id!==id),{name:label,id,type,progress:null}];
               c.byId[id]=Array.from(new Set([...(c.byId[id]||[]),media.src]));
+              (c.liveById??={})[id]=media.src;
             }
             if(label===name){
               if(type==='pending' && !id)hitPending=true;
@@ -217,7 +212,7 @@ async function matches(page,item,job,status) {
               res=await page.evaluate(harvest,item.name);
             }
             for(const m of res.matchesHere)seen.set((m.id||'')+':'+m.type,m);
-            if(seen.size)break;
+            if(seen.has(item.id+':image'))break;
           }
         } finally {
           await page.evaluate(pos=>{
@@ -226,9 +221,13 @@ async function matches(page,item,job,status) {
           },scrollInfo.saved);
           await new Promise(r=>setTimeout(r,120));
         }
-        rows=[...seen.values()];
+        rows=[...rows,...seen.values()];
       }
-    }
+  }
+  if (!motion && item.id) {
+    const exact=rows.filter(row=>row.id===item.id);
+    if(exact.length) rows=exact;
+    else if(rows.length) check(false,'remote_media_changed');
   }
   check(rows.length<=1,'duplicate_tile');
   if (!rows.length) return null;
@@ -649,11 +648,32 @@ export async function restoreMotionTile(page,job,name) {
   await verify(page,job);
 }
 
+// A duplicate filename is safe only when one picker thumbnail has the exact
+// URL of the freshly observed registered media ID in this project.
+export function pickerAssetTarget({name,token,verifiedSrc,requireVerified=true}) {
+  const options=[...document.querySelectorAll('[role=option]')].filter(e=>e.innerText.split('\n').includes(name));
+  let candidates=options;
+  if(requireVerified || options.length>1) {
+    if(!verifiedSrc)return null;
+    candidates=options.filter(e=>e.querySelector('img')?.src===verifiedSrc);
+  }
+  if(candidates.length!==1)return null;
+  const target=candidates[0];
+  target.setAttribute('data-flow-picker-token',token);
+  return {selected:target.getAttribute('aria-selected')==='true'};
+}
+
+export function pickerVerifiedSource({id,onScreen}) {
+  if(onScreen)return [...document.querySelectorAll('flow-grid-tile-container img[data-media-id]')].find(img=>img.dataset.mediaId===id)?.src||null;
+  return globalThis.__sfOffscreen?.path===location.pathname ? globalThis.__sfOffscreen?.liveById?.[id]||null : null;
+}
+
 async function attach(page,job,item) {
   const motion=item.name.endsWith('.mp4');
   const status={onScreen:true};
   if(motion)item={...item,name:item.name.slice(0,-4)};
   else check(await matches(page,item,job,status)===item.id,'asset_missing');
+  const verifiedSrc=motion?null:await page.evaluate(pickerVerifiedSource,{id:item.id,onScreen:status.onScreen});
   const frame=item.uses?.some(u=>u.role==='end')?'종료':'시작';
   await click(page,job.mode==='frames'?'loc=role:button[name="'+frame+'"]':button('프롬프트 상자에 소재 추가'),'Open Flow image picker');
   if (job.mode==='ingredients') await click(page,'loc=role:tab[name*="업로드"]','Choose project uploads');
@@ -668,16 +688,18 @@ async function attach(page,job,item) {
   await page.fill(query,item.name.split('.')[0]);
   const target='loc=role:option[name*="'+item.name+'"]';
   await page.waitForSelector(target,{timeout:10000});
-  const selected=await page.evaluate(name=>[...document.querySelectorAll('[role=option]')].filter(e=>e.innerText.split('\n').includes(name)).map(el=>el.getAttribute('aria-selected')),item.name);
-  check(selected.length===1,'picker_ambiguous');
+  const token=randomUUID();
+  const selected=await page.evaluate(pickerAssetTarget,{name:item.name,token,verifiedSrc,requireVerified:!motion});
+  check(selected,'picker_ambiguous');
   check(await page.evaluate(pickerMatches,job.binding.name),'picker_project_changed');
   await verify(page,job);
-  if (selected[0]!=='true') await click(page,target,'Select exact asset revision');
+  const exact='[data-flow-picker-token="'+token+'"]';
+  if (!selected.selected) await click(page,exact,'Select exact asset revision');
   // Ingredients can attach immediately. Frames can require a confirmation.
   await page.waitForFunction(()=>!document.querySelector('[role=listbox]') ||
     document.querySelector('[role=option][aria-selected=true]'),null,{timeout:5000});
   if(await page.evaluate(()=>!!document.querySelector('[role=listbox]'))) {
-    check(await page.evaluate(name=>[...document.querySelectorAll('[role=option][aria-selected=true]')].filter(e=>e.innerText.split('\n').includes(name)).length===1,item.name),'selection_unverified');
+    check(await page.evaluate(token=>document.querySelector('[data-flow-picker-token="'+token+'"]')?.getAttribute('aria-selected')==='true',token),'selection_unverified');
     await click(page,'loc=role:button[name="프롬프트에 추가"]','Attach verified Flow image');
     await page.waitForFunction(()=>!document.querySelector('[role=listbox]'));
   }
@@ -1594,7 +1616,9 @@ async function download(page,job,newPage) {
 // character or infer an identity from a matching display name alone.
 async function character(page,job) {
   const {item,expected,name}=job;
-  check(await matches(page,item)===item.id,'asset_missing');
+  const itemStatus={};
+  check(await matches(page,item,job,itemStatus)===item.id,'asset_missing');
+  const itemSrc=await page.evaluate(pickerVerifiedSource,{id:item.id,onScreen:itemStatus.onScreen});
   const rows=(await grid(page)).filter(t=>t.name===name);
   check(rows.length===(expected?1:0) && rows.every(r=>r.type==='character'),'character_pair_required');
   const title='input[placeholder="캐릭터 이름"]';
@@ -1602,8 +1626,13 @@ async function character(page,job) {
   const tile='flow-grid-tile-container[aria-label="'+name+'"] flow-character-tile';
   await verify(page,job);
   const {body}=job;
-  if(body)check(await matches(page,body)===body.id,'asset_missing');
-  async function pick(item,suffix='') {
+  const bodyStatus={};
+  let bodySrc=null;
+  if(body){
+    check(await matches(page,body,job,bodyStatus)===body.id,'asset_missing');
+    bodySrc=await page.evaluate(pickerVerifiedSource,{id:body.id,onScreen:bodyStatus.onScreen});
+  }
+  async function pick(item,suffix='',verifiedSrc=null) {
     await click(page,'loc=role:button[name*="프로젝트에서 추가"]','Choose a registered face');
     await click(page,'loc=role:tab[name*="업로드"]','Find project portraits');
     const query='input[placeholder="애셋 검색"]';
@@ -1611,9 +1640,9 @@ async function character(page,job) {
     await page.fill(query,item.name.split('.')[0]);
     const target='loc=role:option[name*="'+item.name+'"]';
     await page.waitForSelector(target,{timeout:10000});
-    check(await page.evaluate(({name,project})=>document.querySelector('[aria-label="프로젝트 선택"]')?.innerText.trim()===project &&
-      [...document.querySelectorAll('[role=option]')].filter(el=>el.innerText.split('\n').includes(name)).length===1,
-      {name:item.name,project:job.binding.name}),'picker_ambiguous');
+    check(await page.evaluate(project=>document.querySelector('[aria-label="프로젝트 선택"]')?.innerText.trim()===project,job.binding.name),'picker_project_changed');
+    const token=randomUUID();
+    check(await page.evaluate(pickerAssetTarget,{name:item.name,token,verifiedSrc}),'picker_ambiguous');
     // The unsaved form has its own route and no project title input.
     const form=await page.evaluate(()=>{
       const account=[...document.querySelectorAll('a[aria-label*="@"]')].filter(a=>a.getClientRects().length && a.ariaLabel.includes('Google'));
@@ -1623,7 +1652,7 @@ async function character(page,job) {
     check(form.origin===home && form.path==='/project/'+job.binding.project+'/character'+suffix &&
       form.account && sha(form.account.toLowerCase())===job.binding.account,'character_form_changed');
     check(!existsSync(job.stop),'stopped');
-    await click(page,target,'Register this character image');
+    await click(page,'[data-flow-picker-token="'+token+'"]','Register this character image');
   }
   if(expected) {
     await click(page,button('캐릭터'),'Show the character library');
@@ -1633,7 +1662,7 @@ async function character(page,job) {
     const hasMediaMenu=await page.evaluate(()=>!!document.querySelector('button[aria-label="미디어 메뉴 추가"]'));
     await click(page,button(hasMediaMenu?'미디어 메뉴 추가':'캐릭터'),'Open character creation menu');
     await click(page,hasMediaMenu?'loc=role:menuitem[name*="캐릭터 만들기"]':'text=신규 캐릭터','Create original Flow character');
-    await pick(item);
+    await pick(item,'',itemSrc);
   }
   await page.waitForSelector(title,{timeout:18000});
   const read=async(index=0)=>{
@@ -1667,7 +1696,7 @@ async function character(page,job) {
   if(body) {
     check(valid && (expected?.bodyKey?final.count===2:final.count===1),'character_changed');
     await click(page,'flow-slot-chip-button:nth-of-type(2) button','Inspect body reference');
-    if(!expected?.bodyKey)await pick(body,'/'+final.id);
+    if(!expected?.bodyKey)await pick(body,'/'+final.id,bodySrc);
     await page.waitForFunction(()=>document.querySelectorAll('img.slot-thumbnail')[1]?.src===document.querySelector('img.preview-image')?.src &&
       document.querySelectorAll('img.slot-thumbnail').length===2,null,{timeout:15000});
     const second=await read(1);
