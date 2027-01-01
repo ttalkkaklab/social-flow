@@ -781,6 +781,17 @@
     }
     return [...found];
   }
+  // A level-out and a sideways swing measure alike as one angle, so the report names each part.
+  function turnParts(keys) {
+    const aims = [keys?.[0], keys?.at(-1)].map(key => {
+      if (!Array.isArray(key?.position) || !Array.isArray(key?.target)) return;
+      const [x,y,z] = key.target.map((v,i) => v - key.position[i]);
+      return [Math.atan2(x,y), Math.atan2(z,Math.hypot(x,y))].map(v => v * 180 / Math.PI);
+    });
+    if (!aims[0] || !aims[1]) return '';
+    const yaw = Math.abs((aims[1][0] - aims[0][0] + 540) % 360 - 180);
+    return ': ' + Math.round(yaw) + '° sideways, tilt ' + Math.round(aims[0][1]) + '° to ' + Math.round(aims[1][1]) + '°';
+  }
   const ROUTE_TURN_LIMITS = [[/^camera\.dolly-/, 15], [/^camera\.(?:follow|reverse-tracking)$/, 45]];
   const stems = words => new Set(text(words).split(/[^\p{L}\p{N}]+/u).filter(word => word.length >= 2).map(word => word.slice(0,2).toLowerCase()));
   /**
@@ -821,7 +832,7 @@
         const measured = cameraMeasure(card), limit = ROUTE_TURN_LIMITS.find(([technique]) => technique.test(move.technique))?.[1];
         const end = card.visual?.stagingPreview?.contact?.samples?.at(-1)?.subjects || {};
         const named = Object.keys(end).filter(id => (' ' + text(move.target).toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ') + ' ').includes(' ' + id.toLowerCase().replace(/[-_]/g,' ') + ' '));
-        const shape = [limit !== undefined && measured?.rotationDeg > limit && 'the staged camera turns ' + measured.rotationDeg + '° on a ' + move.technique + ' (over ' + limit + '°)',
+        const shape = [limit !== undefined && measured?.rotationDeg > limit && 'the staged camera turns ' + measured.rotationDeg + '° on a ' + move.technique + ' (over ' + limit + '°)' + turnParts(card.shot?.location?.staging?.camera),
           named.length && named.every(id => end[id]?.inFrame === false) && 'its target (' + named.join(', ') + ') is outside the frame at the landing'].filter(Boolean);
         if (shape.length) add('camera_route_shape', scene.no, [card], card.id + ': ' + shape.join(' and ') + '. Compare the staged route with the technique, or choose the technique the route draws.');
       }
