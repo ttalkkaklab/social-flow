@@ -173,11 +173,19 @@ function cycleTiming(directory,board,cycles,flowTakes,targets) {
     if (raw===null)
       issue('render_estimate',id,shared ? 'A take crosses the sequence boundary. Check its tail at the cut.' :
         'Render length unverified. Compare the model request and the selected edit.','warn');
+    if (policy && cycle.answerShot) {
+      const {narrative} = require('./cut-review.js');
+      const rest = rows.slice(rows.findIndex(c=>c.s.id===cycle.answerShot)+1).filter(c=>narrative(c.s));
+      const after = rest.reduce((n,c)=>n+(c.edited ?? 0),0);
+      if (after>10)
+        issue('after_answer',id,id+' runs on for '+(rest.some(c=>c.edited==null) ? 'at least ' : '')+after.toFixed(1)+'s after its answer ('+rest.map(c=>c.s.id).join(', ')+
+          '). If somebody sets out to do something new there, give it its own resistance in the next sequence or cut it.','warn');
+    }
     if (policy && edited!==null) {
       if (edited>policy.maximum+1e-6)
         issue('overrun',id,id+' plays for '+round(edited)+'s (maximum '+policy.maximum+'s). Separate independent goals or rewrite repeated exchanges before generation.');
       else if (edited<policy.minimum-1e-6)
-        issue('underrun',id,id+' plays for '+round(edited)+'s (minimum '+policy.minimum+'s). Develop the attempt or combine related turns without padding.');
+        issue('underrun',id,id+' plays for '+round(edited)+'s (minimum '+policy.minimum+'s). Have the writer develop a consequence it already has or revise the premise. Do not stretch shots or join a turn that answers a different question.');
       if (steps.goal?.start>10)
         issue('late_turn',id,id+' first shows goal evidence at '+steps.goal.start+'s and choice evidence at '+(steps.choice?.start ?? '?')+'s. Review the lead-in.','warn');
       if (raw!==null && raw>policy.maximum && edited<=policy.maximum)

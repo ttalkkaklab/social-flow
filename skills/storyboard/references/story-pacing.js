@@ -888,7 +888,7 @@ function analysePacing(data,{board,measurement,scenarioSha256,reading,required=f
       if (scoped && !partial && seconds<channel.minimum) {
         row.under = true;
         issue('cycle_minimum',from || 'start',(from || 'Start')+' → '+to+' · '+seconds+
-          's is under '+channel.minimum+'s. Develop the attempt or combine related turns.');
+          's is under '+channel.minimum+'s. Have the writer develop a consequence it already has or revise the premise. Do not stretch shots or join a turn that answers a different question.');
       }
       const tooLong = scoped && over;
       if (tooLong) issue('cycle_maximum',from || 'start',(from || 'Start')+' → '+to+' · '+seconds+

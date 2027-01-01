@@ -25,10 +25,30 @@ Every channel uses one ordered set of six steps per sequence. The extra
 version 2 `pacing` plan with the `fantasy` profile applies to episodes in
 `data/isekai-minimap/episodes/`, including production copies. Rehearse the goal,
 attempt, discovery, judgment, choice and consequence before locking dialogue.
-Give each complete sequence 30–80 seconds, including both endpoints. Choose a
-length that lets the attempt, choice and consequence play clearly. Combine
-related actions or develop the obstacle if a sequence finishes too quickly.
-Show what the person wants early.
+Give each complete sequence 30–80 seconds, including both endpoints. Aim for
+30–50 and treat 80 as a ceiling. Isekai Minimap keeps its full range without a
+target. Show what the person wants early.
+
+**One governing question per sequence.** The audience should leave it with one thing.
+Smaller answers may change the odds, the cost or the open choices while that
+question stays open.
+
+- End on its answer and the reaction that lets it land. When somebody then sets out
+  to do something new, such as a gift in return, an explanation or a second errand,
+  that is the next sequence and needs its own resistance and choice. Otherwise cut
+  it, even when it is pleasant. Moving the boundary alone changes nothing on screen.
+- Make the resistance count. Take out each refusal or failure on its own. Keep it if
+  its absence changes the next choice, method, cost or relationship, or loses a
+  laugh. Otherwise rework it or cut it. In factual work the resistance is a limit,
+  a counterexample or a failed check. Never invent a conflict.
+- Bring in each fact where somebody uses it. Several new facts in one exchange
+  crowd out the one the story needs later.
+- When a sequence ends too soon, develop a consequence it already has or revise the
+  premise. Never pad it or join a turn that answers a different question.
+
+The [genre clocks](#author-the-clocks) run across sequence boundaries and keep their
+own limits.
+
 If a skill demonstration changes what the hero can do and the next problem is
 buying clothes, finish the demonstration with its own consequence. Let that
 result motivate the purchase. Check that each sequence earns a distinct choice.
@@ -38,6 +58,8 @@ allows it. Keep several lines and their responses in the same view while
 [the deciding change wins the frame](directing-grammar.md#the-deciding-change-wins-the-frame). Rehearse a shorter version before cutting away.
 Save the [shot evidence](storyboard-design.md) and read
 `storyboard_read.sequences[].timing` (v1 uses `storyCycles.timing`) after every regrouping or trim.
+Once the six steps and the answer are bound, read `sequenceReview.findings` before any
+set is built. `sequence_after_answer` names the shots that run on past the answer.
 
 - `plannedSeconds` follows the authored performance. `rawSeconds` includes
   the model's minimum length and rounding for each take. A shared take pays

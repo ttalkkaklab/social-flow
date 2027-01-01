@@ -155911,7 +155911,7 @@ var storyBrief = {
     'Summarize the actual conflict and known constraints. Example: "A manager takes credit for a junior employee\u2019s work before a promotion meeting."'
   ),
   format: external_exports.enum(["short", "long"]).optional().describe(
-    'Use short for one compact sequence or long for a multi-scene arc. Default: short. Example: "short".'
+    'Use short for a compact arc with one question per sequence or long for a multi-scene arc. Default: short. Example: "short".'
   )
 };
 var pressures = [

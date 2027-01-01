@@ -252,4 +252,4 @@ function requireCutReview(board,report,review) {
   if (problems.length) throw Error(problems.join('\n'));
 }
 
-module.exports={requireShotRead,scriptUnits,boardUnits,inspectCuts,cutPerformance,cutEvidence,cutPacket,narrativeBoard,requireCutReview};
+module.exports={narrative,requireShotRead,scriptUnits,boardUnits,inspectCuts,cutPerformance,cutEvidence,cutPacket,narrativeBoard,requireCutReview};
