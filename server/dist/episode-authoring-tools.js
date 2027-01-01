@@ -323,6 +323,17 @@ function readPrompts({ episode, sceneNos }) {
     return { sha256, boardRevision, validatedRevisions, tracked, ...(sceneNos && { sceneNos }), cameraReviews, videoPromptScope,
         ...(cameraGroups.length ? { cameraGroups } : {}),
         sceneCameraRanges: sceneCameraRanges.filter(scene => eligible.has(scene.sceneNo)),
+        shotDirections: (win.SCENES ?? []).filter(shot => chosen(shot.scene)).map(shot => ({
+            id: shot.id, scene: shot.scene,
+            ...(shot.shot?.size ? { size: shot.shot.size } : {}),
+            ...(shot.shot?.angle ? { angle: shot.shot.angle } : {}),
+            ...(shot.shot?.feel ? { feel: shot.shot.feel } : {}),
+            ...(shot.shot?.info ? { info: shot.shot.info } : {}),
+            ...(shot.shot?.framing ? { framing: shot.shot.framing } : {}),
+            ...(shot.shot?.lighting ? { lighting: shot.shot.lighting } : {}),
+            ...(shot.shot?.light ? { light: shot.shot.light } : {}),
+            ...(shot.shot?.depth ? { depth: shot.shot.depth } : {}),
+        })),
         videoCameraPlans,
         imagePromptDrafts: (win.SCENES ?? []).filter(shot => chosen(shot.scene)).flatMap(shot => [
             ...Object.entries(shot.visual?.imagePromptDrafts ?? {}).map(([role, prompt]) => ({ id: shot.id, role, prompt })),

@@ -37,7 +37,7 @@ import { sheetAssetSchema, stagingSchema } from './sheet-previz.js';
 import { characterFieldsProperty } from './character-manage.js';
 import { landingSchema, momentsSchema, boundaryBeforeSchema } from './shot-composition.js';
 import { actionGuidesSchema } from './msr-opening.js';
-import { compositionCheckSchema, lineCrossingSchema, coverageSchema, storyboardApplySchema, shotImageBatchSchema, spatialContinuitySchema, sequencePatch, storySequenceSchema, storyMusicSchema, guideFramesSchema, openingSoundSchema, authoredPictureBeatsSchema, titlePlanSchema, primaryHookTypeIds, audienceDecisionSchema, audienceEndForSchema, storyboardReadSchema, sceneFramesSchema, sceneSpeakerReferencesSchema, sceneSpeakersSchema, sceneSchema, scenePatchSchema, sceneExitSchema, partEntrySchema, audienceEffectsSchema, sfxEntriesSchema, techniqueContract, cameraContract, motionThemeContract, motionGraphicTypes, stillCameraEffectList, shotViewContract, contract as storyboardContract } from './storyboard.js';
+import { compositionCheckSchema, lineCrossingSchema, coverageSchema, storyboardApplySchema, shotIconsSchema, shotImageBatchSchema, spatialContinuitySchema, sequencePatch, storySequenceSchema, storyMusicSchema, guideFramesSchema, openingSoundSchema, authoredPictureBeatsSchema, titlePlanSchema, primaryHookTypeIds, audienceDecisionSchema, audienceEndForSchema, storyboardReadSchema, sceneFramesSchema, sceneSpeakerReferencesSchema, sceneSpeakersSchema, sceneSchema, scenePatchSchema, sceneExitSchema, partEntrySchema, audienceEffectsSchema, sfxEntriesSchema, techniqueContract, cameraContract, motionThemeContract, motionGraphicTypes, stillCameraEffectList, shotViewContract, contract as storyboardContract } from './storyboard.js';
 import type { Tool } from '@modelcontextprotocol/sdk/types.js';
 import { MUSIC_GENERATION_MODES, MUSIC_SCALES } from './music-client.js';
 import { storyCatharsisSchema, storyEmotionSchema, storyIntensitySchema } from './story-devices.js';
@@ -5231,9 +5231,11 @@ Refused: missing story/characters (story_order), invalid attributes, incompatibl
           info: {...storyboardShotInput.properties.shot.properties.info,type:['string','null']},
           why: {type:['string','null'],description:'Why this crop shows the cue better than another size.'},
           landing:zodToJsonSchema(landingSchema.nullable(),{$refStrategy:'none'}),
-          space:{type:'object',additionalProperties:false,properties:{line:{type:['string','null'],minLength:1}},
-            description:'Update only the axis label. A neutral view clears the previous label. A crossing sets its destination.'},
+          space:{type:'object',additionalProperties:false,properties:{line:{type:['string','null'],minLength:1}, layout:{type:['string','null'],minLength:1}, facing:{type:['string','null'],minLength:1}},
+            description:'Update axis line and optional screen layout/facing notes. A neutral view clears the previous line.'},
           light:{type:['string','null'],minLength:1,description:'Light as this shot opens, in English, when it differs from the scene lighting. Replaces it for this shot only. Null returns to the scene.'},
+          framing: zodToJsonSchema(shotIconsSchema.shape.shots.element.shape.framing.unwrap(), { $refStrategy: 'none' }),
+          lighting: zodToJsonSchema(shotIconsSchema.shape.shots.element.shape.lighting.unwrap(), { $refStrategy: 'none' }),
           lineNeutral:{enum:[true,null],description:'A measured view on the axis. Clear with null.'},
           lineCrossing:{anyOf:[storyboardShotInput.properties.shot.properties.lineCrossing,{type:'null'}],
             description:'Name both sides and explain the change. For neutral use the bridge ID or board number.'},
@@ -5326,6 +5328,7 @@ Inspect storyboard_read. still_camera and generated_video require current Blende
         fixProportion: { type: 'boolean', description: 'With editExisting (without reframe), attach each flagged visible character’s approved proportion baseline and face panel to rescale only head-to-body/shoulder proportions while preserving facial identity, outfit and shot composition.' },
         proportionCharacters: { type: 'array', minItems: 1, items: { type: 'string' }, description: 'With fixProportion, visible cast IDs to adjust; defaults to failed/rejected characters from the saved proportion review, or the visible cast.' },
         editExisting: { type: 'boolean', description: 'Edit the saved frame using prompt as the change instruction; save a new version. Omit location and props.' },
+        relight: { type: 'boolean', description: 'With editExisting (without reframe/fixOutfit/fixProportion), relight the saved frame under the shot\'s directional light and shadow design while keeping identity, expression, wardrobe and composition.' },
         reframe: { type: 'boolean', description: 'With editExisting and frame:start, recompile saved shot size, crop and viewpoint to correct the generated image; prompt gives opening action and correction.' },
         sourceCrop: { type: 'object', additionalProperties: false, description: 'Inspected rectangle in saved source-image pixels, e.g. {x:72,y:64,width:720,height:1280}; requires reframe, in bounds and matching output aspect. Prepared as a reference before GenAI generation.', properties: {
           x: { type: 'integer', minimum: 0, description: 'Left pixel, e.g. 72' }, y: { type: 'integer', minimum: 0, description: 'Top pixel, e.g. 64' },

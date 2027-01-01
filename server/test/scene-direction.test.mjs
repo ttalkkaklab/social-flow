@@ -220,3 +220,55 @@ test('new camera angles and signed roll compose cleanly across validators, orien
   assert.equal(inferShotFramingAndViewpoint({ shot: { size: 'ms', angle: 'bird' }, visual: { camera: { view: { mode: 'profile-left' } } } }).viewpoint, 'top_down');
   assert.equal(inferShotFramingAndViewpoint({ shot: { size: 'ms', angle: 'worm' }, visual: { camera: { view: { mode: 'front' } } } }).viewpoint, 'worms_eye');
 });
+
+test('structured lighting carryToNext, view+framing coexistence, and preset defaultLighting stripping', () => {
+  const req = createRequire(import.meta.url);
+  const pm = req('../../skills/storyboard/references/production-mode.js');
+  const assemble = req('../../skills/storyboard/references/assemble-bg-prompt.js');
+  const scene = {
+    no: 1,
+    directionDefaults: {
+      lightingSpec: {
+        ambientBase: 'Cool rainy night cafe interior.',
+        motivatedSources: [{ id: 'neon', kind: 'neon', positionInSet: 'street window behind booth', colorTemp: 'amber-cyan' }],
+        arc: 'deepening_contrast',
+      },
+    },
+  };
+  const s1 = {
+    id: 's0001',
+    shot: {
+      size: 'cu', angle: 'eye',
+      framing: {
+        balance: 'short_sided',
+        subjectPlacement: { subjectId: 'seoyeon', horizontal: 'far-right' },
+        leadRoom: { state: 'short-sided', frontSpacePct: 10, backSpacePct: 58 },
+        headroom: 'oppressive',
+      },
+      lighting: {
+        mode: 'angle_and_exposure', keyDirection: 'rear-right-rim', contrastLevel: 'high_contrast_low_key',
+        faceExposure: 'front_in_shadow_rim_only', eyeLight: { mode: 'pinpoint_catchlight' },
+        backgroundFalloff: 'dark_suppressed', carryToNext: true,
+      },
+    },
+    visual: { camera: { view: { subject: 'Seoyeon holding back tears', reason: 'Read silent tension', crop: 'Face and shoulders', mode: 'three-quarter-right', subjectId: 'seoyeon' } } },
+  };
+  const s2 = { id: 's0002', shot: { size: 'ecu', angle: 'eye' } };
+  const resolved = direction.resolve(scene, [s1, s2]);
+  assert.equal(resolved.defaults.lighting.value, 'Cool rainy night cafe interior.');
+  assert.equal(resolved.shots[0].lighting.source, 'shot');
+  assert.match(resolved.shots[0].lighting.value, /front of the face falls into deep shadow/);
+  assert.equal(resolved.shots[1].lighting.source, 'carry');
+  assert.equal(resolved.shots[1].lighting.value, resolved.shots[0].lighting.value);
+
+  // frameOptions keeps framing/composition even when visual.camera.view is present, and strips conflicting MCU upper-third wording.
+  const opts = assemble.frameOptions({ ...s1, shot: { ...s1.shot, size: 'mcu' } });
+  const built = assemble.assemble({ ...opts, style: { preset: 'toon-3d', lighting: 'Soft studio fill' }, scene: 'Seoyeon sits by the window.' });
+  assert.match(built.prompt, /Asymmetric short-sided framing/);
+  assert.match(built.prompt, /Oppressive compressed headroom/);
+  assert.doesNotMatch(built.prompt, /eyes near the upper third/i);
+  assert.doesNotMatch(built.prompt, /warm rim light/i);
+  assert.doesNotMatch(built.prompt, /Soft studio fill/i);
+  assert.match(pm.stylePrompt('claymation', { omitDefaultLighting: true }), /Stop-motion claymation/);
+  assert.doesNotMatch(pm.stylePrompt('claymation', { omitDefaultLighting: true }), /warm tactile studio light/i);
+});
