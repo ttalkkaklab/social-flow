@@ -477,7 +477,8 @@
     for (const [number, shots] of byScene) {
       if (shots.length < 3 || owners?.find(s => s.no === number)?.videoDirection?.oneTake) continue;
       const {angle, camera} = shots[0];
-      if (!angle || !camera?.view?.mode || !shots.every(s => s.angle === angle && s.camera?.view?.mode === camera.view.mode)) continue;
+      const normP = v => (v && v !== 'objective' ? v : '');
+      if (!angle || !camera?.view?.mode || !shots.every(s => s.angle === angle && s.camera?.view?.mode === camera.view.mode && normP(s.camera?.view?.perspective) === normP(camera.view.perspective))) continue;
       const subjects = shots.map(s => s.camera.view.subjectId || s.camera.view.subject).filter(text);
       if (new Set(subjects).size > 1)
         notes.push(`[camera-view-repeated] scene ${number}: every opening uses ${angle} / ${camera.view.mode} as attention changes. Compare the observer, subject height and first visible detail before keeping that setup`);

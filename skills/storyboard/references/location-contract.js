@@ -210,6 +210,8 @@
            || (gx && gy && !samePosition(gx,gy))
            || !(x.rotationDeg||[0,0,0]).every((v,i)=>sameAngle(v,(y.rotationDeg||[0,0,0])[i])))
           issues.push(id+': prop placement or gripping hand changes at cut');
+        if((prev.visibility?.at(-1)?.visible ?? true)!==(next.visibility?.[0]?.visible ?? true))
+          issues.push(id+': prop visibility changes at cut');
       }
     }
     const objects=resolvedObjects(previous.m,a.endStateId||a.stateId),nextObjects=resolvedObjects(current.m,b.stateId);

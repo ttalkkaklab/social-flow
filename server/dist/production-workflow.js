@@ -353,6 +353,32 @@ function checkCycleRetake(dir, board, state, read, cycles, status, flowTakes) {
 /** Check the current episode, including untracked production copies, before new work.
  * Return the exact documents to guard during Flow's asynchronous editor operations. */
 export function requireCycleHandoff(episode, board, requested, shotIds) {
+    return checkCycleHandoff(episode, board, requested, shotIds);
+}
+/** Board edits may retain unchanged errors in a proven unrelated sequence. */
+export function requireCycleEditHandoff(episode, before, board, shotIds) {
+    return checkCycleHandoff(episode, board, undefined, shotIds, before);
+}
+/** Validate an edit that discards stale prompt drafts, without approving production. */
+export function requireCycleEditValidation(episode, before, board, shotIds) {
+    const dir = path.join(episode, 'storyboard');
+    const reader = shared('../../skills/storyboard/references/story-cycles.js');
+    if (!shared('../../skills/storyboard/references/story-sequences.js').unified(board))
+        return;
+    const { state } = readState(episode);
+    const status = authoringStatus(episode, state, board);
+    const cycles = reader.readCycles(dir, board);
+    if (cycles.sha256 !== (status.documentHashes['story-cycles.json'] ?? null))
+        throw Error('head_moved: reread the sequence plan');
+    requireTiming(reader.editFindings(dir, before, board, shotIds, cycles));
+    if (shared('../../skills/storyboard/references/story-pacing.js').cyclePolicy(dir)) {
+        const { pacing } = episodePerformance(dir, board);
+        if (!pacing)
+            throw Error('pacing_required: supply a complete fantasy pacing plan in scenario.md');
+        requireTiming(pacing.findings);
+    }
+}
+function checkCycleHandoff(episode, board, requested, shotIds, beforeEdit) {
     const dir = path.join(episode, 'storyboard');
     const timing = shared('../../skills/storyboard/references/story-pacing.js');
     const policy = timing.cyclePolicy(dir);
@@ -370,11 +396,13 @@ export function requireCycleHandoff(episode, board, requested, shotIds) {
     for (const [name, value] of Object.entries(status.documentHashes))
         files[path.join(dir, name)] = value;
     const flowTakes = policy || unified ? requested?.() : undefined;
-    const cycles = shared('../../skills/storyboard/references/story-cycles.js').readCycles(dir, current, undefined, flowTakes, policy ? undefined : shotIds);
+    const cycleReader = shared('../../skills/storyboard/references/story-cycles.js');
+    const cycles = cycleReader.readCycles(dir, current, undefined, flowTakes, beforeEdit || policy ? undefined : shotIds);
     if (cycles.sha256 !== (status.documentHashes['story-cycles.json'] ?? null))
         throw Error('head_moved: reread the sequence plan');
+    const findings = beforeEdit ? cycleReader.editFindings(dir, beforeEdit, current, shotIds, cycles) : cycles.findings;
     if (unified)
-        requireTiming(cycles.findings);
+        requireTiming(findings);
     if (narrative && unified && status.tracked && status.storyRevision && status.boardRevision &&
         shotIds?.length === 1 && shotIds[0] && status.cutReview !== 'recorded') {
         const read = state.shotReads?.[shotIds[0]];
@@ -395,7 +423,7 @@ export function requireCycleHandoff(episode, board, requested, shotIds) {
         const { pacing } = episodePerformance(dir, current, flowTakes);
         if (!pacing)
             throw Error('pacing_required: supply a complete fantasy pacing plan in scenario.md');
-        requireTiming([...cycles.findings, ...pacing.findings]);
+        requireTiming([...findings, ...pacing.findings]);
         if (status.stage !== 'prompts' || pacing.status !== 'reviewed')
             throw Error('cycle_review_required: complete the current story and storyboard pacing reads before production');
     }

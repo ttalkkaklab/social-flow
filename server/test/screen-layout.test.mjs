@@ -62,6 +62,18 @@ test('no projection for old, altered or incomplete samples or a new camera with 
   }
 });
 
+test('a hidden prop cannot supply a projected grip anchor',()=>{
+  const {card,samples,guideFrames,sign}=staged();
+  card.shot.location.staging.props=[{id:'ward'}];
+  guideFrames[1].visibleSubjects.push('ward');
+  samples[1].subjects.ward={...point(.6,2),visible:false};
+  sign();
+  assert.ok(!layout.projections(card)[2].anchors.some(p=>p.id==='ward'));
+  samples[1].subjects.ward.visible=true;
+  sign();
+  assert.ok(layout.projections(card)[2].anchors.some(p=>p.id==='ward'));
+});
+
 test('a partial crop, hidden centre, unknown identity or camera cannot add a person to a prompt',()=>{
   for(const change of [
     ({guideFrames:g})=>g[1]={...g[1],visibleSubjects:undefined,visibleHands:[{actor:'host',side:'left'}]},
@@ -77,7 +89,7 @@ test('a partial crop, hidden centre, unknown identity or camera cannot add a per
     data.sign();
     assert.doesNotMatch(layout.screenLayouts(data.card)[2],/Screen positions/);
   }
-  for(const patch of [{blockedBy:'wall'},{xy:[-.1,.3]},{depth:-1},{inFrame:false},{depth:NaN},{xy:[.3,null]}]){
+  for(const patch of [{blockedBy:'wall'},{xy:[-.1,.3]},{depth:-1},{inFrame:false},{visible:false},{depth:NaN},{xy:[.3,null]}]){
     const {samples,card,sign}=staged();
     Object.assign(samples[1].subjects.visitor,patch);
     sign();

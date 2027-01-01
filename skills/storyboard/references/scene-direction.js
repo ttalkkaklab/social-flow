@@ -947,7 +947,7 @@
         const measured = cameraMeasure(card), limit = ROUTE_TURN_LIMITS.find(([technique]) => technique.test(move.technique))?.[1];
         const end = card.visual?.stagingPreview?.contact?.samples?.at(-1)?.subjects || {};
         const named = Object.keys(end).filter(id => (' ' + text(move.target).toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ') + ' ').includes(' ' + id.toLowerCase().replace(/[-_]/g,' ') + ' '));
-        const gone = named.length > 0 && named.every(id => end[id]?.inFrame === false);
+        const gone = named.length > 0 && named.every(id => end[id]?.visible !== false && end[id]?.inFrame === false);
         const shape = [limit !== undefined && measured?.rotationDeg > limit && 'the staged camera turns ' + measured.rotationDeg + '° on a ' + move.technique + ' (over ' + limit + '°)' + turnParts(card.shot?.location?.staging?.camera),
           isMicro(move) && measured?.travelM > MICRO_TRAVEL && 'the staged camera travels ' + measured.travelM + ' m on a micro ' + move.technique,
           microDolly(move) && !gone && Math.abs(measured?.sizePercent / 100 - move.scale) > 0.1 && 'the staged landing shows the subject at ' + measured.sizePercent + '% of its opening size where the move asks for ' + Math.round(move.scale * 100) + '%',
@@ -1039,14 +1039,19 @@
         flushCrossSceneRun();
         continue;
       }
-      const entry = {card, size, rank, band:scaleBand(size), angle, rollDeg:f.rollDeg ?? 0, tech, depth:text(card.shot?.depth?.mode), intent:feel + '|' + info, viewMode:text(view.mode).toLowerCase(), subjectId:text(view.subjectId), viewerId:text(view.viewerId)};
+      const rawPerspective = text(view.perspective).toLowerCase();
+      const viewPerspective = rawPerspective && rawPerspective !== 'objective' ? rawPerspective : '';
+      const entry = {card, size, rank, band:scaleBand(size), angle, rollDeg:f.rollDeg ?? 0, tech, depth:text(card.shot?.depth?.mode), intent:feel + '|' + info, viewMode:text(view.mode).toLowerCase(), viewPerspective, subjectId:text(view.subjectId), viewerId:text(view.viewerId)};
       if (!flatRun.length) {
         flatRun.push(entry);
       } else {
         const prev = flatRun.at(-1);
+        const expressiveViews = new Set(['ots', 'pov', 'rear']);
         const reciprocalOts = prev.viewMode === 'ots' && entry.viewMode === 'ots' && prev.subjectId && entry.subjectId && prev.subjectId !== entry.subjectId;
+        const distinctView = prev.viewPerspective !== entry.viewPerspective ||
+          ((expressiveViews.has(prev.viewMode) || expressiveViews.has(entry.viewMode)) && prev.viewMode !== entry.viewMode);
         const canExtend = run => {
-          if (reciprocalOts || entry.angle !== run[0].angle || Math.abs(entry.rollDeg - run[0].rollDeg) >= 5 || entry.tech !== run[0].tech) return false;
+          if (reciprocalOts || distinctView || entry.angle !== run[0].angle || Math.abs(entry.rollDeg - run[0].rollDeg) >= 5 || entry.tech !== run[0].tech) return false;
           const candidate = [...run, entry];
           const ranks = candidate.map(r => r.rank);
           const spread = Math.max(...ranks) - Math.min(...ranks);

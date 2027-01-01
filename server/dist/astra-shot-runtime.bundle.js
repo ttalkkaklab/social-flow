@@ -50588,11 +50588,15 @@ var loadIntentContract = createRequire3(import.meta.url);
 import { createRequire as createRequire4 } from "node:module";
 var load2 = createRequire4(import.meta.url);
 
+// src/directing-resolver.ts
+import { createRequire as createRequire5 } from "node:module";
+var loadContract = createRequire5(import.meta.url);
+
 // src/shot-composition.ts
 import * as nodeModule2 from "node:module";
 
 // src/prompt-language.ts
-import { createRequire as createRequire5 } from "node:module";
+import { createRequire as createRequire6 } from "node:module";
 var QUOTED_SEGMENT = /"[^"\n]*"|“[^”\n]*”|「[^」\n]*」|『[^』\n]*』|«[^»\n]*»|‘[^\n]*?’(?![\p{L}\p{N}])|(?<![\p{L}\p{N}])'[^\n]*?'(?![\p{L}\p{N}])/gu;
 var delimiters = [['"', '"'], ["\u201C", "\u201D"], ["\u300C", "\u300D"], ["\u300E", "\u300F"], ["\xAB", "\xBB"], ["\u2018", "\u2019"], ["'", "'"]];
 function actionQuotation(before) {
@@ -50617,7 +50621,7 @@ function nonEnglishOutsideQuotes(prompt, lines = []) {
   const match = prompt.slice(start).match(NON_LATIN_RUN);
   return match ? match[0] : null;
 }
-var load3 = createRequire5(import.meta.url);
+var load3 = createRequire6(import.meta.url);
 function checkVoiceoverDirection(direction, lines, compiled = false) {
   const contract2 = load3("../../skills/_shared/voiceover-direction.js");
   contract2.checkVoiceoverDirection(direction, lines, compiled);
@@ -50626,7 +50630,7 @@ function checkVoiceoverDirection(direction, lines, compiled = false) {
 }
 
 // src/video-prompt.ts
-import { createRequire as createRequire6 } from "node:module";
+import { createRequire as createRequire7 } from "node:module";
 
 // src/scene-edit-grammar.ts
 var material = "(?:brass|metal|glass|wooden|paper|stone|silver|gold|red|blue|green|black|white|brown|small|large|open|closed|left|right|front|back|wet|empty)";
@@ -50823,7 +50827,7 @@ var shotTimeOffset = String.raw`(?:${shotSecondRange}|${shotSeconds}|${bracketed
 var shotClock = new RegExp(String.raw`\b(?:at|by|for|over|within|after|from)\s+(?:about\s+)?${shotTimeOffset}(?:\s+into (?:this|the) (?:shot|scene|take))?|\[\s*${shotSecondRange}\s*\]|\b${shotSecondRange}|${bracketedCode}`, "gi");
 
 // src/video-prompt.ts
-var load4 = createRequire6(import.meta.url);
+var load4 = createRequire7(import.meta.url);
 var object2 = (value) => value && typeof value === "object" && !Array.isArray(value) ? value : {};
 var text = (value) => typeof value === "string" ? value.trim() : "";
 function planVideoPerformance(shot2, options = {}) {
@@ -51037,13 +51041,23 @@ function rackTiming(card) {
   const guide = landing && card.visual?.guideFrames?.find((g) => g.momentIds?.includes(landing.id) && !g.triggers?.includes("opening") && g.cameraAnchor !== "start");
   return { cue, index, landing, guide };
 }
+function viewpointLockWords(view, views, options) {
+  if (!view || typeof view !== "object" || Array.isArray(view)) return "";
+  const helper2 = views ?? load4("../../skills/storyboard/references/shot-view.js");
+  return sentence(text(helper2.viewpointLock(view, options)));
+}
 function shotVisualDirection(shot2, concise = false, previousDepth = false) {
   const plan = object2(shot2.shot), camera = object2(object2(shot2.visual).camera);
   const words2 = load4("../../skills/storyboard/references/assemble-bg-prompt.js");
   const views = load4("../../skills/storyboard/references/shot-view.js");
   const viewWords = camera.view === void 0 ? "" : views.instructions(camera.view);
+  const movement = text(camera.movement);
+  const moving = Boolean(movement && !/^(static|fixed|locked)/i.test(movement) && text(camera.amplitude) !== "micro");
+  const lockWords = camera.view === void 0 ? "" : viewpointLockWords(camera.view, views, { moving });
   if (viewWords && nonEnglishOutsideQuotes(viewWords))
     throw new Error(`video_prompt_language: ${shot2.id || "shot"} view.subject, view.crop and viewerId must be English`);
+  if (lockWords && nonEnglishOutsideQuotes(lockWords))
+    throw new Error(`video_prompt_language: ${shot2.id || "shot"} view.perspectiveDetail and viewerId must be English`);
   const catalogue = load4("../../skills/storyboard/references/film-techniques.js");
   const contract2 = load4("../../skills/storyboard/references/structure-contract.js");
   const frame2 = directions().framing(shot2);
@@ -51063,7 +51077,7 @@ function shotVisualDirection(shot2, concise = false, previousDepth = false) {
     on: text(t2.on),
     entry: catalogue.byId[text(t2.id)]
   }));
-  const movement = text(camera.movement), settle = cameraLanding(camera), moveWords = cameraMoveWords(camera);
+  const settle = cameraLanding(camera), moveWords = cameraMoveWords(camera);
   const rack = picked.find((t2) => t2.entry?.fields.focus);
   if (!previousDepth) {
     const errors = contract2.shotDepthErrors(shot2);
@@ -51089,9 +51103,10 @@ function shotVisualDirection(shot2, concise = false, previousDepth = false) {
   const depthWords = sentence(depth && rack ? "Opening focus. " + depth : depth) + openingNote;
   const other = picked.filter((t2) => t2.entry && ["camera", "framing"].includes(t2.entry.category) && !t2.entry.fields.movement && !t2.entry.fields.focus && !t2.entry.fields.size && !t2.entry.fields.angle && !(viewWords && t2.entry.fields.viewpoint));
   const accentWords = other.map((t2) => sentence(t2.entry.fields.accent && t2.entry.prompt ? t2.entry.prompt.replace("{cue}", t2.on || t2.entry.fields.cue) : t2.entry.instruction));
-  const openingView = [
+  const openingView = [...new Set([
     bearingWords(plan.coverage),
     viewWords || (text(camera.framing) ? sentence(concise ? text(camera.framing) : `Opening composition: ${text(camera.framing)}`) : ""),
+    lockWords && !viewWords.includes(lockWords) ? lockWords : "",
     directions().opticsWords(camera),
     text(object2(plan.space).layout),
     text(object2(plan.space).facing),
@@ -51099,8 +51114,8 @@ function shotVisualDirection(shot2, concise = false, previousDepth = false) {
     contract2.eyelineText(plan.eyeline),
     !viewWords && camera.rear && !other.some((t2) => t2.entry.fields.viewpoint === "rear") ? "View the subject from behind." : "",
     !viewWords && camera.pov && !other.some((t2) => t2.entry.fields.viewpoint === "pov") ? sentence(`Point of view: ${text(camera.pov) || "the named character"}`) : ""
-  ].filter(Boolean);
-  return { viewWords, picked, movement, settle, moveWords, rack, focusWords, sizeWords, angleWords, framing, depthWords, other, accentWords, openingView, orientationMaintain, angleMaintain, rollMaintain };
+  ].filter(Boolean))];
+  return { viewWords, lockWords, picked, movement, settle, moveWords, rack, focusWords, sizeWords, angleWords, framing, depthWords, other, accentWords, openingView, orientationMaintain, angleMaintain, rollMaintain };
 }
 var directions = () => load4("../../skills/storyboard/references/scene-direction.js");
 function resolvedDirection(scene, cards) {
@@ -51131,7 +51146,7 @@ function sceneShotNotes(card, concise = false, productionOnly = false, untimed =
 function compileVideoPrompt(shot2, source2, names = {}, options = {}) {
   const plan = object2(shot2.shot), visual = object2(shot2.visual), frames = object2(visual.frames), camera = object2(visual.camera);
   const msr = frames.mode === "reference";
-  const { viewWords, picked, movement, settle, moveWords, rack, focusWords, sizeWords, angleWords, framing, depthWords, accentWords, openingView, orientationMaintain, angleMaintain, rollMaintain } = shotVisualDirection(shot2);
+  const { viewWords, lockWords, picked, movement, settle, moveWords, rack, focusWords, sizeWords, angleWords, framing, depthWords, accentWords, openingView, orientationMaintain, angleMaintain, rollMaintain } = shotVisualDirection(shot2);
   const lines = (Array.isArray(shot2.narration) ? shot2.narration : []).map(object2);
   const mode = options.mode ?? (lines.some((line) => line.delivery === "on_screen" || line.delivery === "off_screen") ? "native" : "voiceover");
   if (mode === "native") for (const line of lines) {
@@ -51195,7 +51210,7 @@ function compileVideoPrompt(shot2, source2, names = {}, options = {}) {
     { attribute: "cutRole", value: plan.cutRole, via: msr ? "prompt" : "image" },
     { attribute: "optics", value: directions().opticsWords(camera) || void 0, via: "prompt" },
     { attribute: "soundPerspective", value: attributes.soundPerspective?.value, via: "prompt", instruction: listening },
-    { attribute: "view", value: camera.view, via: "prompt", instruction: viewWords },
+    { attribute: "view", value: camera.view, via: "prompt", instruction: [viewWords, lockWords && !viewWords.includes(lockWords) ? lockWords : ""].filter(Boolean).join(" ") },
     { attribute: "move", value: camera, via: movement ? "prompt" : "unmapped", instruction: moveWords },
     { attribute: "focus", value: rack ? { id: rack.id, from: rack.from, to: rack.to, ...rack.on ? { on: rack.on } : {} } : void 0, via: "prompt", instruction: focusWords },
     { attribute: "depth", value: plan.depth, via: msr ? "prompt" : "image", instruction: depthWords },
@@ -51222,7 +51237,7 @@ function compileVideoPrompt(shot2, source2, names = {}, options = {}) {
 }
 
 // src/msr-opening.ts
-import { createRequire as createRequire7 } from "node:module";
+import { createRequire as createRequire8 } from "node:module";
 var QUOTED_WORDS = '. Words the picture shows or a character says keep their own language inside quotation marks, e.g. a note reading "\u2026"';
 var openingPositionsSchema = external_exports.array(external_exports.object({
   character: external_exports.string().trim().min(1).describe("Cast ID, or an English character name for a standalone render."),
@@ -51230,7 +51245,7 @@ var openingPositionsSchema = external_exports.array(external_exports.object({
   position: external_exports.string().trim().min(1).refine((value) => !nonEnglishOutsideQuotes(value), "Describe the opening position in English" + QUOTED_WORDS).describe("Where the viewer sees this person at the start: side, depth, posture or orientation, and a visible landmark. Describe an off-screen start explicitly.")
 }).strict(), { required_error: "openingPositions required: inspect the opening image and describe each character and its reference images" }).describe("Required with MSR references. Identify every character in the opening scene, including silent listeners. Use [] only for a character-free scene.");
 var sceneText = external_exports.string().trim().min(1).refine((value) => !nonEnglishOutsideQuotes(value), "Write scene direction in English" + QUOTED_WORDS);
-var load5 = createRequire7(import.meta.url);
+var load5 = createRequire8(import.meta.url);
 var movingTechniqueOr = (whereAHoldGoes) => sceneText.refine((id5) => {
   const move = load5("../../skills/storyboard/references/scene-direction.js").movement(id5);
   return !!move && move !== "static";
@@ -51542,8 +51557,8 @@ function checkSourceCoverage(beats, ctx) {
 var storedSources = external_exports.array(external_exports.object({ sourceSpeech: sourceSpeechSchema.optional() })).superRefine(checkSourceCoverage);
 
 // src/shot-image-direction.ts
-import { createRequire as createRequire9 } from "node:module";
-var load6 = createRequire9(import.meta.url);
+import { createRequire as createRequire10 } from "node:module";
+var load6 = createRequire10(import.meta.url);
 var visible = external_exports.string().trim().min(1).refine((s2) => !nonEnglishOutsideQuotes(s2), "Write visible cues in English.");
 var imageDirectionSchema = external_exports.object({
   evidence: visible.optional().describe("The detail the viewer should notice now, in English. Leave later discoveries out."),
@@ -51552,8 +51567,8 @@ var imageDirectionSchema = external_exports.object({
 }).strict();
 
 // src/shot-image-basis.ts
-import { createRequire as createRequire10 } from "node:module";
-var load7 = createRequire10(import.meta.url);
+import { createRequire as createRequire11 } from "node:module";
+var load7 = createRequire11(import.meta.url);
 
 // src/background-action.ts
 var otherDirections = [
@@ -51599,7 +51614,7 @@ var backgroundAction = external_exports.discriminatedUnion("mode", [
 });
 
 // src/shot-readiness.ts
-import { createRequire as createRequire30 } from "node:module";
+import { createRequire as createRequire31 } from "node:module";
 
 // src/image-media.ts
 import { createHash as createHash2 } from "node:crypto";
@@ -51660,7 +51675,7 @@ function verifyImageFile(file2) {
 }
 
 // src/scene-camera-review.ts
-import { createRequire as createRequire13 } from "node:module";
+import { createRequire as createRequire14 } from "node:module";
 
 // node_modules/zod-to-json-schema/dist/esm/parsers/string.js
 var ALPHA_NUMERIC = new Set("ABCDEFGHIJKLMNOPQRSTUVXYZabcdefghijklmnopqrstuvxyz0123456789");
@@ -51690,8 +51705,8 @@ var import_proper_lockfile = __toESM(require_proper_lockfile(), 1);
 
 // src/scenes-vm.ts
 import vm from "node:vm";
-import { createRequire as createRequire11 } from "node:module";
-var loadSceneRuntime = createRequire11(import.meta.url);
+import { createRequire as createRequire12 } from "node:module";
+var loadSceneRuntime = createRequire12(import.meta.url);
 var SCENES_VM_POLICY = Object.freeze({
   timeoutMs: 5e3,
   codeGeneration: Object.freeze({ strings: false, wasm: false })
@@ -51885,7 +51900,7 @@ var effectFields = {
 };
 
 // src/scene-camera-review.ts
-var load9 = createRequire13(import.meta.url);
+var load9 = createRequire14(import.meta.url);
 var text2 = external_exports.string().trim().min(1);
 var conflictResolution = external_exports.object({
   code: text2.describe("Exact conflict code from packet.unresolvedConflicts on this shot."),
@@ -51928,9 +51943,12 @@ var shotDirectionSnapshotSchema = external_exports.object({
   focusTarget: external_exports.string().optional(),
   rackFocus: external_exports.string().optional(),
   viewMode: external_exports.string().optional(),
+  viewPerspective: external_exports.string().optional(),
+  viewPerspectiveDetail: external_exports.string().optional(),
   viewSubject: external_exports.string().optional(),
   viewSubjectId: external_exports.string().optional(),
   viewViewerId: external_exports.string().optional(),
+  viewTarget: external_exports.string().optional(),
   azimuth: external_exports.number().optional(),
   landing: external_exports.string().optional(),
   closingSize: external_exports.string().optional(),
@@ -51970,7 +51988,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 var dispatch = new AsyncLocalStorage();
 
 // src/character-proportion.ts
-import { createRequire as createRequire16 } from "node:module";
+import { createRequire as createRequire17 } from "node:module";
 
 // src/project.ts
 import * as nodeModule4 from "node:module";
@@ -51980,7 +51998,7 @@ var loadFromHere = nodeModule4.createRequire(import.meta.url);
 var helper = resolve(dirname(fileURLToPath(import.meta.url)), "../../skills/_shared/project-settings.js");
 
 // src/video-review.ts
-import { createRequire as createRequire15 } from "node:module";
+import { createRequire as createRequire16 } from "node:module";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { fileURLToPath as fileURLToPath2 } from "node:url";
@@ -51993,7 +52011,7 @@ async function refreshUpscaledReview(source2, verification = []) {
     return { warning: "The upscale is saved. Storyboard delivery refresh failed: " + (error instanceof Error ? error.message : String(error)) };
   }
 }
-var review = () => createRequire15(import.meta.url)("../../skills/storyboard/references/video-production.js");
+var review = () => createRequire16(import.meta.url)("../../skills/storyboard/references/video-production.js");
 function refreshVideoReview(episode) {
   try {
     review().write(episode);
@@ -52015,7 +52033,7 @@ var outfitObservationSchema = external_exports.object({
 }).strict();
 
 // src/character-proportion.ts
-var load10 = createRequire16(import.meta.url);
+var load10 = createRequire17(import.meta.url);
 var FRAMINGS = [
   "full_body",
   "three_quarter_body",
@@ -52385,7 +52403,7 @@ var commerceParitySchema = external_exports.discriminatedUnion("action", [
 ]);
 
 // src/h3-scene.ts
-import { createRequire as createRequire21 } from "node:module";
+import { createRequire as createRequire22 } from "node:module";
 
 // ../skills/_shared/genai-scene-limits.json
 var genai_scene_limits_default = {
@@ -52644,7 +52662,7 @@ function buildFasth3Body(raw) {
 }
 
 // src/scene-video.ts
-import { createRequire as createRequire20 } from "node:module";
+import { createRequire as createRequire21 } from "node:module";
 
 // src/ltx-api-video.ts
 import { execFileSync as execFileSync4 } from "node:child_process";
@@ -56963,7 +56981,7 @@ var HOSTED_VIDEO_ROUTES = {
 };
 
 // src/video-registry.ts
-import { createRequire as createRequire17 } from "node:module";
+import { createRequire as createRequire18 } from "node:module";
 
 // src/mlx-serve-client.ts
 import { existsSync as existsSync4, mkdtempSync as mkdtempSync3, readFileSync as readFileSync12, rmSync as rmSync4, writeFileSync as writeFileSync3 } from "node:fs";
@@ -59347,7 +59365,7 @@ function resolveVideoDuration(tool, input) {
 }
 
 // src/video-registry.ts
-var load11 = createRequire17(import.meta.url);
+var load11 = createRequire18(import.meta.url);
 var guided = (slots, people) => ({ start: "guide", slots, ...people ? { people } : {} });
 var OPENING_ONLY = { "*": { start: "first_frame", slots: 0 } };
 var seedanceSlots = Object.entries(SEEDANCE_MODEL_SPECS).map(([model3, spec]) => [model3, spec.referenceImages[1]]);
@@ -59680,9 +59698,9 @@ function speechVideoCapabilities(provider, model3, operation, subjectReferences 
 }
 
 // src/video-image-inputs.ts
-import { createRequire as createRequire18 } from "node:module";
+import { createRequire as createRequire19 } from "node:module";
 import { fileURLToPath as fileURLToPath3 } from "node:url";
-var load12 = createRequire18(import.meta.url);
+var load12 = createRequire19(import.meta.url);
 var imageRouting = () => load12(fileURLToPath3(new URL("../../skills/storyboard/references/render-routing.js", import.meta.url)));
 function hasVideoSubjectReferences(shot2) {
   return imageRouting().imageReferences(shot2).some((ref) => ref.role !== "background" && ["video", "both"].includes(ref.use));
@@ -59690,25 +59708,25 @@ function hasVideoSubjectReferences(shot2) {
 
 // src/video-voice.ts
 import path11 from "node:path";
-import { createRequire as createRequire19 } from "node:module";
+import { createRequire as createRequire20 } from "node:module";
 var speakerBindingSchema = external_exports.object({
   speaker: external_exports.string().trim().min(1),
   screenPosition: external_exports.enum(["left", "center", "right"]),
   description: external_exports.string().trim().min(1)
 }).strict();
-var load13 = createRequire19(import.meta.url);
+var load13 = createRequire20(import.meta.url);
 function resolveCharacterVoice(character, context, warnings) {
   return load13("../../skills/_shared/scene-voice.js").resolveCharacterVoice(character, path11.join(context.episode, "storyboard"), context.shot, warnings);
 }
 
 // src/scene-video.ts
-var load14 = createRequire20(import.meta.url);
+var load14 = createRequire21(import.meta.url);
 
 // src/h3-scene.ts
-var load15 = createRequire21(import.meta.url);
+var load15 = createRequire22(import.meta.url);
 
 // src/video-routing.ts
-import { createRequire as createRequire29 } from "node:module";
+import { createRequire as createRequire30 } from "node:module";
 import { fileURLToPath as fileURLToPath7 } from "node:url";
 
 // src/video-pricing.ts
@@ -59995,9 +60013,9 @@ var PRICE_FILE = fileURLToPath4(new URL("../../skills/autoproduce/references/pri
 
 // src/video-preview.ts
 import path13 from "node:path";
-import { createRequire as createRequire22 } from "node:module";
+import { createRequire as createRequire23 } from "node:module";
 import { fileURLToPath as fileURLToPath5 } from "node:url";
-var require2 = createRequire22(import.meta.url);
+var require2 = createRequire23(import.meta.url);
 var sharedPath = (rel) => fileURLToPath5(new URL(rel, import.meta.url));
 var load16 = (rel) => require2(sharedPath(rel));
 var STALE_RENDER_MS = 10 * 6e4;
@@ -60020,8 +60038,8 @@ var videoPreviewSchema = external_exports.object({
 }).strict().refine((input) => !(input.sceneNo !== void 0 && input.shotIds !== void 0), "Specify either sceneNo or shotIds, not both.").refine((input) => !input.shotIds || new Set(input.shotIds).size === input.shotIds.length, "shotIds must not contain duplicates.").refine((input) => input.action !== "render" || Boolean(input.subtitleLanguage), "render requires subtitleLanguage (BCP-47 tag of the language the user is writing in, e.g. ko, en, vi, ja, zh-Hans).").refine((input) => input.action !== "approve" || Boolean(input.request), "approve requires request with the user\u2019s approval wording.").refine((input) => input.action !== "approve" || Boolean(input.reviewId || input.previewSha256), "approve requires reviewId or previewSha256 to bind approval to the exact preview shown to the user.").refine((input) => input.action !== "skip" || Boolean(input.request), "skip requires request with the user\u2019s instruction to proceed without preview.").refine((input) => input.unattended === void 0 || input.action === "skip", 'unattended is only valid with action:"skip".').refine((input) => input.reviewId === void 0 && input.previewSha256 === void 0 || input.action === "approve", 'reviewId and previewSha256 are only valid with action:"approve".').refine((input) => input.fps === void 0 || input.action === "render", 'fps is only valid with action:"render".').refine((input) => input.subtitleLanguage === void 0 || input.action === "render" || input.action === "status", 'subtitleLanguage is only valid with action:"render" or "status".').refine((input) => input.includeGuideFrames === void 0 || input.action === "render" || input.action === "status", 'includeGuideFrames is only valid with action:"render" or "status".').refine((input) => input.request === void 0 || input.action === "approve" || input.action === "skip", 'request is only valid with action:"approve" or "skip".');
 
 // src/camera-guide.ts
-import { createRequire as createRequire23 } from "node:module";
-var load17 = createRequire23(import.meta.url);
+import { createRequire as createRequire24 } from "node:module";
+var load17 = createRequire24(import.meta.url);
 
 // src/transition-review.ts
 import * as nodeModule5 from "node:module";
@@ -60319,17 +60337,17 @@ function authoringGuard(episode, board) {
 }
 
 // src/higgsfield-scene.ts
-import { createRequire as createRequire26 } from "node:module";
-var load20 = createRequire26(import.meta.url);
+import { createRequire as createRequire27 } from "node:module";
+var load20 = createRequire27(import.meta.url);
 
 // src/flow-inputs.ts
-import { createRequire as createRequire27 } from "node:module";
-var load21 = createRequire27(import.meta.url);
+import { createRequire as createRequire28 } from "node:module";
+var load21 = createRequire28(import.meta.url);
 var MAX_BYTES = 64 * 1024 * 1024;
 
 // src/action-rehearsal.ts
-import { createRequire as createRequire28 } from "node:module";
-var load22 = createRequire28(import.meta.url);
+import { createRequire as createRequire29 } from "node:module";
+var load22 = createRequire29(import.meta.url);
 var word = external_exports.string().trim().min(1).max(100);
 var prose = external_exports.string().trim().min(1).max(480);
 var kind = sceneVideoDirectionSchema.shape.actionKind.unwrap();
@@ -60374,7 +60392,7 @@ var rehearsalSchema = external_exports.object({
 }).strict().refine((v) => !!v.width === !!v.height, "Supply width and height together");
 
 // src/video-routing.ts
-var load23 = createRequire29(import.meta.url);
+var load23 = createRequire30(import.meta.url);
 var shared2 = fileURLToPath7(new URL("../../skills/_shared/video-selection.js", import.meta.url));
 var modelSettings = fileURLToPath7(new URL("../../skills/_shared/model-settings.js", import.meta.url));
 var structurePath = fileURLToPath7(new URL("../../skills/storyboard/references/structure-contract.js", import.meta.url));
@@ -60442,7 +60460,7 @@ var actionReviewSchema = external_exports.object({
 }).strict();
 
 // src/shot-readiness.ts
-var load24 = createRequire30(import.meta.url);
+var load24 = createRequire31(import.meta.url);
 var REPAIRS = {
   story: 'Finish the story and complete it with production_workflow authoringStage:"story" and an independent decisionRead.',
   outline: "Correct the named field with story_sequence, story_scene, story_shot or shot_characters.",
@@ -60783,9 +60801,9 @@ var policySchema2 = external_exports.object({
 }).strict();
 
 // src/image-routing.ts
-import { createRequire as createRequire31 } from "node:module";
+import { createRequire as createRequire32 } from "node:module";
 import { fileURLToPath as fileURLToPath8 } from "node:url";
-var load25 = createRequire31(import.meta.url);
+var load25 = createRequire32(import.meta.url);
 var selectionHelper = fileURLToPath8(new URL("../../skills/_shared/image-selection.js", import.meta.url));
 var idSchema2 = external_exports.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,119}$/);
 var imagePlanSchema = external_exports.object({
@@ -61899,7 +61917,7 @@ var shotViewSchema = external_exports.custom().superRefine((view, ctx) => {
     message: i2 < issues.length - 1 ? message : message + ". Expected form: " + inputShape(shotViewContract().SCHEMA)
   });
   if (issues.length) return;
-  for (const field of ["subject", "crop", "viewerId"]) {
+  for (const field of ["subject", "crop", "viewerId", "perspectiveDetail"]) {
     if (view[field] && nonEnglishOutsideQuotes(view[field]))
       ctx.addIssue({ code: external_exports.ZodIssueCode.custom, path: [field], message: `video_prompt_language: view.${field} must be English` });
   }
@@ -62037,8 +62055,8 @@ import * as nodeModule8 from "node:module";
 import { execFileSync as execFileSync12 } from "node:child_process";
 
 // src/tts-models.ts
-import { createRequire as createRequire33 } from "node:module";
-var shared3 = () => createRequire33(import.meta.url)("../../skills/_shared/tts-models.js");
+import { createRequire as createRequire34 } from "node:module";
+var shared3 = () => createRequire34(import.meta.url)("../../skills/_shared/tts-models.js");
 function resolveTtsModel(provider, model3) {
   return shared3().resolveTtsModel(provider, model3);
 }

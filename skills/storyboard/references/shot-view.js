@@ -4,13 +4,16 @@
 // the visible side of the subject, not the side of the output image.
 const BEARINGS = {front:0, 'three-quarter-left':45, 'three-quarter-right':-45, 'profile-left':90, 'profile-right':-90, rear:180};
 const MODES = [...Object.keys(BEARINGS), 'ots', 'pov'];
+const PERSPECTIVES = ['objective', 'direct', 'voyeuristic', 'reflection', 'diegetic', 'inside-object'];
 const SCHEMA = {type:'object',additionalProperties:false,required:['subject','reason','crop','mode'],properties:{
   subject:{type:'string',minLength:1,description:'English: what the audience must read, including the owner of a body detail.'},
   reason:{type:'string',minLength:1,description:'Why this evidence or reaction matters in this shot; editorial guidance, not provider text.'},
   crop:{type:'string',minLength:1,description:'English: visible boundaries, e.g. only Mina’s clenched right hand and the key fill the frame.'},
   subjectType:{type:'string',enum:['person','object','detail'],description:'What the crop measures. Person keeps anatomical shot-size boundaries; object/detail uses subject-relative framing. Defaults to person with cast, detail for insert/ecu or an explicit target, otherwise object.'},
   mode:{type:'string',enum:MODES,description:'Opening viewpoint. Left/right name the visible side of the subject. Independent of shot.angle (height).'},
-  subjectId:{type:'string',minLength:1,description:'Blocked actor or set object to frame. Defaults to the shot cast for ordinary person shots; ots needs it, and a pov of something no id stands for leaves it out.'},
+  perspective:{type:'string',enum:PERSPECTIVES,description:'Optional viewpoint perspective axis (defaults to objective when omitted).'},
+  perspectiveDetail:{type:'string',minLength:1,description:'English: concrete framing detail for a non-objective perspective, e.g. through half-open blinds, rearview mirror, security monitor.'},
+  subjectId:{type:'string',minLength:1,description:'Blocked actor or set object to frame. Defaults to the shot cast for ordinary person shots; ots needs subjectId or target, and a pov of something no id stands for leaves it out.'},
   viewerId:{type:'string',minLength:1,description:'Blocked observer for pov/ots; required for those modes.'},
   target:{type:'object',additionalProperties:false,required:['point','span'],description:'Exact body/detail crop in a built set. Use the actual opening blocking, never a guessed face-height substitute.',properties:{
     point:{type:'array',minItems:3,maxItems:3,items:{type:'number'},description:'World-space target [x,y,z] in metres, taken from the staged opening pose.'},
@@ -22,17 +25,22 @@ function validate(view) {
   const errors=Object.keys(view).filter(k=>!Object.hasOwn(SCHEMA.properties,k)).map(k=>'unknown view field '+k);
   for(const key of ['subject','reason','crop','mode'])if(typeof view[key]!=='string'||!view[key].trim())errors.push('view.'+key+' is required');
   if(!MODES.includes(view.mode))errors.push('unknown view mode');
+  if(view.perspective!==undefined&&!PERSPECTIVES.includes(view.perspective))errors.push('unknown view perspective');
+  if(view.perspective==='direct'&&!['front','three-quarter-left','three-quarter-right'].includes(view.mode))errors.push('view.perspective direct requires front or three-quarter mode');
+  if(view.perspectiveDetail!==undefined){
+    if(typeof view.perspectiveDetail!=='string'||!view.perspectiveDetail.trim())errors.push('invalid view.perspectiveDetail');
+    else if(!view.perspective||view.perspective==='objective')errors.push('view.perspectiveDetail requires a non-objective view.perspective');
+  }
   if(view.subjectType!==undefined&&!['person','object','detail'].includes(view.subjectType))errors.push('unknown view subjectType');
   for(const key of ['subjectId','viewerId'])if(view[key]!==undefined&&(typeof view[key]!=='string'||!view[key].trim()))errors.push('invalid view.'+key);
   if(['ots','pov'].includes(view.mode)&&!view.viewerId)errors.push('view.viewerId is required for ots/pov');
-  // OTS frames a staged person past the observer's shoulder. POV shows whatever the observer sees: a staged
-  // actor or set object by id, or something no id stands for, which subject alone describes.
-  if(view.mode==='ots'&&!view.subjectId)errors.push('view.subjectId is required for ots');
+  // OTS frames a staged subject or detail target past the observer's shoulder. POV shows whatever the observer
+  // sees: a staged actor, set object, detail target, or something no id stands for, which subject alone describes.
+  if(view.mode==='ots'&&!view.subjectId&&!view.target)errors.push('view.subjectId or view.target is required for ots');
   if(view.viewerId&&view.viewerId===view.subjectId)errors.push('the observer and subject must differ');
   if(view.target!==undefined){
     const t=view.target;
     if(!t||typeof t!=='object'||Object.keys(t).some(k=>!['point','span'].includes(k))||!Array.isArray(t.point)||t.point.length!==3||!t.point.every(Number.isFinite)||!Number.isFinite(t.span)||t.span<=0)errors.push('view.target needs a finite point and positive span');
-    if(['ots','pov'].includes(view.mode))errors.push('detail targets use a direct viewpoint, not ots/pov');
   }
   return errors;
 }
@@ -52,10 +60,54 @@ const WORDS={
   ots:'over the named observer’s shoulder toward the subject',
   pov:'through the named observer’s eyes toward the subject'
 };
-function instructions(view) {
+const PERSPECTIVE_WORDS={
+  direct:'direct-to-camera address',
+  voyeuristic:'voyeuristic view',
+  reflection:'reflected view',
+  diegetic:'diegetic camera view',
+  'inside-object':'inside-object view'
+};
+const PERSPECTIVE_LOCKS={
+  direct:'Maintain direct eye contact with the camera lens throughout the take',
+  voyeuristic:'Keep the foreground framing obstruction intact throughout the take',
+  reflection:'Keep the subject framed in the reflective surface throughout the take',
+  diegetic:'Stay inside the diegetic screen or device view throughout the take',
+  'inside-object':'Keep the camera inside the enclosing object throughout the take'
+};
+const MOVING_PERSPECTIVE_LOCKS=new Set(['reflection','diegetic','inside-object']);
+const DETAIL_PREP=/^(?:through|from|in|on|into|via|past|behind|across|inside|looking|over|under|by|with|at)\b/i;
+function instructions(view, options = {}) {
   if(!checked(view))return '';
-  return 'Opening attention: '+view.subject+'. Opening crop: '+view.crop+'. Opening viewpoint: '+WORDS[view.mode]+
-    (view.viewerId?' (observer '+view.viewerId+(view.subjectId?', looking toward '+view.subjectId:'')+')':'')+'.';
+  const modeWord=view.mode==='front'&&view.perspective==='direct'
+    ?'frontal view of the subject looking directly into the camera lens'
+    :WORDS[view.mode];
+  const detail=view.perspectiveDetail?view.perspectiveDetail.trim().replace(/\.+$/,''):'';
+  const perspective=!options.omitPerspective&&view.perspective&&view.perspective!=='objective'
+    ?' Perspective: '+PERSPECTIVE_WORDS[view.perspective]+(detail?(DETAIL_PREP.test(detail)?' '+detail:' ('+detail+')'):'')+'.'
+    :'';
+  const viewpointPart=options.omitOts&&view.mode==='ots'
+    ?''
+    :' Opening viewpoint: '+modeWord+(view.viewerId?' (observer '+view.viewerId+(view.subjectId?', looking toward '+view.subjectId:'')+')':'')+'.';
+  return 'Opening attention: '+view.subject+'. Opening crop: '+view.crop+'.'+viewpointPart+perspective;
+}
+function viewpointLock(view, options = {}) {
+  if(!view||typeof view!=='object')return '';
+  const moving=Boolean(options.moving);
+  const parts=[];
+  const observer=view.viewerId?view.viewerId+"'s":"the observer's";
+  if(!moving){
+    if(view.mode==='ots')parts.push('Keep '+observer+' soft foreground shoulder anchored at the frame edge throughout the take.');
+    else if(view.mode==='pov')parts.push('Stay locked to '+observer+' first-person eye line throughout the take.');
+    else if(view.mode==='rear')parts.push('Keep the camera behind the subject throughout the take.');
+  }
+  if(view.perspective&&view.perspective!=='objective'&&PERSPECTIVE_LOCKS[view.perspective]&&(!moving||MOVING_PERSPECTIVE_LOCKS.has(view.perspective))){
+    const detail=typeof view.perspectiveDetail==='string'?view.perspectiveDetail.trim().replace(/\.+$/,''):'';
+    if(detail&&DETAIL_PREP.test(detail)&&view.perspective==='voyeuristic')
+      parts.push('Keep the view framed '+detail+' throughout the take.');
+    else
+      parts.push(PERSPECTIVE_LOCKS[view.perspective]+(detail?' ('+detail+')':'')+'.');
+  }
+  return parts.join(' ');
 }
 // Only explicit framing statements are checked here, not the story's artistic suitability.
 // Negative statements and incidental body parts are not crop declarations.
@@ -124,4 +176,4 @@ function withoutPeople(card) {
 function subjectKind(view, size, noPerson, cutRole) {
   return view?.subjectType || (noPerson ? 'object' : view?.target || cutRole === 'insert' || ['insert','ecu'].includes(size) ? 'detail' : 'person');
 }
-module.exports={openingFraming,detailOnly,withoutPeople,subjectKind,BEARINGS,MODES,SCHEMA,validate,checked,instructions,framingConflicts};
+module.exports={openingFraming,detailOnly,withoutPeople,subjectKind,BEARINGS,MODES,PERSPECTIVES,SCHEMA,validate,checked,instructions,viewpointLock,framingConflicts};

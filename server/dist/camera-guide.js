@@ -20,7 +20,7 @@ export function microDollyMove(board, card) {
 export function guideCenter(card, move) {
     const subjects = card.visual?.stagingPreview?.contact?.samples?.[0]?.subjects ?? {};
     const words = ' ' + move.target.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ') + ' ';
-    const id = Object.keys(subjects).find(id => subjects[id]?.inFrame && words.includes(' ' + id.toLowerCase().replace(/[-_]/g, ' ') + ' '));
+    const id = Object.keys(subjects).find(id => subjects[id]?.visible !== false && subjects[id]?.inFrame && words.includes(' ' + id.toLowerCase().replace(/[-_]/g, ' ') + ' '));
     const xy = id ? subjects[id].xy : undefined;
     const unit = (value) => Math.min(1, Math.max(0, value));
     // Blender's camera view counts y from the bottom edge.

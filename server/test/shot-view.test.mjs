@@ -24,10 +24,10 @@ test('one explicit opening view overrides legacy source directions and yields to
   for (const bad of [null, { ...view, mode: 'sideways' }, { ...view, target: { point: [0, 0], span: .2 } },
     { ...view, target: { point: [0, 0, Infinity], span: .2 } }, { ...view, target: { point: [0, 0, 0], span: 0 } },
     { ...view, mode: 'pov' }, { ...view, surprise: true }]) assert.ok(V.validate(bad).length);
-  // A pov names its observer; what they see may be something no id stands for. OTS still frames a staged person.
+  // A pov names its observer; what they see may be something no id stands for. OTS needs subjectId or target.
   const seen = { subject: 'the empty platform', reason: 'r', crop: 'the whole platform', mode: 'pov', viewerId: 'mina' };
   assert.deepEqual(V.validate(seen), []);
-  assert.match(V.validate({ ...seen, mode: 'ots' }).join(), /subjectId is required for ots/);
+  assert.match(V.validate({ ...seen, mode: 'ots' }).join(), /view\.subjectId or view\.target is required for ots/);
 });
 
 test('contradictory opening crop declarations fail before generation without treating incidental prose as a crop', () => {
@@ -41,4 +41,69 @@ test('contradictory opening crop declarations fail before generation without tre
   assert.doesNotThrow(() => P.assemble({ size: 'cu', camera: { view: { ...view, crop: 'Face fills the frame; no full body' } } }));
   const end = P.assemble(P.frameOptions({ shot: { size: 'cu' }, visual: { camera: { view, movement: 'dolly out', end: 'Full body, head to toe' } } }, 'end'));
   assert.match(end.prompt, /Full body/);
+});
+
+test('perspective axis validates cleanly, overrides front gaze for direct, and allows ots/pov with targets', () => {
+  const base = { subject: 'Mina at the counter', reason: 'She notices the watch', crop: 'Chest up', mode: 'front' };
+  for (const perspective of V.PERSPECTIVES) {
+    assert.deepEqual(V.validate({ ...base, perspective }), [], perspective);
+  }
+  assert.deepEqual(V.validate({ ...base, perspective: 'voyeuristic', perspectiveDetail: 'through half-open blinds' }), []);
+  assert.match(V.validate({ ...base, perspective: 'cinematic' }).join(), /unknown view perspective/);
+  for (const bad of ['', '   ', 42, null]) {
+    assert.match(V.validate({ ...base, perspective: 'reflection', perspectiveDetail: bad }).join(), /invalid view\.perspectiveDetail/);
+  }
+  assert.match(V.instructions(base), /not automatically the lens/);
+  assert.doesNotMatch(V.instructions({ ...base, perspective: 'objective' }), /Perspective:/);
+  const directText = V.instructions({ ...base, perspective: 'direct' });
+  assert.match(directText, /frontal view of the subject looking directly into the camera lens/);
+  assert.match(directText, /Perspective: direct-to-camera address\./);
+  assert.match(
+    V.instructions({ ...base, mode: 'three-quarter-left', perspective: 'voyeuristic', perspectiveDetail: 'through half-open blinds' }),
+    /Perspective: voyeuristic view through half-open blinds\./
+  );
+  const target = { point: [0.3, -0.1, 0.9], span: 0.25 };
+  assert.deepEqual(V.validate({ subject: 'the key on the desk', reason: 'Mina spots it', crop: 'Key and desk edge', mode: 'ots', viewerId: 'mina', subjectType: 'detail', target }), []);
+  assert.deepEqual(V.validate({ subject: 'the key on the desk', reason: 'Mina spots it', crop: 'Key and desk edge', mode: 'pov', viewerId: 'mina', subjectType: 'object', target }), []);
+  assert.match(V.validate({ ...base, mode: 'ots', viewerId: 'mina' }).join(), /view\.subjectId or view\.target is required for ots/);
+  assert.match(V.validate({ ...base, mode: 'ots', viewerId: 'mina', subjectId: 'mina' }).join(), /observer and subject must differ/);
+  // Contradictory perspective combinations and dropped perspectiveDetail are rejected.
+  assert.match(V.validate({ ...base, mode: 'rear', perspective: 'direct' }).join(), /direct requires front or three-quarter/);
+  assert.match(V.validate({ ...base, mode: 'profile-left', perspective: 'direct' }).join(), /direct requires front or three-quarter/);
+  assert.match(V.validate({ ...base, perspectiveDetail: 'through half-open blinds' }).join(), /perspectiveDetail requires a non-objective/);
+  assert.match(V.validate({ ...base, perspective: 'objective', perspectiveDetail: 'through half-open blinds' }).join(), /perspectiveDetail requires a non-objective/);
+});
+
+test('viewpointLock returns take-lock clauses for ots, pov, rear, and non-objective perspectives', () => {
+  assert.equal(V.viewpointLock(null), '');
+  assert.equal(V.viewpointLock(undefined), '');
+  for (const mode of ['front', 'three-quarter-left', 'three-quarter-right', 'profile-left', 'profile-right']) {
+    assert.equal(V.viewpointLock({ mode }), '', mode);
+    assert.equal(V.viewpointLock({ mode, perspective: 'objective' }), '', mode + ' objective');
+  }
+  assert.equal(
+    V.viewpointLock({ mode: 'ots', viewerId: 'mina' }),
+    "Keep mina's soft foreground shoulder anchored at the frame edge throughout the take."
+  );
+  assert.equal(
+    V.viewpointLock({ mode: 'pov', viewerId: 'mina' }),
+    "Stay locked to mina's first-person eye line throughout the take."
+  );
+  assert.equal(
+    V.viewpointLock({ mode: 'rear' }),
+    'Keep the camera behind the subject throughout the take.'
+  );
+  for (const perspective of V.PERSPECTIVES.filter(p => p !== 'objective')) {
+    const lock = V.viewpointLock({ mode: 'front', perspective, perspectiveDetail: 'rearview mirror' });
+    assert.ok(lock.length > 0, perspective);
+    assert.match(lock, /rearview mirror/);
+  }
+  const combined = V.viewpointLock({ mode: 'ots', viewerId: 'mina', perspective: 'voyeuristic', perspectiveDetail: 'through half-open blinds' });
+  assert.match(combined, /Keep mina's soft foreground shoulder/);
+  assert.match(combined, /Keep the view framed through half-open blinds throughout the take\./);
+  // Moving cameras suppress conflicting mode locks while keeping persistent container perspectives.
+  assert.equal(V.viewpointLock({ mode: 'rear' }, { moving: true }), '');
+  assert.equal(V.viewpointLock({ mode: 'ots', viewerId: 'mina' }, { moving: true }), '');
+  assert.equal(V.viewpointLock({ mode: 'front', perspective: 'direct' }, { moving: true }), '');
+  assert.match(V.viewpointLock({ mode: 'rear', perspective: 'diegetic', perspectiveDetail: 'CCTV' }, { moving: true }), /diegetic screen or device view/);
 });

@@ -56,9 +56,12 @@ const shotDirectionSnapshotSchema = z.object({
   focusTarget: z.string().optional(),
   rackFocus: z.string().optional(),
   viewMode: z.string().optional(),
+  viewPerspective: z.string().optional(),
+  viewPerspectiveDetail: z.string().optional(),
   viewSubject: z.string().optional(),
   viewSubjectId: z.string().optional(),
   viewViewerId: z.string().optional(),
+  viewTarget: z.string().optional(),
   azimuth: z.number().optional(),
   landing: z.string().optional(),
   closingSize: z.string().optional(),
@@ -781,6 +784,8 @@ function reviewPacket(episode:string, board:Board, sceneNo:number, confineRoot?:
     angle: s.camera.angle,
     ...(s.camera.rollDeg !== undefined ? { rollDeg: s.camera.rollDeg } : {}),
     ...(s.camera.cameraTechnique ? { cameraTechnique: s.camera.cameraTechnique } : {}),
+    ...(s.camera.viewMode ? { viewMode: s.camera.viewMode } : {}),
+    ...(s.camera.viewPerspective ? { viewPerspective: s.camera.viewPerspective } : {}),
     ...(s.camera.depthMode ? { depthMode: s.camera.depthMode } : {}),
     ...(s.camera.focusTarget ? { focusTarget: s.camera.focusTarget } : {}),
     ...(s.camera.rackFocus ? { rackFocus: s.camera.rackFocus } : {}),
@@ -813,15 +818,30 @@ function reviewPacket(episode:string, board:Board, sceneNo:number, confineRoot?:
         ...(touchingCycles.length ? { cycles: touchingCycles } : {}),
       }
     : undefined;
+  const hashNeighbor = (n: ReturnType<typeof summarizeNeighbor>) => {
+    if (!n) return undefined;
+    const { viewMode: _viewMode, ...rest } = n;
+    return rest;
+  };
+  const crossSceneHashContext = (previousNeighbor || nextNeighbor || touchingCycles.length)
+    ? {
+        ...(previousNeighbor ? { previousShot: hashNeighbor(previousNeighbor) } : {}),
+        ...(nextNeighbor ? { nextShot: hashNeighbor(nextNeighbor) } : {}),
+        ...(touchingCycles.length ? { cycles: touchingCycles } : {}),
+      }
+    : undefined;
   // A change outside this scene can add or resolve a conflict. Exclude
   // receipt-dependent advice so recording an approval cannot stale itself.
+  // Keep neighbor viewMode display-only so existing camera receipts stay current.
   const surroundings = [touchingCycles, sequenceEvidence,
     ...(board.STRUCTURE?.version==='structure-v2' ? [board.STRUCTURE.sequences] : []),
-    sequenceEvidence.length ? crossSceneContext : undefined];
+    sequenceEvidence.length ? crossSceneHashContext : undefined];
   const surrounded = touchingCycles.length > 0 || sequenceEvidence.length > 0;
   const sceneRevision = surrounded ? routingHash([localRevision, ...surroundings]) : localRevision;
   // A shot approval sees both joins and cannot be replayed as a scene approval.
-  const directionRevision = shotId ? routingHash([sceneRevision,shotId,crossSceneContext,currentDirections]) : sceneRevision;
+  const hashSnapshot = ({ viewTarget: _viewTarget, ...rest }: ShotDirectionSnapshot) => rest;
+  const hashDirections = Object.fromEntries(Object.entries(currentDirections).map(([k, v]) => [k, hashSnapshot(v)]));
+  const directionRevision = shotId ? routingHash([sceneRevision,shotId,crossSceneHashContext,hashDirections]) : sceneRevision;
   const base = routingHash([directionRevision,pictures,...(notes.hash ? [notes.hash] : [])]);
   const sequenceContext = (board.STRUCTURE?.sequences ?? []).filter(row => row.scenes?.includes(sceneNo));
   // Receipt-dependent advice stays out, so recording an approval cannot stale itself.
@@ -833,7 +853,7 @@ function reviewPacket(episode:string, board:Board, sceneNo:number, confineRoot?:
   // One reading here can approve single shots, so the reader's revision also covers what only a shot approval compares.
   // base alone says whether a rejected scope was revised.
   const revision = shotVideoRules.isShotVideo(board)
-    ? routingHash([base,crossSceneContext ?? null,related,heldConflicts,sequenceContext,sceneActions ?? null]) : base;
+    ? routingHash([base,crossSceneHashContext ?? null,related,heldConflicts,sequenceContext,sceneActions ?? null]) : base;
   // The same evidence as the revision, sorted by the shot it belongs to. staleHint compares the pictures slot by slot.
   const shotIds = cards.map((card,i) => card.id ?? 'shot-'+(i+1));
   const inScope = new Set(shotIds);
@@ -843,7 +863,7 @@ function reviewPacket(episode:string, board:Board, sceneNo:number, confineRoot?:
     shared:routingHash([boardDirection({FORMAT:board.FORMAT, STRUCTURE:{scenes:scene ? [scene] : []}, SCENES:[]}), shotIds,
       joinEvidence, nextEvidence, closingEvidence, surrounded ? surroundings : [],
       Object.entries(notes.shots).filter(([id]) => !inScope.has(id)),
-      ...(shotId ? [crossSceneContext,Object.entries(currentDirections).filter(([id]) => id!==shotId)] : [])])};
+      ...(shotId ? [crossSceneHashContext,Object.entries(hashDirections).filter(([id]) => id!==shotId)] : [])])};
   // What this one shot is approved on: its own evidence and conflicts, the setups beside it, and a join only where it is an end of that join.
   // An edit elsewhere in the scene keeps the approval.
   // When a join does not name its shot in this scene, every shot answers for it.
@@ -858,11 +878,11 @@ function reviewPacket(episode:string, board:Board, sceneNo:number, confineRoot?:
     const shared = scene && {...scene,exitTransition:joined ? scene.exitTransition : undefined,
       pictureBeats:scene.pictureBeats?.filter(beat => own.includes(beat.key) || !planned.has(beat.key))};
     // An explained conflict may lean on any setup in the scene, so those shots keep comparing all of them.
-    const setups = heldConflicts.length ? currentDirections :
-      [members[at-1],members[at+1]].map(card => card?.id && [card.id,currentDirections[card.id]]);
+    const setups = heldConflicts.length ? hashDirections :
+      [members[at-1],members[at+1]].map(card => card?.id && [card.id,hashDirections[card.id]]);
     return {revision:routingHash([shotId,boardDirection({FORMAT:board.FORMAT, STRUCTURE:{scenes:shared ? [shared] : []}, SCENES:cards}),
       related,spatialEvidence,takeEvidence,closingEvidence,joined ? [joinEvidence,nextEvidence] : [],
-      setups,crossSceneContext ?? null,heldConflicts,sequenceContext]),
+      setups,crossSceneHashContext ?? null,heldConflicts,sequenceContext]),
       pictures:joined ? pictures : Object.fromEntries(Object.entries(pictures).filter(([slot]) => !slot.startsWith('next-')))};
   })();
   const current = !!record?.pictures && (record.directionRevision === directionRevision && samePictures(pictures,record.pictures) ||

@@ -43,7 +43,34 @@ function inOpening(figures = [], ids = [], viewer) {
   return ids.filter(id => id === viewer || figures.some(figure => figure.id === id && shown(figure)));
 }
 
-function stagedFramePrompt({ figures = [], people = {}, viewer, extras = '', opening = '', objects = [], rules = '', build = '', place, ownLight = false, style = [], quoted = false, horizonMode = 'level', rollPhrase = '' }) {
+const DETAIL_PREP = /^(?:through|from|in|on|into|via|past|behind|across|inside|looking|over|under|by|with|at)\b/i;
+
+/** Concise viewpoint anchor for OTS framing and non-objective perspectives. */
+function viewpointAnchor(view, { observerInFrame = true, deepFocus = false } = {}) {
+  if (!view || typeof view !== 'object') return '';
+  const viewerId = String(view.viewerId ?? '').trim();
+  const subjectId = String(view.subjectId ?? '').trim();
+  const detail = sentence(view.perspectiveDetail);
+  const parts = [];
+  if (view.mode === 'ots' && viewerId && observerInFrame) {
+    const nearFocus = deepFocus ? 'in the foreground' : 'soft in the foreground';
+    parts.push(`Over-the-shoulder view: keep ${viewerId}'s near shoulder and back of head ${nearFocus} while ${subjectId || 'the far subject'} stays sharp and readable beyond them.`);
+  }
+  if (view.perspective && view.perspective !== 'objective') {
+    const hasPrep = detail && DETAIL_PREP.test(detail);
+    const cue = {
+      direct: 'The subject looks directly into the camera lens.',
+      voyeuristic: detail ? (hasPrep ? `Frame ${detail}.` : `Frame through the foreground obstruction (${detail}).`) : 'Frame through the foreground obstruction.',
+      reflection: detail ? (hasPrep ? `Show the subject reflected ${detail}.` : `Show the subject via the reflective surface (${detail}).`) : 'Show the subject via the reflective surface.',
+      diegetic: detail ? (hasPrep ? `Render ${detail}.` : `Render from the in-world camera/screen viewpoint (${detail}).`) : 'Render from the in-world camera/screen viewpoint.',
+      'inside-object': detail ? (hasPrep ? `Frame looking out ${detail}.` : `Frame looking out from inside the object (${detail}).`) : 'Frame looking out from inside the object.',
+    }[view.perspective];
+    if (cue) parts.push(cue);
+  }
+  return parts.join(' ');
+}
+
+function stagedFramePrompt({ figures = [], people = {}, viewer, view, deepFocus = false, extras = '', opening = '', objects = [], rules = '', build = '', place, ownLight = false, style = [], quoted = false, horizonMode = 'level', rollPhrase = '' }) {
   const obscured = figures.filter(figure => shown(figure) && figure.obscured);
   const inFrame = figures.filter(figure => shown(figure) && !figure.obscured);
   const whole = inFrame.filter(figure => !figure.outside).sort((a, b) => a.across - b.across);
@@ -63,13 +90,20 @@ function stagedFramePrompt({ figures = [], people = {}, viewer, extras = '', ope
     : horizonMode === 'tilt_prompt'
       ? `Keep Image 1's camera, lens and framing, tilting the whole frame ${rollPhrase || 'to a dutch-angle canted horizon'}, `
       : 'Keep Image 1\'s camera, lens, framing and horizon, ';
+  const observerInFrame = !view?.viewerId || !figures.length || figures.some(figure => figure.id === view.viewerId && shown(figure));
+  const nonGeometric = view?.perspective === 'reflection' || view?.perspective === 'inside-object';
   const lines = [
-    'Repaint Image 1, an untextured 3D blockout of this shot, into one finished picture. ' + horizonClause +
-      'and keep every figure and object exactly where it stands in Image 1, at the same size and facing; replace each flat surface, block figure ' +
-      'and stand-in detail with the real person, object or material it marks, so that none of the blockout remains.',
+    nonGeometric
+      ? 'Repaint Image 1, an untextured 3D blockout of this shot, into one finished picture using its framing, scale and proportions' +
+        (horizonMode === 'tilted' ? ' and tilted horizon' : horizonMode === 'tilt_prompt' ? `, tilting the whole frame ${rollPhrase || 'to a dutch-angle canted horizon'}` : '') +
+        '; compose the named reflection or enclosing foreground element while replacing each flat surface, block figure and stand-in detail with the real person, object or material it marks.'
+      : 'Repaint Image 1, an untextured 3D blockout of this shot, into one finished picture. ' + horizonClause +
+        'and keep every figure and object exactly where it stands in Image 1, at the same size and facing; replace each flat surface, block figure ' +
+        'and stand-in detail with the real person, object or material it marks, so that none of the blockout remains.',
     detail ? 'This is a close detail frame: no face is in it, and only the parts of each person that Image 1 shows are drawn.' : '',
     viewer ? `This is ${viewer}'s own view: their face is not seen, and a hand or sleeve of theirs in the frame takes its skin and clothing from ` +
       `${people[viewer]?.outfit ?? people[viewer]?.body ?? 'the first instant below'}.` : '',
+    viewpointAnchor(view, { observerInFrame, deepFocus }),
     obscured.length ? 'Keep the occlusions in Image 1. For ' + obscured.map(f => f.id).join(' and ') +
       ', retain only the parts visible around the obstruction. Do not uncover a hidden face.' :
     count || unnamed.length ? `${NUMBERS[count] ?? count} named ${count === 1 ? 'person is' : 'people are'} in this frame` +

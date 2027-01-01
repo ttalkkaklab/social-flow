@@ -166,7 +166,7 @@ function openingContent(board, existingIds) {
       id: existingIds.has(shot.id) ? shot.id : undefined, span, summary:shot.summary,
       scene: scene && [scene.summary,scene.event], text:visibleCardText(board,shot),
       action:shot.visual?.action, design:pick(design,['before','action','after']),
-      view:pick(shot.visual?.camera?.view,['subject','subjectId','mode']),
+      view:pick(shot.visual?.camera?.view,['subject','subjectId','mode','perspective','perspectiveDetail']),
       timing:pick(shot.edit,['pre','in','out']), timeline:pick(time,['framing','action']),
       images:images.map(image => pick(image,['frame','role','cue'])), dialogueCues:dialogues.map(cue => pick(cue,['frame','lineId'])),
       lines:list(shot.narration).map(line => pick(line,['tts','sub','speaker','delivery'])),

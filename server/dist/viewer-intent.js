@@ -118,6 +118,13 @@ const SCALE_ORDER = {
     els: 0, ls: 1, ws: 1, fs: 2, mfs: 3, ms: 4, mcu: 5, cu: 6, choker: 7, ecu: 8,
 };
 const EXPRESSIVE_ANGLES = new Set(['high', 'bird', 'low', 'worm', 'dutch', 'overhead', 'ground']);
+const EXPRESSIVE_VIEW_MODES = new Set(['ots', 'pov', 'rear', 'profile-left', 'profile-right']);
+const NARRATIVE_VIEW_MODES = new Set(['ots', 'pov', 'rear']);
+const normViewMode = (value) => (trimText(value) ?? '').toLowerCase();
+const normPerspective = (value) => {
+    const trimmed = trimText(value);
+    return trimmed && clean(trimmed) !== 'objective' ? trimmed : undefined;
+};
 const INTENTIONAL_HOLD_MOTIF_RE = /\b(callback|recurring|parallel|match[- ]?frame|deadpan|time[- ]?lapse|returning\s+composition|fixed\s+tableau|bookend|mirror(?:ed)?\s+frame|formal\s+repetition|same\s+frame\s+across)\b|반복\s*구도|동일\s*(?:프레임|구도)|수미상관|대칭\s*구도|고정\s*대비|같은\s*자리에서\s*대비/iu;
 const isStaticCamera = (technique) => !technique ||
     technique === 'camera.static' || /^(?:static|fixed|locked(?:[- ]off)?|hold)$/i.test(technique.trim());
@@ -165,6 +172,11 @@ export function effectiveShotDirection(scene, card) {
     const rack = (plan?.techniques ?? []).find(t => t.id === 'camera.rack-focus');
     const rackFocus = rack ? [trimText(rack.from), trimText(rack.to)].filter(Boolean).join(' -> ') || 'rack-focus' : undefined;
     const view = card.visual?.camera?.view;
+    const viewPerspective = normPerspective(view?.perspective);
+    const viewPerspectiveDetail = viewPerspective ? trimText(view?.perspectiveDetail) : undefined;
+    const viewTarget = view?.target && Array.isArray(view.target.point) && Number.isFinite(view.target.span)
+        ? `${view.target.point.map(n => Number(n).toFixed(2)).join(',')}@${Number(view.target.span).toFixed(2)}`
+        : undefined;
     const landing = plan?.landing ? [trimText(plan.landing.subject), trimText(plan.landing.crop)].filter(Boolean).join(' / ') || undefined : undefined;
     const endGuide = (card.visual?.guideFrames ?? []).find(g => g.cameraAnchor === 'end' && isComposition(card, g));
     const closingSize = trimText(endGuide?.framing?.size)
@@ -186,9 +198,12 @@ export function effectiveShotDirection(scene, card) {
         ...(focusParts.length ? { focusTarget: focusParts.join(' | ') } : {}),
         ...(rackFocus ? { rackFocus } : {}),
         ...(trimText(view?.mode || frame.viewpoint) ? { viewMode: trimText(view?.mode || frame.viewpoint) } : {}),
+        ...(viewPerspective ? { viewPerspective } : {}),
+        ...(viewPerspectiveDetail ? { viewPerspectiveDetail } : {}),
         ...(trimText(view?.subject) ? { viewSubject: trimText(view?.subject) } : {}),
         ...(trimText(view?.subjectId) ? { viewSubjectId: trimText(view?.subjectId) } : {}),
         ...(trimText(view?.viewerId) ? { viewViewerId: trimText(view?.viewerId) } : {}),
+        ...(viewTarget ? { viewTarget } : {}),
         ...(typeof plan?.coverage?.azimuth === 'number' ? { azimuth: plan.coverage.azimuth } : {}),
         ...(landing ? { landing } : {}),
         ...(closingSize ? { closingSize } : {}),
@@ -230,9 +245,15 @@ export function sameCameraSetup(a, b) {
     // Symmetrical reverse OTS (different subjectId/viewerId) or distinct viewpoints are NOT copied setups.
     if (clean(a.viewMode) !== clean(b.viewMode))
         return false;
+    if (clean(normPerspective(a.viewPerspective)) !== clean(normPerspective(b.viewPerspective)))
+        return false;
+    if (clean(a.viewPerspectiveDetail) !== clean(b.viewPerspectiveDetail))
+        return false;
     if ((a.viewSubjectId || b.viewSubjectId) && a.viewSubjectId !== b.viewSubjectId)
         return false;
     if ((a.viewViewerId || b.viewViewerId) && a.viewViewerId !== b.viewViewerId)
+        return false;
+    if ((a.viewTarget || b.viewTarget) && a.viewTarget !== b.viewTarget)
         return false;
     if (a.azimuth !== undefined && b.azimuth !== undefined && a.azimuth !== b.azimuth)
         return false;
@@ -258,6 +279,12 @@ export function similarCameraSetup(a, b) {
     if (b.closingSize && scaleBand(b.closingSize) && scaleBand(b.closingSize) !== bandB)
         return false;
     if (a.rackFocus || b.rackFocus)
+        return false;
+    if (clean(normPerspective(a.viewPerspective)) !== clean(normPerspective(b.viewPerspective)))
+        return false;
+    const viewA = normViewMode(a.viewMode);
+    const viewB = normViewMode(b.viewMode);
+    if ((NARRATIVE_VIEW_MODES.has(viewA) || NARRATIVE_VIEW_MODES.has(viewB)) && viewA !== viewB)
         return false;
     if (isReciprocalOts(a, b))
         return false;
@@ -336,8 +363,32 @@ export function compareShotDirection(before, after) {
         changes.push(`rack-focus removed (${before.rackFocus})`);
         regressions.push(`rack-focus removed (${before.rackFocus})`);
     }
+    const beforeViewMode = normViewMode(before.viewMode);
+    const afterViewMode = normViewMode(after.viewMode);
+    const beforePerspective = normPerspective(before.viewPerspective);
+    const afterPerspective = normPerspective(after.viewPerspective);
+    const beforeExpressive = EXPRESSIVE_VIEW_MODES.has(beforeViewMode) || Boolean(beforePerspective);
+    const afterExpressive = EXPRESSIVE_VIEW_MODES.has(afterViewMode) || Boolean(afterPerspective);
     if (clean(before.viewMode) !== clean(after.viewMode)) {
         changes.push(`view: ${before.viewMode ?? 'unset'} -> ${after.viewMode ?? 'unset'}`);
+        if (EXPRESSIVE_VIEW_MODES.has(beforeViewMode) && !afterExpressive) {
+            regressions.push(`view flattened (${before.viewMode} -> ${after.viewMode ?? 'unset'})`);
+        }
+    }
+    if (clean(beforePerspective) !== clean(afterPerspective)) {
+        changes.push(`perspective: ${beforePerspective ?? 'objective'} -> ${afterPerspective ?? 'objective'}`);
+        if (beforePerspective && !afterExpressive) {
+            regressions.push(`perspective flattened (${beforePerspective} -> objective)`);
+        }
+    }
+    else if (beforeExpressive && !afterExpressive && !regressions.some(r => r.startsWith('view flattened') || r.startsWith('perspective flattened'))) {
+        regressions.push(`view flattened (${before.viewMode ?? beforePerspective} -> ${after.viewMode ?? 'unset'})`);
+    }
+    if (clean(before.viewPerspectiveDetail) !== clean(after.viewPerspectiveDetail) && (before.viewPerspectiveDetail || after.viewPerspectiveDetail)) {
+        changes.push(`perspective detail: ${before.viewPerspectiveDetail ?? 'unset'} -> ${after.viewPerspectiveDetail ?? 'unset'}`);
+    }
+    if (before.viewTarget !== after.viewTarget && (before.viewTarget || after.viewTarget)) {
+        changes.push(`view target: ${before.viewTarget ?? 'unset'} -> ${after.viewTarget ?? 'unset'}`);
     }
     if (before.cutRole !== after.cutRole) {
         changes.push(`cutRole: ${before.cutRole ?? 'none'} -> ${after.cutRole ?? 'none'}`);

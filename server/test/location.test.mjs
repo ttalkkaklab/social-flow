@@ -3,6 +3,7 @@ import {intentKey} from '../dist/viewer-intent.js';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
+import {createHash} from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -24,6 +25,8 @@ test('world prop paths must clear fixed furniture between marks, with surface co
   const keys=[[0,0,.68],[0,.51,.5]].map((position,at)=>({at,position,space:'world'}));
   const b={id:m.id,revision:1,manifestSha256:'a'.repeat(64),stateId:'day',cameraId:'wide',mustShow:[],
     staging:{props:[{id:'seat',keys}]}};
+  assert.match(C.bindingErrors(b,m).join(),/prop_path_blocked: seat enters desk/);
+  b.staging.props[0].visibility=[{at:0,visible:false},{at:1,visible:true}];
   assert.match(C.bindingErrors(b,m).join(),/prop_path_blocked: seat enters desk/);
   m.states.day.objects.desk={visible:false};
   assert.deepEqual(C.bindingErrors(b,m),[]);
@@ -146,6 +149,90 @@ test('blocking validates actor identity, floor poses, gaze targets and held obje
   }
 });
 const blenderBin=process.env.BLENDER||'/Applications/Blender.app/Contents/MacOS/Blender';
+test('Blender renders a multi-mesh prop only between its visibility keys',
+  {skip:!fs.existsSync(blenderBin),timeout:60000}, t=>{
+    const dir=fs.mkdtempSync(path.join(os.tmpdir(),'sf-prop-visibility-'));
+    t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+    const refs=path.resolve('..','skills','storyboard','references');
+    const script=path.join(dir,'test.py');
+    fs.writeFileSync(script,`
+import bpy, sys, os, ast, json
+sys.path.insert(0, ${JSON.stringify(refs)})
+from sheet_staging import SheetStage
+from mathutils import Vector
+out = ${JSON.stringify(dir)}
+asset = os.path.join(out, 'ward.blend')
+bpy.ops.wm.read_factory_settings(use_empty=True)
+root = bpy.data.objects.new('subject', None)
+bpy.context.scene.collection.objects.link(root)
+for x in (-.35, .35):
+    bpy.ops.mesh.primitive_cube_add(size=.5, location=(x,0,0))
+    bpy.context.object.parent = root
+bpy.ops.mesh.primitive_cube_add(size=.1, location=(0,0,0))
+bpy.context.object.parent = root
+bpy.context.object.hide_render = bpy.context.object.hide_viewport = True
+# Blender renders visible children even when their Empty parent has hide_render.
+root.hide_render = True
+bpy.ops.wm.save_as_mainfile(filepath=asset)
+bpy.ops.wm.read_factory_settings(use_empty=True)
+scene = bpy.context.scene
+scene.frame_start, scene.frame_end = 1, 9
+scene.render.engine = 'BLENDER_WORKBENCH'
+scene.render.resolution_x = scene.render.resolution_y = 64
+scene.render.resolution_percentage = 100
+camera = bpy.data.objects.new('Camera', bpy.data.cameras.new('Camera'))
+scene.collection.objects.link(camera)
+camera.location = (0,-4,0)
+camera.rotation_euler = (Vector((0,0,0))-camera.location).to_track_quat('-Z','Y').to_euler()
+camera.data.type = 'ORTHO'
+camera.data.ortho_scale = 2.5
+scene.camera = camera
+job = {'frameEnd':9,'blocking':{'actors':[]},'staging':{'actors':[],'props':[{'id':'ward','version':1,
+    'keys':[{'at':0,'space':'world','position':[0,0,0]}],
+    'visibility':[{'at':0,'visible':False},{'at':.5,'visible':True},{'at':.875,'visible':False}]},
+    {'id':'legacy','version':1,'keys':[{'at':0,'space':'world','position':[5,0,0]}]}]},
+    'sheetModels':[{'kind':'prop','id':name,'version':1,'source':asset,'object':'subject','recipe':{'grip':[0,0,0]}}
+                   for name in ('ward','legacy')]}
+stage = SheetStage(job,{})
+for frame in range(1,10):
+    scene.frame_set(frame)
+    stage.apply({},(frame-1)/8,{},frame)
+module = ast.parse(open(os.path.join(${JSON.stringify(refs)},'location-blender.py')).read())
+fn = next(n for n in module.body if isinstance(n,ast.FunctionDef) and n.name=='linear_keys')
+exec(compile(ast.Module(body=[fn],type_ignores=[]),'<location-blender>','exec'),globals())
+linear_keys()
+samples=[]
+for frame in (1,4,5,7,8,9):
+    scene.frame_set(frame)
+    meshes=[o for o in stage.props['ward'][0].children_recursive if o.type=='MESH']
+    before=stage.check.total
+    stage.check_subject({'id':'ward'}, {}, job, 'guide')
+    stage.observe({}, frame, [])
+    observed=stage.samples[-1]['subjects']['ward']
+    legacy=[o for o in stage.props['legacy'][0].children_recursive if o.type=='MESH']
+    samples.append({'frame':frame,'hidden':[o.hide_render for o in meshes],
+                    'legacyHidden':[o.hide_render for o in legacy], 'failed':stage.check.total>before,
+                    'observedVisible':observed['visible'],'observedInFrame':observed['inFrame']})
+    scene.render.filepath=os.path.join(out,str(frame)+'.png')
+    bpy.ops.render.render(write_still=True)
+open(os.path.join(out,'samples.json'),'w').write(json.dumps(samples))
+`);
+    execFileSync(blenderBin,['-b','--python-exit-code','1','--python',script],{stdio:'pipe',timeout:60000});
+    const rows=JSON.parse(fs.readFileSync(path.join(dir,'samples.json'),'utf8'));
+    assert.deepEqual(rows.map(r=>r.hidden.filter(Boolean).length),[3,3,1,1,3,3]);
+    assert.deepEqual(rows.map(r=>r.legacyHidden.filter(Boolean).length),[1,1,1,1,1,1]);
+    assert.deepEqual(rows.map(r=>r.failed),[true,true,false,false,true,true]);
+    assert.deepEqual(rows.map(r=>r.observedVisible),[false,false,true,true,false,false]);
+    assert.deepEqual(rows.map(r=>r.observedInFrame),[false,false,true,true,false,false]);
+    const imageHash=n=>createHash('sha256').update(execFileSync('ffmpeg',[
+      '-v','error','-i',path.join(dir,n+'.png'),'-f','rawvideo','-pix_fmt','rgb24','-'
+    ])).digest('hex');
+    assert.equal(imageHash(1),imageHash(4));
+    assert.equal(imageHash(1),imageHash(8));
+    assert.equal(imageHash(1),imageHash(9));
+    assert.notEqual(imageHash(1),imageHash(5));
+    assert.equal(imageHash(5),imageHash(7));
+  });
 test('real Blender renders one shared set, moving actors, gaze and matching previz endpoints',
   {skip:!fs.existsSync(blenderBin),timeout:120000},()=>{
     const kept=process.env.SOCIAL_FLOW_LOCATION_TEST_OUTPUT;
@@ -1190,6 +1277,14 @@ bpy.ops.wm.save_as_mainfile(filepath=bpy.data.filepath)
       stage.camera.splice(1,0,{...key(.18,[-1,-3.3,1.5],[0,0,1.1],35),guideFrame:2});
       stage.camera[2].guideFrame=3;
       await bind('s0001',stage);
+      const badVisibility=structuredClone(stage);
+      badVisibility.props[0].visibility=[{at:.2,visible:false}];
+      await assert.rejects(bind('s0001',badVisibility),/visibility: keys must start at 0/);
+      badVisibility.props[0].visibility=[{at:0,visible:false},{at:.5,visible:true},{at:.5,visible:false}];
+      await assert.rejects(bind('s0001',badVisibility),/visibility: keys must start at 0/);
+      const cached=readScenes(board), originalFingerprint=L.signature(L.context(cached,0,path.dirname(board)));
+      cached.SCENES[0].shot.location.staging.props[0].visibility=[{at:0,visible:false},{at:.5,visible:true}];
+      assert.notEqual(L.signature(L.context(cached,0,path.dirname(board))),originalFingerprint);
       const closing=structuredClone(stage);
       closing.camera=[{...key(0,[.05,-1.5,1.3],[.22,-.20,1.15],48),rollDeg:10}];
       for(const actor of closing.actors){const hand=actor.hands[0];hand.keys=[wrist(0,hand.keys.at(-1).position)];}
@@ -1744,6 +1839,11 @@ test('schema, camera diagnostics, cut continuity and contact summaries cover bon
     actors:[{id:'hero',version:1,boneKeys:[{bone:'hips',keys:[{at:0,location:[0,0,-.4]}]}]}],
     props:[{id:'cup',version:1,keys:[{at:0,space:'hand',actor:'hero',side:'right',grip:[0,0,.04]}]}]};
   assert.equal(locationSchema.safeParse({action:'bind',staging:baseStaging}).success,true);
+  const visibleTrack=structuredClone(baseStaging);
+  visibleTrack.props[0].visibility=[{at:0,visible:false},{at:.5,visible:true},{at:.75,visible:false}];
+  assert.equal(locationSchema.safeParse({action:'bind',staging:visibleTrack}).success,true);
+  visibleTrack.props[0].visibility[0].visible='false';
+  assert.equal(locationSchema.safeParse({action:'bind',staging:visibleTrack}).success,false);
   const emptyBone=structuredClone(baseStaging);
   emptyBone.actors[0].boneKeys[0].keys=[{at:0}];
   assert.equal(locationSchema.safeParse({action:'bind',staging:emptyBone}).success,false);
@@ -1786,6 +1886,10 @@ test('schema, camera diagnostics, cut continuity and contact summaries cover bon
     props:[{id:'cup',version:1,keys:[{at:0,space:'hand',actor:'A',side:'right',grip:[0,0,.08]}]}],
   });
   assert.deepEqual(C.continuityIssues(shotA,shotBMatch),[]);
+  shotA.b.staging.props[0].visibility=[{at:0,visible:false},{at:.5,visible:true},{at:1,visible:false}];
+  assert.ok(C.continuityIssues(shotA,shotBMatch).some(msg=>/cup: prop visibility changes at cut/.test(msg)));
+  shotBMatch.b.staging.props[0].visibility=[{at:0,visible:false}];
+  assert.deepEqual(C.continuityIssues(shotA,shotBMatch),[]);
 
   const shotBMismatch=mkCtx({
     actors:[
@@ -1803,7 +1907,8 @@ test('schema, camera diagnostics, cut continuity and contact summaries cover bon
   const summary=summarizeContact({
     contacts:[{prop:'cup',frame:12,gapMetres:.012},{prop:'cup',frame:24,gapMetres:.031}],
     samples:[
-      {frame:1,wristErrorMetres:{'A:right':.004},subjects:{A:{inFrame:true,blockedBy:'desk'},B:{inFrame:false,blockedBy:'wall'}}},
+      {frame:1,wristErrorMetres:{'A:right':.004},subjects:{A:{inFrame:true,blockedBy:'desk'},B:{inFrame:false,blockedBy:'wall'},
+        ward:{visible:false,inFrame:true,blockedBy:'desk'}}},
       {frame:12,wristErrorMetres:{'A:right':.019},subjects:{A:{inFrame:true,blockedBy:'desk'},B:{inFrame:true,blockedBy:null}}},
     ],
   });
@@ -1916,3 +2021,100 @@ if(mode==='disjoint'){
   assert.deepEqual([...dirsAfter].sort(),[...dirsBefore].sort());
   assert.equal(readScenes(board).SCENES[0].summary,'First mutated mid-render.');
 });
+
+test('explicit view bearings tighten tolerance to 22.5° and OTS cameras must keep the foreground observer behind the lens',()=>fixture(f=>{
+  const s=f.win.SCENES[0];
+  s.scene=1;
+  s.shot={size:'ms',angle:'eye',render:{mode:'generated_video'}};
+  const hero={id:'hero',height:1.7,color:'#112233',start:{position:[0,0,0],rotationZDeg:0}};
+  const bind=(actors,camera)=>L.bind(f.win,0,f.boardDir,{manifest:f.manifest,stateId:'day',cameraId:'wide',blocking:{actors},
+    staging:{camera,cue:'Turn.',landing:'Hold.',actors:[],props:[]}});
+
+  // Explicit view.mode bearing: 15° passes, 30° fails with max=22.5.
+  s.visual={character:['hero'],camera:{view:{mode:'front',subject:'Hero',subjectId:'hero',reason:'Read the reaction.',crop:'Waist up.'}}};
+  bind([hero],[{at:0,fromShot:true}]);
+  const ref=L.context(f.win,0,f.boardDir).camera;
+  const rotate=deg=>{
+    const rad=deg*Math.PI/180,[x,y]=ref.position.map((p,i)=>p-ref.target[i]);
+    return [ref.target[0]+x*Math.cos(rad)-y*Math.sin(rad),ref.target[1]+x*Math.sin(rad)+y*Math.cos(rad),ref.position[2]];
+  };
+  assert.doesNotThrow(()=>bind([hero],[{at:0,position:rotate(15),target:ref.target,lensMm:ref.lensMm}]));
+  assert.throws(()=>bind([hero],[{at:0,position:rotate(30),target:ref.target,lensMm:ref.lensMm}]),/\[bearing\].*max=22\.5/);
+
+  // Legacy backgroundView without explicit view.mode keeps the 45° tolerance.
+  s.visual={character:['hero'],camera:{backgroundView:'front'}};
+  assert.doesNotThrow(()=>bind([hero],[{at:0,position:rotate(30),target:ref.target,lensMm:ref.lensMm}]));
+
+  // OTS foreground check: behind-shoulder passes, past-observer triggers [ots_foreground].
+  const observer={id:'mina',height:1.7,color:'#d0342c',start:{position:[-1,0,0],rotationZDeg:90,gazeTarget:'jun'}};
+  const subject={id:'jun',height:1.7,color:'#2c7bd0',start:{position:[1,0,0],rotationZDeg:-90,gazeTarget:'mina'}};
+  s.visual={character:['jun'],camera:{view:{mode:'ots',viewerId:'mina',subjectId:'jun',subject:'Jun',reason:'See the reply.',crop:'Waist up.'}}};
+  bind([observer,subject],[{at:0,fromShot:true}]);
+  const otsRef=L.context(f.win,0,f.boardDir).camera;
+  assert.doesNotThrow(()=>bind([observer,subject],[{at:0,position:otsRef.position,target:otsRef.target,lensMm:otsRef.lensMm}]));
+  assert.throws(
+    ()=>bind([observer,subject],[{at:0,position:[-.8,otsRef.position[1],otsRef.position[2]],target:otsRef.target,lensMm:otsRef.lensMm}]),
+    /\[ots_foreground\] places the camera past mina's shoulder/,
+  );
+}));
+
+test('OTS targets set objects and detail points, and POV honors view.target and explicit visual.camera.lensMm',()=>fixture(f=>{
+  const m=structuredClone(spec);
+  m.objects=m.objects.filter(o=>o.role!=='wall');
+  const observer=mina({position:[-1,0,0],rotationZDeg:90});
+  const toolbox=m.objects.find(o=>o.id==='toolbox');
+
+  // OTS targeting a set object subjectId places camera behind observer's shoulder aimed at the object.
+  const objOts=L.shotCamera(m,{stateId:'day',actors:[observer],cast:[],size:'ms',angle:'eye',width:960,height:540,
+    view:{mode:'ots',viewerId:'mina',subjectId:'toolbox',subjectType:'object',subject:'Toolbox',reason:'Inspect',crop:'Blue tool chest over Mina’s shoulder'}}).camera;
+  assert.deepEqual(objOts.target,toolbox.position);
+  assert.ok(objOts.position[0]<observer.position[0]&&objOts.position[1]<observer.position[1],'behind Mina along the toolbox sightline');
+  assert.ok(Math.abs(objOts.position[2]-observer.height*.95)<.01);
+
+  // POV targeting view.target aims at the explicit point and fits its span; explicit lensMm overrides the fit/default.
+  const detailPoint=[.5,.4,1.15];
+  const povTargetView={mode:'pov',viewerId:'mina',subject:'The latch',reason:'Check the seal',crop:'Latch in view',target:{point:detailPoint,span:.25}};
+  const otsTargetView={mode:'ots',viewerId:'mina',subjectId:'toolbox',subject:'The latch',reason:'Check over shoulder',crop:'Latch over shoulder',target:{point:detailPoint,span:.25}};
+  const povTarget=L.shotCamera(m,{stateId:'day',actors:[observer],cast:[],size:'ms',angle:'eye',width:960,height:540,view:povTargetView}).camera;
+  assert.deepEqual(povTarget.target,detailPoint);
+  assert.ok(Math.hypot(povTarget.position[0]-observer.position[0],povTarget.position[1]-observer.position[1])<.35);
+  assert.notEqual(povTarget.lensMm,35);
+  const otsTarget=L.shotCamera(m,{stateId:'day',actors:[observer],cast:[],size:'ms',angle:'eye',width:960,height:540,view:otsTargetView}).camera;
+  assert.deepEqual(otsTarget.target,detailPoint);
+  assert.ok(otsTarget.position[0]<observer.position[0]);
+
+  // POV within 30cm of target stays between eye and target without flipping backward.
+  const closePoint=[observer.position[0]+.18,observer.position[1],observer.height*.93];
+  const closePov=L.shotCamera(m,{stateId:'day',actors:[observer],cast:[],size:'ecu',angle:'eye',width:960,height:540,
+    view:{mode:'pov',viewerId:'mina',subject:'Close note',reason:'Read',crop:'Note fills frame',target:{point:closePoint,span:.15}}}).camera;
+  assert.ok(closePov.position[0]>observer.position[0]&&closePov.position[0]<closePoint[0],'camera stays between observer eye and close target');
+
+  // Object OTS respects shot.size scale (ws wider than cu) and non-geometric perspective emits a warning.
+  const closeObs=mina({position:[.2,.5,0],rotationZDeg:90});
+  const wsObj=L.shotCamera(m,{stateId:'day',actors:[closeObs],cast:[],size:'ws',angle:'eye',width:960,height:540,
+    view:{mode:'ots',viewerId:'mina',subjectId:'toolbox',subjectType:'object',subject:'Toolbox',reason:'Context',crop:'Wide over shoulder'}}).camera;
+  const cuObj=L.shotCamera(m,{stateId:'day',actors:[closeObs],cast:[],size:'cu',angle:'eye',width:960,height:540,
+    view:{mode:'ots',viewerId:'mina',subjectId:'toolbox',subjectType:'object',subject:'Toolbox',reason:'Detail',crop:'Close over shoulder'}}).camera;
+  assert.ok(cuObj.lensMm>wsObj.lensMm,`cu lens (${cuObj.lensMm}) should be tighter than ws (${wsObj.lensMm})`);
+  const refl=L.shotCamera(m,{stateId:'day',actors:[observer],cast:['mina'],size:'ms',angle:'eye',width:960,height:540,
+    view:{mode:'front',perspective:'reflection',perspectiveDetail:'bathroom mirror',subjectId:'mina',subject:'Mina',reason:'Self check',crop:'Waist up in mirror'}});
+  assert.ok(refl.warnings.some(w=>/perspective reflection/.test(w)));
+
+  // POV honors explicit visual.camera.lensMm (clamped to 12..135) and defaults to 35 when omitted.
+  const s=f.win.SCENES[0];
+  s.scene=1;
+  s.shot={size:'ms',angle:'eye',render:{mode:'generated_video'}};
+  const povView={mode:'pov',viewerId:'mina',subjectId:'jun',subject:'Jun',reason:'See Jun enter',crop:'Jun waist-up'};
+  const actors=[{id:'mina',height:1.7,color:'#d0342c',start:{position:[-1,0,0],rotationZDeg:90,gazeTarget:'jun'}},
+    {id:'jun',height:1.7,color:'#2c7bd0',start:{position:[1,0,0],rotationZDeg:-90,gazeTarget:'mina'}}];
+  const stagePov=lensMm=>{
+    s.visual={character:['jun'],camera:{view:povView,...(lensMm===undefined?{}:{lensMm})}};
+    L.bind(f.win,0,f.boardDir,{manifest:f.manifest,stateId:'day',cameraId:'wide',blocking:{actors},
+      staging:{camera:[{at:0,fromShot:true}],cue:'Look.',landing:'Hold.',actors:[],props:[]}});
+    return L.context(f.win,0,f.boardDir).camera.lensMm;
+  };
+  assert.equal(stagePov(undefined),35);
+  assert.equal(stagePov(24),24);
+  assert.equal(stagePov(8),12);
+  assert.equal(stagePov(200),135);
+}));

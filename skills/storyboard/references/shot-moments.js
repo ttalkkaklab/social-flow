@@ -166,7 +166,7 @@ function guides(card) {
     const start = moment.pictureNeed === 'opening';
     const i = rows.findIndex(row => start ? row.triggers?.includes('opening') : row.momentIds?.includes(moment.id));
     const previous = rows[i];
-    const row = {...previous, id:start ? 'opening' : previous?.id ?? moment.id,
+    const row = {...previous, id:previous?.id ?? (start ? 'opening' : moment.id),
       momentIds:[moment.id], triggers:previous?.triggers ?? [start ? 'opening' : 'continuity'],
       picture:moment.visible, required:wanted(moment) || !!previous?.cameraAnchor && !!previous.required};
     if (previous && (previous.picture !== moment.visible || previous.momentIds && !previous.momentIds.includes(moment.id)))

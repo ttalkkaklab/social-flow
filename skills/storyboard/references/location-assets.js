@@ -367,7 +367,8 @@ function context(win,index,dir,stage){
     const opening=()=>openingReference??=shotCamera(m,{zoneId:b.zoneId,stateId:b.stateId,actors,cast,size:s.shot?.size,angle:s.shot?.angle,
       rollDeg:s.visual?.camera?.rollDeg,
       width:side.width,height:side.height,side,mustShow:b.mustShow,viewpoint:shotViewpoint(s),
-      view,backgroundView:s.visual?.camera?.backgroundView,propSubject:openingProp(view,b.staging,sheetModels)});
+      view,backgroundView:s.visual?.camera?.backgroundView,propSubject:openingProp(view,b.staging,sheetModels),
+      lensMm:s.visual?.camera?.lensMm});
     let keys=b.staging.camera.map(key=>{
       if(!key.fromShot)return key;
       if(s.timeline?.framing&&!s.shot?.size&&!s.visual?.camera?.view)
@@ -403,7 +404,7 @@ function context(win,index,dir,stage){
     if((!fromShot || stage==='animatic') && (view || s.visual?.camera?.backgroundView || b.mustShow.length ||
       s.shot.angle==='ground' || cast.some(id=>actors.some(a=>a.id===id)))){
       openingBounds=checkMeasuredOpening(s,camera,opening().camera,actors,
-        fromShot ? new Set() : issues);
+        fromShot ? new Set() : issues, { strictBearing: stage === 'bind' });
     }
     waypoints=sheets.checkCamera(scene,s,keys,issues);
     if(require('./shot-moments.js').composed(win) && s.moments) {
@@ -1132,10 +1133,31 @@ function referenceText(ref){
   return 'reference position='+coordinates(ref.position)+', target='+coordinates(ref.target)+', lensMm='+ref.lensMm;
 }
 
+// Shared O(1) OTS foreground shoulder visibility check using the observer's real rotationZDeg shoulder axis.
+function otsShoulderVisible(camera, observer, limit = 1) {
+  const project = cameraProjection(camera);
+  const rot = (observer.rotationZDeg || 0) * Math.PI / 180;
+  const sx = Math.cos(rot), sy = Math.sin(rot);
+  const shoulderHalf = observer.height * 0.16, headHalf = observer.height * 0.06;
+  const samples = [
+    [0.74, [0, shoulderHalf, -shoulderHalf]],
+    [0.80, [0, shoulderHalf, -shoulderHalf]],
+    [0.86, [0, shoulderHalf * 0.7, -shoulderHalf * 0.7]],
+    [0.92, [0, headHalf, -headHalf]],
+  ];
+  return samples.some(([f, offsets]) => {
+    const base = actorPointAt(observer, f);
+    return offsets.some(s => {
+      const p = project([base[0] + sx * s, base[1] + sy * s, base[2]]);
+      return p && p[2] > 0.05 && Math.abs(p[0]) <= limit && Math.abs(p[1]) <= limit;
+    });
+  });
+}
+
 // Perspective offsets and magnification are linear in focal length for a fixed pose.
 // Keep the world marks too, so Blender can reproject them when testing a different aim.
-function checkMeasuredOpening(shot,actual,planned,actors,issues){
-  const view=shot.visual?.camera?.view,project=cameraProjection(actual);
+function checkMeasuredOpening(shot,actual,planned,actors,issues,{strictBearing=false}={}){
+  const V=require('./shot-view.js'),view=shot.visual?.camera?.view,project=cameraProjection(actual);
   const depth=Math.hypot(...planned.position.map((v,i)=>v-planned.target[i]));
   const bounds={reference:planned,points:[],limit:1.02,min:10,max:300};
   const include=point=>{
@@ -1167,12 +1189,14 @@ function checkMeasuredOpening(shot,actual,planned,actors,issues){
     }
   }
   if(view || shotViewpoint(shot) || shot.visual?.camera?.backgroundView){
+    const explicitBearing=strictBearing && !!(view && Object.hasOwn(V.BEARINGS,view.mode));
+    const maxRad=explicitBearing?Math.PI/8:Math.PI/4,maxDeg=explicitBearing?22.5:45;
     const axis=c=>c.position.slice(0,2).map((v,i)=>v-planned.target[i]);
     const a=axis(actual),b=axis(planned),length=Math.hypot(...a)*Math.hypot(...b);
     const cos=length>.001?(a[0]*b[0]+a[1]*b[1])/length:1;
-    if(shot.shot.angle!=='overhead' && length>.001 && cos<Math.cos(Math.PI/4)){
+    if(shot.shot.angle!=='overhead' && length>.001 && cos<Math.cos(maxRad)){
       const deg=Math.acos(Math.max(-1,Math.min(1,cos)))*180/Math.PI;
-      issues.add('[bearing] faces the wrong side for its opening viewpoint (bearingErrorDeg='+deg+', max=45).');
+      issues.add('[bearing] faces the wrong side for its opening viewpoint (bearingErrorDeg='+deg+', max='+maxDeg+').');
     }
   }
   if(['ground','worm','knee','hip','shoulder'].includes(shot.shot.angle) && !['ots','pov'].includes(view?.mode) && Math.abs(actual.position[2]-planned.position[2])>.4)
@@ -1182,6 +1206,9 @@ function checkMeasuredOpening(shot,actual,planned,actors,issues){
     const distance=Math.hypot(...actual.position.map((v,i)=>v-planned.position[i]));
     if(observer && distance>observer.height*.4)
       issues.add('[observer] needs its camera at '+observer.id+' for '+view.mode+' (distance='+distance+', max='+observer.height*.4+').');
+    if(observer && view.mode==='ots' && otsShoulderVisible(planned,observer) && !otsShoulderVisible(actual,observer)){
+      issues.add('[ots_foreground] places the camera past '+observer.id+"'s shoulder so the foreground observer is absent from the frame.");
+    }
   }
   return bounds;
 }
@@ -1189,7 +1216,7 @@ function checkMeasuredOpening(shot,actual,planned,actors,issues){
 function cameraPasses({win,s,b,m,scene,camera},keys,ref,actors){
   if(keys.some(key=>C.cameraErrors({...camera,...key}).length))return false;
   const issues=new Set();
-  if(ref)checkMeasuredOpening(s,{...camera,...keys[0]},ref,actors,issues);
+  if(ref)checkMeasuredOpening(s,{...camera,...keys[0]},ref,actors,issues,{strictBearing:true});
   sheets.checkCamera(scene,s,keys,issues);
   if(issues.size)return false;
   const candidate={...b,staging:{...b.staging,camera:keys}};
@@ -1287,7 +1314,7 @@ function hitsBody(p,q,x){
  * The camera a shot's size and angle ask for in this set: aimed at the shot's blocked cast (or the set when
  * nobody is blocked), from the side the reference camera stands on, distance fitted to the lens's field of view.
  */
-function shotCamera(m,{zoneId,stateId,actors=[],cast=[],size,angle,rollDeg,width,height,side,mustShow=[],viewpoint,view,backgroundView,propSubject}){
+function shotCamera(m,{zoneId,stateId,actors=[],cast=[],size,angle,rollDeg,width,height,side,mustShow=[],viewpoint,view,backgroundView,propSubject,lensMm:authoredLens}){
   const V=require('./shot-view.js');V.checked(view);
   const framingConflicts=V.framingConflicts(size,view,'',!cast.length);
   if(framingConflicts.length)throw new Error('shot_framing_conflict: '+framingConflicts.join('; '));
@@ -1332,25 +1359,46 @@ function shotCamera(m,{zoneId,stateId,actors=[],cast=[],size,angle,rollDeg,width
   if(view?.viewerId&&!observer)throw new Error('shot_view_observer_missing: '+view.viewerId+' needs opening blocking');
   const viewer=pov?(observer||actors.find(x=>!cast.includes(x.id)&&x.gazeTarget&&(cast.includes(x.gazeTarget)||!cast.length))||people[1]):null;
   if(pov&&!viewer)warnings.push('pov needs a blocked viewer whose gaze names the seen character or object; the render frames the shot from the front');
+  if(view?.perspective && ['reflection','inside-object','voyeuristic'].includes(view.perspective))
+    warnings.push(`perspective ${view.perspective}: the 3D blockout frames the direct camera line; stage the ${view.perspective} element in the set or compose it in the painted picture`);
   if(viewer){
     // Point of view: the lens sits just in front of the viewer's eyes and looks where they look.
     const seen=subject||actors.find(x=>x.id===viewer.gazeTarget),object=objectSubject||objects.find(o=>o.id===viewer.gazeTarget);
     const from=actorPointAt(viewer,.93);
-    target=seen?actorPointAt(seen,.93):object?object.position:[from[0]+facing(viewer)[0]*3,from[1]+facing(viewer)[1]*3,from[2]];
-    const dir=unit(target.map((v,i)=>v-from[i]))||[0,-1,0];
-    position=from.map((v,i)=>v+dir[i]*.3);lensMm=35;
+    target=view?.target?[...view.target.point]:seen?actorPointAt(seen,.93):object?object.position:[from[0]+facing(viewer)[0]*3,from[1]+facing(viewer)[1]*3,from[2]];
+    const delta=target.map((v,i)=>v-from[i]),dist=Math.hypot(...delta);
+    const dir=dist>1e-6?delta.map(v=>v/dist):[0,-1,0];
+    const offset=dist>1e-6?Math.min(.3,dist*.5):.3;
+    position=from.map((v,i)=>v+dir[i]*offset);
+    const explicitLens=Number.isFinite(authoredLens)&&authoredLens>0?Math.max(12,Math.min(135,authoredLens)):null;
+    lensMm=explicitLens??(view?.target?fit(Math.hypot(...position.map((v,i)=>v-target[i])),view.target.span):35);
     if(view && a==='ground' && (viewer.crownHeight??viewer.height)>.5)warnings.push('A ground-level POV needs a low observer pose. Check the opening blocking.');
     if(['shoulder','hip','knee','bird','worm','overhead'].includes(a))warnings.push(`pov keeps the lens at the observer's eye height, so angle ${a} cannot independently move the camera height`);
-  } else if((view?view.mode==='ots':size==='ots'||a==='over')&&(observer?people.length>=1:people.length>=2)){
-    // Over the shoulder: past the second listed person's shoulder onto the first, on the reference camera's side of their line.
-    const [far,near]=observer?[people[0],observer]:people,dir=unit([spot(far)[0]-spot(near)[0],spot(far)[1]-spot(near)[1]])||[0,1];
+  } else if((view?view.mode==='ots':size==='ots'||a==='over')&&(observer?(people.length>=1||!!objectSubject||!!view?.target):people.length>=2)){
+    // Over the shoulder: past the second listed person's shoulder onto the first (or a set object / detail target), on the reference camera's side of their line.
+    const near=observer||people[1],far=people[0];
+    const farPoint=view?.target?view.target.point:far?spot(far):objectSubject.position;
+    const dir=unit([farPoint[0]-spot(near)[0],farPoint[1]-spot(near)[1]])||[0,1];
     let lateral=[-dir[1],dir[0]];
     if(dot(lateral,[ref.position[0]-near.position[0],ref.position[1]-near.position[1]])<0)lateral=lateral.map(v=>-v);
     const behind=actorPointAt(near,.95);
     position=[behind[0]-dir[0]*.55+lateral[0]*.32,behind[1]-dir[1]*.55+lateral[1]*.32,behind[2]];
-    const [lo,hi]=PERSON_SPAN[frame],farLo=actorVerticalAt(far,lo),farHi=actorVerticalAt(far,hi);
-    target=[...spot(far).slice(0,2),(farLo+farHi)/2];
-    const fitSubject=p=>fit(Math.hypot(...p.map((v,i)=>v-target[i])),Math.max(.05*far.height,farHi-farLo)*1.25);
+    let fitHeight,fitWidth=0;
+    if(view?.target){
+      target=[...view.target.point];
+      fitHeight=Math.max(.05,view.target.span);
+    } else if(far){
+      const [lo,hi]=PERSON_SPAN[frame],farLo=actorVerticalAt(far,lo),farHi=actorVerticalAt(far,hi);
+      target=[...spot(far).slice(0,2),(farLo+farHi)/2];
+      fitHeight=Math.max(.05*far.height,farHi-farLo)*1.25;
+    } else {
+      const objScale=size==='insert'?1.3:SET_SCALE[frame];
+      target=[...objectSubject.position];
+      fitHeight=Math.max(.05,objectSubject.size[2]*objScale);
+      fitWidth=(Math.abs(lateral[0])*objectSubject.size[0]+Math.abs(lateral[1])*objectSubject.size[1])*objScale;
+    }
+    const fitSubject=p=>fit(Math.hypot(...p.map((v,i)=>v-target[i])),fitHeight,fitWidth);
+    const wallClear=p=>!objects.some(o=>o.role==='wall'&&o.kind!=='mesh'&&entersBox(p,target,o)!==null);
     if(a==='low'||a==='high'){
       // Keep the same side of the line and aim above or below the far subject's framing point.
       const shoulder=position[2], clearance=Math.max(.08,Math.min(.18,near.height*.08));
@@ -1364,20 +1412,26 @@ function shotCamera(m,{zoneId,stateId,actors=[],cast=[],size,angle,rollDeg,width
       const armSide=dot(shoulderAxis,lateral)<0?-1:1;
       const arm=[near.position[0]+shoulderAxis[0]*armSide*near.height*.2,
         near.position[1]+shoulderAxis[1]*armSide*near.height*.2,near.position[2]+near.height*.76];
-      const keepsShoulder=p=>{
-        const basis=require('./world-projection.js').basisFromTarget(p,target,effectiveRoll);
-        if(!basis)return false;
-        const offset=arm.map((v,i)=>v-p[i]),dot3=(v,w)=>v.reduce((sum,x,i)=>sum+x*w[i],0);
-        const depth=dot3(offset,basis.forward),lens=fitSubject(p);
-        return depth>0&&Math.abs(dot3(offset,basis.right))*lens<18*depth&&Math.abs(dot3(offset,basis.up))*lens<sensorV/2*depth;
+      const keepsArm=p=>{
+        const proj=cameraProjection({position:p,target,lensMm:fitSubject(p),rollDeg:effectiveRoll,width,height})(arm);
+        return !!proj&&proj[2]>.05&&Math.abs(proj[0])<1&&Math.abs(proj[1])<1;
       };
       const adjusted=[0,.6,1.2,1.8].map(distance=>[
         position[0]-dir[0]*distance,position[1]-dir[1]*distance,position[2],
-      ]).find(p=>keepsShoulder(p)&&!objects.some(o=>o.role==='wall'&&o.kind!=='mesh'&&entersBox(p,target,o)!==null));
+      ]).find(p=>keepsArm(p)&&wallClear(p));
       if(adjusted)position=adjusted;
       else warnings.push('The requested angle and crop may push the foreground shoulder out of frame; check the set render.');
     } else if(!['eye','over','dutch','shoulder'].includes(a))warnings.push(`angle ${a} cannot be rendered while holding this over-the-shoulder setup; the set camera stays at shoulder height`);
     lensMm=fitSubject(position);
+    if((a==='eye'||a==='over')&&!otsShoulderVisible({position,target,lensMm,rollDeg:effectiveRoll,width,height},near)){
+      const adjusted=[.6,1.2,1.8].map(distance=>[
+        position[0]-dir[0]*distance,position[1]-dir[1]*distance,position[2],
+      ]).find(p=>wallClear(p)&&otsShoulderVisible({position:p,target,lensMm:fitSubject(p),rollDeg:effectiveRoll,width,height},near));
+      if(adjusted){
+        position=adjusted;
+        lensMm=fitSubject(position);
+      }
+    }
   } else {
     if(size==='ots'||a==='over')warnings.push('over the shoulder needs two blocked people; the render frames the first from the front');
     if(view?.mode==='ots')throw new Error('shot_view_subject_missing: ots needs a blocked subject and observer');
@@ -1628,7 +1682,7 @@ function shotFrame(win,index,dir,{manifest,guideFrame,cast=[],size,angle,width,h
       guideImage,start:guide.start,end:guide.end,prompt:locationPrompt(m,{...visibleBinding,zoneId},'start',true),endPrompt:locationPrompt(m,bound,'end',true),warnings};
   }
   const viewpoint=shotViewpoint(s);
-  const shot=shotCamera(m,{zoneId:bound?.zoneId,stateId,actors:C.actorsAt(blocking,'start'),cast,size,angle,rollDeg:cam.rollDeg,width:w,height:h,side:ref,mustShow:bound?.mustShow||[],viewpoint,view:cam.view,backgroundView:cam.backgroundView??'front'});
+  const shot=shotCamera(m,{zoneId:bound?.zoneId,stateId,actors:C.actorsAt(blocking,'start'),cast,size,angle,rollDeg:cam.rollDeg,width:w,height:h,side:ref,mustShow:bound?.mustShow||[],viewpoint,view:cam.view,backgroundView:cam.backgroundView??'front',lensMm:cam.lensMm});
   // Text cannot specify a Blender transform. Without an authored endpoint a moving shot uses text for its landing,
   // rather than locking its end image to a second render of the opening camera.
   const fixed=/^(static|fixed|locked)/i.test(String(cam.movement||'').trim());

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { compareOpeningSizes, cropScale, applyIntentSize, depthIntentFindings, directingFromIntent, emotionShiftAdvice, insertDetailAdvice, sizeFromIntent, sizeIntentFindings } from '../dist/shot-size.js';
+import { compareOpeningSizes, cropScale, applyIntentSize, depthIntentFindings, directingFromIntent, emotionShiftAdvice, insertDetailAdvice, physicalOpening, sizeFromIntent, sizeIntentFindings } from '../dist/shot-size.js';
 import { compareShotDirection, directionRegressionWarnings, effectiveShotDirection, similarCameraSetup } from '../dist/viewer-intent.js';
 
 test('the visible cue determines which part of the same emotion needs the frame', () => {
@@ -155,4 +155,28 @@ test('a later tight landing cannot erase an opening detail that has its own read
   assert.ok(insertDetailAdvice(card,true).length);
   card.moments[0].requiresRead=false;
   assert.ok(!sizeIntentFindings(card).some(f=>f.consequential));
+});
+
+test('directingFromIntent and physicalOpening supply valid viewpoint guidance for key beats', () => {
+  const validModes = new Set(['front', 'three-quarter-left', 'three-quarter-right', 'profile-left', 'profile-right', 'rear', 'ots', 'pov']);
+  const cases = [
+    ['two-person conflict', { feel: '갈등', info: '두 사람이 마주 서서 맞선다' }, ['ots', 'profile-left']],
+    ['two-person intimacy', { feel: '친밀', info: '두 사람이 마주 앉는다' }, ['ots']],
+    ['spatial discovery', { feel: '발견', info: '복도 끝 반대 방향을 바라본다' }, ['pov']],
+    ['pursuit', { feel: '다급함', info: '복도를 따라간다' }, ['rear', 'pov']],
+    ['confession mcu', { feel: '고백', info: '눈빛이 흔들린다' }, ['three-quarter-left', 'front']],
+    ['confession face cu', { feel: '사랑', info: '진심을 전하는 얼굴과 눈빛' }, ['three-quarter-left', 'front']],
+    ['threat behind', { feel: '공포', info: '뒤편 복도에 그림자가 서 있다' }, ['front', 'three-quarter-left']],
+  ];
+  for (const [label, plan, expectedModes] of cases) {
+    const hint = directingFromIntent(plan);
+    assert.ok(hint?.viewHint && hint.viewHint.length > 0, `${label}: missing viewHint`);
+    assert.ok(Array.isArray(hint.recommendedViewModes) && hint.recommendedViewModes.length > 0, `${label}: missing recommendedViewModes`);
+    for (const mode of hint.recommendedViewModes) assert.ok(validModes.has(mode), `${label}: invalid mode ${mode}`);
+    for (const mode of expectedModes) assert.ok(hint.recommendedViewModes.includes(mode), `${label}: expected mode ${mode}`);
+  }
+  const phys = physicalOpening({ feel: '긴장', info: '주먹을 피한다' }, 'He dodges the strike.', 'start', 'noncontact');
+  assert.ok(phys?.viewHint && phys.viewHint.length > 0);
+  assert.ok(phys?.recommendedViewModes?.includes('profile-left'));
+  for (const mode of phys?.recommendedViewModes ?? []) assert.ok(validModes.has(mode));
 });

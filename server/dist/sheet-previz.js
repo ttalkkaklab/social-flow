@@ -67,5 +67,8 @@ export const stagingSchema = z.object({
     cameraInterpolation: z.enum(['linear', 'smooth']).optional().describe('Linear for a measured truck or deliberate stops; smooth for an eased arc through intermediate marks.'),
     camera: keys(cameraKey).describe('One key at 0 for a hold. Moves start at 0 and finish at 1; add intermediate keys for a pass, reveal or change of speed. World XYZ in metres.'),
     actors: z.array(actor).max(32).describe('Sheet versions for blocked cast; optional intermediate floor marks and world-space wrist targets.'),
-    props: z.array(z.object({ id, version, keys: keys(propKey) }).strict()).max(64).describe('Place each sheet prop at 0. Change space at the pickup, handover or release beat.'),
+    props: z.array(z.object({ id, version, keys: keys(propKey),
+        visibility: keys(z.object({ at, visible: z.boolean() }).strict()).optional()
+            .describe('Optional stepwise render visibility, starting at 0. Omit to keep the prop visible throughout.')
+    }).strict()).max(64).describe('Place each sheet prop at 0. Change space at the pickup, handover or release beat.'),
 }).strict();

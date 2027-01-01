@@ -17,7 +17,7 @@ import { checkImageResolution } from './flow-image.js';
 import { IMAGE_TIERS } from './gemini-image.js';
 import { imageComposition } from './image-composition.js';
 import { assertCameraPrompt, requireSceneCameraReviews } from './scene-camera-review.js';
-import { authoringGuard, episodePerformance, pacingReadSchema, readAuthoringStatus, rememberApprovedShots, requireCycleHandoff, requirePromptHandoff, workflowEpisode } from './production-workflow.js';
+import { authoringGuard, episodePerformance, pacingReadSchema, readAuthoringStatus, rememberApprovedShots, requireCycleEditHandoff, requireCycleEditValidation, requirePromptHandoff, workflowEpisode } from './production-workflow.js';
 import { assetCoverage, requireAssets } from './asset-coverage.js';
 import { assetSearchStatus, checkSheetChanges, saveSearchDecision, checkedAssetResearch, researchDirection } from './asset-research.js';
 import { readImageState } from './image-state.js';
@@ -2919,8 +2919,16 @@ export function applyStoryboard(args, opts = {}) {
     }
     const { changedPromptScenes, changedPromptShots } = loadFromHere(join(PLUGIN_ROOT, 'skills/_shared/episode-authoring/prompt.js'));
     const promptScenes = changedPromptScenes(win, next);
+    const priorShots = new Map((win.SCENES ?? []).map(card => [card.id, card]));
+    const clearedDrafts = (next.SCENES ?? []).filter(card => {
+        const before = priorShots.get(card.id)?.visual?.imagePromptDrafts ?? {};
+        const after = card.visual?.imagePromptDrafts ?? {};
+        return Object.keys(before).some(role => !(role in after));
+    }).map(card => card.id);
+    if (clearedDrafts.length && !promptScenes.length)
+        requireCycleEditValidation(episode, win, next, clearedDrafts);
     if (promptScenes.length) {
-        requireCycleHandoff(episode, next, undefined, changedPromptShots(win, next));
+        requireCycleEditHandoff(episode, win, next, changedPromptShots(win, next));
         const videoChanges = changedPromptScenes(win, next, true);
         for (const scene of next.STRUCTURE?.scenes ?? []) {
             if (!videoChanges.includes(scene.no))
@@ -4810,7 +4818,7 @@ const shotViewSchema = z.custom().superRefine((view, ctx) => {
             message: i < issues.length - 1 ? message : message + '. Expected form: ' + inputShape(shotViewContract().SCHEMA) });
     if (issues.length)
         return;
-    for (const field of ['subject', 'crop', 'viewerId']) {
+    for (const field of ['subject', 'crop', 'viewerId', 'perspectiveDetail']) {
         if (view[field] && nonEnglishOutsideQuotes(view[field]))
             ctx.addIssue({ code: z.ZodIssueCode.custom, path: [field], message: `video_prompt_language: view.${field} must be English` });
     }
@@ -6166,8 +6174,13 @@ function buildShotImageRequest(args, win) {
     const view = visual.camera?.view;
     if (view !== undefined) {
         shotViewSchema.parse(view);
-        if (nonEnglishOutsideQuotes(view.subject + ' ' + view.crop))
-            throw new Error('image_prompt_language: view.subject and view.crop must be English');
+        if (nonEnglishOutsideQuotes(view.subject + ' ' + view.crop + (view.perspectiveDetail ? ' ' + view.perspectiveDetail : '')))
+            throw new Error('image_prompt_language: view.subject, view.crop and view.perspectiveDetail must be English');
+        if (view.perspectiveDetail) {
+            const banned = loadFromHere(join(REFERENCES_DIR, 'assemble-bg-prompt.js')).bannedHits?.(view.perspectiveDetail) ?? [];
+            for (const hit of banned)
+                warnings.push({ level: 'warn', where: args.id, what: `view_perspective_detail_banned: "${hit.match}" (${hit.why}); rewrite view.perspectiveDetail in camera-relative terms` });
+        }
     }
     else if (args.frame === 'start')
         warnings.push({ level: 'warn', where: args.id, what: 'no content-led opening view: choose the attention subject, crop and viewpoint with shot_icons view before making a new production image; legacy framing is used' });
@@ -6482,6 +6495,8 @@ function buildShotImageRequest(args, win) {
             return [id, { face: picture('face'), body: picture('front'), back: picture('back'), outfit: picture('outfit'), expression: expressions[id] }];
         })),
         viewer: viewerId,
+        view,
+        deepFocus: shot.shot?.depth?.mode === 'deep',
         extras: subjectsAtMark?.length === 0 ? '' : extras, opening: momentWords,
         objects: [...outfitRefs, ...matched, ...propPictures.refs.filter(ref => ordered.includes(ref))].map(ref => `${at(ref)} shows ${ref.purpose}.`).concat(research),
         rules: sceneWords,
@@ -6505,7 +6520,7 @@ function buildShotImageRequest(args, win) {
         first && protectedActors?.length ? 'Keep the visible outlines of ' + protectedActors.join(' and ') + ' at least five percent of the picture width inside both side edges, as in Image 1.' : '',
         args.frame === 'start' && composition.length && (first || set?.guideImage) ? measured.imageText ?? set?.screenLayout : '',
         placementWords(measured, figures)].filter(Boolean).join(' ');
-    const cameraWords = painted ? imagePrompts.assemble({ ...instant, tail: '', scene: '', noPerson: !figures.length && !extras }).prompt : '';
+    const cameraWords = painted ? imagePrompts.assemble({ ...instant, omitViewAnchor: true, tail: '', scene: '', noPerson: !figures.length && !extras }).prompt : '';
     const geographyWords = spatialWords([...drawn, ...drawnSeen]);
     const prompt = painted ? [painted.prompt, cameraWords, placement, geographyWords].filter(Boolean).join(' ') : [args.guideFrame && !first ? 'Compose the selected storyboard guide. Use its described instant, viewpoint, crop and pose.'
             : args.frame === 'start' && view ? `Create one opening image with this required crop: ${view.crop}.` : ordered.length ? 'Compose one picture from these images.' : '', roles, args.guideFrame && !first ? '' : lock,
