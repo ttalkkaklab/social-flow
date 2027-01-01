@@ -17,7 +17,7 @@ export const generationSchema = z.object({
   outputs: z.array(z.object({
     url: z.string().min(1),
     authentication: z.string().optional(),
-    overlap_frames: z.number().int().nonnegative().optional(),
+    overlap_frames: z.number().int().nonnegative().nullish(),
   }).passthrough()).default([]),
   error: z.object({ code: z.string().optional(), message: z.string().optional() }).passthrough().nullish(),
   result_expired: z.boolean().optional(),
