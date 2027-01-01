@@ -33,8 +33,11 @@ export function deriveCameraGuide(storyboard, card, move, picture) {
     const [cx, cy] = guideCenter(card, move);
     const even = (value, limit) => Math.min(limit, 2 * Math.max(1, Math.round(value / 2)));
     const width = even(meta.width / factor, meta.width), height = even(meta.height / factor, meta.height);
-    const x = Math.round(Math.min(Math.max(cx * meta.width - width / 2, 0), meta.width - width));
-    const y = Math.round(Math.min(Math.max(cy * meta.height - height / 2, 0), meta.height - height));
+    const comp = card.shot?.composition;
+    const preserveOffset = !!comp && comp.mode !== 'none' && typeof comp.position === 'string' &&
+        ['far-left', 'left', 'right', 'far-right'].includes(comp.position);
+    const x = Math.round(Math.min(Math.max(preserveOffset ? cx * (meta.width - width) : cx * meta.width - width / 2, 0), meta.width - width));
+    const y = Math.round(Math.min(Math.max(preserveOffset ? cy * (meta.height - height) : cy * meta.height - height / 2, 0), meta.height - height));
     const key = createHash('sha256').update(JSON.stringify([meta.sha256, width, height, x, y])).digest('hex').slice(0, 16);
     const relative = 'images/camera-guides/' + String(card.id) + '-' + key + '.png', file = path.resolve(storyboard, relative);
     if (!fs.existsSync(file)) {

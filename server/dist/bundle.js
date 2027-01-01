@@ -106732,7 +106732,7 @@ function shotVisualDirection(shot2, concise = false, previousDepth = false) {
   const landing = (receiving?.guide ?? guides.find((g) => g.cameraAnchor === "end"))?.imageDirection?.focus;
   const arrival = !previousDepth && rack && landing ? " After the pull, keep " + (Array.isArray(landing) ? landing.join(" and ") + " sharp together" : landing + " sharp") + "." : "";
   const focusWords = !rack ? "" : sentence((rack.from && rack.to ? `Rack focus from ${rack.from} to ${rack.to}` : rack.entry.label.en) + (rack.on ? ", cued by " + rack.on : "")) + arrival;
-  const size2 = words2.frameSizeWords(frame2.size, framingCamera, noPerson, frame2.cutRole) || !viewWords && frame2.crop || "", angle = directions().anglePhrase(frame2.angle, camera.rollDeg);
+  const size2 = words2.frameSizeWords(frame2.size, framingCamera, noPerson, frame2.cutRole, plan.composition) || !viewWords && frame2.crop || "", angle = directions().anglePhrase(frame2.angle, camera.rollDeg);
   const sizeWords = sentence(size2 || ""), angleWords = sentence(angle || "");
   const framing = sentence([concise ? size2?.split(",")[0] : size2, angle, ...directions().framingTerms(shot2)].filter(Boolean).join(", "));
   const orientation = directions().resolveCameraOrientation(shot2);
@@ -108650,6 +108650,18 @@ function reviewPacket(episode, board, sceneNo, confineRoot, shotId, context3, cr
       advice.push(issue2.code + ": " + id8 + " " + issue2.message);
       if (isV2) unresolvedConflicts.push({ ...issue2, shotId: id8 });
     }
+    const planned = card.shot?.composition;
+    const points = spatial.get(id8)?.frames?.[0]?.points;
+    const placed = photographic && planned && planned.mode !== "none" ? points?.find((point2) => point2.id === planned.subject) : void 0;
+    if (planned && placed) {
+      const pos = planned.position;
+      const badX = pos === "far-left" ? placed.x > 0.34 : pos === "left" ? placed.x > 0.42 : pos === "right" ? placed.x < 0.58 : pos === "far-right" ? placed.x < 0.66 : pos === "center" ? placed.x < 0.34 || placed.x > 0.66 : false;
+      const off = [
+        badX ? `x=${placed.x} instead of ${pos}` : "",
+        planned.eyeHeight !== void 0 && Math.abs(placed.y - planned.eyeHeight) > 0.15 ? `the head ${placed.y} from the top instead of eyeHeight ${planned.eyeHeight}` : ""
+      ].filter(Boolean);
+      if (off.length) advice.push(`composition_position_unstaged: ${id8} stages ${placed.id} at ${off.join(" and ")}. Move the camera target or correct the plan.`);
+    }
     if (photographic && isV2) {
       for (const issue2 of spatial.get(id8)?.issues ?? []) {
         if (issue2.startsWith("spatial_unmapped")) advice.push(id8 + " " + issue2 + " before requesting new images.");
@@ -108750,9 +108762,9 @@ function reviewPacket(episode, board, sceneNo, confineRoot, shotId, context3, cr
       }
     }
     if (scene && isV2 && card.moments?.length) {
-      const planned = moments.attentionIssues(scene, card, board.STORY.language);
-      const observed = observedReadIssues(join19(episode, "storyboard"), card, notes.shots[card.id ?? ""], planned, board);
-      for (const issue2 of [...planned, ...landingIssues(card), ...observed]) {
+      const planned2 = moments.attentionIssues(scene, card, board.STORY.language);
+      const observed = observedReadIssues(join19(episode, "storyboard"), card, notes.shots[card.id ?? ""], planned2, board);
+      for (const issue2 of [...planned2, ...landingIssues(card), ...observed]) {
         if (issue2.level === "bad") (coverage.routeProblems ??= []).push(issue2.what);
         else advice.push(issue2.what);
       }
@@ -108988,6 +109000,8 @@ function reviewPacket(episode, board, sceneNo, confineRoot, shotId, context3, cr
         ...imageProjection(s2, row3)
       })),
       ...s2.shot?.depth ? { depth: s2.shot.depth } : {},
+      ...s2.shot?.composition ? { composition: s2.shot.composition } : {},
+      ...s2.shot?.space ? { space: s2.shot.space } : {},
       // A reader sees what the take will read: on a shot-video board a shot's call takes its action from its states.
       ...s2.moments ? { moments: s2.moments, boundaryBefore: s2.boundaryBefore, duration: s2.duration, edit: s2.edit } : {},
       techniques: s2.shot?.techniques,
@@ -118554,8 +118568,10 @@ function deriveCameraGuide(storyboard, card, move, picture2) {
   const [cx, cy] = guideCenter(card, move);
   const even2 = (value2, limit) => Math.min(limit, 2 * Math.max(1, Math.round(value2 / 2)));
   const width = even2(meta.width / factor, meta.width), height = even2(meta.height / factor, meta.height);
-  const x2 = Math.round(Math.min(Math.max(cx * meta.width - width / 2, 0), meta.width - width));
-  const y = Math.round(Math.min(Math.max(cy * meta.height - height / 2, 0), meta.height - height));
+  const comp = card.shot?.composition;
+  const preserveOffset = !!comp && comp.mode !== "none" && typeof comp.position === "string" && ["far-left", "left", "right", "far-right"].includes(comp.position);
+  const x2 = Math.round(Math.min(Math.max(preserveOffset ? cx * (meta.width - width) : cx * meta.width - width / 2, 0), meta.width - width));
+  const y = Math.round(Math.min(Math.max(preserveOffset ? cy * (meta.height - height) : cy * meta.height - height / 2, 0), meta.height - height));
   const key = createHash40("sha256").update(JSON.stringify([meta.sha256, width, height, x2, y])).digest("hex").slice(0, 16);
   const relative6 = "images/camera-guides/" + String(card.id) + "-" + key + ".png", file3 = path37.resolve(storyboard, relative6);
   if (!fs23.existsSync(file3)) {
@@ -131002,7 +131018,7 @@ function writeShotIcons(args) {
   const shots = sceneRenderShots({ ...win, STRUCTURE: structure }).slice();
   const notes = [], unreasoned = [];
   const vertical = !/16x9/.test(String(win.FORMAT ?? ""));
-  for (const { id: id8, render, motionGraphic, size: size2, arrangement, cutRole: cutRole2, feel, info, why, landing, angle, rollDeg: rollDeg2, light, space, lineNeutral, lineCrossing, view, backgroundView, backgroundPlate, optics, move: requestedMove, focus, accents, depth, soundPerspective, frames: frames2, next } of args.shots) {
+  for (const { id: id8, render, motionGraphic, size: size2, arrangement, cutRole: cutRole2, feel, info, why, landing, angle, rollDeg: rollDeg2, light, composition, space, lineNeutral, lineCrossing, view, backgroundView, backgroundPlate, optics, move: requestedMove, focus, accents, depth, soundPerspective, frames: frames2, next } of args.shots) {
     const index2 = shotIndex(shots, id8, "shot_icons");
     if (render && (shots[index2].scene === void 0 || !renderRouting().isDirectedCard(shots[index2])))
       shots[index2] = renderRouting().withSceneRender(shots[index2], render);
@@ -131087,6 +131103,8 @@ function writeShotIcons(args) {
       throw new Error(`shot_icons ${id8}: angle "${effectiveAngle}" is incompatible with view.mode "pov"; keep POV tied to the observer's eye height`);
     if (light === null) delete plan.light;
     else if (light) plan.light = light;
+    if (composition === null) delete plan.composition;
+    else if (composition) plan.composition = composition;
     if (lineNeutral && (space?.line || lineCrossing) || lineCrossing && space && space.line !== lineCrossing.to)
       throw new Error("shot_axis_conflict: a neutral view has no side, and a crossing lands on its named destination");
     if (lineNeutral || lineCrossing || space) {
@@ -132425,7 +132443,7 @@ function buildShotImageRequest(args, win) {
     args.frame === "start" && composition.length && (first || set?.guideImage) ? measured.imageText ?? set?.screenLayout : "",
     placementWords(measured, figures)
   ].filter(Boolean).join(" ");
-  const cameraWords = painted ? imagePrompts.assemble({ ...instant, omitViewAnchor: true, tail: "", scene: "", noPerson: !figures.length && !extras }).prompt : "";
+  const cameraWords = painted ? imagePrompts.assemble({ ...instant, ...view ? { composition: void 0 } : {}, omitViewAnchor: true, tail: "", scene: "", noPerson: !figures.length && !extras }).prompt : "";
   const geographyWords = spatialWords([...drawn, ...drawnSeen]);
   const prompt = painted ? [painted.prompt, cameraWords, placement, geographyWords].filter(Boolean).join(" ") : [
     args.guideFrame && !first ? "Compose the selected storyboard guide. Use its described instant, viewpoint, crop and pose." : args.frame === "start" && view ? `Create one opening image with this required crop: ${view.crop}.` : ordered3.length ? "Compose one picture from these images." : "",
@@ -134125,6 +134143,9 @@ var init_storyboard = __esm({
         cutRole: cutRoleSchema.nullable().optional(),
         space: external_exports.object({ line: nonEmpty2.nullable() }).strict().optional(),
         light: sceneText.nullable().optional(),
+        composition: compositionSchema.superRefine((value2, ctx) => {
+          for (const message of contract2().validateComposition(value2)) ctx.addIssue({ code: external_exports.ZodIssueCode.custom, message });
+        }).nullable().optional(),
         lineNeutral: external_exports.literal(true).nullable().optional(),
         lineCrossing: lineCrossingSchema.nullable().optional(),
         angle: tuple(V.ANGLES.filter((angle) => angle !== "over")).optional().describe("Camera height or pitch preset (eye, shoulder, hip, knee, ground, low, worm, high, bird, overhead, or legacy dutch). An over-the-shoulder viewpoint belongs in view.mode."),
@@ -159036,7 +159057,12 @@ var eyelineInput = (() => {
 })();
 var compositionInput = (() => {
   try {
-    return { type: "object", additionalProperties: true, description: "Optional composition notes. Follow the directing skill; no rationale worksheet is required to author a shot." };
+    return {
+      type: "object",
+      additionalProperties: true,
+      description: 'Screen placement, eye height, headroom, look room and lead room. Use the cast ID for subject. For intentional short-siding, set mode:"intentional", position:"far-left"|"far-right", lookRoom:"none" and reason. Omit when view and crop already settle it.',
+      properties: contract2().COMPOSITION_SCHEMA.properties
+    };
   } catch {
     return { type: "object", description: "Composition contract unavailable: restore skills/storyboard/references/structure-contract.js" };
   }
@@ -163580,6 +163606,7 @@ Refused: missing story/characters (story_order), invalid attributes, incompatibl
             description: "Update only the axis label. A neutral view clears the previous label. A crossing sets its destination."
           },
           light: { type: ["string", "null"], minLength: 1, description: "Light as this shot opens, in English, when it differs from the scene lighting. Replaces it for this shot only. Null returns to the scene." },
+          composition: { anyOf: [compositionInput, { type: "null" }] },
           lineNeutral: { enum: [true, null], description: "A measured view on the axis. Clear with null." },
           lineCrossing: {
             anyOf: [storyboardShotInput.properties.shot.properties.lineCrossing, { type: "null" }],

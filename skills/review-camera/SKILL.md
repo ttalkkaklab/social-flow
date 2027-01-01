@@ -72,7 +72,7 @@ shot's own camera plan. Follow props, hands, knowledge and reveals through the
 whole scene in `sceneActions`. This approval covers only that shot. Shared takes
 and scene approvals require the full scene packet.
 
-Compare `imageMarks` with the shot’s viewer response and discovery order. For each mark identify what the viewer sees first, whose reaction is readable and which consequence must wait. Inspect the matching Blender frame. Check the optical depth and screen positions of visible heads, prop grips and set centres. Challenge an omitted listener or a sudden emotional reset. Resolve a visible cast conflict before approval. A missing measurement gives no proof of absence.
+Compare `imageMarks` with the shot’s viewer response and discovery order. For each mark identify what the viewer sees first, whose reaction is readable and which consequence must wait. Inspect the matching Blender frame alongside `shots[].composition`, `shots[].space`, and any `composition_position_unstaged` note in `advice` so planned negative space, headroom and short-siding actually appear in the staged crop. Check the optical depth and screen positions of visible heads, prop grips and set centres. Challenge an omitted listener or a sudden emotional reset. Resolve a visible cast conflict before approval. A missing measurement gives no proof of absence.
 
 When a shot has `checkBackgroundPeople`, ask the director to check the planned background. Read `backgroundAction` against the lead's blocking. A fixed camera can show a musician changing bow direction or guests reacting at different times. Keep an intentional pause or empty view where the scene calls for it.
 

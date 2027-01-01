@@ -4832,6 +4832,8 @@ export const shotIconsSchema = z.object({
         ...viewerIntent,
         arrangement: arrangementSchema.nullable().optional(), cutRole: cutRoleSchema.nullable().optional(),
         space: z.object({ line: nonEmpty.nullable() }).strict().optional(), light: sceneText.nullable().optional(),
+        composition: compositionSchema.superRefine((value, ctx) => { for (const message of contract().validateComposition(value))
+            ctx.addIssue({ code: z.ZodIssueCode.custom, message }); }).nullable().optional(),
         lineNeutral: z.literal(true).nullable().optional(), lineCrossing: lineCrossingSchema.nullable().optional(),
         angle: tuple(V.ANGLES.filter(angle => angle !== 'over')).optional().describe('Camera height or pitch preset (eye, shoulder, hip, knee, ground, low, worm, high, bird, overhead, or legacy dutch). An over-the-shoulder viewpoint belongs in view.mode.'),
         rollDeg: z.number().superRefine((v, ctx) => { const err = contract().validateRollDeg(v); if (err)
@@ -4897,7 +4899,7 @@ export function writeShotIcons(args) {
     const notes = [], unreasoned = [];
     // A 9:16 board gets each chosen value's vertical note back as a warning — advice for the choice, never a refusal.
     const vertical = !/16x9/.test(String(win.FORMAT ?? ''));
-    for (const { id, render, motionGraphic, size, arrangement, cutRole, feel, info, why, landing, angle, rollDeg, light, space, lineNeutral, lineCrossing, view, backgroundView, backgroundPlate, optics, move: requestedMove, focus, accents, depth, soundPerspective, frames, next } of args.shots) {
+    for (const { id, render, motionGraphic, size, arrangement, cutRole, feel, info, why, landing, angle, rollDeg, light, composition, space, lineNeutral, lineCrossing, view, backgroundView, backgroundPlate, optics, move: requestedMove, focus, accents, depth, soundPerspective, frames, next } of args.shots) {
         const index = shotIndex(shots, id, 'shot_icons');
         if (render && (shots[index].scene === undefined || !renderRouting().isDirectedCard(shots[index])))
             shots[index] = renderRouting().withSceneRender(shots[index], render);
@@ -4991,6 +4993,10 @@ export function writeShotIcons(args) {
             delete plan.light;
         else if (light)
             plan.light = light;
+        if (composition === null)
+            delete plan.composition;
+        else if (composition)
+            plan.composition = composition;
         if (lineNeutral && (space?.line || lineCrossing) ||
             lineCrossing && space && space.line !== lineCrossing.to)
             throw new Error('shot_axis_conflict: a neutral view has no side, and a crossing lands on its named destination');
@@ -6520,7 +6526,7 @@ function buildShotImageRequest(args, win) {
         first && protectedActors?.length ? 'Keep the visible outlines of ' + protectedActors.join(' and ') + ' at least five percent of the picture width inside both side edges, as in Image 1.' : '',
         args.frame === 'start' && composition.length && (first || set?.guideImage) ? measured.imageText ?? set?.screenLayout : '',
         placementWords(measured, figures)].filter(Boolean).join(' ');
-    const cameraWords = painted ? imagePrompts.assemble({ ...instant, omitViewAnchor: true, tail: '', scene: '', noPerson: !figures.length && !extras }).prompt : '';
+    const cameraWords = painted ? imagePrompts.assemble({ ...instant, ...(view ? { composition: undefined } : {}), omitViewAnchor: true, tail: '', scene: '', noPerson: !figures.length && !extras }).prompt : '';
     const geographyWords = spatialWords([...drawn, ...drawnSeen]);
     const prompt = painted ? [painted.prompt, cameraWords, placement, geographyWords].filter(Boolean).join(' ') : [args.guideFrame && !first ? 'Compose the selected storyboard guide. Use its described instant, viewpoint, crop and pose.'
             : args.frame === 'start' && view ? `Create one opening image with this required crop: ${view.crop}.` : ordered.length ? 'Compose one picture from these images.' : '', roles, args.guideFrame && !first ? '' : lock,

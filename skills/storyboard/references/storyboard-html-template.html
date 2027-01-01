@@ -7039,7 +7039,7 @@ window.STORYBOARD_READY = (async function () {
       if (comp && cc) compTip += '\n' + cc.compositionText(comp) + (comp.mode === 'none' ? '\n' + comp.reason : '');
       compTip += LANG === 'ko' ? '\n계획 검사입니다. 실제 여백과 자막 겹침은 이미지·영상에서 확인합니다.' : '\nPlan check. Review actual room and subtitle overlap in the image and video.';
       compFindings.forEach(function (f) { compTip += '\n' + f.what; });
-      var cx = comp && comp.position === 'left' ? 14 : comp && comp.position === 'right' ? 34 : 24;
+      var cx = comp && {'far-left': 8, left: 14, right: 34, 'far-right': 40}[comp.position] || 24;
       var cy = comp && typeof comp.eyeHeight === 'number' ? Math.max(7, Math.min(24, 4 + comp.eyeHeight * 24)) : 12;
       gram += diagram('composition', compLabel, compTip, compFindings.length || !comp, '<svg viewBox="0 0 48 32" width="48" height="32" aria-hidden="true"><rect x="3" y="3" width="42" height="26" rx="2" fill="none" stroke="currentColor"/><path d="M17 3V29M31 3V29M3 12H45M3 20H45" stroke="currentColor" opacity=".25"/><circle cx="' + cx + '" cy="' + cy + '" r="3" fill="currentColor"/>' + (comp && comp.mode === 'none' ? '<path d="M6 26L42 6" stroke="currentColor"/>' : '') + '</svg>');
     }

@@ -2059,8 +2059,8 @@ composition: {
 | Field | Values / requirement |
 |---|---|
 | `mode` | required: `standard`, `intentional`, `none` |
-| `subject`, `subjectKind` | required except none; stable ID and `face`, `body`, `object` |
-| `position` | required except none; `left`, `center`, `right` of the final frame |
+| `subject`, `subjectKind` | required except none; stable cast ID (`cast[].id`, e.g. `c_hero`) or object ID and `face`, `body`, `object` |
+| `position` | required except none; `far-left`, `left`, `center`, `right`, `far-right` of the final frame |
 | `eyeHeight` | required for face; normalized 0..1 from top, upper third is advisory |
 | `headroom` | required for face; `generous`, `natural`, `tight`, `cropped`, `na` (no visible head only) |
 | `lookRoom` | required for face or lateral eyeline; `left`, `right`, `balanced`, `none` |
@@ -2068,10 +2068,14 @@ composition: {
 | `leadRoom` | required except none; `left`, `right`, `balanced`, `none` |
 | `reason` | required for intentional and none; none carries only mode and reason |
 
-**New authoring:** a shot with a structured opening view (`visual.camera.view`) has its
-framing intent written and needs no composition record; add one when headroom, look room or
-lead room must be fixed. On a board without views, record composition for visible faces,
-oriented subjects and directional action. Mark unrelated cuts `none` with a reason or omit the property. Body and object cuts
+**New authoring:** `visual.camera.view` owns opening subject, crop and viewpoint; `shot.composition`
+owns screen placement, eye height, headroom, look room and lead room. Both coexist on unstaged
+image prompts and on 16:9 single-subject `fromShot: true` Blender cameras. Set or clear `composition`
+through `shot_icons`, `storyboard_apply` or whole-board writes. Add `composition` whenever negative
+space, edge isolation (`far-left`/`far-right`), headroom, look room or short-siding carries the beat's
+feeling — for intentional short-siding, set `mode:"intentional"`, `position:"far-left"|"far-right"`,
+`lookRoom:"none"`, and `reason` naming the dramatic pressure. On a board without views, record composition
+for visible faces, oriented subjects and directional action. Mark unrelated cuts `none` with a reason or omit the property. Body and object cuts
 do not require eye height. A POV normally has no visible face. An ECU of eyes can use
 `headroom:"cropped"`; an object insert uses `subjectKind:"object"`.
 
@@ -2082,7 +2086,9 @@ it cannot discover undeclared actors or action from pixels. Explicit invalid fie
 
 Standard lateral gaze must reserve lookRoom on the gaze side; lateral travel must reserve
 leadRoom on the travel side. These directions can differ. Intentional departures require a
-reason and skip those conventional direction checks. Eye height away from the upper third
+reason and skip those conventional direction checks, though setting `lookRoom` on the same edge
+as `position` (`left`/`far-left` with `lookRoom:"left"`, or `right`/`far-right` with
+`lookRoom:"right"`) emits a warning (`lookRoom:"none"` marks intentional short-siding). Eye height away from the upper third
 only warns; cropped crowns do not automatically fail. Principal subject IDs must agree with
 eyeline when it describes a visible subject. Use the same placement in space.layout; simple
 explicit subject-position conflicts warn, and the reviewer handles other prose descriptions.

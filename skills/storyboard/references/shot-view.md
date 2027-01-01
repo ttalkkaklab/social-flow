@@ -164,8 +164,10 @@ can instead be targeted by `subjectId` and its actual bounds. Without a set, sub
 text carries the detail and no world-space coordinate is needed.
 
 The structured view owns the opening crop and viewpoint. It supersedes legacy opening
-`camera.framing`, rear/pov flags, viewpoint/framing techniques and space/composition prose;
-keep those fields for older boards only. Use `camera.end` and numeric location endpoints
+`camera.framing`, rear/pov flags, viewpoint/framing techniques and legacy `space` prose;
+keep those fields for older boards only. Keep `shot.composition` alongside `view` whenever
+screen placement (`far-left`/`far-right`/off-center), eye height, headroom, look room or
+lead room carries the beat's feeling. Use `camera.end` and numeric location endpoints
 for a different closing view. A move describes travel from the chosen opening, not a second
 opening viewpoint. Choose a move compatible with that view.
 

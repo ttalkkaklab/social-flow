@@ -1000,7 +1000,7 @@ Warnings, not blocks — the reviewer and the person at the approval step weigh 
   91.6 Qwen-Image on a 0–100 scale (|2p−100|), the first-mentioned entity tending left.
   `assemble-bg-prompt.js` is the machine form of those two findings.
 
-## L10 — Headroom, look room and lead room
+## L10 — Headroom, look room, lead room and negative space
 
 Use `shot.composition` (scenes-schema §Composition) for the framing plan. Headroom is space
 above the crown; look room is space in the gaze direction; lead room is space in the subject's
@@ -1009,8 +1009,26 @@ Eyes near the upper third and off-center placement are starting conventions, not
 pass criteria. Wide shots can include environmental room, bust shots often use the upper
 third, and close-ups may crop the crown while preserving the chin. Detail shots can omit
 headroom when no head is visible. Record pressure, pursuit or deliberate imbalance as
-intentional with a reason. Safe zones come from the output format and platform UI, not a
-universal 5% inset. Check the actual final crop and moving-shot endpoints.
+intentional with a reason.
+
+Match placement and negative space to shot size and beat feeling:
+- **Edge isolation (EWS / WS):** put a lone figure at `far-left` or `far-right` so the open
+  space weighs on them — isolation, vast scale, or an empty room left behind.
+- **Foreground framing and prop counterweight (MS / MFS):** frame the subject through an
+  architectural opening (doorway, window frame, pillar) or balance an off-center figure with
+  a foreground or opposite-side story prop that anchors the scene's cause.
+- **Short-siding and tight headroom (MCU / MS):** turn the gaze toward the near edge using
+  `mode:"intentional"`, `position:"far-left"|"far-right"`, `lookRoom:"none"`, and
+  `headroom:"tight"` or `"cropped"` to squeeze the frame during anxiety, entrapment, or confrontation.
+- **Background elimination (CU / ECU):** let the face or detail claim the frame so background
+  activity drops away.
+- **9:16 portrait vs. 16:9 landscape:** vertical 9:16 frames have narrow horizontal margin and
+  lose the right edge and lower third to platform UI. Favor left-edge short-siding
+  (`far-left` / `left`), hold faces in the upper-middle safe band, and use vertical headroom
+  or deep foreground/background layering when horizontal negative space cannot fit.
+
+Safe zones come from the output format and platform UI, not a universal 5% inset. Check the
+actual final crop and moving-shot endpoints.
 
 ## L11 — Deep focus and shallow depth of field
 

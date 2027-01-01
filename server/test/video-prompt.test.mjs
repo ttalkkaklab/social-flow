@@ -291,3 +291,18 @@ test('viewpoint locks cover OTS, POV, rear and non-objective perspectives with p
   const delegated = viewpointLockWords({ mode: 'ots', viewerId: 'mina' }, { viewpointLock: () => 'Custom lock from shot-view' });
   assert.equal(delegated, 'Custom lock from shot-view.');
 });
+
+test('shotVisualDirection drops default MCU upper-third wording when shot.composition owns eye line', () => {
+  const tightComp = {
+    mode: 'intentional', subject: 'mina', subjectKind: 'face',
+    position: 'far-left', eyeHeight: 0.48, headroom: 'tight',
+    lookRoom: 'none', movement: 'stationary', leadRoom: 'none',
+    reason: 'Hold tension on the left edge'
+  };
+  const composed = shotVisualDirection({ id: 's1', shot: { size: 'mcu', composition: tightComp } });
+  assert.doesNotMatch(composed.sizeWords, /eyes near the upper third/);
+  assert.match(composed.sizeWords, /medium close-up/i);
+
+  const standard = shotVisualDirection({ id: 's1', shot: { size: 'mcu' } });
+  assert.match(standard.sizeWords, /eyes near the upper third/);
+});

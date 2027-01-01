@@ -360,9 +360,9 @@ Reject invented historical evidence as a repair for an abstract or uncertain sta
 - Does the source image precede an important action rather than already show its result?
 - Does the motion plan perform the story's event, rather than substitute generic head turns
   and camera pushes? Can the chosen medium render the planned exchange?
-- Has each shot deliberately chosen framing, angle, focus and movement for its beat, and do
+- Has each shot deliberately chosen framing, negative space (`shot.composition`), angle, focus and movement for its beat, and do
   consecutive shots across scene boundaries within a sequence evolve when `feel`/`info` shifts?
-  Challenge runs of single-shot scenes locked at eye level in similar medium/full sizes that
+  Challenge unmotivated centered framing on isolation, entrapment or pressure beats, and runs of single-shot scenes locked at eye level in similar medium/full sizes that
   flatten discoveries or emotional turns (where a closer `mcu`/`cu` reaction, tight landing,
   angle contrast or shallow-focus isolation is needed). Challenge what the selected camera
   height or horizon tilt reveals or conceals compared with eye level, and verify that non-eye

@@ -915,7 +915,8 @@ const eyelineInput = (() => {
   catch { return { type: 'object', description: 'Eyeline contract unavailable: restore skills/storyboard/references/structure-contract.js' }; }
 })();
 const compositionInput = (() => {
-  try { return { type: 'object', additionalProperties: true, description: 'Optional composition notes. Follow the directing skill; no rationale worksheet is required to author a shot.' }; }
+  try { return { type: 'object', additionalProperties: true, description: 'Screen placement, eye height, headroom, look room and lead room. Use the cast ID for subject. For intentional short-siding, set mode:"intentional", position:"far-left"|"far-right", lookRoom:"none" and reason. Omit when view and crop already settle it.',
+    properties: storyboardContract().COMPOSITION_SCHEMA.properties }; }
   catch { return { type: 'object', description: 'Composition contract unavailable: restore skills/storyboard/references/structure-contract.js' }; }
 })();
 const depthInput = (() => {
@@ -5234,6 +5235,7 @@ Refused: missing story/characters (story_order), invalid attributes, incompatibl
           space:{type:'object',additionalProperties:false,properties:{line:{type:['string','null'],minLength:1}},
             description:'Update only the axis label. A neutral view clears the previous label. A crossing sets its destination.'},
           light:{type:['string','null'],minLength:1,description:'Light as this shot opens, in English, when it differs from the scene lighting. Replaces it for this shot only. Null returns to the scene.'},
+          composition:{anyOf:[compositionInput,{type:'null'}]},
           lineNeutral:{enum:[true,null],description:'A measured view on the axis. Clear with null.'},
           lineCrossing:{anyOf:[storyboardShotInput.properties.shot.properties.lineCrossing,{type:'null'}],
             description:'Name both sides and explain the change. For neutral use the bridge ID or board number.'},

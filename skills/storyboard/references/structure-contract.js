@@ -230,7 +230,7 @@
       mode: { type: 'string', enum: ['standard', 'intentional', 'none'], description: 'Conventional framing, deliberate departure, or not applicable' },
       subject: { type: 'string', minLength: 1, description: 'Stable identifier of the principal framed subject; use the eyeline subject when applicable' },
       subjectKind: { type: 'string', enum: ['face', 'body', 'object'], description: 'Visible face, body without a readable face, or oriented object' },
-      position: { type: 'string', enum: ['left', 'center', 'right'], description: 'Principal subject position in the final camera frame' },
+      position: { type: 'string', enum: ['far-left', 'left', 'center', 'right', 'far-right'], description: 'Principal subject position in the final camera frame; far-left and far-right sit beyond the third, near the edge' },
       eyeHeight: { type: 'number', minimum: 0, maximum: 1, description: 'Visible eyes measured from top, normalized 0..1; one third is advice, not a mandatory value' },
       headroom: { type: 'string', enum: ['generous', 'natural', 'tight', 'cropped', 'na'], description: 'Planned space above the crown; cropped is valid for close shots; na for no visible head' },
       lookRoom: { type: 'string', enum: ['left', 'right', 'balanced', 'none'], description: 'Side reserved for gaze; balanced for frontal gaze, none when inapplicable' },
@@ -271,6 +271,12 @@
     return !!(e && !['none', 'pov'].includes(e.mode) || sh.space && text(sh.space.facing) ||
       ['mcu','cu','choker'].includes(frame.size) || frame.viewpoint === 'ots' || frame.cutRole === 'reaction' || ['two','three','group'].includes(frame.arrangement));
   }
+  const compositionSide = position => String(position || '').replace(/^far-/, '');
+  // An opening that declares its own headroom or off-third eye line replaces the size catalogue's default eye line.
+  function ownsEyeLine(c) {
+    return !!c && !validateComposition(c).length && c.mode !== 'none' && (['generous', 'tight', 'cropped'].includes(c.headroom) ||
+      c.eyeHeight !== undefined && Math.abs(c.eyeHeight - 1 / 3) > 0.1);
+  }
   function checkCompositions(shots, draft) {
     const out = [];
     shots.forEach((s, i) => {
@@ -285,10 +291,14 @@
       errors.forEach(msg => add(msg, 'bad'));
       if (errors.length || c.mode === 'none') return;
       if (e && !['none', 'pov'].includes(e.mode) && e.subject && c.subject !== e.subject) add('principal subject differs from eyeline subject; align the identifiers');
-      if (c.mode === 'intentional') return;
+      if (c.mode === 'intentional') {
+        const side = compositionSide(c.position);
+        if (side !== 'center' && c.lookRoom === side) add('the subject already fills the side named in lookRoom; a short-sided frame sets lookRoom none', 'warn');
+        return;
+      }
       if (e && !['none', 'pov'].includes(e.mode) && ['left', 'right'].includes(e.horizontal)) {
         if (c.lookRoom !== e.horizontal) add('reserve lookRoom on the gaze side, or declare intentional with a reason');
-        if (c.position === e.horizontal) add('subject occupies the gaze-side edge; review actual look room', 'warn');
+        if (compositionSide(c.position) === e.horizontal) add('subject occupies the gaze-side edge; review actual look room', 'warn');
       }
       if (['left', 'right'].includes(c.movement) && c.leadRoom !== c.movement) add('reserve leadRoom in the travel direction, or declare intentional with a reason');
       if (c.movement === 'stationary' && c.leadRoom !== 'none') add('stationary subject has leadRoom; review travel intent', 'warn');
@@ -298,18 +308,18 @@
       if (typeof layout === 'string') {
         const escaped = c.subject.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
         const match = layout.match(new RegExp('(?:^|[,;]\\s*)' + escaped + '\\s+(?:is\\s+)?on the (left|right)(?: third| side)?', 'i'));
-        if (match && match[1].toLowerCase() !== c.position) add('space.layout and composition.position disagree', 'warn');
+        if (match && match[1].toLowerCase() !== compositionSide(c.position)) add('space.layout and composition.position disagree', 'warn');
       }
     });
     return out;
   }
   function compositionText(c) {
     if (!c || validateComposition(c).length || c.mode === 'none') return '';
-    return 'Frame ' + c.subject + ' at screen-' + c.position +
+    return 'Frame ' + c.subject + ' at ' + (/^far-/.test(c.position) ? 'the far ' + compositionSide(c.position) + ' edge of the frame' : 'screen-' + c.position) +
       (c.eyeHeight !== undefined ? ', eyes ' + Math.round(c.eyeHeight * 100) + '% from top' : '') +
       (c.headroom ? ', headroom ' + c.headroom : '') + (c.lookRoom ? ', look room ' + c.lookRoom : '') +
       ', subject travel ' + c.movement + ', lead room ' + c.leadRoom +
-      (c.reason ? '; framing intent: ' + c.reason : '') + '. Keep key facial features clear of the format subtitle and platform UI safe zones';
+      (c.reason ? '; framing intent: ' + c.reason.replace(/[.\s]+$/, '') : '') + '. Keep key facial features clear of the format subtitle and platform UI safe zones';
   }
 
   // Focus describes distances. Several readable subjects can occupy the same focal plane.
@@ -2165,7 +2175,7 @@
     return blockers.concat(check(win, opts).map(f => ({...f, level: f.level === 'later' ? 'later' : 'warn'})));
   }
   const PRODUCTION_MODES = ['full_video','video_80','video_50','video_30','video_lt10','no_video'];
-  const api = { VERSION, MOVING_JOIN_SECONDS, photoRoute, episodeTitle, validateRollDeg, COMPOSITION_SCHEMA, validateComposition, compositionNeeded, checkCompositions, compositionText, DEPTH_SCHEMA, guideDepth, shotDepthErrors, depthTargetErrors, validateDepth, depthNeeded, checkDepths, depthText, EYELINE_SCHEMA, validateEyeline, checkEyelines, eyelineNeeded, eyelineText, VOCAB: { SCALES: SIZES.slice(0, SIZES.indexOf('insert')), SIZES, ANGLES, TYPES, BEATS, INFO_TYPES, SHARE_TYPES, HOOK_TYPES, HOOK_FORMS, ARCS,
+  const api = { VERSION, MOVING_JOIN_SECONDS, photoRoute, episodeTitle, validateRollDeg, COMPOSITION_SCHEMA, validateComposition, compositionNeeded, checkCompositions, compositionText, compositionSide, ownsEyeLine, DEPTH_SCHEMA, guideDepth, shotDepthErrors, depthTargetErrors, validateDepth, depthNeeded, checkDepths, depthText, EYELINE_SCHEMA, validateEyeline, checkEyelines, eyelineNeeded, eyelineText, VOCAB: { SCALES: SIZES.slice(0, SIZES.indexOf('insert')), SIZES, ANGLES, TYPES, BEATS, INFO_TYPES, SHARE_TYPES, HOOK_TYPES, HOOK_FORMS, ARCS,
                                   RENDER_MODES, PRODUCTION_MODES, CHARGES_OPEN, CHARGES_CLOSE, TRANSITION_RE },
                 check, sequenceRanges, replayReferences, sceneGeography, sceneBoundaries, joinOwner, modelJoin, sceneExitPlan, boundPictureBeat, sceneEditReview, sceneEditFindings, sceneBoundaryFindings, continuityReviews, timeMoves, timeDigest, actionLoad, shotCoverageSeconds, shotSpeakerFinding, shotBoundaryFinding, shotSentenceFinding, executionCheck, guidedCheck, castOf, outlineGaps, castGaps, iconGaps, imageGaps, shotImage, promptBasis, promptDrift, videoLines, sync, outline, slugOf, ownerOf };
   if (typeof module === 'object' && module.exports) module.exports = api;

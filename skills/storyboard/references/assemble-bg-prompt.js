@@ -297,7 +297,7 @@ function spaceSentence(opts) {
   return bits.length ? "From the camera: " + bits.join(". ") + "." : "";
 }
 
-function frameSizeWords(size, camera, noPerson, cutRole) {
+function frameSizeWords(size, camera, noPerson, cutRole, composition) {
   const view = camera?.view;
   const kind = require('./shot-view.js').subjectKind(view, size, noPerson, cutRole);
   if (kind === 'person' && (view ? view.mode === 'rear' : camera?.rear)) {
@@ -305,7 +305,8 @@ function frameSizeWords(size, camera, noPerson, cutRole) {
     if (size === 'choker') return 'big close-up, the back of the head fills the frame';
   }
   const ladder = kind === 'person' ? SIZE_WORDS : SIZE_WORDS_OBJECT;
-  return ladder[size] || SIZE_WORDS[size] || size || '';
+  const words = ladder[size] || SIZE_WORDS[size] || size || '';
+  return require('./structure-contract.js').ownsEyeLine(composition) ? words.replace(', eyes near the upper third', '') : words;
 }
 
 // Keep the MCP frame path and the CLI on the same camera/composition inputs.
@@ -328,8 +329,7 @@ function frameOptions(scene, frame = 'start') {
     ...(end ? { endState: scope.closingState(scene) } : { layout: sp.layout, facing: sp.facing, line: sp.line, light: sh.light ? undefined : sp.light,
       composition: sh.composition, eyeline: sh.eyeline }),
     // A view replaces camera crop/orientation, not actor placement or interaction.
-    ...(view ? { composition: undefined,
-      facing: end ? undefined : String(sp.facing || '').split(/(?<=[.!?;])\s+/)
+    ...(view ? { facing: end ? undefined : String(sp.facing || '').split(/(?<=[.!?;])\s+/)
         .filter(clause => !/^(?:faces?|facing|view(?:ed)? from|seen from) (?:the )?(?:camera|front|back|behind)[.!;]?$/i.test(clause.trim())).join(' ') } : {}) };
 }
 
@@ -428,7 +428,7 @@ function assemble(opts) {
   const tail = (opts.tail === undefined ? "the picture fills the frame from the top edge to the bottom edge" : opts.tail).trim();
 
   const view = require('./shot-view.js').checked(opts.camera?.view);
-  const sizeWords = frameSizeWords(size, opts.camera, opts.noPerson, opts.cutRole);
+  const sizeWords = frameSizeWords(size, opts.camera, opts.noPerson, opts.cutRole, opts.composition);
   const rollDeg = opts.camera?.rollDeg;
   const angleWords = anglePhrase(angle, rollDeg) || ANGLE_WORDS[angle] || angle || ANGLE_WORDS.eye;
   const unknown = [];

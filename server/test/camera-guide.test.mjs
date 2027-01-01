@@ -82,3 +82,30 @@ test('the planner reads both ends as camera anchors and a pull-back opens on its
   const plain = context({pictureBeat:'decide', technique:'camera.dolly-in', cue:'c.', target:'Mina', path:'p.', end:'e.'});
   assert.equal(withMicroGuides(plain, dir), plain);
 });
+
+test('an off-center shot.composition preserves its normalized anchor during a micro dolly crop', () => {
+  const dir = episode(), storyboard = join(dir, 'storyboard');
+  const m = move('camera.dolly-in', 1.1);
+  const baseCard = {
+    ...board(m).SCENES[0],
+    visual: { stagingPreview: { contact: { samples: [{ subjects: { mina: { xy: [0.25, 0.6], inFrame: true } } }] } } }
+  };
+  const centeredCrop = deriveCameraGuide(storyboard, baseCard, m, 'images/s0001.png');
+  const composedCard = {
+    ...baseCard,
+    shot: {
+      composition: {
+        mode: 'intentional', subject: 'mina', subjectKind: 'face',
+        position: 'far-left', eyeHeight: 0.4, headroom: 'tight',
+        lookRoom: 'none', movement: 'stationary', leadRoom: 'none',
+        reason: 'Hold her against the left edge'
+      }
+    }
+  };
+  const preservedCrop = deriveCameraGuide(storyboard, composedCard, m, 'images/s0001.png');
+  assert.notEqual(preservedCrop.path, centeredCrop.path);
+  assert.notEqual(preservedCrop.sha256, centeredCrop.sha256);
+  // A composition with mode:"none" or position:"center" keeps legacy crop behavior.
+  const centerOnly = deriveCameraGuide(storyboard, { ...composedCard, shot: { composition: { ...composedCard.shot.composition, position: 'center' } } }, m, 'images/s0001.png');
+  assert.equal(centerOnly.path, centeredCrop.path);
+});

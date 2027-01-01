@@ -107,3 +107,26 @@ test('viewpointLock returns take-lock clauses for ots, pov, rear, and non-object
   assert.equal(V.viewpointLock({ mode: 'front', perspective: 'direct' }, { moving: true }), '');
   assert.match(V.viewpointLock({ mode: 'rear', perspective: 'diegetic', perspectiveDetail: 'CCTV' }, { moving: true }), /diegetic screen or device view/);
 });
+
+test('visual.camera.view coexists with shot.composition and yields MCU eye-line wording when composition owns it', () => {
+  const view = { subject: 'Mina', reason: 'Read her tension', crop: 'Mina chest up in the hallway', mode: 'three-quarter-left' };
+  const tightComp = {
+    mode: 'intentional', subject: 'c_mina', subjectKind: 'face',
+    position: 'far-left', eyeHeight: 0.48, headroom: 'tight',
+    lookRoom: 'none', movement: 'stationary', leadRoom: 'none',
+    reason: 'Pin her against the left edge'
+  };
+  const promptWithComp = P.assemble(P.frameOptions({
+    shot: { size: 'mcu', angle: 'eye', composition: tightComp },
+    visual: { character: ['mina'], camera: { view } }
+  })).prompt;
+  assert.match(promptWithComp, /Mina chest up in the hallway/);
+  assert.match(promptWithComp, /at the far left edge of the frame/);
+  assert.doesNotMatch(promptWithComp, /eyes near the upper third/);
+
+  const defaultMcu = P.assemble(P.frameOptions({
+    shot: { size: 'mcu', angle: 'eye' },
+    visual: { character: ['mina'], camera: { view } }
+  })).prompt;
+  assert.match(defaultMcu, /eyes near the upper third/);
+});

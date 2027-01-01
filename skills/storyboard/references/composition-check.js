@@ -271,6 +271,28 @@ function returns(history,shot,basis,observations) {
   return [...findings];
 }
 
+// Advisory check: detects when an observed off-center subject drifted back toward center relative to the Blender guide.
+function framingDrift(shot, basis, observations) {
+  const read = observations?.find(o => o.shotId === shot.id && o.basis === basis);
+  if (!read || !shot.spatial) return [];
+  const advice = [];
+  for (const frame of shot.spatial.frames) {
+    const seen = read.frames.find(f => f.phase === frame.phase && f.guideFrame === frame.guideFrame);
+    if (!seen) continue;
+    for (const p of frame.points) {
+      if (p.kind !== 'actor' || !p.visible || p.foreground || p.edge) continue;
+      const actual = seen.points.find(a => a.id === p.id && !a.partial && Number.isFinite(a.x));
+      if (!actual) continue;
+      const guideOff = p.x - .5, actualOff = actual.x - .5;
+      if (Math.abs(guideOff) >= .12 && (actualOff === 0 || Math.sign(guideOff) === Math.sign(actualOff)) &&
+          Math.abs(guideOff) - Math.abs(actualOff) >= .10) {
+        advice.push('framing_recentered_drift ' + p.id + ' ' + p.x.toFixed(3) + ' ' + actual.x.toFixed(3));
+      }
+    }
+  }
+  return [...new Set(advice)];
+}
+
 // A cut to a face or another room leaves the last observed hold intact.
 // Compare every pair of sightings, including the guides inside one shot.
 // A reverse changes the apparent thumb but not the surface it touches.
@@ -575,7 +597,8 @@ function prepare(win, dir, options = {}) {
         image:c.slot==='start' ? shot.image : c.slot==='end' ? shot.end : shot.guides[Number(c.slot.slice(6))-1]?.image})),
       people:[...new Set([...structure.castOf(source) || [], ...source.visual?.bystanders || []])],
       panels:id=>asset(sheet(id)?.panels?.front), reads:options.bodyReads?.filter(r=>r.shotId===shot.id)});
-    shots.push({...shot, ...(bodyChecks.length ? {bodyChecks} : {}), incoming, reverseFromOpening, findings, basis,pictureChecks,...decision,continuityDecision,stillContinuity,joinChecks,historyChecks,gripSources,
+    const framingAdvice = framingDrift(shot, basis, options.observations);
+    shots.push({...shot, ...(bodyChecks.length ? {bodyChecks} : {}), ...(framingAdvice.length ? {framingAdvice} : {}), incoming, reverseFromOpening, findings, basis,pictureChecks,...decision,continuityDecision,stillContinuity,joinChecks,historyChecks,gripSources,
       selection,detailCoverage,motionChecks,motionContinuity,
       review: unavailable ? 'unverified' : !prior ? 'not_reviewed' :
         prior.basis === basis ? 'evidence_current' : 'stale'});
