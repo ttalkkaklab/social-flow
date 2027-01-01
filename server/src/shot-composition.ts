@@ -191,7 +191,7 @@ export const momentSchema = z.object({
 export const momentsSchema = z.array(momentSchema).min(1);
 export const boundaryBeforeSchema = z.object({
   kind:z.enum(['scene_start','setup_cut','time_cut','editorial_cut','duration_cut']),
-  keepCutReason:z.string().trim().min(1).optional().describe('For a short continuous exchange, name evidence a shared view would conceal or a production limit that requires this cut.'),
+  keepCutReason:z.string().trim().min(1).optional().describe('For a short continuous exchange, name the change a shared view would hide, make illegible or leave smaller than a competing face or action, or the production limit that requires this cut.'),
   reason:z.string().trim().min(1),
 }).strict();
 

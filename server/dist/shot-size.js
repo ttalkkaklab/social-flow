@@ -528,10 +528,10 @@ export function emotionShiftAdvice(card, isV2 = false) {
     if (p.cutRole === 'reaction' || (!isStatic && tightLanding) || (!isWide && (!isStatic || tightLanding)))
         return advice;
     const contractNote = isV2
-        ? ' On v2 boards, test co-staging in this continuous shot first; preserve a justified short cut with boundaryBefore.kind "editorial_cut" or "setup_cut" plus a specific keepCutReason naming what the shared view hides or makes unreadable, restaged via shot_composition_preview without duplicating beats or lines (save new shot feel/info first).'
+        ? ' On v2 boards a separate view is a short cut with boundaryBefore.kind "editorial_cut" or "setup_cut" plus a keepCutReason naming what the shared view hides, makes unreadable or upstages, restaged via shot_composition_preview without duplicating beats or lines (save new shot feel/info first).'
         : '';
     advice.push(`Emotional shift detected in "${p.feel}" while staged as ${p.size ?? 'unspecified'}/${p.cameraWork?.technique ?? 'unspecified'}. ` +
-        'First test staging the cause and turning expression together in this continuous run (closer shared framing, motivated camera move/reframe or tight landing) before splitting a reaction cut (cutRole: "reaction").' + contractNote);
+        'Name whose change carries the turn. If something else in this frame is as large or louder, compare a view of that person alone (cutRole: "reaction"), an over-the-shoulder view where they dominate and a move that lands before the change.' + contractNote);
     return advice;
 }
 function detailCoveredByFraming(card, spec) {
@@ -609,11 +609,11 @@ export function insertDetailAdvice(card, isV2 = false) {
     if (!missing.length)
         return [];
     const contractNote = isV2
-        ? ' On v2 boards, test co-staging in this continuous shot first; preserve a justified short insert with boundaryBefore.kind "editorial_cut" or "setup_cut" plus keepCutReason naming what the shared view hides or cannot keep legible, restaged via shot_composition_preview without duplicating beats or lines (save new shot feel/info first).'
+        ? ' On v2 boards an insert is a short cut with boundaryBefore.kind "editorial_cut" or "setup_cut" plus a keepCutReason naming what the shared view hides or cannot keep legible, restaged via shot_composition_preview without duplicating beats or lines (save new shot feel/info first).'
         : '';
     return [
         `Narrative detail (${missing.join(', ')}) appears in info/moments/props, but ${p?.size ?? 'current'} framing does not isolate it clearly. ` +
-            'First test foreground framing, rack focus or a tight continuous landing/guide with readable timing before splitting a dedicated insert cut (cutRole: "insert", tight cu/ecu).' + contractNote,
+            'Compare foreground framing, rack focus or a tight landing with a dedicated insert cut (cutRole: "insert", tight cu/ecu), and keep the least disruptive one that lets it be read in time.' + contractNote,
     ];
 }
 export function depthIntentFindings(card, opening = '', hint = directingFromIntent(card.shot, opening)) {
@@ -699,7 +699,7 @@ export function sizeIntentFindings(card) {
                 findings.push({
                     consequential: true,
                     message: `Shot size ${p.size} is ${dir} than feel/info suggests (${hint.size}). ` +
-                        `Confirm why ${p.size} keeps the cue legible, or align size (${hint.size}), angle (${hint.angleHint}), and movement (${hint.moveHint}) together.`,
+                        `Check that the person or thing that carries the change wins the frame at ${p.size}. If not, align size (${hint.size}), angle (${hint.angleHint}), and movement (${hint.moveHint}) together.`,
                 });
             }
         }

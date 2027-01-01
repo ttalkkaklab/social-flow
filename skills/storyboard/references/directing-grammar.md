@@ -87,6 +87,45 @@ superseded review evidence stale or unreviewed and preserve the original record 
 Existing authorization remains valid within its recorded scope; distinguish that authority
 from validation of changed inputs. These are revision and review practices, not new gates.
 
+### The deciding change wins the frame
+
+Decide this before grouping shots or counting video calls. For each turn name what
+changes, whose face, hand, body, object or empty place shows it, what causes it and
+what may recede while it happens. Write it in `feel` and `info`.
+
+Keep a performance together while that change stays readable and wins the frame: a
+first-time viewer looks there first. Readable alone is not enough. In one saved shot the
+listener's face took 15 % of the frame height and a foreground face 24 %. Both were sharp
+and the cut was already labelled `mcu`, yet the wrong face led.
+
+Judge each person by their own size in the frame, not by the shot's label. In 372
+generated pictures of people the largest detected face had this median share of the frame
+height. These are typical sizes, not limits, and everyone else in the picture is smaller:
+
+| | `mfs` | `ms` | `mcu` | `cu` |
+|---|---|---|---|---|
+| 9:16 | 7 % | 9 % | 19 % | 30 % |
+| 16:9 | 10 % | 15 % | 26 % | 46 % |
+
+When an expression carries the change, aim for roughly the `mcu` share by the time it
+changes. Below that, compare closer coverage. A listener at the far end of the table in an `mfs` on the
+speaker is a full figure, however clear the light. The question or line that sets the turn
+going counts too: show the face that asks it when what it wants or hides is in that face.
+
+When something else wins or the share is too small, compare:
+
+1. a view of its own;
+2. an over-the-shoulder view where the person who changes is the dominant face;
+3. a move that arrives before the change starts.
+
+Keep the least disruptive one that delivers the change. As a starting point, play the
+talk over the shoulder, hold the person who takes in the feeling alone at `mcu` or
+closer, and give an insert to the object that settles it. When the feeling belongs to a
+relationship, a body or a place, such as an embrace, a fall or an empty chair, the
+shared or wide frame wins. A new speaker, pose or prop alone earns no cut. A deciding
+expression does when neither the shared view nor a timely move lets it be read first. The rest of the performance stays in one run up to
+`min(14 s, route maxSeconds)`.
+
 ### Size follows the information the viewer must read
 
 Choose in this order: **new information → primary subject → necessary visible extent →
@@ -209,7 +248,7 @@ Use the phone examples when scouting. Set the actual lens, camera position and l
 | `ls` | long shot · wide | full body with room above and below, 40–60 % of the height | where we are, how many, how far apart — the **establishing** job | the first shot of a scene; situation explanation | 5–6 m — walk, don't zoom | space forward; lines may be faint |
 | `fs` | full shot | head to toe, almost no slack, 85–95 % of the height | the whole body's action — walk, gesture, costume | action and movement starts here | ~3 m | balanced |
 | `mfs` | medium full · cowboy | bottom at **mid-thigh** | two people talking, body plus a bit of room | two-person dialogue | — | balanced |
-| `ms` | medium shot | bottom at **waist** | relation, gesture with context — the dialogue default. When in doubt, start here | dialogue, explanation with hands | — | lines clean, space behind |
+| `ms` | medium shot | bottom at **waist** | relation, gesture with context | dialogue, explanation with hands | — | lines clean, space behind |
 | `mcu` | medium close-up · bust shot | bottom at **mid-chest** | face and hands together — the last size that shows both | news, interview, **talking-head speech, the hook cut** | — | voice clean, space well back |
 | `cu` | close-up | shoulder line at the bottom, **crown lightly cropped**, almost no headroom | "look at this now" — the director's command; the emotion workhorse | the one line that matters in the scene | step back 1.5–2 m and use the 2× tele — never lean in | voice and breath forward |
 | `choker` | choker | forehead to chin | emotion at its peak | once, at the peak | — | breath forward |
@@ -231,13 +270,10 @@ Rules that come with the dial `[course]`:
 - **A close-up is made by stepping back and pulling in with the lens**, not by putting the camera
   at the face. 30 cm away the nose and forehead bulge. On a phone, 1.5–2 m and 2×; on a camera,
   ~85 mm full-frame is the convention.
-- **Establish, then go close.** Lay the place and the head count with a long shot, then move in.
+- **Establish the place when the action needs it.** Lay the place and the head count with a long shot, then move in.
   Once the audience carries the room in their head, close shots can follow each other without
-  anyone getting lost. If you open close anyway — a `cu`, and just as much an `mcu` talking-head
-  hook or an `insert` — **pay the debt in the next picture shot** with an `ls` or `els` that
-  shows the place, the head count and the distance (`mfs`/`two` pays it when the scene is two
-  people and the room between them is the information). `fs` and `ms` do not pay it: they show
-  a body, not a place. An HTML explanation screen is not a picture shot and pays nothing.
+  anyone getting lost. A close opening owes no wide on the next cut (§6 rule 2): show the place
+  when the audience needs it to follow the action.
 - **Choose close-ups from the evidence.** A changing expression or body detail can earn
   successive close views. Remove unchanged portraits that repeat information; there is no
   per-scene or per-episode count limit. The cited close-up study measured a narrow response
@@ -267,7 +303,7 @@ moves. Keep the opening, the last visible crop in `landing` and the next cut dis
 |---|---|---|---|
 | Dread or suspense | A figure behind an unaware person | `ws` with both visible | Stay wide until the viewer notices. If the audience must share the surprise, withhold the figure. |
 | Fear or shock | Recognition on a face | `cu` | Keep the jaw and eyes. Move to `ecu` only if a tiny detail carries the turn. |
-| Grief or sympathy | A faltering expression | `mcu` or `cu` | Show the shoulders if the person folds. For absence, keep the empty seat in `ws`. |
+| Grief or sympathy | A faltering expression | `mcu` or `cu`, alone in the frame | Show the shoulders if the person folds. For absence, keep the empty seat in `ws`. |
 | Tenderness or trust | Two people lean together | `ms` two-shot | Move closer when one person's glance becomes the discovery. |
 | Anger or intimidation | One advances and the other retreats | `mfs` or `fs` | Stay on the retreat if that is where the danger registers. |
 | Hesitation, shame or relief | Eyes lower or shoulders drop | `mcu` | Widen to `ms` when a hand betrays the line. |
@@ -309,7 +345,7 @@ shot for redundant emphasis or a clue shown too early.
 | alone · nowhere to run · the world is big | `els`, one figure or a few lost in the space | Mad Max's cliff — the smallness says the sentence, so don't narrate it on top |
 | what the body does — a walk, a dance, a fight, a costume, a gesture that needs the whole body | `fs` | head to toe with no slack; `ms` cuts the action off, `ls` shrinks it |
 | two people and the room between them | `mfs` with `arrangement: "two"` if both bodies should be legible | both bodies with a little room — the distance between them is the information |
-| three or more people — a crew, a boat, a table | `ls` first, then `ms` on the hands or `cu` on the one face | the head count and who stands where come before any gesture; `three` at `mfs`/`ms` shows the group, not the place, and pays no establishing debt |
+| three or more people — a crew, a boat, a table | `ls` first, then `ms` on the hands or `cu` on the one face | the head count and who stands where come before any gesture; `three` at `mfs`/`ms` shows the group, not the place |
 | two things, two places or two states side by side in a live shot — a fridge and a shelf, before and after | `ls` (a wide of the two, nobody's face) | the comparison is the information; an `insert` shows one of them and loses the other |
 | Someone explains with their hands | A medium shot can hold the gesture, the tool and the speaker. | For the tool alone, record the tool as the subject and choose how tightly it is framed. |
 | a person telling me — a talking head, an interview, the hook cut | `mcu` | face and hands together for the last time; the news and interview size, at `eye` |
@@ -643,7 +679,8 @@ holds: use an accelerating move only when the event motivates its changing pace.
 ## 5. Feel → technique — the lookup the storyboard reads first
 
 Write `shot.feel` in the author's own words, then find the closest row. The row is a default,
-not a cage — when you leave it, write why on the shot. The rows are practitioners' conventions,
+not a cage — when you leave it, write why on the shot. The Size column only suggests:
+[the deciding change](#the-deciding-change-wins-the-frame) and its [first cue](#choose-the-opening-size) decide. The rows are practitioners' conventions,
 not measured effects: no experiment shows a camera move's emotional effect, and the angle
 effects held only when the pictures ran as a story (§3), so the beat around the shot has to
 carry the feel the row names
@@ -722,8 +759,8 @@ what the audience is supposed to get.
     The crossing record says which move the viewer sees. A changed sentence without that record
     does not pass.
 12. **A story arc moves the size with the tension** (scenes-schema §playback order — cover →
-    hooking → body → turn → result). Close on the moment for the cover; wide for the setup,
-    which also pays the close-up's debt (rule 2); tightening through the build; the tightest
+    hooking → body → turn → result). Close on the moment for the cover; wide for the setup;
+    tightening through the build; the tightest
     frame of the episode at the turn; wide or full at the payoff so the whole thing is seen;
     the cover's frame again at the cta. Derived, not `[course]` — the user-relayed beat table
     (2026-08-23) fixes only the close on the moment and the full shot at the payoff; the
@@ -735,7 +772,7 @@ what the audience is supposed to get.
     Hold one or two seconds first, and hold them in a shot of their own: a reused frame, a
     reaction, an insert. Packing the pause and the line into one cut removes the pause; the
     generated clip plays them as one breath. On our timeline that shot is often free — a frame
-    already generated for another scene, re-cut. For dense dialogue, give each beat a shot and mark its pause in the scene prompt.
+    already generated for another scene, re-cut. For dense dialogue, give each beat a moment and keep its pause. Start another shot only at an earned boundary.
     Review the timing and delivery across the complete take.
 14. **The payoff copies the plant's frame.** A plant-and-payoff pair (scenario-craft §3)
     shares `size`, `angle` and `space` — the viewer recognizes the object because they stand

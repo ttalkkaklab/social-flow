@@ -44,3 +44,41 @@ test('CLI and direct API report needs_timing on average-guessed proposals, read 
   assert.ok(tightRoute.recommendedRuns.every(r => r.estimatedSeconds <= 8 && r.speakers.length <= 2));
   assert.ok(tightRoute.recommendedRuns.some(r => r.boundaryKind === 'duration_cut'));
 });
+
+test('a cut kept because another face wins the shared frame survives into the recommended runs', () => {
+  const join = keepCutReason => { const plan = planner.planShotRuns({
+    language: 'en',
+    route: { engine: 'veo', model: 'veo-3.1', maxSeconds: 14, voiceLimit: 2 },
+    events: [
+      { id: 'ask', place: 'room', time: 'day', kind: 'dialogue', speaker: 'son', text: 'How much do you make in an hour?' },
+      { id: 'laugh', place: 'room', time: 'day', kind: 'dialogue', speaker: 'father', text: 'Not much. Why?' },
+    ],
+    proposedShots: [
+      { id: 's1', eventIds: ['ask'] },
+      { id: 's2', eventIds: ['laugh'], boundaryBefore: { kind: 'editorial_cut', keepCutReason } },
+    ],
+  }); return [plan.proposedEvaluation.joins[0].verdict, plan.recommendedRuns.length]; };
+  for (const reason of [
+    'In the shared view his face is smaller than the competing face in front.',
+    'His change loses to the larger foreground face.',
+    'By the door he is only a small figure.',
+    '함께 잡으면 앞사람 얼굴이 더 커서 이 사람의 변화가 밀린다.',
+    '공유 화면에서는 아이 얼굴이 아버지 얼굴보다 작다.',
+  ]) assert.deepEqual(join(reason), ['keep', 2], reason);
+  for (const reason of ['The next person speaks.', 'The red cup is smaller than the blue cup.', 'A larger face for variety.',
+    'No competing face or action.', '다음 사람이 말한다.', '얼굴을 더 크게 잡는다.'])
+    assert.deepEqual(join(reason), ['co_stage_candidate', 1], reason);
+});
+
+test('a reaction cut stays on the person who answers', () => {
+  const plan = planner.planShotRuns({
+    language: 'en',
+    route: { engine: 'veo', model: 'veo-3.1', maxSeconds: 14, voiceLimit: 2 },
+    events: [
+      { id: 'ask', place: 'room', time: 'day', kind: 'dialogue', speaker: 'son', text: 'How much do you make in an hour?' },
+      { id: 'flinch', place: 'room', time: 'day', role: 'reaction', text: 'The father flinches.', seconds: 1.5, keepCutReason: 'The son\'s head hides his face.' },
+      { id: 'reply', place: 'room', time: 'day', kind: 'dialogue', speaker: 'father', text: 'Not much. Why?' },
+    ],
+  });
+  assert.deepEqual(plan.recommendedRuns.map(r => r.eventIds), [['ask'], ['flinch', 'reply']]);
+});

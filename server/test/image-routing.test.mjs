@@ -1,5 +1,5 @@
 import {offline,research} from './fixtures/asset-research.mjs';
-import { png, setupProject } from './workflow-fixture.mjs';
+import { attended, png, setupProject } from './workflow-fixture.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
@@ -624,10 +624,10 @@ test('P0-1: unstaged managed shots require shot_image and revoking camera review
   // Counterexample A: obtain a ready camera review and Flow handoff via shot_image, then revoke the review to needs_changes.
   const reviewBoard = readBoard(boardDir).win;
   const initialPacket = cameraReviewPacket(ep, reviewBoard, 1);
-  recordSceneCameraReview(ep, reviewBoard, 1, initialPacket.revision, {
+  recordSceneCameraReview(ep, reviewBoard, 1, initialPacket.revision, attended({
     reviewer: 'Independent QA', independent: true, verdict: 'ready',
     assessments: [{ shotIds: ['s0001'], observation: 'Lock visible.', alternative: 'Wider door.', reason: 'Focus on latch.' }],
-  });
+  }));
   const shotRes = await ROUTES.shot_image({ path: boardDir, id: 's0001', frame: 'start', prompt: 'Close view of broken lock.' });
   const planId = shotRes.content[0].text.match(/"planId":"([a-f0-9]{64})"/)?.[1];
   assert.ok(planId, shotRes.content[0].text);

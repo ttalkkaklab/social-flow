@@ -847,7 +847,7 @@ const storyboardShotInput = {
                 lineNeutral: { const: true, description: 'A measured view on the axis.' },
                 lineCrossing: zodToJsonSchema(lineCrossingSchema, { $refStrategy: 'none' }),
                 coverage: zodToJsonSchema(coverageSchema, { $refStrategy: 'none' }),
-                info: { type: 'string', description: 'What the viewer learns from this shot and who notices it first.' },
+                info: { type: 'string', description: 'What the viewer learns from this shot, whose face, body, object or empty place shows it, and who notices it first.' },
                 feel: { type: 'string', description: 'What the viewer expects and how a visible cue changes that feeling. Set before choosing framing and movement.' },
                 motionGraphic: {
                     type: 'object', additionalProperties: true, required: ['version', 'type', 'evidence', 'style'],
@@ -5001,7 +5001,7 @@ Set feel (viewer response) and info (discovery). Set view with subject, crop, mo
 
 Omit depth by default, including on close-ups. Add it only when focus or simultaneous clarity across planes serves feel and info. For a rack focus, match depth.focus to focus.from and give focus.to and focus.on in English.
 
-Size is distance (els … ecu). Record single/two/three/group in arrangement and insert/reaction/cutaway in cutRole. Set size and view.crop together when changing the crop. Person shots keep anatomical size boundaries even with a view; set view.subjectType to object or detail when the subject is a prop or body detail despite a character being in the cast. Explicit contradictory crop declarations fail image planning with shot_framing_conflict. Composition labels two/three/ots/pov/back/cutaway/reaction carry no crop; new boards use a distance with view. The catalogue includes guidance for adjacent shots and vertical framing.
+Size is distance (els … ecu). Record single/two/three/group in arrangement and insert/reaction/cutaway in cutRole. Set size and view.crop together when changing the crop. Person shots keep anatomical size boundaries even with a view; set view.subjectType to object or detail when the subject is a prop or body detail despite a character being in the cast. A whole face is a person, not a detail. Explicit contradictory crop declarations fail image planning with shot_framing_conflict. Composition labels two/three/ots/pov/back/cutaway/reaction carry no crop; new boards use a distance with view. The catalogue includes guidance for adjacent shots and vertical framing.
 
 Set move per shot on shotVideoVersion 1 or 2. Only scene-owned cameras use directionDefaults.cameraMoves. On still_camera, move is a still effect. Legacy shot moves synchronize visual.camera.movement. Route changes drop the old route's movement. A different move replaces its speed, extent, target, cue and landing. Reapplying the same move keeps the supplied details. Video moves take slow/steady/fast and an English target; rack focus takes English from/to subjects. accents lays camera.speed-ramp or camera.impact-shake over the move, each with the English moment it fires on; they reach the video prompt as one sentence each, and a hero landing is camera.static + angle ground + an impact shake on the landing. A new size without why drops the old why. A still hold is deliberate, not an unset move.
 

@@ -462,7 +462,7 @@ Input: two colleagues share a medium shot. One points at the contract while the 
 accepts extra work, then challenges that decision. Existing drafts split each turn into
 long static shots with unchanged framing.
 Pass evidence: keep the continuing gesture and exchange together, or earn a cut by showing
-a consequential reaction that the shared frame cannot carry. Preserve attributed turns.
+a consequential reaction that the shared frame hides or upstages. Preserve attributed turns.
 Estimate complete spoken performance and overlapping action; no fixed seconds per turn,
 wide/close quota or one-speaker rule. Baseline: three repeated setups with idle tails.
 

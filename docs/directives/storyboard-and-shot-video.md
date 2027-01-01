@@ -4,6 +4,7 @@
 
 ## Contents
 
+- [The deciding change wins the frame (2027-01-01)](#the-deciding-change-wins-the-frame-2027-01-01)
 - [Paired H3 camera setups (2026-12-13)](#paired-h3-camera-setups-2026-12-13)
 - [Continuous shots and ordered references (owner directive, 2026-12-13)](#continuous-shots-and-ordered-references-owner-directive-2026-12-13)
 - [Shot character references (user directive, 2026-12-23)](#shot-character-references-user-directive-2026-12-23)
@@ -28,6 +29,19 @@
 - [What a scene take must keep (user directive, 2026-12-03)](#what-a-scene-take-must-keep-user-directive-2026-12-03)
 - [Total duration paces action, no per-action timestamps (owner directive, 2026-12-17)](#total-duration-paces-action-no-per-action-timestamps-owner-directive-2026-12-17)
 
+## The deciding change wins the frame (2027-01-01)
+
+Adopted after the user corrected shot sizes on several episodes from 2026-12-25 to 12-31.
+Shot size serves the feeling only when the person, object or place that carries it is what a
+first-time viewer looks at. Before grouping shots, name each turn's deciding change and who shows
+it. Keep the performance in one run while that change is readable and dominant. When a larger face
+or a louder action competes, compare a view of its own, an over-the-shoulder view it dominates and
+a move that arrives in time. Play talk over the shoulder, hold the person who takes in the feeling
+alone at `mcu` or closer, and insert the object that settles it, unless a shared or wide frame is
+the feeling. The camera reviewer answers for this before approving a shot. This replaces the earlier
+practice of staging reactions in the shared view first. Follow
+`skills/storyboard/references/directing-grammar.md#the-deciding-change-wins-the-frame`.
+
 ## Paired H3 camera setups (2026-12-13)
 
 Keep each camera run and its moments on the board. For gateway H3 on version 2, use
@@ -42,6 +56,7 @@ Keep the same uninterrupted camera run together through 14 seconds inclusive. Gi
 one opening plus the distinct guides that explain the changing pose, camera and result.
 Use order and short descriptions without per-image times. Preserve each attributed turn
 and word. A reply, sentence, action phase or continuous reframe alone never forces a cut.
+The response that carries the turn follows [the deciding change](#the-deciding-change-wins-the-frame-2027-01-01).
 Earlier sentence, speaker, camera-row and per-phase card rules below describe older formats.
 Keep existing boards and takes on their saved version.
 
@@ -253,7 +268,7 @@ opening face already shows the shot's emotion. See `skills/storyboard/SKILL.md` 
 
 ## Dialogue coverage (owner directive, 2026-11-28)
 
-On a version 2 board, keep consecutive attributed turns on one continuous camera run up to 14 seconds. Legacy shot boundaries keep their original speaker rules. Silent listeners may remain visible. Scene-level pinned-voice limits still apply across cuts.
+On a version 2 board, keep consecutive attributed turns on one continuous camera run up to 14 seconds while [the deciding change](#the-deciding-change-wins-the-frame-2027-01-01) wins the frame. Legacy shot boundaries keep their original speaker rules. Silent listeners may remain visible. Scene-level pinned-voice limits still apply across cuts.
 Choose the scene's visible evidence before cast/lines: speaker-facing OTS or close-ups
 when the face matters, purposeful off_screen speech over listener reactions, details,
 POVs or spatial views when those carry the change. Addressing a listener never requires

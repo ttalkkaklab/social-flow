@@ -35,7 +35,7 @@ result motivate the purchase. Check that each sequence earns a distinct choice.
 
 Block the exchange in continuous views up to 14 seconds where the model
 allows it. Keep several lines and their responses in the same view while
-the action remains legible. Rehearse a shorter version before cutting away.
+[the deciding change wins the frame](directing-grammar.md#the-deciding-change-wins-the-frame). Rehearse a shorter version before cutting away.
 Save the [shot evidence](storyboard-design.md) and read
 `storyboard_read.sequences[].timing` (v1 uses `storyCycles.timing`) after every regrouping or trim.
 
@@ -134,7 +134,7 @@ on it? Replace a contrived demonstration with an ordinary task and keep the
 person and the task visible together. When a new ability changes a familiar
 action, show the unchanged baseline, the separate cause and then the result.
 Let the listener finish processing a clue before the question it provokes.
-Keep the answer and its effect together when the same frame can show both.
+Keep the answer and its effect together when the effect still wins that frame.
 
 For new or substantially revised stories set `pacing.version` to 2 and include
 `pacing.links`. Earlier versions without links report unverified connections.

@@ -51492,7 +51492,7 @@ var momentSchema = external_exports.object({
 var momentsSchema = external_exports.array(momentSchema).min(1);
 var boundaryBeforeSchema = external_exports.object({
   kind: external_exports.enum(["scene_start", "setup_cut", "time_cut", "editorial_cut", "duration_cut"]),
-  keepCutReason: external_exports.string().trim().min(1).optional().describe("For a short continuous exchange, name evidence a shared view would conceal or a production limit that requires this cut."),
+  keepCutReason: external_exports.string().trim().min(1).optional().describe("For a short continuous exchange, name the change a shared view would hide, make illegible or leave smaller than a competing face or action, or the production limit that requires this cut."),
   reason: external_exports.string().trim().min(1)
 }).strict();
 var nonEmpty = external_exports.string().trim().min(1);
@@ -51893,7 +51893,12 @@ var assessment = external_exports.object({
   alternative: text2,
   reason: text2,
   modelDiscretion: external_exports.literal(true).optional().describe("For one legacy shot without a camera decision, explicitly leave its camera to the model and explain why."),
-  conflictResolutions: external_exports.array(conflictResolution).min(1).optional().describe("Required per unresolved conflict on this shot before recording ready without revising the board.")
+  conflictResolutions: external_exports.array(conflictResolution).min(1).optional().describe("Required per unresolved conflict on this shot before recording ready without revising the board."),
+  attention: external_exports.object({
+    first: text2.describe("What drew your eye first in the frame, or in the planned crop before pictures exist. Write it before reading feel, info or why."),
+    change: text2.describe("What looks different just before and just after the trigger, and on whom or what."),
+    rival: text2.describe("The strongest competing face, object or action, with its size when measured, and why it loses. Record needs_changes when it wins.")
+  }).strict().optional().describe("Required on a shot-video v2 board for each photographic shot this review approves, in a row of its own.")
 }).strict();
 var cameraAssessment = external_exports.object({
   reviewer: text2,

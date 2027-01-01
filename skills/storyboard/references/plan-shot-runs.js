@@ -14,13 +14,11 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const acting = require('../../_shared/scene-acting.js');
+const { hasVisualCutConstraint } = require('./shot-moments.js');
 
 const BOARD_LIMIT_SECONDS = 14;
 
 const CONTINUOUS_TIME_RE = /^(?:continuous|immediately after(?:wards)?|same (?:moment|conversation)|바로 이어서|곧바로|직후|연속|같은 (?:순간|대화 중)|ngay (?:sau đó|lúc đó)|liên tục|continuación|en continu|続き|紧接着)$/iu;
-
-// Concrete visual reasons a shared frame or continuous camera move cannot deliver both beats.
-const VISUAL_CUT_CONSTRAINT_RE = /\b(?:hid(?:e|es|den|ing)|conceal\w*|occlud\w*|obstruct\w*|block(?:s|ed|ing)|out of (?:sight|view|frame)|off[- ]?(?:screen|axis)|cannot (?:see|read|show)|can't (?:see|read|show)|illegible|unreadable|too (?:small|far|wide|distant)|fine print|small (?:text|print|date|number|detail|lettering)|read(?:able)? (?:date|text|number|clasp|inscription|mark|screen|note)|engrav\w*|clasp|withhold\w*|without revealing|before revealing|spoil\w*|unseen by|behind (?:him|her|them|the)|back turned|opposite (?:side|angle|direction)|reverse (?:view|angle) reveals)\b|가려|가리|보이지\s*않|안\s*보이|숨기|숨겨|읽을\s*수\s*없|읽히지\s*않|글씨|글자|작아|판독|식별|각인|잠금장치|시선\s*밖|프레임\s*밖|화면\s*밖|등\s*뒤|반대편|먼저\s*노출|스포일러|몰래/iu;
 
 const REACTION_LABEL_RE = /\b(?:startl\w*|shock\w*|react(?:s|ion|ing)?|expression|face|gasp\w*|flinch\w*|blink\w*|stare\w*|look(?:s|ing)? up|nod(?:s|ding)?)\b|놀라|당황|경악|충격|반응|표정|얼굴|움찔|시선/iu;
 const BYSTANDER_LABEL_RE = /\b(?:bystanders?|onlookers?|witness(?:es)?|colleagues?|coworkers?|passers?by|background (?:people|person|staff)|neighboring desk)\b|주변|동료|옆자리|행인|목격자|구경꾼|배경\s*인물/iu;
@@ -139,10 +137,6 @@ function resolvePlanningRoute(input = {}) {
     provisionalCeiling: !verified,
     voiceLimit,
   };
-}
-
-function hasVisualCutConstraint(words) {
-  return text(words) && VISUAL_CUT_CONSTRAINT_RE.test(words);
 }
 
 function inferBeatRole(item) {
@@ -332,13 +326,13 @@ function voicedSpeakersOf(events) {
 
 function coStageSuggestion(role) {
   if (role === 'reaction') {
-    return 'Stage the listener reaction with the speaker in a shared two-shot/OTS, or move/land tighter within the same continuous shot (`moments` + `landing`), instead of cutting away to a separate reaction card.';
+    return 'If this reaction is the change the viewer must feel, compare a view of its own, an OTS where the listener dominates and a move that lands before the change, and keep the one where it wins the frame. Otherwise keep the listener in the shared view (`moments`).';
   }
   if (role === 'bystander') {
     return 'Stage the bystander in depth (`bystanders` / `backgroundAction`) inside the shared room framing instead of splitting a standalone bystander shot.';
   }
   if (role === 'prop' || role === 'detail' || role === 'insert') {
-    return 'Stage the prop handling in the shared frame or ordered `moments` guides first; split an insert only when small writing/detail (such as a printed date) is illegible in the shared view and document that in `keepCutReason`.';
+    return 'If this object settles the turn, compare an insert with a landing on it, and name in `keepCutReason` what the shared view hides, makes illegible or upstages. Otherwise keep the handling in the shared frame (`moments`).';
   }
   return 'Keep consecutive dialogue turns and concurrent business on one continuous camera run within the verified route ceiling unless a cut reveals hidden evidence.';
 }
@@ -394,6 +388,7 @@ function planShotRuns(input = {}) {
 
   // Evaluate proposed shots if supplied.
   let proposedEvaluation = null;
+  const acceptedCuts = new Map(); // first event of a proposed shot whose visual cut was accepted → its reason
   if (rawShots && rawShots.length > 0) {
     const evaluatedShots = rawShots.map((shot, idx) => {
       const ids = shot.eventIds ?? shot._derivedEventIds ?? [];
@@ -456,6 +451,7 @@ function planShotRuns(input = {}) {
         basis = voiceExceeded ? 'route_voice_limit' : 'route_duration_limit';
       } else if (visualConstraint) {
         basis = 'visual_constraint';
+        acceptedCuts.set(right.eventIds[0], right.keepCutReason || right.reason);
       } else {
         verdict = 'co_stage_candidate';
         basis = right.splitFromConcurrentAnchor ? 'concurrent_beat_split' : 'shared_staging_untested';
@@ -498,7 +494,9 @@ function planShotRuns(input = {}) {
   };
 
   for (const ev of events) {
-    const justifiedVisualCut = ev.cutKind === 'time_cut' || hasVisualCutConstraint(ev.keepCutReason) ||
+    // Only an insert hands the scene back. A reaction keeps its person for the reply.
+    const isInsert = ev.requiresRead || ev.role === 'detail' || ev.role === 'insert';
+    const justifiedVisualCut = ev.cutKind === 'time_cut' || acceptedCuts.has(ev.id) || hasVisualCutConstraint(ev.keepCutReason) ||
       (ev.requiresRead && (ev.role === 'detail' || ev.role === 'insert' || MICRO_TEXT_DETAIL_RE.test(ev.text)));
     if (!current) {
       current = {
@@ -507,7 +505,7 @@ function planShotRuns(input = {}) {
         boundaryKind: 'scene_start',
         boundaryReason: 'Open continuous camera run.',
         events: [ev],
-        isolatedVisualCut: justifiedVisualCut && ev.cutKind !== 'time_cut',
+        isolatedVisualCut: isInsert && justifiedVisualCut && ev.cutKind !== 'time_cut',
       };
       continue;
     }
@@ -536,9 +534,9 @@ function planShotRuns(input = {}) {
         place: ev.place,
         time: ev.time,
         boundaryKind: 'editorial_cut',
-        boundaryReason: ev.keepCutReason || 'Isolate decisive detail/reveal that cannot read in the shared dialogue view.',
+        boundaryReason: ev.keepCutReason || acceptedCuts.get(ev.id) || 'Isolate decisive detail/reveal that cannot read in the shared dialogue view.',
         events: [ev],
-        isolatedVisualCut: true,
+        isolatedVisualCut: isInsert,
       };
     } else if (current.isolatedVisualCut && !ev.concurrent) {
       // Return from an isolated detail insert to the continuing shared scene setup.

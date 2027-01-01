@@ -6,8 +6,11 @@ import { intentKey } from '../dist/viewer-intent.js';
 import { compositionPreview } from '../dist/shot-composition.js';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { assertCameraPrompt, cameraBlockers, cameraReadinessSnapshot, cameraReviewPacket, cameraStatusSummary, evaluateSceneCameraReadiness, recordSceneCameraReview, requireSceneCameraReviews, unplacedLettering } from '../dist/scene-camera-review.js';
+import { assertCameraPrompt, cameraBlockers, cameraReadinessSnapshot, cameraReviewPacket, cameraStatusSummary, evaluateSceneCameraReadiness, recordSceneCameraReview as recordReading, requireSceneCameraReviews, unplacedLettering } from '../dist/scene-camera-review.js';
 import { cameraMoveWords, withSceneCamera } from '../dist/video-prompt.js';
+import { attended } from './workflow-fixture.mjs';
+
+const recordSceneCameraReview = (episode,board,sceneNo,revision,review,...rest) => recordReading(episode,board,sceneNo,revision,attended(review),...rest);
 
 test('a ready verdict needs an actual camera decision for each shot, including later parts', t => {
   const episode = mkdtempSync(join(tmpdir(),'camera-coverage-'));
@@ -336,11 +339,11 @@ test('camera_move_overload and camera_landing_unpinned advise without blocking r
       visual:{camera:{view:{subject}}},moments:[{id:'opening',visible:subject,pictureNeed:'opening'}]};
   });
   for (const c of board.SCENES) c.shot.directedFor=c.shot.intentKey=intentKey(c);
-  const grouped=recordSceneCameraReview(dir,board,1,prepare().revision,{
+  // One shared intention passes the intent check, and each frame still answers for itself.
+  assert.throws(()=>recordSceneCameraReview(dir,board,1,prepare().revision,{
     reviewer:'tester',independent:true,verdict:'ready',
     assessments:[{shotIds:['clash','other'],observation:'The hands agree.',alternative:'Follow the runner.',reason:'Both dials read noon.'}]
-  });
-  assert.equal(grouped.verdict,'ready');
+  }),/camera_review_attention: clash, other /);
 });
 
 test('the selected source has its own clock and a replacement invalidates its measured intervals',async t=>{
@@ -1037,7 +1040,7 @@ test('a changed join needs a full recheck to resolve an objection on an otherwis
   save();
   const review=(id,verdict,corrections)=>recordSceneCameraReview(episode,board,1,
     cameraReviewPacket(episode,board,1,undefined,id).revision,
-    {reviewer:'Reader',independent:true,verdict,assessments:[{...assess,shotIds:id?[id]:[card.id,neighbor.id]}],corrections},undefined,id);
+    {reviewer:'Reader',independent:true,verdict,assessments:(id?[id]:[card.id,neighbor.id]).map(own=>({...assess,shotIds:[own],reason:assess.reason+' '+own})),corrections},undefined,id);
   review(card.id,'needs_changes');
   neighbor.shot.angle='eye';
   save();
@@ -1134,7 +1137,7 @@ test('a stale receipt names the changed shots as a hint and asks for the full sc
   writeFileSync(join(episode,'storyboard/first.png'),'one');
   save();
   const saved=recordSceneCameraReview(episode,board,1,packet().revision,{reviewer:'Reader',independent:true,verdict:'ready',
-    assessments:[{...assess,shotIds:board.SCENES.map(s=>s.id)}]});
+    assessments:board.SCENES.map(s=>({...assess,shotIds:[s.id],reason:assess.reason+' '+s.id}))});
   const hint=()=>{const {status,changedShotIds,sharedChanged,changeScope}=packet();return {status,changedShotIds,sharedChanged,changeScope};};
   const known=(changedShotIds,sharedChanged)=>({status:'stale',changedShotIds,sharedChanged,changeScope:undefined});
   const none={status:'ready',changedShotIds:undefined,sharedChanged:undefined,changeScope:undefined};
@@ -1192,6 +1195,32 @@ function sceneReading(t) {
   return {episode,board,scene,next,shots:board.SCENES,ids,row,read,closed,status,save,receipt};
 }
 
+test('a new approval says what won each frame, and a saved one is never asked',t=>{
+  const {episode,board,ids,row,read,closed,receipt}=sceneReading(t);
+  const attention=id=>({first:'Her ears redden in '+id+'.',change:'Her mouth closes after his reply in '+id+'.',rival:'His shoulder, 12 percent of the height, stays soft in '+id+'.'});
+  const seen=(id,over)=>({...row(id),attention:{...attention(id),...over}});
+  const record=(verdict,assessments,extra)=>recordReading(episode,board,1,cameraReviewPacket(episode,board,1).revision,
+    {reviewer:'Reader',independent:true,verdict,assessments,...extra});
+  const rest=ids.slice(1).map(id=>seen(id));
+  assert.throws(()=>record('ready',ids.map(row)),/camera_review_attention: s0001, s0002, s0003, s0004, s0005 /);
+  assert.throws(()=>record('ready',[seen('s0001',{rival:'None'}),...rest]),/camera_review_attention: s0001 /);
+  assert.throws(()=>record('ready',[seen('s0001'),{...seen('s0002'),attention:attention('s0001')},...rest.slice(1)]),/camera_review_attention: s0002 /);
+  assert.throws(()=>record('ready',[{...seen('s0001'),shotIds:['s0001','s0002']},...rest.slice(1)]),/camera_review_attention: s0001, s0002 /);
+  // A partial objection approves the shots it leaves out, so only those answer.
+  assert.throws(()=>record('needs_changes',ids.map(row),{openShotIds:['s0001']}),/camera_review_attention: s0002, s0003, s0004, s0005 /);
+  record('needs_changes',[row('s0001'),...rest],{openShotIds:['s0001']});
+  assert.deepEqual(closed(),['s0001']);
+  rmSync(receipt);
+  // An installed build reads the rows strictly, so the answers sit under diagnostics.
+  const saved=record('ready',ids.map(id=>seen(id)));
+  assert.deepEqual(saved.assessments,ids.map(row));
+  assert.deepEqual(saved.diagnostics.attention.s0003,attention('s0003'));
+  const {attention:_answers,...diagnostics}=saved.diagnostics;
+  writeFileSync(receipt,JSON.stringify({...JSON.parse(readFileSync(receipt,'utf8')),diagnostics}));
+  assert.deepEqual(closed(),[]);
+  assert.equal(read('ready').verdict,'ready');
+});
+
 test('one scene reading approves each shot, and a later edit reopens that shot and the camera setups beside it',t=>{
   const {episode,board,scene,next,shots,ids,row,read,closed,status,save,receipt}=sceneReading(t);
   assert.deepEqual(Object.keys(read('ready').diagnostics.scoped),ids);
@@ -1224,7 +1253,9 @@ test('one scene reading approves each shot, and a later edit reopens that shot a
   assert.throws(()=>requireSceneCameraReviews(episode,board,[1]),/camera_review_required/);
   for (const shotId of ['s0002','s0003','s0004']) read('ready',{shotId});
   assert.deepEqual([closed(),status().recheckShotIds],[[],[]]);
-  // One row for several shots compares them. It approves the scene and no single shot.
+  // On an older board one row for several shots compares them. It approves the scene and no single shot.
+  board.STORY.shotVideoVersion=1;
+  save();
   const {scoped}=read('ready',{assessments:[{...row('s0001'),shotIds:['s0001','s0002']},...['s0003','s0004','s0005'].map(row)]}).diagnostics;
   assert.deepEqual(Object.keys(scoped),['s0003','s0004','s0005']);
   // A receipt without the per-shot evidence keeps its own rule.

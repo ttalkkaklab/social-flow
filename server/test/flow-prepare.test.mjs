@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { prepareFlow, sizeFlowFixture } from '../dist/flow-prepare.js';
 import { cameraReviewPacket, recordSceneCameraReview } from '../dist/scene-camera-review.js';
+import { attended } from './workflow-fixture.mjs';
 import { shotAssignment, withMomentGuides } from '../dist/shot-composition.js';
 import { guideImageBasis, sceneImageDirection, startImageBasis } from '../dist/shot-image-basis.js';
 import { readBoard, serializeBoard } from '../dist/storyboard.js';
@@ -212,10 +213,10 @@ test('prepareFlow reports camera review readiness outside hashed digests and con
   // Camera review status stays outside the signed inspection digest so historical recovery hashes stay intact.
   const loadedBoard=readBoard(join(dir,'scenes.js')).win;
   const packet=cameraReviewPacket(episode,loadedBoard,1);
-  recordSceneCameraReview(episode,loadedBoard,1,packet.revision,{
+  recordSceneCameraReview(episode,loadedBoard,1,packet.revision,attended({
     reviewer:'Second director',independent:true,verdict:'ready',
     assessments:[{shotIds:['s0001'],observation:'Latch fills frame.',alternative:'Wider table view.',reason:'Keep latch readable.'}],
-  });
+  }));
   const ready=prepareFlow(args);
   assert.ok(!ready.blockers.includes('camera_review_required'));
   assert.equal(ready.cameraReviews[0].status,'ready');
@@ -299,10 +300,10 @@ test('Flow inspection follows the effective camera decision on a single shot and
   assert.equal(prepareFlow(scope).cameraReviews[0].revision,cameraReviewPacket(episode,board,1,undefined,scope.part).revision);
   const record=(id,verdict)=>{
     const {revision}=cameraReviewPacket(episode,board,1,undefined,id);
-    recordSceneCameraReview(episode,board,1,revision,{
+    recordSceneCameraReview(episode,board,1,revision,attended({
       reviewer:'Camera reader',independent:true,verdict,
       assessments:[{shotIds:['s0001'],observation:'The thumb hides the latch.',alternative:'Shift the camera left.',reason:'The latch reveals the break-in.'}],
-    },undefined,id);
+    }),undefined,id);
   };
   record(scope.part,'ready');
   const approved=prepareFlow(scope);

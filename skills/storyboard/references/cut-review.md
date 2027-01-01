@@ -35,8 +35,8 @@ For a file-free check pipe JSON to `node skills/storyboard/references/compare-en
    exchange or a reaction to occupy an empty stage.
 4. At each line, action, insert and pause, try the next moment immediately.
    What specific inference, feeling, spatial fact or future payoff is lost?
-   Try letting the listener react **during** the line or keeping both actors in
-   one view. A second account of a visible fact earns its place when it changes
+   Try letting the listener react **during** the line. Check that a reaction which
+   changes the decision still wins the frame there. A second account of a visible fact earns its place when it changes
    who knows, the cost, the meaning or the decision. Preserve a revealing lie,
    a change in trust and a silence in which a person makes up their mind.
 5. Stop at the first readable consequence. Where an open threat carries into

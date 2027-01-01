@@ -392,7 +392,8 @@ function attentionIssues(scene, card, language, time = timing(card,scene,languag
   return issues;
 }
 
-const VISUAL_CUT_CONSTRAINT = /\b(?:hid(?:e|es|den|ing)|conceal\w*|occlud\w*|obstruct\w*|block(?:s|ed|ing)|out of (?:sight|view|frame)|off[- ]?(?:screen|axis)|cannot (?:see|read|show)|can't (?:see|read|show)|illegible|unreadable|too (?:small|far|wide|distant)|fine print|small (?:text|print|date|number|detail|lettering)|read(?:able)? (?:date|text|number|clasp|inscription|mark|screen|note)|engrav\w*|clasp|withhold\w*|without revealing|before revealing|spoil\w*|unseen by|behind (?:him|her|them|the)|back turned|opposite (?:side|angle|direction)|reverse (?:view|angle) reveals)\b|가려|가리|보이지\s*않|안\s*보이|숨기|숨겨|읽을\s*수\s*없|읽히지\s*않|글씨|글자|작아|판독|식별|각인|잠금장치|시선\s*밖|프레임\s*밖|화면\s*밖|등\s*뒤|반대편|먼저\s*노출|스포일러|몰래/iu;
+// Concrete visual reasons a shared frame or continuous move cannot deliver both beats.
+const VISUAL_CUT_CONSTRAINT = /\b(?:hid(?:e|es|den|ing)|conceal\w*|occlud\w*|obstruct\w*|block(?:s|ed|ing)|out of (?:sight|view|frame)|off[- ]?(?:screen|axis)|cannot (?:see|read|show|hold)|can't (?:see|read|show)|illegible|unreadable|too (?:small|far|wide|distant)|fine print|small (?:text|print|date|number|detail|lettering)|read(?:able)? (?:date|text|number|clasp|inscription|mark|screen|note)|engrav\w*|clasp|withhold\w*|without revealing|before revealing|spoil\w*|unseen by|behind (?:him|her|them|the)|back turned|opposite (?:side|angle|direction)|reverse (?:view|angle) reveals|cannot be (?:seen|read|shown)|upstag\w*|(?:face|expression|reaction|change)\b[^.;]{0,40}\b(?:smaller than|los(?:es?|ing) to)|smaller than[^.;]{0,30}\b(?:face|figure|action)|(?:is|are|as|stays?|remains?|makes?|leaves?)\b[^.;]{0,20}\b(?:small|tiny)(?: [\w-]+)? (?:face|figure)|(?<!no )(?:larger|bigger|louder|competing)\b[^.;]{0,40}\b(?:wins?|takes?|dominates?))\b|(?:얼굴|인물|사람|동작|변화)[^.]{0,12}(?:더\s*커서|밀리|밀린|밀려|묻히|묻힌|묻혀|보다\s*작)|가려|가리|보이지\s*않|안\s*보이|숨기|숨겨|읽을\s*수\s*없|읽히지\s*않|글씨|글자|작아|판독|식별|각인|잠금장치|시선\s*밖|프레임\s*밖|화면\s*밖|등\s*뒤|반대편|먼저\s*노출|스포일러|몰래/iu;
 const hasVisualCutConstraint = words => text(words) && VISUAL_CUT_CONSTRAINT.test(words);
 
 function cardIssues(scene, card, language, first, timings) {
@@ -626,7 +627,7 @@ function sceneIssues(scene, cards, language, complete = false, timings) {
       found.push({level:'warn',code:'fragmented_exchange_review',where:ids[0],ids,
         what:'fragmented_exchange_review: ' + ids.join(' → ') + ' splits one continuous place into ' +
           fragRun.length + ' short cuts (~' + Number(fragSeconds.toFixed(2)) + 's total; route ceiling ' + ceiling +
-          's). Test staging speaker, listener reaction, handled prop and bystander together in one shared view, continuous camera move or ordered moments first; keep only cuts whose evidence a shared view hides or makes illegible and state that visual constraint in boundaryBefore.keepCutReason.'});
+          's). Name the change each cut lets the viewer see. Join the cuts that only follow a speaker, pose or prop. Keep a cut whose change a shared view hides, makes illegible or leaves smaller than a competing face or action, and say which in boundaryBefore.keepCutReason.'});
     }
     fragRun = [];
     fragSeconds = 0;

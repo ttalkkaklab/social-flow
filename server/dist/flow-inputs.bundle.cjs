@@ -6065,7 +6065,7 @@ var momentSchema = external_exports.object({
 var momentsSchema = external_exports.array(momentSchema).min(1);
 var boundaryBeforeSchema = external_exports.object({
   kind: external_exports.enum(["scene_start", "setup_cut", "time_cut", "editorial_cut", "duration_cut"]),
-  keepCutReason: external_exports.string().trim().min(1).optional().describe("For a short continuous exchange, name evidence a shared view would conceal or a production limit that requires this cut."),
+  keepCutReason: external_exports.string().trim().min(1).optional().describe("For a short continuous exchange, name the change a shared view would hide, make illegible or leave smaller than a competing face or action, or the production limit that requires this cut."),
   reason: external_exports.string().trim().min(1)
 }).strict();
 var nonEmpty = external_exports.string().trim().min(1);

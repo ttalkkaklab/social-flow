@@ -13,7 +13,7 @@ import * as fs from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {pcmToWav} from '../dist/media-utils.js';
-import {setupProject} from './workflow-fixture.mjs';
+import {attended,setupProject} from './workflow-fixture.mjs';
 import {planImage} from '../dist/image-routing.js';
 import {flowSession} from '../dist/flow-session.js';
 import {manageVideoPreview,skipVideoPreview} from '../dist/video-preview.js';
@@ -63,11 +63,11 @@ async function fixture(t,scoped=false) {
       if (!members.length) continue;
       const packet=cameraReviewPacket(episode,loaded,s.no);
       const needsFix=verdict==='ready' && packet.lastReview?.verdict==='needs_changes';
-      recordSceneCameraReview(episode,loaded,s.no,packet.revision,{
+      recordSceneCameraReview(episode,loaded,s.no,packet.revision,attended({
         reviewer:'Independent QA',independent:true,verdict,
         assessments:members.map(c=>({shotIds:[c.id],observation:'Verified '+c.id,alternative:'Alternative angle.',reason:'Intent matched.'})),
         ...(needsFix?{corrections:corrections??'Resolved findings.'}:{}),
-      });
+      }));
     }
   };
   const write=()=>{writeOnly();try{review('ready');}catch{}};
@@ -1873,10 +1873,10 @@ test('an impossible required frame parks only its own entry in an independent ba
   writeOnly();
   const loaded=readBoard(join(batch.episode,'storyboard','scenes.js')).win;
   const packet=cameraReviewPacket(batch.episode,loaded,1,undefined,'s0002');
-  recordSceneCameraReview(batch.episode,loaded,1,packet.revision,{
+  recordSceneCameraReview(batch.episode,loaded,1,packet.revision,attended({
     reviewer:'Independent QA',independent:true,verdict:'ready',
     assessments:[{shotIds:['s0002'],observation:'The shore and boat are visible.',alternative:'Widen to the bay.',reason:'The shore establishes the route.'}],
-  },undefined,'s0002');
+  }),undefined,'s0002');
   for(const entry of batch.entries) {
     const plan=await call('diff',{...scope,part:entry.part});
     if(entry.part==='s0001')assert.ok(plan.blockers.includes('moment_coverage_conflict'),plan.blockers.join(','));

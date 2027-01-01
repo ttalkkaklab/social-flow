@@ -756,8 +756,8 @@ function mountKnowledge(settings, word) {
       'Frame both people across a doorway. One must step aside before the other can enter.')],
     [word('시선과 반응','Reaction'),word('“들어와도 돼요?”라는 말이 끝나도 듣는 사람을 봅니다. 손잡이를 쥔 손이 풀리고 시선이 마주칠 때까지 기다립니다.',
       'Stay on the listener after “May I come in?” Hold until their grip loosens on the door handle and their eyes meet.')],
-    [word('컷을 바꿀 때','When to cut'),word('화자가 바뀌어도 두 사람의 표정이 보이면 구도를 유지합니다. 손에 숨긴 열쇠가 거절의 이유라면 열쇠를 별도 인서트로 보여줍니다.',
-      'Keep both faces in frame as speakers change. Cut to an insert of the hidden key if it explains the refusal.')]
+    [word('컷을 바꿀 때','When to cut'),word('말하는 사람만 바뀌면 구도를 유지합니다. 거절을 듣고 무너지는 얼굴은 혼자 잡습니다. 손에 숨긴 열쇠가 거절의 이유라면 열쇠를 별도 인서트로 보여줍니다.',
+      'Keep the frame when only the speaker changes. Hold the face that falls at the refusal alone. Cut to an insert of the hidden key if it explains the refusal.')]
   ]);
   genre('action',word('액션','Action'),[
     [word('공간과 방향','Geography'),word('와이드 샷으로 달리는 사람과 추격자, 출구를 함께 보여줍니다. 다음 구도에서도 출구를 향하는 방향을 유지합니다.',

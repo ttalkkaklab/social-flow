@@ -103464,9 +103464,9 @@ function emotionShiftAdvice(card, isV2 = false) {
     endSize && (TIGHT_SCALES.has(endSize) || endSize === "mcu") || ["cu", "mcu", "choker", "ecu"].includes(cropScale(p.landing?.crop) ?? "")
   );
   if (p.cutRole === "reaction" || !isStatic2 && tightLanding || !isWide && (!isStatic2 || tightLanding)) return advice;
-  const contractNote = isV2 ? ' On v2 boards, test co-staging in this continuous shot first; preserve a justified short cut with boundaryBefore.kind "editorial_cut" or "setup_cut" plus a specific keepCutReason naming what the shared view hides or makes unreadable, restaged via shot_composition_preview without duplicating beats or lines (save new shot feel/info first).' : "";
+  const contractNote = isV2 ? ' On v2 boards a separate view is a short cut with boundaryBefore.kind "editorial_cut" or "setup_cut" plus a keepCutReason naming what the shared view hides, makes unreadable or upstages, restaged via shot_composition_preview without duplicating beats or lines (save new shot feel/info first).' : "";
   advice.push(
-    `Emotional shift detected in "${p.feel}" while staged as ${p.size ?? "unspecified"}/${p.cameraWork?.technique ?? "unspecified"}. First test staging the cause and turning expression together in this continuous run (closer shared framing, motivated camera move/reframe or tight landing) before splitting a reaction cut (cutRole: "reaction").` + contractNote
+    `Emotional shift detected in "${p.feel}" while staged as ${p.size ?? "unspecified"}/${p.cameraWork?.technique ?? "unspecified"}. Name whose change carries the turn. If something else in this frame is as large or louder, compare a view of that person alone (cutRole: "reaction"), an over-the-shoulder view where they dominate and a move that lands before the change.` + contractNote
   );
   return advice;
 }
@@ -103527,9 +103527,9 @@ function insertDetailAdvice(card, isV2 = false) {
     missing.push(spec.label);
   }
   if (!missing.length) return [];
-  const contractNote = isV2 ? ' On v2 boards, test co-staging in this continuous shot first; preserve a justified short insert with boundaryBefore.kind "editorial_cut" or "setup_cut" plus keepCutReason naming what the shared view hides or cannot keep legible, restaged via shot_composition_preview without duplicating beats or lines (save new shot feel/info first).' : "";
+  const contractNote = isV2 ? ' On v2 boards an insert is a short cut with boundaryBefore.kind "editorial_cut" or "setup_cut" plus a keepCutReason naming what the shared view hides or cannot keep legible, restaged via shot_composition_preview without duplicating beats or lines (save new shot feel/info first).' : "";
   return [
-    `Narrative detail (${missing.join(", ")}) appears in info/moments/props, but ${p?.size ?? "current"} framing does not isolate it clearly. First test foreground framing, rack focus or a tight continuous landing/guide with readable timing before splitting a dedicated insert cut (cutRole: "insert", tight cu/ecu).` + contractNote
+    `Narrative detail (${missing.join(", ")}) appears in info/moments/props, but ${p?.size ?? "current"} framing does not isolate it clearly. Compare foreground framing, rack focus or a tight landing with a dedicated insert cut (cutRole: "insert", tight cu/ecu), and keep the least disruptive one that lets it be read in time.` + contractNote
   ];
 }
 function depthIntentFindings(card, opening = "", hint = directingFromIntent(card.shot, opening)) {
@@ -103599,7 +103599,7 @@ function sizeIntentFindings(card) {
         const dir = actualRank < hintRank ? "wider" : "closer";
         findings.push({
           consequential: true,
-          message: `Shot size ${p.size} is ${dir} than feel/info suggests (${hint.size}). Confirm why ${p.size} keeps the cue legible, or align size (${hint.size}), angle (${hint.angleHint}), and movement (${hint.moveHint}) together.`
+          message: `Shot size ${p.size} is ${dir} than feel/info suggests (${hint.size}). Check that the person or thing that carries the change wins the frame at ${p.size}. If not, align size (${hint.size}), angle (${hint.angleHint}), and movement (${hint.moveHint}) together.`
         });
       }
     }
@@ -107569,7 +107569,7 @@ var init_shot_composition = __esm({
     momentsSchema = external_exports.array(momentSchema).min(1);
     boundaryBeforeSchema = external_exports.object({
       kind: external_exports.enum(["scene_start", "setup_cut", "time_cut", "editorial_cut", "duration_cut"]),
-      keepCutReason: external_exports.string().trim().min(1).optional().describe("For a short continuous exchange, name evidence a shared view would conceal or a production limit that requires this cut."),
+      keepCutReason: external_exports.string().trim().min(1).optional().describe("For a short continuous exchange, name the change a shared view would hide, make illegible or leave smaller than a competing face or action, or the production limit that requires this cut."),
       reason: external_exports.string().trim().min(1)
     }).strict();
     guideHeading = "Keep one uninterrupted shot. Follow these states in order without cuts: ";
@@ -108901,20 +108901,30 @@ function assertConsequentialConflictsReviewed(packet, review2, recorded) {
     }
   }
 }
+function assertAttention(review2, approved) {
+  const seen = /* @__PURE__ */ new Set();
+  const missing = approved.filter((id8) => {
+    const row3 = review2.assessments.find((r5) => r5.shotIds.includes(id8));
+    if (!row3?.attention || row3.shotIds.length !== 1) return true;
+    const fields3 = [row3.attention.first, row3.attention.change, row3.attention.rival].map(plainWords), key = JSON.stringify(fields3);
+    return superficial(fields3) || seen.has(key) || !seen.add(key);
+  });
+  if (missing.length) throw new Error("camera_review_attention: " + missing.join(", ") + " each need a row of their own with attention: first (what drew your eye before you read the intent), change (what looks different before and after the trigger, and on whom) and rival (the strongest competing face or action and why it loses). Record needs_changes when the rival wins the frame.");
+}
 function validateReview(packet, review2, isV2, recorded = false) {
   const ids2 = new Set(packet.shots.map((s2) => s2.id));
   const assessed = new Set(review2.assessments.flatMap((row3) => row3.shotIds));
   if (assessed.size !== ids2.size || [...ids2].some((id8) => !assessed.has(id8)))
     throw new Error("camera_review_coverage: cover exactly the shots in the prepared scene");
   if (review2.verdict === "ready" && isV2) {
-    const normalize3 = (value2) => value2?.normalize("NFC").trim().toLowerCase().replace(/\s+/g, " ").replace(/[.!?]+$/, "") || "";
+    const normalize2 = (value2) => value2?.normalize("NFC").trim().toLowerCase().replace(/\s+/g, " ").replace(/[.!?]+$/, "") || "";
     const intentions = new Map(packet.shots.map((s2) => {
-      const info = normalize3(s2.info);
+      const info = normalize2(s2.info);
       return [s2.id, JSON.stringify([
-        normalize3(s2.feel),
-        info === normalize3(s2.camera?.view?.subject) ? "" : info,
-        normalize3(s2.landing?.subject),
-        normalize3(s2.landing?.crop)
+        normalize2(s2.feel),
+        info === normalize2(s2.camera?.view?.subject) ? "" : info,
+        normalize2(s2.landing?.subject),
+        normalize2(s2.landing?.crop)
       ])];
     }));
     for (const row3 of review2.assessments) {
@@ -108931,12 +108941,11 @@ function validateReview(packet, review2, isV2, recorded = false) {
   const missing = missingCameraDecisions(coverage, review2);
   if (missing.length) throw new Error(cameraDecisionRequired(coverage, missing));
   assertConsequentialConflictsReviewed(packet, review2, recorded);
-  const normalize2 = (s2) => s2.normalize("NFC").toLowerCase().replace(/[\p{P}\s]+/gu, " ").trim();
   const seenRows = /* @__PURE__ */ new Set();
   const seenShots = /* @__PURE__ */ new Set();
   for (const row3 of review2.assessments) {
-    const fields3 = [row3.observation, row3.alternative, row3.reason].map(normalize2);
-    if (fields3.some((s2) => !s2 || SUPERFICIAL_RESOLUTION_RE.test(s2) || /^(?:n a|none|tbd|todo|확인|좋음|통과|적절|이상 없음|문제 없음|오케이|승인)$/u.test(s2)) || new Set(fields3).size !== fields3.length || isV2 && seenRows.has(JSON.stringify(fields3))) {
+    const fields3 = [row3.observation, row3.alternative, row3.reason].map(plainWords);
+    if (superficial(fields3) || isV2 && seenRows.has(JSON.stringify(fields3))) {
       throw new Error("camera_review_superficial: " + row3.shotIds.join(", ") + " needs a visible cue, a different framing or move, and a reason tied to the cue.");
     }
     seenRows.add(JSON.stringify(fields3));
@@ -108947,7 +108956,9 @@ function validateReview(packet, review2, isV2, recorded = false) {
   }
 }
 function recordSceneCameraReview(episode, board, sceneNo, expectedRevision, input2, expectedFileHash, shotId) {
-  const { openShotIds, ...review2 } = cameraAssessment.parse(input2);
+  const { openShotIds, ...reading } = cameraAssessment.parse(input2);
+  const attention = Object.fromEntries(reading.assessments.flatMap((row3) => row3.attention ? row3.shotIds.map((id8) => [id8, row3.attention]) : []));
+  const review2 = { ...reading, assessments: reading.assessments.map(({ attention: _attention, ...row3 }) => row3) };
   const previous = receiptAt(episode, sceneNo, void 0, shotId);
   const notes = playbackNotes().receipt(join19(episode, "storyboard"), sceneNo);
   const context3 = cameraContext(episode, board);
@@ -108957,10 +108968,12 @@ function recordSceneCameraReview(episode, board, sceneNo, expectedRevision, inpu
   const ownShots = load10("../../skills/storyboard/references/shot-video.js").isShotVideo(board);
   if (openShotIds && (review2.verdict !== "needs_changes" || shotId || !ownShots || openShotIds.some((id8) => !packet.shots.some((s2) => s2.id === id8))))
     throw new Error("camera_review_open_shots: list shots of the reviewed scene that have to change, with verdict needs_changes on a shot-video board.");
-  validateReview(packet, review2, load10("../../skills/storyboard/references/shot-moments.js").composed(board));
+  const isV2 = load10("../../skills/storyboard/references/shot-moments.js").composed(board);
+  validateReview(packet, review2, isV2);
   const sceneObj = board.STRUCTURE?.scenes?.find((s2) => s2.no === sceneNo);
   const sceneCards = (board.SCENES ?? []).filter((s2) => s2.scene === sceneNo);
   const approves = (id8) => review2.verdict === "ready" || !!openShotIds && !openShotIds.includes(id8);
+  if (isV2) assertAttention(reading, (shotId ? sceneCards.filter((s2) => s2.id === shotId) : sceneCards).map((card, i2) => ({ card, id: card.id ?? "shot-" + (i2 + 1) })).filter(({ card, id: id8 }) => approves(id8) && isPhotographicShot(sceneObj, card)).map(({ id: id8 }) => id8));
   const rejected = previous.record?.verdict === "needs_changes" ? previous.record : void 0;
   const named2 = rejected?.diagnostics?.openShotIds;
   const resolves = !!rejected && (named2 ?? packet.shots.map((s2) => s2.id)).some(approves);
@@ -108984,7 +108997,7 @@ function recordSceneCameraReview(episode, board, sceneNo, expectedRevision, inpu
     revision: packet.base,
     directionRevision: packet.directionRevision,
     pictures: packet.pictures,
-    diagnostics: { ...packet.diagnostics, ...ownShots ? { scoped } : {}, ...openShotIds ? { openShotIds } : {} },
+    diagnostics: { ...packet.diagnostics, ...ownShots ? { scoped } : {}, ...openShotIds ? { openShotIds } : {}, ...Object.keys(attention).length ? { attention } : {} },
     shotDirections,
     ...rejectedShots ? { rejectedShots } : {},
     ...approvedBaseline2 ? { approvedBaseline: approvedBaseline2 } : {},
@@ -109160,7 +109173,7 @@ function requireSceneCameraReviews(episode, board, sceneNumbers, guards, collect
     }
   }
 }
-var load10, text3, conflictResolution, assessment, cameraAssessment, pictureEvidence, shotDirectionSnapshotSchema, receiptSchema4, MAX_EVIDENCE_BYTES, receiptFile, directsCamera, actionSentences, cameraDecisionRequired, DIAGNOSTICS, samePictures, sameEvidence, unrevised, observation, SUPERFICIAL_RESOLUTION_RE;
+var load10, text3, conflictResolution, assessment, cameraAssessment, pictureEvidence, shotDirectionSnapshotSchema, receiptSchema4, MAX_EVIDENCE_BYTES, receiptFile, directsCamera, actionSentences, cameraDecisionRequired, DIAGNOSTICS, samePictures, sameEvidence, unrevised, observation, SUPERFICIAL_RESOLUTION_RE, plainWords, superficial;
 var init_scene_camera_review = __esm({
   "src/scene-camera-review.ts"() {
     "use strict";
@@ -109192,7 +109205,12 @@ var init_scene_camera_review = __esm({
       alternative: text3,
       reason: text3,
       modelDiscretion: external_exports.literal(true).optional().describe("For one legacy shot without a camera decision, explicitly leave its camera to the model and explain why."),
-      conflictResolutions: external_exports.array(conflictResolution).min(1).optional().describe("Required per unresolved conflict on this shot before recording ready without revising the board.")
+      conflictResolutions: external_exports.array(conflictResolution).min(1).optional().describe("Required per unresolved conflict on this shot before recording ready without revising the board."),
+      attention: external_exports.object({
+        first: text3.describe("What drew your eye first in the frame, or in the planned crop before pictures exist. Write it before reading feel, info or why."),
+        change: text3.describe("What looks different just before and just after the trigger, and on whom or what."),
+        rival: text3.describe("The strongest competing face, object or action, with its size when measured, and why it loses. Record needs_changes when it wins.")
+      }).strict().optional().describe("Required on a shot-video v2 board for each photographic shot this review approves, in a row of its own.")
     }).strict();
     cameraAssessment = external_exports.object({
       reviewer: text3,
@@ -109264,6 +109282,8 @@ var init_scene_camera_review = __esm({
       observedReads: observedReadsSchema.nullable().describe("Use null to clear the marks for this shot.")
     }).strict();
     SUPERFICIAL_RESOLUTION_RE = /^(?:ok|okay|fine|good|valid|pass|approved?|intentional(?:\s+hold)?|keep(?:\s+as\s+is|\s+static|\s+hold)?|no\s+change(?:\s+needed)?|acceptable|confirmed|looks?\s+(?:good|fine|ok))\.?$/iu;
+    plainWords = (s2) => s2.normalize("NFC").toLowerCase().replace(/[\p{P}\s]+/gu, " ").trim();
+    superficial = (fields3) => new Set(fields3).size !== fields3.length || fields3.some((s2) => !s2 || SUPERFICIAL_RESOLUTION_RE.test(s2) || /^(?:n a|none|tbd|todo|확인|좋음|통과|적절|이상 없음|문제 없음|오케이|승인)$/u.test(s2));
   }
 });
 
@@ -144817,10 +144837,10 @@ var episodeAuthoringTools = [
   authoringTool("character_memory_preview", "Preview memory changes", "Replay ordered episode entries without saving. Pin expectedHead, null initially. Use replaceFrom with the full corrected suffix. Review claims and reasons before acceptance.", memoryPreview, previewMemory),
   authoringTool("character_memory_stage", "Stage draft history", "Save an unpublished prefix for a dependent draft or historical correction. Copy the returned memory pin into the next scenario. Never advances the approved head.", memoryPreview, stageMemory),
   authoringTool("character_memory_accept", "Accept reviewed series history", "Only after explicit editorial approval. Repeat the preview input with expectedDigest and independent review. Publishes the complete edition atomically.", memoryAccept, acceptMemory),
-  authoringTool("shot_composition_preview", "Preview continuous shots", "Preview one scene per board head. Recompute after a write. Before splitting shots, time the actual spoken lines (via pictureBeats[].sourceSpeech, narration or plan-shot-runs.js) and check routeTiming against the verified video route ceiling \u2014 never guess shot counts from average clip lengths. Save viewer feel and evidence info first with storyboard_shot, then preview the ordered draft with those saved IDs. Test co-staging speakers, listener reactions, props and bystanders in one continuous shot up to min(14s, route maxSeconds) before cutting; preserve justified cuts with a specific visual/legibility keepCutReason. Choose size, why, angle and cameraWork from feel and info. Omit depth unless the beat depends on focus, and inspect directingGuides and cross-scene/cycle findings before saving. Send a ready proposalId and the same draft to storyboard_shot.", compositionPreviewSchema, previewShotComposition),
+  authoringTool("shot_composition_preview", "Preview continuous shots", "Preview one scene per board head. Recompute after a write. Before splitting shots, time the actual spoken lines (via pictureBeats[].sourceSpeech, narration or plan-shot-runs.js) and check routeTiming against the verified video route ceiling \u2014 never guess shot counts from average clip lengths. Save viewer feel and evidence info first with storyboard_shot, then preview the ordered draft with those saved IDs. Name whose change carries each turn, keep the rest of the exchange in one continuous shot up to min(14s, route maxSeconds), and give that change a view where it wins the frame. A cut needs a specific keepCutReason: what the shared view hides, makes illegible or upstages. Choose size, why, angle and cameraWork from feel and info. Omit depth unless the beat depends on focus, and inspect directingGuides and cross-scene/cycle findings before saving. Send a ready proposalId and the same draft to storyboard_shot.", compositionPreviewSchema, previewShotComposition),
   authoringTool("story_read", "Read episode story", "Check cutReview for the ordered fiction events and possible repetitions. Read the five storyStages, episode synopsis, detailed story and their revision hashes. Inspect knowledge for the evidence behind each character\u2019s decisions. Read promiseCoverage for the question, performed evidence and open series questions. Show synopsisPresentation for a reviewed synopsis. Use synopsisFindings to repair a draft. Before writing lines read cast: each character\u2019s sheet speech notes (sheet.missing lists what the sheet leaves open) and precedent, the first and last line they spoke to each listener in the previous episode with its delivery note. previous.state is same, changed or unpinned against the revision the synopsis pinned; changed and unpinned lines are reference, not confirmed canon. Pass previous when no saved synopsis names the earlier episode.", storyRead, readStory),
   authoringTool("story_write", "Write episode story", "Before writing prose, save storyStages alone with expectedStoryStagesSha256 (null for a new plan). Use the returned storyStagesSha256, synopsisSha256, detailSha256 and boardSha256 for the next applicable guards. To revise synopsis or detail send {expectedSha256,edits:[{find,replace}]} with unique literal matches in original document order. Retry only corrected edits. For fiction mark character access and uncertainty on performed events. Inspect story_read.knowledge. For fast fiction include scenario-json.pacing. Resolve story_read.pacing findings with the writer before handoff. Use detail.lineEdit with 1-based beat and event positions, the current hashes and the replacement text.", storyWrite, writeStory),
-  authoringTool("scene_camera_review", "Review scene camera direction", "Use status once for all scenes or sceneNos. Check an individual override with sceneNo and shotId. Inspect shotOverrides and reuse ready receipts in their own scope. blockedBy lists board defects no reader can approve. Fix them before asking for a review. An empty list approves nothing. On a shot-video board one scene reading also approves each shot that has its own assessment row. After a later edit recheckShotIds lists the shots left to read. Prepare those as shot scopes. An empty list leaves no shot to read. A camera pair, a shared take and storyboard_apply prompt edits still need the scene receipt. Without that list read the whole scope: changedShotIds and sharedChanged say where to look first, and changeScope unknown means they cannot tell. When only some shots fail, record needs_changes with openShotIds so the others stay approved. Prepare and independently review each remaining scope, then record against its revision. Send several scopes as items, each with its own reader findings, and retry only the failed rows. Inspect crossSceneContext and unresolvedConflicts across scene boundaries and cycles. Give separate observations and alternatives for different viewer intentions. V2 photographic shots need viewer intent, size, angle and camera work. Validate depth when specified or required by a focus effect. Fix missing evidence and requiresRead conflicts before ready. For a deliberate exception give a separate visual justification per shot, code and momentId in conflictResolutions. Cover all parts before authoring prompts. Use observe to save measured playback intervals without rewriting the board.", cameraReview, reviewCamera),
+  authoringTool("scene_camera_review", "Review scene camera direction", "Use status once for all scenes or sceneNos. Check an individual override with sceneNo and shotId. Inspect shotOverrides and reuse ready receipts in their own scope. blockedBy lists board defects no reader can approve. Fix them before asking for a review. An empty list approves nothing. On a shot-video board one scene reading also approves each shot that has its own assessment row. After a later edit recheckShotIds lists the shots left to read. Prepare those as shot scopes. An empty list leaves no shot to read. A camera pair, a shared take and storyboard_apply prompt edits still need the scene receipt. Without that list read the whole scope: changedShotIds and sharedChanged say where to look first, and changeScope unknown means they cannot tell. When only some shots fail, record needs_changes with openShotIds so the others stay approved. Prepare and independently review each remaining scope, then record against its revision. Send several scopes as items, each with its own reader findings, and retry only the failed rows. Inspect crossSceneContext and unresolvedConflicts across scene boundaries and cycles. Give separate observations and alternatives for different viewer intentions. On a v2 board each photographic shot a review approves needs its own row with attention (first, change, rival). V2 photographic shots need viewer intent, size, angle and camera work. Validate depth when specified or required by a focus effect. Fix missing evidence and requiresRead conflicts before ready. For a deliberate exception give a separate visual justification per shot, code and momentId in conflictResolutions. Cover all parts before authoring prompts. Use observe to save measured playback intervals without rewriting the board.", cameraReview, reviewCamera),
   authoringTool("prompt_read", "Read episode prompts", "Read image drafts, video prompts and revisions. sceneNos narrows every list to those scenes. For videoPromptScope=shot (STORY.shotVideoVersion 1 or 2), videoPrompts lists one row per generated shot with its shot ID in part. Each call lists spoken turns in performance order. Resolve shot_acting_required on the board before writing. Where the prompt names speakers with {id.voice} lines, write the cue of a turn unchanged above its speaker line. A localCue is in the story language: Flow adds it itself and such a line cannot carry it. Return a cueIssue to the director. Only scene_or_part boards share a prompt across a scene or part. Match sceneNo and part to videoCameraPlans for holds, cues, paths and landings. sceneCameraRanges gives inclusive storyboard shot numbers. cameraPromptIssue identifies missing or conflicting directions.", promptRead, readPrompts),
   authoringTool("prompt_write", "Write episode prompts", "Save image and video drafts against the reviewed board and refresh its existing review page. Copy sceneNo and part from prompt_read.videoPrompts. Each spoken turn needs an English acting.direction on the board (shot_acting_required). For videoPromptScope=shot every video prompt requires a shot ID in part (scene_shot_required). Save its opening image under shot_reference and later images by guideFrame. The Prompt tab shows generation text and history. A reviewWarning means the save succeeded and the display needs a refresh.", promptWrite, writePrompts),
   authoringTool(
@@ -144834,7 +144854,7 @@ var episodeAuthoringTools = [
 var storyboardAliases = [
   { name: "storyboard_sequence", source: "story_sequence", description: "Write one sequence per change. Include actor, question, stakes, answerEvent, mustUnderstand and six steps by performance key. Patch by ID with expectedSha256. Read sequences and sequenceReview. For a new generated board, next call storyboard_scene with shotVideoVersion: 2 and scenes: [] before adding shots. Keep the saved version on existing episodes." },
   { name: "storyboard_scene", source: "story_scene", description: 'After storyboard_sequence on a new generated board, call with shotVideoVersion: 2 and scenes: [] before adding shots. Then group ready scenes and their outgoing edits in scenes[]. Put cameraWork on each shot. For staged action set videoDirection.stagedAction and plan each exchange as start, change and reaction pictureBeats with action {exchange, phase}. Only on boards without shotVideoVersion, give each picture beat a camera state in directionDefaults: a full move in cameraMoves with technique, cue, target, physical path and end; a micro move (amplitude "micro", scale on a dolly) for a wordless realization or decision; a reasoned hold in cameraHolds; cameraRest locked or unset for the rest. Pass sceneCameraVersion: 2 to raise a version 1 board. Set scenes[].render with mode, purpose and a visible reason. Read sceneRenderFindings. Read the last action into the next opening picture and sound. Set exitTransition on the scene, entryTransition on an incoming part, and transitionCue on an incoming shot within a take. A reaction can cut directly. For a J-cut place the incoming line or storyboard_shot openingSound inside the lead and leave a moving outgoing reaction. Use a dissolve for a visual link, a black or white dip for a motivated break, or a directional effect with a clear landing. Give every effect except cut or end a reason. The final scene takes cut, end or a dip. Inspect storyboard_read level=direction for sceneExits and sceneExitFindings before handoff.' },
-  { name: "storyboard_shot", source: "story_shot", description: "Group ready shots in shots[] per pass. Time actual dialogue lines and check verified route limits before allocating shot IDs \u2014 never map one beat/prop/reaction/bystander per shot or guess shot counts from average durations. First save each planned continuous run with scene, summary, place, feel and info alone. Then use its saved id and the same intent to choose opening size, why and cameraWork. On a v2 board group ordered moments (including speaker turns, co-staged listener reactions, prop handling, bystanders and action references) on one continuous shot up to min(14s, route maxSeconds). State boundaryBefore and a concrete visual/legibility keepCutReason for justified cuts. completeScene checks coverage. Legacy boards keep one opening per beat. Write guideFrames with cameraAnchor start, optional via, and end for its scene move. A guide card adds no cut, duration or repeated speech. Plan one opening image per shot. Write continuous action, reaction and outcome as video direction. Give a new camera setup its own shot and opening. For a native sound leading a J-cut, give openingSound its audible event and onset in seconds." }
+  { name: "storyboard_shot", source: "story_shot", description: "Group ready shots in shots[] per pass. Time actual dialogue lines and check verified route limits before allocating shot IDs \u2014 never map one beat/prop/reaction/bystander per shot or guess shot counts from average durations. First save each planned continuous run with scene, summary, place, feel and info alone. Then use its saved id and the same intent to choose opening size, why and cameraWork. On a v2 board group ordered moments (including speaker turns, listener reactions, prop handling, bystanders and action references) on one continuous shot up to min(14s, route maxSeconds) while the deciding change wins the frame. Otherwise give that change its own view and state boundaryBefore with a concrete keepCutReason. completeScene checks coverage. Legacy boards keep one opening per beat. Write guideFrames with cameraAnchor start, optional via, and end for its scene move. A guide card adds no cut, duration or repeated speech. Plan one opening image per shot. Write continuous action, reaction and outcome as video direction. Give a new camera setup its own shot and opening. For a native sound leading a J-cut, give openingSound its audible event and onset in seconds." }
 ];
 
 // src/tools-research.ts
@@ -158803,7 +158823,7 @@ var storyboardShotInput = {
         lineNeutral: { const: true, description: "A measured view on the axis." },
         lineCrossing: zodToJsonSchema(lineCrossingSchema, { $refStrategy: "none" }),
         coverage: zodToJsonSchema(coverageSchema, { $refStrategy: "none" }),
-        info: { type: "string", description: "What the viewer learns from this shot and who notices it first." },
+        info: { type: "string", description: "What the viewer learns from this shot, whose face, body, object or empty place shows it, and who notices it first." },
         feel: { type: "string", description: "What the viewer expects and how a visible cue changes that feeling. Set before choosing framing and movement." },
         motionGraphic: {
           type: "object",
@@ -163172,7 +163192,7 @@ Set feel (viewer response) and info (discovery). Set view with subject, crop, mo
 
 Omit depth by default, including on close-ups. Add it only when focus or simultaneous clarity across planes serves feel and info. For a rack focus, match depth.focus to focus.from and give focus.to and focus.on in English.
 
-Size is distance (els \u2026 ecu). Record single/two/three/group in arrangement and insert/reaction/cutaway in cutRole. Set size and view.crop together when changing the crop. Person shots keep anatomical size boundaries even with a view; set view.subjectType to object or detail when the subject is a prop or body detail despite a character being in the cast. Explicit contradictory crop declarations fail image planning with shot_framing_conflict. Composition labels two/three/ots/pov/back/cutaway/reaction carry no crop; new boards use a distance with view. The catalogue includes guidance for adjacent shots and vertical framing.
+Size is distance (els \u2026 ecu). Record single/two/three/group in arrangement and insert/reaction/cutaway in cutRole. Set size and view.crop together when changing the crop. Person shots keep anatomical size boundaries even with a view; set view.subjectType to object or detail when the subject is a prop or body detail despite a character being in the cast. A whole face is a person, not a detail. Explicit contradictory crop declarations fail image planning with shot_framing_conflict. Composition labels two/three/ots/pov/back/cutaway/reaction carry no crop; new boards use a distance with view. The catalogue includes guidance for adjacent shots and vertical framing.
 
 Set move per shot on shotVideoVersion 1 or 2. Only scene-owned cameras use directionDefaults.cameraMoves. On still_camera, move is a still effect. Legacy shot moves synchronize visual.camera.movement. Route changes drop the old route's movement. A different move replaces its speed, extent, target, cue and landing. Reapplying the same move keeps the supplied details. Video moves take slow/steady/fast and an English target; rack focus takes English from/to subjects. accents lays camera.speed-ramp or camera.impact-shake over the move, each with the English moment it fires on; they reach the video prompt as one sentence each, and a hero landing is camera.static + angle ground + an impact shake on the landing. A new size without why drops the old why. A still hold is deliberate, not an unset move.
 

@@ -125,7 +125,7 @@ function inspectCuts(units) {
   let run=[];
   function flush() {
     if (run.length>=4 && run.some(u=>u.cues.some(spoken))) warn('cut_dialogue_run',run.map(u=>u.id),
-      'Try the exchange in a shared view, including silent listener reactions, handled props and bystanders. Which response changes the decision or needs a separate angle?');
+      'Which response changes the decision, and does it win the frame where it lands? Give that one the view it needs and keep the rest of the exchange together.');
     run=[];
   }
   const recent=new Map();
