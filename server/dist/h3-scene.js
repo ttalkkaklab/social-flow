@@ -6,6 +6,7 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import { completeShotDirection, guideHeading, guideLayouts, orderedStates, shotComposition } from './shot-composition.js';
 import { genaiSceneFrames, genaiSceneSchema, H3_FRAMES, H3_SCENE_PICTURES, sceneLabels, resolveScenePrompt } from './genai-scene.js';
+import { genaiScenePromptLimit } from './astra-genai-video.js';
 import { nonEnglishOutsideQuotes, quotedSegments } from './prompt-language.js';
 import { assertCameraParagraphs, cameraDirectionProblem, undeclared } from './scene-camera-review.js';
 import { compileSceneTimeline, sceneCoverage } from './scene-video.js';
@@ -17,6 +18,7 @@ import { assertSceneDialogue, hasVisualText, promptSpans, sceneTransitionWords, 
 import { continuityRecord, currentSceneVoice, resolveCharacterVoice, sampleOverlapWarnings, voiceDescription } from './video-voice.js';
 import { withoutOpeningCamera, withOpeningSoundCues, referenceDescription, referenceUsesByShot, attributeWords, cameraDrift, cameraPathUnconfirmed, cameraPromptSections, sceneCameraMoves, framesSpeakingFace, sceneShotNotes, sceneTurnDirection, sceneVoiceDirection, videoTextPolicy } from './video-prompt.js';
 const load = createRequire(import.meta.url);
+const lightingContract = () => load('../../skills/storyboard/references/lighting-contract.js');
 /** Use the board's own performance resolver for the episode-wide, one-based payoff reference. */
 function scenePayoff(board, shotIds) {
     const story = board.STORY;
@@ -681,80 +683,106 @@ export function composeH3Scene(episode, board, cards, direction, backgroundMusic
     const outcomeUses = outcome ? referenceUses.get(outcome + '.image') ?? [] : [];
     if (outcome && outcomeUses.every(use => use.shotId === last.id))
         placed.add(outcome);
-    let start = 0;
-    const beats = continuity.groups.map(group => {
-        const groupStart = start;
-        const groupWords = additionalDirection(group.action, shotCues.slice(start, group.throughCard).flat());
-        const shared = group.throughCard > groupStart + 1;
-        if (shared && groupWords)
-            sharedBeats.push(`Across shots ${groupStart + 1}–${group.throughCard}: ${groupWords}`);
-        const rows = [];
-        for (; start < group.throughCard; start++) {
-            const shot = timeline.shots[start];
-            shotActions.push({ shotId: shot.shotId, sourceAction: boardAction(cards[start], shot.action), modelAction: actions[start],
-                groupAction: group.action, usesGroupAction: !actions[start] });
-            const paragraph = [];
-            if (timeline.shots.length > 1)
-                paragraph.push('[Shot ' + (start + 1) + ']');
-            // A shot call's opening is the opening state its own direction states below, so it is said once.
-            if (start === 0)
-                paragraph.push('Opening composition ' + openingGuide + '.', 
-                // A shot whose start image shows nobody's head (shot-video.js shotCallView) is a detail: the model is told to stay inside it.
-                facelessUnit ? 'Keep the framing of ' + openingGuide + ' for the whole shot: a close frame with no face in it, and nobody else enters it.' : '', shotUnit ? '' : cards.length === 1 ? continuity.opening : additionalDirection(continuity.opening, [actions[start], groupWords]));
-            else if (start === cards.length - 1)
-                paragraph.push('Use ' + closingGuide + ' as the composition guide for this shot.');
-            if (start !== 0 && start !== cards.length - 1)
-                for (const id of shotGuides.get(shot.shotId) ?? []) {
-                    const label = '{' + id + '.image}';
-                    if (direction.stagedAction || requireOpenings ? actions[start].includes(label) : authored.includes(label) || placed.has(id))
-                        continue;
-                    const uses = referenceUses.get(id + '.image') ?? [];
-                    if (uses.every(use => use.shotId === shot.shotId))
-                        placed.add(id);
-                    paragraph.push('Use ' + label + ' as the composition guide for this shot.', referenceUsesByShot(uses.filter(use => use.shotId === shot.shotId), timeline.shotIds));
-                }
-            if (!shared && start === groupStart)
-                paragraph.push(groupWords);
-            // Ordinary board boundaries carry no cut time on ref2va. Keep an authored transition.
-            if (shot.transitionCue || !['open', 'hard_cut'].includes(shot.transition))
-                paragraph.push(grouped ? 'Cue for this view: ' + shot.transitionCue : sceneTransitionWords(shot));
-            // A detail framing describes the current camera. An "insert shot" in an action would direct another cut.
-            const framing = continuous ? shot.framing.replace(', insert shot.', '.') : shot.framing;
-            paragraph.push(shotDirectionWords({ ...shot, framing, action: actions[start] }));
-            const current = actionShots[start], next = actionShots[start + 1];
-            const contact = !['noncontact', 'solo', 'sustained', 'ensemble', 'stillness'].includes(owner?.videoDirection?.actionKind ?? '');
-            if (contact && current.phase === 'start' && next?.phase === 'change' && next.exchange === current.exchange)
-                paragraph.push('Show the motion up to the last instant before contact, then cut.');
-            if (contact && current.phase === 'change')
-                paragraph.push('Carry the motion forward from contact into the immediate response.');
-            const shotSound = mixDirection(shot.sound, musicCues, `Shot ${start + 1} score: `);
-            if (shotSound)
-                paragraph.push('Sound: ' + shotSound);
-            paragraph.push(...turns[start].map(line => linePrompt(line, cards[start])));
-            if (shot.closingState)
-                paragraph.push('End on ' + shot.closingState);
-            if (start === cards.length - 1) {
-                const covered = start === 0 ? [shot.closingState ?? ''] : [...shotCues[start], groupWords];
-                if (continuous)
-                    covered.push(cards[start].moments?.at(-1)?.visible ?? '');
-                const end = additionalDirection(continuity.closing, covered);
-                if (end)
-                    paragraph.push('Closing state: ' + end);
-                if (outcome) {
-                    paragraph.push('As the action resolves, match the resulting pose and positions in {' + outcome + '.image}.');
-                    if (placed.has(outcome))
-                        paragraph.push(referenceUsesByShot(outcomeUses, timeline.shotIds));
-                }
-            }
-            if (grouped) {
-                paragraph.push(guideNotes[start]);
-                rows.push(completeShotDirection(cards[start], paragraph.filter(Boolean).join('\n')));
-            }
-            else
-                rows.push(paragraph.filter(Boolean).join('\n'));
-        }
-        return rows.filter(Boolean).join('\n\n');
+    const fullSceneCardsForLight = Array.isArray(board.SCENES)
+        ? board.SCENES.filter(c => c.scene === cards[0]?.scene)
+        : cards;
+    const h3LightingLocks = cards.map((card) => {
+        const resolved = lightingContract().resolveShotLighting(owner, fullSceneCardsForLight.length ? fullSceneCardsForLight : cards, String(card.id ?? ''));
+        if (!resolved.structured)
+            return '';
+        const view = card.visual?.camera?.view;
+        const size = String(card.shot?.size ?? '');
+        const visibleFace = !['object', 'detail'].includes(view?.subjectType ?? '') && view?.mode !== 'rear' && !['els', 'ls'].includes(size);
+        return lightingContract().compileVideoLightingLock(resolved, { hasCharacterSheets: cast.size > 0, visibleFace });
     });
+    const hasStructuredH3Locks = h3LightingLocks.some(Boolean);
+    let start = 0;
+    const buildBeats = (includeLightingLocks) => {
+        let cur = 0;
+        const localSharedBeats = [];
+        const localShotActions = [];
+        const out = continuity.groups.map(group => {
+            const groupStart = cur;
+            const groupWords = additionalDirection(group.action, shotCues.slice(cur, group.throughCard).flat());
+            const shared = group.throughCard > groupStart + 1;
+            if (shared && groupWords)
+                localSharedBeats.push(`Across shots ${groupStart + 1}–${group.throughCard}: ${groupWords}`);
+            const rows = [];
+            for (; cur < group.throughCard; cur++) {
+                const shot = timeline.shots[cur];
+                localShotActions.push({ shotId: shot.shotId, sourceAction: boardAction(cards[cur], shot.action), modelAction: actions[cur],
+                    groupAction: group.action, usesGroupAction: !actions[cur] });
+                const paragraph = [];
+                if (timeline.shots.length > 1)
+                    paragraph.push('[Shot ' + (cur + 1) + ']');
+                // A shot call's opening is the opening state its own direction states below, so it is said once.
+                if (cur === 0)
+                    paragraph.push('Opening composition ' + openingGuide + '.', 
+                    // A shot whose start image shows nobody's head (shot-video.js shotCallView) is a detail: the model is told to stay inside it.
+                    facelessUnit ? 'Keep the framing of ' + openingGuide + ' for the whole shot: a close frame with no face in it, and nobody else enters it.' : '', shotUnit ? '' : cards.length === 1 ? continuity.opening : additionalDirection(continuity.opening, [actions[cur], groupWords]));
+                else if (cur === cards.length - 1)
+                    paragraph.push('Use ' + closingGuide + ' as the composition guide for this shot.');
+                if (cur !== 0 && cur !== cards.length - 1)
+                    for (const id of shotGuides.get(shot.shotId) ?? []) {
+                        const label = '{' + id + '.image}';
+                        if (direction.stagedAction || requireOpenings ? actions[cur].includes(label) : authored.includes(label) || placed.has(id))
+                            continue;
+                        const uses = referenceUses.get(id + '.image') ?? [];
+                        if (uses.every(use => use.shotId === shot.shotId))
+                            placed.add(id);
+                        paragraph.push('Use ' + label + ' as the composition guide for this shot.', referenceUsesByShot(uses.filter(use => use.shotId === shot.shotId), timeline.shotIds));
+                    }
+                if (!shared && cur === groupStart)
+                    paragraph.push(groupWords);
+                // Ordinary board boundaries carry no cut time on ref2va. Keep an authored transition.
+                if (shot.transitionCue || !['open', 'hard_cut'].includes(shot.transition))
+                    paragraph.push(grouped ? 'Cue for this view: ' + shot.transitionCue : sceneTransitionWords(shot));
+                // A detail framing describes the current camera. An "insert shot" in an action would direct another cut.
+                const framing = continuous ? shot.framing.replace(', insert shot.', '.') : shot.framing;
+                paragraph.push(shotDirectionWords({ ...shot, framing, action: actions[cur] }));
+                if (includeLightingLocks && h3LightingLocks[cur])
+                    paragraph.push(h3LightingLocks[cur]);
+                const current = actionShots[cur], next = actionShots[cur + 1];
+                const contact = !['noncontact', 'solo', 'sustained', 'ensemble', 'stillness'].includes(owner?.videoDirection?.actionKind ?? '');
+                if (contact && current.phase === 'start' && next?.phase === 'change' && next.exchange === current.exchange)
+                    paragraph.push('Show the motion up to the last instant before contact, then cut.');
+                if (contact && current.phase === 'change')
+                    paragraph.push('Carry the motion forward from contact into the immediate response.');
+                const shotSound = mixDirection(shot.sound, musicCues, `Shot ${cur + 1} score: `);
+                if (shotSound)
+                    paragraph.push('Sound: ' + shotSound);
+                paragraph.push(...turns[cur].map(line => linePrompt(line, cards[cur])));
+                if (shot.closingState)
+                    paragraph.push('End on ' + shot.closingState);
+                if (cur === cards.length - 1) {
+                    const covered = cur === 0 ? [shot.closingState ?? ''] : [...shotCues[cur], groupWords];
+                    if (continuous)
+                        covered.push(cards[cur].moments?.at(-1)?.visible ?? '');
+                    const end = additionalDirection(continuity.closing, covered);
+                    if (end)
+                        paragraph.push('Closing state: ' + end);
+                    if (outcome) {
+                        paragraph.push('As the action resolves, match the resulting pose and positions in {' + outcome + '.image}.');
+                        if (placed.has(outcome))
+                            paragraph.push(referenceUsesByShot(outcomeUses, timeline.shotIds));
+                    }
+                }
+                if (grouped) {
+                    paragraph.push(guideNotes[cur]);
+                    rows.push(completeShotDirection(cards[cur], paragraph.filter(Boolean).join('\n')));
+                }
+                else
+                    rows.push(paragraph.filter(Boolean).join('\n'));
+            }
+            return rows.filter(Boolean).join('\n\n');
+        });
+        return { beats: out, sharedBeats: localSharedBeats, shotActions: localShotActions };
+    };
+    const builtWithLocks = buildBeats(true);
+    start = cards.length;
+    sharedBeats.push(...builtWithLocks.sharedBeats);
+    shotActions.push(...builtWithLocks.shotActions);
+    let beats = builtWithLocks.beats;
     const shotReferenceImages = [];
     for (const [index, card] of cards.entries()) {
         const shotId = timeline.shotIds[index];
@@ -950,7 +978,22 @@ export function composeH3Scene(episode, board, cards, direction, backgroundMusic
         [scoped, ...added, ...(grouped ? [] : guideNotes.filter(note => !stored.includes(note)))].join('\n'), cards);
     const directed = continuous && !grouped ? completeShotDirection(cards[0], nativePrompt) : nativePrompt;
     const pace = load('../../skills/storyboard/references/action-exchanges.js').actionLead({ ...owner, videoDirection: direction }, cards);
-    const prompt = [directed, pace && !directed.includes(pace) ? pace : '', sourceSound].filter(Boolean).join('\n');
+    let prompt = [directed, pace && !directed.includes(pace) ? pace : '', sourceSound].filter(Boolean).join('\n');
+    // Respect H3's dynamic character cap: if adding structured lighting locks pushes a fresh prompt past the cap, drop them cleanly with a warning.
+    if (stored === undefined && hasStructuredH3Locks) {
+        const h3Cap = genaiScenePromptLimit('minimax-h3');
+        if (prompt.length > h3Cap) {
+            let trimmed = prompt;
+            for (const lock of h3LightingLocks) {
+                if (lock)
+                    trimmed = trimmed.replace('\n' + lock, '').replace(lock + '\n', '').replace(lock, '');
+            }
+            if (trimmed.length < prompt.length) {
+                prompt = trimmed;
+                warnings.push('scene_lighting_dropped: H3 prompt cap (' + h3Cap + ' chars) exceeded; structured lighting lock omitted — shorten shot prose to restore it.');
+            }
+        }
+    }
     if (!backgroundMusic)
         assertUnscoredPrompt(prompt, [...spoken]);
     if (explicitGuides) {

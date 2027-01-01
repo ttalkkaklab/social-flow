@@ -5569,6 +5569,7 @@ var load5 = (0, import_node_module8.createRequire)(__flowInputsUrl);
 
 // src/directing-resolver.ts
 var import_node_module9 = require("node:module");
+var loadResolverMod = (0, import_node_module9.createRequire)(__flowInputsUrl);
 var loadContract = (0, import_node_module9.createRequire)(__flowInputsUrl);
 
 // src/shot-composition.ts
@@ -5836,6 +5837,110 @@ var openingPositionsSchema = external_exports.array(external_exports.object({
 }).strict(), { required_error: "openingPositions required: inspect the opening image and describe each character and its reference images" }).describe("Required with MSR references. Identify every character in the opening scene, including silent listeners. Use [] only for a character-free scene.");
 var sceneText = external_exports.string().trim().min(1).refine((value) => !nonEnglishOutsideQuotes(value), "Write scene direction in English" + QUOTED_WORDS);
 var load7 = (0, import_node_module11.createRequire)(__flowInputsUrl);
+var lightingText = external_exports.string().trim().min(1).superRefine((value, ctx) => {
+  if (nonEnglishOutsideQuotes(value))
+    ctx.addIssue({ code: external_exports.ZodIssueCode.custom, message: "Write lighting direction in English" + QUOTED_WORDS });
+  if (/[{}]/.test(value))
+    ctx.addIssue({ code: external_exports.ZodIssueCode.custom, message: "Do not place template placeholders ({...}) inside lighting fields" });
+  const bg = load7("../../skills/storyboard/references/assemble-bg-prompt.js");
+  const banned = bg.bannedHits(value);
+  if (banned.length)
+    ctx.addIssue({ code: external_exports.ZodIssueCode.custom, message: `Banned camera-relative lighting wording "${banned[0].match}": ${banned[0].why}` });
+  const negs = bg.negDirectiveHits(value);
+  if (negs.length)
+    ctx.addIssue({ code: external_exports.ZodIssueCode.custom, message: `Avoid negative directive "${negs[0]}" in lighting; describe the visible light and shadow positively` });
+});
+var finiteCoord = external_exports.number().finite();
+var motivatedSourceSchema = external_exports.object({
+  id: external_exports.string().trim().min(1),
+  kind: external_exports.enum(["practical", "window", "neon", "screen", "sky", "vehicle", "fire", "spill"]),
+  positionInSet: lightingText,
+  worldPosition: external_exports.tuple([finiteCoord, finiteCoord, finiteCoord]).optional().describe("Optional 3D set coordinate [x, y, z] in metres for Blender lighting geometry checks."),
+  colorTemp: lightingText,
+  movable: external_exports.boolean().optional()
+}).strict();
+var lightingSpecSchema = external_exports.object({
+  ambientBase: lightingText.describe("Baseline scene light and darkness distribution in English."),
+  baseExposure: external_exports.enum(["high_key", "balanced", "low_key"]).optional().default("balanced"),
+  motivatedSources: external_exports.array(motivatedSourceSchema).min(1).refine(
+    (rows) => new Set(rows.map((r) => r.id)).size === rows.length,
+    "Each motivatedSources entry must have a unique id"
+  ),
+  arc: external_exports.enum(["steady", "deepening_contrast", "closing_in", "release_open", "motivated_shift"]),
+  arcNote: external_exports.string().trim().min(1).optional().describe("Editorial rationale for how lighting tracks the scene emotion curve. Never sent to models.")
+}).strict();
+var lightingKeyDirectionEnum = external_exports.enum([
+  "camera-left",
+  "camera-right",
+  "top-practical",
+  "rear-left-rim",
+  "rear-right-rim",
+  "rear-backlight",
+  "under-screen",
+  "window-side",
+  "ambient-diffused"
+]);
+var lightingContrastEnum = external_exports.enum(["flat_neutral", "natural_soft", "sculpted_3to1", "high_contrast_low_key", "silhouette_rim"]);
+var lightingFaceEnum = external_exports.enum(["even", "side_shadow_half", "front_in_shadow_rim_only", "motivated_underlit", "not_applicable"]);
+var lightingFalloffEnum = external_exports.enum(["match_subject", "soft_dim", "dark_suppressed", "void_isolation"]);
+var lightingBacklightSchema = external_exports.object({
+  sourceId: external_exports.string().trim().min(1),
+  target: external_exports.enum(["hair_and_shoulders", "silhouette_edge", "rain_and_mist"]),
+  colorTint: lightingText.optional()
+}).strict();
+var lightingEyeSchema = external_exports.object({
+  mode: external_exports.enum(["natural", "pinpoint_catchlight", "screen_reflection", "window_reflection", "suppressed_threat", "not_applicable"]),
+  detail: lightingText.optional()
+}).strict();
+var lightingPropSchema = external_exports.object({
+  propId: external_exports.string().trim().min(1),
+  castOn: external_exports.array(external_exports.enum(["eyes", "face", "hands", "table"])).min(1).refine(
+    (rows) => new Set(rows).size === rows.length,
+    "List each motivatedLightProp castOn target once"
+  ),
+  glow: lightingText
+}).strict();
+var lightingDarknessEnum = external_exports.enum(["none", "look_direction", "behind_subject", "enclosing_edges"]);
+var lightingAfterStateSchema = external_exports.object({
+  keyDirection: lightingKeyDirectionEnum.optional(),
+  contrastLevel: lightingContrastEnum.optional(),
+  faceExposure: lightingFaceEnum.optional(),
+  backlight: lightingBacklightSchema.optional(),
+  eyeLight: lightingEyeSchema.optional(),
+  backgroundFalloff: lightingFalloffEnum.optional(),
+  motivatedLightProp: lightingPropSchema.optional(),
+  negativeSpaceDarkness: lightingDarknessEnum.optional()
+}).strict();
+var lightingChangeSchema = external_exports.object({
+  before: lightingText,
+  cue: lightingText.describe("Visible action or sound trigger; state what comes first."),
+  after: lightingText,
+  onMomentId: external_exports.string().trim().min(1).optional().describe("Stable moment ID in card.moments where the light shift begins, so guide frames resolve before/after accurately."),
+  afterState: lightingAfterStateSchema.optional().describe("Optional structured physical overrides active after the cue for guide frames, Blender rigs, and carryToNext.")
+}).strict();
+var editorialNote = external_exports.string().trim().min(1).optional().describe("Why this lighting serves shot.feel and shot.info. Editorial only; never sent to models.");
+var inheritSceneLightingSchema = external_exports.object({
+  mode: external_exports.literal("inherit_scene"),
+  reason: editorialNote
+}).strict();
+var sculptedShotLightingSchema = external_exports.object({
+  mode: external_exports.enum(["angle_and_exposure", "motivated_change"]),
+  keyDirection: lightingKeyDirectionEnum,
+  contrastLevel: lightingContrastEnum,
+  faceExposure: lightingFaceEnum,
+  backlight: lightingBacklightSchema.optional(),
+  eyeLight: lightingEyeSchema.optional(),
+  backgroundFalloff: lightingFalloffEnum,
+  motivatedLightProp: lightingPropSchema.optional(),
+  negativeSpaceDarkness: lightingDarknessEnum.optional(),
+  inShotChange: lightingChangeSchema.optional(),
+  carryToNext: external_exports.boolean().optional().describe("When true, carries the terminal physical lighting state to the immediately following shot in the same scene unless that shot overrides or resets it."),
+  reason: editorialNote
+}).strict();
+var shotLightingSchema = external_exports.discriminatedUnion("mode", [
+  inheritSceneLightingSchema,
+  sculptedShotLightingSchema
+]);
 var movingTechniqueOr = (whereAHoldGoes) => sceneText.refine((id3) => {
   const move = load7("../../skills/storyboard/references/scene-direction.js").movement(id3);
   return !!move && move !== "static";
@@ -5907,7 +6012,8 @@ var sceneDefaultsSchema = external_exports.object({
   soundPerspective: external_exports.enum(["near", "full"]).optional(),
   axis: sceneText.optional(),
   continuity: sceneText.optional().describe("Shared geography, wardrobe and props of the scene. A gateway H3 call for one unpaired shot is not sent it or axis: state what that shot needs in shot_prompt."),
-  lighting: sceneText.optional().describe("The one usual light of this scene. A shot that opens in another light takes shot_icons.light; a change inside a shot goes in that moment."),
+  lighting: sceneText.optional().describe("The one usual light of this scene. A shot that opens in another light takes shot_icons.light or structured shot_icons.lighting; a change inside a shot goes in that moment or inShotChange."),
+  lightingSpec: lightingSpecSchema.optional().describe("Structured scene lighting specification (motivated sources, base exposure, emotional lighting arc). Optional; coexists with legacy lighting text."),
   attention: sceneText.optional()
 }).strict().describe("Scene rules for camera, lenses, depth, lighting, geography and narrative disclosure. Write cameraMoves, cameraHolds and cameraRest for generated setups, axis for the initial screen side and soundPerspective for the default listening perspective. Older boards can have an inherited camera ID. Local focus, framing and state changes coexist with scene rules.");
 var frame = external_exports.number().int().nonnegative();
@@ -6118,6 +6224,7 @@ var import_node_fs5 = require("node:fs");
 var import_node_path6 = require("node:path");
 var import_node_module12 = require("node:module");
 var load8 = (0, import_node_module12.createRequire)(__flowInputsUrl);
+var lightingContract = () => load8("../../skills/storyboard/references/lighting-contract.js");
 var productionEvents = (events) => load8("../../skills/_shared/scene-acting.js").productionPerformance(events);
 function bystandersOf(shot) {
   const listed = shot.visual?.bystanders;
@@ -6163,7 +6270,15 @@ function momentImageBasis(card, momentId, board, previousDepth = false) {
   const { id: id3, beatKey, visible: visible2, atFrame, referenceUse } = moment;
   return pictureBasis(card, guide, { id: id3, beatKey, visible: visible2, atFrame, referenceUse }, board, previousDepth);
 }
-function pictureBasis(card, guide, state, board, previousDepth = false) {
+function resolvedStructuredLightingForBasis(card, guide, board) {
+  const scene = board?.STRUCTURE?.scenes.find((row) => row.no === card.scene);
+  const cards = (board?.SCENES ?? []).filter((row) => row.scene === card.scene);
+  const resolved = lightingContract().resolveShotLighting(scene, cards.length ? cards : [card], card.id);
+  if (!resolved.structured) return void 0;
+  const phase = lightingContract().guideLightingPhase(card, guide);
+  return { source: resolved.source, phase, spec: resolved.spec, sceneSpec: resolved.sceneSpec };
+}
+function pictureBasis(card, guide, state, board, previousDepth = false, omitLighting = false) {
   const { shot, visual } = card;
   if (guide && card.moments?.length) {
     const scene = board?.STRUCTURE?.scenes.find((row) => row.no === card.scene);
@@ -6175,6 +6290,7 @@ function pictureBasis(card, guide, state, board, previousDepth = false) {
     if (sample2 != null && sample2 > 0 && sample2 < 1) state.sample = sample2;
   }
   const rack = shot?.techniques?.find((t) => t.id === "camera.rack-focus");
+  const structuredLight = omitLighting ? void 0 : resolvedStructuredLightingForBasis(card, guide, board);
   return (0, import_node_crypto4.createHash)("sha256").update(JSON.stringify({
     ...state,
     ...!previousDepth && guide?.cameraAnchor === "end" && !guide.imageDirection && rack?.to ? { landingFocus: rack.to } : {},
@@ -6184,7 +6300,8 @@ function pictureBasis(card, guide, state, board, previousDepth = false) {
       ...!previousDepth && !rack && !isOpening(guide) && guide.imageDirection.focus && shot?.depth?.mode === "moderate" ? { depthMode: "moderate" } : {},
       ...isOpening(guide) ? { expression: visual?.expression, depth: shot?.depth, optics: visual?.camera, techniques: shot?.techniques } : guide?.cameraAnchor === "end" ? { landing: shot?.landing, techniques: shot?.techniques } : {}
     } : {},
-    ...shot?.light ? { light: shot.light } : {},
+    ...!omitLighting && shot?.light ? { light: shot.light } : {},
+    ...structuredLight ? { structuredLighting: structuredLight } : {},
     camera: shot?.cameraWork,
     location: shot?.location,
     angle: shot?.angle,
@@ -6206,13 +6323,14 @@ function pictureBasis(card, guide, state, board, previousDepth = false) {
 function openingImageStale(win, card, image) {
   const scene = win.STRUCTURE?.scenes.find((row) => row.no === card.scene);
   const source = Object.values(card.pictureSources ?? {}).find((pin) => pin.image === image);
-  if (source && (source.opening !== pictureOpening(card, scene) || source.basis && source.basis !== startImageBasis(card, win.FORMAT, sceneImageDirection(win, card)))) return true;
+  if (source && (source.opening !== pictureOpening(card, scene) || source.basis && source.basis !== startImageBasis(card, win.FORMAT, sceneImageDirection(win, card), win))) return true;
   return card.visual?.frames?.start === image && imageFramingStatus(card, win).status === "stale";
 }
-function startImageBasis(shot, format, imageContextWords) {
+function startImageBasis(shot, format, imageContextWords, board, omitLighting = false) {
   const plan = shot.shot ?? {}, visual = shot.visual ?? {};
   const start = openingMark(shot);
   const owned = !!start?.imageDirection && !!shot.moments?.length;
+  const structuredLight = omitLighting ? void 0 : board ? resolvedStructuredLightingForBasis(shot, start, board) : plan.lighting ? { source: "shot", phase: lightingContract().guideLightingPhase(shot, start), spec: lightingContract().physicalShotLighting(plan.lighting) } : void 0;
   return (0, import_node_crypto4.createHash)("sha256").update(JSON.stringify({
     format,
     ...start?.imageDirection ? { mark: imageMarkBasis(shot), cameraWork: plan.cameraWork, feel: plan.feel, info: plan.info } : {},
@@ -6223,8 +6341,9 @@ function startImageBasis(shot, format, imageContextWords) {
     angle: plan.angle,
     azimuth: plan.coverage?.azimuth,
     viewDescription: plan.coverage?.viewDescription,
-    ...plan.light ? { light: plan.light } : {},
-    space: plan.space,
+    ...!omitLighting && plan.light ? { light: plan.light } : {},
+    ...structuredLight ? { structuredLighting: structuredLight } : {},
+    space: omitLighting && plan.space && typeof plan.space === "object" ? (({ light: _l, ...s }) => s)(plan.space) : plan.space,
     composition: plan.composition,
     eyeline: plan.eyeline,
     depth: plan.depth,
@@ -6251,7 +6370,7 @@ function imageFramingStatus(shot, win, boardDir) {
   const frames = visual?.frames;
   const availability = !boardDir ? void 0 : frames?.start && (0, import_node_fs5.existsSync)((0, import_node_path6.resolve)(boardDir, frames.start)) ? "present" : "missing";
   const promptHash = typeof visual?.bgPrompt === "string" ? (0, import_node_crypto4.createHash)("sha256").update(visual.bgPrompt).digest("hex") : null;
-  const changed = !!frames?.startBasis && frames.startBasis !== startImageBasis(shot, win.FORMAT, sceneImageDirection(win, shot)) || !!frames?.startPromptSha256 && frames.startPromptSha256 !== promptHash;
+  const changed = !!frames?.startBasis && frames.startBasis !== startImageBasis(shot, win.FORMAT, sceneImageDirection(win, shot), win) || !!frames?.startPromptSha256 && frames.startPromptSha256 !== promptHash;
   return {
     id: shot.id,
     image: frames?.start,

@@ -2,7 +2,7 @@ import { requiredRead } from './frame-evidence.js';
 import { shotCameraWorkSchema } from './msr-opening.js';
 import { buildBoardDirectingContext, isPhotographicShot, readBoardCycleGroups, sceneShotKeys } from './directing-context.js';
 import { resolveSequenceDirecting } from './directing-resolver.js';
-import { readyIntent, compareShotDirection, effectiveShotDirection, hasIntentionalHoldMotif, sameCameraSetup, sameIntentMeaning, validIntentMeaning, type ShotDirectionSnapshot } from './viewer-intent.js';
+import { readyIntent, compareShotDirection, compareShotLighting, effectiveShotDirection, effectiveShotLightingSnapshot, hasIntentionalHoldMotif, sameCameraSetup, sameIntentMeaning, validIntentMeaning, type ShotDirectionSnapshot } from './viewer-intent.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { closeSync, constants, fstatSync, lstatSync, mkdirSync, openSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -27,6 +27,7 @@ const conflictResolution = z.object({
   justification:text.describe('Specific visual reason this staging preserves readability and emotional intent without revising the board.'),
 }).strict();
 const assessment = z.object({shotIds:z.array(text).min(1), observation:text, alternative:text, reason:text,
+  lightingObservation:text.optional().describe('Optional observed lighting direction, face shadow side, rim separation, eye catchlight and background falloff.'),
   modelDiscretion:z.literal(true).optional().describe('For one legacy shot without a camera decision, explicitly leave its camera to the model and explain why.'),
   conflictResolutions:z.array(conflictResolution).min(1).optional().describe('Required per unresolved conflict on this shot before recording ready without revising the board.'),
   attention:z.object({
@@ -590,9 +591,29 @@ function reviewPacket(episode:string, board:Board, sceneNo:number, confineRoot?:
   const approvedWhole = whole && (!record || whole.reviewedAt>record.reviewedAt)
     ? whole.approvedBaseline ?? (whole.verdict==='ready' ? whole.shotDirections : undefined) : undefined;
   const baseline = approvedWhole ?? record?.approvedBaseline ?? record?.shotDirections;
+  const lightingMod = load('../../skills/storyboard/references/lighting-contract.js') as {
+    resolveShotLighting(s: unknown, cs: unknown[], id?: string): { structured: boolean; spec?: unknown; sceneSpec?: unknown };
+    summarizeLighting(r: unknown): string;
+  };
+  const currentLightingSnapshots = Object.fromEntries(members.flatMap((card, idx) => {
+    const id = card.id ?? 'shot-' + (idx + 1);
+    const snap = effectiveShotLightingSnapshot(scene, members, card.id);
+    return snap ? [[id, snap]] : [];
+  }));
+  const wholeLightDiag = (whole?.diagnostics as { lighting?: { approvedBaseline?: Record<string, unknown>; snapshots?: Record<string, unknown> } } | undefined)?.lighting;
+  const recLightDiag = (record?.diagnostics as { lighting?: { approvedBaseline?: Record<string, unknown>; snapshots?: Record<string, unknown> } } | undefined)?.lighting;
+  const baselineLighting = (whole && (!record || whole.reviewedAt > record.reviewedAt)
+    ? wholeLightDiag?.approvedBaseline ?? (whole.verdict === 'ready' ? wholeLightDiag?.snapshots : undefined)
+    : undefined) ?? recLightDiag?.approvedBaseline ?? recLightDiag?.snapshots;
   const directionChanges: Record<string, { changes: string[]; regressions: string[] }> = {};
   for (const [idx, card] of cards.entries()) {
     const id = card.id ?? 'shot-' + (idx + 1);
+    if (baselineLighting?.[id] && currentLightingSnapshots[id]) {
+      const cmp = compareShotLighting(baselineLighting[id], currentLightingSnapshots[id]);
+      for (const reg of cmp.regressions) {
+        advice.push(`lighting_emotion_regression: ${id} ${reg}`);
+      }
+    }
     const depth = card.shot?.depth;
     const photographic = byCard.get(card)?.photographic === true;
     if (photographic) for (const issue of related[idx].conflicts) {
@@ -906,6 +927,11 @@ function reviewPacket(episode:string, board:Board, sceneNo:number, confineRoot?:
     feel:s.shot?.feel, info:s.shot?.info, why:s.shot?.why, angle:s.shot?.angle,
     ...((s.visual?.camera as { rollDeg?: number } | undefined)?.rollDeg !== undefined ? { rollDeg: (s.visual?.camera as { rollDeg?: number }).rollDeg } : {}),
     light:s.shot?.light, observedReads:notes.shots[s.id ?? ''],
+    ...(() => {
+      const resolved = lightingMod.resolveShotLighting(scene, members, s.id);
+      const summary = lightingMod.summarizeLighting(resolved);
+      return summary ? { lightingSummary: summary } : {};
+    })(),
     ...(shotCtx?.cycleId ? {cycleId:shotCtx.cycleId} : {}),
     ...(shotCtx?.cycleSteps?.length ? {cycleSteps:shotCtx.cycleSteps} : {}),
     ...(guide?.basis ? {directingBasis:guide.basis} : {}),
@@ -951,6 +977,8 @@ function reviewPacket(episode:string, board:Board, sceneNo:number, confineRoot?:
     ...(sceneActions ? {sceneActions} : {}),
     sceneEdit:shotId && !joined ? undefined : edit, sceneEditFindings:edit && (!shotId || joined) ? contract.sceneEditFindings([edit]) : [], scene:{place:scene?.place, event:scene?.event, turn:scene?.turn,
     emotion:scene?.videoDirection?.emotion,
+    ...((scene?.directionDefaults as { lightingSpec?: { arc?: string } } | undefined)?.lightingSpec?.arc
+      ? { sceneLightingArc: (scene!.directionDefaults as { lightingSpec: { arc: string } }).lightingSpec.arc } : {}),
     direction:scene?.directionDefaults, exit:scene?.exitTransition, pictures:scene?.pictureBeats,
     parts:scene ? [scene,...scene.parts ?? []].map(p=>({from:'from' in p ? p.from : shots[0].id,
       entryTransition:'from' in p ? p.entryTransition ?? {transition:'cut'} : undefined, camera:p.videoDirection?.camera, continuity:p.videoDirection?.referenceContinuity})) : []},
@@ -1137,9 +1165,10 @@ function validateReview(packet:ReviewInput, review:Review, isV2:boolean, recorde
 
 export function recordSceneCameraReview(episode:string, board:Board, sceneNo:number, expectedRevision:string, input:Review, expectedFileHash?:string, shotId?:string) {
   const {openShotIds,...reading} = cameraAssessment.parse(input);
-  // Installed builds read assessment rows strictly, so the answers are kept under diagnostics.
+  // Installed builds read assessment rows strictly, so attention and lightingObservation are kept under diagnostics.
   const attention = Object.fromEntries(reading.assessments.flatMap(row => row.attention ? row.shotIds.map(id => [id,row.attention]) : []));
-  const review = {...reading,assessments:reading.assessments.map(({attention:_attention,...row}) => row)};
+  const lightingObservations = Object.fromEntries(reading.assessments.flatMap(row => row.lightingObservation ? row.shotIds.map(id => [id, row.lightingObservation]) : []));
+  const review = {...reading,assessments:reading.assessments.map(({attention:_attention,lightingObservation:_lo,...row}) => row)};
   const previous = receiptAt(episode,sceneNo,undefined,shotId);
   const notes = playbackNotes().receipt(join(episode,'storyboard'),sceneNo);
   const context=cameraContext(episode,board);
@@ -1180,9 +1209,25 @@ export function recordSceneCameraReview(episode:string, board:Board, sceneNo:num
   const approvedBaseline = review.verdict === 'ready'
     ? shotDirections
     : previous.record?.approvedBaseline ?? (previous.record?.verdict === 'ready' ? previous.record.shotDirections : undefined);
+  const lightingSnapshots = Object.fromEntries(sceneCards.flatMap((card, idx) => {
+    const id = card.id ?? 'shot-' + (idx + 1);
+    const snap = effectiveShotLightingSnapshot(sceneObj, sceneCards, card.id);
+    return snap ? [[id, snap]] : [];
+  }));
+  const prevLighting = (previous.record?.diagnostics as { lighting?: { approvedBaseline?: Record<string, unknown>; snapshots?: Record<string, unknown> } } | undefined)?.lighting;
+  const approvedLightingBaseline = review.verdict === 'ready'
+    ? (Object.keys(lightingSnapshots).length ? lightingSnapshots : undefined)
+    : prevLighting?.approvedBaseline ?? (previous.record?.verdict === 'ready' ? prevLighting?.snapshots : undefined);
+  const lightingDiag = (Object.keys(lightingSnapshots).length || Object.keys(lightingObservations).length || approvedLightingBaseline)
+    ? {
+        ...(Object.keys(lightingSnapshots).length ? { snapshots: lightingSnapshots } : {}),
+        ...(approvedLightingBaseline ? { approvedBaseline: approvedLightingBaseline } : {}),
+        ...(Object.keys(lightingObservations).length ? { observations: lightingObservations } : {}),
+      }
+    : undefined;
   const receipt = (scoped:Record<string,typeof packet.scoped>,approvedBaseline?:typeof shotDirections) => receiptSchema.parse({
     version:1,sceneNo,revision:packet.base,directionRevision:packet.directionRevision,pictures:packet.pictures,
-    diagnostics:{...packet.diagnostics,...(ownShots ? {scoped} : {}),...(openShotIds ? {openShotIds} : {}),...(Object.keys(attention).length ? {attention} : {})}, shotDirections, ...(rejectedShots ? {rejectedShots} : {}), ...(approvedBaseline ? {approvedBaseline} : {}),
+    diagnostics:{...packet.diagnostics,...(ownShots ? {scoped} : {}),...(openShotIds ? {openShotIds} : {}),...(Object.keys(attention).length ? {attention} : {}),...(lightingDiag ? {lighting:lightingDiag} : {})}, shotDirections, ...(rejectedShots ? {rejectedShots} : {}), ...(approvedBaseline ? {approvedBaseline} : {}),
     reviewedAt:new Date(Math.max(Date.now(),(Date.parse(peers.latest)||0)+1)).toISOString(),...review,
     ...(rejected && review.verdict === 'ready' ? {correctedRevision:rejected.revision} : {}),
   });

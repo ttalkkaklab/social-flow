@@ -358,14 +358,14 @@ export function checkContinuousPrompt(prompt:string, script:readonly string[], c
 }
 
 /** The board's own words for a single-shot request, in compiler order. The camera binder owns a planned move. */
-export function boardWords(card:Shot, scene:Scene, plannedMove:boolean, {residual=false,previousDepth=false,previousFraming=false} = {}) {
+export function boardWords(card:Shot, scene:Scene, plannedMove:boolean, {residual=false,previousDepth=false,previousFraming=false,lightingLock=''} = {}) {
   const coverage = resolvedDirection(scene,[card]), notes = sceneShotNotes(card,false,true,true);
   const rows = {...coverage.common,...coverage.shots[0]};
   // The scene's camera rule is its cut plan: it can ask this shot to hold or cut. A shot that states its own move is
   // sent that move alone, as on gateway H3 (shot-video.js SCENE_ONLY_DEFAULTS). Axis, continuity and pictures stay.
   const own = card.shot?.cameraWork?.technique;
   if (own && own !== 'camera.static' && !previousFraming) delete rows.cameraPolicy;
-  const parts = shotVisualParts(card,rows,{},residual ? '' : notes.end,card.timeline?.framing,false,true,previousDepth)
+  const parts = shotVisualParts(card,rows,{},residual ? '' : notes.end,card.timeline?.framing,false,true,previousDepth,lightingLock)
     .filter(part => part.kind !== 'camera' || !plannedMove);
   const compilerFrame = previousFraming ? undefined : parts.filter(part => part.kind === 'framing' && part.text !== card.timeline?.framing &&
     /^(?:Tight )?close-up of (?:one part of )?the subject[,.]/i.test(part.text)).at(-1)?.text;

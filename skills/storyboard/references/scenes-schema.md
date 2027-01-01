@@ -4054,7 +4054,9 @@ directionDefaults: {
 
 `shot.light` replaces the scene lighting for that shot only: the next shot returns to the scene. `null` removes it. It is English and needs `STORY.shotVideoVersion`; older boards refuse it (`shot_light_scope`). The start picture then takes materials and colours from the place picture, not its light, and drops `style.lighting`. Later pictures of the shot get no lighting sentence, so their moments state it.
 
-A new shot light makes the shot's pictures, saved video prompt and scene camera review stale. The Blender frames stay valid; a changed scene lighting makes those stale too. Saved picture words are kept and reported (`draft_light_check`), because they also hold seats, clothes and framing. A saved video prompt goes out as written, so name the new light when you rewrite it.
+For physical contrast, rim separation, face shadow, eye catchlights, background falloff or in-shot lighting turns, author structured `directionDefaults.lightingSpec` on the scene and `shot.lighting` (`inherit_scene`, `angle_and_exposure`, or `motivated_change`) via `shot_icons` (with optional `guideFrames[].lightingPhase` for `before`/`after` guide frames). Structured lighting compiles into Blender lighting studies (`lightPreview: true`), sheet-decoupled shot image prompts (and `shot_image {editExisting: true, relight: true}`), and positive video lighting locks across H3, Google Flow and hosted video routes while leaving legacy unstructured boards byte-identical.
+
+A new shot light makes the shot's pictures, saved video prompt and scene camera review stale. The Blender grey guides stay valid when only structured lighting changes (re-run `lightPreview: true` to refresh optional lighting studies). Saved picture words are kept and reported (`draft_light_check`), because they also hold seats, clothes and framing. A saved video prompt goes out as written, so name the new light when you rewrite it.
 
 Choose the light with [lighting direction](lighting-direction.md).
 

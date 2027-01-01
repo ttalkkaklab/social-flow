@@ -2,6 +2,7 @@
 (function (root) {
   'use strict';
   const catalogue = () => typeof module === 'object' && module.exports ? require('./film-techniques.js') : root.FILM_TECHNIQUES;
+  const lightingContract = () => typeof module === 'object' && module.exports ? require('./lighting-contract.js') : root.LIGHTING_CONTRACT;
   const labels = {
     camera: ['카메라', 'Camera'], axis: ['촬영 축', 'Screen axis'], continuity: ['공간 연속성', 'Continuity'],
     lighting: ['기본 조명', 'Lighting'], attention: ['관객에게 보여줄 순서', 'Attention'],
@@ -733,6 +734,10 @@
       const fields = key === 'camera' && catalogue().byId[value]?.fields;
       rows[key] = {value, source:'scene', ...(fields?.movement ? {id:value} : {}), ...(fields?.speed ? {speed:fields.speed} : {})};
     }
+    if (!rows.lighting && defaults.lightingSpec && lightingContract()) {
+      const summary = lightingContract().summarizeLighting({ structured: true, source: 'scene', sceneSpec: defaults.lightingSpec });
+      if (summary) rows.lighting = { value: summary, source: 'scene' };
+    }
     return rows;
   }
   // Readers that inspect the shot's camera can see the effective value without editing saved cards.
@@ -758,8 +763,10 @@
   }
   function resolve(scene, cards) {
     const defaults = base(scene);
+    const lc = lightingContract();
+    const resolvedLighting = lc ? lc.resolveSceneLighting(scene, cards) : null;
     let crossed, layout;
-    const shots = cards.map(card => {
+    const shots = cards.map((card, index) => {
       const plan = card.shot || {}, camera = card.visual?.camera || {}, space = plan.space || {};
       const rows = {...defaults};
       if (text(plan.lineCrossing?.to)) crossed = text(plan.lineCrossing.to);
@@ -780,15 +787,25 @@
       else if (text(space.line) || crossed) rows.axis = {value:text(space.line) || crossed, source:space.line || plan.lineCrossing ? 'shot' : 'carry'};
       if (text(space.continuity)) layout = text(space.continuity);
       if (layout) rows.continuity = {value:layout, source:text(space.continuity) ? 'shot' : 'carry'};
-      if (text(plan.light)) rows.lighting = {value:text(plan.light), source:'shot'};
-      else if (text(space.light)) rows.shotLight = {value:space.light, source:'shot'};
+      const shotLightResolved = resolvedLighting?.ordered[index];
+      if (shotLightResolved?.structured) {
+        if (shotLightResolved.summary) {
+          rows.lighting = {
+            value: shotLightResolved.summary,
+            source: shotLightResolved.source === 'carry' ? 'carry' : shotLightResolved.source === 'shot' ? 'shot' : 'scene',
+          };
+        }
+      } else {
+        if (text(plan.light)) rows.lighting = {value:text(plan.light), source:'shot'};
+        else if (text(space.light)) rows.shotLight = {value:space.light, source:'shot'};
+      }
       if (text(plan.videoDesign?.continuity)) rows.continuityChange = {value:plan.videoDesign.continuity, source:'shot'};
       const perspective = card.sound?.perspective || plan.depth?.sound;
       if (perspective) rows.soundPerspective = {value:perspective, source:'shot'};
       return rows;
     });
     const common = Object.fromEntries(Object.entries(defaults).filter(([key]) => shots.every(rows => rows[key]?.source === 'scene' && (!['camera','cameraPolicy'].includes(key) || !Array.isArray(scene?.directionDefaults?.cameraMoves)))));
-    return {defaults, common, shots};
+    return {defaults, common, shots, ...(resolvedLighting ? {lightingByShot: resolvedLighting.byId} : {})};
   }
   // Both the offline movement controls and prompt_read consume the compiler's resolved camera row.
   function cameraSetup(card, row) {

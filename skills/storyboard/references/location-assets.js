@@ -682,6 +682,44 @@ function carryStaging(before,next,dir,pinned){
     })} : reel]))};
   return [...carried.keys()];
 }
+function geometrySceneDirection(defaults){
+  if(!defaults||typeof defaults!=='object'||!Object.hasOwn(defaults,'lightingSpec'))return defaults;
+  const {lightingSpec:_ls,...rest}=defaults;
+  return rest;
+}
+function resolvedLightingForShot(win,ctx){
+  const lc=require('./lighting-contract.js');
+  const sceneCards=(win.SCENES||[]).filter(c=>c.scene===ctx.s.scene);
+  const resolved=lc.resolveShotLighting(ctx.scene,sceneCards.length?sceneCards:[ctx.s],ctx.s.id);
+  if(!resolved||!resolved.structured)return null;
+  const startRig=lc.compileBlenderLightingRig(resolved,{phase:'start'});
+  const endRig=resolved.spec?.inShotChange?.afterState
+    ? lc.compileBlenderLightingRig(resolved,{phase:'after'}) : startRig;
+  const lightingFingerprint=digest({startRig,endRig,fingerprint:signature(ctx)});
+  return {resolved,startRig,endRig,lightingFingerprint};
+}
+function readLightStudyAssets(output,relative,lit){
+  const reportFile=path.join(output,'lighting-report.json');
+  const startFile=path.join(output,'light-study-start.png');
+  const endFile=path.join(output,'light-study-end.png');
+  const hasReport=fs.existsSync(reportFile);
+  const hasStart=fs.existsSync(startFile);
+  const hasEnd=fs.existsSync(endFile);
+  if(!hasReport && !hasStart && !hasEnd)return null;
+  return {
+    fingerprint:lit?.lightingFingerprint,
+    ...(hasReport?{report:relative+'/lighting-report.json',reportSha256:fileHash(reportFile)}:{}) ,
+    ...(hasStart?{start:{path:relative+'/light-study-start.png',sha256:fileHash(startFile)}}:{}),
+    ...(hasEnd?{end:{path:relative+'/light-study-end.png',sha256:fileHash(endFile)}}:{}),
+  };
+}
+function currentLightStudy(record,dir,lit){
+  const ls=record?.lightStudy;
+  if(!ls||!lit||ls.fingerprint!==lit.lightingFingerprint)return false;
+  if(!ls.start?.sha256||!fs.existsSync(safe(dir,ls.start.path))||fileHash(safe(dir,ls.start.path))!==ls.start.sha256)return false;
+  if(ls.end?.sha256&&(!fs.existsSync(safe(dir,ls.end.path))||fileHash(safe(dir,ls.end.path))!==ls.end.sha256))return false;
+  return true;
+}
 function renderSignature(ctx,marks,room=placeScope){return digest({...(ctx.b.staging?{staging:ctx.b.staging,portraitFit:portraitFit(ctx),openingSubjects:openingSubjects(ctx.s),
   guideSubjects:marks??guideSubjects(ctx),...(ctx.room?{room:room(ctx)}:{}),
   action:[ctx.s.summary,ctx.s.timeline?.action,ctx.s.visual?.action,ctx.s.performance,
@@ -694,7 +732,7 @@ function renderSignature(ctx,marks,room=placeScope){return digest({...(ctx.b.sta
   locationId:[ctx.s.locationId,ctx.scene?.locationId,ctx.s.visual?.locationId||ctx.s.locationId||ctx.scene?.locationId||ctx.b.id],
   renderMode:ctx.scene?.render?.mode||ctx.s.shot?.render?.mode,stillCamera:ctx.s.shot?.render?.camera,
   ...(ctx.s.moments?{moments:require('./shot-moments.js').performanceMoments(ctx.s),waypoints:ctx.waypoints}:{}),
-  scene:ctx.s.scene,pictureBeat:ctx.s.pictureBeat,techniques:ctx.s.shot?.techniques,sceneDirection:ctx.scene?.directionDefaults,
+  scene:ctx.s.scene,pictureBeat:ctx.s.pictureBeat,techniques:ctx.s.shot?.techniques,sceneDirection:geometrySceneDirection(ctx.scene?.directionDefaults),
   beat:ctx.scene?.pictureBeats?.find(beat=>beat.key===ctx.s.pictureBeat),
   cast:[ctx.s.visual?.character,ctx.s.visual?.characters,ctx.s.visual?.bystanders,ctx.s.visual?.extras,ctx.s.visual?.expression],
   guides:ctx.s.visual?.guideFrames?.map(g=>[g.triggers,g.cameraAnchor,g.picture,g.visibleSubjects])}:{}),manifest:ctx.b.manifestSha256,zone:ctx.b.zoneId,route:ctx.b.route,state:ctx.b.stateId,camera:ctx.camera,mustShow:ctx.b.mustShow,continuity:ctx.b.continuityGroup||null,cameraDirection:ctx.s.visual?.camera||null,
@@ -796,7 +834,7 @@ function bindBatch(win,dir,{bindings,...shared},guards){
   }
   return {bindings:findings.some(f=>f.level==='bad')?[]:bound,findings};
 }
-function render(win,index,dir){
+function render(win,index,dir,opts={}){
   const ctx=context(win,index,dir);if(!ctx)throw new Error('bind a location first');
   const fingerprint=signature(ctx),relative='locations/'+ctx.s.id+'-'+fingerprint.slice(0,16)+'-'+crypto.randomBytes(4).toString('hex'),output=safe(dir,relative);
   if(!ctx.s.id||!/^s\d{4,}$/.test(ctx.s.id))throw new Error('stable shot id required');
@@ -811,10 +849,15 @@ function render(win,index,dir){
     cameras[phase+'-top']={...base,target,position:[target[0],target[1]-.001,target[2]+distance]};
     cameras[phase+'-side']={...base,target,position:[target[0]+distance,target[1],target[2]]};
   }
+  const lit=resolvedLightingForShot(win,ctx);
   // Clean endpoints share one source set and use their authored actor and object states.
-  try{blender({...renderJob(ctx),action:'render',cameras,output,fingerprint});}catch(e){fs.rmSync(output,{recursive:true,force:true});throw e;}
+  try{blender({...renderJob(ctx),action:'render',cameras,output,fingerprint,
+    ...(lit?{lightingRig:lit.startRig,endLightingRig:lit.endRig}:{}),
+    ...(opts.lightPreview&&lit?{lightPreview:true}:{})});}catch(e){fs.rmSync(output,{recursive:true,force:true});throw e;}
   const frames=Object.fromEntries(Object.keys(cameras).map(k=>[k,{path:relative+'/'+k+'.png',sha256:fileHash(path.join(output,k+'.png'))}]));
-  ctx.s.visual={...ctx.s.visual,location:{fingerprint,frames,spatial:{path:relative+'/spatial.json',sha256:fileHash(path.join(output,'spatial.json'))},renderer:'blender',renderedAt:new Date().toISOString()}};
+  const lightStudy=lit?readLightStudyAssets(output,relative,lit):null;
+  ctx.s.visual={...ctx.s.visual,location:{fingerprint,frames,spatial:{path:relative+'/spatial.json',sha256:fileHash(path.join(output,'spatial.json'))},
+    ...(lightStudy?{lightStudy}:{}),renderer:'blender',renderedAt:new Date().toISOString()}};
   const blend=renderJob(ctx).blend, image=path.join(output,'start.png'), receiptPath=path.join(output,'composition.json');
   write(receiptPath,{renderer:'blender',shotId:ctx.s.id,fingerprint,
     blend:{path:blend,sha256:fileHash(blend)},image:{path:image,sha256:fileHash(image)}});
@@ -859,9 +902,23 @@ function stageAnimatic(win,dir,args,createdDirs){
     args={...args,sceneNo:card.scene};
   }
   requireSites(win,dir,args.shotId?[args.shotId]:args.sceneNo==null?undefined:win.SCENES.filter(s=>s.scene===args.sceneNo).map(s=>s.id));
-  return sheets.assemble(win,dir,args,(shot,frames,fps,clips)=>stagingClip(win,win.SCENES.indexOf(shot),dir,frames,fps,clips,createdDirs),createdDirs);
+  return sheets.assemble(win,dir,args,(shot,frames,fps,clips)=>stagingClip(win,win.SCENES.indexOf(shot),dir,frames,fps,clips,createdDirs,{lightPreview:Boolean(args.lightPreview)}),createdDirs);
 }
-function stagingClip(win,index,dir,frames,fps,clips,createdDirs){
+function attachLightStudyOnCache(ctx,dir,record,lit,camera,frames,fps,createdDirs,subjects){
+  const relative='locations/'+ctx.s.id+'-light-'+crypto.randomBytes(6).toString('hex'), output=safe(dir,relative);
+  createdDirs?.add(output);
+  try{
+    blender({...renderJob(ctx),action:'light_study',blend:safe(path.dirname(ctx.p),ctx.m.assets.blend.path),camera,output,fps,frameEnd:frames,
+      fingerprint:record.fingerprint,waypoints:ctx.waypoints,...subjects,
+      lightingRig:lit.startRig,endLightingRig:lit.endRig,lightPreview:true},ctx);
+    const lightStudy=readLightStudyAssets(output,relative,lit);
+    if(!lightStudy){fs.rmSync(output,{recursive:true,force:true});createdDirs?.delete(output);return record;}
+    const updated={...record,lightStudy};
+    ctx.s.visual.stagingPreview=updated;
+    return updated;
+  }catch(e){fs.rmSync(output,{recursive:true,force:true});createdDirs?.delete(output);throw e;}
+}
+function stagingClip(win,index,dir,frames,fps,clips,createdDirs,opts={}){
   const ctx=context(win,index,dir,'animatic');
   if(!/^s\d{4,}$/.test(ctx.s.id)) throw new Error('Stable shot id required');
   const scale=640/Math.max(ctx.camera.width,ctx.camera.height);
@@ -879,6 +936,8 @@ function stagingClip(win,index,dir,frames,fps,clips,createdDirs){
   }
   const subjects={portraitFit:portraitFit(ctx),openingSubjects:openingSubjects(ctx.s),guideSubjects:ctx.guideMarks,landmarks:layout.landmarks(ctx)};
   const fingerprint=renderSignature(ctx,subjects.guideSubjects);
+  const lit=resolvedLightingForShot(win,ctx);
+  const wantLightStudy=Boolean(opts.lightPreview && lit);
   // What Blender draws from, by content. The card's words, cue and landing are in the fingerprint and not here.
   const {camera:keys,cameraInterpolation,actors,props,pins}=ctx.b.staging;
   const keyFor=withClip=>digest({version:RENDER_VERSION,staging:{keys,cameraInterpolation,actors,props,pins:pins.map(({kind,id,version,sha256})=>[kind,id,version,sha256])},
@@ -889,15 +948,20 @@ function stagingClip(win,index,dir,frames,fps,clips,createdDirs){
   const measuredLayout=old?.layoutKey && old.evidenceKey===renderEvidence(old) && old.layoutKey===layout.layoutKey(ctx.s,old);
   if(measuredLayout && reuseSame && currentPreview(ctx,dir,signature(ctx),frames,fps,clips)){
     if(measured&&JSON.stringify(ctx.s.visual.stagingPreview.camera)!==JSON.stringify(measured))ctx.s.visual.stagingPreview=withMeasure(ctx.s.visual.stagingPreview);
-    return forReport(ctx.s.visual.stagingPreview);
+    let rec=ctx.s.visual.stagingPreview;
+    if(wantLightStudy && !currentLightStudy(rec,dir,lit))
+      rec=attachLightStudyOnCache(ctx,dir,rec,lit,camera,frames,fps,createdDirs,subjects);
+    return forReport(rec);
   }
   const keep=location=>({...(location?.fingerprint===fingerprint?location:{}),fingerprint,renderer:'blender'});
   // Never sign a changed sample as a new reading of an old render.
   if(reuseSame && sameEvidence(dir,old) && previewFiles(ctx,dir,old,clip)){
     // The words changed and the staging did not: the same frames answer for the current card.
-    const record=withMeasure({...old,fingerprint,fps,frames});
+    let record=withMeasure({...old,fingerprint,fps,frames});
     record.layoutKey=layout.layoutKey(ctx.s,record);
     ctx.s.visual.stagingPreview=record;
+    if(wantLightStudy && !currentLightStudy(record,dir,lit))
+      record=attachLightStudyOnCache(ctx,dir,record,lit,camera,frames,fps,createdDirs,subjects);
     const location=keep(ctx.s.visual.location);
     ctx.s.visual.location={...location,frames:{...location.frames,start:record.start,end:record.end}};
     return forReport(record);
@@ -908,20 +972,25 @@ function stagingClip(win,index,dir,frames,fps,clips,createdDirs){
   createdDirs?.add(output);
   try {
     blender({...renderJob(ctx),action:'previz',blend:safe(path.dirname(ctx.p),ctx.m.assets.blend.path),camera,output,fps,frameEnd:frames,clip,...(kept?{videoOnly:true}:{}),fingerprint,waypoints:ctx.waypoints,...subjects,
+      ...(lit?{lightingRig:lit.startRig,endLightingRig:lit.endRig}:{}),...(wantLightStudy?{lightPreview:true}:{}),
       guideSubjects:subjects.guideSubjects.map((mark,i)=>({...mark,guideFrame:ctx.guideIndices[i]}))},ctx);
     if(kept){
       // A test stub may still emit staging.json beside previz.mp4; keep only the movie in this clip folder.
       fs.rmSync(path.join(output,'staging.json'),{force:true});
-      const record=withMeasure({...kept,fingerprint,renderKey,clip:relative+'/previz.mp4',sha256:fileHash(path.join(output,'previz.mp4')),fps,frames});
+      let record=withMeasure({...kept,fingerprint,renderKey,clip:relative+'/previz.mp4',sha256:fileHash(path.join(output,'previz.mp4')),fps,frames});
       record.evidenceKey=renderEvidence(record);
       record.layoutKey=layout.layoutKey(ctx.s,record);
       ctx.s.visual??={};
       ctx.s.visual.stagingPreview=record;
+      if(wantLightStudy && !currentLightStudy(record,dir,lit))
+        record=attachLightStudyOnCache(ctx,dir,record,lit,camera,frames,fps,createdDirs,subjects);
       return record;
     }
     const frame=name=>({path:relative+'/'+name+'.png',sha256:fileHash(path.join(output,name+'.png'))});
+    const lightStudy=lit?readLightStudyAssets(output,relative,lit):null;
     const record=withMeasure({fingerprint,renderKey,start:frame('start'),middle:frame('middle'),end:frame('end'),
       ...(clip?{clip:relative+'/previz.mp4',sha256:fileHash(path.join(output,'previz.mp4'))}:{}),
+      ...(lightStudy?{lightStudy}:{}),
       waypoints:Object.fromEntries(ctx.waypoints.map(w=>[w.guideFrame,frame('guide-'+w.guideFrame)])),
       blend:relative+'/previz.blend',contact:read(path.join(output,'staging.json')),fps,frames});
     record.evidenceKey=renderEvidence(record);
@@ -2124,7 +2193,7 @@ async function run(args,buildProxy){
       }
     }
     else if(action==='bind')result=bind(win,index,dir,args,dependencies);
-    else if(action==='render')result=render(win,index,dir);
+    else if(action==='render')result=render(win,index,dir,args);
     else if(action==='previz')result=previz(win,index,dir,args);
     else if(action==='approve')result=approve(win,index,dir,args);
     else if(action==='review')result=reviewResult(win,index,dir,args);

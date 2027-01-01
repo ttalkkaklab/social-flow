@@ -70,7 +70,7 @@ function viewpointAnchor(view, { observerInFrame = true, deepFocus = false } = {
   return parts.join(' ');
 }
 
-function stagedFramePrompt({ figures = [], people = {}, viewer, view, deepFocus = false, extras = '', opening = '', objects = [], rules = '', build = '', place, ownLight = false, style = [], quoted = false, horizonMode = 'level', rollPhrase = '' }) {
+function stagedFramePrompt({ figures = [], people = {}, viewer, view, deepFocus = false, extras = '', opening = '', objects = [], rules = '', build = '', place, ownLight = false, placeClause = '', sheetDecoupleFace = '', sheetDecoupleBody = '', style = [], quoted = false, horizonMode = 'level', rollPhrase = '' }) {
   const obscured = figures.filter(figure => shown(figure) && figure.obscured);
   const inFrame = figures.filter(figure => shown(figure) && !figure.obscured);
   const whole = inFrame.filter(figure => !figure.outside).sort((a, b) => a.across - b.across);
@@ -84,6 +84,8 @@ function stagedFramePrompt({ figures = [], people = {}, viewer, view, deepFocus 
   const count = named.length + partly.length;
   // A full request can leave a body panel out, and then the words do not point that person at one.
   const dressed = [...named, ...partly].filter(figure => people[figure.id].body || people[figure.id].back);
+  const hasFacePanel = [...named, ...partly].some(figure => people[figure.id].face);
+  const hasBodyPanel = dressed.length > 0;
   const detail = !whole.length && partly.length > 0;
   const horizonClause = horizonMode === 'tilted'
     ? 'Keep Image 1\'s camera, lens, framing and tilted horizon, '
@@ -118,9 +120,11 @@ function stagedFramePrompt({ figures = [], people = {}, viewer, view, deepFocus 
     inFrame.length ? 'A figure\'s flat colour, its marker and any crown or prop shape on it are placeholders and are not drawn' +
       (dressed.length ? `: each person ${dressed.length < count ? 'with a body picture ' : ''}wears the outfit of their own ` +
       'body picture, unless a wardrobe picture or the wardrobe rule below gives them another.' : '.') : '',
+    hasFacePanel && sheetDecoupleFace ? sentence(sheetDecoupleFace) + '.' : '',
+    hasBodyPanel && sheetDecoupleBody ? sentence(sheetDecoupleBody) + '.' : '',
     opening ? `The first instant: ${sentence(opening)}.` : '',
     ...objects.map(words => sentence(words) && sentence(words) + '.'), rules, build,
-    place ? `Take materials${ownLight ? ' and colours' : ', colours and light'} from ${place}, the real place, but not its viewpoint or framing.` : '',
+    place ? (placeClause ? sentence(placeClause) + '.' : `Take materials${ownLight ? ' and colours' : ', colours and light'} from ${place}, the real place, but not its viewpoint or framing.`) : '',
     ...style,
     quoted ? 'The only lettering in the picture is the quoted words above, on the object that shows them: no caption, subtitle or watermark.'
       : 'No lettering anywhere in the picture: no caption, subtitle, sign text or watermark.',

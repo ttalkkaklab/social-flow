@@ -104,7 +104,7 @@ the scene opening or the first card's own composition image. The follow-up reque
 carry seating, actor spacing and world landmarks. A reverse angle still starts from its own
 directional view or camera-matched set. Keep the focus, opening action, cast in frame and
 prop state of the current card. A tight opening may show only part of the space, so save the
-wider layout in the scene and location plan. After a picture whose shot has its own `shot.light`, open it and the next picture beside the one before: the light changes at its own moment and stays changed until the story returns it. On the Codex image route, the planner keeps the leading
+wider layout in the scene and location plan. After a picture whose shot has its own `shot.light` or structured `shot.lighting`, open it and the next picture beside the one before: the light changes at its own moment and stays changed until the story returns it. When structured lighting is authored (`directionDefaults.lightingSpec` / `shot.lighting`), `shot_image` automatically drops flat style-preset studio lighting, decouples character-sheet grey studio lighting and location-panel baseline exposure, and scopes face/eye clauses to visible faces across start and guide frames (`guideFrames[].lightingPhase`). To change only the lighting and tonal contrast of a saved frame while preserving pose, camera framing, identities and wardrobe, use `shot_image {editExisting: true, relight: true}` (mutually exclusive with `reframe`, `sourceCrop`, `faceCharacter`, `fixProportion` and `fixOutfit`). On the Codex image route, the planner keeps the leading
 images separate and arranges references beyond the fourth in a fifth image, with matching
 row and column labels. Use the ordered handoff exactly as returned.
 

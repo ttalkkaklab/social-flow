@@ -30,6 +30,23 @@ export function cuboidDirection(label:string) {
 }
 
 const load = createRequire(import.meta.url);
+const lightingContract = () => load('../../skills/storyboard/references/lighting-contract.js') as {
+  resolveShotLighting(scene: unknown, cards: unknown[], shotId?: string): {
+    structured: boolean; source: string; spec?: unknown; sceneSpec?: unknown;
+  };
+  compileVideoLightingLock(resolved: unknown, opts?: { hasCharacterSheets?: boolean; visibleFace?: boolean }): string;
+};
+
+function shotLightingLockForVideo(board: Record<string, unknown> | undefined, members: Record<string, unknown>[], index: number, hasCharacterSheets: boolean): string {
+  const card = members[index] as { id?: string; scene?: number; shot?: { size?: string }; visual?: { camera?: { view?: { subjectType?: string; mode?: string } } } };
+  const owner = (board?.STRUCTURE as { scenes?: { no: number }[] } | undefined)?.scenes?.find(s => s.no === card?.scene);
+  const fullSceneCards = ((board?.SCENES as Record<string, unknown>[] | undefined) ?? []).filter(c => c.scene === card?.scene);
+  const resolved = lightingContract().resolveShotLighting(owner, fullSceneCards.length ? fullSceneCards : members, card?.id);
+  if (!resolved.structured) return '';
+  const view = card?.visual?.camera?.view;
+  const visibleFace = !['object', 'detail'].includes(view?.subjectType ?? '') && view?.mode !== 'rear' && !['els', 'ls'].includes(String(card?.shot?.size ?? ''));
+  return lightingContract().compileVideoLightingLock(resolved, { hasCharacterSheets, visibleFace });
+}
 type Timeline = z.infer<typeof shotTimelineSchema>;
 type Pin = NonNullable<Timeline['images']>[number];
 type Reference = ImageReference;
@@ -106,7 +123,9 @@ export function compileSceneTimeline(raw: Record<string, unknown>[], scene: Part
         (transition === 'open') !== (index === 0)) throw new Error('scene_video_timing: inconsistent frame range or transition on ' + shotId);
     cursor = endFrame;
     const notes = sceneShotNotes(raw[index], concise, false, untimedH3);
-    const shotFraming = shotVisualWords(raw[index], coverage.shots[index], coverage.common, concise ? '' : notes.end, timeline?.framing, concise);
+    const hasCharSheets = requiredCharacters(raw[index]).length > 0;
+    const lightingLock = untimedH3 ? '' : shotLightingLockForVideo(board, raw, index, hasCharSheets);
+    const shotFraming = shotVisualWords(raw[index], coverage.shots[index], coverage.common, concise ? '' : notes.end, timeline?.framing, concise, lightingLock);
     const framing = shotFraming || (coverage.common.camera ? attributeWords('camera', coverage.common.camera)
       : members.length === 1 ? 'Use the opening composition.' : '');
     const action = [notes.action || (members.length === 1 ? scene.action || scene.emotion : ''), ...notes.beats].filter(Boolean).join(' ');
@@ -303,7 +322,9 @@ export function prepareSceneRequest<T>(
   const concise = modelPacedCuts && (options.bindDialogue || directedCuts);
   const timeline = compileSceneTimeline(members, scene, episode, board, coverage, {...options, concise});
   const fitStep = options.fitStep ?? 0;
-  const fitted = fitStep ? fitSceneTimeline(timeline, members, scene, coverage, concise, fitStep) : timeline;
+  const fittedResult = fitStep ? fitSceneTimeline(timeline, members, scene, coverage, concise, fitStep, board) : { timeline, lightingLockDropped: false };
+  const fitted = fittedResult.timeline;
+  const lightingLockDropped = fittedResult.lightingLockDropped;
   const common = coverage.common;
   const camera = sceneCameraDirection([], commonCameraWords(common));
   const sharedSound = [scene.sound, common.soundPerspective && attributeWords('soundPerspective', common.soundPerspective)].filter(Boolean).join(' ');
@@ -351,36 +372,47 @@ export function prepareSceneRequest<T>(
       throw new Error('scene_dialogue_binding: the dialogue no longer matches the planned shot sequence');
     return prompt.replace(providerTimeline, () => sceneTimelineWords(fitted, scene, {...providerTiming, boundTurns:turns, describeDelivery:describeDelivery && fitStep < 3}));
   };
-  return { request, providerPrompt, camera, mapped: mapInputs(request), bindSceneTurns };
+  return { request, providerPrompt, camera, mapped: mapInputs(request), bindSceneTurns, lightingLockDropped };
 }
 
 /**
  * A GenAI scene over its model's prompt cap is composed again with fewer optional words (user's choice 2026-11-25). Step 1
- * says each direction once and shortens the panel sentence; 2 leaves out lighting and attention notes; 3 extra vocal details
- * and delivery labels; 4 shot expressions; 5 per-shot sound. Opening evidence, composition, movement, blocking, action
- * beats and closing states stay. If they cannot fit, the plan reports the prompt limit.
+ * says each direction once and shortens the panel sentence; 2 leaves out legacy lighting and attention notes (preserving
+ * structured lighting locks); 3 extra vocal details and delivery labels; 4 shot expressions; 5 per-shot sound and structured
+ * lighting locks. Opening evidence, composition, movement, blocking, action beats and closing states stay. If they cannot
+ * fit, the plan reports the prompt limit.
  */
 export const SCENE_FIT_STEPS = ['repeated sentences and the long panel sentence', 'lighting and attention notes', 'extra vocal details and delivery labels',
   'shot expressions', 'per-shot sound'] as const;
 function fitSceneTimeline(timeline: SceneTimeline, members: Record<string, unknown>[], scene: Partial<SceneVideoDirection>,
-  coverage: ReturnType<typeof sceneCoverage>, concise: boolean, step: number): SceneTimeline {
+  coverage: ReturnType<typeof sceneCoverage>, concise: boolean, step: number, board?: Record<string, unknown>): { timeline: SceneTimeline; lightingLockDropped: boolean } {
   // Match an entire direction. A phrase quoted or negated in another direction is a separate instruction.
   const body = (text: string) => text.trim().replace(/[.\s]+$/, '');
-  const drop = new Set<VisualPartKind>([...(step >= 2 ? ['design'] as const : []),
-    ...(step >= 4 ? ['expression'] as const : [])]);
-  return {...timeline, shots:timeline.shots.map((shot, index) => {
+  const drop = new Set<VisualPartKind>([
+    ...(step >= 2 ? ['design'] as const : []),
+    ...(step >= 4 ? ['expression'] as const : []),
+    ...(step >= 5 ? ['lighting_lock'] as const : []),
+  ]);
+  let lightingLockDropped = false;
+  const nextTimeline: SceneTimeline = {...timeline, shots:timeline.shots.map((shot, index) => {
     const card = members[index], notes = sceneShotNotes(card, concise), said = new Set<string>();
     const keep = (text?: string) => text && !said.has(body(text)) ? (said.add(body(text)), text) : '';
-    const framing = shotVisualParts(card, coverage.shots[index], coverage.common, concise ? '' : notes.end,
-      (card.timeline as {framing?: string} | undefined)?.framing, concise).filter(part => !drop.has(part.kind))
+    const lock = shotLightingLockForVideo(board, members, index, requiredCharacters(card).length > 0);
+    const allParts = shotVisualParts(card, coverage.shots[index], coverage.common, concise ? '' : notes.end,
+      (card.timeline as {framing?: string} | undefined)?.framing, concise, false, false, lock);
+    if (drop.has('lighting_lock') && allParts.some(part => part.kind === 'lighting_lock')) lightingLockDropped = true;
+    const framing = allParts.filter(part => !drop.has(part.kind))
       .map(part => keep(part.text)).filter(Boolean).join(' ');
+    const fallbackFraming = coverage.common.camera ? attributeWords('camera', coverage.common.camera)
+      : members.length === 1 ? 'Use the opening composition.' : '';
     const blocking = keep(notes.blocking);
     const action = [keep(notes.action || (members.length === 1 ? scene.action || scene.emotion : '')),
       ...notes.beats.map(keep)].filter(Boolean).join(' ');
     const {blocking:_blocking, sound, closingState, ...rest} = shot;
-    return {...rest, framing:framing || shot.framing, action, ...(blocking ? {blocking} : {}),
+    return {...rest, framing: framing || (drop.has('lighting_lock') ? fallbackFraming : shot.framing), action, ...(blocking ? {blocking} : {}),
       ...(step < 5 && sound ? {sound} : {}), ...(closingState ? {closingState} : {})};
   })};
+  return { timeline: nextTimeline, lightingLockDropped };
 }
 
 type Issue = { input: string; shotId?: string; frame?: number; endFrame?: number; path?: string; role?: string; speaker?: string; lineId?: string; reason: string };

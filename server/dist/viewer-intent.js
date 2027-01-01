@@ -4,6 +4,7 @@ import { createRequire } from 'node:module';
 import { isDeepStrictEqual } from 'node:util';
 import { routingHash } from './routing-files.js';
 const loadIntentContract = createRequire(import.meta.url);
+const lightingContract = () => loadIntentContract('../../skills/storyboard/references/lighting-contract.js');
 const generated = (scene, card) => loadIntentContract('../../skills/storyboard/references/shot-video.js').isGeneratedShot(scene, card) &&
     !loadIntentContract('../../skills/storyboard/references/render-routing.js').suppliedFootage(card);
 const clean = (value) => typeof value === 'string' ? value.normalize('NFC').toLowerCase().replace(/[\s\p{P}]+/gu, '') : '';
@@ -46,11 +47,16 @@ function direction(card) {
         card?.narration?.map(l => l.acting).filter(Boolean) ?? [], v?.camera, v?.guideFrames?.filter(g => g.cameraAnchor || g.framing || g.momentIds) ?? [], v?.action, v?.expression, v?.lighting,
         v?.characterInputs, v?.composition, v?.blocking, v?.frames, card?.sound, card?.openingSound, card?.transitionCue]);
 }
+function lightingPhysicalProjection(card) {
+    const p = card?.shot;
+    const structured = p?.lighting ? lightingContract().physicalShotLighting(p.lighting) : undefined;
+    return p?.light || structured ? [p?.light, structured] : undefined;
+}
 // A renewed framing rationale can preserve the setup. A sound edit alone cannot.
 function visualDirection(card) {
     const p = card?.shot, v = card?.visual;
     return [p?.size, p?.angle, p?.arrangement, p?.cutRole, p?.depth, p?.techniques, p?.cameraWork, p?.coverage,
-        p?.landing, p?.eyeline, p?.composition, p?.space, p?.videoDesign, card?.moments, v?.camera,
+        p?.landing, p?.eyeline, p?.composition, p?.space, p?.videoDesign, lightingPhysicalProjection(card), card?.moments, v?.camera,
         v?.guideFrames?.map(g => [g.momentIds, g.cameraAnchor, g.framing, g.picture, g.imageDirection]),
         v?.action, v?.expression, v?.lighting, v?.blocking, v?.composition];
 }
@@ -130,6 +136,13 @@ const isStaticCamera = (technique) => !technique ||
     technique === 'camera.static' || /^(?:static|fixed|locked(?:[- ]off)?|hold)$/i.test(technique.trim());
 export function scaleRank(size) {
     return size && Object.hasOwn(SCALE_ORDER, size) ? SCALE_ORDER[size] : undefined;
+}
+export function effectiveShotLightingSnapshot(scene, sceneCards, shotId) {
+    const resolved = lightingContract().resolveShotLighting(scene, sceneCards, shotId);
+    return lightingContract().lightingSnapshot(resolved);
+}
+export function compareShotLighting(before, after) {
+    return lightingContract().compareLightingSnapshots(before, after);
 }
 export function scaleBand(size) {
     const rank = scaleRank(size);

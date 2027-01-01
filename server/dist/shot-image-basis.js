@@ -7,6 +7,7 @@ import { resolve } from 'node:path';
 import { createRequire } from 'node:module';
 import { attributeWords, resolvedDirection } from './video-prompt.js';
 const load = createRequire(import.meta.url);
+const lightingContract = () => load('../../skills/storyboard/references/lighting-contract.js');
 export const productionEvents = (events) => load('../../skills/_shared/scene-acting.js').productionPerformance(events);
 /** Cast members a shot also shows without a line or a video reference (visual.bystanders, shot_characters). */
 export function bystandersOf(shot) {
@@ -65,7 +66,16 @@ export function momentImageBasis(card, momentId, board, previousDepth = false) {
     const { id, beatKey, visible, atFrame, referenceUse } = moment;
     return pictureBasis(card, guide, { id, beatKey, visible, atFrame, referenceUse }, board, previousDepth);
 }
-function pictureBasis(card, guide, state, board, previousDepth = false) {
+function resolvedStructuredLightingForBasis(card, guide, board) {
+    const scene = board?.STRUCTURE?.scenes.find(row => row.no === card.scene);
+    const cards = (board?.SCENES ?? []).filter(row => row.scene === card.scene);
+    const resolved = lightingContract().resolveShotLighting(scene, cards.length ? cards : [card], card.id);
+    if (!resolved.structured)
+        return undefined;
+    const phase = lightingContract().guideLightingPhase(card, guide);
+    return { source: resolved.source, phase, spec: resolved.spec, sceneSpec: resolved.sceneSpec };
+}
+function pictureBasis(card, guide, state, board, previousDepth = false, omitLighting = false) {
     const { shot, visual } = card;
     if (guide && card.moments?.length) {
         const scene = board?.STRUCTURE?.scenes.find(row => row.no === card.scene);
@@ -79,13 +89,16 @@ function pictureBasis(card, guide, state, board, previousDepth = false) {
             state.sample = sample;
     }
     const rack = shot?.techniques?.find(t => t.id === 'camera.rack-focus');
+    const structuredLight = omitLighting ? undefined : resolvedStructuredLightingForBasis(card, guide, board);
     return createHash('sha256').update(JSON.stringify({ ...state,
         ...(!previousDepth && guide?.cameraAnchor === 'end' && !guide.imageDirection && rack?.to ? { landingFocus: rack.to } : {}),
         ...(guide?.imageDirection ? { mark: imageMarkBasis(card, guide), extras: visual?.extras,
             ...(!previousDepth && !rack && !isOpening(guide) && guide.imageDirection.focus && shot?.depth?.mode === 'moderate' ? { depthMode: 'moderate' } : {}),
             ...(isOpening(guide) ? { expression: visual?.expression, depth: shot?.depth, optics: visual?.camera, techniques: shot?.techniques } :
                 guide?.cameraAnchor === 'end' ? { landing: shot?.landing, techniques: shot?.techniques } : {}) } : {}),
-        ...(shot?.light ? { light: shot.light } : {}), camera: shot?.cameraWork, location: shot?.location, angle: shot?.angle,
+        ...(!omitLighting && shot?.light ? { light: shot.light } : {}),
+        ...(structuredLight ? { structuredLighting: structuredLight } : {}),
+        camera: shot?.cameraWork, location: shot?.location, angle: shot?.angle,
         ...(visual?.camera && visual.camera.rollDeg !== undefined ? { rollDeg: visual.camera.rollDeg } : {}),
         size: shot?.size, azimuth: shot?.coverage?.azimuth, viewDescription: shot?.coverage?.viewDescription,
         cast: load('../../skills/storyboard/references/structure-contract.js').castOf(card),
@@ -159,8 +172,18 @@ export function pictureSlots(win, card, includeScene = true) {
 export function stagedGuide(preview, key) {
     return key === 'start' ? preview.start : key === 'end' ? preview.end : preview.waypoints?.[Number(key.slice(6))];
 }
+/** All preview/proxy SHA-256 digests that must never be adopted as finished production media. */
+export function previewProxyDigests(preview) {
+    if (!preview)
+        return [];
+    return [
+        preview.start, preview.middle, preview.end,
+        ...Object.values(preview.waypoints ?? {}),
+        preview.lightStudy?.start, preview.lightStudy?.end,
+    ].map(g => g?.sha256).filter((s) => typeof s === 'string' && !!s);
+}
 /** Why a finished picture no longer answers for its slot, or nothing when it does. */
-export function stagedPictureGap(win, card, key, imageSha256, guideDigest, previousDepth = false) {
+export function stagedPictureGap(win, card, key, imageSha256, guideDigest, previousDepth = false, relight = false) {
     const pins = card.visual?.stagedPictures;
     const preview = stagedPreview(card), pin = pins?.[key], guide = preview && stagedGuide(preview, key);
     if (!preview || !guide)
@@ -175,9 +198,13 @@ export function stagedPictureGap(win, card, key, imageSha256, guideDigest, previ
         return 'the file is not the picture that was adopted';
     if (guideDigest(guide.path) !== pin.guide)
         return 'its Blender guide file changed after adoption';
-    if (pin.basis !== stagedPictureBasis(card, win, key, previousDepth))
-        return 'the direction, cast or place it was drawn for changed';
-    if ([preview.start, preview.middle, preview.end, ...Object.values(preview.waypoints ?? {})].some(g => g?.sha256 === imageSha256))
+    if (pin.basis !== stagedPictureBasis(card, win, key, previousDepth)) {
+        const canRelight = relight && Boolean(pin.nonLightingBasis) &&
+            pin.nonLightingBasis === stagedPictureBasisWithoutLighting(card, win, key, previousDepth);
+        if (!canRelight)
+            return 'the direction, cast or place it was drawn for changed';
+    }
+    if (previewProxyDigests(preview).includes(imageSha256))
         return 'it is a Blender guide, not a finished picture';
 }
 export const matchesStagedPicture = (...args) => !stagedPictureGap(...args);
@@ -195,15 +222,40 @@ export function savedPictureGap(win, card, key, file, dir) {
 export const pinnedPicture = (win, card, key, dir) => pictureSlots(win, card).some(slot => slot.key === key && !savedPictureGap(win, card, key, slot.file, dir));
 // Keep guide bytes separate from generated pixels. The reviewer attests to
 // visual quality later, against the digest of the actual video input.
+function stripLightingDirection(defaults) {
+    if (!defaults || typeof defaults !== 'object')
+        return defaults;
+    const { lighting: _l, lightingSpec: _ls, ...rest } = defaults;
+    return rest;
+}
+export function stagedPictureBasisWithoutLighting(card, win, key, previousDepth = false) {
+    const row = key === 'end' ? card.visual?.guideFrames?.find(g => g.cameraAnchor === 'end') :
+        key.startsWith('guide-') ? card.visual?.guideFrames?.[Number(key.slice(6)) - 1] : undefined;
+    const scene = win.STRUCTURE?.scenes.find(s => s.no === card.scene);
+    const nonLightSceneWords = sceneRuleWords(win, card, ['axis', 'continuity', 'continuityChange', 'attention', 'depthPolicy', 'lensPolicy']).join(' ');
+    const basis = row
+        ? pictureBasis(card, row, row.momentIds?.[0]
+            ? (() => { const m = card.moments?.find(x => x.id === row.momentIds[0]); return m ? { id: m.id, beatKey: m.beatKey, visible: m.visible, atFrame: m.atFrame, referenceUse: m.referenceUse } : { id: row.id, visible: row.picture }; })()
+            : { id: row.id, visible: row.picture }, win, previousDepth, true)
+        : startImageBasis(card, win.FORMAT, nonLightSceneWords, undefined, true);
+    return routingHash({ basis, format: win.FORMAT, scene: card.scene, beat: card.pictureBeat,
+        direction: stripLightingDirection(scene?.directionDefaults), location: scene?.locationId,
+        framing: card.timeline?.framing, characters: card.visual?.characterInputs,
+        selection: card.visual?.guideFrames?.map(g => g.visibleSubjects) });
+}
 export function stagedPictureBasis(card, win, key, previousDepth = false) {
     const row = key === 'end' ? card.visual?.guideFrames?.find(g => g.cameraAnchor === 'end') :
         key.startsWith('guide-') ? card.visual?.guideFrames?.[Number(key.slice(6)) - 1] : undefined;
     const scene = win.STRUCTURE?.scenes.find(s => s.no === card.scene);
     // A scene-level move (including micro.scale) can change the opening lens
     // even when every authored shot key and the saved guide remain unchanged.
-    const basis = row ? guideImageBasis(card, row, win, previousDepth) : startImageBasis(card, win.FORMAT, sceneImageDirection(win, card));
+    const basis = row ? guideImageBasis(card, row, win, previousDepth) : startImageBasis(card, win.FORMAT, sceneImageDirection(win, card), win);
+    const dir = scene?.directionDefaults;
+    const cleanedDefaults = dir?.lightingSpec
+        ? { ...dir, lightingSpec: lightingContract().physicalSceneLightingSpec(dir.lightingSpec) }
+        : dir;
     return routingHash({ basis, format: win.FORMAT, scene: card.scene, beat: card.pictureBeat,
-        direction: scene?.directionDefaults, location: scene?.locationId,
+        direction: cleanedDefaults, location: scene?.locationId,
         framing: card.timeline?.framing, characters: card.visual?.characterInputs,
         selection: card.visual?.guideFrames?.map(g => g.visibleSubjects) });
 }
@@ -211,18 +263,24 @@ export function openingImageStale(win, card, image) {
     const scene = win.STRUCTURE?.scenes.find(row => row.no === card.scene);
     const source = Object.values(card.pictureSources ?? {}).find(pin => pin.image === image);
     if (source && (source.opening !== pictureOpening(card, scene) ||
-        source.basis && source.basis !== startImageBasis(card, win.FORMAT, sceneImageDirection(win, card))))
+        source.basis && source.basis !== startImageBasis(card, win.FORMAT, sceneImageDirection(win, card), win)))
         return true;
     return card.visual?.frames?.start === image && imageFramingStatus(card, win).status === 'stale';
 }
-export function startImageBasis(shot, format, imageContextWords) {
+export function startImageBasis(shot, format, imageContextWords, board, omitLighting = false) {
     const plan = shot.shot ?? {}, visual = (shot.visual ?? {});
     const start = openingMark(shot);
     // Only a new mark opts into instant-specific hashing. Existing boards already have intent keys.
     const owned = !!start?.imageDirection && !!shot.moments?.length;
+    const structuredLight = omitLighting ? undefined : (board ? resolvedStructuredLightingForBasis(shot, start, board)
+        : plan.lighting ? { source: 'shot', phase: lightingContract().guideLightingPhase(shot, start), spec: lightingContract().physicalShotLighting(plan.lighting) }
+            : undefined);
     return createHash('sha256').update(JSON.stringify({ format,
         ...(start?.imageDirection ? { mark: imageMarkBasis(shot), cameraWork: plan.cameraWork, feel: plan.feel, info: plan.info } : {}), ...(imageContextWords ? { sceneStaging: imageContextWords } : {}), size: plan.size, arrangement: plan.arrangement, cutRole: plan.cutRole, angle: plan.angle, azimuth: plan.coverage?.azimuth, viewDescription: plan.coverage?.viewDescription,
-        ...(plan.light ? { light: plan.light } : {}), space: plan.space, composition: plan.composition, eyeline: plan.eyeline, depth: plan.depth,
+        ...(!omitLighting && plan.light ? { light: plan.light } : {}),
+        ...(structuredLight ? { structuredLighting: structuredLight } : {}),
+        space: omitLighting && plan.space && typeof plan.space === 'object' ? (({ light: _l, ...s }) => s)(plan.space) : plan.space,
+        composition: plan.composition, eyeline: plan.eyeline, depth: plan.depth,
         techniques: plan.techniques, render: plan.render, camera: visual.camera,
         cast: load('../../skills/storyboard/references/structure-contract.js').castOf(shot), location: visual.locationId, locationBinding: plan.location, props: visual.props,
         // Joined only when set, so a basis recorded before they existed still matches.
@@ -240,7 +298,7 @@ export function imageFramingStatus(shot, win, boardDir) {
     const frames = visual?.frames;
     const availability = !boardDir ? undefined : frames?.start && existsSync(resolve(boardDir, frames.start)) ? 'present' : 'missing';
     const promptHash = typeof visual?.bgPrompt === 'string' ? createHash('sha256').update(visual.bgPrompt).digest('hex') : null;
-    const changed = !!frames?.startBasis && frames.startBasis !== startImageBasis(shot, win.FORMAT, sceneImageDirection(win, shot))
+    const changed = !!frames?.startBasis && frames.startBasis !== startImageBasis(shot, win.FORMAT, sceneImageDirection(win, shot), win)
         || !!frames?.startPromptSha256 && frames.startPromptSha256 !== promptHash;
     return { id: shot.id, image: frames?.start, ...(availability ? { availability } : {}), status: changed ? 'stale' : !frames?.startBasis || !frames.startPromptSha256 ? 'unknown' : 'current',
         visualReview: 'not_reviewed', note: 'Current means saved staging and prompt inputs match, not that the image obeys them. Inspect the pixels before reuse.' };

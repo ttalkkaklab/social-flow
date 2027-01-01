@@ -583,8 +583,12 @@ function perShotLookFindings(win, { bad, machine, warn }) {
       // treatment sentence, or the user-approved per-shot preset from shot.style. Archive looks and
       // stock photographs carry no treatment; the pre-preset spatial-explainer boards are exempt.
       if (generated && typeof scene.visual?.bgPrompt === 'string' && scene.visual.source !== 'stock' && shot.videoDesign?.look !== 'archive') {
-        const st = require("./production-mode.js").shotStyle(win, index), treatment = require("./production-mode.js").STYLES[st.preset]?.prompt;
-        if (treatment && !scene.visual.bgPrompt.includes(treatment))
+        const pm = require("./production-mode.js"), st = pm.shotStyle(win, index), spec = pm.STYLES[st.preset];
+        const ownerScene = win.STRUCTURE?.scenes?.find(row => row.no === scene.scene);
+        const allowUnlit = Boolean(shot.lighting || ownerScene?.directionDefaults?.lightingSpec) && Boolean(spec?.unlitPrompt);
+        const matchesStyle = (spec?.prompt && scene.visual.bgPrompt.includes(spec.prompt)) ||
+          (allowUnlit && scene.visual.bgPrompt.includes(spec.unlitPrompt));
+        if (spec?.prompt && !matchesStyle)
           bad(where, `[style-missing] visual.bgPrompt does not carry the ${st.override ? 'per-shot' : 'episode'} style "${st.preset}"; assemble it with spatial-prompts.js or assemble-bg-prompt.js --from, never by hand`);
       }
       if (generated && typeof scene.visual?.bgPrompt === 'string') {

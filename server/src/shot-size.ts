@@ -11,6 +11,7 @@ export type DirectingHint = {
   moveHint: string;
   depthHint?: string;
   viewHint?: string;
+  lightingHint?: string;
   why: string;
   recommendedDepth?: 'shallow' | 'moderate' | 'deep' | 'rack';
   recommendedAngles?: readonly string[];
@@ -252,6 +253,19 @@ const advisoryRules: AdvisoryRule[] = [
   },
 ];
 
+const DEFAULT_LIGHTING_BY_SIZE: Partial<Record<Scale, string>> = {
+  els: 'establish scene-wide ambient exposure, motivated key direction and atmospheric depth separation',
+  ls: 'keep key direction and large shadow masses legible across the environment',
+  ws: 'separate figure from space with motivated key/rim contrast and clear negative-space shadow mass',
+  fs: 'maintain directional key and grounded floor shadow so stance and travel read cleanly',
+  mfs: 'shape torso and posture with directional key and controlled background falloff',
+  ms: 'balance key/fill ratio across both subjects or split light vs shadow sides to mark tension',
+  mcu: 'sculpt face and shoulders with directional key, subtle shadow side and readable eye catchlight',
+  cu: 'avoid flat even fill on dramatic beats; shape face shadow side, rim separation and eye catchlight/reflection',
+  choker: 'let facial shadow relief, specular highlight and eye catchlight carry the emotional turn',
+  ecu: 'focus motivated specular or practical glow cleanly onto the exact micro-detail or eye',
+};
+
 const DEFAULT_VIEW_BY_SIZE: Partial<Record<Scale, { viewHint: string; recommendedViewModes: readonly string[] }>> = {
   els: {
     viewHint: 'rear or three-quarter view lets the viewer share the subject’s sightline into the expanse',
@@ -341,8 +355,10 @@ function selectiveDepth(plan: Plan, opening: string): Pick<DirectingHint,'recomm
 
 export function directingFromIntent(plan: Plan | undefined, opening = ''): DirectingHint | undefined {
   if (!plan?.feel || !plan.info) return;
-  const hint = openingHint(plan,opening);
-  if (!hint) return;
+  const rawHint = openingHint(plan,opening);
+  if (!rawHint) return;
+  const lightingHint = rawHint.lightingHint ?? DEFAULT_LIGHTING_BY_SIZE[rawHint.size];
+  const hint: DirectingHint = lightingHint ? { ...rawHint, lightingHint } : rawHint;
   if (plan.techniques?.some(t=>t.id==='camera.rack-focus'))
     return {...hint,recommendedDepth:'rack',depthHint:'Keep the opening plane sharp until the cue, then settle on the receiving detail.'};
   if (!plan.depth || plan.depth.mode === 'none') {
