@@ -53931,7 +53931,7 @@ var generationSchema = external_exports.object({
   outputs: external_exports.array(external_exports.object({
     url: external_exports.string().min(1),
     authentication: external_exports.string().optional(),
-    overlap_frames: external_exports.number().int().nonnegative().optional()
+    overlap_frames: external_exports.number().int().nonnegative().nullish()
   }).passthrough()).default([]),
   error: external_exports.object({ code: external_exports.string().optional(), message: external_exports.string().optional() }).passthrough().nullish(),
   result_expired: external_exports.boolean().optional()

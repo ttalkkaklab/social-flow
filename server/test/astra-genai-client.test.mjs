@@ -119,3 +119,12 @@ test('a production-priority 503 waits Retry-After and re-sends the same POST; ot
     assert.equal(calls, 1);
   }
 });
+
+test('generationSchema accepts null, omitted, and integer overlap_frames on outputs', async () => {
+  const { generationSchema } = await import('../dist/astra-genai-client.js');
+  for (const overlap_frames of [null, undefined, 0, 22]) {
+    const out = overlap_frames === undefined ? { url: 'https://example.com/v.mp4' } : { url: 'https://example.com/v.mp4', overlap_frames };
+    const parsed = generationSchema.parse({ id: 'job-1', status: 'succeeded', outputs: [out] });
+    assert.equal(parsed.outputs[0].overlap_frames ?? null, overlap_frames ?? null);
+  }
+});
