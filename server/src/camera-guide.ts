@@ -12,7 +12,7 @@ import { readImageMetadata } from './image-media.js';
  */
 const load = createRequire(import.meta.url);
 type Card = Record<string, unknown> & {id?: unknown; scene?: number; referenceImage?: string;
-  visual?: Record<string, unknown> & {guideFrames?: GuideFrame[]; stagingPreview?: {contact?: {samples?: {subjects?: Record<string, {xy?: number[]; inFrame?: boolean}>}[]}}}};
+  visual?: Record<string, unknown> & {guideFrames?: GuideFrame[]; stagingPreview?: {contact?: {samples?: {subjects?: Record<string, {xy?: number[]; inFrame?: boolean; visible?: boolean}>}[]}}}};
 type GuideFrame = {momentIds?:string[]; visibleSubjects?:string[]; triggers: string[]; picture: string; cameraAnchor?: string; path?: string; derived?: boolean};
 type Take = {from?: string; frames?: {start?: string; end?: string}};
 type Scene = Take & {no: number; parts?: Take[]};
@@ -37,7 +37,7 @@ export function microDollyMove(board: Board, card: Card): Move | undefined {
 export function guideCenter(card: Card, move: Move): [number, number] {
   const subjects = card.visual?.stagingPreview?.contact?.samples?.[0]?.subjects ?? {};
   const words = ' ' + move.target.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ') + ' ';
-  const id = Object.keys(subjects).find(id => subjects[id]?.inFrame && words.includes(' ' + id.toLowerCase().replace(/[-_]/g, ' ') + ' '));
+  const id = Object.keys(subjects).find(id => subjects[id]?.visible !== false && subjects[id]?.inFrame && words.includes(' ' + id.toLowerCase().replace(/[-_]/g, ' ') + ' '));
   const xy = id ? subjects[id].xy : undefined;
   const unit = (value: number) => Math.min(1, Math.max(0, value));
   // Blender's camera view counts y from the bottom edge.

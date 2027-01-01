@@ -41,6 +41,9 @@ test('a push-in lands on the crop and a pull-back opens on it, at the picture\'s
   // The crop follows the staged place of the move's target, counted from the top-left corner.
   const staged = {...pushed.SCENES[0], visual:{stagingPreview:{contact:{samples:[{subjects:{mina:{xy:[0.25, 0.75], inFrame:true}, guard:{xy:[0.9, 0.5], inFrame:true}}}]}}}};
   assert.deepEqual(guideCenter(staged, move('camera.dolly-in', 1.1)), [0.25, 0.25]);
+  staged.visual.stagingPreview.contact.samples[0].subjects.mina.visible = false;
+  assert.deepEqual(guideCenter(staged, move('camera.dolly-in', 1.1)), [0.5, 0.5]);
+  delete staged.visual.stagingPreview.contact.samples[0].subjects.mina.visible;
   assert.notEqual(deriveCameraGuide(storyboard, staged, move('camera.dolly-in', 1.1), 'images/s0001.png').path, push.guide.path);
   // No micro dolly, or no picture yet: nothing is derived.
   const fullMove = board({pictureBeat:'decide', technique:'camera.dolly-in', cue:'c.', target:'Mina', path:'p.', end:'e.'});

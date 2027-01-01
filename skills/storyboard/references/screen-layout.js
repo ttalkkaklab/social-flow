@@ -31,7 +31,7 @@ function landmarks(ctx) {
 // A ray to one point is positive evidence only. A hidden head does not prove
 // that the whole person is absent, and an obscured centre may leave a prop edge.
 function visible(point) {
-  return point?.inFrame === true && point.blockedBy === null && Number.isFinite(point.depth) && point.depth > 0 &&
+  return point?.visible !== false && point?.inFrame === true && point.blockedBy === null && Number.isFinite(point.depth) && point.depth > 0 &&
     Array.isArray(point.xy) && point.xy.length === 2 && point.xy.every(n => Number.isFinite(n) && n >= 0 && n <= 1);
 }
 function side(x) {
@@ -185,7 +185,7 @@ function openingFigure(figure, heads) {
   const pt = heads?.[figure.id];
   if (!pt || figure.behind) return figure;
   if (!visible(pt)) {
-    if (pt.inFrame === false) return {...figure, outside:true, partly:figure.partly || !figure.outside};
+    if (pt.visible === false || pt.inFrame === false) return {...figure, outside:true, partly:figure.partly || !figure.outside};
     return {...figure, obscured:true};
   }
   const [x,y] = pt.xy;

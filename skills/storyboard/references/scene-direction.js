@@ -834,7 +834,7 @@
         const measured = cameraMeasure(card), limit = ROUTE_TURN_LIMITS.find(([technique]) => technique.test(move.technique))?.[1];
         const end = card.visual?.stagingPreview?.contact?.samples?.at(-1)?.subjects || {};
         const named = Object.keys(end).filter(id => (' ' + text(move.target).toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ') + ' ').includes(' ' + id.toLowerCase().replace(/[-_]/g,' ') + ' '));
-        const gone = named.length > 0 && named.every(id => end[id]?.inFrame === false);
+        const gone = named.length > 0 && named.every(id => end[id]?.visible !== false && end[id]?.inFrame === false);
         const shape = [limit !== undefined && measured?.rotationDeg > limit && 'the staged camera turns ' + measured.rotationDeg + '° on a ' + move.technique + ' (over ' + limit + '°)' + turnParts(card.shot?.location?.staging?.camera),
           isMicro(move) && measured?.travelM > MICRO_TRAVEL && 'the staged camera travels ' + measured.travelM + ' m on a micro ' + move.technique,
           microDolly(move) && !gone && Math.abs(measured?.sizePercent / 100 - move.scale) > 0.1 && 'the staged landing shows the subject at ' + measured.sizePercent + '% of its opening size where the move asks for ' + Math.round(move.scale * 100) + '%',

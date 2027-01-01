@@ -3,6 +3,7 @@ import {intentKey} from '../dist/viewer-intent.js';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
+import {createHash} from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -24,6 +25,8 @@ test('world prop paths must clear fixed furniture between marks, with surface co
   const keys=[[0,0,.68],[0,.51,.5]].map((position,at)=>({at,position,space:'world'}));
   const b={id:m.id,revision:1,manifestSha256:'a'.repeat(64),stateId:'day',cameraId:'wide',mustShow:[],
     staging:{props:[{id:'seat',keys}]}};
+  assert.match(C.bindingErrors(b,m).join(),/prop_path_blocked: seat enters desk/);
+  b.staging.props[0].visibility=[{at:0,visible:false},{at:1,visible:true}];
   assert.match(C.bindingErrors(b,m).join(),/prop_path_blocked: seat enters desk/);
   m.states.day.objects.desk={visible:false};
   assert.deepEqual(C.bindingErrors(b,m),[]);
@@ -146,6 +149,90 @@ test('blocking validates actor identity, floor poses, gaze targets and held obje
   }
 });
 const blenderBin=process.env.BLENDER||'/Applications/Blender.app/Contents/MacOS/Blender';
+test('Blender renders a multi-mesh prop only between its visibility keys',
+  {skip:!fs.existsSync(blenderBin),timeout:60000}, t=>{
+    const dir=fs.mkdtempSync(path.join(os.tmpdir(),'sf-prop-visibility-'));
+    t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+    const refs=path.resolve('..','skills','storyboard','references');
+    const script=path.join(dir,'test.py');
+    fs.writeFileSync(script,`
+import bpy, sys, os, ast, json
+sys.path.insert(0, ${JSON.stringify(refs)})
+from sheet_staging import SheetStage
+from mathutils import Vector
+out = ${JSON.stringify(dir)}
+asset = os.path.join(out, 'ward.blend')
+bpy.ops.wm.read_factory_settings(use_empty=True)
+root = bpy.data.objects.new('subject', None)
+bpy.context.scene.collection.objects.link(root)
+for x in (-.35, .35):
+    bpy.ops.mesh.primitive_cube_add(size=.5, location=(x,0,0))
+    bpy.context.object.parent = root
+bpy.ops.mesh.primitive_cube_add(size=.1, location=(0,0,0))
+bpy.context.object.parent = root
+bpy.context.object.hide_render = bpy.context.object.hide_viewport = True
+# Blender renders visible children even when their Empty parent has hide_render.
+root.hide_render = True
+bpy.ops.wm.save_as_mainfile(filepath=asset)
+bpy.ops.wm.read_factory_settings(use_empty=True)
+scene = bpy.context.scene
+scene.frame_start, scene.frame_end = 1, 9
+scene.render.engine = 'BLENDER_WORKBENCH'
+scene.render.resolution_x = scene.render.resolution_y = 64
+scene.render.resolution_percentage = 100
+camera = bpy.data.objects.new('Camera', bpy.data.cameras.new('Camera'))
+scene.collection.objects.link(camera)
+camera.location = (0,-4,0)
+camera.rotation_euler = (Vector((0,0,0))-camera.location).to_track_quat('-Z','Y').to_euler()
+camera.data.type = 'ORTHO'
+camera.data.ortho_scale = 2.5
+scene.camera = camera
+job = {'frameEnd':9,'blocking':{'actors':[]},'staging':{'actors':[],'props':[{'id':'ward','version':1,
+    'keys':[{'at':0,'space':'world','position':[0,0,0]}],
+    'visibility':[{'at':0,'visible':False},{'at':.5,'visible':True},{'at':.875,'visible':False}]},
+    {'id':'legacy','version':1,'keys':[{'at':0,'space':'world','position':[5,0,0]}]}]},
+    'sheetModels':[{'kind':'prop','id':name,'version':1,'source':asset,'object':'subject','recipe':{'grip':[0,0,0]}}
+                   for name in ('ward','legacy')]}
+stage = SheetStage(job,{})
+for frame in range(1,10):
+    scene.frame_set(frame)
+    stage.apply({},(frame-1)/8,{},frame)
+module = ast.parse(open(os.path.join(${JSON.stringify(refs)},'location-blender.py')).read())
+fn = next(n for n in module.body if isinstance(n,ast.FunctionDef) and n.name=='linear_keys')
+exec(compile(ast.Module(body=[fn],type_ignores=[]),'<location-blender>','exec'),globals())
+linear_keys()
+samples=[]
+for frame in (1,4,5,7,8,9):
+    scene.frame_set(frame)
+    meshes=[o for o in stage.props['ward'][0].children_recursive if o.type=='MESH']
+    before=stage.check.total
+    stage.check_subject({'id':'ward'}, {}, job, 'guide')
+    stage.observe({}, frame, [])
+    observed=stage.samples[-1]['subjects']['ward']
+    legacy=[o for o in stage.props['legacy'][0].children_recursive if o.type=='MESH']
+    samples.append({'frame':frame,'hidden':[o.hide_render for o in meshes],
+                    'legacyHidden':[o.hide_render for o in legacy], 'failed':stage.check.total>before,
+                    'observedVisible':observed['visible'],'observedInFrame':observed['inFrame']})
+    scene.render.filepath=os.path.join(out,str(frame)+'.png')
+    bpy.ops.render.render(write_still=True)
+open(os.path.join(out,'samples.json'),'w').write(json.dumps(samples))
+`);
+    execFileSync(blenderBin,['-b','--python-exit-code','1','--python',script],{stdio:'pipe',timeout:60000});
+    const rows=JSON.parse(fs.readFileSync(path.join(dir,'samples.json'),'utf8'));
+    assert.deepEqual(rows.map(r=>r.hidden.filter(Boolean).length),[3,3,1,1,3,3]);
+    assert.deepEqual(rows.map(r=>r.legacyHidden.filter(Boolean).length),[1,1,1,1,1,1]);
+    assert.deepEqual(rows.map(r=>r.failed),[true,true,false,false,true,true]);
+    assert.deepEqual(rows.map(r=>r.observedVisible),[false,false,true,true,false,false]);
+    assert.deepEqual(rows.map(r=>r.observedInFrame),[false,false,true,true,false,false]);
+    const imageHash=n=>createHash('sha256').update(execFileSync('ffmpeg',[
+      '-v','error','-i',path.join(dir,n+'.png'),'-f','rawvideo','-pix_fmt','rgb24','-'
+    ])).digest('hex');
+    assert.equal(imageHash(1),imageHash(4));
+    assert.equal(imageHash(1),imageHash(8));
+    assert.equal(imageHash(1),imageHash(9));
+    assert.notEqual(imageHash(1),imageHash(5));
+    assert.equal(imageHash(5),imageHash(7));
+  });
 test('real Blender renders one shared set, moving actors, gaze and matching previz endpoints',
   {skip:!fs.existsSync(blenderBin),timeout:120000},()=>{
     const kept=process.env.SOCIAL_FLOW_LOCATION_TEST_OUTPUT;
@@ -1151,6 +1238,14 @@ bpy.ops.wm.save_as_mainfile(filepath=bpy.data.filepath)
       stage.camera.splice(1,0,{...key(.18,[-1,-3.3,1.5],[0,0,1.1],35),guideFrame:2});
       stage.camera[2].guideFrame=3;
       await bind('s0001',stage);
+      const badVisibility=structuredClone(stage);
+      badVisibility.props[0].visibility=[{at:.2,visible:false}];
+      await assert.rejects(bind('s0001',badVisibility),/visibility: keys must start at 0/);
+      badVisibility.props[0].visibility=[{at:0,visible:false},{at:.5,visible:true},{at:.5,visible:false}];
+      await assert.rejects(bind('s0001',badVisibility),/visibility: keys must start at 0/);
+      const cached=readScenes(board), originalFingerprint=L.signature(L.context(cached,0,path.dirname(board)));
+      cached.SCENES[0].shot.location.staging.props[0].visibility=[{at:0,visible:false},{at:.5,visible:true}];
+      assert.notEqual(L.signature(L.context(cached,0,path.dirname(board))),originalFingerprint);
       const closing=structuredClone(stage);
       closing.camera=[{...key(0,[.05,-1.5,1.3],[.22,-.20,1.15],48),rollDeg:10}];
       for(const actor of closing.actors){const hand=actor.hands[0];hand.keys=[wrist(0,hand.keys.at(-1).position)];}
@@ -1705,6 +1800,11 @@ test('schema, camera diagnostics, cut continuity and contact summaries cover bon
     actors:[{id:'hero',version:1,boneKeys:[{bone:'hips',keys:[{at:0,location:[0,0,-.4]}]}]}],
     props:[{id:'cup',version:1,keys:[{at:0,space:'hand',actor:'hero',side:'right',grip:[0,0,.04]}]}]};
   assert.equal(locationSchema.safeParse({action:'bind',staging:baseStaging}).success,true);
+  const visibleTrack=structuredClone(baseStaging);
+  visibleTrack.props[0].visibility=[{at:0,visible:false},{at:.5,visible:true},{at:.75,visible:false}];
+  assert.equal(locationSchema.safeParse({action:'bind',staging:visibleTrack}).success,true);
+  visibleTrack.props[0].visibility[0].visible='false';
+  assert.equal(locationSchema.safeParse({action:'bind',staging:visibleTrack}).success,false);
   const emptyBone=structuredClone(baseStaging);
   emptyBone.actors[0].boneKeys[0].keys=[{at:0}];
   assert.equal(locationSchema.safeParse({action:'bind',staging:emptyBone}).success,false);
@@ -1747,6 +1847,10 @@ test('schema, camera diagnostics, cut continuity and contact summaries cover bon
     props:[{id:'cup',version:1,keys:[{at:0,space:'hand',actor:'A',side:'right',grip:[0,0,.08]}]}],
   });
   assert.deepEqual(C.continuityIssues(shotA,shotBMatch),[]);
+  shotA.b.staging.props[0].visibility=[{at:0,visible:false},{at:.5,visible:true},{at:1,visible:false}];
+  assert.ok(C.continuityIssues(shotA,shotBMatch).some(msg=>/cup: prop visibility changes at cut/.test(msg)));
+  shotBMatch.b.staging.props[0].visibility=[{at:0,visible:false}];
+  assert.deepEqual(C.continuityIssues(shotA,shotBMatch),[]);
 
   const shotBMismatch=mkCtx({
     actors:[
@@ -1764,7 +1868,8 @@ test('schema, camera diagnostics, cut continuity and contact summaries cover bon
   const summary=summarizeContact({
     contacts:[{prop:'cup',frame:12,gapMetres:.012},{prop:'cup',frame:24,gapMetres:.031}],
     samples:[
-      {frame:1,wristErrorMetres:{'A:right':.004},subjects:{A:{inFrame:true,blockedBy:'desk'},B:{inFrame:false,blockedBy:'wall'}}},
+      {frame:1,wristErrorMetres:{'A:right':.004},subjects:{A:{inFrame:true,blockedBy:'desk'},B:{inFrame:false,blockedBy:'wall'},
+        ward:{visible:false,inFrame:true,blockedBy:'desk'}}},
       {frame:12,wristErrorMetres:{'A:right':.019},subjects:{A:{inFrame:true,blockedBy:'desk'},B:{inFrame:true,blockedBy:null}}},
     ],
   });

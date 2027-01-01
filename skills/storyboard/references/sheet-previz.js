@@ -249,6 +249,11 @@ function bindStaging(staging, blocking, m, assetRoot, dir, win) {
     if (m.objects.some(o=>o.id===prop.id)||blocking?.actors.some(a=>a.id===prop.id)) throw new Error('Sheet prop collides with a set object or actor: '+prop.id);
     if (win.SB_DOC?.props?.length && !win.SB_DOC.props.some(p=>p.id===prop.id)) throw new Error('Unknown prop sheet ID '+prop.id);
     pin('prop',prop); validateKeys(prop.keys,prop.id);
+    if (prop.visibility) {
+      validateKeys(prop.visibility,prop.id+' visibility');
+      if (prop.visibility.some(k=>typeof k.visible!=='boolean'))
+        throw new Error(prop.id+' visibility needs a boolean at each key');
+    }
     for (const k of prop.keys) {
       if (k.space!=='hand' && k.grip!==undefined) throw new Error(prop.id+' grip override requires space:"hand"');
       if (k.grip!==undefined && (!Array.isArray(k.grip) || k.grip.length!==3 || k.grip.some(v=>!Number.isFinite(v))))
@@ -592,7 +597,7 @@ function summarizeContact(contact) {
     const frame = sample?.frame;
     if (!Number.isInteger(frame)) continue;
     for (const [subject, point] of Object.entries(sample?.subjects || {})) {
-      if (point?.inFrame === true && point.blockedBy != null) {
+      if (point?.visible !== false && point?.inFrame === true && point.blockedBy != null) {
         const key = subject + '\0' + point.blockedBy;
         const entry = blockedMap.get(key);
         if (entry) {

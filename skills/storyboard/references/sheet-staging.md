@@ -153,6 +153,17 @@ the authored board keeps its scene or part length and its action-based cut cues.
 }
 ```
 
+For a prop that appears and disappears during one shot, add a separate `visibility`
+track to its staging entry, for example `"visibility":[{"at":0,"visible":false},
+{"at":0.5,"visible":true},{"at":0.8,"visible":false}]`. Keys begin at 0 and
+increase. Visibility changes at the first preview frame at or after each mark;
+it does not interpolate. Omit the track to retain the prop's original visibility.
+Showing the prop restores each object's original visibility, so a mesh hidden in
+the source asset stays hidden.
+The prop's position, handover and collision checks still apply while it is hidden.
+Each guide must name the subjects visible at its own mark. A hidden prop cannot
+satisfy a guide that requires it, and its visibility must also match across cuts.
+
 Bind the other shots. Run `{"action":"animatic","board":"/show/episodes/exchange/storyboard/scenes.js","sceneNo":1,"fps":24}`.
 Omit `sceneNo` for the staged board. Shot weights divide the scene or part's
 available preview frames (with no saved duration, the preview uses existing card durations or two seconds per untimed card); the export lists their actual ranges. For a single group

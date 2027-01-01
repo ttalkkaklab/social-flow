@@ -297,4 +297,77 @@ function readPlan(directory, board, pacing, flowTakes, shotIds) {
   }
 }
 
-module.exports = {validateCycles, readCycles, cycleTiming};
+// For a board edit only: retain an unchanged error in an unrelated, uniquely
+// owned sequence. Production requests still use the unfiltered report.
+function editFindings(directory, before, after, shotIds, current) {
+  const {isDeepStrictEqual:equal} = require('node:util');
+  const fail = () => current.findings;
+  if (!unified(before) || !unified(after) || !shotIds?.length ||
+      shotIds.some(id => typeof id !== 'string') || new Set(shotIds).size !== shotIds.length) return fail();
+  const {SCENES:oldShots,...oldGlobal} = before, {SCENES:newShots,...newGlobal} = after;
+  if (!Array.isArray(oldShots) || !Array.isArray(newShots) || !equal(oldGlobal,newGlobal) || oldShots.length !== newShots.length) return fail();
+  const edited = new Set(shotIds);
+  for (let i=0;i<oldShots.length;i++) {
+    const a=oldShots[i], b=newShots[i];
+    if (!a.id || a.id!==b.id || a.scene!==b.scene || a.type!==b.type || !edited.has(a.id) && !equal(a,b)) return fail();
+  }
+  if (shotIds.some(id=>oldShots.filter(s=>s.id===id).length!==1)) return fail();
+  const prior=readCycles(directory,before);
+  const a=prior.cycles, b=current.cycles;
+  if (!a || !b || a.length!==b.length || a.some((q,i)=>q.id!==b[i].id || !equal(q.shotIds,b[i].shotIds)) ||
+      new Set(a.map(q=>q.id)).size!==a.length) return fail();
+  const owner=id=>a.filter(q=>q.shotIds.includes(id));
+  if (shotIds.some(id=>owner(id).length!==1)) return fail();
+  const targets=new Set(shotIds.map(id=>owner(id)[0].id));
+  // An unchanged error can still depend on an edited event. Compare all event
+  // keys named by other sequences, and by episode-wide story metadata.
+  const seq = require('./story-sequences.js');
+  const oldEvents=seq.audienceEvents(before), newEvents=seq.audienceEvents(after);
+  const strings=new Set();
+  const collect=value=>{
+    if (typeof value==='string') strings.add(value);
+    else if (Array.isArray(value)) value.forEach(collect);
+    else if (value && typeof value==='object') Object.values(value).forEach(collect);
+  };
+  collect(before.STORY);
+  const {sequences,scenes,...sharedStructure}=before.STRUCTURE;
+  collect(sharedStructure);
+  const externalRefs=new Set();
+  const reference=value=>{ if (typeof value==='string' && value) externalRefs.add(value); };
+  for (const q of sequences ?? []) if (!targets.has(q.id)) {
+    collect(q);
+    reference(q.answerEvent);
+    for (const step of Object.values(q.steps ?? {})) {
+      if (Array.isArray(step)) step.forEach(reference);
+      else {
+        (step?.events ?? []).forEach(reference);
+        for (const note of step?.notes ?? []) (note.events ?? []).forEach(reference);
+      }
+    }
+    for (const need of q.mustUnderstand ?? []) { reference(need.before); (need.evidence ?? []).forEach(reference); }
+    for (const hold of q.withholdUntil ?? []) reference(hold.event);
+    for (const link of q.payoffLinks ?? []) { reference(link.from); reference(link.to); }
+  }
+  const targetScenes=new Set(oldShots.filter(s=>edited.has(s.id)).map(s=>s.scene));
+  for (const scene of scenes ?? []) {
+    const shared=oldShots.some(s=>s.scene===scene.no && owner(s.id).some(q=>!targets.has(q.id)));
+    if (!targetScenes.has(scene.no) || shared) collect(scene);
+  }
+  for (const key of strings) {
+    const previous=oldEvents.get(key), next=newEvents.get(key);
+    const owners=[...previous?.ids ?? [],previous?.id,...next?.ids ?? [],next?.id];
+    if (previous?.ambiguous || next?.ambiguous || owners.some(id=>edited.has(id)) || !equal(previous,next)) return fail();
+  }
+  if ([...externalRefs].some(key=>!oldEvents.has(key) || !newEvents.has(key))) return fail();
+  const local=new Set(['sequence_plan','sequence_underrun','sequence_overrun','sequence_incomplete']);
+  const unused=prior.findings.filter(f=>f.level==='bad').slice();
+  return current.findings.filter(f=>{
+    if (f.level!=='bad' || !local.has(f.code) || targets.has(f.where) || !a.some(q=>q.id===f.where)) return true;
+    const index=unused.findIndex(old=>equal(old,f));
+    if (index<0) return true;
+    unused.splice(index,1);
+    return false;
+  });
+}
+
+module.exports = {validateCycles, readCycles, cycleTiming, editFindings};

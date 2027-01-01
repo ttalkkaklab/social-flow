@@ -4,31 +4,29 @@
 
 ## Contents
 
-- [Isekai Minimap Google Flow video default (user directive, 2026-12-25)](#isekai-minimap-google-flow-video-default-user-directive-2026-12-25)
+- [Isekai Minimap video default (user directive, 2027-01-01)](#isekai-minimap-video-default-user-directive-2027-01-01)
 - [Isekai Minimap voices (user directive, 2026-12-24)](#isekai-minimap-voices-user-directive-2026-12-24)
 - [Isekai Minimap images (user directive, 2026-12-23)](#isekai-minimap-images-user-directive-2026-12-23)
 - [Ears Up Club images (user directive, 2026-12-21)](#ears-up-club-images-user-directive-2026-12-21)
 - [Ears Up Club Google Flow video default (user directive, 2026-12-19)](#ears-up-club-google-flow-video-default-user-directive-2026-12-19)
 - [Isekai Minimap channel branding (owner directive, 2026-12-06)](#isekai-minimap-channel-branding-owner-directive-2026-12-06)
 
-## Isekai Minimap Google Flow video default (user directive, 2026-12-25)
+## Isekai Minimap video default (user directive, 2027-01-01)
 
-For `isekai-minimap` (`/Volumes/data/story/이세계 미니맵`), always use **`Omni 1.2 Flash`**
-for every Google Flow video generation in the bound **이세계 미니맵** project
-(`Profile 3`, `상진(딸깍)`).
+For `isekai-minimap` (`/Volumes/data/story/이세계 미니맵`), generate every video,
+including combat, dialogue, thoughts and reactions, with GenAI **`minimax-h3`**.
+If H3 is unavailable, explain why and ask before changing providers. Preserve existing
+recordings. Keep image generation on the separately specified Google Flow route.
 
-- **Never use `Veo 3.1 - Lite` models** (`Veo 3.1 - Lite` and
-  `Veo 3.1 - Lite [Lower Priority]`), regardless of whether a shot is silent,
-  fits 4s/6s/8s, or costs 0 credits.
-- Verify `Omni 1.2 Flash` is selected before every Flow generation. Keep GenAI
-  `minimax-h3` only where explicitly requested (including the `ep04-second-gift`
-  exception).
+When the user explicitly selects Flow for a limited scope, use `Omni 1.2 Flash`
+in the bound project with Ego Lite `Profile 5` (진스(짤깍)); never use the
+`Veo 3.1 - Lite` family.
 
 ## Isekai Minimap voices (user directive, 2026-12-24)
 
 For `isekai-minimap`, characters keep their original voice samples. Do not replace
 them with Flow voices at sheet registration. Characters without an original sample
-use their Flow voice. Generate `ep04-second-gift` video with GenAI `minimax-h3`.
+use their Flow voice.
 
 ## Isekai Minimap images (user directive, 2026-12-23)
 

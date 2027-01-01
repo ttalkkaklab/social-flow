@@ -215,6 +215,8 @@ class SheetStage:
         self._pose_cache = {}
         self.hands = []
         self.props = {}
+        self.prop_visibility = {}
+        self.prop_visibility_baselines = {}
         self.contacts = []
         self.samples = []
         self.landmarks = job.get('landmarks', [])
@@ -310,6 +312,11 @@ class SheetStage:
             root = load_model(model)
             root.name = 'sheet-prop-' + prop['id']
             self.props[prop['id']] = (root, Vector(model['recipe']['grip']), prop['keys'])
+            if prop.get('visibility'):
+                self.prop_visibility[prop['id']] = [dict(key, at=snap_at(key['at'])) for key in prop['visibility']]
+                self.prop_visibility_baselines[prop['id']] = [
+                    (obj, obj.hide_render, obj.hide_viewport) for obj in [root, *root.children_recursive]
+                ]
 
     def active_version(self, aid, t):
         if aid not in self.poses:
@@ -378,6 +385,15 @@ class SheetStage:
                 target.keyframe_insert(data_path='location', frame=frame)
         bpy.context.view_layer.update()
         for pid, (root, grip, keys) in self.props.items():
+            visibility = self.prop_visibility.get(pid)
+            if visibility:
+                visible = next(key['visible'] for key in reversed(visibility) if key['at'] <= t + 1e-9)
+                for mesh, original_render, original_viewport in self.prop_visibility_baselines[pid]:
+                    mesh.hide_render = original_render if visible else True
+                    mesh.hide_viewport = original_viewport if visible else True
+                    if frame is not None:
+                        mesh.keyframe_insert(data_path='hide_render', frame=frame)
+                        mesh.keyframe_insert(data_path='hide_viewport', frame=frame)
             index = max(i for i, key in enumerate(keys) if key['at'] <= t)
             key = keys[index]
             key_grip = Vector(key['grip']) if key.get('grip') is not None else grip
@@ -750,8 +766,17 @@ class SheetStage:
             pose = rig.evaluated_get(graph)
             head = pose.pose.bones[bones['head']]
             points[aid] = pose.matrix_world @ head.head.lerp(head.tail, .5)
-        points.update({pid:root.matrix_world @ grip for pid,(root,grip,_) in self.props.items()})
         subjects = {name:self.sightline(name, point) for name,point in points.items()}
+        for pid, (root, grip, _) in self.props.items():
+            meshes = [obj for obj in [root, *root.children_recursive] if obj.type == 'MESH']
+            visible = any(not mesh.hide_render for mesh in meshes)
+            point = self.sightline(pid, root.matrix_world @ grip)
+            point['visible'] = visible
+            if not visible:
+                point['inFrame'] = False
+                point['blockedBy'] = None
+                point['surfaceGap'] = None
+            subjects[pid] = point
         for aid, (root, _) in actors.items():
             # Use the body transform. A gaze target can turn the head independently.
             facing = root.matrix_world.to_quaternion() @ Vector((0,-1,0))
