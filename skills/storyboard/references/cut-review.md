@@ -15,6 +15,7 @@ from average clip lengths.
 - [Start with the change](#start-with-the-change)
 - [Rehearse both versions](#rehearse-both-versions)
 - [Independent read](#independent-read)
+- [Lists to freeze first](#lists-to-freeze-first)
 - [Record the decision](#record-the-decision)
 
 ## Start with the change
@@ -26,8 +27,9 @@ For a file-free check pipe JSON to `node skills/storyboard/references/compare-en
 1. Read the previous ending. What does the audience already know? Who still lacks
    that information? What does someone stand to lose **now**?
 2. Name the choice and the first event it causes. If removing this entire sequence
-   leaves the next choice, relationship and audience expectation intact, combine
-   it with its neighbour or drop it. Keep a necessary change of place legible.
+   leaves the next choice, relationship and audience expectation intact, drop
+   it or fold it into a neighbour that asks the same question. Keep a necessary change
+   of place legible.
 3. Rehearse the shortest version that still makes that choice believable. Enter
    on the first consequential word or action. Let one gesture or line carry
    several of goal, attempt, discovery, judgment, choice and consequence. Map the
@@ -77,6 +79,58 @@ The writer or director repairs the source, then a fresh reader checks the revisi
 Never submit the author's intended emotion as the reader's observation.
 Never carry a saved read over to a changed board by editing its revision,
 reader ID or quotes.
+
+## Lists to freeze first
+
+On a story read the reader writes these before seeing a plan, a sequence or an
+event key. An empty list is a normal answer. Never fill one to look thorough.
+Leave out the closing call to action. For a chat-only draft ask yourself the same
+questions before showing it.
+
+1. **Waits.** List each specific thing you wanted to find out or feared. Quote the
+   line or action where the wait began and the one where it stopped. Leave out a
+   question that hums under the whole episode.
+2. **New aims.** After each answer, watch for anyone who sets out to do something
+   new, even if you enjoyed it. A gift in return, an explanation and a second errand
+   count. Letting the answer sink in does not. Quote the first and last line, then say
+   what stood in the way and what the person had to choose or give up. Write `nothing`
+   when nothing did.
+3. **Cuts.** Quote the first and last line of each passage you would take out without
+   losing a laugh, a feeling or something a later moment needs. Say in your own words
+   what survives the cut.
+4. **Idle obstacles.** Take out each refusal, failure or obstacle on its own and keep
+   everything around it. List those whose removal changes nobody's next choice,
+   method, cost or relationship. Leave out one that earns a laugh.
+5. **Crowded facts.** List the places where new facts arrive so close together that you
+   would lose one the story needs later. Quote where that fact was shown and where the
+   story needs it. Leave out anything the story never showed.
+
+Return the lists beside `decisionRead`, which has no field for them. On a tracked
+episode the coordinator saves these with `record_concerns` at authoringStage `story`,
+verdict `unclear`, in the reader's words, at the event where the passage starts:
+
+- each new aim where nothing stood in the way and nothing was given up, unless it
+  answers a wait from the first list
+- each idle obstacle
+- each fact lost in a crowd
+
+Send the cuts to the writer beside them as notes, since a taste for a shorter
+version is no reason to stop a story. Save one concern per passage even when several
+lists name it. Add none for a passage that already has an open one. The writer
+repairs them all in one pass or gives a reason to keep a passage. The fresh reader
+of that version freezes the same lists, then sees the open concerns with the
+writer's reasons and closes each one as in step 5 below. Quote the passage, what
+replaced it or, after a deletion, the line before the gap. The [two repair
+rounds](../../_shared/production-workflow.md#commission-a-review-once-the-board-can-pass-it) for
+the story read cover this too. What is still open then goes to the owner. When the
+owner keeps it, the last reader closes it as `intentional` with the owner's reason,
+without another read. The items name lines and actions, so moving a sequence
+boundary clears none of them.
+
+An episode whose story was approved before this read existed keeps that approval. On its
+board give the owner what these questions turn up as a note with the seconds it takes.
+Sets and stills exist by then, so the owner decides. The board's own cut review below
+stays as it is.
 
 ## Read the transitions
 
@@ -200,4 +254,4 @@ Read `production_workflow` status. When `authoringStatus.cutReview` is
 Reuse a `recorded` review for that revision. Changing the plan or losing a
 cue invalidates the read. Existing timing and knowledge checks still apply.
 Follow the channel's duration rules and any narrower cut the user requested.
-When a sequence is too short, try joining the next causal turn before adding time.
+When a sequence is too short, [develop a consequence it already has](story-pacing.md#time-each-sequence).

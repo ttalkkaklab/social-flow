@@ -21,7 +21,7 @@ and how it pays.
 - [4. Make the pressure change](#4-make-the-pressure-change)
 - [5. End a scene on the next question](#5-end-a-scene-on-the-next-question)
 - [6. End a serial episode](#6-end-a-serial-episode)
-- [7. A short as one sequence](#7-a-short-as-one-sequence)
+- [7. One question per sequence in a short](#7-one-question-per-sequence-in-a-short)
 - [Carry tension from synopsis to shots](#carry-tension-from-synopsis-to-shots)
 - [8. When it is not working](#8-when-it-is-not-working)
 - [9. Evidence and limits](#9-evidence-and-limits)
@@ -35,7 +35,7 @@ dramatic irony, rising conflict and an episode ending are all entries in that on
 
 - **One governing question per sequence.** It is specific and the story can answer it: who,
   why, how, or whether. Write it in `sequence.question` and name the scene that answers it in
-  `sequence.payoff`. A short usually holds one; a long episode holds one per sequence.
+  `sequence.payoff`. A short or a long episode holds one per sequence.
 - **Track the questions that coexist.** A cue may settle one doubt, change the likely
   answer to another and leave a motive unresolved over several scenes. Keep a thread
   while the viewer receives evidence or a choice that matters. A scene break sets no deadline.
@@ -266,10 +266,11 @@ what the scene was about and leaves the next thing wanted.
   ([character depth](character-depth.md#carry-consequences-between-episodes)); the next
   episode reads it. No separate series file is required.
 
-## 7. A short as one sequence
+## 7. One question per sequence in a short
 
-A 30–90 second short is about one sequence: one goal, one turn. A common shape, not a
-schedule, and no beat owns a number of seconds:
+Give a short one governing question per sequence. Start another sequence only when the
+story earns a distinct choice and consequence within the running time. A common shape for
+the whole short, not a schedule, and no beat owns a number of seconds:
 
 1. Open on a situation that raises a specific question. A piece of the outcome is one way.
 2. Establish why the viewer sides with the principal.

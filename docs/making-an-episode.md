@@ -55,7 +55,7 @@ The assistant changes the story and the board, then restages the changed shots (
 
 ## From story cycles to sequences
 
-Starting with 0.136.12, one sequence corresponds to one former **story cycle**. Its edited length is 30–80 seconds inclusive on every channel. Plan and review the **goal → attempt → discovery → judgment → choice → consequence** together in one sequence. Several steps can share a shot.
+Starting with 0.136.12, one sequence corresponds to one former **story cycle**. Its edited length is 30–80 seconds inclusive on every channel, and 30–50 is a good aim outside Isekai Minimap. Give it one governing question and stop on the answer and the reaction to it. Plan and review the **goal → attempt → discovery → judgment → choice → consequence** together in one sequence. Several steps can share a shot.
 
 For example, the potter wants to show the glaze and tilts the cup. The glare stays. A glance at the window tells us the potter has spotted softer light. Moving the cup there reveals the glaze. That whole turn is one sequence, even if you cut to a close-up for the reveal.
 

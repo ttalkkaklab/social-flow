@@ -971,7 +971,7 @@
         }
         const cq = win.COMPREHENSION && win.COMPREHENSION.question;
         if (st.sequences.length === 1 && text(cq) && overlap(q.question, cq) < 0.3)
-          warn(where, `question "${q.question.trim()}" is not COMPREHENSION.question ("${String(cq).trim()}") — a short's one sequence holds the episode's question; two different questions means one of them is not asked or not paid (rule 8)`);
+          warn(where, `question "${q.question.trim()}" is not COMPREHENSION.question ("${String(cq).trim()}") — when an episode has one sequence, it holds the episode's question; two different questions means one of them is not asked or not paid (rule 8)`);
       }
       // The payoff is where the answer lands — another scene saying markedly more of it is the tell.
       const answer = win.COMPREHENSION && win.COMPREHENSION.answer;
@@ -1488,7 +1488,7 @@
     });
     const total = placed.reduce((n, x) => n + (Number(x.s.duration) || 0), 0);
     if (String(win.FORMAT || '').indexOf('long') !== -1 && st.sequences.length < 2 && placed.length >= 10)
-      warn('structure', 'one sequence on a long-form board — long-form is 2–5 sequences, each a mini-movie with its own question and payoff; one sequence over ten minutes is a short\'s structure stretched (scenes-schema §structure field table)');
+      warn('structure', 'one sequence on a long-form board — give each question its own sequence, a mini-movie with its own payoff; one sequence over ten minutes is a short\'s structure stretched (scenes-schema §structure field table)');
     if (!performanceStory && String(win.FORMAT || '').indexOf('long') !== -1 && groups.size < 8 && placed.length >= 10)
       warn('structure', `${groups.size} scenes on a long-form board — a 10-minute long-form holds 8–15; a stretch that is one scene per chapter has not been cut at its turns (rule 9)`);
     if (!performanceStory && total && total <= 90 && groups.size >= 5)

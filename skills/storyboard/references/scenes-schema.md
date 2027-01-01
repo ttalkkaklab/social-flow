@@ -283,7 +283,7 @@ One short is a book, a sequence is a paragraph, a scene is a sentence, a shot is
 | Take | One attempt at generating a scene or filming a shot | Generated takes are recorded in `.work/video-routing/`; each scene has up to ten attempts. A filmed shot's takes go in the shot script |
 | Coverage | Alternative views available to the edit | Choose views for a reveal, action boundary, reaction, viewpoint or necessary spatial clarity. No minimum shot count or size quota. |
 
-A short is usually one sequence. A scene breaks when place or time changes, or a completed
+Give each question its own sequence, in a short too. A scene breaks when place or time changes, or a completed
 value turn gives way to a new event. Within it, keep a continuous exchange or action in one
 shot while its framing lets the deciding change win. Split when a new view changes what the
 viewer notices. On version 2 a new sentence or reply can stay on the same shot.
@@ -469,8 +469,8 @@ answer to each.
    is two questions, and the sequence pays one — the other half is another sequence's question
    or a shot's info. The line that opens the question sits in a scene before the payoff; a
    question the last shot throws to the viewer ("Does your office have a button like this?") is
-   `shot.share`, not the sequence question. On a short the one sequence's question is the
-   episode's — `COMPREHENSION.question` in the same words or nearly. On long-form the episode's
+   `shot.share`, not the sequence question. When an episode has one sequence, its question is the
+   episode's — `COMPREHENSION.question` in the same words or nearly. With several the episode's
    question belongs to the sequence whose scene completes its answer, in the same words; the
    sequences before it hold branch questions (`COMPREHENSION.branches`), and the cover asks the
    episode's question out loud even though its payoff is sequences away. A question the first
@@ -478,7 +478,7 @@ answer to each.
    `payoff` is the scene where the answer completes — on a list, the scene of the last item;
    on a story, the scene where the flip lands, even when the historical date comes later. When
    those two readings point at different scenes, `payoff` is the scene where the sentence of
-   `COMPREHENSION.answer` completes, and the scenes after it are aftermath. A short's one
+   `COMPREHENSION.answer` completes, and the scenes after it are aftermath. A short with one
    sequence usually shares its question with `COMPREHENSION.question` and pays it in the scene
    before the CTA or in the CTA's own scene.
 9. **Scenes and shots follow events.** A scene may be one shot or many. Merge adjacent shots
@@ -509,7 +509,7 @@ answer to each.
 | Field | Why it exists |
 |---|---|
 | `sequence.title` | The heading of this stretch, not the episode title — every scene it binds has to sit under it; a title that names the first scene's place and time ("What Sejong did in his study every night") does not cover the court and the courtyard |
-| `sequence.purpose` | Frank Daniel's sequence approach: a sequence is a mini-movie with its own tension and resolution. One purpose binds its scenes, written as the tension it carries ("turns the three into one team"), not as a delivery ("shows … in order"), with one main verb ("overcomes opposition and publishes it" is two — overcoming is a scene); when the purpose changes the sequence does. A sequence has two or more scenes — a single scene is a scene of its neighbour's sequence. A short is one sequence; a story short may be two; long-form 2–5. A chapter is a label for the time bar and is not a sequence; sequences and chapters need not coincide |
+| `sequence.purpose` | Frank Daniel's sequence approach: a sequence is a mini-movie with its own tension and resolution. One purpose binds its scenes, written as the tension it carries ("turns the three into one team"), not as a delivery ("shows … in order"), with one main verb ("overcomes opposition and publishes it" is two — overcoming is a scene); when the purpose changes the sequence does. A sequence has two or more scenes — a single scene is a scene of its neighbour's sequence. Count one sequence per question, whatever the format. A chapter is a label for the time bar and is not a sequence; sequences and chapters need not coincide |
 | `sequence.question` · `payoff` | The curiosity ledger (scenario-craft §5) at sequence size — the question the stretch holds open and the later scene that completes its answer (rule 8) |
 | `scene.place` · `time` | The slugline. Breaks only on rule 1's three reasons; a slide, a diagram, a chart or a new subject is not a new place (rule 2), a repeated action is one scene and `time` may be a span (rule 3) |
 | `scene.event` | One subject, one verb, on screen (rule 5). Two events in one place and time are two scenes only when the value turned between them (rule 4) |

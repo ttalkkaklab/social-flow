@@ -367,6 +367,18 @@ test('every channel checks the six ordered steps and the inclusive edited sequen
   assert.ok(errors().includes('sequence_plan'));
 });
 
+test('a sequence that runs on past its answer names those shots by their edited length',t=>{
+  const {dir,board,shots,q}=draft(t);
+  const found=()=>groups.readCycles(dir,board).findings.filter(f=>f.code==='sequence_after_answer');
+  for (const shot of shots) shot.duration=12;
+  const answer=groups.readCycles(dir,board).cycles[0].answerShot;
+  const rest=shots.slice(shots.findIndex(s=>s.id===answer)+1);
+  assert.ok(rest.length,'the fixture needs a shot after its answer');
+  assert.deepEqual(found().map(f=>[f.level,f.where]),[['warn',q.id]]);
+  for (const shot of rest) shot.edit={in:0,out:10/rest.length};
+  assert.deepEqual(found(),[]);
+});
+
 test('shot requests keep local sequence checks and the full review still reports unrelated errors',t=>{
   const {dir,board,shots,q}=draft(t);
   shots[0].duration=32;
