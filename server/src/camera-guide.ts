@@ -49,10 +49,17 @@ export function deriveCameraGuide(storyboard: string, card: Card, move: Move, pi
   const source = path.resolve(storyboard, picture), meta = readImageMetadata(source);
   const factor = move.scale > 1 ? move.scale : 1 / move.scale;
   const [cx, cy] = guideCenter(card, move);
+  const shot = (card.shot ?? {}) as { framing?: { balance?: string }; composition?: { position?: string } };
+  const preserveOffset = Boolean(
+    (shot.framing && shot.framing.balance && shot.framing.balance !== 'centered_formal') ||
+    (shot.composition && ['left', 'right'].includes(String(shot.composition.position ?? ''))),
+  );
   const even = (value: number, limit: number) => Math.min(limit, 2 * Math.max(1, Math.round(value / 2)));
   const width = even(meta.width / factor, meta.width), height = even(meta.height / factor, meta.height);
-  const x = Math.round(Math.min(Math.max(cx * meta.width - width / 2, 0), meta.width - width));
-  const y = Math.round(Math.min(Math.max(cy * meta.height - height / 2, 0), meta.height - height));
+  const rawX = preserveOffset ? cx * (meta.width - width) : cx * meta.width - width / 2;
+  const rawY = preserveOffset ? cy * (meta.height - height) : cy * meta.height - height / 2;
+  const x = Math.round(Math.min(Math.max(rawX, 0), meta.width - width));
+  const y = Math.round(Math.min(Math.max(rawY, 0), meta.height - height));
   const key = createHash('sha256').update(JSON.stringify([meta.sha256, width, height, x, y])).digest('hex').slice(0, 16);
   const relative = 'images/camera-guides/' + String(card.id) + '-' + key + '.png', file = path.resolve(storyboard, relative);
   if (!fs.existsSync(file)) {

@@ -51103,19 +51103,23 @@ function shotVisualDirection(shot2, concise = false, previousDepth = false) {
   const depthWords = sentence(depth && rack ? "Opening focus. " + depth : depth) + openingNote;
   const other = picked.filter((t2) => t2.entry && ["camera", "framing"].includes(t2.entry.category) && !t2.entry.fields.movement && !t2.entry.fields.focus && !t2.entry.fields.size && !t2.entry.fields.angle && !(viewWords && t2.entry.fields.viewpoint));
   const accentWords = other.map((t2) => sentence(t2.entry.fields.accent && t2.entry.prompt ? t2.entry.prompt.replace("{cue}", t2.on || t2.entry.fields.cue) : t2.entry.instruction));
+  const framingLock = contract2.antiRecenteringLock ? contract2.antiRecenteringLock(plan.framing) : "";
+  const lightingLock = contract2.lightingLockText ? contract2.lightingLockText(plan.lighting) : "";
   const openingView = [...new Set([
     bearingWords(plan.coverage),
     viewWords || (text(camera.framing) ? sentence(concise ? text(camera.framing) : `Opening composition: ${text(camera.framing)}`) : ""),
     lockWords && !viewWords.includes(lockWords) ? lockWords : "",
+    framingLock,
     directions().opticsWords(camera),
     text(object2(plan.space).layout),
     text(object2(plan.space).facing),
-    contract2.compositionText(plan.composition),
+    contract2.framingText ? contract2.framingText(plan.framing, { subject: text(object2(camera.view).subjectId) }) : "",
+    !plan.framing ? contract2.compositionText(plan.composition) : "",
     contract2.eyelineText(plan.eyeline),
     !viewWords && camera.rear && !other.some((t2) => t2.entry.fields.viewpoint === "rear") ? "View the subject from behind." : "",
     !viewWords && camera.pov && !other.some((t2) => t2.entry.fields.viewpoint === "pov") ? sentence(`Point of view: ${text(camera.pov) || "the named character"}`) : ""
   ].filter(Boolean))];
-  return { viewWords, lockWords, picked, movement, settle, moveWords, rack, focusWords, sizeWords, angleWords, framing, depthWords, other, accentWords, openingView, orientationMaintain, angleMaintain, rollMaintain };
+  return { viewWords, lockWords, lightingLock, picked, movement, settle, moveWords, rack, focusWords, sizeWords, angleWords, framing, depthWords, other, accentWords, openingView, orientationMaintain, angleMaintain, rollMaintain };
 }
 var directions = () => load4("../../skills/storyboard/references/scene-direction.js");
 function resolvedDirection(scene, cards) {
@@ -51318,6 +51322,19 @@ var sceneDefaultsSchema = external_exports.object({
   axis: sceneText.optional(),
   continuity: sceneText.optional().describe("Shared geography, wardrobe and props of the scene. A gateway H3 call for one unpaired shot is not sent it or axis: state what that shot needs in shot_prompt."),
   lighting: sceneText.optional().describe("The one usual light of this scene. A shot that opens in another light takes shot_icons.light; a change inside a shot goes in that moment."),
+  lightingSpec: external_exports.object({
+    ambientBase: sceneText.describe("Scene baseline light and darkness distribution in English."),
+    baseExposure: external_exports.enum(["high_key", "balanced", "low_key"]).optional(),
+    motivatedSources: external_exports.array(external_exports.object({
+      id: external_exports.string().trim().min(1),
+      kind: external_exports.enum(["practical", "window", "neon", "screen", "sky", "vehicle", "fire", "spill"]),
+      positionInSet: sceneText,
+      colorTemp: sceneText,
+      movable: external_exports.boolean().optional()
+    }).strict()).min(1),
+    arc: external_exports.enum(["steady", "deepening_contrast", "closing_in", "release_open", "motivated_shift"]),
+    arcNote: sceneText.optional()
+  }).strict().optional().describe("Structured scene lighting baseline, motivated light sources and emotional contrast arc."),
   attention: sceneText.optional()
 }).strict().describe("Scene rules for camera, lenses, depth, lighting, geography and narrative disclosure. Write cameraMoves, cameraHolds and cameraRest for generated setups, axis for the initial screen side and soundPerspective for the default listening perspective. Older boards can have an inherited camera ID. Local focus, framing and state changes coexist with scene rules.");
 var frame = external_exports.number().int().nonnegative();
@@ -51917,7 +51934,9 @@ var assessment = external_exports.object({
   attention: external_exports.object({
     first: text2.describe("What drew your eye first in the frame, or in the planned crop before pictures exist. Write it before reading feel, info or why."),
     change: text2.describe("What looks different just before and just after the trigger, and on whom or what."),
-    rival: text2.describe("The strongest competing face, object or action, with its size when measured, and why it loses. Record needs_changes when it wins.")
+    rival: text2.describe("The strongest competing face, object or action, with its size when measured, and why it loses. Record needs_changes when it wins."),
+    spaceRead: text2.optional().describe("Optional emotional space check: how negative space, lead room, headroom or foreground framing shapes feeling vs a flat centered CCTV/passport frame."),
+    lightingObservation: text2.optional().describe("Optional lighting check: directional key/backlight, facial shadow modeling, eye catchlight and background falloff vs flat front lighting.")
   }).strict().optional().describe("Required on a shot-video v2 board for each photographic shot this review approves, in a row of its own.")
 }).strict();
 var cameraAssessment = external_exports.object({
@@ -51953,7 +51972,19 @@ var shotDirectionSnapshotSchema = external_exports.object({
   landing: external_exports.string().optional(),
   closingSize: external_exports.string().optional(),
   closingSubject: external_exports.string().optional(),
-  cutRole: external_exports.string().optional()
+  cutRole: external_exports.string().optional(),
+  framingBalance: external_exports.string().optional(),
+  framingHorizontal: external_exports.string().optional(),
+  framingLeadRoom: external_exports.string().optional(),
+  framingHeadroom: external_exports.string().optional(),
+  framingForeground: external_exports.string().optional(),
+  light: external_exports.string().optional(),
+  lightingMode: external_exports.string().optional(),
+  lightingKey: external_exports.string().optional(),
+  lightingContrast: external_exports.string().optional(),
+  lightingFaceExposure: external_exports.string().optional(),
+  lightingEyeLight: external_exports.string().optional(),
+  lightingBackgroundFalloff: external_exports.string().optional()
 }).strict();
 var receiptSchema2 = cameraAssessment.extend({
   directionRevision: external_exports.string().optional(),
@@ -61060,6 +61091,13 @@ var sceneSchema = external_exports.object({
   frames: sceneFramesSchema.optional(),
   actionSpec: actionSpecSchema.optional(),
   pictureBeats: pictureBeatsSchema.optional(),
+  emotionalGoal: external_exports.object({
+    archetype: external_exports.enum(["accumulation", "restrained_grief", "void_isolation", "suspense_pressure", "catharsis_reversal", "quiet_afterglow"]).optional(),
+    openingDistance: external_exports.enum(["els", "ws", "fs", "ms", "mcu"]).optional(),
+    peakDistance: external_exports.enum(["ms", "mcu", "cu", "choker", "ecu"]).optional(),
+    peakBeatKey: nonEmpty2.optional(),
+    restraintNote: nonEmpty2.optional()
+  }).strict().optional().describe("Optional scene-level emotional distance arc and ECU restraint plan."),
   directionDefaults: sceneDefaultsSchema.optional(),
   videoDirection: sceneVideoDirectionSchema.optional(),
   parts: scenePartsSchema.optional(),
@@ -61155,6 +61193,70 @@ var lineCrossingSchema = external_exports.object({
 var compositionSchema = external_exports.record(external_exports.unknown());
 var eyelineSchema = external_exports.object({ matchShot: external_exports.number().int().positive().optional() }).passthrough();
 var depthSchema = external_exports.record(external_exports.unknown());
+var shotFramingSchema = external_exports.object({
+  balance: external_exports.enum(["centered_formal", "rule_of_thirds", "short_sided", "edge_isolated", "prop_counterweight", "filled_eliminate"]).optional(),
+  subjectPlacement: external_exports.object({
+    subjectId: nonEmpty2.optional(),
+    horizontal: external_exports.enum(["far-left", "left-third", "center", "right-third", "far-right"]),
+    vertical: external_exports.enum(["upper", "mid", "lower"]).optional(),
+    anchorX: external_exports.number().min(0.05).max(0.95).optional(),
+    anchorY: external_exports.number().min(0.05).max(0.95).optional()
+  }).strict().optional(),
+  leadRoom: external_exports.object({
+    state: external_exports.enum(["open", "balanced", "short-sided", "choked", "na"]),
+    frontSpacePct: external_exports.number().min(0).max(95).optional(),
+    backSpacePct: external_exports.number().min(0).max(95).optional()
+  }).strict().optional(),
+  headroom: external_exports.enum(["vast", "generous", "natural", "tight", "oppressive", "cropped", "na"]).optional(),
+  negativeSpace: external_exports.object({
+    side: external_exports.enum(["left", "right", "top", "bottom", "surround", "none"]),
+    weight: external_exports.enum(["none", "minimal", "moderate", "dominant"]),
+    filledWith: sceneText.optional(),
+    role: external_exports.enum(["loneliness", "overwhelm", "trapped_void", "prop_clue", "threat_watch", "breathing", "none"])
+  }).strict().optional(),
+  foreground: external_exports.object({
+    kind: external_exports.enum(["none", "frame-in-frame", "partial-edge", "prop-foreground", "ots-shoulder"]),
+    element: sceneText.optional(),
+    edges: external_exports.array(external_exports.enum(["left", "right", "top", "bottom"])).optional(),
+    blur: external_exports.enum(["soft", "sharp"]).optional(),
+    transparent: external_exports.boolean().optional(),
+    gazeProp: sceneText.optional()
+  }).strict().optional(),
+  backgroundSeparation: external_exports.object({
+    treatment: external_exports.enum(["deep-context", "natural", "soft-recede", "dark-kill", "eliminated"]),
+    note: sceneText.optional()
+  }).strict().optional(),
+  reason: nonEmpty2.optional()
+}).strict();
+var shotLightingSchema = external_exports.object({
+  mode: external_exports.enum(["inherit_scene", "angle_and_exposure", "motivated_change"]),
+  keyDirection: external_exports.enum(["camera-left", "camera-right", "top-practical", "rear-left-rim", "rear-right-rim", "rear-backlight", "under-screen", "window-side", "ambient-diffused"]),
+  contrastLevel: external_exports.enum(["flat_neutral", "natural_soft", "sculpted_3to1", "high_contrast_low_key", "silhouette_rim"]),
+  faceExposure: external_exports.enum(["even", "side_shadow_half", "front_in_shadow_rim_only", "motivated_underlit", "not_applicable"]),
+  backlight: external_exports.object({
+    sourceId: nonEmpty2,
+    target: external_exports.enum(["hair_and_shoulders", "silhouette_edge", "rain_and_mist"]),
+    colorTint: sceneText.optional()
+  }).strict().optional(),
+  eyeLight: external_exports.object({
+    mode: external_exports.enum(["natural", "pinpoint_catchlight", "screen_reflection", "window_reflection", "suppressed_threat", "not_applicable"]),
+    detail: sceneText.optional()
+  }).strict().optional(),
+  backgroundFalloff: external_exports.enum(["match_subject", "soft_dim", "dark_suppressed", "void_isolation"]),
+  motivatedLightProp: external_exports.object({
+    propId: nonEmpty2,
+    castOn: external_exports.array(external_exports.enum(["eyes", "face", "hands", "table"])).min(1),
+    glow: sceneText
+  }).strict().optional(),
+  negativeSpaceDarkness: external_exports.enum(["none", "look_direction", "behind_subject", "enclosing_edges"]).optional(),
+  inShotChange: external_exports.object({
+    before: sceneText,
+    cue: sceneText,
+    after: sceneText
+  }).strict().optional(),
+  carryToNext: external_exports.boolean().optional(),
+  reason: nonEmpty2.optional()
+}).strict();
 var cameraSchema = external_exports.record(external_exports.unknown()).superRefine((value, ctx) => {
   if (typeof value.path === "string" && nonEnglishOutsideQuotes(value.path))
     ctx.addIssue({ code: external_exports.ZodIssueCode.custom, message: "video_prompt_language: write visual.camera.path in English" });
@@ -61252,6 +61354,8 @@ var shotSchema = external_exports.object({
     autoSize: external_exports.literal(true).optional(),
     angle: external_exports.string().optional(),
     light: sceneText.optional(),
+    framing: shotFramingSchema.optional(),
+    lighting: shotLightingSchema.optional(),
     arrangement: arrangementSchema.optional(),
     cutRole: cutRoleSchema.optional(),
     why: external_exports.string().optional(),
@@ -61931,8 +62035,10 @@ var shotIconsSchema = external_exports.object({
     ...viewerIntent,
     arrangement: arrangementSchema.nullable().optional(),
     cutRole: cutRoleSchema.nullable().optional(),
-    space: external_exports.object({ line: nonEmpty2.nullable() }).strict().optional(),
+    space: external_exports.object({ line: nonEmpty2.nullable().optional(), layout: sceneText.nullable().optional(), facing: sceneText.nullable().optional() }).strict().optional(),
     light: sceneText.nullable().optional(),
+    framing: shotFramingSchema.nullable().optional().describe("Emotional space and framing plan (asymmetric placement, leadRoom, headroom, negativeSpace, foreground, backgroundSeparation). Pass null to clear."),
+    lighting: shotLightingSchema.nullable().optional().describe("Structured directional lighting sculpture (mode, keyDirection, contrastLevel, faceExposure, backlight, eyeLight, backgroundFalloff). Pass null to clear."),
     lineNeutral: external_exports.literal(true).nullable().optional(),
     lineCrossing: lineCrossingSchema.nullable().optional(),
     angle: tuple(V.ANGLES.filter((angle) => angle !== "over")).optional().describe("Camera height or pitch preset (eye, shoulder, hip, knee, ground, low, worm, high, bird, overhead, or legacy dutch). An over-the-shoulder viewpoint belongs in view.mode."),
@@ -61984,6 +62090,7 @@ var shotImageSchema = external_exports.object({
   fixProportion: external_exports.boolean().optional().describe("With editExisting, adjust out-of-spec character head-to-body or head-to-shoulder proportions against each target character's approved proportion baseline and face panel while preserving facial identity, outfit and shot composition"),
   proportionCharacters: external_exports.array(nonEmpty2).min(1).optional().describe("With fixProportion, visible cast IDs to rescale; defaults to all out-of-spec/rejected characters from the saved proportion review, or the visible cast"),
   editExisting: external_exports.boolean().optional().describe("Edit the saved frame in place conceptually, saving a new version; prompt describes only the change"),
+  relight: external_exports.boolean().optional().describe("With editExisting, relight the saved frame under this shot's directional lighting while keeping exact identity, pose, expression, wardrobe and composition"),
   reframe: external_exports.boolean().optional().describe("With editExisting, reapply the saved start-frame size, crop and viewpoint to correct a generated composition; prompt describes the opening action and correction"),
   sourceCrop: external_exports.object({ x: external_exports.number().int().nonnegative(), y: external_exports.number().int().nonnegative(), width: external_exports.number().int().positive(), height: external_exports.number().int().positive() }).strict().optional().describe("With reframe, an inspected rectangle in source-image pixels, e.g. {x:72,y:64,width:720,height:1280}; must fit the source and match output aspect. It becomes the GenAI composition reference, not the final output."),
   preserve: nonEmpty2.optional().describe("Details to preserve when editExisting is true"),

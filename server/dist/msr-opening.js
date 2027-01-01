@@ -86,7 +86,21 @@ export const sceneDefaultsSchema = z.object({
     camera: sceneText.refine(id => !!load('../../skills/storyboard/references/scene-direction.js').movement(id), 'Choose a movement ID from the camera catalogue').optional(),
     cameraPolicy: sceneText.optional(), depthPolicy: sceneText.optional(), lensPolicy: sceneText.optional(),
     soundPerspective: z.enum(['near', 'full']).optional(),
-    axis: sceneText.optional(), continuity: sceneText.optional().describe('Shared geography, wardrobe and props of the scene. A gateway H3 call for one unpaired shot is not sent it or axis: state what that shot needs in shot_prompt.'), lighting: sceneText.optional().describe('The one usual light of this scene. A shot that opens in another light takes shot_icons.light; a change inside a shot goes in that moment.'), attention: sceneText.optional(),
+    axis: sceneText.optional(), continuity: sceneText.optional().describe('Shared geography, wardrobe and props of the scene. A gateway H3 call for one unpaired shot is not sent it or axis: state what that shot needs in shot_prompt.'), lighting: sceneText.optional().describe('The one usual light of this scene. A shot that opens in another light takes shot_icons.light; a change inside a shot goes in that moment.'),
+    lightingSpec: z.object({
+        ambientBase: sceneText.describe('Scene baseline light and darkness distribution in English.'),
+        baseExposure: z.enum(['high_key', 'balanced', 'low_key']).optional(),
+        motivatedSources: z.array(z.object({
+            id: z.string().trim().min(1),
+            kind: z.enum(['practical', 'window', 'neon', 'screen', 'sky', 'vehicle', 'fire', 'spill']),
+            positionInSet: sceneText,
+            colorTemp: sceneText,
+            movable: z.boolean().optional(),
+        }).strict()).min(1),
+        arc: z.enum(['steady', 'deepening_contrast', 'closing_in', 'release_open', 'motivated_shift']),
+        arcNote: sceneText.optional(),
+    }).strict().optional().describe('Structured scene lighting baseline, motivated light sources and emotional contrast arc.'),
+    attention: sceneText.optional(),
 }).strict().describe('Scene rules for camera, lenses, depth, lighting, geography and narrative disclosure. Write cameraMoves, cameraHolds and cameraRest for generated setups, axis for the initial screen side and soundPerspective for the default listening perspective. Older boards can have an inherited camera ID. Local focus, framing and state changes coexist with scene rules.');
 const frame = z.number().int().nonnegative();
 export const transitionCueSchema = sceneText.describe('Visible action or sound cue for the video model to enter this shot within the same take. Omit on scene and part openings.');

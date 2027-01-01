@@ -5908,6 +5908,19 @@ var sceneDefaultsSchema = external_exports.object({
   axis: sceneText.optional(),
   continuity: sceneText.optional().describe("Shared geography, wardrobe and props of the scene. A gateway H3 call for one unpaired shot is not sent it or axis: state what that shot needs in shot_prompt."),
   lighting: sceneText.optional().describe("The one usual light of this scene. A shot that opens in another light takes shot_icons.light; a change inside a shot goes in that moment."),
+  lightingSpec: external_exports.object({
+    ambientBase: sceneText.describe("Scene baseline light and darkness distribution in English."),
+    baseExposure: external_exports.enum(["high_key", "balanced", "low_key"]).optional(),
+    motivatedSources: external_exports.array(external_exports.object({
+      id: external_exports.string().trim().min(1),
+      kind: external_exports.enum(["practical", "window", "neon", "screen", "sky", "vehicle", "fire", "spill"]),
+      positionInSet: sceneText,
+      colorTemp: sceneText,
+      movable: external_exports.boolean().optional()
+    }).strict()).min(1),
+    arc: external_exports.enum(["steady", "deepening_contrast", "closing_in", "release_open", "motivated_shift"]),
+    arcNote: sceneText.optional()
+  }).strict().optional().describe("Structured scene lighting baseline, motivated light sources and emotional contrast arc."),
   attention: sceneText.optional()
 }).strict().describe("Scene rules for camera, lenses, depth, lighting, geography and narrative disclosure. Write cameraMoves, cameraHolds and cameraRest for generated setups, axis for the initial screen side and soundPerspective for the default listening perspective. Older boards can have an inherited camera ID. Local focus, framing and state changes coexist with scene rules.");
 var frame = external_exports.number().int().nonnegative();
@@ -6185,6 +6198,8 @@ function pictureBasis(card, guide, state, board, previousDepth = false) {
       ...isOpening(guide) ? { expression: visual?.expression, depth: shot?.depth, optics: visual?.camera, techniques: shot?.techniques } : guide?.cameraAnchor === "end" ? { landing: shot?.landing, techniques: shot?.techniques } : {}
     } : {},
     ...shot?.light ? { light: shot.light } : {},
+    ...shot?.lighting ? { lighting: shot.lighting } : {},
+    ...shot?.framing ? { shotFraming: shot.framing } : {},
     camera: shot?.cameraWork,
     location: shot?.location,
     angle: shot?.angle,
@@ -6224,6 +6239,8 @@ function startImageBasis(shot, format, imageContextWords) {
     azimuth: plan.coverage?.azimuth,
     viewDescription: plan.coverage?.viewDescription,
     ...plan.light ? { light: plan.light } : {},
+    ...plan.lighting ? { lighting: plan.lighting } : {},
+    ...plan.framing ? { shotFraming: plan.framing } : {},
     space: plan.space,
     composition: plan.composition,
     eyeline: plan.eyeline,

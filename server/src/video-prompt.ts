@@ -710,14 +710,18 @@ export function shotVisualDirection(shot: Record<string, unknown>, concise = fal
   const other = picked.filter(t => t.entry && ['camera', 'framing'].includes(t.entry.category) &&
     !t.entry.fields.movement && !t.entry.fields.focus && !t.entry.fields.size && !t.entry.fields.angle && !(viewWords && t.entry.fields.viewpoint));
   const accentWords = other.map(t => sentence(t.entry.fields.accent && t.entry.prompt ? t.entry.prompt.replace('{cue}', t.on || t.entry.fields.cue) : t.entry.instruction));
+  const framingLock = contract.antiRecenteringLock ? contract.antiRecenteringLock(plan.framing) : '';
+  const lightingLock = contract.lightingLockText ? contract.lightingLockText(plan.lighting) : '';
   const openingView = [...new Set([bearingWords(plan.coverage), viewWords || (text(camera.framing) ? sentence(concise ? text(camera.framing) : `Opening composition: ${text(camera.framing)}`) : ''),
     lockWords && !viewWords.includes(lockWords) ? lockWords : '',
+    framingLock,
     directions().opticsWords(camera), text(object(plan.space).layout), text(object(plan.space).facing),
-    contract.compositionText(plan.composition), contract.eyelineText(plan.eyeline),
+    contract.framingText ? contract.framingText(plan.framing, { subject: text(object(camera.view).subjectId) }) : '',
+    !plan.framing ? contract.compositionText(plan.composition) : '', contract.eyelineText(plan.eyeline),
     !viewWords && camera.rear && !other.some(t => t.entry.fields.viewpoint === 'rear') ? 'View the subject from behind.' : '',
     !viewWords && camera.pov && !other.some(t => t.entry.fields.viewpoint === 'pov') ? sentence(`Point of view: ${text(camera.pov) || 'the named character'}`) : '',
   ].filter(Boolean))];
-  return { viewWords, lockWords, picked, movement, settle, moveWords, rack, focusWords, sizeWords, angleWords, framing, depthWords, other, accentWords, openingView, orientationMaintain, angleMaintain, rollMaintain };
+  return { viewWords, lockWords, lightingLock, picked, movement, settle, moveWords, rack, focusWords, sizeWords, angleWords, framing, depthWords, other, accentWords, openingView, orientationMaintain, angleMaintain, rollMaintain };
 }
 
 type ResolvedAttribute = { value: string; source: 'scene' | 'shot' | 'carry'; id?: string; speed?:string; planned?:boolean; reason?:string; wording?:string;
@@ -824,7 +828,7 @@ export function sceneShotNotes(card: Record<string,unknown>, concise = false, pr
     end, beats:[...notes.beats, ...notes.motion].map(english).filter(Boolean) };
 }
 /** What a sentence of a shot's picture direction is, so a scene over its model's prompt cap can let the optional ones go. */
-export type VisualPartKind = 'framing' | 'view' | 'focus' | 'depth' | 'accent' | 'camera' | 'design' | 'space' | 'settle' | 'expression' | 'end';
+export type VisualPartKind = 'framing' | 'view' | 'focus' | 'depth' | 'accent' | 'camera' | 'design' | 'lighting_lock' | 'space' | 'settle' | 'expression' | 'end';
 export function shotVisualParts(shot: Record<string,unknown>, rows:ResolvedRows, common:ResolvedRows, end:string, framing?:string, concise = false, localized=false, previousDepth=false) {
   const dir = shotVisualDirection(shot, concise, previousDepth), visual = object(shot.visual), camera = object(visual.camera);
   if (!localized && [dir.depthWords,dir.focusWords].some(words=>words && nonEnglishOutsideQuotes(words)))
@@ -833,10 +837,11 @@ export function shotVisualParts(shot: Record<string,unknown>, rows:ResolvedRows,
   // Keep an authored opening once if the timeline and structured view describe the identical crop.
   const crop = text(object(camera.view).crop).replace(/[.\s]+$/, '');
   const repeatsCrop = (value: unknown) => !!crop && text(value).replace(/[.\s]+$/, '') === crop;
-  // Lighting and attention are design notes; the screen axis and continuity keep the space.
-  const rowKind = (key: string): VisualPartKind => key === 'camera' ? 'camera' : ['shotLight', 'attention'].includes(key) ? 'design' : 'space';
+  // Attention is an optional design note; shot lighting and lighting_lock stay protected past Step 2.
+  const rowKind = (key: string): VisualPartKind => key === 'camera' ? 'camera' : key === 'attention' ? 'design' : key === 'shotLight' ? 'lighting_lock' : 'space';
   const parts: {kind: VisualPartKind; text: unknown}[] = [{kind:'framing', text:repeatsCrop(framing) ? '' : framing}, {kind:'framing', text:dir.framing},
     ...dir.openingView.map(text => ({kind:'view' as const, text})),
+    ...(dir.lightingLock ? [{kind:'lighting_lock' as const, text:dir.lightingLock}] : []),
     ...(previousDepth ? [{kind:'focus',text:dir.focusWords},{kind:'depth',text:dir.depthWords}] as const :
       [{kind:'depth',text:dir.depthWords},{kind:'focus',text:dir.focusWords}] as const),
     ...dir.accentWords.map(text => ({kind:'accent' as const, text})),

@@ -11,10 +11,13 @@ export type DirectingHint = {
   moveHint: string;
   depthHint?: string;
   viewHint?: string;
+  framingHint?: string;
+  lightingHint?: string;
   why: string;
   recommendedDepth?: 'shallow' | 'moderate' | 'deep' | 'rack';
   recommendedAngles?: readonly string[];
   recommendedViewModes?: readonly string[];
+  recommendedBalance?: readonly string[];
 };
 
 export type IntentAlignmentFinding = {
@@ -107,9 +110,12 @@ const advisoryRules: AdvisoryRule[] = [
     moveHint: 'hold or slow drift so the expanse registers',
     depthHint: 'deep focus across figure and environment',
     viewHint: 'rear or three-quarter view lets the viewer share the subject’s sightline into the expanse',
+    framingHint: 'offset the small figure toward one side (left-lower safe band on 9:16) with vast negative space around them',
+    lightingHint: 'separate enclosing dark mass from distant motivated light; keep the figure small at the shadow edge',
     recommendedDepth: 'deep',
     recommendedAngles: ['eye', 'low', 'high'],
     recommendedViewModes: ['rear', 'three-quarter-left', 'three-quarter-right'],
+    recommendedBalance: ['edge_isolated'],
     why: 'Keep a human reference against the full expanse so scale carries the emotion.',
   },
   {
@@ -120,9 +126,12 @@ const advisoryRules: AdvisoryRule[] = [
     moveHint: 'static hold or slow pull-out to widen the void',
     depthHint: 'deep focus so the empty space reads clearly',
     viewHint: 'offset the subject against the empty space; rear view withholds the face to emphasize isolation',
+    framingHint: 'place the subject off-center so the dominant empty space carries loneliness instead of a centered CCTV frame',
+    lightingHint: 'place light and shadow areas deliberately so dark negative space surrounds the lone figure',
     recommendedDepth: 'deep',
     recommendedAngles: ['eye', 'high'],
     recommendedViewModes: ['front', 'three-quarter-left', 'three-quarter-right', 'rear'],
+    recommendedBalance: ['edge_isolated'],
     why: 'Show the empty space around the person; a tight crop hides the absence.',
   },
   {
@@ -221,9 +230,12 @@ const advisoryRules: AdvisoryRule[] = [
     moveHint: 'hold on a sudden event; push in when the face itself is the news; pull back after the change reads when the news is the place around them',
     depthHint: 'shallow focus locking attention onto eyes and brow',
     viewHint: 'three-quarter reads expression and gaze direction together; use front (or direct perspective) for deliberate confrontation',
+    framingHint: 'compress headroom and suppress background clutter so the face carries the whole frame',
+    lightingHint: 'avoid flat frontal light; sculpt the face with directional side or rear-rim backlight, shadow contrast, a pinpoint eye catchlight and dark background falloff',
     recommendedDepth: 'shallow',
     recommendedAngles: ['eye', 'low', 'high', 'dutch'],
     recommendedViewModes: ['three-quarter-left', 'three-quarter-right', 'front'],
+    recommendedBalance: ['filled_eliminate', 'short_sided'],
     why: 'Sharp emotional turns need a tight frame so the facial shift registers immediately.',
   },
   {
@@ -233,9 +245,12 @@ const advisoryRules: AdvisoryRule[] = [
     moveHint: 'static tension hold or slow creeping dolly-in',
     depthHint: 'shallow focus (or rack focus when revealing a threat plane)',
     viewHint: 'three-quarter keeps the off-screen sightline tense; use front or a voyeuristic foreground layer to trap the reaction',
+    framingHint: 'consider short-siding the gaze against the near frame border (left edge on 9:16) with tight/oppressive headroom',
+    lightingHint: 'sculpt with directional shadow and rear rim light, keep the front face in shadow with one tiny eye catchlight, and darken the background',
     recommendedDepth: 'shallow',
     recommendedAngles: ['eye', 'high', 'dutch'],
     recommendedViewModes: ['three-quarter-left', 'three-quarter-right', 'front'],
+    recommendedBalance: ['short_sided', 'filled_eliminate'],
     why: 'Keep facial tension readable unless a background threat explicitly requires wider staging.',
   },
   {
@@ -245,9 +260,12 @@ const advisoryRules: AdvisoryRule[] = [
     moveHint: 'held frame or slow pull-back',
     depthHint: 'shallow focus keeping expression legible',
     viewHint: 'three-quarter holds quiet expression; profile or rear view withholds the face when restraint carries the grief',
+    framingHint: 'break center symmetry with deliberate negative space or short-sided gaze pressure rather than a formal portrait layout',
+    lightingHint: 'place shadow toward the gaze direction and model one side of the face rather than flat frontal fill',
     recommendedDepth: 'shallow',
     recommendedAngles: ['eye', 'high'],
     recommendedViewModes: ['three-quarter-left', 'three-quarter-right', 'profile-left', 'profile-right', 'rear'],
+    recommendedBalance: ['short_sided', 'edge_isolated'],
     why: 'Keep facial grief legible unless surrounding emptiness is the primary visual cue.',
   },
 ];

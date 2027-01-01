@@ -1,32 +1,43 @@
 # Lighting direction
 
-Light carries feeling by contrast with what the viewer just saw. No light means one emotion by itself. Marks below: **convention** is common practice among filmmakers, **inference** is our reading and untested.
+Light carries feeling by contrast with what the viewer just saw. Flat frontal lighting illuminates a face evenly without shadow depth, making an emotional close-up read like a passport photo. Sculpt expression with directional light, shadow mass, rim highlights, eye catchlights and background falloff. Marks below: **convention** is common practice among filmmakers, **inference** is our reading and untested.
 
 ## Choose
 
-1. **Ask two questions.** How much of the face and the room must the viewer read here? What one thing changes from the usual light? Answer from `shot.feel` and `shot.info`. When acting and sound already carry the feeling, leave the light alone.
-2. **Show the usual light first**, in an earlier shot or scene of the same place. With nothing to change, write only the scene lighting.
-3. **Change one thing**: which source is on, its direction, how far it reaches, or its colour.
+1. **Ask two questions.** How much of the face and the room must the viewer read here? How should light and darkness separate the character from the space? Answer from `shot.feel` and `shot.info`. When acting and sound already carry a steady beat, inherit the scene baseline (`mode: "inherit_scene"`).
+2. **Establish the scene lighting baseline first** (`directionDefaults.lighting` or `directionDefaults.lightingSpec` with `motivatedSources` and `arc`).
+3. **Separate physical light changes from optical sculpture:**
+   - **`motivated_change` (diegetic shift)**: a physical light turns on, off or passes (switch, shutter, cloud, car, screen lighting up). Show its cause so it does not read as hours passing.
+   - **`angle_and_exposure` (optical sculpture)**: the same in-world light source stays physically unchanged while camera-to-source angle, shadow ratio, eye catchlight and background falloff deepen as the scene tightens from `ws`/`ms` into `mcu`/`cu`/`ecu`. No switch event is required; keep the physical source location consistent with the set.
 
 Fields and what goes stale: [shot light](scenes-schema.md#shot-light).
 
+## Emotion × shot-size sculpture (convention)
+
+- **EWS / WS (loneliness, overwhelm, scale)**: divide enclosing dark mass from distant motivated lights (streetlamps, neon ribbons on wet asphalt) and place the small figure at the shadow edge rather than evenly lit center frame.
+- **MS (situation and emotional clue)**: darken foreground frame edges (doorframe, rain-streaked glass) and gently dim the background (`soft_dim`) so the subject and motivated prop (phone screen, table lamp) draw attention first.
+- **MCU (unease, pressure, unspoken hesitation)**: model one side of the face (`side_shadow_half`) and mass shadow toward the character's gaze direction (`negativeSpaceDarkness: "look_direction"`).
+- **CU (restrained emotion, breaking point, silent decision)**: avoid flat frontal illumination. Backlight shoulders and hair with motivated rear spill (`rear-left-rim`/`rear-right-rim`/`rear-backlight`), let the front of the face fall into shadow (`front_in_shadow_rim_only`), retain one tiny pinpoint catchlight or exterior reflection inside the eyes (`pinpoint_catchlight`/`window_reflection`), and drop background brightness into dark out-of-focus shadow (`dark_suppressed`).
+- **ECU (decisive moment)**: drop surrounding edges into near-black (`void_isolation`) and concentrate light on one decisive luminous point (screen reflection in a trembling pupil, light across fingertips).
+
 ## Write what the picture shows
 
-- Name the source in the picture, its side from the camera (`camera-left`), what it reaches and how hard the shadow edge is. When the face is visible, add the difference between its two sides and whether the eyes catch light.
+- Name the source in the picture, its side from the camera (`camera-left`, `rear-right-rim`), what it reaches, the shadow contrast on the face, the eye catchlight/reflection and the background falloff.
 - Say separately how dark the face is and how dark the room is.
-- "Dramatic lighting" names no source, and `from her left` flips with the camera. Use neither.
+- Never write abstract adjectives alone (`"dramatic lighting"`, `"cinematic lighting"`, `"moody lighting"`) and never use allocentric sides (`"from her left"`).
+- Because character reference sheets are lit flat (`Soft even studio lighting`), author structured `shot_icons.lighting` (or `shot.light`) so `shot_image` strips the sheet's studio lighting and relights the face under the shot's directional light.
+- For low-key I2V / Google Flow `Ingredients` clips, keep a one-line lighting continuity lock (`preserve the opening's deep front-face shadow, rear rim light, eye catchlight and dark background falloff`) so motion generation does not auto-brighten the face.
 
-> One desk lamp, camera-left, lights her hands and the lower half of her face. The room behind her is dark; her eyes hold one small reflection.
+> Backlit by cool amber-cyan street neon through the rain-streaked window behind camera-right, spilling rim light across shoulders and wet hair while the front of the face falls into deep shadow; one tiny reflection glints inside the tear-glazed eyes, and the background recedes into dark out-of-focus shadow.
 
-## Keep a change readable
+## Keep a change readable and recover flat frames
 
-- **Show its cause**: a switch, a shutter, a cloud, a passing car. Light that drops without a cause can read as hours passing.
-- **State it until it ends.** Write the light just before the change, at the change, while it holds and when it returns, each in the `visible` of its moment. Later shots that stay dark each need `shot.light`, or a darker scene lighting.
+- For `motivated_change`, show its cause (switch, shutter, cloud, passing car, phone screen lighting up) and state before, cue and after (`inShotChange`). Use `carryToNext: true` when subsequent shots in the same scene hold the shifted light.
 - For video, say which comes first, the action or the light.
-- A face or proportion fix keeps the light of its source picture. After a new shot light, draw the picture again instead of editing it.
+- **Recovery**: when pose, expression and framing are right and only the lighting came out flat, use `shot_image { editExisting: true, relight: true }` to relight the saved frame while preserving identity and composition. When the camera angle cannot physically receive the motivated backlight or a new shot light changes staging, fix the camera/blocking and regenerate.
 
-## The same light reads both ways
+## Style translation and mobile readability
 
-- Candlelight serves love and dread (convention).
-- A dark face with light in the eyes leans toward sympathy, and without it toward threat (inference).
-- In 9:16 the change has to finish on the face: half a face, an eye light or a passing beam reads better than a wide dark room (inference). Phones are often watched in bright places, so check a dark picture small and dimmed.
+- Translate light-and-shadow sculpture into the channel's visual style rather than forcing photoreal noir onto every medium (e.g. crisp cel shadow areas + thin rim highlight in `webtoon`/`arcade-2d`, subsurface shadow contrast + specular eye reflection in `toon-3d`, ink density vs negative space in `ink-wash`, layered cast shadows in `paper-cutout`).
+- A dark face with a pinpoint eye catchlight leans toward sympathy; suppressing eye reflection leans toward threat (inference).
+- In 9:16 mobile viewing, avoid total black crush: keep at least one rim-lit contour (hair/cheek/shoulder) and a tiny eye catchlight so expression and gaze read small and dimmed. Darkened clothing seams under intentional `front_in_shadow_rim_only` lighting count as `not_visible`, never as a reason to flatten face lighting.
