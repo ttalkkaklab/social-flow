@@ -35698,6 +35698,7 @@ function loadCharacter(config2, mode = "legacy") {
     voiceDirection: String(tts?.voiceDirection ?? ""),
     persona: [
       JSON.stringify(saved.character?.identity ?? {}).slice(0, 1400),
+      JSON.stringify(saved.character?.speech ?? {}).slice(0, 2e3),
       config2.persona ?? JSON.stringify(saved.character?.personality ?? {}).slice(0, 1500)
     ].join(" ")
   };

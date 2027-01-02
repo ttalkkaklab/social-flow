@@ -39,7 +39,7 @@ Read [adaptation guide](references/adaptation-guide.md) and
 
 3. **Initialize the novel and continuity bible.**
    - Call `novel_manage` (`action: "init"`) to create `data/[channel]/novels/[book]/book.json`.
-   - Compile `bible.md` from `profile.md`, cast `identity.md` files, and the collected episode summary using `novel_manage` (`action: "write_bible"`). Keep future-revelation notes separated from POV-safe chapter packets.
+   - Compile `bible.md` from `profile.md`, cast `identity.md` files, and the collected episode summary using `novel_manage` (`action: "write_bible"`). Include each cast member's confirmed speech notes, and only the relationships established by that point in the story. Keep future-revelation notes separated from POV-safe chapter packets.
 
 4. **Draft and revise chapters.**
    - Delegate each chapter (or scoped arc) to the `novel-author` agent when the host supports subagents, or follow [adaptation guide](references/adaptation-guide.md) directly on tools-only hosts.
