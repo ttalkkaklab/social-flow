@@ -262,6 +262,10 @@ canonical prior endings; do not infer history from draft alternatives. Keep the 
 character/motivation axis. No new score gate, compulsory transformation, moral ambiguity,
 trauma or inner-conflict subplot for narrators/incidental roles. A complex stable conviction
 is valid. Do not demand explanatory dialogue when behavior permits a fair inference.
+When the identities confirm `speech` or `story.relationships`, compare each speaker's lines
+with the register, habits, address and attitude recorded there. Read `speech.avoid` as a
+description of speech to avoid, not a list of banned strings. Quote any break no performed
+event explains. Keep these as editorial notes, outside `unresolved`.
 
 For a requested tension or material-grounding review, reconstruct the available choices
 and their costs, who knows each secret, why an ally changes sides and the actual payoff.
