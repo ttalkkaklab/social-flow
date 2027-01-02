@@ -211,9 +211,19 @@ function assertNumericBounds(node, path) {
         assertNumericBounds(value, `${path}.${key}`);
     }
 }
-/** Supported zod-to-json-schema@3.25.2 conversion producing numeric bounds and no $ref indirection. */
+/** Supported zod-to-json-schema@3.25.2 conversion producing 2020-12 tuple prefixItems, numeric bounds and no $ref indirection. */
 export function toMcpJsonSchema(schema, name = 'schema') {
-    const compiled = zodToJsonSchema(schema, { target: 'jsonSchema7', $refStrategy: 'none' });
+    const { $schema: _ignored, ...compiled } = zodToJsonSchema(schema, {
+        target: 'jsonSchema7',
+        $refStrategy: 'none',
+        postProcess(node) {
+            if (node && 'items' in node && Array.isArray(node.items)) {
+                const { items, ...array } = node;
+                return { ...array, prefixItems: items };
+            }
+            return node;
+        },
+    });
     assertNumericBounds(compiled, name);
     return compiled;
 }

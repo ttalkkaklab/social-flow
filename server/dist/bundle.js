@@ -5886,7 +5886,17 @@ function assertNumericBounds(node, path58) {
   }
 }
 function toMcpJsonSchema(schema2, name2 = "schema") {
-  const compiled = zodToJsonSchema(schema2, { target: "jsonSchema7", $refStrategy: "none" });
+  const { $schema: _ignored, ...compiled } = zodToJsonSchema(schema2, {
+    target: "jsonSchema7",
+    $refStrategy: "none",
+    postProcess(node) {
+      if (node && "items" in node && Array.isArray(node.items)) {
+        const { items, ...array2 } = node;
+        return { ...array2, prefixItems: items };
+      }
+      return node;
+    }
+  });
   assertNumericBounds(compiled, name2);
   return compiled;
 }
@@ -158778,7 +158788,7 @@ init_character_proportion();
 init_fasth3_omni();
 
 // src/music-tools.ts
-init_esm();
+init_tool_define();
 init_music_song_client();
 var files2 = {
   outputPath: { type: "string", description: "Output directory, e.g. /work/episode/.work. Managed calls use it for the final WAV." },
@@ -158849,14 +158859,14 @@ var MUSIC_TOOLS = [
     name: "music_stable_audio_generate",
     title: "Generate local Stable Audio music",
     description: "Render a stereo 44.1 kHz WAV with the installed Medium model and SAME-L decoder. Describe the music in prompt, or edit a source clip with initAudioPath and inpaintRange. Returns the file path, measured duration and seed. Use MiniMax Music 3 for sung lyrics.",
-    inputSchema: zodToJsonSchema(stableAudioSchema, { $refStrategy: "none" }),
+    inputSchema: toMcpJsonSchema(stableAudioSchema, "music_stable_audio_generate"),
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false }
   },
   {
     name: "music_generate_song",
     title: "Generate a Lyria song",
     description: 'Generate or edit music with Google Lyria 4, 3.5 or Clip. Korean lyrics belong in lyrics; musical directions belong in prompt. Lyria 4 (48 kHz, ~45s\u20135m, Paid Tier) supports WAV output (responseFormat:"wav"), one purely instrumental WAV/MP3 reference (refAudioPath, 3\u2013307s) and multi-turn editing (previousInteractionId). Clip is fixed 30s MP3; 3.5 is up to ~3m. Returns local audio, model, provider ID and generated text.',
-    inputSchema: zodToJsonSchema(lyriaSongSchema, { $refStrategy: "none" }),
+    inputSchema: toMcpJsonSchema(lyriaSongSchema, "music_generate_song"),
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true }
   },
   {
@@ -162154,10 +162164,7 @@ var THREADS_SEARCH_OUTPUT = {
   },
   required: ["query", "count", "results"]
 };
-var toInlineSchema = (schema2) => {
-  const { $schema: _ignored, ...rest } = zodToJsonSchema(schema2, { $refStrategy: "none" });
-  return rest;
-};
+var toInlineSchema = (schema2) => batchVariant(schema2);
 var compositionInput = (() => {
   try {
     return {
