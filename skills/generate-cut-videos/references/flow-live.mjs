@@ -543,7 +543,7 @@ export function editorBoundary(guard) {
     }
     const uniquePrices=[...new Set(prices.map(p=>Number(p[1].replaceAll(',',''))))];
     const chosen=[...document.querySelectorAll('button[role=radio][aria-checked=true]')].map(e=>e.innerText.split('\n'));
-    const model=document.querySelector('button[aria-label="모델 제품군 선택"]')?.innerText.split('\n')[0].trim() ||
+    const model=document.querySelector('button[aria-label="모델 제품군 선택"]')?.innerText.split('\n')[0].replace(/^🍌\s*/u,'').trim() ||
       (guard.model==='source-video'?'source-video':null);
     if(model!==guard.model || JSON.stringify(chosen)!==JSON.stringify(guard.chosen)) return false;
     const revision=JSON.stringify([state,chosen,model,
@@ -711,7 +711,11 @@ async function attach(page,job,item) {
   const target='loc=role:option[name*="'+item.name+'"]';
   await page.waitForSelector(target,{timeout:10000});
   const token=randomUUID();
-  const selected=await page.evaluate(pickerAssetTarget,{name:item.name,token,verifiedSrc,requireVerified:!motion});
+  let selected=await page.evaluate(pickerAssetTarget,{name:item.name,token,verifiedSrc,requireVerified:!motion});
+  for(let retry=0;!selected && retry<15;retry++){
+    await new Promise(r=>setTimeout(r,120));
+    selected=await page.evaluate(pickerAssetTarget,{name:item.name,token,verifiedSrc,requireVerified:!motion});
+  }
   check(selected,'picker_ambiguous');
   check(await page.evaluate(pickerMatches,job.binding.name),'picker_project_changed');
   await verify(page,job);
@@ -1010,6 +1014,7 @@ async function balance(page,job) {
 // The gallery is shared by every editor. Follow the pending tile with this
 // exact prompt to its media ID. Position in the grid never identifies a shot.
 export async function imageResult(prompt) {
+  const accepted=new Set((Array.isArray(prompt)?prompt:[prompt]).filter(Boolean));
   return new Promise(resolve=>{
     const tiles=()=>[...document.querySelectorAll('flow-grid-tile-container')];
     const matches=()=>tiles().filter(tile=>{
@@ -1018,10 +1023,10 @@ export async function imageResult(prompt) {
       // Never match one line inside a different, longer prompt. Flow can
       // display a progress percentage next to the full text.
       const text=tile.innerText.replace(/\r/g,'').trim();
-      if(text===prompt)return true;
+      if(accepted.has(text))return true;
       const progress=pending.innerText?.trim();
       if(!/^\d{1,3}%$/.test(progress))return false;
-      return text===progress+'\n'+prompt || text===prompt+'\n'+progress;
+      return [...accepted].some(p=>text===progress+'\n'+p || text===p+'\n'+progress);
     });
     const before=new Set(tiles().map(t=>t.querySelector('flow-image-tile img[data-media-id]')?.dataset.mediaId).filter(Boolean));
     let tile,title;
@@ -1056,9 +1061,11 @@ async function generateImage(page,job,newPage) {
     await page.waitForSelector(model);
     if(await page.evaluate(()=>[...document.querySelectorAll('button[role=radio]')].some(e=>e.innerText==='이미지')))
       await choose(page,'이미지');
-    if(!await page.evaluate(name=>document.querySelector('button[aria-label="모델 제품군 선택"]')?.innerText.split('\n')[0].trim()===name,job.model)) {
+    if(!await page.evaluate(name=>document.querySelector('button[aria-label="모델 제품군 선택"]')?.innerText.split('\n')[0].replace(/^🍌\s*/u,'').trim()===name,job.model)) {
       await click(page,model,'Select the approved image model');
-      await click(page,'loc=role:menuitem[name="'+job.model+'"]','Choose the exact model');
+      const menuLabel=await page.evaluate(name=>[...document.querySelectorAll('[role=menuitem]')].map(e=>e.innerText.split('\n')[0].trim()).find(t=>t.replace(/^🍌\s*/u,'').trim()===name)??null,job.model);
+      check(menuLabel,'model_unavailable');
+      await click(page,'loc=role:menuitem[name="'+menuLabel+'"]','Choose the exact model');
     }
     await choose(page,job.tier);
     await choose(page,'x1');
@@ -1100,9 +1107,19 @@ async function generateImage(page,job,newPage) {
     // transport fails earlier the server can still revoke the permission.
     clicking=true;
     checkHandoff(job);
-    const sent=await page.evaluate(editorBoundary,{...guard,revision});
-    if(!sent)return {state:'not_sent',reason:'flow_image_quote_changed'};
-    const id=await page.evaluate(imageResult,prompt);
+    const native=randomUUID();
+    if(!await page.evaluate(editorBoundary,{...guard,revision,native}))
+      return {state:'not_sent',reason:'flow_image_quote_changed'};
+    let result;
+    try {
+      await click(page,button('생성 시작')+'[data-flow-approval="'+native+'"]','Generate approved Flow image');
+    } finally {
+      result=await page.evaluate(finishVoiceAttempt,native);
+    }
+    if(result==='blocked')return {state:'not_sent',reason:'flow_image_quote_changed'};
+    check(result==='accepted','activation_unconfirmed');
+    const tilePrompt=job.characters.map(c=>c.name+' ').join('')+job.prompt;
+    const id=await page.evaluate(imageResult,tilePrompt===prompt?prompt:[prompt,tilePrompt,job.prompt]);
     check(key.test(id),'image_unconfirmed');
     return {state:'candidate',id};
   } catch(error) {
