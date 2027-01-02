@@ -6,7 +6,8 @@ export { assessVideoDuration, videoDurationLimits } from './duration-check.js';
 export const DURATION_TOOLS = [
   'seedance_text2video', 'seedance_img2video', 'seedance_reference',
   ...astraDurationTools,
-  'astra_genai_msr', 'astra_genai_reference', 'mlx_video_generate', 'ltx_video_generate', 'fasth3_omni_reference',
+  'astra_genai_msr', 'astra_genai_reference', 'mlx_video_generate', 'ltx_video_generate',
+  'fasth3_text2video', 'fasth3_img2video', 'fasth3_omni_reference', 'fasth3_extend',
   ...Object.keys(HOSTED_VIDEO_ROUTES).filter(tool => HOSTED_VIDEO_ROUTES[tool].seconds && !HOSTED_VIDEO_ROUTES[tool].excludeRequiredSeconds), 'minimax_img2video', 'minimax_reference', 'heygen_img2video', 'heygen_reference',
 ] as const;
 
@@ -19,7 +20,10 @@ export function resolveVideoDuration(tool: string, input: Record<string, unknown
   }
   const timing = minimumDuration(input.requiredSeconds as number, videoDurationLimits(tool, input)!);
   const { requiredSeconds: _required, ...args } = input;
-  if (timing.numFrames !== undefined) args.numFrames = timing.numFrames;
-  else args.durationSeconds = timing.durationSeconds;
+  if (timing.numFrames !== undefined) {
+    args.numFrames = timing.numFrames + (tool === 'fasth3_extend' ? 1 : 0);
+  } else {
+    args.durationSeconds = timing.durationSeconds;
+  }
   return { args, timing };
 }

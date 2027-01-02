@@ -181,6 +181,50 @@ function assertVideoSpeechProvenance(videoPath, sha256, plan = {}, index) {
   const fs = require('node:fs');
   const path = require('node:path');
   const digest = file => createHash('sha256').update(fs.readFileSync(file)).digest('hex');
+  if (plan.provider === 'mlx' && plan.mode === 'native') {
+    sha256 ??= digest(videoPath);
+    const localH3 = require('./local-h3.js');
+    const episodeRoot = plan.boardDir ? path.resolve(plan.boardDir, '..') : undefined;
+    const stateFile = episodeRoot && path.join(episodeRoot, '.work/video-routing/state.json');
+    const stable = v => Array.isArray(v) ? v.map(stable) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => a.localeCompare(b)).map(([k, val]) => [k, stable(val)])) : v;
+    const planHash = v => createHash('sha256').update(JSON.stringify(stable(v))).digest('hex');
+    let matchedAnyLocal = false;
+    let verifiedLocal = false;
+    if (episodeRoot && stateFile && fs.existsSync(stateFile)) {
+      try {
+        const state = JSON.parse(fs.readFileSync(stateFile, 'utf8'));
+        for (const job of Object.values(state.jobs ?? {})) {
+          if (job.status !== 'completed' || !localH3.localH3Tool(job.tool) || !job.planId) continue;
+          const receiptFile = path.join(episodeRoot, '.work/fasth3', job.planId, 'delivery.json');
+          if (!fs.existsSync(receiptFile)) continue;
+          const delivery = JSON.parse(fs.readFileSync(receiptFile, 'utf8'));
+          if (!delivery || delivery.sha256 !== sha256) continue;
+          matchedAnyLocal = true;
+          const planFile = path.join(episodeRoot, '.work/video-routing/plans', job.planId + '.json');
+          if (!fs.existsSync(planFile)) continue;
+          const savedPlan = JSON.parse(fs.readFileSync(planFile, 'utf8'));
+          const { id: savedId, ...savedBody } = savedPlan;
+          if (!savedId || savedId !== job.planId || planHash(savedBody) !== savedId) continue;
+          const renderedModel = savedPlan.args?.model ?? savedPlan.selection?.model;
+          if (!localH3.localH3Speaks(job.tool, renderedModel)) {
+            throw new Error(`speech_video_source_mismatch: non-speaking local H3 route (${job.tool} on ${renderedModel}) cannot acquire a native episode speech binding`);
+          }
+          const nativeOk = typeof delivery.nativePath === 'string' && fs.existsSync(delivery.nativePath) && digest(delivery.nativePath) === delivery.nativeSha256;
+          const promptOk = !delivery.promptSha256 || (typeof savedPlan.args?.prompt === 'string' &&
+            createHash('sha256').update(savedPlan.args.prompt).digest('hex') === delivery.promptSha256);
+          if (nativeOk && promptOk && (!plan.model || renderedModel === plan.model || savedPlan.selection?.model === plan.model)) {
+            verifiedLocal = true;
+            break;
+          }
+        }
+      } catch (err) {
+        if (err instanceof Error && err.message.startsWith('speech_video_source_mismatch:')) throw err;
+      }
+    }
+    if ((matchedAnyLocal || plan.capabilities?.nativeVoiceover) && !verifiedLocal) {
+      throw new Error('speech_video_source_mismatch: native mlx episode speech requires a verified local H3 REF2VA delivery receipt and signed plan digest matching these video bytes');
+    }
+  }
   if (['muse', 'wan', 'kling'].includes(plan.provider) && plan.mode === 'native') {
     sha256 ??= digest(videoPath);
     const episodeRoot = plan.boardDir ? path.resolve(plan.boardDir, '..') : undefined;

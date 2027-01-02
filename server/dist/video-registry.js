@@ -6,7 +6,7 @@ import { z } from 'zod';
 import * as seedance from './seedance-client.js';
 import * as astra from './astra-video-client.js';
 import { GENAI_LTX_VIDEO_MODELS, GENAI_VIDEO_MODELS, genaiTextToVideoSchema, genaiImageToVideoSchema, genaiAudioToVideoSchema, genaiMsrSchema, genaiReferenceSchema } from './astra-genai-video.js';
-import { LOCAL_H3_MODELS } from './fasth3-omni.js';
+import { FASTH3_EXTEND_OVERLAP_FRAMES, FASTH3_FRAME_LIMITS, LOCAL_H3_ALL_MODELS, LOCAL_H3_FL2VA_MODELS, LOCAL_H3_MODELS, LOCAL_H3_PACKS, isLocalH3Fl2vaModel, isLocalH3Model, } from './fasth3-omni.js';
 import * as mlx from './mlx-serve-client.js';
 import { resolveVideoDuration } from './video-duration.js';
 import { HOSTED_VIDEO_ROUTES } from './hosted-video-routes.js';
@@ -52,7 +52,12 @@ const PICTURE_INPUTS = {
         'ltx-2.5-22b-distilled': { start: 'first_frame', slots: 5 },
         'minimax-h3': { start: 'first_frame', end: 'last_frame', slots: 0 },
     },
+    fasth3_img2video: { '*': { start: 'first_frame', end: 'last_frame', slots: 0 } },
     fasth3_omni_reference: { '*': guided(9) },
+    fasth3_extend: {
+        '*': { start: 'none', end: 'last_frame', slots: 0 },
+        ...Object.fromEntries(LOCAL_H3_MODELS.map(model => [model, { start: 'none', slots: 9 }])),
+    },
     minimax_reference: { '*': guided(9) },
     heygen_reference: { '*': guided(9) },
     veo_reference: { '*': { start: 'none', slots: 0 }, ...Object.fromEntries(Object.entries(VEO_CONSTRAINTS).map(([model, spec]) => [model, { start: 'none', slots: spec.maxAssetImages }])) },
@@ -78,11 +83,29 @@ const PICTURE_INPUTS = {
         })),
     },
 };
+const LOCAL_H3_CLIP_FRAMES = {
+    min: FASTH3_FRAME_LIMITS.min,
+    max: FASTH3_FRAME_LIMITS.max,
+    step: FASTH3_FRAME_LIMITS.step,
+    offset: FASTH3_FRAME_LIMITS.frameOffset,
+    fps: FASTH3_FRAME_LIMITS.frameRate,
+};
+const LOCAL_H3_EXTEND_CLIP_FRAMES = {
+    min: FASTH3_FRAME_LIMITS.min - FASTH3_EXTEND_OVERLAP_FRAMES,
+    max: FASTH3_FRAME_LIMITS.max - FASTH3_EXTEND_OVERLAP_FRAMES,
+    step: FASTH3_FRAME_LIMITS.step,
+    offset: FASTH3_FRAME_LIMITS.frameOffset - FASTH3_EXTEND_OVERLAP_FRAMES,
+    fps: FASTH3_FRAME_LIMITS.frameRate,
+};
 const CLIP_FRAMES = {
     astra_genai_scene: { 'minimax-h3': H3_FRAMES },
     astra_genai_text2video: { 'minimax-h3': H3_FRAMES },
     astra_genai_img2video: { 'minimax-h3': H3_FRAMES },
     astra_genai_reference: { 'minimax-h3': H3_FRAMES },
+    fasth3_text2video: Object.fromEntries(LOCAL_H3_FL2VA_MODELS.map(m => [m, LOCAL_H3_CLIP_FRAMES])),
+    fasth3_img2video: Object.fromEntries(LOCAL_H3_FL2VA_MODELS.map(m => [m, LOCAL_H3_CLIP_FRAMES])),
+    fasth3_omni_reference: Object.fromEntries(LOCAL_H3_MODELS.map(m => [m, LOCAL_H3_CLIP_FRAMES])),
+    fasth3_extend: Object.fromEntries(LOCAL_H3_ALL_MODELS.map(m => [m, LOCAL_H3_EXTEND_CLIP_FRAMES])),
 };
 /** The clip grid of one adapter for a model, or undefined when its clip has the storyboard's length. */
 export function clipFrames(tool, model) {
@@ -106,9 +129,25 @@ const MINIMAX = { modelConstraints: { models: Object.keys(MINIMAX_MODELS), note:
 const HEYGEN = { modelConstraints: { models: ['heygen-video-1'], note: 'HeyGen Video 1, a MiniMax H3 post-train. 480p/768p, 5-15 s with prompt enhancement disabled, native audio always on. Files upload to /v3/assets first. Reference mode accepts up to three independently numbered audio assets. Review the generated voice against its recording. The start picture rides last, unpinned.' } };
 const LOCAL_NOTES = {
     ltx_video_generate: 'LTX 8k+1 frames; MLX-Serve backend.',
-    fasth3_omni_reference: 'FastH3 Omni uses 8 steps. MiniMax H3 REF2VA uses 16–50 steps (default 30). 9 images, 3 videos, 3 audios, 12 total; visual reference required; 256 MiB RGB cap; no exact speech preservation.',
+    fasth3_text2video: 'Local MiniMax H3 FL2VA text-to-video on MLX-Serve. 124–362 frames (17k+5 at 24 fps), 32px grid in 256..1536, 256 MiB RGB cap, native 32 kHz stereo audio (muted locally when generateAudio:false). Base packs take 16–50 steps (default 30) or 4–8 with turbo:true; HyperFlow Flash takes 4–16 (default 8).',
+    fasth3_img2video: 'Local MiniMax H3 FL2VA image-to-video on MLX-Serve. First frame, last frame, or both (PNG/JPEG, 1:4..4:1 aspect ratio). 124–362 frames (17k+5 at 24 fps), 32px grid in 256..1536, 256 MiB RGB cap, native 32 kHz stereo audio (muted locally when generateAudio:false).',
+    fasth3_omni_reference: 'FastH3 Omni uses 8 steps. MiniMax H3 REF2VA uses 16–50 steps (default 30, or 4–8 with turbo:true). HyperFlow Flash REF2VA uses 4–16 steps (default 8). 9 images, 3 videos, 3 audios, 12 total; visual reference required; 256 MiB RGB cap; no exact speech preservation.',
+    fasth3_extend: 'Local MiniMax H3 clip continuation on MLX-Serve. Extracts the anchor tail frame of sourceVideoPath as first_frame_image and trims the 1-frame leading seam overlap on delivery. Runs on FL2VA packs (optional lastFrameImagePath, non-speaking) or REF2VA packs (up to 9 images, 3 videos, 3 voice samples, 12 total).',
 };
-const local = (tool) => ({ modelConstraints: { ...(tool === 'fasth3_omni_reference' ? { models: LOCAL_H3_MODELS } : {}), frames: LOCAL_VIDEO_MODELS[tool].frames, note: LOCAL_NOTES[tool] } });
+const localModelsFor = (tool) => tool === 'fasth3_omni_reference' ? LOCAL_H3_MODELS
+    : (tool === 'fasth3_text2video' || tool === 'fasth3_img2video') ? LOCAL_H3_FL2VA_MODELS
+        : tool === 'fasth3_extend' ? LOCAL_H3_ALL_MODELS
+            : undefined;
+const local = (tool) => {
+    const models = localModelsFor(tool);
+    return {
+        modelConstraints: {
+            ...(models ? { models, packProfiles: Object.fromEntries(models.map(id => [id, LOCAL_H3_PACKS[id]])) } : {}),
+            frames: LOCAL_VIDEO_MODELS[tool].frames,
+            note: LOCAL_NOTES[tool],
+        },
+    };
+};
 /** Schemas and model constraints remain owned by adapters, never copied into a second validator. */
 export const VIDEO_ADAPTERS = Object.freeze({
     seedance_text2video: entry('seedance', 'byteplus', 'text', seedance.seedanceText2VideoSchema, SEEDANCE),
@@ -171,7 +210,12 @@ export const VIDEO_ADAPTERS = Object.freeze({
     astra_video_retake: entry('astra', 'self-hosted-ltx', 'retake', astra.astraVideoRetakeSchema),
     ...Object.fromEntries(Object.keys(LOCAL_VIDEO_MODELS).map(tool => {
         const model = LOCAL_VIDEO_MODELS[tool];
-        return [tool, model.operation === 'reference' ? reference('mlx', 'local-mlx', model.schema, local(tool)) : entry('mlx', 'local-mlx', model.operation, model.schema, local(tool))];
+        const facts = tool === 'fasth3_extend'
+            ? { ...local(tool), voiceOnSubjects: true, pinnedVoices: Object.fromEntries(LOCAL_H3_ALL_MODELS.map(id => [id, isLocalH3Model(id) ? 3 : 0])) }
+            : local(tool);
+        return [tool, (model.operation === 'reference' || tool === 'fasth3_extend')
+                ? { ...entry('mlx', 'local-mlx', model.operation, model.schema, facts), voice: 'reference' }
+                : entry('mlx', 'local-mlx', model.operation, model.schema, facts)];
     })),
     mlx_video_generate: entry('mlx', 'local-mlx', 'text', mlx.mlxVideoGenerateSchema, { ...local('ltx_video_generate'), replacement: 'ltx_video_generate' }),
     // Hosted vendors through the common layer (vendor-video.ts). Image lanes render silent cuts;
@@ -189,12 +233,16 @@ export const VIDEO_ADAPTERS = Object.freeze({
  */
 export const VENDOR_REFERENCE_TOOLS = ['minimax_reference', 'heygen_reference'];
 /** Adapter accepts ordered reference pictures (character sheets + opening guide) regardless of operation name or voice lane. */
-export function acceptsGuidedReferences(tool) {
+export function acceptsGuidedReferences(tool, model) {
+    if (tool === 'fasth3_extend')
+        return model === undefined ? true : isLocalH3Model(model);
     return Boolean(HOSTED_VIDEO_ROUTES[tool]?.guidedReferences) || tool === 'gemini_omni_reference' || VIDEO_ADAPTERS[tool]?.voice === 'reference';
 }
 /** A guide travels in the picture list independently of whether audio samples are supported. */
-export function takesOpeningGuide(tool) {
-    return acceptsGuidedReferences(tool);
+export function takesOpeningGuide(tool, model) {
+    if (tool === 'fasth3_extend')
+        return false;
+    return acceptsGuidedReferences(tool, model);
 }
 function keys(schema) {
     if (schema instanceof z.ZodEffects)
@@ -243,7 +291,10 @@ export const FRAME_FIELDS = {
     seedance_img2video: ['sourceImagePath', 'lastImagePath'], astra_img2video: ['firstFramePath', 'lastFramePath'],
     astra_audio2video: ['imagePath'], astra_genai_img2video: ['imageUri', 'lastFrameUri'],
     astra_genai_desktop_img2video: ['imagePath', 'lastFramePath'], astra_genai_desktop_audio2video: ['imagePath'],
-    astra_genai_audio2video: ['imagePath', 'lastFramePath'], mlx_video_generate: ['firstFrameImagePath', 'lastFrameImagePath'], ltx_video_generate: ['firstFrameImagePath', 'lastFrameImagePath'],
+    astra_genai_audio2video: ['imagePath', 'lastFramePath'],
+    mlx_video_generate: ['firstFrameImagePath', 'lastFrameImagePath'],
+    ltx_video_generate: ['firstFrameImagePath', 'lastFrameImagePath'],
+    fasth3_img2video: ['firstFrameImagePath', 'lastFrameImagePath'],
     ...Object.fromEntries(Object.entries(HOSTED_VIDEO_ROUTES).flatMap(([tool, route]) => route.frames ? [[tool, route.frames]] : [])),
     minimax_img2video: ['sourceImagePath', 'lastImagePath'], heygen_img2video: ['sourceImagePath', 'lastImagePath'],
 };
@@ -252,11 +303,15 @@ export function sceneInputCapabilities(tool, model) {
     const fields = FRAME_FIELDS[tool], adapter = VIDEO_ADAPTERS[tool];
     const schemaFields = adapter ? keys(adapter.schema) : [];
     const timedImages = tool === 'astra_genai_img2video' && model === 'minimax-h3' ? false : Boolean(adapter?.timedImages);
+    const openingImage = tool === 'fasth3_extend' ? false : Boolean(fields) || tool === 'higgsfield_scene';
+    const endingImage = tool === 'fasth3_extend'
+        ? (model === undefined ? true : isLocalH3Fl2vaModel(model))
+        : Boolean(fields?.[1]) || tool === 'higgsfield_scene';
     return {
         fpsField: schemaFields.includes('frameRate') ? 'frameRate' : schemaFields.includes('fps') ? 'fps' : null,
         frameAccurateCuts: false, timedImages,
         shotScopedReferences: false, frameAddressedNativeDialogue: false,
-        openingImage: Boolean(fields) || tool === 'higgsfield_scene', endingImage: Boolean(fields?.[1]) || tool === 'higgsfield_scene',
+        openingImage, endingImage,
         sceneAudio: adapter?.operation === 'audio',
     };
 }
@@ -361,8 +416,12 @@ export function speechVideoCapabilities(provider, model, operation, subjectRefer
         return { provider, model, audioConditioning: false, lipSync: false, postLipSync: false, nativeSpeech: true,
             evidence: 'The scene opts into dialogue synthesized in the clip soundtrack. Review the words and speaker assignment.' };
     // MSR voices the dialogue written in its prompt; no line audio goes in (2026-10-31).
-    const localReference = provider === 'mlx' && LOCAL_VIDEO_MODELS.fasth3_omni_reference.acceptsModel(model);
-    if (operation === 'reference' && (localReference || ['minimax', 'heygen', 'higgsfield'].includes(provider)))
+    const localReference = provider === 'mlx' && isLocalH3Model(model);
+    if ((operation === 'reference' || operation === 'extend') && localReference) {
+        return { provider, model, audioConditioning: false, lipSync: false, postLipSync: false, nativeSpeech: true,
+            evidence: 'Native speech from the prompt dialogue with an optional voice sample; voice identity is imitation, not preserved audio' };
+    }
+    if (operation === 'reference' && ['minimax', 'heygen', 'higgsfield'].includes(provider))
         return { provider, model, audioConditioning: false, lipSync: false, postLipSync: false, nativeSpeech: true, evidence: 'Native speech from the prompt dialogue with an optional voice sample; voice identity is imitation, not preserved audio' };
     if (provider === 'astra-genai' && operation === 'reference' && model === 'minimax-h3')
         return { provider, model, audioConditioning: false, lipSync: false, postLipSync: false, nativeSpeech: true,

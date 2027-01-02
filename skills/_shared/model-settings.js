@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { PROJECT_FIELDS, validateProjectFields } = require('./project-config.js');
+const localH3 = require('./local-h3.js');
 
 const SETTINGS_FILE = '.social-flow/models.json';
 const SNAPSHOT_FILE = '.work/model-settings.json';
@@ -41,10 +42,16 @@ function retiredChoice(kind, choice) {
   return kind === 'speech' ? retiredSpeech(choice) : kind === 'video' && retiredVideo(choice);
 }
 const FIELDS = {
-  video: ['engine', 'model', 'resolution', 'host', 'operation'],
+  video: ['engine', 'model', 'resolution', 'host', 'operation', ...localH3.LOCAL_H3_VIDEO_KEYS],
   speech: ['engine', 'model'],
   image: ['engine', 'model', 'quality', 'host', 'imageSize'],
   music: ['engine', 'model'],
+};
+const TYPED_VIDEO_FIELDS = {
+  steps: value => Number.isInteger(value) && value > 0,
+  frameSteps: value => Number.isInteger(value) && value > 0,
+  turbo: value => typeof value === 'boolean',
+  frameTurbo: value => typeof value === 'boolean',
 };
 
 function object(value) {
@@ -144,7 +151,19 @@ function validateModels(models, partial = false, allowRetired = false) {
     if (kind === 'video' && retiredVideo(choice) && !retired) throw new Error(`${choice.model} cannot keep a character's voice; choose Seedance 2.x or an LTX engine`);
     if (kind === 'image' && retiredImage(choice) && !retired) throw new Error(`${choice.model} reached its shutdown date; choose a current image model from image_catalog`);
     for (const [key, value] of Object.entries(choice)) {
-      if (!FIELDS[kind].includes(key) || !nonempty(value)) throw new Error(`Invalid ${kind}.${key}`);
+      const checkValue = kind === 'video' && Object.hasOwn(TYPED_VIDEO_FIELDS, key) ? TYPED_VIDEO_FIELDS[key] : nonempty;
+      if (!FIELDS[kind].includes(key) || !checkValue(value)) throw new Error(`Invalid ${kind}.${key}`);
+    }
+    if (kind === 'video') {
+      const isLocalH3 = choice.engine === 'mlx' && localH3.isAnyLocalH3Model(choice.model);
+      if (!isLocalH3 && localH3.LOCAL_H3_VIDEO_KEYS.some(key => choice[key] !== undefined)) {
+        throw new Error('Local H3 step/turbo/frameModel fields are only valid when video.engine is mlx with a MiniMax H3 pack');
+      }
+      if (choice.engine === 'mlx') {
+        if (isLocalH3) localH3.validateLocalH3Selection(choice);
+        else if (nonempty(choice.model) && !/ltx/i.test(choice.model))
+          throw new Error('Unknown MLX video model; choose a local MiniMax H3 or LTX pack from video_catalog');
+      }
     }
     if (choice.engine === 'none' || (kind === 'music' && choice.engine === 'ace')) {
       if (Object.keys(choice).length !== 1) throw new Error(`${kind}.${choice.engine} accepts only engine; omit model`);
@@ -177,7 +196,7 @@ function validateModels(models, partial = false, allowRetired = false) {
     }
     if (kind === 'video' && choice.operation !== undefined) {
       const keyframes = choice.operation === 'keyframe' && ['astra','astra-genai-desktop'].includes(choice.engine);
-      const extend = choice.operation === 'extend' && ['veo','muse','wan'].includes(choice.engine);
+      const extend = choice.operation === 'extend' && (['veo','muse','wan'].includes(choice.engine) || (choice.engine === 'mlx' && localH3.isAnyLocalH3Model(choice.model)));
       const edit = choice.operation === 'edit' && choice.engine === 'wan';
       const draftUpgrade = choice.operation === 'draft_upgrade' && choice.engine === 'kling';
       if (!keyframes && !extend && !edit && !draftUpgrade && !['text','image','audio','reference'].includes(choice.operation))

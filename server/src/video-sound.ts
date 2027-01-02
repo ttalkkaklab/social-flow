@@ -1,4 +1,4 @@
-import { fasth3OmniSchema } from './fasth3-omni.js';
+import { fasth3ExtendSchema, fasth3Img2VideoSchema, fasth3OmniSchema, fasth3Text2VideoSchema, localH3Speaks } from './fasth3-omni.js';
 import { DESKTOP_SCHEMAS } from './astra-genai-desktop.js';
 /** Sound intent -> supported adapter arguments. Never generates or reviews media. */
 import { z } from 'zod';
@@ -25,7 +25,10 @@ const effectSchema = z.object({
   intensity: z.enum(['subtle', 'normal', 'strong']).optional(),
 }).strict();
 const schemas: Record<string, z.ZodTypeAny> = {
+  fasth3_text2video: fasth3Text2VideoSchema,
+  fasth3_img2video: fasth3Img2VideoSchema,
   fasth3_omni_reference: fasth3OmniSchema,
+  fasth3_extend: fasth3ExtendSchema,
   ...Object.fromEntries(Object.entries(DESKTOP_SCHEMAS).map(([feature,schema]) => ['astra_genai_desktop_' + ({'text-to-video':'text2video','image-to-video':'img2video','audio-to-video':'audio2video'}[feature] || feature),schema])),
   seedance_text2video: seedance.seedanceText2VideoSchema,
   seedance_img2video: seedance.seedanceImg2VideoSchema, seedance_reference: seedance.seedanceReferenceSchema,
@@ -58,7 +61,7 @@ export function prepareVideoSound(tool: string, input: Record<string, unknown>, 
     throw new Error('sound.audioSource must be video or speech');
   const fixedInput = ['astra_audio2video', 'astra_genai_audio2video', 'astra_genai_desktop_audio2video', 'ltx_api_audio2video', 'ltx_desktop_audio2video', 'muse_audio2video'].includes(tool);
   // Native-speech adapters keep their own spoken soundtrack; a TTS speech lane would replace it.
-  if ((HOSTED_VIDEO_ROUTES[tool]?.engine === 'gemini-omni' || ['astra_genai_msr', 'astra_genai_reference', 'minimax_reference', 'heygen_reference', 'muse_reference', 'muse_extend', 'wan_reference', 'kling_reference'].includes(tool)) && sound.audioSource === 'speech') throw new Error(`${tool} keeps its own spoken soundtrack; sound.audioSource speech is not allowed`);
+  if ((HOSTED_VIDEO_ROUTES[tool]?.engine === 'gemini-omni' || ['astra_genai_msr', 'astra_genai_reference', 'minimax_reference', 'heygen_reference', 'muse_reference', 'muse_extend', 'wan_reference', 'kling_reference'].includes(tool) || localH3Speaks(tool, input.model)) && sound.audioSource === 'speech') throw new Error(`${tool} keeps its own spoken soundtrack; sound.audioSource speech is not allowed`);
   let nativeAudio = !fixedInput && (tool !== 'astra_genai_desktop_keyframes' || input.audio === true);
   if (tool.startsWith('seedance_')) {
     const model = input.model ?? seedance.DEFAULT_SEEDANCE_MODEL;
@@ -95,7 +98,7 @@ export function prepareVideoSound(tool: string, input: Record<string, unknown>, 
     throw new Error('Native SFX conflict with Audio: silent in the prompt; revise the authored sound direction');
   const args = { ...input };
   // The genai audio-to-video soundtrack is always the supplied audio; it has no generateAudio switch.
-  if ((native.length || conditioned.length || sound.audioSource === 'video') && (tool.startsWith('seedance_') || tool.startsWith('astra_') || tool.startsWith('minimax_') || HOSTED_VIDEO_ROUTES[tool]?.soundtrack) && !['astra_genai_audio2video', 'astra_genai_msr'].includes(tool)) {
+  if ((native.length || conditioned.length || sound.audioSource === 'video') && (tool.startsWith('seedance_') || tool.startsWith('astra_') || tool.startsWith('minimax_') || ['fasth3_text2video', 'fasth3_img2video', 'fasth3_extend'].includes(tool) || HOSTED_VIDEO_ROUTES[tool]?.soundtrack) && !['astra_genai_audio2video', 'astra_genai_msr'].includes(tool)) {
     if (input.generateAudio === false) throw new Error('Cannot discard the requested input soundtrack');
     if (!tool.startsWith('astra_genai_desktop_')) args.generateAudio = true;
   }
@@ -125,6 +128,6 @@ export function prepareVideoSound(tool: string, input: Record<string, unknown>, 
     warnings.push('Audience effects need an asset and an observed shot-relative atSeconds before assembly.');
   if (native.length) warnings.push('Native audio is a mixed soundtrack. Do not overlay a second dialogue track; inspect missing or unwanted effects before acceptance.');
   return { tool, arguments: parsed, sound: { ...sound, ...(audioSource ? { audioSource } : {}), effects: resolved },
-    capabilities: { nativeAudio, inputAudio: fixedInput ? 'conditioned_reencoded' : ['seedance_reference', 'fasth3_omni_reference', 'astra_genai_msr', 'astra_genai_reference', 'minimax_reference', 'heygen_reference', 'muse_reference', 'muse_extend', 'wan_reference', 'kling_reference'].includes(tool) ? 'reference' : 'none' },
+    capabilities: { nativeAudio, inputAudio: fixedInput ? 'conditioned_reencoded' : (['seedance_reference', 'astra_genai_msr', 'astra_genai_reference', 'minimax_reference', 'heygen_reference', 'muse_reference', 'muse_extend', 'wan_reference', 'kling_reference'].includes(tool) || localH3Speaks(tool, parsed.model)) ? 'reference' : 'none' },
     warnings, review: 'not_reviewed', generated: false };
 }

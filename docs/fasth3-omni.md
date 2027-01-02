@@ -1,10 +1,37 @@
-# Local MiniMax H3 REF2VA and FastH3 Omni
+# Local MiniMax H3 (FL2VA, REF2VA, HyperFlow Flash, and FastH3 Omni)
 
-Use `fasth3_omni_reference` for MiniMax H3 REF2VA or FastH3 Omni and `ltx_video_generate` for LTX.
-`mlx_video_generate` remains a deprecated LTX alias so saved calls and receipts
-continue to resolve. New catalog-based LTX planning selects the canonical name.
-MLX-Serve is the internal backend; `engine:"mlx"` in saved settings is unchanged.
-No existing settings or episode snapshots are migrated implicitly.
+Use the four local MiniMax H3 tools on MLX-Serve (`engine:"mlx"`):
+
+- `fasth3_text2video` — text-to-video on FL2VA packs (`MiniMax-H3-FL2VA-MLX-Serve-{8bit,4bit}`, `MiniMax-H3-MLX-Serve-4bit`, `HyperFlow-H3-Flash-FL2VA-MLX-Serve-{8bit,4bit}`).
+- `fasth3_img2video` — first-frame, last-frame, or first-and-last-frame image-to-video on FL2VA packs.
+- `fasth3_omni_reference` — character, motion, and voice reference-to-video on REF2VA packs (`FastH3-Omni-MLX-Serve-8bit`, `MiniMax-H3-REF2VA-MLX-Serve-{8bit,4bit}`, `HyperFlow-H3-Flash-REF2VA-MLX-Serve-{8bit,4bit}`).
+- `fasth3_extend` — seamless clip continuation from `sourceVideoPath` (or storyboard `continuation.previousShotId`), extracting the parent anchor frame as `first_frame_image` and trimming the 1-frame leading seam overlap on delivery across both FL2VA (optional `lastFrameImagePath`) and REF2VA (character/voice references) packs.
+
+Use `ltx_video_generate` for LTX (`mlx_video_generate` remains a deprecated LTX alias so saved calls and receipts continue to resolve). MLX-Serve is the local backend; `engine:"mlx"` in saved settings is unchanged, and existing workspace settings or episode snapshots continue to run without implicit migration.
+
+## Single-pack, dual-pack, and HITL step setup
+
+Call `video_catalog {engine:"mlx"}` (or `project_manage action:"options"`) during setup to inspect installed packs and step profiles, then confirm `steps` and `resolution` with the user:
+
+- **FastH3 Omni (`ddalcu/FastH3-Omni-MLX-Serve-8bit`)**: fixed `steps: 8` (`pdd_8` schedule).
+- **Base MiniMax H3 (`ddalcu/MiniMax-H3-{REF2VA,FL2VA}-MLX-Serve-{8bit,4bit}`, `ddalcu/MiniMax-H3-MLX-Serve-4bit`)**: `steps` in `16–50` (default `30`), or `4–8` (default `4`) with `turbo: true` when `turbo_lora.safetensors` is installed in the pack folder.
+- **HyperFlow H3 Flash (`hancheng-ai/HyperFlow-H3-Flash-{REF2VA,FL2VA}-MLX-Serve-{8bit,4bit}`)**: `steps` in `4–16` (default `8`).
+- **Resolution**: 32 px grid in `256..1536` within the 256 MiB decoded RGB budget (`448x768` or `384x672` for `shorts-9x16`; `768x448` or `672x384` for `youtube-long-16x9`).
+
+Single-pack REF2VA (`model` only) routes spoken and silent storyboard shots through `fasth3_omni_reference` (silent openings ride as `<Picture 1>`). Dual-pack (`model` set to a REF2VA pack plus `frameModel` set to an FL2VA pack, with `frameSteps` and optional `frameTurbo`) routes silent T2V/I2V and non-reference `extend` shots to `frameModel` while keeping spoken and reference shots on `model`:
+
+```json
+{
+  "engine": "mlx",
+  "model": "ddalcu/MiniMax-H3-REF2VA-MLX-Serve-8bit",
+  "steps": 30,
+  "frameModel": "ddalcu/MiniMax-H3-FL2VA-MLX-Serve-8bit",
+  "frameSteps": 30,
+  "resolution": "448x768"
+}
+```
+
+Set `models.speech: {"engine": "none"}` when REF2VA renders all episode dialogue, off-screen speech, and voiceovers natively.
 
 ## Mac image and video settings
 

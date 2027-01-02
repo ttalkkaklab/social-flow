@@ -3,6 +3,7 @@
 const path = require('node:path');
 const fs = require('node:fs');
 const { orderedSpeech } = require('../storyboard/references/scene-direction.js');
+const localH3 = require('./local-h3.js');
 
 // Keep the cast registry order stable across cuts, including off-screen replies.
 function sceneSpeech(scene, cards, planning = false) {
@@ -188,6 +189,66 @@ function sceneSpeechRoute(scene, cards, selection, planning = true) {
     const allSpeakers = [...new Set(lines.map(line => line.speaker).filter(Boolean))];
     return { speakers: allSpeakers, operation, mode: lines.length ? 'reference' : 'picture', external: false };
   }
+  if (selection.engine === 'mlx' && localH3.isAnyLocalH3Model(selection.model)) {
+    if (track || selection.operation === 'audio')
+      throw new Error('scene_mode_audio_unsupported: Local MiniMax H3 renders its own soundtrack and takes no supplied conditioning track; keep the recording for assembly or choose another engine');
+    const hasContinuation = Boolean(direction.continuation || cards.some(card => card.visual?.video?.continuation));
+    const hasSourceVideo = Boolean(direction.sourceVideoPath || cards.some(card => card.visual?.video?.sourceVideoPath));
+    if (hasSourceVideo)
+      throw new Error('scene_inputs_unsupported: Local MiniMax H3 has no source-video edit operation; use continuation for clip extension or motionReferencePaths on a REF2VA pack');
+    const caps = localH3.packsOf(selection);
+    const first = cards[0], last = cards.at(-1);
+    const opening = scene.frames?.start || first?.timeline?.images?.find(pin => pin.role === 'start')?.path ||
+      first?.visual?.frames?.start || first?.visual?.bg;
+    const ending = scene.frames?.end || last?.timeline?.images?.find(pin => pin.role === 'end')?.path ||
+      last?.visual?.frames?.end || last?.visual?.video?.lastImagePath || last?.visual?.lastImagePath;
+    const hasMotionRefs = Boolean(direction.motionReferencePaths?.length || cards.some(card => card.visual?.video?.motionReferencePaths?.length));
+    const explicitRefs = hasMotionRefs || Boolean(scene.speakerReferences?.length) || cards.some(card =>
+      card.referenceImage && card.referenceImage !== opening ||
+      card.visual?.guideFrames?.some(frame => (frame.required || frame.cameraAnchor) && !frame.derived && frame.path &&
+        frame.path !== opening && frame.path !== ending) ||
+      card.visual?.frames?.mode === 'reference' || card.visual?.characterInputs?.length ||
+      card.visual?.references?.some(ref => ['both','video'].includes(ref.use)) ||
+      card.timeline?.images?.some(pin => ['face','outfit','prop','location'].includes(pin.role)));
+    const castRefs = cards.some(card =>
+      (scene.shotUnit || direction.stagedAction) && castIds(card.visual?.character ?? card.visual?.characters).length);
+    if (speakers.length > 0 && !generated) {
+      if (!caps.ref2va && planning)
+        throw new Error(`voice_lane_required: ${selection.model} is an FL2VA pack with no character voice reference input; select a REF2VA pack for spoken cuts`);
+      if (selection.operation === 'image' || selection.operation === 'text')
+        throw new Error(`voice_lane_required: Local MiniMax H3 ${selection.operation}-to-video has no character voice input; select a REF2VA pack (or omit operation) for spoken cuts`);
+    }
+    const mode = !speakers.length ? 'picture' : generated ? 'generated' : 'reference';
+    let operation;
+    if (hasContinuation || selection.operation === 'extend') {
+      operation = 'extend';
+    } else if (mode === 'reference') {
+      operation = 'reference';
+    } else if (selection.operation === 'text') {
+      operation = 'text';
+    } else if (selection.operation === 'image') {
+      operation = 'image';
+    } else if (selection.operation === 'reference') {
+      operation = ending && opening && !explicitRefs && caps.fl2va ? 'image' : 'reference';
+    } else if (explicitRefs) {
+      operation = 'reference';
+    } else if (ending) {
+      operation = caps.fl2va ? 'image' : 'reference';
+    } else if (opening) {
+      operation = caps.fl2va ? 'image' : 'reference';
+    } else if (caps.ref2va && castRefs) {
+      operation = 'reference';
+    } else {
+      operation = caps.fl2va ? 'text' : 'reference';
+    }
+    return {
+      speakers,
+      operation,
+      mode,
+      needsReferences: Boolean(explicitRefs),
+      external: !visible && physical.length > 0,
+    };
+  }
   if (track && !visible) throw new Error('scene_speech_route: an external voice or a non-speaking picture uses a mix track');
   if (track && generated) throw new Error('scene_speech_route: choose recorded audio or generated dialogue for this render');
   const mode = track ? 'conditioned' : !speakers.length ? 'picture' : generated ? 'generated'
@@ -231,7 +292,7 @@ function assertRenderVoiceCapacity({tool, model, scene, cards, route, generateAu
   if (!limit || ['astra_genai_img2video','astra_genai_msr','astra_genai_scene','astra_genai_reference'].includes(tool) && !supportedGenaiVoice)
     throw new Error('scene_speech_references: the selected model cannot bind the required character voice samples');
   // One render binds the whole scene's voices. A clip the retired per-shot route made rendered each card apart (perCard).
-  const allDeliveries = entry?.voice?.nativeAllDeliveries === true || entry?.modelConstraints?.[model]?.nativeAllDeliveries === true;
+  const allDeliveries = Boolean(route?.nativeAllDeliveries) || entry?.voice?.nativeAllDeliveries === true || entry?.modelConstraints?.[model]?.nativeAllDeliveries === true;
   for (const group of perCard ? cards.map(card => [card]) : [cards]) {
     const voices = new Set(group.flatMap(orderedSpeech).filter(line => line.tts?.trim() && (allDeliveries || line.delivery !== 'voiceover')).map(line => line.speaker));
     if (voices.size <= limit) continue;
@@ -282,7 +343,8 @@ function projectSceneCast(scene, cards, board, boardDir, engine, audioRoute = fa
   const unavailableActionFaces = [];
   const facePanel = id => require('../channel/references/character-panels.js').sheetPanels(boardDir,[id],new Map([[id,['face']]])).get(id);
   const multiSubject = ['gemini-omni','seedance','mlx','minimax','heygen','wan','kling'].includes(engine) && operation === 'reference' ||
-    engine === 'muse' && ['reference','extend'].includes(operation);
+    engine === 'muse' && ['reference','extend'].includes(operation) ||
+    engine === 'mlx' && operation === 'extend' && localH3.isLocalH3Ref2vaModel(model);
   const frameOnly = engine === 'higgsfield' && model === 'magi_2' && pinnedMagiFrames(scene, cards);
   // A shot planned as its own call (shot-video.js shotCallView) references the people that shot shows, as a staged action scene does.
   const namesVisibleCast = scene.videoDirection?.stagedAction || scene.shotUnit;
@@ -530,7 +592,8 @@ function requiredCharacters(shot) {
 function projectShotSheets(cards, scene, board, boardDir, selection, preview, nativeSpeech) {
   const {engine, model, operation} = selection;
   const gateway = engine === 'astra-genai' && ['minimax-h3','ltx-2.5-22b-distilled'].includes(model);
-  const guidedOp = operation === 'reference' || engine === 'muse' && operation === 'extend' || engine === 'wan' && operation === 'edit';
+  const guidedOp = operation === 'reference' || engine === 'muse' && operation === 'extend' ||
+    engine === 'mlx' && operation === 'extend' && localH3.isLocalH3Ref2vaModel(model) || engine === 'wan' && operation === 'edit';
   if (operation === 'audio' || !gateway && !guidedOp ||
       !gateway && !['seedance','mlx','minimax','heygen','veo','gemini-omni','higgsfield','host','astra-genai','muse','wan','kling'].includes(engine)) return;
   const {videoPanels, canonicalReferences, generatedPanel, detailOnly} = require('../channel/references/character-panels.js');
@@ -557,9 +620,11 @@ function projectShotSheets(cards, scene, board, boardDir, selection, preview, na
   const catalogAdapters = require('./video-catalog.json').adapters;
   const genaiRefTool = gateway && scene ? 'astra_genai_scene' : model === 'minimax-h3' ? 'astra_genai_reference' : 'astra_genai_msr';
   const adapter = catalogAdapters.find(row => row.engine === engine && row.operation === operation &&
-    (engine !== 'astra-genai' || row.tool === genaiRefTool))
+    (engine !== 'astra-genai' || row.tool === genaiRefTool) &&
+    (engine !== 'mlx' || !model || !localH3.isAnyLocalH3Model(model) || localH3.acceptsLocalH3ToolModel(row.tool, model)))
     ?? catalogAdapters.find(row => row.engine === engine && row.operation === 'reference' &&
-      (engine !== 'astra-genai' || row.tool === genaiRefTool));
+      (engine !== 'astra-genai' || row.tool === genaiRefTool) &&
+      (engine !== 'mlx' || !model || !localH3.isAnyLocalH3Model(model) || localH3.acceptsLocalH3ToolModel(row.tool, model)));
   const limits = adapter?.pictureInputs?.[model] ?? adapter?.pictureInputs?.['*'];
   const subjects = cards.flatMap(card => (card.visual?.references ?? []).filter(ref => ref.use !== 'image' && !personRoles.has(ref.role)));
   const otherSlots = new Set(subjects.map(ref => canonical(ref.path))).size;

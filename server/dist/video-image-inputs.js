@@ -224,7 +224,9 @@ export function prepareVideoImages(tool, input, shot, episode, members, briefPan
         });
         videoRefs = [...prefix, ...panels.values()];
     }
-    const frameMode = frames.mode !== 'reference';
+    const promoteGuideReference = frames.mode === 'first' && !frames.end && !FRAME_FIELDS[tool] &&
+        takesOpeningGuide(tool, input.model) && VIDEO_ADAPTERS[tool]?.operation === 'reference';
+    const frameMode = frames.mode !== 'reference' && !promoteGuideReference && tool !== 'fasth3_extend';
     const genaiPins = (tool === 'astra_genai_img2video' && !isH3Image) || tool === 'astra_genai_audio2video';
     const klingMiddleFrames = (tool === 'kling_img2video' || tool === 'kling_reference') && String(input.model ?? 'kling-4.0') === 'kling-4.0';
     const fps = Number(input.fps ?? input.frameRate ?? 24);
@@ -287,8 +289,31 @@ export function prepareVideoImages(tool, input, shot, episode, members, briefPan
         args[key] = value;
         assigned.add(key);
     };
-    if (frames.mode === 'reference') {
-        if (VIDEO_ADAPTERS[tool]?.operation !== 'reference' && !acceptsGuidedReferences(tool))
+    if (tool === 'fasth3_extend') {
+        if (keyframes)
+            throw new Error('image_plan_unsupported: fasth3_extend cannot accept intermediate frames');
+        if (frames.start)
+            bind('start', frames.start, 'start', 'video', 'Parent clip tail anchors opening; shot picture is board reference only', false);
+        if (acceptsGuidedReferences(tool, input.model)) {
+            if (frames.end)
+                throw new Error('image_plan_unsupported: REF2VA fasth3_extend cannot pin lastFrameImagePath; choose an FL2VA pack or use a reference guide');
+            const paths = videoRefs.map(ref => bind(ref.id, ref.path, ref.role, ref.use, ref.purpose, true));
+            if (paths.length) {
+                put('referenceImagePaths', paths);
+                const label = (i) => referenceLabel(tool, 'image', i, args.model);
+                const guidance = videoRefs.map((ref, i) => `${label(i + 1)} (${ref.scope === 'shot_guide' ? ref.role : ref.id + ', ' + ref.role}): ${referenceDescription(ref)}`).join('\n');
+                args.prompt = String(args.prompt ?? '') + '\nImage reference roles:\n' + guidance;
+            }
+        }
+        else {
+            if (videoRefs.length)
+                throw new Error('image_plan_unsupported: FL2VA fasth3_extend cannot carry referenceImagePaths; choose a REF2VA pack or remove video references');
+            if (frames.end)
+                put('lastFrameImagePath', bind('end', frames.end, 'end', 'video', 'Ending state', true));
+        }
+    }
+    else if (frames.mode === 'reference' || promoteGuideReference) {
+        if (VIDEO_ADAPTERS[tool]?.operation !== 'reference' && !acceptsGuidedReferences(tool, input.model))
             throw new Error('image_plan_unsupported: reference mode needs a reference adapter');
         // MSR's background slot carries the shot's start image — its characters, place and props composed by the
         // image tool (user directive 2026-10-31); a plain background reference only conditioned that image.
@@ -305,7 +330,7 @@ export function prepareVideoImages(tool, input, shot, episode, members, briefPan
             if (issue)
                 throw new Error('image_plan_unsupported: ' + issue);
         }
-        const start = takesOpeningGuide(tool) && frames.start ? bind('start', frames.start, 'start', 'video', 'Opening picture', true) : undefined;
+        const start = takesOpeningGuide(tool, input.model) && frames.start ? bind('start', frames.start, 'start', 'video', 'Opening picture', true) : undefined;
         if (msr)
             put('references', [...paths.map((file, i) => msrReference(file, sent[i].role)), ...(start ? [{ imagePath: start, background: true }] : [])]);
         else if (tool === 'kling_reference') {

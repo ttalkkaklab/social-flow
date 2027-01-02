@@ -242,3 +242,55 @@ test('Veo previews in workspace defaults preserve a running LTX episode and requ
   assert.equal(menu.filter(a => a.engine === 'veo').length, 4);
   assert.equal(menu.filter(a => a.engine === 'ltx-api').length, 2);
 });
+
+test('local MLX H3 setup gates variable steps and resolution on init/video-update/new-episode without breaking existing workspaces', t => {
+  const root = workspace(t);
+  const opts = call(root, 'options');
+  assert.equal(opts.localH3.packs.length, 10);
+
+  // Variable-step local H3 pack requires explicit steps and resolution on init.
+  const missingSteps = defaults();
+  missingSteps.models.speech = { engine: 'none' };
+  missingSteps.models.video = { engine: 'mlx', model: 'ddalcu/MiniMax-H3-FL2VA-MLX-Serve-8bit', resolution: '448x768' };
+  assert.throws(() => init(root, missingSteps), /models\.video\.steps/);
+
+  const missingRes = structuredClone(missingSteps);
+  missingRes.models.video = { engine: 'mlx', model: 'ddalcu/FastH3-Omni-MLX-Serve-8bit' };
+  assert.throws(() => init(root, missingRes), /models\.video\.resolution/);
+
+  // Dual-pack init requires frameSteps on a variable-step companion pack and propagates local H3 keys into episode handoff.
+  const dual = structuredClone(missingSteps);
+  dual.models.video = {
+    engine: 'mlx',
+    model: 'ddalcu/MiniMax-H3-REF2VA-MLX-Serve-8bit',
+    steps: 28,
+    frameModel: 'hancheng-ai/HyperFlow-H3-Flash-FL2VA-MLX-Serve-8bit',
+    resolution: '448x768',
+  };
+  assert.throws(() => init(root, dual), /models\.video\.frameSteps/);
+  dual.models.video.frameSteps = 8;
+  const ready = init(root, dual);
+  assert.equal(ready.status, 'ready');
+  const ep = call(root, 'episode', { topic: 'dual-pack-ep' });
+  assert.equal(ep.handoff.PRODUCTION.videoModel.steps, 28);
+  assert.equal(ep.handoff.PRODUCTION.videoModel.frameModel, 'hancheng-ai/HyperFlow-H3-Flash-FL2VA-MLX-Serve-8bit');
+  assert.equal(ep.handoff.PRODUCTION.videoModel.frameSteps, 8);
+
+  // Legacy pre-gate workspace without steps/resolution stays ready for status, requireReadyProject, existing episode resume, and SNS updates,
+  // while gating new episode creation and video updates until steps + resolution are supplied.
+  const legacyCfg = JSON.parse(fs.readFileSync(ready.file, 'utf8'));
+  legacyCfg.models.video = { engine: 'mlx', model: 'ddalcu/MiniMax-H3-REF2VA-MLX-Serve-8bit' };
+  fs.writeFileSync(ready.file, JSON.stringify(legacyCfg, null, 2));
+  const legacyStatus = call(root, 'status');
+  assert.equal(legacyStatus.status, 'ready');
+  assert.deepEqual(legacyStatus.advice, ['models.video.steps', 'models.video.resolution']);
+  assert.equal(requireReadyProject(root).status, 'ready');
+  assert.equal(call(root, 'episode', { topic: 'dual-pack-ep' }).status, 'resumed');
+  const snsUpdated = call(root, 'update', {
+    expectedRevision: legacyStatus.revision,
+    request: 'Enable Instagram pending connection',
+    settings: { sns: { ...legacyStatus.config.sns, instagram: { enabled: true, status: 'pending' } } },
+  });
+  assert.equal(snsUpdated.status, 'ready');
+  assert.throws(() => call(root, 'episode', { topic: 'new-unconfigured-h3' }), /models\.video\.steps/);
+});

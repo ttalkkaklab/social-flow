@@ -16,7 +16,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { z } from 'zod';
 import { Agent } from 'undici';
-import { isLocalH3Model } from './fasth3-omni.js';
+import { isAnyLocalH3Model } from './fasth3-omni.js';
 import { mlxImageFamily, validateMlxImageOperation } from './image-models.js';
 import { readImageMetadata } from './image-media.js';
 import { mlxServeApiKey, mlxServeUrl } from './config.js';
@@ -692,7 +692,7 @@ export async function requestMlxVideo(body) {
     if (!body.stream)
         return requestRaw('post', url, authHeaders(), body, MLX_VIDEO_TIMEOUT_MS);
     try {
-        const localH3 = isLocalH3Model(body.model);
+        const localH3 = isAnyLocalH3Model(body.model);
         const response = await fetch(url, { method: 'POST', headers: { ...authHeaders(), 'Content-Type': 'application/json' },
             ...(localH3 ? { dispatcher: h3RenderTransport } : {}), body: JSON.stringify(body),
             signal: AbortSignal.timeout(localH3 ? H3_RENDER_TIMEOUT_MS : MLX_VIDEO_TIMEOUT_MS) });
@@ -740,7 +740,7 @@ export async function requestMlxVideo(body) {
     }
 }
 /** Shared MLX-Serve transport and muxing; model contracts own validation and serialization. */
-export async function executeMlxVideo(request, body, acceptsModel) {
+export async function executeMlxVideo(request, body, acceptsModel, postProcess = {}) {
     const health = await mlxHealth();
     if (!health.ok)
         return { success: false, error: health.error };
@@ -776,13 +776,24 @@ export async function executeMlxVideo(request, body, acceptsModel) {
     if (acceptsModel && (parsed.width !== body.width || parsed.height !== body.height || parsed.frames !== body.num_frames || parsed.fps !== 24))
         return { success: false, error: 'Backend output geometry or frame count differs from the validated request' };
     const outFile = resolveOutputFile(request.outputPath || process.cwd(), request.filename || `video_${Date.now()}.mp4`, 'video');
+    const skipFrames = postProcess.trimLeadingFrames ?? 0;
+    if (skipFrames < 0 || skipFrames >= parsed.frames) {
+        return { success: false, error: `Invalid leading frame trim (${skipFrames}) for ${parsed.frames} rendered frames` };
+    }
+    const outFrames = parsed.frames - skipFrames;
+    const outRgb = skipFrames > 0 ? parsed.rgb.subarray(skipFrames * parsed.width * parsed.height * 3) : parsed.rgb;
+    let outAudio = postProcess.muteAudio ? undefined : parsed.audio;
+    if (outAudio && skipFrames > 0) {
+        const skipBytes = Math.round((skipFrames / parsed.fps) * outAudio.sampleRate) * outAudio.channels * 2;
+        outAudio = { ...outAudio, pcm: outAudio.pcm.subarray(Math.min(skipBytes, outAudio.pcm.length)) };
+    }
     const muxed = await muxRgbToMp4({
-        rgb: parsed.rgb,
+        rgb: outRgb,
         width: parsed.width,
         height: parsed.height,
-        frames: parsed.frames,
+        frames: outFrames,
         fps: parsed.fps,
-        audio: parsed.audio,
+        audio: outAudio,
         outFile,
     });
     if (!muxed.ok)
@@ -793,10 +804,10 @@ export async function executeMlxVideo(request, body, acceptsModel) {
         model: resolved.model,
         width: parsed.width,
         height: parsed.height,
-        frames: parsed.frames,
+        frames: outFrames,
         fps: parsed.fps,
-        hasAudio: Boolean(parsed.audio),
-        durationSeconds: parsed.frames / parsed.fps,
+        hasAudio: Boolean(outAudio),
+        durationSeconds: outFrames / parsed.fps,
         elapsedSeconds: Math.round((Date.now() - startedAt) / 1000),
     };
 }

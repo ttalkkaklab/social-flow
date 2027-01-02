@@ -72,6 +72,7 @@ function perShotClip(videoPath) {
 function checkNativeVoiceCapacity(win, shot, binding, board) {
   const {speechRenderSelection}=require('../../_shared/video-selection.js');
   const {sceneSpeechRoute,assertRenderVoiceCapacity}=require('../../_shared/scene-cast.js');
+  const localH3=require('../../_shared/local-h3.js');
   const {adapters}=require('../../_shared/video-catalog.json');
   const recorded={engine:binding.provider,model:binding.model,operation:binding.operation};
   const episode=path.basename(board)==='storyboard' ? path.dirname(board) : undefined;
@@ -81,20 +82,22 @@ function checkNativeVoiceCapacity(win, shot, binding, board) {
   const selections=[{choice:selection,sceneRoute:authored,explicit:saved?.operation,exact:owner ? undefined : saved?.operation}];
   if(selection.engine!==recorded.engine || selection.model!==recorded.model || recorded.operation && recorded.operation!==selection.operation)
     selections.push({choice:recorded,explicit:recorded.operation,exact:recorded.operation});
-  for(const {choice,sceneRoute,explicit,exact} of selections) {
-    const available=adapters.filter(adapter=>adapter.engine===choice.engine);
+  for(const {choice:rawChoice,sceneRoute,explicit,exact} of selections) {
+    const available=adapters.filter(adapter=>adapter.engine===rawChoice.engine);
     if(!available.length)continue; // Historical adapters outside the registry have no published capacity.
-    const route=sceneRoute ?? sceneSpeechRoute(scene,cards,choice);
+    const route=sceneRoute ?? sceneSpeechRoute(scene,cards,rawChoice);
     if(!route.speakers.length)continue;
+    const choice=rawChoice.engine==='mlx' ? localH3.renderSelection(rawChoice, route) : rawChoice;
     if(shot.visual.video.generateAudio===false || binding.generateAudio===false)
       throw new Error('scene_dialogue_audio_required: a native speaking take requires its generated soundtrack');
-    const explicitAdapter = explicit && available.find(entry => entry.operation === explicit);
+    const matchesModel = entry => choice.engine !== 'mlx' || !choice.model || !localH3.isAnyLocalH3Model(choice.model) || localH3.acceptsLocalH3ToolModel(entry.tool, choice.model);
+    const explicitAdapter = explicit && (available.find(entry => entry.operation === explicit && matchesModel(entry)) ?? available.find(entry => entry.operation === explicit));
     if(explicit && (!explicitAdapter || explicitAdapter.voice?.lane === 'none' && explicitAdapter.voice?.dialogue !== 'requires_model_generated_scene_voice'))
       throw new Error('scene_speech_route: the selected operation cannot generate this native speaking take');
     // Old bindings often stored only the provider, model, and native mode. Recover their
     // speech operation from the scene; an explicitly recorded operation remains authoritative.
     const operation=exact ?? route.operation;
-    const adapter=available.find(entry=>entry.operation===operation);
+    const adapter=available.find(entry=>entry.operation===operation && matchesModel(entry)) ?? available.find(entry=>entry.operation===operation);
     if(route.mode==='generated' && adapter?.voice.dialogue==='requires_model_generated_scene_voice') {
       const spec=adapter.modelConstraints[choice.model];
       if(!spec || spec.operations && !spec.operations.includes(operation))
@@ -156,7 +159,7 @@ function check(work, board) {
       }
     }
     if(binding) {
-      if((s.visual.video.engine && binding.provider!==s.visual.video.engine)||(s.visual.video.model && binding.model!==s.visual.video.model))throw new Error('Video adapter changed for card '+i);
+      if((s.visual.video.engine && binding.provider!==s.visual.video.engine)||(s.visual.video.model && binding.model!==s.visual.video.model && binding.model!==s.visual.video.frameModel))throw new Error('Video adapter changed for card '+i);
       if(path.resolve(board,s.visual.video.clip||'')!==path.resolve(binding.videoPath) || hash(fs.readFileSync(binding.videoPath))!==binding.videoSha256)throw new Error('Bound video changed for card '+i);
       const audio=(s.narration||[]).map(n=>native?{lineId:n.id,revision:speechRevision(n,{tts:cast.find(c=>c.id===n.speaker)?.tts})}:{lineId:n.id,sha256:n.audio?.sha256,revision:n.audio?.revision});
       if(JSON.stringify(binding.audio)!==JSON.stringify(audio))throw new Error('Video speech binding is stale for card '+i);

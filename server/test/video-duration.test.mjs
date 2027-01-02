@@ -114,6 +114,22 @@ test('MSR coverage rounds upward on the actual fps grid and rejects over-limit s
   assert.equal(extMax.status, 'fits');
   assert.equal(extMax.request.numFrames, 323);
   assert.equal(assessVideoDuration('astra_genai_scene', { model: 'minimax-h3', h3Extend: true }, 324 / 24).status, 'split_required');
+
+  // Local MLX H3 T2V/I2V use 124..362 frames (within the 256 MiB RGB cap); fasth3_extend delivers 123..361 net frames (reserving 1 leading overlap frame).
+  for (const tool of ['fasth3_text2video', 'fasth3_img2video']) {
+    const fit = assessVideoDuration(tool, { width: 512, height: 448 }, 124 / 24);
+    assert.equal(fit.status, 'fits');
+    assert.equal(fit.request.numFrames, 124);
+    assert.equal(assessVideoDuration(tool, { width: 512, height: 448 }, 362 / 24).request.numFrames, 362);
+    assert.equal(assessVideoDuration(tool, { width: 512, height: 448 }, 363 / 24).status, 'split_required');
+    // At 448x768, 256 MiB RGB caps max native frames at 260 (17*15 + 5).
+    assert.equal(assessVideoDuration(tool, { width: 448, height: 768 }, 260 / 24).request.numFrames, 260);
+    assert.equal(assessVideoDuration(tool, { width: 448, height: 768 }, 261 / 24).status, 'split_required');
+  }
+  assert.equal(resolveVideoDuration('fasth3_extend', { width: 512, height: 448, requiredSeconds: 123 / 24 }).args.numFrames, 124);
+  assert.equal(resolveVideoDuration('fasth3_extend', { width: 512, height: 448, requiredSeconds: 124 / 24 }).args.numFrames, 141);
+  assert.equal(assessVideoDuration('fasth3_extend', { width: 512, height: 448 }, 361 / 24).status, 'fits');
+  assert.equal(assessVideoDuration('fasth3_extend', { width: 512, height: 448 }, 362 / 24).status, 'split_required');
 });
 
 test('installed duration tables preserve hosted model grids and unsupported model errors',async()=>{

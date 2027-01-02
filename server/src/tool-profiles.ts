@@ -142,7 +142,7 @@ export function isAutoAvailable(name: string, env: EnvMap = process.env): boolea
     return Boolean(bin && existsSync(bin));
   }
   if (name.startsWith('ideogram_local_')) return env === process.env ? ideogramConfigured() : false;
-  if (name.startsWith('mlx_image_') || name === 'mlx_video_generate' || name === 'ltx_video_generate' || name === 'fasth3_omni_reference') {
+  if (name.startsWith('mlx_image_') || name === 'mlx_video_generate' || name === 'ltx_video_generate' || name.startsWith('fasth3_')) {
     return hasMlxLocal(env);
   }
   if (name.startsWith('gemini_image_') || name.startsWith('gemini_omni_')) return hasGemini;

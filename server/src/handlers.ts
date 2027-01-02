@@ -724,8 +724,20 @@ export const ROUTES: Record<string, (args: unknown) => Promise<ToolResult>> = {
     const result = await generateLocalVideo('ltx_video_generate', args);
     return text(JSON.stringify(result), !result.success);
   },
+  fasth3_text2video: async (args) => {
+    const result = await generateLocalVideo('fasth3_text2video', args);
+    return text(JSON.stringify(result), !result.success);
+  },
+  fasth3_img2video: async (args) => {
+    const result = await generateLocalVideo('fasth3_img2video', args);
+    return text(JSON.stringify(result), !result.success);
+  },
   fasth3_omni_reference: async (args) => {
     const result = await generateLocalVideo('fasth3_omni_reference', args);
+    return text(JSON.stringify(result), !result.success);
+  },
+  fasth3_extend: async (args) => {
+    const result = await generateLocalVideo('fasth3_extend', args);
     return text(JSON.stringify(result), !result.success);
   },
   mlx_video_generate: async (args) => {

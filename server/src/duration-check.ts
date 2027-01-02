@@ -11,7 +11,8 @@ type AdapterTiming = ModelTiming & {
 };
 interface TimingCatalog {
   adapters:Record<string,AdapterTiming>;
-  LOCAL_H3_MODELS:string[]; FASTH3_MAX_RGB_BYTES:number; LOCAL_DESKTOP_ENGINE:string;
+  LOCAL_H3_MODELS:string[]; LOCAL_H3_FL2VA_MODELS?:string[]; LOCAL_H3_ALL_MODELS?:string[];
+  FASTH3_EXTEND_OVERLAP_FRAMES?:number; FASTH3_MAX_RGB_BYTES:number; LOCAL_DESKTOP_ENGINE:string;
   DESKTOP_SECONDS:number[]; localFrames:Record<string,DurationLimits>;
   GENAI_MSR_FRAMES:DurationLimits; seedance:Record<string,[number,number]>; DEFAULT_SEEDANCE_MODEL:string;
   minimax:Record<string,number>; MINIMAX_MAX_SECONDS:number; HEYGEN_SECONDS:DurationLimits;
@@ -84,12 +85,16 @@ export function videoDurationLimits(tool: string, input: Record<string, unknown>
     const local = localFrames[tool === 'mlx_video_generate' ? 'ltx_video_generate' : tool];
     if (!local?.frameRate) return null;
     limits = { ...local };
-    if (tool === 'fasth3_omni_reference') {
+    if (['fasth3_text2video', 'fasth3_img2video', 'fasth3_omni_reference', 'fasth3_extend'].includes(tool)) {
       const width = input.width ?? 768, height = input.height ?? 448;
       if (typeof width !== 'number' || typeof height !== 'number' || width <= 0 || height <= 0)
         throw new Error('Invalid FastH3 dimensions');
       const offset = limits.frameOffset ?? 1;
-      limits.max = offset + limits.step! * Math.floor((Math.min(limits.max!, Math.floor(FASTH3_MAX_RGB_BYTES / (width * height * 3))) - offset) / limits.step!);
+      const nativeMax = offset + limits.step! * Math.floor((Math.min(limits.max!, Math.floor(FASTH3_MAX_RGB_BYTES / (width * height * 3))) - offset) / limits.step!);
+      const overlap = tool === 'fasth3_extend' ? (timingCatalog().FASTH3_EXTEND_OVERLAP_FRAMES ?? 1) : 0;
+      limits.min = limits.min! - overlap;
+      limits.max = nativeMax - overlap;
+      limits.frameOffset = offset - overlap;
     }
   }
   if (limits.frameRate !== undefined && (typeof limits.frameRate !== 'number' || !Number.isFinite(limits.frameRate) || limits.frameRate < 1 || limits.frameRate > 60))
@@ -111,5 +116,9 @@ export function assessVideoDuration(tool: string, input: Record<string, unknown>
 
 export function acceptsLocalModel(tool:string, id:string) {
   if (tool==='ltx_video_generate' || tool==='mlx_video_generate') return /ltx/i.test(id);
-  return tool==='fasth3_omni_reference' && timingCatalog().LOCAL_H3_MODELS.includes(id);
+  const catalog = timingCatalog();
+  if (tool==='fasth3_omni_reference') return catalog.LOCAL_H3_MODELS.includes(id);
+  if (tool==='fasth3_text2video' || tool==='fasth3_img2video') return (catalog.LOCAL_H3_FL2VA_MODELS ?? []).includes(id);
+  if (tool==='fasth3_extend') return (catalog.LOCAL_H3_ALL_MODELS ?? catalog.LOCAL_H3_MODELS).includes(id);
+  return false;
 }

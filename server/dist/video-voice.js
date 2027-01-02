@@ -1,5 +1,5 @@
 import { hasSubjectInput } from './video-image-inputs.js';
-import { fasth3VideoAudioCount } from './fasth3-omni.js';
+import { fasth3VideoAudioCount, isLocalH3Model, isLocalH3Tool, localH3Speaks } from './fasth3-omni.js';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
@@ -139,7 +139,8 @@ export function prepareVideoVoice(tool, input, context) {
     const museVoice = tool === 'muse_reference' || tool === 'muse_extend';
     const wanVoice = tool === 'wan_reference';
     const klingVoice = tool === 'kling_reference' && String(args.model ?? 'kling-4.0') === 'kling-4.0';
-    const allDeliveriesNative = nativeAllDeliveries(tool, typeof args.model === 'string' ? args.model : undefined);
+    const allDeliveriesNative = nativeAllDeliveries(tool, typeof args.model === 'string' ? args.model : undefined)
+        || (Boolean(context.nativeEpisodeSpeech) && localH3Speaks(tool, args.model));
     // MSR renders authored physical dialogue into its own soundtrack; a pinned sample, when the
     // gateway takes one, sets the timbre (user directive 2026-10-31). A cut without dialogue is fine.
     if (msr) {
@@ -153,10 +154,12 @@ export function prepareVideoVoice(tool, input, context) {
     const visual = object(context.shot.visual);
     const seedanceDialogue = tool === 'seedance_reference' && lines.some(line => ['on_screen', 'off_screen'].includes(String(line.delivery)));
     const nativeSlot = seedanceDialogue || Boolean(visual.clip) || context.shot.type === 'broll';
-    // FastH3, HeyGen, Muse, and Kling render native audio; MiniMax and Wan do unless generateAudio is false.
-    const audible = msr || ((tool !== 'astra_genai_desktop_keyframes' || args.audio === true) && (tool === 'fasth3_omni_reference' || tool.startsWith('heygen_') || tool.startsWith('muse_') || tool.startsWith('kling_') ||
+    // FastH3, HeyGen, Muse, and Kling render native audio; MiniMax, Wan, and local H3 FL2VA/extend do unless generateAudio is false.
+    const audible = msr || ((tool !== 'astra_genai_desktop_keyframes' || args.audio === true) && (tool === 'fasth3_omni_reference' || (isLocalH3Tool(tool) && args.generateAudio !== false) || tool.startsWith('heygen_') || tool.startsWith('muse_') || tool.startsWith('kling_') ||
         (tool.startsWith('astra_') || tool.startsWith('minimax_') || tool.startsWith('wan_') ? args.generateAudio !== false : args.generateAudio === true)));
-    const lane = msr ? 'reference' : VIDEO_ADAPTERS[tool]?.voice ?? 'none';
+    const lane = msr ? 'reference'
+        : tool === 'fasth3_extend' ? (isLocalH3Model(args.model) ? 'reference' : 'none')
+            : VIDEO_ADAPTERS[tool]?.voice ?? 'none';
     const supplied = lane === 'supplied';
     const onScreen = lines.some(line => line.delivery === 'on_screen');
     const sceneDialogue = context.sceneDirection && lines.some(line => line.delivery === 'on_screen' || line.delivery === 'off_screen');
@@ -175,7 +178,8 @@ export function prepareVideoVoice(tool, input, context) {
     const nativeLines = allDeliveriesNative ? lines : msr || vendor || nativeSlot || sceneDialogue ? physicalLines : physicalLines.filter(line => line.delivery === 'on_screen');
     const ids = [...new Set((native ? nativeLines : lines).map(line => text(line.speaker) || text(doc.narratorCharacterId)))];
     const prompt = [];
-    const audioOffset = (tool === 'fasth3_omni_reference' || tool === 'astra_genai_reference') && Array.isArray(args.referenceVideoPaths)
+    const localH3Voice = localH3Speaks(tool, args.model);
+    const audioOffset = (localH3Voice || tool === 'astra_genai_reference') && Array.isArray(args.referenceVideoPaths)
         ? fasth3VideoAudioCount(args.referenceVideoPaths.map(file => path.resolve(context.episode, String(file)))) : 0;
     const audioPaths = Array.isArray(args.referenceAudioPaths) ? args.referenceAudioPaths.map(value => realpathSync(path.resolve(context.episode, String(value)))) : [];
     const imagePaths = Array.isArray(args.referenceImagePaths) ? args.referenceImagePaths.map(value => realpathSync(path.resolve(context.episode, String(value)))) : [];
@@ -332,7 +336,7 @@ export function prepareVideoVoice(tool, input, context) {
                     warnings.push(`${id}: no explicit image ownership matched the request; add voiceReference.imagePaths to bind this speaker to the correct Image N.`);
                 const images = speaker.imageIndices.map(i => referenceLabel(tool, 'image', i, args.model)).join(', ');
                 const audioLabel = referenceLabel(tool, 'audio', speaker.audioIndex, args.model);
-                prompt.push(`${label} (speaker ${id})${images ? `, shown in ${images},` : ''} uses ${audioLabel} for voice timbre${tool === 'fasth3_omni_reference' ? '' : ' and accent'} only. Speak the authored shot dialogue, not the sample's words.`);
+                prompt.push(`${label} (speaker ${id})${images ? `, shown in ${images},` : ''} uses ${audioLabel} for voice timbre${localH3Voice ? '' : ' and accent'} only. Speak the authored shot dialogue, not the sample's words.`);
             }
             else
                 warnings.push(`${id}: no pinned voice sample available; reference-voice consistency is not established. Supply character.voiceReference before relying on this voice.`);
@@ -354,7 +358,7 @@ export function prepareVideoVoice(tool, input, context) {
             speaker.voiceRevision ??= hash({ id, tts: speaker.tts, description: speaker.description });
         }
         speakers.push(speaker);
-        if (native && speaker.description && !((msr || tool === 'fasth3_omni_reference') && speaker.audioIndex)) {
+        if (native && speaker.description && !((msr || localH3Voice) && speaker.audioIndex)) {
             if (nonEnglishOutsideQuotes(speaker.description))
                 warnings.push(`${id}: supply an English translation of the pinned acoustic description in the authored prompt; video prompts are English only. The original description stays in this plan.`);
             else
@@ -363,7 +367,7 @@ export function prepareVideoVoice(tool, input, context) {
         if (native && !context.modelVoice && !text(object(character.tts).voiceDirection) && !text(object(character.tts).stylePrompt) && !text(object(object(object(character.character).speech).timbre).value))
             warnings.push(`${id}: no authored acoustic description; the TTS voice ID is not a video-model voice selector.`);
     }
-    if (reference && tool === 'fasth3_omni_reference' && !context.modelVoice) {
+    if (reference && localH3Voice && !context.modelVoice) {
         for (const line of nativeLines) {
             const id = text(line.speaker) || text(doc.narratorCharacterId);
             const speaker = speakers.find(row => row.speaker === id);
@@ -397,7 +401,7 @@ export function prepareVideoVoice(tool, input, context) {
         if (nativeLines.some(line => quoted.some(words => words.includes(text(line.tts)))))
             throw new Error('video_dialogue_embedded: keep authored dialogue in shot_dialogue, not args.prompt/action/sound; video_plan compiles every turn with its speaker binding in order');
         const bySpeaker = new Map(speakers.map(speaker => [speaker.speaker, speaker]));
-        const h3 = tool === 'fasth3_omni_reference';
+        const h3 = localH3Voice;
         const storyLanguage = text(object(context.board.STORY).language);
         const languages = h3 ? new Intl.DisplayNames(['en'], { type: 'language' }) : undefined;
         const script = nativeLines.map((line, turn) => {
@@ -486,7 +490,7 @@ export function prepareVideoVoice(tool, input, context) {
     }
     else if (reference) {
         args.referenceAudioPaths = audioPaths;
-        if (vendor || museVoice || wanVoice || tool === 'seedance_reference' || tool === 'fasth3_omni_reference' || tool === 'astra_genai_reference' || context.bindSceneTurns)
+        if (vendor || museVoice || wanVoice || tool === 'seedance_reference' || localH3Voice || tool === 'astra_genai_reference' || context.bindSceneTurns)
             turnScript();
         const mapped = new Set(speakers.map(speaker => speaker.audioIndex));
         if (audioPaths.some((_, i) => !mapped.has(i + 1 + audioOffset)))
@@ -500,7 +504,7 @@ export function prepareVideoVoice(tool, input, context) {
             }
             if (tool === 'seedance_reference')
                 prompt.push('Use the delivery written for each turn. Leave out words and intonation from the reference recordings.');
-            if (tool === 'fasth3_omni_reference' && lines.length) {
+            if (localH3Voice && lines.length) {
                 prompt.push('Each speaker says each written line once. After the final syllable their lips settle. The rest of the shot contains only the planned action, ambience and effects.');
                 warnings.push('Listen past the last line for words copied from the voice sample. Check voiceReferenceCheck in the delivery receipt before comparing speaker identity.');
             }

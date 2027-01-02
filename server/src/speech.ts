@@ -1,6 +1,7 @@
 import { playbackNotes } from './shot-composition.js';
 import { usesGeneratedVoice } from './scene-prompt-profile.js';
 import { HIGGSFIELD_MUSE } from './higgsfield-contract.js';
+import { acceptsLocalH3Model, resolveLocalH3RenderSelection } from './fasth3-omni.js';
 import { hasVideoSubjectReferences } from './video-image-inputs.js';
 import { assertSpeechRenderCapacity, selectedVideoTool } from './video-routing.js';
 import { resolveCharacterVoice } from './video-voice.js';
@@ -70,7 +71,8 @@ type Character = { voiceReference?: {path: string; sha256: string}; id: string; 
 const hash = (s: string | Buffer) => createHash('sha256').update(s).digest('hex');
 const nativeAllBinding = (binding: Record<string, unknown>) =>
   ['gemini-omni', 'muse', 'wan', 'kling'].includes(String(binding.provider)) ||
-  binding.provider === 'higgsfield' && binding.model === HIGGSFIELD_MUSE;
+  binding.provider === 'higgsfield' && binding.model === HIGGSFIELD_MUSE ||
+  binding.provider === 'mlx' && Boolean(object(binding.capabilities).nativeVoiceover);
 const object = (v: unknown): Record<string, unknown> => v && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, unknown> : {};
 const speechContract = () => nodeModule.createRequire(import.meta.url)('../../skills/_shared/speech-contract.js') as {
   invalidateVoiceoverChange(shot: unknown, before: unknown[]): boolean;
@@ -394,12 +396,13 @@ export function manageSpeech(args: z.infer<typeof speechManageSchema>, options: 
       model:args.capabilities?.model ?? (args.tool === 'astra_genai_msr' ? 'ltx-2.5-22b-distilled' : args.tool === 'astra_genai_reference' ? 'minimax-h3' : undefined)};
     const context = nodeModule.createRequire(import.meta.url)('../../skills/_shared/video-selection.js')
       .speechRenderSelection(win, scene, episodeBoard ? episode : undefined, requested) as {
-        selection:Parameters<typeof selectedVideoTool>[0]; cards: typeof scenes; route?:Parameters<typeof assertSpeechRenderCapacity>[4];
+        selection:Parameters<typeof selectedVideoTool>[0]; cards: typeof scenes; route?:Parameters<typeof assertSpeechRenderCapacity>[4]; nativeEpisodeSpeech?: boolean;
       } | undefined;
     let verified: ReturnType<typeof speechVideoCapabilities> | undefined;
     const physical = selected.some(({line}) => line.tts?.trim() && line.delivery !== 'voiceover');
     if (context && (context.selection.operation || context.route || physical || !args.capabilities || args.action === 'attach_video')) {
-      const { selection, route } = context;
+      const { selection: rawSelection, route } = context;
+      const selection = rawSelection.engine === 'mlx' ? resolveLocalH3RenderSelection(rawSelection, route) : rawSelection;
       if (args.tool && adapter?.engine !== selection.engine) throw new Error('model_selection_mismatch: tool does not match selected engine');
       // Another adapter of the selected engine and operation names the same render when its model is eligible (e.g. astra_genai_msr beside astra_genai_scene, or astra_genai_reference on minimax-h3).
       const genaiModelEligible = (name: string, model?: string) =>
@@ -408,14 +411,18 @@ export function manageSpeech(args: z.infer<typeof speechManageSchema>, options: 
         : name === 'astra_genai_scene' ? (!model || ['ltx-2.5-22b-distilled', 'minimax-h3'].includes(model))
         : true;
       const sameRender = adapter && adapter.engine === selection.engine && adapter.operation === selection.operation &&
-        (selection.engine !== 'astra-genai' || genaiModelEligible(args.tool!, selection.model));
+        (selection.engine !== 'astra-genai' || genaiModelEligible(args.tool!, selection.model)) &&
+        (selection.engine !== 'mlx' || !selection.model || acceptsLocalH3Model(args.tool!, selection.model));
       const tool = sameRender ? args.tool : selection.engine === 'astra-genai' && selection.model === 'minimax-h3' && selection.operation === 'reference'
-        ? 'astra_genai_scene' : selectedVideoTool(selection);
+        ? 'astra_genai_scene' : selectedVideoTool(selection, selection.operation, route);
       if ((route || args.tool) && (!tool || args.tool && args.tool !== tool))
         throw new Error('scene_speech_route: the complete scene requires ' + selection.operation);
       const generatedVoice = usesGeneratedVoice(tool, owner?.videoDirection?.dialogueVoice);
       verified = speechVideoCapabilities(selection.engine, selection.model || selection.engine, selection.operation,
         route ? route.mode === 'reference' : hasVideoSubjectReferences(scene), generatedVoice);
+      if (verified.nativeSpeech && selection.engine === 'mlx' && context.nativeEpisodeSpeech) {
+        verified = { ...verified, nativeVoiceover: true };
+      }
       if (tool && (route || verified.nativeSpeech && !generatedVoice)) {
         assertSpeechRenderCapacity(tool, selection.model, owner, context.cards, route ?? {mode:'reference'});
       }
@@ -489,7 +496,7 @@ export function manageSpeech(args: z.infer<typeof speechManageSchema>, options: 
           sceneCards:scenes.filter(card=>card.scene === scene.scene),characters:doc.characters,audioPath:args.audioPath, sceneAudioPath:owner?.videoDirection?.audio?.path}) as string | undefined;
       const visual = object(scene.visual);
       const video = object(visual.video);
-      if ((video.engine && video.engine !== plan.provider) || (video.model && video.model !== plan.model)) throw new Error('Adapter does not match the selected shot model');
+      if ((video.engine && video.engine !== plan.provider) || (video.model && video.model !== plan.model && video.frameModel !== plan.model)) throw new Error('Adapter does not match the selected shot model');
       const priorBinding = object(video.speechBinding);
       const replacement = Boolean(priorBinding.videoSha256 && priorBinding.videoSha256 !== videoSha256);
       const trim = object(scene.edit);

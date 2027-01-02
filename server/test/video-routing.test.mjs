@@ -5700,3 +5700,206 @@ test('the H3 join leaves room for the outgoing handle before testing the 14 s bo
     assert.deepEqual(review(),[332/24,false]);
   }
 });
+
+test('local MLX H3 dual-pack routes silent I2V/T2V to frameModel, spoken/voiceover to REF2VA, and trims 1-frame extend seam overlap', async t => {
+  const priorUrl = process.env.MLX_SERVE_URL;
+  process.env.MLX_SERVE_URL = 'http://127.0.0.1:11234';
+  t.after(() => { if (priorUrl === undefined) delete process.env.MLX_SERVE_URL; else process.env.MLX_SERVE_URL = priorUrl; });
+
+  const dualVideo = {
+    engine: 'mlx',
+    model: 'ddalcu/MiniMax-H3-REF2VA-MLX-Serve-8bit',
+    steps: 28,
+    frameModel: 'hancheng-ai/HyperFlow-H3-Flash-FL2VA-MLX-Serve-8bit',
+    frameSteps: 8,
+    resolution: '256x256',
+  };
+  const f = await pinnedSpeakerScene(t, 'reference', ['hero'], dualVideo, [120], 2, { engine: 'none' });
+  const boardDir = path.join(f.episode, 'storyboard');
+  execFileSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'color=navy:s=256x256', '-frames:v', '1', path.join(boardDir, 's2-open.png')]);
+  execFileSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'color=gold:s=256x256', '-frames:v', '1', path.join(boardDir, 's2-close.png')]);
+
+  // 1) Spoken shot (including voiceover inner thought under models.speech.engine === 'none') routes to REF2VA fasth3_omni_reference with steps:28.
+  f.board.SCENES[0].narration = [{
+    id: 'l1',
+    speaker: 'hero',
+    delivery: 'voiceover',
+    voiceoverKind: 'inner_thought',
+    tts: 'Keep moving forward.',
+    acting: { direction: 'calmly' },
+  }];
+  f.save();
+  const spokenPlan = planVideo({ episode: f.episode, sceneNo: 1, requestId: 'local-h3-spoken', args: {} }, true);
+  assert.equal(spokenPlan.tool, 'fasth3_omni_reference');
+  assert.equal(spokenPlan.args.model, 'ddalcu/MiniMax-H3-REF2VA-MLX-Serve-8bit');
+  assert.equal(spokenPlan.args.steps, 28);
+  assert.equal('turbo' in spokenPlan.args, false);
+  assert.equal('overlapFrames' in (spokenPlan.mlxDeployment ?? {}), false);
+  assert.equal(spokenPlan.authoredTurns?.length, 1);
+
+  // Execute spoken parent shot (124 native frames -> 120 delivered frames) with distinct red frames and audible tone.
+  await f.execute(spokenPlan, async (tool, args) => {
+    assert.equal(tool, 'fasth3_omni_reference');
+    fs.mkdirSync(args.outputPath, { recursive: true });
+    execFileSync('ffmpeg', [
+      '-v', 'error',
+      '-f', 'lavfi', '-i', `color=red:s=${args.width}x${args.height}:r=24`,
+      '-f', 'lavfi', '-i', 'sine=frequency=440',
+      '-t', String(args.numFrames / 24),
+      '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p',
+      '-c:a', 'aac', path.join(args.outputPath, args.filename),
+    ]);
+    return result;
+  });
+  const prodAfterSpoken = JSON.parse((await ROUTES.video_status({ episode: f.episode })).content[0].text);
+  const spokenCandidate = prodAfterSpoken.candidates.find(c => c.planId === spokenPlan.id);
+  assert.deepEqual(spokenCandidate.nativeSpeechShotIds, ['s1']);
+  assert.equal(spokenCandidate.nativeSceneDialogue?.length, 1);
+  await ROUTES.video_status({
+    episode: f.episode,
+    action: 'select_take',
+    requestId: spokenPlan.requestId,
+    planId: spokenPlan.id,
+    mediaSha256: spokenCandidate.mediaSha256,
+  });
+
+  // 2) Add a second shot in a separate silent scene to verify dual-pack silent I2V, explicit T2V, and generateAudio:false mute delivery.
+  f.board.SCENES.push({
+    id: 's2',
+    no: 2,
+    scene: 2,
+    type: 'scene',
+    duration: 5,
+    narration: [],
+    shot: { render: { mode: 'generated_video', purpose: 'live_action', motionEssential: true, action: 'Leaves drift.', whyNotStill: 'Wind motion.' } },
+    visual: {
+      frames: { mode: 'first_last', start: 's2-open.png', end: 's2-close.png', reason: 'Lock landing.', endState: 'Golden light.' },
+      video: { promptSource: { action: 'Leaves drift across the courtyard.' } },
+    },
+    timeline: {
+      startFrame: 0,
+      endFrame: 120,
+      transition: 'open',
+      framing: 'Wide courtyard.',
+      action: 'Leaves drift across the courtyard.',
+      images: [
+        { path: 's2-open.png', frame: 0, role: 'start' },
+        { path: 's2-close.png', frame: 119, role: 'end' },
+      ],
+    },
+  });
+  f.board.STRUCTURE.scenes.push({
+    no: 2,
+    videoDirection: { emotion: 'Quiet breeze.', openingPositions: [], fps: 24 },
+  });
+  f.save();
+
+  const silentI2vPlan = planVideo({ episode: f.episode, sceneNo: 2, requestId: 'local-h3-silent-i2v', args: { generateAudio: false } }, true);
+  assert.equal(silentI2vPlan.tool, 'fasth3_img2video');
+  assert.equal(silentI2vPlan.args.model, 'hancheng-ai/HyperFlow-H3-Flash-FL2VA-MLX-Serve-8bit');
+  assert.equal(silentI2vPlan.args.steps, 8);
+  assert.ok(silentI2vPlan.args.firstFrameImagePath.endsWith('s2-open.png'));
+  assert.ok(silentI2vPlan.args.lastFrameImagePath.endsWith('s2-close.png'));
+  assert.equal(silentI2vPlan.args.generateAudio, false);
+
+  await f.execute(silentI2vPlan, async (tool, args) => {
+    assert.equal(tool, 'fasth3_img2video');
+    // Lifecycle renders native.mp4 with generateAudio:true, then finalize strips audio (-an) on target.mp4.
+    assert.equal(args.generateAudio, true);
+    fs.mkdirSync(args.outputPath, { recursive: true });
+    execFileSync('ffmpeg', [
+      '-v', 'error',
+      '-f', 'lavfi', '-i', `color=green:s=${args.width}x${args.height}:r=24`,
+      '-f', 'lavfi', '-i', 'sine=frequency=330',
+      '-t', String(args.numFrames / 24),
+      '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p',
+      '-c:a', 'aac', path.join(args.outputPath, args.filename),
+    ]);
+    return result;
+  });
+  const silentTarget = path.join(silentI2vPlan.args.outputPath, silentI2vPlan.args.filename);
+  const silentStreams = JSON.parse(execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'stream=codec_type', '-of', 'json', silentTarget], { encoding: 'utf8' })).streams;
+  assert.deepEqual(silentStreams.map(s => s.codec_type), ['video']);
+
+  // Explicit operation:'text' on silent non-end-pinned scene routes to fasth3_text2video and approves cleanly.
+  f.board.SCENES[1].visual.frames = { mode: 'first', start: 's2-open.png' };
+  f.board.SCENES[1].timeline.images = [{ path: 's2-open.png', frame: 0, role: 'start' }];
+  f.save();
+  const explicitT2vPlan = planVideo({ episode: f.episode, sceneNo: 2, requestId: 'local-h3-explicit-t2v', operation: 'text', args: {} }, true);
+  assert.equal(explicitT2vPlan.tool, 'fasth3_text2video');
+  assert.equal(explicitT2vPlan.explicitOperation, 'text');
+  assert.equal(explicitT2vPlan.args.model, 'hancheng-ai/HyperFlow-H3-Flash-FL2VA-MLX-Serve-8bit');
+  approveVideo({ episode: f.episode, planIds: [explicitT2vPlan.id], request: 'Approve explicit local H3 T2V' });
+
+  // 3) Continuation via continuation.previousShotId on shot-unit scene: extracts parent frame 119, renders 124 native frames for 123 net frames,
+  // trims the 1-frame leading anchor overlap so delivered frame 0 is native frame 1 (blue, not red), and flags edit.out changes as stale.
+  f.board.SCENES[1].scene = 1;
+  f.board.SCENES[1].duration = 123 / 24;
+  delete f.board.SCENES[1].timeline;
+  f.board.STRUCTURE.scenes.pop();
+  f.board.STORY = { ...(f.board.STORY || {}), shotVideoVersion: 1, shotBoundaryVersion: 1 };
+  for (const [idx, card] of f.board.SCENES.entries()) {
+    card.no = idx + 1;
+    card.referenceImage = idx === 0 ? 's1.png' : 's2-open.png';
+    card.shot = {
+      render: { mode: 'generated_video' },
+      size: 'ms',
+      angle: 'eye',
+      location: { id: 'room', stateId: 'st1', cameraId: 'cam-1' },
+      cameraWork: { technique: 'camera.static', reason: 'Hold on the room.' },
+      videoDesign: { before: 'Room holds.', action: 'Camera holds steady.', after: 'Room settles.' },
+    };
+  }
+  f.board.SCENES[0].visual.video = { ...(f.board.SCENES[0].visual.video || {}), clip: spokenCandidate.clip };
+  f.board.SCENES[1].videoDirection = { continuation: { previousShotId: 's1' } };
+  f.save();
+
+  const extPlan = planVideo({ episode: f.episode, sceneNo: 1, part: 's2', requestId: 'local-h3-ext-s2', args: {} }, true);
+  assert.equal(extPlan.tool, 'fasth3_extend');
+  assert.equal(extPlan.args.model, 'hancheng-ai/HyperFlow-H3-Flash-FL2VA-MLX-Serve-8bit');
+  assert.equal(extPlan.args.numFrames, 124);
+  assert.equal(extPlan.args.sourceVideoFrameIndex, 119);
+  assert.equal(extPlan.mlxDeployment?.overlapFrames, 1);
+  assert.equal(extPlan.mlxDeployment?.deliveryFrames, 123);
+  assert.equal(extPlan.continuation?.previousShotId, 's1');
+  assert.equal(extPlan.continuation?.parentPlanId, spokenPlan.id);
+  assert.equal(extPlan.continuation?.parentFrameIndex, 119);
+
+  await f.execute(extPlan, async (tool, args) => {
+    assert.equal(tool, 'fasth3_extend');
+    assert.equal(args.trimOverlap, false);
+    fs.mkdirSync(args.outputPath, { recursive: true });
+    // Frame 0 is red (seam overlap), frames 1..123 are blue (new continuation frames).
+    execFileSync('ffmpeg', [
+      '-v', 'error',
+      '-f', 'lavfi', '-i', `color=red:s=${args.width}x${args.height}:r=24`,
+      '-f', 'lavfi', '-i', `color=blue:s=${args.width}x${args.height}:r=24`,
+      '-f', 'lavfi', '-i', `sine=frequency=500:d=${args.numFrames / 24}`,
+      '-filter_complex', `[0:v]trim=start_frame=0:end_frame=1,setpts=PTS-STARTPTS[v0];[1:v]trim=start_frame=0:end_frame=${args.numFrames - 1},setpts=PTS-STARTPTS[v1];[v0][v1]concat=n=2:v=1:a=0,format=yuv420p[v]`,
+      '-map', '[v]', '-map', '2:a',
+      '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p',
+      '-c:a', 'aac', path.join(args.outputPath, args.filename),
+    ]);
+    return result;
+  });
+
+  const extTarget = path.join(extPlan.args.outputPath, extPlan.args.filename);
+  const extCount = Number(execFileSync('ffprobe', [
+    '-v', 'error', '-select_streams', 'v:0', '-count_frames',
+    '-show_entries', 'stream=nb_read_frames', '-of', 'csv=p=0', extTarget,
+  ], { encoding: 'utf8' }).trim());
+  assert.equal(extCount, 123);
+  // First delivered pixel must be blue (B > R), proving the leading red overlap frame 0 was trimmed!
+  const rgb0 = execFileSync('ffmpeg', [
+    '-v', 'error', '-i', extTarget, '-frames:v', '1', '-vf', 'scale=1:1', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-',
+  ]);
+  assert.ok(rgb0[2] > rgb0[0] + 100, `expected blue first frame after overlap trim, got rgb(${rgb0[0]},${rgb0[1]},${rgb0[2]})`);
+
+  // Changing parent edit.out shifts the expected parentFrameIndex and marks the child continuation candidate stale.
+  f.board.SCENES[0].edit = { in: 0, out: 3.0 };
+  f.save();
+  const prodAfterTrim = JSON.parse((await ROUTES.video_status({ episode: f.episode })).content[0].text);
+  const extCandidate = prodAfterTrim.candidates.find(c => c.planId === extPlan.id);
+  assert.equal(extCandidate.continuationParentChanged, true);
+  assert.equal(extCandidate.stale, true);
+});

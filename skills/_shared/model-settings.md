@@ -119,6 +119,12 @@ prices. A configured credential does not guarantee a successful generation.
    `{"engine":"ltx-desktop-local","model":"ltx-2.5-fast","resolution":"270p"}` as the video selection.
    The storyboard selects text, start/end images, or a supplied audio track with an optional start image.
    After Desktop restarts, refresh an expired backend credential and reconnect the MCP server. Keep secrets out of project settings.
+   **Local MiniMax H3 on MLX-Serve (`engine:"mlx"`).** Call `video_catalog {engine:"mlx"}` to inspect canonical pack profiles (`localH3Packs`) and any live `installedModels` reported by MLX-Serve (`MLX_SERVE_URL`, default `http://127.0.0.1:11234`). Let the user choose either a single pack (REF2VA for spoken/reference cuts where silent openings ride as `<Picture 1>`, or FL2VA for non-speaking T2V/I2V/extend) or a dual-pack setup (`model` set to a REF2VA pack and `frameModel` set to an FL2VA pack so silent T2V/I2V and non-reference `extend` cuts use FL2VA while spoken/reference cuts use REF2VA). Collect exact `steps` (and `frameSteps` when `frameModel` is chosen) plus `resolution` through HITL before `project_manage init`, `update` of `models.video`, or creating a new `episode`:
+   - `ddalcu/FastH3-Omni-MLX-Serve-8bit`: fixed `steps: 8` (no step question needed).
+   - `ddalcu/MiniMax-H3-{REF2VA,FL2VA}-MLX-Serve-{8bit,4bit}` and `ddalcu/MiniMax-H3-MLX-Serve-4bit`: ask for `steps` in `16..50` (present `30` balanced default, `16` fast draft, `50` high detail, or `4` with `turbo:true` in `4..8` when `turbo_lora.safetensors` exists in the pack folder).
+   - `hancheng-ai/HyperFlow-H3-Flash-{REF2VA,FL2VA}-MLX-Serve-{8bit,4bit}`: ask for `steps` in `4..16` (present `8` recommended, `4` fast preview, `12`, `16`).
+   - `resolution`: multiples of 32 in `256..1536` within the 256 MiB RGB cap (`448x768` or `384x672` for `shorts-9x16`; `768x448` or `672x384` for `youtube-long-16x9`).
+   Omit `operation` unless the user explicitly locks one operation. Save `models.speech:{engine:"none"}` when a REF2VA pack performs native episode speech. Existing configured workspaces without `steps` or `resolution` stay `ready` for in-flight episodes and report `advice` until video defaults change or a new episode starts.
    **LTX means MSR (2026-10-30).** When the user chooses LTX, save
    `{engine:"astra-genai", model:"ltx-2.5-22b-distilled", operation:"reference",
    resolution:"1024x576"}` for 16:9 (`576x1024` for 9:16); MiniMax H3 on the same gateway is

@@ -80,7 +80,7 @@ export function promptGuidance(tool?: string, model?: unknown): PromptGuidance {
   const series = profile.writer === 'seedance' ? seedanceSeries(model) : undefined;
   const note = series === '2.0' ? ' This series follows shot numbers and does not follow timestamps, so leave each shot\'s length to the model.'
     : series === '2.5' ? ' Use numbered shots with the version-specific reference labels.' : '';
-  const recommended = series === '2.0' ? seedance20 : series === '2.5' ? seedance25 : tool === 'fasth3_omni_reference' ? fastH3 : (tool === 'muse_reference' || tool === 'muse_extend' || tool === 'higgsfield_scene' && profile.writer === 'muse') ? muse20 : undefined;
+  const recommended = series === '2.0' ? seedance20 : series === '2.5' ? seedance25 : (tool === 'fasth3_omni_reference' || tool === 'fasth3_text2video' || tool === 'fasth3_img2video' || tool === 'fasth3_extend') ? fastH3 : (tool === 'muse_reference' || tool === 'muse_extend' || tool === 'higgsfield_scene' && profile.writer === 'muse') ? muse20 : undefined;
   const guide = tool === 'higgsfield_scene' && profile.writer === 'muse'
     ? 'Use @Image1 for appearance, @Audio1 for the corresponding speaker and @Video1 for motion. In edit and extension modes @Video1 is the source clip. Preserve the named voice bindings in the template.'
     : sceneWritingGuide(profile) + note;
@@ -165,7 +165,10 @@ const operations: Readonly<Partial<Record<string, ScenePromptProfile>>> = {
   astra_genai_msr: {...ordered, writer: 'msr'},
   astra_genai_reference: {...pictureTags, writer: 'gatewayH3Ref'},
   minimax_reference: {...ordered, writer: 'hostedH3', cutTiming: 'action_beats', referenceLabels: 'reference_indexed'},
+  fasth3_text2video: {...ordered, writer: 'fastH3', cutTiming: 'action_beats', allowsGeneratedVoice: true},
+  fasth3_img2video: {...ordered, writer: 'fastH3', cutTiming: 'action_beats', allowsGeneratedVoice: true},
   fasth3_omni_reference: {...pictureTags, writer: 'fastH3'},
+  fasth3_extend: {...pictureTags, writer: 'fastH3', allowsGeneratedVoice: true},
   heygen_reference: {...pictureTags, writer: 'heygen'},
 };
 

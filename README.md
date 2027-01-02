@@ -199,7 +199,7 @@ The plugin ships 46 skills. The links open the instructions and accepted argumen
 
 ## MCP tool surface
 
-The bundled Model Context Protocol server defines **239 tools**. The host's `tools/list` response reflects available platform credentials, the tool profile and disabled tools. A listed adapter can still need credentials or refuse a request under the current production rules. Use `SOCIAL_FLOW_TOOL_PROFILE` to adjust discovery. See [tool contracts](docs/tool-contracts.md), [definitions](server/src/tools.ts) and [handlers](server/src/handlers.ts).
+The bundled Model Context Protocol server defines **242 tools**. The host's `tools/list` response reflects available platform credentials, the tool profile and disabled tools. A listed adapter can still need credentials or refuse a request under the current production rules. Use `SOCIAL_FLOW_TOOL_PROFILE` to adjust discovery. See [tool contracts](docs/tool-contracts.md), [definitions](server/src/tools.ts) and [handlers](server/src/handlers.ts).
 
 <details>
 <summary>All tool names by task</summary>
@@ -221,7 +221,7 @@ The bundled Model Context Protocol server defines **239 tools**. The host's `too
 | Video planning and selection | `video_catalog` · `video_preview` · `video_group_preview` · `video_group_apply` · `video_plan` · `video_approve` · `video_execute` · `video_status` · `video_upscale_catalog` · `video_upscale_start` · `video_upscale_job` |
 | GenAI image and video | `astra_genai_image_generate` · `astra_genai_image_edit` · `astra_genai_text2video` · `astra_genai_img2video` · `astra_genai_audio2video` · `astra_genai_text2img` · `astra_genai_edit` · `astra_genai_msr` · `astra_genai_scene` · `astra_genai_h3_upscale` · `astra_genai_video_status` |
 | Desktop and hosted LTX | `astra_genai_desktop_text2video` · `astra_genai_desktop_img2video` · `astra_genai_desktop_audio2video` · `astra_genai_desktop_extend` · `astra_genai_desktop_retake` · `astra_genai_desktop_keyframes` · `astra_genai_desktop_status` · `ltx_desktop_text2video` · `ltx_desktop_img2video` · `ltx_desktop_audio2video` · `ltx_api_img2video` · `ltx_api_audio2video` |
-| Local video and Higgsfield | `ltx_video_generate` · `mlx_video_generate` · `fasth3_omni_reference` · `higgsfield_scene` |
+| Local video and Higgsfield | `ltx_video_generate` · `mlx_video_generate` · `fasth3_text2video` · `fasth3_img2video` · `fasth3_omni_reference` · `fasth3_extend` · `higgsfield_scene` |
 | Gemini and Veo | `gemini_omni_text2video` · `gemini_omni_img2video` · `gemini_omni_reference` · `gemini_omni_extend` · `veo_text2video` · `veo_img2video` · `veo_reference` · `veo_extend` |
 | Meta Muse | `muse_text2video` · `muse_img2video` · `muse_reference` · `muse_audio2video` · `muse_extend` |
 | Alibaba HappyWan (fal.ai) | `wan_text2video` · `wan_img2video` · `wan_reference` · `wan_edit` · `wan_extend` |
