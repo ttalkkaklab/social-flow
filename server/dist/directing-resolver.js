@@ -1,5 +1,5 @@
 import { createRequire } from 'node:module';
-import { checkRead, detailsIn, faceCue, footCue, foreground, hasHand, sharedGesture, visibleNow } from './frame-evidence.js';
+import { checkRead, detailsIn, faceCue, footCue, foreground, hasHand, sharedGesture, stripQuotes, visibleNow } from './frame-evidence.js';
 import { compareOpeningSizes, depthIntentFindings, directingFromIntent, physicalOpening, physicalInterval, scaleContrast, emotionShiftAdvice, insertDetailAdvice, sizeIntentFindings, } from './shot-size.js';
 import { CYCLE_TURN_STEPS, } from './directing-context.js';
 import { sameCameraSetup, isReciprocalOts, sameIntentMeaning, scaleBand, scaleRank, similarCameraSetup, validIntentMeaning, } from './viewer-intent.js';
@@ -76,6 +76,82 @@ function effectiveScaleAtMoment(shot, m, idx, total) {
     if (isStatic(shot.camera.cameraTechnique))
         return shot.openingSize;
     return undefined;
+}
+// Look for a change, not the mere presence of a face, eyeline or held pose.
+const expressionChange = /\b(?:(?:lifts?|raises?) (?:her |his |their |the )?(?:eyes|gaze)|(?:eyes|gaze) (?:lift|rise|widen|squeeze shut|lifts|rises|widens|widening|lifting)|squeezes? (?:her |his |their )?eyes shut|loses? (?:her |his |their )?smile|(?:embarrassed|fading|emerging) smile|smile (?:emerges|appears|fades|falters|vanishes|drops|spreads|leaving|leaves|fading)|smiles|flinches|grimaces|(?:face|expression) falls|tears (?:well|fill|form|spill)|jaw clenches)\b/gi;
+// A simple named subject is evidence. A nearby name, speaker or camera target
+// cannot identify a pronoun, a second person's reaction or an ambiguous alias.
+function changingFaces(text, cast, ctx) {
+    const subjects = [];
+    for (const sentence of stripQuotes(text).split(/[.!?;\n,]|\b(?:but|then)\b/i)) {
+        const cue = visibleNow(sentence, true);
+        if (/\b(?:never|without|not|cannot)\b|n['’]t\b/i.test(cue))
+            continue;
+        for (const match of cue.matchAll(expressionChange)) {
+            const prefix = cue.slice(0, match.index).trim().replace(/['’]s$/i, '').toLowerCase();
+            const ids = cast.filter(id => [id, ...ctx.castNames?.get(id) ?? []].some(name => name.toLowerCase() === prefix));
+            subjects.push(ids.length === 1 ? ids[0] : undefined);
+        }
+    }
+    return subjects;
+}
+function faceInTime(shot, m, index, cast, person) {
+    const size = effectiveScaleAtMoment(shot, m, index, shot.moments.length);
+    if (!size || !FACIAL_READABLE_SCALES.has(size))
+        return false;
+    const guide = m.compositionFraming;
+    const view = shot.card.visual?.camera?.view;
+    if (guide?.size) {
+        if (guide.subjectId)
+            return guide.subjectId === person;
+        return cast.length === 1 && faceCue.test(guide.evidence ?? '');
+    }
+    if (index && (!isStatic(shot.camera.cameraTechnique) || shot.closingSubject || size !== shot.openingSize))
+        return false;
+    if (guide?.subjectId && guide.subjectId !== person)
+        return false;
+    if (!view || view.subjectType === 'object' || view.subjectType === 'detail')
+        return false;
+    if (view.subjectId)
+        return view.subjectId === person;
+    return cast.length === 1 && faceCue.test([view.subject, view.crop].join(' '));
+}
+function dialogueFocus(ctx, shot) {
+    const { card, scene } = shot;
+    if (!ctx.isV2 || !Array.isArray(card.narration) || !card.moments?.length || scene?.videoDirection?.stagedAction ||
+        !loadResolverMod('../../skills/storyboard/references/shot-video.js').isGeneratedShot(scene, card))
+        return [];
+    const lines = loadResolverMod('../../skills/storyboard/references/scene-direction.js').orderedSpeech(card);
+    if (!lines.some(line => typeof line?.tts === 'string' && line.tts.trim() && (line.delivery === 'on_screen' || line.delivery === 'off_screen') &&
+        line.voiceoverKind !== 'inner_thought'))
+        return [];
+    const cast = [...new Set(contractCastOf(card))];
+    const ids = new Set(), rivals = new Set();
+    shot.moments.forEach((m, index) => {
+        const visible = changingFaces(m.visible, cast, ctx);
+        const response = changingFaces(m.response ?? '', cast, ctx);
+        const faces = [...visible, ...response];
+        if (!faces.length)
+            return;
+        const needs = classifyMomentNeeds(shot, m);
+        const detail = needs.includes('detail') || /\b(?:pendant|charm|cord|banner)\b/i.test(visibleNow(m.visible, true));
+        const committed = response.length > 0 || shot.cutRole === 'reaction' || m.phase === 'reaction' ||
+            (m.requiresRead && needs.includes('facial_response') && !detail);
+        if (cast.length < 2 && !detail && !committed)
+            return;
+        if (faces.every(person => person && faceInTime(shot, m, index, cast, person)))
+            return;
+        ids.add(m.momentId);
+        if (cast.length > 1)
+            rivals.add('the other face');
+        if (detail)
+            rivals.add('hands or a moving detail');
+    });
+    if (!ids.size)
+        return [];
+    const rival = [...rivals].join(' and ') || 'the surrounding action';
+    return [{ code: 'dialogue_focus_review', level: 'warn', scope: 'shot', shotId: shot.shotId,
+            message: `At ${[...ids].join(', ')} — does the changing face draw the eye before the next line, even beside ${rival}? Compare holding the frame, moving attention in time and cutting. What would each lose?` }];
 }
 function evaluateMoment(shot, m, idx, total) {
     const needs = classifyMomentNeeds(shot, m);
@@ -268,6 +344,7 @@ function evaluateShot(ctx, shot) {
     const moments = shot.moments.map((m, i) => evaluateMoment(shot, m, i, shot.moments.length));
     const sameScene = ctx.shots.filter(other => other.sceneNo === shot.sceneNo);
     findings.push(...alignmentFindings(shot, !!physical, sameScene));
+    findings.push(...dialogueFocus(ctx, shot));
     if (shot.feel && shot.info) {
         if (shot.cutRole === 'insert' && shot.openingSize && TIGHT_SCALES.has(shot.openingSize)) {
             if (!shot.why) {

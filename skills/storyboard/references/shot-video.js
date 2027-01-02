@@ -244,7 +244,7 @@ function shotCallView(board, sceneNo, shotId) {
     SCENES:board.SCENES.map(row => row.scene !== sceneNo ? row : row.id === shotId ? card : {...row, scene:undefined})};
 }
 
-const api = {VERSION, moments, assertVersion, SCENE_CALL_KEYS, SHOT_CALL_KEYS, CAMERA_ROWS, CALL_STATES, isShotVideo, startImage, statedStates, openingPositions, isGeneratedShot, isUnownedPicture, sceneCallFields, missingCameraWork, unstatedCall, callCard, spokenSeconds, heldSeconds, callSeconds, takeSeconds, shotUnits, shotCallDirection, shotCallView};
+const api = {VERSION, moments, castIds, assertVersion, SCENE_CALL_KEYS, SHOT_CALL_KEYS, CAMERA_ROWS, CALL_STATES, isShotVideo, startImage, statedStates, openingPositions, isGeneratedShot, isUnownedPicture, sceneCallFields, missingCameraWork, unstatedCall, callCard, spokenSeconds, heldSeconds, callSeconds, takeSeconds, shotUnits, shotCallDirection, shotCallView};
 if (commonJS) module.exports = api;
 else root.SHOT_VIDEO = api;
 })(typeof window === 'object' ? window : globalThis);

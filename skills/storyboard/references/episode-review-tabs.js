@@ -483,7 +483,9 @@ function mountCycles(board, report, word, mergePlans, bindTabs) {
           anchor(note,ref.node.id,'Shot '+ref.no);
         }
         note.append(word(' · 예상 '+plan.estimatedSeconds+'초',' · Estimated '+plan.estimatedSeconds+'s'));
-        add(note,'p','',word('첫 구도를 유지하고 이후 동작은 참조 이미지와 한 프롬프트에 담습니다.',
+        if (plan.provisional) add(note,'p','',word('구도를 먼저 비교하세요. 합치기 전에 storyboard_check로 이 에피소드의 길이와 화자 한도를 확인하세요.',
+          'Provisional editorial comparison. Run storyboard_check on this episode to check duration and voice capacity before combining shots.'));
+        else add(note,'p','',word('첫 구도를 유지하고 이후 동작은 참조 이미지와 한 프롬프트에 담습니다.',
           'Keep the opening view and describe later actions with ordered references in one prompt.'));
       }
       run.section = section;

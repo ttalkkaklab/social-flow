@@ -711,4 +711,4 @@ function projectShotSheets(cards, scene, board, boardDir, selection, preview, na
   return cast.slice(budget).filter(id => replaced.has(id));
 }
 
-module.exports = {projectShotSheets, requiredCharacters, sceneCast, sceneSpeechRoute, assertRenderVoiceCapacity, projectSceneCast};
+module.exports = {sceneSpeech, projectShotSheets, requiredCharacters, sceneCast, sceneSpeechRoute, assertRenderVoiceCapacity, projectSceneCast};

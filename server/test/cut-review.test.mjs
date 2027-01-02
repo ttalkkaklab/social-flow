@@ -47,3 +47,23 @@ test('the blind cut review preserves silent reveals and contradictions without e
   board.SCENES[0].edit={in:2,out:4};
   assert.equal(cuts.cutPerformance(board).some(e=>e.shot===1),false);
 });
+
+test('time and earned detail joins break dialogue adjacency without changing deletion evidence',()=>{
+  const cards=Array.from({length:4},(_,i)=>({id:'s000'+(i+1),scene:1,type:'points',duration:2,shot:{},
+    narration:[{speaker:'A',tts:'Turn '+i+'.',delivery:'on_screen'}],boundaryBefore:{kind:'setup_cut'}}));
+  const board={SCENES:cards}, group=[{id:'q',shotIds:cards.map(c=>c.id)}];
+  const units=()=>cuts.boardUnits(board,group);
+  const run=()=>cuts.inspectCuts(units()).some(f=>f.code==='cut_dialogue_run');
+  assert.equal(run(),true);
+  cards[1].boundaryBefore.kind='time_cut';
+  assert.equal(run(),false);
+  cards[1].boundaryBefore={kind:'setup_cut',reason:'The date is too small to read.'};
+  cards[1].shot.cutRole='insert';
+  assert.equal(run(),false);
+  assert.equal(units()[1].outside,true);
+  assert.ok(!JSON.stringify(units()).includes('too small'));
+  cards[1].boundaryBefore.keepCutReason='Nothing is hidden.';
+  const unit=units()[1];
+  assert.equal(unit.protectedBeat,true);
+  assert.equal(unit.outside,false);
+});

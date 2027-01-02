@@ -6,7 +6,7 @@ import { cameraInspection } from './scene-camera-review.js';
 import { checkShotRun, composedWordsIssue } from './shot-composition.js';
 import { pictureSlots, savedPictureGap, stagedPreview } from './shot-image-basis.js';
 import { actingRequired, requireActingDirections } from './video-prompt.js';
-import { sceneVideoTiming } from './video-routing.js';
+import { sceneTimingContext } from './timing-check.js';
 import { intentMessage, missingDirections } from './viewer-intent.js';
 const load = createRequire(import.meta.url);
 const reference = (name) => load('../../skills/storyboard/references/' + name + '.js');
@@ -69,7 +69,7 @@ export function ordered(board, rows) {
 /** Reuse within one inspection of one board. Never keep it across calls. */
 export function inspection(episode, board, handoff) {
     let timings;
-    return { handoff, camera: cameraInspection(episode, board), timings: () => timings ??= sceneVideoTiming(board, episode) };
+    return { handoff, camera: cameraInspection(episode, board), timings: () => timings ??= sceneTimingContext(board, episode) };
 }
 function flowShot(episode, board, card) {
     try {
@@ -91,7 +91,10 @@ export function shotReadiness(episode, board, shotId, context = inspection(episo
     const rows = [];
     const add = (stage, ...found) => rows.push(...found.map(f => row(stage, { ...target, ...f })));
     if (scene) {
-        add('timing', ...caught(() => checkShotRun(board, scene.no, shotId, context.timings())));
+        add('timing', ...caught(() => {
+            const timing = context.timings();
+            checkShotRun(board, scene.no, shotId, timing.rows, false, timing);
+        }));
         const missing = reference('action-exchanges').missingShots(scene, (board.SCENES ?? []).filter(c => c.scene === sceneNo));
         if (missing.length)
             add('outline', { scope: 'scene', shotId: undefined, code: 'action_shot_missing',

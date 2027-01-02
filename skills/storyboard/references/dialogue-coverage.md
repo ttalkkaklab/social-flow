@@ -16,15 +16,20 @@ A speaker can look away while still addressing the same partner. Stage the reaso
 
 ## Speakers and cuts
 
-On version 2 boards a camera run of at most 14 seconds can carry successive lines and speakers.
+First [compare a hold, a timely redirection and a cut](directing-grammar.md#the-deciding-change-wins-the-frame).
+On version 2 boards a single view can carry successive lines and speakers if each change
+wins the frame within the route limit and the 14 s board ceiling.
 Preserve the exact text, voice, delivery and timing relationship of each turn. Check the chosen
 operation's speaker and voice capacity separately. Keep a requested one-take intact and
 report an unsupported combination before submission. Legacy boards retain their speaker rules.
 
-The standalone LTX adapters can reference up to four visible principals. A GenAI scene reserves picture slots for speakers first. H3 and staged LTX action scenes can use a free slot for a declared silent lead. Use `bystanders` for listeners whose appearance comes from the opening picture and `extras` for unnamed people. A line belongs to the shot card whose view it is spoken in. The scene is generated once. Before allocating lines, choose the visible evidence for the complete scene
+The standalone LTX adapters can reference up to four visible principals. A GenAI scene reserves picture slots for speakers first. H3 and staged LTX action scenes can use a free slot for a declared silent lead. Use `bystanders` for listeners whose appearance comes from the opening picture and `extras` for unnamed people. A line belongs to the shot card whose view it is spoken in. Keep each shot ID even when a verified H3 group shares a call. Before allocating lines, choose the visible evidence for the complete scene
 using [shot-view](shot-view.md#plan-attention-across-the-scene). Then set size, angle and
 delivery for each unit. A reply may stay on a meaningful detail or listener reaction;
 it does not automatically need a reverse. Never ask one generated clip to invent cuts.
+
+Choose delivery from the planned view when first writing a line. For a locked line
+test each view against the approved delivery. Drop a view that would force a change.
 
 | Beat | Shot size and camera angle | Audio |
 | --- | --- | --- |

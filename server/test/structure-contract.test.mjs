@@ -156,3 +156,33 @@ test('composition supports far-edge positions, eye-line ownership, and intention
   const sameEdge = [{ id: 's0001', type: 'points', scene: 1, shot: { size: 'mcu', composition: { ...base, lookRoom: 'left' } } }];
   assert.ok(structure.checkCompositions(sameEdge).some(f => f.level === 'warn' && f.what.includes('short-sided frame sets lookRoom none')));
 });
+
+import {dialogueBoard} from './workflow-fixture.mjs';
+
+test('two scenes may describe one event even when a detail or listener needs a second view',()=>{
+  const board=dialogueBoard([['A'],['B']]);
+  board.STORY.authoring='story-first';
+  const [left,right]=board.SCENES, scene=board.STRUCTURE.scenes[0];
+  board.STRUCTURE.scenes.push({...scene,no:2,time:'Immediately after',pictureBeats:scene.pictureBeats.slice(1)});
+  board.STRUCTURE.sequences[0].scenes.push(2);
+  scene.pictureBeats=scene.pictureBeats.slice(0,1);
+  right.scene=2;
+  right.boundaryBefore.kind='scene_start';
+  const codes=()=>structure.sceneBoundaryFindings(board).map(f=>f.code);
+  assert.deepEqual(codes(),['shot_merge_candidate']);
+  right.shot.cutRole='insert';
+  right.moments[0].requiresRead=true;
+  assert.deepEqual(codes(),['scene_boundary_review']);
+  right.shot.cutRole='reaction';
+  right.moments[0].visible='Her eyes widen.';
+  right.boundaryBefore.reason='His shoulder hides her face.';
+  assert.deepEqual(codes(),['scene_boundary_review']);
+  delete right.moments[0].requiresRead;
+  assert.deepEqual(codes(),['shot_merge_candidate']);
+  left.shot.cutRole='insert';
+  left.boundaryBefore.reason='The date is too small to read.';
+  assert.deepEqual(codes(),['scene_boundary_review']);
+  delete left.shot.cutRole;
+  const rows=board.SCENES.map(s=>({sceneNo:s.scene,shotIds:[s.id],maxSeconds:5}));
+  assert.deepEqual(structure.continuityReviews(board,undefined,undefined,{rows}),[]);
+});

@@ -119,3 +119,45 @@ export function ticketCutReview(count=1) {
       {id:'s0002',quote:events[1].text,change:'The child rides alone.',loss:'We would never see who pays.',verdict:'keep'},
     ].slice(0,count)}];
 }
+
+// Small V2 scene shared by the server, file checker and assembly tests.
+export function dialogueBoard(groups = [['A','B'],['C']], path = false) {
+  const scene={no:1,place:'Room',time:'Day',speakers:[...new Set(groups.flat())],
+    render:{mode:'generated_video'},videoDirection:{fps:24},
+    pictureBeats:groups.map((_,i)=>({key:'b'+i,setupId:'desk',opening:'The visitor waits at position '+i+'.'}))};
+  const cards=groups.map((speakers,i)=>{
+    const duration=speakers.length===2 ? 7 : 3;
+    return {id:'s000'+(i+1),scene:1,type:'points',duration,
+      shot:{size:'ms',angle:'eye',feel:'Doubt',info:'A visitor waits.',cameraWork:{technique:'camera.static',reason:'Hold on the listening visitor.'}},
+      visual:{character:speakers,guideFrames:[{id:'opening',required:true,triggers:['opening'],momentIds:['m'+i],picture:scene.pictureBeats[i].opening}],...(path && {video:{path:'take-'+i+'.mp4'}})},
+      boundaryBefore:{kind:i?'duration_cut':'scene_start',reason:'Keep each spoken turn intact.'},
+      moments:[{id:'m'+i,beatKey:'b'+i,visible:scene.pictureBeats[i].opening,pictureNeed:'opening'}],
+      narration:speakers.map((speaker,j)=>({speaker,delivery:'on_screen',tts:'Yes.',id:'line'+i+j,spokenSeconds:duration===7 && j===0?4:3}))};
+  });
+  return {STORY:{shotVideoVersion:2,language:'en'},FORMAT:'shorts-9x16',
+    STRUCTURE:{scenes:[scene],sequences:[{id:'q1',scenes:[1]}]},SCENES:cards,
+    PRODUCTION:{mode:'full_video',videoModel:{engine:'astra-genai',model:'minimax-h3'}}};
+}
+export const dialogueScript = board => Object.entries(board).map(([key,value])=>'window.'+key+'='+JSON.stringify(value)+';').join('\n');
+
+export function durationBoard(path=false) {
+  const board=dialogueBoard([['A'],['B']],path);
+  board.PRODUCTION.videoModel={engine:'veo',model:'veo-3.1-generate-001'};
+  board.SCENES.forEach((c,i)=>c.duration=c.narration[0].spokenSeconds=i?4:5);
+  return board;
+}
+
+export function insertBoard(path=false, read=true) {
+  const board=dialogueBoard([['A'],['B'],['C']],path);
+  const [,insert,reply]=board.SCENES;
+  insert.shot.cutRole='insert';
+  insert.visual.character=[];
+  insert.narration[0].delivery='off_screen';
+  insert.narration[0].spokenSeconds=insert.duration=4;
+  insert.boundaryBefore={kind:'setup_cut',reason:read?'The date settles the dispute.':'The printed date is too small to read in the shared view.'};
+  reply.boundaryBefore={kind:'setup_cut',reason:'Return to the answer.'};
+  const text='The contract date beside the signature.';
+  insert.moments[0].visible=insert.visual.guideFrames[0].picture=board.STRUCTURE.scenes[0].pictureBeats[1].opening=text;
+  if (read) Object.assign(insert.moments[0],{requiresRead:true,readWindow:{start:0,end:1.5}});
+  return board;
+}

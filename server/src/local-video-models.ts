@@ -1,3 +1,4 @@
+import { acceptsLocalModel } from './duration-check.js';
 import { buildLtxVideoBody, executeMlxVideo, mlxVideoGenerateSchema, type MlxFileResult,
   DEFAULT_MLX_VIDEO_FRAMES, MIN_MLX_VIDEO_FRAMES, MAX_MLX_VIDEO_FRAMES, MLX_VIDEO_FRAME_STEP, MLX_VIDEO_FPS } from './mlx-serve-client.js';
 import { buildFasth3Body, fasth3OmniSchema, FASTH3_FRAME_LIMITS, isLocalH3Model } from './fasth3-omni.js';
@@ -7,7 +8,7 @@ export const LOCAL_VIDEO_MODELS = {
   ltx_video_generate: {
     operation: 'text', schema: mlxVideoGenerateSchema, defaultFrames: DEFAULT_MLX_VIDEO_FRAMES,
     frames: { min: MIN_MLX_VIDEO_FRAMES, max: MAX_MLX_VIDEO_FRAMES, step: MLX_VIDEO_FRAME_STEP, frameRate: MLX_VIDEO_FPS },
-    acceptsModel: (id: string) => /ltx/i.test(id),
+    acceptsModel: (id: string) => acceptsLocalModel('ltx_video_generate',id),
     prepare: (raw: unknown) => buildLtxVideoBody(mlxVideoGenerateSchema.parse(raw)),
   },
   fasth3_omni_reference: {

@@ -97,7 +97,8 @@ function check(work, board) {
   const warnings=[];
   const ref=path.resolve(__dirname,'../../storyboard/references');
   const win=evaluateWindowScript(fs.readFileSync(path.join(board,'scenes.js'),'utf8'));
-  const execution=require(path.join(ref,'structure-contract.js')).executionCheck(win), bad=execution.filter(e=>e.level==='bad');
+  const joinContext=require(path.join(ref,'join-timing.js')).joinTiming(win,path.join(board,'scenes.js'));
+  const execution=require(path.join(ref,'structure-contract.js')).executionCheck(win,false,undefined,joinContext), bad=execution.filter(e=>e.level==='bad');
   if(bad.length) throw new Error('Invalid assembly inputs: '+bad.map(e=>e.where+': '+e.what).join('; '));
   warnings.push(...execution.map(e=>e.where+': '+e.what));
   require('./edit-plan.js').joined(win);

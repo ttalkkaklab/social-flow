@@ -89,14 +89,14 @@ from validation of changed inputs. These are revision and review practices, not 
 
 ### The deciding change wins the frame
 
-Decide this before grouping shots or counting video calls. For each turn name what
-changes, whose face, hand, body, object or empty place shows it, what causes it and
-what may recede while it happens. Write it in `feel` and `info`.
-
-Keep a performance together while that change stays readable and wins the frame: a
-first-time viewer looks there first. Readable alone is not enough. In one saved shot the
-listener's face took 15 % of the frame height and a foreground face 24 %. Both were sharp
-and the cut was already labelled `mcu`, yet the wrong face led.
+Read the whole exchange without its shot breaks. Keep the exact words, speakers,
+delivery, pauses, concurrent action, sources and reveal order. For each turn that
+changes the meaning, use `feel` and `info` to name who changes, what triggers it
+and when the audience has to see it. Show the before, trigger and after in ordered
+`moments[].visible`. Name the strongest rival at that instant. A sharp face can
+still lose to a nearer face, moving hands or a swinging pendant. In one saved
+`mcu` the listener's face took 15 % of the frame height and the foreground face
+24 %. Both were sharp. The wrong face led.
 
 Judge each person by their own size in the frame, not by the shot's label. In 372
 generated pictures of people the largest detected face had this median share of the frame
@@ -112,19 +112,46 @@ changes. Below that, compare closer coverage. A listener at the far end of the t
 speaker is a full figure, however clear the light. The question or line that sets the turn
 going counts too: show the face that asks it when what it wants or hides is in that face.
 
-When something else wins or the share is too small, compare:
+Rehearse three ways to show the same performance.
 
-1. a view of its own;
-2. an over-the-shoulder view where the person who changes is the dominant face;
-3. a move that arrives before the change starts.
+1. **Hold.** Stage the hands and the other face so the change draws the eye first.
+   Keep both people together when simultaneous reactions make the joke or show a
+   difference in expectations. A shared view also shows the distance in an embrace.
+2. **Redirect attention.** Try a focus shift or continuous move. Specify the target,
+   size and sharp plane at the cue. Arrive before the change begins. A close landing
+   after a smile fades misses the smile.
+3. **Cut.** Compare a dominant over-the-shoulder view (OTS), reverse or single.
+   Use an insert when the object answers the question. Plan the return to the face
+   that takes it in. A detail already legible in the listener's view can stay there.
 
-Keep the least disruptive one that delivers the change. As a starting point, play the
-talk over the shoulder, hold the person who takes in the feeling alone at `mcu` or
-closer, and give an insert to the object that settles it. When the feeling belongs to a
-relationship, a body or a place, such as an embrace, a fall or an empty chair, the
-shared or wide frame wins. A new speaker, pose or prop alone earns no cut. A deciding
-expression does when neither the shared view nor a timely move lets it be read first. The rest of the performance stays in one run up to
-`min(14 s, route maxSeconds)`.
+Suppose a gift raises hopes of a confession. Stop the giver's hands and let the
+cord settle before the listener looks up. Does the pause register before the
+gentle reply? A hold can preserve the gap between hope and ordinary courtesy.
+If the hands still lead, land on the listener earlier or cut to her. Compare the
+reply from the other shoulder. Seeing both mouths proves neither expression led.
+
+Discard any option that loses the cue, eyeline, prop ownership, speech binding
+or intended ambiguity. Keep approved delivery fixed. A required speaking mouth
+must still be in frame. Give a new view its own shot ID, opening reference and
+native framing. Never hide a reverse in a pose guide or enlarge a crop in post.
+Write the specific loss in `boundaryBefore.keepCutReason`, for example “His
+shoulder hides her eyes as she looks up.” A speaker change, pose or camera label
+alone earns no cut. Mark `requiresRead` and `readWindow` only for an interval
+the edit must preserve.
+
+Check each run against `min(14 s, route maxSeconds)` and the combined voice and
+reference limits. Compare call count only among equally clear performances.
+Count edited time, shots, calls and requested frames separately. For example,
+at 24 fps an unpaired H3 request for 12.25 s needs 294 frames. The same action
+split at 4.75 s needs 124 + 192 frames. Recompute for the actual route and
+handles. Only a verified `video_group_preview` and explicit apply may pair eligible
+H3 shots. Both keep their identities.
+
+In review, record the first visual read before consulting intent or advice.
+`dialogue_focus_review` points to moments to compare. It neither requires a cut
+nor belongs in `conflictResolutions`. At delivery size watch the take muted, then
+with sound and both joins. Check the first read, exact native lines, pauses,
+speaker order and continuity against the plan.
 
 ### Size follows the information the viewer must read
 

@@ -6,7 +6,7 @@ import { intentKey } from '../dist/viewer-intent.js';
 import { compositionPreview } from '../dist/shot-composition.js';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { assertCameraPrompt, cameraBlockers, cameraReadinessSnapshot, cameraReviewPacket, cameraStatusSummary, evaluateSceneCameraReadiness, recordSceneCameraReview as recordReading, requireSceneCameraReviews, unplacedLettering } from '../dist/scene-camera-review.js';
+import { compactCameraPacket, assertCameraPrompt, cameraBlockers, cameraReadinessSnapshot, cameraReviewPacket, cameraStatusSummary, evaluateSceneCameraReadiness, recordSceneCameraReview as recordReading, requireSceneCameraReviews, unplacedLettering } from '../dist/scene-camera-review.js';
 import { cameraMoveWords, withSceneCamera } from '../dist/video-prompt.js';
 import { attended } from './workflow-fixture.mjs';
 
@@ -1495,4 +1495,26 @@ test('scene camera review exposes composition and space, and emits non-blocking 
   // Advisory note never blocks ready approval.
   const receipt = record(assess);
   assert.equal(receipt.verdict, 'ready');
+});
+
+test('dialogue focus reaches preview and scoped packets as advice and keeps a defended hold ready',t=>{
+  const {episode,board,scene,card,packet,record,assess,save}=cameraCase(t);
+  card.moments[0].visible='Her smile fades.';
+  card.visual={character:['a','b']};
+  card.narration=[{character:'a',tts:'Stay.',delivery:'on_screen'}];
+  card.shot.directedFor=card.shot.intentKey=intentKey(card,scene);
+  save();
+  const preview=compositionPreview(board,'a'.repeat(64),1,undefined,undefined,join(episode,'storyboard'));
+  const found=preview.findings.filter(f=>f.code==='dialogue_focus_review');
+  assert.equal(found.length,1);
+  assert.equal(found[0].level,'warn');
+  const before=packet();
+  for (const p of [before,compactCameraPacket(episode,before),cameraReviewPacket(episode,board,1,undefined,card.id)]) {
+    assert.equal(p.advice.filter(a=>a.startsWith('dialogue_focus_review:') && a.includes(found[0].message)).length,1);
+    assert.ok(!p.unresolvedConflicts?.some(c=>c.code==='dialogue_focus_review'));
+  }
+  record({...assess,observation:'Her smile fades as he finishes.',alternative:'Cut to a single on her.',
+    reason:'We see him notice the change in the same breath. A reverse would lose that timing.'});
+  assert.equal(packet().revision,before.revision);
+  assert.equal(evaluateSceneCameraReadiness(episode,board,1).status,'ready');
 });

@@ -36673,7 +36673,7 @@ var package_default = {
     node: ">=20"
   },
   scripts: {
-    build: "tsc && node build-upscale.mjs && node build-video-catalog.mjs && node build-image-catalog.mjs && node build-music-catalog.mjs && npm run bundle && npm run bundle:live && npm run bundle:shot && npm run bundle:mesh && npm run bundle:story && npm run bundle:flow",
+    build: "tsc && node build-upscale.mjs && node build-video-catalog.mjs && node build-image-catalog.mjs && node build-music-catalog.mjs && npm run bundle && npm run bundle:live && npm run bundle:shot && npm run bundle:mesh && npm run bundle:story && npm run bundle:flow && npm run bundle:timing",
     start: "node dist/index.js",
     test: "node --import ./test/isolate.mjs --test test/*.test.mjs",
     check: "npm run build && npm test",
@@ -36683,7 +36683,8 @@ var package_default = {
     "bundle:mesh": "node build-mesh.mjs",
     "bundle:live": `esbuild src/live-run.ts --bundle --platform=node --format=esm --outfile=dist/character-live.bundle.js --banner:js="import { createRequire as __socialFlowRequire } from 'node:module'; const require = __socialFlowRequire(import.meta.url);"`,
     "bundle:story": "node build-story-markdown.mjs",
-    "bundle:flow": `esbuild src/flow-inputs.ts --bundle --platform=node --format=cjs --outfile=dist/flow-inputs.bundle.cjs --define:import.meta.url=__flowInputsUrl --banner:js="const __flowInputsUrl = require('node:url').pathToFileURL(__filename).href;"`
+    "bundle:flow": `esbuild src/flow-inputs.ts --bundle --platform=node --format=cjs --outfile=dist/flow-inputs.bundle.cjs --define:import.meta.url=__flowInputsUrl --banner:js="const __flowInputsUrl = require('node:url').pathToFileURL(__filename).href;"`,
+    "bundle:timing": `esbuild src/timing-check.ts --bundle --platform=node --target=node20 --format=cjs --outfile=dist/timing-check.bundle.cjs --define:import.meta.url=__timingUrl --banner:js="const __timingUrl = require('node:url').pathToFileURL(__filename).href;"`
   },
   dependencies: {
     "@google/genai": "^2.21.0",
@@ -37561,7 +37562,7 @@ var bracketedCode = String.raw`\[\s*${minuteSecondCode}(?:\s*[-–—]\s*${minut
 var shotTimeOffset = String.raw`(?:${shotSecondRange}|${shotSeconds}|${bracketedCode}|${minuteSecondCode}\b|(?:the )?${timeValue}[- ]second mark\b|frame \d+\b)`;
 var shotClock = new RegExp(String.raw`\b(?:at|by|for|over|within|after|from)\s+(?:about\s+)?${shotTimeOffset}(?:\s+into (?:this|the) (?:shot|scene|take))?|\[\s*${shotSecondRange}\s*\]|\b${shotSecondRange}|${bracketedCode}`, "gi");
 
-// src/genai-scene.ts
+// src/genai-frames.ts
 var GENAI_SCENE_MODELS = ["ltx-2.5-22b-distilled", "minimax-h3"];
 var GENAI_SCENE_FRAMES = { min: 25, max: 361, step: 8 };
 var H3_FRAMES = genai_scene_limits_default.h3Frames;
@@ -37585,6 +37586,8 @@ function genaiSceneFrames(frames, model2, holdToMinDuration = false) {
   }
   return Math.max(GENAI_SCENE_FRAMES.min, GENAI_SCENE_FRAMES.step * Math.ceil((frames - 1) / GENAI_SCENE_FRAMES.step) + 1);
 }
+
+// src/genai-scene.ts
 var LIMITS = { subjects: 4, backgrounds: 1, voices: 2 };
 var H3_SCENE_PICTURES = 9;
 var id = external_exports.string().regex(/^[A-Za-z0-9_-]{1,64}$/, "Use 1-64 characters of A-Z, a-z, 0-9, _ and -");

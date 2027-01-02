@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { createHash, randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { atomicJson, canonicalPath, replaceBoardFile } from './routing-files.js';
-import { sceneVideoTiming } from './video-routing.js';
+import { sceneTimingContext } from './timing-check.js';
 import { checkShotRun } from './shot-composition.js';
 import { sceneDurationFindings } from './video-routing.js';
 import { requireReadyProject } from './project.js';
@@ -881,7 +881,10 @@ function directionChecks(episode, dir, board, continuity) {
     let timings;
     return [
         ...outlineChecks(episode, board),
-        { stage: 'timing', find: () => list.flatMap(scene => caught(() => checkShotRun(board, scene.no, undefined, timings ??= sceneVideoTiming(board, episode)), { sceneNo: scene.no })) },
+        { stage: 'timing', find: () => list.flatMap(scene => caught(() => {
+                const timing = timings ??= sceneTimingContext(board, episode);
+                checkShotRun(board, scene.no, undefined, timing.rows, false, timing);
+            }, { sceneNo: scene.no })) },
         // A shot-video board is directed once every generated shot states its camera work.
         { stage: 'direction', find: () => storyReference('shot-video').missingCameraWork(board).map(id => ({ ...byId(id), code: 'shot_camera_required', field: 'shot.cameraWork',
                 what: 'shot_camera_required: state the camera work of ' + id + ' with shot_icons move. A held frame is camera.static with its reason.' })),

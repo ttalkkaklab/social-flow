@@ -1,3 +1,4 @@
+import { joinReview, sceneTimingContext } from './timing-check.js';
 import { openaiFrameOptions } from './image-client.js';
 import { actingSchema } from './speech-acting.js';
 import { actionResidual, scriptedDraft, actionReceipts, verifyActionReceipts, actionDigest, actionSpecSchema, actionSlice, checkProjection, verifyActionBoard } from './action-spec.js';
@@ -673,7 +674,7 @@ function boardReadiness(win, boardDir) {
         visualReview: 'not_reviewed', note: 'Diagnostics only; no overall production-ready or visual-quality claim.' };
 }
 /** Editorial evidence, not a cut classifier. Keep every playback join for the author's judgment. */
-function boundaryReview(win, playback, videoTiming, sceneTimings, directory) {
+function boundaryReview(win, playback, videoTiming, sceneTimings, directory, joinContext) {
     const record = (value) => value !== null && typeof value === 'object' && !Array.isArray(value) ? value : {};
     const text = (value) => typeof value === 'string' && value.trim() ? value : null;
     const source = win.SCENES || [];
@@ -776,12 +777,21 @@ function boundaryReview(win, playback, videoTiming, sceneTimings, directory) {
             const leftPerfSec = typeof left.performanceTiming.durationSeconds === 'number' ? left.performanceTiming.durationSeconds : left.estimatedSeconds;
             const rightPerfSec = typeof right.performanceTiming.durationSeconds === 'number' ? right.performanceTiming.durationSeconds : right.estimatedSeconds;
             const rightCard = source[right.no - 1];
-            const hasVisualConstraint = shotComposition().hasVisualCutConstraint?.(rightCard?.boundaryBefore?.keepCutReason ?? '');
+            const leftCard = source[left.no - 1];
+            const moments = shotComposition();
             if (typeof leftPerfSec === 'number' && typeof rightPerfSec === 'number' &&
-                leftPerfSec + rightPerfSec <= shotComposition().LIMIT && !hasVisualConstraint &&
+                !moments.protectsVisualJoin(leftCard, rightCard) &&
                 rightCard?.boundaryBefore?.kind !== 'time_cut' &&
                 (silentAction(left) !== silentAction(right) || right.cutRole === 'reaction' || continuingSpeaker === false)) {
-                signals.push('co_stage_exchange');
+                const pair = [leftCard, rightCard];
+                const assessment = moments.joinAssessment(pair, sceneTimings, joinContext);
+                const owner = win.STRUCTURE?.scenes?.find(s => s.no === right.scene);
+                const seconds = moments.composed(win) ? pair.map(c => moments.reviewTiming(c, owner, typeof language === 'string' ? language : undefined).seconds) : [leftPerfSec, rightPerfSec];
+                if (assessment.limit && seconds[0] && seconds[1] && seconds[0] + seconds[1] <= assessment.limit + 1e-9) {
+                    signals.push('co_stage_exchange');
+                    if (assessment.provisional)
+                        signals.push('co_stage_provisional');
+                }
             }
         }
         const card = source[right.no - 1];
@@ -1008,7 +1018,8 @@ export function readStoryboard(args) {
         }
         catch { /* a catalogue that cannot be read leaves the outline without this block */ }
     }
-    const sceneTimings = sceneVideoTiming(win, timingEpisode(file));
+    const joinContext = sceneTimingContext(win, timingEpisode(file));
+    const sceneTimings = joinContext.rows;
     result.sceneVideoTiming = sceneTimings;
     result.videoTiming = (win.SCENES || []).filter(shot => shot.shot?.render?.mode === 'generated_video').map(shot => {
         if (shot.visual?.reuse)
@@ -1023,7 +1034,7 @@ export function readStoryboard(args) {
         }
     });
     if (shotComposition().composed(win))
-        result.shotCompositions = win.STRUCTURE?.scenes.map(scene => ({ sceneNo: scene.no, ...compositionPreview(win, sha256, scene.no, undefined, sceneTimings, dirname(file)) }));
+        result.shotCompositions = win.STRUCTURE?.scenes.map(scene => ({ sceneNo: scene.no, ...compositionPreview(win, sha256, scene.no, undefined, sceneTimings, dirname(file), joinContext) }));
     const boundaryPreview = { ...win, STORY: { ...win.STORY, shotBoundaryVersion: 1 } };
     const cameraDirection = loadFromHere(join(REFERENCES_DIR, 'scene-direction.js'));
     const cameraAdvice = cameraDirection.cameraAdvice(win);
@@ -1082,7 +1093,7 @@ export function readStoryboard(args) {
         result.pacing = pacing;
     if (knowledge)
         result.knowledge = knowledge;
-    result.boundaryReview = boundaryReview(win, result.playback, result.videoTiming, sceneTimings, dirname(file));
+    result.boundaryReview = boundaryReview(win, result.playback, result.videoTiming, sceneTimings, dirname(file), joinContext);
     if (args.includeTechniques !== false)
         result.techniqueCatalog = {
             version: techniqueContract().VERSION, entries: techniqueContract().entries, guides: techniqueContract().VALUES,
@@ -2439,14 +2450,16 @@ export function applyPatch(win, patch, opts = {}) {
     if (next.STRUCTURE !== undefined)
         findings.push(...validateStructure(next.STRUCTURE));
     relax();
-    const timings = opts.referenceDirectory ? sceneVideoTiming(next, timingEpisode(join(opts.referenceDirectory, 'scenes.js'))) : [];
+    const { joinContext, notice } = joinReview(opts.referenceDirectory ?
+        sceneTimingContext(next, timingEpisode(join(opts.referenceDirectory, 'scenes.js'))) : undefined);
+    const timings = joinContext.rows;
     let synced = 0;
     if (!findings.some((f) => f.level === 'bad')) {
         synced = contract().sync(next);
-        findings.push(...contract().sceneBoundaryFindings(next, timings));
+        findings.push(...contract().sceneBoundaryFindings(next, timings, joinContext));
         // A write refuses only an unreadable board and the story order (user directive 2026-10-31); storyboard_check
         // runs every other rule on request. A story outline may hold sequences and scenes before its first shot story.
-        findings.push(...contract().executionCheck(next, opts.outline || patch.draft, timings).filter((f) => shots.length || !opts.outline || f.where !== 'board'));
+        findings.push(...contract().executionCheck(next, opts.outline || patch.draft, timings, joinContext).filter((f) => shots.length || !opts.outline || f.where !== 'board'));
         // Preserve existing issues on older boards. A continuous shot can carry several complete lines, but only one camera run.
         const heldSplits = new Set((win.SCENES ?? []).flatMap((shot, i) => [contract().shotSentenceFinding(win, shot, i),
             contract().shotBoundaryFinding(win, shot, i)]).map(f => f && f.code + ' ' + f.where));
@@ -2458,7 +2471,7 @@ export function applyPatch(win, patch, opts = {}) {
                 f.level = 'warn';
         }
     }
-    findings.push(...timings.flatMap(row => row.finding ? [row.finding] : []));
+    findings.push(...timings.flatMap(row => row.finding ? [row.finding] : []), ...notice('board'));
     relax();
     return { win: next, findings, synced };
 }
@@ -3407,7 +3420,8 @@ export function previewShotComposition(input) {
             })(),
         }
         : win;
-    const preview = compositionPreview(win, sha256, input.sceneNo, draft, sceneVideoTiming(timingBoard, timingEpisode(scenesPath(input.path))), dirname(scenesPath(input.path)));
+    const context = sceneTimingContext(timingBoard, timingEpisode(scenesPath(input.path)));
+    const preview = compositionPreview(win, sha256, input.sceneNo, draftCards, context.rows, dirname(scenesPath(input.path)), context);
     if (input.actionSpec !== undefined && preview.proposalId)
         preview.proposalId = actionDigest(['actionSpec.v1', preview.proposalId, input.actionSpec]);
     if (input.preserveAction && preview.proposalId)
@@ -5872,8 +5886,10 @@ function planShotImage(args) {
     const cards = win.SCENES ?? [];
     const card = cards[shotIndex(cards, args.id, 'shot_image')];
     const owner = win.STRUCTURE?.scenes.find(scene => scene.no === card.scene);
-    if (owner)
-        checkShotRun(win, owner.no, card.id, sceneVideoTiming(win, timingEpisode(scenesPath(args.path))));
+    if (owner) {
+        const context = sceneTimingContext(win, timingEpisode(scenesPath(args.path)));
+        checkShotRun(win, owner.no, card.id, context.rows, false, context);
+    }
     // Every phase needs an owner before drawing an exchange.
     const unshot = owner ? actionExchanges().missingShots(owner, cards.filter(member => member.scene === owner.no)) : [];
     if (unshot.length)
@@ -7215,8 +7231,9 @@ export function checkScenario(args, checkFile = CHECK_SCENARIO_FILE) {
 export function checkStoryboard(args) {
     const { file, win } = readBoard(args.path);
     const seen = new Set();
-    const timings = sceneVideoTiming(win, timingEpisode(file));
-    const structure = contract().guidedCheck(win, { draft: args.draft, sceneTimings: timings }).concat(timings.flatMap(row => row.finding ? [row.finding] : []), validateShots(win.SCENES ?? []), hookContract().checkBoardHook(win, dirname(file))).filter(f => {
+    const { joinContext, notice } = joinReview(sceneTimingContext(win, timingEpisode(file)));
+    const timings = joinContext.rows;
+    const structure = contract().guidedCheck(win, { draft: args.draft, sceneTimings: timings, joinContext }).concat(notice('board'), timings.flatMap(row => row.finding ? [row.finding] : []), validateShots(win.SCENES ?? []), hookContract().checkBoardHook(win, dirname(file))).filter(f => {
         const key = f.level + '\0' + f.where + '\0' + f.what;
         if (seen.has(key))
             return false;

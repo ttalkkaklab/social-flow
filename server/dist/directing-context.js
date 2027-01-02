@@ -240,6 +240,23 @@ function indexCycleMaps(cycleGroups) {
     }
     return { cycleByShot, stepsByShot };
 }
+function castNames(board) {
+    const names = new Map();
+    for (const rows of [board.STORY?.cast, board.SB_DOC?.characters]) {
+        if (!rows || typeof rows !== 'object')
+            continue;
+        for (const [key, row] of Object.entries(rows)) {
+            const id = trimText(row?.id) ?? (!Array.isArray(rows) ? key : undefined);
+            const name = trimText(row?.name);
+            if (id && name) {
+                if (!names.has(id))
+                    names.set(id, new Set());
+                names.get(id).add(name);
+            }
+        }
+    }
+    return names;
+}
 export function buildSequenceDirectingContext(board, scene, cards, cycleGroups = []) {
     const momentsMod = load('../../skills/storyboard/references/shot-moments.js');
     const sceneDirMod = load('../../skills/storyboard/references/scene-direction.js');
@@ -253,6 +270,7 @@ export function buildSequenceDirectingContext(board, scene, cards, cycleGroups =
     return {
         format,
         isV2,
+        castNames: castNames(board),
         ...(scene?.no !== undefined ? { sceneNo: scene.no } : {}),
         ...(stagedAction !== undefined ? { stagedAction } : {}),
         ...(actionKind ? { actionKind } : {}),
@@ -331,6 +349,7 @@ export function buildBoardDirectingContext(board, options = {}) {
     return {
         format,
         isV2,
+        castNames: castNames(board),
         videoType: episodeVideoType(options.storyboardDir),
         ...(options.draftScene ? { sceneNo: options.draftScene.sceneNo } : {}),
         cycleGroups,

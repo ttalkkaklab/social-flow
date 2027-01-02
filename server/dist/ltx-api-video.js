@@ -10,21 +10,9 @@ import { bareFilenameSchema } from './media-utils.js';
 import { dataUri, runVendorJob, vendorJson } from './vendor-video.js';
 export const LTX_API_BASE_URL = 'https://api.ltx.io';
 export const LTX_API_MODELS = ['ltx-2-5-pro', 'ltx-2-5-fast'];
-export const LTX_API_RESOLUTIONS = {
-    '720p': ['1280x720', '720x1280', '720x720', '1080x720', '720x1080'],
-    '1080p': ['1920x1080', '1080x1920', '1080x1080', '1620x1080', '1080x1620'],
-    '1440p': ['2560x1440', '1440x2560', '1440x1440', '2160x1440', '1440x2160'],
-    '4k': ['3840x2160', '2160x3840', '2160x2160', '3240x2160', '2160x3240'],
-};
-export const ltxApiTier = (resolution) => Object.entries(LTX_API_RESOLUTIONS).find(([, sizes]) => sizes.includes(resolution))?.[0];
+import { ltxApiTier, ltxApiSeconds, ltxApiAudioMax } from './ltx-api-limits.js';
+export * from './ltx-api-limits.js';
 const IMAGE_EXT = ['.png', '.jpg', '.jpeg', '.webp'], AUDIO_EXT = ['.wav', '.mp3', '.m4a', '.ogg'];
-/** Whole-second lengths the image endpoint takes for a model, resolution and frame rate. */
-export function ltxApiSeconds(model, resolution, fps = 24) {
-    const long = model === 'ltx-2-5-fast' && ['720p', '1080p'].includes(ltxApiTier(resolution) ?? '') && fps <= 25;
-    return long ? [6, 8, 10, 12, 14, 16, 18, 20] : [6, 8, 10];
-}
-/** Longest supplied audio for audio-to-video. */
-export const ltxApiAudioMax = (model, resolution) => model === 'ltx-2-5-fast' && ['720p', '1080p'].includes(ltxApiTier(resolution) ?? '') ? 20 : 10;
 const common = {
     prompt: z.string().max(5000).describe('English action, camera and sound.'),
     model: z.enum(LTX_API_MODELS).default('ltx-2-5-pro').describe('LTX API model id.'),

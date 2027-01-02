@@ -8,7 +8,9 @@ audience exports and generation prompts. Chat-only pitches write no episode file
 workflow records, but any chat-only shot proposal still measures actual dialogue timing
 and checks route limits with `node "$CLAUDE_PLUGIN_ROOT/skills/storyboard/references/plan-shot-runs.js"`
 instead of splitting one shot per prop/reaction/speaker/bystander or guessing shot counts
-from average clip lengths.
+from average clip lengths. Preserve a reverse that shows the consequence, an
+isolated clue and its return when testing joins. Still ask what the audience would
+lose by removing a shot. Keep the author's reasons out of the blind read.
 
 ## Contents
 

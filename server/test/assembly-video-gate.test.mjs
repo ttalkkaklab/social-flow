@@ -51,3 +51,36 @@ test('assembly rejects broken execution references before collecting quality war
   assert.throws(()=>check(work,board),/Invalid assembly inputs:/);
  }
 }));
+
+import {dialogueBoard, dialogueScript, durationBoard, insertBoard} from './workflow-fixture.mjs';
+
+test('assembly checks only the proposed join against the episode route, including completed shots',()=>fixture(({work,board})=>{
+  function inspect(data) {
+    writeFileSync(path.join(board,'scenes.js'),dialogueScript(data));
+    return check(work,board);
+  }
+  for (const paths of [false,true]) {
+    for (const data of [dialogueBoard(undefined,paths),durationBoard(paths),insertBoard(paths),insertBoard(paths,false)]) {
+      const report=inspect(data);
+      assert.doesNotMatch(report.warnings.join('\n'),/shot_merge_candidate|cut_capacity_unverified|dialogue_focus_review/);
+      assert.ok(report.warnings.length);
+      if (!paths) {
+        approve(work,'User approved these specific warnings');
+        assert.equal(inspect(data).approved,true);
+        const changed=structuredClone(data);
+        changed.SCENES[0].summary='New story evidence.';
+        assert.equal(inspect(changed).approved,false);
+      }
+    }
+    assert.throws(()=>inspect(dialogueBoard([['A'],['B']],paths)),/shot_merge_candidate/);
+  }
+  const data=durationBoard(true);
+  data.SCENES[0].duration=10;
+  data.SCENES[0].narration[0].spokenSeconds=10;
+  const second=data.SCENES.pop();
+  assert.doesNotMatch(inspect(data).warnings.join(),/shot_over_route_limit/);
+  data.SCENES.push(second);
+  assert.doesNotMatch(inspect(data).warnings.join(),/shot_over_route_limit/);
+  data.SCENES[0].duration=15;
+  assert.throws(()=>inspect(data),/shot_over_14s/);
+}));

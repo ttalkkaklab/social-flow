@@ -60,7 +60,7 @@ audio. Do not tell the model both to repeat sample words and to say new dialogue
 
 ## Runtime design
 
-On a version 2 board, keep consecutive attributed turns on one continuous camera run up to 14 seconds. Legacy shot boundaries keep their original speaker rules. Silent listeners may remain visible. Verify each line against its pinned voice and the speaking mouth in the take. See [dialogue coverage](../../storyboard/references/dialogue-coverage.md).
+On version 2 boards, preserve each approved view, speaker, delivery and pause. Carry replies together while [the deciding change wins the frame](../../storyboard/references/directing-grammar.md#the-deciding-change-wins-the-frame) and the combined performance fits the route. Legacy shot boundaries keep their original speaker rules. Silent listeners may remain visible. Verify each line against its pinned voice and the speaking mouth in the take. See [dialogue coverage](../../storyboard/references/dialogue-coverage.md).
 
 Keep spoken words in `shot_dialogue`. MSR refuses quotes of those words in the
 action or an explicit request prompt (`video_dialogue_embedded`) rather than
